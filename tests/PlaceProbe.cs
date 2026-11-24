@@ -36,7 +36,7 @@ internal static partial class QuestPreviewProbe
         }
     }
 
-    private static bool VerifyPlaces(Harmony harmony, bool chinese, string catalogPath, string gameData)
+    private static bool VerifyPlaces(Harmony harmony, bool chinese, string catalogPath, string gameData, string workshop)
     {
         const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
         var generation = Assembly.GetExecutingAssembly().GetType(ns + "PlaceNameGenerationPatch");
@@ -162,6 +162,7 @@ internal static partial class QuestPreviewProbe
             JournalAPI.Observations.Add(observation);
             ActivateTerminal(observation, header + observation.Text);
             Check(placeOutput[1].Channel == "journal", "Terminal reveal order changed for a regular journal note.");
+            VerifyJournalNoteDisplays(chinese, workshop, game);
             System.Console.WriteLine("Locations verified: original name and RNG, " + terrainCount
                 + " terrain styles, " + settlements + " settlement frames, " + ruins
                 + " composite ruins branches, 3 HUD routes, " + revealCount + " map notices and both terminal branches.");

@@ -949,7 +949,7 @@ internal static partial class QuestPreviewProbe
         VerifyMoveConfirmation(chinese, Path.GetDirectoryName(args[2]));
         VerifyFixedNotices(chinese, args[2]);
         VerifyMissileNotices(chinese, args[1], args[6]);
-        bool terminalVerified = VerifyPlaces(harmony, chinese, args[1], args[4]);
+        bool terminalVerified = VerifyPlaces(harmony, chinese, args[1], args[4], args[7]);
         VerifyNumericNotices(chinese, args[3], terminalVerified);
         VerifyConversations(chinese, args[1], args[4]);
 

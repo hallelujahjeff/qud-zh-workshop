@@ -22,6 +22,7 @@ from upstream_lookup_catalog import (
 from map_secret_catalog import COMPOSED_IDS, EXISTING_FIXED, audited_labels
 from status_notice_catalog import MARK as STATUS_MARK, MEAL, SPOT, TWO_HEADED
 from cookbook_catalog import CLUES as TITLE_CLUES, FOCAL, READING as MARKOV_READING, SCOPE as TITLE_SCOPE
+from journal_note_catalog import CHAVVAH, REVEAL as OBSERVATION_REVEAL, SHARE as MAP_SHARE
 
 
 def stock_tools(game):
@@ -152,11 +153,11 @@ def verify(game, merged, review, audit, out):
               for node in strings if node.get("QudL10nScoped") == "true"}
     archive_cases = [case for path in sorted((review / "render-audit").glob("cases-*.json"))
                      for case in json.loads(path.read_text(encoding="utf-8-sig"))]
-    runtime_only = FOCAL | {TITLE_CLUES, TITLE_SCOPE}
+    runtime_only = FOCAL | {TITLE_CLUES, TITLE_SCOPE, OBSERVATION_REVEAL}
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
                 and case["context"] not in runtime_only]
     for index, case in enumerate(fixtures):
-        if case["context"] in MARKOV_READING | {SPOT, TWO_HEADED, MEAL}:
+        if case["context"] in MARKOV_READING | {SPOT, TWO_HEADED, MEAL, CHAVVAH, MAP_SHARE}:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if case["context"] == SPOT and case["arguments"]["action"] == "explore":
             case["arguments"] = dict(case["arguments"], action="?")
@@ -231,7 +232,8 @@ def verify(game, merged, review, audit, out):
         writer = csv.writer(report)
         writer.writerow(("Context", "ID", "Case", "Expected", "Actual", "Error"))
         for case in fixtures:
-            expected = replay_expected(case["context"], case["expected"]) + case.get("suffix", "")
+            expected = (case["expected"] if case.get("reader") == "stock-lookup-text"
+                        else replay_expected(case["context"], case["expected"]) + case.get("suffix", ""))
             row = observations.get(case["name"], {})
             actual = row.get("actual")
             error = row.get("error", "No output recorded" if not row else "")

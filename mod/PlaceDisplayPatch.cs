@@ -70,6 +70,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string source = note.Text;
             if (!QuestText.IsChinese || note.Category == "Named Locations")
                 return source;
+            string journal = JournalRecordText.Present(note);
+            if (journal != source)
+                return journal;
             var state = The.Game?.StringGameState;
             if (source == "unknown" && state != null && state.TryGetValue(MissingPrefix + note.ID, out string kind)
                 && TryText("Unknown:" + kind, out string unknown))
@@ -440,7 +443,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string display = PlaceText.MapName(__instance);
             if (display != source && !string.IsNullOrEmpty(source) && __result != null
                 && __result.StartsWith(source, StringComparison.Ordinal))
-                __result = display + __result.Substring(source.Length);
+            {
+                string marker = JournalRecordText.Present(__instance) != source ? JournalRecordText.Mark : "";
+                __result = display + marker + __result.Substring(source.Length);
+            }
         }
     }
 
