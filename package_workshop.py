@@ -29,6 +29,7 @@ from chronicle_spice_catalog import generate as chronicle_spice_catalog
 from status_notice_catalog import add as status_notice_catalog
 from cookbook_catalog import add as cookbook_catalog
 from journal_note_catalog import add as journal_note_catalog
+from liquid_notice_catalog import add as liquid_notice_catalog
 
 
 ROOT = Path(__file__).resolve().parent
@@ -193,10 +194,12 @@ def main():
         source = b"\n".join((source, (MOD / "ChronicleSpicePatch.cs").read_bytes(), spice_rules))
         catalog = status_notice_catalog(catalog, args.merged_resources, args.quest_release, args.fixed_audit)
         catalog = journal_note_catalog(catalog, args.merged_resources)
+        catalog = liquid_notice_catalog(catalog, args.merged_resources)
         catalog, native_payload[SPICE_OUTPUT] = cookbook_catalog(
             catalog, native_payload[SPICE_OUTPUT], args.merged_resources, stock_data)
         source = b"\n".join((source, (MOD / "StatusNoticeReplacers.cs").read_bytes(),
                              (MOD / "CombatNoticePatch.cs").read_bytes(),
+                             (MOD / "LiquidNoticePatch.cs").read_bytes(),
                              (MOD / "CampfireIngredientPatch.cs").read_bytes(),
                              (MOD / "MarkovTitlePatch.cs").read_bytes(),
                              (MOD / "MarkovBookDisplayPatch.cs").read_bytes()))
@@ -211,7 +214,7 @@ def main():
         coverage += "、固定与数值提示、射击中断及命中、地点及日志"
     if native_payload:
         coverage += "、变异说明及选择、角色创建、能力与状态"
-    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.39.0",
+    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.40.0",
                     Title="卡德洞窟简体中文 Harmony 预览",
                     Description=f"2.0.212.32 本地测试。汉化{coverage}，需要启用脚本模组及提供 zh 的语言包。")
     package("QudZhHarmonyPreview", {

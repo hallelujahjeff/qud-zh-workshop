@@ -1,0 +1,328 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using ConsoleLib.Console;
+using HarmonyLib;
+using XRL;
+using XRL.Blueprints;
+using XRL.Collections;
+using XRL.Core;
+using XRL.Liquids;
+using XRL.Liquids.Parts;
+using XRL.Rules;
+using XRL.World;
+using XRL.World.Capabilities;
+using XRL.World.Effects;
+using XRL.World.Parts;
+using XRL.World.Text;
+using LiquidSoupSpawner = XRL.Liquids.Parts.SoupSludgeSpawner;
+
+internal static partial class QuestPreviewProbe
+{
+    private static GameObject liquidSaveActor;
+    private static GameObject liquidPellet;
+    private static int liquidSaveAttempts;
+    private static int liquidPelletsUsed;
+
+    [HarmonyPatch(typeof(GameObject), nameof(GameObject.MakeSave), new[] { typeof(string), typeof(int), typeof(GameObject),
+        typeof(string), typeof(string), typeof(bool), typeof(bool), typeof(bool), typeof(bool), typeof(GameObject) })]
+    private static class LiquidSaveProbe
+    {
+        private static bool Prefix(GameObject __instance, ref bool __result)
+        {
+            if (__instance != liquidSaveActor)
+                return true;
+            liquidSaveAttempts++;
+            __result = true;
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(GameObject), nameof(GameObject.Obliterate))]
+    private static class LiquidPelletDisposalProbe
+    {
+        private static bool Prefix(GameObject __instance, ref bool __result)
+        {
+            if (__instance != liquidPellet)
+                return true;
+            liquidPelletsUsed++;
+            __result = true;
+            return false;
+        }
+    }
+
+    private static void VerifyLiquidNotices(bool chinese, XRLCore core)
+    {
+        const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
+        var text = AccessTools.TypeByName(ns + "LiquidNoticeText");
+        if (text == null)
+            return;
+        MethodInfo Method(string owner, string name) => AccessTools.Method(AccessTools.TypeByName(ns + owner), name);
+        var lookup = AccessTools.Method(text, "Lookup");
+        var fizzle = Method("DesalinationResultNoticePatch", "Fizzle");
+        var convert = Method("DesalinationResultNoticePatch", "ConvertResult");
+        var drop = Method("DesalinationDropNoticePatch", "Present");
+        var glitch = Method("GlitchTransformationNoticePatch", "Present");
+        void Bound(MethodBase owner, MethodInfo handler, int count)
+        {
+            Check(PatchProcessor.GetCurrentInstructions(owner).Count(op => op.Calls(handler)) == count,
+                "Liquid display did not bind: " + owner.DeclaringType + "." + owner.Name + " / " + handler.Name);
+        }
+        var prone = new[] { typeof(BaseLiquidPart.ObjectGoingProneEvent).MakeByRefType() };
+        foreach (Type source in new[] { typeof(DiseaseOnGoingProne), typeof(PoisonOnGoingProne), typeof(RustOnGoingProne) })
+            Bound(AccessTools.Method(source, "ObjectGoingProne", prone), lookup, 1);
+        Bound(AccessTools.Method(typeof(LiquidSoupSpawner), nameof(LiquidSoupSpawner.ProcessTurns)), lookup, 3);
+        Bound(AccessTools.Method(typeof(LiquidProximityFrenzies), nameof(LiquidProximityFrenzies.TriggerEffect)), lookup, 1);
+        Bound(AccessTools.Method(typeof(TongueOnEat), nameof(TongueOnEat.FireEvent), new[] { typeof(Event) }), lookup, 1);
+        Bound(AccessTools.Method(typeof(BrainBrineOnDrink), nameof(BrainBrineOnDrink.Drank)), Method("BrainBrineNoticePatch", "Taste"), 1);
+        var purify = AccessTools.Method(typeof(DesalinationPellet), nameof(DesalinationPellet.PurifyLiquid));
+        Bound(purify, fizzle, 2);
+        Bound(purify, convert, 1);
+        Bound(AccessTools.Method(typeof(DesalinationPellet), nameof(DesalinationPellet.HandleEvent), new[] { typeof(InventoryActionEvent) }), drop, 1);
+        Bound(AccessTools.Method(typeof(Transmutation), nameof(Transmutation.TransmuteObject)), glitch, 1);
+
+        var registry = AccessTools.Field(typeof(LiquidVolume), "_Liquids");
+        var previousRegistry = registry.GetValue(null);
+        var priorPlayer = core.Game.Player;
+        var priorZone = core.Game.ZoneManager;
+        var priorRandom = Stat.Rnd;
+        var priorGender = Gender.DefaultNeuter;
+        var zone = new Zone(80, 25) { ZoneID = "JoppaWorld.10.10.1.1.10" };
+        var liquids = new StringMap<BaseLiquid>();
+        BaseLiquid Liquid(string id, string label)
+        {
+            var blueprint = Blank<LiquidBlueprint>();
+            blueprint.DisplayName = label;
+            blueprint.Adjective = label;
+            var liquid = new BaseLiquid { ID = id, Blueprint = blueprint };
+            liquids[id] = liquid;
+            return liquid;
+        }
+        var water = Liquid("water", chinese ? "{{B|淡水}}" : "{{B|water}}");
+        Liquid("salt", chinese ? "盐水" : "salt water");
+        var blood = Liquid("blood", chinese ? "{{r|血}}" : "{{r|blood}}");
+        var soup = Liquid("soup", chinese ? "原生汤" : "primordial soup");
+        var tea = Liquid("tea", chinese ? "茶色咸水" : "brown brine");
+        tea.Blueprint.ConversionProducts = new StringMap<int> { ["water"] = 1 };
+        registry.SetValue(null, liquids);
+        core.Game.ZoneManager = new ZoneManager();
+        GameObject Fixture(string name, int x = 4, int y = 4)
+        {
+            var obj = new GameObject { Render = new Render { DisplayName = name, Visible = true }, PronounSetName = "" };
+            GC.SuppressFinalize(obj);
+            obj.SetBlueprint(new GameObjectBlueprint { Name = name });
+            obj.Physics = new Physics { ParentObject = obj, _CurrentCell = zone.GetCell(x, y) };
+            return obj;
+        }
+        var actor = Fixture(chinese ? "旅人" : "traveler");
+        var container = Fixture(chinese ? "{{C|水囊}}" : "waterskin", y: 2);
+        var target = Fixture(chinese ? "{{G|软泥怪}}" : "sludge");
+        core.Game.Player = new GamePlayer { _Body = actor };
+        Gender.DefaultNeuter = Gender.Genders["neuter"];
+        LiquidVolume Volume(BaseLiquid liquid, int drams, int capacity = 600)
+            => new LiquidVolume { ParentObject = container, Volume = drams, MaxVolume = capacity, Primary = liquid.ID,
+                ComponentLiquids = { [liquid.ID] = 1000 } };
+
+        try
+        {
+            VerifyLiquidDrinking(chinese, target, Volume(water, 12), Volume(water, 12));
+            VerifyLiquidContact(chinese, actor, Volume(blood, 250, -1), blood);
+            VerifySoupNotices(chinese, core, zone, container, target, soup, blood, Volume(soup, 600, -1), lookup);
+            VerifyPelletNotices(chinese, Fixture(chinese ? "淡化丸" : "pellet"), container,
+                Volume(liquids["salt"], 12), Volume(liquids["salt"], 2), Volume(tea, 12), drop);
+            var glitchRaw = "=subject.T= =verb:glitch= into =object.an=.";
+            string transformed = (string)glitch.Invoke(null, new object[] { "stock frame", glitchRaw, container, target });
+            Check(chinese ? transformed == "{{C|水囊}}一阵闪烁，变成了{{G|软泥怪}}。" + StatusMark : transformed == "stock frame",
+                "Transmutation lost its color, subject, result, or English fallback: " + transformed);
+            Check((string)glitch.Invoke(null, new object[] { "custom frame", "Custom =subject.T=", container, target }) == "custom frame",
+                "A custom transmutation was localized as a stock glitch.");
+            var frenzy = new LiquidProximityFrenzies();
+            var phrase = (string)lookup.Invoke(null, new object[] { frenzy.Message, "QudL10n.RightPanelLog.LiquidProximityFrenzy" });
+            string smell = GameText.VariableReplace(phrase.Replace("=liquid=", chinese ? "血" : "blood"), container, target);
+            Check(chinese ? smell.StartsWith("{{C|水囊}}在北边", StringComparison.Ordinal) && smell.EndsWith("闻到血的气味，陷入了狂暴！" + StatusMark, StringComparison.Ordinal)
+                : smell.Contains("frenzied by the scent of blood"), "The frenzy display dropped the subject, optional direction or liquid: " + smell);
+        }
+        finally
+        {
+            liquidSaveActor = null;
+            liquidPellet = null;
+            core.Game.Player = priorPlayer;
+            core.Game.ZoneManager = priorZone;
+            Stat.Rnd = priorRandom;
+            Gender.DefaultNeuter = priorGender;
+            registry.SetValue(null, previousRegistry);
+        }
+        System.Console.WriteLine("Liquid notices: pure and mixed drinking, stock contact and soup events, pellet volume and conversion, and shared glitch names.");
+    }
+
+    private static void VerifyLiquidDrinking(bool chinese, GameObject drinker, LiquidVolume pure, LiquidVolume mixed)
+    {
+        mixed.ComponentLiquids["blood"] = 200;
+        using var message = TextBuilder.Get();
+        var drink = new BaseLiquidPart.DrankEvent { Volume = mixed, Amount = 1, Message = message };
+        var brine = new BrainBrineOnDrink();
+        Stat.Rnd = new Random(314159);
+        Check(brine.Drank(ref drink) && message.Length == 0 && Stat.Rnd.Next() == new Random(314159).Next(),
+            "Mixed brain brine entered its pure-only message or duration draw.");
+        drink.Volume = pure;
+        var expectedRandom = new Random(314159);
+        expectedRandom.Next(20, 31);
+        Stat.Rnd = new Random(314159);
+        Check(brine.Drank(ref drink) && message.ToString() == (chinese ? "尝起来很咸。你的脑子开始发晕。" + StatusMark
+            : "It tastes salty. Your mind starts to swim.") && Stat.Rnd.Next() == expectedRandom.Next(),
+            "Pure brain brine changed its message or duration draw: " + message);
+
+        var slag = new SunSlagOnDrink();
+        drink.Target = drinker;
+        message.Clear();
+        Check(slag.Drank(ref drink) && message.ToString() == (chinese ? "强光灼得你满口生疼。" + StatusMark : slag.NoStatMessage),
+            "Sun slag without a speed statistic emitted the wrong notice.");
+        var speed = new Statistic(new StatisticBlueprint { Name = "Speed", Minimum = 0 }) { _Value = 100, Owner = drinker };
+        drinker.Statistics["Speed"] = speed;
+        foreach (int boost in new[] { 1, 12 })
+        {
+            if (chinese && boost > 1)
+                slag.BoostedMessage = "耀眼的光灼烧着你的嘴，也让你精神振奋。\n\n你的迅捷永久提高 {{rules|=boost=}}。";
+            int before = speed.BaseValue;
+            slag.Boost = boost;
+            message.Clear();
+            Check(slag.Drank(ref drink) && speed.BaseValue == before + boost && message.ToString() == (chinese
+                ? $"强光灼得你满口生疼，也让你精神振奋。\n\n你的迅捷永久提高了 {{{{rules|{boost}}}}} 点。{StatusMark}"
+                : slag.BoostedMessage.Replace("=boost=", boost.ToString())), "Sun slag changed the speed bonus or displayed amount.");
+        }
+        drinker.SetIntProperty(slag.DramsDrankCounterProperty, slag.MaxDramsDrink);
+        int capped = speed.BaseValue;
+        message.Clear();
+        Check(slag.Drank(ref drink) && speed.BaseValue == capped && message.ToString() == (chinese
+            ? "强光灼得你满口生疼，却没法让你再振奋半分。" + StatusMark : slag.TooMuchMessage), "Capped Sun Slag changed speed or output.");
+
+        string accomplishment = slag.BuildMessage(slag.AccomplishmentText, ref drink).ToString();
+        Check(accomplishment == (chinese ? "你饮下了钯礁的明亮乳脂，变得迅捷。" + StatusMark : slag.AccomplishmentText),
+            "Drinking changed the accomplishment display.");
+        var target = AccessTools.Field(typeof(ReplaceBuilder), "Target");
+        var mural = slag.BuildMessage(slag.MuralText, ref drink).ForceThirdPerson();
+        var gospel = slag.BuildMessage(slag.GospelText, ref drink).ForceThirdPerson();
+        try
+        {
+            string muralTemplate = target.GetValue(mural).ToString();
+            string gospelTemplate = target.GetValue(gospel).ToString();
+            Check(chinese ? muralTemplate.StartsWith("看哪，=player.name=剖开列邦的骨骼") && muralTemplate.EndsWith(StatusMark)
+                && gospelTemplate.Contains("=terrain.t|reviewZhReference=") && gospelTemplate.Contains("=landmark.nearest=")
+                && gospelTemplate.Contains("=player.name=") && gospelTemplate.EndsWith("无人能追上。" + StatusMark)
+                : muralTemplate == slag.MuralText && gospelTemplate == slag.GospelText,
+                "The stock mural or gospel builder lost its later substitutions: " + gospelTemplate);
+        }
+        finally
+        {
+            ReplaceBuilder.Return(mural);
+            ReplaceBuilder.Return(gospel);
+        }
+    }
+
+    private static void VerifyLiquidContact(bool chinese, GameObject actor, LiquidVolume pool, BaseLiquid liquid)
+    {
+        var disease = new DiseaseOnGoingProne { Liquid = liquid };
+        var poison = new PoisonOnGoingProne { Liquid = liquid };
+        var rust = new RustOnGoingProne { Liquid = liquid };
+        var contact = new BaseLiquidPart.ObjectGoingProneEvent { Actor = actor, Volume = pool, UsePopups = true };
+        liquidSaveActor = actor;
+        liquidSaveAttempts = 0;
+        foreach (var (part, raw, translated) in new (BaseLiquidPart, string, string)[]
+        {
+            (disease, disease.Message, "一口腐臭的黑浆溅进你嘴里，你恶心得直干呕。"),
+            (poison, poison.Message, "有毒的黏液刺得你双眼火辣辣地疼。"),
+            (rust, rust.Message, "褐色淤泥溅进你嘴里，你被那股金属味呛得皱起了眉。"),
+        })
+        {
+            lastThreat = null;
+            pool.Volume = 100;
+            Check(part.ObjectGoingProne(ref contact) && lastThreat == null, "Shallow liquid triggered a contact notice.");
+            pool.Volume = 250;
+            Check(part.ObjectGoingProne(ref contact) && lastThreat == (chinese ? translated + StatusMark : raw)
+                && lastThreatOptions.UsePopup, "A stock liquid contact missed its text or popup flag: " + lastThreat);
+        }
+        Check(liquidSaveAttempts == 2 && !actor.HasEffect<Poisoned>(), "The liquid contact changed the saving throw count or status state.");
+        liquidSaveActor = null;
+    }
+
+    private static void VerifySoupNotices(bool chinese, XRLCore core, Zone zone, GameObject container, GameObject target,
+        BaseLiquid soup, BaseLiquid blood, LiquidVolume pool, MethodInfo lookup)
+    {
+        var part = new LiquidSoupSpawner { Liquid = soup };
+        if (chinese)
+        {
+            part.StartMessage = "原生汤开始与=liquid.name=发生反应=subject.to.the.direction|wrap:（:）=。";
+            part.SpawnMessage = "发生反应的液体凝聚成了=object.name:withTitles=。";
+        }
+        pool.ComponentLiquids["soup"] = 750;
+        pool.ComponentLiquids["blood"] = 250;
+        pool.Secondary = blood.ID;
+        var oldLast = LiquidSoupSpawner.LastZone;
+        var oldCheck = LiquidSoupSpawner.LastZoneCheck;
+        var oldResult = LiquidSoupSpawner.LastZoneResult;
+        var oldActive = core.Game.ZoneManager.ActiveZone;
+        core.Game.ZoneManager.ActiveZone = zone;
+        LiquidSoupSpawner.LastZone = zone;
+        LiquidSoupSpawner.LastZoneCheck = core.Game.Turns;
+        LiquidSoupSpawner.LastZoneResult = 0;
+        try
+        {
+            container.SetIntProperty("SoupCounter", -5);
+            lastThreat = null;
+            Check(part.ProcessTurns(pool, container, 1) && container.GetStringProperty("ReactingSecondary") == "blood"
+                && container.GetIntProperty("SoupCounter") > 0 && lastThreat != null
+                && (chinese ? lastThreat == "北边的原生汤开始和{{r|血}}发生反应。" + StatusMark : lastThreat.Contains("starts reacting with the")),
+                "The original soup reaction did not start with its direction and liquid: " + lastThreat);
+            pool.Volume = 490;
+            lastThreat = null;
+            Check(part.ProcessTurns(pool, container, 1) && container.GetIntProperty("SoupCounter") == -5
+                && lastThreat == (chinese ? "液体的反应停止了。" + StatusMark : part.StopMessage), "A depleted soup reaction emitted the wrong stop notice.");
+            string pattern = (string)lookup.Invoke(null, new object[] { part.SpawnMessage, "QudL10n.RightPanelLog.SoupSludgeSpawner.SpawnMessage" });
+            string spawned = pattern.StartReplace().SetSubject(container).SetObject(target).ToString();
+            Check(chinese ? spawned == "正在反应的液体凝成了{{G|软泥怪}}。" + StatusMark : spawned.Contains("congeal into"),
+                "The soup spawn template lost its creature or markup: " + spawned);
+        }
+        finally
+        {
+            core.Game.ZoneManager.ActiveZone = oldActive;
+            LiquidSoupSpawner.LastZone = oldLast;
+            LiquidSoupSpawner.LastZoneCheck = oldCheck;
+            LiquidSoupSpawner.LastZoneResult = oldResult;
+        }
+    }
+
+    private static void VerifyPelletNotices(bool chinese, GameObject pellet, GameObject vessel, LiquidVolume retained,
+        LiquidVolume removed, LiquidVolume converted, MethodInfo drop)
+    {
+        liquidPellet = pellet;
+        liquidPelletsUsed = 0;
+        var part = new DesalinationPellet { ParentObject = pellet, RemoveLiquidAmount = "4" };
+        if (chinese)
+        {
+            part.DestroyMessage = "=subject.T= =verb:嘶嘶作响= 了数秒，随后 =verb:蒸发=。";
+            part.ConvertMessage = "=object.T= 与 =subject.t= 发生了奇怪的 =object.verb:反应=，并将 =pronouns.objective= =object.verb:转化= 为 =volume.drams.of.liquid|strip=。";
+        }
+        string Purify(LiquidVolume liquid)
+        {
+            vessel.LiquidVolume = liquid;
+            liquid.ParentObject = null;
+            return part.PurifyLiquid(vessel);
+        }
+        string hiss = Purify(retained);
+        string evaporated = Purify(removed);
+        string reaction = Purify(converted);
+        Check(retained.Volume == 8 && removed.Volume == 0 && converted.Volume == 12 && converted.ContainsLiquid("water")
+            && !converted.ContainsLiquid("tea") && converted.MaxVolume == 600 && liquidPelletsUsed == 3,
+            "Purification changed volume, conversion product, capacity or pellet use.");
+        Check(chinese ? hiss == "盐水嘶嘶响了几秒。" + StatusMark && evaporated == "盐水嘶嘶响了几秒，随后蒸发了。" + StatusMark
+            && reaction == "淡化丸与茶色咸水发生了奇异的反应，生成了12特拉姆淡水。" + StatusMark
+            : hiss.EndsWith("for several seconds.") && evaporated.Contains("evaporates") && reaction.Contains("strangely"),
+            "Unexpected preserved, evaporated or converted result: " + hiss + " / " + evaporated + " / " + reaction);
+        string[] parts = { "You drop ", "{{C|淡化丸}}", " into ", "{{W|水囊}}", ".\n\n", reaction };
+        string combined = (string)drop.Invoke(null, new object[] { parts });
+        Check(chinese ? combined == "你把{{C|淡化丸}}投入{{W|水囊}}。\n\n" + reaction : combined == string.Concat(parts),
+            "The placement frame changed the result, color or marker count: " + combined);
+        liquidPellet = null;
+    }
+}

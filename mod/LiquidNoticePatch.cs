@@ -1,0 +1,222 @@
+namespace HallelujahJeff.QudZhWorkshopProbe
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Linq;
+    using System.Reflection;
+    using System.Reflection.Emit;
+    using ConsoleLib.Console;
+    using HarmonyLib;
+    using XRL;
+    using XRL.Language;
+    using XRL.Liquids.Parts;
+    using XRL.World;
+    using XRL.World.Capabilities;
+    using XRL.World.Parts;
+    using XRL.World.Text;
+    using LiquidSoupSpawner = XRL.Liquids.Parts.SoupSludgeSpawner;
+
+    internal static class LiquidNoticeText
+    {
+        internal const string Prefix = "QudL10n.RightPanelLog.";
+        internal const string Drink = Prefix + "DrinkMessage";
+
+        internal static string Lookup(string original, string scope)
+            => QuestText.IsChinese && !string.IsNullOrEmpty(original) && Strings.TryGetString(scope, original, out string text)
+                ? text : original;
+    }
+
+    [HarmonyPatch]
+    internal static class LiquidPartNoticePatch
+    {
+        private static readonly (Type Owner, string Method, Type[] Arguments, string[] Fields)[] Targets = {
+            (typeof(DiseaseOnGoingProne), nameof(DiseaseOnGoingProne.ObjectGoingProne), new[] { typeof(BaseLiquidPart.ObjectGoingProneEvent).MakeByRefType() }, new[] { "Message" }),
+            (typeof(PoisonOnGoingProne), nameof(PoisonOnGoingProne.ObjectGoingProne), new[] { typeof(BaseLiquidPart.ObjectGoingProneEvent).MakeByRefType() }, new[] { "Message" }),
+            (typeof(RustOnGoingProne), nameof(RustOnGoingProne.ObjectGoingProne), new[] { typeof(BaseLiquidPart.ObjectGoingProneEvent).MakeByRefType() }, new[] { "Message" }),
+            (typeof(LiquidSoupSpawner), nameof(LiquidSoupSpawner.ProcessTurns), new[] { typeof(LiquidVolume), typeof(GameObject), typeof(int) },
+                new[] { "SpawnMessage", "StartMessage", "StopMessage" }),
+            (typeof(LiquidProximityFrenzies), nameof(LiquidProximityFrenzies.TriggerEffect), new[] { typeof(GameObject) }, new[] { "Message" }),
+            (typeof(TongueOnEat), nameof(TongueOnEat.FireEvent), new[] { typeof(Event) }, new[] { "Message" }),
+        };
+
+        private static IEnumerable<MethodBase> TargetMethods()
+            => Targets.Select(target => AccessTools.Method(target.Owner, target.Method, target.Arguments));
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var target = Targets.Single(row => row.Owner == original.DeclaringType);
+            var bindings = new List<(int Index, string Scope)>();
+            foreach (string name in target.Fields)
+            {
+                var field = AccessTools.Field(target.Owner, name);
+                int[] reads = Enumerable.Range(0, code.Count - 1).Where(i => code[i].LoadsField(field)).ToArray();
+                bool frenzy = target.Owner == typeof(LiquidProximityFrenzies);
+                if (reads.Length != (frenzy ? 2 : 1) || !PlaceNameGenerationPatch.Unlabelled(code[reads[^1] + 1]))
+                    return code;
+                string scope = frenzy ? LiquidNoticeText.Prefix + "LiquidProximityFrenzy"
+                    : target.Owner == typeof(TongueOnEat) ? "QudL10n.LOC-014510" : LiquidNoticeText.Prefix + target.Owner.Name + "." + name;
+                bindings.Add((reads[^1] + 1, scope));
+            }
+            foreach (var (index, scope) in bindings.OrderByDescending(row => row.Index))
+                code.InsertRange(index, new[] { new CodeInstruction(OpCodes.Ldstr, scope),
+                    CodeInstruction.Call(typeof(LiquidNoticeText), nameof(LiquidNoticeText.Lookup)) });
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(BrainBrineOnDrink), nameof(BrainBrineOnDrink.Drank))]
+    internal static class BrainBrineNoticePatch
+    {
+        private static string Taste(string original) => LiquidNoticeText.Lookup(original, LiquidNoticeText.Drink);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var append = AccessTools.Method(typeof(TextBuilder), nameof(TextBuilder.Compound), new[] { typeof(string) });
+            int[] sites = Enumerable.Range(0, code.Count - 1).Where(i => code[i].LoadsConstant("It tastes salty. Your mind starts to swim.")
+                && code[i + 1].Calls(append) && PlaceNameGenerationPatch.Unlabelled(code[i + 1])).ToArray();
+            if (sites.Length == 1)
+                code.Insert(sites[0] + 1, CodeInstruction.Call(typeof(BrainBrineNoticePatch), nameof(Taste)));
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(SunSlagOnDrink), nameof(SunSlagOnDrink.BuildMessage))]
+    internal static class SunSlagNoticePatch
+    {
+        private static void Prefix(ref string Message)
+        {
+            string drink = LiquidNoticeText.Lookup(Message, LiquidNoticeText.Drink);
+            if (drink != Message)
+            {
+                Message = drink;
+                return;
+            }
+            string gospel = LiquidNoticeText.Lookup(Message, "Native Review SunSlagOnDrink GospelText");
+            if (gospel != Message)
+                Message = gospel.Replace("=gospelTerrain=", "=terrain.t|reviewZhReference=")
+                    .Replace("=gospelPlayer=", "=player.name=").Replace("=gospelLandmark=", "=landmark.nearest=");
+            else
+                Message = LiquidNoticeText.Lookup(Message, "HallelujahJeff.QudZh.SunSlagJournal");
+        }
+    }
+
+    [HarmonyPatch(typeof(Transmutation), nameof(Transmutation.TransmuteObject))]
+    internal static class GlitchTransformationNoticePatch
+    {
+        private const string Raw = "=subject.T= =verb:glitch= into =object.an=.";
+
+        private static string Present(string original, string message, GameObject subject, GameObject result)
+        {
+            if (message != Raw)
+                return original;
+            string display = LiquidNoticeText.Lookup(message, LiquidNoticeText.Prefix + "WarmStatic");
+            return display == message ? original : GameText.VariableReplace(display, subject, result);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var locals = original.GetMethodBody()?.LocalVariables;
+            if (locals == null || locals.Count <= 5 || locals[2].LocalType != typeof(GameObject) || locals[5].LocalType != typeof(string))
+                return code;
+            var emit = AccessTools.Method(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.EmitMessage),
+                new[] { typeof(string), typeof(char), typeof(bool), typeof(bool), typeof(bool), typeof(GameObject), typeof(GameObject), typeof(string) });
+            int[] sites = Enumerable.Range(1, Math.Max(0, code.Count - 8)).Where(i => code[i].LoadsConstant((long)'W')
+                && code[i - 1].opcode == OpCodes.Ldloc_S && code[i - 1].LocalIndex() == 5 && code[i + 7].Calls(emit)
+                && PlaceNameGenerationPatch.Unlabelled(code[i])).ToArray();
+            if (sites.Length == 1)
+                code.InsertRange(sites[0], new[] { new CodeInstruction(OpCodes.Ldarg_S, (byte)5), new CodeInstruction(OpCodes.Ldarg_0),
+                    new CodeInstruction(OpCodes.Ldloc_2), CodeInstruction.Call(typeof(GlitchTransformationNoticePatch), nameof(Present)) });
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(DesalinationPellet), nameof(DesalinationPellet.PurifyLiquid))]
+    internal static class DesalinationResultNoticePatch
+    {
+        private const string Scope = "QudNativeReview DesalinationPellet Message";
+        private const string RawConvert = "=object.T= =object.verb:react= strangely with =subject.t= and =object.verb:convert= =pronouns.objective= to =volume.drams.of.liquid|strip=.";
+        private const string ConfiguredConvert = "=object.T= 与 =subject.t= 发生了奇怪的 =object.verb:反应=，并将 =pronouns.objective= =object.verb:转化= 为 =volume.drams.of.liquid|strip=。";
+
+        private static string Fizzle(string original) => LiquidNoticeText.Lookup(original, Scope);
+
+        private static string ConvertResult(ReplaceBuilder original, string template, string before, string after,
+            LiquidVolume volume, GameObject pellet)
+        {
+            if (!QuestText.IsChinese || (template != RawConvert && template != ConfiguredConvert)
+                || !Strings.TryGetString(Scope, "Convert", out string frame))
+                return original.ToString();
+            ReplaceBuilder.Return(original);
+            return frame.StartReplace().StripColors().SetArgument("pellet", CombatNoticeText.Name(pellet))
+                .SetArgument("before", NativeParameterReplacers.StripRoundMarks(before))
+                .SetArgument("after", NativeParameterReplacers.StripRoundMarks(after)).SetArgument("drams", volume.Volume).ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var locals = original.GetMethodBody()?.LocalVariables;
+            if (locals == null || locals.Count <= 4 || locals[3].LocalType != typeof(string) || locals[4].LocalType != typeof(string))
+                return code;
+            var closure = locals[0].LocalType;
+            var oldLiquid = AccessTools.Field(closure, "oldLiquidName");
+            var purifier = AccessTools.Field(closure, "purifier");
+            var volume = AccessTools.Field(closure, "LV");
+            if (oldLiquid?.FieldType != typeof(string) || purifier?.FieldType != typeof(GameObject) || volume?.FieldType != typeof(LiquidVolume))
+                return code;
+            int[] sites = Enumerable.Range(2, Math.Max(0, code.Count - 8)).Where(i => code[i].operand is MethodInfo method
+                && method.DeclaringType == typeof(DesalinationPellet) && method.Name.Contains("SetupBuilder")
+                && method.ReturnType == typeof(ReplaceBuilder) && code[i - 1].opcode == OpCodes.Ldloca_S
+                && PlaceNameGenerationPatch.Unlabelled(code[i - 1])).ToArray();
+            var fizzle = AccessTools.Field(typeof(DesalinationPellet), nameof(DesalinationPellet.Message));
+            var destroy = AccessTools.Field(typeof(DesalinationPellet), nameof(DesalinationPellet.DestroyMessage));
+            var convert = AccessTools.Field(typeof(DesalinationPellet), nameof(DesalinationPellet.ConvertMessage));
+            if (sites.Length != 3 || !code[sites[0] - 2].LoadsField(destroy) || !code[sites[1] - 2].LoadsField(convert)
+                || !code[sites[2] - 2].LoadsField(fizzle))
+                return code;
+            int consume = sites[1] + 6;
+            var toString = AccessTools.Method(typeof(object), nameof(ToString), Type.EmptyTypes);
+            if (!code[sites[1] + 1].LoadsConstant("newLiquid") || !code[consume - 1].Calls(toString)
+                || code[consume].opcode != OpCodes.Stloc_S || code[consume].LocalIndex() != 4
+                || !PlaceNameGenerationPatch.Unlabelled(code[consume - 1]))
+                return code;
+
+            code.Insert(sites[2] - 1, CodeInstruction.Call(typeof(DesalinationResultNoticePatch), nameof(Fizzle)));
+            code[consume - 1] = CodeInstruction.Call(typeof(DesalinationResultNoticePatch), nameof(ConvertResult));
+            code.InsertRange(consume - 1, new[] { new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldfld, convert),
+                new CodeInstruction(OpCodes.Ldloc_0), new CodeInstruction(OpCodes.Ldfld, oldLiquid), new CodeInstruction(OpCodes.Ldloc_3),
+                new CodeInstruction(OpCodes.Ldloc_0), new CodeInstruction(OpCodes.Ldfld, volume),
+                new CodeInstruction(OpCodes.Ldloc_0), new CodeInstruction(OpCodes.Ldfld, purifier) });
+            code.Insert(sites[0] - 1, CodeInstruction.Call(typeof(DesalinationResultNoticePatch), nameof(Fizzle)));
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(DesalinationPellet), nameof(DesalinationPellet.HandleEvent), new[] { typeof(InventoryActionEvent) })]
+    internal static class DesalinationDropNoticePatch
+    {
+        private static string Present(string[] parts)
+        {
+            if (!QuestText.IsChinese || parts.Length != 6 || parts[0] != "You drop " || parts[2] != " into " || parts[4] != ".\n\n"
+                || !Strings.TryGetString("QudL10n.RightPanelLog.LOC-002728", "Drop", out string frame))
+                return string.Concat(parts);
+            return frame.StartReplace().SetArgument("pellet", NarrativeDisplayPatch.Reference(NativeParameterReplacers.StripRoundMarks(parts[1])))
+                .SetArgument("container", NarrativeDisplayPatch.Reference(NativeParameterReplacers.StripRoundMarks(parts[3])))
+                .SetArgument("result", NativeParameterReplacers.StripRoundMarks(parts[5])).ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            var purify = AccessTools.Method(typeof(DesalinationPellet), nameof(DesalinationPellet.PurifyLiquid));
+            var sites = Enumerable.Range(2, Math.Max(0, code.Count - 2)).Where(i => code[i].Calls(concat)
+                && code[i - 2].Calls(purify) && code[i - 1].opcode == OpCodes.Stelem_Ref).ToArray();
+            if (sites.Length == 1 && code.Count(op => op.LoadsConstant("You drop ")) == 1)
+                code[sites[0]].operand = AccessTools.Method(typeof(DesalinationDropNoticePatch), nameof(Present));
+            return code;
+        }
+    }
+}

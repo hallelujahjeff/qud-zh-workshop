@@ -58,6 +58,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             "" or "." => "。", "!" => "！", "?" => "？", string mark => mark,
         };
 
+        [VariablePostProcessor(new[] { "reviewZhWithoutMark" })]
+        public static string WithoutMark(VariableContext context) => StripRoundMarks(context.Value.ToString());
+
+        internal static string StripRoundMarks(string text)
+            => text?.Replace("〔本轮〕", "").Replace("〔第2轮〕", "").Replace("〔第3轮〕", "") ?? "";
+
         [VariablePostProcessor(new[] { "reviewZhRunningAction" })]
         public static string RunningAction(VariableContext context) => context.Value.ToString() switch
         {

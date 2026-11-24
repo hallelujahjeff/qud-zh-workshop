@@ -58,6 +58,7 @@ internal static partial class QuestPreviewProbe
                 VerifyHostileSpotNotices(chinese, actor, other, core);
                 VerifyTwoHeadedReasons(chinese, actor, other);
                 VerifyCombatNotices(chinese, core);
+                VerifyLiquidNotices(chinese, core);
             });
         }
         finally

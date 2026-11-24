@@ -28,6 +28,7 @@ from status_notice_catalog import (
 )
 from cookbook_catalog import CLUES as TITLE_CLUES, FOCAL, READING as MARKOV_READING, SCOPE as TITLE_SCOPE
 from journal_note_catalog import CHAVVAH, REVEAL as OBSERVATION_REVEAL, SHARE as MAP_SHARE
+from liquid_notice_catalog import DRINK, DROP, FRENZY, GLITCH, PELLET, SOUP, SOURCE_ALIASES, SUNSLAG, SUNSLAG_JOURNAL, TONGUE
 
 
 def stock_tools(game):
@@ -160,6 +161,8 @@ def run_child(game, exe, cases, statistics, catalog):
 def release_frame_examples(release, fields):
     keys = ({(RECIPE_FORGET, "ForgetRecipe"), (RECIPE_LESSON, "Learned"), (RECIPE_LESSON, "Shared"), (TRAP_CAUSE, "Trap")}
             | {key for key in fields if key[0] == DAMAGE_DEFAULT}) & fields.keys()
+    keys |= {(DROP, "Drop"), (PELLET, "Convert")} & fields.keys()
+    keys |= {key for key in fields if key[0] == SUNSLAG or (key[0] == DRINK and "=boost=" in key[1] and key not in SOURCE_ALIASES)}
     if not keys:
         return []
     receipt = json.loads((release / "verification.json").read_text(encoding="utf-8-sig"))
@@ -172,19 +175,30 @@ def release_frame_examples(release, fields):
         if key not in keys:
             continue
         args = list(case.iter("arg"))
+        substitutions = {}
+        if key[0] == SUNSLAG:
+            substitutions = {arg.get("name"): arg.text for arg in args if arg.get("kind") == "replace"}
+            args = [arg for arg in args if arg.get("kind") != "replace"]
+            if len(substitutions) != 3 or any(arg.text not in substitutions for arg in args):
+                raise ValueError(f"Unexpected archived Sun Slag gospel slots: {key}")
         if any(arg.get("kind") not in {"string", "number"} for arg in args):
             raise ValueError(f"Unexpected archived frame fixture: {key}")
-        arguments = {arg.get("name"): int(arg.text) if arg.get("kind") == "number" else arg.text or "" for arg in args}
+        arguments = {arg.get("name"): int(arg.text) if arg.get("kind") == "number" else substitutions.get(arg.text, arg.text or "")
+                     for arg in args}
         sample = {"name": f"Archived frame {len(cases)}", "context": key[0], "id": key[1],
                   "reader": "stock-string-frame", "arguments": arguments,
                   "expected": case.get("expected"), "suffix": STATUS_MARK}
         cases.append(sample)
+        for (scope, alias), native in SOURCE_ALIASES.items():
+            if native == key and (scope, alias) in fields:
+                cases.append(dict(sample, name=f"Configured frame {len(cases)}", context=scope, id=alias))
         if key[0] == DAMAGE_DEFAULT:
             for context, cause in ((DAMAGE_IMPALEMENT, "穿刺"), (DAMAGE_SHRAPNEL, "破片")):
                 if (context, key[1]) in fields:
                     cases.append(dict(sample, name=f"Derived damage frame {len(cases)}", context=context,
                                       expected=sample["expected"].replace("攻击", cause)))
-    expected = keys | {key for key in fields if key[0] in {DAMAGE_IMPALEMENT, DAMAGE_SHRAPNEL}}
+    expected = (keys | {key for key in fields if key[0] in {DAMAGE_IMPALEMENT, DAMAGE_SHRAPNEL}}
+                | {alias for alias, key in SOURCE_ALIASES.items() if key in keys and alias in fields})
     if {(case["context"], case["id"]) for case in cases} != expected:
         raise ValueError("The verified archive is missing a frame example.")
     return cases
@@ -199,11 +213,12 @@ def verify(game, merged, review, audit, out):
               for node in strings if node.get("QudL10nScoped") == "true"}
     archive_cases = [case for path in sorted((review / "render-audit").glob("cases-*.json"))
                      for case in json.loads(path.read_text(encoding="utf-8-sig"))]
-    runtime_only = FOCAL | HOOKED_BREAK | {TITLE_CLUES, TITLE_SCOPE, OBSERVATION_REVEAL, IMPALER, LATCH_DETAILS}
+    runtime_only = FOCAL | HOOKED_BREAK | SOUP | {TITLE_CLUES, TITLE_SCOPE, OBSERVATION_REVEAL, IMPALER, LATCH_DETAILS,
+                                                GLITCH, FRENZY, SUNSLAG_JOURNAL}
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
                 and case["context"] not in runtime_only]
     for index, case in enumerate(fixtures):
-        if case["context"] in MARKOV_READING | {SPOT, TWO_HEADED, MEAL, CHAVVAH, MAP_SHARE, RECIPE_OFFER}:
+        if case["context"] in MARKOV_READING | {SPOT, TWO_HEADED, MEAL, CHAVVAH, MAP_SHARE, RECIPE_OFFER, PELLET, TONGUE}:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if case["context"] == SPOT and case["arguments"]["action"] == "explore":
             case["arguments"] = dict(case["arguments"], action="?")

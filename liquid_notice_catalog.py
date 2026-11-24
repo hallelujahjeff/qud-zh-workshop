@@ -1,0 +1,72 @@
+"""Stage reviewed liquid and transmutation notices for their display paths."""
+
+from xml.etree import ElementTree as ET
+
+from native_template_catalog import source_index, value
+from quest_catalog import CLEAN
+from status_notice_catalog import MARK
+
+
+DRINK = "QudL10n.RightPanelLog.DrinkMessage"
+SUNSLAG = "Native Review SunSlagOnDrink GospelText"
+SUNSLAG_JOURNAL = "HallelujahJeff.QudZh.SunSlagJournal"
+FRENZY = "QudL10n.RightPanelLog.LiquidProximityFrenzy"
+TONGUE = "QudL10n.LOC-014510"
+GLITCH = "QudL10n.RightPanelLog.WarmStatic"
+PELLET = "QudNativeReview DesalinationPellet Message"
+DROP = "QudL10n.RightPanelLog.LOC-002728"
+CONTACT = {f"QudL10n.RightPanelLog.{part}.Message" for part in (
+    "DiseaseOnGoingProne", "PoisonOnGoingProne", "RustOnGoingProne",
+)}
+SOUP = {f"QudL10n.RightPanelLog.SoupSludgeSpawner.{field}" for field in (
+    "SpawnMessage", "StartMessage", "StopMessage",
+)}
+BOOST = "Brightness burns your mouth and inspirits you.\n\nYour Quickness is permanently increased by {{rules|=boost=}}."
+DRINK_MESSAGES = {
+    "It tastes salty. Your mind starts to swim.",
+    "Brightness burns your mouth.",
+    "Brightness burns your mouth, but you cannot be roused any higher.",
+    BOOST,
+}
+SOURCE_ALIASES = {
+    (DRINK, "耀眼的光灼烧着你的嘴，也让你精神振奋。\n\n你的迅捷永久提高 {{rules|=boost=}}。"): (DRINK, BOOST),
+    ("QudL10n.RightPanelLog.SoupSludgeSpawner.StartMessage", "原生汤开始与=liquid.name=发生反应=subject.to.the.direction|wrap:（:）=。"): (
+        "QudL10n.RightPanelLog.SoupSludgeSpawner.StartMessage", "The primordial soup =subject.to.the.direction= starts reacting with the =liquid.name=."),
+    ("QudL10n.RightPanelLog.SoupSludgeSpawner.SpawnMessage", "发生反应的液体凝聚成了=object.name:withTitles=。"): (
+        "QudL10n.RightPanelLog.SoupSludgeSpawner.SpawnMessage", "The reacting liquids congeal into =object.a.name:withTitles=."),
+}
+ACCOMPLISHMENT = "You drank the bright cream of the Palladium Reef and were quickened."
+MURAL = "See =player.name= crack apart the bones of poleis and drink their marrow! Be quickened, our Saad, by the civic lifeblood!"
+JOURNAL_ENTRIES = {
+    (SUNSLAG_JOURNAL, ACCOMPLISHMENT): "你饮下了钯礁的明亮乳脂，变得迅捷。",
+    (SUNSLAG_JOURNAL, MURAL): "看哪，=player.name=剖开列邦的骨骼，饮下它们的骨髓！愿城中百姓的鲜血赐予您迅捷，我们的萨阿德！",
+}
+GLITCH_MESSAGE = "=subject.T= =verb:glitch= into =object.an=."
+TONGUE_MESSAGE = "A trio of tongues vegetate from =subject.t's= =bodypart:Face=!"
+CONVERT_MESSAGE = "=object.T= =object.verb:react= strangely with =subject.t= and =object.verb:convert= =pronouns.objective= to =volume.drams.of.liquid|strip=."
+CONVERT_ALIAS = "=object.T= 与 =subject.t= 发生了奇怪的 =object.verb:反应=，并将 =pronouns.objective= =object.verb:转化= 为 =volume.drams.of.liquid|strip=。"
+
+
+def add(catalog, merged):
+    root = ET.fromstring(catalog)
+    existing = {(node.get("Context") or "", node.get("ID")): node for node in root.iter("string")}
+    inputs = source_index(merged)
+    complete = CONTACT | SOUP | {SUNSLAG, FRENZY}
+    keys = {key for key in inputs if key[0] in complete}
+    keys |= {key for key in inputs if key[0] == PELLET and key[1] not in {CONVERT_MESSAGE, CONVERT_ALIAS}}
+    drink_values = {CLEAN.sub("", value(inputs[DRINK, raw])) for raw in DRINK_MESSAGES}
+    keys |= {key for key, node in inputs.items() if key[0] == DRINK and CLEAN.sub("", value(node)) in drink_values}
+    keys |= {(GLITCH, GLITCH_MESSAGE), (TONGUE, TONGUE_MESSAGE), (DROP, "Drop")}
+    keys |= SOURCE_ALIASES.keys() | JOURNAL_ENTRIES.keys()
+    if any(not any(key[0] == context for key in keys) for context in complete):
+        raise ValueError("Missing reviewed liquid notice scope.")
+    for context, raw in sorted(keys):
+        key = context, raw
+        text = CLEAN.sub("", value(inputs[SOURCE_ALIASES.get(key, key)])) if key not in JOURNAL_ENTRIES else JOURNAL_ENTRIES[key]
+        text += MARK
+        if (context, raw) in existing:
+            if value(existing[context, raw]) != text:
+                raise ValueError(f"Conflicting liquid notice: {context} / {raw}")
+            continue
+        ET.SubElement(root, "string", Context=context, ID=raw, Value=text, QudL10nScoped="true")
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
