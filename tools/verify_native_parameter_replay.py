@@ -21,6 +21,7 @@ from upstream_lookup_catalog import (
 )
 from map_secret_catalog import COMPOSED_IDS, EXISTING_FIXED, audited_labels
 from status_notice_catalog import MARK as STATUS_MARK, MEAL, SPOT, TWO_HEADED
+from cookbook_catalog import CLUES as TITLE_CLUES, FOCAL, SCOPE as TITLE_SCOPE
 
 
 def stock_tools(game):
@@ -151,7 +152,9 @@ def verify(game, merged, review, audit, out):
               for node in strings if node.get("QudL10nScoped") == "true"}
     archive_cases = [case for path in sorted((review / "render-audit").glob("cases-*.json"))
                      for case in json.loads(path.read_text(encoding="utf-8-sig"))]
-    fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields]
+    runtime_only = FOCAL | {TITLE_CLUES, TITLE_SCOPE}
+    fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
+                and case["context"] not in runtime_only]
     for index, case in enumerate(fixtures):
         if case["context"] in {SPOT, TWO_HEADED, MEAL}:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
@@ -167,6 +170,7 @@ def verify(game, merged, review, audit, out):
         fixtures.extend(identities)
     remaining = {key for key in fields.keys() - tested
                  if key[0] not in MOVE_CONTEXTS | HISTORIC_EXAMPLES | {GLASS_SCOPE, RECIPE_SCOPE}
+                 and key[0] not in runtime_only
                  # The stock Campfire probe renders the two typed ingredient arguments in RollIngredients.
                  and key[0] not in {"Campfire random ingredient creaturePossessive",
                                     "Campfire random ingredient creatureBodyPart"}

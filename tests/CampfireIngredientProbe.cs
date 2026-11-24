@@ -86,7 +86,7 @@ internal static partial class QuestPreviewProbe
         }
     }
 
-    private static void VerifyCampfireIngredients(bool chinese, string gameData, string workshop)
+    private static void VerifyCampfireIngredients(bool chinese, string gameData, string workshop, string cookbookTitle)
     {
         const string context = "Campfire RollIngredients random ingredient";
         const string key = "=spice:cooking.ingredient.!random=";
@@ -212,6 +212,15 @@ internal static partial class QuestPreviewProbe
             string meal = Campfire.DescribeMeal(Array.Empty<GameObject>());
             Check(chinese ? meal.EndsWith(StatusMark) && HasChinese(meal) : !meal.Contains(StatusMark),
                 "The original meal description did not render: " + meal);
+            if (cookbookTitle != null)
+            {
+                book.Render.DisplayName = cookbookTitle;
+                string name = cookbookTitle.Replace(StatusMark, "");
+                var served = Enumerable.Range(0, 192).SelectMany(seed => Run(seed).Lines)
+                    .FirstOrDefault(line => line.Contains(name));
+                Check(served != null && !served.Contains(StatusMark),
+                    "The stock ingredient route lost the generated cookbook title or repeated its marker.");
+            }
         }
         finally
         {

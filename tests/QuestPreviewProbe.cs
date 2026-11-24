@@ -754,7 +754,8 @@ internal static partial class QuestPreviewProbe
             VerifyEntropicReasons(chinese);
             VerifyRecipeNames(chinese);
             VerifyChronicleSpice(chinese, catalog, Path.GetDirectoryName(auditPath));
-            VerifyCampfireIngredients(chinese, gameData, workshop);
+            string cookbookTitle = VerifyCookbookTitles(chinese, gameData, catalog);
+            VerifyCampfireIngredients(chinese, gameData, workshop, cookbookTitle);
             VerifyFarmNames(chinese, catalog, gameData, Path.GetDirectoryName(auditPath));
             System.Console.WriteLine("History vocabulary: stock JSON registration with language filter.");
         }

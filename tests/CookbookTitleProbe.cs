@@ -1,0 +1,288 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Xml.Linq;
+using ConsoleLib.Console;
+using Genkit;
+using HarmonyLib;
+using HistoryKit;
+using Newtonsoft.Json;
+using XRL;
+using XRL.Blueprints;
+using XRL.Collections;
+using XRL.Core;
+using XRL.Language;
+using XRL.Liquids;
+using XRL.Rules;
+using XRL.World;
+using XRL.World.Parts;
+using XRL.World.Text;
+
+internal static partial class QuestPreviewProbe
+{
+    private const string FixtureCorpus = "LibraryCorpus.json";
+    private const string FixtureIngredient = "QudZhCookbookIngredientFixture";
+    private static GameObject cookbookFocus;
+    private static int cookbookSeed;
+    private static string cookbookRawTitle;
+    private static int cookbookGenerated;
+
+    private sealed class CookbookTitleRandom : Random
+    {
+        internal int Branch = -1;
+
+        internal CookbookTitleRandom(int seed) : base(seed) { }
+
+        public override int Next(int minValue, int maxValue)
+        {
+            int result = base.Next(minValue, maxValue);
+            if (Branch == -1 && minValue == 0 && maxValue == 8)
+                Branch = result;
+            return result;
+        }
+    }
+
+    [HarmonyPatch(typeof(GameObjectFactory), nameof(GameObjectFactory.CreateObject), new[] { typeof(string) })]
+    private static class CookbookFactoryProbe
+    {
+        private static bool Prefix(string ObjectBlueprint, ref GameObject __result)
+        {
+            if (cookbookFocus == null)
+                return true;
+            if (ObjectBlueprint == FixtureIngredient)
+            {
+                __result = cookbookFocus;
+                return false;
+            }
+            if (ObjectBlueprint != "StandaloneMarkovBook")
+                return true;
+            __result = CookbookObject(ObjectBlueprint, "");
+            var book = new MarkovBook { ParentObject = __result };
+            book.SetContents(cookbookSeed, FixtureCorpus);
+            cookbookRawTitle = book.Title;
+            cookbookGenerated++;
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(PopulationManager), nameof(PopulationManager.RollOneFrom))]
+    private static class CookbookPopulationProbe
+    {
+        private static bool Prefix(string PopulationName, ref PopulationResult __result)
+        {
+            if (cookbookFocus == null || PopulationName != "Ingredients0")
+                return true;
+            __result = new PopulationResult(FixtureIngredient);
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(GameObject), nameof(GameObject.Destroy))]
+    private static class CookbookDestroyProbe
+    {
+        private static bool Prefix(GameObject __instance, ref bool __result)
+        {
+            if (cookbookFocus == null || (__instance != cookbookFocus && __instance.Blueprint != "StandaloneMarkovBook"))
+                return true;
+            __result = true;
+            return false;
+        }
+    }
+
+    private static GameObject CookbookObject(string id, string name)
+    {
+        var obj = new GameObject { Render = new Render { DisplayName = name } };
+        GC.SuppressFinalize(obj);
+        obj.SetBlueprint(new GameObjectBlueprint { Name = id });
+        return obj;
+    }
+
+    private static string VerifyCookbookTitles(bool chinese, string gameData, string catalog)
+    {
+        const string module = "HallelujahJeff.QudZhWorkshopProbe.";
+        var titleText = AccessTools.TypeByName(module + "MarkovTitleText");
+        if (titleText == null)
+            return null;
+
+        var capture = AccessTools.TypeByName(module + "MarkovTitleCapturePatch");
+        var content = AccessTools.Method(typeof(MarkovBook), nameof(MarkovBook.SetContents));
+        var instructions = PatchProcessor.GetCurrentInstructions(content);
+        Check(instructions.Count(instruction => instruction.Calls(AccessTools.Method(capture, "Generate"))) == 1
+            && instructions.Count(instruction => instruction.Calls(AccessTools.Method(capture, "Bind"))) == 5,
+            "The original Markov title or decoration argument was not intercepted.");
+        var corpusPatch = AccessTools.TypeByName(module + "MarkovTitleCorpusPatch");
+        var loadCorpus = AccessTools.Method(typeof(MarkovChainData), nameof(MarkovChainData.LoadFromFile));
+        Check(PatchProcessor.GetCurrentInstructions(loadCorpus).Count(
+            instruction => instruction.Calls(AccessTools.Method(corpusPatch, "FromJson"))) == 1,
+            "The original corpus loader is not stamping its actual input.");
+
+        string input = File.ReadAllText(Path.Combine(gameData, FixtureCorpus));
+        var corpus = JsonConvert.DeserializeObject<MarkovChainData>(input);
+        corpus.OnAfterDeserialize();
+        AccessTools.Method(titleText, "Stamp").Invoke(null, new object[] { corpus, input });
+        var oldCorpus = MarkovBook.CorpusData;
+        MarkovBook.CorpusData = new Dictionary<string, MarkovChainData> { [FixtureCorpus] = corpus };
+
+        var oldCore = XRLCore.Core;
+        var oldStat = (Stat.Rand, Stat.Rnd, Stat.Rnd2, Stat.Rnd4, Stat.Rnd5, Calc.R);
+        var oldHistory = HistoricStringExpander.nullHistory;
+        var factoryField = AccessTools.Field(typeof(GameObjectFactory), "_Factory");
+        var oldFactory = factoryField.GetValue(null);
+        var liquidField = AccessTools.Field(typeof(LiquidVolume), "_Liquids");
+        var oldLiquids = liquidField.GetValue(null);
+        var core = Blank<XRLCore>();
+        core.Game = Blank<XRLGame>();
+        core.Game.StringGameState = new Dictionary<string, string>();
+        XRLCore.Core = core;
+        factoryField.SetValue(null, new GameObjectFactory());
+        var liquid = new BaseLiquid();
+        liquid.ID = "salt";
+        liquid.Blueprint = Blank<LiquidBlueprint>();
+        liquid.Blueprint.DisplayName = "盐";
+        liquid.Blueprint.PreparedCookingIngredient = "salt";
+        liquidField.SetValue(null, new StringMap<BaseLiquid> { ["salt"] = liquid });
+        cookbookFocus = CookbookObject(FixtureIngredient, chinese ? "星苹果" : "starapple");
+        string mealTitle = null;
+        try
+        {
+            var ornaments = new HashSet<string>();
+            for (int seed = 0; seed < 192; seed++)
+            {
+                cookbookSeed = seed;
+                string original = "=MARKOVTITLE=".StartReplace().ToString();
+                var rng = (Stat.Rand.Next(), Stat.Rnd.Next(), Stat.Rnd2.Next(), Stat.Rnd4.Next(), Stat.Rnd5.Next(), Calc.R.Next());
+                ornament(original);
+                string display = "=MARKOVTITLE:reviewZh=".StartReplace().ToString();
+                Check(cookbookRawTitle == original && rng == (Stat.Rand.Next(), Stat.Rnd.Next(), Stat.Rnd2.Next(),
+                    Stat.Rnd4.Next(), Stat.Rnd5.Next(), Calc.R.Next()), "Markov display changed the canonical title or random state.");
+                Check(chinese ? HasChinese(display) && !display.Contains("Unabridged") : display == original,
+                    "A reviewed title failed display or English fallback: " + display);
+            }
+            Check(ornaments.SetEquals(new[] { "", "volume", "edition", "complete" }), "Generation did not exercise all four title decorations.");
+
+            const string rawPlural = "=spice:cooking.cookbooks.focalName.!random|plural=";
+            const string rawNormal = "=spice:cooking.cookbooks.focalName.!random=";
+            var lookup = AccessTools.Method(typeof(StringsLoader), "ContextStrings");
+            var plain = (StringMap<string>)lookup.Invoke(null, new object[] { "Cookbook Focus Name" });
+            var plural = (StringMap<string>)lookup.Invoke(null, new object[] { "Cookbook Focus Name, not preserve or liquid" });
+            plain.TryGetValue(rawNormal, out string plainFrame);
+            plural.TryGetValue(rawPlural, out string pluralFrame);
+            var titleRoutes = new HashSet<int>();
+            try
+            {
+                foreach (string mode in new[] { "solid", "preserve", "liquid" })
+                {
+                    cookbookFocus = CookbookObject(FixtureIngredient, chinese ? "星苹果" : "starapple");
+                    string focus = chinese ? "星苹果" : "starapple";
+                    if (mode == "preserve")
+                        cookbookFocus.GetBlueprint().Tags["Preservable"] = "";
+                    if (mode == "liquid")
+                    {
+                        var volume = new LiquidVolume { Primary = "salt", Volume = 3 };
+                        volume.ComponentLiquids.Add("salt", 1000);
+                        cookbookFocus.LiquidVolume = volume;
+                        cookbookFocus.PartsList.Add(volume);
+                        focus = chinese ? "盐" : "salt";
+                    }
+                    for (int seed = 0; seed < 48; seed++)
+                    {
+                        var display = Generate(seed);
+                        titleRoutes.Add(display.Branch);
+                        Check((display.Draws == 1) == (display.Branch is >= 3 and <= 5),
+                            "The selected cookbook branch drew an unexpected standalone book: " + display.Branch + " / " + display.Draws);
+                        Check(display.Title.IndexOf(focus, StringComparison.OrdinalIgnoreCase) >= 0 && (chinese
+                            ? display.Title.Contains(StatusMark) && !display.Title.Contains("MARKOVTITLE")
+                            : !display.Title.Contains(StatusMark)), "Generated cookbook missed its original focus: " + display.Title);
+                        if (!chinese)
+                            continue;
+                        if (display.Draws == 1)
+                            mealTitle ??= display.Title;
+                        plain[rawNormal] = rawNormal;
+                        plural[rawPlural] = rawPlural;
+                        var original = Generate(seed);
+                        plain[rawNormal] = plainFrame;
+                        plural[rawPlural] = pluralFrame;
+                        Check(display.Rng == original.Rng && display.Branch == original.Branch
+                            && display.Draws == original.Draws && display.Raw == original.Raw,
+                            "Cookbook display changed its branch, standalone title or random state.");
+                    }
+                }
+                Check(titleRoutes.SetEquals(Enumerable.Range(0, 8)), "The title probe missed a cookbook branch.");
+            }
+            finally
+            {
+                if (plainFrame == null) plain.Remove(rawNormal);
+                if (pluralFrame == null) plural.Remove(rawPlural);
+            }
+            if (chinese)
+            {
+                VerifyMarkovClueTitles(catalog, titleText);
+                core.Game.StringGameState["*Sultan1Name*"] = "雾叶";
+                var project = AccessTools.Method(titleText, "Project");
+                string digest = (string)AccessTools.Method(titleText, "Text").Invoke(null, new object[] { "SourceDigest" });
+                string named = (string)project.Invoke(null, new object[] { "Resheph and 雾叶", digest });
+                Check(named == "瑞舍夫、雾叶·流浪者的回忆", "A generated title lost a corpus row or a world character: " + named);
+                var foreign = JsonConvert.DeserializeObject<MarkovChainData>(input);
+                foreign.OnAfterDeserialize();
+                AccessTools.Method(titleText, "Stamp").Invoke(null, new object[] { foreign, input + "\n" });
+                MarkovBook.CorpusData[FixtureCorpus] = foreign;
+                cookbookSeed = 13;
+                string unsupported = "=MARKOVTITLE:reviewZh=".StartReplace().ToString();
+                Check(unsupported == cookbookRawTitle, "An unsupported corpus was matched by the stock title fingerprint.");
+            }
+
+            void ornament(string title)
+            {
+                ornaments.Add(title.Contains(", Vol. ") ? "volume" : title.EndsWith(" Edition") ? "edition"
+                    : title.EndsWith(": Unabridged") ? "complete" : "");
+            }
+
+            (string Title, string Raw, int Draws, int Branch, (int, int, int, int, int, int) Rng) Generate(int seed)
+            {
+                cookbookSeed = seed + 500;
+                cookbookGenerated = 0;
+                cookbookRawTitle = null;
+                Stat.ReseedFrom(seed);
+                var choices = new CookbookTitleRandom(seed);
+                Stat.Rnd4 = choices;
+                HistoricStringExpander.nullHistory = core.Game.sultanHistory = new History(0, choices);
+                var book = new Cookbook { Style = "Focal", Tier = 0, NumberOfIngredients = "0",
+                    ParentObject = CookbookObject("FocalCookbook", "") };
+                book.GenerateCookbook();
+                Check(book.recipes.Count == 0 && book.Tier == 0, "Cookbook title generation changed its recipes or gameplay data.");
+                return (ColorUtility.StripFormatting(book.ParentObject.Render.DisplayName), cookbookRawTitle, cookbookGenerated, choices.Branch,
+                    (Stat.Rand.Next(), Stat.Rnd.Next(), Stat.Rnd2.Next(), Stat.Rnd4.Next(), Stat.Rnd5.Next(), Calc.R.Next()));
+            }
+        }
+        finally
+        {
+            cookbookFocus = null;
+            MarkovBook.CorpusData = oldCorpus;
+            XRLCore.Core = oldCore;
+            (Stat.Rand, Stat.Rnd, Stat.Rnd2, Stat.Rnd4, Stat.Rnd5, Calc.R) = oldStat;
+            HistoricStringExpander.nullHistory = oldHistory;
+            liquidField.SetValue(null, oldLiquids);
+            factoryField.SetValue(null, oldFactory);
+        }
+        System.Console.WriteLine("Cookbook titles: 192 original Markov titles, 144 focal books, all decorations and random streams.");
+        return mealTitle;
+    }
+
+    private static void VerifyMarkovClueTitles(string catalog, Type titleText)
+    {
+        const string scope = "QudL10n Markov Isner complete clue";
+        var present = AccessTools.Method(AccessTools.TypeByName(titleText.Namespace + ".MarkovTitleClues"), "Present");
+        var clues = XElement.Load(catalog).Elements("string").Where(node => (string)node.Attribute("Context") == scope).ToArray();
+        Check(clues.Length == 84, "Incorrect documented clue title count.");
+        foreach (var node in clues)
+        {
+            string original = ((string)node.Attribute("ID")).Replace(",", "").Replace(".", "")
+                .Replace("=landmark=", "Red Rock").Replace("=direction=", "north").Replace("=distance=", "7");
+            string expected = ((string)node.Attribute("Value")).Replace("=landmark=", "红岩")
+                .Replace("=direction=", "北").Replace("=distance=", "7");
+            Check((string)present.Invoke(null, new object[] { "Of the " + original }) == expected,
+                "A Markov title clue changed its object, direction, or distance: " + original);
+        }
+    }
+}
