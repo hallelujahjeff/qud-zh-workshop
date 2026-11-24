@@ -12,13 +12,13 @@ from quest_catalog import CLEAN, read_catalogs
 OVERLAY = "EffectsDetails.QudZh.zh.xml"
 SOURCE = "EffectsDetails.xml"
 PREFIX = "QudL10n.Character.EffectDetails."
-PARAMETER_NODES = {"stat", "saveline", "switch", "case", "default"}
+PARAMETER_NODES = {"stat", "statline", "saveline", "switch", "case", "default"}
 
 
 def parameters(node, branches=()):
     """Include the surrounding conditions in each numerical binding."""
     if node.tag in PARAMETER_NODES:
-        attrs = tuple(sorted((key, value) for key, value in node.attrib.items() if key != "Unit"))
+        attrs = tuple(sorted((key, value) for key, value in node.attrib.items() if key not in {"Unit", "DisplayName"}))
         yield branches, node.tag, attrs
         if node.tag in {"switch", "case", "default"}:
             branches += ((node.tag, attrs),)

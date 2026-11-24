@@ -46,6 +46,8 @@ python tests/verify_quest_preview.py --game "<游戏工作区>"
 
 经典能力管理器与原生状态模板批次增加 `EffectsDetails.QudZh.zh.xml`。最终联测时，可切换经典界面，检查能力管理器的快捷键、排序、冷却与禁用提示，再对照睡眠、魅惑和护盾状态详情。
 
+原版能力描述批次增加 `ActivatedAbilities.QudZh.zh.xml`。最终联测时可查看碾压、盾击、冲刺和组装炮塔详情，并对照装备、属性或算力变化后显示的数值。离线记录见 `local/harmony-ability-templates-zh.csv` 和 `local/harmony-ability-templates-en.csv`。
+
 ## DLL 替换线
 
 Windows 2.0.212.32 私有预发布包通过 GitHub Releases 分发。[安装、依赖和回滚](docs/dll-preview.md)

@@ -668,6 +668,7 @@ internal static partial class QuestPreviewProbe
         VerifyChargen(chinese, args[1], args[4], args[7], args[10]);
         VerifyAbilityAndStatus(chinese, args[1], args[11]);
         VerifyComplexStatus(chinese, args[1], args[4], args[7], args[12]);
+        VerifyNativeAbilityTemplates(chinese, args[1], args[4], args[7], args[13]);
         var targets = harmony.GetPatchedMethods().Where(method => method.Module == typeof(GameObject).Module)
             .Select(method => (Token: method.MetadataToken.ToString("X8"), Hooks: Harmony.GetPatchInfo(method)))
             .Select(target => (target.Token, Names: target.Hooks.Prefixes.Concat(target.Hooks.Postfixes)

@@ -88,6 +88,12 @@ def generate(release, catalog):
         if context == CHARACTER + "PropertyAdjustment":
             add("PropertyAdjustment", "PropertyAdjust:" + raw, value)
             continue
+        if context in {CHARACTER + "AbilityStatValue", CHARACTER + "AbilityStatChange"}:
+            group = "StatValue" if context.endswith("StatValue") else "StatChange"
+            # The shared attribute-save template also renders Shield Slam's Strength value.
+            if not (group == "StatValue" and raw == "StrengthSave"):
+                add(group, group + ":" + raw, value)
+            continue
         if suffix.startswith("PropertyAdjustment."):
             add("PropertyAdjustment", "Property:" + part(suffix.removeprefix("PropertyAdjustment.")) + raw, value)
             continue
@@ -131,17 +137,20 @@ def generate(release, catalog):
         add("Classic", "Classic:" + raw, value)
 
     for row in native.iter("string"):
-        if row.get("Context") == BOOK:
+        context = row.get("Context")
+        if context == BOOK:
             raw, value = row.attrib["ID"], row.get("Value") or row.text
             if raw in BOOK_LABELS:
                 value = value.replace("=objectName|reviewZhReference|reviewZhWithoutMark=", "=objectName=")
                 add("Book", BOOK_LABELS[raw], value)
-        elif row.get("Context") == "activated ability classes":
+        elif context == "activated ability classes":
             value = row.get("Value") or row.text
             if not value or CLEAN.search(value):
                 raise ValueError(f"Invalid ability category: {row.get('ID')}")
             ET.SubElement(root, "string", Context="activated ability classes", ID=row.attrib["ID"], Value=value)
             counts["AbilityClass"] = counts.get("AbilityClass", 0) + 1
+        elif context == "QudL10n Statistic Key Display":
+            add("StatAttribute", "StatAttribute:" + row.attrib["ID"], row.get("Value") or row.text)
     if counts.get("Book") != len(BOOK_LABELS) or not set(group[:-1] for group in PREFIXES.values()) <= counts.keys():
         raise ValueError("The verified ability or status resources are incomplete.")
     return ET.tostring(root, encoding="utf-8", xml_declaration=True), counts

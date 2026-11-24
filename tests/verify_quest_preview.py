@@ -17,6 +17,7 @@ VARIANT_PROBE = PROBE.with_name("MutationVariantProbe.cs")
 CHARGEN_PROBE = PROBE.with_name("ChargenProbe.cs")
 ABILITY_STATUS_PROBE = PROBE.with_name("AbilityStatusProbe.cs")
 COMPLEX_STATUS_PROBE = PROBE.with_name("ComplexStatusProbe.cs")
+ABILITY_TEMPLATE_PROBE = PROBE.with_name("AbilityTemplateProbe.cs")
 EXECUTABLE = ROOT / "local" / "QuestPreviewProbe.exe"
 CATALOG = ROOT / "dist" / "QudZhHarmonyPreview" / "Strings.Quests.zh.xml"
 SOURCE = CATALOG.with_name("QuestDisplayPatch.cs")
@@ -56,9 +57,10 @@ def main():
         chargen_audit = EXECUTABLE.with_name(f"harmony-chargen-{args.culture}.csv")
         status_audit = EXECUTABLE.with_name(f"harmony-ability-status-{args.culture}.csv")
         complex_status_audit = EXECUTABLE.with_name(f"harmony-complex-status-{args.culture}.csv")
+        ability_template_audit = EXECUTABLE.with_name(f"harmony-ability-templates-{args.culture}.csv")
         return native_run(EXECUTABLE, [
             args.culture, CATALOG, audit, numeric_audit, game_data, targets, missile_audit, language_pack,
-            mutation_audit, variant_audit, chargen_audit, status_audit, complex_status_audit
+            mutation_audit, variant_audit, chargen_audit, status_audit, complex_status_audit, ability_template_audit
         ],
                           stage=stock.parent, internal_calls={
             "UnityEngine.AnimationCurve::Internal_Create_Injected": curve(lambda keyframes: None),
@@ -70,7 +72,8 @@ def main():
     references = [stock, *(file for file in sorted(build.MANAGED.glob("*.dll")) if file.name != stock.name)]
     build.run([build.DOTNET, build.CSC, "/nologo", "/nostdlib+", "/utf8output", f"/out:{EXECUTABLE}",
                *(f"/reference:{file}" for file in references), SOURCE, PROBE, PLACE_PROBE, MISSILE_PROBE,
-               MUTATION_PROBE, VARIANT_PROBE, CHARGEN_PROBE, ABILITY_STATUS_PROBE, COMPLEX_STATUS_PROBE])
+               MUTATION_PROBE, VARIANT_PROBE, CHARGEN_PROBE, ABILITY_STATUS_PROBE, COMPLEX_STATUS_PROBE,
+               ABILITY_TEMPLATE_PROBE])
     # Unity Mono can initialize only once in each process.
     for language in ("zh", "en"):
         subprocess.run([sys.executable, __file__, "--game", str(game), "--culture", language], check=True)

@@ -1,0 +1,129 @@
+namespace HallelujahJeff.QudZhWorkshopProbe
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Linq;
+    using System.Reflection;
+    using System.Reflection.Emit;
+    using HarmonyLib;
+    using XRL;
+    using XRL.Templates;
+    using XRL.World.Text.Delegates;
+
+    [HarmonyPatch(typeof(XMLTemplateReplacers), nameof(XMLTemplateReplacers.Value))]
+    internal static class AbilityTemplateValuePatch
+    {
+        private static string Format(string source, string rule, string parameter, string value)
+            => AbilityStatusText.Text("StatValue:" + rule)?.StartReplace().SetArgument(parameter, value, Silent: true).ToString()
+                ?? source;
+
+        private static string Save(string source)
+        {
+            int space = source.LastIndexOf(' ');
+            if (space <= 0 || !int.TryParse(source.Substring(space + 1), out _))
+                return source;
+            string[] attributes = source.Substring(0, space).Split('/').Select(key =>
+                AbilityStatusText.Text("StatAttribute:" + key.Trim())).ToArray();
+            string template = attributes.All(attribute => attribute != null) ? AbilityStatusText.Text("StatValue:AttributeSave") : null;
+            return template?.StartReplace().SetArgument("attribute", string.Join("／", attributes), Silent: true)
+                .SetArgument("difficulty", source.Substring(space + 1), Silent: true).ToString() ?? source;
+        }
+
+        private static string Display(string source, StatCollector stats, string key, ref string unit)
+        {
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(source))
+                return source;
+            string mode = stats.mode;
+            if ((key == "Duration" && source == "7-9 rounds" && (mode == "effect details" || mode == "ability ShadeOilPhase"))
+                || (key == "Cooldown" && source == "once per night" && mode == "ability CommandToggleNocturnalApex"))
+            {
+                if (AbilityStatusText.Text("StatValue:" + source) is string full)
+                {
+                    unit = "";
+                    return full;
+                }
+            }
+            if (mode == "ability CommandTinkerTurret" && key == "TurretName")
+            {
+                const string suffix = " turret";
+                if (source == "turret" || source == "random turret" || source == "dynamic turret")
+                    return AbilityStatusText.Text("StatValue:" + source) ?? source;
+                if (source.EndsWith(suffix, StringComparison.Ordinal) && source.Length > suffix.Length)
+                    return Format(source, "NamedTurret", "weapon", source.Substring(0, source.Length - suffix.Length));
+            }
+            if (mode == "ability CommandRunOver" && (key == "Knockdown" || key == "Daze"))
+                return Save(source);
+            if (mode == "ability CommandShieldSlam")
+            {
+                if (key == "KnockdownSave" && source.StartsWith("Strength ", StringComparison.Ordinal))
+                    return Save(source);
+                if (key == "Damage" && source.EndsWith("shield AV", StringComparison.Ordinal)
+                    && AbilityStatusText.Text("StatValue:shield AV") is string shield)
+                    return source.Substring(0, source.Length - "shield AV".Length) + shield;
+            }
+            if (key == "KnockdownChance" && source == "Strength / Agility vs. character level"
+                && (mode == "mutation leveltext" || mode == "ability CommandSlog"))
+                return AbilityStatusText.Text("StatValue:" + source) ?? source;
+            return source;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var item = AccessTools.Field(typeof(ValueTuple<string, bool, int>), nameof(ValueTuple<string, bool, int>.Item1));
+            int[] reads = Enumerable.Range(0, code.Count - 2).Where(i => code[i].LoadsField(item)
+                && code[i + 1].opcode == OpCodes.Stloc_2 && code[i + 2].opcode == OpCodes.Ldloc_2).ToArray();
+            if (reads.Length == 1)
+            {
+                code.InsertRange(reads[0] + 1, new[]
+                {
+                    new CodeInstruction(OpCodes.Ldarg_1),
+                    new CodeInstruction(OpCodes.Ldarg_2),
+                    new CodeInstruction(OpCodes.Ldarga_S, (byte)3),
+                    CodeInstruction.Call(typeof(AbilityTemplateValuePatch), nameof(Display)),
+                });
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class AbilityTemplateChangesPatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods() => new[]
+        {
+            AccessTools.Method(typeof(StatCollector), nameof(StatCollector.AddChangePostfix),
+                new[] { typeof(string), typeof(int), typeof(string) }),
+            AccessTools.Method(typeof(StatCollector), nameof(StatCollector.AddPercentChangePostfix)),
+            AccessTools.Method(typeof(StatCollector), nameof(StatCollector.AddChangePostfix),
+                new[] { typeof(string), typeof(int), typeof(int), typeof(string) }),
+        };
+
+        private static void Prefix(StatCollector __instance, out string __state)
+            => __state = QuestText.IsChinese ? __instance.postfix : null;
+
+        private static void Postfix(StatCollector __instance, string what, string dueTo, int __result, string __state)
+        {
+            if (__state == null || __result == 0 || !__instance.postfix.StartsWith(__state, StringComparison.Ordinal))
+                return;
+            string property = AbilityStatusText.Text("StatChange:" + what);
+            string template = AbilityStatusText.Text(__result > 0 ? "StatChange:Increase" : "StatChange:Decrease");
+            if (property == null || template == null)
+                return;
+            string line = __instance.postfix.Substring(__state.Length);
+            string prefix = "\n" + what + (__result > 0 ? " increased by " : " reduced by ");
+            string suffix = " due to " + dueTo + ".";
+            if (!line.StartsWith(prefix, StringComparison.Ordinal) || !line.EndsWith(suffix, StringComparison.Ordinal)
+                || line.Length <= prefix.Length + suffix.Length)
+                return;
+            string amount = line.Substring(prefix.Length, line.Length - prefix.Length - suffix.Length);
+            string reason = string.IsNullOrEmpty(dueTo) ? "" : (AbilityStatusText.Text("StatChange:" + dueTo) ?? dueTo);
+            if (dueTo == "your horrifying presence" &&
+                AbilityStatusText.Match("Property", "Horrifying", "horrifying presence") is string trait &&
+                AbilityStatusText.Text("StatChange:YourTrait") is string traitTemplate)
+                reason = traitTemplate.StartReplace().SetArgument("trait", trait, Silent: true).ToString();
+            __instance.postfix = __state + template.StartReplace().SetArgument("property", property, Silent: true)
+                .SetArgument("amount", amount, Silent: true).SetArgument("reason", reason, Silent: true).ToString();
+        }
+    }
+}
