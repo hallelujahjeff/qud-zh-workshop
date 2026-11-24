@@ -29,6 +29,7 @@ from status_notice_catalog import (
 from cookbook_catalog import CLUES as TITLE_CLUES, FOCAL, READING as MARKOV_READING, SCOPE as TITLE_SCOPE
 from journal_note_catalog import CHAVVAH, REVEAL as OBSERVATION_REVEAL, SHARE as MAP_SHARE
 from liquid_notice_catalog import DRINK, DROP, FRENZY, GLITCH, PELLET, SOUP, SOURCE_ALIASES, SUNSLAG, SUNSLAG_JOURNAL, TONGUE
+from reward_and_speech_catalog import REWARD, WRAPPER
 
 
 def stock_tools(game):
@@ -214,7 +215,7 @@ def verify(game, merged, review, audit, out):
     archive_cases = [case for path in sorted((review / "render-audit").glob("cases-*.json"))
                      for case in json.loads(path.read_text(encoding="utf-8-sig"))]
     runtime_only = FOCAL | HOOKED_BREAK | SOUP | {TITLE_CLUES, TITLE_SCOPE, OBSERVATION_REVEAL, IMPALER, LATCH_DETAILS,
-                                                GLITCH, FRENZY, SUNSLAG_JOURNAL}
+                                                GLITCH, FRENZY, SUNSLAG_JOURNAL, REWARD, WRAPPER}
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
                 and case["context"] not in runtime_only]
     for index, case in enumerate(fixtures):
