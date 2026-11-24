@@ -13,6 +13,23 @@ FRAME = "The zealot yells {{W|'=speech='}}"
 PICK_REWARD = ("QudL10n.LOC-013656", "Choose a reward")
 RECEIVE_ITEM = "QudL10n.RightPanelLog.LOC-001683"
 RECEIPT = (RECEIVE_ITEM, "You receive =items.andList=!")
+PSYCHE = "QudL10n.PsycheReward"
+PSYCHE_JOURNAL = "QudL10n.LOC-002821"
+PSYCHE_LINES = {
+    "Offer": ("QudL10n.RightPanelLog.PsycheDecision", "Confirm"),
+    "Encoded": ("QudL10n.RightPanelLog.LOC-002819", "Encoded"),
+    "Vanished": ("QudL10n.RightPanelLog.LOC-002826", "Vanished"),
+    "Encoded.Text": (PSYCHE_JOURNAL, "You slew =victimName= and encoded their psyche's psionic bits on the holographic boundary of your own psyche."),
+    "Encoded.Mural": (PSYCHE_JOURNAL, "After a climactic battle of wills, =historyName= slew =victimName= and absorbed =possessive= psyche, thickening toward Godhood."),
+    "Vanished.Text": (PSYCHE_JOURNAL, "You slew =victimName= and watched their psyche radiate into nothingness."),
+    "Vanished.Mural": (PSYCHE_JOURNAL, "After a climactic battle of wills, =historyName= slew =victimName= and watched =possessive= psyche radiate into nothingness."),
+    "Ordinary.Text": (PSYCHE_JOURNAL, "You slew =victimName=."),
+    "Ordinary.Mural": (PSYCHE_JOURNAL, "After a climactic battle of wills, =historyName= slew =victimName=."),
+}
+PSYCHE_LINES.update({
+    branch + ".Gospel": ("QudL10n.RightPanelLog.PsycheGospel", branch)
+    for branch in ("Encoded", "Vanished", "Ordinary")
+})
 REWARD_KEYS = (
     "In return for your service, you receive:\n",
     "failed energy relay x=count=",
@@ -45,4 +62,11 @@ def add(catalog, merged):
             text += MARK
         ET.SubElement(root, "string", Context=context, ID=raw, Value=text, QudL10nScoped="true")
     ET.SubElement(root, "string", Context=RECEIVE_ITEM, ID="Item stack", Value="=name= ×=count=", QudL10nScoped="true")
+    for key, source in PSYCHE_LINES.items():
+        text = CLEAN.sub("", value(inputs[source])).replace("=victimName|reviewZhReference=", "=target=")
+        text = text.replace("=pretenderZh|reviewZhDeferredHistory=", "=pretender=")
+        text = text.replace("=historyName=", "=name=")
+        text = text.replace("要以决斗决定=factionName=的权利", "要通过决斗裁定=factionName=的权利")
+        text = text.replace("出于怜悯，留下了对方的心灵", "出于怜悯，没有将对方的心灵打散")
+        ET.SubElement(root, "string", Context=PSYCHE, ID=key, Value=text + MARK, QudL10nScoped="true")
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using System.Xml.Linq;
 using HarmonyLib;
+using HistoryKit;
 using Qud.API;
 using XRL;
 using XRL.Blueprints;
@@ -20,6 +21,234 @@ using TemporaryPart = XRL.World.Parts.Temporary;
 
 internal static partial class QuestPreviewProbe
 {
+    private const string PsycheSound = "Sounds/UI/ui_notification";
+    private static (GameObject Player, DialogResult Answer, string Faction, List<(string Kind, string Text, int Ego)> Trace) psycheReward;
+
+    private static void TracePsyche(string kind, string text)
+        => psycheReward.Trace.Add((kind, text, psycheReward.Player.GetStat("Ego").BaseValue));
+
+    private static bool PsycheAnswer(string Message, string Sound, bool AllowEscape, DialogResult defaultResult,
+        Action<DialogResult> callback, ref DialogResult __result)
+    {
+        Check(Sound == PsycheSound && AllowEscape && defaultResult == DialogResult.Yes && callback == null,
+            "The original psyche offer controls or sound changed.");
+        TracePsyche("offer", Message);
+        __result = psycheReward.Answer;
+        return false;
+    }
+
+    private static bool PsychePopup(string Message, string Title, string Sound, bool CopyScrap,
+        bool Capitalize, bool DimBackground, bool LogMessage, Genkit.Location2D PopupLocation)
+    {
+        Check(Title == null && Sound == PsycheSound && CopyScrap && Capitalize && DimBackground && LogMessage && PopupLocation == null,
+            "The psyche result changed its popup or right-side log options.");
+        TracePsyche("popup", Message);
+        return false;
+    }
+
+    private static bool PsycheFaction(bool VisibleOnly, ref string __result)
+    {
+        Check(VisibleOnly, "A hidden faction entered the original psyche story.");
+        TracePsyche("faction", null);
+        __result = psycheReward.Faction;
+        return false;
+    }
+
+    private static void PsycheJournal(string text) => TracePsyche("journal", text);
+
+    private static bool PsycheAchievement(AchievementInfo __instance)
+    {
+        Check(__instance == Achievement.ABSORB_PSYCHE, "A different achievement was unlocked.");
+        TracePsyche("achievement", null);
+        return false;
+    }
+
+    private sealed class PsycheHistoryRandom : Random
+    {
+        internal readonly List<int> Bounds = new List<int>();
+        internal PsycheHistoryRandom(int seed) : base(seed) { }
+        public override int Next(int min, int max)
+        {
+            Check(min == 0, "Unexpected lower bound in the psyche history draw.");
+            Bounds.Add(max);
+            return base.Next(min, max);
+        }
+    }
+
+    private static void VerifyPsycheRewards(bool chinese)
+    {
+        const string mark = "〔第2轮〕";
+        var patch = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.PsycheRewardPatch");
+        if (patch == null)
+            return;
+        var original = AccessTools.Method(typeof(AbsorbablePsyche), nameof(AbsorbablePsyche.HandleEvent),
+            new[] { typeof(BeforeDeathRemovalEvent) });
+        var instructions = PatchProcessor.GetCurrentInstructions(original);
+        foreach (string name in new[] { "Display", "Record" })
+            Check(instructions.Count(op => op.Calls(AccessTools.Method(patch, name))) == 3,
+                "Psyche reward hook missing from a stock call site: " + name);
+
+        var fixture = new Harmony("hallelujahjeff.qud.zh.psyche.reward.fixture");
+        void Prefix(MethodBase method, string handler, int priority = Priority.Last)
+            => fixture.Patch(method, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), handler)) { priority = priority });
+        var oldCore = XRLCore.Core;
+        var oldGenders = Gender.Genders;
+        var oldPronouns = PronounSet.DefaultPlayer;
+        var oldWorld = Stat.Rnd;
+        var oldHistory = Stat.Rnd4;
+        var oldJournal = JournalAPI.Accomplishments;
+
+        GameObject Person(string name, bool proper)
+        {
+            var person = new GameObject { Render = new Render { DisplayName = name }, GenderName = "neuter", PronounSetName = "" };
+            GC.SuppressFinalize(person);
+            var blueprint = new GameObjectBlueprint { Name = name };
+            AccessTools.Field(typeof(GameObjectBlueprint), "_Proper").SetValue(blueprint, (bool?)proper);
+            person.SetBlueprint(blueprint);
+            if (proper)
+                person.SetIntProperty("ProperNoun", 1);
+            return person;
+        }
+        try
+        {
+            Prefix(AccessTools.Method(typeof(Popup), nameof(Popup.ShowYesNo),
+                new[] { typeof(string), typeof(string), typeof(bool), typeof(DialogResult), typeof(Action<DialogResult>) }), nameof(PsycheAnswer));
+            Prefix(AccessTools.Method(typeof(Popup), nameof(Popup.Show)), nameof(PsychePopup), Priority.First);
+            Prefix(AccessTools.Method(typeof(Factions), nameof(Factions.GetMostLikedFormattedName)), nameof(PsycheFaction));
+            Prefix(AccessTools.Method(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment)), nameof(PsycheJournal));
+            Prefix(AccessTools.Method(typeof(AchievementInfo), nameof(AchievementInfo.Unlock)), nameof(PsycheAchievement));
+            Gender.Genders = new StringMap<Gender> { ["neuter"] = new Gender("neuter") };
+            PronounSet.DefaultPlayer = new PronounSet(_Subjective: "you", _Objective: "you", _PossessiveAdjective: "your");
+            var core = Blank<XRLCore>();
+            XRLCore.Core = core;
+            int Seed(bool hit) => Enumerable.Range(0, 1000).First(guess =>
+                (new Random(guess).Next(1, 101) <= AbsorbablePsyche.ABSORB_CHANCE) == hit);
+            var scenarios = new[] {
+                (Branch: "accept", Bonus: 3, Roll: true, Result: DialogResult.Yes),
+                (Branch: "decline", Bonus: 2, Roll: true, Result: DialogResult.No),
+                (Branch: "cancel", Bonus: 4, Roll: true, Result: DialogResult.Cancel),
+                (Branch: "ordinary", Bonus: 2, Roll: false, Result: DialogResult.Yes),
+                (Branch: "other killer", Bonus: 5, Roll: true, Result: DialogResult.Yes),
+                (Branch: "no reward", Bonus: 0, Roll: true, Result: DialogResult.Yes),
+            };
+            foreach (var scenario in scenarios)
+            {
+                string branch = scenario.Branch;
+                bool active = branch != "other killer" && branch != "no reward";
+                bool accepted = branch == "accept";
+                bool offered = active && scenario.Roll;
+                for (int seed = 0; seed < 6; seed++)
+                {
+                    var hero = Person(chinese ? "旅人" : "Traveler", true);
+                    hero.Statistics["Ego"] = new Statistic(new StatisticBlueprint { Name = "Ego", Minimum = 0 }) { _Value = 10, Owner = hero };
+                    bool proper = seed % 2 == 0;
+                    var name = chinese ? proper ? "{{R|红鳍}}" : "{{R|灵能猎手}}" : proper ? "{{R|Redfin}}" : "{{R|psychic hunter}}";
+                    var victim = Person(name, proper);
+                    string coalition = chinese ? "绿洲同盟" : "the Oasis League";
+                    string faction = "{{G|" + coalition + "}}";
+                    var historyRandom = new PsycheHistoryRandom(seed);
+                    core.Game = Blank<XRLGame>();
+                    core.Game.Player = new GamePlayer { _Body = hero };
+                    core.Game.PlayerName = hero.Render.DisplayName;
+                    core.Game.StringGameState = new Dictionary<string, string>();
+                    core.Game.IntGameState = new Dictionary<string, int>();
+                    core.Game.RegisteredEvents = EventRegistry.Get();
+                    core.Game.TimeTicks = Calendar.TurnsPerDay * 16L;
+                    core.Game.sultanHistory = new History(0, historyRandom);
+                    JournalAPI.Accomplishments = new List<JournalAccomplishment>();
+                    psycheReward = (hero, scenario.Result, faction, new List<(string, string, int)>());
+                    var psyche = new AbsorbablePsyche { EgoBonus = scenario.Bonus, ParentObject = victim };
+                    var death = new BeforeDeathRemovalEvent { Killer = branch == "other killer" ? Person("other killer", false) : hero, Dying = victim };
+                    var worldBaseline = new Random(Seed(scenario.Roll));
+                    Stat.Rnd = new Random(Seed(scenario.Roll));
+                    Stat.Rnd4 = historyRandom;
+                    if (active)
+                        worldBaseline.Next(1, 101);
+
+                    Check(psyche.HandleEvent(death) && psyche.HandleEvent(death), "Psyche handling changed event completion or consumed its repeat dispatch.");
+                    Check(psyche.EgoBonus == (active ? 0 : scenario.Bonus) && Stat.Rnd.Next() == worldBaseline.Next(),
+                        "Psyche repeat dispatch, roll, or original bonus handling changed: " + branch);
+                    var trace = psycheReward.Trace;
+                    string stages = !active ? "" : accepted ? "offer,popup,faction,journal,achievement"
+                        : offered ? "offer,popup,faction,journal" : "faction,journal";
+                    Check(string.Join(",", trace.Select(row => row.Kind)) == stages
+                        && trace.All(row => row.Ego == (accepted && row.Kind != "offer" ? 10 + scenario.Bonus : 10)),
+                        "Original psyche event order or applied bonus changed: " + branch + " / " + string.Join(",", trace.Select(row => row.Kind + "=" + row.Ego)));
+                    Check(hero.GetStat("Ego").BaseValue == (accepted ? 10 + scenario.Bonus : 10)
+                        && JournalAPI.Accomplishments.Count == (active ? 1 : 0), "The reward or journal entry was duplicated.");
+                    int[] expectedBounds = !active ? Array.Empty<int>() : offered ? new[] { 3 } : new[] { 3, 2 };
+                    Check(historyRandom.Bounds.SequenceEqual(expectedBounds),
+                        "The original history draw order changed: " + string.Join(",", historyRandom.Bounds));
+                    var historyBaseline = new Random(seed);
+                    int pretender = active ? historyBaseline.Next(0, 3) : -1;
+                    if (active && !offered)
+                        historyBaseline.Next(0, 2);
+                    Check(historyRandom.Next() == historyBaseline.Next(), "Psyche history no longer agrees with the original random stream.");
+                    if (!active)
+                        continue;
+
+                    var journal = JournalAPI.Accomplishments.Single();
+                    Check(journal.Revealed && journal.Category == "general" && journal.MuralCategory == MuralCategory.Slays
+                        && journal.MuralWeight == (accepted ? MuralWeight.High : MuralWeight.Medium)
+                        && journal.Time == core.Game.TimeTicks && journal.ID == null && journal.AggregateWith == null && !journal.Tradable,
+                        "Original psyche journal metadata changed.");
+                    string fullReference = victim.GetReferenceDisplayName(WithDefiniteArticle: true);
+                    if (offered)
+                    {
+                        string prompt = trace[0].Text;
+                        string popup = trace[1].Text;
+                        Check(prompt.Contains(chinese ? name : fullReference)
+                            && prompt.EndsWith(chinese ? $"（永久增加{scenario.Bonus}点自我）{mark}" : "(+1 Ego permanently)", StringComparison.Ordinal),
+                            "Psyche offer did not preserve the name and actual Chinese reward: " + prompt);
+                        string expected = chinese
+                            ? accepted ? $"你编码了{name}的心灵，获得 +{{{{C|{scenario.Bonus}}}}} {{{{Y|自我}}}}！{mark}"
+                                : $"你停下脚步，看着{name}的心灵消散无踪。{mark}"
+                            : accepted ? "You encode the psyche of " + victim.BaseDisplayName + " and gain +{{C|1}} {{Y|Ego}}!"
+                                : "You pause as the psyche of " + victim.BaseDisplayName + " radiates into nothingness.";
+                        Check(popup == expected, "Incorrect psyche popup or English fallback: " + popup + " expected " + expected);
+                    }
+                    if (chinese)
+                    {
+                        string[] terms = { "觊觎者", "宣称者", "有志者" };
+                        Check(journal.Text.StartsWith("你杀死了" + name, StringComparison.Ordinal)
+                            && journal.MuralText.Contains("旅人杀死了" + name)
+                            && journal.GospelText.StartsWith($"{Calendar.GetYear()}年{Calendar.GetMonth()}月，一名{terms[pretender]}向旅人", StringComparison.Ordinal)
+                            && journal.GospelText.Contains(faction), "Psyche journal name, date, colored faction or random title was wrong: "
+                                + journal.Text + " / " + journal.MuralText + " / " + journal.GospelText);
+                        foreach (string text in new[] { journal.Text, journal.MuralText, journal.GospelText })
+                            Check(text.EndsWith(mark, StringComparison.Ordinal)
+                                && !System.Text.RegularExpressions.Regex.IsMatch(text, @"<|=|\b(?:the|a|an|it|his|her|either|own)\b",
+                                    System.Text.RegularExpressions.RegexOptions.IgnoreCase), "Psyche journal contains an unrendered placeholder or English grammar: " + text);
+                        Check(journal.GospelText.Contains(accepted ? "吸收进自己的心灵" : offered ? "任其消散于虚无" : "没有将对方的心灵打散"),
+                            "Psyche journal used the wrong outcome sentence.");
+                    }
+                    else
+                    {
+                        string[] terms = { "a pretender", "a claimant", "an aspirant" };
+                        string reference = offered && !accepted ? victim.GetReferenceDisplayName() : fullReference;
+                        Check(journal.Text.StartsWith("You slew " + reference, StringComparison.Ordinal)
+                            && journal.MuralText.StartsWith("After a climactic battle of wills, Traveler slew " + fullReference, StringComparison.Ordinal)
+                            && journal.GospelText.StartsWith($"In the month of {Calendar.GetMonth()} of {Calendar.GetYear()}, Traveler was challenged by {terms[pretender]}",
+                                StringComparison.Ordinal) && journal.GospelText.Contains(faction) && !journal.GospelText.Contains(mark),
+                            "The stock English journal changed: " + journal.Text + " / " + journal.MuralText + " / " + journal.GospelText);
+                    }
+                }
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            psycheReward = default;
+            JournalAPI.Accomplishments = oldJournal;
+            Stat.Rnd = oldWorld;
+            Stat.Rnd4 = oldHistory;
+            Gender.Genders = oldGenders;
+            PronounSet.DefaultPlayer = oldPronouns;
+            XRLCore.Core = oldCore;
+        }
+        Console.WriteLine("Psyche rewards: 36 stock events with repeat dispatch, three history outlets, original random choices, and unmodified reward order.");
+    }
+
     private static readonly List<AchievementInfo> specialAchievements = new List<AchievementInfo>();
 
     private static bool CaptureSpecialAchievement(AchievementInfo __instance)
