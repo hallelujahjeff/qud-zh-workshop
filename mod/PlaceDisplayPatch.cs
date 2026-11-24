@@ -39,7 +39,30 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var state = The.Game?.StringGameState;
             if (state != null && state.TryGetValue(StatePrefix + source, out string display))
                 return display;
-            return TryText("Fixed:" + source, out display) ? display : source;
+            if (TryText("Fixed:" + source, out display))
+                return display;
+            return ComposedPlace(source, state) ?? source;
+        }
+
+        private static readonly (string Suffix, string Template)[] CompoundNames =
+        {
+            (", goatfolk village", "GoatfolkVillage"), (" ，羊民村落", "GoatfolkVillage"),
+            (", goatfolk haunt", "GoatfolkHaunt"), (" ，羊民出没地", "GoatfolkHaunt"),
+        };
+
+        private static string ComposedPlace(string source, Dictionary<string, string> state)
+        {
+            foreach (var (suffix, key) in CompoundNames)
+            {
+                if (source.Length <= suffix.Length || !source.EndsWith(suffix, StringComparison.Ordinal))
+                    continue;
+                string name = source.Substring(0, source.Length - suffix.Length);
+                if (state == null || !state.TryGetValue(StatePrefix + name, out string translated)
+                    || !TryText("MapComposition:" + key, out string template))
+                    return null;
+                return template.StartReplace().SetArgument("name", translated, Silent: true).ToString();
+            }
+            return null;
         }
 
         internal static string MapName(JournalMapNote note)

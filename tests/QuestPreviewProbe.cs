@@ -761,6 +761,56 @@ internal static partial class QuestPreviewProbe
         }
     }
 
+    private static void VerifyMoveConfirmation(bool chinese, string directory)
+    {
+        var patch = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.MoveConfirmationPatch");
+        if (patch == null)
+            return;
+        var move = (MethodBase)AccessTools.Method(patch, "TargetMethod").Invoke(null, null);
+        var liquid = AccessTools.Method(patch, "Liquid");
+        var fall = AccessTools.Method(patch, "Fall");
+        var log = AccessTools.Method(typeof(MessageQueue), nameof(MessageQueue.AddPlayerMessage),
+            new[] { typeof(string), typeof(char), typeof(bool) });
+        var coreDirection = AccessTools.Field(typeof(XRLCore), "MoveConfirmDirection");
+        var code = PatchProcessor.GetCurrentInstructions(move);
+        foreach (var renderer in new[] { liquid, fall })
+        {
+            int index = code.FindIndex(instruction => instruction.Calls(renderer));
+            Check(index > 0 && code.Count(instruction => instruction.Calls(renderer)) == 1
+                && code[index - 1].IsLdarg(1) && code[index + 1].LoadsConstant('R')
+                && code[index + 2].LoadsConstant(1) && code[index + 3].Calls(log)
+                && code.Skip(index + 4).Take(7).Any(instruction => instruction.StoresField(coreDirection)),
+                "Movement confirmation no longer uses the original red message and confirmation state: " + renderer.Name);
+        }
+
+        const string liquidPrefix = "Are you sure you want to move into ";
+        const string fallPrefix = "Are you sure you want to drop down a level? Move ";
+        const string suffix = " again to confirm.";
+        var cases = new[]
+        {
+            ("N", "north", "再向北移动一次"), ("S", "south", "再向南移动一次"),
+            ("E", "east", "再向东移动一次"), ("W", "west", "再向西移动一次"),
+            ("NW", "northwest", "再向西北移动一次"), ("NE", "northeast", "再向东北移动一次"),
+            ("SW", "southwest", "再向西南移动一次"), ("SE", "southeast", "再向东南移动一次"),
+            ("U", "up", "再向上移动一次"), ("D", "down", "再向下移动一次"),
+            (".", "here", "再执行一次原地移动操作"), ("?", "somewhere", "再执行一次相同的移动操作"),
+            ("<", "up", "再向上移动一次"), (">", "down", "再向下移动一次"), ("ne", "northeast", "再向东北移动一次"),
+        };
+        var report = new List<string> { "Direction,Liquid,Fall" };
+        foreach (var (direction, expanded, instruction) in cases)
+        {
+            var parts = new[] { liquidPrefix, "the {{r|熔岩}}", "? Move ", expanded, suffix };
+            string a = (string)liquid.Invoke(null, new object[] { parts, direction });
+            string b = (string)fall.Invoke(null, new object[] { fallPrefix, expanded, suffix, direction });
+            Check(a == (chinese ? "确定要进入{{r|熔岩}}吗？" + instruction + "即可确认。" : string.Concat(parts))
+                && b == (chinese ? "确定要跳到下一层吗？" + instruction + "即可确认。" : fallPrefix + expanded + suffix),
+                "Wrong movement confirmation for " + direction + ": " + a + " / " + b);
+            report.Add(direction + ",\"" + a + "\",\"" + b + "\"");
+        }
+        File.WriteAllLines(Path.Combine(directory, "harmony-move-confirmation-" + (chinese ? "zh" : "en") + ".csv"), report);
+        System.Console.WriteLine("Movement confirmation: 2 stock red-log locations, 12 directions and 3 aliases.");
+    }
+
     private static int Main(string[] args)
     {
         string language = args[0];
@@ -776,6 +826,7 @@ internal static partial class QuestPreviewProbe
             VerifyNativeParameters(chinese, args[1]);
         }
         VerifyHistoryVocabulary(chinese, args[1], args[4], args[2]);
+        VerifyMoveConfirmation(chinese, Path.GetDirectoryName(args[2]));
         VerifyFixedNotices(chinese, args[2]);
         VerifyMissileNotices(chinese, args[1], args[6]);
         bool terminalVerified = VerifyPlaces(harmony, chinese, args[1], args[4]);

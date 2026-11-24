@@ -19,6 +19,10 @@ TEMPLATE = re.compile(r"=[@A-Za-z][^=\n]{0,250}=|<(?:spice|entity|history)\.[^>]
 PRONOUN = re.compile(r"(=spice\.entity:(subject|object|possessive)Pronoun(?:\|capitalize)?)=")
 CHRONICLE_TERMS = {"QudNativeReview Chronicle Color", "QudL10n.RightPanelLog.ChronicleWord"}
 SUPPORT = {("Calendar Year", "=year= AR")}
+MOVE_CONTEXTS = {"QudL10n.RightPanelLog.LOC-000846", "QudL10n.RightPanelLog.LOC-000849"}
+MOVE_DIRECTION = "QudL10n.RightPanelLog.MoveConfirmation.DirectionInstruction"
+MOVE_DIRECTIONS = {"north", "south", "east", "west", "northeast", "northwest", "southeast", "southwest",
+                   "up", "down", "here", "somewhere"}
 
 
 def chronicle_pronouns(text):
@@ -96,8 +100,12 @@ def reviewed_support(inputs):
     selected = {key: node for key, node in inputs.items() if key in SUPPORT or key[0] in CHRONICLE_TERMS}
     if not SUPPORT <= selected.keys() or not CHRONICLE_TERMS <= {key[0] for key in selected}:
         raise ValueError("Missing scoped history vocabulary dependencies.")
+    move = {key: node for key, node in inputs.items() if key[0] in MOVE_CONTEXTS or key[0] == MOVE_DIRECTION}
+    if ({key[1] for key in move if key[0] == MOVE_DIRECTION} != MOVE_DIRECTIONS
+            or {key[0] for key in move if key[0] in MOVE_CONTEXTS} != MOVE_CONTEXTS or len(move) != 14):
+        raise ValueError("Missing directional movement confirmations.")
     return [ET.Element("string", dict(node.attrib, Value=CLEAN.sub("", value(node)), QudL10nScoped="true"))
-            for _, node in sorted(selected.items())]
+            for _, node in sorted((selected | move).items())]
 
 
 def add(catalog, merged, release, audit):

@@ -12,8 +12,9 @@ from xml.etree import ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from native_template_catalog import STATIC_SUPPORT_CONTEXTS
-from upstream_lookup_catalog import TEMPLATE, replay_expected
+from native_template_catalog import STATIC_SUPPORT_CONTEXTS, source_index
+from upstream_lookup_catalog import MOVE_CONTEXTS, TEMPLATE, replay_expected
+from map_secret_catalog import COMPOSED_IDS, EXISTING_FIXED, audited_labels
 
 
 def stock_tools(game):
@@ -87,7 +88,7 @@ def run_child(game, exe, cases, statistics, catalog):
                       })
 
 
-def verify(game, merged, review, out):
+def verify(game, merged, review, audit, out):
     build, _ = stock_tools(game)
     payload = ROOT / "dist/QudZhHarmonyPreview"
     catalog = payload / "Strings.Quests.zh.xml"
@@ -97,13 +98,24 @@ def verify(game, merged, review, out):
                 for case in json.loads(path.read_text(encoding="utf-8-sig"))
                 if (case["context"], case["id"]) in fields]
     tested = {(case["context"], case["id"]) for case in fixtures}
-    remaining = fields.keys() - tested
+    remaining = {key for key in fields.keys() - tested if key[0] not in MOVE_CONTEXTS and key[1] not in COMPOSED_IDS}
     if not tested or any(context not in STATIC_SUPPORT_CONTEXTS and (TEMPLATE.search(id_) or TEMPLATE.search(fields[context, id_]))
                          for context, id_ in remaining):
         raise ValueError("The staged native parameters do not all have archived replay examples.")
     fixtures.extend({"name": f"Stock lookup {index}", "context": context, "id": id_,
                      "reader": "stock-lookup-text", "arguments": {}, "expected": fields[context, id_]}
                     for index, (context, id_) in enumerate(sorted(remaining)))
+    existing_cases = []
+    if any(id_ in COMPOSED_IDS for _, id_ in fields):
+        manifest = json.loads((merged / "merge-manifest.json").read_text(encoding="utf-8-sig"))
+        labels = audited_labels(Path(manifest["reference_release"]), audit, source_index(merged))
+        for location in sorted(EXISTING_FIXED):
+            context, id_, expected = labels[location]
+            if (context, id_) in fields:
+                raise ValueError(f"Map secret baseline is shadowed by a staged string: {location}")
+            existing_cases.append({"name": f"Workshop lookup {location}", "context": context, "id": id_,
+                                   "reader": "stock-lookup-text", "arguments": {}, "expected": expected})
+        fixtures.extend(existing_cases)
     if len(fixtures) != len({case["name"] for case in fixtures}):
         raise ValueError("Duplicate archived native parameter example.")
 
@@ -142,7 +154,9 @@ def verify(game, merged, review, out):
     if result.returncode or failed:
         print(result.stderr, file=sys.stderr)
         raise ValueError(f"{len(failed)} replay failures. First cases: {failed[:8]}")
-    print(f"Verified {len(fixtures)} examples for {len(fields)} staged string keys.")
+    print(f"Verified {len(fixtures)} examples for {len(tested | remaining)} staged string keys.")
+    if existing_cases:
+        print(f"Verified {len(existing_cases)} map secret labels supplied by the existing Workshop mod.")
 
 
 if __name__ == "__main__":
@@ -152,10 +166,12 @@ if __name__ == "__main__":
     parser.add_argument("--game", type=Path, default=ROOT.parent)
     parser.add_argument("--merged-resources", type=Path)
     parser.add_argument("--native-review", type=Path)
+    parser.add_argument("--fixed-audit", type=Path)
     args = parser.parse_args()
     game = args.game.resolve()
     merged = args.merged_resources or game / "outputs/qud-zh-merged-2.0.212.32"
     review = args.native_review or game / "LocalizationResearch/LocalizationResearch/NativeTemplateReview/2.0.212.32"
+    audit = args.fixed_audit or game / "LocalizationResearch/LocalizationResearch/HardcodedTextAudit/2.0.212.32/RightPanelLog/typed-calls.jsonl"
     out = ROOT / "local/harmony-native-parameters-validation.csv"
     out.parent.mkdir(exist_ok=True)
-    verify(game, merged.resolve(), review.resolve(), out)
+    verify(game, merged.resolve(), review.resolve(), audit.resolve(), out)

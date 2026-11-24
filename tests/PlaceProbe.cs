@@ -18,6 +18,7 @@ using XRL.Names;
 using XRL.Rules;
 using XRL.UI;
 using XRL.World;
+using XRL.World.WorldBuilders;
 
 internal static partial class QuestPreviewProbe
 {
@@ -145,6 +146,7 @@ internal static partial class QuestPreviewProbe
             forgotten.Reveal("again");
             Check(placeOutput.Count == 1 && forgotten.LearnedFrom == "fixture", "The same discovery emitted twice.");
             int revealCount = VerifyMapNoticeVariants(raw, translated, chinese, catalogPath);
+            VerifyComposedMapSecrets(raw, translated, chinese, catalogPath, displayCache);
             JournalAPI.MapNotes.Clear();
 
             string header = chinese ? "埃列什基伽勒带来了来自薄界的见解：\n\n"
@@ -357,6 +359,69 @@ internal static partial class QuestPreviewProbe
         }
         Check(tested == 13, "Some reviewed map notice variants were missing.");
         return tested;
+    }
+
+    private static void VerifyComposedMapSecrets(string source, string display, bool chinese, string catalogPath, FieldInfo displayCache)
+    {
+        const string prefix = "HallelujahJeff.QudZh.Places:MapComposition:";
+        if (!XElement.Load(catalogPath).Elements("string").Any(row => ((string)row.Attribute("ID")).StartsWith(prefix, StringComparison.Ordinal)))
+            return;
+
+        const string zoneId = "fixture.map-secrets";
+        const string category = "Settlements";
+        const string description = "\n{{Y|Directions fixture}}";
+        var builder = new JoppaWorldBuilder();
+        var variants = new[]
+        {
+            (", goatfolk village", "（羊民村落）"), (" ，羊民村落", "（羊民村落）"),
+            (", goatfolk haunt", "（羊民出没地）"), (" ，羊民出没地", "（羊民出没地）"),
+        };
+        var index = AccessTools.Field(typeof(JournalAPI), "_mapNotesByZone");
+        var oldIndex = index.GetValue(null);
+        index.SetValue(null, new Dictionary<string, List<JournalMapNote>>());
+        var previous = placeOutput.ToArray();
+        try
+        {
+            for (int i = 0; i < variants.Length; i++)
+            {
+                var (suffix, translatedSuffix) = variants[i];
+                string id = "harmony-settlement-secret-" + i;
+                string raw = source + suffix;
+                string expected = chinese ? display + translatedSuffix : raw;
+                placeOutput.Clear();
+                try
+                {
+                    Check(builder.AddSecret(zoneId, raw, new[] { "fixture" }, category, id) == id,
+                        "Original map secret registration did not return its ID.");
+                    var note = JournalAPI.GetMapNote(id);
+                    Check(note != null && note.Text == raw && note.Category == category && note.ZoneID == zoneId
+                        && note.Attributes.SequenceEqual(new[] { "fixture" }) && !note.Revealed
+                        && JournalAPI.GetMapNotesForZone(zoneId).Contains(note) && placeOutput.Count == 0,
+                        "Map secret registration changed the stored name, metadata, or reveal timing.");
+                    displayCache.SetValue(note, raw + description);
+                    Check(note.GetDisplayText() == expected + description && (string)displayCache.GetValue(note) == raw + description,
+                        "Map secret display changed the stored name or lost its description.");
+                    note.Reveal("fixture");
+                    string message = chinese ? "你把" + expected + "的位置记在日志的「{{W|地点 > 聚居地}}」栏。"
+                        : "You note the location of " + expected + " in the {{W|Locations > Settlements}} section of your journal.";
+                    Check(placeOutput.SequenceEqual(new[] { ("journal", message) }) && note.Revealed && note.Text == raw,
+                        "Map secret reveal did not use the expected name and original reveal state.");
+                    note.Category = "Named Locations";
+                    Check(note.GetDisplayText() == raw + description, "A player-authored settlement name was translated.");
+                }
+                finally
+                {
+                    JournalAPI.NotesByID.Remove(id);
+                }
+            }
+            System.Console.WriteLine("Map secret names verified: 4 original registrations, indexed lookups, entry and reveal displays.");
+        }
+        finally
+        {
+            index.SetValue(null, oldIndex);
+            placeOutput.Clear();
+            placeOutput.AddRange(previous);
+        }
     }
 
     private static int VerifyTerrainNames(NameStyle baseStyle, string source, string display, bool chinese, string catalogPath, string gameData)
