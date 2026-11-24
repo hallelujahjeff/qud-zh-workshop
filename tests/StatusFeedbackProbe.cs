@@ -25,6 +25,7 @@ internal static partial class QuestPreviewProbe
         internal string RejectEvent;
         internal bool Save;
         internal int Saves;
+        internal int LogsAtParticle;
         internal readonly List<(string Text, char Color)> Particles = new();
         internal readonly List<string> Popups = new();
     }
@@ -37,6 +38,7 @@ internal static partial class QuestPreviewProbe
         Check(__instance == feedback.Actor && !IgnoreVisibility && juiceDuration == 1.5f && floatLength == -8f,
             "A stock status particle changed its actor, visibility or timing.");
         feedback.Particles.Add((Text, Color));
+        feedback.LogsAtParticle = stepOutput.Count;
         return false;
     }
 
@@ -89,6 +91,7 @@ internal static partial class QuestPreviewProbe
             (typeof(Paralyzed), nameof(Paralyzed.FireEvent), new[] { typeof(Event) }, 1),
             (typeof(Prone), nameof(Prone.Apply), stockApply, 1),
             (typeof(Scintillating), nameof(Scintillating.Apply), stockApply, 1),
+            (typeof(ShatteredArmor), nameof(ShatteredArmor.HandleEvent), new[] { typeof(GetDisplayNameEvent) }, 1),
             (typeof(Stun), nameof(Stun.Apply), stockApply, 1),
             (typeof(Stun), nameof(Stun.HandleEvent), new[] { typeof(BeginTakeActionEvent) }, 2),
             (typeof(StunGasStun), nameof(StunGasStun.FireEvent), new[] { typeof(Event) }, 1),
@@ -102,6 +105,17 @@ internal static partial class QuestPreviewProbe
         Check(cripple.Count(op => op.Calls(AccessTools.Method(patch, "CrippleDuration"))) == 1
             && (string)translate.Invoke(null, new object[] { "*custom status*" }) == "*custom status*",
             "The original cripple counter or unmatched text fallback was not preserved.");
+        var armorCaption = AccessTools.Method(patch, "ArmorCaption");
+        foreach (var (type, sites) in new[] { (typeof(ShatterArmor), 2), (typeof(ShatterMentalArmor), 2), (typeof(ShatteredArmor), 1) })
+        {
+            var target = AccessTools.Method(type, "Apply", stockApply);
+            int actual = PatchProcessor.GetCurrentInstructions(target).Count(op => op.Calls(armorCaption));
+            Check(actual == sites, $"Expected {sites} localized particle sites in {type.Name}, found {actual}.");
+        }
+        Check(PatchProcessor.GetCurrentInstructions(AccessTools.Method(typeof(ShatteredArmor), nameof(ShatteredArmor.Apply), stockApply))
+            .Count(op => op.Calls(AccessTools.Method(patch, "CrackedLog"))) == 1
+            && (string)armorCaption.Invoke(null, new object[] { "test (", "3", ")", "Unmatched" }) == "test (3)",
+            "The equipment log hook or missing-frame fallback was not preserved.");
 
         var fixture = new Harmony("hallelujahjeff.qud.zh.status.feedback.fixture");
         void Prefix(MethodBase target, string name, int priority = Priority.Last)
@@ -131,7 +145,7 @@ internal static partial class QuestPreviewProbe
                 actor.AddPart(body, DoRegistration: false);
             }
             foreach (var (key, amount) in new[] { ("Energy", 1000), ("Speed", 100), ("MoveSpeed", 100),
-                ("DV", 6), ("Agility", 18), ("Intelligence", 17), ("Toughness", 16) })
+                ("AV", 10), ("MA", 8), ("DV", 6), ("Agility", 18), ("Intelligence", 17), ("Toughness", 16) })
                 actor.Statistics[key] = new Statistic(new StatisticBlueprint { Name = key, Minimum = -1000 }) { Owner = actor, _Value = amount };
             actor.Energy = actor.GetStat("Energy");
             return actor;
@@ -327,6 +341,94 @@ internal static partial class QuestPreviewProbe
                 "Synapse snap changed how the two stat bonuses are removed.");
             One("*突触断裂消退*", "*synapse snap wore off*", 'r');
             System.Console.WriteLine($"Status feedback: {samples} stock scenarios, 14 particle bindings, saves, immunity, durations and reversal passed.");
+
+            int armorStart = samples;
+            foreach (bool player in new[] { true, false })
+            {
+                var actor = Start(player, feet: false);
+                var physical = new ShatterArmor(5) { AVPenalty = 2 };
+                char color = ColorCoding.ConsequentialColorChar(null, actor);
+                feedback.RejectEvent = "ApplyShatterArmor";
+                Check(!actor.ApplyEffect(new ShatterArmor(2)) && actor.Stat("AV") == 10 && feedback.Particles.Count == 0,
+                    "An immune target lost physical armor or gained a particle.");
+                feedback.RejectEvent = null;
+                Check(actor.ApplyEffect(physical) && actor.Stat("AV") == 8, "Initial physical armor went out of sync.");
+                One("*破甲（护甲值-2）*", "*cleave (-2 AV)*", color);
+                feedback.Particles.Clear();
+                Check(!actor.ApplyEffect(new ShatterArmor(7) { AVPenalty = 3 }) && actor.Stat("AV") == 5
+                    && actor.GetEffect<ShatterArmor>() == physical && physical.Duration == 7 && physical.AVPenalty == 5,
+                    "Stacked physical armor or duration went out of sync.");
+                One("*破甲（护甲值-5）*", "*cleave (-5 AV)*", color);
+                Check(actor.RemoveEffect(physical) && actor.Stat("AV") == 10 && stepOutput.Count == 0,
+                    "Physical armor recovery or original quiet log changed.");
+            }
+            foreach (bool player in new[] { true, false })
+            {
+                var actor = Start(player);
+                var mental = new ShatterMentalArmor(8, MAPenalty: 2);
+                Check(actor.ApplyEffect(mental) && actor.Stat("MA") == 6, "Initial mental armor went out of sync.");
+                One("*灵能破甲（精神护甲-2）*", "*psionic cleave (-2 MA)*", 'b');
+                feedback.Particles.Clear();
+                Check(!actor.ApplyEffect(new ShatterMentalArmor(3, MAPenalty: 1)) && actor.Stat("MA") == 5
+                    && actor.GetEffect<ShatterMentalArmor>() == mental && mental.Duration == 8 && mental.MAPenalty == 3,
+                    "Stacked mental armor or duration went out of sync.");
+                One("*灵能破甲（精神护甲-3）*", "*psionic cleave (-3 MA)*", 'b');
+                Check(actor.RemoveEffect(mental) && actor.Stat("MA") == 8 && stepOutput.Count == 0,
+                    "Mental armor recovery or original quiet log changed.");
+                actor.Statistics.Remove("MA");
+                feedback.Particles.Clear();
+                Check(!actor.ApplyEffect(new ShatterMentalArmor(2)) && feedback.Particles.Count == 0,
+                    "A target without MA showed psionic cleave.");
+            }
+
+            foreach (var (player, equipped, armorValue) in new[] { (true, true, 4), (false, true, 2), (true, false, 4), (true, true, 0) })
+            {
+                var wearer = Start(player);
+                string label = chinese ? "{{Y|铁甲〔本轮〕}}" : "{{Y|iron armor}}";
+                var item = new GameObject { Render = new Render { DisplayName = label, Visible = true }, GenderName = "neuter",
+                    PronounSetName = "" };
+                GC.SuppressFinalize(item);
+                item.SetBlueprint(new GameObjectBlueprint { Name = "Fixture armor", Tags = new Dictionary<string, string>() });
+                item.Physics = new Physics { ParentObject = item, _Equipped = equipped ? wearer : null };
+                var armor = new Armor { ParentObject = item, AV = armorValue };
+                item.AddPart(armor, DoRegistration: false);
+                bool shouldApply = equipped && armorValue > 0;
+                var cracked = new ShatteredArmor(2, 4);
+                string englishName = chinese ? null : item.ShortDisplayNameStripped;
+                string englishLog = chinese ? null : item.Does("were") + " cracked.";
+                Check(item.ApplyEffect(cracked) == shouldApply, "The stock equipment fracture gate changed.");
+                if (!shouldApply)
+                {
+                    Check(feedback.Particles.Count == 0 && stepOutput.Count == 0 && armor.AV == armorValue,
+                        "Invalid equipment gained a fracture or emitted a notice.");
+                    continue;
+                }
+                Check(armor.AV == armorValue - 2 && feedback.LogsAtParticle == 0, "Equipment penalty or particle/log order changed.");
+                One("*铁甲开裂*", "*" + englishName + " cracked*", ColorCoding.ConsequentialColorChar(null, wearer));
+                Check(player ? stepOutput.Count == 1 && stepOutput[0].Message == Text("{{Y|铁甲}}开裂了。", englishLog)
+                    && lastStepLogColor == "R" && stepOutput[0].Flag : stepOutput.Count == 0,
+                    "The equipment log name, color, or player gate changed: " + string.Join(",", stepOutput));
+                string withTag = item.GetDisplayName();
+                string reference = item.GetDisplayName(Reference: true);
+                string tagText = Text("[{{r|开裂}}]", "[{{r|cracked}}]");
+                Check(withTag.Contains(tagText) && !reference.Contains(tagText),
+                    "The fracture tag or original reference gate changed: " + withTag + " / " + reference);
+                if (armor.AV > 0)
+                {
+                    feedback.Particles.Clear();
+                    stepOutput.Clear();
+                    englishName = chinese ? null : item.ShortDisplayNameStripped;
+                    englishLog = chinese ? null : item.Does("were") + " cracked.";
+                    Check(!item.ApplyEffect(new ShatteredArmor(6, 9)) && cracked.Amount == armorValue && cracked.Duration == 9
+                        && armor.AV == 0 && feedback.LogsAtParticle == 0, "Repeated fracture failed to cap loss or preserve its notice order.");
+                    One("*铁甲开裂*", "*" + englishName + " cracked*", ColorCoding.ConsequentialColorChar(null, wearer));
+                    Check(stepOutput.Count == 1 && stepOutput[0].Message == Text("{{Y|铁甲}}开裂了。", englishLog) && lastStepLogColor == "R",
+                        "Repeated fracture equipment log changed: " + string.Join(",", stepOutput));
+                }
+                Check(item.RemoveEffect(cracked) && armor.AV == armorValue && !item.GetDisplayName().Contains(tagText),
+                    "Equipment repair did not restore armor or clear its display tag.");
+            }
+            System.Console.WriteLine($"Armor feedback: {samples - armorStart} stock scenarios, five particles, display tag, and ordered player log passed.");
         }
         finally
         {

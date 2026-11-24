@@ -32,6 +32,7 @@ MELEE_OUTCOME = "QudL10n.RightPanelLog.MeleeOutcome"
 MELEE_GUARD = "QudL10n.RightPanelLog.MeleeGuard"
 STATUS_FEEDBACK = "QudL10n.Character.StatusFeedback"
 CRIPPLE_NOTICE = "QudL10n.RightPanelLog.LOC-001883"
+CRACKED_NOTICE = "QudL10n.RightPanelLog.LOC-002337"
 STATUS_PARTICLES = {
     "*crippled*", "*knocked prone*", "*made save vs. stun*", "*mobility impaired*", "*overburdened*",
     "*paralyzed*", "*remains stunned*", "*scintillating*", "*stunned*", "*suppressed*",
@@ -136,6 +137,15 @@ def add(catalog, merged, release, audit):
         write(STATUS_FEEDBACK, key, text + MARK)
     cripple = CLEAN.sub("", value(inputs[CRIPPLE_NOTICE, "Crippled"]))
     write(CRIPPLE_NOTICE, "Crippled", cripple.replace("持续 =rounds= 回合", "持续=rounds=回合") + MARK)
+    for key in ("ExistingArmorPenalty", "NewArmorPenalty", "ExistingMentalArmorPenalty", "NewMentalArmorPenalty",
+                "CrackedEquipment"):
+        text = CLEAN.sub("", value(inputs[STATUS_FEEDBACK, key]))
+        write(STATUS_FEEDBACK, key, text.replace(" -=amount=", "-=amount=") + MARK)
+    cracked = CLEAN.sub("", value(inputs[CRACKED_NOTICE, "Cracked"]))
+    write(CRACKED_NOTICE, "Cracked", cracked.replace("裂开", "开裂") + MARK)
+    cracked_tag = "[{{r|cracked}}]"
+    tag = CLEAN.sub("", value(inputs["ShatteredArmor Display Name Tag", cracked_tag]))
+    write(STATUS_FEEDBACK, cracked_tag, tag.replace("破裂", "开裂") + MARK)
 
     frame = current[AUTOACT, AUTOACT_FORM]
     previous = value(frame)

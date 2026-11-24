@@ -18,6 +18,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private const string Scope = "QudL10n.Character.StatusFeedback";
         private const int Cripple = 0x0600877F;
         private const int ParalyzedPopup = 0x06008B77;
+        private const int ShatterArmor = 0x06008D10;
+        private const int ShatterMentalArmor = 0x06008D25;
+        private const int ShatteredArmor = 0x06008D3B;
+        private const int CrackedNameTag = 0x06008D3F;
         private static readonly (int Method, string Caller, int Offset, string Raw)[] DisplaySites = {
             (Cripple, "XRL.World.Effects.Cripple::Apply", 0x005A, "*crippled*"),
             (Cripple, "XRL.World.Effects.Cripple::Apply", 0x009C, "*crippled*"),
@@ -27,6 +31,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             (ParalyzedPopup, "XRL.World.Effects.Paralyzed::FireEvent", 0x007C, "You are {{C|paralyzed}}!"),
             (0x06008BD8, "XRL.World.Effects.Prone::Apply", 0x010D, "*knocked prone*"),
             (0x06008CA5, "XRL.World.Effects.Scintillating::Apply", 0x0055, "*scintillating*"),
+            (CrackedNameTag, "XRL.World.Effects.ShatteredArmor::HandleEvent", 0x000F, "[{{r|cracked}}]"),
             (0x06008E08, "XRL.World.Effects.Stun::Apply", 0x00B8, "*stunned*"),
             (0x06008E0D, "XRL.World.Effects.Stun::HandleEvent", 0x006C, "*made save vs. stun*"),
             (0x06008E0D, "XRL.World.Effects.Stun::HandleEvent", 0x00EA, "*remains stunned*"),
@@ -36,8 +41,18 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             (0x06008E5C, "XRL.World.Effects.SynapseSnap::Remove", 0x0013, "*synapse snap wore off*"),
         };
 
-        private static IEnumerable<MethodBase> TargetMethods() => DisplaySites.GroupBy(site => site.Method)
-            .Select(sites => FixedNoticePatch.FindCaller(sites.Key, sites.First().Caller)).Where(method => method != null);
+        private static readonly (int Method, string Caller, int Offset, int ConcatOffset, string Prefix, string Suffix, string Key)[] ArmorSites = {
+            (ShatterArmor, "XRL.World.Effects.ShatterArmor::Apply", 0x019E, 0x0187, "*cleave (-", " AV)*", "ExistingArmorPenalty"),
+            (ShatterArmor, "XRL.World.Effects.ShatterArmor::Apply", 0x0214, 0x01FD, "*cleave (-", " AV)*", "NewArmorPenalty"),
+            (ShatterMentalArmor, "XRL.World.Effects.ShatterMentalArmor::Apply", 0x00D8, 0x00C6, "*psionic cleave (-", " MA)*", "ExistingMentalArmorPenalty"),
+            (ShatterMentalArmor, "XRL.World.Effects.ShatterMentalArmor::Apply", 0x010D, 0x00FB, "*psionic cleave (-", " MA)*", "NewMentalArmorPenalty"),
+            (ShatteredArmor, "XRL.World.Effects.ShatteredArmor::Apply", 0x012E, 0x0112, "*", " cracked*", "CrackedEquipment"),
+        };
+        private const string CrackedNotice = "QudL10n.RightPanelLog.LOC-002337";
+
+        private static IEnumerable<MethodBase> TargetMethods()
+            => DisplaySites.Select(site => (site.Method, site.Caller)).Concat(ArmorSites.Select(site => (site.Method, site.Caller)))
+                .Distinct().Select(site => FixedNoticePatch.FindCaller(site.Method, site.Caller)).Where(method => method != null);
 
         private static string Translate(string original)
             => QuestText.IsChinese && Strings.TryGetString(Scope, original, out string text) && !string.IsNullOrEmpty(text)
@@ -48,6 +63,23 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 && !string.IsNullOrEmpty(frame)
                 ? frame.StartReplace().SetArgument("rounds", duration).ToString() : original;
 
+        private static string ArmorCaption(string prefix, string argument, string suffix, string key)
+        {
+            if (!QuestText.IsChinese || !Strings.TryGetString(Scope, key, out string frame) || string.IsNullOrEmpty(frame))
+                return string.Concat(prefix, argument, suffix);
+            return key == "CrackedEquipment"
+                ? frame.StartReplace().SetArgument("item", NativeParameterReplacers.StripRoundMarks(argument), Silent: true).ToString()
+                : frame.StartReplace().SetArgument("amount", argument).ToString();
+        }
+
+        private static string CrackedLog(string original, GameObject item)
+        {
+            if (!QuestText.IsChinese || !Strings.TryGetString(CrackedNotice, "Cracked", out string frame) || string.IsNullOrEmpty(frame))
+                return original;
+            string name = NativeParameterReplacers.StripRoundMarks(item.GetDisplayName(WithoutTitles: true, Short: true, Reference: true));
+            return frame.StartReplace().SetArgument("item", name, Silent: true).ToString();
+        }
+
         [HarmonyPriority(Priority.First)]
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
@@ -56,12 +88,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var particle = AccessTools.Method(typeof(GameObject), nameof(GameObject.ParticleText),
                 new[] { typeof(string), typeof(char), typeof(bool), typeof(float), typeof(float) });
             var popup = AccessTools.Method(typeof(Popup), nameof(Popup.ShowFail));
+            var tag = AccessTools.Method(typeof(GetDisplayNameEvent), nameof(GetDisplayNameEvent.AddTag));
             var translate = AccessTools.Method(typeof(StatusFeedbackPatch), nameof(Translate));
             var inserts = new List<(int Index, CodeInstruction[] Code)>();
+            var armorConcats = new List<int>();
             foreach (var rule in DisplaySites.Where(site => site.Method == original.MetadataToken))
             {
                 int call = Array.IndexOf(offsets, rule.Offset);
-                var destination = rule.Method == ParalyzedPopup ? popup : particle;
+                var destination = rule.Method == ParalyzedPopup ? popup : rule.Method == CrackedNameTag ? tag : particle;
                 if (call < 1 || !code[call].Calls(destination))
                     return code;
                 int start = Math.Max(0, call - 10);
@@ -69,6 +103,35 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 if (anchors.Length != 1 || !PlaceNameGenerationPatch.Unlabelled(code[anchors[0] + 1]))
                     return code;
                 inserts.Add((anchors[0] + 1, new[] { new CodeInstruction(OpCodes.Call, translate) }));
+            }
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            foreach (var rule in ArmorSites.Where(site => site.Method == original.MetadataToken))
+            {
+                int call = Array.IndexOf(offsets, rule.Offset);
+                if (call < 2 || !code[call].Calls(particle))
+                    return code;
+                int anchor = Array.IndexOf(offsets, rule.ConcatOffset);
+                if (anchor < 6 || !code[anchor].Calls(concat) || !code[anchor - 1].LoadsConstant(rule.Suffix)
+                    || !code.Skip(anchor - 6).Take(5).Any(op => op.LoadsConstant(rule.Prefix))
+                    || !PlaceNameGenerationPatch.Unlabelled(code[anchor]))
+                    return code;
+                armorConcats.Add(anchor);
+                inserts.Add((anchor, new[] { new CodeInstruction(OpCodes.Ldstr, rule.Key) }));
+            }
+            if (original.MetadataToken == ShatteredArmor)
+            {
+                var log = AccessTools.Method(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.AddPlayerMessage),
+                    new[] { typeof(string), typeof(char), typeof(bool) });
+                var pair = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+                int call = Array.IndexOf(offsets, 0x01A8);
+                if (call < 4 || !code[call].Calls(log) || !code[call - 2].LoadsConstant('R') || !code[call - 1].LoadsConstant(1L)
+                    || !code[call - 3].Calls(pair) || !code[call - 4].LoadsConstant(" cracked.")
+                    || !PlaceNameGenerationPatch.Unlabelled(code[call - 2]))
+                    return code;
+                inserts.Add((call - 2, new[] {
+                    new CodeInstruction(OpCodes.Ldarg_1),
+                    CodeInstruction.Call(typeof(StatusFeedbackPatch), nameof(CrackedLog)),
+                }));
             }
             if (original.MetadataToken == Cripple)
             {
@@ -84,6 +147,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     CodeInstruction.Call(typeof(StatusFeedbackPatch), nameof(CrippleDuration)),
                 }));
             }
+            var armorCaption = AccessTools.Method(typeof(StatusFeedbackPatch), nameof(ArmorCaption));
+            foreach (int index in armorConcats)
+                code[index].operand = armorCaption;
             foreach (var insert in inserts.OrderByDescending(item => item.Index))
                 code.InsertRange(insert.Index, insert.Code);
             return code;

@@ -24,7 +24,7 @@ from upstream_lookup_catalog import (
 from map_secret_catalog import COMPOSED_IDS, EXISTING_FIXED, audited_labels
 from status_notice_catalog import (
     DAMAGE_DEFAULT, DAMAGE_IMPALEMENT, DAMAGE_SHRAPNEL, HOOKED_BREAK, IMPALER, LATCH_DETAILS, MARK as STATUS_MARK, MEAL, SPOT,
-    CRIPPLE_NOTICE, MELEE_GUARD, MELEE_HIT, MELEE_INTERRUPT, MELEE_OUTCOME, STATUS_FEEDBACK, TRAP_CAUSE, TWO_HEADED,
+    CRACKED_NOTICE, CRIPPLE_NOTICE, MELEE_GUARD, MELEE_HIT, MELEE_INTERRUPT, MELEE_OUTCOME, STATUS_FEEDBACK, TRAP_CAUSE, TWO_HEADED,
 )
 from cookbook_catalog import CLUES as TITLE_CLUES, FOCAL, READING as MARKOV_READING, SCOPE as TITLE_SCOPE
 from journal_note_catalog import CHAVVAH, REVEAL as OBSERVATION_REVEAL, SHARE as MAP_SHARE
@@ -225,7 +225,7 @@ def verify(game, merged, review, audit, out):
                                                 GLITCH, FRENZY, SUNSLAG_JOURNAL, REWARD, WRAPPER, ENDING, DISCOVERY, RECEIVE_ITEM, CULT, CONFIRM,
                                                 *SAVE_RESULT, CONSUMED, SPECIAL_DEATH, PSYCHE, DESCRIPTION_SCOPE,
                                                 MELEE_HIT, MELEE_INTERRUPT, MELEE_OUTCOME, MELEE_GUARD, STATUS_FEEDBACK,
-                                                CRIPPLE_NOTICE} | RUNTIME_FIELDS | TEMPERATURES.keys() | RITUAL | DAMAGE_DEATH
+                                                CRACKED_NOTICE, CRIPPLE_NOTICE} | RUNTIME_FIELDS | TEMPERATURES.keys() | RITUAL | DAMAGE_DEATH
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
                 and case["context"] not in runtime_only]
     for index, case in enumerate(fixtures):
