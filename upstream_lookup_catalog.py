@@ -44,6 +44,17 @@ RECIPE_DESCRIPTION = "QudL10n.RightPanelLog.RecipeDescription"
 RECIPE_LESSON = "QudL10n.RightPanelLog.RecipeLesson"
 RECIPE_OFFER = "QudL10n.LOC-010933"
 RECIPE_FORGET = "QudL10n.QuestJournal.Journal"
+RECOILER_REVIEWED = {
+    "ITeleporter Fail Booting": 3,
+    "ITeleporter Fail Broken": 1,
+    "ITeleporter Fail Hostiles": 1,
+    "ITeleporter Fail NoMeaningPresentContext": 1,
+    "ITeleporter Fail PLANE ImprintOfRemotePocketDimension": 1,
+    "ITeleporter Fail Rusted": 1,
+    "ITeleporter Fail THIN NoMeaningPresentContext": 1,
+    "ITeleporter Fail THIN NoMeaningThick": 1,
+}
+RECOILER_NAMED_PLANES = {"NorthSheva", "Tzimtzlum"}
 HISTORIC_SCOPE = "HallelujahJeff.QudZh.HistoricJournal"
 HISTORIC_ORDINAL = "QudL10n.RightPanelLog.HistoricSultanName"
 HISTORIC_NOTICE_SCOPES = {"QudL10n.LOC-011417", "QudL10n.LOC-011418"}
@@ -207,6 +218,25 @@ def historic_entries(inputs):
     return nodes
 
 
+def recoiler_entries(inputs, merged):
+    nodes = []
+    for context, count in RECOILER_REVIEWED.items():
+        candidates = [(id_, node) for (scope, id_), node in inputs.items() if scope == context]
+        if len(candidates) != count:
+            raise ValueError(f"Incomplete reviewed recoiler templates: {context}")
+        nodes.extend(ET.Element("string", Context=context, ID=id_,
+                                Value=CLEAN.sub("", value(node)) + MARK, QudL10nScoped="true")
+                     for id_, node in sorted(candidates))
+    worlds = ET.parse(merged / "mod-data" / "Worlds.xml").getroot()
+    for name in sorted(RECOILER_NAMED_PLANES):
+        world = worlds.find(f"./world[@Name='{name}']")
+        if world is None or not world.get("DisplayName"):
+            raise ValueError(f"Missing reviewed world label for the plane {name}")
+        nodes.append(ET.Element("string", Context=DIMENSION_SCOPE + "Plane", ID=name.lower(),
+                                Value=CLEAN.sub("", world.get("DisplayName")), QudL10nScoped="true"))
+    return nodes
+
+
 def fixed_recipe_entries(inputs):
     groups = {FIXED_RECIPE: 10, RECIPE_DESCRIPTION: 8}
     fixed = {key for key in inputs if key[0] in groups}
@@ -279,4 +309,9 @@ def add(catalog, merged, release, audit):
         key = node.get("Context"), node.get("ID")
         if key not in existing and key not in selected:
             root.append(node)
+    for node in recoiler_entries(inputs, merged):
+        key = node.get("Context"), node.get("ID")
+        if key in existing or key in selected:
+            raise ValueError(f"Recoiler template would shadow another staged entry: {key}")
+        root.append(node)
     return ET.tostring(root, encoding="utf-8", xml_declaration=True), len(visited), len(selected)

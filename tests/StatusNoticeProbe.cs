@@ -64,6 +64,7 @@ internal static partial class QuestPreviewProbe
                 VerifyEndingDisplays(chinese, core, catalog);
                 VerifyCreatureNotices(chinese, core, actor, other, workshop);
                 VerifyRemainingNotices(chinese, core, actor, other);
+                VerifyRecoilers(chinese, core, catalog);
                 VerifyConsumedDeaths(chinese, core);
                 VerifyDamageDeaths(chinese, core, stock);
                 VerifySpecialDeaths(chinese, core, catalog);

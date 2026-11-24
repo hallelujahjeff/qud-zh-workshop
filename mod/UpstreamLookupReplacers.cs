@@ -207,6 +207,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             bool hasArticle = name.StartsWith("the ", StringComparison.OrdinalIgnoreCase);
             if (hasArticle)
                 name = name.Substring(4);
+            if (DimensionTerm("Plane", name) is string plane)
+                return plane;
             int divided = name.IndexOf(" of ", StringComparison.OrdinalIgnoreCase);
             if (divided > 0 && DimensionTerm("Region", name.Substring(0, divided)) is string region)
             {

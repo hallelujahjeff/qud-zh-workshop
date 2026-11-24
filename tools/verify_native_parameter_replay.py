@@ -17,7 +17,7 @@ from native_template_catalog import STATIC_SUPPORT_CONTEXTS, source_index
 from ability_lifecycle_catalog import SCOPE as ABILITY_SCOPE, TUTORIAL_APPENDIX
 from chronicle_spice_catalog import SCOPE as ANNAL_SCOPE, STORY_SITES
 from upstream_lookup_catalog import (
-    DIMENSION_IDENTITIES, DIMENSION_SCOPE, GLASS_SCOPE, HISTORIC_EXAMPLES, MOVE_CONTEXTS, RECIPE_SCOPE, TEMPLATE,
+    DIMENSION_IDENTITIES, DIMENSION_SCOPE, GLASS_SCOPE, HISTORIC_EXAMPLES, MOVE_CONTEXTS, RECOILER_REVIEWED, RECIPE_SCOPE, TEMPLATE,
     RECIPE_FORGET, RECIPE_LESSON, RECIPE_OFFER,
     replay_expected,
 )
@@ -229,7 +229,7 @@ def verify(game, merged, review, audit, out):
     for index, case in enumerate(fixtures):
         if BAETYL_FRAMES.get(case["context"]) == case["id"]:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
-        if case["context"] in MARKOV_READING | {SPOT, TWO_HEADED, MEAL, CHAVVAH, MAP_SHARE, RECIPE_OFFER, PELLET, TONGUE}:
+        if case["context"] in MARKOV_READING | RECOILER_REVIEWED.keys() | {SPOT, TWO_HEADED, MEAL, CHAVVAH, MAP_SHARE, RECIPE_OFFER, PELLET, TONGUE}:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if case["context"] == SPOT and case["arguments"]["action"] == "explore":
             case["arguments"] = dict(case["arguments"], action="?")
