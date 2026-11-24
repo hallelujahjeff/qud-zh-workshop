@@ -1,0 +1,94 @@
+"""Generate the reviewed missile text frames and stack-safe stock spans."""
+
+import csv
+import json
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+from numeric_notices import SLOT
+from quest_catalog import CLEAN, read_catalogs
+
+
+SCOPE = "HallelujahJeff.QudZh.Missile"
+STRATEGY = "localized_missile_hit_branch"
+MENTAL = ", but your mental attack has no effect"
+
+
+def roles(message, bindings):
+    source, target, direction = "None", "None", "None"
+    if "source" in bindings:
+        if message.startswith("text + ") or 'Grammar.MakePossessive (text)' in message:
+            source = "MessageOrigin"
+        elif 'Attacker.GetVerb' in message or 'Attacker.Poss' in message:
+            source = "Attacker"
+        elif 'Owner.Does' in message:
+            source = "Owner"
+        else:
+            raise ValueError(f"Missing source role in {message}")
+    if "target" in bindings:
+        target = ("SelfOrigin" if "Defender == MessageAsFrom" in message else
+                  "SelfOwner" if "Defender == Owner" in message else "Actor")
+    if "location" in bindings:
+        if 'The.Player.DescribeDirection' in message:
+            direction = "PlayerTowardOwner"
+        elif 'Defender.DescribeDirection' in message:
+            direction = "DefenderTowardOwner"
+        elif 'Owner.DescribeDirectionToward' in message:
+            direction = "OwnerTowardDefender"
+        else:
+            raise ValueError(f"Missing direction role in {message}")
+    fields = {
+        "ammo": "Ammo", "projectile": "Projectile", "ownedAmmo": "OwnedAmmo", "critical": "Critical",
+        "outcome": "Outcome", "penetrations": "Penetrations", "damage": "Damage",
+    }
+    return (source, target, direction, [name for role, name in fields.items() if role in bindings])
+
+
+def generate(release, audit, catalog):
+    panel, _ = read_catalogs(release)
+    table = {(row.get("Context"), row.get("ID")): row.get("Value") or row.text for row in panel.iter("string")}
+    entries = json.loads((release / "build.json").read_text(encoding="utf-8-sig"))["implemented"]
+    with Path(__file__).with_name("missile_layout.csv").open(encoding="utf-8", newline="") as source:
+        spans = {int(row["call"], 16): (int(row["start"], 16), int(row["end"], 16)) for row in csv.DictReader(source)}
+    root = ET.fromstring(catalog)
+
+    def add(key, value):
+        if not value or CLEAN.search(value):
+            raise ValueError(f"Unusable missile text: {key}")
+        ET.SubElement(root, "string", Context=SCOPE, ID=f"{SCOPE}:{key}", Value=value)
+
+    rules = {}
+    with audit.open(encoding="utf-8") as source:
+        for line in source:
+            row = json.loads(line)
+            site = row["id"]
+            design = row.get("design", {})
+            if site not in entries or design.get("strategy") != STRATEGY:
+                continue
+            offset = row["il_offset"]
+            if row["token"] != 0x0600B131 or row["opcode"] != "call" or offset not in spans or offset in rules:
+                raise ValueError(f"Unexpected missile message route: {site}")
+            key, = entries[site]["keys"]
+            value = table[tuple(key)]
+            bindings = set(design["arguments"])
+            if set(SLOT.findall(value)) != bindings:
+                raise ValueError(f"Mismatch in missile template bindings: {site}")
+            message, = (arg["expression"] for arg in row["source_contract"]["specified_arguments"] if arg["parameter"] == "Msg")
+            actor, target, direction, fields = roles(message, bindings)
+            start, end = spans[offset]
+            flags = " | ".join("MissileFields." + field for field in fields) or "MissileFields.None"
+            rules[offset] = (f'            new MissileRule(0x{start:04X}, 0x{end:04X}, 0x{offset:04X}, '
+                             f'0x{row["destination_token"]:08X}, "{site}", MissileSource.{actor}, MissileTarget.{target}, '
+                             f'MissileDirection.{direction}, {flags}),')
+            add(site, value)
+    if set(spans) != rules.keys():
+        raise ValueError("The reviewed release and checked stock missile span table have different routes.")
+    add("MentalShield", table["QudL10n.RightPanelLog.MissileOutcome", MENTAL])
+    # This stock producer has only English singular and plural forms and carries no names.
+    add("Grapple", "，但仍然挂住了")
+    source = ["namespace HallelujahJeff.QudZhWorkshopProbe", "{", "    internal static class MissileRules",
+              "    {", "        internal static readonly MissileRule[] Entries =", "        {"]
+    source.extend(rules[offset] for offset in sorted(rules))
+    source.extend(["        };", "    }", "}", ""])
+    ET.indent(root, space="  ")
+    return "\n".join(source).encode("utf-8"), ET.tostring(root, encoding="utf-8", xml_declaration=True), len(rules)

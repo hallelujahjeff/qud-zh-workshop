@@ -36,6 +36,8 @@ python tests/verify_quest_preview.py --game "<游戏工作区>"
 
 同一批次也包含区域标题、地图发现提示和砂砾门终端。再加 `--native-review "<NativeTemplateReview/2.0.212.32 目录>"` 可加入经过审计的地形组合名、山羊人聚落名和复合遗迹名。这个目录需保留 `reviewed-data` 和 `render-audit/last-installed-audit.json`。新档发现历史遗址后，可对比区域标题、右侧日志与地点笔记中的名字，并给地点设一个自定义名称检查显示。
 
+弹道命中批次还覆盖穿透失败、暴击、未知来源和特殊射击提示。离线探针输出 `local/harmony-missile-zh.csv` 和 `local/harmony-missile-en.csv`。
+
 ## DLL 替换线
 
 Windows 2.0.212.32 私有预发布包通过 GitHub Releases 分发。[安装、依赖和回滚](docs/dll-preview.md)

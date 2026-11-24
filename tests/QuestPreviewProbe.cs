@@ -617,6 +617,7 @@ internal static partial class QuestPreviewProbe
         var harmony = new Harmony("hallelujahjeff.qud.zh.quest.test");
         harmony.PatchAll(Assembly.GetExecutingAssembly());
         VerifyFixedNotices(chinese, args[2]);
+        VerifyMissileNotices(chinese, args[1], args[6]);
         bool terminalVerified = VerifyPlaces(harmony, chinese, args[1], args[4]);
         VerifyNumericNotices(chinese, args[3], terminalVerified);
         VerifyConversations(chinese, args[1], args[4]);

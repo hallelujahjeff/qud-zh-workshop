@@ -1,0 +1,264 @@
+namespace HallelujahJeff.QudZhWorkshopProbe
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Linq;
+    using System.Reflection;
+    using System.Reflection.Emit;
+    using System.Security.Cryptography;
+    using HarmonyLib;
+    using XRL;
+    using XRL.Language;
+    using Directions = XRL.Rules.Directions;
+    using XRL.World;
+    using XRL.World.Parts;
+
+    internal enum MissileSource { None, MessageOrigin, Attacker, Owner }
+    internal enum MissileTarget { None, Actor, SelfOrigin, SelfOwner }
+    internal enum MissileDirection { None, OwnerTowardDefender, DefenderTowardOwner, PlayerTowardOwner }
+    [Flags]
+    internal enum MissileFields { None = 0, Ammo = 1, Projectile = 2, OwnedAmmo = 4, Critical = 8, Outcome = 16, Penetrations = 32, Damage = 64 }
+
+    internal sealed class MissileRule
+    {
+        internal readonly int Start;
+        internal readonly int End;
+        internal readonly int Call;
+        internal readonly int Destination;
+        internal readonly string Site;
+        internal readonly MissileSource Source;
+        internal readonly MissileTarget Target;
+        internal readonly MissileDirection Direction;
+        internal readonly MissileFields Fields;
+
+        internal MissileRule(int start, int end, int call, int destination, string site, MissileSource source,
+            MissileTarget target, MissileDirection direction, MissileFields fields)
+        {
+            Start = start;
+            End = end;
+            Call = call;
+            Destination = destination;
+            Site = site;
+            Source = source;
+            Target = target;
+            Direction = direction;
+            Fields = fields;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class MissileNoticePatch
+    {
+        internal const string Scope = "HallelujahJeff.QudZh.Missile";
+        private const string StockBody = "29DC4178103215F485B80BB9D7E9D1E20D6EEE948D92FD3246C70E3114A5F3E0";
+        private const string Mental = ", but your mental attack has no effect";
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            var method = FixedNoticePatch.FindCaller(0x0600B131, "XRL.World.Parts.MissileWeapon::MissileHit");
+            byte[] il = method?.GetMethodBody()?.GetILAsByteArray();
+            if (il == null)
+                yield break;
+            using (var digest = SHA256.Create())
+                if (BitConverter.ToString(digest.ComputeHash(il)).Replace("-", "") != StockBody)
+                    yield break;
+            yield return method;
+        }
+
+        private static string Actor(GameObject actor)
+            => actor.IsPlayer() ? "你" : actor.GetDisplayName(WithoutTitles: true, Short: true, Reference: true);
+
+        private static string Origin(GameObject origin)
+        {
+            if (origin.IsPlayer())
+                return "你";
+            if (!origin.HasProperName && origin.Equipped is GameObject holder)
+                return Actor(holder) + "的" + ProjectileName(origin, true);
+            return ProjectileName(origin, true);
+        }
+
+        private static string ProjectileName(GameObject projectile, bool shortName = false)
+            => projectile.GetDisplayName(WithoutTitles: shortName, Short: shortName);
+
+        private static string Place(string direction)
+        {
+            switch (direction?.ToUpperInvariant())
+            {
+                case "N": case "NE": case "E": case "SE": case "S": case "SW": case "W": case "NW":
+                    return Directions.GetDirectionShortDescription(direction) + "边";
+                case "U": case "<": return "上方";
+                case "D": case ">": return "下方";
+                case ".": return "近处";
+                default: return "某处";
+            }
+        }
+
+        private static bool TryText(string key, out string value)
+            => Strings.TryGetString(Scope, Scope + ":" + key, out value) && !string.IsNullOrEmpty(value);
+
+        internal static string TranslateOutcome(string fragment)
+        {
+            if (string.IsNullOrEmpty(fragment))
+                return "";
+            string prefix = "";
+            if (fragment.StartsWith(Mental, StringComparison.Ordinal) && TryText("MentalShield", out string mental))
+            {
+                prefix = mental;
+                fragment = fragment.Substring(Mental.Length);
+            }
+            if ((fragment == ", but manages to latch on anyway" || fragment == ", but manage to latch on anyway")
+                && TryText("Grapple", out string grapple))
+                fragment = grapple;
+            return prefix + fragment;
+        }
+
+        internal static string Render(int index, GameObject attacker, GameObject defender, GameObject owner, GameObject projectile,
+            GameObject origin, bool critical, int penetrations, Damage damage, string outcome)
+        {
+            if (!QuestText.IsChinese)
+                return null;
+            var rule = MissileRules.Entries[index];
+            if (!TryText(rule.Site, out string template))
+                return null;
+            var builder = template.StartReplace();
+            switch (rule.Source)
+            {
+                case MissileSource.MessageOrigin: builder.SetArgument("source", Origin(origin), Silent: true); break;
+                case MissileSource.Attacker: builder.SetArgument("source", Actor(attacker), Silent: true); break;
+                case MissileSource.Owner: builder.SetArgument("source", Actor(owner), Silent: true); break;
+            }
+            if (rule.Target != MissileTarget.None)
+            {
+                bool self = (rule.Target == MissileTarget.SelfOrigin && defender == origin)
+                    || (rule.Target == MissileTarget.SelfOwner && defender == owner);
+                builder.SetArgument("target", self ? "自己" : Actor(defender), Silent: true);
+            }
+            switch (rule.Direction)
+            {
+                case MissileDirection.OwnerTowardDefender:
+                    builder.SetArgument("location", Place(owner.GetDirectionToward(defender)), Silent: true);
+                    break;
+                case MissileDirection.DefenderTowardOwner:
+                    builder.SetArgument("location", Place(defender.GetDirectionToward(owner)), Silent: true);
+                    break;
+                case MissileDirection.PlayerTowardOwner:
+                    builder.SetArgument("location", Place(The.Player.GetDirectionToward(owner)), Silent: true);
+                    break;
+            }
+            var fields = rule.Fields;
+            if ((fields & MissileFields.Ammo) != 0)
+                builder.SetArgument("ammo", ProjectileName(projectile), Silent: true);
+            if ((fields & MissileFields.Projectile) != 0)
+                builder.SetArgument("projectile", ProjectileName(projectile, true), Silent: true);
+            if ((fields & MissileFields.OwnedAmmo) != 0)
+                builder.SetArgument("ownedAmmo", Actor(owner) + "的" + ProjectileName(projectile), Silent: true);
+            if ((fields & MissileFields.Critical) != 0)
+                builder.SetArgument("critical", critical ? "暴击" : "", Silent: true);
+            if ((fields & MissileFields.Outcome) != 0)
+                builder.SetArgument("outcome", TranslateOutcome(outcome), Silent: true);
+            if ((fields & MissileFields.Penetrations) != 0)
+                builder.SetArgument("penetrations", penetrations, Silent: true);
+            if ((fields & MissileFields.Damage) != 0)
+                builder.SetArgument("damage", damage.Amount, Silent: true);
+            return builder.ToString();
+        }
+
+        private static Dictionary<Label, int> Labels(List<CodeInstruction> code)
+        {
+            var result = new Dictionary<Label, int>();
+            for (int i = 0; i < code.Count; i++)
+                foreach (var label in code[i].labels)
+                    result[label] = i;
+            return result;
+        }
+
+        private static bool SameStockCode(List<CodeInstruction> code, List<CodeInstruction> stock)
+        {
+            if (code.Count != stock.Count)
+                return false;
+            var labels = Labels(code);
+            var originals = Labels(stock);
+            for (int i = 0; i < code.Count; i++)
+            {
+                var a = code[i];
+                var b = stock[i];
+                if (a.opcode != b.opcode || !a.blocks.Select(block => (block.blockType, block.catchType))
+                    .SequenceEqual(b.blocks.Select(block => (block.blockType, block.catchType))))
+                    return false;
+                if (a.operand is Label branch && b.operand is Label original)
+                {
+                    if (!labels.TryGetValue(branch, out int to) || !originals.TryGetValue(original, out int stockTo) || to != stockTo)
+                        return false;
+                }
+                else if (a.operand is Label[] branches && b.operand is Label[] stockBranches)
+                {
+                    if (!branches.Select(label => labels[label]).SequenceEqual(stockBranches.Select(label => originals[label])))
+                        return false;
+                }
+                else if (a.operand is LocalBuilder local && b.operand is LocalBuilder stockLocal)
+                {
+                    if (local.LocalIndex != stockLocal.LocalIndex || local.LocalType != stockLocal.LocalType)
+                        return false;
+                }
+                else if (a.operand is ParameterInfo arg && b.operand is ParameterInfo stockArg)
+                {
+                    if (arg.Position != stockArg.Position || arg.ParameterType != stockArg.ParameterType)
+                        return false;
+                }
+                else if (!Equals(a.operand, b.operand))
+                    return false;
+            }
+            return true;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator, MethodBase original)
+        {
+            var code = instructions.ToList();
+            if (!SameStockCode(code, PatchProcessor.GetOriginalInstructions(original)))
+                return code;
+            var indexByOffset = FixedNoticePatch.StockOffsets(code).Select((offset, index) => (offset, index))
+                .ToDictionary(pair => pair.offset, pair => pair.index);
+            var locals = code.Select(instruction => instruction.operand).OfType<LocalBuilder>()
+                .GroupBy(local => local.LocalIndex).ToDictionary(group => group.Key, group => group.First());
+            var bounds = new List<(int Start, int End, int Rule)>();
+            for (int i = 0; i < MissileRules.Entries.Length; i++)
+            {
+                var rule = MissileRules.Entries[i];
+                if (!indexByOffset.TryGetValue(rule.Start, out int start) || !indexByOffset.TryGetValue(rule.End, out int end)
+                    || !indexByOffset.TryGetValue(rule.Call, out int call) || !(start < end && end < call)
+                    || code[call].opcode != OpCodes.Call || !(code[call].operand is MethodInfo emit) || emit.MetadataToken != rule.Destination
+                    || code[start].blocks.Count != 0 || code[end].blocks.Count != 0)
+                    return code;
+                bounds.Add((start, end, i));
+            }
+            if (!locals.ContainsKey(9) || !locals.ContainsKey(11) || !locals.ContainsKey(12))
+                return code;
+            foreach (var span in bounds.OrderByDescending(span => span.Start))
+            {
+                var join = generator.DefineLabel();
+                code[span.End].labels.Add(join);
+                var first = new CodeInstruction(OpCodes.Ldc_I4, span.Rule);
+                first.labels.AddRange(code[span.Start].labels);
+                code[span.Start].labels.Clear();
+                code.InsertRange(span.Start, new[]
+                {
+                    first,
+                    new CodeInstruction(OpCodes.Ldarg_1),
+                    new CodeInstruction(OpCodes.Ldarg_2),
+                    new CodeInstruction(OpCodes.Ldarg_3),
+                    new CodeInstruction(OpCodes.Ldarg_S, (byte)4),
+                    new CodeInstruction(OpCodes.Ldarg_S, (byte)15),
+                    new CodeInstruction(OpCodes.Ldloc_0),
+                    new CodeInstruction(OpCodes.Ldloc, locals[11]),
+                    new CodeInstruction(OpCodes.Ldloc, locals[9]),
+                    new CodeInstruction(OpCodes.Ldloc, locals[12]),
+                    CodeInstruction.Call(typeof(MissileNoticePatch), nameof(Render)),
+                    new CodeInstruction(OpCodes.Dup),
+                    new CodeInstruction(OpCodes.Brtrue, join),
+                    new CodeInstruction(OpCodes.Pop),
+                });
+            }
+            return code;
+        }
+    }
+}

@@ -37,6 +37,8 @@ def main():
     parser.add_argument("game", type=Path)
     parser.add_argument("release", type=Path)
     parser.add_argument("--harmony-targets", type=Path, help="Join the inventory with a verified Harmony probe target TSV.")
+    parser.add_argument("--output-directory", type=Path, default=REPO / "local/dll-inventory",
+                        help="Keep inventories for successive checked DLL releases in separate directories.")
     args = parser.parse_args()
     research = args.game.resolve() / "LocalizationResearch/LocalizationResearch"
     release = args.release.resolve()
@@ -56,7 +58,7 @@ def main():
     if not verify["unity_mono"] or digest(patched) != build["patch_sha256"] or build["patch_sha256"] != verify["patch_sha256"]:
         raise ValueError("The release DLL hash does not match its verified receipt.")
 
-    report_dir = REPO / "local/dll-inventory"
+    report_dir = args.output_directory.resolve()
     build_dir = report_dir / "tools"
     build_dir.mkdir(parents=True, exist_ok=True)
     program = build_dir / "DllChangeInventory.dll"

@@ -14,6 +14,7 @@ from fixed_notices import generate as fixed_catalog
 from numeric_notices import generate as numeric_catalog
 from conversation_catalog import add_conversations
 from place_catalog import add_places
+from missile_catalog import generate as missile_catalog
 
 
 ROOT = Path(__file__).resolve().parent
@@ -100,13 +101,16 @@ def main():
         generated, catalog, fixed_count = fixed_catalog(args.quest_release, args.fixed_audit, catalog)
         numeric, catalog, numeric_count = numeric_catalog(args.quest_release, args.fixed_audit, catalog)
         catalog, place_count = add_places(args.quest_release, catalog, args.native_review)
+        missile, catalog, missile_count = missile_catalog(args.quest_release, args.fixed_audit, catalog)
         source = b"\n".join((source, (MOD / "FixedNoticePatch.cs").read_bytes(),
                              (MOD / "ThreatNoticePatch.cs").read_bytes(),
                              (MOD / "NumericNoticePatch.cs").read_bytes(),
-                             (MOD / "PlaceDisplayPatch.cs").read_bytes(), generated, numeric))
+                             (MOD / "PlaceDisplayPatch.cs").read_bytes(),
+                             (MOD / "MissileNoticePatch.cs").read_bytes(), generated, numeric, missile))
         print(f"Selected {fixed_count} fixed-output candidates for stock IL verification.")
         print(f"Selected {numeric_count} numerical-output candidates for stock IL verification.")
         print(f"Selected {place_count} reviewed location and map-notice resources.")
+        print(f"Selected {missile_count} missile-hit display points.")
 
     manifest = json.loads((MOD / "manifest.json").read_text(encoding="utf-8"))
     manifest.pop("PreviewImage")
@@ -116,8 +120,8 @@ def main():
     if dialogue_count:
         coverage += "、剧情对话"
     if fixed_count:
-        coverage += "、固定与数值提示、射击中断、地点及日志"
-    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.9.0",
+        coverage += "、固定与数值提示、射击中断及命中、地点及日志"
+    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.10.0",
                     Title="卡德洞窟简体中文 Harmony 预览",
                     Description=f"2.0.212.32 本地测试。汉化{coverage}，需要启用脚本模组及提供 zh 的语言包。")
     package("QudZhHarmonyPreview", {
