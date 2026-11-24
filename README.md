@@ -1,0 +1,27 @@
+# 卡德洞窟简体中文工坊发布准备
+
+适用验收版本为 Caves of Qud 2.0.212.32，Steam App ID 为 333640。本仓库用于准备发布。当前可打包的是装备栏空槽的技术样本，完整汉化仍在原安装流程中验收。
+
+## 本地打包
+
+使用 Python 3.9 或更新版本，在仓库根目录运行：
+
+```powershell
+python package_workshop.py
+```
+
+输出目录为 `dist/QudZhWorkshopProbe`，同时生成 `dist/QudZhWorkshopProbe.zip`。用输出目录在隔离的游戏环境验收。ZIP 便于传递同一批文件。发布工具读取模组目录。
+
+1. 使用原版 DLL 的 2.0.212.32 测试安装。将输出目录放到 `%USERPROFILE%\AppData\LocalLow\Freehold Games\CavesOfQud\Mods`。如设置过独立用户数据目录，使用该目录下的 `Mods`。
+2. 启用已有的简体中文语言包，使 `zh` 可选。启用脚本模组和本样本，选择简体中文，退出游戏后重启。
+3. 打开装备界面，选择没有可用物品的装备槽，预期弹出「没有可用于这个栏位的物品。」。切换英语并重启，重复同一操作，应显示原版英文。关闭样本后重启，可恢复原该路径的显示逻辑。
+4. 在模组详情和 `build_log.txt` 核对编译和 Harmony 应用结果。样本只有这条提示，其他场景由正式工坊版验收。
+
+已用原版 DLL 与本地 Unity Mono 验证了目标指令匹配、中文 XML 加载、英文原句和缺键回退。此样本仍待在游戏中启用并触发弹窗。
+
+## 仓库内容
+
+- [发布流程与验收门槛](docs/workshop-release.md)
+- [正式发布简介草稿](docs/steam-description.bbcode)
+- [最小模组清单](mod/manifest.json)
+- [打包工具](package_workshop.py)

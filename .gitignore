@@ -1,0 +1,10 @@
+/dist/
+/local/
+__pycache__/
+*.pyc
+*.dll
+*.exe
+*.pdb
+*.zip
+*.log
+**/workshop.json
