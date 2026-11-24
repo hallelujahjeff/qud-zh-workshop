@@ -713,7 +713,7 @@ internal static partial class QuestPreviewProbe
         System.Console.WriteLine($"Native parameters: {scoped.Length} scoped resources, conversion and language filtering.");
     }
 
-    private static void VerifyHistoryVocabulary(bool chinese, string catalog, string gameData, string auditPath)
+    private static void VerifyHistoryVocabulary(bool chinese, string catalog, string gameData, string workshop, string auditPath)
     {
         string path = Path.Combine(Path.GetDirectoryName(catalog), "historyspice.qudzh.json");
         if (!File.Exists(path))
@@ -754,6 +754,7 @@ internal static partial class QuestPreviewProbe
             VerifyEntropicReasons(chinese);
             VerifyRecipeNames(chinese);
             VerifyChronicleSpice(chinese, catalog, Path.GetDirectoryName(auditPath));
+            VerifyCampfireIngredients(chinese, gameData, workshop);
             VerifyFarmNames(chinese, catalog, gameData, Path.GetDirectoryName(auditPath));
             System.Console.WriteLine("History vocabulary: stock JSON registration with language filter.");
         }
@@ -942,7 +943,7 @@ internal static partial class QuestPreviewProbe
             StringsLoader.LoadStrings();
             VerifyNativeParameters(chinese, args[1]);
         }
-        VerifyHistoryVocabulary(chinese, args[1], args[4], args[2]);
+        VerifyHistoryVocabulary(chinese, args[1], args[4], args[7], args[2]);
         VerifyAndList(chinese, args[1]);
         VerifyMoveConfirmation(chinese, Path.GetDirectoryName(args[2]));
         VerifyFixedNotices(chinese, args[2]);

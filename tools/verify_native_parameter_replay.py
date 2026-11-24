@@ -20,7 +20,7 @@ from upstream_lookup_catalog import (
     replay_expected,
 )
 from map_secret_catalog import COMPOSED_IDS, EXISTING_FIXED, audited_labels
-from status_notice_catalog import MARK as STATUS_MARK, SPOT, TWO_HEADED
+from status_notice_catalog import MARK as STATUS_MARK, MEAL, SPOT, TWO_HEADED
 
 
 def stock_tools(game):
@@ -153,7 +153,7 @@ def verify(game, merged, review, audit, out):
                      for case in json.loads(path.read_text(encoding="utf-8-sig"))]
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields]
     for index, case in enumerate(fixtures):
-        if case["context"] in {SPOT, TWO_HEADED}:
+        if case["context"] in {SPOT, TWO_HEADED, MEAL}:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if case["context"] == SPOT and case["arguments"]["action"] == "explore":
             case["arguments"] = dict(case["arguments"], action="?")
@@ -167,6 +167,9 @@ def verify(game, merged, review, audit, out):
         fixtures.extend(identities)
     remaining = {key for key in fields.keys() - tested
                  if key[0] not in MOVE_CONTEXTS | HISTORIC_EXAMPLES | {GLASS_SCOPE, RECIPE_SCOPE}
+                 # The stock Campfire probe renders the two typed ingredient arguments in RollIngredients.
+                 and key[0] not in {"Campfire random ingredient creaturePossessive",
+                                    "Campfire random ingredient creatureBodyPart"}
                  and key[1] not in COMPOSED_IDS and not (key[0] == ANNAL_SCOPE and key[1] in STORY_SITES)}
     if not tested or any(context not in STATIC_SUPPORT_CONTEXTS and (TEMPLATE.search(id_) or TEMPLATE.search(fields[context, id_]))
                          for context, id_ in remaining):

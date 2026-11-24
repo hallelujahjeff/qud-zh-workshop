@@ -20,6 +20,11 @@ SPOT = "spotmessage"
 SPOT_PATCHED = {"LOC-014527", "LOC-014529"}
 SPOT_REUSED = {"LOC-014530", "LOC-014531"}
 SPOT_DEFAULT = "LOC-015538"
+MEAL = "Campfire DescribeMeal"
+MEAL_FORM = "=spice:cooking.cookTemplate.!random="
+CAMPFIRE_PATCHED = {"LOC-019653", "LOC-019654"}
+CAMPFIRE_REUSED = {"LOC-019656", "LOC-019657"}
+CAMPFIRE_BOOK = "LOC-019655"
 MARK = "〔第2轮〕"
 GUARD = {"LOC-014398", "LOC-014399", "LOC-014400"}
 GENERIC = {"LOC-016793", "LOC-016794"}
@@ -37,7 +42,8 @@ def audited_notices(release, audit):
     receipt = json.loads((release / "verification.json").read_text(encoding="utf-8-sig"))
     if coverage["xml_sha256"] != receipt["xml_sha256"] or coverage["assembly_sha256"] != receipt["patch_sha256"]:
         raise ValueError("Status notice coverage does not match the verified DLL release.")
-    locations = GUARD | GENERIC | LITERAL | DESCRIPTIONS | NATIVE | SPOT_PATCHED | SPOT_REUSED | {SPOT_DEFAULT}
+    locations = (GUARD | GENERIC | LITERAL | DESCRIPTIONS | NATIVE | SPOT_PATCHED | SPOT_REUSED | {SPOT_DEFAULT}
+                 | CAMPFIRE_PATCHED | CAMPFIRE_REUSED | {CAMPFIRE_BOOK})
     rows = {row["site"]: row["loc"] for row in coverage["entries"]
             if row["strategy"] == "upstream_display_lookup" and row["loc"] in locations}
     result = {}
@@ -132,4 +138,14 @@ def add(catalog, merged, release, audit):
             text = text.replace(direction, "=subject.to.its.direction:general:reviewZhLocation#object=")
             text = text.replace(target, "=object.an:withTitles" + visibility + "|reviewZhReference=")
             write(SPOT, raw, text + MARK)
+
+    for loc in sorted(CAMPFIRE_PATCHED):
+        call, raw, text = reviewed[loc]
+        write(call["design"]["context"], raw, text)
+    for loc in sorted(CAMPFIRE_REUSED | {CAMPFIRE_BOOK}):
+        _, raw, text = reviewed[loc]
+        if text != "{{|=" + raw + "=}}":
+            raise ValueError(f"Unexpected stock ingredient name wrapper: {loc}")
+    meal = current[MEAL, MEAL_FORM]
+    meal.set("Value", value(meal) + MARK)
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
