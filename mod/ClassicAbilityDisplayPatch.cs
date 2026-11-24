@@ -5,14 +5,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Reflection.Emit;
     using HarmonyLib;
     using XRL;
-    using XRL.Language;
     using XRL.UI;
 
     internal static class ClassicAbilityDisplayPatch
     {
         private const string ReasonPrefix = "You must wait {{C|";
         private const string ReasonSuffix = "}} to use that ability again.";
-        private const string CategoryContext = "activated ability classes";
         private static readonly Dictionary<string, int> Literals = new Dictionary<string, int>
         {
             ["[ {{W|Manage Abilities}} ]"] = 1,
@@ -35,10 +33,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static string Text(string source) => AbilityStatusText.Text("Classic:" + source) ?? source;
 
-        private static string Category(string source)
-            => QuestText.IsChinese && !string.IsNullOrEmpty(source)
-                && Strings.TryGetString(CategoryContext, source, out string display) && !string.IsNullOrEmpty(display)
-                ? display : source;
+        private static string Category(string source) => AbilityStatusText.AbilityCategory(source);
 
         private static string Reason(string original)
         {

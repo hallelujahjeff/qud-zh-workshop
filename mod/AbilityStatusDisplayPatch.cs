@@ -36,6 +36,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             => !string.IsNullOrEmpty(identity) && !string.IsNullOrEmpty(source)
                 ? Text(group + ":" + QuestText.Part(identity) + source) : null;
 
+        internal static string AbilityCategory(string source)
+            => QuestText.IsChinese && !string.IsNullOrEmpty(source)
+                && Strings.TryGetString("activated ability classes", source, out string display) && !string.IsNullOrEmpty(display)
+                ? display : source;
+
+        internal static string HudEmptyAbility(string source) => Text("HudEmptyAbility") ?? source;
+
         internal static string AbilityName(ActivatedAbilityEntry ability)
         {
             string source = ability.DisplayName;
@@ -171,6 +178,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static readonly MethodInfo Classic = AccessTools.Method(typeof(AbilityManager), nameof(AbilityManager.Show));
         private static readonly MethodInfo Panel = AccessTools.Method(typeof(AbilityManagerScreen), nameof(AbilityManagerScreen.HandleHighlightLeft));
         private static readonly MethodInfo SidebarRenderer = AccessTools.Method(typeof(Sidebar), nameof(Sidebar.Render));
+        private static readonly MethodInfo AbilitySelector = AccessTools.Method(typeof(GameManager), nameof(GameManager.UpdateSelectedAbility));
         private static readonly FieldInfo NameField = AccessTools.Field(typeof(ActivatedAbilityEntry), nameof(ActivatedAbilityEntry.DisplayName));
         private static readonly FieldInfo DescriptionField = AccessTools.Field(typeof(ActivatedAbilityEntry), nameof(ActivatedAbilityEntry.Description));
 
@@ -178,7 +186,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             Classic, Panel, SidebarRenderer,
             AccessTools.Method(typeof(AbilitiesReplacers), nameof(AbilitiesReplacers.Name)),
-            AccessTools.Method(typeof(GameManager), nameof(GameManager.UpdateSelectedAbility)),
+            AbilitySelector,
         };
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
@@ -194,6 +202,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             ReplaceWith(descriptions, nameof(AbilityStatusText.AbilityDescription));
             if (original == Classic)
                 ClassicAbilityDisplayPatch.Rewrite(code);
+            if (original == AbilitySelector)
+            {
+                int[] empty = Enumerable.Range(0, code.Count).Where(i => code[i].opcode == OpCodes.Ldstr
+                    && code[i].operand as string == " <none>").ToArray();
+                if (empty.Length == 1)
+                    code.Insert(empty[0] + 1, CodeInstruction.Call(typeof(AbilityStatusText), nameof(AbilityStatusText.HudEmptyAbility)));
+            }
             return code;
         }
 
