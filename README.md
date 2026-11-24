@@ -34,7 +34,7 @@ python tests/verify_quest_preview.py --game "<游戏工作区>"
 
 在上述打包命令加 `--fixed-audit "<右侧日志审计目录>/typed-calls.jsonl"` 可同时加入固定提示、射击中断和数值提示。游戏内使用同一个 C# 文件和同一份中文 XML。验证脚本会在 `local` 输出中英文调用点核验 CSV。
 
-同一批次也包含区域标题、地图发现提示和砂砾门终端。再加 `--native-review "<NativeTemplateReview/2.0.212.32 目录>"` 可加入经过审计的地形组合名、山羊人聚落名和复合遗迹名。这个目录需保留 `reviewed-data` 和 `render-audit/last-installed-audit.json`。新档发现历史遗址后，可对比区域标题、右侧日志与地点笔记中的名字，并给地点设一个自定义名称检查显示。
+同一批次也包含区域标题、地图发现提示和砂砾门终端。再加 `--native-review "<NativeTemplateReview/2.0.212.32 目录>"` 可加入经过审计的地形组合名、山羊人聚落名、复合遗迹名和变异说明。目录需保留 `reviewed-data`、`installed-data.json`、`inventory-summary.json` 和 `render-audit/last-installed-audit.json`。构建器按审计指纹校验原语言包，提取变异差异，输出独立的 `Mutations.QudZh.zh.xml`。新档可在角色创建界面查看不稳定基因组的两段说明、预览不同等级的迅捷强化，并查看冰霜射线的部位描述。
 
 弹道命中批次还覆盖穿透失败、暴击、未知来源和特殊射击提示。离线探针输出 `local/harmony-missile-zh.csv` 和 `local/harmony-missile-en.csv`。
 

@@ -44,7 +44,7 @@ internal static partial class QuestPreviewProbe
         Options.Bag.SetValue("Language", language, false);
         GameManager.Playing = true;
         LanguageLoader.Initialized = true;
-        var roots = new Dictionary<string, List<DataFile>>();
+        var roots = new Dictionary<string, List<DataFile>>(StringComparer.OrdinalIgnoreCase);
         typeof(DataManager).GetField("XMLFilesByRoot", PrivateStatic).SetValue(null, roots);
         var mod = (ModInfo)FormatterServices.GetUninitializedObject(typeof(ModInfo));
         mod.ID = "hallelujahjeff_qud_zh_harmony_preview";
@@ -663,6 +663,7 @@ internal static partial class QuestPreviewProbe
         retry.ID = "community-reclamation";
         Check(Title(retry) == "{{W|" + retry.Name + "}}" &&
               string.Join("\n", Lines(retry)).Contains("Defeat {{Y|裂角}}"), "Mod-authored quest ID matched a stock template.");
+        VerifyMutations(chinese, args[1], args[4], args[7], args[8]);
         var targets = harmony.GetPatchedMethods().Where(method => method.Module == typeof(GameObject).Module)
             .Select(method => (Token: method.MetadataToken.ToString("X8"), Hooks: Harmony.GetPatchInfo(method)))
             .Select(target => (target.Token, Names: target.Hooks.Prefixes.Concat(target.Hooks.Postfixes)

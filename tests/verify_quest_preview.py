@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PROBE = ROOT / "tests" / "QuestPreviewProbe.cs"
 PLACE_PROBE = PROBE.with_name("PlaceProbe.cs")
 MISSILE_PROBE = PROBE.with_name("MissileProbe.cs")
+MUTATION_PROBE = PROBE.with_name("MutationProbe.cs")
 EXECUTABLE = ROOT / "local" / "QuestPreviewProbe.exe"
 CATALOG = ROOT / "dist" / "QudZhHarmonyPreview" / "Strings.Quests.zh.xml"
 SOURCE = CATALOG.with_name("QuestDisplayPatch.cs")
@@ -45,7 +46,11 @@ def main():
         targets = EXECUTABLE.with_name(f"harmony-targets-{args.culture}.tsv")
         missile_audit = EXECUTABLE.with_name(f"harmony-missile-{args.culture}.csv")
         game_data = game / "CoQ_Data/StreamingAssets/Base"
-        return native_run(EXECUTABLE, [args.culture, CATALOG, audit, numeric_audit, game_data, targets, missile_audit],
+        language_pack = game.parent.parent / "workshop/content/333640/3826962344"
+        mutation_audit = EXECUTABLE.with_name(f"harmony-mutation-{args.culture}.csv")
+        return native_run(EXECUTABLE, [
+            args.culture, CATALOG, audit, numeric_audit, game_data, targets, missile_audit, language_pack, mutation_audit
+        ],
                           stage=stock.parent, internal_calls={
             "UnityEngine.AnimationCurve::Internal_Create_Injected": curve(lambda keyframes: None),
             "Unity.Profiling.LowLevel.Unsafe.ProfilerUnsafeUtility::CreateMarker_Injected":
@@ -55,7 +60,7 @@ def main():
     EXECUTABLE.parent.mkdir(exist_ok=True)
     references = [stock, *(file for file in sorted(build.MANAGED.glob("*.dll")) if file.name != stock.name)]
     build.run([build.DOTNET, build.CSC, "/nologo", "/nostdlib+", "/utf8output", f"/out:{EXECUTABLE}",
-               *(f"/reference:{file}" for file in references), SOURCE, PROBE, PLACE_PROBE, MISSILE_PROBE])
+               *(f"/reference:{file}" for file in references), SOURCE, PROBE, PLACE_PROBE, MISSILE_PROBE, MUTATION_PROBE])
     # Unity Mono can initialize only once in each process.
     for language in ("zh", "en"):
         subprocess.run([sys.executable, __file__, "--game", str(game), "--culture", language], check=True)

@@ -15,6 +15,7 @@ from numeric_notices import generate as numeric_catalog
 from conversation_catalog import add_conversations
 from place_catalog import add_places
 from missile_catalog import generate as missile_catalog
+from mutation_catalog import OVERLAY as MUTATION_XML, generate as mutation_catalog
 
 
 ROOT = Path(__file__).resolve().parent
@@ -46,11 +47,13 @@ def check_sources():
             raise ValueError(f"Expected a regular source file: {name}")
 
 
-def package(folder, payload):
+def package(folder, payload, optional_outputs=()):
     target = DIST / folder
     target.mkdir(parents=True, exist_ok=True)
     # A staged draft never overwrites a folder linked to an existing Steam item.
     extras = {path.name for path in target.iterdir()} - payload.keys()
+    stale_outputs = [target / name for name in optional_outputs if name in extras]
+    extras -= {path.name for path in stale_outputs if path.is_file() and not path.is_symlink()}
     if extras:
         raise ValueError(f"Stage into a clean output directory. Existing entries: {sorted(extras)}")
     for name, data in payload.items():
@@ -58,6 +61,8 @@ def package(folder, payload):
         if output.is_symlink() or (output.exists() and not output.is_file()):
             raise ValueError(f"Expected a regular output file: {name}")
         output.write_bytes(data)
+    for output in stale_outputs:
+        output.unlink()
 
     archive = DIST / f"{folder}.zip"
     with TemporaryDirectory(dir=DIST) as working:
@@ -79,7 +84,7 @@ def main():
     parser.add_argument("--fixed-audit", type=Path,
                         help="Include fixed and numeric notices from the workspace typed-calls JSONL.")
     parser.add_argument("--native-review", type=Path,
-                        help="Include audited terrain, settlement and historic names from the NativeTemplateReview directory.")
+                        help="Include audited place names and mutation templates from the NativeTemplateReview directory.")
     args = parser.parse_args()
     check_sources()
     if args.native_review and not args.fixed_audit:
@@ -112,6 +117,13 @@ def main():
         print(f"Selected {place_count} reviewed location and map-notice resources.")
         print(f"Selected {missile_count} missile-hit display points.")
 
+    mutation_payload = {}
+    if args.native_review:
+        overlay, mutation_counts = mutation_catalog(args.native_review, ROOT.parent / "CoQ_Data/StreamingAssets/Base")
+        mutation_payload[MUTATION_XML] = overlay
+        print(f"Mutation increment: {mutation_counts['description']} descriptions, "
+              f"{mutation_counts['leveltext']} level templates, {mutation_counts['mutation']} entries, "
+              f"{mutation_counts['category']} category label changes.")
     manifest = json.loads((MOD / "manifest.json").read_text(encoding="utf-8"))
     manifest.pop("PreviewImage")
     # ModInfo strips punctuation other than underscores from the manifest ID before resolving dependencies.
@@ -121,14 +133,17 @@ def main():
         coverage += "、剧情对话"
     if fixed_count:
         coverage += "、固定与数值提示、射击中断及命中、地点及日志"
-    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.10.0",
+    if mutation_payload:
+        coverage += "、变异说明"
+    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.11.0",
                     Title="卡德洞窟简体中文 Harmony 预览",
                     Description=f"2.0.212.32 本地测试。汉化{coverage}，需要启用脚本模组及提供 zh 的语言包。")
     package("QudZhHarmonyPreview", {
         "manifest.json": (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8"),
         "QuestDisplayPatch.cs": source,
         "Strings.Quests.zh.xml": catalog,
-    })
+        **mutation_payload,
+    }, optional_outputs=(MUTATION_XML,))
     print(f"Selected {count} quest display translations from the verified release.")
 
 

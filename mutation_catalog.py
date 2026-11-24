@@ -1,0 +1,92 @@
+"""Build a Chinese-only increment over the audited Workshop mutation data."""
+
+import hashlib
+import json
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+
+FILES = ("Mutations.xml", "HiddenMutations.xml")
+OVERLAY = "Mutations.QudZh.zh.xml"
+DISPLAY_ATTRIBUTES = {"DisplayName", "BearerDescription", "BiomeAdjective", "BiomeEpithet"}
+TEMPLATES = {"description", "leveltext"}
+
+
+def verified_xml(path, expected):
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != expected:
+        raise ValueError(f"Mutation XML does not match its reviewed fingerprint: {path}")
+    root = ET.fromstring(data)
+    if root.tag != "mutations":
+        raise ValueError(f"Unexpected mutation XML root: {path}")
+    return root
+
+
+def keyed(node, tag, key):
+    result = {child.get(key) if key else child.tag: child for child in node}
+    if None in result or len(result) != len(node) or (tag and any(child.tag != tag for child in node)):
+        raise ValueError(f"Unexpected or duplicate mutation XML node in {node.tag} {node.get('Name', '')}")
+    return result
+
+
+def attributes(baseline, review, allowed):
+    changed = {name: value for name, value in review.attrib.items() if baseline.get(name) != value}
+    if changed.keys() - allowed or baseline.attrib.keys() - review.attrib.keys():
+        raise ValueError(f"Unexpected mutation attribute change in {review.get('Name')}")
+    return changed
+
+
+def template_content(node):
+    return (node.tag, node.attrib, node.text, [(template_content(child), child.tail) for child in node])
+
+
+def generate(native_review, stock_data):
+    snapshot = json.loads((native_review / "inventory-summary.json").read_text(encoding="utf-8-sig"))
+    receipt = json.loads((native_review / "installed-data.json").read_text(encoding="utf-8-sig"))
+    workshop = Path(snapshot["translation_mod"])
+    overlay = ET.Element("mutations", Lang="zh", Encoding="utf-8")
+    counts = {"description": 0, "leveltext": 0, "mutation": 0, "category": 0}
+    output_categories = {}
+    for name in FILES:
+        base = verified_xml(workshop / name, snapshot["translation_input_sha256"][name])
+        review = verified_xml(native_review / "reviewed-data" / name, receipt[name + ".review"])
+        stock = ET.parse(stock_data / name).getroot()
+        base_groups = keyed(base, "category", "Name")
+        review_groups = keyed(review, "category", "Name")
+        stock_groups = keyed(stock, "category", "Name")
+        if not (base.attrib == review.attrib and base_groups.keys() == review_groups.keys() == stock_groups.keys()):
+            raise ValueError(f"Mutation groups differ from the supported stock data: {name}")
+        for category, group in review_groups.items():
+            old_group = base_groups[category]
+            group_attrs = attributes(old_group, group, {"DisplayName"})
+            old_entries = keyed(old_group, "mutation", "Name")
+            entries = keyed(group, "mutation", "Name")
+            if not old_entries.keys() == entries.keys() == keyed(stock_groups[category], "mutation", "Name").keys():
+                raise ValueError(f"Mutation IDs differ from the supported stock data: {name}/{category}")
+            pending = []
+            for mutation, entry in entries.items():
+                old_entry = old_entries[mutation]
+                edits = attributes(old_entry, entry, DISPLAY_ATTRIBUTES)
+                old_templates = keyed(old_entry, None, None)
+                templates = keyed(entry, None, None)
+                if templates.keys() - TEMPLATES or old_templates.keys() - templates.keys():
+                    raise ValueError(f"Unexpected mutation template structure: {mutation}")
+                changed = [child for tag, child in templates.items() if tag not in old_templates
+                           or template_content(child) != template_content(old_templates[tag])]
+                if edits or changed:
+                    row = ET.Element("mutation", Name=mutation, **edits)
+                    row.extend(changed)
+                    pending.append(row)
+                    counts["mutation"] += 1
+                    for child in changed:
+                        counts[child.tag] += 1
+            if group_attrs or pending:
+                if category not in output_categories:
+                    output_categories[category] = ET.SubElement(overlay, "category", Name=category)
+                output_categories[category].attrib.update(group_attrs)
+                output_categories[category].extend(pending)
+                counts["category"] += bool(group_attrs)
+    if not counts["mutation"]:
+        raise ValueError("No reviewed mutation changes were found.")
+    # Do not reindent the rich template nodes. Their mixed text and child tails are game inputs.
+    return ET.tostring(overlay, encoding="utf-8", xml_declaration=True), counts
