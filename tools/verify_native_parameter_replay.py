@@ -21,7 +21,7 @@ from upstream_lookup_catalog import (
 )
 from map_secret_catalog import COMPOSED_IDS, EXISTING_FIXED, audited_labels
 from status_notice_catalog import MARK as STATUS_MARK, MEAL, SPOT, TWO_HEADED
-from cookbook_catalog import CLUES as TITLE_CLUES, FOCAL, SCOPE as TITLE_SCOPE
+from cookbook_catalog import CLUES as TITLE_CLUES, FOCAL, READING as MARKOV_READING, SCOPE as TITLE_SCOPE
 
 
 def stock_tools(game):
@@ -156,7 +156,7 @@ def verify(game, merged, review, audit, out):
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
                 and case["context"] not in runtime_only]
     for index, case in enumerate(fixtures):
-        if case["context"] in {SPOT, TWO_HEADED, MEAL}:
+        if case["context"] in MARKOV_READING | {SPOT, TWO_HEADED, MEAL}:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if case["context"] == SPOT and case["arguments"]["action"] == "explore":
             case["arguments"] = dict(case["arguments"], action="?")

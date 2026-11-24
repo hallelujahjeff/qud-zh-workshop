@@ -1,0 +1,304 @@
+namespace HallelujahJeff.QudZhWorkshopProbe
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Linq;
+    using System.Reflection;
+    using System.Reflection.Emit;
+    using System.Security.Cryptography;
+    using System.Text;
+    using HarmonyLib;
+    using Qud.UI;
+    using XRL;
+    using XRL.UI;
+    using XRL.World;
+    using XRL.World.Parts;
+
+    [HasModSensitiveStaticCache]
+    internal static class MarkovSentenceText
+    {
+        private static SentenceGraph graph;
+
+        [ModSensitiveCacheInit]
+        internal static void Reset() => graph = null;
+
+        private sealed class SentenceGraph
+        {
+            private readonly Dictionary<(string, string), List<string>> paths = new();
+            private readonly string[] rows;
+            private readonly int limit;
+
+            internal SentenceGraph(string[][] source, int steps)
+            {
+                rows = source.Select(words => string.Concat(words)).ToArray();
+                limit = steps;
+                foreach (var words in source)
+                {
+                    (string, string) state = default;
+                    foreach (string word in words)
+                    {
+                        Add(state, word);
+                        state = (state.Item2, word);
+                    }
+                    Add(state, null);
+                }
+            }
+
+            private void Add((string, string) state, string word)
+            {
+                if (!paths.TryGetValue(state, out var available))
+                    paths.Add(state, available = new List<string>());
+                available.Add(word);
+            }
+
+            internal string Walk(byte[] seed)
+            {
+                using var sha = SHA256.Create();
+                var result = new StringBuilder();
+                (string, string) state = default;
+                for (int step = 0; step <= limit && paths.TryGetValue(state, out var available); step++)
+                {
+                    if (step == limit)
+                    {
+                        if (available.Contains(null) && result.Length > 0)
+                            return result.ToString();
+                        break;
+                    }
+                    string word = available[MarkovTitleText.Pick(sha, seed, step, available.Count)];
+                    if (word == null)
+                        return result.ToString();
+                    result.Append(word);
+                    state = (state.Item2, word);
+                }
+                return rows[MarkovTitleText.Pick(sha, seed, -1, rows.Length)];
+            }
+        }
+
+        private static SentenceGraph Load()
+        {
+            if (!int.TryParse(MarkovTitleText.Text("SentenceRows"), out int count) || count != 189
+                || !int.TryParse(MarkovTitleText.Text("SentenceSteps"), out int steps))
+                return null;
+            var rows = Enumerable.Range(0, count).Select(index => MarkovTitleText.Text("Sentence:" + index)?.Split('|')).ToArray();
+            return rows.Any(row => row == null) ? null : new SentenceGraph(rows, steps);
+        }
+
+        internal static string Present(MarkovChainData corpus, string raw)
+        {
+            if (!QuestText.IsChinese || string.IsNullOrWhiteSpace(raw) || !MarkovTitleText.Reviewed(corpus, out string digest)
+                || MarkovTitleText.Text("Revision") is not string revision || (graph ??= Load()) == null)
+                return raw;
+            string clue = null;
+            if (MarkovTitleClues.HasClue(raw))
+            {
+                clue = MarkovTitleClues.Present(raw.TrimEnd().Replace(",", "").Replace(".", ""));
+                if (clue == null)
+                    return raw;
+            }
+            string text = graph.Walk(MarkovTitleText.Seed(raw, digest, revision, title: false));
+            string names = MarkovTitleText.Names(raw);
+            if (names.Length > 0)
+                text = "（" + names + "）" + text;
+            return clue == null ? text : text + "\n" + clue;
+        }
+
+        internal static string Excerpt(MarkovBook book)
+        {
+            string raw = book.Sentence;
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(raw) || string.IsNullOrEmpty(book.BookCorpus)
+                || !MarkovBook.CorpusData.TryGetValue(book.BookCorpus, out var data))
+                return raw;
+            return Present(data, raw + " ").TrimEnd(' ');
+        }
+    }
+
+    [HarmonyPatch(typeof(DescriptionBuilder), nameof(DescriptionBuilder.ToString))]
+    internal static class MarkovInventoryNamePatch
+    {
+        private static void Postfix(DescriptionBuilder __instance, ref string __result)
+        {
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(__instance.PrimaryBase)
+                || __instance.Object?.Render?.DisplayName != __instance.PrimaryBase)
+                return;
+            string original = __instance.PrimaryBase;
+            string title = MarkovTitleText.BookName(__instance.Object, original);
+            if (title == original)
+                return;
+            int index = __result.IndexOf(original, StringComparison.Ordinal);
+            if (index >= 0)
+                __result = __result[..index] + title + "〔第2轮〕" + __result[(index + original.Length)..];
+        }
+    }
+
+    [HarmonyPatch(typeof(MarkovBook), nameof(MarkovBook.HandleEvent), new[] { typeof(InventoryActionEvent) })]
+    internal static class MarkovReadDisplayPatch
+    {
+        internal static string Title(MarkovBook book) => MarkovTitleText.BookName(book.ParentObject, book.Title);
+
+        private static string Citation(MarkovBook book)
+        {
+            string display = Title(book);
+            if (display == book.Title || !display.StartsWith("《", StringComparison.Ordinal))
+                return display;
+            int close = display.IndexOf('》');
+            if (close <= 1)
+                return display;
+            string name = display[1..close];
+            string decoration = display[(close + 1)..].TrimStart('，', ' ');
+            return decoration.Length == 0 ? name : name + "（" + decoration + "）";
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var title = AccessTools.Field(typeof(MarkovBook), nameof(MarkovBook.Title));
+            var sentence = AccessTools.Field(typeof(MarkovBook), nameof(MarkovBook.Sentence));
+            var titles = code.Where(instruction => instruction.LoadsField(title)).ToArray();
+            var excerpts = code.Where((instruction, index) => instruction.LoadsField(sentence) && index >= 2
+                && code[index - 2].LoadsConstant("sentence") && code[index - 1].IsLdarg(0)).ToArray();
+            if (titles.Length != 4 || excerpts.Length != 1)
+                return code;
+            foreach (var boundary in titles)
+            {
+                boundary.opcode = OpCodes.Call;
+                boundary.operand = AccessTools.Method(typeof(MarkovReadDisplayPatch), nameof(Citation));
+            }
+            excerpts[0].opcode = OpCodes.Call;
+            excerpts[0].operand = AccessTools.Method(typeof(MarkovSentenceText), nameof(MarkovSentenceText.Excerpt));
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class MarkovModernHeadingPatch
+    {
+        private static MethodBase TargetMethod() => AccessTools.AsyncMoveNext(AccessTools.Method(
+            typeof(BookScreen), "showScreen", new[] { typeof(MarkovBook), typeof(string), typeof(Action<int>), typeof(Action<int>) }));
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var title = AccessTools.Field(typeof(MarkovBook), nameof(MarkovBook.Title));
+            var headings = code.Where(instruction => instruction.LoadsField(title)).ToArray();
+            if (headings.Length == 1)
+            {
+                headings[0].opcode = OpCodes.Call;
+                headings[0].operand = AccessTools.Method(typeof(MarkovReadDisplayPatch), nameof(MarkovReadDisplayPatch.Title));
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(MarkovBook), nameof(MarkovBook.GenerateFormattedPage))]
+    internal static class MarkovPageDisplayPatch
+    {
+        [ThreadStatic] private static PageCapture active;
+
+        private sealed class PageCapture
+        {
+            internal GameObject Owner;
+            internal readonly StringBuilder Raw = new();
+            internal readonly StringBuilder Display = new();
+            internal List<string> Sentences;
+            internal string Note;
+            internal string DisplayNote;
+        }
+
+        private static void Prefix(MarkovBook __instance, out PageCapture __state)
+        {
+            __state = active;
+            active = QuestText.IsChinese ? new PageCapture { Owner = __instance.ParentObject } : null;
+        }
+
+        private static void Finalizer(PageCapture __state) => active = __state;
+
+        private static string Paragraph(MarkovChainData corpus)
+        {
+            var capture = active;
+            if (capture == null || !MarkovTitleText.Reviewed(corpus, out _))
+                return MarkovChain.GenerateParagraph(corpus);
+            var words = new List<string>();
+            capture.Sentences = words;
+            try
+            {
+                string raw = MarkovChain.GenerateParagraph(corpus);
+                capture.Raw.Append(raw);
+                if (raw == string.Concat(words) + "\n\n")
+                {
+                    capture.Display.Append(string.Concat(words.Select(word => MarkovSentenceText.Present(corpus, word))));
+                    capture.Display.Append("\n\n");
+                }
+                else
+                    capture.Display.Append(raw);
+                return raw;
+            }
+            finally
+            {
+                capture.Sentences = null;
+            }
+        }
+
+        internal static string Sentence(MarkovChainData corpus, string seed)
+        {
+            string raw = MarkovChain.GenerateSentence(corpus, seed);
+            active?.Sentences?.Add(raw);
+            return raw;
+        }
+
+        private static string Note(MarkovChainData corpus, string seed)
+        {
+            string raw = MarkovChain.GenerateSentence(corpus, seed);
+            if (active != null)
+            {
+                active.Note = raw;
+                active.DisplayNote = MarkovSentenceText.Present(corpus, raw);
+            }
+            return raw;
+        }
+
+        private static List<BookPage> Format(string title, string text, string format, string margins)
+        {
+            var capture = active;
+            if (capture == null || capture.Raw.Length == 0 || !text.EndsWith(capture.Raw.ToString(), StringComparison.Ordinal))
+                return BookUI.AutoformatPages(title, text, format, margins);
+            string note = text[..(text.Length - capture.Raw.Length)];
+            if (capture.Note != null)
+                note = note.Replace(capture.Note, capture.DisplayNote);
+            string heading = MarkovTitleText.BookName(capture.Owner, title);
+            return BookUI.AutoformatPages(heading, note + capture.Display + "〔第2轮〕", format, margins);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var format = AccessTools.Method(typeof(BookUI), nameof(BookUI.AutoformatPages),
+                new[] { typeof(string), typeof(string), typeof(string), typeof(string) });
+            var paragraphs = code.Where(instruction => instruction.Calls(
+                AccessTools.Method(typeof(MarkovChain), nameof(MarkovChain.GenerateParagraph)))).ToArray();
+            var notes = code.Where(instruction => instruction.Calls(
+                AccessTools.Method(typeof(MarkovChain), nameof(MarkovChain.GenerateSentence)))).ToArray();
+            var pages = code.Where(instruction => instruction.Calls(format)).ToArray();
+            if (paragraphs.Length != 2 || notes.Length != 1 || pages.Length != 1)
+                return code;
+            foreach (var site in paragraphs)
+                site.operand = AccessTools.Method(typeof(MarkovPageDisplayPatch), nameof(Paragraph));
+            notes[0].operand = AccessTools.Method(typeof(MarkovPageDisplayPatch), nameof(Note));
+            pages[0].operand = AccessTools.Method(typeof(MarkovPageDisplayPatch), nameof(Format));
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(MarkovChain), nameof(MarkovChain.GenerateParagraph))]
+    internal static class MarkovParagraphCapturePatch
+    {
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var sentence = AccessTools.Method(typeof(MarkovChain), nameof(MarkovChain.GenerateSentence));
+            var match = code.Where(instruction => instruction.Calls(sentence)).ToArray();
+            if (match.Length == 1)
+                match[0].operand = AccessTools.Method(typeof(MarkovPageDisplayPatch), nameof(MarkovPageDisplayPatch.Sentence));
+            return code;
+        }
+    }
+}

@@ -31,6 +31,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal const string Edition = "=title=, =edition.ordinal.digits= Edition";
         internal const string Unabridged = "=title=: Unabridged";
         private static readonly ConditionalWeakTable<MarkovChainData, string> Digests = new();
+        private static readonly ConditionalWeakTable<GameObject, Capture> Books = new();
 
         [ThreadStatic] internal static Capture Active;
 
@@ -40,11 +41,20 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             internal string Canonical;
             internal string NumberType;
             internal int Number;
+            internal string SavedTitle;
+            private string displayed;
+
+            internal void CopyTo(Capture target)
+            {
+                target.Data = Data;
+                target.Canonical = Canonical;
+                target.NumberType = NumberType;
+                target.Number = Number;
+            }
 
             internal string Present(string original)
             {
-                if (Data == null || string.IsNullOrEmpty(original) || string.IsNullOrEmpty(Canonical)
-                    || !Digests.TryGetValue(Data, out string digest) || digest != Text("SourceDigest"))
+                if (string.IsNullOrEmpty(original) || string.IsNullOrEmpty(Canonical) || !Reviewed(Data, out string digest))
                     return original;
                 string title = Project(Canonical, digest);
                 if (title == null)
@@ -59,6 +69,27 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     _ => original,
                 };
             }
+
+            internal string Display(string original) => displayed ??= Present(original);
+        }
+
+        internal static void Remember(MarkovBook book, Capture capture)
+        {
+            if (book.ParentObject == null || capture.Data == null)
+                return;
+            capture.SavedTitle = book.Title;
+            Books.Remove(book.ParentObject);
+            Books.Add(book.ParentObject, capture);
+        }
+
+        internal static string BookName(GameObject owner, string original)
+            => QuestText.IsChinese && owner != null && Books.TryGetValue(owner, out var capture)
+                && original == capture.SavedTitle ? capture.Display(original) : original;
+
+        internal static bool Reviewed(MarkovChainData data, out string digest)
+        {
+            digest = null;
+            return data != null && Digests.TryGetValue(data, out digest) && digest == Text("SourceDigest");
         }
 
         internal static void Stamp(MarkovChainData data, string json)
@@ -80,11 +111,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return builder.ToString();
         }
 
-        internal static string Project(string raw, string digest)
+        internal static byte[] Seed(string raw, string digest, string revision, bool title)
         {
-            string revision = Text("Revision");
-            if (revision == null || !int.TryParse(Text("Rows"), out int count) || count <= 0)
-                return null;
             using var input = new MemoryStream();
             using (var writer = new BinaryWriter(input, Encoding.UTF8, leaveOpen: true))
             {
@@ -92,40 +120,59 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 writer.Write(digest);
                 writer.Write("zh");
                 writer.Write(revision);
-                writer.Write(true);
+                writer.Write(title);
                 writer.Write(raw);
             }
             using var sha = SHA256.Create();
-            byte[] seed = sha.ComputeHash(input.ToArray());
+            var seed = sha.ComputeHash(input.ToArray());
             Array.Resize(ref seed, seed.Length + 4);
+            return seed;
+        }
+
+        internal static int Pick(SHA256 sha, byte[] seed, int step, int count)
+        {
+            for (int i = 0; i < 4; i++)
+                seed[seed.Length - 4 + i] = unchecked((byte)(step >> (i * 8)));
             byte[] draw = sha.ComputeHash(seed);
             uint index = (uint)draw[0] | ((uint)draw[1] << 8) | ((uint)draw[2] << 16) | ((uint)draw[3] << 24);
-            string title = Text("Row:" + index % (uint)count);
+            return (int)(index % (uint)count);
+        }
+
+        internal static string Project(string raw, string digest)
+        {
+            string revision = Text("Revision");
+            if (revision == null || !int.TryParse(Text("Rows"), out int count) || count <= 0)
+                return null;
+            using var sha = SHA256.Create();
+            string title = Text("Row:" + Pick(sha, Seed(raw, digest, revision, title: true), 0, count));
             if (title == null)
                 return null;
 
             string clue = null;
-            if (raw.IndexOf("parasang", StringComparison.OrdinalIgnoreCase) >= 0
-                && (raw.IndexOf("House Isner", StringComparison.OrdinalIgnoreCase) >= 0
-                    || raw.IndexOf("masterwork pistol", StringComparison.OrdinalIgnoreCase) >= 0))
+            if (MarkovTitleClues.HasClue(raw))
             {
                 clue = MarkovTitleClues.Present(raw);
                 if (clue == null)
                     return null;
             }
+            string names = Names(raw);
+            if (names.Length > 0)
+                title = names + "·" + title;
+            return clue == null ? title : title + "（" + clue + "）";
+        }
+
+        internal static string Names(string raw)
+        {
             var names = new List<string> { "Resheph" };
             var state = The.Game?.StringGameState;
             if (state != null)
                 for (int sultan = 1; sultan <= 5; sultan++)
                     if (state.TryGetValue("*Sultan" + sultan + "Name*", out string name))
                         names.Add(name);
-            var shown = names.Where(name => !string.IsNullOrWhiteSpace(name)).Distinct(StringComparer.OrdinalIgnoreCase)
+            return string.Join("、", names.Where(name => !string.IsNullOrWhiteSpace(name)).Distinct(StringComparer.OrdinalIgnoreCase)
                 .Select(name => (Name: name, Match: Regex.Match(raw, @"(?<!\w)" + Regex.Escape(name) + @"(?!\w)", RegexOptions.IgnoreCase)))
                 .Where(name => name.Match.Success).OrderBy(name => name.Match.Index)
-                .Select(name => name.Name == "Resheph" ? Strings._S(NameScope, "Resheph") : PlaceText.Present(name.Match.Value)).ToArray();
-            if (shown.Length > 0)
-                title = string.Join("、", shown) + "·" + title;
-            return clue == null ? title : title + "（" + clue + "）";
+                .Select(name => name.Name == "Resheph" ? Strings._S(NameScope, "Resheph") : PlaceText.Present(name.Match.Value)));
         }
     }
 
@@ -179,6 +226,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             }
             return null;
         }
+
+        internal static bool HasClue(string source)
+            => source.IndexOf("parasang", StringComparison.OrdinalIgnoreCase) >= 0
+                && (source.IndexOf("House Isner", StringComparison.OrdinalIgnoreCase) >= 0
+                    || source.IndexOf("masterwork pistol", StringComparison.OrdinalIgnoreCase) >= 0);
     }
 
     [HarmonyPatch(typeof(MarkovChainData), nameof(MarkovChainData.LoadFromFile))]
@@ -210,6 +262,23 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch(typeof(MarkovBook), nameof(MarkovBook.SetContents))]
     internal static class MarkovTitleCapturePatch
     {
+        private static void Prefix(out MarkovTitleText.Capture __state)
+        {
+            __state = MarkovTitleText.Active;
+            MarkovTitleText.Active = QuestText.IsChinese ? new MarkovTitleText.Capture() : null;
+        }
+
+        private static void Postfix(MarkovBook __instance, MarkovTitleText.Capture __state)
+        {
+            if (MarkovTitleText.Active is not MarkovTitleText.Capture capture)
+                return;
+            MarkovTitleText.Remember(__instance, capture);
+            if (__state != null)
+                capture.CopyTo(__state);
+        }
+
+        private static void Finalizer(MarkovTitleText.Capture __state) => MarkovTitleText.Active = __state;
+
         private static string Generate(MarkovChainData data)
         {
             string raw = MarkovChain.GenerateTitle(data);

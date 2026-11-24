@@ -1,0 +1,216 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ConsoleLib.Console;
+using Genkit;
+using HarmonyLib;
+using Qud.API;
+using Qud.UI;
+using XRL;
+using XRL.Collections;
+using XRL.Core;
+using XRL.Language;
+using XRL.Rules;
+using XRL.UI;
+using XRL.World;
+using XRL.World.Parts;
+
+internal static partial class QuestPreviewProbe
+{
+    private static MarkovBook openMarkovBook;
+    private static MarkovBook shownMarkovBook;
+    private static List<(string Text, string Mural, string Gospel)> markovReading;
+
+    [HarmonyPatch(typeof(JournalAPI), nameof(JournalAPI.GetLandmarkNearest))]
+    private static class MarkovReadingLandmarkProbe
+    {
+        private static bool Prefix(ref JournalMapNote __result)
+        {
+            if (markovReading == null)
+                return true;
+            __result = new JournalMapNote { Text = "红岩" };
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment))]
+    private static class MarkovReadingJournalProbe
+    {
+        private static bool Prefix(string text, string muralText, string gospelText)
+        {
+            if (markovReading == null)
+                return true;
+            markovReading.Add((text, muralText, gospelText));
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(BookUI), nameof(BookUI.ShowBook),
+        new[] { typeof(MarkovBook), typeof(string), typeof(Action<int>), typeof(Action<int>) })]
+    private static class MarkovPageProbe
+    {
+        private static bool Prefix(MarkovBook Book)
+        {
+            if (Book != openMarkovBook)
+                return true;
+            shownMarkovBook = Book;
+            return false;
+        }
+    }
+
+    private static void VerifyReadableMarkovBooks(bool chinese, XRLCore core, MarkovChainData corpus)
+    {
+        const string module = "HallelujahJeff.QudZhWorkshopProbe.";
+        var reader = AccessTools.TypeByName(module + "MarkovReadDisplayPatch");
+        if (reader == null)
+            return;
+        var read = AccessTools.Method(typeof(MarkovBook), nameof(MarkovBook.HandleEvent), new[] { typeof(InventoryActionEvent) });
+        var instructions = PatchProcessor.GetCurrentInstructions(read);
+        var sentence = AccessTools.TypeByName(module + "MarkovSentenceText");
+        Check(instructions.Count(instruction => instruction.Calls(AccessTools.Method(reader, "Citation"))) == 4
+            && instructions.Count(instruction => instruction.Calls(AccessTools.Method(sentence, "Excerpt"))) == 1,
+            "The original Markov popup and journal title or sentence boundaries changed.");
+        var modern = AccessTools.AsyncMoveNext(AccessTools.Method(typeof(BookScreen), "showScreen",
+            new[] { typeof(MarkovBook), typeof(string), typeof(Action<int>), typeof(Action<int>) }));
+        Check(PatchProcessor.GetCurrentInstructions(modern).Count(instruction => instruction.Calls(AccessTools.Method(reader, "Title"))) == 1,
+            "The modern book screen lost its original title binding.");
+
+        var stockPage = AccessTools.Method(typeof(MarkovBook), nameof(MarkovBook.GenerateFormattedPage));
+        instructions = PatchProcessor.GetCurrentInstructions(stockPage);
+        var pages = AccessTools.TypeByName(module + "MarkovPageDisplayPatch");
+        Check(instructions.Count(instruction => instruction.Calls(AccessTools.Method(pages, "Paragraph"))) == 2
+            && instructions.Count(instruction => instruction.Calls(AccessTools.Method(pages, "Note"))) == 1
+            && instructions.Count(instruction => instruction.Calls(AccessTools.Method(pages, "Format"))) == 1,
+            "The original short or long Markov book paragraphs were not attached.");
+
+        var player = CookbookObject("MarkovPlayerFixture", "旅人");
+        core.Game.Player = new GamePlayer { _Body = player };
+        core.Game.IntGameState = new Dictionary<string, int>
+        {
+            ["WorldSeed"] = 123,
+            ["RuinofHouseIsner_xCoordinate"] = 32,
+            ["RuinofHouseIsner_yCoordinate"] = 8,
+        };
+        for (int index = 1; index <= 5; index++)
+            core.Game.StringGameState["*Sultan" + index + "Name*"] = "苏丹" + index;
+        MarkovBook.PostprocessLoadedCorpus(corpus);
+        int world = core.Game.GetWorldSeed("FullBookChance");
+        var scope = (StringMap<string>)AccessTools.Method(typeof(StringsLoader), "ContextStrings")
+            .Invoke(null, new object[] { "HallelujahJeff.QudZh.MarkovTitle" });
+        const string digest = "HallelujahJeff.QudZh.MarkovTitle:SourceDigest";
+        scope.TryGetValue(digest, out string originalDigest);
+
+        MarkovBook Create(int seed)
+        {
+            var owner = CookbookObject("MarkovBookFixture", "");
+            var book = new MarkovBook { ParentObject = owner };
+            book.SetContents(seed, FixtureCorpus);
+            book.SetHasBeenRead(true);
+            return book;
+        }
+
+        (int, int, int, int, int, int) Rng() => (Stat.Rand.Next(), Stat.Rnd.Next(), Stat.Rnd2.Next(),
+            Stat.Rnd4.Next(), Stat.Rnd5.Next(), Calc.R.Next());
+
+        try
+        {
+            var book = Create(Enumerable.Range(0, 1024).First(seed => new Random(seed ^ world).Next(100) >= 1));
+            string original = book.Title;
+            var description = new DescriptionBuilder { Object = book.ParentObject, Color = "Y" };
+            description.AddBase(original);
+            description.AddClause("fixture suffix", 100);
+            string name = description.ToString();
+            Check(name.Contains("fixture suffix") && name.StartsWith("{{Y|")
+                && (chinese ? name.Contains(StatusMark) && HasChinese(name) : name.Contains(original) && !name.Contains(StatusMark)),
+                "The stock inventory builder lost title, markup or other clauses: " + name);
+            book.ParentObject.Render.DisplayName = "renamed fixture";
+            description.ReplacePrimaryBase("renamed fixture");
+            Check(description.ToString().Contains("renamed fixture") && !description.ToString().Contains(StatusMark),
+                "A newly named book used the title from its previous identity.");
+            book.ParentObject.Render.DisplayName = original;
+
+            var e = new InventoryActionEvent { Actor = player, Command = "Read" };
+            book.SetHasBeenRead(false);
+            markovReading = new List<(string, string, string)>();
+            lastPopup = null;
+            book.HandleEvent(e);
+            string rawSentence = book.Sentence;
+            string excerpt = lastPopup;
+            Check(!string.IsNullOrEmpty(rawSentence) && excerpt != null && book.Title == original
+                && book.ParentObject.Render.DisplayName == original && book.GetHasBeenRead()
+                && (chinese ? excerpt.EndsWith(StatusMark) && !excerpt.Contains(rawSentence)
+                    : excerpt.Contains(rawSentence) && excerpt.Contains(original) && !excerpt.Contains(StatusMark)),
+                "The stock read event lost the original or displayed the wrong excerpt: " + excerpt);
+            string title = (string)AccessTools.Method(reader, "Citation").Invoke(null, new object[] { book });
+            Check(markovReading.Count == 1 && new[] { markovReading[0].Text, markovReading[0].Mural, markovReading[0].Gospel }
+                .All(line => line.Contains(title) && line.EndsWith(chinese ? StatusMark : ".")),
+                "The stock read event lost the title of its first accomplishment or historical texts.");
+            lastPopup = null;
+            book.HandleEvent(e);
+            Check(book.Sentence == rawSentence && lastPopup == excerpt && markovReading.Count == 1,
+                "Reading from the original excerpt cache changed its text or duplicated the journal entry.");
+            if (chinese)
+            {
+                var decorated = Enumerable.Range(0, 128).Select(Create).First(candidate => candidate.Title.Contains(", Vol. "));
+                string label = (string)AccessTools.Method(reader, "Citation").Invoke(null, new object[] { decorated });
+                Check(label.Contains("卷）") && !label.Contains("《") && HasChinese(label),
+                    "A volume number lost its name or nested the same title punctuation.");
+            }
+
+            int longSeed = Enumerable.Range(0, 4096).First(seed => new Random(seed ^ world).Next(100) < 1);
+            openMarkovBook = book = Create(longSeed);
+            shownMarkovBook = null;
+            lastPopup = null;
+            book.HandleEvent(e);
+            Check(shownMarkovBook == book && lastPopup == null && book.Pages.Count > 0,
+                "The stock long book branch was lost or used the short popup.");
+            var projectedRng = Rng();
+            string body = string.Concat(book.Pages.Select(page => page.FullText));
+            Check(chinese ? body.Contains(StatusMark) && HasChinese(body) && book.Pages.All(page => HasChinese(page.Title))
+                : !body.Contains(StatusMark) && book.Pages.All(page => page.Title == book.Title),
+                "Incorrect long book name, body or page marker.");
+            if (chinese)
+            {
+                scope[digest] = "unsupported fixture";
+                book.GenerateFormattedPage();
+                Check(Rng() == projectedRng && book.Pages.All(page => page.Title == book.Title)
+                    && !string.Concat(book.Pages.Select(page => page.FullText)).Contains(StatusMark),
+                    "The localized long book changed random state or the unsupported corpus fallback.");
+                scope[digest] = originalDigest;
+            }
+            var notes = new HashSet<bool>();
+            for (int seed = 0; seed < 256 && notes.Count < 2; seed++)
+            {
+                Stat.ReseedFrom(seed + Hash.String("Pages"));
+                if (!10.in100())
+                    continue;
+                string rawNote = MarkovChain.GenerateSentence(corpus).TrimEnd(' ');
+                bool editor = 50.in100();
+                if (!notes.Add(editor))
+                    continue;
+                book = Create(seed);
+                book.GenerateFormattedPage();
+                string firstPage = book.Pages[0].FullText;
+                Check(firstPage.Contains(chinese ? editor ? "编者注：" : "作者注：" : editor ? "Editor's note:" : "Author's note:"),
+                    "The stock note header used the wrong branch or language.");
+                if (chinese)
+                    Check(!firstPage.Contains(rawNote), "A raw sentence remained in the localized book note.");
+            }
+            Check(notes.Count == 2, "The original page generation missed an author or editor note.");
+
+            const string clue = "I heard of the Ruin of House Isner, said to be stored somewhere 7 parasangs north of Red Rock. ";
+            string projectedClue = (string)AccessTools.Method(sentence, "Present").Invoke(null, new object[] { corpus, clue });
+            Check(chinese ? projectedClue.Contains("红岩以北约7帕拉桑") : projectedClue == clue,
+                "Reading changed the location, distance or original language of an Isner clue.");
+        }
+        finally
+        {
+            if (originalDigest == null) scope.Remove(digest);
+            else scope[digest] = originalDigest;
+            openMarkovBook = shownMarkovBook = null;
+            markovReading = null;
+            core.Game.Player = null;
+        }
+        System.Console.WriteLine("Markov books: stock item name, excerpt popup and full pages; cache, special clues, RNG and fallback.");
+    }
+}

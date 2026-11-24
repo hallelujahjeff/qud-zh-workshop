@@ -215,6 +215,7 @@ internal static partial class QuestPreviewProbe
                 if (plainFrame == null) plain.Remove(rawNormal);
                 if (pluralFrame == null) plural.Remove(rawPlural);
             }
+            VerifyReadableMarkovBooks(chinese, core, corpus);
             if (chinese)
             {
                 VerifyMarkovClueTitles(catalog, titleText);

@@ -16,6 +16,11 @@ CLUES = "QudL10n Markov Isner complete clue"
 DIRECTIONS = "QudL10n Markov Isner direction"
 LANDMARKS = "QudL10n Markov Isner landmark"
 NAMES = "QudL10n Markov fixed world name"
+READING = {
+    "MarkovBook Popup Legible Excerpt", "MarkovBook Accomplishment text",
+    "MarkovBook Accomplishment mural text", "MarkovBook Accomplishment gospel text",
+}
+NOTES = {"MarkovBook Long Book, Prefix Author's Note", "MarkovBook Long Book, Prefix Editor's Note"}
 
 
 def add(catalog, spice, merged, stock_data):
@@ -53,17 +58,40 @@ def add(catalog, spice, merged, stock_data):
     for index, row in enumerate(rows):
         setting(f"Row:{index}", graph["Separator"].join(row))
 
+    sentence = asset["Sentence"]
+    rows = sentence["Rows"]
+    if (sentence["Order"] != 2 or not 1 <= sentence["MaxSteps"] <= 256 or len(rows) != 189
+            or any(not row or len(row) > sentence["MaxSteps"] or any(not token or "|" in token for token in row)
+                   for row in rows)
+            or sentence["Separator"] != "" or sentence["NamesSeparator"] != "、" or sentence["CluesSeparator"] != "\n"
+            or sentence["Plain"] != "[[body]]" or sentence["WithNames"] != "（[[names]]）[[body]]"
+            or sentence["WithClues"] != "[[body]]\n[[clues]]" or sentence["WithBoth"] != "（[[names]]）[[body]]\n[[clues]]"):
+        raise ValueError("Unexpected reviewed Markov sentence corpus.")
+    setting("SentenceRows", len(rows))
+    setting("SentenceSteps", sentence["MaxSteps"])
+    for index, row in enumerate(rows):
+        setting(f"Sentence:{index}", "|".join(row))
+
     grouped = {
         scope: sorted((id_, CLEAN.sub("", value(node))) for (ctx, id_), node in inputs.items() if ctx == scope)
-        for scope in FOCAL | {DECORATIONS, CLUES, DIRECTIONS, LANDMARKS, NAMES}
+        for scope in FOCAL | READING | NOTES | {DECORATIONS, CLUES, DIRECTIONS, LANDMARKS, NAMES}
     }
     if ({key: len(data) for key, data in grouped.items()}
-            != {**dict.fromkeys(FOCAL | {NAMES}, 1), DECORATIONS: 3, CLUES: 84, DIRECTIONS: 4, LANDMARKS: 10}):
+            != {**dict.fromkeys(FOCAL | READING | NOTES | {NAMES}, 1),
+                DECORATIONS: 3, CLUES: 84, DIRECTIONS: 4, LANDMARKS: 10}):
         raise ValueError("Some reviewed cookbook title resources are missing.")
     for context, entries in sorted(grouped.items()):
         for index, (id_, text) in enumerate(entries):
             if context in FOCAL:
                 text = "《" + text + "》" + MARK
+            elif context in READING:
+                if (context, id_) in current:
+                    node = current[context, id_]
+                    if value(node) != text:
+                        raise ValueError(f"Existing Markov reading text diverges from the verified source: {context}")
+                    node.set("Value", text + MARK)
+                    continue
+                text += MARK
             elif context == CLUES:
                 setting(f"Clue:{index}", id_)
                 text = text.replace(".replace:=", "=").replace("法尔桑", "帕拉桑")
