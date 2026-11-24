@@ -13,6 +13,7 @@ from quest_catalog import create_catalog
 from fixed_notices import generate as fixed_catalog
 from numeric_notices import generate as numeric_catalog
 from conversation_catalog import add_conversations
+from place_catalog import add_places
 
 
 ROOT = Path(__file__).resolve().parent
@@ -76,8 +77,12 @@ def main():
                         help="Build a local Harmony preview from an archived, verified DLL release.")
     parser.add_argument("--fixed-audit", type=Path,
                         help="Include fixed and numeric notices from the workspace typed-calls JSONL.")
+    parser.add_argument("--native-review", type=Path,
+                        help="Include audited terrain-name templates from the NativeTemplateReview directory.")
     args = parser.parse_args()
     check_sources()
+    if args.native_review and not args.fixed_audit:
+        parser.error("--native-review requires --fixed-audit.")
     if args.quest_release is None:
         if args.fixed_audit:
             parser.error("--fixed-audit requires --quest-release.")
@@ -94,21 +99,25 @@ def main():
     if args.fixed_audit:
         generated, catalog, fixed_count = fixed_catalog(args.quest_release, args.fixed_audit, catalog)
         numeric, catalog, numeric_count = numeric_catalog(args.quest_release, args.fixed_audit, catalog)
+        catalog, place_count = add_places(args.quest_release, catalog, args.native_review)
         source = b"\n".join((source, (MOD / "FixedNoticePatch.cs").read_bytes(),
                              (MOD / "ThreatNoticePatch.cs").read_bytes(),
-                             (MOD / "NumericNoticePatch.cs").read_bytes(), generated, numeric))
+                             (MOD / "NumericNoticePatch.cs").read_bytes(),
+                             (MOD / "PlaceDisplayPatch.cs").read_bytes(), generated, numeric))
         print(f"Selected {fixed_count} fixed-output candidates for stock IL verification.")
         print(f"Selected {numeric_count} numerical-output candidates for stock IL verification.")
+        print(f"Selected {place_count} reviewed location and map-notice resources.")
 
     manifest = json.loads((MOD / "manifest.json").read_text(encoding="utf-8"))
     manifest.pop("PreviewImage")
-    manifest["LoadAfter"] = ["sebastianwei_qud-cn"]
+    # ModInfo strips punctuation other than underscores from the manifest ID before resolving dependencies.
+    manifest["LoadAfter"] = ["sebastianwei_qudcn"]
     coverage = "任务日志、完成及经验提示"
     if dialogue_count:
         coverage += "、剧情对话"
     if fixed_count:
-        coverage += "、固定与数值提示、射击中断"
-    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.7.0",
+        coverage += "、固定与数值提示、射击中断、地点及日志"
+    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.8.0",
                     Title="卡德洞窟简体中文 Harmony 预览",
                     Description=f"2.0.212.32 本地测试。汉化{coverage}，需要启用脚本模组及提供 zh 的语言包。")
     package("QudZhHarmonyPreview", {

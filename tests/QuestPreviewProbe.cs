@@ -23,7 +23,7 @@ using XRL.World.Parts;
 using XRL.World.Parts.Mutation;
 using XRL.World.Text;
 
-internal static class QuestPreviewProbe
+internal static partial class QuestPreviewProbe
 {
     private const BindingFlags PrivateStatic = BindingFlags.NonPublic | BindingFlags.Static;
     private const string Water = "What's Eating the Watervine?";
@@ -39,9 +39,11 @@ internal static class QuestPreviewProbe
 
     private static void Initialize(string language, string path)
     {
+        UnityEngine.Debug.unityLogger.logHandler = new ProbeLogHandler();
         Options.Bag = new NameValueBag(null);
         Options.Bag.SetValue("Language", language, false);
         GameManager.Playing = true;
+        LanguageLoader.Initialized = true;
         var roots = new Dictionary<string, List<DataFile>>();
         typeof(DataManager).GetField("XMLFilesByRoot", PrivateStatic).SetValue(null, roots);
         var mod = (ModInfo)FormatterServices.GetUninitializedObject(typeof(ModInfo));
@@ -54,6 +56,7 @@ internal static class QuestPreviewProbe
             "Chinese-only XML discovery did not match the active language.");
         StringsLoader.LoadStrings();
         Markup.Enabled = false;
+        TextConstants.LoadTextConstants();
         typeof(TextConstants).GetField("_Glyphs", PrivateStatic).SetValue(null, new StringMap<TextConstants.GlyphData>
         {
             ["Bullet"] = new TextConstants.GlyphData { Name = "Bullet", Glyph = "*" },
@@ -70,6 +73,7 @@ internal static class QuestPreviewProbe
         private static bool Prefix(string Message)
         {
             lastPopup = Message;
+            placeOutput?.Add(("popup", Message));
             return false;
         }
     }
@@ -319,7 +323,7 @@ internal static class QuestPreviewProbe
         }
     }
 
-    private static void VerifyNumericNotices(bool chinese, string auditPath)
+    private static void VerifyNumericNotices(bool chinese, string auditPath, bool terminalVerified)
     {
         const string scope = "HallelujahJeff.QudZh.Number";
         var patch = Assembly.GetExecutingAssembly().GetType("HallelujahJeff.QudZhWorkshopProbe.NumericNoticePatch");
@@ -413,13 +417,13 @@ internal static class QuestPreviewProbe
         VerifyNumericPopupEndToEnd(chinese);
         int accepted = checkedSites.Count;
         foreach (var entry in rejected)
-            checkedSites.Add(entry.Key, entry.Value);
+            checkedSites.Add(entry.Key, terminalVerified && entry.Key == "PANEL-0600D487-0051" ? "verified-place" : entry.Value);
         File.WriteAllLines(auditPath, new[] { "site,status" }.Concat(checkedSites.Select(row => row.Key + "," + row.Value)));
-        Check(accepted == 30 && rejected.Count == 1 && rejected.ContainsKey("PANEL-0600D487-0051"),
+        Check(accepted == 30 && rejected.Count == 1 && rejected.ContainsKey("PANEL-0600D487-0051") && terminalVerified,
             "Review unsupported numeric notices in " + auditPath + ".");
         Check(!chinese || missingChecked, "No numeric missing resource fallback was exercised.");
         System.Console.WriteLine("Numeric notices verified: " + accepted + " sites, " + totalVariants
-            + " variants in " + codeByMethod.Count + " methods; deferred " + rejected.Count + ".");
+            + " variants in " + codeByMethod.Count + " methods and 1 specialized terminal site.");
     }
 
     private static void VerifyNumericPopupEndToEnd(bool chinese)
@@ -472,7 +476,7 @@ internal static class QuestPreviewProbe
         }
     }
 
-    private sealed class ConversationLogHandler : UnityEngine.ILogHandler
+    private sealed class ProbeLogHandler : UnityEngine.ILogHandler
     {
         public void LogFormat(UnityEngine.LogType level, UnityEngine.Object context, string format, params object[] args)
         {
@@ -491,7 +495,6 @@ internal static class QuestPreviewProbe
             .ToDictionary(row => (string)row.Attribute("ID"), row => (string)row.Attribute("Value"));
         if (expected.Count == 0)
             return;
-        UnityEngine.Debug.unityLogger.logHandler = new ConversationLogHandler();
         var finalize = typeof(ConversationXMLBlueprint).GetMethod("FinalizeConversationTree", PrivateStatic);
         var loadText = typeof(ConversationXMLBlueprint).GetMethod("LoadTextFromTranslation", PrivateStatic);
         Check(Harmony.GetPatchInfo(loadText)?.Prefixes.Count > 0, "Missing conversation translation hook.");
@@ -614,7 +617,8 @@ internal static class QuestPreviewProbe
         var harmony = new Harmony("hallelujahjeff.qud.zh.quest.test");
         harmony.PatchAll(Assembly.GetExecutingAssembly());
         VerifyFixedNotices(chinese, args[2]);
-        VerifyNumericNotices(chinese, args[3]);
+        bool terminalVerified = VerifyPlaces(harmony, chinese, args[1], args[4]);
+        VerifyNumericNotices(chinese, args[3], terminalVerified);
         VerifyConversations(chinese, args[1], args[4]);
 
         var display = typeof(Quest).GetProperty(nameof(Quest.DisplayName)).GetGetMethod();
@@ -658,6 +662,15 @@ internal static class QuestPreviewProbe
         retry.ID = "community-reclamation";
         Check(Title(retry) == "{{W|" + retry.Name + "}}" &&
               string.Join("\n", Lines(retry)).Contains("Defeat {{Y|裂角}}"), "Mod-authored quest ID matched a stock template.");
+        var targets = harmony.GetPatchedMethods().Where(method => method.Module == typeof(GameObject).Module)
+            .Select(method => (Token: method.MetadataToken.ToString("X8"), Hooks: Harmony.GetPatchInfo(method)))
+            .Select(target => (target.Token, Names: target.Hooks.Prefixes.Concat(target.Hooks.Postfixes)
+                .Concat(target.Hooks.Transpilers).Concat(target.Hooks.Finalizers).Where(patch => patch.owner == harmony.Id
+                    && patch.PatchMethod.DeclaringType.Namespace == "HallelujahJeff.QudZhWorkshopProbe")
+                .Select(patch => patch.PatchMethod.DeclaringType.Name).Distinct().OrderBy(name => name, StringComparer.Ordinal).ToArray()))
+            .Where(target => target.Names.Length > 0).OrderBy(target => target.Token, StringComparer.Ordinal);
+        File.WriteAllLines(args[5], new[] { "stock_token\tharmony_hooks" }
+            .Concat(targets.Select(target => target.Token + "\t" + string.Join("|", target.Names))));
         System.Console.WriteLine("Stock DLL with applied Harmony patches: " + language + " title, steps, bodies, quest notices, XP branches, retry, markup, visibility and state passed.");
         return 0;
     }

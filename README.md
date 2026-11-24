@@ -34,6 +34,8 @@ python tests/verify_quest_preview.py --game "<游戏工作区>"
 
 在上述打包命令加 `--fixed-audit "<右侧日志审计目录>/typed-calls.jsonl"` 可同时加入固定提示、射击中断和数值提示。游戏内使用同一个 C# 文件和同一份中文 XML。验证脚本会在 `local` 输出中英文调用点核验 CSV。
 
+同一批次也包含区域标题、地图发现提示和砂砾门终端。再加 `--native-review "<NativeTemplateReview/2.0.212.32 目录>"` 可使用经过原生模板审计的地形组合名。新档发现历史遗址后，可对比区域标题、右侧日志与地点笔记中的名字，并给地点设一个自定义名称检查显示。
+
 ## DLL 替换线
 
 Windows 2.0.212.32 私有预发布包通过 GitHub Releases 分发。[安装、依赖和回滚](docs/dll-preview.md)

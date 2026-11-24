@@ -15,10 +15,28 @@ sys.path.insert(0, str(REPO))
 from install_dll import digest, read_json
 
 
+def compare_harmony(rows, target_file, output):
+    with target_file.open(encoding="utf-8", newline="") as source:
+        targets = {row["stock_token"]: row["harmony_hooks"] for row in csv.DictReader(source, delimiter="\t")}
+    changed = [row for row in rows if row["kind"] == "method" and row["change"] in ("body", "body-and-metadata")]
+    with output.open("w", encoding="utf-8-sig", newline="") as stream:
+        columns = ("stock_token", "declaring_type", "signature", "harmony_hooks")
+        table = csv.DictWriter(stream, fieldnames=columns)
+        table.writeheader()
+        for row in changed:
+            table.writerow({**{key: row[key] for key in columns[:-1]},
+                            "harmony_hooks": targets.get(row["stock_token"], "")})
+    overlap = len({row["stock_token"] for row in changed} & targets.keys())
+    print(f"Direct Harmony targets: {len(targets)}, including {overlap} of {len(changed)} changed stock methods.")
+    print(f"Changed stock methods without a direct hook: {len(changed) - overlap}.")
+    print(output)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game", type=Path)
     parser.add_argument("release", type=Path)
+    parser.add_argument("--harmony-targets", type=Path, help="Join the inventory with a verified Harmony probe target TSV.")
     args = parser.parse_args()
     research = args.game.resolve() / "LocalizationResearch/LocalizationResearch"
     release = args.release.resolve()
@@ -68,6 +86,8 @@ def main():
                           for (kind, change), count in sorted(totals.items())]}
     (report_dir / "inventory.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(table)
+    if args.harmony_targets:
+        compare_harmony(rows, args.harmony_targets, report_dir / "Harmony直接挂钩核对.csv")
 
 
 if __name__ == "__main__":

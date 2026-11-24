@@ -106,7 +106,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     {
         private static void Postfix(VariableContext Context, QuestStep Step, ref string __result)
         {
-            if (QuestText.IsChinese && Context.Invocation.Aliases?.TryGetValue(QuestText.QuestAlias, out int index) == true
+            var aliases = Context.Invocation.Aliases;
+            if (QuestText.IsChinese && aliases != null && aliases.TryGetValue(QuestText.QuestAlias, out int index)
                 && Context.Invocation.Arguments[index] is Quest quest)
                 __result = QuestText.StepName(quest, Step, __result);
         }

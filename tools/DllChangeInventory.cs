@@ -91,8 +91,11 @@ internal static class DllChangeInventory
         using var patched = ModuleDefinition.ReadModule(args[1]);
         var before = Read(stock, fingerprint).ToDictionary(entry => (entry.Kind, entry.Key));
         var after = Read(patched, fingerprint).ToDictionary(entry => (entry.Kind, entry.Key));
+        var stockTokens = stock.GetTypes().SelectMany(type => type.Methods)
+            .ToDictionary(method => method.FullName + "!" + method.GenericParameters.Count,
+                method => method.MetadataToken.ToInt32().ToString("X8"));
         using var output = new StreamWriter(args[3], false, new UTF8Encoding(false));
-        output.WriteLine("kind,change,declaring_type,signature,stock_body_sha256,patched_body_sha256,stock_metadata_sha256,patched_metadata_sha256,stock_il_count,patched_il_count");
+        output.WriteLine("kind,change,declaring_type,signature,stock_body_sha256,patched_body_sha256,stock_metadata_sha256,patched_metadata_sha256,stock_il_count,patched_il_count,stock_token");
         int written = 0;
         foreach (var key in before.Keys.Union(after.Keys).OrderBy(key => key.Kind, StringComparer.Ordinal)
                      .ThenBy(key => key.Key, StringComparer.Ordinal))
@@ -104,8 +107,11 @@ internal static class DllChangeInventory
             string change = original == null ? "added" : result == null ? "removed"
                 : original.Body != result.Body && original.Metadata != result.Metadata ? "body-and-metadata"
                 : original.Body != result.Body ? "body" : "metadata";
+            string token = null;
+            if (key.Kind == "method")
+                stockTokens.TryGetValue(key.Key, out token);
             output.WriteLine(Csv(key.Kind, change, (result ?? original).Owner, key.Key, original?.Body, result?.Body,
-                original?.Metadata, result?.Metadata, original?.Instructions, result?.Instructions));
+                original?.Metadata, result?.Metadata, original?.Instructions, result?.Instructions, token));
             written++;
         }
         Console.WriteLine($"Inventory covers {before.Count} stock and {after.Count} patched records. Wrote {written} differences.");
