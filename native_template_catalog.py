@@ -84,14 +84,19 @@ def value(node):
     return node.get("Value", node.text or "")
 
 
-def source_index(merged):
+def merged_xml(merged, filename, tag):
     manifest = json.loads((merged / "merge-manifest.json").read_text(encoding="utf-8-sig"))
-    expected = next(row for row in manifest["xml_outputs"] if row["file"] == MERGED_STRINGS)
-    source = (merged / "mod-data" / MERGED_STRINGS).read_bytes()
+    expected = next(row for row in manifest["xml_outputs"] if row["file"] == filename)
+    source = (merged / "mod-data" / filename).read_bytes()
     root = ET.fromstring(source)
     if (hashlib.sha256(source).hexdigest() != expected["sha256"]
-            or root.tag != "strings" or root.get("Lang") != "zh"):
-        raise ValueError("Merged string input does not match the verification manifest.")
+            or root.tag != tag or root.get("Lang") != "zh"):
+        raise ValueError(f"{filename} does not match the verification manifest.")
+    return root
+
+
+def source_index(merged):
+    root = merged_xml(merged, MERGED_STRINGS, "strings")
 
     ordinary = {}
     scoped = {}

@@ -1,0 +1,221 @@
+namespace HallelujahJeff.QudZhWorkshopProbe
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Linq;
+    using System.Reflection;
+    using System.Reflection.Emit;
+    using HarmonyLib;
+    using XRL;
+    using XRL.Language;
+    using XRL.World;
+    using XRL.World.Parts;
+    using XRL.World.Text;
+    using XRL.World.Text.Attributes;
+    using XRL.World.Text.Delegates;
+
+    internal static class CreatureNoticeText
+    {
+        internal const string Prefix = "QudL10n.RightPanelLog.";
+
+        internal static bool TryText(string original, string name, out string text)
+        {
+            text = null;
+            return QuestText.IsChinese && !string.IsNullOrEmpty(original)
+                && Strings.TryGetString(Prefix + name, original, out text) && !string.IsNullOrEmpty(text);
+        }
+
+        internal static string Lookup(string original, string name)
+            => TryText(original, name, out string text) ? text : original;
+    }
+
+    [HarmonyPatch]
+    internal static class CreatureNoticeFieldPatch
+    {
+        private static readonly (MethodInfo Method, (string Field, string Scope)[] Fields)[] Targets = {
+            (AccessTools.Method(typeof(Consumer), nameof(Consumer.Consume)), new[] { ("Message", "Consumer") }),
+            (AccessTools.Method(typeof(LootOnStep), nameof(LootOnStep.HandleEvent), new[] { typeof(ObjectEnteredCellEvent) }),
+                new[] { ("SuccessMessage", "LootOnStep"), ("FailMessage", "LootOnStep") }),
+            (AccessTools.Method(typeof(Nest), nameof(Nest.TurnTick)), new[] { ("SpawnMessage", "Nest.SpawnMessage"), ("CollapseMessage", "Nest.CollapseMessage") }),
+            (AccessTools.Method(typeof(Explores), nameof(Explores.Explore)), new[] { ("ExploreMessage", "Explores") }),
+            (AccessTools.Method(typeof(Fetches), nameof(Fetches.HandleEvent), new[] { typeof(AIBoredEvent) }), new[] { ("SniffMessage", "Fetches") }),
+        };
+
+        private static IEnumerable<MethodBase> TargetMethods() => Targets.Select(item => item.Method);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var target = Targets.Single(row => row.Method == original);
+            var sites = new List<(int Index, string Scope)>();
+            foreach (var (name, scope) in target.Fields)
+            {
+                var field = AccessTools.Field(original.DeclaringType, name);
+                int[] reads = Enumerable.Range(0, code.Count - 1).Where(i => code[i].LoadsField(field)).ToArray();
+                if (reads.Length != 1 || !PlaceNameGenerationPatch.Unlabelled(code[reads[0] + 1]))
+                    return code;
+                sites.Add((reads[0] + 1, scope));
+            }
+            foreach (var (index, scope) in sites.OrderByDescending(row => row.Index))
+                code.InsertRange(index, new[] { new CodeInstruction(OpCodes.Ldstr, scope),
+                    CodeInstruction.Call(typeof(CreatureNoticeText), nameof(CreatureNoticeText.Lookup)) });
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(Fetches), nameof(Fetches.HandleEvent), new[] { typeof(AIBoredEvent) })]
+    internal static class FetchItemNoticePatch
+    {
+        private static string Render(Fetches part, GameObject item)
+        {
+            if (CreatureNoticeText.TryText(part.FetchMessage, "Fetches", out string frame))
+                return frame.StartReplace().SetSubject(part.ParentObject).SetObject(item).ToString();
+            return GameText.VariableReplace(part.FetchMessage, part.ParentObject)
+                + item.GetDisplayName(Short: true, WithIndefiniteArticle: true, SecondPerson: true) + "!";
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var field = AccessTools.Field(typeof(Fetches), nameof(Fetches.FetchMessage));
+            var replace = AccessTools.Method(typeof(GameText), nameof(GameText.VariableReplace),
+                new[] { typeof(string), typeof(GameObject), typeof(GameObject), typeof(bool) });
+            var article = AccessTools.Method(typeof(GameObject), nameof(GameObject.an));
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            int[] sites = Enumerable.Range(0, code.Count - 29)
+                .Where(i => code[i].LoadsField(field) && code[i + 5].Calls(replace) && code[i + 6].opcode == OpCodes.Ldloc_0
+                    && code[i + 27].Calls(article) && code[i + 28].LoadsConstant("!") && code[i + 29].Calls(concat)
+                    && code.Skip(i).Take(30).All(PlaceNameGenerationPatch.Unlabelled)).ToArray();
+            if (sites.Length == 1)
+            {
+                int start = sites[0];
+                code.RemoveRange(start, 30);
+                code.InsertRange(start, new[] { new CodeInstruction(OpCodes.Ldloc_0),
+                    CodeInstruction.Call(typeof(FetchItemNoticePatch), nameof(Render)) });
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(Pettable), nameof(Pettable.Pet))]
+    internal static class PetResponseNoticePatch
+    {
+        private static string Response(string source) => CreatureNoticeText.Lookup(source, "Pet");
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            int response = code.FindIndex(op => op.LoadsConstant("PetResponse"));
+            var contains = AccessTools.Method(typeof(string), nameof(string.Contains), new[] { typeof(string) });
+            if (response < 0)
+                return code;
+            int[] sites = Enumerable.Range(response + 1, code.Count - response - 3)
+                .Where(i => code[i].opcode == OpCodes.Ldloc_S && code[i - 1].opcode == OpCodes.Stloc_S
+                    && code[i + 1].LoadsConstant("=") && code[i + 2].Calls(contains) && code[i].blocks.Count == 0).ToArray();
+            if (sites.Length != 1)
+                return code;
+            int at = sites[0];
+            var load = new CodeInstruction(code[at].opcode, code[at].operand).MoveLabelsFrom(code[at]);
+            code.InsertRange(at, new[] { load, CodeInstruction.Call(typeof(PetResponseNoticePatch), nameof(Response)),
+                new CodeInstruction(code[at - 1].opcode, code[at - 1].operand) });
+            return code;
+        }
+    }
+
+    [HasVariableReplacer(Lang = "zh")]
+    public static class PetResponseReplacers
+    {
+        [VariablePostProcessor(new[] { "reviewZhPetTarget" })]
+        public static string Target(VariableContext context)
+        {
+            var invocation = context.Invocation;
+            if (invocation.Subject is GameObject subject && ReferenceEquals(subject, invocation.Object))
+                return "自己";
+            return NativeParameterReplacers.StripRoundMarks(context.Value.ToString());
+        }
+    }
+
+    [HarmonyPatch(typeof(Chat), nameof(Chat.PerformChat), new[] { typeof(GameObject), typeof(bool) })]
+    internal static class ChatSpeechNoticePatch
+    {
+        internal static string Source(string text) => CreatureNoticeText.Lookup(text, "ChatSource");
+
+        internal static string Line(Chat chat, string line, string frame)
+        {
+            if (!CreatureNoticeText.TryText(frame, "ChatLine", out string text))
+                return null;
+            return text.StartReplace().SetSubject(chat.ParentObject)
+                .SetArgument("line", NativeParameterReplacers.StripRoundMarks(line), Silent: true).ToString();
+        }
+
+        private static string Speech(string subject, string prefix, string line, string suffix, Chat chat, bool singleLine)
+            => Line(chat, line, singleLine && chat.ShowInShortDescription && chat.ParentObject.Brain == null ? "Inscription" : "Speech")
+                ?? string.Concat(subject, prefix, line, suffix);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var field = AccessTools.Field(typeof(Chat), nameof(Chat.Says));
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string), typeof(string) });
+            int read = code.FindIndex(op => op.LoadsField(field));
+            int[] lines = Enumerable.Range(3, code.Count - 3).Where(i => code[i].Calls(concat)
+                && code[i - 3].LoadsConstant(", '{{|") && code[i - 1].LoadsConstant("}}'.")
+                && PlaceNameGenerationPatch.Unlabelled(code[i])).ToArray();
+            if (read < 0 || !PlaceNameGenerationPatch.Unlabelled(code[read + 1]) || lines.Length != 2)
+                return code;
+            for (int i = lines.Length - 1; i >= 0; i--)
+            {
+                int index = lines[i];
+                code[index].operand = AccessTools.Method(typeof(ChatSpeechNoticePatch), nameof(Speech));
+                code.InsertRange(index, new[] { new CodeInstruction(OpCodes.Ldarg_0),
+                    new CodeInstruction(i == 1 ? OpCodes.Ldc_I4_1 : OpCodes.Ldc_I4_0) });
+            }
+            code.Insert(read + 1, CodeInstruction.Call(typeof(ChatSpeechNoticePatch), nameof(Source)));
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(Chat), nameof(Chat.HandleEvent), new[] { typeof(GetShortDescriptionEvent) })]
+    internal static class ChatDescriptionNoticePatch
+    {
+        private static bool Describe(Chat chat, GetShortDescriptionEvent description)
+        {
+            if (!CreatureNoticeText.TryText("DetailInscription", "ChatLine", out _)
+                || !CreatureNoticeText.TryText("DetailSpeech", "ChatLine", out _))
+                return false;
+            string text = GameText.VariableReplace(ChatSpeechNoticePatch.Source(chat.Says), chat.ParentObject);
+            if (string.IsNullOrEmpty(text))
+                return true;
+            if (text[0] == '*')
+            {
+                description.Infix.Append('\n').Append(text.Substring(1));
+                return true;
+            }
+            bool sequence = text[0] == '@';
+            string[] lines = sequence ? text.Substring(1).Split('~')
+                : new[] { text.Contains("~") ? text.Split('~').GetRandomElement() : text };
+            foreach (string line in lines.Where(value => !string.IsNullOrEmpty(value)))
+            {
+                bool direction = line.StartsWith("[", StringComparison.Ordinal);
+                string display = direction ? line.Replace("[", "").Replace("]", "")
+                    : ChatSpeechNoticePatch.Line(chat, line, sequence ? "DetailSpeech" : "DetailInscription");
+                description.Infix.Append('\n').Append(display);
+                if (!sequence)
+                    description.Infix.Append('\n');
+            }
+            return true;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var enabled = AccessTools.Field(typeof(Chat), nameof(Chat.ShowInShortDescription));
+            if (code.Count > 4 && code[1].LoadsField(enabled) && code[2].opcode == OpCodes.Brfalse
+                && PlaceNameGenerationPatch.Unlabelled(code[3]))
+                code.InsertRange(3, new[] { new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldarg_1),
+                    CodeInstruction.Call(typeof(ChatDescriptionNoticePatch), nameof(Describe)),
+                    new CodeInstruction(OpCodes.Brtrue, code[2].operand) });
+            return code;
+        }
+    }
+}

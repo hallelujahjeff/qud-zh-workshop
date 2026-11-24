@@ -1,0 +1,83 @@
+"""Stage creature notices at their original notification and description paths."""
+
+from xml.etree import ElementTree as ET
+
+from native_template_catalog import merged_xml, source_index, value
+from quest_catalog import CLEAN
+from status_notice_catalog import MARK
+
+PREFIX = "QudL10n.RightPanelLog."
+FIELDS = {PREFIX + name for name in ("Consumer", "LootOnStep", "Nest.SpawnMessage", "Nest.CollapseMessage",
+                                    "Explores", "Fetches", "ChatSource", "ChatLine", "Pet")}
+RUNTIME_FIELDS = FIELDS - {PREFIX + "Nest.SpawnMessage", PREFIX + "Nest.CollapseMessage"}
+TEMPERATURES = {
+    "CryoZone Start Message": "The air =subject.generalDirectionIfAny= bursts into a field of frigid mist!",
+    "CryoZone Stop Message": "The frigid mist =subject.generalDirectionIfAny= dissipates.",
+    "PyroZone Start Message": "The air =subject.generalDirectionIfAny= starts to shimmer with heat!",
+    "PyroZone Stop Message": "The air =subject.generalDirectionIfAny= ceases shimmering with heat.",
+}
+PET_LOOKS = "=subject.T= =verb:stare= at =object.t= blankly."
+PET_LOOKS_LOADED = "=subject.name=呆呆地望着=object.name=。"
+SHEKHINAH = ("[Shekhinah turns toward you, His arms wide.]", "［舍金纳转向你，双臂张开。］")
+PET_RESPONSES = {
+    "BaseAnimal": ("growl= softly.", "低吼= 低吼了一声。"),
+    "BaseBird": ("chirp=.", "鸣叫= 了一声。"),
+    "BaseCat": ("meow=.", "喵叫= 了一声。"),
+    "BaseClam": ("shloop=.", "唰唰作响= 了一声。"),
+    "BaseCrab": ("croak=.", "呱叫= 。"),
+    "BaseDog": ("bark=.", "吠叫= 了一声。"),
+    "BaseFish": ("gurgle=.", "咕噜= 了一声。"),
+    "BaseInsect": ("buzz=.", "嗡鸣= 了一声。"),
+    "BaseOoze": ("spurt=.", "喷涌= 了一下。"),
+    "BaseReptile": ("hiss=.", "嘶嘶作响= 了一声。"),
+    "BaseUrchin": ("undulate=.", "起伏波动= 了一下。"),
+    "BaseWorm": ("slither=.", "滑行= 了一下。"),
+    "Robot": ("beep= and =verb:boop=.", "哔哔作响= 又 =verb:嘟嘟作响= 。"),
+    "BaseApe": ("gibber=.", "叽咕乱语= 了一串胡话。"),
+    "BasePlant": ("sway= gently.", "摇摆= 轻轻摇曳。"),
+    "BaseFungus": ("squish=.", "挤压作响=。"),
+    "Sheyd": ("chirr=.", "唧唧作声=。"),
+}
+
+
+def add_pet_responses(entries, merged):
+    scope = PREFIX + "Pet"
+    reviewed = {node.get("Name"): node.find("tag[@Name='PetResponse']").get("Value")
+                for node in merged_xml(merged, "Objects.xml", "objects").iter("object")
+                if node.get("Name") in PET_RESPONSES}
+    for name, variants in PET_RESPONSES.items():
+        text = CLEAN.sub("", reviewed[name]).replace("=subject.name=", "=subject.name|reviewZhWithoutMark=")
+        for tail in variants:
+            entries[scope, "=subject.T= =verb:" + tail] = text
+    for raw in (PET_LOOKS, PET_LOOKS_LOADED, "=subject.T= =verb:凝视= 呆然望向 =object.t= 。"):
+        entries[scope, raw] = "=subject.name|reviewZhWithoutMark=呆呆地望着=object.name|reviewZhPetTarget=。"
+    for key in ("{{emote|*xxxff*}}", "{{emote|*克嘶夫*}}"):
+        entries[scope, key] = entries[scope, key].replace("=pet=", "=subject.name|reviewZhWithoutMark=")
+    for key in ("Action", "You lack the means to do that."):
+        del entries[scope, key]
+
+
+def add(catalog, merged):
+    root = ET.fromstring(catalog)
+    existing = {(node.get("Context") or "", node.get("ID")) for node in root.iter("string")}
+    inputs = source_index(merged)
+    entries = {key: CLEAN.sub("", value(node)) for key, node in inputs.items() if key[0] in FIELDS}
+    if {key[0] for key in entries} != FIELDS:
+        raise ValueError("Missing reviewed creature message scope.")
+    for context, raw in TEMPERATURES.items():
+        text = value(inputs[PREFIX + "ZoneTemperature", raw])
+        entries[context, raw] = text.replace("=place=", "=subject.to.the.direction:reviewZhPlace:general|after::此处=")
+    add_pet_responses(entries, merged)
+    for key in ("Direct", "Direction"):
+        del entries[PREFIX + "ChatLine", key]
+    for (context, raw), text in sorted(entries.items()):
+        if (context, raw) in existing:
+            raise ValueError(f"Duplicate creature notice: {context} / {raw}")
+        if context == PREFIX + "ChatLine":
+            text = text.replace("=speaker=", "=subject.name|reviewZhWithoutMark=")
+        fragment = context == PREFIX + "ChatSource" and raw == "Hi!"
+        ET.SubElement(root, "string", Context=context, ID=raw, Value=text if fragment else text + MARK, QudL10nScoped="true")
+    for raw in SHEKHINAH:
+        ET.SubElement(root, "string", Context=PREFIX + "ChatSource", ID=raw,
+                      Value=f"[{SHEKHINAH[1][1:-1]}{MARK}]", QudL10nScoped="true")
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
