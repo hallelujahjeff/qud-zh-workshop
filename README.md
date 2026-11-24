@@ -40,6 +40,8 @@ python tests/verify_quest_preview.py --game "<游戏工作区>"
 
 变异选择批次复用同一组中文名称。最终联测时，在新档选择烈焰射线或冰霜射线，比较部位菜单、变异列表和角色摘要。游戏内触发变异选择时检查取消和部位不可用的提示。离线名称核验见 `local/harmony-variants-zh.csv` 和 `local/harmony-variants-en.csv`。
 
+角色创建批次另生成 `EmbarkModules.QudZh.zh.xml`。最终联测时可查看每日挑战的日期、两个血统的预设构筑、乔帕及随机村庄的标题，以及自定义界面的性别和代词。离线记录见 `local/harmony-chargen-zh.csv` 和 `local/harmony-chargen-en.csv`。
+
 ## DLL 替换线
 
 Windows 2.0.212.32 私有预发布包通过 GitHub Releases 分发。[安装、依赖和回滚](docs/dll-preview.md)

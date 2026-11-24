@@ -67,6 +67,13 @@ internal static partial class QuestPreviewProbe
         private static bool Prefix(string Title, IReadOnlyList<string> Options, IReadOnlyList<IRenderable> Icons,
             int DefaultSelected, bool AllowEscape, ref Task<int> __result)
         {
+            if (chargenMenus != null)
+            {
+                Check(AllowEscape && DefaultSelected == 0, "A customization option changed its original selection controls.");
+                chargenMenus.Add((Title, Options.ToArray()));
+                __result = Task.FromResult(chargenResults.Dequeue());
+                return false;
+            }
             if (variantMenus == null)
                 return true;
             __result = Task.FromResult(CaptureVariantMenu(Title, Options, Icons, DefaultSelected, AllowEscape));

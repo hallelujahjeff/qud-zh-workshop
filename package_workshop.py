@@ -16,6 +16,7 @@ from conversation_catalog import add_conversations
 from place_catalog import add_places
 from missile_catalog import generate as missile_catalog
 from mutation_catalog import OVERLAY as MUTATION_XML, add_variant_names, generate as mutation_catalog
+from chargen_catalog import EMBARK_XML, generate as chargen_catalog
 
 
 ROOT = Path(__file__).resolve().parent
@@ -84,7 +85,7 @@ def main():
     parser.add_argument("--fixed-audit", type=Path,
                         help="Include fixed and numeric notices from the workspace typed-calls JSONL.")
     parser.add_argument("--native-review", type=Path,
-                        help="Include audited place names and mutation templates from the NativeTemplateReview directory.")
+                        help="Include audited place names, mutation and character creation text from NativeTemplateReview.")
     args = parser.parse_args()
     check_sources()
     if args.native_review and not args.fixed_audit:
@@ -117,15 +118,21 @@ def main():
         print(f"Selected {place_count} reviewed location and map-notice resources.")
         print(f"Selected {missile_count} missile-hit display points.")
 
-    mutation_payload = {}
+    native_payload = {}
     if args.native_review:
         catalog, variant_count = add_variant_names(args.quest_release, catalog)
         source = b"\n".join((source, (MOD / "MutationVariantPatch.cs").read_bytes()))
-        overlay, mutation_counts = mutation_catalog(args.native_review, ROOT.parent / "CoQ_Data/StreamingAssets/Base")
-        mutation_payload[MUTATION_XML] = overlay
+        stock_data = ROOT.parent / "CoQ_Data/StreamingAssets/Base"
+        overlay, mutation_counts = mutation_catalog(args.native_review, stock_data)
+        native_payload[MUTATION_XML] = overlay
         print(f"Mutation increment: {mutation_counts['description']} descriptions, "
               f"{mutation_counts['leveltext']} level templates, {mutation_counts['mutation']} entries, "
               f"{mutation_counts['category']} category label changes, {variant_count} variant display resources.")
+        catalog, embark, choices, counts = chargen_catalog(args.quest_release, args.native_review, stock_data, catalog)
+        source = b"\n".join((source, (MOD / "ChargenDisplayPatch.cs").read_bytes()))
+        native_payload[EMBARK_XML] = embark
+        print(f"Character creation increment: {choices} customization labels, 2 other strings, "
+              + ", ".join(f"{count} {group} entries" for group, count in counts.items()) + ".")
     manifest = json.loads((MOD / "manifest.json").read_text(encoding="utf-8"))
     manifest.pop("PreviewImage")
     # ModInfo strips punctuation other than underscores from the manifest ID before resolving dependencies.
@@ -135,17 +142,17 @@ def main():
         coverage += "、剧情对话"
     if fixed_count:
         coverage += "、固定与数值提示、射击中断及命中、地点及日志"
-    if mutation_payload:
-        coverage += "、变异说明及选择"
-    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.12.0",
+    if native_payload:
+        coverage += "、变异说明及选择、角色创建"
+    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.13.0",
                     Title="卡德洞窟简体中文 Harmony 预览",
                     Description=f"2.0.212.32 本地测试。汉化{coverage}，需要启用脚本模组及提供 zh 的语言包。")
     package("QudZhHarmonyPreview", {
         "manifest.json": (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8"),
         "QuestDisplayPatch.cs": source,
         "Strings.Quests.zh.xml": catalog,
-        **mutation_payload,
-    }, optional_outputs=(MUTATION_XML,))
+        **native_payload,
+    }, optional_outputs=(MUTATION_XML, EMBARK_XML))
     print(f"Selected {count} quest display translations from the verified release.")
 
 

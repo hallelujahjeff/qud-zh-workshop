@@ -14,6 +14,7 @@ PLACE_PROBE = PROBE.with_name("PlaceProbe.cs")
 MISSILE_PROBE = PROBE.with_name("MissileProbe.cs")
 MUTATION_PROBE = PROBE.with_name("MutationProbe.cs")
 VARIANT_PROBE = PROBE.with_name("MutationVariantProbe.cs")
+CHARGEN_PROBE = PROBE.with_name("ChargenProbe.cs")
 EXECUTABLE = ROOT / "local" / "QuestPreviewProbe.exe"
 CATALOG = ROOT / "dist" / "QudZhHarmonyPreview" / "Strings.Quests.zh.xml"
 SOURCE = CATALOG.with_name("QuestDisplayPatch.cs")
@@ -50,9 +51,10 @@ def main():
         language_pack = game.parent.parent / "workshop/content/333640/3826962344"
         mutation_audit = EXECUTABLE.with_name(f"harmony-mutation-{args.culture}.csv")
         variant_audit = EXECUTABLE.with_name(f"harmony-variants-{args.culture}.csv")
+        chargen_audit = EXECUTABLE.with_name(f"harmony-chargen-{args.culture}.csv")
         return native_run(EXECUTABLE, [
             args.culture, CATALOG, audit, numeric_audit, game_data, targets, missile_audit, language_pack,
-            mutation_audit, variant_audit
+            mutation_audit, variant_audit, chargen_audit
         ],
                           stage=stock.parent, internal_calls={
             "UnityEngine.AnimationCurve::Internal_Create_Injected": curve(lambda keyframes: None),
@@ -64,7 +66,7 @@ def main():
     references = [stock, *(file for file in sorted(build.MANAGED.glob("*.dll")) if file.name != stock.name)]
     build.run([build.DOTNET, build.CSC, "/nologo", "/nostdlib+", "/utf8output", f"/out:{EXECUTABLE}",
                *(f"/reference:{file}" for file in references), SOURCE, PROBE, PLACE_PROBE, MISSILE_PROBE,
-               MUTATION_PROBE, VARIANT_PROBE])
+               MUTATION_PROBE, VARIANT_PROBE, CHARGEN_PROBE])
     # Unity Mono can initialize only once in each process.
     for language in ("zh", "en"):
         subprocess.run([sys.executable, __file__, "--game", str(game), "--culture", language], check=True)

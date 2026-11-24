@@ -1,0 +1,88 @@
+"""Collect verified character creation labels and native embark-module text."""
+
+import json
+import re
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+from mutation_catalog import verified_xml
+from quest_catalog import CLEAN, read_catalogs
+
+
+EMBARK_XML = "EmbarkModules.QudZh.zh.xml"
+SCOPE = "HallelujahJeff.QudZh.Chargen"
+DISPLAY = "QudL10n.Character.ChargenDisplay"
+PREGEN = "QudL10n.Character.PregenName"
+NATIVE_IMPLANT = "Chargen Cybernetics Long Description Default"
+IMPLANT_SOURCE = "{{C|-2 License Tier\n+1 Toughness}}"
+FAMILIES = (
+    ("QudGamemodeModule", "modes", "mode", "Title"),
+    ("QudChartypeModule", "types", "type", "Title"),
+    ("QudPregenModule", "pregens", "pregen", "Name"),
+    ("QudChooseStartingLocationModule", "locations", "location", "Name"),
+)
+CHOICES = {"QudL10n.Character.GenderName": "Gender:", "QudL10n.Character.PronounChoice": "Pronoun:"}
+TOKEN = re.compile(r"=[^=\n]+=")
+
+
+def generate(release, native_review, stock_data, catalog):
+    panel, _ = read_catalogs(release)
+    relevant = {*CHOICES, DISPLAY, PREGEN, NATIVE_IMPLANT}
+    reviewed = {}
+    for row in panel.iter("string"):
+        context, source = row.get("Context"), row.get("ID")
+        if context not in relevant:
+            continue
+        value = row.get("Value") or row.text
+        if not source or not value or (context, source) in reviewed or CLEAN.search(value):
+            raise ValueError(f"Invalid reviewed character creation text: {context}/{source}")
+        reviewed[context, source] = value
+
+    strings = ET.fromstring(catalog)
+    for (context, source), value in reviewed.items():
+        if context in CHOICES:
+            ET.SubElement(strings, "string", Context=SCOPE, ID=SCOPE + ":" + CHOICES[context] + source, Value=value)
+    ET.SubElement(strings, "string", Context=SCOPE, ID=SCOPE + ":Body:Humanoid", Value=reviewed[DISPLAY, "Humanoid"])
+    ET.SubElement(strings, "string", Context=NATIVE_IMPLANT, ID=IMPLANT_SOURCE, Value=reviewed[NATIVE_IMPLANT, IMPLANT_SOURCE])
+    choice_count = sum(context in CHOICES for context, _ in reviewed)
+
+    name = "EmbarkModules.xml"
+    summary = json.loads((native_review / "inventory-summary.json").read_text(encoding="utf-8-sig"))
+    receipt = json.loads((native_review / "installed-data.json").read_text(encoding="utf-8-sig"))
+    base = verified_xml(Path(summary["translation_mod"]) / name, summary["translation_input_sha256"][name], "embarkmodules")
+    updated = verified_xml(native_review / "reviewed-data" / name, receipt[name + ".review"], "embarkmodules")
+    stock = ET.parse(stock_data / name).getroot()
+    overlay = ET.Element("embarkmodules", Encoding="utf-8", Lang="zh")
+    counts = {"mode": 0, "type": 0, "pregen": 0, "location": 0}
+    for class_name, section, tag, attribute in FAMILIES:
+        module = "XRL.CharacterBuilds.Qud." + class_name
+        path = f"./module[@Class='{module}']/{section}/{tag}"
+        lists = [root.findall(path) for root in (base, updated, stock)]
+        ids = [[row.get("ID") or (row.get("Name") if tag == "pregen" else None) for row in rows]
+               for rows in lists]
+        if not ids[0] or None in ids[0] or ids[0] != ids[1] or ids[0] != ids[2] or len(ids[0]) != len(set(ids[0])):
+            raise ValueError(f"Unverified embark option order or IDs: {module}")
+        group = ET.Element(section)
+        for old, new, original in zip(*lists):
+            key = new.attrib["ID"]
+            value = new.attrib[attribute]
+            if tag == "pregen":
+                value = reviewed[PREGEN, original.attrib[attribute]]
+            if tag == "location" and key == "JoppaTutorial":
+                value = reviewed[DISPLAY, original.attrib[attribute]]
+            option = ET.Element(tag, ID=key)
+            if value != old.get(attribute):
+                option.set(attribute, value)
+            old_description = old.findtext("description")
+            description = new.findtext("description")
+            if description != old_description:
+                if not description or sorted(TOKEN.findall(description)) != sorted(TOKEN.findall(original.findtext("description", ""))):
+                    raise ValueError(f"Embark description placeholder changed: {module}/{key}")
+                ET.SubElement(option, "description").text = description
+            if len(option) or len(option.attrib) > 1:
+                group.append(option)
+                counts[tag] += 1
+        if len(group):
+            ET.SubElement(overlay, "module", Class=module).append(group)
+    return (ET.tostring(strings, encoding="utf-8", xml_declaration=True),
+            ET.tostring(overlay, encoding="utf-8", xml_declaration=True), choice_count, counts)

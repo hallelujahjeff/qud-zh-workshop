@@ -46,13 +46,13 @@ def add_variant_names(release, catalog):
     return ET.tostring(root, encoding="utf-8", xml_declaration=True), len(selected)
 
 
-def verified_xml(path, expected):
+def verified_xml(path, expected, root_tag="mutations"):
     data = path.read_bytes()
     if hashlib.sha256(data).hexdigest() != expected:
         raise ValueError(f"Mutation XML does not match its reviewed fingerprint: {path}")
     root = ET.fromstring(data)
-    if root.tag != "mutations":
-        raise ValueError(f"Unexpected mutation XML root: {path}")
+    if root.tag != root_tag:
+        raise ValueError(f"Unexpected {root_tag} XML root: {path}")
     return root
 
 
