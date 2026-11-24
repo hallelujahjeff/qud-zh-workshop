@@ -1,0 +1,198 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.Serialization;
+using System.Text;
+using System.Xml.Linq;
+using HarmonyLib;
+using XRL;
+using XRL.Blueprints;
+using XRL.Language;
+using XRL.Templates;
+using XRL.UI;
+using XRL.World.Capabilities;
+using XRL.World.Effects;
+using XRL.World.Parts;
+
+internal static partial class QuestPreviewProbe
+{
+    private static void VerifyComplexStatus(bool chinese, string catalog, string stock, string workshop, string auditPath)
+    {
+        string overlay = Path.Combine(Path.GetDirectoryName(catalog), "EffectsDetails.QudZh.zh.xml");
+        if (!File.Exists(overlay))
+            return;
+        var audit = new List<string> { "Route,Source,Display" };
+        void Record(string route, string source, string display) =>
+            audit.Add(string.Join(",", new[] { route, source, display }.Select(value => "\"" + value.Replace("\"", "\"\"") + "\"")));
+        VerifyClassicAbilities(chinese, catalog, Record);
+        VerifyNativeEffects(chinese, stock, workshop, overlay, Record);
+        VerifyComplexEffectValues(chinese, Record);
+        File.WriteAllLines(auditPath, audit);
+        System.Console.WriteLine("Classic ability controls and status badges, 65 native effect templates, branch values and formatting passed.");
+    }
+
+    private static void VerifyClassicAbilities(bool chinese, string catalog, Action<string, string, string> record)
+    {
+        var helper = Assembly.GetExecutingAssembly().GetType("HallelujahJeff.QudZhWorkshopProbe.ClassicAbilityDisplayPatch");
+        var text = helper.GetMethod("Text", PrivateStatic);
+        var category = helper.GetMethod("Category", PrivateStatic);
+        var reason = helper.GetMethod("Reason", PrivateStatic);
+        string Invoke(MethodInfo method, string value) => (string)method.Invoke(null, new object[] { value });
+        var target = AccessTools.Method(typeof(AbilityManager), nameof(AbilityManager.Show));
+        var instructions = PatchProcessor.GetCurrentInstructions(target);
+        Check(instructions.Count(instruction => instruction.Calls(text)) == 19
+            && instructions.Count(instruction => instruction.Calls(category)) == 1
+            && instructions.Count(instruction => instruction.Calls(reason)) == 1, "Wrong classic ability display sites.");
+        const string prefix = "HallelujahJeff.QudZh.AbilityStatus:Classic:";
+        var rows = XElement.Load(catalog).Elements("string")
+            .Where(row => ((string)row.Attribute("ID")).StartsWith(prefix, StringComparison.Ordinal)).ToArray();
+        Check(rows.Length == 16, "Wrong set of classic ability literals.");
+        var literalSites = instructions.Select((instruction, index) => (instruction, index))
+            .Where(site => site.instruction.Calls(text)).Select(site => instructions[site.index - 1].operand as string).ToHashSet();
+        foreach (var row in rows)
+        {
+            string raw = ((string)row.Attribute("ID")).Substring(prefix.Length);
+            string shown = Invoke(text, raw);
+            Check(literalSites.Contains(raw) && shown == (chinese ? (string)row.Attribute("Value") : raw),
+                "Classic text was not translated at its original display site: " + raw);
+            record("classic literal", raw, shown);
+        }
+        string Category(string value) => Invoke(category, value);
+        string physical = chinese ? "肉体变异" : "Physical Mutations";
+        Check(Category("Physical Mutations") == physical && ActivatedAbilities.Classes.GetDisplayName("Physical Mutations") == physical
+            && Category("Player-defined ability group") == "Player-defined ability group", "Classic category did not preserve its ID or fallback.");
+        string input = chinese ? "还要等 {{C|4 回合}}，才能使用{{C|冲刺}}。" : "The ability is unavailable.";
+        string wrapped = "You must wait {{C|" + input + "}} to use that ability again.";
+        Check(Invoke(reason, wrapped) == (chinese ? "{{C|" + input + "}}" : wrapped), "The classic warning changed the underlying reason.");
+        foreach (int number in new[] { 1, 7 })
+        {
+            string start = Invoke(text, " [{{C|");
+            string cooldown = start + number + Invoke(text, "}} turn cooldown]");
+            string tethered = start + number + Invoke(text, "}} turn cooldown, astrally tethered]");
+            Check(cooldown == (chinese ? " [还需冷却 {{C|" + number + "}} 回合]" : " [{{C|" + number + "}} turn cooldown]")
+                && tethered == (chinese ? " [还需冷却 {{C|" + number + "}} 回合，星界系缚]" :
+                    " [{{C|" + number + "}} turn cooldown, astrally tethered]"), "Classic cooldown number or markup changed.");
+            record("classic cooldown", number.ToString(), tethered);
+        }
+    }
+
+    private static void VerifyNativeEffects(bool chinese, string stock, string workshop, string overlay,
+        Action<string, string, string> record)
+    {
+        var roots = (Dictionary<string, List<DataFile>>)AccessTools.Field(typeof(DataManager), "XMLFilesByRoot").GetValue(null);
+        var cache = AccessTools.Method(typeof(DataManager), "CacheFile");
+        var sort = AccessTools.Method(typeof(DataManager), "SortXMLRoots");
+        ModInfo Mod(string id, int order)
+        {
+            var mod = (ModInfo)FormatterServices.GetUninitializedObject(typeof(ModInfo));
+            mod.ID = id;
+            mod.Manifest = new ModManifest();
+            mod.LoadOrder = order;
+            return mod;
+        }
+        var languagePack = Mod("sebastianwei_qudcn", 1);
+        var preview = Mod("hallelujahjeff_qud_zh_harmony_preview", 2);
+        void Load(bool includePreview)
+        {
+            roots.Remove("templates");
+            cache.Invoke(null, new object[] { Path.Combine(stock, "EffectsDetails.xml"), null });
+            if (chinese)
+                cache.Invoke(null, new object[] { Path.Combine(workshop, "EffectsDetails.xml"), languagePack });
+            if (includePreview)
+                cache.Invoke(null, new object[] { overlay, preview });
+            sort.Invoke(null, null);
+            Check(roots["templates"].Any(file => file.Mod == preview) == (chinese && includePreview),
+                "The original template loader indexed the wrong language.");
+            if (chinese && includePreview)
+                Check(roots["templates"].Last().Mod == preview, "Status templates did not load after the base language pack.");
+            TemplateFactory.Init();
+        }
+        string Render(string id, Action<StatCollector> fill) => Template.Get(id).Build(fill).TrimEnd('\r', '\n');
+        var fixedTemplates = XElement.Load(overlay).Elements("template").Where(node =>
+            node.Elements().All(child => child.Name == "p" && !child.HasElements && !child.HasAttributes)
+            && node.Descendants().All(child => !child.Value.Contains("="))).ToArray();
+        Load(false);
+        var original = fixedTemplates.ToDictionary(row => (string)row.Attribute("ID"),
+            row => Render((string)row.Attribute("ID"), _ => { }));
+        Load(true);
+        Check(TemplateFactory.Repository.Count == 66 && XElement.Load(overlay).Elements("template").Count() == 65,
+            "Missing or duplicated native status templates.");
+        foreach (var row in fixedTemplates)
+        {
+            string id = (string)row.Attribute("ID");
+            string shown = Render(id, _ => { });
+            Check(shown == (chinese ? string.Join("\n", row.Elements().Select(child => child.Value.Trim())) : original[id]),
+                "A fixed effect template rendered unexpected output: " + id + "/" + shown);
+            record("native effect detail", id, shown);
+        }
+        string sleep = new Asleep().GetDetails();
+        string robot = Render("Effect.Asleep.Details", stats => stats.Set("UsesSleepMode", true));
+        Check(sleep.Contains(chinese ? "失去意识" : "Unconscious") && robot.Contains(chinese ? "节能模式" : "power conservation")
+            && sleep.Contains("-12") && robot.Contains("+4"), "Sleep and robot branch details changed: " + sleep + "/" + robot);
+        string zero = Render("Effect.Beguiled.Details", stats => stats.Set("HitpointBonus", 0));
+        string positive = Render("Effect.Beguiled.Details", stats => stats.Set("HitpointBonus", 5));
+        Check(!zero.Contains("+0") && positive.Contains("+5") && !positive.Contains("=HitpointBonus="),
+            "Optional status value appeared or lost its sign.");
+        if (chinese)
+        {
+            var saves = XElement.Load(Path.Combine(workshop, "Strings.xml")).Elements("string")
+                .Where(row => ((string)row.Attribute("Context") ?? "").StartsWith("Saving Throw ", StringComparison.Ordinal));
+            using var xml = new XmlDataHelper(new MemoryStream(Encoding.UTF8.GetBytes(
+                new XElement("strings", new XAttribute("Encoding", "utf-8"), saves).ToString())));
+            StringsLoader.HandleStringsNode(xml);
+        }
+        string immunity = new BoostedImmunity(4).GetDetails();
+        Check(immunity.Contains("+4") && (chinese ? !immunity.Contains("disease onset") : immunity.Contains("disease onset")),
+            "Immunity did not use the original saving-throw localization: " + immunity);
+        record("native saving throw", "Disease Onset", immunity);
+    }
+
+    private static void VerifyComplexEffectValues(bool chinese, Action<string, string, string> record)
+    {
+        foreach (var row in new[] {
+            (Id: "Analgesia", Value: 1, Raw: "provides analgesia", Zh: "赋予镇痛"),
+            (Id: "Analgesia", Value: 0, Raw: "inhibits analgesia", Zh: "抑制镇痛"),
+            (Id: "CarryBonus", Value: -3, Raw: "-3 to carrying capacity", Zh: "负重上限 -3"),
+            (Id: "CarryBonus", Value: 0, Raw: "0 to carrying capacity", Zh: "负重上限 0"),
+            (Id: "CarryBonus", Value: 5, Raw: "+5 to carrying capacity", Zh: "负重上限 +5"),
+            (Id: "UnknownProperty", Value: 5, Raw: "+5 to UnknownProperty", Zh: "+5 to UnknownProperty"),
+        })
+        {
+            string shown = PropertyDescription.GetPropertyAdjustDescription(row.Id, row.Value);
+            Check(shown == (chinese ? row.Zh : row.Raw), "Wrong property adjustment: " + shown);
+            record("property detail", row.Id + "/" + row.Value, shown);
+        }
+        const string inverseProperty = "CarryBonus";
+        bool addedInverse = !PropertyDescription.IsInverseBenefit(inverseProperty);
+        if (addedInverse)
+            PropertyDescription.InverseBenefitProperties.Add(inverseProperty);
+        try
+        {
+            string inverted = PropertyDescription.GetPropertyAdjustDescription(inverseProperty, 5);
+            Check(inverted == (chinese ? "负重上限 -5" : "-5 to carrying capacity"), "The original inverse benefit sign changed.");
+            record("property detail", inverseProperty + "/inverse", inverted);
+        }
+        finally
+        {
+            if (addedInverse)
+                PropertyDescription.InverseBenefitProperties.Remove(inverseProperty);
+        }
+        var blueprint = new StatisticBlueprint { Name = "DV", DisplayName = "DV", DisplayTitle = "DV" };
+        string stat = "=stat.title= =stat.name=".StartReplace().SetArgument("stat", blueprint, Silent: true).ToString();
+        Check(stat == (chinese ? "闪避值 闪避值" : "DV DV") && blueprint.DisplayName == "DV" && blueprint.DisplayTitle == "DV",
+            "Statistic renderer changed its blueprint or prose: " + stat);
+        var effectHelper = Assembly.GetExecutingAssembly().GetType("HallelujahJeff.QudZhWorkshopProbe.AbilityStatusText")
+            .GetMethod("EffectDetails", PrivateStatic);
+        foreach (int chance in new[] { 1, 75, 100 })
+        {
+            string raw = "Reflects incoming projectiles and thrown objects at a " + chance + "% chance.";
+            var shield = new ProjectileReflectionShield { Chance = chance, Details = raw };
+            string display = (string)effectHelper.Invoke(null, new object[] { shield });
+            Check(display == (chinese ? "有 " + chance + "% 的概率反弹飞来的投射物和投掷物。" : raw)
+                && shield.Chance == chance && shield.Details == raw, "Reflection changed strength or localized text.");
+            record("reflection", chance.ToString(), display);
+        }
+    }
+}

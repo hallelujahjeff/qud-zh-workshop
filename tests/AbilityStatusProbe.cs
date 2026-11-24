@@ -139,7 +139,10 @@ internal static partial class QuestPreviewProbe
         foreach (XElement row in rows)
         {
             string id = ((string)row.Attribute("ID")).Substring(scope.Length + 1);
-            string group = id.Substring(0, id.IndexOf(':'));
+            int delimiter = id.IndexOf(':');
+            if (delimiter < 0)
+                continue;
+            string group = id.Substring(0, delimiter);
             if (group != "AbilityName" && group != "AbilityDescription" && group != "EffectName" && group != "EffectDetails")
                 continue;
             string identityAndSource = id.Substring(group.Length + 1);

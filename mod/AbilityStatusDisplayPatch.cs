@@ -29,10 +29,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static readonly Regex Axons = new Regex(
             @"\AYou gain \+(-?[0-9]+) quickness for (-?[0-9]+) rounds, then you become sluggish for 10 rounds \(-10 quickness\)\.\z");
 
-        private static string Text(string key) => QuestText.IsChinese
+        internal static string Text(string key) => QuestText.IsChinese
             && Strings.TryGetString(Scope, Scope + ":" + key, out string value) && !string.IsNullOrEmpty(value) ? value : null;
 
-        private static string Match(string group, string identity, string source)
+        internal static string Match(string group, string identity, string source)
             => !string.IsNullOrEmpty(identity) && !string.IsNullOrEmpty(source)
                 ? Text(group + ":" + QuestText.Part(identity) + source) : null;
 
@@ -152,6 +152,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (effect is Stressed stressed && source == stressed.Bonus.Signed() + " Quickness"
                 && Match("EffectDetails", kind, "StressedQuickness") is string template)
                 return template.StartReplace().SetArgument("change", stressed.Bonus.Signed(), Silent: true).ToString();
+            if (effect is ProjectileReflectionShield shield && source == $"Reflects incoming projectiles and thrown objects at a {shield.Chance}% chance."
+                && Text("Reflection") is string reflection)
+                return reflection.StartReplace().SetArgument("chance", shield.Chance, Silent: true).ToString();
             return Match("EffectDetails", kind, source) ?? source;
         }
 
@@ -189,6 +192,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return code;
             ReplaceWith(names, nameof(AbilityStatusText.AbilityName));
             ReplaceWith(descriptions, nameof(AbilityStatusText.AbilityDescription));
+            if (original == Classic)
+                ClassicAbilityDisplayPatch.Rewrite(code);
             return code;
         }
 

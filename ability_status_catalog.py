@@ -18,6 +18,36 @@ DYNAMIC = ("AbilityCounter.Clone", "AbilityCounter.Quills", "TetheredRecoil",
            "FlamingRayDetails", "InflatableAxons", "FabricatedAbility")
 BOOK = "QudL10n.LOC-011481"
 BOOK_LABELS = {"&WActive Effects&Y - =objectName=": "Book:Title", "No active effects.": "Book:Empty"}
+CLASSIC = CHARACTER + "AbilityManager"
+CLASSIC_SUFFIXES = {
+    "Exit": ("}}-exit ", " {{W|=button=}}"),
+    "Use": ("-Use Ability", "=button="),
+    "Bind": ("-Map key", " =button="),
+    "Unbind": ("-unbind", " =button="),
+    "Reorder": ("-Change Order", " =prior=/=next="),
+}
+
+
+def classic_layout(rows):
+    for key, (source, preface) in CLASSIC_SUFFIXES.items():
+        value = rows.pop(key)
+        if not value.startswith(preface):
+            raise ValueError(f"Classic ability binding layout changed: {key}")
+        tail = value.removeprefix(preface)
+        yield source, ("}}" + tail) if key == "Exit" else tail
+    prefix = None
+    for key, source in (("Cooldown", "}} turn cooldown]"), ("CooldownTethered", "}} turn cooldown, astrally tethered]")):
+        left, right = rows.pop(key).split("=rounds=")
+        if (prefix is not None and prefix != left) or not left.endswith("{{C|") or not right.startswith("}}"):
+            raise ValueError(f"Classic cooldown markup changed: {key}")
+        prefix = left
+        yield source, right
+    yield " [{{C|", prefix
+    if rows.pop("Category") != "{{W|=category=}}":
+        raise ValueError("Classic category markup changed.")
+    for raw, value in rows.items():
+        closing = "}}" if raw in {" [disabled]", " [astrally tethered]"} else ""
+        yield raw + closing, value + closing
 
 
 def generate(release, catalog):
@@ -49,6 +79,21 @@ def generate(release, catalog):
                 raise ValueError(f"Duplicate effect detail: {raw}")
             details[raw] = value
             continue
+        if context == CHARACTER + "SavedShieldDetails" and raw == "ProjectileReflection":
+            add("ComplexEffect", "Reflection", value)
+            continue
+        if context == CHARACTER + "EffectDetails" and raw == "[effect details]":
+            add("ComplexEffect", "EffectDetailsFallback", value)
+            continue
+        if context == CHARACTER + "PropertyAdjustment":
+            add("PropertyAdjustment", "PropertyAdjust:" + raw, value)
+            continue
+        if suffix.startswith("PropertyAdjustment."):
+            add("PropertyAdjustment", "Property:" + part(suffix.removeprefix("PropertyAdjustment.")) + raw, value)
+            continue
+        if suffix.startswith("StatisticTemplate."):
+            add("StatisticTemplate", "Statistic:" + part(suffix.removeprefix("StatisticTemplate.")) + raw, value)
+            continue
         if suffix in DYNAMIC:
             add("Dynamic", suffix + ":" + raw, value)
             continue
@@ -73,12 +118,30 @@ def generate(release, catalog):
     if used != details.keys():
         raise ValueError("Unmapped direct effect details in the archive.")
 
+    classic_rows = {}
+    for row in panel.iter("string"):
+        context, raw = row.get("Context"), row.attrib["ID"]
+        if context == CLASSIC:
+            if raw in classic_rows:
+                raise ValueError(f"Duplicate classic ability text: {raw}")
+            classic_rows[raw] = row.get("Value") or row.text
+        elif context == "QudL10n.RightPanelLog.LOC-006383" and raw == "FullReason":
+            add("Classic", "ClassicReason", row.get("Value") or row.text)
+    for raw, value in classic_layout(classic_rows):
+        add("Classic", "Classic:" + raw, value)
+
     for row in native.iter("string"):
         if row.get("Context") == BOOK:
             raw, value = row.attrib["ID"], row.get("Value") or row.text
             if raw in BOOK_LABELS:
                 value = value.replace("=objectName|reviewZhReference|reviewZhWithoutMark=", "=objectName=")
                 add("Book", BOOK_LABELS[raw], value)
+        elif row.get("Context") == "activated ability classes":
+            value = row.get("Value") or row.text
+            if not value or CLEAN.search(value):
+                raise ValueError(f"Invalid ability category: {row.get('ID')}")
+            ET.SubElement(root, "string", Context="activated ability classes", ID=row.attrib["ID"], Value=value)
+            counts["AbilityClass"] = counts.get("AbilityClass", 0) + 1
     if counts.get("Book") != len(BOOK_LABELS) or not set(group[:-1] for group in PREFIXES.values()) <= counts.keys():
         raise ValueError("The verified ability or status resources are incomplete.")
     return ET.tostring(root, encoding="utf-8", xml_declaration=True), counts
