@@ -38,6 +38,8 @@ python tests/verify_quest_preview.py --game "<游戏工作区>"
 
 弹道命中批次还覆盖穿透失败、暴击、未知来源和特殊射击提示。离线探针输出 `local/harmony-missile-zh.csv` 和 `local/harmony-missile-en.csv`。
 
+变异选择批次复用同一组中文名称。最终联测时，在新档选择烈焰射线或冰霜射线，比较部位菜单、变异列表和角色摘要。游戏内触发变异选择时检查取消和部位不可用的提示。离线名称核验见 `local/harmony-variants-zh.csv` 和 `local/harmony-variants-en.csv`。
+
 ## DLL 替换线
 
 Windows 2.0.212.32 私有预发布包通过 GitHub Releases 分发。[安装、依赖和回滚](docs/dll-preview.md)

@@ -15,7 +15,7 @@ from numeric_notices import generate as numeric_catalog
 from conversation_catalog import add_conversations
 from place_catalog import add_places
 from missile_catalog import generate as missile_catalog
-from mutation_catalog import OVERLAY as MUTATION_XML, generate as mutation_catalog
+from mutation_catalog import OVERLAY as MUTATION_XML, add_variant_names, generate as mutation_catalog
 
 
 ROOT = Path(__file__).resolve().parent
@@ -119,11 +119,13 @@ def main():
 
     mutation_payload = {}
     if args.native_review:
+        catalog, variant_count = add_variant_names(args.quest_release, catalog)
+        source = b"\n".join((source, (MOD / "MutationVariantPatch.cs").read_bytes()))
         overlay, mutation_counts = mutation_catalog(args.native_review, ROOT.parent / "CoQ_Data/StreamingAssets/Base")
         mutation_payload[MUTATION_XML] = overlay
         print(f"Mutation increment: {mutation_counts['description']} descriptions, "
               f"{mutation_counts['leveltext']} level templates, {mutation_counts['mutation']} entries, "
-              f"{mutation_counts['category']} category label changes.")
+              f"{mutation_counts['category']} category label changes, {variant_count} variant display resources.")
     manifest = json.loads((MOD / "manifest.json").read_text(encoding="utf-8"))
     manifest.pop("PreviewImage")
     # ModInfo strips punctuation other than underscores from the manifest ID before resolving dependencies.
@@ -134,8 +136,8 @@ def main():
     if fixed_count:
         coverage += "、固定与数值提示、射击中断及命中、地点及日志"
     if mutation_payload:
-        coverage += "、变异说明"
-    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.11.0",
+        coverage += "、变异说明及选择"
+    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.12.0",
                     Title="卡德洞窟简体中文 Harmony 预览",
                     Description=f"2.0.212.32 本地测试。汉化{coverage}，需要启用脚本模组及提供 zh 的语言包。")
     package("QudZhHarmonyPreview", {

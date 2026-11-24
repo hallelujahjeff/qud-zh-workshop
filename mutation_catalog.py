@@ -5,11 +5,45 @@ import json
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
+from quest_catalog import CLEAN, read_catalogs
+
 
 FILES = ("Mutations.xml", "HiddenMutations.xml")
 OVERLAY = "Mutations.QudZh.zh.xml"
 DISPLAY_ATTRIBUTES = {"DisplayName", "BearerDescription", "BiomeAdjective", "BiomeEpithet"}
 TEMPLATES = {"description", "leveltext"}
+VARIANT_SCOPE = "HallelujahJeff.QudZh.MutationVariants"
+VARIANT_LABELS = {
+    ("QudL10n Ray Variant Body Part", raw): "Ray:" + raw
+    for raw in ("Hands", "Face", "Feet")
+}
+VARIANT_LABELS.update({
+    ("QudL10n.Character.Variant.Stinger", raw): "Stinger:" + raw
+    for raw in ("Stinger (Poisoning Venom)", "Stinger (Paralyzing Venom)", "Stinger (Confusing Venom)")
+})
+VARIANT_LABELS.update({
+    ("QudL10n.LOC-013777", "Choose variant"): "Title",
+    ("QudL10n.Character.Variant.MultiHorns", "Triple Horn"): "Triple Horn",
+})
+
+
+def add_variant_names(release, catalog):
+    panel, native = read_catalogs(release)
+    root = ET.fromstring(catalog)
+    selected = set()
+    for source in (panel, native):
+        for row in source.iter("string"):
+            key = VARIANT_LABELS.get((row.get("Context"), row.get("ID")))
+            if key is None:
+                continue
+            value = row.get("Value") or row.text
+            if key in selected or not value or CLEAN.search(value):
+                raise ValueError(f"Invalid mutation variant translation: {key}")
+            selected.add(key)
+            ET.SubElement(root, "string", Context=VARIANT_SCOPE, ID=f"{VARIANT_SCOPE}:{key}", Value=value)
+    if selected != set(VARIANT_LABELS.values()):
+        raise ValueError("The verified release is missing mutation variant translations.")
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True), len(selected)
 
 
 def verified_xml(path, expected):
