@@ -17,23 +17,36 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch]
     internal static class NarrativeRoutePatch
     {
-        private const string Scope = "HallelujahJeff.QudZh.Narrative";
+        internal const string Scope = "HallelujahJeff.QudZh.Narrative";
         private const string Marker = Scope + ":";
-        private static readonly MethodInfo Consumer = AccessTools.Method(typeof(Messaging), "XDidYToZ");
         private static readonly HashSet<int> Destinations = NarrativeRouteRules.Rules.Select(row => row.Destination).ToHashSet();
 
         private static IEnumerable<MethodBase> TargetMethods() => NarrativeRouteRules.Rules.GroupBy(row => row.Caller)
             .Select(group => FixedNoticePatch.FindCaller(group.Key, group.First().Name)).Where(method => method != null);
 
         private static bool IsDestination(CodeInstruction code) => (code.opcode == OpCodes.Call || code.opcode == OpCodes.Callvirt)
-            && code.operand is MethodInfo method && method.Module == Consumer.Module && Destinations.Contains(method.MetadataToken)
-            && method.Name == "DidXToY";
+            && code.operand is MethodInfo method && method.Module == typeof(GameObject).Module
+            && Destinations.Contains(method.MetadataToken) && (method.Name == "DidX" || method.Name == "DidXToY");
 
         private static string Encode(string loc) => QuestText.IsChinese ? Marker + loc : null;
         private static string EncodeCount(string loc, int amount) => QuestText.IsChinese
             ? Marker + loc + "\n" + amount.ToString(CultureInfo.InvariantCulture) : null;
         private static string EncodeName(string loc, string name) => QuestText.IsChinese && !string.IsNullOrEmpty(name)
             ? Marker + loc + "\n" + name : null;
+        private static string EncodeRank(string loc, Faction faction, string rank)
+        {
+            if (!QuestText.IsChinese || faction == null || string.IsNullOrEmpty(rank))
+                return null;
+            return EncodeName(loc, NarrativeDisplayPatch.Reference(faction.GetFormattedName()) + "\0" + faction.GetDisplayRank(rank));
+        }
+
+        private static string ProjectileCount(int count, string name, string plural, out string localized)
+        {
+            localized = QuestText.IsChinese ? count.ToString(CultureInfo.InvariantCulture) + "\0" + name : null;
+#pragma warning disable CS0618 // Preserve the original producer for English and diagnostic output.
+            return XRL.Extensions.Things(count, name, plural);
+#pragma warning restore CS0618
+        }
 
         internal static string Decode(ref string expectation)
         {
@@ -42,6 +55,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string route = expectation.Substring(Marker.Length);
             expectation = null;
             return route;
+        }
+
+        internal static string Split(ref string site)
+        {
+            int separator = site.IndexOf('\n');
+            if (separator < 0)
+                return "";
+            string payload = site.Substring(separator + 1);
+            site = site.Substring(0, separator);
+            return payload;
         }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original,
@@ -83,16 +106,38 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     use.Add(new CodeInstruction(OpCodes.Ldloc, payload));
                     encoder = count ? nameof(EncodeCount) : nameof(EncodeName);
                 }
-                else if (rule.Loc == "LOC-003452")
+                else if (rule.Loc == "LOC-003093")
                 {
+                    var getRankTerm = AccessTools.Method(typeof(Faction), nameof(Faction.GetRankTerm), Type.EmptyTypes);
+                    int[] producers = Enumerable.Range(Math.Max(0, index - 46), Math.Min(index, 46))
+                        .Where(i => code[i].Calls(getRankTerm)).ToArray();
+                    int rank = Array.FindIndex(original.GetParameters(), parameter => parameter.Name == "Rank"
+                        && parameter.ParameterType == typeof(string));
+                    if (producers.Length != 1 || rank < 0)
+                        continue;
+                    var faction = generator.DeclareLocal(typeof(Faction));
+                    insertions.Add((producers[0], new[] { new CodeInstruction(OpCodes.Dup), new CodeInstruction(OpCodes.Stloc, faction) }));
+                    use.Add(new CodeInstruction(OpCodes.Ldloc, faction));
+                    use.Add(new CodeInstruction(OpCodes.Ldarg_S, (byte)(rank + (original.IsStatic ? 0 : 1))));
+                    encoder = nameof(EncodeRank);
+                }
+                else if (rule.Loc == "LOC-003452" || rule.Loc == "LOC-005418" || rule.Loc == "LOC-004355" || rule.Loc == "LOC-004360")
+                {
+                    bool count = rule.Loc == "LOC-004355";
+                    bool names = rule.Loc == "LOC-004360";
+                    var stockProducer = count ? AccessTools.Method(typeof(XRL.Extensions), "Things",
+                        new[] { typeof(int), typeof(string), typeof(string) }) : names
+                        ? NarrativeProductListPatch.StockNames : NarrativeProductListPatch.Stock;
                     int[] producers = Enumerable.Range(Math.Max(0, index - 32), Math.Min(index, 32))
-                        .Where(i => code[i].Calls(NarrativeProductListPatch.Stock)).ToArray();
+                        .Where(i => code[i].Calls(stockProducer)).ToArray();
                     if (producers.Length != 1)
                         continue;
                     int producer = producers[0];
                     var products = generator.DeclareLocal(typeof(string));
                     insertions.Add((producer, new[] { new CodeInstruction(OpCodes.Ldloca, products) }));
-                    code[producer].operand = AccessTools.Method(typeof(NarrativeProductListPatch), nameof(NarrativeProductListPatch.MakeProducts));
+                    code[producer].operand = count ? AccessTools.Method(typeof(NarrativeRoutePatch), nameof(ProjectileCount))
+                        : AccessTools.Method(typeof(NarrativeProductListPatch), names ? nameof(NarrativeProductListPatch.MakeNames)
+                            : nameof(NarrativeProductListPatch.MakeProducts));
                     use.Add(new CodeInstruction(OpCodes.Ldloc, products));
                     encoder = nameof(EncodeName);
                 }
@@ -110,7 +155,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch(typeof(Messaging), "XDidYToZ")]
     internal static class NarrativeDisplayPatch
     {
-        private const string Scope = "HallelujahJeff.QudZh.Narrative";
+        private const string Scope = NarrativeRoutePatch.Scope;
         private static readonly Regex Article = new Regex(@"\A((?:(?:\{\{[a-zA-Z-]+\|)|(?:[&^][a-zA-Z]))*)(?:the|some|a|an) ",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         private static readonly Regex Owner = new Regex(@"\A((?:(?:\{\{[a-zA-Z-]+\|)|(?:[&^][a-zA-Z]))*)(your|his|her|its|their) ",
@@ -137,19 +182,26 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 + (match.Groups[2].Value.Equals("your", StringComparison.OrdinalIgnoreCase) ? "你的" : "自己的"));
         }
 
+        internal static string Direction(string source, bool moving)
+        {
+            if (string.IsNullOrEmpty(source))
+                return "";
+            if (Directions.TryGetValue(source, out string translated))
+                return moving && translated.EndsWith("边", StringComparison.Ordinal)
+                    ? "向" + translated.Substring(0, translated.Length - 1) : "在" + translated;
+            if (source.Any(ch => ch >= '\u3400' && ch <= '\u9fff'))
+                return source.StartsWith("在", StringComparison.Ordinal) || source.StartsWith("向", StringComparison.Ordinal)
+                    || source.StartsWith("往", StringComparison.Ordinal) ? source : "在" + source;
+            return null;
+        }
+
         private static void Display(string site, TextBuilder message, int actorEnd, int targetStart, int targetEnd,
             string direction, GameObject actor, GameObject target, string verb, string preposition, string extra)
         {
             if (site == null || targetStart < 0 || targetEnd < targetStart || targetEnd > message.Length
                 || actorEnd > targetStart || !QuestText.IsChinese)
                 return;
-            string payload = "";
-            int separator = site.IndexOf('\n');
-            if (separator >= 0)
-            {
-                payload = site.Substring(separator + 1);
-                site = site.Substring(0, separator);
-            }
+            string payload = NarrativeRoutePatch.Split(ref site);
             string key = site;
             string amount = "";
             string head = "";
@@ -212,17 +264,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             // The stock builder already selected the name form and attached its color.
             string subject = actorEnd < 0 ? "你" : Reference(message.ToString(0, actorEnd));
             string name = actor == target ? "自己" : target.IsPlayer() ? "你" : Reference(message.ToString(targetStart, targetEnd - targetStart));
-            if (!string.IsNullOrEmpty(direction))
-            {
-                if (Directions.TryGetValue(direction, out string translated))
-                    direction = site == "LOC-005562" && translated.EndsWith("边", StringComparison.Ordinal)
-                        ? "向" + translated.Substring(0, translated.Length - 1) : "在" + translated;
-                else if (direction.Any(ch => ch >= '\u3400' && ch <= '\u9fff'))
-                    direction = direction.StartsWith("在", StringComparison.Ordinal) || direction.StartsWith("向", StringComparison.Ordinal)
-                        || direction.StartsWith("往", StringComparison.Ordinal) ? direction : "在" + direction;
-                else if (template.Contains("=direction="))
-                    return;
-            }
+            direction = Direction(direction, site == "LOC-005562");
+            if (direction == null && template.Contains("=direction="))
+                return;
             string localized = template.StartReplace().SetArgument("actor", subject, Silent: true)
                 .SetArgument("target", name, Silent: true).SetArgument("direction", direction ?? "", Silent: true)
                 .SetArgument("recipe", extra ?? "", Silent: true).SetArgument("amount", amount, Silent: true)
@@ -316,9 +360,194 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return code;
         }
 
-        private static bool SameWindow(List<CodeInstruction> left, List<CodeInstruction> right, int center)
+        internal static bool SameWindow(List<CodeInstruction> left, List<CodeInstruction> right, int center)
             => Enumerable.Range(center - 2, 5).All(i => left[i].opcode == right[i].opcode
                 && (!(right[i].operand is MemberInfo || right[i].operand is string) || Equals(left[i].operand, right[i].operand)));
+    }
+
+    [HarmonyPatch(typeof(Messaging), "XDidY")]
+    internal static class NarrativeActorDisplayPatch
+    {
+        private const string Scope = NarrativeRoutePatch.Scope;
+        private static readonly HashSet<string> LossSites = new HashSet<string>
+            { "LOC-002012", "LOC-002017", "LOC-002022", "LOC-002027", "LOC-002052", "LOC-002057" };
+
+        private static string Text(string key) => Strings.TryGetString(Scope, Scope + ":" + key, out string value) ? value : null;
+
+        private static string Tail(string raw, string prefix)
+            => raw != null && raw.StartsWith(prefix, StringComparison.Ordinal) && raw.Length > prefix.Length
+                ? raw.Substring(prefix.Length) : null;
+
+        private static string Loss(string extra)
+        {
+            if (string.IsNullOrEmpty(extra))
+                return null;
+            const string wound = " from another wound";
+            const string amount = " so much";
+            if (extra.EndsWith(wound, StringComparison.Ordinal))
+                extra = extra.Substring(0, extra.Length - wound.Length);
+            else if (extra.EndsWith(amount, StringComparison.Ordinal))
+                extra = extra.Substring(0, extra.Length - amount.Length);
+            var kind = extra.Substring(extra.LastIndexOf(' ') + 1);
+            return Text("Loss:" + kind);
+        }
+
+        private static string Restraint(string extra)
+        {
+            if (Tail(extra, "stuck in ") is string obstacle)
+                return Text("State:stuck in")?.StartReplace()
+                    .SetArgument("target", NarrativeDisplayPatch.Reference(obstacle), Silent: true).ToString();
+            if (Tail(extra, "grabbed by ") is string holder)
+                return Text("State:grabbed by")?.StartReplace()
+                    .SetArgument("target", NarrativeDisplayPatch.Reference(holder), Silent: true).ToString();
+            return Text("State:" + extra) ?? NarrativeDisplayPatch.Reference(extra);
+        }
+
+        private static void Display(string site, TextBuilder message, int actorEnd, string direction,
+            string verb, string extra, string color)
+        {
+            if (site == null || !QuestText.IsChinese)
+                return;
+            string payload = NarrativeRoutePatch.Split(ref site);
+            string key = site;
+            string detail = "";
+            string detail2 = "";
+            switch (site)
+            {
+                case "LOC-000916":
+                case "LOC-002499":
+                case "LOC-003500":
+                    key += ":" + verb;
+                    break;
+                case "LOC-000921":
+                    if (verb != "die")
+                        return;
+                    break;
+                case "LOC-002625":
+                    key += verb switch { "消失" => ":disappear", "出现" => ":appear", _ => ":" + verb };
+                    break;
+                case "LOC-003002":
+                    if (verb != "hatch")
+                        return;
+                    break;
+                case "LOC-003256":
+                    key += extra switch
+                    {
+                        "a cloud of steam to cool off" => ":steam",
+                        "a cloud of cryogenic mist to heat up" => ":mist",
+                        _ => ":unknown",
+                    };
+                    break;
+                case "LOC-004853":
+                    if (extra == null || !extra.StartsWith("to ", StringComparison.Ordinal)
+                        || !extra.EndsWith(" stance", StringComparison.Ordinal))
+                        return;
+                    key += ":" + extra.Substring(3, extra.Length - 10);
+                    break;
+                case "LOC-002380":
+                    if (string.IsNullOrEmpty(extra))
+                        key += ":empty";
+                    else
+                        detail = Restraint(extra);
+                    break;
+                case "LOC-002094":
+                case "LOC-002100":
+                    detail = Tail(extra, site == "LOC-002094" ? "free from " : "held in place by ");
+                    if (detail == "being latched onto")
+                        detail = Text("Constraint");
+                    else
+                        detail = NarrativeDisplayPatch.Reference(detail);
+                    break;
+                case "LOC-002993":
+                    detail = Tail(extra, "reacting with the ");
+                    break;
+                case "LOC-001125":
+                    detail = extra;
+                    break;
+                case "LOC-003093":
+                case "LOC-004355":
+                    int separator = payload.IndexOf('\0');
+                    if (separator <= 0)
+                        return;
+                    detail = payload.Substring(separator + 1);
+                    detail2 = payload.Substring(0, separator);
+                    break;
+                case "LOC-006148":
+                    detail = Tail(extra, "a puddle of ");
+                    break;
+                case "LOC-005997":
+                    detail = NarrativeDisplayPatch.Reference(extra);
+                    break;
+                case "LOC-005418":
+                case "LOC-004360":
+                    detail = payload;
+                    break;
+                case "LOC-005568":
+                    direction = extra;
+                    break;
+                default:
+                    if (LossSites.Contains(site))
+                        detail = Loss(extra);
+                    break;
+            }
+            string template = Text(key);
+            if (template == null || (template.Contains("=detail=") && string.IsNullOrEmpty(detail))
+                || (template.Contains("=detail2=") && string.IsNullOrEmpty(detail2)))
+                return;
+            direction = NarrativeDisplayPatch.Direction(direction, site == "LOC-005568");
+            if (direction == null && template.Contains("=direction="))
+                return;
+            string frame = string.IsNullOrEmpty(color) ? "" : "{{" + color + "|";
+            if (actorEnd >= 0 && (actorEnd < frame.Length || actorEnd > message.Length))
+                return;
+            string actor = actorEnd < 0 ? "你" : NarrativeDisplayPatch.Reference(message.ToString(frame.Length, actorEnd - frame.Length));
+            string localized = template.StartReplace().SetArgument("actor", actor, Silent: true)
+                .SetArgument("detail", detail ?? "", Silent: true).SetArgument("detail2", detail2, Silent: true)
+                .SetArgument("direction", direction ?? "", Silent: true).ToString();
+            if (frame.Length > 0 && !(localized.StartsWith(frame, StringComparison.Ordinal) && localized.EndsWith("}}", StringComparison.Ordinal)))
+                localized = frame + localized + "}}";
+            message.Clear().Append(localized);
+        }
+
+        private static int Capture(string site, TextBuilder message) => site == null ? 0 : message.Length;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator,
+            MethodBase original)
+        {
+            var code = instructions.ToList();
+            var stock = PatchProcessor.GetOriginalInstructions(original);
+            var locals = original.GetMethodBody().LocalVariables;
+            var route = generator.DeclareLocal(typeof(string));
+            int expectation = Array.FindIndex(original.GetParameters(), parameter => parameter.Name == "ExpectMessage");
+            if (expectation < 0)
+                return code;
+
+            void InsertAt(int index, params CodeInstruction[] inserted)
+            {
+                inserted[0].labels.AddRange(code[index].labels);
+                code[index].labels.Clear();
+                code.InsertRange(index, inserted);
+            }
+            if (stock.Count == 476 && code.Count == stock.Count && locals.Count == 9
+                && locals[0].LocalType == typeof(TextBuilder) && locals[2].LocalType == typeof(TextBuilder)
+                && locals[3].LocalType == typeof(string)
+                && new[] { 88, 331, 467 }.All(i => NarrativeDisplayPatch.SameWindow(code, stock, i)))
+            {
+                var actorEnd = generator.DeclareLocal(typeof(int));
+                void Render(int index, CodeInstruction builder, CodeInstruction subject, CodeInstruction direction)
+                    => InsertAt(index, new CodeInstruction(OpCodes.Ldloc, route), builder, subject, direction,
+                        new CodeInstruction(OpCodes.Ldarg_1), new CodeInstruction(OpCodes.Ldarg_2),
+                        new CodeInstruction(OpCodes.Ldarg_S, (byte)5), CodeInstruction.Call(typeof(NarrativeActorDisplayPatch), nameof(Display)));
+
+                Render(467, new CodeInstruction(OpCodes.Ldloc_2), new CodeInstruction(OpCodes.Ldloc, actorEnd), new CodeInstruction(OpCodes.Ldloc_3));
+                InsertAt(331, new CodeInstruction(OpCodes.Ldloc, route), new CodeInstruction(OpCodes.Ldloc_2),
+                    CodeInstruction.Call(typeof(NarrativeActorDisplayPatch), nameof(Capture)), new CodeInstruction(OpCodes.Stloc, actorEnd));
+                Render(88, new CodeInstruction(OpCodes.Ldloc_0), new CodeInstruction(OpCodes.Ldc_I4_M1), new CodeInstruction(OpCodes.Ldnull));
+            }
+            InsertAt(0, new CodeInstruction(OpCodes.Ldarga_S, (byte)expectation),
+                CodeInstruction.Call(typeof(NarrativeRoutePatch), nameof(NarrativeRoutePatch.Decode)), new CodeInstruction(OpCodes.Stloc, route));
+            return code;
+        }
     }
 
     [HarmonyPatch]
@@ -327,6 +556,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal static readonly MethodInfo Stock = AccessTools.Method(typeof(Grammar), nameof(Grammar.MakeAndList),
             new[] { typeof(IReadOnlyList<GameObject>), typeof(bool), typeof(bool), typeof(bool), typeof(bool),
                 typeof(bool), typeof(GameObject), typeof(bool) });
+        internal static readonly MethodInfo StockNames = AccessTools.Method(typeof(Grammar), nameof(Grammar.MakeAndList),
+            new[] { typeof(IReadOnlyList<string>), typeof(bool) });
 
         private sealed class Capture
         {
@@ -362,6 +593,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string original = Translator.MakeAndList(names, serial);
             if (current != null)
                 current.Products = string.Join("、", names.Select(NarrativeDisplayPatch.Reference));
+            return original;
+        }
+
+        internal static string MakeNames(IReadOnlyList<string> names, bool serial, out string localized)
+        {
+            string original = Translator.MakeAndList(names, serial);
+            localized = QuestText.IsChinese ? string.Join("、", names.Select(NarrativeDisplayPatch.Reference)) : null;
             return original;
         }
 

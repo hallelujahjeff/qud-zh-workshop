@@ -54,6 +54,8 @@ python tests/verify_quest_preview.py --game "<游戏工作区>"
 
 动作叙述批次迁移了 53 个 `DidXToY` 调用点。最终联测可以检查神经棘刺、长剑突刺、冲锋穿过或受阻、盾击穿过异相目标，以及机器产出多件物品。中英文核验在 `local/harmony-didxtoy-zh.csv` 和 `local/harmony-didxtoy-en.csv`。
 
+角色与设备叙述批次迁移了 114 个 `DidX` 调用点。新档联测可检查中毒与解毒、架势切换、受困、传送、弹丸发射和派系晋升。中英文离线输出在 `local/harmony-didx-zh.csv` 和 `local/harmony-didx-en.csv`。
+
 ## DLL 替换线
 
 Windows 2.0.212.32 私有预发布包通过 GitHub Releases 分发。[安装、依赖和回滚](docs/dll-preview.md)

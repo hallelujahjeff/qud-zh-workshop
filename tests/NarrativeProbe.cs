@@ -89,9 +89,12 @@ internal static partial class QuestPreviewProbe
         var encode = AccessTools.Method(router, "Encode");
         var encodeCount = AccessTools.Method(router, "EncodeCount");
         var encodeName = AccessTools.Method(router, "EncodeName");
+        var encodeRank = AccessTools.Method(router, "EncodeRank");
         var consumer = AccessTools.Method(typeof(Messaging), "XDidYToZ");
         var rules = ((int Caller, int Destination, int Offset, string Name, string Loc)[])AccessTools.Field(rulesType, "Rules").GetValue(null);
         var destinations = rules.Select(row => row.Destination).ToHashSet();
+        var actorDestinations = destinations.Where(token => typeof(GameObject).Module.ResolveMethod(token).Name == "DidX").ToHashSet();
+        var actorRules = rules.Where(row => actorDestinations.Contains(row.Destination)).ToArray();
         var byCaller = rules.Select(row => row.Caller).Distinct().ToDictionary(token => token,
             token => PatchProcessor.GetCurrentInstructions(typeof(GameObject).Module.ResolveMethod(token)));
         var consumerCode = PatchProcessor.GetCurrentInstructions(consumer);
@@ -101,6 +104,14 @@ internal static partial class QuestPreviewProbe
         var audit = new List<string> { "LOC,Caller,Status,Display" };
         void Record(string loc, string caller, string status, string value)
             => audit.Add(string.Join(",", new[] { loc, caller, status, value }.Select(s => "\"" + s.Replace("\"", "\"\"") + "\"")));
+        void VerifyRoute((int Caller, int Destination, int Offset, string Name, string Loc) row, MethodInfo encoder)
+        {
+            var code = byCaller[row.Caller];
+            int distance = encoder.GetParameters().Length;
+            Check(Enumerable.Range(0, code.Count - distance - 1).Count(i => code[i].LoadsConstant(row.Loc)
+                && code[i + distance].Calls(encoder) && code[i + distance + 1].operand is MethodInfo method
+                && method.MetadataToken == row.Destination) == 1, "Wrong original narrative call: " + row.Loc);
+        }
 
         var rows = XElement.Load(catalog).Elements("string").Where(row => (string)row.Attribute("Context") == Scope)
             .ToDictionary(row => ((string)row.Attribute("ID")).Substring(Scope.Length + 1), row => (string)row.Attribute("Value"));
@@ -131,13 +142,21 @@ internal static partial class QuestPreviewProbe
         narrativeOutput = new List<(GameObject, string, char, bool, bool, GameObject, GameObject, string)>();
         try
         {
-            string EncodeSite(string site, object payload) => site switch
+            string EncodeSite(string site, object payload)
             {
-                null => null,
-                "LOC-003055" => (string)encodeCount.Invoke(null, new[] { site, payload }),
-                "LOC-003452" or "LOC-005477" => (string)encodeName.Invoke(null, new[] { site, payload }),
-                _ => (string)encode.Invoke(null, new object[] { site }),
-            };
+                if (site == null)
+                    return null;
+                if (site == "LOC-003093")
+                {
+                    var rank = ((Faction Faction, string Rank))payload;
+                    return (string)encodeRank.Invoke(null, new object[] { site, rank.Faction, rank.Rank });
+                }
+                if (site == "LOC-003055")
+                    return (string)encodeCount.Invoke(null, new[] { site, payload });
+                if (site == "LOC-003452" || site == "LOC-004355" || site == "LOC-004360" || site == "LOC-005418" || site == "LOC-005477")
+                    return (string)encodeName.Invoke(null, new[] { site, payload });
+                return (string)encode.Invoke(null, new object[] { site });
+            }
             object[] Args(GameObject actor, string verb = "act", string prep = null, string extra = null,
                 string site = null, bool visible = false, GameObject objectOverride = null, bool popup = false,
                 bool direction = false, string expectation = null, GameObject visibility = null, object payload = null)
@@ -153,16 +172,11 @@ internal static partial class QuestPreviewProbe
                 return narrativeOutput[0];
             }
 
-            foreach (var row in rules)
+            foreach (var row in rules.Where(row => !actorDestinations.Contains(row.Destination)))
             {
-                var code = byCaller[row.Caller];
                 var encoder = row.Loc == "LOC-003055" ? encodeCount
                     : row.Loc == "LOC-003452" || row.Loc == "LOC-005477" ? encodeName : encode;
-                int distance = encoder == encode ? 1 : 2;
-                Check(Enumerable.Range(0, code.Count - distance - 1).Count(i => code[i].LoadsConstant(row.Loc)
-                    && code[i + distance].Calls(encoder) && code[i + distance + 1].operand is MethodInfo method
-                    && destinations.Contains(method.MetadataToken)
-                    && method.MetadataToken == row.Destination) == 1, "Wrong original DidXToY call: " + row.Loc);
+                VerifyRoute(row, encoder);
                 string verb = row.Loc switch
                 {
                     "LOC-002996" => "lay",
@@ -253,6 +267,11 @@ internal static partial class QuestPreviewProbe
             Check(unsupported.Text == Render(Args(witness, "custom spawn", visible: true)).Text, "A custom spawn verb lost its fallback.");
             var unknown = Render(Args(player, "test", site: "LOC-unknown"));
             Check(unknown.Text == "You test a {{r|裂角}}.", "Missing key did not return the original builder.");
+
+            foreach (var row in actorRules)
+                VerifyRoute(row, row.Loc == "LOC-003093" ? encodeRank
+                    : row.Loc == "LOC-004355" || row.Loc == "LOC-004360" || row.Loc == "LOC-005418" ? encodeName : encode);
+            VerifyActorNarration(chinese, auditDirectory, rows, actorRules, player, witness, target, EncodeSite, router, productsPatch);
         }
         finally
         {
@@ -264,6 +283,123 @@ internal static partial class QuestPreviewProbe
             narrativeDirection = null;
         }
         File.WriteAllLines(Path.Combine(auditDirectory, "harmony-didxtoy-" + (chinese ? "zh" : "en") + ".csv"), audit);
-        Console.WriteLine($"DidXToY: {rules.Length} original call sites and rendered outputs; visibility, color and fallback passed.");
+        Console.WriteLine($"DidXToY: {rules.Length - actorRules.Length} original call sites and rendered outputs; visibility, color and fallback passed.");
+    }
+
+    private static void VerifyActorNarration(bool chinese, string auditDirectory, Dictionary<string, string> rows,
+        (int Caller, int Destination, int Offset, string Name, string Loc)[] rules,
+        GameObject player, GameObject witness, GameObject effectSource, Func<string, object, string> encode, Type router, Type lists)
+    {
+        var consumer = AccessTools.Method(typeof(Messaging), "XDidY");
+        var output = AccessTools.Method(AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.NarrativeActorDisplayPatch"), "Display");
+        Check(PatchProcessor.GetCurrentInstructions(consumer).Count(instruction => instruction.Calls(output)) == 2,
+            "DidX display boundaries were not both patched.");
+        var audit = new List<string> { "LOC,Caller,Status,Display" };
+        var faction = new Faction("FixtureGuild", DisplayName: "{{G|铸炉工会}}");
+        faction.RankDisplayName["apprentice"] = "学徒";
+        const string rewardContext = "RandomAltarBaetyl Reward List";
+        string attribute = Strings._T(rewardContext, "=points= attribute =points.pluralize:point=").SetArgument("points", 1).ToString();
+        string license = Strings._T(rewardContext, "=points= cybernetics license =points.pluralize:point=").SetArgument("points", 3).ToString();
+        string reward = Strings._T(rewardContext, "=list.andList=").SetArgument("list", new List<string> { attribute, license }).ToString();
+        if (chinese && Strings.TryGetString(rewardContext, "=points= attribute =points.pluralize:point=", out _))
+            Check(reward == "1 个属性点、3 个义体许可点", "Wrong Baetyl rewards or order: " + reward);
+        object[] projectileArgs = { 17, "{{W|飞镖}}", null, null };
+        string originalProjectiles = (string)AccessTools.Method(router, "ProjectileCount").Invoke(null, projectileArgs);
+        Check(originalProjectiles.StartsWith("17 ", StringComparison.Ordinal) && (string)projectileArgs[3] == (chinese ? "17\0{{W|飞镖}}" : null),
+            "The original projectile count was not preserved.");
+        IReadOnlyList<string> names = new[] { "a {{r|飞镖}}", "a {{Y|铅弹}}" };
+        object[] listArgs = { names, true, null };
+        string mixed = (string)AccessTools.Method(lists, "MakeNames").Invoke(null, listArgs);
+        Check(mixed == Translator.MakeAndList(names, true) && (string)listArgs[2] == (chinese ? "{{r|飞镖}}、{{Y|铅弹}}" : null),
+            "The mixed projectile list changed its original value or order.");
+        void Record(string loc, string caller, string status, string value)
+            => audit.Add(string.Join(",", new[] { loc, caller, status, value }.Select(s => "\"" + s.Replace("\"", "\"\"") + "\"")));
+        object[] Args(GameObject actor, string verb, string extra, string frame, bool visible, string site,
+            object payload = null, bool direction = false, bool dialog = false, bool popup = false, string expectation = null)
+            => new object[] { actor, verb, extra, null, null, frame, actor, effectSource, false, false, null, actor,
+                false, direction, visible, dialog, popup, null, expectation ?? encode(site, payload) };
+        (GameObject Source, string Text, char Color, bool Dialog, bool Popup, GameObject Good, GameObject Bad, string Expectation) Render(object[] args)
+        {
+            narrativeOutput.Clear();
+            consumer.Invoke(null, args);
+            Check(narrativeOutput.Count == 1, "Wrong original DidX log count.");
+            return narrativeOutput[0];
+        }
+        foreach (var rule in rules)
+        {
+            string verb = rule.Loc switch
+            {
+                "LOC-000916" => "solidify", "LOC-000921" => "die", "LOC-002499" => "disable",
+                "LOC-002625" => "disappear", "LOC-003002" => "hatch", "LOC-003500" => "deploy", _ => "act",
+            };
+            string extra = rule.Loc switch
+            {
+                "LOC-001125" => reward, "LOC-003093" => "promoted to the rank of apprentice",
+                "LOC-004355" => originalProjectiles, "LOC-004360" => mixed,
+                "LOC-002012" or "LOC-002017" or "LOC-002022" or "LOC-002027" or "LOC-002052" or "LOC-002057"
+                    => "acting like it is bleeding from another wound",
+                "LOC-002094" => "free from being latched onto",
+                "LOC-002100" => "held in place by {{Y|黏胶}}",
+                "LOC-002380" => "grabbed", "LOC-002993" => "reacting with the {{B|水}}",
+                "LOC-003256" => "a cloud of steam to cool off", "LOC-004853" => "to dueling stance",
+                "LOC-005568" => "to the northeast", "LOC-005997" => "a {{W|蛛网}}",
+                "LOC-006148" => "a puddle of {{B|水}}", _ => null,
+            };
+            string suffix = rule.Loc switch
+            {
+                "LOC-000916" or "LOC-002499" or "LOC-002625" or "LOC-003500" => ":" + verb,
+                "LOC-003256" => ":steam", "LOC-004853" => ":dueling", _ => "",
+            };
+            string detail = rule.Loc switch
+            {
+                "LOC-001125" => reward, "LOC-003093" => "学徒",
+                "LOC-004355" => "{{W|飞镖}}", "LOC-004360" => "{{r|飞镖}}、{{Y|铅弹}}",
+                "LOC-002012" or "LOC-002017" or "LOC-002022" or "LOC-002027" or "LOC-002052" or "LOC-002057" => "流血",
+                "LOC-002094" => "钳制", "LOC-002100" => "{{Y|黏胶}}", "LOC-002380" => "擒住",
+                "LOC-002993" or "LOC-006148" => "{{B|水}}", "LOC-005418" => "{{r|裂角}}、{{Y|玻璃}}",
+                "LOC-005997" => "{{W|蛛网}}", _ => "",
+            };
+            string detail2 = rule.Loc == "LOC-003093" ? "{{G|铸炉工会}}" : rule.Loc == "LOC-004355" ? "17" : "";
+            object payload = rule.Loc switch
+            {
+                "LOC-003093" => (faction, "apprentice"), "LOC-004355" => projectileArgs[3],
+                "LOC-004360" => listArgs[2], "LOC-005418" => detail, _ => null,
+            };
+            string template = rows[rule.Loc + suffix];
+            var original = Render(Args(witness, verb, extra, "m", true, null, popup: true));
+            var actual = Render(Args(witness, verb, extra, "m", true, rule.Loc, payload, popup: true));
+            string expected = "{{m|" + template.Replace("=actor=", "{{G|旅人}}").Replace("=detail=", detail)
+                .Replace("=detail2=", detail2).Replace("=direction=", rule.Loc == "LOC-005568" ? "向东北" : "") + "}}";
+            Check(actual == (original.Source, chinese ? expected : original.Text, original.Color, original.Dialog,
+                original.Popup, original.Good, original.Bad, original.Expectation),
+                "Wrong DidX output or flags " + rule.Loc + ": " + actual.Text);
+            Record(rule.Loc, rule.Name, "verified", actual.Text);
+        }
+        var attack = Render(Args(player, "switch", "to aggressive stance", null, false, "LOC-004853", popup: true));
+        Check(attack.Text == (chinese ? "你切换到进攻架势。" : "You switch to aggressive stance.")
+            && attack.Source == player && attack.Popup && attack.Good == player && attack.Bad == effectSource,
+            "Wrong stance popup or output options: " + attack.Text);
+        var think = Render(Args(player, "enable", "thinking out loud", null, false, "LOC-002499"));
+        Check(think.Text == (chinese ? "你开启了自言自语。" : "You enable thinking out loud."),
+            "Wrong original thinking-out-loud branch: " + think.Text);
+        var stuck = Render(Args(player, "are", "stuck in a {{w|蛛网}}", null, false, "LOC-002380"));
+        if (chinese)
+            Check(stuck.Text == "你动不了了（困在{{w|蛛网}}里）！", "Wrong named restraint: " + stuck.Text);
+        narrativeDirection = "to the east";
+        var vanish = Render(Args(witness, "disappear", null, null, true, "LOC-002625", direction: true));
+        if (chinese)
+            Check(vanish.Text == "{{G|旅人}}在东边消失了。", "Wrong teleport direction: " + vanish.Text);
+        var white = Render(Args(player, "feel", "a bit glitchy", "W", false, "LOC-000507"));
+        Check(white.Text == (chinese ? "{{W|你感觉有点不对劲。}}" : "{{W|You feel a bit glitchy.}}"),
+            "The actor narration changed the original color wrapper: " + white.Text);
+        var custom = Render(Args(player, "petrify", null, null, false, "LOC-000916"));
+        Check(custom.Text == "You petrify.", "A custom death verb lost the original fallback.");
+        var expectation = Render(Args(player, "say", null, null, false, null, expectation: "other mod"));
+        Check(expectation.Expectation == "other mod", "An unrelated expectation was consumed.");
+        narrativeOutput.Clear();
+        consumer.Invoke(null, Args(witness, "disappear", null, null, false, "LOC-002625"));
+        Check(narrativeOutput.Count == 0, "An invisible subject emitted a localized DidX message.");
+        File.WriteAllLines(Path.Combine(auditDirectory, "harmony-didx-" + (chinese ? "zh" : "en") + ".csv"), audit);
+        Console.WriteLine($"DidX: {rules.Length} stock sites and rendered outputs.");
     }
 }
