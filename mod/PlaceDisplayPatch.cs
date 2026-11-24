@@ -7,6 +7,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Reflection.Emit;
     using System.Text;
     using HarmonyLib;
+    using HistoryKit;
     using Qud.API;
     using Qud.UI;
     using XRL;
@@ -104,6 +105,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             internal readonly StringBuilder Raw = new StringBuilder();
             internal readonly StringBuilder Text = new StringBuilder();
             internal bool Valid = true;
+            internal string Template;
+            internal Dictionary<string, string> Arguments;
 
             internal Draw(string style) => Style = style;
         }
@@ -115,8 +118,56 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static Draw Begin(NameStyle style, GameObject entity)
             => entity == null && style.Format == "TitleCase"
-                && (style.Name == "Chiliad Qudish Site" || style.Name == "Eater" || style.Name == "Qudish" || style.Name == "Qudish Site")
+                && (style.Name == "Chiliad Qudish Site" || style.Name == "Eater" || style.Name == "Qudish" || style.Name == "Qudish Site"
+                    || IsSettlement(style.Name))
                 && QuestText.IsChinese && The.Game?.StringGameState != null ? new Draw(style.Name) : null;
+
+        private static bool IsSettlement(string style) => style == "Goatfolk Site" || style == "Qlippoth Site";
+
+        private static string CaptureTemplate(string template, Dictionary<string, string> arguments, Draw draw)
+        {
+            if (draw != null && IsSettlement(draw.Style))
+            {
+                draw.Template = template;
+                draw.Arguments = arguments;
+            }
+            return template;
+        }
+
+        private static string SettlementPart(Draw draw, string key, string value)
+        {
+            if (string.IsNullOrEmpty(value) || value.IndexOf('=') >= 0 || value.IndexOf('<') >= 0)
+                return null;
+            if (key == "name" && draw.Valid && value == draw.Raw.ToString().Trim())
+                return draw.Text.ToString();
+            if (PlaceText.TryText("SettlementValue:" + QuestText.Part(draw.Style) + "=" + key + "=" + value, out string reviewed))
+                return reviewed;
+            if (key == "name" || key == "sultan")
+            {
+                string displayed = PlaceText.Present(value);
+                if (displayed != value)
+                    return displayed;
+            }
+            return null;
+        }
+
+        private static string SettlementName(Draw draw, string original)
+        {
+            string source = draw.Template;
+            if (source == null || !PlaceText.TryText("Settlement:" + QuestText.Part(draw.Style) + source, out string format))
+                return null;
+            // The archived settlement frames have exactly two adjacent simple parameters.
+            var names = source.Split('=').Where(name => name.Length != 0).ToArray();
+            if (names.Length != 2 || !draw.Arguments.TryGetValue(names[0], out string first)
+                || !draw.Arguments.TryGetValue(names[1], out string second) || string.Concat(first, second).Trim() != original)
+                return null;
+            string shownFirst = SettlementPart(draw, names[0], first);
+            string shownSecond = SettlementPart(draw, names[1], second);
+            if (string.IsNullOrEmpty(shownFirst) || string.IsNullOrEmpty(shownSecond))
+                return null;
+            return format.StartReplace().SetArgument(names[0], shownFirst, Silent: true)
+                .SetArgument(names[1], shownSecond, Silent: true).ToString();
+        }
 
         private static StringBuilder Append(StringBuilder buffer, string piece, Draw draw, int pool)
         {
@@ -136,7 +187,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static string Finish(NameStyle style, string name, Draw draw, string root, GameObject entity)
         {
             string original = style.ApplyFormats(name);
-            if (draw != null && draw.Valid && string.Equals(draw.Raw.ToString().Trim(), name, StringComparison.Ordinal))
+            if (draw != null && IsSettlement(draw.Style))
+                PlaceText.Remember(original, SettlementName(draw, name));
+            else if (draw != null && draw.Valid && string.Equals(draw.Raw.ToString().Trim(), name, StringComparison.Ordinal))
                 PlaceText.Remember(original, draw.Text.ToString());
             else if (entity == null && style.Base == "Qudish Site" && style.Format == "AsIs" && QuestText.IsChinese
                 && !string.IsNullOrEmpty(style.Name) && !string.IsNullOrEmpty(root) && name.EndsWith(root, StringComparison.Ordinal))
@@ -178,11 +231,17 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             }
             int templates = code.FindIndex(instruction => instruction.operand is FieldInfo value
                 && value.DeclaringType == typeof(NameStyle) && value.Name == nameof(NameStyle.Templates));
+            var startReplace = AccessTools.Method(typeof(GameText), nameof(GameText.StartReplace), new[] { typeof(string) });
+            int start = code.FindIndex(instruction => instruction.Calls(startReplace));
+            int dictionary = code.FindIndex(instruction => instruction.opcode == OpCodes.Newobj
+                && instruction.operand is ConstructorInfo ctor && ctor.DeclaringType == typeof(Dictionary<string, string>));
             if (!stores.Select(store => store.Pool).SequenceEqual(new[] { 0, -1, 1, -1, 2, -1, -1 })
                 || stores.Any(store => !Unlabelled(code[store.Index])) || !Unlabelled(code[finish])
                 || templates <= stores.Last().Index + 2 || templates >= finish
                 || code[templates - 1].opcode != OpCodes.Ldarg_0 || code[templates - 1].blocks.Count != 0
-                || code[templates - 2].opcode != OpCodes.Stloc_1 || code[finish - 1].opcode != OpCodes.Ldloc_1)
+                || code[templates - 2].opcode != OpCodes.Stloc_1 || code[finish - 1].opcode != OpCodes.Ldloc_1
+                || dictionary <= templates || start <= dictionary + 1 || start >= finish || !Unlabelled(code[start])
+                || code[dictionary + 1].opcode != OpCodes.Stloc_S || !(code[dictionary + 1].operand is LocalBuilder))
                 return code;
 
             var local = generator.DeclareLocal(typeof(Draw));
@@ -193,6 +252,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 new CodeInstruction(OpCodes.Ldloc, local),
                 new CodeInstruction(OpCodes.Ldloc, baseName),
                 new CodeInstruction(OpCodes.Ldarg_1),
+            });
+            code.InsertRange(start, new[]
+            {
+                new CodeInstruction(OpCodes.Ldloc_S, code[dictionary + 1].operand),
+                new CodeInstruction(OpCodes.Ldloc, local),
+                CodeInstruction.Call(typeof(PlaceNameGenerationPatch), nameof(CaptureTemplate)),
             });
             // Both the raw-roll and the recursive base branch reach the original template selection here.
             var captureBase = new CodeInstruction(OpCodes.Ldloc_1);
@@ -219,6 +284,100 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
 
         internal static bool Unlabelled(CodeInstruction instruction) => instruction.labels.Count == 0 && instruction.blocks.Count == 0;
+    }
+
+    [HarmonyPatch(typeof(QudHistoryFactory), nameof(QudHistoryFactory.NameRuinsSite),
+        new[] { typeof(History), typeof(bool), typeof(string) },
+        new[] { ArgumentType.Normal, ArgumentType.Out, ArgumentType.Out })]
+    internal static class RuinsNamePatch
+    {
+        private static bool TryModifier(HistoricEntitySnapshot snapshot, string property, string original, out string translated)
+        {
+            translated = null;
+            return snapshot.TryGetProperty(property, out string pool)
+                && PlaceText.TryText("Ruins:" + QuestText.Part(pool) + original.ToLowerInvariant(), out translated);
+        }
+
+        internal static string RememberName(string original, string root, HistoricEntitySnapshot parameters, string article, int roll)
+        {
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(original) || parameters == null || roll < 15 || roll >= 60)
+                return original;
+            string name = original;
+            if (roll < 45 && !string.IsNullOrEmpty(article))
+            {
+                if (!name.StartsWith(article + " ", StringComparison.OrdinalIgnoreCase))
+                    return original;
+                name = name.Substring(article.Length + 1);
+            }
+            string displayRoot = PlaceText.Present(root);
+            if (!string.IsNullOrEmpty(root) && displayRoot == root)
+                return original;
+            if (roll < 30)
+            {
+                string suffix = name;
+                if (!string.IsNullOrEmpty(root))
+                {
+                    if (!name.StartsWith(root + " ", StringComparison.OrdinalIgnoreCase))
+                        return original;
+                    suffix = name.Substring(root.Length + 1);
+                }
+                if (TryModifier(parameters, "@siteTopology1", suffix, out string modifier))
+                    PlaceText.Remember(original, displayRoot + modifier);
+                return original;
+            }
+            if (!string.IsNullOrEmpty(root))
+            {
+                if (!name.EndsWith(" " + root, StringComparison.OrdinalIgnoreCase))
+                    return original;
+                name = name.Substring(0, name.Length - root.Length - 1);
+            }
+            if (roll < 45)
+            {
+                if (TryModifier(parameters, "@siteTopology2", name, out string modifier))
+                    PlaceText.Remember(original, modifier + displayRoot);
+                return original;
+            }
+            string pair = null;
+            for (int boundary = name.IndexOf(' '); boundary >= 0; boundary = name.IndexOf(' ', boundary + 1))
+            {
+                if (!TryModifier(parameters, "@siteTopology2", name.Substring(0, boundary), out string first)
+                    || !TryModifier(parameters, "@siteTopology1", name.Substring(boundary + 1), out string second))
+                    continue;
+                string candidate = first + second;
+                if (pair != null && pair != candidate)
+                    return original;
+                pair = candidate;
+            }
+            if (pair != null)
+                PlaceText.Remember(original, pair + displayRoot);
+            return original;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            int i = code.FindIndex(instruction => instruction.opcode == OpCodes.Ldstr
+                && Equals(instruction.operand, "QudHistoryFactory Name Sanitize"));
+            var stringify = AccessTools.Method(typeof(object), nameof(ToString), Type.EmptyTypes);
+            var locals = original.GetMethodBody()?.LocalVariables;
+            if (i < 0 || i + 8 != code.Count - 1 || code[i + 1].opcode != OpCodes.Ldstr
+                || !Equals(code[i + 1].operand, "=name|trim|slim|title=") || !code[i + 7].Calls(stringify)
+                || code[i + 8].opcode != OpCodes.Ret || !PlaceNameGenerationPatch.Unlabelled(code[i + 8])
+                || locals == null || locals.Count < 4 || locals[0].LocalType != typeof(HistoricEntitySnapshot)
+                || locals[2].LocalType != typeof(string) || locals[3].LocalType != typeof(int))
+                return code;
+            // Reuse the snapshot chosen by the game and the already-formatted modifiers.
+            code.InsertRange(i + 8, new[]
+            {
+                new CodeInstruction(OpCodes.Ldarg_2),
+                new CodeInstruction(OpCodes.Ldind_Ref),
+                new CodeInstruction(OpCodes.Ldloc_0),
+                new CodeInstruction(OpCodes.Ldloc_2),
+                new CodeInstruction(OpCodes.Ldloc_3),
+                CodeInstruction.Call(typeof(RuinsNamePatch), nameof(RememberName)),
+            });
+            return code;
+        }
     }
 
     [HarmonyPatch]

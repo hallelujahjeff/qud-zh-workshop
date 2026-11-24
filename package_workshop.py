@@ -78,7 +78,7 @@ def main():
     parser.add_argument("--fixed-audit", type=Path,
                         help="Include fixed and numeric notices from the workspace typed-calls JSONL.")
     parser.add_argument("--native-review", type=Path,
-                        help="Include audited terrain-name templates from the NativeTemplateReview directory.")
+                        help="Include audited terrain, settlement and historic names from the NativeTemplateReview directory.")
     args = parser.parse_args()
     check_sources()
     if args.native_review and not args.fixed_audit:
@@ -117,7 +117,7 @@ def main():
         coverage += "、剧情对话"
     if fixed_count:
         coverage += "、固定与数值提示、射击中断、地点及日志"
-    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.8.0",
+    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.9.0",
                     Title="卡德洞窟简体中文 Harmony 预览",
                     Description=f"2.0.212.32 本地测试。汉化{coverage}，需要启用脚本模组及提供 zh 的语言包。")
     package("QudZhHarmonyPreview", {

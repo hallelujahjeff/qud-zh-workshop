@@ -6,6 +6,8 @@ using System.Reflection;
 using System.Runtime.Serialization;
 using System.Xml.Linq;
 using HarmonyLib;
+using HistoryKit;
+using Newtonsoft.Json.Linq;
 using Qud.API;
 using Qud.UI;
 using XRL;
@@ -116,6 +118,8 @@ internal static partial class QuestPreviewProbe
             style.Prefixes = new List<NamePrefix> { new NamePrefix { Name = "a" } };
             style.Postfixes = new List<NamePostfix> { new NamePostfix { Name = "bal" } };
             int terrainCount = VerifyTerrainNames(style, raw, translated, chinese, catalogPath, gameData);
+            int settlements = VerifySettlementNames(chinese, catalogPath, gameData);
+            int ruins = VerifyRuinsNames(harmony, style, raw, translated, chinese, catalogPath);
             VerifyZoneCaptions(raw, translated, chinese);
 
             var note = new JournalMapNote { Category = "Historic Sites", Text = raw, ID = "harmony-generated-place" };
@@ -156,7 +160,8 @@ internal static partial class QuestPreviewProbe
             ActivateTerminal(observation, header + observation.Text);
             Check(placeOutput[1].Channel == "journal", "Terminal reveal order changed for a regular journal note.");
             System.Console.WriteLine("Locations verified: original name and RNG, " + terrainCount
-                + " terrain styles, 3 HUD routes, " + revealCount + " map notices and both terminal branches.");
+                + " terrain styles, " + settlements + " settlement frames, " + ruins
+                + " composite ruins branches, 3 HUD routes, " + revealCount + " map notices and both terminal branches.");
             return true;
         }
         finally
@@ -169,6 +174,160 @@ internal static partial class QuestPreviewProbe
             Stat.Rnd = oldRandom;
             Stat.Rand = oldNamingRandom;
             XRLCore.Core = oldCore;
+        }
+    }
+
+    private static int VerifySettlementNames(bool chinese, string catalogPath, string gameData)
+    {
+        const string prefix = "HallelujahJeff.QudZh.Places:";
+        var strings = XElement.Load(catalogPath).Elements("string").Where(row => ((string)row.Attribute("ID")).StartsWith(prefix))
+            .ToDictionary(row => ((string)row.Attribute("ID")).Substring(prefix.Length), row => (string)row.Attribute("Value"));
+        if (!strings.Keys.Any(key => key.StartsWith("Settlement:")))
+            return 0;
+        const string stateKey = "QudL10n.RightPanel.PresentedPlace.";
+        var table = AccessTools.Field(typeof(NameStyles), "_NameStyleTable");
+        var defaults = AccessTools.Field(typeof(NameStyles), "_DefaultTemplateVars");
+        object oldTable = table.GetValue(null);
+        object oldDefaults = defaults.GetValue(null);
+        table.SetValue(null, new Dictionary<string, NameStyle>());
+        defaults.SetValue(null, new Dictionary<string, List<NameValue>>());
+        int checkedCount = 0;
+        try
+        {
+            The.Game.StringGameState[stateKey + "FixtureSultan"] = "旧苏丹";
+            var originals = XElement.Load(Path.Combine(gameData, "Naming.xml")).Descendants("namestyle")
+                .Where(style => (string)style.Attribute("Name") == "Goatfolk Site" || (string)style.Attribute("Name") == "Qlippoth Site");
+            foreach (var original in originals)
+            {
+                string name = (string)original.Attribute("Name");
+                string context = name.Length + ":" + name;
+                string syllable = (string)original.Element("prefixes").Element("prefix").Attribute("Name");
+                foreach (var template in original.Element("templates").Elements("template"))
+                {
+                    string frame = (string)template.Attribute("Name");
+                    string expected = strings["Settlement:" + context + frame];
+                    var style = new NameStyle
+                    {
+                        Name = name, Format = "TitleCase", PrefixAmount = "1",
+                        Templates = new List<NameTemplate> { new NameTemplate { Name = frame } },
+                        Prefixes = new List<NamePrefix> { new NamePrefix { Name = syllable } },
+                    };
+                    foreach (string variable in frame.Split(new[] { '=' }, StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        var pool = original.Element("templatevars").Elements("templatevar")
+                            .FirstOrDefault(row => (string)row.Attribute("Name") == variable);
+                        string display;
+                        if (variable == "name")
+                            display = strings["Syllable:" + context + "8:prefixes" + syllable];
+                        else if (variable == "sultan")
+                            display = "旧苏丹";
+                        else
+                        {
+                            string value = (string)pool.Element("value").Attribute("Name");
+                            display = strings["SettlementValue:" + context + "=" + variable + "=" + value];
+                            style.TemplateVars[variable] = new List<NameValue> { new NameValue { Name = value } };
+                        }
+                        expected = expected.Replace("=" + variable + "=", display);
+                    }
+                    var arguments = new Dictionary<string, string> { ["sultan"] = "FixtureSultan" };
+                    string stock = style.Generate(NamingContext: arguments);
+                    bool mapped = The.Game.StringGameState.TryGetValue(stateKey + stock, out string actual);
+                    Check(chinese ? mapped && actual == expected : !mapped,
+                        "Wrong settlement frame " + name + "/" + frame + ": " + actual + " for " + stock);
+                    string unmatched = style.Generate(NamingContext: new Dictionary<string, string> { ["name"] = "UnsupportedPlace", ["sultan"] = "UnsupportedPlace" });
+                    if (frame.StartsWith("=name=") || frame.StartsWith("=sultan="))
+                        Check(!The.Game.StringGameState.ContainsKey(stateKey + unmatched), "Unreviewed settlement argument unexpectedly translated.");
+                    checkedCount++;
+                }
+            }
+        }
+        finally
+        {
+            defaults.SetValue(null, oldDefaults);
+            table.SetValue(null, oldTable);
+        }
+        Check(checkedCount == 14, "Missing settlement name fixtures.");
+        return checkedCount;
+    }
+
+    private static int VerifyRuinsNames(Harmony harmony, NameStyle style, string originalRoot, string localRoot, bool chinese, string catalogPath)
+    {
+        if (!XElement.Load(catalogPath).Elements("string").Any(row => ((string)row.Attribute("ID")).StartsWith("HallelujahJeff.QudZh.Places:Ruins:")))
+            return 0;
+        var type = Assembly.GetExecutingAssembly().GetType("HallelujahJeff.QudZhWorkshopProbe.RuinsNamePatch");
+        var method = AccessTools.Method(typeof(QudHistoryFactory), nameof(QudHistoryFactory.NameRuinsSite),
+            new[] { typeof(History), typeof(bool).MakeByRefType(), typeof(string).MakeByRefType() });
+        var adapter = AccessTools.Method(type, "RememberName");
+        Check(PatchProcessor.GetCurrentInstructions(method).Count(instruction => instruction.Calls(adapter)) == 1, "Ruins name hook missing.");
+        var table = AccessTools.Field(typeof(NameStyles), "_NameStyleTable");
+        var styles = AccessTools.Field(typeof(NameStyles), "_NameStyleList");
+        var spiceRoot = AccessTools.Field(typeof(HistoricSpice), "_root");
+        object oldTable = table.GetValue(null);
+        object oldStyles = styles.GetValue(null);
+        object oldRoot = spiceRoot.GetValue(null);
+        var oldSpice = HistoricSpice._roots;
+        var oldHistoryRng = Stat.Rnd4;
+        style.Scopes.Add(new NameScope { Culture = "Qudish", Type = "Site", Priority = 100 });
+        table.SetValue(null, new Dictionary<string, NameStyle> { [style.Name] = style });
+        styles.SetValue(null, new List<NameStyle> { style });
+        var spice = new JObject { ["2Dshapes"] = new JArray("circle"), ["ordinal"] = new JArray("1st") };
+        spiceRoot.SetValue(null, spice);
+        HistoricSpice._roots = spice.Properties().ToDictionary(entry => entry.Name, entry => (JContainer)entry.Value);
+        try
+        {
+            var history = new History(100);
+            var region = history.CreateEntity("harmony-region", 100);
+            region.SetEntityPropertyAtCurrentYear("name", "regionalizationParameters");
+            region.SetEntityPropertyAtCurrentYear("@siteTopology1", "2Dshapes");
+            region.SetEntityPropertyAtCurrentYear("@siteTopology2", "ordinal");
+            region.SetEntityPropertyAtCurrentYear("siteTopologyTheChance", "100");
+            for (int i = 1; i <= 3; i++)
+                region.SetEntityPropertyAtCurrentYear("siteName" + i, originalRoot);
+
+            (string Raw, bool Proper, string Root, int MainRng, int WordRng) Run(int seed)
+            {
+                Stat.Rnd = new Random(seed);
+                Stat.Rnd4 = new Random(seed + 15);
+                string raw = QudHistoryFactory.NameRuinsSite(history, out bool proper, out string root);
+                return (raw, proper, root, Stat.Rnd.Next(), Stat.Rnd4.Next());
+            }
+
+            var patched = Enumerable.Range(0, 96).Select(Run).ToArray();
+            harmony.Unpatch(method, HarmonyPatchType.Transpiler, harmony.Id);
+            try
+            {
+                Check(Enumerable.Range(0, 96).Select(Run).SequenceEqual(patched), "Ruins patch changed raw names, flags or RNG.");
+            }
+            finally
+            {
+                harmony.CreateClassProcessor(type).Patch();
+            }
+            var branches = new HashSet<string>();
+            foreach (var result in patched)
+            {
+                if (!result.Proper || result.Raw == result.Root)
+                    continue;
+                string form = result.Raw.ToLowerInvariant();
+                bool first = form.Contains("circle"), second = form.Contains("1st");
+                string display = result.Root == "" ? "" : localRoot;
+                string expected = first && second ? "第1号圆形" + display : first ? display + "圆形" : "第1号" + display;
+                bool mapped = The.Game.StringGameState.TryGetValue("QudL10n.RightPanel.PresentedPlace." + result.Raw, out string actual);
+                Check((first || second) && (chinese ? mapped && actual == expected : !mapped),
+                    "Wrong composite ruin name: " + result.Raw + " → " + actual);
+                branches.Add(first && second ? "both" : first ? "suffix" : "prefix");
+            }
+            Check(branches.Count == 3 && patched.Any(name => !name.Proper) && patched.Any(name => name.Raw == name.Root),
+                "Ruins fixtures missed a stock naming branch.");
+            return branches.Count;
+        }
+        finally
+        {
+            style.Scopes.Clear();
+            styles.SetValue(null, oldStyles);
+            table.SetValue(null, oldTable);
+            spiceRoot.SetValue(null, oldRoot);
+            HistoricSpice._roots = oldSpice;
+            Stat.Rnd4 = oldHistoryRng;
         }
     }
 
