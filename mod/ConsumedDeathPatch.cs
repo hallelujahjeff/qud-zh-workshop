@@ -97,19 +97,30 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 && (message == generic || message == FixedNoticePatch.Translate(generic, "PANEL-0600600D-00BB"))))
                 message = ConsumedDeathContext.Render("Player", scope) ?? message;
             else if (SayYouDied)
-                message = DamageDeathText.Popup(The.Player, message) ?? message;
+                message = SpecialDeathText.AtDeath(The.Player, message) ?? DamageDeathText.Popup(The.Player, message) ?? message;
         }
     }
 
     [HarmonyPatch(typeof(GameObject), nameof(GameObject.Die))]
     internal static class PlayerDeathJournalPatch
     {
+        private static void Prefix(GameObject __instance, GameObject Killer, string Reason, string ThirdPersonReason,
+            out SpecialDeathText.Cause __state)
+            => __state = SpecialDeathText.Begin(__instance, Killer, Reason ?? The.Game?.DeathReason, ThirdPersonReason);
+
+        private static Exception Finalizer(SpecialDeathText.Cause __state, Exception __exception)
+        {
+            SpecialDeathText.End(__state, __exception);
+            return __exception;
+        }
+
         private static string Dated(string original, GameObject victim)
         {
             var scope = ConsumedDeathContext.Current;
+            string raw = The.Game?.DeathReason;
             return scope?.Victim == victim && scope.PlayerVictim && ConsumedDeathContext.IsRawReason(scope.Game.DeathReason)
                 ? ConsumedDeathContext.Render("Dated", scope) ?? original
-                : DamageDeathText.Dated(victim, The.Game?.DeathReason) ?? original;
+                : DamageDeathText.DateBody(SpecialDeathText.AtDeath(victim, raw)) ?? DamageDeathText.Dated(victim, raw) ?? original;
         }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
@@ -136,7 +147,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var scope = ConsumedDeathContext.Current;
             return scope?.Victim == victim && original.Contains("consumed whole by ")
                 ? ConsumedDeathContext.Render("Companion", scope) ?? original
-                : DamageDeathText.Companion(victim, reason, thirdPerson, legacy, verb) ?? original;
+                : DamageDeathText.Companion(victim, reason, thirdPerson, legacy, verb,
+                    verb == "died" ? SpecialDeathText.Companion(victim, reason, thirdPerson) : null) ?? original;
         }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)

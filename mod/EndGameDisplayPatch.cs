@@ -26,6 +26,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return source;
             if (ConsumedDeathContext.Summary(source) is string consumed)
                 return consumed;
+            if (SpecialDeathText.Summary(source) is string special)
+                return special;
             if (DamageDeathText.Summary(source) is string damage)
                 return damage;
             return (Strings.TryGetString("QudL10n.RightPanelLog.EndGame.Cause", source, out string text)

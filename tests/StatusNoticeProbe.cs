@@ -66,6 +66,7 @@ internal static partial class QuestPreviewProbe
                 VerifyRemainingNotices(chinese, core, actor, other);
                 VerifyConsumedDeaths(chinese, core);
                 VerifyDamageDeaths(chinese, core, stock);
+                VerifySpecialDeaths(chinese, core, catalog);
             });
         }
         finally
@@ -163,6 +164,8 @@ internal static partial class QuestPreviewProbe
                 "Unexpected damage channel or text: " + actual + " / " + expected);
             if (actual != null && expected.Contains("{{icy|", StringComparison.Ordinal))
                 Check(actual.Contains(chinese ? "{{icy|寒冷伤害}}" : "{{icy|cold damage}}"), "Damage type color was lost: " + actual);
+            if (actual != null && expected.Contains("{{Y|(", StringComparison.Ordinal))
+                Check(actual.Contains(chinese ? "{{Y|(×12)}}" : "{{Y|(x12)}}"), "The falling-rock penetration color was lost: " + actual);
             Check(victim.hitpoints == before - amount && request.GetStringParameter("Message") == raw
                 && (amount == 0 || victim.Physics.LastDeathReason == reason), "The notice changed raw damage, HP or the stored death reason.");
         }
@@ -175,6 +178,11 @@ internal static partial class QuestPreviewProbe
         Hit(stab, 3, hazard, player, "damage", false, false, "尖刺因你的穿刺受到3点伤害。", "The spike trap takes 3 damage from your impalement.");
         Hit("from %t shrapnel.", 2, player, hazard, "damage", false, false,
             "你因尖刺的破片受到2点伤害。", "You take 2 damage from the spike trap's shrapnel.");
+        const string rocks = "from falling rocks! {{Y|(x12)}}";
+        Hit(rocks, 3, player, null, "damage", false, false, "你因落石受到3点伤害！ {{Y|(×12)}}", "You take 3 damage " + rocks);
+        Hit(rocks, 0, player, null, "damage", false, false, "你没有因落石受到伤害！ {{Y|(×12)}}", "You take no damage " + rocks);
+        Hit(rocks, 3, player, null, "damage", true, false, "，源于落石！ {{Y|(×12)}}", rocks);
+        Hit(rocks, 0, player, null, "damage", false, true, null, null);
         hazard.Render.Visible = false;
         Hit(attack, 1, hazard, null, "damage", false, false, null, null, ignoreVisibility: false);
         hazard.Render.Visible = true;

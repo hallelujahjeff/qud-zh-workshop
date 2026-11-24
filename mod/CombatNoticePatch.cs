@@ -2,6 +2,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.Linq;
     using System.Reflection;
     using System.Reflection.Emit;
@@ -66,10 +67,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 "from %t shrapnel." => "HallelujahJeff.QudZh.Damage.Shrapnel",
                 _ => null,
             };
-            if (scope == null)
+            string rockDetail = scope == null ? FallingRockDetail(raw) : null;
+            if (scope == null && rockDetail == null)
                 return original;
             string shape = fragment ? "Fragment" : damage.Amount > 0 ? "Positive" : "Zero";
-            string key = shape + (source == null ? ".Unknown" : ".Named");
+            string key = rockDetail == null ? shape + (source == null ? ".Unknown" : ".Named") : "FallingRocks." + shape;
+            scope ??= "QudL10n.RightPanelLog.LegacyDamage";
             if (!Strings.TryGetString(scope, key, out string template))
                 return original;
 
@@ -77,10 +80,25 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string actor = fragment ? "" : CombatNoticeText.Actor(target);
             if (!fragment && !target.IsPlayer() && target.Holder is GameObject holder)
                 actor = CombatNoticeText.Actor(holder) + "的" + actor;
+            var builder = template.StartReplace().SetArgument("target", actor, Silent: true)
+                .SetArgument("amount", damage.Amount, Silent: true);
+            if (rockDetail != null)
+                return builder.SetArgument("type", damageType ?? "damage", Silent: true).SetArgument("detail", rockDetail).ToString();
             string attacker = source == null ? "" : source == target ? "自己" : CombatNoticeText.Actor(source);
-            return template.StartReplace().SetArgument("target", actor, Silent: true)
-                .SetArgument("source", attacker, Silent: true).SetArgument("amount", damage.Amount, Silent: true)
-                .SetArgument("damageType", damageType ?? "damage", Silent: true).ToString();
+            return builder.SetArgument("source", attacker, Silent: true).SetArgument("damageType", damageType ?? "damage", Silent: true).ToString();
+        }
+
+        private static string FallingRockDetail(string raw)
+        {
+            const string prefix = "from falling rocks! ";
+            if (raw?.StartsWith(prefix + "{{", StringComparison.Ordinal) != true || !raw.EndsWith(")}}", StringComparison.Ordinal))
+                return null;
+            int multiplier = raw.IndexOf("|(x", prefix.Length + 2, StringComparison.Ordinal) + 2;
+            if (multiplier < prefix.Length + 5 || multiplier >= raw.Length - 4
+                || !int.TryParse(raw.AsSpan(multiplier + 1, raw.Length - multiplier - 4), NumberStyles.None,
+                    CultureInfo.InvariantCulture, out int count) || count <= 0)
+                return null;
+            return raw.Substring(prefix.Length, multiplier - prefix.Length) + "×" + raw.Substring(multiplier + 1);
         }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions,

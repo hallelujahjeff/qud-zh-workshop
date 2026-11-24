@@ -159,12 +159,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal static string Popup(GameObject player, string raw)
             => Find(player, raw) is Cause cause ? RenderDisplay(player, cause) : null;
 
-        internal static string Companion(GameObject victim, string raw, string thirdPerson, string legacy, string verb)
+        internal static string Companion(GameObject victim, string raw, string thirdPerson, string legacy, string verb, string special)
         {
             if (!QuestText.IsChinese || verb != "died")
                 return null;
-            string cause = !string.IsNullOrEmpty(legacy) && ReferenceEquals(thirdPerson, victim.Physics?.LastThirdPersonDeathReason)
-                ? Popup(victim, raw) : null;
+            string cause = special ?? (!string.IsNullOrEmpty(legacy)
+                && ReferenceEquals(thirdPerson, victim.Physics?.LastThirdPersonDeathReason) ? Popup(victim, raw) : null);
             if (cause != null && Strings.TryGetString(CompanionScope, "WithCause", out string detail))
                 return detail.StartReplace().SetArgument("cause", NativeParameterReplacers.StripRoundMarks(cause)).ToString();
             return string.IsNullOrEmpty(legacy) && Strings.TryGetString(CompanionScope, "Default", out string frame)
@@ -176,17 +176,23 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (Find(victim, raw) is not Cause cause)
                 return null;
-            string key = cause.Kind == null ? "Typed" : cause.Kind + ":"
+            if (cause.TypedFrame != null)
+                return DateBody(RenderDisplay(victim, cause));
+            string key = cause.Kind + ":"
                 + (cause.Illusion ? "1" : "0") + (cause.Accidental ? "1" : "0")
                 + (cause.Reflected ? "1" : "0") + (cause.Attached ? "1" : "0");
-            if (!Strings.TryGetString(JournalScope, key, out string frame))
-                return null;
-            var builder = frame.StartReplace().SetArgument("month", Calendar.GetMonth());
-            if (cause.TypedFrame == null)
-                builder.SetArgument("sourceName", NativeParameterReplacers.StripRoundMarks(cause.Source), Silent: true);
-            else
-                builder.SetArgument("body", NativeParameterReplacers.StripRoundMarks(RenderDisplay(victim, cause)));
-            return builder.ToString();
+            return Strings.TryGetString(JournalScope, key, out string frame)
+                ? frame.StartReplace().SetArgument("month", Calendar.GetMonth())
+                    .SetArgument("sourceName", NativeParameterReplacers.StripRoundMarks(cause.Source), Silent: true).ToString()
+                : null;
+        }
+
+        internal static string DateBody(string body)
+        {
+            return body != null && Strings.TryGetString(JournalScope, "Typed", out string frame)
+                ? frame.StartReplace().SetArgument("month", Calendar.GetMonth())
+                    .SetArgument("body", NativeParameterReplacers.StripRoundMarks(body)).ToString()
+                : null;
         }
 
         internal static string Summary(string source)

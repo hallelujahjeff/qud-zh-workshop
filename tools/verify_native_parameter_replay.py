@@ -35,6 +35,7 @@ from end_game_catalog import CONFIRM, CULT, SAVE_RESULT
 from creature_notice_catalog import RUNTIME_FIELDS, TEMPERATURES
 from remaining_notice_catalog import BAETYL_FRAMES, CONSUMED, RITUAL
 from damage_death_catalog import RUNTIME as DAMAGE_DEATH
+from special_death_catalog import ROCKS, SCOPE as SPECIAL_DEATH
 
 
 def stock_tools(game):
@@ -221,7 +222,7 @@ def verify(game, merged, review, audit, out):
                      for case in json.loads(path.read_text(encoding="utf-8-sig"))]
     runtime_only = FOCAL | HOOKED_BREAK | SOUP | {TITLE_CLUES, TITLE_SCOPE, OBSERVATION_REVEAL, IMPALER, LATCH_DETAILS,
                                                 GLITCH, FRENZY, SUNSLAG_JOURNAL, REWARD, WRAPPER, ENDING, DISCOVERY, RECEIVE_ITEM, CULT, CONFIRM,
-                                                *SAVE_RESULT, CONSUMED} | RUNTIME_FIELDS | TEMPERATURES.keys() | RITUAL | DAMAGE_DEATH
+                                                *SAVE_RESULT, CONSUMED, SPECIAL_DEATH} | RUNTIME_FIELDS | TEMPERATURES.keys() | RITUAL | DAMAGE_DEATH
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
                 and case["context"] not in runtime_only]
     for index, case in enumerate(fixtures):
@@ -243,7 +244,7 @@ def verify(game, merged, review, audit, out):
             raise ValueError("Expected 24 original, unmodified dimension name examples.")
         fixtures.extend(identities)
     remaining = {key for key in fields.keys() - tested
-                 if key[0] not in MOVE_CONTEXTS | HISTORIC_EXAMPLES | {GLASS_SCOPE, RECIPE_SCOPE}
+                 if key not in ROCKS and key[0] not in MOVE_CONTEXTS | HISTORIC_EXAMPLES | {GLASS_SCOPE, RECIPE_SCOPE}
                  and key[0] not in runtime_only
                  # The stock Campfire probe renders the two typed ingredient arguments in RollIngredients.
                  and key[0] not in {"Campfire random ingredient creaturePossessive",

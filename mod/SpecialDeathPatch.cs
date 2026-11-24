@@ -1,0 +1,150 @@
+namespace HallelujahJeff.QudZhWorkshopProbe
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Linq;
+    using System.Reflection.Emit;
+    using System.Runtime.CompilerServices;
+    using HarmonyLib;
+    using XRL;
+    using XRL.Language;
+    using XRL.World;
+
+    internal static class SpecialDeathText
+    {
+        private const string Scope = "QudL10n.RightPanelLog.DeathReason.Special";
+        internal const string Destroyed = "You were destroyed";
+        internal const string Obliterated = "You were obliterated";
+        internal const string MindWinked = "Your mind winked out of existence.";
+
+        internal sealed class Cause
+        {
+            internal GameObject Victim;
+            internal GameObject Killer;
+            internal XRLGame Game;
+            internal string Raw;
+            internal string ThirdPerson;
+            internal string Frame;
+            internal string Display;
+            internal bool WasRunning;
+        }
+
+        [ThreadStatic]
+        private static Cause active;
+        private static readonly ConditionalWeakTable<XRLGame, Cause> committed = new();
+
+        internal static Cause Begin(GameObject victim, GameObject killer, string raw, string thirdPerson)
+        {
+            var previous = active;
+            active = Identify(victim, killer, raw, thirdPerson);
+            return previous;
+        }
+
+        internal static void End(Cause previous, Exception error)
+        {
+            var current = active;
+            active = previous;
+            if (error != null || current?.WasRunning != true || current.Game.Running
+                || !ReferenceEquals(current.Game.DeathReason, current.Raw) || !current.Victim.IsPlayer())
+                return;
+            committed.Remove(current.Game);
+            committed.Add(current.Game, current);
+        }
+
+        private static Cause Identify(GameObject victim, GameObject killer, string raw, string thirdPerson)
+        {
+            if (!QuestText.IsChinese || victim == null || string.IsNullOrEmpty(raw) || raw[0] == '@')
+                return null;
+            string key = raw;
+            if (victim.Physics is { } physics && ReferenceEquals(physics.LastDeathReason, raw)
+                && physics.LastDamagedBy == victim && raw.StartsWith("You dashed ", StringComparison.Ordinal)
+                && raw.EndsWith(" against the crags of spacetime.", StringComparison.Ordinal))
+                key = "@RealityFailure";
+            else if (killer != null && raw.EndsWith(".", StringComparison.Ordinal))
+            {
+                if (raw.StartsWith("You were decapitated by ", StringComparison.Ordinal))
+                    key = "@Head";
+                else if (raw.StartsWith("You were relieved of your vital anatomy by ", StringComparison.Ordinal))
+                    key = "@VitalAnatomy";
+                else if (raw.StartsWith("You were turned to stone by the gaze of ", StringComparison.Ordinal))
+                    key = "@Stone";
+            }
+            if (!Strings.TryGetString(Scope, key, out string frame))
+                return null;
+            var game = The.Game;
+            return new Cause {
+                Victim = victim, Killer = killer, Game = game, Raw = raw, ThirdPerson = thirdPerson,
+                Frame = frame, WasRunning = game?.Running == true,
+            };
+        }
+
+        private static string Display(Cause cause)
+        {
+            if (cause == null || cause.Display != null)
+                return cause?.Display;
+            bool usesSource = cause.Frame.Contains("=source=", StringComparison.Ordinal);
+            if (usesSource && cause.Killer == null)
+                return null;
+            var builder = cause.Frame.StartReplace();
+            if (cause.Frame.Contains("=victim=", StringComparison.Ordinal))
+                builder.SetArgument("victim", CombatNoticeText.Actor(cause.Victim));
+            if (usesSource)
+            {
+                var killer = cause.Killer;
+                string source = killer == cause.Victim ? "自己" : killer.IsPlayer() ? "你"
+                    : killer.GetDisplayName(Reference: true);
+                builder.SetArgument("source", NativeParameterReplacers.StripRoundMarks(source));
+            }
+            return cause.Display = builder.ToString();
+        }
+
+        internal static string AtDeath(GameObject victim, string raw)
+            => active != null && active.Victim == victim && ReferenceEquals(active.Raw, raw) ? Display(active) : null;
+
+        internal static string Companion(GameObject victim, string raw, string thirdPerson)
+        {
+            if (active != null && active.Victim == victim && ReferenceEquals(active.Raw, raw) && ReferenceEquals(active.ThirdPerson, thirdPerson))
+                return Display(active);
+            return string.IsNullOrEmpty(thirdPerson) ? Display(Identify(victim, null, raw, null)) : null;
+        }
+
+        internal static string Summary(string source)
+        {
+            var game = The.Game;
+            string raw = game?.DeathReason;
+            if (game?.Running != false || string.IsNullOrEmpty(raw) || (source != raw && source != raw.Replace("!", ".")))
+                return null;
+            if (committed.TryGetValue(game, out var cause) && ReferenceEquals(raw, cause.Raw))
+                return Display(cause);
+            return AtDeath(The.Player, raw) ?? Display(Identify(The.Player, null, raw, null));
+        }
+
+        internal static string DestroyPopup(string original, GameObject victim, string raw, bool obliterate)
+            => Display(Identify(victim, null, raw ?? (obliterate ? Obliterated : Destroyed), null)) ?? original;
+    }
+
+    [HarmonyPatch(typeof(GameObject), nameof(GameObject.Destroy))]
+    internal static class PlayerDestroyDeathPatch
+    {
+        [HarmonyPriority(Priority.Last)]
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var popup = AccessTools.Method(typeof(CheckpointingSystem), nameof(CheckpointingSystem.ShowDeathMessage));
+            int[] sites = Enumerable.Range(3, code.Count - 3).Where(i => code[i].Calls(popup)).ToArray();
+            if (sites.Length != 2 || sites.Any(i => code[i - 2].opcode != OpCodes.Ldnull
+                || !code[i - 1].LoadsConstant(0L) || !PlaceNameGenerationPatch.Unlabelled(code[i - 2])))
+                return code;
+            var present = AccessTools.Method(typeof(SpecialDeathText), nameof(SpecialDeathText.DestroyPopup));
+            code.InsertRange(sites[1] - 2, new[] {
+                new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldarg_1),
+                new CodeInstruction(OpCodes.Ldarg_3), new CodeInstruction(OpCodes.Call, present),
+            });
+            code.InsertRange(sites[0] - 2, new[] {
+                new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldstr, SpecialDeathText.MindWinked),
+                new CodeInstruction(OpCodes.Ldc_I4_0), new CodeInstruction(OpCodes.Call, present),
+            });
+            return code;
+        }
+    }
+}
