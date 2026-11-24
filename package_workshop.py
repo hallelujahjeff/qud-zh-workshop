@@ -21,6 +21,7 @@ from ability_status_catalog import generate as ability_status_catalog
 from effect_template_catalog import OVERLAY as EFFECT_XML, generate as effect_template_catalog
 from ability_template_catalog import OVERLAY as ABILITY_XML, generate as ability_template_catalog
 from ability_lifecycle_catalog import generate as ability_lifecycle_catalog
+from narrative_catalog import generate as narrative_catalog
 
 
 ROOT = Path(__file__).resolve().parent
@@ -112,15 +113,18 @@ def main():
         numeric, catalog, numeric_count = numeric_catalog(args.quest_release, args.fixed_audit, catalog)
         catalog, place_count = add_places(args.quest_release, catalog, args.native_review)
         missile, catalog, missile_count = missile_catalog(args.quest_release, args.fixed_audit, catalog)
+        narrative, catalog, narrative_count = narrative_catalog(args.quest_release, args.fixed_audit, catalog)
         source = b"\n".join((source, (MOD / "FixedNoticePatch.cs").read_bytes(),
                              (MOD / "ThreatNoticePatch.cs").read_bytes(),
                              (MOD / "NumericNoticePatch.cs").read_bytes(),
                              (MOD / "PlaceDisplayPatch.cs").read_bytes(),
-                             (MOD / "MissileNoticePatch.cs").read_bytes(), generated, numeric, missile))
+                             (MOD / "MissileNoticePatch.cs").read_bytes(), (MOD / "NarrativeRoutePatch.cs").read_bytes(),
+                             generated, numeric, missile, narrative))
         print(f"Selected {fixed_count} fixed-output candidates for stock IL verification.")
         print(f"Selected {numeric_count} numerical-output candidates for stock IL verification.")
         print(f"Selected {place_count} reviewed location and map-notice resources.")
         print(f"Selected {missile_count} missile-hit display points.")
+        print(f"Selected {narrative_count} DidXToY display points.")
 
     native_payload = {}
     if args.native_review:
@@ -164,7 +168,7 @@ def main():
         coverage += "、固定与数值提示、射击中断及命中、地点及日志"
     if native_payload:
         coverage += "、变异说明及选择、角色创建、能力与状态"
-    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.18.0",
+    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.19.0",
                     Title="卡德洞窟简体中文 Harmony 预览",
                     Description=f"2.0.212.32 本地测试。汉化{coverage}，需要启用脚本模组及提供 zh 的语言包。")
     package("QudZhHarmonyPreview", {

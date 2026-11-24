@@ -52,6 +52,8 @@ python tests/verify_quest_preview.py --game "<游戏工作区>"
 
 能力开关与冷却批次补齐了开关日志、进食后单项能力恢复提示，以及意志力和装备影响冷却的说明。最终联测时切换单武器战斗，观察右侧日志，再查看不同意志力角色的能力详情，或在主动能力冷却时食用能结束冷却的食物。
 
+动作叙述批次迁移了 53 个 `DidXToY` 调用点。最终联测可以检查神经棘刺、长剑突刺、冲锋穿过或受阻、盾击穿过异相目标，以及机器产出多件物品。中英文核验在 `local/harmony-didxtoy-zh.csv` 和 `local/harmony-didxtoy-en.csv`。
+
 ## DLL 替换线
 
 Windows 2.0.212.32 私有预发布包通过 GitHub Releases 分发。[安装、依赖和回滚](docs/dll-preview.md)
