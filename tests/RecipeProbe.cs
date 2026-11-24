@@ -5,6 +5,7 @@ using System.Reflection;
 using ConsoleLib.Console;
 using HarmonyLib;
 using HistoryKit;
+using Qud.API;
 using XRL;
 using XRL.Blueprints;
 using XRL.Collections;
@@ -12,10 +13,15 @@ using XRL.Core;
 using XRL.Language;
 using XRL.Liquids;
 using XRL.Rules;
+using XRL.UI;
 using XRL.World;
+using XRL.World.Conversations;
+using XRL.World.Conversations.Parts;
 using XRL.World.Effects;
 using XRL.World.Parts;
 using XRL.World.Skills.Cooking;
+using XRL.World.Text;
+using XRL.World.Text.Delegates;
 
 internal static partial class QuestPreviewProbe
 {
@@ -168,5 +174,173 @@ internal static partial class QuestPreviewProbe
             Stat.Rnd4 = oldHistoryRandom;
             XRLCore.Core = oldCore;
         }
+    }
+
+    private sealed class RecipeOfferFixture : WaterRitualCookingRecipe
+    {
+        internal string OuterColor = "g";
+        internal string PriceColor = "C";
+        public override string Lowlight => OuterColor;
+        public override string Numeric => PriceColor;
+    }
+
+    private static bool captureForgetRecipe;
+
+    [HarmonyPatch(typeof(Popup), nameof(Popup.ShowYesNo),
+        new[] { typeof(string), typeof(string), typeof(bool), typeof(DialogResult), typeof(Action<DialogResult>) })]
+    private static class ForgetRecipeProbe
+    {
+        private static bool Prefix(string Message, ref DialogResult __result)
+        {
+            if (!captureForgetRecipe)
+                return true;
+            lastPopup = Message;
+            __result = DialogResult.No;
+            return false;
+        }
+    }
+
+    private static void VerifyFixedRecipePresentation(bool chinese, XRLGame game)
+    {
+        const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
+        var display = AccessTools.TypeByName(ns + "FixedRecipeText");
+        if (display == null)
+            return;
+        var menu = AccessTools.TypeByName(ns + "FixedRecipeDisplayPatch");
+        var lesson = AccessTools.TypeByName(ns + "RecipeLessonPatch");
+        var recipeTypes = new[]
+        {
+            (typeof(AppleMatz), "Apple Matz", "苹果马茨薄饼", "自然恢复速率"),
+            (typeof(HotandSpiny), "Hot and Spiny", "火辣带刺", "高温抗性"),
+            (typeof(MahLahSoup), "Mah Lah Soup", "马拉赫汤", "淡水"),
+            (typeof(ThePorridge), "The Porridge", "那锅粥", "疾病豁免"),
+            (typeof(MushroomCider), "Mulled Mushroom Cider", "热香料蘑菇苹果酒", "真菌感染"),
+            (typeof(GoatAndSweetLeaf), "Goat in Sweet Leaf", "甜叶裹山羊肉", "触物知史"),
+            (typeof(BoneBabka), "Bone Babka", "骨香巴布卡", "掘地爪"),
+            (typeof(TongueAndCheek), "Tongue and Cheek", "舌颊双拼", "黏舌"),
+            (typeof(CloacaSurprise), "Cloaca Surprise", "泄殖腔惊喜", "?????"),
+            (typeof(CrystalDelight), "Crystal Delight", "水晶乐事", "?????"),
+        };
+        void Binding(MethodBase target, Type owner, string method, int count)
+        {
+            var expected = AccessTools.Method(owner, method);
+            Check(PatchProcessor.GetCurrentInstructions(target).Count(code => code.Calls(expected)) == count,
+                "A stock recipe display was not connected: " + target + " / " + method);
+        }
+        var campfire = AccessTools.Method(typeof(Campfire), nameof(Campfire.CookFromRecipe));
+        var cookbook = AccessTools.Method(typeof(Cookbook), nameof(Cookbook.HandleEvent), new[] { typeof(InventoryActionEvent) });
+        var offer = AccessTools.Method(typeof(WaterRitualCookingRecipe), "HandleEvent", new[] { typeof(GetChoiceTagEvent) });
+        var share = AccessTools.Method(typeof(WaterRitualCookingRecipe), "HandleEvent", new[] { typeof(EnteredElementEvent) });
+        Binding(campfire, menu, "MenuOptions", 1);
+        Binding(campfire, display, "CampfireDetails", 1);
+        Binding(campfire, typeof(CookingRecipe), nameof(CookingRecipe.GetCampfireDescription), 1);
+        Binding(cookbook, display, "Title", 1);
+        Binding(cookbook, display, "Description", 1);
+        Binding(AccessTools.Method(typeof(JournalScreen), nameof(JournalScreen.UpdateEntries)), display, "JournalDetails", 1);
+        Binding(AccessTools.Method(typeof(JournalScreen), nameof(JournalScreen.HandleDelete)), lesson, "Forget", 1);
+        Binding(offer, lesson, "Offer", 1);
+        Binding(share, lesson, "Shared", 1);
+        var fixedNotice = AccessTools.TypeByName(ns + "FixedNoticePatch");
+        Binding(share, fixedNotice, "Translate", 4);
+        var restrict = AccessTools.Method(fixedNotice, "Translate");
+        foreach (var (offset, original, localized) in new[]
+        {
+            ("003C", "True kin cannot digest this meal.", "真裔无法消化这道菜。"),
+            ("006E", "Only true kin can digest this meal.", "只有真裔能消化这道菜。"),
+            ("00A0", "Mutants cannot digest this meal.", "变种人无法消化这道菜。"),
+            ("00D2", "Only mutants can digest this meal.", "只有变种人能消化这道菜。"),
+        })
+            Check((string)restrict.Invoke(null, new object[] { original, "PANEL-06007FC6-" + offset })
+                == (chinese ? localized : original), "An existing recipe restriction lost its translation.");
+
+        var ordinary = new CookingRecipe { DisplayName = "Apple Matz", OriginalName = "Apple Matz" };
+        Check(CookingReplacers.Name(null, ordinary) == ordinary.GetDisplayName(), "A player-selected recipe name was translated.");
+        var descriptions = new List<Tuple<string, JournalRecipeNote>>();
+        var body = AccessTools.Method(display, "CampfireDetails");
+        var presented = AccessTools.Method(display, "JournalDetails");
+        foreach (var (type, english, translated, effect) in recipeTypes)
+        {
+            var recipe = (CookingRecipe)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(type);
+            recipe.Components = new List<ICookingRecipeComponent>();
+            recipe.Effects = new List<ICookingRecipeResult>();
+            string title = "{{W|" + english + "}}";
+            string localizedTitle = "{{W|" + translated + "}}";
+            string originalDescription = recipe.GetDescription();
+            Check(recipe.GetDisplayName() == title && recipe.GetOriginalName() == type.Name,
+                "The real recipe override or its original identity changed: " + type.Name);
+            string shown = "=recipe.name=".StartReplace().SetArgument("recipe", recipe).ToString();
+            string recolored = "=recipe.name.recolor:C=".StartReplace().SetArgument("recipe", recipe).ToString();
+            Check(shown == (chinese ? localizedTitle + StatusMark : title)
+                && recolored == (chinese ? "{{C|" + translated + "}}" + StatusMark : "{{C|" + english + "}}"),
+                "The native name and recolor placeholders changed: " + shown + " / " + recolored);
+            var note = new JournalRecipeNote { ID = type.Name, Recipe = recipe, Text = title + "\nfixture ingredients\n\n" + originalDescription };
+            note.AppendHistory("fixture history");
+            string stock = recipe.GetCampfireDescription();
+            string campfireShown = (string)body.Invoke(null, new object[] { recipe });
+            string journalShown = (string)presented.Invoke(null, new object[] { note });
+            Check(chinese ? campfireShown.StartsWith("{{W|" + translated + StatusMark + "}}", StringComparison.Ordinal)
+                && campfireShown.Contains(effect) && !campfireShown.Contains(english)
+                && journalShown.StartsWith("{{W|" + translated + StatusMark + "}}\nfixture ingredients\n\n", StringComparison.Ordinal)
+                && journalShown.Contains(effect) && journalShown.EndsWith("\nfixture history", StringComparison.Ordinal)
+                : campfireShown == stock && journalShown == note.GetDisplayText(),
+                "A fixed menu, journal phrase, ingredient or effect rendered incorrectly: " + campfireShown + " / " + journalShown);
+            Check(recipe.GetDisplayName() == title && recipe.GetDescription() == originalDescription && note.Text.StartsWith(title),
+                "A Chinese card overwrote a stored name or effect description.");
+            descriptions.Add(Tuple.Create(stock + "\n\n", note));
+        }
+
+        descriptions.Reverse();
+        descriptions.Add(Tuple.Create<string, JournalRecipeNote>("fixture show hidden", null));
+        var options = (string[])AccessTools.Method(menu, "MenuOptions").Invoke(null, new object[] { descriptions });
+        for (int i = 0; i < descriptions.Count - 1; i++)
+            Check(options[i] == (string)body.Invoke(null, new object[] { descriptions[i].Item2.Recipe }) + "\n\n"
+                && descriptions[i].Item1.StartsWith(descriptions[i].Item2.Recipe.GetDisplayName()),
+                "A campfire menu option moved away from its original recipe or mutated the sort input.");
+        Check(options.Last() == "fixture show hidden", "The menu lost the option to show unavailable recipes.");
+
+        var learned = descriptions.First(x => x.Item2?.Recipe is AppleMatz).Item2;
+        placeOutput.Clear();
+        learned.Reveal("fixture cook");
+        learned.Reveal("other cook");
+        new JournalRecipeNote { Recipe = learned.Recipe }.Reveal("quiet", Silent: true);
+        Check(placeOutput.SequenceEqual(new[] { ("journal", chinese ? "你学会了做{{W|苹果马茨薄饼}}！" + StatusMark
+            : "You learn to cook {{W|Apple Matz}}!") }) && learned.Revealed && learned.LearnedFrom == "fixture cook"
+            && learned.Recipe.TimeLearned == game.TimeTicks, "Recipe reveal order, trigger, text or time changed.");
+
+        captureForgetRecipe = true;
+        try
+        {
+            Check(!JournalScreen.HandleDelete(JournalScreen.STR_RECIPES, learned, game.Player.Body)
+                && lastPopup == (chinese ? "确定忘掉这份食谱吗？\n\n{{y|{{W|苹果马茨薄饼}}}}" + StatusMark
+                    : "Are you sure you want to forget this recipe?\n\n{{y|{{W|Apple Matz}}}}") && learned.Revealed,
+                "Canceling the forget prompt lost the note or showed the wrong recipe: " + lastPopup);
+        }
+        finally
+        {
+            captureForgetRecipe = false;
+        }
+
+        var faction = AccessTools.Field(typeof(WaterRitual), "_RecordFaction");
+        var savedFaction = faction.GetValue(null);
+        try
+        {
+            faction.SetValue(null, Blank<Faction>());
+            var ritual = new RecipeOfferFixture { Recipe = learned.Recipe, Reputation = 11 };
+            foreach (var (outer, price) in new[] { ("g", "C"), ("K", "r"), ("K", "") })
+            {
+                ritual.OuterColor = outer;
+                ritual.PriceColor = price;
+                var choice = new GetChoiceTagEvent();
+                Check(!ritual.HandleEvent(choice), "A recipe choice changed the stock event return value.");
+                string expected = chinese ? $"{{{{{outer}|[学会烹制 {{{{W|{{{{W|苹果马茨薄饼}}}}}}}}，消耗 {{{{{price}|-11}}}} 声望]}}}}{StatusMark}"
+                    : $"{{{{{outer}|[learn to cook {{{{W|{{{{W|Apple Matz}}}}}}}}: {{{{{price}|-11}}}} reputation]}}}}";
+                Check(choice.Tag == expected, "A recipe choice lost its name, colors or price: " + choice.Tag);
+            }
+        }
+        finally
+        {
+            faction.SetValue(null, savedFaction);
+        }
+        System.Console.WriteLine("Fixed recipes: ten stock names, eight descriptions, menu order, colored and silent lessons, and unmodified identities.");
     }
 }

@@ -9,6 +9,7 @@ from xml.etree import ElementTree as ET
 
 from native_template_catalog import source_index, value
 from quest_catalog import CLEAN
+from status_notice_catalog import MARK
 
 
 LAYOUT = Path(__file__).with_name("upstream_lookup_layout.csv")
@@ -38,6 +39,11 @@ DIMENSION_DISPLAY = {"DimensionManager Journal Observation",
                      "Extradimensional Creature Short Description", "ModExtraDimensional Description", "Dimension unset"}
 RECIPE_SCOPE = "HallelujahJeff.QudZh.Recipes"
 RECIPE_KEY = "=spice:cooking.recipeNames.$ingredientCount.!random|title="
+FIXED_RECIPE = "QudL10n.RightPanelLog.FixedRecipe"
+RECIPE_DESCRIPTION = "QudL10n.RightPanelLog.RecipeDescription"
+RECIPE_LESSON = "QudL10n.RightPanelLog.RecipeLesson"
+RECIPE_OFFER = "QudL10n.LOC-010933"
+RECIPE_FORGET = "QudL10n.QuestJournal.Journal"
 HISTORIC_SCOPE = "HallelujahJeff.QudZh.HistoricJournal"
 HISTORIC_ORDINAL = "QudL10n.RightPanelLog.HistoricSultanName"
 HISTORIC_NOTICE_SCOPES = {"QudL10n.LOC-011417", "QudL10n.LOC-011418"}
@@ -201,6 +207,22 @@ def historic_entries(inputs):
     return nodes
 
 
+def fixed_recipe_entries(inputs):
+    groups = {FIXED_RECIPE: 10, RECIPE_DESCRIPTION: 8}
+    fixed = {key for key in inputs if key[0] in groups}
+    if any(sum(context == scope for context, _ in fixed) != count for scope, count in groups.items()):
+        raise ValueError("The fixed recipe titles and descriptions do not match the reviewed resource counts.")
+    frames = {
+        (RECIPE_FORGET, "ForgetRecipe"),
+        (RECIPE_OFFER, "{{=lowlight=|[learn to cook {{W|=recipeName=}}: {{=numeric=|=cost=}} reputation]}}"),
+        (RECIPE_LESSON, "Learned"),
+        (RECIPE_LESSON, "Shared"),
+    }
+    return [ET.Element("string", Context=scope, ID=key,
+                       Value=CLEAN.sub("", value(inputs[scope, key])) + (MARK if (scope, key) in frames else ""),
+                       QudL10nScoped="true") for scope, key in sorted(fixed | frames)]
+
+
 def add(catalog, merged, release, audit):
     coverage = json.loads((release / "current-coverage.json").read_text(encoding="utf-8-sig"))
     receipt = json.loads((release / "verification.json").read_text(encoding="utf-8-sig"))
@@ -253,7 +275,7 @@ def add(catalog, merged, release, audit):
     for key, node in marriage:
         if key not in existing and key not in selected:
             ET.SubElement(root, "string", dict(node.attrib, Value=adapt(key[0], value(node)), QudL10nScoped="true"))
-    for node in dimension_entries(inputs) + historic_entries(inputs):
+    for node in dimension_entries(inputs) + historic_entries(inputs) + fixed_recipe_entries(inputs):
         key = node.get("Context"), node.get("ID")
         if key not in existing and key not in selected:
             root.append(node)

@@ -163,6 +163,7 @@ internal static partial class QuestPreviewProbe
             ActivateTerminal(observation, header + observation.Text);
             Check(placeOutput[1].Channel == "journal", "Terminal reveal order changed for a regular journal note.");
             VerifyJournalNoteDisplays(chinese, workshop, game);
+            VerifyFixedRecipePresentation(chinese, game);
             System.Console.WriteLine("Locations verified: original name and RNG, " + terrainCount
                 + " terrain styles, " + settlements + " settlement frames, " + ruins
                 + " composite ruins branches, 3 HUD routes, " + revealCount + " map notices and both terminal branches.");

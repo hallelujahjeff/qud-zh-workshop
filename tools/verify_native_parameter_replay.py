@@ -2,6 +2,7 @@
 import argparse
 import csv
 import ctypes
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -17,6 +18,7 @@ from ability_lifecycle_catalog import SCOPE as ABILITY_SCOPE, TUTORIAL_APPENDIX
 from chronicle_spice_catalog import SCOPE as ANNAL_SCOPE, STORY_SITES
 from upstream_lookup_catalog import (
     DIMENSION_IDENTITIES, DIMENSION_SCOPE, GLASS_SCOPE, HISTORIC_EXAMPLES, MOVE_CONTEXTS, RECIPE_SCOPE, TEMPLATE,
+    RECIPE_FORGET, RECIPE_LESSON, RECIPE_OFFER,
     replay_expected,
 )
 from map_secret_catalog import COMPOSED_IDS, EXISTING_FIXED, audited_labels
@@ -123,6 +125,11 @@ def probe_source(review):
                 return Strings._S((string)item["context"], (string)item["id"]);
             case "stock-tutorial-key":
                 return StockTutorialKeyDisplay(item, input);
+            case "stock-recipe-frame":
+                var recipeFrame = Strings._T((string)item["context"], (string)item["id"]);
+                foreach (var part in input.Properties())
+                    recipeFrame.SetArgument(part.Name, (string)part.Value);
+                return recipeFrame.ToString();
             case "seeded-text":''')
 
 
@@ -144,6 +151,30 @@ def run_child(game, exe, cases, statistics, catalog):
                       })
 
 
+def recipe_examples(release, fields):
+    keys = {(RECIPE_FORGET, "ForgetRecipe"), (RECIPE_LESSON, "Learned"), (RECIPE_LESSON, "Shared")}
+    if not keys & fields.keys():
+        return []
+    receipt = json.loads((release / "verification.json").read_text(encoding="utf-8-sig"))
+    source = (release / "round2-render-cases.xml").read_bytes()
+    if hashlib.sha256(source).hexdigest() != receipt["round2_render_fixture_sha256"]:
+        raise ValueError("The archived recipe fixtures do not match the release verification.")
+    cases = []
+    for case in ET.fromstring(source).iter("case"):
+        key = case.get("context"), case.get("id")
+        if key not in keys:
+            continue
+        args = list(case.iter("arg"))
+        if key not in fields or any(arg.get("kind") != "string" for arg in args):
+            raise ValueError(f"Unexpected archived recipe fixture: {key}")
+        cases.append({"name": f"Archived recipe frame {len(cases)}", "context": key[0], "id": key[1],
+                      "reader": "stock-recipe-frame", "arguments": {arg.get("name"): arg.text for arg in args},
+                      "expected": case.get("expected"), "suffix": STATUS_MARK})
+    if {(case["context"], case["id"]) for case in cases} != keys:
+        raise ValueError("The verified archive is missing a recipe frame example.")
+    return cases
+
+
 def verify(game, merged, review, audit, out):
     build, _ = stock_tools(game)
     payload = ROOT / "dist/QudZhHarmonyPreview"
@@ -157,11 +188,14 @@ def verify(game, merged, review, audit, out):
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
                 and case["context"] not in runtime_only]
     for index, case in enumerate(fixtures):
-        if case["context"] in MARKOV_READING | {SPOT, TWO_HEADED, MEAL, CHAVVAH, MAP_SHARE}:
+        if case["context"] in MARKOV_READING | {SPOT, TWO_HEADED, MEAL, CHAVVAH, MAP_SHARE, RECIPE_OFFER}:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if case["context"] == SPOT and case["arguments"]["action"] == "explore":
             case["arguments"] = dict(case["arguments"], action="?")
             case["expected"] = case["expected"].removesuffix("移动。") + "探索。"
+    manifest = json.loads((merged / "merge-manifest.json").read_text(encoding="utf-8-sig"))
+    release = Path(manifest["reference_release"])
+    fixtures.extend(recipe_examples(release, fields))
     tested = {(case["context"], case["id"]) for case in fixtures}
     if any(context.startswith(DIMENSION_SCOPE) for context, _ in fields):
         identities = [case for case in archive_cases
@@ -184,8 +218,7 @@ def verify(game, merged, review, audit, out):
                     for index, (context, id_) in enumerate(sorted(remaining)))
     existing_cases = []
     if any(id_ in COMPOSED_IDS for _, id_ in fields):
-        manifest = json.loads((merged / "merge-manifest.json").read_text(encoding="utf-8-sig"))
-        labels = audited_labels(Path(manifest["reference_release"]), audit, source_index(merged))
+        labels = audited_labels(release, audit, source_index(merged))
         for location in sorted(EXISTING_FIXED):
             context, id_, expected = labels[location]
             if (context, id_) in fields:
