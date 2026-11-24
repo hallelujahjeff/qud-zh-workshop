@@ -22,6 +22,7 @@ using XRL.World.Conversations;
 using XRL.World.Parts;
 using XRL.World.Parts.Mutation;
 using XRL.World.Text;
+using XRL.World.Text.Delegates;
 
 internal static partial class QuestPreviewProbe
 {
@@ -54,7 +55,6 @@ internal static partial class QuestPreviewProbe
         typeof(DataManager).GetField("_XMLCacheInitialized", PrivateStatic).SetValue(null, true);
         Check((roots.TryGetValue("strings", out var selected) && selected.Count == 1) == (language == "zh"),
             "Chinese-only XML discovery did not match the active language.");
-        StringsLoader.LoadStrings();
         Markup.Enabled = false;
         TextConstants.LoadTextConstants();
         typeof(TextConstants).GetField("_Glyphs", PrivateStatic).SetValue(null, new StringMap<TextConstants.GlyphData>
@@ -609,6 +609,95 @@ internal static partial class QuestPreviewProbe
         }
     }
 
+    private static void VerifyNativeParameters(bool chinese, string catalog)
+    {
+        var patch = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.ScopedStringLoadPatch");
+        if (patch == null)
+            return;
+        var rows = XElement.Load(catalog).Elements("string").ToArray();
+        var scoped = rows.Where(row => (string)row.Attribute("QudL10nScoped") == "true").ToArray();
+        var possibleGlobal = new HashSet<string>(rows.Except(scoped).Select(row => (string)row.Attribute("ID"))
+            .Concat(scoped.Where(row => (string)row.Attribute("QudNativeContextless") == "true")
+                .Select(row => (string)row.Attribute("ID"))));
+        var contextMaps = (StringMap<StringMap<string>>)typeof(StringsLoader).GetField("CStrings", PrivateStatic).GetValue(null);
+        var globals = (StringMap<string>)typeof(StringsLoader).GetField("Strings", PrivateStatic).GetValue(null);
+        foreach (var row in scoped)
+        {
+            string context = (string)row.Attribute("Context") ?? "";
+            string id = (string)row.Attribute("ID");
+            string text = (string)row.Attribute("Value");
+            if (context.Length == 0)
+                Check(globals.TryGetValue(id, out string found) == chinese && (!chinese || found == text),
+                    "Unexpected contextless template: " + id);
+            else
+            {
+                Check((contextMaps.TryGetValue(context, out var map) && map.TryGetValue(id, out string found) && found == text) == chinese,
+                    "Native template was not isolated by context or language: " + context);
+                Check(possibleGlobal.Contains(id) || !globals.ContainsKey(id), "Scoped template leaked to global lookup: " + context);
+            }
+        }
+
+        const string conversion = "InventoryItemConvertor VerbedAnObject";
+        const string single = "=subject.Does#verb= =object.a.name= =preposition= =something.a.name=.";
+        const string list = "=subject.Does#verb= =object.a.name= =preposition= =all.andList=.";
+        var producer = AccessTools.Method(typeof(InventoryItemConvertor), "ProcessItem");
+        var code = PatchProcessor.GetOriginalInstructions(producer);
+        Check(code.Count(instruction => instruction.LoadsConstant(single) || instruction.LoadsConstant(list)) == 2,
+            "The original conversion branches no longer use their reviewed template keys.");
+        var oldCore = XRLCore.Core;
+        var oldGenders = Gender.Genders;
+        var oldPronouns = PronounSet.DefaultPlayer;
+        GameObject Fixture(string name)
+        {
+            var obj = new GameObject { Render = new Render { DisplayName = name } };
+            GC.SuppressFinalize(obj);
+            var blueprint = new GameObjectBlueprint { Name = "Native template fixture" };
+            AccessTools.Field(typeof(GameObjectBlueprint), "_Proper").SetValue(blueprint, false);
+            obj.SetBlueprint(blueprint);
+            return obj;
+        }
+        var player = Fixture("工匠");
+        var ore = Fixture("{{r|矿石}}");
+        var powder = Fixture("{{y|矿粉}}");
+        var dross = Fixture("{{K|矿渣}}");
+        var core = Blank<XRLCore>();
+        core.Game = Blank<XRLGame>();
+        core.Game.Player = new GamePlayer { _Body = player };
+        XRLCore.Core = core;
+        Gender.Genders = new StringMap<Gender> { ["neuter"] = new Gender("neuter") };
+        PronounSet.DefaultPlayer = new PronounSet(_Subjective: "you", _Reflexive: "yourself", _Plural: false);
+        try
+        {
+            ReplaceBuilder Conversion(string context, string id, string preposition, string verb, string result, object products)
+                => Strings._T(context, id).SetSubject(player).SetObject(ore).SetArgument("preposition", preposition)
+                    .SetArgument(result, products).SetArgument("verb", verb);
+            string first = Conversion(conversion, single, "into", "grind", "something", powder).ToString();
+            string multiple = Conversion(conversion + " WithList", list, "into", "grind", "all",
+                new List<GameObject> { powder, dross }).ToString();
+            string custom = Conversion(conversion, single, "并编入", "复合", "something", powder).ToString();
+            string thirdPerson = Conversion(conversion, single, "into", "grind", "something", powder)
+                .ForceThirdPerson().ToString();
+            if (chinese)
+                Check(first == "你把{{r|矿石}}磨成了{{y|矿粉}}。" && multiple == "你把{{r|矿石}}磨成了{{y|矿粉}}与{{K|矿渣}}。"
+                    && custom == "你把{{r|矿石}}按「复合 并编入」加工成了{{y|矿粉}}。" && thirdPerson.StartsWith("工匠把"),
+                    "Wrong single, multiple, custom or third-person Chinese conversion: " + string.Join(" / ", first, multiple, custom, thirdPerson));
+            else
+                Check(first.StartsWith("You grind ") && first.Contains(" into ") && multiple.Contains(" and ")
+                    && custom.Contains("并编入") && thirdPerson.Contains("grinds"), "English conversion failed its native fallback: "
+                    + string.Join(" / ", first, multiple, custom, thirdPerson));
+            PronounSet.DefaultPlayer = new PronounSet(_Subjective: "you", _Reflexive: "yourselves", _Plural: true);
+            Check("=subject.name=".StartReplace().SetSubject(player).ToString() == (chinese ? "你们" : "you"),
+                "Native player-name plural or fallback is incorrect.");
+        }
+        finally
+        {
+            PronounSet.DefaultPlayer = oldPronouns;
+            Gender.Genders = oldGenders;
+            XRLCore.Core = oldCore;
+        }
+        System.Console.WriteLine($"Native parameters: {scoped.Length} scoped resources, conversion and language filtering.");
+    }
+
     private static int Main(string[] args)
     {
         string language = args[0];
@@ -616,6 +705,13 @@ internal static partial class QuestPreviewProbe
         Initialize(language, args[1]);
         var harmony = new Harmony("hallelujahjeff.qud.zh.quest.test");
         harmony.PatchAll(Assembly.GetExecutingAssembly());
+        if (AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.ScopedStringLoadPatch") != null)
+        {
+            ModManager.ActiveModules.AddRange(Assembly.GetExecutingAssembly().GetModules());
+            VariableReplacers.Reset();
+            StringsLoader.LoadStrings();
+            VerifyNativeParameters(chinese, args[1]);
+        }
         VerifyFixedNotices(chinese, args[2]);
         VerifyMissileNotices(chinese, args[1], args[6]);
         bool terminalVerified = VerifyPlaces(harmony, chinese, args[1], args[4]);

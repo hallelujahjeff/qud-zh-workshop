@@ -434,7 +434,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return NarrativeDisplayPatch.Direction(source, moving: false);
         }
 
-        private static string Conversion(string verb, string preposition)
+        internal static string Conversion(string verb, string preposition)
         {
             if (!string.IsNullOrEmpty(preposition) && preposition is not ("into" or "成" or "变成"))
                 return null;

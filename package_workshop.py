@@ -22,6 +22,7 @@ from effect_template_catalog import OVERLAY as EFFECT_XML, generate as effect_te
 from ability_template_catalog import OVERLAY as ABILITY_XML, generate as ability_template_catalog
 from ability_lifecycle_catalog import generate as ability_lifecycle_catalog
 from narrative_catalog import generate as narrative_catalog
+from native_template_catalog import generate as native_template_catalog
 
 
 ROOT = Path(__file__).resolve().parent
@@ -91,6 +92,8 @@ def main():
                         help="Include fixed and numeric notices from the workspace typed-calls JSONL.")
     parser.add_argument("--native-review", type=Path,
                         help="Include audited place names, mutation and character creation text from NativeTemplateReview.")
+    parser.add_argument("--merged-resources", type=Path, default=ROOT.parent / "outputs/qud-zh-merged-2.0.212.32",
+                        help="Verified merged resource directory used for native parameter templates.")
     args = parser.parse_args()
     check_sources()
     if args.native_review and not args.fixed_audit:
@@ -161,6 +164,10 @@ def main():
         catalog, warning_rules, warnings, self_targets = ability_lifecycle_catalog(args.quest_release, args.native_review, catalog)
         source = b"\n".join((source, (MOD / "AbilityLifecyclePatch.cs").read_bytes(), warning_rules))
         print(f"Ability warnings: {warnings} fixed display sites and {self_targets} self-target prompts.")
+        catalog, native_sites, native_templates = native_template_catalog(
+            args.merged_resources, args.quest_release, args.fixed_audit, catalog)
+        source = b"\n".join((source, (MOD / "NativeTemplatePatch.cs").read_bytes()))
+        print(f"Native parameter templates: {native_templates} resources across {native_sites} display sites.")
     manifest = json.loads((MOD / "manifest.json").read_text(encoding="utf-8"))
     manifest.pop("PreviewImage")
     # ModInfo strips punctuation other than underscores from the manifest ID before resolving dependencies.
@@ -172,7 +179,7 @@ def main():
         coverage += "、固定与数值提示、射击中断及命中、地点及日志"
     if native_payload:
         coverage += "、变异说明及选择、角色创建、能力与状态"
-    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.22.0",
+    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.23.0",
                     Title="卡德洞窟简体中文 Harmony 预览",
                     Description=f"2.0.212.32 本地测试。汉化{coverage}，需要启用脚本模组及提供 zh 的语言包。")
     package("QudZhHarmonyPreview", {
