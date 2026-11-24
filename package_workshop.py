@@ -12,6 +12,7 @@ from xml.etree import ElementTree as ET
 from quest_catalog import create_catalog
 from fixed_notices import generate as fixed_catalog
 from numeric_notices import generate as numeric_catalog
+from conversation_catalog import add_conversations
 
 
 ROOT = Path(__file__).resolve().parent
@@ -85,6 +86,10 @@ def main():
 
     catalog, count = create_catalog(args.quest_release)
     source = (MOD / "QuestDisplayPatch.cs").read_bytes()
+    catalog, dialogue_count = add_conversations(args.quest_release, catalog)
+    if dialogue_count:
+        source = b"\n".join((source, (MOD / "ConversationDisplayPatch.cs").read_bytes()))
+        print(f"Selected {dialogue_count} stock conversation translations.")
     fixed_count = 0
     if args.fixed_audit:
         generated, catalog, fixed_count = fixed_catalog(args.quest_release, args.fixed_audit, catalog)
@@ -99,9 +104,11 @@ def main():
     manifest.pop("PreviewImage")
     manifest["LoadAfter"] = ["sebastianwei_qud-cn"]
     coverage = "任务日志、完成及经验提示"
+    if dialogue_count:
+        coverage += "、剧情对话"
     if fixed_count:
         coverage += "、固定与数值提示、射击中断"
-    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.6.0",
+    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.7.0",
                     Title="卡德洞窟简体中文 Harmony 预览",
                     Description=f"2.0.212.32 本地测试。汉化{coverage}，需要启用脚本模组及提供 zh 的语言包。")
     package("QudZhHarmonyPreview", {

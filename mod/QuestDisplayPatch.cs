@@ -23,7 +23,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         internal static bool IsChinese => LanguageLoader.ActiveLanguage == "zh";
 
-        private static string Part(string value) => value.Length.ToString(CultureInfo.InvariantCulture) + ":" + value;
+        internal static string Part(string value) => value.Length.ToString(CultureInfo.InvariantCulture) + ":" + value;
 
         private static bool TryText(string key, out string value)
         {

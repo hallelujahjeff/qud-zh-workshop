@@ -19,9 +19,9 @@ python package_workshop.py
 
 已用原版 DLL 与本地 Unity Mono 验证了目标指令匹配、中文 XML 加载、英文原句和缺键回退。此样本仍待在游戏中启用并触发弹窗。
 
-## Harmony 任务日志预览
+## Harmony 本地预览
 
-将已经通过中文自动核验的 DLL 归档目录传给打包工具。生成的任务 XML 和 ZIP 位于本地 `dist`，其中的译文来自所选归档。
+将已经通过中文自动核验的 DLL 归档目录传给打包工具。中文 XML 和 ZIP 位于本地 `dist`，任务及对话译文来自所选归档。
 
 ```powershell
 python package_workshop.py --quest-release "<已验证的 DLL 发布归档目录>"
@@ -29,6 +29,8 @@ python tests/verify_quest_preview.py --game "<游戏工作区>"
 ```
 
 把 `dist/QudZhHarmonyPreview` 放入使用原版 DLL 的隔离环境并启用。用乔帕的新档接下水藤任务，检查标题、步骤名和说明。该预览还覆盖任务接取、失败、完成、步骤完成和 XP 提示。
+
+完成红岩调查后找梅赫梅特，核对交谈正文和动作提示。贝拉与族群迁移相关的对话可用来确认姓名、称呼和单复数。自动探针用原版对话加载器核对了归档中的 121 个字段，完整新档仍需实测。
 
 在上述打包命令加 `--fixed-audit "<右侧日志审计目录>/typed-calls.jsonl"` 可同时加入固定提示、射击中断和数值提示。游戏内使用同一个 C# 文件和同一份中文 XML。验证脚本会在 `local` 输出中英文调用点核验 CSV。
 

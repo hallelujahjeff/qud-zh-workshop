@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.Serialization;
+using System.Xml.Linq;
 using ConsoleLib.Console;
 using HarmonyLib;
 using XRL;
@@ -17,6 +18,7 @@ using XRL.UI;
 using XRL.World;
 using XRL.World.Effects;
 using XRL.World.Capabilities;
+using XRL.World.Conversations;
 using XRL.World.Parts;
 using XRL.World.Parts.Mutation;
 using XRL.World.Text;
@@ -470,6 +472,140 @@ internal static class QuestPreviewProbe
         }
     }
 
+    private sealed class ConversationLogHandler : UnityEngine.ILogHandler
+    {
+        public void LogFormat(UnityEngine.LogType level, UnityEngine.Object context, string format, params object[] args)
+        {
+            if (level == UnityEngine.LogType.Error || level == UnityEngine.LogType.Exception)
+                throw new InvalidOperationException(string.Format(format, args));
+        }
+
+        public void LogException(Exception exception, UnityEngine.Object context) => throw exception;
+    }
+
+    private static void VerifyConversations(bool chinese, string catalogPath, string gameData)
+    {
+        const string scope = "HallelujahJeff.QudZh.Conversation";
+        var expected = XElement.Load(catalogPath).Elements("string")
+            .Where(row => (string)row.Attribute("Context") == scope)
+            .ToDictionary(row => (string)row.Attribute("ID"), row => (string)row.Attribute("Value"));
+        if (expected.Count == 0)
+            return;
+        UnityEngine.Debug.unityLogger.logHandler = new ConversationLogHandler();
+        var finalize = typeof(ConversationXMLBlueprint).GetMethod("FinalizeConversationTree", PrivateStatic);
+        var loadText = typeof(ConversationXMLBlueprint).GetMethod("LoadTextFromTranslation", PrivateStatic);
+        Check(Harmony.GetPatchInfo(loadText)?.Prefixes.Count > 0, "Missing conversation translation hook.");
+        var field = typeof(Conversation).GetField("_Blueprints", PrivateStatic | BindingFlags.Public);
+        var blueprints = new Dictionary<string, ConversationXMLBlueprint>();
+        field.SetValue(null, blueprints);
+        XRLCore.DataPath = gameData;
+        using var context = new BuildContext();
+        var read = typeof(ConversationLoader).GetMethod("ReadConversation", PrivateStatic);
+        foreach (string filename in new[] { "Conversations.xml", "HiddenConversations.xml" })
+        {
+            string key = "qud-zh-stock-" + filename.ToLowerInvariant();
+            DataManager.contents[key] = File.ReadAllText(Path.Combine(gameData, filename));
+            context.File = new DataFile { Path = key };
+            read.Invoke(null, new object[] { context.File, context });
+        }
+
+        var lines = new List<(ConversationXMLBlueprint Node, string Path, string Source)>();
+        void Capture(ConversationXMLBlueprint node)
+        {
+            if (!string.IsNullOrWhiteSpace(node.Text))
+                lines.Add((node, context.AssemblePathID(), node.Text));
+            if (node.Children == null)
+                return;
+            foreach (var child in node.Children)
+            {
+                context.Push(child);
+                Capture(child);
+                context.Pop();
+            }
+        }
+
+        foreach (var root in blueprints.Values)
+        {
+            context.Push(root);
+            Capture(root);
+            finalize.Invoke(null, new object[] { root, context });
+            context.Pop();
+        }
+
+        var matches = new HashSet<string>();
+        foreach (var line in lines)
+        {
+            string path = "Conversation " + line.Path;
+            string key = scope + ":" + path.Length + ":" + path + line.Source;
+            string text = line.Source;
+            if (expected.TryGetValue(key, out string translation))
+            {
+                matches.Add(key);
+                if (chinese)
+                    text = context.Text.Clear().Append(translation).Unindent().ToString();
+            }
+            Check(line.Node.Text == text, "Stock conversation text differs in " + line.Path);
+        }
+        Check(matches.SetEquals(expected.Keys) && lines.Count > matches.Count, "Conversation catalog has unmatched stock paths.");
+
+        const string reviewed = "Mehmet.BackFromRedrock.Text";
+        var sample = lines.First(line => line.Path == reviewed);
+        var unrelated = new ConversationXMLBlueprint { ID = "UnrelatedFixture", Text = sample.Source };
+        context.Push(unrelated);
+        finalize.Invoke(null, new object[] { unrelated, context });
+        context.Pop();
+        Check(unrelated.Text == sample.Source, "An unrelated dialogue path picked up the reviewed text.");
+        if (chinese)
+        {
+            int names = 0;
+            foreach (var line in lines.Where(line => line.Node.Text != line.Source && line.Source.Contains("=name=")))
+            {
+                string rendered = line.Node.Text.StartReplace().SetArgument("name", "旅人").ToString();
+                Check(rendered.Contains("旅人") && !rendered.Contains("=name="), "Dialogue name did not bind at " + line.Path);
+                names++;
+            }
+            Check(names == 5, "The stock dialogue name fixtures did not all render.");
+            string pluralText = lines.First(line => line.Path == "Lulihart.Very Well.Text").Node.Text;
+            VerifyDialoguePronouns(pluralText);
+        }
+        System.Console.WriteLine("Stock dialogue verified: " + matches.Count + " reviewed fields and "
+            + (lines.Count - matches.Count) + " fallback fields across " + blueprints.Count + " dialogue trees.");
+    }
+
+    private static void VerifyDialoguePronouns(string template)
+    {
+        var oldCore = XRLCore.Core;
+        var oldPronouns = PronounSet.PronounSets;
+        bool oldSecondPerson = Grammar.AllowSecondPerson;
+        var player = (GameObject)FormatterServices.GetUninitializedObject(typeof(GameObject));
+        GC.SuppressFinalize(player);
+        var core = (XRLCore)FormatterServices.GetUninitializedObject(typeof(XRLCore));
+        core.Game = (XRLGame)FormatterServices.GetUninitializedObject(typeof(XRLGame));
+        core.Game.Player = new GamePlayer { _Body = player };
+        XRLCore.Core = core;
+        Grammar.AllowSecondPerson = false;
+        try
+        {
+            PronounSet.PronounSets = new Dictionary<string, PronounSet>();
+            foreach (bool plural in new[] { false, true })
+            {
+                var pronouns = new PronounSet(_Plural: plural, _FormalAddressTerm: "旅人");
+                PronounSet.PronounSets[pronouns.Name] = pronouns;
+                player.SetPronounSet(pronouns);
+                string rendered = template.StartReplace().ToString();
+                string person = plural ? "你们" : "你";
+                Check(rendered.StartsWith("愿" + person + "蒙福，旅人。") && !rendered.Contains("=ifplayerplural")
+                    && !rendered.Contains("=player.formalAddressTerm="), "Wrong stock dialogue pronoun output: " + rendered);
+            }
+        }
+        finally
+        {
+            Grammar.AllowSecondPerson = oldSecondPerson;
+            PronounSet.PronounSets = oldPronouns;
+            XRLCore.Core = oldCore;
+        }
+    }
+
     private static int Main(string[] args)
     {
         string language = args[0];
@@ -479,6 +615,7 @@ internal static class QuestPreviewProbe
         harmony.PatchAll(Assembly.GetExecutingAssembly());
         VerifyFixedNotices(chinese, args[2]);
         VerifyNumericNotices(chinese, args[3]);
+        VerifyConversations(chinese, args[1], args[4]);
 
         var display = typeof(Quest).GetProperty(nameof(Quest.DisplayName)).GetGetMethod();
         string Title(Quest quest) => (string)display.Invoke(quest, null);
