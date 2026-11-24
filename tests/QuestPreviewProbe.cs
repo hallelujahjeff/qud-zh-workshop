@@ -8,6 +8,7 @@ using System.Runtime.Serialization;
 using ConsoleLib.Console;
 using HarmonyLib;
 using XRL;
+using XRL.Blueprints;
 using XRL.Collections;
 using XRL.Core;
 using XRL.Language;
@@ -316,6 +317,159 @@ internal static class QuestPreviewProbe
         }
     }
 
+    private static void VerifyNumericNotices(bool chinese, string auditPath)
+    {
+        const string scope = "HallelujahJeff.QudZh.Number";
+        var patch = Assembly.GetExecutingAssembly().GetType("HallelujahJeff.QudZhWorkshopProbe.NumericNoticePatch");
+        if (patch == null)
+            return;
+        var rules = (System.Collections.IEnumerable)patch.GetProperty("VerifiedRules", PrivateStatic).GetValue(null);
+        var rejected = (Dictionary<string, string>)patch.GetField("Rejected", PrivateStatic).GetValue(null);
+        var checkedSites = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        var codeByMethod = new Dictionary<int, List<CodeInstruction>>();
+        int totalVariants = 0;
+        bool missingChecked = false;
+        foreach (var rule in rules)
+        {
+            var type = rule.GetType();
+            object Field(string key) => type.GetField(key, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(rule);
+            int token = (int)Field("CallerToken");
+            string site = (string)Field("Site");
+            bool packed = (bool)Field("Packed");
+            var formatted = (Type[])Field("Formatted");
+            var adapter = (MethodInfo)patch.GetMethod("Adapter", PrivateStatic).Invoke(null, new[] { rule });
+            if (!codeByMethod.TryGetValue(token, out var code))
+            {
+                var method = typeof(GameObject).Module.ResolveMethod(token);
+                Check(Harmony.GetPatchInfo(method)?.Transpilers.Count > 0, "Missing numeric Harmony patch: " + method);
+                codeByMethod[token] = code = PatchProcessor.GetCurrentInstructions(method);
+            }
+            Check(code.Where((instruction, i) => instruction.opcode == OpCodes.Ldstr && Equals(instruction.operand, site)
+                && i + 1 < code.Count && code[i + 1].Calls(adapter)).Count() == 1,
+                "Wrong numeric notice injection count: " + site);
+
+            foreach (var variant in (System.Collections.IEnumerable)Field("Variants"))
+            {
+                var variantType = variant.GetType();
+                object VariantField(string key) => variantType.GetField(key, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(variant);
+                var pattern = (string[])VariantField("Parts");
+                var names = (string[])VariantField("Names");
+                string key = (string)VariantField("Key");
+                string template = null;
+                if (chinese)
+                    Check(Strings.TryGetString(scope, key, out template) && !string.IsNullOrEmpty(template),
+                        "Missing numeric notice resource: " + key);
+                foreach (long number in new long[] { -3, 0, 1, 29 })
+                {
+                    var parts = (string[])pattern.Clone();
+                    int slot = 0;
+                    for (int i = 0; i < parts.Length; i++)
+                        if (names[i] != null)
+                        {
+                            long value = formatted[slot] == typeof(long) ? 4_000_000_000L + number : number + slot * 7;
+                            parts[i] = value.ToString();
+                            slot++;
+                        }
+                    string expected = string.Concat(parts);
+                    object[] args = packed ? new object[] { parts, site } : parts.Cast<object>().Concat(new[] { site }).ToArray();
+                    if (chinese)
+                    {
+                        string localized = template;
+                        for (int i = 0; i < parts.Length; i++)
+                            if (names[i] != null)
+                                localized = localized.Replace("=" + names[i] + "=", parts[i]);
+                        if (!missingChecked && formatted.Length > 0)
+                        {
+                            var lookup = typeof(StringsLoader).GetMethod("ContextStrings", PrivateStatic);
+                            var context = (StringMap<string>)lookup.Invoke(null, new object[] { scope });
+                            var fallback = (StringMap<string>)lookup.Invoke(null, new object[] { null });
+                            Check(context.Remove(key) && fallback.Remove(key), "Could not remove numeric fixture key: " + key);
+                            try
+                            {
+                                Check((string)adapter.Invoke(null, args) == expected, "Missing numeric key changed output: " + key);
+                            }
+                            finally
+                            {
+                                context.Add(key, template);
+                                fallback.Add(key, template);
+                            }
+                            missingChecked = true;
+                        }
+                        expected = localized;
+                    }
+                    Check((string)adapter.Invoke(null, args) == expected, "Wrong numeric notice output: " + key);
+                }
+                totalVariants++;
+            }
+            checkedSites.Add(site, "verified");
+        }
+
+        var blueprint = patch.GetMethod("Concat3", PrivateStatic);
+        const string prefix = "Error creating player body. Unknown blueprint \"";
+        Check((string)blueprint.Invoke(null, new object[] { prefix, "OtherFixture", "\"", "PANEL-06003EA6-00BF" })
+            == prefix + "OtherFixture\"", "Numeric adapter consumed an unaudited blueprint.");
+        VerifyNumericPopupEndToEnd(chinese);
+        int accepted = checkedSites.Count;
+        foreach (var entry in rejected)
+            checkedSites.Add(entry.Key, entry.Value);
+        File.WriteAllLines(auditPath, new[] { "site,status" }.Concat(checkedSites.Select(row => row.Key + "," + row.Value)));
+        Check(accepted == 30 && rejected.Count == 1 && rejected.ContainsKey("PANEL-0600D487-0051"),
+            "Review unsupported numeric notices in " + auditPath + ".");
+        Check(!chinese || missingChecked, "No numeric missing resource fallback was exercised.");
+        System.Console.WriteLine("Numeric notices verified: " + accepted + " sites, " + totalVariants
+            + " variants in " + codeByMethod.Count + " methods; deferred " + rejected.Count + ".");
+    }
+
+    private static void VerifyNumericPopupEndToEnd(bool chinese)
+    {
+        var oldCore = XRLCore.Core;
+        var player = (GameObject)FormatterServices.GetUninitializedObject(typeof(GameObject));
+        var npc = (GameObject)FormatterServices.GetUninitializedObject(typeof(GameObject));
+        GC.SuppressFinalize(player);
+        GC.SuppressFinalize(npc);
+        var blueprint = new StatisticBlueprint { Minimum = 0, Maximum = int.MaxValue };
+        var points = new Statistic(blueprint) { Name = "SP" };
+        var npcPoints = new Statistic(blueprint) { Name = "SP" };
+        var mutations = new Statistic(blueprint) { Name = "MP" };
+        player.Statistics = new Dictionary<string, Statistic> { ["SP"] = points, ["MP"] = mutations };
+        npc.Statistics = new Dictionary<string, Statistic> { ["SP"] = npcPoints };
+        var core = (XRLCore)FormatterServices.GetUninitializedObject(typeof(XRLCore));
+        core.Game = (XRLGame)FormatterServices.GetUninitializedObject(typeof(XRLGame));
+        core.Game.Player = new GamePlayer { _Body = player };
+        XRLCore.Core = core;
+        try
+        {
+            foreach (int amount in new[] { 1, 7 })
+            {
+                lastPopup = null;
+                player.GainSP(amount);
+                string expected = chinese ? "你获得了{{C|" + amount + "}}点技能点！" : "You gain {{C|" + amount + "}} skill points!";
+                Check(lastPopup == expected, "Numeric notice did not reach its original popup: " + lastPopup);
+            }
+            lastPopup = null;
+            player.GainSP(3, false);
+            npc.GainSP(2);
+            Check(lastPopup == null && points.BaseValue == 11 && npcPoints.BaseValue == 2,
+                "Numeric notice changed the original skill point update or visibility.");
+
+            stepOutput.Clear();
+            foreach (int amount in new[] { 1, 7 })
+            {
+                var food = new MPOnEat { Value = amount.ToString() };
+                Check(food.FireEvent(new Event("OnEat").SetParameter("Eater", player)), "Original eating event result changed.");
+                string expected = chinese ? "你获得了 " + amount + " 点变异点！"
+                    : "You gain " + amount + (amount == 1 ? " mutation point!" : " mutation points!");
+                Check(stepOutput.LastOrDefault() == ("log", expected, true), "Wrong mutation point message.");
+            }
+            Check(stepOutput.Count == 2 && mutations.BaseValue == 8, "Mutation output changed its count or accumulation.");
+            stepOutput.Clear();
+        }
+        finally
+        {
+            XRLCore.Core = oldCore;
+        }
+    }
+
     private static int Main(string[] args)
     {
         string language = args[0];
@@ -324,6 +478,7 @@ internal static class QuestPreviewProbe
         var harmony = new Harmony("hallelujahjeff.qud.zh.quest.test");
         harmony.PatchAll(Assembly.GetExecutingAssembly());
         VerifyFixedNotices(chinese, args[2]);
+        VerifyNumericNotices(chinese, args[3]);
 
         var display = typeof(Quest).GetProperty(nameof(Quest.DisplayName)).GetGetMethod();
         string Title(Quest quest) => (string)display.Invoke(quest, null);

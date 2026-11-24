@@ -52,12 +52,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             => LanguageLoader.ActiveLanguage == "zh" && Strings.TryGetString(Scope, Scope + ":" + site, out string translated)
                 && !string.IsNullOrEmpty(translated) ? translated : original;
 
-        internal static MethodBase FindCaller(FixedNoticeRule rule)
+        internal static MethodBase FindCaller(FixedNoticeRule rule) => FindCaller(rule.CallerToken, rule.Caller);
+
+        internal static MethodBase FindCaller(int token, string caller)
         {
             MethodBase method;
             try
             {
-                method = GameModule.ResolveMethod(rule.CallerToken);
+                method = GameModule.ResolveMethod(token);
             }
             catch (ArgumentException)
             {
@@ -65,7 +67,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             }
 
             return method != null && !method.ContainsGenericParameters && method.GetMethodBody() != null
-                && method.DeclaringType?.FullName + "::" + method.Name == rule.Caller.Replace('/', '+') ? method : null;
+                && method.DeclaringType?.FullName + "::" + method.Name == caller.Replace('/', '+') ? method : null;
         }
 
         private static IEnumerable<MethodBase> TargetMethods()
@@ -155,7 +157,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return instruction.opcode.Size + operand;
         }
 
-        private static bool SimpleArgument(CodeInstruction instruction)
+        internal static bool SimpleArgument(CodeInstruction instruction)
         {
             return instruction.labels.Count == 0 && instruction.blocks.Count == 0 &&
                 (instruction.opcode == OpCodes.Ldnull || instruction.opcode == OpCodes.Ldstr || instruction.IsLdloc() ||

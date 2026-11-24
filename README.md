@@ -30,7 +30,7 @@ python tests/verify_quest_preview.py --game "<游戏工作区>"
 
 把 `dist/QudZhHarmonyPreview` 放入使用原版 DLL 的隔离环境并启用。用乔帕的新档接下水藤任务，检查标题、步骤名和说明。该预览还覆盖任务接取、失败、完成、步骤完成和 XP 提示。
 
-在上述打包命令加 `--fixed-audit "<右侧日志审计目录>/typed-calls.jsonl"` 可加入固定提示。模块脚本仍和任务补丁合成一个 C# 文件，译文也合入同一份 XML。验证脚本会在 `local` 输出中英文各一份调用点核验 CSV。
+在上述打包命令加 `--fixed-audit "<右侧日志审计目录>/typed-calls.jsonl"` 可同时加入固定提示、射击中断和数值提示。游戏内使用同一个 C# 文件和同一份中文 XML。验证脚本会在 `local` 输出中英文调用点核验 CSV。
 
 ## DLL 替换线
 

@@ -39,7 +39,8 @@ def main():
         curve = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p)
         marker = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint16, ctypes.c_uint32)
         audit = EXECUTABLE.with_name(f"harmony-fixed-{args.culture}.csv")
-        return native_run(EXECUTABLE, [args.culture, CATALOG, audit], stage=stock.parent, internal_calls={
+        numeric_audit = EXECUTABLE.with_name(f"harmony-numeric-{args.culture}.csv")
+        return native_run(EXECUTABLE, [args.culture, CATALOG, audit, numeric_audit], stage=stock.parent, internal_calls={
             "UnityEngine.AnimationCurve::Internal_Create_Injected": curve(lambda keyframes: None),
             "Unity.Profiling.LowLevel.Unsafe.ProfilerUnsafeUtility::CreateMarker_Injected":
                 marker(lambda name, category, flags: None),
