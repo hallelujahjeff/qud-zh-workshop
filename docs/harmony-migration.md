@@ -16,7 +16,7 @@
 
 ## 继续迁移
 
-固定日志首批在原版验证了 181 个点。接下来按现有发射器迁移动态日志，逐组验证旁观视角、颜色、可见性和排列顺序。
+固定日志覆盖了全部 184 个候选，并同批迁移了两个动态枪声分支。接下来按现有发射器迁移动态日志，逐组验证旁观视角、颜色、可见性和排列顺序。
 
 - [Harmony Postfix](https://harmony.pardeike.net/articles/patching-postfix.html)
 - [Harmony Transpiler](https://harmony.pardeike.net/articles/patching-transpiler.html)

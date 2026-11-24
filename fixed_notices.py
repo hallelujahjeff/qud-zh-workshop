@@ -9,6 +9,14 @@ from quest_catalog import read_catalogs
 
 
 SCOPE = "HallelujahJeff.QudZh.Fixed"
+THREAT_SCOPE = "HallelujahJeff.QudZh.Threat"
+THREAT_SITES = {"PANEL-0600B133-0A1F", "PANEL-0600CB0D-021B"}
+GUNFIRE = "QudL10n.RightPanelLog.GunfireInterrupt"
+BEAM = "QudL10n.XRL.World.Parts.Mutation.Decarbonizer.OnPaint.Because.LOC-014355"
+SHORT_DIRECTIONS = {"N": "北", "NE": "东北", "E": "东", "SE": "东南", "S": "南",
+                    "SW": "西南", "W": "西", "NW": "西北", "U": "上", "D": "下"}
+AUTOACT_ACTIONS = {"exploring": "探索", "waiting": "等待", "digging": "挖掘",
+                   "gathering": "采集", "resting": "休息", "attacking": "攻击", "moving": "移动"}
 DESTINATIONS = {
     "XRL.UI.Popup::Show",
     "XRL.Messages.MessageQueue::AddPlayerMessage",
@@ -63,8 +71,12 @@ def collect_rules(release: Path, audit: Path):
             if len(message) != 1:
                 skipped[site] = "argument"
                 continue
+            if site in THREAT_SITES:
+                skipped[site] = "threat"
+                continue
             keys = build["implemented"][site]["keys"]
-            if len(keys) != 1 or keys[0][1] != text:
+            lookup_id = text.replace("\r\n", "\n").replace("\r", "\n")
+            if len(keys) != 1 or keys[0][1] != lookup_id:
                 skipped[site] = "specialized"
                 continue
             if site in sites or (row["token"], row["il_offset"]) in calls:
@@ -82,6 +94,27 @@ def collect_rules(release: Path, audit: Path):
     return rules, skipped
 
 
+def append_threat_catalog(root, panel):
+    published = {(row.get("Context"), row.get("ID")): row.get("Value") or row.text
+                 for row in panel.iter("string")}
+
+    def add(context, key, value):
+        if not value or any(row.get("Context") == context and row.get("ID") == key for row in root):
+            raise ValueError(f"Missing or duplicate threat resource: {context}/{key}")
+        ET.SubElement(root, "string", Context=context, ID=key, Value=value)
+
+    for cause in ("Direct", "Nearby", "Seen", "Heard", "HeardDirection"):
+        add(THREAT_SCOPE, THREAT_SCOPE + ":" + cause, published[GUNFIRE, cause])
+    add(THREAT_SCOPE, THREAT_SCOPE + ":Beam", published[BEAM, "you see a decarbonizer targeting beam"])
+    interrupt = published[GUNFIRE, "Interrupt"].replace("=cause=", "=because=").replace("=action=", "=autoActDescription=")
+    add("AutoAct Interrupt Message", "You stop =autoActDescription= because =because=.", interrupt)
+    for direction, value in SHORT_DIRECTIONS.items():
+        add(f"direction.short ({direction})", direction, value)
+    for action, value in AUTOACT_ACTIONS.items():
+        add("autoActDescription (verb gerund)", action, value)
+    add("OngoingAction/autoActDescription (verb gerund)", "acting", "行动")
+
+
 def generate(release, audit, catalog):
     rules, skipped = collect_rules(release, audit)
     values = defaultdict(set)
@@ -89,6 +122,8 @@ def generate(release, audit, catalog):
         values[caller, destination, argument, text].add(value)
 
     root = ET.fromstring(catalog)
+    panel, _ = read_catalogs(release)
+    append_threat_catalog(root, panel)
     lines = ["namespace HallelujahJeff.QudZhWorkshopProbe", "{", "    internal static class FixedNoticeRules",
              "    {", "        internal static readonly FixedNoticeRule[] Entries =", "        {"]
     for caller, destination, offset, argument, name, site, text, value in rules:

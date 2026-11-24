@@ -15,6 +15,10 @@ using XRL.Messages;
 using XRL.UI;
 using XRL.World;
 using XRL.World.Effects;
+using XRL.World.Capabilities;
+using XRL.World.Parts;
+using XRL.World.Parts.Mutation;
+using XRL.World.Text;
 
 internal static class QuestPreviewProbe
 {
@@ -170,12 +174,119 @@ internal static class QuestPreviewProbe
         Check(accepted > 0, "The generated fixed notice rules did not match any original routes.");
         Check((string)translate.Invoke(null, new object[] { "missing fixture", "NO-MATCH" }) == "missing fixture",
             "Missing fixed notice key did not preserve original text.");
+        VerifyThreatNotices(chinese, checkedSites);
         foreach (var entry in rejected)
-            checkedSites.Add(entry.Key, entry.Value);
+            if (!checkedSites.ContainsKey(entry.Key))
+                checkedSites.Add(entry.Key, entry.Value);
+        int unresolved = checkedSites.Count(row => row.Value != "verified" && row.Value != "verified-threat");
         File.WriteAllLines(auditPath, new[] {"site,status"}.Concat(checkedSites.Select(row => row.Key + "," + row.Value)));
-        System.Console.WriteLine("Fixed notices verified: " + accepted + " sites in " + methods.Count + " methods; deferred "
-            + rejected.Count + " (" + string.Join(", ", rejected.Values.GroupBy(value => value)
-                .Select(group => group.Key + "=" + group.Count())) + ").");
+        System.Console.WriteLine("Fixed notices verified: " + accepted + " sites in " + methods.Count
+            + " methods; specialized threat sites: " + checkedSites.Count(row => row.Value == "verified-threat")
+            + "; deferred " + unresolved + ".");
+    }
+
+    private static string lastThreat;
+    private static (char Color, bool FromDialog, bool UsePopup, bool AlwaysVisible) lastThreatOptions;
+
+    [HarmonyPatch(typeof(ReplaceBuilder), nameof(ReplaceBuilder.EmitMessage),
+        new[] { typeof(char), typeof(bool), typeof(bool), typeof(bool), typeof(GameObject), typeof(GameObject), typeof(string) })]
+    private static class ThreatLogProbe
+    {
+        private static bool Prefix(ReplaceBuilder __instance, char Color, bool FromDialog, bool UsePopup, bool AlwaysVisible,
+            ref string __result)
+        {
+            lastThreat = __result = __instance.ToString();
+            lastThreatOptions = (Color, FromDialog, UsePopup, AlwaysVisible);
+            return false;
+        }
+    }
+
+    private static void VerifyThreatNotices(bool chinese, IDictionary<string, string> checkedSites)
+    {
+        const string module = "HallelujahJeff.QudZhWorkshopProbe.";
+        var text = Assembly.GetExecutingAssembly().GetType(module + "ThreatNoticeText");
+        var adapter = text.GetMethod("Interrupt", PrivateStatic);
+        var translateCause = text.GetMethod("DisplayCause", PrivateStatic);
+        var missile = AccessTools.Method(typeof(MissileWeapon), nameof(MissileWeapon.FireEvent), new[] { typeof(Event) });
+        var beam = AccessTools.Method(typeof(Decarbonizer), nameof(Decarbonizer.OnPaint), new[] { typeof(ScreenBuffer) });
+        string[] Routed(MethodBase method)
+        {
+            var code = PatchProcessor.GetCurrentInstructions(method);
+            return code.Skip(1).Select((instruction, i) => instruction.Calls(adapter) ? code[i].operand as string : null)
+                .Where(route => route != null).ToArray();
+        }
+        Check(Routed(missile).SequenceEqual(new[] { "Direct", "Perceived", "Nearby" }),
+            "Gunfire branches did not keep their stock order and arguments.");
+        Check(Routed(beam).SequenceEqual(new[] { "Beam" }), "The beam warning did not retain its indexed cell argument.");
+        var interrupt = AccessTools.Method(typeof(AutoAct), nameof(AutoAct.Interrupt),
+            new[] { typeof(string), typeof(Cell), typeof(GameObject), typeof(bool) });
+        Check(PatchProcessor.GetCurrentInstructions(missile).Count(instruction => instruction.Calls(interrupt)) == 1,
+            "The silent missile-path interrupt was altered.");
+        Check(PatchProcessor.GetCurrentInstructions(interrupt).Count(instruction => instruction.Calls(translateCause)) == 1,
+            "AutoAct cause binding was not injected at the shared display call.");
+
+        var classify = text.GetMethod("Classify", PrivateStatic);
+        Check((string)classify.Invoke(null, new object[] { "Perceived", "you see something shooting at the companion" }) == "Seen"
+            && (string)classify.Invoke(null, new object[] { "Perceived", "you hear something shooting at the companion to the north" }) == "Heard"
+            && classify.Invoke(null, new object[] { "Perceived", "an unrelated sound" }) == null,
+            "Perceived gunfire did not follow the stock vision or hearing branch.");
+        if (chinese)
+        {
+            var render = text.GetMethod("Render", PrivateStatic);
+            string Render(string kind, string direction = null) =>
+                (string)render.Invoke(null, new object[] { kind, "{{Y|同伴}}", direction });
+            Check(Render("Nearby") == "有东西正在朝你或{{Y|同伴}}开火"
+                && Render("Seen") == "你看见有东西在朝{{Y|同伴}}射击"
+                && Render("Heard") == "你听见有东西在朝{{Y|同伴}}射击"
+                && Render("Heard", "N") == "你听见有东西在朝北边的{{Y|同伴}}射击"
+                && Render("Heard", "U") == "你听见有东西在朝上方的{{Y|同伴}}射击"
+                && Render("Heard", ".") == "你听见有东西在朝{{Y|同伴}}射击",
+                "Gunfire names, markup or directional variants changed.");
+        }
+
+        VerifyThreatInterruptEndToEnd(adapter, translateCause, chinese);
+        foreach (string site in new[] { "PANEL-0600B133-0A1F", "PANEL-0600B133-2006",
+                                        "PANEL-0600B133-2063", "PANEL-0600CB0D-021B" })
+            checkedSites.Add(site, "verified-threat");
+    }
+
+    private static void VerifyThreatInterruptEndToEnd(MethodInfo adapter, MethodInfo translateCause, bool chinese)
+    {
+        var oldCore = XRLCore.Core;
+        var player = (GameObject)FormatterServices.GetUninitializedObject(typeof(GameObject));
+        GC.SuppressFinalize(player);
+        var core = (XRLCore)FormatterServices.GetUninitializedObject(typeof(XRLCore));
+        core.Game = (XRLGame)FormatterServices.GetUninitializedObject(typeof(XRLGame));
+        core.Game.Player = new GamePlayer { _Body = player };
+        core.Game.Turns = 37;
+        var avoid = typeof(XRLCore).GetField("PlayerAvoid");
+        avoid.SetValue(core, Activator.CreateInstance(avoid.FieldType));
+        XRLCore.Core = core;
+        try
+        {
+            foreach (var sample in new[] { ("Direct", "something is shooting at you", "有东西正在朝你开火"),
+                                           ("Beam", "you see a decarbonizer targeting beam", "你看到了脱碳器的瞄准光束") })
+            {
+                core.PlayerWalking = "?";
+                lastThreat = null;
+                adapter.Invoke(null, new object[] { sample.Item2, null, null, true, sample.Item1 });
+                string expected = chinese ? "因为" + sample.Item3 + "，你停止了探索。"
+                    : "You stop exploring because " + sample.Item2 + ".";
+                Check(lastThreat == expected && lastThreatOptions == ('r', false, false, true),
+                    "Wrong rendered threat or visibility: " + lastThreat);
+                Check(!AutoAct.IsActive() && GameObject.AutomoveInterruptBecause == sample.Item2
+                    && GameObject.AutomoveInterruptTurn == 37, "The original AutoAct state was not preserved.");
+                Check((string)translateCause.Invoke(null, new object[] { sample.Item2 }) == sample.Item2,
+                    "Threat display alias leaked beyond its invocation.");
+                lastThreat = null;
+                adapter.Invoke(null, new object[] { sample.Item2, null, null, true, sample.Item1 });
+                Check(lastThreat == null, "An inactive AutoAct emitted an unexpected threat.");
+            }
+        }
+        finally
+        {
+            XRLCore.Core = oldCore;
+        }
     }
 
     private static void VerifyFixedPopupEndToEnd(bool chinese)

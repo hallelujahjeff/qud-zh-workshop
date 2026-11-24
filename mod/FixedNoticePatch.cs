@@ -85,9 +85,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 }
 
                 var code = PatchProcessor.GetOriginalInstructions(method);
-                int[] offsets = new int[code.Count];
-                for (int i = 1; i < offsets.Length; i++)
-                    offsets[i] = offsets[i - 1] + Size(code[i - 1]);
+                int[] offsets = StockOffsets(code);
                 var supported = new List<FixedNoticeRule>();
                 foreach (var rule in group)
                 {
@@ -117,6 +115,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return rule.Uniform && group.Where(other => other.DestinationToken == rule.DestinationToken
                 && other.Argument == rule.Argument && other.Text == rule.Text)
                 .Select(other => other.Offset).OrderBy(offset => offset).SequenceEqual(matchOffsets);
+        }
+
+        internal static int[] StockOffsets(List<CodeInstruction> code)
+        {
+            var offsets = new int[code.Count];
+            for (int i = 1; i < offsets.Length; i++)
+                offsets[i] = offsets[i - 1] + Size(code[i - 1]);
+            return offsets;
         }
 
         private static int Size(CodeInstruction instruction)
