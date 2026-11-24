@@ -162,12 +162,22 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         public static string MonthDay(VariableContext context, int timeOfYear)
         {
             int day = Calendar.GetDateOfMonth(timeOfYear);
-            return day == 15 ? "的" + Strings._S("Calendar Day 15", "Ides") : day + "日";
+            return day == 15 ? FormatDay(Strings._S("Calendar Day 15", "Ides")) : day + "日";
         }
 
         [VariableReplacer(new[] { "reviewZhMonthDay" })]
         public static string MonthDay(VariableContext context, long time)
             => MonthDay(context, Calendar.GetTimeOfYear(time));
+
+        [VariablePostProcessor(new[] { "reviewZhDateSuffix" })]
+        public static string DateSuffix(VariableContext context) => FormatDay(context.Value.ToString());
+
+        private static string FormatDay(string day)
+        {
+            if (day == Strings._S("Calendar Day 15", "Ides"))
+                return "的" + day;
+            return day.Length > 0 && day.All(char.IsDigit) ? day + "日" : day;
+        }
 
         [VariableReplacer(new[] { "reviewZhQuills" })]
         public static string Quills(VariableContext context, int count, string singular, string plural)

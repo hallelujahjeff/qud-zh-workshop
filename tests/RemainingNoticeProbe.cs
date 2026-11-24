@@ -223,6 +223,13 @@ internal static partial class QuestPreviewProbe
                 Check(core.Game.Running == recover && core.Game.DeathReason == (recover ? "Unchanged initial reason." : raw),
                     "Consumption altered the canonical death reason or checkpoint outcome.");
                 string date = Calendar.GetMonth() + (day == 15 ? "的" + Strings._S("Calendar Day 15", "Ides") : day + "日");
+                if (chinese && count == 1 && !recover)
+                {
+                    string rawDay = day == 15 ? Strings._S("Calendar Day 15", "Ides") : day.ToString();
+                    string reviewed = "=month==day|reviewZhDateSuffix=".StartReplace()
+                        .SetArgument("month", Calendar.GetMonth()).SetArgument("day", rawDay).ToString();
+                    Check(reviewed == date, "The bundled date extension changed the original day: " + reviewed);
+                }
                 Check(count == 2 || recover ? consumedJournal == null
                     : chinese ? consumedJournal == date + "，" + zh
                     : consumedJournal == "On the " + Calendar.GetDay() + " of " + Calendar.GetMonth() + ", y" + raw.Substring(1),

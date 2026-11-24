@@ -337,6 +337,8 @@ python tests/verify_quest_preview.py
 
 本批在 869 条上游专项中新增覆盖 6 项并核实现有覆盖 2 项，专项待办降至 0。另新增 6 个关联 LOC。3,272 个模板样例通过。原版生产钩子有 456 个，与归档的 1,738 个改动方法直接对应 426 个。余下 1,312 个仍需对账共用出口、原生资源和专用改动。详情见 `local/harmony-upstream-lookups-0.45-coverage.csv`、`local/harmony-remaining-notices-0.45-coverage.csv` 和 `local/dll-inventory-0.45/Harmony直接挂钩核对.csv`。
 
+0.45.1 增加合并字符串依赖扫描。运行 `python tools/audit_merged_string_dependencies.py` 可按上下文和原文键找出仍需移植的替换器。归档中的日期后缀接入吞食纪事使用的共用格式，离线验证了常规日号和月望两支。还需用原版调用路径逐项核对归档模板能否实际读到数值，其中死亡纪事需继续核对伤害来源与分支。依赖扫描统计替换器，调用链覆盖另以原版探针为准。
+
 ## 创意工坊验收
 
 0.10.0 已在使用原版 DLL 和独立存档目录的游戏副本通过游戏内置编译和 Harmony 装载。简体中文语言包的游戏内 ID 为 `sebastianwei_qudcn`，加载顺序为语言包、预览包。
