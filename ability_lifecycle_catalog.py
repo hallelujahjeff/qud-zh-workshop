@@ -25,6 +25,7 @@ NATIVE_CONTEXTS = {
     "ActivatedAbilities - Gained new ability",
     "ActivatedAbilityEntry cant be used",
     "ActivatedAbilityEntry cant be used - cooldown",
+    "GetCooldownEvent Willpower Adjustment Reason",
     "Replacer =ActivatedAbilityEntry.cooldown.rounds=",
 }
 TUTORIAL_APPENDIX = (
@@ -70,6 +71,11 @@ def generate(release, native_review, catalog):
     scoped("HudEmptyAbility", authored["QudL10n.SystemUI.ControlLabels", " <none>"])
     for raw in ("You can only prowl at night.", "You've already prowled tonight."):
         scoped("Disabled:" + raw, authored["QudL10n.RightPanelLog.Ability.NocturnalApex", raw])
+    for key in ("Longer", "Shorter", "LongerPercent", "ShorterPercent", "Minimum"):
+        scoped("Cooldown:" + key, authored["QudL10n.Character.AbilityCooldown", key])
+    for key in ("Enabled", "Disabled"):
+        scoped("Toggle:" + key, authored["QudL10n.RightPanelLog.LOC-000880", key])
+    scoped("Refreshed:Ability", authored["QudL10n.RightPanelLog.LOC-003385", "Ready"])
 
     inventory = json.loads((native_review / "inventory-summary.json").read_text(encoding="utf-8-sig"))
     base = ET.parse(Path(inventory["translation_mod"]) / "Strings.xml").getroot()

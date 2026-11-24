@@ -3,18 +3,22 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection.Emit;
+using System.Xml.Linq;
 using HarmonyLib;
 using Qud.UI;
 using XRL;
+using XRL.Blueprints;
+using XRL.Collections;
 using XRL.Core;
 using XRL.Language;
+using XRL.Templates;
 using XRL.UI;
 using XRL.World;
 using XRL.World.Parts;
 
 internal static partial class QuestPreviewProbe
 {
-    private static void VerifyAbilityLifecycle(bool chinese, string auditDirectory)
+    private static void VerifyAbilityLifecycle(bool chinese, string auditDirectory, string stock, string workshop)
     {
         const string Scope = "HallelujahJeff.QudZh.AbilityStatus";
         const string PatchNamespace = "HallelujahJeff.QudZhWorkshopProbe.";
@@ -101,6 +105,8 @@ internal static partial class QuestPreviewProbe
             lastPopup = null;
             actor.Abilities.AddAbility("Silent fixture", "SilentFixture", "Skills", Silent: true);
             Check(lastPopup == null, "Registering a silent ability showed a popup.");
+            if (AccessTools.TypeByName(PatchNamespace + "AbilityLogPatch") != null)
+                VerifyAbilityLog(chinese, actor, added, Record);
         }
         finally
         {
@@ -178,7 +184,193 @@ internal static partial class QuestPreviewProbe
         Check(PatchProcessor.GetCurrentInstructions(hud).Count(i => i.Calls(emptyText)) == 1
             && empty == (chinese ? " <无>" : " <none>"), "Wrong empty ability on the action bar.");
         Record("empty selected ability", empty);
+        if (AccessTools.TypeByName(PatchNamespace + "AbilityCooldownPatch") != null)
+            VerifyAbilityCooldown(chinese, chinese ? workshop : stock, Record);
         File.WriteAllLines(Path.Combine(auditDirectory, "harmony-ability-lifecycle-" + (chinese ? "zh" : "en") + ".csv"), audit);
         System.Console.WriteLine("Ability lifecycle: gained and silent registration, cooldown and disabled branches, modern display, 21 warnings and two self-target prompts passed.");
+    }
+
+    private static (GameObject Source, string Message, char Color, bool FromDialog, bool Popup, bool Always)? lastCooldownNotice;
+
+    [HarmonyPatch(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.EmitMessage),
+        new[] { typeof(GameObject), typeof(string), typeof(char), typeof(bool), typeof(bool), typeof(bool),
+            typeof(GameObject), typeof(GameObject), typeof(string) })]
+    private static class CooldownNoticeProbe
+    {
+        private static bool Prefix(GameObject Source, string Msg, char Color, bool FromDialog, bool UsePopup, bool AlwaysVisible)
+        {
+            if (lastCooldownNotice == null)
+                return true;
+            lastCooldownNotice = (Source, Msg, Color, FromDialog, UsePopup, AlwaysVisible);
+            return false;
+        }
+    }
+
+    private static void VerifyAbilityLog(bool chinese, GameObject actor, ActivatedAbilityEntry added, Action<string, string> record)
+    {
+        bool oldSound = Options.Sound;
+        Options.Sound = false;
+        stepOutput.Clear();
+        try
+        {
+            foreach (bool enabled in new[] { true, false })
+            {
+                Check(actor.ToggleActivatedAbility(added.ID, SetState: enabled) && added.ToggleState == enabled,
+                    "The ability state did not toggle.");
+                string expected = chinese ? (enabled ? "你开启了{{c|敲头}}。" : "你关闭了{{c|敲头}}。")
+                    : "You toggle " + ConsoleLib.Console.Markup.Color("c", "Conk") + (enabled ? " on." : " off.");
+                Check(stepOutput.SequenceEqual(new[] { ("log", expected, true) }), "Wrong toggle output: "
+                    + string.Join(" / ", stepOutput.Select(line => line.Message)));
+                record(enabled ? "LOC-000880 on" : "LOC-000880 off", expected);
+                stepOutput.Clear();
+                Check(actor.ToggleActivatedAbility(added.ID, SetState: enabled) && stepOutput.Count == 0,
+                    "An unchanged toggle state produced a message.");
+            }
+            Check(actor.ToggleActivatedAbility(added.ID, Silent: true, SetState: true) && added.ToggleState
+                && stepOutput.Count == 0 && !actor.ToggleActivatedAbility(Guid.Empty), "The original silent or missing ability path changed.");
+            var refreshAll = new RefreshAllCooldownsOnEat { ChancePerAbility = 100 };
+            var eat = new Event("OnEat").SetParameter("Eater", actor);
+            added.Cooldown = 57;
+            Check(refreshAll.FireEvent(eat) && added.Cooldown == 0, "The original food refresh failed.");
+            string refreshed = chinese ? "你突然觉得又能使用敲头了。" : "You suddenly feel ready to use Conk again.";
+            Check(stepOutput.SequenceEqual(new[] { ("log", refreshed, true) }), "Wrong food refresh log: "
+                + string.Join(" / ", stepOutput.Select(line => line.Message)));
+            record("LOC-003385", refreshed);
+            stepOutput.Clear();
+            Check(refreshAll.FireEvent(eat) && stepOutput.Count == 0, "An already ready ability produced a refresh message.");
+
+            var mental = actor.GetActivatedAbility(actor.Abilities.AddAbility("Telepathy", "FixtureTelepathy",
+                "Mental Mutations", "fixture", Silent: true));
+            mental.Cooldown = 67;
+            added.Cooldown = 57;
+            var refreshMental = new RefreshCooldownsOnEat();
+            Check(refreshMental.FireEvent(eat) && mental.Cooldown == 0 && added.Cooldown == 57 && stepOutput.Count == 0,
+                "Mental cooldown refresh changed the physical cooldown or log timing.");
+            lastCooldownNotice = (null, null, default, false, false, false);
+            Check(refreshMental.FireEvent(new Event("AfterEat").SetParameter("Eater", actor)), "AfterEat failed.");
+            var fixedDisplay = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.FixedNoticePatch");
+            string summary = chinese && fixedDisplay != null ? "{{rules|你的所有心灵能力都结束了冷却。}}"
+                : "{{rules|All your mental cooldowns are refreshed.}}";
+            Check(lastCooldownNotice.Value == (actor, summary, ' ', false, true, false),
+                "Wrong mental refresh message or output flags: " + lastCooldownNotice.Value.Message);
+            record("LOC-003386", summary);
+            var player = XRLCore.Core.Game.Player;
+            lastCooldownNotice = (null, null, default, false, false, false);
+            player._Body = null;
+            try
+            {
+                Check(actor.ToggleActivatedAbility(added.ID, SetState: false) && !added.ToggleState
+                    && refreshAll.FireEvent(eat) && added.Cooldown == 0
+                    && refreshMental.FireEvent(new Event("AfterEat").SetParameter("Eater", actor))
+                    && stepOutput.Count == 0 && lastCooldownNotice.Value.Message == null,
+                    "A non-player action emitted a player notice.");
+            }
+            finally
+            {
+                player._Body = actor;
+            }
+        }
+        finally
+        {
+            lastCooldownNotice = null;
+            stepOutput.Clear();
+            Options.Sound = oldSound;
+        }
+    }
+
+    private static (int Percent, int Linear, string Reason)[] cooldownFixture;
+
+    [HarmonyPatch(typeof(GetCooldownEvent), nameof(GetCooldownEvent.TryCalculateFor))]
+    private static class CooldownCalculationProbe
+    {
+        private static void Postfix(GetCooldownEvent __result)
+        {
+            if (cooldownFixture == null)
+                return;
+            foreach (var modifier in cooldownFixture)
+            {
+                __result.PercentageReduction += modifier.Percent;
+                __result.LinearReduction += modifier.Linear;
+                __result.AddCalculation(modifier.Reason, modifier.Percent, modifier.Linear);
+            }
+        }
+    }
+
+    private static void VerifyAbilityCooldown(bool chinese, string statisticsDirectory, Action<string, string> record)
+    {
+        string statName = XElement.Load(Path.Combine(statisticsDirectory, "Statistics.xml")).Elements("statistic")
+            .Single(row => (string)row.Attribute("Name") == "Willpower").Element("displayName").Value;
+        var stat = new StatisticBlueprint { Name = "Willpower", DisplayName = statName };
+        var statMap = (StringMap<StatisticBlueprint>)AccessTools.Field(typeof(IFactory<StatisticBlueprint>), "Valid").GetValue(null);
+        bool hadWillpower = statMap.TryGetValue("Willpower", out var oldWillpower);
+        statMap["Willpower"] = stat;
+        try
+        {
+            var holder = Blank<GameObject>();
+            GC.SuppressFinalize(holder);
+            holder.PartsList = new PartRack(8);
+            holder.Statistics = new Dictionary<string, Statistic> { ["Willpower"] = new Statistic(stat) };
+            var willpowerAbility = new ActivatedAbilityEntry
+            {
+                Abilities = new ActivatedAbilities { _ParentObject = holder },
+                AffectedByWillpower = true,
+            };
+            foreach (bool high in new[] { true, false })
+            {
+                holder.Statistics["Willpower"].BaseValue = high ? 20 : 12;
+                var details = new StatCollector { mode = "ability fixture" };
+                details.CollectCooldownTurns(willpowerAbility, 20);
+                string expected = chinese ? (high ? "\n受意志力较高影响，冷却时间缩短 4 回合。" : "\n受意志力较低影响，冷却时间延长 4 回合。")
+                    : (high ? "\nCooldown reduced by 4 due to high Willpower." : "\nCooldown increased by 4 due to low Willpower.");
+                Check(details.postfix == expected && details.Get("Cooldown") == (high ? "16" : "24"),
+                    "Wrong willpower reason or cooldown: " + details.postfix + " / " + details.Get("Cooldown"));
+                record(high ? "willpower high" : "willpower low", details.postfix);
+            }
+        }
+        finally
+        {
+            if (hadWillpower)
+                statMap["Willpower"] = oldWillpower;
+            else
+                statMap.Remove("Willpower");
+        }
+        const string Tagged = "{{C|蓝纹长袍}}";
+        var ability = new ActivatedAbilityEntry { Command = "FixtureCooldown", Abilities = new ActivatedAbilities() };
+        try
+        {
+            cooldownFixture = new[] { (20, 30, Tagged), (-10, -10, "") };
+            var fixedValue = new StatCollector { mode = "ability fixture", postfix = "base" };
+            fixedValue.CollectCooldownTurns(ability, 30);
+            string expected = chinese ? $"base\n受{Tagged}影响，冷却时间缩短 9 回合。\n冷却时间延长 4 回合。"
+                : $"base\nCooldown reduced by 9 due to {Tagged}.\nCooldown increased by 4 due to .";
+            Check(fixedValue.postfix == expected && fixedValue.Get("Cooldown") == "25"
+                && GetCooldownEvent.GetFor(null, ability, 300) == 250, "Wrong fixed cooldown: " + fixedValue.postfix);
+            record("fixed cooldown reason", fixedValue.postfix);
+
+            var range = new StatCollector { mode = "ability fixture", postfix = "base" };
+            range.CollectCooldownTurns(ability, "2d10+20");
+            expected = chinese ? $"base\n受{Tagged}影响，冷却时间缩短 20%。\n受{Tagged}影响，冷却时间缩短 3 回合。"
+                + "\n冷却时间延长 10%。\n冷却时间延长 1 回合。"
+                : $"base\nCooldown reduced by 20% due to {Tagged}.\nCooldown reduced by 3 due to {Tagged}."
+                + "\nCooldown increased by 10% due to .\nCooldown increased by 1 due to .";
+            Check(range.postfix == expected && range.Get("Cooldown") == "18-34", "Wrong ranged cooldown: " + range.postfix);
+            record("ranged cooldown reasons", range.postfix);
+
+            cooldownFixture = new[] { (80, 30, string.Empty) };
+            var minimum = new StatCollector { mode = "ability fixture", postfix = "base" };
+            var rangeMinimum = new StatCollector { mode = "ability fixture", postfix = "base" };
+            minimum.CollectCooldownTurns(ability, 30);
+            rangeMinimum.CollectCooldownTurns(ability, "2d5+20");
+            string limit = chinese ? "\n冷却时间最低为 5 回合。" : "\nCooldown cannot be reduced below 5 rounds.";
+            Check(minimum.postfix.EndsWith(limit, StringComparison.Ordinal) && minimum.Get("Cooldown") == "5"
+                && rangeMinimum.postfix.EndsWith(limit, StringComparison.Ordinal), "Wrong cooldown minimum: " + minimum.postfix + rangeMinimum.postfix);
+            record("fixed cooldown minimum", minimum.postfix);
+            record("ranged cooldown minimum", rangeMinimum.postfix);
+        }
+        finally
+        {
+            cooldownFixture = null;
+        }
+        System.Console.WriteLine("Ability cooldown: fixed and ranged values, percentage and linear reasons, minimum and native willpower branches passed.");
     }
 }

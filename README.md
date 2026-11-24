@@ -50,6 +50,8 @@ python tests/verify_quest_preview.py --game "<游戏工作区>"
 
 能力提示批次覆盖获得能力、冷却与禁用、现代能力分类、快捷键提示、21 条能力警告和两处自我瞄准确认。最终联测时，用新档取得主动技能，检查弹窗及首次出现的快捷键教学。再尝试在冷却中使用能力、绑定系统菜单键、未持斧发动狂暴，或将吐息目标选为自身。离线核验见 `local/harmony-ability-lifecycle-zh.csv` 和 `local/harmony-ability-lifecycle-en.csv`。
 
+能力开关与冷却批次补齐了开关日志、进食后单项能力恢复提示，以及意志力和装备影响冷却的说明。最终联测时切换单武器战斗，观察右侧日志，再查看不同意志力角色的能力详情，或在主动能力冷却时食用能结束冷却的食物。
+
 ## DLL 替换线
 
 Windows 2.0.212.32 私有预发布包通过 GitHub Releases 分发。[安装、依赖和回滚](docs/dll-preview.md)

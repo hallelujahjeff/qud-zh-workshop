@@ -7,6 +7,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Reflection.Emit;
     using HarmonyLib;
     using Qud.UI;
+    using XRL;
+    using XRL.Messages;
+    using XRL.Templates;
     using XRL.UI;
     using XRL.World;
     using XRL.World.Parts;
@@ -123,6 +126,119 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             foreach (var site in insertions.OrderByDescending(item => item.Index))
                 code.InsertRange(site.Index + 1, new[] { new CodeInstruction(OpCodes.Ldstr, site.Loc),
                     CodeInstruction.Call(typeof(AbilityWarningPatch), nameof(Warning)) });
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class AbilityLogPatch
+    {
+        private static readonly MethodInfo Toggle = AccessTools.Method(typeof(GameObject), nameof(GameObject.ToggleActivatedAbility));
+        private static readonly MethodInfo Refreshed = AccessTools.DeclaredMethod(typeof(RefreshAllCooldownsOnEat),
+            nameof(RefreshAllCooldownsOnEat.FireEvent), new[] { typeof(Event) });
+        private static IEnumerable<MethodBase> TargetMethods() => new[] { Toggle, Refreshed };
+
+        private static string AbilityMessage(string original, ActivatedAbilityEntry ability, string key)
+            => AbilityStatusText.Text(key)?.StartReplace().SetArgument("ability", AbilityStatusText.AbilityName(ability),
+                Silent: true).ToString() ?? original;
+
+        private static string Toggled(string original, ActivatedAbilityEntry ability, bool enabled)
+            => AbilityMessage(original, ability, enabled ? "Toggle:Enabled" : "Toggle:Disabled");
+
+        private static string AbilityRefreshed(string original, ActivatedAbilityEntry ability)
+            => AbilityMessage(original, ability, "Refreshed:Ability");
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            bool toggle = original == Toggle;
+            var message = AccessTools.Method(toggle ? typeof(MessageQueue) : typeof(IComponent<GameObject>),
+                nameof(MessageQueue.AddPlayerMessage), new[] { typeof(string), typeof(string), typeof(bool) });
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), toggle
+                ? new[] { typeof(string[]) } : new[] { typeof(string), typeof(string), typeof(string) });
+            string prefix = toggle ? "You toggle " : "You suddenly feel ready to use ";
+            int offset = toggle ? 21 : 4;
+            int[] matches = Enumerable.Range(offset, code.Count - offset - 3).Where(i => code[i].Calls(concat)
+                && code[i + 1].opcode == OpCodes.Ldnull && code[i + 2].opcode == OpCodes.Ldc_I4_1
+                && code[i + 3].Calls(message) && code[i - offset].LoadsConstant(prefix)).ToArray();
+            var locals = original.GetMethodBody().LocalVariables;
+            int entry = toggle ? 0 : 3;
+            if (matches.Length != 1 || locals.Count <= entry || locals[entry].LocalType != typeof(ActivatedAbilityEntry)
+                || (toggle && (locals.Count < 2 || locals[1].LocalType != typeof(bool))))
+                return code;
+
+            int display = matches[0] + 1;
+            if (toggle)
+                code.InsertRange(display, new[] { new CodeInstruction(OpCodes.Ldloc_0), new CodeInstruction(OpCodes.Ldloc_1),
+                    CodeInstruction.Call(typeof(AbilityLogPatch), nameof(Toggled)) });
+            else
+                code.InsertRange(display, new[] { new CodeInstruction(OpCodes.Ldloc_3),
+                    CodeInstruction.Call(typeof(AbilityLogPatch), nameof(AbilityRefreshed)) });
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class AbilityCooldownPatch
+    {
+        private const string Longer = "\nCooldown increased by {0} due to {1}.";
+        private const string Shorter = "\nCooldown reduced by {0} due to {1}.";
+        private const string LongerPercent = "\nCooldown increased by {0}% due to {1}.";
+        private const string ShorterPercent = "\nCooldown reduced by {0}% due to {1}.";
+        private const string MinimumPrefix = "\nCooldown cannot be reduced below ";
+        private const string MinimumSuffix = " rounds.";
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[]
+        {
+            AccessTools.Method(typeof(StatCollector), nameof(StatCollector.CollectCooldownTurns),
+                new[] { typeof(ActivatedAbilityEntry), typeof(int), typeof(int), typeof(bool) }),
+            AccessTools.Method(typeof(StatCollector), nameof(StatCollector.CollectCooldownTurns),
+                new[] { typeof(ActivatedAbilityEntry), typeof(string) }),
+        };
+
+        private static string Key(string source) => source switch
+        {
+            Longer => "Longer",
+            Shorter => "Shorter",
+            LongerPercent => "LongerPercent",
+            ShorterPercent => "ShorterPercent",
+            _ => null,
+        };
+
+        private static string Format(string source, object amount, object reason)
+        {
+            string key = Key(source);
+            string template = key == null ? null : AbilityStatusText.Text("Cooldown:" + key);
+            return template?.StartReplace().SetArgument("amount", amount, Silent: true)
+                .SetArgument("reason", reason ?? "", Silent: true).ToString() ?? string.Format(source, amount, reason);
+        }
+
+        private static string Minimum(string previous, string prefix, string amount, string suffix)
+        {
+            string template = AbilityStatusText.Text("Cooldown:Minimum");
+            return template == null ? string.Concat(previous, prefix, amount, suffix)
+                : previous + template.StartReplace().SetArgument("amount", amount, Silent: true).ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var format = AccessTools.Method(typeof(string), nameof(string.Format),
+                new[] { typeof(string), typeof(object), typeof(object) });
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+            var concatMinimum = AccessTools.Method(typeof(string), nameof(string.Concat),
+                new[] { typeof(string), typeof(string), typeof(string), typeof(string) });
+            var postfix = AccessTools.Field(typeof(StatCollector), nameof(StatCollector.postfix));
+            for (int i = 4; i < code.Count - 2; i++)
+            {
+                if (code[i].Calls(format) && code[i + 1].Calls(concat) && code[i + 2].StoresField(postfix)
+                    && Enumerable.Range(Math.Max(1, i - 9), Math.Min(i - 1, 9)).Any(j => code[j].opcode == OpCodes.Ldstr
+                        && Key(code[j].operand as string) != null && code[j - 1].LoadsField(postfix)))
+                    code[i].operand = AccessTools.Method(typeof(AbilityCooldownPatch), nameof(Format));
+                else if (code[i].Calls(concatMinimum) && code[i + 1].StoresField(postfix) && code[i - 4].LoadsField(postfix)
+                    && code[i - 3].LoadsConstant(MinimumPrefix) && code[i - 1].LoadsConstant(MinimumSuffix))
+                    code[i].operand = AccessTools.Method(typeof(AbilityCooldownPatch), nameof(Minimum));
+            }
             return code;
         }
     }
