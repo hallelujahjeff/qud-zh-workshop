@@ -24,7 +24,7 @@ PREFIXES = {
 }
 
 
-def ruins_terms(native_review, receipt):
+def reviewed_spice(native_review, receipt):
     reviewed = native_review / "reviewed-data"
     raw_name = "HistorySpice.jsonc"
     zh_name = "QudNativeTemplateReview/HistorySpice.Review.json"
@@ -35,8 +35,11 @@ def ruins_terms(native_review, receipt):
             raise ValueError(f"Historic word pools do not match the render audit: {name}")
         sources.append(data.decode("utf-8-sig"))
     source, localized = sources
-    source = json.loads(JSONC_COMMENTS.sub(lambda match: match[0] if match[0].startswith('"') else "", source))["spice"]
-    localized = json.loads(localized)
+    stock = JSONC_COMMENTS.sub(lambda match: match[0] if match[0].startswith('"') else "", source)
+    return json.loads(stock)["spice"], json.loads(localized)
+
+
+def ruins_terms(source, localized):
     groups = source["@siteModifiers1"] + source["@siteModifiers2"]
     for group in sorted(set(groups)):
         originals, translations = source[group], localized[group]
@@ -46,6 +49,34 @@ def ruins_terms(native_review, receipt):
             if group == "ordinal" and re.fullmatch(r"第 -?\d+", value):
                 value = f"第{value[2:]}号"
             yield "Ruins:" + part(group) + raw.lower(), value
+
+
+def farm_terms(source, localized):
+    groups = {
+        "Suffix": ("commonPhrases", ("farm", "pigfarm", "starapplefarm", "shire")),
+        "Prefix": ("instancesOf", ("farmyPrefixes", "pigfarmyPrefixes", "starapplefarmyPrefixes")),
+    }
+    terms = {}
+    for kind, (group, pools) in groups.items():
+        for pool in pools:
+            en, zh = source[group][pool], localized[group][pool]
+            if len(en) != len(zh):
+                raise ValueError(f"Farm pool has different numbers of reviewed entries: {pool}")
+            for raw, display in zip(en, zh):
+                if raw.startswith("=^:") and display == raw.replace("=^:", f"=spice:nativeTemplateReview.{group}."):
+                    if raw[3:].split(".", 1)[0] not in pools:
+                        raise ValueError(f"Unreviewed nested farm pool: {pool}/{raw}")
+                    continue
+                if "=" in raw or "=" in display:
+                    raise ValueError(f"Unsupported farm word template: {pool}/{raw}")
+                key = f"Farm:{kind}:{raw.lower()}"
+                if terms.setdefault(key, display) != display:
+                    raise ValueError(f"Ambiguous farm word: {key}")
+    if len(terms) != 28:
+        raise ValueError("The reviewed farm word list is incomplete.")
+    yield from sorted(terms.items())
+    yield "Farm:Name", "=prefix==suffix="
+    yield "Farm:Possessive", "=prefix=的=suffix="
 
 
 def add_places(release, catalog, native_review=None):
@@ -100,7 +131,8 @@ def add_places(release, catalog, native_review=None):
                 add("Settlement:" + part(style) + template, value)
             elif style in SETTLEMENT_STYLES and raw.startswith("Value "):
                 add("SettlementValue:" + part(style) + raw.removeprefix("Value "), value)
-        for key, value in ruins_terms(native_review, receipt):
+        stock, localized = reviewed_spice(native_review, receipt)
+        for key, value in (*ruins_terms(stock, localized), *farm_terms(stock, localized)):
             add(key, value)
     required = {"Tab:Locations", "Insight:Header", "Insight:Entry", "Insight:Map", "Caption",
                 "Reveal:Ruins (forgotten)", "Reveal:Named Locations",

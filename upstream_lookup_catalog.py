@@ -42,6 +42,7 @@ HISTORIC_SCOPE = "HallelujahJeff.QudZh.HistoricJournal"
 HISTORIC_ORDINAL = "QudL10n.RightPanelLog.HistoricSultanName"
 HISTORIC_NOTICE_SCOPES = {"QudL10n.LOC-011417", "QudL10n.LOC-011418"}
 HISTORIC_EXAMPLES = {HISTORIC_SCOPE, HISTORIC_ORDINAL} | HISTORIC_NOTICE_SCOPES
+MARRIAGE_TOMBS = {"HistoricEvent Marry tombInscription", "HistoricEvent Marry tombInscription faction friend"}
 HISTORIC_TERMS = {
     "QudL10n.RightPanelLog.HistoricEntityName": {"Joppa", "Kyakukya", "the Yd Freehold", "unknown"},
     "QudL10n Journal Tab": {"Sultan Histories", "Freeholder Histories", "Resheph Histories", "Village Histories"},
@@ -125,6 +126,12 @@ def adapt(context, text):
     if context in {"HistoricEvent UnderWeirdSky Gospel", "HistoricEvent UnderWeirdSky cognomen"}:
         text = text.replace("=elementNoun=", "=elementNoun|reviewZhAnnalNoun=")
         text = text.replace("=elementNoun|randomMeaningfulWord=", "=elementNoun|randomMeaningfulWord|reviewZhAnnalNoun=")
+    if context.startswith(("HistoricEntity ", "HistoricEvent ")) and (
+        " gospel" in context.lower() or " tombinscription" in context.lower()
+    ):
+        text = text.replace("=spice.entity:name=", "=spice.entity:name|reviewZhNarratedEntityName=")
+    if context.startswith(("HistoricEntity Marry ", "HistoricEvent Marry ")):
+        text = text.replace("=spouseName=", "=spouseName|reviewZhGeneratedName=")
     if context == "Campfire RollIngredients ingredient name":
         text = text.replace(".cookingIngredientName=", ".cookingIngredientName|reviewZhLiquidIngredient=")
     return text
@@ -240,6 +247,12 @@ def add(catalog, merged, release, audit):
     recipe = inputs["CookingRecipe Name Generator", RECIPE_KEY]
     ET.SubElement(root, "string", Context=RECIPE_SCOPE, ID=RECIPE_KEY,
                   Value=CLEAN.sub("", value(recipe)), QudL10nScoped="true")
+    marriage = [(key, node) for key, node in inputs.items() if key[0] in MARRIAGE_TOMBS and "=spouseName=" in key[1]]
+    if {key[0] for key, _ in marriage} != MARRIAGE_TOMBS or len(marriage) != 2:
+        raise ValueError("The two reviewed marriage inscription templates are missing.")
+    for key, node in marriage:
+        if key not in existing and key not in selected:
+            ET.SubElement(root, "string", dict(node.attrib, Value=adapt(key[0], value(node)), QudL10nScoped="true"))
     for node in dimension_entries(inputs) + historic_entries(inputs):
         key = node.get("Context"), node.get("ID")
         if key not in existing and key not in selected:

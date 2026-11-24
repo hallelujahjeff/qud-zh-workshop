@@ -8,6 +8,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Reflection.Emit;
     using System.Runtime.CompilerServices;
     using HarmonyLib;
+    using HistoryKit;
     using Qud.API;
     using Qud.UI;
     using XRL.Language;
@@ -36,7 +37,17 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string display = PlaceText.Present(source);
             if (display != source || string.IsNullOrEmpty(id))
                 return display;
-            var snapshot = HistoryAPI.GetEntityCurrentSnapshot(id);
+            return NameFromSnapshot(source, HistoryAPI.GetEntityCurrentSnapshot(id));
+        }
+
+        internal static string SnapshotName(string source, HistoricEntitySnapshot snapshot)
+        {
+            string display = PlaceText.Present(source);
+            return display != source || string.IsNullOrEmpty(source) ? display : NameFromSnapshot(source, snapshot);
+        }
+
+        private static string NameFromSnapshot(string source, HistoricEntitySnapshot snapshot)
+        {
             if (source == "unknown" && snapshot != null && !snapshot.TryGetProperty("name", out _))
                 return Strings._S(NameScope, source);
             if (snapshot?.GetProperty("type") != "sultan"

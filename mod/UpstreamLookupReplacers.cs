@@ -101,6 +101,18 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         public static string AnnalAdjective(VariableContext context)
             => Strings._S("QudNativeReview Annal adjective", context.Value.ToString());
 
+        [VariablePostProcessor(new[] { "reviewZhGeneratedName" })]
+        public static string GeneratedName(VariableContext context) => PlaceText.Present(context.Value.ToString());
+
+        [VariablePostProcessor(new[] { "reviewZhNarratedEntityName" })]
+        public static string NarratedEntityName(VariableContext context)
+        {
+            var invocation = context.Invocation;
+            var spice = invocation.Aliases != null && invocation.Aliases.TryGetValue("spice", out int index)
+                ? invocation.Arguments[index] as SpiceContext : null;
+            return HistoricJournalText.SnapshotName(context.Value.ToString(), spice?.Entity);
+        }
+
         [VariablePostProcessor(new[] { "reviewZhAnnalNoun" })]
         public static string AnnalNoun(VariableContext context)
         {
