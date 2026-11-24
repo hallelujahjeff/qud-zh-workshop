@@ -509,7 +509,7 @@ internal static partial class QuestPreviewProbe
                 (new Exhausted(), "{{K|exhausted}}", "{{K|疲惫不堪}}"),
                 (new Terrified(), "{{W|terrified}}", "{{W|惊恐}}"),
                 (new Stun(), "{{C|stunned}}", "{{C|震慑}}"),
-                (new ShatterMentalArmor(), "{{psionic|psionically cleaved}}", "{{psionic|灵能撕裂}}"),
+                (new ShatterMentalArmor(), "{{psionic|psionically cleaved}}", "{{psionic|灵能破甲}}"),
                 (new Stuck(), "stuck", "束缚"),
                 (new FixtureEmptyEffect(), null, null),
             };

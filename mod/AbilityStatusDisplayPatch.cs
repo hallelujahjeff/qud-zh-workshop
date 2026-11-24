@@ -112,7 +112,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
 
         internal static string EffectName(Effect effect) => LocalizeEffectName(effect, effect.DisplayName);
-        internal static string EffectDescription(Effect effect) => LocalizeEffectName(effect, effect.GetDescription());
+
+        internal static string EffectDescription(Effect effect)
+        {
+            string source = effect.GetDescription();
+            return ArmorEffectText(effect, source, details: false) ?? LocalizeEffectName(effect, source);
+        }
 
         internal static string LocalizeEffectName(Effect effect, string source)
         {
@@ -162,7 +167,27 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (effect is ProjectileReflectionShield shield && source == $"Reflects incoming projectiles and thrown objects at a {shield.Chance}% chance."
                 && Text("Reflection") is string reflection)
                 return reflection.StartReplace().SetArgument("chance", shield.Chance, Silent: true).ToString();
-            return Match("EffectDetails", kind, source) ?? source;
+            return ArmorEffectText(effect, source, details: true) ?? Match("EffectDetails", kind, source) ?? source;
+        }
+
+        private static string ArmorEffectText(Effect effect, string source, bool details)
+        {
+            if (effect is not IShatterEffect armor || !QuestText.IsChinese)
+                return null;
+            string format = effect switch
+            {
+                ShatterArmor => details ? "-=amount= AV" : "{{r|cleaved ({{C|-=amount= AV}})}}",
+                ShatterMentalArmor => details ? "-=amount= MA" : "{{psionic|psionically cleaved (-=amount= MA)}}",
+                ShatteredArmor when details => "-=amount= AV",
+                _ => null,
+            };
+            if (format == null || effect.GetType().Assembly != typeof(Effect).Assembly)
+                return null;
+            string amount = armor.GetPenalty().ToString();
+            if (!string.Equals(source, format.Replace("=amount=", amount), StringComparison.Ordinal))
+                return null;
+            string template = Match(details ? "ArmorDetails" : "ArmorDescription", effect.GetType().FullName, format);
+            return template?.StartReplace().SetArgument("amount", amount, Silent: true).ToString();
         }
 
         internal static string BookTitle(string original)

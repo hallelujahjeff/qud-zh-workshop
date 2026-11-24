@@ -14,6 +14,7 @@ from xml.etree import ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from native_template_catalog import STATIC_SUPPORT_CONTEXTS, source_index
+from ability_status_catalog import SCOPE as STATUS_SCOPE
 from ability_lifecycle_catalog import SCOPE as ABILITY_SCOPE, TUTORIAL_APPENDIX
 from chronicle_spice_catalog import SCOPE as ANNAL_SCOPE, STORY_SITES
 from upstream_lookup_catalog import (
@@ -240,6 +241,14 @@ def verify(game, merged, review, audit, out):
     release = Path(manifest["reference_release"])
     fixtures.extend(release_frame_examples(release, fields))
     tested = {(case["context"], case["id"]) for case in fixtures}
+    armor_frames = sorted(key for key in fields if key[0] == STATUS_SCOPE
+                          and key[1].startswith((STATUS_SCOPE + ":ArmorDescription:", STATUS_SCOPE + ":ArmorDetails:")))
+    for index, key in enumerate(armor_frames):
+        for amount in ("0", "12"):
+            fixtures.append({"name": f"Armor status {index} amount {amount}", "context": key[0], "id": key[1],
+                             "reader": "stock-string-frame", "arguments": {"amount": amount},
+                             "expected": fields[key].removesuffix(STATUS_MARK).replace("=amount=", amount), "suffix": STATUS_MARK})
+    tested.update(armor_frames)
     if any(context.startswith(DIMENSION_SCOPE) for context, _ in fields):
         identities = [case for case in archive_cases
                       if case["context"] in DIMENSION_IDENTITIES and case["reader"] == "generated-dimension"]

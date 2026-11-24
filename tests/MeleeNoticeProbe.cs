@@ -12,7 +12,9 @@ using XRL.Core;
 using XRL.Rules;
 using XRL.World;
 using XRL.World.Capabilities;
+using XRL.World.Effects;
 using XRL.World.Parts;
+using XRL.World.Parts.Skill;
 
 internal static partial class QuestPreviewProbe
 {
@@ -23,6 +25,7 @@ internal static partial class QuestPreviewProbe
         internal int Hit, Penetrations;
         internal string RawHit, Override;
         internal (GameObject Actor, string Text, char Color)? Particle;
+        internal List<int> ChargeDust;
         internal readonly List<string> Events = new List<string>();
     }
 
@@ -109,6 +112,13 @@ internal static partial class QuestPreviewProbe
                 "The critical particle's original visibility or timing changed.");
             melee.Particle = (__instance, Text, Color);
         }
+        return false;
+    }
+
+    private static bool CleaveChargeDust(GameObject __instance, string Color, int Intensity)
+    {
+        Check(__instance == melee.Defender && Color == "&c" && Intensity == 15, "The original cleave charge effect changed.");
+        melee.ChargeDust.Add(stepOutput.Count);
         return false;
     }
 
@@ -370,6 +380,51 @@ internal static partial class QuestPreviewProbe
             }
             System.Console.WriteLine($"Melee notices: {samples} stock attacks with unchanged damage events, original visibility, rolls, colors and interruptions.");
             System.Console.WriteLine($"Melee random signature: {randomSignature}");
+
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.DustPuff)), nameof(CleaveChargeDust));
+            player.AddPart(new Cudgel_ChargingStrike { ParentObject = player }, DoRegistration: false);
+            foe.AddPart(new Brain { ParentObject = foe }, DoRegistration: false);
+            foe.Statistics["Energy"] = new Statistic(new StatisticBlueprint { Name = "Energy", Minimum = 0 })
+                { Owner = foe, _Value = 1000 };
+            foe.Energy = foe.GetStat("Energy");
+            foe.Physics._CurrentCell = zone.GetCell(4, 3);
+            foreach (bool mental in new[] { false, true })
+            foreach (bool charge in new[] { false, true })
+            {
+                melee = new MeleeFixture { Attacker = player, Defender = foe, Weapon = weapon, ChargeDust = new List<int>() };
+                meleePart.Stat = mental ? "Ego" : "Strength";
+                string armor = mental ? "MA" : "AV";
+                string properties = charge ? "Charging" : null;
+                int original = foe.Stat(armor);
+                int penalty = charge ? 2 : 1;
+                stepOutput.Clear();
+                Axe_Cleave.PerformCleave(player, foe, weapon, Properties: properties, Chance: 0, MaxAVPenalty: 3);
+                Check(foe.Stat(armor) == original && stepOutput.Count == 0 && melee.Particle == null && melee.ChargeDust.Count == 0,
+                    "Failed cleave emitted text or a changed penalty.");
+                Axe_Cleave.PerformCleave(player, foe, weapon, Properties: properties, Chance: 100, MaxAVPenalty: 3);
+                var effect = foe.Effects.OfType<IShatterEffect>().SingleOrDefault();
+                Check(effect != null && foe.Stat(armor) == original - penalty && effect.GetPenalty() == penalty
+                    && effect.GetOwner() == player && effect.Duration == 300 && melee.Particle?.Actor == foe,
+                    $"Cleave did not apply the original armor effect or particle: {armor}, charge {charge}, stat {original}/{foe.Stat(armor)}, "
+                    + $"effect {effect?.GetPenalty()}, particle {melee.Particle}, log {string.Join(",", stepOutput)}.");
+                Check(stepOutput.Count == (charge ? 2 : 1) && melee.ChargeDust.SequenceEqual(charge ? new[] { 1 } : Array.Empty<int>()),
+                    "Wrong original cleave log and charge order: " + string.Join(",", stepOutput));
+                string target = mental ? "精神护甲" : "护甲";
+                string english = mental ? "mental armor" : "armor";
+                string attack = stepOutput.Last().Message;
+                string coloredFoe = foeName[..^2];
+                Display(attack, "你劈开了夜猎手的" + target + "。", player.Does("cleave") + " through " + foe.poss(english) + ".");
+                Check(attack.Contains(coloredFoe) && lastStepLogColor == null, "Wrong ordinary cleave name or log color: " + attack);
+                if (charge)
+                {
+                    string bonus = stepOutput[0].Message;
+                    Display(bonus, "借冲锋之势，你的长剑更加深入地劈开了夜猎手的" + target + "。",
+                        "The momentum from your charge causes your " + weapon.ShortDisplayNameSingle + " to cleave deeper through " + foe.poss(english) + ".");
+                    Check(bonus.Contains(coloredFoe) && bonus.Contains(weaponName), "Wrong charging cleave name colors: " + bonus);
+                }
+                Check(foe.RemoveEffect(effect) && foe.Stat(armor) == original, "Cleave failed to restore the original armor value.");
+            }
+            System.Console.WriteLine("Cleave logs: normal and charging cleave in both armor types, native terms, color and original order passed.");
         }
         finally
         {

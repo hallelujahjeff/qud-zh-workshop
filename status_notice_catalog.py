@@ -33,6 +33,19 @@ MELEE_GUARD = "QudL10n.RightPanelLog.MeleeGuard"
 STATUS_FEEDBACK = "QudL10n.Character.StatusFeedback"
 CRIPPLE_NOTICE = "QudL10n.RightPanelLog.LOC-001883"
 CRACKED_NOTICE = "QudL10n.RightPanelLog.LOC-002337"
+MENTAL_ARMOR_STATE = "LOC-016792"
+ARMOR_PANEL_TEMPLATES = (
+    ("ShatterArmor", "Description", "{{r|cleaved ({{C|-=penalty= AV}})}}"),
+    ("ShatterArmor", "Details", "-=penalty= AV"),
+    ("ShatterMentalArmor", "Description", "{{psionic|psionically cleaved (-=penalty= MA)}}"),
+    ("ShatterMentalArmor", "Details", "-=penalty= MA"),
+    ("ShatteredArmor", "Details", "-=amount= AV"),
+)
+ARMOR_PANEL_LABELS = (
+    ("ShatterArmor", "QudL10n.LOC-007676", "{{r|cleaved}}"),
+    ("ShatteredArmor", "QudL10n.LOC-007678", "cracked"),
+    ("ShatteredArmor", "QudL10n.LOC-007084", "{{r|cracked}}"),
+)
 STATUS_PARTICLES = {
     "*crippled*", "*knocked prone*", "*made save vs. stun*", "*mobility impaired*", "*overburdened*",
     "*paralyzed*", "*remains stunned*", "*scintillating*", "*stunned*", "*suppressed*",
@@ -146,6 +159,17 @@ def add(catalog, merged, release, audit):
     cracked_tag = "[{{r|cracked}}]"
     tag = CLEAN.sub("", value(inputs["ShatteredArmor Display Name Tag", cracked_tag]))
     write(STATUS_FEEDBACK, cracked_tag, tag.replace("破裂", "开裂") + MARK)
+    for kind, group, raw in ARMOR_PANEL_TEMPLATES:
+        text = CLEAN.sub("", value(inputs[f"{kind} {group}", raw])).replace("=penalty=", "=amount=")
+        if text.count("=amount=") != 1:
+            raise ValueError(f"Invalid armor status number: {kind} {group}")
+        text = (text.replace("护甲破损", "破甲") if kind == "ShatterArmor"
+                else text.replace("心灵护甲破损", "灵能破甲").replace("心灵护甲", "精神护甲"))
+        key = f"Armor{group}:" + part("XRL.World.Effects." + kind) + raw.replace("=penalty=", "=amount=")
+        write(EFFECTS, EFFECTS + ":" + key, text.replace(" -=amount=", "-=amount=") + MARK)
+    for kind, context, raw in ARMOR_PANEL_LABELS:
+        text = CLEAN.sub("", value(inputs[context, raw])).replace("护甲破损", "破甲").replace("破裂", "开裂")
+        state("XRL.World.Effects." + kind, raw, text + MARK)
 
     frame = current[AUTOACT, AUTOACT_FORM]
     previous = value(frame)
@@ -163,7 +187,10 @@ def add(catalog, merged, release, audit):
 
     for loc in sorted(LITERAL | DESCRIPTIONS):
         call, raw, text = reviewed[loc]
-        state(call["caller"].split("::", 1)[0], raw, text)
+        kind = call["caller"].split("::", 1)[0]
+        if loc == MENTAL_ARMOR_STATE:
+            text = text.replace("灵能撕裂", "灵能破甲") + MARK
+        state(kind, raw, text)
     # The archived Two-Headed examples also use the stock default restraint adjective.
     state("XRL.World.Effects.Stuck", "stuck", "束缚")
 

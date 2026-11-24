@@ -208,6 +208,8 @@ internal static partial class QuestPreviewProbe
         private static bool Prefix(ReplaceBuilder __instance, char Color, bool FromDialog, bool UsePopup, bool AlwaysVisible,
             ref string __result)
         {
+            if (melee?.ChargeDust != null)
+                return true;
             lastThreat = __result = __instance.ToString();
             lastThreatOptions = (Color, FromDialog, UsePopup, AlwaysVisible);
             meleeBuilders?.Add((lastThreat, Color, AlwaysVisible));

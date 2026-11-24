@@ -305,6 +305,48 @@ internal static partial class QuestPreviewProbe
                 && capturedBooks[1].Page.Contains(chinese ? "迅捷 -50" : "-50 Quickness")
                 && !capturedBooks[1].Page.Contains("invisible-effect"), "Legacy status book changed title, visibility, or details.");
             record("effect book", "Title", title);
+
+            const string mark = "〔第2轮〕";
+            string PanelText(string zh, string en) => chinese ? zh + mark : en;
+            foreach (int amount in new[] { 0, 12 })
+            {
+                var armorPanels = new (IShatterEffect Effect, string Name, string Description, string Detail, string RawName,
+                    string RawDescription, string RawDetail)[] {
+                    (new ShatterArmor(5) { AVPenalty = amount }, "{{r|破甲}}",
+                        "{{r|破甲（{{C|护甲值-" + amount + "}}）}}", "护甲值-" + amount, "{{r|cleaved}}",
+                        "{{r|cleaved ({{C|-" + amount + " AV}})}}", "-" + amount + " AV"),
+                    (new ShatterMentalArmor(5, MAPenalty: amount), "{{psionic|灵能破甲}}",
+                        "{{psionic|灵能破甲（精神护甲-" + amount + "）}}", "精神护甲-" + amount,
+                        "{{psionic|psionically cleaved}}", "{{psionic|psionically cleaved (-" + amount + " MA)}}", "-" + amount + " MA"),
+                    (new ShatteredArmor(amount, 5), "开裂", "{{r|开裂}}", "护甲值-" + amount,
+                        "cracked", "{{r|cracked}}", "-" + amount + " AV"),
+                };
+                foreach (var (effect, name, description, detail, rawName, rawDescription, rawDetail) in armorPanels)
+                {
+                    string identity = effect.GetType().Name;
+                    var data = new CharacterEffectLineData { effect = effect };
+                    line.setData(data);
+                    Check(capturedSkins.Last().Text == PanelText(name, rawName), "Wrong armor effect row for " + identity);
+                    status.HandleHighlightEffect(data);
+                    string details = PanelText(detail, rawDetail);
+                    Check(capturedSkins.Last().Text.TrimEnd() == details, "Wrong armor effect details for " + identity);
+                    actor.Effects.Clear();
+                    actor.Effects.Add(effect);
+                    actor.ShowActiveEffects();
+                    string page = capturedBooks.Last().Page.Replace("\r\n", "\n");
+                    string expected = "{{Y|\n" + PanelText(description, rawDescription) + "\n}}  " + details + "\n";
+                    Check(page == expected, "Wrong armor status book for " + identity + ": " + page);
+                    Check(effect.DisplayName == rawName && effect.GetDescription() == rawDescription && effect.GetDetails() == rawDetail
+                        && effect.GetPenalty() == amount && effect.Duration == 5, "Rendering changed the original armor state for " + identity);
+                    record("armor effect row", identity, capturedSkins[capturedSkins.Count - 2].Text);
+                    record("armor effect details", identity, details);
+                    record("armor effects book", identity, page);
+                }
+            }
+            var renamed = new ShatterArmor { DisplayName = "{{Y|custom cleave}}" };
+            line.setData(new CharacterEffectLineData { effect = renamed });
+            Check(capturedSkins.Last().Text == renamed.DisplayName, "The armor panel overwrote a custom display name.");
+            System.Console.WriteLine("Armor status panels: three stock effects, zero and stacked values, modern row and detail, and legacy book passed.");
         }
         finally
         {

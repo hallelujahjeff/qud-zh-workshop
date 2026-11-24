@@ -41,7 +41,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 if (kind.Assembly == typeof(Effect).Assembly
                     && AbilityStatusText.Match("EffectCause", kind.FullName, state) is string phrase)
                     return phrase;
-                return AbilityStatusText.LocalizeEffectName(effect, state);
+                string translated = AbilityStatusText.LocalizeEffectName(effect, state);
+                return translated == state ? state : NativeParameterReplacers.StripRoundMarks(translated);
             }
 
             string fallback = definite ? "the effect" : "a mental state";
