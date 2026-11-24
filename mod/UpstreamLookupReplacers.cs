@@ -97,6 +97,24 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         public static string ChronicleColor(VariableContext context)
             => Strings._S("QudNativeReview Chronicle Color", context.Value.ToString());
 
+        [VariablePostProcessor(new[] { "reviewZhAnnalAdjective" })]
+        public static string AnnalAdjective(VariableContext context)
+            => Strings._S("QudNativeReview Annal adjective", context.Value.ToString());
+
+        [VariablePostProcessor(new[] { "reviewZhAnnalNoun" })]
+        public static string AnnalNoun(VariableContext context)
+        {
+            const string scope = "QudNativeReview Annal noun";
+            string source = context.Value.ToString();
+            if (Strings.TryGetString(scope, source, out string display))
+                return display;
+            var invocation = context.Invocation;
+            // Preserve the original word selection before projecting a compound noun.
+            return invocation.Aliases != null && invocation.Aliases.TryGetValue("elementNoun", out int index)
+                && invocation.Arguments[index] is GenderedNoun noun
+                && Strings.TryGetString(scope, noun.Name, out display) ? display : source;
+        }
+
         [VariablePostProcessor(new[] { "reviewZhChronicleWord" })]
         public static string ChronicleWord(VariableContext context)
         {

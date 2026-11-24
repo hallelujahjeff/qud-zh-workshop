@@ -25,6 +25,7 @@ from narrative_catalog import generate as narrative_catalog
 from native_template_catalog import generate as native_template_catalog
 from upstream_lookup_catalog import SPICE_OUTPUT, add as upstream_lookup_catalog, spice_payload
 from map_secret_catalog import add as map_secret_catalog
+from chronicle_spice_catalog import generate as chronicle_spice_catalog
 
 
 ROOT = Path(__file__).resolve().parent
@@ -172,6 +173,7 @@ def main():
                              (MOD / "NativeParameterReplacers.cs").read_bytes(),
                              (MOD / "UpstreamLookupReplacers.cs").read_bytes(),
                              (MOD / "RecipeNamePatch.cs").read_bytes(),
+                             (MOD / "SpiceDrawPatch.cs").read_bytes(),
                              (MOD / "HistoricJournalPatch.cs").read_bytes(),
                              (MOD / "MoveConfirmationPatch.cs").read_bytes()))
         print(f"Native parameter templates: {native_templates} resources across {native_sites} display sites.")
@@ -181,6 +183,9 @@ def main():
         print(f"Upstream string lookups: {upstream_templates} resources across {upstream_sites} display sites.")
         catalog, secret_labels = map_secret_catalog(catalog, args.merged_resources, args.quest_release, args.fixed_audit)
         print(f"Map secret labels: {secret_labels} reviewed resources.")
+        spice_rules, catalog = chronicle_spice_catalog(
+            args.quest_release, args.fixed_audit, catalog, native_payload[SPICE_OUTPUT])
+        source = b"\n".join((source, (MOD / "ChronicleSpicePatch.cs").read_bytes(), spice_rules))
     manifest = json.loads((MOD / "manifest.json").read_text(encoding="utf-8"))
     manifest.pop("PreviewImage")
     # ModInfo strips punctuation other than underscores from the manifest ID before resolving dependencies.
@@ -192,7 +197,7 @@ def main():
         coverage += "、固定与数值提示、射击中断及命中、地点及日志"
     if native_payload:
         coverage += "、变异说明及选择、角色创建、能力与状态"
-    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.28.0",
+    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.29.0",
                     Title="卡德洞窟简体中文 Harmony 预览",
                     Description=f"2.0.212.32 本地测试。汉化{coverage}，需要启用脚本模组及提供 zh 的语言包。")
     package("QudZhHarmonyPreview", {

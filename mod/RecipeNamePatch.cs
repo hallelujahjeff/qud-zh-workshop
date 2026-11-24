@@ -29,9 +29,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         internal sealed class NameDraws
         {
-            private readonly Dictionary<string, Queue<(int Max, int Index)>> pools = new Dictionary<string, Queue<(int, int)>>();
-            private int replaySeed = 17;
-            private Random replay;
+            internal readonly SpiceDraws Choices = new SpiceDraws();
             internal readonly string Template;
             internal string Category;
             internal string Raw;
@@ -40,29 +38,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
             internal NameDraws(string template) => Template = template;
 
-            internal int Next(string pool, Random original, int min, int max)
-            {
-                if (replay != null)
-                {
-                    if (pools.TryGetValue(pool, out var recorded) && recorded.Count > 0)
-                    {
-                        var draw = recorded.Dequeue();
-                        if (min == 0 && draw.Max == max)
-                            return draw.Index;
-                    }
-                    return replay.Next(min, max);
-                }
-                int index = original.Next(min, max);
-                replaySeed = unchecked(replaySeed * 31 + index);
-                if (!pools.TryGetValue(pool, out var choices))
-                    pools[pool] = choices = new Queue<(int, int)>();
-                choices.Enqueue((max, index));
-                return index;
-            }
-
             internal void Render(string raw, IReadOnlyList<(string Aggregate, string Label)> parts, IReadOnlyList<string> liquids)
             {
-                if (!Reading || pools.Count == 0)
+                if (!Reading || !Choices.Recorded)
                     return;
                 Reading = false;
                 var words = HistoricSpice.root["nativeTemplateReview"]?["cooking"]?["recipeNames"];
@@ -70,7 +48,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     || parts.Any(part => part.Aggregate == null || words["ingredients"]?[part.Aggregate] == null))
                     return;
 
-                replay = new Random(replaySeed);
+                var replay = Choices.BeginReplay();
                 Reading = true;
                 try
                 {
@@ -106,22 +84,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     Reading = false;
                 }
             }
-        }
-
-        internal sealed class PoolRandom : Random
-        {
-            private readonly NameDraws meal;
-            private readonly Random source;
-            private readonly string pool;
-
-            internal PoolRandom(NameDraws meal, Random source, string pool) : base(0)
-            {
-                this.meal = meal;
-                this.source = source;
-                this.pool = pool;
-            }
-
-            public override int Next(int minValue, int maxValue) => meal.Next(pool, source, minValue, maxValue);
         }
 
         internal static NameDraws Begin()
@@ -197,23 +159,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (calls.Length == 1)
                 calls[0].operand = AccessTools.Method(typeof(RecipeGenerationPatch), nameof(ExpandCategory));
             return code;
-        }
-    }
-
-    [HarmonyPatch(typeof(HistoricStringExpander), "InternalExpandQuery")]
-    internal static class RecipeSpiceDrawPatch
-    {
-        private static void Prefix(string[] parts, IDictionary<string, string> vars, ref Random R)
-        {
-            if (R == null || RecipeNames.Active is not RecipeNames.NameDraws meal || !meal.Reading
-                || parts.Length < 5 || parts[0] != "spice" || parts[^1] != "!random")
-                return;
-            int root = parts[1] == "nativeTemplateReview" ? 2 : 1;
-            if (parts[root] != "cooking" || parts[root + 1] != "recipeNames")
-                return;
-            string pool = string.Join(".", parts.Skip(root).Take(parts.Length - root - 1)
-                .Select(piece => vars != null && vars.TryGetValue(piece, out string bound) ? bound : piece));
-            R = new RecipeNames.PoolRandom(meal, R, pool);
         }
     }
 

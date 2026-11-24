@@ -116,6 +116,15 @@ def adapt(context, text):
         text = text.replace("=subject.T=", "=subject.name:withTitles|strip=")
     if context in {"HistoricEvent BattleItem itemName", "HistoricEvent LoseItemAtTavern item"}:
         text = re.sub(r"(=spice\.nameItemAdjectiveRoot[^=]+)=", r"\1|reviewZhChronicleNameSuffix=", text)
+    if context == "HistoricEvent ForgeItem gospel":
+        text = text.replace("=itemDescriptionAdjective=", "=itemDescriptionAdjective|reviewZhAnnalAdjective=")
+        text = text.replace("=itemDescriptionNoun=", "=itemDescriptionNoun|reviewZhAnnalNoun=")
+    if context == "HistoricEvent LoseItemAtTavern gospel":
+        text = text.replace("=itemDescription=", "=itemDescription|reviewZhAnnalAdjective=")
+        text = text.replace("=itemType=", "=itemType|reviewZhChronicleWord=")
+    if context in {"HistoricEvent UnderWeirdSky Gospel", "HistoricEvent UnderWeirdSky cognomen"}:
+        text = text.replace("=elementNoun=", "=elementNoun|reviewZhAnnalNoun=")
+        text = text.replace("=elementNoun|randomMeaningfulWord=", "=elementNoun|randomMeaningfulWord|reviewZhAnnalNoun=")
     if context == "Campfire RollIngredients ingredient name":
         text = text.replace(".cookingIngredientName=", ".cookingIngredientName|reviewZhLiquidIngredient=")
     return text
