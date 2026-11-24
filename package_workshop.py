@@ -17,6 +17,7 @@ from place_catalog import add_places
 from missile_catalog import generate as missile_catalog
 from mutation_catalog import OVERLAY as MUTATION_XML, add_variant_names, generate as mutation_catalog
 from chargen_catalog import EMBARK_XML, generate as chargen_catalog
+from ability_status_catalog import generate as ability_status_catalog
 
 
 ROOT = Path(__file__).resolve().parent
@@ -133,6 +134,10 @@ def main():
         native_payload[EMBARK_XML] = embark
         print(f"Character creation increment: {choices} customization labels, 2 other strings, "
               + ", ".join(f"{count} {group} entries" for group, count in counts.items()) + ".")
+        catalog, status_counts = ability_status_catalog(args.quest_release, catalog)
+        source = b"\n".join((source, (MOD / "AbilityStatusDisplayPatch.cs").read_bytes()))
+        print("Ability and status resources: "
+              + ", ".join(f"{count} {group}" for group, count in status_counts.items()) + ".")
     manifest = json.loads((MOD / "manifest.json").read_text(encoding="utf-8"))
     manifest.pop("PreviewImage")
     # ModInfo strips punctuation other than underscores from the manifest ID before resolving dependencies.
@@ -143,8 +148,8 @@ def main():
     if fixed_count:
         coverage += "、固定与数值提示、射击中断及命中、地点及日志"
     if native_payload:
-        coverage += "、变异说明及选择、角色创建"
-    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.13.0",
+        coverage += "、变异说明及选择、角色创建、能力与状态"
+    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.14.0",
                     Title="卡德洞窟简体中文 Harmony 预览",
                     Description=f"2.0.212.32 本地测试。汉化{coverage}，需要启用脚本模组及提供 zh 的语言包。")
     package("QudZhHarmonyPreview", {

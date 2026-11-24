@@ -42,6 +42,8 @@ python tests/verify_quest_preview.py --game "<游戏工作区>"
 
 角色创建批次另生成 `EmbarkModules.QudZh.zh.xml`。最终联测时可查看每日挑战的日期、两个血统的预设构筑、乔帕及随机村庄的标题，以及自定义界面的性别和代词。离线记录见 `local/harmony-chargen-zh.csv` 和 `local/harmony-chargen-en.csv`。
 
+能力和状态批次继续使用原有运行文件。联测时，可用拥有飞羽弹射或烈焰射线的新档对照能力栏、能力详情和冷却显示，并在有受创或应激效果时比较角色状态列表、详情及经典状态册。
+
 ## DLL 替换线
 
 Windows 2.0.212.32 私有预发布包通过 GitHub Releases 分发。[安装、依赖和回滚](docs/dll-preview.md)

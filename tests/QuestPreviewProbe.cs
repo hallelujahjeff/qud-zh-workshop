@@ -666,6 +666,7 @@ internal static partial class QuestPreviewProbe
         VerifyMutations(chinese, args[1], args[4], args[7], args[8]);
         VerifyVariantMenus(chinese, args[1], args[4], args[7], args[9]);
         VerifyChargen(chinese, args[1], args[4], args[7], args[10]);
+        VerifyAbilityAndStatus(chinese, args[1], args[11]);
         var targets = harmony.GetPatchedMethods().Where(method => method.Module == typeof(GameObject).Module)
             .Select(method => (Token: method.MetadataToken.ToString("X8"), Hooks: Harmony.GetPatchInfo(method)))
             .Select(target => (target.Token, Names: target.Hooks.Prefixes.Concat(target.Hooks.Postfixes)
