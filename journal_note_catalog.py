@@ -40,7 +40,8 @@ def add(catalog, merged):
     spotted = "You spot a {{w|dromad}} caravan."
     write(SPOTTED, spotted, reviewed(SPOTTED, spotted).replace("单峰商旅", reviewed_species) + MARK)
     write(OBSERVATION, MAQQOM_TEXT, reviewed(OBSERVATION, MAQQOM_TEXT))
-    write(TAB, RUMOR, reviewed(TAB, RUMOR))
+    for label in ("Locations", RUMOR, "Chronology", "General Notes", "Recipes"):
+        write(TAB, label, reviewed(TAB, label))
     for scope, raw in ((REVEAL, "Observation"), (CHAVVAH, "You discover =note.text|initLowerIfArticle=!"),
                        (SHARE, "The location of =note.text|lowerArticles=")):
         write(scope, raw, reviewed(scope, raw) + MARK)

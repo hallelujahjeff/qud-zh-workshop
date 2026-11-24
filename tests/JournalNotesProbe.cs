@@ -50,6 +50,7 @@ internal static partial class QuestPreviewProbe
             game.ZoneManager = new ZoneManager();
             WithWorkshopStatusStrings(chinese, workshop, () =>
             {
+                VerifyStockJournalTabs(chinese, game);
                 VerifyStockObservations(chinese, game.TimeTicks);
                 VerifyStockCaravan(chinese);
                 VerifyStockChavvah(chinese);
@@ -63,16 +64,58 @@ internal static partial class QuestPreviewProbe
             JournalAPI.Observations = oldObservationList;
             game.ZoneManager = oldManager;
         }
-        System.Console.WriteLine("Journal notes: stock observations, caravan create and reveal, Chavvah flags, name identity and notices.");
+        System.Console.WriteLine("Journal notes: seven tab identities, stock observations, caravan create and reveal, Chavvah flags and notices.");
+    }
+
+    private static void VerifyStockJournalTabs(bool chinese, XRLGame game)
+    {
+        const string state = "SultanTerm";
+        bool hadTerm = game.StringGameState.TryGetValue(state, out string previous);
+        try
+        {
+            game.RemoveStringGameState(state);
+            var tabs = new[]
+            {
+                (JournalScreen.STR_LOCATIONS, "Locations", "地点"),
+                (JournalScreen.STR_OBSERVATIONS, "Gossip and Lore", "传闻与见闻"),
+                (JournalScreen.STR_SULTANS, "Sultan Histories", "苏丹史"),
+                (JournalScreen.STR_VILLAGES, "Village Histories", "村庄史"),
+                (JournalScreen.STR_CHRONOLOGY, "Chronology", "时间线"),
+                (JournalScreen.STR_GENERAL, "General Notes", "一般笔记"),
+                (JournalScreen.STR_RECIPES, "Recipes", "食谱"),
+            };
+            foreach (var (identity, english, display) in tabs)
+                Check(identity == english && JournalScreen.GetTabDisplayName(identity) == (chinese ? display : english),
+                    "Journal tab changed its identity or display: " + english);
+            var terms = new[]
+            {
+                ("freeholder", "Freeholder Histories", "自由民史"),
+                ("Resheph", "Resheph Histories", "瑞舍夫史"),
+                ("mod fixture", "Mod fixture Histories", "Mod fixture Histories"),
+                ("sultan", "Sultan Histories", "苏丹史"),
+            };
+            foreach (var (term, english, display) in terms)
+            {
+                game.SetStringGameState(state, term);
+                Check(JournalScreen.GetTabDisplayName(JournalScreen.STR_SULTANS) == (chinese ? display : english)
+                    && JournalScreen.GetSultansDisplayName() == english && HistoryAPI.GetSultanTerm() == term,
+                    "Journal tab changed the stored history term or its display: " + term);
+            }
+            Check(JournalScreen.GetTabDisplayName("Other tab") == "Other tab", "An unrelated tab was translated.");
+        }
+        finally
+        {
+            if (hadTerm)
+                game.SetStringGameState(state, previous);
+            else
+                game.RemoveStringGameState(state);
+        }
     }
 
     private static void VerifyStockObservations(bool chinese, long now)
     {
         JournalAPI.InitializeObservations();
         JournalAPI.InitializeObservations();
-        Check(JournalScreen.STR_OBSERVATIONS == "Gossip and Lore"
-            && JournalScreen.GetTabDisplayName(JournalScreen.STR_OBSERVATIONS) == (chinese ? "传闻与见闻" : "Gossip and Lore"),
-            "The original observation filter key or its display name changed incorrectly.");
         var salum = JournalAPI.GetObservation("QudSalum");
         var reef = JournalAPI.GetObservation("MaqqomYd");
         Check(JournalAPI.Observations.Count == 3 && JournalAPI.GetObservation("BrightsheolDream") != null

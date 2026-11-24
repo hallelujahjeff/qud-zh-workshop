@@ -18,7 +18,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class HistoricJournalText
     {
         internal const string NameScope = "QudL10n.RightPanelLog.HistoricEntityName";
-        internal const string TabScope = "QudL10n Journal Tab";
         internal const string FrameScope = "HallelujahJeff.QudZh.HistoricJournal";
         internal const string Heading = "[History of ";
         internal const string NoticeStart = "You note this piece of information in the {{W|";
@@ -86,7 +85,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return string.Concat(parts);
             if (!Strings.TryGetString(scope, NoticeTemplate, out string template) || string.IsNullOrEmpty(template))
                 return string.Concat(parts);
-            return template.StartReplace().SetArgument("categoryName", Strings._S(TabScope, parts[1]), Silent: true)
+            return template.StartReplace().SetArgument("categoryName", Strings._S(JournalRecordText.TabScope, parts[1]), Silent: true)
                 .SetArgument("entityName", Name(parts[3], id) ?? "", Silent: true).ToString();
         }
     }

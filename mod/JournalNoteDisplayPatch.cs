@@ -18,11 +18,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class JournalRecordText
     {
         internal const string Mark = "〔第2轮〕";
+        internal const string TabScope = "QudL10n Journal Tab";
         private const string Caravan = "A {{w|dromad}} caravan";
         private const string Maqqom = "The Palladium Reef was once called Maqqom Yd, the Place outside Itself.";
 
         internal static string ObservationTab()
-            => Strings._S("QudL10n Journal Tab", JournalScreen.STR_OBSERVATIONS);
+            => Strings._S(TabScope, JournalScreen.STR_OBSERVATIONS);
 
         internal static string Present(IBaseJournalEntry entry)
         {
@@ -39,12 +40,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     }
 
     [HarmonyPatch(typeof(JournalScreen), nameof(JournalScreen.GetTabDisplayName))]
-    internal static class ObservationTabPatch
+    internal static class JournalTabDisplayPatch
     {
         private static void Postfix(string Tab, ref string __result)
         {
-            if (QuestText.IsChinese && Tab == JournalScreen.STR_OBSERVATIONS && __result == Tab)
-                __result = JournalRecordText.ObservationTab();
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(__result))
+                return;
+            if (Tab == JournalScreen.STR_SULTANS || (__result == Tab && (Tab == JournalScreen.STR_LOCATIONS
+                || Tab == JournalScreen.STR_OBSERVATIONS || Tab == JournalScreen.STR_VILLAGES
+                || Tab == JournalScreen.STR_CHRONOLOGY || Tab == JournalScreen.STR_GENERAL || Tab == JournalScreen.STR_RECIPES)))
+                __result = Strings._S(JournalRecordText.TabScope, __result);
         }
     }
 
