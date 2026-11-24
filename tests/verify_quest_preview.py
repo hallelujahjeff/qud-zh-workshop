@@ -1,6 +1,7 @@
 """Run the Harmony quest preview against the workspace's original game DLL in Unity Mono."""
 
 import argparse
+import ctypes
 import json
 from pathlib import Path
 import subprocess
@@ -33,7 +34,12 @@ def main():
     if not CATALOG.is_file():
         parser.error("Package the quest preview with --quest-release before verification.")
     if args.culture:
-        return native_run(EXECUTABLE, [args.culture, CATALOG], stage=stock.parent)
+        # The interception captures popup text before its UI logic runs.
+        # Unity normally supplies this constructor call when initializing Popup's console buffer.
+        curve = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p)
+        return native_run(EXECUTABLE, [args.culture, CATALOG], stage=stock.parent, internal_calls={
+            "UnityEngine.AnimationCurve::Internal_Create_Injected": curve(lambda keyframes: None),
+        })
 
     EXECUTABLE.parent.mkdir(exist_ok=True)
     references = [stock, *(file for file in sorted(build.MANAGED.glob("*.dll")) if file.name != stock.name)]

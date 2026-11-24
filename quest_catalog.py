@@ -11,6 +11,7 @@ SCOPE = "HallelujahJeff.QudZh.Quests"
 LABEL = "QudL10n.RightPanelLog.QuestLabel:"
 BODY = "QudL10n.QuestJournal.StaticStepText:"
 NOTICE = "QudL10n.RightPanelLog.QuestNotice"
+NOTICE_KEYS = ("Start", "Fail", "FailStep", "Finish")
 CLEAN = re.compile(r"〔(?:本轮|第[23]轮)〕")
 
 
@@ -45,6 +46,8 @@ def key_for(context, raw):
         return "body:" + part(quest) + part(step) + raw
     if context == NOTICE and raw in ("RetryTitle", "Warleader"):
         return raw
+    if context == NOTICE and raw in NOTICE_KEYS:
+        return "notice:" + raw
     return None
 
 
@@ -68,7 +71,8 @@ def create_catalog(release: Path):
             raise ValueError(f"Unexpected or duplicate quest translation: {key}")
         seen.add(key)
         ET.SubElement(root, "string", Context=SCOPE, ID=f"{SCOPE}:{key}", Value=value)
-    if not {"RetryTitle", "Warleader"} <= seen or not all(
+    required = {"RetryTitle", "Warleader", *("notice:" + key for key in NOTICE_KEYS)}
+    if not required <= seen or not all(
         any(key.startswith(prefix) for key in seen) for prefix in ("title:", "step:", "body:")
     ):
         raise ValueError("The verified release is missing one or more quest display resource groups.")

@@ -65,6 +65,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 && TryText("body:" + Part(quest.ID) + Part(step.ID) + source, out string body) ? body : source;
         }
 
+        internal static string Notice(string original, Quest quest, QuestStep step, string key)
+        {
+            if (!IsChinese || !TryText("notice:" + key, out string template))
+                return original;
+            var builder = template.StartReplace().SetArgument("quest", quest.DisplayName, Silent: true);
+            if (step != null)
+                builder.SetArgument("step", StepName(quest, step, step.Name), Silent: true);
+            return builder.ToString();
+        }
+
         internal static ReplaceBuilder CarryQuest(ReplaceBuilder builder, Quest quest)
             => IsChinese ? builder.SetArgument(QuestAlias, quest, Silent: true) : builder;
     }
@@ -91,6 +101,71 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (QuestText.IsChinese && Context.Invocation.Aliases?.TryGetValue(QuestText.QuestAlias, out int index) == true
                 && Context.Invocation.Arguments[index] is Quest quest)
                 __result = QuestText.StepName(quest, Step, __result);
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class QuestNoticePatch
+    {
+        private static readonly Dictionary<string, (string Anchor, string Key, bool HasStep)> Rules =
+            new Dictionary<string, (string, string, bool)>
+            {
+                [nameof(Quest.ShowStartPopup)] = ("You have received a new quest, ", "Start", false),
+                [nameof(Quest.ShowFailPopup)] = ("You have failed the quest ", "Fail", false),
+                [nameof(Quest.ShowFailStepPopup)] = ("You have failed the step, {{R|", "FailStep", true),
+                [nameof(Quest.ShowFinishPopup)] = ("You have completed the quest ", "Finish", false),
+            };
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            foreach (var rule in Rules)
+                yield return AccessTools.Method(typeof(Quest), rule.Key,
+                    rule.Value.HasStep ? new[] { typeof(QuestStep) } : Type.EmptyTypes);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var rule = Rules[original.Name];
+            var code = new List<CodeInstruction>(instructions);
+            int first = -1;
+            int text = -1;
+            int popup = -1;
+            for (int i = 0; i < code.Count; i++)
+            {
+                var instruction = code[i];
+                if (instruction.opcode == OpCodes.Ldstr && Equals(instruction.operand, rule.Anchor))
+                {
+                    Require(first == -1, original);
+                    first = i;
+                }
+                if (instruction.opcode != OpCodes.Call || !(instruction.operand is MethodInfo call))
+                    continue;
+                if (first >= 0 && call.DeclaringType == typeof(string) && call.Name == nameof(string.Concat))
+                {
+                    Require(text == -1 && popup == -1, original);
+                    text = i;
+                }
+                if (call.DeclaringType == typeof(Popup) && call.Name == nameof(Popup.Show))
+                {
+                    Require(popup == -1 && i > text && text >= 0, original);
+                    popup = i;
+                }
+            }
+            Require(first >= 0 && text > first && popup > text, original);
+            code.InsertRange(text + 1, new[]
+            {
+                new CodeInstruction(OpCodes.Ldarg_0),
+                new CodeInstruction(rule.HasStep ? OpCodes.Ldarg_1 : OpCodes.Ldnull),
+                new CodeInstruction(OpCodes.Ldstr, rule.Key),
+                new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(QuestText), nameof(QuestText.Notice)))
+            });
+            return code;
+        }
+
+        private static void Require(bool matched, MethodBase method)
+        {
+            if (!matched)
+                throw new InvalidOperationException("QudZh: unrecognized quest popup display path: " + method.Name);
         }
     }
 

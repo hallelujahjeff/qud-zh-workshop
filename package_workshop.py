@@ -81,9 +81,9 @@ def main():
     manifest = json.loads((MOD / "manifest.json").read_text(encoding="utf-8"))
     manifest.pop("PreviewImage")
     manifest["LoadAfter"] = ["sebastianwei_qud-cn"]
-    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.2.0",
+    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.3.0",
                     Title="卡德洞窟简体中文 Harmony 预览",
-                    Description="2.0.212.32 本地测试。汉化任务日志中的标题、步骤和说明，需要启用脚本模组及提供 zh 的语言包。")
+                    Description="2.0.212.32 本地测试。汉化任务日志、接取、失败及整项完成提示，需要启用脚本模组及提供 zh 的语言包。")
     package("QudZhHarmonyPreview", {
         "manifest.json": (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8"),
         "QuestDisplayPatch.cs": (MOD / "QuestDisplayPatch.cs").read_bytes(),

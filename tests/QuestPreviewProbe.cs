@@ -51,6 +51,33 @@ internal static class QuestPreviewProbe
         });
     }
 
+    private static string lastPopup;
+
+    [HarmonyPatch(typeof(Popup), nameof(Popup.Show))]
+    private static class PopupProbe
+    {
+        private static bool Prefix(string Message)
+        {
+            lastPopup = Message;
+            return false;
+        }
+    }
+
+    private static void VerifyNotices(Quest quest, QuestStep failed, bool chinese)
+    {
+        string title = chinese ? "{{W|什么在啃食水藤？}}" : "{{W|" + Water + "}}";
+        void Expect(string expected) => Check(lastPopup == expected, "Unexpected popup: " + lastPopup);
+        quest.ShowStartPopup();
+        Expect(chinese ? "你接到了新任务「" + title + "」。" : "You have received a new quest, " + title + "!");
+        quest.ShowFailPopup();
+        Expect(chinese ? "任务「" + title + "」失败了。" : "You have failed the quest " + title + "!");
+        quest.ShowFailStepPopup(failed);
+        Expect(chinese ? "任务「" + title + "」的步骤「{{R|取得一具害兽尸体}}」失败了。"
+            : "You have failed the step, {{R|Get a Corpse}}, of the quest " + title + "!");
+        quest.ShowFinishPopup();
+        Expect(chinese ? "你完成了任务「" + title + "」。" : "You have completed the quest " + title + "!");
+    }
+
     private static int Main(string[] args)
     {
         string language = args[0];
@@ -74,6 +101,7 @@ internal static class QuestPreviewProbe
             ID = Water, Name = Water,
             StepsByID = new Dictionary<string, QuestStep> { [failed.ID] = failed, [hidden.ID] = hidden, [redRock.ID] = redRock }
         };
+        VerifyNotices(quest, failed, chinese);
         var lines = Lines(quest);
         string flat = string.Join("\n", lines);
         Check(lines[0] == (chinese ? "{{W|什么在啃食水藤？}}" : "{{W|" + Water + "}}"),
@@ -98,7 +126,7 @@ internal static class QuestPreviewProbe
         retry.ID = "community-reclamation";
         Check(Title(retry) == "{{W|" + retry.Name + "}}" &&
               string.Join("\n", Lines(retry)).Contains("Defeat {{Y|裂角}}"), "Mod-authored quest ID matched a stock template.");
-        System.Console.WriteLine("Stock DLL with applied Harmony patches: " + language + " title, steps, bodies, retry, markup, visibility and state passed.");
+        System.Console.WriteLine("Stock DLL with applied Harmony patches: " + language + " title, steps, bodies, four popups, retry, markup, visibility and state passed.");
         return 0;
     }
 }

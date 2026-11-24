@@ -28,7 +28,7 @@ python package_workshop.py --quest-release "<已验证的 DLL 发布归档目录
 python tests/verify_quest_preview.py --game "<游戏工作区>"
 ```
 
-把 `dist/QudZhHarmonyPreview` 放入使用原版 DLL 的隔离环境并启用。用乔帕的新档接下水藤任务，检查标题、步骤名和说明。该预览复用原版显示入口。接取及完成弹窗仍由 DLL 路线单独验收。
+把 `dist/QudZhHarmonyPreview` 放入使用原版 DLL 的隔离环境并启用。用乔帕的新档接下水藤任务，检查标题、步骤名和说明。该预览还覆盖接取任务、整项完成、整项失败和步骤失败弹窗。步骤完成和 XP 提示仍在 DLL 路线中验收。
 
 ## DLL 替换线
 
@@ -37,6 +37,7 @@ Windows 2.0.212.32 私有预发布包通过 GitHub Releases 分发。[安装、�
 ## 仓库内容
 
 - [Harmony 与 DLL 双路线](docs/harmony-migration.md)
+- [DLL 二进制变更与 Harmony 实施方案](docs/harmony-implementation.md)
 - [发布流程与验收门槛](docs/workshop-release.md)
 - [正式发布简介草稿](docs/steam-description.bbcode)
 - [最小模组清单](mod/manifest.json)
