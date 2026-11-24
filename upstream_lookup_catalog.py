@@ -16,6 +16,7 @@ LAYOUT = Path(__file__).with_name("upstream_lookup_layout.csv")
 STRATEGY = "upstream_display_lookup"
 SPICE_INPUT = "HistorySpice.Review.json"
 SPICE_OUTPUT = "historyspice.qudzh.json"
+MENTAL_ARMOR_FOOD = "CookingDomainFear_UnitBonusMA Description"
 TEMPLATE = re.compile(r"=[@A-Za-z][^=\n]{0,250}=|<(?:spice|entity|history)\.[^>]+>")
 PRONOUN = re.compile(r"(=spice\.entity:(subject|object|possessive)Pronoun(?:\|capitalize)?)=")
 CHRONICLE_TERMS = {"QudNativeReview Chronicle Color", "QudL10n.RightPanelLog.ChronicleWord"}
@@ -111,6 +112,8 @@ def lookup_key(design):
 
 def adapt(context, text):
     text = chronicle_pronouns(CLEAN.sub("", text))
+    if context == MENTAL_ARMOR_FOOD:
+        text = text.replace("心灵护甲", "精神护甲") + MARK
     for original, replacement in (
         ("=day:reviewZh:afterMonth=", "=reviewZhMonthDay="),
         ("=longDate:reviewZh=", "=reviewZhLongDate="),

@@ -17,7 +17,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Parts;
     using XRL.World.Text.Delegates;
 
-    internal static class AbilityStatusText
+    internal static partial class AbilityStatusText
     {
         private const string Scope = "HallelujahJeff.QudZh.AbilityStatus";
         internal const string BookPrefix = "&WActive Effects&Y - ";
@@ -28,6 +28,39 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             @"\AEmits a ([0-9]+)-square ray of flame in the direction of your choice\.\r?\nDamage: (?:\{\{rules\|)?([0-9]+d[0-9]+(?:[-+][0-9]+)?)(?:\}\})?\r?\nCooldown: ([0-9]+)(?: rounds?)?\r?\nMelee attacks heat opponents by (?:\{\{rules\|)?([0-9]+)(?:\}\})? degrees?\.?\s*\z");
         private static readonly Regex Axons = new Regex(
             @"\AYou gain \+(-?[0-9]+) quickness for (-?[0-9]+) rounds, then you become sluggish for 10 rounds \(-10 quickness\)\.\z");
+        private static readonly Regex StatusNumber = new Regex(@"\A[+-]?[0-9]+\z");
+        private static readonly Regex StatusDice = new Regex(@"\A[+-]?[0-9]+(?:[dD][0-9]+(?:[+-][0-9]+)?)?\z");
+
+        private enum PanelValue { None, Number, Dice }
+
+        private readonly struct PanelFrame
+        {
+            internal readonly string Prefix;
+            internal readonly string Suffix;
+            internal readonly string Key;
+            internal readonly PanelValue Value;
+
+            internal PanelFrame(string prefix, string suffix, string key, PanelValue value)
+            {
+                Prefix = prefix;
+                Suffix = suffix;
+                Key = key;
+                Value = value;
+            }
+
+            internal bool TryMatch(string source, out string amount)
+            {
+                amount = null;
+                if (Value == PanelValue.None)
+                    return source == Prefix;
+                int length = source.Length - Prefix.Length - Suffix.Length;
+                if (length < 1 || !source.StartsWith(Prefix, StringComparison.Ordinal)
+                    || !source.EndsWith(Suffix, StringComparison.Ordinal))
+                    return false;
+                amount = source.Substring(Prefix.Length, length);
+                return (Value == PanelValue.Number ? StatusNumber : StatusDice).IsMatch(amount);
+            }
+        }
 
         internal static string Text(string key) => QuestText.IsChinese
             && Strings.TryGetString(Scope, Scope + ":" + key, out string value) && !string.IsNullOrEmpty(value) ? value : null;
@@ -116,7 +149,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal static string EffectDescription(Effect effect)
         {
             string source = effect.GetDescription();
-            return ArmorEffectText(effect, source, details: false) ?? LocalizeEffectName(effect, source);
+            return ReviewedEffectPanel(effect, source, description: true)
+                ?? ArmorEffectText(effect, source, details: false) ?? LocalizeEffectName(effect, source);
         }
 
         internal static string LocalizeEffectName(Effect effect, string source)
@@ -167,7 +201,30 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (effect is ProjectileReflectionShield shield && source == $"Reflects incoming projectiles and thrown objects at a {shield.Chance}% chance."
                 && Text("Reflection") is string reflection)
                 return reflection.StartReplace().SetArgument("chance", shield.Chance, Silent: true).ToString();
-            return ArmorEffectText(effect, source, details: true) ?? Match("EffectDetails", kind, source) ?? source;
+            return ReviewedEffectPanel(effect, source, description: false) ?? ArmorEffectText(effect, source, details: true)
+                ?? Match("EffectDetails", kind, source) ?? source;
+        }
+
+        private static string ReviewedEffectPanel(Effect effect, string source, bool description)
+        {
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(source) || effect.GetType().Assembly != typeof(Effect).Assembly)
+                return null;
+            if (effect is EnergyCellChargeLevelEffect power && (power.Level != 1 || power.DisplayName != "{{r|low power}}"))
+                return null;
+            string kind = effect switch
+            {
+                Bleeding => nameof(Bleeding),
+                ITimeDilated => nameof(ITimeDilated),
+                Poisoned => nameof(Poisoned),
+                _ => effect.GetType().Name,
+            };
+            if (!ReviewedPanelFrames.TryGetValue((kind, description), out var frames))
+                return null;
+            foreach (var frame in frames)
+                if (frame.TryMatch(source, out string amount)
+                    && Strings.TryGetString(ReviewedPanelScope, frame.Key, out string localized) && !string.IsNullOrEmpty(localized))
+                    return amount == null ? localized : localized.StartReplace().SetArgument("amount", amount, Silent: true).ToString();
+            return null;
         }
 
         private static string ArmorEffectText(Effect effect, string source, bool details)

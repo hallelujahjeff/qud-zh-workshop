@@ -1,6 +1,7 @@
 """Stage the reviewed reasons for automatic actions and status messages."""
 
 import json
+import re
 from xml.etree import ElementTree as ET
 
 from ability_status_catalog import SCOPE as EFFECTS, part
@@ -46,6 +47,87 @@ ARMOR_PANEL_LABELS = (
     ("ShatteredArmor", "QudL10n.LOC-007678", "cracked"),
     ("ShatteredArmor", "QudL10n.LOC-007084", "{{r|cracked}}"),
 )
+EFFECT_PANEL_SCOPE = "QudL10n.Character.ReviewedEffectPanels"
+EFFECT_PANELS = (
+    ("Bleeding", "QudL10n.LOC-006830", "Details", "Dice", 4),
+    ("EnergyCellChargeLevelEffect", "QudL10n.LOC-007149", "Details", "None", 1, "Nearly drained of core power."),
+    ("ITimeDilated", "ITimeDilated Description", "Description", "Number", 1),
+    ("ITimeDilated", "ITimeDilated Details", "Details", "Number", 1),
+    ("LifeDrain", "LifeDrain Details", "Details", "Dice", 1),
+    ("Meditating", "Meditating Details", "Details", "Number", 1),
+    ("MobilityImpaired", "MobilityImpaired Details", "Details", "Number", 2),
+    ("Paralyzed", "Paralyzed Details", "Details", "Number", 2),
+    ("PhasePoisoned", "PhasePoisoned Details", "Details", "Dice", 1),
+    ("PoisonGasPoison", "PoisonGasPoison Details", "Details", "Number", 1),
+    ("Poisoned", "Poisoned Details", "Details", "Dice", 1),
+    ("Rusted", "QudL10n.RightPanelLog.Rusted", "Details", "None", 1, "-70 Quickness\nDoesn't function properly."),
+    ("Rusted", "QudL10n.RightPanelLog.Rusted", "Details", "None", 1,
+     "Doesn't function properly and can't be equipped.\nWill erode into dust if rusted again."),
+    ("ShadeOil_Tonic", "QudL10n.LOC-007074", "Description", "None", 1),
+    ("Shaken", "Shaken Details", "Details", "Number", 1),
+    ("SporeCloudPoison", "SporeCloudPoison Details", "Details", "Number", 1),
+    ("Stun", "Stun Details", "Details", "Number", 2),
+    ("Submerged", "QudL10n.RightPanelLog.Submerged", "Details", "None", 1, "Staying underwater."),
+    ("ToughnessBoosted", "ToughnessBoosted Details", "Details", "Number", 1),
+    ("ToughnessDrained", "ToughnessDrained Details", "Details", "Number", 1),
+)
+
+
+def effect_panel_frames(inputs, write):
+    by_context = {}
+    for (context, raw), node in inputs.items():
+        by_context.setdefault(context, {})[raw] = node
+    rules = {}
+    for kind, context, channel, parameter, count, *selected in EFFECT_PANELS:
+        candidates = by_context[context]
+        rows = [(raw, candidates[raw]) for raw in selected or sorted(candidates)]
+        if len(rows) != count:
+            raise ValueError(f"Unexpected effect panel forms: {context}")
+        frames = rules.setdefault((kind, channel), [])
+        for raw, node in rows:
+            text = CLEAN.sub("", value(node))
+            argument = re.search(r"=[^=]+=", raw)
+            prefix, suffix = raw, ""
+            format_kind = "None"
+            if argument:
+                slot = argument.group()
+                if parameter == "None" or raw.count("=") != 2 or text.count(slot) != 1:
+                    raise ValueError(f"Invalid effect panel argument: {context} / {raw}")
+                prefix, suffix = raw[:argument.start()], raw[argument.end():]
+                text = text.replace(f" {slot} ", slot).replace(f" {slot}/", f"{slot}/").replace(slot, "=amount=")
+                format_kind = parameter
+            if kind == "ITimeDilated":
+                text = text.replace("行动速度", "迅捷")
+            if kind in ("Poisoned", "PhasePoisoned"):
+                text = text.replace("=amount=/2 ", "（=amount=）÷2")
+            key = f"{kind}.{channel}.{len(frames) + 1}"
+            write(EFFECT_PANEL_SCOPE, key, text + MARK)
+            frames.append((prefix, suffix, key, format_kind))
+    lines = []
+    def encode(text):
+        return json.dumps(text, ensure_ascii=False)
+
+    for (kind, channel), frames in rules.items():
+        is_description = str(channel == "Description").lower()
+        lines.append(f'            [("{kind}", {is_description})] = new PanelFrame[] {{')
+        for prefix, suffix, key, format_kind in frames:
+            lines.append(f"                new PanelFrame({encode(prefix)}, {encode(suffix)}, {encode(key)}, PanelValue.{format_kind}),")
+        lines.append("            },")
+    source = """namespace HallelujahJeff.QudZhWorkshopProbe
+{
+    using System.Collections.Generic;
+
+    internal static partial class AbilityStatusText
+    {
+        private const string ReviewedPanelScope = "QudL10n.Character.ReviewedEffectPanels";
+        private static readonly Dictionary<(string Kind, bool Description), PanelFrame[]> ReviewedPanelFrames = new()
+        {
+%s
+        };
+    }
+}
+""" % "\n".join(lines)
+    return source.encode("utf-8")
 STATUS_PARTICLES = {
     "*crippled*", "*knocked prone*", "*made save vs. stun*", "*mobility impaired*", "*overburdened*",
     "*paralyzed*", "*remains stunned*", "*scintillating*", "*stunned*", "*suppressed*",
@@ -117,6 +199,11 @@ def add(catalog, merged, release, audit):
 
     def state(kind, raw, text):
         write(EFFECTS, EFFECTS + ":EffectName:" + part(kind) + raw, text)
+
+    panel_rules = effect_panel_frames(inputs, write)
+    low_power = "{{r|low power}}"
+    state("XRL.World.Effects.EnergyCellChargeLevelEffect", low_power,
+          CLEAN.sub("", value(inputs["QudL10n.LOC-007149", low_power])) + MARK)
 
     melee_hits = {
         f"{side}.{mode}.{damage}.{critical}"
@@ -268,4 +355,4 @@ def add(catalog, merged, release, audit):
                 raise ValueError(f"The reviewed attack frame changed: {key}")
             write(DAMAGE_IMPALEMENT, key, text.replace("攻击", "穿刺"))
             write(DAMAGE_SHRAPNEL, key, text.replace("攻击", "破片"))
-    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True), panel_rules

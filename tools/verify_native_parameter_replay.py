@@ -25,7 +25,8 @@ from upstream_lookup_catalog import (
 from map_secret_catalog import COMPOSED_IDS, EXISTING_FIXED, audited_labels
 from status_notice_catalog import (
     DAMAGE_DEFAULT, DAMAGE_IMPALEMENT, DAMAGE_SHRAPNEL, HOOKED_BREAK, IMPALER, LATCH_DETAILS, MARK as STATUS_MARK, MEAL, SPOT,
-    CRACKED_NOTICE, CRIPPLE_NOTICE, MELEE_GUARD, MELEE_HIT, MELEE_INTERRUPT, MELEE_OUTCOME, STATUS_FEEDBACK, TRAP_CAUSE, TWO_HEADED,
+    CRACKED_NOTICE, CRIPPLE_NOTICE, EFFECT_PANEL_SCOPE, MELEE_GUARD, MELEE_HIT, MELEE_INTERRUPT, MELEE_OUTCOME, STATUS_FEEDBACK,
+    TRAP_CAUSE, TWO_HEADED,
 )
 from cookbook_catalog import CLUES as TITLE_CLUES, FOCAL, READING as MARKOV_READING, SCOPE as TITLE_SCOPE
 from journal_note_catalog import CHAVVAH, REVEAL as OBSERVATION_REVEAL, SHARE as MAP_SHARE
@@ -243,12 +244,14 @@ def verify(game, merged, review, audit, out):
     tested = {(case["context"], case["id"]) for case in fixtures}
     armor_frames = sorted(key for key in fields if key[0] == STATUS_SCOPE
                           and key[1].startswith((STATUS_SCOPE + ":ArmorDescription:", STATUS_SCOPE + ":ArmorDetails:")))
-    for index, key in enumerate(armor_frames):
+    reviewed_panels = sorted(key for key in fields if key[0] == EFFECT_PANEL_SCOPE and "=amount=" in fields[key])
+    panel_frames = armor_frames + reviewed_panels
+    for index, key in enumerate(panel_frames):
         for amount in ("0", "12"):
-            fixtures.append({"name": f"Armor status {index} amount {amount}", "context": key[0], "id": key[1],
+            fixtures.append({"name": f"Status panel {index} amount {amount}", "context": key[0], "id": key[1],
                              "reader": "stock-string-frame", "arguments": {"amount": amount},
                              "expected": fields[key].removesuffix(STATUS_MARK).replace("=amount=", amount), "suffix": STATUS_MARK})
-    tested.update(armor_frames)
+    tested.update(panel_frames)
     if any(context.startswith(DIMENSION_SCOPE) for context, _ in fields):
         identities = [case for case in archive_cases
                       if case["context"] in DIMENSION_IDENTITIES and case["reader"] == "generated-dimension"]

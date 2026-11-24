@@ -22,11 +22,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             int space = source.LastIndexOf(' ');
             if (space <= 0 || !int.TryParse(source.Substring(space + 1), out _))
                 return source;
-            string[] attributes = source.Substring(0, space).Split('/').Select(key =>
-                AbilityStatusText.Text("StatAttribute:" + key.Trim())).ToArray();
+            string[] keys = source.Substring(0, space).Split('/').Select(key => key.Trim()).ToArray();
+            string[] attributes = keys.Select(key => AbilityStatusText.Text("StatAttribute:" + key)).ToArray();
             string template = attributes.All(attribute => attribute != null) ? AbilityStatusText.Text("StatValue:AttributeSave") : null;
-            return template?.StartReplace().SetArgument("attribute", string.Join("／", attributes), Silent: true)
-                .SetArgument("difficulty", source.Substring(space + 1), Silent: true).ToString() ?? source;
+            if (template == null)
+                return source;
+            string display = template.StartReplace().SetArgument("attribute", string.Join("／", attributes), Silent: true)
+                .SetArgument("difficulty", source.Substring(space + 1), Silent: true).ToString();
+            return keys.Contains("MA") ? display + CombatNoticeText.Mark : display;
         }
 
         private static string Display(string source, StatCollector stats, string key, ref string unit)

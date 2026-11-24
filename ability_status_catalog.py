@@ -150,7 +150,9 @@ def generate(release, catalog):
             ET.SubElement(root, "string", Context="activated ability classes", ID=row.attrib["ID"], Value=value)
             counts["AbilityClass"] = counts.get("AbilityClass", 0) + 1
         elif context == "QudL10n Statistic Key Display":
-            add("StatAttribute", "StatAttribute:" + row.attrib["ID"], row.get("Value") or row.text)
+            key = row.attrib["ID"]
+            text = row.get("Value") or row.text
+            add("StatAttribute", "StatAttribute:" + key, text.replace("心灵护甲", "精神护甲") if key == "MA" else text)
     if counts.get("Book") != len(BOOK_LABELS) or not set(group[:-1] for group in PREFIXES.values()) <= counts.keys():
         raise ValueError("The verified ability or status resources are incomplete.")
     return ET.tostring(root, encoding="utf-8", xml_declaration=True), counts

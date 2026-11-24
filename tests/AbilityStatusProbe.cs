@@ -9,6 +9,7 @@ using ConsoleLib.Console;
 using HarmonyLib;
 using Qud.UI;
 using XRL;
+using XRL.Blueprints;
 using XRL.UI;
 using XRL.World;
 using XRL.World.Effects;
@@ -21,6 +22,19 @@ internal static partial class QuestPreviewProbe
     private static List<(string Title, string Page)> capturedBooks;
     private static GameObject statusBookActor;
     private static string statusBookActorName;
+    private static bool? statusFixtureTrueKin;
+
+    [HarmonyPatch(typeof(GameObject), nameof(GameObject.IsTrueKin))]
+    private static class StatusGenotypeProbe
+    {
+        private static bool Prefix(GameObject __instance, ref bool __result)
+        {
+            if (__instance != statusBookActor || !statusFixtureTrueKin.HasValue)
+                return true;
+            __result = statusFixtureTrueKin.Value;
+            return false;
+        }
+    }
 
     [HarmonyPatch(typeof(GameObject), nameof(GameObject.DisplayName), MethodType.Getter)]
     private static class StatusBookActorProbe
@@ -131,6 +145,7 @@ internal static partial class QuestPreviewProbe
         Bindings(book, "EffectDetails", 1);
 
         var audit = new List<string> { "Path,Identity,Display" };
+        var fixedDetails = new Dictionary<Type, Dictionary<string, string>>();
         void Record(string path, string id, string display) => audit.Add(string.Join(",", new[] { path, id, display ?? "" }
             .Select(value => "\"" + value.Replace("\"", "\"\"") + "\"")));
         string NativeName(ActivatedAbilityEntry ability) =>
@@ -165,6 +180,12 @@ internal static partial class QuestPreviewProbe
                 }
                 Check(source == "StressedQuickness" && effect == typeof(Stressed) || strings.Contains(source),
                     "The archived detail no longer matches its original effect: " + identity + "/" + source);
+                if (source != "StressedQuickness")
+                {
+                    if (!fixedDetails.TryGetValue(effect, out var phrases))
+                        fixedDetails.Add(effect, phrases = new Dictionary<string, string>());
+                    phrases.Add(source, (string)row.Attribute("Value"));
+                }
                 Record("effect detail binding", identity, source);
                 continue;
             }
@@ -250,18 +271,20 @@ internal static partial class QuestPreviewProbe
         {
             missileNames = null;
         }
-        VerifyStatusPanels(chinese, flame, Record);
+        VerifyStatusPanels(chinese, flame, fixedDetails, Record);
         File.WriteAllLines(auditPath, audit);
         System.Console.WriteLine("Ability and status: original name replacer, all exact ability resources, field guards, "
             + "dynamic bindings, modern panels and legacy effects book passed.");
     }
 
-    private static void VerifyStatusPanels(bool chinese, ActivatedAbilityEntry flame, Action<string, string, string> record)
+    private static void VerifyStatusPanels(bool chinese, ActivatedAbilityEntry flame,
+        Dictionary<Type, Dictionary<string, string>> fixedDetails, Action<string, string, string> record)
     {
         capturedSkins = new List<(UITextSkin, string)>();
         capturedBooks = new List<(string, string)>();
-        var actor = Blank<GameObject>();
+        var actor = new GameObject();
         GC.SuppressFinalize(actor);
+        actor.SetBlueprint(new GameObjectBlueprint { Name = "Status panel fixture", Tags = new Dictionary<string, string>() });
         statusBookActor = actor;
         statusBookActorName = chinese ? "{{G|旅人}}" : "{{G|traveler}}";
         try
@@ -347,9 +370,156 @@ internal static partial class QuestPreviewProbe
             line.setData(new CharacterEffectLineData { effect = renamed });
             Check(capturedSkins.Last().Text == renamed.DisplayName, "The armor panel overwrote a custom display name.");
             System.Console.WriteLine("Armor status panels: three stock effects, zero and stacked values, modern row and detail, and legacy book passed.");
+
+            void CheckDetails(Effect effect, string raw, string expected)
+            {
+                effect.Object = actor;
+                Check(effect.GetDetails() == raw, "Unexpected original status detail for " + effect.GetType().Name);
+                actor.Effects.Clear();
+                actor.Effects.Add(effect);
+                Check(effect.GetDescription() != null, "Fixture could not show stock status " + effect.GetType().Name);
+                status.HandleHighlightEffect(new CharacterEffectLineData { effect = effect });
+                string shown = expected.Replace("\n", "\n  ");
+                Check(capturedSkins.Last().Text.Replace("\r\n", "\n").TrimEnd() == shown, "Wrong modern status detail for " + effect.GetType().Name
+                    + ": " + capturedSkins.Last().Text);
+                actor.ShowActiveEffects();
+                string page = capturedBooks.Last().Page.Replace("\r\n", "\n");
+                Check(page.EndsWith("}}  " + shown + "\n", StringComparison.Ordinal),
+                    "Wrong status book detail for " + effect.GetType().Name + ": " + page);
+                record("stock status detail panel", effect.GetType().Name + "/" + raw, expected);
+            }
+
+            int fixedVariants = 0;
+            foreach (var entry in fixedDetails)
+            {
+                var type = entry.Key;
+                var effect = (Effect)FormatterServices.GetUninitializedObject(type);
+                effect.Object = actor;
+                effect.DisplayName = "Visible status fixture";
+                var seen = new HashSet<string>();
+                int[] variants = effect is Sitting ? new[] { 5, 1, -2, -5, -10 }
+                    : effect is StunGasStun ? new[] { 61, 60, 40 }
+                    : entry.Value.Count > 1 ? new[] { 0, 1 } : new[] { 0 };
+                foreach (int variant in variants)
+                {
+                    statusFixtureTrueKin = variant == 1;
+                    var tags = actor.GetBlueprint().Tags;
+                    if (effect is Wakeful && variant == 1)
+                        tags["Robot"] = "";
+                    else
+                        tags.Remove("Robot");
+                    if (effect is Sitting sittingEffect)
+                        sittingEffect.Level = variant;
+                    if (effect is StunGasStun gas)
+                        gas.Density = variant;
+                    if (variant == 1 && effect is LongbladeStance_Aggressive)
+                        actor.AddPart(new XRL.World.Parts.Skill.LongBladesImprovedAggressiveStance(), DoRegistration: false);
+                    if (variant == 1 && effect is LongbladeStance_Defensive)
+                        actor.AddPart(new XRL.World.Parts.Skill.LongBladesImprovedDefensiveStance(), DoRegistration: false);
+                    if (variant == 1 && effect is LongbladeStance_Dueling)
+                        actor.AddPart(new XRL.World.Parts.Skill.LongBladesImprovedDuelistStance(), DoRegistration: false);
+                    string raw = effect.GetDetails();
+                    Check(entry.Value.ContainsKey(raw) && seen.Add(raw), "Missing or duplicate fixed status branch for " + type.Name);
+                    CheckDetails(effect, raw, chinese ? entry.Value[raw] : raw);
+                    fixedVariants++;
+                }
+                Check(seen.Count == entry.Value.Count, "Unverified fixed status variants for " + type.Name);
+            }
+            statusFixtureTrueKin = null;
+            Check(fixedDetails.Count == 45 && fixedVariants == 61, "The fixed status audit unexpectedly changed scope.");
+            System.Console.WriteLine($"Fixed effect panels: {fixedVariants} stock return variants from {fixedDetails.Count} effects.");
+
+            const string poisonTail = "\n无法恢复生命值。\n治疗效果减半。\n毒性消退后会生病。";
+            var examples = new List<(Effect Effect, string Text)>
+            {
+                (new EnergyCellChargeLevelEffect { Level = 1, DisplayName = "{{r|low power}}", Details = "Nearly drained of core power." }, "核心电量即将耗尽。"),
+                (new LifeDrain { Damage = "1d4+2" }, "每回合被汲取1d4+2点生命。"),
+                (new HolographicBleeding { Damage = "3" }, "每回合受到3点伤害。"),
+                (new Nosebleed { Damage = "1" }, "每回合受到1点伤害。内出血。"),
+                (new Meditating(), "以平时三倍的速度恢复生命。\n负面状态的消退速度为平时的三倍。\n执行其他动作或在同一轮内受到12点伤害时，冥想结束。"),
+                (new MobilityImpaired { Amount = 15 }, "因肢体缺失或折断，移动速度 -15"),
+                (new MobilityImpaired { Amount = 0 }, "肢体缺失或折断，行动受限。"),
+                (new Paralyzed { DVPenalty = -7 }, "无法移动或攻击。\n闪避值 -7"),
+                (new Paralyzed { DVPenalty = 0 }, "无法移动或攻击。\n闪避值设为 0。"),
+                (new PhasePoisoned { DamageIncrement = "2d4" }, "处于相位状态。\n每回合受到（2d4）÷2点伤害。" + poisonTail),
+                (new Poisoned { DamageIncrement = "1d6-1" }, "每回合受到（1d6-1）÷2点伤害。" + poisonTail),
+                (new StingerPoisoned { DamageIncrement = "1d3" }, "每回合受到（1d3）÷2点伤害。" + poisonTail),
+                (new PoisonGasPoison { Damage = 7 }, "每回合受到7点伤害。"),
+                (new Shaken { Level = 5 }, "闪避值 -5"),
+                (new SporeCloudPoison { Damage = 13 }, "每回合受到13点伤害。"),
+                (new Stun { DVPenalty = -3 }, "无法行动。\n闪避值 -3"),
+                (new Stun { DVPenalty = 0 }, "无法行动。\n闪避值设为 0。"),
+                (new Submerged(), "正在水下潜伏。"),
+                (new TimeDilatedIndependent { SpeedPenalty = 20 }, "迅捷 -20"),
+                (new TimeDilated { SpeedPenalty = 0 }, "迅捷 0"),
+            };
+            actor.Statistics["Willpower"] = new Statistic(new StatisticBlueprint { Name = "Willpower", Minimum = 1 })
+                { Owner = actor, _Value = 24 };
+            foreach (bool internalBleeding in new[] { false, true })
+            foreach (bool bandaged in new[] { false, true })
+            {
+                string state = internalBleeding ? bandaged ? "内出血，已包扎。" : "内出血。" : bandaged ? "已包扎。" : "";
+                examples.Add((new Bleeding { Damage = "2d3+1", Internal = internalBleeding, Bandaged = bandaged }, "每回合受到2d3+1点伤害。" + state));
+            }
+            var strengthened = new ToughnessBoosted();
+            AccessTools.Field(typeof(ToughnessBoosted), "Bonus").SetValue(strengthened, 4);
+            examples.Add((strengthened, "体质 +4"));
+            var weakened = new ToughnessDrained();
+            AccessTools.Field(typeof(ToughnessDrained), "Penalty").SetValue(weakened, 3);
+            examples.Add((weakened, "体质 -3"));
+            foreach (var (effect, text) in examples)
+            {
+                effect.Object = actor;
+                string raw = effect.GetDetails();
+                CheckDetails(effect, raw, PanelText(text, raw));
+            }
+            foreach (bool creature in new[] { false, true })
+            {
+                var tags = actor.GetBlueprint().Tags;
+                if (creature)
+                    tags["Creature"] = "";
+                else
+                    tags.Remove("Creature");
+                var rusted = new Rusted { Object = actor };
+                string raw = rusted.GetDetails();
+                string local = creature ? "迅捷 -70\n运作异常。" : "运作异常，无法装备。\n再次锈蚀时会化为尘土。";
+                CheckDetails(rusted, raw, PanelText(local, raw));
+            }
+            foreach (var (effect, localized, tagged) in new (Effect, string, bool)[] {
+                (new TimeDilatedIndependent { SpeedPenalty = 20 }, "时间膨胀（迅捷 {{C|-20}}）", true),
+                (new ShadeOil_Tonic(), "{{shade|影油}}药剂", true),
+                (new Trance(), "神游恍惚", false),
+            })
+            {
+                effect.Object = actor;
+                string raw = effect.GetDescription();
+                actor.Effects.Clear();
+                actor.Effects.Add(effect);
+                actor.ShowActiveEffects();
+                string expected = chinese ? localized + (tagged ? mark : "") : raw;
+                Check(capturedBooks.Last().Page.Contains(expected), "Wrong status book headline: " + capturedBooks.Last().Page);
+                record("stock status book headline", effect.GetType().Name, expected);
+            }
+            var power = new EnergyCellChargeLevelEffect { Level = 0, DisplayName = "Custom cell", Details = "Nearly drained of core power." };
+            CheckDetails(power, power.Details, power.Details);
+            var reflection = new ProjectileReflectionShield { Chance = 45, Details = "Reflects incoming projectiles and thrown objects at a 45% chance." };
+            CheckDetails(reflection, reflection.Details, chinese ? "有 45% 的概率反弹飞来的投射物和投掷物。" : reflection.Details);
+            var customBleeding = new Bleeding { Damage = "Custom damage" };
+            string custom = customBleeding.GetDetails();
+            CheckDetails(customBleeding, custom, custom);
+            actor.Statistics["MA"] = new Statistic(new StatisticBlueprint { Name = "MA", Minimum = 0 }) { Owner = actor, _Value = 8 };
+            var food = new CookingDomainFear_UnitBonusMA();
+            food.Init(actor);
+            food.Apply(actor, null);
+            Check(actor.Stat("MA") == 10 && food.GetDescription() == PanelText("精神护甲 +2", "+2 MA"),
+                "The native meal effect changed its value or failed to use the reviewed term.");
+            food.Remove(actor, null);
+            Check(actor.Stat("MA") == 8, "The native meal effect no longer restores mental armor.");
+            System.Console.WriteLine("Reviewed effect panels: dice, optional bleeding clauses, victim and equipment rust, status headings and untouched custom data passed.");
         }
         finally
         {
+            statusFixtureTrueKin = null;
             statusBookActor = null;
             statusBookActorName = null;
             capturedSkins = null;

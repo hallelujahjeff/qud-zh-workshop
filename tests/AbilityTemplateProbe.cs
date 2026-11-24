@@ -160,6 +160,8 @@ internal static partial class QuestPreviewProbe
         Render("ability CommandShieldSlam", "KnockdownSave", "Strength 22", "",
             chinese ? "{{R|力量 22}}" : "{{R|Strength 22}}", -1);
         Render("ability CommandRunOver", "Daze", "Custom ability 12", "", "Custom ability 12");
+        Render("ability CommandRunOver", "Daze", "Strength / MA 12", "",
+            chinese ? "力量／精神护甲 12〔第2轮〕" : "Strength / MA 12");
         Render("other template", "TurretName", "random turret", "", "random turret");
         Render("ability CommandToggleNocturnalApex", "Cooldown", "once per night", "", chinese ? "每晚一次" : "once per night");
         if (chinese)
