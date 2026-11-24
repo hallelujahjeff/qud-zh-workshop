@@ -16,6 +16,9 @@ EXPLICIT_ACTOR = {"XRL.World.IComponent`1::XDidY", "XRL.World.Capabilities.Messa
 EXPLICIT_TARGET = {"XRL.World.IComponent`1::XDidYToZ", "XRL.World.Capabilities.Messaging::XDidYToZ"}
 TARGET_DESTINATIONS = {DESTINATION, *EXPLICIT_TARGET}
 ACTOR_DESTINATIONS = {ACTOR_DESTINATION, *EXPLICIT_ACTOR}
+DUAL_DESTINATIONS = {"XRL.World.IComponent`1::DidXToYWithZ", "XRL.World.IComponent`1::WDidXToYWithZ"}
+RELEASE_DESTINATION = "XRL.World.IComponent`1::AddPlayerMessage"
+RELEASE_LOCS = {"LOC-002105", "LOC-002106"}
 BREATH_TYPES = {
     "fire": "FireBreather", "ice": "IceBreather", "confusion gas": "ConfusionBreather",
     "acid gas": "CorrosiveBreather", "normality gas": "NormalityBreather", "poison gas": "PoisonBreather",
@@ -40,12 +43,21 @@ OBJECT = {"object", "target", "targetName", "water", "projectile", "student", "s
           "projectileName", "obstacleName", "input", "deviceName", "mineName", "enclosureName"}
 
 
-def normalize(value, actor_only=False):
+def normalize(value, actor_only=False, dual=False):
     def bind(match):
         argument = match[1]
         base = argument.split("|", 1)[0]
         if argument in SUBJECT or base == "actor.exactLegacyMessageSubject:reviewZh":
             return "=actor="
+        if dual:
+            if base in {"input", "direct", "target", "item"}:
+                return "=direct="
+            if base in {"products.andList", "indirect", "tool", "container"}:
+                return "=indirect="
+            if base == "where":
+                return "=direction="
+            if base == "verb.reviewZhConversion#preposition":
+                return "=conversion="
         if actor_only and (base in {"source", "constraint", "liquidName", "webName", "targets", "loss", "state", "rank",
                                     "rewards", "projectile", "object", "mutation", "skill", "tool", "act"}
                            or argument == "projectiles.andList"):
@@ -82,10 +94,10 @@ def generate(release, audit, catalog, native_review=None):
     for part, value in HEAD_NAMES.items():
         ET.SubElement(overlay, "string", Context=SCOPE, ID=f"{SCOPE}:Head:{part.lower()}", Value=value)
 
-    def add(loc, suffix, value, actor_only=False):
+    def add(loc, suffix, value, actor_only=False, dual=False):
         if not value or CLEAN.search(value):
             raise ValueError(f"Missing reviewed narrative resource: {loc}{suffix}")
-        ET.SubElement(overlay, "string", Context=SCOPE, ID=f"{SCOPE}:{loc}{suffix}", Value=normalize(value, actor_only))
+        ET.SubElement(overlay, "string", Context=SCOPE, ID=f"{SCOPE}:{loc}{suffix}", Value=normalize(value, actor_only, dual))
 
     def register(loc, suffix, context, source, actor_only=False):
         add(loc, suffix, texts.get((context, source)), actor_only)
@@ -209,6 +221,11 @@ def generate(release, audit, catalog, native_review=None):
         else:
             design_variants(loc, row)
 
+    def dual_resource(installed, loc):
+        keys = installed.get("verified_round2_keys") or installed["installed_keys_in_method"]
+        for context, source in keys:
+            add(loc, ":" + source.lower() if len(keys) > 1 else "", texts[context, source], dual=True)
+
     native_overrides = {
         "LOC-002215": ("LOC-002215", "=actorName==verb= down on"),
         "LOC-002232": ("LOC-002232", "=actorName==verb= from"),
@@ -227,19 +244,30 @@ def generate(release, audit, catalog, native_review=None):
     target_count = 0
     actor_count = 0
     explicit_count = 0
+    dual_count = 0
+    release_rules = []
     with audit.open(encoding="utf-8-sig") as stream:
         for line in stream:
             row = json.loads(line)
             destination = row["destination"]
-            if destination not in TARGET_DESTINATIONS | ACTOR_DESTINATIONS or row["id"] not in by_site:
+            if row["id"] not in by_site:
                 continue
             installed = by_site[row["id"]]
             loc = installed["loc"]
+            if destination == RELEASE_DESTINATION and loc in RELEASE_LOCS:
+                release_rules.append((row["token"], row["destination_token"], row["il_offset"], row["caller"].removeprefix("."), loc))
+                continue
+            if destination not in TARGET_DESTINATIONS | ACTOR_DESTINATIONS | DUAL_DESTINATIONS:
+                continue
             actor_only = destination in ACTOR_DESTINATIONS
             options = row["source_contract"]["specified_arguments"]
             if any(arg["parameter"] == "ExpectMessage" and arg["expression"] != "null" for arg in options):
                 raise ValueError(f"Narrative call already uses its expectation argument: {loc}")
             rules.append((row["token"], row["destination_token"], row["il_offset"], row["caller"].removeprefix("."), loc))
+            if destination in DUAL_DESTINATIONS:
+                dual_count += 1
+                dual_resource(installed, loc)
+                continue
             if destination in EXPLICIT_ACTOR | EXPLICIT_TARGET:
                 explicit_count += 1
             elif actor_only:
@@ -268,7 +296,7 @@ def generate(release, audit, catalog, native_review=None):
                 elif loc == "LOC-003452":
                     register(loc, ":strip", context, "Strip")
                     register(loc, ":spin", context, "Spin")
-    if (target_count, actor_count, explicit_count) != (53, 114, 77):
+    if (target_count, actor_count, explicit_count, dual_count, len(release_rules)) != (53, 114, 77, 8, 2):
         raise ValueError("Narrative rules do not match the audited action messages.")
     for loss in ("bleeding", "leaking", "oozing", "fluxing"):
         register("Loss", ":" + loss, "QudL10n Circulatory Loss Term", loss)
@@ -277,6 +305,9 @@ def generate(release, audit, catalog, native_review=None):
     add("State", ":stuck in", "困在=target=里")
     add("State", ":grabbed by", "被=target=抓住")
     register("Constraint", "", "QudL10n.RightPanelLog.LatchedOnto", "being latched onto")
+    release_text = texts["QudL10n.RightPanelLog.LatchedOnto", "Release"]
+    for suffix, value in (("Other", release_text), ("Player", release_text.replace("=subject==color=。", "=subject=。"))):
+        ET.SubElement(overlay, "string", Context=SCOPE, ID=f"{SCOPE}:Release:{suffix}", Value=value)
     for (context, source), value in texts.items():
         if context in {"QudL10n.RightPanelLog.NoTeleport", "QudNativeReview FallsApart Message"}:
             ET.SubElement(overlay, "string", Context=context, ID=source, Value=value)
@@ -302,6 +333,9 @@ def generate(release, audit, catalog, native_review=None):
 
     entries = "\n".join(f"            (0x{caller:08X}, 0x{destination:08X}, {offset}, {json.dumps(name)}, {json.dumps(loc)}),"
                         for caller, destination, offset, name, loc in rules)
+    release_entries = "\n".join(
+        f"            (0x{caller:08X}, 0x{destination:08X}, {offset}, {json.dumps(name)}, {json.dumps(loc)}),"
+        for caller, destination, offset, name, loc in release_rules)
     generated = f"""namespace HallelujahJeff.QudZhWorkshopProbe
 {{
     internal static class NarrativeRouteRules
@@ -310,8 +344,12 @@ def generate(release, audit, catalog, native_review=None):
         {{
 {entries}
         }};
+        internal static readonly (int Caller, int Destination, int Offset, string Name, string Loc)[] ReleaseRules =
+        {{
+{release_entries}
+        }};
     }}
 }}
 """
     return (generated.encode("utf-8"), ET.tostring(overlay, encoding="utf-8", xml_declaration=True),
-            target_count, actor_count, explicit_count)
+            target_count, actor_count, explicit_count, dual_count + len(release_rules))

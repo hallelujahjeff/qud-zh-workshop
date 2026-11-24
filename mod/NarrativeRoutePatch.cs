@@ -13,6 +13,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.UI;
     using XRL.World;
     using XRL.World.Capabilities;
+    using XRL.World.Effects;
     using XRL.World.Parts;
     using XRL.World.Text;
 
@@ -29,7 +30,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static bool IsDestination(CodeInstruction code) => (code.opcode == OpCodes.Call || code.opcode == OpCodes.Callvirt)
             && code.operand is MethodInfo method && method.Module == typeof(GameObject).Module
             && Destinations.Contains(method.MetadataToken)
-            && (method.Name == "DidX" || method.Name == "DidXToY" || method.Name == "XDidY" || method.Name == "XDidYToZ");
+            && (method.Name is "DidX" or "DidXToY" or "XDidY" or "XDidYToZ" or "DidXToYWithZ" or "WDidXToYWithZ");
 
         private static string Encode(string loc) => QuestText.IsChinese ? Marker + loc : null;
         private static string EncodeCount(string loc, int amount) => QuestText.IsChinese
@@ -354,7 +355,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return "一处头部（" + string.Join("或", names) + "）";
         }
 
-        private static int Capture(string site, TextBuilder message) => site == null ? 0 : message.Length;
+        internal static int Capture(string site, TextBuilder message) => site == null ? 0 : message.Length;
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator,
             MethodBase original)
@@ -412,6 +413,192 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal static bool SameWindow(List<CodeInstruction> left, List<CodeInstruction> right, int center)
             => Enumerable.Range(center - 2, 5).All(i => left[i].opcode == right[i].opcode
                 && (!(right[i].operand is MemberInfo || right[i].operand is string) || Equals(left[i].operand, right[i].operand)));
+    }
+
+    [HarmonyPatch(typeof(Messaging), "WDidXToYWithZ")]
+    internal static class NarrativeDualDisplayPatch
+    {
+        private const string Scope = NarrativeRoutePatch.Scope;
+
+        private static string Location(string source)
+        {
+            if (source != null)
+            {
+                foreach (string pronoun in new[] { "its", "his", "her", "their", "your" })
+                {
+                    string prefix = "to " + pronoun + " ";
+                    if (source.StartsWith(prefix, StringComparison.Ordinal))
+                        return NarrativeDisplayPatch.Direction("to the " + source.Substring(prefix.Length), moving: false);
+                }
+            }
+            return NarrativeDisplayPatch.Direction(source, moving: false);
+        }
+
+        private static string Conversion(string verb, string preposition)
+        {
+            if (!string.IsNullOrEmpty(preposition) && preposition is not ("into" or "成" or "变成"))
+                return null;
+            string action = verb switch
+            {
+                "convert" or "转换" => "转换", "grind" or "研磨" => "磨", "crush" or "碾碎" => "碾",
+                "press" or "压制" => "压", "break down" or "拆解" => "拆解", "melt" or "熔化" => "熔",
+                "process" or "加工" => "加工", _ => null,
+            };
+            return action == null ? null : action + "成了";
+        }
+
+        private static string ObjectText(TextBuilder message, int start, int end, GameObject actor, GameObject value, bool self)
+        {
+            if (self && value == actor)
+                return "自己";
+            if (value.IsPlayer())
+                return "你";
+            return NarrativeDisplayPatch.Reference(message.ToString(start, end - start));
+        }
+
+        private static void Display(string site, TextBuilder message, int actorEnd, int directStart, int directEnd,
+            int indirectStart, int indirectEnd, GameObject actor, GameObject direct, GameObject indirect,
+            string verb, string preposition, string extra, string subjectOverride)
+        {
+            if (site == null || !QuestText.IsChinese || actorEnd > directStart || directStart < 0 || directEnd < directStart
+                || indirectStart < directEnd || indirectEnd < indirectStart || indirectEnd > message.Length)
+                return;
+            string key = site;
+            string direction = "";
+            string conversion = "";
+            if (site == "LOC-003457")
+                key += ":" + verb;
+            else if (site == "LOC-003566")
+            {
+                key += preposition switch { "里" => ":in", "上" => ":on", _ => ":" + preposition };
+                direction = Location(extra);
+                if (direction == null)
+                    return;
+                if (direction.Length > 0)
+                    direction = "（" + direction + "）";
+            }
+            else if (site == "LOC-003876")
+            {
+                conversion = Conversion(verb, preposition);
+                if (conversion == null)
+                    return;
+            }
+            else if (site == "LOC-004119")
+                key += verb == "apply" ? ":applyto" : ":" + verb;
+
+            if (!Strings.TryGetString(Scope, Scope + ":" + key, out string template) || string.IsNullOrEmpty(template))
+                return;
+            bool self = subjectOverride == null;
+            string subject = actorEnd < 0 ? "你" : NarrativeDisplayPatch.Reference(message.ToString(0, actorEnd));
+            string directName = ObjectText(message, directStart, directEnd, actor, direct, self);
+            string indirectName = indirect == direct && (!self || indirect != actor) && !indirect.IsPlayer()
+                ? "它" : ObjectText(message, indirectStart, indirectEnd, actor, indirect, self);
+            string localized = template.StartReplace().SetArgument("actor", subject, Silent: true)
+                .SetArgument("direct", directName, Silent: true).SetArgument("indirect", indirectName, Silent: true)
+                .SetArgument("direction", direction, Silent: true).SetArgument("conversion", conversion, Silent: true).ToString();
+            message.Clear().Append(localized);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator,
+            MethodBase original)
+        {
+            var code = instructions.ToList();
+            var stock = PatchProcessor.GetOriginalInstructions(original);
+            var locals = original.GetMethodBody().LocalVariables;
+            var route = generator.DeclareLocal(typeof(string));
+            int expectation = Array.FindIndex(original.GetParameters(), parameter => parameter.Name == "ExpectMessage");
+            if (expectation < 0)
+                return code;
+            void InsertAt(int index, params CodeInstruction[] inserted)
+            {
+                inserted[0].labels.AddRange(code[index].labels);
+                code[index].labels.Clear();
+                code.InsertRange(index, inserted);
+            }
+
+            int[] anchors = { 68, 133, 140, 233, 276, 508, 593, 679, 686, 783, 839 };
+            if (stock.Count == 848 && code.Count == stock.Count && locals.Count == 24
+                && locals[0].LocalType == typeof(TextBuilder) && locals[13].LocalType == typeof(TextBuilder)
+                && anchors.All(i => NarrativeDisplayPatch.SameWindow(code, stock, i)))
+            {
+                var actorEnd = generator.DeclareLocal(typeof(int));
+                var directStart = generator.DeclareLocal(typeof(int));
+                var directEnd = generator.DeclareLocal(typeof(int));
+                var indirectStart = generator.DeclareLocal(typeof(int));
+                var indirectEnd = generator.DeclareLocal(typeof(int));
+                var capture = AccessTools.Method(typeof(NarrativeDisplayPatch), nameof(NarrativeDisplayPatch.Capture));
+                CodeInstruction Builder(bool player) => player
+                    ? new CodeInstruction(OpCodes.Ldloc_0) : new CodeInstruction(OpCodes.Ldloc_S, (byte)13);
+                void At(int index, bool player, LocalBuilder local)
+                    => InsertAt(index, new CodeInstruction(OpCodes.Ldloc, route), Builder(player),
+                        new CodeInstruction(OpCodes.Call, capture), new CodeInstruction(OpCodes.Stloc, local));
+                void Render(int index, bool player)
+                    => InsertAt(index, new CodeInstruction(OpCodes.Ldloc, route), Builder(player),
+                        player ? new CodeInstruction(OpCodes.Ldc_I4_M1) : new CodeInstruction(OpCodes.Ldloc, actorEnd),
+                        new CodeInstruction(OpCodes.Ldloc, directStart), new CodeInstruction(OpCodes.Ldloc, directEnd),
+                        new CodeInstruction(OpCodes.Ldloc, indirectStart), new CodeInstruction(OpCodes.Ldloc, indirectEnd),
+                        new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldarg_3), new CodeInstruction(OpCodes.Ldarg_S, (byte)5),
+                        new CodeInstruction(OpCodes.Ldarg_1), new CodeInstruction(OpCodes.Ldarg_S, (byte)4),
+                        new CodeInstruction(OpCodes.Ldarg_S, (byte)6), new CodeInstruction(OpCodes.Ldarg_S, (byte)8),
+                        CodeInstruction.Call(typeof(NarrativeDualDisplayPatch), nameof(Display)));
+
+                Render(839, false);
+                At(783, false, indirectEnd);
+                At(686, false, indirectStart);
+                At(679, false, directEnd);
+                At(593, false, directStart);
+                At(508, false, actorEnd);
+                Render(276, true);
+                At(233, true, indirectEnd);
+                At(140, true, indirectStart);
+                At(133, true, directEnd);
+                At(68, true, directStart);
+            }
+            InsertAt(0, new CodeInstruction(OpCodes.Ldarga_S, (byte)expectation),
+                CodeInstruction.Call(typeof(NarrativeRoutePatch), nameof(NarrativeRoutePatch.Decode)), new CodeInstruction(OpCodes.Stloc, route));
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(LatchedOnto), nameof(LatchedOnto.Expired))]
+    internal static class NarrativeLatchReleasePatch
+    {
+        private const string Scope = NarrativeRoutePatch.Scope;
+
+        private static string Release(string[] parts)
+        {
+            if (!QuestText.IsChinese || (parts.Length != 5 && parts.Length != 9) || parts[0] != parts[2])
+                return string.Concat(parts);
+            bool player = parts.Length == 5;
+            if ((player && parts[4] != " you.") || (!player && (parts[7] != parts[0] || parts[8] != ".")))
+                return string.Concat(parts);
+            string target = player ? "你" : NarrativeDisplayPatch.Reference(parts[5] + parts[6]);
+            string key = Scope + (player ? ":Release:Player" : ":Release:Other");
+            if (!Strings.TryGetString(Scope, key, out string template) || string.IsNullOrEmpty(template))
+                return string.Concat(parts);
+            string source = NarrativeDisplayPatch.Reference(parts[1]).Replace("'s ", "的").Replace("s' ", "s的");
+            return template.StartReplace().SetArgument("source", source, Silent: true)
+                .SetArgument("subject", target, Silent: true).SetArgument("color", parts[0] ?? "", Silent: true).ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var stock = PatchProcessor.GetOriginalInstructions(original);
+            if (code.Count != stock.Count)
+                return code;
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            var release = AccessTools.Method(typeof(NarrativeLatchReleasePatch), nameof(Release));
+            int[] offsets = FixedNoticePatch.StockOffsets(stock);
+            foreach (var rule in NarrativeRouteRules.ReleaseRules.Where(row => row.Caller == original.MetadataToken))
+            {
+                int index = Array.IndexOf(offsets, rule.Offset);
+                if (index >= 3 && code[index].operand is MethodInfo call && call.MetadataToken == rule.Destination
+                    && code[index - 3].Calls(concat) && NarrativeDisplayPatch.SameWindow(code, stock, index - 1))
+                    code[index - 3].operand = release;
+            }
+            return code;
+        }
     }
 
     [HarmonyPatch(typeof(Messaging), "XDidY")]

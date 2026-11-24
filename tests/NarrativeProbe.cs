@@ -12,6 +12,7 @@ using XRL.Language;
 using XRL.World;
 using XRL.World.Anatomy;
 using XRL.World.Capabilities;
+using XRL.World.Effects;
 using XRL.World.Parts;
 using XRL.World.Text;
 
@@ -22,6 +23,19 @@ internal static partial class QuestPreviewProbe
     private static List<(GameObject Source, string Text, char Color, bool Dialog, bool Popup,
         GameObject Good, GameObject Bad, string Expectation)> narrativeOutput;
     private static List<(GameObject Object, string Message, string Verb)> narrativeDeaths;
+    private static GameObject visibleNarrationFixture;
+
+    [HarmonyPatch(typeof(GameObject), nameof(GameObject.IsVisible), new Type[0])]
+    private static class NarrativeVisibilityProbe
+    {
+        private static bool Prefix(GameObject __instance, ref bool __result)
+        {
+            if (__instance != visibleNarrationFixture)
+                return true;
+            __result = true;
+            return false;
+        }
+    }
 
     [HarmonyPatch(typeof(GameObject), nameof(GameObject.Die))]
     private static class NarrativeDeathProbe
@@ -107,7 +121,10 @@ internal static partial class QuestPreviewProbe
         var rules = ((int Caller, int Destination, int Offset, string Name, string Loc)[])AccessTools.Field(rulesType, "Rules").GetValue(null);
         var destinations = rules.Select(row => row.Destination).ToHashSet();
         var actorDestinations = destinations.Where(token => typeof(GameObject).Module.ResolveMethod(token).Name is "DidX" or "XDidY").ToHashSet();
+        var dualDestinations = destinations.Where(token => typeof(GameObject).Module.ResolveMethod(token).Name
+            is "DidXToYWithZ" or "WDidXToYWithZ").ToHashSet();
         var actorRules = rules.Where(row => actorDestinations.Contains(row.Destination)).ToArray();
+        var dualRules = rules.Where(row => dualDestinations.Contains(row.Destination)).ToArray();
         var byCaller = rules.Select(row => row.Caller).Distinct().ToDictionary(token => token,
             token => PatchProcessor.GetCurrentInstructions(typeof(GameObject).Module.ResolveMethod(token)));
         var consumerCode = PatchProcessor.GetCurrentInstructions(consumer);
@@ -185,7 +202,7 @@ internal static partial class QuestPreviewProbe
                 return narrativeOutput[0];
             }
 
-            foreach (var row in rules.Where(row => !actorDestinations.Contains(row.Destination)))
+            foreach (var row in rules.Where(row => !actorDestinations.Contains(row.Destination) && !dualDestinations.Contains(row.Destination)))
             {
                 var encoder = row.Loc == "LOC-003055" ? encodeCount
                     : row.Loc == "LOC-003452" || row.Loc == "LOC-005477" ? encodeName : encode;
@@ -316,6 +333,11 @@ internal static partial class QuestPreviewProbe
                     : row.Loc == "LOC-004355" || row.Loc == "LOC-004360" || row.Loc == "LOC-005418" ? encodeName : encode);
             VerifyActorNarration(chinese, auditDirectory, rows, actorRules, player, witness, target, EncodeSite, router, productsPatch);
             VerifyPeripheralNarration(chinese, target, Record);
+            foreach (var row in dualRules)
+                VerifyRoute(row, encode);
+            var releases = ((int Caller, int Destination, int Offset, string Name, string Loc)[])
+                AccessTools.Field(rulesType, "ReleaseRules").GetValue(null);
+            VerifyDualNarration(chinese, rows, dualRules, releases, player, witness, target, other, EncodeSite, Record);
         }
         finally
         {
@@ -327,7 +349,7 @@ internal static partial class QuestPreviewProbe
             narrativeDirection = null;
         }
         File.WriteAllLines(Path.Combine(auditDirectory, "harmony-didxtoy-" + (chinese ? "zh" : "en") + ".csv"), audit);
-        Console.WriteLine($"DidXToY: {rules.Length - actorRules.Length} original call sites and rendered outputs; visibility, color and fallback passed.");
+        Console.WriteLine($"DidXToY: {rules.Length - actorRules.Length - dualRules.Length} original call sites and rendered outputs; visibility, color and fallback passed.");
     }
 
     private static void VerifyActorNarration(bool chinese, string auditDirectory, Dictionary<string, string> rows,
@@ -543,5 +565,147 @@ internal static partial class QuestPreviewProbe
             narrativeDeaths = null;
             narrativeNames[target] = name;
         }
+    }
+
+    private static void VerifyDualNarration(bool chinese, Dictionary<string, string> rows,
+        (int Caller, int Destination, int Offset, string Name, string Loc)[] rules,
+        (int Caller, int Destination, int Offset, string Name, string Loc)[] releaseRules,
+        GameObject player, GameObject witness, GameObject first, GameObject second, Func<string, object, string> encode,
+        Action<string, string, string, string> record)
+    {
+        const string Namespace = "HallelujahJeff.QudZhWorkshopProbe.";
+        var consumer = AccessTools.Method(typeof(Messaging), "WDidXToYWithZ");
+        var display = AccessTools.Method(AccessTools.TypeByName(Namespace + "NarrativeDualDisplayPatch"), "Display");
+        var capture = AccessTools.Method(AccessTools.TypeByName(Namespace + "NarrativeDisplayPatch"), "Capture");
+        var code = PatchProcessor.GetCurrentInstructions(consumer);
+        Check(code.Count(i => i.Calls(display)) == 2 && code.Count(i => i.Calls(capture)) == 9,
+            "Both original two-object branches must keep their object boundaries.");
+        object[] Args(GameObject actor, string verb, string preposition, string site = null, GameObject direct = null,
+            GameObject indirect = null, string extra = null, bool visible = true, bool dialog = false, string expectation = null)
+            => new object[] { actor, verb, null, direct ?? first, preposition, indirect ?? second, extra, null, null,
+                "m", actor, second, false, false, false, false, false, false, false, false, null, null, null, actor,
+                false, false, visible, dialog, false, null, expectation ?? encode(site, null) };
+        (GameObject Source, string Text, char Color, bool Dialog, bool Popup, GameObject Good, GameObject Bad, string Expectation)
+            Render(object[] args)
+        {
+            narrativeOutput.Clear();
+            consumer.Invoke(null, args);
+            Check(narrativeOutput.Count == 1, "Wrong original two-object message count.");
+            return narrativeOutput[0];
+        }
+        foreach (var rule in rules)
+        {
+            (string Verb, string Prep, string Suffix, string Extra) sample = rule.Loc switch
+            {
+                "LOC-003457" => ("tumble", "into", ":tumble", null),
+                "LOC-003566" => ("put", "on", ":on", "to its west"),
+                "LOC-003876" => ("grind", "into", "", null),
+                "LOC-004119" => ("feed", "to", ":feed", null),
+                _ => ("use", "on", "", null),
+            };
+            foreach (var actor in new[] { player, witness })
+            {
+                string name = actor == player ? "你" : "{{G|旅人}}";
+                var baseline = Render(Args(actor, sample.Verb, sample.Prep, extra: sample.Extra));
+                var result = Render(Args(actor, sample.Verb, sample.Prep, rule.Loc, extra: sample.Extra));
+                string expected = rows[rule.Loc + sample.Suffix].Replace("=actor=", name).Replace("=direct=", "{{r|裂角}}")
+                    .Replace("=indirect=", "{{Y|玻璃}}").Replace("=direction=", sample.Extra == null ? "" : "（在西边）")
+                    .Replace("=conversion=", "磨成了");
+                Check(result == (baseline.Source, chinese ? expected : baseline.Text, 'm', baseline.Dialog, baseline.Popup,
+                    baseline.Good, baseline.Bad, baseline.Expectation), "Wrong two-object output or flags " + rule.Loc + ": " + result.Text);
+                record(rule.Loc, rule.Name, "verified", result.Text);
+            }
+        }
+        var feedSelf = Render(Args(player, "feed", "to", "LOC-004119", indirect: player));
+        var apply = Render(Args(witness, "apply", "to", "LOC-004119", indirect: player, dialog: true));
+        var stored = Render(Args(player, "put", "in", "LOC-003566"));
+        if (chinese)
+        {
+            Check(feedSelf.Text == "你把{{r|裂角}}喂给了自己。" && apply.Text == "{{G|旅人}}给你用上了{{r|裂角}}。"
+                && stored.Text == "你把{{r|裂角}}放进了{{Y|玻璃}}。", "Wrong self, player-target, or container variant.");
+            var strip = Render(Args(player, "strip", "into", "LOC-003457"));
+            var spin = Render(Args(player, "spin", "into", "LOC-003457"));
+            Check(strip.Text == "你从{{r|裂角}}中加工出了{{Y|玻璃}}。" && spin.Text == "你用{{r|裂角}}纺出了{{Y|玻璃}}。",
+                "The other original manufacturing verbs did not select the right strings.");
+            var relative = Render(Args(witness, "put", "上", "LOC-003566", extra: "to their west"));
+            Check(relative.Text == "{{G|旅人}}把{{r|裂角}}放在了{{Y|玻璃}}上（在西边）。",
+                "Wrong relative container direction or localized preposition: " + relative.Text);
+        }
+        Check(apply.Dialog && apply.Popup, "Original dialog-to-popup behavior changed.");
+        var unknown = Render(Args(player, "vitrify", "into", "LOC-003876"));
+        Check(unknown.Text == Render(Args(player, "vitrify", "into")).Text, "A custom conversion lost its original fallback.");
+        Check(Render(Args(player, "use", "on", expectation: "external test")).Expectation == "external test",
+            "An unrelated original expectation was consumed.");
+        narrativeOutput.Clear();
+        consumer.Invoke(null, Args(witness, "put", "in", "LOC-003566", visible: false));
+        Check(narrativeOutput.Count == 0, "An invisible container action emitted a message.");
+        var invalid = Blank<GameObject>();
+        GC.SuppressFinalize(invalid);
+        consumer.Invoke(null, Args(witness, "put", "in", "LOC-003566", direct: invalid));
+        Check(narrativeOutput.Count == 0, "An invalid target emitted a localized message.");
+
+        var expiry = AccessTools.Method(typeof(LatchedOnto), nameof(LatchedOnto.Expired));
+        var release = AccessTools.Method(AccessTools.TypeByName(Namespace + "NarrativeLatchReleasePatch"), "Release");
+        var offsetCalculator = AccessTools.Method(AccessTools.TypeByName(Namespace + "FixedNoticePatch"), "StockOffsets");
+        var stock = PatchProcessor.GetOriginalInstructions(expiry);
+        var routed = PatchProcessor.GetCurrentInstructions(expiry);
+        var offsets = (int[])offsetCalculator.Invoke(null, new object[] { stock });
+        var ownership = new[] { "&G", "The {{G|驯兽人}}'s {{R|机械爪}}", "&G", " releases", " you." };
+        string owned = (string)release.Invoke(null, new object[] { ownership });
+        Check(owned == (chinese ? "&G{{G|驯兽人}}的{{R|机械爪}}&G松开了你。" : string.Concat(ownership)),
+            "The latch release lost the original weapon owner or color.");
+        foreach (var row in releaseRules)
+        {
+            int index = Array.IndexOf(offsets, row.Offset);
+            Check(expiry.MetadataToken == row.Caller && index >= 3 && routed[index - 3].Calls(release)
+                && routed[index].operand is MethodInfo output && output.MetadataToken == row.Destination,
+                "Wrong latch release output site: " + row.Loc);
+        }
+        string original = narrativeNames[second];
+        narrativeNames[second] = "{{R|机械爪}}";
+        narrativeNames[first] = "{{r|裂角}}";
+        second.Physics._CurrentCell = new Cell();
+        try
+        {
+            stepOutput.Clear();
+            foreach (var row in releaseRules)
+            {
+                bool self = row.Loc == "LOC-002105";
+                var held = self ? player : first;
+                var effect = new LatchedOnto { Object = held, LatchedOnWeapon = second };
+                if (!self)
+                {
+                    effect.Expired();
+                    Check(stepOutput.Count == 0, "An unseen release emitted a message.");
+                    visibleNarrationFixture = first;
+                }
+                effect.Expired();
+                Check(stepOutput.Count == 1 && stepOutput[0].Channel == "log" && stepOutput[0].Flag,
+                    "The original release branch changed channel, count, or capitalization.");
+                string color = ColorCoding.ConsequentialColor(held, null);
+                string text = stepOutput[0].Message;
+                if (chinese)
+                    Check(text == color + "{{R|机械爪}}" + color + "松开了" + (self ? "你" : "{{r|裂角}}" + color) + "。",
+                        "Wrong released target or color markers: " + text);
+                else
+                    Check(text.Contains(" releases ") && text.EndsWith(self ? " you." : color + ".", StringComparison.Ordinal),
+                        "The original English release string changed: " + text);
+                Check(effect.LatchedOnWeapon == second, "The display patch changed the held weapon.");
+                record(row.Loc, row.Name, "verified", text);
+                stepOutput.Clear();
+                visibleNarrationFixture = null;
+            }
+            second.Physics._CurrentCell = null;
+            new LatchedOnto { Object = player, LatchedOnWeapon = second }.Expired();
+            Check(stepOutput.Count == 0, "A missing release source emitted a message.");
+        }
+        finally
+        {
+            visibleNarrationFixture = null;
+            second.Physics._CurrentCell = null;
+            narrativeNames[second] = original;
+            stepOutput.Clear();
+        }
+        Console.WriteLine($"Two-object narration: {rules.Length} original call sites, and {releaseRules.Length} latch releases.");
     }
 }
