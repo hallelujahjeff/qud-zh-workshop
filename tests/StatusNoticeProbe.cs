@@ -48,7 +48,11 @@ internal static partial class QuestPreviewProbe
         try
         {
             VerifyAutoexploreReasons(chinese, core);
-            VerifyTwoHeadedReasons(chinese, actor, other, workshop);
+            WithWorkshopStatusStrings(chinese, workshop, () =>
+            {
+                VerifyHostileSpotNotices(chinese, actor, other, core);
+                VerifyTwoHeadedReasons(chinese, actor, other);
+            });
         }
         finally
         {
@@ -114,7 +118,7 @@ internal static partial class QuestPreviewProbe
         Interrupt(AutoexploreGuard.DoSanityCheck(start, zone), "you aren't making progress exploring the area", "探索这片区域一直没有进展");
     }
 
-    private static void VerifyTwoHeadedReasons(bool chinese, GameObject actor, GameObject other, string workshop)
+    private static void WithWorkshopStatusStrings(bool chinese, string workshop, Action verify)
     {
         // Reload the strings in the dependency's actual order, then restore the probe's isolated catalogue.
         var roots = (Dictionary<string, List<DataFile>>)AccessTools.Field(typeof(DataManager), "XMLFilesByRoot").GetValue(null);
@@ -140,7 +144,142 @@ internal static partial class QuestPreviewProbe
                 cache[0].SetValue(null, null);
                 StringsLoader.LoadStrings();
             }
+            verify();
+        }
+        finally
+        {
+            if (before != null)
+                roots["strings"] = before;
+            foreach (string path in workshopPaths)
+                DataManager.contents.Remove(path);
+            for (int index = 0; index < cache.Length; index++)
+                cache[index].SetValue(null, saved[index]);
+        }
+    }
 
+    private static (GameObject Actor, GameObject Hostile) spotHostility;
+
+    [HarmonyPatch(typeof(GameObject), nameof(GameObject.IsRelevantHostile))]
+    private static class SpotHostilityProbe
+    {
+        private static bool Prefix(GameObject __instance, GameObject Object, ref bool __result)
+        {
+            if (__instance != spotHostility.Actor)
+                return true;
+            __result = Object == spotHostility.Hostile;
+            return false;
+        }
+    }
+
+    private sealed class SpotPerceptionProbe : IPart
+    {
+        public IPart Route;
+
+        public override bool WantEvent(int id, int cascade)
+            => id == PooledEvent<ExtraHostilePerceptionEvent>.ID || base.WantEvent(id, cascade);
+
+        public override bool HandleEvent(ExtraHostilePerceptionEvent e)
+            => Route?.HandleEvent(e) ?? base.HandleEvent(e);
+    }
+
+    private sealed class SpotNameProbe : IPart
+    {
+        public override bool WantEvent(int id, int cascade)
+            => id == GetDisplayNameEvent.ID || base.WantEvent(id, cascade);
+
+        public override bool HandleEvent(GetDisplayNameEvent e)
+        {
+            e.ReplacePrimaryBase(e.Visible ? "岩卫兵" : "{{Y|一阵响动}}");
+            return base.HandleEvent(e);
+        }
+    }
+
+    private static void VerifyHostileSpotNotices(bool chinese, GameObject actor, GameObject hostile, XRLCore core)
+    {
+        var zone = new Zone(80, 25);
+        actor.Physics = new Physics { ParentObject = actor, _CurrentCell = zone.GetCell(4, 4) };
+        hostile.Physics = new Physics { ParentObject = hostile, _CurrentCell = zone.GetCell(4, 2) };
+        hostile.Render = new Render { DisplayName = "岩卫兵", Visible = false };
+        hostile.AddPart(new Combat { ParentObject = hostile }, DoRegistration: false);
+        hostile.AddPart(new SpotNameProbe { ParentObject = hostile }, DoRegistration: false);
+        hostile.CurrentCell.Objects.Add(hostile);
+
+        core.Game.ZoneManager = Blank<ZoneManager>();
+        core.Game.ActionManager = new ActionManager();
+        core.Game.ActionManager.ActionQueue.Enqueue(hostile);
+        var router = actor.AddPart(new SpotPerceptionProbe { ParentObject = actor }, DoRegistration: false);
+        var device = new GameObject();
+        GC.SuppressFinalize(device);
+        device.SetBlueprint(new GameObjectBlueprint { Name = "Sensor fixture" });
+        device.AddPart(new CyberneticsBaseItem { ParentObject = device, ImplantedOn = actor }, DoRegistration: false);
+        var routes = new (IPart Part, Effect Effect, string Raw, string Local)[]
+        {
+            (new CyberneticsElectromagneticSensor { ParentObject = device },
+                new SenseRobotEffect { Listener = actor, Device = device, Identified = true }, "detect", "探测到"),
+            (new SensePsychic { ParentObject = actor },
+                new SensePsychicEffect { Listener = actor, Identified = true }, "sense", "感知到"),
+            (new HeightenedHearing { ParentObject = actor },
+                new HeightenedHearingEffect { Listener = actor, Identified = true }, "hear", "听到"),
+            (new HeightenedSmell { ParentObject = actor },
+                new HeightenedSmellEffect { Smeller = actor, Identified = true }, "smell", "闻到"),
+        };
+        spotHostility = (actor, hostile);
+        try
+        {
+            foreach (var route in routes)
+            {
+                router.Route = route.Part;
+                route.Effect.Object = hostile;
+                hostile.Effects.Add(route.Effect);
+                string verb = chinese ? route.Local : route.Raw;
+                Check(ExtraHostilePerceptionEvent.Check(actor, out var target, out string actual, out bool visible)
+                    && actual == verb && target == hostile && !visible, "Wrong original perception event result: " + actual);
+
+                core.PlayerWalking = "?";
+                lastPopup = null;
+                stepOutput.Clear();
+                Check(AutoAct.ShouldHostilesInterrupt("?", logSpot: false, popSpot: true, CheckingPrior: true)
+                    && core.PlayerWalking == "?" && stepOutput.Count == 0, "Incorrect before-start perception channel or state.");
+                string alert = chinese ? "你" + verb + "北边的{{Y|一阵响动}}" : "You " + verb;
+                Check(lastPopup != null && lastPopup.StartsWith(alert)
+                    && lastPopup.EndsWith(chinese ? "，于是没有开始探索。" + StatusMark : ", so you refrain from exploring.")
+                    && !lastPopup.Contains("岩卫兵"), "Incorrect or revealing hostile popup: " + lastPopup);
+
+                lastPopup = null;
+                stepOutput.Clear();
+                Check(AutoAct.CheckHostileInterrupt(logSpot: true) && core.PlayerWalking == ""
+                    && lastPopup == null && stepOutput.Count == 1, "Incorrect active interruption channel or state.");
+                string message = stepOutput[0].Message;
+                Check(message.StartsWith(alert)
+                    && message.EndsWith(chinese ? "，于是中止了探索。" + StatusMark : " and stop exploring.")
+                    && !message.Contains("岩卫兵"), "Incorrect or revealing hostile log: " + message);
+                hostile.Effects.Remove(route.Effect);
+            }
+
+            core.PlayerWalking = "?";
+            stepOutput.Clear();
+            Check(!ExtraHostilePerceptionEvent.Check(actor, out var missing, out string fallback, out bool visibleFallback)
+                && missing == null && fallback == (chinese ? "感知到" : "perceive") && !visibleFallback,
+                "Wrong default perception verb or missing-target result: " + fallback);
+            Check(!AutoAct.CheckHostileInterrupt(logSpot: true) && core.PlayerWalking == "?" && stepOutput.Count == 0,
+                "Perception interrupted without a matching effect.");
+            AutoAct.Interrupt(hostile, ShowIndicator: false, IsThreat: true);
+            Check(core.PlayerWalking == "" && stepOutput.Count == 1 && lastStepLogColor == "r"
+                && stepOutput[0].Message.Contains("岩卫兵") && !stepOutput[0].Message.Contains("一阵响动"),
+                "The visible interruption lost its original name or red output.");
+        }
+        finally
+        {
+            spotHostility = default;
+            router.Route = null;
+        }
+        System.Console.WriteLine("Hostile spots: 4 stock sensors, pre-action popup, live interruption, hidden name and red visible route.");
+    }
+
+    private static void VerifyTwoHeadedReasons(bool chinese, GameObject actor, GameObject other)
+    {
+        try
+        {
             other.GetBlueprint().Tags["Robot"] = "";
             var cases = new (Effect Effect, string Raw, string Local)[]
             {
@@ -205,14 +344,8 @@ internal static partial class QuestPreviewProbe
         }
         finally
         {
-            if (before != null)
-                roots["strings"] = before;
-            foreach (string path in workshopPaths)
-                DataManager.contents.Remove(path);
             visibleNarrationFixture = null;
             narrativeNames = null;
-            for (int index = 0; index < cache.Length; index++)
-                cache[index].SetValue(null, saved[index]);
         }
     }
 

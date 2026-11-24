@@ -20,7 +20,7 @@ from upstream_lookup_catalog import (
     replay_expected,
 )
 from map_secret_catalog import COMPOSED_IDS, EXISTING_FIXED, audited_labels
-from status_notice_catalog import MARK as STATUS_MARK, TWO_HEADED, TWO_HEADED_FORM
+from status_notice_catalog import MARK as STATUS_MARK, SPOT, TWO_HEADED
 
 
 def stock_tools(game):
@@ -152,8 +152,12 @@ def verify(game, merged, review, audit, out):
     archive_cases = [case for path in sorted((review / "render-audit").glob("cases-*.json"))
                      for case in json.loads(path.read_text(encoding="utf-8-sig"))]
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields]
-    if (TWO_HEADED, TWO_HEADED_FORM) in fields:
-        fixtures = [dict(case, suffix=STATUS_MARK) if case["context"] == TWO_HEADED else case for case in fixtures]
+    for index, case in enumerate(fixtures):
+        if case["context"] in {SPOT, TWO_HEADED}:
+            fixtures[index] = case = dict(case, suffix=STATUS_MARK)
+        if case["context"] == SPOT and case["arguments"]["action"] == "explore":
+            case["arguments"] = dict(case["arguments"], action="?")
+            case["expected"] = case["expected"].removesuffix("移动。") + "探索。"
     tested = {(case["context"], case["id"]) for case in fixtures}
     if any(context.startswith(DIMENSION_SCOPE) for context, _ in fields):
         identities = [case for case in archive_cases

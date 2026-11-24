@@ -1,4 +1,4 @@
-"""Stage the reviewed reasons for autoexplore and Two-Headed messages."""
+"""Stage the reviewed reasons for automatic actions and status messages."""
 
 import json
 from xml.etree import ElementTree as ET
@@ -16,6 +16,10 @@ TWO_HEADED_FORM = (
     "=subject.Poss#head= =head.isPlural:help:helps= =subject.them= "
     "shake off =effect.being.effected#definite=!"
 )
+SPOT = "spotmessage"
+SPOT_PATCHED = {"LOC-014527", "LOC-014529"}
+SPOT_REUSED = {"LOC-014530", "LOC-014531"}
+SPOT_DEFAULT = "LOC-015538"
 MARK = "〔第2轮〕"
 GUARD = {"LOC-014398", "LOC-014399", "LOC-014400"}
 GENERIC = {"LOC-016793", "LOC-016794"}
@@ -33,7 +37,7 @@ def audited_notices(release, audit):
     receipt = json.loads((release / "verification.json").read_text(encoding="utf-8-sig"))
     if coverage["xml_sha256"] != receipt["xml_sha256"] or coverage["assembly_sha256"] != receipt["patch_sha256"]:
         raise ValueError("Status notice coverage does not match the verified DLL release.")
-    locations = GUARD | GENERIC | LITERAL | DESCRIPTIONS | NATIVE
+    locations = GUARD | GENERIC | LITERAL | DESCRIPTIONS | NATIVE | SPOT_PATCHED | SPOT_REUSED | {SPOT_DEFAULT}
     rows = {row["site"]: row["loc"] for row in coverage["entries"]
             if row["strategy"] == "upstream_display_lookup" and row["loc"] in locations}
     result = {}
@@ -108,4 +112,24 @@ def add(catalog, merged, release, audit):
         raise ValueError("The reviewed Two-Headed cause placeholder was not found.")
     write(TWO_HEADED, TWO_HEADED_FORM,
           CLEAN.sub("", original).replace(fallback, "=effect.reviewZhEffectCause#definite=") + MARK)
+    for loc in sorted(SPOT_PATCHED | SPOT_REUSED | {SPOT_DEFAULT}):
+        call, raw, text = reviewed[loc]
+        context = call["design"]["context"]
+        if (context, raw) not in inputs:
+            raise ValueError(f"Missing native hostile perception lookup: {loc}")
+        if loc not in SPOT_REUSED:
+            write(context, raw, text)
+
+    for visibility in ("", ":notvisible"):
+        for action in (", so you refrain from", " and stop"):
+            raw = ("=subject.Does#verb= =object.an:withTitles" + visibility
+                   + "= =subject.generalDirection:noHere#object=" + action + " =autoActDescription=.")
+            text = CLEAN.sub("", value(inputs[SPOT, raw]))
+            direction = "=subject.generalDirection:noHere:reviewZhLocation#object="
+            target = "=object.name:withTitles" + visibility + "="
+            if text.count(direction) != 1 or text.count(target) != 1:
+                raise ValueError(f"Unexpected direction or target in reviewed {SPOT} template: {raw}")
+            text = text.replace(direction, "=subject.to.its.direction:general:reviewZhLocation#object=")
+            text = text.replace(target, "=object.an:withTitles" + visibility + "|reviewZhReference=")
+            write(SPOT, raw, text + MARK)
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
