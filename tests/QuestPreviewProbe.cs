@@ -64,6 +64,7 @@ internal static partial class QuestPreviewProbe
             ["Cross"] = new TextConstants.GlyphData { Name = "Cross", Glyph = "x" },
             ["Check"] = new TextConstants.GlyphData { Name = "Check", Glyph = "+" },
             ["DV"] = new TextConstants.GlyphData { Name = "DV", Glyph = "d" },
+            ["AV"] = new TextConstants.GlyphData { Name = "AV", Glyph = "a" },
         });
     }
 
@@ -101,6 +102,7 @@ internal static partial class QuestPreviewProbe
         {
             lastStepLogColor = Color;
             stepOutput.Add(("log", Message, Capitalize));
+            guardFixture?.Record("log", Message, Color);
             return false;
         }
     }

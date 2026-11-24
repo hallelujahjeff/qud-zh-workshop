@@ -10,6 +10,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.Language;
     using XRL.World;
     using XRL.World.Capabilities;
+    using XRL.World.Effects;
     using XRL.World.Parts;
     using XRL.World.Text;
 
@@ -41,6 +42,32 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         internal static string CriticalParticle(string original)
             => QuestText.IsChinese && Read("Outcome", "LOC-002859", out string text) ? text : original;
+
+        internal static string ShieldBlock(string original, GameObject shield, int armor)
+            => QuestText.IsChinese && Read("Guard", "LOC-002852", out string frame)
+                ? frame.StartReplace().SetArgument("shield", Name(shield)).SetArgument("armor", armor.Signed()).ToString()
+                : original;
+
+        internal static string ShieldParticle(string prefix, string armor, string suffix)
+            => QuestText.IsChinese && Read("Guard", "LOC-002853", out string frame)
+                ? frame.StartReplace().SetArgument("armor", armor).ToString()
+                : string.Concat(prefix, armor, suffix);
+
+        internal static string ShieldStagger(string original, Combat combat, GetDefenderHitDiceEvent hit, bool playerBlocks)
+        {
+            if (!QuestText.IsChinese || !Read("Guard", playerBlocks ? "LOC-002854" : "LOC-002855", out string frame))
+                return original;
+            return playerBlocks ? frame.StartReplace().SetArgument("attacker", Actor(hit.Attacker)).ToString()
+                : frame.StartReplace().SetArgument("blocker", Actor(combat.ParentObject)).ToString();
+        }
+
+        internal static string BlockedReach(string original, GameObject attacker, GameObject defender, bool phase)
+            => QuestText.IsChinese && Read("Guard", phase ? "LOC-002857" : "LOC-002856", out string frame)
+                ? frame.StartReplace().SetArgument("attacker", Actor(attacker)).SetArgument("defender", Actor(defender)).ToString()
+                : original;
+
+        internal static string StunParticle(string original)
+            => QuestText.IsChinese && Read("Guard", "LOC-002398", out string text) ? text : original;
 
         internal static string Outcome(string original, string id, GameObject attacker, GameObject defender, GameObject weapon, int roll)
         {
@@ -206,5 +233,91 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             => code[i - 4].IsLdloc() && code[i - 4].LocalIndex() == 57 && code[i - 3].LoadsConstant("Message")
                 && code[i - 2].IsLdloc() && code[i - 2].LocalIndex() == 59
                 && code[i - 1].Calls(AccessTools.Method(typeof(object), nameof(ToString), Type.EmptyTypes));
+    }
+
+    [HarmonyPatch(typeof(Combat), nameof(Combat.HandleEvent), new[] { typeof(GetDefenderHitDiceEvent) })]
+    internal static class ShieldNoticePatch
+    {
+        [HarmonyPriority(Priority.First)]
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var offsets = FixedNoticePatch.StockOffsets(code);
+            var log = AccessTools.Method(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.AddPlayerMessage),
+                new[] { typeof(string), typeof(char), typeof(bool) });
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            var signed = AccessTools.Method(typeof(Extensions), nameof(Extensions.Signed), new[] { typeof(int), typeof(bool) });
+            var particle = AccessTools.Method(typeof(GameObject), nameof(GameObject.ParticleText),
+                new[] { typeof(string), typeof(char), typeof(bool), typeof(float), typeof(float) });
+            int[] logs = new[] { 0x0147, 0x02A8, 0x02DF }.Select(offset => Array.IndexOf(offsets, offset)).ToArray();
+            int floatAt = code.FindIndex(op => op.LoadsConstant("*block ("));
+            var locals = original.GetMethodBody()?.LocalVariables;
+            if (locals == null || locals.Count < 2 || locals[0].LocalType != typeof(GameObject) || locals[1].LocalType != typeof(Shield)
+                || logs.Where((site, index) => site < 2 || !code[site].Calls(log)
+                    || !code[site - 1].LoadsConstant(1L) || !code[site - 2].LoadsConstant(index == 2 ? 'r' : 'g')
+                    || !PlaceNameGenerationPatch.Unlabelled(code[site - 2])).Any()
+                || floatAt < 0 || floatAt + 14 >= code.Count || !code[floatAt + 4].Calls(signed)
+                || !code[floatAt + 5].LoadsConstant(" AV)") || !code[floatAt + 6].Calls(concat)
+                || !code[floatAt + 14].Calls(particle))
+                return code;
+
+            code[floatAt + 6].operand = AccessTools.Method(typeof(MeleeNoticeText), nameof(MeleeNoticeText.ShieldParticle));
+            for (int i = 2; i > 0; i--)
+                code.InsertRange(logs[i] - 2, new[] {
+                    new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldarg_1),
+                    new CodeInstruction(i == 1 ? OpCodes.Ldc_I4_1 : OpCodes.Ldc_I4_0),
+                    CodeInstruction.Call(typeof(MeleeNoticeText), nameof(MeleeNoticeText.ShieldStagger)),
+                });
+            code.InsertRange(logs[0] - 2, new[] {
+                new CodeInstruction(OpCodes.Ldloc_0), new CodeInstruction(OpCodes.Ldloc_1),
+                new CodeInstruction(OpCodes.Ldfld, AccessTools.Field(typeof(Shield), nameof(Shield.AV))),
+                CodeInstruction.Call(typeof(MeleeNoticeText), nameof(MeleeNoticeText.ShieldBlock)),
+            });
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(Combat), nameof(Combat.PerformMeleeAttack))]
+    internal static class MeleeReachNoticePatch
+    {
+        [HarmonyPriority(Priority.First)]
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var offsets = FixedNoticePatch.StockOffsets(code);
+            var emit = AccessTools.Method(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.EmitMessage),
+                new[] { typeof(GameObject), typeof(string), typeof(char), typeof(bool), typeof(bool), typeof(bool),
+                    typeof(GameObject), typeof(GameObject), typeof(string) });
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat),
+                new[] { typeof(string), typeof(string), typeof(string), typeof(string) });
+            int[] calls = { Array.IndexOf(offsets, 0x0071), Array.IndexOf(offsets, 0x00CB) };
+            if (calls.Any(site => site < 8 || !code[site].Calls(emit) || !code[site - 8].Calls(concat)
+                || !code[site - 7].LoadsConstant(32L) || !PlaceNameGenerationPatch.Unlabelled(code[site - 7])))
+                return code;
+            for (int i = calls.Length - 1; i >= 0; i--)
+                code.InsertRange(calls[i] - 7, new[] {
+                    new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldarg_1),
+                    new CodeInstruction(i == 1 ? OpCodes.Ldc_I4_1 : OpCodes.Ldc_I4_0),
+                    CodeInstruction.Call(typeof(MeleeNoticeText), nameof(MeleeNoticeText.BlockedReach)),
+                });
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(Stun), nameof(Stun.Apply), new[] { typeof(GameObject) })]
+    internal static class StunIndicatorPatch
+    {
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var particle = AccessTools.Method(typeof(GameObject), nameof(GameObject.ParticleText),
+                new[] { typeof(string), typeof(char), typeof(bool), typeof(float), typeof(float) });
+            int[] sites = Enumerable.Range(0, Math.Max(0, code.Count - 7))
+                .Where(i => code[i].LoadsConstant("*stunned*") && PlaceNameGenerationPatch.Unlabelled(code[i + 1])
+                    && code[i + 7].Calls(particle)).ToArray();
+            if (sites.Length == 1)
+                code.Insert(sites[0] + 1, CodeInstruction.Call(typeof(MeleeNoticeText), nameof(MeleeNoticeText.StunParticle)));
+            return code;
+        }
     }
 }
