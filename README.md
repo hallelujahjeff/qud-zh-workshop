@@ -19,8 +19,20 @@ python package_workshop.py
 
 已用原版 DLL 与本地 Unity Mono 验证了目标指令匹配、中文 XML 加载、英文原句和缺键回退。此样本仍待在游戏中启用并触发弹窗。
 
+## Harmony 任务日志预览
+
+将已经通过中文自动核验的 DLL 归档目录传给打包工具。生成的任务 XML 和 ZIP 位于本地 `dist`，其中的译文来自所选归档。
+
+```powershell
+python package_workshop.py --quest-release "<已验证的 DLL 发布归档目录>"
+python tests/verify_quest_preview.py --game "<游戏工作区>"
+```
+
+把 `dist/QudZhHarmonyPreview` 放入使用原版 DLL 的隔离环境并启用。用乔帕的新档接下水藤任务，检查标题、步骤名和说明。该预览复用原版显示入口。接取及完成弹窗仍由 DLL 路线单独验收。
+
 ## 仓库内容
 
+- [Harmony 与 DLL 双路线](docs/harmony-migration.md)
 - [发布流程与验收门槛](docs/workshop-release.md)
 - [正式发布简介草稿](docs/steam-description.bbcode)
 - [最小模组清单](mod/manifest.json)

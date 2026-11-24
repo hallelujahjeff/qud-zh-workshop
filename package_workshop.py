@@ -1,12 +1,15 @@
 """Stage the reviewed sample files for Caves of Qud's Workshop uploader."""
 
+import argparse
 import hashlib
 import json
-import shutil
 from tempfile import TemporaryDirectory
 import zipfile
 from pathlib import Path
 from xml.etree import ElementTree as ET
+
+
+from quest_catalog import create_catalog
 
 
 ROOT = Path(__file__).resolve().parent
@@ -38,32 +41,55 @@ def check_sources():
             raise ValueError(f"Expected a regular source file: {name}")
 
 
-def main():
-    check_sources()
-    target = DIST / FOLDER
+def package(folder, payload):
+    target = DIST / folder
     target.mkdir(parents=True, exist_ok=True)
-    # Keep newly generated Workshop bindings or any extra files in their existing folder.
-    extras = {path.name for path in target.iterdir()} - set(FILES)
+    # A staged draft never overwrites a folder linked to an existing Steam item.
+    extras = {path.name for path in target.iterdir()} - payload.keys()
     if extras:
         raise ValueError(f"Stage into a clean output directory. Existing entries: {sorted(extras)}")
-    for name in FILES:
+    for name, data in payload.items():
         output = target / name
         if output.is_symlink() or (output.exists() and not output.is_file()):
             raise ValueError(f"Expected a regular output file: {name}")
-    for name in FILES:
-        shutil.copyfile(MOD / name, target / name)
+        output.write_bytes(data)
 
-    archive = DIST / f"{FOLDER}.zip"
+    archive = DIST / f"{folder}.zip"
     with TemporaryDirectory(dir=DIST) as working:
         temporary = Path(working) / archive.name
         with zipfile.ZipFile(temporary, "x", zipfile.ZIP_DEFLATED) as bundle:
-            for name in FILES:
-                entry = zipfile.ZipInfo(f"{FOLDER}/{name}")
-                bundle.writestr(entry, (target / name).read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
+            for name, data in payload.items():
+                entry = zipfile.ZipInfo(f"{folder}/{name}")
+                bundle.writestr(entry, data, compress_type=zipfile.ZIP_DEFLATED)
         temporary.replace(archive)
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     print(f"Workshop staging folder: {target}")
     print(f"Archive SHA-256: {digest}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--quest-release", type=Path,
+                        help="Build a local Harmony preview from an archived, verified DLL release.")
+    args = parser.parse_args()
+    check_sources()
+    if args.quest_release is None:
+        package(FOLDER, {name: (MOD / name).read_bytes() for name in FILES})
+        return
+
+    catalog, count = create_catalog(args.quest_release)
+    manifest = json.loads((MOD / "manifest.json").read_text(encoding="utf-8"))
+    manifest.pop("PreviewImage")
+    manifest["LoadAfter"] = ["sebastianwei_qud-cn"]
+    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.2.0",
+                    Title="卡德洞窟简体中文 Harmony 预览",
+                    Description="2.0.212.32 本地测试。汉化任务日志中的标题、步骤和说明，需要启用脚本模组及提供 zh 的语言包。")
+    package("QudZhHarmonyPreview", {
+        "manifest.json": (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8"),
+        "QuestDisplayPatch.cs": (MOD / "QuestDisplayPatch.cs").read_bytes(),
+        "Strings.Quests.zh.xml": catalog,
+    })
+    print(f"Selected {count} quest display translations from the verified release.")
 
 
 if __name__ == "__main__":

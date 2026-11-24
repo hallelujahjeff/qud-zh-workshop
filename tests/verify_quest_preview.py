@@ -1,0 +1,49 @@
+"""Run the Harmony quest preview against the workspace's original game DLL in Unity Mono."""
+
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "mod" / "QuestDisplayPatch.cs"
+PROBE = ROOT / "tests" / "QuestPreviewProbe.cs"
+EXECUTABLE = ROOT / "local" / "QuestPreviewProbe.exe"
+CATALOG = ROOT / "dist" / "QudZhHarmonyPreview" / "Strings.Quests.zh.xml"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--game", type=Path, default=ROOT.parent,
+                        help="Caves of Qud directory with the existing LocalizationResearch verifier.")
+    parser.add_argument("--culture", choices=("zh", "en"), help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    game = args.game.resolve()
+    tools = game / "LocalizationResearch/LocalizationResearch/TemplateGeneration/TemplatePatch-2.0.212.32"
+    sys.path.insert(0, str(tools))
+    import build_patch as build
+    from verify_runtime import native_run
+
+    stock = build.STOCK_BACKUP
+    stock_hash = json.loads(build.PLAN_PATH.read_text(encoding="utf-8-sig"))["assembly_sha256"]
+    if build.digest(stock) != stock_hash:
+        raise ValueError("The original verification assembly failed its stock SHA-256 comparison.")
+    if not CATALOG.is_file():
+        parser.error("Package the quest preview with --quest-release before verification.")
+    if args.culture:
+        return native_run(EXECUTABLE, [args.culture, CATALOG], stage=stock.parent)
+
+    EXECUTABLE.parent.mkdir(exist_ok=True)
+    references = [stock, *(file for file in sorted(build.MANAGED.glob("*.dll")) if file.name != stock.name)]
+    build.run([build.DOTNET, build.CSC, "/nologo", "/nostdlib+", "/utf8output", f"/out:{EXECUTABLE}",
+               *(f"/reference:{file}" for file in references), SOURCE, PROBE])
+    # Unity Mono can initialize only once in each process.
+    for language in ("zh", "en"):
+        subprocess.run([sys.executable, __file__, "--game", str(game), "--culture", language], check=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
