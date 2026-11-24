@@ -120,6 +120,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 string reference => reference,
             };
 
+        [VariablePostProcessor(new[] { "reviewZhPossessive" })]
+        public static string Possessive(VariableContext context)
+        {
+            string text = context.Value.ToString().Trim();
+            return text.ToLowerInvariant() is "a" or "an" or "the" ? "" : NarrativeDisplayPatch.OwnedReference(text);
+        }
+
+        [VariablePostProcessor(new[] { "reviewZhOwnedReference" })]
+        public static string OwnedReference(VariableContext context) => NarrativeDisplayPatch.OwnedReference(context.Value.ToString());
+
         [VariablePostProcessor(new[] { "reviewZhZonePunctuation" })]
         public static string ZonePunctuation(VariableContext context)
             => context.Value.ToString().Replace(" ，", "，");

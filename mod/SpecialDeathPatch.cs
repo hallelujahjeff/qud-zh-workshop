@@ -9,6 +9,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL;
     using XRL.Language;
     using XRL.World;
+    using XRL.World.Parts;
 
     internal static class SpecialDeathText
     {
@@ -32,6 +33,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         [ThreadStatic]
         private static Cause active;
         private static readonly ConditionalWeakTable<XRLGame, Cause> committed = new();
+        private static readonly ConditionalWeakTable<GameObject, Cause> psyche = new();
 
         internal static Cause Begin(GameObject victim, GameObject killer, string raw, string thirdPerson)
         {
@@ -103,6 +105,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         internal static string Companion(GameObject victim, string raw, string thirdPerson)
         {
+            if (!QuestText.IsChinese)
+                return null;
+            if (psyche.TryGetValue(victim, out var rewritten))
+            {
+                psyche.Remove(victim);
+                if (ReferenceEquals(rewritten.Raw, raw) && ReferenceEquals(rewritten.ThirdPerson, thirdPerson))
+                    return Display(rewritten);
+            }
             if (active != null && active.Victim == victim && ReferenceEquals(active.Raw, raw) && ReferenceEquals(active.ThirdPerson, thirdPerson))
                 return Display(active);
             return string.IsNullOrEmpty(thirdPerson) ? Display(Identify(victim, null, raw, null)) : null;
@@ -121,6 +131,34 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         internal static string DestroyPopup(string original, GameObject victim, string raw, bool obliterate)
             => Display(Identify(victim, null, raw ?? (obliterate ? Obliterated : Destroyed), null)) ?? original;
+
+        internal static void RememberPsyche(GameObject victim, GameObject source, string raw, string thirdPerson)
+        {
+            const string encoded = "Your psyche exploded, and its psionic bits were encoded on the holographic boundary surrounding the psyche of ";
+            string key = raw == "You were resorbed into the Mass Mind." ? "@MassMind"
+                : raw?.StartsWith(encoded, StringComparison.Ordinal) == true && raw.EndsWith(".", StringComparison.Ordinal)
+                    ? "@EncodedPsyche" : null;
+            if (key == null || !Strings.TryGetString(Scope, key, out string frame))
+                return;
+            psyche.Remove(victim);
+            psyche.Add(victim, new Cause {
+                Victim = victim, Killer = source, Raw = raw, ThirdPerson = thirdPerson, Frame = frame,
+            });
+        }
+    }
+
+    [HarmonyPatch(typeof(AbsorbablePsyche), nameof(AbsorbablePsyche.HandleEvent), new[] { typeof(KilledEvent) })]
+    internal static class PsycheDeathPatch
+    {
+        private static void Prefix(KilledEvent E, out (string Reason, string ThirdPerson) __state)
+            => __state = (E.Reason, E.ThirdPersonReason);
+
+        private static void Postfix(AbsorbablePsyche __instance, KilledEvent E, (string Reason, string ThirdPerson) __state)
+        {
+            if (QuestText.IsChinese && E.Dying != null && __instance.ParentObject != null
+                && !ReferenceEquals(E.Reason, __state.Reason) && !ReferenceEquals(E.ThirdPersonReason, __state.ThirdPerson))
+                SpecialDeathText.RememberPsyche(E.Dying, __instance.ParentObject, E.Reason, E.ThirdPersonReason);
+        }
     }
 
     [HarmonyPatch(typeof(GameObject), nameof(GameObject.Destroy))]

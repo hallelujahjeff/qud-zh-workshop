@@ -104,6 +104,67 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 ? item.GetPronounProvider().Plural ? "你们" : "你"
                 : GameObjectReplacers.TargetName(context, item);
 
+        [VariableReplacer(new[] { "reviewZhMessageSubject" })]
+        public static string MessageSubject(VariableContext context, GameObject item)
+        {
+            if (item.IsPlayer() && Grammar.AllowSecondPerson)
+                return Name(context, item);
+            string name = item.GetDisplayName(WithoutTitles: true, Short: true, IndicateHidden: true, SecondPerson: true);
+            var holder = item.Holder;
+            return holder == null ? name : (holder.IsPlayer() && Grammar.AllowSecondPerson
+                ? Name(context, holder)
+                : holder.GetDisplayName(WithoutTitles: true, Short: true, IndicateHidden: true)) + "的" + name;
+        }
+
+        private static string DescriptionPronoun(VariableContext context, GameObject item)
+        {
+            if (!context.HasParameter("reviewZhDescription") || item == null)
+                return null;
+            var pronouns = item.GetPronounProvider();
+            return pronouns?.Subjective?.ToLowerInvariant() switch
+            {
+                "he" => "他", "she" => "她", "it" => "它", "you" => pronouns.Plural ? "你们" : "你",
+                "they" or "ey" => pronouns.Plural ? "他们" : "其人",
+                _ => null,
+            };
+        }
+
+        [VariableReplacer(new[] { "subjective", "they" }, Capitalization = true, Override = true)]
+        public static string Subjective(VariableContext context, GameObject item)
+            => DescriptionPronoun(context, item) ?? GameObjectReplacers.Subjective(context, item);
+
+        [VariableReplacer(new[] { "objective", "them" }, Capitalization = true, Override = true)]
+        public static string Objective(VariableContext context, GameObject item)
+            => DescriptionPronoun(context, item) ?? GameObjectReplacers.Objective(context, item);
+
+        [VariableReplacer(new[] { "reflexive", "itself" }, Capitalization = true, Override = true)]
+        public static string Reflexive(VariableContext context, GameObject item)
+            => DescriptionPronoun(context, item) != null ? "自己" : GameObjectReplacers.Reflexive(context, item);
+
+        [VariableReplacer(new[] { "possessive", "their", "its", "possessiveAdjective" }, Capitalization = true, Override = true)]
+        public static string Possessive(VariableContext context, GameObject item)
+            => DescriptionPronoun(context, item) switch {
+                "其人" => "其",
+                string pronoun => pronoun + "的",
+                null => GameObjectReplacers.Possessive(context, item),
+            };
+
+        [VariableReplacer(new[] { "personTerm" }, Capitalization = true, Override = true)]
+        public static string PersonTerm(VariableContext context, GameObject item)
+        {
+            string term = GameObjectReplacers.PersonTerm(context, item);
+            return !context.HasParameter("reviewZhDescription") ? term : term?.ToLowerInvariant() switch {
+                "man" or "men" => "男子", "woman" or "women" => "女子",
+                "person" or "people" => "人", "human" or "humans" => "人类",
+                _ => term,
+            };
+        }
+
+        [VariableReplacer(new[] { "this", "indicativeProximal" }, Capitalization = true, Override = true)]
+        public static string IndicativeProximal(VariableContext context, GameObject item)
+            => context.HasParameter("reviewZhDescription") ? item.GetPronounProvider().Plural ? "这些" : "这位"
+                : GameObjectReplacers.IndicativeProximal(context, item);
+
         [VariableReplacer(new[] { "reviewZhConversion" })]
         public static string ConvertItem(VariableContext context, string verb, string preposition)
         {

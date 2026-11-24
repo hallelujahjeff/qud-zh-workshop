@@ -164,6 +164,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         private static readonly Regex Owner = new Regex(@"\A((?:(?:\{\{[a-zA-Z-]+\|)|(?:[&^][a-zA-Z]))*)(your|his|her|its|their) ",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        private static readonly Regex Ownership = new Regex(@"\A((?:(?:\{\{[^{}|]+\|)|(?:[&^][a-zA-Z]))*)(your|his|her|its|their|our)(\s+|(?=(?:\}\})*\z))",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        private static readonly Regex PossessiveSuffix = new Regex(@"(?<=\S)(?:['’]s|(?<=s)['’])((?:\}\})*)(?:\s+|\z)",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         private static readonly Dictionary<string, string> Directions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             ["to the north"] = "北边", ["to the south"] = "南边", ["to the east"] = "东边", ["to the west"] = "西边",
@@ -184,6 +188,20 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             source = Article.Replace(source, "$1").Trim();
             return Owner.Replace(source, match => match.Groups[1].Value
                 + (match.Groups[2].Value.Equals("your", StringComparison.OrdinalIgnoreCase) ? "你的" : "自己的"));
+        }
+
+        internal static string OwnedReference(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+                return "";
+            text = Article.Replace(text, "$1").Trim();
+            string pronouns = Ownership.Replace(text, match => match.Groups[1].Value + (match.Groups[2].Value.ToLowerInvariant() switch
+            {
+                "your" => "你的", "his" => "他的", "her" => "她的", "its" => "它的",
+                "their" => "其", "our" => "我们的",
+                _ => match.Groups[2].Value,
+            }), 1);
+            return pronouns != text ? pronouns : PossessiveSuffix.Replace(text, "的$1", 1);
         }
 
         internal static string Tail(string raw, string prefix)
@@ -576,7 +594,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string key = Scope + (player ? ":Release:Player" : ":Release:Other");
             if (!Strings.TryGetString(Scope, key, out string template) || string.IsNullOrEmpty(template))
                 return string.Concat(parts);
-            string source = NarrativeDisplayPatch.Reference(parts[1]).Replace("'s ", "的").Replace("s' ", "s的");
+            string source = NarrativeDisplayPatch.OwnedReference(parts[1]);
             return template.StartReplace().SetArgument("source", source, Silent: true)
                 .SetArgument("subject", target, Silent: true).SetArgument("color", parts[0] ?? "", Silent: true).ToString();
         }

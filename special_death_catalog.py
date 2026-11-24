@@ -46,6 +46,8 @@ OTHER = {
     "You were reduced to dust.": ("QudL10n.RightPanelLog.Rusted", "Death"),
     "You froze.": ("QudL10n.RightPanelLog.LiquidFreezeReason", "Frozen"),
     "@RealityFailure": ("QudL10n.CombatDamage.Death", "RealityFailure"),
+    "@MassMind": ("QudL10n.CombatDamage.Death", "MassMind"),
+    "@EncodedPsyche": ("QudL10n.CombatDamage.Death", "EncodedPsyche"),
 }
 TARGETED = ("Head", "VitalAnatomy", "Stone")
 DEVICES = ("capacitor", "clockwork", "flywheel", "fusion reactor", "micro-fusion reactor")
@@ -73,5 +75,7 @@ def add(catalog, merged):
         if (scope, raw) in existing:
             raise ValueError(f"Duplicate special death translation: {raw}")
         frame = CLEAN.sub("", value(inputs[source]))
+        if raw == "@EncodedPsyche":
+            frame = frame.replace("=source=心灵", "=source=的心灵")
         ET.SubElement(root, "string", Context=scope, ID=raw, Value=frame + MARK, QudL10nScoped="true")
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)

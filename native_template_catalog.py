@@ -3,6 +3,7 @@
 import csv
 import hashlib
 import json
+import re
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -111,6 +112,25 @@ def source_index(merged):
                 or node.get("QudL10nBindIdentity") == "true"):
             scoped[context, id_] = node
     return ordinary | scoped
+
+
+DESCRIPTION_SCOPE = "QudNativeReview Description Short"
+DESCRIPTION_PRONOUN = re.compile(
+    r"(=(?:pronouns|player|subject)\.(?:subjective|they|objective|them|possessive|their|its|possessiveAdjective"
+    r"|reflexive|itself|personTerm|this|indicativeProximal))(?=[=|#])", re.IGNORECASE
+)
+
+
+def add_reviewed_descriptions(catalog, merged):
+    root = ET.fromstring(catalog)
+    resources = {key: CLEAN.sub("", value(node)) for (context, key), node in source_index(merged).items()
+                 if context == DESCRIPTION_SCOPE}
+    if len(resources) != 322 or any(node.get("Context") == DESCRIPTION_SCOPE for node in root.iter("string")):
+        raise ValueError("Unexpected reviewed description set.")
+    for key, text in sorted(resources.items()):
+        text = DESCRIPTION_PRONOUN.sub(r"\1:reviewZhDescription", text)
+        ET.SubElement(root, "string", Context=DESCRIPTION_SCOPE, ID=key, Value=text + "〔第2轮〕", QudL10nScoped="true")
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
 def generate(merged, release, audit, native_review, catalog):

@@ -9,6 +9,7 @@ using XRL;
 using XRL.Blueprints;
 using XRL.Collections;
 using XRL.Core;
+using XRL.Rules;
 using XRL.UI;
 using XRL.World;
 using XRL.World.Effects;
@@ -230,7 +231,60 @@ internal static partial class QuestPreviewProbe
                 Check(core.Game.Running && consumedPopup == default && (logOnly ? lastPopup == null : stepOutput.Count == 0),
                     "Fading companion changed the original notice destination or game state.");
             }
-            System.Console.WriteLine($"Special deaths: {fixedCount} fixed inputs, three typed sources, destruction, fading, reality, falling rocks, thirst, achievements and both companion channels.");
+            var randomBefore = Stat.Rnd;
+            try
+            {
+                int win = Enumerable.Range(0, 1000).First(seed => new Random(seed).Next(1, 101) <= AbsorbablePsyche.ABSORB_CHANCE);
+                int loss = Enumerable.Range(0, 1000).First(seed => new Random(seed).Next(1, 101) > AbsorbablePsyche.ABSORB_CHANCE);
+                foreach (bool log in new[] { false, true })
+                foreach (var (group, insight, seed, expected) in new[] {
+                    ("Seekers", 100, loss, "@MassMind"), ("Beasts", 100, win, "@EncodedPsyche"),
+                    ("Beasts", 100, loss, (string)null), ("Seekers", 0, win, (string)null),
+                })
+                {
+                    var player = Start();
+                    string followerName = chinese ? "{{Y|绒尾}}" : "{{Y|Fuzz Tail}}";
+                    string killerName = chinese ? "{{M|织梦者}}" : "{{M|Dreamer}}";
+                    var follower = Person(followerName);
+                    var killer = Person(killerName);
+                    killer.Brain = new Brain { ParentObject = killer };
+                    killer.Brain.SetFactionMembership(group, 100);
+                    follower.Brain = new Brain { ParentObject = follower };
+                    ((GameObjectReference)AccessTools.Field(typeof(Brain), "LeaderReference").GetValue(follower.Brain)).Object = player;
+                    follower.SetIntProperty("GlimmerModifier", insight);
+                    if (log)
+                        follower.SetIntProperty("NoFollowerDeathPopup", 1);
+                    var psyche = new AbsorbablePsyche { ParentObject = killer };
+                    const string ordinary = "An ordinary fixture death.";
+                    var killed = new KilledEvent { Killer = killer, Dying = follower, Reason = ordinary, ThirdPersonReason = ordinary };
+                    var baseline = new Random(seed);
+                    if (group != "Seekers" && insight > 0)
+                        baseline.Next(1, 101);
+                    Stat.Rnd = new Random(seed);
+                    psyche.HandleEvent(killed);
+                    Check(baseline.Next() == Stat.Rnd.Next() && (expected == null) == (killed.Reason == ordinary),
+                        "The stock psyche roll or raw cause changed.");
+                    if (expected == "@MassMind")
+                        Check(killed.Reason == "You were resorbed into the Mass Mind.", "The canon Mass Mind reason changed.");
+                    if (expected == "@EncodedPsyche")
+                        Check(killed.Reason.Contains(killerName, StringComparison.Ordinal), "The canon psyche source changed.");
+                    lastPopup = null;
+                    stepOutput.Clear();
+                    follower.Destroy(killed.Reason, ThirdPersonReason: killed.ThirdPersonReason);
+                    string actual = log ? stepOutput.Single().Message : lastPopup;
+                    string stockNotice = killed.ThirdPersonReason.Replace("@@", "");
+                    Check(chinese && expected != null ? actual == "你的同伴" + Render(expected, followerName, killerName)
+                            : actual.EndsWith(stockNotice, StringComparison.Ordinal),
+                        "The psyche death lost its rendered victim, typed killer or original fallback: " + actual);
+                    Check(core.Game.Running && (log ? lastPopup == null : stepOutput.Count == 0),
+                        "The psyche death changed the original notification channel.");
+                }
+            }
+            finally
+            {
+                Stat.Rnd = randomBefore;
+            }
+            System.Console.WriteLine($"Special deaths: {fixedCount} fixed inputs, three typed sources, destruction, fading, reality, falling rocks, thirst, achievements and psyche branches with original RNG.");
         }
         finally
         {
