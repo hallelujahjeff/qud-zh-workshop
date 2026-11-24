@@ -995,7 +995,7 @@ internal static partial class QuestPreviewProbe
         Check(Title(retry) == "{{W|" + retry.Name + "}}" &&
               string.Join("\n", Lines(retry)).Contains("Defeat {{Y|裂角}}"), "Mod-authored quest ID matched a stock template.");
         VerifyMutations(chinese, args[1], args[4], args[7], args[8]);
-        VerifyStatusNotices(chinese, args[7]);
+        VerifyStatusNotices(chinese, args[7], args[1]);
         VerifyVariantMenus(chinese, args[1], args[4], args[7], args[9]);
         VerifyChargen(chinese, args[1], args[4], args[7], args[10]);
         VerifyAbilityAndStatus(chinese, args[1], args[11]);

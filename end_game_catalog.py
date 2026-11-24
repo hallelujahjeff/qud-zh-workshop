@@ -1,0 +1,56 @@
+"""Use one reviewed set of ending captions for the credits and summary."""
+
+from xml.etree import ElementTree as ET
+
+from native_template_catalog import source_index, value
+from quest_catalog import CLEAN
+from status_notice_catalog import MARK
+
+ENDING = "QudL10n.RightPanelLog.EndGame.Cause"
+EXIT = "QudL10n.RightPanelLog.Game.DeathReason"
+CULT = "QudL10n.DialogueFaction.CodaFaction"
+CONFIRM = "EndGame Confirmation Prompt"
+CLASSIC = "QudL10n.Results.LegacySummary"
+SAVE_RESULT = ("QudL10n.RightPanelLog.LOC-006377", "QudL10n.RightPanelLog.LOC-006378")
+RETIRE_SOURCES = {
+    "You ended the game.": "Ended",
+    "You crossed into Brightsheol.": "Brightsheol",
+    "Your mind winked out of existence.": "MindWinked",
+}
+BRIGHTSHEOL = (
+    ("QudL10n.Results.EndingPrompt", "Crossing into Brightsheol will retire your character. Are you sure you want to do it? Type 'CROSS' to confirm."),
+    ("QudL10n.QuestJournal.ThinWorld", "You crossed into Brightsheol."),
+)
+
+
+def add(catalog, merged):
+    root = ET.fromstring(catalog)
+    existing = {(node.get("Context") or "", node.get("ID")) for node in root.iter("string")}
+    inputs = source_index(merged)
+    captions = {raw: CLEAN.sub("", value(node)) for (scope, raw), node in inputs.items() if scope == ENDING}
+    if len(captions) != 22:
+        raise ValueError(f"Expected 22 reviewed ending captions, found {len(captions)}.")
+    normalized = {raw.replace("launched  yourself", "launched yourself"): raw for raw in captions}
+    if len(normalized) != len(captions):
+        raise ValueError("Ending caption aliases are ambiguous.")
+    legacy = {key: captions[normalized[key[1]]] for key in inputs
+              if key[0].startswith(("GameSummary Ultimate ", "GameSummary NonUltimate "))}
+    if len(legacy) != 20:
+        raise ValueError(f"Expected 20 original summary branches, found {len(legacy)}.")
+
+    entries = {(ENDING, raw): text for raw, text in captions.items()}
+    entries.update(legacy)
+    entries.update({(EXIT, raw): CLEAN.sub("", value(inputs["QudL10n.RightPanelLog.SpecialDeath", key]))
+                    for raw, key in RETIRE_SOURCES.items()})
+    reviewed = (*BRIGHTSHEOL, (CULT, "Cult of =player="), (CONFIRM, "End game?"),
+                (CONFIRM, "End game?\n\nType =confirmation= to confirm."),
+                *((scope, "Result") for scope in SAVE_RESULT), *(key for key in inputs if key[0] == CLASSIC))
+    entries.update({key: CLEAN.sub("", value(inputs[key])) for key in reviewed})
+    if sum(scope == CLASSIC for scope, raw in entries) != 5:
+        raise ValueError("Expected five reviewed classic summary labels.")
+    for (scope, raw), text in sorted(entries.items()):
+        if (scope, raw) in existing:
+            raise ValueError(f"Duplicate ending entry: {scope} / {raw}")
+        marked = text[:-3] + MARK + " &C" if scope == CLASSIC and text.endswith(" &C") else text + MARK
+        ET.SubElement(root, "string", Context=scope, ID=raw, Value=marked, QudL10nScoped="true")
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True)

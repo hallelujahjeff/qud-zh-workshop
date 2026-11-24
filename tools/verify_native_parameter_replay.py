@@ -31,6 +31,7 @@ from journal_note_catalog import CHAVVAH, REVEAL as OBSERVATION_REVEAL, SHARE as
 from liquid_notice_catalog import DRINK, DROP, FRENZY, GLITCH, PELLET, SOUP, SOURCE_ALIASES, SUNSLAG, SUNSLAG_JOURNAL, TONGUE
 from reward_and_speech_catalog import RECEIVE_ITEM, REWARD, WRAPPER
 from village_coda_catalog import ENDING, DISCOVERY
+from end_game_catalog import CONFIRM, CULT, SAVE_RESULT
 
 
 def stock_tools(game):
@@ -216,7 +217,8 @@ def verify(game, merged, review, audit, out):
     archive_cases = [case for path in sorted((review / "render-audit").glob("cases-*.json"))
                      for case in json.loads(path.read_text(encoding="utf-8-sig"))]
     runtime_only = FOCAL | HOOKED_BREAK | SOUP | {TITLE_CLUES, TITLE_SCOPE, OBSERVATION_REVEAL, IMPALER, LATCH_DETAILS,
-                                                GLITCH, FRENZY, SUNSLAG_JOURNAL, REWARD, WRAPPER, ENDING, DISCOVERY, RECEIVE_ITEM}
+                                                GLITCH, FRENZY, SUNSLAG_JOURNAL, REWARD, WRAPPER, ENDING, DISCOVERY, RECEIVE_ITEM, CULT, CONFIRM,
+                                                *SAVE_RESULT}
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
                 and case["context"] not in runtime_only]
     for index, case in enumerate(fixtures):
