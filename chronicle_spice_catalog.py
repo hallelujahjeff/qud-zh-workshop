@@ -24,7 +24,7 @@ TERM_SCOPE = "QudNativeReview Annal "
 
 
 def term_entries():
-    expected = {"adjective": 61, "noun": 76}
+    expected = {"adjective": 61, "noun": 76, "coda": 14}
     counts = dict.fromkeys(expected, 0)
     keys = set()
     nodes = []

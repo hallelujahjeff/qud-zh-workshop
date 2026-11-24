@@ -11,6 +11,8 @@ LINES = "SixDayZealot Declamation"
 WRAPPER = "SixDayZealot Declamation Wrapper"
 FRAME = "The zealot yells {{W|'=speech='}}"
 PICK_REWARD = ("QudL10n.LOC-013656", "Choose a reward")
+RECEIVE_ITEM = "QudL10n.RightPanelLog.LOC-001683"
+RECEIPT = (RECEIVE_ITEM, "You receive =items.andList=!")
 REWARD_KEYS = (
     "In return for your service, you receive:\n",
     "failed energy relay x=count=",
@@ -33,13 +35,14 @@ def add(catalog, merged):
     root = ET.fromstring(catalog)
     existing = {(node.get("Context") or "", node.get("ID")) for node in root.iter("string")}
     inputs = source_index(merged)
-    keys = [(REWARD, raw) for raw in REWARD_KEYS] + [(LINES, raw) for raw in SPEECH_KEYS] + [(WRAPPER, FRAME), PICK_REWARD]
+    keys = [(REWARD, raw) for raw in REWARD_KEYS] + [(LINES, raw) for raw in SPEECH_KEYS] + [(WRAPPER, FRAME), PICK_REWARD, RECEIPT]
     for context, raw in keys:
         if (context, raw) in existing:
             raise ValueError(f"Duplicate reward or speech entry: {context} / {raw}")
         archived = CLEAN.sub("", value(inputs[context, raw]))
         text = REVISED.get((context, raw), archived)
-        if context == WRAPPER or (context, raw) == PICK_REWARD:
+        if context == WRAPPER or (context, raw) in {PICK_REWARD, RECEIPT}:
             text += MARK
         ET.SubElement(root, "string", Context=context, ID=raw, Value=text, QudL10nScoped="true")
+    ET.SubElement(root, "string", Context=RECEIVE_ITEM, ID="Item stack", Value="=name= ×=count=", QudL10nScoped="true")
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)

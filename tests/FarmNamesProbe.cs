@@ -171,6 +171,7 @@ internal static partial class QuestPreviewProbe
                     "An alternate region name lost its translated root: " + alternate);
             }
             VerifyNarratedNames(catalog, chinese, sultan, sultanName, sultanDisplay, forms[3](), Display);
+            VerifyCodaEndings(chinese);
             File.WriteAllLines(Path.Combine(directory, "harmony-farm-names-" + (chinese ? "zh" : "en") + ".csv"), samples);
             System.Console.WriteLine("Farm names: 240 stock generated farms, all three frames, raw keys, map display, random streams and related names.");
         }

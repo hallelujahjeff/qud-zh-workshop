@@ -4,9 +4,12 @@ using System.Linq;
 using HarmonyLib;
 using Qud.API;
 using XRL;
+using XRL.Blueprints;
+using XRL.Language;
 using XRL.Rules;
 using XRL.UI;
 using XRL.World;
+using XRL.World.Conversations;
 using XRL.World.Conversations.Parts;
 using XRL.World.Parts;
 using XRL.World.ZoneParts;
@@ -20,6 +23,9 @@ internal static partial class QuestPreviewProbe
     private static string rewardMenuTitle;
     private static bool rewardMenuAllowEscape;
     private static int rewardMenuSelection;
+    private static Dictionary<string, GameObject> receiptObjects;
+    private static GameObject selectedReceipt;
+    private static readonly List<GameObject> receiptDiscards = new List<GameObject>();
     private static GameObject speechSource;
     private static bool speechAudible;
     private static readonly List<(string Text, bool IgnoreVisibility)> speechParticles = new List<(string, bool)>();
@@ -56,8 +62,49 @@ internal static partial class QuestPreviewProbe
         {
             if (__instance != rewardRecipient)
                 return true;
-            Check(Object == rewardItem, "The quest granted a different item.");
+            Check(Object == rewardItem || receiptObjects?.ContainsValue(Object) == true, "The quest granted a different item.");
             rewardGrants.Add(Object.DisplayName);
+            __result = true;
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(GameObject), nameof(GameObject.Create), new[] { typeof(string), typeof(int), typeof(int), typeof(string),
+        typeof(Action<GameObject>), typeof(Action<GameObject>), typeof(string), typeof(List<GameObject>) })]
+    private static class ReceiptItemCreationProbe
+    {
+        private static bool Prefix(string Blueprint, ref GameObject __result)
+        {
+            if (receiptObjects == null)
+                return true;
+            Check(receiptObjects.ContainsKey(Blueprint), "Unexpected conversation grant blueprint: " + Blueprint);
+            __result = receiptObjects[Blueprint];
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(Popup), nameof(Popup.PickGameObject))]
+    private static class ReceiptItemPickProbe
+    {
+        private static bool Prefix(string Title, IList<GameObject> Objects, bool AllowEscape, ref GameObject __result)
+        {
+            if (receiptObjects == null)
+                return true;
+            Check(Objects.SequenceEqual(receiptObjects.Values) && !AllowEscape, "Conversation reward options were reordered or changed.");
+            rewardMenuTitle = Title;
+            __result = selectedReceipt;
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(GameObject), nameof(GameObject.Obliterate))]
+    private static class ReceiptItemDiscardProbe
+    {
+        private static bool Prefix(GameObject __instance, ref bool __result)
+        {
+            if (receiptObjects?.ContainsValue(__instance) != true)
+                return true;
+            receiptDiscards.Add(__instance);
             __result = true;
             return false;
         }
@@ -239,5 +286,65 @@ internal static partial class QuestPreviewProbe
             Stat.Rnd = priorRandom;
         }
         System.Console.WriteLine("Reward and zealot: stock reward menu, item and scrap grants, 4 declamations, dialogue, log and particle channels, audibility, frozen branch and RNG verified.");
+        VerifyConversationItemReceipt(chinese, player);
+    }
+
+    private static void VerifyConversationItemReceipt(bool chinese, GameObject player)
+    {
+        if (AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.ConversationItemReceiptPatch") == null)
+            return;
+        GameObject Item(string name, bool stacks)
+        {
+            var item = Blank<GameObject>();
+            GC.SuppressFinalize(item);
+            item.IntProperty = new Dictionary<string, int>();
+            item.Property = new Dictionary<string, string>();
+            item.SetBlueprint(new GameObjectBlueprint { Name = "Reward fixture" });
+            item.PartsList = new PartRack(4);
+            item.Render = new Render { DisplayName = name, ParentObject = item };
+            if (stacks)
+                item.Stacker = new Stacker { ParentObject = item };
+            return item;
+        }
+
+        string token = chinese ? "{{C|石筹}}" : "{{C|stone token}}";
+        string plate = chinese ? "{{Y|铭牌}}" : "{{Y|plaque}}";
+        var stone = Item(token, true);
+        var trophy = Item(plate, false);
+        stone.Stacker._StackCount = 2;
+        string[] original = { stone.an(), trophy.an() };
+        stone.Stacker._StackCount = 1;
+        receiptObjects = new Dictionary<string, GameObject> { ["Fixture Stone"] = stone, ["Fixture Trophy"] = trophy };
+        rewardRecipient = player;
+        selectedReceipt = trophy;
+        try
+        {
+            foreach (bool pick in new[] { false, true })
+            {
+                var grant = new ReceiveItem("Fixture Stone:2,Fixture Trophy") { Pick = pick, Mods = "0" };
+                rewardMenuTitle = null;
+                lastPopup = null;
+                rewardGrants.Clear();
+                receiptDiscards.Clear();
+                Check(grant.HandleEvent((EnteredElementEvent)null), "Conversation reward changed its event result.");
+                string expected = chinese ? "你收到了" + (pick ? plate : token + " ×2、" + plate) + "！" + StatusMark
+                    : "You receive " + Grammar.MakeAndList(pick ? new[] { original[1] } : original) + "!";
+                Check(lastPopup == expected && rewardGrants.SequenceEqual(pick ? new[] { trophy.DisplayName }
+                    : new[] { stone.DisplayName, trophy.DisplayName }) && stone.Count == 2,
+                    "Stock item receipt changed its count, order or wording: " + lastPopup);
+                Check(pick
+                    ? rewardMenuTitle == (chinese ? "选择一项奖励" + StatusMark : "Choose a reward")
+                        && receiptDiscards.SequenceEqual(new[] { stone })
+                    : rewardMenuTitle == null && receiptDiscards.Count == 0, "Conversation reward picker changed its selection or discard.");
+            }
+        }
+        finally
+        {
+            rewardRecipient = selectedReceipt = null;
+            receiptObjects = null;
+            rewardGrants.Clear();
+            receiptDiscards.Clear();
+        }
+        System.Console.WriteLine("Conversation receipts: stock select or take all, skipped rewards, stack count, colors, order and English fallback verified.");
     }
 }

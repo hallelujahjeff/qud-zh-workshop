@@ -84,7 +84,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     {
         private const string Title = "Choose a reward";
 
-        private static string Translate(string original)
+        internal static string Translate(string original)
             => QuestText.IsChinese && Strings.TryGetString("QudL10n.LOC-013656", original, out string title)
                 && !string.IsNullOrEmpty(title) ? title : original;
 
@@ -97,6 +97,67 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (titleSites.Length == 1 && code.Skip(titleSites[0] + 1).Any(op => op.Calls(picker))
                 && PlaceNameGenerationPatch.Unlabelled(code[titleSites[0] + 1]))
                 code.Insert(titleSites[0] + 1, CodeInstruction.Call(typeof(ConversationRewardTitlePatch), nameof(Translate)));
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(ReceiveItem), nameof(ReceiveItem.HandleEvent), new[] { typeof(XRL.World.Conversations.EnteredElementEvent) })]
+    internal static class ConversationItemReceiptPatch
+    {
+        private const string Scope = "QudL10n.RightPanelLog.LOC-001683";
+        private const string Receipt = "You receive =items.andList=!";
+
+        private static bool TryFrame(out string frame)
+        {
+            frame = null;
+            return QuestText.IsChinese && Strings.TryGetString(Scope, Receipt, out frame) && !string.IsNullOrEmpty(frame);
+        }
+
+        private static string ItemLabel(GameObject item)
+        {
+            if (!TryFrame(out _))
+                return item.an();
+
+            string name = NativeParameterReplacers.StripRoundMarks(item.GetDisplayName(Single: true, Short: true, SecondPerson: true));
+            int count = item.Count;
+            return count > 1 && Strings.TryGetString(Scope, "Item stack", out string frame)
+                ? frame.StartReplace().SetArgument("name", name).SetArgument("count", count).ToString()
+                : name;
+        }
+
+        private static string Render(string prefix, IReadOnlyList<string> items, bool serial, string suffix)
+            => TryFrame(out string frame) ? frame.StartReplace().SetArgument("items", items).ToString()
+                : string.Concat(prefix, Grammar.MakeAndList(items, serial), suffix);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var picker = AccessTools.Method(typeof(Popup), nameof(Popup.PickGameObject));
+            var articleName = AccessTools.Method(typeof(GameObject), nameof(GameObject.an));
+            var readItem = AccessTools.PropertyGetter(typeof(List<GameObject>), "Item");
+            var addLabel = AccessTools.Method(typeof(List<string>), nameof(List<string>.Add));
+            var andList = AccessTools.Method(typeof(Grammar), nameof(Grammar.MakeAndList), new[] { typeof(IReadOnlyList<string>), typeof(bool) });
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            int[] titles = Enumerable.Range(0, code.Count - 8)
+                .Where(i => code[i].LoadsConstant("Choose a reward") && code[i + 8].Calls(picker)
+                    && PlaceNameGenerationPatch.Unlabelled(code[i + 1])).ToArray();
+            int[] nameCalls = Enumerable.Range(21, code.Count - 22)
+                .Where(i => code[i].Calls(articleName) && code[i + 1].Calls(addLabel)
+                    && code[i - 21].Calls(readItem) && code[i - 20].LoadsConstant(int.MaxValue)
+                    && code.Skip(i - 20).Take(21).All(PlaceNameGenerationPatch.Unlabelled)).ToArray();
+            int[] receipts = Enumerable.Range(0, code.Count - 5)
+                .Where(i => code[i].LoadsConstant("You receive ") && code[i + 3].Calls(andList)
+                    && code[i + 4].LoadsConstant("!") && code[i + 5].Calls(concat)
+                    && PlaceNameGenerationPatch.Unlabelled(code[i + 3])).ToArray();
+            if (titles.Length != 1 || nameCalls.Length != 1 || receipts.Length != 1
+                || titles[0] >= nameCalls[0] - 20 || nameCalls[0] >= receipts[0])
+                return code;
+
+            code[receipts[0] + 5].operand = AccessTools.Method(typeof(ConversationItemReceiptPatch), nameof(Render));
+            code.RemoveAt(receipts[0] + 3);
+            code.RemoveRange(nameCalls[0] - 20, 21);
+            code.Insert(nameCalls[0] - 20, CodeInstruction.Call(typeof(ConversationItemReceiptPatch), nameof(ItemLabel)));
+            code.Insert(titles[0] + 1, CodeInstruction.Call(typeof(ConversationRewardTitlePatch), nameof(ConversationRewardTitlePatch.Translate)));
             return code;
         }
     }
