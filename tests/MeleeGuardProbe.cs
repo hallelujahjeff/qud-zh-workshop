@@ -135,10 +135,8 @@ internal static partial class QuestPreviewProbe
             return;
         var dice = AccessTools.Method(typeof(Combat), nameof(Combat.HandleEvent), new[] { typeof(GetDefenderHitDiceEvent) });
         var reach = AccessTools.Method(typeof(Combat), nameof(Combat.PerformMeleeAttack));
-        var stunApply = AccessTools.Method(typeof(Stun), nameof(Stun.Apply), new[] { typeof(GameObject) });
         foreach (var (target, name, count) in new[] {
             (dice, "ShieldBlock", 1), (dice, "ShieldParticle", 1), (dice, "ShieldStagger", 2), (reach, "BlockedReach", 2),
-            (stunApply, "StunParticle", 1),
         })
             Check(PatchProcessor.GetCurrentInstructions(target).Count(op => op.Calls(AccessTools.Method(renderer, name))) == count,
                 "An original guard route did not bind: " + name);

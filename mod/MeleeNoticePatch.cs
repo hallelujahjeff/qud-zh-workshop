@@ -10,7 +10,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.Language;
     using XRL.World;
     using XRL.World.Capabilities;
-    using XRL.World.Effects;
     using XRL.World.Parts;
     using XRL.World.Text;
 
@@ -65,9 +64,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             => QuestText.IsChinese && Read("Guard", phase ? "LOC-002857" : "LOC-002856", out string frame)
                 ? frame.StartReplace().SetArgument("attacker", Actor(attacker)).SetArgument("defender", Actor(defender)).ToString()
                 : original;
-
-        internal static string StunParticle(string original)
-            => QuestText.IsChinese && Read("Guard", "LOC-002398", out string text) ? text : original;
 
         internal static string Outcome(string original, string id, GameObject attacker, GameObject defender, GameObject weapon, int roll)
         {
@@ -300,23 +296,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     new CodeInstruction(i == 1 ? OpCodes.Ldc_I4_1 : OpCodes.Ldc_I4_0),
                     CodeInstruction.Call(typeof(MeleeNoticeText), nameof(MeleeNoticeText.BlockedReach)),
                 });
-            return code;
-        }
-    }
-
-    [HarmonyPatch(typeof(Stun), nameof(Stun.Apply), new[] { typeof(GameObject) })]
-    internal static class StunIndicatorPatch
-    {
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
-        {
-            var code = instructions.ToList();
-            var particle = AccessTools.Method(typeof(GameObject), nameof(GameObject.ParticleText),
-                new[] { typeof(string), typeof(char), typeof(bool), typeof(float), typeof(float) });
-            int[] sites = Enumerable.Range(0, Math.Max(0, code.Count - 7))
-                .Where(i => code[i].LoadsConstant("*stunned*") && PlaceNameGenerationPatch.Unlabelled(code[i + 1])
-                    && code[i + 7].Calls(particle)).ToArray();
-            if (sites.Length == 1)
-                code.Insert(sites[0] + 1, CodeInstruction.Call(typeof(MeleeNoticeText), nameof(MeleeNoticeText.StunParticle)));
             return code;
         }
     }

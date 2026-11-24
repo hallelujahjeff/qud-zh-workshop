@@ -60,6 +60,7 @@ internal static partial class QuestPreviewProbe
                 VerifyCombatNotices(chinese, core);
                 VerifyMeleeNotices(chinese, core);
                 VerifyMeleeGuards(chinese, core);
+                VerifyStatusFeedback(chinese, core);
                 VerifyLiquidNotices(chinese, core);
                 VerifyRewardAndSpeech(chinese, actor, other);
                 VerifyVillageDiscovery(chinese, core.Game, actor, other);

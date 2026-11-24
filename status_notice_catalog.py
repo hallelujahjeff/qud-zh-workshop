@@ -30,6 +30,14 @@ MELEE_HIT = "QudL10n.RightPanelLog.MeleeHit"
 MELEE_INTERRUPT = "QudL10n.RightPanelLog.MeleeInterrupt"
 MELEE_OUTCOME = "QudL10n.RightPanelLog.MeleeOutcome"
 MELEE_GUARD = "QudL10n.RightPanelLog.MeleeGuard"
+STATUS_FEEDBACK = "QudL10n.Character.StatusFeedback"
+CRIPPLE_NOTICE = "QudL10n.RightPanelLog.LOC-001883"
+STATUS_PARTICLES = {
+    "*crippled*", "*knocked prone*", "*made save vs. stun*", "*mobility impaired*", "*overburdened*",
+    "*paralyzed*", "*remains stunned*", "*scintillating*", "*stunned*", "*suppressed*",
+    "*synapse snap wore off*", "*synapse snap*",
+}
+PARALYZED_POPUP = "You are {{C|paralyzed}}!"
 MELEE_OUTCOMES = (2858, *range(2860, 2868))
 DAMAGE_DEFAULT = "QudL10n.RightPanelLog.Damage.DefaultAttack"
 DAMAGE_IMPALEMENT = "HallelujahJeff.QudZh.Damage.Impalement"
@@ -121,8 +129,13 @@ def add(catalog, merged, release, audit):
         write(MELEE_GUARD, key, text + MARK)
     shield = inputs["QudL10n.CombatDamage.Feedback", "ShieldBlock"]
     write(MELEE_GUARD, "LOC-002853", CLEAN.sub("", value(shield)).replace(" =armor=", "=armor=") + MARK)
-    stun = inputs["QudL10n.Character.StatusFeedback", "*stunned*"]
-    write(MELEE_GUARD, "LOC-002398", CLEAN.sub("", value(stun)) + MARK)
+    for key in sorted(STATUS_PARTICLES | {PARALYZED_POPUP}):
+        text = CLEAN.sub("", value(inputs[STATUS_FEEDBACK, key]))
+        if key == "*paralyzed*" or key == PARALYZED_POPUP:
+            text = text.replace("瘫痪", "麻痹")
+        write(STATUS_FEEDBACK, key, text + MARK)
+    cripple = CLEAN.sub("", value(inputs[CRIPPLE_NOTICE, "Crippled"]))
+    write(CRIPPLE_NOTICE, "Crippled", cripple.replace("持续 =rounds= 回合", "持续=rounds=回合") + MARK)
 
     frame = current[AUTOACT, AUTOACT_FORM]
     previous = value(frame)
