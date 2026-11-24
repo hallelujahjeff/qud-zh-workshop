@@ -14,7 +14,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from native_template_catalog import STATIC_SUPPORT_CONTEXTS, source_index
 from ability_lifecycle_catalog import SCOPE as ABILITY_SCOPE, TUTORIAL_APPENDIX
-from upstream_lookup_catalog import DIMENSION_IDENTITIES, DIMENSION_SCOPE, GLASS_SCOPE, MOVE_CONTEXTS, TEMPLATE, replay_expected
+from upstream_lookup_catalog import (
+    DIMENSION_IDENTITIES, DIMENSION_SCOPE, GLASS_SCOPE, HISTORIC_EXAMPLES, MOVE_CONTEXTS, RECIPE_SCOPE, TEMPLATE,
+    replay_expected,
+)
 from map_secret_catalog import COMPOSED_IDS, EXISTING_FIXED, audited_labels
 
 
@@ -155,7 +158,8 @@ def verify(game, merged, review, audit, out):
             raise ValueError("Expected 24 original, unmodified dimension name examples.")
         fixtures.extend(identities)
     remaining = {key for key in fields.keys() - tested
-                 if key[0] not in MOVE_CONTEXTS and key[0] != GLASS_SCOPE and key[1] not in COMPOSED_IDS}
+                 if key[0] not in MOVE_CONTEXTS | HISTORIC_EXAMPLES | {GLASS_SCOPE, RECIPE_SCOPE}
+                 and key[1] not in COMPOSED_IDS}
     if not tested or any(context not in STATIC_SUPPORT_CONTEXTS and (TEMPLATE.search(id_) or TEMPLATE.search(fields[context, id_]))
                          for context, id_ in remaining):
         raise ValueError("The staged native parameters do not all have archived replay examples.")

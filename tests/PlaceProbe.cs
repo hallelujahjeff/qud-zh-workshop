@@ -147,6 +147,7 @@ internal static partial class QuestPreviewProbe
             Check(placeOutput.Count == 1 && forgotten.LearnedFrom == "fixture", "The same discovery emitted twice.");
             int revealCount = VerifyMapNoticeVariants(raw, translated, chinese, catalogPath);
             VerifyComposedMapSecrets(raw, translated, chinese, catalogPath, displayCache);
+            VerifyHistoricJournal(raw, translated, chinese);
             JournalAPI.MapNotes.Clear();
 
             string header = chinese ? "埃列什基伽勒带来了来自薄界的见解：\n\n"
@@ -359,6 +360,116 @@ internal static partial class QuestPreviewProbe
         }
         Check(tested == 13, "Some reviewed map notice variants were missing.");
         return tested;
+    }
+
+    private static void VerifyHistoricJournal(string root, string translatedRoot, bool chinese)
+    {
+        var historic = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.HistoricJournalText");
+        if (historic == null)
+            return;
+        var notice = AccessTools.Method(historic, "Notice");
+        foreach (var type in new[] { typeof(JournalSultanNote), typeof(JournalVillageNote) })
+            Check(PatchProcessor.GetCurrentInstructions(AccessTools.Method(type, "Reveal"))
+                .Count(instruction => instruction.Calls(notice)) == 1, "Missing history reveal binding: " + type);
+        var modern = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.ModernHistoricJournal");
+        var remember = AccessTools.Method(modern, "Remember");
+        var title = AccessTools.Method(modern, "Title");
+        Check(PatchProcessor.GetCurrentInstructions(AccessTools.Method(typeof(JournalStatusScreen), nameof(JournalStatusScreen.UpdateViewFromData)))
+            .Count(instruction => instruction.Calls(remember)) == 1, "Missing modern history group binding.");
+        Check(PatchProcessor.GetCurrentInstructions(AccessTools.Method(typeof(JournalLine), nameof(JournalLine.setData)))
+            .Count(instruction => instruction.Calls(title)) == 2, "Missing modern history title bindings.");
+
+        var previous = placeOutput.ToArray();
+        var oldHistory = The.Game.sultanHistory;
+        var oldVillages = JournalAPI.VillageNotes;
+        var oldSultans = JournalAPI.SultanNotes;
+        var history = new History(0, new Random(120));
+        The.Game.sultanHistory = history;
+        JournalAPI.VillageNotes = new List<JournalVillageNote>();
+        JournalAPI.SultanNotes = new List<JournalSultanNote>();
+        var join = AccessTools.Method(typeof(InitializeSultan), "JoinNumeral");
+        var present = AccessTools.Method(historic, "Name");
+        var screen = new JournalScreen();
+        var titles = (List<string>)AccessTools.Field(typeof(JournalScreen), "displayLines").GetValue(screen);
+        var categoryIds = (List<string>)AccessTools.Field(typeof(JournalScreen), "categories").GetValue(screen);
+        try
+        {
+            foreach (var (raw, display, id) in new[]
+            {
+                ("Joppa", "乔帕", "Joppa"),
+                ("Kyakukya", "基亚库基亚", "Kyakukya"),
+                ("the Yd Freehold", "伊德自由市", "The Yd Freehold"),
+            })
+            {
+                string name = chinese ? display : raw;
+                var village = new JournalVillageNote { VillageID = id, Text = "Village fixture", History = "" };
+                JournalAPI.VillageNotes.Add(village);
+                placeOutput.Clear();
+                village.Reveal("Bookshelf");
+                string expected = chinese ? "你把这条信息记在日志的「{{W|村庄史 > " + name + "}}」栏中。"
+                    : "You note this piece of information in the {{W|Village Histories > " + name + "}} section of your journal.";
+                Check(placeOutput.SequenceEqual(new[] { ("journal", expected) }) && village.Revealed
+                    && HistoryAPI.GetEntityName(id) == raw, "Village reveal changed its name or trigger: " + string.Join(" / ", placeOutput));
+                VerifyModernHeading(raw, chinese ? name : raw, village);
+            }
+            screen.UpdateEntries(JournalScreen.STR_VILLAGES, The.Player);
+            Check(categoryIds.SequenceEqual(new[] { "Joppa", "Kyakukya", "The Yd Freehold" })
+                && titles.SequenceEqual(chinese ? new[] { "乔帕", "基亚库基亚", "伊德自由市" }
+                    : new[] { "Joppa", "Kyakukya", "The Yd Freehold" }), "Classic village list changed its category identity.");
+
+            var missing = history.CreateEntity("harmony-test-unnamed", 0);
+            string missingName = HistoryAPI.GetEntityName(missing.id);
+            Check(missingName == "unknown" && (string)present.Invoke(null, new[] { missingName, missing.id }) == (chinese ? "未知" : "unknown"),
+                "The original missing historian name was not handled.");
+            foreach (var (ordinal, roman) in new[] { (1, "I"), (4, "IV"), (12, "XII") })
+            {
+                string raw = (string)join.Invoke(new InitializeSultan(1), new object[] { root, ordinal });
+                Check(raw == root + " " + roman, "The stock name constructor changed its Roman suffix.");
+                string visible = chinese ? translatedRoot + ordinal + "世" : raw;
+                var entity = history.CreateEntity("harmony-sultan-" + ordinal, 0);
+                entity.ApplyEvent(new SetEntityProperties(new Dictionary<string, string>
+                {
+                    ["name"] = raw, ["type"] = "sultan", ["nameRoot"] = root, ["suffix"] = ordinal.ToString(),
+                }, null));
+                var learned = new JournalSultanNote { SultanID = entity.id, Text = "Sultan fixture", History = "" };
+                JournalAPI.SultanNotes.Add(learned);
+                JournalAPI.SultanNotes.Add(new JournalSultanNote { SultanID = entity.id, Text = "Unrevealed fixture", History = "" });
+                placeOutput.Clear();
+                learned.Reveal("Bookshelf");
+                learned.Reveal("Again");
+                string expected = chinese ? "你把这条信息记在日志的「{{W|苏丹史 > " + visible + "}}」栏中。"
+                    : "You note this piece of information in the {{W|Sultan Histories > " + raw + "}} section of your journal.";
+                Check(placeOutput.SequenceEqual(new[] { ("journal", expected) }) && learned.LearnedFrom == "Bookshelf"
+                    && HistoryAPI.GetEntityName(entity.id) == raw && learned.SultanID == entity.id && learned.Revealed,
+                    "History reveal changed name, cadence, learning source or identity: " + string.Join(" / ", placeOutput));
+                screen.selectedCategory = entity.id;
+                screen.UpdateEntries(JournalScreen.STR_SULTANS, The.Player);
+                Check(titles[0] == (chinese ? "【" + visible + "的历史】" : "[History of " + raw + "]")
+                    && titles[1] == "" && screen.selectedCategory == entity.id, "The classic history title used the wrong name or selection.");
+                VerifyModernHeading("{{W|HISTORY OF " + raw.ToUpperInvariant() + "}}", chinese ? "{{W|" + visible + "的历史}}" :
+                    "{{W|HISTORY OF " + raw.ToUpperInvariant() + "}}", learned);
+            }
+            System.Console.WriteLine("Historic journal: original Roman identity, three ordinals, three fixed villages, missing names and original reveals.");
+        }
+        finally
+        {
+            The.Game.sultanHistory = oldHistory;
+            JournalAPI.VillageNotes = oldVillages;
+            JournalAPI.SultanNotes = oldSultans;
+            placeOutput.Clear();
+            placeOutput.AddRange(previous);
+        }
+
+        void VerifyModernHeading(string key, string expected, IBaseJournalEntry entry)
+        {
+            var heading = new JournalLineData { category = true, categoryName = key };
+            var first = new JournalLineData { entry = entry };
+            Check(ReferenceEquals(remember.Invoke(null, new object[] { new[] { first }, heading }), first)
+                && (string)title.Invoke(null, new object[] { heading }) == expected && heading.categoryName == key,
+                "Modern history title changed the category key or selected entry: " + key);
+            heading.categoryName = "Reused row";
+            Check((string)title.Invoke(null, new object[] { heading }) == "Reused row", "A recycled row retained a history title.");
+        }
     }
 
     private static void VerifyComposedMapSecrets(string source, string display, bool chinese, string catalogPath, FieldInfo displayCache)

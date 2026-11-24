@@ -36,6 +36,18 @@ DIMENSION_COUNTS = {"Quality": 19, "Shape": 82, "Region": 28, "Material": 54}
 DIMENSION_IDENTITIES = {"DimensionManager faction.dimensionName", "DimensionManager dimension.name"}
 DIMENSION_DISPLAY = {"DimensionManager Journal Observation",
                      "Extradimensional Creature Short Description", "ModExtraDimensional Description", "Dimension unset"}
+RECIPE_SCOPE = "HallelujahJeff.QudZh.Recipes"
+RECIPE_KEY = "=spice:cooking.recipeNames.$ingredientCount.!random|title="
+HISTORIC_SCOPE = "HallelujahJeff.QudZh.HistoricJournal"
+HISTORIC_ORDINAL = "QudL10n.RightPanelLog.HistoricSultanName"
+HISTORIC_NOTICE_SCOPES = {"QudL10n.LOC-011417", "QudL10n.LOC-011418"}
+HISTORIC_EXAMPLES = {HISTORIC_SCOPE, HISTORIC_ORDINAL} | HISTORIC_NOTICE_SCOPES
+HISTORIC_TERMS = {
+    "QudL10n.RightPanelLog.HistoricEntityName": {"Joppa", "Kyakukya", "the Yd Freehold", "unknown"},
+    "QudL10n Journal Tab": {"Sultan Histories", "Freeholder Histories", "Resheph Histories", "Village Histories"},
+    HISTORIC_ORDINAL: {"=basename= =suffix.roman="},
+    "JournalStatusScreen History Of Sultan Category Label": {"{{W|HISTORY OF =sultan|upper=}}"},
+}
 
 
 def chronicle_pronouns(text):
@@ -162,6 +174,17 @@ def dimension_entries(inputs):
     return resources
 
 
+def historic_entries(inputs):
+    keys = {(scope, id_) for scope, values in HISTORIC_TERMS.items() for id_ in values}
+    notice = "You note this piece of information in the {{W|=categoryName= > =entityName=}} section of your journal."
+    keys.update((scope, notice) for scope in HISTORIC_NOTICE_SCOPES)
+    nodes = [ET.Element("string", dict(inputs[key].attrib, Value=CLEAN.sub("", value(inputs[key])), QudL10nScoped="true"))
+             for key in sorted(keys)]
+    nodes.append(ET.Element("string", Context=HISTORIC_SCOPE, ID="Heading", Value="【=entityName=的历史】",
+                            QudL10nScoped="true"))
+    return nodes
+
+
 def add(catalog, merged, release, audit):
     coverage = json.loads((release / "current-coverage.json").read_text(encoding="utf-8-sig"))
     receipt = json.loads((release / "verification.json").read_text(encoding="utf-8-sig"))
@@ -205,7 +228,10 @@ def add(catalog, merged, release, audit):
         if key not in existing and key not in selected:
             root.append(node)
     root.extend(reflected_armor_entries(by_site, calls, inputs))
-    for node in dimension_entries(inputs):
+    recipe = inputs["CookingRecipe Name Generator", RECIPE_KEY]
+    ET.SubElement(root, "string", Context=RECIPE_SCOPE, ID=RECIPE_KEY,
+                  Value=CLEAN.sub("", value(recipe)), QudL10nScoped="true")
+    for node in dimension_entries(inputs) + historic_entries(inputs):
         key = node.get("Context"), node.get("ID")
         if key not in existing and key not in selected:
             root.append(node)

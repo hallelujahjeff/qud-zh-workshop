@@ -750,6 +750,7 @@ internal static partial class QuestPreviewProbe
                 Check(word.Any(ch => ch >= '\u3400' && ch <= '\u9fff'), "Reviewed words were not used: " + word);
             }
             VerifyEntropicReasons(chinese);
+            VerifyRecipeNames(chinese);
             System.Console.WriteLine("History vocabulary: stock JSON registration with language filter.");
         }
         finally
