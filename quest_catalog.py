@@ -11,7 +11,7 @@ SCOPE = "HallelujahJeff.QudZh.Quests"
 LABEL = "QudL10n.RightPanelLog.QuestLabel:"
 BODY = "QudL10n.QuestJournal.StaticStepText:"
 NOTICE = "QudL10n.RightPanelLog.QuestNotice"
-NOTICE_KEYS = ("Start", "Fail", "FailStep", "Finish")
+NOTICE_KEYS = ("Start", "Fail", "FailStep", "Finish", "FinishStep")
 CLEAN = re.compile(r"〔(?:本轮|第[23]轮)〕")
 
 
@@ -48,20 +48,31 @@ def key_for(context, raw):
         return raw
     if context == NOTICE and raw in NOTICE_KEYS:
         return "notice:" + raw
+    if context == "QudL10n.LOC-000963" and raw == "\nYou gain {{C|=xp=}} XP!":
+        return "notice:StepXp"
     return None
 
 
-def create_catalog(release: Path):
-    table = release / "Strings.RightPanelLog.zh.xml"
-    data = table.read_bytes()
-    digest = hashlib.sha256(data).hexdigest()
+def read_catalogs(release: Path):
+    panel = (release / "Strings.RightPanelLog.zh.xml").read_bytes()
+    native_name = "Strings.QudL10n.zh.xml"
+    native = (release / native_name).read_bytes()
+    panel_hash = hashlib.sha256(panel).hexdigest()
+    native_hash = hashlib.sha256(native).hexdigest()
     for receipt in ("build.json", "verification.json"):
         expected = json.loads((release / receipt).read_text(encoding="utf-8-sig"))
-        if expected["xml_sha256"] != digest:
+        if expected["xml_sha256"] != panel_hash or expected["release_text"][native_name]["xml_sha256"] != native_hash:
             raise ValueError(f"Quest source XML does not match {receipt}.")
+    return ET.fromstring(panel), ET.fromstring(native)
+
+
+def create_catalog(release: Path):
+    panel, native = read_catalogs(release)
     root = ET.Element("strings", Lang="zh", Encoding="utf-8")
     seen = set()
-    for row in ET.fromstring(data).iter("string"):
+    rows = list(panel.iter("string"))
+    rows.extend(row for row in native.iter("string") if row.get("Context") == "QudL10n.LOC-000963")
+    for row in rows:
         raw = row.attrib["ID"]
         key = key_for(row.get("Context", ""), raw)
         if key is None:

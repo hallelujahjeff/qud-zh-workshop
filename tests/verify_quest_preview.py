@@ -9,10 +9,10 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "mod" / "QuestDisplayPatch.cs"
 PROBE = ROOT / "tests" / "QuestPreviewProbe.cs"
 EXECUTABLE = ROOT / "local" / "QuestPreviewProbe.exe"
 CATALOG = ROOT / "dist" / "QudZhHarmonyPreview" / "Strings.Quests.zh.xml"
+SOURCE = CATALOG.with_name("QuestDisplayPatch.cs")
 
 
 def main():
@@ -37,8 +37,12 @@ def main():
         # The interception captures popup text before its UI logic runs.
         # Unity normally supplies this constructor call when initializing Popup's console buffer.
         curve = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p)
-        return native_run(EXECUTABLE, [args.culture, CATALOG], stage=stock.parent, internal_calls={
+        marker = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint16, ctypes.c_uint32)
+        audit = EXECUTABLE.with_name(f"harmony-fixed-{args.culture}.csv")
+        return native_run(EXECUTABLE, [args.culture, CATALOG, audit], stage=stock.parent, internal_calls={
             "UnityEngine.AnimationCurve::Internal_Create_Injected": curve(lambda keyframes: None),
+            "Unity.Profiling.LowLevel.Unsafe.ProfilerUnsafeUtility::CreateMarker_Injected":
+                marker(lambda name, category, flags: None),
         })
 
     EXECUTABLE.parent.mkdir(exist_ok=True)

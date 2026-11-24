@@ -6,6 +6,7 @@ using System.Reflection.Emit;
 using HarmonyLib;
 using XRL;
 using XRL.Language;
+using XRL.Messages;
 using XRL.UI;
 using XRL.World;
 using XRL.World.Text;
@@ -75,6 +76,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return builder.ToString();
         }
 
+        internal static string Reward(string original, string notice, QuestStep step)
+        {
+            if (!IsChinese || !TryText("notice:StepXp", out string template))
+                return original;
+            return notice + template.StartReplace().SetArgument("xp", step.XP, Silent: true).ToString();
+        }
+
         internal static ReplaceBuilder CarryQuest(ReplaceBuilder builder, Quest quest)
             => IsChinese ? builder.SetArgument(QuestAlias, quest, Silent: true) : builder;
     }
@@ -114,6 +122,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 [nameof(Quest.ShowFailPopup)] = ("You have failed the quest ", "Fail", false),
                 [nameof(Quest.ShowFailStepPopup)] = ("You have failed the step, {{R|", "FailStep", true),
                 [nameof(Quest.ShowFinishPopup)] = ("You have completed the quest ", "Finish", false),
+                [nameof(Quest.ShowFinishStepPopup)] = ("You have finished the step, {{G|", "FinishStep", true),
             };
 
         private static IEnumerable<MethodBase> TargetMethods()
@@ -127,31 +136,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             var rule = Rules[original.Name];
             var code = new List<CodeInstruction>(instructions);
-            int first = -1;
-            int text = -1;
-            int popup = -1;
-            for (int i = 0; i < code.Count; i++)
-            {
-                var instruction = code[i];
-                if (instruction.opcode == OpCodes.Ldstr && Equals(instruction.operand, rule.Anchor))
-                {
-                    Require(first == -1, original);
-                    first = i;
-                }
-                if (instruction.opcode != OpCodes.Call || !(instruction.operand is MethodInfo call))
-                    continue;
-                if (first >= 0 && call.DeclaringType == typeof(string) && call.Name == nameof(string.Concat))
-                {
-                    Require(text == -1 && popup == -1, original);
-                    text = i;
-                }
-                if (call.DeclaringType == typeof(Popup) && call.Name == nameof(Popup.Show))
-                {
-                    Require(popup == -1 && i > text && text >= 0, original);
-                    popup = i;
-                }
-            }
-            Require(first >= 0 && text > first && popup > text, original);
+            int anchor = Unique(code, 0, code.Count, i => Literal(i, rule.Anchor), original);
+            bool stepCompleted = original.Name == nameof(Quest.ShowFinishStepPopup);
+            int popup = stepCompleted ? PatchReward(code, original)
+                : Unique(code, anchor + 1, code.Count, i => Calls(i, typeof(Popup), nameof(Popup.Show)), original);
+            int text = Unique(code, anchor + 1, popup, i => Calls(i, typeof(string), nameof(string.Concat)), original);
             code.InsertRange(text + 1, new[]
             {
                 new CodeInstruction(OpCodes.Ldarg_0),
@@ -162,10 +151,51 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return code;
         }
 
-        private static void Require(bool matched, MethodBase method)
+        private static int PatchReward(List<CodeInstruction> code, MethodBase original)
         {
-            if (!matched)
-                throw new InvalidOperationException("QudZh: unrecognized quest popup display path: " + method.Name);
+            int xpAnchor = Unique(code, 0, code.Count, i => Literal(i, "\nYou gain {{C|"), original);
+            int log = Unique(code, xpAnchor + 1, code.Count,
+                i => Calls(i, typeof(MessageQueue), nameof(MessageQueue.AddPlayerMessage)), original);
+            int rewardPopup = Unique(code, xpAnchor + 1, log,
+                i => Calls(i, typeof(Popup), nameof(Popup.ShowBlock)), original);
+            Unique(code, log + 1, code.Count, i => Calls(i, typeof(Popup), nameof(Popup.ShowBlock)), original);
+            int combined = Unique(code, xpAnchor + 1, rewardPopup, i => Calls(i, typeof(string), nameof(string.Concat)), original);
+            if (xpAnchor == 0 || !code[xpAnchor - 1].IsLdloc())
+                throw new InvalidOperationException("QudZh: quest reward no longer uses the shared notice local.");
+
+            // Rewrite the reward popup argument before the original call. The log still receives only the notice.
+            var notice = code[xpAnchor - 1];
+            code.InsertRange(combined + 1, new[]
+            {
+                new CodeInstruction(notice.opcode, notice.operand),
+                new CodeInstruction(OpCodes.Ldarg_1),
+                new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(QuestText), nameof(QuestText.Reward)))
+            });
+            return xpAnchor;
+        }
+
+        private static bool Literal(CodeInstruction instruction, string value)
+            => instruction.opcode == OpCodes.Ldstr && Equals(instruction.operand, value);
+
+        private static bool Calls(CodeInstruction instruction, Type owner, string name)
+            => instruction.opcode == OpCodes.Call && instruction.operand is MethodInfo call
+                && call.DeclaringType == owner && call.Name == name;
+
+        private static int Unique(List<CodeInstruction> code, int start, int end,
+            Func<CodeInstruction, bool> predicate, MethodBase original)
+        {
+            int found = -1;
+            for (int i = start; i < end; i++)
+            {
+                if (!predicate(code[i]))
+                    continue;
+                if (found != -1)
+                    throw new InvalidOperationException("QudZh: ambiguous quest notice display path: " + original.Name);
+                found = i;
+            }
+            if (found == -1)
+                throw new InvalidOperationException("QudZh: unrecognized quest notice display path: " + original.Name);
+            return found;
         }
     }
 

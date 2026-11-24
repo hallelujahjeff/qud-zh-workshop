@@ -3,14 +3,18 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Reflection.Emit;
 using System.Runtime.Serialization;
 using ConsoleLib.Console;
 using HarmonyLib;
 using XRL;
 using XRL.Collections;
+using XRL.Core;
 using XRL.Language;
+using XRL.Messages;
 using XRL.UI;
 using XRL.World;
+using XRL.World.Effects;
 
 internal static class QuestPreviewProbe
 {
@@ -63,6 +67,50 @@ internal static class QuestPreviewProbe
         }
     }
 
+    private static readonly List<(string Channel, string Message, bool Flag)> stepOutput = new List<(string, string, bool)>();
+
+    [HarmonyPatch(typeof(Popup), nameof(Popup.ShowBlock))]
+    private static class BlockProbe
+    {
+        private static bool Prefix(string Message, bool LogMessage)
+        {
+            stepOutput.Add(("popup", Message, LogMessage));
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(MessageQueue), nameof(MessageQueue.AddPlayerMessage),
+        new Type[] { typeof(string), typeof(string), typeof(bool) })]
+    private static class LogProbe
+    {
+        private static bool Prefix(string Message, bool Capitalize)
+        {
+            stepOutput.Add(("log", Message, Capitalize));
+            return false;
+        }
+    }
+
+    private static void VerifyStepCompleted(Quest quest, QuestStep step, bool chinese)
+    {
+        string title = chinese ? "{{W|什么在啃食水藤？}}" : "{{W|" + Water + "}}";
+        string notice = chinese ? "你完成了任务「" + title + "」的步骤「{{G|前往红岩}}」。"
+            : "You have finished the step, {{G|Travel to Red Rock}}, of the quest " + title + "!";
+        int originalXp = step.XP;
+        foreach (int xp in new[] {0, 1, 25})
+        {
+            step.XP = xp;
+            stepOutput.Clear();
+            quest.ShowFinishStepPopup(step);
+            string suffix = chinese ? "\n你获得了 {{C|" + xp + "}} 点经验！" : "\nYou gain {{C|" + xp + "}} XP!";
+            var expected = xp > 0
+                ? new[] { ("popup", notice + suffix, false), ("log", notice, true) }
+                : new[] { ("popup", notice, true) };
+            Check(stepOutput.SequenceEqual(expected), "Quest XP popup or log order changed: " + string.Join(" / ", stepOutput));
+            Check(step.XP == xp && !step.Finished && step.Name == RedRock, "Step output changed the quest state.");
+        }
+        step.XP = originalXp;
+    }
+
     private static void VerifyNotices(Quest quest, QuestStep failed, bool chinese)
     {
         string title = chinese ? "{{W|什么在啃食水藤？}}" : "{{W|" + Water + "}}";
@@ -78,6 +126,85 @@ internal static class QuestPreviewProbe
         Expect(chinese ? "你完成了任务「" + title + "」。" : "You have completed the quest " + title + "!");
     }
 
+    private static void VerifyFixedNotices(bool chinese, string auditPath)
+    {
+        var patch = Assembly.GetExecutingAssembly().GetType("HallelujahJeff.QudZhWorkshopProbe.FixedNoticePatch");
+        if (patch == null)
+            return;
+        var translate = patch.GetMethod("Translate", PrivateStatic);
+        var rules = (System.Collections.IEnumerable)patch.GetProperty("VerifiedRules", PrivateStatic).GetValue(null);
+        var rejected = (Dictionary<string, string>)patch.GetField("Rejected", PrivateStatic).GetValue(null);
+        var checkedSites = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        var methods = new Dictionary<int, List<CodeInstruction>>();
+        foreach (var rule in rules)
+        {
+            var type = rule.GetType();
+            object Field(string key) => type.GetField(key, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(rule);
+            int token = (int)Field("CallerToken");
+            string site = (string)Field("Site");
+            string original = (string)Field("Text");
+            if (!methods.TryGetValue(token, out var code))
+            {
+                var method = typeof(GameObject).Module.ResolveMethod(token);
+                Check(Harmony.GetPatchInfo(method)?.Transpilers.Count > 0, "Missing fixed Harmony patch: " + method);
+                methods[token] = code = PatchProcessor.GetCurrentInstructions(method);
+            }
+
+            int inserted = 0;
+            for (int i = 1; i + 1 < code.Count; i++)
+                if (Equals(code[i - 1].operand, original) && code[i].opcode == OpCodes.Ldstr && Equals(code[i].operand, site)
+                    && code[i + 1].Calls(translate))
+                    inserted++;
+            Check(inserted == 1, "Wrong fixed notice injection count: " + site);
+            const string scope = "HallelujahJeff.QudZh.Fixed";
+            string expected = original;
+            if (chinese)
+                Check(Strings.TryGetString(scope, scope + ":" + site, out expected) && !string.IsNullOrEmpty(expected),
+                    "Missing fixed notice resource: " + site);
+            Check((string)translate.Invoke(null, new object[] { original, site }) == expected, "Wrong fixed notice output: " + site);
+            checkedSites.Add(site, "verified");
+        }
+
+        VerifyFixedPopupEndToEnd(chinese);
+        int accepted = checkedSites.Count;
+        Check(accepted > 0, "The generated fixed notice rules did not match any original routes.");
+        Check((string)translate.Invoke(null, new object[] { "missing fixture", "NO-MATCH" }) == "missing fixture",
+            "Missing fixed notice key did not preserve original text.");
+        foreach (var entry in rejected)
+            checkedSites.Add(entry.Key, entry.Value);
+        File.WriteAllLines(auditPath, new[] {"site,status"}.Concat(checkedSites.Select(row => row.Key + "," + row.Value)));
+        System.Console.WriteLine("Fixed notices verified: " + accepted + " sites in " + methods.Count + " methods; deferred "
+            + rejected.Count + " (" + string.Join(", ", rejected.Values.GroupBy(value => value)
+                .Select(group => group.Key + "=" + group.Count())) + ").");
+    }
+
+    private static void VerifyFixedPopupEndToEnd(bool chinese)
+    {
+        var oldCore = XRLCore.Core;
+        var player = (GameObject)FormatterServices.GetUninitializedObject(typeof(GameObject));
+        var npc = (GameObject)FormatterServices.GetUninitializedObject(typeof(GameObject));
+        GC.SuppressFinalize(player);
+        GC.SuppressFinalize(npc);
+        var core = (XRLCore)FormatterServices.GetUninitializedObject(typeof(XRLCore));
+        core.Game = (XRLGame)FormatterServices.GetUninitializedObject(typeof(XRLGame));
+        core.Game.Player = new GamePlayer { _Body = player };
+        XRLCore.Core = core;
+        try
+        {
+            var tonic = new Salve_Tonic();
+            lastPopup = null;
+            tonic.Remove(npc);
+            Check(lastPopup == null, "The original NPC branch emitted a player popup.");
+            tonic.Remove(player);
+            Check(lastPopup == (chinese ? "舒缓的酥麻感消失了。" : "The soothing tingle fades."),
+                "Fixed notice did not reach its original popup: " + lastPopup);
+        }
+        finally
+        {
+            XRLCore.Core = oldCore;
+        }
+    }
+
     private static int Main(string[] args)
     {
         string language = args[0];
@@ -85,6 +212,7 @@ internal static class QuestPreviewProbe
         Initialize(language, args[1]);
         var harmony = new Harmony("hallelujahjeff.qud.zh.quest.test");
         harmony.PatchAll(Assembly.GetExecutingAssembly());
+        VerifyFixedNotices(chinese, args[2]);
 
         var display = typeof(Quest).GetProperty(nameof(Quest.DisplayName)).GetGetMethod();
         string Title(Quest quest) => (string)display.Invoke(quest, null);
@@ -102,6 +230,7 @@ internal static class QuestPreviewProbe
             StepsByID = new Dictionary<string, QuestStep> { [failed.ID] = failed, [hidden.ID] = hidden, [redRock.ID] = redRock }
         };
         VerifyNotices(quest, failed, chinese);
+        VerifyStepCompleted(quest, redRock, chinese);
         var lines = Lines(quest);
         string flat = string.Join("\n", lines);
         Check(lines[0] == (chinese ? "{{W|什么在啃食水藤？}}" : "{{W|" + Water + "}}"),
@@ -126,7 +255,7 @@ internal static class QuestPreviewProbe
         retry.ID = "community-reclamation";
         Check(Title(retry) == "{{W|" + retry.Name + "}}" &&
               string.Join("\n", Lines(retry)).Contains("Defeat {{Y|裂角}}"), "Mod-authored quest ID matched a stock template.");
-        System.Console.WriteLine("Stock DLL with applied Harmony patches: " + language + " title, steps, bodies, four popups, retry, markup, visibility and state passed.");
+        System.Console.WriteLine("Stock DLL with applied Harmony patches: " + language + " title, steps, bodies, quest notices, XP branches, retry, markup, visibility and state passed.");
         return 0;
     }
 }

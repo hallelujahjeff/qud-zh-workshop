@@ -10,6 +10,7 @@ from xml.etree import ElementTree as ET
 
 
 from quest_catalog import create_catalog
+from fixed_notices import generate as fixed_catalog
 
 
 ROOT = Path(__file__).resolve().parent
@@ -71,22 +72,36 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--quest-release", type=Path,
                         help="Build a local Harmony preview from an archived, verified DLL release.")
+    parser.add_argument("--fixed-audit", type=Path,
+                        help="Include verified fixed-output candidates from the workspace typed-calls JSONL.")
     args = parser.parse_args()
     check_sources()
     if args.quest_release is None:
+        if args.fixed_audit:
+            parser.error("--fixed-audit requires --quest-release.")
         package(FOLDER, {name: (MOD / name).read_bytes() for name in FILES})
         return
 
     catalog, count = create_catalog(args.quest_release)
+    source = (MOD / "QuestDisplayPatch.cs").read_bytes()
+    fixed_count = 0
+    if args.fixed_audit:
+        generated, catalog, fixed_count = fixed_catalog(args.quest_release, args.fixed_audit, catalog)
+        source = b"\n".join((source, (MOD / "FixedNoticePatch.cs").read_bytes(), generated))
+        print(f"Selected {fixed_count} fixed-output candidates for stock IL verification.")
+
     manifest = json.loads((MOD / "manifest.json").read_text(encoding="utf-8"))
     manifest.pop("PreviewImage")
     manifest["LoadAfter"] = ["sebastianwei_qud-cn"]
-    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.3.0",
+    coverage = "任务日志、完成及经验提示"
+    if fixed_count:
+        coverage += "和固定提示"
+    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.4.0",
                     Title="卡德洞窟简体中文 Harmony 预览",
-                    Description="2.0.212.32 本地测试。汉化任务日志、接取、失败及整项完成提示，需要启用脚本模组及提供 zh 的语言包。")
+                    Description=f"2.0.212.32 本地测试。汉化{coverage}，需要启用脚本模组及提供 zh 的语言包。")
     package("QudZhHarmonyPreview", {
         "manifest.json": (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8"),
-        "QuestDisplayPatch.cs": (MOD / "QuestDisplayPatch.cs").read_bytes(),
+        "QuestDisplayPatch.cs": source,
         "Strings.Quests.zh.xml": catalog,
     })
     print(f"Selected {count} quest display translations from the verified release.")
