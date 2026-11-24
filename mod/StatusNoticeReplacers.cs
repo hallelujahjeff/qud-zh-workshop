@@ -1,5 +1,6 @@
 namespace HallelujahJeff.QudZhWorkshopProbe
 {
+    using System;
     using XRL.Language;
     using XRL.World;
     using XRL.World.Text;
@@ -17,12 +18,18 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         public static string ExploreReason(VariableContext context)
         {
             string cause = context.Value.ToString();
+            if (cause.EndsWith(CombatNoticeText.Mark, StringComparison.Ordinal))
+                return cause[..^CombatNoticeText.Mark.Length];
             return Text("Explore:" + cause) ?? cause;
         }
 
         [VariablePostProcessor(new[] { "reviewZhExploreStamp" })]
         public static string ExploreStamp(VariableContext context)
-            => Text("Explore:" + context.Value.ToString()) == null ? "" : "〔第2轮〕";
+        {
+            string cause = context.Value.ToString();
+            return cause.EndsWith(CombatNoticeText.Mark, StringComparison.Ordinal) || Text("Explore:" + cause) != null
+                ? CombatNoticeText.Mark : "";
+        }
 
         [VariableReplacer(new[] { "reviewZhEffectCause" })]
         public static string EffectCause(VariableContext context, Effect effect, bool definite = true)

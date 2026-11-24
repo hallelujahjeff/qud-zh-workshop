@@ -22,7 +22,10 @@ from upstream_lookup_catalog import (
     replay_expected,
 )
 from map_secret_catalog import COMPOSED_IDS, EXISTING_FIXED, audited_labels
-from status_notice_catalog import MARK as STATUS_MARK, MEAL, SPOT, TWO_HEADED
+from status_notice_catalog import (
+    DAMAGE_DEFAULT, DAMAGE_IMPALEMENT, DAMAGE_SHRAPNEL, HOOKED_BREAK, IMPALER, LATCH_DETAILS, MARK as STATUS_MARK, MEAL, SPOT,
+    TRAP_CAUSE, TWO_HEADED,
+)
 from cookbook_catalog import CLUES as TITLE_CLUES, FOCAL, READING as MARKOV_READING, SCOPE as TITLE_SCOPE
 from journal_note_catalog import CHAVVAH, REVEAL as OBSERVATION_REVEAL, SHARE as MAP_SHARE
 
@@ -125,11 +128,14 @@ def probe_source(review):
                 return Strings._S((string)item["context"], (string)item["id"]);
             case "stock-tutorial-key":
                 return StockTutorialKeyDisplay(item, input);
-            case "stock-recipe-frame":
-                var recipeFrame = Strings._T((string)item["context"], (string)item["id"]);
+            case "stock-string-frame":
+                var stockFrame = Strings._T((string)item["context"], (string)item["id"]);
                 foreach (var part in input.Properties())
-                    recipeFrame.SetArgument(part.Name, (string)part.Value);
-                return recipeFrame.ToString();
+                    if (part.Value.Type == JTokenType.Integer)
+                        stockFrame.SetArgument(part.Name, (int)part.Value);
+                    else
+                        stockFrame.SetArgument(part.Name, (string)part.Value);
+                return stockFrame.ToString();
             case "seeded-text":''')
 
 
@@ -151,27 +157,36 @@ def run_child(game, exe, cases, statistics, catalog):
                       })
 
 
-def recipe_examples(release, fields):
-    keys = {(RECIPE_FORGET, "ForgetRecipe"), (RECIPE_LESSON, "Learned"), (RECIPE_LESSON, "Shared")}
-    if not keys & fields.keys():
+def release_frame_examples(release, fields):
+    keys = ({(RECIPE_FORGET, "ForgetRecipe"), (RECIPE_LESSON, "Learned"), (RECIPE_LESSON, "Shared"), (TRAP_CAUSE, "Trap")}
+            | {key for key in fields if key[0] == DAMAGE_DEFAULT}) & fields.keys()
+    if not keys:
         return []
     receipt = json.loads((release / "verification.json").read_text(encoding="utf-8-sig"))
     source = (release / "round2-render-cases.xml").read_bytes()
     if hashlib.sha256(source).hexdigest() != receipt["round2_render_fixture_sha256"]:
-        raise ValueError("The archived recipe fixtures do not match the release verification.")
+        raise ValueError("The archived frame fixtures do not match the release verification.")
     cases = []
     for case in ET.fromstring(source).iter("case"):
         key = case.get("context"), case.get("id")
         if key not in keys:
             continue
         args = list(case.iter("arg"))
-        if key not in fields or any(arg.get("kind") != "string" for arg in args):
-            raise ValueError(f"Unexpected archived recipe fixture: {key}")
-        cases.append({"name": f"Archived recipe frame {len(cases)}", "context": key[0], "id": key[1],
-                      "reader": "stock-recipe-frame", "arguments": {arg.get("name"): arg.text for arg in args},
-                      "expected": case.get("expected"), "suffix": STATUS_MARK})
-    if {(case["context"], case["id"]) for case in cases} != keys:
-        raise ValueError("The verified archive is missing a recipe frame example.")
+        if any(arg.get("kind") not in {"string", "number"} for arg in args):
+            raise ValueError(f"Unexpected archived frame fixture: {key}")
+        arguments = {arg.get("name"): int(arg.text) if arg.get("kind") == "number" else arg.text or "" for arg in args}
+        sample = {"name": f"Archived frame {len(cases)}", "context": key[0], "id": key[1],
+                  "reader": "stock-string-frame", "arguments": arguments,
+                  "expected": case.get("expected"), "suffix": STATUS_MARK}
+        cases.append(sample)
+        if key[0] == DAMAGE_DEFAULT:
+            for context, cause in ((DAMAGE_IMPALEMENT, "穿刺"), (DAMAGE_SHRAPNEL, "破片")):
+                if (context, key[1]) in fields:
+                    cases.append(dict(sample, name=f"Derived damage frame {len(cases)}", context=context,
+                                      expected=sample["expected"].replace("攻击", cause)))
+    expected = keys | {key for key in fields if key[0] in {DAMAGE_IMPALEMENT, DAMAGE_SHRAPNEL}}
+    if {(case["context"], case["id"]) for case in cases} != expected:
+        raise ValueError("The verified archive is missing a frame example.")
     return cases
 
 
@@ -184,7 +199,7 @@ def verify(game, merged, review, audit, out):
               for node in strings if node.get("QudL10nScoped") == "true"}
     archive_cases = [case for path in sorted((review / "render-audit").glob("cases-*.json"))
                      for case in json.loads(path.read_text(encoding="utf-8-sig"))]
-    runtime_only = FOCAL | {TITLE_CLUES, TITLE_SCOPE, OBSERVATION_REVEAL}
+    runtime_only = FOCAL | HOOKED_BREAK | {TITLE_CLUES, TITLE_SCOPE, OBSERVATION_REVEAL, IMPALER, LATCH_DETAILS}
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
                 and case["context"] not in runtime_only]
     for index, case in enumerate(fixtures):
@@ -195,7 +210,7 @@ def verify(game, merged, review, audit, out):
             case["expected"] = case["expected"].removesuffix("移动。") + "探索。"
     manifest = json.loads((merged / "merge-manifest.json").read_text(encoding="utf-8-sig"))
     release = Path(manifest["reference_release"])
-    fixtures.extend(recipe_examples(release, fields))
+    fixtures.extend(release_frame_examples(release, fields))
     tested = {(case["context"], case["id"]) for case in fixtures}
     if any(context.startswith(DIMENSION_SCOPE) for context, _ in fields):
         identities = [case for case in archive_cases

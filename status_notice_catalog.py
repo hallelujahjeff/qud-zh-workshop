@@ -26,6 +26,16 @@ CAMPFIRE_PATCHED = {"LOC-019653", "LOC-019654"}
 CAMPFIRE_REUSED = {"LOC-019656", "LOC-019657"}
 CAMPFIRE_BOOK = "LOC-019655"
 MARK = "〔第2轮〕"
+DAMAGE_DEFAULT = "QudL10n.RightPanelLog.Damage.DefaultAttack"
+DAMAGE_IMPALEMENT = "HallelujahJeff.QudZh.Damage.Impalement"
+DAMAGE_SHRAPNEL = "HallelujahJeff.QudZh.Damage.Shrapnel"
+TRAP_CAUSE = "QudL10n.RightPanelLog.AutowalkCause"
+IMPALER = "QudL10n.RightPanelLog.Impaler"
+IMPALED_FLOAT = "QudL10n.CombatDamage.Impaler.Float"
+CARDIAC_ILL = "QudL10n.RightPanelLog.CardiacArrest.Ill"
+LATCH = "QudL10n.RightPanelLog.LatchedOnto"
+LATCH_DETAILS = "LatchedOnto Effect Details"
+HOOKED_BREAK = {"Hooked Effect Break Free Message", "Hooked Effect Break Free Message No Weapon"}
 GUARD = {"LOC-014398", "LOC-014399", "LOC-014400"}
 GENERIC = {"LOC-016793", "LOC-016794"}
 LITERAL = {"LOC-007565", "LOC-007615", "LOC-007674", "LOC-007675", "LOC-007710"}
@@ -148,4 +158,31 @@ def add(catalog, merged, release, audit):
             raise ValueError(f"Unexpected stock ingredient name wrapper: {loc}")
     meal = current[MEAL, MEAL_FORM]
     meal.set("Value", value(meal) + MARK)
+    native_effects = {
+        "Hooked Effect Move Failure Message", "Hooked Effect Break Free Particle Text",
+        "Ill Effect Apply Default Player Message", "Ill Effect Remove Player Message",
+    } | HOOKED_BREAK
+    for scope in sorted(native_effects):
+        (key,) = [key for key in inputs if key[0] == scope]
+        write(*key, CLEAN.sub("", value(inputs[key])) + (MARK if scope in HOOKED_BREAK else ""))
+    for context, raw in ((IMPALED_FLOAT, "*impaled*"), (LATCH, "*broke free*"),
+                         (CARDIAC_ILL, "You feel shaken and infirm."), (TRAP_CAUSE, "Trap")):
+        write(context, raw, CLEAN.sub("", value(inputs[context, raw])) + MARK)
+    for (context, raw), node in inputs.items():
+        if context == IMPALER:
+            write(context, raw, CLEAN.sub("", value(node)) + MARK)
+    latch_unknown = "Has been latched onto.\nCan't move without breaking free first."
+    latch_with_weapon = "Has been latched onto by =weapon.exactAShort=.\nCan't move without breaking free first."
+    write(LATCH_DETAILS, latch_unknown, CLEAN.sub("", value(inputs[LATCH_DETAILS, latch_unknown])) + MARK)
+    write(LATCH_DETAILS, "Named", CLEAN.sub("", value(inputs[LATCH_DETAILS, latch_with_weapon]))
+          .replace("=weapon.exactAShort|reviewZhReference|reviewZhWithoutMark=", "=source=") + MARK)
+    for shape in ("Fragment", "Positive", "Zero"):
+        for source in ("Named", "Unknown"):
+            key = shape + "." + source
+            text = CLEAN.sub("", value(inputs[DAMAGE_DEFAULT, key])) + MARK
+            write(DAMAGE_DEFAULT, key, text)
+            if "攻击" not in text:
+                raise ValueError(f"The reviewed attack frame changed: {key}")
+            write(DAMAGE_IMPALEMENT, key, text.replace("攻击", "穿刺"))
+            write(DAMAGE_SHRAPNEL, key, text.replace("攻击", "破片"))
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)

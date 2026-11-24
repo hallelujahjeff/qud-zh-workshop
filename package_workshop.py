@@ -196,6 +196,7 @@ def main():
         catalog, native_payload[SPICE_OUTPUT] = cookbook_catalog(
             catalog, native_payload[SPICE_OUTPUT], args.merged_resources, stock_data)
         source = b"\n".join((source, (MOD / "StatusNoticeReplacers.cs").read_bytes(),
+                             (MOD / "CombatNoticePatch.cs").read_bytes(),
                              (MOD / "CampfireIngredientPatch.cs").read_bytes(),
                              (MOD / "MarkovTitlePatch.cs").read_bytes(),
                              (MOD / "MarkovBookDisplayPatch.cs").read_bytes()))
@@ -210,7 +211,7 @@ def main():
         coverage += "、固定与数值提示、射击中断及命中、地点及日志"
     if native_payload:
         coverage += "、变异说明及选择、角色创建、能力与状态"
-    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.38.0",
+    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.39.0",
                     Title="卡德洞窟简体中文 Harmony 预览",
                     Description=f"2.0.212.32 本地测试。汉化{coverage}，需要启用脚本模组及提供 zh 的语言包。")
     package("QudZhHarmonyPreview", {

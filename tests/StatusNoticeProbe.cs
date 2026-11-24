@@ -1,8 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Reflection;
+using ConsoleLib.Console;
 using HarmonyLib;
 using XRL;
+using XRL.Blueprints;
 using XRL.Collections;
 using XRL.Core;
 using XRL.Language;
@@ -12,6 +16,7 @@ using XRL.World.Capabilities;
 using XRL.World.Effects;
 using XRL.World.Parts;
 using XRL.World.Parts.Mutation;
+using XRL.World.Text;
 
 internal static partial class QuestPreviewProbe
 {
@@ -52,6 +57,7 @@ internal static partial class QuestPreviewProbe
             {
                 VerifyHostileSpotNotices(chinese, actor, other, core);
                 VerifyTwoHeadedReasons(chinese, actor, other);
+                VerifyCombatNotices(chinese, core);
             });
         }
         finally
@@ -61,6 +67,191 @@ internal static partial class QuestPreviewProbe
             PronounSet.DefaultPlayer = oldPronouns;
         }
         System.Console.WriteLine("Status notices: 3 stock autoexplore exits, 17 effect states and original visibility rules verified.");
+    }
+
+    private static void VerifyCombatNotices(bool chinese, XRLCore core)
+    {
+        const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
+        var damagePatch = AccessTools.TypeByName(ns + "CommonDamageNoticePatch");
+        if (damagePatch == null)
+            return;
+        var trapPatch = AccessTools.TypeByName(ns + "ImpalerStrikeNoticePatch");
+        var latchPatch = AccessTools.TypeByName(ns + "LatchEscapeNoticePatch");
+        var illPatch = AccessTools.TypeByName(ns + "IllnessNoticePatch");
+        void Binding(MethodBase method, Type type, string name, int count)
+        {
+            var target = AccessTools.Method(type, name);
+            Check(PatchProcessor.GetCurrentInstructions(method).Count(op => op.Calls(target)) == count,
+                "Stock combat display did not bind: " + method.DeclaringType + "." + method.Name + " / " + name);
+        }
+        Binding(AccessTools.Method(typeof(Physics), nameof(Physics.ProcessTakeDamage)), damagePatch, "Present", 3);
+        Binding(AccessTools.Method(typeof(Ill), nameof(Ill.Apply)), illPatch, "Present", 1);
+        Binding(AccessTools.Method(typeof(Impaler), nameof(Impaler.HandleEvent), new[] { typeof(ObjectEnteredCellEvent) }), trapPatch, "Present", 2);
+        foreach (var method in new[] {
+            AccessTools.Method(typeof(LatchedOnto), nameof(LatchedOnto.HandleEvent), new[] { typeof(BeginTakeActionEvent) }),
+            AccessTools.Method(typeof(LatchedOnto), nameof(LatchedOnto.FireEvent), new[] { typeof(Event) }),
+        })
+        {
+            Binding(method, latchPatch, "Holder", 1);
+            Binding(method, latchPatch, "Particle", 1);
+        }
+
+        var zone = new Zone(80, 25);
+        GameObject Fixture(string name, int x)
+        {
+            var obj = new GameObject { Render = new Render { DisplayName = name, Visible = true } };
+            GC.SuppressFinalize(obj);
+            obj.SetBlueprint(new GameObjectBlueprint { Name = name });
+            obj.Physics = new Physics { ParentObject = obj, _CurrentCell = zone.GetCell(x, 4) };
+            obj.Statistics["Hitpoints"] = new Statistic(new StatisticBlueprint { Name = "Hitpoints", Minimum = 0 })
+                { _Value = 100, Owner = obj };
+            obj.PronounSetName = "";
+            return obj;
+        }
+        var actor = Fixture(chinese ? "{{G|旅人}}" : "traveler", 4);
+        var hazard = Fixture(chinese ? "{{R|尖刺}}" : "spike trap", 5);
+        var prior = core.Game.Player;
+        var previousVisible = visibleNarrationFixture;
+        core.Game.Player = new GamePlayer { _Body = actor };
+        core.Game.RegisteredEvents = EventRegistry.Get();
+        actor.Flags |= 2;
+        visibleNarrationFixture = actor;
+        try
+        {
+            VerifyDamageBranches(chinese, actor, hazard);
+            VerifyTrapBranches(chinese, core, actor, hazard, trapPatch);
+            VerifyIllnessAndRestraint(chinese, actor, hazard, latchPatch);
+        }
+        finally
+        {
+            visibleNarrationFixture = previousVisible;
+            core.Game.Player = prior;
+        }
+        System.Console.WriteLine("Combat notices: stock damage amounts and visibility, trap cause/collision text, latch ownership and illness routes.");
+    }
+
+    private static void VerifyDamageBranches(bool chinese, GameObject player, GameObject hazard)
+    {
+        const string attack = "from %t attack.";
+        const string stab = "from %t impalement.";
+        void Hit(string raw, int amount, GameObject victim, GameObject source, string damageType,
+            bool fragment, bool silent, string zh, string english, bool ignoreVisibility = true)
+        {
+            var damage = new Damage(amount);
+            damage.AddAttributes("Bludgeoning IgnoreResist");
+            string reason = "Original death reason fixture.";
+            var request = Event.New("TakeDamage").SetParameter("Damage", damage).SetParameter("Message", raw)
+                .SetParameter("DeathReason", reason).SetParameter("ThirdPersonDeathReason", "The fixture died.")
+                .SetParameter("Owner", source).SetParameter("Attacker", source).SetParameter("ShowDamageType", damageType)
+                .SetFlag("IgnoreVisibility", ignoreVisibility).SetFlag("NoSetTarget", true).SetFlag("NoDamageMessage", fragment)
+                .SetFlag("ShowForInanimate", !victim.IsPlayer()).SetFlag("SilentIfNoDamage", silent);
+            int before = victim.hitpoints;
+            stepOutput.Clear();
+            Check(victim.Physics.ProcessTakeDamage(request), "The stock damage event was rejected.");
+            string actual = stepOutput.Count == 1 ? stepOutput[0].Message : null;
+            string expected = chinese ? zh == null ? null : zh + StatusMark : english;
+            Check(stepOutput.Count == (expected == null ? 0 : 1)
+                && (actual == null || ColorUtility.StripFormatting(actual) == ColorUtility.StripFormatting(expected)),
+                "Unexpected damage channel or text: " + actual + " / " + expected);
+            if (actual != null && expected.Contains("{{icy|", StringComparison.Ordinal))
+                Check(actual.Contains(chinese ? "{{icy|寒冷伤害}}" : "{{icy|cold damage}}"), "Damage type color was lost: " + actual);
+            Check(victim.hitpoints == before - amount && request.GetStringParameter("Message") == raw
+                && (amount == 0 || victim.Physics.LastDeathReason == reason), "The notice changed raw damage, HP or the stored death reason.");
+        }
+        Hit(attack, 1, player, null, "damage", false, false, "你因攻击受到1点伤害。", "You take 1 damage from the attack.");
+        Hit(attack, 0, player, hazard, "damage", false, false, "你因尖刺的攻击没有受到伤害。", "You take no damage from the spike trap's attack.");
+        Hit(attack, 0, player, player, "damage", true, false, "受到了自己的攻击。", "from your attack.");
+        Hit(attack, 0, player, hazard, "damage", false, true, null, null);
+        Hit(attack, 2, player, hazard, "{{icy|cold damage}}", false, false,
+            "你因尖刺的攻击受到2点{{icy|寒冷伤害}}。", "You take 2 {{icy|cold damage}} from the spike trap's attack.");
+        Hit(stab, 3, hazard, player, "damage", false, false, "尖刺因你的穿刺受到3点伤害。", "The spike trap takes 3 damage from your impalement.");
+        Hit("from %t shrapnel.", 2, player, hazard, "damage", false, false,
+            "你因尖刺的破片受到2点伤害。", "You take 2 damage from the spike trap's shrapnel.");
+        hazard.Render.Visible = false;
+        Hit(attack, 1, hazard, null, "damage", false, false, null, null, ignoreVisibility: false);
+        hazard.Render.Visible = true;
+    }
+
+    private static void VerifyTrapBranches(bool chinese, XRLCore core, GameObject actor, GameObject hazard, Type patch)
+    {
+        var impaler = new Impaler { ParentObject = hazard, NeedsToBeHidden = false, RequiresHostility = false, NotIfAllied = false };
+        var walk = new InterruptAutowalkEvent { Actor = actor, Cell = hazard.CurrentCell };
+        Check(!impaler.HandleEvent(walk) && walk.Because.StartsWith("you don't want to step on ")
+            && walk.IndicateObject == hazard && !walk.AsThreat, "The original trap avoidance trigger or indication changed.");
+        core.PlayerWalking = "?";
+        lastThreat = null;
+        AutoAct.Interrupt(walk.Because);
+        string expected = chinese ? "因为你不想踩到东边的尖刺，你停止了探索。" + StatusMark
+            : "You stop exploring because " + walk.Because + ".";
+        Check(lastThreat != null && ColorUtility.StripFormatting(lastThreat) == expected
+            && ReferenceEquals(GameObject.AutomoveInterruptBecause, walk.Because) && !AutoAct.IsActive()
+            && lastThreatOptions == ('y', false, false, true), "Wrong trap interrupt text or original state: " + lastThreat);
+        impaler.NeedsToBeHidden = true;
+        hazard.AddPart(new Hidden { ParentObject = hazard }, DoRegistration: false);
+        var hidden = new InterruptAutowalkEvent { Actor = actor, Cell = hazard.CurrentCell };
+        Check(impaler.HandleEvent(hidden) && hidden.Because == null && hidden.IndicateObject == null, "A hidden trap was revealed by autowalk.");
+
+        var present = AccessTools.Method(patch, "Present");
+        string Render(string raw, bool strip = false) => (string)present.Invoke(null, new object[] { raw, hazard, actor, strip });
+        string strike = Render(impaler.Message);
+        string particle = Render(impaler.FloatMessage, true);
+        const string explosion = "{{R|You hear a crunch, and then =subject.t= =subject.directionIfAny= =verb:explode=!}}";
+        string exploded = Render(explosion);
+        Check(chinese ? strike.StartsWith("{{R|") && strike.Contains("刺中了目标！") && strike.EndsWith(StatusMark)
+            && exploded.StartsWith("{{R|你听到一声脆响，随即") && exploded.Contains("炸开了！") && exploded.EndsWith(StatusMark)
+            && particle == "*刺穿*" + StatusMark : strike == GameText.VariableReplace(impaler.Message, hazard, actor)
+            && exploded == GameText.VariableReplace(explosion, hazard, actor) && particle == "*impaled*",
+            "Trap strike or its particle changed: " + strike + " / " + exploded + " / " + particle);
+        const string custom = "{{Y|Caught: =object.name=}}";
+        Check(Render(custom, true) == GameText.VariableReplace(custom, hazard, actor, true), "Custom trap text was translated as a stock frame.");
+    }
+
+    private static void VerifyIllnessAndRestraint(bool chinese, GameObject actor, GameObject weapon, Type latchPatch)
+    {
+        const string hooked = "You are hooked!";
+        const string nausea = "The poison begins to abate, but you still feel nauseous.";
+        var illness = new Ill();
+        Check(new Hooked().HookedMessage == (chinese ? "你被钩住了！" : hooked)
+            && illness.Message == (chinese ? "毒性开始消退，但你仍然恶心。" : nausea), "A stock effect constructor missed its native XML.");
+        lastThreat = null;
+        Check(illness.Apply(actor) && lastThreat == illness.Message && !lastThreatOptions.UsePopup,
+            "The default illness was not emitted in its original log channel.");
+        const string shakes = "You feel shaken and infirm.";
+        var cardiac = new Ill(10, Message: shakes, StartMessageUsePopup: true);
+        lastThreat = null;
+        Check(cardiac.Apply(actor) && cardiac.Message == shakes && lastThreatOptions.UsePopup
+            && lastThreat == (chinese ? "你感到浑身发抖，虚弱无力。" + StatusMark : shakes), "The illness popup or its stored message changed.");
+        const string breakFree = "=subject.Does:break= free from =object.the.name=!";
+        const string noWeapon = "=subject.Does:break= free from the hook maneuver!";
+        string Free(string key, string raw) => Strings._T(key, raw).SetSubject(actor).SetObject(weapon).ToString();
+        string with = Free("Hooked Effect Break Free Message", breakFree);
+        string bare = Free("Hooked Effect Break Free Message No Weapon", noWeapon);
+        Check(chinese ? ColorUtility.StripFormatting(with) == "你挣脱了尖刺的钩拽！" + StatusMark
+            && bare == "你摆脱了钩拽！" + StatusMark : ColorUtility.StripFormatting(with) == "You break free from the spike trap!"
+            && bare == "You break free from the hook maneuver!", "Wrong hook weapon/fallback messages: " + with + " / " + bare);
+
+        var holder = AccessTools.Method(latchPatch, "Holder");
+        var latch = new LatchedOnto { Object = actor, LatchedOnWeapon = weapon };
+        string RenderHolder(bool secondPerson) => ColorUtility.StripFormatting((string)holder.Invoke(null,
+            new object[] { latch, false, false, secondPerson }));
+        Check(RenderHolder(false) == (chinese ? "尖刺" : "the spike trap"), "The unowned restraint name changed.");
+        if (chinese)
+            Check(ColorUtility.StripFormatting(latch.GetDetails()) == "被尖刺咬住了。\n挣脱前无法移动。" + StatusMark,
+                "The details card lost the restraint source.");
+        weapon.AddPart(weapon.Physics, DoRegistration: false);
+        weapon.Physics.Equipped = actor;
+        string possessive = RenderHolder(true);
+        Check(possessive == (chinese ? "你的尖刺" : "your spike trap") && latch.LatchedOnWeapon == weapon,
+            "The possessive restraint leaked an English pronoun or lost its weapon reference: " + possessive
+            + ", equipped=" + (weapon.Equipped == actor) + ", proper=" + weapon.HasProperName + ", nowhere=" + weapon.IsNowhere());
+        if (chinese)
+            Check(ColorUtility.StripFormatting(latch.GetDetails()) == "被你的尖刺咬住了。\n挣脱前无法移动。" + StatusMark,
+                "The details card lost the equipped restraint owner.");
+        weapon.Physics.Equipped = null;
+        Check(RenderHolder(false) == "being latched onto" && latch.LatchedOnWeapon == null,
+            "The shared narration did not preserve the original removal and unknown-weapon key.");
+        Check(latch.GetDetails() == (chinese ? "被咬住了。\n挣脱前无法移动。" + StatusMark
+            : "Has been latched onto.\nCan't move without breaking free first."), "An unknown restraint changed the details card.");
     }
 
     private static void VerifyAutoexploreReasons(bool chinese, XRLCore core)

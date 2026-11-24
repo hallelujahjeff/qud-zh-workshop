@@ -5,6 +5,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Linq;
     using System.Reflection;
     using System.Reflection.Emit;
+    using System.Runtime.CompilerServices;
     using ConsoleLib.Console;
     using HarmonyLib;
     using XRL;
@@ -26,9 +27,18 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         [ThreadStatic] private static string originalCause;
         [ThreadStatic] private static string displayCause;
+        private static readonly ConditionalWeakTable<string, string> DeferredCauses = new();
 
         internal static string DisplayCause(string original)
-            => ReferenceEquals(original, originalCause) && displayCause != null ? displayCause : original;
+        {
+            if (ReferenceEquals(original, originalCause) && displayCause != null)
+                return displayCause;
+            return QuestText.IsChinese && original != null && DeferredCauses.TryGetValue(original, out string deferred)
+                ? deferred : original;
+        }
+
+        internal static void RememberDisplayCause(string original, string localized)
+            => DeferredCauses.GetValue(original, _ => localized);
 
         internal static void Interrupt(string because, Cell cell, GameObject target, bool threat, string route)
         {
@@ -100,7 +110,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 .SetArgument("direction", place, Silent: true).ToString();
         }
 
-        private static string Place(string direction)
+        internal static string Place(string direction)
         {
             switch (direction?.ToUpperInvariant())
             {
