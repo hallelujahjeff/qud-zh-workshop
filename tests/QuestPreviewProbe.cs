@@ -637,6 +637,18 @@ internal static partial class QuestPreviewProbe
             }
         }
 
+        const string notesContext = "ZoneManager MessageLog Entering Zone - Zone has notes";
+        const string notesTemplate = "Notes: =notes.commaList=";
+        if (scoped.Any(row => (string)row.Attribute("Context") == notesContext))
+        {
+            using var notes = ScopeDisposedList<Qud.API.JournalMapNote>.GetFromPool();
+            notes.Add(new Qud.API.JournalMapNote { Text = "有水源" });
+            notes.Add(new Qud.API.JournalMapNote { Text = "门锁坏了" });
+            string notice = Strings._T(notesContext, notesTemplate).SetArgument("notes", notes).ToString();
+            Check(notice == (chinese ? "备注：有水源、门锁坏了" : "Notes: 有水源, 门锁坏了"),
+                "Zone notes changed order or lost their native note bindings: " + notice);
+        }
+
         const string conversion = "InventoryItemConvertor VerbedAnObject";
         const string single = "=subject.Does#verb= =object.a.name= =preposition= =something.a.name=.";
         const string list = "=subject.Does#verb= =object.a.name= =preposition= =all.andList=.";

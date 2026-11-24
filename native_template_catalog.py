@@ -12,6 +12,72 @@ from quest_catalog import CLEAN
 LAYOUT = Path(__file__).with_name("native_template_layout.csv")
 STRATEGY = "existing_parameterized_template"
 MERGED_STRINGS = "Strings.zh.xml"
+BODY_SLOTS = "HallelujahJeff.QudZh.BodySlots"
+BODY_SLOTS_SHA256 = "c18ffd52cf14b6197e0480473b012e58c1d5adc678760a2cd293dda6460cc1b0"
+SUBSTITUTIONS = {
+    "InventoryItemConvertor VerbedAnObject WithList": ("=all.andList=", "=all.reviewZhProducts="),
+    "Physics AccelerateInternal knocked message": ("=dir.to.the.direction|", "=dir.reviewZhToward|"),
+    "Inventory take from direction": ("=direction.from.the.direction=", "=direction.reviewZhFromDirection="),
+    "PaxInfection FireEvent ActivatePaxInfection": (":noHere=", ":noHere:reviewZhToward="),
+    "DrawABead Success Message Direction": ("=object.to.the.direction=", "=object.to.the.direction:reviewZhToward="),
+    "PluckablePolyp Pluck Message": ("=subject.to.its.direction#object", "=subject.to.its.direction:reviewZhToward#object"),
+    "ZoneManager MessageLog Entering Zone (Joppa)": ("=zone.Name=", "=zone.Name|reviewZhZonePunctuation="),
+    "ZoneManager MessageLog Entering Zone (not Joppa)": ("=zone.Name=", "=zone.Name|reviewZhZonePunctuation="),
+    "ZoneManager MessageLog Entering Zone - Zone has notes": ("=notes.commaList=", "=notes.reviewZhMapNotes="),
+    "FactionDeed Popup Message": ("=date.day:reviewZh:afterMonth=", "=date.reviewZhMonthDay="),
+    "Quills DefenderHit Quills Broke": (".things:reviewZhQuills#", ".reviewZhQuills#"),
+    "GameObject Delegate AOrStack Single": ("=object.a.name:single=", "=object.name:single="),
+    "Snapjaw_Howl Frenzied Message": (".AggregatedAndList:serial|", ".reviewZhAggregatedList|"),
+}
+LIST_CONTEXTS = {
+    "Liquid Volume - clean message (with volume)", "Liquid Volume - clean message (with object)",
+    "Liquid Volume - clean message no known source", "QuickenMind SomeCooldowns Success",
+    "StiltWell Threw Items Message", "ProperAndList replacer - proper names",
+    "ProperAndList replacer - regular names", "ProperAndList replacer - proper names and regular names",
+}
+STATIC_SUPPORT_CONTEXTS = {"CookingDomainAgility_UnitAgility Description"}
+SUPPORT_CONTEXTS = STATIC_SUPPORT_CONTEXTS | {
+    "Base Liquid - drams of liquid template no color", "Base Liquid - drams of liquid template with color",
+    "Base Liquid - cardinal drams of liquid template no color", "Base Liquid - cardinal drams of liquid template with color",
+    "Liquid Volume - drams of liquid template (no rules)", "Liquid Volume - drams of liquid template",
+    "Liquid Volume - drams of liquid template (for sorting)", "Liquid Volume - Get compound name",
+    "Physics Passing By Object With Article", "DelegatesJournal RevealedText", "GameObject Delegate AOrStack Single",
+    "ProperAndList replacer - regular names", "ProperAndList replacer - proper names and regular names",
+    "ProperAndList replacer - proper names", "ProperAndList replacer - item name (proper)",
+    "ProperAndList replacer - pluralize name",
+    "AggregatedAndList replacer - =aggregate= list item",
+    "CookingDomainPhotosyntheticSkin_UnitQuickness Description",
+}
+
+
+def add_body_slots(root, native_review):
+    source = (native_review / "body-slot-names.zh.json").read_bytes()
+    if hashlib.sha256(source).hexdigest() != BODY_SLOTS_SHA256:
+        raise ValueError("Body slot glossary does not match the reviewed source.")
+    for key, text in json.loads(source).items():
+        ET.SubElement(root, "string", Context=BODY_SLOTS, ID=f"{BODY_SLOTS}:{key.lower()}", Value=text)
+
+
+def adapt(context, text):
+    text = CLEAN.sub("", text)
+    if context in SUBSTITUTIONS:
+        original, replacement = SUBSTITUTIONS[context]
+        if text.count(original) != 1:
+            raise ValueError(f"Unexpected input to native template adaptation: {context}")
+        text = text.replace(original, replacement)
+    if context in LIST_CONTEXTS or not context and "=skills.andList=" in text:
+        text = text.replace(".andList", ".reviewZhList")
+    if context in {"Companion fell down a hole message log", "StairsDown FallDown"}:
+        text = text.replace("#useDefinite=", "#useDefinite|reviewZhReference=")
+    return text
+
+
+def support_entries(inputs):
+    found = [(context, node) for (context, _), node in inputs.items() if context in SUPPORT_CONTEXTS]
+    if len(found) != len(SUPPORT_CONTEXTS) or {context for context, _ in found} != SUPPORT_CONTEXTS:
+        raise ValueError("Native template dependencies must match exactly one reviewed key per context.")
+    return [ET.Element("string", dict(node.attrib, Value=adapt(context, value(node)), QudL10nScoped="true"))
+            for context, node in sorted(found)]
 
 
 def value(node):
@@ -42,7 +108,7 @@ def source_index(merged):
     return ordinary | scoped
 
 
-def generate(merged, release, audit, catalog):
+def generate(merged, release, audit, native_review, catalog):
     coverage = json.loads((release / "current-coverage.json").read_text(encoding="utf-8-sig"))
     receipt = json.loads((release / "verification.json").read_text(encoding="utf-8-sig"))
     if coverage["xml_sha256"] != receipt["xml_sha256"] or coverage["assembly_sha256"] != receipt["patch_sha256"]:
@@ -52,6 +118,7 @@ def generate(merged, release, audit, catalog):
         designs = {row["id"]: row["design"] for line in source if (row := json.loads(line))["id"] in release_sites}
     inputs = source_index(merged)
     root = ET.fromstring(catalog)
+    add_body_slots(root, native_review)
     existing = {(node.get("Context") or "", node.get("ID")): node for node in root.iter("string")}
     appended = set()
     seen_sites = set()
@@ -71,9 +138,7 @@ def generate(merged, release, audit, catalog):
                 raise ValueError(f"Native template changed or is missing: {row['LOC']} / {key}")
             if key in appended:
                 continue
-            text = CLEAN.sub("", value(node))
-            if key[0] == "InventoryItemConvertor VerbedAnObject WithList":
-                text = text.replace("=all.andList=", "=all.reviewZhProducts=")
+            text = adapt(key[0], value(node))
             if key in existing:
                 root.remove(existing[key])
             attrs = dict(node.attrib, Value=text, QudL10nScoped="true")
@@ -81,5 +146,6 @@ def generate(merged, release, audit, catalog):
                 attrs["QudNativeContextless"] = "true"
             ET.SubElement(root, "string", attrs)
             appended.add(key)
+    root.extend(support_entries(inputs))
 
     return ET.tostring(root, encoding="utf-8", xml_declaration=True), len(seen_sites), len(appended)

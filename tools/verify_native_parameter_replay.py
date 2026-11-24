@@ -13,6 +13,7 @@ from xml.etree import ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from quest_catalog import CLEAN
+from native_template_catalog import STATIC_SUPPORT_CONTEXTS
 
 
 def stock_tools(game):
@@ -76,7 +77,8 @@ def verify(game, merged, review, out):
     fixtures = [case for path in sorted((review / "render-audit").glob("cases-*.json"))
                 for case in json.loads(path.read_text(encoding="utf-8-sig"))
                 if (case["context"], case["id"]) in fields]
-    if not fields or fields != {(case["context"], case["id"]) for case in fixtures}:
+    tested = {(case["context"], case["id"]) for case in fixtures}
+    if not tested or any(context not in STATIC_SUPPORT_CONTEXTS for context, _ in fields - tested):
         raise ValueError("The staged native parameters do not all have archived replay examples.")
     if len(fixtures) != len({case["name"] for case in fixtures}):
         raise ValueError("Duplicate archived native parameter example.")
@@ -116,7 +118,7 @@ def verify(game, merged, review, out):
     if result.returncode or failed:
         print(result.stderr, file=sys.stderr)
         raise ValueError(f"{len(failed)} replay failures. First cases: {failed[:8]}")
-    print(f"Verified {len(fixtures)} examples for {len(fields)} staged native parameter templates.")
+    print(f"Verified {len(fixtures)} examples for {len(tested)} staged native parameter templates.")
 
 
 if __name__ == "__main__":

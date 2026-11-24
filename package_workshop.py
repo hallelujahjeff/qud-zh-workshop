@@ -165,8 +165,9 @@ def main():
         source = b"\n".join((source, (MOD / "AbilityLifecyclePatch.cs").read_bytes(), warning_rules))
         print(f"Ability warnings: {warnings} fixed display sites and {self_targets} self-target prompts.")
         catalog, native_sites, native_templates = native_template_catalog(
-            args.merged_resources, args.quest_release, args.fixed_audit, catalog)
-        source = b"\n".join((source, (MOD / "NativeTemplatePatch.cs").read_bytes()))
+            args.merged_resources, args.quest_release, args.fixed_audit, args.native_review, catalog)
+        source = b"\n".join((source, (MOD / "NativeTemplatePatch.cs").read_bytes(),
+                             (MOD / "NativeParameterReplacers.cs").read_bytes()))
         print(f"Native parameter templates: {native_templates} resources across {native_sites} display sites.")
     manifest = json.loads((MOD / "manifest.json").read_text(encoding="utf-8"))
     manifest.pop("PreviewImage")
@@ -179,7 +180,7 @@ def main():
         coverage += "、固定与数值提示、射击中断及命中、地点及日志"
     if native_payload:
         coverage += "、变异说明及选择、角色创建、能力与状态"
-    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.23.0",
+    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.24.0",
                     Title="卡德洞窟简体中文 Harmony 预览",
                     Description=f"2.0.212.32 本地测试。汉化{coverage}，需要启用脚本模组及提供 zh 的语言包。")
     package("QudZhHarmonyPreview", {
