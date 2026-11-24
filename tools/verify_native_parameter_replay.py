@@ -13,7 +13,8 @@ from xml.etree import ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from native_template_catalog import STATIC_SUPPORT_CONTEXTS, source_index
-from upstream_lookup_catalog import MOVE_CONTEXTS, TEMPLATE, replay_expected
+from ability_lifecycle_catalog import SCOPE as ABILITY_SCOPE, TUTORIAL_APPENDIX
+from upstream_lookup_catalog import DIMENSION_IDENTITIES, DIMENSION_SCOPE, GLASS_SCOPE, MOVE_CONTEXTS, TEMPLATE, replay_expected
 from map_secret_catalog import COMPOSED_IDS, EXISTING_FIXED, audited_labels
 
 
@@ -67,8 +68,54 @@ def probe_source(review):
     source = source.replace("XRLCore.DataPath = Path.GetDirectoryName(args[constantsIndex]);",
                             "XRLCore.DataPath = Path.GetDirectoryName(args[constantsIndex]);\n"
                             "            XRLCore.LocalPath = Path.GetDirectoryName(args[0]);")
+    end = source.index("    public static int Main(")
+    source = source[:end] + """    static string StockTutorialKeyDisplay(JObject item, JObject input)
+    {
+        var oldManager = ControlManager.instance;
+        var oldDevice = ControlManager._activeControllerType;
+        var oldBindings = CommandBindingManager.CommandBindings;
+        bool oldUi = Options.ModernUI;
+        var controller = (ControlManager)FormatterServices.GetUninitializedObject(typeof(ControlManager));
+        AccessTools.Field(typeof(UnityEngine.Object), "m_CachedPtr").SetValue(controller, new IntPtr(1));
+        var keys = ControlManager.keyboardCommandInputsWithoutGlyphs;
+        var warned = (HashSet<string>)AccessTools.Field(typeof(Strings), "AlreadyWarned").GetValue(null);
+        const string missing = "Missing or empty result for commandKey CmdAbilities.";
+        bool addedWarning = warned.Add(missing);
+        try
+        {
+            ControlManager.instance = controller;
+            ControlManager._activeControllerType = ControlManager.InputDeviceType.Keyboard;
+            CommandBindingManager.CommandBindings = null;
+            Options.ModernUI = false;
+            keys.Clear();
+            foreach (var binding in ((JObject)input["keys"]).Properties())
+                keys.Add(binding.Name, (string)binding.Value);
+            var builder = Strings._T((string)item["context"], (string)item["id"]);
+            var adapterType = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.AbilityGainedPatch");
+            var append = adapterType == null ? null : AccessTools.Method(adapterType, "AppendTutorial");
+            if (append == null)
+                return builder.ToString();
+            using var text = XRL.World.Text.TextBuilder.Get();
+            append.Invoke(null, new object[] { builder, text, "\\n" });
+            return text.ToString();
+        }
+        finally
+        {
+            keys.Clear();
+            ControlManager.instance = oldManager;
+            ControlManager._activeControllerType = oldDevice;
+            CommandBindingManager.CommandBindings = oldBindings;
+            Options.ModernUI = oldUi;
+            if (addedWarning)
+                warned.Remove(missing);
+        }
+    }
+
+""" + source[end:]
     return source.replace('            case "seeded-text":', '''            case "stock-lookup-text":
                 return Strings._S((string)item["context"], (string)item["id"]);
+            case "stock-tutorial-key":
+                return StockTutorialKeyDisplay(item, input);
             case "seeded-text":''')
 
 
@@ -78,11 +125,13 @@ def run_child(game, exe, cases, statistics, catalog):
     workshop = game.parents[1] / "workshop/content/333640/3826962344"
     pointer = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p)
     marker = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint16, ctypes.c_uint32)
+    offset = ctypes.CFUNCTYPE(ctypes.c_int32)
     return native_run(exe, [cases, "--preview", base / "TextConstants.xml", base, statistics,
                             *sorted(workshop.glob("Strings*.xml")), catalog],
                       stage=build.STOCK_BACKUP.parent, internal_calls={
                           "UnityEngine.AnimationCurve::Internal_Create_Injected": pointer(lambda *args: None),
                           "UnityEngine.AnimationCurve::Internal_Destroy": pointer(lambda *args: None),
+                          "UnityEngine.Object::GetOffsetOfInstanceIDInCPlusPlusObject": offset(lambda: 0),
                           "Unity.Profiling.LowLevel.Unsafe.ProfilerUnsafeUtility::CreateMarker_Injected":
                               marker(lambda *args: None),
                       })
@@ -92,13 +141,21 @@ def verify(game, merged, review, audit, out):
     build, _ = stock_tools(game)
     payload = ROOT / "dist/QudZhHarmonyPreview"
     catalog = payload / "Strings.Quests.zh.xml"
+    strings = list(ET.parse(catalog).getroot().iter("string"))
     fields = {(node.get("Context") or "", node.get("ID")): node.get("Value", node.text or "")
-              for node in ET.parse(catalog).getroot().iter("string") if node.get("QudL10nScoped") == "true"}
-    fixtures = [case for path in sorted((review / "render-audit").glob("cases-*.json"))
-                for case in json.loads(path.read_text(encoding="utf-8-sig"))
-                if (case["context"], case["id"]) in fields]
+              for node in strings if node.get("QudL10nScoped") == "true"}
+    archive_cases = [case for path in sorted((review / "render-audit").glob("cases-*.json"))
+                     for case in json.loads(path.read_text(encoding="utf-8-sig"))]
+    fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields]
     tested = {(case["context"], case["id"]) for case in fixtures}
-    remaining = {key for key in fields.keys() - tested if key[0] not in MOVE_CONTEXTS and key[1] not in COMPOSED_IDS}
+    if any(context.startswith(DIMENSION_SCOPE) for context, _ in fields):
+        identities = [case for case in archive_cases
+                      if case["context"] in DIMENSION_IDENTITIES and case["reader"] == "generated-dimension"]
+        if len(identities) != 24 or any((case["context"], case["id"]) in fields for case in identities):
+            raise ValueError("Expected 24 original, unmodified dimension name examples.")
+        fixtures.extend(identities)
+    remaining = {key for key in fields.keys() - tested
+                 if key[0] not in MOVE_CONTEXTS and key[0] != GLASS_SCOPE and key[1] not in COMPOSED_IDS}
     if not tested or any(context not in STATIC_SUPPORT_CONTEXTS and (TEMPLATE.search(id_) or TEMPLATE.search(fields[context, id_]))
                          for context, id_ in remaining):
         raise ValueError("The staged native parameters do not all have archived replay examples.")
@@ -116,6 +173,17 @@ def verify(game, merged, review, audit, out):
             existing_cases.append({"name": f"Workshop lookup {location}", "context": context, "id": id_,
                                    "reader": "stock-lookup-text", "arguments": {}, "expected": expected})
         fixtures.extend(existing_cases)
+    tutorial_cases = []
+    unbound_key = ABILITY_SCOPE + ":AbilityMenuUnbound"
+    if any(node.get("ID") == unbound_key for node in strings):
+        tutorial_cases = [dict(case, reader="stock-tutorial-key") for case in archive_cases
+                          if (case["context"], case["id"]) == TUTORIAL_APPENDIX]
+        if len(tutorial_cases) != 3 or TUTORIAL_APPENDIX in fields:
+            raise ValueError("Expected the three original Workshop tutorial samples.")
+        for case in tutorial_cases:
+            if "CmdAbilities" not in case["arguments"]["keys"]:
+                case["expected"] = "（主动能力菜单{{K|尚未绑定快捷键}}）"
+        fixtures.extend(tutorial_cases)
     if len(fixtures) != len({case["name"] for case in fixtures}):
         raise ValueError("Duplicate archived native parameter example.")
 
@@ -157,6 +225,8 @@ def verify(game, merged, review, audit, out):
     print(f"Verified {len(fixtures)} examples for {len(tested | remaining)} staged string keys.")
     if existing_cases:
         print(f"Verified {len(existing_cases)} map secret labels supplied by the existing Workshop mod.")
+    if tutorial_cases:
+        print(f"Verified {len(tutorial_cases)} command binding variants with the Workshop tutorial and unbound fallback.")
 
 
 if __name__ == "__main__":

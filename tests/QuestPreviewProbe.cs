@@ -749,6 +749,7 @@ internal static partial class QuestPreviewProbe
                     .AddSpiceHistory(history).ToString();
                 Check(word.Any(ch => ch >= '\u3400' && ch <= '\u9fff'), "Reviewed words were not used: " + word);
             }
+            VerifyEntropicReasons(chinese);
             System.Console.WriteLine("History vocabulary: stock JSON registration with language filter.");
         }
         finally
@@ -759,6 +760,117 @@ internal static partial class QuestPreviewProbe
             HistoryKit.HistoricSpice._roots = oldRoots;
             ModManager.ActiveMods.Remove(mod);
         }
+    }
+
+    private static void VerifyEntropicReasons(bool chinese)
+    {
+        if (chinese && !Strings.TryGetString("GenerateFriendOrFoe HEB", "=spice:friendOrFoe.$spiceKey.hateReasons.!random=", out _))
+            return;
+        string[] starts = chinese
+            ? new[] { "发明了无理数", "毁灭了", "在梦中创造了翠绿之界域", "发明了", "调换了", "将一小片时空" }
+            : new[] { "inventing the irrational numbers", "destroying the ", "dreaming The Realm of Viridian into being", "inventing the concept", "swapping how ", "warping a pocket" };
+        var unseenHate = new HashSet<string>(starts);
+        var unseenLike = new HashSet<string>(starts);
+        var oldCore = XRLCore.Core;
+        var core = Blank<XRLCore>();
+        core.Game = Blank<XRLGame>();
+        var dimensions = new XRL.World.Encounters.DimensionManager();
+        dimensions.ExtraDimensions.Add(new XRL.World.Encounters.ExtraDimension { Name = "The Realm of Viridian" });
+        core.Game.ObjectGameState = new Dictionary<string, object> { ["DimensionManager"] = dimensions };
+        XRLCore.Core = core;
+        try
+        {
+            VerifyDimensionDisplays(chinese, dimensions.ExtraDimensions[0]);
+            int seed = 0;
+            while ((unseenHate.Count != 0 || unseenLike.Count != 0) && seed < 100)
+            {
+                core.Game.sultanHistory = new HistoryKit.History(0, new Random(seed));
+                string hate = GenerateFriendOrFoe_HEB.getHateReason();
+                core.Game.sultanHistory = new HistoryKit.History(0, new Random(seed++));
+                string like = GenerateFriendOrFoe_HEB.getLikeReason();
+                Verify(hate, unseenHate);
+                Verify(like, unseenLike);
+            }
+            Check(unseenHate.Count == 0 && unseenLike.Count == 0, "Some original Entropic branches were not rendered.");
+            System.Console.WriteLine("Entropic reasons: six original reason branches, in both like and hate pools.");
+        }
+        finally
+        {
+            XRLCore.Core = oldCore;
+        }
+
+        void Verify(string reason, HashSet<string> unseen)
+        {
+            string start = starts.FirstOrDefault(value => reason.StartsWith(value, StringComparison.Ordinal));
+            Check(start != null && (!chinese || !reason.Contains("=")), "Bad original Entropic branch or unbound variable: " + reason);
+            unseen.Remove(start);
+        }
+    }
+
+    private static void VerifyDimensionDisplays(bool chinese, XRL.World.Encounters.ExtraDimension dimension)
+    {
+        const string raw = "The Realm of Viridian";
+        const string context = "DimensionManager Journal Observation";
+        const string dynamicTemplate = "There exists a dimension known as {{O|=dimensionName=}}.";
+        const string pocketTemplate = "There exists a pocket dimension known as {{O|Tzimtzlum}}.";
+        var observations = Qud.API.JournalAPI.Observations;
+        Qud.API.JournalAPI.Observations = new List<Qud.API.JournalObservation>();
+        var entries = new[]
+        {
+            ("harmony-dimension", Strings._T(context, dynamicTemplate).SetArgument("dimensionName", dimension.Name).ToString(),
+                chinese ? "有一个维度名为{{O|翠绿之界域}}。" : dynamicTemplate.Replace("=dimensionName=", raw)),
+            ("harmony-pocket-dimension", Strings._S(context, pocketTemplate),
+                chinese ? "有一个袖珍维度名为{{O|茨姆茨卢姆}}。" : pocketTemplate),
+        };
+        try
+        {
+            foreach (var (id, text, expected) in entries)
+            {
+                Qud.API.JournalAPI.AddObservation(text, id, "Dimensions", id, new[] { "dimension" }, time: 19L);
+                var note = Qud.API.JournalAPI.GetObservation(id);
+                Check(note != null && note.Text == expected && note.Category == "Dimensions" && !note.Revealed
+                    && note.Attributes.SequenceEqual(new[] { "dimension" }) && note.Time == 19L,
+                    "Dimension observation changed its label, metadata or reveal state: " + text);
+            }
+            var item = new ModExtradimensional { DimensionName = dimension.Name };
+            string description = item.GetDescription(1);
+            Check(description.Contains(chinese ? "{{O|翠绿之界域}}" : "{{O|" + raw + "}}")
+                && item.DimensionName == raw && dimension.Name == raw, "Dimension display changed the stored name: " + description);
+            System.Console.WriteLine("Dimension display: stock observation registration, pocket dimension and equipment description.");
+        }
+        finally
+        {
+            foreach (var (id, _, _) in entries)
+                Qud.API.JournalAPI.NotesByID.Remove(id);
+            Qud.API.JournalAPI.Observations = observations;
+        }
+    }
+
+    private static void VerifyAndList(bool chinese, string catalog)
+    {
+        if (!XElement.Load(catalog).Elements("string").Any(row => (string)row.Attribute("Context") == "MakeAndList Alternate Separator"))
+            return;
+        var provider = new TranslatorBase();
+        string Format(string[] entries, bool serial) => provider.MakeAndList(entries, new Translator.Provider.MakeAndListParams(serial));
+        var rows = new[]
+        {
+            (Array.Empty<string>(), "", ""),
+            (new[] { "{{Y|A}}" }, "{{Y|A}}", "{{Y|A}}"),
+            (new[] { "A", "B" }, "A与B", "A and B"),
+            (new[] { "{{Y|A}}", "B", "{{C|C}}" }, "{{Y|A}}、B与{{C|C}}", "{{Y|A}}, B{0} and {{C|C}}"),
+            (new[] { "A, B", "C", "D" }, "A, B；C与D", "A, B; C{1} and D"),
+            (new[] { "A、B", "C", "D" }, "A、B；C与D", "A、B, C{0} and D"),
+        };
+        foreach (bool serial in new[] { false, true })
+        {
+            foreach (var (entries, zh, en) in rows)
+            {
+                string actual = Format(entries, serial);
+                string expected = chinese ? zh : en.Replace("{0}", serial ? "," : "").Replace("{1}", serial ? ";" : "");
+                Check(actual == expected, "Wrong list size, punctuation, ordering or color: " + actual);
+            }
+        }
+        System.Console.WriteLine("List display: six original list variants, with both serial flags.");
     }
 
     private static void VerifyMoveConfirmation(bool chinese, string directory)
@@ -826,6 +938,7 @@ internal static partial class QuestPreviewProbe
             VerifyNativeParameters(chinese, args[1]);
         }
         VerifyHistoryVocabulary(chinese, args[1], args[4], args[2]);
+        VerifyAndList(chinese, args[1]);
         VerifyMoveConfirmation(chinese, Path.GetDirectoryName(args[2]));
         VerifyFixedNotices(chinese, args[2]);
         VerifyMissileNotices(chinese, args[1], args[6]);

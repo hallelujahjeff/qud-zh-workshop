@@ -9,6 +9,7 @@ using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using HarmonyLib;
 using XRL;
+using XRL.Blueprints;
 using XRL.Collections;
 using XRL.Core;
 using XRL.Language;
@@ -96,6 +97,28 @@ internal static partial class QuestPreviewProbe
         };
         try
         {
+            var oldGender = Gender.Genders;
+            var oldPronouns = PronounSet.DefaultPlayer;
+            try
+            {
+                Gender.Genders = new StringMap<Gender> { ["neuter"] = new Gender("neuter") };
+                PronounSet.DefaultPlayer = new PronounSet(_Subjective: "you", _PossessiveAdjective: "your", _Plural: false);
+                foreach (var actor in new[] { player, defender, origin })
+                {
+                    actor.PronounSetName = "";
+                    actor.GenderName = "neuter";
+                    actor.Property = new Dictionary<string, string>();
+                    actor.Render = new Render { DisplayName = missileNames[actor] };
+                    actor.SetBlueprint(new GameObjectBlueprint { Name = "Missile fixture" });
+                    actor.RegisteredEvents = EventRegistry.Get();
+                }
+                VerifyGlassArmorReflection(chinese, catalogPath, player, defender, origin);
+            }
+            finally
+            {
+                PronounSet.DefaultPlayer = oldPronouns;
+                Gender.Genders = oldGender;
+            }
             const string mental = ", but your mental attack has no effect";
             const string grapple = ", but manages to latch on anyway";
             const string modText = "〈模组附加效果〉";
@@ -184,5 +207,60 @@ internal static partial class QuestPreviewProbe
             missileNames = null;
             XRLCore.Core = oldCore;
         }
+    }
+
+    private static void VerifyGlassArmorReflection(bool chinese, string catalog, GameObject player, GameObject defender, GameObject origin)
+    {
+        const string scope = "QudL10n.RightPanelLog.GlassArmorDamage";
+        if (!XElement.Load(catalog).Elements("string").Any(row => (string)row.Attribute("Context") == scope))
+            return;
+        var patch = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.GlassArmorDamagePatch");
+        var adapter = AccessTools.Method(patch, "Reflect");
+        var source = AccessTools.Method(typeof(ModGlassArmor), nameof(ModGlassArmor.HandleEvent),
+            new[] { typeof(BeforeApplyDamageEvent) });
+        var code = PatchProcessor.GetCurrentInstructions(source);
+        Check(code.Count(instruction => instruction.Calls(adapter)) == 1,
+            "Missing glass armor binding at the original reflection site.");
+        var templates = new ModGlassArmor();
+        var tiered = new ModGlassArmor(3);
+        Check(tiered.MessageTemplate == templates.MessageTemplate && tiered.MessageWithOriginTemplate == templates.MessageWithOriginTemplate,
+            "The two original constructors supplied different templates.");
+        var incoming = new Damage(21) { DeathCategory = "Probe" };
+        incoming.AddAttribute("crushing");
+        origin.Physics = new Physics();
+        foreach (int amount in new[] { 1, 7 })
+        {
+            foreach (bool formerLocalization in new[] { false, true })
+            {
+                string bare = formerLocalization ? templates.MessageTemplate.Replace("glass", "玻璃") : templates.MessageTemplate;
+                string owned = formerLocalization ? templates.MessageWithOriginTemplate.Replace("glass", "玻璃") : templates.MessageWithOriginTemplate;
+                var reflected = (Damage)adapter.Invoke(null, new object[] { incoming, amount, bare, owned });
+                var target = amount == 1 ? player : defender;
+                var eventData = Event.New("TakeDamage").SetParameter("Damage", reflected);
+                Check(reflected.Amount == amount && reflected.HasAttribute("reflected") && reflected.HasAttribute("crushing")
+                    && reflected.DeathCategory == "Probe" && incoming.Amount == 21 && !incoming.HasAttribute("reflected"),
+                    "Glass armor changed the original damage calculation or attributes.");
+                string noOrigin = reflected.BuildMessage(target, eventData).ToString();
+                eventData.SetParameter("Owner", origin);
+                string withOrigin = reflected.BuildMessage(target, eventData).ToString();
+                if (chinese)
+                {
+                    string name = target == player ? "你" : "目标";
+                    Check(noOrigin == name + "受到玻璃甲反弹的" + amount + "点伤害。"
+                        && withOrigin == name + "受到显名来源的玻璃甲反弹的" + amount + "点伤害。",
+                        "Glass armor used the wrong target, origin or damage text: " + noOrigin + " / " + withOrigin);
+                }
+                else
+                {
+                    Check(reflected.MessageTemplate == bare && reflected.MessageWithOriginTemplate == owned
+                        && noOrigin.Contains(" " + amount + " damage from the ") && withOrigin.Contains(" " + amount + " damage from "),
+                        "English glass armor changed the original strings.");
+                }
+            }
+        }
+        var custom = (Damage)adapter.Invoke(null, new object[] { incoming, 1, "Custom fixture hit", "Custom origin" });
+        Check(custom.MessageTemplate == "Custom fixture hit" && custom.MessageWithOriginTemplate == "Custom origin",
+            "Glass armor replaced a custom template.");
+        System.Console.WriteLine("Glass armor reflection: two constructors, four stored templates, two amounts, and both stock origin routes.");
     }
 }

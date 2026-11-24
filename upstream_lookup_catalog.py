@@ -18,11 +18,24 @@ SPICE_OUTPUT = "historyspice.qudzh.json"
 TEMPLATE = re.compile(r"=[@A-Za-z][^=\n]{0,250}=|<(?:spice|entity|history)\.[^>]+>")
 PRONOUN = re.compile(r"(=spice\.entity:(subject|object|possessive)Pronoun(?:\|capitalize)?)=")
 CHRONICLE_TERMS = {"QudNativeReview Chronicle Color", "QudL10n.RightPanelLog.ChronicleWord"}
-SUPPORT = {("Calendar Year", "=year= AR")}
+SUPPORT = {
+    ("Calendar Year", "=year= AR"),
+    ("MakeAndList Default two-word join", " and "),
+    ("MakeAndList Final And", "and"),
+    ("GenerateFriendOrFoe HEB", "=spice:friendOrFoe.$spiceKey.likeReasons.!random="),
+}
 MOVE_CONTEXTS = {"QudL10n.RightPanelLog.LOC-000846", "QudL10n.RightPanelLog.LOC-000849"}
 MOVE_DIRECTION = "QudL10n.RightPanelLog.MoveConfirmation.DirectionInstruction"
 MOVE_DIRECTIONS = {"north", "south", "east", "west", "northeast", "northwest", "southeast", "southwest",
                    "up", "down", "here", "somewhere"}
+GLASS_SCOPE = "QudL10n.RightPanelLog.GlassArmorDamage"
+GLASS_SITES = {"LOC-016186", "LOC-016187", "LOC-016188", "LOC-016189"}
+DIMENSION_SCOPE = "QudNativeReview Dimension "
+DIMENSION_TERMS = Path(__file__).with_name("dimension_terms.csv")
+DIMENSION_COUNTS = {"Quality": 19, "Shape": 82, "Region": 28, "Material": 54}
+DIMENSION_IDENTITIES = {"DimensionManager faction.dimensionName", "DimensionManager dimension.name"}
+DIMENSION_DISPLAY = {"DimensionManager Journal Observation",
+                     "Extradimensional Creature Short Description", "ModExtraDimensional Description", "Dimension unset"}
 
 
 def chronicle_pronouns(text):
@@ -108,6 +121,47 @@ def reviewed_support(inputs):
             for _, node in sorted((selected | move).items())]
 
 
+def reflected_armor_entries(sites, calls, inputs):
+    verified = set()
+    keys = set()
+    for site, row in sites.items():
+        if row["loc"] not in GLASS_SITES:
+            continue
+        call = calls[site]
+        _, original = lookup_key(call["design"])
+        expected = {(GLASS_SCOPE, original), (GLASS_SCOPE, original.replace("glass", "玻璃"))}
+        if (row["status"] != "installed_round2"
+                or expected != {tuple(key) for key in row["verified_round2_keys"]}
+                or not expected <= inputs.keys()):
+            raise ValueError(f"Reflected armor templates do not match their verified source: {row['loc']}")
+        verified.add(row["loc"])
+        keys.update(expected)
+    if verified != GLASS_SITES or len(keys) != 4:
+        raise ValueError("Expected four stock glass armor templates and their language variants.")
+    return [ET.Element("string", dict(inputs[key].attrib, Value=CLEAN.sub("", value(inputs[key])), QudL10nScoped="true"))
+            for key in sorted(keys)]
+
+
+def dimension_entries(inputs):
+    resources = [ET.Element("string", dict(node.attrib, Value=CLEAN.sub("", value(node)), QudL10nScoped="true"))
+                 for (context, _), node in inputs.items() if context in DIMENSION_DISPLAY]
+    if len(resources) != 5 or {node.get("Context") for node in resources} != DIMENSION_DISPLAY:
+        raise ValueError("Expected all reviewed dimension displays.")
+    counts = dict.fromkeys(DIMENSION_COUNTS, 0)
+    keys = set()
+    with DIMENSION_TERMS.open(encoding="utf-8", newline="") as source:
+        for row in csv.DictReader(source):
+            kind, en, zh = row["Category"], row["English"], row["Chinese"]
+            if kind not in counts or (kind, en) in keys or not en or not zh or en != en.lower():
+                raise ValueError(f"Invalid reviewed dimension term: {kind}/{en}")
+            counts[kind] += 1
+            keys.add((kind, en))
+            resources.append(ET.Element("string", Context=DIMENSION_SCOPE + kind, ID=en, Value=zh, QudL10nScoped="true"))
+    if counts != DIMENSION_COUNTS:
+        raise ValueError(f"Incomplete dimension vocabulary: {counts}")
+    return resources
+
+
 def add(catalog, merged, release, audit):
     coverage = json.loads((release / "current-coverage.json").read_text(encoding="utf-8-sig"))
     receipt = json.loads((release / "verification.json").read_text(encoding="utf-8-sig"))
@@ -147,6 +201,11 @@ def add(catalog, merged, release, audit):
             selected.add(key)
 
     for node in reviewed_support(inputs):
+        key = node.get("Context"), node.get("ID")
+        if key not in existing and key not in selected:
+            root.append(node)
+    root.extend(reflected_armor_entries(by_site, calls, inputs))
+    for node in dimension_entries(inputs):
         key = node.get("Context"), node.get("ID")
         if key not in existing and key not in selected:
             root.append(node)

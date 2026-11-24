@@ -80,6 +80,11 @@ internal static partial class QuestPreviewProbe
         Render("AbilityManagerScreen Search No Match", "No activated abilities found for '=searchtext='.", "searchtext", "R+2",
             chinese ? "找不到与「R+2」匹配的主动能力。" : "No activated abilities found for 'R+2'.");
         Render("Ability bar, skill cooldown update", " [=turns.things:turn=]", "turns", 7, chinese ? " [7 回合]" : " [7 turns]");
+        var gained = AccessTools.TypeByName(PatchNamespace + "AbilityGainedPatch");
+        var appendTutorial = AccessTools.Method(gained, "AppendTutorial");
+        if (appendTutorial != null)
+            Check(PatchProcessor.GetCurrentInstructions(AccessTools.Method(typeof(ActivatedAbilities), nameof(ActivatedAbilities.AddAbility)))
+                .Count(instruction => instruction.Calls(appendTutorial)) == 1, "The acquisition tutorial lost its original output binding.");
 
         var actor = Blank<GameObject>();
         GC.SuppressFinalize(actor);

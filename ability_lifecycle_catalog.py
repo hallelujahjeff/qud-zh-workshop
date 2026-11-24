@@ -82,6 +82,7 @@ def generate(release, native_review, catalog):
     appendix = [node for node in base.iter("string") if (node.get("Context"), node.get("ID")) == TUTORIAL_APPENDIX]
     if len(appendix) != 1 or "=commandKey:CmdAbilities=" not in (appendix[0].get("Value") or appendix[0].text or ""):
         raise ValueError("The original ability tutorial appendix is missing its reviewed key binding.")
+    scoped("AbilityMenuUnbound", "（主动能力菜单{{K|尚未绑定快捷键}}）")
 
     coverage = json.loads((release / "current-coverage.json").read_text(encoding="utf-8-sig"))
     verified = json.loads((release / "verification.json").read_text(encoding="utf-8-sig"))

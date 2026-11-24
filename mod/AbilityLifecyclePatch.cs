@@ -18,11 +18,34 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch(typeof(ActivatedAbilities), nameof(ActivatedAbilities.AddAbility))]
     internal static class AbilityGainedPatch
     {
+        private const string Tutorial = "(press =commandKey:CmdAbilities= to use activated abilities)";
+
+        internal static void AppendTutorial(ReplaceBuilder appendix, TextBuilder output, string delimiter)
+        {
+            string unbound = AbilityStatusText.Text("AbilityMenuUnbound");
+            if (unbound == null)
+            {
+                appendix.CompoundTo(output, delimiter);
+                return;
+            }
+            string display = appendix.ToString();
+            output.Compound(display.Contains("{{K|~CmdAbilities}}") ? unbound : display, delimiter);
+        }
+
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
             var bind = AccessTools.Method(typeof(ReplaceBuilder), nameof(ReplaceBuilder.SetArgument),
                 new[] { typeof(string), typeof(object), typeof(bool) });
+            var compound = AccessTools.Method(typeof(ReplaceBuilder), nameof(ReplaceBuilder.CompoundTo),
+                new[] { typeof(TextBuilder), typeof(string) });
+            var appendix = code.Where((instruction, index) => index >= 5 && instruction.Calls(compound)
+                && code[index - 1].LoadsConstant("\n") && code[index - 4].LoadsConstant(Tutorial)).ToArray();
+            if (appendix.Length == 1)
+            {
+                appendix[0].opcode = OpCodes.Call;
+                appendix[0].operand = AccessTools.Method(typeof(AbilityGainedPatch), nameof(AppendTutorial));
+            }
             int[] sites = Enumerable.Range(1, code.Count - 3).Where(i => code[i - 1].opcode == OpCodes.Ldstr
                 && code[i - 1].operand as string == "abilityName" && code[i].opcode == OpCodes.Ldarg_1
                 && code[i + 1].opcode == OpCodes.Ldc_I4_0 && code[i + 2].Calls(bind)).ToArray();

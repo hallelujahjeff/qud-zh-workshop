@@ -1,9 +1,15 @@
 namespace HallelujahJeff.QudZhWorkshopProbe
 {
     using System;
+    using System.Collections.Generic;
     using System.Linq;
+    using System.Reflection.Emit;
+    using ConsoleLib.Console;
+    using HarmonyLib;
     using XRL.Language;
     using XRL.World;
+    using XRL.World.Parts;
+    using XRL.World.Text;
     using XRL.World.Text.Attributes;
     using XRL.World.Text.Delegates;
     using CultureInfo = System.Globalization.CultureInfo;
@@ -139,5 +145,105 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         [VariablePostProcessor(new[] { "reviewZhLiquidIngredient" })]
         public static string LiquidIngredient(VariableContext context)
             => context.Value.ToString().Replace("特拉姆 ", "特拉姆");
+
+        private static readonly HashSet<string> DimensionSymbols = "\u00f4\u00e1\u00e3\u00e4\u00e5\u00e6\u00e7\u00e8\u00e9\u00ea\u00eb\u00ec\u00ed\u00ee\u00ef\u00fc\u000b\f\u0014\u009d\u009e\u00a8"
+            .Select(symbol => symbol.FromCP437().ToString())
+            .SelectMany(symbol => new[] { symbol, Grammar.InitialCap(symbol) }).ToHashSet(StringComparer.Ordinal);
+
+        private static string DimensionTerm(string kind, string raw)
+            => Strings.TryGetString("QudNativeReview Dimension " + kind, raw.ToLowerInvariant(), out string text)
+                && !string.IsNullOrEmpty(text) ? text : null;
+
+        private static string DimensionSymbol(string raw)
+        {
+            if (DimensionSymbols.Contains(raw))
+                return raw;
+            if (raw.Length != 1)
+                return null;
+            string decoded = raw[0].FromCP437().ToString();
+            return DimensionSymbols.Contains(decoded) ? decoded : null;
+        }
+
+        [VariablePostProcessor(new[] { "reviewZhDimension" })]
+        public static string Dimension(VariableContext context) => PresentDimension(context.Value.ToString());
+
+        private static string PresentDimension(string source)
+        {
+            if (string.IsNullOrWhiteSpace(source))
+                return source;
+            if (source.StartsWith("{{O|", StringComparison.Ordinal) && source.EndsWith("}}", StringComparison.Ordinal))
+                return "{{O|" + PresentDimension(source.Substring(4, source.Length - 6)) + "}}";
+            string name = source.Trim(' ');
+            bool hasArticle = name.StartsWith("the ", StringComparison.OrdinalIgnoreCase);
+            if (hasArticle)
+                name = name.Substring(4);
+            int divided = name.IndexOf(" of ", StringComparison.OrdinalIgnoreCase);
+            if (divided > 0 && DimensionTerm("Region", name.Substring(0, divided)) is string region)
+            {
+                string descriptor = name.Substring(divided + 4);
+                string label = DimensionTerm("Material", descriptor) ?? DimensionSymbol(descriptor);
+                if (label != null)
+                    return label + "之" + region;
+            }
+            int space = name.IndexOf(' ');
+            if (space > 0 && DimensionTerm("Quality", name.Substring(0, space)) is string quality
+                && DimensionTerm("Shape", name.Substring(space + 1)) is string shape)
+                return quality + shape;
+            return hasArticle && name.Length >= 8 && name.Length <= 12 && name.All(Uri.IsHexDigit) ? name : source;
+        }
+    }
+
+    [HarmonyPatch(typeof(TranslatorBase), nameof(TranslatorBase.MakeAndList))]
+    internal static class ChineseAndListPatch
+    {
+        private static bool Prefix(IReadOnlyList<string> List, ref string __result)
+        {
+            if (!QuestText.IsChinese || List.Count < 3
+                || !Strings.TryGetString("MakeAndList Default Separator", ", ", out string separator)
+                || string.IsNullOrEmpty(separator)
+                || !Strings.TryGetString("MakeAndList Alternate Separator", "; ", out string alternate)
+                || !Strings.TryGetString("MakeAndList NoSerialComma Separator", " ", out string finalSeparator)
+                || !Strings.TryGetString("MakeAndList Final And", "and", out string conjunction))
+                return true;
+
+            char punctuation = separator[0];
+            if (List.Any(entry => entry.Contains(punctuation) || entry.Contains(',')))
+                separator = alternate;
+            using var text = TextBuilder.Get();
+            int last = List.Count - 1;
+            for (int i = 0; i < last; i++)
+                text.Append(List[i]).Append(i + 1 == last ? finalSeparator : separator);
+            __result = text.Append(conjunction).Append(List[last]).ToString();
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(ModGlassArmor), nameof(ModGlassArmor.HandleEvent), new[] { typeof(BeforeApplyDamageEvent) })]
+    internal static class GlassArmorDamagePatch
+    {
+        private const string Scope = "QudL10n.RightPanelLog.GlassArmorDamage";
+
+        private static string Present(string source)
+            => QuestText.IsChinese && !string.IsNullOrEmpty(source)
+                && Strings.TryGetString(Scope, source, out string text) && !string.IsNullOrEmpty(text) ? text : source;
+
+        private static Damage Reflect(Damage damage, int amount, string bare, string withOrigin)
+            => damage.MakeReflected(amount, Present(bare), Present(withOrigin));
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var reflect = AccessTools.Method(typeof(Damage), nameof(Damage.MakeReflected));
+            var bare = AccessTools.Field(typeof(ModGlassArmor), nameof(ModGlassArmor.MessageTemplate));
+            var origin = AccessTools.Field(typeof(ModGlassArmor), nameof(ModGlassArmor.MessageWithOriginTemplate));
+            var calls = Enumerable.Range(3, Math.Max(0, code.Count - 3)).Where(index =>
+                code[index].Calls(reflect) && code[index - 1].LoadsField(origin) && code[index - 3].LoadsField(bare)).ToArray();
+            if (calls.Length == 1)
+            {
+                code[calls[0]].opcode = OpCodes.Call;
+                code[calls[0]].operand = AccessTools.Method(typeof(GlassArmorDamagePatch), nameof(Reflect));
+            }
+            return code;
+        }
     }
 }
