@@ -62,6 +62,8 @@ python tests/verify_quest_preview.py --game "<游戏工作区>"
 
 原生参数模板的 515 个审计调用点已完成离线核对。最终联测可用单产物和多产物加工、液体采集与清洗、区域备注、远程瞄准和身体部位弹窗检查模板。完整预览打包时传入 `--native-review`，合并资源默认从工作区的 `outputs/qud-zh-merged-2.0.212.32` 读取，也可使用 `--merged-resources` 指定。离线验证命令见[实施方案](docs/harmony-implementation.md#原生参数模板)。
 
+上游字符串表批次补充了开场、营火、豁免和历史纪事等文案。预览包内的历史词库由游戏原生模组加载器按中文语言加载。最终新档联测可核对乔帕与其他开场的日期、营火配料和苏丹纪事中的人物称呼。
+
 ## DLL 替换线
 
 Windows 2.0.212.32 私有预发布包通过 GitHub Releases 分发。[安装、依赖和回滚](docs/dll-preview.md)

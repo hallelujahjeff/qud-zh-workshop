@@ -1,0 +1,145 @@
+"""Build exact stock lookups and the localized history vocabulary."""
+
+import csv
+import hashlib
+import json
+from pathlib import Path
+import re
+from xml.etree import ElementTree as ET
+
+from native_template_catalog import source_index, value
+from quest_catalog import CLEAN
+
+
+LAYOUT = Path(__file__).with_name("upstream_lookup_layout.csv")
+STRATEGY = "upstream_display_lookup"
+SPICE_INPUT = "HistorySpice.Review.json"
+SPICE_OUTPUT = "historyspice.qudzh.json"
+TEMPLATE = re.compile(r"=[@A-Za-z][^=\n]{0,250}=|<(?:spice|entity|history)\.[^>]+>")
+PRONOUN = re.compile(r"(=spice\.entity:(subject|object|possessive)Pronoun(?:\|capitalize)?)=")
+CHRONICLE_TERMS = {"QudNativeReview Chronicle Color", "QudL10n.RightPanelLog.ChronicleWord"}
+SUPPORT = {("Calendar Year", "=year= AR")}
+
+
+def chronicle_pronouns(text):
+    return PRONOUN.sub(lambda match: match[1] + "|reviewZhChroniclePronoun"
+                       + (":possessive" if match[2] == "possessive" else "") + "=", text)
+
+
+def localize_spice_text(node):
+    if isinstance(node, dict):
+        return {key: localize_spice_text(value) for key, value in node.items()}
+    if isinstance(node, list):
+        return [localize_spice_text(value) for value in node]
+    return chronicle_pronouns(node) if isinstance(node, str) else node
+
+
+def replay_expected(context, text):
+    text = CLEAN.sub("", text)
+    return text.replace("贝拉赫村", "贝拉村") if context == "BeyLah Surface Gospel" else text
+
+
+def spice_payload(merged):
+    manifest = json.loads((merged / "merge-manifest.json").read_text(encoding="utf-8-sig"))
+    expected = next(entry["sha256"] for entry in manifest["runtime_json_resources"] if entry["file"] == SPICE_INPUT)
+    source = (merged / "mod-data" / SPICE_INPUT).read_bytes()
+    if hashlib.sha256(source).hexdigest() != expected:
+        raise ValueError("Reviewed history vocabulary does not match the merge receipt.")
+    reviewed = json.loads(source)
+    if not isinstance(reviewed, dict) or not {"elements", "history", "villages", "cooking"} <= reviewed.keys():
+        raise ValueError("Malformed reviewed history vocabulary.")
+    # The game's normal mod loader registers this namespace under the stock spice root.
+    recipes = reviewed["cooking"]["cookTemplate"]
+    reviewed["cooking"]["cookTemplate"] = [text.replace(".andList=", ".reviewZhList=") for text in recipes]
+    return (json.dumps({"lang": "zh", "spice": {"nativeTemplateReview": localize_spice_text(reviewed)}},
+                       ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
+
+
+def lookup_key(design):
+    variants = design.get("variants", ())
+    if len(variants) != 1 or variants[0].get("id") is None:
+        raise ValueError("Expected one literal stock lookup per audit site.")
+    return design.get("context") or "", variants[0]["id"]
+
+
+def adapt(context, text):
+    text = chronicle_pronouns(CLEAN.sub("", text))
+    for original, replacement in (
+        ("=day:reviewZh:afterMonth=", "=reviewZhMonthDay="),
+        ("=longDate:reviewZh=", "=reviewZhLongDate="),
+        ("=longTime:reviewZh=", "=reviewZhLongTime="),
+    ):
+        text = text.replace(original, replacement)
+    if context == "Opening Story Dialog - Alternate":
+        text = text.replace("{{g|=villageZeroName=}}。", "{{g|=villageZeroName=}}村。")
+    if context in {"RandomAltarBaetyl Journal Accomplishment", "AnimateObject Gospel", "LocationFinder Discovery Gospel"}:
+        text = text.replace(".prosaic=", ".prosaic|reviewZhPlacePhrase=")
+    if context == "LocationFinder Discovery Gospel":
+        text = text.replace(".terrain.t=", ".terrain.t|reviewZhReference=")
+    if context in {"CookingDomainAttributes_UnitPermanentAllStats_25Percent Journal gospelText",
+                   "CookingDomainDensity_UnitPermanentAV Accomplishment"}:
+        text = text.replace("|reviewZhReference=", "|reviewZhPlacePhrase=")
+    if context == "Saving Throw Description: Highlight Number":
+        text = text.replace(".saveBonusTypeDescription=", ".saveBonusTypeDescription|reviewZhSaveLabel=")
+    if context == "Saving Throw Vs (List)":
+        text = text.replace(".andList=", ".reviewZhList=")
+    if context == "Inventory CommandEquipObject Error":
+        text = text.replace("=subject.T=", "=subject.name:withTitles|strip=")
+    if context in {"HistoricEvent BattleItem itemName", "HistoricEvent LoseItemAtTavern item"}:
+        text = re.sub(r"(=spice\.nameItemAdjectiveRoot[^=]+)=", r"\1|reviewZhChronicleNameSuffix=", text)
+    if context == "Campfire RollIngredients ingredient name":
+        text = text.replace(".cookingIngredientName=", ".cookingIngredientName|reviewZhLiquidIngredient=")
+    return text
+
+
+def reviewed_support(inputs):
+    selected = {key: node for key, node in inputs.items() if key in SUPPORT or key[0] in CHRONICLE_TERMS}
+    if not SUPPORT <= selected.keys() or not CHRONICLE_TERMS <= {key[0] for key in selected}:
+        raise ValueError("Missing scoped history vocabulary dependencies.")
+    return [ET.Element("string", dict(node.attrib, Value=CLEAN.sub("", value(node)), QudL10nScoped="true"))
+            for _, node in sorted(selected.items())]
+
+
+def add(catalog, merged, release, audit):
+    coverage = json.loads((release / "current-coverage.json").read_text(encoding="utf-8-sig"))
+    receipt = json.loads((release / "verification.json").read_text(encoding="utf-8-sig"))
+    if coverage["xml_sha256"] != receipt["xml_sha256"] or coverage["assembly_sha256"] != receipt["patch_sha256"]:
+        raise ValueError("Upstream lookup coverage does not match the verified DLL release.")
+    by_site = {entry["site"]: entry for entry in coverage["entries"] if entry["strategy"] == STRATEGY}
+    with audit.open(encoding="utf-8-sig") as source:
+        calls = {row["id"]: row for line in source if (row := json.loads(line))["id"] in by_site}
+
+    inputs = source_index(merged)
+    root = ET.fromstring(catalog)
+    existing = {(node.get("Context") or "", node.get("ID")): node for node in root.iter("string")}
+    visited = set()
+    selected = set()
+    with LAYOUT.open(encoding="utf-8", newline="") as source:
+        for row in csv.DictReader(source):
+            site = row["Site"]
+            call = calls.get(site)
+            if (site in visited or call is None or by_site[site]["loc"] != row["LOC"]
+                    or call["destination"].rsplit("::", 1)[-1] not in {"_S", "_T"}):
+                raise ValueError(f"Invalid upstream lookup site: {row['LOC']} / {site}")
+            visited.add(site)
+            key = lookup_key(call["design"])
+            node = inputs.get(key)
+            if node is None or hashlib.sha256(CLEAN.sub("", value(node)).encode("utf-8")).hexdigest() != row["ReviewedValueSHA256"]:
+                raise ValueError(f"Upstream lookup resource changed or is missing: {row['LOC']} / {key}")
+            if key in selected:
+                continue
+            if key in existing:
+                if adapt(key[0], value(node)) != value(existing[key]):
+                    raise ValueError(f"Upstream lookup conflicts with a verified preview key: {row['LOC']} / {key}")
+            else:
+                attrs = dict(node.attrib, Value=adapt(key[0], value(node)), QudL10nScoped="true")
+                if not key[0]:
+                    attrs["QudNativeContextless"] = "true"
+                ET.SubElement(root, "string", attrs)
+            selected.add(key)
+
+    for node in reviewed_support(inputs):
+        key = node.get("Context"), node.get("ID")
+        if key not in existing and key not in selected:
+            root.append(node)
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True), len(visited), len(selected)

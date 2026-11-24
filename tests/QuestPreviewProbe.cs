@@ -8,6 +8,7 @@ using System.Runtime.Serialization;
 using System.Xml.Linq;
 using ConsoleLib.Console;
 using HarmonyLib;
+using HistoryKit;
 using XRL;
 using XRL.Blueprints;
 using XRL.Collections;
@@ -710,6 +711,56 @@ internal static partial class QuestPreviewProbe
         System.Console.WriteLine($"Native parameters: {scoped.Length} scoped resources, conversion and language filtering.");
     }
 
+    private static void VerifyHistoryVocabulary(bool chinese, string catalog, string gameData, string auditPath)
+    {
+        string path = Path.Combine(Path.GetDirectoryName(catalog), "historyspice.qudzh.json");
+        if (!File.Exists(path))
+            return;
+        var root = AccessTools.Field(typeof(HistoryKit.HistoricSpice), "_root");
+        var oldRoot = root.GetValue(null);
+        var oldRoots = HistoryKit.HistoricSpice._roots;
+        var mod = Blank<ModInfo>();
+        mod.ID = "hallelujahjeff_qud_zh_harmony_preview";
+        mod.Files = new Rack<ModFile>();
+        var file = Blank<ModFile>();
+        file.Mod = mod;
+        file.Name = Path.GetFileName(path);
+        file.OriginalName = path;
+        file.Type = ModFileType.JSON;
+        mod.Files.Add(file);
+        ModManager.ActiveMods.Add(mod);
+        var localPath = AccessTools.Field(typeof(XRLCore), "_LocalPath");
+        string oldData = XRLCore.DataPath;
+        var oldLocal = localPath.GetValue(null);
+        try
+        {
+            XRLCore.DataPath = gameData;
+            XRLCore.LocalPath = Directory.CreateDirectory(Path.Combine(
+                Path.GetDirectoryName(auditPath), chinese ? "history-vocabulary-zh" : "history-vocabulary-en")).FullName;
+            root.SetValue(null, null);
+            HistoryKit.HistoricSpice._roots = null;
+            var loaded = HistoryKit.HistoricSpice.root;
+            Check((loaded["nativeTemplateReview"] != null) == chinese
+                && loaded["elements"] != null && loaded["history"] != null, "Unexpected history vocabulary namespace.");
+            if (chinese)
+            {
+                var history = new HistoryKit.History(0, new Random(3));
+                string word = "=spice:nativeTemplateReview.elements.glass.nouns.!random=".StartReplace()
+                    .AddSpiceHistory(history).ToString();
+                Check(word.Any(ch => ch >= '\u3400' && ch <= '\u9fff'), "Reviewed words were not used: " + word);
+            }
+            System.Console.WriteLine("History vocabulary: stock JSON registration with language filter.");
+        }
+        finally
+        {
+            XRLCore.DataPath = oldData;
+            localPath.SetValue(null, oldLocal);
+            root.SetValue(null, oldRoot);
+            HistoryKit.HistoricSpice._roots = oldRoots;
+            ModManager.ActiveMods.Remove(mod);
+        }
+    }
+
     private static int Main(string[] args)
     {
         string language = args[0];
@@ -724,6 +775,7 @@ internal static partial class QuestPreviewProbe
             StringsLoader.LoadStrings();
             VerifyNativeParameters(chinese, args[1]);
         }
+        VerifyHistoryVocabulary(chinese, args[1], args[4], args[2]);
         VerifyFixedNotices(chinese, args[2]);
         VerifyMissileNotices(chinese, args[1], args[6]);
         bool terminalVerified = VerifyPlaces(harmony, chinese, args[1], args[4]);

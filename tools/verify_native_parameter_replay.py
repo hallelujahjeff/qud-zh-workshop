@@ -12,8 +12,8 @@ from xml.etree import ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from quest_catalog import CLEAN
 from native_template_catalog import STATIC_SUPPORT_CONTEXTS
+from upstream_lookup_catalog import TEMPLATE, replay_expected
 
 
 def stock_tools(game):
@@ -47,9 +47,28 @@ def probe_source(review):
             ModManager.ActiveModules.AddRange(Assembly.GetExecutingAssembly().GetModules());
             var mod = (ModInfo)FormatterServices.GetUninitializedObject(typeof(ModInfo));
             mod.ID = ScopedStringLoadPatch.ModId;
+            mod.Path = Path.GetDirectoryName(args[args.Length - 1]);
+            mod.Files = new XRL.Collections.Rack<ModFile>();
+            string spicePath = Path.Combine(mod.Path, "historyspice.qudzh.json");
+            if (File.Exists(spicePath))
+            {
+                var file = (ModFile)FormatterServices.GetUninitializedObject(typeof(ModFile));
+                file.Mod = mod;
+                file.Name = Path.GetFileName(spicePath);
+                file.OriginalName = spicePath;
+                file.Type = ModFileType.JSON;
+                mod.Files.Add(file);
+                ModManager.ActiveMods.Add(mod);
+            }
             var files = new List<DataFile>();""")
-    return source.replace("files.Add(new DataFile { Path = path });",
-                          "files.Add(new DataFile { Path = path, Mod = i == args.Length - 1 ? mod : null });")
+    source = source.replace("files.Add(new DataFile { Path = path });",
+                            "files.Add(new DataFile { Path = path, Mod = i == args.Length - 1 ? mod : null });")
+    source = source.replace("XRLCore.DataPath = Path.GetDirectoryName(args[constantsIndex]);",
+                            "XRLCore.DataPath = Path.GetDirectoryName(args[constantsIndex]);\n"
+                            "            XRLCore.LocalPath = Path.GetDirectoryName(args[0]);")
+    return source.replace('            case "seeded-text":', '''            case "stock-lookup-text":
+                return Strings._S((string)item["context"], (string)item["id"]);
+            case "seeded-text":''')
 
 
 def run_child(game, exe, cases, statistics, catalog):
@@ -72,14 +91,19 @@ def verify(game, merged, review, out):
     build, _ = stock_tools(game)
     payload = ROOT / "dist/QudZhHarmonyPreview"
     catalog = payload / "Strings.Quests.zh.xml"
-    fields = {(node.get("Context") or "", node.get("ID")) for node in ET.parse(catalog).getroot().iter("string")
-              if node.get("QudL10nScoped") == "true"}
+    fields = {(node.get("Context") or "", node.get("ID")): node.get("Value", node.text or "")
+              for node in ET.parse(catalog).getroot().iter("string") if node.get("QudL10nScoped") == "true"}
     fixtures = [case for path in sorted((review / "render-audit").glob("cases-*.json"))
                 for case in json.loads(path.read_text(encoding="utf-8-sig"))
                 if (case["context"], case["id"]) in fields]
     tested = {(case["context"], case["id"]) for case in fixtures}
-    if not tested or any(context not in STATIC_SUPPORT_CONTEXTS for context, _ in fields - tested):
+    remaining = fields.keys() - tested
+    if not tested or any(context not in STATIC_SUPPORT_CONTEXTS and (TEMPLATE.search(id_) or TEMPLATE.search(fields[context, id_]))
+                         for context, id_ in remaining):
         raise ValueError("The staged native parameters do not all have archived replay examples.")
+    fixtures.extend({"name": f"Stock lookup {index}", "context": context, "id": id_,
+                     "reader": "stock-lookup-text", "arguments": {}, "expected": fields[context, id_]}
+                    for index, (context, id_) in enumerate(sorted(remaining)))
     if len(fixtures) != len({case["name"] for case in fixtures}):
         raise ValueError("Duplicate archived native parameter example.")
 
@@ -108,7 +132,7 @@ def verify(game, merged, review, out):
         writer = csv.writer(report)
         writer.writerow(("Context", "ID", "Case", "Expected", "Actual", "Error"))
         for case in fixtures:
-            expected = CLEAN.sub("", case["expected"])
+            expected = replay_expected(case["context"], case["expected"])
             row = observations.get(case["name"], {})
             actual = row.get("actual")
             error = row.get("error", "No output recorded" if not row else "")
@@ -118,7 +142,7 @@ def verify(game, merged, review, out):
     if result.returncode or failed:
         print(result.stderr, file=sys.stderr)
         raise ValueError(f"{len(failed)} replay failures. First cases: {failed[:8]}")
-    print(f"Verified {len(fixtures)} examples for {len(tested)} staged native parameter templates.")
+    print(f"Verified {len(fixtures)} examples for {len(fields)} staged string keys.")
 
 
 if __name__ == "__main__":

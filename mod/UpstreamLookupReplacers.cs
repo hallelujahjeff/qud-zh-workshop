@@ -1,0 +1,143 @@
+namespace HallelujahJeff.QudZhWorkshopProbe
+{
+    using System;
+    using System.Linq;
+    using XRL.Language;
+    using XRL.World;
+    using XRL.World.Text.Attributes;
+    using XRL.World.Text.Delegates;
+    using CultureInfo = System.Globalization.CultureInfo;
+
+    [HasVariableReplacer(Lang = "zh")]
+    public static class UpstreamLookupReplacers
+    {
+        private static readonly CultureInfo Chinese = CultureInfo.GetCultureInfo("zh-CN");
+
+        [VariableReplacer(new[] { "reviewZhMonthDay" })]
+        public static string MonthDay(VariableContext context)
+            => NativeParameterReplacers.MonthDay(context, Calendar.GetTimeOfYear());
+
+        [VariableReplacer(new[] { "reviewZhLongDate" })]
+        public static string LongDate(VariableContext context) => DateTime.Now.ToString("D", Chinese);
+
+        [VariableReplacer(new[] { "reviewZhLongTime" })]
+        public static string LongTime(VariableContext context) => DateTime.Now.ToString("T", Chinese);
+
+        [VariablePostProcessor(new[] { "reviewZhGameMode" })]
+        public static string GameMode(VariableContext context) => context.Value.ToString() switch
+        {
+            "Classic" => "经典模式", "Roleplay" => "角色扮演模式", "Wander" => "漫游模式",
+            "Daily" => "每日挑战", "Weekly" => "每周挑战", string mode => mode,
+        };
+
+        [VariablePostProcessor(new[] { "reviewZhFabricateVerb" })]
+        public static string Fabricate(VariableContext context) => context.Value.ToString() switch
+        {
+            "fabricate" => "制造", "excavate" or "挖掘" => "挖", string verb => verb,
+        };
+
+        [VariablePostProcessor(new[] { "reviewZhArticle" })]
+        public static string Article(VariableContext context)
+        {
+            string article = context.Value.ToString().Trim();
+            return article.ToLowerInvariant() switch
+            {
+                "" or "a" or "an" or "the" or "该" => "",
+                "some" => "一些",
+                _ => article[article.Length - 1] < 128 && char.IsLetterOrDigit(article[article.Length - 1]) ? article + " " : article,
+            };
+        }
+
+        [VariablePostProcessor(new[] { "reviewZhSiteModifier" })]
+        public static string SiteModifier(VariableContext context)
+        {
+            string text = context.Value.ToString();
+            return text.StartsWith("第 ", StringComparison.Ordinal) && int.TryParse(text.Substring(2), out int ordinal)
+                ? $"第{ordinal}号" : text;
+        }
+
+        [VariablePostProcessor(new[] { "reviewZhDistortionPurpose" })]
+        public static string DistortionPurpose(VariableContext context)
+        {
+            const string Prefix = "alter the phase of ";
+            string purpose = context.Value.ToString();
+            return purpose.StartsWith(Prefix, StringComparison.Ordinal)
+                ? "改变" + NarrativeDisplayPatch.Reference(purpose.Substring(Prefix.Length)) + "的相位" : purpose;
+        }
+
+        [VariablePostProcessor(new[] { "reviewZhChroniclePronoun" })]
+        public static string ChroniclePronoun(VariableContext context)
+        {
+            string raw = context.Value.ToString();
+            string pronoun = raw.ToLowerInvariant() switch
+            {
+                "he" or "him" or "his" => "他", "she" or "her" or "hers" => "她",
+                "it" or "its" => "它", "they" or "them" or "their" or "theirs" => "他们", _ => null,
+            };
+            return pronoun == null ? raw : context.HasParameter("possessive") ? pronoun + "的" : pronoun;
+        }
+
+        [VariablePostProcessor(new[] { "reviewZhChronicleNameSuffix" })]
+        public static string ChronicleNameSuffix(VariableContext context)
+        {
+            string text = context.Value.ToString();
+            if (text.EndsWith(" suitor", StringComparison.OrdinalIgnoreCase))
+                return text.Substring(0, text.Length - " suitor".Length) + "之追求者";
+            return text.EndsWith("ecus", StringComparison.OrdinalIgnoreCase)
+                ? text.Substring(0, text.Length - "ecus".Length) + "埃库斯" : text;
+        }
+
+        [VariablePostProcessor(new[] { "reviewZhChronicleColor" })]
+        public static string ChronicleColor(VariableContext context)
+            => Strings._S("QudNativeReview Chronicle Color", context.Value.ToString());
+
+        [VariablePostProcessor(new[] { "reviewZhChronicleWord" })]
+        public static string ChronicleWord(VariableContext context)
+        {
+            string word = context.Value.ToString();
+            if (Strings.TryGetString("QudL10n.RightPanelLog.ChronicleWord", word, out string reviewed))
+                return reviewed;
+            return word switch
+            {
+                "sword" => "剑", "axe" => "斧", "hammer" => "锤", "dagger" => "匕首", "rifle" => "步枪",
+                "pistol" => "手枪", "mace" => "钉锤", "iron gauntlet" => "铁护手", "skull" => "头骨",
+                "pummel" => "剑柄首", "helmet" => "头盔", "breastplate" => "胸甲", "gauntlet" => "护手",
+                "boot" => "靴子", "shield" => "盾牌", "treatise" => "论著", "chronology" => "编年史",
+                "philosophy" => "哲学论述", "hypothesis" => "假说", "account" => "纪述",
+                "feast" => "盛宴", "meal" => "餐食", "artifact" => "古物", "bracelet" => "手镯",
+                "horoscope reading" => "星象解读", "star-tool" => "观星仪", "allegory" => "寓言",
+                "wintry truth" => "寒冬真理", "coin" => "硬币",
+                "one-sided die" => "一面骰", "two-sided die" => "两面骰", "three-sided die" => "三面骰",
+                "four-sided die" => "四面骰", "five-sided die" => "五面骰", "six-sided die" => "六面骰",
+                "seven-sided die" => "七面骰", "eight-sided die" => "八面骰", "nine-sided die" => "九面骰",
+                "ten-sided die" => "十面骰", "twelve-sided die" => "十二面骰", "twenty-sided die" => "二十面骰",
+                "apprentice" => "学徒", "student" => "学生", "underscribe" => "助理书记", "undercook" => "帮厨",
+                "novice" => "新手", "recluse" => "隐士", "recruit" => "新兵", "slave" => "奴隶",
+                "mark" => "入局者", "meanderer" => "漫游客", "tramp" => "流浪者",
+                "suitor" or "Suitor" => "之追求者", _ => word,
+            };
+        }
+
+        [VariablePostProcessor(new[] { "reviewZhPlacePhrase" })]
+        public static string PlacePhrase(VariableContext context)
+        {
+            const string Outskirts = "the outskirts of ";
+            string text = context.Value.ToString();
+            if (text.StartsWith(Outskirts, StringComparison.OrdinalIgnoreCase))
+                return NarrativeDisplayPatch.Reference(text.Substring(Outskirts.Length)) + "郊外";
+            string name = NativeParameterReplacers.Reference(context);
+            return name is "unknown" or "Unknown" ? "未知之地" : name;
+        }
+
+        [VariablePostProcessor(new[] { "reviewZhSaveLabel" })]
+        public static string SaveLabel(VariableContext context)
+            => string.Join("与", context.Value.ToString().Split('与').Select(label => label switch
+            {
+                "被震慑" => "震慑", "poison" => "中毒", "disease" => "疾病", _ => label,
+            }));
+
+        [VariablePostProcessor(new[] { "reviewZhLiquidIngredient" })]
+        public static string LiquidIngredient(VariableContext context)
+            => context.Value.ToString().Replace("特拉姆 ", "特拉姆");
+    }
+}
