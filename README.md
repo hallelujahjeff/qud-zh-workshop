@@ -30,6 +30,10 @@ python tests/verify_quest_preview.py --game "<游戏工作区>"
 
 把 `dist/QudZhHarmonyPreview` 放入使用原版 DLL 的隔离环境并启用。用乔帕的新档接下水藤任务，检查标题、步骤名和说明。该预览复用原版显示入口。接取及完成弹窗仍由 DLL 路线单独验收。
 
+## DLL 替换线
+
+Windows 2.0.212.32 私有预发布包通过 GitHub Releases 分发。[安装、依赖和回滚](docs/dll-preview.md)
+
 ## 仓库内容
 
 - [Harmony 与 DLL 双路线](docs/harmony-migration.md)
