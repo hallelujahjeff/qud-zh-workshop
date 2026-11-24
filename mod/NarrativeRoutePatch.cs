@@ -10,8 +10,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using HarmonyLib;
     using XRL;
     using XRL.Language;
+    using XRL.UI;
     using XRL.World;
     using XRL.World.Capabilities;
+    using XRL.World.Parts;
     using XRL.World.Text;
 
     [HarmonyPatch]
@@ -26,7 +28,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static bool IsDestination(CodeInstruction code) => (code.opcode == OpCodes.Call || code.opcode == OpCodes.Callvirt)
             && code.operand is MethodInfo method && method.Module == typeof(GameObject).Module
-            && Destinations.Contains(method.MetadataToken) && (method.Name == "DidX" || method.Name == "DidXToY");
+            && Destinations.Contains(method.MetadataToken)
+            && (method.Name == "DidX" || method.Name == "DidXToY" || method.Name == "XDidY" || method.Name == "XDidYToZ");
 
         private static string Encode(string loc) => QuestText.IsChinese ? Marker + loc : null;
         private static string EncodeCount(string loc, int amount) => QuestText.IsChinese
@@ -182,6 +185,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 + (match.Groups[2].Value.Equals("your", StringComparison.OrdinalIgnoreCase) ? "你的" : "自己的"));
         }
 
+        internal static string Tail(string raw, string prefix)
+            => raw != null && raw.StartsWith(prefix, StringComparison.Ordinal) && raw.Length > prefix.Length
+                ? raw.Substring(prefix.Length) : null;
+
         internal static string Direction(string source, bool moving)
         {
             if (string.IsNullOrEmpty(source))
@@ -205,6 +212,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string key = site;
             string amount = "";
             string head = "";
+            string detail = "";
             if (site == "LOC-002996")
             {
                 if (verb == "slough")
@@ -242,6 +250,38 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 if (single)
                     key += ":single";
             }
+            else if (site == "LOC-001172")
+            {
+                const string verbJoin = " pass through ";
+                string fragment = Tail(extra, ", but ");
+                int end = fragment?.IndexOf(verbJoin, StringComparison.Ordinal) ?? -1;
+                int start = fragment?.IndexOf(' ') ?? -1;
+                if (start < 0 || start >= end)
+                    return;
+                detail = BodyPartName(fragment.Substring(start + 1, end - start - 1));
+            }
+            else if (site == "LOC-002884")
+                detail = Reference(Tail(extra, "with "));
+            else if (site == "LOC-003304")
+                detail = BodyPartName(extra);
+            else if (site == "LOC-004280")
+                key += ":" + verb;
+            else if (site == "LOC-004560" || site == "LOC-004568" || site == "LOC-004576" || site == "LOC-004584")
+            {
+                if (verb != "press" || preposition != "the power button on")
+                    return;
+                if (!string.IsNullOrEmpty(extra))
+                {
+                    key += ":extra";
+                    detail = extra.Trim();
+                }
+            }
+            else if (site == "LOC-004926")
+                key += verb == "set" ? ":1" : verb == "lay" ? ":2" : ":unknown";
+            else if (site == "LOC-005556")
+                key += verb switch { "dive" => ":Dive", "rocket jump" or "火箭跳跃" => ":RocketJump", "leap" => ":Leap", _ => ":unknown" };
+            else if (site == "LOC-005900")
+                key += verb == "refract" ? ":1" : verb == "reflect" ? ":2" : ":unknown";
             else if (site == "LOC-005562")
             {
                 const string end = ", moving";
@@ -259,7 +299,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 amount = damage.ToString(CultureInfo.CurrentCulture);
             }
 
-            if (!Strings.TryGetString(Scope, Scope + ":" + key, out string template) || string.IsNullOrEmpty(template))
+            if (!Strings.TryGetString(Scope, Scope + ":" + key, out string template) || string.IsNullOrEmpty(template)
+                || (template.Contains("=detail=") && string.IsNullOrEmpty(detail)))
                 return;
             // The stock builder already selected the name form and attached its color.
             string subject = actorEnd < 0 ? "你" : Reference(message.ToString(0, actorEnd));
@@ -271,7 +312,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 .SetArgument("target", name, Silent: true).SetArgument("direction", direction ?? "", Silent: true)
                 .SetArgument("recipe", extra ?? "", Silent: true).SetArgument("amount", amount, Silent: true)
                 .SetArgument("count", payload, Silent: true).SetArgument("shieldName", Reference(payload), Silent: true)
-                .SetArgument("products", payload, Silent: true).SetArgument("head", head, Silent: true).ToString();
+                .SetArgument("products", payload, Silent: true).SetArgument("head", head, Silent: true)
+                .SetArgument("detail", detail ?? "", Silent: true).ToString();
             message.Clear().Append(localized);
         }
 
@@ -279,18 +321,25 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             => !string.IsNullOrEmpty(name) && Strings.TryGetString(Scope, Scope + ":Head:" + name.ToLowerInvariant(), out string value)
                 ? value : null;
 
+        private static string BodyPartName(string name)
+        {
+            if (string.IsNullOrEmpty(name))
+                return null;
+            string bare = ConsoleLib.Console.Markup.Strip(name);
+            string translated = HeadName(bare);
+            int space = bare.IndexOf(' ');
+            if (translated == null && space > 0 && HeadPositions.TryGetValue(bare.Substring(0, space), out string position)
+                && HeadName(bare.Substring(space + 1)) is string partName)
+                translated = position + partName;
+            return translated == null ? null : name.Replace(bare, translated);
+        }
+
         private static string Head(GameObject target, string extra, out bool single)
         {
             single = extra != null && extra.StartsWith("on the ", StringComparison.Ordinal);
             if (single)
             {
-                string name = extra.Substring("on the ".Length);
-                string translated = HeadName(name);
-                int space = name.IndexOf(' ');
-                if (translated == null && space > 0 && HeadPositions.TryGetValue(name.Substring(0, space), out string position)
-                    && HeadName(name.Substring(space + 1)) is string partName)
-                    return position + partName;
-                return translated;
+                return BodyPartName(extra.Substring("on the ".Length));
             }
             if (extra == null || !extra.StartsWith("on one of ", StringComparison.Ordinal) || target.Body == null)
                 return null;
@@ -374,10 +423,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static string Text(string key) => Strings.TryGetString(Scope, Scope + ":" + key, out string value) ? value : null;
 
-        private static string Tail(string raw, string prefix)
-            => raw != null && raw.StartsWith(prefix, StringComparison.Ordinal) && raw.Length > prefix.Length
-                ? raw.Substring(prefix.Length) : null;
-
         private static string Loss(string extra)
         {
             if (string.IsNullOrEmpty(extra))
@@ -394,10 +439,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static string Restraint(string extra)
         {
-            if (Tail(extra, "stuck in ") is string obstacle)
+            if (NarrativeDisplayPatch.Tail(extra, "stuck in ") is string obstacle)
                 return Text("State:stuck in")?.StartReplace()
                     .SetArgument("target", NarrativeDisplayPatch.Reference(obstacle), Silent: true).ToString();
-            if (Tail(extra, "grabbed by ") is string holder)
+            if (NarrativeDisplayPatch.Tail(extra, "grabbed by ") is string holder)
                 return Text("State:grabbed by")?.StartReplace()
                     .SetArgument("target", NarrativeDisplayPatch.Reference(holder), Silent: true).ToString();
             return Text("State:" + extra) ?? NarrativeDisplayPatch.Reference(extra);
@@ -414,6 +459,55 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string detail2 = "";
             switch (site)
             {
+                case "LOC-000814":
+                    if (actorEnd < 0)
+                        key += ":player";
+                    break;
+                case "LOC-003310":
+                    if (!string.IsNullOrEmpty(direction))
+                        key += ":located";
+                    break;
+                case "LOC-004125":
+                    int with = extra?.IndexOf(" with ", StringComparison.Ordinal) ?? -1;
+                    detail = with < 0 ? null : NarrativeDisplayPatch.Reference(extra.Substring(with + 6));
+                    break;
+                case "LOC-004458":
+                    detail = NarrativeDisplayPatch.Tail(extra, "the mutation ");
+                    break;
+                case "LOC-004916":
+                    detail = NarrativeDisplayPatch.Tail(extra, "the skill ");
+                    break;
+                case "LOC-004477":
+                    string spoken = NarrativeDisplayPatch.Reference(extra);
+                    int space = spoken.IndexOf(' ');
+                    int about = spoken.IndexOf(" about ", StringComparison.Ordinal);
+                    if (space < 0 || about <= space + 1)
+                        return;
+                    string style = Text(site + ":Style." + spoken.Substring(0, space));
+                    string kind = Text(site + ":Kind." + spoken.Substring(space + 1, about - space - 1));
+                    if (style == null || kind == null)
+                        return;
+                    string topic = spoken.Substring(about + 7);
+                    detail = kind.StartReplace().SetArgument("style", style, Silent: true).ToString();
+                    detail2 = Text(site + ":Topic." + topic) ?? NarrativeDisplayPatch.Reference(topic);
+                    break;
+                case "LOC-005313":
+                case "LOC-005974":
+                    string effect = site == "LOC-005313" ? " bludgeoning" : " charge!";
+                    string possessive = NarrativeDisplayPatch.Tail(extra, site == "LOC-005313" ? "from the force of " : "shoved by ");
+                    if (possessive == null || !possessive.EndsWith(effect, StringComparison.Ordinal))
+                        return;
+                    string name = possessive.Substring(0, possessive.Length - effect.Length);
+                    detail = name is "your" or "Your" ? "你" : NarrativeDisplayPatch.Reference(name.TrimEnd('\'').EndsWith("'s", StringComparison.Ordinal)
+                        ? name.Substring(0, name.Length - 2) : name.TrimEnd('\''));
+                    break;
+                case "LOC-005862":
+                case "LOC-005867":
+                    string breath = NarrativeDisplayPatch.Tail(extra, "a cone of ");
+                    string variant = breath == null ? null : Text(site + ":" + breath);
+                    if (variant != null)
+                        key += ":" + breath;
+                    break;
                 case "LOC-000916":
                 case "LOC-002499":
                 case "LOC-003500":
@@ -452,14 +546,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     break;
                 case "LOC-002094":
                 case "LOC-002100":
-                    detail = Tail(extra, site == "LOC-002094" ? "free from " : "held in place by ");
+                    detail = NarrativeDisplayPatch.Tail(extra, site == "LOC-002094" ? "free from " : "held in place by ");
                     if (detail == "being latched onto")
                         detail = Text("Constraint");
                     else
                         detail = NarrativeDisplayPatch.Reference(detail);
                     break;
                 case "LOC-002993":
-                    detail = Tail(extra, "reacting with the ");
+                    detail = NarrativeDisplayPatch.Tail(extra, "reacting with the ");
                     break;
                 case "LOC-001125":
                     detail = extra;
@@ -473,7 +567,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     detail2 = payload.Substring(0, separator);
                     break;
                 case "LOC-006148":
-                    detail = Tail(extra, "a puddle of ");
+                    detail = NarrativeDisplayPatch.Tail(extra, "a puddle of ");
                     break;
                 case "LOC-005997":
                     detail = NarrativeDisplayPatch.Reference(extra);
@@ -501,6 +595,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (actorEnd >= 0 && (actorEnd < frame.Length || actorEnd > message.Length))
                 return;
             string actor = actorEnd < 0 ? "你" : NarrativeDisplayPatch.Reference(message.ToString(frame.Length, actorEnd - frame.Length));
+            if (site == "LOC-000814")
+                actor = actor.Replace("'s ", "的");
             string localized = template.StartReplace().SetArgument("actor", actor, Silent: true)
                 .SetArgument("detail", detail ?? "", Silent: true).SetArgument("detail2", detail2, Silent: true)
                 .SetArgument("direction", direction ?? "", Silent: true).ToString();
@@ -546,6 +642,56 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             }
             InsertAt(0, new CodeInstruction(OpCodes.Ldarga_S, (byte)expectation),
                 CodeInstruction.Call(typeof(NarrativeRoutePatch), nameof(NarrativeRoutePatch.Decode)), new CodeInstruction(OpCodes.Stloc, route));
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class NarrativePeripheralPatch
+    {
+        private static readonly MethodInfo Falls = AccessTools.Method(typeof(FallsApart), nameof(FallsApart.TurnTick));
+        private static readonly MethodInfo Travel = AccessTools.Method(typeof(Physics), nameof(Physics.ProcessTargetedMove));
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] { Falls, Travel };
+
+        private static string FallsApartMessage(string original, FallsApart part)
+        {
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(original)
+                || !Strings.TryGetString("QudNativeReview FallsApart Message", original, out string template)
+                || string.IsNullOrEmpty(template))
+                return original;
+            return GameText.VariableReplace(template, part.ParentObject);
+        }
+
+        private static string NoTeleport(string original)
+            => QuestText.IsChinese && !string.IsNullOrEmpty(original)
+                && Strings.TryGetString("QudL10n.RightPanelLog.NoTeleport", original, out string value) && !string.IsNullOrEmpty(value)
+                ? value : original;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            if (original == Falls)
+            {
+                var message = AccessTools.Field(typeof(FallsApart), nameof(FallsApart.Message));
+                int[] sites = Enumerable.Range(0, code.Count - 3).Where(i => code[i].LoadsField(message)
+                    && code[i + 1].opcode == OpCodes.Ldnull && code[i + 2].opcode == OpCodes.Ldnull
+                    && code[i + 3].operand is MethodInfo method && method.DeclaringType == typeof(GameObject)
+                    && method.Name == nameof(GameObject.Die)).ToArray();
+                if (sites.Length == 1)
+                    code.InsertRange(sites[0] + 1, new[] { new CodeInstruction(OpCodes.Ldarg_0),
+                        CodeInstruction.Call(typeof(NarrativePeripheralPatch), nameof(FallsApartMessage)) });
+            }
+            else
+            {
+                int[] sites = Enumerable.Range(2, code.Count - 2).Where(i => code[i - 2].LoadsConstant("NoTeleport")
+                    && code[i].operand is MethodInfo method && method.DeclaringType == typeof(GameObject)
+                    && method.Name == nameof(GameObject.GetPropertyOrTag)
+                    && code.Skip(i + 1).Take(8).Any(instruction => instruction.operand is MethodInfo consumer
+                        && consumer.DeclaringType == typeof(Popup) && consumer.Name == nameof(Popup.Show))).ToArray();
+                if (sites.Length == 1)
+                    code.Insert(sites[0] + 1, CodeInstruction.Call(typeof(NarrativePeripheralPatch), nameof(NoTeleport)));
+            }
             return code;
         }
     }

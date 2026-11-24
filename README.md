@@ -56,6 +56,8 @@ python tests/verify_quest_preview.py --game "<游戏工作区>"
 
 角色与设备叙述批次迁移了 114 个 `DidX` 调用点。新档联测可检查中毒与解毒、架势切换、受困、传送、弹丸发射和派系晋升。中英文离线输出在 `local/harmony-didx-zh.csv` 和 `local/harmony-didx-en.csv`。
 
+显式角色和目标叙述批次另迁移了 77 个 `XDidY` 和 `XDidYToZ` 调用点，也补了散架与传送受阻提示。最终联测可检查替同伴灭火、俯冲或火箭跃击、布设定时雷、喷吐或观察吐息，以及试图传送进入真空区域。
+
 ## DLL 替换线
 
 Windows 2.0.212.32 私有预发布包通过 GitHub Releases 分发。[安装、依赖和回滚](docs/dll-preview.md)

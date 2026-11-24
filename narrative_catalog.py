@@ -12,20 +12,32 @@ SCOPE = "HallelujahJeff.QudZh.Narrative"
 STRATEGY = "localized_narrative_at_existing_visibility_boundary"
 DESTINATION = "XRL.World.IComponent`1::DidXToY"
 ACTOR_DESTINATION = "XRL.World.IComponent`1::DidX"
+EXPLICIT_ACTOR = {"XRL.World.IComponent`1::XDidY", "XRL.World.Capabilities.Messaging::XDidY"}
+EXPLICIT_TARGET = {"XRL.World.IComponent`1::XDidYToZ", "XRL.World.Capabilities.Messaging::XDidYToZ"}
+TARGET_DESTINATIONS = {DESTINATION, *EXPLICIT_TARGET}
+ACTOR_DESTINATIONS = {ACTOR_DESTINATION, *EXPLICIT_ACTOR}
+BREATH_TYPES = {
+    "fire": "FireBreather", "ice": "IceBreather", "confusion gas": "ConfusionBreather",
+    "acid gas": "CorrosiveBreather", "normality gas": "NormalityBreather", "poison gas": "PoisonBreather",
+    "shame gas": "ShameBreather", "sleep gas": "SleepBreather", "stun gas": "StunBreather",
+}
 HEAD_NAMES = {
     "Head": "头部", "Blossom": "花朵", "Cap": "菌盖", "Centerpiece": "主饰件",
     "Central Lobe": "中央叶瓣", "Central Mass": "中央体块", "Central Node": "中央节点",
     "Control Unit": "控制单元", "Ear": "耳部", "Easel": "画架", "Head Section": "头部节段",
     "Header": "顶梁", "Neck": "颈部", "Nuclear Protrusion": "核质突起", "Pillow": "枕头",
     "Skull": "颅骨", "Top Rail": "上轨", "Top": "顶部", "Dome": "穹顶",
+    "Grasp": "手中", "Hand": "手", "Hands": "双手", "Left Hand": "左手", "Right Hand": "右手",
+    "Arm": "手臂", "Fist": "拳头", "Fists": "双拳",
+    "Claw": "爪", "Claws": "双爪", "Wing": "翅膀", "Tentacle": "触手", "Pseudopod": "伪足",
 }
 SUBJECT = {
     "actor", "actorName", "actorName|reviewZhReference", "actor.exactLegacyMessageSubject:reviewZh",
     "actor.reviewZhMessageSubject|reviewZhReference", "subject",
-    "subject.exactLegacyMessageSubject:reviewZh|reviewZhWithoutMark", "device", "speaker", "engulfer", "machine",
+    "subject.exactLegacyMessageSubject:reviewZh|reviewZhWithoutMark", "device", "speaker", "engulfer", "machine", "field",
 }
 OBJECT = {"object", "target", "targetName", "water", "projectile", "student", "source", "turretName",
-          "projectileName", "obstacleName", "input"}
+          "projectileName", "obstacleName", "input", "deviceName", "mineName", "enclosureName"}
 
 
 def normalize(value, actor_only=False):
@@ -35,16 +47,19 @@ def normalize(value, actor_only=False):
         if argument in SUBJECT or base == "actor.exactLegacyMessageSubject:reviewZh":
             return "=actor="
         if actor_only and (base in {"source", "constraint", "liquidName", "webName", "targets", "loss", "state", "rank",
-                                   "rewards", "projectile"} or argument == "projectiles.andList"):
+                                    "rewards", "projectile", "object", "mutation", "skill", "tool", "act"}
+                           or argument == "projectiles.andList"):
             return "=detail="
-        if actor_only and base in {"faction", "count"}:
+        if actor_only and base in {"faction", "count", "topic"}:
             return "=detail2="
-        if base in OBJECT:
+        if base in OBJECT or base == "object.name":
             return "=target="
         if base in {"location", "place", "direction"}:
             return "=direction="
-        if base in {"recipe", "amount", "count", "shieldName"}:
+        if base in {"recipe", "amount", "count", "shieldName", "style"}:
             return f"={base}="
+        if base in {"liquid", "handsName", "bodyPart", "extra"}:
+            return "=detail="
         if argument == "products.andList":
             return "=products="
         if argument in {"headParts.reviewZhPartTypeList", "headParts.reviewZhSinglePart"}:
@@ -81,6 +96,12 @@ def generate(release, audit, catalog, native_review=None):
         if len(sources) != 1:
             raise ValueError(f"Ambiguous native narrative source for {loc}: {sources}")
         register(loc, suffix, context, sources[0], actor_only)
+
+    def design_variants(loc, row, actor_only=False):
+        variants = row["design"]["variants"]
+        for variant in variants:
+            suffix = "" if len(variants) == 1 else ":" + variant["id"].split(" ")[-1]
+            add(loc, suffix, variant["zh"], actor_only)
 
     def actor_resource(row, installed, loc):
         keys = installed.get("verified_round2_keys") or installed["installed_keys_in_method"]
@@ -136,9 +157,57 @@ def generate(release, audit, catalog, native_review=None):
         elif loc == "LOC-005984":
             value = texts[keys[0][0], keys[0][1]].replace(" 在 =direction= ", "=direction=")
             add(loc, "", value, True)
+        elif loc == "LOC-000814":
+            raw(keys[0][0], "Player", ":player")
+            raw(keys[0][0], "Device")
+        elif loc == "LOC-003310":
+            raw(keys[0][0], "Single")
+            raw(keys[0][0], "SingleLocated", ":located")
+        elif loc == "LOC-004477":
+            for context, source in keys:
+                raw(context, source, "" if source == "Statement" else ":" + source)
+        elif loc == "LOC-005313":
+            context, source = keys[0]
+            add(loc, "", texts[context, source].replace("=target=", "=actor="), True)
+        elif loc in {"LOC-005361", "LOC-005365"}:
+            native_actor("LOC-005361", "=actorName==areVerb= destroyed!")
+        elif loc in {"LOC-005862", "LOC-005867"}:
+            for breath, name in BREATH_TYPES.items():
+                context = "QudL10n.RightPanelLog.ObservedBreath"
+                if loc == "LOC-005867":
+                    raw(context, name, ":" + breath)
+                else:
+                    term = texts[context, name].split("呈扇形喷出", 1)[1].removesuffix("！")
+                    variant = row["design"]["variants"][0]["zh"].replace("=breath=", term)
+                    add(loc, ":" + breath, variant, True)
+            raw("QudL10n.RightPanelLog.ObservedBreath", "BreatherBase")
+        elif loc == "LOC-005938":
+            native_actor("LOC-005938", "=actor.exactLegacyMessageSubject=")
         else:
             context, source = keys[0]
             raw(context, source)
+
+    def explicit_target_resource(row, installed, loc):
+        keys = installed.get("verified_round2_keys") or installed["installed_keys_in_method"]
+        if loc == "LOC-003165":
+            native_loc(loc, "LOC-003160", "=actorName==verb= to stand")
+        elif loc == "LOC-005323":
+            native_loc(loc, loc, "=actorName==tryVerb=")
+        elif loc in {"LOC-004560", "LOC-004568", "LOC-004576", "LOC-004584"}:
+            context = "LOC-004560" if loc in {"LOC-004560", "LOC-004576"} else "LOC-004568"
+            native_loc(loc, context, "=actorName==actionVerb= the power button on =deviceName=.")
+            native_loc(loc, context, "=actorName==actionVerb= the power button on =deviceName==extraSpacing==extra=", ":extra")
+        elif loc == "LOC-004280":
+            for context, source in keys:
+                add(loc, ":" + source, texts[context, source].replace("=source=", "=actor="))
+        elif loc == "LOC-005556":
+            for context, source in keys:
+                register(loc, ":" + source, context, source)
+        elif keys:
+            context, source = keys[0]
+            register(loc, "", context, source)
+        else:
+            design_variants(loc, row)
 
     native_overrides = {
         "LOC-002215": ("LOC-002215", "=actorName==verb= down on"),
@@ -157,23 +226,32 @@ def generate(release, audit, catalog, native_review=None):
     rules = []
     target_count = 0
     actor_count = 0
+    explicit_count = 0
     with audit.open(encoding="utf-8-sig") as stream:
         for line in stream:
             row = json.loads(line)
-            if row["destination"] not in {DESTINATION, ACTOR_DESTINATION} or row["id"] not in by_site:
+            destination = row["destination"]
+            if destination not in TARGET_DESTINATIONS | ACTOR_DESTINATIONS or row["id"] not in by_site:
                 continue
             installed = by_site[row["id"]]
             loc = installed["loc"]
-            actor_only = row["destination"] == ACTOR_DESTINATION
+            actor_only = destination in ACTOR_DESTINATIONS
             options = row["source_contract"]["specified_arguments"]
             if any(arg["parameter"] == "ExpectMessage" and arg["expression"] != "null" for arg in options):
                 raise ValueError(f"Narrative call already uses its expectation argument: {loc}")
             rules.append((row["token"], row["destination_token"], row["il_offset"], row["caller"].removeprefix("."), loc))
-            if actor_only:
+            if destination in EXPLICIT_ACTOR | EXPLICIT_TARGET:
+                explicit_count += 1
+            elif actor_only:
                 actor_count += 1
+            else:
+                target_count += 1
+            if actor_only:
                 actor_resource(row, installed, loc)
                 continue
-            target_count += 1
+            if destination in EXPLICIT_TARGET:
+                explicit_target_resource(row, installed, loc)
+                continue
             if loc in native_overrides:
                 native_loc(loc, *native_overrides[loc])
                 if loc == "LOC-005320":
@@ -190,8 +268,8 @@ def generate(release, audit, catalog, native_review=None):
                 elif loc == "LOC-003452":
                     register(loc, ":strip", context, "Strip")
                     register(loc, ":spin", context, "Spin")
-    if target_count != 53 or actor_count != 114:
-        raise ValueError("Narrative rules do not match the 53 DidXToY and 114 DidX audited sites.")
+    if (target_count, actor_count, explicit_count) != (53, 114, 77):
+        raise ValueError("Narrative rules do not match the audited action messages.")
     for loss in ("bleeding", "leaking", "oozing", "fluxing"):
         register("Loss", ":" + loss, "QudL10n Circulatory Loss Term", loss)
     for state in ("grabbed", "stuck"):
@@ -199,6 +277,9 @@ def generate(release, audit, catalog, native_review=None):
     add("State", ":stuck in", "困在=target=里")
     add("State", ":grabbed by", "被=target=抓住")
     register("Constraint", "", "QudL10n.RightPanelLog.LatchedOnto", "being latched onto")
+    for (context, source), value in texts.items():
+        if context in {"QudL10n.RightPanelLog.NoTeleport", "QudNativeReview FallsApart Message"}:
+            ET.SubElement(overlay, "string", Context=context, ID=source, Value=value)
     reward_context = "RandomAltarBaetyl Reward List"
     if native_review:
         native_file = native_review / "Strings.NativeTemplateReview.zh.xml"
@@ -206,11 +287,16 @@ def generate(release, audit, catalog, native_review=None):
         installed = json.loads((native_review / "render-audit/last-installed-audit.json").read_text(encoding="utf-8-sig"))
         if hashlib.sha256(content).hexdigest() != installed["inputs"][native_file.name]:
             raise ValueError("Baetyl reward terms do not match the verified native catalog.")
-        reward_terms = [node for node in ET.fromstring(content).iter("string") if node.get("Context") == reward_context]
+        reviewed = list(ET.fromstring(content).iter("string"))
+        reward_terms = [node for node in reviewed if node.get("Context") == reward_context]
         if len(reward_terms) != 7:
             raise ValueError("Expected seven native Baetyl reward term templates.")
         for node in reward_terms:
             ET.SubElement(overlay, "string", Context=reward_context, ID=node.get("ID"), Value=node.get("Value") or node.text)
+        for node in reviewed:
+            if node.get("Context") == "QudNativeReview FallsApart Message":
+                ET.SubElement(overlay, "string", Context=node.get("Context"), ID=node.get("ID"),
+                              Value=node.get("Value") or node.text)
     list_value = texts["QudL10n.RightPanelLog.LOC-001125", "List"]
     ET.SubElement(overlay, "string", Context=reward_context, ID="=list.andList=", Value=list_value)
 
@@ -228,4 +314,4 @@ def generate(release, audit, catalog, native_review=None):
 }}
 """
     return (generated.encode("utf-8"), ET.tostring(overlay, encoding="utf-8", xml_declaration=True),
-            target_count, actor_count)
+            target_count, actor_count, explicit_count)

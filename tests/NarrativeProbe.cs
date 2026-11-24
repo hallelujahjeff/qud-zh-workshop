@@ -21,6 +21,19 @@ internal static partial class QuestPreviewProbe
     private static string narrativeDirection;
     private static List<(GameObject Source, string Text, char Color, bool Dialog, bool Popup,
         GameObject Good, GameObject Bad, string Expectation)> narrativeOutput;
+    private static List<(GameObject Object, string Message, string Verb)> narrativeDeaths;
+
+    [HarmonyPatch(typeof(GameObject), nameof(GameObject.Die))]
+    private static class NarrativeDeathProbe
+    {
+        private static bool Prefix(GameObject __instance, string Message, string DeathVerb)
+        {
+            if (narrativeDeaths == null)
+                return true;
+            narrativeDeaths.Add((__instance, Message, DeathVerb));
+            return false;
+        }
+    }
 
     [HarmonyPatch]
     private static class NarrativeNameProbe
@@ -93,7 +106,7 @@ internal static partial class QuestPreviewProbe
         var consumer = AccessTools.Method(typeof(Messaging), "XDidYToZ");
         var rules = ((int Caller, int Destination, int Offset, string Name, string Loc)[])AccessTools.Field(rulesType, "Rules").GetValue(null);
         var destinations = rules.Select(row => row.Destination).ToHashSet();
-        var actorDestinations = destinations.Where(token => typeof(GameObject).Module.ResolveMethod(token).Name == "DidX").ToHashSet();
+        var actorDestinations = destinations.Where(token => typeof(GameObject).Module.ResolveMethod(token).Name is "DidX" or "XDidY").ToHashSet();
         var actorRules = rules.Where(row => actorDestinations.Contains(row.Destination)).ToArray();
         var byCaller = rules.Select(row => row.Caller).Distinct().ToDictionary(token => token,
             token => PatchProcessor.GetCurrentInstructions(typeof(GameObject).Module.ResolveMethod(token)));
@@ -183,9 +196,18 @@ internal static partial class QuestPreviewProbe
                     "LOC-003120" => "vibrate",
                     "LOC-003452" => "tumble",
                     "LOC-003467" => "repair",
+                    "LOC-004280" => "reflect",
+                    "LOC-004560" or "LOC-004568" or "LOC-004576" or "LOC-004584" => "press",
+                    "LOC-004926" => "set",
+                    "LOC-005556" => "dive",
+                    "LOC-005900" => "refract",
                     _ => "act",
                 };
-                string prep = row.Loc == "LOC-005922" ? "27 damage from" : row.Loc == "LOC-005562" ? "to the south, moving" : null;
+                string prep = row.Loc switch
+                {
+                    "LOC-005922" => "27 damage from", "LOC-005562" => "to the south, moving",
+                    "LOC-004560" or "LOC-004568" or "LOC-004576" or "LOC-004584" => "the power button on", _ => null,
+                };
                 var subject = row.Loc == "LOC-003120" ? player : witness;
                 var targetOverride = row.Loc == "LOC-003120" ? player : null;
                 object payload = row.Loc switch
@@ -195,17 +217,32 @@ internal static partial class QuestPreviewProbe
                     "LOC-003452" => "{{Y|玻璃}}、{{G|碎片}}",
                     _ => null,
                 };
-                string extra = row.Loc == "LOC-005320" ? "on the head" : "{{Y|藻类炖菜}}";
+                string extra = row.Loc switch
+                {
+                    "LOC-001172" => ", but your left hand pass through them",
+                    "LOC-002884" => "with {{B|克隆液}}",
+                    "LOC-003304" => "left hand",
+                    "LOC-004560" or "LOC-004568" or "LOC-004576" or "LOC-004584" => null,
+                    "LOC-005320" => "on the head", _ => "{{Y|藻类炖菜}}",
+                };
                 var original = Render(Args(subject, verb, prep, extra, visible: true, objectOverride: targetOverride, popup: true));
                 var output = Render(Args(subject, verb, prep, extra, row.Loc, visible: true,
                     objectOverride: targetOverride, popup: true, payload: payload));
-                string key = row.Loc == "LOC-005320" ? row.Loc + ":single" : row.Loc;
+                string key = row.Loc + (row.Loc switch
+                {
+                    "LOC-005320" => ":single", "LOC-004280" => ":reflect", "LOC-005556" => ":Dive",
+                    "LOC-004926" or "LOC-005900" => ":1", _ => "",
+                });
+                string detail = row.Loc switch
+                {
+                    "LOC-001172" or "LOC-003304" => "左手", "LOC-002884" => "{{B|克隆液}}", _ => "",
+                };
                 string expected = rows[key].Replace("=actor=", subject == player ? "你" : "{{G|旅人}}")
                     .Replace("=target=", subject == targetOverride ? "自己" : "{{r|裂角}}")
                     .Replace("=direction=", row.Loc == "LOC-005562" ? "向南" : "")
                     .Replace("=amount=", "27").Replace("=recipe=", "{{Y|藻类炖菜}}")
                     .Replace("=count=", "3").Replace("=shieldName=", "自己的{{G|盾牌}}")
-                    .Replace("=products=", "{{Y|玻璃}}、{{G|碎片}}").Replace("=head=", "头部");
+                    .Replace("=products=", "{{Y|玻璃}}、{{G|碎片}}").Replace("=head=", "头部").Replace("=detail=", detail);
                 Check(output.Text == (chinese ? expected : original.Text) && output.Source == original.Source
                     && output.Color == 'm' && output.Popup && !output.Dialog && output.Good == subject
                     && output.Bad == target && output.Expectation == null,
@@ -267,11 +304,18 @@ internal static partial class QuestPreviewProbe
             Check(unsupported.Text == Render(Args(witness, "custom spawn", visible: true)).Text, "A custom spawn verb lost its fallback.");
             var unknown = Render(Args(player, "test", site: "LOC-unknown"));
             Check(unknown.Text == "You test a {{r|裂角}}.", "Missing key did not return the original builder.");
+            var away = Render(Args(player, "rocket jump", "at", site: "LOC-005556"));
+            var set = Render(Args(player, "lay", site: "LOC-004926"));
+            var reflect = Render(Args(player, "reflect", site: "LOC-005900"));
+            if (chinese)
+                Check(away.Text == "你借助火箭助推跃向{{r|裂角}}！" && set.Text == "你布下了{{r|裂角}}。"
+                    && reflect.Text == "你反射了{{r|裂角}}！", "A dynamic explicit target did not select its stock verb.");
 
             foreach (var row in actorRules)
                 VerifyRoute(row, row.Loc == "LOC-003093" ? encodeRank
                     : row.Loc == "LOC-004355" || row.Loc == "LOC-004360" || row.Loc == "LOC-005418" ? encodeName : encode);
             VerifyActorNarration(chinese, auditDirectory, rows, actorRules, player, witness, target, EncodeSite, router, productsPatch);
+            VerifyPeripheralNarration(chinese, target, Record);
         }
         finally
         {
@@ -336,6 +380,13 @@ internal static partial class QuestPreviewProbe
             {
                 "LOC-001125" => reward, "LOC-003093" => "promoted to the rank of apprentice",
                 "LOC-004355" => originalProjectiles, "LOC-004360" => mixed,
+                "LOC-004125" => "yourself with a {{G|药剂}}",
+                "LOC-004458" => "the mutation {{C|双头}}",
+                "LOC-004477" => "a terrible double entendre about the Spindle",
+                "LOC-004916" => "the skill {{W|敲头}}",
+                "LOC-005313" => "from the force of the {{G|旅人}}'s bludgeoning",
+                "LOC-005862" or "LOC-005867" => "a cone of ice",
+                "LOC-005974" => "shoved by your charge!",
                 "LOC-002012" or "LOC-002017" or "LOC-002022" or "LOC-002027" or "LOC-002052" or "LOC-002057"
                     => "acting like it is bleeding from another wound",
                 "LOC-002094" => "free from being latched onto",
@@ -350,16 +401,24 @@ internal static partial class QuestPreviewProbe
                 "LOC-000916" or "LOC-002499" or "LOC-002625" or "LOC-003500" => ":" + verb,
                 "LOC-003256" => ":steam", "LOC-004853" => ":dueling", _ => "",
             };
+            if (rule.Loc is "LOC-005862" or "LOC-005867")
+                suffix = ":ice";
             string detail = rule.Loc switch
             {
                 "LOC-001125" => reward, "LOC-003093" => "学徒",
                 "LOC-004355" => "{{W|飞镖}}", "LOC-004360" => "{{r|飞镖}}、{{Y|铅弹}}",
+                "LOC-004125" => "{{G|药剂}}", "LOC-004458" => "{{C|双头}}",
+                "LOC-004477" => "甩了句糟糕的一语双关", "LOC-004916" => "{{W|敲头}}",
+                "LOC-005313" => "{{G|旅人}}", "LOC-005974" => "你",
                 "LOC-002012" or "LOC-002017" or "LOC-002022" or "LOC-002027" or "LOC-002052" or "LOC-002057" => "流血",
                 "LOC-002094" => "钳制", "LOC-002100" => "{{Y|黏胶}}", "LOC-002380" => "擒住",
                 "LOC-002993" or "LOC-006148" => "{{B|水}}", "LOC-005418" => "{{r|裂角}}、{{Y|玻璃}}",
                 "LOC-005997" => "{{W|蛛网}}", _ => "",
             };
-            string detail2 = rule.Loc == "LOC-003093" ? "{{G|铸炉工会}}" : rule.Loc == "LOC-004355" ? "17" : "";
+            string detail2 = rule.Loc switch
+            {
+                "LOC-003093" => "{{G|铸炉工会}}", "LOC-004355" => "17", "LOC-004477" => "纺锤", _ => "",
+            };
             object payload = rule.Loc switch
             {
                 "LOC-003093" => (faction, "apprentice"), "LOC-004355" => projectileArgs[3],
@@ -392,6 +451,12 @@ internal static partial class QuestPreviewProbe
         var white = Render(Args(player, "feel", "a bit glitchy", "W", false, "LOC-000507"));
         Check(white.Text == (chinese ? "{{W|你感觉有点不对劲。}}" : "{{W|You feel a bit glitchy.}}"),
             "The actor narration changed the original color wrapper: " + white.Text);
+        var overheat = Render(Args(player, "overheat", null, null, false, "LOC-000814"));
+        var field = Render(Args(witness, "appear", null, null, true, "LOC-003310", direction: true));
+        var cone = Render(Args(player, "breath", "a cone of acid gas", null, false, "LOC-005862"));
+        if (chinese)
+            Check(overheat.Text == "你过热了！" && field.Text == "在东边出现了{{G|旅人}}。"
+                && cone.Text == "你喷吐出一片锥形的酸雾！", "Wrong overheat, stasis field, or actor breath variant.");
         var custom = Render(Args(player, "petrify", null, null, false, "LOC-000916"));
         Check(custom.Text == "You petrify.", "A custom death verb lost the original fallback.");
         var expectation = Render(Args(player, "say", null, null, false, null, expectation: "other mod"));
@@ -399,7 +464,84 @@ internal static partial class QuestPreviewProbe
         narrativeOutput.Clear();
         consumer.Invoke(null, Args(witness, "disappear", null, null, false, "LOC-002625"));
         Check(narrativeOutput.Count == 0, "An invisible subject emitted a localized DidX message.");
+        var freezeEvent = typeof(GameObject).Module.ResolveMethod(0x0600916F);
+        var freezeCode = PatchProcessor.GetOriginalInstructions(freezeEvent);
+        Check(freezeCode.Any(i => i.Calls(AccessTools.Method(typeof(GameObject), nameof(GameObject.Die))))
+            && freezeCode.Any(i => i.operand is MethodInfo m && m.DeclaringType == typeof(LiquidVolume)
+                && m.Name == nameof(LiquidVolume.GetLiquidFreezeObject)), "Liquid freeze no longer hands the verb to Die.");
+        foreach (var sample in new[] { ("sublimate", "sublimates", "升华"), ("solidify", "solidifies", "凝固"),
+                                       ("congeal", "congeals", "凝结") })
+        {
+            var frozen = Render(Args(witness, sample.Item1, null, null, true, "LOC-000916"));
+            string text = chinese ? "{{G|旅人}}" + sample.Item3 + "了！" : "The {{G|旅人}} " + sample.Item2 + ".";
+            Check(frozen.Text == text, "Wrong downstream liquid death verb: " + frozen.Text);
+            Record("LOC-013230", "XRL.World.Parts.LiquidVolume::HandleEvent", "existing downstream", frozen.Text);
+        }
         File.WriteAllLines(Path.Combine(auditDirectory, "harmony-didx-" + (chinese ? "zh" : "en") + ".csv"), audit);
         Console.WriteLine($"DidX: {rules.Length} stock sites and rendered outputs.");
+    }
+
+    private static void VerifyPeripheralNarration(bool chinese, GameObject target, Action<string, string, string, string> record)
+    {
+        const string FallsContext = "QudNativeReview FallsApart Message";
+        var type = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.NarrativePeripheralPatch");
+        var falls = AccessTools.Method(typeof(FallsApart), nameof(FallsApart.TurnTick));
+        var teleport = AccessTools.Method(typeof(Physics), nameof(Physics.ProcessTargetedMove));
+        var translateFalls = AccessTools.Method(type, "FallsApartMessage");
+        var translateTravel = AccessTools.Method(type, "NoTeleport");
+        var death = AccessTools.Method(typeof(GameObject), nameof(GameObject.Die));
+        int messageArgument = Array.FindIndex(death.GetParameters(), parameter => parameter.Name == "Message") + 1;
+        var deathCode = PatchProcessor.GetOriginalInstructions(death);
+        Check(messageArgument > 0 && Enumerable.Range(0, deathCode.Count - 1).Any(i => deathCode[i].IsLdarg(messageArgument)
+            && deathCode.Skip(i + 1).Take(9).Any(code => code.operand is MethodInfo f
+                && f.DeclaringType == typeof(GameObject) && f.Name == nameof(GameObject.EmitMessage))),
+            "The stock death path no longer emits its supplied message.");
+        var fallsCode = PatchProcessor.GetCurrentInstructions(falls);
+        Check(Enumerable.Range(0, fallsCode.Count - 3).Count(i => fallsCode[i].Calls(translateFalls) && fallsCode[i + 3].Calls(death)) == 1,
+            "The FallsApart output did not reach the original death argument.");
+        var travelCode = PatchProcessor.GetCurrentInstructions(teleport);
+        Check(Enumerable.Range(0, travelCode.Count - 8).Count(i => travelCode[i].Calls(translateTravel)
+            && travelCode.Skip(i + 1).Take(8).Any(code => code.operand is MethodInfo f && f.DeclaringType == typeof(XRL.UI.Popup)
+                && f.Name == nameof(XRL.UI.Popup.Show))) == 1, "The NoTeleport text did not reach the original popup.");
+        foreach (var sample in new[] { ("You cannot teleport into the vacuum of space.", "你无法传送到太空真空中。"),
+                                       ("You cannot teleport into the vacuum-protected hothouse.", "你无法传送进隔绝真空的温室。"),
+                                       ("Custom destination denied.", "Custom destination denied.") })
+        {
+            string text = (string)translateTravel.Invoke(null, new object[] { sample.Item1 });
+            Check(text == (chinese ? sample.Item2 : sample.Item1), "Wrong teleport denial: " + text);
+            record("LOC-002623", "XRL.World.Parts.Physics::ProcessTargetedMove", "verified", text);
+        }
+
+        string name = narrativeNames[target];
+        narrativeNames[target] = "{{r|裂角}}";
+        narrativeDeaths = new List<(GameObject, string, string)>();
+        try
+        {
+            foreach (var sample in new[]
+            {
+                ("=subject.T= =verb:fall= apart.", "{{r|裂角}}散架了。"),
+                ("=subject.T= =verb:dehydrate= and =verb:crumble= apart.", "{{r|裂角}}脱水干枯，碎裂开来。"),
+                ("Custom part broke.", "Custom part broke."), ("", ""), (null, null),
+            })
+            {
+                var part = new FallsApart { _ParentObject = target, TurnsLeft = 2, Duration = "1", Message = sample.Item1 };
+                narrativeDeaths.Clear();
+                part.TurnTick(0, 1);
+                Check(narrativeDeaths.Count == 0 && part.TurnsLeft == 1, "The original expiration timing changed.");
+                part.TurnTick(0, 1);
+                string expected = chinese && sample.Item1 != null && Strings.TryGetString(FallsContext, sample.Item1, out _)
+                    ? sample.Item2 : sample.Item1;
+                Check(narrativeDeaths.SequenceEqual(new[] { (target, expected, (string)null) }) && part.Message == sample.Item1,
+                    "Wrong expiration text, actor, or preserved configuration: " + narrativeDeaths.FirstOrDefault().Message);
+                record("LOC-013305", "XRL.World.Parts.FallsApart::TurnTick", "verified", expected ?? "");
+                if (sample.Item1 != null && sample.Item1.StartsWith("=subject.", StringComparison.Ordinal))
+                    record("LOC-014435", "XRL.World.GameObject::Die", "existing downstream", expected);
+            }
+        }
+        finally
+        {
+            narrativeDeaths = null;
+            narrativeNames[target] = name;
+        }
     }
 }
