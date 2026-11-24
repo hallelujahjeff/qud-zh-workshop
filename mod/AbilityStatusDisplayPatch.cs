@@ -114,7 +114,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal static string EffectName(Effect effect) => LocalizeEffectName(effect, effect.DisplayName);
         internal static string EffectDescription(Effect effect) => LocalizeEffectName(effect, effect.GetDescription());
 
-        private static string LocalizeEffectName(Effect effect, string source)
+        internal static string LocalizeEffectName(Effect effect, string source)
         {
             if (!QuestText.IsChinese || string.IsNullOrEmpty(source) || effect.GetType().Assembly != typeof(Effect).Assembly)
                 return source;

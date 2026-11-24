@@ -23,6 +23,7 @@ NARRATIVE_PROBE = PROBE.with_name("NarrativeProbe.cs")
 RECIPE_PROBE = PROBE.with_name("RecipeProbe.cs")
 CHRONICLE_SPICE_PROBE = PROBE.with_name("ChronicleSpiceProbe.cs")
 FARM_NAMES_PROBE = PROBE.with_name("FarmNamesProbe.cs")
+STATUS_NOTICE_PROBE = PROBE.with_name("StatusNoticeProbe.cs")
 EXECUTABLE = ROOT / "local" / "QuestPreviewProbe.exe"
 CATALOG = ROOT / "dist" / "QudZhHarmonyPreview" / "Strings.Quests.zh.xml"
 SOURCE = CATALOG.with_name("QuestDisplayPatch.cs")
@@ -79,7 +80,7 @@ def main():
                *(f"/reference:{file}" for file in references), SOURCE, PROBE, PLACE_PROBE, MISSILE_PROBE,
                MUTATION_PROBE, VARIANT_PROBE, CHARGEN_PROBE, ABILITY_STATUS_PROBE, COMPLEX_STATUS_PROBE,
                ABILITY_TEMPLATE_PROBE, ABILITY_LIFECYCLE_PROBE, NARRATIVE_PROBE, RECIPE_PROBE, CHRONICLE_SPICE_PROBE,
-               FARM_NAMES_PROBE])
+               FARM_NAMES_PROBE, STATUS_NOTICE_PROBE])
     # Unity Mono can initialize only once in each process.
     for language in ("zh", "en"):
         subprocess.run([sys.executable, __file__, "--game", str(game), "--culture", language], check=True)

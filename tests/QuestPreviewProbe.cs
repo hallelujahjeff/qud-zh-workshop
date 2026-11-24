@@ -80,6 +80,7 @@ internal static partial class QuestPreviewProbe
     }
 
     private static readonly List<(string Channel, string Message, bool Flag)> stepOutput = new List<(string, string, bool)>();
+    private static string lastStepLogColor;
 
     [HarmonyPatch(typeof(Popup), nameof(Popup.ShowBlock))]
     private static class BlockProbe
@@ -95,8 +96,9 @@ internal static partial class QuestPreviewProbe
         new Type[] { typeof(string), typeof(string), typeof(bool) })]
     private static class LogProbe
     {
-        private static bool Prefix(string Message, bool Capitalize)
+        private static bool Prefix(string Message, string Color, bool Capitalize)
         {
+            lastStepLogColor = Color;
             stepOutput.Add(("log", Message, Capitalize));
             return false;
         }
@@ -944,6 +946,7 @@ internal static partial class QuestPreviewProbe
         VerifyAndList(chinese, args[1]);
         VerifyMoveConfirmation(chinese, Path.GetDirectoryName(args[2]));
         VerifyFixedNotices(chinese, args[2]);
+        VerifyStatusNotices(chinese, args[7]);
         VerifyMissileNotices(chinese, args[1], args[6]);
         bool terminalVerified = VerifyPlaces(harmony, chinese, args[1], args[4]);
         VerifyNumericNotices(chinese, args[3], terminalVerified);

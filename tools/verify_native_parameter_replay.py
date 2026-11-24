@@ -20,6 +20,7 @@ from upstream_lookup_catalog import (
     replay_expected,
 )
 from map_secret_catalog import COMPOSED_IDS, EXISTING_FIXED, audited_labels
+from status_notice_catalog import MARK as STATUS_MARK, TWO_HEADED, TWO_HEADED_FORM
 
 
 def stock_tools(game):
@@ -151,6 +152,8 @@ def verify(game, merged, review, audit, out):
     archive_cases = [case for path in sorted((review / "render-audit").glob("cases-*.json"))
                      for case in json.loads(path.read_text(encoding="utf-8-sig"))]
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields]
+    if (TWO_HEADED, TWO_HEADED_FORM) in fields:
+        fixtures = [dict(case, suffix=STATUS_MARK) if case["context"] == TWO_HEADED else case for case in fixtures]
     tested = {(case["context"], case["id"]) for case in fixtures}
     if any(context.startswith(DIMENSION_SCOPE) for context, _ in fields):
         identities = [case for case in archive_cases
@@ -217,7 +220,7 @@ def verify(game, merged, review, audit, out):
         writer = csv.writer(report)
         writer.writerow(("Context", "ID", "Case", "Expected", "Actual", "Error"))
         for case in fixtures:
-            expected = replay_expected(case["context"], case["expected"])
+            expected = replay_expected(case["context"], case["expected"]) + case.get("suffix", "")
             row = observations.get(case["name"], {})
             actual = row.get("actual")
             error = row.get("error", "No output recorded" if not row else "")

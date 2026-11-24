@@ -26,6 +26,7 @@ from native_template_catalog import generate as native_template_catalog
 from upstream_lookup_catalog import SPICE_OUTPUT, add as upstream_lookup_catalog, spice_payload
 from map_secret_catalog import add as map_secret_catalog
 from chronicle_spice_catalog import generate as chronicle_spice_catalog
+from status_notice_catalog import add as status_notice_catalog
 
 
 ROOT = Path(__file__).resolve().parent
@@ -187,6 +188,8 @@ def main():
         spice_rules, catalog = chronicle_spice_catalog(
             args.quest_release, args.fixed_audit, catalog, native_payload[SPICE_OUTPUT])
         source = b"\n".join((source, (MOD / "ChronicleSpicePatch.cs").read_bytes(), spice_rules))
+        catalog = status_notice_catalog(catalog, args.merged_resources, args.quest_release, args.fixed_audit)
+        source = b"\n".join((source, (MOD / "StatusNoticeReplacers.cs").read_bytes()))
     manifest = json.loads((MOD / "manifest.json").read_text(encoding="utf-8"))
     manifest.pop("PreviewImage")
     # ModInfo strips punctuation other than underscores from the manifest ID before resolving dependencies.
@@ -198,7 +201,7 @@ def main():
         coverage += "、固定与数值提示、射击中断及命中、地点及日志"
     if native_payload:
         coverage += "、变异说明及选择、角色创建、能力与状态"
-    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.30.0",
+    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.31.0",
                     Title="卡德洞窟简体中文 Harmony 预览",
                     Description=f"2.0.212.32 本地测试。汉化{coverage}，需要启用脚本模组及提供 zh 的语言包。")
     package("QudZhHarmonyPreview", {

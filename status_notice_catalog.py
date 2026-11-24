@@ -1,0 +1,111 @@
+"""Stage the reviewed reasons for autoexplore and Two-Headed messages."""
+
+import json
+from xml.etree import ElementTree as ET
+
+from ability_status_catalog import SCOPE as EFFECTS, part
+from native_template_catalog import source_index, value
+from quest_catalog import CLEAN
+
+
+SCOPE = "HallelujahJeff.QudZh.StatusNotices"
+AUTOACT = "AutoAct Interrupt Message"
+AUTOACT_FORM = "You stop =autoActDescription= because =because=."
+TWO_HEADED = "TwoHeaded shake off effect message log"
+TWO_HEADED_FORM = (
+    "=subject.Poss#head= =head.isPlural:help:helps= =subject.them= "
+    "shake off =effect.being.effected#definite=!"
+)
+MARK = "〔第2轮〕"
+GUARD = {"LOC-014398", "LOC-014399", "LOC-014400"}
+GENERIC = {"LOC-016793", "LOC-016794"}
+LITERAL = {"LOC-007565", "LOC-007615", "LOC-007674", "LOC-007675", "LOC-007710"}
+DESCRIPTIONS = {"LOC-016792", "LOC-007107", "LOC-007119"}
+NATIVE = {"LOC-007546", "LOC-007584", "LOC-007594", "LOC-007595", "LOC-007640"}
+CAUSE_ALIASES = {
+    "LOC-007546": ("{{c|熟睡}}",),
+    "LOC-007595": ("被假目标分散了注意",),
+}
+
+
+def audited_notices(release, audit):
+    coverage = json.loads((release / "current-coverage.json").read_text(encoding="utf-8-sig"))
+    receipt = json.loads((release / "verification.json").read_text(encoding="utf-8-sig"))
+    if coverage["xml_sha256"] != receipt["xml_sha256"] or coverage["assembly_sha256"] != receipt["patch_sha256"]:
+        raise ValueError("Status notice coverage does not match the verified DLL release.")
+    locations = GUARD | GENERIC | LITERAL | DESCRIPTIONS | NATIVE
+    rows = {row["site"]: row["loc"] for row in coverage["entries"]
+            if row["strategy"] == "upstream_display_lookup" and row["loc"] in locations}
+    result = {}
+    with audit.open(encoding="utf-8-sig") as typed:
+        for line in typed:
+            call = json.loads(line)
+            loc = rows.get(call["id"])
+            if loc is None:
+                continue
+            design = call["design"]
+            variant, = design["variants"]
+            if loc in result or not variant["id"] or not variant["zh"]:
+                raise ValueError(f"Invalid status notice audit entry: {loc}")
+            result[loc] = call, variant["id"], CLEAN.sub("", variant["zh"])
+    if result.keys() != locations:
+        raise ValueError("Missing reviewed status notices.")
+    return result
+
+
+def add(catalog, merged, release, audit):
+    root = ET.fromstring(catalog)
+    current = {(node.get("Context") or "", node.get("ID")): node for node in root.iter("string")}
+    inputs = source_index(merged)
+    reviewed = audited_notices(release, audit)
+
+    def write(context, id_, text):
+        existing = current.get((context, id_))
+        if existing is not None:
+            if value(existing) != text:
+                raise ValueError(f"Conflicting status notice: {context} / {id_}")
+            return
+        current[context, id_] = ET.SubElement(root, "string", Context=context, ID=id_, Value=text,
+                                              QudL10nScoped="true")
+
+    def state(kind, raw, text):
+        write(EFFECTS, EFFECTS + ":EffectName:" + part(kind) + raw, text)
+
+    frame = current[AUTOACT, AUTOACT_FORM]
+    previous = value(frame)
+    if previous.count("=because=") != 1:
+        raise ValueError("The original AutoAct cause placeholder was not found.")
+    frame.set("Value", previous.replace("=because=", "=because|reviewZhExploreReason=")
+              + "=because|reviewZhExploreStamp=")
+    for loc in sorted(GUARD):
+        _, raw, text = reviewed[loc]
+        write(SCOPE, SCOPE + ":Explore:" + raw, text)
+
+    for loc in sorted(GENERIC):
+        _, raw, text = reviewed[loc]
+        write(SCOPE, SCOPE + ":Effect:" + raw, text)
+
+    for loc in sorted(LITERAL | DESCRIPTIONS):
+        call, raw, text = reviewed[loc]
+        state(call["caller"].split("::", 1)[0], raw, text)
+    # The archived Two-Headed examples also use the stock default restraint adjective.
+    state("XRL.World.Effects.Stuck", "stuck", "束缚")
+
+    for loc in sorted(NATIVE):
+        call, raw, text = reviewed[loc]
+        key = call["design"]["context"], raw
+        if key not in inputs:
+            raise ValueError(f"Missing native effect display resource: {loc}")
+        if loc in CAUSE_ALIASES:
+            kind = call["caller"].split("::", 1)[0]
+            observed = {raw, CLEAN.sub("", value(inputs[key])), *CAUSE_ALIASES[loc]}
+            for source in sorted(observed - {text}):
+                write(EFFECTS, EFFECTS + ":EffectCause:" + part(kind) + source, text)
+
+    fallback = "=effect.being.effected:reviewZh#definite|reviewZhEffectCause="
+    original = value(inputs[TWO_HEADED, TWO_HEADED_FORM])
+    if original.count(fallback) != 1:
+        raise ValueError("The reviewed Two-Headed cause placeholder was not found.")
+    write(TWO_HEADED, TWO_HEADED_FORM,
+          CLEAN.sub("", original).replace(fallback, "=effect.reviewZhEffectCause#definite=") + MARK)
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
