@@ -1,0 +1,400 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Reflection.Emit;
+using ConsoleLib.Console;
+using HarmonyLib;
+using HistoryKit;
+using Qud.API;
+using XRL;
+using XRL.Collections;
+using XRL.Core;
+using XRL.Rules;
+using XRL.UI;
+using XRL.World;
+using XRL.World.Conversations.Parts;
+using XRL.World.Parts;
+using XRL.World.Parts.Mutation;
+using XRL.World.Text;
+using XRL.World.WorldBuilders;
+using Strings = XRL.Language.Strings;
+
+internal static partial class QuestPreviewProbe
+{
+    private static IEnumerable<CodeInstruction> ReplicaNoticeSlice(IEnumerable<CodeInstruction> instructions)
+    {
+        var code = instructions.ToList();
+        var empty = AccessTools.Method(typeof(Extensions), nameof(Extensions.IsNullOrEmpty), new[] { typeof(string) });
+        int start = code.FindLastIndex(op => op.IsLdarg(3) && op != code.Last());
+        while (start >= 0 && !code[start + 1].Calls(empty))
+            start = code.FindLastIndex(start - 1, op => op.IsLdarg(3));
+        Check(start >= 0, "Missing stock replica condition.");
+        return code.Skip(start);
+    }
+
+    private static void VerifyRemainingNotices(bool chinese, XRLCore core, GameObject player, GameObject other)
+    {
+        const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
+        var patch = AccessTools.TypeByName(ns + "ReplicaPresencePatch");
+        if (patch == null)
+            return;
+        var fixture = new Harmony("hallelujahjeff.qud.zh.remaining.fixture");
+        var replica = AccessTools.Method(typeof(EvilTwin), nameof(EvilTwin.CreateEvilTwin));
+        var registration = AccessTools.Method(AccessTools.TypeByName(ns + "PlaceText"), "RememberMissing");
+        var mapName = AccessTools.Method(AccessTools.TypeByName(ns + "PlaceText"), "MapName");
+        var regionName = AccessTools.Method(AccessTools.TypeByName(ns + "HistoricMissingLocationPatch"), "RegionName");
+        var village = AccessTools.Method(typeof(JoppaWorldBuilder), nameof(JoppaWorldBuilder.AddVillages));
+        var region = AccessTools.Method(typeof(JoppaWorldBuilder), nameof(JoppaWorldBuilder.AddSultanHistoryLocations));
+        var popupAdapter = AccessTools.Method(patch, "Message");
+        Check(PatchProcessor.GetCurrentInstructions(village).Count(op => op.Calls(registration)) == 1
+            && PatchProcessor.GetCurrentInstructions(region).Count(op => op.Calls(registration)) == 1
+            && PatchProcessor.GetCurrentInstructions(region).Count(op => op.Calls(regionName)) == 1
+            && PatchProcessor.GetCurrentInstructions(replica).Count(op => op.Calls(popupAdapter)) == 1,
+            "Missing historic location or replica integration.");
+
+        var originalState = core.Game.StringGameState;
+        var rewards = RandomAltarBaetylRewardManager.ByName;
+        core.Game.StringGameState = new Dictionary<string, string>();
+        try
+        {
+            var missing = new HistoricEntitySnapshot();
+            var literal = new HistoricEntitySnapshot();
+            literal.setProperty("name", "unknown");
+            literal.setProperty("newName", "unknown");
+            foreach (var (type, property, category) in new[] { ("Village", "name", "Settlements"), ("Region", "newName", "Historic Sites") })
+            {
+                foreach (bool missingProperty in new[] { false, true })
+                {
+                    string id = type + missingProperty;
+                    var note = new JournalMapNote { ID = id, Text = "unknown", Category = category };
+                    var snapshot = missingProperty ? missing : literal;
+                    Check((string)registration.Invoke(null, new object[] { id, snapshot, property, type }) == id, "The map secret ID changed.");
+                    Check((string)mapName.Invoke(null, new object[] { note }) == (chinese && missingProperty ? "未知地名" : "unknown")
+                        && note.Text == "unknown", "Map name localization changed a canonical name or a literal unknown.");
+                }
+            }
+            string regionLabel = (string)regionName.Invoke(null, new object[] { "unknown", missing });
+            string reveal = Strings._T("You discover =regionName=.").SetArgument("regionName", regionLabel).ToString();
+            Check(reveal == (chinese ? "你发现了未知地名！" : "You discover unknown."), "The region reveal lost its missing name.");
+
+            fixture.Patch(replica, transpiler: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), nameof(ReplicaNoticeSlice))) {
+                priority = Priority.Last
+            });
+            foreach (var (raw, expected) in new[] {
+                ("{{c|You sense a diminutive presence nearby.}}", "{{c|你察觉到附近有个小小的身影。}}"),
+                ("{{c|You sense a shadowy presence nearby.}}", "{{c|你感觉到附近有一道幽影。}}"),
+                ("A custom presence.", null), ((string)null, null),
+            })
+            {
+                lastPopup = null;
+                Check(EvilTwin.CreateEvilTwin(player, "fixture", Message: raw, Actor: player), "The stock twin popup return changed.");
+                Check(lastPopup == (chinese && expected != null ? expected + StatusMark : raw), "Wrong twin presence popup: " + lastPopup);
+                lastPopup = null;
+                EvilTwin.CreateEvilTwin(other, "fixture", Message: raw, Actor: other);
+                Check(lastPopup == null, "An NPC-only copy emitted a player popup.");
+            }
+            RandomAltarBaetylRewardManager.ByName = new Dictionary<string, RandomAltarBaetylReward> {
+                ["AttributePoints"] = new RandomAltarBaetylReward { Description = "ENHANCED PROWESS" },
+                ["MutationPoints"] = new RandomAltarBaetylReward { Description = "ENHANCED PROWESS" },
+                ["Custom"] = new RandomAltarBaetylReward { Description = "Custom reward" },
+            };
+            foreach (var (kind, original, translation) in new[] {
+                ((string)null, "STUFF", "一些东西"), ("missing", "STUFF", "一些东西"),
+                ("AttributePoints", "ENHANCED PROWESS", "额外的属性点"),
+                ("MutationPoints", "ENHANCED PROWESS", "额外的变异点"), ("Custom", "Custom reward", "Custom reward"),
+            })
+            {
+                var altar = new RandomAltarBaetyl { RewardType = kind };
+                string description = altar.GetRewardDescription();
+                Check(description == (chinese ? translation : original) && altar.RewardType == kind, "Wrong baetyl reward description or type.");
+            }
+            string promised = Strings._T("RandomAltarBaetyl Journal Entry", "A baetyl demanding \"=demand=\" and promising \"=reward=\".")
+                .SetArgument("demand", "{{Y|石筹}}").SetArgument("reward", new RandomAltarBaetyl().GetRewardDescription()).ToString();
+            Check(promised.Contains(chinese ? "一些东西" : "STUFF") && promised.Contains("{{Y|石筹}}")
+                && promised.EndsWith(chinese ? StatusMark : ".", StringComparison.Ordinal), "Baetyl journal lost a display argument.");
+            string demand = Strings._T("RandomAltarBaetyl", "PETTY MORTAL! BRING ME =demand|upper=, AND I SHALL REWARD YOU WITH =reward|upper=.")
+                .SetArgument("demand", "石筹").SetArgument("reward", new RandomAltarBaetyl().GetRewardDescription()).ToString();
+            Check(demand.Contains(chinese ? "一些东西" : "STUFF") && demand.Contains("石筹")
+                && demand.EndsWith(chinese ? StatusMark : ".", StringComparison.Ordinal), "Baetyl speech lost its reward or demand.");
+        }
+        finally
+        {
+            RandomAltarBaetylRewardManager.ByName = rewards;
+            core.Game.StringGameState = originalState;
+            fixture.Unpatch(replica, HarmonyPatchType.Transpiler, fixture.Id);
+        }
+        System.Console.WriteLine("Remaining notices: stock missing location labels, 2 replica popups, baetyl reward types and compound promises verified.");
+    }
+
+    private sealed class SharedObservationFixture : JournalObservation
+    {
+        public override void Reveal(string learnedFrom = null, bool silent = false)
+        {
+            Revealed = true;
+            LearnedFrom = learnedFrom;
+        }
+    }
+
+    private static (string Message, bool SayYouDied) consumedPopup;
+    private static string consumedJournal;
+    private static bool consumedRecovered;
+
+    private static bool SkipConsumedUi() => false;
+
+    private static bool CaptureConsumedPopup(string message, bool SayYouDied, ref bool __result)
+    {
+        consumedPopup = (message, SayYouDied);
+        __result = consumedRecovered;
+        return false;
+    }
+
+    private static bool CaptureConsumedJournal(string text)
+    {
+        Check(consumedJournal == null, "Consumption added an extra accomplishment.");
+        consumedJournal = text;
+        return false;
+    }
+
+    private static void VerifyConsumedDeaths(bool chinese, XRLCore core)
+    {
+        const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
+        var context = AccessTools.TypeByName(ns + "ConsumedDeathContext");
+        if (context == null)
+            return;
+        var die = AccessTools.Method(typeof(GameObject), nameof(GameObject.Die));
+        var destroy = AccessTools.Method(typeof(GameObject), nameof(GameObject.Destroy));
+        var dated = AccessTools.Method(AccessTools.TypeByName(ns + "ConsumedDeathJournalPatch"), "Dated");
+        var notice = AccessTools.Method(AccessTools.TypeByName(ns + "ConsumedCompanionNoticePatch"), "Notice");
+        Check(PatchProcessor.GetCurrentInstructions(die).Count(op => op.Calls(dated)) == 1
+            && PatchProcessor.GetCurrentInstructions(destroy).Count(op => op.Calls(notice)) == 2,
+            "The stock dated or companion death displays are not bound.");
+
+        var previous = core.Game;
+        var score = AccessTools.Method(typeof(XRLCore), nameof(XRLCore.ConstructScore),
+            new[] { typeof(string), typeof(TextBuilder), typeof(string).MakeByRefType() });
+        var fixture = new Harmony("hallelujahjeff.qud.zh.consumed.fixture");
+        void Prefix(MethodBase target, string method)
+            => fixture.Patch(target, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), method)) { priority = Priority.Last });
+        GameObject Creature(string name, int count = 1)
+        {
+            var obj = new GameObject { Render = new Render { DisplayName = name }, GenderName = "neuter", PronounSetName = "" };
+            GC.SuppressFinalize(obj);
+            obj.SetBlueprint(new GameObjectBlueprint { Name = name });
+            obj.SetIntProperty("ProperNoun", 1);
+            if (count > 1)
+                obj.Stacker = new Stacker { ParentObject = obj, _StackCount = count };
+            return obj;
+        }
+
+        try
+        {
+            Prefix(AccessTools.Method(typeof(XRLCore), nameof(XRLCore.RenderBase)), nameof(SkipConsumedUi));
+            Prefix(AccessTools.Method(typeof(AchievementInfo), nameof(AchievementInfo.Unlock)), nameof(SkipConsumedUi));
+            Prefix(AccessTools.Method(typeof(CheckpointingSystem), nameof(CheckpointingSystem.ShowDeathMessage)), nameof(CaptureConsumedPopup));
+            Prefix(AccessTools.Method(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment)), nameof(CaptureConsumedJournal));
+            fixture.Patch(score, transpiler: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), nameof(ScoreCauseSlice))) {
+                priority = Priority.Last
+            });
+            foreach (var (count, recover, day) in new[] { (1, false, 15), (1, false, 16), (2, false, 16), (1, true, 16), (2, true, 16) })
+            {
+                var player = Creature("Traveler", count);
+                var eater = Creature(chinese ? "{{G|巨口蛞蝓}}" : "{{G|Giant Slug}}");
+                core.Game = Blank<XRLGame>();
+                core.Game.Player = new GamePlayer { _Body = player };
+                core.Game.StringGameState = new Dictionary<string, string>();
+                core.Game.IntGameState = new Dictionary<string, int>();
+                core.Game.RegisteredEvents = EventRegistry.Get();
+                core.Game.Turns = 42;
+                core.Game.TimeTicks = Calendar.TurnsPerDay * (long)day;
+                core.Game.Running = true;
+                core.Game.DeathReason = "Unchanged initial reason.";
+                consumedPopup = default;
+                consumedJournal = null;
+                consumedRecovered = recover;
+                string raw = "You were consumed whole by " + eater.an() + ".";
+                const string zh = "你被{{G|巨口蛞蝓}}整个吞下了。" + StatusMark;
+                new Consumer { ParentObject = eater, SuppressCorpseDrops = false, Message = "" }.Consume(player);
+                string display = chinese ? zh : raw;
+                string expectedPopup = chinese || count == 1 ? display : "You die! (good job)";
+                Check(consumedPopup.Message == expectedPopup
+                    && consumedPopup.SayYouDied == (count == 1),
+                    "Wrong consumed death popup or original death header: " + consumedPopup);
+                Check(core.Game.Running == recover && core.Game.DeathReason == (recover ? "Unchanged initial reason." : raw),
+                    "Consumption altered the canonical death reason or checkpoint outcome.");
+                string date = Calendar.GetMonth() + (day == 15 ? "的" + Strings._S("Calendar Day 15", "Ides") : day + "日");
+                Check(count == 2 || recover ? consumedJournal == null
+                    : chinese ? consumedJournal == date + "，" + zh
+                    : consumedJournal == "On the " + Calendar.GetDay() + " of " + Calendar.GetMonth() + ", y" + raw.Substring(1),
+                    "Wrong consumed death date or journal branch: " + consumedJournal);
+                if (!recover)
+                {
+                    using var details = TextBuilder.Get();
+                    core.ConstructScore(null, details, out string cause);
+                    Check(cause == raw && ColorUtility.StripFormatting(details.ToString()) == ColorUtility.StripFormatting(display) + "\n",
+                        "End summary changed its canonical cause or lost the consumption display: " + details);
+                }
+                Check(AccessTools.Field(context, "Current").GetValue(null) == null, "Consumption leaked into a later death.");
+            }
+
+            core.Game.Player = new GamePlayer { _Body = Creature("Traveler") };
+            core.Game.Running = true;
+            var consumer = new Consumer {
+                ParentObject = Creature(chinese ? "{{G|巨口蛞蝓}}" : "{{G|Giant Slug}}"),
+                SuppressCorpseDrops = false, Message = ""
+            };
+            foreach (bool logOnly in new[] { false, true })
+            {
+                var follower = Creature(chinese ? "{{Y|绒尾}}" : "{{Y|Fuzz Tail}}", 2);
+                follower.Brain = new Brain { ParentObject = follower };
+                var leader = (GameObjectReference)AccessTools.Field(typeof(Brain), "LeaderReference").GetValue(follower.Brain);
+                leader.Object = core.Game.Player._Body;
+                if (logOnly)
+                    follower.SetIntProperty("NoFollowerDeathPopup", 1);
+                stepOutput.Clear();
+                lastPopup = null;
+                consumer.Consume(follower);
+                string message = logOnly ? stepOutput.Single().Message : lastPopup;
+                Check(chinese ? message == "你的同伴{{Y|绒尾}}被{{G|巨口蛞蝓}}整个吞下了。" + StatusMark
+                        : message.StartsWith("Your companion, ") && message.Contains("consumed whole by "),
+                    "Companion consumption lost its name, cause or original channel: " + message);
+                Check(core.Game.Running && (logOnly ? lastPopup == null : stepOutput.Count == 0),
+                    "Companion consumption changed the channel or stopped the game.");
+            }
+            consumedPopup = default;
+            CheckpointingSystem.ShowDeathMessage("Unrelated death fixture.");
+            Check(consumedPopup.Message == "Unrelated death fixture.", "The consumed frame leaked into an unrelated death.");
+        }
+        finally
+        {
+            core.Game = previous;
+            fixture.UnpatchAll(fixture.Id);
+        }
+        System.Console.WriteLine("Consumed deaths: player normal/stacked routes, checkpoint recovery, canonical cause, journal, score and companion channels.");
+    }
+
+    private static HistoricEvent sharedSultanEvent;
+
+    private static bool CaptureSultanReveal(HistoricEvent __instance)
+    {
+        sharedSultanEvent = __instance;
+        return false;
+    }
+
+    private static void VerifyGossipSharing(bool chinese)
+    {
+        const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
+        var patch = AccessTools.TypeByName(ns + "SecretSharingDisplayPatch");
+        if (patch == null)
+            return;
+        var reveal = AccessTools.Method(typeof(WaterRitualBuySecret), nameof(WaterRitualBuySecret.RevealEntry));
+        Check(PatchProcessor.GetCurrentInstructions(reveal).Count(op => op.Calls(AccessTools.Method(patch, "Render"))) == 4,
+            "The original water ritual popups did not bind.");
+        var priorCore = XRLCore.Core;
+        var priorSpeaker = ConversationUI.Speaker;
+        var priorGender = Gender.Genders;
+        var oldDefault = Gender.DefaultNeuter;
+        var oldRandom = Stat.Rnd4;
+        var ritualRecord = AccessTools.Field(typeof(WaterRitual), "_Record");
+        var ritualFaction = AccessTools.Field(typeof(WaterRitual), "_RecordFaction");
+        var oldRecord = ritualRecord.GetValue(null);
+        var oldFaction = ritualFaction.GetValue(null);
+        var core = Blank<XRLCore>();
+        core.Game = Blank<XRLGame>();
+        core.Game.Player = new GamePlayer();
+        core.Game.StringGameState = new Dictionary<string, string>();
+        core.Game.IntGameState = new Dictionary<string, int>();
+        var speaker = new GameObject { Render = new Render { DisplayName = "{{G|旅人}}" }, GenderName = "neuter", PronounSetName = "" };
+        GC.SuppressFinalize(speaker);
+        speaker.SetBlueprint(new GameObjectBlueprint { Name = "Ritual speaker fixture" });
+        speaker.SetIntProperty("ProperNoun", 1);
+        Gender.Genders = new StringMap<Gender> { ["neuter"] = Gender.DefaultNeuter = new Gender("neuter") };
+        ConversationUI.Speaker = speaker;
+        XRLCore.Core = core;
+        var record = new WaterRitualRecord { secretsRemaining = 1 };
+        ritualRecord.SetValue(null, record);
+        var faction = new Faction("RitualProbe", Visibility: false, DisplayName: "旅族");
+        ritualFaction.SetValue(null, faction);
+        var fixture = new Harmony("hallelujahjeff.qud.zh.ritual.fixture");
+        const string query = "<spice.gossip.leadIns.!random>";
+        const string raw = "Qud was once called Salum.";
+        string content = Strings._S("Journal - Observations", raw);
+        Check(content == (chinese ? "卡德曾被称为萨卢姆。" : raw), "Missing existing stock observation.");
+        var all = new HashSet<string>();
+        try
+        {
+            for (int seed = 0; all.Count < 5 && seed < 200; seed++)
+            {
+                var baseline = new History(0, new Random(seed));
+                Stat.Rnd4 = new Random(seed);
+                string lead = HistoricStringExpander.ExpandString(query, null, baseline);
+                int next = Stat.Rnd4.Next();
+                if (!all.Add(lead))
+                    continue;
+                core.Game.sultanHistory = new History(0, new Random(seed));
+                Stat.Rnd4 = new Random(seed);
+                var note = new SharedObservationFixture { Text = content, RevealText = content };
+                note.Attributes.Add("gossip");
+                record.secretsRemaining = 1;
+                lastPopup = null;
+                new WaterRitualBuySecret().RevealEntry(note);
+                string quote = !lead.EndsWith('?') && !lead.EndsWith('.') ? XRL.Language.Grammar.InitLower(content) : content;
+                string zh = Strings._S("QudL10n.RightPanelLog.GossipLeadIn", lead);
+                Check(chinese ? lastPopup == "{{G|旅人}}向你分享了一些传闻。\n\n「" + zh + content + "」" + StatusMark
+                        : lastPopup.EndsWith(" some gossip with you.\n\n\"" + lead + " " + quote + "\"", StringComparison.Ordinal),
+                    "The water ritual lost its opening, speaker or exact quote: " + lastPopup);
+                Check(note.Revealed && note.Attributes.Contains(faction.NoBuySecretString) && record.secretsRemaining == 0
+                    && Stat.Rnd4.Next() == next && note.Text == content,
+                    "Sharing changed the rumor, reveal flags, price count or original random draw.");
+            }
+            Check(all.Count == 5, "Only some actual gossip openings were covered.");
+            var remark = new SharedObservationFixture { Text = "A neutral remark." };
+            lastPopup = null;
+            record.secretsRemaining = 1;
+            new WaterRitualBuySecret().RevealEntry(remark);
+            Check(chinese ? lastPopup == "{{G|旅人}}向你分享了一些传闻。" + StatusMark
+                : lastPopup.EndsWith(" some gossip with you.", StringComparison.Ordinal), "Unquoted gossip lost its display.");
+
+            var historyEvent = new HistoricEvent { id = 1000 };
+            string gospel = chinese ? "{{W|苏丹带回了石筹。}}" + StatusMark : "{{W|The sultan brought back the stone.}}";
+            historyEvent.SetEventProperty("gospel", gospel);
+            core.Game.sultanHistory.AddEvent(historyEvent);
+            fixture.Patch(AccessTools.Method(typeof(HistoricEvent), nameof(HistoricEvent.Reveal)),
+                prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), nameof(CaptureSultanReveal))));
+            var map = new JournalMapNote { ID = "original-map-id", Text = "unknown", Category = "Settlements", Revealed = true };
+            var place = AccessTools.Method(AccessTools.TypeByName(ns + "PlaceText"), "RememberMissing");
+            place.Invoke(null, new object[] { map.ID, new HistoricEntitySnapshot(), "name", "Village" });
+            foreach (var (note, zh, en) in new (IBaseJournalEntry, string, string)[] {
+                (new JournalRecipeNote { Revealed = true }, "向你分享了一份食谱。", " a recipe with you."),
+                (map, "告诉了你未知地名的位置。", " the location of unknown."),
+                (new JournalSultanNote { EventID = historyEvent.id, Revealed = true },
+                    "向你讲述了一位苏丹的生平轶事。\n\n「{{W|苏丹带回了石筹。}}」",
+                    " an event from the life of a sultan with you.\n\n\"" + gospel + "\""),
+            })
+            {
+                lastPopup = null;
+                record.secretsRemaining = 1;
+                new WaterRitualBuySecret().RevealEntry(note);
+                Check(chinese ? lastPopup == "{{G|旅人}}" + zh + StatusMark : lastPopup.EndsWith(en, StringComparison.Ordinal),
+                    "A stock ritual branch lost its original detail or localized frame: " + lastPopup);
+                Check(note.Revealed && note.Attributes.Contains(faction.NoBuySecretString) && record.secretsRemaining == 0,
+                    "Sharing a known recipe, map or event changed its flags or cost.");
+            }
+            Check(sharedSultanEvent == historyEvent && map.Text == "unknown" && map.ID == "original-map-id",
+                "The original ritual changed the event reveal or the map identity.");
+        }
+        finally
+        {
+            sharedSultanEvent = null;
+            fixture.UnpatchAll(fixture.Id);
+            ritualRecord.SetValue(null, oldRecord);
+            ritualFaction.SetValue(null, oldFaction);
+            Gender.Genders = priorGender;
+            Gender.DefaultNeuter = oldDefault;
+            Stat.Rnd4 = oldRandom;
+            ConversationUI.Speaker = priorSpeaker;
+            XRLCore.Core = priorCore;
+        }
+        System.Console.WriteLine("Remaining notices: stock water ritual popups, five gossip lead-ins, reveal flags, and original RNG verified.");
+    }
+}

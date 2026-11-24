@@ -24,6 +24,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (!QuestText.IsChinese || string.IsNullOrEmpty(source))
                 return source;
+            if (ConsumedDeathContext.Summary(source) is string consumed)
+                return consumed;
             return (Strings.TryGetString("QudL10n.RightPanelLog.EndGame.Cause", source, out string text)
                 || Strings.TryGetString("QudL10n.RightPanelLog.Game.DeathReason", source, out text))
                 && !string.IsNullOrEmpty(text) ? text : source;

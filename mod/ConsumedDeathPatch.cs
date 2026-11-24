@@ -1,0 +1,153 @@
+namespace HallelujahJeff.QudZhWorkshopProbe
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Linq;
+    using System.Reflection.Emit;
+    using System.Runtime.CompilerServices;
+    using HarmonyLib;
+    using Qud.API;
+    using XRL;
+    using XRL.UI;
+    using XRL.World;
+    using XRL.World.Parts;
+
+    [HarmonyPatch(typeof(Consumer), nameof(Consumer.Consume))]
+    internal static class ConsumedDeathContext
+    {
+        internal sealed class Scope
+        {
+            internal readonly GameObject Victim;
+            internal readonly GameObject Consumer;
+            internal readonly XRLGame Game;
+            internal readonly bool WasRunning;
+            internal readonly bool PlayerVictim;
+
+            internal Scope(GameObject victim, GameObject consumer)
+            {
+                Victim = victim;
+                Consumer = consumer;
+                Game = The.Game;
+                WasRunning = Game?.Running == true;
+                PlayerVictim = ReferenceEquals(The.Player, victim);
+            }
+        }
+
+        private sealed class Captured
+        {
+            internal (string Raw, string Display) Cause;
+        }
+
+        [ThreadStatic]
+        internal static Scope Current;
+        private static readonly ConditionalWeakTable<XRLGame, Captured> FinalDeaths = new ConditionalWeakTable<XRLGame, Captured>();
+
+        private static void Prefix(Consumer __instance, GameObject Object, out Scope __state)
+        {
+            __state = Current;
+            if (QuestText.IsChinese && Object != null && __instance.ParentObject != null)
+                Current = new Scope(Object, __instance.ParentObject);
+        }
+
+        private static Exception Finalizer(Scope __state, Exception __exception)
+        {
+            var scope = Current;
+            Current = __state;
+            if (scope != __state && scope?.PlayerVictim == true && scope.WasRunning && !scope.Game.Running
+                && IsRawReason(scope.Game.DeathReason) && __exception == null
+                && Render("Player", scope) is string display)
+                FinalDeaths.GetValue(scope.Game, _ => new Captured()).Cause = (scope.Game.DeathReason, display);
+            return __exception;
+        }
+
+        internal static bool IsRawReason(string text)
+            => text?.StartsWith("You were consumed whole by ", StringComparison.Ordinal) == true;
+
+        internal static string Render(string key, Scope scope)
+        {
+            if (!QuestText.IsChinese || scope == null || !CreatureNoticeText.TryText(key, "ConsumedDeath", out string frame))
+                return null;
+            var result = frame.StartReplace().SetSubject(scope.Victim).SetObject(scope.Consumer);
+            if (key == "Dated")
+                result.SetArgument("month", Calendar.GetMonth());
+            return result.ToString();
+        }
+
+        internal static string Summary(string source)
+        {
+            var game = The.Game;
+            if (game == null || !IsRawReason(source))
+                return null;
+            if (Current?.Game == game && Current.PlayerVictim && source == game.DeathReason)
+                return Render("Player", Current);
+            if (!FinalDeaths.TryGetValue(game, out var death) || death.Cause.Raw != game.DeathReason)
+                return null;
+            return source == death.Cause.Raw || source == death.Cause.Raw.Replace("!", ".") ? death.Cause.Display : null;
+        }
+    }
+
+    [HarmonyPatch(typeof(CheckpointingSystem), nameof(CheckpointingSystem.ShowDeathMessage))]
+    internal static class ConsumedDeathPopupPatch
+    {
+        private static void Prefix(ref string message)
+        {
+            const string generic = "You die! (good job)";
+            var scope = ConsumedDeathContext.Current;
+            if (scope?.PlayerVictim == true && (ConsumedDeathContext.IsRawReason(message) || scope.Victim.Count > 1
+                && (message == generic || message == FixedNoticePatch.Translate(generic, "PANEL-0600600D-00BB"))))
+                message = ConsumedDeathContext.Render("Player", scope) ?? message;
+        }
+    }
+
+    [HarmonyPatch(typeof(GameObject), nameof(GameObject.Die))]
+    internal static class ConsumedDeathJournalPatch
+    {
+        private static string Dated(string original, GameObject victim)
+        {
+            var scope = ConsumedDeathContext.Current;
+            return scope?.Victim == victim && scope.PlayerVictim && ConsumedDeathContext.IsRawReason(scope.Game.DeathReason)
+                ? ConsumedDeathContext.Render("Dated", scope) ?? original : original;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            int phrase = code.FindIndex(op => op.LoadsConstant("On the "));
+            int[] sites = Enumerable.Range(0, code.Count - 11).Where(i => i > phrase && i - phrase < 32
+                && code[i].Calls(concat) && code[i + 11].operand is System.Reflection.MethodInfo method
+                && method.DeclaringType == typeof(JournalAPI) && method.Name == nameof(JournalAPI.AddAccomplishment)
+                && PlaceNameGenerationPatch.Unlabelled(code[i + 1])).ToArray();
+            if (phrase >= 0 && sites.Length == 1)
+                code.InsertRange(sites[0] + 1, new[] { new CodeInstruction(OpCodes.Ldarg_0),
+                    CodeInstruction.Call(typeof(ConsumedDeathJournalPatch), nameof(Dated)) });
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(GameObject), nameof(GameObject.Destroy))]
+    internal static class ConsumedCompanionNoticePatch
+    {
+        private static string Notice(string original, GameObject victim)
+        {
+            var scope = ConsumedDeathContext.Current;
+            return scope?.Victim == victim && original.Contains("consumed whole by ")
+                ? ConsumedDeathContext.Render("Companion", scope) ?? original : original;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var stringify = AccessTools.Method(typeof(object), nameof(ToString), Type.EmptyTypes);
+            int title = code.FindIndex(op => op.LoadsConstant("Your companion, "));
+            int[] sites = Enumerable.Range(1, code.Count - 2).Where(i => i > title && i - title < 56
+                && code[i - 1].opcode == OpCodes.Ldloc_2 && code[i].Calls(stringify)
+                && PlaceNameGenerationPatch.Unlabelled(code[i + 1])).ToArray();
+            if (title >= 0 && sites.Length == 2)
+                foreach (int index in sites.Reverse())
+                    code.InsertRange(index + 1, new[] { new CodeInstruction(OpCodes.Ldarg_0),
+                        CodeInstruction.Call(typeof(ConsumedCompanionNoticePatch), nameof(Notice)) });
+            return code;
+        }
+    }
+}

@@ -63,6 +63,8 @@ internal static partial class QuestPreviewProbe
                 VerifyVillageDiscovery(chinese, core.Game, actor, other);
                 VerifyEndingDisplays(chinese, core, catalog);
                 VerifyCreatureNotices(chinese, core, actor, other, workshop);
+                VerifyRemainingNotices(chinese, core, actor, other);
+                VerifyConsumedDeaths(chinese, core);
             });
         }
         finally

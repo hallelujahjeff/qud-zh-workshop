@@ -16,6 +16,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.Names;
     using XRL.UI;
     using XRL.World;
+    using XRL.World.Text;
+    using XRL.World.WorldBuilders;
 
     internal static class PlaceText
     {
@@ -80,6 +82,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return Present(source);
         }
 
+        internal static string RememberMissing(string secret, HistoricEntitySnapshot snapshot, string property, string kind)
+        {
+            if (!string.IsNullOrEmpty(secret) && !snapshot.hasProperty(property))
+                The.Game?.StringGameState?.TryAdd(MissingPrefix + secret, kind);
+            return secret;
+        }
+
         private static string PresentDecorated(string label)
         {
             string projected = Present(label);
@@ -119,6 +128,49 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 }
             }
             return projected == label ? label : template.StartReplace().SetArgument("label", projected, Silent: true).ToString();
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class HistoricMissingLocationPatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.Method(typeof(JoppaWorldBuilder), nameof(JoppaWorldBuilder.AddVillages));
+            yield return AccessTools.Method(typeof(JoppaWorldBuilder), nameof(JoppaWorldBuilder.AddSultanHistoryLocations));
+        }
+
+        private static string RegionName(string source, HistoricEntitySnapshot snapshot)
+            => QuestText.IsChinese && !snapshot.hasProperty("newName") && PlaceText.TryText("Unknown:Region", out string text)
+                ? text : PlaceText.Present(source);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            bool village = original.Name == nameof(JoppaWorldBuilder.AddVillages);
+            string property = village ? "name" : "newName";
+            var read = AccessTools.Method(typeof(HistoricEntitySnapshot), nameof(HistoricEntitySnapshot.GetProperty));
+            var add = AccessTools.Method(typeof(JoppaWorldBuilder), nameof(JoppaWorldBuilder.AddSecret));
+            int secret = code.FindIndex(op => op.Calls(add));
+            int snapshot = Enumerable.Range(3, code.Count - 3).FirstOrDefault(i => code[i].Calls(read)
+                && code[i - 2].LoadsConstant(property) && code[i - 1].LoadsConstant("unknown")
+                && code[i - 3].opcode == OpCodes.Ldloc_S);
+            if (secret < 0 || snapshot < 3
+                || code.Count(op => op.Calls(add)) != 1 || !PlaceNameGenerationPatch.Unlabelled(code[secret + 1]))
+                return code;
+            var load = code[snapshot - 3];
+            int reveal = village ? -1 : code.FindIndex(op => op.LoadsConstant("You discover =regionName=."));
+            var set = AccessTools.Method(typeof(ReplaceBuilder), nameof(ReplaceBuilder.SetArgument));
+            if (!village && (reveal < 0 || reveal + 5 >= code.Count || !code[reveal + 2].LoadsConstant("regionName")
+                || !code[reveal + 5].Calls(set) || !PlaceNameGenerationPatch.Unlabelled(code[reveal + 4])))
+                return code;
+            code.InsertRange(secret + 1, new[] { new CodeInstruction(load.opcode, load.operand),
+                new CodeInstruction(OpCodes.Ldstr, property), new CodeInstruction(OpCodes.Ldstr, village ? "Village" : "Region"),
+                CodeInstruction.Call(typeof(PlaceText), nameof(PlaceText.RememberMissing)) });
+            if (!village)
+                code.InsertRange(reveal + 4, new[] { new CodeInstruction(load.opcode, load.operand),
+                    CodeInstruction.Call(typeof(HistoricMissingLocationPatch), nameof(RegionName)) });
+            return code;
         }
     }
 

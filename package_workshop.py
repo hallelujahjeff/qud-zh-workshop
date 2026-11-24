@@ -34,6 +34,7 @@ from reward_and_speech_catalog import add as reward_and_speech_catalog
 from village_coda_catalog import add as village_coda_catalog
 from end_game_catalog import add as end_game_catalog
 from creature_notice_catalog import add as creature_notice_catalog
+from remaining_notice_catalog import add as remaining_notice_catalog
 
 
 ROOT = Path(__file__).resolve().parent
@@ -203,6 +204,7 @@ def main():
         catalog = village_coda_catalog(catalog, args.merged_resources)
         catalog = end_game_catalog(catalog, args.merged_resources)
         catalog = creature_notice_catalog(catalog, args.merged_resources)
+        catalog = remaining_notice_catalog(catalog, args.merged_resources)
         catalog, native_payload[SPICE_OUTPUT] = cookbook_catalog(
             catalog, native_payload[SPICE_OUTPUT], args.merged_resources, stock_data)
         source = b"\n".join((source, (MOD / "StatusNoticeReplacers.cs").read_bytes(),
@@ -212,6 +214,8 @@ def main():
                              (MOD / "VillageCodaDisplayPatch.cs").read_bytes(),
                              (MOD / "EndGameDisplayPatch.cs").read_bytes(),
                              (MOD / "CreatureNoticePatch.cs").read_bytes(),
+                             (MOD / "SecretAndReplicaPatch.cs").read_bytes(),
+                             (MOD / "ConsumedDeathPatch.cs").read_bytes(),
                              (MOD / "CampfireIngredientPatch.cs").read_bytes(),
                              (MOD / "MarkovTitlePatch.cs").read_bytes(),
                              (MOD / "MarkovBookDisplayPatch.cs").read_bytes()))
@@ -226,7 +230,7 @@ def main():
         coverage += "、固定与数值提示、射击中断及命中、地点及日志"
     if native_payload:
         coverage += "、变异说明及选择、角色创建、能力与状态"
-    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.44.0",
+    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.45.0",
                     Title="卡德洞窟简体中文 Harmony 预览",
                     Description=f"2.0.212.32 本地测试。汉化{coverage}，需要启用脚本模组及提供 zh 的语言包。")
     package("QudZhHarmonyPreview", {
