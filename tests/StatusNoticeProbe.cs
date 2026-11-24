@@ -22,7 +22,7 @@ internal static partial class QuestPreviewProbe
 {
     private const string StatusMark = "〔第2轮〕";
 
-    private static void VerifyStatusNotices(bool chinese, string workshop, string catalog)
+    private static void VerifyStatusNotices(bool chinese, string workshop, string catalog, string stock)
     {
         if (AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.StatusNoticeReplacers") == null)
             return;
@@ -65,6 +65,7 @@ internal static partial class QuestPreviewProbe
                 VerifyCreatureNotices(chinese, core, actor, other, workshop);
                 VerifyRemainingNotices(chinese, core, actor, other);
                 VerifyConsumedDeaths(chinese, core);
+                VerifyDamageDeaths(chinese, core, stock);
             });
         }
         finally

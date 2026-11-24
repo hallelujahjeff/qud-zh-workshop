@@ -164,8 +164,8 @@ internal static partial class QuestPreviewProbe
             return;
         var die = AccessTools.Method(typeof(GameObject), nameof(GameObject.Die));
         var destroy = AccessTools.Method(typeof(GameObject), nameof(GameObject.Destroy));
-        var dated = AccessTools.Method(AccessTools.TypeByName(ns + "ConsumedDeathJournalPatch"), "Dated");
-        var notice = AccessTools.Method(AccessTools.TypeByName(ns + "ConsumedCompanionNoticePatch"), "Notice");
+        var dated = AccessTools.Method(AccessTools.TypeByName(ns + "PlayerDeathJournalPatch"), "Dated");
+        var notice = AccessTools.Method(AccessTools.TypeByName(ns + "CompanionDeathNoticePatch"), "Notice");
         Check(PatchProcessor.GetCurrentInstructions(die).Count(op => op.Calls(dated)) == 1
             && PatchProcessor.GetCurrentInstructions(destroy).Count(op => op.Calls(notice)) == 2,
             "The stock dated or companion death displays are not bound.");

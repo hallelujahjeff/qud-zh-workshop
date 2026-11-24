@@ -87,26 +87,29 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     }
 
     [HarmonyPatch(typeof(CheckpointingSystem), nameof(CheckpointingSystem.ShowDeathMessage))]
-    internal static class ConsumedDeathPopupPatch
+    internal static class PlayerDeathPopupPatch
     {
-        private static void Prefix(ref string message)
+        private static void Prefix(ref string message, bool SayYouDied)
         {
             const string generic = "You die! (good job)";
             var scope = ConsumedDeathContext.Current;
             if (scope?.PlayerVictim == true && (ConsumedDeathContext.IsRawReason(message) || scope.Victim.Count > 1
                 && (message == generic || message == FixedNoticePatch.Translate(generic, "PANEL-0600600D-00BB"))))
                 message = ConsumedDeathContext.Render("Player", scope) ?? message;
+            else if (SayYouDied)
+                message = DamageDeathText.Popup(The.Player, message) ?? message;
         }
     }
 
     [HarmonyPatch(typeof(GameObject), nameof(GameObject.Die))]
-    internal static class ConsumedDeathJournalPatch
+    internal static class PlayerDeathJournalPatch
     {
         private static string Dated(string original, GameObject victim)
         {
             var scope = ConsumedDeathContext.Current;
             return scope?.Victim == victim && scope.PlayerVictim && ConsumedDeathContext.IsRawReason(scope.Game.DeathReason)
-                ? ConsumedDeathContext.Render("Dated", scope) ?? original : original;
+                ? ConsumedDeathContext.Render("Dated", scope) ?? original
+                : DamageDeathText.Dated(victim, The.Game?.DeathReason) ?? original;
         }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
@@ -120,19 +123,20 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 && PlaceNameGenerationPatch.Unlabelled(code[i + 1])).ToArray();
             if (phrase >= 0 && sites.Length == 1)
                 code.InsertRange(sites[0] + 1, new[] { new CodeInstruction(OpCodes.Ldarg_0),
-                    CodeInstruction.Call(typeof(ConsumedDeathJournalPatch), nameof(Dated)) });
+                    CodeInstruction.Call(typeof(PlayerDeathJournalPatch), nameof(Dated)) });
             return code;
         }
     }
 
     [HarmonyPatch(typeof(GameObject), nameof(GameObject.Destroy))]
-    internal static class ConsumedCompanionNoticePatch
+    internal static class CompanionDeathNoticePatch
     {
-        private static string Notice(string original, GameObject victim)
+        private static string Notice(string original, GameObject victim, string reason, string thirdPerson, string legacy, string verb)
         {
             var scope = ConsumedDeathContext.Current;
             return scope?.Victim == victim && original.Contains("consumed whole by ")
-                ? ConsumedDeathContext.Render("Companion", scope) ?? original : original;
+                ? ConsumedDeathContext.Render("Companion", scope) ?? original
+                : DamageDeathText.Companion(victim, reason, thirdPerson, legacy, verb) ?? original;
         }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
@@ -143,10 +147,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             int[] sites = Enumerable.Range(1, code.Count - 2).Where(i => i > title && i - title < 56
                 && code[i - 1].opcode == OpCodes.Ldloc_2 && code[i].Calls(stringify)
                 && PlaceNameGenerationPatch.Unlabelled(code[i + 1])).ToArray();
-            if (title >= 0 && sites.Length == 2)
+            if (title >= 0 && title + 20 < code.Count && sites.Length == 2 && code[title + 15].opcode == OpCodes.Ldloc_0
+                && code[title + 20].opcode == OpCodes.Ldloc_1)
                 foreach (int index in sites.Reverse())
-                    code.InsertRange(index + 1, new[] { new CodeInstruction(OpCodes.Ldarg_0),
-                        CodeInstruction.Call(typeof(ConsumedCompanionNoticePatch), nameof(Notice)) });
+                    code.InsertRange(index + 1, new[] { new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldarg_1),
+                        new CodeInstruction(OpCodes.Ldarg_S, (byte)4), new CodeInstruction(OpCodes.Ldloc_1),
+                        new CodeInstruction(OpCodes.Ldloc_0), CodeInstruction.Call(typeof(CompanionDeathNoticePatch), nameof(Notice)) });
             return code;
         }
     }
