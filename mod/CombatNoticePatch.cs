@@ -60,6 +60,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (!QuestText.IsChinese || asserted)
                 return original;
+            if (fragment && MeleeNoticeText.DisplayHit(raw, source, physics.ParentObject) is string hit)
+                return hit;
             string scope = raw switch
             {
                 "from %t attack." => "QudL10n.RightPanelLog.Damage.DefaultAttack",

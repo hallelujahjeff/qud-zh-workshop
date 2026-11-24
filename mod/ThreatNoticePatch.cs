@@ -55,6 +55,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     localized = Render(kind, name, direction);
                 }
             }
+            InterruptWithDisplay(because, cell, target, threat, localized);
+        }
+
+        internal static void InterruptWithDisplay(string because, Cell cell, GameObject target, bool threat, string localized)
+        {
             if (localized == null)
             {
                 AutoAct.Interrupt(because, cell, target, threat);

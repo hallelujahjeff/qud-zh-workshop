@@ -26,6 +26,10 @@ CAMPFIRE_PATCHED = {"LOC-019653", "LOC-019654"}
 CAMPFIRE_REUSED = {"LOC-019656", "LOC-019657"}
 CAMPFIRE_BOOK = "LOC-019655"
 MARK = "〔第2轮〕"
+MELEE_HIT = "QudL10n.RightPanelLog.MeleeHit"
+MELEE_INTERRUPT = "QudL10n.RightPanelLog.MeleeInterrupt"
+MELEE_OUTCOME = "QudL10n.RightPanelLog.MeleeOutcome"
+MELEE_OUTCOMES = (2858, *range(2860, 2868))
 DAMAGE_DEFAULT = "QudL10n.RightPanelLog.Damage.DefaultAttack"
 DAMAGE_IMPALEMENT = "HallelujahJeff.QudZh.Damage.Impalement"
 DAMAGE_SHRAPNEL = "HallelujahJeff.QudZh.Damage.Shrapnel"
@@ -90,6 +94,25 @@ def add(catalog, merged, release, audit):
 
     def state(kind, raw, text):
         write(EFFECTS, EFFECTS + ":EffectName:" + part(kind) + raw, text)
+
+    melee_hits = {
+        f"{side}.{mode}.{damage}.{critical}"
+        for side in ("attack", "defend")
+        for mode in ("terse", "verbose.armed", "verbose.unarmed")
+        for damage in ("positive", "zero")
+        for critical in ("critical", "normal")
+    }
+    for key in sorted(melee_hits):
+        write(MELEE_HIT, key, CLEAN.sub("", value(inputs[MELEE_HIT, key])) + MARK)
+    for key in ("Direct", "Heard", "HeardDirection", "Seen", "SeenDirection"):
+        text = CLEAN.sub("", value(inputs[MELEE_INTERRUPT, key])).replace("=actor=在=direction=", "=actor==direction=")
+        write(MELEE_INTERRUPT, key, text + MARK)
+    for loc in MELEE_OUTCOMES:
+        key = f"LOC-{loc:06d}"
+        [node] = [node for (scope, _), node in inputs.items() if scope == f"QudL10n.RightPanelLog.{key}"]
+        write(MELEE_OUTCOME, key, CLEAN.sub("", value(node)) + MARK)
+    critical = inputs["QudL10n.CombatDamage.Feedback", "*critical hit*"]
+    write(MELEE_OUTCOME, "LOC-002859", CLEAN.sub("", value(critical)) + MARK)
 
     frame = current[AUTOACT, AUTOACT_FORM]
     previous = value(frame)

@@ -63,6 +63,7 @@ internal static partial class QuestPreviewProbe
             ["Bullet"] = new TextConstants.GlyphData { Name = "Bullet", Glyph = "*" },
             ["Cross"] = new TextConstants.GlyphData { Name = "Cross", Glyph = "x" },
             ["Check"] = new TextConstants.GlyphData { Name = "Check", Glyph = "+" },
+            ["DV"] = new TextConstants.GlyphData { Name = "DV", Glyph = "d" },
         });
     }
 
@@ -207,6 +208,7 @@ internal static partial class QuestPreviewProbe
         {
             lastThreat = __result = __instance.ToString();
             lastThreatOptions = (Color, FromDialog, UsePopup, AlwaysVisible);
+            meleeBuilders?.Add((lastThreat, Color, AlwaysVisible));
             return false;
         }
     }

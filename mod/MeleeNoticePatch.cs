@@ -1,0 +1,210 @@
+namespace HallelujahJeff.QudZhWorkshopProbe
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Linq;
+    using System.Reflection;
+    using System.Reflection.Emit;
+    using System.Runtime.CompilerServices;
+    using HarmonyLib;
+    using XRL.Language;
+    using XRL.World;
+    using XRL.World.Capabilities;
+    using XRL.World.Parts;
+    using XRL.World.Text;
+
+    internal static class MeleeNoticeText
+    {
+        private const string Scope = "QudL10n.RightPanelLog.Melee";
+        private const string DirectCause = "you are under attack by ";
+        // Match the original Message instance so damage handlers can still replace or suppress it.
+        private static readonly ConditionalWeakTable<string, Hit> Hits = new();
+
+        private sealed class Hit
+        {
+            internal string Template;
+            internal string Weapon;
+            internal string Penetration;
+            internal int Damage;
+            internal int Roll;
+            internal bool Defending;
+        }
+
+        private static string Name(GameObject obj, bool shortName = true)
+            => NativeParameterReplacers.StripRoundMarks(obj.GetDisplayName(WithoutTitles: shortName, Short: shortName,
+                Reference: shortName));
+
+        private static string Actor(GameObject actor) => actor.IsPlayer() ? "你" : Name(actor);
+
+        private static bool Read(string section, string key, out string text)
+            => Strings.TryGetString(Scope + section, key, out text) && !string.IsNullOrEmpty(text);
+
+        internal static string CriticalParticle(string original)
+            => QuestText.IsChinese && Read("Outcome", "LOC-002859", out string text) ? text : original;
+
+        internal static string Outcome(string original, string id, GameObject attacker, GameObject defender, GameObject weapon, int roll)
+        {
+            if (!QuestText.IsChinese || !Read("Outcome", id, out string frame))
+                return original;
+            var builder = frame.StartReplace().SetArgument("roll", roll, Silent: true);
+            if (frame.Contains("=attacker="))
+                builder.SetArgument("attacker", Actor(attacker), Silent: true);
+            if (frame.Contains("=defender="))
+                builder.SetArgument("defender", Actor(defender), Silent: true);
+            if (frame.Contains("=weapon=") && weapon != null)
+                builder.SetArgument("weapon", Name(weapon), Silent: true);
+            return builder.ToString();
+        }
+
+        internal static string RememberHit(string raw, GameObject attacker, GameObject defender, GameObject weapon,
+            bool critical, int penetrations, Damage damage, string color, int roll)
+        {
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(raw))
+                return raw;
+            bool defending = !attacker.IsPlayer();
+            if (defending && !defender.IsPlayer())
+                return raw;
+            bool terse = IComponent<GameObject>.TerseMessages;
+            string key = (defending ? "defend" : "attack") + (terse ? ".terse." : weapon == null ? ".verbose.unarmed." : ".verbose.armed.")
+                + (damage.Amount > 0 ? "positive." : "zero.") + (critical ? "critical" : "normal");
+            if (Read("Hit", key, out string frame))
+                Hits.GetValue(raw, _ => new Hit {
+                    Template = frame, Weapon = !terse && weapon != null ? Name(weapon, shortName: false) : "",
+                    Penetration = "{{" + color + "|（×" + penetrations + "）}}", Damage = damage.Amount,
+                    Roll = roll, Defending = defending,
+                });
+            return raw;
+        }
+
+        internal static string DisplayHit(string raw, GameObject source, GameObject target)
+        {
+            if (raw == null || !Hits.TryGetValue(raw, out var hit))
+                return null;
+            string attacker = !hit.Defending ? "" : source == null ? "来袭的攻击" : source == target ? "自己" : Actor(source);
+            return hit.Template.StartReplace().SetArgument("attacker", attacker, Silent: true)
+                .SetArgument("weapon", hit.Weapon, Silent: true).SetArgument("penetrationDisplay", hit.Penetration, Silent: true)
+                .SetArgument("damage", hit.Damage, Silent: true).SetArgument("roll", hit.Roll, Silent: true).ToString();
+        }
+
+        internal static void Interrupt(string cause, Cell cell, GameObject actor, bool threat)
+        {
+            string display = QuestText.IsChinese ? InterruptText(cause) : null;
+            ThreatNoticeText.InterruptWithDisplay(cause, cell, actor, threat, display);
+        }
+
+        private static string InterruptText(string raw)
+        {
+            const string fighting = " fighting";
+            if (string.IsNullOrEmpty(raw))
+                return null;
+            if (raw.StartsWith(DirectCause, StringComparison.Ordinal))
+                return RenderCause("Direct", raw.Substring(DirectCause.Length), null);
+            string key = raw.StartsWith("you see ", StringComparison.Ordinal) ? "Seen"
+                : raw.StartsWith("you hear ", StringComparison.Ordinal) ? "Heard" : null;
+            if (key == null)
+                return null;
+            int start = key == "Seen" ? 8 : 9;
+            int split = raw.LastIndexOf(fighting, StringComparison.Ordinal);
+            if (split <= start)
+                return null;
+            string direction = raw.Substring(split + fighting.Length).Trim();
+            string compass = direction.Replace(" ", "");
+            if (compass.StartsWith("往", StringComparison.Ordinal) || compass.StartsWith("向", StringComparison.Ordinal))
+                compass = compass.Substring(1);
+            string place = compass switch {
+                "北" or "东北" or "东" or "东南" or "南" or "西南" or "西" or "西北" => "在" + compass + "边",
+                "here" => "在近处", "somewhere" => "在某处",
+                _ => NarrativeDisplayPatch.Direction(direction, moving: false),
+            };
+            return RenderCause(key, raw.Substring(start, split - start), place);
+        }
+
+        private static string RenderCause(string key, string name, string direction)
+        {
+            if (!string.IsNullOrEmpty(direction))
+                key += "Direction";
+            return Read("Interrupt", key, out string frame)
+                ? frame.StartReplace().SetArgument("actor", NarrativeDisplayPatch.Reference(NativeParameterReplacers.StripRoundMarks(name)))
+                    .SetArgument("direction", direction ?? "", Silent: true).ToString()
+                : null;
+        }
+    }
+
+    [HarmonyPatch(typeof(Combat), "MeleeAttackWithWeaponInternal")]
+    internal static class MeleeNoticePatch
+    {
+        private static readonly int[] Interrupts = { 0x05C4, 0x08D5, 0x098E };
+        private static readonly (int Offset, string Id, bool Colored)[] Outcomes = {
+            (0x11C6, "LOC-002858", false), (0x19D9, "LOC-002860", true),
+            (0x1A4E, "LOC-002861", false), (0x1AF4, "LOC-002862", true),
+            (0x1B53, "LOC-002863", true), (0x1B9C, "LOC-002864", true),
+            (0x1BF1, "LOC-002865", false), (0x1C68, "LOC-002866", false), (0x1CB4, "LOC-002867", false),
+        };
+
+        [HarmonyPriority(Priority.First)]
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var locals = original.GetMethodBody()?.LocalVariables;
+            if (locals == null || locals.Count <= 59 || locals[1].LocalType != typeof(int)
+                || locals[5].LocalType != typeof(Damage) || locals[11].LocalType != typeof(int)
+                || locals[13].LocalType != typeof(bool) || locals[54].LocalType != typeof(string)
+                || locals[57].LocalType != typeof(Event) || locals[59].LocalType != typeof(TextBuilder))
+                return code;
+            var offsets = FixedNoticePatch.StockOffsets(code);
+            int CallAt(int offset, MethodInfo to)
+            {
+                int i = Array.IndexOf(offsets, offset);
+                return i > 3 && code[i].Calls(to) && PlaceNameGenerationPatch.Unlabelled(code[i]) ? i : -1;
+            }
+
+            var interrupt = AccessTools.Method(typeof(AutoAct), nameof(AutoAct.Interrupt),
+                new[] { typeof(string), typeof(Cell), typeof(GameObject), typeof(bool) });
+            var colored = AccessTools.Method(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.AddPlayerMessage),
+                new[] { typeof(string), typeof(char), typeof(bool) });
+            var plain = AccessTools.Method(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.AddPlayerMessage),
+                new[] { typeof(string), typeof(string), typeof(bool) });
+            var set = AccessTools.Method(typeof(Event), nameof(Event.SetParameter), new[] { typeof(string), typeof(string) });
+            int[] interrupts = Interrupts.Select(offset => CallAt(offset, interrupt)).ToArray();
+            int[] outcomes = Outcomes.Select(rule => CallAt(rule.Offset, rule.Colored ? colored : plain)).ToArray();
+            int hit = CallAt(0x1778, set);
+            var particle = AccessTools.Method(typeof(GameObject), nameof(GameObject.ParticleText),
+                new[] { typeof(string), typeof(char), typeof(bool), typeof(float), typeof(float) });
+            var critical = Enumerable.Range(0, code.Count - 7).Where(i => code[i].LoadsConstant("*critical hit*")
+                && code[i + 1].IsLdarg(0) && PlaceNameGenerationPatch.Unlabelled(code[i + 1]) && code[i + 7].Calls(particle)).ToArray();
+            if (hit < 0 || !ValidHitBuilder(code, hit) || interrupts.Any(index => index < 0)
+                || outcomes.Any(index => index < 0 || !FixedNoticePatch.SimpleArgument(code[index - 2])
+                    || !code[index - 1].LoadsConstant(1L)) || critical.Length != 1)
+                return code;
+
+            var boundInterrupt = AccessTools.Method(typeof(MeleeNoticeText), nameof(MeleeNoticeText.Interrupt));
+            foreach (int i in interrupts)
+                code[i].operand = boundInterrupt;
+            var display = AccessTools.Method(typeof(MeleeNoticeText), nameof(MeleeNoticeText.Outcome));
+            var remember = AccessTools.Method(typeof(MeleeNoticeText), nameof(MeleeNoticeText.RememberHit));
+            var inserts = new Dictionary<int, CodeInstruction[]> {
+                [critical[0] + 1] = new[] { CodeInstruction.Call(typeof(MeleeNoticeText), nameof(MeleeNoticeText.CriticalParticle)) },
+                [hit] = new[] {
+                    new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldarg_1), new CodeInstruction(OpCodes.Ldarg_2),
+                    new CodeInstruction(OpCodes.Ldloc_S, (byte)13), new CodeInstruction(OpCodes.Ldloc_1),
+                    new CodeInstruction(OpCodes.Ldloc_S, (byte)5), new CodeInstruction(OpCodes.Ldloc_S, (byte)54),
+                    new CodeInstruction(OpCodes.Ldloc_S, (byte)11), new CodeInstruction(OpCodes.Call, remember),
+                },
+            };
+            for (int i = 0; i < outcomes.Length; i++)
+                inserts.Add(outcomes[i] - 2, new[] {
+                    new CodeInstruction(OpCodes.Ldstr, Outcomes[i].Id), new CodeInstruction(OpCodes.Ldarg_0),
+                    new CodeInstruction(OpCodes.Ldarg_1), new CodeInstruction(OpCodes.Ldarg_2),
+                    new CodeInstruction(OpCodes.Ldloc_S, (byte)11), new CodeInstruction(OpCodes.Call, display),
+                });
+            foreach (var insert in inserts.OrderByDescending(item => item.Key))
+                code.InsertRange(insert.Key, insert.Value);
+            return code;
+        }
+
+        private static bool ValidHitBuilder(List<CodeInstruction> code, int i)
+            => code[i - 4].IsLdloc() && code[i - 4].LocalIndex() == 57 && code[i - 3].LoadsConstant("Message")
+                && code[i - 2].IsLdloc() && code[i - 2].LocalIndex() == 59
+                && code[i - 1].Calls(AccessTools.Method(typeof(object), nameof(ToString), Type.EmptyTypes));
+    }
+}
