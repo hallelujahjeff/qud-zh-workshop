@@ -366,14 +366,16 @@ def add(catalog, merged, release, audit):
         for critical in ("critical", "normal")
     }
     for key in sorted(melee_hits):
-        write(MELEE_HIT, key, CLEAN.sub("", value(inputs[MELEE_HIT, key])) + MARK)
+        text = CLEAN.sub("", value(inputs[MELEE_HIT, key])).replace("［=roll=］", "［命中检定 =roll=］")
+        write(MELEE_HIT, key, text + MARK)
     for key in ("Direct", "Heard", "HeardDirection", "Seen", "SeenDirection"):
         text = CLEAN.sub("", value(inputs[MELEE_INTERRUPT, key])).replace("=actor=在=direction=", "=actor==direction=")
         write(MELEE_INTERRUPT, key, text + MARK)
     for loc in MELEE_OUTCOMES:
         key = f"LOC-{loc:06d}"
         [node] = [node for (scope, _), node in inputs.items() if scope == f"QudL10n.RightPanelLog.{key}"]
-        write(MELEE_OUTCOME, key, CLEAN.sub("", value(node)) + MARK)
+        text = CLEAN.sub("", value(node)).replace("［=roll=］", "［命中检定 =roll=］")
+        write(MELEE_OUTCOME, key, text + MARK)
     critical = inputs["QudL10n.CombatDamage.Feedback", "*critical hit*"]
     write(MELEE_OUTCOME, "LOC-002859", CLEAN.sub("", value(critical)) + MARK)
     for loc in (2852, 2854, 2855, 2856, 2857):

@@ -639,6 +639,17 @@ internal static partial class QuestPreviewProbe
         System.Console.WriteLine("Tonic targeting: fifteen original picker/failure cases and four robot immunity cases, preserving phase, flight, inventory and popup behavior.");
     }
 
+    private static GameObject defaultDamageFixtureTarget;
+
+    private static bool DefaultDamageFixtureEvent(GameObject __instance, Event E, ref bool __result)
+    {
+        if (__instance != defaultDamageFixtureTarget || E.ID != "TakeDamage")
+            return true;
+        Check(E.GetStringParameter("Message") == "from %t attack.", "The default damage producer changed its raw event message.");
+        __result = __instance.Physics.ProcessTakeDamage(E);
+        return false;
+    }
+
     private static void VerifyDamageBranches(bool chinese, GameObject player, GameObject hazard)
     {
         const string attack = "from %t attack.";
@@ -693,6 +704,36 @@ internal static partial class QuestPreviewProbe
         hazard.Render.Visible = false;
         Hit(attack, 1, hazard, null, "damage", false, false, null, null, ignoreVisibility: false);
         hazard.Render.Visible = true;
+
+        var fixture = new Harmony("hallelujahjeff.qud.zh.default-damage.fixture");
+        fixture.Patch(AccessTools.Method(typeof(GameObject), nameof(GameObject.FireEvent), new[] { typeof(Event) }),
+            prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), nameof(DefaultDamageFixtureEvent))));
+        fixture.Patch(AccessTools.Method(typeof(Damage), nameof(Damage.PlaySound)),
+            prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), nameof(SkipConsumedUi))));
+        try
+        {
+            foreach (var (victim, source, amount, zh, fallback) in new[] {
+                (player, hazard, 1, "你因尖刺的攻击受到1点伤害。", "You take 1 damage from the spike trap's attack."),
+                (hazard, player, 0, "尖刺因你的攻击没有受到伤害。", "The spike trap takes no damage from your attack."),
+            })
+            {
+                defaultDamageFixtureTarget = victim;
+                int before = victim.hitpoints;
+                stepOutput.Clear();
+                Check(victim.TakeDamage(amount, (System.Text.StringBuilder)null, Attributes: "Bludgeoning IgnoreResist", Owner: source,
+                    Attacker: source, IgnoreVisibility: true, ShowForInanimate: true) && victim.hitpoints == before - amount,
+                    "The original default damage overload changed the damage result.");
+                string expected = chinese ? zh + StatusMark : fallback;
+                Check(stepOutput.Count == 1 && ColorUtility.StripFormatting(stepOutput[0].Message) == expected,
+                    "The default attack did not reach the correct player or observer log: " + string.Join(" / ", stepOutput));
+            }
+        }
+        finally
+        {
+            defaultDamageFixtureTarget = null;
+            fixture.UnpatchAll(fixture.Id);
+        }
+        System.Console.WriteLine("Default damage: original StringBuilder overload, raw event and both player and observer display sites verified.");
     }
 
     private static void VerifyTrapBranches(bool chinese, XRLCore core, GameObject actor, GameObject hazard, Type patch)

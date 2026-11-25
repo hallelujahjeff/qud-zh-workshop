@@ -354,6 +354,29 @@ internal static partial class QuestPreviewProbe
                 cases++;
             }
             System.Console.WriteLine($"Melee guards: {cases} stock shield and reach scenarios with original chance, signed AV, stun duration and display order.");
+
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.PlayWorldSound)), nameof(SkipConsumedUi), Priority.First);
+            var route = typeof(HallelujahJeff.QudZhWorkshopProbe.NarrativeRoutePatch);
+            Check(PatchProcessor.GetCurrentInstructions(AccessTools.Method(typeof(Combat), nameof(Combat.SwoopAttack)))
+                .Count(op => op.Calls(AccessTools.Method(route, "Encode"))) == 1, "The original swoop notice did not bind.");
+            foreach (var (attacker, visible, direction) in new[] {
+                (player, true, "E"), (other, true, "E"), (other, false, "E"), (other, true, (string)null),
+            })
+            {
+                guardVisible = visible ? attacker : null;
+                guardHidden = visible ? null : attacker;
+                attacker.SetIntProperty("SuspendFlight", 2);
+                stepOutput.Clear();
+                Check(!Combat.SwoopAttack(attacker, direction) && attacker.GetIntProperty("SuspendFlight") == 2
+                    && Combat.TrackShieldBlock == 0, "An empty swoop changed the original return or flight state.");
+                bool shown = visible && direction != null;
+                string expected = Read((attacker == player ? "你" : guardName) + "俯冲出击。",
+                    attacker == player ? "You swoop down to attack." : guardName + " swoops down to attack.");
+                expected = ColorCoding.ConsequentialColorize(expected, attacker);
+                Check(stepOutput.Count == (shown ? 1 : 0) && (!shown || lastStepLogColor == null
+                    && stepOutput[0].Message == expected), "The native swoop gate or text changed: " + string.Join(" / ", stepOutput));
+            }
+            System.Console.WriteLine("Swoop notices: player, visible opponent, hidden opponent and cancel paths verified through the original method.");
         }
         finally
         {

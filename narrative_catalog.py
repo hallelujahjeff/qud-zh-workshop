@@ -109,7 +109,7 @@ def generate(release, audit, catalog, native_review=None):
         if not value or CLEAN.search(value):
             raise ValueError(f"Missing reviewed narrative resource: {loc}{suffix}")
         display = normalize(value, actor_only, dual)
-        revised = (loc in {"LOC-000814", "LOC-002625", "LOC-002993", "LOC-002996", "LOC-003002", "LOC-003310", "LOC-003317",
+        revised = (loc in {"LOC-000814", "LOC-002625", "LOC-002868", "LOC-002993", "LOC-002996", "LOC-003002", "LOC-003310", "LOC-003317",
                            "LOC-003322", "LOC-003500", "LOC-004280", "LOC-004865", "LOC-004876", "LOC-004885", "LOC-004900", "LOC-004921", "LOC-004926",
                            "LOC-004932", "LOC-005313", "LOC-005320", "LOC-005477", "LOC-005583", "LOC-005594",
                            "LOC-005900", "LOC-005905", "LOC-005922", "LOC-005997", "LOC-006001", "LOC-006007", "LOC-006012",
@@ -187,6 +187,9 @@ def generate(release, audit, catalog, native_review=None):
         elif loc == "LOC-002380":
             raw("QudL10n.LOC-002380", "=actor.exactLegacyMessageSubject==actor.exactSpacedVerb:are= =state=!")
             raw("QudL10n.LOC-002380", "=actor.exactLegacyMessageSubject==actor.exactSpacedVerb:are=!", ":empty")
+        elif loc == "LOC-002868":
+            context, source = keys[0]
+            add(loc, "", texts[context, source].replace("俯冲下来发动攻击", "俯冲出击"), True)
         elif loc == "LOC-002993":
             raw(keys[0][0], "Other")
         elif loc == "LOC-005984":

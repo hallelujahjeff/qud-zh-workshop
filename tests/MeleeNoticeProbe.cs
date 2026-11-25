@@ -282,7 +282,7 @@ internal static partial class QuestPreviewProbe
                 string expected = attack ? "你" + (terse ? "" : "用长剑") + action + detail + "，" + damage + "！"
                     : "夜猎手" + (terse ? "" : "用长剑") + action + "你" + detail + "，" + damage + "。";
                 if (!terse)
-                    expected += "［17］";
+                    expected += "［命中检定 17］";
                 Display(line, expected + mark, melee.RawHit.Replace("%T", foe.T(WithoutTitles: true, Short: true)));
                 if (chinese && !terse)
                     Check(line.Contains("{{" + Stat.GetResultColor(2) + "|（×2）}}")
@@ -295,8 +295,8 @@ internal static partial class QuestPreviewProbe
                 var block = Run(attack, terse, pen: 0);
                 Check(block.Result.Hits == 1 && block.Result.Penetrations == 0 && block.Before == block.After && stepOutput.Count == 1
                     && melee.RawHit == null, "The original blocked hit emitted a damage event.");
-                string local = attack ? terse ? "你没能穿透夜猎手的护甲。" : "你用长剑没能穿透夜猎手的护甲。［17］"
-                    : terse ? "夜猎手没能穿透你的护甲。" : "夜猎手用长剑没能穿透你的护甲！［17］";
+                string local = attack ? terse ? "你没能穿透夜猎手的护甲。" : "你用长剑没能穿透夜猎手的护甲。［命中检定 17］"
+                    : terse ? "夜猎手没能穿透你的护甲。" : "夜猎手用长剑没能穿透你的护甲！［命中检定 17］";
                 string english = attack ? terse ? "You don't penetrate " + foe.poss("armor") + "."
                     : "You don't penetrate " + foe.poss("armor") + " with " + player.its_(weapon) + ". [17]"
                     : terse ? foe.Does("don't") + " penetrate your armor." : foe.Does("don't") + " penetrate your armor with " + foe.its_(weapon) + "! [17]";
@@ -309,7 +309,7 @@ internal static partial class QuestPreviewProbe
                 var canceled = Run(attack, false, cancel: true);
                 Check(canceled.Before == canceled.After && stepOutput.Count == 1 && melee.RawHit != null,
                     "A rejected damage event changed HP or emitted extra logs.");
-                Display(stepOutput[0].Message, (attack ? "你的攻击" : "夜猎手的攻击") + "没能造成伤害！［17］" + mark,
+                Display(stepOutput[0].Message, (attack ? "你的攻击" : "夜猎手的攻击") + "没能造成伤害！［命中检定 17］" + mark,
                     attack ? "You fail to deal damage with your attack! [17]" : foe.Does("fail") + " to deal damage with " + foe.its + " attack! [17]");
             }
             Run(true, false, cancel: true, suppress: true);
@@ -355,13 +355,13 @@ internal static partial class QuestPreviewProbe
                     string actual = (string)display.Invoke(null, new object[] { raw, attacker, target });
                     string expected = (attack ? "你" : "夜猎手") + "徒手" + (critical ? "暴击命中" : "命中")
                         + (attack ? "" : "你") + "（×2），" + (damage > 0 ? "造成6点伤害" : "未造成伤害") + (attack ? "！" : "。")
-                        + "［17］" + mark;
+                        + "［命中检定 17］" + mark;
                     Display(actual, expected, "");
                 }
                 var outcome = AccessTools.Method(renderer, "Outcome");
                 foreach (var (id, expected) in new[] {
-                    ("LOC-002864", "你没能穿透夜猎手的护甲。{{y|［17］}}"),
-                    ("LOC-002867", "夜猎手没能穿透你的护甲！［17］"),
+                    ("LOC-002864", "你没能穿透夜猎手的护甲。{{y|［命中检定 17］}}"),
+                    ("LOC-002867", "夜猎手没能穿透你的护甲！［命中检定 17］"),
                 })
                 {
                     bool attack = id == "LOC-002864";
