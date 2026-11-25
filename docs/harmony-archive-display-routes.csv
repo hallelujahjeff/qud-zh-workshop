@@ -229,3 +229,6 @@
 060097B4,XRL.World.Parts.ConversationScript.AttemptConversation,0.153.0,原版中文字符串查表,原无对话分支和沉默模式实跑，检查带色对象名及原返回值
 060097A4,XRL.World.Parts.ConversationScript.HandleEvent(BeginConversationEvent),0.153.0,原版中文字符串与代词显示,原开场事件实跑称谓交换及前置位置，核对复数、非人称和两行分隔
 06007FA9,XRL.World.Conversations.Parts.WaterRitualBegin.HandleEvent(EnterElementEvent),0.153.0,Harmony 显示挂钩,双语实跑距离及液体不足的拒绝分支，原判定和带色名词均保持
+06007F28,XRL.World.Conversations.Parts.LibrarianGiveBook.HandleEvent(GetChoiceTagEvent),0.154.0,Harmony 标签挂钩,实跑原版标签事件并核对中英文字和绿色标记
+06007F2A,XRL.World.Conversations.Parts.LibrarianGiveBook.HandleEvent(EnterElementEvent),0.154.0,Harmony 菜单与叙述挂钩,实跑筛选、移交请求及经验，核对纪事、壁画和传说的原版入口
+0600996A,XRL.World.Parts.MechanimistLibrarian.Initialize,0.154.0,Harmony 生成显示文字挂钩,核对原头衔和简介赋值位置及双语输出

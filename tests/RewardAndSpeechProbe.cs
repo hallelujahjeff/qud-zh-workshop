@@ -45,6 +45,13 @@ internal static partial class QuestPreviewProbe
     private static List<string> councilActions;
     private static GameObject councilHeirloom;
     private static string conversationGate;
+    private static List<(int, int)> librarySelection;
+    private static List<(GameObject Book, int Count)> librarySplits;
+    private static List<GameObject> libraryReceived;
+    private static bool libraryAccept;
+    private static int? libraryXP;
+    private static (string Title, string[] Rows, int[] Stacks) libraryMenu;
+    private static List<(string Text, string Mural, string Gospel)> libraryRecords;
 
     private static bool CaptureConversationFailure(string Message)
     {
@@ -380,6 +387,202 @@ internal static partial class QuestPreviewProbe
         VerifyConversationItemReceipt(chinese, player);
         VerifySpindleCouncil(chinese);
         VerifyConversationFailures(chinese);
+        VerifyLibraryDonation(chinese);
+    }
+
+    private static bool LibraryHotkeys(ref HotkeySpread __result)
+    {
+        __result = new HotkeySpread(new List<UnityEngine.KeyCode> { UnityEngine.KeyCode.A, UnityEngine.KeyCode.B });
+        return false;
+    }
+
+    private static bool PickLibraryBooks(string Title, IReadOnlyList<string> Options, IReadOnlyList<int> Stacks,
+        IReadOnlyList<char> Hotkeys, bool AllowEscape, ref List<(int, int)> __result)
+    {
+        Check(AllowEscape && Hotkeys.SequenceEqual("ab"), "The original donation selection changed its hotkeys or escape.");
+        libraryMenu = (Title, Options.ToArray(), Stacks.ToArray());
+        __result = librarySelection;
+        return false;
+    }
+
+    private static bool LibrarySplit(GameObject __instance, int Count, GameObject OwningObject, ref GameObject __result)
+    {
+        Check(OwningObject == The.Player, "The original split used a different donor.");
+        librarySplits.Add((__instance, Count));
+        __result = __instance;
+        return false;
+    }
+
+    private static bool LibraryReceive(GameObject __instance, GameObject Object, ref bool __result)
+    {
+        Check(__instance == The.Speaker, "The donation used a different recipient.");
+        if (libraryAccept)
+            libraryReceived.Add(Object);
+        __result = libraryAccept;
+        return false;
+    }
+
+    private static bool LibraryAward(GameObject __instance, int Amount, GameObject InfluencedBy, ref int __result)
+    {
+        Check(__instance == The.Player && InfluencedBy == The.Speaker && libraryXP == null,
+            "The donation awarded experience more than once or changed its attribution.");
+        libraryXP = Amount;
+        __result = Amount;
+        return false;
+    }
+
+    private static bool LibraryRecord(string text, string muralText, string gospelText, string aggregateWith,
+        string category, MuralCategory muralCategory, MuralWeight muralWeight, long time, bool revealed)
+    {
+        Check(aggregateWith == "DonateBook" && category == "general" && muralCategory == MuralCategory.LearnsSecret
+            && muralWeight == MuralWeight.Low && time == -1 && revealed,
+            "The stock donation changed its chronicle identity.");
+        libraryRecords.Add((text, muralText, gospelText));
+        return false;
+    }
+
+    private static void VerifyLibraryDonation(bool chinese)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.library.fixture");
+        var hooks = new List<MethodBase>();
+        void Hook(MethodBase target, string probe)
+        {
+            fixture.Patch(target, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), probe)) { priority = Priority.First });
+            hooks.Add(target);
+        }
+        var priorCore = XRLCore.Core;
+        var priorGenders = Gender.Genders;
+        var priorPronouns = PronounSet.DefaultPlayer;
+        var priorOutputs = placeOutput;
+        var priorSpeaker = ConversationUI.Speaker;
+        GameObject Item(string name, int count = 1, double value = 0)
+        {
+            var item = new GameObject { Render = new Render { DisplayName = name }, GenderName = "neuter", PronounSetName = "" };
+            GC.SuppressFinalize(item);
+            item.SetBlueprint(new GameObjectBlueprint { Name = "Donation fixture " + name });
+            item.Physics = new Physics { ParentObject = item };
+            item.SetIntProperty("ProperNoun", 1);
+            if (value > 0)
+            {
+                item.SetIntProperty("LibrarianAwardable", 1);
+                item.AddPart(new Commerce { Value = value }, DoRegistration: false);
+                item.Stacker = new Stacker { ParentObject = item, StackCount = count };
+            }
+            return item;
+        }
+        try
+        {
+            var core = Blank<XRLCore>();
+            core.Game = Blank<XRLGame>();
+            var player = Item(chinese ? "旅人" : "Traveler");
+            core.Game.Player = new GamePlayer { _Body = player };
+            XRLCore.Core = core;
+            Gender.Genders = new StringMap<Gender> { ["neuter"] = new Gender("neuter") };
+            PronounSet.DefaultPlayer = new PronounSet(_PossessiveAdjective: "your");
+            ConversationUI.Speaker = Item("Sheba Hagadias");
+            The.Speaker.SetStringProperty("CreatureType", chinese ? "鹿角人" : "hindren");
+            player.Inventory = new Inventory { ParentObject = player };
+            var first = Item(chinese ? "{{Y|旧纪事}}〔本轮〕" : "{{Y|The Chronicle}}", 3, 10);
+            var second = Item(chinese ? "{{C|虫谱}}" : "{{C|The Insects}}", 1, 15);
+            var important = Item(chinese ? "重要书籍" : "Important book", 1, 20);
+            important.SetIntProperty("Important", 2);
+            Hook(AccessTools.Method(typeof(HotkeySpread), "get", new[] { typeof(IEnumerable<string>) }), nameof(LibraryHotkeys));
+            Hook(AccessTools.Method(typeof(Popup), nameof(Popup.PickSeveral)), nameof(PickLibraryBooks));
+            Hook(AccessTools.Method(typeof(Popup), nameof(Popup.ShowFail)), nameof(CaptureConversationFailure));
+            Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.SplitStack)), nameof(LibrarySplit));
+            Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.ReceiveObject), new[] { typeof(GameObject), typeof(bool), typeof(string) }), nameof(LibraryReceive));
+            Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.AwardXP)), nameof(LibraryAward));
+            Hook(AccessTools.Method(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment)), nameof(LibraryRecord));
+            Hook(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayUISound)), nameof(SkipConsumedUi));
+            placeOutput = new();
+            librarySplits = new();
+            libraryReceived = new();
+            libraryRecords = new();
+            var donor = new LibrarianGiveBook();
+            var label = new GetChoiceTagEvent();
+            Check(!donor.HandleEvent(label) && label.Tag == (chinese ? "{{g|[捐赠书籍]}}" + StatusMark : "{{g|[Give Books]}}"),
+                "The donation tag did not use its original event: " + label.Tag);
+            lastPopup = null;
+            Check(!donor.HandleEvent(new EnterElementEvent()) && lastPopup == (chinese
+                ? "你没有可捐赠的书籍。" + StatusMark : "You have no books to give."), "Wrong empty donation refusal: " + lastPopup);
+            player.Inventory.Objects.Add(important);
+            lastPopup = null;
+            Check(!donor.HandleEvent(new EnterElementEvent()) && lastPopup == (chinese
+                ? "你只有标为重要的书籍。要捐赠哪本，请先取消它的重要标记。" + StatusMark
+                : "You only have books you've marked important. Unmark any you wish to donate."), "Wrong important-only refusal: " + lastPopup);
+            player.Inventory.Objects.AddRange(new[] { first, second });
+            librarySelection = new();
+            Check(!donor.HandleEvent(new EnterElementEvent()) && librarySplits.Count == 0 && libraryXP == null,
+                "Canceling the display changed the donation.");
+            string ChoiceName(GameObject book, int xp) => chinese
+                ? NativeParameterReplacers.StripRoundMarks(book.GetDisplayName(1120)) + " [{{C|" + xp + "}} 点经验]" + StatusMark
+                : book.GetDisplayName(1120) + " [{{C|" + xp + "}} XP]";
+            Check(libraryMenu.Title == (chinese ? "选择要捐赠的书籍。" + StatusMark : "Choose books to give.")
+                && libraryMenu.Rows.SequenceEqual(new[] { ChoiceName(first, 4), ChoiceName(second, 9) })
+                && libraryMenu.Stacks.SequenceEqual(new[] { 3, 1 }), "Wrong donation list, quantities or projected XP.");
+            librarySelection = new() { (0, 2), (1, 1) };
+            foreach (bool accepted in new[] { false, true })
+            {
+                libraryAccept = accepted;
+                libraryXP = null;
+                librarySplits.Clear();
+                libraryReceived.Clear();
+                libraryRecords.Clear();
+                placeOutput.Clear();
+                donor.HandleEvent(new EnterElementEvent());
+                Check(librarySplits.SequenceEqual(new[] { (first, 2), (second, 1) })
+                    && libraryReceived.SequenceEqual(accepted ? new[] { first, second } : Array.Empty<GameObject>())
+                    && libraryXP == (accepted ? 17 : 0) && first.HasIntProperty("LibrarianAwarded") == accepted
+                    && second.HasIntProperty("LibrarianAwarded") == accepted, "Donation changed the original transfer order, count, or XP.");
+                string[] popups = placeOutput.Select(row => row.Text).ToArray();
+                string commentary = accepted
+                    ? "希巴·哈加迪亚斯对「{{Y|旧纪事}}」与「{{C|虫谱}}」作了一番颇有见地的点评。"
+                    : "希巴·哈加迪亚斯没有收到任何书。";
+                Check(popups.Length == 2 && (chinese ? popups[0].EndsWith(commentary + StatusMark)
+                        : popups[0].Contains(" some insightful commentary on "))
+                    && popups[1] == (chinese ? "你获得了 {{C|" + libraryXP + "}} 点经验。" + StatusMark : "You gain {{C|" + libraryXP + "}} XP.")
+                    && !lastPopupLogged, "The original donation feedback or XP display changed: " + string.Join(" / ", popups));
+                Check(libraryRecords.Count == (accepted ? 2 : 0), "The original donation recorded nondelivered books.");
+                foreach (var entry in libraryRecords)
+                {
+                    Check(PetEitherOr.ContainsAccomplishmentExclusion(entry.Text),
+                        "The translated donation fell out of the original Sheba journal exclusion: " + entry.Text);
+                    Check(chinese ? entry.Text.Contains("希巴·哈加迪亚斯为你讲解了《") && entry.Text.EndsWith(StatusMark)
+                            && entry.Mural.Contains("=name=的善意") && entry.Gospel.Contains("图书管理员希巴·哈加迪亚斯（鹿角人）")
+                            && entry.Gospel.Contains("=name=在六日高跷附近")
+                            : entry.Text.Contains(" provided you with insightful commentary on ") && entry.Mural.Contains("Remember the kindness of =name=")
+                            && entry.Gospel.Contains("the hindren librarian  Sheba Hagadias"),
+                        "The donation left a chronicle untranslated or changed its deferred name: " + entry);
+                }
+            }
+            Check(!PetEitherOr.ContainsAccomplishmentExclusion(chinese ? "希巴·哈加迪亚斯望向远方。" : "An unrelated journal note."),
+                "An unrelated note was added to the donation exclusion.");
+            var initialize = AccessTools.DeclaredMethod(typeof(MechanimistLibrarian), nameof(MechanimistLibrarian.Initialize));
+            var display = AccessTools.Method(typeof(LibraryDonationDisplayPatch), "FixedText");
+            var code = PatchProcessor.GetCurrentInstructions(initialize);
+            string[] labels = code.Select((op, index) => (op, index)).Where(pair => pair.op.Calls(display))
+                .Select(pair => (string)code[pair.index - 1].operand).ToArray();
+            Check(labels.Length == 2, "The generated librarian profile was not bound to the stock initializer.");
+            string Show(string label) => (string)display.Invoke(null, new[] { label });
+            Check(Show(labels[0]) == (chinese ? "六日高跷图书管理员" : labels[0])
+                && (chinese ? Show(labels[1]).Contains("希巴·哈加迪亚斯")
+                    && Show(labels[1]).EndsWith(StatusMark) && !Show(labels[1]).Contains("=pronouns.")
+                    : Show(labels[1]) == labels[1]), "The generated librarian title or description changed incorrectly.");
+        }
+        finally
+        {
+            foreach (var hook in hooks)
+                fixture.Unpatch(hook, HarmonyPatchType.All, fixture.Id);
+            XRLCore.Core = priorCore;
+            Gender.Genders = priorGenders;
+            PronounSet.DefaultPlayer = priorPronouns;
+            placeOutput = priorOutputs;
+            ConversationUI.Speaker = priorSpeaker;
+            librarySelection = null;
+            libraryRecords = null;
+            libraryXP = null;
+        }
+        Console.WriteLine("Library donation: original filters, tags, menu, cancel, stacks, transfer, experience and journal inputs passed.");
     }
 
     private static void VerifyConversationFailures(bool chinese)

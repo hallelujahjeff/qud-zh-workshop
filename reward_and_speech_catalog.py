@@ -20,6 +20,15 @@ DYNAMIC_QUEST = "DynamicQuestConversationHelper "
 CONVERSATION_FAILURE = "ConversationScript Fail "
 PRONOUN_EXCHANGE = "ConversationScript PronounExchange"
 WATER_RITUAL_FAILURE = "QudL10n.DialogueFaction.WaterRitual.Begin"
+LIBRARY = "QudL10n.DialogueFaction.LibraryDonation"
+LIBRARY_ACTIONS = "QudL10n.DialogueFaction.Actions"
+LIBRARY_FIXED = (
+    "Choose books to give.",
+    "You have no books to give.",
+    "You only have books you've marked important. Unmark any you wish to donate.",
+    "{{g|[Give Books]}}",
+)
+LIBRARY_CHRONICLE = "QudL10n.LOC-001665"
 COUNCIL_LINES = {
     "DelegateAddress": (COUNCIL + ".DelegateAddress", "Statement"),
     "Heirloom": (COUNCIL + ".Heirloom", "Statement"),
@@ -124,4 +133,26 @@ def add(catalog, merged):
     for key in ("TooFar", "NeedLiquid"):
         text = CLEAN.sub("", value(inputs["QudL10n.DialogueFaction.WaterRitual", key]))
         ET.SubElement(root, "string", Context=WATER_RITUAL_FAILURE, ID=key, Value=text + MARK, QudL10nScoped="true")
+    for key in (*LIBRARY_FIXED, "BookChoice", "DonationXP"):
+        text = CLEAN.sub("", value(inputs[LIBRARY_ACTIONS, key]))
+        ET.SubElement(root, "string", Context=LIBRARY, ID=key, Value=text + MARK, QudL10nScoped="true")
+    for key in ("Commentary", "CommentaryNoBooks"):
+        text = CLEAN.sub("", value(inputs["QudL10n.RightPanelLog.LOC-001670", key])).replace("=books.andList=", "=books=")
+        ET.SubElement(root, "string", Context=LIBRARY, ID=key, Value=text + MARK, QudL10nScoped="true")
+    for target, prefix in (("Journal", "=librarianName="), ("Mural", "Remember the kindness"), ("Gospel", "At a remote library")):
+        resource = next(node for (context, key), node in inputs.items() if context == LIBRARY_CHRONICLE and key.startswith(prefix))
+        text = CLEAN.sub("", value(resource)).replace("示巴·哈加迪亚斯", "=librarianName=")
+        text = text.replace("=creatureType|reviewZhReference=图书管理员", "图书管理员")
+        if target == "Gospel":
+            text = text.replace("=librarianName=。", "=librarianName==species=。")
+        ET.SubElement(root, "string", Context=LIBRARY, ID=target, Value=text + MARK, QudL10nScoped="true")
+    ET.SubElement(root, "string", Context=LIBRARY, ID="Sheba Hagadias", Value="希巴·哈加迪亚斯", QudL10nScoped="true")
+    raw_title = "librarian of the Stilt"
+    title = CLEAN.sub("", value(inputs["QudL10n.DialogueFaction.Titles", raw_title]))
+    ET.SubElement(root, "string", Context=LIBRARY, ID=raw_title, Value=title, QudL10nScoped="true")
+    (biography,) = [(key, node) for (context, key), node in inputs.items()
+                    if context == "QudL10n.DialogueFaction.Librarian" and key.startswith("In the narthex of the Stilt,")]
+    raw, node = biography
+    text = CLEAN.sub("", value(node)).replace("示巴·哈加迪亚斯", "希巴·哈加迪亚斯")
+    ET.SubElement(root, "string", Context=LIBRARY, ID=raw, Value=text + MARK, QudL10nScoped="true")
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)

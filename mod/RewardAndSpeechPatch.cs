@@ -133,6 +133,138 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch]
+    internal static class LibraryDonationDisplayPatch
+    {
+        private const string Scope = "QudL10n.DialogueFaction.LibraryDonation";
+        private const string Sheba = "Sheba Hagadias";
+        private const string LibrarianTitle = "librarian of the Stilt";
+        private static readonly HashSet<string> Fixed = new(StringComparer.Ordinal) {
+            "Choose books to give.", "You have no books to give.",
+            "You only have books you've marked important. Unmark any you wish to donate.", "{{g|[Give Books]}}",
+        };
+
+        private static readonly (int Offset, string Method, int Arity)[] Combinations = {
+            (0xE9, nameof(BookChoice), 4), (0x29A, nameof(Journal), 4),
+            (0x2F1, nameof(Mural), 1), (0x32D, nameof(Gospel), 1),
+            (0x3C6, nameof(Commentary), 4), (0x3EC, nameof(Experience), 3),
+        };
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(LibrarianGiveBook), nameof(LibrarianGiveBook.HandleEvent), new[] { typeof(GetChoiceTagEvent) });
+            yield return AccessTools.DeclaredMethod(typeof(LibrarianGiveBook), nameof(LibrarianGiveBook.HandleEvent), new[] { typeof(EnterElementEvent) });
+            yield return AccessTools.DeclaredMethod(typeof(MechanimistLibrarian), nameof(MechanimistLibrarian.Initialize));
+        }
+
+        private static string FixedText(string source) => ClassicInterfaceText.Find(Scope, source) ?? source;
+
+        private static string LibrarianName(string name) => CombatNoticeText.Reference(name).Replace(Sheba, FixedText(Sheba));
+
+        private static string BookChoice(string book, string prefix, string xp, string suffix)
+            => CharacterSheetText.Frame(Scope, "BookChoice", ("book", NativeParameterReplacers.StripRoundMarks(book)), ("xp", xp))
+                ?? string.Concat(book, prefix, xp, suffix);
+
+        private static string Experience(string prefix, string xp, string suffix)
+            => CharacterSheetText.Frame(Scope, "DonationXP", ("xp", xp)) ?? string.Concat(prefix, xp, suffix);
+
+        private static string Journal(string librarian, string prefix, string title, string suffix)
+            => CharacterSheetText.Frame(Scope, "Journal", ("librarianName", LibrarianName(librarian)),
+                ("bookName", NativeParameterReplacers.StripRoundMarks(title))) ?? string.Concat(librarian, prefix, title, suffix);
+
+        private static string Mural(string[] parts)
+            => ClassicInterfaceText.Find(Scope, "Mural") is string frame
+                ? frame.StartReplace().SetArgument("historyName", "=name=", Silent: true)
+                    .SetArgument("librarianName", LibrarianName(parts[5]))
+                    .SetArgument("bookName", NativeParameterReplacers.StripRoundMarks(parts[1])).ToString()
+                : string.Concat(parts);
+
+        private static string Gospel(string[] parts)
+        {
+            if (ClassicInterfaceText.Find(Scope, "Gospel") is not string frame)
+                return string.Concat(parts);
+            string species = CombatNoticeText.Reference(parts[1]);
+            return frame.StartReplace().SetArgument("historyName", "=name=", Silent: true)
+                .SetArgument("librarianName", FixedText(Sheba))
+                .SetArgument("bookName", NativeParameterReplacers.StripRoundMarks(parts[3]))
+                .SetArgument("species", string.IsNullOrEmpty(species) ? "" : "（" + species + "）").ToString();
+        }
+
+        private static string Commentary(string speaker, string prefix, string books, string suffix, List<GameObject> received)
+        {
+            string frame = ClassicInterfaceText.Find(Scope, received.Count == 0 ? "CommentaryNoBooks" : "Commentary");
+            if (frame == null)
+                return string.Concat(speaker, prefix, books, suffix);
+            string list = NativeParameterReplacers.List(null, received.Select(book =>
+                "「" + NativeParameterReplacers.StripRoundMarks(book.ShortDisplayNameSingle) + "」").ToArray());
+            return frame.StartReplace().SetArgument("speaker", LibrarianName(CombatNoticeText.Name(The.Speaker)))
+                .SetArgument("books", list).ToString();
+        }
+
+        internal static bool IsShebaDonation(string text)
+        {
+            string frame = ClassicInterfaceText.Find(Scope, "Journal");
+            if (text == null || frame == null)
+                return false;
+            int title = frame.IndexOf("=bookName|reviewZhBookTitle=", StringComparison.Ordinal);
+            if (title < 0)
+                return false;
+            string prefix = frame[..title].Replace("=librarianName=", FixedText(Sheba));
+            string suffix = frame[(title + "=bookName|reviewZhBookTitle=".Length)..];
+            return text.StartsWith(prefix, StringComparison.Ordinal) && text.EndsWith(suffix, StringComparison.Ordinal);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            if (original.DeclaringType == typeof(MechanimistLibrarian))
+            {
+                int[] description = Enumerable.Range(0, code.Count - 1).Where(i => code[i].opcode == OpCodes.Ldstr
+                    && code[i].operand is string source && (source == LibrarianTitle || source.StartsWith("In the narthex of the Stilt,", StringComparison.Ordinal)))
+                    .ToArray();
+                if (description.Length == 2 && description.All(i => PlaceNameGenerationPatch.Unlabelled(code[i + 1])))
+                    foreach (int index in description.Reverse())
+                        code.Insert(index + 1, CodeInstruction.Call(typeof(LibraryDonationDisplayPatch), nameof(FixedText)));
+                return code;
+            }
+            var offsets = FixedNoticePatch.StockOffsets(code);
+            bool tag = original.GetParameters()[0].ParameterType == typeof(GetChoiceTagEvent);
+            var choices = Enumerable.Range(0, code.Count - 1).Where(i => code[i].opcode == OpCodes.Ldstr
+                && code[i].operand is string source && Fixed.Contains(source)).ToArray();
+            if (choices.Length != (tag ? 1 : 3) || choices.Any(i => code[i + 1].blocks.Count != 0))
+                return code;
+            var updates = new List<(int Index, string Method)>();
+            if (!tag)
+                foreach (var (offset, method, arity) in Combinations)
+                {
+                    int i = Array.IndexOf(offsets, offset);
+                    var types = arity == 1 ? new[] { typeof(string[]) } : Enumerable.Repeat(typeof(string), arity).ToArray();
+                    if (i < 0 || !code[i].Calls(AccessTools.Method(typeof(string), nameof(string.Concat), types))
+                        || !PlaceNameGenerationPatch.Unlabelled(code[i]))
+                        return code;
+                    updates.Add((i, method));
+                }
+            foreach (var (index, method) in updates)
+                code[index].operand = AccessTools.Method(typeof(LibraryDonationDisplayPatch), method);
+            foreach (var (index, method) in updates.AsEnumerable().Reverse())
+                if (method == nameof(Commentary))
+                    code.Insert(index, CodeInstruction.LoadLocal(8)); // Successfully transferred books in their original order.
+            foreach (int index in choices.Reverse())
+                code.Insert(index + 1, CodeInstruction.Call(typeof(LibraryDonationDisplayPatch), nameof(FixedText)));
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(PetEitherOr), nameof(PetEitherOr.ContainsAccomplishmentExclusion))]
+    internal static class LibraryAccomplishmentExclusionPatch
+    {
+        private static void Postfix(string accomplishment, ref bool __result)
+        {
+            if (!__result && LibraryDonationDisplayPatch.IsShebaDonation(accomplishment))
+                __result = true;
+        }
+    }
+
     [HarmonyPatch(typeof(KithAndKinFinale), nameof(KithAndKinFinale.Reward))]
     internal static class KithAndKinRewardPatch
     {
