@@ -11,6 +11,7 @@ using XRL.World;
 using XRL.World.Capabilities;
 using XRL.World.Parts;
 using XRL.World.Parts.Skill;
+using XRL.World.Skills;
 using XRL.World.Tinkering;
 
 internal static partial class QuestPreviewProbe
@@ -474,6 +475,174 @@ internal static partial class QuestPreviewProbe
         Check(slottedMenu.Actions["RechargeEnergyCell"].FireOn == battery, "Slotted recharge lost its target.");
         recharge.RemoveSkill(player);
         Console.WriteLine($"Tinkering displays: {(chinese ? "zh" : "en")} {samples} native scenarios and menu XML.");
+        VerifyDataDiskDisplays(chinese, harmony, player, locker, create);
         VerifyVendorTrade(chinese, harmony, player, create);
+    }
+
+    private static Func<GameObject> dataDiskSample;
+
+    private static bool DataDiskSample(string Blueprint, ref GameObject __result)
+    {
+        if (Blueprint != "3D Cobblers" || dataDiskSample == null)
+            return true;
+        __result = dataDiskSample();
+        return false;
+    }
+
+    private static void VerifyDataDiskDisplays(bool chinese, Harmony harmony, GameObject player, BitLocker locker,
+        Func<string, bool, GameObject> create)
+    {
+        const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
+        var patch = AccessTools.TypeByName(ns + "TinkeringDisplayRoutes");
+        if (patch == null)
+            return;
+        var names = AccessTools.TypeByName(ns + "TinkeringSchematicDisplayPatch");
+        var show = AccessTools.Method(typeof(TinkeringScreen), nameof(TinkeringScreen.Show),
+            new[] { typeof(GameObject), typeof(GameObject), typeof(IEvent) });
+        var disk = typeof(DataDisk);
+        MethodInfo Event(Type type) => AccessTools.Method(disk, nameof(DataDisk.HandleEvent), new[] { type });
+        foreach (var (method, helper, name, expected) in new[] {
+            (Event(typeof(GetDisplayNameEvent)), names, "SchematicName", 2),
+            (Event(typeof(InventoryActionEvent)), names, "SchematicName", 1),
+            (Event(typeof(GetShortDescriptionEvent)), patch, "SampleDescription", 1),
+            (Event(typeof(GetShortDescriptionEvent)), patch, "AppendRequirement", 1),
+            (Event(typeof(GetShortDescriptionEvent)), patch, "KnownRecipe", 1),
+            (AccessTools.Method(disk, nameof(DataDisk.GetRequiredSkillHumanReadable), new[] { typeof(int) }), patch, "Skill", 3),
+            (show, names, "SchematicName", 1),
+            (show, patch, "VisibleSchematicName", 2),
+            (show, patch, "NavigationKeys", 1),
+            (AccessTools.Method(typeof(TinkeringScreen), nameof(TinkeringScreen.PerformUITinkerMod)), names, "SchematicName", 1),
+        })
+        {
+            int actual = PatchProcessor.GetCurrentInstructions(method).Count(op => op.Calls(AccessTools.Method(helper, name)));
+            Check(actual == expected, $"Stock {method.DeclaringType.Name}.{method.Name} bound {actual} {name} sites, expected {expected}.");
+        }
+
+        string Text(string zh, string en) => chinese ? zh + StatusMark : en;
+        var visible = AccessTools.Method(patch, "VisibleSchematicName");
+        var build = new TinkerData { Type = "Build", Blueprint = "3D Cobblers", DisplayName = "{{Y|3D cobblers}}", Tier = 3 };
+        var mod = new TinkerData { Type = "Mod", Blueprint = "[mod]ModReinforced", DisplayName = "{{G|reinforced}}", Tier = 3 };
+        var unknown = new TinkerData { Type = "Build", Blueprint = "FixtureUnknownSchematic", DisplayName = "{{Y|Unknown blueprint}}" };
+        Check((string)visible.Invoke(null, new object[] { build }) == Text("{{Y|三维鞋匠}}", build.DisplayName)
+            && (string)visible.Invoke(null, new object[] { mod }) == Text("{{G|加固}}", mod.DisplayName)
+            && (string)visible.Invoke(null, new object[] { unknown }) == unknown.DisplayName, "Wrong rendered schematic row or fallback.");
+        string modLabel = chinese ? "{{G|加固}}" : mod.DisplayName;
+        string modRow = Strings._T("Tinkering ConsoleUI Mod and Cost", "=modname= <=cost=>")
+            .SetArgument("modname", modLabel).SetArgument("cost", "{{R|R}}").ToString();
+        Check(modRow == Text("{{G|加固}} <{{R|R}}>", "{{G|reinforced}} <{{R|R}}>"), "Wrong mod row and bit colors: " + modRow);
+        const string nav = "< {{W|7}} Journal | Skills {{W|9}} >";
+        Check((string)AccessTools.Method(patch, "NavigationKeys").Invoke(null, new object[] { nav })
+            == Text("< {{W|7}} 日志 | 技能 {{W|9}} >", nav), "Wrong fixed hotkey layout.");
+        Console.WriteLine($"Schematic rows: {(chinese ? "zh" : "en")} 5 output samples and 4 original UI sites.");
+
+        var skillField = AccessTools.Field(typeof(SkillFactory), "_Factory");
+        var priorFactory = skillField.GetValue(null);
+        var known = TinkerData.KnownRecipes;
+        var sampleMethod = AccessTools.Method(typeof(GameObject), nameof(GameObject.CreateSample), new[] { typeof(string) });
+        harmony.Patch(sampleMethod, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), nameof(DataDiskSample))));
+        const string rawDescription = "Here lies a waydroid in unknowing slumber. Might a willing tinker give it life again?";
+        const string zhDescription = "一具路径机器人静静地躺着，仿佛陷入无知无觉的沉睡。会有哪位工匠愿意让它重新运转吗？";
+        string sampleName = chinese ? "{{Y|三维鞋匠}}" : "{{Y|3D cobblers}}";
+        int quantity = 1;
+        dataDiskSample = () =>
+        {
+            var sample = create(sampleName, false);
+            sample.AddPart(new TinkerItem { ParentObject = sample, NumberMade = quantity }, DoRegistration: false);
+            sample.AddPart(new Description { ParentObject = sample, _Short = rawDescription }, DoRegistration: false);
+            if (chinese)
+                sample.SetIntProperty("ProperNoun", 1);
+            return sample;
+        };
+        var diskObject = create(chinese ? "数据盘" : "data disk", false);
+        var part = new DataDisk { ParentObject = diskObject, Data = mod };
+        diskObject.AddPart(part, DoRegistration: false);
+        try
+        {
+            skillField.SetValue(null, Activator.CreateInstance(typeof(SkillFactory), nonPublic: true));
+            TinkerData.KnownRecipes = new List<TinkerData>();
+            TinkerItem.BitCostMap[build.Blueprint] = "R";
+            foreach (var (tier, suffix) in new[] { (3, "I"), (4, "II"), (6, "II"), (7, "III") })
+                Check(DataDisk.GetRequiredSkillHumanReadable(tier) == (chinese ? "工匠 " : "Tinker ") + suffix,
+                    "The stock required-skill tier or fallback changed.");
+
+            string Display(bool knownName) => GetDisplayNameEvent.GetFor(diskObject, diskObject.Render.DisplayName, AsIfKnown: knownName);
+            string hidden = Display(false);
+            string shown = Display(true);
+            Check(!hidden.Contains(modLabel) && shown.Contains(Text("：[{{W|物品改装}}] {{C|{{G|加固}}}}",
+                ": [{{W|Item mod}}] - {{C|{{G|reinforced}}}}")), "The stock data disk name or knowledge gate changed: " + hidden + " / " + shown);
+            string Describe()
+            {
+                var description = new GetShortDescriptionEvent { Object = diskObject };
+                Check(part.HandleEvent(description), "The stock description handler stopped processing.");
+                return description.Postfix.ToString();
+            }
+            bool Act(string command) => part.HandleEvent(new InventoryActionEvent { Command = command, Actor = player, Item = diskObject });
+            string SkillLine(string suffix) => Text("\n\n{{rules|需要：}}工匠 " + suffix, "\n\n{{rules|Requires:}} Tinker " + suffix);
+            repair = (null, null, DialogResult.Cancel, 0, 0);
+            lastPopup = null;
+            mod.Tier = 7;
+            Act("LearnFromDataDisk");
+            Check(lastPopup == Text("你缺少所需技能：工匠 III！", "You don't have the required skill: Tinker III!")
+                && TinkerData.KnownRecipes.Count == 0 && repair.DestroyCalls == 0, "Failed skill check consumed the disk or used the wrong text: " + lastPopup);
+            mod.Tier = 3;
+            Act("LearnFromDataDisk");
+            Check(lastPopup == Text("你学会了「{{W|{{G|加固}}}}」改装。", "You learn the item modification {{W|{{G|reinforced}}}}.")
+                && TinkerData.KnownRecipes.SequenceEqual(new[] { mod }) && repair.DestroyCalls == 1 && mod.DisplayName == "{{G|reinforced}}",
+                "The stock learning popup, disk consumption, or recipe data changed: " + lastPopup);
+            Act("LearnFromDataDisk");
+            Check(lastPopup == Text("你已掌握这张图纸上的技术！", "You already know that recipe!") && repair.DestroyCalls == 1,
+                "Already-known learning altered the recipe or consumed a disk: " + lastPopup);
+            string description = Describe();
+            string knownLine = Text("\n\n{{rules|你已掌握这张图纸上的技术。}}", "\n\n{{rules|You already know this recipe.}}");
+            Check(description.StartsWith(chinese ? "\n可用于改装物品：加固" : "\nAdds item modification: Reinforced")
+                && description.EndsWith(SkillLine("I") + knownLine, StringComparison.Ordinal),
+                "Wrong modification description, known recipe postfix or line order: " + description);
+
+            part.Data = build;
+            build.Tier = 6;
+            int destroysBeforeFailedBuild = repair.DestroyCalls;
+            Act("BuildFromDataDisk");
+            Check(lastPopup == Text("你缺少所需技能：工匠 II！", "You don't have the required skill: Tinker II!")
+                && TinkerData.KnownRecipes.Count == 1 && repair.DestroyCalls == destroysBeforeFailedBuild,
+                "Wrong build skill failure or disk consumption: " + lastPopup);
+            part.ObjectName = null;
+            shown = Display(true);
+            Check(shown.Contains(chinese ? "：{{C|" : ": {{C|") && shown.Contains(sampleName)
+                && shown.Contains("<") && shown.EndsWith(chinese ? ">" + StatusMark : ">", StringComparison.Ordinal)
+                && !shown.Contains(">>"),
+                "Build disk name lost an item name, color, or bit cost: " + shown);
+            foreach (int count in new[] { 1, 4 })
+            {
+                quantity = count;
+                description = Describe();
+                Check(description.Contains(chinese ? "{{rules|可制作：}}" : "{{rules|Creates:}} ")
+                    && (count == 1 || description.Contains(chinese ? "4 件" : "four "))
+                    && description.Contains(Text(zhDescription, rawDescription))
+                    && description.EndsWith(SkillLine("II"), StringComparison.Ordinal),
+                    "Build disk description lost its number, sample text or requirement order: " + description);
+            }
+            build.Tier = 3;
+            locker.BitStorage.Clear();
+            int destroysBeforeBuild = repair.DestroyCalls;
+            Act("BuildFromDataDisk");
+            Check(lastPopup.Contains(chinese ? "你缺少所需的工匠元件" : "You don't have the required")
+                && lastPopup.EndsWith(chinese ? "没有工匠元件" + StatusMark : "no bits", StringComparison.Ordinal)
+                && repair.DestroyCalls == destroysBeforeBuild, "Wrong missing bits output or disk consumption: " + lastPopup);
+            Act("LearnFromDataDisk");
+            Check(lastPopup.Contains(chinese ? "你学会了制作" : "You learn to build ")
+                && lastPopup.Contains(chinese ? "三维鞋匠" : "3D cobblers")
+                && TinkerData.KnownRecipes.SequenceEqual(new[] { mod, build })
+                && repair.DestroyCalls > destroysBeforeBuild && build.DisplayName == "{{Y|3D cobblers}}",
+                "Build recipe learning lost the existing localized name or recipe: " + lastPopup);
+            Console.WriteLine($"Data disk: {(chinese ? "zh" : "en")} 16 stock display, skill and learning scenarios.");
+        }
+        finally
+        {
+            TinkerItem.BitCostMap.Remove(build.Blueprint);
+            TinkerData.KnownRecipes = known;
+            skillField.SetValue(null, priorFactory);
+            dataDiskSample = null;
+            harmony.Unpatch(sampleMethod, AccessTools.Method(typeof(QuestPreviewProbe), nameof(DataDiskSample)));
+        }
     }
 }

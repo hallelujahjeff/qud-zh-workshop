@@ -35,7 +35,7 @@ from reward_and_speech_catalog import PSYCHE, RECEIVE_ITEM, REWARD, WRAPPER
 from village_coda_catalog import ENDING, DISCOVERY
 from end_game_catalog import CONFIRM, CULT, SAVE_RESULT
 from creature_notice_catalog import RUNTIME_FIELDS, TEMPERATURES
-from remaining_notice_catalog import (BAETYL_FRAMES, CONSUMED, DISASSEMBLY, DISASSEMBLY_ENTRY, RECHARGE, RITUAL,
+from remaining_notice_catalog import (BAETYL_FRAMES, CONSUMED, DISASSEMBLY, DISASSEMBLY_ENTRY, DISK_DISPLAY, RECHARGE, RITUAL,
                                       TINKERING, TRADE_CATEGORY_UI, TRADE_DROP_REFUSAL, TRADE_SETTLEMENT, VENDOR_ACTIONS, VENDOR_RECHARGE,
                                       VENDOR_REPAIR_IDENTIFY, VENDOR_TITLE)
 from damage_death_catalog import RUNTIME as DAMAGE_DEATH
@@ -243,6 +243,15 @@ def verify(game, merged, review, audit, out):
     for index, case in enumerate(fixtures):
         if BAETYL_FRAMES.get(case["context"]) == case["id"]:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
+        if (case["context"], case["id"]) in DISK_DISPLAY:
+            expected = case["expected"]
+            if case["context"] == "QudL10n.LOC-007862":
+                expected = expected.replace("}} ", "}}", 1)
+            elif case["context"] == "DataDisk InventoryActionEvent MissingRequiredBits":
+                expected = expected.replace("没有元件", "没有工匠元件")
+            elif case["context"] == "DataDisk InventoryActionEvent YouLearnMod":
+                expected = expected.replace("你掌握了", "你学会了「", 1).replace("}}改装。", "}}」改装。")
+            fixtures[index] = case = dict(case, expected=expected, suffix=STATUS_MARK)
         if case["context"] in MARKOV_READING | RECOILER_REVIEWED.keys() | {SPOT, TWO_HEADED, MEAL, CHAVVAH, MAP_SHARE, RECIPE_OFFER, PELLET, TONGUE}:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if case["context"] == SPOT and case["arguments"]["action"] == "explore":

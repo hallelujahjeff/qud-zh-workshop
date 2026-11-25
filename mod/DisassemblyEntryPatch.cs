@@ -97,7 +97,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch(typeof(Disassembly), nameof(Disassembly.Continue))]
     internal static class TinkeringSchematicDisplayPatch
     {
-        private static string SchematicName(TinkerData recipe)
+        internal static string SchematicName(TinkerData recipe)
         {
             string name = recipe.DisplayName;
             if (!QuestText.IsChinese || string.IsNullOrEmpty(name) || string.IsNullOrEmpty(recipe.Blueprint)
@@ -127,6 +127,121 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 code[matches[0]].operand = AccessTools.Method(typeof(TinkeringSchematicDisplayPatch), nameof(SchematicName));
             }
             return code;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class TinkeringDisplayRoutes
+    {
+        private const string Mark = "〔第2轮〕";
+        private const string Requires = "\n\n{{rules|Requires:}} ";
+        private const string Known = "\n\n{{rules|You already know this recipe.}}";
+        private const string Navigation = "< {{W|7}} Journal | Skills {{W|9}} >";
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.Method(typeof(DataDisk), nameof(DataDisk.HandleEvent), new[] { typeof(GetDisplayNameEvent) });
+            yield return AccessTools.Method(typeof(DataDisk), nameof(DataDisk.HandleEvent), new[] { typeof(GetShortDescriptionEvent) });
+            yield return AccessTools.Method(typeof(DataDisk), nameof(DataDisk.HandleEvent), new[] { typeof(InventoryActionEvent) });
+            yield return AccessTools.Method(typeof(DataDisk), nameof(DataDisk.GetRequiredSkillHumanReadable), new[] { typeof(int) });
+            yield return AccessTools.Method(typeof(TinkeringScreen), nameof(TinkeringScreen.Show),
+                new[] { typeof(GameObject), typeof(GameObject), typeof(IEvent) });
+            yield return AccessTools.Method(typeof(TinkeringScreen), nameof(TinkeringScreen.PerformUITinkerMod));
+        }
+
+        private static string Translate(string scope, string raw)
+            => QuestText.IsChinese && Strings.TryGetString(scope, raw, out string text) ? text : raw;
+
+        private static string KnownRecipe(string raw) => Translate("QudL10n.ItemEquipment.DataDisk", raw);
+        private static string Skill(string raw) => Translate("QudL10n DataDisk Skill Fallback", raw);
+        private static string NavigationKeys(string raw) => Translate("QudL10n.ItemEquipment.Crafting.Navigation", raw);
+
+        private static string SampleDescription(string raw)
+            => string.IsNullOrEmpty(raw) ? raw : Translate(DescriptionDisplayPatch.Scope, raw);
+
+        private static TextBuilder AppendRequirement(TextBuilder builder, string skill)
+        {
+            const string key = Requires + "=skillName=";
+            string template = Translate("QudL10n.LOC-007862", key);
+            if (template == key)
+                return builder.Append(Requires).Append(skill);
+            return builder.Append(template.Replace("=skillName=", NativeParameterReplacers.StripRoundMarks(skill)));
+        }
+
+        private static string VisibleSchematicName(TinkerData recipe)
+        {
+            string name = TinkeringSchematicDisplayPatch.SchematicName(recipe);
+            return name == recipe.DisplayName ? name : name + Mark;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var field = AccessTools.Field(typeof(TinkerData), nameof(TinkerData.DisplayName));
+            var schematic = AccessTools.Method(typeof(TinkeringSchematicDisplayPatch), nameof(TinkeringSchematicDisplayPatch.SchematicName));
+
+            if (original.DeclaringType == typeof(TinkeringScreen) && original.Name == nameof(TinkeringScreen.Show))
+            {
+                var names = Enumerable.Range(0, code.Count - 6).Where(i => code[i].LoadsField(field)).ToArray();
+                int[] offsets = { 2, 1, 6, 1 };
+                if (names.Length != offsets.Length)
+                    return code;
+                var consumers = names.Select((i, index) => (code[i + offsets[index]].operand as MethodInfo)?.Name).ToArray();
+                if (!consumers.SequenceEqual(new[] { "SetArgument", "IsNullOrEmpty", "Write", "Concat" }))
+                    return code;
+                var visible = AccessTools.Method(typeof(TinkeringDisplayRoutes), nameof(VisibleSchematicName));
+                Replace(names[0], schematic);
+                Replace(names[2], visible);
+                Replace(names[3], visible);
+                AfterLiterals(nameof(NavigationKeys), Navigation);
+                return code;
+            }
+            if (original.Name == nameof(DataDisk.GetRequiredSkillHumanReadable))
+            {
+                AfterLiterals(nameof(Skill), "Tinker I", "Tinker II", "Tinker III");
+                return code;
+            }
+            if (original.GetParameters()[0].ParameterType == typeof(GetShortDescriptionEvent))
+            {
+                var append = AccessTools.Method(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(string) });
+                var required = AccessTools.Method(typeof(DataDisk), nameof(DataDisk.GetRequiredSkillHumanReadable), Type.EmptyTypes);
+                var sample = AccessTools.Field(typeof(Description), nameof(Description._Short));
+                var descriptionSites = Enumerable.Range(0, code.Count).Where(i => code[i].LoadsField(sample)).ToArray();
+                var requirement = Enumerable.Range(0, code.Count - 4).Where(i => code[i].opcode == OpCodes.Ldstr
+                    && (string)code[i].operand == Requires && code[i + 1].Calls(append) && code[i + 2].IsLdarg(0)
+                    && code[i + 3].Calls(required) && code[i + 4].Calls(append)
+                    && code[i + 1].labels.Count == 0 && code[i + 1].blocks.Count == 0).ToArray();
+                if (descriptionSites.Length != 1 || requirement.Length != 1)
+                    return code;
+                int start = requirement[0];
+                code[start].opcode = code[start + 1].opcode = OpCodes.Nop;
+                code[start].operand = code[start + 1].operand = null;
+                Replace(start + 4, AccessTools.Method(typeof(TinkeringDisplayRoutes), nameof(AppendRequirement)));
+                code.Insert(descriptionSites[0] + 1, CodeInstruction.Call(typeof(TinkeringDisplayRoutes), nameof(SampleDescription)));
+                AfterLiterals(nameof(KnownRecipe), Known);
+                return code;
+            }
+
+            var sites = Enumerable.Range(0, code.Count).Where(i => code[i].LoadsField(field)).ToArray();
+            if (sites.Length == (original.GetParameters()[0].ParameterType == typeof(GetDisplayNameEvent) ? 2 : 1))
+                foreach (int i in sites)
+                    Replace(i, schematic);
+            return code;
+
+            void Replace(int index, MethodInfo method)
+            {
+                code[index].opcode = OpCodes.Call;
+                code[index].operand = method;
+            }
+
+            void AfterLiterals(string method, params string[] literals)
+            {
+                var matches = Enumerable.Range(0, code.Count)
+                    .Where(i => code[i].opcode == OpCodes.Ldstr && literals.Contains(code[i].operand as string)).ToArray();
+                if (matches.Length == literals.Length)
+                    foreach (int i in matches.Reverse())
+                        code.Insert(i + 1, CodeInstruction.Call(typeof(TinkeringDisplayRoutes), method));
+            }
         }
     }
 }

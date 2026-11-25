@@ -5,3 +5,9 @@
 0600D4A9,XRL.UI.TradeUI.ShowTradeScreen,0.61.0,原生字符串模板,买卖双方分类调用同一条已接入的原生模板。绑定和渲染验证保留双层颜色，经典界面待实玩复核
 06002CEA,Qud.UI.TradeLine.setData,0.61.0,原生字符串模板,沿用分类行的原生布尔参数和分类参数，展开或收起时的标记及中文均通过渲染
 06002D11,Qud.UI.TradeScreen.showScreen,0.61.0,原生字符串模板,核对原状态机使用的排序键，离线渲染按名称和按类别，原排序索引保持
+0600A79F,XRL.World.Parts.DataDisk.HandleEvent(GetDisplayNameEvent),0.63.0,Harmony 直接挂钩,原版事件实跑未知与已知改装名及制作名，原知识条件、顺序值和元件配色保留
+0600A7A0,XRL.World.Parts.DataDisk.HandleEvent(GetShortDescriptionEvent),0.63.0,Harmony 直接挂钩,原版事件实跑改装、制作单件及多件、样品短描述、技能要求和已掌握说明
+0600A7A2,XRL.World.Parts.DataDisk.HandleEvent(InventoryActionEvent),0.63.0,Harmony 直接挂钩,原版动作实跑学习改装和制作、已掌握、技能不足及元件不足，材料失败和制作成功待复核
+0600A7A6,XRL.World.Parts.DataDisk.GetRequiredSkillHumanReadable,0.63.0,Harmony 直接挂钩,原版技能查表后备文字实跑四个等级边界，保留原技能标识
+0600D66D,XRL.UI.TinkeringScreen.Show,0.63.0,Harmony 直接挂钩,原版成品行、改装行、已掌握改装列表和固定快捷键的指令绑定及离线渲染通过，界面排版待实玩
+0600D66E,XRL.UI.TinkeringScreen.PerformUITinkerMod,0.63.0,Harmony 直接挂钩,已绑定原改装结果的图纸名后备位置，原成功结果和材料列表待复核

@@ -24,7 +24,33 @@ REPAIR = (
 )
 DISASSEMBLY = "Disassembly"
 DISASSEMBLY_ENTRY = "QudL10n.ItemEquipment.Disassembly"
-MOD_SCHEMATIC = "QudL10n.ItemEquipment.Crafting.Schematic.Mod."
+SCHEMATICS = tuple("QudL10n.ItemEquipment.Crafting.Schematic." + kind + "." for kind in ("Build", "Mod"))
+DISK_SKILLS = "QudL10n DataDisk Skill Fallback"
+DISK_DISPLAY = {
+    ("QudL10n.LOC-007862", "\n\n{{rules|Requires:}} =skillName="): "\n\n{{rules|需要：}}=skillName=",
+    ("QudL10n.ItemEquipment.DataDisk", "\n\n{{rules|You already know this recipe.}}"):
+        "\n\n{{rules|你已掌握这张图纸上的技术。}}",
+    ("QudL10n.ItemEquipment.Crafting.Navigation", "< {{W|7}} Journal | Skills {{W|9}} >"):
+        "< {{W|7}} 日志 | 技能 {{W|9}} >",
+    ("DataDisk GetDisplayNameEvent Item", ": {{C|=resultingitem=}} <=bitcost=>"):
+        "：{{C|=resultingitem=}} <=bitcost=>",
+    ("DataDisk GetDisplayNameEvent Mod", ": [{{W|Item mod}}] - {{C|=modname=}}"):
+        "：[{{W|物品改装}}] {{C|=modname=}}",
+    ("DataDisk GetShortDescriptionEvent Mod", "Adds item modification: =moddescription="):
+        "可用于改装物品：=moddescription|reviewZhWithoutMark=",
+    ("DataDisk GetShortDescriptionEvent Batch", "{{rules|Creates:}} =num.cardinal= =subject.pluralName="):
+        "{{rules|可制作：}}=num= 件=subject.displayNameOnlyDirect|reviewZhWithoutMark=",
+    ("DataDisk GetShortDescriptionEvent Batch", "{{rules|Creates:}} =subject.displayNameOnlyDirect="):
+        "{{rules|可制作：}}=subject.displayNameOnlyDirect|reviewZhWithoutMark=",
+    ("DataDisk InventoryActionEvent YouLearnMod", "You learn the item modification {{W|=modname=}}."):
+        "你学会了「{{W|=modname=}}」改装。",
+    ("DataDisk InventoryActionEvent AlreadyKnow", "You already know that recipe!"): "你已掌握这张图纸上的技术！",
+    ("DataDisk InventoryActionEvent MissingSkill", "You don't have the required skill: =skill=!"):
+        "你缺少所需技能：=skill|reviewZhWithoutMark=！",
+    ("DataDisk InventoryActionEvent MissingRequiredBits", "You don't have the required <=bitcost=> bits! You have:\n\n=bits="):
+        "你缺少所需的工匠元件 <=bitcost=>。目前拥有：\n\n=bits.replace:no bits:没有工匠元件=",
+    ("Tinkering ConsoleUI Mod and Cost", "=modname= <=cost=>"): "=modname= <=cost=>",
+}
 DISASSEMBLY_CONFIRMATIONS = {
     "OwnedByAnother": "=item=不属于你。确定要拆解吗？",
     "StackOwnedByAnother": "这 =count= 件=item=不属于你。确定要全部拆解吗？",
@@ -152,15 +178,25 @@ def add(catalog, merged):
     entries[TINKERING, "EmptyBits"] = "没有工匠元件"
     for key, node in inputs.items():
         context, raw = key
-        if context.startswith(MOD_SCHEMATIC):
+        if context.startswith(SCHEMATICS):
             fragments.add(context)
         if key not in existing and key not in TINKER_ESTABLISHED and (
-            context in RECHARGE or context in {DISASSEMBLY, DISASSEMBLY_ENTRY}
-            or context.startswith((DISASSEMBLY + " ", MOD_SCHEMATIC))
+            context in RECHARGE or context in {DISASSEMBLY, DISASSEMBLY_ENTRY, DISK_SKILLS}
+            or context.startswith((DISASSEMBLY + " ",) + SCHEMATICS)
         ):
             text = TINKER_REVISIONS.get(key, CLEAN.sub("", value(node)))
-            if text != raw or context not in DISASSEMBLY_FRAGMENTS:
+            if text != raw or context not in fragments | DISASSEMBLY_FRAGMENTS:
                 entries[key] = text
+    fragments.add(DISK_SKILLS)
+    for key, translation in DISK_DISPLAY.items():
+        context, raw = key
+        node = existing.get(key)
+        if node is None:
+            node = ET.SubElement(root, "string", Context=context, ID=raw, QudL10nScoped="true")
+            source = inputs.get(key)
+            if source is not None and source.get("OrderAdjust") is not None:
+                node.set("OrderAdjust", source.get("OrderAdjust"))
+        node.set("Value", translation + MARK)
     entries.update({(DISASSEMBLY_ENTRY, key): text for key, text in DISASSEMBLY_CONFIRMATIONS.items()})
     vendor_labels = ("Look", "Add to trade", "Identify", "Repair", "Recharge", "Read")
     vendor_keys = [VENDOR_TITLE, ALL_FILTER] + [(VENDOR_ACTIONS, label) for label in vendor_labels]
