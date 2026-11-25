@@ -107,6 +107,20 @@ STUCK_MOVE = "QudL10n.RightPanelLog.Stuck"
 STUCK_FALLBACK = "QudL10n.LOC-014641"
 STUCK_PARTICLE = "QudL10n.LOC-002380"
 COMPANION = "QudL10n.Character.CompanionStatus"
+AUTO_EQUIP = "QudL10n.ItemEquipment.AutoEquip"
+UNEQUIP = "QudL10n.RightPanelLog.LOC-000949"
+DEVICE_FEEDBACK = "QudL10n.ItemEquipment.DeviceFeedback"
+ITEM_INTERACTION_NOTICES = {
+    AUTO_EQUIP: ("CannotEquip",),
+    UNEQUIP: ("=items.AndList:definiteArticles:asPossessed= =items.pluralize:was:were= unequipped.",),
+    DEVICE_FEEDBACK: ("Choose an item to slot a cell into.", "You can't imprint yet.", "You can't recoil yet.", "MissingReceiver"),
+    "QudL10n.ItemEquipment.Ammunition": ("You don't have a missile weapon equipped that uses that ammunition.",),
+    "QudL10n.ItemEquipment.Interaction.Cells": ("You have no devices that use energy cells.",),
+    "QudL10n.ItemEquipment.Interaction.CyberneticRules": (
+        "Compute power on the local lattice increases this item's range.",
+        "Compute power on the local lattice reduces this item's cooldown.",
+    ),
+}
 COMPANION_ABILITY = "QudL10n.Character.CompanionAbility"
 COMPANION_DIRECTION = "QudL10n.Character.CompanionAndImplants"
 COMPANION_FOLLOW = "QudL10n.ItemEquipment.Interaction.Follow"
@@ -386,6 +400,10 @@ def add(catalog, merged, release, audit):
 
     def state(kind, raw, text):
         write(EFFECTS, EFFECTS + ":EffectName:" + part(kind) + raw, text)
+
+    for scope, keys in ITEM_INTERACTION_NOTICES.items():
+        for key in keys:
+            write(scope, key, CLEAN.sub("", value(inputs[scope, key])) + MARK)
 
     for scope, keys in {
         **COMPANION_ABILITY_LOGS,

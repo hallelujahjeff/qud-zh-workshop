@@ -401,6 +401,122 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     }
 
     [HarmonyPatch]
+    internal static class ItemInteractionNoticePatch
+    {
+        private const string Devices = "QudL10n.ItemEquipment.DeviceFeedback";
+        private const string AutoEquip = "QudL10n.ItemEquipment.AutoEquip";
+        private const string Rules = "QudL10n.ItemEquipment.Interaction.CyberneticRules";
+        private const string CannotEquip = "You can't auto-equip ";
+        private const string ReceiverTail = " at the destination to receive you.";
+        private const string Cooldown = "Compute power on the local lattice reduces this item's cooldown.";
+        private const string Range = "Compute power on the local lattice increases this item's range.";
+        private static readonly MethodInfo CellMenu = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.PerformReplaceCell));
+        private static readonly MethodInfo Equip = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.AutoEquip));
+        private static readonly MethodInfo EquipFailure = AccessTools.DeclaredMethod(typeof(GameObject), "AutoEquipFail");
+        private static readonly MethodInfo Tethered = AccessTools.DeclaredMethod(typeof(TetheredOnboardRecoilerTeleporter), "ActuateTeleport");
+        private static readonly MethodInfo Onboard = AccessTools.DeclaredMethod(typeof(CyberneticsOnboardRecoilerTeleporter), "ActuateTeleport");
+        private static readonly MethodInfo Imprint = AccessTools.DeclaredMethod(typeof(CyberneticsOnboardRecoilerImprinting),
+            nameof(CyberneticsOnboardRecoilerImprinting.HandleEvent), new[] { typeof(InventoryActionEvent) });
+        private static readonly Dictionary<MethodBase, string> Descriptions = new()
+        {
+            [Description(typeof(CyberneticsElectromagneticSensor))] = Range,
+            [Description(typeof(CyberneticsPenetratingRadar))] = Range,
+            [Description(typeof(CyberneticsHighFidelityMatterRecompositer))] = Cooldown,
+            [Description(typeof(CyberneticsMatterRecompositer))] = Cooldown,
+            [Description(typeof(CyberneticsOnboardRecoilerTeleporter))] = Cooldown,
+        };
+
+        private static MethodInfo Description(Type type)
+            => AccessTools.DeclaredMethod(type, "HandleEvent", new[] { typeof(GetShortDescriptionEvent) });
+
+        private static IEnumerable<MethodBase> TargetMethods()
+            => new MethodBase[] { CellMenu, Equip, EquipFailure, Tethered, Onboard, Imprint }.Concat(Descriptions.Keys);
+
+        private static string Translate(string original, string scope) => ClassicInterfaceText.Find(scope, original) ?? original;
+
+        private static string Reference(GameObject obj) => CombatNoticeText.Reference(CombatNoticeText.Name(obj));
+
+        private static string EquipmentFailure(string previous, string prefix, string itemName, string suffix, GameObject item)
+        {
+            string text = QuestText.IsChinese && item != null
+                ? CharacterSheetText.Frame(AutoEquip, "CannotEquip", ("item", Reference(item))) : null;
+            return text != null ? previous + text : string.Concat(previous, prefix, itemName, suffix);
+        }
+
+        private static string NoReceiver(string prefix, string name, string suffix, GameObject receiver)
+            => (QuestText.IsChinese ? CharacterSheetText.Frame(Devices, "MissingReceiver", ("receiver", Reference(receiver))) : null)
+                ?? string.Concat(prefix, name, suffix);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase __originalMethod)
+        {
+            var code = instructions.ToList();
+            var host = typeof(ItemInteractionNoticePatch);
+            var edits = new List<(int Index, CodeInstruction[] Ops)>();
+
+            void Literal(string source, string scope, int count = 1)
+            {
+                var hits = Enumerable.Range(0, code.Count).Where(i => code[i].LoadsConstant(source)).ToArray();
+                if (hits.Length != count)
+                    return;
+                foreach (int index in hits)
+                    edits.Add((index + 1, new[] { new CodeInstruction(OpCodes.Ldstr, scope), CodeInstruction.Call(host, nameof(Translate)) }));
+            }
+
+            void Frame(string anchor, int strings, CodeInstruction argument, string method)
+            {
+                int literal = code.FindIndex(op => op.LoadsConstant(anchor));
+                var concat = AccessTools.Method(typeof(string), nameof(string.Concat), Enumerable.Repeat(typeof(string), strings).ToArray());
+                int join = literal < 0 ? -1 : code.FindIndex(literal + 1, op => op.Calls(concat));
+                if (join < 0 || !PlaceNameGenerationPatch.Unlabelled(code[join]))
+                    return;
+                code[join] = CodeInstruction.Call(host, method);
+                edits.Add((join, new[] { argument }));
+            }
+
+            if (__originalMethod == CellMenu)
+            {
+                Literal("You have no devices that use energy cells.", "QudL10n.ItemEquipment.Interaction.Cells");
+                Literal("Choose an item to slot a cell into.", Devices);
+            }
+            else if (__originalMethod == Equip)
+                Literal("You don't have a missile weapon equipped that uses that ammunition.", "QudL10n.ItemEquipment.Ammunition", count: 2);
+            else if (__originalMethod == EquipFailure)
+                Frame(CannotEquip, 4, CodeInstruction.LoadArgument(1), nameof(EquipmentFailure));
+            else if (__originalMethod == Tethered)
+            {
+                Literal("You can't recoil yet.", Devices);
+                Frame(ReceiverTail, 3, CodeInstruction.LoadLocal(0), nameof(NoReceiver));
+            }
+            else if (__originalMethod == Onboard)
+                Literal("You can't recoil yet.", Devices);
+            else if (__originalMethod == Imprint)
+                Literal("You can't imprint yet.", Devices);
+            else if (Descriptions.TryGetValue(__originalMethod, out string description))
+                Literal(description, Rules);
+
+            foreach (var (index, ops) in edits.OrderByDescending(edit => edit.Index))
+                code.InsertRange(index, ops);
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(GameObject), nameof(GameObject.DescribeUnequip))]
+    internal static class UnequipNoticePatch
+    {
+        private const string Scope = "QudL10n.RightPanelLog.LOC-000949";
+        private const string Key = "=items.AndList:definiteArticles:asPossessed= =items.pluralize:was:were= unequipped.";
+
+        private static void Postfix(List<GameObject> WasUnequipped, ref string __result)
+        {
+            if (string.IsNullOrEmpty(__result) || ClassicInterfaceText.Find(Scope, Key) is not string translated)
+                return;
+            // The original list has already been validated and sorted.
+            var names = WasUnequipped.Select(item => CombatNoticeText.Reference(CombatNoticeText.Name(item))).ToList();
+            __result = translated.StartReplace().SetArgument("items", names, Silent: true).ToString();
+        }
+    }
+
+    [HarmonyPatch]
     internal static class ProcessingEquipmentNoticePatch
     {
         private const string Scope = "QudL10n.RightPanelLog.ProcessingEquipment";

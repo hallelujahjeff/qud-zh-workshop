@@ -451,3 +451,15 @@
 060062F5,XRL.World.GameObject.HandleInventoryActionEvent,0.173.0,跟随距离提示和选项查表,实跑原库存操作的三个选项与取消。核对原有距离、能量和退出
 060062F7,XRL.World.GameObject.ChangeCompanionAbilityUse,0.173.0,能力菜单和操作反馈,实跑排序、四种状态颜色和快捷键。核对取消、开关成功失败和允许禁止
 060062F8,XRL.World.GameObject.CheckCompanionDirection,0.173.0,不可听见提示模板,实跑无首领、无法听见、可听见和心灵联络
+0600630B,XRL.World.GameObject.AutoEquipFail,0.174.0,自动装备失败模板,实跑物品名和颜色、先前原因、卸下清单及静默
+0600630C,XRL.World.GameObject.AutoEquipSucceed,0.174.0,共用卸下装备模板,实跑一至三件装备。核对排序、空清单和静默
+0600630F,XRL.World.GameObject.AutoEquip,0.174.0,两处弹药提示查表,实跑没有远程武器和所装备武器不匹配两路
+060063AB,XRL.World.GameObject.PerformReplaceCell,0.174.0,换电池提示与选择框查表,实跑无设备与选择框取消。保留原设备列表和弹窗参数
+06009E6E,XRL.World.Parts.CyberneticsElectromagneticSensor.HandleEvent,0.174.0,共用算力说明查表,实跑短说明及原有规则颜色
+06009EBD,XRL.World.Parts.CyberneticsHighFidelityMatterRecompositer.HandleEvent,0.174.0,共用算力说明查表,实跑短说明及原有规则颜色
+06009EED,XRL.World.Parts.CyberneticsMatterRecompositer.HandleEvent,0.174.0,共用算力说明查表,实跑短说明及原有规则颜色
+06009F3C,XRL.World.Parts.CyberneticsOnboardRecoilerImprinting.HandleEvent,0.174.0,机载记录失败提示查表,实跑玩家及非玩家。保留能量和界面退出条件
+06009F48,XRL.World.Parts.CyberneticsOnboardRecoilerTeleporter.HandleEvent,0.174.0,共用算力说明查表,实跑短说明及原有规则颜色
+06009F4D,XRL.World.Parts.CyberneticsOnboardRecoilerTeleporter.ActuateTeleport,0.174.0,机载回溯失败提示查表,实跑玩家及非玩家。保留能量和界面退出条件
+06009F5E,XRL.World.Parts.CyberneticsPenetratingRadar.HandleEvent,0.174.0,共用算力说明查表,实跑短说明及原有规则颜色
+0600A04E,XRL.World.Parts.TetheredOnboardRecoilerTeleporter.ActuateTeleport,0.174.0,系留回溯失败提示模板,实跑尚不能回溯和缺少接应目标。保留目标名颜色和能量

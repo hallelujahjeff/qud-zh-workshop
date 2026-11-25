@@ -242,6 +242,16 @@ internal static partial class QuestPreviewProbe
                 "NPC eating no longer follows the silent path.");
             core.Game.Player._Body = actor;
 
+            var snail = new Food { ParentObject = Item("Enigma Snail Corpse", chinese ? "谜蜗尸体" : "enigma snail corpse"),
+                Satiation = "None", Message = "????" };
+            lastPopup = null;
+            foodFlow.Clear();
+            snail.HandleEvent(new InventoryActionEvent { Actor = actor, Item = snail.ParentObject, Command = "Eat" });
+            Check(lastPopup != null && (chinese ? lastPopup.Contains("？？？？") && !lastPopup.Contains("????") : lastPopup.Contains("????"))
+                && foodFlow.SequenceEqual(new[] { "after with popup", "energy", "destroy" }),
+                "The stock enigma snail corpse lost its scoped flavor or original eating order: " + lastPopup);
+            System.Console.WriteLine("Enigma snail food flavor: stock corpse and eating order passed.");
+
             if (chinese)
             {
                 const string archived = "You eat =food.exactDefiniteName:single=.\n=message=You are now {{|=stomach.foodStatus=}} and {{|=stomach.waterStatus=}}.";

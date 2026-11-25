@@ -22,6 +22,7 @@ using XRL.World.Parts;
 using XRL.World.Parts.Mutation;
 using XRL.World.Parts.Skill;
 using XRL.World.Text;
+using Strings = XRL.Language.Strings;
 using TurretAttackGoal = XRL.World.AI.GoalHandlers.Kill;
 
 internal static partial class QuestPreviewProbe
@@ -1125,6 +1126,215 @@ internal static partial class QuestPreviewProbe
         {
             fixture.UnpatchAll(fixture.Id);
             companionAbility = null;
+            feedback = null;
+        }
+    }
+
+    private sealed class ItemInteractionFixture
+    {
+        internal readonly GetReplaceCellInteractionsEvent Cells = new();
+        internal readonly List<GameObject> MissileWeapons = new();
+        internal GameObject Ammo;
+        internal GameObject Receiver;
+        internal string CellMenu;
+    }
+
+    private static ItemInteractionFixture itemInteractions;
+
+    private static bool FixtureCellInteractions(ref GetReplaceCellInteractionsEvent __result)
+    {
+        __result = itemInteractions.Cells;
+        return false;
+    }
+
+    private static bool FixtureCellChoice(string Title, IList<GameObject> Objects, bool AllowEscape, bool ShowContext, ref GameObject __result)
+    {
+        Check(AllowEscape && ShowContext && Objects == itemInteractions.Cells.Objects, "The cell picker changed its items or flags.");
+        itemInteractions.CellMenu = Title;
+        __result = null;
+        return false;
+    }
+
+    private static bool FixtureMissileWeapons(ref List<GameObject> __result)
+    {
+        __result = itemInteractions.MissileWeapons;
+        return false;
+    }
+
+    private static bool FixtureAmmoCategory(GameObject __instance, ref string __result)
+    {
+        if (__instance != itemInteractions.Ammo)
+            return true;
+        __result = "Ammo";
+        return false;
+    }
+
+    private static bool FixtureRecoilerReceiver(string Blueprint, ref GameObject __result)
+    {
+        Check(Blueprint == "Probe Receiver", "The tethered recoiler asked for a different receiver.");
+        __result = itemInteractions.Receiver;
+        return false;
+    }
+
+    private static bool KeepNativeUnequipOutput(string NewMessage, string Location, ref string __result)
+    {
+        if (Location != "DescribeUnequip")
+            return true;
+        // Stock English uses NewMessage even when its comparison with the legacy line logs a diagnostic.
+        __result = NewMessage;
+        return false;
+    }
+
+    private static void VerifyItemInteractionNotices(bool chinese, GameObject player, GameObject other)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.item.interactions.fixture");
+        void Prefix(MethodBase target, string name)
+            => fixture.Patch(target, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), name)) { priority = Priority.First });
+        string Text(string zh, string en) => chinese ? zh + StatusMark : en;
+        void PopupIs(string zh, string en)
+        {
+            Check(feedback.Popups.SequenceEqual(new[] { Text(zh, en) }),
+                "Wrong interaction popup: " + string.Join(" / ", feedback.Popups) + " expected " + Text(zh, en));
+            feedback.Popups.Clear();
+        }
+        GameObject Item(string name, bool proper = false)
+        {
+            var item = new GameObject { Render = new Render { DisplayName = name, Visible = true }, GenderName = "neuter" };
+            GC.SuppressFinalize(item);
+            item.SetBlueprint(new GameObjectBlueprint { Name = name, Tags = new Dictionary<string, string>() });
+            item.SetIntProperty("ProperNoun", proper ? 1 : 0);
+            item.Physics = new Physics { ParentObject = item, _InInventory = player };
+            return item;
+        }
+        itemInteractions = new ItemInteractionFixture();
+        feedback = new StatusFeedbackFixture { Actor = player, Visible = true, PopupLogs = true };
+        try
+        {
+            Prefix(AccessTools.Method(typeof(Popup), nameof(Popup.ShowFail)), nameof(ContainmentPopupFail));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.Fail)), nameof(ContainmentFail));
+            Prefix(AccessTools.Method(typeof(GetReplaceCellInteractionsEvent), nameof(GetReplaceCellInteractionsEvent.GetFor)), nameof(FixtureCellInteractions));
+            Prefix(AccessTools.Method(typeof(Popup), nameof(Popup.PickGameObject)), nameof(FixtureCellChoice));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.GetInventoryCategory)), nameof(FixtureAmmoCategory));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.GetMissileWeapons)), nameof(FixtureMissileWeapons));
+            Prefix(AccessTools.Method(typeof(Strings), nameof(Strings.AssertLocalizationMatch),
+                new[] { typeof(string), typeof(string), typeof(string), typeof(bool) }), nameof(KeepNativeUnequipOutput));
+            Prefix(AccessTools.Method(AccessTools.TypeByName("Extensions"), "ShowFailure", new[] { typeof(GameObject), typeof(string) }),
+                nameof(ContainmentShowFailure));
+            Prefix(AccessTools.Method(typeof(GameObjectFactory), nameof(GameObjectFactory.CreateSampleObject),
+                new[] { typeof(string), typeof(Action<GameObject>) }), nameof(FixtureRecoilerReceiver));
+
+            var sword = Item(chinese ? "{{C|铜剑}}" : "{{C|bronze sword}}");
+            var shield = Item(chinese ? "盾牌" : "shield");
+            var boots = Item(chinese ? "黎明之靴" : "Boots of Dawn", proper: true);
+            Check(!GameObject.PerformReplaceCell(player) && itemInteractions.CellMenu == null
+                && feedback.Failures.SequenceEqual(new[] { Text("你没有使用能量电池的设备。", "You have no devices that use energy cells.") }),
+                "The no-cell-device failure or its original condition changed.");
+            feedback.Failures.Clear();
+            itemInteractions.Cells.Add(sword, 0, "Probe Cell Action");
+            Check(!GameObject.PerformReplaceCell(player) && feedback.Failures.Count == 0
+                && itemInteractions.CellMenu == Text("选择要装入电池的物品。", "Choose an item to slot a cell into."),
+                "The cell picker prompt or cancellation changed: " + itemInteractions.CellMenu);
+
+            sword.SetIntProperty("CannotEquip", 1);
+            Check(!player.AutoEquip(sword), "CannotEquip stopped blocking auto-equip.");
+            PopupIs("你无法自动装备{{C|铜剑}}。", "You can't auto-equip " + sword.t() + ".");
+            Check(!player.AutoEquip(sword, Silent: true) && feedback.Popups.Count == 0, "Silent equipment failure opened a popup.");
+
+            var success = AccessTools.DeclaredMethod(typeof(GameObject), "AutoEquipSucceed");
+            var fail = AccessTools.DeclaredMethod(typeof(GameObject), "AutoEquipFail");
+            string NativeUnequip(params GameObject[] items)
+                => Strings._T("Describe Unequip Message", "=items.AndList:definiteArticles:asPossessed= =items.pluralize:was:were= unequipped.")
+                    .SetSubject(player).SetArgument("items", items.ToList()).ToString();
+            var namedAndCommon = new List<GameObject> { boots, shield };
+            Check((bool)success.Invoke(player, new object[] { false, namedAndCommon }) && namedAndCommon.SequenceEqual(new[] { shield, boots }),
+                "Unequipped item ordering or stock return changed.");
+            PopupIs("已卸下盾牌与黎明之靴。", NativeUnequip(shield, boots));
+            string three = player.DescribeUnequip(new List<GameObject> { shield, sword, boots });
+            Check(three == Text("已卸下盾牌、{{C|铜剑}}与黎明之靴。",
+                NativeUnequip(shield, sword, boots)),
+                "The three-item unequip list changed order or punctuation: " + three);
+            Check((bool)success.Invoke(player, new object[] { true, namedAndCommon })
+                && (bool)success.Invoke(player, new object[] { false, new List<GameObject>() }) && feedback.Popups.Count == 0,
+                "Silent equipment success or an empty unequip list opened a popup.");
+            string oneUnequipped = NativeUnequip(sword);
+            var failure = Event.New("FixtureEquipFailure", "FailureMessage", "Custom detail.");
+            fail.Invoke(player, new object[] { sword, false, null, null, failure, new List<GameObject> { sword } });
+            string expectedFailure = "Custom detail. " + Text("你无法自动装备{{C|铜剑}}。", "You can't auto-equip " + sword.t() + ".")
+                + "\n\n" + Text("已卸下{{C|铜剑}}。", oneUnequipped);
+            Check(feedback.Popups.SequenceEqual(new[] { expectedFailure }), "The equipment prompt lost its earlier detail or trailing notice: "
+                + string.Join(" / ", feedback.Popups));
+            feedback.Popups.Clear();
+            failure.SetFlag("OwnershipViolationDeclined", true);
+            fail.Invoke(player, new object[] { sword, false, null, null, failure, null });
+            Check(feedback.Popups.SequenceEqual(new[] { "Custom detail." }), "Declining an ownership violation added an equipment sentence.");
+            feedback.Popups.Clear();
+
+            var ammo = itemInteractions.Ammo = Item("probe ammo");
+            foreach (bool incompatibleWeapon in new[] { false, true })
+            {
+                if (incompatibleWeapon)
+                    itemInteractions.MissileWeapons.Add(sword);
+                Check(!player.AutoEquip(ammo), "Ammo without a matching weapon was equipped.");
+                PopupIs("你没有装备能使用这种弹药的远程武器。", "You don't have a missile weapon equipped that uses that ammunition.");
+                Check(!player.AutoEquip(ammo, Silent: true) && feedback.Popups.Count == 0, "Silent ammunition failure opened a popup.");
+            }
+
+            var imprint = new CyberneticsOnboardRecoilerImprinting { ParentObject = sword };
+            var onboard = new CyberneticsOnboardRecoilerTeleporter { ParentObject = sword };
+            foreach (var (part, actionName, zh, en) in new (IPart, string, string, string)[] {
+                (imprint, "ImprintRecoiler", "你现在还无法记录回溯地点。", "You can't imprint yet."),
+                (onboard, "ActivateRecoilerTeleporter", "你现在还无法回溯。", "You can't recoil yet."),
+            })
+            {
+                int energy = player.Energy.BaseValue;
+                var action = new InventoryActionEvent { Actor = player, Item = sword, Command = actionName };
+                Check(part.HandleEvent(action) && !action.InterfaceExitRequested() && player.Energy.BaseValue == energy,
+                    "A blocked onboard recoiler charged energy or exited.");
+                PopupIs(zh, en);
+                action.Actor = other;
+                part.HandleEvent(action);
+                Check(feedback.Popups.Count == 0 && !action.InterfaceExitRequested(), "A nonplayer recoiler failure opened a player popup.");
+            }
+
+            var tethered = new TetheredOnboardRecoilerTeleporter { ParentObject = sword, TetheredBlueprint = "Probe Receiver" };
+            var actuate = AccessTools.DeclaredMethod(typeof(TetheredOnboardRecoilerTeleporter), "ActuateTeleport");
+            var trigger = new CommandEvent { Command = "CommandActivateTetheredRecoilerTeleporter" };
+            int before = player.Energy.BaseValue;
+            actuate.Invoke(tethered, new object[] { player, trigger });
+            Check(feedback.Failures.SequenceEqual(new[] { Text("你现在还无法回溯。", "You can't recoil yet.") }),
+                "Tethered cooldown failure changed.");
+            feedback.Failures.Clear();
+
+            tethered.AbilityID = Guid.NewGuid();
+            player.Abilities = new ActivatedAbilities { ParentObject = player, AbilityByGuid = new Dictionary<Guid, ActivatedAbilityEntry>
+                { [tethered.AbilityID] = new ActivatedAbilityEntry { Enabled = true, CommandCooldown = new CommandCooldown(trigger.Command) } } };
+            itemInteractions.Receiver = Item(chinese ? "{{C|回溯信标}}" : "{{C|recoil beacon}}");
+            string receiver = itemInteractions.Receiver.ShortDisplayNameSingle;
+            actuate.Invoke(tethered, new object[] { player, trigger });
+            Check(feedback.Failures.SequenceEqual(new[] { Text("目的地没有{{C|回溯信标}}接应你。", "There is no " + receiver + " at the destination to receive you.") })
+                && !trigger.InterfaceExitRequested() && player.Energy.BaseValue == before, "The missing receiver message, color or failure branch changed: "
+                + string.Join(" / ", feedback.Failures));
+
+            foreach (var (part, range) in new (IPart, bool)[] {
+                (new CyberneticsElectromagneticSensor(), true), (new CyberneticsPenetratingRadar(), true),
+                (new CyberneticsHighFidelityMatterRecompositer(), false), (new CyberneticsMatterRecompositer(), false), (onboard, false),
+            })
+            {
+                part.ParentObject = sword;
+                var description = new GetShortDescriptionEvent { Object = sword };
+                part.HandleEvent(description);
+                string expected = Text(range ? "本地晶格的算力会扩大这件物品的探测范围。" : "本地晶格的算力会缩短这件物品的冷却时间。",
+                    "Compute power on the local lattice " + (range ? "increases this item's range." : "reduces this item's cooldown."));
+                Check(description.Postfix.ToString().Contains("{{rules|" + expected + "}}"),
+                    "A cybernetic description changed the rules color or text: " + description.Postfix.ToString());
+            }
+            System.Console.WriteLine("Item interactions: cell menu, equip failure and unequip, both ammunition branches, four recoiler failures and five rules passed.");
+        }
+        finally
+        {
+            player.Abilities = null;
+            fixture.UnpatchAll(fixture.Id);
+            itemInteractions = null;
             feedback = null;
         }
     }
@@ -4640,6 +4850,7 @@ internal static partial class QuestPreviewProbe
             VerifyActivePartNames(chinese);
             VerifyCompanionStatuses(chinese, Person(false, mobile: true, feet: true), observer);
             VerifyCompanionAbilities(chinese, observer, Person(false, mobile: true, feet: true));
+            VerifyItemInteractionNotices(chinese, observer, Person(false, mobile: true, feet: true));
             int samples = 0;
 
             GameObject Start(bool player = true, bool visible = true, bool mobile = true, bool feet = true)
