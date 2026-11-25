@@ -42,6 +42,12 @@ JOURNAL_ENTRIES = {
     (SUNSLAG_JOURNAL, MURAL): "看哪，=player.name=剖开列邦的骨骼，饮下它们的骨髓！愿城中百姓的鲜血赐予您迅捷，我们的萨阿德！",
 }
 GLITCH_MESSAGE = "=subject.T= =verb:glitch= into =object.an=."
+LIQUID_PRESENTATION = ("liquid volume - description clause", "liquid volume - description tag",
+                       "liquid volume - auto collecting description tag")
+PRESERVE_ITEM = "Campfire PreserveItem item "
+PRESERVE_MEASURE = ("Campfire PreserveItems default ServingType", "serving")
+SEVERED_LIMB = "Body Severed Limb Description"
+CONTAINER_STORE = "Container Has Nothing, Confirm Store"
 TONGUE_MESSAGE = "A trio of tongues vegetate from =subject.t's= =bodypart:Face=!"
 CONVERT_MESSAGE = "=object.T= =object.verb:react= strangely with =subject.t= and =object.verb:convert= =pronouns.objective= to =volume.drams.of.liquid|strip=."
 CONVERT_ALIAS = "=object.T= 与 =subject.t= 发生了奇怪的 =object.verb:反应=，并将 =pronouns.objective= =object.verb:转化= 为 =volume.drams.of.liquid|strip=。"
@@ -58,12 +64,25 @@ def add(catalog, merged):
     keys |= {key for key, node in inputs.items() if key[0] == DRINK and CLEAN.sub("", value(node)) in drink_values}
     keys |= {(GLITCH, GLITCH_MESSAGE), (TONGUE, TONGUE_MESSAGE), (DROP, "Drop")}
     keys |= SOURCE_ALIASES.keys() | JOURNAL_ENTRIES.keys()
+    keys |= {(context, raw) for context, raw in inputs if context.lower().startswith(LIQUID_PRESENTATION)
+             or context.startswith(PRESERVE_ITEM) or context in {SEVERED_LIMB, CONTAINER_STORE}}
+    keys.add(PRESERVE_MEASURE)
     if any(not any(key[0] == context for key in keys) for context in complete):
         raise ValueError("Missing reviewed liquid notice scope.")
     for context, raw in sorted(keys):
         key = context, raw
+        if (context.lower().startswith(LIQUID_PRESENTATION) or context.startswith(PRESERVE_ITEM)) and key in existing:
+            continue
         text = CLEAN.sub("", value(inputs[SOURCE_ALIASES.get(key, key)])) if key not in JOURNAL_ENTRIES else JOURNAL_ENTRIES[key]
-        text += MARK
+        if context.startswith(PRESERVE_ITEM):
+            text = (text.replace("=item.name=", "=item.name|reviewZhWithoutMark=")
+                    .replace("=item.name:single=", "=item.name:single|reviewZhWithoutMark=")
+                    .replace("=servingName=", "=servingName|reviewZhWithoutMark="))
+        if context == SEVERED_LIMB:
+            text = text.replace("=subject.name:single:withTitles|strip=", "=subject.name:single:withTitles|strip|reviewZhWithoutMark=")
+            text = text.replace("=limb.name:reviewZh=", "=limb.name|reviewZhBodySlot:concise=")
+        if key != PRESERVE_MEASURE:
+            text += MARK
         if (context, raw) in existing:
             if value(existing[context, raw]) != text:
                 raise ValueError(f"Conflicting liquid notice: {context} / {raw}")

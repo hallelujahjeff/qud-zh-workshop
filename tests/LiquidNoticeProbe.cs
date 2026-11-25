@@ -11,6 +11,7 @@ using XRL.Core;
 using XRL.Liquids;
 using XRL.Liquids.Parts;
 using XRL.Rules;
+using XRL.UI;
 using XRL.World;
 using XRL.World.Capabilities;
 using XRL.World.Effects;
@@ -24,6 +25,62 @@ internal static partial class QuestPreviewProbe
     private static GameObject liquidPellet;
     private static int liquidSaveAttempts;
     private static int liquidPelletsUsed;
+    private static string liquidContainerPrompt;
+    private static List<(int Damage, string Attributes)> dischargeDamage;
+    private static List<string> dischargeText;
+    private const string PreserveResult = "FixturePreservedIngredient";
+    private static GameObject preserveSample;
+    private static (string Blueprint, int Count, bool Silent) preserveTaken;
+    private static int preserveDisposals;
+
+    private static bool DeclineLiquidContainer(string Message, ref DialogResult __result)
+    {
+        liquidContainerPrompt = Message;
+        __result = DialogResult.No;
+        return false;
+    }
+
+    private static bool FixtureArcVisibility(GameObject __instance, ref bool __result)
+    {
+        __result = __instance.Render.Visible;
+        return false;
+    }
+
+    private static bool FixtureNoCellVisibility(ref bool __result)
+    {
+        __result = false;
+        return false;
+    }
+
+    private static bool CaptureArcDamage(int Amount, string Attributes, ref bool __result)
+    {
+        dischargeDamage.Add((Amount, Attributes));
+        __result = false;
+        return false;
+    }
+
+    private static void CaptureArcDisplay(string __result) => dischargeText.Add(__result);
+
+    private static bool FixturePreserveSample(string Blueprint, ref GameObject __result)
+    {
+        if (Blueprint != PreserveResult)
+            return true;
+        __result = preserveSample;
+        return false;
+    }
+
+    private static bool CapturePreserveResult(string Blueprint, int Number, bool Silent, ref int __result)
+    {
+        preserveTaken = (Blueprint, Number, Silent);
+        __result = Number;
+        return false;
+    }
+
+    private static bool CapturePreserveDisposal()
+    {
+        preserveDisposals++;
+        return false;
+    }
 
     [HarmonyPatch(typeof(GameObject), nameof(GameObject.MakeSave), new[] { typeof(string), typeof(int), typeof(GameObject),
         typeof(string), typeof(string), typeof(bool), typeof(bool), typeof(bool), typeof(bool), typeof(GameObject) })]
@@ -128,6 +185,10 @@ internal static partial class QuestPreviewProbe
         try
         {
             VerifyLiquidDrinking(chinese, target, Volume(water, 12), Volume(water, 12));
+            VerifyLiquidPresentation(chinese, actor, Fixture(chinese ? "水罐" : "jug"), Volume(water, 12));
+            VerifyPreservePresentation(chinese, actor, name => Fixture(name));
+            VerifyDischargePresentation(chinese, Fixture(chinese ? "{{G|线圈}}〔本轮〕" : "{{G|coil}}", 3, 4),
+                Fixture(chinese ? "{{W|卫兵}}〔本轮〕" : "{{W|guard}}", 4, 4));
             var mixedStain = Volume(blood, 3);
             mixedStain.Secondary = water.ID;
             mixedStain.ComponentLiquids[blood.ID] = 700;
@@ -160,6 +221,212 @@ internal static partial class QuestPreviewProbe
             registry.SetValue(null, previousRegistry);
         }
         System.Console.WriteLine("Liquid notices: pure and mixed drinking, stock contact and soup events, pellet volume and conversion, and shared glitch names.");
+    }
+
+    private static void VerifyLiquidPresentation(bool chinese, GameObject actor, GameObject container, LiquidVolume volume)
+    {
+        volume.ParentObject = container;
+        container.AddPart(volume, DoRegistration: false);
+        volume.NamePreposition = volume.UnknownNamePreposition = "of";
+        string Display(int cutoff = int.MaxValue, bool noColor = false, bool reference = false)
+            => GetDisplayNameEvent.GetFor(container, (chinese ? "水罐" : "jug"), cutoff, AsIfKnown: true,
+                NoColor: noColor, Reference: reference);
+        foreach (var (sealed_, visible, seal, amount) in new[] {
+            (false, false, false, false), (false, true, false, true),
+            (true, true, false, false), (true, true, true, false),
+            (true, true, false, true), (true, true, true, true),
+            (true, false, true, false), (true, false, false, false),
+        })
+        {
+            volume.Sealed = sealed_;
+            volume.ShowSeal = seal;
+            volume.LiquidVisibleWhenSealed = visible;
+            string display = Display(amount ? int.MaxValue : 1040);
+            bool show = !sealed_ || visible;
+            Check(display.Contains(chinese ? "淡水" : "water") == show
+                && display.Contains(chinese ? "装有" : "of ") == show
+                && display.Contains(chinese ? "特拉姆" : "dram") == amount
+                && display.Contains(chinese ? "{{c|已密封}}" : "{{c|sealed}}") == seal
+                && display.Contains(StatusMark) == (chinese && (seal || show))
+                && volume.Volume == 12 && volume.Sealed == sealed_, "Wrong liquid, amount or seal display: " + display);
+        }
+        volume.NamePreposition = volume.UnknownNamePreposition = null;
+        volume.Sealed = volume.ShowSeal = volume.LiquidVisibleWhenSealed = true;
+        string tag = Display();
+        Check(tag.Contains(chinese ? "淡水" : "water") && tag.Contains(chinese ? "{{c|已密封}}" : "{{c|sealed}}")
+            && tag.Contains("{{y|[") && (!chinese || !tag.Contains("装有")) && tag.Contains(StatusMark) == chinese,
+            "The original liquid tag was replaced with a phrase: " + tag);
+        string plain = Display(noColor: true);
+        Check(!plain.Contains("{{") && plain.Contains(chinese ? "已密封" : "sealed")
+            && !Display(reference: true).Contains(chinese ? "淡水" : "water"),
+            "The original reference or no-color option was lost: " + plain);
+        volume.Volume = 0;
+        foreach (bool noColor in new[] { false, true })
+        {
+            foreach (var (sealed_, visible, seal, expectedEmpty) in new[] {
+                (true, true, true, true), (true, true, false, true),
+                (true, false, true, false), (false, false, false, true),
+            })
+            {
+                volume.Sealed = sealed_;
+                volume.LiquidVisibleWhenSealed = visible;
+                volume.ShowSeal = seal;
+                string empty = Display(noColor: noColor);
+                Check(empty.Contains(chinese ? "空" : "empty") == expectedEmpty
+                    && empty.Contains(chinese ? "已密封" : "sealed") == seal
+                    && empty.Contains(StatusMark) == chinese && empty.Contains("{{") != noColor,
+                    "Wrong original empty or sealed tag: " + empty);
+            }
+        }
+        volume.Volume = 12;
+        volume.Sealed = false;
+        foreach (bool noColor in new[] { false, true })
+        {
+            foreach (var (collect, matches) in new[] { ("water", true), ("blood", false) })
+            {
+                volume.AutoCollectLiquidType = collect;
+                string display = Display(noColor: noColor);
+                string action = chinese ? "自动收集" : "auto-collecting";
+                int actionIndex = display.IndexOf(action, StringComparison.Ordinal);
+                Check(actionIndex >= 0 && (matches == !display[actionIndex..].Contains(chinese ? "淡水" : "water")),
+                    "Wrong original auto-collecting tag branch: " + display);
+            }
+        }
+        volume.AutoCollectLiquidType = null;
+        var harmony = new Harmony("hallelujahjeff.qud.zh.liquid-store.fixture");
+        var confirm = AccessTools.Method(typeof(Popup), nameof(Popup.ShowYesNo));
+        var capture = AccessTools.Method(typeof(QuestPreviewProbe), nameof(DeclineLiquidContainer));
+        harmony.Patch(confirm, prefix: new HarmonyMethod(capture));
+        try
+        {
+            var part = new Container { ParentObject = container };
+            foreach (var (preposition, location) in new[] { ("in", "里面"), ("on", "上面") })
+            {
+                liquidContainerPrompt = null;
+                part.Preposition = preposition;
+                part.AttemptOpen(actor);
+                Check(liquidContainerPrompt == (chinese ? location + "没有物品。要放点东西吗？" + StatusMark
+                    : "There's nothing " + preposition + " that. Would you like to store an item?"),
+                    "The original empty-container prompt lost its location: " + liquidContainerPrompt);
+            }
+        }
+        finally
+        {
+            harmony.Unpatch(confirm, capture);
+        }
+        System.Console.WriteLine($"Liquid presentation: {(chinese ? "zh" : "en")} 24 stock naming, seal, auto-collection and storage scenarios.");
+    }
+
+    private static void VerifyDischargePresentation(bool chinese, GameObject source, GameObject target)
+    {
+        var harmony = new Harmony("hallelujahjeff.qud.zh.discharge.fixture");
+        var take = typeof(GameObject).GetMethods().Single(method => method.Name == nameof(GameObject.TakeDamage)
+            && method.GetParameters().Length == 23 && method.GetParameters()[0].ParameterType == typeof(int)
+            && method.GetParameters()[1].ParameterType == typeof(string));
+        var emit = AccessTools.Method(typeof(ReplaceBuilder), nameof(ReplaceBuilder.EmitMessage),
+            new[] { typeof(char), typeof(bool), typeof(bool), typeof(bool), typeof(GameObject), typeof(GameObject), typeof(string) });
+        var collect = AccessTools.Method(typeof(QuestPreviewProbe), nameof(CaptureArcDisplay));
+        var hooks = new[] {
+            (AccessTools.Method(typeof(GameObject), nameof(GameObject.IsVisible)), nameof(FixtureArcVisibility)),
+            (AccessTools.Method(typeof(Cell), "IsVisible", Type.EmptyTypes), nameof(FixtureNoCellVisibility)),
+            (take, nameof(CaptureArcDamage)),
+        };
+        foreach (var (method, probe) in hooks)
+            harmony.Patch(method, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), probe)));
+        harmony.Patch(emit, postfix: new HarmonyMethod(collect));
+        bool prior = Options.DrawArcs;
+        try
+        {
+            Options.DrawArcs = false;
+            foreach (var (live, fromVisible, toVisible, snapshot, initial, outputCount) in new[] {
+                (true, true, true, false, 0, 1), (true, false, true, false, 0, 1),
+                (true, true, false, false, 0, 1), (true, false, false, false, 0, 0),
+                (false, true, true, true, 0, 1), (false, false, true, true, 0, 1),
+                (false, true, false, true, 0, 1), (false, true, false, true, 1, 1),
+                (false, false, true, true, 1, 1), (false, false, true, false, 0, 1),
+                (false, false, true, false, 1, 1), (false, false, false, true, 0, 0),
+            })
+            {
+                source.Render.Visible = fromVisible;
+                target.Render.Visible = toVisible;
+                dischargeDamage = new List<(int, string)>();
+                dischargeText = new List<string>();
+                int shown = initial;
+                int result = source.Physics.ApplyDischarge(source.CurrentCell, target.CurrentCell, 1, ref shown, 5,
+                    Target: target, Source: live ? source : null, SourceVisible: fromVisible,
+                    SourceDesc: snapshot ? (chinese ? "a {{G|线圈}}〔本轮〕" : "a {{G|coil}}") : null,
+                    SourceDirectionTowardTarget: snapshot ? "to the east" : null, Phase: target.GetPhase());
+                Check(shown == initial + outputCount && result == shown
+                    && dischargeDamage.SequenceEqual(new[] { (5, "Electric Shock") }) && dischargeText.Count == outputCount,
+                    $"Arc {(live, fromVisible, toVisible, snapshot, initial)} shown={shown}, returned={result}, "
+                    + $"expected outputs={outputCount}, damage={string.Join(",", dischargeDamage)}. " + string.Join(" / ", dischargeText));
+                if (outputCount == 0)
+                    continue;
+                string line = dischargeText.Single();
+                Check(chinese ? line.Contains("{{electrical|电弧}}") && line.EndsWith(StatusMark)
+                    && !line.Contains("〔本轮〕") && !line.Contains("to the")
+                    && (snapshot ? line.Contains("（朝东边）") : !line.Contains("（朝东边）"))
+                    && line.Contains("卫兵") == toVisible && line.Contains("线圈") == fromVisible
+                    : line.Contains("{{electrical|electrical arc}}") && !line.Contains(StatusMark),
+                    "Wrong original arc message text, visibility, or snapshot direction: " + line);
+            }
+            System.Console.WriteLine($"Electrical arcs: {(chinese ? "zh" : "en")} 12 stock visibility, direction and damage request scenarios.");
+        }
+        finally
+        {
+            Options.DrawArcs = prior;
+            dischargeText = null;
+            dischargeDamage = null;
+            foreach (var (method, probe) in hooks)
+                harmony.Unpatch(method, AccessTools.Method(typeof(QuestPreviewProbe), probe));
+            harmony.Unpatch(emit, collect);
+        }
+    }
+
+    private static void VerifyPreservePresentation(bool chinese, GameObject actor, Func<string, GameObject> create)
+    {
+        var harmony = new Harmony("hallelujahjeff.qud.zh.preserve.fixture");
+        var sample = AccessTools.Method(typeof(GameObject), nameof(GameObject.CreateSample), new[] { typeof(string) });
+        var take = typeof(GameObject).GetMethods().Single(method => method.Name == nameof(GameObject.TakeObject)
+            && method.ReturnType == typeof(int) && method.GetParameters()[0].ParameterType == typeof(string));
+        var hooks = new[] {
+            (sample, nameof(FixturePreserveSample)),
+            (take, nameof(CapturePreserveResult)),
+            (AccessTools.Method(typeof(GameObject), nameof(GameObject.Destroy)), nameof(CapturePreserveDisposal)),
+            (AccessTools.Method(typeof(GameObject), nameof(GameObject.Obliterate)), nameof(CapturePreserveDisposal)),
+        };
+        foreach (var (method, probe) in hooks)
+            harmony.Patch(method, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), probe)));
+        try
+        {
+            foreach (var (count, caps, measure) in new[] { (1, false, "serving"), (1, true, "drop"),
+                (3, false, "serving"), (3, true, "drop") })
+            {
+                var ingredient = create(chinese ? "{{G|果实}}〔本轮〕" : "{{G|berry}}");
+                ingredient.AddPart(new PreservableItem { ParentObject = ingredient, Result = PreserveResult, Number = 2 }, DoRegistration: false);
+                if (count > 1)
+                    ingredient.AddPart(new Stacker { ParentObject = ingredient, StackCount = count }, DoRegistration: false);
+                preserveSample = create(chinese ? "果浆" : "fruit mash");
+                preserveSample.SetStringProperty("ServingType", measure);
+                preserveSample.SetStringProperty("ServingName", chinese ? "{{Y|果浆}}〔本轮〕" : "{{Y|fruit mash}}");
+                preserveDisposals = 0;
+                preserveTaken = default;
+                string text = Campfire.PreserveItems(ingredient, actor, caps);
+                string output = (count == 1 ? "" : count + " 份") + "{{G|果实}}制成了 " + (count * 2)
+                    + (measure == "drop" ? "滴" : "份") + "{{Y|果浆}}" + StatusMark;
+                Check(preserveDisposals == 2 && preserveTaken == (PreserveResult, count * 2, true)
+                    && (chinese ? text == output : text.Contains((count * 2) + (measure == "drop" ? " drops" : " servings"))
+                        && text.EndsWith("{{Y|fruit mash}}")),
+                    "Wrong stock preservation quantity, disposal or meal name: " + text);
+            }
+            System.Console.WriteLine($"Preserving: {(chinese ? "zh" : "en")} four stock quantities and serving labels.");
+        }
+        finally
+        {
+            preserveSample = null;
+            foreach (var (method, probe) in hooks)
+                harmony.Unpatch(method, AccessTools.Method(typeof(QuestPreviewProbe), probe));
+        }
     }
 
     private static void VerifyLiquidEffectPanels(bool chinese, GameObject owner, LiquidVolume water, LiquidVolume blood, LiquidVolume mixed)

@@ -259,6 +259,68 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return place.Length > 0 ? place + "的" : "";
         }
 
+        [VariablePostProcessor(new[] { "reviewZhSnapshotDirection" })]
+        public static string SnapshotDirection(VariableContext context)
+        {
+            string raw = context.Value.ToString();
+            string direction = raw.Trim().ToLowerInvariant() switch
+            {
+                "to the north" or "northward" => "N", "to the northeast" or "northeastward" => "NE",
+                "to the east" or "eastward" => "E", "to the southeast" or "southeastward" => "SE",
+                "to the south" or "southward" => "S", "to the southwest" or "southwestward" => "SW",
+                "to the west" or "westward" => "W", "to the northwest" or "northwestward" => "NW",
+                "above" or "up" or "upward" => "U", "below" or "down" or "downward" => "D",
+                _ => null,
+            };
+            return direction == null ? raw : Toward(direction, here: false);
+        }
+
+        [VariableReplacer(new[] { "reviewZhArcOrigin" })]
+        public static string ArcOrigin(VariableContext context, GameObject target, GameObject source)
+        {
+            if (target == null || source == null)
+                return "";
+            string direction = Place(target.GetDirectionToward(source));
+            string name = StripRoundMarks(NativeChineseReplacers.Name(context, target));
+            return direction.Length > 0 ? "从" + name + "的" + direction : "";
+        }
+
+        [VariableReplacer(new[] { "reviewZhSpatialLocation" })]
+        public static string SpatialLocation(VariableContext context, string place, string relation)
+            => StripRoundMarks(place) + ((relation ?? "").Trim().ToLowerInvariant() switch
+            {
+                "in" or "inside" or "into" or "在里面" or "里面" or "里" => "里",
+                "on" or "onto" or "上面" or "上" => "上",
+                "above" or "over" => "上方", "under" or "beneath" or "below" => "下方",
+                "behind" => "后面", "in front of" => "前面",
+                "by" or "near" or "beside" or "next to" => "旁边",
+                "outside" => "外面", "around" => "周围", _ => "处",
+            });
+
+        [VariableReplacer(new[] { "reviewZhContainerPosition" })]
+        public static string ContainerPosition(VariableContext context, string position)
+            => position switch { "in" or "里" => "里面", "on" or "上" => "上面", _ => "这里" };
+
+        [VariableReplacer(new[] { "reviewZhLiquidPrefix" })]
+        public static string LiquidPrefix(VariableContext context, string position)
+            => position is "of" or "with" or "containing" ? "装有" : position;
+
+        [VariablePostProcessor(new[] { "reviewZhLiquidName" })]
+        public static string LiquidName(VariableContext context)
+            => LiquidVolume.GetLiquid(context.Value.AsSpan()) is BaseLiquid liquid
+                ? StripRoundMarks(ConsoleLib.Console.Markup.Strip(liquid.GetName())) : context.Value.ToString();
+
+        [VariablePostProcessor(new[] { "reviewZhServing" })]
+        public static string Serving(VariableContext context) => ServingMeasure(context, context.Value.ToString());
+
+        [VariableReplacer(new[] { "reviewZhServingMeasure" })]
+        public static string ServingMeasure(VariableContext context, string serving)
+            => serving switch
+            {
+                "drop" or "drops" => "滴", "serving" or "servings" or "一份" => "份",
+                _ => serving,
+            };
+
         [VariableReplacer(new[] { "to.the.direction" }, Default = "somewhere", Capitalization = true, Override = true)]
         public static void DirectionTo(VariableContext context, GameObject item)
         {
@@ -370,7 +432,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (!QuestText.IsChinese)
                 return source;
             string plain = ConsoleLib.Console.Markup.Strip(source);
-            return !string.IsNullOrEmpty(plain) && DescribePart(plain, concise: false, out string text)
+            return !string.IsNullOrEmpty(plain) && DescribePart(plain, context.HasParameter("concise"), out string text)
                 ? source.Replace(plain, text) : source;
         }
 

@@ -108,6 +108,7 @@ CODA_WORDS = {
     "profane": {"profanity": "亵渎", "obscenity": "污秽", "blasphemy": "渎神", "impiety": "不虔", "irreverence": "不敬"},
 }
 CODA_SHRINE = "QudL10n.LOC-011668"
+DISCHARGE = "Physics ApplyDischarge "
 CODA_SHRINE_PREFIX = "This shrine depicts a significant event from the life of the ancient =sultan.term= =subject.name=:\n\n"
 DISASSEMBLY_CONFIRMATIONS = {
     "OwnedByAnother": "=item=不属于你。确定要拆解吗？",
@@ -299,6 +300,14 @@ def add(catalog, merged):
             ET.SubElement(root, "string", Context=context, ID=raw, Value=translation + MARK, QudL10nScoped="true")
         elif context == "QudNativeReview Apparent Species" and (context, raw) not in existing:
             ET.SubElement(root, "string", Context=context, ID=raw, Value=translation, QudL10nScoped="true")
+    for (context, raw), source in inputs.items():
+        if not context.startswith(DISCHARGE) or (context, raw) in existing:
+            continue
+        translation = CLEAN.sub("", value(source)).replace("=target.from.its.direction#source=", "=target.reviewZhArcOrigin#source=")
+        for alias in ("source", "target", "alternate", "becauseObject"):
+            translation = translation.replace(f"={alias}.name=", f"={alias}.name|reviewZhWithoutMark=")
+        translation = translation.replace("=sourceSnapshotDesc|reviewZhReference=", "=sourceSnapshotDesc|reviewZhReference|reviewZhWithoutMark=")
+        ET.SubElement(root, "string", Context=context, ID=raw, Value=translation + MARK, QudL10nScoped="true")
     for key, translation in QUEST_PLANS.items():
         ET.SubElement(root, "string", Context=QUEST_ACTION_DISPLAY, ID=key, Value=translation, QudL10nScoped="true")
     for kind, terms in CODA_WORDS.items():
