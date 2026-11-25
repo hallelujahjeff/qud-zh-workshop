@@ -28,6 +28,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal const string CategoryPool = "spice.cooking.recipeNames.categorizedFoods";
         private const string Review = "nativeTemplateReview.cooking.recipeNames.";
         private const string StatePrefix = "QudL10n.Recipe.Display.";
+        private const string IngredientLabels = Scope + ".IngredientLabel";
 
         [ThreadStatic] internal static NameDraws Active;
         [ThreadStatic] internal static bool TileName;
@@ -67,12 +68,19 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                             2 => "twoIngredientMeal",
                             _ => "oneIngredientMeal",
                         });
+                    string revisedLabel = null;
                     for (int i = 0; i < parts.Count; i++)
                     {
                         var (aggregate, label) = parts[i];
                         if (label == aggregate && liquids.Contains(aggregate)
                             && LiquidVolume.GetLiquid(aggregate)?.Blueprint?.DisplayName is string liquidName)
                             label = ColorUtility.StripFormatting(liquidName);
+                        label = NativeParameterReplacers.StripRoundMarks(label);
+                        if (Strings.TryGetString(IngredientLabels, aggregate + ":" + label, out string reviewedLabel))
+                        {
+                            label = NativeParameterReplacers.StripRoundMarks(reviewedLabel);
+                            revisedLabel = label;
+                        }
                         recipe.AddSpiceVariable("$ingredient" + (i + 1), aggregate)
                             .AddSpiceVariable("$" + aggregate + "DisplayName", label)
                             .SetArgument("ingredientDisplay" + (i + 1), label, Silent: true);
@@ -81,7 +89,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     if (!string.IsNullOrWhiteSpace(display) && !display.Contains("=") && !display.Contains("<"))
                     {
                         Raw = raw;
-                        Display = display;
+                        bool revised = revisedLabel != null && display.Contains(revisedLabel)
+                            || parts.Any(part => part.Aggregate == "Amaranthine Dust");
+                        Display = revised ? display + CombatNoticeText.Mark : display;
                     }
                 }
                 finally

@@ -1,10 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Xml;
+using System.Xml.Linq;
 using System.Linq;
 using System.Reflection;
 using ConsoleLib.Console;
 using HarmonyLib;
 using HistoryKit;
+using Newtonsoft.Json.Linq;
 using Qud.API;
 using XRL;
 using XRL.Blueprints;
@@ -63,7 +67,81 @@ internal static partial class QuestPreviewProbe
         }
     }
 
-    private static void VerifyRecipeNames(bool chinese)
+    private static bool expectMissingStockRecipeIngredient;
+    private static int missingStockRecipeIngredient;
+
+    private sealed class SelectedRecipeWord : Random
+    {
+        private readonly int index;
+        private readonly int size;
+        internal bool Chosen { get; private set; }
+
+        internal SelectedRecipeWord(int index, int size) : base(137)
+        {
+            this.index = index;
+            this.size = size;
+        }
+
+        public override int Next(int min, int max)
+        {
+            if (Chosen)
+                return base.Next(min, max);
+            Check(min == 0 && max == size, "The native recipe lookup drew a different pool first.");
+            Chosen = true;
+            return index;
+        }
+    }
+
+    private static void VerifyRecipeVocabulary(string directory)
+    {
+        var stock = (JObject)HistoricSpice.root["cooking"]["recipeNames"];
+        var review = (JObject)HistoricSpice.root["nativeTemplateReview"]["cooking"]["recipeNames"];
+        var report = new List<string> { "Pool,Index,Rendered" };
+        string Csv(string text) => "\"" + text.Replace("\"", "\"\"") + "\"";
+        void Replay(JObject node, string path)
+        {
+            foreach (var property in node.Properties())
+            {
+                string pool = path + property.Name;
+                if (property.Value is JObject child)
+                {
+                    Replay(child, pool + ".");
+                    continue;
+                }
+                var originals = (JArray)property.Value;
+                JToken translation = review;
+                foreach (string part in pool.Split('.'))
+                    translation = translation[part];
+                Check(translation is JArray words && words.Count == originals.Count,
+                    "The stock recipe pool and staged pool have a different number of entries: " + pool);
+                for (int i = 0; i < originals.Count; i++)
+                {
+                    var rng = new SelectedRecipeWord(i, originals.Count);
+                    var builder = ("=spice:nativeTemplateReview.cooking.recipeNames." + pool + ".!random=").StartReplace()
+                        .AddSpiceHistory(new History(0, rng)).SetArgument("dishName", "炖菜");
+                    for (int ingredient = 1; ingredient <= 3; ingredient++)
+                    {
+                        builder.AddSpiceVariable("$ingredient" + ingredient, "cider");
+                        builder.SetArgument("ingredientDisplay" + ingredient, "苹果酒");
+                    }
+                    builder.AddSpiceVariable("$LimbDisplayName", "蜥尾").AddSpiceVariable("$FaceDisplayName", "蜥脸")
+                        .AddSpiceVariable("$HeadDisplayName", "蜥头").AddSpiceVariable("$JerkyDisplayName", "熊肉干");
+                    string rendered = builder.ToString();
+                    string plain = ColorUtility.StripFormatting(rendered);
+                    Check(rng.Chosen && HasChinese(plain) && plain.IndexOfAny(new[] { '=', '<', '>', '$' }) < 0
+                        && !plain.Any(ch => ch is >= 'a' and <= 'z' or >= 'A' and <= 'Z'),
+                        $"An indexed recipe word did not expand in Chinese: {pool}:{i} -> {rendered}");
+                    report.Add(Csv(pool) + "," + i + "," + Csv(rendered));
+                }
+            }
+        }
+        Replay(stock, "");
+        Check(report.Count == 1219, "An original recipe word was not rendered.");
+        File.WriteAllLines(Path.Combine(directory, "harmony-recipe-spice-zh.csv"), report);
+        Console.WriteLine("Recipe vocabulary: 1218 indexed stock phrases rendered through the native spice resolver.");
+    }
+
+    private static void VerifyRecipeNames(bool chinese, string gameData, string workshop)
     {
         const string scope = "HallelujahJeff.QudZh.Recipes";
         const string id = "=spice:cooking.recipeNames.$ingredientCount.!random|title=";
@@ -82,12 +160,15 @@ internal static partial class QuestPreviewProbe
         var core = Blank<XRLCore>();
         core.Game = Blank<XRLGame>();
         core.Game.StringGameState = new Dictionary<string, string>();
+        core.Game.Player = new GamePlayer();
         XRLCore.Core = core;
         var oldRandom = Stat.Rnd;
         var oldChoiceRandom = Stat.Rand;
         var oldHistoryRandom = Stat.Rnd4;
         var liquidTable = AccessTools.Field(typeof(LiquidVolume), "_Liquids");
         var oldLiquids = liquidTable.GetValue(null);
+        var factoryField = AccessTools.Field(typeof(GameObjectFactory), "_Factory");
+        var oldFactory = factoryField.GetValue(null);
         var ingredients = new[] { ("cider", "苹果酒"), ("honey", "蜂蜜"), ("slime", "黏液") };
         var liquids = new StringMap<BaseLiquid>();
         GameObject Ingredient(string type, string label)
@@ -112,17 +193,18 @@ internal static partial class QuestPreviewProbe
         ObservedRecipePattern.Patterns = new HashSet<(int, int)>();
         try
         {
-            (CookingRecipe Recipe, int Game, int Choice, int History) Create(int count, int seed)
+            (CookingRecipe Recipe, int Game, int Choice, int History) Create(int count, int seed, GameObject[] food = null)
             {
                 Stat.Rnd = new Random(seed + 1000);
                 Stat.Rand = new Random(seed + 1500);
                 Stat.Rnd4 = new TrackedRecipeRandom(seed + 2000);
                 core.Game.sultanHistory = new History(0);
-                var result = CookingRecipe.FromIngredients(objects.AsSpan(0, count), new ProceduralCookingEffect(),
+                var result = CookingRecipe.FromIngredients((food ?? objects).AsSpan(0, count), new ProceduralCookingEffect(),
                     "FixtureChef", "generic,sweet");
                 return (result, Stat.Rnd.Next(), Stat.Rand.Next(), Stat.Rnd4.Next());
             }
 
+            bool sawLiquidLabel = false;
             for (int count = 1; count <= 3; count++)
             {
                 for (int seed = 0; seed <= 40; seed++)
@@ -150,6 +232,7 @@ internal static partial class QuestPreviewProbe
                         && dish.Any(c => c >= '\u3400' && c <= '\u9fff') && !dish.Any(c => c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z')
                         : display == originalDisplay,
                         $"Unexpected display for recipe {count}/{seed}: {display} / {originalDisplay}");
+                    sawLiquidLabel |= dish.Contains("苹果酒（") || dish.Contains("蜂蜜（") || dish.Contains("黏液（");
                     var restored = new CookingRecipe { OriginalName = recipe.OriginalName, DisplayName = recipe.DisplayName,
                         ChefName = recipe.ChefName, Components = recipe.Components };
                     Check(restored.GetDisplayName() == display && restored.GetOriginalName() == recipe.OriginalName,
@@ -161,14 +244,93 @@ internal static partial class QuestPreviewProbe
                     Check(recipe.GetDisplayName() == display, "Resetting a recipe name did not restore its generated display.");
                 }
             }
+            Check(!chinese || sawLiquidLabel, "A real liquid label did not appear in any of the generated noun phrases.");
             Check(ObservedRecipePattern.Patterns.Count == 16, "Some stock recipe patterns were missing: "
                 + string.Join(", ", ObservedRecipePattern.Patterns.OrderBy(pair => pair)));
             System.Console.WriteLine("Recipes verified: 16 patterns, original names, tiles and colors, three random streams, and manual names.");
+
+            var factory = new GameObjectFactory();
+            factoryField.SetValue(null, factory);
+            static XElement RecipeIngredient(string file, string identity)
+            {
+                using var reader = XmlReader.Create(file, new XmlReaderSettings { CheckCharacters = false });
+                return XElement.Load(reader).Elements("object").Single(node => (string)node.Attribute("Name") == identity);
+            }
+            foreach (string domain in new[] { "thirst", "ego" })
+            {
+                string domainId = "ProceduralCookingIngredient_" + domain;
+                var node = RecipeIngredient(Path.Combine(gameData, "ObjectBlueprints", "Data.xml"), domainId);
+                factory.Blueprints[domainId] = new GameObjectBlueprint { Name = domainId, Tags = node.Elements("tag")
+                    .ToDictionary(tag => (string)tag.Attribute("Name"), tag => (string)tag.Attribute("Value")) };
+            }
+            GameObject StockIngredient(string file, string identity)
+            {
+                XElement stock = RecipeIngredient(Path.Combine(gameData, "ObjectBlueprints", file), identity);
+                XElement local = chinese ? RecipeIngredient(Path.Combine(workshop, file), identity) : stock;
+                XElement part = local.Elements("part").Single(node => (string)node.Attribute("Name") == "Render");
+                XElement cooking = stock.Elements("part").Single(node => (string)node.Attribute("Name") == "PreparedCookingIngredient");
+                var blueprint = new GameObjectBlueprint { Name = identity };
+                blueprint.Parts["Render"] = new GamePartBlueprint("Render")
+                {
+                    Parameters = new Dictionary<string, string> { ["DisplayName"] = (string)part.Attribute("DisplayName") },
+                };
+                blueprint.Parts["PreparedCookingIngredient"] = new GamePartBlueprint("PreparedCookingIngredient")
+                {
+                    Parameters = new Dictionary<string, string> {
+                        ["type"] = (string)cooking.Attribute("type"), ["charges"] = (string)cooking.Attribute("charges"),
+                    },
+                };
+                factory.Blueprints[identity] = blueprint;
+                return factory.CreateObject(identity);
+            }
+            using var sheaf = StockIngredient("Foods.xml", "Vinewafer Sheaf");
+            using var dust = StockIngredient("HiddenObjects.xml", "Amaranthine Dust");
+            bool sawSheaf = false;
+            missingStockRecipeIngredient = 0;
+            foreach (var food in new[] { new[] { sheaf, objects[0], objects[1] }, new[] { dust }, new[] { dust, sheaf } })
+            {
+                expectMissingStockRecipeIngredient = food[0] == dust;
+                for (int seed = 0; seed < 24; seed++)
+                {
+                    core.Game.StringGameState.Clear();
+                    strings.Remove(id);
+                    var stock = Create(food.Length, seed, food);
+                    if (chinese)
+                        strings[id] = template;
+                    var translated = Create(food.Length, seed, food);
+                    Check((stock.Game, stock.Choice, stock.History) == (translated.Game, translated.Choice, translated.History)
+                        && stock.Recipe.OriginalName == translated.Recipe.OriginalName
+                        && stock.Recipe.Tile.Tile == translated.Recipe.Tile.Tile,
+                        "Solid or mixed recipe naming altered generation data.");
+                    string display = translated.Recipe.GetDisplayName();
+                    if (chinese)
+                    {
+                        string dish = ColorUtility.StripFormatting(display).Replace("FixtureChef的", "");
+                        Check(HasChinese(dish) && !dish.Any(ch => ch is >= 'a' and <= 'z' or >= 'A' and <= 'Z')
+                            && !dish.Contains('<') && !dish.Contains('='),
+                            "Stock solid or mixed recipe fell back to English: " + display);
+                        if (dish.Contains("一叠藤皮薄饼"))
+                        {
+                            sawSheaf = true;
+                            Check(dish.EndsWith(StatusMark, StringComparison.Ordinal), "The revised ingredient label lost its round mark.");
+                        }
+                        if (food[0] == dust)
+                            Check(dish.EndsWith(StatusMark, StringComparison.Ordinal), "The newly covered ingredient lost its round mark.");
+                    }
+                    else
+                        Check(display == stock.Recipe.GetDisplayName(), "An English solid recipe changed its display.");
+                }
+            }
+            Check(missingStockRecipeIngredient > 0 && (!chinese || sawSheaf),
+                "The stock missing pool or the real workshop ingredient label never reached its naming variant.");
+            Console.WriteLine("Stock solid recipes: 72 mixed and solid cases confirmed display, ingredient label, original name and random streams.");
         }
         finally
         {
+            expectMissingStockRecipeIngredient = false;
             ObservedRecipePattern.Patterns = null;
             liquidTable.SetValue(null, oldLiquids);
+            factoryField.SetValue(null, oldFactory);
             Stat.Rnd = oldRandom;
             Stat.Rand = oldChoiceRandom;
             Stat.Rnd4 = oldHistoryRandom;

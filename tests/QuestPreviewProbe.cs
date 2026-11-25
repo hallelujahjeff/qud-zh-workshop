@@ -506,6 +506,12 @@ internal static partial class QuestPreviewProbe
                     stockLegacyNamingWarnings++;
                     return;
                 }
+                if (expectMissingStockRecipeIngredient && diagnostic.Contains("spice reference Amaranthine Dust => Amaranthine Dust")
+                    && diagnostic.Contains("in spice.cooking.recipeNames.ingredients.Amaranthine Dust.") && diagnostic.EndsWith("wasn't a node", StringComparison.Ordinal))
+                {
+                    missingStockRecipeIngredient++;
+                    return;
+                }
                 throw new InvalidOperationException(diagnostic);
             }
         }
@@ -792,7 +798,9 @@ internal static partial class QuestPreviewProbe
                 VerifySludgeGospelVocabulary();
             }
             VerifyEntropicReasons(chinese);
-            VerifyRecipeNames(chinese);
+            VerifyRecipeNames(chinese, gameData, workshop);
+            if (chinese)
+                VerifyRecipeVocabulary(Path.GetDirectoryName(auditPath));
             VerifyChronicleSpice(chinese, catalog, Path.GetDirectoryName(auditPath));
             VerifyZoneVisitRecords(chinese, Path.GetDirectoryName(auditPath));
             VerifyBundledVillageTerms(chinese, catalog, loaded);

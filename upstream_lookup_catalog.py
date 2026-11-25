@@ -39,6 +39,7 @@ DIMENSION_IDENTITIES = {"DimensionManager faction.dimensionName", "DimensionMana
 DIMENSION_DISPLAY = {"DimensionManager Journal Observation",
                      "Extradimensional Creature Short Description", "ModExtraDimensional Description", "Dimension unset"}
 RECIPE_SCOPE = "HallelujahJeff.QudZh.Recipes"
+RECIPE_INGREDIENT_SCOPE = RECIPE_SCOPE + ".IngredientLabel"
 RECIPE_KEY = "=spice:cooking.recipeNames.$ingredientCount.!random|title="
 FIXED_RECIPE = "QudL10n.RightPanelLog.FixedRecipe"
 RECIPE_DESCRIPTION = "QudL10n.RightPanelLog.RecipeDescription"
@@ -99,6 +100,11 @@ def spice_payload(merged):
     # The game's normal mod loader registers this namespace under the stock spice root.
     recipes = reviewed["cooking"]["cookTemplate"]
     reviewed["cooking"]["cookTemplate"] = [text.replace(".andList=", ".reviewZhList=") for text in recipes]
+    ingredients = reviewed["cooking"]["recipeNames"]["ingredients"]
+    dust = "苋紫之尘"
+    ingredients["Amaranthine Dust"] = {
+        "adj": [dust + "调味的"], "adj1": [dust], "adj2": [dust], "noun": [dust], "nounPlural": [dust],
+    }
     chance = reviewed["elements"]["chance"]
     chance["murdermethods"] = [text.replace("还是杀=spice.entity:objectPronoun=自己", "还是自尽")
                                for text in chance["murdermethods"]]
@@ -311,6 +317,9 @@ def add(catalog, merged, release, audit):
         if key not in existing and key not in selected:
             root.append(node)
     root.extend(reflected_armor_entries(by_site, calls, inputs))
+    for raw in ("vinewafer sheaf", "一束藤 wafer"):
+        ET.SubElement(root, "string", Context=RECIPE_INGREDIENT_SCOPE, ID="Vinewafer Sheaf:" + raw,
+                      Value="一叠藤皮薄饼" + MARK, QudL10nScoped="true")
     recipe = inputs["CookingRecipe Name Generator", RECIPE_KEY]
     ET.SubElement(root, "string", Context=RECIPE_SCOPE, ID=RECIPE_KEY,
                   Value=CLEAN.sub("", value(recipe)), QudL10nScoped="true")

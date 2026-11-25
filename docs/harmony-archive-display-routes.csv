@@ -120,3 +120,5 @@
 0600BCC2,XRL.World.Parts.LongBladesCore.FireEvent,0.105.0,Harmony 直接挂钩,复用原角色及目标、显示颜色和触发顺序。双语实跑装备限制、突刺和挥击变体、旁观静默及备战倒计时
 0600C64F,XRL.World.Parts.Skill.Tactics_Kickback.HandleEvent,0.107.0,Harmony 直接挂钩,保持九个原版日志调用及其顺序。十九组双语场景覆盖相位穿透、击退失败和成功、三种视角及隐藏条件。传递原颜色和大写标志
 0600B133,XRL.World.Parts.MissileWeapon.FireEvent,0.109.0,Harmony 直接挂钩与共用出口,验证 17 个显示出口。关联 52 个弹体动作，保留原来向、可见性、颜色和供弹失败来源
+06007A54,XRL.World.Skills.Cooking.CookingRecipe.FromIngredients,0.110.0,Harmony 直接挂钩,双语按原版一至三种食材生成，验证中文显示、原名称、图标、色彩和三条随机流
+06007A58,XRL.World.Skills.Cooking.CookingRecipe.GenerateRecipeName,0.110.0,Harmony 直接挂钩,保留原版词池抽取。逐项渲染 1218 个原版索引，实跑苋紫之尘与藤皮薄饼食材标签及英文回退

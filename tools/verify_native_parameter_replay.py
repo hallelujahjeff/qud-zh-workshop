@@ -18,7 +18,7 @@ from ability_status_catalog import SCOPE as STATUS_SCOPE
 from ability_lifecycle_catalog import SCOPE as ABILITY_SCOPE, TUTORIAL_APPENDIX
 from chronicle_spice_catalog import SCOPE as ANNAL_SCOPE, STORY_SITES
 from upstream_lookup_catalog import (
-    DIMENSION_IDENTITIES, DIMENSION_SCOPE, GLASS_SCOPE, HISTORIC_EXAMPLES, MOVE_CONTEXTS, RECOILER_REVIEWED, RECIPE_SCOPE, TEMPLATE,
+    DIMENSION_IDENTITIES, DIMENSION_SCOPE, GLASS_SCOPE, HISTORIC_EXAMPLES, MOVE_CONTEXTS, RECOILER_REVIEWED, RECIPE_INGREDIENT_SCOPE, RECIPE_SCOPE, TEMPLATE,
     RECIPE_FORGET, RECIPE_LESSON, RECIPE_OFFER,
     replay_expected,
 )
@@ -267,7 +267,7 @@ def verify(game, merged, review, audit, out, payload):
     # The dialogue probe runs the stock renderer and compares random draws and voice insertions.
     runtime_only.update(SPEECH)
     runtime_only.add(INCANTATION_MODIFIER)
-    runtime_only.update({COMPANION, "QudL10n.LOC-004366"})
+    runtime_only.update({COMPANION, RECIPE_INGREDIENT_SCOPE, "QudL10n.LOC-004366"})
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
                 and case["context"] not in runtime_only]
     for index, case in enumerate(fixtures):
