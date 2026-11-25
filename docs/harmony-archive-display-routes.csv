@@ -480,3 +480,10 @@
 0600949F,XRL.World.Parts.MagnetizedApplicator.HandleEvent,0.177.0,磁化提示模板,实跑损坏、有无目标、修改失败和成功。核对提示顺序及消耗
 060094A4,XRL.World.Parts.Polygel.HandleEvent,0.177.0,复制提示模板,实跑故障、禁止复制、鉴定、复制和原物品消耗
 060094A7,XRL.World.Parts.Spraybottle.HandleEvent,0.177.0,喷雾瓶提示模板,实跑故障、空瓶和喷涂。核对液体名称、一特拉姆和持续时间
+06009059,XRL.World.Parts.Brain.HandleEvent,0.178.0,随从说明显示模板,实跑性情与交战方式、目标引用、颜色和原顺序
+06009C80,XRL.World.Parts.Pettable.Pet,0.178.0,抚摸失败及既有回应模板,实跑三条失败分支和默认及配置回应。保留原允许条件
+0600A257,XRL.World.Parts.Chat.PerformChat,0.178.0,核验既有闲聊模板,实跑直接文本、连续文本、括号动作、单句和弹窗
+0600B76B,XRL.World.Parts.PetGloaming.FireEvent,0.178.0,幽暮日志和秘闻模板,实跑发光、停止、两类秘闻和实体化。核对触发及状态
+06007E66,XRL.World.Conversations.Parts.AskName.HandleEvent,0.178.0,核验既有共用称谓显示,实跑询名授予原称谓并核对显示
+06007F43,XRL.World.Conversations.Parts.ReceiveItem.HandleEvent,0.178.0,核验既有奖励选择和领取文本,实跑自选与全部领取。保留堆数、顺序与颜色
+06002726,Qud.API.ConversationsAPI.chooseOneItem,0.178.0,核验既有通用奖励提示,实跑原奖励菜单、选中对象与取消状态

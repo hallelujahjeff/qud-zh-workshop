@@ -14,9 +14,17 @@ EITHER_OR_SCOPES = {PREFIX + f"LOC-{loc:06d}" for loc in range(4493, 4506)}
 SERMON = PREFIX + "Sermon"
 SCAVENGING = PREFIX + "Scavenging"
 MAGNETIC_PULSE = PREFIX + "MagneticPulse"
+PET_FAILURE = PREFIX + "PetFailure"
+DEMEANOR = "QudL10n.Character.Demeanor"
+GLOAMING = {
+    PREFIX + "LOC-004487": ("Statement",),
+    PREFIX + "LOC-004488": ("MapNote", "OtherNote"),
+    PREFIX + "LOC-004489": ("Statement",),
+    PREFIX + "LOC-004490": ("Statement",),
+}
 RUNTIME_FIELDS = (FIELDS - {PREFIX + "Nest.SpawnMessage", PREFIX + "Nest.CollapseMessage"}) | {
     PREFIX + "LOC-002991", "QudL10n.LOC-002985.ordinary", SLUDGE_CHRONICLE, SERMON, SCAVENGING, MAGNETIC_PULSE,
-    *EITHER_OR_SCOPES,
+    PET_FAILURE, DEMEANOR, *GLOAMING, *EITHER_OR_SCOPES,
 }
 SERMON_DEFAULTS = {
     "Say": ("QudL10n.LOC-011806", "=speaker.T= =speaker.verb:say= {{W|'=line='}}"),
@@ -94,6 +102,17 @@ def add(catalog, merged):
         text = value(inputs[PREFIX + "ZoneTemperature", raw])
         entries[context, raw] = text.replace("=place=", "=subject.to.the.direction:reviewZhPlace:general|after::此处=")
     add_pet_responses(entries, merged)
+    for scope, key in (("QudL10n.ItemEquipment.Interaction.Pet", "You cannot do that."),
+                       (PREFIX + "Pet", "You lack the means to do that.")):
+        entries[PET_FAILURE, key] = CLEAN.sub("", value(inputs[scope, key]))
+    entries[PET_FAILURE, "Shy"] = "=pet=躲开了=actor=。"
+    for scope, keys in GLOAMING.items():
+        for key in keys:
+            entries[scope, key] = CLEAN.sub("", value(inputs[scope, key]))
+    for (context, key), node in inputs.items():
+        if context == DEMEANOR:
+            entries[context, key] = CLEAN.sub("", value(node))
+    entries[DEMEANOR, "Fighting"] = "\n正在与{{r|=target=}}交战。"
     either_or = {context: CLEAN.sub("", value(node)) for (context, key), node in inputs.items()
                  if context in EITHER_OR_SCOPES}
     if set(either_or) != EITHER_OR_SCOPES:

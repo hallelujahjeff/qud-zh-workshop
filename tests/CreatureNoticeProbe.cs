@@ -11,8 +11,12 @@ using Qud.API;
 using XRL;
 using XRL.Core;
 using XRL.Rules;
+using XRL.UI;
 using XRL.World;
 using XRL.World.AI;
+using XRL.World.Conversations;
+using XRL.World.Conversations.Parts;
+using XRL.World.Effects;
 using XRL.World.Parts;
 using XRL.World.Text;
 
@@ -116,6 +120,234 @@ internal static partial class QuestPreviewProbe
         return code.Skip(first).Take(after - first).Append(result).Append(new CodeInstruction(OpCodes.Ret));
     }
 
+    private static bool fixtureHasPetLimbs;
+    private static bool FixturePetMovement(ref bool __result) { __result = true; return false; }
+    private static bool FixturePetLimbs(out XRL.World.Anatomy.BodyPart ActorLimb, out XRL.World.Anatomy.BodyPart ObjectLimb, ref bool __result)
+    {
+        ActorLimb = ObjectLimb = null;
+        __result = fixtureHasPetLimbs;
+        return false;
+    }
+
+    private static void VerifyPetFailures(bool chinese, GameObject player, GameObject creature)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.pet.failure.fixture");
+        void Prefix(MethodBase target, string name)
+            => fixture.Patch(target, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), name)) { priority = Priority.First });
+        var priorBrain = player.Brain;
+        var priorCreatureBrain = creature.Brain;
+        var pet = new Pettable { ParentObject = creature };
+        feedback = new StatusFeedbackFixture { Actor = player, Visible = true, PopupLogs = true };
+        try
+        {
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.CanMoveExtremities)), nameof(FixturePetMovement));
+            Prefix(AccessTools.Method(typeof(Pettable), nameof(Pettable.TryGetLimbs)), nameof(FixturePetLimbs));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.Fail)), nameof(ContainmentFail));
+            Prefix(AccessTools.Method(AccessTools.TypeByName("Extensions"), "ShowFailure", new[] { typeof(GameObject), typeof(string) }), nameof(ContainmentShowFailure));
+            player.Brain = new Brain { ParentObject = player };
+            void Failure(string zh, string en)
+            {
+                feedback.Failures.Clear();
+                int logs = stepOutput.Count;
+                Check(!pet.Pet(player) && stepOutput.Count == logs, "A rejected petting action continued to the success path.");
+                Check(feedback.Failures.SequenceEqual(new[] { chinese ? zh + StatusMark : en }),
+                    "Wrong pet restriction message: " + string.Join(" / ", feedback.Failures));
+            }
+            player.SetIntProperty("NoPetting", 1);
+            Failure("你现在无法抚摸它。", "You cannot do that.");
+            player.RemoveIntProperty("NoPetting");
+            fixtureHasPetLimbs = false;
+            Failure("你没法抚摸对方。", "You lack the means to do that.");
+            fixtureHasPetLimbs = true;
+            pet.OnlyAllowIfLiked = true;
+            creature.Brain = null;
+            Failure("{{G|软泥怪}}躲开了你。", creature.Does("shy") + " away from you.");
+            Console.WriteLine("Pet restrictions: original prohibition, missing limb and unwilling creature passed.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            player.Brain = priorBrain;
+            creature.Brain = priorCreatureBrain;
+            player.RemoveIntProperty("NoPetting");
+            feedback = null;
+        }
+    }
+
+    private sealed class GloamingObservation : IBaseJournalEntry
+    {
+        public override void Reveal(string LearnedFrom = null, bool Silent = false) { this.LearnedFrom = LearnedFrom; Revealed = true; }
+    }
+    private sealed class GloamingMapNote : JournalMapNote
+    {
+        public override void Reveal(string LearnedFrom = null, bool Silent = false) { this.LearnedFrom = LearnedFrom; Revealed = true; }
+    }
+    private static IBaseJournalEntry gloamingFixtureNote;
+    private static GameObject gloamingFixtureEmbodied;
+    private static int gloamingFixtureActive, gloamingFixtureResummon;
+
+    private static bool FixtureGloamNote(ref IBaseJournalEntry __result) { __result = gloamingFixtureNote; return false; }
+    private static bool FixtureGloamCreature(ref GameObject __result) { __result = gloamingFixtureEmbodied; return false; }
+    private static bool FixtureGloamMaterialize(string Blueprint, ref GameObject __result)
+    {
+        Check(Blueprint == gloamingFixtureEmbodied.Blueprint, "Gloaming materialized a different blueprint.");
+        __result = gloamingFixtureEmbodied;
+        return false;
+    }
+    private static bool FixtureGloamActive(GameObject __instance)
+    {
+        if (__instance != gloamingFixtureEmbodied)
+            return true;
+        gloamingFixtureActive++;
+        return false;
+    }
+    private static bool FixtureGloamResummon(Effect E, ref bool __result)
+    {
+        if (E is not ResummonGloaming)
+            return true;
+        gloamingFixtureResummon++;
+        __result = true;
+        return false;
+    }
+
+    private static bool FixtureAskName(GameObject __instance, ref string __result)
+    {
+        __result = "Probe Name";
+        __instance.Render.DisplayName = __result;
+        __instance.HasProperName = true;
+        return false;
+    }
+
+    private static void VerifyCreatureCompanionDisplays(bool chinese, GameObject player, GameObject creature, GameObject embodiment)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.creature.companion.fixture");
+        void Prefix(MethodBase target, string name)
+            => fixture.Patch(target, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), name)) { priority = Priority.First });
+        string Text(string zh, string en) => chinese ? zh + StatusMark : en;
+        var priorBrain = creature.Brain;
+        var priorCell = creature.Physics._CurrentCell;
+        var priorSpeaker = ConversationUI.Speaker;
+        var priorRandom = (Stat.Rnd, Stat.Rand, Stat.Rnd4);
+        int priorDestroyed = creatureDestroyed.Count;
+        string priorName = creature.Render.DisplayName;
+        int priorProper = creature.GetIntProperty("ProperNoun");
+        gloamingFixtureEmbodied = embodiment;
+        gloamingFixtureActive = gloamingFixtureResummon = 0;
+        var brain = new Brain { ParentObject = creature };
+        creature.Brain = brain;
+        try
+        {
+            Stat.Rnd = new Random(32);
+            Stat.Rand = new Random(33);
+            Stat.Rnd4 = new Random(34);
+            Prefix(AccessTools.Method(typeof(JournalAPI), nameof(JournalAPI.GetRandomUnrevealedNote)), nameof(FixtureGloamNote));
+            Prefix(AccessTools.Method(typeof(EncountersAPI), nameof(EncountersAPI.GetACreature)), nameof(FixtureGloamCreature));
+            Prefix(AccessTools.Method(typeof(Cell), nameof(Cell.AddObject), new[] {
+                typeof(string), typeof(string), typeof(List<GameObject>), typeof(Action<GameObject>), typeof(Action<GameObject>),
+            }), nameof(FixtureGloamMaterialize));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.SetActive)), nameof(FixtureGloamActive));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.ApplyEffect), new[] { typeof(Effect), typeof(GameObject) }), nameof(FixtureGloamResummon));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.GiveProperName)), nameof(FixtureAskName));
+            string Details()
+            {
+                var details = new GetShortDescriptionEvent { Object = creature };
+                brain.HandleEvent(details);
+                return details.Postfix.ToString();
+            }
+            brain.Hostile = true;
+            brain.Passive = true;
+            Check(Details() == Text("\n性情：{{r|好斗}}", "\nBase demeanor: {{r|aggressive}}")
+                    + Text("\n交战方式：{{g|防御}}", "\nEngagement style: {{g|defensive}}"),
+                "The hostile companion description changed its order or colors: " + Details());
+            brain.Hostile = false;
+            brain.Passive = false;
+            brain.Calm = true;
+            ((GameObjectReference)AccessTools.Field(typeof(Brain), "LeaderReference").GetValue(brain)).Set(player);
+            brain.Kill = new XRL.World.AI.GoalHandlers.Kill { Target = embodiment };
+            Check(Details() == Text("\n性情：{{g|温顺}}", "\nBase demeanor: {{g|docile}}")
+                    + Text("\n交战方式：{{r|主动进攻}}", "\nEngagement style: {{r|aggressive}}")
+                    + Text("\n正在与{{r|{{Y|石筹}}}}交战。", "\nFighting {{r|" + embodiment.an(Stripped: true) + "}}"),
+                "The docile attacker description changed its order or target: " + Details());
+            brain.Kill = null;
+            ((GameObjectReference)AccessTools.Field(typeof(Brain), "LeaderReference").GetValue(brain)).Set((GameObject)null);
+            Check(Details() == Text("\n性情：{{g|温顺}}", "\nBase demeanor: {{g|docile}}"),
+                "An independent nondefensive creature displayed an engagement style.");
+
+            var gloaming = new PetGloaming { ParentObject = creature, GloamingChance = 100, StopGloamingChance = 100, SecretChance = 0 };
+            var entered = Event.New("EnteredCell");
+            stepOutput.Clear();
+            Check(gloaming.FireEvent(entered) && gloaming.Gloaming == 1 && gloaming.gloamingTarget == embodiment
+                && creature.HasEffect<Gleaming>(), "Gloaming did not enter the original effect.");
+            Check(stepOutput.Single().Message == Text("{{G|软泥怪}}身上泛起{{K|异界的辉光}}。", creature.Does("start") + " to gleam with an {{K|unearthly light}}."),
+                "Wrong Gloaming start line: " + stepOutput.Single().Message);
+            stepOutput.Clear();
+            Check(gloaming.FireEvent(entered) && stepOutput.Count == 0 && gloaming.visitedZones.Count == 1, "A visited zone triggered Gloaming twice.");
+            void NewZone(int position)
+                => creature.Physics._CurrentCell = new Zone(6, 6) { ZoneID = "JoppaWorld.10.10." + position + ".1.10" }.GetCell(1, 1);
+            NewZone(2);
+            Check(gloaming.FireEvent(entered) && gloaming.Gloaming == 0 && !creature.HasEffect<Gleaming>(), "Gloaming did not stop through the original effect.");
+            Check(stepOutput.Single().Message == Text("{{G|软泥怪}}不再发光了。", creature.Does("stop") + " gleaming."),
+                "Wrong Gloaming stop line: " + stepOutput.Single().Message);
+            gloaming.GloamingChance = 0;
+            gloaming.SecretChance = 100;
+            foreach (bool map in new[] { true, false })
+            {
+                NewZone(map ? 3 : 4);
+                gloamingFixtureNote = map ? new GloamingMapNote() : new GloamingObservation();
+                gloamingFixtureNote.Text = chinese ? "一座旧门" : "A broken gate";
+                lastPopup = null;
+                Check(gloaming.FireEvent(entered) && gloamingFixtureNote.Revealed && gloamingFixtureNote.LearnedFrom == creature.DisplayName,
+                    "A Gloaming secret no longer recorded its original source or reveal.");
+                string expected = chinese
+                    ? "{{G|软泥怪}}拍动双翼，来自万亿个世界的破碎声音乘风汇成一声，揭开了这桩秘闻。\n\n"
+                        + (map ? "地点：" : "") + "一座旧门" + StatusMark
+                    : creature.Does("beat") + " " + creature.its
+                        + " wings, and the shattered voices of a trillion worlds ride the current of air and harmonize into one, revealing the following wisdom:\n\n"
+                        + (map ? "The location of " + XRL.Language.Grammar.InitLowerIfArticle(gloamingFixtureNote.Text) : gloamingFixtureNote.Text);
+                Check(lastPopup == expected && gloamingFixtureNote.Text == (chinese ? "一座旧门" : "A broken gate"),
+                    "The Gloaming note changed its branch, visible text or stored content: " + lastPopup);
+            }
+            gloaming.Gloaming = 1;
+            gloaming.gloamingBlueprint = embodiment.Blueprint;
+            int previouslyDestroyed = creatureDestroyed.Count;
+            stepOutput.Clear();
+            string enTether = creature.Poss("astral tether") + " snaps and " + creature.its + " binal specter substantiates as " + embodiment.an() + ".";
+            Check(gloaming.FireEvent(Event.New("ApplyRealityStabilized")) && gloaming.Gloaming == 0
+                && creatureDestroyed.Count == previouslyDestroyed + 1 && gloamingFixtureActive == 1 && gloamingFixtureResummon == 1,
+                "Gloaming changed the original destruction, materialization or resummon flow.");
+            Check(stepOutput.Single().Message == Text("{{G|软泥怪}}的星界系绳断了，与之相伴的幽影化作了{{Y|石筹}}。", enTether),
+                "Wrong Gloaming tether line: " + stepOutput.Single().Message);
+
+            ConversationUI.Speaker = creature;
+            creature.SetIntProperty("ProperNoun", 0);
+            creature.SetStringProperty("TitleIfNamed", "protector of the Stilt");
+            Check(new AskName().HandleEvent(new EnteredElementEvent()) && creature.HasProperName && creature.Render.DisplayName == "Probe Name",
+                "The original dialogue no longer grants a creature its name.");
+            var titles = creature.GetPart<Titles>();
+            var builder = DescriptionBuilder.Create();
+            titles.HandleEvent(new GetDisplayNameEvent { Object = creature, DB = builder, AsIfKnown = true });
+            Check(titles.TitleList == "protector of the Stilt" && builder.Titles.SequenceEqual(new[] { Text("高跷守护者", "protector of the Stilt") }),
+                "The dialogue title did not reach the shared display with its original identity.");
+            Console.WriteLine("Companion displays: demeanor, target, Gloaming effects, two secret types, materialization and AskName title passed.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            ConversationUI.Speaker = priorSpeaker;
+            creature.RemovePart<Titles>();
+            creature.RemoveStringProperty("TitleIfNamed");
+            creature.Render.DisplayName = priorName;
+            creature.SetIntProperty("ProperNoun", priorProper);
+            creature.Brain = priorBrain;
+            creature.Physics._CurrentCell = priorCell;
+            (Stat.Rnd, Stat.Rand, Stat.Rnd4) = priorRandom;
+            creatureDestroyed.RemoveRange(priorDestroyed, creatureDestroyed.Count - priorDestroyed);
+            gloamingFixtureNote = null;
+            gloamingFixtureEmbodied = null;
+            stepOutput.Clear();
+        }
+    }
+
     private static void VerifyCreatureNotices(bool chinese, XRLCore core, GameObject player, GameObject creature, string workshop)
     {
         const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
@@ -185,6 +417,8 @@ internal static partial class QuestPreviewProbe
                 typeof(GameObject), typeof(GameObject), typeof(GameObject), typeof(GameObject), typeof(List<GameObject>), typeof(IEvent) }), nameof(PlaceCreatureFixture));
             foreach (Type part in new[] { typeof(CryoZone), typeof(PyroZone) })
                 Prefix(AccessTools.Method(part, "GetDescriptionReference"), nameof(TemperatureReference));
+            VerifyPetFailures(chinese, player, creature);
+            VerifyCreatureCompanionDisplays(chinese, player, creature, loot);
             fixture.Patch(petMethod, transpiler: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), nameof(PetResponseSlice))) {
                 priority = Priority.Last
             });

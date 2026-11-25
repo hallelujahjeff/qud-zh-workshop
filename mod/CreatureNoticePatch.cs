@@ -374,6 +374,122 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     }
 
     [HarmonyPatch(typeof(Pettable), nameof(Pettable.Pet))]
+    internal static class PetFailureNoticePatch
+    {
+        private static string Failure(string original) => CreatureNoticeText.Lookup(original, "PetFailure");
+
+        private static string Shy(string subject, string tail, Pettable pet, GameObject actor)
+            => (QuestText.IsChinese ? CharacterSheetText.Frame(CreatureNoticeText.Prefix + "PetFailure", "Shy",
+                ("pet", CombatNoticeText.Actor(pet.ParentObject)), ("actor", CombatNoticeText.Actor(actor))) : null)
+                ?? string.Concat(subject, tail);
+
+        [HarmonyPriority(Priority.First)]
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var offsets = FixedNoticePatch.StockOffsets(code);
+            var host = typeof(PetFailureNoticePatch);
+            int shy = Array.IndexOf(offsets, 0x8d);
+            int limb = Array.IndexOf(offsets, 0x41);
+            int blocked = Array.IndexOf(offsets, 0x26);
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+            if (shy >= 0 && code[shy].Calls(concat) && PlaceNameGenerationPatch.Unlabelled(code[shy]))
+            {
+                code[shy] = CodeInstruction.Call(host, nameof(Shy));
+                code.InsertRange(shy, new[] { CodeInstruction.LoadArgument(0), CodeInstruction.LoadArgument(1) });
+            }
+            if (limb >= 0 && code[limb].LoadsConstant("You lack the means to do that."))
+                code.Insert(limb + 1, CodeInstruction.Call(host, nameof(Failure)));
+            if (blocked > 0 && code[blocked].Calls(AccessTools.Method(typeof(GameObject), nameof(GameObject.Fail)))
+                && PlaceNameGenerationPatch.Unlabelled(code[blocked]))
+                code.Insert(blocked, CodeInstruction.Call(host, nameof(Failure)));
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(PetGloaming), nameof(PetGloaming.FireEvent))]
+    internal static class GloamingNoticePatch
+    {
+        private static string Frame(PetGloaming part, string loc, string key, params (string Name, string Value)[] arguments)
+            => CharacterSheetText.Frame(CreatureNoticeText.Prefix + "LOC-" + loc, key,
+                arguments.Append(("pet", CombatNoticeText.Actor(part.ParentObject))).ToArray());
+
+        private static string Embodied(string[] parts, PetGloaming pet, GameObject embodied)
+            => (QuestText.IsChinese ? Frame(pet, "004487", "Statement", ("embodied", CombatNoticeText.Reference(CombatNoticeText.Name(embodied)))) : null)
+                ?? string.Concat(parts);
+
+        private static string Secret(string[] parts, PetGloaming pet, IBaseJournalEntry note)
+        {
+            if (QuestText.IsChinese && note != null)
+            {
+                string text = note is JournalMapNote map ? PlaceText.MapName(map) : JournalRecordText.Present(note);
+                if (Frame(pet, "004488", note is JournalMapNote ? "MapNote" : "OtherNote", ("note", text)) is string translated)
+                    return translated;
+            }
+            return string.Concat(parts);
+        }
+
+        private static string Gleam(string subject, string tail, PetGloaming pet)
+            => (QuestText.IsChinese ? Frame(pet, tail == " gleaming." ? "004489" : "004490", "Statement") : null)
+                ?? string.Concat(subject, tail);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var offsets = FixedNoticePatch.StockOffsets(code);
+            var host = typeof(GloamingNoticePatch);
+            var two = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+            var array = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            foreach (var (offset, original, adapter, local) in new[] {
+                (0x32e, two, nameof(Gleam), -1), (0x294, two, nameof(Gleam), -1),
+                (0x20e, array, nameof(Secret), 2), (0xe6, array, nameof(Embodied), 0),
+            })
+            {
+                int index = Array.IndexOf(offsets, offset);
+                if (index < 0 || !code[index].Calls(original) || !PlaceNameGenerationPatch.Unlabelled(code[index]))
+                    continue;
+                code[index] = CodeInstruction.Call(host, adapter);
+                if (local >= 0)
+                    code.Insert(index, CodeInstruction.LoadLocal(local));
+                code.Insert(index, CodeInstruction.LoadArgument(0));
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(Brain), nameof(Brain.HandleEvent), new[] { typeof(GetShortDescriptionEvent) })]
+    internal static class DemeanorDescriptionPatch
+    {
+        private const string Scope = "QudL10n.Character.Demeanor";
+        private const string FightingPrefix = "\nFighting {{r|";
+
+        private static string Label(string original) => ClassicInterfaceText.Find(Scope, original) ?? original;
+
+        private static string Fighting(string prefix, string target, string tail)
+            => (QuestText.IsChinese ? CharacterSheetText.Frame(Scope, "Fighting", ("target", CombatNoticeText.Reference(target))) : null)
+                ?? string.Concat(prefix, target, tail);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var host = typeof(DemeanorDescriptionPatch);
+            var triple = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            int target = code.FindIndex(op => op.LoadsConstant(FightingPrefix));
+            int join = target < 0 ? -1 : code.FindIndex(target + 1, op => op.Calls(triple));
+            if (join >= 0)
+                code[join].operand = AccessTools.Method(host, nameof(Fighting));
+            for (int i = code.Count - 1; i >= 0; i--)
+            {
+                if (code[i].operand is string label && code[i].opcode == OpCodes.Ldstr
+                    && (label.StartsWith("\nBase demeanor: ", StringComparison.Ordinal)
+                        || label.StartsWith("\nEngagement style: ", StringComparison.Ordinal)))
+                    code.Insert(i + 1, CodeInstruction.Call(host, nameof(Label)));
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(Pettable), nameof(Pettable.Pet))]
     internal static class PetResponseNoticePatch
     {
         private static string Response(string source) => CreatureNoticeText.Lookup(source, "Pet");
