@@ -17,6 +17,7 @@ ROOT_TAG = "activatedabilities"
 PREFIX = "QudL10n.Character.AbilityDescription."
 VARIABLE = re.compile(r"=([A-Za-z][A-Za-z0-9_]*)[^=\n]*=")
 REMOVED_INLINE_WORDS = {"CommandPlaceMine": "MineAn", "CommandTinkerTurret": "An", "CommandSting": "VenomType"}
+STASIS_DESCRIPTIONS = {"CommandStasisEntangler", "ProjectStasisField"}
 
 
 def descriptions(root):
@@ -82,6 +83,20 @@ def generate(release, native_review, stock_data):
                 or Counter(VARIABLE.findall("".join(node.itertext()))) != Counter(VARIABLE.findall("".join(original.itertext())))):
             raise ValueError(f"Ability inputs or control branches changed: {command}")
         previous = baseline.get(command)
+        if command in STASIS_DESCRIPTIONS:
+            for paragraph in node.findall("p"):
+                changed = False
+                for text_node in paragraph.iter():
+                    for attribute in ("text", "tail"):
+                        text = getattr(text_node, attribute)
+                        if text and "静滞力场" in text:
+                            setattr(text_node, attribute, text.replace("静滞力场", "停滞力场"))
+                            changed = True
+                if changed:
+                    if len(paragraph):
+                        paragraph[-1].tail = (paragraph[-1].tail or "") + "〔第2轮〕"
+                    else:
+                        paragraph.text = (paragraph.text or "") + "〔第2轮〕"
         if previous is None or template_content(previous) != template_content(node):
             ET.SubElement(overlay, "ability", Command=command).append(node)
     edited = len(overlay)

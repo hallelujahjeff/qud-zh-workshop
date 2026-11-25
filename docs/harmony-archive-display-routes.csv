@@ -104,7 +104,7 @@
 060099C1,XRL.World.Parts.SoupSludge.ReactWith,0.99.0,共用显示出口,实跑开始反应、消耗 500 特拉姆及已有组分后保持静默
 060099C5,XRL.World.Parts.Spawner.Spawn,0.99.0,共用显示出口,实跑产卵和蜕落，核对放置、生成名、配色及冷却
 060099CD,XRL.World.Parts.SpawnVessel.Spawn,0.99.0,Harmony 直接挂钩,实跑晶卵配置文案、孵化动词、计时和容器销毁
-0600A4A7,XRL.World.Parts.DeploymentGrenade.DoDetonate,0.99.0,共用显示出口,实跑原动词引爆与展开及启动配置的现有输出
+0600A4A7,XRL.World.Parts.DeploymentGrenade.DoDetonate,0.158.0,共用动词日志挂钩,实跑六种型号的原版或工坊动词、默认动词和自定义回退
 0600BA30,XRL.World.Parts.Windup.HandleEvent(GetInventoryActionsEvent),0.100.0,Harmony 直接挂钩,实跑按摩椅默认上弦菜单及显式配置菜单。保留动作指令和热键
 0600BA31,XRL.World.Parts.Windup.HandleEvent(InventoryActionEvent),0.100.0,Harmony 直接挂钩,实跑默认和配置的上弦成功与失败。保留弹窗和旁观日志、可见性、耗时及充电行为
 0600CCE8,XRL.World.Parts.Mutation.ElectricalGeneration.HandleEvent,0.99.0,共用显示出口,实跑满电仍吸取电池电量，同时保留弹窗和右侧日志两路原输出
@@ -247,3 +247,8 @@
 0600BD63,XRL.World.Parts.SmartItem.HandleEvent(GetDisplayNameEvent),0.157.0,Harmony 名称前缀挂钩,实跑带色专名并保留原排序名称
 0600BD64,XRL.World.Parts.SmartItem.HandleEvent(GetShortDescriptionEvent),0.157.0,Harmony 态度描述挂钩,沿用原版态度判定并实跑五级态度及喜恶顺序
 0600BD69,XRL.World.Parts.SmartItem.AppendLikesAndDislikes,0.157.0,Harmony 喜恶列表挂钩,实跑派系和液体名称及暴力偏好，核对双侧、单侧、空列表和原版英文
+0600A4A8,XRL.World.Parts.DeploymentGrenade..ctor,0.158.0,既有原版中文查表,原版默认动词经现有日志路由输出完整句式
+0600B144,XRL.World.Parts.Projectile..ctor,0.158.0,既有原版中文查表,构造后默认动词经现有掠过句式渲染
+06008F55,XRL.World.Effects.ProjectileReflectionShield..ctor,0.158.0,既有原版中文查表,双语实跑构造并核对反射护盾彩色状态名称
+06008DC7,XRL.World.Effects.Stasis.HandleEvent(BeforeApplyDamageEvent),0.158.0,Harmony 攻击弹开日志挂钩,实跑两条可见路径和两个静默分支，核对源目标、颜色和伤害取消
+06009FE7,XRL.World.Parts.CyberneticsStasisEntangler.HandleEvent(ImplantedEvent),0.158.0,既有能力名显示挂钩,实跑原植入事件和能力名渲染，核对生成的指令和显示名

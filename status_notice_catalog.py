@@ -75,6 +75,10 @@ ENGULFMENT = "QudL10n.RightPanelLog.Engulfment"
 CONTAINMENT_FEEDBACK = "QudL10n.Character.ContainmentFeedback"
 ENCLOSURE = "QudL10n.RightPanelLog.Enclosure"
 STASIS_ENTANGLER = "QudL10n.RightPanelLog.StasisEntangler"
+STASIS_DEFLECTION = (
+    ("QudL10n.RightPanelLog.LOC-002369", "Your attack bounces harmlessly off of =objectName1=."),
+    ("QudL10n.RightPanelLog.LOC-002371", "Bounced"),
+)
 POWER_ACTION = "QudL10n.RightPanelLog.PowerAction"
 WINDUP = "QudL10n.RightPanelLog.Windup"
 EFFECT_PANELS = (
@@ -478,6 +482,8 @@ def add(catalog, merged, release, audit):
     write(STASIS_ENTANGLER, "Stasis Entangler", "停滞缠结器" + MARK)
     for key in ("stasis field", "静滞力场", "停滞场"):
         write(STASIS_ENTANGLER, "Name:" + key, "停滞力场")
+    for scope, key in STASIS_DEFLECTION:
+        write(scope, key, CLEAN.sub("", value(inputs[scope, key])) + MARK)
     for key, text in {
         "Control": "=actor==tool==action=了=target=的=control==detail=。",
         "Device": "=actor==tool==action=了=target==detail=。",

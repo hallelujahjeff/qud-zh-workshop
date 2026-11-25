@@ -432,6 +432,50 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(Stasis), nameof(Stasis.HandleEvent), new[] { typeof(BeforeApplyDamageEvent) })]
+    internal static class StasisDeflectionDisplayPatch
+    {
+        private const string PlayerScope = "QudL10n.RightPanelLog.LOC-002369";
+        private const string ObserverScope = "QudL10n.RightPanelLog.LOC-002371";
+        private const string PlayerKey = "Your attack bounces harmlessly off of =objectName1=.";
+
+        private static string Player(string start, string target, string end)
+            => (QuestText.IsChinese ? CharacterSheetText.Frame(PlayerScope, PlayerKey,
+                ("objectName1", CombatNoticeText.Reference(target))) : null) ?? string.Concat(start, target, end);
+
+        private static string Observer(string possessive, string middle, string target, string end,
+            Stasis effect, BeforeApplyDamageEvent e)
+            => (QuestText.IsChinese ? CharacterSheetText.Frame(ObserverScope, "Bounced",
+                ("attacker", CombatNoticeText.Reference(CombatNoticeText.Name(e.Actor))),
+                ("target", effect.Object.IsPlayer() ? "你" : CombatNoticeText.Reference(target))) : null)
+                ?? string.Concat(possessive, middle, target, end);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var player = AccessTools.Method(typeof(string), nameof(string.Concat),
+                new[] { typeof(string), typeof(string), typeof(string) });
+            var other = AccessTools.Method(typeof(string), nameof(string.Concat),
+                new[] { typeof(string), typeof(string), typeof(string), typeof(string) });
+            for (int i = 0; i < code.Count; i++)
+            {
+                var op = code[i];
+                if (i > 0 && code[i - 1].LoadsConstant("."))
+                {
+                    if (op.Calls(player))
+                        op.operand = AccessTools.Method(typeof(StasisDeflectionDisplayPatch), nameof(Player));
+                    else if (op.Calls(other))
+                    {
+                        yield return new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(op);
+                        yield return new CodeInstruction(OpCodes.Ldarg_1);
+                        op.operand = AccessTools.Method(typeof(StasisDeflectionDisplayPatch), nameof(Observer));
+                    }
+                }
+                yield return op;
+            }
+        }
+    }
+
     [HarmonyPatch]
     internal static class StasisEntanglerNoticePatch
     {

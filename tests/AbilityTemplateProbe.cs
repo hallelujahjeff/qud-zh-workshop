@@ -73,6 +73,15 @@ internal static partial class QuestPreviewProbe
         var fixedOriginal = fixedRows.ToDictionary(row => (string)row.Attribute("Command"),
             row => Template.Get("ActivatedAbility", (string)row.Attribute("Command")).Build((StatCollector)null));
         var beforeRunning = Template.Get("ActivatedAbility", "CommandToggleRunning").Build(RunningTemplateValues(), "ability CommandToggleRunning");
+        static void StasisValues(StatCollector stats)
+        {
+            stats.Set("Duration", 11);
+            stats.Set("Coverage", 3);
+            stats.Set("Cooldown", 7);
+        }
+        var stasisCommands = new[] { "CommandStasisEntangler", "ProjectStasisField" };
+        var beforeStasis = stasisCommands.ToDictionary(command => command,
+            command => Template.Get("ActivatedAbility", command).Build(StasisValues, "ability " + command));
         Load(true);
         var commands = ActivatedAbilities.XmlData.DataByCommand;
         Check(rows.Length == 153 && commands.Count == 188 && TemplateFactory.Repository.Count == 186
@@ -95,6 +104,14 @@ internal static partial class QuestPreviewProbe
             string zh = string.Concat(row.Element("description").Elements().Select(node => node.Value + "\n"));
             Check(actual == (chinese ? zh : english), "A fixed native ability did not render exactly: " + command);
             Record("fixed rendered", command, actual);
+        }
+        foreach (string command in stasisCommands)
+        {
+            string text = Template.Get("ActivatedAbility", command).Build(StasisValues, "ability " + command);
+            Check(chinese ? text.Contains("停滞力场") && !text.Contains("静滞力场") && text.Contains(StatusMark)
+                    && text.Contains("11") && text.Contains("7") && (command != "ProjectStasisField" || text.Contains("3"))
+                : text == beforeStasis[command], "The stasis ability changed a number, term or fallback: " + text);
+            Record("stasis rendered", command, text);
         }
         var actor = Blank<GameObject>();
         GC.SuppressFinalize(actor);

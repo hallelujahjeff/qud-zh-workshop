@@ -2303,6 +2303,7 @@ internal static partial class QuestPreviewProbe
 
         try
         {
+            VerifyStasisDeflection(chinese, player, witness, implant);
             Prefix(typeof(IActivePart), nameof(IActivePart.GetActivePartStatus), nameof(PoweredFixtureStatus));
             Prefix(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.PickFieldAdjacent), nameof(StasisPickField));
             Prefix(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.PickDestinationCell), nameof(StasisPickTarget));
@@ -2352,7 +2353,26 @@ internal static partial class QuestPreviewProbe
             }
 
             item.ImplantedOn = player;
-            var entangler = new CyberneticsStasisEntangler { ParentObject = implant, ActivatedAbilityID = Ability(player, "StasisEntanglerFixture") };
+            var entangler = new CyberneticsStasisEntangler { ParentObject = implant };
+            var glyphs = TextConstants.Glyphs;
+            bool addedTheta = glyphs.TryAdd("Theta", new TextConstants.GlyphData { Name = "Theta", Glyph = "Θ", Color = "y" });
+            bool silent = player.Abilities.Silent;
+            player.Abilities.Silent = true;
+            try
+            {
+                entangler.HandleEvent(new ImplantedEvent { Item = implant, Implantee = player });
+            }
+            finally
+            {
+                player.Abilities.Silent = silent;
+                if (addedTheta)
+                    glyphs.Remove("Theta");
+            }
+            var entry = player.GetActivatedAbility(entangler.ActivatedAbilityID);
+            string title = "=ability.name=".StartReplace().SetArgument("ability", entry, Silent: true).ToString();
+            Check(entry != null && entry.Command == entangler.CommandID && entry.CommandForDescription == "CommandStasisEntangler"
+                && entry.DisplayName == "Stasis Entangler" && title == Text("停滞缠结器", "Stasis Entangler"),
+                "The new implant did not retain its original ability identity and bilingual display: " + title);
             poweredFixture = entangler;
             Reset(player);
             stasisFixture.Selected = zone.GetCell(0, 0);
@@ -2412,6 +2432,40 @@ internal static partial class QuestPreviewProbe
             poweredFixture = null;
         }
         System.Console.WriteLine("Stasis: stock projection and cancellation, witness visibility, target refusal, and one/nearby/all-around field counts verified.");
+    }
+
+    private static void VerifyStasisDeflection(bool chinese, GameObject player, GameObject witness, GameObject device)
+    {
+        var reflected = new ProjectileReflectionShield();
+        Check(reflected.DisplayName == (chinese ? "{{Y|反射护盾开启}}" : "{{Y|reflectively shielded}}"),
+            "The original reflection shield constructor did not load its display name: " + reflected.DisplayName);
+        var damage = new Damage(17);
+        foreach (var (actor, target, visible) in new[] {
+            (player, witness, false), (witness, player, true), (witness, device, true),
+            (witness, device, false), ((GameObject)null, device, true),
+        })
+        {
+            feedback = new StatusFeedbackFixture { Actor = witness, OtherVisible = device, Visible = visible };
+            stepOutput.Clear();
+            var effect = new Stasis { Object = target };
+            var e = new BeforeApplyDamageEvent { Actor = actor, Object = target, Damage = damage };
+            bool blocked = !effect.HandleEvent(e);
+            Check(blocked && e.Damage == damage && damage.Amount == 17, "Stasis changed the original damage gate.");
+            if (actor == null || (actor != player && !visible))
+            {
+                Check(stepOutput.Count == 0, "A hidden or environmental stasis attack emitted a log.");
+                continue;
+            }
+            string targetName = target == player ? "你" : "{{Y|旅伴}}";
+            string expected = chinese ? (actor == player
+                    ? "你的攻击被" + targetName + "弹开，毫无效果。"
+                    : "{{Y|旅伴}}的攻击被" + targetName + "弹开，未造成伤害。") + StatusMark
+                : (actor == player ? "Your attack" : actor.Poss("attack")) + " bounces harmlessly off of " + target.t() + ".";
+            Check(stepOutput.SequenceEqual(new[] { ("log", expected, true) })
+                && lastStepLogColor == ColorCoding.ConsequentialColor(target),
+                "A stasis attack lost its visible names, color or original output: " + string.Join(", ", stepOutput));
+        }
+        Console.WriteLine("Stasis deflection: original player and observer branches, hidden and environmental attacks, colors and damage cancellation passed.");
     }
 
     private static void VerifyPoweredDevices(bool chinese, GameObject player, GameObject device, GameObject remote)

@@ -349,16 +349,42 @@ internal static partial class QuestPreviewProbe
             Log(chinese ? "{{G|软泥怪}}孵化了。" + StatusMark : "{{G|软泥怪}} hatches.");
 
             var detonate = AccessTools.Method(typeof(DeploymentGrenade), "DoDetonate");
-            foreach (var (verb, translated) in new[] { ("detonate", "爆炸了"), ("deploy", "展开部署了"), ("activate", "启动了") })
+            var stockDeployment = XDocument.Load(Path.Combine(workshop, "Items.xml"))
+                .Descendants("object")
+                .SelectMany(obj => obj.Elements("part").Where(part => (string)part.Attribute("Name") == "DeploymentGrenade")
+                    .Select(part => ((string)obj.Attribute("Name"), (string)part.Attribute("ActivationVerb"))))
+                .ToDictionary(row => row.Item1, row => row.Item2);
+            foreach (var (kind, verb, translated) in new[] {
+                ("StasisGrenade", "detonate", "爆炸了"), ("FireSupportGrenade", "deploy", "展开部署了"),
+            })
+            for (int mark = 1; mark <= 3; mark++)
+            {
+                string name = kind + mark;
+                Check(stockDeployment.ContainsKey(name), "The Chinese blueprint is missing: " + name);
+                CheckDeployment(chinese ? stockDeployment[name] : verb, translated);
+            }
+            CheckDeployment(new DeploymentGrenade().ActivationVerb, "爆炸了");
+            CheckDeployment("activate", "启动了");
+            CheckDeployment("unfurl", null);
+            Console.WriteLine("Grenade activation: installed Chinese blueprint values for six variants, native defaults and configured fallback.");
+
+            void CheckDeployment(string verb, string translated)
             {
                 Reset();
                 var device = new DeploymentGrenade { ParentObject = creature, ActivationVerb = verb, Count = "0", DustPuff = false };
                 Check((bool)detonate.Invoke(device, new object[] { creature.CurrentCell, player, null, false })
-                    && stepOutput.Count == 1 && (chinese
+                    && device.ActivationVerb == verb && stepOutput.Count == 1 && (chinese && translated != null
                         ? stepOutput[0].Message == "{{G|软泥怪}}" + translated + "！" + StatusMark
                         : stepOutput[0].Message.Contains(verb + "s")),
                     "Wrong configured deployment output: " + string.Join(", ", stepOutput));
             }
+
+            var projectile = new Projectile { ParentObject = loot };
+            string passing = ProjectileFlightText.Passing("a projectile whizzes", " past ",
+                "from nearby", ".", loot, projectile);
+            Check(projectile.PassByVerb == (chinese ? "嗖" : "whiz")
+                && passing == (chinese ? "{{Y|石筹}}从附近嗖地掠过。" + StatusMark : "a projectile whizzes past from nearby."),
+                "The native projectile default did not reach the existing pass-by output: " + passing);
 
             var explores = new Explores { ParentObject = creature };
             Reset();

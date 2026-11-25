@@ -949,7 +949,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     key += verb switch
                     {
                         "detonate" or "explode" or "引爆" or "爆炸" => ":detonate",
-                        "deploy" or "展开" or "部署" => ":deploy",
+                        "deploy" or "展开" or "部署" or "布设" => ":deploy",
                         "activate" or "启动" or "激活" => ":activate",
                         _ => ":unknown",
                     };
