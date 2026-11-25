@@ -400,6 +400,7 @@ internal static partial class QuestPreviewProbe
             VerifyLiquidContact(chinese, actor, Volume(blood, 250, -1), blood);
             VerifyLiquidMovement(chinese, stock, workshop, actor, target, Fixture(chinese ? "浅滩" : "puddle"), liquids);
             VerifyLiquidFreeze(chinese, stock, workshop, Fixture(chinese ? "{{G|液滴}}〔本轮〕" : "{{G|puddle}}"), liquids);
+            VerifyLavaSludgeCooling(chinese, Fixture(chinese ? "{{R|熔岩软泥怪}}〔本轮〕" : "{{R|lava sludge}}"));
             VerifySoupNotices(chinese, core, zone, container, target, soup, blood, Volume(soup, 600, -1), lookup);
             VerifySludgeReaction(chinese, target, water, Volume(water, 600, -1));
             VerifyPelletNotices(chinese, Fixture(chinese ? "淡化丸" : "pellet"), container,
@@ -1250,6 +1251,67 @@ internal static partial class QuestPreviewProbe
         frozenLiquidReason = Reason;
         __result = true;
         return false;
+    }
+
+    private static (string Reason, string ThirdPerson, bool Accidental) coolingDeath;
+
+    private static bool CaptureCoolingDeath(string Reason, string ThirdPersonReason, bool Accidental, ref bool __result)
+    {
+        coolingDeath = (Reason, ThirdPersonReason, Accidental);
+        __result = true;
+        return false;
+    }
+
+    private static bool FixtureSolidFloor(ref bool __result)
+    {
+        __result = true;
+        return false;
+    }
+
+    private static void VerifyLavaSludgeCooling(bool chinese, GameObject sludge)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.lava-sludge.cooling.fixture");
+        void Prefix(MethodBase target, string method)
+            => fixture.Patch(target, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), method)));
+        Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.Die)), nameof(CaptureCoolingDeath));
+        Prefix(AccessTools.Method(typeof(Cell), nameof(Cell.IsSolid), Type.EmptyTypes), nameof(FixtureSolidFloor));
+        Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.IsVisible), Type.EmptyTypes), nameof(FixtureArcVisibility));
+        var part = new LavaSludge { ParentObject = sludge };
+        try
+        {
+            stepOutput.Clear();
+            coolingDeath = default;
+            sludge.Physics.Temperature = sludge.Physics.FlameTemperature;
+            part.TurnTick(1, 1);
+            Check(part.HandleEvent(new BeforeDieEvent { Reason = LavaSludge.DEATH_REASON })
+                && coolingDeath.Reason == null && stepOutput.Count == 0, "The original hot or recursive cooling guard changed.");
+            sludge.Physics.Temperature--;
+            foreach (bool dying in new[] { false, true })
+            foreach (bool visible in new[] { true, false })
+            {
+                sludge.Render.Visible = visible;
+                stepOutput.Clear();
+                coolingDeath = default;
+                if (dying)
+                    Check(!part.HandleEvent(new BeforeDieEvent { Reason = "Original reason." }), "The stock cooling override did not run.");
+                else
+                    part.TurnTick(1, 1);
+                Check(coolingDeath == (LavaSludge.DEATH_REASON, sludge.It + LavaSludge.THIRD_PERSON_DEATH_REASON_SUFFIX, true)
+                    && stepOutput.Count == (visible ? 1 : 0), "Cooling changed the original death request or visibility.");
+                if (!visible)
+                    continue;
+                string message = stepOutput.Single().Message;
+                Check(chinese ? message == "{{R|熔岩软泥怪}}冷却成了一块页岩。" + StatusMark
+                    : ColorUtility.StripFormatting(message) == "The lava sludge cools into a block of shale.",
+                    "Wrong stock lava sludge cooling notice: " + message);
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            stepOutput.Clear();
+        }
+        Console.WriteLine("Lava sludge: original turn and BeforeDie paths, visible log and raw death reason.");
     }
 
     private static void VerifyLiquidFreeze(bool chinese, string stock, string workshop, GameObject pool, StringMap<BaseLiquid> liquids)

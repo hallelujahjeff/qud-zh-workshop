@@ -21,6 +21,7 @@ TEMPLATE = re.compile(r"=[@A-Za-z][^=\n]{0,250}=|<(?:spice|entity|history)\.[^>]
 PRONOUN = re.compile(r"(=spice\.entity:(subject|object|possessive)Pronoun(?:\|capitalize)?)=")
 CHRONICLE_TERMS = {"QudNativeReview Chronicle Color", "QudL10n.RightPanelLog.ChronicleWord"}
 GOSSIP_FRAME = "Faction Gossip Two Faction"
+TEMPERATURE_REACHED = "TemperatureController EquippedTargetReachedMessage DefaultTemplate"
 HISTORY_LEAF = "QudL10n.RightPanelLog.HistoryLeaf"
 HISTORY_LEAF_OUTPUTS = {
     "BeyLah Surface Gospel", "BodyPart Cybernetics Install Gospel",
@@ -203,6 +204,8 @@ def adapt(context, text):
     text = chronicle_pronouns(CLEAN.sub("", text))
     if context == MENTAL_ARMOR_FOOD:
         text = text.replace("心灵护甲", "精神护甲") + MARK
+    if context == TEMPERATURE_REACHED:
+        text = text.replace("=object.name=", "=object.name|reviewZhWithoutMark=") + MARK
     for original, replacement in (
         ("=day:reviewZh:afterMonth=", "=reviewZhMonthDay="),
         ("=longDate:reviewZh=", "=reviewZhLongDate="),

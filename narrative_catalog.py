@@ -112,7 +112,7 @@ def generate(release, audit, catalog, native_review=None):
         if loc in {"LOC-003452", "LOC-003457"} and suffix == ":strip":
             input_arg, output_arg = ("direct", "indirect") if dual else ("target", "products")
             display = f"=actor=把={input_arg}=拉成了={output_arg}=。"
-        revised = (loc in {"LOC-000814", "LOC-000916", "LOC-002625", "LOC-002868", "LOC-002993", "LOC-002996",
+        revised = (loc in {"LOC-000814", "LOC-000916", "LOC-002625", "LOC-002868", "LOC-002944", "LOC-002949", "LOC-002993", "LOC-002996",
                            "LOC-003002", "LOC-003310", "LOC-003317",
                            "LOC-003322", "LOC-003452", "LOC-003457", "LOC-003500", "LOC-004280", "LOC-004865", "LOC-004876",
                            "LOC-004885", "LOC-004900", "LOC-004921", "LOC-004926",
@@ -195,6 +195,8 @@ def generate(release, audit, catalog, native_review=None):
         elif loc == "LOC-002868":
             context, source = keys[0]
             add(loc, "", texts[context, source].replace("俯冲下来发动攻击", "俯冲出击"), True)
+        elif loc in {"LOC-002944", "LOC-002949"}:
+            add(loc, "", "=actor=冷却成了一块页岩。", True)
         elif loc == "LOC-002993":
             raw(keys[0][0], "Other")
         elif loc == "LOC-005984":

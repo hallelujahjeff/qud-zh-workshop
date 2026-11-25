@@ -325,6 +325,8 @@ internal static partial class QuestPreviewProbe
             VerifyLiquidDamageProducers(chinese, stock, workshop, actor, hazard);
             VerifyColdDamageProducers(chinese, core, actor, hazard,
                 Fixture(chinese ? "{{Y|冰冻匕首}}〔本轮〕" : "{{Y|freezing dagger}}", 5));
+            VerifyTemperatureReached(chinese, core, actor,
+                Fixture(chinese ? "{{transkinetic|转能}}腕箍〔本轮〕" : "{{transkinetic|transkinetic}} cuffs", 4));
             VerifyThrowNotices(chinese, actor, hazard, Fixture(chinese ? "{{W|飞刀}}〔本轮〕" : "{{W|knife}}", 4));
             VerifyTrapBranches(chinese, core, actor, hazard, trapPatch);
             VerifyIllnessAndRestraint(chinese, actor, hazard, latchPatch);
@@ -707,6 +709,17 @@ internal static partial class QuestPreviewProbe
             "你没有因尖刺的穿行冲撞受到伤害！", "You take no damage from the spike trap's passage!");
         Hit(passage, 3, hazard, player, "damage", true, false, "，源于你的穿行冲撞！", "from your passage!");
         Hit(passage, 0, player, hazard, "damage", false, true, null, null);
+        foreach (var (kind, label, attributes) in new[] { ("cryokinesis", "控冰术", "Ice Cold"), ("pyrokinesis", "控火术", "Heat Fire") })
+        {
+            string raw = "from %t " + kind + "!";
+            Hit(raw, 1, player, null, "damage", false, false, "你因" + label + "受到1点伤害！",
+                "You take 1 damage from the " + kind + "!", attributes: attributes);
+            Hit(raw, 0, player, hazard, "damage", false, false, "你没有因尖刺的" + label + "受到伤害！",
+                "You take no damage from the spike trap's " + kind + "!", attributes: attributes);
+            Hit(raw, 1, hazard, player, "damage", true, false, "，源于你的" + label + "！",
+                "from your " + kind + "!", attributes: attributes);
+            Hit(raw, 0, player, hazard, "damage", false, true, null, null, attributes: attributes);
+        }
         foreach (var (raw, label) in new[] {
             ("from {{G|acid}}!", "接触{{G|酸液}}"), ("from {{G|drinking acid}}!", "饮下{{G|酸液}}"),
             ("from {{K|drinking asphalt}}!", "饮下{{K|沥青}}"), ("from {{lava|drinking lava}}!", "饮下{{lava|熔岩}}"),
@@ -902,8 +915,7 @@ internal static partial class QuestPreviewProbe
 
     private static bool CaptureColdTemperature(int Amount, ref bool __result)
     {
-        Check(Amount < 0, "The original cold producer did not cool its target.");
-        coldDamageCalls.Add("temperature");
+        coldDamageCalls.Add(Amount < 0 ? "cool" : "heat");
         __result = false;
         return false;
     }
@@ -953,7 +965,7 @@ internal static partial class QuestPreviewProbe
             if (chinese)
                 Check(display.Contains("{{icy|寒冷伤害}}") && display.Contains(examine ? "{{Y|冰冻匕首}}" : "{{R|尖刺}}")
                     && !display.Contains("〔本轮〕"), "The cold notice dropped colors or retained a nested mark: " + display);
-            Check(coldDamageCalls.SequenceEqual(examine ? new[] { "damage", "temperature" } : new[] { "temperature", "damage" }),
+            Check(coldDamageCalls.SequenceEqual(examine ? new[] { "damage", "cool" } : new[] { "cool", "damage" }),
                 "Cold damage reordered cooling and damage.");
         }
         try
@@ -1011,6 +1023,43 @@ internal static partial class QuestPreviewProbe
                 action();
                 CheckResult(raw, "你因尖刺的" + kind + "受到{amount}点寒冷伤害！", source, examine: false);
             }
+
+            var cryo = new CryoZone { ParentObject = item, Owner = source };
+            var pyro = new PyroZone { ParentObject = item, Owner = source };
+            var itemCell = item.Physics._CurrentCell;
+            var physics = player.Physics;
+            try
+            {
+                item.Physics._CurrentCell = cell;
+                player.AddPart(physics, DoRegistration: false);
+                Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.PlayWorldSound)), nameof(SkipConsumedUi));
+                foreach (var (part, kind, label, change) in new (IPart, string, string, string)[] {
+                    (cryo, "cryokinesis", "控冰术", "cool"), (pyro, "pyrokinesis", "控火术", "heat"),
+                })
+                {
+                    Start();
+                    Check(part.HandleEvent(new EndTurnEvent()) && (part == cryo ? cryo.Duration : pyro.Duration) == 2,
+                        "The stock temperature zone did not advance normally.");
+                    var request = liquidDamageRequest;
+                    var damage = request?.GetParameter<Damage>("Damage");
+                    Check(damage != null && (part == cryo ? damage.IsColdDamage() : damage.IsHeatDamage())
+                        && damage.Amount > 0 && player.hitpoints == 1000 - damage.Amount
+                        && request.GetGameObjectParameter("Owner") == source && request.GetStringParameter("Message") == "from %t " + kind + "!"
+                        && coldDamageCalls.SequenceEqual(new[] { "damage", change, change }),
+                        "The zone changed source, HP or damage and temperature order: " + string.Join(", ", coldDamageCalls));
+                    string output = stepOutput.Single().Message;
+                    string expected = chinese ? "你因尖刺的" + label + "受到" + damage.Amount + "点伤害！" + StatusMark
+                        : "You take " + damage.Amount + " damage from the spike trap's " + kind + "!";
+                    Check(ColorUtility.StripFormatting(output) == expected && (!chinese || output.Contains("{{R|尖刺}}")),
+                        "Wrong stock temperature zone notice: " + output + " / " + expected);
+                }
+            }
+            finally
+            {
+                player.RemovePart(physics);
+                player.Physics = physics;
+                item.Physics._CurrentCell = itemCell;
+            }
         }
         finally
         {
@@ -1029,6 +1078,52 @@ internal static partial class QuestPreviewProbe
             stepOutput.Clear();
         }
         Console.WriteLine("Cold damage: seven stock producers, item identity, original order, amount, visibility channel and power guard.");
+        Console.WriteLine("Temperature zone damage: original CryoZone and PyroZone events, damage attribution and order.");
+    }
+
+    private static void VerifyTemperatureReached(bool chinese, XRLCore core, GameObject player, GameObject cuffs)
+    {
+        long turn = core.Game.TimeTicks;
+        long last = TemperatureController.LastTargetReachedMessage;
+        var controller = new TemperatureController { ParentObject = cuffs, TemperatureTarget = player.Physics.Temperature };
+        try
+        {
+            cuffs.Physics._Equipped = player;
+            core.Game.TimeTicks = TemperatureController.MIN_TARGET_REACHED_MESSAGE_TURNS + 20;
+            TemperatureController.LastTargetReachedMessage = 0;
+            stepOutput.Clear();
+            Check(!controller.AdjustTemperature(player) && controller.TargetReached
+                && TemperatureController.LastTargetReachedMessage == core.Game.TimeTicks, "The stock temperature-reached event did not run.");
+            string output = stepOutput.Single().Message;
+            string expected = chinese ? "{{transkinetic|转能}}腕箍已达到目标温度。" + StatusMark
+                : "The transkinetic cuffs has reached the target temperature.";
+            Check(chinese ? output == expected : ColorUtility.StripFormatting(output) == expected,
+                "Wrong stock temperature-reached notice: " + output + " / " + expected);
+
+            long reached = core.Game.TimeTicks;
+            stepOutput.Clear();
+            controller.AdjustTemperature(player);
+            Check(stepOutput.Count == 0, "The stock controller repeated the same target notice.");
+            controller.TargetReached = false;
+            core.Game.TimeTicks += TemperatureController.MIN_TARGET_REACHED_MESSAGE_TURNS - 1;
+            controller.AdjustTemperature(player);
+            Check(stepOutput.Count == 0 && TemperatureController.LastTargetReachedMessage == reached,
+                "The temperature notice bypassed its original cooldown.");
+            controller.TargetReached = false;
+            cuffs.Physics._Equipped = null;
+            core.Game.TimeTicks++;
+            controller.AdjustTemperature(player);
+            Check(stepOutput.Count == 0 && TemperatureController.LastTargetReachedMessage == reached,
+                "The temperature notice ran for unequipped gear.");
+        }
+        finally
+        {
+            cuffs.Physics._Equipped = null;
+            core.Game.TimeTicks = turn;
+            TemperatureController.LastTargetReachedMessage = last;
+            stepOutput.Clear();
+        }
+        Console.WriteLine("Stock wrist temperature controller: Chinese and English default template, equipment, cooldown and duplicate guard.");
     }
 
     private static void VerifyTrapBranches(bool chinese, XRLCore core, GameObject actor, GameObject hazard, Type patch)

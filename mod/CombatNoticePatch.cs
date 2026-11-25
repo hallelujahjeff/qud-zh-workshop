@@ -444,13 +444,19 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             GameObject examinedItem = null;
             string cold = damage.IsColdDamage() ? ColdDamageNoticePatch.Kind(raw, out examinedItem) : null;
             string liquid = damageType == "damage" ? LiquidNoticeText.DamageSource(raw) : null;
-            bool waveform = raw == "from %t passage!" && source != null;
+            string legacy = raw switch
+            {
+                "from %t passage!" when source != null => "Waveform",
+                "from %t cryokinesis!" when damage.IsColdDamage() => "Cryokinesis",
+                "from %t pyrokinesis!" when damage.IsHeatDamage() => "Pyrokinesis",
+                _ => null,
+            };
             string scope = cold != null ? ColdDamageNoticePatch.Scope : liquid != null ? LiquidNoticeText.Damage : raw switch
             {
                 "from %t attack." => "QudL10n.RightPanelLog.Damage.DefaultAttack",
                 "from %t impalement." => "HallelujahJeff.QudZh.Damage.Impalement",
                 "from %t shrapnel." => "HallelujahJeff.QudZh.Damage.Shrapnel",
-                "from %t passage!" when waveform => "QudL10n.RightPanelLog.LegacyDamage",
+                _ when legacy != null => "QudL10n.RightPanelLog.LegacyDamage",
                 _ => null,
             };
             string rockDetail = scope == null ? FallingRockDetail(raw) : null;
@@ -458,8 +464,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return original;
             string shape = fragment ? "Fragment" : damage.Amount > 0 ? "Positive" : "Zero";
             string key = rockDetail == null ? shape + (source == null ? ".Unknown" : ".Named") : "FallingRocks." + shape;
-            if (waveform)
-                key = "Waveform." + shape;
+            if (legacy != null)
+                key = legacy + "." + shape;
             if (liquid != null)
                 key = liquid + "." + shape;
             if (cold != null)
@@ -472,7 +478,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string actor = fragment ? "" : CombatNoticeText.Actor(target);
             if (!fragment && !target.IsPlayer() && target.Holder is GameObject holder)
                 actor = CombatNoticeText.Actor(holder) + "的" + actor;
-            if (liquid != null || cold != null)
+            if (liquid != null || cold != null || legacy != null)
                 actor = NativeParameterReplacers.StripRoundMarks(actor);
             var builder = template.StartReplace().SetArgument("target", actor, Silent: true)
                 .SetArgument("amount", damage.Amount, Silent: true);
@@ -481,8 +487,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (rockDetail != null)
                 return builder.SetArgument("type", damageType ?? "damage", Silent: true).SetArgument("detail", rockDetail).ToString();
             string attacker = source == null ? "" : source == target ? "自己" : CombatNoticeText.Actor(source);
-            if (waveform)
-                return builder.SetArgument("owner", attacker + "的", Silent: true)
+            if (legacy != null)
+                return builder.SetArgument("owner", source == null ? "" : NativeParameterReplacers.StripRoundMarks(attacker) + "的", Silent: true)
                     .SetArgument("type", damageType ?? "damage", Silent: true).ToString();
             if (cold != null)
             {
