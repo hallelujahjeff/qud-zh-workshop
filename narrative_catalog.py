@@ -110,7 +110,7 @@ def generate(release, audit, catalog, native_review=None):
             raise ValueError(f"Missing reviewed narrative resource: {loc}{suffix}")
         display = normalize(value, actor_only, dual)
         revised = (loc in {"LOC-000814", "LOC-002625", "LOC-002993", "LOC-002996", "LOC-003002", "LOC-003310", "LOC-003317",
-                           "LOC-003322", "LOC-003500", "LOC-004280", "LOC-004921", "LOC-004926",
+                           "LOC-003322", "LOC-003500", "LOC-004280", "LOC-004865", "LOC-004876", "LOC-004885", "LOC-004900", "LOC-004921", "LOC-004926",
                            "LOC-004932", "LOC-005313", "LOC-005320", "LOC-005477", "LOC-005583", "LOC-005594",
                            "LOC-005900", "LOC-005905", "LOC-005922", "LOC-005997", "LOC-006001", "LOC-006007", "LOC-006012",
                            "LOC-006017", "LOC-006073", "LOC-006148"}

@@ -32,6 +32,7 @@ MELEE_INTERRUPT = "QudL10n.RightPanelLog.MeleeInterrupt"
 MELEE_OUTCOME = "QudL10n.RightPanelLog.MeleeOutcome"
 MELEE_GUARD = "QudL10n.RightPanelLog.MeleeGuard"
 MELEE_ABILITY = "QudL10n.RightPanelLog.MeleeAbility"
+LONG_BLADES = "QudL10n.RightPanelLog.LongBlades"
 STATUS_FEEDBACK = "QudL10n.Character.StatusFeedback"
 CRIPPLE_NOTICE = "QudL10n.RightPanelLog.LOC-001883"
 CRACKED_NOTICE = "QudL10n.RightPanelLog.LOC-002337"
@@ -400,6 +401,23 @@ def add(catalog, merged, release, audit):
     }.items():
         text = CLEAN.sub("", value(inputs["QudL10n.RightPanelLog.CudgelSlam", source]))
         write(MELEE_ABILITY, key, text + MARK)
+    for key in ("AggressiveSwipe", "Blocked", "DefensiveSwipe", "Interrupted", "Through", "En garde!",
+                "There's nothing there to lunge at.", "There's nothing there to lunge away from.",
+                "There's nothing there to swipe at.", "There's nothing there you can lunge at.",
+                "There's nothing there you can swipe at."):
+        text = CLEAN.sub("", value(inputs[LONG_BLADES, key])).replace("挥斩", "挥击")
+        write(LONG_BLADES, key, text + MARK)
+    for key, text in {
+        "GuardRemaining": "备战姿态还会持续=turns=回合。",
+        "Lunge": "突刺",
+        "Swipe": "挥击",
+        "You must be in a long blade stance to use that ability.": "必须摆出长刃架势才能使用这项能力。",
+        "You must have a long blade equipped to switch stances.": "必须装备长刃才能切换架势。",
+        "You must have a long blade equipped in your primary hand to lunge.": "主手必须装备长刃才能突刺。",
+        "You must have a long blade equipped in your primary hand to swipe.": "主手必须装备长刃才能挥击。",
+        "You must have a long blade equipped to effectively yell out 'En garde!'": "必须装备长刃才能进入备战姿态。",
+    }.items():
+        write(LONG_BLADES, key, text + MARK)
     for key in sorted(STATUS_PARTICLES | {PARALYZED_POPUP}):
         text = CLEAN.sub("", value(inputs[STATUS_FEEDBACK, key]))
         if key == "*paralyzed*" or key == PARALYZED_POPUP:

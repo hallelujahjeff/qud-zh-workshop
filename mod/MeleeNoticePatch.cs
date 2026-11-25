@@ -15,6 +15,94 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Text;
     using Cudgel_Conk = XRL.World.Parts.Skill.Cudgel_Conk;
 
+    [HarmonyPatch(typeof(LongBladesCore), nameof(LongBladesCore.FireEvent))]
+    internal static class LongBladeNoticePatch
+    {
+        private const string Scope = "QudL10n.RightPanelLog.LongBlades";
+        private static readonly int[] Labels = { 0x0154, 0x01AD, 0x0206, 0x02D4, 0x0308, 0x03DE, 0x03ED,
+            0x0659, 0x0698, 0x0849, 0x08A7, 0x08B6, 0x0AC5, 0x0EBB, 0x0F19, 0x0F28, 0x1026, 0x105F, 0x10BC, 0x10E8 };
+
+        private static bool Read(string key, out string frame)
+        {
+            frame = null;
+            return QuestText.IsChinese && Strings.TryGetString(Scope, key, out frame) && !string.IsNullOrEmpty(frame);
+        }
+
+        private static string Label(string text) => Read(text, out string display) ? display : text;
+
+        private static string Guard(string count, string suffix, LongBladesCore part)
+            => Read("GuardRemaining", out string frame)
+                ? frame.StartReplace().SetArgument("turns", part.Ultmode).ToString() : string.Concat(count, suffix);
+
+        private static string PlayerTarget(string start, string article, string target, string end, string key)
+            => Read(key, out string frame) ? frame.StartReplace().SetArgument("actor", "你", Silent: true)
+                .SetArgument("target", CombatNoticeText.Reference(target)).ToString() : string.Concat(start, article, target, end);
+
+        private static string Interrupted(string subject, string end, LongBladesCore part)
+            => Read("Interrupted", out string frame)
+                ? frame.StartReplace().SetArgument("actor", Actor(part)).ToString() : string.Concat(subject, end);
+
+        private static string Actor(LongBladesCore part)
+            => NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(part.ParentObject));
+
+        private static string Observed(string[] parts, LongBladesCore part, string key)
+        {
+            if (!Read(key, out string frame))
+                return string.Concat(parts);
+            var result = frame.StartReplace().SetArgument("actor", Actor(part));
+            if (key == "Through")
+                result.SetArgument("target", CombatNoticeText.Reference(parts[3]));
+            return result.ToString();
+        }
+
+        [HarmonyPriority(Priority.First)]
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var offsets = FixedNoticePatch.StockOffsets(code);
+            var labels = Labels.Select(offset => Array.IndexOf(offsets, offset)).ToHashSet();
+            var routes = new (int Offset, string Handler, bool UsesPart, string Key, int Arity)[] {
+                (0x0070, nameof(Guard), true, null, 2),
+                (0x0384, nameof(PlayerTarget), false, "Blocked", 4),
+                (0x04C8, nameof(Interrupted), true, null, 2),
+                (0x0569, nameof(PlayerTarget), false, "Through", 4),
+                (0x05D5, nameof(Observed), true, "Through", 1),
+                (0x098A, nameof(PlayerTarget), false, "Through", 4),
+                (0x09F6, nameof(Observed), true, "Through", 1),
+                (0x0BB9, nameof(Observed), true, "AggressiveSwipe", 1),
+                (0x0D7C, nameof(Observed), true, "DefensiveSwipe", 1),
+            }.Select(route => (Index: Array.IndexOf(offsets, route.Offset), Route: route)).ToArray();
+            bool Concat(CodeInstruction op, int count)
+                => op.operand is MethodInfo method && method.DeclaringType == typeof(string) && method.Name == nameof(string.Concat)
+                    && method.GetParameters().Select(p => p.ParameterType).SequenceEqual(
+                        count == 1 ? new[] { typeof(string[]) } : Enumerable.Repeat(typeof(string), count));
+            if (labels.Any(i => i < 0 || code[i].opcode != OpCodes.Ldstr)
+                || routes.Any(route => route.Index < 0 || !Concat(code[route.Index], route.Route.Arity)
+                    || !PlaceNameGenerationPatch.Unlabelled(code[route.Index])))
+            {
+                foreach (var original in code)
+                    yield return original;
+                yield break;
+            }
+            var byIndex = routes.ToDictionary(route => route.Index, route => route.Route);
+            for (int i = 0; i < code.Count; i++)
+            {
+                var instruction = code[i];
+                if (byIndex.TryGetValue(i, out var route))
+                {
+                    if (route.UsesPart)
+                        yield return new CodeInstruction(OpCodes.Ldarg_0);
+                    if (route.Key != null)
+                        yield return new CodeInstruction(OpCodes.Ldstr, route.Key);
+                    instruction.operand = AccessTools.Method(typeof(LongBladeNoticePatch), route.Handler);
+                }
+                yield return instruction;
+                if (labels.Contains(i))
+                    yield return CodeInstruction.Call(typeof(LongBladeNoticePatch), nameof(Label));
+            }
+        }
+    }
+
     internal static class MeleeNoticeText
     {
         private const string Scope = "QudL10n.RightPanelLog.Melee";

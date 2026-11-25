@@ -107,6 +107,294 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
+    private sealed class LongBladeFixture
+    {
+        internal GameObject Blade, Victim;
+        internal Cell Pick, TargetCell;
+        internal string Title, Direction;
+        internal bool OnlyIgnoringFlight, Move;
+        internal int Moves, Pushes, Attacks;
+    }
+
+    private static LongBladeFixture longBlade;
+
+    private static bool FindLongBlade(ref GameObject __result) { __result = longBlade.Blade; return false; }
+    private static bool HasLongBlade(ref bool __result) { __result = longBlade.Blade != null; return false; }
+    private static bool LongBladeCanMove(ref bool __result) { __result = true; return false; }
+    private static bool LongBladePhase(ref bool __result) { __result = false; return false; }
+
+    private static bool LongBladePickCell(string Label, ref Cell __result)
+    {
+        longBlade.Title = Label;
+        __result = longBlade.Pick;
+        return false;
+    }
+
+    private static bool LongBladePickDirection(string Label, ref string __result)
+    {
+        longBlade.Title = Label;
+        __result = longBlade.Direction;
+        return false;
+    }
+
+    private static bool LongBladeTarget(Cell __instance, bool IgnoreFlight, ref GameObject __result)
+    {
+        __result = __instance == longBlade.TargetCell && (!longBlade.OnlyIgnoringFlight || IgnoreFlight) ? longBlade.Victim : null;
+        return false;
+    }
+
+    private static bool LongBladeMove(Cell targetCell, ref bool __result)
+    {
+        Check(targetCell == longBlade.Pick, "Aggressive lunge changed the original middle cell.");
+        longBlade.Moves++;
+        __result = longBlade.Move;
+        return false;
+    }
+
+    private static bool LongBladePush(int MaxDistance, bool IgnoreGravity, bool Involuntary, ref bool __result)
+    {
+        Check(MaxDistance == 1 && IgnoreGravity && !Involuntary, "Defensive lunge changed the original retreat conditions.");
+        longBlade.Pushes++;
+        __result = false;
+        return false;
+    }
+
+    private static bool LongBladeAttack(GameObject Defender, GameObject Weapon, string Properties, bool Primary, ref MeleeAttackResult __result)
+    {
+        Check(Defender == longBlade.Victim && Weapon == longBlade.Blade && Properties == "Autohit,Autopen" && Primary,
+            "Dueling swipe changed the original weapon, target, or hit properties.");
+        longBlade.Attacks++;
+        __result = default;
+        return false;
+    }
+
+    private static void VerifyLongBladeCommands(bool chinese, GameObject player, GameObject witness, GameObject target)
+    {
+        var harmony = new Harmony("hallelujahjeff.qud.zh.long-blade.fixture");
+        void Prefix(Type type, string method, string adapter, params Type[] types)
+        {
+            var original = AccessTools.Method(type, method, types.Length == 0 ? null : types);
+            Check(original != null, "Missing long blade boundary " + method);
+            harmony.Patch(original, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), adapter)) { priority = Priority.First });
+        }
+        var command = AccessTools.DeclaredMethod(typeof(LongBladesCore), nameof(LongBladesCore.FireEvent));
+        var displayPatch = typeof(HallelujahJeff.QudZhWorkshopProbe.LongBladeNoticePatch);
+        Check(PatchProcessor.GetCurrentInstructions(command).Count(op => op.operand is MethodInfo info && info.DeclaringType == displayPatch) == 29,
+            "An original long blade display route was not bound.");
+        var blade = new GameObject();
+        GC.SuppressFinalize(blade);
+        target.Render.DisplayName = chinese ? "{{B|裂角}}〔本轮〕" : "{{B|Rifthorn}}";
+        string targetName = chinese ? "{{B|裂角}}" : "{{B|Rifthorn}}";
+        string Text(string zh, string en, bool tagged = true) => chinese ? zh + (tagged ? StatusMark : "") : en;
+        string Plain(string text) => ColorUtility.StripFormatting(text);
+        void Reset(GameObject actor, bool visible = true)
+        {
+            feedback = new StatusFeedbackFixture { Actor = actor, Visible = visible, PopupLogs = true };
+            stepOutput.Clear();
+            actor.Energy.BaseValue = 1000;
+            Cell near = actor.CurrentCell.GetCellFromDirection("E");
+            longBlade = new LongBladeFixture { Blade = blade, Victim = target, Direction = "E", Pick = near, Move = true };
+        }
+        void PopupIs(string expected)
+            => Check(feedback.Popups.Count == 1 && Plain(feedback.Popups[0]) == Plain(expected),
+                "Wrong long blade popup: " + string.Join(" | ", feedback.Popups) + " / " + expected);
+        void LogIs(string expected)
+            => Check(stepOutput.Count > 0 && Plain(stepOutput[^1].Message) == Plain(expected),
+                "Wrong long blade log: " + string.Join(" | ", stepOutput) + " / " + expected);
+        bool Act(LongBladesCore part, string action) => part.FireEvent(Event.New(action));
+        try
+        {
+            Prefix(typeof(GameObject), nameof(GameObject.HasPrimaryWeaponOfType), nameof(HasLongBlade));
+            Prefix(typeof(GameObject), nameof(GameObject.GetPrimaryWeaponOfType), nameof(FindLongBlade), typeof(string));
+            Prefix(typeof(GameObject), nameof(GameObject.CanMoveExtremities), nameof(LongBladeCanMove));
+            Prefix(typeof(GameObject), nameof(GameObject.PhaseMatches), nameof(LongBladePhase), typeof(GameObject));
+            Prefix(typeof(GameObject), nameof(GameObject.PhaseAndFlightMatches), nameof(LongBladePhase));
+            Prefix(typeof(GameObject), nameof(GameObject.DirectMoveTo), nameof(LongBladeMove),
+                typeof(Cell), typeof(int), typeof(bool), typeof(bool), typeof(bool), typeof(GameObject));
+            Prefix(typeof(GameObject), nameof(GameObject.Gravitate), nameof(SkipConsumedUi));
+            Prefix(typeof(Physics), nameof(Physics.Push), nameof(LongBladePush));
+            Prefix(typeof(Cell), nameof(Cell.GetCombatTarget), nameof(LongBladeTarget));
+            Prefix(typeof(Popup), nameof(Popup.ShowFail), nameof(ContainmentPopupFail));
+            Prefix(AccessTools.TypeByName("Extensions"), "ShowFailure", nameof(ContainmentShowFailure), typeof(GameObject), typeof(string));
+            Prefix(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.PickDirection), nameof(LongBladePickCell), typeof(string), typeof(GameObject));
+            Prefix(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.PickDirectionS), nameof(LongBladePickDirection), typeof(string), typeof(GameObject));
+            Prefix(typeof(Combat), nameof(Combat.MeleeAttackWithWeapon), nameof(LongBladeAttack));
+            Prefix(typeof(Disarming), nameof(Disarming.Disarm), nameof(SkipConsumedUi));
+
+            var self = new LongBladesCore { ParentObject = player };
+            foreach (string stance in new[] { "Aggressive", "Defensive", "Dueling" })
+            {
+                Reset(player);
+                longBlade.Blade = null;
+                Check(!Act(self, "Command" + stance + "Stance") && player.Energy.BaseValue == 1000, "The unarmed stance gate changed.");
+                PopupIs(Text("必须装备长刃才能切换架势。", "You must have a long blade equipped to switch stances."));
+            }
+            foreach (var (action, zh, en) in new[] { ("Lunge", "突刺", "lunge"), ("Swipe", "挥击", "swipe") })
+            {
+                Reset(player);
+                longBlade.Blade = null;
+                Check(!Act(self, "Command" + action)
+                    && feedback.Failures.SequenceEqual(new[] { Text($"主手必须装备长刃才能{zh}。", $"You must have a long blade equipped in your primary hand to {en}.") }),
+                    "The unarmed long blade action gate changed.");
+            }
+            Reset(player);
+            longBlade.Blade = null;
+            Check(!Act(self, "CommandDeathblow"), "An unarmed player activated En garde.");
+            PopupIs(Text("必须装备长刃才能进入备战姿态。", "You must have a long blade equipped to effectively yell out 'En garde!'"));
+
+            foreach (string mode in new[] { "aggressive", "defensive", "dueling" })
+            foreach (bool onlyFlying in mode == "defensive" ? new[] { false } : new[] { false, true })
+            {
+                Reset(player);
+                self.currentStance = mode;
+                longBlade.TargetCell = onlyFlying ? mode == "aggressive" ? longBlade.Pick.GetCellFromDirection("E") : longBlade.Pick : null;
+                longBlade.OnlyIgnoringFlight = onlyFlying;
+                Check(!Act(self, "CommandLunge") && player.Energy.BaseValue == 1000 && longBlade.Title == Text("突刺", "Lunge"),
+                    "A missing lunge target changed the original direction, return or energy.");
+                PopupIs(mode == "defensive" ? Text("那个方向没有可以借势撤离的目标。", "There's nothing there to lunge away from.")
+                    : onlyFlying ? Text("那个方向没有你能够突刺的目标。", "There's nothing there you can lunge at.")
+                    : Text("那个方向没有突刺目标。", "There's nothing there to lunge at."));
+            }
+            Reset(player);
+            self.currentStance = "aggressive";
+            longBlade.TargetCell = longBlade.Pick;
+            Check(!Act(self, "CommandLunge") && longBlade.Moves == 0, "The aggressive lunge ignored its original obstruction.");
+            PopupIs(Text("你无法越过" + targetName + "发动突刺。", "You can't aggressively lunge through " + target.the + target.ShortDisplayName + "."));
+            Reset(player);
+            self.currentStance = "";
+            Check(!Act(self, "CommandLunge"), "A player lunged without a stance.");
+            LogIs(Text("你必须摆出长刃架势才能使用这项能力。", "You must be in a long blade stance to use that ability.", tagged: false));
+            Reset(player);
+            Check(!Act(self, "CommandSwipe"), "A player used swipe without a stance.");
+            PopupIs(Text("必须摆出长刃架势才能使用这项能力。", "You must be in a long blade stance to use that ability."));
+
+            foreach (bool onlyFlying in new[] { false, true })
+            {
+                Reset(player);
+                self.currentStance = "dueling";
+                longBlade.TargetCell = onlyFlying ? longBlade.Pick : null;
+                longBlade.OnlyIgnoringFlight = onlyFlying;
+                Check(!Act(self, "CommandSwipe") && longBlade.Title == Text("挥击", "Swipe") && player.Energy.BaseValue == 1000,
+                    "Dueling swipe unexpectedly fired at a missing target.");
+                PopupIs(onlyFlying ? Text("那个方向没有你能够挥击的目标。", "There's nothing there you can swipe at.")
+                    : Text("那个方向没有挥击目标。", "There's nothing there to swipe at."));
+            }
+            Reset(player);
+            longBlade.Pick = null;
+            Check(!Act(self, "CommandSwipe") && feedback.Popups.Count == 0 && player.Energy.BaseValue == 1000,
+                "Canceling the swipe direction changed output or energy.");
+            Reset(player);
+            longBlade.TargetCell = longBlade.Pick;
+            Act(self, "CommandSwipe");
+            Check(longBlade.Attacks == 1 && player.Energy.BaseValue < 1000, "Dueling swipe did not issue its original attack.");
+            LogIs(Text("你挥刀斩向" + targetName + "。", "You swipe your blade at " + target.the + target.ShortDisplayName + "."));
+
+            foreach (var (actor, visible) in new[] { (player, true), (witness, true), (witness, false) })
+            {
+                bool own = actor == player;
+                var part = new LongBladesCore { ParentObject = actor, currentStance = "aggressive" };
+                string subject = NativeParameterName(actor);
+                string stockSubject = actor.The + actor.ShortDisplayName;
+                void LungeAt()
+                {
+                    string expected = Text((own ? "你" : subject) + "向" + targetName + "突刺。",
+                        (own ? "You lunge" : stockSubject + actor.GetVerb("lunge")) + " at " + target.the + target.ShortDisplayName + ".");
+                    Check(stepOutput.Count > 0 && Plain(stepOutput[0].Message) == Plain(expected),
+                        "The original lunge did not emit its target announcement first: " + string.Join(" | ", stepOutput));
+                }
+                foreach (bool interrupted in new[] { true, false })
+                {
+                    Reset(actor, visible);
+                    longBlade.TargetCell = longBlade.Pick.GetCellFromDirection("E");
+                    longBlade.Move = !interrupted;
+                    var action = Event.New("CommandLunge");
+                    Check(part.FireEvent(action) == !interrupted && longBlade.Moves == 1 && action.InterfaceExitRequested()
+                        && (actor.Energy.BaseValue < 1000) == !interrupted, "Aggressive lunge changed its original exit, movement or cost.");
+                    if (visible)
+                        LungeAt();
+                    string zh = (own ? "你" : subject) + (interrupted ? "的突刺被打断了。" : "的突刺穿过了" + targetName + "。");
+                    string en = (own ? "Your" : Grammar.MakePossessive(stockSubject))
+                        + (interrupted ? " lunge is interrupted." : " lunge passes through " + target.the + target.ShortDisplayName + ".");
+                    if (own)
+                        PopupIs(Text(zh, en, tagged: !interrupted));
+                    else if (visible)
+                        LogIs(Text(zh, en));
+                    else
+                        Check(stepOutput.Count == 0 && feedback.Popups.Count == 0, "An unseen aggressive lunge emitted narration.");
+                }
+                if (visible)
+                {
+                    Reset(actor);
+                    part.currentStance = "dueling";
+                    longBlade.TargetCell = longBlade.Pick;
+                    Act(part, "CommandLunge");
+                    LungeAt();
+                    string expected = Text((own ? "你" : subject) + "的突刺穿过了" + targetName + "。",
+                        (own ? "Your" : Grammar.MakePossessive(stockSubject)) + " lunge passes through " + target.the + target.ShortDisplayName + ".");
+                    if (own)
+                        PopupIs(expected);
+                    else
+                        LogIs(expected);
+                }
+                Reset(actor, visible);
+                part.currentStance = "defensive";
+                longBlade.TargetCell = longBlade.Pick;
+                Act(part, "CommandLunge");
+                Check(longBlade.Pushes == 1 && actor.Energy.BaseValue < 1000, "Defensive lunge lost its original retreat or cost.");
+                if (visible)
+                    LogIs(Text((own ? "你" : subject) + "从" + targetName + "身旁猛然撤开。",
+                        (own ? "You lunge" : stockSubject + actor.GetVerb("lunge")) + " away from " + target.the + target.ShortDisplayName + "."));
+                foreach (bool defensive in new[] { false, true })
+                {
+                    Reset(actor, visible);
+                    part.currentStance = defensive ? "defensive" : "aggressive";
+                    Act(part, "CommandSwipe");
+                    Check(actor.Energy.BaseValue < 1000, "Swipe stopped spending its original action time.");
+                    if (!visible)
+                        Check(stepOutput.Count == 0, "An unseen swipe emitted narration.");
+                    else
+                    {
+                        string en = own ? defensive ? "You swipe your blade in the air, pushing your enemies backward."
+                            : "You aggressively swipe your blade in the air."
+                            : stockSubject + (defensive ? "" : " aggressively") + actor.GetVerb("swipe") + " " + actor.its
+                                + (defensive ? " blade in the air, pushing " + actor.its + " foes backward." : " blade in the air.");
+                        string zh = own ? defensive ? "你朝空中挥剑，将敌人击退。" : "你猛地挥剑劈向空中。"
+                            : subject + (defensive ? "朝空中挥刀，逼退了敌人。" : "朝空中猛挥一刀。");
+                        LogIs(Text(zh, en, tagged: !own));
+                        Check(lastStepLogColor == (own ? "G" : "R"), "Swipe changed its original visibility color.");
+                    }
+                }
+                Reset(actor, visible);
+                Act(part, "CommandDeathblow");
+                Check(part.Ultmode == 10 && actor.HasEffect<LongbladeEffect_EnGarde>(), "En garde lost its original duration or effect.");
+                Check(feedback.Particles.Count == (visible ? 1 : 0), "The En garde particle changed visibility.");
+                if (visible)
+                    Check(feedback.Particles.Single() == (Text("准备接招！", "En garde!"), 'W'), "The En garde particle changed text or color.");
+                if (own)
+                    LogIs(Text("准备接招！", "En garde!", tagged: false));
+                foreach (int turns in new[] { 4, 1, 0 })
+                {
+                    stepOutput.Clear();
+                    part.Ultmode = turns + 1;
+                    Act(part, "BeginTakeAction");
+                    Check(part.Ultmode == turns && actor.HasEffect<LongbladeEffect_EnGarde>() == (turns > 0),
+                        "The guard countdown did not preserve its original lifetime.");
+                    if (turns > 0 && own)
+                        LogIs(Text($"备战姿态还会持续{turns}回合。",
+                            turns == 1 ? "1 turn remains until your guard is down." : $"{turns} turns remain until your guard is down."));
+                    else
+                        Check(stepOutput.Count == 0, "A guard countdown outside its original player branch displayed.");
+                }
+            }
+        }
+        finally
+        {
+            harmony.UnpatchAll(harmony.Id);
+            longBlade = null;
+        }
+        Console.WriteLine("Long blades: original stance, lunge, three swipes and en garde outputs with equipment, visibility, phase, duration, movement, energy and English fallback.");
+    }
+
     private static void VerifyMeleeAbilityNotices(bool chinese, GameObject player, GameObject witness)
     {
         var harmony = new Harmony("hallelujahjeff.qud.zh.melee.notice.fixture");
@@ -2756,6 +3044,7 @@ internal static partial class QuestPreviewProbe
             VerifySpitAndCharge(chinese, Start(), Person(false, mobile: false, feet: false));
             VerifyStasisNotices(chinese, Start(), Person(false, mobile: true, feet: true), Person(false, mobile: false, feet: false));
             VerifyMeleeAbilityNotices(chinese, Start(), Person(false, mobile: true, feet: true));
+            VerifyLongBladeCommands(chinese, Start(), Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
 
             var subject = Start();
             var support = Person(false, mobile: false, feet: false);

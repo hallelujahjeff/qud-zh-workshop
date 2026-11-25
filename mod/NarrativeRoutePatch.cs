@@ -414,7 +414,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 name = NativeParameterReplacers.StripRoundMarks(name);
             }
             bool projectile = site is "LOC-004280" or "LOC-005900" or "LOC-005905" or "LOC-005922";
-            if (power || projectile || site is "LOC-002996" or "LOC-004921" or "LOC-004926" or "LOC-004932" or "LOC-005477"
+            if (power || projectile || site is "LOC-002996" or "LOC-004865" or "LOC-004876" or "LOC-004885" or "LOC-004900"
+                or "LOC-004921" or "LOC-004926" or "LOC-004932" or "LOC-005477"
                 or "LOC-005583" or "LOC-005594" or "LOC-006001" or "LOC-006007" or "LOC-006012" or "LOC-006073")
             {
                 if (actorEnd >= 0)

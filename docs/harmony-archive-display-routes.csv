@@ -117,3 +117,4 @@
 06006F08,XRL.World.Capabilities.AutoexploreGuard.DoSanityCheck,0.102.0,共用显示出口,实跑阻挡、绕圈和无进展三条中断原因。原始原因、回合、计数和日志颜色一致
 0600B118,XRL.World.Parts.MissileWeapon.GetRoundCooldown,0.104.0,Harmony 直接挂钩,实跑六组原版冷却值，保留原向上取整、单复数英文回退与青色数字
 0600B119,XRL.World.Parts.MissileWeapon.ShowPicker,0.104.0,Harmony 直接挂钩,实跑现代与经典瞄准、五种菜单选择、取消、锁定切换、究极射击冷却和十条拒绝分支。另静态核验三类原版不可达的冷却分支
+0600BCC2,XRL.World.Parts.LongBladesCore.FireEvent,0.105.0,Harmony 直接挂钩,复用原角色及目标、显示颜色和触发顺序。双语实跑装备限制、突刺和挥击变体、旁观静默及备战倒计时
