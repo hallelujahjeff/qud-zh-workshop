@@ -173,6 +173,7 @@ internal static partial class QuestPreviewProbe
             Check(placeOutput[1].Channel == "journal", "Terminal reveal order changed for a regular journal note.");
             VerifyPlayerTurnDisplays(chinese, catalogPath, workshop, game);
             VerifyClassicInterface(chinese, catalogPath, workshop);
+            VerifyOptionsDisplay(chinese, catalogPath, gameData);
             VerifyGritGateScreens(chinese, catalogPath);
             VerifyCyberneticsTerminal(chinese, catalogPath);
             VerifyJournalNoteDisplays(chinese, workshop, game);
@@ -1088,6 +1089,106 @@ internal static partial class QuestPreviewProbe
         });
         System.Console.WriteLine("Classic interface: " + (chinese ? "zh" : "en")
             + " native sidebar columns, dates, 14 command categories, 201 command labels, and five dynamic key prompts passed.");
+    }
+
+    private static void VerifyOptionsDisplay(bool chinese, string catalog, string gameData)
+    {
+        var classic = AccessTools.Method(typeof(OptionsUI), nameof(OptionsUI.Show));
+        var patched = PatchProcessor.GetCurrentInstructions(classic);
+        var original = PatchProcessor.GetOriginalInstructions(classic);
+        var label = AccessTools.Method(typeof(ClassicOptionsDisplayPatch), nameof(ClassicOptionsDisplayPatch.Label));
+        var hookedLabels = patched.Select((op, index) => (op, index)).Where(entry => entry.op.Calls(label))
+            .Select(entry => (string)patched[entry.index - 1].operand).ToArray();
+        Check(hookedLabels.Length == 10 && hookedLabels.Count(raw => raw == "&W<More...>") == 2, "Classic settings did not bind its stock prompts.");
+        foreach (var (method, count) in new[] { ("Title", 3), ("Category", 1), ("Value", 3), ("SelectedValue", 1) })
+            Check(patched.Count(op => op.Calls(AccessTools.Method(typeof(OptionDisplayText), method))) == count,
+                "Classic settings display binding did not match the original arguments: " + method);
+        foreach (var name in new[] { "SetOption", "SaveKeymap", "Restart" })
+        {
+            int Count(IEnumerable<CodeInstruction> code) => code.Count(op => op.operand is MethodInfo method && method.Name == name);
+            Check(Count(original) > 0 && Count(patched) == Count(original), "The stock settings operation was changed: " + name);
+        }
+
+        var strings = XElement.Load(catalog);
+        var stock = XElement.Load(Path.Combine(gameData, "Options.xml"));
+        var stockOptions = stock.Elements("option").GroupBy(entry => (string)entry.Attribute("ID"))
+            .ToDictionary(group => group.Key, group => group.Last());
+        IEnumerable<(string Key, string Zh)> Entries(string context) => strings.Elements("string")
+            .Where(row => (string)row.Attribute("Context") == context)
+            .Select(row => ((string)row.Attribute("ID"), (string)row.Attribute("Value") ?? row.Value));
+        foreach (var (scope, render) in new (string, Func<string, string>)[] {
+            ("QudL10n.SystemUI.Options", ClassicOptionsDisplayPatch.Label),
+            ("QudL10n.SystemUI.OptionCategory", OptionDisplayText.Category),
+            ("QudL10n.SystemUI.OptionTitle", OptionDisplayText.Title),
+        })
+            foreach (var (key, text) in Entries(scope))
+                Check(render(key) == (chinese ? NativeParameterReplacers.StripRoundMarks(text) : key), "Wrong settings label: " + key);
+
+        const string valuePrefix = "QudL10n.SystemUI.OptionValue.";
+        var valueEntries = strings.Elements("string").Where(row => ((string)row.Attribute("Context"))?.StartsWith(valuePrefix, StringComparison.Ordinal) == true)
+            .GroupBy(row => ((string)row.Attribute("Context"))[valuePrefix.Length..]).ToArray();
+        Check(valueEntries.Sum(group => group.Count()) == 37, "Some reviewed option values are missing.");
+        var field = AccessTools.Field(typeof(OptionsDataRow<string>), "Option");
+        foreach (var group in valueEntries)
+        {
+            var cells = ((string)stockOptions[group.Key].Attribute("Values")).Split(',').Select(value => value.Split(new[] { '|' }, 2)).ToArray();
+            var option = new GameOption { ID = group.Key, Values = cells.Select(parts => parts[0]).ToArray(),
+                DisplayValues = cells.Select(parts => parts[^1]).ToArray() };
+            var keys = option.Values.ToArray();
+            var displays = option.DisplayValues.ToArray();
+            var row = Blank<OptionsComboBoxRow>();
+            field.SetValue(row, option);
+            string[] modern = row.DisplayOptions;
+            Check(row.Options == option.Values && modern.Length == option.Values.Length, "Modern settings changed the original option identities.");
+            foreach (var entry in group)
+            {
+                string raw = (string)entry.Attribute("ID"), expected = NativeParameterReplacers.StripRoundMarks((string)entry.Attribute("Value"));
+                int index = Array.IndexOf(displays, raw);
+                Check(index >= 0, "The reviewed value no longer belongs to its stock option: " + group.Key + "/" + raw);
+                Check(OptionDisplayText.Value(option, index) == (chinese ? expected : raw)
+                    && OptionDisplayText.SelectedValue(option, index) == (chinese ? expected : keys[index])
+                    && modern[index] == (chinese ? expected : raw),
+                    "Wrong original/selected/modern value for " + group.Key + ": " + raw);
+            }
+            Check(keys.SequenceEqual(option.Values) && displays.SequenceEqual(option.DisplayValues), "Rendering changed the saved setting or canonical display data.");
+        }
+        var authored = new GameOption { ID = "ModOption", Values = new[] { "persisted" }, DisplayValues = new[] { "Custom label" } };
+        Check(OptionDisplayText.Value(authored, 0) == "Custom label"
+            && OptionDisplayText.SelectedValue(authored, 0) == (chinese ? "Custom label" : "persisted"), "A custom setting lost its authored display or stored value.");
+
+        var modernCategories = AccessTools.DeclaredMethod(typeof(OptionsScreen), "<OptionsMenu>b__22_0");
+        Check(PatchProcessor.GetCurrentInstructions(modernCategories).Count(op => op.Calls(AccessTools.Method(typeof(OptionDisplayText), "Category"))) == 1,
+            "The modern category title did not bind.");
+        var screen = Blank<OptionsScreen>();
+        AccessTools.Field(typeof(OptionsScreen), "categoryExpanded").SetValue(screen, new Dictionary<string, bool>());
+        var grouping = new KeyValuePair<string, List<GameOption>>("Accessibility", new List<GameOption>());
+        var category = ((IEnumerable<OptionsDataRow>)modernCategories.Invoke(screen, new object[] { grouping })).Single();
+        Check(category.Title == (chinese ? "无障碍" : "Accessibility") && category.Id == grouping.Key && category.CategoryId == grouping.Key,
+            "Modern settings changed the category identity or failed to render its title.");
+
+        foreach (var (key, text) in Entries("QudL10n.SystemUI.OptionHelp"))
+        {
+            string help = "\n   " + key.Replace(" will ", " will\n ") + "\n";
+            var option = new GameOption { ID = "FixtureSetting", DisplayText = "Scope tracing level", Category = "Debug (Translation)",
+                SearchKeywords = "fixture", HelpText = help };
+            var row = new OptionsMenuButtonRow(option);
+            Check(row.Title == (chinese ? "作用域跟踪级别" : option.DisplayText) && row.HelpText == (chinese ? text : help)
+                && row.SearchWords.Contains(option.DisplayText) && row.SearchWords.Contains(row.Title) && row.CategoryId == option.Category
+                && row.Id == option.ID && option.HelpText == help,
+                "Modern settings altered the option identity, search terms or original help text.");
+        }
+
+        const string unknown = "Unhandled OptionsUnknownTypeRow:Mod:Option";
+        var unknownMethod = AccessTools.Method(typeof(OptionsRow), nameof(OptionsRow.setData));
+        Check(PatchProcessor.GetCurrentInstructions(unknownMethod).Count(op => op.Calls(AccessTools.Method(typeof(OptionDisplayText), "Unknown"))) == 1
+            && OptionDisplayText.Unknown(unknown) == (chinese ? "无法显示此选项（类型 OptionsUnknownTypeRow，标识 Mod:Option）。" : unknown),
+            "The original unknown-option message lost its type or ID.");
+        const string start = "These options require a game restart to take effect:\n";
+        const string end = "\n\nDo you want to do so now?";
+        string restart = ClassicOptionsDisplayPatch.Label(start) + "\n{{g|* " + OptionDisplayText.Title("Autoexplore Mode") + "}}" + ClassicOptionsDisplayPatch.Label(end);
+        Check(restart == (chinese ? "以下设置需要重启游戏才能生效：\n\n{{g|* 自动探索模式}}\n\n要现在重启游戏吗？" + StatusMark
+            : start + "\n{{g|* Autoexplore Mode}}" + end), "The original restart prompt lost a label or line break: " + restart);
+        System.Console.WriteLine($"Settings: {(chinese ? "zh" : "en")} 37 option values, native IDs, restart and save paths, modern categories and help passed.");
     }
 
     private static void VerifyGritGateScreens(bool chinese, string catalogPath)
