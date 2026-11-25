@@ -118,6 +118,33 @@ internal static partial class QuestPreviewProbe
 
     private static T Blank<T>() => (T)FormatterServices.GetUninitializedObject(typeof(T));
 
+    private static (string Name, string Details, string Book) ReadStockEffectPanel(GameObject owner, Effect effect)
+    {
+        var previousSkins = capturedSkins;
+        var previousBooks = capturedBooks;
+        capturedSkins = new List<(UITextSkin, string)>();
+        capturedBooks = new List<(string, string)>();
+        try
+        {
+            var line = Blank<CharacterEffectLine>();
+            line.text = Blank<UITextSkin>();
+            AccessTools.Field(typeof(CharacterEffectLine), "context").SetValue(line, new CharacterEffectLine.Context());
+            var status = Blank<CharacterStatusScreen>();
+            status.mutationsDetails = Blank<UITextSkin>();
+            var data = new CharacterEffectLineData { effect = effect };
+            line.setData(data);
+            status.HandleHighlightEffect(data);
+            owner.ShowActiveEffects();
+            string details = capturedSkins.LastOrDefault(skin => ReferenceEquals(skin.Target, status.mutationsDetails)).Text;
+            return (capturedSkins[0].Text, details?.Replace("\r\n", "\n").TrimEnd(), capturedBooks[0].Page.Replace("\r\n", "\n"));
+        }
+        finally
+        {
+            capturedSkins = previousSkins;
+            capturedBooks = previousBooks;
+        }
+    }
+
     private static void VerifyAbilityAndStatus(bool chinese, string catalog, string auditPath)
     {
         const string scope = "HallelujahJeff.QudZh.AbilityStatus";

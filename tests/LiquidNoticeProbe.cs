@@ -95,6 +95,7 @@ internal static partial class QuestPreviewProbe
             var blueprint = Blank<LiquidBlueprint>();
             blueprint.DisplayName = label;
             blueprint.Adjective = label;
+            blueprint.Colors = id == "blood" ? "rR" : "bB";
             var liquid = new BaseLiquid { ID = id, Blueprint = blueprint };
             liquids[id] = liquid;
             return liquid;
@@ -127,6 +128,11 @@ internal static partial class QuestPreviewProbe
         try
         {
             VerifyLiquidDrinking(chinese, target, Volume(water, 12), Volume(water, 12));
+            var mixedStain = Volume(blood, 3);
+            mixedStain.Secondary = water.ID;
+            mixedStain.ComponentLiquids[blood.ID] = 700;
+            mixedStain.ComponentLiquids[water.ID] = 300;
+            VerifyLiquidEffectPanels(chinese, Fixture(chinese ? "布袍" : "robe"), Volume(water, 1), Volume(blood, 3), mixedStain);
             VerifyLiquidContact(chinese, actor, Volume(blood, 250, -1), blood);
             VerifySoupNotices(chinese, core, zone, container, target, soup, blood, Volume(soup, 600, -1), lookup);
             VerifyPelletNotices(chinese, Fixture(chinese ? "淡化丸" : "pellet"), container,
@@ -154,6 +160,67 @@ internal static partial class QuestPreviewProbe
             registry.SetValue(null, previousRegistry);
         }
         System.Console.WriteLine("Liquid notices: pure and mixed drinking, stock contact and soup events, pellet volume and conversion, and shared glitch names.");
+    }
+
+    private static void VerifyLiquidEffectPanels(bool chinese, GameObject owner, LiquidVolume water, LiquidVolume blood, LiquidVolume mixed)
+    {
+        const string mark = "〔第2轮〕";
+        string Text(string zh, string en) => chinese ? zh + mark : en;
+        void Use(params Effect[] effects)
+        {
+            owner.Effects.Clear();
+            foreach (var effect in effects)
+            {
+                effect.Object = owner;
+                owner.Effects.Add(effect);
+            }
+        }
+        foreach (var liquid in new[] { null, new LiquidVolume(), water, mixed })
+        {
+            var effect = new LiquidCovered { Liquid = liquid };
+            Use(effect);
+            string expectedName = Text("浑身沾有液体", "covered in liquid");
+            string local = liquid == null || liquid.ComponentLiquids.Count == 0 ? "浑身沾有液体。"
+                : "浑身沾有" + liquid.Volume + "特拉姆" + liquid.GetLiquidName() + "。";
+            var panel = ReadStockEffectPanel(owner, effect);
+            Check(panel.Name == expectedName && panel.Details == Text(local, effect.GetDetails()) && panel.Book.Contains(panel.Details),
+                "Wrong original liquid covering amount or name: " + panel);
+            Check(panel.Book.Contains(liquid == null ? expectedName : effect.GetDescription()),
+                "The liquid covering status book changed its original name route.");
+            Check(effect.Liquid == liquid, "Liquid effect presentation changed its identity.");
+        }
+
+        foreach (var liquid in new[] { null, new LiquidVolume(), blood, mixed })
+        {
+            var effect = new LiquidStained { Liquid = liquid };
+            Use(effect);
+            string original = effect.GetDescription();
+            string details = liquid == null || liquid.ComponentLiquids.Count == 0 ? "被液体染污。"
+                : "沾染了" + liquid.GetLiquidName() + "。";
+            string title;
+            if (liquid == null)
+                title = chinese ? "沾有液渍" : original;
+            else if (liquid.ComponentLiquids.Count == 0)
+                title = Text("污渍".Color(liquid.StainedColor), original);
+            else
+            {
+                string name = liquid.RequirePrimaryLiquid().GetStainedName(liquid);
+                if (liquid.Secondary != null)
+                    name += "和" + liquid.RequireSecondaryLiquid().GetStainedName(liquid);
+                title = Text(("沾有" + name + "污渍").Color(liquid.StainedColor), original);
+            }
+            var panel = ReadStockEffectPanel(owner, effect);
+            Check(panel.Details == Text(details, effect.GetDetails()) && panel.Book.Contains(title) && panel.Book.Contains(panel.Details)
+                && effect.GetDescription() == original, "Wrong liquid stain, color or native residue: " + panel);
+        }
+        var stained = new LiquidStained { Liquid = blood };
+        var covered = new LiquidCovered { Liquid = mixed };
+        Use(stained, covered);
+        var hidden = ReadStockEffectPanel(owner, stained);
+        Check(stained.GetDescription() == null && hidden.Details == null
+            && !hidden.Book.Contains(chinese ? "沾染了" : "Stained by"), "A covered liquid stain leaked through the original status visibility.");
+        owner.Effects.Clear();
+        System.Console.WriteLine("Liquid effect panels: unknown, single and mixed volumes, original stain color and concealment passed.");
     }
 
     private static void VerifyLiquidDrinking(bool chinese, GameObject drinker, LiquidVolume pure, LiquidVolume mixed)

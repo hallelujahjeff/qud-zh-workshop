@@ -13,6 +13,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.Language;
     using XRL.UI;
     using XRL.World;
+    using XRL.World.Capabilities;
     using XRL.World.Effects;
     using XRL.World.Parts;
     using XRL.World.Text.Delegates;
@@ -31,7 +32,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static readonly Regex StatusNumber = new Regex(@"\A[+-]?[0-9]+\z");
         private static readonly Regex StatusDice = new Regex(@"\A[+-]?[0-9]+(?:[dD][0-9]+(?:[+-][0-9]+)?)?\z");
 
-        private enum PanelValue { None, Number, Dice }
+        private enum PanelValue { None, Number, Dice, Name, Text }
 
         private readonly struct PanelFrame
         {
@@ -58,7 +59,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     || !source.EndsWith(Suffix, StringComparison.Ordinal))
                     return false;
                 amount = source.Substring(Prefix.Length, length);
-                return (Value == PanelValue.Number ? StatusNumber : StatusDice).IsMatch(amount);
+                return Value switch
+                {
+                    PanelValue.Number => StatusNumber.IsMatch(amount),
+                    PanelValue.Dice => StatusDice.IsMatch(amount),
+                    _ => true,
+                };
             }
         }
 
@@ -166,6 +172,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return overclocked.StartReplace().SetArgument("percent", percent, Silent: true).ToString();
             if (Match("EffectName", kind, source) is string exact)
                 return exact;
+            if (effect is Stuck stuck && StuckLabel(stuck, source) is string restraint)
+                return restraint;
             return SupportedEffectName(effect, kind, source) ?? source;
         }
 
@@ -211,6 +219,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return null;
             if (effect is EnergyCellChargeLevelEffect power && (power.Level != 1 || power.DisplayName != "{{r|low power}}"))
                 return null;
+            if (description && effect is LiquidStained { Liquid: not null } stain)
+                return StainedLiquidTitle(stain.Liquid);
+            if (!description && effect is LiquidCovered covering)
+                return LiquidCoveringDetails(covering.Liquid, source);
+            if (!description && effect is LiquidStained && source == "Stained by .")
+                source = "Stained by liquid.";
+            if (!description && effect is Stuck stuck)
+                return StuckDetails(stuck, source);
             string kind = effect switch
             {
                 Bleeding => nameof(Bleeding),
@@ -221,10 +237,104 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (!ReviewedPanelFrames.TryGetValue((kind, description), out var frames))
                 return null;
             foreach (var frame in frames)
-                if (frame.TryMatch(source, out string amount)
-                    && Strings.TryGetString(ReviewedPanelScope, frame.Key, out string localized) && !string.IsNullOrEmpty(localized))
-                    return amount == null ? localized : localized.StartReplace().SetArgument("amount", amount, Silent: true).ToString();
+            {
+                if (!frame.TryMatch(source, out string value) || PanelText(frame.Key) is not string localized)
+                    continue;
+                if (frame.Value == PanelValue.Name)
+                    return localized.StartReplace().SetArgument("name", PanelReference(value), Silent: true).ToString();
+                if (frame.Value == PanelValue.Text)
+                    return localized.StartReplace().SetArgument("name", NativeParameterReplacers.StripRoundMarks(value), Silent: true).ToString();
+                return value == null ? localized : localized.StartReplace().SetArgument("amount", value, Silent: true).ToString();
+            }
             return null;
+        }
+
+        private static string PanelText(string key)
+            => Strings.TryGetString(ReviewedPanelScope, key, out string value) && !string.IsNullOrEmpty(value) ? value : null;
+
+        private static string PanelReference(string text)
+            => NarrativeDisplayPatch.Reference(NativeParameterReplacers.StripRoundMarks(text));
+
+        private static bool IsGrabbed(Stuck effect) => effect.Adjective is "grabbed" or "抓取" or "被抓住";
+
+        private static string StuckLabel(Stuck effect, string source)
+        {
+            bool grabbed = IsGrabbed(effect);
+            if (grabbed && source == effect.Adjective)
+                return PanelText("Stuck.GrabbedLabel");
+            if (grabbed ? effect.Preposition != "by" : effect.Adjective != "stuck" || effect.Preposition != "in")
+                return null;
+            string prefix = effect.Adjective + " " + effect.Preposition + " ";
+            if (!source.StartsWith(prefix, StringComparison.Ordinal) || source.Length == prefix.Length)
+                return null;
+            return PanelText(grabbed ? "Stuck.GrabbedLabelWithSource" : "Stuck.LabelWithSource")?.StartReplace()
+                .SetArgument("name", PanelReference(source.Substring(prefix.Length)), Silent: true).ToString();
+        }
+
+        private static string LiquidCoveringDetails(LiquidVolume liquid, string source)
+        {
+            if (liquid == null)
+                return source == "Covered in liquid." ? PanelText("LiquidCovered.Unknown") : null;
+            string prefix = "Covered in " + liquid.Volume.Things("dram") + " of ";
+            if (!source.StartsWith(prefix, StringComparison.Ordinal) || !source.EndsWith(".", StringComparison.Ordinal)
+                || PanelText("LiquidCovered.Volume") is not string frame)
+                return null;
+            string name = NativeParameterReplacers.StripRoundMarks(source.Substring(prefix.Length, source.Length - prefix.Length - 1));
+            if (string.IsNullOrWhiteSpace(name))
+                return PanelText("LiquidCovered.Unknown");
+            return frame.StartReplace().SetArgument("volume", liquid.Volume).SetArgument("name", name, Silent: true).ToString();
+        }
+
+        private static string StainedLiquidTitle(LiquidVolume liquid)
+        {
+            string text;
+            if (liquid.ComponentLiquids.Count == 0)
+            {
+                text = PanelText("LiquidStained.Title.Unknown");
+            }
+            else
+            {
+                bool mixed = !string.IsNullOrEmpty(liquid.Secondary);
+                string frame = PanelText(mixed ? "LiquidStained.Title.Mixed" : "LiquidStained.Title.Single");
+                if (frame == null)
+                    return null;
+                var builder = frame.StartReplace().SetArgument("volume", liquid).SetArgument("primary", liquid.RequirePrimaryLiquid());
+                if (mixed)
+                    builder.SetArgument("secondary", liquid.RequireSecondaryLiquid());
+                text = builder.ToString();
+            }
+            return text == null ? null
+                : NativeParameterReplacers.StripRoundMarks(text).Color(liquid.StainedColor) + CombatNoticeText.Mark;
+        }
+
+        private static string StuckDetails(Stuck effect, string source)
+        {
+            bool grabbed = IsGrabbed(effect);
+            if (!grabbed && effect.Adjective is not ("stuck" or "被困"))
+                return null;
+            string save = SavingThrows.GetSaveBonusDescription(effect.DefendingSaveBonus, effect.DefendingSaveBonusVs);
+            string tail = string.IsNullOrEmpty(save) ? "" : "\n" + save;
+            if (!source.EndsWith(tail, StringComparison.Ordinal))
+                return null;
+            string lead = source.Substring(0, source.Length - tail.Length);
+            string adjective = effect.Adjective.InitUpper();
+            string withSource = adjective + " in ";
+            string withoutSource = adjective + " where ";
+            string text;
+            if (lead.StartsWith(withSource, StringComparison.Ordinal))
+            {
+                string frame = PanelText(grabbed ? "Stuck.GrabbedWithSource" : "Stuck.WithSource");
+                text = frame?.StartReplace().SetArgument("name", PanelReference(lead.Substring(withSource.Length)), Silent: true).ToString();
+            }
+            else if (lead.StartsWith(withoutSource, StringComparison.Ordinal) && lead.EndsWith(".", StringComparison.Ordinal))
+            {
+                text = PanelText(grabbed ? "Stuck.GrabbedWithoutSource" : "Stuck.WithoutSource");
+            }
+            else
+            {
+                return null;
+            }
+            return text == null ? null : NativeParameterReplacers.StripRoundMarks(text + tail) + CombatNoticeText.Mark;
         }
 
         private static string ArmorEffectText(Effect effect, string source, bool details)

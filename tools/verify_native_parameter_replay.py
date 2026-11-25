@@ -252,6 +252,18 @@ def verify(game, merged, review, audit, out):
                              "reader": "stock-string-frame", "arguments": {"amount": amount},
                              "expected": fields[key].removesuffix(STATUS_MARK).replace("=amount=", amount), "suffix": STATUS_MARK})
     tested.update(panel_frames)
+    named_panels = sorted(key for key in fields if key[0] == EFFECT_PANEL_SCOPE and "=name=" in fields[key])
+    for index, key in enumerate(named_panels):
+        for name in ("{{Y|木床}}", "{{R|斥候}}"):
+            arguments = {"name": name}
+            expected = fields[key].removesuffix(STATUS_MARK).replace("=name=", name)
+            if "=volume=" in expected:
+                arguments["volume"] = 3
+                expected = expected.replace("=volume=", "3")
+            fixtures.append({"name": f"Named status panel {index} / {name}", "context": key[0], "id": key[1],
+                             "reader": "stock-string-frame", "arguments": arguments, "expected": expected, "suffix": STATUS_MARK})
+    tested.update(named_panels)
+    stain_titles = {(EFFECT_PANEL_SCOPE, "LiquidStained.Title." + form) for form in ("Single", "Mixed")}
     if any(context.startswith(DIMENSION_SCOPE) for context, _ in fields):
         identities = [case for case in archive_cases
                       if case["context"] in DIMENSION_IDENTITIES and case["reader"] == "generated-dimension"]
@@ -260,7 +272,7 @@ def verify(game, merged, review, audit, out):
         fixtures.extend(identities)
     remaining = {key for key in fields.keys() - tested
                  if key not in ROCKS and key[0] not in MOVE_CONTEXTS | HISTORIC_EXAMPLES | {GLASS_SCOPE, RECIPE_SCOPE}
-                 and key[0] not in runtime_only
+                 and key[0] not in runtime_only and key not in stain_titles
                  # The stock Campfire probe renders the two typed ingredient arguments in RollIngredients.
                  and key[0] not in {"Campfire random ingredient creaturePossessive",
                                     "Campfire random ingredient creatureBodyPart"}

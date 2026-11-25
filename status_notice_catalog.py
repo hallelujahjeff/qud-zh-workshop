@@ -54,12 +54,16 @@ EFFECT_PANELS = (
     ("ITimeDilated", "ITimeDilated Description", "Description", "Number", 1),
     ("ITimeDilated", "ITimeDilated Details", "Details", "Number", 1),
     ("LifeDrain", "LifeDrain Details", "Details", "Dice", 1),
+    ("LiquidStained", "LiquidStained Effect Details", "Details", "Text", 2),
     ("Meditating", "Meditating Details", "Details", "Number", 1),
     ("MobilityImpaired", "MobilityImpaired Details", "Details", "Number", 2),
     ("Paralyzed", "Paralyzed Details", "Details", "Number", 2),
     ("PhasePoisoned", "PhasePoisoned Details", "Details", "Dice", 1),
     ("PoisonGasPoison", "PoisonGasPoison Details", "Details", "Number", 1),
     ("Poisoned", "Poisoned Details", "Details", "Dice", 1),
+    ("Prone", "Prone Details", "Details", "Name", 2),
+    ("RifleMark", "RifleMark Effect Description", "Description", "Name", 1),
+    ("RifleMark", "RifleMark Effect Details", "Details", "Name", 2),
     ("Rusted", "QudL10n.RightPanelLog.Rusted", "Details", "None", 1, "-70 Quickness\nDoesn't function properly."),
     ("Rusted", "QudL10n.RightPanelLog.Rusted", "Details", "None", 1,
      "Doesn't function properly and can't be equipped.\nWill erode into dust if rusted again."),
@@ -68,8 +72,10 @@ EFFECT_PANELS = (
     ("SporeCloudPoison", "SporeCloudPoison Details", "Details", "Number", 1),
     ("Stun", "Stun Details", "Details", "Number", 2),
     ("Submerged", "QudL10n.RightPanelLog.Submerged", "Details", "None", 1, "Staying underwater."),
+    ("Swimming", "Swimming Details", "Details", "Number", 2),
     ("ToughnessBoosted", "ToughnessBoosted Details", "Details", "Number", 1),
     ("ToughnessDrained", "ToughnessDrained Details", "Details", "Number", 1),
+    ("Wading", "Wading Details", "Details", "Number", 2),
 )
 
 
@@ -91,10 +97,14 @@ def effect_panel_frames(inputs, write):
             format_kind = "None"
             if argument:
                 slot = argument.group()
-                if parameter == "None" or raw.count("=") != 2 or text.count(slot) != 1:
+                localized_slot = re.search(r"=" + re.escape(slot[1:-1]) + r"(?:\|reviewZhReference)?(?:\|reviewZhWithoutMark)?=", text)
+                if parameter == "None" or raw.count("=") != 2 or localized_slot is None or text.count(localized_slot.group()) != 1:
                     raise ValueError(f"Invalid effect panel argument: {context} / {raw}")
+                translated_slot = localized_slot.group()
+                target_slot = "=name=" if parameter in ("Name", "Text") else "=amount="
                 prefix, suffix = raw[:argument.start()], raw[argument.end():]
-                text = text.replace(f" {slot} ", slot).replace(f" {slot}/", f"{slot}/").replace(slot, "=amount=")
+                text = (text.replace(f" {translated_slot} ", translated_slot).replace(f" {translated_slot}/", f"{translated_slot}/")
+                        .replace(translated_slot, target_slot))
                 format_kind = parameter
             if kind == "ITimeDilated":
                 text = text.replace("行动速度", "迅捷")
@@ -110,7 +120,7 @@ def effect_panel_frames(inputs, write):
     for (kind, channel), frames in rules.items():
         is_description = str(channel == "Description").lower()
         lines.append(f'            [("{kind}", {is_description})] = new PanelFrame[] {{')
-        for prefix, suffix, key, format_kind in frames:
+        for prefix, suffix, key, format_kind in sorted(frames, key=lambda frame: frame[3] != "None"):
             lines.append(f"                new PanelFrame({encode(prefix)}, {encode(suffix)}, {encode(key)}, PanelValue.{format_kind}),")
         lines.append("            },")
     source = """namespace HallelujahJeff.QudZhWorkshopProbe
@@ -128,6 +138,44 @@ def effect_panel_frames(inputs, write):
 }
 """ % "\n".join(lines)
     return source.encode("utf-8")
+
+
+def effect_panel_contexts(inputs, write):
+    covered = "Covered in =volume.things:dram= of =liquid.exactMixtureName=."
+    unknown = "Covered in liquid."
+    write(EFFECT_PANEL_SCOPE, "LiquidCovered.Unknown", CLEAN.sub("", value(inputs["LiquidCovered Effect Details", unknown])) + MARK)
+    text = CLEAN.sub("", value(inputs["LiquidCovered Effect Details", covered]))
+    text = text.replace(" =volume= ", "=volume=").replace("=liquid.exactMixtureName|reviewZhWithoutMark=", "=name=")
+    if text.count("=volume=") != 1 or text.count("=name=") != 1:
+        raise ValueError("Liquid covering details lost their volume or name.")
+    write(EFFECT_PANEL_SCOPE, "LiquidCovered.Volume", text + MARK)
+
+    for key, context, source in (
+        ("Unknown", "of unknown liquid", "stained"),
+        ("Single", "with liquid", "=volume.liquid.stain.name#primary=-stained"),
+        ("Mixed", "with two liquids", "=volume.liquid.stain.name#primary=-and-=volume.liquid.stain.name#secondary=-stained"),
+    ):
+        text = CLEAN.sub("", value(inputs["Liquid Volume - Stain " + context, source]))
+        if text == source:
+            raise ValueError(f"Missing reviewed stain name: {key}")
+        write(EFFECT_PANEL_SCOPE, "LiquidStained.Title." + key, text.removesuffix("的") + MARK)
+
+    caught = CLEAN.sub("", value(inputs["Stuck Details Adjective", "stuck"]))
+    for key, text in (
+        ("Stuck.WithSource", caught + "在=name=中。"),
+        ("Stuck.WithoutSource", caught + "在原地，无法移动。"),
+        ("Stuck.GrabbedWithSource", "被=name=抓住。"),
+        ("Stuck.GrabbedWithoutSource", "被抓住了，无法移动。"),
+    ):
+        write(EFFECT_PANEL_SCOPE, key, text + MARK)
+    source_scope = "QudL10n.LOC-007688"
+    for key, raw in (
+        ("Stuck.LabelWithSource", "stuck in =sourceName="),
+        ("Stuck.GrabbedLabelWithSource", "grabbed by =sourceName="),
+        ("Stuck.GrabbedLabel", "grabbed"),
+    ):
+        text = CLEAN.sub("", value(inputs[source_scope, raw])).replace("=sourceName|reviewZhReference=", "=name=")
+        write(EFFECT_PANEL_SCOPE, key, text.replace("擒住", "抓住") + MARK)
 STATUS_PARTICLES = {
     "*crippled*", "*knocked prone*", "*made save vs. stun*", "*mobility impaired*", "*overburdened*",
     "*paralyzed*", "*remains stunned*", "*scintillating*", "*stunned*", "*suppressed*",
@@ -201,6 +249,12 @@ def add(catalog, merged, release, audit):
         write(EFFECTS, EFFECTS + ":EffectName:" + part(kind) + raw, text)
 
     panel_rules = effect_panel_frames(inputs, write)
+    effect_panel_contexts(inputs, write)
+    for kind, context, raw in (
+        ("LiquidCovered", "QudL10n.LOC-007632", "covered in liquid"),
+        ("RifleMark", "QudL10n.LOC-007667", "{{R|marked}}"),
+    ):
+        state("XRL.World.Effects." + kind, raw, CLEAN.sub("", value(inputs[context, raw])) + MARK)
     low_power = "{{r|low power}}"
     state("XRL.World.Effects.EnergyCellChargeLevelEffect", low_power,
           CLEAN.sub("", value(inputs["QudL10n.LOC-007149", low_power])) + MARK)

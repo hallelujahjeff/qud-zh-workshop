@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using ConsoleLib.Console;
 using HarmonyLib;
 using XRL;
@@ -31,6 +32,27 @@ internal static partial class QuestPreviewProbe
     }
 
     private static StatusFeedbackFixture feedback;
+
+    private sealed class FeedbackMovement : IPart
+    {
+        internal int Penalty;
+
+        public override bool WantEvent(int ID, int cascade)
+            => ID == PooledEvent<GetSwimmingPerformanceEvent>.ID || ID == PooledEvent<GetWadingPerformanceEvent>.ID
+                || base.WantEvent(ID, cascade);
+
+        public override bool HandleEvent(GetSwimmingPerformanceEvent E)
+        {
+            E.MoveSpeedPenalty = Penalty;
+            return base.HandleEvent(E);
+        }
+
+        public override bool HandleEvent(GetWadingPerformanceEvent E)
+        {
+            E.MoveSpeedPenalty = Penalty;
+            return base.HandleEvent(E);
+        }
+    }
 
     private static bool FeedbackParticle(GameObject __instance, string Text, char Color, bool IgnoreVisibility,
         float juiceDuration, float floatLength)
@@ -429,6 +451,105 @@ internal static partial class QuestPreviewProbe
                     "Equipment repair did not restore armor or clear its display tag.");
             }
             System.Console.WriteLine($"Armor feedback: {samples - armorStart} stock scenarios, five particles, display tag, and ordered player log passed.");
+
+            var subject = Start();
+            var support = Person(false, mobile: false, feet: false);
+            support.Render.DisplayName = chinese ? "{{Y|木床}}" : "{{Y|wooden bed}}";
+            support.Physics._CurrentCell = subject.CurrentCell;
+            support.ID = "status-panel-support";
+            game.lastFindId = support.ID;
+            game.lastFind = support;
+            game.ZoneManager = new ZoneManager();
+            void Show(Effect effect)
+            {
+                subject.Effects.Clear();
+                subject.Effects.Add(effect);
+                effect.Object = subject;
+            }
+
+            void CheckPanel(Effect effect, string detail, string title)
+            {
+                var panel = ReadStockEffectPanel(subject, effect);
+                Check(panel.Details == detail.Replace("\n", "\n  ") && panel.Book.Contains(title)
+                    && panel.Book.Contains(detail.Replace("\n", "\n  ")),
+                    "Wrong named status panel: " + effect.GetType().Name + " / " + panel);
+            }
+
+            foreach (bool lying in new[] { false, true })
+            {
+                var prone = new Prone { LyingOn = lying ? support : null };
+                Show(prone);
+                string zh = (lying ? "{{Y|木床}}：\n" : "") + "敏捷 -6。\n闪避值 -5。\n移动速度 -80。\n必须花费一回合起身。";
+                CheckPanel(prone, Text(zh, prone.GetDetails()),
+                    Text(lying ? "{{C|躺在木床上}}" : "{{C|倒地}}", prone.GetDescription(), tagged: false));
+                Check(prone.LyingOn == (lying ? support : null), "Status rendering changed the stock prone support.");
+            }
+            var marker = Person(false, mobile: true, feet: true);
+            marker.Render.DisplayName = chinese ? "{{R|斥候〔本轮〕}}" : "{{R|scout}}";
+            feedback.Actor = marker;
+            var marked = new RifleMark(marker);
+            Show(marked);
+            CheckPanel(marked, Text("更容易被{{R|斥候}}使用的弓和步枪命中。", marked.GetDetails()),
+                Text("{{R|被{{R|斥候}}标记}}", marked.GetDescription()));
+            marker.RemoveIntProperty("ProperNoun");
+            var ordinaryMark = ReadStockEffectPanel(subject, marked);
+            Check(chinese ? ordinaryMark.Book.Contains("斥候") && !Regex.IsMatch(ordinaryMark.Book, @"\b(?:a|an|the)\s+")
+                : ColorUtility.StripFormatting(ordinaryMark.Book).Contains("marked by a scout"),
+                "The marksman's original indefinite form was not handled: " + ordinaryMark.Book);
+            feedback.Visible = false;
+            var hidden = ReadStockEffectPanel(subject, marked);
+            Check(hidden.Details == null && hidden.Name == Text("{{R|被标记}}", "{{R|marked}}") && !hidden.Book.Contains("斥候")
+                && !hidden.Book.Contains("scout") && marked.Marker == marker, "The status display revealed an invisible marksman.");
+            marked.Marker = null;
+            hidden = ReadStockEffectPanel(subject, marked);
+            var effectDetails = AccessTools.Method(AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.AbilityStatusText"), "EffectDetails");
+            Check(hidden.Details == null && (string)effectDetails.Invoke(null, new object[] { marked })
+                == Text("更容易被弓和步枪命中。", "Easier to hit with bows and rifles."), "The original anonymous mark or fallback detail changed.");
+            feedback.Actor = subject;
+            feedback.Visible = true;
+
+            foreach (bool grabbed in new[] { false, true })
+            foreach (bool named in new[] { false, true })
+            {
+                var stuck = new Stuck(12, Adjective: grabbed ? "grabbed" : "stuck", Preposition: grabbed ? "by" : "in",
+                    DependsOn: named ? support.ID : null);
+                Show(stuck);
+                string raw = stuck.GetDetails();
+                string save = SavingThrows.GetSaveBonusDescription(stuck.DefendingSaveBonus, stuck.DefendingSaveBonusVs);
+                Check(save.Contains(chinese ? "强制移动" : "forced movement"), "The original restraint save description was not localized correctly.");
+                string lead = grabbed ? named ? "被{{Y|木床}}抓住。" : "被抓住了，无法移动。"
+                    : named ? "被困在{{Y|木床}}中。" : "被困在原地，无法移动。";
+                string expected = Text(lead + "\n" + save, raw);
+                var panel = ReadStockEffectPanel(subject, stuck);
+                string title = grabbed ? Text(named ? "被{{Y|木床}}抓住" : "被抓住", stuck.GetDescription())
+                    : named ? Text("困在{{Y|木床}}中", stuck.GetDescription()) : chinese ? "束缚" : stuck.GetDescription();
+                Check(panel.Details == expected.Replace("\n","\n  ")
+                    && panel.Book.Contains(expected.Replace("\n","\n  ")) && panel.Name == title && panel.Book.Contains(title) && stuck.Duration == 12
+                    && stuck.DependsOn == (named ? support.ID : null), "The named or anonymous restraint phase changed: " + panel);
+                if (chinese)
+                    Check(!Regex.IsMatch(panel.Details, @"\b(?:it|his|her|either|in his|your|where)\b", RegexOptions.IgnoreCase),
+                        "English grammar leaked from the restraint: " + panel.Details);
+            }
+
+            var movement = new FeedbackMovement { ParentObject = subject };
+            subject.AddPart(movement, DoRegistration: false);
+            foreach (bool swimming in new[] { false, true })
+            foreach (int penalty in new[] { 0, 20, -10 })
+            {
+                movement.Penalty = penalty;
+                Effect effect = swimming ? new Swimming() : new Wading();
+                Show(effect);
+                string sign = (-penalty).Signed();
+                CheckPanel(effect, Text(penalty == 0 ? "以全速移动。" : "移动速度 " + sign + "。",
+                    penalty == 0 ? "Moving at full speed." : sign + " move speed."), effect.GetDescription());
+                Check(subject.Stat("MoveSpeed") == 100 + penalty, "A status screen changed the original movement penalty.");
+                if (effect is Swimming swim)
+                    swim.RemoveMoveSpeedPenalty();
+                else
+                    ((Wading)effect).RemoveMoveSpeedPenalty();
+                Check(subject.Stat("MoveSpeed") == 100, "Water movement did not restore the original speed.");
+            }
+            System.Console.WriteLine("Named effect panels: prone support, visible and anonymous marks, restraint clauses and signed water movement passed.");
         }
         finally
         {
