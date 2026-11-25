@@ -16,6 +16,7 @@ using XRL.Collections;
 using XRL.Core;
 using XRL.Language;
 using XRL.Rules;
+using XRL.UI;
 using XRL.World;
 using XRL.World.Capabilities;
 using XRL.World.Conversations;
@@ -804,6 +805,161 @@ internal static partial class QuestPreviewProbe
     }
 
     private static bool HasChinese(string text) => text?.Any(c => c >= '\u3400' && c <= '\u9fff') == true;
+
+    private sealed class VisitReachedActivation : Exception { }
+
+    private static string visitLandmark;
+    private static List<(string Text, string Mural, string Gospel, MuralWeight Weight)> visitRecords;
+
+    private static bool VisitZoneName(ref string __result)
+    {
+        __result = visitLandmark;
+        return false;
+    }
+
+    private static void StopVisitAtActivation() => throw new VisitReachedActivation();
+
+    private static bool CaptureVisit(string text, string muralText, string gospelText, string aggregateWith,
+        string category, MuralCategory muralCategory, MuralWeight muralWeight, string secretId, long time, bool revealed)
+    {
+        Check(aggregateWith == null && category == "general" && muralCategory == MuralCategory.VisitsLocation
+            && secretId == null && time == -1 && revealed, "A location chronicle changed the original journal arguments.");
+        visitRecords.Add((text, muralText, gospelText, muralWeight));
+        return false;
+    }
+
+    private static void VerifyZoneVisitRecords(bool chinese, string directory)
+    {
+        var harmony = new Harmony("hallelujahjeff.qud.zh.zone-visit.fixture");
+        void Prefix(MethodBase target, string adapter) => harmony.Patch(target,
+            prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), adapter)) { priority = Priority.First });
+        var previous = (XRLCore.Core, XRLCore.ParticleManager, GameManager.Instance, WorldFactory._Factory, Stat.Rnd, Stat.Rand, Stat.Rnd4);
+        var previousGender = Gender.Genders;
+        var previousPronouns = PronounSet.DefaultPlayer;
+        var core = Blank<XRLCore>();
+        var game = Blank<XRLGame>();
+        var player = new GameObject { Render = new Render { DisplayName = chinese ? "{{Y|苇旅者}}" : "Wayfarer" }, GenderName = "neuter" };
+        player.SetBlueprint(new GameObjectBlueprint { Name = "Fixture traveler" });
+        GC.SuppressFinalize(player);
+        core.Game = game;
+        game.Player = new GamePlayer { _Body = player };
+        game.IntGameState = new Dictionary<string, int>();
+        game.Int64GameState = new Dictionary<string, long>();
+        game.StringGameState = new Dictionary<string, string>();
+        game.TimeTicks = 3001;
+        game.Turns = 3001;
+        game.ZoneManager = new ZoneManager();
+        XRLCore.Core = core;
+        XRLCore.ParticleManager = new ParticleManager();
+        GameManager.Instance = Blank<GameManager>();
+        GameManager.Instance.uiQueue = new QupKit.ThreadTaskQueue();
+        WorldFactory._Factory = Blank<WorldFactory>();
+        Gender.Genders = new StringMap<Gender> { ["neuter"] = new Gender("neuter", _Subjective: "it", _Objective: "it",
+            _PossessiveAdjective: "its", _Reflexive: "itself") };
+        PronounSet.DefaultPlayer = new PronounSet(_Subjective: "you", _Objective: "you", _PossessiveAdjective: "your", _Reflexive: "yourself");
+        var history = new History(0, new Random(71));
+        var snapshot = history.GetNewEntity(0).GetCurrentSnapshot();
+        var results = new List<string> { "LOC,Landmark,Text,Mural,Gospel" };
+        string Csv(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
+        int id = 0;
+        void Enter(string landmark)
+        {
+            var zone = new Zone(1, 1);
+            string label = "fixture" + (++id).ToString();
+            AccessTools.Field(typeof(Zone), "_ZoneID").SetValue(zone, label);
+            AccessTools.Field(typeof(Zone), "_NewTier").SetValue(zone, 1);
+            visitLandmark = landmark;
+            try
+            {
+                game.ZoneManager.SetActiveZone(zone);
+                throw new InvalidOperationException("The original zone visit did not reach activation.");
+            }
+            catch (VisitReachedActivation)
+            {
+                Check(game.ZoneManager.ActiveZone == zone && game.ZoneManager.VisitedTime[label] == game.TimeTicks,
+                    "The stock zone visit changed the active zone or visit time.");
+            }
+            catch (Exception error)
+            {
+                throw new InvalidOperationException("The original zone visit failed for " + landmark + ".", error);
+            }
+        }
+        try
+        {
+            Prefix(AccessTools.Method(typeof(WorldFactory), nameof(WorldFactory.ZoneDisplayName)), nameof(VisitZoneName));
+            Prefix(AccessTools.Method(typeof(Zone), nameof(Zone.Activated)), nameof(StopVisitAtActivation));
+            Prefix(AccessTools.Method(typeof(Zone), nameof(Zone.Deactivated)), nameof(SkipConsumedUi));
+            Prefix(AccessTools.Method(typeof(AchievementInfo), nameof(AchievementInfo.Unlock)), nameof(SkipConsumedUi));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.GetMythicDomain)), nameof(SelectSludgeDomain));
+            Prefix(AccessTools.Method(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment)), nameof(CaptureVisit));
+            visitRecords = new List<(string, string, string, MuralWeight)>();
+            var landmarks = new (string Zone, string English, string Chinese)[]
+            {
+                ("Kyakukya", "Kyakukya", "基亚库基亚"),
+                ("Omonporch", "Omonporch", "奥蒙波奇"),
+                ("Stiltgrounds", "the Six Day Stilt", "六日高跷"),
+                ("Red Rock", "Red Rock", "红岩"),
+                ("rusted archway", "a rusted archway", "一座锈蚀拱门"),
+                ("Rustwell", "the rust wells", "锈井"),
+                ("Grit Gate", "Grit Gate", "砂砾门"),
+                ("Golgotha", "Golgotha", "戈尔戈萨"),
+                ("Bethesda Susa", "Bethesda Susa", "拜塞斯达·苏萨"),
+                ("Tomb of the Eaters", "the Tomb of the Eaters", "食者之墓"),
+                ("Asphalt Mines", "the asphalt mines", "沥青矿坑"),
+                ("City of Bones", "the City of Bones", "白骨城"),
+                ("Great Sea", "the Great Asphalt Sea", "大沥青海"),
+                ("Tunnels of Ur", "the Tunnels of Ur", "乌尔隧道"),
+                ("Swilling Vast", "the Swilling Vast", "痛饮荒原"),
+            };
+            for (int i = 0; i < landmarks.Length; i++)
+            {
+                var landmark = landmarks[i];
+                const int seed = 73;
+                Stat.Rnd = new Random(seed);
+                Stat.Rand = new Random(seed + 1);
+                Stat.Rnd4 = new Random(seed + 2);
+                int years = new Random(seed + 1).Next(2, 7);
+                visitRecords.Clear();
+                Enter(landmark.Zone);
+                var record = visitRecords.Single();
+                string expected = chinese ? (i < 3 ? "你来到了" : "你到访了") + landmark.Chinese + "。" + StatusMark
+                    : "You journeyed to " + landmark.English + ".";
+                Check(record.Text == expected && record.Weight == (i >= 10 ? MuralWeight.VeryLow : MuralWeight.Low),
+                    "Wrong original location accomplishment or weight: " + record);
+                if (i == 0)
+                    Check(record.Gospel.Contains(chinese ? years + "年" : years + " years"), "The Kyakukya captivity lost its original roll.");
+                if (i is 7 or 9)
+                    Check(record.Mural.Contains(Calendar.GetMonth()) && record.Mural.Contains(Calendar.GetYear().ToString()),
+                        "The dated location mural lost its original month or year.");
+                string mural = chinese ? HistoricStringExpander.ExpandString(record.Mural) : record.Mural;
+                string gospel = chinese ? HistoricStringExpander.ExpandString(record.Gospel, snapshot, history, Random: new Random(seed)) : record.Gospel;
+                if (chinese)
+                    Check(mural.Contains("苇旅者") && gospel.Contains("苇旅者") && !mural.Any(IsEnglish) && !gospel.Any(IsEnglish)
+                        && !mural.Contains('=') && !gospel.Contains('=') && !gospel.Contains("<undefined")
+                        && mural.EndsWith(StatusMark, StringComparison.Ordinal) && gospel.EndsWith(StatusMark, StringComparison.Ordinal),
+                        "A location mural or gospel retained an English fragment or unbound parameter: " + landmark.Zone + " / " + mural + " / " + gospel);
+                else
+                    Check(mural.Contains("=name=") && gospel.Contains("=name=") && !mural.Contains(StatusMark) && !gospel.Contains(StatusMark),
+                        "The English location visit lost its original history templates.");
+                results.Add(string.Join(",", new[] { $"LOC-{1031 + i * 6:000000}", landmark.Zone, record.Text, mural, gospel }.Select(Csv)));
+                visitRecords.Clear();
+                Enter(landmark.Zone);
+                Check(visitRecords.Count == 0, "A repeat location visit bypassed its original gate: " + landmark.Zone);
+            }
+            File.WriteAllLines(Path.Combine(directory, "harmony-zone-visits-" + (chinese ? "zh" : "en") + ".csv"), results);
+            Console.WriteLine("Zone visits: 15 original location gates, 45 generated records, repeated visits, dates, and translated history draws.");
+        }
+        finally
+        {
+            harmony.UnpatchAll(harmony.Id);
+            (XRLCore.Core, XRLCore.ParticleManager, GameManager.Instance, WorldFactory._Factory, Stat.Rnd, Stat.Rand, Stat.Rnd4) = previous;
+            Gender.Genders = previousGender;
+            PronounSet.DefaultPlayer = previousPronouns;
+            visitRecords = null;
+            visitLandmark = null;
+        }
+        static bool IsEnglish(char c) => c is >= 'A' and <= 'Z' or >= 'a' and <= 'z';
+    }
 
     private static void VerifyAnnalWordDisplays(bool chinese, string catalog, HistoricEvent entry)
     {

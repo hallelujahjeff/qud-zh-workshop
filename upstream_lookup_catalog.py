@@ -99,6 +99,9 @@ def spice_payload(merged):
     # The game's normal mod loader registers this namespace under the stock spice root.
     recipes = reviewed["cooking"]["cookTemplate"]
     reviewed["cooking"]["cookTemplate"] = [text.replace(".andList=", ".reviewZhList=") for text in recipes]
+    chance = reviewed["elements"]["chance"]
+    chance["murdermethods"] = [text.replace("还是杀=spice.entity:objectPronoun=自己", "还是自尽")
+                               for text in chance["murdermethods"]]
     interaction = reviewed["quests"]["InteractWithAnObject"]
     for stage in interaction.values():
         for key, phrases in stage.items():

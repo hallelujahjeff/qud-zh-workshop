@@ -17,7 +17,7 @@ from quest_catalog import create_catalog
 from fixed_notices import generate as fixed_catalog
 from numeric_notices import generate as numeric_catalog
 from conversation_catalog import add_conversations
-from place_catalog import add_places
+from place_catalog import add_places, add_visit_records
 from missile_catalog import generate as missile_catalog
 from mutation_catalog import OVERLAY as MUTATION_XML, add_variant_names, generate as mutation_catalog
 from chargen_catalog import EMBARK_XML, generate as chargen_catalog
@@ -249,6 +249,7 @@ def main():
         native_payload[SPICE_OUTPUT] = spice_payload(args.merged_resources)
         print(f"Upstream string lookups: {upstream_templates} resources across {upstream_sites} display sites.")
         catalog, secret_labels = map_secret_catalog(catalog, args.merged_resources, args.quest_release, args.fixed_audit)
+        catalog = add_visit_records(catalog, args.merged_resources)
         print(f"Map secret labels: {secret_labels} reviewed resources.")
         spice_rules, catalog = chronicle_spice_catalog(
             args.quest_release, args.fixed_audit, catalog, native_payload[SPICE_OUTPUT])
@@ -300,7 +301,7 @@ def main():
         coverage += "、固定与数值提示、射击中断及命中、地点及日志"
     if native_payload:
         coverage += "、变异说明及选择、角色创建、能力与状态"
-    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.101.0",
+    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.102.0",
                     Title="卡德洞窟简体中文 Harmony 预览",
                     Description=f"2.0.212.32 本地测试。汉化{coverage}，需要启用脚本模组及提供 zh 的语言包。")
     package("QudZhHarmonyPreview", {

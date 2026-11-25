@@ -5,10 +5,14 @@ import json
 import re
 from xml.etree import ElementTree as ET
 
+from native_template_catalog import source_index, value
 from quest_catalog import CLEAN, part, read_catalogs
+from status_notice_catalog import MARK
 
 
 SCOPE = "HallelujahJeff.QudZh.Places"
+VISIT_SCOPE = "QudL10n.WorldExploration.Visit"
+ARCH_NOUN_SCOPE = "QudL10n.RightPanelLog.RustedArchNoun"
 RAW_STYLES = ("Chiliad Qudish Site", "Eater", "Qudish", "Qudish Site")
 SETTLEMENT_STYLES = ("Goatfolk Site", "Qlippoth Site")
 SYLLABLES = "QudL10n.RightPanelLog.NameSyllables."
@@ -143,3 +147,35 @@ def add_places(release, catalog, native_review=None):
         raise ValueError("The release has incomplete location resources.")
     ET.indent(root, space="  ")
     return ET.tostring(root, encoding="utf-8", xml_declaration=True), len(seen)
+
+
+def add_visit_records(catalog, merged):
+    root = ET.fromstring(catalog)
+    sources = source_index(merged)
+    for number in range(1031, 1116, 6):
+        loc = f"LOC-{number:06d}"
+        if number < 1049:
+            context = "QudL10n." + loc
+            keys = {raw: node for (scope, raw), node in sources.items() if scope == context}
+            journal, = (raw for raw in keys if raw.startswith("You journeyed to "))
+            line = {1031: "captured by bandits", 1037: "There xe mandated", 1043: "befriended the Mechanimists"}[number]
+            gospel, = (raw for raw in keys if line in raw)
+            mural, = keys.keys() - {journal, gospel}
+            frames = tuple(value(keys[key]) for key in (journal, mural, gospel))
+        else:
+            context = "QudL10n.RightPanelLog." + loc
+            frames = tuple(value(sources[context, key]) for key in ("Accomplishment", "Mural", "Statement"))
+        for key, text in zip(("Text", "Mural", "Gospel"), frames, strict=True):
+            text = CLEAN.sub("", text).replace("=historyYear=", "=historyYear=年")
+            if key == "Gospel" and number == 1031:
+                text = text.replace("在囚禁中度过了", "=historyName=在囚禁中度过了")
+            if key == "Gospel" and number == 1037:
+                text = text.replace("，并下令当地", "。阿斯福德尔下令当地").replace(
+                    "奉行=mythicPractice|reviewZhDeferredHistory=。", "奉行「=mythicPractice|reviewZhDeferredHistory=」的做法。")
+            if key == "Gospel" and number == 1049:
+                text = text.replace("后来杀了狒狒首领", "这名旅人后来杀了狒狒首领")
+            ET.SubElement(root, "string", Context=VISIT_SCOPE, ID=f"{number}.{key}", Value=text + MARK, QudL10nScoped="true")
+    for (context, key), node in sources.items():
+        if context in {ARCH_NOUN_SCOPE, "Calendar Month"}:
+            ET.SubElement(root, "string", Context=context, ID=key, Value=CLEAN.sub("", value(node)), QudL10nScoped="true")
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True)

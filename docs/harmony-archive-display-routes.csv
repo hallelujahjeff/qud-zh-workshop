@@ -111,3 +111,6 @@
 0600CE0E,XRL.World.Parts.Mutation.LiquidSpitter.HandleEvent,0.99.0,Harmony 直接挂钩,实跑空液体、选区取消和超距，喷吐成功日志通过原叙述出口渲染彩色液体
 06006DA7,XRL.World.Units.GameObjectBaetylUnit.GiveRewards,0.101.0,共用显示出口,实跑属性点和义体许可点发放，核对点数、中文列表顺序及英文单复数
 0600C4CF,XRL.World.Parts.Skill.Persuasion_MenacingStare.ApplyStare,0.101.0,共用显示出口,实跑空格及单目标和多目标，核对名称颜色、叙述顺序及原精神攻击目标
+06006C5E,XRL.World.ZoneManager.SetActiveZone,0.102.0,Harmony 直接挂钩,实跑 15 个地标的首次和重复到访。45 条纪事、壁画和圣传保留日期、原掷骰结果、历史词条与记录权重
+06006EC4,XRL.World.Capabilities.AutoAct.GetDescription,0.102.0,原生字符串模板,原方法九个输出路径实跑证明已调用中文资源。挖掘状态、休息两种输入和未知移动输入保留各自分支
+06006F08,XRL.World.Capabilities.AutoexploreGuard.DoSanityCheck,0.102.0,共用显示出口,实跑阻挡、绕圈和无进展三条中断原因。原始原因、回合、计数和日志颜色一致

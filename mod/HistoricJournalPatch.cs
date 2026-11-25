@@ -13,7 +13,116 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using Qud.UI;
     using XRL.Language;
     using XRL.UI;
+    using XRL.World;
     using XRL.World.Text;
+    using Calendar = XRL.World.Calendar;
+
+    [HarmonyPatch(typeof(ZoneManager), nameof(ZoneManager.SetActiveZone), new[] { typeof(Zone) })]
+    internal static class ZoneVisitRecordPatch
+    {
+        private const string Scope = "QudL10n.WorldExploration.Visit";
+        private const string ArchNouns = "QudL10n.RightPanelLog.RustedArchNoun";
+        private static readonly int[] VisitSites = { 0x01B1, 0x025F, 0x02E5, 0x038D, 0x047F, 0x04F4, 0x0569,
+            0x064F, 0x06D8, 0x07BE, 0x0833, 0x08A8, 0x091D, 0x0992, 0x0A07 };
+
+        private static void Record(string text, string muralText, string gospelText, string aggregateWith,
+            string category, MuralCategory muralCategory, MuralWeight muralWeight, string secretId, long time, bool revealed,
+            int loc, int years, string domain, string noun, string month, int year, string playerName)
+        {
+            if (QuestText.IsChinese && Read("Text", out string recordFrame)
+                && Read("Mural", out string muralFrame) && Read("Gospel", out string gospelFrame))
+            {
+                text = recordFrame;
+                muralText = Render(muralFrame);
+                gospelText = Render(gospelFrame);
+            }
+            JournalAPI.AddAccomplishment(text, muralText, gospelText, aggregateWith, category,
+                muralCategory, muralWeight, secretId, time, revealed);
+
+            bool Read(string part, out string frame)
+                => Strings.TryGetString(Scope, loc + "." + part, out frame) && !string.IsNullOrEmpty(frame);
+
+            string Render(string frame)
+            {
+                string archNoun = noun != null && Strings.TryGetString(ArchNouns, domain + "/" + noun, out string reviewed)
+                    ? reviewed : noun;
+                var builder = frame.StartReplace().Explicit().Cull(false)
+                    .SetArgument("historyName", "=player.name:stripped=", Silent: true)
+                    .SetArgument("years", years, Silent: true).SetArgument("month", month, Silent: true)
+                    .SetArgument("year", year, Silent: true).SetArgument("playerName", playerName, Silent: true)
+                    .SetArgument("mythicPractice", "<spice.elements." + domain + ".practices.!random>", Silent: true)
+                    .SetArgument("method", "<spice.elements." + domain + ".murdermethods.!random>", Silent: true)
+                    .SetArgument("timeOfDay", "<spice.time.partsOfDay.!random>", Silent: true)
+                    .SetArgument("strangeZh", "<spice.commonPhrases.strange.!random>", Silent: true)
+                    .SetArgument("noun", archNoun, Silent: true);
+                if (frame.Contains("=historyYear="))
+                    builder.SetArgument("historyYear", Calendar.GetYear());
+                return builder.ToString();
+            }
+        }
+
+        [HarmonyPriority(Priority.First)]
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
+        {
+            var code = instructions.ToList();
+            int[] offsets = FixedNoticePatch.StockOffsets(code);
+            var journal = AccessTools.Method(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment));
+            int[] sites = VisitSites.Select(offset => Array.IndexOf(offsets, offset)).ToArray();
+            int years = Array.IndexOf(offsets, 0x0198);
+            var domainGetter = AccessTools.Method(typeof(GameObject), nameof(GameObject.GetMythicDomain));
+            var nounGetter = AccessTools.Method(typeof(HistoricStringExpander), nameof(HistoricStringExpander.ExpandString),
+                new[] { typeof(string), typeof(Random) });
+            var monthGetter = AccessTools.Method(typeof(Calendar), nameof(Calendar.GetMonth), Type.EmptyTypes);
+            var yearGetter = AccessTools.Method(typeof(Calendar), nameof(Calendar.GetYear), Type.EmptyTypes);
+            var playerNameGetter = AccessTools.PropertyGetter(typeof(GameObject), nameof(GameObject.BaseDisplayNameStripped));
+            var domain = generator.DeclareLocal(typeof(string));
+            var noun = generator.DeclareLocal(typeof(string));
+            var month = generator.DeclareLocal(typeof(string));
+            var year = generator.DeclareLocal(typeof(int));
+            var playerName = generator.DeclareLocal(typeof(string));
+            var captures = new[] {
+                (0x021A, domainGetter, domain), (0x036D, domainGetter, domain), (0x03D4, domainGetter, domain),
+                (0x03E4, nounGetter, noun), (0x05B9, monthGetter, month), (0x05C9, yearGetter, year),
+                (0x06B3, playerNameGetter, playerName), (0x0728, monthGetter, month), (0x0738, yearGetter, year),
+            }.Select(c => (Index: Array.IndexOf(offsets, c.Item1), Method: c.Item2, Local: c.Item3)).ToArray();
+            if (sites.Any(i => i < 0 || !code[i].Calls(journal) || !PlaceNameGenerationPatch.Unlabelled(code[i]))
+                || years < 0 || code[years].opcode != OpCodes.Ldloc_S
+                || captures.Any(c => c.Index < 0 || !code[c.Index].Calls(c.Method)
+                    || c.Index + 1 >= code.Count || !PlaceNameGenerationPatch.Unlabelled(code[c.Index + 1])))
+            {
+                foreach (var instruction in code)
+                    yield return instruction;
+                yield break;
+            }
+
+            CodeInstruction StringArgument(LocalBuilder local, bool present)
+                => present ? new CodeInstruction(OpCodes.Ldloc, local) : new CodeInstruction(OpCodes.Ldnull);
+            var after = captures.ToDictionary(c => code[c.Index], c => c.Local);
+            var before = sites.Select((index, visit) => (Instruction: code[index], Visit: visit))
+                .ToDictionary(site => site.Instruction, site => site.Visit);
+            foreach (var instruction in code)
+            {
+                if (before.TryGetValue(instruction, out int visit))
+                {
+                    bool dated = visit is 7 or 9;
+                    yield return new CodeInstruction(OpCodes.Ldc_I4, 1031 + visit * 6);
+                    yield return visit == 0 ? new CodeInstruction(code[years].opcode, code[years].operand) : new CodeInstruction(OpCodes.Ldc_I4_0);
+                    yield return StringArgument(domain, visit is 1 or 3 or 4);
+                    yield return StringArgument(noun, visit == 4);
+                    yield return StringArgument(month, dated);
+                    yield return dated ? new CodeInstruction(OpCodes.Ldloc, year) : new CodeInstruction(OpCodes.Ldc_I4_0);
+                    yield return StringArgument(playerName, visit == 8);
+                    instruction.operand = AccessTools.Method(typeof(ZoneVisitRecordPatch), nameof(Record));
+                }
+                yield return instruction;
+                if (after.TryGetValue(instruction, out var capture))
+                {
+                    yield return new CodeInstruction(OpCodes.Dup);
+                    yield return new CodeInstruction(OpCodes.Stloc, capture);
+                }
+            }
+        }
+    }
 
     internal static class HistoricJournalText
     {

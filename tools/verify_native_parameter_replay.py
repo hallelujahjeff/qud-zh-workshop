@@ -23,6 +23,7 @@ from upstream_lookup_catalog import (
     replay_expected,
 )
 from map_secret_catalog import COMPOSED_IDS, EXISTING_FIXED, audited_labels
+from place_catalog import VISIT_SCOPE
 from status_notice_catalog import (
     DAMAGE_DEFAULT, DAMAGE_IMPALEMENT, DAMAGE_SHRAPNEL, HOOKED_BREAK, IMPALER, LATCH_DETAILS, MARK as STATUS_MARK, MEAL, SPOT,
     CRACKED_NOTICE, CRIPPLE_NOTICE, EFFECT_PANEL_SCOPE, ENGULFMENT, MELEE_GUARD, MELEE_HIT, MELEE_INTERRUPT, MELEE_OUTCOME, STATUS_FEEDBACK,
@@ -235,7 +236,7 @@ def verify(game, merged, review, audit, out, payload):
                                                 GLITCH, FRENZY, SUNSLAG_JOURNAL, REWARD, WRAPPER, ENDING, DISCOVERY, RECEIVE_ITEM, CULT, CONFIRM,
                                                 *SAVE_RESULT, CONSUMED, SPECIAL_DEATH, PSYCHE, DESCRIPTION_SCOPE,
                                                 MELEE_HIT, MELEE_INTERRUPT, MELEE_OUTCOME, MELEE_GUARD, STATUS_FEEDBACK,
-                                                CRACKED_NOTICE, CRIPPLE_NOTICE, ENGULFMENT, TINKERING} | RUNTIME_FIELDS | TEMPERATURES.keys() | RITUAL | DAMAGE_DEATH
+                                                CRACKED_NOTICE, CRIPPLE_NOTICE, ENGULFMENT, TINKERING, VISIT_SCOPE} | RUNTIME_FIELDS | TEMPERATURES.keys() | RITUAL | DAMAGE_DEATH
     # The tinkering probe runs the original action methods, including the output assembled from nested fragments.
     runtime_only.update(RECHARGE | {DISASSEMBLY_ENTRY, "QudL10n.ItemEquipment.Crafting.Disarm"} | {context for context, _ in fields
                                     if context == DISASSEMBLY or context.startswith(DISASSEMBLY + " ")})

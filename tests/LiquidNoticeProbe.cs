@@ -128,6 +128,7 @@ internal static partial class QuestPreviewProbe
         var history = new History(0, new Random(71));
         var snapshot = history.GetNewEntity(0).GetCurrentSnapshot();
         snapshot.properties["name"] = "苇旅者";
+        snapshot.properties["objectPronoun"] = "him";
         var previous = XRLCore.Core;
         var core = Blank<XRLCore>();
         var player = new GameObject { Render = new Render { DisplayName = "{{Y|苇旅者}}" }, GenderName = "neuter" };

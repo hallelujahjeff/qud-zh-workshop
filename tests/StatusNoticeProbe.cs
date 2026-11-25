@@ -778,6 +778,25 @@ internal static partial class QuestPreviewProbe
 
     private static void VerifyAutoexploreReasons(bool chinese, XRLCore core)
     {
+        int previousDigging = AutoAct.Digging;
+        try
+        {
+            foreach (var (action, digging, en, zh) in new[] {
+                ("", 0, "acting", "行动"), ("?", 0, "exploring", "探索"), (".", 0, "waiting", "等待"),
+                ("d", 1, "digging", "挖掘"), ("g", 0, "gathering", "采集"), ("o", 0, "acting", "行动"),
+                ("r", 0, "resting", "休息"), ("z", 0, "resting", "休息"),
+                ("a", 0, "attacking", "攻击"), ("d", 0, "moving", "移动"), ("N", 0, "moving", "移动"),
+            })
+            {
+                AutoAct.Digging = digging;
+                string actual = AutoAct.GetDescription(action, null);
+                Check(actual == (chinese ? zh : en), "Wrong description from the original auto-action branch " + action + ": " + actual);
+            }
+        }
+        finally
+        {
+            AutoAct.Digging = previousDigging;
+        }
         var zone = Blank<Zone>();
         zone.Width = 2;
         zone.Height = 1;
@@ -829,6 +848,7 @@ internal static partial class QuestPreviewProbe
         for (int i = 0; i < 160; i++)
             Check(AutoexploreGuard.DoSanityCheck(start, zone) == null, "Early no-progress exit after reset.");
         Interrupt(AutoexploreGuard.DoSanityCheck(start, zone), "you aren't making progress exploring the area", "探索这片区域一直没有进展");
+        Console.WriteLine("Auto act: nine original description paths and three exploration interrupt reasons.");
     }
 
     private static void WithWorkshopStatusStrings(bool chinese, string workshop, Action verify)
