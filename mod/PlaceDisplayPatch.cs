@@ -5,6 +5,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Linq;
     using System.Reflection;
     using System.Reflection.Emit;
+    using System.Runtime.CompilerServices;
     using System.Text;
     using HarmonyLib;
     using HistoryKit;
@@ -16,7 +17,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.Names;
     using XRL.UI;
     using XRL.World;
+    using XRL.World.Parts;
     using XRL.World.Text;
+    using XRL.World.Text.Delegates;
     using XRL.World.WorldBuilders;
 
     internal static class PlaceText
@@ -223,6 +226,50 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch]
+    internal static class ConfusionNameDisplayPatch
+    {
+        // Physics caches the original alias. Keep the display alive only while that alias is in use.
+        private static readonly ConditionalWeakTable<string, string> aliases = new();
+
+        internal static void Record(string original, string syllables)
+        {
+            if (!string.IsNullOrEmpty(original) && !string.IsNullOrEmpty(syllables)
+                && PlaceText.TryText("ConfusionName", out string template))
+                aliases.GetValue(original, _ => template.StartReplace().SetArgument("name", syllables).ToString());
+        }
+
+        internal static string Present(string original)
+            => QuestText.IsChinese && original != null && aliases.TryGetValue(original, out string display) ? display : original;
+
+        [HarmonyPatch(typeof(Physics), nameof(Physics.HandleEvent), new[] { typeof(GetDisplayNameEvent) })]
+        [HarmonyTranspiler]
+        private static IEnumerable<CodeInstruction> ObjectName(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var cache = AccessTools.Field(typeof(Physics), nameof(Physics.ConfusedName));
+            var sites = Enumerable.Range(1, code.Count - 1).Where(i => code[i - 1].LoadsField(cache)
+                && code[i].operand is MethodInfo call && call.Name == nameof(GetDisplayNameEvent.ReplaceEntirety)
+                && PlaceNameGenerationPatch.Unlabelled(code[i])).ToArray();
+            if (sites.Length == 1)
+                code.Insert(sites[0], CodeInstruction.Call(typeof(ConfusionNameDisplayPatch), nameof(Present)));
+            return code;
+        }
+
+        [HarmonyPatch(typeof(VariableReplacers), nameof(VariableReplacers.ConfusedNameMaker))]
+        [HarmonyTranspiler]
+        private static IEnumerable<CodeInstruction> TemplateName(IEnumerable<CodeInstruction> instructions)
+        {
+            foreach (var instruction in instructions)
+            {
+                yield return instruction;
+                if (instruction.operand is MethodInfo call && call.DeclaringType == typeof(NameMaker)
+                    && call.Name == nameof(NameMaker.MakeName) && call.ReturnType == typeof(string))
+                    yield return CodeInstruction.Call(typeof(ConfusionNameDisplayPatch), nameof(Present));
+            }
+        }
+    }
+
     [HarmonyPatch(typeof(NameStyle), nameof(NameStyle.Generate))]
     internal static class PlaceNameGenerationPatch
     {
@@ -244,10 +291,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static readonly MethodInfo ApplyFormats = AccessTools.Method(typeof(NameStyle), nameof(NameStyle.ApplyFormats), new[] { typeof(string) });
 
         private static Draw Begin(NameStyle style, GameObject entity)
-            => entity == null && style.Format == "TitleCase"
-                && (style.Name == "Chiliad Qudish Site" || style.Name == "Eater" || style.Name == "Qudish" || style.Name == "Qudish Site"
-                    || IsSettlement(style.Name))
-                && QuestText.IsChinese && The.Game?.StringGameState != null ? new Draw(style.Name) : null;
+            => entity == null && QuestText.IsChinese && (IsConfusion(style.Name) ||
+                style.Format == "TitleCase" && The.Game?.StringGameState != null
+                && (style.Name is "Chiliad Qudish Site" or "Eater" or "Qudish" or "Qudish Site" || IsSettlement(style.Name)))
+                ? new Draw(style.Name) : null;
+
+        private static bool IsConfusion(string style) => style is "Confused" or "FuriousConfused";
 
         private static bool IsSettlement(string style) => style == "Goatfolk Site" || style == "Qlippoth Site";
 
@@ -317,7 +366,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (draw != null && IsSettlement(draw.Style))
                 PlaceText.Remember(original, SettlementName(draw, name));
             else if (draw != null && draw.Valid && string.Equals(draw.Raw.ToString().Trim(), name, StringComparison.Ordinal))
-                PlaceText.Remember(original, draw.Text.ToString());
+            {
+                if (IsConfusion(draw.Style))
+                    ConfusionNameDisplayPatch.Record(original, draw.Text.ToString());
+                else
+                    PlaceText.Remember(original, draw.Text.ToString());
+            }
             else if (entity == null && style.Base == "Qudish Site" && style.Format == "AsIs" && QuestText.IsChinese
                 && !string.IsNullOrEmpty(style.Name) && !string.IsNullOrEmpty(root) && name.EndsWith(root, StringComparison.Ordinal))
             {

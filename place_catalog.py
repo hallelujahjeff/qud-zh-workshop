@@ -15,6 +15,8 @@ VISIT_SCOPE = "QudL10n.WorldExploration.Visit"
 ARCH_NOUN_SCOPE = "QudL10n.RightPanelLog.RustedArchNoun"
 RAW_STYLES = ("Chiliad Qudish Site", "Eater", "Qudish", "Qudish Site")
 SETTLEMENT_STYLES = ("Goatfolk Site", "Qlippoth Site")
+CONFUSION_STYLES = ("Confused", "FuriousConfused")
+CONFUSION = "QudL10n.CombatDamage.Confusion"
 SYLLABLES = "QudL10n.RightPanelLog.NameSyllables."
 NAME_STYLE = "QudNativeReview Name Style "
 SLOTS = re.compile(r"=([a-z]+)=")
@@ -88,11 +90,11 @@ def add_places(release, catalog, native_review=None):
     root = ET.fromstring(catalog)
     seen = set()
 
-    def add(key, value):
+    def add(key, value, revised=False):
         if key in seen or not value or CLEAN.search(value):
             raise ValueError(f"Invalid location resource: {key}")
         seen.add(key)
-        ET.SubElement(root, "string", Context=SCOPE, ID=f"{SCOPE}:{key}", Value=value)
+        ET.SubElement(root, "string", Context=SCOPE, ID=f"{SCOPE}:{key}", Value=value + MARK if revised else value)
 
     for row in panel.iter("string"):
         context, raw = row.attrib["Context"], row.attrib["ID"]
@@ -103,6 +105,12 @@ def add_places(release, catalog, native_review=None):
             add("Insight:Header", value)
         elif (context, raw) == ("QudL10n.WorldExploration.ZoneLabel", "Label"):
             add("Caption", value)
+        elif (context, raw) == (CONFUSION, "Name"):
+            add("ConfusionName", CLEAN.sub("", value), revised=True)
+        elif context.startswith(CONFUSION + "."):
+            name, pool = context.removeprefix(CONFUSION + ".").rsplit(".", 1)
+            if name in CONFUSION_STYLES:
+                add("Syllable:" + part(name) + part(pool) + raw, CLEAN.sub("", value))
         elif context.startswith(SYLLABLES):
             name, pool = context.removeprefix(SYLLABLES).rsplit(".", 1)
             if name in RAW_STYLES or (native_review is not None and name in SETTLEMENT_STYLES):

@@ -122,3 +122,6 @@
 0600B133,XRL.World.Parts.MissileWeapon.FireEvent,0.109.0,Harmony 直接挂钩与共用出口,验证 17 个显示出口。关联 52 个弹体动作，保留原来向、可见性、颜色和供弹失败来源
 06007A54,XRL.World.Skills.Cooking.CookingRecipe.FromIngredients,0.110.0,Harmony 直接挂钩,双语按原版一至三种食材生成，验证中文显示、原名称、图标、色彩和三条随机流
 06007A58,XRL.World.Skills.Cooking.CookingRecipe.GenerateRecipeName,0.110.0,Harmony 直接挂钩,保留原版词池抽取。逐项渲染 1218 个原版索引，实跑苋紫之尘与藤皮薄饼食材标签及英文回退
+06003DD6,XRL.Names.NameStyle.Generate,0.111.0,Harmony 直接挂钩,实跑六种命名规则的 406 个原版索引及地图笔记显示。困惑假名按相同随机流生成
+0600D190,XRL.World.Text.Delegates.VariableReplacers.ConfusedNameMaker,0.111.0,Harmony 直接挂钩,轻度和重度困惑的通用模板显示汉化假名。验证原颜色和珊瑚虫专用译法及英文回退
+06009284,XRL.World.Parts.Physics.HandleEvent(GetDisplayNameEvent),0.111.0,显示出口,按原缓存假名显示中文。保留原始名称缓存、颜色、随机序列及英文回退

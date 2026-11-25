@@ -18,6 +18,7 @@ using XRL.Names;
 using XRL.Rules;
 using XRL.UI;
 using XRL.World;
+using XRL.World.Parts;
 using XRL.World.WorldBuilders;
 
 internal static partial class QuestPreviewProbe
@@ -36,7 +37,7 @@ internal static partial class QuestPreviewProbe
         }
     }
 
-    private static bool VerifyPlaces(Harmony harmony, bool chinese, string catalogPath, string gameData, string workshop)
+    private static bool VerifyPlaces(Harmony harmony, bool chinese, string catalogPath, string gameData, string workshop, string auditDirectory)
     {
         const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
         var generation = Assembly.GetExecutingAssembly().GetType(ns + "PlaceNameGenerationPatch");
@@ -120,6 +121,7 @@ internal static partial class QuestPreviewProbe
             style.Postfixes = new List<NamePostfix> { new NamePostfix { Name = "bal" } };
             int terrainCount = VerifyTerrainNames(style, raw, translated, chinese, catalogPath, gameData);
             int settlements = VerifySettlementNames(chinese, catalogPath, gameData);
+            VerifyNameStyleTerms(chinese, catalogPath, gameData, auditDirectory);
             int ruins = VerifyRuinsNames(harmony, style, raw, translated, chinese, catalogPath);
             VerifyZoneCaptions(raw, translated, chinese);
 
@@ -180,6 +182,184 @@ internal static partial class QuestPreviewProbe
             Stat.Rand = oldNamingRandom;
             XRLCore.Core = oldCore;
         }
+    }
+
+    private static void VerifyNameStyleTerms(bool chinese, string catalogPath, string gameData, string auditDirectory)
+    {
+        string namingPath = Path.Combine(gameData, "Naming.xml");
+        var xml = XElement.Load(namingPath);
+        var roots = (Dictionary<string, List<DataFile>>)AccessTools.Field(typeof(DataManager), "XMLFilesByRoot").GetValue(null);
+        bool hadNaming = roots.TryGetValue("naming", out var oldNaming);
+        var fields = new[] { "_NameStyleTable", "_NameStyleList", "_DefaultTemplateVars" }
+            .Select(name => AccessTools.Field(typeof(NameStyles), name)).ToArray();
+        var previous = fields.Select(field => field.GetValue(null)).ToArray();
+        var game = The.Game;
+        var oldNames = game.StringGameState;
+        var oldInt = The.Player.IntProperty;
+        var audit = new List<string> { "Style,Pool,Index,Leaf,Identity,Display" };
+        string Csv(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
+        const string prefix = "HallelujahJeff.QudZh.Places:";
+        const string state = "QudL10n.RightPanel.PresentedPlace.";
+        var strings = XElement.Load(catalogPath).Elements("string")
+            .Where(row => ((string)row.Attribute("ID")).StartsWith(prefix, StringComparison.Ordinal))
+            .ToDictionary(row => ((string)row.Attribute("ID"))[prefix.Length..], row => (string)row.Attribute("Value"));
+        var styles = new[] { "Goatfolk Site", "Qlippoth Site", "Qudish", "Qudish Site", "Chiliad Qudish Site", "Eater" };
+        var mapCache = AccessTools.Field(typeof(JournalMapNote), "_displayText");
+        static string Part(string key) => key.Length + ":" + key;
+        try
+        {
+            roots["naming"] = new List<DataFile> { new DataFile { Path = namingPath } };
+            AccessTools.Method(typeof(NameStyles), "Init").Invoke(null, null);
+            game.StringGameState = new Dictionary<string, string>();
+            foreach (string name in styles)
+            {
+                XElement stock = xml.Descendants("namestyle").Single(node => (string)node.Attribute("Name") == name);
+                NameStyle loaded = NameStyles.NameStyleTable[name];
+                string context = Part(name);
+                string Syllable(string pool, string raw) => strings["Syllable:" + context + Part(pool) + raw];
+                string Argument(string variable, string raw) => strings["SettlementValue:" + context + "=" + variable + "=" + raw];
+                void Run(string pool, int index, string leaf)
+                {
+                    bool settlement = name is "Goatfolk Site" or "Qlippoth Site";
+                    string inf = pool == "infixes" ? leaf : null;
+                    var prefixes = pool == "prefixes" ? new[] { leaf } : loaded.Prefixes.Select(term => term.Name);
+                    var postfixes = pool == "postfixes" ? new[] { leaf } : loaded.Postfixes.Select(term => term.Name).DefaultIfEmpty();
+                    var (pre, post) = (from prefix in prefixes
+                        from postfix in postfixes
+                        where !XRL.Language.Grammar.ContainsBadWords(prefix + inf + postfix)
+                        select (prefix, postfix)).First();
+                    var style = new NameStyle { Name = name, Format = loaded.Format,
+                        PrefixAmount = "1", Prefixes = new List<NamePrefix> { new NamePrefix { Name = pre } } };
+                    if (inf != null)
+                    {
+                        style.InfixAmount = "1";
+                        style.Infixes.Add(new NameInfix { Name = inf });
+                    }
+                    if (post != null)
+                    {
+                        style.PostfixAmount = "1";
+                        style.Postfixes.Add(new NamePostfix { Name = post });
+                    }
+
+                    string expectedRaw = pre + inf + post;
+                    string expectedDisplay = Syllable("prefixes", pre)
+                        + (inf == null ? "" : Syllable("infixes", inf)) + (post == null ? "" : Syllable("postfixes", post));
+                    if (settlement)
+                    {
+                        string frame = pool == "templates" ? leaf
+                            : pool is "prefixes" or "infixes" or "postfixes"
+                                ? loaded.Templates.First(x => x.Name.Contains("=name=")).Name
+                                : loaded.Templates.First(x => x.Name.Contains("=" + pool + "=")).Name;
+                        style.Templates.Add(new NameTemplate { Name = frame });
+                        string rawFrame = frame;
+                        string displayFrame = strings["Settlement:" + context + frame];
+                        foreach (string variable in frame.Split(new[] { '=' }, StringSplitOptions.RemoveEmptyEntries))
+                        {
+                            string raw = expectedRaw;
+                            string shown = expectedDisplay;
+                            if (variable != "name")
+                            {
+                                raw = variable == pool ? leaf : loaded.TemplateVars[variable][0].Name;
+                                shown = Argument(variable, raw);
+                                style.TemplateVars.Add(variable, new List<NameValue> { new NameValue { Name = raw } });
+                            }
+                            rawFrame = rawFrame.Replace("=" + variable + "=", raw);
+                            displayFrame = displayFrame.Replace("=" + variable + "=", shown);
+                        }
+                        expectedRaw = rawFrame.Trim();
+                        expectedDisplay = displayFrame;
+                    }
+                    game.StringGameState.Clear();
+                    string result = style.Generate();
+                    Check(result == style.ApplyFormats(expectedRaw), $"Incorrect raw stock name for {name}/{pool}:{index}: {result}");
+                    var note = new JournalMapNote { Category = settlement ? "Settlements" : "Historic Sites", Text = result };
+                    mapCache.SetValue(note, result);
+                    string display = note.GetDisplayText();
+                    Check(chinese ? game.StringGameState.TryGetValue(state + result, out string actual) && actual == expectedDisplay
+                        && display == expectedDisplay && HasChinese(display) : game.StringGameState.Count == 0 && display == result,
+                        $"Raw or localized name did not reach the map for {name}/{pool}:{index}: {result} / {display} / {expectedDisplay}");
+                    Check(note.Text == result && (string)mapCache.GetValue(note) == result, "The map changed its original name or cache.");
+                    audit.Add(string.Join(",", new[] { Csv(name), Csv(pool), index.ToString(), Csv(leaf), Csv(result), Csv(display) }));
+                }
+                void RunPool(string pool, IEnumerable<string> names)
+                {
+                    int index = 0;
+                    foreach (string leaf in names)
+                        Run(pool, index++, leaf);
+                }
+                RunPool("prefixes", loaded.Prefixes.Select(term => term.Name));
+                RunPool("infixes", loaded.Infixes.Select(term => term.Name));
+                RunPool("postfixes", loaded.Postfixes.Select(term => term.Name));
+                RunPool("templates", loaded.Templates.Select(term => term.Name));
+                foreach (var variable in stock.Descendants("templatevar"))
+                {
+                    string key = (string)variable.Attribute("Name");
+                    RunPool(key, loaded.TemplateVars[key].Select(term => term.Name));
+                }
+            }
+            Check(audit.Count == 407, "Expected 406 indexed map naming records.");
+            File.WriteAllLines(Path.Combine(auditDirectory, "harmony-map-name-terms-" + (chinese ? "zh" : "en") + ".csv"), audit);
+            Console.WriteLine("Map naming vocabulary: 406 indexed records from six real XML styles generated and rendered.");
+            VerifyConfusedAliases(chinese);
+        }
+        finally
+        {
+            if (hadNaming)
+                roots["naming"] = oldNaming;
+            else
+                roots.Remove("naming");
+            for (int i = 0; i < fields.Length; i++)
+                fields[i].SetValue(null, previous[i]);
+            game.StringGameState = oldNames;
+            The.Player.IntProperty = oldInt;
+        }
+    }
+
+    private static void VerifyConfusedAliases(bool chinese)
+    {
+        var player = The.Player;
+        player.IntProperty = new Dictionary<string, int> { ["ConfusionLevel"] = 1 };
+        var target = new GameObject();
+        GC.SuppressFinalize(target);
+        var physics = new Physics { ParentObject = target };
+        foreach (bool furious in new[] { false, true })
+        {
+            string type = furious ? "FuriousConfusion" : "Confusion";
+            player.SetIntProperty("FuriousConfusionLevel", furious ? 1 : 0);
+            Stat.Rnd = new Random(488);
+            Stat.Rand = new Random(42);
+            string original = NameMaker.MakeName(Type: type);
+            var next = (Stat.Rnd.Next(), Stat.Rand.Next());
+            Stat.Rnd = new Random(488);
+            Stat.Rand = new Random(42);
+            var name = new GetDisplayNameEvent { Object = target };
+            physics.ConfusedName = null;
+            Check(!physics.HandleEvent(name) && physics.ConfusedName == original && (Stat.Rnd.Next(), Stat.Rand.Next()) == next,
+                "The original confused alias cache or random sequence changed.");
+            string display = name.GetPrimaryBase();
+            Check(chinese ? HasChinese(display) && display.EndsWith(StatusMark, StringComparison.Ordinal) : display == original,
+                "The object display did not show its temporary alias: " + display);
+            Check(name.DB.Color == (furious ? "R" : null), "Confusion changed the original color.");
+            Stat.Rnd = new Random(488);
+            Stat.Rand = new Random(42);
+            string template = "=maybeConfused:fixture=".StartReplace().ToString();
+            Check(template == (furious ? "{{R|" + display + "}}" : display) && (Stat.Rnd.Next(), Stat.Rand.Next()) == next,
+                "The original variable replacer changed its alias, color or draws: " + template);
+            Stat.Rnd = new Random(488);
+            Stat.Rand = new Random(42);
+            string coral = "=maybeConfused:珊瑚虫:reviewZh=".StartReplace().ToString();
+            string unknown = chinese ? "一个认不出的东西" : original;
+            Check(coral == (furious ? "{{R|" + unknown + "}}" : unknown) && (Stat.Rnd.Next(), Stat.Rand.Next()) == next,
+                "The reviewed coral interaction changed its fallback, color or draws: " + coral);
+            string priorAlias = physics.ConfusedName;
+            var repeated = new GetDisplayNameEvent { Object = target };
+            Check(!physics.HandleEvent(repeated) && ReferenceEquals(physics.ConfusedName, priorAlias)
+                && repeated.GetPrimaryBase() == display, "The displayed alias was inconsistent on repeat.");
+        }
+        player.SetIntProperty("ConfusionLevel", 0);
+        player.SetIntProperty("FuriousConfusionLevel", 0);
+        Check("=maybeConfused:fixture=".StartReplace().ToString() == "fixture", "A clear player received a random alias.");
+        Console.WriteLine("Confusion names: native object and text paths, reviewed coral fallback, both intensities, cached identity, color and RNG verified.");
     }
 
     private static int VerifySettlementNames(bool chinese, string catalogPath, string gameData)

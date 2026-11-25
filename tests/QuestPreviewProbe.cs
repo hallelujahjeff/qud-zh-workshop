@@ -1009,7 +1009,7 @@ internal static partial class QuestPreviewProbe
         VerifyMoveConfirmation(chinese, Path.GetDirectoryName(args[2]));
         VerifyFixedNotices(chinese, args[2]);
         VerifyMissileNotices(chinese, args[1], args[6]);
-        bool terminalVerified = VerifyPlaces(harmony, chinese, args[1], args[4], args[7]);
+        bool terminalVerified = VerifyPlaces(harmony, chinese, args[1], args[4], args[7], Path.GetDirectoryName(args[2]));
         VerifyNumericNotices(chinese, args[3], terminalVerified);
 
         var display = typeof(Quest).GetProperty(nameof(Quest.DisplayName)).GetGetMethod();
