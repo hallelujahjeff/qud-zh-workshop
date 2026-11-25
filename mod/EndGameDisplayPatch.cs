@@ -12,6 +12,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.Core;
     using XRL.Language;
     using XRL.UI;
+    using XRL.UI.Framework;
     using XRL.World;
     using XRL.World.Conversations;
     using XRL.World.Conversations.Parts;
@@ -254,6 +255,60 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 code[index].operand = AccessTools.Method(typeof(ClassicSummaryDisplayPatch), nameof(SaveResult));
             foreach (int index in display.OrderByDescending(i => i))
                 code.Insert(index, CodeInstruction.Call(typeof(ClassicSummaryDisplayPatch), nameof(Label)));
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class AchievementDisplayPatch
+    {
+        private const string Scope = "QudL10n.Results.Achievement.";
+        private static readonly MethodInfo Row = AccessTools.Method(typeof(AchievementViewRow), nameof(AchievementViewRow.SetAchievementData));
+        private static readonly MethodInfo Progress = AccessTools.Method(typeof(AchievementInfo), nameof(AchievementInfo.NotifyProgress));
+        private static readonly MethodInfo Unlock = AccessTools.Method(typeof(AchievementInfo), nameof(AchievementInfo.NotifyUnlock));
+        private static readonly FieldInfo NameField = AccessTools.Field(typeof(AchievementInfo), nameof(AchievementInfo.Name));
+        private static readonly FieldInfo DescriptionField = AccessTools.Field(typeof(AchievementInfo), nameof(AchievementInfo.Description));
+
+        private static IEnumerable<MethodBase> TargetMethods() => new MethodBase[]
+        {
+            Row, Progress, Unlock, AccessTools.Constructor(typeof(AchievementInfoData), new[] { typeof(AchievementInfo) }),
+        };
+
+        private static string Text(string context, string raw) => QuestText.IsChinese && raw != null
+            && Strings.TryGetString(Scope + context, raw, out string display) && !string.IsNullOrEmpty(display) ? display : raw;
+
+        private static string Name(AchievementInfo achievement) => Text("Name." + achievement.ID, achievement.Name);
+        private static string Description(AchievementInfo achievement) => Text("Description." + achievement.ID, achievement.Description);
+        private static string NotificationCaption(string raw) => Text("Notification", raw);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase __originalMethod)
+        {
+            var code = instructions.ToList();
+            var names = code.Where(op => op.LoadsField(NameField)).ToArray();
+            var descriptions = code.Where(op => op.LoadsField(DescriptionField)).ToArray();
+            if (names.Length != 1 || descriptions.Length != (__originalMethod == Row ? 1 : 0))
+                return code;
+
+            int notification = -1;
+            if (__originalMethod == Progress || __originalMethod == Unlock)
+            {
+                string original = __originalMethod == Progress ? "Achievement progress." : "Achievement unlocked!";
+                var sites = Enumerable.Range(0, code.Count - 1).Where(i => code[i].LoadsConstant(original)
+                    && PlaceNameGenerationPatch.Unlabelled(code[i + 1])).ToArray();
+                if (sites.Length != 1)
+                    return code;
+                notification = sites[0] + 1;
+            }
+
+            names[0].opcode = OpCodes.Call;
+            names[0].operand = AccessTools.Method(typeof(AchievementDisplayPatch), nameof(Name));
+            if (descriptions.Length == 1)
+            {
+                descriptions[0].opcode = OpCodes.Call;
+                descriptions[0].operand = AccessTools.Method(typeof(AchievementDisplayPatch), nameof(Description));
+            }
+            if (notification >= 0)
+                code.Insert(notification, CodeInstruction.Call(typeof(AchievementDisplayPatch), nameof(NotificationCaption)));
             return code;
         }
     }

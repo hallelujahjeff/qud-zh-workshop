@@ -11,6 +11,7 @@ EXIT = "QudL10n.RightPanelLog.Game.DeathReason"
 CULT = "QudL10n.DialogueFaction.CodaFaction"
 CONFIRM = "EndGame Confirmation Prompt"
 CLASSIC = "QudL10n.Results.LegacySummary"
+ACHIEVEMENT = "QudL10n.Results.Achievement."
 SAVE_RESULT = ("QudL10n.RightPanelLog.LOC-006377", "QudL10n.RightPanelLog.LOC-006378")
 RETIRE_SOURCES = {
     "You ended the game.": "Ended",
@@ -40,6 +41,15 @@ def add(catalog, merged):
 
     entries = {(ENDING, raw): text for raw, text in captions.items()}
     entries.update(legacy)
+    achievement_keys = {key for key in inputs if key[0].startswith(ACHIEVEMENT)}
+    names = {scope.removeprefix(ACHIEVEMENT + "Name.") for scope, _ in achievement_keys
+             if scope.startswith(ACHIEVEMENT + "Name.")}
+    descriptions = {scope.removeprefix(ACHIEVEMENT + "Description.") for scope, _ in achievement_keys
+                    if scope.startswith(ACHIEVEMENT + "Description.")}
+    notifications = {(ACHIEVEMENT + "Notification", caption) for caption in ("Achievement progress.", "Achievement unlocked!")}
+    if len(names) != 150 or names != descriptions or len(achievement_keys) != 302 or not notifications <= achievement_keys:
+        raise ValueError("Expected the paired stock achievement titles and descriptions and both notification captions.")
+    entries.update({key: CLEAN.sub("", value(inputs[key])) for key in achievement_keys})
     entries.update({(EXIT, raw): CLEAN.sub("", value(inputs["QudL10n.RightPanelLog.SpecialDeath", key]))
                     for raw, key in RETIRE_SOURCES.items()})
     reviewed = (*BRIGHTSHEOL, (CULT, "Cult of =player="), (CONFIRM, "End game?"),

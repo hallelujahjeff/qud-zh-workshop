@@ -132,3 +132,7 @@
 06009B84,XRL.World.Parts.Impaler.HandleEvent(ObjectEnteredCellEvent),0.131.0,共用显示出口,原版事件使用现有穿刺伤害译文。核对伤害归因和流血请求
 0600994C,XRL.World.Parts.Ironshroom.FireEvent,0.131.0,共用显示出口,原版事件使用现有穿刺伤害译文。核对原伤害归因和流血请求
 0600CE99,XRL.World.Parts.Mutation.Quills.QuillFling,0.131.0,共用显示出口,原版方法由原伤害事件归因。双语核对棘刺数量、伤害和物件名
+0600291E,Qud.UI.AchievementViewRow.SetAchievementData,0.132.0,Harmony 直接挂钩,在原 UI 填充位置双语逐项验证 150 项成就的标题和说明
+0600D6C4,XRL.UI.Framework.AchievementInfoData..ctor,0.132.0,Harmony 直接挂钩,双语逐项验证导航条目标题与未修改的成就 ID
+0600022F,AchievementInfo.NotifyProgress,0.132.0,Harmony 直接挂钩,双语验证原通知保留计数、图标、颜色及无音效
+06000230,AchievementInfo.NotifyUnlock,0.132.0,Harmony 直接挂钩,双语验证原通知保留颜色、图标及解锁音效

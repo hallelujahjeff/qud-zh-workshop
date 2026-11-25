@@ -386,4 +386,123 @@ internal static partial class QuestPreviewProbe
             Check(display == (chinese ? output + path + StatusMark : prefix + path), "Classic summary export changed the path.");
         }
     }
+
+    private static readonly List<string> achievementRowText = new List<string>();
+    private static Notification.Data achievementNotification;
+
+    private static bool CaptureAchievementRow(UITextSkin skin, string text)
+    {
+        achievementRowText.Add(text);
+        return true;
+    }
+
+    private static bool CaptureAchievementNotification(string Title, string Text, string Icon, string Sound, int? Value, int? MaxValue,
+        UnityEngine.Color? TitleColor, UnityEngine.Color? FrameColor)
+    {
+        achievementNotification = new Notification.Data
+        {
+            Title = Title, Text = Text, Icon = Icon, Sound = Sound, Value = Value, MaxValue = MaxValue,
+            TitleColor = TitleColor, FrameColor = FrameColor,
+        };
+        return false;
+    }
+
+    private static IEnumerable<CodeInstruction> AchievementRowSlice(IEnumerable<CodeInstruction> instructions)
+    {
+        var code = instructions.ToList();
+        var set = AccessTools.Method(typeof(UITextSkin), nameof(UITextSkin.SetText));
+        var description = AccessTools.Field(typeof(AchievementViewRow), nameof(AchievementViewRow.Description));
+        int stop = code.FindIndex(code.FindIndex(op => op.LoadsField(description)), op => op.Calls(set));
+        foreach (var op in code.Take(stop + 1))
+        {
+            if (op.LoadsField(description) || op.LoadsField(AccessTools.Field(typeof(AchievementViewRow), nameof(AchievementViewRow.Name))))
+            {
+                op.opcode = OpCodes.Call;
+                op.operand = EndingFixture(nameof(HeadlessEndingSkin));
+            }
+            else if (op.Calls(set))
+            {
+                op.opcode = OpCodes.Call;
+                op.operand = EndingFixture(nameof(CaptureAchievementRow));
+            }
+        }
+        return code.Take(stop + 2).Append(new CodeInstruction(OpCodes.Ret));
+    }
+
+    private static void VerifyAchievementDisplays(bool chinese, string catalog)
+    {
+        const string scope = "QudL10n.Results.Achievement.";
+        var records = XElement.Load(catalog).Elements("string")
+            .Where(node => node.Attribute("Context")?.Value.StartsWith(scope, StringComparison.Ordinal) == true)
+            .ToDictionary(node => (node.Attribute("Context").Value, node.Attribute("ID").Value), node => node.Attribute("Value").Value);
+        string Expected(string context, string raw)
+        {
+            string reviewed = records[(scope + context, raw)];
+            Check(reviewed.EndsWith(StatusMark, StringComparison.Ordinal), "Missing round marker on the achievement: " + context);
+            return chinese ? reviewed : raw;
+        }
+
+        Check(Achievement.DIE != null && records.Count == 302 && AchievementManager.State.Achievements.Count == 150,
+            "The staged catalog or stock achievement definitions changed.");
+        var definitions = AchievementManager.State.Achievements.Values.ToArray();
+        var view = Blank<AchievementViewRow>();
+        var method = AccessTools.Method(typeof(AchievementViewRow), nameof(AchievementViewRow.SetAchievementData));
+        var notify = AccessTools.Method(typeof(Notification), nameof(Notification.Enqueue));
+        var fixture = new Harmony("hallelujahjeff.qud.zh.achievement.fixture");
+        fixture.Patch(method, transpiler: new HarmonyMethod(EndingFixture(nameof(AchievementRowSlice))) { priority = Priority.Last });
+        fixture.Patch(notify, prefix: new HarmonyMethod(EndingFixture(nameof(CaptureAchievementNotification))));
+        try
+        {
+            foreach (var definition in definitions)
+            {
+                string id = definition.ID, rawName = definition.Name, rawDescription = definition.Description;
+                var data = new XRL.UI.Framework.AchievementInfoData(definition);
+                view.SetAchievementData(data);
+                string name = Expected("Name." + id, rawName), description = Expected("Description." + id, rawDescription);
+                Check(data.Id == id && data.Achievement == definition && data.Description == name
+                    && achievementRowText.SequenceEqual(new[] { name, description })
+                    && definition.Name == rawName && definition.Description == rawDescription && definition.ID == id,
+                    "Wrong achievement row or original identity: " + id + " / " + string.Join(" / ", achievementRowText));
+                achievementRowText.Clear();
+            }
+
+            var progress = definitions.First(definition => definition.Progress != null && !definition.Hidden);
+            bool achievedBefore = progress.Achieved;
+            DateTime stampBefore = progress.TimeStamp;
+            progress.NotifyProgress();
+            Check(achievementNotification.Title == Expected("Name." + progress.ID, progress.Name)
+                && achievementNotification.Text == Expected("Notification", "Achievement progress.")
+                && achievementNotification.Icon == progress.IconLocked && achievementNotification.Sound == null
+                && achievementNotification.Value == progress.Progress.Value && achievementNotification.MaxValue == progress.AchievedAt
+                && achievementNotification.TitleColor == The.Color.DarkCyan && achievementNotification.FrameColor == The.Color.Black,
+                "Wrong progress notification payload.");
+            progress.NotifyUnlock();
+            Check(achievementNotification.Title == Expected("Name." + progress.ID, progress.Name)
+                && achievementNotification.Text == Expected("Notification", "Achievement unlocked!")
+                && achievementNotification.Icon == progress.IconUnlocked && achievementNotification.Sound == "Sounds/UI/ui_achievement_unlock"
+                && achievementNotification.Value == null && achievementNotification.MaxValue == null
+                && achievementNotification.TitleColor == The.Color.Yellow && achievementNotification.FrameColor == The.Color.Yellow
+                && progress.Achieved == achievedBefore && progress.TimeStamp == stampBefore, "Wrong unlock notification payload or state.");
+
+            var unrelated = new AchievementInfo("untranslated-achievement-fixture", Achievement.DIE.Name, "die.png", Achievement.DIE.Description);
+            try
+            {
+                var data = new XRL.UI.Framework.AchievementInfoData(unrelated);
+                view.SetAchievementData(data);
+                Check(data.Description == unrelated.Name && achievementRowText.SequenceEqual(new[] { unrelated.Name, unrelated.Description }),
+                    "Another achievement with the same words matched a stock ID.");
+            }
+            finally
+            {
+                AchievementManager.State.Achievements.Remove(unrelated.ID);
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            achievementRowText.Clear();
+            achievementNotification = default;
+        }
+        System.Console.WriteLine("Achievements: all 150 rows, both notifications, original IDs and unknown-ID fallback.");
+    }
 }

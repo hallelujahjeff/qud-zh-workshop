@@ -299,6 +299,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(kind + " Postfix" for kind in ITEM_DECORATIONS)
     # The dialogue probe runs the stock renderer and compares random draws and voice insertions.
     runtime_only.update(SPEECH)
+    runtime_only.update(context for context, _ in fields if context.startswith("QudL10n.Results.Achievement."))
     runtime_only.add(INCANTATION_MODIFIER)
     runtime_only.update({COLLISION, COMPANION, EXPLOSION_DEATH, QUILL_DAMAGE, QUILL_FRAGMENT_CONTEXT, RECIPE_INGREDIENT_SCOPE, "QudL10n.LOC-004366"})
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
