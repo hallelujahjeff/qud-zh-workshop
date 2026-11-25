@@ -35,6 +35,100 @@ internal static partial class QuestPreviewProbe
     }
 
     private static StatusFeedbackFixture feedback;
+    private static readonly List<(GameObject Actor, int Adjustment, int Performance)> contestAttempts = new();
+    private static string contestPrompt;
+    private static DialogResult contestAnswer;
+
+    private static bool CaptureRealityContestPrompt(string Message, string Sound, bool AllowEscape,
+        DialogResult defaultResult, Action<DialogResult> callback, ref DialogResult __result)
+    {
+        Check(Sound == "Sounds/UI/ui_notification" && AllowEscape && defaultResult == DialogResult.Yes && callback == null,
+            "The stock contest dialog options changed.");
+        Check(contestPrompt == null, "The contest opened more than one confirmation.");
+        contestPrompt = Message;
+        __result = contestAnswer;
+        return false;
+    }
+
+    private static bool CaptureRealityContestAttempt(GameObject GO, int Adjust, int Performance, ref RealityStabilized.ContestResult __result)
+    {
+        contestAttempts.Add((GO, Adjust, Performance));
+        __result = RealityStabilized.ContestResult.Failure;
+        return false;
+    }
+
+    private static void VerifyRealityContest(bool chinese, GameObject player, GameObject remote)
+    {
+        const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
+        var adapter = AccessTools.Method(AccessTools.TypeByName(ns + "StatusFeedbackPatch"), "TranslateRealityContest");
+        var original = AccessTools.Method(typeof(RealityStabilized), nameof(RealityStabilized.OptionToContest));
+        Check(PatchProcessor.GetCurrentInstructions(original).Count(op => op.Calls(adapter)) == 1,
+            "The stock contest confirmation did not attach exactly once.");
+        var fixture = new Harmony("hallelujahjeff.qud.zh.reality.fixture");
+        var popup = AccessTools.Method(typeof(Popup), nameof(Popup.ShowYesNo));
+        var attempt = AccessTools.Method(typeof(RealityStabilized), "TryContest");
+        var popupCapture = AccessTools.Method(typeof(QuestPreviewProbe), nameof(CaptureRealityContestPrompt));
+        var attemptCapture = AccessTools.Method(typeof(QuestPreviewProbe), nameof(CaptureRealityContestAttempt));
+        fixture.Patch(popup, prefix: new HarmonyMethod(popupCapture));
+        fixture.Patch(attempt, prefix: new HarmonyMethod(attemptCapture));
+        string English(string area, string bound, int chance, string color)
+            => "A normality lattice prevents you from altering spacetime in " + area
+                + ". You can try to push through at some risk. You estimate " + bound
+                + " {{&" + color + "|" + chance + "%}}&" + color + " chance of success. Do you want to try?";
+        string Chinese(string area, string bound, int chance, string color)
+            => "常态晶格阻止你改变" + area + "的时空。你可以冒险尝试突破。你估计成功率" + bound
+                + " {{" + color + "|" + chance + "%}}。要试试吗？" + StatusMark;
+        try
+        {
+            foreach (var (source, dual, stockArea, cnArea) in new[] {
+                (player, false, "the local region", "本地区域"),
+                (remote, false, "that local region", "目标区域"),
+                (remote, true, "both your local region and the local region you're trying to interact with", "当前位置和目标区域"),
+            })
+            {
+                var effect = new RealityStabilized { Object = source };
+                foreach (var (strength, adjustment, chance, color) in new[] {
+                    (70, 1, 10, "R"), (37, 0, 50, "W"), (11, 0, 70, "G"), (5, -30, 90, "G"),
+                })
+                foreach (bool accept in new[] { false, true })
+                {
+                    effect.Strength = strength;
+                    contestPrompt = null;
+                    contestAttempts.Clear();
+                    contestAnswer = accept ? DialogResult.Yes : DialogResult.No;
+                    var result = effect.OptionToContest(player, adjustment, dual);
+                    string expected = chinese ? Chinese(cnArea, "约为", chance, color) : English(stockArea, "about a", chance, color);
+                    Check(result == (accept ? RealityStabilized.ContestResult.Failure : RealityStabilized.ContestResult.Surrender)
+                        && contestPrompt == expected && contestAttempts.Count == (accept ? 1 : 0)
+                        && (!accept || contestAttempts[0] == (player, adjustment, int.MinValue))
+                        && effect.Strength == strength && effect.Object == source,
+                        "The original contest dialog, result, or difficulty changed: " + contestPrompt);
+                }
+                string lowerBound = English(stockArea, "less than a", 20, "R");
+                Check((string)adapter.Invoke(null, new object[] { lowerBound }) == (chinese ? Chinese(cnArea, "不到", 20, "R") : lowerBound),
+                    "The archived lower-bound sentence lost its percentage or fallback.");
+            }
+            var blocked = new RealityStabilized { Object = remote, Strength = 100 };
+            contestPrompt = null;
+            contestAttempts.Clear();
+            Check(blocked.OptionToContest(player, 0) == RealityStabilized.ContestResult.Abjection
+                && contestPrompt == null && contestAttempts.Count == 0, "A zero-chance player request reached the contest dialog.");
+            Check(blocked.OptionToContest(remote, 0) == RealityStabilized.ContestResult.Abjection
+                && contestPrompt == null && contestAttempts.Count == 0, "A zero-chance non-player request reached the contest dialog.");
+            const string unknown = "An unrelated {{&R|50%}}&R confirmation.";
+            Check((string)adapter.Invoke(null, new object[] { unknown }) == unknown,
+                "A missing contest frame did not preserve the original prompt.");
+        }
+        finally
+        {
+            fixture.Unpatch(popup, popupCapture);
+            fixture.Unpatch(attempt, attemptCapture);
+            contestPrompt = null;
+            contestAttempts.Clear();
+        }
+        System.Console.WriteLine("Reality contest: " + (chinese ? "zh" : "en")
+            + " 26 stock cases and three archived lower-bound frames.");
+    }
 
     private sealed class FeedbackMovement : IPart
     {
@@ -197,6 +291,7 @@ internal static partial class QuestPreviewProbe
             game.IntGameState = new Dictionary<string, int>();
             core.Game = game;
             PronounSet.DefaultPlayer = new PronounSet(_Subjective: "you", _Objective: "you", _PossessiveAdjective: "your");
+            VerifyRealityContest(chinese, observer, Person(false, mobile: true, feet: true));
             int samples = 0;
 
             GameObject Start(bool player = true, bool visible = true, bool mobile = true, bool feet = true)

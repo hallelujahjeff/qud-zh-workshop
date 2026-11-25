@@ -334,6 +334,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         [VariableReplacer(new[] { "reviewZhCharges" })]
         public static string Charges(VariableContext context, int amount) => amount > 0 ? "（剩余" + amount + "次）" : "";
 
+        [VariablePostProcessor(new[] { "reviewZhChanceColor" })]
+        public static string ChanceColor(VariableContext context)
+        {
+            string color = context.Value.ToString();
+            return color.Length == 2 && color[0] == '&' ? color.Substring(1) : color;
+        }
+
         [VariableReplacer(new[] { "reviewZhImportant" })]
         public static string ImportantAction(VariableContext context, string verb, string extra)
         {

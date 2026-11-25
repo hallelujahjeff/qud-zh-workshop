@@ -20,3 +20,4 @@
 0600F344,XRL.World.ZoneBuilders.InteractWithAnObjectDynamicQuestManager.System.FinishEntry,0.66.0,原生字符串模板,原完成流程置位互动步骤并移除相应触发项。实跑纪事、壁画和福音，职业原抽取与既有福音资源继续使用
 06007430,XRL.World.ZoneBuilders.VillageCoda.SetStatueDescription,0.66.0,Harmony 直接挂钩,原神龛说明替换标题和生平句式，引用原事件内容及同一条揭示笔记
 06006170,XRL.World.GameObject.ConfirmUseImportantAsync,0.68.0,原生字符串模板,原异步方法使用同步入口共用的确认模板。中英文验证 11 类操作的确认和取消以及非玩家和未标记物品的返回结果
+06008C19,XRL.World.Effects.RealityStabilized.OptionToContest,0.69.0,Harmony 直接挂钩,在原确认调用前读取三种区域和原版概率色。中英文核对取消与确认分流、零概率退出以及原尝试方法入参

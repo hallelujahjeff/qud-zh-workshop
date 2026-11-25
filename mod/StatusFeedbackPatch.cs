@@ -5,6 +5,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Linq;
     using System.Reflection;
     using System.Reflection.Emit;
+    using System.Text.RegularExpressions;
     using HarmonyLib;
     using XRL.Language;
     using XRL.Messages;
@@ -20,6 +21,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private const int EngulfedMovement = 0x060088B8;
         private const int EngulfedPosture = 0x060088BF;
         private const int ParalyzedPopup = 0x06008B77;
+        private const int RealityContest = 0x06008C19;
+        private const string RealityContestScope = "QudL10n.LOC-002262";
+        private const string ChanceKey = "{{=chanceColor=|=chanceText=%}}=chanceColor=";
+        private static readonly Regex ContestChance = new(@"\{\{(?<color>&[A-Za-z])\|(?<chance>[0-9]+)%\}\}\k<color>",
+            RegexOptions.CultureInvariant);
         private const int ShatterArmor = 0x06008D10;
         private const int ShatterMentalArmor = 0x06008D25;
         private const int ShatteredArmor = 0x06008D3B;
@@ -55,7 +61,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static IEnumerable<MethodBase> TargetMethods()
             => DisplaySites.Select(site => (site.Method, site.Caller)).Concat(ArmorSites.Select(site => (site.Method, site.Caller)))
                 .Concat(new[] { (Method: EngulfedMovement, Caller: "XRL.World.Effects.Engulfed::HandleEvent"),
-                    (Method: EngulfedPosture, Caller: "XRL.World.Effects.Engulfed::FireEvent") })
+                    (Method: EngulfedPosture, Caller: "XRL.World.Effects.Engulfed::FireEvent"),
+                    (Method: RealityContest, Caller: "XRL.World.Effects.RealityStabilized::OptionToContest") })
                 .Distinct().Select(site => FixedNoticePatch.FindCaller(site.Method, site.Caller)).Where(method => method != null);
 
         private static string Translate(string original)
@@ -86,6 +93,20 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private const string EngulfedPrefix = "You cannot do that while engulfed by ";
 
+        private static string TranslateRealityContest(string original)
+        {
+            if (!QuestText.IsChinese)
+                return original;
+            var chance = ContestChance.Match(original);
+            if (!chance.Success)
+                return original;
+            string key = original.Remove(chance.Index, chance.Length).Insert(chance.Index, ChanceKey);
+            if (!Strings.TryGetString(RealityContestScope, key, out string frame) || string.IsNullOrEmpty(frame))
+                return original;
+            return frame.StartReplace().SetArgument("chance", chance.Groups["chance"].Value)
+                .SetArgument("chanceColor", chance.Groups["color"].Value).ToString();
+        }
+
         private static string EngulfedBlocked(string original)
         {
             if (!QuestText.IsChinese || !original.StartsWith(EngulfedPrefix, StringComparison.Ordinal) || !original.EndsWith(".", StringComparison.Ordinal)
@@ -108,6 +129,18 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var translate = AccessTools.Method(typeof(StatusFeedbackPatch), nameof(Translate));
             var inserts = new List<(int Index, CodeInstruction[] Code)>();
             var armorConcats = new List<int>();
+            if (original.MetadataToken == RealityContest)
+            {
+                var popupYesNo = AccessTools.Method(typeof(Popup), nameof(Popup.ShowYesNo));
+                int sink = Array.IndexOf(offsets, 0x0201);
+                int render = sink - 5;
+                if (render < 1 || !code[sink].Calls(popupYesNo)
+                    || !code[render].Calls(AccessTools.Method(typeof(object), nameof(ToString), Type.EmptyTypes))
+                    || !code.Take(render).Any(op => op.LoadsConstant(" chance of success. Do you want to try?"))
+                    || !PlaceNameGenerationPatch.Unlabelled(code[render + 1]))
+                    return code;
+                inserts.Add((render + 1, new[] { CodeInstruction.Call(typeof(StatusFeedbackPatch), nameof(TranslateRealityContest)) }));
+            }
             if (original.MetadataToken is EngulfedMovement or EngulfedPosture)
             {
                 bool posture = original.MetadataToken == EngulfedPosture;

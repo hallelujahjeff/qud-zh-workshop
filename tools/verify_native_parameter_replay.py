@@ -26,7 +26,7 @@ from map_secret_catalog import COMPOSED_IDS, EXISTING_FIXED, audited_labels
 from status_notice_catalog import (
     DAMAGE_DEFAULT, DAMAGE_IMPALEMENT, DAMAGE_SHRAPNEL, HOOKED_BREAK, IMPALER, LATCH_DETAILS, MARK as STATUS_MARK, MEAL, SPOT,
     CRACKED_NOTICE, CRIPPLE_NOTICE, EFFECT_PANEL_SCOPE, ENGULFMENT, MELEE_GUARD, MELEE_HIT, MELEE_INTERRUPT, MELEE_OUTCOME, STATUS_FEEDBACK,
-    TRAP_CAUSE, TWO_HEADED,
+    REALITY_CONTEST, TRAP_CAUSE, TWO_HEADED,
 )
 from cookbook_catalog import CLUES as TITLE_CLUES, FOCAL, READING as MARKOV_READING, SCOPE as TITLE_SCOPE
 from journal_note_catalog import CHAVVAH, REVEAL as OBSERVATION_REVEAL, SHARE as MAP_SHARE
@@ -275,6 +275,8 @@ def verify(game, merged, review, audit, out, payload):
         if case["context"] in ITEM_RULES:
             expected = case["expected"].replace("热伤害", "高温伤害") if case["context"].startswith("AttackerElementalDamage ") else case["expected"]
             fixtures[index] = case = dict(case, expected=expected, suffix=STATUS_MARK)
+        if case["context"] == REALITY_CONTEST:
+            fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if (case["context"].lower().startswith(LIQUID_PRESENTATION) or case["context"].startswith(PRESERVE_ITEM)
                 or case["context"] in {SEVERED_LIMB, CONTAINER_STORE}
                 or case["context"].startswith(DISCHARGE) and case["context"] != DISCHARGE + "PassesThrough"):

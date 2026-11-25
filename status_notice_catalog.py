@@ -34,6 +34,7 @@ MELEE_GUARD = "QudL10n.RightPanelLog.MeleeGuard"
 STATUS_FEEDBACK = "QudL10n.Character.StatusFeedback"
 CRIPPLE_NOTICE = "QudL10n.RightPanelLog.LOC-001883"
 CRACKED_NOTICE = "QudL10n.RightPanelLog.LOC-002337"
+REALITY_CONTEST = "QudL10n.LOC-002262"
 MENTAL_ARMOR_STATE = "LOC-016792"
 ARMOR_PANEL_TEMPLATES = (
     ("ShatterArmor", "Description", "{{r|cleaved ({{C|-=penalty= AV}})}}"),
@@ -289,6 +290,11 @@ def add(catalog, merged, release, audit):
 
     panel_rules = effect_panel_frames(inputs, write)
     effect_panel_contexts(inputs, write)
+    contest_frames = sorted(key for key in inputs if key[0] == REALITY_CONTEST)
+    if len(contest_frames) != 6:
+        raise ValueError("Expected six reviewed reality contest prompts.")
+    for key in contest_frames:
+        write(*key, CLEAN.sub("", value(inputs[key])) + MARK)
     blocked = CLEAN.sub("", value(inputs[ENGULFMENT, "Blocked"]))
     write(ENGULFMENT, "Blocked", blocked + MARK)
     for kind, context, raw in (
