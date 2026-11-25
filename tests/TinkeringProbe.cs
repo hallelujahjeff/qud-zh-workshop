@@ -1,0 +1,478 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using HarmonyLib;
+using XRL.Core;
+using XRL.Language;
+using XRL.Messages;
+using XRL.UI;
+using XRL.World;
+using XRL.World.Capabilities;
+using XRL.World.Parts;
+using XRL.World.Parts.Skill;
+using XRL.World.Tinkering;
+
+internal static partial class QuestPreviewProbe
+{
+    private static bool tinkeringUsesNativeEmit;
+    private static (string Gate, string Progress, int? Bits, int? Offered, int Energy, string PickerTitle,
+        GameObject Picked, GameObject[] Menu) tinkering;
+
+    private sealed class TinkerLearningFixture : IPart
+    {
+        public override bool WantEvent(int ID, int cascade)
+            => ID == GetTinkeringBonusEvent.ID || base.WantEvent(ID, cascade);
+
+        public override bool HandleEvent(GetTinkeringBonusEvent E)
+        {
+            if (E.Type == "ReverseEngineer")
+                E.Bonus += 85;
+            return base.HandleEvent(E);
+        }
+    }
+
+    private static bool TinkerStasis(ref bool __result)
+    {
+        __result = tinkering.Gate == "stasis";
+        return false;
+    }
+
+    private static bool TinkerHands(ref bool __result)
+    {
+        __result = tinkering.Gate != "hands";
+        return false;
+    }
+
+    private static bool TinkerHostiles(ref bool __result)
+    {
+        __result = tinkering.Gate == "hostiles";
+        return false;
+    }
+
+    private static bool TinkerGlobalOptions(string Name, bool Default, ref bool __result)
+    {
+        if (Name != "IncludeModBitsInItemBits")
+            return true;
+        __result = Default;
+        return false;
+    }
+
+    private static bool TinkerProgress(string description, bool waitForUiUpdate)
+    {
+        Check(!waitForUiUpdate, "The original disassembly loading policy changed.");
+        tinkering.Progress = description;
+        return false;
+    }
+
+    private static bool TinkerLogWithColor(string Message, char Color, bool Capitalize)
+    {
+        Check(Color is ' ' or 'y' && Capitalize, "The original disassembly log color or capitalization changed.");
+        lastStepLogColor = Color.ToString();
+        stepOutput.Add(("log", Message, Capitalize));
+        return false;
+    }
+
+    private static void TinkerEnergy(int Amount, string Type)
+    {
+        Check(Amount == 1000 && (Type == "Skill Tinkering Disassemble" || Type == "Skill Tinkering Recharge"), "Tinkering energy cost changed.");
+        tinkering.Energy++;
+    }
+
+    private static bool TinkerAskBits(string Message, string Sound, string RestrictChars,
+        int Start, int Min, int Max, ref int? __result)
+    {
+        Check(Start == Max && Min == 0 && RestrictChars == "" && Sound == "Sounds/UI/ui_notification",
+            "The original recharge prompt changed its limits, default value or sound.");
+        tinkering.Offered = Start;
+        repair.Prompt = Message;
+        __result = tinkering.Bits;
+        return false;
+    }
+
+    private static bool TinkerPickItem(string Title, IList<GameObject> Objects, bool AllowEscape, bool ShowContext,
+        ref GameObject __result)
+    {
+        Check(AllowEscape && ShowContext, "Stock recharge selection lost escape or context.");
+        tinkering.PickerTitle = Title;
+        tinkering.Menu = Objects.ToArray();
+        __result = tinkering.Picked;
+        return false;
+    }
+
+    private static void VerifyTinkeringDisplays(bool chinese, Harmony harmony, GameObject player, BitLocker locker,
+        Func<string, bool, GameObject> create)
+    {
+        var disassemblyPatch = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.DisassemblyEntryPatch");
+        if (disassemblyPatch == null)
+            return;
+        var entry = AccessTools.Method(typeof(TinkerItem), nameof(TinkerItem.HandleEvent), new[] { typeof(InventoryActionEvent) });
+        Check(PatchProcessor.GetCurrentInstructions(entry).Count(op => op.Calls(AccessTools.Method(disassemblyPatch, "Translate"))) == 6,
+            "Not all six original disassembly entry displays were bound.");
+
+        void Prefix(Type type, string method, string probe, Type[] args = null)
+        {
+            var target = AccessTools.Method(type, method, args);
+            Check(target != null, "Missing stock tinkering fixture target " + method);
+            harmony.Patch(target, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), probe)) { priority = Priority.First });
+        }
+        Prefix(typeof(GameObject), nameof(GameObject.IsInStasis), nameof(TinkerStasis));
+        Prefix(typeof(GameObject), nameof(GameObject.CanMoveExtremities), nameof(TinkerHands));
+        Prefix(typeof(AutoAct), nameof(AutoAct.ShouldHostilesInterrupt), nameof(TinkerHostiles),
+            new[] { typeof(string), typeof(XRL.OngoingAction), typeof(bool), typeof(bool), typeof(bool) });
+        Prefix(typeof(XRL.GlobalConfig), nameof(XRL.GlobalConfig.GetBoolSetting), nameof(TinkerGlobalOptions));
+        Prefix(typeof(Loading), nameof(Loading.SetLoadingStatus), nameof(TinkerProgress));
+        Prefix(typeof(MessageQueue), nameof(MessageQueue.AddPlayerMessage), nameof(TinkerLogWithColor),
+            new[] { typeof(string), typeof(char), typeof(bool) });
+        Prefix(typeof(GameObject), nameof(GameObject.UseEnergy), nameof(TinkerEnergy),
+            new[] { typeof(int), typeof(string), typeof(string), typeof(int?), typeof(bool) });
+        Prefix(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.PlayUISound), nameof(SkipConsumedUi));
+        Prefix(typeof(Popup), nameof(Popup.AskNumber), nameof(TinkerAskBits));
+        Prefix(typeof(Popup), nameof(Popup.PickGameObject), nameof(TinkerPickItem));
+
+        int samples = 0;
+        void Start(string gate = null, int? bits = null, GameObject pick = null)
+        {
+            tinkering = (gate, null, bits, null, 0, null, pick, null);
+            repair = (gate, null, DialogResult.Cancel, 0, 0);
+            lastPopup = null;
+            stepOutput.Clear();
+            samples++;
+        }
+        string Text(string zh, string en) => chinese ? zh + StatusMark : en;
+        string name = chinese ? "{{Y|破损电路板}}" : "{{Y|circuit board}}";
+        GameObject item = create(name, false);
+        item.AddPart(item.Physics, DoRegistration: false);
+        item.Physics.IsReal = true;
+        item.SetIntProperty("ProperNoun", 1);
+        var cell = item.CurrentCell;
+        var actionPart = new TinkerItem { ParentObject = item };
+        var disassemble = new Tinkering_Disassemble { ParentObject = player };
+        void Reason(Disassembly run, string zh, string en)
+        {
+            bool result = run.Continue();
+            string expected = chinese ? zh : en;
+            Check(!result && run.GetInterruptBecause() == expected
+                && tinkering.Energy == 0 && run.TotalNumberDone == 0 && stepOutput.Count == 0,
+                $"Wrong disassembly interruption in case {samples}: {run.GetInterruptBecause()} / expected {expected}."
+                + $" Continued={result}, energy={tinkering.Energy}, done={run.TotalNumberDone}, logs={stepOutput.Count}.");
+        }
+
+        Start();
+        var missing = new Disassembly(item) { Object = null };
+        const string gone = "the item you were working on disappeared";
+        Reason(missing, "你正在拆解的物品消失了" + StatusMark, gone);
+        Check(missing.GetDescription() == (chinese ? "拆解" : "disassembling"), "Existing disassembly action title was not reached.");
+        AutoAct.Action = missing;
+        AutoAct.Interrupt();
+        Check(AutoAct.Action == null && stepOutput.Single().Message == Text("因为你正在拆解的物品消失了，你停止了拆解。",
+            "You stop disassembling because the item you were working on disappeared.") && lastStepLogColor == "y",
+            "Wrong original interruption log, color or end-of-message marker.");
+        Start();
+        item.Flags |= 4;
+        Reason(new Disassembly(item), "你正在拆解的物品消失了" + StatusMark, gone);
+        const string destroyed = "the item you were working on was destroyed";
+        Check(Strings._S("Disassembly InterruptBecause", destroyed) == Text("你正在拆解的物品被毁了", destroyed),
+            "The stock fallback reason for a destroyed item did not resolve.");
+        item.Flags &= ~4;
+        Start();
+        item.Physics._CurrentCell = null;
+        Reason(new Disassembly(item), "你正在拆解的物品消失了" + StatusMark, gone);
+        Start();
+        item.Physics._CurrentCell = cell.ParentZone.GetCell(8, 8);
+        Reason(new Disassembly(item), "你已经够不到" + name, name + " is no longer within your reach");
+        Start("stasis");
+        item.Physics._CurrentCell = cell;
+        Reason(new Disassembly(item), "你已无法再操作" + name, "you can no longer interact with " + item.t());
+        Start();
+        Reason(new Disassembly(item), name + "已无法拆解", item.t() + " can no longer be disassembled");
+        item.AddPart(actionPart, DoRegistration: false);
+        Start();
+        Reason(new Disassembly(item), "你已不懂得怎么拆解物品" + StatusMark, "you no longer know how to disassemble things");
+        player.AddPart(disassemble, DoRegistration: false);
+        Start();
+        actionPart.CanDisassemble = false;
+        Reason(new Disassembly(item), name + "已无法拆解", item.t() + " can no longer be disassembled");
+        actionPart.CanDisassemble = true;
+        Start("hands");
+        Reason(new Disassembly(item), "你的四肢已无法活动", "you can no longer move your extremities");
+
+        TinkerItem.BitCostMap[item.Blueprint] = "R";
+        try
+        {
+            var menu = new GetInventoryActionsAlwaysEvent { Actor = player, Object = item };
+            actionPart.HandleEvent(menu);
+            Check(menu.Actions["Disassemble"].Display == (chinese ? "拆解" : "disassemble") && menu.Actions["Disassemble"].Key == 'm'
+                && menu.Actions["DisassembleAll"].Display == (chinese ? "全部拆解" : "disassemble all")
+                && menu.Actions["DisassembleAll"].Command == "DisassembleAll" && menu.Actions["DisassembleAll"].Key == 'M',
+                "Existing disassembly menu resources were not used.");
+            foreach (bool marked in new[] { false, true })
+            {
+                Start();
+                Tinkering_Disassemble.SetScrapToggle(item, marked);
+                var scrapMenu = new OwnerGetInventoryActionsEvent { Actor = player, Object = item };
+                disassemble.HandleEvent(scrapMenu);
+                var scrap = scrapMenu.Actions?[marked ? "ToggleScrapOff" : "ToggleScrapOn"];
+                string title = marked ? (chinese ? "不再把这些当作废料" : "stop treating these as scrap")
+                    : (chinese ? "把这些当作废料" : "treat these as scrap");
+                Check(scrap != null && scrap.Display == title && scrap.Command == "ToggleScrap"
+                    && scrap.FireOnActor && scrap.Key == 'S', "Wrong existing disassembly scrap menu: " + scrap?.Display);
+            }
+            Tinkering_Disassemble.SetScrapToggle(item, false);
+            bool Entry(string command) => actionPart.HandleEvent(new InventoryActionEvent { Actor = player, Item = item, Command = command });
+            Start();
+            item.Physics._CurrentCell = cell.ParentZone.GetCell(8, 8);
+            Check(!Entry("Disassemble") && lastPopup == Text($"你得靠近{name}才能拆解。",
+                "You need be near " + item.t() + " in order to disassemble " + item.them + "."),
+                "Wrong disassembly reach popup: " + lastPopup);
+            item.Physics._CurrentCell = cell;
+            item.Stacker = new Stacker { ParentObject = item };
+            item.Count = 2;
+            Start("hostiles");
+            Check(!Entry("DisassembleAll") && lastPopup == Text("附近有敌人，无法全部拆解。", "You cannot use disassemble all with hostiles nearby."),
+                "Wrong disassembly hostile popup: " + lastPopup);
+            Start("stasis");
+            Check(!Entry("Disassemble") && lastPopup == Text($"你似乎无法对{name}产生任何影响。",
+                "You cannot seem to affect " + item.t() + " in any way."), "Wrong disassembly stasis popup: " + lastPopup);
+            foreach (bool stack in new[] { false, true })
+            {
+                string command = stack ? "DisassembleAll" : "Disassemble";
+                Start();
+                item.Physics.Owner = "WorkshopFixtureOwner";
+                string ownedEn = item.The + item.DisplayNameOnly + (stack ? "are" : item.Is)
+                    + " not owned by you. Are you sure you want to disassemble " + (stack ? "them" : item.them) + "?";
+                Check(!Entry(command) && repair.Prompt == Text(stack ? $"这 2 件{name}不属于你。确定要全部拆解吗？" : $"{name}不属于你。确定要拆解吗？", ownedEn),
+                    "Wrong disassembly ownership popup: " + repair.Prompt);
+                item.Physics.Owner = null;
+
+                Start();
+                item.SetIntProperty("Renamed", 1);
+                string confirmEn = "Are you sure you want to disassemble " + (stack
+                    ? "all the " + (item.GetGender().Plural ? item.ShortDisplayName : Grammar.Pluralize(item.ShortDisplayName)) : item.t()) + "?";
+                Check(!Entry(command) && repair.Prompt == Text(stack ? $"确定要拆解全部 2 件{name}吗？" : $"确定要拆解{name}吗？", confirmEn),
+                    "Wrong disassembly confirmation popup: " + repair.Prompt);
+                item.RemoveIntProperty("Renamed");
+
+                Start();
+                string boxName = chinese ? "{{G|木箱}}" : "{{G|box}}";
+                var box = create(boxName, false);
+                box.Physics.Owner = "WorkshopFixtureOwner";
+                item.Physics.InInventory = box;
+                string inBoxEn = box.Does("are") + " not owned by you. Are you sure you want to disassemble "
+                    + (stack ? "items" : item.an()) + " inside " + box.them + "?";
+                Check(!Entry(command) && repair.Prompt == Text(stack ? $"{boxName}不属于你。确定要拆解里面的这些物品吗？" : $"{boxName}不属于你。确定要拆解里面的{name}吗？", inBoxEn),
+                    "Wrong container disassembly confirmation: " + (repair.Prompt ?? lastPopup));
+                item.Physics.InInventory = null;
+                item.Physics._CurrentCell = cell;
+            }
+
+            string glyphs = "{{|" + BitType.GetString("RR") + "}}";
+            locker.BitStorage.Clear();
+            Start();
+            item.Physics._CurrentCell = cell.ParentZone.GetCell(6, 5);
+            var bulk = new Disassembly(item, 2);
+            Check(bulk.Continue() && bulk.TotalNumberDone == 1 && !bulk.CanComplete()
+                && tinkering.Progress == Text("已拆解 1 件，共 2 件……", "Disassembled 1 item of 2...")
+                && tinkering.Energy == 1 && repair.DestroyCalls == 1
+                && stepOutput.Count == 1 && stepOutput[0].Message == (chinese ? "你开始拆解" + name + "。" : "You start disassembling " + item.t() + "."),
+                "The original start/output/first progress of batch disassembly changed: " + tinkering.Progress + " / " + string.Join(",", stepOutput));
+            bulk.Interrupt();
+            Check(tinkering.Progress == Text("拆解中断！", "Interrupted!"), "Wrong disassembly interrupted status.");
+            Check(bulk.Continue() && bulk.TotalNumberDone == 2 && bulk.CanComplete()
+                && tinkering.Progress == Text("已拆解 2 件，共 2 件……", "Disassembled 2 items of 2...")
+                && tinkering.Energy == 2 && repair.DestroyCalls == 2,
+                "The original second progress of batch disassembly changed: " + tinkering.Progress);
+            bulk.Complete();
+            Check(tinkering.Progress == (chinese ? "拆解完成。" : "Finished disassembling."), "Wrong disassembly complete status.");
+            bulk.End();
+            Check(lastPopup != null && lastPopup.Contains(name) && lastPopup.Contains(glyphs) && locker.GetBitCount('R') == 2
+                && (chinese ? lastPopup.Contains("东边") && lastPopup.Contains("工匠元件") && lastPopup.EndsWith(StatusMark)
+                    : lastPopup.Contains("east") && lastPopup.Contains("tinkering bits") && !lastPopup.Contains(StatusMark)),
+                "Wrong native batch disassembly report, direction or color: " + lastPopup);
+
+            const string learn = "Disassembly learned message";
+            string build = Strings._T("Disassembly learn to build ('You may now' fragment)", "build =object.pluralize:direct=")
+                .SetSubject(player).SetObject(item).ToString();
+            var mods = chinese ? new[] { "{{G|加固}}", "{{C|防水}}" } : new[] { "{{G|reinforced}}", "{{C|waterproof}}" };
+            string mod = Strings._T("Disassembly learn to mod ('You may now' fragment)", "mod items with the =mods.andList= =mods.pluralize:mod=")
+                .SetSubject(player).SetObject(item).SetArgument("mods", mods.ToList()).ToString();
+            Check(chinese ? build == "制造" + name && mod.Contains("用") && mod.Contains("改装物品") && mods.All(mod.Contains)
+                : build.StartsWith("build ") && build.Contains("circuit board") && mod.EndsWith(" mods") && mods.All(mod.Contains),
+                $"Wrong original reverse-engineering fragments: {build} / {mod}");
+            string Learn(string key, params string[] fragments)
+                => Strings._T(learn, key).SetSubject(player).SetObject(item).SetArgument("fragments", fragments.ToList()).Color("G").ToString();
+            string ordinary = Learn("Eureka! You may now =fragments.andList=.", build, mod);
+            string preserved = Learn("Eureka! You may now =fragments.andList=... and were able to work out how without needing to destroy =object.the.name=!", mod);
+            string singular = Learn("Eureka! You may now =fragments.andList=... and were able to work out how without needing to destroy =object.isplural:these:this one=!", build);
+            var pronouns = item.PronounSetName;
+            var originalGender = item.GenderName;
+            try
+            {
+                item.GenderName = "plural";
+                item.PronounSetName = "";
+                Gender.Genders["plural"] = new Gender("plural") { Plural = true };
+                item.ResetNameCache();
+                string plural = Learn("Eureka! You may now =fragments.andList=... and were able to work out how without needing to destroy =object.isplural:these:this one=!", build);
+                Check(plural.Contains(chinese ? "这些物品" : "these"), "Reverse engineering lost its plural target: " + plural);
+            }
+            finally
+            {
+                item.GenderName = originalGender;
+                item.PronounSetName = pronouns;
+                item.ResetNameCache();
+                Gender.Genders.Remove("plural");
+            }
+            Check(ordinary.StartsWith(chinese ? "{{G|有了！" : "{{G|Eureka!")
+                && preserved.Contains(chinese ? "没毁掉" : "without needing to destroy")
+                && singular.Contains(chinese ? "这件物品" : "this one")
+                && new[] { ordinary, preserved, singular }.All(line => !line.Contains(StatusMark)),
+                $"Wrong reverse-engineering reports: {ordinary} / {preserved} / {singular}");
+            foreach (bool auto in new[] { false, true })
+            foreach (string learned in new[] { "", ordinary, preserved + "\n\n" + singular })
+            foreach (bool reward in new[] { false, true })
+            {
+                Start();
+                var result = new Disassembly(item, Auto: auto) { TotalNumberDone = 1, NumberDone = 1,
+                    DisassemblingWhat = name, BitsDone = reward ? "RR" : "", WasTemporary = false,
+                    DoBitMessage = reward, LearnedMessage = learned };
+                int count = locker.GetBitCount('R');
+                result.End();
+                string basis = chinese ? "你拆解了" + name + "。" : "You disassemble " + name + ".";
+                string bitsGift = reward ? (chinese ? "你获得了工匠元件 <" + glyphs + ">。" : " You receive tinkering bits <" + glyphs + ">.") : "";
+                string gap = learned.Contains('\n') ? "\n\n" : chinese ? "" : " ";
+                if (learned.Length != 0)
+                {
+                    basis += gap + learned;
+                    if (reward && gap == "\n\n")
+                        basis += "\n\n" + bitsGift.TrimStart();
+                    else
+                        basis += bitsGift;
+                }
+                else
+                    basis += bitsGift;
+                string report = chinese ? basis + StatusMark : basis;
+                bool showPopup = !auto || learned.Length > 0;
+                Check((showPopup ? lastPopup : stepOutput.Single().Message) == report
+                    && locker.GetBitCount('R') == count + (reward ? 2 : 0), "Wrong composed disassembly report: " + (lastPopup ?? stepOutput.FirstOrDefault().Message));
+            }
+            Start();
+            new Disassembly(item) { TotalNumberDone = 1, NumberDone = 1, DisassemblingWhat = name, WasTemporary = true }.End();
+            Check(lastPopup == Text($"你拆解了{name}。零件化为尘埃。", $"You disassemble {name}. The parts crumble into dust."),
+                "Wrong temporary disassembly report: " + lastPopup);
+        }
+        finally
+        {
+            TinkerItem.BitCostMap.Remove(item.Blueprint);
+        }
+
+        Start();
+        var reconstructed = create(chinese ? "{{Y|皮甲}}" : "{{Y|leather armor}}", false);
+        reconstructed.SetIntProperty("ProperNoun", 1);
+        reconstructed.AddPart(new TinkerItem { ParentObject = reconstructed }, DoRegistration: false);
+        reconstructed.AddPart(new Armor { ParentObject = reconstructed, AV = 1 }, DoRegistration: false);
+        reconstructed.AddPart(new ModReinforced { ParentObject = reconstructed }, DoRegistration: false);
+        player.AddPart(new Tinkering_ReverseEngineer { ParentObject = player }, DoRegistration: false);
+        player.AddPart(new TinkerLearningFixture { ParentObject = player }, DoRegistration: false);
+        var recipe = new TinkerData { Type = "Mod", Blueprint = "[mod]ModReinforced", DisplayName = "{{G|reinforced}}" };
+        var originalRecipes = TinkerData._TinkerRecipes;
+        var originalKnown = TinkerData.KnownRecipes;
+        try
+        {
+            TinkerData._TinkerRecipes = new List<TinkerData> { recipe };
+            TinkerData.KnownRecipes = new List<TinkerData>();
+            TinkerItem.BitCostMap[reconstructed.Blueprint] = "R";
+            var learning = new Disassembly(reconstructed);
+            Check(learning.Continue() && TinkerData.KnownRecipes.SequenceEqual(new[] { recipe })
+                && learning.LearnedMessage.Contains(chinese ? "{{G|加固}}" : "{{G|reinforced}}")
+                && recipe.DisplayName == "{{G|reinforced}}" && tinkering.Energy == 1 && repair.DestroyCalls == 1,
+                "Native reverse engineering lost its localized schematic, recipe identity or output order: " + learning.LearnedMessage);
+            learning.End();
+            Check(lastPopup.Contains(chinese ? "{{G|加固}}" : "{{G|reinforced}}")
+                && lastPopup.EndsWith(chinese ? StatusMark : "."), "Wrong reverse-engineering result: " + lastPopup);
+        }
+        finally
+        {
+            TinkerItem.BitCostMap.Remove(reconstructed.Blueprint);
+            TinkerData._TinkerRecipes = originalRecipes;
+            TinkerData.KnownRecipes = originalKnown;
+        }
+
+        locker.BitStorage.Clear();
+        var recharge = new Tinkering_Tinker1 { ParentObject = player };
+        player.AddPart(recharge, DoRegistration: false);
+        string cellName = chinese ? "{{C|化学电池}}" : "{{C|chemical cell}}";
+        var battery = create(cellName, false);
+        var energy = new EnergyCell { ParentObject = battery, RechargeBit = 'R', RechargeValue = 100, MaxCharge = 300, Charge = 0 };
+        battery.AddPart(energy, DoRegistration: false);
+        string glyph = "{{|" + BitType.GetString("R") + "}}";
+        Start();
+        Check(!recharge.Recharge(item) && lastPopup == Text("这件物品既不是能量电池，也没有可充能的电容器。",
+            "That isn't an energy cell and does not have a rechargeable capacitor."), "Wrong stock non-cell recharge output: " + lastPopup);
+        Start();
+        energy.IsRechargeable = false;
+        Check(!recharge.Recharge(battery) && lastPopup == Text("无法以这种方式为" + cellName + "充能。",
+            battery.T() + " can't be recharged that way."), "Wrong stock incompatible cell recharge output: " + lastPopup);
+        Start();
+        energy.IsRechargeable = true;
+        Check(!recharge.Recharge(battery) && lastPopup == Text($"你没有充能所需的 {glyph} 工匠元件。",
+            $"You don't have any {glyph} bits, which are required for recharging."), "Wrong stock no-bits recharge output: " + lastPopup);
+
+        locker.AddBits("RRRR");
+        foreach (var (initial, spent) in new (int, int?)[] { (0, null), (0, 1), (200, 1) })
+        {
+            Start(bits: spent);
+            energy.Charge = initial;
+            int need = (300 - initial) / 100;
+            int before = locker.GetBitCount('R');
+            var from = new InventoryActionEvent();
+            bool charged = recharge.Recharge(battery, from);
+            string prompt = Text($"为{cellName}充满电需要 {{{{C|{need}}}}} 个 {glyph} 工匠元件。你有 {{{{C|{before}}}}} 个，要用几个？",
+                $"It would take {{{{C|{need}}}}} {glyph} {(need == 1 ? "bit" : "bits")} to fully recharge {battery.t(Single: true)}. You have {{{{C|{before}}}}}. How many do you want to use?");
+            Check(repair.Prompt == prompt && tinkering.Offered == Math.Min(need, before),
+                "Wrong stock recharge prompt or limits: " + repair.Prompt);
+            Check(charged == spent.HasValue && from.InterfaceExitRequested() == spent.HasValue
+                && tinkering.Energy == (spent.HasValue ? 1 : 0) && locker.GetBitCount('R') == before - spent.GetValueOrDefault()
+                && energy.Charge == initial + 100 * spent.GetValueOrDefault(), "Charge, materials or turn changed.");
+            if (spent.HasValue)
+            {
+                bool partial = spent.Value < need;
+                Check(lastPopup == Text($"你已为{cellName}{(partial ? "充了一部分电。" : "充满电。")}",
+                    $"You have {(partial ? "partially " : "")}recharged {battery.t(Single: true)}."), "Wrong stock recharge result: " + lastPopup);
+            }
+            else
+                Check(lastPopup == null, "Canceling recharge showed a success notice.");
+        }
+
+        Start();
+        recharge.FireEvent(Event.New("CommandRechargeObject"));
+        Check(lastPopup == Text("你没有需要充能的物品。", "You have no items that require charging."), "Wrong empty recharge selection: " + lastPopup);
+        Start();
+        player.Inventory = new Inventory { ParentObject = player };
+        player.AddPart(player.Inventory, DoRegistration: false);
+        player.Inventory.Objects.Add(battery);
+        battery.Physics.InInventory = player;
+        energy.Charge = 0;
+        recharge.FireEvent(Event.New("CommandRechargeObject"));
+        Check(tinkering.PickerTitle == Text("选择要充能的物品。", "Select an item to charge.")
+            && tinkering.Menu.SequenceEqual(new[] { battery }) && repair.Prompt == null,
+            "Wrong selection title, entries or canceled follow-up: " + (tinkering.PickerTitle ?? lastPopup));
+        Start();
+        player.Abilities = new ActivatedAbilities { _ParentObject = player };
+        player.SetIntProperty("HasAccessAbilities", 3);
+        player.SetIntProperty("ReceivedTinker1Recipe", 1);
+        Check(recharge.AddSkill(player), "Recharge skill could not be added.");
+        var ability = player.GetActivatedAbility(recharge.ActivatedAbilityID);
+        Check(ability != null && ability.DisplayName == (chinese ? "充能" : "Recharge") && ability.Command == "CommandRechargeObject"
+            && ability.Class == "Skills", "The original recharge ability identity or title did not match: " + ability?.DisplayName);
+        var rechargeMenu = new GetInventoryActionsEvent { Actor = player, Object = battery };
+        energy.HandleEvent(rechargeMenu);
+        var slottedMenu = new GetSlottedInventoryActionsEvent { Actor = player, Object = battery };
+        energy.HandleEvent(slottedMenu);
+        foreach (var action in new[] { rechargeMenu.Actions?["RechargeEnergyCell"], slottedMenu.Actions?["RechargeEnergyCell"] })
+            Check(action != null && action.Display == (chinese ? "充能" : "recharge") && action.Key == 'R',
+                "Existing recharge inventory menu was not used.");
+        Check(slottedMenu.Actions["RechargeEnergyCell"].FireOn == battery, "Slotted recharge lost its target.");
+        recharge.RemoveSkill(player);
+        Console.WriteLine($"Tinkering displays: {(chinese ? "zh" : "en")} {samples} native scenarios and menu XML.");
+    }
+}

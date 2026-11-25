@@ -221,6 +221,7 @@ def main():
                              (MOD / "LiquidNoticePatch.cs").read_bytes(),
                              (MOD / "RewardAndSpeechPatch.cs").read_bytes(),
                              (MOD / "RepairDisplayPatch.cs").read_bytes(),
+                             (MOD / "DisassemblyEntryPatch.cs").read_bytes(),
                              (MOD / "PsycheRewardPatch.cs").read_bytes(),
                              (MOD / "VillageCodaDisplayPatch.cs").read_bytes(),
                              (MOD / "EndGameDisplayPatch.cs").read_bytes(),
@@ -243,7 +244,7 @@ def main():
         coverage += "、固定与数值提示、射击中断及命中、地点及日志"
     if native_payload:
         coverage += "、变异说明及选择、角色创建、能力与状态"
-    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.59.0",
+    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.60.0",
                     Title="卡德洞窟简体中文 Harmony 预览",
                     Description=f"2.0.212.32 本地测试。汉化{coverage}，需要启用脚本模组及提供 zh 的语言包。")
     package("QudZhHarmonyPreview", {

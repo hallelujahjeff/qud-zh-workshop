@@ -35,7 +35,7 @@ from reward_and_speech_catalog import PSYCHE, RECEIVE_ITEM, REWARD, WRAPPER
 from village_coda_catalog import ENDING, DISCOVERY
 from end_game_catalog import CONFIRM, CULT, SAVE_RESULT
 from creature_notice_catalog import RUNTIME_FIELDS, TEMPERATURES
-from remaining_notice_catalog import BAETYL_FRAMES, CONSUMED, RITUAL, TINKERING
+from remaining_notice_catalog import BAETYL_FRAMES, CONSUMED, DISASSEMBLY, DISASSEMBLY_ENTRY, RECHARGE, RITUAL, TINKERING
 from damage_death_catalog import RUNTIME as DAMAGE_DEATH
 from special_death_catalog import ROCKS, SCOPE as SPECIAL_DEATH
 from native_template_catalog import DESCRIPTION_SCOPE
@@ -228,6 +228,9 @@ def verify(game, merged, review, audit, out):
                                                 *SAVE_RESULT, CONSUMED, SPECIAL_DEATH, PSYCHE, DESCRIPTION_SCOPE,
                                                 MELEE_HIT, MELEE_INTERRUPT, MELEE_OUTCOME, MELEE_GUARD, STATUS_FEEDBACK,
                                                 CRACKED_NOTICE, CRIPPLE_NOTICE, ENGULFMENT, TINKERING} | RUNTIME_FIELDS | TEMPERATURES.keys() | RITUAL | DAMAGE_DEATH
+    # The tinkering probe runs the original action methods, including the output assembled from nested fragments.
+    runtime_only.update(RECHARGE | {DISASSEMBLY_ENTRY} | {context for context, _ in fields
+                                    if context == DISASSEMBLY or context.startswith(DISASSEMBLY + " ")})
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
                 and case["context"] not in runtime_only]
     for index, case in enumerate(fixtures):

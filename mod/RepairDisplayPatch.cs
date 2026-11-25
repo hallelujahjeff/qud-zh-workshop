@@ -56,7 +56,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static string Read(string key) => QuestText.IsChinese
             && Strings.TryGetString(Scope, key, out string value) && !string.IsNullOrEmpty(value) ? value : null;
 
-        private static string Name(string value) => NarrativeDisplayPatch.OwnedReference(
+        internal static string Name(string value) => NarrativeDisplayPatch.OwnedReference(
             NarrativeDisplayPatch.Reference(NativeParameterReplacers.StripRoundMarks(value)));
 
         private static string Literal(string source, string key) => Read(key) ?? source;

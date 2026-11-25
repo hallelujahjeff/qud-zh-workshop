@@ -65,6 +65,7 @@ internal static partial class QuestPreviewProbe
             ["Check"] = new TextConstants.GlyphData { Name = "Check", Glyph = "+" },
             ["DV"] = new TextConstants.GlyphData { Name = "DV", Glyph = "d" },
             ["AV"] = new TextConstants.GlyphData { Name = "AV", Glyph = "a" },
+            ["Credits"] = new TextConstants.GlyphData { Name = "Credits", Glyph = "¢", Color = "C" },
         });
     }
 
@@ -208,7 +209,7 @@ internal static partial class QuestPreviewProbe
         private static bool Prefix(ReplaceBuilder __instance, char Color, bool FromDialog, bool UsePopup, bool AlwaysVisible,
             ref string __result)
         {
-            if (melee?.ChargeDust != null)
+            if (melee?.ChargeDust != null || tinkeringUsesNativeEmit)
                 return true;
             lastThreat = __result = __instance.ToString();
             lastThreatOptions = (Color, FromDialog, UsePopup, AlwaysVisible);

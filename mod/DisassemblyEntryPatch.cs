@@ -1,0 +1,132 @@
+namespace HallelujahJeff.QudZhWorkshopProbe
+{
+    using System.Collections.Generic;
+    using System.Linq;
+    using System.Reflection;
+    using System.Reflection.Emit;
+    using HarmonyLib;
+    using XRL.Language;
+    using XRL.UI;
+    using XRL.World;
+    using XRL.World.Parts;
+    using XRL.World.Text;
+    using XRL.World.Tinkering;
+
+    [HarmonyPatch(typeof(TinkerItem), nameof(TinkerItem.HandleEvent), new[] { typeof(InventoryActionEvent) })]
+    internal static class DisassemblyEntryPatch
+    {
+        private const string Scope = "QudL10n.ItemEquipment.Disassembly";
+        private const string Hostiles = "You cannot use disassemble all with hostiles nearby.";
+
+        private static readonly (int Literal, int Producer, int Sink, string English, string Key, string Consumer, int Arguments)[] Prompts = {
+            (0x0093, 0x00E5, 0x00EA, "You need be near ", "OutOfReach", "ShowFailure", 5),
+            (0x0117, 0x0117, 0x011F, Hostiles, Hostiles, nameof(Popup.ShowFail), 0),
+            (0x0133, 0x0168, 0x0170, "You cannot seem to affect ", "Stasis", nameof(Popup.ShowFail), 3),
+            (0x01DD, 0x0203, 0x020F, " not owned by you. Are you sure you want to disassemble ", "OwnedByAnother", nameof(Popup.ShowYesNoCancel), 6),
+            (0x027A, 0x02EE, 0x02FA, "Are you sure you want to disassemble ", "Confirm", nameof(Popup.ShowYesNoCancel), 3),
+            (0x039B, 0x03F2, 0x03FE, " not owned by you. Are you sure you want to disassemble ", "ContainerOwnedByAnother", nameof(Popup.ShowYesNoCancel), 6),
+        };
+
+        private static string Translate(string original, string key, TinkerItem part, bool stack, GameObject container)
+        {
+            if (!QuestText.IsChinese)
+                return original;
+            if (stack)
+                key = key switch {
+                    "OwnedByAnother" => "StackOwnedByAnother",
+                    "Confirm" => "StackConfirm",
+                    "ContainerOwnedByAnother" => "StackInContainerOwnedByAnother",
+                    _ => key,
+                };
+            if (!Strings.TryGetString(Scope, key, out string frame) || string.IsNullOrEmpty(frame))
+                return original;
+            if (key == Hostiles)
+                return frame;
+            GameObject item = part.ParentObject;
+            var replacement = frame.StartReplace().SetArgument("item", RepairDisplayPatch.Name(
+                item.GetDisplayName(Single: true, Reference: true)), Silent: true);
+            if (container != null)
+                replacement.SetArgument("container", RepairDisplayPatch.Name(
+                    container.GetDisplayName(Single: true, Reference: true)), Silent: true);
+            if (stack)
+                replacement.SetArgument("count", item.Count, Silent: true);
+            return replacement.ToString();
+        }
+
+        [HarmonyPriority(Priority.First)]
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            if (original.MetadataToken != 0x0600BD4B || original.GetMethodBody()?.LocalVariables is not { Count: > 2 } locals
+                || locals[2].LocalType != typeof(bool))
+                return code;
+            int[] offsets = FixedNoticePatch.StockOffsets(code);
+            var concatArray = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            var concatThree = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            int container = System.Array.IndexOf(offsets, 0x03E2);
+            if (container < 0 || code[container].opcode != OpCodes.Ldloc_S)
+                return code;
+            var positions = new List<(int Insert, string Key)>();
+            foreach (var prompt in Prompts)
+            {
+                int literal = System.Array.IndexOf(offsets, prompt.Literal);
+                int producer = System.Array.IndexOf(offsets, prompt.Producer);
+                int sink = System.Array.IndexOf(offsets, prompt.Sink);
+                var consumer = prompt.Consumer == "ShowFailure" ? AccessTools.Method(typeof(global::Extensions), prompt.Consumer)
+                    : AccessTools.Method(typeof(Popup), prompt.Consumer);
+                if (literal < 0 || literal > producer || producer >= sink || !code[literal].LoadsConstant(prompt.English)
+                    || !code[sink].Calls(consumer) || !PlaceNameGenerationPatch.Unlabelled(code[producer + 1]))
+                    return code;
+                if (prompt.Arguments != 0 && !code[producer].Calls(prompt.Arguments == 3 ? concatThree : concatArray))
+                    return code;
+                positions.Add((producer + 1, prompt.Key));
+            }
+            foreach (var (index, key) in positions.OrderByDescending(position => position.Insert))
+                code.InsertRange(index, new[] {
+                    new CodeInstruction(OpCodes.Ldstr, key),
+                    new CodeInstruction(OpCodes.Ldarg_0),
+                    new CodeInstruction(OpCodes.Ldloc_2),
+                    key == "ContainerOwnedByAnother" ? new CodeInstruction(OpCodes.Ldloc_S, code[container].operand)
+                        : new CodeInstruction(OpCodes.Ldnull),
+                    CodeInstruction.Call(typeof(DisassemblyEntryPatch), nameof(Translate)),
+                });
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(Disassembly), nameof(Disassembly.Continue))]
+    internal static class TinkeringSchematicDisplayPatch
+    {
+        private static string SchematicName(TinkerData recipe)
+        {
+            string name = recipe.DisplayName;
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(name) || string.IsNullOrEmpty(recipe.Blueprint)
+                || recipe.Type is not ("Build" or "Mod"))
+                return name;
+            string context = "QudL10n.ItemEquipment.Crafting.Schematic." + recipe.Type + "." + recipe.Blueprint;
+            if (Strings.TryGetString(context, name, out string text) && !string.IsNullOrEmpty(text))
+                return NativeParameterReplacers.StripRoundMarks(text);
+            string plain = ConsoleLib.Console.ColorUtility.StripFormatting(name);
+            return !string.IsNullOrEmpty(plain) && plain != name && name.Contains(plain)
+                && Strings.TryGetString(context, plain, out text) && !string.IsNullOrEmpty(text)
+                    ? name.Replace(plain, NativeParameterReplacers.StripRoundMarks(text))
+                    : name;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var field = AccessTools.Field(typeof(TinkerData), nameof(TinkerData.DisplayName));
+            var add = AccessTools.Method(typeof(List<string>), nameof(List<string>.Add));
+            var matches = Enumerable.Range(0, code.Count - 1)
+                .Where(index => code[index].LoadsField(field) && code[index + 1].Calls(add))
+                .ToArray();
+            if (matches.Length == 1)
+            {
+                code[matches[0]].opcode = OpCodes.Call;
+                code[matches[0]].operand = AccessTools.Method(typeof(TinkeringSchematicDisplayPatch), nameof(SchematicName));
+            }
+            return code;
+        }
+    }
+}

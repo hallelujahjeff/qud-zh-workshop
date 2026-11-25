@@ -62,7 +62,9 @@ internal static partial class QuestPreviewProbe
 
     private static void RepairEnergy(int Amount, string Type)
     {
-        Check(Amount == 1000 && Type == "Skill Tinkering Repair", "Stock repair energy changed.");
+        if (Type != "Skill Tinkering Repair")
+            return;
+        Check(Amount == 1000, "Stock repair energy changed.");
         repair.EnergyCalls++;
     }
 
@@ -169,6 +171,7 @@ internal static partial class QuestPreviewProbe
             game.ActionManager = new ActionManager();
             game.StringGameState = new Dictionary<string, string>();
             game.IntGameState = new Dictionary<string, int>();
+            game.BooleanGameState = new Dictionary<string, bool>();
             core.Game = game;
             Stat.Rnd = new Random(123);
             Stat.Rand = new Random(456);
@@ -324,9 +327,12 @@ internal static partial class QuestPreviewProbe
             Check(!item.IsBroken() && lastPopup == null && stepOutput.Count == 0, "NPC repair changed player output or repair effects.");
 
             Console.WriteLine($"Repair displays: {(chinese ? "zh" : "en")} {samples} native branches, original choices, qualifying conditions, effects and color.");
+            tinkeringUsesNativeEmit = true;
+            VerifyTinkeringDisplays(chinese, harmony, player, locker, Object);
         }
         finally
         {
+            tinkeringUsesNativeEmit = false;
             harmony.UnpatchAll(harmony.Id);
             core.Game = previous;
             Stat.Rnd = previousRandom;
