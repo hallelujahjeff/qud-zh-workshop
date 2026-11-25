@@ -28,3 +28,13 @@
 06008DEE,XRL.World.Effects.Stuck.HandleEvent(CanChangeMovementModeEvent),0.73.0,Harmony 直接挂钩,原移动模式变化的失败判定与提示开关通过双语实跑
 06008DF0,XRL.World.Effects.Stuck.HandleEvent(GetDisplayNameEvent),0.73.0,Harmony 直接挂钩,原版命名事件保留颜色及引用名称规则，状态来源仍读原存储名
 06008DFF,XRL.World.Effects.Stuck.FireEvent,0.73.0,Harmony 直接挂钩,逃脱失败的右侧日志和禁止改姿势的提示通过双语实跑
+0600510A,XRL.World.GetCompanionStatusEvent.GetFor,0.74.0,Harmony 直接挂钩,原版单项和多项出口经过同一翻译表，原优先级和同优先级顺序经双语实跑验证
+06005109,XRL.World.GetCompanionStatusEvent.AddStatus,0.74.0,共用显示出口,原字典保留状态键及覆盖规则，原版排序完成后显示中文
+0600904E,XRL.World.Parts.Brain.HandleEvent(GetCompanionStatusEvent),0.74.0,共用显示出口,实跑三种距离、同伴等待及无领队分支
+06008324,XRL.World.Effects.Bleeding.HandleEvent(GetCompanionStatusEvent),0.74.0,共用显示出口,保留原优先级 20 并在共用列表显示流血
+060083B8,XRL.World.Effects.CardiacArrest.HandleEvent(GetCompanionStatusEvent),0.74.0,共用显示出口,保留原优先级 30 以及和中毒的原顺序
+060088BA,XRL.World.Effects.Engulfed.HandleEvent(GetCompanionStatusEvent),0.74.0,共用显示出口,保留原优先级 100 并在共用列表显示被吞没
+06008B72,XRL.World.Effects.Paralyzed.HandleEvent(GetCompanionStatusEvent),0.74.0,共用显示出口,保留原优先级 90 并在共用列表显示麻痹
+06008BC8,XRL.World.Effects.Poisoned.HandleEvent(GetCompanionStatusEvent),0.74.0,共用显示出口,保留原优先级 30 以及和心脏骤停的原顺序
+06008DC3,XRL.World.Effects.Stasis.HandleEvent(GetCompanionStatusEvent),0.74.0,共用显示出口,保留原优先级 200 并在共用列表显示处于停滞中
+06008DEF,XRL.World.Effects.Stuck.HandleEvent(GetCompanionStatusEvent),0.74.0,共用显示出口,保留原优先级 60 并在共用列表显示受困

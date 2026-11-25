@@ -28,6 +28,7 @@ from status_notice_catalog import (
     CRACKED_NOTICE, CRIPPLE_NOTICE, EFFECT_PANEL_SCOPE, ENGULFMENT, MELEE_GUARD, MELEE_HIT, MELEE_INTERRUPT, MELEE_OUTCOME, STATUS_FEEDBACK,
     REALITY_CONTEST, TRAP_CAUSE, TWO_HEADED,
     STUCK_DETAILS, STUCK_FALLBACK, STUCK_MOVE, STUCK_NAMED, STUCK_PARTICLE, STUCK_STATE,
+    COMPANION,
 )
 from cookbook_catalog import CLUES as TITLE_CLUES, FOCAL, INCANTATION_MODIFIER, READING as MARKOV_READING, SCOPE as TITLE_SCOPE, SPEECH
 from journal_note_catalog import CHAVVAH, REVEAL as OBSERVATION_REVEAL, SHARE as MAP_SHARE
@@ -246,6 +247,7 @@ def verify(game, merged, review, audit, out, payload):
     # The dialogue probe runs the stock renderer and compares random draws and voice insertions.
     runtime_only.update(SPEECH)
     runtime_only.add(INCANTATION_MODIFIER)
+    runtime_only.add(COMPANION)
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
                 and case["context"] not in runtime_only]
     for index, case in enumerate(fixtures):

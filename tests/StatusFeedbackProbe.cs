@@ -153,6 +153,113 @@ internal static partial class QuestPreviewProbe
         }
     }
 
+    private sealed class CompanionLabels : IPart
+    {
+        internal (string Label, int Priority)[] Entries;
+
+        public override bool WantEvent(int ID, int cascade)
+            => ID == PooledEvent<GetCompanionStatusEvent>.ID || base.WantEvent(ID, cascade);
+
+        public override bool HandleEvent(GetCompanionStatusEvent E)
+        {
+            foreach (var (label, priority) in Entries)
+                E.AddStatus(label, priority);
+            return base.HandleEvent(E);
+        }
+    }
+
+    private static void VerifyCompanionStatuses(bool chinese, GameObject follower, GameObject leader)
+    {
+        var original = AccessTools.Method(typeof(GetCompanionStatusEvent), nameof(GetCompanionStatusEvent.GetFor));
+        var adapter = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.CompanionStatusDisplayPatch");
+        var instructions = PatchProcessor.GetCurrentInstructions(original);
+        Check(new[] { "Single", "Multiple" }.All(name => instructions.Count(op => op.Calls(AccessTools.Method(adapter, name))) == 1),
+            "The stock single and sorted list outputs did not each bind once.");
+        Check(XRL.Language.Strings._S("Core Companions Which", "Interact with which companion?")
+            == (chinese ? "要与哪位同伴互动？" : "Interact with which companion?"), "The existing companion chooser lookup was not used.");
+
+        Dictionary<string, int> Raw(GameObject forLeader)
+        {
+            var evt = new GetCompanionStatusEvent { Object = follower, ForLeader = forLeader };
+            follower.HandleEvent(evt);
+            return evt.Status;
+        }
+        string CheckStatus(GameObject forLeader, string expected)
+        {
+            var raw = Raw(forLeader);
+            var sorted = raw.Keys.OrderBy(key => raw[key]).ThenBy(key => key).ToArray();
+            string english = sorted.Length switch {
+                0 => null, 1 => sorted[0], _ => Translator.MakeCommaList(sorted),
+            };
+            string shown = GetCompanionStatusEvent.GetFor(follower, forLeader);
+            Check(shown == (chinese ? expected : english) && raw.SequenceEqual(Raw(forLeader)),
+                "The companion status order, text or original keys changed: " + shown + " / " + expected);
+            return shown;
+        }
+
+        CheckStatus(null, null);
+        Check(GetCompanionStatusEvent.GetFor(null, leader) == null, "An invalid companion reached the display adapter.");
+        CheckStatus(leader, "相距 1 格" + StatusMark);
+        Cell previous = follower.Physics._CurrentCell;
+        follower.Physics._CurrentCell = leader.CurrentCell;
+        CheckStatus(leader, "相距 0 格" + StatusMark);
+        follower.Physics._CurrentCell = leader.CurrentCell.ParentZone.GetCell(8, 4);
+        CheckStatus(leader, "相距 4 格" + StatusMark);
+        follower.Physics._CurrentCell = previous;
+        follower.Brain.Staying = true;
+        CheckStatus(null, "留在原地" + StatusMark);
+        CheckStatus(leader, "相距 1 格、留在原地" + StatusMark);
+
+        foreach (var (effect, label, priority) in new (Effect, string, int)[] {
+            (new Bleeding(), "bleeding", 20), (new CardiacArrest(), "in cardiac arrest", 30),
+            (new Poisoned(), "poisoned", 30), (new Stuck(), "stuck", 60),
+            (new Paralyzed(), "paralyzed", 90), (new Engulfed(), "engulfed", 100), (new Stasis(), "in stasis", 200),
+        })
+        {
+            effect.Object = follower;
+            follower.Effects.Add(effect);
+            Check(Raw(leader).TryGetValue(label, out int value) && value == priority,
+                "An audited status producer did not retain its original key and priority: " + label);
+        }
+        string shown = CheckStatus(leader, "相距 1 格、留在原地、流血、心脏骤停、中毒、受困、麻痹、被吞没、处于停滞中" + StatusMark);
+        Check(!chinese || shown.IndexOf(StatusMark, StringComparison.Ordinal) == shown.Length - StatusMark.Length,
+            "Nested status lists acquired multiple batch marks.");
+        follower.Effects.Clear();
+        follower.Brain.Staying = false;
+        foreach (var (effect, label) in new (Effect, string)[] {
+            (new Asleep(), "熟睡"), (new AshPoison(), "被灰呛住"), (new Burning(), "着火"),
+            (new Confused(), "困惑"), (new Immobilized(), "无法移动"),
+        })
+        {
+            effect.Object = follower;
+            follower.Effects.Add(effect);
+            CheckStatus(null, label + StatusMark);
+            follower.Effects.Clear();
+        }
+        var stomach = follower.GetPart<Stomach>();
+        int water = stomach.Water;
+        stomach.Water = 0;
+        CheckStatus(null, "脱水" + StatusMark);
+        var amphibious = new Amphibious { ParentObject = follower };
+        follower.AddPart(amphibious, DoRegistration: false);
+        CheckStatus(null, "严重脱水" + StatusMark);
+        follower.RemovePart(amphibious);
+        stomach.Water = water;
+
+        var custom = new CompanionLabels { ParentObject = follower };
+        follower.AddPart(custom, DoRegistration: false);
+        custom.Entries = new[] { ("{{Y|guarding}}", 15), ("stuck", 20), ("bleeding", 10), ("stuck", 5) };
+        CheckStatus(null, "受困、流血、{{Y|guarding}}" + StatusMark);
+        custom.Entries = new[] { ("asleep", 10), ("熟睡", 10) };
+        CheckStatus(null, "熟睡、熟睡" + StatusMark);
+        custom.Entries = new[] { ("{{Y|guarding}}", 5) };
+        CheckStatus(null, "{{Y|guarding}}");
+        follower.RemovePart(custom);
+        CheckStatus(null, null);
+        System.Console.WriteLine("Companion statuses: " + (chinese ? "zh" : "en")
+            + " stock distance, fifteen labels, priority ties, duplicate keys, custom text and empty output.");
+    }
+
     private static bool FeedbackParticle(GameObject __instance, string Text, char Color, bool IgnoreVisibility,
         float juiceDuration, float floatLength)
     {
@@ -294,6 +401,7 @@ internal static partial class QuestPreviewProbe
             core.Game = game;
             PronounSet.DefaultPlayer = new PronounSet(_Subjective: "you", _Objective: "you", _PossessiveAdjective: "your");
             VerifyRealityContest(chinese, observer, Person(false, mobile: true, feet: true));
+            VerifyCompanionStatuses(chinese, Person(false, mobile: true, feet: true), observer);
             int samples = 0;
 
             GameObject Start(bool player = true, bool visible = true, bool mobile = true, bool feet = true)

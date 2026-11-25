@@ -7,6 +7,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Reflection.Emit;
     using System.Text.RegularExpressions;
     using HarmonyLib;
+    using XRL.Collections;
     using XRL.Language;
     using XRL.Messages;
     using XRL.UI;
@@ -312,6 +313,59 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 if (tag)
                     code.Insert(index, new CodeInstruction(OpCodes.Ldarg_0));
             }
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(GetCompanionStatusEvent), nameof(GetCompanionStatusEvent.GetFor))]
+    internal static class CompanionStatusDisplayPatch
+    {
+        private const string Scope = "QudL10n.Character.CompanionStatus";
+        private static readonly Regex Distance = new(@"\A([0-9]+) squares? away\z", RegexOptions.CultureInvariant);
+        private static readonly Func<string, StringMap<string>> ContextStrings =
+            AccessTools.MethodDelegate<Func<string, StringMap<string>>>(AccessTools.Method(typeof(StringsLoader), "ContextStrings"));
+
+        private static bool Read(string key, out string text)
+            => ContextStrings(Scope).TryGetValue(key, out text) && !string.IsNullOrEmpty(text);
+
+        private static string Single(string original)
+        {
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(original))
+                return original;
+            if (original is not ("Distance" or "List") && Read(original, out string text))
+                return text;
+            var range = Distance.Match(original);
+            return range.Success && Read("Distance", out string frame)
+                ? frame.StartReplace().SetArgument("distance", range.Groups[1].Value).ToString()
+                : original;
+        }
+
+        private static string Multiple(ReplaceBuilder builder)
+        {
+            if (!QuestText.IsChinese || !Read("List", out string frame)
+                || !((ReplaceBuilder.Core)builder).TryGetArgument("status", out object value) || value is not IReadOnlyList<string> sorted)
+                return builder.ToString();
+            var translated = sorted.Select(Single).ToArray();
+            if (translated.SequenceEqual(sorted))
+                return builder.ToString();
+            string items = string.Join("、", translated.Select(NativeParameterReplacers.StripRoundMarks));
+            return frame.StartReplace().SetArgument("items", items, Silent: true).ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var current = AccessTools.PropertyGetter(typeof(Dictionary<string, int>.KeyCollection.Enumerator), "Current");
+            var render = AccessTools.Method(typeof(object), nameof(ToString), Type.EmptyTypes);
+            int single = code.FindIndex(instruction => instruction.Calls(current));
+            int frame = code.FindIndex(instruction => instruction.LoadsConstant("GetCompanionStatusEvent - Join multiple status"));
+            int multiple = code.FindIndex(frame + 1, instruction => instruction.Calls(render));
+            if (single < 0 || frame <= single || multiple < 0 || single + 1 >= code.Count
+                || !PlaceNameGenerationPatch.Unlabelled(code[single + 1]) || !PlaceNameGenerationPatch.Unlabelled(code[multiple]))
+                return code;
+            code[multiple].opcode = OpCodes.Call;
+            code[multiple].operand = AccessTools.Method(typeof(CompanionStatusDisplayPatch), nameof(Multiple));
+            code.Insert(single + 1, CodeInstruction.Call(typeof(CompanionStatusDisplayPatch), nameof(Single)));
             return code;
         }
     }

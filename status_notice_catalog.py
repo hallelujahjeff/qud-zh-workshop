@@ -41,6 +41,16 @@ STUCK_NAMED = "=adjective= in =dependency.exactIndefiniteName="
 STUCK_MOVE = "QudL10n.RightPanelLog.Stuck"
 STUCK_FALLBACK = "QudL10n.LOC-014641"
 STUCK_PARTICLE = "QudL10n.LOC-002380"
+COMPANION = "QudL10n.Character.CompanionStatus"
+COMPANION_NATIVE_LABELS = {
+    "asleep": "Asleep Effect Companion Status",
+    "choking on ash": "AshPoison Effect Companion Status",
+    "on fire": "Burning Effect Companion Status",
+    "confused": "Confused Effect Companion Status",
+    "immobilized": "Immobilized Effect Status",
+    "desiccated": "Stomach Amphibious Minus Water",
+    "dehydrated": "Stomach Not Amphibious Minus Water",
+}
 MENTAL_ARMOR_STATE = "LOC-016792"
 ARMOR_PANEL_TEMPLATES = (
     ("ShatterArmor", "Description", "{{r|cleaved ({{C|-=penalty= AV}})}}"),
@@ -313,6 +323,19 @@ def add(catalog, merged, release, audit):
     write(STUCK_FALLBACK, raw, CLEAN.sub("", value(inputs[STUCK_FALLBACK, raw])) + MARK)
     for raw in ("*grabbed*", "*stuck*"):
         write(STUCK_PARTICLE, raw, CLEAN.sub("", value(inputs[STUCK_PARTICLE, raw])).replace("擒住", "抓住") + MARK)
+    for (context, raw), node in sorted(inputs.items()):
+        if context == COMPANION:
+            text = CLEAN.sub("", value(node)).replace("被吞覆", "被吞没")
+            write(context, raw, text + MARK)
+    for raw, context in COMPANION_NATIVE_LABELS.items():
+        text = CLEAN.sub("", value(inputs[context, raw]))
+        if raw == "dehydrated":
+            text = text.removesuffix("的")
+        write(COMPANION, raw, text + MARK)
+        # Producers using a native lookup may already have received this label from the language pack.
+        write(COMPANION, text, text + MARK)
+    write(COMPANION, "脱水的", "脱水" + MARK)
+    write(COMPANION, "干瘪的", "严重脱水" + MARK)
     blocked = CLEAN.sub("", value(inputs[ENGULFMENT, "Blocked"]))
     write(ENGULFMENT, "Blocked", blocked + MARK)
     for kind, context, raw in (
