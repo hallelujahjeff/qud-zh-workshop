@@ -10,6 +10,7 @@ from status_notice_catalog import MARK
 SCOPE = "QudL10n.RightPanelLog.DeathReason.Special"
 SPECIAL = "QudL10n.RightPanelLog.SpecialDeath"
 DAMAGE = "QudL10n.RightPanelLog.LegacyDamage"
+COLLISION = "QudL10n.RightPanelLog.Collision"
 REALITY_INTERDICT = "QudL10n.RightPanelLog.RealityInterdict"
 REALITY_INTERDICT_KEYS = {(REALITY_INTERDICT, region + variant) for region in ("Local", "Distant", "Dual")
                          for variant in ("", "WithPurpose")}
@@ -26,7 +27,8 @@ ROCKS = {(DAMAGE, "FallingRocks." + kind) for kind in ("Fragment", "Positive", "
 WAVEFORM = {(DAMAGE, "Waveform." + kind) for kind in ("Fragment", "Positive", "Zero")}
 DAMAGE_FRAMES = {(DAMAGE, source + "." + kind)
                  for source in ("Cryokinesis", "Pyrokinesis", "Flames", "FlamingWeapon", "FlamingExamine", "Steam",
-                                "AcidJet", "Gas", "Spacetime", "Discharge", "Defibrillator", "DefibMod")
+                                "AcidJet", "Gas", "Spacetime", "Discharge", "Defibrillator", "DefibMod",
+                                "Detail", "Explosion", "Neutron")
                  for kind in ("Fragment", "Positive", "Zero")}
 FIXED = {
     "You were destroyed": "Destroyed",
@@ -95,6 +97,12 @@ def add(catalog, merged):
         ET.SubElement(root, "string", Context=scope, ID=raw, Value=CLEAN.sub("", value(node)), QudL10nScoped="true")
     ET.SubElement(root, "string", Context="QudL10n.ItemEquipment.Defib", ID="{{love|defib}}",
                   Value="{{love|除颤型}}" + MARK, QudL10nScoped="true")
+    for key, detail in {
+        "Impact": "，因撞上=obstacle=所致。=penetrations=",
+        "Struck": "，因=mover=撞上=obstacle=所致。=penetrations=",
+    }.items():
+        ET.SubElement(root, "string", Context=COLLISION, ID=key,
+                      Value=detail, QudL10nScoped="true")
     for (scope, raw), source in sorted(scoped.items()):
         if (scope, raw) in existing:
             raise ValueError(f"Duplicate special death translation: {raw}")

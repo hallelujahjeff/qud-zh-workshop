@@ -334,6 +334,8 @@ internal static partial class QuestPreviewProbe
             VerifyDefibrillatorNotices(chinese, actor, Fixture(chinese ? "{{Y|除颤器}}〔本轮〕" : "{{Y|defibrillator}}", 4),
                 Fixture(chinese ? "{{W|护甲}}〔本轮〕" : "{{W|armor}}", 4),
                 Fixture(chinese ? "{{C|旅伴}}〔本轮〕" : "{{C|companion}}", 5));
+            VerifyImpactDamage(chinese, actor, Fixture(chinese ? "{{W|岩块}}〔本轮〕" : "{{W|boulder}}", 5),
+                Fixture(chinese ? "{{C|爆炸物}}〔本轮〕" : "{{C|charge}}", 6), hazard);
             VerifyThrowNotices(chinese, actor, hazard, Fixture(chinese ? "{{W|飞刀}}〔本轮〕" : "{{W|knife}}", 4));
             VerifyTrapBranches(chinese, core, actor, hazard, trapPatch);
             VerifyIllnessAndRestraint(chinese, actor, hazard, latchPatch);
@@ -1677,6 +1679,144 @@ internal static partial class QuestPreviewProbe
             stepOutput.Clear();
         }
         Console.WriteLine("Defibrillators: original use and dodge, armor, cardiac recurrence, visible recovery and death reason.");
+    }
+
+    private static readonly List<(GameObject Victim, Event Event)> impactRequests = new();
+
+    private static bool CaptureImpactDamage(GameObject __instance, Event E, ref bool __result)
+    {
+        if (E.ID != "TakeDamage")
+            return true;
+        impactRequests.Add((__instance, E));
+        __result = __instance.Physics.ProcessTakeDamage(E);
+        return false;
+    }
+
+    private static bool ImpactResistance(ref int __result) { __result = 10; return false; }
+    private static bool ImpactPenetrations(ref int __result) { __result = 2; return false; }
+    private static bool StopImpactMotion(ref bool __result) { __result = false; return false; }
+
+    private static void VerifyImpactDamage(bool chinese, GameObject player, GameObject obstacle, GameObject charge, GameObject owner)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.impact.damage.fixture");
+        void Hook(MethodBase method, string prefix) => fixture.Patch(method,
+            prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), prefix)) { priority = Priority.First });
+        var health = player.GetStat("Hitpoints");
+        int priorHP = health._Value, priorPenalty = health.Penalty;
+        bool priorSolid = player.Physics.Solid;
+        bool priorReal = player.Physics.IsReal;
+        int priorLayer = player.Render.RenderLayer;
+        int priorCreature = player.GetIntProperty("Creature");
+        var cell = player.CurrentCell;
+        var destination = obstacle.CurrentCell;
+        var shake = new TrembleEarthquakes();
+        void Start()
+        {
+            health._Value = 1000;
+            health.Penalty = 0;
+            obstacle.GetStat("Hitpoints")._Value = 1000;
+            obstacle.GetStat("Hitpoints").Penalty = 0;
+            impactRequests.Clear();
+            stepOutput.Clear();
+        }
+        string Plain(string value) => ColorUtility.StripFormatting(value);
+        try
+        {
+            damageUsesNativeEmit = true;
+            Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.FireEvent), new[] { typeof(Event) }), nameof(CaptureImpactDamage));
+            Hook(AccessTools.Method(typeof(Damage), nameof(Damage.PlaySound)), nameof(SkipConsumedUi));
+            Hook(AccessTools.Method(typeof(AchievementInfo), nameof(AchievementInfo.Unlock)), nameof(SkipConsumedUi));
+            Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.GetKineticResistance)), nameof(ImpactResistance));
+            Hook(AccessTools.Method(typeof(Stat), nameof(Stat.RollDamagePenetrations), new[] { typeof(int), typeof(int), typeof(int) }), nameof(ImpactPenetrations));
+            Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.IsVisible), Type.EmptyTypes), nameof(FixtureArcVisibility));
+            Hook(AccessTools.Method(typeof(Cell), nameof(Cell.IsVisible), Type.EmptyTypes), nameof(FixtureNoCellVisibility));
+            Hook(typeof(GameObject).GetMethods().Single(method => method.Name == nameof(GameObject.Move)
+                && method.GetParameters().Length == 18 && method.GetParameters()[1].ParameterType == typeof(bool)), nameof(StopImpactMotion));
+
+            var accelerate = AccessTools.DeclaredMethod(typeof(Physics), "AccelerateInternal");
+            destination.Objects.Add(obstacle);
+            player.Render.RenderLayer = obstacle.Render.RenderLayer = 10;
+            player.Physics.IsReal = obstacle.Physics.IsReal = true;
+            player.Physics.Solid = true;
+            obstacle.Physics.Solid = false;
+            Start();
+            int moved = (int)accelerate.Invoke(player.Physics, new object[] {
+                2000, "E", null, null, null, player, false, null, null, 1d, false, false, false, false, true, false, true,
+            });
+            Check(moved == 0 && impactRequests.Count == 2 && impactRequests[0].Victim == player && impactRequests[1].Victim == obstacle,
+                "The original collision did not submit its two ordered damage events: " + moved + " / "
+                + string.Join(", ", impactRequests.Select(x => x.Victim.DebugName)) + " / " + string.Join(" / ", stepOutput));
+            var first = impactRequests[0].Event;
+            var second = impactRequests[1].Event;
+            var firstDamage = first.GetParameter<Damage>("Damage");
+            var secondDamage = second.GetParameter<Damage>("Damage");
+            Check(firstDamage.HasAttribute("Collision") && secondDamage.HasAttribute("Collision")
+                && first.GetGameObjectParameter("Source") == obstacle && second.GetGameObjectParameter("Attacker") == player
+                && second.GetGameObjectParameter("Source") == player
+                && player.hitpoints == 1000 - firstDamage.Amount && obstacle.hitpoints == 1000 - secondDamage.Amount,
+                "Collision changed the original HP or damage attribution.");
+            string firstRaw = first.GetStringParameter("Message"), secondRaw = second.GetStringParameter("Message");
+            var lines = stepOutput.Select(x => x.Message).ToArray();
+            Check(lines.Length == 4 && (chinese ? lines[0].EndsWith(StatusMark) && lines[0].Contains("被击飞")
+                && lines[1].Contains("你撞上了{{W|岩块}}。") && lines[1].EndsWith(StatusMark)
+                && Plain(lines[2]) == "你受到" + firstDamage.Amount + "点伤害，因撞上岩块所致。 (×2)" + StatusMark
+                && Plain(lines[3]) == "岩块受到" + secondDamage.Amount + "点伤害，因你撞上岩块所致。" + StatusMark
+                && lines[2].Contains("{{W|(×2)}}") && !lines.Any(x => x.Contains("〔本轮〕"))
+                : Plain(lines[2]) == "You take " + firstDamage.Amount + " damage " + Plain(firstRaw)
+                && Plain(lines[3]).EndsWith(" damage " + Plain(secondRaw), StringComparison.Ordinal)),
+                "Wrong stock collision display: " + string.Join(" / ", lines));
+            destination.Objects.Remove(obstacle);
+
+            var explode = AccessTools.DeclaredMethod(typeof(Physics), "ExplosionDamage");
+            foreach (var (actor, origin, indirect, neutron, label, possessive) in new[] {
+                ((GameObject)null, (GameObject)null, false, false, "爆炸", "the"),
+                (owner, charge, false, false, "尖刺的爆炸", Grammar.MakePossessive(owner.t())),
+                (owner, charge, true, false, "爆炸物的爆炸", Grammar.MakePossessive(charge.t())),
+                ((GameObject)null, charge, false, true, "千日之重的碾压", ""),
+            })
+            {
+                Start();
+                explode.Invoke(null, new object[] { player, actor, cell, destination, 1250, player.GetPhase(), null, 1f, neutron, indirect, origin, true });
+                var hit = impactRequests.Single().Event;
+                Check(player.hitpoints == 995 && hit.GetGameObjectParameter("Owner") == actor && hit.GetGameObjectParameter("Source") == origin
+                    && hit.GetParameter<Damage>("Damage").HasAttribute("Explosion") && hit.HasFlag("Indirect") == indirect
+                    && hit.GetStringParameter("DeathReason") == player.Physics.LastDeathReason,
+                    "Explosion changed the original event, HP, or death reason.");
+                string message = stepOutput.Single().Message;
+                string wanted = chinese ? "你因" + label + "受到5点伤害" + (neutron ? "。" : "！") + StatusMark
+                    : "You take 5 damage " + hit.GetStringParameter("Message").Replace("%t", possessive);
+                Check(Plain(message) == Plain(wanted) && (!chinese || !message.Contains("〔本轮〕")),
+                    "Wrong stock explosion damage source: " + message + " / " + wanted);
+            }
+
+            Start();
+            player.SetIntProperty("Creature", 1);
+            cell.Objects.Add(player);
+            shake.RocksFall(cell.ParentZone);
+            var falling = impactRequests.Single().Event;
+            int amount = falling.GetParameter<Damage>("Damage").Amount;
+            string expected = chinese ? "你因落石受到" + amount + "点伤害！ (×2)" + StatusMark
+                : "You take " + amount + " damage " + Plain(falling.GetStringParameter("Message"));
+            Check(amount is >= 2 and <= 6 && player.hitpoints == 1000 - amount
+                && falling.GetStringParameter("DeathReason") == "You were crushed by falling rocks."
+                && Plain(stepOutput.Single().Message) == expected, "Wrong stock earthquake damage or display.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            damageUsesNativeEmit = false;
+            cell.Objects.Remove(player);
+            destination.Objects.Remove(obstacle);
+            player.Physics.Solid = priorSolid;
+            player.Physics.IsReal = priorReal;
+            player.Render.RenderLayer = priorLayer;
+            player.SetIntProperty("Creature", priorCreature, RemoveIfZero: true);
+            health._Value = priorHP;
+            health.Penalty = priorPenalty;
+            impactRequests.Clear();
+            stepOutput.Clear();
+        }
+        Console.WriteLine("Impact damage: original knockback, both collision victims, explosion ownership, neutron and falling rocks.");
     }
 
     private static void VerifyTrapBranches(bool chinese, XRLCore core, GameObject actor, GameObject hazard, Type patch)

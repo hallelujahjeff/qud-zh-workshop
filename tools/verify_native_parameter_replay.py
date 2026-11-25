@@ -13,7 +13,7 @@ from xml.etree import ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from native_template_catalog import (REALITY_FAILURE, SHORT_CIRCUIT, STATIC_SUPPORT_CONTEXTS,
+from native_template_catalog import (COLLISION_NOTICES, REALITY_FAILURE, SHORT_CIRCUIT, STATIC_SUPPORT_CONTEXTS,
                                      ZONE_ENTRY_NOTES, ZONE_ENTRY_TITLES, ZONE_NAME_CONTEXTS, source_index)
 from upstream_lookup_catalog import TEMPERATURE_REACHED
 from ability_status_catalog import SCOPE as STATUS_SCOPE
@@ -50,7 +50,7 @@ from remaining_notice_catalog import (ADJUNCT, BAETYL_FRAMES, CATEGORY_FRAME, CO
                                       QUEST_INTERACTION, TINKER_ACTIONS, TINKER_SNAPSHOT,
                                       VENDOR_REPAIR_IDENTIFY, VENDOR_TITLE, VILLAGE_WALL)
 from damage_death_catalog import RUNTIME as DAMAGE_DEATH
-from special_death_catalog import DAMAGE_FRAMES, GAS_NOUNS, REALITY_INTERDICT_KEYS, ROCKS, WAVEFORM, SCOPE as SPECIAL_DEATH
+from special_death_catalog import COLLISION, DAMAGE_FRAMES, GAS_NOUNS, REALITY_INTERDICT_KEYS, ROCKS, WAVEFORM, SCOPE as SPECIAL_DEATH
 from native_template_catalog import (DESCRIPTION_SCOPE, INSPECT_EFFECT, INSPECT_GENDER, INSPECT_LISTS,
                                      IMPLANT_DYNAMIC, IMPLANT_RULES, IMPLANT_SOCIAL, IMPLANT_SOFTWARE, ITEM_DECORATIONS)
 from liquid_notice_catalog import LIQUID_PRESENTATION, PRESERVE_ITEM, SEVERED_LIMB, CONTAINER_PROMPTS
@@ -299,7 +299,7 @@ def verify(game, merged, review, audit, out, payload):
     # The dialogue probe runs the stock renderer and compares random draws and voice insertions.
     runtime_only.update(SPEECH)
     runtime_only.add(INCANTATION_MODIFIER)
-    runtime_only.update({COMPANION, RECIPE_INGREDIENT_SCOPE, "QudL10n.LOC-004366"})
+    runtime_only.update({COLLISION, COMPANION, RECIPE_INGREDIENT_SCOPE, "QudL10n.LOC-004366"})
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
                 and case["context"] not in runtime_only]
     for index, case in enumerate(fixtures):
@@ -313,6 +313,8 @@ def verify(game, merged, review, audit, out, payload):
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if case["context"].startswith((REALITY_FAILURE, SHORT_CIRCUIT)):
             fixtures[index] = case = dict(case, expected=case["expected"].replace("迸出四溅的火花", "突然火花四溅"), suffix=STATUS_MARK)
+        if case["context"] in COLLISION_NOTICES:
+            fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if (case["context"], case["id"]) in DISK_DISPLAY:
             expected = case["expected"]
             if case["context"] == "QudL10n.LOC-007862":

@@ -444,9 +444,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 _ => examinedItem != null ? "Examine" : null,
             };
             string liquid = damageType == "damage" ? LiquidNoticeText.DamageSource(raw) : null;
+            string collision = damage.HasAttribute("Collision") ? CollisionDetail(raw, physics.ParentObject, request) : null;
             string legacy = raw switch
             {
                 _ when gasDetail != null => "Gas",
+                _ when collision != null => "Detail",
                 "from %t passage!" when source != null => "Waveform",
                 "from %t cryokinesis!" when coldDamage => "Cryokinesis",
                 "from %t pyrokinesis!" when heatDamage => "Pyrokinesis",
@@ -456,6 +458,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 "from a plume of acid!" when damage.IsAcidDamage() => "AcidJet",
                 "from %t electrical discharge!" or "因 %t 放电！" when damage.IsElectricDamage() => "Discharge",
                 "from %t failed assault on the structure of spacetime." when damage.HasAttribute("RealityDistortionFailure") => "Spacetime",
+                "from %t explosion!" when damage.HasAttribute("Explosion") => "Explosion",
+                "from being crushed under the weight of a thousand suns." when damage.HasAttribute("Neutron") => "Neutron",
                 _ when ReferenceEquals(raw, DefibrillatorDisplayPatch.Message) => "Defibrillator",
                 _ when damage.IsElectricDamage() && source?.GetPart<ModDefib>() != null
                     && raw?.StartsWith("from an {{electrical|electrical shock}} delivered by ", StringComparison.Ordinal) == true
@@ -498,6 +502,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return builder.ToString();
             if (rockDetail != null)
                 return builder.SetArgument("type", damageType ?? "damage", Silent: true).SetArgument("detail", rockDetail).ToString();
+            if (collision != null)
+                return builder.SetArgument("type", damageType ?? "damage", Silent: true).SetArgument("detail", collision).ToString();
             string attacker = source == null ? "" : source == target ? "自己" : CombatNoticeText.Actor(source);
             if (legacy != null)
             {
@@ -543,17 +549,62 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return string.IsNullOrEmpty(color) ? localized : "{{" + color + "|" + localized + "}}";
         }
 
+        private static string CollisionDetail(string raw, GameObject target, Event request)
+        {
+            if (string.IsNullOrEmpty(raw))
+                return null;
+            string penetrations = null;
+            if (raw.StartsWith("{{", StringComparison.Ordinal))
+            {
+                int end = raw.IndexOf(")}} ", StringComparison.Ordinal);
+                if (end < 0 || (penetrations = FormatPenetrations(raw.Substring(0, end + 3))) == null)
+                    return null;
+                raw = raw[(end + 4)..];
+            }
+            else if (raw.EndsWith(")}}", StringComparison.Ordinal))
+            {
+                int start = raw.LastIndexOf(" {{", StringComparison.Ordinal);
+                if (start >= 0 && (penetrations = FormatPenetrations(raw[(start + 1)..])) != null)
+                    raw = raw[..start];
+            }
+            const string scope = "QudL10n.RightPanelLog.Collision";
+            var counterpart = request.GetGameObjectParameter("Source");
+            string frame;
+            bool english = raw.StartsWith("from ", StringComparison.Ordinal) && raw.EndsWith(".", StringComparison.Ordinal);
+            bool workshop = raw.StartsWith("因", StringComparison.Ordinal) && raw.EndsWith(" 而", StringComparison.Ordinal);
+            bool reviewed = raw.StartsWith("，因", StringComparison.Ordinal) && raw.EndsWith("所致。", StringComparison.Ordinal);
+            bool impact = counterpart != null && (english && raw.StartsWith("from colliding with ", StringComparison.Ordinal)
+                || workshop && raw.StartsWith("因撞上 ", StringComparison.Ordinal)
+                || reviewed && raw.StartsWith("，因撞上", StringComparison.Ordinal));
+            bool struck = counterpart != null && !impact && (english && raw.Contains(" colliding with ", StringComparison.Ordinal)
+                || workshop && raw.Contains(" 撞上 ", StringComparison.Ordinal)
+                || reviewed && raw.Contains("撞上", StringComparison.Ordinal));
+            if ((!impact && !struck)
+                || !Strings.TryGetString(scope, impact ? "Impact" : "Struck", out frame))
+                return null;
+
+            return frame.StartReplace().SetArgument("obstacle", NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(impact ? counterpart : target)), Silent: true)
+                .SetArgument("mover", struck ? NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(counterpart)) : "", Silent: true)
+                .SetArgument("penetrations", penetrations == null ? "" : " " + penetrations, Silent: true).ToString();
+        }
+
         private static string FallingRockDetail(string raw)
         {
             const string prefix = "from falling rocks! ";
-            if (raw?.StartsWith(prefix + "{{", StringComparison.Ordinal) != true || !raw.EndsWith(")}}", StringComparison.Ordinal))
+            return raw?.StartsWith(prefix, StringComparison.Ordinal) == true ? FormatPenetrations(raw[prefix.Length..]) : null;
+        }
+
+        private static string FormatPenetrations(string raw)
+        {
+            if (!raw.StartsWith("{{", StringComparison.Ordinal) || !raw.EndsWith(")}}", StringComparison.Ordinal))
                 return null;
-            int multiplier = raw.IndexOf("|(x", prefix.Length + 2, StringComparison.Ordinal) + 2;
-            if (multiplier < prefix.Length + 5 || multiplier >= raw.Length - 4
+            int multiplier = raw.IndexOf("|(", 2, StringComparison.Ordinal) + 2;
+            if (multiplier < 5 || multiplier >= raw.Length - 4
+                || raw[multiplier] is not ('x' or '×')
                 || !int.TryParse(raw.AsSpan(multiplier + 1, raw.Length - multiplier - 4), NumberStyles.None,
                     CultureInfo.InvariantCulture, out int count) || count <= 0)
                 return null;
-            return raw.Substring(prefix.Length, multiplier - prefix.Length) + "×" + raw.Substring(multiplier + 1);
+            return raw.Substring(0, multiplier) + "×" + raw.Substring(multiplier + 1);
         }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions,

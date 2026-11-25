@@ -46,6 +46,7 @@ REALITY_FAILURE_FIXED = {REALITY_FAILURE + " " + branch for branch in
                          ("Popup", "Popup, has face and feels pain", "- Player Witnessing, not identified")}
 REALITY_WITNESS = REALITY_FAILURE + " - Player Witnessing"
 SHORT_CIRCUIT = "RealityStabilized ShortCircuitDevice, "
+COLLISION_NOTICES = {"Physics AccelerateInternal knocked message", "Physics AccelerateInternal collide message"}
 STATIC_SUPPORT_CONTEXTS = {"CookingDomainAgility_UnitAgility Description"} | REALITY_FAILURE_FIXED
 SUPPORT_CONTEXTS = STATIC_SUPPORT_CONTEXTS | {
     "Base Liquid - drams of liquid template no color", "Base Liquid - drams of liquid template with color",
@@ -87,6 +88,9 @@ def adapt(context, text):
                     .replace("=subject.name:includeAdjunctNoun=", "=subject.name:includeAdjunctNoun|reviewZhWithoutMark=")
                     .replace("迸出四溅的火花", "突然火花四溅"))
         text += "〔第2轮〕"
+    if context in COLLISION_NOTICES:
+        text = (text.replace("=subject.name=", "=subject.name|reviewZhWithoutMark=")
+                    .replace("=object.name=", "=object.name|reviewZhWithoutMark=")) + "〔第2轮〕"
     if context in ZONE_ENTRY_TITLES or context == ZONE_ENTRY_NOTES:
         text += "〔第2轮〕"
     return text
