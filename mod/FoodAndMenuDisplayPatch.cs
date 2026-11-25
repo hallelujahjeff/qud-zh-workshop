@@ -159,4 +159,232 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return code;
         }
     }
+
+    [HarmonyPatch]
+    internal static class ProcessingEquipmentNoticePatch
+    {
+        private const string Scope = "QudL10n.RightPanelLog.ProcessingEquipment";
+        [ThreadStatic] private static (TextBuilder Buffer, string Device, bool Localized) preserving;
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.DeclaredMethod(typeof(FoodProcessor), "ProcessFoodItem"),
+            AccessTools.DeclaredMethod(typeof(Mill), "ProcessItem"),
+            AccessTools.DeclaredMethod(typeof(ReclamationCist), "PerformReclamationOf"),
+            AccessTools.DeclaredMethod(typeof(Campfire), "PerformPreserve"),
+            AccessTools.DeclaredMethod(typeof(CyberneticsButcherableCybernetic), nameof(CyberneticsButcherableCybernetic.AttemptButcher)),
+        };
+
+        private static string Name(string stock) => NativeParameterReplacers.StripRoundMarks(NarrativeDisplayPatch.OwnedReference(stock));
+
+        private static string Subject(string predicate, string verb)
+        {
+            int split = predicate.LastIndexOf(' ');
+            return split > 0 && (predicate[(split + 1)..] == verb || predicate[(split + 1)..] == verb + "s")
+                ? Name(predicate[..split].TrimEnd(',')) : null;
+        }
+
+        private static bool Preserve(GameObject input, TextBuilder output, GameObject device, bool capitalize, bool single,
+            out bool localized)
+        {
+            var previous = preserving;
+            preserving = QuestText.IsChinese
+                ? (output, Subject(output.ToString().TrimEnd(), single ? "mill" : "preserve"), false) : default;
+            try
+            {
+#pragma warning disable CS0618 // The obsolete entry point preserves the original consumption and sample order.
+                return Campfire.PerformPreserve(input, output, device, capitalize, single);
+#pragma warning restore CS0618
+            }
+            finally
+            {
+                localized = preserving.Localized;
+                preserving = previous;
+            }
+        }
+
+        private static void PreserveText(TextBuilder output, bool single, string input, int inputCount,
+            int count, string serving, string result)
+        {
+            if (!ReferenceEquals(output, preserving.Buffer) || string.IsNullOrEmpty(preserving.Device)
+                || !Strings.TryGetString(Scope, single ? "MillPreserve" : "Preserve", out string frame))
+                return;
+            string amount = "";
+            if (inputCount != 1 && Strings.TryGetString(Scope, "SourceAmount", out string quantity))
+                amount = quantity.StartReplace().SetArgument("sourceCount", inputCount, Silent: true).ToString();
+            string text = frame.StartReplace().SetArgument("deviceName", preserving.Device, Silent: true)
+                .SetArgument("sourceAmount", NativeParameterReplacers.StripRoundMarks(amount), Silent: true)
+                .SetArgument("sourceName", Name(input), Silent: true).SetArgument("count", count, Silent: true)
+                .SetArgument("serving", serving, Silent: true).SetArgument("resultName", Name(result), Silent: true).ToString();
+            output.Clear().Append(text);
+            preserving.Localized = true;
+        }
+
+        private static string MillText(string stock, string device, string input, string product)
+            => QuestText.IsChinese && Strings.TryGetString(Scope, "MillTransform", out string template)
+                ? template.StartReplace().SetArgument("deviceName", Name(device), Silent: true)
+                    .SetArgument("sourceName", Name(input), Silent: true).SetArgument("resultName", Name(product), Silent: true).ToString() : stock;
+
+        private static string Reclaim(string predicate, string space, string corpse, string end)
+            => QuestText.IsChinese && Subject(predicate, "reclaim") is string name
+                && Strings.TryGetString(Scope, "Reclaim", out string template)
+                ? template.StartReplace().SetArgument("deviceName", name, Silent: true)
+                    .SetArgument("corpseName", Name(corpse), Silent: true).ToString()
+                : string.Concat(predicate, space, corpse, end);
+
+        private static string ButcherText(string[] parts, string direction)
+        {
+            if (!QuestText.IsChinese || parts.Length is not (6 or 7 or 8 or 11))
+                return string.Concat(parts);
+            bool player = parts.Length is 6 or 8;
+            bool ruined = parts.Length >= 8;
+            int offset = player ? 0 : 1;
+            if (parts[2 + offset] != (ruined ? " out of " : " from ")
+                || (player && parts[0] != (ruined ? "{{r|You rip " : "{{g|You butcher ")))
+                return string.Concat(parts);
+            string actor = player ? "你" : Subject(parts[0], ruined ? "rip" : "butcher");
+            bool hasDirection = !string.IsNullOrEmpty(parts[4 + offset]);
+            string place = "";
+            if (hasDirection && (direction == null || !Strings.TryGetString(Scope, "Butcher.Direction." + direction, out place)))
+                return string.Concat(parts);
+            string key = "Butcher." + (ruined ? "Ruined" : "Recovered") + (player ? ".Player" : ".Witness")
+                + (hasDirection ? ".Direction" : "");
+            if (actor == null || !Strings.TryGetString(Scope, key, out string frame))
+                return string.Concat(parts);
+            return frame.StartReplace().SetArgument("actorName", actor, Silent: true)
+                .SetArgument("direction", NativeParameterReplacers.StripRoundMarks(place), Silent: true)
+                .SetArgument("implantName", Name(parts[1 + offset]), Silent: true)
+                .SetArgument("corpseName", Name(parts[3 + offset]), Silent: true).ToString();
+        }
+
+        [HarmonyPriority(Priority.Last)]
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original,
+            ILGenerator generator)
+        {
+            var code = instructions.ToList();
+            var host = typeof(ProcessingEquipmentNoticePatch);
+            if (original.DeclaringType == typeof(Campfire))
+                return TrackPreservation(code, generator);
+            if (original.DeclaringType == typeof(CyberneticsButcherableCybernetic))
+            {
+                var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+                var describe = AccessTools.DeclaredMethod(typeof(XRL.Rules.Directions), nameof(XRL.Rules.Directions.GetDirectionDescription),
+                    new[] { typeof(GameObject), typeof(string) });
+                var chooseDirection = AccessTools.DeclaredMethod(typeof(Cell), nameof(Cell.GetDirectionFromCell), new[] { typeof(Cell), typeof(bool) });
+                int direction = code.FindIndex(op => op.Calls(describe));
+                int[] outlets = Enumerable.Range(1, code.Count - 1).Where(i => code[i].operand is MethodInfo call
+                    && call.DeclaringType == typeof(IComponent<GameObject>) && call.Name == nameof(IComponent<GameObject>.EmitMessage)).ToArray();
+                int[] joins = outlets.Select(i => code.FindLastIndex(i - 1, op => op.Calls(concat))).ToArray();
+                if (direction > 0 && code[direction - 1].Calls(chooseDirection)
+                    && PlaceNameGenerationPatch.Unlabelled(code[direction]) && joins.Length == 4 && joins.Distinct().Count() == 4
+                    && joins.All(i => i > direction && PlaceNameGenerationPatch.Unlabelled(code[i]))
+                    && outlets.Zip(joins, (emit, join) => emit - join).All(distance => distance <= 12))
+                {
+                    var selected = generator.DeclareLocal(typeof(string));
+                    foreach (int join in joins.Reverse())
+                    {
+                        code[join].operand = AccessTools.DeclaredMethod(host, nameof(ButcherText));
+                        code.Insert(join, new CodeInstruction(OpCodes.Ldloc, selected));
+                    }
+                    code.InsertRange(direction, Capture(selected));
+                }
+                return code;
+            }
+
+            var log = AccessTools.Method(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.AddPlayerMessage),
+                new[] { typeof(string), typeof(string), typeof(bool) });
+            if (original.DeclaringType == typeof(ReclamationCist))
+            {
+                var concat = AccessTools.Method(typeof(string), nameof(string.Concat), Enumerable.Repeat(typeof(string), 4).ToArray());
+                int site = code.FindIndex(op => op.Calls(log));
+                if (site >= 4 && code[site - 4].LoadsConstant(".") && code[site - 3].Calls(concat))
+                    code[site - 3].operand = AccessTools.Method(host, nameof(Reclaim));
+                return code;
+            }
+
+            var preserve = AccessTools.DeclaredMethod(typeof(Campfire), "PerformPreserve");
+            int call = code.FindIndex(op => op.Calls(preserve));
+            if (call < 0 || code.FindLastIndex(op => op.Calls(preserve)) != call)
+                return code;
+            var end = AccessTools.DeclaredMethod(typeof(object), nameof(object.ToString), Type.EmptyTypes);
+            int preserveLog = code.FindIndex(call + 1, op => op.Calls(end));
+            var appendPeriod = AccessTools.DeclaredMethod(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(char) });
+            int period = preserveLog < 0 ? -1 : code.FindLastIndex(preserveLog - 1, op => op.Calls(appendPeriod));
+            if (period <= call || preserveLog + 3 >= code.Count || !code[preserveLog + 3].Calls(log)
+                || !code[period - 1].LoadsConstant((long)'.') || !PlaceNameGenerationPatch.Unlabelled(code[period])
+                || !PlaceNameGenerationPatch.Unlabelled(code[call]))
+                return code;
+            var localized = generator.DeclareLocal(typeof(bool));
+            code[period].opcode = OpCodes.Call;
+            code[period].operand = AccessTools.Method(host, nameof(FinishPreservation));
+            code.Insert(period, new CodeInstruction(OpCodes.Ldloc, localized));
+            code[call].operand = AccessTools.Method(host, nameof(Preserve));
+            code.Insert(call, new CodeInstruction(OpCodes.Ldloca, localized));
+            preserveLog += 2;
+
+            if (original.DeclaringType == typeof(Mill))
+            {
+                var name = AccessTools.PropertyGetter(typeof(GameObject), nameof(GameObject.DisplayNameOnly));
+                int finish = code.FindLastIndex(op => op.Calls(end));
+                int[] names = Enumerable.Range(preserveLog + 2, code.Count - preserveLog - 2)
+                    .Where(i => code[i].Calls(name)).ToArray();
+                if (names.Length == 3 && finish > names[^1] && finish + 3 < code.Count && code[finish + 3].Calls(log)
+                    && PlaceNameGenerationPatch.Unlabelled(code[finish + 1])
+                    && names.All(i => PlaceNameGenerationPatch.Unlabelled(code[i + 1])))
+                {
+                    var fields = names.Select(_ => generator.DeclareLocal(typeof(string))).ToArray();
+                    code.InsertRange(finish + 1, fields.Select(field => new CodeInstruction(OpCodes.Ldloc, field))
+                        .Append(CodeInstruction.Call(host, nameof(MillText))));
+                    for (int i = names.Length - 1; i >= 0; i--)
+                        code.InsertRange(names[i] + 1, Capture(fields[i]));
+                }
+            }
+            return code;
+        }
+
+        private static TextBuilder FinishPreservation(TextBuilder output, char punctuation, bool localized)
+            => localized ? output : output.Append(punctuation);
+
+        private static CodeInstruction[] Capture(LocalBuilder destination) => new[] {
+            new CodeInstruction(OpCodes.Dup), new CodeInstruction(OpCodes.Stloc, destination),
+        };
+
+        private static List<CodeInstruction> TrackPreservation(List<CodeInstruction> code, ILGenerator generator)
+        {
+            var objectType = typeof(GameObject);
+            var name = AccessTools.PropertyGetter(objectType, nameof(GameObject.DisplayNameOnlyDirect));
+            var itemCount = AccessTools.PropertyGetter(objectType, nameof(GameObject.Count));
+            var append = AccessTools.Method(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(int) });
+            var tag = AccessTools.Method(objectType, nameof(GameObject.GetTagOrStringProperty), new[] { typeof(string), typeof(string) });
+            int boundary = code.FindIndex(op => op.LoadsConstant(" into "));
+            int item = code.FindIndex(op => op.Calls(itemCount)) + 1;
+            int measureKey = code.FindIndex(op => op.LoadsConstant("ServingType"));
+            int resultKey = code.FindIndex(op => op.LoadsConstant("ServingName"));
+            int measure = measureKey < 0 ? -1 : code.FindIndex(measureKey + 1, op => op.Calls(tag));
+            int result = resultKey < 0 ? -1 : code.FindIndex(resultKey + 1, op => op.Calls(tag));
+            int quantity = code.FindLastIndex(op => op.Calls(append));
+            int exit = code.FindIndex(op => op.opcode == OpCodes.Ret);
+            if (boundary < 0 || item <= 0 || !code[item].IsStloc() || measure <= boundary || result <= measure
+                || quantity <= result || exit <= quantity || code.FindLastIndex(op => op.opcode == OpCodes.Ret) != exit)
+                return code;
+            int[] sources = Enumerable.Range(0, boundary).Where(i => code[i].Calls(name)).ToArray();
+            if (sources.Length != 3 || sources.Append(measure).Append(result)
+                .Any(i => !PlaceNameGenerationPatch.Unlabelled(code[i + 1]))
+                || !PlaceNameGenerationPatch.Unlabelled(code[quantity]) || !PlaceNameGenerationPatch.Unlabelled(code[exit]))
+                return code;
+            var input = generator.DeclareLocal(typeof(string));
+            var serving = generator.DeclareLocal(typeof(string));
+            var product = generator.DeclareLocal(typeof(string));
+            var count = generator.DeclareLocal(typeof(int));
+            code.InsertRange(exit, new[] { new CodeInstruction(OpCodes.Ldarg_1), new CodeInstruction(OpCodes.Ldarg_S, (byte)4),
+                new CodeInstruction(OpCodes.Ldloc, input), CodeInstruction.LoadLocal(code[item].LocalIndex()),
+                new CodeInstruction(OpCodes.Ldloc, count), new CodeInstruction(OpCodes.Ldloc, serving),
+                new CodeInstruction(OpCodes.Ldloc, product), CodeInstruction.Call(typeof(ProcessingEquipmentNoticePatch), nameof(PreserveText)) });
+            code.InsertRange(quantity, Capture(count));
+            code.InsertRange(result + 1, Capture(product));
+            code.InsertRange(measure + 1, Capture(serving));
+            foreach (int source in sources.Reverse())
+                code.InsertRange(source + 1, Capture(input));
+            return code;
+        }
+    }
 }

@@ -48,3 +48,7 @@
 0600B9EB,XRL.World.Parts.PowerSwitch.TryPowerSwitchOn,0.86.0,Harmony 直接挂钩,核对本机启动的成功、失败，以及旁观者输出
 0600B9EC,XRL.World.Parts.PowerSwitch.TryPowerSwitchOff,0.86.0,Harmony 直接挂钩,核对本机关机的成功、失败，以及旁观者输出
 0600B9F1,XRL.World.Parts.RemotePowerSwitch.HandleEvent(InventoryActionEvent),0.86.0,Harmony 直接挂钩,核对遥控启动、关机、结果顺序及原事件调用
+06009E09,XRL.World.Parts.CyberneticsButcherableCybernetic.AttemptButcher,0.87.0,Harmony 直接挂钩,四个原版出口通过十二个取出成败、相邻方向及可见性场景，核对颜色、道具获取和能量消耗
+0600A2DF,XRL.World.Parts.FoodProcessor.ProcessFoodItem,0.87.0,Harmony 直接挂钩,核对整叠和单件产物、真实量词及不可见分支，复用原版计算和处理次序
+0600A33E,XRL.World.Parts.Mill.ProcessItem,0.87.0,Harmony 直接挂钩,核对拆一件保藏、按配置替换、空结果与不可见分支
+0600A36B,XRL.World.Parts.ReclamationCist.PerformReclamationOf,0.87.0,Harmony 直接挂钩,核对两种原版食物方块产量、后续随机值、基因型以及日志条件

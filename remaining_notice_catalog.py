@@ -37,6 +37,14 @@ POWER_STATES = (
     "{{W|disabled by electromagnetic pulse}}", "{{K|unpowered}}", "{{K|unfueled}}",
     "{{g|disabled by fuel contamination}}", "{{K|switched off}}", "{{b|still warming up}}", "{{r|nonfunctional}}",
 )
+PROCESSING = PREFIX + "ProcessingEquipment"
+PROCESSING_COUNTED = "=actorName==actorVerb= =sourceName= into =count= =serving= of =resultName=."
+PROCESSING_KEYS = {
+    "Preserve": ("QudL10n.LOC-003449", PROCESSING_COUNTED),
+    "MillPreserve": ("QudL10n.LOC-003463", PROCESSING_COUNTED),
+    "MillTransform": ("QudL10n.LOC-003463", "=actorName==actorVerb= =sourceName= into=resultName=."),
+    "Reclaim": ("QudL10n.LOC-003466", "=reclaimerAction= =corpseName=."),
+}
 END_LOOKUPS = {
     CATEGORY_FRAME, "MainMenu Language", "MainMenu Version Label", "MainMenu Language Select Popup",
     "MainMenu Language Select Popup Intro", "FindASiteDynamicQuestTemplate locate step text",
@@ -402,6 +410,34 @@ def add(catalog, merged, stock_data):
                 text = text.replace(f"={name}=", f"={name}.exactLegacyMessageSubject:reviewZh=")
             text = text.replace("=key=", "=key.displayNameOnlyDirect|reviewZhWithoutMark=")
             entries[context, raw] = text
+    entries[PROCESSING, "SourceAmount"] = "=sourceCount= 份"
+    for key, source in PROCESSING_KEYS.items():
+        text = CLEAN.sub("", value(inputs[source]))
+        for role in ("actor", "reclaimer"):
+            text = text.replace(f"={role}.exactLegacyMessageSubject:reviewZh=", "=deviceName=")
+        for name in ("sourceName", "resultName", "corpseName"):
+            text = text.replace(f"={name}|reviewZhReference|reviewZhWithoutMark=", f"={name}=")
+        if key in {"Preserve", "MillPreserve"}:
+            text = text.replace("=sourceName=", "=sourceAmount==sourceName=")
+        entries[PROCESSING, key] = text
+    butcher = {raw: CLEAN.sub("", value(node)) for (context, raw), node in inputs.items() if context == "QudL10n.LOC-003262"}
+    for raw, text in butcher.items():
+        recovered = " from " in raw
+        player = raw.startswith("{{")
+        key = "Butcher." + ("Recovered" if recovered else "Ruined") + (".Player" if player else ".Witness")
+        if "=direction=" in raw:
+            key += ".Direction"
+        text = text.replace("=actor.exactLegacyMessageSubject:reviewZh=", "=actorName=")
+        for name in ("implantName", "corpseName"):
+            text = text.replace(f"={name}|reviewZhReference|reviewZhWithoutMark=", f"={name}=")
+        entries[PROCESSING, key] = text
+    for code, raw in zip(("N", "S", "E", "W", "NW", "NE", "SW", "SE"),
+                         ("north", "south", "east", "west", "northwest", "northeast", "southwest", "southeast")):
+        compass = CLEAN.sub("", value(inputs[f"direction.expanded ({code})", raw]))
+        entries[PROCESSING, f"Butcher.Direction.{code}"] = "在" + compass + "边"
+    for code, raw in (("U", "above"), ("D", "below"), (".", "here"), ("?", "somewhere")):
+        place = CLEAN.sub("", value(inputs[f"direction.description ({code})", raw]))
+        entries[PROCESSING, f"Butcher.Direction.{code}"] = "在" + place
     blueprints = stock_blueprints(stock_data)
     for key, text in (deployment_sources(inputs, blueprints) | reviewed_food_flavors(blueprints, merged)).items():
         entries[key] = text

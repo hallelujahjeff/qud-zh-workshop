@@ -32,6 +32,11 @@ internal static partial class QuestPreviewProbe
     private static GameObject preserveSample;
     private static (string Blueprint, int Count, bool Silent) preserveTaken;
     private static int preserveDisposals;
+    private static GameObject millReplacement;
+    private static string millTransform;
+    private static GameObject processingStackPiece;
+    private static GameObject butcherLoot;
+    private static List<string> butcherOperations;
 
     private static bool DeclineLiquidContainer(string Message, ref DialogResult __result)
     {
@@ -79,6 +84,47 @@ internal static partial class QuestPreviewProbe
     private static bool CapturePreserveDisposal()
     {
         preserveDisposals++;
+        return false;
+    }
+
+    private static bool CaptureMillReplacement(string NewObject, ref GameObject __result)
+    {
+        millTransform = NewObject;
+        __result = millReplacement;
+        return false;
+    }
+
+    private static bool CaptureProcessingStackSplit(Stacker __instance, ref GameObject __result)
+    {
+        if (__instance.StackCount <= 1 || processingStackPiece == null)
+            return true;
+        __instance.StackCount--;
+        __result = processingStackPiece;
+        return false;
+    }
+
+    private static bool CaptureButcherLoot(GameObject Object, bool Silent, ref bool __result)
+    {
+        if (Object != butcherLoot)
+            return true;
+        Check(Silent, "Implant recovery changed the original inventory take mode.");
+        butcherOperations.Add("take");
+        __result = true;
+        return false;
+    }
+
+    private static bool CaptureButcherEnergy(int Amount, string Type, ref bool __result)
+    {
+        Check(Amount == 1000 && Type == "Skill", "Implant recovery changed the original energy request.");
+        butcherOperations.Add("energy");
+        __result = true;
+        return false;
+    }
+
+    private static bool CaptureButcherBlood(bool SelfSplatter)
+    {
+        Check(!SelfSplatter, "Implant recovery changed the original blood splatter request.");
+        butcherOperations.Add("splatter");
         return false;
     }
 
@@ -394,6 +440,9 @@ internal static partial class QuestPreviewProbe
             (take, nameof(CapturePreserveResult)),
             (AccessTools.Method(typeof(GameObject), nameof(GameObject.Destroy)), nameof(CapturePreserveDisposal)),
             (AccessTools.Method(typeof(GameObject), nameof(GameObject.Obliterate)), nameof(CapturePreserveDisposal)),
+            (AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.IsVisible), Type.EmptyTypes), nameof(FixtureArcVisibility)),
+            (AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.ReplaceWith), new[] { typeof(string) }), nameof(CaptureMillReplacement)),
+            (AccessTools.DeclaredMethod(typeof(Stacker), nameof(Stacker.RemoveOne)), nameof(CaptureProcessingStackSplit)),
         };
         foreach (var (method, probe) in hooks)
             harmony.Patch(method, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), probe)));
@@ -420,12 +469,230 @@ internal static partial class QuestPreviewProbe
                     "Wrong stock preservation quantity, disposal or meal name: " + text);
             }
             System.Console.WriteLine($"Preserving: {(chinese ? "zh" : "en")} four stock quantities and serving labels.");
+            VerifyProcessingEquipment(chinese, actor, create);
         }
         finally
         {
             preserveSample = null;
             foreach (var (method, probe) in hooks)
                 harmony.Unpatch(method, AccessTools.Method(typeof(QuestPreviewProbe), probe));
+        }
+    }
+
+    private static void VerifyProcessingEquipment(bool chinese, GameObject player, Func<string, GameObject> create)
+    {
+        var patch = typeof(HallelujahJeff.QudZhWorkshopProbe.ProcessingEquipmentNoticePatch);
+        var preserve = AccessTools.DeclaredMethod(typeof(Campfire), "PerformPreserve");
+        var processor = AccessTools.DeclaredMethod(typeof(FoodProcessor), "ProcessFoodItem");
+        var millMethod = AccessTools.DeclaredMethod(typeof(Mill), "ProcessItem");
+        var reclaim = AccessTools.DeclaredMethod(typeof(ReclamationCist), "PerformReclamationOf");
+        foreach (var (method, hook) in new[] { (preserve, "PreserveText"), (processor, "Preserve"),
+            (millMethod, "Preserve"), (processor, "FinishPreservation"), (millMethod, "FinishPreservation"),
+            (millMethod, "MillText"), (reclaim, "Reclaim") })
+            Check(PatchProcessor.GetCurrentInstructions(method).Count(op => op.Calls(AccessTools.DeclaredMethod(patch, hook))) == 1,
+                "The original " + method.Name + " did not attach to " + hook);
+
+        var factoryField = AccessTools.DeclaredField(typeof(GameObjectFactory), "_Factory");
+        var previousFactory = factoryField.GetValue(null);
+        var previousRandom = Stat.Rnd;
+        var machine = create(chinese ? "{{C|机器}}〔本轮〕" : "{{C|machine}}");
+        var food = new FoodProcessor { ParentObject = machine };
+        var mill = new Mill { ParentObject = machine };
+        var cist = new ReclamationCist { ParentObject = machine };
+        string Plain(string text) => ColorUtility.StripFormatting(text);
+        bool Run(MethodInfo method, IPart part, GameObject item) => (bool)method.Invoke(part, new object[] { item });
+        GameObject Ingredient(int count)
+        {
+            var obj = create(chinese ? "{{G|果实}}〔本轮〕" : "{{G|berry}}");
+            obj.AddPart(new PreservableItem { ParentObject = obj, Result = PreserveResult, Number = 2 }, DoRegistration: false);
+            if (count > 1)
+                obj.AddPart(new Stacker { ParentObject = obj, StackCount = count }, DoRegistration: false);
+            return obj;
+        }
+        void Reset(bool visible)
+        {
+            stepOutput.Clear();
+            machine.Render.Visible = visible;
+            preserveDisposals = 0;
+            preserveTaken = default;
+            millTransform = null;
+        }
+        void Log(string expected)
+        {
+            Check(stepOutput.Count == 1 && stepOutput[0].Channel == "log" && stepOutput[0].Flag
+                && Plain(stepOutput[0].Message).Equals(expected, chinese ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase),
+                "Unexpected processing log or channel: " + string.Join(", ", stepOutput) + " / " + expected);
+        }
+
+        try
+        {
+            var factory = new GameObjectFactory();
+            factoryField.SetValue(null, factory);
+            factory.Blueprints["Corpse"] = new GameObjectBlueprint { Name = "Corpse" };
+            factory.Blueprints["BaseLimb"] = new GameObjectBlueprint { Name = "BaseLimb", Inherits = "Corpse" };
+            preserveSample = create(chinese ? "果浆" : "fruit mash");
+            preserveSample.SetStringProperty("ServingType", "drop");
+            preserveSample.SetStringProperty("ServingName", chinese ? "{{Y|果浆}}〔本轮〕" : "{{Y|fruit mash}}");
+            foreach (bool useMill in new[] { false, true })
+            foreach (bool visible in new[] { true, false })
+            foreach (int count in new[] { 1, 3 })
+            {
+                Reset(visible);
+                var item = Ingredient(count);
+                processingStackPiece = Ingredient(1);
+                mill.Transformations = item.Blueprint;
+                bool result = useMill ? Run(millMethod, mill, item) : Run(processor, food, item);
+                int used = useMill ? 1 : count;
+                Check(!result && preserveDisposals == 1 && preserveTaken == (PreserveResult, 2 * used, true)
+                    && (!useMill || count == 1 || item.Count == count - 1),
+                    "Processing changed stack extraction, disposal order/count or registered product quantity.");
+                if (visible)
+                {
+                    string zh = "机器" + (useMill ? "研磨" : "腌制") + "了" + (used == 1 ? "" : used + " 份")
+                        + "果实，制成 " + (2 * used) + " 滴果浆。" + StatusMark;
+                    string en = "The machine " + (useMill ? "mills " : "preserves ")
+                        + (used == 1 ? "a berry" : used + " berries") + " into " + (2 * used) + " drops of fruit mash.";
+                    Log(chinese ? zh : en);
+                    if (chinese)
+                        Check(stepOutput[0].Message.Contains("{{C|机器}}") && stepOutput[0].Message.Contains("{{G|果实}}")
+                            && stepOutput[0].Message.Contains("{{Y|果浆}}"), "Preservation dropped stock colors.");
+                }
+                else
+                    Check(stepOutput.Count == 0, "An unseen device exposed preservation feedback.");
+            }
+
+            foreach (bool transform in new[] { true, false })
+            foreach (bool visible in new[] { true, false })
+            {
+                Reset(visible);
+                var item = create(chinese ? "{{G|晶块}}〔本轮〕" : "{{G|crystal}}");
+                mill.Transformations = item.Blueprint + ":FixturePowder";
+                millReplacement = transform ? create(chinese ? "{{Y|晶粉}}〔本轮〕" : "{{Y|powder}}") : null;
+                Check(Run(millMethod, mill, item) && millTransform == "FixturePowder",
+                    "The original configured mill transformation changed.");
+                if (transform && visible)
+                    Log(chinese ? "机器把晶块磨成了晶粉。" + StatusMark : "The machine mills a crystal intoa powder.");
+                else
+                    Check(stepOutput.Count == 0, "A hidden or failed mill transformation emitted a line.");
+            }
+            Reset(true);
+            var other = create("a noningredient");
+            Check(Run(millMethod, mill, other) && Run(processor, food, other) && millTransform == null && stepOutput.Count == 0,
+                "An ineligible ingredient produced a processing message.");
+
+            foreach (bool limb in new[] { false, true })
+            foreach (bool visible in new[] { false, true })
+            {
+                Reset(visible);
+                Stat.Rnd = new Random(51);
+                var body = create(chinese ? "{{Y|遗骸}}〔本轮〕" : "{{Y|corpse}}");
+                body.SetBlueprint(new GameObjectBlueprint { Name = "FixtureBody", Inherits = limb ? "BaseLimb" : "Corpse" });
+                body.SetStringProperty("FromGenotype", "True Kin");
+                int expected = Stat.Random(limb ? 2 : 6, limb ? 4 : 12);
+                int next = Stat.Rnd.Next();
+                Stat.Rnd = new Random(51);
+                Check(!Run(reclaim, cist, body) && preserveDisposals == 1 && preserveTaken == ("Food Cube", expected, true)
+                    && Stat.Rnd.Next() == next, "Reclamation changed disposal, the actual food cube award or RNG.");
+                if (visible)
+                    Log(chinese ? "机器回收了遗骸。" + StatusMark : "The machine reclaims a corpse.");
+                else
+                    Check(stepOutput.Count == 0, "An unseen cist exposed reclamation feedback.");
+                Reset(true);
+                body.SetStringProperty("FromGenotype", "Mutated Human");
+                Check(Run(reclaim, cist, body) && preserveDisposals == 0 && preserveTaken == default && stepOutput.Count == 0,
+                    "Reclamation discarded or logged a mismatched genotype.");
+            }
+            System.Console.WriteLine("Processing: food processor, both mill paths and reclamation; quantities, visibility, colors and original RNG passed.");
+            VerifyCyberneticButchery(chinese, player, create);
+        }
+        finally
+        {
+            millReplacement = null;
+            processingStackPiece = null;
+            Stat.Rnd = previousRandom;
+            factoryField.SetValue(null, previousFactory);
+            stepOutput.Clear();
+        }
+    }
+
+    private static void VerifyCyberneticButchery(bool chinese, GameObject player, Func<string, GameObject> create)
+    {
+        var method = AccessTools.DeclaredMethod(typeof(CyberneticsButcherableCybernetic), nameof(CyberneticsButcherableCybernetic.AttemptButcher));
+        var render = AccessTools.DeclaredMethod(typeof(HallelujahJeff.QudZhWorkshopProbe.ProcessingEquipmentNoticePatch), "ButcherText");
+        Check(PatchProcessor.GetCurrentInstructions(method).Count(op => op.Calls(render)) == 4, "Implant extraction did not attach all four original outputs.");
+        var fixture = new Harmony("hallelujahjeff.qud.zh.butcher.fixture");
+        void Prefix(Type type, string target, string probe, Type[] args = null)
+            => fixture.Patch(AccessTools.Method(type, target, args), prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), probe)));
+        try
+        {
+            Prefix(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.PlayWorldSound), nameof(SkipConsumedUi));
+            Prefix(typeof(GameObject), nameof(GameObject.TakeObject), nameof(CaptureButcherLoot),
+                new[] { typeof(GameObject), typeof(bool), typeof(bool), typeof(int?), typeof(string), typeof(List<GameObject>) });
+            Prefix(typeof(GameObject), nameof(GameObject.UseEnergy), nameof(CaptureButcherEnergy),
+                new[] { typeof(int), typeof(string), typeof(string), typeof(int?), typeof(bool) });
+            Prefix(typeof(GameObject), nameof(GameObject.Bloodsplatter), nameof(CaptureButcherBlood), new[] { typeof(bool) });
+            var witness = create(chinese ? "{{G|工匠}}" : "{{G|Technician}}");
+            witness.SetIntProperty("ProperNoun", 1);
+            var cell = player.CurrentCell;
+            foreach (bool isPlayer in new[] { true, false })
+            foreach (bool success in new[] { true, false })
+            foreach (bool adjacent in new[] { false, true })
+            foreach (bool visible in isPlayer ? new[] { true } : new[] { true, false })
+            {
+                var actor = isPlayer ? player : witness;
+                actor.Render.Visible = visible;
+                var body = create(chinese ? "{{Y|遗骸}}〔本轮〕" : "{{Y|corpse}}");
+                body.Physics._CurrentCell = adjacent ? cell.ParentZone.GetCell(cell.X + 1, cell.Y) : cell;
+                body.SetIntProperty("StoredByPlayer", 1);
+                butcherLoot = create(chinese ? "{{C|植入体}}〔本轮〕" : "{{C|implant}}");
+                butcherLoot.SetStringProperty("CannotEquip", "fixture");
+                var part = new CyberneticsButcherableCybernetic(butcherLoot) { ParentObject = body, BaseSuccessChance = success ? 100 : 0 };
+                butcherOperations = new List<string>();
+                stepOutput.Clear();
+                lastPopup = null;
+                preserveDisposals = 0;
+
+                Check(part.AttemptButcher(actor, SkipSkill: true, IntoInventory: true, FromCell: cell), "An eligible stock implant extraction failed to run.");
+                Check(part.Cybernetics.Count == 0 && preserveDisposals == 1
+                    && butcherOperations.SequenceEqual(success ? new[] { "take", "splatter", "energy" } : new[] { "splatter", "energy" })
+                    && (butcherLoot.GetIntProperty("FromStoredByPlayer") != 0) == success
+                    && (butcherLoot.GetStringProperty("CannotEquip") == null) == success,
+                    "Implant recovery changed loot, disposal, the original operation order or stored-by-player behavior.");
+                if (!visible)
+                {
+                    Check(stepOutput.Count == 0 && lastPopup == null, "An invisible extractor leaked a message.");
+                    continue;
+                }
+                string text = isPlayer ? lastPopup : stepOutput.Single().Message;
+                Check(isPlayer ? stepOutput.Count == 0 && lastPopupLogged : lastPopup == null,
+                    "Implant extraction changed the original popup or right-panel destination.");
+                string trimmed = ColorUtility.StripFormatting(text);
+                if (chinese)
+                {
+                    string location = adjacent ? "（在东边）" : "";
+                    string expected = (isPlayer ? "你" : "工匠") + "从遗骸" + location + (success
+                        ? "上取出了植入体。" : "上扯出了植入体，却在过程中弄坏了植入体。") + StatusMark;
+                    Check(trimmed == expected && text.Contains("{{Y|遗骸}}") && text.Contains("{{C|植入体}}")
+                        && (!isPlayer || text.StartsWith(success ? "{{g|" : "{{r|", StringComparison.Ordinal)),
+                        "Implant extraction left a pronoun, lost a direction or changed its color: " + text + " / " + expected);
+                }
+                else
+                {
+                    string direction = adjacent ? " " + Directions.GetDirectionDescription(actor, cell.GetDirectionFromCell(body.CurrentCell)) : "";
+                    string expected = (isPlayer ? "You" : "Technician") + (success
+                        ? (isPlayer ? " butcher" : " butchers") + " an implant from the corpse" + direction + "."
+                        : (isPlayer ? " rip" : " rips") + " an implant out of the corpse" + direction
+                            + (isPlayer ? ", but destroy " : ", but destroys ") + butcherLoot.them + " in the process.");
+                    Check(trimmed == expected, "The original implant extraction English changed: " + text + " / " + expected);
+                }
+            }
+            System.Console.WriteLine("Implant extraction: twelve original outcome, actor, direction and visibility cases with correct loot and energy.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            butcherLoot = null;
+            butcherOperations = null;
         }
     }
 
