@@ -27,6 +27,9 @@ CAMPFIRE_PATCHED = {"LOC-019653", "LOC-019654"}
 CAMPFIRE_REUSED = {"LOC-019656", "LOC-019657"}
 CAMPFIRE_BOOK = "LOC-019655"
 MARK = "〔第2轮〕"
+REPUTATION_CHANGE = "QudL10n.RightPanelLog.Reputation"
+REPUTATION_PROMOTION = "QudL10n.RightPanelLog.ReputationRank"
+REPUTATION_SHRINES = ("QudL10n.RightPanelLog.LOC-000831", "QudL10n.RightPanelLog.LOC-000832")
 MELEE_HIT = "QudL10n.RightPanelLog.MeleeHit"
 MELEE_INTERRUPT = "QudL10n.RightPanelLog.MeleeInterrupt"
 MELEE_OUTCOME = "QudL10n.RightPanelLog.MeleeOutcome"
@@ -319,6 +322,17 @@ def add(catalog, merged, release, audit):
 
     def state(kind, raw, text):
         write(EFFECTS, EFFECTS + ":EffectName:" + part(kind) + raw, text)
+
+    for scope, expected in ((REPUTATION_CHANGE, 14), (REPUTATION_PROMOTION, 1),
+                            (REPUTATION_SHRINES[0], 9), (REPUTATION_SHRINES[1], 10)):
+        frames = {key: node for (context, key), node in inputs.items() if context == scope}
+        if len(frames) != expected:
+            raise ValueError(f"Unexpected reputation notice count: {scope}")
+        for key, node in sorted(frames.items()):
+            text = CLEAN.sub("", value(node))
+            if scope in REPUTATION_SHRINES:
+                text = text.replace("库德", "卡德")
+            write(scope, key, text if key.startswith("WaterRitual") else text + MARK)
 
     panel_rules = effect_panel_frames(inputs, write)
     effect_panel_contexts(inputs, write)

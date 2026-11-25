@@ -2,6 +2,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.Linq;
     using System.Reflection;
     using System.Reflection.Emit;
@@ -24,7 +25,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch(typeof(Faction), nameof(Faction.GetRankText))]
     internal static class FactionRankTextPatch
     {
-        private static string DisplayRank(string rank, Faction faction)
+        internal static string DisplayRank(string rank, Faction faction)
         {
             if (!QuestText.IsChinese)
                 return rank;
@@ -47,6 +48,151 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     new CodeInstruction(OpCodes.Ldarg_0),
                     CodeInstruction.Call(typeof(FactionRankTextPatch), nameof(DisplayRank)),
                 });
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class ReputationNoticePatch
+    {
+        private const string Change = "QudL10n.RightPanelLog.Reputation";
+        private const string Promotion = "QudL10n.RightPanelLog.ReputationRank";
+        private const string Worship = "QudL10n.RightPanelLog.LOC-000831";
+        private const string Blasphemy = "QudL10n.RightPanelLog.LOC-000832";
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(Reputation), nameof(Reputation.SetFactionRank));
+            yield return AccessTools.DeclaredMethod(typeof(Reputation), nameof(Reputation.Modify), new[] {
+                typeof(Faction), typeof(int), typeof(string), typeof(TextBuilder), typeof(string),
+                typeof(bool), typeof(bool), typeof(bool), typeof(bool)
+            });
+            yield return AccessTools.DeclaredMethod(typeof(Reputation), "ApplyFactionWorshipAttitudes");
+            yield return AccessTools.DeclaredMethod(typeof(Reputation), "ApplyFactionBlasphemyAttitudes");
+        }
+
+        private static string RankNotice(string original, string factionName, string rank)
+        {
+            if (!QuestText.IsChinese || !Strings.TryGetString(Promotion, "Promoted", out string frame))
+                return original;
+            var faction = Factions.GetIfExists(factionName);
+            string name = faction == null ? factionName : faction.GetFormattedName();
+            string title = faction == null ? rank : FactionRankTextPatch.DisplayRank(rank, faction);
+            return frame.StartReplace().SetArgument("faction", CombatNoticeText.Reference(name))
+                .SetArgument("rank", title).ToString();
+        }
+
+        private static void ReputationChange(TextBuilder output, Faction faction, int amount, int score,
+            char color, string standing, string because, string type, bool singleLine)
+        {
+            if (!QuestText.IsChinese)
+                return;
+            string key = amount > 0 ? "Increase" : "Decrease";
+            if (!string.IsNullOrEmpty(because))
+                key += "WithCause";
+            string second = null;
+            if (!Strings.TryGetString(Change, key, out string frame)
+                || (standing != null && !Strings.TryGetString(Change, standing, out second)))
+                return;
+            string name = faction.GetFormattedName();
+            string line = frame.StartReplace().SetArgument("faction", name).SetArgument("amount", Math.Abs(amount))
+                .SetArgument("score", "{{" + color + "|" + score.ToString(CultureInfo.InvariantCulture) + "}}")
+                .SetArgument("cause", Reason(because, type), Silent: true).ToString();
+            if (second != null)
+                line = NativeParameterReplacers.StripRoundMarks(line) + (singleLine ? " " : "\n\n")
+                    + second.StartReplace().SetArgument("faction", name).SetArgument("color", color.ToString()).ToString();
+            output.Clear().Append(line);
+        }
+
+        private static string Reason(string because, string type)
+        {
+            if (string.IsNullOrEmpty(because))
+                return "";
+            string prefix = type switch {
+                "WaterRitualFactionAward" => "because they love ",
+                "WaterRitualAttitudeAward" => "because they regard ",
+                "WaterRitualFriendAward" => "because they admire ",
+                "WaterRitualDislikeAward" => "because they dislike ",
+                "WaterRitualHateAward" => "because they despise ",
+                _ => null,
+            };
+            if (prefix != null && because.Length > prefix.Length && because.StartsWith(prefix, StringComparison.Ordinal)
+                && Strings.TryGetString(Change, type, out string frame))
+                return frame.StartReplace().SetArgument("partner", because.Substring(prefix.Length)).ToString();
+            return NativeParameterReplacers.StripRoundMarks(because.Capitalize()).TrimEnd(',', '，');
+        }
+
+        private static TextBuilder ShrineSummary(TextBuilder output, string end, string name, bool blasphemy)
+        {
+            if (!QuestText.IsChinese)
+                return output.Append(end);
+            string prefix = (blasphemy ? "Your blasphemy against " : "Your worship of ") + name;
+            string original = output.ToString();
+            if (!original.StartsWith(prefix, StringComparison.Ordinal))
+                return output.Append(end);
+            string clause = original.Substring(prefix.Length);
+            const string mixedApproval = " while meeting with the approval of others";
+            const string mixedCondemnation = " while making you infamous to others";
+            string mixed = "";
+            if (clause.EndsWith(mixedApproval, StringComparison.Ordinal))
+                mixed = mixedApproval;
+            else if (clause.EndsWith(mixedCondemnation, StringComparison.Ordinal))
+                mixed = mixedCondemnation;
+            string key = clause.Substring(0, clause.Length - mixed.Length) switch {
+                " has made you infamous to many across Qud" => "ManyCondemn",
+                " has ennobled you in the eyes of many across Qud" => "ManyApprove",
+                " has made you infamous to some across Qud" => "SomeCondemn",
+                " has ennobled you in the eyes of some across Qud" => "SomeApprove",
+                " has been noted by some across Qud" => "SomeNoted",
+                " has been noted by many across Qud" => "ManyNoted",
+                _ => null,
+            };
+            if (key == null || !Strings.TryGetString(blasphemy ? Blasphemy : Worship,
+                key + (mixed.Length > 0 ? "Mixed" : ""), out string frame))
+                return output.Append(end);
+            return output.Clear().Append(frame.StartReplace().SetArgument("being", name ?? "").ToString()).Append("\n\n");
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var offsets = FixedNoticePatch.StockOffsets(code);
+            if (original.Name == nameof(Reputation.SetFactionRank))
+            {
+                int concat = Array.IndexOf(offsets, 0x0047);
+                if (concat >= 0 && code[concat].Calls(AccessTools.Method(typeof(string), nameof(string.Concat),
+                    new[] { typeof(string[]) })))
+                    code.InsertRange(concat + 1, new[] {
+                        CodeInstruction.LoadArgument(1), CodeInstruction.LoadArgument(2),
+                        CodeInstruction.Call(typeof(ReputationNoticePatch), nameof(RankNotice)),
+                    });
+            }
+            else if (original.Name == nameof(Reputation.Modify))
+            {
+                int sink = Array.IndexOf(offsets, 0x03B3);
+                if (sink >= 0 && code[sink].IsLdarg(4) && code[sink + 1].opcode == OpCodes.Brtrue_S)
+                    code.InsertRange(sink, new[] {
+                        CodeInstruction.LoadLocal(14).MoveLabelsFrom(code[sink]),
+                        CodeInstruction.LoadArgument(1), CodeInstruction.LoadLocal(1), CodeInstruction.LoadLocal(3),
+                        CodeInstruction.LoadLocal(4), CodeInstruction.LoadLocal(10), CodeInstruction.LoadArgument(3),
+                        CodeInstruction.LoadArgument(5), CodeInstruction.LoadArgument(8),
+                        CodeInstruction.Call(typeof(ReputationNoticePatch), nameof(ReputationChange)),
+                    });
+            }
+            else
+            {
+                bool blasphemy = original.Name == "ApplyFactionBlasphemyAttitudes";
+                int append = Array.IndexOf(offsets, blasphemy ? 0x0169 : 0x014D);
+                if (append > 0 && code[append - 1].LoadsConstant(".\n\n")
+                    && code[append].Calls(AccessTools.Method(typeof(TextBuilder), nameof(TextBuilder.Append),
+                        new[] { typeof(string) })))
+                {
+                    var name = CodeInstruction.LoadArgument(2).MoveLabelsFrom(code[append]);
+                    code[append].opcode = OpCodes.Call;
+                    code[append].operand = AccessTools.Method(typeof(ReputationNoticePatch), nameof(ShrineSummary));
+                    code.InsertRange(append, new[] { name, new CodeInstruction(blasphemy ? OpCodes.Ldc_I4_1 : OpCodes.Ldc_I4_0) });
+                }
+            }
             return code;
         }
     }

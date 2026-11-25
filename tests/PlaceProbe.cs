@@ -1416,6 +1416,7 @@ internal static partial class QuestPreviewProbe
             })
                 Check(value == (chinese ? zh : en) && code.Any(op => op.Calls(AccessTools.PropertyGetter(typeof(CommonUIStrings), property))),
                     "A modern faction control lost its original localized binding: " + property);
+            VerifyReputationNotices(chinese, game, main, hidden);
         }
         finally
         {
@@ -1430,6 +1431,124 @@ internal static partial class QuestPreviewProbe
             journalControls = null;
         }
         Console.WriteLine("Factions: native classic keyboard/controller, modern row and sort labels, dream warning, history-backed names and language cache.");
+    }
+
+    private static void VerifyReputationNotices(bool chinese, XRLGame game, Faction faction, Faction hidden)
+    {
+        var rep = game.PlayerReputation;
+        var actor = game.Player._Body;
+        var previousRandom = Stat.Rnd;
+        const string shrine = "FixtureShrine";
+        const string shrineName = "the {{Y|长老}}〔本轮〕";
+        const string mark = "〔第2轮〕";
+        string name = faction.GetFormattedName();
+        try
+        {
+            game.Player._Body = null;
+            lastPopup = null;
+            rep.SetFactionRank(faction.Name, "fixture apprentice");
+            Check(lastPopup == null && rep.FactionRanks[faction.Name] == "fixture apprentice",
+                "Silent faction promotion did not retain its rank without output.");
+            rep.SetFactionRank(faction.Name, "fixture apprentice", Message: true, Capitalize: false);
+            Check(rep.FactionRanks[faction.Name] == "fixture apprentice" && lastPopup == (chinese
+                ? "你在{{C|" + name + "}}的阶位升为fixture apprentice。" + mark
+                : "You are promoted to the " + Faction.GetRankTerm(faction.Name) + " of fixture apprentice."),
+                "Faction promotion changed rank identity or used the wrong display: " + lastPopup);
+
+            using var output = XRL.World.Text.TextBuilder.Get();
+            foreach (var (type, verb, localized) in new[] {
+                ("WaterRitualFactionAward", "love", "喜爱"), ("WaterRitualAttitudeAward", "regard", "在意"),
+                ("WaterRitualFriendAward", "admire", "敬重"), ("WaterRitualDislikeAward", "dislike", "不喜欢"),
+                ("WaterRitualHateAward", "despise", "鄙视"),
+            })
+            {
+                rep.ReputationValues[faction.Name] = 100;
+                string because = "because they " + verb + " the {{Y|长老}}〔本轮〕";
+                int delta = verb is "dislike" or "despise" ? -25 : 25;
+                int score = 100 + delta;
+                string scoreTag = "{{" + Reputation.GetColor(score) + "|" + score + "}}";
+                string expected = chinese
+                    ? "因为这个派系" + localized + "{{Y|长老}}，你在{{C|" + name + "}}的声望"
+                        + (delta > 0 ? "上升了{{G|" : "下降了{{R|") + "25}}点，现为" + scoreTag + "。" + mark
+                    : because.Capitalize() + ", your reputation with {{C|" + name + "}} "
+                        + (delta > 0 ? "increased by {{G|" : "decreased by {{R|") + "25}} to " + scoreTag + ".";
+                rep.Modify(faction, delta, because, output.Clear(), type);
+                Check(rep.Get(faction) == score && output.ToString() == expected + "\n",
+                    "Water-ritual reputation detail diverged for " + type + ": " + output.ToString());
+            }
+            foreach (var (start, delta, standing, label, singleLine) in new[] {
+                (RuleSettings.REPUTATION_LOVED - 5, 10, "loved", "十分爱戴", true),
+                (RuleSettings.REPUTATION_LIKED - 5, 10, "favored", "青睐", false),
+                (RuleSettings.REPUTATION_DISLIKED - 5, 10, "indifferent", "不冷不热", true),
+                (RuleSettings.REPUTATION_DISLIKED + 5, -10, "disliked", "厌恶", false),
+                (RuleSettings.REPUTATION_HATED + 5, -10, "despised", "鄙视", true),
+            })
+            {
+                rep.ReputationValues[faction.Name] = start;
+                rep.Modify(faction, delta, SingleLine: singleLine);
+                string tag = "{{" + Reputation.GetColor(start + delta) + "|" + (chinese ? label : standing) + "}}";
+                string separator = singleLine ? " " : "\n\n";
+                Check(rep.Get(faction) == start + delta && lastPopup.Contains(separator) && lastPopup.Contains(tag)
+                    && (!chinese || (lastPopup.EndsWith(mark, StringComparison.Ordinal)
+                        && lastPopup.IndexOf(mark, StringComparison.Ordinal) == lastPopup.LastIndexOf(mark, StringComparison.Ordinal))),
+                    "A reputation standing, separator, or translated marker diverged: " + lastPopup);
+            }
+            lastPopup = null;
+            int before = rep.Get(faction);
+            rep.Modify(faction, 0);
+            rep.Modify(faction, 5, Silent: true);
+            Check(lastPopup == null && rep.Get(faction) == before + 5, "Silent and zero reputation changes altered output or state.");
+
+            var shrineCases = new[] {
+                (1200, 0, "ManyApprove", " has ennobled you in the eyes of many across Qud"),
+                (1200, -100, "ManyApproveMixed", " has ennobled you in the eyes of many across Qud while making you infamous to others"),
+                (-1200, 0, "ManyCondemn", " has made you infamous to many across Qud"),
+                (-1200, 100, "ManyCondemnMixed", " has made you infamous to many across Qud while meeting with the approval of others"),
+                (350, 0, "SomeApprove", " has ennobled you in the eyes of some across Qud"),
+                (350, -100, "SomeApproveMixed", " has ennobled you in the eyes of some across Qud while making you infamous to others"),
+                (-350, 0, "SomeCondemn", " has made you infamous to some across Qud"),
+                (-350, 100, "SomeCondemnMixed", " has made you infamous to some across Qud while meeting with the approval of others"),
+                (100, 0, "SomeNoted", " has been noted by some across Qud"),
+                (600, -600, "ManyNoted", " has been noted by many across Qud"),
+            };
+            foreach (bool blasphemy in new[] { false, true })
+            {
+                var apply = AccessTools.DeclaredMethod(typeof(Reputation),
+                    blasphemy ? "ApplyFactionBlasphemyAttitudes" : "ApplyFactionWorshipAttitudes");
+                string scope = "QudL10n.RightPanelLog." + (blasphemy ? "LOC-000832" : "LOC-000831");
+                foreach (var (visible, unseen, key, clause) in shrineCases)
+                {
+                    if (!blasphemy && key == "ManyNoted")
+                        continue;
+                    faction.FactionWorshipAttitudes[shrine] = blasphemy ? -visible : visible;
+                    hidden.FactionWorshipAttitudes[shrine] = blasphemy ? -unseen : unseen;
+                    rep.ReputationValues[faction.Name] = rep.ReputationValues[hidden.Name] = 0;
+                    Stat.Rnd = new Random(32);
+                    int expectedVisible = GivesRep.VaryRep(visible);
+                    int expectedHidden = unseen != 0 ? GivesRep.VaryRep(unseen) : 0;
+                    Stat.Rnd = new Random(32);
+                    apply.Invoke(rep, new object[] { shrine, shrineName });
+                    string header = chinese ? Strings._S(scope, key).Replace("=being|reviewZhReference|reviewZhWithoutMark=", "{{Y|长老}}")
+                        : (blasphemy ? "Your blasphemy against " : "Your worship of ") + shrineName + clause + ".";
+                    Check(rep.Get(faction) == expectedVisible && rep.Get(hidden) == expectedHidden
+                        && lastPopup.StartsWith(header + "\n\n", StringComparison.Ordinal)
+                        && lastPopup.Contains("{{C|" + name + "}}") && !lastPopup.Contains(hidden.DisplayName),
+                        "Shrine summary, visible detail order or hidden reputation diverged for " + key + ": " + lastPopup);
+                }
+                faction.FactionWorshipAttitudes[shrine] = hidden.FactionWorshipAttitudes[shrine] = 0;
+                lastPopup = null;
+                apply.Invoke(rep, new object[] { shrine, shrineName });
+                Check(lastPopup == null, "An unnoticed shrine event produced output.");
+            }
+        }
+        finally
+        {
+            game.Player._Body = actor;
+            Stat.Rnd = previousRandom;
+            faction.FactionWorshipAttitudes.Remove(shrine);
+            hidden.FactionWorshipAttitudes.Remove(shrine);
+        }
+        Console.WriteLine("Reputation notices: promotion, five water ritual causes, five standings, and 19 shrine branches passed.");
     }
 
     private static void VerifyOptionsDisplay(bool chinese, string catalog, string gameData)

@@ -37,6 +37,7 @@ from place_catalog import (
     TERMINAL_POWER_SCOPES, TERMINAL_SCOPE, VISIT_SCOPE,
 )
 from status_notice_catalog import (
+    REPUTATION_CHANGE, REPUTATION_PROMOTION, REPUTATION_SHRINES,
     DAMAGE_COLD, DAMAGE_DEFAULT, DAMAGE_IMPALEMENT, DAMAGE_SHRAPNEL, HOOKED_BREAK, IMPALER, LATCH_DETAILS, MARK as STATUS_MARK, MEAL, SPOT,
     CRACKED_NOTICE, CRIPPLE_NOTICE, EFFECT_PANEL_SCOPE, ENGULFMENT, MELEE_GUARD, MELEE_HIT, MELEE_INTERRUPT, MELEE_OUTCOME, STATUS_FEEDBACK,
     KICKBACK, REALITY_CONTEST, TRAP_CAUSE, TWO_HEADED,
@@ -334,6 +335,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.add(PLACE_NAME_RECORDS)
     runtime_only.update(context for context, _ in fields if context.startswith(OPTION_VALUE_PREFIX))
     runtime_only.add(INCANTATION_MODIFIER)
+    runtime_only.update({REPUTATION_CHANGE, REPUTATION_PROMOTION, *REPUTATION_SHRINES})
     runtime_only.update({COLLISION, COMPANION, EXPLOSION_DEATH, QUILL_DAMAGE, QUILL_FRAGMENT_CONTEXT, RECIPE_INGREDIENT_SCOPE, "QudL10n.LOC-004366"})
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
                 and case["context"] not in runtime_only]

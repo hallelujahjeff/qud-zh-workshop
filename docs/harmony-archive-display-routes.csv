@@ -266,3 +266,7 @@
 060058E7,XRL.World.Faction.get_DisplayName,0.161.0,派系名称显示位置挂钩,离线实跑经典和现代显示、五种苏丹教团、生成居民和结局名并保留原名查询
 06005968,XRL.World.FactionInterest.GetDescription,0.161.0,Harmony 描述缓存更新,实跑换语言后重新计算已有描述，保留扩展提供的说明
 06002B3E,Qud.UI.FactionsStatusScreen.ShowScreen,0.161.0,既有原版中文查表,核对原版展开全部、折叠全部、筛选和排序标签的实际查表键
+06005989,XRL.World.Reputation.SetFactionRank,0.162.0,Harmony 晋升显示挂钩,双语实跑晋升和静默路径并核对保存的阶位
+06005997,XRL.World.Reputation.Modify,0.162.0,Harmony 声望显示挂钩,双语实跑两种明细出口、五种水礼原因和五种新态度
+060059B2,XRL.World.Reputation.ApplyFactionWorshipAttitudes,0.162.0,Harmony 神龛总览挂钩,双语实跑九种总览并核对分值和隐藏派系
+060059BA,XRL.World.Reputation.ApplyFactionBlasphemyAttitudes,0.162.0,Harmony 神龛总览挂钩,双语实跑十种总览并核对分值和隐藏派系
