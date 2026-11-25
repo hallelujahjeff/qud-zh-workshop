@@ -4,8 +4,10 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Xml.Linq;
+using Genkit;
 using HarmonyLib;
 using HistoryKit;
+using Newtonsoft.Json.Linq;
 using Qud.API;
 using XRL;
 using XRL.Annals;
@@ -14,11 +16,201 @@ using XRL.Core;
 using XRL.Language;
 using XRL.Names;
 using XRL.Rules;
+using XRL.World;
+using XRL.World.Parts;
+using XRL.World.ZoneBuilders;
 using Strings = XRL.Language.Strings;
 
 internal static partial class QuestPreviewProbe
 {
     private static HashSet<int> farmFrames;
+    private static VillageBase wallVillage;
+    private static string wallStyle;
+    private static Queue<GameObject> wallPlants;
+    private static Queue<GameObject> wallAnimals;
+
+    private static bool WallPopulationName(VillageBase __instance, string tablePrefix, ref string __result)
+    {
+        if (__instance != wallVillage || tablePrefix != "Village_VillageWallStyle")
+            return true;
+        __result = "QudZhVillageWallFixture";
+        return false;
+    }
+
+    private static bool WallPopulation(string PopulationName, ref PopulationResult __result)
+    {
+        if (wallVillage == null || PopulationName != "QudZhVillageWallFixture")
+            return true;
+        __result = new PopulationResult(wallStyle);
+        return false;
+    }
+
+    private static bool WallPlant(VillageBase __instance, ref GameObject __result)
+    {
+        if (__instance != wallVillage)
+            return true;
+        __result = wallPlants.Dequeue();
+        return false;
+    }
+
+    private static bool WallAnimal(VillageBase __instance, ref GameObject __result)
+    {
+        if (__instance != wallVillage)
+            return true;
+        __result = wallAnimals.Dequeue();
+        return false;
+    }
+
+    private static bool WallObject(string ObjectBlueprint, ref GameObject __result)
+    {
+        if (wallVillage == null || ObjectBlueprint is not ("BaseSedimentaryRock" or "BrinestalkWall"))
+            return true;
+        __result = new GameObject();
+        GC.SuppressFinalize(__result);
+        __result.SetBlueprint(new GameObjectBlueprint { Name = ObjectBlueprint });
+        __result.AddPart(new Render { ParentObject = __result, DisplayName = "fixture", Tile = "Items/fixture.bmp" }, DoRegistration: false);
+        __result.AddPart(new Description { ParentObject = __result }, DoRegistration: false);
+        return false;
+    }
+
+    private static void VerifyVillageWalls(bool chinese, string catalog)
+    {
+        const string scope = "VillageBase getAVillageWall ";
+        const string bone = "Replacer =GameObject.bone.of.name= ";
+        const string skin = "Replacer =GameObject.skin.of.name= ";
+        var records = XElement.Load(catalog).Elements("string").Select(node =>
+            ((string)node.Attribute("Context"), (string)node.Attribute("ID"), (string)node.Attribute("Value"))).ToArray();
+        var frames = records.Where(row => row.Item1?.StartsWith(scope, StringComparison.Ordinal) == true
+            || row.Item1?.StartsWith(bone, StringComparison.Ordinal) == true
+            || row.Item1?.StartsWith(skin, StringComparison.Ordinal) == true)
+            .Select(row => (Context: row.Item1, ID: row.Item2, Display: row.Item3)).ToArray();
+        if (frames.Length == 0)
+            return;
+        Check(frames.Length == 12, "Expected eight wall frames and four material name variants.");
+        if (chinese)
+        {
+            var root = HistoricSpice.root;
+            var source = (JObject)root["elements"];
+            var localized = (JObject)root["nativeTemplateReview"]["elements"];
+            Check(source.Properties().Select(item => item.Name).SequenceEqual(localized.Properties().Select(item => item.Name))
+                && source.Properties().All(item => item.Value["adjectives"].Count() == localized[item.Name]["adjectives"].Count())
+                && root["instancesOf"]["tar"].Count() == root["nativeTemplateReview"]["instancesOf"]["tar"].Count(),
+                "Village wall spice pools acquired a different draw count or order.");
+        }
+        var table = AccessTools.Method(typeof(StringsLoader), "ContextStrings");
+        var strings = frames.Select(row => ((StringMap<string>)table.Invoke(null, new object[] { row.Context }), row.ID, row.Display)).ToArray();
+        var oldCore = XRLCore.Core;
+        var oldStat = (Stat.Rand, Stat.Rnd, Stat.Rnd2, Stat.Rnd4, Stat.Rnd5, Calc.R);
+        var oldHistory = HistoricStringExpander.nullHistory;
+        var factoryField = AccessTools.Field(typeof(GameObjectFactory), "_Factory");
+        var oldFactory = factoryField.GetValue(null);
+        var fixture = new Harmony("hallelujahjeff.qud.zh.wall.fixture");
+        var patches = new[] {
+            (AccessTools.Method(typeof(VillageBase), nameof(VillageBase.ResolvePopulationTableName)), nameof(WallPopulationName)),
+            (AccessTools.Method(typeof(PopulationManager), nameof(PopulationManager.RollOneFrom)), nameof(WallPopulation)),
+            (AccessTools.Method(typeof(VillageBase), nameof(VillageBase.getARegionalPlant)), nameof(WallPlant)),
+            (AccessTools.Method(typeof(VillageBase), nameof(VillageBase.getARegionalCreature)), nameof(WallAnimal)),
+            (AccessTools.Method(typeof(GameObjectFactory), nameof(GameObjectFactory.CreateObject), new[] { typeof(string) }), nameof(WallObject)),
+        };
+        try
+        {
+            var core = Blank<XRLCore>();
+            core.Game = Blank<XRLGame>();
+            core.Game.StringGameState = new Dictionary<string, string>();
+            XRLCore.Core = core;
+            factoryField.SetValue(null, new GameObjectFactory());
+            foreach (var (method, name) in patches)
+                fixture.Patch(method, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), name)));
+            var poplar = CookbookObject("WallPoplar", chinese ? "{{G|沉水杨〔本轮〕}}" : "{{G|water poplar}}");
+            var willow = CookbookObject("WallWillow", chinese ? "盐柳" : "salt willow");
+            var animal = CookbookObject("WallCrab", chinese ? "{{C|咬颚兽〔本轮〕}}" : "{{C|snapjaw}}");
+            var named = CookbookObject("WallNamed", chinese ? "{{M|裂角〔本轮〕}}" : "{{M|Split Horn}}");
+            foreach (var (obj, tile, color) in new[] { (poplar, "G", "y"), (willow, "g", "Y"), (animal, "C", "r"), (named, "M", "b") })
+            {
+                obj.Render.ColorString = "&" + tile;
+                obj.Render.TileColor = "&" + tile;
+                obj.Render.DetailColor = color;
+            }
+            poplar.SetStringProperty("SemanticPlank", "stave");
+            willow.SetStringProperty("SemanticFiber", "strip");
+            willow.SetStringProperty("SemanticFiberMaterial", "bark");
+            animal.SetStringProperty("SemanticHardMaterial", "chitin");
+            named.SetIntProperty("ProperNoun", 1);
+            named.GetBlueprint().xTags = new Dictionary<string, Dictionary<string, string>> {
+                ["TextFragments"] = new Dictionary<string, string> { ["Skin"] = "cuticle" },
+            };
+            int SeedFor(int seed, int draw)
+            {
+                while (true)
+                {
+                    Stat.ReseedFrom(seed);
+                    if (Stat.Random(1, 2) == draw)
+                        return seed;
+                    seed++;
+                }
+            }
+            foreach (var (style, draw, plants, animals, name, material) in new[] {
+                ("planks", 1, new[] { poplar, poplar }, Array.Empty<GameObject>(), "沉水杨篱墙", "绳子"),
+                ("planks", 1, new[] { poplar, willow }, Array.Empty<GameObject>(), "沉水杨篱墙", "盐柳的树皮制成的条带"),
+                ("planks", 2, new[] { poplar }, new[] { named }, "沉水杨篱墙", "裂角的表皮"),
+                ("bone", 1, Array.Empty<GameObject>(), new[] { animal }, "咬颚兽甲壳质压成的墙", "几只被宰杀的咬颚兽"),
+                ("bone", 1, Array.Empty<GameObject>(), new[] { named }, "裂角的骨压成的墙", "从裂角身上取下的骨"),
+            })
+            for (int sample = 0; sample < 4; sample++)
+            {
+                int seed = SeedFor(sample * 29, draw);
+                (string Name, string Text, string Blueprint, string Color, string Tile, string Detail, int[] Random) Run(bool translate)
+                {
+                    if (chinese)
+                        foreach (var (group, id, display) in strings)
+                            group[id] = translate ? display : id;
+                    Stat.ReseedFrom(seed);
+                    HistoricStringExpander.nullHistory = new History(0, new Random(seed));
+                    wallVillage = new VillageBase();
+                    wallStyle = style;
+                    wallPlants = new Queue<GameObject>(plants);
+                    wallAnimals = new Queue<GameObject>(animals);
+                    GameObject wall = wallVillage.getAVillageWall();
+                    GameObject copy = wallVillage.getAVillageWall();
+                    GC.SuppressFinalize(wall);
+                    GC.SuppressFinalize(copy);
+                    Check(wall != copy && wall != wallVillage.villageWallPrototype && wallPlants.Count + wallAnimals.Count == 0
+                        && copy.DisplayName == wall.DisplayName && copy.GetPart<Description>().Short == wall.GetPart<Description>().Short,
+                        "The original generated wall cache or copy changed.");
+                    return (wall.DisplayName, wall.GetPart<Description>().Short, wall.Blueprint,
+                        wall.Render.ColorString, wall.Render.TileColor, wall.Render.DetailColor,
+                        new[] { Stat.Rand.Next(), Stat.Rnd.Next(), Stat.Rnd2.Next(), Stat.Rnd4.Next(), Stat.Rnd5.Next(),
+                            Calc.R.Next(), HistoricStringExpander.nullHistory.r.Next() });
+                }
+                var original = Run(false);
+                var display = Run(true);
+                Check(display.Random.SequenceEqual(original.Random)
+                    && (display.Blueprint, display.Color, display.Tile, display.Detail) == (original.Blueprint, original.Color, original.Tile, original.Detail),
+                    "The wall text changed the original dice, material type or colours.");
+                Check(chinese ? display.Name == name + StatusMark && display.Text.EndsWith(StatusMark, StringComparison.Ordinal)
+                        && display.Text.Contains(material) && !display.Name.Contains("〔本轮〕") && !display.Text.Contains("〔本轮〕")
+                        && (style != "planks" || display.Text.Contains("杆材"))
+                    : (display.Name, display.Text) == (original.Name, original.Text) && !display.Text.Contains(StatusMark),
+                    "Wrong generated wall name or detail: " + display.Name + " / " + display.Text);
+            }
+        }
+        finally
+        {
+            if (chinese)
+                foreach (var (group, id, display) in strings)
+                    group[id] = display;
+            foreach (var (method, name) in patches)
+                fixture.Unpatch(method, AccessTools.Method(typeof(QuestPreviewProbe), name));
+            wallVillage = null;
+            wallPlants = wallAnimals = null;
+            XRLCore.Core = oldCore;
+            factoryField.SetValue(null, oldFactory);
+            HistoricStringExpander.nullHistory = oldHistory;
+            (Stat.Rand, Stat.Rnd, Stat.Rnd2, Stat.Rnd4, Stat.Rnd5, Calc.R) = oldStat;
+        }
+        System.Console.WriteLine("Village walls: " + (chinese ? "zh" : "en")
+            + " 20 generated walls across five original branches, copied wall fields and RNG.");
+    }
 
     private static void ObserveFarmFrame(int frame) => farmFrames?.Add(frame);
 

@@ -42,7 +42,7 @@ from remaining_notice_catalog import (BAETYL_FRAMES, CONSUMED, DISASSEMBLY, DISA
                                       BODY_PRESENTATION, CODA_SHRINE, DEPLOYMENT, DEPLOYMENT_LABEL, FIELD_PICKER,
                                       GENDER_PROMPT, ITEM_RULES, PRONOUN_PROMPTS,
                                       QUEST_ACTION, QUEST_ACTION_DISPLAY, QUEST_INTERACTION, TINKER_ACTIONS, TINKER_SNAPSHOT,
-                                      VENDOR_REPAIR_IDENTIFY, VENDOR_TITLE)
+                                      VENDOR_REPAIR_IDENTIFY, VENDOR_TITLE, VILLAGE_WALL)
 from damage_death_catalog import RUNTIME as DAMAGE_DEATH
 from special_death_catalog import ROCKS, SCOPE as SPECIAL_DEATH
 from native_template_catalog import DESCRIPTION_SCOPE
@@ -284,6 +284,11 @@ def verify(game, merged, review, audit, out, payload):
             fixtures[index] = case = dict(case, expected=expected, suffix=STATUS_MARK)
         if case["context"] == REALITY_CONTEST:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
+        if case["context"].startswith(VILLAGE_WALL):
+            expected = case["expected"]
+            if case["context"] == VILLAGE_WALL + "bone display name animal":
+                expected = expected.removeprefix("压实的") + "压成的墙"
+            fixtures[index] = case = dict(case, expected=expected, suffix=STATUS_MARK)
         if case["context"] in {STUCK_STATE, STUCK_MOVE, STUCK_FALLBACK, STUCK_PARTICLE}:
             expected = case["expected"].replace("擒住", "抓住") if case["context"] == STUCK_PARTICLE else case["expected"]
             fixtures[index] = case = dict(case, expected=expected, suffix=STATUS_MARK)

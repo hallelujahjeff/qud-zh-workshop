@@ -109,6 +109,8 @@ CODA_WORDS = {
 }
 CODA_SHRINE = "QudL10n.LOC-011668"
 DISCHARGE = "Physics ApplyDischarge "
+VILLAGE_WALL = "VillageBase getAVillageWall "
+MATERIAL_NAME_PREFIXES = ("Replacer =GameObject.bone.of.name= ", "Replacer =GameObject.skin.of.name= ")
 FIELD_PICKER = "PickTarget Pick Line Top Bar "
 DEPLOYMENT = "DeployableInfrastructure "
 DEPLOYMENT_LABEL = DEPLOYMENT + "TargetPicker Multi (with Noun)"
@@ -333,6 +335,19 @@ def add(catalog, merged):
             raise ValueError(f"Unexpected duplicate field picker or deployment frame: {context}")
         ET.SubElement(root, "string", Context=context, ID=raw,
                       Value=translation + ("" if context == DEPLOYMENT_LABEL else MARK), QudL10nScoped="true")
+    for (context, raw), source in sorted(inputs.items()):
+        wall = context.startswith(VILLAGE_WALL) and not context.endswith("finalizer")
+        if not wall and not context.startswith(MATERIAL_NAME_PREFIXES):
+            continue
+        translation = CLEAN.sub("", value(source)).replace("=subject.refname=", "=subject.refname|reviewZhWithoutMark=")
+        translation = translation.replace("=subject.fragment:Skin:皮=", "=subject.fragment:Skin:skin|reviewZhCodaWord:material=")
+        if context == VILLAGE_WALL + "bone display name animal":
+            translation = "=primaryAnimal.bone.of.name|strip=压成的墙"
+        for name in ("primaryPlant", "secondaryPlant", "primaryAnimal"):
+            translation = translation.replace(f"={name}.refname|strip=", f"={name}.refname|strip|reviewZhWithoutMark=")
+        if (context, raw) in existing:
+            raise ValueError(f"Unexpected duplicate village wall or material name frame: {context}")
+        ET.SubElement(root, "string", Context=context, ID=raw, Value=translation + (MARK if wall else ""), QudL10nScoped="true")
     for key, translation in QUEST_PLANS.items():
         ET.SubElement(root, "string", Context=QUEST_ACTION_DISPLAY, ID=key, Value=translation, QudL10nScoped="true")
     for kind, terms in CODA_WORDS.items():

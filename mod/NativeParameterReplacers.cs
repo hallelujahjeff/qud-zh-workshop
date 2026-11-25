@@ -46,6 +46,18 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private const string BodySlots = "HallelujahJeff.QudZh.BodySlots";
 
+        private static string Material(VariableContext context, string kind)
+        {
+            string original = StripRoundMarks(context.Value.ToString());
+            return Strings.TryGetString("QudNativeReview Annal " + kind, original, out string text) ? text : original;
+        }
+
+        [VariablePostProcessor(new[] { "reviewZhHardMaterial" })]
+        public static string HardMaterial(VariableContext context) => Material(context, "hard-material");
+
+        [VariablePostProcessor(new[] { "reviewZhBuildingMaterial" })]
+        public static string BuildingMaterial(VariableContext context) => Material(context, "building-material");
+
         [VariablePostProcessor(new[] { "reviewZhAction" })]
         public static string Action(VariableContext context)
         {

@@ -795,6 +795,7 @@ internal static partial class QuestPreviewProbe
             string cookbookTitle = VerifyCookbookTitles(chinese, gameData, catalog, markovDialogueFrames);
             VerifyCampfireIngredients(chinese, gameData, workshop, cookbookTitle);
             VerifyFarmNames(chinese, catalog, gameData, Path.GetDirectoryName(auditPath));
+            VerifyVillageWalls(chinese, catalog);
             System.Console.WriteLine("History vocabulary: stock JSON registration with language filter.");
         }
         finally
