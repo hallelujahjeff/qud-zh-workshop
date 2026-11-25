@@ -700,6 +700,141 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     }
 
     [HarmonyPatch]
+    internal static class CompanionAbilityDisplayPatch
+    {
+        private const string Menu = "QudL10n.Character.CompanionAbility";
+        private const string Direction = "QudL10n.Character.CompanionAndImplants";
+        private const string Follow = "QudL10n.ItemEquipment.Interaction.Follow";
+        private const string Log = "QudL10n.RightPanelLog.LOC-";
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.DeclaredMethod(typeof(GameObject), "ChangeCompanionAbilityUse"),
+            AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.CheckCompanionDirection)),
+            AccessTools.DeclaredMethod(typeof(GameObject), "HandleInventoryActionEvent"),
+        };
+
+        private static string Name(ActivatedAbilityEntry ability)
+            => QuestText.IsChinese ? NativeParameterReplacers.StripRoundMarks(AbilityStatusText.AbilityName(ability)) : ability.DisplayName;
+
+        private static string Badge(string badge) => ClassicInterfaceText.Find(Menu, badge) ?? badge;
+
+        private static string CompanionName(GameObject companion)
+            => CombatNoticeText.Reference(CombatNoticeText.Name(companion));
+
+        private static string Prompt(string prefix, string owned, string suffix, GameObject companion)
+            => (QuestText.IsChinese ? CharacterSheetText.Frame(Menu, "Prompt", ("companion", CompanionName(companion))) : null)
+                ?? string.Concat(prefix, owned, suffix);
+
+        private static string Outcome(string owned, string verb, string state, string punctuation, GameObject companion,
+            ActivatedAbilityEntry ability)
+        {
+            if (QuestText.IsChinese)
+            {
+                string text = state switch
+                {
+                    "on" when verb == " is now toggled " => Response("000904", "Enabled", companion, ability),
+                    "off" when verb == " is now toggled " => Response("000904", "Disabled", companion, ability),
+                    "allowed" when verb == " is now " => Response("000906", "Allowed", companion, ability),
+                    "forbidden" when verb == " is now " => Response("000906", "Forbidden", companion, ability),
+                    _ => null,
+                };
+                if (text != null)
+                    return text;
+            }
+            return string.Concat(owned, verb, state, punctuation);
+        }
+
+        private static string Response(string loc, string key, GameObject companion, ActivatedAbilityEntry ability)
+            => CharacterSheetText.Frame(Log + loc, key, ("companion", CompanionName(companion)), ("ability", Name(ability)));
+
+        private static string Failed(string owned, string suffix, GameObject companion, ActivatedAbilityEntry ability)
+            => (QuestText.IsChinese ? Response("000905", "Statement", companion, ability) : null)
+                ?? string.Concat(owned, suffix);
+
+        private static string CannotHear(string subject, string suffix, GameObject companion)
+            => (QuestText.IsChinese ? CharacterSheetText.Frame(Direction, "CannotHear", ("subject", CompanionName(companion))) : null)
+                ?? string.Concat(subject, suffix);
+
+        private static string FollowPrompt(string prefix, string companion, string suffix, InventoryActionEvent action)
+            => (QuestText.IsChinese ? CharacterSheetText.Frame(Follow, "DistancePrompt", ("companion", CompanionName(action.Item))) : null)
+                ?? string.Concat(prefix, companion, suffix);
+
+        private static string Distance(string label) => ClassicInterfaceText.Find(Follow, label) ?? label;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase __originalMethod)
+        {
+            var code = instructions.ToList();
+            int[] offsets = FixedNoticePatch.StockOffsets(code);
+            int At(int offset) => Array.IndexOf(offsets, offset);
+            bool Literal(int offset, string expected)
+            {
+                int i = At(offset);
+                return i >= 0 && code[i].opcode == OpCodes.Ldstr && Equals(code[i].operand, expected);
+            }
+            bool Concat(int offset, params Type[] types)
+            {
+                int i = At(offset);
+                return i >= 0 && code[i].Calls(AccessTools.Method(typeof(string), nameof(string.Concat), types));
+            }
+
+            var str = typeof(string);
+            if (__originalMethod.Name == "HandleInventoryActionEvent")
+            {
+                var distances = new[] { (0x500, "close"), (0x508, "medium"), (0x510, "far") };
+                if (Literal(0x4E4, " to follow at what distance?") && Concat(0x4E9, str, str, str)
+                    && distances.All(label => Literal(label.Item1, label.Item2)))
+                {
+                    foreach (var (offset, _) in distances.Reverse())
+                        code.Insert(At(offset) + 1, CodeInstruction.Call(typeof(CompanionAbilityDisplayPatch), nameof(Distance)));
+                    ReplaceConcat(code, At(0x4E9), nameof(FollowPrompt), CodeInstruction.LoadArgument(1));
+                }
+                return code;
+            }
+            if (__originalMethod.Name == nameof(GameObject.CheckCompanionDirection))
+            {
+                if (Literal(0x4A, " hear you!") && Concat(0x4F, str, str))
+                    ReplaceConcat(code, At(0x4F), nameof(CannotHear), CodeInstruction.LoadArgument(1));
+                return code;
+            }
+
+            var badges = new[] {
+                (0x9B, " {{g|[toggled on]}}"), (0xAB, " {{y|[toggled off]}}"),
+                (0xC4, " {{K|[forbidden]}}"), (0xD4, " {{Y|[allowed]}}"),
+            };
+            int name = At(0x69);
+            if (name < 0 || code[name].opcode != OpCodes.Ldfld
+                || !Equals(code[name].operand, AccessTools.Field(typeof(ActivatedAbilityEntry), nameof(ActivatedAbilityEntry.DisplayName)))
+                || !badges.All(badge => Literal(badge.Item1, badge.Item2))
+                || !Literal(0x14E, " abilities to forbid or allow.") || !Concat(0x153, str, str, str)
+                || !Literal(0x1FF, " is now toggled ") || !Concat(0x21E, str, str, str, str)
+                || !Literal(0x24C, " cannot be toggled at this time.") || !Concat(0x251, str, str)
+                || !Literal(0x290, " is now ") || !Concat(0x2AF, str, str, str, str))
+                return code;
+
+            ReplaceConcat(code, At(0x2AF), nameof(Outcome), CodeInstruction.LoadArgument(1), CodeInstruction.LoadLocal(9));
+            ReplaceConcat(code, At(0x251), nameof(Failed), CodeInstruction.LoadArgument(1), CodeInstruction.LoadLocal(9));
+            ReplaceConcat(code, At(0x21E), nameof(Outcome), CodeInstruction.LoadArgument(1), CodeInstruction.LoadLocal(9));
+            ReplaceConcat(code, At(0x153), nameof(Prompt), CodeInstruction.LoadArgument(1));
+            foreach (var (offset, _) in badges.Reverse())
+                code.Insert(At(offset) + 1, CodeInstruction.Call(typeof(CompanionAbilityDisplayPatch), nameof(Badge)));
+            code[name].opcode = OpCodes.Call;
+            code[name].operand = AccessTools.Method(typeof(CompanionAbilityDisplayPatch), nameof(Name));
+            return code;
+        }
+
+        private static void ReplaceConcat(List<CodeInstruction> code, int index, string replacement, params CodeInstruction[] args)
+        {
+            var original = code[index];
+            args[0].labels.AddRange(original.labels);
+            args[0].blocks.AddRange(original.blocks);
+            original.labels.Clear();
+            original.blocks.Clear();
+            original.operand = AccessTools.Method(typeof(CompanionAbilityDisplayPatch), replacement);
+            code.InsertRange(index, args);
+        }
+    }
+
+    [HarmonyPatch]
     internal static class EffectDisplayPatch
     {
         private static readonly MethodInfo Book = AccessTools.Method(typeof(GameObject), nameof(GameObject.ShowActiveEffects));

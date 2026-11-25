@@ -107,6 +107,14 @@ STUCK_MOVE = "QudL10n.RightPanelLog.Stuck"
 STUCK_FALLBACK = "QudL10n.LOC-014641"
 STUCK_PARTICLE = "QudL10n.LOC-002380"
 COMPANION = "QudL10n.Character.CompanionStatus"
+COMPANION_ABILITY = "QudL10n.Character.CompanionAbility"
+COMPANION_DIRECTION = "QudL10n.Character.CompanionAndImplants"
+COMPANION_FOLLOW = "QudL10n.ItemEquipment.Interaction.Follow"
+COMPANION_ABILITY_LOGS = {
+    "QudL10n.RightPanelLog.LOC-000904": ("Enabled", "Disabled"),
+    "QudL10n.RightPanelLog.LOC-000905": ("Statement",),
+    "QudL10n.RightPanelLog.LOC-000906": ("Allowed", "Forbidden"),
+}
 COMPANION_NATIVE_LABELS = {
     "asleep": "Asleep Effect Companion Status",
     "choking on ash": "AshPoison Effect Companion Status",
@@ -378,6 +386,18 @@ def add(catalog, merged, release, audit):
 
     def state(kind, raw, text):
         write(EFFECTS, EFFECTS + ":EffectName:" + part(kind) + raw, text)
+
+    for scope, keys in {
+        **COMPANION_ABILITY_LOGS,
+        COMPANION_ABILITY: ("Prompt", " {{g|[toggled on]}}", " {{y|[toggled off]}}",
+                            " {{K|[forbidden]}}", " {{Y|[allowed]}}"),
+        COMPANION_DIRECTION: ("CannotHear",),
+        COMPANION_FOLLOW: ("DistancePrompt",),
+    }.items():
+        for key in keys:
+            write(scope, key, CLEAN.sub("", value(inputs[scope, key])) + MARK)
+    for key, text in (("close", "近"), ("medium", "中"), ("far", "远")):
+        write(COMPANION_FOLLOW, key, text + MARK)
 
     for scope, key in REALITY_STATUS_TEXT:
         write(scope, key, CLEAN.sub("", value(inputs[scope, key])) + MARK)

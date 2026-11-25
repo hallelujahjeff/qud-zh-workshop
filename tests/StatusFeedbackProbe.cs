@@ -974,6 +974,161 @@ internal static partial class QuestPreviewProbe
             + " stock distance, fifteen labels, priority ties, duplicate keys, custom text and empty output.");
     }
 
+    private sealed class CompanionAbilityFixture
+    {
+        internal GameObject Companion;
+        internal ActivatedAbilityEntry Toggle;
+        internal int Selection;
+        internal bool AllowToggle, Audible, Telepathic;
+        internal int Commands;
+        internal string Intro, Failure;
+        internal string[] Options;
+    }
+
+    private static CompanionAbilityFixture companionAbility;
+
+    private static bool CaptureCompanionAbilityMenu(string Intro, IReadOnlyList<string> Options,
+        IReadOnlyList<char> Hotkeys, bool AllowEscape, ref int __result)
+    {
+        Check(AllowEscape && Hotkeys.SequenceEqual(Options.Count == 3 ? "cmf" : "abcd"),
+            "Companion command menu changed hotkeys or escape.");
+        companionAbility.Intro = Intro;
+        companionAbility.Options = Options.ToArray();
+        __result = companionAbility.Selection;
+        return false;
+    }
+
+    private static bool CaptureCompanionAbilityCommand(GameObject __instance, Event E, ref bool __result)
+    {
+        if (__instance != companionAbility.Companion || E.ID != companionAbility.Toggle.Command)
+            return true;
+        companionAbility.Commands++;
+        if (companionAbility.AllowToggle)
+            companionAbility.Toggle.ToggleState = !companionAbility.Toggle.ToggleState;
+        __result = true;
+        return false;
+    }
+
+    private static bool CompanionAbilityAudible(ref bool __result)
+    {
+        __result = companionAbility.Audible;
+        return false;
+    }
+
+    private static bool CompanionAbilityTelepathic(ref bool __result)
+    {
+        __result = companionAbility.Telepathic;
+        return false;
+    }
+
+    private static bool CaptureCompanionAbilityFailure(string Message, bool CopyScrap, bool Capitalize, bool DimBackground)
+    {
+        Check(CopyScrap && Capitalize && DimBackground, "Companion direction changed the failure popup flags.");
+        companionAbility.Failure = Message;
+        return false;
+    }
+
+    private static void VerifyCompanionAbilities(bool chinese, GameObject player, GameObject companion)
+    {
+        string command = Tactics_Juke.COMMAND_NAME;
+        string Text(string zh, string en) => chinese ? zh + StatusMark : en;
+        string Plain(string text) => ColorUtility.StripFormatting(text);
+        void Label(string actual, string zh, string en)
+            => Check(Plain(actual) == Plain(Text(zh, en)), "Wrong companion ability text: " + actual + " / " + Text(zh, en));
+
+        var followerToggle = new ActivatedAbilityEntry { DisplayName = "Juke", Command = command, Toggleable = true };
+        var active = new ActivatedAbilityEntry { DisplayName = "Echo", Command = "CustomEcho", Toggleable = true, ActiveToggle = true };
+        var locked = new ActivatedAbilityEntry { DisplayName = "Glint", Command = "CustomGlint", AIDisable = true };
+        var enabled = new ActivatedAbilityEntry { DisplayName = "Murmur", Command = "CustomMurmur", Toggleable = true, ToggleState = true };
+        // The list is deliberately inserted out of order. Stock ordering uses untranslated names.
+        companion.Abilities = new ActivatedAbilities { ParentObject = companion, AbilityByGuid =
+            new[] { enabled, followerToggle, locked, active }.ToDictionary(entry => Guid.NewGuid()) };
+        companionAbility = new CompanionAbilityFixture { Companion = companion, Toggle = followerToggle, Selection = -1 };
+        var leader = (GameObjectReference)AccessTools.Field(typeof(Brain), "LeaderReference").GetValue(companion.Brain);
+        var fixture = new Harmony("hallelujahjeff.qud.zh.companion.abilities.fixture");
+        void Prefix(MethodBase method, string name)
+            => fixture.Patch(method, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), name)) { priority = Priority.First });
+        try
+        {
+            Prefix(AccessTools.Method(typeof(Popup), nameof(Popup.PickOption)), nameof(CaptureCompanionAbilityMenu));
+            Prefix(AccessTools.Method(typeof(Popup), nameof(Popup.ShowFail)), nameof(CaptureCompanionAbilityFailure));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.FireEvent), new[] { typeof(Event) }), nameof(CaptureCompanionAbilityCommand));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.IsAudible), new[] { typeof(GameObject), typeof(int) }), nameof(CompanionAbilityAudible));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.CanMakeTelepathicContactWith)), nameof(CompanionAbilityTelepathic));
+            feedback = new StatusFeedbackFixture { Actor = player, Visible = true, PopupLogs = true };
+
+            void Direct(int selection, int cost, string actionName = "CompanionAbilityUse")
+            {
+                int before = player.Energy.BaseValue;
+                companionAbility.Selection = selection;
+                companionAbility.Intro = companionAbility.Failure = null;
+                feedback.Popups.Clear();
+                var action = new InventoryActionEvent { Actor = player, Item = companion, Command = actionName };
+                bool handled = player.HandleEvent(action);
+                int spent = before - player.Energy.BaseValue;
+                Check(handled && action.InterfaceExitRequested() == (cost != 0) && spent >= cost * 9 / 10 && spent <= cost * 11 / 10,
+                    $"Companion ability command changed the exit or energy cost at selection {selection} / {cost}: {spent}.");
+            }
+
+            Direct(-1, 0);
+            Check(companionAbility.Intro == null && companionAbility.Failure == null, "An independent creature accepted direction.");
+            leader.Set(player);
+            Direct(-1, 0);
+            Label(companionAbility.Failure, "旅伴听不见你！", companion.Does("can't") + " hear you!");
+            Check(companionAbility.Intro == null, "An unreachable companion opened the ability menu.");
+
+            companionAbility.Telepathic = true;
+            Direct(-1, 10);
+            Label(companionAbility.Intro, "选择要允许或禁止旅伴使用的能力。",
+                "Choose one of " + Grammar.MakePossessive(companion.t()) + " abilities to forbid or allow.");
+            var englishRows = new[] { "Echo {{Y|[allowed]}}", "Glint {{K|[forbidden]}}", "Juke {{y|[toggled off]}}", "Murmur {{g|[toggled on]}}" };
+            var chineseRows = new[] { "Echo {{Y|[允许]}}", "Glint {{K|[禁止]}}", "闪避 {{y|[已关闭]}}", "Murmur {{g|[已开启]}}" };
+            Check(companionAbility.Options.SequenceEqual(chinese
+                    ? chineseRows.Select(row => row + StatusMark) : englishRows)
+                && feedback.Popups.Count == 0 && companionAbility.Commands == 0,
+                "Ability row order, localized labels, colors or cancel changed: " + string.Join(" / ", companionAbility.Options));
+
+            companionAbility.Telepathic = false;
+            companionAbility.Audible = true;
+            string owned = companion.Poss("Juke ability");
+            Direct(2, 100);
+            Label(feedback.Popups.Single(), "旅伴的能力「闪避」现在无法切换。", owned + " cannot be toggled at this time.");
+            Check(!followerToggle.ToggleState && companionAbility.Commands == 1, "A failed toggle changed state.");
+            companionAbility.AllowToggle = true;
+            foreach (bool on in new[] { true, false })
+            {
+                Direct(2, 100);
+                Label(feedback.Popups.Single(), "旅伴的能力「闪避」已" + (on ? "开启。" : "关闭。"),
+                    owned + " is now toggled " + (on ? "on." : "off."));
+                Check(followerToggle.ToggleState == on, "Companion ability toggle did not change state.");
+            }
+            Direct(0, 100);
+            Label(feedback.Popups.Single(), "现在已禁止旅伴使用「Echo」。", companion.Poss("Echo ability") + " is now forbidden.");
+            Direct(1, 100);
+            Label(feedback.Popups.Single(), "现在已允许旅伴使用「Glint」。", companion.Poss("Glint ability") + " is now allowed.");
+            Check(active.AIDisable && !locked.AIDisable && companionAbility.Commands == 3 && followerToggle.DisplayName == "Juke",
+                "The original AI flags, command count or stored names changed.");
+
+            string FollowIntro = "Instruct " + companion.t() + " to follow at what distance?";
+            foreach (var (choice, distance) in new[] { (-1, 0), (0, 1), (1, 5), (2, 9) })
+            {
+                Direct(choice, choice < 0 ? 0 : 100, "CompanionChangeFollowDistance");
+                Label(companionAbility.Intro, "你想让旅伴跟在多远的地方？", FollowIntro);
+                Check(companionAbility.Options.SequenceEqual(chinese
+                        ? new[] { "近", "中", "远" }.Select(label => label + StatusMark) : new[] { "close", "medium", "far" })
+                    && companion.GetIntProperty("PartyLeaderFollowDistance") == distance,
+                    "The follow distance options or stored distance changed.");
+            }
+            System.Console.WriteLine("Companion abilities: ordered status rows, hearing, telepathy, energy, cancel, command branches and follow distance passed.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            companionAbility = null;
+            feedback = null;
+        }
+    }
+
     private static bool FeedbackParticle(GameObject __instance, string Text, char Color, bool IgnoreVisibility,
         float juiceDuration, float floatLength)
     {
@@ -4484,6 +4639,7 @@ internal static partial class QuestPreviewProbe
             VerifyRealityContest(chinese, observer, Person(false, mobile: true, feet: true));
             VerifyActivePartNames(chinese);
             VerifyCompanionStatuses(chinese, Person(false, mobile: true, feet: true), observer);
+            VerifyCompanionAbilities(chinese, observer, Person(false, mobile: true, feet: true));
             int samples = 0;
 
             GameObject Start(bool player = true, bool visible = true, bool mobile = true, bool feet = true)

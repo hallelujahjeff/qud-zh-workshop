@@ -447,3 +447,7 @@
 06008BA3,XRL.World.Effects.Piloting.ctor,0.172.0,既有状态名动态显示,验证带色载具名称、无冠词和自定义显示回退
 06008C6A,XRL.World.Effects.Running.ctor,0.172.0,既有角色状态显示查表,实跑疾跑和自定义状态。保留原动作名和持续时间
 06008F50,XRL.World.Effects.IsAFollowerGettingTeleport.Apply,0.172.0,原生授予效果名称模板,实跑原应用事件生成并链接状态。核对标签及颜色
+060062B9,XRL.World.GameObject.ToggleActivatedAbility,0.18.0,既有能力日志模板,0.173.0 复核玩家开关两态、静默、重复与原英文
+060062F5,XRL.World.GameObject.HandleInventoryActionEvent,0.173.0,跟随距离提示和选项查表,实跑原库存操作的三个选项与取消。核对原有距离、能量和退出
+060062F7,XRL.World.GameObject.ChangeCompanionAbilityUse,0.173.0,能力菜单和操作反馈,实跑排序、四种状态颜色和快捷键。核对取消、开关成功失败和允许禁止
+060062F8,XRL.World.GameObject.CheckCompanionDirection,0.173.0,不可听见提示模板,实跑无首领、无法听见、可听见和心灵联络
