@@ -121,6 +121,10 @@ DESCRIPTION_SCOPE = "QudNativeReview Description Short"
 IMPLANT_RULES = "Cybernetics Base Item - Short Description Rules"
 IMPLANT_ADJECTIVE = "Cybernetics Base Item - DisplayName Adjective"
 IMPLANT_BEHAVIOR = "QudL10n.ItemEquipment.CyberneticBehavior."
+IMPLANT_DYNAMIC = "QudL10n.ItemEquipment.CyberneticRules"
+IMPLANT_CATEGORIES = "QudL10n Schemasoft Category Title"
+IMPLANT_TIERS = "QudL10n Schemasoft Tier Title"
+IMPLANT_SOCIAL = "CyberneticsSocialCoprocessor GetCyberneticsBehaviorDescriptionEvent Description"
 INSPECT_EFFECT = "Description LongDescription Effect"
 INSPECT_GENDER = "Description LongDescription Gender"
 INSPECT_LISTS = {
@@ -170,16 +174,37 @@ def add_inspection_entries(root, inputs):
         elif key[0] != "Last Sultan Name":
             text += marker
         templates[key] = text
+    for key in ("Schema", "Single", "Tree", "StasisFixed", "StasisRange"):
+        templates[IMPLANT_DYNAMIC, key] = CLEAN.sub("", value(inputs[IMPLANT_DYNAMIC, key])) + marker
+    for key, duration in (("ArenaFixed", "=min="), ("ArenaRange", "=min= 至 =max=")):
+        templates[IMPLANT_DYNAMIC, key] = (
+            "主动能力。冷却 =cooldown= 回合。\n"
+            "划出最多 =exclusion= 格作为豁免区。除豁免区和你所在的一格外，"
+            f"本区域的所有格子都会被停滞力场覆盖，持续 {duration} 回合。\n"
+            "本地晶格的算力会增强这件义体的效果。" + marker
+        )
+    templates[IMPLANT_DYNAMIC, "StatError"] = "【属性配置有误：=entry=】" + marker
+    social = [(raw, node) for (context, raw), node in inputs.items() if context == IMPLANT_SOCIAL]
+    if len(social) != 1:
+        raise ValueError(f"Expected one social coprocessor template, found {len(social)}.")
+    original, node = social[0]
+    templates[IMPLANT_SOCIAL, original] = CLEAN.sub("", value(node)).replace("额外向 =proselytizeLimitBonus= 个生物布道", "多向 =proselytizeLimitBonus= 个生物布道") + marker
     existing = {(node.get("Context") or "", node.get("ID")) for node in root.iter("string")}
     overlap = existing.intersection(templates)
     if overlap:
         raise ValueError(f"Duplicate inspection entries: {sorted(overlap)}")
     for (context, raw), text in sorted(templates.items()):
-        source = inputs[context, raw]
+        source = inputs.get((context, raw))
         attrs = dict(Context=context, ID=raw, Value=text, QudL10nScoped="true")
-        if source.get("OrderAdjust") is not None:
+        if source is not None and source.get("OrderAdjust") is not None:
             attrs["OrderAdjust"] = source.get("OrderAdjust")
         ET.SubElement(root, "string", attrs)
+    for context, expected in ((IMPLANT_CATEGORIES, 9), (IMPLANT_TIERS, 3)):
+        terms = {raw.lower(): CLEAN.sub("", value(node)) for (scope, raw), node in inputs.items() if scope == context}
+        if len(terms) != expected or any((context, key) in existing for key in terms):
+            raise ValueError(f"Incomplete or duplicate implant terminology: {context}")
+        for key, text in sorted(terms.items()):
+            ET.SubElement(root, "string", Context=context, ID=key, Value=text, QudL10nScoped="true")
 
 
 def add_reviewed_descriptions(catalog, merged):

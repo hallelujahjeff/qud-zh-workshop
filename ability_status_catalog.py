@@ -50,7 +50,7 @@ def classic_layout(rows):
         yield raw + closing, value + closing
 
 
-def generate(release, catalog):
+def generate(release, catalog, stock_data):
     panel, native = read_catalogs(release)
     verified = json.loads((release / "verification.json").read_text(encoding="utf-8-sig"))
     coverage = json.loads((release / "current-coverage.json").read_text(encoding="utf-8-sig"))
@@ -136,6 +136,7 @@ def generate(release, catalog):
     for raw, value in classic_layout(classic_rows):
         add("Classic", "Classic:" + raw, value)
 
+    attributes = {}
     for row in native.iter("string"):
         context = row.get("Context")
         if context == BOOK:
@@ -152,7 +153,19 @@ def generate(release, catalog):
         elif context == "QudL10n Statistic Key Display":
             key = row.attrib["ID"]
             text = row.get("Value") or row.text
-            add("StatAttribute", "StatAttribute:" + key, text.replace("心灵护甲", "精神护甲") if key == "MA" else text)
+            attributes[key] = text.replace("心灵护甲", "精神护甲") if key == "MA" else text
+            add("StatAttribute", "StatAttribute:" + key, attributes[key])
+
+    implant_stats = {"Strength", "Agility", "Toughness", "Willpower", "Ego", "AV", "DV", "MoveSpeed", "Hitpoints",
+                     "AcidResistance", "ColdResistance", "ElectricResistance", "HeatResistance"}
+    stock_stats = {row.get("Name"): row for row in ET.parse(stock_data / "Statistics.xml").getroot().findall("statistic")}
+    for name in sorted(implant_stats):
+        stat = stock_stats[name]
+        forms = {stat.findtext(field) or name for field in ("displayName", "displayTitle")}
+        for raw in sorted(forms):
+            key = "Statistic:" + part(name) + raw
+            if key not in seen:
+                add("StatisticTemplate", key, attributes[name])
     if counts.get("Book") != len(BOOK_LABELS) or not set(group[:-1] for group in PREFIXES.values()) <= counts.keys():
         raise ValueError("The verified ability or status resources are incomplete.")
     return ET.tostring(root, encoding="utf-8", xml_declaration=True), counts

@@ -1,21 +1,24 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using HarmonyLib;
 using XRL;
+using XRL.Blueprints;
 using XRL.Collections;
 using XRL.Core;
 using XRL.World;
 using XRL.World.Anatomy;
 using XRL.World.Effects;
 using XRL.World.Parts;
+using XRL.World.Skills;
 using XRL.World.Text;
 
 internal static partial class QuestPreviewProbe
 {
-    private static void VerifyReviewedDescriptions(bool chinese, string catalog)
+    private static void VerifyReviewedDescriptions(bool chinese, string catalog, string stock)
     {
         const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
         const string scope = "QudNativeReview Description Short";
@@ -105,7 +108,7 @@ internal static partial class QuestPreviewProbe
                 string owner = "=subject.reviewZhMessageSubject=".StartReplace().SetSubject(held).ToString();
                 Check(owner == "{{G|巡守}}的{{Y|石筹}}", "An owned message subject lost its owner or colored item name: " + owner);
             }
-            VerifyInspectionEntries(chinese, catalog, Actor);
+            VerifyInspectionEntries(chinese, catalog, stock, Actor);
             System.Console.WriteLine($"Reviewed descriptions: {rows.Count} original craft previews and inspections, five pronoun sets and ownership forms.");
         }
         finally
@@ -126,6 +129,7 @@ internal static partial class QuestPreviewProbe
     private sealed class ImplantDescriptionFixture : IPart
     {
         internal string Replacement;
+        internal string AdditionalText = "{{C|Additional implant feature.}}";
         internal int Calls;
 
         public override bool HandleEvent(GetCyberneticsBehaviorDescriptionEvent e)
@@ -133,12 +137,26 @@ internal static partial class QuestPreviewProbe
             Calls++;
             if (Replacement != null)
                 e.Description = Replacement;
-            e.Add("{{C|Additional implant feature.}}");
+            e.Add(AdditionalText);
             return true;
         }
     }
 
-    private static void VerifyInspectionEntries(bool chinese, string catalog, Func<string, string, GameObject> Actor)
+    private sealed class ImplantComputeFixture : IPart
+    {
+        internal int Amount;
+        internal int Calls;
+        public override int Priority => int.MinValue;
+
+        public override bool HandleEvent(GetAvailableComputePowerEvent e)
+        {
+            Calls++;
+            e.Amount += Amount;
+            return true;
+        }
+    }
+
+    private static void VerifyInspectionEntries(bool chinese, string catalog, string stock, Func<string, string, GameObject> Actor)
     {
         const string scope = "QudL10n.ItemEquipment.CyberneticBehavior.";
         var entries = XDocument.Load(catalog).Descendants("string").Where(node =>
@@ -251,6 +269,7 @@ internal static partial class QuestPreviewProbe
         name.AddAdjective("after", 60);
         Check(name.DB.ToString().Contains(chinese ? "before [{{W|义体" + StatusMark + "}}] - after" : "before [{{W|Implant}}] - after"),
             "The implant prefix lost its label, color or original order: " + name.DB);
+        VerifyDynamicImplants(chinese, catalog, stock, Actor, RenderImplant);
 
         var game = XRLCore.Core.Game;
         var oldState = game.StringGameState;
@@ -293,5 +312,169 @@ internal static partial class QuestPreviewProbe
             game.StringGameState = oldState;
         }
         System.Console.WriteLine("Inspect additions: 77 implant behavior descriptions, seven body slots, effect ordering, gender and eight historic decorations.");
+    }
+
+    private static void VerifyDynamicImplants(bool chinese, string catalog, string stock, Func<string, string, GameObject> Actor,
+        Func<CyberneticsBaseItem, string> render)
+    {
+        const string scope = "QudL10n.ItemEquipment.CyberneticRules";
+        if (!XDocument.Load(catalog).Descendants("string").Any(node => (string)node.Attribute("Context") == scope))
+            return;
+        var wearer = Actor("Fixture wearer", "neuter");
+        wearer.Physics = new Physics { ParentObject = wearer };
+        var power = new ImplantComputeFixture { ParentObject = wearer };
+        wearer.AddPart(power, DoRegistration: false);
+        wearer.RegisterEvent(power, SingletonEvent<GetAvailableComputePowerEvent>.ID);
+        int id = PooledEvent<GetCyberneticsBehaviorDescriptionEvent>.ID;
+        var cascade = AccessTools.Field(typeof(GameObject), "PartsCascade");
+        var part = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.ImplantStasisDescriptionPatch");
+        foreach (var (method, adapter) in new[] {
+            (AccessTools.Method(typeof(CyberneticsStasisArena), nameof(CyberneticsStasisArena.HandleEvent), new[] { typeof(GetCyberneticsBehaviorDescriptionEvent) }), "Arena"),
+            (AccessTools.Method(typeof(CyberneticsStasisEntangler), nameof(CyberneticsStasisEntangler.GetBehaviorDescription)), "Entangler"),
+        })
+            Check(PatchProcessor.GetCurrentInstructions(method).Count(op => op.Calls(AccessTools.Method(part, adapter))) == 1,
+                "The original stasis display did not bind: " + method);
+
+        CyberneticsBaseItem Build(IPart producer, bool installed = false)
+        {
+            var item = Actor(producer.GetType().Name, "neuter");
+            item.Physics = new Physics { ParentObject = item };
+            var implant = new CyberneticsBaseItem { ParentObject = item, ImplantedOn = installed ? wearer : null, BehaviorDescription = "Fixture base." };
+            item.AddPart(implant, DoRegistration: false);
+            producer.ParentObject = item;
+            item.AddPart(producer, DoRegistration: false);
+            item.RegisterEvent(producer, id);
+            cascade.SetValue(item, 0);
+            return implant;
+        }
+
+        void VerifyLine(CyberneticsBaseItem implant, string expected, bool append)
+        {
+            string result = render(implant);
+            Check(result.StartsWith("\n{{rules|" + (append ? "Fixture base.\n" : "") + expected + "}}", StringComparison.Ordinal)
+                && implant.BehaviorDescription == "Fixture base.", "The original implant event produced a wrong description: " + result);
+        }
+
+        foreach (var (category, label) in new[] { ("ammo and energy cells", "弹药与电池"), ("pistols", "手枪"), ("rifles", "步枪"),
+            ("melee weapons", "近战武器"), ("grenades", "手榴弹"), ("tonics", "药剂"), ("utility", "实用道具"),
+            ("armor", "护甲"), ("heavy weapons", "重型武器") })
+        foreach (var (max, tier, localized) in new[] { (3, "low tier", "低阶"), (5, "mid tier", "中阶"), (7, "high tier", "高阶") })
+        foreach (bool append in new[] { false, true })
+        {
+            var producer = new CyberneticsSchemasoft { Category = category, MaxTier = max, AddOn = append };
+            VerifyLine(Build(producer), chinese ? $"你将获得{label}类别的全部图纸，最高可到{localized}。" + StatusMark
+                : $"You gain access to every schematic of {tier} {category}.", append);
+        }
+        VerifyLine(Build(new CyberneticsSchemasoft { Category = "custom fixture", MaxTier = 5 }),
+            "You gain access to every schematic of mid tier custom fixture.", false);
+
+        var factoryField = AccessTools.Field(typeof(SkillFactory), "_Factory");
+        var originalFactory = factoryField.GetValue(null);
+        try
+        {
+            var factory = (SkillFactory)Activator.CreateInstance(typeof(SkillFactory), nonPublic: true);
+            factory.SkillByClass.Add("FixtureTree", new SkillEntry { Name = "Rifles", BaseDisplayName = chinese ? "步枪" : null });
+            factory.PowersByClass.Add("FixtureSingle", new PowerEntry { Name = "Tinker I" });
+            factoryField.SetValue(null, factory);
+            foreach (bool append in new[] { false, true })
+            {
+                foreach (bool tree in new[] { false, true })
+                {
+                    IPart producer = tree ? new CyberneticsTreeSkillsoft { Skill = "FixtureTree", AddOn = append }
+                        : new CyberneticsSingleSkillsoft { Skill = "FixtureSingle", AddOn = append };
+                    string raw = tree ? "You gain access to the Rifles skill tree." : "You gain the skill Tinker I.";
+                    var implant = Build(producer);
+                    if (append)
+                    {
+                        var duplicate = new ImplantDescriptionFixture { ParentObject = implant.ParentObject, AdditionalText = raw };
+                        implant.ParentObject.AddPart(duplicate, DoRegistration: false);
+                        implant.ParentObject.RegisterEvent(duplicate, id);
+                    }
+                    VerifyLine(implant, !chinese ? raw : tree ? "你获得「步枪」技能树的全部技能。" + StatusMark
+                        : "你获得一项技能：工匠 I。" + StatusMark, append);
+                }
+            }
+            VerifyLine(Build(new CyberneticsSingleSkillsoft { Skill = "UnknownFixtureSkill" }),
+                "You gain the skill UnknownFixtureSkill.", false);
+        }
+        finally
+        {
+            factoryField.SetValue(null, originalFactory);
+        }
+
+        var statMap = (StringMap<StatisticBlueprint>)AccessTools.Field(typeof(IFactory<StatisticBlueprint>), "Valid").GetValue(null);
+        var statTerms = new[] { ("Agility", "敏捷"), ("MoveSpeed", "移动速度"), ("Strength", "力量"), ("Toughness", "体质"),
+            ("Willpower", "意志"), ("Ego", "自我"), ("AV", "护甲值"), ("DV", "闪避值"), ("Hitpoints", "生命值"),
+            ("AcidResistance", "酸蚀抗性"), ("ColdResistance", "寒冷抗性"), ("ElectricResistance", "电击抗性"), ("HeatResistance", "高温抗性") };
+        var priorStats = statTerms.Select(term => statMap.TryGetValue(term.Item1, out var stat) ? stat : null).ToArray();
+        var statsXml = XElement.Load(Path.Combine(stock, "Statistics.xml")).Elements("statistic")
+            .ToDictionary(node => (string)node.Attribute("Name"));
+        try
+        {
+            foreach (var (key, _) in statTerms)
+            {
+                var node = statsXml[key];
+                statMap[key] = new StatisticBlueprint { Name = key, DisplayTitle = (string)node.Element("displayTitle") ?? key,
+                    Inverse = (bool?)node.Element("inverse") ?? false };
+            }
+            string settings = string.Join(";", statTerms.Select(term => term.Item1 + (term.Item1 == "MoveSpeed" ? ":-10" : ":2"))) + ";malformed";
+            foreach (bool append in new[] { false, true })
+            {
+                var modifier = Build(new CyberneticsStatModifier { Stats = settings, AddOn = append }, installed: !append);
+                string result = render(modifier);
+                int[] order = statTerms.Select(term => result.IndexOf(chinese ? term.Item2 : statMap[term.Item1].DisplayTitle,
+                    StringComparison.Ordinal)).ToArray();
+                int error = result.IndexOf(chinese ? "【属性配置有误：malformed】" + StatusMark : "[error in malformed]", StringComparison.Ordinal);
+                Check(order[0] >= 0 && order.Zip(order.Skip(1), (a, b) => a < b).All(inOrder => inOrder)
+                    && error > order[^1] && result.Contains("+2") && result.Contains("+10")
+                    && result.Contains("Fixture base.") == append, "Attribute adjustment lost its label, inverse sign or original order: " + result);
+            }
+        }
+        finally
+        {
+            for (int i = 0; i < statTerms.Length; i++)
+                if (priorStats[i] == null)
+                    statMap.Remove(statTerms[i].Item1);
+                else
+                    statMap[statTerms[i].Item1] = priorStats[i];
+        }
+
+        VerifyLine(Build(new CyberneticsSocialCoprocessor()), "Fixture base.", false);
+        var social = Build(new CyberneticsSocialCoprocessor(), installed: true);
+        foreach (int amount in new[] { 0, 100 })
+        {
+            power.Amount = amount;
+            power.Calls = 0;
+            string result = render(social);
+            int reputation = CyberneticsSocialCoprocessor.BASE_WATER_RITUAL_REPUTATION_BONUS * (100 + amount) / 100;
+            int reduction = 20 * (100 + amount) / 100;
+            int proselytize = (100 + amount) / 100;
+            Check(result.Contains(chinese ? $"额外获得 {reputation} 点声望" : $"extra {reputation} reputation")
+                && result.Contains(reduction + "%") && result.Contains(chinese ? $"多向 {proselytize} 个生物布道。"
+                    : $"{proselytize} additional creature" + (proselytize == 1 ? "" : "s"))
+                && !result.Contains("Fixture base.") && power.Calls == 4, "Social coprocessor changed its computed arguments: " + result + " / " + power.Calls);
+        }
+
+        foreach (bool arena in new[] { false, true })
+        foreach (var (dice, amount) in new[] { ("1", 0), ("1d3", 30) })
+        {
+            power.Amount = amount;
+            power.Calls = 0;
+            IPart producer = arena ? new CyberneticsStasisArena { BaseCooldown = 60, BaseDuration = dice, BaseExclusionSize = 5 }
+                : new CyberneticsStasisEntangler { BaseCooldown = 60, BaseDuration = dice };
+            var implant = Build(producer, installed: true);
+            int cooldown = 60 * (100 - amount / 2) / 100;
+            int min = arena && amount != 0 ? 9 : 1;
+            int max = amount == 0 ? 1 : arena ? 15 : 3;
+            int exclusion = 5 + amount / 5;
+            string result = render(implant);
+            string duration = chinese ? (min == max ? $"{min} 回合。" : $"{min} 至 {max} 回合。")
+                : min == max ? "1 turn." : $"{min}-{max} turns.";
+            Check(result.Contains(chinese ? $"主动能力。冷却 {cooldown} 回合。" : $"Activated. Cooldown {cooldown}.")
+                && result.Contains(duration) && !result.Contains("Fixture base.") && power.Calls == 1
+                && (!arena || result.Contains(chinese ? $"最多 {exclusion} 格" : $"up to {exclusion} squares")),
+                "A stasis description lost its original computed values: " + result + " / " + power.Calls);
+        }
+        System.Console.WriteLine("Dynamic implants: 54 schematic cases, skill software, 13 native attributes in two modes, social power, four stasis branches and original event order.");
     }
 }

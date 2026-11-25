@@ -74,7 +74,7 @@ internal static partial class QuestPreviewProbe
                 VerifyConsumedDeaths(chinese, core);
                 VerifyDamageDeaths(chinese, core, stock);
                 VerifySpecialDeaths(chinese, core, catalog);
-                VerifyReviewedDescriptions(chinese, catalog);
+                VerifyReviewedDescriptions(chinese, catalog, stock);
             });
         }
         finally

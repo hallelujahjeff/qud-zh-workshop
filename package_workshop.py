@@ -215,7 +215,7 @@ def main():
         native_payload[EMBARK_XML] = embark
         print(f"Character creation increment: {choices} customization labels, 2 other strings, "
               + ", ".join(f"{count} {group} entries" for group, count in counts.items()) + ".")
-        catalog, status_counts = ability_status_catalog(args.quest_release, catalog)
+        catalog, status_counts = ability_status_catalog(args.quest_release, catalog, stock_data)
         source = b"\n".join((source, (MOD / "AbilityStatusDisplayPatch.cs").read_bytes(),
                              (MOD / "ClassicAbilityDisplayPatch.cs").read_bytes(),
                              (MOD / "EffectDetailsDisplayPatch.cs").read_bytes()))
@@ -297,7 +297,7 @@ def main():
         coverage += "、固定与数值提示、射击中断及命中、地点及日志"
     if native_payload:
         coverage += "、变异说明及选择、角色创建、能力与状态"
-    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.77.0",
+    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.78.0",
                     Title="卡德洞窟简体中文 Harmony 预览",
                     Description=f"2.0.212.32 本地测试。汉化{coverage}，需要启用脚本模组及提供 zh 的语言包。")
     package("QudZhHarmonyPreview", {
