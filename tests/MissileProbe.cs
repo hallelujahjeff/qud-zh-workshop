@@ -456,6 +456,14 @@ internal static partial class QuestPreviewProbe
                         Check(answer == text, "Wrong missile text for " + site + ": " + answer + " != " + text);
                     }
                 }
+                if (chinese && (site == "PANEL-0600B131-0634" || site == "PANEL-0600B131-0708"))
+                {
+                    string armor = site == "PANEL-0600B131-0634" ? "目标的护甲" : "你的护甲";
+                    string sight = (string)render.Invoke(null,
+                        new object[] { i, attacker, defender, owner, projectile, origin, false, 0, null, "" });
+                    Check(sight == "显名来源的{{C|弹丸}}没能穿透" + armor + "！〔第2轮〕",
+                        "Armor failure lost the visible source, ammo color or empty outcome: " + sight);
+                }
                 result.Add(site + ",verified," + called.MetadataToken.ToString("X8"));
             }
             File.WriteAllLines(auditPath, result);

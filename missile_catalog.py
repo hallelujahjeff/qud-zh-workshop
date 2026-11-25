@@ -91,7 +91,13 @@ def generate(release, audit, catalog):
             rules[offset] = (f'            new MissileRule(0x{start:04X}, 0x{end:04X}, 0x{offset:04X}, '
                              f'0x{row["destination_token"]:08X}, "{site}", MissileSource.{actor}, MissileTarget.{target}, '
                              f'MissileDirection.{direction}, {flags}),')
-            add(site, value, revised=site not in entries)
+            armor_subject = offset in {0x0634, 0x0708}
+            if armor_subject:
+                prefix = "=source=用=ammo=没能穿透"
+                if not value.startswith(prefix):
+                    raise ValueError(f"Unexpected armor failure sentence: {site}")
+                value = "=source=的=ammo=没能穿透" + value.removeprefix(prefix)
+            add(site, value, revised=armor_subject or site not in entries)
     if set(spans) != rules.keys():
         raise ValueError("The reviewed release and checked stock missile span table have different routes.")
     add("MentalShield", table["QudL10n.RightPanelLog.MissileOutcome", MENTAL])

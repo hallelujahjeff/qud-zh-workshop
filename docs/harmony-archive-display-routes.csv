@@ -85,7 +85,7 @@
 0600C5A0,XRL.World.Parts.Skill.Shield_Slam.Slam,0.94.0,Harmony 直接挂钩,实跑两方视角的盾牌归属与抵抗浮字。核对原豁免、耗能、倒地条件、颜色与顺序
 0600C5A1,XRL.World.Parts.Skill.Shield_Slam.PerformShieldSlam,0.94.0,Harmony 直接挂钩,实跑无盾牌、标题和取消。其余目标提示通过挂钩定位与模板验证
 0600B12B,XRL.World.Parts.MissileWeapon.CalculateBulletTrajectory,0.95.0,共用显示出口,定位原版弹道出口并通过叙述探针核对反射、折射、偏转和自定义动词回退
-0600B131,XRL.World.Parts.MissileWeapon.MissileHit,0.95.0,Harmony 直接挂钩,验证两种要害命中和未穿透护甲的原版输出位置。保留原自指、可见目标、浮字和后续血溅
+0600B131,XRL.World.Parts.MissileWeapon.MissileHit,0.108.0,Harmony 直接挂钩,逐点核验 62 处 IL 位置、原输出参数及英文回退，运行中文模板检查角色、自指、颜色、暴击和两类命中结果。修订两个未穿透护甲句式
 0600CB4C,XRL.World.Parts.Mutation.IDelayedLineMutation.Refract,0.95.0,共用显示出口,定位原折射出口并核对语言包动作参数、玩家和旁观视角及彩色弹体名
 0600CB57,XRL.World.Parts.Mutation.IDelayedLineMutation.HandleEvent,0.95.0,共用显示出口,定位蓄势输出并核对两种凝视、两种罗盘格式、可选方位和所有格
 0600CBA5,XRL.World.Parts.Mutation.IrisdualBeam.InflictDamage,0.95.0,共用显示出口,定位原版合计伤害输出。叙述探针核对原整数和霓虹弹体颜色
