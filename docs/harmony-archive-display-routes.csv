@@ -60,3 +60,11 @@
 06008C82,XRL.World.Effects.Rusted.Apply,0.90.0,Harmony 直接挂钩,实跑地面和随身物品的首次锈蚀浮字及再次锈蚀粉化。保留速度惩罚、可见性、原生日志和死亡调用顺序
 06008C85,XRL.World.Effects.Rusted.HandleEvent(GetDisplayNameEvent),0.90.0,Harmony 直接挂钩,同一原版字段位置翻译物品徽标。实跑普通和引用名称及修复后移除
 06008C8A,XRL.World.Effects.Rusted.FireEvent,0.90.0,Harmony 直接挂钩,共用句式接入中文。实跑玩家与其他装备者、自动与手动装备、彩色名字及单复数
+060088A3,XRL.World.Effects.Enclosed.HandleEvent(GetDisplayNameEvent),0.91.0,Harmony 直接挂钩,沿用原版引用判断和物品名选取，实跑彩色隔室标签
+060088BB,XRL.World.Effects.Engulfed.HandleEvent(GetDisplayNameEvent),0.91.0,Harmony 直接挂钩,沿用原版引用与相位判断，实跑彩色吞没标签
+06009A69,XRL.World.Parts.Engulfing.Engulf,0.91.0,Harmony 直接挂钩,五处吞咽失败接入模板，并实跑现有成功叙述、原豁免、可见性和能量消耗
+0600A2D4,XRL.World.Parts.Enclosing.EnterEnclosure,0.91.0,Harmony 直接挂钩,六处进入拒绝接入模板，并实跑现有成功叙述、效果、可见性与事件分支
+0600A2D5,XRL.World.Parts.Enclosing.ExitEnclosure,0.91.0,Harmony 直接挂钩,六处退出提示接入模板，实跑玩家弹窗与旁观日志、效果移除、豁免及传送绕过
+0600A2D6,XRL.World.Parts.Enclosing.EnclosureExitImpeded,0.91.0,Harmony 直接挂钩,实跑原版隔室动作拒绝与玩家弹窗
+06008A6D,XRL.World.Effects.LatchedOnto.HandleEvent(BeginTakeActionEvent),0.91.0,证实现有挂钩,实跑两种持有关系的挣脱豁免以及浮字和日志顺序
+06008A70,XRL.World.Effects.LatchedOnto.FireEvent,0.91.0,证实现有挂钩,实跑移动失败和传送挣脱，核对持有关系、浮字及能量消耗

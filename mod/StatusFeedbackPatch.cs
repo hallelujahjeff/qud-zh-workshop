@@ -253,6 +253,126 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch]
+    internal static class ContainmentFeedbackPatch
+    {
+        private const string Scope = "QudL10n.Character.ContainmentFeedback";
+        private const int Enter = 0x0600A2D4;
+        private const int Exit = 0x0600A2D5;
+        private const int ExitBlocked = 0x0600A2D6;
+        private const int Engulf = 0x06009A69;
+        private const int EnclosedTag = 0x060088A3;
+        private const int EngulfedTag = 0x060088BB;
+        private const int None = -1;
+        private const int Player = -2;
+        private const int SubjectWithVerb = -3;
+        private const int SecondSubjectWithVerb = -4;
+
+        private static readonly (int Method, int Offset, int Arity, string Anchor, string Key, int Actor, int Target)[] Sites = {
+            (Engulf, 0x0085, 2, " too large for you to engulf.", "EngulfTooLarge", SubjectWithVerb, None),
+            (Engulf, 0x0110, -1, " present situation.", "EngulfBlocked", SecondSubjectWithVerb, None),
+            (Engulf, 0x01B8, 3, "You fail to engulf ", "EngulfFailed", None, 1),
+            (Engulf, 0x0220, 4, " to engulf you, but", "Resisted", SubjectWithVerb, Player),
+            (Engulf, 0x02D3, -1, " to engulf ", "Resisted", SubjectWithVerb, 2),
+            (Enter, 0x001A, 3, "You cannot enter ", "Self", None, None),
+            (Enter, 0x0079, 3, "You are too large to enter ", "TooLarge", None, 1),
+            (Enter, 0x00CF, 2, " sealed.", "Sealed", None, SubjectWithVerb),
+            (Enter, 0x012C, 3, "You are already in ", "AlreadyIn", None, 1),
+            (Enter, 0x022E, -1, "You fail to get ", "EnterFailed.Player", None, 3),
+            (Enter, 0x02F3, -1, " to get ", "EnterFailed.Other", 0, 6),
+            (Exit, 0x0016, 0, "You are not enclosed.", "NotEnclosed", None, None),
+            (Exit, 0x006F, 3, " that you are enclosed by.", "WrongEnclosure", None, 1),
+            (Exit, 0x011F, -1, "You fail to extricate ", "ExitFailed.Player", None, 4),
+            (Exit, 0x01F4, -1, " to extricate ", "ExitFailed.Other", 0, 5),
+            (Exit, 0x02B9, -1, "You extricate ", "Exited", Player, 3),
+            (Exit, 0x0372, -1, "extricate", "Exited", 0, 5),
+            (ExitBlocked, 0x0050, 3, "You cannot do that while enclosed by ", "ExitBlocked", None, 1),
+            (EnclosedTag, 0x0044, 3, "[{{B|enclosed in ", "TagEnclosed", None, 1),
+            (EngulfedTag, 0x0045, 3, "[{{B|engulfed by ", "TagEngulfed", None, 1),
+        };
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            foreach (string method in new[] { nameof(Enclosing.EnterEnclosure), nameof(Enclosing.ExitEnclosure), nameof(Enclosing.EnclosureExitImpeded) })
+                yield return AccessTools.DeclaredMethod(typeof(Enclosing), method);
+            yield return AccessTools.DeclaredMethod(typeof(Engulfing), nameof(Engulfing.Engulf));
+            foreach (var type in new[] { typeof(Enclosed), typeof(Engulfed) })
+                yield return AccessTools.DeclaredMethod(type, nameof(Enclosed.HandleEvent), new[] { typeof(GetDisplayNameEvent) });
+        }
+
+        private static string DisplayName(string[] parts, int slot)
+        {
+            if (slot == None)
+                return "";
+            if (slot == Player)
+                return "你";
+            if (slot >= 0)
+                return CombatNoticeText.Reference(parts[slot]);
+            string part = parts[slot == SubjectWithVerb ? 0 : 1];
+            int end = part.LastIndexOf(' ');
+            if (end <= 0 || part[(end + 1)..] is not ("is" or "are" or "try" or "tries"))
+                return null;
+            string name = CombatNoticeText.Reference(part[..end]);
+            return name.Equals("you", StringComparison.OrdinalIgnoreCase) ? "你" : name;
+        }
+
+        private static string Render(string[] parts, int site)
+        {
+            var rule = Sites[site];
+            if (!QuestText.IsChinese || !Strings.TryGetString(Scope, rule.Key, out string frame) || string.IsNullOrEmpty(frame))
+                return string.Concat(parts);
+            string actor = DisplayName(parts, rule.Actor);
+            string target = DisplayName(parts, rule.Target);
+            if (actor == null || target == null)
+                return string.Concat(parts);
+            return frame.StartReplace().SetArgument("actor", actor, Silent: true)
+                .SetArgument("target", target, Silent: true).ToString();
+        }
+
+        private static string Single(string text, int site) => QuestText.IsChinese ? Render(new[] { text }, site) : text;
+        private static string Pair(string a, string b, int site) => QuestText.IsChinese ? Render(new[] { a, b }, site) : string.Concat(a, b);
+        private static string Triple(string a, string b, string c, int site) => QuestText.IsChinese ? Render(new[] { a, b, c }, site) : string.Concat(a, b, c);
+        private static string Four(string a, string b, string c, string d, int site)
+            => QuestText.IsChinese ? Render(new[] { a, b, c, d }, site) : string.Concat(a, b, c, d);
+
+        [HarmonyPriority(Priority.First)]
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            int[] offsets = FixedNoticePatch.StockOffsets(code);
+            var edits = new List<(int Index, int Site, bool Literal, MethodInfo Render)>();
+            for (int site = 0; site < Sites.Length; site++)
+            {
+                var rule = Sites[site];
+                if (rule.Method != original.MetadataToken)
+                    continue;
+                int index = Array.IndexOf(offsets, rule.Offset);
+                if (index < 0)
+                    return code;
+                bool literal = rule.Arity == 0;
+                var concat = literal ? null : AccessTools.Method(typeof(string), nameof(string.Concat), rule.Arity < 0
+                    ? new[] { typeof(string[]) } : Enumerable.Repeat(typeof(string), rule.Arity).ToArray());
+                if (literal ? !code[index].LoadsConstant(rule.Anchor)
+                    : !code[index].Calls(concat) || !code.Take(index).Any(op => op.LoadsConstant(rule.Anchor)))
+                    return code;
+                int insertion = literal ? index + 1 : index;
+                if (!PlaceNameGenerationPatch.Unlabelled(code[insertion]))
+                    return code;
+                string renderer = rule.Arity switch { -1 => nameof(Render), 0 => nameof(Single), 2 => nameof(Pair), 3 => nameof(Triple), _ => nameof(Four) };
+                edits.Add((insertion, site, literal, AccessTools.Method(typeof(ContainmentFeedbackPatch), renderer)));
+            }
+            foreach (var edit in edits.OrderByDescending(row => row.Index))
+            {
+                if (edit.Literal)
+                    code.Insert(edit.Index, new CodeInstruction(OpCodes.Call, edit.Render));
+                else
+                    code[edit.Index].operand = edit.Render;
+                code.Insert(edit.Index, new CodeInstruction(OpCodes.Ldc_I4, edit.Site));
+            }
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(Stuck), nameof(Stuck.GetDetails))]
     internal static class StuckDetailsPatch
     {

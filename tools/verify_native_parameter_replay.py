@@ -28,7 +28,7 @@ from status_notice_catalog import (
     CRACKED_NOTICE, CRIPPLE_NOTICE, EFFECT_PANEL_SCOPE, ENGULFMENT, MELEE_GUARD, MELEE_HIT, MELEE_INTERRUPT, MELEE_OUTCOME, STATUS_FEEDBACK,
     REALITY_CONTEST, TRAP_CAUSE, TWO_HEADED,
     STUCK_DETAILS, STUCK_FALLBACK, STUCK_MOVE, STUCK_NAMED, STUCK_PARTICLE, STUCK_STATE,
-    BROKEN_EQUIP, BROKEN_PARTICLE, COMPANION,
+    BROKEN_EQUIP, BROKEN_PARTICLE, COMPANION, CONTAINMENT_FEEDBACK,
 )
 from cookbook_catalog import CLUES as TITLE_CLUES, FOCAL, INCANTATION_MODIFIER, READING as MARKOV_READING, SCOPE as TITLE_SCOPE, SPEECH
 from journal_note_catalog import CHAVVAH, REVEAL as OBSERVATION_REVEAL, SHARE as MAP_SHARE
@@ -348,6 +348,15 @@ def verify(game, merged, review, audit, out, payload):
             fixtures.append({"name": f"Named status panel {index} / {name}", "context": key[0], "id": key[1],
                              "reader": "stock-string-frame", "arguments": arguments, "expected": expected, "suffix": STATUS_MARK})
     tested.update(named_panels)
+    containment_frames = sorted(key for key in fields if key[0] == CONTAINMENT_FEEDBACK and "=" in fields[key])
+    for key in containment_frames:
+        for actor, target in (("你", "旧柜"), ("{{Y|旅伴}}", "{{B|生化舱}}")):
+            frame = fields[key]
+            fixtures.append({"name": f"Containment {key[1]} / {target}", "context": key[0], "id": key[1],
+                             "reader": "stock-string-frame", "arguments": {"actor": actor, "target": target},
+                             "expected": frame.removesuffix(STATUS_MARK).replace("=actor=", actor).replace("=target=", target),
+                             "suffix": STATUS_MARK})
+    tested.update(containment_frames)
     composite_values = {"stat": ("敏捷", "敏捷"), "penalty": (-4, "-4"), "speed": (-10, "-10"),
                         "mutation": ("传送", "传送"), "tier": (2, "2"), "tier.signed": (2, "+2")}
     for key in sorted(key for key in fields if key[0] == EFFECT_PANEL_SCOPE

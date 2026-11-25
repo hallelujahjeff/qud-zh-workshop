@@ -25,6 +25,7 @@ internal static partial class QuestPreviewProbe
     private sealed class StatusFeedbackFixture
     {
         internal GameObject Actor;
+        internal GameObject OtherVisible;
         internal bool Visible;
         internal string RejectEvent;
         internal bool Save;
@@ -32,6 +33,7 @@ internal static partial class QuestPreviewProbe
         internal (string Stat, int Difficulty, string Vs) SaveInputs = ("Toughness", 12, "Stun");
         internal int LogsAtParticle;
         internal bool PopupLogs;
+        internal readonly List<string> Failures = new();
         internal (GameObject Item, string Reason, string ThirdPerson, string Display, int LogCount) RustDeath;
         internal readonly List<(string Text, char Color)> Particles = new();
         internal readonly List<string> Popups = new();
@@ -289,6 +291,251 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
+    private static bool ContainmentPopupFail(string Message)
+    {
+        feedback.Popups.Add(Message);
+        return false;
+    }
+
+    private static bool ContainmentShowFailure(string __1, ref bool __result)
+    {
+        feedback.Failures.Add(__1);
+        __result = false;
+        return false;
+    }
+
+    private static bool ContainmentFail(string __0, ref bool __result)
+        => ContainmentShowFailure(__0, ref __result);
+
+    private sealed class ContainmentMovementVeto : IPart
+    {
+        public override bool WantEvent(int id, int cascade)
+            => id == CanChangeMovementModeEvent.ID || base.WantEvent(id, cascade);
+
+        public override bool HandleEvent(CanChangeMovementModeEvent e)
+            => e.To != "Engulfed" && base.HandleEvent(e);
+    }
+
+    private static void VerifyContainmentActions(bool chinese, GameObject player, GameObject visitor, GameObject container)
+    {
+        string place = chinese ? "舱室" : "chamber";
+        string npc = chinese ? "旅伴" : "Companion";
+        container.Render.DisplayName = "{{Y|" + place + "}}";
+        visitor.Physics._CurrentCell = container.Physics._CurrentCell = player.CurrentCell;
+        var enclosing = new Enclosing { ParentObject = container, EnterSaveTarget = 15, ExitSaveTarget = 15 };
+        var engulfing = new Engulfing { ParentObject = container, EnterSaveTarget = 15, SizeInsensitive = false };
+        container.AddPart(enclosing, DoRegistration: false);
+        container.AddPart(engulfing, DoRegistration: false);
+        string Text(string zh, string en, bool tagged = true) => chinese ? zh + (tagged ? StatusMark : "") : en;
+        string Plain(string value) => ColorUtility.StripFormatting(value);
+        void Reset(GameObject actor, bool visible = true)
+        {
+            feedback = new StatusFeedbackFixture { Actor = actor, OtherVisible = container, Visible = visible, PopupLogs = true };
+            stepOutput.Clear();
+            actor.Energy.BaseValue = 1000;
+            container.Energy.BaseValue = 1000;
+        }
+        void Output(IEnumerable<string> output, string zh, string en, bool tagged = true)
+            => Check(output.Select(Plain).SequenceEqual(new[] { Text(zh, en, tagged) }, StringComparer.OrdinalIgnoreCase),
+                "Wrong containment output. Expected " + Text(zh, en, tagged) + ", got: " + string.Join(" / ", output));
+        IEnumerable<string> Logs() => stepOutput.Where(row => row.Channel == "log").Select(row => row.Message);
+        void Save(string stat, string reason, bool success = false)
+        {
+            feedback.Save = success;
+            feedback.SaveInputs = (stat, 15, reason);
+        }
+
+        Reset(player);
+        Check(!enclosing.ExitEnclosure(player), "Exit with no enclosure succeeded.");
+        Output(feedback.Popups, "你现在没被关在里面。", "You are not enclosed.");
+        Reset(player);
+        var self = new Enclosing { ParentObject = player };
+        var unrelated = new Enclosing { ParentObject = visitor };
+        Check(!self.EnterEnclosure(player), "Entering oneself succeeded.");
+        Output(feedback.Failures, "你无法进入自己的身体。", "You cannot enter yourself.");
+        Reset(player);
+        player.IsGiganticCreature = true;
+        Check(!enclosing.EnterEnclosure(player), "Entering a smaller enclosure succeeded.");
+        Output(feedback.Failures, "你的体型太大，进不了舱室。", "You are too large to enter chamber.");
+        player.IsGiganticCreature = false;
+        Reset(player);
+        container.SetIntProperty("Sealed", 1);
+        Check(!enclosing.EnterEnclosure(player), "Entering a sealed enclosure succeeded.");
+        Output(feedback.Failures, "舱室已经封住了。", "Chamber is sealed.");
+        container.RemoveIntProperty("Sealed");
+
+        foreach (var (actor, visible) in new[] { (player, true), (visitor, true), (visitor, false) })
+        {
+            bool isPlayer = actor == player;
+            Reset(actor, visible);
+            Save("Agility", "Enclosure Entry Access");
+            bool entered = enclosing.EnterEnclosure(actor);
+            Check(!entered && feedback.Saves == 1 && Math.Abs(actor.Energy.BaseValue) <= 100 && !actor.HasEffect<Enclosed>(),
+                $"Entry save changed the result, energy cost or state: entered={entered}, saves={feedback.Saves}, energy={actor.Energy.BaseValue}.");
+            if (isPlayer)
+                Output(feedback.Popups, "你没能进入舱室。", "You fail to get yourself into chamber.");
+            else if (visible)
+                Output(Logs(), npc + "试着进入舱室，却没能进去。", "Companion tries to get themself into chamber, but fails.");
+            else
+                Check(!Logs().Any(), "A hidden failed entry emitted a log.");
+
+            Reset(actor, visible);
+            Save("Agility", "Enclosure Entry Access", true);
+            Check(enclosing.EnterEnclosure(actor) && feedback.Saves == 1 && actor.HasEffect<Enclosed>(), "Successful entry lost its effect or save.");
+            if (isPlayer)
+                Output(feedback.Popups, "你进入了舱室。", "You enter chamber.", tagged: false);
+            else if (visible)
+                Output(Logs(), npc + "进入了舱室。", "Companion enters chamber.", tagged: false);
+            else
+                Check(!Logs().Any(), "A hidden entry emitted a log.");
+            var current = actor.GetEffect<Enclosed>();
+            string enclosedTag = Text("[{{B|被关在{{Y|舱室}}里}}]", "[{{B|enclosed in {{Y|chamber}}}}]");
+            Check(actor.GetDisplayName().Contains(enclosedTag) && !actor.GetDisplayName(Reference: true).Contains(enclosedTag),
+                "Enclosure tag color, name or reference gate changed: " + actor.GetDisplayName());
+            if (isPlayer)
+            {
+                Reset(actor);
+                Check(!enclosing.EnterEnclosure(actor), "Duplicate entry succeeded.");
+                Output(feedback.Popups, "你已经在舱室里了。", "You are already in chamber.");
+                Reset(actor);
+                Check(!unrelated.ExitEnclosure(actor, enc: current), "Exited from an unrelated enclosure.");
+                Output(feedback.Popups, "你被关在别处，没被关在旅伴里。", "It is not Companion that you are enclosed by.");
+                Reset(actor);
+                Check(enclosing.EnclosureExitImpeded(actor, true, current), "A closed enclosure stopped blocking other movement.");
+                Output(feedback.Popups, "你被关在舱室里，无法这么做。", "You cannot do that while enclosed by chamber.");
+            }
+            Reset(actor, visible);
+            Save("Strength", "Enclosure Exit Restraint");
+            Check(!enclosing.ExitEnclosure(actor) && feedback.Saves == 1 && Math.Abs(actor.Energy.BaseValue) <= 100 && actor.GetEffect<Enclosed>() == current,
+                "Exit save changed the result, energy cost or state.");
+            if (isPlayer)
+                Output(feedback.Popups, "你没能从舱室脱身！", "You fail to extricate yourself from chamber!");
+            else if (visible)
+                Output(Logs(), npc + "试着从舱室脱身，却没能出来！", "Companion tries to extricate themself from chamber, but fails!");
+            else
+                Check(!Logs().Any(), "A hidden failed exit emitted a log.");
+            Reset(actor, visible);
+            Check(enclosing.ExitEnclosure(actor, Event.New("BeginMove").SetParameter("Teleporting", 1))
+                && feedback.Saves == 0 && !actor.HasEffect<Enclosed>() && Math.Abs(actor.Energy.BaseValue) <= 100,
+                "The original teleport bypass, exit or energy cost changed.");
+            if (isPlayer)
+                Output(feedback.Popups, "你从舱室出来了。", "You extricate yourself from chamber.");
+            else if (visible)
+                Output(Logs(), npc + "从舱室出来了。", "Companion extricates themself from chamber.");
+            else
+                Check(!Logs().Any(), "A hidden exit emitted a log.");
+        }
+
+        GameObject observer = The.Game.Player._Body;
+        try
+        {
+            The.Game.Player._Body = container;
+            Reset(visitor);
+            visitor.IsGiganticCreature = true;
+            Check(!engulfing.Engulf(visitor), "Swallowing a much larger actor succeeded.");
+            Output(feedback.Failures, "旅伴的体型太大，你吞不下。", "Companion is too large for you to engulf.");
+            visitor.IsGiganticCreature = false;
+            Reset(visitor);
+            var veto = new ContainmentMovementVeto { ParentObject = visitor };
+            visitor.AddPart(veto, DoRegistration: false);
+            Check(!engulfing.Engulf(visitor), "The swallowed movement veto was bypassed.");
+            Output(feedback.Failures, "旅伴目前的状态使你无法将其吞下。", "You cannot do that while companion is in their present situation.");
+            visitor.RemovePart(veto);
+            Reset(visitor);
+            Save("Agility", "Engulfment", true);
+            Check(!engulfing.Engulf(visitor) && feedback.Saves == 1, "The target's successful swallow save did not block engulfment.");
+            Output(feedback.Failures, "你没能吞下旅伴。", "You fail to engulf Companion.");
+
+            The.Game.Player._Body = player;
+            foreach (var (actor, visible) in new[] { (player, true), (visitor, true), (visitor, false) })
+            {
+                bool isPlayer = actor == player;
+                Reset(actor, visible);
+                Save("Agility", "Engulfment", true);
+                Check(!engulfing.Engulf(actor) && feedback.Saves == 1 && !actor.HasEffect<Engulfed>() && Math.Abs(container.Energy.BaseValue) <= 100,
+                    "The swallow save, action cost or original state changed.");
+                if (visible)
+                    Output(Logs(), "舱室试图吞掉" + (isPlayer ? "你" : npc) + "，但没能得逞。",
+                        "Chamber tries to engulf " + (isPlayer ? "you" : "Companion") + ", but fails.");
+                else
+                    Check(!Logs().Any(), "A hidden engulfing attempt emitted a log.");
+            }
+            foreach (var (actor, visible) in new[] { (player, true), (visitor, true), (visitor, false) })
+            {
+                bool isPlayer = actor == player;
+                Reset(actor, visible);
+                Save("Agility", "Engulfment");
+                Check(engulfing.Engulf(actor) && feedback.Saves == 1 && actor.HasEffect<Engulfed>() && engulfing.Engulfed == actor,
+                    "A failed save stopped applying the original swallowed effect.");
+                if (visible)
+                    Output(Logs(), (isPlayer ? "你" : npc) + "被舱室吞了进去。",
+                        (isPlayer ? "You are" : "Companion is") + " engulfed by chamber.", tagged: false);
+                else
+                    Check(!Logs().Any(), "A hidden engulfment emitted a log.");
+                string engulfedTag = Text("[{{B|被{{Y|舱室}}吞没}}]", "[{{B|engulfed by {{Y|chamber}}}}]");
+                Check(actor.GetDisplayName().Contains(engulfedTag) && !actor.GetDisplayName(Reference: true).Contains(engulfedTag),
+                    "Swallowed tag color, name or reference gate changed: " + actor.GetDisplayName());
+                actor.RemoveEffect(actor.GetEffect<Engulfed>());
+            }
+        }
+        finally
+        {
+            The.Game.Player._Body = observer;
+        }
+        System.Console.WriteLine("Containment actions: stock entry, exit, and engulfment exercised player and observer output, saves, energy, visibility and tags.");
+    }
+
+    private static void VerifyLatchActions(bool chinese, GameObject player, GameObject visitor)
+    {
+        foreach (var (victim, owner) in new[] { (player, visitor), (visitor, player) })
+        {
+            string part = chinese ? "尖刺" : "spike";
+            var weapon = new GameObject { Render = new Render { DisplayName = "{{W|" + part + "}}", Visible = true }, GenderName = "neuter" };
+            GC.SuppressFinalize(weapon);
+            weapon.SetBlueprint(new GameObjectBlueprint { Name = part, Tags = new Dictionary<string, string>() });
+            weapon.Physics = new Physics { ParentObject = weapon, _Equipped = owner, _CurrentCell = owner.CurrentCell };
+            var latch = new LatchedOnto(weapon, 15);
+            Check(victim.ApplyEffect(latch), "The stock latch did not apply.");
+            victim.Energy.BaseValue = 1000;
+            feedback = new StatusFeedbackFixture { Actor = victim, Visible = true,
+                SaveInputs = ("Strength", 15, "LatchOn Continue Grab Restraint Escape") };
+            stepOutput.Clear();
+            string actor = victim == player ? chinese ? "你" : "You" : chinese ? "旅伴" : "Companion";
+            string restraint = owner == player ? chinese ? "你的尖刺" : "your spike" : chinese ? "旅伴的尖刺" : "Companion's spike";
+            void Log(string expected)
+            {
+                Check(stepOutput.Count == 1 && stepOutput[0].Channel == "log"
+                    && ColorUtility.StripFormatting(stepOutput[0].Message).Equals(expected, StringComparison.OrdinalIgnoreCase)
+                    && stepOutput[0].Message.Contains(chinese ? "{{W|尖刺}}" : "{{W|spike}}"),
+                    "The latch route lost its owner, color or message: " + string.Join(", ", stepOutput));
+            }
+            bool moved = latch.FireEvent(Event.New("BeginMove").SetParameter("DestinationCell", player.CurrentCell));
+            Check(!moved && victim.HasEffect<LatchedOnto>() && victim.Energy.BaseValue < 1000,
+                $"The original latch movement gate or energy changed: moved={moved}, energy={victim.Energy.BaseValue}, duration={latch.Duration}."
+                + " / " + string.Join(", ", stepOutput));
+            Log(chinese ? actor + "被" + restraint + "牢牢制住了！" : actor + (victim == player ? " are" : " is") + " held in place by " + restraint + "!");
+            stepOutput.Clear();
+            latch.HandleEvent(new BeginTakeActionEvent { Object = victim });
+            Check(feedback.Saves == 1 && victim.HasEffect<LatchedOnto>() && stepOutput.Count == 0, "A failed latch save no longer kept the original effect.");
+            feedback.Save = true;
+            latch.HandleEvent(new BeginTakeActionEvent { Object = victim });
+            Check(feedback.Saves == 2 && !victim.HasEffect<LatchedOnto>() && feedback.Particles.Count == 1
+                && feedback.Particles[0].Text == (chinese ? "*挣脱*" + StatusMark : "*broke free*")
+                && feedback.LogsAtParticle == 0, "The release changed the latch effect, floating text or log order.");
+            Log(chinese ? actor + "挣脱了" + restraint + "！" : actor + (victim == player ? " break" : " breaks") + " free from " + restraint + "!");
+            stepOutput.Clear();
+            feedback.Particles.Clear();
+            var teleported = new LatchedOnto(weapon, 15);
+            Check(victim.ApplyEffect(teleported) && teleported.FireEvent(Event.New("BeginMove")
+                .SetParameter("DestinationCell", player.CurrentCell).SetParameter("Teleporting", 1))
+                && teleported.Duration == 0 && feedback.Saves == 2 && stepOutput.Count == 0
+                && feedback.Particles.Count == 1 && feedback.Particles[0].Text == (chinese ? "*挣脱*" + StatusMark : "*broke free*"),
+                "Teleporting changed the latch release float, log or original conditions.");
+            victim.RemoveEffect(teleported);
+        }
+        System.Console.WriteLine("Latch actions: stock blocked movement and release verified for both player ownership perspectives.");
+    }
+
     private static void VerifyEquipmentStates(bool chinese, GameObject player, GameObject other)
     {
         string Text(string zh, string en) => chinese ? zh + StatusMark : en;
@@ -417,7 +664,7 @@ internal static partial class QuestPreviewProbe
 
     private static bool FeedbackIsVisible(GameObject __instance, ref bool __result)
     {
-        if (feedback?.Actor != __instance)
+        if (feedback?.Actor != __instance && feedback?.OtherVisible != __instance)
             return true;
         __result = feedback.Visible;
         return false;
@@ -435,7 +682,8 @@ internal static partial class QuestPreviewProbe
     {
         if (__instance != feedback?.Actor)
             return true;
-        Check((Stat, Difficulty, Vs) == feedback.SaveInputs, "The original status save inputs changed.");
+        Check((Stat, Difficulty, Vs) == feedback.SaveInputs,
+            $"The original status save inputs changed: expected {feedback.SaveInputs}, got {(Stat, Difficulty, Vs)}.");
         feedback.Saves++;
         __result = feedback.Save;
         return false;
@@ -961,7 +1209,7 @@ internal static partial class QuestPreviewProbe
             game.StringGameState = new Dictionary<string, string>();
             game.IntGameState = new Dictionary<string, int>();
             core.Game = game;
-            PronounSet.DefaultPlayer = new PronounSet(_Subjective: "you", _Objective: "you", _PossessiveAdjective: "your");
+            PronounSet.DefaultPlayer = new PronounSet(_Subjective: "you", _Objective: "you", _PossessiveAdjective: "your", _Reflexive: "yourself");
             VerifyRealityContest(chinese, observer, Person(false, mobile: true, feet: true));
             VerifyCompanionStatuses(chinese, Person(false, mobile: true, feet: true), observer);
             int samples = 0;
@@ -1228,6 +1476,23 @@ internal static partial class QuestPreviewProbe
             System.Console.WriteLine($"Armor feedback: {samples - armorStart} stock scenarios, five particles, display tag, and ordered player log passed.");
             Start();
             VerifyEquipmentStates(chinese, feedback.Actor, Person(false, mobile: true, feet: true));
+
+            var containment = new Harmony("hallelujahjeff.qud.zh.containment.fixture");
+            void ContainmentPrefix(MethodBase target, string method) => containment.Patch(target,
+                prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), method)) { priority = Priority.First });
+            try
+            {
+                ContainmentPrefix(AccessTools.Method(typeof(Popup), nameof(Popup.ShowFail)), nameof(ContainmentPopupFail));
+                ContainmentPrefix(AccessTools.Method(AccessTools.TypeByName("Extensions"), "ShowFailure",
+                    new[] { typeof(GameObject), typeof(string) }), nameof(ContainmentShowFailure));
+                ContainmentPrefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.Fail), new[] { typeof(string) }), nameof(ContainmentFail));
+                VerifyContainmentActions(chinese, Start(), Person(false, mobile: true, feet: true), Person(false, mobile: false, feet: false));
+            }
+            finally
+            {
+                containment.UnpatchAll(containment.Id);
+            }
+            VerifyLatchActions(chinese, Start(), Person(false, mobile: true, feet: true));
 
             var subject = Start();
             var support = Person(false, mobile: false, feet: false);

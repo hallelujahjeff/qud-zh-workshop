@@ -69,6 +69,8 @@ ARMOR_PANEL_LABELS = (
 )
 EFFECT_PANEL_SCOPE = "QudL10n.Character.ReviewedEffectPanels"
 ENGULFMENT = "QudL10n.RightPanelLog.Engulfment"
+CONTAINMENT_FEEDBACK = "QudL10n.Character.ContainmentFeedback"
+ENCLOSURE = "QudL10n.RightPanelLog.Enclosure"
 EFFECT_PANELS = (
     ("Bleeding", "QudL10n.LOC-006830", "Details", "Dice", 4),
     ("ContainmentLines", "Enclosed Effect Details", "Details", "Stat", 13),
@@ -402,6 +404,24 @@ def add(catalog, merged, release, audit):
     write(BROKEN_PARTICLE, broken_particle, "*=subject.name:withTitles|strip=已损坏*" + MARK)
     broken_equip = "You can't equip =object.the.name=, =object.itis= broken!"
     write(BROKEN_EQUIP, broken_equip, "=object.name|reviewZhWithoutMark=已损坏，无法装备！" + MARK)
+    for key in ("Self", "TooLarge", "Sealed", "EnterFailed.Player", "EnterFailed.Other", "ExitFailed.Player", "ExitFailed.Other", "Exited"):
+        text = CLEAN.sub("", value(inputs[ENCLOSURE, key]))
+        write(CONTAINMENT_FEEDBACK, key, text.replace("=place=", "=target=") + MARK)
+    resisted = CLEAN.sub("", value(inputs[ENGULFMENT, "Resisted"])).replace("=engulfer=", "=actor=")
+    write(CONTAINMENT_FEEDBACK, "Resisted", resisted + MARK)
+    for key in ("TagEnclosed", "TagEngulfed"):
+        text = CLEAN.sub("", value(inputs[STATUS_FEEDBACK, key]))
+        write(CONTAINMENT_FEEDBACK, key, text.replace("=object=", "=target=").replace("吞裹", "吞没") + MARK)
+    for key, text in {
+        "EngulfTooLarge": "=actor=的体型太大，你吞不下。",
+        "EngulfBlocked": "=actor=目前的状态使你无法将其吞下。",
+        "EngulfFailed": "你没能吞下=target=。",
+        "AlreadyIn": "你已经在=target=里了。",
+        "NotEnclosed": "你现在没被关在里面。",
+        "WrongEnclosure": "你被关在别处，没被关在=target=里。",
+        "ExitBlocked": "你被关在=target=里，无法这么做。",
+    }.items():
+        write(CONTAINMENT_FEEDBACK, key, text + MARK)
     for kind, group, raw in ARMOR_PANEL_TEMPLATES:
         text = CLEAN.sub("", value(inputs[f"{kind} {group}", raw])).replace("=penalty=", "=amount=")
         if text.count("=amount=") != 1:
