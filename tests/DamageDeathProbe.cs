@@ -353,6 +353,50 @@ internal static partial class QuestPreviewProbe
         Console.WriteLine("Life drain damage: stock tick, owner, healing, zero, and native Chinese-only XML merge passed.");
     }
 
+    private static void VerifyForcedPhaseDamage(bool chinese, GameObject player, GameObject stabilizer, Action<bool> reset)
+    {
+        var game = The.Game;
+        var oldZoneManager = game.ZoneManager;
+        game.ZoneManager = new ZoneManager { ActiveZone = player.CurrentZone };
+        try
+        {
+            reset(false);
+            var phased = new Phased(5) { Object = player };
+            player.Effects.Add(phased);
+            var check = new RealityStabilizeEvent { Effect = new RealityStabilized(100, stabilizer), Object = player };
+            Check(phased.HandleEvent(check) && check.Relevant && check.CanDestroy && !player.HasEffect<Phased>(),
+                "Forcible phasing did not follow the original removal step.");
+            var damage = liquidDamageRequest.GetParameter<Damage>("Damage");
+            string raw = liquidDamageRequest.GetStringParameter("Message");
+            string last = ColorUtility.StripFormatting(stepOutput.Last().Message);
+            Check(damage.Amount is >= 2 and <= 12 && player.hitpoints == 100 - damage.Amount && player.GetPhase() == 1
+                && damage.HasAttribute("Phase") && damage.HasAttribute("Normality")
+                && liquidDamageRequest.GetGameObjectParameter("Attacker") == stabilizer
+                && last == (chinese ? "你被强行拉回原相位，受到了" + damage.Amount + "点伤害。" + StatusMark
+                    : "You take " + damage.Amount + " damage " + raw),
+                "Forcible phasing changed its normality damage or localized log: " + raw + " / " + last);
+            foreach (bool fragment in new[] { true, false })
+            {
+                reset(false);
+                damage = new Damage(0);
+                damage.AddAttributes("Normality Phase Unavoidable IgnoreResist");
+                var request = Event.New("TakeDamage").SetParameter("Damage", damage).SetParameter("Message", raw)
+                    .SetFlag("NoSetTarget", true).SetFlag("NoDamageMessage", fragment);
+                player.Physics.ProcessTakeDamage(request);
+                string shown = ColorUtility.StripFormatting(stepOutput.Single().Message);
+                Check(player.hitpoints == 100 && shown == (chinese
+                    ? (fragment ? "，因被强行拉回原相位。" : "你被强行拉回原相位，未受伤。") + StatusMark
+                    : fragment ? raw : "You take no damage " + raw),
+                    "Forcible phasing lost its zero-damage or standalone fragment: " + shown);
+            }
+        }
+        finally
+        {
+            game.ZoneManager = oldZoneManager;
+        }
+        Console.WriteLine("Forced phase: native stabilization event, phase return, source, randomized damage, zero and standalone fragment passed.");
+    }
+
     private static void VerifyCirculatoryDamage(bool chinese, string stock, GameObject player, GameObject attacker, Action<bool> reset)
     {
         var registry = AccessTools.Field(typeof(LiquidVolume), "_Liquids");
@@ -602,6 +646,7 @@ internal static partial class QuestPreviewProbe
             Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.ParticleText),
                 new[] { typeof(string), typeof(char), typeof(bool), typeof(float), typeof(float) }), nameof(SkipConsumedUi));
             VerifyLifeDrainDamage(chinese, player, creator, Start);
+            VerifyForcedPhaseDamage(chinese, player, creator, Start);
         }
         finally
         {

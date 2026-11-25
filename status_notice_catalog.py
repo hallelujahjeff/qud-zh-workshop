@@ -36,6 +36,20 @@ LIFE_DRAIN_FEEDBACK = {
     ("QudL10n.RightPanelLog.LOC-014333", "you hear a cry of distress from =objectName1="),
 }
 SUBMERGED_DENIAL = ("QudL10n.RightPanelLog.Submerged", "You cannot do that while submerged.")
+ACTIVE_PART_NAMES = "QudL10n.ItemEquipment.Device.StatusName"
+FORCED_PHASE_DAMAGE = {
+    "ForcedPhase.Fragment": "，因被强行拉回原相位。",
+    "ForcedPhase.Positive": "=target=被强行拉回原相位，受到了=amount=点=type|reviewZhDamageType=。",
+    "ForcedPhase.Zero": "=target=被强行拉回原相位，未受伤。",
+}
+REALITY_STATUS_TEXT = (
+    ("RealityStabilized Description (strength < 100)", "{{y|astrally burdened}}"),
+    ("RealityStabilized Description", "{{Y|astrally tethered}}"),
+    ("RealityStabilized Details (strength < 100)", "Has trouble distorting spacetime in the local region."),
+    ("RealityStabilized Details", "Cannot distort spacetime in the local region."),
+    ("AmbientRealityStabilized Effect StateDescription", "{{Y|subject to astral friction}}"),
+    ("AmbientRealityStabilized Effect Removal Popup", "The astral friction diffuses."),
+)
 CHARGE_FAILURES = "QudL10n.RightPanelLog.ChargeActions"
 JUKE_FAILURES = "QudL10n.CombatDamage.Feedback"
 REPUTATION_CHANGE = "QudL10n.RightPanelLog.Reputation"
@@ -333,6 +347,14 @@ def add(catalog, merged, release, audit):
 
     def state(kind, raw, text):
         write(EFFECTS, EFFECTS + ":EffectName:" + part(kind) + raw, text)
+
+    for scope, key in REALITY_STATUS_TEXT:
+        write(scope, key, CLEAN.sub("", value(inputs[scope, key])) + MARK)
+    for (scope, key), node in inputs.items():
+        if scope in (ACTIVE_PART_NAMES, ACTIVE_PART_NAMES + ".ButcheryTool"):
+            write(scope, key, CLEAN.sub("", value(node)))
+    for key, text in FORCED_PHASE_DAMAGE.items():
+        write("QudL10n.RightPanelLog.LegacyDamage", key, text + MARK)
 
     for scope, key in sorted(LIFE_DRAIN_FEEDBACK | {SUBMERGED_DENIAL, ("QudL10n.LOC-007540", "&Cmotivated")}):
         text = CLEAN.sub("", value(inputs[scope, key]))

@@ -2185,6 +2185,61 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
+    private static void VerifyActivePartNames(bool chinese)
+    {
+        var fixture = new Harmony("qud.zh.active.part.name.fixture");
+        var getStatus = AccessTools.DeclaredMethod(typeof(IActivePart), nameof(IActivePart.GetActivePartStatus));
+        fixture.Patch(getStatus, prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(PoweredFixtureStatus))) {
+            priority = Priority.First,
+        });
+        void Verify(IActivePart part, string original, string translated, bool recognized = true)
+        {
+            poweredFixture = part;
+            Check(part.NameForStatus == original, "The original status ID was rewritten: " + part.NameForStatus);
+            foreach (var (style, status) in new[] { ("plain", ActivePartStatus.Operational), ("tech", ActivePartStatus.RealityStabilized),
+                                                   ("structure", ActivePartStatus.Unpowered) })
+            {
+                poweredStatus = status;
+                part.StatusStyle = style;
+                string shown = part.GetStatusDescription();
+                string expected = StyledStatus.Format(chinese ? translated : original, IActivePart.GetStatusName(status), style)
+                    + (chinese && recognized ? StatusMark : "");
+                Check(shown == expected && part.NameForStatus == original,
+                    $"Powered part status changed its style, condition or source label: {original}, {style}: {shown}.");
+            }
+        }
+        try
+        {
+            foreach (var (part, key, zh) in new (IActivePart, string, string)[] {
+                (new Displacement(), "SpatialTransposer", "空间置换器"),
+                (new CyberneticsAutomatedInternalDefibrillator(), "AutomatedInternalDefibrillator", "自动体内除颤器"),
+                (new TetheredOnboardRecoilerTeleporter(), "TeleportationSystem", "传送系统"),
+                (new ItemConvertor(), "ConversionSystems", "转换系统"),
+                (new GroundOnHit(), "FlightInterdiction", "飞行封锁装置"),
+                (new RealityStabilizeOnHit(), "NormalityProjection", "常态投射装置"),
+                (new IntPropertyChanger { AffectedProperty = "ButcheryToolEquipped" }, "ButcheryToolEquipped", "屠宰工具"),
+                (new IntPropertyChanger { AffectedProperty = "ButcheryToolEquipped", NameForStatus = "Edge" }, "Edge", "刀刃"),
+            })
+                Verify(part, key, zh);
+            foreach (var (key, zh) in new[] {
+                ("LiftAmplifier", "升力增幅器"), ("StrengthBoost", "力量增幅器"), ("AgilityBoost", "敏捷增幅器"),
+                ("ToughnessBoost", "体质增幅器"), ("IntelligenceBoost", "智力增幅器"), ("WillpowerBoost", "意志增幅器"),
+                ("EgoBoost", "自我增幅器"), ("HeatResistanceSystem", "高温防护系统"), ("ColdResistanceSystem", "低温防护系统"),
+                ("AcidResistanceSystem", "酸蚀防护系统"), ("ElectricResistanceSystem", "电击防护系统"), ("KineticDriver", "动力驱动器"),
+                ("ClairvoyanceAmp", "千里眼增幅器"), ("ConfusionAmp", "混乱增幅器"), ("ElectricalGenerationAmp", "发电增幅器"),
+                ("LightManipulationAmp", "光之操控增幅器"), ("TeleportationAmp", "传送增幅器"), ("TemporalFugueAmp", "时间错位增幅器"),
+            })
+                Verify(new RealityStabilizeOnHit { NameForStatus = key }, key, zh);
+            Verify(new IntPropertyChanger { AffectedProperty = "OtherProperty", NameForStatus = "Edge" }, "Edge", "Edge", recognized: false);
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            poweredFixture = null;
+        }
+        Console.WriteLine("Active-part status names: original constructors, generated labels, scoped property and three native styles.");
+    }
+
     private static bool PoweredFixturePopup(string Message)
     {
         feedback.Popups.Add(Message);
@@ -3954,6 +4009,7 @@ internal static partial class QuestPreviewProbe
             core.Game = game;
             PronounSet.DefaultPlayer = new PronounSet(_Subjective: "you", _Objective: "you", _PossessiveAdjective: "your", _Reflexive: "yourself");
             VerifyRealityContest(chinese, observer, Person(false, mobile: true, feet: true));
+            VerifyActivePartNames(chinese);
             VerifyCompanionStatuses(chinese, Person(false, mobile: true, feet: true), observer);
             int samples = 0;
 

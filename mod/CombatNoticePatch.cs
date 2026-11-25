@@ -558,6 +558,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 "from %t damage reflection!" when damage.HasAttribute("reflected") => "Reflection",
                 "from %t electrical discharge!" or "因 %t 放电！" when damage.IsElectricDamage() => "Discharge",
                 "from %t failed assault on the structure of spacetime." when damage.HasAttribute("RealityDistortionFailure") => "Spacetime",
+                "from being forced into phase." or "因被强行拉入相位。" when damage.HasAttribute("Normality") && damage.HasAttribute("Phase") => "ForcedPhase",
                 "from %t explosion!" when damage.HasAttribute("Explosion") => "Explosion",
                 "from being crushed under the weight of a thousand suns." when damage.HasAttribute("Neutron") => "Neutron",
                 _ when ReferenceEquals(raw, DefibrillatorDisplayPatch.Message) => "Defibrillator",

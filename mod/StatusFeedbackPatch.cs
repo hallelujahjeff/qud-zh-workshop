@@ -955,6 +955,34 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(IActivePart), nameof(IActivePart.GetStatusDescription))]
+    internal static class ActivePartStatusNamePatch
+    {
+        private const string Scope = "QudL10n.ItemEquipment.Device.StatusName";
+
+        private static string Format(string name, string value, string style, IActivePart part)
+        {
+            string translated = part is IntPropertyChanger { AffectedProperty: "ButcheryToolEquipped" }
+                ? ClassicInterfaceText.Find(Scope + ".ButcheryTool", name) : null;
+            translated ??= ClassicInterfaceText.Find(Scope, name);
+            return translated == null ? StyledStatus.Format(name, value, style)
+                : StyledStatus.Format(NativeParameterReplacers.StripRoundMarks(translated), value, style) + CombatNoticeText.Mark;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var format = AccessTools.DeclaredMethod(typeof(StyledStatus), nameof(StyledStatus.Format));
+            int at = code.FindIndex(op => op.Calls(format));
+            if (at >= 0 && code.Count(op => op.Calls(format)) == 1)
+            {
+                code[at].operand = AccessTools.DeclaredMethod(typeof(ActivePartStatusNamePatch), nameof(Format));
+                code.Insert(at, CodeInstruction.LoadArgument(0).MoveLabelsFrom(code[at]));
+            }
+            return code;
+        }
+    }
+
     [HarmonyPatch]
     internal static class PoweredDeviceNoticePatch
     {

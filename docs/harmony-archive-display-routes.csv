@@ -318,3 +318,22 @@
 06008E24,XRL.World.Effects.Submerged.Apply,0.166.0,既有上浮能力名查表,核对原命令与带语言的现有显示名
 06008E27,XRL.World.Effects.Submerged.HandleEvent(CanChangeMovementModeEvent),0.166.0,Harmony 潜没限制提示,实跑静默拒绝、拒绝提示和允许的游泳涉水类动作
 06008E2C,XRL.World.Effects.Submerged.FireEvent,0.166.0,Harmony 潜没限制提示,双语实跑攻击、射击、体位和四肢限制的显示条件
+06008270,XRL.World.Effects.AmbientRealityStabilized.ctor,0.167.0,既有名称和原生状态字符串,双语核对星界摩擦名称及原版状态与消散
+06008B87,XRL.World.Effects.Phased.ctor,0.167.0,既有虚化状态名查表,核对原状态名绑定和持续回合
+06008B93,XRL.World.Effects.Phased.HandleEvent(RealityStabilizeEvent),0.167.0,Harmony 共用伤害日志挂钩,实跑原相位及带来源的随机伤害、零伤害和附加原因
+06008B94,XRL.World.Effects.Phased.GetDetails,0.167.0,既有原生状态描述 XML,双语实跑原方法和两行说明
+06008B96,XRL.World.Effects.Phased.Remove,0.167.0,既有泡利死因覆盖,核对回相位受阻时的原死因调用，双语复跑共用死亡页和日志
+06008BFB,XRL.World.Effects.RealityStabilized.ctor,0.167.0,既有状态名及原生描述,双语核对弱强分支和隐藏状态
+06008C15,XRL.World.Effects.RealityStabilized.FailedToContest,0.167.0,既有死亡出口及姓名标记清理,实跑原两种死因参数和同伴显示，并复跑原死亡页
+06009F68,XRL.World.Parts.CyberneticsPhaseAdaptiveScope.HandleEvent(ImplantedEvent),0.167.0,既有义体能力名查表,双语核对原命令、保存名称与显示名称
+06009F7A,XRL.World.Parts.CyberneticsPhaseHarmonicModulator.HandleEvent(ImplantedEvent),0.167.0,既有义体能力名查表,双语核对原命令、保存名称与显示名称
+0600668C,XRL.World.RelicGenerator.ApplyElementBestowal,0.167.0,Harmony 设备共用状态名挂钩,核对生成的升力增幅器配置和三套原样式显示
+06009A1A,XRL.World.Parts.Displacement.ctor,0.167.0,Harmony 设备共用状态名挂钩,实跑空间置换器的原配置及三套显示样式
+06009DC2,XRL.World.Parts.CyberneticsAutomatedInternalDefibrillator.ctor,0.167.0,Harmony 设备共用状态名挂钩,实跑自动体内除颤器的原配置及三套显示样式
+0600A046,XRL.World.Parts.TetheredOnboardRecoilerTeleporter.ctor,0.167.0,Harmony 设备共用状态名挂钩,实跑传送系统的原配置及三套显示样式
+0600A307,XRL.World.Parts.ItemConvertor.ctor,0.167.0,Harmony 设备共用状态名挂钩,实跑转换系统的原配置及三套显示样式
+0600A864,XRL.World.Parts.EquipStatBoost.AppendBoostOnEquip,0.167.0,Harmony 设备共用状态名挂钩,核对六种属性四种抗性与动力驱动器
+0600AA27,XRL.World.Parts.IntPropertyChanger.set_AffectedProperty,0.167.0,Harmony 限定设备状态名挂钩,实跑屠宰工具、刀刃和其他属性的回退
+0600AF44,XRL.World.Parts.GroundOnHit.ctor,0.167.0,Harmony 设备共用状态名挂钩,实跑飞行封锁装置的原配置及三套显示样式
+0600AF89,XRL.World.Parts.RealityStabilizeOnHit.ctor,0.167.0,Harmony 设备共用状态名挂钩,实跑常态投射装置的原配置及三套显示样式
+0600B5D4,XRL.World.Parts.ModImprovedMutationBase.Configure,0.167.0,Harmony 设备共用状态名挂钩,核对六种原变异增幅器的生成名称

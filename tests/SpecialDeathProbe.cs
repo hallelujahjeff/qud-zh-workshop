@@ -386,6 +386,11 @@ internal static partial class QuestPreviewProbe
                 player.Die(Reason: raw);
                 Finished(raw, chinese ? Render(fallback) : raw, dated: true);
             }
+            var phaseReturn = PatchProcessor.GetOriginalInstructions(AccessTools.DeclaredMethod(typeof(Phased), nameof(Phased.Remove)));
+            Check(phaseReturn.Count(op => op.LoadsConstant("Phasing Into Walls Die Reason")) == 1
+                && phaseReturn.Count(op => op.LoadsConstant("Phasing Into Walls Die ThirdPersonReason")) == 1
+                && phaseReturn.Count(op => op.Calls(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Die)))) == 1,
+                "The blocked phase-return route no longer passes the already localized cause through the native death call.");
             foreach (var (prefix, key) in new[] {
                 ("You were decapitated by ", "@Head"), ("You were relieved of your vital anatomy by ", "@VitalAnatomy"),
                 ("You were turned to stone by the gaze of ", "@Stone"),

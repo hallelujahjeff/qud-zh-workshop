@@ -89,7 +89,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return null;
             var builder = cause.Frame.StartReplace();
             if (cause.Frame.Contains("=victim=", StringComparison.Ordinal))
-                builder.SetArgument("victim", CombatNoticeText.Actor(cause.Victim));
+                builder.SetArgument("victim", NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(cause.Victim)));
             if (usesSource)
             {
                 var killer = cause.Killer;

@@ -37,7 +37,7 @@ from place_catalog import (
     TERMINAL_POWER_SCOPES, TERMINAL_SCOPE, VISIT_SCOPE,
 )
 from status_notice_catalog import (
-    CHARGE_FAILURES, CIRCULATORY_DAMAGE, JUKE_FAILURES, LIFE_DRAIN_FEEDBACK,
+    ACTIVE_PART_NAMES, CHARGE_FAILURES, CIRCULATORY_DAMAGE, FORCED_PHASE_DAMAGE, JUKE_FAILURES, LIFE_DRAIN_FEEDBACK,
     REPUTATION_CHANGE, REPUTATION_PROMOTION, REPUTATION_SHRINES,
     DAMAGE_COLD, DAMAGE_DEFAULT, DAMAGE_IMPALEMENT, DAMAGE_SHRAPNEL, HOOKED_BREAK, IMPALER, LATCH_DETAILS, MARK as STATUS_MARK, MEAL, SPOT,
     CRACKED_NOTICE, CRIPPLE_NOTICE, EFFECT_PANEL_SCOPE, ENGULFMENT, MELEE_GUARD, MELEE_HIT, MELEE_INTERRUPT, MELEE_OUTCOME, STATUS_FEEDBACK,
@@ -308,6 +308,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(RECOVERY_SCOPE)
     runtime_only.update({CHARGE_FAILURES, CIRCULATORY_DAMAGE, JUKE_FAILURES})
     runtime_only.update(scope for scope, _ in LIFE_DRAIN_FEEDBACK)
+    runtime_only.update({ACTIVE_PART_NAMES, ACTIVE_PART_NAMES + ".ButcheryTool"})
     runtime_only.update(SURVIVAL_DISPLAY)
     runtime_only.add(CLONE_NAME)
     runtime_only.update({JOPPA_LANDMARK, LANDMARK, *SIGNPOST})
@@ -495,6 +496,7 @@ def verify(game, merged, review, audit, out, payload):
     remaining = {key for key in fields.keys() - tested
                  if key not in ROCKS | WAVEFORM and key[0] not in MOVE_CONTEXTS | HISTORIC_EXAMPLES | {GLASS_SCOPE, RECIPE_SCOPE}
                  and key[0] not in runtime_only and key not in stain_titles
+                 and not (key[0] == "QudL10n.RightPanelLog.LegacyDamage" and key[1] in FORCED_PHASE_DAMAGE)
                  and not (key[0] == RECOVERY_NARRATIVE and key[1].removeprefix(RECOVERY_NARRATIVE + ":") in {*RECOVERY_BLEED_ACTIONS, "LOC-000937"})
                  # The stock Campfire probe renders the two typed ingredient arguments in RollIngredients.
                  and key[0] not in {"Campfire random ingredient creaturePossessive",

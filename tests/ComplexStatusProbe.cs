@@ -153,6 +153,38 @@ internal static partial class QuestPreviewProbe
         Check(immunity.Contains("+4") && (chinese ? !immunity.Contains("disease onset") : immunity.Contains("disease onset")),
             "Immunity did not use the original saving-throw localization: " + immunity);
         record("native saving throw", "Disease Onset", immunity);
+        var phased = new Phased(5);
+        Check(AbilityStatusText.EffectName(phased) == (chinese ? "{{g|虚化}}" : "{{g|phased}}") && phased.Duration == 5
+            && phased.GetDetails() == (chinese ? "只能与同样处于相位偏移中的生物和物体进行实体交互。\n可以穿过固体。"
+                : "Can't physically interact with creatures and objects unless they're also phased.\nCan pass through solids."),
+            "Phased lost its exact active-effect name, details or original duration.");
+        foreach (var (strength, label, detail, enName, enDetails) in new[] {
+            (30, "{{y|星界压制}}", "难以扭曲局部区域的时空。", "{{y|astrally burdened}}", "Has trouble distorting spacetime in the local region."),
+            (100, "{{Y|星界束缚}}", "无法扭曲局部区域的时空。", "{{Y|astrally tethered}}", "Cannot distort spacetime in the local region."),
+        })
+        {
+            var effect = new RealityStabilized { Strength = strength, Visibility = 1 };
+            Check(AbilityStatusText.EffectName(effect) == (chinese ? "{{Y|星界束缚}}" : "{{Y|astrally tethered}}")
+                && effect.GetDescription() == (chinese ? label + StatusMark : enName)
+                && effect.GetDetails() == (chinese ? detail + StatusMark : enDetails),
+                "The native reality stabilization severity, color or details changed.");
+            effect.Visibility = 0;
+            Check(effect.GetDescription() == null, "A hidden reality stabilization effect became visible.");
+        }
+        var ambient = new AmbientRealityStabilized();
+        Check(AbilityStatusText.EffectName(ambient) == (chinese ? "{{Y|星界摩擦}}" : "{{Y|astral friction}}")
+            && ambient.GetStateDescription() == (chinese ? "{{Y|受星界摩擦影响}}" + StatusMark : "{{Y|subject to astral friction}}")
+            && ambient.GetDescription() == null, "The native astral friction state or suppressed description changed.");
+        foreach (var (key, en, zh) in new[] {
+            (CyberneticsPhaseAdaptiveScope.COMMAND_NAME, "Phase-Adaptive Projectiles", "相位自适应弹丸"),
+            (CyberneticsPhaseHarmonicModulator.COMMAND_NAME, "Phase Harmonic Modulator", "相位谐波调制器"),
+        })
+        {
+            var entry = new ActivatedAbilityEntry { Command = key, DisplayName = en };
+            Check(AbilityStatusText.AbilityName(entry) == (chinese ? zh : en)
+                && entry.Command == key && entry.DisplayName == en, "A phase implant activation label changed its command or saved value.");
+        }
+        Console.WriteLine("Phase and reality status: original details, visibility and strength, ambient name, and two implant commands.");
     }
 
     private static void VerifyComplexEffectValues(bool chinese, Action<string, string, string> record)

@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Xml.Linq;
 using ConsoleLib.Console;
+using HallelujahJeff.QudZhWorkshopProbe;
 using HarmonyLib;
 using Qud.API;
 using XRL;
@@ -1447,6 +1448,31 @@ internal static partial class QuestPreviewProbe
             failed.Invoke(state, new object[] { witness });
             string wince = chinese ? "{{W|守卫}}疼得一缩。" + StatusMark : witness.Does("wince") + ".";
             Check(stepOutput.Count == 1 && stepOutput[0].Message == wince, "Wrong witness pain notice: " + string.Join(" / ", stepOutput));
+            string rawReason = liquidDamageRequest.GetStringParameter("DeathReason");
+            string thirdPerson = liquidDamageRequest.GetStringParameter("ThirdPersonDeathReason");
+            Check(rawReason == "You dashed " + witness.itself + " against the crags of spacetime."
+                && thirdPerson == witness.It + " @@dashed " + witness.itself + " against the crags of spacetime."
+                && ReferenceEquals(witness.Physics.LastDeathReason, rawReason) && ReferenceEquals(witness.Physics.LastThirdPersonDeathReason, thirdPerson),
+                "The original failed-contest producer changed the raw death causes.");
+            var priorCause = SpecialDeathText.Begin(witness, witness, rawReason, thirdPerson);
+            try
+            {
+                string companionDeath = SpecialDeathText.Companion(witness, rawReason, thirdPerson);
+                Check(companionDeath == (chinese ? "{{W|守卫}}撞上了时空的峭壁。" + StatusMark : null),
+                    "Wrong existing failed-contest companion death display: " + companionDeath
+                    + " / " + rawReason + " / self-attributed=" + (witness.Physics.LastDamagedBy == witness));
+            }
+            finally
+            {
+                SpecialDeathText.End(priorCause, null);
+            }
+
+            var ambient = new AmbientRealityStabilized { Object = player };
+            player.Effects.Add(ambient);
+            Start(player);
+            Check(!ambient.HandleEvent(EndTurnEvent.Instance) && !player.HasEffect<AmbientRealityStabilized>()
+                && realityPopups.SequenceEqual(new[] { chinese ? "星界摩擦消散了。" + StatusMark : "The astral friction diffuses." }),
+                "Leaving astral friction changed the original removal and popup.");
 
             const string shock = "from %t electrical discharge!";
             foreach (var (user, visible) in new[] { ((GameObject)null, true), (player, true), (witness, true), (witness, false) })
