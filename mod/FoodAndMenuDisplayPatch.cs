@@ -135,6 +135,85 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch]
+    internal static class ClonelingInteractionPatch
+    {
+        private const string Scope = "QudL10n.ItemEquipment.Interaction.Clone";
+        private const string NoFuelPrefix = "Your onboard systems are out of ";
+        private const string ResupplyPrefix = "You do not have 1 dram of ";
+        private const string Offline = "Your onboard cloning systems are offline.";
+        private const string Empty = "There is nothing there for you to clone.";
+        private static readonly (string Key, string Prefix, string Suffix, string Parameter)[] Failures = {
+            ("NoFuel", NoFuelPrefix, ".", "liquid"),
+            (Offline, null, null, null), (Empty, null, null, null),
+            ("OutOfReach", "You cannot reach ", ".", "target"),
+            ("CannotTouch", "You cannot make contact with ", ".", "target"),
+            ("CannotClone", "You cannot clone ", ".", "target"),
+            ("Unclonable", "", " cannot be cloned.", "target"),
+            ("CloneFailed", "You fail to clone ", ".", "target"),
+        };
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.DeclaredMethod(typeof(Cloneling), nameof(Cloneling.AttemptCloning)),
+            AccessTools.DeclaredMethod(typeof(Cloneling), nameof(Cloneling.HandleEvent), new[] { typeof(InventoryActionEvent) }),
+        };
+
+        private static string Title() => ClassicInterfaceText.Find(Scope, "CloneDirection") ?? "Clone";
+
+        private static string Failure(string raw, int route)
+        {
+            var (key, prefix, suffix, parameter) = Failures[route];
+            if (ClassicInterfaceText.Find(Scope, key) is not string template)
+                return raw;
+            if (parameter == null)
+                return template;
+            if (!raw.StartsWith(prefix, StringComparison.Ordinal) || !raw.EndsWith(suffix, StringComparison.Ordinal)
+                || raw.Length <= prefix.Length + suffix.Length)
+                return raw;
+            string argument = raw[prefix.Length..^suffix.Length];
+            argument = parameter == "target" ? CombatNoticeText.Reference(argument)
+                : NativeParameterReplacers.StripRoundMarks(argument);
+            return template.StartReplace().SetArgument(parameter, argument, Silent: true).ToString();
+        }
+
+        private static string Resupply(string prefix, string liquid, string suffix)
+            => (QuestText.IsChinese ? CharacterSheetText.Frame(Scope, "NoResupplyLiquid", ("liquid", liquid)) : null)
+                ?? string.Concat(prefix, liquid, suffix);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            if (original.Name == nameof(Cloneling.HandleEvent))
+            {
+                int start = code.FindIndex(op => op.LoadsConstant(ResupplyPrefix));
+                var concat = AccessTools.Method(typeof(string), nameof(string.Concat),
+                    new[] { typeof(string), typeof(string), typeof(string) });
+                if (start >= 0)
+                {
+                    int result = code.FindIndex(start + 1, op => op.Calls(concat));
+                    if (result > start && code[result - 1].LoadsConstant("."))
+                        code[result].operand = AccessTools.Method(typeof(ClonelingInteractionPatch), nameof(Resupply));
+                }
+                return code;
+            }
+
+            var fail = AccessTools.Method(typeof(GameObject), nameof(GameObject.Fail), new[] { typeof(string) });
+            var sites = Enumerable.Range(0, code.Count).Where(i => code[i].Calls(fail)).ToArray();
+            int title = code.FindIndex(op => op.LoadsConstant("Clone"));
+            if (sites.Length != Failures.Length || title < 0
+                || !code[sites[1] - 1].LoadsConstant(Offline) || !code[sites[2] - 1].LoadsConstant(Empty))
+                return code;
+            code[title].opcode = OpCodes.Call;
+            code[title].operand = AccessTools.Method(typeof(ClonelingInteractionPatch), nameof(Title));
+            for (int i = sites.Length - 1; i >= 0; i--)
+                code.InsertRange(sites[i], new[] {
+                    new CodeInstruction(OpCodes.Ldc_I4, i).MoveLabelsFrom(code[sites[i]]),
+                    CodeInstruction.Call(typeof(ClonelingInteractionPatch), nameof(Failure)),
+                });
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(Sitting), nameof(Sitting.HandleEvent), new[] { typeof(GetDisplayNameEvent) })]
     internal static class SittingTagDisplayPatch
     {

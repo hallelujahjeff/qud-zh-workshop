@@ -11,6 +11,7 @@ using XRL.Blueprints;
 using XRL.Collections;
 using XRL.Core;
 using XRL.Language;
+using XRL.Liquids;
 using XRL.Rules;
 using XRL.UI;
 using XRL.World;
@@ -2778,6 +2779,202 @@ internal static partial class QuestPreviewProbe
         Check(Inspect(npc) == "prior", "An unprepared creature gained an inspection line.");
     }
 
+    private sealed class CloningFixture
+    {
+        internal Cell Pick;
+        internal string Title;
+        internal GameObject Target;
+        internal GameObject Replica;
+        internal bool SpendDram;
+        internal bool AllowForMachine = true;
+        internal bool AllowGenerally = true;
+        internal readonly List<(int Amount, string Liquid)> Requested = new();
+    }
+
+    private static CloningFixture cloningFixture;
+
+    private static bool ClonePick(string Label, ref Cell __result)
+    {
+        cloningFixture.Title = Label;
+        __result = cloningFixture.Pick;
+        return false;
+    }
+
+    private static bool CloneTarget(Cell __instance, bool IgnoreFlight, bool IgnoreAttackable, bool IgnorePhase, int Phase,
+        ref GameObject __result)
+    {
+        Check(__instance == cloningFixture.Pick && IgnoreFlight && !IgnoreAttackable && !IgnorePhase && Phase == 5,
+            "Cloning changed the original target search settings.");
+        __result = cloningFixture.Target;
+        return false;
+    }
+
+    private static bool ClonePermission(string Context, ref bool __result)
+    {
+        __result = Context == "Cloneling" ? cloningFixture.AllowForMachine : cloningFixture.AllowGenerally;
+        return false;
+    }
+
+    private static bool CloneDram(int drams, string liquidType, ref bool __result)
+    {
+        cloningFixture.Requested.Add((drams, liquidType));
+        __result = cloningFixture.SpendDram;
+        return false;
+    }
+
+    private static bool CloneCopy(GameObject __instance, ref GameObject __result)
+    {
+        if (__instance != cloningFixture.Target)
+            return true;
+        __result = cloningFixture.Replica;
+        return false;
+    }
+
+    private static void VerifyCloneling(bool chinese, GameObject player, GameObject robot, GameObject target)
+    {
+        cloningFixture = new CloningFixture();
+        var harmony = new Harmony("hallelujahjeff.qud.zh.cloneling.fixture");
+        void Hook(Type type, string method, string prefix, params Type[] args)
+            => harmony.Patch(AccessTools.Method(type, method, args.Length > 0 ? args : null),
+                prefix: new HarmonyMethod(typeof(QuestPreviewProbe), prefix) { priority = Priority.First });
+        var registry = AccessTools.Field(typeof(LiquidVolume), "_Liquids");
+        var previous = registry.GetValue(null);
+        var previousRandom = Stat.Rnd;
+        string draught = chinese ? "{{cloning|克隆药剂}}" : "{{cloning|cloning draught}}";
+        var liquid = new BaseLiquid { ID = "cloning", Blueprint = Blank<LiquidBlueprint>() };
+        liquid.Blueprint.DisplayName = draught;
+        var part = new Cloneling { ParentObject = player };
+        try
+        {
+            registry.SetValue(null, new StringMap<BaseLiquid> { ["cloning"] = liquid });
+            Stat.Rnd = new Random(911);
+            Hook(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.PickDirection), nameof(ClonePick),
+                typeof(string), typeof(GameObject));
+            Hook(typeof(Cell), nameof(Cell.GetCombatTarget), nameof(CloneTarget));
+            Hook(typeof(Cloning), nameof(Cloning.CanBeCloned), nameof(ClonePermission));
+            Hook(typeof(GameObject), nameof(GameObject.UseDrams), nameof(CloneDram));
+            Hook(typeof(GameObject), nameof(GameObject.DeepCopy), nameof(CloneCopy));
+            Hook(typeof(GameObject), nameof(GameObject.Bloodsplatter), nameof(SkipConsumedUi), typeof(bool));
+            Hook(typeof(Popup), nameof(Popup.ShowFail), nameof(CaptureConversationFailure));
+            string Text(string zh, string en) => chinese ? zh + StatusMark : en;
+            void Failure(string zh, string en)
+            {
+                lastPopup = null;
+                Check(!part.AttemptCloning() && lastPopup == Text(zh, en) && stepOutput.Count == 0,
+                    "The original clone refusal, target name or channel changed: " + lastPopup);
+            }
+
+            Failure("你的机载系统已耗尽" + draught + "。", "Your onboard systems are out of " + draught + ".");
+            part.ClonesLeft = 3;
+            Failure("你的机载克隆系统已停用。", "Your onboard cloning systems are offline.");
+            player.Abilities = new ActivatedAbilities { ParentObject = player };
+            player.AddPart(player.Abilities, DoRegistration: false);
+            part.ActivatedAbilityID = player.AddActivatedAbility("Clone", "CommandClone", "Onboard Systems", Silent: true);
+            var ability = player.GetActivatedAbility(part.ActivatedAbilityID);
+            string Caption() => "=ability.name=".StartReplace().SetArgument("ability", ability, Silent: true).ToString();
+            Check(ability.DisplayName == "Clone" && Caption() == (chinese ? "克隆" : "Clone"),
+                "The existing localized clone ability did not use its stock registration.");
+            part.SyncAbility();
+            Check(ability.DisplayName == "Clone [3 left]" && Caption() == (chinese ? "克隆［剩余 3 次］" : ability.DisplayName),
+                "The existing clone ability display changed the original stored counter: " + Caption());
+            lastPopup = null;
+            Check(!part.AttemptCloning() && lastPopup == null && cloningFixture.Title == Text("选择克隆对象", "Clone")
+                && part.ClonesLeft == 3 && stepOutput.Count == 0,
+                "Canceling clone selection changed the heading, counter or output.");
+
+            cloningFixture.Pick = player.CurrentZone.GetCell(5, 4);
+            Failure("那里没有可以克隆的目标。", "There is nothing there for you to clone.");
+            cloningFixture.Target = target;
+            const string namedTarget = "{{Y|裂角}}";
+            target.Render.DisplayName = namedTarget;
+            var flying = new Flying { Object = target, Duration = 10 };
+            target.Effects.Add(flying);
+            Failure("你够不到" + namedTarget + "。", "You cannot reach " + target.t() + ".");
+            target.Effects.Remove(flying);
+            var phased = new Phased { Object = target, Duration = 10 };
+            target.Effects.Add(phased);
+            Failure("你无法接触" + namedTarget + "。", "You cannot make contact with " + target.t() + ".");
+            target.Effects.Remove(phased);
+            cloningFixture.AllowForMachine = false;
+            Failure("你无法克隆" + namedTarget + "。", "You cannot clone " + target.t() + ".");
+            cloningFixture.AllowGenerally = false;
+            Failure(namedTarget + "无法被克隆。", target.T() + " cannot be cloned.");
+            cloningFixture.AllowForMachine = cloningFixture.AllowGenerally = true;
+            var origin = player.Physics._CurrentCell;
+            player.Physics._CurrentCell = null;
+            Failure("你没能克隆" + namedTarget + "。", "You fail to clone " + target.t() + ".");
+            player.Physics._CurrentCell = origin;
+
+            var copy = new GameObject { Render = new Render { Visible = true }, GenderName = "neuter", PronounSetName = "" };
+            GC.SuppressFinalize(copy);
+            copy.SetBlueprint(target.GetBlueprint());
+            copy.Physics = new Physics { ParentObject = copy };
+            cloningFixture.Replica = copy;
+            target.ID = "cloneling-fixture-original";
+            target.SetStringProperty("GeneID", "cloneling-fixture-genes");
+            player.Energy.BaseValue = 5000;
+            lastPopup = null;
+            string raw = "clone of " + target.GetReferenceDisplayName(WithIndefiniteArticle: true, WithoutTitles: true);
+            Check(part.PerformCloning(target) && lastPopup == null && part.ClonesLeft == 2 && player.Energy.BaseValue < 5000
+                && copy.CurrentCell != null && copy.GetStringProperty("CloneOf") == target.ID
+                && copy.GetStringProperty("CloneOfGenes") == target.GeneID && copy.GetIntProperty("IsClonelingClone") == 1
+                && copy.Render.DisplayName == raw, "The original clone name storage, costs or linkage changed.");
+            string narrative = stepOutput.Single(row => row.Channel == "log").Message;
+            Check(chinese ? narrative == "{{G|在{{C|铬光闪烁}}和{{cloning|液体喷涌}}中，你造出了" + namedTarget + "的克隆体。}}"
+                : narrative.Contains("a clone of") && narrative.Contains("{{C|flashing chrome}} and {{cloning|spurting liquid}}")
+                    && narrative.Contains(namedTarget), "The original clone result lost a colored clause or target: " + narrative);
+            VerifyClonelingName(chinese, copy, raw, namedTarget + "的克隆体");
+            copy.Render.DisplayName = "clone of a {{W|羚羊}}";
+            copy.SetBlueprint(new GameObjectBlueprint { Name = "ClonelingAnimal", Tags = new Dictionary<string, string>() });
+            copy.GetBlueprint().Parts["Render"] = new GamePartBlueprint("Render")
+                { Parameters = new Dictionary<string, string> { ["DisplayName"] = "{{W|羚羊}}" } };
+            VerifyClonelingName(chinese, copy, copy.Render.DisplayName, "{{W|羚羊}}的克隆体");
+            copy.Render.DisplayName = "clone of Karim-At-Kadesh";
+            VerifyClonelingName(chinese, copy, copy.Render.DisplayName, "Karim-At-Kadesh的克隆体");
+            copy.SetIntProperty("Renamed", 1);
+            VerifyClonelingName(chinese, copy, copy.Render.DisplayName, copy.Render.DisplayName);
+            copy.CurrentCell.RemoveObject(copy);
+
+            stepOutput.Clear();
+            robot.Render.DisplayName = chinese ? "{{c|克隆机器人}}" : "{{c|cloneling}}";
+            var machine = new Cloneling { ParentObject = robot, ClonesLeft = 7 };
+            lastPopup = null;
+            var action = new InventoryActionEvent { Actor = player, Item = robot, Command = "ResupplyForCloning" };
+            machine.HandleEvent(action);
+            Check(lastPopup == Text("你的" + draught + "不足 1 特拉姆。", "You do not have 1 dram of " + draught + ".")
+                && machine.ClonesLeft == 7 && !action.InterfaceExitRequested() && stepOutput.Count == 0,
+                "A failed resupply changed the counter, exit or popup: " + lastPopup);
+            cloningFixture.SpendDram = true;
+            lastPopup = null;
+            int energy = player.Energy.BaseValue;
+            action = new InventoryActionEvent { Actor = player, Item = robot, Command = "ResupplyForCloning" };
+            machine.HandleEvent(action);
+            Check(machine.ClonesLeft == 40 && action.InterfaceExitRequested() && player.Energy.BaseValue < energy
+                && cloningFixture.Requested.SequenceEqual(new[] { (1, "cloning"), (1, "cloning") }) && lastPopup == null
+                && stepOutput.Count == 1 && stepOutput[0].Channel == "log"
+                && stepOutput[0].Message.Contains(chinese ? "你为{{c|克隆机器人}}补充了" + draught + "。" : draught),
+                "The original successful resupply changed its output, quantity, energy or exit: " + string.Join(", ", stepOutput));
+        }
+        finally
+        {
+            harmony.UnpatchAll(harmony.Id);
+            registry.SetValue(null, previous);
+            Stat.Rnd = previousRandom;
+            cloningFixture = null;
+        }
+        Console.WriteLine("Cloneling: original failures, picker, copied identity and colored success, three displayed names, ability counter and both resupply outcomes.");
+    }
+
+    private static void VerifyClonelingName(bool chinese, GameObject copy, string raw, string expected)
+    {
+        var builder = DescriptionBuilder.Create();
+        builder.Object = copy;
+        builder.AddBase(raw);
+        string actual = builder.ToString();
+        Check(actual == (chinese ? expected : raw) && copy.Render.DisplayName == raw,
+            "Clone name projection changed a stored name, article or color: " + actual);
+    }
+
     private static Chair chairFixture;
     private static ActivePartStatus chairStatus;
     private static List<string> chairEvents;
@@ -3470,6 +3667,7 @@ internal static partial class QuestPreviewProbe
 
             VerifyChairInteraction(chinese, Start(), Person(false, mobile: false, feet: false), Person(false, mobile: true, feet: true));
             VerifyPreparedMovement(chinese, Start(), Person(false, mobile: true, feet: true));
+            VerifyCloneling(chinese, Start(), Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
             var recoveryActor = Start();
             VerifySleepAndFirefighting(chinese, recoveryActor, Person(false, mobile: false, feet: false), Person(false, mobile: true, feet: true));
             VerifyRecoveryNotices(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));

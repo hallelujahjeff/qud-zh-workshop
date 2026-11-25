@@ -19,7 +19,7 @@ from upstream_lookup_catalog import TEMPERATURE_REACHED
 from ability_status_catalog import SCOPE as STATUS_SCOPE
 from ability_lifecycle_catalog import SCOPE as ABILITY_SCOPE, TUTORIAL_APPENDIX
 from classic_interface_catalog import OPTION_VALUE_PREFIX, SCOPES as CLASSIC_INTERFACE_SCOPES
-from remaining_notice_catalog import SURVIVAL_DISPLAY
+from remaining_notice_catalog import CLONE_NAME, SURVIVAL_DISPLAY
 from player_turn_catalog import LITERALS as PLAYER_TURN_SCOPES, MOVEMENT as TURN_MOVEMENT, SEED as TURN_SEED
 from mutation_catalog import MUTATION_WORKFLOW_SCOPES
 from chargen_catalog import CHARACTER_SHEET_SCOPES, LEGACY_PRONOUN_SCOPES
@@ -302,6 +302,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(FOOD_SCOPE)
     runtime_only.update(RECOVERY_SCOPE)
     runtime_only.update(SURVIVAL_DISPLAY)
+    runtime_only.add(CLONE_NAME)
     runtime_only.update({POWER_SWITCH, POWER_DEVICE, POWER_FAILURE, PROCESSING, THROWN_IMPACT, TONIC_TARGET, TONIC_USE})
     # These frames run through the stock structure generators with actual object and spice arguments.
     runtime_only.add(CODA_STRUCTURES)

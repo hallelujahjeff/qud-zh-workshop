@@ -338,6 +338,29 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    internal static class ClonelingDisplayName
+    {
+        private const string Prefix = "clone of ";
+        private const string Scope = "QudL10n.ItemEquipment.GeneratedName.Clone";
+
+        internal static string Project(GameObject item, string raw)
+        {
+            if (!raw.StartsWith(Prefix, StringComparison.Ordinal) || raw.Length == Prefix.Length
+                || raw != item.Render?.DisplayName || item.GetIntProperty("IsClonelingClone") <= 0
+                || item.GetIntProperty("Renamed") > 0 || string.IsNullOrEmpty(item.GetStringProperty("CloneOf"))
+                || item.HasPropertyOrTag("CloneNoNameChange"))
+                return raw;
+            string target = raw[Prefix.Length..];
+            string baseName = item.GetBlueprint(UseDefault: false)?.DisplayName();
+            string withoutArticle = NarrativeDisplayPatch.Reference(target);
+            if (ClassicInterfaceText.Find("QudL10n.ItemEquipment.GeneratedName.Blueprint." + item.Blueprint, withoutArticle) is string translated)
+                target = translated;
+            else if (withoutArticle == baseName)
+                target = withoutArticle;
+            return CharacterSheetText.Frame(Scope, "Name", ("target", target)) ?? raw;
+        }
+    }
+
     [HarmonyPatch]
     internal static class ImplantSoftwareNamePatch
     {
@@ -358,6 +381,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (!QuestText.IsChinese || raw == null || raw != builder.PrimaryBase || builder.Object is not GameObject item)
                 return raw;
+            string cloneName = ClonelingDisplayName.Project(item, raw);
+            if (cloneName != raw)
+                return cloneName;
             string deployment = DeploymentNamePatch.Project(item, raw);
             if (deployment != raw || !raw.StartsWith("{{Y|", StringComparison.Ordinal))
                 return deployment;

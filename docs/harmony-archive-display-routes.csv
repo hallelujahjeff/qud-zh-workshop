@@ -252,3 +252,7 @@
 06008F55,XRL.World.Effects.ProjectileReflectionShield..ctor,0.158.0,既有原版中文查表,双语实跑构造并核对反射护盾彩色状态名称
 06008DC7,XRL.World.Effects.Stasis.HandleEvent(BeforeApplyDamageEvent),0.158.0,Harmony 攻击弹开日志挂钩,实跑两条可见路径和两个静默分支，核对源目标、颜色和伤害取消
 06009FE7,XRL.World.Parts.CyberneticsStasisEntangler.HandleEvent(ImplantedEvent),0.158.0,既有能力名显示挂钩,实跑原植入事件和能力名渲染，核对生成的指令和显示名
+060098C3,XRL.World.Parts.Cloneling.HandleEvent(InventoryActionEvent),0.159.0,Harmony 补给失败显示挂钩,双语实跑补给成功和失败并核对药剂请求、剩余次数、行动消耗和退出
+060098C9,XRL.World.Parts.Cloneling.SyncAbility,0.159.0,既有能力计数显示挂钩,原版同步后检查储存名称及中文计数
+060098CD,XRL.World.Parts.Cloneling.PerformCloning,0.159.0,Harmony 克隆体名称与既有结果日志,实跑原克隆出口并核对亲本、基因和显示名称
+060098CE,XRL.World.Parts.Cloneling.AttemptCloning,0.159.0,Harmony 克隆交互文字挂钩,实跑停用、无药剂、无目标、飞行和相位不匹配、拒绝及操作失败

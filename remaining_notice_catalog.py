@@ -33,8 +33,10 @@ SLEEP = "QudL10n.ItemEquipment.Sleep"
 SLEEP_TITLE = "QudL10n.TMP-G300-001-BED-TITLE"
 SLEEP_TIME = "QudL10n.TMP-G300-001-BED-TIME"
 CHAIR = "QudL10n.ItemEquipment.Interaction.Chair"
+CLONE = "QudL10n.ItemEquipment.Interaction.Clone"
+CLONE_NAME = "QudL10n.ItemEquipment.GeneratedName.Clone"
 FIREFIGHTING_ALERTS = "QudL10n.LOC-001161"
-SURVIVAL_DISPLAY = {SLEEP: 11, SLEEP_TITLE: 1, SLEEP_TIME: 1, CHAIR: 10, FIREFIGHTING_ALERTS: 5}
+SURVIVAL_DISPLAY = {SLEEP: 11, SLEEP_TITLE: 1, SLEEP_TIME: 1, CHAIR: 10, FIREFIGHTING_ALERTS: 5, CLONE: 8}
 POWER_SWITCH = PREFIX + "PowerSwitch"
 POWER_DEVICE = "QudL10n.ItemEquipment.Device.PowerSwitch"
 POWER_FAILURE = "QudL10n.ItemEquipment.Device.PowerFailure"
@@ -370,7 +372,7 @@ def add(catalog, merged, stock_data):
     root = ET.fromstring(catalog)
     existing = {(node.get("Context") or "", node.get("ID")): node for node in root.iter("string")}
     inputs = source_index(merged)
-    fragments = {LEAD, BAETYL, BAETYL + ".AttributePoints", BAETYL + ".MutationPoints"}
+    fragments = {LEAD, BAETYL, BAETYL + ".AttributePoints", BAETYL + ".MutationPoints", CLONE_NAME}
     scoped = RITUAL | REPLICA | fragments
     entries = {key: CLEAN.sub("", value(inputs[key])) for key in inputs if key[0] in scoped}
     for scope, count in SURVIVAL_DISPLAY.items():
@@ -382,6 +384,11 @@ def add(catalog, merged, stock_data):
         entries.update(texts)
     entries[CHAIR, "Self"] = "你不能坐在自己身上。"
     entries[CHAIR, "OtherSeat"] = "你现在没坐在=seat=上。"
+    entries[CLONE, "NoFuel"] = "你的机载系统已耗尽=liquid=。"
+    entries[CLONE, "NoResupplyLiquid"] = "你的=liquid=不足 1 特拉姆。"
+    reach = "You cannot reach =target.the.name:noReflexive=."
+    entries[CLONE, "OutOfReach"] = CLEAN.sub("", value(inputs["Cloneling Reach Failure", reach])).replace(
+        "=target.the.name:noReflexive|reviewZhReference=", "=target=")
     for key in ("TagSitting", "[{{B|sitting}}]"):
         entries[CHAIR, key] = CLEAN.sub("", value(inputs["QudL10n.Character.StatusFeedback", key]))
     for raw in ("You must have a cudgel equipped in your primary hand to conk.",
