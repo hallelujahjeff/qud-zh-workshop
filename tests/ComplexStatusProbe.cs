@@ -188,9 +188,13 @@ internal static partial class QuestPreviewProbe
         Console.WriteLine("Phase and reality status: original details, visibility and strength, ambient name, and two implant commands.");
     }
 
-    private static bool AcceptStockBoostCapitalization(string OldMessage, string NewMessage, string Location, ref string __result)
+    private static bool AcceptStockStatDiagnostics(string OldMessage, string NewMessage, string Location, ref string __result)
     {
-        if (Location != "BoostStatistic Effect DisplayName" || !string.Equals(OldMessage, NewMessage, StringComparison.OrdinalIgnoreCase))
+        bool boostCapitalization = Location == "BoostStatistic Effect DisplayName"
+            && string.Equals(OldMessage, NewMessage, StringComparison.OrdinalIgnoreCase);
+        bool signedZero = Location == "AppendStatAdjustDescription v3" && OldMessage.StartsWith("0 ", StringComparison.Ordinal)
+            && NewMessage == "+" + OldMessage;
+        if (!boostCapitalization && !signedZero)
             return true;
         __result = NewMessage;
         return false;
@@ -213,7 +217,7 @@ internal static partial class QuestPreviewProbe
         var fixture = new Harmony("hallelujahjeff.qud.zh.stock.boost.fixture");
         var assertion = AccessTools.DeclaredMethod(typeof(Strings), nameof(Strings.AssertLocalizationMatch),
             new[] { typeof(string), typeof(string), typeof(string), typeof(bool) });
-        fixture.Patch(assertion, prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(AcceptStockBoostCapitalization))));
+        fixture.Patch(assertion, prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(AcceptStockStatDiagnostics))));
         try
         {
             foreach (bool useWorkshop in chinese ? new[] { false, true } : new[] { false })
@@ -237,6 +241,7 @@ internal static partial class QuestPreviewProbe
                         && boost.DisplayName == raw && boost.Duration == 5 && boost.Bonus == bonus,
                         "A stock statistic boost changed its title, signed detail or original state: " + raw + " / " + title + " / " + details);
                 }
+                VerifyEquipmentStatDescriptions(chinese);
             }
         }
         finally
@@ -247,6 +252,49 @@ internal static partial class QuestPreviewProbe
                 statMap[stat.Key] = stat.Value;
         }
         Console.WriteLine("Statistic boosts: default and parameterized constructors, original stat template and signed details.");
+    }
+
+    private static void VerifyEquipmentStatDescriptions(bool chinese)
+    {
+        var item = new GameObject { Render = new Render { DisplayName = "fixture bracer" } };
+        GC.SuppressFinalize(item);
+        item.SetBlueprint(new GameObjectBlueprint { Name = "fixture bracer" });
+        item.Physics = new Physics { ParentObject = item };
+
+        foreach (bool switched in new[] { false, true })
+        {
+            if (switched)
+                item.AddPart(new PowerSwitch(), DoRegistration: false);
+            foreach (bool percentage in new[] { false, true })
+            {
+                const string boosts = "Strength:12;MoveSpeed:-5;Ego:0";
+                IActivePart part = percentage ? new ActiveStatPercent { Boosts = boosts } : new EquipStatBoost(boosts);
+                part.ParentObject = item;
+                part.IsPowerSwitchSensitive = switched;
+                var display = new GetShortDescriptionEvent { Object = item };
+                part.HandleEvent(display);
+                var text = display.Postfix.ToString();
+                int position = 0;
+                foreach (var (stat, translated, amount) in new[] { ("Strength", "力量", 12), ("MoveSpeed", "移动速度", -5), ("Ego", "自我", 0) })
+                {
+                    var blueprint = Statistic.RequireBlueprint(stat);
+                    int adjusted = blueprint.Inverse ? -amount : amount;
+                    string expected = chinese ? (switched ? "激活时，" : "") + translated + " " + adjusted.Signed()
+                        + (percentage ? "%" : "") + StatusMark : adjusted.Signed() + " " + blueprint.DisplayTitle;
+                    int index = text.IndexOf("{{rules|" + expected, position, StringComparison.Ordinal);
+                    Check(index >= position, "Equipment stat order, signed value or flag changed: " + text + " / " + expected);
+                    position = index + expected.Length;
+                }
+                Check(!part.ParentObject.HasPart<EquipStatBoost>() && !part.ParentObject.HasPart<ActiveStatPercent>(),
+                    "Displaying equipment stats applied a gameplay part.");
+            }
+        }
+        using var direct = XRL.World.Text.TextBuilder.Get();
+        var strength = Statistic.RequireBlueprint("Strength");
+        Statistic.AppendStatAdjustDescription(direct, strength, 3, Activated: true, Percent: true);
+        Check(direct.ToString() == (chinese ? "激活时，力量 +3%" + StatusMark : "When activated, +3% " + strength.DisplayTitle),
+            "The typed attribute helper changed its native formatting: " + direct);
+        Console.WriteLine("Equipment stats: native direct helper, flat and percent descriptions, activation, inverse signs and zeros passed.");
     }
 
     private static void VerifyComplexEffectValues(bool chinese, Action<string, string, string> record)

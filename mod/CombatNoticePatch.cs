@@ -497,6 +497,41 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch]
+    internal static class EquipmentExamineNoticePatch
+    {
+        private static readonly MethodInfo Boost = AccessTools.DeclaredMethod(typeof(EquipStatBoost), "ExamineFailure");
+        private static readonly MethodInfo Hands = AccessTools.DeclaredMethod(typeof(HelpingHands), "ExamineFailure");
+        private static IEnumerable<MethodBase> TargetMethods() => new[] { Boost, Hands };
+
+        private static string Present(string original, IPart part, IExamineEvent examine)
+        {
+            if (!QuestText.IsChinese)
+                return original;
+            string item = CombatNoticeText.Reference(CombatNoticeText.Name(part.ParentObject));
+            string target = CombatNoticeText.Actor(examine.Actor);
+            if (part is EquipStatBoost)
+                return CharacterSheetText.Frame("QudL10n.RightPanelLog.LOC-003750", "Malfunction", ("item", item), ("target", target)) ?? original;
+            return CharacterSheetText.Frame("QudL10n.LOC-003841",
+                "Two tubular sections of =deviceName= flail around and batter =victimName=!", ("deviceName", item), ("victimName", target)) ?? original;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase __originalMethod)
+        {
+            var code = instructions.ToList();
+            string anchor = __originalMethod == Boost ? "Suddenly " : "Two tubular sections of ";
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            int start = code.FindIndex(op => op.LoadsConstant(anchor));
+            int join = start < 0 ? -1 : code.FindIndex(start + 1, op => op.Calls(concat));
+            if (join > start && code[join + 1].LoadsConstant(32L))
+                code.InsertRange(join + 1, new[] {
+                    CodeInstruction.LoadArgument(0), CodeInstruction.LoadArgument(1),
+                    CodeInstruction.Call(typeof(EquipmentExamineNoticePatch), nameof(Present)),
+                });
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(Physics), nameof(Physics.ProcessTakeDamage))]
     internal static class CommonDamageNoticePatch
     {
@@ -548,6 +583,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 _ when gasDetail != null => "Gas",
                 _ when collision != null || quills != null => "Detail",
                 "from %t passage!" when source != null => "Waveform",
+                "from %t pummeling!" when request.HasFlag("Indirect") => "Pummeling",
                 "from %t cryokinesis!" when coldDamage => "Cryokinesis",
                 "from %t pyrokinesis!" when heatDamage => "Pyrokinesis",
                 "from %t flames!" when heatDamage => "Flames",

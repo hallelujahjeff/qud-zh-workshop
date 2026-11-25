@@ -400,6 +400,24 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(Statistic), nameof(Statistic.AppendStatAdjustDescription),
+        new[] { typeof(TextBuilder), typeof(string), typeof(int), typeof(bool), typeof(bool) })]
+    internal static class EquipmentStatDescriptionPatch
+    {
+        private const string Scope = "Statistic - Stat Adjust Description Line";
+        private const string Key = "=adjust.signed==percent.if:%= =stat.title=";
+
+        private static bool Prefix(TextBuilder Builder, string Stat, int Adjust, bool Activated, bool Percent)
+        {
+            string template = Activated ? ClassicInterfaceText.Find(Scope + " - Activated", "When activated, " + Key)
+                : ClassicInterfaceText.Find(Scope, Key);
+            if (template == null)
+                return true;
+            Statistic.AppendStatAdjustDescription(Builder, Statistic.RequireBlueprint(Stat), Adjust, Activated, Percent);
+            return false;
+        }
+    }
+
     [HarmonyPatch]
     internal static class ItemInteractionNoticePatch
     {

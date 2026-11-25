@@ -149,6 +149,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return id.Length > 0 && StatisticBlueprint.TryGet(id, out var stat) ? stat.DisplayName ?? id : id;
         }
 
+        [VariableReplacer(new[] { "reviewZhEquipmentStat" })]
+        public static string EquipmentStat(VariableContext context, StatisticBlueprint stat)
+            => CharacterSheetText.StatName(stat.Name) ?? stat.DisplayName;
+
         [VariablePostProcessor(new[] { "reviewZhBookTitle" })]
         public static string BookTitle(VariableContext context)
         {

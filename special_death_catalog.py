@@ -33,7 +33,7 @@ WAVEFORM = {(DAMAGE, "Waveform." + kind) for kind in ("Fragment", "Positive", "Z
 DAMAGE_FRAMES = {(DAMAGE, source + "." + kind)
                  for source in ("Cryokinesis", "Pyrokinesis", "Flames", "FlamingWeapon", "FlamingExamine", "Steam",
                                 "AcidJet", "Gas", "Spacetime", "Discharge", "Defibrillator", "DefibMod",
-                                "Detail", "Explosion", "Neutron", "Thorns", "Reflection")
+                                "Detail", "Explosion", "Neutron", "Thorns", "Reflection", "Pummeling")
                  for kind in ("Fragment", "Positive", "Zero")}
 FIXED = {
     "You were destroyed": "Destroyed",

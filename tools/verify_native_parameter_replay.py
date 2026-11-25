@@ -46,7 +46,7 @@ from status_notice_catalog import (
     KICKBACK, REALITY_CONTEST, TRAP_CAUSE, TWO_HEADED,
     STUCK_DETAILS, STUCK_FALLBACK, STUCK_MOVE, STUCK_NAMED, STUCK_PARTICLE, STUCK_STATE,
     AUTO_EQUIP, BROKEN_EQUIP, BROKEN_PARTICLE, COMPANION, COMPANION_ABILITY, COMPANION_ABILITY_LOGS, COMPANION_DIRECTION, COMPANION_FOLLOW,
-    DEVICE_FEEDBACK, UNEQUIP,
+    DEVICE_FEEDBACK, EQUIPMENT_EXAMINE, EQUIPMENT_STAT, RECOILER_LOCATION, UNEQUIP,
     CONTAINMENT_FEEDBACK, LONG_BLADES, MELEE_ABILITY, POWER_ACTION, STASIS_DEFLECTION, STASIS_ENTANGLER, WINDUP,
 )
 from cookbook_catalog import CLUES as TITLE_CLUES, FOCAL, INCANTATION_MODIFIER, READING as MARKOV_READING, SCOPE as TITLE_SCOPE, SPEECH
@@ -350,6 +350,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update({COLLISION, COMPANION, EXPLOSION_DEATH, QUILL_DAMAGE, QUILL_FRAGMENT_CONTEXT, RECIPE_INGREDIENT_SCOPE, "QudL10n.LOC-004366"})
     runtime_only.update({COMPANION_ABILITY, COMPANION_DIRECTION, COMPANION_FOLLOW, *COMPANION_ABILITY_LOGS})
     runtime_only.update({AUTO_EQUIP, DEVICE_FEEDBACK, UNEQUIP})
+    runtime_only.update({EQUIPMENT_STAT, EQUIPMENT_STAT + " - Activated", RECOILER_LOCATION, *EQUIPMENT_EXAMINE})
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
                 and case["context"] not in runtime_only]
     for index, case in enumerate(fixtures):
@@ -359,7 +360,7 @@ def verify(game, merged, review, audit, out, payload):
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if BAETYL_FRAMES.get(case["context"]) == case["id"]:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
-        if case["context"] in {GOSSIP_FRAME, TEMPERATURE_REACHED} or case["context"] in HISTORY_LEAF_OUTPUTS:
+        if case["context"] in {GOSSIP_FRAME, TEMPERATURE_REACHED, "ZoneManager StrataText"} or case["context"] in HISTORY_LEAF_OUTPUTS:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if case["context"].startswith((REALITY_FAILURE, SHORT_CIRCUIT)):
             fixtures[index] = case = dict(case, expected=case["expected"].replace("迸出四溅的火花", "突然火花四溅"), suffix=STATUS_MARK)

@@ -339,6 +339,8 @@ internal static partial class QuestPreviewProbe
             VerifyColdDamageProducers(chinese, core, actor, hazard,
                 Fixture(chinese ? "{{Y|冰冻匕首}}〔本轮〕" : "{{Y|freezing dagger}}", 5),
                 Fixture(chinese ? "{{R|燃烧匕首}}〔本轮〕" : "{{R|flaming dagger}}", 5));
+            VerifyEquipmentExamination(chinese, core, actor,
+                Fixture(chinese ? "{{C|动力护腕}}" : "{{C|powered bracer}}", 5));
             VerifyTemperatureReached(chinese, core, actor,
                 Fixture(chinese ? "{{transkinetic|转能}}腕箍〔本轮〕" : "{{transkinetic|transkinetic}} cuffs", 4));
             VerifyRealityDamageNotices(chinese, actor, Fixture(chinese ? "{{Y|相位仪}}〔本轮〕" : "{{Y|phase device}}", 5),
@@ -986,6 +988,92 @@ internal static partial class QuestPreviewProbe
         coldDamageCalls.Add(Amount < 0 ? "cool" : "heat");
         __result = false;
         return false;
+    }
+
+    private static List<(string Message, bool Popup)> equipmentExamination;
+
+    private static bool CaptureEquipmentExamination(string Msg, char Color, bool FromDialog, bool UsePopup)
+    {
+        Check(Color == ' ' && !FromDialog, "Examining powered equipment changed its message channel.");
+        equipmentExamination.Add((Msg, UsePopup));
+        return false;
+    }
+
+    private static void VerifyEquipmentExamination(bool chinese, XRLCore core, GameObject player, GameObject device)
+    {
+        var harmony = new Harmony("hallelujahjeff.qud.zh.equipment.examine.fixture");
+        void Hook(MethodBase method, string prefix) => harmony.Patch(method,
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), prefix)) { priority = Priority.First });
+        var previousRandom = Stat.Rnd;
+        var previousManager = core.Game.ZoneManager;
+        var health = player.GetStat("Hitpoints");
+        int previousHP = health._Value, previousPenalty = health.Penalty;
+        var cell = player.CurrentCell;
+        bool addPlayer = !cell.Objects.Contains(player);
+        if (addPlayer)
+            cell.Objects.Add(player);
+        try
+        {
+            Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.FireEvent), new[] { typeof(Event) }), nameof(RouteLiquidDamage));
+            Hook(AccessTools.Method(typeof(Damage), nameof(Damage.PlaySound)), nameof(SkipConsumedUi));
+            Hook(AccessTools.Method(typeof(IActivePart), nameof(IActivePart.IsReady)), nameof(FixtureColdPower));
+            Hook(AccessTools.Method(typeof(GlobalConfig), nameof(GlobalConfig.GetBoolSetting)), nameof(FixtureColdExamineSetting));
+            Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.ParticleText), new[] { typeof(string), typeof(float), typeof(int) }),
+                nameof(SkipConsumedUi));
+            Hook(AccessTools.Method(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.EmitMessage), new[] {
+                typeof(GameObject), typeof(string), typeof(char), typeof(bool), typeof(bool), typeof(bool), typeof(GameObject),
+                typeof(GameObject), typeof(string),
+            }), nameof(CaptureEquipmentExamination));
+            core.Game.ZoneManager = new ZoneManager();
+            liquidDamageTarget = player;
+            coldDamagePowered = true;
+            equipmentExamination = new List<(string Message, bool Popup)>();
+            foreach (IPart part in new IPart[] {
+                new EquipStatBoost("Strength:4") { ParentObject = device }, new HelpingHands { ParentObject = device },
+            })
+            {
+                health._Value = 1000;
+                health.Penalty = 0;
+                Stat.Rnd = new Random(14);
+                equipmentExamination.Clear();
+                liquidDamageRequest = null;
+                var failure = AccessTools.DeclaredMethod(part.GetType(), "ExamineFailure");
+                var check = new ExamineCriticalFailureEvent { Actor = player, Item = device, Pass = 0 };
+                Check(!(bool)failure.Invoke(part, new object[] { check, 100 }) && equipmentExamination.Count == 0,
+                    "Initial equipment examination changed its message or damage guard.");
+                check.Pass = 1;
+                Check((bool)failure.Invoke(part, new object[] { check, 100 }) && check.Identify, "The original examination did not fail and identify.");
+                var damage = liquidDamageRequest?.GetParameter<Damage>("Damage");
+                Check(damage != null && damage.Amount > 0 && player.hitpoints == 1000 - damage.Amount
+                    && liquidDamageRequest.GetGameObjectParameter("Owner") == player
+                    && liquidDamageRequest.GetGameObjectParameter("Source") == device
+                    && liquidDamageRequest.GetStringParameter("Message") == "from %t pummeling!"
+                    && liquidDamageRequest.HasFlag("UsePopups") && liquidDamageRequest.HasFlag("Indirect"),
+                    "Examine damage changed the original roll, cause, owner, source or popup flag.");
+                string expected = part is EquipStatBoost
+                    ? chinese ? "{{C|动力护腕}}突然胡乱摆动，猛击你！" + StatusMark : "Suddenly " + device.does("start") + " flailing around and battering you!"
+                    : chinese ? "{{C|动力护腕}}的两段管状部件到处乱甩，猛击你！" + StatusMark : "Two tubular sections of " + device.t() + " flail around and batter you!";
+                Check(equipmentExamination.Count == 2 && equipmentExamination[0] == (expected, true) && equipmentExamination[1].Popup
+                    && (chinese ? equipmentExamination[1].Message.Contains("你因{{C|动力护腕}}的连续猛击受到" + damage.Amount + "点")
+                        && equipmentExamination[1].Message.EndsWith(StatusMark) : equipmentExamination[1].Message.Contains("pummeling!")),
+                    "Examine narration and damage order changed: " + string.Join(" / ", equipmentExamination));
+            }
+            Console.WriteLine("Equipment examination: both malfunction producers, original damage and popup order passed.");
+        }
+        finally
+        {
+            harmony.UnpatchAll(harmony.Id);
+            equipmentExamination = null;
+            coldDamagePowered = false;
+            liquidDamageTarget = null;
+            liquidDamageRequest = null;
+            Stat.Rnd = previousRandom;
+            core.Game.ZoneManager = previousManager;
+            health._Value = previousHP;
+            health.Penalty = previousPenalty;
+            if (addPlayer)
+                cell.Objects.Remove(player);
+        }
     }
 
     private static void VerifyColdDamageProducers(bool chinese, XRLCore core, GameObject player, GameObject source,

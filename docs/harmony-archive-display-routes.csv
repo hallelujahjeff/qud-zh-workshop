@@ -463,3 +463,10 @@
 06009F4D,XRL.World.Parts.CyberneticsOnboardRecoilerTeleporter.ActuateTeleport,0.174.0,机载回溯失败提示查表,实跑玩家及非玩家。保留能量和界面退出条件
 06009F5E,XRL.World.Parts.CyberneticsPenetratingRadar.HandleEvent,0.174.0,共用算力说明查表,实跑短说明及原有规则颜色
 0600A04E,XRL.World.Parts.TetheredOnboardRecoilerTeleporter.ActuateTeleport,0.174.0,系留回溯失败提示模板,实跑尚不能回溯和缺少接应目标。保留目标名颜色和能量
+060066B1,XRL.World.Statistic.AppendStatAdjustDescription,0.175.0,原生属性说明模板,实跑属性蓝图重载和直接模板。核对百分比、激活、带符号数字和原英文
+0600A630,XRL.World.Parts.ActiveStatPercent.HandleEvent,0.175.0,共用属性说明出口,实跑开关两态和三个百分比。核对规则着色和属性顺序
+0600A873,XRL.World.Parts.EquipStatBoost.HandleEvent,0.175.0,共用属性说明出口,实跑开关两态和三个固定属性值。核对反向移动速度及零值
+0600A87C,XRL.World.Parts.EquipStatBoost.ExamineFailure,0.175.0,检视失误和共用伤害出口,双语实跑原失败分支、伤害来源和鉴定结果
+0600A9CC,XRL.World.Parts.HelpingHands.ExamineFailure,0.175.0,检视失误和共用伤害出口,双语实跑两段部件描述、原伤害和弹窗顺序
+0600ABEE,XRL.World.Parts.ProgrammableRecoiler.HandleEvent,0.175.0,共用物品目的地模板,实跑新缓存、本地地名、玩家命名、原排序键和专名
+0600AC2F,XRL.World.Parts.RandomRuinRecoiler.HandleEvent,0.175.0,共用物品目的地模板,实跑新缓存、本地地名、玩家命名、原排序键和专名

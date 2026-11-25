@@ -560,6 +560,63 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     }
 
     [HarmonyPatch]
+    internal static class RecoilerItemNameDisplayPatch
+    {
+        private const string Scope = "QudL10n.ItemEquipment.RecoilerLocation";
+        private const string Key = "=locationNameCache= recoiler";
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.DeclaredMethod(typeof(ProgrammableRecoiler), nameof(ProgrammableRecoiler.HandleEvent), new[] { typeof(GetDisplayNameEvent) }),
+            AccessTools.DeclaredMethod(typeof(RandomRuinRecoiler), nameof(RandomRuinRecoiler.HandleEvent), new[] { typeof(GetDisplayNameEvent) }),
+        };
+
+        private static string Location(string cached, ITeleporter teleporter)
+        {
+            string name = AbilityRecoilerNames.Present(cached, teleporter);
+            var zones = The.ZoneManager;
+            string destination = teleporter?.DestinationZone;
+            if (name != cached || zones == null || string.IsNullOrEmpty(destination)
+                || zones.GetZoneNamedByPlayer(destination) || zones.GetZoneHasProperName(destination))
+                return name;
+            string root = zones.GetZoneNameContext(destination);
+            if (string.IsNullOrEmpty(root))
+                return name;
+            Translator.ExtractArticle(ref root, out _);
+            if (string.IsNullOrEmpty(root) || !cached.StartsWith(root, StringComparison.Ordinal)
+                || (cached.Length > root.Length && char.IsLetterOrDigit(cached[root.Length])))
+                return name;
+            return PlaceText.PresentDecorated(root) + cached[root.Length..];
+        }
+
+        private static string Present(string original, IPart part, GetDisplayNameEvent display, string cached)
+        {
+            if (!QuestText.IsChinese || display.ForSort || string.IsNullOrEmpty(cached))
+                return original;
+            string name = Location(NativeParameterReplacers.StripRoundMarks(cached), part.ParentObject.GetPart<Teleporter>());
+            return CharacterSheetText.Frame(Scope, Key, ("locationNameCache", name))
+                ?? original;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase __originalMethod)
+        {
+            var code = instructions.ToList();
+            var cache = AccessTools.Field(__originalMethod.DeclaringType, "NameCache");
+            var addBase = AccessTools.Method(typeof(GetDisplayNameEvent), nameof(GetDisplayNameEvent.AddBase),
+                new[] { typeof(string), typeof(int), typeof(bool) });
+            var toString = AccessTools.Method(typeof(object), nameof(ToString), Type.EmptyTypes);
+            int anchor = code.FindIndex(op => op.LoadsConstant(Key));
+            int join = anchor < 0 ? -1 : code.FindIndex(anchor + 1, op => op.Calls(toString));
+            if (join > anchor && code.Skip(anchor).Take(join - anchor).Any(op => op.LoadsField(cache))
+                && code.Skip(join + 1).Take(7).Any(op => op.Calls(addBase)))
+                code.InsertRange(join + 1, new[] {
+                    CodeInstruction.LoadArgument(0), CodeInstruction.LoadArgument(1), CodeInstruction.LoadArgument(0),
+                    new CodeInstruction(OpCodes.Ldfld, cache), CodeInstruction.Call(typeof(RecoilerItemNameDisplayPatch), nameof(Present)),
+                });
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
     internal static class RecoilerDestinationDetails
     {
         private static IEnumerable<MethodBase> TargetMethods()

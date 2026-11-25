@@ -246,6 +246,7 @@ internal static partial class QuestPreviewProbe
         const string destination = "JoppaWorld.3.3.1.1.10";
         var oldManager = game.ZoneManager;
         var oldFlags = game.BooleanGameState;
+        var oldNames = game.StringGameState;
         var fixture = new Harmony("qud.zh.ability-recoiler-fixture");
         void Bind(System.Reflection.MethodBase method, string prefix) => fixture.Patch(method,
             prefix: new HarmonyMethod(typeof(QuestPreviewProbe), prefix));
@@ -253,6 +254,7 @@ internal static partial class QuestPreviewProbe
         {
             game.ZoneManager = new ZoneManager();
             game.BooleanGameState = new Dictionary<string, bool>();
+            game.StringGameState = new Dictionary<string, string>();
             Bind(AccessTools.Method(typeof(IActivePart), nameof(IActivePart.GetActivePartFirstSubject), Type.EmptyTypes), nameof(AbilityRecoilerSubject));
             Bind(AccessTools.Method(typeof(ZoneManager), nameof(ZoneManager.GetZoneBaseDisplayName), new[] { typeof(string), typeof(bool) }), nameof(AbilityRecoilerPlace));
             Bind(AccessTools.Method(typeof(CyberneticsOnboardRecoilerImprinting), nameof(CyberneticsOnboardRecoilerImprinting.GetName)), nameof(AbilityRecoilerPlace));
@@ -322,6 +324,52 @@ internal static partial class QuestPreviewProbe
             teleporter.CollectStats(emptyOnboard);
             Check(emptyOnboard.Get("Location") == (chinese ? "未记录" + StatusMark : "none"), "Wrong onboard empty location.");
             record("onboard recoiler unset destination", emptyOnboard.Get("Location"));
+
+            foreach (IPart part in new IPart[] { new ProgrammableRecoiler(), new RandomRuinRecoiler() })
+            {
+                var item = new GameObject { Render = new Render { DisplayName = "original recoiler" } };
+                GC.SuppressFinalize(item);
+                item.SetBlueprint(new GameObjectBlueprint { Name = "original recoiler" });
+                item.Physics = new Physics { ParentObject = item };
+                item.AddPart(new Teleporter { DestinationZone = destination }, DoRegistration: false);
+                part.ParentObject = item;
+                var cache = AccessTools.Field(part.GetType(), "NameCache");
+                string Show(bool sort = false)
+                {
+                    var builder = DescriptionBuilder.Create();
+                    builder.Object = item;
+                    builder.AddBase("original recoiler");
+                    part.HandleEvent(new GetDisplayNameEvent { Object = item, DB = builder, AsIfKnown = true, ForSort = sort });
+                    return builder.PrimaryBase;
+                }
+
+                game.BooleanGameState["ZoneProperName_" + destination] = true;
+                game.ZoneManager.SetZoneNamedByPlayer(destination, false);
+                abilityRecoilerFixtureRaw = "{{Y|Joppa}}";
+                string name = Show();
+                Check(name == (chinese ? "{{Y|乔帕}}回溯器" + StatusMark : "{{Y|Joppa}} recoiler")
+                    && (string)cache.GetValue(part) == "{{Y|Joppa}}" && Show(sort: true) == "{{Y|Joppa}} recoiler",
+                    "The portable recoiler changed its name cache, color or sort key: " + name);
+                game.ZoneManager.SetZoneNamedByPlayer(destination, true);
+                name = Show();
+                Check(name == (chinese ? "{{Y|Joppa}}回溯器" + StatusMark : "{{Y|Joppa}} recoiler"),
+                    "The portable recoiler translated a player-assigned destination: " + name);
+
+                game.BooleanGameState["ZoneProperName_" + destination] = false;
+                game.ZoneManager.SetZoneNamedByPlayer(destination, false);
+                game.StringGameState["ZoneNameContext_" + destination] = "a salt desert";
+                string depth = Strings._T("ZoneManager StrataText", "=level.things:stratum= =underground.if:deep:high=")
+                    .SetArgument("level", 3).SetArgument("underground", true).ToString();
+                string cachedDepth = "salt desert " + depth;
+                cache.SetValue(part, cachedDepth);
+                name = Show();
+                Check(name == (chinese ? "盐漠 地下第3层回溯器" + StatusMark : "salt desert 3 strata deep recoiler")
+                    && (string)cache.GetValue(part) == cachedDepth,
+                    "The portable name did not preserve the original destination suffix: " + name);
+                item.SetIntProperty("ProperNoun", 1);
+                Check(Show() == "original recoiler", "A named portable recoiler no longer keeps its original name.");
+            }
+            System.Console.WriteLine("Portable recoilers: fresh cache, stock place, player naming, suffix, sort key and held name passed.");
         }
         finally
         {
@@ -329,6 +377,7 @@ internal static partial class QuestPreviewProbe
             abilityRecoilerFixtureRaw = null;
             game.ZoneManager = oldManager;
             game.BooleanGameState = oldFlags;
+            game.StringGameState = oldNames;
         }
     }
 

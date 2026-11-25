@@ -121,6 +121,13 @@ ITEM_INTERACTION_NOTICES = {
         "Compute power on the local lattice reduces this item's cooldown.",
     ),
 }
+RECOILER_LOCATION = "QudL10n.ItemEquipment.RecoilerLocation"
+EQUIPMENT_STAT = "Statistic - Stat Adjust Description Line"
+EQUIPMENT_STAT_KEY = "=adjust.signed==percent.if:%= =stat.title="
+EQUIPMENT_EXAMINE = {
+    "QudL10n.RightPanelLog.LOC-003750": "Malfunction",
+    "QudL10n.LOC-003841": "Two tubular sections of =deviceName= flail around and batter =victimName=!",
+}
 COMPANION_ABILITY = "QudL10n.Character.CompanionAbility"
 COMPANION_DIRECTION = "QudL10n.Character.CompanionAndImplants"
 COMPANION_FOLLOW = "QudL10n.ItemEquipment.Interaction.Follow"
@@ -404,6 +411,18 @@ def add(catalog, merged, release, audit):
     for scope, keys in ITEM_INTERACTION_NOTICES.items():
         for key in keys:
             write(scope, key, CLEAN.sub("", value(inputs[scope, key])) + MARK)
+    recoiler_key = "=locationNameCache= recoiler"
+    write(RECOILER_LOCATION, recoiler_key,
+          CLEAN.sub("", value(inputs["ProgrammableRecoiler GetDisplayName", recoiler_key])).replace("= 回溯器", "=回溯器") + MARK)
+    strata_key = "=level.things:stratum= =underground.if:deep:high="
+    write("ZoneManager StrataText", strata_key, CLEAN.sub("", value(inputs["ZoneManager StrataText", strata_key])) + MARK)
+    for scope, key in ((EQUIPMENT_STAT, EQUIPMENT_STAT_KEY),
+                       (EQUIPMENT_STAT + " - Activated", "When activated, " + EQUIPMENT_STAT_KEY)):
+        text = CLEAN.sub("", value(inputs[scope, key])).replace("=stat.name=", "=stat.reviewZhEquipmentStat=")
+        write(scope, key, text + MARK)
+    for scope, key in EQUIPMENT_EXAMINE.items():
+        text = CLEAN.sub("", value(inputs[scope, key])).replace("= 的", "=的").replace("击 =", "击=")
+        write(scope, key, text + MARK)
 
     for scope, keys in {
         **COMPANION_ABILITY_LOGS,
