@@ -58,6 +58,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 ("jump", "jump" or "leap") => "跳跃",
                 ("jump", "hop") => "跳",
                 ("deployInfrastructure", "deploy" or "部署") => "布设",
+                ("deployInfrastructureNoun", "wiring") => "线路",
+                ("deployInfrastructureNoun", "tech" or "科技") => "装置",
                 ("harvest", "harvest" or "采集" or "收获") => "采到",
                 ("harvest", "break down" or "故障") => "拆取",
                 ("boot", "buzz" or "hum" or "嗡" or "嗡鸣") => "嗡嗡作响",
@@ -339,6 +341,26 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             string color = context.Value.ToString();
             return color.Length == 2 && color[0] == '&' ? color.Substring(1) : color;
+        }
+
+        [VariablePostProcessor(new[] { "reviewZhFieldLabel" })]
+        public static string FieldLabel(VariableContext context)
+        {
+            string label = StripRoundMarks(context.Value.ToString());
+            string plain = ConsoleLib.Console.Markup.Strip(label);
+            string localized = plain.ToLowerInvariant() switch
+            {
+                "wall" => "墙体", "field" => "力场", "exclusion" => "隔离区", "wiring" => "线路",
+                _ => plain,
+            };
+            return localized == plain ? label : label.Replace(plain, localized);
+        }
+
+        [VariablePostProcessor(new[] { "reviewZhWireUnits" })]
+        public static string WireUnits(VariableContext context)
+        {
+            string units = StripRoundMarks(context.Value.ToString());
+            return units.Trim() is "' of wire" or "的金属丝" ? " 英尺金属丝" : units;
         }
 
         [VariableReplacer(new[] { "reviewZhImportant" })]

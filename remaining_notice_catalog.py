@@ -109,6 +109,9 @@ CODA_WORDS = {
 }
 CODA_SHRINE = "QudL10n.LOC-011668"
 DISCHARGE = "Physics ApplyDischarge "
+FIELD_PICKER = "PickTarget Pick Line Top Bar "
+DEPLOYMENT = "DeployableInfrastructure "
+DEPLOYMENT_LABEL = DEPLOYMENT + "TargetPicker Multi (with Noun)"
 ITEM_RULES = {
     "AttackerElementalDamage Amplification of DamageDealt": "造成的=elementaltype|reviewZhGolemElement=伤害 =percent.signed=%",
     "RestoreOnDeath, AppendEffect": "死亡后以 =health=% 的生命值复活=amount.reviewZhCharges=",
@@ -318,6 +321,18 @@ def add(catalog, merged):
         if node is None:
             node = ET.SubElement(root, "string", Context=context, ID=raw, QudL10nScoped="true")
         node.set("Value", ITEM_RULES[context] + MARK)
+    for (context, raw), source in sorted(inputs.items()):
+        if not context.startswith((FIELD_PICKER, DEPLOYMENT)) or context.startswith(DEPLOYMENT + "Default "):
+            continue
+        translation = CLEAN.sub("", value(source))
+        if context == DEPLOYMENT + "TargetPicker Label (no Noun)":
+            translation = "=deployVerb|reviewZhAction:deployInfrastructure="
+        translation = (translation.replace("=subject.name=", "=subject.name|reviewZhWithoutMark=")
+                       .replace("=object.name:single=", "=object.name:single|reviewZhWithoutMark="))
+        if (context, raw) in existing:
+            raise ValueError(f"Unexpected duplicate field picker or deployment frame: {context}")
+        ET.SubElement(root, "string", Context=context, ID=raw,
+                      Value=translation + ("" if context == DEPLOYMENT_LABEL else MARK), QudL10nScoped="true")
     for key, translation in QUEST_PLANS.items():
         ET.SubElement(root, "string", Context=QUEST_ACTION_DISPLAY, ID=key, Value=translation, QudL10nScoped="true")
     for kind, terms in CODA_WORDS.items():

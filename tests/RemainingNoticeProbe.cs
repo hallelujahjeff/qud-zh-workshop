@@ -33,6 +33,74 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
+    private static Dictionary<string, string> StockFrames(MethodBase method, string prefix)
+    {
+        var code = PatchProcessor.GetOriginalInstructions(method);
+        var frames = new Dictionary<string, string>();
+        for (int i = 0; i + 1 < code.Count; i++)
+        {
+            if (code[i].opcode == OpCodes.Ldstr && code[i].operand is string context
+                && context.StartsWith(prefix, StringComparison.Ordinal) && code[i + 1].opcode == OpCodes.Ldstr
+                && code[i + 1].operand is string raw)
+                frames.Add(context, raw);
+        }
+        return frames;
+    }
+
+    private static void VerifyFieldAndDeployment(bool chinese, GameObject player)
+    {
+        const string prefix = "PickTarget Pick Line Top Bar ";
+        var picker = AccessTools.Method(typeof(PickTarget), nameof(PickTarget.ShowFieldPicker));
+        var fields = StockFrames(picker, prefix);
+        Check(fields.Count == 3, "Expected three stock line picker frames shared by both display paths.");
+        foreach (var (state, active, started) in new[] { ("Can Start", true, false), ("Cant Start", false, false), ("Started", true, true) })
+        {
+            string context = prefix + state;
+            foreach (var (label, name, number) in new[] {
+                ("Wall", "墙体", 1), ("Field", "力场", 2), ("Exclusion", "隔离区", 6),
+                ("Wiring", "线路", 10), ("{{G|Wiring}}〔本轮〕", "{{G|线路}}", 9), ("Custom Sector", "Custom Sector", 0),
+            })
+            {
+                string display = Strings._T(context, fields[context]).SetArgument("what", label).SetArgument("number", number).ToString();
+                string keyColor = active ? "W" : "K";
+                string count = active ? "{{C|" + number + "}}" : number.ToString();
+                string expected = chinese
+                    ? "{{" + keyColor + "|[空格]/[5]}} 设定" + name + (started ? "终点" : "起点") + " · 余 " + count
+                        + " 格 · {{W|Esc}} " + (started ? "清除" : "取消") + StatusMark
+                    : "{{" + keyColor + "|[Space]/[5]}} " + (started ? "End " : "Start ") + label + " - " + count
+                        + (number == 1 ? " square" : " squares") + " left - {{W|Escape}}-" + (started ? "Clear" : "Cancel");
+                Check(display == expected, "The native field heading lost the label, count, action or colors: " + display);
+            }
+        }
+
+        const string deployment = "DeployableInfrastructure ";
+        var deploy = AccessTools.Method(typeof(DeployableInfrastructure), nameof(DeployableInfrastructure.AttemptDeploy));
+        var frames = StockFrames(deploy, deployment);
+        string Read(string suffix, string verb, string noun)
+        {
+            string context = deployment + suffix;
+            return Strings._T(context, frames[context]).SetArgument("deployVerb", verb).SetArgument("deployNoun", noun).ToString();
+        }
+        Check(Read("TargetPicker Multi (with Noun)", "deploy", "wiring") == (chinese ? "线路" : "Wiring")
+            && Read("TargetPicker Label (with Noun)", "deploy", "wiring") == (chinese ? "布设线路" + StatusMark : "Deploy Wiring")
+            && Read("TargetPicker Label (with Noun)", "deploy", "tech") == (chinese ? "布设装置" + StatusMark : "Deploy Tech")
+            && Read("TargetPicker Label (no Noun)", "deploy", "") == (chinese ? "布设" + StatusMark : "Deploy"),
+            "The native deployment picker lost the single-cell action or multi-cell label.");
+        string countContext = deployment + "Deploy Message With MessageByCountSuffix";
+        foreach (var (amount, rawSuffix, name) in new[] {
+            (1, "' of wire", " 英尺金属丝"), (10, "' of wire", " 英尺金属丝"),
+            (6, chinese ? "的金属丝" : "' of wire", " 英尺金属丝"), (2, " custom units", " custom units"),
+        })
+        {
+            string display = Strings._T(countContext, frames[countContext]).SetSubject(player)
+                .SetArgument("verb", "deploy").SetArgument("count", amount).SetArgument("byCountSuffix", rawSuffix).ToString();
+            string expected = chinese ? "你布设了 " + amount + name + "。" + StatusMark : "You deploy " + amount + rawSuffix + ".";
+            Check(display == expected, "The native deployment message lost the count or unit: " + display);
+        }
+        System.Console.WriteLine("Field and deployment: " + (chinese ? "zh" : "en")
+            + " 18 stock picker frames, four label samples and four placement counts.");
+    }
+
     private static void VerifyItemRules(bool chinese, GameObject player, GameObject item)
     {
         using var text = TextBuilder.Get();
