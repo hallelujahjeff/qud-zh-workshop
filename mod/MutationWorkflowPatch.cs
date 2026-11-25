@@ -13,8 +13,56 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL;
     using XRL.UI;
     using XRL.World;
+    using XRL.World.Parts;
     using XRL.World.Parts.Mutation;
     using XRL.World.Text;
+
+    [HarmonyPatch(typeof(Leveler), nameof(Leveler.RapidAdvancement))]
+    internal static class RapidAdvancementDisplayPatch
+    {
+        private const string Scope = "QudL10n.Character.RapidAdvancement";
+        private const string Offer = "Your genome enters an excited state! Would you like to spend {{rules|4}} mutation points to buy ";
+        private const string Picker = "Choose a physical ";
+        private const string None = "You have no physical ";
+        private const string Result = "You have rapidly advanced ";
+
+        private static string Prompt(string start, string originalTerm, string end, string term)
+        {
+            if (QuestText.IsChinese)
+            {
+                string key = start == Offer ? "Offer" : start == Picker ? "PickPhysical" : "None";
+                string shown = CharacterSheetText.Frame(Scope, key, ("term", CharacterSheetText.MutationTerm(term)));
+                if (shown != null)
+                    return shown;
+            }
+            return string.Concat(start, originalTerm, end);
+        }
+
+        private static string Advanced(string[] pieces, int amount)
+            => (QuestText.IsChinese ? CharacterSheetText.Frame(Scope, "Advanced", ("mutation", pieces[1]),
+                ("amount", amount.ToString()), ("rank", pieces[5])) : null) ?? string.Concat(pieces);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            var concatArray = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            var host = typeof(RapidAdvancementDisplayPatch);
+            foreach (string start in new[] { Offer, Picker, None, Result })
+            {
+                int anchor = code.FindIndex(op => op.LoadsConstant(start));
+                if (anchor < 0 || code.FindLastIndex(op => op.LoadsConstant(start)) != anchor)
+                    continue;
+                bool success = start == Result;
+                int site = code.FindIndex(anchor + 1, op => op.Calls(success ? concatArray : concat));
+                if (site < 0)
+                    continue;
+                code[site].operand = AccessTools.DeclaredMethod(host, success ? nameof(Advanced) : nameof(Prompt));
+                code.Insert(site, (success ? CodeInstruction.LoadArgument(0) : CodeInstruction.LoadLocal(0)).MoveLabelsFrom(code[site]));
+            }
+            return code;
+        }
+    }
 
     internal static class MutationWorkflowText
     {

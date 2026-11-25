@@ -1182,6 +1182,24 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(BasicCookingEffect_XP), nameof(BasicCookingEffect_XP.ApplyEffect))]
+    internal static class ExperienceMealNoticePatch
+    {
+        private static string Notice(string fed, string effects)
+            => (QuestText.IsChinese ? CharacterSheetText.Frame("QudL10n.RightPanelLog.LOC-001847", "Gained", ("fed", fed)) : null)
+                ?? string.Concat(fed, effects);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+            int label = code.FindIndex(op => op.LoadsConstant("\n\n{{W|+5% XP gained for the rest of the day}}"));
+            if (label >= 0 && code[label + 1].Calls(concat))
+                code[label + 1].operand = AccessTools.DeclaredMethod(typeof(ExperienceMealNoticePatch), nameof(Notice));
+            return code;
+        }
+    }
+
     [HarmonyPatch]
     internal static class SavedDeviceRulePatch
     {

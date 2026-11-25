@@ -2339,6 +2339,23 @@ internal static partial class QuestPreviewProbe
         Console.WriteLine("Equipment power: stock equip rejection/unequip, cell lock and depletion, broadcast decline, supply menu and fuel consumption.");
     }
 
+    private static void VerifyExperienceMeal(bool chinese, GameObject player, GameObject companion)
+    {
+        feedback = new StatusFeedbackFixture { Actor = player, Visible = true, PopupLogs = true };
+        string fed = chinese ? "{{G|你饱餐了一顿。}}" : "{{G|You are well fed.}}";
+        var meal = new BasicCookingEffect_XP(fed);
+        meal.ApplyEffect(companion);
+        Check(feedback.Popups.Count == 0, "The experience meal emitted an unsolicited companion popup.");
+        meal.ApplyEffect(player);
+        string expected = fed + (chinese ? "\n\n{{W|今天剩余时间获得的经验值提高5%。}}" + StatusMark
+            : "\n\n{{W|+5% XP gained for the rest of the day}}");
+        var award = new AwardingXPEvent { Amount = 100 };
+        meal.HandleEvent(award);
+        Check(feedback.Popups.SequenceEqual(new[] { expected }) && award.Amount == 105,
+            "The experience meal lost its preface, color or stock XP multiplier: " + string.Join(" / ", feedback.Popups));
+        Console.WriteLine("Experience meal: stock player popup, companion silence, preface and XP bonus.");
+    }
+
     private static void VerifyReceiverAndChargeSap(bool chinese, GameObject player, GameObject weapon, GameObject victim,
         GameObject firstCell, GameObject secondCell)
     {
@@ -4503,6 +4520,7 @@ internal static partial class QuestPreviewProbe
             VerifyPoweredDevices(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
             VerifyEquipmentPower(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: false));
             VerifyChargeDisplays(chinese, Person(false, mobile: false, feet: false));
+            VerifyExperienceMeal(chinese, recoveryActor, Person(false, mobile: false, feet: false));
             VerifyReceiverAndChargeSap(chinese, recoveryActor, Person(false, mobile: false, feet: false), Person(false, mobile: true, feet: true),
                 Person(false, mobile: false, feet: false), Person(false, mobile: false, feet: false));
             VerifyTurretNotice(chinese, recoveryActor, Person(false, mobile: false, feet: true));

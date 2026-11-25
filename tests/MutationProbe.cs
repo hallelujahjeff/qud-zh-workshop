@@ -6,6 +6,7 @@ using System.Runtime.Serialization;
 using System.Xml.Linq;
 using HarmonyLib;
 using HallelujahJeff.QudZhWorkshopProbe;
+using Qud.API;
 using XRL;
 using XRL.Core;
 using XRL.Blueprints;
@@ -127,9 +128,96 @@ internal static partial class QuestPreviewProbe
             }
         }
         VerifyMutationWorkflow(chinese);
+        VerifyRapidAdvancement(chinese);
         File.WriteAllLines(auditPath, audit);
         System.Console.WriteLine("Stock mutation XML: 132 stable entries, " + (audit.Count - 1)
             + " audited text templates, native rendering and language filtering passed.");
+    }
+
+    private static (string Title, string[] Options) rapidChoice;
+    private static (int Cost, bool Confirm, string Term) rapidPurchase;
+
+    private static bool CaptureRapidChoice(string Title, IReadOnlyList<string> Options, ref int __result)
+    {
+        rapidChoice = (Title, Options.ToArray());
+        __result = 0;
+        return false;
+    }
+
+    private static bool AcceptRapidPurchase(int Cost, bool Confirm, string MutationTerm, ref bool __result)
+    {
+        rapidPurchase = (Cost, Confirm, MutationTerm);
+        __result = true;
+        return false;
+    }
+
+    private static void VerifyRapidAdvancement(bool chinese)
+    {
+        var priorCore = XRLCore.Core;
+        var core = Blank<XRLCore>();
+        var game = Blank<XRLGame>();
+        var player = new GameObject();
+        GC.SuppressFinalize(player);
+        player.SetBlueprint(new GameObjectBlueprint { Name = "Rapid advancement fixture" });
+        player.Physics = new Physics { ParentObject = player };
+        core.Game = game;
+        game.Player = new GamePlayer { _Body = player };
+        var points = new Statistic(new StatisticBlueprint { Name = "MP", Minimum = 0, Maximum = 20 }) { Owner = player, _Value = 4 };
+        player.Statistics["MP"] = points;
+        player.Statistics["Level"] = new Statistic(new StatisticBlueprint { Name = "Level", Minimum = 1, Maximum = 50 }) { Owner = player, _Value = 12 };
+        player.Statistics["Speed"] = new Statistic(new StatisticBlueprint { Name = "Speed", Minimum = 1, Maximum = 500 }) { Owner = player, _Value = 100 };
+        var mutation = new HeightenedSpeed { ParentObject = player, BaseLevel = 1 };
+        var mutations = new Mutations { ParentObject = player, MutationList = { mutation } };
+        player.AddPart(mutations, DoRegistration: false);
+        var fixture = new Harmony("hallelujahjeff.qud.zh.rapid.advancement.fixture");
+        void Prefix(Type type, string method, string hook)
+            => fixture.Patch(AccessTools.DeclaredMethod(type, method), prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), hook)) {
+                priority = Priority.First,
+            });
+        string Render(string zh, string original) => chinese ? zh + StatusMark : original;
+        try
+        {
+            XRLCore.Core = core;
+            Prefix(typeof(Popup), nameof(Popup.ShowYesNo), nameof(CaptureSheetQuestion));
+            Prefix(typeof(Popup), nameof(Popup.PickOption), nameof(CaptureRapidChoice));
+            Prefix(typeof(MutationsAPI), nameof(MutationsAPI.BuyRandomMutation), nameof(AcceptRapidPurchase));
+            string term = GetMutationTermEvent.GetFor(player);
+            string name = mutation.GetDisplayName();
+            string clean = NativeParameterReplacers.StripRoundMarks(name);
+            foreach (int advance in new[] { 1, 3 })
+            {
+                mutation.BaseLevel = 1;
+                player.RemoveIntProperty("RapidLevel_" + mutation.Name);
+                int before = mutation.Level;
+                sheetAnswer = DialogResult.No;
+                sheetQuestion = null;
+                rapidChoice = default;
+                rapidPurchase = default;
+                Leveler.RapidAdvancement(advance, player);
+                Check(sheetQuestion == Render("你的基因组活跃起来了！要在快速提升前花费 {{rules|4}} 点变异点数，购入一项变异吗？",
+                    "Your genome enters an excited state! Would you like to spend {{rules|4}} mutation points to buy " + XRL.Language.Grammar.A(term) + " before rapidly mutating?"),
+                    "The rapid advancement offer lost its cost or noun: " + sheetQuestion);
+                Check(rapidChoice.Title == Render("选择一项要快速提升的身体变异。", "Choose a physical " + term + " to rapidly advance.")
+                    && rapidChoice.Options.SequenceEqual(new[] { name + " ({{C|" + before + "}})" }), "The rapid picker changed original options: " + rapidChoice.Title);
+                Check(lastPopup == Render("「" + clean + "」快速提升了 " + advance + " 级，达到 {{C|" + (before + advance) + "}} 级！",
+                        "You have rapidly advanced " + name + " by " + XRL.Language.Grammar.Cardinal(advance) + " ranks to rank {{C|" + (before + advance) + "}}!")
+                    && mutation.Level == before + advance && player.Stat("MP") == 4 && rapidPurchase.Cost == 0,
+                    "The rapid advancement result lost levels, color or purchase cancellation: " + lastPopup);
+            }
+            mutations.MutationList.Clear();
+            sheetAnswer = DialogResult.Yes;
+            rapidChoice = default;
+            Leveler.RapidAdvancement(1, player);
+            Check(rapidPurchase == (4, false, term) && rapidChoice.Title == null
+                && lastPopup == Render("你没有可以快速提升的身体变异！", "You have no physical " + XRL.Language.Grammar.Pluralize(term) + " to rapidly advance!"),
+                "The rapid advancement no-candidate branch changed its prompt or purchase parameters: " + lastPopup);
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            XRLCore.Core = priorCore;
+        }
+        Console.WriteLine("Rapid advancement: stock offer, picker and rank application, confirmed purchase arguments and no physical candidates.");
     }
 
     private static bool EmptyMutationPool(ref List<MutationEntry> __result)

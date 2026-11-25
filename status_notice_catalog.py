@@ -45,6 +45,8 @@ POWER_ASSEMBLY = "QudL10n Power Readout Assembly"
 SAVED_DEVICE_RULES = "QudL10n.ItemEquipment.Device.SavedRules."
 SATELLITE = "QudL10n.ItemEquipment.Device.Satellite"
 SAVED_SAP = "QudL10n.RightPanelLog.SapCharge"
+RAPID_ADVANCEMENT = "QudL10n.Character.RapidAdvancement"
+EXPERIENCE_MEAL = ("QudL10n.RightPanelLog.LOC-001847", "Gained")
 TURRET_CHIRP = ("QudL10n.RightPanelLog.LOC-014497", "Chirp")
 POWER_CELL_SLAG = ("QudL10n.RightPanelLog.LOC-004527", "=objectName1= burns into bright slag.")
 CELL_SUPPLY_TITLE = ("EnergyAmmoLoader SupplyWithCell PickOption",
@@ -389,6 +391,11 @@ def add(catalog, merged, release, audit):
         if scope in {SAVED_SAP, SATELLITE, SATELLITE + ".Reason", "QudL10n.LOC-008075"} or scope.startswith(SAVED_DEVICE_RULES):
             write(scope, key, CLEAN.sub("", value(node)) + MARK)
     write(SATELLITE, "OccludedUnknown", "\n{{rules|卫星供电信号受到遮挡。}}" + MARK)
+    for key in ("Offer", "PickPhysical"):
+        write(RAPID_ADVANCEMENT, key, CLEAN.sub("", value(inputs[RAPID_ADVANCEMENT, key])) + MARK)
+    write(RAPID_ADVANCEMENT, "Advanced", "「=mutation=」快速提升了 =amount= 级，达到 {{C|=rank=}} 级！" + MARK)
+    write(RAPID_ADVANCEMENT, "None", "你没有可以快速提升的身体=term=！" + MARK)
+    write(*EXPERIENCE_MEAL, CLEAN.sub("", value(inputs[EXPERIENCE_MEAL])) + MARK)
     write(*TURRET_CHIRP, CLEAN.sub("", value(inputs[TURRET_CHIRP])) + MARK)
     for (scope, key), node in inputs.items():
         if scope in (ACTIVE_PART_NAMES, ACTIVE_PART_NAMES + ".ButcheryTool"):

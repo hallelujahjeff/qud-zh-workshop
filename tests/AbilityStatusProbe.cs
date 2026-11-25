@@ -224,6 +224,28 @@ internal static partial class QuestPreviewProbe
                 effect.DisplayName = source;
                 shown = Invoke(group, effect);
                 Check(effect.DisplayName == source, "Effect lookup rewrote a saved name.");
+                var constructor = AccessTools.DeclaredConstructor(effect.GetType(), Type.EmptyTypes);
+                if (constructor != null && PatchProcessor.GetOriginalInstructions(constructor).Any(op => op.LoadsConstant(source)))
+                {
+                    var original = (Effect)constructor.Invoke(Array.Empty<object>());
+                    if (original.DisplayName == source || original.DisplayName == expected)
+                    {
+                        string stored = original.DisplayName;
+                        var prior = capturedSkins;
+                        capturedSkins = new List<(UITextSkin, string)>();
+                        try
+                        {
+                            var line = Blank<CharacterEffectLine>();
+                            line.text = Blank<UITextSkin>();
+                            AccessTools.Field(typeof(CharacterEffectLine), "context").SetValue(line, new CharacterEffectLine.Context());
+                            line.setData(new CharacterEffectLineData { effect = original });
+                            Check(capturedSkins.Last().Text == expected && original.DisplayName == stored,
+                                "The stock effect constructor did not reach the localized status row: " + identity);
+                            Record("constructed stock effect", identity + ":" + source, capturedSkins.Last().Text);
+                        }
+                        finally { capturedSkins = prior; }
+                    }
+                }
             }
             else
             {
