@@ -336,6 +336,7 @@ internal static partial class QuestPreviewProbe
                 Fixture(chinese ? "{{C|旅伴}}〔本轮〕" : "{{C|companion}}", 5));
             VerifyImpactDamage(chinese, actor, Fixture(chinese ? "{{W|岩块}}〔本轮〕" : "{{W|boulder}}", 5),
                 Fixture(chinese ? "{{C|爆炸物}}〔本轮〕" : "{{C|charge}}", 6), hazard);
+            VerifyThornDamage(chinese, actor, hazard, Fixture(chinese ? "{{C|带刺旅人}}〔本轮〕" : "{{C|quilled wanderer}}", 5));
             VerifyThrowNotices(chinese, actor, hazard, Fixture(chinese ? "{{W|飞刀}}〔本轮〕" : "{{W|knife}}", 4));
             VerifyTrapBranches(chinese, core, actor, hazard, trapPatch);
             VerifyIllnessAndRestraint(chinese, actor, hazard, latchPatch);
@@ -1817,6 +1818,156 @@ internal static partial class QuestPreviewProbe
             stepOutput.Clear();
         }
         Console.WriteLine("Impact damage: original knockback, both collision victims, explosion ownership, neutron and falling rocks.");
+    }
+
+    private static Type thornEffect;
+    private static bool thornsPowered;
+
+    private static bool CaptureThornEffect(Effect E, ref bool __result)
+    {
+        thornEffect = E.GetType();
+        __result = true;
+        return false;
+    }
+
+    private static bool NeutralSucculents(ref int __result) { __result = 0; return false; }
+    private static bool HostileThorns(ref bool __result) { __result = true; return false; }
+    private static bool ThornPower(ref bool __result) { __result = thornsPowered; return false; }
+
+    private static void VerifyThornDamage(bool chinese, GameObject player, GameObject hazard, GameObject quilled)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.thorn.damage.fixture");
+        void Hook(MethodBase method, string prefix) => fixture.Patch(method,
+            prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), prefix)) { priority = Priority.First });
+        var health = player.GetStat("Hitpoints");
+        int priorHP = health._Value, priorPenalty = health.Penalty;
+        Random priorRandom = Stat.Rnd;
+        const string impale = "from %t impalement.";
+        void Start()
+        {
+            health._Value = 100;
+            health.Penalty = 0;
+            liquidDamageRequest = null;
+            thornEffect = null;
+            stepOutput.Clear();
+            Stat.Rnd = new Random(40);
+        }
+        string Plain(string message) => ColorUtility.StripFormatting(message);
+        void DamageLine(string raw, GameObject owner, Func<int, string> translated)
+        {
+            var hit = liquidDamageRequest;
+            Check(hit != null && hit.GetStringParameter("Message") == raw && hit.GetGameObjectParameter("Owner") == owner,
+                "The original thorn source or damage request changed: " + hit?.GetStringParameter("Message"));
+            int amount = hit.GetParameter<Damage>("Damage").Amount;
+            Check(player.hitpoints == 100 - amount && stepOutput.Count > 0, "The stock thorn event did not emit its damage or apply HP.");
+            string expected = chinese ? translated(amount) + StatusMark
+                : "You take " + (amount == 0 ? "no damage " : amount + " damage ") + raw.Replace("%t", Grammar.MakePossessive(owner.t()));
+            Check(Plain(stepOutput.Last().Message) == Plain(expected)
+                && (!chinese || !stepOutput.Last().Message.Contains("〔本轮〕")),
+                "Wrong stock thorn damage output: " + string.Join(" / ", stepOutput) + " / " + expected);
+        }
+        var hidden = hazard.AddPart(new Hidden { ParentObject = hazard }, DoRegistration: false);
+        try
+        {
+            damageUsesNativeEmit = true;
+            liquidDamageTarget = player;
+            Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.FireEvent), new[] { typeof(Event) }), nameof(RouteLiquidDamage));
+            Hook(AccessTools.Method(typeof(Damage), nameof(Damage.PlaySound)), nameof(SkipConsumedUi));
+            Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.ApplyEffect)), nameof(CaptureThornEffect));
+            Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.Bloodsplatter), Type.EmptyTypes), nameof(SkipConsumedUi));
+            Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.ParticleText),
+                new[] { typeof(string), typeof(char), typeof(bool), typeof(float), typeof(float) }), nameof(SkipConsumedUi));
+            Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.IsVisible), Type.EmptyTypes), nameof(FixtureArcVisibility));
+            Hook(AccessTools.Method(typeof(Cell), nameof(Cell.IsVisible), Type.EmptyTypes), nameof(FixtureNoCellVisibility));
+            Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.IsHostileTowards)), nameof(HostileThorns));
+            Hook(AccessTools.Method(typeof(Factions), nameof(Factions.GetFeelingFactionToObject)), nameof(NeutralSucculents));
+            Hook(AccessTools.Method(typeof(IActivePart), nameof(IActivePart.IsReady)), nameof(ThornPower));
+            Hook(AccessTools.Method(typeof(Stat), nameof(Stat.RollDamagePenetrations), new[] { typeof(int), typeof(int), typeof(int) }), nameof(ImpactPenetrations));
+
+            const string thorn = "from %t thorns.";
+            var fracti = new Fracti { ParentObject = hazard };
+            Start();
+            fracti.Damage(player);
+            DamageLine(thorn, hazard, amount => "你因尖刺的棘刺受到" + amount + "点伤害。");
+            Check(player.hitpoints == 99 && liquidDamageRequest.GetParameter<Damage>("Damage").HasAttribute("Thorns"), "Fracti lost its stock damage type or amount.");
+            Start();
+            fracti.Damage(hazard);
+            Check(liquidDamageRequest == null && stepOutput.Count == 0, "Fracti struck itself.");
+
+            var entered = Event.New("ObjectEnteredCell", "Object", player);
+            var entry = new ObjectEnteredCellEvent { Object = player };
+            var ivory = new HolographicIvory { ParentObject = hazard, Damage = "2" };
+            var iron = new Ironshroom { ParentObject = hazard };
+            var yempuris = new Yempuris { ParentObject = hazard, Damage = "2" };
+            var impaler = new Impaler { ParentObject = hazard, Damage = "2", NeedsToBeHidden = false };
+            foreach (var (trigger, effect) in new (Action, Type)[] {
+                (() => ivory.HandleEvent(entry), typeof(HolographicBleeding)),
+                (() => iron.FireEvent(entered), typeof(Bleeding)),
+                (() => yempuris.FireEvent(entered), null),
+                (() => impaler.HandleEvent(entry), typeof(Bleeding)),
+            })
+            {
+                Start();
+                trigger();
+                DamageLine(impale, hazard, amount => "你因尖刺的穿刺受到" + amount + "点伤害。");
+                Check(thornEffect == effect, "The original trap changed its bleeding effect.");
+            }
+            Check(hidden.Found, "The original holographic trap failed to reveal.");
+            Start();
+            ivory.HandleEvent(entry);
+            Check(liquidDamageRequest == null && stepOutput.Count == 0, "Revealed holographic ivory struck twice.");
+
+            var reflector = new ReflectDamage { ParentObject = quilled, WorksOnSelf = true, ReflectPercentage = 25 };
+            var beforeHit = new BeforeApplyDamageEvent { Object = quilled, Actor = player, Damage = new Damage(8) };
+            beforeHit.Damage.AddAttribute("Electric");
+            Start();
+            thornsPowered = false;
+            reflector.HandleEvent(beforeHit);
+            Check(liquidDamageRequest == null && stepOutput.Count == 0, "An unpowered reflector emitted damage.");
+            thornsPowered = true;
+            reflector.HandleEvent(beforeHit);
+            DamageLine("from %t damage reflection!", quilled, amount => "你因带刺旅人的伤害反弹受到" + amount + "点伤害！");
+            Check(beforeHit.Damage.Amount == 8 && liquidDamageRequest.GetParameter<Damage>("Damage").HasAttribute("reflected")
+                && player.hitpoints == 98 && stepOutput.Count == 2
+                && (!chinese || stepOutput[0].Message.Contains("{{C|带刺旅人}}将2点伤害反弹给了你。" + StatusMark)),
+                "Reflector lost the original damage, ordering or preamble: " + string.Join(" / ", stepOutput));
+
+            var quills = new Quills { ParentObject = quilled, nMaxQuills = 150, _nQuills = 100, QuillsObject = hazard };
+            AccessTools.Field(typeof(Quills), "_Blueprint").SetValue(quills, new GameObjectBlueprint
+            {
+                Name = "Quills",
+                Tags = new Dictionary<string, string> { ["AbilityName"] = "Quill Fling", ["DisplayNameSingular"] = "quill" }
+            });
+            AccessTools.Field(typeof(Quills), "_ObjectName").SetValue(quills, "quills");
+            Start();
+            quills.QuillFling(player.CurrentCell, 1, Target: player);
+            DamageLine("from %t quills!", quilled, amount => "你受到" + amount + "点伤害，被带刺旅人的棘刺刺伤！");
+            Check(quills.nQuills == 99 && liquidDamageRequest.GetParameter<Damage>("Damage").HasAttribute("Quills"), "Quill fling changed its stock consumption or injury type.");
+            Start();
+            var unarmed = new Damage(10);
+            unarmed.AddAttribute("Unarmed");
+            quills._nQuills = 100;
+            quills.HandleEvent(new TookDamageEvent { Actor = player, Object = quilled, Damage = unarmed });
+            Check(quills.nQuills < 100 && liquidDamageRequest.GetStringParameter("Message") == null
+                && liquidDamageRequest.GetParameter<Damage>("Damage").HasAttribute("reflected") && stepOutput.Count == 1
+                && (!chinese || stepOutput[0].Message.Contains("你被{{C|带刺旅人}}的棘刺扎伤") && stepOutput[0].Message.Contains(StatusMark)),
+                "Quill retaliation changed the stock damage or native display: " + string.Join(" / ", stepOutput));
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            hazard.RemovePart(hidden);
+            Stat.Rnd = priorRandom;
+            health._Value = priorHP;
+            health.Penalty = priorPenalty;
+            liquidDamageTarget = null;
+            liquidDamageRequest = null;
+            thornEffect = null;
+            thornsPowered = false;
+            damageUsesNativeEmit = false;
+            stepOutput.Clear();
+        }
+        Console.WriteLine("Thorn sources: stock cactus, four impalers, powered reflection, and both quill routes.");
     }
 
     private static void VerifyTrapBranches(bool chinese, XRLCore core, GameObject actor, GameObject hazard, Type patch)

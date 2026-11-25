@@ -115,6 +115,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal static string StripRoundMarks(string text)
             => text?.Replace("〔本轮〕", "").Replace("〔第2轮〕", "").Replace("〔第3轮〕", "") ?? "";
 
+        [VariablePostProcessor(new[] { "reviewZhQuillName" })]
+        public static string QuillName(VariableContext context) => TranslateQuillName(context.Value.ToString());
+
+        internal static string TranslateQuillName(string value)
+        {
+            string name = StripRoundMarks(value);
+            return Strings.TryGetString("QudL10n.RightPanelLog.Quills", name, out string text) ? text : name;
+        }
+
         [VariablePostProcessor(new[] { "reviewZhRunningAction" })]
         public static string RunningAction(VariableContext context) => context.Value.ToString() switch
         {

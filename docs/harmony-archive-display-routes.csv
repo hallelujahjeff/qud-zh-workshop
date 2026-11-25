@@ -128,3 +128,7 @@
 06007591,XRL.World.Quests.ReclamationSystem.CreateWarleaders,0.112.0,共用显示出口,由任务日志显示原版替换好的首领名。四个原版步骤和姓名颜色双语通过
 0600759A,XRL.World.Quests.ReclamationSystem.FailAttempt,0.112.0,共用显示出口,复用任务标题挂钩。覆盖原版重试名称和工坊 XML 产生的中英混合名称
 0600759D,XRL.World.Quests.ReclamationSystem.SpawnNephilim,0.112.0,Harmony 直接挂钩,在原弹窗中套用两种原版配置的汉化模板。验证原方向、姓名颜色和回退
+06009949,XRL.World.Parts.HolographicIvory.HandleEvent(ObjectEnteredCellEvent),0.131.0,共用显示出口,原版事件经过双语回归。穿刺日志走现有伤害译文并保留显露与幻象流血
+06009B84,XRL.World.Parts.Impaler.HandleEvent(ObjectEnteredCellEvent),0.131.0,共用显示出口,原版事件使用现有穿刺伤害译文。核对伤害归因和流血请求
+0600994C,XRL.World.Parts.Ironshroom.FireEvent,0.131.0,共用显示出口,原版事件使用现有穿刺伤害译文。核对原伤害归因和流血请求
+0600CE99,XRL.World.Parts.Mutation.Quills.QuillFling,0.131.0,共用显示出口,原版方法由原伤害事件归因。双语核对棘刺数量、伤害和物件名

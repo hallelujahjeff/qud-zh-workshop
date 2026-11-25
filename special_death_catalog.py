@@ -13,6 +13,9 @@ DAMAGE = "QudL10n.RightPanelLog.LegacyDamage"
 EXPLOSION_DEATH = "QudL10n.CombatDamage.ExplosionDeath"
 EXPLOSION_DEATH_KEYS = {"ExplodedBy", "Named", "NamedBy", "NamedSelf", "Unknown", "UnknownBy", "UnknownSelf"}
 COLLISION = "QudL10n.RightPanelLog.Collision"
+QUILL_DAMAGE = "QudL10n.RightPanelLog.Quills"
+QUILL_FRAGMENT_CONTEXT = "Quills TakeDamage Message Fragment"
+QUILL_FRAGMENT = "from %t =quillsName=!"
 REALITY_INTERDICT = "QudL10n.RightPanelLog.RealityInterdict"
 REALITY_INTERDICT_KEYS = {(REALITY_INTERDICT, region + variant) for region in ("Local", "Distant", "Dual")
                          for variant in ("", "WithPurpose")}
@@ -30,7 +33,7 @@ WAVEFORM = {(DAMAGE, "Waveform." + kind) for kind in ("Fragment", "Positive", "Z
 DAMAGE_FRAMES = {(DAMAGE, source + "." + kind)
                  for source in ("Cryokinesis", "Pyrokinesis", "Flames", "FlamingWeapon", "FlamingExamine", "Steam",
                                 "AcidJet", "Gas", "Spacetime", "Discharge", "Defibrillator", "DefibMod",
-                                "Detail", "Explosion", "Neutron")
+                                "Detail", "Explosion", "Neutron", "Thorns", "Reflection")
                  for kind in ("Fragment", "Positive", "Zero")}
 FIXED = {
     "You were destroyed": "Destroyed",
@@ -100,6 +103,11 @@ def add(catalog, merged):
         ET.SubElement(root, "string", Context=scope, ID=raw, Value=CLEAN.sub("", value(node)), QudL10nScoped="true")
     ET.SubElement(root, "string", Context="QudL10n.ItemEquipment.Defib", ID="{{love|defib}}",
                   Value="{{love|除颤型}}" + MARK, QudL10nScoped="true")
+    for key, text in {"quill": "棘刺", "quills": "棘刺", "羽刺": "棘刺", "Damage": "，被=owner==quills=刺伤！"}.items():
+        ET.SubElement(root, "string", Context=QUILL_DAMAGE, ID=key, Value=text, QudL10nScoped="true")
+    if (QUILL_FRAGMENT_CONTEXT, QUILL_FRAGMENT) not in existing:
+        ET.SubElement(root, "string", Context=QUILL_FRAGMENT_CONTEXT, ID=QUILL_FRAGMENT,
+                      Value="from %t =quillsName|reviewZhWithoutMark=!", QudL10nScoped="true")
     for key, detail in {
         "Impact": "，因撞上=obstacle=所致。=penetrations=",
         "Struck": "，因=mover=撞上=obstacle=所致。=penetrations=",

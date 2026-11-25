@@ -445,10 +445,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             };
             string liquid = damageType == "damage" ? LiquidNoticeText.DamageSource(raw) : null;
             string collision = damage.HasAttribute("Collision") ? CollisionDetail(raw, physics.ParentObject, request) : null;
+            string quills = damage.HasAttribute("Quills") ? QuillDetail(raw, source, physics.ParentObject) : null;
             string legacy = raw switch
             {
                 _ when gasDetail != null => "Gas",
-                _ when collision != null => "Detail",
+                _ when collision != null || quills != null => "Detail",
                 "from %t passage!" when source != null => "Waveform",
                 "from %t cryokinesis!" when coldDamage => "Cryokinesis",
                 "from %t pyrokinesis!" when heatDamage => "Pyrokinesis",
@@ -456,6 +457,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 "from %t flaming weapon!" when heatDamage => "FlamingWeapon",
                 "from %t scalding steam!" when heatDamage && damage.HasAttribute("Steam") => "Steam",
                 "from a plume of acid!" when damage.IsAcidDamage() => "AcidJet",
+                "from %t thorns." when damage.HasAttribute("Thorns") => "Thorns",
+                "from %t damage reflection!" when damage.HasAttribute("reflected") => "Reflection",
                 "from %t electrical discharge!" or "因 %t 放电！" when damage.IsElectricDamage() => "Discharge",
                 "from %t failed assault on the structure of spacetime." when damage.HasAttribute("RealityDistortionFailure") => "Spacetime",
                 "from %t explosion!" when damage.HasAttribute("Explosion") => "Explosion",
@@ -502,8 +505,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return builder.ToString();
             if (rockDetail != null)
                 return builder.SetArgument("type", damageType ?? "damage", Silent: true).SetArgument("detail", rockDetail).ToString();
-            if (collision != null)
-                return builder.SetArgument("type", damageType ?? "damage", Silent: true).SetArgument("detail", collision).ToString();
+            if (collision != null || quills != null)
+                return builder.SetArgument("type", damageType ?? "damage", Silent: true).SetArgument("detail", collision ?? quills).ToString();
             string attacker = source == null ? "" : source == target ? "自己" : CombatNoticeText.Actor(source);
             if (legacy != null)
             {
@@ -586,6 +589,19 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return frame.StartReplace().SetArgument("obstacle", NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(impact ? counterpart : target)), Silent: true)
                 .SetArgument("mover", struck ? NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(counterpart)) : "", Silent: true)
                 .SetArgument("penetrations", penetrations == null ? "" : " " + penetrations, Silent: true).ToString();
+        }
+
+        private static string QuillDetail(string raw, GameObject source, GameObject target)
+        {
+            const string prefix = "from %t ";
+            const string scope = "QudL10n.RightPanelLog.Quills";
+            if (raw?.StartsWith(prefix, StringComparison.Ordinal) != true || !raw.EndsWith("!", StringComparison.Ordinal)
+                || raw.Length <= prefix.Length + 1 || !Strings.TryGetString(scope, "Damage", out string frame))
+                return null;
+            string name = NativeParameterReplacers.TranslateQuillName(raw[prefix.Length..^1]);
+            string owner = source == null ? "" :
+                (source == target ? "自己" : NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(source))) + "的";
+            return frame.StartReplace().SetArgument("owner", owner, Silent: true).SetArgument("quills", name, Silent: true).ToString();
         }
 
         private static string FallingRockDetail(string raw)
