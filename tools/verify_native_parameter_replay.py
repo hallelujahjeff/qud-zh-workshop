@@ -51,7 +51,7 @@ from damage_death_catalog import RUNTIME as DAMAGE_DEATH
 from special_death_catalog import ROCKS, WAVEFORM, SCOPE as SPECIAL_DEATH
 from native_template_catalog import (DESCRIPTION_SCOPE, INSPECT_EFFECT, INSPECT_GENDER, INSPECT_LISTS,
                                      IMPLANT_DYNAMIC, IMPLANT_RULES, IMPLANT_SOCIAL, IMPLANT_SOFTWARE, ITEM_DECORATIONS)
-from liquid_notice_catalog import LIQUID_PRESENTATION, PRESERVE_ITEM, SEVERED_LIMB, CONTAINER_STORE
+from liquid_notice_catalog import LIQUID_PRESENTATION, PRESERVE_ITEM, SEVERED_LIMB, CONTAINER_PROMPTS
 
 
 def stock_tools(game):
@@ -351,7 +351,7 @@ def verify(game, merged, review, audit, out, payload):
         if case["context"].startswith(ADJUNCT) or case["context"] in END_LOOKUPS - {CATEGORY_FRAME}:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if (case["context"].lower().startswith(LIQUID_PRESENTATION) or case["context"].startswith(PRESERVE_ITEM)
-                or case["context"] in {SEVERED_LIMB, CONTAINER_STORE}
+                or case["context"] in CONTAINER_PROMPTS | {SEVERED_LIMB}
                 or case["context"].startswith(DISCHARGE) and case["context"] != DISCHARGE + "PassesThrough"):
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if case["context"] in MARKOV_READING | RECOILER_REVIEWED.keys() | {SPOT, TWO_HEADED, MEAL, CHAVVAH, MAP_SHARE, RECIPE_OFFER, PELLET, TONGUE}:

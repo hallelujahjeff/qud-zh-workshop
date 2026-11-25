@@ -29,6 +29,7 @@ internal static partial class QuestPreviewProbe
     private static int liquidSaveAttempts;
     private static int liquidPelletsUsed;
     private static string liquidContainerPrompt;
+    private static string containerPickerTitle;
     private static List<(int Damage, string Attributes)> dischargeDamage;
     private static List<string> dischargeText;
     private const string PreserveResult = "FixturePreservedIngredient";
@@ -177,6 +178,14 @@ internal static partial class QuestPreviewProbe
     {
         liquidContainerPrompt = Message;
         __result = DialogResult.No;
+        return false;
+    }
+
+    private static bool CaptureContainerPicker(string Title, PickItem.PickItemDialogStyle Style, ref GameObject __result)
+    {
+        Check(Style == PickItem.PickItemDialogStyle.GetItemDialog, "The stock container picker style changed.");
+        containerPickerTitle = Title;
+        __result = null;
         return false;
     }
 
@@ -367,6 +376,8 @@ internal static partial class QuestPreviewProbe
         {
             VerifyLiquidDrinking(chinese, target, Volume(water, 12), Volume(water, 12));
             VerifyLiquidPresentation(chinese, actor, Fixture(chinese ? "水罐" : "jug"), Volume(water, 12));
+            VerifyContainerPrompts(chinese, actor, Fixture(chinese ? "{{Y|水罐}}〔本轮〕" : "{{Y|jug}}"),
+                Fixture(chinese ? "{{C|薄片}}〔本轮〕" : "{{C|sliver}}"));
             VerifyPreservePresentation(chinese, actor, name => Fixture(name));
             VerifyDischargePresentation(chinese, Fixture(chinese ? "{{G|线圈}}〔本轮〕" : "{{G|coil}}", 3, 4),
                 Fixture(chinese ? "{{W|卫兵}}〔本轮〕" : "{{W|guard}}", 4, 4));
@@ -497,6 +508,69 @@ internal static partial class QuestPreviewProbe
             harmony.Unpatch(confirm, capture);
         }
         System.Console.WriteLine($"Liquid presentation: {(chinese ? "zh" : "en")} 24 stock naming, seal, auto-collection and storage scenarios.");
+    }
+
+    private static void VerifyContainerPrompts(bool chinese, GameObject actor, GameObject container, GameObject item)
+    {
+        var harmony = new Harmony("hallelujahjeff.qud.zh.container-prompts.fixture");
+        void Prefix(MethodBase method, string name)
+            => harmony.Patch(method, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), name)));
+        var part = container.AddPart(new Container { ParentObject = container, OpenSound = "", CloseSound = "" }, DoRegistration: false);
+        var storage = container.AddPart(new Inventory { ParentObject = container }, DoRegistration: false);
+        bool addedInventory = actor.Inventory == null;
+        var carried = actor.Inventory ?? actor.AddPart(new Inventory { ParentObject = actor }, DoRegistration: false);
+        try
+        {
+            Prefix(AccessTools.Method(typeof(Popup), nameof(Popup.ShowYesNo)), nameof(DeclineLiquidContainer));
+            Prefix(AccessTools.Method(typeof(Popup), nameof(Popup.ShowYesNoCancel)), nameof(DeclineLiquidContainer));
+            Prefix(typeof(PickItem).GetMethods().Single(method => method.Name == nameof(PickItem.ShowPicker)
+                && method.GetParameters()[1].ParameterType == typeof(bool).MakeByRefType()), nameof(CaptureContainerPicker));
+            storage.Objects.Add(item);
+            item.Physics._CurrentCell = null;
+            item.Physics.InInventory = container;
+            container.Physics.Owner = "Fixture owner";
+            liquidContainerPrompt = containerPickerTitle = null;
+            part.AttemptOpen(actor);
+            Check(containerPickerTitle == null && liquidContainerPrompt == (chinese ? "这个容器不属于你。确定要打开吗？" + StatusMark
+                : "That is not owned by you. Are you sure you want to open it?"), "Declining to open changed the ownership prompt or opened the picker.");
+
+            container.Physics.Owner = null;
+            foreach (var (position, zh, en) in new[] { ("in", "正在打开", "Opening"), ("on", "正在查看", "Examining") })
+            {
+                part.Preposition = position;
+                liquidContainerPrompt = containerPickerTitle = null;
+                part.AttemptOpen(actor);
+                Check(liquidContainerPrompt == null && containerPickerTitle == "{{W|" + (chinese ? zh + "水罐" + StatusMark : en + " a jug") + "}}",
+                    "Wrong title, article or color at the stock picker: " + containerPickerTitle);
+            }
+
+            container.Physics.Owner = "Fixture owner";
+            container.SetIntProperty("DontWarnOnOpen", 1);
+            liquidContainerPrompt = null;
+            Check(!carried.FireEvent(Event.New("CommandTakeObject", "Object", item, "EnergyCost", 0))
+                && item.InInventory == container && storage.Objects.Contains(item)
+                && liquidContainerPrompt == (chinese ? "{{Y|水罐}}不属于你。确定要拿走{{C|薄片}}吗？" + StatusMark
+                    : "You don't own " + container.t(DefaultDefiniteArticle: container.indicativeProximal)
+                        + ". Are you sure you want to take " + item.t() + "?"),
+                "Declining to take changed the original transfer, names or ownership prompt: " + liquidContainerPrompt);
+
+            storage.Objects.Clear();
+            item.Physics.InInventory = null;
+            item.Physics.Owner = "Fixture owner";
+            liquidContainerPrompt = null;
+            Check(!carried.FireEvent(Event.New("PerformTake", "Object", item)) && item.InInventory == null
+                && liquidContainerPrompt == (chinese ? "这件东西不属于你。确定要拿走吗？" + StatusMark
+                    : "That is not owned by you. Are you sure you want to take it?"),
+                "Declining to take a directly owned item changed the stock prompt or transfer.");
+        }
+        finally
+        {
+            if (addedInventory)
+                actor.RemovePart(carried);
+            harmony.UnpatchAll(harmony.Id);
+            liquidContainerPrompt = containerPickerTitle = null;
+        }
+        Console.WriteLine("Container prompts: stock opening, examining, ownership denials, and unchanged inventory on decline.");
     }
 
     private static void VerifyDischargePresentation(bool chinese, GameObject source, GameObject target)

@@ -692,6 +692,7 @@ internal static partial class QuestPreviewProbe
             var releases = ((int Caller, int Destination, int Offset, string Name, string Loc)[])
                 AccessTools.Field(rulesType, "ReleaseRules").GetValue(null);
             VerifyDualNarration(chinese, rows, dualRules, releases, player, witness, target, other, EncodeSite, Record);
+            VerifyContainerStorage(chinese, player, target, other, Record);
             VerifyRewardAndStareRoutes(chinese, player, target, other, Record);
         }
         finally
@@ -952,6 +953,52 @@ internal static partial class QuestPreviewProbe
         {
             narrativeDeaths = null;
             narrativeNames[target] = name;
+        }
+    }
+
+    private static void VerifyContainerStorage(bool chinese, GameObject player, GameObject item, GameObject furniture,
+        Action<string, string, string, string> record)
+    {
+        var container = furniture.AddPart(new Container { ParentObject = furniture }, DoRegistration: false);
+        var inventory = furniture.AddPart(new Inventory { ParentObject = furniture }, DoRegistration: false);
+        string defaultPosition = container.Preposition;
+        var originalNames = (narrativeNames[item], narrativeNames[furniture]);
+        if (!chinese)
+            (narrativeNames[item], narrativeNames[furniture]) = ("{{r|horn}}", "an {{Y|urn}}");
+        try
+        {
+            Check(defaultPosition == "in", "The stock default container preposition changed: " + defaultPosition);
+            foreach (var (position, verb, end) in new[] { (defaultPosition, "放进了", "。"), ("on", "放在了", "上。") })
+            {
+                container.Preposition = position;
+                foreach (bool silent in new[] { false, true })
+                {
+                    narrativeOutput.Clear();
+                    var transfer = Event.New("PerformTake", "Object", item, "PutBy", player);
+                    transfer.SetSilent(silent);
+                    transfer.SetFlag("NoStack", true);
+                    Check(inventory.FireEvent(transfer) && item.InInventory == furniture
+                        && inventory.Objects.SequenceEqual(new[] { item }), "The stock transfer did not put the item in inventory.");
+                    Check(narrativeOutput.Count == (silent ? 0 : 1), "Storage changed the stock silent or message count.");
+                    if (!silent)
+                    {
+                        string expected = chinese ? "你把{{r|裂角}}" + verb + "{{Y|玻璃}}" + end
+                            : "You put {{r|horn}} " + position + " an {{Y|urn}}.";
+                        string actual = narrativeOutput.Single().Text;
+                        Check(actual == expected, "Wrong storage log from the original inventory event: " + actual);
+                        record("LOC-003566", "Inventory.FireEvent:PerformTake", position, actual);
+                    }
+                    inventory.Objects.Clear();
+                    item.Physics.InInventory = null;
+                }
+            }
+        }
+        finally
+        {
+            (narrativeNames[item], narrativeNames[furniture]) = originalNames;
+            item.Physics.InInventory = null;
+            furniture.RemovePart(inventory);
+            furniture.RemovePart(container);
         }
     }
 

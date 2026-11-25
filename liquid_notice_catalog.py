@@ -48,6 +48,10 @@ PRESERVE_ITEM = "Campfire PreserveItem item "
 PRESERVE_MEASURE = ("Campfire PreserveItems default ServingType", "serving")
 SEVERED_LIMB = "Body Severed Limb Description"
 CONTAINER_STORE = "Container Has Nothing, Confirm Store"
+CONTAINER_PROMPTS = {
+    CONTAINER_STORE, "Container Not Yours, Confirm Open", "Container Opening Picker Title",
+    "Inventory Container Not Owned Confirm Popup", "Inventory Unowned Container Confirm",
+}
 TONGUE_MESSAGE = "A trio of tongues vegetate from =subject.t's= =bodypart:Face=!"
 CONVERT_MESSAGE = "=object.T= =object.verb:react= strangely with =subject.t= and =object.verb:convert= =pronouns.objective= to =volume.drams.of.liquid|strip=."
 CONVERT_ALIAS = "=object.T= 与 =subject.t= 发生了奇怪的 =object.verb:反应=，并将 =pronouns.objective= =object.verb:转化= 为 =volume.drams.of.liquid|strip=。"
@@ -65,7 +69,7 @@ def add(catalog, merged):
     keys |= {(GLITCH, GLITCH_MESSAGE), (TONGUE, TONGUE_MESSAGE), (DROP, "Drop")}
     keys |= SOURCE_ALIASES.keys() | JOURNAL_ENTRIES.keys()
     keys |= {(context, raw) for context, raw in inputs if context.lower().startswith(LIQUID_PRESENTATION)
-             or context.startswith(PRESERVE_ITEM) or context in {SEVERED_LIMB, CONTAINER_STORE}}
+             or context.startswith(PRESERVE_ITEM) or context in CONTAINER_PROMPTS | {SEVERED_LIMB}}
     keys.add(PRESERVE_MEASURE)
     if any(not any(key[0] == context for key in keys) for context in complete):
         raise ValueError("Missing reviewed liquid notice scope.")
@@ -81,6 +85,10 @@ def add(catalog, merged):
         if context == SEVERED_LIMB:
             text = text.replace("=subject.name:single:withTitles|strip=", "=subject.name:single:withTitles|strip|reviewZhWithoutMark=")
             text = text.replace("=limb.name:reviewZh=", "=limb.name|reviewZhBodySlot:concise=")
+        if context in CONTAINER_PROMPTS:
+            text = (text.replace("=object.name|strip=", "=object.name|strip|reviewZhWithoutMark=")
+                    .replace("=object.name=", "=object.name|reviewZhWithoutMark=")
+                    .replace("=container.name=", "=container.name|reviewZhWithoutMark="))
         if key != PRESERVE_MEASURE:
             text += MARK
         if (context, raw) in existing:
