@@ -34,10 +34,14 @@ SAVE_MODS = SYSTEM_UI + ".SaveMods"
 SAVE_CLASS = SYSTEM_UI + ".SavedClass"
 MENU_COPYRIGHT = " {{Y|Copyright ({{w|c}}) Freehold Games({{w|tm}})}} "
 STARTUP_SCOPES = {START_MENU: 31, SYSTEM_UI: 1, SAVE: 3, SAVE_MODS: 8, SAVE_CLASS: 26}
+SKILLS = "QudL10n.Character.Skills"
+SKILL_LOADING = "QudL10n.Character.Loading"
+RITUAL_SKILL = "QudL10n.DialogueFaction.WaterRitual"
+SKILL_SCOPES = {SKILLS: 5, SKILL_LOADING: 1, RITUAL_SKILL: 1}
 OPTIONS_SCOPES = {OPTIONS: 6, OPTIONS_RESTART: 2, OPTION_TITLE: 4, OPTION_CATEGORY: 14, OPTION_HELP: 2, CONTROL_LABELS: 1}
 CONFIRMATIONS = ("Are you sure you want to override your bindings with the default?", "Would you like to save your changes?")
 SCOPES = {SIDEBAR: 17, SIDEBAR_DATE: 1, KEY_MAPPING: 10, COMMAND_CATEGORY: 14, COMMAND: 201,
-          REMOVE: 1, ASSIGN: 1, CONFIRM: len(CONFIRMATIONS)} | OPTIONS_SCOPES | BELONGINGS_SCOPES | STARTUP_SCOPES
+          REMOVE: 1, ASSIGN: 1, CONFIRM: len(CONFIRMATIONS)} | OPTIONS_SCOPES | BELONGINGS_SCOPES | STARTUP_SCOPES | SKILL_SCOPES
 
 
 def add_classic_interface(catalog, merged):
@@ -54,6 +58,10 @@ def add_classic_interface(catalog, merged):
         if scope == SYSTEM_UI and key != "Redeem a Code":
             continue
         if scope == SAVE and key not in {"Controls", "SaveDescription", "TimestampFormat"}:
+            continue
+        if scope == SKILL_LOADING and key != "Loading Skills.xml":
+            continue
+        if scope == RITUAL_SKILL and key != "You don't have enough skill points.":
             continue
         text = CLEAN.sub("", value(resource))
         if (scope, key) == (START_MENU, MENU_COPYRIGHT):

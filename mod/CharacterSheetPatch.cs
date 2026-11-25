@@ -13,6 +13,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.Language;
     using XRL.UI;
     using XRL.World;
+    using XRL.World.Conversations;
+    using XRL.World.Conversations.Parts;
+    using XRL.World.Skills;
 
     internal static class CharacterSheetText
     {
@@ -181,6 +184,80 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     code[i + 1].operand = AccessTools.Method(typeof(LegacyPronounText), nameof(LegacyPronounText.GenderChoice));
                 }
             return code;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class ClassicSkillDisplayPatch
+    {
+        private const string Scope = "QudL10n.Character.Skills";
+        private const string Loading = "Loading Skills.xml";
+        private const string Ritual = "You don't have enough skill points.";
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(SkillsAndPowersScreen), nameof(SkillsAndPowersScreen.Show));
+            yield return AccessTools.DeclaredMethod(typeof(SkillsAndPowersScreen), nameof(SkillsAndPowersScreen.SelectNode));
+            yield return AccessTools.DeclaredPropertyGetter(typeof(SkillFactory), nameof(SkillFactory.Factory));
+            yield return AccessTools.DeclaredMethod(typeof(WaterRitualLearnSkill), nameof(WaterRitualLearnSkill.HandleEvent), new[] { typeof(EnteredElementEvent) });
+        }
+
+        internal static string Label(string raw) => ClassicInterfaceText.Find(raw == Loading ? "QudL10n.Character.Loading"
+            : "QudL10n.DialogueFaction.WaterRitual", raw) ?? raw;
+
+        internal static string RequirementName(IPartEntry entry)
+            => QuestText.IsChinese ? entry is MutationEntry mutation ? mutation.GetDisplayName(false) : entry.GetDisplayName() : entry.Name;
+
+        internal static string Price(string[] parts)
+        {
+            if (!QuestText.IsChinese || parts.Length != 5)
+                return string.Concat(parts);
+            string key = (parts[2] == "}}sp] {{W|" ? "Known" : "Unknown") + (parts[0] == "[{{C|" ? "Affordable" : "Unaffordable");
+            string display = CharacterSheetText.Frame(Scope, key, ("cost", parts[1]), ("name", parts[3]));
+            return display != null ? NativeParameterReplacers.StripRoundMarks(display) : string.Concat(parts);
+        }
+
+        private static DialogResult Purchase(string original, string sound, bool escape, DialogResult answer, Action<DialogResult> callback,
+            SkillEntry skill, PowerEntry power, int cost)
+        {
+            IBaseSkillEntry entry = (IBaseSkillEntry)power ?? skill;
+            string text = QuestText.IsChinese && entry != null
+                ? CharacterSheetText.Frame(Scope, "ConfirmPurchase", ("cost", cost.ToString()), ("name", entry.GetDisplayName())) ?? original
+                : original;
+            return Popup.ShowYesNo(text, sound, escape, answer, callback);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var pack = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            var name = AccessTools.Field(typeof(IPartEntry), nameof(IPartEntry.Name));
+            var prompt = AccessTools.Method(typeof(Popup), nameof(Popup.ShowYesNo));
+            var host = typeof(ClassicSkillDisplayPatch);
+            for (int index = 0; index < code.Count; index++)
+            {
+                var op = code[index];
+                if (original.Name == nameof(SkillsAndPowersScreen.Show))
+                {
+                    if (op.LoadsField(name))
+                    {
+                        op.opcode = OpCodes.Call;
+                        op.operand = AccessTools.DeclaredMethod(host, nameof(RequirementName));
+                    }
+                    else if (op.Calls(pack) && index >= 14 && code[index - 14].operand is "}}sp] {{W|" or "}}sp] {{w|")
+                        op.operand = AccessTools.DeclaredMethod(host, nameof(Price));
+                }
+                else if (original.Name == nameof(SkillsAndPowersScreen.SelectNode) && op.Calls(prompt) && PlaceNameGenerationPatch.Unlabelled(op))
+                {
+                    yield return CodeInstruction.LoadLocal(4);
+                    yield return CodeInstruction.LoadLocal(5);
+                    yield return CodeInstruction.LoadLocal(3);
+                    op.operand = AccessTools.DeclaredMethod(host, nameof(Purchase));
+                }
+                yield return op;
+                if (op.LoadsConstant(Loading) || op.LoadsConstant(Ritual))
+                    yield return CodeInstruction.Call(host, nameof(Label));
+            }
         }
     }
 

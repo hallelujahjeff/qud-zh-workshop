@@ -13,7 +13,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 
-from quest_catalog import create_catalog
+from quest_catalog import CLEAN, create_catalog
 from fixed_notices import generate as fixed_catalog
 from numeric_notices import generate as numeric_catalog
 from conversation_catalog import add_conversations
@@ -54,6 +54,39 @@ STAGING = ROOT / "local" / "workshop-stage"
 FOLDER = "QudZhWorkshopProbe"
 FILES = ("manifest.json", "Strings.EmptySlot.zh.xml", "EmptySlotPatch.cs", "Preview.png")
 CONTEXT = "HallelujahJeff.QudZhWorkshopProbe"
+SKILL_XML = "Skills.QudZh.zh.xml"
+
+
+def reviewed_skill_overlay(release, merged):
+    receipt = json.loads((release / "skills-verification.json").read_text(encoding="utf-8-sig"))
+    manifest = json.loads((merged / "merge-manifest.json").read_text(encoding="utf-8-sig"))
+    resources = (merged / "mod-data/Skills.xml").read_bytes()
+    reviewed = next(row for row in manifest["xml_outputs"] if row["file"] == "Skills.xml")
+    source = next(row for row in manifest["sources"] if Path(row["source"]).name == "Skills.xml")
+    if hashlib.sha256(resources).hexdigest() != reviewed["sha256"] or source["source_sha256"] != receipt["source_sha256"]:
+        raise ValueError("The merged skill descriptions do not match the reviewed source.")
+
+    skills = ET.fromstring(resources)
+    descriptions = {(line.get("Name"), power.get("Name")): power.attrib["Description"]
+                    for line in skills.findall("skill") for power in line.findall("power") if "Description" in power.attrib}
+    root = ET.Element("skills", Lang="zh", Encoding="utf-8")
+    parents = {}
+    for row in receipt["implemented"].values():
+        skill, power = row["skill"], row["power"]
+        text = CLEAN.sub("", descriptions[skill, power]).strip()
+        text = text.replace("主动；冷却", "主动，冷却").replace("坚韧", "体质").replace("豁免；难度", "豁免，难度")
+        if power == "Hook and Drag":
+            text = text.replace("斧跟勾住", "斧跟钩住")
+        elif power == "Shake It Off":
+            text = "处于晕眩或受到震慑时，你每回合都有（体质 - 10）% 的几率摆脱该效果。你受到的毒性伤害减少 25%。"
+        elif power == "Staggering Block":
+            text = "每当你格挡对手的攻击，都有（力量 × 2 - 35）% 的几率使对手受到震慑，持续 1d2 回合。"
+        if not text or (skill in parents and any(child.get("Name") == power for child in parents[skill])):
+            raise ValueError(f"Missing or repeated skill description: {skill} / {power}")
+        if skill not in parents:
+            parents[skill] = ET.SubElement(root, "skill", Name=skill)
+        ET.SubElement(parents[skill], "power", Name=power, Description=text + "〔第2轮〕")
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True), len(receipt["implemented"])
 
 
 def check_sources():
@@ -234,6 +267,9 @@ def main():
         native_payload[ABILITY_XML] = ability_xml
         source = b"\n".join((source, (MOD / "AbilityTemplateDisplayPatch.cs").read_bytes()))
         print(f"Native abilities: {revised_abilities} reviewed descriptions and {restored_abilities} restored fixed descriptions.")
+        if (args.quest_release / "skills-verification.json").is_file():
+            native_payload[SKILL_XML], skill_count = reviewed_skill_overlay(args.quest_release, args.merged_resources)
+            print(f"Native skill descriptions: {skill_count} reviewed rows.")
         catalog, warning_rules, warnings, self_targets = ability_lifecycle_catalog(args.quest_release, args.native_review, catalog)
         source = b"\n".join((source, (MOD / "AbilityLifecyclePatch.cs").read_bytes(), warning_rules))
         print(f"Ability warnings: {warnings} fixed display sites and {self_targets} self-target prompts.")
@@ -321,7 +357,7 @@ def main():
         coverage += "、固定与数值提示、射击中断及命中、地点及日志"
     if native_payload:
         coverage += "、变异说明及选择、角色创建、能力与状态"
-    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.147.0",
+    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.148.0",
                     Title="卡德洞窟简体中文 Harmony 预览",
                     Description=f"2.0.212.32 本地测试。汉化{coverage}，需要启用脚本模组及提供 zh 的语言包。")
     package("QudZhHarmonyPreview", {

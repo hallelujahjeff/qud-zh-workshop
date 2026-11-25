@@ -208,3 +208,7 @@
 06009F41,XRL.World.Parts.CyberneticsOnboardRecoilerTeleporter.CollectStats,0.147.0,共用地名显示出口,实跑记录和未记录两种位置，保留原统计键和英文
 0600A04C,XRL.World.Parts.TetheredOnboardRecoilerTeleporter.CollectStats,0.147.0,共用地名与状态显示出口,实跑玩家自定地名、未初始化和两种系连结果
 0600A04F,XRL.World.Parts.TetheredOnboardRecoilerTeleporter.CheckAbility,0.147.0,关联显示目的地,实跑原版注册及更新，核对标签颜色、命令及原能力 ID
+0600D565,XRL.UI.SkillsAndPowersScreen.Show,0.148.0,Harmony 显示挂钩,四种价格和四处前置名称保留原判定，双语核对价格、颜色和技能身份
+0600D563,XRL.UI.SkillsAndPowersScreen.SelectNode,0.148.0,Harmony 显示挂钩,实跑技艺及招式购买确认，保留费用、取消和原技能点余额
+06007A32,XRL.World.Skills.SkillFactory.get_Factory,0.148.0,Harmony 标题及原生技能 XML,加载标题接入译文，原版解析十一条修订说明并核对全部技能及招式元数据
+06007FE7,XRL.World.Conversations.Parts.WaterRitualLearnSkill.HandleEvent(EnteredElementEvent),0.148.0,Harmony 提示挂钩,双语实跑技能点不足分支，保持拒绝和原余额

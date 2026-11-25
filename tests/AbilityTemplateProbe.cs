@@ -4,11 +4,18 @@ using System.IO;
 using System.Linq;
 using System.Runtime.Serialization;
 using System.Xml.Linq;
+using HallelujahJeff.QudZhWorkshopProbe;
 using HarmonyLib;
 using XRL;
+using XRL.Blueprints;
+using XRL.Core;
 using XRL.Templates;
+using XRL.UI;
 using XRL.World;
+using XRL.World.Conversations;
+using XRL.World.Conversations.Parts;
 using XRL.World.Parts;
+using XRL.World.Skills;
 using XRL.World.Text.Delegates;
 
 internal static partial class QuestPreviewProbe
@@ -31,6 +38,7 @@ internal static partial class QuestPreviewProbe
         }
         var languagePack = Mod("sebastianwei_qudcn", 1);
         var preview = Mod("hallelujahjeff_qud_zh_harmony_preview", 2);
+        VerifySkillDescriptions(chinese, stock, workshop, Path.GetDirectoryName(overlay), auditPath, languagePack, preview);
         void Load(bool includePreview)
         {
             roots.Remove("activatedabilities");
@@ -127,6 +135,184 @@ internal static partial class QuestPreviewProbe
         File.WriteAllLines(auditPath, audit);
         System.Console.WriteLine($"Native abilities: {rows.Length} changed descriptions, {fixedRows.Length} fixed renders, "
             + "188 stable commands, registered and refreshed descriptions, numeric and optional bindings passed.");
+    }
+
+    private static void VerifySkillDescriptions(bool chinese, string stock, string workshop, string previewDirectory,
+        string auditPath, ModInfo languagePack, ModInfo preview)
+    {
+        string overlay = Path.Combine(previewDirectory, "Skills.QudZh.zh.xml");
+        if (!File.Exists(overlay))
+            return;
+
+        var data = AccessTools.Field(typeof(DataManager), "XMLFilesByRoot");
+        var roots = (Dictionary<string, List<DataFile>>)data.GetValue(null);
+        roots.TryGetValue("skills", out var previous);
+        var cache = AccessTools.Method(typeof(DataManager), "CacheFile");
+        var sort = AccessTools.Method(typeof(DataManager), "SortXMLRoots");
+        var load = AccessTools.Method(typeof(SkillFactory), "LoadSkills");
+
+        SkillFactory Load(bool applyWorkshop, bool applyPreview)
+        {
+            roots.Remove("skills");
+            cache.Invoke(null, new object[] { Path.Combine(stock, "Skills.xml"), null });
+            if (chinese && applyWorkshop)
+                cache.Invoke(null, new object[] { Path.Combine(workshop, "Skills.xml"), languagePack });
+            if (applyPreview)
+                cache.Invoke(null, new object[] { overlay, preview });
+            sort.Invoke(null, null);
+            var files = roots["skills"];
+            Check(files.Any(file => file.Mod == preview) == (chinese && applyPreview)
+                && (!chinese || !applyWorkshop || files[1].Mod == languagePack)
+                && (!chinese || !applyPreview || files.Last().Mod == preview),
+                "The skill descriptions were indexed for the wrong language or loaded out of order.");
+            var factory = (SkillFactory)Activator.CreateInstance(typeof(SkillFactory), nonPublic: true);
+            load.Invoke(factory, null);
+            return factory;
+        }
+
+        try
+        {
+            var original = Load(false, false);
+            var inherited = Load(true, false);
+            var applied = Load(true, true);
+            var rows = XElement.Load(overlay).Elements("skill").SelectMany(skill => skill.Elements("power")
+                .Select(power => (Skill: (string)skill.Attribute("Name"), Power: (string)power.Attribute("Name"), Node: power)))
+                .ToDictionary(row => (row.Skill, row.Power), row => (string)row.Node.Attribute("Description"));
+            Check(rows.Count == 11 && rows.Values.All(value => value.EndsWith(StatusMark, StringComparison.Ordinal)),
+                "The reviewed XML did not index all 11 marked descriptions.");
+            Check(original.SkillList.Keys.SequenceEqual(applied.SkillList.Keys)
+                && original.SkillByClass.Keys.SequenceEqual(applied.SkillByClass.Keys)
+                && original.PowersByClass.Keys.SequenceEqual(applied.PowersByClass.Keys),
+                "The skill overlay changed the original class indexes or ordering.");
+
+            var audit = new List<string> { "Skill,Power,Class,Inherited,Display" };
+            string CSV(params string[] fields) => string.Join(",", fields.Select(field => "\"" + field.Replace("\"", "\"\"") + "\""));
+            foreach (var pair in applied.SkillList)
+            {
+                var initial = original.GetSkill(pair.Key);
+                var baseLanguage = inherited.GetSkill(pair.Key);
+                var skill = pair.Value;
+                Check(skill.Class == initial.Class && skill.Cost == initial.Cost && skill.Attribute == initial.Attribute
+                    && skill.Description == baseLanguage.Description && skill.GetDisplayName() == baseLanguage.GetDisplayName()
+                    && skill.PowerList.Select(item => item.Name).SequenceEqual(initial.PowerList.Select(item => item.Name)),
+                    "The skill overlay changed a group, cost, label or power order: " + skill.Name);
+                foreach (var power in skill.PowerList)
+                {
+                    var first = initial.Powers[power.Name];
+                    var before = baseLanguage.Powers[power.Name];
+                    Check(power.Class == first.Class && power.Cost == first.Cost && power.Attribute == first.Attribute
+                        && power.Minimum == first.Minimum && power.Requires == first.Requires && power.Exclusion == first.Exclusion
+                        && power.Hidden == first.Hidden && power.ExcludeFromPool == first.ExcludeFromPool && power.ParentSkill == skill
+                        && power.GetDisplayName() == before.GetDisplayName(),
+                        "The skill overlay changed a power's class, label or learning requirements: " + power.Name);
+                    if (!rows.TryGetValue((skill.Name, power.Name), out string review))
+                    {
+                        Check(power.Description == before.Description, "The skill overlay changed an unrelated description: " + power.Name);
+                        continue;
+                    }
+                    string actual = power.GetFormattedDescription();
+                    Check(chinese ? actual == review && power.Description == review && review != before.Description
+                        : actual == first.GetFormattedDescription() && power.Description == first.Description,
+                        "The actual formatted description did not use the reviewed text or stock fallback: " + power.Name + " / " + actual);
+                    audit.Add(CSV(skill.Name, power.Name, power.Class, before.Description, actual));
+                }
+            }
+            Check(audit.Count == 12, "The original loader did not reach every reviewed skill description.");
+            string language = chinese ? "zh" : "en";
+            File.WriteAllLines(Path.Combine(Path.GetDirectoryName(auditPath), "harmony-skill-descriptions-" + language + ".csv"), audit);
+            System.Console.WriteLine("Native skill descriptions: 11 rendered powers, unchanged cost, prerequisites and ordering in " + language + ".");
+            VerifyClassicSkillDisplay(chinese, workshop);
+        }
+        finally
+        {
+            if (previous == null)
+                roots.Remove("skills");
+            else
+                roots["skills"] = previous;
+        }
+    }
+
+    private static string skillPurchaseQuestion;
+
+    private static bool DeclineSkillPurchase(string Message, ref DialogResult __result)
+    {
+        skillPurchaseQuestion = Message;
+        __result = DialogResult.No;
+        return false;
+    }
+
+    private static void VerifyClassicSkillDisplay(bool chinese, string workshop)
+    {
+        var host = typeof(ClassicSkillDisplayPatch);
+        int Count(System.Reflection.MethodBase method, string adapter) => PatchProcessor.GetCurrentInstructions(method)
+            .Count(op => op.Calls(AccessTools.DeclaredMethod(host, adapter)));
+        var show = AccessTools.DeclaredMethod(typeof(SkillsAndPowersScreen), nameof(SkillsAndPowersScreen.Show));
+        var select = AccessTools.DeclaredMethod(typeof(SkillsAndPowersScreen), nameof(SkillsAndPowersScreen.SelectNode));
+        var factory = AccessTools.DeclaredPropertyGetter(typeof(SkillFactory), nameof(SkillFactory.Factory));
+        var learn = AccessTools.DeclaredMethod(typeof(WaterRitualLearnSkill), nameof(WaterRitualLearnSkill.HandleEvent),
+            new[] { typeof(EnteredElementEvent) });
+        Check(Count(show, "Price") == 4 && Count(show, "RequirementName") == 4 && Count(select, "Purchase") == 1
+            && Count(factory, "Label") == 1 && Count(learn, "Label") == 1,
+            "A skill price, requirement, purchase or label did not bind to the stock display.");
+        foreach (string amountColor in new[] { "C", "R" })
+        foreach (string nameColor in new[] { "W", "w" })
+        {
+            var parts = new[] { "[{{" + amountColor + "|", "75", "}}sp] {{" + nameColor + "|", chinese ? "斧" : "Axe", "}}" };
+            string expected = chinese ? "[{{" + amountColor + "|75}} 点] {{" + nameColor + "|斧}}" : string.Concat(parts);
+            Check(ClassicSkillDisplayPatch.Price(parts) == expected, "The skill row lost its price, skill or original availability colors.");
+        }
+        var skillEntry = new SkillEntry { Class = "Axe", Name = "Axe", BaseDisplayName = "斧", Cost = 75 };
+        var mutation = new MutationEntry { Name = "Wings", BaseDisplayName = "翼" };
+        Check(ClassicSkillDisplayPatch.RequirementName(skillEntry) == (chinese ? "斧" : "Axe")
+            && ClassicSkillDisplayPatch.RequirementName(mutation) == (chinese ? "翼" : "Wings")
+            && skillEntry.Name == "Axe" && mutation.Name == "Wings", "A requirement lost its display name or identity.");
+        Check(ClassicSkillDisplayPatch.Label("Loading Skills.xml") == (chinese ? "正在加载技能数据" + StatusMark : "Loading Skills.xml"),
+            "The localized loading caption was not scoped.");
+
+        var oldCore = XRLCore.Core;
+        var core = Blank<XRLCore>();
+        var actor = new GameObject();
+        GC.SuppressFinalize(actor);
+        var points = new Statistic(new StatisticBlueprint { Name = "SP", Minimum = 0, Maximum = 1000 })
+            { Name = "SP", Owner = actor, _Value = 150 };
+        actor.Statistics["SP"] = points;
+        core.Game = Blank<XRLGame>();
+        core.Game.BooleanGameState = new Dictionary<string, bool>();
+        core.Game.Player = new GamePlayer { _Body = actor };
+        var fixture = new Harmony("qud.zh.skill-purchase-fixture");
+        try
+        {
+            XRLCore.Core = core;
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.ShowYesNo)),
+                prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(DeclineSkillPurchase)));
+            WithWorkshopStatusStrings(chinese, workshop, () =>
+            {
+                var node = new SPNode(skillEntry, null, false, null);
+                SkillsAndPowersScreen.SelectNode(node, actor);
+                Check(skillPurchaseQuestion == (chinese ? "要花费 {{C|75}} 点技能点学习「斧」吗？" + StatusMark
+                    : "Are you sure you want to buy Axe for {{C|75}} sp?") && !actor.HasSkill("Axe") && actor.Stat("SP") == 150,
+                    "Declining the skill purchase changed the display, identity or charged points: " + skillPurchaseQuestion);
+                actor.AddPart(new XRL.World.Parts.Skill.Axe { ParentObject = actor }, DoRegistration: false);
+                var power = new PowerEntry { Class = "Axe_Cleave", Name = "Cleave", BaseDisplayName = "劈裂", Cost = 25, ParentSkill = skillEntry };
+                SkillsAndPowersScreen.SelectNode(new SPNode(null, power, false, node), actor);
+                Check(skillPurchaseQuestion == (chinese ? "要花费 {{C|25}} 点技能点学习「劈裂」吗？" + StatusMark
+                    : "Are you sure you want to buy Cleave for {{C|25}} sp?") && !actor.HasSkill("Axe_Cleave") && actor.Stat("SP") == 150,
+                    "Declining the power purchase changed the display, identity or charged points: " + skillPurchaseQuestion);
+                lastPopup = null;
+                var ritual = new WaterRitualLearnSkill { Points = 151 };
+                Check(!ritual.HandleEvent((EnteredElementEvent)null) && actor.Stat("SP") == 150
+                    && lastPopup == (chinese ? "你的技能点不足。" + StatusMark : "You don't have enough skill points."),
+                    "The insufficient-points ritual changed its original refusal: " + lastPopup);
+            });
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            XRLCore.Core = oldCore;
+            skillPurchaseQuestion = null;
+        }
+        System.Console.WriteLine("Classic skill display: four prices, prerequisite names, both purchase paths, ritual and loading passed in "
+            + (chinese ? "zh" : "en") + ".");
     }
 
     private static Action<StatCollector> RunningTemplateValues() => stats =>
