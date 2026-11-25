@@ -522,6 +522,19 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 ? source.Replace(plain, text) : source;
         }
 
+        [VariableReplacer(new[] { "reviewZhSinglePart" })]
+        public static string SinglePart(VariableContext context, IReadOnlyList<BodyPart> parts)
+        {
+            if (parts.Count == 0)
+                return "";
+            string name = parts[0].GetOrdinalName();
+            return NarrativeDisplayPatch.ConkPart(name) ?? name;
+        }
+
+        [VariableReplacer(new[] { "reviewZhPartTypeList" })]
+        public static string PartTypeList(VariableContext context, IReadOnlyList<BodyPart> parts) =>
+            NarrativeDisplayPatch.ConkParts(parts) ?? string.Join("或", parts.Select(part => part.GetOrdinalName()).Distinct());
+
         [VariablePostProcessor(new[] { "reviewZhEquippedHand" })]
         public static string EquippedHand(VariableContext context)
             => QuestText.IsChinese && context.Value.ToString() == "spotted claw" ? "斑纹爪" : BodySlot(context);

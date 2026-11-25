@@ -145,6 +145,14 @@ internal static partial class QuestPreviewProbe
                 : conk.Popup.EndsWith(" have anything like a head to conk.", StringComparison.Ordinal)), "Headless target: " + conk.Popup);
             NoAttack();
             player.Body = Heads("Head");
+            if (chinese)
+            {
+                string Part(string key, Body body) => key.StartReplace().SetArgument("headParts", body.GetPart("Head")).ToString();
+                Check(Part("=headParts.reviewZhSinglePart=", player.Body) == "头部"
+                    && Part("=headParts.reviewZhPartTypeList=", Heads("Head", "Head")) == "一颗头"
+                    && Part("=headParts.reviewZhPartTypeList=", Heads("Cap", "Head", "Head")) == "一处头部（菌盖或头部）",
+                    "Archived head-part templates did not reuse the stock Conk localization and ordering.");
+            }
             Check(!Run(player, player, answer: DialogResult.No) && conk.Popup == Mark("确定要敲自己的头部吗？",
                 "Are you sure you want to conk yourself on the head?"), "Single-head self confirmation: " + conk.Popup);
             NoAttack();

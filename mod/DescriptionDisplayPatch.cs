@@ -221,9 +221,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static string Project(string raw, DescriptionBuilder builder)
         {
-            if (!QuestText.IsChinese || raw == null || raw != builder.PrimaryBase
-                || !raw.StartsWith("{{Y|", StringComparison.Ordinal) || builder.Object is not GameObject item)
+            if (!QuestText.IsChinese || raw == null || raw != builder.PrimaryBase || builder.Object is not GameObject item)
                 return raw;
+            string deployment = DeploymentNamePatch.Project(item, raw);
+            if (deployment != raw || !raw.StartsWith("{{Y|", StringComparison.Ordinal))
+                return deployment;
             string scope = item.Blueprint switch {
                 "Schemasoft2" or "Schemasoft3" or "Schemasoft4" => SchemaScope,
                 "SingleSkillsoft1" or "SingleSkillsoft2" or "SingleSkillsoft3" => SingleScope,

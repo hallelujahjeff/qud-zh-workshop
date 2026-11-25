@@ -12,6 +12,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.Language;
     using XRL.UI;
     using XRL.World;
+    using XRL.World.Anatomy;
     using XRL.World.Capabilities;
     using XRL.World.Effects;
     using XRL.World.Parts;
@@ -358,30 +359,36 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return translated == null ? null : name.Replace(bare, translated);
         }
 
-        internal static string ConkHead(GameObject target, string location, out bool single)
+        internal static string ConkPart(string ordinal)
         {
-            single = location != null && location.StartsWith("the ", StringComparison.Ordinal);
-            if (single)
-            {
-                string name = NativeParameterReplacers.StripRoundMarks(location[4..]);
-                string plain = ConsoleLib.Console.Markup.Strip(name);
-                if (BodyPartName(name) is string reviewed)
-                    return reviewed;
-                if (!string.IsNullOrEmpty(plain) && NativeParameterReplacers.DescribePart(plain, concise: false, out string translated))
-                    return name.Replace(plain, translated);
-                return plain != null && plain.Any(ch => ch is >= '\u3400' and <= '\u9fff') ? name : null;
-            }
-            if (location == null || !location.StartsWith("one of ", StringComparison.Ordinal) || target.Body == null)
-                return null;
-            var parts = target.Body.GetPart("Head");
-            if (parts.Count < 2)
-                return null;
+            string name = NativeParameterReplacers.StripRoundMarks(ordinal);
+            string plain = ConsoleLib.Console.Markup.Strip(name);
+            if (BodyPartName(name) is string reviewed)
+                return reviewed;
+            if (!string.IsNullOrEmpty(plain) && NativeParameterReplacers.DescribePart(plain, concise: false, out string translated))
+                return name.Replace(plain, translated);
+            return plain != null && plain.Any(ch => ch is >= '\u3400' and <= '\u9fff') ? name : null;
+        }
+
+        internal static string ConkParts(IEnumerable<BodyPart> parts)
+        {
             string[] names = parts.Select(part => HeadName(part.VariantType ?? part.Type)).Distinct().ToArray();
-            if (names.Contains(null))
+            if (names.Length == 0 || names.Contains(null))
                 return null;
             if (names.Length == 1)
                 return names[0] == HeadName("Head") ? "一颗头" : "一处" + names[0];
             return "一处头部（" + string.Join("或", names) + "）";
+        }
+
+        internal static string ConkHead(GameObject target, string location, out bool single)
+        {
+            single = location != null && location.StartsWith("the ", StringComparison.Ordinal);
+            if (single)
+                return ConkPart(location[4..]);
+            if (location == null || !location.StartsWith("one of ", StringComparison.Ordinal) || target.Body == null)
+                return null;
+            var parts = target.Body.GetPart("Head");
+            return parts.Count < 2 ? null : ConkParts(parts);
         }
 
         internal static int Capture(string site, TextBuilder message) => site == null ? 0 : message.Length;

@@ -12,8 +12,10 @@ using XRL.Core;
 using XRL.Rules;
 using XRL.World;
 using XRL.World.Anatomy;
+using XRL.World.Capabilities;
 using XRL.World.Effects;
 using XRL.World.Parts;
+using XRL.World.Parts.Skill;
 using XRL.World.Skills;
 using XRL.World.Text;
 using XRL.World.Tinkering;
@@ -273,6 +275,7 @@ internal static partial class QuestPreviewProbe
             "The implant prefix lost its label, color or original order: " + name.DB);
         VerifyDynamicImplants(chinese, catalog, stock, Actor, RenderImplant);
         VerifySoftwareNames(chinese, catalog, Actor);
+        VerifyDeploymentNames(chinese, catalog, Actor);
 
         var game = XRLCore.Core.Game;
         var oldState = game.StringGameState;
@@ -479,6 +482,164 @@ internal static partial class QuestPreviewProbe
                 "A stasis description lost its original computed values: " + result + " / " + power.Calls);
         }
         System.Console.WriteLine("Dynamic implants: 54 schematic cases, skill software, 13 native attributes in two modes, social power, four stasis branches and original event order.");
+    }
+
+    private static void VerifyDeploymentNames(bool chinese, string catalog, Func<string, string, GameObject> Actor)
+    {
+        const string prefix = "HallelujahJeff.QudZh.DeploymentSource.";
+        const string overrides = "QudL10n.ItemEquipment.GeneratedName.Turret.Override.";
+        var resources = XDocument.Load(catalog).Descendants("string").ToArray();
+        var rows = resources.Where(node => ((string)node.Attribute("Context") ?? "").StartsWith(prefix, StringComparison.Ordinal)).ToArray();
+        if (rows.Length == 0)
+            return;
+        Check(rows.Any(row => (string)row.Attribute("Context") == prefix + "HEGrenade1")
+            && rows.Any(row => (string)row.Attribute("Context") == prefix + "Laser Rifle"), "The stock deployment index is incomplete.");
+        var patch = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.DeploymentNamePatch");
+        object Call(string method, params object[] args) => AccessTools.DeclaredMethod(patch, method).Invoke(null, args);
+        var generation = AccessTools.DeclaredMethod(typeof(IntegratedWeaponHosts), nameof(IntegratedWeaponHosts.GenerateTurret));
+        var detonation = AccessTools.DeclaredMethod(typeof(Tinkering_Mine), nameof(Tinkering_Mine.Boom));
+        var shortDescription = AccessTools.DeclaredMethod(typeof(Tinkering_Mine), nameof(Tinkering_Mine.HandleEvent),
+            new[] { typeof(GetShortDescriptionEvent) });
+        var nameState = AccessTools.DeclaredMethod(typeof(Tinkering_Mine), nameof(Tinkering_Mine.HandleEvent),
+            new[] { typeof(GetDisplayNameEvent) });
+        var creation = AccessTools.DeclaredMethod(typeof(Tinkering_LayMine), nameof(Tinkering_LayMine.CreateBomb),
+            new[] { typeof(GameObject), typeof(GameObject), typeof(int) });
+        foreach (var (method, hooks) in new[] {
+            (generation, new[] { "SetTurretName", "AmmoNotice" }), (detonation, new[] { "Snapshot", "Transfer" }),
+            (shortDescription, new[] { "Disarmed" }), (nameState, new[] { "TimerLabel" }),
+            (creation, new[] { "SetMineName" }),
+        })
+        {
+            var instructions = PatchProcessor.GetCurrentInstructions(method);
+            foreach (string hook in hooks)
+                Check(instructions.Count(op => op.Calls(AccessTools.DeclaredMethod(patch, hook))) == 1,
+                    "A stock deployment outlet did not bind: " + method.Name + "/" + hook);
+        }
+
+        GameObject Item(string blueprint, string raw)
+        {
+            var item = Actor(blueprint, "neuter");
+            item.SetIntProperty("ProperNoun", 0);
+            item.Render.ParentObject = item;
+            item.Render.DisplayName = raw;
+            item.Physics = new Physics { ParentObject = item };
+            return item;
+        }
+
+        string Display(GameObject item, string text, bool combined = false)
+        {
+            var builder = DescriptionBuilder.Create();
+            builder.Object = item;
+            builder.AddBase(text);
+            if (combined)
+            {
+                builder.AddColor("g");
+                builder.AddAdjective("before");
+                builder.AddClause("after");
+            }
+            return builder.ToString();
+        }
+
+        int variants = 0;
+        foreach (var (blueprint, source, stem) in new[] {
+            ("HEGrenade1", "high explosive grenade mk I", "{{W|高爆}}"),
+            ("AcidGasGrenade2", "{{G|acid}} gas grenade mk II", "{{G|酸液}}气体"),
+            ("ColdGrenade3", "freeze grenade mk III", "{{C|冷冻}}"),
+        })
+        foreach (var (kind, label, timer) in new[] { ("mine", "地雷", -1), ("bomb", "炸弹", 3) })
+        {
+            string grade = source[(source.LastIndexOf(' ') + 1)..];
+            string raw = source.Replace("grenade", kind);
+            var payload = Item(blueprint, source);
+            var shell = Item("MineShell", raw);
+            var part = new Tinkering_Mine { ParentObject = shell, Timer = timer, Explosive = payload };
+            shell.AddPart(part, DoRegistration: false, Creation: true);
+            Call("SetMineName", shell.Render, raw, payload);
+            string expected = chinese ? stem + label + " " + grade + " 型" + StatusMark : raw;
+            Check(Display(shell, raw) == expected && Display(shell, raw, combined: true) == "{{g|before " + expected + " after}}",
+                "The deployed explosive lost its original order, grade or color: " + Display(shell, raw));
+            string eventName = GetDisplayNameEvent.GetFor(shell, raw, AsIfKnown: true, NoConfusion: true);
+            string timed = timer > 0 ? chinese ? " {{y|[{{R|3 秒}}]}}" + StatusMark : " {{y|[{{R|3 sec}}]}}" : "";
+            Check(eventName == expected + timed
+                && shell.DisplayNameBase == raw && payload.DisplayNameBase == source && part.Timer == timer,
+                "The stock explosive display event changed state or timer order: " + eventName + " / " + expected + timed);
+            part.Armed = false;
+            eventName = GetDisplayNameEvent.GetFor(shell, raw, AsIfKnown: true, NoConfusion: true);
+            Check(eventName == (chinese ? "已解除" + StatusMark : "disarmed") + " " + expected, "Wrong disarmed name: " + eventName);
+            var shortEvent = new GetShortDescriptionEvent { Object = shell };
+            shortEvent.Base.Append("base.");
+            part.HandleEvent(shortEvent);
+            Check(chinese ? shortEvent.Base.ToString() == "base. 已解除引信。" + StatusMark
+                : shortEvent.Base.ToString().EndsWith(" been disarmed.", StringComparison.Ordinal),
+                "The original short description did not render the disarmed suffix: " + shortEvent.Base);
+            part.Armed = true;
+            part.Timer = 0;
+            var snapshot = Call("Snapshot", part);
+            part.Explosive = null;
+            eventName = GetDisplayNameEvent.GetFor(shell, raw, AsIfKnown: true, NoConfusion: true);
+            Check(eventName == (chinese ? "空" + StatusMark : "empty") + " " + expected, "Wrong empty shell output: " + eventName);
+            Call("Transfer", payload.Render, raw, payload, snapshot);
+            Check(Display(payload, raw) == expected && shell.DisplayNameBase == raw && payload.DisplayNameBase == raw,
+                "Detonation lost the shell name or changed the stock name transfer.");
+            payload.Render.DisplayName = "Player Authored";
+            Check(Display(payload, payload.DisplayNameBase) == "Player Authored", "A stale explosive snapshot overrode a renamed object.");
+            variants++;
+        }
+
+        var weapon = Item("Laser Rifle", "laser rifle");
+        var turret = Item("TinkerTurret", "unconfigured turret");
+        string turretRaw = IntegratedWeaponHosts.GetTurretNameFromWeapon(weapon);
+        Call("SetTurretName", turret, turretRaw, weapon);
+        string turretExpected = chinese ? "{{C|激光}}炮塔" + StatusMark : turretRaw;
+        Check(GetDisplayNameEvent.GetFor(turret, turretRaw, AsIfKnown: true, NoConfusion: true) == turretExpected
+            && turret.DisplayNameBase == "laser turret" && weapon.DisplayNameBase == "laser rifle",
+            "The original turret weapon or display colour changed: " + Display(turret, turretRaw));
+        string ammo = "You have no ammunition to supply the " + turretExpected + " with. It may be ineffective unless stocked.";
+        Check((string)Call("AmmoNotice", ammo) == (chinese ? "你没有弹药可补给{{C|激光}}炮塔。缺少弹药时，炮塔可能无法发挥作用。" + StatusMark : ammo),
+            "The original turret warning kept an article, pronoun or nested round marker.");
+        weapon.SetStringProperty("TurretName", "{{R|Emplacement XI}}");
+        turret = Item("TinkerTurret", "");
+        turretRaw = IntegratedWeaponHosts.GetTurretNameFromWeapon(weapon);
+        Call("SetTurretName", turret, turretRaw, weapon);
+        Check(Display(turret, turretRaw) == "{{R|Emplacement XI}}", "A configured turret name was rewritten.");
+        var configured = resources.Where(node => ((string)node.Attribute("Context") ?? "").StartsWith(overrides, StringComparison.Ordinal)).ToArray();
+        Check(configured.Length == 9, "The complete stock configured turret name table was not staged.");
+        foreach (var row in configured)
+        {
+            var hardware = Item(((string)row.Attribute("Context"))[overrides.Length..], "original weapon");
+            hardware.SetStringProperty("TurretName", (string)row.Attribute("ID"));
+            var platform = Item("TinkerTurret", "");
+            string raw = IntegratedWeaponHosts.GetTurretNameFromWeapon(hardware);
+            Call("SetTurretName", platform, raw, hardware);
+            Check(Display(platform, raw) == (chinese ? (string)row.Attribute("Value") + StatusMark : raw)
+                && platform.DisplayNameBase == raw, "Configured turret display altered the native name: " + raw);
+        }
+
+        // The two native adjunct callers share the same frames after the original name or active sample is chosen.
+        foreach (var (noun, plural, after, zh, en) in new[] {
+            ("pair", false, false, "一对{{Y|护手}}", "pair of {{Y|gauntlets}}"),
+            ("pair", true, false, "对{{Y|护手}}", "pairs of {{Y|gauntlets}}"),
+            ("implant", false, true, "{{Y|护手}}植入体", "{{Y|gauntlets}} implant"),
+            ("implant", true, true, "{{Y|护手}}植入体", "{{Y|gauntlets}} implants"),
+            ("set", false, false, "一套{{Y|护手}}", "set of {{Y|gauntlets}}"),
+        })
+        {
+            string raw = chinese ? "{{Y|护手}}" : "{{Y|gauntlets}}";
+            var item = Item("Fixture Adjunct", raw);
+            item.GetBlueprint().xTags = new Dictionary<string, Dictionary<string, string>> {
+                ["Grammar"] = new Dictionary<string, string> { ["adjunctNoun"] = noun, ["adjunctNounPost"] = after ? "true" : "false" },
+            };
+            string display = (plural ? "=item.countable.name:onlyDirect:plural=" : "=item.countable.name:onlyDirect=")
+                .StartReplace().SetArgument("item", item).ToString();
+            Check(display == (chinese ? zh + StatusMark : en), "An original countable name had the wrong order or number: " + display);
+            if (!plural)
+            {
+                string name = item.GetDisplayName(SecondPerson: false, IncludeAdjunctNoun: true, WithIndefiniteArticle: true);
+                Check(chinese ? name == zh + StatusMark : name.EndsWith(en, StringComparison.Ordinal),
+                    "An original adjunct name kept an article or changed its placement: " + name);
+            }
+        }
+        System.Console.WriteLine($"Deployment names: {rows.Length} scoped source names, {variants} mine and bomb variants, 9 configured turrets, ammo warning, and five native adjunct cases.");
     }
 
     private static void VerifySoftwareNames(bool chinese, string catalog, Func<string, string, GameObject> Actor)

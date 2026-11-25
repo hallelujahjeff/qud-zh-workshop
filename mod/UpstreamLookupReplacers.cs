@@ -54,6 +54,44 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             };
         }
 
+        [VariablePostProcessor(new[] { "reviewZhAdjunct" })]
+        public static string Adjunct(VariableContext context)
+        {
+            string noun = context.Value.ToString().Trim().TrimStart('▶');
+            if (noun.Length == 0)
+                return "";
+            if (context.HasParameter("after"))
+                return noun is "implant" or "implants" ? "植入体" : noun[0] < 128 ? " " + noun : noun;
+            return noun switch
+            {
+                "pair" => "一对",
+                "set" or "suit" or "套" or "套装" or "设置" => "一套",
+                "portion" => "一份",
+                "pile" or "堆" => "一堆",
+                "clump" or "团" => "一团",
+                "example" or "样品" => "一个",
+                "piece" or "物件" => "一件",
+                "chunk" or "块" => "一块",
+                "implant" or "植入体" => "一枚",
+                "copy" or "副本" => "一本",
+                "tube" or "管" => "一管",
+                "bunch" => "一串",
+                "pairs" => "对",
+                "sets" or "suits" or "套s" or "设置s" => "套",
+                "portions" => "份",
+                "piles" => "堆",
+                "clumps" => "团",
+                "examples" => "个",
+                "pieces" => "件",
+                "chunks" => "块",
+                "implants" => "枚",
+                "copies" => "本",
+                "tubes" => "管",
+                "bunches" => "串",
+                _ => noun[0] < 128 ? noun + " " : noun,
+            };
+        }
+
         [VariablePostProcessor(new[] { "reviewZhSiteModifier" })]
         public static string SiteModifier(VariableContext context)
         {

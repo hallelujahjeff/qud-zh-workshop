@@ -8,6 +8,13 @@ from status_notice_catalog import MARK
 
 PREFIX = "QudL10n.RightPanelLog."
 CONK = PREFIX + "CudgelConk"
+ADJUNCT = "GameObject.GetDisplayName adjunct noun "
+ARTICLE = "GameObject.GetDisplayName prepend article-like "
+DEPLOYMENT_SOURCE = "HallelujahJeff.QudZh.DeploymentSource."
+TURRET_OVERRIDE = "QudL10n.ItemEquipment.GeneratedName.Turret.Override"
+DEPLOYMENT_NAME_SCOPES = {
+    "QudL10n.LOC-011610", "QudL10n.LOC-011619", PREFIX + "LOC-001211", "Mine State Adjective", "QudL10n.LOC-008124",
+}
 RELIC_NAMES = "HallelujahJeff.QudZh.RelicNames"
 ITEM_NAMING = "QudL10n.ItemEquipment.Naming"
 NAMING_KEYS = (
@@ -246,7 +253,42 @@ TRADE_CATEGORY_UI = {
 }
 
 
-def add(catalog, merged):
+def deployment_sources(inputs, stock_data):
+    # The game permits character 15 in AmmoChar. The name index only needs object and part identities.
+    blueprints = {
+        node.get("Name"): node
+        for path in sorted((stock_data / "ObjectBlueprints").glob("*.xml"))
+        for node in ET.fromstring(path.read_text(encoding="utf-8-sig").replace("&#15;", "")).findall("object")
+        if node.get("Name")
+    }
+    sources = {"MineShell"}
+    checked = {}
+
+    def deployable(name):
+        if not name or name not in blueprints:
+            return False
+        if name not in checked:
+            node = blueprints[name]
+            checked[name] = False
+            checked[name] = any(part.get("Name") in {"MissileWeapon", "Tinkering_Layable"} for part in node.findall("part")) \
+                or deployable(node.get("Inherits"))
+        return checked[name]
+
+    for name in blueprints:
+        if deployable(name):
+            sources.add(name)
+    prefix = "QudL10n.ItemEquipment.GeneratedName.Blueprint."
+    reviewed = {(DEPLOYMENT_SOURCE + context[len(prefix):], raw): CLEAN.sub("", value(node))
+                for (context, raw), node in inputs.items() if context.startswith(prefix) and context[len(prefix):] in sources}
+    for blueprint, node in blueprints.items():
+        tag = node.find('tag[@Name="TurretName"]')
+        if tag is not None and (TURRET_OVERRIDE, tag.get("Value")) in inputs:
+            raw = tag.get("Value")
+            reviewed[TURRET_OVERRIDE + "." + blueprint, raw] = CLEAN.sub("", value(inputs[TURRET_OVERRIDE, raw]))
+    return reviewed
+
+
+def add(catalog, merged, stock_data):
     root = ET.fromstring(catalog)
     existing = {(node.get("Context") or "", node.get("ID")): node for node in root.iter("string")}
     inputs = source_index(merged)
@@ -262,6 +304,22 @@ def add(catalog, merged):
     if len(relics) != 6 or any("=spice:" not in text or "nativeTemplateReview" not in text for text in relics.values()):
         raise ValueError("Expected six reviewed relic, heirloom and bestowal name templates.")
     entries.update({(RELIC_NAMES, raw): text for raw, text in relics.items()})
+    for (context, raw), node in inputs.items():
+        if context.startswith(ADJUNCT):
+            entries[context, raw] = CLEAN.sub("", value(node)).replace("=name=", "=name|reviewZhWithoutMark=")
+        elif context.startswith(ARTICLE):
+            entries[context, raw] = CLEAN.sub("", value(node))
+            fragments.add(context)
+        elif context in DEPLOYMENT_NAME_SCOPES:
+            entries[context, raw] = CLEAN.sub("", value(node)).replace("=explosive.name|", "=sourceName|")
+            if context == PREFIX + "LOC-001211":
+                entries[context, raw] = entries[context, raw].replace("=turret=", "=turret|reviewZhReference|reviewZhWithoutMark=")
+    entries["GameObject adjunct noun default", "set"] = "套"
+    fragments.add("GameObject adjunct noun default")
+    entries["Mine State Adjective", "Timer"] = "{{y|[{{R|=seconds= 秒}}]}}"
+    for key, text in deployment_sources(inputs, stock_data).items():
+        entries[key] = text
+        fragments.add(key[0])
     for key in NAMING_KEYS:
         entries[ITEM_NAMING, key] = value(inputs[ITEM_NAMING, key])
     for question in ("RenameTitle", "EnterName", "ChooseNameColor", "NameOnlyItem"):

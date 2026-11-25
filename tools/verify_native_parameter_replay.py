@@ -37,7 +37,7 @@ from reward_and_speech_catalog import PSYCHE, RECEIVE_ITEM, REWARD, WRAPPER
 from village_coda_catalog import ENDING, DISCOVERY, STRUCTURES as CODA_STRUCTURES
 from end_game_catalog import CONFIRM, CULT, SAVE_RESULT
 from creature_notice_catalog import RUNTIME_FIELDS, TEMPERATURES
-from remaining_notice_catalog import (BAETYL_FRAMES, CONK, CONSUMED, DISASSEMBLY, DISASSEMBLY_ENTRY, DISCHARGE, DISK_DISPLAY, ITEM_NAMING, RECHARGE, RELIC_NAMES, RITUAL,
+from remaining_notice_catalog import (ADJUNCT, BAETYL_FRAMES, CONK, CONSUMED, DEPLOYMENT_NAME_SCOPES, DISASSEMBLY, DISASSEMBLY_ENTRY, DISCHARGE, DISK_DISPLAY, ITEM_NAMING, RECHARGE, RELIC_NAMES, RITUAL,
                                       TINKERING, TRADE_CATEGORY_UI, TRADE_DROP_REFUSAL, TRADE_SETTLEMENT, VENDOR_ACTIONS, VENDOR_RECHARGE,
                                       BODY_PRESENTATION, CODA_SHRINE, DEPLOYMENT, DEPLOYMENT_LABEL, FIELD_PICKER,
                                       GENDER_PROMPT, ITEM_RULES, PRONOUN_PROMPTS,
@@ -246,6 +246,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(context for context, _ in TRADE_CATEGORY_UI)
     runtime_only.update({CODA_SHRINE, QUEST_ACTION_DISPLAY})
     runtime_only.update({CONK, ITEM_NAMING, RELIC_NAMES})
+    runtime_only.update(DEPLOYMENT_NAME_SCOPES)
     # These frames run through the stock structure generators with actual object and spice arguments.
     runtime_only.add(CODA_STRUCTURES)
     # These templates run through the native Look and implant events with their original typed arguments.
@@ -307,6 +308,8 @@ def verify(game, merged, review, audit, out, payload):
             fixtures[index] = case = dict(case, arguments=arguments,
                                           expected=case["expected"].replace("（在", "（").replace("中）", "里）"))
         if case["context"].startswith((FIELD_PICKER, DEPLOYMENT)) and case["context"] != DEPLOYMENT_LABEL:
+            fixtures[index] = case = dict(case, suffix=STATUS_MARK)
+        if case["context"].startswith(ADJUNCT):
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if (case["context"].lower().startswith(LIQUID_PRESENTATION) or case["context"].startswith(PRESERVE_ITEM)
                 or case["context"] in {SEVERED_LIMB, CONTAINER_STORE}
