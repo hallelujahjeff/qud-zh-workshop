@@ -535,6 +535,39 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         public static string PartTypeList(VariableContext context, IReadOnlyList<BodyPart> parts) =>
             NarrativeDisplayPatch.ConkParts(parts) ?? string.Join("或", parts.Select(part => part.GetOrdinalName()).Distinct());
 
+        [VariableReplacer(new[] { "descriptiveCategory" }, Capitalization = true, Override = true)]
+        public static void DescriptiveCategory(VariableContext context, GameObject item)
+        {
+            if (!QuestText.IsChinese || !context.HasParameter("reviewZhClassifier"))
+            {
+                GameObjectReplacers.DescriptiveCategory(context, item);
+                return;
+            }
+            string category = StripRoundMarks(item.GetDescriptiveCategory());
+            string classifier = item.GetPlurality() ? "这些" : category switch
+            {
+                "生物" or "有机体" => "这种",
+                "植入体" => "这枚",
+                "盾牌" => "这面",
+                "物体" => "这个",
+                _ => "这件",
+            };
+            context.Value.Append(classifier).Append(category);
+        }
+
+        [VariableReplacer(new[] { "this.category" }, Capitalization = true, Override = true)]
+        public static void ThisObjectCategory(VariableContext context, GameObject item)
+        {
+            if (QuestText.IsChinese && item.IsPlayer() && XRL.Language.Grammar.AllowSecondPerson)
+                context.Value.Append("你");
+            else
+                GameObjectReplacers.ThisObjectCategory(context, item);
+        }
+
+        [VariableReplacer(new[] { "exactDefiniteName" })]
+        public static string ExactDefiniteName(VariableContext context, GameObject item) =>
+            item.t(Single: context.HasParameter("single"), Stripped: context.HasParameter("stripped"));
+
         [VariablePostProcessor(new[] { "reviewZhEquippedHand" })]
         public static string EquippedHand(VariableContext context)
             => QuestText.IsChinese && context.Value.ToString() == "spotted claw" ? "斑纹爪" : BodySlot(context);

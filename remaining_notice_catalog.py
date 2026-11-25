@@ -2,7 +2,7 @@
 
 from xml.etree import ElementTree as ET
 
-from native_template_catalog import source_index, value
+from native_template_catalog import merged_xml, source_index, value
 from quest_catalog import CLEAN
 from status_notice_catalog import MARK
 
@@ -14,6 +14,19 @@ DEPLOYMENT_SOURCE = "HallelujahJeff.QudZh.DeploymentSource."
 TURRET_OVERRIDE = "QudL10n.ItemEquipment.GeneratedName.Turret.Override"
 DEPLOYMENT_NAME_SCOPES = {
     "QudL10n.LOC-011610", "QudL10n.LOC-011619", PREFIX + "LOC-001211", "Mine State Adjective", "QudL10n.LOC-008124",
+}
+FOOD_RESULT = PREFIX + "FoodResult"
+FOOD_FLAVOR = PREFIX + "FoodFlavor"
+FOOD_BLUEPRINT_FLAVOR = "HallelujahJeff.QudZh.FoodFlavor."
+FOOD_SCOPE = {
+    FOOD_RESULT, FOOD_FLAVOR, "QudL10n Food Default Message", "QudL10n Food Eat Result",
+    "QudL10n.ItemEquipment.Interaction.Food", "QudL10n.LOC-014689",
+}
+CATEGORY_FRAME = "Replacer =GameObject.this.category="
+END_LOOKUPS = {
+    CATEGORY_FRAME, "MainMenu Language", "MainMenu Version Label", "MainMenu Language Select Popup",
+    "MainMenu Language Select Popup Intro", "FindASiteDynamicQuestTemplate locate step text",
+    "FindASiteDynamicQuestTemplate located choice",
 }
 RELIC_NAMES = "HallelujahJeff.QudZh.RelicNames"
 ITEM_NAMING = "QudL10n.ItemEquipment.Naming"
@@ -253,14 +266,17 @@ TRADE_CATEGORY_UI = {
 }
 
 
-def deployment_sources(inputs, stock_data):
+def stock_blueprints(stock_data):
     # The game permits character 15 in AmmoChar. The name index only needs object and part identities.
-    blueprints = {
+    return {
         node.get("Name"): node
         for path in sorted((stock_data / "ObjectBlueprints").glob("*.xml"))
         for node in ET.fromstring(path.read_text(encoding="utf-8-sig").replace("&#15;", "")).findall("object")
         if node.get("Name")
     }
+
+
+def deployment_sources(inputs, blueprints):
     sources = {"MineShell"}
     checked = {}
 
@@ -286,6 +302,21 @@ def deployment_sources(inputs, stock_data):
             raw = tag.get("Value")
             reviewed[TURRET_OVERRIDE + "." + blueprint, raw] = CLEAN.sub("", value(inputs[TURRET_OVERRIDE, raw]))
     return reviewed
+
+
+def reviewed_food_flavors(blueprints, merged):
+    root = merged_xml(merged, "Objects.xml", "objects")
+    flavors = {}
+    for node in root.findall("object"):
+        blueprint = node.get("Name")
+        food = node.find('part[@Name="Food"]')
+        if food is None or not food.get("Message") or blueprint not in blueprints:
+            continue
+        original = blueprints[blueprint].find('part[@Name="Food"]')
+        if original is not None and original.get("Message"):
+            raw = original.get("Message").split("~", 1)[0]
+            flavors[FOOD_BLUEPRINT_FLAVOR + blueprint, raw] = CLEAN.sub("", food.get("Message").split("~", 1)[0])
+    return flavors
 
 
 def add(catalog, merged, stock_data):
@@ -314,10 +345,26 @@ def add(catalog, merged, stock_data):
             entries[context, raw] = CLEAN.sub("", value(node)).replace("=explosive.name|", "=sourceName|")
             if context == PREFIX + "LOC-001211":
                 entries[context, raw] = entries[context, raw].replace("=turret=", "=turret|reviewZhReference|reviewZhWithoutMark=")
+        elif context in END_LOOKUPS or context in FOOD_SCOPE or context.startswith((
+            "GameObject GetDescriptiveCategory - ", "VillageHistory PopulationInflux Immigrant villageActivity",
+        )):
+            if (context, raw) in existing:
+                continue
+            text = CLEAN.sub("", value(node))
+            if context == FOOD_RESULT:
+                text = text.replace("=food.exactDefiniteName:single|", "=foodName|")
+            entries[context, raw] = text
+            if context.startswith(("GameObject GetDescriptiveCategory - ", "VillageHistory PopulationInflux Immigrant villageActivity")) \
+                    or context == CATEGORY_FRAME:
+                fragments.add(context)
+        elif context.startswith("Stomach ") and raw.startswith("{{") and "=" not in raw and (context, raw) not in existing:
+            entries[context, raw] = CLEAN.sub("", value(node))
+            fragments.add(context)
     entries["GameObject adjunct noun default", "set"] = "套"
     fragments.add("GameObject adjunct noun default")
     entries["Mine State Adjective", "Timer"] = "{{y|[{{R|=seconds= 秒}}]}}"
-    for key, text in deployment_sources(inputs, stock_data).items():
+    blueprints = stock_blueprints(stock_data)
+    for key, text in (deployment_sources(inputs, blueprints) | reviewed_food_flavors(blueprints, merged)).items():
         entries[key] = text
         fragments.add(key[0])
     for key in NAMING_KEYS:

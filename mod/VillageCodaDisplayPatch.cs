@@ -5,6 +5,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Linq;
     using System.Reflection;
     using System.Reflection.Emit;
+    using System.Runtime.CompilerServices;
     using HarmonyLib;
     using HistoryKit;
     using Newtonsoft.Json.Linq;
@@ -40,6 +41,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HasVariableReplacer(Lang = "zh")]
     public static class CodaEndingReplacers
     {
+        private static readonly ConditionalWeakTable<JObject, Dictionary<string, string>> CanvasWords = new();
+
         [VariablePostProcessor(new[] { "reviewZhCodaWord" })]
         public static string Word(VariableContext context)
         {
@@ -76,6 +79,26 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         [VariablePostProcessor(new[] { "reviewZhCodaPlace" })]
         public static string Place(VariableContext context)
             => NativeParameterReplacers.StripRoundMarks(PlaceText.Present(context.Value.ToString()));
+
+        [VariablePostProcessor(new[] { "reviewZhCanvasInspiration" })]
+        public static string CanvasInspiration(VariableContext context)
+        {
+            string source = context.Value.ToString();
+            return HistoricSpice.root?["nativeTemplateReview"]?["codaTentInspiration"] is JObject words
+                && CanvasWords.GetValue(words, BuildCanvasWords).TryGetValue(source, out string motif) ? motif : source;
+        }
+
+        private static Dictionary<string, string> BuildCanvasWords(JObject vocabulary)
+        {
+            var words = vocabulary.Properties().ToDictionary(item => item.Name, item => (string)item.Value, StringComparer.Ordinal);
+            foreach (var item in vocabulary.Properties())
+            {
+                string plural = Grammar.Pluralize(item.Name);
+                if (!words.ContainsKey(plural))
+                    words.Add(plural, (string)item.Value);
+            }
+            return words;
+        }
     }
 
     [HarmonyPatch]
@@ -155,6 +178,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var reviewed = stock?["nativeTemplateReview"] as JObject;
             string tar = (string)args[bone ? 0 : 3];
             string material = Grammar.SingularFromPlural(bone ? (string)args[2] : ((string)args[0]).ToLowerInvariant());
+            if (!bone && material == "staff" && ((string)args[0]).Equals("staves", StringComparison.OrdinalIgnoreCase))
+                material = "stave";
             var builder = frame.StartReplace()
                 .SetArgument("tar", PoolWord(stock?["instancesOf"]?["tar"], reviewed?["instancesOf"]?["tar"], tar) ?? tar, Silent: true)
                 .SetArgument("style", Style(stock, reviewed, (string)args[bone ? 1 : 2]), Silent: true)

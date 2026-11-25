@@ -54,6 +54,35 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             };
         }
 
+        [VariablePostProcessor(new[] { "reviewZhQuestPath" })]
+        public static string QuestPath(VariableContext context) => context.Value.ToString() switch
+        {
+            "road" => "道路", "river" => "河流", string path => path,
+        };
+
+        [VariablePostProcessor(new[] { "reviewZhLanguageName" })]
+        public static string LanguageName(VariableContext context)
+        {
+            string code = context.Value.ToString();
+            if (code == "en")
+                return "英语";
+            if (LanguageLoader.Languages.TryGetValue(code, out var language) && !string.IsNullOrEmpty(language.DisplayName))
+                return language.DisplayName;
+            return code == "zh" ? "简体中文" : code;
+        }
+
+        [VariablePostProcessor(new[] { "reviewZhVersionPostfix" })]
+        public static string VersionPostfix(VariableContext context) =>
+            context.Value.ToString() == " Lang Beta" ? " 语言测试版" : context.Value.ToString();
+
+        [VariablePostProcessor(new[] { "reviewZhVillageTask" })]
+        public static string VillageTask(VariableContext context) => context.Value.ToString() switch
+        {
+            "employ my magisterial skills and lead the village" => "施展理政本领，带领村庄",
+            "employ my martial skills and protect the village" => "施展武艺，保护村庄",
+            string task => task,
+        };
+
         [VariablePostProcessor(new[] { "reviewZhAdjunct" })]
         public static string Adjunct(VariableContext context)
         {

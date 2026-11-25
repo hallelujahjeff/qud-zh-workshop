@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Xml.Linq;
 using ConsoleLib.Console;
 using HarmonyLib;
+using Qud.API;
 using XRL;
 using XRL.Blueprints;
 using XRL.Collections;
@@ -52,6 +54,7 @@ internal static partial class QuestPreviewProbe
         PronounSet.DefaultPlayer = new PronounSet(_Subjective: "you", _Objective: "you", _PossessiveAdjective: "your");
         try
         {
+            VerifyFoodAndSetup(chinese, catalog, core);
             VerifyAutoexploreReasons(chinese, core);
             WithWorkshopStatusStrings(chinese, workshop, () =>
             {
@@ -84,6 +87,181 @@ internal static partial class QuestPreviewProbe
             PronounSet.DefaultPlayer = oldPronouns;
         }
         System.Console.WriteLine("Status notices: 3 stock autoexplore exits, 17 effect states and original visibility rules verified.");
+    }
+
+    private static readonly List<string> foodFlow = new();
+    private static string foodFailure;
+
+    private static bool FoodFailure(string msg, ref bool __result)
+    {
+        foodFailure = msg;
+        __result = false;
+        return false;
+    }
+
+    private static void FoodAfterConsume(bool Eat)
+    {
+        Check(Eat, "The food handler changed the original consumption type.");
+        foodFlow.Add(lastPopup == null ? "after without popup" : "after with popup");
+    }
+
+    private static bool FoodEnergy(int Amount, string Type, ref bool __result)
+    {
+        Check(Amount == 1000 && Type == "Item Eat", "A food action changed the original energy request.");
+        foodFlow.Add("energy");
+        __result = true;
+        return false;
+    }
+
+    private static bool FoodDestroy(ref bool __result)
+    {
+        foodFlow.Add("destroy");
+        __result = true;
+        return false;
+    }
+
+    private static void VerifyFoodAndSetup(bool chinese, string catalog, XRLCore core)
+    {
+        const string flavorScope = "HallelujahJeff.QudZh.FoodFlavor.";
+        var patch = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.FoodAndMenuDisplayPatch");
+        if (patch == null)
+            return;
+        var action = AccessTools.DeclaredMethod(typeof(Food), nameof(Food.HandleEvent), new[] { typeof(InventoryActionEvent) });
+        var show = AccessTools.DeclaredMethod(typeof(Qud.UI.MainMenu), nameof(Qud.UI.MainMenu.Show));
+        void Bound(MethodBase method, string hook) => Check(PatchProcessor.GetCurrentInstructions(method)
+            .Count(op => op.Calls(AccessTools.DeclaredMethod(patch, hook))) == 1, "Missing stock food or menu display binding: " + hook);
+        foreach (string hook in new[] { "Meal", "RawFlavor", "NoStomach", "NotHungry" })
+            Bound(action, hook);
+        Bound(show, "VersionLabel");
+        string Call(string hook, params object[] args) => (string)AccessTools.DeclaredMethod(patch, hook).Invoke(null, args);
+        var rows = XDocument.Load(catalog).Descendants("string").Where(node =>
+            ((string)node.Attribute("Context") ?? "").StartsWith(flavorScope, StringComparison.Ordinal)).ToArray();
+        Check(rows.Length == 89, "Expected all matching reviewed food flavor rows.");
+        GameObject Item(string blueprint, string raw, bool takeable = true)
+        {
+            var item = new GameObject { Render = new Render { DisplayName = raw }, GenderName = "neuter" };
+            item.SetBlueprint(new GameObjectBlueprint { Name = blueprint, Tags = new Dictionary<string, string>() });
+            item.SetIntProperty("ProperNoun", 0);
+            item.Physics = new Physics { ParentObject = item, Takeable = takeable };
+            item.Render.ParentObject = item;
+            GC.SuppressFinalize(item);
+            return item;
+        }
+        foreach (var row in rows)
+        {
+            var item = Item(((string)row.Attribute("Context"))[flavorScope.Length..], "fixture");
+            var food = new Food { ParentObject = item };
+            string raw = (string)row.Attribute("ID");
+            string localized = (string)row.Attribute("Value");
+            Check(Call("RawFlavor", raw + "~discarded", food) == (chinese ? localized : raw) + "~discarded"
+                && Call("RawFlavor", "Custom text.", food) == "Custom text.", "An audited food flavor bypassed its exact blueprint or variant marker.");
+        }
+
+        string build = $"{XRLGame.MarketingVersion} Lang Beta\n{{{{K|build {XRLGame.CoreVersion}}}}}";
+        Check(Call("VersionLabel", build) == (chinese ? $"{XRLGame.MarketingVersion} 语言测试版\n{{{{K|构建号 {XRLGame.CoreVersion}}}}}" + StatusMark : build),
+            "The main menu changed a stock version number or left a build label untranslated.");
+        foreach (var (code, label) in new[] { ("en", "英语"), ("zh", "简体中文"), ("other-fixture", "other-fixture") })
+        {
+            string display = Strings._T("MainMenu Language", "Language (=currentLanguage=)").SetArgument("currentLanguage", code).ToString();
+            Check(display == (chinese ? "语言（" + (code == "zh" && LanguageLoader.Languages.TryGetValue(code, out var language)
+                && !string.IsNullOrEmpty(language.DisplayName) ? language.DisplayName : label) + "）" + StatusMark : "Language (" + code + ")"),
+                "A native main-menu language code was wrong: " + display);
+        }
+
+        const string directions = "Locate =targetLocation.text=, located =direction.expandedDirection= along the =path= that runs through =landmarkLocation.text|initLowerIfArticle=.";
+        foreach (var (raw, expected) in new[] { ("road", "道路"), ("river", "河流") })
+        {
+            string quest = Strings._T("FindASiteDynamicQuestTemplate locate step text", directions)
+                .SetArgument("targetLocation", new JournalMapNote { Text = chinese ? "西门" : "West Gate" })
+                .SetArgument("landmarkLocation", new JournalMapNote { Text = chinese ? "东塔" : "East Tower" })
+                .SetArgument("direction", "north").SetArgument("path", raw).ToString();
+            Check(quest.Contains(chinese ? expected : raw) && quest.Contains(chinese ? "西门" : "West Gate")
+                && quest.Contains(chinese ? "东塔" : "East Tower") && (!chinese || quest.EndsWith(StatusMark)),
+                "A native site objective discarded its route or location: " + quest);
+        }
+
+        var actor = Item("Fixture eater", "traveler");
+        var previous = core.Game.Player._Body;
+        var oldPronouns = PronounSet.DefaultPlayer;
+        var fixture = new Harmony("hallelujahjeff.qud.zh.food.fixture");
+        void Prefix(MethodInfo method, string hook) => fixture.Patch(method,
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), hook)));
+        try
+        {
+            var objectType = typeof(GameObject);
+            Prefix(AccessTools.Method(objectType, nameof(GameObject.Fail)), nameof(FoodFailure));
+            Prefix(AccessTools.Method(typeof(AfterConsumeEvent), nameof(AfterConsumeEvent.Send)), nameof(FoodAfterConsume));
+            Prefix(AccessTools.Method(objectType, nameof(GameObject.UseEnergy),
+                new[] { typeof(int), typeof(string), typeof(string), typeof(int?), typeof(bool) }), nameof(FoodEnergy));
+            Prefix(AccessTools.Method(objectType, nameof(GameObject.Destroy)), nameof(FoodDestroy));
+            core.Game.Player._Body = actor;
+            PronounSet.DefaultPlayer = new PronounSet(_Subjective: "you", _Objective: "you", _Reflexive: "yourself");
+            var food = new Food { ParentObject = Item("Mopango Corpse", chinese ? "{{Y|兽肉}}" : "{{Y|meat}}"), Satiation = "None" };
+            void Eat()
+            {
+                foodFailure = lastPopup = null;
+                foodFlow.Clear();
+                var request = new InventoryActionEvent { Actor = actor, Item = food.ParentObject, Command = "Eat" };
+                food.HandleEvent(request);
+            }
+            Eat();
+            Check(foodFailure == (chinese ? "你现在无法进食。" + StatusMark : "You are unable to consume food.")
+                && foodFlow.Count == 0, "No-stomach food gate changed: " + foodFailure);
+            var stomach = new Stomach { ParentObject = actor, Water = 0, HungerLevel = 1 };
+            actor.AddPart(stomach, DoRegistration: false);
+            food.Gross = true;
+            Eat();
+            Check(foodFailure == (chinese ? "你还没饿到肯吃这个。" + StatusMark : "You're not hungry enough to bring yourself to eat that.")
+                && foodFlow.Count == 0, "Food reluctance changed the condition or pronoun: " + foodFailure);
+            food.Gross = false;
+            foreach (string flavor in new[] { "", "That hits the spot!~later option", "The meat is mildly gamey." })
+            {
+                food.Message = flavor;
+                Eat();
+                Check(foodFailure == null && lastPopup != null && foodFlow.SequenceEqual(new[] { "after with popup", "energy", "destroy" })
+                    && lastPopup.Contains(chinese ? "你吃下了{{Y|兽肉}}。" : "You eat ")
+                    && lastPopup.Contains(chinese ? "{{R|脱水}}" : "{{R|Dehydrated!}}") && !lastPopup.Contains("later option")
+                    && (!chinese || lastPopup.EndsWith(StatusMark))
+                    && (flavor.Length == 0 || lastPopup.Contains(chinese ? (flavor.Contains('~') ? "正合胃口！" : "这肉略带野味。")
+                        : flavor.Split('~')[0])), "Stock meal output lost a branch, marked food, or ordered effect: " + lastPopup + " / " + string.Join(",", foodFlow));
+            }
+            core.Game.Player._Body = previous;
+            Eat();
+            Check(lastPopup == null && foodFlow.SequenceEqual(new[] { "after without popup", "energy", "destroy" }),
+                "NPC eating no longer follows the silent path.");
+            core.Game.Player._Body = actor;
+
+            if (chinese)
+            {
+                const string archived = "You eat =food.exactDefiniteName:single=.\n=message=You are now {{|=stomach.foodStatus=}} and {{|=stomach.waterStatus=}}.";
+                string rendered = Strings._T("QudL10n Food Eat Result", archived).SetArgument("food", food.ParentObject)
+                    .SetArgument("message", "{{G|正合胃口！}}〔本轮〕.\n").SetArgument("stomach", stomach).ToString();
+                Check(rendered.Contains("{{G|正合胃口！}}\n") && rendered.Contains("{{R|脱水}}")
+                    && rendered.EndsWith(StatusMark) && !rendered.Contains("reviewZh"),
+                    "The archived food template lost its native stomach bindings or markup: " + rendered);
+            }
+
+            string Category(GameObject item) => "=item.this.category=".StartReplace().SetArgument("item", item).ToString();
+            var objectFixture = Item("Fixture object", "fixture", takeable: false);
+            var armor = Item("Fixture shield", "fixture");
+            armor.AddPart(new Shield { ParentObject = armor }, DoRegistration: false);
+            var implant = Item("Fixture implant", "fixture");
+            implant.AddPart(new CyberneticsBaseItem { ParentObject = implant }, DoRegistration: false);
+            var many = Item("Fixture plural", "fixture");
+            Gender.Genders["food-plural"] = new Gender("food-plural", _Plural: true);
+            many.GenderName = "food-plural";
+            foreach (var (item, zh, en) in new[] { (objectFixture, "这个物体", "this object"), (armor, "这面盾牌", "this shield"),
+                (implant, "这枚植入体", "this implant"), (many, "这些物品", "these items"), (actor, "你", "you") })
+                Check(Category(item) == (chinese ? zh : en), "A native category lost its classifier, plurality, or player reference: " + Category(item));
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            core.Game.Player._Body = previous;
+            PronounSet.DefaultPlayer = oldPronouns;
+            Gender.Genders.Remove("food-plural");
+        }
+        System.Console.WriteLine("Food and setup: 89 blueprint flavors, three stock meals, two food failures, five category cases, menu language/build labels, and both quest route terms.");
     }
 
     private static void VerifyCombatNotices(bool chinese, XRLCore core)

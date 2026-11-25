@@ -26,6 +26,48 @@ using Strings = XRL.Language.Strings;
 
 internal static partial class QuestPreviewProbe
 {
+    private static void VerifyBundledVillageTerms(bool chinese, string catalog, JToken spice)
+    {
+        const string scope = "VillageHistory PopulationInflux Immigrant villageActivity (leader)";
+        if (!XElement.Load(catalog).Elements("string").Any(row => (string)row.Attribute("Context") == scope))
+            return;
+        const string leader = "The villagers of =spice.entity:name= asked =immigrant.basename|strip= to =immigrant.makeThirdPerson#villageTask=";
+        var person = new GameObject { Render = new Render { DisplayName = chinese ? "石桥客" : "Wayfarer" }, GenderName = "neuter" };
+        var blueprint = new GameObjectBlueprint { Name = "Fixture traveler", Tags = new Dictionary<string, string>() };
+        person.SetBlueprint(blueprint);
+        GC.SuppressFinalize(person);
+        var history = new History(0, new Random(71));
+        var snapshot = history.GetNewEntity(0).GetCurrentSnapshot();
+        snapshot.properties["name"] = chinese ? "青苇村" : "Green Reed";
+        var oldGender = Gender.Genders;
+        try
+        {
+            Gender.Genders = new StringMap<Gender> { ["neuter"] = new Gender("neuter", _Subjective: "it", _Objective: "it",
+                _PossessiveAdjective: "its", _SubstantivePossessive: "its") };
+            foreach (var (task, zh) in new[] {
+                ("employ my magisterial skills and lead the village", "施展理政本领，带领村庄"),
+                ("employ my martial skills and protect the village", "施展武艺，保护村庄"),
+            })
+            {
+                string displayed = Strings._T(scope, leader).SetArgument("immigrant", person).SetArgument("villageTask", task)
+                    .AddSpiceEntity(snapshot).ToString();
+                Check(chinese ? displayed == "青苇村的村民请石桥客" + zh : displayed.StartsWith("The villagers of Green Reed asked Wayfarer to employ"),
+                    "A village leader's native activity lost its role: " + displayed);
+            }
+        }
+        finally
+        {
+            Gender.Genders = oldGender;
+        }
+        if (chinese)
+        {
+            var words = (JObject)spice["nativeTemplateReview"]["codaTentInspiration"];
+            string Motif(string word) => "=inspiration|reviewZhCanvasInspiration=".StartReplace().SetArgument("inspiration", word).ToString();
+            Check(Motif("star") == (string)words["star"] && Motif("stars") == (string)(words["stars"] ?? words["star"])
+                && Motif("custom fixture") == "custom fixture", "The archived canvas alias lost a known singular, plural, or custom motif.");
+        }
+    }
+
     private static void VerifyRelicNames(bool chinese, string catalog)
     {
         const string scope = "HallelujahJeff.QudZh.RelicNames";
