@@ -89,7 +89,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return secret;
         }
 
-        private static string PresentDecorated(string label)
+        internal static string PresentDecorated(string label)
         {
             string projected = Present(label);
             if (projected != label || string.IsNullOrEmpty(label) || !label.StartsWith("{{", StringComparison.Ordinal)
@@ -128,6 +128,55 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 }
             }
             return projected == label ? label : template.StartReplace().SetArgument("label", projected, Silent: true).ToString();
+        }
+    }
+
+    [HarmonyPatch(typeof(ZoneManager), nameof(ZoneManager.GetZoneDisplayName),
+        new[] { typeof(string), typeof(int), typeof(ZoneBlueprint), typeof(bool), typeof(bool), typeof(bool), typeof(bool) })]
+    internal static class ZoneEntryNamePatch
+    {
+        [ThreadStatic] private static bool renderingEntry;
+
+        internal static string Render(Zone zone)
+        {
+            bool previous = renderingEntry;
+            renderingEntry = true;
+            try
+            {
+                return NativeParameterReplacers.StripRoundMarks(The.ZoneManager.GetZoneDisplayName(zone.ZoneID)).Replace(" ，", "，");
+            }
+            finally
+            {
+                renderingEntry = previous;
+            }
+        }
+
+        private static string BaseName(string name, string zoneId)
+        {
+            if (!renderingEntry)
+                return name;
+            var customNames = The.Game?.BooleanGameState;
+            return customNames != null && customNames.TryGetValue("ZoneNamedByPlayer_" + zoneId, out bool named) && named
+                ? name : PlaceText.PresentDecorated(name);
+        }
+
+        private static string ContextName(string name) => renderingEntry ? PlaceText.PresentDecorated(name) : name;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var baseName = AccessTools.Method(typeof(ZoneManager), nameof(ZoneManager.GetZoneBaseDisplayName),
+                new[] { typeof(string), typeof(ZoneBlueprint), typeof(bool) });
+            var contextName = AccessTools.Method(typeof(ZoneManager), nameof(ZoneManager.GetZoneNameContext),
+                new[] { typeof(string), typeof(ZoneBlueprint) });
+            int baseIndex = code.FindIndex(op => op.Calls(baseName));
+            int contextIndex = code.FindIndex(op => op.Calls(contextName));
+            if (baseIndex < 0 || contextIndex <= baseIndex || code.Count(op => op.Calls(baseName) || op.Calls(contextName)) != 2)
+                return code;
+            code.Insert(contextIndex + 1, CodeInstruction.Call(typeof(ZoneEntryNamePatch), nameof(ContextName)));
+            code.InsertRange(baseIndex + 1, new[] { new CodeInstruction(OpCodes.Ldarg_1),
+                CodeInstruction.Call(typeof(ZoneEntryNamePatch), nameof(BaseName)) });
+            return code;
         }
     }
 

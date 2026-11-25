@@ -180,13 +180,17 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         [VariablePostProcessor(new[] { "reviewZhOwnedReference" })]
         public static string OwnedReference(VariableContext context) => NarrativeDisplayPatch.OwnedReference(context.Value.ToString());
 
-        [VariablePostProcessor(new[] { "reviewZhZonePunctuation" })]
-        public static string ZonePunctuation(VariableContext context)
-            => context.Value.ToString().Replace(" ，", "，");
+        [VariableReplacer(new[] { "reviewZhEntryName" }, Capitalization = true)]
+        public static void ZoneEntryName(VariableContext context, Zone zone)
+        {
+            context.Value.Append(ZoneEntryNamePatch.Render(zone));
+            if (context.Capitalize)
+                context.Value.InitUpper();
+        }
 
         [VariableReplacer(new[] { "reviewZhMapNotes" })]
         public static string MapNotes(VariableContext context, IReadOnlyList<JournalMapNote> notes)
-            => MapNotes(context, notes.Select(note => "=note.text=".StartReplace().SetArgument("note", note).ToString()).ToArray());
+            => string.Join("、", notes.Select(note => Grammar.InitLowerIfArticle(StripRoundMarks(PlaceText.MapName(note)))));
 
         [VariableReplacer(new[] { "reviewZhMapNotes" })]
         public static string MapNotes(VariableContext context, IReadOnlyList<string> notes)

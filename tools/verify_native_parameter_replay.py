@@ -13,7 +13,7 @@ from xml.etree import ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from native_template_catalog import STATIC_SUPPORT_CONTEXTS, source_index
+from native_template_catalog import STATIC_SUPPORT_CONTEXTS, ZONE_ENTRY_NOTES, ZONE_ENTRY_TITLES, ZONE_NAME_CONTEXTS, source_index
 from ability_status_catalog import SCOPE as STATUS_SCOPE
 from ability_lifecycle_catalog import SCOPE as ABILITY_SCOPE, TUTORIAL_APPENDIX
 from chronicle_spice_catalog import SCOPE as ANNAL_SCOPE, STORY_SITES
@@ -247,6 +247,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(context for context, _ in TRADE_CATEGORY_UI)
     runtime_only.update({CODA_SHRINE, QUEST_ACTION_DISPLAY})
     runtime_only.update({CONK, ITEM_NAMING, RELIC_NAMES})
+    runtime_only.update(ZONE_ENTRY_TITLES | ZONE_NAME_CONTEXTS | {ZONE_ENTRY_NOTES})
     runtime_only.update(DEPLOYMENT_NAME_SCOPES)
     runtime_only.update(FOOD_SCOPE)
     runtime_only.update(RECOVERY_SCOPE)

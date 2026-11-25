@@ -810,6 +810,8 @@ internal static partial class QuestPreviewProbe
 
     private static string visitLandmark;
     private static List<(string Text, string Mural, string Gospel, MuralWeight Weight)> visitRecords;
+    private static ZoneBlueprint visitBlueprint;
+    private static int visitDepth;
 
     private static bool VisitZoneName(ref string __result)
     {
@@ -817,7 +819,14 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
-    private static void StopVisitAtActivation() => throw new VisitReachedActivation();
+    private static bool StopVisitAtActivation() => visitBlueprint != null ? false : throw new VisitReachedActivation();
+
+    private static bool LoadVisitBlueprint(ref int ZPos, ref ZoneBlueprint __result)
+    {
+        ZPos = visitDepth;
+        __result = visitBlueprint;
+        return false;
+    }
 
     private static bool CaptureVisit(string text, string muralText, string gospelText, string aggregateWith,
         string category, MuralCategory muralCategory, MuralWeight muralWeight, string secretId, long time, bool revealed)
@@ -846,6 +855,7 @@ internal static partial class QuestPreviewProbe
         game.IntGameState = new Dictionary<string, int>();
         game.Int64GameState = new Dictionary<string, long>();
         game.StringGameState = new Dictionary<string, string>();
+        game.BooleanGameState = new Dictionary<string, bool>();
         game.TimeTicks = 3001;
         game.Turns = 3001;
         game.ZoneManager = new ZoneManager();
@@ -861,28 +871,37 @@ internal static partial class QuestPreviewProbe
         var snapshot = history.GetNewEntity(0).GetCurrentSnapshot();
         var results = new List<string> { "LOC,Landmark,Text,Mural,Gospel" };
         string Csv(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
+        var notesField = AccessTools.Field(typeof(JournalAPI), "_mapNotesByZone");
+        object previousNotes = notesField.GetValue(null);
+        var notes = new Dictionary<string, List<JournalMapNote>>();
         int id = 0;
-        void Enter(string landmark)
+        Zone Enter(string landmark, string world = "", bool custom = false, List<JournalMapNote> entries = null)
         {
-            var zone = new Zone(1, 1);
+            var zone = new Zone(1, 1) { ZoneWorld = world, Z = visitDepth };
             string label = "fixture" + (++id).ToString();
             AccessTools.Field(typeof(Zone), "_ZoneID").SetValue(zone, label);
             AccessTools.Field(typeof(Zone), "_NewTier").SetValue(zone, 1);
             visitLandmark = landmark;
+            if (custom)
+                game.BooleanGameState["ZoneNamedByPlayer_" + label] = true;
+            if (entries != null)
+                notes[label] = entries;
             try
             {
-                game.ZoneManager.SetActiveZone(zone);
-                throw new InvalidOperationException("The original zone visit did not reach activation.");
+                Check(game.ZoneManager.SetActiveZone(zone) == zone && visitBlueprint != null,
+                    "The original zone visit did not reach activation.");
             }
             catch (VisitReachedActivation)
             {
-                Check(game.ZoneManager.ActiveZone == zone && game.ZoneManager.VisitedTime[label] == game.TimeTicks,
-                    "The stock zone visit changed the active zone or visit time.");
+                Check(visitBlueprint == null, "The original map log did not reach its native output.");
             }
             catch (Exception error)
             {
                 throw new InvalidOperationException("The original zone visit failed for " + landmark + ".", error);
             }
+            Check(game.ZoneManager.ActiveZone == zone && game.ZoneManager.VisitedTime[label] == game.TimeTicks,
+                "The stock zone visit changed the active zone or visit time.");
+            return zone;
         }
         try
         {
@@ -946,6 +965,7 @@ internal static partial class QuestPreviewProbe
                 Enter(landmark.Zone);
                 Check(visitRecords.Count == 0, "A repeat location visit bypassed its original gate: " + landmark.Zone);
             }
+            VerifyEntryLog();
             File.WriteAllLines(Path.Combine(directory, "harmony-zone-visits-" + (chinese ? "zh" : "en") + ".csv"), results);
             Console.WriteLine("Zone visits: 15 original location gates, 45 generated records, repeated visits, dates, and translated history draws.");
         }
@@ -955,10 +975,67 @@ internal static partial class QuestPreviewProbe
             (XRLCore.Core, XRLCore.ParticleManager, GameManager.Instance, WorldFactory._Factory, Stat.Rnd, Stat.Rand, Stat.Rnd4) = previous;
             Gender.Genders = previousGender;
             PronounSet.DefaultPlayer = previousPronouns;
+            notesField.SetValue(null, previousNotes);
             visitRecords = null;
             visitLandmark = null;
+            visitBlueprint = null;
+            visitDepth = 0;
+            stepOutput.Clear();
         }
         static bool IsEnglish(char c) => c is >= 'A' and <= 'Z' or >= 'a' and <= 'z';
+
+        void VerifyEntryLog()
+        {
+            Prefix(AccessTools.Method(typeof(ZoneManager), nameof(ZoneManager.GetZoneBlueprint), new[] { typeof(string), typeof(int).MakeByRefType() }),
+                nameof(LoadVisitBlueprint));
+            foreach (string method in new[] { nameof(ZoneManager.ActivateObjects), nameof(ZoneManager.CheckCached),
+                nameof(ZoneManager.PaintWater), nameof(ZoneManager.ProcessGoToPartyLeader) })
+                Prefix(AccessTools.Method(typeof(ZoneManager), method), nameof(SkipConsumedUi));
+            Prefix(AccessTools.Method(typeof(ZoneManager), nameof(ZoneManager.PaintWalls),
+                new[] { typeof(Zone), typeof(int), typeof(int), typeof(int), typeof(int) }), nameof(SkipConsumedUi));
+            Prefix(AccessTools.Method(typeof(AutoAct), nameof(AutoAct.Interrupt), new[] { typeof(string), typeof(Cell), typeof(GameObject), typeof(bool) }),
+                nameof(SkipConsumedUi));
+            notesField.SetValue(null, notes);
+            var log = new List<string> { "LOC,Display" };
+            void Scenario(string world, int depth, string name, string context, string expected, bool custom = false, bool withNotes = false)
+            {
+                visitBlueprint = new ZoneBlueprint(null) { Name = name, NameContext = context, HasBiomes = false };
+                visitDepth = depth;
+                var entries = new List<JournalMapNote> { new JournalMapNote { Text = "Hidden fixture", Revealed = false } };
+                if (withNotes)
+                {
+                    entries.Add(new JournalMapNote { Text = "Bethesda Susa", Category = "Historic Sites", Revealed = true });
+                    entries.Add(new JournalMapNote { Text = "{{Y|Custom note}}", Category = "Named Locations", Revealed = true });
+                }
+                stepOutput.Clear();
+                var zone = Enter(name, world, custom, entries);
+                string stockName = game.ZoneManager.GetZoneDisplayName(zone.ZoneID);
+                bool withTime = world == "JoppaWorld";
+                string title = chinese ? expected + StatusMark : stockName + (withTime ? ", " + Calendar.GetTime() : "");
+                Check(stepOutput.Count == (withNotes ? 2 : 1) && stepOutput[0].Message == title
+                    && stepOutput.All(row => row.Channel == "log") && zone.Suspended == false
+                    && game.ZoneManager.GetZoneBaseDisplayName(zone.ZoneID, visitBlueprint) == name,
+                    "Wrong native zone log or mutated zone identity: " + string.Join(" | ", stepOutput) + " / " + title);
+                log.Add((withTime ? "LOC-001119" : "LOC-001120") + "," + Csv(stepOutput[0].Message));
+                if (withNotes)
+                {
+                    string expectedNotes = chinese
+                        ? "备注：拜塞斯达·苏萨、{{Y|Custom note}}" + StatusMark
+                        : "Notes: Bethesda Susa, {{Y|Custom note}}";
+                    Check(stepOutput[1].Message == expectedNotes, "Wrong native area notes, visibility or ordering: " + stepOutput[1].Message);
+                    log.Add("LOC-001121," + Csv(stepOutput[1].Message));
+                }
+                else
+                    Check(lastStepLogColor == "C", "The area title lost its original cyan.");
+            }
+            Scenario("JoppaWorld", 11, "{{Y|Red Rock}}", "Grit Gate", "{{Y|红岩}}（砂砾门），地下第1层，盐日中天", withNotes: true);
+            Scenario("ThinWorld", 10, "Bethesda Susa", null, "Bethesda Susa，地表", custom: true);
+            Scenario("ThinWorld", 10, "Bethesda Susa", null, "拜塞斯达·苏萨，地表");
+            game.StringGameState["QudL10n.RightPanel.PresentedPlace.Quiet Ford"] = "静渡";
+            Scenario("JoppaWorld", 9, "", "Quiet Ford", "静渡，地上第1层，盐日中天");
+            File.WriteAllLines(Path.Combine(directory, "harmony-zone-entry-" + (chinese ? "zh" : "en") + ".csv"), log);
+            Console.WriteLine("Zone entry log: typed titles, surface and strata, authored names, and revealed map notes in original order.");
+        }
     }
 
     private static void VerifyAnnalWordDisplays(bool chinese, string catalog, HistoricEvent entry)

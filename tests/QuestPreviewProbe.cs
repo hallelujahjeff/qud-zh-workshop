@@ -686,7 +686,7 @@ internal static partial class QuestPreviewProbe
             notes.Add(new Qud.API.JournalMapNote { Text = "有水源" });
             notes.Add(new Qud.API.JournalMapNote { Text = "门锁坏了" });
             string notice = Strings._T(notesContext, notesTemplate).SetArgument("notes", notes).ToString();
-            Check(notice == (chinese ? "备注：有水源、门锁坏了" : "Notes: 有水源, 门锁坏了"),
+            Check(notice == (chinese ? "备注：有水源、门锁坏了" + StatusMark : "Notes: 有水源, 门锁坏了"),
                 "Zone notes changed order or lost their native note bindings: " + notice);
         }
 

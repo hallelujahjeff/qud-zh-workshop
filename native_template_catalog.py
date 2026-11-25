@@ -16,6 +16,11 @@ STRATEGY = "existing_parameterized_template"
 MERGED_STRINGS = "Strings.zh.xml"
 BODY_SLOTS = "HallelujahJeff.QudZh.BodySlots"
 BODY_SLOTS_SHA256 = "c18ffd52cf14b6197e0480473b012e58c1d5adc678760a2cd293dda6460cc1b0"
+ZONE_ENTRY_TITLES = {"ZoneManager MessageLog Entering Zone (Joppa)", "ZoneManager MessageLog Entering Zone (not Joppa)"}
+ZONE_ENTRY_NOTES = "ZoneManager MessageLog Entering Zone - Zone has notes"
+ZONE_NAME_CONTEXTS = {"ZoneManager Zone Name, " + part for part in (
+    "append context without articles", "append surface level", "append strata level",
+)}
 SUBSTITUTIONS = {
     "InventoryItemConvertor VerbedAnObject WithList": ("=all.andList=", "=all.reviewZhProducts="),
     "Physics AccelerateInternal knocked message": ("=dir.to.the.direction|", "=dir.reviewZhToward|"),
@@ -23,9 +28,8 @@ SUBSTITUTIONS = {
     "PaxInfection FireEvent ActivatePaxInfection": (":noHere=", ":noHere:reviewZhToward="),
     "DrawABead Success Message Direction": ("=object.to.the.direction=", "=object.to.the.direction:reviewZhToward="),
     "PluckablePolyp Pluck Message": ("=subject.to.its.direction#object", "=subject.to.its.direction:reviewZhToward#object"),
-    "ZoneManager MessageLog Entering Zone (Joppa)": ("=zone.Name=", "=zone.Name|reviewZhZonePunctuation="),
-    "ZoneManager MessageLog Entering Zone (not Joppa)": ("=zone.Name=", "=zone.Name|reviewZhZonePunctuation="),
-    "ZoneManager MessageLog Entering Zone - Zone has notes": ("=notes.commaList=", "=notes.reviewZhMapNotes="),
+    **{context: ("=zone.Name=", "=zone.ReviewZhEntryName=") for context in ZONE_ENTRY_TITLES},
+    ZONE_ENTRY_NOTES: ("=notes.commaList=", "=notes.reviewZhMapNotes="),
     "FactionDeed Popup Message": ("=date.day:reviewZh:afterMonth=", "=date.reviewZhMonthDay="),
     "Quills DefenderHit Quills Broke": (".things:reviewZhQuills#", ".reviewZhQuills#"),
     "GameObject Delegate AOrStack Single": ("=object.a.name:single=", "=object.name:single="),
@@ -49,7 +53,7 @@ SUPPORT_CONTEXTS = STATIC_SUPPORT_CONTEXTS | {
     "ProperAndList replacer - pluralize name",
     "AggregatedAndList replacer - =aggregate= list item",
     "CookingDomainPhotosyntheticSkin_UnitQuickness Description",
-}
+} | ZONE_NAME_CONTEXTS
 
 
 def add_body_slots(root, native_review):
@@ -71,6 +75,8 @@ def adapt(context, text):
         text = text.replace(".andList", ".reviewZhList")
     if context in {"Companion fell down a hole message log", "StairsDown FallDown"}:
         text = text.replace("#useDefinite=", "#useDefinite|reviewZhReference=")
+    if context in ZONE_ENTRY_TITLES or context == ZONE_ENTRY_NOTES:
+        text += "〔第2轮〕"
     return text
 
 

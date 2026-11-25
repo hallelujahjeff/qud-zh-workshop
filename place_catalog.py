@@ -176,6 +176,6 @@ def add_visit_records(catalog, merged):
                 text = text.replace("后来杀了狒狒首领", "这名旅人后来杀了狒狒首领")
             ET.SubElement(root, "string", Context=VISIT_SCOPE, ID=f"{number}.{key}", Value=text + MARK, QudL10nScoped="true")
     for (context, key), node in sources.items():
-        if context in {ARCH_NOUN_SCOPE, "Calendar Month"}:
+        if context in {ARCH_NOUN_SCOPE, "Calendar Month", "Calendar TimeOfDay"}:
             ET.SubElement(root, "string", Context=context, ID=key, Value=CLEAN.sub("", value(node)), QudL10nScoped="true")
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
