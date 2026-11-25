@@ -399,17 +399,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 ? field.Replace(stock, translated) : field;
         }
 
-        internal static string FieldDirection(string direction)
-        {
-            if (direction != null && direction.StartsWith("往 ", StringComparison.Ordinal))
-            {
-                string compass = direction[2..].Trim();
-                if (compass is "北" or "南" or "东" or "西" or "东北" or "西北" or "东南" or "西南")
-                    return "在" + compass + "边";
-            }
-            return NarrativeDisplayPatch.Direction(direction, moving: false);
-        }
-
         private static string Fields(string name, string key)
             => QuestText.IsChinese && Strings.TryGetString(Scope, key, out string frame) && !string.IsNullOrEmpty(frame)
                 ? frame.StartReplace().SetArgument("field", FieldName(name), Silent: true).ToString() : null;

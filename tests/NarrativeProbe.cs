@@ -387,6 +387,8 @@ internal static partial class QuestPreviewProbe
                     "LOC-004926" or "LOC-005594" => "set",
                     "LOC-005556" => "dive",
                     "LOC-005900" => "refract",
+                    "LOC-005905" => "focus",
+                    "LOC-005922" => "take",
                     _ => "act",
                 };
                 string prep = row.Loc switch
@@ -417,7 +419,7 @@ internal static partial class QuestPreviewProbe
                 string key = row.Loc + (row.Loc switch
                 {
                     "LOC-005320" => ":single", "LOC-004280" => ":reflect", "LOC-005556" => ":Dive",
-                    "LOC-004926" or "LOC-005594" or "LOC-005900" => ":1", _ => "",
+                    "LOC-005900" => ":refract", "LOC-004926" or "LOC-005594" => ":1", _ => "",
                 });
                 string detail = row.Loc switch
                 {
@@ -496,7 +498,44 @@ internal static partial class QuestPreviewProbe
             var reflect = Render(Args(player, "reflect", site: "LOC-005900"));
             if (chinese)
                 Check(away.Text == "你借助火箭助推跃向{{r|裂角}}！" && set.Text == "你布设了{{r|裂角}}。" + StatusMark
-                    && reflect.Text == "你反射了{{r|裂角}}！", "A dynamic explicit target did not select its stock verb.");
+                    && reflect.Text == "你反射了{{r|裂角}}！" + StatusMark, "A dynamic explicit target did not select its stock verb.");
+
+            string targetBlueprint = target.Blueprint;
+            var targetRender = target.Render;
+            string targetName = narrativeNames[target];
+            foreach (var (site, verb, prep, blueprint, raw, name, direction, expected) in new[]
+            {
+                ("LOC-004280", "反射", (string)null, "ProjectileIrisdualBeam", "{{rainbow|flash of neon}}", "a {{rainbow|flash of neon}}", (string)null,
+                    "{{G|旅人}}反射了{{rainbow|霓虹一闪}}！"),
+                ("LOC-004280", "deflect", null, "CustomProjectile", "{{C|自定义弹体}}", "the {{C|自定义弹体}}", null,
+                    "{{G|旅人}}偏转了{{C|自定义弹体}}！"),
+                ("LOC-005900", "折射", null, "ProjectileStoneGaze", "{{K|baleful gaze}}", "the {{K|baleful gaze}}", null,
+                    "{{G|旅人}}折射了{{K|凶煞凝视}}！"),
+                ("LOC-005905", "focus", null, "ProjectileCrungleGaze", "{{B|crungling gaze}}", "its {{B|crungling gaze}}〔本轮〕", "往 西北",
+                    "{{G|旅人}}在西北边蓄势，准备施放它的{{B|蠕梦凝视}}。"),
+                ("LOC-005905", "focus", null, "ProjectileStoneGaze", "{{K|baleful gaze}}", "the {{K|baleful gaze}}", "朝东北边",
+                    "{{G|旅人}}在东北边蓄势，准备施放{{K|凶煞凝视}}。"),
+                ("LOC-005922", "take", "73 damage from", "ProjectileIrisdualBeam", "{{rainbow|flash of neon}}", "a {{rainbow|flash of neon}}", null,
+                    "{{G|旅人}}受到{{rainbow|霓虹一闪}}造成的 73 点伤害。"),
+            })
+            {
+                target.Blueprint = blueprint;
+                target.Render = new Render { DisplayName = raw };
+                narrativeNames[target] = name;
+                narrativeDirection = direction;
+                var stock = Render(Args(witness, verb, prep, visible: true, direction: direction != null));
+                var actual = Render(Args(witness, verb, prep, site: site, visible: true, direction: direction != null));
+                Check(actual.Text == (chinese ? expected + StatusMark : stock.Text) && actual.Source == stock.Source
+                    && actual.Color == stock.Color && actual.Good == stock.Good && actual.Bad == stock.Bad,
+                    "Wrong projectile narration or display arguments for " + site + ": " + actual.Text);
+                Record(site, blueprint, "verified projectile variant", actual.Text);
+            }
+            target.Blueprint = targetBlueprint;
+            target.Render = targetRender;
+            narrativeNames[target] = targetName;
+            var customReflection = Render(Args(witness, "ricochet", site: "LOC-004280", visible: true));
+            Check(customReflection.Text == Render(Args(witness, "ricochet", visible: true)).Text,
+                "A custom projectile verb lost its fallback.");
 
             foreach (var row in actorRules)
                 VerifyRoute(row, row.Loc == "LOC-003093" ? encodeRank

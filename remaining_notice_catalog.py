@@ -474,6 +474,11 @@ def add(catalog, merged, stock_data):
     for key, text in (deployment_sources(inputs, blueprints) | reviewed_food_flavors(blueprints, merged)).items():
         entries[key] = text
         fragments.add(key[0])
+    for blueprint, raw in (("ProjectileCrungleGaze", "crungling gaze"), ("ProjectileStoneGaze", "baleful gaze"),
+                           ("ProjectileIrisdualBeam", "flash of neon")):
+        context = "QudL10n.ItemEquipment.GeneratedName.Blueprint." + blueprint
+        entries[context, raw] = CLEAN.sub("", value(inputs[context, raw]))
+        fragments.add(context)
     for key in NAMING_KEYS:
         entries[ITEM_NAMING, key] = value(inputs[ITEM_NAMING, key])
     for question in ("RenameTitle", "EnterName", "ChooseNameColor", "NameOnlyItem"):

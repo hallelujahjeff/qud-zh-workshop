@@ -45,17 +45,21 @@ def roles(message, bindings):
 
 
 def generate(release, audit, catalog):
-    panel, _ = read_catalogs(release)
+    panel, native = read_catalogs(release)
     table = {(row.get("Context"), row.get("ID")): row.get("Value") or row.text for row in panel.iter("string")}
     entries = json.loads((release / "build.json").read_text(encoding="utf-8-sig"))["implemented"]
+    confirmed = {entry["site"]: entry["installed_keys_in_method"]
+                 for entry in json.loads((release / "current-coverage.json").read_text(encoding="utf-8-sig"))["entries"]
+                 if entry["strategy"] == STRATEGY and entry["status"] == "existing_confirmed_round2"}
+    native_table = {(row.get("Context"), row.get("ID")): row.get("Value") or row.text for row in native.iter("string")}
     with Path(__file__).with_name("missile_layout.csv").open(encoding="utf-8", newline="") as source:
         spans = {int(row["call"], 16): (int(row["start"], 16), int(row["end"], 16)) for row in csv.DictReader(source)}
     root = ET.fromstring(catalog)
 
-    def add(key, value):
+    def add(key, value, revised=False):
         if not value or CLEAN.search(value):
             raise ValueError(f"Unusable missile text: {key}")
-        ET.SubElement(root, "string", Context=SCOPE, ID=f"{SCOPE}:{key}", Value=value)
+        ET.SubElement(root, "string", Context=SCOPE, ID=f"{SCOPE}:{key}", Value=value + "〔第2轮〕" if revised else value)
 
     rules = {}
     with audit.open(encoding="utf-8") as source:
@@ -63,13 +67,19 @@ def generate(release, audit, catalog):
             row = json.loads(line)
             site = row["id"]
             design = row.get("design", {})
-            if site not in entries or design.get("strategy") != STRATEGY:
-                continue
             offset = row["il_offset"]
+            if design.get("strategy") != STRATEGY or (site not in entries and (site not in confirmed or offset not in spans)):
+                continue
             if row["token"] != 0x0600B131 or row["opcode"] != "call" or offset not in spans or offset in rules:
                 raise ValueError(f"Unexpected missile message route: {site}")
-            key, = entries[site]["keys"]
-            value = table[tuple(key)]
+            if site in entries:
+                key, = entries[site]["keys"]
+                value = table[tuple(key)]
+            else:
+                self_text, target_text = (native_table[tuple(key)] for key in confirmed[site])
+                value = target_text.replace("=target.exactDefiniteName|reviewZhReference=", "=target=")
+                if value.replace("=target=", "自己") != self_text:
+                    raise ValueError(f"Cannot share the visible target and self templates: {site}")
             bindings = set(design["arguments"])
             if set(SLOT.findall(value)) != bindings:
                 raise ValueError(f"Mismatch in missile template bindings: {site}")
@@ -80,7 +90,7 @@ def generate(release, audit, catalog):
             rules[offset] = (f'            new MissileRule(0x{start:04X}, 0x{end:04X}, 0x{offset:04X}, '
                              f'0x{row["destination_token"]:08X}, "{site}", MissileSource.{actor}, MissileTarget.{target}, '
                              f'MissileDirection.{direction}, {flags}),')
-            add(site, value)
+            add(site, value, revised=site not in entries)
     if set(spans) != rules.keys():
         raise ValueError("The reviewed release and checked stock missile span table have different routes.")
     add("MentalShield", table["QudL10n.RightPanelLog.MissileOutcome", MENTAL])

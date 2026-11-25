@@ -223,6 +223,32 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return null;
         }
 
+        internal static string StationaryDirection(string source)
+        {
+            string compass = Tail(source, "往 ")?.Trim();
+            if (source != null && source.StartsWith("朝", StringComparison.Ordinal) && source.EndsWith("边", StringComparison.Ordinal))
+                compass = source.Substring(1, source.Length - 2).Trim();
+            if (compass is "北" or "南" or "东" or "西" or "东北" or "西北" or "东南" or "西南")
+                return "在" + compass + "边";
+            return Direction(source, moving: false);
+        }
+
+        private static string TrajectoryAction(string verb) => verb switch
+        {
+            "reflect" or "reflects" or "反射" => "reflect",
+            "refract" or "refracts" or "折射" => "refract",
+            "deflect" or "deflects" or "偏转" => "deflect",
+            _ => null,
+        };
+
+        private static string ProjectileReference(GameObject projectile, string name)
+        {
+            string original = ConsoleLib.Console.Markup.Strip(NativeParameterReplacers.StripRoundMarks(projectile.Render?.DisplayName ?? name));
+            return original.Length > 0 && Strings.TryGetString("QudL10n.ItemEquipment.GeneratedName.Blueprint." + projectile.Blueprint,
+                original, out string translated) && !string.IsNullOrEmpty(translated)
+                ? name.Replace(original, ConsoleLib.Console.Markup.Strip(translated)) : name;
+        }
+
         private static string PowerExtra(string original, out string toolPrefix)
         {
             toolPrefix = "";
@@ -328,8 +354,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 detail = Reference(Tail(extra, "with "));
             else if (site == "LOC-003304")
                 detail = BodyPartName(extra);
-            else if (site == "LOC-004280")
-                key += ":" + verb;
+            else if (site is "LOC-004280" or "LOC-005900")
+            {
+                string trajectory = TrajectoryAction(verb);
+                if (trajectory == null)
+                    return;
+                key += ":" + trajectory;
+            }
             else if (power)
             {
                 detail = PowerExtra(extra, out toolPrefix);
@@ -347,8 +378,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 key += verb == "set" ? ":1" : verb == "lay" ? ":2" : ":unknown";
             else if (site == "LOC-005556")
                 key += verb switch { "dive" => ":Dive", "rocket jump" or "火箭跳跃" => ":RocketJump", "leap" => ":Leap", _ => ":unknown" };
-            else if (site == "LOC-005900")
-                key += verb == "refract" ? ":1" : verb == "reflect" ? ":2" : ":unknown";
             else if (site == "LOC-005562")
             {
                 const string end = ", moving";
@@ -384,14 +413,19 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 subject = NativeParameterReplacers.StripRoundMarks(subject);
                 name = NativeParameterReplacers.StripRoundMarks(name);
             }
-            if (power || site is "LOC-004926" or "LOC-005477" or "LOC-005594")
+            bool projectile = site is "LOC-004280" or "LOC-005900" or "LOC-005905" or "LOC-005922";
+            if (power || projectile || site is "LOC-004926" or "LOC-005477" or "LOC-005594")
             {
                 if (actorEnd >= 0)
                     subject = CombatNoticeText.Reference(message.ToString(0, actorEnd));
                 if (actor != target && !target.IsPlayer())
+                {
                     name = CombatNoticeText.Reference(message.ToString(targetStart, targetEnd - targetStart));
+                    if (projectile)
+                        name = ProjectileReference(target, name);
+                }
             }
-            direction = Direction(direction, site == "LOC-005562");
+            direction = site == "LOC-005905" ? StationaryDirection(direction) : Direction(direction, site == "LOC-005562");
             if (direction == null && template.Contains("=direction="))
                 return;
             string localized = template.StartReplace().SetArgument("actor", subject, Silent: true)
@@ -892,7 +926,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 || (template.Contains("=detail2=") && string.IsNullOrEmpty(detail2)))
                 return;
             direction = site is "LOC-003310" or "LOC-003317" or "LOC-003322"
-                ? StasisEntanglerNoticePatch.FieldDirection(direction) : NarrativeDisplayPatch.Direction(direction, site == "LOC-005568");
+                ? NarrativeDisplayPatch.StationaryDirection(direction) : NarrativeDisplayPatch.Direction(direction, site == "LOC-005568");
             if (direction == null && template.Contains("=direction="))
                 return;
             string frame = string.IsNullOrEmpty(color) ? "" : "{{" + color + "|";

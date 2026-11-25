@@ -65,7 +65,7 @@ internal static partial class QuestPreviewProbe
             .GetField("Entries", PrivateStatic).GetValue(null);
         var injected = current.Select((instruction, index) => (instruction, index))
             .Where(item => item.instruction.Calls(render)).Select(item => item.index).ToArray();
-        Check(injected.Length == 61 && injected.Length == rules.Length, "Wrong missile branch count: " + injected.Length);
+        Check(injected.Length == 62 && injected.Length == rules.Length, "Wrong missile branch count: " + injected.Length);
         var resources = XElement.Load(catalogPath).Elements("string").Where(row => (string)row.Attribute("Context") == scope)
             .ToDictionary(row => (string)row.Attribute("ID"), row => (string)row.Attribute("Value"));
         var originalStockTail = new List<CodeInstruction>();
@@ -200,7 +200,7 @@ internal static partial class QuestPreviewProbe
                 result.Add(site + ",verified," + called.MetadataToken.ToString("X8"));
             }
             File.WriteAllLines(auditPath, result);
-            System.Console.WriteLine("Missile notices verified: 61 message spans, consumer arguments, two outcome producers, targeting, directions and fallback.");
+            System.Console.WriteLine($"Missile notices verified: {rules.Length} message spans, consumer arguments, two outcome producers, targeting, directions and fallback.");
         }
         finally
         {

@@ -98,7 +98,8 @@ def generate(release, audit, catalog, native_review=None):
         if not value or CLEAN.search(value):
             raise ValueError(f"Missing reviewed narrative resource: {loc}{suffix}")
         display = normalize(value, actor_only, dual)
-        revised = (loc in {"LOC-000814", "LOC-003310", "LOC-003317", "LOC-003322", "LOC-004926", "LOC-005313", "LOC-005320", "LOC-005477", "LOC-005594"}
+        revised = (loc in {"LOC-000814", "LOC-003310", "LOC-003317", "LOC-003322", "LOC-004280", "LOC-004926",
+                           "LOC-005313", "LOC-005320", "LOC-005477", "LOC-005594", "LOC-005900", "LOC-005905", "LOC-005922"}
                    or suffix == ":custom" and loc in {"LOC-005862", "LOC-005867"}
                    or suffix == ":extra" and loc in {"LOC-004560", "LOC-004568", "LOC-004576", "LOC-004584"})
         ET.SubElement(overlay, "string", Context=SCOPE, ID=f"{SCOPE}:{loc}{suffix}",
@@ -224,6 +225,10 @@ def generate(release, audit, catalog, native_review=None):
         elif loc == "LOC-004280":
             for context, source in keys:
                 add(loc, ":" + source, texts[context, source].replace("=source=", "=actor="))
+        elif loc == "LOC-005900":
+            for variant in row["design"]["variants"]:
+                verb = {"Statement 1": "refract", "Statement 2": "reflect"}[variant["id"]]
+                add(loc, ":" + verb, variant["zh"])
         elif loc == "LOC-005556":
             for context, source in keys:
                 register(loc, ":" + source, context, source)
@@ -255,7 +260,6 @@ def generate(release, audit, catalog, native_review=None):
         "LOC-005320": ("LOC-005320", "=actorName==attemptVerb= to conk =targetName= on one of"),
         "LOC-005477": ("LOC-005477", "=actorName==tryVerb="),
         "LOC-005583": ("LOC-005583", "=actorName==deployVerb="),
-        "LOC-005905": ("LOC-005905", "=actorName==directionPrefix="),
         "LOC-005922": ("LOC-005922", "=actorName==takeVerb="),
     }
     rules = []
@@ -300,6 +304,8 @@ def generate(release, audit, catalog, native_review=None):
                 continue
             if loc == "LOC-005594":
                 mine_deployment(loc, "Mine Skill Deployment")
+            elif loc == "LOC-005905":
+                add(loc, "", "=actor==direction=蓄势，准备施放=target=。")
             elif loc in native_overrides:
                 native_loc(loc, *native_overrides[loc])
                 if loc == "LOC-005320":
