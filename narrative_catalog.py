@@ -111,7 +111,7 @@ def generate(release, audit, catalog, native_review=None):
         display = normalize(value, actor_only, dual)
         revised = (loc in {"LOC-000814", "LOC-003310", "LOC-003317", "LOC-003322", "LOC-004280", "LOC-004921", "LOC-004926",
                            "LOC-004932", "LOC-005313", "LOC-005320", "LOC-005477", "LOC-005583", "LOC-005594",
-                           "LOC-005900", "LOC-005905", "LOC-005922"}
+                           "LOC-005900", "LOC-005905", "LOC-005922", "LOC-005997", "LOC-006001", "LOC-006007", "LOC-006012"}
                    or suffix == ":custom" and loc in {"LOC-005862", "LOC-005867"}
                    or suffix == ":extra" and loc in {"LOC-004560", "LOC-004568", "LOC-004576", "LOC-004584"})
         ET.SubElement(overlay, "string", Context=SCOPE, ID=f"{SCOPE}:{loc}{suffix}",
@@ -218,6 +218,8 @@ def generate(release, audit, catalog, native_review=None):
             raw("Breather Cone Custom", "=actorName==directionPrefix==breathVerb= a cone of =breathName=!", ":custom")
         elif loc == "LOC-005938":
             native_actor("LOC-005938", "=actor.exactLegacyMessageSubject=")
+        elif loc == "LOC-005997":
+            add(loc, "", "=actor=织出了=webName=。", True)
         else:
             context, source = keys[0]
             raw(context, source)
@@ -249,6 +251,12 @@ def generate(release, audit, catalog, native_review=None):
         elif loc in {"LOC-004921", "LOC-004932"}:
             verb = "启动" if loc == "LOC-004921" else "解除"
             add(loc, "", f"=actor={verb}了=target=的引信。")
+        elif loc in {"LOC-006001", "LOC-006007", "LOC-006012"}:
+            add(loc, "", {
+                "LOC-006001": "=actor=想把=target=拉到身边，却没能拉动！",
+                "LOC-006007": "=actor=把=target=拉到了身边！",
+                "LOC-006012": "=actor=把=target=往自己身边拉！",
+            }[loc])
         elif keys:
             context, source = keys[0]
             register(loc, "", context, source)

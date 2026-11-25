@@ -414,7 +414,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 name = NativeParameterReplacers.StripRoundMarks(name);
             }
             bool projectile = site is "LOC-004280" or "LOC-005900" or "LOC-005905" or "LOC-005922";
-            if (power || projectile || site is "LOC-004921" or "LOC-004926" or "LOC-004932" or "LOC-005477" or "LOC-005583" or "LOC-005594")
+            if (power || projectile || site is "LOC-004921" or "LOC-004926" or "LOC-004932" or "LOC-005477"
+                or "LOC-005583" or "LOC-005594" or "LOC-006001" or "LOC-006007" or "LOC-006012")
             {
                 if (actorEnd >= 0)
                     subject = CombatNoticeText.Reference(message.ToString(0, actorEnd));
@@ -907,7 +908,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     detail = NarrativeDisplayPatch.Tail(extra, "a puddle of ");
                     break;
                 case "LOC-005997":
-                    detail = NarrativeDisplayPatch.Reference(extra);
+                    detail = CombatNoticeText.Reference(extra);
+                    string web = ConsoleLib.Console.Markup.Strip(detail);
+                    if (Text("Web:" + web) is string webName)
+                        detail = detail.Replace(web, webName);
                     break;
                 case "LOC-005418":
                 case "LOC-004360":
@@ -935,7 +939,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string actor = actorEnd < 0 ? "你" : NarrativeDisplayPatch.Reference(message.ToString(frame.Length, actorEnd - frame.Length));
             if (site is "LOC-001774" or "LOC-001779" or "LOC-001785")
                 actor = NativeParameterReplacers.StripRoundMarks(NarrativeDisplayPatch.OwnedReference(actor));
-            if (site == "LOC-000814" && actorEnd >= 0)
+            if ((site is "LOC-000814" or "LOC-005997") && actorEnd >= 0)
                 actor = CombatNoticeText.Reference(message.ToString(frame.Length, actorEnd - frame.Length));
             if (site == "LOC-003310" && actorEnd >= 0)
                 actor = StasisEntanglerNoticePatch.FieldName(actor);

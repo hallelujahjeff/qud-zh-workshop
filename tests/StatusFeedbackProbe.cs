@@ -924,6 +924,181 @@ internal static partial class QuestPreviewProbe
     private static string NativeParameterName(GameObject obj)
         => ColorUtility.StripFormatting(obj.GetDisplayName(Reference: true, BaseOnly: true)).Replace(StatusMark, "");
 
+    private static (GameObject Actor, GameObject Target, List<Tuple<Cell, char>> Line, int Steps, int Moves, int Falls, GameObject Web) webTongue;
+
+    private static bool TongueCanSee(GameObject __instance, GameObject Object, ref bool __result)
+    {
+        if (__instance != webTongue.Actor || Object != webTongue.Target)
+            return true;
+        __result = true;
+        return false;
+    }
+
+    private static bool TongueLine(ref List<Tuple<Cell, char>> __result)
+    {
+        __result = webTongue.Line.ToList();
+        return false;
+    }
+
+    private static bool TongueMove(GameObject __instance, string Direction, bool Forced, bool IgnoreGravity,
+        bool AllowDashing, bool DoConfirmations, GameObject Dragging, ref bool __result)
+    {
+        Check(__instance == webTongue.Target && Forced && IgnoreGravity && AllowDashing && DoConfirmations && Dragging == webTongue.Actor,
+            "The stock tongue changed who moves or its forced movement options.");
+        __result = webTongue.Moves++ < webTongue.Steps;
+        if (__result)
+            __instance.Physics._CurrentCell = __instance.CurrentCell.GetCellFromDirection(Direction);
+        return false;
+    }
+
+    private static bool TongueGravitate(GameObject __instance)
+    {
+        Check(__instance == webTongue.Target, "The stock tongue did not apply gravity to the original target.");
+        webTongue.Falls++;
+        return false;
+    }
+
+    private static bool TongueHiddenCell(ref bool __result)
+    {
+        __result = false;
+        return false;
+    }
+
+    private static bool WebTongueFactory(string Blueprint, ref GameObject __result)
+    {
+        if (Blueprint != "Web" || webTongue.Web == null)
+            return true;
+        __result = webTongue.Web;
+        return false;
+    }
+
+    private static void VerifyWebAndTongue(bool chinese, GameObject player, GameObject witness, GameObject prey)
+    {
+        var harmony = new Harmony("hallelujahjeff.qud.zh.webtongue.verify");
+        void Prefix(Type type, string name, string adapter, params Type[] parameters)
+        {
+            var method = AccessTools.Method(type, name, parameters.Length == 0 ? null : parameters);
+            Check(method != null, "Missing tongue or web fixture boundary " + name);
+            harmony.Patch(method, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), adapter)) { priority = Priority.First });
+        }
+        void Reset(GameObject actor, GameObject other = null, bool visible = true)
+        {
+            stepOutput.Clear();
+            feedback = new StatusFeedbackFixture { Actor = actor, OtherVisible = other, Visible = visible, PopupLogs = true };
+        }
+        string Text(string zh, string en) => chinese ? zh : en;
+        string PlainLog() => stepOutput.Count == 1 && stepOutput[0].Channel == "log"
+            ? ColorUtility.StripFormatting(stepOutput[0].Message) : "";
+        var zone = player.CurrentZone;
+        var origin = zone.GetCell(4, 4);
+        var far = zone.GetCell(8, 4);
+        var game = The.Game;
+        var previousLookup = (game.lastFindId, game.lastFind);
+        const int range = 6;
+        try
+        {
+            Prefix(typeof(Popup), nameof(Popup.ShowFail), nameof(ContainmentPopupFail));
+            Prefix(typeof(GameObject), nameof(GameObject.HasLOSTo), nameof(TongueCanSee), typeof(GameObject), typeof(bool),
+                typeof(bool), typeof(bool), typeof(bool), typeof(Predicate<Cell>));
+            Prefix(typeof(GameObject), nameof(GameObject.GetLineTo), nameof(TongueLine), typeof(GameObject), typeof(bool), typeof(bool));
+            Prefix(typeof(GameObject), nameof(GameObject.Move), nameof(TongueMove), typeof(string), typeof(bool), typeof(bool),
+                typeof(bool), typeof(bool), typeof(bool), typeof(bool), typeof(GameObject), typeof(GameObject), typeof(bool),
+                typeof(int?), typeof(string), typeof(int?), typeof(bool), typeof(bool), typeof(GameObject), typeof(GameObject), typeof(int));
+            Prefix(typeof(GameObject), nameof(GameObject.Gravitate), nameof(TongueGravitate));
+            Prefix(typeof(GameObject), nameof(GameObject.Create), nameof(WebTongueFactory), typeof(string));
+            Prefix(typeof(Cell), nameof(Cell.IsVisible), nameof(TongueHiddenCell));
+            Prefix(typeof(ScreenBuffer), nameof(ScreenBuffer.GetScrapBuffer1), nameof(DeployBuffer));
+            Prefix(typeof(ScreenBuffer), nameof(ScreenBuffer.RenderBase), nameof(SkipConsumedUi));
+
+            Reset(player);
+            var glotrot = new Glotrot { Object = player };
+            player.Effects.Add(glotrot);
+            var tongue = new StickyTongue { ParentObject = player };
+            int energy = player.Energy.BaseValue;
+            Check(tongue.HandleEvent(new CommandEvent { Command = "CommandStickyTongue" }) && tongue.TongueCharging == 0
+                && player.Energy.BaseValue == energy && feedback.Popups.SequenceEqual(new[] { Text("你没有舌头！", "You don't have a tongue!") }),
+                "The no-tongue popup or original activation refusal changed: " + string.Join(", ", feedback.Popups));
+            player.Effects.Remove(glotrot);
+
+            Reset(player);
+            Check(StickyTongue.HarpoonNearest(player, range) == 0
+                && feedback.Popups.SequenceEqual(new[] { Text("范围内没有生物。", "There are no creatures in range.") }),
+                "The stock out-of-range popup changed: " + string.Join(", ", feedback.Popups));
+
+            foreach (var (actor, target, scenario, visible) in new[] {
+                (player, prey, "failed", true), (player, prey, "near", true),
+                (witness, player, "near", true), (witness, prey, "partial", true), (witness, prey, "partial", false),
+            })
+            {
+                Reset(actor, target, visible);
+                actor.Physics._CurrentCell = origin;
+                target.Physics._CurrentCell = far;
+                far.Objects.Add(target);
+                target.Flags |= 2;
+                var cells = scenario == "failed" ? new[] { origin, far } : Enumerable.Range(4, 5).Select(x => zone.GetCell(x, 4)).ToArray();
+                webTongue = (actor, target, cells.Select(cell => Tuple.Create(cell, '-')).ToList(), scenario == "partial" ? 1 : 3, 0, 0, null);
+                Check(StickyTongue.HarpoonNearest(actor, range) == 1 && webTongue.Falls == 1
+                    && webTongue.Moves == (scenario == "failed" ? 0 : scenario == "partial" ? 2 : 3)
+                    && target.CurrentCell.X == (scenario == "failed" ? 8 : scenario == "partial" ? 7 : 5),
+                    "Stock tongue branch changed its target, step count, destination or gravity.");
+                string actorName = actor == player ? "你" : NativeParameterName(actor);
+                string targetName = target == player ? "你" : NativeParameterName(target);
+                string localized = scenario == "failed" ? $"{actorName}想把{targetName}拉到身边，却没能拉动！"
+                    : scenario == "near" ? $"{actorName}把{targetName}拉到了身边！" : $"{actorName}把{targetName}往自己身边拉！";
+                if (visible)
+                {
+                    string text = PlainLog();
+                    Check(chinese ? text == localized + StatusMark : text.Contains(scenario == "failed" ? "but cannot" : scenario == "near" ? " to " : " toward "),
+                        "Wrong original tongue narration: " + text);
+                }
+                else
+                    Check(stepOutput.Count == 0, "Hidden tongue movement emitted a log.");
+                far.Objects.Remove(target);
+            }
+
+            Reset(player);
+            player.Physics._CurrentCell = origin;
+            var web = new GameObject { Render = new Render { DisplayName = "{{Y|web}}", Visible = true }, GenderName = "neuter" };
+            GC.SuppressFinalize(web);
+            web.SetBlueprint(new GameObjectBlueprint { Name = "Web", Tags = new Dictionary<string, string>() });
+            web.Physics = new Physics { ParentObject = web, IsReal = true };
+            web.ID = "status-fixture-web";
+            (game.lastFindId, game.lastFind) = (web.ID, web);
+            var sticky = new Sticky { ParentObject = web };
+            web.AddPart(sticky, DoRegistration: false);
+            webTongue.Web = web;
+            player.Abilities = new ActivatedAbilities { ParentObject = player };
+            player.AddPart(player.Abilities, DoRegistration: false);
+            var spin = new SpiderWebs { ParentObject = player, SpinTimer = 2 };
+            spin.ActivatedAbilityID = player.AddActivatedAbility("Spin Webs", "CommandSpinSimpleWeb", "Physical Mutations",
+                ActiveToggle: true, Silent: true);
+            spin.ToggleMyActivatedAbility(spin.ActivatedAbilityID);
+            stepOutput.Clear();
+            var left = new LeftCellEvent { Object = player, Cell = origin };
+            bool spun = spin.HandleEvent(left);
+            Check(spun && spin.SpinTimer == 1 && web.CurrentCell == origin
+                && sticky.SaveTarget == 15 + spin.Level && PlainLog() == Text("你织出了蛛网。" + StatusMark, "You spin a web.")
+                && stepOutput[0].Message.Contains("{{Y|"),
+                $"Stock web placement or feedback changed: {spun}, {spin.SpinTimer}, {web.CurrentCell == origin}, {sticky.SaveTarget}; {string.Join(", ", stepOutput)}");
+
+            Reset(player);
+            web.Render.DisplayName = Text("{{Y|蛛网}}", "{{Y|web}}");
+            sticky.HandleEvent(new ObjectEnteredCellEvent { Object = player, Cell = origin });
+            var stuck = player.GetEffect<Stuck>();
+            Check(stuck != null && stuck.SaveTarget == sticky.SaveTarget && stuck.Duration == sticky.Duration
+                && PlainLog().Contains(Text("蛛网", "web")) && feedback.Particles.Count == 1
+                && feedback.LogsAtParticle == 1, "The original web trap lost its source, save, duration or status feedback order.");
+            origin.RemoveObject(web);
+        }
+        finally
+        {
+            (game.lastFindId, game.lastFind) = previousLookup;
+            webTongue = default;
+            harmony.UnpatchAll(harmony.Id);
+        }
+        System.Console.WriteLine("Web and tongue: stock activation refusal, pull outcomes, hidden source, colored web placement and trap feedback.");
+    }
+
     private sealed class ContainmentMovementVeto : IPart
     {
         public override bool WantEvent(int id, int cascade)
@@ -2353,6 +2528,7 @@ internal static partial class QuestPreviewProbe
             }
             VerifyLatchActions(chinese, Start(), Person(false, mobile: true, feet: true));
             VerifyDeploymentNotices(chinese, Start(), Person(false, mobile: true, feet: true));
+            VerifyWebAndTongue(chinese, Start(), Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
             VerifyStasisNotices(chinese, Start(), Person(false, mobile: true, feet: true), Person(false, mobile: false, feet: false));
             VerifyMeleeAbilityNotices(chinese, Start(), Person(false, mobile: true, feet: true));
 

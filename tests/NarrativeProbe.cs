@@ -608,7 +608,7 @@ internal static partial class QuestPreviewProbe
             string verb = rule.Loc switch
             {
                 "LOC-000916" => "solidify", "LOC-000921" => "die", "LOC-002499" => "disable",
-                "LOC-002625" => "disappear", "LOC-003002" => "hatch", "LOC-003500" => "deploy", _ => "act",
+                "LOC-002625" => "disappear", "LOC-003002" => "hatch", "LOC-003500" => "deploy", "LOC-005997" => "spin", _ => "act",
             };
             string extra = rule.Loc switch
             {
@@ -678,6 +678,15 @@ internal static partial class QuestPreviewProbe
         var stuck = Render(Args(player, "are", "stuck in a {{w|蛛网}}", null, false, "LOC-002380"));
         if (chinese)
             Check(stuck.Text == "你动不了了（困在{{w|蛛网}}里）！", "Wrong named restraint: " + stuck.Text);
+        foreach (var (name, expected) in new[] { ("phase web", "相位蛛网"), ("模组蛛网", "模组蛛网") })
+        {
+            string extra = "a {{y|" + name + "}}";
+            var original = Render(Args(witness, "spin", extra, null, true, null));
+            var web = Render(Args(witness, "spin", extra, null, true, "LOC-005997"));
+            Check(web.Text == (chinese ? "{{G|旅人}}织出了{{y|" + expected + "}}。" + StatusMark : original.Text)
+                && web.Source == original.Source && web.Color == original.Color && web.Popup == original.Popup,
+                "Named web lost its color, source, name, or fallback: " + web.Text);
+        }
         narrativeDirection = "to the east";
         var vanish = Render(Args(witness, "disappear", null, null, true, "LOC-002625", direction: true));
         if (chinese)

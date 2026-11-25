@@ -95,3 +95,6 @@
 0600BD26,XRL.World.Parts.Tinkering_Mine.DisarmingResultExceptionalSuccess,0.96.0,Harmony 直接挂钩,以相同随机种子核对工匠元件奖励数量和颜色。成功提示仍先于奖励提示
 0600BD27,XRL.World.Parts.Tinkering_Mine.DisarmingResultPartialSuccess,0.96.0,Harmony 直接挂钩,实跑进展提示并核对手动、自动两种渠道及引信仍然启动
 0600C66D,XRL.World.Parts.Skill.Tinkering_DeployTurret.FireEvent,0.96.0,Harmony 直接挂钩,实跑无可部署武器、取消物品及方位选择、不可用地块和成功部署。保留武器参数和行动耗能
+0600CC19,XRL.World.Parts.Mutation.SpiderWebs.HandleEvent,0.97.0,共用显示出口,实跑织网计时、测试蛛网放置、原豁免值及捕获反馈。相位和自定义蛛网名称通过渲染探针
+0600CC32,XRL.World.Parts.Mutation.StickyTongue.HandleEvent,0.97.0,证实现有挂钩,实跑无舌状态触发拒绝弹窗并核对能量与蓄势计数
+0600CC3A,XRL.World.Parts.Mutation.StickyTongue.HarpoonNearest,0.97.0,共用显示出口,用可控视线与移动实跑拉拽失败、相邻、部分拉近、原重力调用、隐藏和空目标

@@ -334,10 +334,9 @@ def deployment_sources(inputs, blueprints):
     return reviewed
 
 
-def reviewed_food_flavors(blueprints, merged):
-    root = merged_xml(merged, "Objects.xml", "objects")
+def reviewed_food_flavors(blueprints, objects):
     flavors = {}
-    for node in root.findall("object"):
+    for node in objects.findall("object"):
         blueprint = node.get("Name")
         food = node.find('part[@Name="Food"]')
         if food is None or not food.get("Message") or blueprint not in blueprints:
@@ -471,7 +470,8 @@ def add(catalog, merged, stock_data):
         place = CLEAN.sub("", value(inputs[f"direction.description ({code})", raw]))
         entries[PROCESSING, f"Butcher.Direction.{code}"] = "在" + place
     blueprints = stock_blueprints(stock_data)
-    for key, text in (deployment_sources(inputs, blueprints) | reviewed_food_flavors(blueprints, merged)).items():
+    objects = merged_xml(merged, "Objects.xml", "objects")
+    for key, text in (deployment_sources(inputs, blueprints) | reviewed_food_flavors(blueprints, objects)).items():
         entries[key] = text
         fragments.add(key[0])
     for blueprint, raw in (("ProjectileCrungleGaze", "crungling gaze"), ("ProjectileStoneGaze", "baleful gaze"),
@@ -479,6 +479,11 @@ def add(catalog, merged, stock_data):
         context = "QudL10n.ItemEquipment.GeneratedName.Blueprint." + blueprint
         entries[context, raw] = CLEAN.sub("", value(inputs[context, raw]))
         fragments.add(context)
+    narrative = "HallelujahJeff.QudZh.Narrative"
+    for blueprint, raw in (("Web", "web"), ("PhaseWeb", "phase web")):
+        render = objects.find(f"object[@Name='{blueprint}']/part[@Name='Render']")
+        ET.SubElement(root, "string", Context=narrative, ID=narrative + ":Web:" + raw,
+                      Value=CLEAN.sub("", render.attrib["DisplayName"]))
     for key in NAMING_KEYS:
         entries[ITEM_NAMING, key] = value(inputs[ITEM_NAMING, key])
     for question in ("RenameTitle", "EnterName", "ChooseNameColor", "NameOnlyItem"):
