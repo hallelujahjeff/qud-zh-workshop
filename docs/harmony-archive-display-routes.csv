@@ -241,3 +241,9 @@
 06009D0A,XRL.World.Parts.SlowDangerousMovement.HandleEvent(GetShortDescriptionEvent),0.156.0,Harmony 查看描述挂钩,实跑三个吞噬分支和无准备或停用状态，核对楼层方向及原有描述顺序
 06009D0D,XRL.World.Parts.SlowDangerousMovement.TryToMoveTo,0.156.0,Harmony 移动准备日志挂钩,实跑玩家和两种 NPC 原文及不可见分支，核对方向替换、行动能量和准备状态
 06009D0F,XRL.World.Parts.SlowDangerousMovement.CauseFleeing(GameObject),0.156.0,Harmony 自动探索显示挂钩,实跑路线内和附近的原版中断，核对原原因、标示、颜色和状态清理
+06009317,XRL.World.Parts.Armor.HandleEvent(GetShortDescriptionEvent),0.157.0,Harmony 规则文字挂钩,双语实跑七种护甲和闪避分摊说明以及禁用说明分支
+0600931A,XRL.World.Parts.Armor.DescribeBonus,0.157.0,Harmony 属性标签挂钩,保留原属性检查和值的输出，双语核对十四个标签及正负颜色和百分数
+0600BC39,XRL.World.Parts.Shield.HandleEvent(GetShortDescriptionEvent),0.157.0,既有原版中文查表,实跑盾牌格挡说明和现有规则色
+0600BD63,XRL.World.Parts.SmartItem.HandleEvent(GetDisplayNameEvent),0.157.0,Harmony 名称前缀挂钩,实跑带色专名并保留原排序名称
+0600BD64,XRL.World.Parts.SmartItem.HandleEvent(GetShortDescriptionEvent),0.157.0,Harmony 态度描述挂钩,沿用原版态度判定并实跑五级态度及喜恶顺序
+0600BD69,XRL.World.Parts.SmartItem.AppendLikesAndDislikes,0.157.0,Harmony 喜恶列表挂钩,实跑派系和液体名称及暴力偏好，核对双侧、单侧、空列表和原版英文

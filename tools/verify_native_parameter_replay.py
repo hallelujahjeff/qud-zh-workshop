@@ -63,7 +63,7 @@ from enclosure_catalog import ENCLOSURE_SCOPES
 from damage_death_catalog import RUNTIME as DAMAGE_DEATH
 from special_death_catalog import (COLLISION, DAMAGE_FRAMES, EXPLOSION_DEATH, GAS_NOUNS, QUILL_DAMAGE, QUILL_FRAGMENT_CONTEXT, REALITY_INTERDICT_KEYS,
                                   ROCKS, WAVEFORM, SCOPE as SPECIAL_DEATH)
-from native_template_catalog import (DESCRIPTION_SCOPE, INSPECT_EFFECT, INSPECT_GENDER, INSPECT_LISTS,
+from native_template_catalog import (DESCRIPTION_SCOPE, INSPECT_EFFECT, INSPECT_GENDER, INSPECT_LISTS, SENTIENT_FEELING, SENTIENT_PREFERENCES,
                                      IMPLANT_DYNAMIC, IMPLANT_RULES, IMPLANT_SOCIAL, IMPLANT_SOFTWARE, ITEM_DECORATIONS)
 from liquid_notice_catalog import LIQUID_PRESENTATION, PRESERVE_ITEM, SEVERED_LIMB, CONTAINER_PROMPTS
 
@@ -321,6 +321,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(MUTATION_WORKFLOW_SCOPES)
     runtime_only.update(ENCLOSURE_SCOPES)
     runtime_only.update(MOVEMENT_SCOPES)
+    runtime_only.update({SENTIENT_FEELING, SENTIENT_PREFERENCES})
     runtime_only.update({*PLAYER_TURN_SCOPES, TURN_MOVEMENT, TURN_SEED, *CLASSIC_INTERFACE_SCOPES})
     runtime_only.update(CLASSIC_JOURNAL_DISPLAYS)
     runtime_only.add(PLACE_NAME_RECORDS)

@@ -245,6 +245,36 @@ def add_inspection_entries(root, inputs):
             ET.SubElement(root, "string", Context=context, ID=key, Value=text, QudL10nScoped="true")
 
 
+ARMOR_RULES = "QudL10n.ItemEquipment.Armor"
+ARMOR_BONUS_LABEL = "QudL10n Armor Bonus Label "
+SENTIENT_PREFERENCES = "QudL10n.ItemEquipment.Sentient"
+SENTIENT_FEELING = "QudL10n.LOC-008130"
+FEELINGS = ("hates you", "dislikes you", "feels neutral towards you", "loves you", "likes you")
+
+
+def add_equipment_inspection(root, inputs):
+    resources = {}
+    for (scope, key), node in inputs.items():
+        if scope in (ARMOR_RULES, SENTIENT_PREFERENCES) or scope.startswith(ARMOR_BONUS_LABEL):
+            resources[scope, key] = CLEAN.sub("", value(node))
+    for feeling in FEELINGS:
+        key = "\n{{R|=name==is= sentient and =pronoun= " + feeling + ".}}"
+        resources[SENTIENT_FEELING, feeling] = CLEAN.sub("", value(inputs[SENTIENT_FEELING, key]))
+    counts = (
+        sum(scope == ARMOR_RULES for scope, _ in resources),
+        sum(scope.startswith(ARMOR_BONUS_LABEL) for scope, _ in resources),
+        sum(scope == SENTIENT_PREFERENCES for scope, _ in resources),
+    )
+    if counts != (7, 14, 7):
+        raise ValueError(f"Incomplete equipment inspection resources: {counts}")
+    # The glossary supersedes the armor-specific legacy translation of MA.
+    resources[ARMOR_BONUS_LABEL + "MA", "MA"] = "精神护甲"
+    for (scope, key), text in sorted(resources.items()):
+        nested = scope == SENTIENT_PREFERENCES and key in {"Drink", "Violence", "NamedItem"}
+        ET.SubElement(root, "string", Context=scope, ID=key, QudL10nScoped="true",
+                      Value=text if nested else text + "〔第2轮〕")
+
+
 def add_reviewed_descriptions(catalog, merged):
     root = ET.fromstring(catalog)
     inputs = source_index(merged)
@@ -256,6 +286,7 @@ def add_reviewed_descriptions(catalog, merged):
         text = DESCRIPTION_PRONOUN.sub(r"\1:reviewZhDescription", text)
         ET.SubElement(root, "string", Context=DESCRIPTION_SCOPE, ID=key, Value=text + "〔第2轮〕", QudL10nScoped="true")
     add_inspection_entries(root, inputs)
+    add_equipment_inspection(root, inputs)
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 

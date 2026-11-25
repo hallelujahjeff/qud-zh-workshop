@@ -9,6 +9,7 @@ using XRL;
 using XRL.Blueprints;
 using XRL.Collections;
 using XRL.Core;
+using XRL.Liquids;
 using XRL.Rules;
 using XRL.World;
 using XRL.World.Anatomy;
@@ -113,6 +114,7 @@ internal static partial class QuestPreviewProbe
                 Check(owner == "{{G|巡守}}的{{Y|石筹}}", "An owned message subject lost its owner or colored item name: " + owner);
             }
             VerifyInspectionEntries(chinese, catalog, stock, Actor);
+            VerifyEquipmentInspection(chinese, Actor("fixture gear", "neuter"));
             System.Console.WriteLine($"Reviewed descriptions: {rows.Count} original craft previews and inspections, five pronoun sets and ownership forms.");
         }
         finally
@@ -158,6 +160,123 @@ internal static partial class QuestPreviewProbe
             e.Amount += Amount;
             return true;
         }
+    }
+
+    private static void VerifyEquipmentInspection(bool chinese, GameObject gear)
+    {
+        string Describe(IPart part)
+        {
+            var e = new GetShortDescriptionEvent { Object = gear };
+            e.Postfix.Append("prior");
+            part.HandleEvent(e);
+            return e.Postfix.ToString();
+        }
+        string Rule(string zh, string en) => "\n{{rules|" + (chinese ? zh + StatusMark : en) + "}}";
+        var armor = new Armor { ParentObject = gear };
+        foreach (var (avAverage, dvAverage, av, dv, zh, en) in new[] {
+            (true, true, 1, 2, "护甲值和闪避值加成", "AV and DV bonuses are"),
+            (true, true, -1, -2, "护甲值和闪避值减益", "AV and DV penalties are"),
+            (true, true, 1, -2, "对护甲值和闪避值的修正", "AV and DV modifiers are"),
+            (true, false, 1, 0, "护甲值加成", "AV bonus is"), (true, false, -1, 0, "护甲值减益", "AV penalty is"),
+            (false, true, 0, 1, "闪避值加成", "DV bonus is"), (false, true, 0, -1, "闪避值减益", "DV penalty is"),
+        })
+        {
+            (armor.AVAveraged, armor.DVAveraged, armor._AV, armor._DV) = (avAverage, dvAverage, av, dv);
+            string item = zh.StartsWith("对", StringComparison.Ordinal) ? "这件物品" : "这件物品的";
+            string expected = "prior" + Rule(item + zh + "正在同类部位之间平均分摊。",
+                "This item's " + en + " being averaged across all body parts of the same type.");
+            Check(Describe(armor) == expected, "Armor lost an averaging rule or its color: " + Describe(armor));
+        }
+        armor.Describe = false;
+        Check(Describe(armor) == "prior", "Disabled armor acquired a description.");
+        armor.Describe = true;
+        armor.AVAveraged = armor.DVAveraged = false;
+        armor.Heat = 4;
+        armor.Cold = -3;
+        armor.Elec = 4;
+        armor.Acid = -3;
+        armor.MA = 4;
+        armor.Strength = armor.Agility = armor.Toughness = armor.Intelligence = armor.Willpower = armor.Ego = 1;
+        armor.SpeedBonus = 2;
+        armor.CarryBonus = -17;
+        armor.ToHit = 1;
+        string armorText = "prior" + string.Concat(new[] {
+            ("R", "+4", "高温抗性", "Heat Resistance"), ("c", "-3", "寒冷抗性", "Cold Resistance"),
+            ("W", "+4", "电击抗性", "Electrical Resistance"), ("g", "-3", "酸蚀抗性", "Acid Resistance"),
+            ("C", "+4", "精神护甲", "MA"), ("C", "+1", "力量", "Strength"), ("C", "+1", "敏捷", "Agility"),
+            ("C", "+1", "体质", "Toughness"), ("C", "+1", "智力", "Intelligence"),
+            ("C", "+1", "意志", "Willpower"), ("C", "+1", "自我", "Ego"), ("C", "+2", "行动速度", "Quickness"),
+            ("R", "-17%", "负重上限", "carry capacity"), ("C", "+1", "近战命中", "to hit in melee"),
+        }.Select(entry => "\n{{" + entry.Item1 + "|" + entry.Item2 + " "
+            + (chinese ? entry.Item3 + StatusMark : entry.Item4) + "}}"));
+        Check(Describe(armor) == armorText, "Armor bonuses lost a signed value, percentage, label, color or order: " + Describe(armor));
+        var shield = new XRL.World.Parts.Shield { ParentObject = gear };
+        Check(Describe(shield) == "prior\n{{rules|" + (chinese ? "盾牌只在你成功格挡攻击时提供护甲值。"
+                : "Shields only grant their AV when you successfully block an attack.") + "}}",
+            "The shield rule is not supplied by the original localized lookup: " + Describe(shield));
+
+        var gearName = chinese ? "{{C|奇塔}}" : "{{C|Gita}}";
+        var smart = new SmartItem { ParentObject = gear, Name = gearName };
+        var factionTable = AccessTools.Field(typeof(Factions), "FactionTable");
+        object originalFactions = factionTable.GetValue(null);
+        var registry = AccessTools.Field(typeof(LiquidVolume), "_Liquids");
+        object originalLiquids = registry.GetValue(null);
+        const string factionId = "FixtureGuild";
+        var faction = new Faction(factionId) { DisplayName = chinese ? "{{G|铸炉工会}}" : "{{G|foundry guild}}", FormatWithArticle = true };
+        string liquid = chinese ? "{{B|淡水}}" : "{{B|water}}";
+        var water = new BaseLiquid { ID = "water", Blueprint = Blank<LiquidBlueprint>() };
+        water.Blueprint.DisplayName = liquid;
+        try
+        {
+            factionTable.SetValue(null, new Dictionary<string, Faction> { [factionId] = faction });
+            registry.SetValue(null, new StringMap<BaseLiquid> { ["water"] = water });
+            smart.Likes.AddRange(new[] { "faction:" + factionId, "drink:water", "violence:null" });
+            smart.Dislikes.AddRange(new[] { "drink:custom-liquid", "authored preference" });
+            string names = faction.GetFormattedName();
+            string both = chinese ? "\n{{R|" + gearName + "喜欢" + names + "、使用者饮用" + liquid
+                    + "、暴力行为，厌恶使用者饮用custom-liquid、authored preference。}}" + StatusMark
+                : "\n&R" + gearName + " likes " + names + ", when its wielder drinks water and violence; and hates "
+                    + "when its wielder drinks custom-liquid and authored preference.";
+            foreach (var (score, feeling, translated) in new[] {
+                (-200, "hates you", "憎恨你"), (-100, "dislikes you", "不喜欢你"),
+                (0, "feels neutral towards you", "对你态度中立"), (100, "likes you", "喜欢你"), (200, "loves you", "爱戴你"),
+            })
+            {
+                smart.FeelingTowardsPlayer = score;
+                string first = chinese ? "\n{{R|" + gearName + "具有自我意识，" + translated + "。}}" + StatusMark
+                    : "\n{{R|" + gearName + gear.Is + " sentient and " + gear.it + " " + feeling + ".}}";
+                Check(Describe(smart) == "prior" + first + both,
+                    "Sentient gear changed the original attitude, names, colors or order: " + Describe(smart));
+            }
+            foreach (var (like, dislike) in new[] { (true, false), (false, true), (false, false) })
+            {
+                smart.Likes.Clear();
+                smart.Dislikes.Clear();
+                if (like) smart.Likes.Add("violence:null");
+                if (dislike) smart.Dislikes.Add("violence:null");
+                using var builder = TextBuilder.Get();
+                string shown = smart.AppendLikesAndDislikes(builder);
+                string text = like ? "喜欢暴力行为。" : dislike ? "厌恶暴力行为。" : "暂无明确的喜恶。";
+                string en = "\n&R" + gearName + " likes " + (like ? "violence" : "")
+                    + "; and hates " + (dislike ? "violence" : "") + ".";
+                Check(shown == (chinese ? "\n{{R|" + gearName + text + "}}" + StatusMark : en) && builder.ToString() == shown,
+                    "Sentient gear lost an optional list or append result: " + shown);
+            }
+            foreach (bool sort in new[] { false, true })
+            {
+                var e = new GetDisplayNameEvent { Object = gear, AsIfKnown = true, ForSort = sort };
+                e.DB.AddBase("fixture");
+                smart.HandleEvent(e);
+                Check(e.DB.ToString().Contains("{{R|" + gearName + "}}" + (chinese && !sort ? "·" : " the")),
+                    "Sentient gear changed the name color or the stock sort adjective: " + e.DB);
+            }
+        }
+        finally
+        {
+            factionTable.SetValue(null, originalFactions);
+            registry.SetValue(null, originalLiquids);
+        }
+        System.Console.WriteLine("Equipment inspection: seven armor rules, fourteen signed bonus lines, shield rule, five sentient attitudes, optional preferences and sort names.");
     }
 
     private static void VerifyInspectionEntries(bool chinese, string catalog, string stock, Func<string, string, GameObject> Actor)

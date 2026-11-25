@@ -14,6 +14,141 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Text;
     using XRL.World.Text.Attributes;
 
+    [HarmonyPatch(typeof(Armor), nameof(Armor.HandleEvent), new[] { typeof(GetShortDescriptionEvent) })]
+    internal static class ArmorRuleDisplayPatch
+    {
+        private const string Scope = "QudL10n.ItemEquipment.Armor";
+        private static string Rule(string raw) => ClassicInterfaceText.Find(Scope, raw) ?? raw;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            foreach (var op in instructions)
+            {
+                yield return op;
+                if (op.opcode == OpCodes.Ldstr && op.operand is string text
+                    && text.EndsWith(" being averaged across all body parts of the same type.", StringComparison.Ordinal))
+                    yield return CodeInstruction.Call(typeof(ArmorRuleDisplayPatch), nameof(Rule));
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(Armor), "DescribeBonus")]
+    internal static class ArmorBonusDisplayPatch
+    {
+        private const string Scope = "QudL10n Armor Bonus Label ";
+        private static string Label(string raw) => ClassicInterfaceText.Find(Scope + raw, raw) ?? raw;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var append = AccessTools.Method(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(string) });
+            int index = Enumerable.Range(1, code.Count - 1)
+                .FirstOrDefault(i => code[i - 1].IsLdarg(3) && code[i].Calls(append));
+            if (index > 0)
+                code.Insert(index, CodeInstruction.Call(typeof(ArmorBonusDisplayPatch), nameof(Label)).MoveLabelsFrom(code[index]));
+            return code;
+        }
+    }
+
+    internal static class SentientItemText
+    {
+        internal const string Scope = "QudL10n.ItemEquipment.Sentient";
+        internal const string Feeling = "QudL10n.LOC-008130";
+
+        internal static string Frame(string key, params (string Name, string Value)[] args)
+            => CharacterSheetText.Frame(Scope, key, args);
+
+        internal static string Attitude(SmartItem item, string attitude)
+        {
+            string[] parts = attitude.Split(':');
+            if (parts[0] == "drink" && parts.Length > 1)
+                return Frame("Drink", ("liquid", LiquidVolume.GetLiquid(parts[1])?.GetName() ?? parts[1]))
+                    ?? item.FormatAttitude(attitude);
+            if (parts[0] == "violence")
+                return ClassicInterfaceText.Find(Scope, "Violence") ?? item.FormatAttitude(attitude);
+            return NativeParameterReplacers.StripRoundMarks(item.FormatAttitude(attitude));
+        }
+    }
+
+    [HarmonyPatch(typeof(SmartItem), nameof(SmartItem.HandleEvent), new[] { typeof(GetShortDescriptionEvent) })]
+    internal static class SentientItemDescriptionPatch
+    {
+        private static bool AppendFeeling(SmartItem item, GetShortDescriptionEvent e)
+        {
+            if (!QuestText.IsChinese)
+                return false;
+            string text = CharacterSheetText.Frame(SentientItemText.Feeling, item.GetFeelingDescription(),
+                ("name", item.Name ?? ""));
+            if (text == null)
+                return false;
+            e.Postfix.Append(text);
+            return true;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
+        {
+            var code = instructions.ToList();
+            var append = AccessTools.Method(typeof(SmartItem), nameof(SmartItem.AppendLikesAndDislikes));
+            int preferences = code.FindIndex(op => op.Calls(append)) - 3;
+            if (preferences <= 0 || !code[preferences].IsLdarg(0) || !code[preferences + 1].IsLdarg(1)
+                || !code[0].IsLdarg(1))
+                return code;
+
+            Label next = generator.DefineLabel();
+            code[preferences].labels.Add(next);
+            code.InsertRange(0, new[] { new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(code[0]),
+                new CodeInstruction(OpCodes.Ldarg_1), CodeInstruction.Call(typeof(SentientItemDescriptionPatch), nameof(AppendFeeling)),
+                new CodeInstruction(OpCodes.Brtrue, next) });
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(SmartItem), nameof(SmartItem.AppendLikesAndDislikes))]
+    internal static class SentientItemPreferencesPatch
+    {
+        private static bool Prefix(SmartItem __instance, TextBuilder SB, ref string __result)
+        {
+            if (!QuestText.IsChinese)
+                return true;
+            var item = __instance;
+            string key = item.Likes.Count == 0 ? (item.Dislikes.Count == 0 ? "None" : "Dislikes")
+                : item.Dislikes.Count == 0 ? "Likes" : "Preferences";
+            if (ClassicInterfaceText.Find(SentientItemText.Scope, key) == null)
+                return true;
+            string text = SentientItemText.Frame(key, ("name", item.Name ?? ""),
+                ("likes", string.Join("、", item.Likes.Select(entry => SentientItemText.Attitude(item, entry)))),
+                ("dislikes", string.Join("、", item.Dislikes.Select(entry => SentientItemText.Attitude(item, entry)))));
+            __result = SB.Append(text).ToString();
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(SmartItem), nameof(SmartItem.HandleEvent), new[] { typeof(GetDisplayNameEvent) })]
+    internal static class SentientItemAdjectivePatch
+    {
+        private static void AddAdjective(GetDisplayNameEvent e, string raw, int order, SmartItem item)
+        {
+            string text = QuestText.IsChinese && !e.ForSort
+                ? SentientItemText.Frame("NamedItem", ("name", item.Name ?? "")) : null;
+            e.AddAdjective(text ?? raw, order);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var append = AccessTools.Method(typeof(GetDisplayNameEvent), nameof(GetDisplayNameEvent.AddAdjective));
+            foreach (var op in instructions)
+            {
+                if (op.Calls(append))
+                {
+                    yield return new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(op);
+                    op.opcode = OpCodes.Call;
+                    op.operand = AccessTools.Method(typeof(SentientItemAdjectivePatch), nameof(AddAdjective));
+                }
+                yield return op;
+            }
+        }
+    }
+
     [HarmonyPatch(typeof(Description), nameof(Description.GetShortDescription))]
     internal static class DescriptionDisplayPatch
     {
