@@ -473,3 +473,10 @@
 060062F6,XRL.World.GameObject.HandleRename,0.176.0,菜单、提示与日记模板,实跑拒绝、取消、自己或同伴改名、文化选项、称谓授予和后世故事参数
 0600660A,XRL.World.EquipmentLoadoutSystem.PickLoadout,0.176.0,原生菜单查表和名称预览,实跑缺少装备与部位的预览。保留装备 ID、名称缓存、方案名及热键
 0600660B,XRL.World.EquipmentLoadoutSystem.ManageLoadouts,0.176.0,原生管理菜单查表,实跑两级标题及装备编辑删除三项。保留顺序和热键
+0600948A,XRL.World.Parts.AnimatorSpray.HandleEvent,0.177.0,共用喷剂查表和参数模板,实跑故障、首次鉴定、方向取消、空目标、有大脑的目标和赋生成功
+06009493,XRL.World.Parts.DesalinationPellet.HandleEvent,0.177.0,干燥目标提示与既有投放模板,原库存入口实跑干燥目标及投放入液体容器
+06009496,XRL.World.Parts.DesalinationPellet.PurifyLiquid,0.177.0,核验既有淡化结果模板,实跑三种结果、原构造器和蓝图模板。核对成分、容量及淡化丸消耗
+0600949B,XRL.World.Parts.FixitSpray.HandleEvent,0.177.0,共用喷剂查表和参数模板,实跑故障、禁止修复、穿过、混入和喷涂修复
+0600949F,XRL.World.Parts.MagnetizedApplicator.HandleEvent,0.177.0,磁化提示模板,实跑损坏、有无目标、修改失败和成功。核对提示顺序及消耗
+060094A4,XRL.World.Parts.Polygel.HandleEvent,0.177.0,复制提示模板,实跑故障、禁止复制、鉴定、复制和原物品消耗
+060094A7,XRL.World.Parts.Spraybottle.HandleEvent,0.177.0,喷雾瓶提示模板,实跑故障、空瓶和喷涂。核对液体名称、一特拉姆和持续时间

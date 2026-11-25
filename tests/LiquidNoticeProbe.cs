@@ -403,7 +403,7 @@ internal static partial class QuestPreviewProbe
             VerifyLavaSludgeCooling(chinese, Fixture(chinese ? "{{R|熔岩软泥怪}}〔本轮〕" : "{{R|lava sludge}}"));
             VerifySoupNotices(chinese, core, zone, container, target, soup, blood, Volume(soup, 600, -1), lookup);
             VerifySludgeReaction(chinese, target, water, Volume(water, 600, -1));
-            VerifyPelletNotices(chinese, Fixture(chinese ? "淡化丸" : "pellet"), container,
+            VerifyPelletNotices(chinese, actor, Fixture(chinese ? "淡化丸" : "pellet"), container,
                 Volume(liquids["salt"], 12), Volume(liquids["salt"], 2), Volume(tea, 12), drop);
             var glitchRaw = "=subject.T= =verb:glitch= into =object.an=.";
             string transformed = (string)glitch.Invoke(null, new object[] { "stock frame", glitchRaw, container, target });
@@ -1701,12 +1701,33 @@ internal static partial class QuestPreviewProbe
         }
     }
 
-    private static void VerifyPelletNotices(bool chinese, GameObject pellet, GameObject vessel, LiquidVolume retained,
+    private static GameObject liquidPelletTarget;
+    private static string liquidPelletPlacement;
+
+    private static bool FixturePelletPicker(IList<GameObject> Items, ref GameObject __result)
+    {
+        Check(Items.Contains(liquidPelletTarget), "Desalination changed its original inventory choices.");
+        __result = liquidPelletTarget;
+        return false;
+    }
+
+    private static bool CapturePelletPlacement(string Msg, bool FromDialog)
+    {
+        Check(FromDialog, "Desalination changed its original dialog message flag.");
+        liquidPelletPlacement = Msg;
+        return false;
+    }
+
+    private static void VerifyPelletNotices(bool chinese, GameObject actor, GameObject pellet, GameObject vessel, LiquidVolume retained,
         LiquidVolume removed, LiquidVolume converted, MethodInfo drop)
     {
         liquidPellet = pellet;
         liquidPelletsUsed = 0;
         var part = new DesalinationPellet { ParentObject = pellet, RemoveLiquidAmount = "4" };
+        string originalConvert = part.ConvertMessage;
+        var originalVolume = new LiquidVolume { Primary = converted.Primary, Volume = converted.Volume, MaxVolume = converted.MaxVolume };
+        foreach (var constituent in converted.ComponentLiquids)
+            originalVolume.ComponentLiquids[constituent.Key] = constituent.Value;
         if (chinese)
         {
             part.DestroyMessage = "=subject.T= =verb:嘶嘶作响= 了数秒，随后 =verb:蒸发=。";
@@ -1732,6 +1753,41 @@ internal static partial class QuestPreviewProbe
         string combined = (string)drop.Invoke(null, new object[] { parts });
         Check(chinese ? combined == "你把{{C|淡化丸}}投入{{W|水囊}}。\n\n" + reaction : combined == string.Concat(parts),
             "The placement frame changed the result, color or marker count: " + combined);
-        liquidPellet = null;
+
+        var priorInventory = actor.Inventory;
+        actor.Inventory = new Inventory { ParentObject = actor, Objects = { pellet, vessel } };
+        liquidPelletTarget = vessel;
+        liquidPelletPlacement = null;
+        vessel.LiquidVolume = originalVolume;
+        part.ConvertMessage = originalConvert;
+        var fixture = new Harmony("hallelujahjeff.qud.zh.pellet.apply.fixture");
+        void Prefix(MethodBase method, string name)
+            => fixture.Patch(method, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), name)) { priority = Priority.First });
+        try
+        {
+            Prefix(typeof(PickItem).GetMethods().Single(method => method.Name == nameof(PickItem.ShowPicker)
+                && method.GetParameters()[1].ParameterType == typeof(string)), nameof(FixturePelletPicker));
+            Prefix(AccessTools.Method(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.EmitMessage), new[] {
+                typeof(GameObject), typeof(string), typeof(char), typeof(bool), typeof(bool), typeof(bool), typeof(GameObject),
+                typeof(GameObject), typeof(string),
+            }), nameof(CapturePelletPlacement));
+            Check(part.HandleEvent(new InventoryActionEvent { Actor = actor, Item = pellet, Command = "Apply" })
+                && originalVolume.Volume == 12 && originalVolume.ContainsLiquid("water") && !originalVolume.ContainsLiquid("tea")
+                && liquidPelletsUsed == 4, "Applying a default desalination pellet changed the original conversion.");
+            Check(liquidPelletPlacement != null && (chinese ? liquidPelletPlacement.StartsWith("你把", StringComparison.Ordinal)
+                    && liquidPelletPlacement.EndsWith(reaction, StringComparison.Ordinal)
+                    && liquidPelletPlacement.Split(StatusMark, StringSplitOptions.None).Length == 2
+                : liquidPelletPlacement.StartsWith("You drop ", StringComparison.Ordinal) && liquidPelletPlacement.Contains("strangely")),
+                "The original applied pellet changed its placement or default conversion text: " + liquidPelletPlacement);
+            Console.WriteLine("Desalination: configured and constructor templates, actual inventory application, all three results and original liquid quantities passed.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            actor.Inventory = priorInventory;
+            liquidPelletTarget = null;
+            liquidPelletPlacement = null;
+            liquidPellet = null;
+        }
     }
 }

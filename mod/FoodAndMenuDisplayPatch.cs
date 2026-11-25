@@ -686,6 +686,127 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch]
+    internal static class ApplicatorNoticePatch
+    {
+        private const string Devices = "QudL10n.ItemEquipment.DeviceFeedback";
+        private const string Applicator = "QudL10n.ItemEquipment.Device.Applicator";
+        private const string Log = "QudL10n.RightPanelLog.LOC-";
+        private const string Nozzle = "The sprayer head won't move.";
+        private const int UsedItem = -1;
+        private const int ApplyingPart = -2;
+        private const int RenderedName = -3;
+
+        private static readonly Dictionary<Type, (int Offset, string Scope, string Source)[]> Fixed = new()
+        {
+            [typeof(AnimatorSpray)] = new[] {
+                (0x4f, Devices, Nozzle), (0x18b, Devices, "There's nothing viable to animate here."),
+                (0x19f, Devices, "Choose a piece of furniture or other viable object to animate."),
+                (0x1fa, Devices, "You can't animate an object that already has a brain."),
+            },
+            [typeof(FixitSpray)] = new[] { (0x48, Devices, Nozzle), (0xf2, Devices, "You can't repair that.") },
+            [typeof(MagnetizedApplicator)] = new[] {
+                (0x15c, Applicator, "You have no items that can be magnetized."), (0x215, Applicator, "Nothing happens."),
+            },
+            [typeof(Polygel)] = new[] {
+                (0x48, Devices, Nozzle), (0xbd, Applicator, "A loud buzz is emitted. The unauthorized glyph flashes on the side of the applicator."),
+            },
+            [typeof(Spraybottle)] = new[] { (0x48, Devices, Nozzle) },
+            [typeof(DesalinationPellet)] = new[] { (0x6b, Devices, "It doesn't seem to do anything.") },
+        };
+
+        private static readonly Dictionary<Type, (int Offset, int Arity, int Object, string Scope, string Key)[]> Frames = new()
+        {
+            [typeof(AnimatorSpray)] = new[] {
+                (0xc4, 4, UsedItem, Log + "002713", "Recognized"),
+                (0x265, 3, 6, Log + "002721", "You imbue =objectName1= with life."),
+            },
+            [typeof(FixitSpray)] = new[] {
+                (0x15a, 3, 1, Log + "002731", "Some sticky goop passes through =objectName1=."),
+                (0x1b8, 3, 1, Log + "002732", "Some sticky goop mixes in with =objectName1=."),
+                (0x278, 2, 1, Log + "002734", "Covered"),
+            },
+            [typeof(MagnetizedApplicator)] = new[] {
+                (0xbe, 2, ApplyingPart, Applicator, "KnownNoEffect"), (0x144, 2, ApplyingPart, Applicator, "KnownNoEffect"),
+                (0x1e2, 2, 2, Log + "002736", "Magnetized"), (0x283, 2, ApplyingPart, Log + "002737", "Crumbled"),
+            },
+            [typeof(Polygel)] = new[] {
+                (0x1d6, 4, ApplyingPart, Log + "002739", "Recognized"), (0x242, 3, RenderedName, Log + "002740", "Duplicated"),
+            },
+            [typeof(Spraybottle)] = new[] {
+                (0xa4, 2, ApplyingPart, Applicator, "EmptySpraybottle"), (0x14a, 4, 1, Log + "002741", "Sprayed"),
+            },
+        };
+
+        private static IEnumerable<MethodBase> TargetMethods() => Fixed.Keys.Select(type =>
+            AccessTools.DeclaredMethod(type, "HandleEvent", new[] { typeof(InventoryActionEvent) }));
+
+        private static string Text(string original, string scope) => ClassicInterfaceText.Find(scope, original) ?? original;
+
+        private static string Frame(GameObject target, string fallbackName, string liquid, string scope, string key)
+        {
+            if (!QuestText.IsChinese)
+                return null;
+            string name = target == null ? fallbackName : CombatNoticeText.Actor(target);
+            return CharacterSheetText.Frame(scope, key, ("name", CombatNoticeText.Reference(name)), ("liquid", liquid));
+        }
+
+        private static string Pair(string a, string b, GameObject target, string scope, string key)
+            => Frame(target, null, null, scope, key) ?? string.Concat(a, b);
+
+        private static string Triple(string a, string b, string c, GameObject target, string scope, string key)
+            => Frame(target, b, null, scope, key) ?? string.Concat(a, b, c);
+
+        private static string Quad(string a, string b, string c, string d, GameObject target, string scope, string key)
+            => Frame(target, null, key == "Sprayed" ? c : null, scope, key) ?? string.Concat(a, b, c, d);
+
+        [HarmonyPriority(Priority.First)]
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase __originalMethod)
+        {
+            var code = instructions.ToList();
+            var host = typeof(ApplicatorNoticePatch);
+            var type = __originalMethod.DeclaringType;
+            var offsets = FixedNoticePatch.StockOffsets(code);
+            var edits = new List<(int Index, CodeInstruction[] Ops)>();
+            foreach (var (offset, scope, source) in Fixed[type])
+            {
+                int index = Array.IndexOf(offsets, offset);
+                if (index >= 0 && code[index].LoadsConstant(source))
+                    edits.Add((index + 1, new[] { new CodeInstruction(OpCodes.Ldstr, scope), CodeInstruction.Call(host, nameof(Text)) }));
+            }
+            if (Frames.TryGetValue(type, out var frames))
+            {
+                foreach (var (offset, arity, source, scope, key) in frames)
+                {
+                    int index = Array.IndexOf(offsets, offset);
+                    var concat = AccessTools.Method(typeof(string), nameof(string.Concat), Enumerable.Repeat(typeof(string), arity).ToArray());
+                    if (index < 0 || !code[index].Calls(concat) || !PlaceNameGenerationPatch.Unlabelled(code[index]))
+                        continue;
+                    var arguments = new List<CodeInstruction>();
+                    if (source == UsedItem)
+                    {
+                        arguments.Add(CodeInstruction.LoadArgument(1));
+                        arguments.Add(new CodeInstruction(OpCodes.Ldfld, AccessTools.Field(typeof(IActOnItemEvent), nameof(IActOnItemEvent.Item))));
+                    }
+                    else if (source == ApplyingPart)
+                    {
+                        arguments.Add(CodeInstruction.LoadArgument(0));
+                        arguments.Add(new CodeInstruction(OpCodes.Call, AccessTools.PropertyGetter(typeof(IPart), nameof(IPart.ParentObject))));
+                    }
+                    else
+                        arguments.Add(source == RenderedName ? new CodeInstruction(OpCodes.Ldnull) : CodeInstruction.LoadLocal(source));
+                    arguments.Add(new CodeInstruction(OpCodes.Ldstr, scope));
+                    arguments.Add(new CodeInstruction(OpCodes.Ldstr, key));
+                    code[index] = CodeInstruction.Call(host, arity == 2 ? nameof(Pair) : arity == 3 ? nameof(Triple) : nameof(Quad));
+                    edits.Add((index, arguments.ToArray()));
+                }
+            }
+            foreach (var (index, ops) in edits.OrderByDescending(edit => edit.Index))
+                code.InsertRange(index, ops);
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(GameObject), nameof(GameObject.DescribeUnequip))]
     internal static class UnequipNoticePatch
     {

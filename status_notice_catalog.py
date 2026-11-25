@@ -110,6 +110,20 @@ COMPANION = "QudL10n.Character.CompanionStatus"
 AUTO_EQUIP = "QudL10n.ItemEquipment.AutoEquip"
 UNEQUIP = "QudL10n.RightPanelLog.LOC-000949"
 DEVICE_FEEDBACK = "QudL10n.ItemEquipment.DeviceFeedback"
+APPLICATOR = "QudL10n.ItemEquipment.Device.Applicator"
+APPLICATION_FRAMES = {
+    APPLICATOR: ("KnownNoEffect",),
+    "QudL10n.RightPanelLog.LOC-002713": ("Recognized",),
+    "QudL10n.RightPanelLog.LOC-002721": ("You imbue =objectName1= with life.",),
+    "QudL10n.RightPanelLog.LOC-002731": ("Some sticky goop passes through =objectName1=.",),
+    "QudL10n.RightPanelLog.LOC-002732": ("Some sticky goop mixes in with =objectName1=.",),
+    "QudL10n.RightPanelLog.LOC-002734": ("Covered",),
+    "QudL10n.RightPanelLog.LOC-002736": ("Magnetized",),
+    "QudL10n.RightPanelLog.LOC-002737": ("Crumbled",),
+    "QudL10n.RightPanelLog.LOC-002739": ("Recognized",),
+    "QudL10n.RightPanelLog.LOC-002740": ("Duplicated",),
+    "QudL10n.RightPanelLog.LOC-002741": ("Sprayed",),
+}
 ITEM_INTERACTION_NOTICES = {
     AUTO_EQUIP: ("CannotEquip",),
     UNEQUIP: ("=items.AndList:definiteArticles:asPossessed= =items.pluralize:was:were= unequipped.",),
@@ -428,6 +442,23 @@ def add(catalog, merged, release, audit):
     for scope, keys in ITEM_INTERACTION_NOTICES.items():
         for key in keys:
             write(scope, key, CLEAN.sub("", value(inputs[scope, key])) + MARK)
+    for scope, keys in {
+        DEVICE_FEEDBACK: ("The sprayer head won't move.", "There's nothing viable to animate here.",
+                          "Choose a piece of furniture or other viable object to animate.",
+                          "You can't animate an object that already has a brain.", "You can't repair that.",
+                          "It doesn't seem to do anything."),
+        APPLICATOR: ("You have no items that can be magnetized.", "Nothing happens.",
+                     "A loud buzz is emitted. The unauthorized glyph flashes on the side of the applicator."),
+    }.items():
+        for key in keys:
+            write(scope, key, CLEAN.sub("", value(inputs[scope, key])) + MARK)
+    for scope, keys in APPLICATION_FRAMES.items():
+        for key in keys:
+            text = CLEAN.sub("", value(inputs[scope, key])).replace("聚合凝胶", "变形聚合胶")
+            for argument in ("item", "target", "objectName1"):
+                text = text.replace(f"={argument}=", "=name=")
+            write(scope, key, text + MARK)
+    write(APPLICATOR, "EmptySpraybottle", "=name=是空的。" + MARK)
     recoiler_key = "=locationNameCache= recoiler"
     write(RECOILER_LOCATION, recoiler_key,
           CLEAN.sub("", value(inputs["ProgrammableRecoiler GetDisplayName", recoiler_key])).replace("= 回溯器", "=回溯器") + MARK)

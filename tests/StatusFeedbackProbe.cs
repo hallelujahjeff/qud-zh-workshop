@@ -23,6 +23,7 @@ using XRL.World.Parts;
 using XRL.World.Parts.Mutation;
 using XRL.World.Parts.Skill;
 using XRL.World.Text;
+using XRL.World.Tinkering;
 using Strings = XRL.Language.Strings;
 using TurretAttackGoal = XRL.World.AI.GoalHandlers.Kill;
 
@@ -1558,6 +1559,322 @@ internal static partial class QuestPreviewProbe
             player.RemovePart<Titles>();
             cell.Objects.Remove(culture);
             namingMenu = null;
+            feedback = null;
+        }
+    }
+
+    private sealed class ApplicatorFixture
+    {
+        internal GameObject Device, Pick, Target, Copy;
+        internal Cell Cell;
+        internal bool Broken, Unknown, Allow, HasCandidate, Frozen;
+        internal int Phase, Selection = -1, Pickers, Repairs, Animations, Copies, Consumed, ModificationCalls;
+        internal string AnimateHeading;
+        internal string[] AnimateOptions;
+        internal LiquidCovered Coating;
+    }
+
+    private static ApplicatorFixture applicator;
+
+    private static bool FixtureApplicatorFrozen(ref bool __result) { __result = !applicator.Frozen; return false; }
+    private static bool FixtureApplicatorBroken(GameObject __instance, ref bool __result)
+    {
+        if (__instance != applicator.Device)
+            return true;
+        __result = applicator.Broken;
+        return false;
+    }
+    private static bool FixtureApplicatorUnderstood(GameObject __instance, ref bool __result)
+    {
+        if (__instance != applicator.Device)
+            return true;
+        __result = !applicator.Unknown;
+        return false;
+    }
+    private static bool FixtureApplicatorIdentify(GameObject __instance, ref bool __result)
+    {
+        if (__instance != applicator.Device)
+            return true;
+        __result = applicator.Unknown;
+        applicator.Unknown = false;
+        return false;
+    }
+    private static bool FixtureApplicatorMatter(ref int __result) { __result = applicator.Phase; return false; }
+    private static bool FixtureApplicatorDirection(string Label, ref Cell __result)
+    {
+        Check(Label == "Animate", "The animator changed its direction prompt binding.");
+        __result = applicator.Cell;
+        return false;
+    }
+    private static bool FixtureApplicatorOption(string Intro, IReadOnlyList<string> Options, IReadOnlyList<char> Hotkeys,
+        bool AllowEscape, ref int __result)
+    {
+        Check(AllowEscape && Hotkeys.SequenceEqual("a"), "The animator changed its target hotkey or cancellation.");
+        applicator.AnimateHeading = Intro;
+        applicator.AnimateOptions = Options.ToArray();
+        __result = applicator.Selection;
+        return false;
+    }
+    private static bool FixtureApplicatorPicker(IList<GameObject> Items, ref GameObject __result)
+    {
+        Check(applicator.Pick == null || Items.Contains(applicator.Pick), "The applicator changed its selected object list.");
+        applicator.Pickers++;
+        __result = applicator.Pick;
+        return false;
+    }
+    private static bool FixtureApplicatorDestroy(GameObject __instance, ref bool __result)
+    {
+        Check(__instance == applicator.Device, "The original applicator consumed another object.");
+        applicator.Consumed++;
+        __result = true;
+        return false;
+    }
+    private static bool FixtureApplicatorRepair(GameObject Subject, GameObject Tool)
+    {
+        Check(Subject == applicator.Pick && Tool == applicator.Device, "The repair event changed selected item or sprayer.");
+        applicator.Repairs++;
+        return false;
+    }
+    private static bool FixtureApplicatorAnimate(GameObject frankenObject, GameObject Using)
+    {
+        Check(frankenObject == applicator.Target && Using == applicator.Device, "The animation event changed its object or sprayer.");
+        applicator.Animations++;
+        return false;
+    }
+    private static bool FixtureApplicatorApplicable(GameObject Object, ref bool __result)
+    {
+        __result = applicator.HasCandidate && Object == applicator.Target;
+        return false;
+    }
+    private static bool FixtureApplicatorModification(GameObject Object, IModification ModPart, ref bool __result)
+    {
+        Check(Object == applicator.Target && ModPart is ModMagnetized, "The magnetic applicator changed the selected modification.");
+        applicator.ModificationCalls++;
+        __result = applicator.Allow;
+        return false;
+    }
+    private static bool FixtureApplicatorReplicatable(GameObject Object, string Context, ref bool __result)
+    {
+        Check(Object == applicator.Target && Context == "Polygel", "The polygel changed the original replication gate.");
+        __result = applicator.Allow;
+        return false;
+    }
+    private static bool FixtureApplicatorCopy(GameObject __instance, bool CopyEffects, ref GameObject __result)
+    {
+        Check(__instance == applicator.Target && CopyEffects, "The polygel copied the wrong item or dropped its effects.");
+        applicator.Copies++;
+        __result = applicator.Copy;
+        return false;
+    }
+    private static bool FixtureApplicatorCoating(GameObject __instance, Effect E, ref bool __result)
+    {
+        Check(__instance == applicator.Target && E is LiquidCovered, "The spray bottle changed the selected coating.");
+        applicator.Coating = (LiquidCovered)E;
+        __result = true;
+        return false;
+    }
+    private static bool FixtureApplicatorZone(ref string __result) { __result = "probe zone"; return false; }
+
+    private static void VerifyApplicators(bool chinese, GameObject player)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.applicators.fixture");
+        void Prefix(MethodBase target, string name)
+            => fixture.Patch(target, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), name)) { priority = Priority.First });
+        void Bind(Type type, string method, string name, params Type[] parameters)
+            => Prefix(AccessTools.Method(type, method, parameters.Length == 0 ? null : parameters), name);
+        string Text(string zh, string en) => chinese ? zh + StatusMark : en;
+        string Plain(string text) => ColorUtility.StripFormatting(text);
+        void Output(IEnumerable<string> actual, string zh, string en)
+        {
+            Check(actual.Select(Plain).SequenceEqual(new[] { Plain(Text(zh, en)) }), "Applicator output changed: " + string.Join(" / ", actual) + " / " + Text(zh, en));
+        }
+        GameObject Item(string name)
+        {
+            var obj = new GameObject { Render = new Render { DisplayName = name, Visible = true }, GenderName = "neuter" };
+            GC.SuppressFinalize(obj);
+            obj.SetBlueprint(new GameObjectBlueprint { Name = name, Tags = new Dictionary<string, string>() });
+            obj.Physics = new Physics { ParentObject = obj };
+            return obj;
+        }
+        var previousInventory = player.Inventory;
+        player.Inventory = new Inventory { ParentObject = player };
+        var liquidRegistry = AccessTools.Field(typeof(LiquidVolume), "_Liquids");
+        var priorLiquids = liquidRegistry.GetValue(null);
+        var liquids = new StringMap<BaseLiquid>();
+        foreach (var (id, label) in new[] { ("water", chinese ? "{{B|淡水}}" : "{{B|water}}"), ("gel", chinese ? "黏胶" : "gel") })
+        {
+            var blueprint = Blank<LiquidBlueprint>();
+            blueprint.DisplayName = blueprint.Adjective = label;
+            blueprint.Colors = "bB";
+            liquids[id] = new BaseLiquid { ID = id, Blueprint = blueprint };
+        }
+        liquidRegistry.SetValue(null, liquids);
+        var cell = player.CurrentCell.ParentZone.GetCell(5, 4);
+        var device = Item(chinese ? "{{C|喷剂}}" : "{{C|applicator}}");
+        var target = Item(chinese ? "{{Y|铜箱}}" : "{{Y|bronze box}}");
+        var copy = Item(chinese ? "{{Y|铜箱}}" : "{{Y|bronze box}}");
+        player.Inventory.Objects.Add(device);
+        player.Inventory.Objects.Add(target);
+        player.Inventory.Objects.Add(copy);
+        device.Physics.InInventory = target.Physics.InInventory = copy.Physics.InInventory = player;
+        var animator = new AnimatorSpray { ParentObject = device };
+        var repair = new FixitSpray { ParentObject = device };
+        var magnet = new MagnetizedApplicator { ParentObject = device };
+        var polygel = new Polygel { ParentObject = device };
+        var spray = new Spraybottle { ParentObject = device };
+        var pellet = new DesalinationPellet { ParentObject = device };
+        applicator = new ApplicatorFixture { Device = device, Target = target, Copy = copy };
+        feedback = new StatusFeedbackFixture { Actor = player, Visible = true, PopupLogs = true };
+        try
+        {
+            Bind(typeof(GameObject), nameof(GameObject.CheckFrozen), nameof(FixtureApplicatorFrozen));
+            Bind(typeof(GameObject), nameof(GameObject.IsBroken), nameof(FixtureApplicatorBroken));
+            Bind(typeof(GameObject), nameof(GameObject.Understood), nameof(FixtureApplicatorUnderstood), Type.EmptyTypes);
+            Bind(typeof(GameObject), nameof(GameObject.MakeUnderstood), nameof(FixtureApplicatorIdentify), typeof(bool));
+            Bind(typeof(GameObject), nameof(GameObject.GetMatterPhase), nameof(FixtureApplicatorMatter));
+            Bind(typeof(GameObject), nameof(GameObject.Destroy), nameof(FixtureApplicatorDestroy));
+            Bind(typeof(GameObject), nameof(GameObject.Fail), nameof(ContainmentFail));
+            Bind(typeof(GameObject), nameof(GameObject.DeepCopy), nameof(FixtureApplicatorCopy));
+            Bind(typeof(GameObject), nameof(GameObject.ApplyEffect), nameof(FixtureApplicatorCoating), typeof(Effect), typeof(GameObject));
+            Bind(typeof(GameObject), nameof(GameObject.PlayWorldOrUISound), nameof(SkipConsumedUi));
+            Bind(typeof(Popup), nameof(Popup.ShowFail), nameof(ContainmentPopupFail));
+            Bind(typeof(Popup), nameof(Popup.PickOption), nameof(FixtureApplicatorOption));
+            Bind(AccessTools.TypeByName("Extensions"), "ShowFailure", nameof(ContainmentShowFailure), typeof(GameObject), typeof(string));
+            Bind(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.PickDirection), nameof(FixtureApplicatorDirection), typeof(string), typeof(GameObject));
+            Prefix(typeof(PickItem).GetMethods().Single(method => method.Name == nameof(PickItem.ShowPicker)
+                && method.GetParameters()[1].ParameterType == typeof(string)), nameof(FixtureApplicatorPicker));
+            Bind(typeof(RepairedEvent), nameof(RepairedEvent.Send), nameof(FixtureApplicatorRepair));
+            Bind(typeof(AnimateObject), nameof(AnimateObject.Animate), nameof(FixtureApplicatorAnimate));
+            Bind(typeof(CombatJuice), "playPrefabAnimation", nameof(SkipConsumedUi),
+                typeof(GameObject), typeof(string), typeof(string), typeof(string), typeof(object), typeof(bool));
+            Bind(typeof(Grammar), nameof(Grammar.GetProsaicZoneName), nameof(FixtureApplicatorZone), typeof(Zone));
+            Bind(typeof(GameObject), nameof(GameObject.GetMythicDomain), nameof(FixtureNamingDomain), typeof(int), typeof(Random));
+            Bind(typeof(HistoryKit.HistoricStringExpander), "ExpandString", nameof(FixtureNamingSpice), typeof(string), typeof(Random));
+            Bind(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment), nameof(SkipConsumedUi),
+                typeof(string), typeof(string), typeof(string), typeof(string), typeof(string), typeof(MuralCategory), typeof(MuralWeight), typeof(string), typeof(long), typeof(bool));
+            Bind(typeof(ItemModding), nameof(ItemModding.ModificationApplicable), nameof(FixtureApplicatorApplicable),
+                typeof(string), typeof(GameObject), typeof(GameObject), typeof(string));
+            Bind(typeof(ItemModding), nameof(ItemModding.ApplyModification), nameof(FixtureApplicatorModification),
+                typeof(GameObject), typeof(IModification), typeof(bool), typeof(GameObject), typeof(bool));
+            Bind(typeof(CanBeReplicatedEvent), nameof(CanBeReplicatedEvent.Check), nameof(FixtureApplicatorReplicatable));
+
+            bool Apply(IPart part)
+            {
+                feedback.Popups.Clear();
+                feedback.Failures.Clear();
+                return part.HandleEvent(new InventoryActionEvent { Actor = player, Item = device, Command = "Apply" });
+            }
+            void Failure(string zh, string en) => Output(feedback.Failures, zh, en);
+            void PopupText(string zh, string en) => Output(feedback.Popups, zh, en);
+
+            applicator.Frozen = true;
+            Check(!Apply(animator) && feedback.Popups.Count == 0 && applicator.Consumed == 0, "Frozen actor passed the original spray guard.");
+            applicator.Frozen = false;
+            applicator.Broken = true;
+            foreach (IPart part in new IPart[] { animator, repair, polygel, spray })
+            {
+                Check(!Apply(part) && applicator.Consumed == 0, "A broken sprayer consumed its item.");
+                Output(part == animator ? feedback.Popups : feedback.Failures, "喷头卡住了。", "The sprayer head won't move.");
+            }
+            Check(!Apply(magnet), "A damaged magnetic applicator passed its gate.");
+            string noEffect = device.Does("do", WithoutTitles: true, Short: true, WithIndefiniteArticle: false, Pronoun: true) + " nothing.";
+            Failure("喷剂没有任何效果。", noEffect);
+            applicator.Broken = false;
+
+            applicator.Unknown = true;
+            Check(!Apply(animator) && !applicator.Unknown, "The animator failed to identify before its direction picker.");
+            PopupText("你认出这是喷剂！", device.Itis + " " + device.an() + "!");
+            applicator.Cell = cell;
+            Check(!Apply(animator), "An empty tile passed the animate gate.");
+            PopupText("这里没有能赋予生命的物件。", "There's nothing viable to animate here.");
+            target.SetIntProperty("Animatable", 1);
+            target.Physics.InInventory = null;
+            target.Physics._CurrentCell = cell;
+            cell.Objects.Add(target);
+            Check(!Apply(animator) && applicator.Animations == 0 && applicator.AnimateOptions.Length == 1
+                && applicator.AnimateHeading == Text("选择一件家具或其他可赋予生命的物件。", "Choose a piece of furniture or other viable object to animate."),
+                "The animate picker changed its target count, prompt or cancel result.");
+            applicator.Selection = 0;
+            target.AddPart(new Brain { ParentObject = target }, DoRegistration: false);
+            Check(!Apply(animator) && applicator.Animations == 0, "An object with a brain passed the original animate gate.");
+            PopupText("已经有大脑的物件无法再被赋予生命。", "You can't animate an object that already has a brain.");
+            target.RemovePart<Brain>();
+            Check(Apply(animator) && applicator.Animations == 1 && applicator.Consumed == 1, "Animating changed its effect or consumption.");
+            PopupText("你赋予了铜箱生命。", "You imbue " + target.t() + " with life.");
+            cell.Objects.Remove(target);
+            target.Physics._CurrentCell = null;
+            target.Physics.InInventory = player;
+            if (!player.Inventory.Objects.Contains(target))
+                player.Inventory.Objects.Add(target);
+
+            applicator.Pick = target;
+            target.SetIntProperty("NoRepair", 1);
+            Check(!Apply(repair) && applicator.Repairs == 0, "The sprayer repaired an excluded target.");
+            Failure("你无法修复它。", "You can't repair that.");
+            target.RemoveIntProperty("NoRepair");
+            applicator.Phase = 3;
+            Check(Apply(repair) && applicator.Repairs == 0 && applicator.Consumed == 2, "Repair changed its intangible branch.");
+            PopupText("一些黏稠液体穿过了铜箱。", "Some sticky goop passes through " + target.t() + ".");
+            applicator.Phase = 2;
+            target.LiquidVolume = new LiquidVolume { ParentObject = target, Volume = 8, MaxVolume = 50, Primary = "water",
+                ComponentLiquids = { ["water"] = 1000 } };
+            Check(Apply(repair) && applicator.Repairs == 0 && applicator.Consumed == 3 && target.LiquidVolume.Volume == 9
+                && target.LiquidVolume.ContainsLiquid("gel"), "Repair changed its original liquid mixing.");
+            PopupText("一些黏稠液体混入了铜箱。", "Some sticky goop mixes in with " + target.t() + ".");
+            target.LiquidVolume = null;
+            applicator.Phase = 1;
+            Check(Apply(repair) && applicator.Repairs == 1 && applicator.Consumed == 4, "Repair changed the solid target or sprayer consumption.");
+            PopupText("铜箱全身都沾上了黏胶！", target.Does("are") + " covered in sticky goop!");
+
+            Check(!Apply(magnet), "An identified magnetic applicator with no target passed its gate.");
+            Failure("喷剂没有任何效果。", noEffect);
+            applicator.Unknown = true;
+            Check(!Apply(magnet), "An unidentified magnetic applicator with no target passed its gate.");
+            Failure("你没有可以磁化的物品。", "You have no items that can be magnetized.");
+            applicator.HasCandidate = true;
+            Check(!Apply(magnet) && applicator.ModificationCalls == 1 && applicator.Consumed == 4, "A failed magnetic modification consumed the device.");
+            Failure("什么也没发生。", "Nothing happens.");
+            applicator.Allow = true;
+            Check(Apply(magnet) && applicator.ModificationCalls == 2 && applicator.Consumed == 5
+                && feedback.Popups.Select(Plain).SequenceEqual(new[] {
+                    Plain(Text("铜箱被磁化了！", target.Does("become") + " magnetized!")),
+                    Plain(Text("喷剂失去了磁性，碎成了粉末。", device.Does("lose", Single: true) + " its magnetic charge and crumbles to powder.")),
+                }), "The magnetic modification changed its original success order: " + string.Join(" / ", feedback.Popups));
+
+            applicator.Allow = false;
+            Check(!Apply(polygel) && applicator.Copies == 0 && applicator.Consumed == 5, "Polygel copied an excluded target.");
+            PopupText("喷涂器发出一声刺耳的嗡鸣，侧面的未授权符号闪了一下。",
+                "A loud buzz is emitted. The unauthorized glyph flashes on the side of the applicator.");
+            applicator.Allow = true;
+            applicator.Unknown = true;
+            Check(Apply(polygel) && applicator.Copies == 1 && applicator.Consumed == 6 && !applicator.Unknown
+                && feedback.Popups.Select(Plain).SequenceEqual(new[] {
+                    Plain(Text("你认出这是喷剂！", device.Itis + " " + device.an() + "!")),
+                    Plain(Text("变形聚合胶变成了另一件铜箱！", "The polygel morphs into another " + copy.GetDisplayName() + "!")),
+                }), "The polygel changed copy consumption or notice order: " + string.Join(" / ", feedback.Popups));
+
+            device.LiquidVolume = new LiquidVolume { ParentObject = device, MaxVolume = 50 };
+            Check(!Apply(spray), "The empty sprayer bypassed the volume gate.");
+            Failure("喷剂是空的。", device.Does("are") + " empty.");
+            device.LiquidVolume.Volume = 5;
+            device.LiquidVolume.Primary = "water";
+            device.LiquidVolume.ComponentLiquids["water"] = 1000;
+            string liquidName = device.LiquidVolume.GetLiquidName();
+            Check(Apply(spray) && applicator.Coating != null && applicator.Coating.Duration is >= 5 and <= 10
+                && applicator.Coating.Liquid.Volume == 1 && applicator.Consumed == 6, "The spray coating altered its volume, duration or consumption.");
+            PopupText("铜箱身上沾满了" + liquidName + "！", target.Does("are") + " covered in " + liquidName + "!");
+
+            Check(!Apply(pellet) && applicator.Consumed == 6, "The desalination pellet consumed a dry target or itself.");
+            Failure("似乎没有任何效果。", "It doesn't seem to do anything.");
+            System.Console.WriteLine("Applicators: animator targeting, repair phases, magnetic modification, duplication, spray coating and dry pellet passed.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            cell.Objects.Remove(target);
+            player.Inventory = previousInventory;
+            liquidRegistry.SetValue(null, priorLiquids);
+            applicator = null;
             feedback = null;
         }
     }
@@ -5075,6 +5392,7 @@ internal static partial class QuestPreviewProbe
             VerifyCompanionAbilities(chinese, observer, Person(false, mobile: true, feet: true));
             VerifyItemInteractionNotices(chinese, observer, Person(false, mobile: true, feet: true));
             VerifyNamingAndLoadout(chinese, observer, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
+            VerifyApplicators(chinese, observer);
             int samples = 0;
 
             GameObject Start(bool player = true, bool visible = true, bool mobile = true, bool feet = true)
