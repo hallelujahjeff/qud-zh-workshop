@@ -8,10 +8,82 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using HarmonyLib;
     using XRL;
     using XRL.Language;
+    using XRL.UI;
     using XRL.World;
     using XRL.World.Parts;
     using XRL.World.Text;
     using XRL.World.Text.Attributes;
+
+    [HarmonyPatch]
+    internal static class SleepInteractionDisplayPatch
+    {
+        internal const string Scope = "QudL10n.ItemEquipment.Sleep";
+        internal const string Heading = "How long would you like to sleep?";
+        private const string HeadingScope = "QudL10n.TMP-G300-001-BED-TITLE";
+        private const string TimeScope = "QudL10n.TMP-G300-001-BED-TIME";
+        private const string TimeFrame = "Until =time=";
+        private static readonly Dictionary<string, string> Failures = new()
+        {
+            ["You cannot sleep on "] = "SelfBed",
+            [" must be laid out before you can do that."] = "LayOut",
+            [" broken."] = "BrokenBed",
+            [" seem to be working."] = "InactiveBed",
+            [" must be hung up before you can do that."] = "Hang",
+            ["You cannot do that while sitting."] = "You cannot do that while sitting.",
+            ["You cannot do that while flying."] = "You cannot do that while flying.",
+            ["You cannot reach "] = "OutOfReachBed",
+            ["You are out of phase with "] = "OutOfPhaseBed",
+            ["You can't go to sleep right now."] = "You can't go to sleep right now.",
+            ["You think you broke "] = "BrokeBed",
+        };
+
+        private static MethodBase TargetMethod() => FixedNoticePatch.FindCaller(0x0600A21C, "XRL.World.Parts.Bed::AttemptSleep");
+
+        internal static string Failure(string raw, Bed bed, string key)
+        {
+            string template = ClassicInterfaceText.Find(Scope, key);
+            if (template == null)
+                return raw;
+            return template.Contains("=bed=")
+                ? template.StartReplace().SetArgument("bed",
+                    CombatNoticeText.Reference(CombatNoticeText.Name(bed.ParentObject)), Silent: true).ToString()
+                : template;
+        }
+
+        internal static string Title(string raw) => ClassicInterfaceText.Find(HeadingScope, raw) ?? raw;
+
+        internal static string WakeTime(string prefix, string time)
+            => ClassicInterfaceText.Find(TimeScope, TimeFrame) is string frame
+                ? frame.StartReplace().SetArgument("time", NativeParameterReplacers.StripRoundMarks(time), Silent: true).ToString()
+                : string.Concat(prefix, time);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var failure = AccessTools.Method(typeof(global::Extensions), "ShowFailure");
+            var clock = AccessTools.Method(typeof(Calendar), nameof(Calendar.GetTime), new[] { typeof(int) });
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+            var code = instructions.ToList();
+            string key = null;
+            for (int index = 0; index < code.Count; index++)
+            {
+                var op = code[index];
+                if (op.opcode == OpCodes.Ldstr && op.operand is string raw && Failures.TryGetValue(raw, out string match))
+                    key = match;
+                if (key != null && op.Calls(failure) && PlaceNameGenerationPatch.Unlabelled(op))
+                {
+                    yield return new CodeInstruction(OpCodes.Ldarg_0);
+                    yield return new CodeInstruction(OpCodes.Ldstr, key);
+                    yield return CodeInstruction.Call(typeof(SleepInteractionDisplayPatch), nameof(Failure));
+                    key = null;
+                }
+                if (op.Calls(concat) && index > 0 && code[index - 1].Calls(clock))
+                    op.operand = AccessTools.Method(typeof(SleepInteractionDisplayPatch), nameof(WakeTime));
+                yield return op;
+                if (op.LoadsConstant(Heading))
+                    yield return CodeInstruction.Call(typeof(SleepInteractionDisplayPatch), nameof(Title));
+            }
+        }
+    }
 
     [HasVariableReplacer(Lang = "zh")]
     public static class FoodDisplayReplacers

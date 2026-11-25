@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using ConsoleLib.Console;
+using HallelujahJeff.QudZhWorkshopProbe;
 using HarmonyLib;
 using XRL;
 using XRL.Blueprints;
@@ -2643,6 +2644,146 @@ internal static partial class QuestPreviewProbe
         }
     }
 
+    private static (int Choice, string Title, string[] Options, bool CanCancel, Asleep Applied) sleepDisplay;
+
+    private static bool SleepMenuFixture(string Title, IReadOnlyList<string> Options, bool AllowEscape, ref int __result)
+    {
+        sleepDisplay.Title = Title;
+        sleepDisplay.Options = Options.ToArray();
+        sleepDisplay.CanCancel = AllowEscape;
+        __result = sleepDisplay.Choice;
+        return false;
+    }
+
+    private static bool SleepApplyFixture(Effect E, ref bool __result)
+    {
+        if (E is not Asleep asleep)
+            return true;
+        sleepDisplay.Applied = asleep;
+        __result = true;
+        return false;
+    }
+
+    private static bool FireRollOfferFixture(string Message, ref DialogResult __result)
+    {
+        feedback.Popups.Add(Message);
+        __result = DialogResult.No;
+        return false;
+    }
+
+    private static void VerifySleepAndFirefighting(bool chinese, GameObject player, GameObject furniture, GameObject target)
+    {
+        var bed = new Bed { ParentObject = furniture };
+        furniture.AddPart(bed, DoRegistration: false);
+        furniture.Render.DisplayName = chinese ? "{{C|吊床〔本轮〕}}" : "{{C|hammock}}";
+        target.Render.DisplayName = chinese ? "{{Y|旅伴〔本轮〕}}" : "{{Y|Companion}}";
+        var sleep = AccessTools.DeclaredMethod(typeof(Bed), nameof(Bed.AttemptSleep),
+            new[] { typeof(GameObject), typeof(bool).MakeByRefType(), typeof(bool).MakeByRefType(), typeof(bool).MakeByRefType() });
+        var fire = AccessTools.DeclaredMethod(typeof(Firefighting), "AttemptFirefightingCore");
+        var sleepOps = PatchProcessor.GetCurrentInstructions(sleep);
+        var fireOps = PatchProcessor.GetCurrentInstructions(fire);
+        int Sites(IReadOnlyList<CodeInstruction> code, Type type, string name) => code.Count(op => op.Calls(AccessTools.Method(type, name)));
+        Check(Sites(sleepOps, typeof(SleepInteractionDisplayPatch), "Failure") == 11
+            && Sites(sleepOps, typeof(SleepInteractionDisplayPatch), "Title") == 1
+            && Sites(sleepOps, typeof(SleepInteractionDisplayPatch), "WakeTime") == 3,
+            "The sleep interaction must bind eleven failure messages and all four popup elements.");
+        Check(Sites(fireOps, typeof(FirefightingAlertDisplayPatch), "Alert") == 4
+            && Sites(fireOps, typeof(FirefightingAlertDisplayPatch), "ReachTarget") == 1,
+            "The original five firefighting popups did not bind.");
+
+        string Expected(string zh, string en) => chinese ? zh + StatusMark : en;
+        foreach (var (key, render) in new[] {
+            ("SelfBed", "你不能在自己身上睡觉。"), ("LayOut", "你得先铺好{{C|吊床}}。"),
+            ("BrokenBed", "{{C|吊床}}坏了。"), ("InactiveBed", "{{C|吊床}}似乎无法正常使用。"),
+            ("Hang", "你得先挂好{{C|吊床}}。"), ("OutOfReachBed", "你够不到{{C|吊床}}。"),
+            ("OutOfPhaseBed", "你与{{C|吊床}}不在同一相位。"), ("BrokeBed", "你好像把{{C|吊床}}弄坏了……"),
+            ("You cannot do that while sitting.", "坐着时无法这样做。"), ("You cannot do that while flying.", "飞行时无法这样做。"),
+            ("You can't go to sleep right now.", "你现在无法入睡。"),
+        })
+        {
+            const string fallback = "Original sleep message";
+            Check(SleepInteractionDisplayPatch.Failure(fallback, bed, key) == Expected(render, fallback),
+                "The sleep failure template lost its name, color, or fallback: " + key);
+        }
+        void Popup(string zh, string en)
+        {
+            string expected = Expected(zh, en);
+            Check(feedback.Popups.SequenceEqual(new[] { expected }),
+                "Wrong sleep or firefighting popup: " + string.Join(" / ", feedback.Popups) + " / expected " + expected);
+            feedback.Popups.Clear();
+        }
+        var fixture = new Harmony("qud.zh.sleep-fire-fixture");
+        void Bind(MethodBase method, string prefix) => fixture.Patch(method,
+            prefix: new HarmonyMethod(typeof(QuestPreviewProbe), prefix));
+        try
+        {
+            Bind(AccessTools.Method(typeof(Popup), nameof(XRL.UI.Popup.PickOption)), nameof(SleepMenuFixture));
+            Bind(AccessTools.Method(typeof(Popup), nameof(XRL.UI.Popup.ShowYesNo)), nameof(FireRollOfferFixture));
+            Bind(AccessTools.Method(typeof(GameObject), nameof(GameObject.ForceApplyEffect)), nameof(SleepApplyFixture));
+            feedback.Popups.Clear();
+            var self = new Bed { ParentObject = player };
+            Check(!self.AttemptSleep(player), "Using the actor as a bed changed the failure result.");
+            Popup("你不能在自己身上睡觉。", "You cannot sleep on " + player.itself + ".");
+            furniture.Physics._CurrentCell = null;
+            Check(!bed.AttemptSleep(player), "A packed bed became usable.");
+            Popup("你得先铺好{{C|吊床}}。", furniture.T() + " must be laid out before you can do that.");
+            furniture.Physics._CurrentCell = player.CurrentCell;
+            var hangable = new Hangable { ParentObject = furniture };
+            furniture.AddPart(hangable, DoRegistration: false);
+            Check(!bed.AttemptSleep(player), "An unhung bed became usable.");
+            Popup("你得先挂好{{C|吊床}}。", furniture.T() + " must be hung up before you can do that.");
+            furniture.RemovePart(hangable);
+            feedback.RejectEvent = "CanApplySleep";
+            Check(!bed.AttemptSleep(player), "The stock CanApplySleep gate was bypassed.");
+            Popup("你现在无法入睡。", "You can't go to sleep right now.");
+            feedback.RejectEvent = null;
+
+            int[] durations = { 150, 375, 600 };
+            string[] clocks = durations.Select(turns => Calendar.GetTime((int)(Calendar.TotalTimeTicks + turns) % 1200)).ToArray();
+            Check(!chinese || clocks.All(clock => Regex.IsMatch(clock, @"[\u3400-\u9fff]")), "The stock calendar supplied an English sleep time.");
+            string[] choices = clocks.Select(clock => Expected("睡到 " + NativeParameterReplacers.StripRoundMarks(clock), "Until " + clock)).ToArray();
+            foreach (int choice in new[] { -1, 0, 1, 2 })
+            {
+                sleepDisplay = (choice, null, null, false, null);
+                bed.AttemptSleep(player, out bool slept, out bool moveFailed, out bool broke);
+                Check(slept == (choice >= 0) && !moveFailed && !broke && sleepDisplay.CanCancel
+                    && sleepDisplay.Title == Expected("你想睡多久？", SleepInteractionDisplayPatch.Heading)
+                    && sleepDisplay.Options.SequenceEqual(choices),
+                    "The native sleep option or its original result changed: " + sleepDisplay.Title);
+                Check(choice < 0 ? sleepDisplay.Applied == null : sleepDisplay.Applied?.Duration == durations[choice]
+                    && sleepDisplay.Applied.AsleepOn == furniture && sleepDisplay.Applied.Voluntary,
+                    "The original sleep duration or source changed.");
+            }
+
+            bool Extinguish(GameObject on) => (bool)fire.Invoke(null, new object[] { player, on, 0, false, false });
+            target.Effects.Add(new Flying { Object = target, Duration = 1 });
+            Check(!Extinguish(target), "An airborne target became reachable.");
+            Popup("你够不到{{Y|旅伴}}！", "You cannot reach " + target.the + target.ShortDisplayName + "!");
+            target.Effects.Clear();
+            Check(!Extinguish(target), "An actor without hands could pat a target.");
+            Popup("你没有手，无法拍灭火焰！", "You have no hands to beat at the flames with!");
+            player.Effects.Add(new Flying { Object = player, Duration = 1 });
+            Check(!Extinguish(player), "An actor without hands could roll while flying.");
+            Popup("你没有手，无法拍灭火焰，而且你正在飞行，无法就地打滚！",
+                "You have no hands to beat at the flames with, and cannot roll on the ground because you are flying!");
+            player.Effects.Clear();
+            player.SetIntProperty("Nullphase", 1);
+            Check(!Extinguish(player), "An actor without hands could roll while out of phase.");
+            Popup("你没有手，无法拍灭火焰，而且你处于相位之外，无法就地打滚！",
+                "You have no hands to beat at the flames with, and cannot roll on the ground because you are phased out!");
+            player.RemoveIntProperty("Nullphase");
+            Check(!Extinguish(player) && !player.HasEffect<Prone>() && stepOutput.Count == 0,
+                "Declining to roll changed the actor or emitted a firefighting log.");
+            Popup("你没有手，无法拍灭火焰。要在地上打滚试着灭火吗？", FirefightingAlertDisplayPatch.RollOffer);
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            sleepDisplay = default;
+        }
+        System.Console.WriteLine("Sleep interaction and firefighting warnings: stock branches, menu options, names, and durations passed in " + (chinese ? "zh" : "en"));
+    }
+
     private static void VerifyRecoveryNotices(bool chinese, GameObject player, GameObject companion, GameObject held)
     {
         var patch = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.RecoveryNoticePatch");
@@ -3025,6 +3166,7 @@ internal static partial class QuestPreviewProbe
             }
 
             var recoveryActor = Start();
+            VerifySleepAndFirefighting(chinese, recoveryActor, Person(false, mobile: false, feet: false), Person(false, mobile: true, feet: true));
             VerifyRecoveryNotices(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
             VerifyHolographicBleeding(chinese, recoveryActor, Person(false, mobile: true, feet: true));
             VerifyPoweredDevices(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));

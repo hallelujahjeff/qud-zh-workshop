@@ -13,9 +13,53 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.Messages;
     using XRL.UI;
     using XRL.World;
+    using XRL.World.Capabilities;
     using XRL.World.Effects;
     using XRL.World.Parts;
     using XRL.World.Text;
+
+    [HarmonyPatch(typeof(Firefighting), "AttemptFirefightingCore")]
+    internal static class FirefightingAlertDisplayPatch
+    {
+        internal const string Scope = "QudL10n.LOC-001161";
+        internal const string ReachKey = "You cannot reach =article==targetName=!";
+        private const string Reach = "You cannot reach ";
+        internal const string RollOffer = "You have no hands to beat at the flames with. Do you want to roll on the ground to try to put them out?";
+        private static readonly HashSet<string> Alerts = new()
+        {
+            "You have no hands to beat at the flames with!",
+            "You have no hands to beat at the flames with, and cannot roll on the ground because you are flying!",
+            "You have no hands to beat at the flames with, and cannot roll on the ground because you are phased out!",
+            RollOffer,
+        };
+
+        internal static string Alert(string raw) => ClassicInterfaceText.Find(Scope, raw) ?? raw;
+
+        internal static string ReachTarget(string prefix, string article, string target, string punctuation)
+            => ClassicInterfaceText.Find(Scope, ReachKey) is string template
+                ? template.StartReplace().SetArgument("targetName", CombatNoticeText.Reference(target), Silent: true).ToString()
+                : string.Concat(prefix, article, target, punctuation);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat),
+                new[] { typeof(string), typeof(string), typeof(string), typeof(string) });
+            bool reaching = false;
+            foreach (var op in instructions)
+            {
+                if (op.LoadsConstant(Reach))
+                    reaching = true;
+                if (reaching && op.Calls(concat))
+                {
+                    op.operand = AccessTools.Method(typeof(FirefightingAlertDisplayPatch), nameof(ReachTarget));
+                    reaching = false;
+                }
+                yield return op;
+                if (op.opcode == OpCodes.Ldstr && op.operand is string raw && Alerts.Contains(raw))
+                    yield return CodeInstruction.Call(typeof(FirefightingAlertDisplayPatch), nameof(Alert));
+            }
+        }
+    }
 
     [HarmonyPatch(typeof(RealityStabilized), "InterdictMessage")]
     internal static class RealityInterdictPatch

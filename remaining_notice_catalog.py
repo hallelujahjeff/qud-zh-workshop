@@ -29,6 +29,11 @@ RECOVERY_BLEED = PREFIX + "Bleeding"
 RECOVERY_SCOPE = {RECOVERY_HEAL, RECOVERY_LOSS, RECOVERY_BLEED, "Firefighting On Self", "Firefighting On Other"}
 RECOVERY_BLEED_ACTIONS = {"LOC-001774": "Start.Another", "LOC-001779": "Start.Single", "LOC-001785": "Stop.Single"}
 RECOVERY_NARRATIVE = "HallelujahJeff.QudZh.Narrative"
+SLEEP = "QudL10n.ItemEquipment.Sleep"
+SLEEP_TITLE = "QudL10n.TMP-G300-001-BED-TITLE"
+SLEEP_TIME = "QudL10n.TMP-G300-001-BED-TIME"
+FIREFIGHTING_ALERTS = "QudL10n.LOC-001161"
+SURVIVAL_DISPLAY = {SLEEP: 11, SLEEP_TITLE: 1, SLEEP_TIME: 1, FIREFIGHTING_ALERTS: 5}
 POWER_SWITCH = PREFIX + "PowerSwitch"
 POWER_DEVICE = "QudL10n.ItemEquipment.Device.PowerSwitch"
 POWER_FAILURE = "QudL10n.ItemEquipment.Device.PowerFailure"
@@ -367,6 +372,13 @@ def add(catalog, merged, stock_data):
     fragments = {LEAD, BAETYL, BAETYL + ".AttributePoints", BAETYL + ".MutationPoints"}
     scoped = RITUAL | REPLICA | fragments
     entries = {key: CLEAN.sub("", value(inputs[key])) for key in inputs if key[0] in scoped}
+    for scope, count in SURVIVAL_DISPLAY.items():
+        texts = {(context, raw): CLEAN.sub("", value(node)) for (context, raw), node in inputs.items()
+                 if context == scope and (scope != FIREFIGHTING_ALERTS
+                     or raw == "You cannot reach =article==targetName=!" or raw.startswith("You have no hands to beat at the flames"))}
+        if len(texts) != count:
+            raise ValueError(f"Expected {count} survival displays in {scope}, found {len(texts)}.")
+        entries.update(texts)
     for raw in ("You must have a cudgel equipped in your primary hand to conk.",
                 "There's nothing there you can conk.", "Headless", "Self"):
         entries[CONK, raw] = CLEAN.sub("", value(inputs[CONK, raw]))

@@ -193,3 +193,5 @@
 0600E4BD,Qud.API.SavesAPI+<ReadSaveJson>d__4.MoveNext,0.144.0,共用存档摘要,实跑原版读档摘要，复用 55 个地名，保留原始存档元数据
 0600ED3C,XRL.Core.XRLCore+<SaveManagement>d__160.MoveNext,0.144.0,共用存档摘要与经典显示出口,接收原版共用摘要，显示本地化日期并保留原加载和删除键位
 060004F0,SaveManagementRow.setData,0.144.0,共用存档日期显示出口,核对日期绑定与格式，英文和自定义值沿用原显示
+0600A21C,XRL.World.Parts.Bed.AttemptSleep,0.145.0,Harmony 直接挂钩,11 条失败文本双语回放，实跑三项原版时间选项与取消，保留床具和睡眠时长
+06006F1E,XRL.World.Capabilities.Firefighting.AttemptFirefightingCore,0.145.0,Harmony 弹窗挂钩及既有日志出口,实跑五个原版弹窗并复核四处共用日志调用，保留原判定、颜色和对象参数
