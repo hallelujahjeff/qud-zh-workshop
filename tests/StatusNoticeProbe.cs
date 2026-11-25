@@ -73,6 +73,7 @@ internal static partial class QuestPreviewProbe
                 VerifyMeleeGuards(chinese, core);
                 VerifyStatusFeedback(chinese, core);
                 VerifyAmmoText(chinese);
+                VerifyExpandedDirections(chinese);
                 VerifyRepairDisplays(chinese, core, stock, workshop);
                 VerifyLiquidNotices(chinese, core, stock, workshop);
                 VerifyRewardAndSpeech(chinese, actor, other);
@@ -2221,6 +2222,26 @@ internal static partial class QuestPreviewProbe
                 "Projectile direction from Workshop XML did not render: " + raw + " => " + sentence);
         }
         Console.WriteLine("Projectile direction: actual Workshop direction strings and default motion passed.");
+    }
+
+    private static void VerifyExpandedDirections(bool chinese)
+    {
+        foreach (var (keys, en, zh) in new[] {
+            ("N n", "north", "北"), ("S s", "south", "南"), ("E e", "east", "东"), ("W w", "west", "西"),
+            ("NW nw", "northwest", "西北"), ("NE ne", "northeast", "东北"),
+            ("SW sw", "southwest", "西南"), ("SE se", "southeast", "东南"),
+            ("U u <", "up", "向上"), ("D d >", "down", "向下"), (".", "here", "此处"), ("?", "somewhere", "某处"),
+        })
+        {
+            foreach (string key in keys.Split(' '))
+            {
+                string rendered = XRL.Rules.Directions.GetExpandedDirection(key);
+                Check(rendered == (chinese ? zh : en), "Expanded direction changed: " + key + " => " + rendered);
+            }
+        }
+        foreach (string key in new[] { "Ne", "other", "", null })
+            Check(XRL.Rules.Directions.GetExpandedDirection(key) == key, "Unknown expanded direction changed: " + key);
+        Console.WriteLine("Expanded directions: stock receiver, all twelve outputs, aliases and unknown inputs passed.");
     }
 
     private static void WithWorkshopStatusStrings(bool chinese, string workshop, Action verify)

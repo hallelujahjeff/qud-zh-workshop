@@ -19,10 +19,11 @@ def add_movement_notices(catalog, merged):
     sources = source_index(merged)
     counts = dict.fromkeys(MOVEMENT_SCOPES, 0)
 
-    def add(scope, key, text):
+    def add(scope, key, text, mark=True):
         if (scope, key) in existing or not text or text.count("{{") != text.count("}}"):
             raise ValueError(f"Invalid movement notice: {scope}/{key}")
-        ET.SubElement(root, "string", Context=scope, ID=key, Value=text + "〔第2轮〕", QudL10nScoped="true")
+        ET.SubElement(root, "string", Context=scope, ID=key,
+                      Value=text + ("〔第2轮〕" if mark else ""), QudL10nScoped="true")
 
     for (scope, key), resource in sources.items():
         if scope in counts:
@@ -31,4 +32,7 @@ def add_movement_notices(catalog, merged):
     if counts != MOVEMENT_SCOPES:
         raise ValueError(f"Incomplete movement notices: {counts}")
     add(MOVEMENT, "MarkedInterrupt", CLEAN.sub("", value(sources["AutoAct Interrupt Message", "MarkedCause"])).replace("=action=", "=autoActDescription="))
+    # The game inserts the directional word into complete sentences.
+    upward = ("direction.expanded (U)", "up")
+    add(*upward, CLEAN.sub("", value(sources[upward])), mark=False)
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)

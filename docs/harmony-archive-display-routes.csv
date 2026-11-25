@@ -212,3 +212,4 @@
 0600D563,XRL.UI.SkillsAndPowersScreen.SelectNode,0.148.0,Harmony 显示挂钩,实跑技艺及招式购买确认，保留费用、取消和原技能点余额
 06007A32,XRL.World.Skills.SkillFactory.get_Factory,0.148.0,Harmony 标题及原生技能 XML,加载标题接入译文，原版解析十一条修订说明并核对全部技能及招式元数据
 06007FE7,XRL.World.Conversations.Parts.WaterRitualLearnSkill.HandleEvent(EnteredElementEvent),0.148.0,Harmony 提示挂钩,双语实跑技能点不足分支，保持拒绝和原余额
+06004269,XRL.Rules.Directions.GetExpandedDirection,0.149.0,原版字符串查表,补入向上并复用语言包十一项，双语实跑十二出口、别名及未知值
