@@ -9,12 +9,14 @@ using XRL;
 using XRL.Blueprints;
 using XRL.Collections;
 using XRL.Core;
+using XRL.Rules;
 using XRL.World;
 using XRL.World.Anatomy;
 using XRL.World.Effects;
 using XRL.World.Parts;
 using XRL.World.Skills;
 using XRL.World.Text;
+using XRL.World.Tinkering;
 
 internal static partial class QuestPreviewProbe
 {
@@ -270,6 +272,7 @@ internal static partial class QuestPreviewProbe
         Check(name.DB.ToString().Contains(chinese ? "before [{{W|义体" + StatusMark + "}}] - after" : "before [{{W|Implant}}] - after"),
             "The implant prefix lost its label, color or original order: " + name.DB);
         VerifyDynamicImplants(chinese, catalog, stock, Actor, RenderImplant);
+        VerifySoftwareNames(chinese, catalog, Actor);
 
         var game = XRLCore.Core.Game;
         var oldState = game.StringGameState;
@@ -476,5 +479,174 @@ internal static partial class QuestPreviewProbe
                 "A stasis description lost its original computed values: " + result + " / " + power.Calls);
         }
         System.Console.WriteLine("Dynamic implants: 54 schematic cases, skill software, 13 native attributes in two modes, social power, four stasis branches and original event order.");
+    }
+
+    private static void VerifySoftwareNames(bool chinese, string catalog, Func<string, string, GameObject> Actor)
+    {
+        if (!XDocument.Load(catalog).Descendants("string").Any(node => (string)node.Attribute("Context") == "QudL10n.LOC-011575"))
+            return;
+        var type = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.ImplantSoftwareNamePatch");
+        var project = AccessTools.Method(type, "Project");
+        foreach (var (method, count) in new[] { ("ToStringCount1", 2), ("ToStringCountMany", 1) })
+            Check(PatchProcessor.GetCurrentInstructions(AccessTools.Method(typeof(DescriptionBuilder), method))
+                .Count(op => op.Calls(project)) == count, "Generated software names did not bind to " + method);
+
+        GameObject Item(string blueprint, string raw, IPart producer)
+        {
+            var item = Actor(blueprint, "neuter");
+            item.SetIntProperty("ProperNoun", 0);
+            item.Render.ParentObject = item;
+            item.Render.DisplayName = raw;
+            item.Physics = new Physics { ParentObject = item };
+            item.AddPart(new CyberneticsBaseItem { ParentObject = item, Cost = 4 }, DoRegistration: false, Creation: true);
+            producer.ParentObject = item;
+            item.AddPart(producer, DoRegistration: false, Creation: true);
+            return item;
+        }
+
+        string Display(GameObject item, string raw, bool combined)
+        {
+            var builder = DescriptionBuilder.Create();
+            builder.Object = item;
+            builder.AddBase(raw);
+            if (combined)
+            {
+                builder.AddColor("g");
+                builder.AddAdjective("before");
+                builder.AddClause("after");
+            }
+            return builder.ToString();
+        }
+
+        void CheckName(GameObject item, string raw, string expected)
+        {
+            Check(Display(item, raw, false) == expected && item.DisplayNameBase == raw,
+                "The software base or stored name changed: " + Display(item, raw, false) + " / " + item.DisplayNameBase);
+            Check(Display(item, raw, true) == "{{g|before " + expected + " after}}", "Software lost its original modifier order or nested color.");
+            string inGame = GetDisplayNameEvent.GetFor(item, raw, AsIfKnown: true, NoConfusion: true);
+            Check(inGame == expected, "The stock display name event did not use the rendered software name: " + inGame);
+        }
+
+        const string schemaBase = "{{Y|Schemasoft}}";
+        const string skillBase = "{{Y|skillsoft}}";
+        string Marked(string stock, string translated) => chinese ? translated + StatusMark : stock;
+        var categories = new Dictionary<string, string> { ["ammo and energy cells"] = "弹药与电池", ["pistols"] = "手枪",
+            ["rifles"] = "步枪", ["melee weapons"] = "近战武器", ["grenades"] = "手榴弹", ["tonics"] = "药剂",
+            ["utility"] = "实用道具", ["armor"] = "护甲", ["heavy weapons"] = "重型武器" };
+        var oldRecipes = TinkerData._TinkerRecipes;
+        var oldRandom = (Stat.Rand, Stat.Rnd, Stat.Rnd2, Stat.Rnd4, Stat.Rnd5, Genkit.Calc.R);
+        var caches = new[] { "_Factory", "Skills", "Powers" }.Select(name => AccessTools.Field(typeof(SkillFactory), name)).ToArray();
+        var oldCaches = caches.Select(field => field.GetValue(null)).ToArray();
+        var randomSamples = AccessTools.Field(typeof(Examiner), "RandomSamples");
+        var oldSamples = randomSamples.GetValue(null);
+        try
+        {
+            TinkerData._TinkerRecipes = categories.Keys.Select(category => new TinkerData { Category = category, Type = "Build", Tier = 1 }).ToList();
+            foreach (var (blueprint, max, tier, label) in new[] { ("Schemasoft2", 3, "Low Tier", "低阶"),
+                ("Schemasoft3", 5, "Mid Tier", "中阶"), ("Schemasoft4", 7, "High Tier", "高阶") })
+            {
+                var seen = new HashSet<string>();
+                for (int seed = 0; seed < 100 && seen.Count < categories.Count; seed++)
+                {
+                    Stat.ReseedFrom(seed);
+                    Stat.Rand = new Random(seed);
+                    var untouched = new CyberneticsSchemasoft { MaxTier = max };
+                    Item("Third-party software", schemaBase, untouched);
+                    untouched.InitChip();
+                    var next = (Stat.Rand.Next(), Stat.Rnd.Next(), Genkit.Calc.R.Next());
+
+                    Stat.ReseedFrom(seed);
+                    Stat.Rand = new Random(seed);
+                    var generated = new CyberneticsSchemasoft { MaxTier = max };
+                    var item = Item(blueprint, schemaBase, generated);
+                    generated.InitChip();
+                    if (seen.Add(generated.Category))
+                    {
+                        string raw = "{{Y|Schemasoft [{{C|" + XRL.Language.Grammar.MakeTitleCase(generated.Category) + ", " + tier + "}}]}}";
+                        CheckName(item, raw, Marked(raw, "{{Y|图纸软件 [{{C|" + categories[generated.Category] + "，" + label + "}}]}}"));
+                        item.SetIntProperty("Renamed", 1);
+                        Check(Display(item, raw, false) == raw && Display(untouched.ParentObject, raw, false) == raw,
+                            "A renamed or third-party item was localized as stock software.");
+                    }
+                    Check(generated.Category == untouched.Category && (Stat.Rand.Next(), Stat.Rnd.Next(), Genkit.Calc.R.Next()) == next,
+                        "Rendering software changed its original category or random draw.");
+                }
+                Check(seen.SetEquals(categories.Keys), "The original schematic generator did not reach all nine categories.");
+                var noRename = new CyberneticsSchemasoft { MaxTier = max };
+                var generic = Item(blueprint, schemaBase, noRename);
+                noRename.InitChip(ChangeName: false);
+                CheckName(generic, schemaBase, Marked(schemaBase, "{{Y|图纸软件}}"));
+                generic.Render.DisplayName = "{{Y|图纸软体}}";
+                CheckName(generic, "{{Y|图纸软体}}", Marked("{{Y|图纸软体}}", "{{Y|图纸软件}}"));
+            }
+
+            var power = new PowerEntry { Class = "FixtureImplantPower", Name = "Tinker I", Cost = 100 };
+            var treeSkill = new SkillEntry { Class = "FixtureImplantSkill", Name = "Bow and Rifle", BaseDisplayName = chinese ? "弓与步枪" : null, Cost = 150 };
+            treeSkill.PowerList.Add(power);
+            var factory = (SkillFactory)Activator.CreateInstance(typeof(SkillFactory), nonPublic: true);
+            factory.SkillByClass.Add(treeSkill.Class, treeSkill);
+            factory.PowersByClass.Add(power.Class, power);
+            caches[0].SetValue(null, factory);
+            caches[1].SetValue(null, new List<SkillEntry> { treeSkill });
+            caches[2].SetValue(null, new List<PowerEntry> { power });
+
+            foreach (string blueprint in new[] { "SingleSkillsoft1", "SingleSkillsoft2", "SingleSkillsoft3" })
+            foreach (bool rename in new[] { false, true })
+            {
+                var chip = new CyberneticsSingleSkillsoft { MinCost = 100, MaxCost = 100 };
+                var item = Item(blueprint, skillBase, chip);
+                chip.InitChip(ChangeName: rename);
+                string raw = rename ? "{{Y|Skillsoft [{{W|Tinker I}}]}}" : skillBase;
+                CheckName(item, raw, Marked(raw, rename ? "{{Y|技能软件 [{{W|工匠 I}}]}}" : "{{Y|技能软件}}"));
+                Check(chip.Skill == power.Class && item.GetPart<CyberneticsBaseItem>().Cost == 4, "Single skill selection or cost changed.");
+                if (!rename)
+                {
+                    item.Render.DisplayName = "{{Y|技能软体}}";
+                    CheckName(item, "{{Y|技能软体}}", Marked("{{Y|技能软体}}", "{{Y|技能软件}}"));
+                }
+                if (blueprint == "SingleSkillsoft1" && rename)
+                {
+                    var unknown = Actor("unidentified chip", "neuter");
+                    randomSamples.SetValue(null, new Dictionary<string, GameObject> { [blueprint] = unknown });
+                    var examiner = new Examiner { ParentObject = item, Complexity = 4, EpistemicStatus = 0, KeepTile = true,
+                        Unknown = "FixtureUnknownChip", Alternate = "FixtureUnknownChip" };
+                    item.AddPart(examiner, DoRegistration: false, Creation: true);
+                    item.RegisterEvent(examiner, PooledEvent<GetDisplayNameEvent>.ID);
+                    string hidden = GetDisplayNameEvent.GetFor(item, raw, AsIfKnown: false, NoConfusion: true);
+                    string known = GetDisplayNameEvent.GetFor(item, raw, AsIfKnown: true, NoConfusion: true);
+                    Check(hidden == "unidentified chip" && known == Marked(raw, "{{Y|技能软件 [{{W|工匠 I}}]}}"),
+                        "The projected name bypassed an examiner's unknown sample: " + hidden + " / " + known + " / " + examiner.EpistemicStatus);
+                }
+            }
+            foreach (bool add in new[] { false, true })
+            foreach (bool rename in new[] { false, true })
+            {
+                var chip = new CyberneticsTreeSkillsoft();
+                var item = Item("TreeSkillsoft", skillBase, chip);
+                chip.InitChip(ChangeName: rename, AddCost: add, CostFactor: 1.5);
+                string raw = rename ? "{{Y|Skillsoft Plus [{{W|Bow and Rifle}}]}}" : skillBase;
+                CheckName(item, raw, Marked(raw, rename ? "{{Y|强化技能软件 [{{W|弓与步枪}}]}}" : "{{Y|强化技能软件}}"));
+                Check(chip.Skill == treeSkill.Class && item.GetPart<CyberneticsBaseItem>().Cost == (add ? 7 : 3),
+                    "Tree selection or original license cost changed.");
+                item.SetIntProperty("ProperNoun", 1);
+                Check(Display(item, raw, false) == raw && Display(item, "{{Y|A named chip}}", false) == "{{Y|A named chip}}",
+                    "A proper or alternate name was overwritten.");
+                if (!rename)
+                {
+                    item.SetIntProperty("ProperNoun", 0);
+                    item.Render.DisplayName = "{{Y|技能软体}}";
+                    CheckName(item, "{{Y|技能软体}}", Marked("{{Y|技能软体}}", "{{Y|强化技能软件}}"));
+                }
+            }
+        }
+        finally
+        {
+            TinkerData._TinkerRecipes = oldRecipes;
+            (Stat.Rand, Stat.Rnd, Stat.Rnd2, Stat.Rnd4, Stat.Rnd5, Genkit.Calc.R) = oldRandom;
+            randomSamples.SetValue(null, oldSamples);
+            for (int i = 0; i < caches.Length; i++)
+                caches[i].SetValue(null, oldCaches[i]);
+        }
+        System.Console.WriteLine("Generated software names: 27 original category/tier combinations, all seven blueprints, costs, colors, name guards and random state.");
     }
 }

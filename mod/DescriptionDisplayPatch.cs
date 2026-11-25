@@ -5,6 +5,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Linq;
     using System.Reflection;
     using System.Reflection.Emit;
+    using Cysharp.Text;
     using HarmonyLib;
     using XRL.Language;
     using XRL.World;
@@ -90,6 +91,34 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             => string.Join("、", slots.Select(slot => NativeParameterReplacers.DescribePart(slot.Trim(), concise: true, out string text) ? text : slot));
     }
 
+    internal static class ImplantSoftwareText
+    {
+        internal static bool TrySchemaTerms(string category, string tier, out string categoryText, out string tierText)
+        {
+            categoryText = tierText = null;
+            return !string.IsNullOrEmpty(category)
+                && Strings.TryGetString("QudL10n Schemasoft Category Title", category.ToLowerInvariant(), out categoryText)
+                && Strings.TryGetString("QudL10n Schemasoft Tier Title", tier.ToLowerInvariant(), out tierText);
+        }
+
+        internal static XRL.IBaseSkillEntry FindSkill(string skill)
+        {
+            if (string.IsNullOrEmpty(skill))
+                return null;
+            var factory = SkillFactory.Factory;
+            return factory.SkillByClass.TryGetValue(skill, out var entry) ? (XRL.IBaseSkillEntry)entry
+                : factory.PowersByClass.TryGetValue(skill, out var power) ? power : null;
+        }
+
+        internal static string SkillLabel(XRL.IBaseSkillEntry entry)
+        {
+            string display = entry.GetDisplayName();
+            if (string.IsNullOrEmpty(display) || display == entry.Name)
+                display = Strings._S("QudL10n DataDisk Skill Fallback", entry.Name);
+            return NativeParameterReplacers.StripRoundMarks(display);
+        }
+    }
+
     [HarmonyPatch(typeof(CyberneticsBaseItem), nameof(CyberneticsBaseItem.HandleEvent), new[] { typeof(GetShortDescriptionEvent) })]
     internal static class ImplantBehaviorDescriptionPatch
     {
@@ -144,8 +173,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string tier = schema.GetTierDisplay();
             string category = schema.Category;
             if (string.IsNullOrEmpty(category) || line != "You gain access to every schematic of " + tier + " " + category + "."
-                || !Strings.TryGetString("QudL10n Schemasoft Category Title", category.ToLowerInvariant(), out string categoryText)
-                || !Strings.TryGetString("QudL10n Schemasoft Tier Title", tier, out string tierText)
+                || !ImplantSoftwareText.TrySchemaTerms(category, tier, out string categoryText, out string tierText)
                 || !Strings.TryGetString(RuleScope, "Schema", out string frame))
                 return line;
             return frame.StartReplace().SetArgument("category", categoryText, Silent: true)
@@ -154,17 +182,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static string Skill(string line, string skill, bool tree)
         {
-            var factory = SkillFactory.Factory;
-            var entry = factory.SkillByClass.TryGetValue(skill, out var skillEntry) ? (XRL.IBaseSkillEntry)skillEntry
-                : factory.PowersByClass.TryGetValue(skill, out var power) ? power : null;
+            var entry = ImplantSoftwareText.FindSkill(skill);
             string name = entry?.Name;
             if (string.IsNullOrEmpty(name) || line != (tree ? "You gain access to the " + name + " skill tree." : "You gain the skill " + name + ".")
                 || !Strings.TryGetString(RuleScope, tree ? "Tree" : "Single", out string frame))
                 return line;
-            string display = entry.GetDisplayName();
-            if (string.IsNullOrEmpty(display) || display == name)
-                display = Strings._S("QudL10n DataDisk Skill Fallback", name);
-            return frame.StartReplace().SetArgument("skill", NativeParameterReplacers.StripRoundMarks(display), Silent: true).ToString();
+            return frame.StartReplace().SetArgument("skill", ImplantSoftwareText.SkillLabel(entry), Silent: true).ToString();
         }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
@@ -176,6 +199,98 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 code.InsertRange(sites[0] + 1, new[] {
                     new CodeInstruction(OpCodes.Ldarg_0), CodeInstruction.Call(typeof(ImplantBehaviorDescriptionPatch), nameof(Project)),
                 });
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class ImplantSoftwareNamePatch
+    {
+        private const string SchemaScope = "QudL10n.LOC-011575";
+        private const string SingleScope = "QudL10n.LOC-011576";
+        private const string TreeScope = "QudL10n.LOC-011577";
+        private const string SchemaPrefix = "{{Y|Schemasoft [{{C|";
+        private const string SinglePrefix = "{{Y|Skillsoft [{{W|";
+        private const string TreePrefix = "{{Y|Skillsoft Plus [{{W|";
+        private const string End = "}}]}}";
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.Method(typeof(DescriptionBuilder), "ToStringCount1"),
+            AccessTools.Method(typeof(DescriptionBuilder), "ToStringCountMany"),
+        };
+
+        private static string Project(string raw, DescriptionBuilder builder)
+        {
+            if (!QuestText.IsChinese || raw == null || raw != builder.PrimaryBase
+                || !raw.StartsWith("{{Y|", StringComparison.Ordinal) || builder.Object is not GameObject item)
+                return raw;
+            string scope = item.Blueprint switch {
+                "Schemasoft2" or "Schemasoft3" or "Schemasoft4" => SchemaScope,
+                "SingleSkillsoft1" or "SingleSkillsoft2" or "SingleSkillsoft3" => SingleScope,
+                "TreeSkillsoft" => TreeScope,
+                _ => null,
+            };
+            if (scope == null || raw != item.DisplayNameBase || item.GetIntProperty("Renamed") != 0 || item.GetHasProperName(AsIfKnown: true))
+                return raw;
+            bool isBase = scope == SchemaScope ? raw is "{{Y|Schemasoft}}" or "{{Y|图纸软体}}"
+                : raw is "{{Y|skillsoft}}" or "{{Y|技能软体}}";
+            if (isBase)
+                return Strings.TryGetString(scope, raw, out string baseName) ? baseName : raw;
+            if (scope == SchemaScope)
+            {
+                var part = item.GetPart<CyberneticsSchemasoft>();
+                if (part == null || string.IsNullOrEmpty(part.Category) || !raw.StartsWith(SchemaPrefix, StringComparison.Ordinal))
+                    return raw;
+                string tier = part.GetTierDisplay(Capitalized: true);
+                if (raw != SchemaPrefix + Grammar.MakeTitleCase(part.Category) + ", " + tier + End
+                    || !ImplantSoftwareText.TrySchemaTerms(part.Category, tier, out string categoryText, out string tierText)
+                    || !Strings.TryGetString(scope, SchemaPrefix + "=categoryTitle=, =tierTitle=" + End, out string frame))
+                    return raw;
+                return frame.StartReplace().SetArgument("categoryTitle", categoryText, Silent: true)
+                    .SetArgument("tierTitle", tierText, Silent: true).ToString();
+            }
+
+            bool tree = scope == TreeScope;
+            string prefix = tree ? TreePrefix : SinglePrefix;
+            if (!raw.StartsWith(prefix, StringComparison.Ordinal))
+                return raw;
+            string skill = tree ? item.GetPart<CyberneticsTreeSkillsoft>()?.Skill : item.GetPart<CyberneticsSingleSkillsoft>()?.Skill;
+            var entry = ImplantSoftwareText.FindSkill(skill);
+            if (entry == null || raw != prefix + entry.Name + End
+                || !Strings.TryGetString(scope, prefix + "=skillName=" + End, out string template))
+                return raw;
+            return template.StartReplace().SetArgument("skillName", ImplantSoftwareText.SkillLabel(entry), Silent: true).ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            int[] exits;
+            if (original.Name == "ToStringCount1")
+            {
+                var last = AccessTools.Field(typeof(DescriptionBuilder), nameof(DescriptionBuilder.LastAdded));
+                exits = Enumerable.Range(1, code.Count - 1).Where(i => code[i - 1].LoadsField(last)).ToArray();
+                if (exits.Length != 2)
+                    return code;
+            }
+            else
+            {
+                var spacing = AccessTools.Method(typeof(DescriptionBuilder), "ShouldAddSpaceBetween");
+                var append = AccessTools.Method(typeof(Utf16ValueStringBuilder), nameof(Utf16ValueStringBuilder.Append), new[] { typeof(string) });
+                int[] checks = Enumerable.Range(1, code.Count - 1).Where(i => code[i].Calls(spacing) && code[i - 1].IsLdloc()).ToArray();
+                if (checks.Length != 1)
+                    return code;
+                int fragment = code[checks[0] - 1].LocalIndex();
+                exits = Enumerable.Range(checks[0] + 1, code.Count - checks[0] - 1)
+                    .Where(i => code[i].Calls(append) && code[i - 1].IsLdloc() && code[i - 1].LocalIndex() == fragment).ToArray();
+                if (exits.Length != 1)
+                    return code;
+            }
+
+            if (exits.Any(i => !PlaceNameGenerationPatch.Unlabelled(code[i])))
+                return code;
+            foreach (int i in exits.Reverse())
+                code.InsertRange(i, new[] { new CodeInstruction(OpCodes.Ldarg_0), CodeInstruction.Call(typeof(ImplantSoftwareNamePatch), nameof(Project)) });
             return code;
         }
     }

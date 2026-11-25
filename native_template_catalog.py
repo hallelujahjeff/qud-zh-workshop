@@ -125,6 +125,11 @@ IMPLANT_DYNAMIC = "QudL10n.ItemEquipment.CyberneticRules"
 IMPLANT_CATEGORIES = "QudL10n Schemasoft Category Title"
 IMPLANT_TIERS = "QudL10n Schemasoft Tier Title"
 IMPLANT_SOCIAL = "CyberneticsSocialCoprocessor GetCyberneticsBehaviorDescriptionEvent Description"
+IMPLANT_SOFTWARE = {
+    "QudL10n.LOC-011575": ("{{Y|Schemasoft [{{C|=categoryTitle=, =tierTitle=}}]}}", "Schemasoft", "图纸软体", "图纸软件"),
+    "QudL10n.LOC-011576": ("{{Y|Skillsoft [{{W|=skillName=}}]}}", "skillsoft", "技能软体", "技能软件"),
+    "QudL10n.LOC-011577": ("{{Y|Skillsoft Plus [{{W|=skillName=}}]}}", "skillsoft", "技能软体", "强化技能软件"),
+}
 INSPECT_EFFECT = "Description LongDescription Effect"
 INSPECT_GENDER = "Description LongDescription Gender"
 INSPECT_LISTS = {
@@ -189,6 +194,11 @@ def add_inspection_entries(root, inputs):
         raise ValueError(f"Expected one social coprocessor template, found {len(social)}.")
     original, node = social[0]
     templates[IMPLANT_SOCIAL, original] = CLEAN.sub("", value(node)).replace("额外向 =proselytizeLimitBonus= 个生物布道", "多向 =proselytizeLimitBonus= 个生物布道") + marker
+    for scope, (raw, stock, workshop, label) in IMPLANT_SOFTWARE.items():
+        display = CLEAN.sub("", value(inputs[scope, raw])).replace("蓝图软件", "图纸软件")
+        templates[scope, raw] = display + marker
+        for base in (stock, workshop):
+            templates[scope, "{{Y|" + base + "}}"] = "{{Y|" + label + "}}" + marker
     existing = {(node.get("Context") or "", node.get("ID")) for node in root.iter("string")}
     overlap = existing.intersection(templates)
     if overlap:
