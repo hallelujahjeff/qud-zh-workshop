@@ -15,7 +15,7 @@ PREFIXES = {
     "EffectName.": "EffectName:", "StatBoostName.": "StatBoostName:",
 }
 DYNAMIC = ("AbilityCounter.Clone", "AbilityCounter.Quills", "TetheredRecoil",
-           "FlamingRayDetails", "InflatableAxons", "FabricatedAbility")
+           "FlamingRayDetails", "InflatableAxons", "FabricatedAbility", "RecoilerDestinationStatus")
 BOOK = "QudL10n.LOC-011481"
 BOOK_LABELS = {"&WActive Effects&Y - =objectName=": "Book:Title", "No active effects.": "Book:Empty"}
 STASIS_NAMES = {
@@ -105,7 +105,8 @@ def generate(release, catalog, stock_data):
             add("StatisticTemplate", "Statistic:" + part(suffix.removeprefix("StatisticTemplate.")) + raw, value)
             continue
         if suffix in DYNAMIC:
-            add("Dynamic", suffix + ":" + raw, value)
+            text = value.replace("反冲", "回溯") if suffix == "TetheredRecoil" else value
+            add("Dynamic", suffix + ":" + raw, text, revised=suffix in {"TetheredRecoil", "RecoilerDestinationStatus"})
             continue
         for prefix, group in PREFIXES.items():
             if suffix.startswith(prefix):

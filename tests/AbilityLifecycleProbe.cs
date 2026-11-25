@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection.Emit;
 using System.Xml.Linq;
+using HallelujahJeff.QudZhWorkshopProbe;
 using HarmonyLib;
 using Qud.UI;
 using XRL;
@@ -107,6 +108,7 @@ internal static partial class QuestPreviewProbe
             Check(lastPopup == expected && added.Command == "FixtureConk" && added.ID == id
                 && added.DisplayName == "Conk" && added.Class == "Skills", "Wrong acquired ability popup or identity: " + lastPopup);
             Record("acquired popup", lastPopup);
+            VerifyAbilityRecoilerNames(chinese, actor, core.Game, Record);
             lastPopup = null;
             actor.Abilities.AddAbility("Silent fixture", "SilentFixture", "Skills", Silent: true);
             Check(lastPopup == null, "Registering a silent ability showed a popup.");
@@ -132,6 +134,15 @@ internal static partial class QuestPreviewProbe
             Check(shown == (chinese ? "肉体变异" : "Physical Mutations") && category.collapsed
                 && category.Id == "Category Physical Mutations", "Wrong category display or collapse identity: " + shown);
             Record("category panel", shown);
+            foreach (string reason in new[] { null, ability.DisabledMessage })
+            {
+                ability.DisabledMessage = reason;
+                lastPopup = null;
+                panel.HandleSelectLeft(new AbilityManagerLineData { ability = ability });
+                Check(lastPopup == ability.NotUsableDescription && !string.IsNullOrEmpty(lastPopup),
+                    "The modern denial popup lost the stock reason.");
+                Record("modern denial popup", lastPopup);
+            }
         }
         finally
         {
@@ -146,6 +157,27 @@ internal static partial class QuestPreviewProbe
         var selfTargets = (int[])AccessTools.Field(warnings, "SelfTargetTokens").GetValue(null);
         var warningInstructions = rules.Select(rule => rule.Token).Distinct().ToDictionary(token => token,
             token => PatchProcessor.GetCurrentInstructions(module.ResolveMethod(token)));
+        var previousSorts = AbilityManagerScreen.SortModes;
+        try
+        {
+            WithWorkshopStatusStrings(chinese, workshop, () =>
+            {
+                AbilityManagerScreen.SortModes = null;
+                for (int mode = 0; mode <= 1; mode++)
+                {
+                    panel.CurrentSortMode = mode;
+                    string sort = panel.GetSortModeDescription();
+                    string label = chinese ? mode == 0 ? "自定义" : "按类别" : mode == 0 ? "Custom" : "By Class";
+                    Check(sort.Contains("{{w|" + label + "}}") && panel.CurrentSortMode == mode,
+                        "The native sort description lost its active mode or color: " + sort);
+                    Record("native sort mode " + mode, sort);
+                }
+            });
+        }
+        finally
+        {
+            AbilityManagerScreen.SortModes = previousSorts;
+        }
         Check(rules.Length == 21 && selfTargets.Length == 2, "Incomplete warning bootstrap.");
         foreach (var rule in rules)
         {
@@ -193,6 +225,111 @@ internal static partial class QuestPreviewProbe
             VerifyAbilityCooldown(chinese, chinese ? workshop : stock, Record);
         File.WriteAllLines(Path.Combine(auditDirectory, "harmony-ability-lifecycle-" + (chinese ? "zh" : "en") + ".csv"), audit);
         System.Console.WriteLine("Ability lifecycle: gained and silent registration, cooldown and disabled branches, modern display, 21 warnings and two self-target prompts passed.");
+    }
+
+    private static string abilityRecoilerFixtureRaw;
+    private static bool abilityRecoilerFixtureTethered;
+
+    private static bool AbilityRecoilerSubject(IActivePart __instance, ref GameObject __result)
+    {
+        if (__instance is not TetheredOnboardRecoilerTeleporter)
+            return true;
+        __result = __instance.ParentObject;
+        return false;
+    }
+
+    private static bool AbilityRecoilerPlace(ref string __result) { __result = abilityRecoilerFixtureRaw; return false; }
+    private static bool AbilityRecoilerTether(ref bool __result) { __result = abilityRecoilerFixtureTethered; return false; }
+
+    private static void VerifyAbilityRecoilerNames(bool chinese, GameObject owner, XRLGame game, Action<string, string> record)
+    {
+        const string destination = "JoppaWorld.3.3.1.1.10";
+        var oldManager = game.ZoneManager;
+        var oldFlags = game.BooleanGameState;
+        var fixture = new Harmony("qud.zh.ability-recoiler-fixture");
+        void Bind(System.Reflection.MethodBase method, string prefix) => fixture.Patch(method,
+            prefix: new HarmonyMethod(typeof(QuestPreviewProbe), prefix));
+        try
+        {
+            game.ZoneManager = new ZoneManager();
+            game.BooleanGameState = new Dictionary<string, bool>();
+            Bind(AccessTools.Method(typeof(IActivePart), nameof(IActivePart.GetActivePartFirstSubject), Type.EmptyTypes), nameof(AbilityRecoilerSubject));
+            Bind(AccessTools.Method(typeof(ZoneManager), nameof(ZoneManager.GetZoneBaseDisplayName), new[] { typeof(string), typeof(bool) }), nameof(AbilityRecoilerPlace));
+            Bind(AccessTools.Method(typeof(CyberneticsOnboardRecoilerImprinting), nameof(CyberneticsOnboardRecoilerImprinting.GetName)), nameof(AbilityRecoilerPlace));
+            Bind(AccessTools.Method(typeof(CyberneticsOnboardRecoilerTeleporter), nameof(CyberneticsOnboardRecoilerTeleporter.GetName)), nameof(AbilityRecoilerPlace));
+            Bind(AccessTools.DeclaredMethod(typeof(TetheredOnboardRecoilerTeleporter), "ValidateTether"), nameof(AbilityRecoilerTether));
+
+            var tethered = new TetheredOnboardRecoilerTeleporter { ParentObject = owner, DestinationZone = destination };
+            abilityRecoilerFixtureRaw = "{{Y|Joppa}}";
+            tethered.Initialize();
+            var tetheredEntry = owner.GetActivatedAbility(tethered.AbilityID);
+            string abilityDisplay = AbilityStatusText.AbilityName(tetheredEntry);
+            Check(abilityDisplay == (chinese ? "回溯至{{Y|乔帕}}" + StatusMark : "Recoil to {{Y|Joppa}}")
+                && tetheredEntry.DisplayName == "Recoil to {{Y|Joppa}}" && AbilityRecoilerNames.Registering == null,
+                "Tethered recoiler lost its original name, color or registered place: " + abilityDisplay);
+            record("tethered recoiler original destination", abilityDisplay);
+            foreach (bool tetherWorks in new[] { true, false })
+            {
+                abilityRecoilerFixtureTethered = tetherWorks;
+                var stats = new StatCollector { mode = "ability CommandActivateTetheredRecoilerTeleporter" };
+                tethered.CollectStats(stats);
+                string status = chinese ? (tetherWorks ? "已系连" : "已断开") + StatusMark : tetherWorks ? "Tethered" : "Broken";
+                Check(stats.Get("Destination") == (chinese ? "{{Y|乔帕}}" : "{{Y|Joppa}}") && stats.Get("TetherStatus") == status,
+                    "Tethered details changed the destination, original color or validation result.");
+                record("tethered recoiler details", status);
+            }
+
+            game.ZoneManager.SetZoneNamedByPlayer(destination, true);
+            tethered.Initialize();
+            abilityDisplay = AbilityStatusText.AbilityName(tetheredEntry);
+            Check(abilityDisplay == (chinese ? "回溯至{{Y|Joppa}}" + StatusMark : "Recoil to {{Y|Joppa}}")
+                && owner.GetActivatedAbility(tethered.AbilityID) == tetheredEntry && tethered.DestinationZone == destination,
+                "An authored place name or the existing ability identity was replaced.");
+            record("tethered recoiler authored destination", abilityDisplay);
+            var custom = new StatCollector { mode = "ability CommandActivateTetheredRecoilerTeleporter" };
+            tethered.CollectStats(custom);
+            Check(custom.Get("Destination") == "{{Y|Joppa}}", "Tethered details rewrote the authored destination.");
+            tethered.DestinationZone = "";
+            var unset = new StatCollector { mode = "ability CommandActivateTetheredRecoilerTeleporter" };
+            tethered.CollectStats(unset);
+            Check(unset.Get("Destination") == (chinese ? "{{R|未初始化}}" + StatusMark : "{{R|Uninitialized}}"),
+                "The uninitialized tether lost its original warning color.");
+            record("tethered recoiler unset destination", unset.Get("Destination"));
+
+            var implant = new GameObject();
+            GC.SuppressFinalize(implant);
+            implant.AddPart(new CyberneticsBaseItem { ImplantedOn = owner }, DoRegistration: false);
+            var teleporter = new CyberneticsOnboardRecoilerTeleporter { ParentObject = implant, DestinationZone = destination };
+            implant.AddPart(teleporter, DoRegistration: false);
+            teleporter.ActivatedAbilityID = owner.Abilities.AddAbility("Recoil", "QuDTestImplantedRecoiler", "Cybernetics",
+                Silent: true, CommandForDescription: "CommandActivateOnboardRecoilerTeleporter");
+            var imprinting = new CyberneticsOnboardRecoilerImprinting { ParentObject = implant };
+            var onboard = owner.GetActivatedAbility(teleporter.ActivatedAbilityID);
+            game.ZoneManager.SetZoneNamedByPlayer(destination, false);
+            abilityRecoilerFixtureRaw = "a {{Y|salt desert}}";
+            imprinting.UpdateName();
+            abilityDisplay = AbilityStatusText.AbilityName(onboard);
+            Check(abilityDisplay == (chinese ? "回溯至{{Y|盐漠}}" + StatusMark : "Recoil to a {{Y|salt desert}}")
+                && onboard.DisplayName == "Recoil to a {{Y|salt desert}}" && onboard.Command == "QuDTestImplantedRecoiler",
+                "The onboard recoiler lost its original command or leaked a stock article: " + abilityDisplay);
+            record("onboard recoiler original destination", abilityDisplay);
+            var onboardStats = new StatCollector { mode = "ability CommandActivateOnboardRecoilerTeleporter" };
+            teleporter.CollectStats(onboardStats);
+            Check(onboardStats.Get("Location") == (chinese ? "{{Y|盐漠}}" : "a {{Y|salt desert}}"), "Wrong onboard detail destination.");
+            abilityRecoilerFixtureRaw = null;
+            teleporter.DestinationZone = "";
+            var emptyOnboard = new StatCollector { mode = "ability CommandActivateOnboardRecoilerTeleporter" };
+            teleporter.CollectStats(emptyOnboard);
+            Check(emptyOnboard.Get("Location") == (chinese ? "未记录" + StatusMark : "none"), "Wrong onboard empty location.");
+            record("onboard recoiler unset destination", emptyOnboard.Get("Location"));
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            abilityRecoilerFixtureRaw = null;
+            game.ZoneManager = oldManager;
+            game.BooleanGameState = oldFlags;
+        }
     }
 
     private static (GameObject Source, string Message, char Color, bool FromDialog, bool Popup, bool Always)? lastCooldownNotice;

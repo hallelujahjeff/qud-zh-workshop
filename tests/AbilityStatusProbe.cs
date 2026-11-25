@@ -250,7 +250,8 @@ internal static partial class QuestPreviewProbe
         DynamicName("CommandQuillFling", "Quill Fling [1 quill left]", "飞羽弹射［剩余 1 根棘刺］");
         DynamicName("CommandQuillFling", "Quill Fling [27 quills left]", "飞羽弹射［剩余 27 根棘刺］");
         DynamicName("CommandClone", "Clone [0 left]", "克隆［剩余 0 次］");
-        DynamicName("CommandActivateTetheredRecoilerTeleporter", "Recoil to {{Y|乔帕}}", "反冲至{{Y|乔帕}}");
+        DynamicName("CommandActivateTetheredRecoilerTeleporter", "Recoil", "回溯" + StatusMark);
+        DynamicName("CommandActivateTetheredRecoilerTeleporter", "Recoil to {{Y|乔帕}}", "回溯至{{Y|乔帕}}" + StatusMark);
         DynamicName("ActivateFabricateFromSelf", "Fabricate {{C|lead slugs}}", "制造{{C|铅弹}}");
         DynamicName("ModCommand", "Conk", "Conk");
         DynamicName("ActivateFabricateFromSelf", "Fabricate user samples", "Fabricate user samples");

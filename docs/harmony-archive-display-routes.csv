@@ -199,3 +199,12 @@
 0600D4ED,XRL.UI.JournalScreen.Show,0.146.0,Harmony 直接挂钩,键鼠与手柄实跑原绘制和地点命名，保留原标签身份、输入结果、日期及六处纪事参数
 0600D4E9,XRL.UI.JournalScreen.HandleInsert,0.146.0,Harmony 直接挂钩,实跑新增笔记并保留输入原文和字段长度
 0600D4EA,XRL.UI.JournalScreen.HandleDelete,0.146.0,Harmony 直接挂钩及既有食谱挂钩,三处确认复用同一译文，验证拒绝删除和食谱专用路径
+0600D5FD,XRL.UI.AbilityManager.Show,0.147.0,核对既有能力显示出口,核对固定按键、状态颜色、两种冷却及原版排序，补齐动态回溯目的地
+060028DD,Qud.UI.AbilityManagerLine.setData,0.147.0,原版模板与共用能力名,完整复核能力名及动态计数，共用地名显示并保留真实的能力身份
+060028F6,Qud.UI.AbilityManagerScreen.HandleSelectLeft,0.147.0,既有不可用提示,双语实跑原版拒绝弹窗，保留自定义原因和拒绝结果
+060028F7,Qud.UI.AbilityManagerScreen.HandleHighlightLeft,0.147.0,共用能力显示出口,复核能力标题、详情、数值及原版分类
+0600FA52,XRL.World.Parts.ActivatedAbilityEntry.TrySendCommandEventOnPlayer 的回调,0.147.0,既有不可用原因,核对原版队列捕获同一个不可用原因，保留世界地图检查及原触发
+06009F38,XRL.World.Parts.CyberneticsOnboardRecoilerImprinting.UpdateName,0.147.0,关联显示目的地,实跑原版名称更新，保留原动态命令和存储标题
+06009F41,XRL.World.Parts.CyberneticsOnboardRecoilerTeleporter.CollectStats,0.147.0,共用地名显示出口,实跑记录和未记录两种位置，保留原统计键和英文
+0600A04C,XRL.World.Parts.TetheredOnboardRecoilerTeleporter.CollectStats,0.147.0,共用地名与状态显示出口,实跑玩家自定地名、未初始化和两种系连结果
+0600A04F,XRL.World.Parts.TetheredOnboardRecoilerTeleporter.CheckAbility,0.147.0,关联显示目的地,实跑原版注册及更新，核对标签颜色、命令及原能力 ID

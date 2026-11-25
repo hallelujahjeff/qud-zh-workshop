@@ -5,12 +5,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Linq;
     using System.Reflection;
     using System.Reflection.Emit;
+    using System.Runtime.CompilerServices;
     using System.Text.RegularExpressions;
     using ConsoleLib.Console;
     using HarmonyLib;
     using Qud.UI;
     using XRL;
     using XRL.Language;
+    using XRL.Templates;
     using XRL.UI;
     using XRL.World;
     using XRL.World.Capabilities;
@@ -93,10 +95,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return source;
             string command = ability._DescriptionCommand ?? ability.Command;
             return Match("AbilityName", command, source) ?? Match("AbilityName", ability.Command, source)
-                ?? DynamicName(command, source) ?? source;
+                ?? DynamicName(ability, command, source) ?? source;
         }
 
-        private static string DynamicName(string command, string source)
+        private static string DynamicName(ActivatedAbilityEntry ability, string command, string source)
         {
             if (command == "CommandQuillFling" || command == "CommandClone")
             {
@@ -105,14 +107,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 string template = match.Success ? Text(quill ? "AbilityCounter.Quills:Remaining" : "AbilityCounter.Clone:Remaining") : null;
                 return template?.StartReplace().SetArgument("amount", match.Groups[1].Value, Silent: true).ToString();
             }
-            if (command == "CommandActivateTetheredRecoilerTeleporter")
+            if (command is "CommandActivateTetheredRecoilerTeleporter" or "CommandActivateOnboardRecoilerTeleporter")
             {
                 const string prefix = "Recoil to ";
                 if (source == "Recoil")
                     return Text("TetheredRecoil:Recoil");
                 if (source.StartsWith(prefix, StringComparison.Ordinal) && source.Length > prefix.Length)
                     return Text("TetheredRecoil:Destination")?.StartReplace()
-                        .SetArgument("zone", source.Substring(prefix.Length), Silent: true).ToString();
+                        .SetArgument("zone", AbilityRecoilerNames.Present(ability, source.Substring(prefix.Length)), Silent: true).ToString();
             }
             if (command == "ActivateFabricateFromSelf" && source.StartsWith("Fabricate ", StringComparison.Ordinal))
             {
@@ -511,6 +513,132 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static void Postfix(MethodBase __originalMethod, ref string __result)
             => __result = AbilityStatusText.CookingDescription(__result, __originalMethod.DeclaringType == typeof(ProceduralCookingTriggeredAction));
+    }
+
+    internal static class AbilityRecoilerNames
+    {
+        private sealed class Destination { internal ITeleporter Teleporter; }
+
+        private static readonly ConditionalWeakTable<ActivatedAbilityEntry, Destination> Sources = new();
+        [ThreadStatic] internal static TetheredOnboardRecoilerTeleporter Registering;
+
+        internal static void Remember(ActivatedAbilityEntry entry, ITeleporter teleporter)
+        {
+            if (entry != null)
+                Sources.GetValue(entry, _ => new Destination()).Teleporter = teleporter;
+        }
+
+        internal static string Present(ActivatedAbilityEntry entry, string raw)
+        {
+            var teleporter = Sources.TryGetValue(entry, out var source) ? source.Teleporter
+                : entry.Command == TetheredOnboardRecoilerTeleporter.ABL_CMD ? Registering : null;
+            return Present(raw, teleporter);
+        }
+
+        internal static string Present(string raw, ITeleporter teleporter)
+        {
+            if (teleporter == null || string.IsNullOrEmpty(teleporter.DestinationZone)
+                || The.ZoneManager == null || The.ZoneManager.GetZoneNamedByPlayer(teleporter.DestinationZone))
+                return raw;
+            string display = PlaceText.PresentDecorated(raw);
+            if (display == raw)
+            {
+                string bare = NarrativeDisplayPatch.Reference(raw);
+                string localized = PlaceText.PresentDecorated(bare);
+                if (localized != bare)
+                    display = localized;
+            }
+            return NativeParameterReplacers.StripRoundMarks(display);
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class RecoilerDestinationDetails
+    {
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(TetheredOnboardRecoilerTeleporter), nameof(TetheredOnboardRecoilerTeleporter.CollectStats));
+            yield return AccessTools.DeclaredMethod(typeof(CyberneticsOnboardRecoilerTeleporter), nameof(CyberneticsOnboardRecoilerTeleporter.CollectStats));
+        }
+
+        private static void Set(StatCollector stats, string key, string value, bool changes, int changedState,
+            ITeleporter part, bool isStatus)
+        {
+            if (QuestText.IsChinese)
+                value = isStatus || key == "TetherStatus" ? AbilityStatusText.Text("RecoilerDestinationStatus:" + value) ?? value
+                    : AbilityRecoilerNames.Present(value, part);
+            stats.Set(key, value, changes, changedState);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var set = AccessTools.DeclaredMethod(typeof(StatCollector), nameof(StatCollector.Set),
+                new[] { typeof(string), typeof(string), typeof(bool), typeof(int) });
+            for (int index = 0; index < code.Count; index++)
+            {
+                var op = code[index];
+                if (op.Calls(set) && index >= 3)
+                {
+                    bool defaultLocation = code[index - 3].operand is "none" or "{{R|Uninitialized}}";
+                    yield return new CodeInstruction(OpCodes.Ldarg_0);
+                    yield return new CodeInstruction(defaultLocation ? OpCodes.Ldc_I4_1 : OpCodes.Ldc_I4_0);
+                    op.opcode = OpCodes.Call;
+                    op.operand = AccessTools.DeclaredMethod(typeof(RecoilerDestinationDetails), nameof(Set));
+                }
+                yield return op;
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(TetheredOnboardRecoilerTeleporter), "CheckAbility")]
+    internal static class TetheredAbilityNameSource
+    {
+        private static void Prefix(TetheredOnboardRecoilerTeleporter __instance, out TetheredOnboardRecoilerTeleporter __state)
+        {
+            __state = AbilityRecoilerNames.Registering;
+            AbilityRecoilerNames.Registering = __instance;
+        }
+
+        private static void Finalizer(TetheredOnboardRecoilerTeleporter __state) => AbilityRecoilerNames.Registering = __state;
+
+        private static void Remember(GameObject owner, TetheredOnboardRecoilerTeleporter part)
+            => AbilityRecoilerNames.Remember(owner.GetActivatedAbility(part.AbilityID), part);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var identity = AccessTools.Field(typeof(TetheredOnboardRecoilerTeleporter), nameof(TetheredOnboardRecoilerTeleporter.AbilityID));
+            var name = AccessTools.Field(typeof(ActivatedAbilityEntry), nameof(ActivatedAbilityEntry.DisplayName));
+            foreach (var op in instructions)
+            {
+                yield return op;
+                if (op.StoresField(identity) || op.StoresField(name))
+                {
+                    yield return CodeInstruction.LoadLocal(0);
+                    yield return new CodeInstruction(OpCodes.Ldarg_0);
+                    yield return CodeInstruction.Call(typeof(TetheredAbilityNameSource), nameof(Remember));
+                }
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(CyberneticsOnboardRecoilerImprinting), nameof(CyberneticsOnboardRecoilerImprinting.UpdateName))]
+    internal static class OnboardAbilityNameSource
+    {
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var name = AccessTools.Field(typeof(ActivatedAbilityEntry), nameof(ActivatedAbilityEntry.DisplayName));
+            foreach (var op in instructions)
+            {
+                yield return op;
+                if (op.StoresField(name))
+                {
+                    yield return CodeInstruction.LoadLocal(1);
+                    yield return CodeInstruction.LoadLocal(0);
+                    yield return CodeInstruction.Call(typeof(AbilityRecoilerNames), nameof(AbilityRecoilerNames.Remember));
+                }
+            }
+        }
     }
 
     [HarmonyPatch]
