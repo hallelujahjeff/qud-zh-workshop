@@ -66,6 +66,128 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch]
+    internal static class EitherOrPetNoticePatch
+    {
+        private static readonly int[] ExplodeOffsets =
+            { 0x77, 0xDB, 0x188, 0x23B, 0x36C, 0x45B, 0x48B, 0x5B8, 0x647, 0x67E, 0x6B5, 0x714 };
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.Method(typeof(PetEitherOr), nameof(PetEitherOr.trigger));
+            yield return AccessTools.Method(typeof(PetEitherOr), nameof(PetEitherOr.explode));
+        }
+
+        internal static string Render(string original, PetEitherOr part, string site, object detail)
+        {
+            if (!CreatureNoticeText.TryText("Statement", site, out string template))
+                return original;
+            var message = template.StartReplace()
+                .SetArgument("pet", NativeParameterReplacers.StripRoundMarks(part.ParentObject.DisplayNameOnly));
+            switch (site)
+            {
+                case "LOC-004498" when detail is GameObject creature:
+                    message.SetArgument("creature", NativeParameterReplacers.StripRoundMarks(creature.DisplayNameOnly));
+                    break;
+                case "LOC-004500" when detail is List<string> objects:
+                    message.SetArgument("objects", NativeParameterReplacers.List(null,
+                        objects.Select(NativeParameterReplacers.StripRoundMarks).ToArray()));
+                    break;
+                case "LOC-004501" when detail is GameObject puddle && puddle.LiquidVolume != null:
+#pragma warning disable CS0618 // The archive uses the mixture name without its container or amount.
+                    message.SetArgument("liquid", NativeParameterReplacers.StripRoundMarks(puddle.LiquidVolume.GetLiquidName()));
+#pragma warning restore CS0618
+                    break;
+                case "LOC-004498":
+                case "LOC-004500":
+                case "LOC-004501":
+                    return original;
+            }
+            return message.ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var offsets = FixedNoticePatch.StockOffsets(code);
+            bool trigger = original.Name == nameof(PetEitherOr.trigger);
+            int[] expected = trigger ? new[] { 0x17 } : ExplodeOffsets;
+            var add = AccessTools.Method(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.AddPlayerMessage),
+                new[] { typeof(string), typeof(string), typeof(bool) });
+            var sites = Enumerable.Range(2, code.Count - 2).Where(i => code[i].Calls(add)).ToArray();
+            if (!sites.Select(i => offsets[i]).SequenceEqual(expected)
+                || sites.Any(i => code[i - 2].opcode != OpCodes.Ldnull || code[i - 1].opcode != OpCodes.Ldc_I4_1
+                    || !PlaceNameGenerationPatch.Unlabelled(code[i - 2])))
+                return code;
+            for (int index = sites.Length - 1; index >= 0; index--)
+            {
+                int loc = trigger ? 4493 : 4494 + index;
+                var detail = loc switch
+                {
+                    4498 => new CodeInstruction(OpCodes.Ldloc_S, (byte)7),
+                    4500 => new CodeInstruction(OpCodes.Ldloc_S, (byte)8),
+                    4501 => new CodeInstruction(OpCodes.Ldloc_S, (byte)12),
+                    _ => new CodeInstruction(OpCodes.Ldnull),
+                };
+                code.InsertRange(sites[index] - 2, new[] {
+                    new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldstr, $"LOC-{loc:000000}"),
+                    detail, CodeInstruction.Call(typeof(EitherOrPetNoticePatch), nameof(Render))
+                });
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(Preacher), nameof(Preacher.PreacherHomily), new[] { typeof(GameObject), typeof(bool) })]
+    internal static class PreacherNoticePatch
+    {
+        private static string Frozen(string original) => CreatureNoticeText.Lookup(original, "Sermon");
+
+        private static string Sermon(string prefix, string line, string postfix, Preacher preacher)
+        {
+            if (QuestText.IsChinese && preacher.Postfix is "'}}" or "”}}")
+            {
+                string key = preacher.Prefix switch
+                {
+                    "The preacher says, {{W|'" or "布道者说：{{W|“" => "Sermon",
+                    "=subject.T= =verb:yell= {{W|'" => "Yell",
+                    "=subject.T= =verb:say= {{W|'" => "Say",
+                    _ => null,
+                };
+                if (key != null && CreatureNoticeText.TryText(key, "Sermon", out string frame))
+                    return frame.StartReplace().SetArgument("speaker", preacher.ParentObject)
+                        .SetArgument("line", NativeParameterReplacers.StripRoundMarks(line)).ToString();
+            }
+            return string.Concat(prefix, line, postfix);
+        }
+
+        private static string Particle(string prefix, string line, string postfix) =>
+            CreatureNoticeText.TryText("Particle", "Sermon", out string frame)
+                ? frame.StartReplace().SetArgument("line", NativeParameterReplacers.StripRoundMarks(line)).ToString()
+                : string.Concat(prefix, line, postfix);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var offsets = FixedNoticePatch.StockOffsets(code);
+            int frozen = Array.IndexOf(offsets, 0x43);
+            int sermon = Array.IndexOf(offsets, 0x106);
+            int particle = Array.IndexOf(offsets, 0x156);
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat),
+                new[] { typeof(string), typeof(string), typeof(string) });
+            if (frozen < 1 || sermon < 0 || particle < 0
+                || !code[frozen - 1].LoadsField(AccessTools.Field(typeof(Preacher), nameof(Preacher.Frozen)))
+                || !code[sermon].Calls(concat) || !code[particle].Calls(concat)
+                || !PlaceNameGenerationPatch.Unlabelled(code[frozen]) || !PlaceNameGenerationPatch.Unlabelled(code[sermon]))
+                return code;
+            code[particle].operand = AccessTools.Method(typeof(PreacherNoticePatch), nameof(Particle));
+            code[sermon].operand = AccessTools.Method(typeof(PreacherNoticePatch), nameof(Sermon));
+            code.Insert(sermon, new CodeInstruction(OpCodes.Ldarg_0));
+            code.Insert(frozen, CodeInstruction.Call(typeof(PreacherNoticePatch), nameof(Frozen)));
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(SoupSludge), nameof(SoupSludge.CatalyzeMessage))]
     internal static class SludgeCatalyzeNoticePatch
     {

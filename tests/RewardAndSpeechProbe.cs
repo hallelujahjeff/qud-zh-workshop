@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Xml.Linq;
 using HarmonyLib;
 using Qud.API;
 using XRL;
@@ -165,7 +167,7 @@ internal static partial class QuestPreviewProbe
         }
     }
 
-    private static void VerifyRewardAndSpeech(bool chinese, GameObject player, GameObject zealotObject)
+    private static void VerifyRewardAndSpeech(bool chinese, GameObject player, GameObject zealotObject, string workshop)
     {
         if (AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.KithAndKinRewardPatch") == null)
             return;
@@ -276,6 +278,7 @@ internal static partial class QuestPreviewProbe
                     && lastPopup == null && speechParticles.Count == 0 && Stat.Rnd.Next() == new Random(71).Next(),
                     "The inaudible or frozen branch changed: " + stepOutput.FirstOrDefault().Message);
             }
+            VerifyPreacherSermons(chinese, player, zealotObject, workshop);
         }
         finally
         {
@@ -287,6 +290,66 @@ internal static partial class QuestPreviewProbe
         }
         System.Console.WriteLine("Reward and zealot: stock reward menu, item and scrap grants, 4 declamations, dialogue, log and particle channels, audibility, frozen branch and RNG verified.");
         VerifyConversationItemReceipt(chinese, player);
+    }
+
+    private static void VerifyPreacherSermons(bool chinese, GameObject player, GameObject speaker, string workshop)
+    {
+        var creatures = XDocument.Load(Path.Combine(workshop, "Creatures.xml"));
+        var books = XDocument.Load(Path.Combine(workshop, "Books.xml"));
+        const string englishPrefix = "The preacher says, {{W|'";
+        speaker.Physics._Temperature = 25;
+        speechAudible = true;
+        foreach (string book in new[] { "Preacher1", "Preacher2", "Preacher3", "Preacher4", "HighSermon" })
+        {
+            string asset = book == "HighSermon" ? "High Priest Eschelstadt" : "Mechanimist Preacher " + book[^1];
+            var overlay = creatures.Descendants("object").Single(n => (string)n.Attribute("Name") == asset)
+                .Elements("part").Single(n => (string)n.Attribute("Name") == "Preacher");
+            string[] lines = chinese ? books.Descendants("book").Single(n => (string)n.Attribute("ID") == book)
+                .Elements("page").Take(2).Select(n => n.Value.Trim()).ToArray() : new[] { "First line.", "Second line..." };
+            var sermon = new Preacher {
+                ParentObject = speaker, Book = book, inOrder = true, Lines = lines,
+                Prefix = chinese ? (string)overlay.Attribute("Prefix") : englishPrefix,
+            };
+            int seed = Enumerable.Range(0, 10).First(i => new Random(i).Next(0, 2) == 0);
+            Stat.Rnd = new Random(seed);
+            foreach (bool dialog in new[] { false, true })
+            {
+                string line = lines[dialog ? 1 : 0];
+                lastPopup = null;
+                stepOutput.Clear();
+                speechParticles.Clear();
+                sermon.PreacherHomily(dialog ? player : null, dialog);
+                string expected = chinese ? "布道者说道：{{W|「" + line + "」}}" + StatusMark : englishPrefix + line + "'}}";
+                string particleLine = line.EndsWith(".") && !line.EndsWith("...") ? line[..^1] : line;
+                string particle = chinese ? "{{W|「" + particleLine + "」}}" + StatusMark : "{{W|'" + particleLine + "'}}";
+                Check(dialog ? lastPopup == expected && stepOutput.Count == 0 && speechParticles.Count == 0
+                    : lastPopup == null && stepOutput.Count == 1 && stepOutput[0].Message == expected
+                        && speechParticles.SequenceEqual(new[] { (particle, true) }),
+                    "Wrong preacher line, order or display channel: " + (lastPopup ?? stepOutput.FirstOrDefault().Message));
+            }
+        }
+        foreach (var (verb, zh) in new[] { ("yell", "高喊"), ("say", "说道") })
+        {
+            var generic = new Preacher { ParentObject = speaker, Lines = new[] { "A line." }, Prefix = "=subject.T= =verb:" + verb + "= {{W|'" };
+            lastPopup = null;
+            generic.PreacherHomily(player, true);
+            string expected = chinese ? "=subject.name=".StartReplace().SetSubject(speaker).ToString() + zh + "：{{W|「A line.」}}" + StatusMark
+                : generic.Prefix.StartReplace().SetSubject(speaker).ToString() + "A line." + generic.Postfix;
+            Check(lastPopup == expected, "Wrong generic preacher wrapper: " + lastPopup + " / " + expected);
+        }
+        var fallback = new Preacher { ParentObject = speaker, Lines = new[] { "Custom line." }, Prefix = "{{Y|Custom ", Postfix = "}}" };
+        lastPopup = null;
+        fallback.PreacherHomily(player, true);
+        Check(lastPopup == "{{Y|Custom Custom line.}}", "A custom preacher wrapper changed: " + lastPopup);
+        speaker.Physics._Temperature = speaker.Physics.BrittleTemperature;
+        lastPopup = null;
+        stepOutput.Clear();
+        speechParticles.Clear();
+        new Preacher { ParentObject = speaker }.PreacherHomily(null, false);
+        Check(lastPopup == null && speechParticles.Count == 0 && stepOutput.Count == 1
+            && stepOutput[0].Message == (chinese ? "你听见有人低声嘟囔，听不清在说什么。" + StatusMark : "You hear inaudible mumbling."),
+            "Wrong frozen preacher fallback: " + stepOutput.FirstOrDefault().Message);
+        Console.WriteLine("Preacher: five Workshop book and creature wrappers, original dialogue, log and particle routes, and custom/frozen fallback passed.");
     }
 
     private static void VerifyConversationItemReceipt(bool chinese, GameObject player)

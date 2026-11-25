@@ -213,3 +213,7 @@
 06007A32,XRL.World.Skills.SkillFactory.get_Factory,0.148.0,Harmony 标题及原生技能 XML,加载标题接入译文，原版解析十一条修订说明并核对全部技能及招式元数据
 06007FE7,XRL.World.Conversations.Parts.WaterRitualLearnSkill.HandleEvent(EnteredElementEvent),0.148.0,Harmony 提示挂钩,双语实跑技能点不足分支，保持拒绝和原余额
 06004269,XRL.Rules.Directions.GetExpandedDirection,0.149.0,原版字符串查表,补入向上并复用语言包十一项，双语实跑十二出口、别名及未知值
+06009C57,XRL.World.Parts.Nest.TurnTick,0.150.0,既有 Harmony 字段显示挂钩,实跑巢穴及镜面孵化和坍塌，原蓝图、生成量、冷却和字段保持
+06009CAF,XRL.World.Parts.Preacher.PreacherHomily,0.150.0,Harmony 显示挂钩,四名布道者及高跷大祭司的前缀和正文复用工坊资源，实跑布道日志、对话、浮字及回退
+0600B7A9,XRL.World.Parts.PetEitherOr.trigger,0.150.0,Harmony 日志挂钩,双语实跑原闪烁日志位置，保留显示名颜色和原日志参数
+0600B7AC,XRL.World.Parts.PetEitherOr.explode,0.150.0,Harmony 日志挂钩,绑定十二个原版日志调用，回放动态生物、物品列表与液体，并实跑力线分支的日志和收尾

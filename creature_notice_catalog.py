@@ -10,8 +10,15 @@ PREFIX = "QudL10n.RightPanelLog."
 SLUDGE_CHRONICLE = "QudL10n.LOC-002985"
 FIELDS = {PREFIX + name for name in ("Consumer", "LootOnStep", "Nest.SpawnMessage", "Nest.CollapseMessage", "Scene.SpawnVessel",
                                     "Explores", "Fetches", "ChatSource", "ChatLine", "Pet")}
+EITHER_OR_SCOPES = {PREFIX + f"LOC-{loc:06d}" for loc in range(4493, 4506)}
+SERMON = PREFIX + "Sermon"
 RUNTIME_FIELDS = (FIELDS - {PREFIX + "Nest.SpawnMessage", PREFIX + "Nest.CollapseMessage"}) | {
-    PREFIX + "LOC-002991", "QudL10n.LOC-002985.ordinary", SLUDGE_CHRONICLE,
+    PREFIX + "LOC-002991", "QudL10n.LOC-002985.ordinary", SLUDGE_CHRONICLE, SERMON, *EITHER_OR_SCOPES,
+}
+SERMON_DEFAULTS = {
+    "Say": ("QudL10n.LOC-011806", "=speaker.T= =speaker.verb:say= {{W|'=line='}}"),
+    "Yell": ("QudL10n.LOC-011814", "=speaker.T= =speaker.verb:yell= {{W|'=line='}}"),
+    "You hear inaudible mumbling.": ("QudL10n.LOC-011814", "You hear inaudible mumbling."),
 }
 TEMPERATURES = {
     "CryoZone Start Message": "The air =subject.generalDirectionIfAny= bursts into a field of frigid mist!",
@@ -84,6 +91,16 @@ def add(catalog, merged):
         text = value(inputs[PREFIX + "ZoneTemperature", raw])
         entries[context, raw] = text.replace("=place=", "=subject.to.the.direction:reviewZhPlace:general|after::此处=")
     add_pet_responses(entries, merged)
+    either_or = {context: CLEAN.sub("", value(node)) for (context, key), node in inputs.items()
+                 if context in EITHER_OR_SCOPES}
+    if set(either_or) != EITHER_OR_SCOPES:
+        raise ValueError("Missing reviewed Either/Or pet notices.")
+    for context, text in either_or.items():
+        entries[context, "Statement"] = text.replace("=objectName1=", "=pet=").replace("=objects.andList=", "=objects=")
+    for key in ("Sermon", "Particle"):
+        entries[SERMON, key] = CLEAN.sub("", value(inputs[SERMON, key]))
+    for key, source in SERMON_DEFAULTS.items():
+        entries[SERMON, key] = CLEAN.sub("", value(inputs[source]))
     for key in ("Direct", "Direction"):
         del entries[PREFIX + "ChatLine", key]
     for (context, raw), text in sorted(entries.items()):

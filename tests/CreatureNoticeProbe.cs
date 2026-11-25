@@ -11,6 +11,7 @@ using XRL;
 using XRL.Core;
 using XRL.Rules;
 using XRL.World;
+using XRL.World.AI;
 using XRL.World.Parts;
 using XRL.World.Text;
 
@@ -23,6 +24,37 @@ internal static partial class QuestPreviewProbe
     private static readonly List<GameObject> creatureDestroyed = new List<GameObject>();
     private static readonly List<GameObject> creaturePlaced = new List<GameObject>();
     private static string expectedNestBlueprint;
+    private static LiquidVolume eitherOrLiquid;
+    private static int eitherOrBooms;
+
+    private static bool EitherOrFixtureLiquid(LiquidVolume __instance, ref string __result)
+    {
+        if (__instance != eitherOrLiquid)
+            return true;
+        __result = "{{C|盐水}}〔本轮〕";
+        return false;
+    }
+
+    private static bool CaptureEitherOrBoom(PetEitherOr __instance)
+    {
+        if (__instance.ParentObject != creatureNoticeActor)
+            return true;
+        eitherOrBooms++;
+        return false;
+    }
+
+    private static IEnumerable<CodeInstruction> EitherOrTriggerLog(IEnumerable<CodeInstruction> instructions)
+    {
+        foreach (var instruction in instructions)
+        {
+            yield return instruction;
+            if (instruction.operand is MethodInfo method && method.Name == nameof(IComponent<GameObject>.AddPlayerMessage))
+            {
+                yield return new CodeInstruction(OpCodes.Ret);
+                yield break;
+            }
+        }
+    }
 
     private static bool CaptureCreatureSound(GameObject __instance) => __instance != creatureNoticeActor;
 
@@ -91,6 +123,8 @@ internal static partial class QuestPreviewProbe
             return;
         var lookup = AccessTools.Method(text, "Lookup");
         var petPatch = AccessTools.TypeByName(ns + "PetResponseNoticePatch");
+        var eitherOrRender = AccessTools.Method(AccessTools.TypeByName(ns + "EitherOrPetNoticePatch"), "Render");
+        var eitherOrTrigger = AccessTools.Method(typeof(PetEitherOr), nameof(PetEitherOr.trigger));
         var chatPatch = AccessTools.TypeByName(ns + "ChatSpeechNoticePatch");
         var fetchPatch = AccessTools.TypeByName(ns + "FetchItemNoticePatch");
         var petMethod = AccessTools.Method(typeof(Pettable), nameof(Pettable.Pet));
@@ -107,6 +141,8 @@ internal static partial class QuestPreviewProbe
         Binding(fetchMethod, lookup, 1);
         Binding(fetchMethod, AccessTools.Method(fetchPatch, "Render"), 1);
         Binding(petMethod, AccessTools.Method(petPatch, "Response"), 1);
+        Binding(eitherOrTrigger, eitherOrRender, 1);
+        Binding(AccessTools.Method(typeof(PetEitherOr), nameof(PetEitherOr.explode)), eitherOrRender, 12);
         var chatMethod = AccessTools.Method(typeof(Chat), nameof(Chat.PerformChat), new[] { typeof(GameObject), typeof(bool) });
         Binding(chatMethod, AccessTools.Method(chatPatch, "Source"), 1);
         Binding(chatMethod, AccessTools.Method(chatPatch, "Speech"), 2);
@@ -162,6 +198,51 @@ internal static partial class QuestPreviewProbe
                 lastPopup = lastThreat = null;
                 stepOutput.Clear();
             }
+
+            var puddle = new GameObject();
+            GC.SuppressFinalize(puddle);
+            eitherOrLiquid = puddle.LiquidVolume = new LiquidVolume { ParentObject = puddle };
+            Prefix(AccessTools.Method(typeof(LiquidVolume), "GetLiquidName"), nameof(EitherOrFixtureLiquid));
+            Prefix(AccessTools.Method(typeof(PetEitherOr), nameof(PetEitherOr.boom)), nameof(CaptureEitherOrBoom));
+            fixture.Patch(eitherOrTrigger, transpiler: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), nameof(EitherOrTriggerLog))) {
+                priority = Priority.Last,
+            });
+            targets.Add(eitherOrTrigger);
+
+            var eitherOr = new PetEitherOr { ParentObject = creature };
+            var namesWithMarks = (narrativeNames[creature], narrativeNames[loot]);
+            narrativeNames[creature] = namesWithMarks.Item1 + "〔本轮〕";
+            narrativeNames[loot] = namesWithMarks.Item2 + "〔第2轮〕";
+            var eitherOrCases = new (string Tail, object Detail)[] {
+                ("开始闪烁。", null), ("向内塌缩。", null), ("被时间的锉刀磨进了石头里。", null),
+                ("崩散成了一群甲虫。", null),
+                ("被吸入了另一处时空。你在某条平行人生中的三件重要物品填补了留下的空洞。", null),
+                ("分解成微粒，又重新聚合成了{{Y|石筹}}。", loot), ("的意识消散了。", null),
+                ("的意识散入了{{Y|石筹}}、木门与石墙之中。", new List<string> { narrativeNames[loot], "木门", "石墙" }),
+                ("化成了几滩{{C|盐水}}&y。", puddle), ("在幽冥的重压下折叠了一万亿次，周围的时空因此断裂。", null),
+                ("化为一条力线。", null), ("化为一条常态之线。", null), ("化为一列植物。", null),
+            };
+            for (int i = 0; i < eitherOrCases.Length; i++)
+            {
+                var (tail, detail) = eitherOrCases[i];
+                string output = (string)eitherOrRender.Invoke(null, new[] { "stock log", eitherOr, $"LOC-{4493 + i:000000}", detail });
+                Check(output == (chinese ? "{{G|软泥怪}}" + tail + StatusMark : "stock log"), "Wrong Either/Or branch: " + output);
+            }
+            narrativeNames[creature] = namesWithMarks.Item1;
+            narrativeNames[loot] = namesWithMarks.Item2;
+            Reset();
+            eitherOr.trigger();
+            Log(chinese ? "{{G|软泥怪}}开始闪烁。" + StatusMark : "{{G|软泥怪}} starts to flicker.");
+            Reset();
+            creature.Brain = new Brain { ParentObject = creature };
+            creature.Brain.Goals = new GoalStack(creature.Brain);
+            AccessTools.Field(typeof(PetEitherOr), "type").SetValue(eitherOr, 9);
+            eitherOrBooms = 0;
+            eitherOr.explode();
+            Log(chinese ? "{{G|软泥怪}}化为一条力线。" + StatusMark : "{{G|软泥怪}} is vectorized into a line of force.");
+            Check(eitherOrBooms == 1, "Either/Or changed the original cleanup count.");
+            creature.Brain = priorBrain;
+            Console.WriteLine("Either/Or pet: thirteen original log sites, all templates, original trigger log and explode cleanup passed.");
 
             var consumer = new Consumer { ParentObject = creature, SuppressCorpseDrops = false };
             narrativeDeaths = new List<(GameObject, string, string)>();
@@ -389,6 +470,7 @@ internal static partial class QuestPreviewProbe
             creatureNoticeActor = temperatureReference = creatureNoticeLoot = visibleNarrationFixture = null;
             creatureNoticeZone = null;
             expectedNestBlueprint = null;
+            eitherOrLiquid = null;
             creatureDestroyed.Clear();
             creaturePlaced.Clear();
             narrativeNames = null;
