@@ -4,12 +4,15 @@ using System.Linq;
 using System.Reflection;
 using ConsoleLib.Console;
 using HarmonyLib;
+using HistoryKit;
+using Qud.API;
 using XRL;
 using XRL.Blueprints;
 using XRL.Collections;
 using XRL.Core;
 using XRL.Liquids;
 using XRL.Liquids.Parts;
+using XRL.Language;
 using XRL.Rules;
 using XRL.UI;
 using XRL.World;
@@ -37,6 +40,137 @@ internal static partial class QuestPreviewProbe
     private static GameObject processingStackPiece;
     private static GameObject butcherLoot;
     private static List<string> butcherOperations;
+    private static List<(string Text, string Mural, string Gospel)> sludgeChronicles;
+    private static JournalMapNote sludgeLandmark;
+    private static int sludgeDomainReads;
+
+    private static bool SelectSludgeLandmark(ref JournalMapNote __result)
+    {
+        __result = sludgeLandmark;
+        return false;
+    }
+
+    private static bool SelectSludgeDomain(ref string __result)
+    {
+        sludgeDomainReads++;
+        __result = "might";
+        return false;
+    }
+
+    private static bool CaptureSludgeChronicle(string text, string muralText, string gospelText, string aggregateWith,
+        string category, MuralCategory muralCategory, MuralWeight muralWeight, string secretId, long time, bool revealed)
+    {
+        Check(stepOutput.Count == 0 && aggregateWith == null && category == "general" && secretId == null
+            && muralCategory == MuralCategory.HasInspiringExperience && muralWeight == MuralWeight.Medium && time == -1 && revealed,
+            "Sludge history changed its original ordering or journal options.");
+        sludgeChronicles.Add((text, muralText, gospelText));
+        return false;
+    }
+
+    private static void VerifySludgeChronicle(bool chinese, SoupSludge sludge, string liquid)
+    {
+        var harmony = new Harmony("hallelujahjeff.qud.zh.sludge.chronicle.fixture");
+        void Prefix(Type type, string method, string adapter) => harmony.Patch(AccessTools.DeclaredMethod(type, method),
+            prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), adapter)) { priority = Priority.First });
+        try
+        {
+            Prefix(typeof(JournalAPI), nameof(JournalAPI.GetLandmarkNearestPlayer), nameof(SelectSludgeLandmark));
+            Prefix(typeof(GameObject), nameof(GameObject.GetMythicDomain), nameof(SelectSludgeDomain));
+            Prefix(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment), nameof(CaptureSludgeChronicle));
+            sludgeChronicles = new List<(string, string, string)>();
+            sludgeLandmark = new JournalMapNote { Text = "Bethesda Susa", Category = "Historic Sites" };
+            string name = The.Player.BaseDisplayNameStripped;
+            const string quality = "<spice.elements.might.quality.!random>";
+            int lastCount = 1;
+            foreach (int count in new[] { 4, 5, 6 })
+            {
+                for (int i = lastCount; i < count; i++)
+                    sludge.ComponentLiquids.Add("fixture" + i);
+                lastCount = count;
+                if (count == 6)
+                    sludgeLandmark.Category = "Named Locations";
+                stepOutput.Clear();
+                sludgeChronicles.Clear();
+                sludgeDomainReads = 0;
+                sludge.CatalyzeMessage(liquid, "the {{Y|old sludge}}");
+                bool noteworthy = count >= 5;
+                Check(stepOutput.Count == 1 && sludgeChronicles.Count == (noteworthy ? 1 : 0)
+                    && sludgeDomainReads == (noteworthy ? 1 : 0), "Wrong sludge history threshold, logs or domain draws.");
+                if (!noteworthy)
+                    continue;
+                string place = chinese && count == 5 ? "拜塞斯达·苏萨" : sludgeLandmark.Text;
+                string stockPrefix = SoupSludge.GetPrefix(count);
+                string stockNoun = Grammar.A(stockPrefix + "sludge");
+                var expected = chinese
+                    ? ($"你目睹了一只由{count}种液体组成的软泥怪形成，这一幕极为罕见。" + StatusMark,
+                        $"=player.name:stripped=有幸目睹了一只由{count}种液体组成的软泥怪形成。" + StatusMark,
+                        $"在{place}深处，=player.name:stripped=偶遇一只正在举行秘密仪式的浓汤软泥。软泥见{name}有着{quality}，便向其传授了化作{count}组分形态的秘诀。" + StatusMark)
+                    : ("You witnessed the rare formation of " + stockNoun + ".",
+                        "=name= was blessed to witness the rare formation of " + stockNoun + ".",
+                        $"Deep in {place}, =name= stumbled on a soup sludge performing a secret ritual. Because of "
+                        + $"{Grammar.MakePossessive(name)} {quality}, the sludge taught {name} the secret to becoming {Grammar.A(stockPrefix)}.");
+                Check(sludgeChronicles.Single() == expected, "Wrong sludge chronicle, mural or gospel: " + sludgeChronicles.Single());
+            }
+        }
+        finally
+        {
+            harmony.UnpatchAll(harmony.Id);
+            sludgeChronicles = null;
+            sludgeLandmark = null;
+        }
+        Console.WriteLine("Sludge chronicle: original trigger at five components, journal before log, named landmark, deferred player and spice, and English fallback.");
+    }
+
+    private static void VerifySludgeGospelVocabulary()
+    {
+        var patch = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.SludgeCatalyzeNoticePatch");
+        var gospel = AccessTools.DeclaredMethod(patch, "Gospel");
+        var history = new History(0, new Random(71));
+        var snapshot = history.GetNewEntity(0).GetCurrentSnapshot();
+        snapshot.properties["name"] = "苇旅者";
+        var previous = XRLCore.Core;
+        var core = Blank<XRLCore>();
+        var player = new GameObject { Render = new Render { DisplayName = "{{Y|苇旅者}}" }, GenderName = "neuter" };
+        GC.SuppressFinalize(player);
+        player.SetBlueprint(new GameObjectBlueprint { Name = "Fixture traveler" });
+        core.Game = Blank<XRLGame>();
+        core.Game.Player = new GamePlayer { _Body = player };
+        XRLCore.Core = core;
+        try
+        {
+            var sludge = new SoupSludge { ComponentLiquids = { "a", "b", "c", "d", "e" } };
+            var witnessed = AccessTools.DeclaredMethod(patch, "Witnessed");
+            string mural = (string)witnessed.Invoke(null, new object[] { "=name= was blessed to witness ", "a pentasludge", ".", sludge });
+            Check(HistoricStringExpander.ExpandString(mural) == "苇旅者有幸目睹了一只由5种液体组成的软泥怪形成。" + StatusMark,
+                "Sludge mural did not render the player name: " + mural);
+            foreach (var domain in ((Newtonsoft.Json.Linq.JObject)HistoricSpice.root["elements"]).Properties())
+            {
+                var parts = new string[11];
+                parts[5] = domain.Name;
+                parts[7] = "苇旅者";
+                string deferred = (string)gospel.Invoke(null, new object[] { parts, sludge,
+                    new JournalMapNote { Text = "红岩", Category = "Named Locations" } });
+                string query = "<spice.nativeTemplateReview.elements." + domain.Name + ".quality.!random>";
+                Check(deferred.Contains(query), "Sludge gospel did not find the reviewed pool for " + domain.Name + ": " + deferred);
+                foreach (int seed in new[] { 1, 11, 42 })
+                {
+                    string rendered = HistoricStringExpander.ExpandString(deferred, snapshot, history, Random: new Random(seed));
+                    const string start = "软泥见苇旅者有着";
+                    int qualityAt = rendered.IndexOf(start, StringComparison.Ordinal) + start.Length;
+                    int end = rendered.IndexOf("，便向其", StringComparison.Ordinal);
+                    Check(rendered.StartsWith("在红岩深处，苇旅者偶遇", StringComparison.Ordinal) && qualityAt >= start.Length
+                        && end > qualityAt && !rendered.Contains('=') && !rendered.Contains("<undefined")
+                        && !rendered[qualityAt..end].Any(c => c is >= 'A' and <= 'Z' or >= 'a' and <= 'z'),
+                        "Sludge gospel did not render the player or a Chinese quality for " + domain.Name + ": " + rendered);
+                }
+            }
+        }
+        finally
+        {
+            XRLCore.Core = previous;
+        }
+        Console.WriteLine("Sludge history: the mural and gospel rendered the player name, with Chinese quality draws for all stock domains.");
+    }
 
     private static bool DeclineLiquidContainer(string Message, ref DialogResult __result)
     {
@@ -923,6 +1057,7 @@ internal static partial class QuestPreviewProbe
                         + (named ? "使它变成由1种液体组成的软泥怪。" : "使其变成{{G|软泥怪}}。") + StatusMark
                     : stepOutput[0].Message.Contains(" catalyzes " + previous + " into ")), "Wrong sludge catalysis: " + string.Join(", ", stepOutput));
             }
+            VerifySludgeChronicle(chinese, sludge, liquid.ID);
         }
         finally
         {

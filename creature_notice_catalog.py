@@ -7,10 +7,11 @@ from quest_catalog import CLEAN
 from status_notice_catalog import MARK
 
 PREFIX = "QudL10n.RightPanelLog."
+SLUDGE_CHRONICLE = "QudL10n.LOC-002985"
 FIELDS = {PREFIX + name for name in ("Consumer", "LootOnStep", "Nest.SpawnMessage", "Nest.CollapseMessage", "Scene.SpawnVessel",
                                     "Explores", "Fetches", "ChatSource", "ChatLine", "Pet")}
 RUNTIME_FIELDS = (FIELDS - {PREFIX + "Nest.SpawnMessage", PREFIX + "Nest.CollapseMessage"}) | {
-    PREFIX + "LOC-002991", "QudL10n.LOC-002985.ordinary",
+    PREFIX + "LOC-002991", "QudL10n.LOC-002985.ordinary", SLUDGE_CHRONICLE,
 }
 TEMPERATURES = {
     "CryoZone Start Message": "The air =subject.generalDirectionIfAny= bursts into a field of frigid mist!",
@@ -70,6 +71,12 @@ def add(catalog, merged):
                          ("QudL10n.LOC-002985.ordinary", "The =liquidName= catalyzes =oldName= into =newReference=.")):
         entries[context, key] = CLEAN.sub("", value(inputs[context, key])).replace("|reviewZhReference|reviewZhWithoutMark", "")
         entries[context, key] = entries[context, key].replace("|reviewZhWithoutMark", "")
+    for key, text in {
+        "Text": "你目睹了一只由=components=种液体组成的软泥怪形成，这一幕极为罕见。",
+        "Mural": "=historyName=有幸目睹了一只由=components=种液体组成的软泥怪形成。",
+        "Gospel": "在=landmark=深处，=historyName=偶遇一只正在举行秘密仪式的浓汤软泥。软泥见=player=有着=quality|reviewZhDeferredHistory=，便向其传授了化作=components=组分形态的秘诀。",
+    }.items():
+        entries[SLUDGE_CHRONICLE, key] = text
     for key in ("You lack a liquid to spit!", "That is out of range! (8 squares)"):
         entries[PREFIX + "LiquidSpitter", key] = CLEAN.sub("", value(inputs[PREFIX + "LiquidSpitter", key]))
     entries[PREFIX + "LiquidSpitter", "Spit"] = "喷吐"

@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Xml.Linq;
 using HarmonyLib;
 using XRL;
+using XRL.Blueprints;
 using XRL.Collections;
 using XRL.Core;
 using XRL.Language;
@@ -16,7 +17,9 @@ using XRL.World.Capabilities;
 using XRL.World.Effects;
 using XRL.World.Parts;
 using XRL.World.Text;
+using XRL.World.Units;
 using Cudgel_Conk = XRL.World.Parts.Skill.Cudgel_Conk;
+using Persuasion_MenacingStare = XRL.World.Parts.Skill.Persuasion_MenacingStare;
 
 internal static partial class QuestPreviewProbe
 {
@@ -26,6 +29,86 @@ internal static partial class QuestPreviewProbe
         GameObject Good, GameObject Bad, string Expectation)> narrativeOutput;
     private static List<(GameObject Object, string Message, string Verb)> narrativeDeaths;
     private static GameObject visibleNarrationFixture;
+    private static List<GameObject> stareAttacks;
+
+    private static bool SkipBaetylDemand() => false;
+
+    private static bool SetBaetylReward(RandomAltarBaetyl __instance)
+    {
+        __instance.RewardAttributePointsAmount = 1;
+        __instance.RewardLicensePointsAmount = 3;
+        return false;
+    }
+
+    private static bool CountStareAttack(GameObject Defender, string Command, int Type, ref bool __result)
+    {
+        Check(Command == Persuasion_MenacingStare.COMMAND_ATTACK && Type == 8388612,
+            "Menacing Stare changed its attack command or type.");
+        Check(narrativeOutput.Count == 1, "Menacing Stare delivered an attack before its narration.");
+        stareAttacks.Add(Defender);
+        __result = stareAttacks.Count == 1;
+        return false;
+    }
+
+    private static void VerifyRewardAndStareRoutes(bool chinese, GameObject player, GameObject target, GameObject other,
+        Action<string, string, string, string> record)
+    {
+        var harmony = new Harmony("hallelujahjeff.qud.zh.reward-stare.fixture");
+        void Prefix(Type type, string method, string adapter) => harmony.Patch(AccessTools.DeclaredMethod(type, method),
+            prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), adapter)) { priority = Priority.First });
+        player.Statistics = new Dictionary<string, Statistic>();
+        foreach (var (name, value) in new[] { ("AP", 0), ("Ego", 16) })
+            player.Statistics[name] = new Statistic(new StatisticBlueprint { Name = name, Minimum = 0, Maximum = 100 })
+                { Owner = player, _Value = value };
+        var oldTargetBrain = target.Brain;
+        var oldOtherBrain = other.Brain;
+        try
+        {
+            Prefix(typeof(RandomAltarBaetyl), nameof(RandomAltarBaetyl.GenerateDemand), nameof(SkipBaetylDemand));
+            Prefix(typeof(RandomAltarBaetyl), nameof(RandomAltarBaetyl.GenerateReward), nameof(SetBaetylReward));
+            narrativeOutput.Clear();
+            GameObjectBaetylUnit.GiveRewards(player, 1, 1);
+            string reward = narrativeOutput.Single().Text;
+            Check(reward == (chinese ? "你获得了1 个属性点、3 个义体许可点。" : "You gain 1 attribute point and 3 cybernetics license points.")
+                && player.GetStat("AP").BaseValue == 1 && player.GetIntProperty("CyberneticsLicenses") == 3,
+                "Baetyl reward changed the original grant, punctuation, or reward order: " + reward);
+            record("LOC-001125", "GameObjectBaetylUnit.GiveRewards", "original reward grant", reward);
+
+            Prefix(typeof(XRLCore), nameof(XRLCore.RenderMapToBuffer), nameof(SkipConsumedUi));
+            Prefix(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.PerformMentalAttack), nameof(CountStareAttack));
+            target.Brain = new Brain { ParentObject = target };
+            other.Brain = new Brain { ParentObject = other };
+            var cell = new Cell();
+            cell.Objects.Add(target);
+            foreach (bool multi in new[] { false, true })
+            {
+                if (multi)
+                    cell.Objects.Add(other);
+                narrativeOutput.Clear();
+                stareAttacks = new List<GameObject>();
+                int affected = Persuasion_MenacingStare.ApplyStare(player, cell, "1d8", 0);
+                var output = narrativeOutput.Single();
+                string expected = chinese
+                    ? (multi ? "你恶狠狠地盯着{{r|裂角}}、{{Y|玻璃}}。" : "你恶狠狠地盯着{{r|裂角}}。")
+                    : "You stare at " + Grammar.MakeAndList(cell.Objects, DefiniteArticles: true, Serial: true, Reflexive: true) + " menacingly.";
+                Check(output.Text == expected && affected == 1 && stareAttacks.SequenceEqual(cell.Objects),
+                    "Menacing Stare changed the display, target order, or result count: " + output.Text + " / " + expected);
+                record(multi ? "LOC-005418" : "LOC-005420", "Persuasion_MenacingStare.ApplyStare", "original target selection", output.Text);
+            }
+            narrativeOutput.Clear();
+            stareAttacks.Clear();
+            Check(Persuasion_MenacingStare.ApplyStare(player, new Cell(), "1d8", 0) == 0
+                && narrativeOutput.Count == 0 && stareAttacks.Count == 0, "Menacing Stare emitted text or attacked an empty cell.");
+        }
+        finally
+        {
+            stareAttacks = null;
+            target.Brain = oldTargetBrain;
+            other.Brain = oldOtherBrain;
+            harmony.UnpatchAll(harmony.Id);
+        }
+        Console.WriteLine("Legacy subject routes: original Baetyl reward grant and Menacing Stare with zero, one, and two targets.");
+    }
 
     private sealed class ConkFixture
     {
@@ -552,6 +635,7 @@ internal static partial class QuestPreviewProbe
             var releases = ((int Caller, int Destination, int Offset, string Name, string Loc)[])
                 AccessTools.Field(rulesType, "ReleaseRules").GetValue(null);
             VerifyDualNarration(chinese, rows, dualRules, releases, player, witness, target, other, EncodeSite, Record);
+            VerifyRewardAndStareRoutes(chinese, player, target, other, Record);
         }
         finally
         {

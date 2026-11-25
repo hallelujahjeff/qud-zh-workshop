@@ -6,6 +6,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Reflection;
     using System.Reflection.Emit;
     using HarmonyLib;
+    using Qud.API;
     using XRL;
     using XRL.Language;
     using XRL.World;
@@ -69,6 +70,32 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class SludgeCatalyzeNoticePatch
     {
         private const string Ordinary = "The =liquidName= catalyzes =oldName= into =newReference=.";
+        private const string Chronicle = "QudL10n.LOC-002985";
+
+        private static bool TryChronicle(string key, out string frame)
+        {
+            frame = null;
+            return QuestText.IsChinese && Strings.TryGetString(Chronicle, key, out frame) && !string.IsNullOrEmpty(frame);
+        }
+
+        private static string Witnessed(string prefix, string reference, string end, SoupSludge sludge)
+        {
+            string key = prefix.StartsWith("You ", StringComparison.Ordinal) ? "Text" : "Mural";
+            return TryChronicle(key, out string frame)
+                ? frame.StartReplace().Explicit().Cull(false).SetArgument("historyName", "=player.name:stripped=", Silent: true)
+                    .SetArgument("components", sludge.ComponentLiquids.Count).ToString()
+                : string.Concat(prefix, reference, end);
+        }
+
+        private static string Gospel(string[] parts, SoupSludge sludge, JournalMapNote landmark)
+            => parts.Length == 11 && TryChronicle("Gospel", out string frame)
+                ? frame.StartReplace().Explicit().Cull(false)
+                    .SetArgument("historyName", "=player.name:stripped=")
+                    .SetArgument("landmark", NativeParameterReplacers.StripRoundMarks(PlaceText.MapName(landmark)))
+                    .SetArgument("quality", "<spice.elements." + parts[5] + ".quality.!random>")
+                    .SetArgument("player", parts[7])
+                    .SetArgument("components", sludge.ComponentLiquids.Count).ToString()
+                : string.Concat(parts);
 
         private static string Catalyzed(string[] parts, SoupSludge sludge)
         {
@@ -88,7 +115,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 .SetArgument("newReference", CombatNoticeText.Reference(parts[5]), Silent: true).ToString();
         }
 
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
         {
             var code = instructions.ToList();
             var offsets = FixedNoticePatch.StockOffsets(code);
@@ -101,6 +128,27 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             {
                 code[i].operand = display;
                 code.Insert(i, new CodeInstruction(OpCodes.Ldarg_0));
+            }
+            // Capture the already evaluated stock arguments without drawing a second landmark or domain.
+            int[] chronicle = { Array.IndexOf(offsets, 0x003B), Array.IndexOf(offsets, 0x006A), Array.IndexOf(offsets, 0x00FC) };
+            var triple = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            int landmark = Array.IndexOf(offsets, 0x0085);
+            if (landmark < 1 || !code[landmark - 1].Calls(AccessTools.Method(typeof(JournalAPI), nameof(JournalAPI.GetLandmarkNearestPlayer)))
+                || !code[landmark].LoadsField(AccessTools.Field(typeof(IBaseJournalEntry), nameof(IBaseJournalEntry.Text)))
+                || !PlaceNameGenerationPatch.Unlabelled(code[landmark])
+                || chronicle.Any(i => i < 0 || !PlaceNameGenerationPatch.Unlabelled(code[i]))
+                || !chronicle.Take(2).All(i => code[i].Calls(triple)) || !code[chronicle[2]].Calls(concat))
+                return code;
+            var note = generator.DeclareLocal(typeof(JournalMapNote));
+            foreach (int i in chronicle.Reverse())
+            {
+                bool gospel = i == chronicle[2];
+                code[i].operand = AccessTools.Method(typeof(SludgeCatalyzeNoticePatch), gospel ? nameof(Gospel) : nameof(Witnessed));
+                if (gospel)
+                    code.Insert(i, new CodeInstruction(OpCodes.Ldloc, note));
+                code.Insert(i, new CodeInstruction(OpCodes.Ldarg_0));
+                if (gospel)
+                    code.InsertRange(landmark, new[] { new CodeInstruction(OpCodes.Dup), new CodeInstruction(OpCodes.Stloc, note) });
             }
             return code;
         }

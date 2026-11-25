@@ -789,6 +789,7 @@ internal static partial class QuestPreviewProbe
                 string word = "=spice:nativeTemplateReview.elements.glass.nouns.!random=".StartReplace()
                     .AddSpiceHistory(history).ToString();
                 Check(word.Any(ch => ch >= '\u3400' && ch <= '\u9fff'), "Reviewed words were not used: " + word);
+                VerifySludgeGospelVocabulary();
             }
             VerifyEntropicReasons(chinese);
             VerifyRecipeNames(chinese);
