@@ -37,6 +37,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             (AccessTools.Method(typeof(LootOnStep), nameof(LootOnStep.HandleEvent), new[] { typeof(ObjectEnteredCellEvent) }),
                 new[] { ("SuccessMessage", "LootOnStep"), ("FailMessage", "LootOnStep") }),
             (AccessTools.Method(typeof(Nest), nameof(Nest.TurnTick)), new[] { ("SpawnMessage", "Nest.SpawnMessage"), ("CollapseMessage", "Nest.CollapseMessage") }),
+            (AccessTools.Method(typeof(SpawnVessel), nameof(SpawnVessel.Spawn)), new[] { ("SpawnMessage", "Scene.SpawnVessel") }),
             (AccessTools.Method(typeof(Explores), nameof(Explores.Explore)), new[] { ("ExploreMessage", "Explores") }),
             (AccessTools.Method(typeof(Fetches), nameof(Fetches.HandleEvent), new[] { typeof(AIBoredEvent) }), new[] { ("SniffMessage", "Fetches") }),
         };
@@ -52,13 +53,55 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             {
                 var field = AccessTools.Field(original.DeclaringType, name);
                 int[] reads = Enumerable.Range(0, code.Count - 1).Where(i => code[i].LoadsField(field)).ToArray();
-                if (reads.Length != 1 || !PlaceNameGenerationPatch.Unlabelled(code[reads[0] + 1]))
+                int expected = original.DeclaringType == typeof(SpawnVessel) ? 2 : 1;
+                if (reads.Length != expected || !PlaceNameGenerationPatch.Unlabelled(code[reads[^1] + 1]))
                     return code;
-                sites.Add((reads[0] + 1, scope));
+                sites.Add((reads[^1] + 1, scope));
             }
             foreach (var (index, scope) in sites.OrderByDescending(row => row.Index))
                 code.InsertRange(index, new[] { new CodeInstruction(OpCodes.Ldstr, scope),
                     CodeInstruction.Call(typeof(CreatureNoticeText), nameof(CreatureNoticeText.Lookup)) });
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(SoupSludge), nameof(SoupSludge.CatalyzeMessage))]
+    internal static class SludgeCatalyzeNoticePatch
+    {
+        private const string Ordinary = "The =liquidName= catalyzes =oldName= into =newReference=.";
+
+        private static string Catalyzed(string[] parts, SoupSludge sludge)
+        {
+            if (!QuestText.IsChinese || parts.Length != 7 || parts[2] != " catalyzes " || parts[4] != " into ")
+                return string.Concat(parts);
+            bool named = sludge.ParentObject.HasProperName;
+            if (!Strings.TryGetString(named ? "QudL10n.RightPanelLog.LOC-002991" : "QudL10n.LOC-002985.ordinary",
+                named ? "Catalyzed" : Ordinary, out string frame) || string.IsNullOrEmpty(frame))
+                return string.Concat(parts);
+            var message = frame.StartReplace();
+            string liquid = CombatNoticeText.Reference(parts[1]);
+            string previous = CombatNoticeText.Reference(parts[3]);
+            if (named)
+                return message.SetArgument("liquid", liquid, Silent: true).SetArgument("before", previous, Silent: true)
+                    .SetArgument("components", sludge.ComponentLiquids.Count, Silent: true).ToString();
+            return message.SetArgument("liquidName", liquid, Silent: true).SetArgument("oldName", previous, Silent: true)
+                .SetArgument("newReference", CombatNoticeText.Reference(parts[5]), Silent: true).ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var offsets = FixedNoticePatch.StockOffsets(code);
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            int[] sites = { Array.IndexOf(offsets, 0x0181), Array.IndexOf(offsets, 0x01FE) };
+            if (sites.Any(i => i < 0 || !code[i].Calls(concat) || !PlaceNameGenerationPatch.Unlabelled(code[i])))
+                return code;
+            var display = AccessTools.Method(typeof(SludgeCatalyzeNoticePatch), nameof(Catalyzed));
+            foreach (int i in sites.Reverse())
+            {
+                code[i].operand = display;
+                code.Insert(i, new CodeInstruction(OpCodes.Ldarg_0));
+            }
             return code;
         }
     }

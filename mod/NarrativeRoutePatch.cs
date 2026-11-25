@@ -305,9 +305,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             bool power = site is "LOC-004560" or "LOC-004568" or "LOC-004576" or "LOC-004584";
             if (site == "LOC-002996")
             {
-                if (verb == "slough")
+                if (verb is "slough" or "蜕下" or "脱落")
                     key += ":slough";
-                else if (verb != "lay")
+                else if (verb is not ("lay" or "产下"))
                     return;
             }
             else if (site == "LOC-002417")
@@ -414,8 +414,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 name = NativeParameterReplacers.StripRoundMarks(name);
             }
             bool projectile = site is "LOC-004280" or "LOC-005900" or "LOC-005905" or "LOC-005922";
-            if (power || projectile || site is "LOC-004921" or "LOC-004926" or "LOC-004932" or "LOC-005477"
-                or "LOC-005583" or "LOC-005594" or "LOC-006001" or "LOC-006007" or "LOC-006012")
+            if (power || projectile || site is "LOC-002996" or "LOC-004921" or "LOC-004926" or "LOC-004932" or "LOC-005477"
+                or "LOC-005583" or "LOC-005594" or "LOC-006001" or "LOC-006007" or "LOC-006012" or "LOC-006073")
             {
                 if (actorEnd >= 0)
                     subject = CombatNoticeText.Reference(message.ToString(0, actorEnd));
@@ -848,8 +848,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     break;
                 case "LOC-000916":
                 case "LOC-002499":
-                case "LOC-003500":
                     key += ":" + verb;
+                    break;
+                case "LOC-003500":
+                    key += verb switch
+                    {
+                        "detonate" or "explode" or "引爆" or "爆炸" => ":detonate",
+                        "deploy" or "展开" or "部署" => ":deploy",
+                        "activate" or "启动" or "激活" => ":activate",
+                        _ => ":unknown",
+                    };
                     break;
                 case "LOC-000921":
                     if (verb != "die")
@@ -894,7 +902,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                         detail = NarrativeDisplayPatch.Reference(detail);
                     break;
                 case "LOC-002993":
-                    detail = NarrativeDisplayPatch.Tail(extra, "reacting with the ");
+                    detail = CombatNoticeText.Reference(NarrativeDisplayPatch.Tail(extra, "reacting with the "));
                     break;
                 case "LOC-001125":
                     detail = extra;
@@ -908,7 +916,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     detail2 = payload.Substring(0, separator);
                     break;
                 case "LOC-006148":
-                    detail = NarrativeDisplayPatch.Tail(extra, "a puddle of ");
+                    detail = CombatNoticeText.Reference(NarrativeDisplayPatch.Tail(extra, "a puddle of "));
                     break;
                 case "LOC-005997":
                     detail = CombatNoticeText.Reference(extra);
@@ -942,7 +950,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string actor = actorEnd < 0 ? "你" : NarrativeDisplayPatch.Reference(message.ToString(frame.Length, actorEnd - frame.Length));
             if (site is "LOC-001774" or "LOC-001779" or "LOC-001785")
                 actor = NativeParameterReplacers.StripRoundMarks(NarrativeDisplayPatch.OwnedReference(actor));
-            if ((site is "LOC-000814" or "LOC-002625" or "LOC-005997" or "LOC-006017") && actorEnd >= 0)
+            if ((site is "LOC-000814" or "LOC-002625" or "LOC-002993" or "LOC-003002" or "LOC-003500" or "LOC-005997"
+                or "LOC-006017" or "LOC-006148") && actorEnd >= 0)
                 actor = CombatNoticeText.Reference(message.ToString(frame.Length, actorEnd - frame.Length));
             if (site == "LOC-003310" && actorEnd >= 0)
                 actor = StasisEntanglerNoticePatch.FieldName(actor);
@@ -1002,11 +1011,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static readonly MethodInfo Travel = AccessTools.Method(typeof(Physics), nameof(Physics.ProcessTargetedMove));
         private static readonly MethodInfo Waveform = AccessTools.Method(typeof(XRL.World.Parts.Mutation.WaveformWorm), nameof(IPart.FireEvent),
             new[] { typeof(Event) });
+        private static readonly MethodInfo Spitter = AccessTools.Method(typeof(XRL.World.Parts.Mutation.LiquidSpitter), nameof(IPart.HandleEvent),
+            new[] { typeof(CommandEvent) });
 
-        private static IEnumerable<MethodBase> TargetMethods() => new[] { Falls, Travel, Waveform };
+        private static IEnumerable<MethodBase> TargetMethods() => new[] { Falls, Travel, Waveform, Spitter };
 
         private static string WaveformTitle(string original)
             => AbilityStatusText.Match("AbilityName", "CommandWaveformWorm", original) is string text ? text + CombatNoticeText.Mark : original;
+
+        private static string SpitterText(string original) => CreatureNoticeText.Lookup(original, "LiquidSpitter");
 
         private static string FallsApartMessage(string original, FallsApart part)
         {
@@ -1051,6 +1064,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 int title = code.FindIndex(op => op.LoadsConstant("Waveform Dash"));
                 if (title >= 0 && code.Skip(title + 1).Take(3).Any(op => op.operand is MethodInfo picker && picker.Name == "PickDirection"))
                     code.Insert(title + 1, CodeInstruction.Call(typeof(NarrativePeripheralPatch), nameof(WaveformTitle)));
+            }
+            else if (original == Spitter)
+            {
+                foreach (int index in Enumerable.Range(0, code.Count - 1).Reverse())
+                    if (code[index].operand is string text && code[index].LoadsConstant(text)
+                        && text is "Spit" or "You lack a liquid to spit!" or "That is out of range! (8 squares)"
+                        && code[index + 1].operand is MethodInfo sink && sink.Name is "PickBurst" or "ShowFailure")
+                        code.Insert(index + 1, CodeInstruction.Call(typeof(NarrativePeripheralPatch), nameof(SpitterText)));
             }
             return code;
         }

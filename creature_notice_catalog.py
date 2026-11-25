@@ -7,9 +7,11 @@ from quest_catalog import CLEAN
 from status_notice_catalog import MARK
 
 PREFIX = "QudL10n.RightPanelLog."
-FIELDS = {PREFIX + name for name in ("Consumer", "LootOnStep", "Nest.SpawnMessage", "Nest.CollapseMessage",
+FIELDS = {PREFIX + name for name in ("Consumer", "LootOnStep", "Nest.SpawnMessage", "Nest.CollapseMessage", "Scene.SpawnVessel",
                                     "Explores", "Fetches", "ChatSource", "ChatLine", "Pet")}
-RUNTIME_FIELDS = FIELDS - {PREFIX + "Nest.SpawnMessage", PREFIX + "Nest.CollapseMessage"}
+RUNTIME_FIELDS = (FIELDS - {PREFIX + "Nest.SpawnMessage", PREFIX + "Nest.CollapseMessage"}) | {
+    PREFIX + "LOC-002991", "QudL10n.LOC-002985.ordinary",
+}
 TEMPERATURES = {
     "CryoZone Start Message": "The air =subject.generalDirectionIfAny= bursts into a field of frigid mist!",
     "CryoZone Stop Message": "The frigid mist =subject.generalDirectionIfAny= dissipates.",
@@ -64,6 +66,13 @@ def add(catalog, merged):
     entries = {key: CLEAN.sub("", value(node)) for key, node in inputs.items() if key[0] in FIELDS}
     if {key[0] for key in entries} != FIELDS:
         raise ValueError("Missing reviewed creature message scope.")
+    for context, key in ((PREFIX + "LOC-002991", "Catalyzed"),
+                         ("QudL10n.LOC-002985.ordinary", "The =liquidName= catalyzes =oldName= into =newReference=.")):
+        entries[context, key] = CLEAN.sub("", value(inputs[context, key])).replace("|reviewZhReference|reviewZhWithoutMark", "")
+        entries[context, key] = entries[context, key].replace("|reviewZhWithoutMark", "")
+    for key in ("You lack a liquid to spit!", "That is out of range! (8 squares)"):
+        entries[PREFIX + "LiquidSpitter", key] = CLEAN.sub("", value(inputs[PREFIX + "LiquidSpitter", key]))
+    entries[PREFIX + "LiquidSpitter", "Spit"] = "喷吐"
     for context, raw in TEMPERATURES.items():
         text = value(inputs[PREFIX + "ZoneTemperature", raw])
         entries[context, raw] = text.replace("=place=", "=subject.to.the.direction:reviewZhPlace:general|after::此处=")
@@ -75,6 +84,8 @@ def add(catalog, merged):
             raise ValueError(f"Duplicate creature notice: {context} / {raw}")
         if context == PREFIX + "ChatLine":
             text = text.replace("=speaker=", "=subject.name|reviewZhWithoutMark=")
+        if context == PREFIX + "Scene.SpawnVessel":
+            text = text.replace("=subject.name=", "=subject.name|reviewZhWithoutMark=")
         fragment = context == PREFIX + "ChatSource" and raw == "Hi!"
         ET.SubElement(root, "string", Context=context, ID=raw, Value=text if fragment else text + MARK, QudL10nScoped="true")
     for raw in SHEKHINAH:

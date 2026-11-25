@@ -392,11 +392,13 @@ internal static partial class QuestPreviewProbe
                     "LOC-005900" => "refract",
                     "LOC-005905" => "focus",
                     "LOC-005922" => "take",
+                    "LOC-006073" => "drink",
                     _ => "act",
                 };
                 string prep = row.Loc switch
                 {
                     "LOC-005922" => "27 damage from", "LOC-005562" => "to the south, moving",
+                    "LOC-006073" => "the juice from",
                     "LOC-004560" or "LOC-004568" or "LOC-004576" or "LOC-004584" => "the power button on", _ => null,
                 };
                 var subject = row.Loc == "LOC-003120" ? player : witness;
@@ -414,7 +416,7 @@ internal static partial class QuestPreviewProbe
                     "LOC-002884" => "with {{B|克隆液}}",
                     "LOC-003304" => "left hand",
                     "LOC-004560" or "LOC-004568" or "LOC-004576" or "LOC-004584" => null,
-                    "LOC-005320" => "on the head", _ => "{{Y|藻类炖菜}}",
+                    "LOC-005320" => "on the head", "LOC-006073" => "but don't seem to retain any of it", _ => "{{Y|藻类炖菜}}",
                 };
                 var original = Render(Args(subject, verb, prep, extra, visible: true, objectOverride: targetOverride, popup: true));
                 var output = Render(Args(subject, verb, prep, extra, row.Loc, visible: true,
@@ -608,7 +610,8 @@ internal static partial class QuestPreviewProbe
             string verb = rule.Loc switch
             {
                 "LOC-000916" => "solidify", "LOC-000921" => "die", "LOC-002499" => "disable",
-                "LOC-002625" => "disappear", "LOC-003002" => "hatch", "LOC-003500" => "deploy", "LOC-005997" => "spin", _ => "act",
+                "LOC-002625" => "disappear", "LOC-002993" => "start", "LOC-003002" => "hatch", "LOC-003500" => "deploy",
+                "LOC-005997" => "spin", "LOC-006148" => "spit", _ => "act",
             };
             string extra = rule.Loc switch
             {
@@ -628,7 +631,7 @@ internal static partial class QuestPreviewProbe
                 "LOC-002380" => "grabbed", "LOC-002993" => "reacting with the {{B|水}}",
                 "LOC-003256" => "a cloud of steam to cool off", "LOC-004853" => "to dueling stance",
                 "LOC-005568" => "to the northeast", "LOC-005997" => "a {{W|蛛网}}",
-                "LOC-006017" => "through a tunnel in spacetime", "LOC-006148" => "a puddle of {{B|水}}", _ => null,
+                "LOC-006017" => "through a tunnel in spacetime", "LOC-006148" => "a puddle of {{B|水}}〔本轮〕", _ => null,
             };
             string suffix = rule.Loc switch
             {

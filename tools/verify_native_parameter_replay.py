@@ -263,6 +263,8 @@ def verify(game, merged, review, audit, out, payload):
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
                 and case["context"] not in runtime_only]
     for index, case in enumerate(fixtures):
+        if case["context"] == "Elec Gen DrinkCharge Unretained":
+            fixtures[index] = case = dict(case, expected=case["expected"].replace("能量，却似乎", "电能，却"), suffix=STATUS_MARK)
         if (case["context"], case["id"]) == ("", "=subject.An= =subject.verb#ArriveVerb= =subject.to.the.direction=."):
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if BAETYL_FRAMES.get(case["context"]) == case["id"]:

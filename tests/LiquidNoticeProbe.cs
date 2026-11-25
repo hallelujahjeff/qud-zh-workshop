@@ -242,6 +242,7 @@ internal static partial class QuestPreviewProbe
             VerifyLiquidEffectPanels(chinese, Fixture(chinese ? "布袍" : "robe"), Volume(water, 1), Volume(blood, 3), mixedStain);
             VerifyLiquidContact(chinese, actor, Volume(blood, 250, -1), blood);
             VerifySoupNotices(chinese, core, zone, container, target, soup, blood, Volume(soup, 600, -1), lookup);
+            VerifySludgeReaction(chinese, target, water, Volume(water, 600, -1));
             VerifyPelletNotices(chinese, Fixture(chinese ? "淡化丸" : "pellet"), container,
                 Volume(liquids["salt"], 12), Volume(liquids["salt"], 2), Volume(tea, 12), drop);
             var glitchRaw = "=subject.T= =verb:glitch= into =object.an=.";
@@ -890,6 +891,44 @@ internal static partial class QuestPreviewProbe
             LiquidSoupSpawner.LastZone = oldLast;
             LiquidSoupSpawner.LastZoneCheck = oldCheck;
             LiquidSoupSpawner.LastZoneResult = oldResult;
+        }
+    }
+
+    private static void VerifySludgeReaction(bool chinese, GameObject creature, BaseLiquid liquid, LiquidVolume volume)
+    {
+        liquid.Blueprint.SoupSludgeProperties = new LiquidBlueprint.SoupSludgePropertiesBlueprint();
+        var sludge = new SoupSludge { ParentObject = creature };
+        string name = NativeParameterName(creature);
+        string noun = liquid.GetName(volume);
+        var oldVisible = visibleNarrationFixture;
+        visibleNarrationFixture = creature;
+        try
+        {
+            stepOutput.Clear();
+            Check(sludge.ReactWith(liquid.ID, volume) && volume.Volume == 100 && sludge.LiquidID == liquid.ID
+                && stepOutput.Count == 1 && (chinese ? stepOutput[0].Message == "{{G|" + name + "}}开始与" + noun + "发生反应。" + StatusMark
+                    : stepOutput[0].Message.Contains("starts reacting with the " + noun)), "Wrong stock sludge reaction: " + string.Join(", ", stepOutput));
+            sludge.ComponentLiquids.Add(liquid.ID);
+            stepOutput.Clear();
+            Check(!sludge.ReactWith(liquid.ID, volume) && volume.Volume == 100 && stepOutput.Count == 0,
+                "Existing sludge liquid should keep its original refusal.");
+            foreach (bool named in new[] { false, true })
+            {
+                stepOutput.Clear();
+                creature.SetIntProperty("ProperNoun", named ? 1 : 0);
+                string previous = chinese ? "the {{Y|旧软泥}}〔本轮〕" : "the {{Y|old sludge}}";
+                sludge.CatalyzeMessage(liquid.ID, previous);
+                Check(stepOutput.Count == 1 && (chinese
+                    ? stepOutput[0].Message == liquid.GetName() + "催化了{{Y|旧软泥}}，"
+                        + (named ? "使它变成由1种液体组成的软泥怪。" : "使其变成{{G|软泥怪}}。") + StatusMark
+                    : stepOutput[0].Message.Contains(" catalyzes " + previous + " into ")), "Wrong sludge catalysis: " + string.Join(", ", stepOutput));
+            }
+        }
+        finally
+        {
+            creature.RemoveIntProperty("ProperNoun");
+            visibleNarrationFixture = oldVisible;
+            liquid.Blueprint.SoupSludgeProperties = null;
         }
     }
 

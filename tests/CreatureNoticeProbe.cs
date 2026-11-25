@@ -102,6 +102,7 @@ internal static partial class QuestPreviewProbe
         Binding(AccessTools.Method(typeof(Consumer), nameof(Consumer.Consume)), lookup, 1);
         Binding(AccessTools.Method(typeof(LootOnStep), nameof(LootOnStep.HandleEvent), new[] { typeof(ObjectEnteredCellEvent) }), lookup, 2);
         Binding(AccessTools.Method(typeof(Nest), nameof(Nest.TurnTick)), lookup, 2);
+        Binding(AccessTools.Method(typeof(SpawnVessel), nameof(SpawnVessel.Spawn)), lookup, 1);
         Binding(AccessTools.Method(typeof(Explores), nameof(Explores.Explore)), lookup, 1);
         Binding(fetchMethod, lookup, 1);
         Binding(fetchMethod, AccessTools.Method(fetchPatch, "Render"), 1);
@@ -225,6 +226,56 @@ internal static partial class QuestPreviewProbe
                     "Nest spawn amount, cooldown or generated blueprint changed.");
             }
             expectedNestBlueprint = null;
+
+            creatureNoticeLoot = loot;
+            expectedNestBlueprint = "Creature notice loot fixture";
+            var spawner = new Spawner { ParentObject = creature, SpawnBlueprint = expectedNestBlueprint,
+                SpawnChance = 100, SpawnCooldown = "3", SpawnAdjacent = false, PassAttitudes = false };
+            foreach (var (verb, localized, english) in new[] { ("lay", "产下了", "lays"), ("slough", "身上脱落了", "sloughs") })
+            {
+                Reset();
+                creaturePlaced.Clear();
+                spawner.CurrentCooldown = 0;
+                spawner.SpawnVerb = verb;
+                spawner.Spawn(creature.CurrentCell);
+                Check(spawner.CurrentCooldown == 3 && creaturePlaced.SequenceEqual(new[] { loot }) && stepOutput.Count == 1
+                    && (chinese ? stepOutput[0].Message == "{{g|{{G|软泥怪}}" + localized + "{{Y|石筹}}。" + StatusMark + "}}"
+                        : stepOutput[0].Message.Contains(english) && stepOutput[0].Message.Contains("{{Y|石筹}}")),
+                    "Wrong stock spawn, cooldown, name or color: " + string.Join(", ", stepOutput));
+            }
+            expectedNestBlueprint = null;
+
+            const string crystalline = "The crystalline eggs of =subject.t= swell and pop!";
+            var vessel = new SpawnVessel { ParentObject = creature, SpawnTurns = 2, SpawnMessage = crystalline,
+                SpawnAmount = "1", SpawnChance = 0, SpawnSound = null };
+            Reset();
+            int destroyed = creatureDestroyed.Count;
+            vessel.Spawn(creature.CurrentCell);
+            Check(stepOutput.Count == 0 && vessel.SpawnTurns == 1 && creatureDestroyed.Count == destroyed,
+                "The vessel emitted before its stock timer was due.");
+            string stockVessel = GameText.VariableReplace(crystalline, creature, null);
+            vessel.Spawn(creature.CurrentCell);
+            Log(chinese ? "{{G|软泥怪}}的晶卵膨胀并爆裂！" + StatusMark : stockVessel);
+            Check(vessel.SpawnMessage == crystalline && creatureDestroyed.Count == destroyed + 1,
+                "The vessel changed configuration or destruction.");
+            Reset();
+            vessel.SpawnMessage = null;
+            vessel.SpawnVerb = "hatch";
+            vessel.SpawnTurns = 1;
+            vessel.Spawn(creature.CurrentCell);
+            Log(chinese ? "{{G|软泥怪}}孵化了。" + StatusMark : "{{G|软泥怪}} hatches.");
+
+            var detonate = AccessTools.Method(typeof(DeploymentGrenade), "DoDetonate");
+            foreach (var (verb, translated) in new[] { ("detonate", "爆炸了"), ("deploy", "展开部署了"), ("activate", "启动了") })
+            {
+                Reset();
+                var device = new DeploymentGrenade { ParentObject = creature, ActivationVerb = verb, Count = "0", DustPuff = false };
+                Check((bool)detonate.Invoke(device, new object[] { creature.CurrentCell, player, null, false })
+                    && stepOutput.Count == 1 && (chinese
+                        ? stepOutput[0].Message == "{{G|软泥怪}}" + translated + "！" + StatusMark
+                        : stepOutput[0].Message.Contains(verb + "s")),
+                    "Wrong configured deployment output: " + string.Join(", ", stepOutput));
+            }
 
             var explores = new Explores { ParentObject = creature };
             Reset();

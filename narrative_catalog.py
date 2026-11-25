@@ -109,9 +109,11 @@ def generate(release, audit, catalog, native_review=None):
         if not value or CLEAN.search(value):
             raise ValueError(f"Missing reviewed narrative resource: {loc}{suffix}")
         display = normalize(value, actor_only, dual)
-        revised = (loc in {"LOC-000814", "LOC-002625", "LOC-003310", "LOC-003317", "LOC-003322", "LOC-004280", "LOC-004921", "LOC-004926",
+        revised = (loc in {"LOC-000814", "LOC-002625", "LOC-002993", "LOC-002996", "LOC-003002", "LOC-003310", "LOC-003317",
+                           "LOC-003322", "LOC-003500", "LOC-004280", "LOC-004921", "LOC-004926",
                            "LOC-004932", "LOC-005313", "LOC-005320", "LOC-005477", "LOC-005583", "LOC-005594",
-                           "LOC-005900", "LOC-005905", "LOC-005922", "LOC-005997", "LOC-006001", "LOC-006007", "LOC-006012", "LOC-006017"}
+                           "LOC-005900", "LOC-005905", "LOC-005922", "LOC-005997", "LOC-006001", "LOC-006007", "LOC-006012",
+                           "LOC-006017", "LOC-006073", "LOC-006148"}
                    or suffix == ":custom" and loc in {"LOC-005862", "LOC-005867"}
                    or suffix == ":extra" and loc in {"LOC-004560", "LOC-004568", "LOC-004576", "LOC-004584"})
         ET.SubElement(overlay, "string", Context=SCOPE, ID=f"{SCOPE}:{loc}{suffix}",
@@ -172,6 +174,8 @@ def generate(release, audit, catalog, native_review=None):
         elif loc in {"LOC-000916", "LOC-003500"}:
             for context, source in keys:
                 raw(context, source, ":" + source)
+            if loc == "LOC-003500":
+                add(loc, ":activate", "=actor=启动了！", True)
         elif loc == "LOC-002499":
             context = keys[0][0]
             raw(context, "Statement 1", ":disable")
@@ -223,6 +227,8 @@ def generate(release, audit, catalog, native_review=None):
             add(loc, "", "=actor=织出了=webName=。", True)
         elif loc == "LOC-006017":
             add(loc, "", "=actor==direction=冲过了时空隧道。", True)
+        elif loc == "LOC-006148":
+            add(loc, "", "=actor=吐出了一滩=liquidName=！", True)
         else:
             context, source = keys[0]
             raw(context, source)

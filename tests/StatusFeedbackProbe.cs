@@ -924,6 +924,81 @@ internal static partial class QuestPreviewProbe
     private static string NativeParameterName(GameObject obj)
         => ColorUtility.StripFormatting(obj.GetDisplayName(Reference: true, BaseOnly: true)).Replace(StatusMark, "");
 
+    private static bool SpitterSelection(int Radius, int Range, bool Locked, AllowVis VisLevel, string Label, ref List<Cell> __result)
+    {
+        Check(Radius == 1 && Range == 8 && !Locked && VisLevel == AllowVis.OnlyVisible, "The stock spitter picker settings changed.");
+        deployment.DirectionHeading = Label;
+        __result = deployment.Cone;
+        return false;
+    }
+
+    private static bool SpitterExpectedDiagnostic(string Message)
+        => !Message.StartsWith("No liquids to spit (Creature: ", StringComparison.Ordinal);
+
+    private static void VerifySpitAndCharge(bool chinese, GameObject player, GameObject cell)
+    {
+        var harmony = new Harmony("hallelujahjeff.qud.zh.spit-charge.verify");
+        void Prefix(Type type, string method, string adapter, params Type[] parameters)
+        {
+            var target = AccessTools.Method(type, method, parameters.Length == 0 ? null : parameters);
+            Check(target != null, "Missing spit or charge probe boundary " + method);
+            harmony.Patch(target, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), adapter)) { priority = Priority.First });
+        }
+        string Text(string zh, string en) => chinese ? zh + StatusMark : en;
+        void Reset()
+        {
+            stepOutput.Clear();
+            feedback = new StatusFeedbackFixture { Actor = player, Visible = true, PopupLogs = true };
+            deployment = new DeploymentProbe();
+            player.Energy.BaseValue = 1000;
+        }
+        bool previousEmit = tinkeringUsesNativeEmit;
+        try
+        {
+            Prefix(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.PickBurst), nameof(SpitterSelection),
+                typeof(int), typeof(int), typeof(bool), typeof(AllowVis), typeof(string));
+            Prefix(typeof(Popup), nameof(Popup.ShowFail), nameof(ContainmentPopupFail));
+            Prefix(typeof(MetricsManager), nameof(MetricsManager.LogError), nameof(SpitterExpectedDiagnostic), typeof(string));
+            var spit = new LiquidSpitter { ParentObject = player };
+            bool Spit() => spit.HandleEvent(new CommandEvent { Command = "CommandSpitLiquid" });
+            Reset();
+            Check(!Spit() && feedback.Popups.SequenceEqual(new[] { Text("你没有可喷吐的液体！", "You lack a liquid to spit!") })
+                && player.Energy.BaseValue == 1000, "Spitter without a liquid did not reach the original rejection.");
+            spit.Liquids.Add("water");
+            Reset();
+            Check(!Spit() && deployment.DirectionHeading == Text("喷吐", "Spit") && player.Energy.BaseValue == 1000,
+                "Spit picker label or cancellation changed: " + deployment.DirectionHeading);
+            var farZone = new Zone(20, 20) { ZoneID = player.CurrentZone.ZoneID };
+            deployment.Cone = new List<Cell> { farZone.GetCell(17, 4) };
+            Check(!Spit() && feedback.Popups.SequenceEqual(new[] { Text("目标超出射程！最多 8 格。", "That is out of range! (8 squares)") })
+                && player.Energy.BaseValue == 1000 && stepOutput.Count == 0, "The stock out-of-range spit produced the wrong result.");
+
+            Reset();
+            tinkeringUsesNativeEmit = true;
+            cell.Render.DisplayName = chinese ? "{{C|测试电池}}〔本轮〕" : "{{C|test cell}}";
+            var source = new EnergyCell { ParentObject = cell, Charge = 20, MaxCharge = 40, ConsiderLive = true };
+            cell.AddPart(source, DoRegistration: false);
+            var generator = new ElectricalGeneration { ParentObject = player };
+            generator.Charge = generator.GetMaxCharge();
+            int charge = generator.Charge;
+            generator.HandleEvent(new InventoryActionEvent { Actor = player, Item = cell, Command = "DrinkCharge" });
+            string expected = Text("你从{{C|测试电池}}吸取了电能，却一点也没存住。",
+                "You drink the juice from {{C|test cell}} but don't seem to retain any of it.");
+            Check(source.Charge == 0 && generator.Charge == charge && player.Energy.BaseValue < 1000
+                && feedback.Popups.SequenceEqual(new[] { expected }) && stepOutput.Count == 1 && stepOutput[0].Channel == "log"
+                && stepOutput[0].Message == expected,
+                "Full electrical storage changed its drain, time or the two original outputs: " + string.Join(", ", feedback.Popups)
+                + " / " + string.Join(", ", stepOutput));
+        }
+        finally
+        {
+            tinkeringUsesNativeEmit = previousEmit;
+            deployment = null;
+            harmony.UnpatchAll(harmony.Id);
+        }
+        System.Console.WriteLine("Spitting and charge: original missing liquid, canceled selection, range, drain, popup and right-panel log.");
+    }
+
     private static void VerifyTravelNotices(bool chinese, GameObject player, GameObject traveler)
     {
         var harmony = new Harmony("hallelujahjeff.qud.zh.travel.verify");
@@ -2609,6 +2684,7 @@ internal static partial class QuestPreviewProbe
             VerifyDeploymentNotices(chinese, Start(), Person(false, mobile: true, feet: true));
             VerifyWebAndTongue(chinese, Start(), Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
             VerifyTravelNotices(chinese, Start(), Person(false, mobile: true, feet: true));
+            VerifySpitAndCharge(chinese, Start(), Person(false, mobile: false, feet: false));
             VerifyStasisNotices(chinese, Start(), Person(false, mobile: true, feet: true), Person(false, mobile: false, feet: false));
             VerifyMeleeAbilityNotices(chinese, Start(), Person(false, mobile: true, feet: true));
 

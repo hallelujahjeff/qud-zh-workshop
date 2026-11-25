@@ -100,3 +100,10 @@
 0600CC3A,XRL.World.Parts.Mutation.StickyTongue.HarpoonNearest,0.97.0,共用显示出口,用可控视线与移动实跑拉拽失败、相邻、部分拉近、原重力调用、隐藏和空目标
 0600928A,XRL.World.Parts.Physics.ProcessTargetedMove,0.98.0,共用显示出口,实跑默认和配置传送、隐藏静默、移动前后方位、日志顺序和原版耗能。迁移范围沿用原版动词参数
 0600CC5D,XRL.World.Parts.Mutation.WaveformWorm.FireEvent,0.98.0,Harmony 直接挂钩,实跑方向选择取消和穿行位移。原始伤害调用通过共用伤害出口实跑正值、零值、片段与静默
+060099B6,XRL.World.Parts.SoupSludge.CatalyzeMessage,0.99.0,Harmony 直接挂钩,实跑有专名和普通软泥两种催化日志。保留原颜色、前后名称和组分数
+060099C1,XRL.World.Parts.SoupSludge.ReactWith,0.99.0,共用显示出口,实跑开始反应、消耗 500 特拉姆及已有组分后保持静默
+060099C5,XRL.World.Parts.Spawner.Spawn,0.99.0,共用显示出口,实跑产卵和蜕落，核对放置、生成名、配色及冷却
+060099CD,XRL.World.Parts.SpawnVessel.Spawn,0.99.0,Harmony 直接挂钩,实跑晶卵配置文案、孵化动词、计时和容器销毁
+0600A4A7,XRL.World.Parts.DeploymentGrenade.DoDetonate,0.99.0,共用显示出口,实跑原动词引爆与展开及启动配置的现有输出
+0600CCE8,XRL.World.Parts.Mutation.ElectricalGeneration.HandleEvent,0.99.0,共用显示出口,实跑满电仍吸取电池电量，同时保留弹窗和右侧日志两路原输出
+0600CE0E,XRL.World.Parts.Mutation.LiquidSpitter.HandleEvent,0.99.0,Harmony 直接挂钩,实跑空液体、选区取消和超距，喷吐成功日志通过原叙述出口渲染彩色液体
