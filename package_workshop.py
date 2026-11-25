@@ -265,7 +265,7 @@ def main():
         source = b"\n".join((source, (MOD / "MutationWorkflowPatch.cs").read_bytes(),
                              (MOD / "PlayerTurnDisplayPatch.cs").read_bytes(), player_turn_labels,
                              (MOD / "ClassicInterfacePatch.cs").read_bytes(), (MOD / "OptionsDisplayPatch.cs").read_bytes(),
-                             (MOD / "BelongingsDisplayPatch.cs").read_bytes()))
+                             (MOD / "BelongingsDisplayPatch.cs").read_bytes(), (MOD / "StartupDisplayPatch.cs").read_bytes()))
         print(f"Map secret labels: {secret_labels} reviewed resources.")
         spice_rules, catalog = chronicle_spice_catalog(
             args.quest_release, args.fixed_audit, catalog, native_payload[SPICE_OUTPUT])
@@ -321,7 +321,7 @@ def main():
         coverage += "、固定与数值提示、射击中断及命中、地点及日志"
     if native_payload:
         coverage += "、变异说明及选择、角色创建、能力与状态"
-    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.143.0",
+    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.144.0",
                     Title="卡德洞窟简体中文 Harmony 预览",
                     Description=f"2.0.212.32 本地测试。汉化{coverage}，需要启用脚本模组及提供 zh 的语言包。")
     package("QudZhHarmonyPreview", {

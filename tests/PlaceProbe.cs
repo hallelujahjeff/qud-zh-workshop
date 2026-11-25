@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.Serialization;
+using System.Threading.Tasks;
 using System.Xml.Linq;
 using HallelujahJeff.QudZhWorkshopProbe;
 using HarmonyLib;
@@ -175,6 +177,7 @@ internal static partial class QuestPreviewProbe
             VerifyClassicInterface(chinese, catalogPath, workshop);
             VerifyOptionsDisplay(chinese, catalogPath, gameData);
             VerifyBelongingsDisplay(chinese, catalogPath, workshop);
+            VerifyStartupDisplay(chinese, catalogPath, workshop);
             VerifyGritGateScreens(chinese, catalogPath);
             VerifyCyberneticsTerminal(chinese, catalogPath);
             VerifyJournalNoteDisplays(chinese, workshop, game);
@@ -1190,6 +1193,177 @@ internal static partial class QuestPreviewProbe
         Check(restart == (chinese ? "以下设置需要重启游戏才能生效：\n\n{{g|* 自动探索模式}}\n\n要现在重启游戏吗？" + StatusMark
             : start + "\n{{g|* Autoexplore Mode}}" + end), "The original restart prompt lost a label or line break: " + restart);
         System.Console.WriteLine($"Settings: {(chinese ? "zh" : "en")} 37 option values, native IDs, restart and save paths, modern categories and help passed.");
+    }
+
+    private static void VerifyStartupDisplay(bool chinese, string catalog, string workshop)
+    {
+        var xml = XElement.Load(catalog);
+        Dictionary<string, string> Values(string scope) => xml.Elements("string").Where(n => (string)n.Attribute("Context") == scope)
+            .ToDictionary(n => (string)n.Attribute("ID"), n => (string)n.Attribute("Value"));
+        IEnumerable<string> Literals(MethodBase method, Type type, string name)
+        {
+            var ops = PatchProcessor.GetCurrentInstructions(method);
+            var translate = AccessTools.Method(type, name);
+            return ops.Select((op, index) => (op, index)).Where(item => item.op.Calls(translate))
+                .Select(item => (string)ops[item.index - 1].operand);
+        }
+        var start = AccessTools.DeclaredMethod(typeof(XRLCore), nameof(XRLCore._Start));
+        var menu = Values(LegacyStartDisplayPatch.Scope);
+        var labels = Literals(start, typeof(LegacyStartDisplayPatch), "Label").Distinct().ToList();
+        Check(labels.Count == 31 && labels.ToHashSet().SetEquals(menu.Keys), "Classic main menu labels differ from the archive: "
+            + string.Join(", ", menu.Keys.Except(labels)) + " / " + string.Join(", ", labels.Except(menu.Keys)));
+        foreach (var row in menu)
+            Check(LegacyStartDisplayPatch.Label(row.Key) == (chinese ? NativeParameterReplacers.StripRoundMarks(row.Value) : row.Key),
+                "Classic main menu color or label mismatch: " + row.Key);
+        const string copyright = " {{Y|Copyright ({{w|c}}) Freehold Games({{w|tm}})}} ";
+        Check(LegacyStartDisplayPatch.Label(copyright) == (chinese ? " {{Y|版权所有 {{w|©}} Freehold Games{{w|™}}}} " : copyright)
+            && LegacyStartDisplayPatch.Label("{{K|Continue}}") == (chinese ? "{{K|继续}}" : "{{K|Continue}}"),
+            "Classic main menu lost the copyright colors or the disabled Continue color.");
+        var prompt = Values("QudL10n.SystemUI");
+        Check(Literals(start, typeof(LegacyStartDisplayPatch), "CodePrompt").SequenceEqual(new[] { "Redeem a Code" })
+            && LegacyStartDisplayPatch.CodePrompt("Redeem a Code") == (chinese ? prompt["Redeem a Code"] : "Redeem a Code"),
+            "The redemption box lost its title.");
+        IEnumerable<string> Commands(IEnumerable<CodeInstruction> instructions)
+            => instructions.Select(op => op.operand as string).Where(s => s != null &&
+                (s.StartsWith("Pick:", StringComparison.Ordinal) || s.StartsWith("Select:", StringComparison.Ordinal) || s == "ModManager"));
+        Check(Commands(PatchProcessor.GetOriginalInstructions(start)).SequenceEqual(Commands(PatchProcessor.GetCurrentInstructions(start))),
+            "Classic main menu changed dispatch commands.");
+
+        var mods = AccessTools.AsyncMoveNext(AccessTools.DeclaredMethod(typeof(XRLCore), nameof(XRLCore.RestoreModsLoadedAsync)));
+        var modText = Values(SaveModDisplayPatch.Scope);
+        var modLiterals = Literals(mods, typeof(SaveModDisplayPatch), "Label").ToList();
+        Check(modLiterals.Count == 8 && modLiterals.ToHashSet().SetEquals(modText.Keys), "The save mod prompt bindings are incomplete.");
+        VerifyStartupModPrompts(chinese);
+
+        var read = AccessTools.AsyncMoveNext(AccessTools.DeclaredMethod(typeof(SavesAPI), nameof(SavesAPI.ReadSaveJson)));
+        var classic = AccessTools.AsyncMoveNext(AccessTools.DeclaredMethod(typeof(XRLCore), nameof(XRLCore.SaveManagement)));
+        var modern = AccessTools.DeclaredMethod(typeof(SaveManagementRow), "setData");
+        int Sites(MethodBase method, Type type, string name)
+            => PatchProcessor.GetCurrentInstructions(method).Count(op => op.Calls(AccessTools.Method(type, name)));
+        Check(Sites(read, typeof(SaveSummaryDisplayPatch), "Present") == 1, "The save JSON reader did not bind the display projection.");
+        Check(Sites(classic, typeof(SaveListDisplayPatch), "Timestamp") == 1
+            && Sites(modern, typeof(SaveListDisplayPatch), "Timestamp") == 1
+            && Sites(classic, typeof(SaveListDisplayPatch), "Controls") == 1,
+            "A save list lost the timestamp or command labels.");
+
+        var english = CultureInfo.GetCultureInfo("en-US");
+        var date = new DateTime(2026, 11, 24, 9, 22, 53);
+        string timestamp = date.ToString(english.DateTimeFormat.LongDatePattern + " 'at' " + english.DateTimeFormat.LongTimePattern, english);
+        Check(SaveListDisplayPatch.Timestamp(timestamp) == (chinese ? "2026-11-24 09:22:53" : timestamp)
+            && SaveListDisplayPatch.Timestamp("custom date") == "custom date" && SaveListDisplayPatch.Timestamp(null) == null,
+            "Timestamp rendering changed the original value or custom fallback.");
+        var controls = new[] { " [", "{{W|Enter}}", "]-Load Game [", "{{W|Del}}", "]-Delete Game " };
+        Check(SaveListDisplayPatch.Controls(controls) == (chinese ? " [{{W|Enter}}]-读取存档 [{{W|Del}}]-删除存档 " : string.Concat(controls)),
+            "Save list controls lost the original keys or markup.");
+
+        WithWorkshopStatusStrings(chinese, workshop, () =>
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "qud-zh-save-probe-" + Guid.NewGuid().ToString("N"));
+            string file = Path.Combine(folder, "save.json");
+            var fixture = new Harmony("qud.zh.save-probe");
+            var isRom = AccessTools.DeclaredMethod(typeof(Platform.IO.Path), "IsROM");
+            var localPath = AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(StartupLocalPath));
+            Directory.CreateDirectory(folder);
+            try
+            {
+                fixture.Patch(isRom, prefix: new HarmonyMethod(localPath));
+                var data = new SaveGameJSON { ID = "original-id", Name = "Warden Test", SaveVersion = 450,
+                    Level = 14, GenoSubType = "Artifex", GameMode = "Roleplay", Location = "Red Rock", InGameTime = "Dawn", Turn = 31,
+                    SaveTime = timestamp };
+                SaveGameInfo Read()
+                {
+                    File.WriteAllText(file, Newtonsoft.Json.JsonConvert.SerializeObject(data));
+                    return SavesAPI.ReadSaveJson(folder, file).GetAwaiter().GetResult();
+                }
+                var save = Read();
+                string Info(string location) => Strings._T("QudAPISaves InfoInfo", "=location=, =ingametime= turn =turn=")
+                    .SetArgument("location", location).SetArgument("ingametime", data.InGameTime).SetArgument("turn", data.Turn).ToString();
+                Check(save.Description == (chinese ? "14 级 · 巧匠 · 角色扮演" : "Level 14 Artifex Roleplay")
+                    && save.Info == Info(chinese ? "红岩" : "Red Rock") && save.Name == data.Name && save.ID == data.ID
+                    && save.SaveTime == timestamp && ((SaveGameJSON)save.json).Location == data.Location,
+                    "The native save reader did not preserve metadata or localize the display: " + save.Description + " / " + save.Info);
+                data.GenoSubType = "";
+                data.GameMode = "Controls";
+                data.Location = "Custom Refuge";
+                save = Read();
+                Check((!chinese || save.Description == "14 级 · Controls") && save.Info == Info(data.Location),
+                    "Custom save labels were expanded or gained an empty separator: " + save.Description + " / " + save.Info);
+            }
+            finally
+            {
+                fixture.Unpatch(isRom, localPath);
+                File.Delete(file);
+                Directory.Delete(folder);
+            }
+        });
+        Console.WriteLine("Classic startup menu and native save-reader checks passed in " + (chinese ? "zh" : "en"));
+    }
+
+    private static List<string> startupAvailable;
+    private static string[] startupRunning;
+    private static int startupChoice;
+    private static (string Title, string Body, string[] Options, bool CanCancel) startupPrompt;
+
+    // Use the stock System.IO branch in the headless probe, where Unity storage is absent.
+    private static bool StartupLocalPath(ref bool __result) { __result = true; return false; }
+    private static bool StartupAvailable(ref List<string> __result) { __result = startupAvailable; return false; }
+    private static bool StartupRunning(ref IEnumerable<string> __result) { __result = startupRunning; return false; }
+    private static bool StartupModTitle(string ID, ref string __result) { __result = ID; return false; }
+    private static bool StartupMissing(string message, List<QudMenuItem> buttons, string title, ref Task<QudMenuItem> __result)
+    {
+        startupPrompt = (title, message, null, true);
+        __result = Task.FromResult(buttons[startupChoice]);
+        return false;
+    }
+    private static bool StartupMismatch(string Title, string Intro, IReadOnlyList<string> Options, bool AllowEscape, ref Task<int> __result)
+    {
+        startupPrompt = (Title, Intro, Options.ToArray(), AllowEscape);
+        __result = Task.FromResult(startupChoice);
+        return false;
+    }
+
+    private static void VerifyStartupModPrompts(bool chinese)
+    {
+        var fixture = new Harmony("qud.zh.startup-fixture");
+        void Bind(Type type, string original, string prefix) => fixture.Patch(AccessTools.Method(type, original),
+            prefix: new HarmonyMethod(typeof(QuestPreviewProbe), prefix));
+        try
+        {
+            Bind(typeof(ModManager), nameof(ModManager.GetAvailableMods), nameof(StartupAvailable));
+            Bind(typeof(ModManager), nameof(ModManager.GetRunningMods), nameof(StartupRunning));
+            Bind(typeof(ModManager), nameof(ModManager.GetModTitle), nameof(StartupModTitle));
+            Bind(typeof(Popup), nameof(Popup.NewPopupMessageAsync), nameof(StartupMissing));
+            Bind(typeof(Popup), nameof(Popup.PickOptionAsync), nameof(StartupMismatch));
+            var core = Blank<XRLCore>();
+            bool Restore(string mod) => core.RestoreModsLoadedAsync(new List<string> { mod }).GetAwaiter().GetResult();
+            startupAvailable = new List<string>();
+            startupRunning = Array.Empty<string>();
+            startupChoice = 1;
+            Check(!Restore("missing.mod") && startupPrompt.Title == (chinese ? "存档所需模组不全" : "Incomplete Mod Configuration")
+                && startupPrompt.Body.Contains(chinese ? "当前{{red|不可用}}的模组：{{red|missing.mod" : "{{red|not available}}:{{red|missing.mod")
+                && startupPrompt.Body.EndsWith(chinese ? "仍要尝试读取这个存档吗？〔第2轮〕" : "Do you still wish to try to load this save?"),
+                "Missing-mod confirmation changed its warning, item color or decline result: " + startupPrompt.Body);
+            startupChoice = 0;
+            Check(Restore("missing.mod"), "Acknowledging a missing mod did not advance to the save.");
+            startupAvailable = new List<string> { "active.mod", "saved.mod" };
+            startupRunning = new[] { "active.mod" };
+            startupChoice = -1;
+            Check(!Restore("saved.mod") && startupPrompt.CanCancel
+                && startupPrompt.Title == (chinese ? "模组配置与存档不同" : "Mod Configuration Differs")
+                && startupPrompt.Options.SequenceEqual(chinese
+                    ? new[] { "按存档的模组配置重启游戏", "保留当前模组配置并读取存档" }
+                    : new[] { "Restart using save game's mod configuration", "Load keeping current mod configuration" })
+                && startupPrompt.Body.Contains(chinese ? "{{red|未启用}}以下模组：{{red|" : "{{red|disabled}} in the save:{{red|")
+                && startupPrompt.Body.Contains(chinese ? "{{green|已启用}}以下模组：{{green|" : "{{green|enabled}} in the save:{{green|")
+                && startupPrompt.Body.IndexOf("active.mod", StringComparison.Ordinal) < startupPrompt.Body.IndexOf("saved.mod", StringComparison.Ordinal),
+                "Configuration mismatch changed its option order, mod colors or escape result: " + startupPrompt.Body);
+            startupChoice = 1;
+            Check(Restore("saved.mod"), "Keeping current mods did not advance to the save.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+        }
     }
 
     private static void VerifyBelongingsDisplay(bool chinese, string catalog, string workshop)

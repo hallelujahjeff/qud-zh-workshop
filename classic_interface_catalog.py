@@ -27,10 +27,17 @@ INVENTORY_FILTER = INVENTORY + ".Filter"
 EQUIPMENT_SLOT = EQUIPMENT + ".Slot"
 WEIGHT = "QudL10n.ItemEquipment.Weight"
 BELONGINGS_SCOPES = {INVENTORY: 12, EQUIPMENT: 10, INVENTORY_FILTER: 1, EQUIPMENT_SLOT: 2, WEIGHT: 1}
+START_MENU = "QudL10n.SystemUI.LegacyMainMenu"
+SYSTEM_UI = "QudL10n.SystemUI"
+SAVE = SYSTEM_UI + ".Save"
+SAVE_MODS = SYSTEM_UI + ".SaveMods"
+SAVE_CLASS = SYSTEM_UI + ".SavedClass"
+MENU_COPYRIGHT = " {{Y|Copyright ({{w|c}}) Freehold Games({{w|tm}})}} "
+STARTUP_SCOPES = {START_MENU: 31, SYSTEM_UI: 1, SAVE: 3, SAVE_MODS: 8, SAVE_CLASS: 26}
 OPTIONS_SCOPES = {OPTIONS: 6, OPTIONS_RESTART: 2, OPTION_TITLE: 4, OPTION_CATEGORY: 14, OPTION_HELP: 2, CONTROL_LABELS: 1}
 CONFIRMATIONS = ("Are you sure you want to override your bindings with the default?", "Would you like to save your changes?")
 SCOPES = {SIDEBAR: 17, SIDEBAR_DATE: 1, KEY_MAPPING: 10, COMMAND_CATEGORY: 14, COMMAND: 201,
-          REMOVE: 1, ASSIGN: 1, CONFIRM: len(CONFIRMATIONS)} | OPTIONS_SCOPES | BELONGINGS_SCOPES
+          REMOVE: 1, ASSIGN: 1, CONFIRM: len(CONFIRMATIONS)} | OPTIONS_SCOPES | BELONGINGS_SCOPES | STARTUP_SCOPES
 
 
 def add_classic_interface(catalog, merged):
@@ -44,9 +51,16 @@ def add_classic_interface(catalog, merged):
             continue
         if scope == CONTROL_LABELS and key != "UnknownOption":
             continue
+        if scope == SYSTEM_UI and key != "Redeem a Code":
+            continue
+        if scope == SAVE and key not in {"Controls", "SaveDescription", "TimestampFormat"}:
+            continue
         text = CLEAN.sub("", value(resource))
+        if (scope, key) == (START_MENU, MENU_COPYRIGHT):
+            text = " {{Y|版权所有 {{w|©}} Freehold Games{{w|™}}}} "
         label = text.rstrip()
-        if not label or label.count("{{") != label.count("}}") or (scope, key) in existing:
+        expected_balance = key.count("{{") - key.count("}}") if scope == SAVE_MODS else 0
+        if not label or label.count("{{") - label.count("}}") != expected_balance or (scope, key) in existing:
             raise ValueError(f"Invalid classic interface resource: {scope}/{key}")
         if scope == SIDEBAR_DATE and (text.count("{day}") != 1 or text.count("{month}") != 1):
             raise ValueError(f"Invalid sidebar day and month slots: {key}")

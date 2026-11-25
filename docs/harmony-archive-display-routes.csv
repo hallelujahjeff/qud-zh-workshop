@@ -188,3 +188,8 @@
 0600D4C5,XRL.UI.EquipmentScreen.Show,0.142.0,Harmony 直接挂钩,原装备及义体导航、主肢体颜色、紧凑与详细槽位双语通过
 06005ED0,XRL.World.GameObject.Move,0.143.0,Harmony 直接挂钩,双语核对七个物体提示和五个失败出口，既有方向确认保持原红色和方向状态
 06006EC7,XRL.World.Capabilities.AutoAct.Interrupt,0.143.0,共用显示出口,双语实跑绕开危险液体与路障中断，保持原原因字段、回合、颜色、指示和静默分支
+060045A8,XRL.Core.XRLCore._Start,0.144.0,Harmony 直接挂钩,31 种绘制文案及兑换码输入标题通过双语检查，菜单命令保持原样
+0600ED3A,XRL.Core.XRLCore+<RestoreModsLoadedAsync>d__133.MoveNext,0.144.0,Harmony 直接挂钩,实跑缺少模组及配置不符的提示，核对名称、颜色、退出结果和选项顺序
+0600E4BD,Qud.API.SavesAPI+<ReadSaveJson>d__4.MoveNext,0.144.0,共用存档摘要,实跑原版读档摘要，复用 55 个地名，保留原始存档元数据
+0600ED3C,XRL.Core.XRLCore+<SaveManagement>d__160.MoveNext,0.144.0,共用存档摘要与经典显示出口,接收原版共用摘要，显示本地化日期并保留原加载和删除键位
+060004F0,SaveManagementRow.setData,0.144.0,共用存档日期显示出口,核对日期绑定与格式，英文和自定义值沿用原显示
