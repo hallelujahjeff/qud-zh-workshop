@@ -160,3 +160,7 @@
 0600D458,XRL.UI.CyberneticsInstallResult.TextComplete,0.134.0,共用显示出口,原版无法卸下部位装备的提示双语通过并保持义体未安装
 0600D45B,XRL.UI.CyberneticsRemoveResult..ctor,0.134.0,共用显示出口,双语核对卸除报告的义体名、进度行及返回项
 0600D465,XRL.UI.CyberneticsTerminal._ShowTerminal,0.134.0,Harmony 直接挂钩,两处原版滚动提示的绑定及双语显示通过
+060037BF,XRL.PronounAndGenderSets.ShowChangePronounSet,0.135.0,Harmony 直接挂钩,双语核对更改代词组的两个名称出口和显示文字，不改原输入及确认逻辑
+060037C0,XRL.PronounAndGenderSets.ShowPickGenderAndPronounSet,0.135.0,Harmony 直接挂钩,双语核对两类名称出口和原版提示，包括随机、自定义及放弃更改
+060064B3,XRL.World.Gender.GetBasicSummary,0.135.0,Harmony 直接挂钩,原版摘要构建器的普通与可选字段双语通过，保留字段值及原顺序
+06006534,XRL.World.PronounSet.GetBasicSummary,0.135.0,Harmony 直接挂钩,原版摘要构建器双语通过，核对自定义值、换行以及三个可选语法标记

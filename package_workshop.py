@@ -20,7 +20,7 @@ from conversation_catalog import add_conversations
 from place_catalog import add_cybernetics_displays, add_places, add_terminal_displays, add_visit_records
 from missile_catalog import generate as missile_catalog
 from mutation_catalog import OVERLAY as MUTATION_XML, add_variant_names, generate as mutation_catalog
-from chargen_catalog import EMBARK_XML, generate as chargen_catalog
+from chargen_catalog import EMBARK_XML, add_legacy_pronouns, generate as chargen_catalog
 from ability_status_catalog import generate as ability_status_catalog
 from effect_template_catalog import OVERLAY as EFFECT_XML, generate as effect_template_catalog
 from ability_template_catalog import OVERLAY as ABILITY_XML, generate as ability_template_catalog
@@ -253,6 +253,7 @@ def main():
         catalog = add_visit_records(catalog, args.merged_resources)
         catalog = add_terminal_displays(catalog, args.merged_resources)
         catalog = add_cybernetics_displays(catalog, args.merged_resources)
+        catalog = add_legacy_pronouns(catalog, args.merged_resources)
         print(f"Map secret labels: {secret_labels} reviewed resources.")
         spice_rules, catalog = chronicle_spice_catalog(
             args.quest_release, args.fixed_audit, catalog, native_payload[SPICE_OUTPUT])
@@ -305,7 +306,7 @@ def main():
         coverage += "、固定与数值提示、射击中断及命中、地点及日志"
     if native_payload:
         coverage += "、变异说明及选择、角色创建、能力与状态"
-    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.134.0",
+    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.135.0",
                     Title="卡德洞窟简体中文 Harmony 预览",
                     Description=f"2.0.212.32 本地测试。汉化{coverage}，需要启用脚本模组及提供 zh 的语言包。")
     package("QudZhHarmonyPreview", {

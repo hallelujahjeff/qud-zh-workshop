@@ -6,6 +6,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Reflection;
     using System.Reflection.Emit;
     using HarmonyLib;
+    using XRL;
     using XRL.CharacterBuilds.Qud;
     using XRL.CharacterBuilds.Qud.UI;
     using XRL.Language;
@@ -24,6 +25,161 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal static string Choice(BasePronounProvider row, string source)
             => row == null || row.Generated || string.IsNullOrEmpty(source)
                 ? source : Show(row is Gender ? "Gender:" : "Pronoun:", source);
+    }
+
+    internal static class LegacyPronounText
+    {
+        internal const string Menus = "QudL10n.Character.LegacyPronouns";
+        internal const string GenderNames = "QudL10n.Character.LegacyGenderChoice";
+        internal const string Prefixes = "QudL10n.Character.LegacyPronounPrefix";
+        internal const string Summary = "QudL10n.Character.PronounSummary";
+        internal const string Mark = "〔第2轮〕";
+
+        internal static bool TryText(string scope, string key, out string value)
+        {
+            value = null;
+            return QuestText.IsChinese && Strings.TryGetString(scope, key, out value) && !string.IsNullOrEmpty(value);
+        }
+
+        internal static string Menu(string raw) => TryText(Menus, raw, out string text) ? text : raw;
+
+        internal static string GenderChoice(Gender gender)
+        {
+            string original = Grammar.MakeTitleCase(gender.Name);
+            if (!QuestText.IsChinese || gender.Generated)
+                return original;
+            bool stock = (gender.Name, gender.Subjective, gender.Objective) switch
+            {
+                ("neuter" or "neuterperson", "it", "it") => true,
+                ("male", "he", "him") or ("female", "she", "her") => true,
+                ("nonspecific" or "plural" or "collective" or "males" or "females", "they", "them") => true,
+                _ => false,
+            };
+            return stock && TryText(GenderNames, gender.Name, out string text) ? text : original;
+        }
+
+        internal static string PronounChoice(PronounSet pronouns)
+        {
+            string raw = pronouns.GetShortName();
+            if (!QuestText.IsChinese)
+                return raw;
+            string identity = pronouns.Name;
+            string known = ChargenDisplayText.Choice(pronouns, identity);
+            if (known != identity)
+                return NativeParameterReplacers.StripRoundMarks(known) + Mark;
+            const string plural = "plural/", person = "nonperson/";
+            int offset = 0;
+            string prefix = "";
+            if (pronouns.Plural && raw.StartsWith(plural, StringComparison.Ordinal))
+            {
+                prefix = TryText(Prefixes, plural, out string text) ? NativeParameterReplacers.StripRoundMarks(text) : plural;
+                offset = plural.Length;
+            }
+            if (pronouns.UseBareIndicative && raw.IndexOf(person, offset, StringComparison.Ordinal) == offset)
+            {
+                prefix += TryText(Prefixes, person, out string text) ? NativeParameterReplacers.StripRoundMarks(text) : person;
+                offset += person.Length;
+            }
+            return offset != 0 && prefix != raw[..offset] ? prefix + raw[offset..] + Mark : raw;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class LegacyPronounSelectionPatch
+    {
+        private static readonly MethodInfo Pick = AccessTools.Method(typeof(PronounAndGenderSets), nameof(PronounAndGenderSets.ShowPickGenderAndPronounSet));
+        private static readonly HashSet<string> Labels = new HashSet<string>(StringComparer.Ordinal) {
+            "&WGender&y", "&WPronoun Set&y", "&k^Y<from gender>&y&k", "<from gender>",
+            "&Wenter &yto copy and customize", "&Wenter &yto select", "&WF1 &yfor both random", "&WF1 &yfor random",
+            "&WF2 &yto generate", "&WF2 &yto generate gender", "&WF2 &yto generate pronoun set",
+            "[ &YChange Pronoun Set&y ]", "[ &WCharacter Creation &y- &YChoose Gender and Pronoun Set&y ]",
+            "[ &WCharacter Creation &y- &YChoose Gender&y ]", " press {{hotkey|Space}} to keep changes and continue ",
+            " press {{hotkey|Space}} to return ", "Are you sure you want to discard your changes?", "Cannot proceed, no usable base genders",
+        };
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[]
+        {
+            Pick, AccessTools.Method(typeof(PronounAndGenderSets), nameof(PronounAndGenderSets.ShowChangePronounSet)),
+        };
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase __originalMethod)
+        {
+            var code = instructions.ToList();
+            var title = AccessTools.Method(typeof(Grammar), nameof(Grammar.MakeTitleCase), new[] { typeof(string) });
+            var gender = AccessTools.PropertyGetter(typeof(Gender), nameof(Gender.Name));
+            var providerName = AccessTools.PropertyGetter(typeof(BasePronounProvider), nameof(BasePronounProvider.Name));
+            var pronoun = AccessTools.Method(typeof(PronounSet), nameof(PronounSet.GetShortName));
+            int[] genderRows = Enumerable.Range(0, code.Count - 1).Where(i => (code[i].Calls(gender) || code[i].Calls(providerName)) && code[i + 1].Calls(title)
+                && PlaceNameGenerationPatch.Unlabelled(code[i + 1])).ToArray();
+            var pronounRows = code.Where(op => op.Calls(pronoun)).ToArray();
+            if (genderRows.Length != (__originalMethod == Pick ? 2 : 0) || pronounRows.Length != 2)
+                return code;
+            foreach (int index in genderRows)
+            {
+                code[index].opcode = OpCodes.Nop;
+                code[index].operand = null;
+                code[index + 1].opcode = OpCodes.Call;
+                code[index + 1].operand = AccessTools.Method(typeof(LegacyPronounText), nameof(LegacyPronounText.GenderChoice));
+            }
+            foreach (var op in pronounRows)
+            {
+                op.opcode = OpCodes.Call;
+                op.operand = AccessTools.Method(typeof(LegacyPronounText), nameof(LegacyPronounText.PronounChoice));
+            }
+            for (int i = code.Count - 2; i >= 0; i--)
+                if (code[i].opcode == OpCodes.Ldstr && code[i].operand is string label && Labels.Contains(label))
+                    code.Insert(i + 1, CodeInstruction.Call(typeof(LegacyPronounText), nameof(LegacyPronounText.Menu)));
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class PronounBasicSummaryPatch
+    {
+        private static readonly HashSet<string> Labels = new HashSet<string>(StringComparer.Ordinal) {
+            "Plural\n", "Pseudo-Plural\n", "Nonpersonal\n", "Subjective Pronoun: ", "Objective Pronoun: ", "Possessive Adjective: ",
+            "Substantive Possessive: ", "Reflexive Pronoun: ", "Person Term: ", "Immature Person Term: ", "Formal Address Term: ",
+            "Offspring Term: ", "Sibling Term: ", "Parent Term: ",
+        };
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] { typeof(Gender), typeof(PronounSet) }
+            .Select(type => AccessTools.DeclaredMethod(type, "GetBasicSummary", new[] { typeof(TextBuilder) }));
+
+        private static string Label(string key) => LegacyPronounText.TryText(LegacyPronounText.Summary, key, out string translated)
+            ? key.EndsWith("\n", StringComparison.Ordinal) ? translated : NativeParameterReplacers.StripRoundMarks(translated) : key;
+
+        private static TextBuilder EndField(TextBuilder builder, string key)
+            => LegacyPronounText.TryText(LegacyPronounText.Summary, key, out _) ? builder.Append(LegacyPronounText.Mark) : builder;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var append = AccessTools.Method(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(string) });
+            var newline = AccessTools.Method(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(char) });
+            var fields = Enumerable.Range(0, code.Count - 1).Where(i => code[i].opcode == OpCodes.Ldstr && code[i].operand is string literal
+                && Labels.Contains(literal) && code[i + 1].Calls(append)).ToArray();
+            if (fields.Length != Labels.Count || fields.Select(i => code[i].operand).Distinct().Count() != Labels.Count)
+                return code;
+            var ends = new Dictionary<int, string>();
+            foreach (int field in fields)
+            {
+                string label = (string)code[field].operand;
+                if (label.EndsWith("\n", StringComparison.Ordinal))
+                    continue;
+                int end = code.FindIndex(field + 2, op => op.Calls(newline)) - 1;
+                if (end <= field || !code[end].LoadsConstant(10) || !PlaceNameGenerationPatch.Unlabelled(code[end]) || ends.ContainsKey(end))
+                    return code;
+                ends.Add(end, label);
+            }
+            for (int i = code.Count - 1; i >= 0; i--)
+            {
+                if (ends.TryGetValue(i, out string label))
+                    code.InsertRange(i, new[] { new CodeInstruction(OpCodes.Ldstr, label), CodeInstruction.Call(typeof(PronounBasicSummaryPatch), nameof(EndField)) });
+                if (fields.Contains(i))
+                    code.Insert(i + 1, CodeInstruction.Call(typeof(PronounBasicSummaryPatch), nameof(Label)));
+            }
+            return code;
+        }
     }
 
     [HarmonyPatch]

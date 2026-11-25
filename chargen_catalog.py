@@ -6,6 +6,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 from mutation_catalog import verified_xml
+from native_template_catalog import source_index, value
 from quest_catalog import CLEAN, read_catalogs
 
 
@@ -23,6 +24,12 @@ FAMILIES = (
 )
 CHOICES = {"QudL10n.Character.GenderName": "Gender:", "QudL10n.Character.PronounChoice": "Pronoun:"}
 TOKEN = re.compile(r"=[^=\n]+=")
+LEGACY_PRONOUN_SCOPES = {
+    "QudL10n.Character.LegacyPronouns": 18,
+    "QudL10n.Character.LegacyGenderChoice": 9,
+    "QudL10n.Character.LegacyPronounPrefix": 2,
+    "QudL10n.Character.PronounSummary": 14,
+}
 
 
 def generate(release, native_review, stock_data, catalog):
@@ -86,3 +93,18 @@ def generate(release, native_review, stock_data, catalog):
             ET.SubElement(overlay, "module", Class=module).append(group)
     return (ET.tostring(strings, encoding="utf-8", xml_declaration=True),
             ET.tostring(overlay, encoding="utf-8", xml_declaration=True), choice_count, counts)
+
+
+def add_legacy_pronouns(catalog, merged):
+    root = ET.fromstring(catalog)
+    sources = source_index(merged)
+    for scope, count in LEGACY_PRONOUN_SCOPES.items():
+        fields = [(raw, CLEAN.sub("", value(node))) for (context, raw), node in sources.items() if context == scope]
+        if len(fields) != count or any(node.get("Context") == scope for node in root.iter("string")):
+            raise ValueError(f"Unexpected reviewed pronoun strings: {scope}")
+        for raw, text in sorted(fields):
+            label = text.rstrip()
+            if not label or text.count("{{") != text.count("}}"):
+                raise ValueError(f"Invalid pronoun display text: {scope}/{raw}")
+            ET.SubElement(root, "string", Context=scope, ID=raw, Value=label + "〔第2轮〕" + text[len(label):], QudL10nScoped="true")
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True)

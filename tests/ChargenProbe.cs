@@ -40,6 +40,7 @@ internal static partial class QuestPreviewProbe
             audit.Add(string.Join(",", new[] { group, id, display }.Select(value => "\"" + value.Replace("\"", "\"\"") + "\"")));
         VerifyEmbarkData(chinese, overlay, gameData, workshop, Record);
         VerifyCustomizationLabels(chinese, workshop, Record);
+        VerifyLegacyPronouns(chinese, catalog);
         VerifyBodyAndImplant(chinese);
         VerifyPronounPrompts(chinese);
         VerifyNamedBodySlots(chinese);
@@ -217,6 +218,99 @@ internal static partial class QuestPreviewProbe
             genderCache.SetValue(null, oldGender);
             pronounCache.SetValue(null, oldPronoun);
         }
+    }
+
+    private static void VerifyLegacyPronouns(bool chinese, string catalog)
+    {
+        const string menus = "QudL10n.Character.LegacyPronouns", genders = "QudL10n.Character.LegacyGenderChoice";
+        const string prefixes = "QudL10n.Character.LegacyPronounPrefix", summary = "QudL10n.Character.PronounSummary";
+        var values = XElement.Load(catalog).Elements("string").Where(node => (string)node.Attribute("Context") is string scope
+            && (scope == menus || scope == genders || scope == prefixes || scope == summary))
+            .ToDictionary(node => ((string)node.Attribute("Context"), (string)node.Attribute("ID")), node => (string)node.Attribute("Value"));
+        Check(values.Count == 43 && values.Values.All(value => value.TrimEnd().EndsWith(StatusMark, StringComparison.Ordinal)),
+            "Legacy pronoun resources are incomplete.");
+        string Value(string scope, string key) => chinese ? values[(scope, key)] : key;
+        string Clean(string text) => text.Replace(StatusMark, "");
+        var text = typeof(HallelujahJeff.QudZhWorkshopProbe.LegacyPronounText);
+        var menu = AccessTools.Method(text, "Menu");
+        var genderLabel = AccessTools.Method(text, "GenderChoice");
+        var pronounLabel = AccessTools.Method(text, "PronounChoice");
+        var selected = new HashSet<string>();
+        var labels = values.Keys.Where(key => key.Item1 == menus).Select(key => key.Item2).ToHashSet(StringComparer.Ordinal);
+        foreach (var (name, genderRows) in new[] { (nameof(PronounAndGenderSets.ShowChangePronounSet), 0),
+            (nameof(PronounAndGenderSets.ShowPickGenderAndPronounSet), 2) })
+        {
+            var method = AccessTools.Method(typeof(PronounAndGenderSets), name);
+            var original = PatchProcessor.GetOriginalInstructions(method);
+            var current = PatchProcessor.GetCurrentInstructions(method);
+            var literals = original.Where(op => op.opcode == System.Reflection.Emit.OpCodes.Ldstr && op.operand is string raw && labels.Contains(raw))
+                .Select(op => (string)op.operand).ToArray();
+            var patched = current.Select((op, i) => (op, i)).Where(item => item.i > 0 && item.op.Calls(menu))
+                .Select(item => (string)current[item.i - 1].operand).ToArray();
+            Check(literals.SequenceEqual(patched) && literals.Length >= 11
+                && current.Count(op => op.Calls(genderLabel)) == genderRows && current.Count(op => op.Calls(pronounLabel)) == 2,
+                $"Wrong legacy menu consumers in {name}: {patched.Length}/{literals.Length} literals, "
+                + $"{current.Count(op => op.Calls(genderLabel))}/{genderRows} genders, {current.Count(op => op.Calls(pronounLabel))}/2 pronouns.");
+            foreach (string label in literals)
+            {
+                Check((string)menu.Invoke(null, new object[] { label }) == Value(menus, label), "Wrong legacy menu label: " + label);
+                selected.Add(label);
+            }
+        }
+        Check(labels.SetEquals(selected), "A reviewed legacy selection label has no original consumer.");
+        var man = new Gender("male", _Subjective: "he", _Objective: "him", _PossessiveAdjective: "his", _SubstantivePossessive: "his",
+            _Reflexive: "himself", _PersonTerm: "man", _ImmaturePersonTerm: "boy", _FormalAddressTerm: "friend",
+            _OffspringTerm: "son", _SiblingTerm: "brother", _ParentTerm: "father");
+        foreach (string name in values.Keys.Where(key => key.Item1 == genders).Select(key => key.Item2))
+        {
+            var (subjective, objective) = name switch
+            {
+                "male" => ("he", "him"), "female" => ("she", "her"), "neuter" or "neuterperson" => ("it", "it"), _ => ("they", "them"),
+            };
+            var stock = new Gender(name, _Subjective: subjective, _Objective: objective);
+            Check((string)genderLabel.Invoke(null, new object[] { stock }) == (chinese ? Value(genders, name) : Grammar.MakeTitleCase(name))
+                && stock.Name == name && stock.Subjective == subjective && stock.Objective == objective, "Wrong stock gender display: " + name);
+        }
+        var authored = new Gender("male", _Subjective: "ze", _Objective: "zir");
+        var generated = new Gender("female", _Generated: true, _Subjective: "she", _Objective: "her");
+        foreach (var unknown in new[] { authored, generated })
+            Check((string)genderLabel.Invoke(null, new object[] { unknown }) == Grammar.MakeTitleCase(unknown.Name), "A custom gender acquired a stock label.");
+        const string maleIdentity = "he/him/his/his/himself/man/boy/friend/son/brother/father";
+        var stockPronouns = PronounSet.ConstructFromName(maleIdentity);
+        string modeled = (string)pronounLabel.Invoke(null, new object[] { stockPronouns });
+        Check(stockPronouns.Name == maleIdentity && modeled == (chinese ? "男性代词（他）" + StatusMark : stockPronouns.GetShortName()),
+            "The stock legacy pronoun choice did not reuse its reviewed label: " + stockPronouns.Name + " / " + modeled);
+        var customPronouns = PronounSet.ConstructFromName(maleIdentity.Replace("/friend/", "/sir/"));
+        Check((string)pronounLabel.Invoke(null, new object[] { customPronouns }) == customPronouns.GetShortName(),
+            "A custom pronoun set acquired a stock label based only on its short name.");
+        var preferred = new PronounSet(man) { Plural = true, PseudoPlural = true, UseBareIndicative = true, Generated = true };
+        string raw = preferred.GetShortName();
+        string identity = preferred.Name;
+        string translated = Clean(Value(prefixes, "plural/")) + Clean(Value(prefixes, "nonperson/")) + raw["plural/nonperson/".Length..] + StatusMark;
+        Check((string)pronounLabel.Invoke(null, new object[] { preferred }) == (chinese ? translated : raw) && preferred.Name == identity,
+            "Legacy pronoun prefix or stored identity changed.");
+
+        void Summary(BasePronounProvider row, Func<string> display, Func<TextBuilder, TextBuilder> append)
+        {
+            string Expected(string label, string value) => (chinese ? Clean(Value(summary, label)) + value + StatusMark : label + value) + "\n";
+            string prefix = (row.Plural ? Value(summary, "Plural\n") : "") + (row.PseudoPlural ? Value(summary, "Pseudo-Plural\n") : "")
+                + (row.UseBareIndicative ? Value(summary, "Nonpersonal\n") : "");
+            string expected = prefix + string.Concat(new[] {
+                Expected("Subjective Pronoun: ", row.Subjective), Expected("Objective Pronoun: ", row.Objective),
+                Expected("Possessive Adjective: ", row.PossessiveAdjective), Expected("Substantive Possessive: ", row.SubstantivePossessive),
+                Expected("Reflexive Pronoun: ", row.Reflexive), Expected("Person Term: ", row.PersonTerm),
+                Expected("Immature Person Term: ", row.ImmaturePersonTerm), Expected("Formal Address Term: ", row.FormalAddressTerm),
+                Expected("Offspring Term: ", row.OffspringTerm), Expected("Sibling Term: ", row.SiblingTerm), Expected("Parent Term: ", row.ParentTerm),
+            });
+            using var buffer = TextBuilder.Get("before summary\n");
+            Check(display() == expected && ReferenceEquals(append(buffer), buffer) && buffer.ToString() == "before summary\n" + expected,
+                "The summary changed original grammar values, line boundaries or existing builder text: " + display());
+        }
+        Summary(man, man.GetBasicSummary, man.GetBasicSummary);
+        man.Plural = man.PseudoPlural = man.UseBareIndicative = true;
+        Summary(man, man.GetBasicSummary, man.GetBasicSummary);
+        Summary(preferred, preferred.GetBasicSummary, preferred.GetBasicSummary);
+        System.Console.WriteLine("Legacy pronoun and gender displays: both original selectors, 43 strings, stock and custom choices, optional grammar flags and summary builder behavior.");
     }
 
     private static void VerifyBodyAndImplant(bool chinese)
