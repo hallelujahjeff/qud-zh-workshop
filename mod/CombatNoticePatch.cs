@@ -10,6 +10,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using HarmonyLib;
     using XRL;
     using XRL.Language;
+    using XRL.Messages;
+    using XRL.UI;
     using XRL.World;
     using XRL.World.Effects;
     using XRL.World.Parts;
@@ -25,6 +27,120 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         internal static string Name(GameObject obj)
             => obj.GetDisplayName(WithoutTitles: true, Short: true, Reference: true).Replace(Mark, "");
+
+        internal static string Reference(string text)
+            => NativeParameterReplacers.StripRoundMarks(NarrativeDisplayPatch.OwnedReference(text));
+    }
+
+    [HarmonyPatch(typeof(GameObject), nameof(GameObject.PerformThrow))]
+    internal static class ThrowNoticePatch
+    {
+        private const string Scope = "QudL10n.RightPanelLog.ThrownImpact";
+
+        private static string ConfirmSelf(string text)
+            => QuestText.IsChinese && Strings.TryGetString(Scope, "ConfirmSelf", out string frame) ? frame : text;
+
+        private static string Hit(string[] parts)
+        {
+            if (!QuestText.IsChinese || parts.Length is not (8 or 9 or 10))
+                return string.Concat(parts);
+            int end = parts.Length;
+            if (parts[end - 7] != " with " || parts[end - 5] != " (x" || parts[end - 3] != ") for " || parts[end - 1] != " damage!")
+                return string.Concat(parts);
+            bool player = end == 9;
+            bool hitPlayer = end == 8;
+            string actor = "你";
+            if (!player)
+            {
+                int word = parts[0].LastIndexOf(' ');
+                if (word <= 0 || parts[0][(word + 1)..] is not ("hit" or "hits"))
+                    return string.Concat(parts);
+                actor = CombatNoticeText.Reference(parts[0][..word].TrimEnd(','));
+            }
+            else if (parts[0] != "You hit ")
+                return string.Concat(parts);
+            string key = player ? "Player" : hitPlayer ? "AgainstPlayer" : "Observed";
+            if (!Strings.TryGetString(Scope, key, out string frame))
+                return string.Concat(parts);
+            string target = hitPlayer ? "你" : CombatNoticeText.Reference(parts[end - 8]);
+            if (target is "yourself" or "itself" or "himself" or "herself" or "themselves" or "themself" or "yourselves")
+                target = "自己";
+            return frame.StartReplace().SetArgument("actor", actor, Silent: true).SetArgument("targetName", target, Silent: true)
+                .SetArgument("weaponName", CombatNoticeText.Reference(parts[end - 6]), Silent: true)
+                .SetArgument("penetrations", parts[end - 4], Silent: true).SetArgument("amount", parts[end - 2], Silent: true).ToString();
+        }
+
+        [HarmonyPriority(Priority.Last)]
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var host = typeof(ThrowNoticePatch);
+            var array = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            var log = AccessTools.DeclaredMethod(typeof(MessageQueue), nameof(MessageQueue.AddPlayerMessage),
+                new[] { typeof(string), typeof(string), typeof(bool) });
+            int[] tails = Enumerable.Range(0, code.Count - 2).Where(i => code[i].LoadsConstant(" damage!") && code[i + 2].Calls(array)
+                && code.Skip(i + 3).Take(9).Any(op => op.Calls(log))).ToArray();
+            if (tails.Length == 3)
+                foreach (int tail in tails)
+                    code[tail + 2].operand = AccessTools.DeclaredMethod(host, nameof(Hit));
+
+            var edits = new List<(int Index, CodeInstruction[] Insert)>();
+            var confirm = AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.ShowYesNoCancel));
+            var triple = AccessTools.Method(typeof(string), nameof(string.Concat), Enumerable.Repeat(typeof(string), 3).ToArray());
+            int start = code.FindIndex(op => op.LoadsConstant("Are you sure you want to target "));
+            int join = start < 0 ? -1 : code.FindIndex(start + 1, op => op.Calls(triple));
+            if (join > start && join - start <= 7 && code[join - 1].LoadsConstant("?")
+                && code.Skip(join + 1).Take(10).Any(op => op.Calls(confirm)) && PlaceNameGenerationPatch.Unlabelled(code[join + 1]))
+                edits.Add((join + 1, new[] { CodeInstruction.Call(host, nameof(ConfirmSelf)) }));
+
+            int[] impacts = Enumerable.Range(1, code.Count - 1).Where(i => code[i].operand is MethodInfo call
+                && call.DeclaringType == typeof(IComponent<GameObject>) && call.Name == "DidXToY"
+                && call.GetParameters()[^1].Name == "ExpectMessage" && code[i - 1].opcode == OpCodes.Ldnull).ToArray();
+            if (impacts.Length == 1 && PlaceNameGenerationPatch.Unlabelled(code[impacts[0]]))
+            {
+                int impact = impacts[0];
+                code[impact - 1].opcode = OpCodes.Ldstr;
+                code[impact - 1].operand = "LOC-000937";
+                edits.Add((impact, new[] { CodeInstruction.Call(typeof(NarrativeRoutePatch), nameof(NarrativeRoutePatch.Encode)) }));
+            }
+            foreach (var edit in edits.OrderByDescending(edit => edit.Index))
+                code.InsertRange(edit.Index, edit.Insert);
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(Tonic), nameof(Tonic.HandleEvent), new[] { typeof(InventoryActionEvent) })]
+    internal static class TonicUseNoticePatch
+    {
+        private const string Scope = "QudL10n.RightPanelLog.TonicUse";
+
+        private static string Use(string predicate, string space, string tonic, string end)
+        {
+            if (!QuestText.IsChinese)
+                return string.Concat(predicate, space, tonic, end);
+            int word = predicate.LastIndexOf(' ');
+            string key = word <= 0 ? null : predicate[(word + 1)..] switch
+            {
+                "apply" or "applies" => "Apply", "eat" or "eats" => "Eat", _ => null,
+            };
+            if (key == null || !Strings.TryGetString(Scope, key, out string frame))
+                return string.Concat(predicate, space, tonic, end);
+            return frame.StartReplace().SetArgument("actor", CombatNoticeText.Reference(predicate[..word].TrimEnd(',')), Silent: true)
+                .SetArgument("item", CombatNoticeText.Reference(tonic), Silent: true).ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var log = AccessTools.DeclaredMethod(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.AddPlayerMessage),
+                new[] { typeof(string), typeof(string), typeof(bool) });
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), Enumerable.Repeat(typeof(string), 4).ToArray());
+            int[] sites = Enumerable.Range(4, code.Count - 4).Where(i => code[i].Calls(log)
+                && code[i - 3].Calls(concat) && code[i - 4].LoadsConstant(".")).ToArray();
+            if (sites.Length == 1)
+                code[sites[0] - 3].operand = AccessTools.DeclaredMethod(typeof(TonicUseNoticePatch), nameof(Use));
+            return code;
+        }
     }
 
     [HasVariableReplacer(Lang = "zh")]

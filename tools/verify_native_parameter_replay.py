@@ -37,7 +37,7 @@ from reward_and_speech_catalog import PSYCHE, RECEIVE_ITEM, REWARD, WRAPPER
 from village_coda_catalog import ENDING, DISCOVERY, STRUCTURES as CODA_STRUCTURES
 from end_game_catalog import CONFIRM, CULT, SAVE_RESULT
 from creature_notice_catalog import RUNTIME_FIELDS, TEMPERATURES
-from remaining_notice_catalog import (ADJUNCT, BAETYL_FRAMES, CATEGORY_FRAME, CONK, CONSUMED, DEPLOYMENT_NAME_SCOPES, DISASSEMBLY, DISASSEMBLY_ENTRY, DISCHARGE, DISK_DISPLAY, END_LOOKUPS, FOOD_SCOPE, ITEM_NAMING, POWER_DEVICE, POWER_FAILURE, POWER_SWITCH, PROCESSING, RECHARGE, RECOVERY_BLEED_ACTIONS, RECOVERY_NARRATIVE, RECOVERY_SCOPE, RELIC_NAMES, RITUAL,
+from remaining_notice_catalog import (ADJUNCT, BAETYL_FRAMES, CATEGORY_FRAME, CONK, CONSUMED, DEPLOYMENT_NAME_SCOPES, DISASSEMBLY, DISASSEMBLY_ENTRY, DISCHARGE, DISK_DISPLAY, END_LOOKUPS, FOOD_SCOPE, ITEM_NAMING, POWER_DEVICE, POWER_FAILURE, POWER_SWITCH, PROCESSING, RECHARGE, RECOVERY_BLEED_ACTIONS, RECOVERY_NARRATIVE, RECOVERY_SCOPE, RELIC_NAMES, RITUAL, THROWN_IMPACT, TONIC_USE,
                                       TINKERING, TRADE_CATEGORY_UI, TRADE_DROP_REFUSAL, TRADE_SETTLEMENT, VENDOR_ACTIONS, VENDOR_RECHARGE,
                                       BODY_PRESENTATION, CODA_SHRINE, DEPLOYMENT, DEPLOYMENT_LABEL, FIELD_PICKER,
                                       GENDER_PROMPT, ITEM_RULES, PRONOUN_PROMPTS,
@@ -249,7 +249,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(DEPLOYMENT_NAME_SCOPES)
     runtime_only.update(FOOD_SCOPE)
     runtime_only.update(RECOVERY_SCOPE)
-    runtime_only.update({POWER_SWITCH, POWER_DEVICE, POWER_FAILURE, PROCESSING})
+    runtime_only.update({POWER_SWITCH, POWER_DEVICE, POWER_FAILURE, PROCESSING, THROWN_IMPACT, TONIC_USE})
     # These frames run through the stock structure generators with actual object and spice arguments.
     runtime_only.add(CODA_STRUCTURES)
     # These templates run through the native Look and implant events with their original typed arguments.
@@ -371,7 +371,7 @@ def verify(game, merged, review, audit, out, payload):
     remaining = {key for key in fields.keys() - tested
                  if key not in ROCKS and key[0] not in MOVE_CONTEXTS | HISTORIC_EXAMPLES | {GLASS_SCOPE, RECIPE_SCOPE}
                  and key[0] not in runtime_only and key not in stain_titles
-                 and not (key[0] == RECOVERY_NARRATIVE and key[1].removeprefix(RECOVERY_NARRATIVE + ":") in RECOVERY_BLEED_ACTIONS)
+                 and not (key[0] == RECOVERY_NARRATIVE and key[1].removeprefix(RECOVERY_NARRATIVE + ":") in {*RECOVERY_BLEED_ACTIONS, "LOC-000937"})
                  # The stock Campfire probe renders the two typed ingredient arguments in RollIngredients.
                  and key[0] not in {"Campfire random ingredient creaturePossessive",
                                     "Campfire random ingredient creatureBodyPart"}

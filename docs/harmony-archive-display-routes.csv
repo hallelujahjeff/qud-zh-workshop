@@ -52,3 +52,5 @@
 0600A2DF,XRL.World.Parts.FoodProcessor.ProcessFoodItem,0.87.0,Harmony 直接挂钩,核对整叠和单件产物、真实量词及不可见分支，复用原版计算和处理次序
 0600A33E,XRL.World.Parts.Mill.ProcessItem,0.87.0,Harmony 直接挂钩,核对拆一件保藏、按配置替换、空结果与不可见分支
 0600A36B,XRL.World.Parts.ReclamationCist.PerformReclamationOf,0.87.0,Harmony 直接挂钩,核对两种原版食物方块产量、后续随机值、基因型以及日志条件
+06006304,XRL.World.GameObject.PerformThrow,0.88.0,Harmony 直接挂钩,原版自我瞄准取消和撞击出口实跑。三处伤害摘要挂钩及四种参数组合以双语离线核对
+0600AEC5,XRL.World.Parts.Tonic.HandleEvent(InventoryActionEvent),0.88.0,Harmony 直接挂钩,实跑吃下或施用、单件名、外用抑制、拒绝、可见性与原生鉴定弹窗

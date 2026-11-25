@@ -38,6 +38,8 @@ POWER_STATES = (
     "{{g|disabled by fuel contamination}}", "{{K|switched off}}", "{{b|still warming up}}", "{{r|nonfunctional}}",
 )
 PROCESSING = PREFIX + "ProcessingEquipment"
+THROWN_IMPACT = PREFIX + "ThrownImpact"
+TONIC_USE = PREFIX + "TonicUse"
 PROCESSING_COUNTED = "=actorName==actorVerb= =sourceName= into =count= =serving= of =resultName=."
 PROCESSING_KEYS = {
     "Preserve": ("QudL10n.LOC-003449", PROCESSING_COUNTED),
@@ -411,6 +413,18 @@ def add(catalog, merged, stock_data):
             text = text.replace("=key=", "=key.displayNameOnlyDirect|reviewZhWithoutMark=")
             entries[context, raw] = text
     entries[PROCESSING, "SourceAmount"] = "=sourceCount= 份"
+    entries[THROWN_IMPACT, "ConfirmSelf"] = CLEAN.sub("", value(inputs[THROWN_IMPACT, "ConfirmSelf"]))
+    entries[RECOVERY_NARRATIVE, RECOVERY_NARRATIVE + ":LOC-000937"] = CLEAN.sub("", value(inputs[THROWN_IMPACT, "Impact"])).replace(
+        "=owner=的=weapon=", "=actor=")
+    for raw, node in ((raw, node) for (ctx, raw), node in inputs.items() if ctx == "QudL10n.LOC-000942"):
+        key = "Player" if raw.startswith("You hit ") else "Observed" if "=targetName=" in raw else "AgainstPlayer"
+        text = CLEAN.sub("", value(node)).replace("=actor.exactLegacyMessageSubject:reviewZh=", "=actor=")
+        text = text.replace("=weaponName|reviewZhReference|reviewZhOwnedReference|reviewZhWithoutMark=", "=weaponName=")
+        entries[THROWN_IMPACT, key] = text.replace("=targetName|reviewZhReference|reviewZhWithoutMark=", "=targetName=")
+    for verb in ("apply", "eat"):
+        raw = f"=actor.Does:{verb}= =source.exactSingleTonicName=."
+        text = CLEAN.sub("", value(inputs["QudL10n.LOC-004117", raw])).replace("=actor.exactLegacyMessageSubject:reviewZh=", "=actor=")
+        entries[TONIC_USE, verb.title()] = text.replace("=source.exactSingleTonicName|reviewZhReference|reviewZhWithoutMark=", "=item=")
     for key, source in PROCESSING_KEYS.items():
         text = CLEAN.sub("", value(inputs[source]))
         for role in ("actor", "reclaimer"):

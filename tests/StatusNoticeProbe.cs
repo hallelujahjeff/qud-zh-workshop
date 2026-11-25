@@ -12,6 +12,7 @@ using XRL.Blueprints;
 using XRL.Collections;
 using XRL.Core;
 using XRL.Language;
+using XRL.UI;
 using XRL.World;
 using XRL.World.Anatomy;
 using XRL.World.Capabilities;
@@ -55,6 +56,7 @@ internal static partial class QuestPreviewProbe
         try
         {
             VerifyFoodAndSetup(chinese, catalog, core);
+            VerifyTonicUse(chinese);
             VerifyAutoexploreReasons(chinese, core);
             WithWorkshopStatusStrings(chinese, workshop, () =>
             {
@@ -314,6 +316,7 @@ internal static partial class QuestPreviewProbe
         try
         {
             VerifyDamageBranches(chinese, actor, hazard);
+            VerifyThrowNotices(chinese, actor, hazard, Fixture(chinese ? "{{W|飞刀}}〔本轮〕" : "{{W|knife}}", 4));
             VerifyTrapBranches(chinese, core, actor, hazard, trapPatch);
             VerifyIllnessAndRestraint(chinese, actor, hazard, latchPatch);
         }
@@ -323,6 +326,176 @@ internal static partial class QuestPreviewProbe
             core.Game.Player = prior;
         }
         System.Console.WriteLine("Combat notices: stock damage amounts and visibility, trap cause/collision text, latch ownership and illness routes.");
+    }
+
+    private static string throwPrompt;
+    private static bool CancelThrowTarget(string Message, ref DialogResult __result)
+    {
+        throwPrompt = Message;
+        __result = DialogResult.Cancel;
+        return false;
+    }
+
+    private static void VerifyThrowNotices(bool chinese, GameObject player, GameObject target, GameObject weapon)
+    {
+        var caller = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.PerformThrow));
+        var patch = typeof(HallelujahJeff.QudZhWorkshopProbe.ThrowNoticePatch);
+        var hit = AccessTools.DeclaredMethod(patch, "Hit");
+        var actual = PatchProcessor.GetCurrentInstructions(caller);
+        Check(actual.Count(op => op.Calls(hit)) == 3
+            && actual.Count(op => op.Calls(AccessTools.DeclaredMethod(patch, "ConfirmSelf"))) == 1
+            && actual.Count(op => op.LoadsConstant("LOC-000937")) == 1,
+            "The original throw is missing a hit, impact or confirmation binding.");
+        var test = new[] {
+            (new[] { "You hit ", "the {{R|目标}}〔本轮〕", " with ", "your {{W|飞刀}}", " (x", "2", ") for ", "11", " damage!" },
+                "你用你的{{W|飞刀}}击中了{{R|目标}}（×2），造成 11 点伤害！"),
+            (new[] { "The {{M|守卫}} hits", " with ", "his {{W|飞刀}}", " (x", "1", ") for ", "0", " damage!" },
+                "{{M|守卫}}用他的{{W|飞刀}}击中了你（×1），造成 0 点伤害！"),
+            (new[] { "A {{M|守卫}} hits", " ", "the {{R|目标}}", " with ", "an {{W|飞刀}}", " (x", "0", ") for ", "0", " damage!" },
+                "{{M|守卫}}用{{W|飞刀}}击中了{{R|目标}}（×0），造成 0 点伤害！"),
+            (new[] { "You hit ", "yourself", " with ", "a {{W|飞刀}}", " (x", "3", ") for ", "6", " damage!" },
+                "你用{{W|飞刀}}击中了自己（×3），造成 6 点伤害！"),
+        };
+        foreach (var (parts, expected) in test)
+            Check((string)hit.Invoke(null, new object[] { parts }) == (chinese ? expected + StatusMark : string.Concat(parts)),
+                "Throw rendering lost a role, color or original damage number.");
+
+        var fixture = new Harmony("hallelujahjeff.qud.zh.throw.fixture");
+        var originalBody = player.Body;
+        var oldPronouns = PronounSet.DefaultPlayer;
+        var body = new Body { ParentObject = player };
+        body._Body = new BodyPart(body) { Type = "Thrown Weapon", _Equipped = weapon };
+        try
+        {
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.ShowYesNoCancel)),
+                prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(CancelThrowTarget))));
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.IsVisible), Type.EmptyTypes),
+                prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(FixtureArcVisibility))));
+            player.Body = body;
+            weapon.Physics._Equipped = player;
+            PronounSet.DefaultPlayer = new PronounSet(_Reflexive: "yourself");
+            throwPrompt = null;
+            Check(!player.PerformThrow(weapon, player.CurrentCell, player, Phase: 1) && weapon.EquippedOn() == body._Body
+                && throwPrompt == (chinese ? "确定要瞄准自己吗？" + StatusMark : "Are you sure you want to target yourself?"),
+                "Canceling the original self-throw changed equipment or its prompt: " + throwPrompt);
+            stepOutput.Clear();
+            weapon.Physics.DidXToY("hit", target, EndMark: "!", SubjectPossessedBy: player, UseVisibilityOf: target,
+                ExpectMessage: HallelujahJeff.QudZhWorkshopProbe.NarrativeRoutePatch.Encode("LOC-000937"));
+            Check(stepOutput.Count == 1 && (chinese ? ColorUtility.StripFormatting(stepOutput[0].Message)
+                == "你的飞刀击中了尖刺！" + StatusMark : ColorUtility.StripFormatting(stepOutput[0].Message)
+                .Equals("Your knife hits the spike trap!", StringComparison.OrdinalIgnoreCase)),
+                "The original projectile impact lost its owner or target: " + string.Join(", ", stepOutput));
+            target.Render.Visible = false;
+            stepOutput.Clear();
+            weapon.Physics.DidXToY("hit", target, EndMark: "!", SubjectPossessedBy: player, UseVisibilityOf: target,
+                ExpectMessage: HallelujahJeff.QudZhWorkshopProbe.NarrativeRoutePatch.Encode("LOC-000937"));
+            Check(stepOutput.Count == 0, "An invisible throw impact emitted a log line.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            player.Body = originalBody;
+            weapon.Physics._Equipped = null;
+            target.Render.Visible = true;
+            PronounSet.DefaultPlayer = oldPronouns;
+            stepOutput.Clear();
+        }
+        System.Console.WriteLine("Throw: three original hit bindings and four fragment samples; stock impact visibility and canceled self-target passed.");
+    }
+
+    private static bool tonicAllows;
+    private static bool TonicFixtureEvent(Event E, ref bool __result)
+    {
+        if (E.ID is not ("ApplyingTonic" or "ApplyTonic" or "Eating"))
+            return true;
+        foodFlow.Add(E.ID);
+        __result = E.ID != "ApplyTonic" || tonicAllows;
+        return false;
+    }
+
+    private static void VerifyTonicUse(bool chinese)
+    {
+        var caller = AccessTools.DeclaredMethod(typeof(Tonic), nameof(Tonic.HandleEvent), new[] { typeof(InventoryActionEvent) });
+        var adapter = AccessTools.DeclaredMethod(typeof(HallelujahJeff.QudZhWorkshopProbe.TonicUseNoticePatch), "Use");
+        var staged = PatchProcessor.GetCurrentInstructions(caller);
+        Check(staged.Count(op => op.Calls(adapter)) == 1 && staged.Count(op => op.LoadsConstant("LOC-004119")) == 1,
+            "The original tonic-use log or established directed tonic route is unbound.");
+        var fixture = new Harmony("hallelujahjeff.qud.zh.tonic.fixture");
+        var witness = new GameObject { Render = new Render { DisplayName = chinese ? "{{Y|旅伴}}〔本轮〕" : "{{Y|companion}}" }, GenderName = "neuter" };
+        witness.Physics = new Physics { ParentObject = witness };
+        witness.SetBlueprint(new GameObjectBlueprint { Name = "Tonic fixture companion", Tags = new Dictionary<string, string>() });
+        witness.AddPart(new Stomach { ParentObject = witness }, DoRegistration: false);
+        GC.SuppressFinalize(witness);
+        var oldPlayer = XRL.The.Game.Player._Body;
+        var oldSeen = XRL.The.Game.BlueprintsSeen;
+        var oldUnderstanding = Examiner.UnderstandingTable;
+        void Prefix(MethodInfo method, string hook) => fixture.Patch(method,
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), hook)));
+        try
+        {
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.FireEvent), new[] { typeof(Event) }), nameof(TonicFixtureEvent));
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.IsVisible), Type.EmptyTypes), nameof(FixtureArcVisibility));
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.PlayWorldOrUISound)), nameof(SkipConsumedUi));
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Destroy)), nameof(FoodDestroy));
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.UseEnergy),
+                new[] { typeof(int), typeof(string), typeof(string), typeof(int?), typeof(bool) }), nameof(FoodEnergy));
+            XRL.The.Game.BlueprintsSeen = new HashSet<string>();
+            Examiner.ResetGlobals();
+            foreach (var (eat, visible, accepted, command, identify, isPlayer) in new[] {
+                (true, true, true, "Apply", false, false), (false, true, true, "Apply", false, false), (false, false, true, "Apply", false, false),
+                (false, true, false, "Apply", false, false), (false, true, true, "ApplyExternally", false, false),
+                (false, true, true, "Apply", true, false), (false, true, true, "Apply", false, true),
+            })
+            {
+                XRL.The.Game.Player._Body = isPlayer ? witness : oldPlayer;
+                witness.Render.Visible = visible;
+                tonicAllows = accepted;
+                foodFlow.Clear();
+                stepOutput.Clear();
+                lastPopup = null;
+                string name = chinese ? "{{C|补剂}}" + (identify ? "" : "〔本轮〕") : "{{C|tonic}}";
+                var item = new GameObject { Render = new Render { DisplayName = name }, GenderName = "neuter" };
+                item.Physics = new Physics { ParentObject = item };
+                item.SetBlueprint(new GameObjectBlueprint { Name = "Fixture tonic", Tags = new Dictionary<string, string>() });
+                GC.SuppressFinalize(item);
+                var examiner = new Examiner { ParentObject = item, Complexity = 1, EpistemicStatus = 0, KeepTile = true };
+                if (identify)
+                    item.AddPart(examiner, DoRegistration: false);
+                if (eat)
+                    item.AddPart(new Stacker { ParentObject = item, StackCount = 3 }, DoRegistration: false);
+                var tonic = new Tonic { ParentObject = item, Eat = eat, CausesOverdose = false };
+                tonic.HandleEvent(new InventoryActionEvent { Actor = witness, Item = item, ObjectTarget = witness, Command = command });
+                var expected = accepted ? eat ? new[] { "ApplyingTonic", "ApplyTonic", "Eating", "energy", "destroy" }
+                    : new[] { "ApplyingTonic", "ApplyTonic", "destroy" } : new[] { "ApplyingTonic", "ApplyTonic" };
+                Check(foodFlow.SequenceEqual(expected), "Tonic use changed consume order, item destruction or energy: " + string.Join(",", foodFlow));
+                bool emitted = visible && accepted && !isPlayer && command == "Apply";
+                Check(stepOutput.Count == (emitted ? 1 : 0), "Tonic use changed its original success/visibility conditions.");
+                if (emitted)
+                {
+                    string expectedText = chinese ? "旅伴" + (eat ? "吃下了" : "施用了") + "补剂。" + StatusMark
+                        : "The companion " + (eat ? "eats" : "applies") + " a tonic.";
+                    Check(ColorUtility.StripFormatting(stepOutput[0].Message).Equals(expectedText, StringComparison.OrdinalIgnoreCase)
+                        && stepOutput[0].Message.Contains(chinese ? "{{C|补剂}}" : "{{C|tonic}}"),
+                        "The original tonic log lost its actor, item or color: " + stepOutput[0].Message);
+                }
+                if (identify)
+                    Check(item.Understood() && item.BlueprintSeen() && lastPopup != null
+                        && ColorUtility.StripFormatting(lastPopup) == (chinese ? "你记住了辨认补剂的特征。"
+                            : "You commit the distinguishing characteristics of the tonic to memory."),
+                        "The original tonic identification lost knowledge state or its native Chinese template: " + lastPopup);
+                else
+                    Check(lastPopup == null, "An already known tonic unexpectedly opened an identification popup.");
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            XRL.The.Game.Player._Body = oldPlayer;
+            XRL.The.Game.BlueprintsSeen = oldSeen;
+            Examiner.UnderstandingTable = oldUnderstanding;
+            stepOutput.Clear();
+        }
+        System.Console.WriteLine("Tonic: seven original apply/eat, single stack name, player/observer, hidden, rejected, external use and native identification cases.");
     }
 
     private static void VerifyDamageBranches(bool chinese, GameObject player, GameObject hazard)

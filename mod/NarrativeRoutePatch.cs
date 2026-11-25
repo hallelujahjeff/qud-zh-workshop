@@ -325,6 +325,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             // The stock builder already selected the name form and attached its color.
             string subject = actorEnd < 0 ? "你" : Reference(message.ToString(0, actorEnd));
             string name = actor == target ? "自己" : target.IsPlayer() ? "你" : Reference(message.ToString(targetStart, targetEnd - targetStart));
+            if (site == "LOC-000937")
+            {
+                if (actorEnd >= 0)
+                    subject = CombatNoticeText.Reference(message.ToString(0, actorEnd));
+                name = NativeParameterReplacers.StripRoundMarks(name);
+            }
             if (site == "LOC-005320")
             {
                 subject = NativeParameterReplacers.StripRoundMarks(subject);
