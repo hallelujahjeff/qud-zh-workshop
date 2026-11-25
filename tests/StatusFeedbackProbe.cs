@@ -168,6 +168,171 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
+    private enum KickbackOutcome { Through, Saved, Immovable, PushFailed, Pushed }
+
+    private static GameObject kickbackSubject;
+    private static GameObject kickbackTarget;
+    private static KickbackOutcome kickbackOutcome;
+    private static int kickbackPushes;
+    private static int kickbackDustPuffs;
+
+    private static bool KickbackPhase(GameObject __instance, ref bool __result)
+    {
+        if (__instance != kickbackSubject)
+            return true;
+        __result = kickbackOutcome != KickbackOutcome.Through;
+        return false;
+    }
+
+    private static bool KickbackCanMove(GameObject __instance, ref bool __result)
+    {
+        if (__instance != kickbackTarget)
+            return true;
+        __result = kickbackOutcome != KickbackOutcome.Immovable;
+        return false;
+    }
+
+    private static bool KickbackPush(GameObject __instance, string Direction, int Force, int MaxDistance,
+        bool IgnoreGravity, bool Involuntary, GameObject Actor, ref bool __result)
+    {
+        if (__instance != kickbackTarget)
+            return true;
+        Check(Direction == "E" && Force == 950 && MaxDistance == 4 && !IgnoreGravity && Involuntary && Actor == null,
+            "Kickback changed the original push arguments.");
+        kickbackPushes++;
+        __result = kickbackOutcome == KickbackOutcome.Pushed;
+        return false;
+    }
+
+    private static bool KickbackDust(GameObject __instance)
+    {
+        if (__instance != kickbackTarget)
+            return true;
+        Check(kickbackPushes == 1 && stepOutput.Count == 0, "Kickback changed the dust or log order.");
+        kickbackDustPuffs++;
+        return false;
+    }
+
+    private static void VerifyKickback(bool chinese, GameObject player, GameObject actor, GameObject target, GameObject footless)
+    {
+        var harmony = new Harmony("hallelujahjeff.qud.zh.kickback.fixture");
+        void Prefix(string method, string adapter, params Type[] types)
+            => harmony.Patch(AccessTools.Method(typeof(GameObject), method, types.Length > 0 ? types : null),
+                prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), adapter)));
+        var caller = AccessTools.DeclaredMethod(typeof(Tactics_Kickback), nameof(Tactics_Kickback.HandleEvent),
+            new[] { typeof(BeforeFireMissileWeaponsEvent) });
+        var patch = typeof(HallelujahJeff.QudZhWorkshopProbe.KickbackNoticePatch);
+        Check(PatchProcessor.GetCurrentInstructions(caller).Count(op => op.Calls(AccessTools.Method(patch, "Emit"))) == 9,
+            "An original Kickback notice was not attached.");
+
+        actor.Render.DisplayName = chinese ? "{{G|斥候}}〔本轮〕" : "{{G|Scout}}";
+        target.Render.DisplayName = chinese ? "{{B|裂角}}〔本轮〕" : "{{B|Rifthorn}}";
+        player.Render.DisplayName = chinese ? "{{R|旅人}}" : "{{R|Traveler}}";
+        foreach (var entity in new[] { player, actor, target })
+        {
+            entity.Flags |= 2;
+            entity.Statistics["Strength"] = new Statistic(new StatisticBlueprint { Name = "Strength" }) { Owner = entity, _Value = 19 };
+        }
+        int scenarios = 0;
+
+        void Run(KickbackOutcome outcome, GameObject source, GameObject victim, bool visible = true, bool inRange = true)
+        {
+            kickbackSubject = source;
+            kickbackTarget = victim;
+            kickbackOutcome = outcome;
+            kickbackPushes = kickbackDustPuffs = 0;
+            var cell = source.CurrentCell;
+            var oldCell = victim.CurrentCell;
+            victim.Physics._CurrentCell = cell.GetCellFromDirection("E");
+            if (!inRange)
+                victim.Physics._CurrentCell = victim.CurrentCell.GetCellFromDirection("E");
+            feedback = new StatusFeedbackFixture { Actor = victim, OtherVisible = source, Visible = visible,
+                Save = outcome == KickbackOutcome.Saved, SaveInputs = ("Strength", 15, "Kickback Knockback") };
+            stepOutput.Clear();
+            var skill = new Tactics_Kickback { ParentObject = source };
+            bool accepted = skill.HandleEvent(new BeforeFireMissileWeaponsEvent { Actor = source, ApparentTarget = victim });
+            victim.Physics._CurrentCell = oldCell;
+            bool active = inRange && source != footless;
+            bool resisted = outcome is KickbackOutcome.Saved or KickbackOutcome.Immovable or KickbackOutcome.PushFailed;
+            bool push = active && (outcome is KickbackOutcome.PushFailed or KickbackOutcome.Pushed);
+            Check(accepted && feedback.Saves == (active && outcome != KickbackOutcome.Through && outcome != KickbackOutcome.Immovable ? 1 : 0)
+                && kickbackPushes == (push ? 1 : 0) && kickbackDustPuffs == (active && outcome == KickbackOutcome.Pushed ? 1 : 0),
+                "Kickback changed its original save, push, or dust branch.");
+
+            bool own = source == player;
+            bool received = victim == player;
+            string subject = own ? "你" : "{{G|斥候}}";
+            if (source.Holder == player && !own)
+                subject = "你的" + subject;
+            string destination = received ? "你" : "{{B|裂角}}";
+            string kick = own ? "You kick" : source.Does("kick");
+            string englishTarget = received ? "you" : victim.t();
+            string Format(string zh, string en) => chinese ? zh + StatusMark : en;
+            var expected = new List<string>();
+            if (active && (own || received || visible))
+            {
+                if (outcome == KickbackOutcome.Through)
+                    expected.Add(Format(subject + "一脚踢向" + destination + "，这一脚却穿了过去。",
+                        kick + " at " + englishTarget + ", but the kick passes through " + victim.them + "."));
+                else if (!resisted)
+                    expected.Add(Format(subject + "一脚踢退了" + destination + "。", kick + " " + englishTarget + " backwards."));
+                else
+                {
+                    string held = victim.does("hold", Pronoun: true, WithoutTitles: true, Short: true) + " " + victim.its + " ground.";
+                    string playerText = subject + "一脚踢向你，你却站稳了脚跟。";
+                    string observerText = subject + "一脚踢向" + destination + "，却没能踢退对方。";
+                    if (own || received)
+                        expected.Add(received ? Format(playerText, kick + " at you, but you hold your ground.")
+                            : Format(observerText, kick + " at " + victim.t() + ", but " + held));
+                    if (visible)
+                        expected.Add(Format(received ? playerText : observerText,
+                            source.Does("kick") + " at " + victim.t() + ", but " + held));
+                }
+            }
+            Check(stepOutput.SequenceEqual(expected.Select(message => ("log", message, true)))
+                && (expected.Count == 0 || lastStepLogColor == null),
+                "Incorrect Kickback log for " + outcome + ": " + string.Join(" | ", stepOutput)
+                + " expected " + string.Join(" | ", expected));
+            scenarios++;
+        }
+
+        try
+        {
+            Prefix(nameof(GameObject.PhaseMatches), nameof(KickbackPhase), typeof(GameObject));
+            Prefix(nameof(GameObject.CanBeInvoluntarilyMoved), nameof(KickbackCanMove));
+            Prefix(nameof(GameObject.Push), nameof(KickbackPush));
+            Prefix(nameof(GameObject.DustPuff), nameof(KickbackDust));
+            foreach (var outcome in new[] { KickbackOutcome.Through, KickbackOutcome.Saved, KickbackOutcome.Pushed })
+            {
+                Run(outcome, player, target);
+                Run(outcome, actor, player);
+                Run(outcome, actor, target, visible: false);
+                actor.Physics._Equipped = player;
+                Run(outcome, actor, target);
+                actor.Physics._Equipped = null;
+            }
+            Run(KickbackOutcome.Immovable, player, target, visible: false);
+            Run(KickbackOutcome.PushFailed, actor, target);
+            Run(KickbackOutcome.Saved, actor, player, visible: false);
+            Gender.Genders["kickback-plural"] = new Gender("kickback-plural", _Plural: true,
+                _Subjective: "they", _Objective: "them", _PossessiveAdjective: "their");
+            target.GenderName = "kickback-plural";
+            target.SetIntProperty("ProperNoun", 0);
+            Run(KickbackOutcome.Through, player, target);
+            Run(KickbackOutcome.Saved, player, target);
+            Run(KickbackOutcome.Pushed, actor, target, inRange: false);
+            Run(KickbackOutcome.Pushed, footless, target);
+        }
+        finally
+        {
+            harmony.UnpatchAll(harmony.Id);
+            actor.Physics._Equipped = null;
+            Gender.Genders.Remove("kickback-plural");
+            kickbackSubject = kickbackTarget = null;
+        }
+        System.Console.WriteLine($"Kickback: {scenarios} stock phase, resistance, movement, visibility and perspective scenarios passed.");
+    }
+
     private static void VerifyLongBladeCommands(bool chinese, GameObject player, GameObject witness, GameObject target)
     {
         var harmony = new Harmony("hallelujahjeff.qud.zh.long-blade.fixture");
@@ -3045,6 +3210,8 @@ internal static partial class QuestPreviewProbe
             VerifyStasisNotices(chinese, Start(), Person(false, mobile: true, feet: true), Person(false, mobile: false, feet: false));
             VerifyMeleeAbilityNotices(chinese, Start(), Person(false, mobile: true, feet: true));
             VerifyLongBladeCommands(chinese, Start(), Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
+            VerifyKickback(chinese, Start(), Person(false, mobile: true, feet: true),
+                Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: false));
 
             var subject = Start();
             var support = Person(false, mobile: false, feet: false);

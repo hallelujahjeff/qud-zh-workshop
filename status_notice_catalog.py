@@ -33,6 +33,7 @@ MELEE_OUTCOME = "QudL10n.RightPanelLog.MeleeOutcome"
 MELEE_GUARD = "QudL10n.RightPanelLog.MeleeGuard"
 MELEE_ABILITY = "QudL10n.RightPanelLog.MeleeAbility"
 LONG_BLADES = "QudL10n.RightPanelLog.LongBlades"
+KICKBACK = "QudL10n.RightPanelLog.Kickback"
 STATUS_FEEDBACK = "QudL10n.Character.StatusFeedback"
 CRIPPLE_NOTICE = "QudL10n.RightPanelLog.LOC-001883"
 CRACKED_NOTICE = "QudL10n.RightPanelLog.LOC-002337"
@@ -418,6 +419,11 @@ def add(catalog, merged, release, audit):
         "You must have a long blade equipped to effectively yell out 'En garde!'": "必须装备长刃才能进入备战姿态。",
     }.items():
         write(LONG_BLADES, key, text + MARK)
+    for key in ("HeldGround", "Pushed", "Resisted", "Through"):
+        text = CLEAN.sub("", value(inputs[KICKBACK, key]))
+        if key == "Through":
+            text = text.replace("却直接穿了过去", "这一脚却穿了过去")
+        write(KICKBACK, key, text + MARK)
     for key in sorted(STATUS_PARTICLES | {PARALYZED_POPUP}):
         text = CLEAN.sub("", value(inputs[STATUS_FEEDBACK, key]))
         if key == "*paralyzed*" or key == PARALYZED_POPUP:

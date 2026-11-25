@@ -28,7 +28,7 @@ from place_catalog import VISIT_SCOPE
 from status_notice_catalog import (
     DAMAGE_DEFAULT, DAMAGE_IMPALEMENT, DAMAGE_SHRAPNEL, HOOKED_BREAK, IMPALER, LATCH_DETAILS, MARK as STATUS_MARK, MEAL, SPOT,
     CRACKED_NOTICE, CRIPPLE_NOTICE, EFFECT_PANEL_SCOPE, ENGULFMENT, MELEE_GUARD, MELEE_HIT, MELEE_INTERRUPT, MELEE_OUTCOME, STATUS_FEEDBACK,
-    REALITY_CONTEST, TRAP_CAUSE, TWO_HEADED,
+    KICKBACK, REALITY_CONTEST, TRAP_CAUSE, TWO_HEADED,
     STUCK_DETAILS, STUCK_FALLBACK, STUCK_MOVE, STUCK_NAMED, STUCK_PARTICLE, STUCK_STATE,
     BROKEN_EQUIP, BROKEN_PARTICLE, COMPANION, CONTAINMENT_FEEDBACK, LONG_BLADES, MELEE_ABILITY, POWER_ACTION, STASIS_ENTANGLER, WINDUP,
 )
@@ -183,7 +183,7 @@ def release_frame_examples(release, fields):
     keys = ({(RECIPE_FORGET, "ForgetRecipe"), (RECIPE_LESSON, "Learned"), (RECIPE_LESSON, "Shared"), (TRAP_CAUSE, "Trap")}
             | {key for key in fields if key[0] == DAMAGE_DEFAULT}) & fields.keys()
     keys |= {(DROP, "Drop"), (PELLET, "Convert")} & fields.keys()
-    keys |= {key for key in fields if key[0] == SUNSLAG or (key[0] == DRINK and "=boost=" in key[1] and key not in SOURCE_ALIASES)}
+    keys |= {key for key in fields if key[0] in {KICKBACK, SUNSLAG} or (key[0] == DRINK and "=boost=" in key[1] and key not in SOURCE_ALIASES)}
     if not keys:
         return []
     receipt = json.loads((release / "verification.json").read_text(encoding="utf-8-sig"))
@@ -206,9 +206,12 @@ def release_frame_examples(release, fields):
             raise ValueError(f"Unexpected archived frame fixture: {key}")
         arguments = {arg.get("name"): int(arg.text) if arg.get("kind") == "number" else substitutions.get(arg.text, arg.text or "")
                      for arg in args}
+        expected = case.get("expected")
+        if key == (KICKBACK, "Through"):
+            expected = expected.replace("却直接穿了过去", "这一脚却穿了过去")
         sample = {"name": f"Archived frame {len(cases)}", "context": key[0], "id": key[1],
                   "reader": "stock-string-frame", "arguments": arguments,
-                  "expected": case.get("expected"), "suffix": STATUS_MARK}
+                  "expected": expected, "suffix": STATUS_MARK}
         cases.append(sample)
         for (scope, alias), native in SOURCE_ALIASES.items():
             if native == key and (scope, alias) in fields:

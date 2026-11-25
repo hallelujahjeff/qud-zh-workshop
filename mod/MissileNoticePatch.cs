@@ -12,6 +12,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using Directions = XRL.Rules.Directions;
     using XRL.World;
     using XRL.World.Parts;
+    using XRL.World.Parts.Skill;
     using XRL.World.Text;
 
     [HarmonyPatch]
@@ -56,6 +57,70 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 || !Strings.TryGetString(Scope, "Cooldown", out string frame) || string.IsNullOrEmpty(frame))
                 return;
             __result = frame.StartReplace().SetArgument("rounds", rounds).ToString();
+        }
+    }
+
+    [HarmonyPatch(typeof(Tactics_Kickback), nameof(Tactics_Kickback.HandleEvent),
+        new[] { typeof(BeforeFireMissileWeaponsEvent) })]
+    internal static class KickbackNoticePatch
+    {
+        private const string Scope = "QudL10n.RightPanelLog.Kickback";
+        private static readonly (int Offset, string Key)[] Sites = {
+            (0x0128, "Through"), (0x017C, "Through"), (0x023A, "Through"),
+            (0x0395, "Resisted"), (0x03E6, "HeldGround"), (0x04DB, "Resisted"),
+            (0x056E, "Pushed"), (0x05C2, "Pushed"), (0x0652, "Pushed"),
+        };
+
+        private static string Actor(GameObject actor)
+            => NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(actor));
+
+        private static void Emit(string original, string color, bool capitalize, string key, BeforeFireMissileWeaponsEvent e)
+        {
+            if (QuestText.IsChinese)
+            {
+                if (key == "Resisted" && e.ApparentTarget.IsPlayer())
+                    key = "HeldGround";
+                if (Strings.TryGetString(Scope, key, out string frame) && !string.IsNullOrEmpty(frame))
+                {
+                    string subject = Actor(e.Actor);
+                    if (!e.Actor.IsPlayer() && e.Actor.Holder is GameObject holder)
+                        subject = Actor(holder) + "的" + subject;
+                    var message = frame.StartReplace().SetArgument("actor", subject);
+                    if (key != "HeldGround")
+                        message.SetArgument("target", Actor(e.ApparentTarget), Silent: true);
+                    original = message.ToString();
+                }
+            }
+            IComponent<GameObject>.AddPlayerMessage(original, color, capitalize);
+        }
+
+        [HarmonyPriority(Priority.First)]
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var offsets = FixedNoticePatch.StockOffsets(code);
+            var emit = AccessTools.Method(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.AddPlayerMessage),
+                new[] { typeof(string), typeof(string), typeof(bool) });
+            var sites = Sites.Select(site => (Index: Array.IndexOf(offsets, site.Offset), site.Key)).ToArray();
+            if (sites.Any(site => site.Index < 0 || !code[site.Index].Calls(emit)
+                || !PlaceNameGenerationPatch.Unlabelled(code[site.Index])))
+            {
+                foreach (var op in code)
+                    yield return op;
+                yield break;
+            }
+
+            var keys = sites.ToDictionary(site => site.Index, site => site.Key);
+            for (int i = 0; i < code.Count; i++)
+            {
+                if (keys.TryGetValue(i, out string key))
+                {
+                    yield return new CodeInstruction(OpCodes.Ldstr, key);
+                    yield return new CodeInstruction(OpCodes.Ldarg_1);
+                    code[i].operand = AccessTools.Method(typeof(KickbackNoticePatch), nameof(Emit));
+                }
+                yield return code[i];
+            }
         }
     }
 
