@@ -20,6 +20,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private const string DisplayScope = "QudL10n.RightPanelLog.DeathReason.LOC-013632";
         private const string JournalScope = "QudL10n.RightPanelLog.DamageDeath.Journal";
         private const string BlueprintScope = "QudNativeReview Death Message";
+        private const string ExplosionScope = "QudL10n.CombatDamage.ExplosionDeath";
         private const string CompanionScope = "QudL10n.RightPanelLog.LOC-000868";
         private const string FallbackScope = "QudL10n.RightPanelLog.DamageDeath.Fallback";
         private static readonly ConditionalWeakTable<Physics, Cause> Causes = new();
@@ -37,6 +38,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             internal bool Accidental;
             internal bool Reflected;
             internal bool Attached;
+            internal bool Explosion;
             internal string Display;
         }
 
@@ -47,6 +49,42 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (CanDisplay(physics.ParentObject))
                 Causes.Remove(physics);
+        }
+
+        private static void BeginDamageDisplay(Physics physics, Event request)
+        {
+            if (!CanDisplay(physics.ParentObject))
+                return;
+            Causes.Remove(physics);
+            if (request.GetStringParameter("Message") != "from %t explosion!"
+                || request.GetParameter<Damage>("Damage") is not Damage damage || damage.Blueprint != null
+                || !damage.HasAttribute("Explosion"))
+                return;
+            string raw = request.GetStringParameter("DeathReason");
+            var victim = physics.ParentObject;
+            var origin = request.GetGameObjectParameter("Source");
+            var owner = request.GetGameObjectParameter("Owner");
+            bool hasOwner = owner != null && owner != origin;
+            string key;
+            if (origin == victim && hasOwner && raw?.StartsWith("You exploded caused by ", StringComparison.Ordinal) == true)
+                key = "ExplodedBy";
+            else if (raw?.StartsWith(origin == null ? "You died in an explosion" : "You died in the explosion of ",
+                         StringComparison.Ordinal) == true)
+                key = (origin == null ? "Unknown" : "Named") + (!hasOwner ? "" : owner == victim ? "Self" : "By");
+            else
+                return;
+            if (!Strings.TryGetString(ExplosionScope, key, out string frame))
+                return;
+            string ownerName = !hasOwner ? ""
+                : victim.IsPlayer() && owner.GetStringProperty("PlayerCopy") == "true" && owner.HasStringProperty("PlayerCopyDescription")
+                    ? CombatNoticeText.Reference(owner.GetStringProperty("PlayerCopyDescription"))
+                    : NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(owner));
+            string display = frame.StartReplace()
+                .SetArgument("victim", NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(victim)), Silent: true)
+                .SetArgument("owner", ownerName, Silent: true)
+                .SetArgument("source", origin == null ? "" : NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(origin)), Silent: true)
+                .ToString();
+            Causes.Add(physics, new Cause { Raw = raw, Display = display, Explosion = true });
         }
 
         private static (string Kind, string Display) Keys(string verb, string link) => verb switch
@@ -176,7 +214,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (Find(victim, raw) is not Cause cause)
                 return null;
-            if (cause.TypedFrame != null)
+            if (cause.TypedFrame != null || cause.Explosion)
                 return DateBody(RenderDisplay(victim, cause));
             string key = cause.Kind + ":"
                 + (cause.Illusion ? "1" : "0") + (cause.Accidental ? "1" : "0")
@@ -238,7 +276,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 CodeInstruction.Call(typeof(DamageDeathText), nameof(RememberBuiltIn)),
             });
             code.InsertRange(copy + 8, new[] { new CodeInstruction(OpCodes.Dup), new CodeInstruction(OpCodes.Stloc_S, (byte)25) });
-            code.InsertRange(begin + 1, new[] { new CodeInstruction(OpCodes.Ldarg_0), CodeInstruction.Call(typeof(DamageDeathText), nameof(Clear)) });
+            code.InsertRange(begin + 1, new[] {
+                new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldarg_1),
+                CodeInstruction.Call(typeof(DamageDeathText), nameof(BeginDamageDisplay)),
+            });
             return code;
         }
     }

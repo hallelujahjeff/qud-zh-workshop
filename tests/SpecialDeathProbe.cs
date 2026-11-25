@@ -331,6 +331,8 @@ internal static partial class QuestPreviewProbe
             Prefix(AccessTools.Method(typeof(CheckpointingSystem), nameof(CheckpointingSystem.ShowDeathMessage)), nameof(CaptureConsumedPopup));
             Prefix(AccessTools.Method(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment)), nameof(CaptureConsumedJournal));
             Prefix(AccessTools.Method(typeof(Physics), nameof(Physics.TeardownForDestroy)), nameof(SkipConsumedUi));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.FireEvent), new[] { typeof(Event) }), nameof(RouteLiquidDamage));
+            Prefix(AccessTools.Method(typeof(Damage), nameof(Damage.PlaySound)), nameof(SkipConsumedUi));
             fixture.Patch(score, transpiler: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), nameof(ScoreCauseSlice))) {
                 priority = Priority.Last,
             });
@@ -418,6 +420,85 @@ internal static partial class QuestPreviewProbe
             Check(crushed.Physics.ProcessTakeDamage(rockRequest) && crushed.hitpoints == 99 && crushed.Physics.CheckHP(0),
                 "The original falling-rock damage and death route did not execute.");
             Finished(rock, chinese ? Render(rock) : rock, dated: true);
+
+            var explode = AccessTools.DeclaredMethod(typeof(Physics), "ExplosionDamage");
+            var blastZone = new Zone(80, 25);
+            var blastCell = blastZone.GetCell(4, 4);
+            var impactCell = blastZone.GetCell(5, 4);
+            var bomb = Person(chinese ? "{{C|爆炸物}}〔本轮〕" : "{{C|charge}}");
+            var saboteur = Person(chinese ? "{{R|破坏者}}〔本轮〕" : "{{R|saboteur}}");
+            var copy = Person("echo");
+            string copyName = chinese ? "{{m|旅人的幽影}}" : "{{m|an echo of the traveler}}";
+            copy.SetStringProperty("PlayerCopy", "true");
+            copy.SetStringProperty("PlayerCopyDescription", copyName);
+
+            (string Reason, string ThirdPerson) Blast(GameObject victim, GameObject owner, GameObject origin, bool neutron)
+            {
+                victim.Physics._CurrentCell = impactCell;
+                liquidDamageTarget = victim;
+                liquidDamageRequest = null;
+                try
+                {
+                    explode.Invoke(null, new object[] { victim, owner, blastCell, impactCell, 1250, victim.GetPhase(), null, 1f,
+                        neutron, true, origin, true });
+                    string reason = liquidDamageRequest?.GetStringParameter("DeathReason");
+                    string thirdPerson = liquidDamageRequest?.GetStringParameter("ThirdPersonDeathReason");
+                    Check(victim.hitpoints == 95 && !string.IsNullOrEmpty(reason) && !string.IsNullOrEmpty(thirdPerson)
+                        && ReferenceEquals(victim.Physics.LastDeathReason, reason)
+                        && ReferenceEquals(victim.Physics.LastThirdPersonDeathReason, thirdPerson),
+                        "The explosion context changed the raw cause, HP or damage dispatch.");
+                    return (reason, thirdPerson);
+                }
+                finally
+                {
+                    liquidDamageTarget = null;
+                    liquidDamageRequest = null;
+                }
+            }
+
+            foreach (var (origin, owner, neutron, translated) in new[] {
+                ("none", "none", false, "你在爆炸中身亡。"),
+                ("none", "foe", false, "你死于{{R|破坏者}}引发的爆炸。"),
+                ("none", "self", false, "你死于自己引发的爆炸。"),
+                ("bomb", "none", false, "你死于{{C|爆炸物}}的爆炸。"),
+                ("bomb", "origin", false, "你死于{{C|爆炸物}}的爆炸。"),
+                ("bomb", "foe", false, "你被{{R|破坏者}}引爆的{{C|爆炸物}}炸死了。"),
+                ("bomb", "self", false, "你引爆了{{C|爆炸物}}，在爆炸中身亡。"),
+                ("bomb", "copy", false, "你被{{m|旅人的幽影}}引爆的{{C|爆炸物}}炸死了。"),
+                ("self", "foe", false, "你被{{R|破坏者}}引爆了。"),
+                ("self", "self", false, "你爆炸了。"),
+                ("bomb", "foe", true, "你被千颗太阳的重量压垮了。"),
+            })
+            {
+                var victim = Start();
+                var device = origin == "self" ? victim : origin == "bomb" ? bomb : null;
+                var responsible = owner switch { "self" => victim, "foe" => saboteur, "copy" => copy, "origin" => device, _ => null };
+                var (raw, _) = Blast(victim, responsible, device, neutron);
+                Check(victim.Physics.CheckHP(0), "The stock blast did not reach the death handler.");
+                Finished(raw, chinese ? translated + StatusMark : raw, dated: true);
+            }
+
+            foreach (bool logOnly in new[] { false, true })
+            {
+                var player = Start();
+                string name = chinese ? "{{Y|绒尾}}〔本轮〕" : "{{Y|Fuzz Tail}}";
+                var follower = Person(name);
+                follower.Brain = new Brain { ParentObject = follower };
+                ((GameObjectReference)AccessTools.Field(typeof(Brain), "LeaderReference").GetValue(follower.Brain)).Object = player;
+                if (logOnly)
+                    follower.SetIntProperty("NoFollowerDeathPopup", 1);
+                var (reason, thirdPerson) = Blast(follower, player, bomb, false);
+                lastPopup = null;
+                stepOutput.Clear();
+                Check(follower.Destroy(reason, ThirdPersonReason: thirdPerson), "The stock companion blast destroy failed.");
+                string output = logOnly ? stepOutput.Single().Message : lastPopup;
+                Check(chinese ? output == "你的同伴{{Y|绒尾}}被你引爆的{{C|爆炸物}}炸死了。" + StatusMark
+                    : output.StartsWith("Your companion, {{Y|Fuzz Tail}}, died. ") && output.Contains("explosion of"),
+                    "Companion blast notice used the wrong source, victim, or channel: " + output);
+                Check(core.Game.Running && consumedPopup == default && (logOnly ? lastPopup == null : stepOutput.Count == 0),
+                    "Companion blast changed the original output channel or game state.");
+            }
+            System.Console.WriteLine("Explosion deaths: 11 stock player paths, two companion channels and unchanged stored causes.");
 
             var thirsty = Start();
             string thirst = Strings._S("Stomach died of thirst", "You died of thirst.");

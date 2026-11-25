@@ -10,6 +10,8 @@ from status_notice_catalog import MARK
 SCOPE = "QudL10n.RightPanelLog.DeathReason.Special"
 SPECIAL = "QudL10n.RightPanelLog.SpecialDeath"
 DAMAGE = "QudL10n.RightPanelLog.LegacyDamage"
+EXPLOSION_DEATH = "QudL10n.CombatDamage.ExplosionDeath"
+EXPLOSION_DEATH_KEYS = {"ExplodedBy", "Named", "NamedBy", "NamedSelf", "Unknown", "UnknownBy", "UnknownSelf"}
 COLLISION = "QudL10n.RightPanelLog.Collision"
 REALITY_INTERDICT = "QudL10n.RightPanelLog.RealityInterdict"
 REALITY_INTERDICT_KEYS = {(REALITY_INTERDICT, region + variant) for region in ("Local", "Distant", "Dual")
@@ -90,6 +92,7 @@ def add(catalog, merged):
                     entries[alias + MARK] = entries[raw]
     scoped = {(SCOPE, raw): source for raw, source in entries.items()}
     scoped.update({key: key for key in ROCKS | WAVEFORM | DAMAGE_FRAMES | REALITY_INTERDICT_KEYS})
+    scoped.update({(EXPLOSION_DEATH, key): (EXPLOSION_DEATH, key) for key in EXPLOSION_DEATH_KEYS})
     for scope, raw in sorted(GAS_NOUNS):
         node = inputs[scope, raw]
         if (scope, raw) in existing:
@@ -109,6 +112,10 @@ def add(catalog, merged):
         frame = CLEAN.sub("", value(inputs[source]))
         if raw == "@EncodedPsyche":
             frame = frame.replace("=source=心灵", "=source=的心灵")
+        elif scope == EXPLOSION_DEATH and raw == "NamedBy":
+            frame = "=victim=被=owner=引爆的=source=炸死了。"
+        elif scope == EXPLOSION_DEATH and raw == "ExplodedBy":
+            frame = "=victim=被=owner=引爆了。"
         ET.SubElement(root, "string", Context=scope, ID=raw, Value=frame + MARK, QudL10nScoped="true")
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 

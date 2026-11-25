@@ -50,7 +50,8 @@ from remaining_notice_catalog import (ADJUNCT, BAETYL_FRAMES, CATEGORY_FRAME, CO
                                       QUEST_INTERACTION, TINKER_ACTIONS, TINKER_SNAPSHOT,
                                       VENDOR_REPAIR_IDENTIFY, VENDOR_TITLE, VILLAGE_WALL)
 from damage_death_catalog import RUNTIME as DAMAGE_DEATH
-from special_death_catalog import COLLISION, DAMAGE_FRAMES, GAS_NOUNS, REALITY_INTERDICT_KEYS, ROCKS, WAVEFORM, SCOPE as SPECIAL_DEATH
+from special_death_catalog import (COLLISION, DAMAGE_FRAMES, EXPLOSION_DEATH, GAS_NOUNS, REALITY_INTERDICT_KEYS,
+                                  ROCKS, WAVEFORM, SCOPE as SPECIAL_DEATH)
 from native_template_catalog import (DESCRIPTION_SCOPE, INSPECT_EFFECT, INSPECT_GENDER, INSPECT_LISTS,
                                      IMPLANT_DYNAMIC, IMPLANT_RULES, IMPLANT_SOCIAL, IMPLANT_SOFTWARE, ITEM_DECORATIONS)
 from liquid_notice_catalog import LIQUID_PRESENTATION, PRESERVE_ITEM, SEVERED_LIMB, CONTAINER_PROMPTS
@@ -299,7 +300,7 @@ def verify(game, merged, review, audit, out, payload):
     # The dialogue probe runs the stock renderer and compares random draws and voice insertions.
     runtime_only.update(SPEECH)
     runtime_only.add(INCANTATION_MODIFIER)
-    runtime_only.update({COLLISION, COMPANION, RECIPE_INGREDIENT_SCOPE, "QudL10n.LOC-004366"})
+    runtime_only.update({COLLISION, COMPANION, EXPLOSION_DEATH, RECIPE_INGREDIENT_SCOPE, "QudL10n.LOC-004366"})
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
                 and case["context"] not in runtime_only]
     for index, case in enumerate(fixtures):
