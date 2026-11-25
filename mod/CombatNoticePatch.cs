@@ -109,10 +109,88 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
-    [HarmonyPatch(typeof(Tonic), nameof(Tonic.HandleEvent), new[] { typeof(InventoryActionEvent) })]
+    [HarmonyPatch]
     internal static class TonicUseNoticePatch
     {
         private const string Scope = "QudL10n.RightPanelLog.TonicUse";
+        private const string Interaction = "QudL10n.ItemEquipment.Interaction.Tonic";
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.DeclaredMethod(typeof(Tonic), nameof(Tonic.HandleEvent), new[] { typeof(InventoryActionEvent) }),
+            AccessTools.DeclaredMethod(typeof(Robot), nameof(Robot.FireEvent), new[] { typeof(Event) }),
+        };
+
+        private static string Describe(string original, string key, string tonic, string target = null)
+        {
+            if (key == null || !Strings.TryGetString(Interaction, key, out string frame))
+                return original;
+            return frame.StartReplace().SetArgument("tonic", CombatNoticeText.Reference(tonic), Silent: true)
+                .SetArgument("target", CombatNoticeText.Reference(target), Silent: true).ToString();
+        }
+
+        private static string Subject(string predicate, string singular, string plural)
+        {
+            int word = predicate.LastIndexOf(' ');
+            if (word < 1 || (predicate[(word + 1)..] != singular && predicate[(word + 1)..] != plural))
+                return null;
+            string name = predicate[..word].TrimEnd(',');
+            return name is "You" or "you" ? "你" : name;
+        }
+
+        private static string Condition(string prefix, string suffix, InventoryActionEvent action)
+        {
+            string original = string.Concat(prefix, suffix);
+            if (!QuestText.IsChinese)
+                return original;
+            if (prefix == "Apply ")
+                return Describe(original, "PickTonicTarget", suffix);
+            if (suffix == " unable to consume tonics.")
+                return Subject(prefix, "is", "are") is string target ? Describe(original, "CannotConsume", null, target) : original;
+            string key = suffix switch { " broken..." => "BrokenDose", " rusted..." => "RustedDose", _ => null };
+            return key == null ? original : Describe(original, key, action.Item.GetDisplayName(Single: true, BaseOnly: true, Reference: true));
+        }
+
+        private static string Reach(string prefix, string target, string end)
+        {
+            string original = string.Concat(prefix, target, end);
+            if (!QuestText.IsChinese || end != ".")
+                return original;
+            string key = prefix switch { "You are out of phase with " => "OutOfPhase", "You cannot reach " => "CannotReach", _ => null };
+            return Describe(original, key, null, target);
+        }
+
+        private static string RefuseFood(string predicate, string clause, string tonic, string end)
+        {
+            string original = string.Concat(predicate, clause, tonic, end);
+            return QuestText.IsChinese && clause == " not want to consume " && end == "." && Subject(predicate, "does", "do") is string target
+                ? Describe(original, "RefuseFood", tonic, target) : original;
+        }
+
+        private static string Immune(string predicate, string clause, string tonic, string end)
+        {
+            string original = string.Concat(predicate, clause, tonic, end);
+            return QuestText.IsChinese && clause == " robotic and cannot be affected by " && end == "."
+                && Subject(predicate, "is", "are") is string target ? Describe(original, "RobotImmune", tonic, target) : original;
+        }
+
+        private static string Selection(string[] parts)
+        {
+            string original = string.Concat(parts);
+            if (!QuestText.IsChinese)
+                return original;
+            if (parts.Length == 5)
+            {
+                if (parts[0] == "There is no one there you can " && parts[4] == " to.")
+                    return Describe(original, parts[1] switch { "feed" => "NoOneToFeed", "apply" => "NoOneToApplyTo", _ => null }, parts[3]);
+                if (parts[0] == "If you want to eat " && parts[4] == ", you can do so through the eat action.")
+                    return Describe(original, "FeedSelf", parts[1]);
+                if (parts[0] == "If you want to apply " && parts[4] == ", you can do so through the apply action.")
+                    return Describe(original, "ApplySelf", parts[1]);
+            }
+            if (parts.Length == 10 && parts[1] == " not want " && parts[3] == " applied to " && Subject(parts[0], "does", "do") is string target)
+                return Describe(original, "RefuseApplicator", parts[2], target);
+            return original;
+        }
 
         private static string Use(string predicate, string space, string tonic, string end)
         {
@@ -129,16 +207,53 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 .SetArgument("item", CombatNoticeText.Reference(tonic), Silent: true).ToString();
         }
 
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
+            var host = typeof(TonicUseNoticePatch);
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), Enumerable.Repeat(typeof(string), 4).ToArray());
+            var fail = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Fail), new[] { typeof(string) });
+            if (original.DeclaringType == typeof(Robot))
+            {
+                int[] immunity = Enumerable.Range(1, code.Count - 1).Where(i => code[i].Calls(fail) && code[i - 1].Calls(concat)).ToArray();
+                if (immunity.Length == 1 && code.Take(immunity[0]).Any(op => op.LoadsConstant(" robotic and cannot be affected by ")))
+                    code[immunity[0] - 1].operand = AccessTools.DeclaredMethod(host, nameof(Immune));
+                return code;
+            }
             var log = AccessTools.DeclaredMethod(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.AddPlayerMessage),
                 new[] { typeof(string), typeof(string), typeof(bool) });
-            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), Enumerable.Repeat(typeof(string), 4).ToArray());
             int[] sites = Enumerable.Range(4, code.Count - 4).Where(i => code[i].Calls(log)
                 && code[i - 3].Calls(concat) && code[i - 4].LoadsConstant(".")).ToArray();
             if (sites.Length == 1)
-                code[sites[0] - 3].operand = AccessTools.DeclaredMethod(typeof(TonicUseNoticePatch), nameof(Use));
+                code[sites[0] - 3].operand = AccessTools.DeclaredMethod(host, nameof(Use));
+
+            var pair = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+            var triple = AccessTools.Method(typeof(string), nameof(string.Concat), Enumerable.Repeat(typeof(string), 3).ToArray());
+            var array = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            var picker = AccessTools.DeclaredMethod(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.PickDirection),
+                new[] { typeof(bool), typeof(string), typeof(GameObject) });
+            int[] failed = Enumerable.Range(1, code.Count - 1).Where(i => code[i].Calls(fail)).Select(i => i - 1).ToArray();
+            int[] conditions = failed.Where(i => code[i].Calls(pair) && (code[i - 1].LoadsConstant(" unable to consume tonics.")
+                || code[i - 1].LoadsConstant(" broken...") || code[i - 1].LoadsConstant(" rusted..."))).ToArray();
+            int title = code.FindIndex(op => op.Calls(picker)) - 2;
+            var conditionSites = new List<int>();
+            if (conditions.Length == 5 && conditions.All(i => PlaceNameGenerationPatch.Unlabelled(code[i])))
+                conditionSites.AddRange(conditions);
+            if (title > 0 && code[title].Calls(pair) && PlaceNameGenerationPatch.Unlabelled(code[title])
+                && code.Skip(Math.Max(0, title - 40)).Take(Math.Min(title, 40)).Any(op => op.LoadsConstant("Apply ")))
+                conditionSites.Add(title);
+            foreach (int site in conditionSites.OrderByDescending(i => i))
+            {
+                code[site].operand = AccessTools.DeclaredMethod(host, nameof(Condition));
+                code.Insert(site, new CodeInstruction(OpCodes.Ldarg_1));
+            }
+            foreach (var (producer, adapter, count) in new[] { (triple, nameof(Reach), 2), (array, nameof(Selection), 4), (concat, nameof(RefuseFood), 1) })
+            {
+                int[] candidates = Enumerable.Range(1, code.Count - 1).Where(i => code[i].Calls(fail) && code[i - 1].Calls(producer)).ToArray();
+                if (candidates.Length == count)
+                    foreach (int site in candidates)
+                        code[site - 1].operand = AccessTools.DeclaredMethod(host, adapter);
+            }
             return code;
         }
     }

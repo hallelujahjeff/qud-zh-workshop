@@ -644,6 +644,85 @@ internal static partial class QuestPreviewProbe
         System.Console.WriteLine("Recovery: six legacy subject forms, two native firefighting templates, four stock healing cases, signed loss, and six bleeding cases.");
     }
 
+    private static bool holographicUsesNativeEmit;
+
+    private static void VerifyHolographicBleeding(bool chinese, GameObject player, GameObject companion)
+    {
+        var start = AccessTools.DeclaredMethod(typeof(HolographicBleeding), nameof(HolographicBleeding.StartMessage));
+        var stop = AccessTools.DeclaredMethod(typeof(HolographicBleeding), nameof(HolographicBleeding.StopMessage));
+        var encode = AccessTools.DeclaredMethod(typeof(HallelujahJeff.QudZhWorkshopProbe.NarrativeRoutePatch), "Encode");
+        Check(PatchProcessor.GetCurrentInstructions(start).Count(op => op.Calls(encode)) == 4
+            && PatchProcessor.GetCurrentInstructions(stop).Count(op => op.Calls(encode)) == 6, "A stock holographic wound route is unbound.");
+        string Plain(string text) => ColorUtility.StripFormatting(text);
+        companion.Render.DisplayName = chinese ? "{{Y|旅伴}}" : "{{Y|Companion}}";
+        foreach (bool isPlayer in new[] { true, false })
+        foreach (bool many in new[] { true, false })
+        foreach (bool alternate in new[] { true, false })
+        {
+            var subject = isPlayer ? player : companion;
+            feedback.Actor = subject;
+            feedback.Visible = true;
+            subject.Effects.Clear();
+            if (many)
+                subject.Effects.Add(new Bleeding { Object = subject });
+            if (isPlayer)
+                subject.SetIntProperty("Analgesia", alternate ? 1 : 0);
+            else
+                feedback.Visible = !alternate;
+            var holo = new HolographicBleeding { Object = subject };
+            stepOutput.Clear();
+            holographicUsesNativeEmit = true;
+            try
+            {
+                holo.StartMessage(subject);
+            }
+            finally
+            {
+                holographicUsesNativeEmit = false;
+            }
+            holo.StopMessage(subject);
+            if (!feedback.Visible)
+            {
+                Check(stepOutput.Count == 0, "An invisible holographic wound emitted a log.");
+                continue;
+            }
+            string[] expected;
+            if (chinese && isPlayer)
+                expected = new[] {
+                    many ? "你又有一处伤口开始流血了！" : "你开始流血了！",
+                    many ? "你的另一处伤口也开始流血了！" : "你开始流血了！",
+                    "你意识到" + (many ? "有一处" : "") + "伤口只是幻觉"
+                        + (alternate ? "。" : many ? "，那里的痛感突然消失了。" : "，痛感突然消失了。"),
+                };
+            else if (chinese)
+                expected = new[] {
+                    many ? "旅伴似乎又有一处伤口开始流血了。" : "旅伴似乎开始流血了。",
+                    many ? "旅伴的另一处伤口似乎也开始流血了。" : "旅伴看起来开始流血了。",
+                    many ? "旅伴似乎没再流血得那么厉害了。" : "旅伴似乎已经不再流血了。",
+                };
+            else if (isPlayer)
+            {
+                string begin = many ? "You begin bleeding from another wound!" : "You begin bleeding!";
+                expected = new[] { begin, begin, "You realize " + (many ? "one of your wounds is an illusion" : "your wound is an illusion")
+                    + (alternate ? "." : many ? ", and the pain from it suddenly stops." : ", and the pain suddenly stops.") };
+            }
+            else
+            {
+                string begin = "Companion begins acting like " + companion.itis + " bleeding" + (many ? " from another wound." : ".");
+                expected = new[] { begin, begin, "Companion stops acting like " + companion.itis + " bleeding" + (many ? " so much." : ".") };
+            }
+            Check(stepOutput.Select(row => Plain(row.Message)).SequenceEqual(expected),
+                "Holographic wound wording, visibility or emission order changed: " + string.Join(", ", stepOutput)
+                + " / " + string.Join(", ", expected));
+        }
+        player.RemoveIntProperty("Analgesia");
+        player.Effects.Clear();
+        companion.Effects.Clear();
+        feedback.Visible = true;
+        stepOutput.Clear();
+        System.Console.WriteLine("Holographic wounds: eight original cases with start/stop order, visibility and analgesia.");
+    }
+
     private static void VerifyStatusFeedback(bool chinese, XRLCore core)
     {
         const string mark = "〔第2轮〕";
@@ -768,6 +847,7 @@ internal static partial class QuestPreviewProbe
 
             var recoveryActor = Start();
             VerifyRecoveryNotices(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
+            VerifyHolographicBleeding(chinese, recoveryActor, Person(false, mobile: true, feet: true));
             VerifyPoweredDevices(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
 
             foreach (var (player, rounds, legal) in new[] { (true, 1, true), (true, 4, true), (false, 3, true), (true, 2, false) })

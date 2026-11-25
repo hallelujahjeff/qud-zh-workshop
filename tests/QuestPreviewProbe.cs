@@ -211,7 +211,7 @@ internal static partial class QuestPreviewProbe
         private static bool Prefix(ReplaceBuilder __instance, char Color, bool FromDialog, bool UsePopup, bool AlwaysVisible,
             ref string __result)
         {
-            if (melee?.ChargeDust != null || tinkeringUsesNativeEmit)
+            if (melee?.ChargeDust != null || tinkeringUsesNativeEmit || holographicUsesNativeEmit)
                 return true;
             lastThreat = __result = __instance.ToString();
             lastThreatOptions = (Color, FromDialog, UsePopup, AlwaysVisible);

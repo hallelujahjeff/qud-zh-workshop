@@ -57,6 +57,7 @@ internal static partial class QuestPreviewProbe
         {
             VerifyFoodAndSetup(chinese, catalog, core);
             VerifyTonicUse(chinese);
+            VerifyTonicTargeting(chinese, core);
             VerifyAutoexploreReasons(chinese, core);
             WithWorkshopStatusStrings(chinese, workshop, () =>
             {
@@ -496,6 +497,144 @@ internal static partial class QuestPreviewProbe
             stepOutput.Clear();
         }
         System.Console.WriteLine("Tonic: seven original apply/eat, single stack name, player/observer, hidden, rejected, external use and native identification cases.");
+    }
+
+    private static Cell tonicChoice;
+    private static Queue<GameObject> tonicTargets;
+    private static readonly List<(bool IgnoreFlight, int IgnorePhase)> tonicQueries = new();
+    private static string tonicLabel;
+    private static bool tonicPermitted;
+
+    private static bool TonicPick(string Label, ref Cell __result)
+    {
+        tonicLabel = Label;
+        __result = tonicChoice;
+        return false;
+    }
+
+    private static bool TonicTarget(bool IgnoreFlight, int Phase, ref GameObject __result)
+    {
+        tonicQueries.Add((IgnoreFlight, Phase));
+        Check(tonicTargets.Count > 0, "Tonic targeting made an unexpected lookup.");
+        __result = tonicTargets.Dequeue();
+        return false;
+    }
+
+    private static bool TonicPermission(Event E, ref bool __result)
+    {
+        if (E.ID != "CanApplyTonic")
+            return true;
+        __result = tonicPermitted;
+        return false;
+    }
+
+    private static void VerifyTonicTargeting(bool chinese, XRLCore core)
+    {
+        var caller = AccessTools.DeclaredMethod(typeof(Tonic), nameof(Tonic.HandleEvent), new[] { typeof(InventoryActionEvent) });
+        var patch = typeof(HallelujahJeff.QudZhWorkshopProbe.TonicUseNoticePatch);
+        var code = PatchProcessor.GetCurrentInstructions(caller);
+        foreach (var (name, count) in new[] { ("Condition", 6), ("Reach", 2), ("Selection", 4), ("RefuseFood", 1) })
+        {
+            int actual = code.Count(op => op.Calls(AccessTools.DeclaredMethod(patch, name)));
+            Check(actual == count, $"Tonic-target display binding {name} has {actual} of {count} outlets.");
+        }
+        var robotCaller = AccessTools.DeclaredMethod(typeof(Robot), nameof(Robot.FireEvent), new[] { typeof(Event) });
+        Check(PatchProcessor.GetCurrentInstructions(robotCaller).Count(op => op.Calls(AccessTools.DeclaredMethod(patch, "Immune"))) == 1,
+            "The robot's original tonic immunity output is unbound.");
+        var fixture = new Harmony("hallelujahjeff.qud.zh.tonic-target.fixture");
+        var previous = core.Game.Player._Body;
+        var zone = new Zone(10, 10) { ZoneID = "JoppaWorld.1.1.1.1.10" };
+        GameObject Object(string blueprint, string name, int x)
+        {
+            var obj = new GameObject { Render = new Render { DisplayName = name, Visible = true }, GenderName = "neuter" };
+            obj.SetBlueprint(new GameObjectBlueprint { Name = blueprint, Tags = new Dictionary<string, string>() });
+            obj.Physics = new Physics { ParentObject = obj, _CurrentCell = zone.GetCell(x, 4) };
+            GC.SuppressFinalize(obj);
+            return obj;
+        }
+        var actor = Object("Fixture tonic user", chinese ? "旅人" : "traveler", 4);
+        var recipient = Object("Fixture tonic recipient", chinese ? "{{Y|靶子}}〔本轮〕" : "{{Y|Target}}", 5);
+        recipient.SetIntProperty("ProperNoun", 1);
+        void Prefix(MethodInfo method, string hook) => fixture.Patch(method,
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), hook)));
+        try
+        {
+            core.Game.Player._Body = actor;
+            Prefix(AccessTools.DeclaredMethod(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.PickDirection),
+                new[] { typeof(bool), typeof(string), typeof(GameObject) }), nameof(TonicPick));
+            Prefix(AccessTools.DeclaredMethod(typeof(Cell), nameof(Cell.GetCombatTarget), new[] {
+                typeof(GameObject), typeof(bool), typeof(bool), typeof(bool), typeof(int), typeof(GameObject), typeof(GameObject),
+                typeof(GameObject), typeof(GameObject), typeof(List<GameObject>), typeof(bool), typeof(bool), typeof(Predicate<GameObject>),
+            }), nameof(TonicTarget));
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.FireEvent), new[] { typeof(Event) }), nameof(TonicPermission));
+            string Plain(string text) => ColorUtility.StripFormatting(text);
+            void Run(bool eat, string expectedZh, string expectedEn, GameObject[] targets = null, string command = "ApplyTo",
+                string condition = "", bool select = true, bool permitted = true)
+            {
+                lastPopup = tonicLabel = null;
+                stepOutput.Clear();
+                tonicQueries.Clear();
+                tonicTargets = new Queue<GameObject>(targets ?? Array.Empty<GameObject>());
+                tonicChoice = select ? zone.GetCell(5, 4) : null;
+                tonicPermitted = permitted;
+                var item = Object("Tonic target fixture", chinese ? "{{C|药剂}}〔本轮〕" : "{{C|tonic}}", 4);
+                item.AddPart(new Stacker { ParentObject = item, StackCount = 3 }, DoRegistration: false);
+                if (condition == "broken") item.Effects.Add(new Broken { Object = item });
+                if (condition == "rusted") item.Effects.Add(new Rusted { Object = item });
+                if (!chinese && condition.Length != 0) expectedEn = Plain(item.Itis) + " " + condition + "...";
+                var tonic = new Tonic { ParentObject = item, Eat = eat, CausesOverdose = false };
+                bool ran = tonic.HandleEvent(new InventoryActionEvent { Command = command, Actor = actor, Item = item });
+                string expected = chinese && expectedZh != null ? expectedZh + StatusMark : expectedEn;
+                Check(!ran && stepOutput.Count == 0 && item.Count == 3 && tonicTargets.Count == 0
+                    && (lastPopup == null ? null : Plain(lastPopup)) == expected && (lastPopup == null || !lastPopupLogged),
+                    "Tonic targeting changed its failure, channel, stack or recipient: " + lastPopup + " / " + expected);
+                bool picked = command == "ApplyTo" && condition.Length == 0;
+                Check((tonicLabel == null ? null : Plain(tonicLabel)) == (picked
+                    ? chinese ? "请选择药剂的使用对象" + StatusMark : "Apply tonic" : null), "Wrong original tonic targeting label: " + tonicLabel);
+                var order = new[] { (false, 0), (true, 5), (true, 0) };
+                Check(tonicQueries.SequenceEqual(order.Take(targets?.Length ?? 0)), "Tonic targeting changed the original phase/flight lookup order.");
+            }
+            Run(true, "你无法服食药剂。", "You are unable to consume tonics.", command: "Apply");
+            foreach (string command in new[] { "Apply", "ApplyTo" })
+            {
+                Run(false, "药剂已损坏……", null, command: command, condition: "broken");
+                Run(false, "药剂已锈蚀……", null, command: command, condition: "rusted");
+            }
+            Run(false, null, null, select: false);
+            Run(false, "那里没有可施用药剂的目标。", "There is no one there you can apply the tonic to.", new GameObject[] { null, null });
+            Run(true, "那里没有人能服用药剂。", "There is no one there you can feed the tonic to.", new GameObject[] { null, null });
+            Run(false, "你和靶子不处于同一相位。", "You are out of phase with Target.", new[] { null, recipient, null });
+            Run(false, "你够不到靶子。", "You cannot reach Target.", new[] { null, recipient, recipient });
+            Run(true, "要自己服用药剂，请选择「进食」。", "If you want to eat the tonic " + actor.itself
+                + ", you can do so through the eat action.", new[] { actor });
+            Run(false, "要给自己使用药剂，请选择「施加」。", "If you want to apply the tonic to " + actor.itself
+                + ", you can do so through the apply action.", new[] { actor });
+            Run(true, "靶子不愿服用药剂。", "Target does not want to consume the tonic.", new[] { recipient });
+            Run(false, "靶子拒绝接受药剂。你得把药剂当作武器装备，再用它发动攻击。",
+                "Target does not want the tonic applied to " + recipient.them + ". You'll need to equip them as a weapon and attack with them.", new[] { recipient });
+            Run(false, null, null, new[] { recipient }, permitted: false);
+            var robot = new Robot { ParentObject = recipient };
+            var dose = Object("Fixture robot dose", chinese ? "{{C|药剂}}〔本轮〕" : "{{C|tonic}}", 4);
+            foreach (string id in new[] { "ApplyingTonic", "CanApplyTonic" })
+            foreach (bool show in new[] { false, true })
+            {
+                lastPopup = null;
+                var request = Event.New(id).SetParameter("Actor", actor).SetParameter("Subject", recipient).SetParameter("Tonic", dose)
+                    .SetFlag("ShowMessage", show);
+                Check(!robot.FireEvent(request) && (lastPopup == null ? null : Plain(lastPopup)) == (show ? chinese
+                    ? "靶子是机器人，不受药剂影响。" + StatusMark : "Target is robotic and cannot be affected by the tonic." : null)
+                    && (lastPopup == null || !lastPopupLogged), "Robot tonic immunity changed its rejection or popup: " + lastPopup);
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            core.Game.Player._Body = previous;
+            tonicChoice = null;
+            tonicTargets = null;
+            stepOutput.Clear();
+        }
+        System.Console.WriteLine("Tonic targeting: fifteen original picker/failure cases and four robot immunity cases, preserving phase, flight, inventory and popup behavior.");
     }
 
     private static void VerifyDamageBranches(bool chinese, GameObject player, GameObject hazard)

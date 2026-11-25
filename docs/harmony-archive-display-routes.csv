@@ -53,4 +53,7 @@
 0600A33E,XRL.World.Parts.Mill.ProcessItem,0.87.0,Harmony 直接挂钩,核对拆一件保藏、按配置替换、空结果与不可见分支
 0600A36B,XRL.World.Parts.ReclamationCist.PerformReclamationOf,0.87.0,Harmony 直接挂钩,核对两种原版食物方块产量、后续随机值、基因型以及日志条件
 06006304,XRL.World.GameObject.PerformThrow,0.88.0,Harmony 直接挂钩,原版自我瞄准取消和撞击出口实跑。三处伤害摘要挂钩及四种参数组合以双语离线核对
-0600AEC5,XRL.World.Parts.Tonic.HandleEvent(InventoryActionEvent),0.88.0,Harmony 直接挂钩,实跑吃下或施用、单件名、外用抑制、拒绝、可见性与原生鉴定弹窗
+0600AEC5,XRL.World.Parts.Tonic.HandleEvent(InventoryActionEvent),0.89.0,Harmony 直接挂钩,实跑补剂使用与原生鉴定，并核对选目标标题、十二个失败出口及原目标查询顺序
+0600BB19,XRL.World.Parts.Robot.FireEvent,0.89.0,Harmony 直接挂钩,两种补剂事件各实跑提示与静默，保留机器人免疫返回值
+060089B9,XRL.World.Effects.HolographicBleeding.StartMessage,0.89.0,证实现有挂钩,实跑四种开始叙述和四个原生模板，核对同一伤口的输出顺序与可见性
+060089BA,XRL.World.Effects.HolographicBleeding.StopMessage,0.89.0,证实现有挂钩,实跑玩家的单处及多处止血和止痛分支，并核对旁观者的可见性

@@ -40,6 +40,11 @@ POWER_STATES = (
 PROCESSING = PREFIX + "ProcessingEquipment"
 THROWN_IMPACT = PREFIX + "ThrownImpact"
 TONIC_USE = PREFIX + "TonicUse"
+TONIC_TARGET = "QudL10n.ItemEquipment.Interaction.Tonic"
+TONIC_TARGET_KEYS = (
+    "ApplySelf", "BrokenDose", "CannotConsume", "CannotReach", "FeedSelf", "NoOneToApplyTo", "NoOneToFeed",
+    "OutOfPhase", "PickTonicTarget", "RefuseApplicator", "RefuseFood", "RobotImmune", "RustedDose",
+)
 PROCESSING_COUNTED = "=actorName==actorVerb= =sourceName= into =count= =serving= of =resultName=."
 PROCESSING_KEYS = {
     "Preserve": ("QudL10n.LOC-003449", PROCESSING_COUNTED),
@@ -425,6 +430,8 @@ def add(catalog, merged, stock_data):
         raw = f"=actor.Does:{verb}= =source.exactSingleTonicName=."
         text = CLEAN.sub("", value(inputs["QudL10n.LOC-004117", raw])).replace("=actor.exactLegacyMessageSubject:reviewZh=", "=actor=")
         entries[TONIC_USE, verb.title()] = text.replace("=source.exactSingleTonicName|reviewZhReference|reviewZhWithoutMark=", "=item=")
+    for key in TONIC_TARGET_KEYS:
+        entries[TONIC_TARGET, key] = CLEAN.sub("", value(inputs[TONIC_TARGET, key]))
     for key, source in PROCESSING_KEYS.items():
         text = CLEAN.sub("", value(inputs[source]))
         for role in ("actor", "reclaimer"):
