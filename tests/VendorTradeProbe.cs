@@ -1,12 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
+using HallelujahJeff.QudZhWorkshopProbe;
 using HarmonyLib;
 using XRL.Blueprints;
 using XRL.Collections;
 using XRL.Language;
 using XRL.UI;
 using XRL.UI.Framework;
+using XRL.UI.ObjectFinderClassifiers;
 using XRL.World;
 using XRL.World.Effects;
 using XRL.Liquids;
@@ -156,7 +159,162 @@ internal static partial class QuestPreviewProbe
             && Strings._S(alphaOrder, "A-Z") == (chinese ? "按名称" + StatusMark : "A-Z")
             && Strings._S("TradeScreen sort name by class", "By Class") == (chinese ? "按类别" : "By Class"),
             "The native sort labels stopped matching their actual options.");
+        var tradeModes = AccessTools.Field(typeof(Qud.UI.TradeScreen), "SortModes");
+        object previousTradeModes = tradeModes.GetValue(null);
+        try
+        {
+            string alpha = Strings._S(alphaOrder, "A-Z");
+            string category = Strings._S("TradeScreen sort name by class", "By Class");
+            tradeModes.SetValue(null, new List<string> { alpha, category });
+            var screen = Blank<Qud.UI.TradeScreen>();
+            screen.CurrentSortMode = 0;
+            string first = screen.GetSortModeDescription();
+            screen.CurrentSortMode = 1;
+            string second = screen.GetSortModeDescription();
+            Check(first.Contains(alpha) && first.Contains(category) && second.Contains(alpha)
+                && second.Contains(category) && first != second, "The original trade sort display lost a choice or highlight.");
+        }
+        finally
+        {
+            tradeModes.SetValue(null, previousTradeModes);
+        }
         Console.WriteLine($"Trade categories: {(chinese ? "zh" : "en")} both filtering modes, original filter keys, rows, colors and sort labels.");
+    }
+
+    private static void VerifyItemPickers(bool chinese, GameObject player)
+    {
+        if (AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.ItemPickerWeightPatch") == null)
+            return;
+        const string category = "PickItem Category Name and Expander";
+        const string frame = "=start==keychar=) =expand.expanded= {{K|[{{|=category=}}]}}";
+        var pick = AccessTools.Method(typeof(PickItem), nameof(PickItem.ShowPickerInternal));
+        var body = PatchProcessor.GetCurrentInstructions(pick);
+        var weight = AccessTools.Method(typeof(ItemPickerWeightPatch), "TotalWeight");
+        var context = AccessTools.Method(typeof(GameObject), nameof(GameObject.GetListDisplayContext));
+        Check(body.Count(op => op.LoadsConstant(category)) == 1 && body.Count(op => op.Calls(weight)) == 1
+            && body.Count(op => op.Calls(context)) == 2,
+            "The classic picker no longer binds the category, measuring and row display to the original paths.");
+        var row = AccessTools.Method(typeof(Qud.UI.PickGameObjectLine), nameof(Qud.UI.PickGameObjectLine.setData));
+        Check(PatchProcessor.GetCurrentInstructions(row).Count(op => op.Calls(context)) == 1,
+            "The modern item row did not use the original item display context.");
+        foreach (bool expanded in new[] { false, true })
+        {
+            string display = Strings._T(category, frame).SetArgument("start", "{{Y|>}}")
+                .SetArgument("keychar", 'b').SetArgument("expand", expanded).SetArgument("category", "Energy Cells").ToString();
+            string label = chinese ? "能量电池" : "Energy Cells";
+            string expander = expanded ? Strings._S("line expander (expanded)", "[-]") : Strings._S("line expander (collapsed)", "[+]");
+            Check(display == "{{Y|>}}b) " + expander + " {{K|[{{|" + label + "}}]}}" + (chinese ? StatusMark : ""),
+                "The picker category row lost its shortcut, color or expansion state: " + display);
+        }
+        const string stockWeight = "Total weight: {{Y|145 {{y|/}}  90";
+        string shownWeight = weight.Invoke(null, new object[] { new StringBuilder(stockWeight), " lbs.}}" }).ToString();
+        Check(shownWeight == (chinese ? "总重量：{{Y|145 {{y|/}} 90 磅}}" + StatusMark : stockWeight + " lbs.}}"),
+            "The classic picker changed its total-weight display: " + shownWeight);
+        var item = new GameObject();
+        GC.SuppressFinalize(item);
+        item.Physics = new Physics { ParentObject = item, InInventory = player };
+        Check(player.GetListDisplayContext(player) == (chinese ? "自身" + StatusMark : "self")
+            && item.GetListDisplayContext(player) == (chinese ? "背包中" + StatusMark : "inventory"),
+            "The stock picker context did not distinguish self and inventory.");
+        var contextCode = PatchProcessor.GetCurrentInstructions(context);
+        Check(contextCode.Count(op => op.Calls(AccessTools.Method(typeof(ItemPickerContextPatch), "Location"))) == 5
+            && contextCode.Count(op => op.Calls(AccessTools.Method(typeof(ItemPickerContextPatch), "EquippedPart"))) == 1,
+            "A built-in location or body-part branch was missed.");
+        var priorModes = Qud.UI.PickGameObjectScreen.SortModeDisplayNames;
+        const string sortName = "PickGameObjectScreen SortMode az";
+        var initialize = AccessTools.AsyncMoveNext(AccessTools.Method(typeof(Qud.UI.PickGameObjectScreen), "showScreen"));
+        var setup = PatchProcessor.GetOriginalInstructions(initialize);
+        int name = setup.FindIndex(op => op.LoadsConstant(sortName));
+        Check(name >= 0 && setup[name + 1].LoadsConstant("A-Z")
+            && setup.Skip(name).Take(15).Any(op => op.StoresField(AccessTools.Field(typeof(Qud.UI.PickGameObjectScreen),
+                nameof(Qud.UI.PickGameObjectScreen.SortModeDisplayNames)))),
+            "The localized name-sort option did not bind the original picker choice list.");
+        try
+        {
+            string alpha = Strings._S(sortName, "A-Z");
+            string byClass = Strings._S("PickGameObjectScreen SortMode category", "By Class");
+            Qud.UI.PickGameObjectScreen.SortModeDisplayNames = new List<string> { alpha, byClass };
+            var screen = Blank<Qud.UI.PickGameObjectScreen>();
+            screen.CurrentSortMode = 0;
+            string first = screen.GetSortModeDescription();
+            screen.CurrentSortMode = 1;
+            string second = screen.GetSortModeDescription();
+            Check(alpha == (chinese ? "按名称" + StatusMark : "A-Z") && first.Contains(alpha) && first.Contains(byClass)
+                && second.Contains(alpha) && second.Contains(byClass) && first != second,
+                "The modern picker no longer highlights the two original sorting modes.");
+        }
+        finally
+        {
+            Qud.UI.PickGameObjectScreen.SortModeDisplayNames = priorModes;
+        }
+        Console.WriteLine("Item pickers: both location exits, original category and weight layout, and modern sort choices verified.");
+    }
+
+    private sealed class ModFinderClassifier : ObjectFinder.Classifier
+    {
+        public override string GetDisplayName() => "Everything";
+        public override bool Check(GameObject go, ObjectFinder.Context context) => true;
+    }
+
+    private static Queue<int> finderChoices;
+    private static readonly List<(string Title, string[] Rows)> finderMenus = new();
+
+    private static bool PickFinderOption(string Title, IReadOnlyList<string> Options, bool AllowEscape, ref int __result)
+    {
+        Check(AllowEscape, "The original filter menu stopped offering escape.");
+        finderMenus.Add((Title, Options.ToArray()));
+        __result = finderChoices.Dequeue();
+        return false;
+    }
+
+    private static void VerifyFinderFilterMenu(bool chinese)
+    {
+        if (AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.ObjectFinderFilterDisplayPatch") == null)
+            return;
+        var hooks = new Harmony("qudzh.verify.finder.filters");
+        var finder = new ObjectFinder();
+        var everything = new ObjectFinder.FilterRule { classifier = new Everything() };
+        var cosmetic = new ObjectFinder.FilterRule { classifier = new Cosmetic(), enabled = false };
+        var custom = new ObjectFinder.FilterRule { classifier = new ModFinderClassifier(), show = false };
+        var filters = new List<ObjectFinder.FilterRule> { everything, cosmetic, custom };
+        AccessTools.Field(typeof(ObjectFinder), "filters").SetValue(finder, filters);
+        finderChoices = new Queue<int>(new[] { 0, 1, 1, 2, -1 });
+        string Label(string zh, string en) => chinese ? zh + StatusMark : en;
+        string Status(ObjectFinder.FilterRule rule, string text)
+        {
+            using var builder = XRL.World.Text.TextBuilder.Get();
+            return XRL.Extensions.AppendColored(builder, rule.stateColor, " [" + text + "]").ToString();
+        }
+        string show = Label("显示", "Show");
+        string hidden = Label("隐藏", "Hide");
+        string disabled = Label("已停用", "Disabled");
+        string first = Label("所有物件", "Everything");
+        string second = Label("装饰物", "Cosmetic");
+        string originalFirst = first + Status(everything, show);
+        try
+        {
+            hooks.Patch(AccessTools.Method(typeof(Popup), nameof(Popup.PickOption)),
+                prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), nameof(PickFinderOption))));
+            finder.ConfigFilters();
+            Check(finderChoices.Count == 0 && finderMenus.Count == 5 && filters.SequenceEqual(new[] { cosmetic, everything, custom })
+                && !everything.enabled && !cosmetic.enabled && !custom.show,
+                "The original filter actions did not keep their indices and state.");
+            Check(finderMenus[0].Title == Label("选择要修改的筛选规则", "Pick a filter to change")
+                && finderMenus[0].Rows.SequenceEqual(new[] { originalFirst, second + Status(cosmetic, disabled), "Everything" + Status(custom, hidden) })
+                && finderMenus[1].Title == first && finderMenus[3].Title == second,
+                "Filter menu captions lost state colors or renamed a mod classifier: " + string.Join(" / ", finderMenus[0].Rows));
+            Check(finderMenus[1].Rows.SequenceEqual(new[] { Label("隐藏物件", "Hide Items"), Label("停用规则", "Ignore Rule"), Label("下移", "Move Down") })
+                && finderMenus[3].Rows.SequenceEqual(new[] { Label("显示物件", "Show Items"), Label("隐藏物件", "Hide Items"),
+                    Label("上移", "Move Up"), Label("下移", "Move Down") }),
+                "Filter submenu translated the wrong stock actions or order.");
+        }
+        finally
+        {
+            hooks.UnpatchAll(hooks.Id);
+            finderChoices = null;
+            finderMenus.Clear();
+        }
+        Console.WriteLine("Object finder: original two-stage filter menu, action indices, color, rule state and third-party fallback verified.");
     }
 
     private static void VendorRepairSound(string Clip)
@@ -525,6 +683,8 @@ internal static partial class QuestPreviewProbe
         if (patch == null)
             return;
         VerifyTradeCategoryDisplay(chinese, harmony);
+        VerifyItemPickers(chinese, player);
+        VerifyFinderFilterMenu(chinese);
         var show = AccessTools.Method(typeof(TradeUI), nameof(TradeUI.ShowVendorActions));
         var il = PatchProcessor.GetCurrentInstructions(show);
         foreach (string adapter in new[] { "MenuTitle", "MenuOptions" })

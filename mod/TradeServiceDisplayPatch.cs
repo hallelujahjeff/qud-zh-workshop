@@ -8,6 +8,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.Language;
     using XRL.UI;
     using XRL.UI.Framework;
+    using XRL.UI.ObjectFinderClassifiers;
     using XRL.World.Parts;
     using XRL.World.Text;
     using XRL.World.Text.Attributes;
@@ -135,6 +136,51 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             code[store].labels.Clear();
             code.InsertRange(store, new[] { category, CodeInstruction.Call(typeof(TradeFilterButtonDisplayPatch), nameof(FallbackTooltip)) });
             return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(ObjectFinder), nameof(ObjectFinder.ConfigFilters))]
+    internal static class ObjectFinderFilterDisplayPatch
+    {
+        private const string Scope = "QudL10n.SystemUI.ObjectFinder";
+        private const string Title = "Pick a filter to change";
+
+        private static string Text(string raw) => ClassicInterfaceText.Find(Scope, raw) ?? raw;
+
+        private static string Classifier(ObjectFinder.Classifier classifier)
+        {
+            string raw = classifier.GetDisplayName();
+            return classifier.GetType().Assembly == typeof(ObjectFinder).Assembly
+                && classifier is Everything or Cosmetic or Pools or NonCombatPlantlife or Walls or NotTakeable or Player
+                ? Text(raw) : raw;
+        }
+
+        private static string[] Actions(string[] choices)
+        {
+            if (QuestText.IsChinese)
+                for (int i = 0; i < choices.Length; i++)
+                    choices[i] = Text(choices[i]);
+            return choices;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var classifier = AccessTools.Method(typeof(ObjectFinder.Classifier), nameof(ObjectFinder.Classifier.GetDisplayName));
+            var state = AccessTools.PropertyGetter(typeof(ObjectFinder.FilterRule), nameof(ObjectFinder.FilterRule.stateName));
+            var list = AccessTools.Method(typeof(List<string>), nameof(List<string>.ToArray));
+            foreach (var op in instructions)
+            {
+                if (op.Calls(classifier))
+                {
+                    op.opcode = OpCodes.Call;
+                    op.operand = AccessTools.Method(typeof(ObjectFinderFilterDisplayPatch), nameof(Classifier));
+                }
+                yield return op;
+                if (op.Calls(state) || op.LoadsConstant(Title))
+                    yield return CodeInstruction.Call(typeof(ObjectFinderFilterDisplayPatch), nameof(Text));
+                else if (op.Calls(list))
+                    yield return CodeInstruction.Call(typeof(ObjectFinderFilterDisplayPatch), nameof(Actions));
+            }
         }
     }
 }

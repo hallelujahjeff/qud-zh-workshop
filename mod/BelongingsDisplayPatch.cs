@@ -5,10 +5,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Linq;
     using System.Reflection;
     using System.Reflection.Emit;
+    using System.Text;
     using HarmonyLib;
     using XRL;
     using XRL.Language;
     using XRL.UI;
+    using XRL.World;
     using XRL.World.Anatomy;
     using XRL.World.Parts;
     using XRL.World.Text;
@@ -83,13 +85,17 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (!QuestText.IsChinese)
                 return builder.Append(suffix);
-            string text = builder.ToString();
+            string weight = WeightLine(builder.ToString());
+            return weight == null ? builder.Append(suffix) : builder.Clear().Append(NativeParameterReplacers.StripRoundMarks(weight));
+        }
+
+        internal static string WeightLine(string text)
+        {
             int at = text.IndexOf(WeightDivider, StringComparison.Ordinal);
             if (!text.StartsWith(StartOfWeight, StringComparison.Ordinal) || at < StartOfWeight.Length)
-                return builder.Append(suffix);
-            string weight = Frame(Weight, "TotalWeight", ("carried", text[StartOfWeight.Length..at]),
+                return null;
+            return CharacterSheetText.Frame(Weight, "TotalWeight", ("carried", text[StartOfWeight.Length..at]),
                 ("limit", text[(at + WeightDivider.Length)..]));
-            return weight == null ? builder.Append(suffix) : builder.Clear().Append(weight);
         }
 
         internal static string CategoryName(string raw) => QuestText.IsChinese && raw != null
@@ -170,6 +176,58 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             instruction.opcode = OpCodes.Call;
             instruction.operand = AccessTools.Method(typeof(BelongingsDisplayPatch), method);
+        }
+    }
+
+    [HarmonyPatch(typeof(PickItem), nameof(PickItem.ShowPickerInternal))]
+    internal static class ItemPickerWeightPatch
+    {
+        private static StringBuilder TotalWeight(StringBuilder builder, string suffix)
+        {
+            string weight = QuestText.IsChinese ? BelongingsDisplayPatch.WeightLine(builder.ToString()) : null;
+            return weight == null ? builder.Append(suffix) : builder.Clear().Append(weight);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var append = AccessTools.Method(typeof(StringBuilder), nameof(StringBuilder.Append), new[] { typeof(string) });
+            int[] sites = Enumerable.Range(1, code.Count - 1)
+                .Where(i => code[i].Calls(append) && code[i - 1].LoadsConstant(" lbs.}}")).ToArray();
+            if (sites.Length == 1 && code.Any(op => op.LoadsConstant("Total weight: {{Y|")))
+            {
+                code[sites[0]].opcode = OpCodes.Call;
+                code[sites[0]].operand = AccessTools.Method(typeof(ItemPickerWeightPatch), nameof(TotalWeight));
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(GameObject), nameof(GameObject.GetListDisplayContext))]
+    internal static class ItemPickerContextPatch
+    {
+        private const string Scope = "QudL10n.ItemEquipment.PickerLocation";
+        private static readonly HashSet<string> States = new() { "self", "inventory", "equipped", "held", "elsewhere" };
+
+        private static string Location(string source) => ClassicInterfaceText.Find(Scope, source) ?? source;
+
+        private static string EquippedPart(string source)
+            => QuestText.IsChinese && NativeParameterReplacers.DescribePart(source, concise: true, out string display) ? display : source;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var part = AccessTools.Field(typeof(BodyPart), nameof(BodyPart.Name));
+            for (int i = code.Count - 2; i >= 0; i--)
+            {
+                if (code[i + 1].opcode != OpCodes.Ret || !PlaceNameGenerationPatch.Unlabelled(code[i + 1]))
+                    continue;
+                if (code[i].LoadsField(part))
+                    code.Insert(i + 1, CodeInstruction.Call(typeof(ItemPickerContextPatch), nameof(EquippedPart)));
+                else if (code[i].opcode == OpCodes.Ldstr && code[i].operand is string state && States.Contains(state))
+                    code.Insert(i + 1, CodeInstruction.Call(typeof(ItemPickerContextPatch), nameof(Location)));
+            }
+            return code;
         }
     }
 }

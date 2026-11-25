@@ -312,8 +312,12 @@ TRADE_CATEGORY_UI = {
     ("TradeLine Category and Collapse", "=collapsed.collapsed= =category="):
         "=collapsed.collapsed= =category|reviewZhTradeCategory=",
     ("TradeScreen sort name a-z", "A-Z"): "按名称",
+    ("PickGameObjectScreen SortMode az", "A-Z"): "按名称",
+    ("PickItem Category Name and Expander", "=start==keychar=) =expand.expanded= {{K|[{{|=category=}}]}}"):
+        "=start==keychar=) =expand.expanded= {{K|[{{|=category|reviewZhTradeCategory=}}]}}",
     ("QudL10n.Trade.Filter", "*All"): "全部物品",
 }
+ITEM_PICKER_SCOPES = {"QudL10n.ItemEquipment.PickerLocation", "QudL10n.SystemUI.ObjectFinder"}
 
 
 def stock_blueprints(stock_data):
@@ -678,6 +682,7 @@ def add(catalog, merged, stock_data):
     else:
         entries[TRADE_DROP_REFUSAL] = TRADE_DROP_REFUSAL_TEXT
     entries.update(TRADE_CATEGORY_UI)
+    entries.update({key: CLEAN.sub("", value(inputs[key])) for key in inputs if key[0] in ITEM_PICKER_SCOPES})
     fragments.update(DISASSEMBLY_FRAGMENTS)
     swallowed = value(inputs[PREFIX + "SpecialDeath", "Consumed"]).replace("=source=", "=object.name|reviewZhWithoutMark=")
     entries[CONSUMED, "Player"] = swallowed.replace("=victim=", "你")

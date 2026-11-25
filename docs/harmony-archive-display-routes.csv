@@ -492,3 +492,7 @@
 06007F3B,XRL.World.Conversations.Parts.QuestHandler.HandleEvent,0.179.0,五种任务标签,实跑原版的奖励条件和自定义标签
 06007EB8,XRL.World.Conversations.Parts.GiveReshephSecret.HandleEvent,0.179.0,秘闻菜单复用生成正文,从原版历史生成实跑16条秘闻并核对筛选、顺序和取消
 060044CD,XRL.Annals.ReshephAppointsRebekah.Generate,0.179.0,秘闻地区显示名,实跑任命秘闻的日期、地区中文显示及历史身份
+06002AB1,Qud.UI.PickGameObjectScreen..cctor,0.180.0,原生名称排序项,核对 showScreen 建立的排序列表并实跑两种当前排序的高亮
+0600D4DE,XRL.UI.PickItem.ShowPickerInternal,0.180.0,复用分类和总重量模板,核对分类折叠、快捷键、颜色和重量单位。绑定两处位置描述
+06006362,XRL.World.GameObject.GetListDisplayContext,0.180.0,物品位置与部位名称,核对五种原位置和身体部位分支。实跑自身和背包中文及英文回退
+0600D5C8,XRL.UI.ObjectFinder.ConfigFilters,0.180.0,两级筛选菜单显示,实跑菜单标题、三种状态颜色、自定义分类、停用和移动操作
