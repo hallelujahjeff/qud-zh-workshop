@@ -299,3 +299,13 @@
 06008B40,XRL.World.Effects.Nosebleed.StartMessage,0.164.0,Harmony 鼻部通知挂钩,实跑单鼻多鼻以及首发加重和不可见时抑制
 06008B41,XRL.World.Effects.Nosebleed.StopMessage,0.164.0,Harmony 鼻部通知挂钩,实跑单鼻多鼻以及完全停止和减轻
 0600C9AA,XRL.World.Parts.Mutation.SunderMind.Nosebleed,0.164.0,Harmony 共用伤害出口,实跑鼻血、脑出血和处理器泄漏并核对原伤害和死亡原因参数
+0600877A,XRL.World.Effects.Cripple.ctor,0.165.0,既有状态名查表,复核实际状态行上的带色名称、内部名称和持续回合
+0600877F,XRL.World.Effects.Cripple.Apply,0.165.0,既有致残反馈补丁,实跑玩家和旁观者粒子、回合数、速度与行动能量
+06008BCE,XRL.World.Effects.Prone.ctor,0.165.0,既有状态名查表,实跑无支撑物的原构造器及状态页
+06008BCF,XRL.World.Effects.Prone.ctor,0.165.0,既有带支撑物状态查表,实跑原构造器、有名称的状态行和详情
+06008BD6,XRL.World.Effects.Prone.CheckLyingOn,0.165.0,既有状态投影,实跑支撑物刷新和清除并核对原字段与显示
+06008BD8,XRL.World.Effects.Prone.Apply,0.165.0,既有击倒反馈补丁,实跑击倒和自愿躺下的原粒子、属性变化及动作能量
+06008BDD,XRL.World.Effects.Prone.HandleEvent(GetDisplayNameEvent),0.165.0,Harmony 共用姿势标签挂钩,实跑有无支撑物、引用名称过滤和原失效清理
+0600C62C,XRL.World.Parts.Skill.Tactics_Charge.PerformCharge,0.165.0,Harmony 冲锋提示显示挂钩,实跑七类拒绝、最大距离单复数、取消及标题，核对位置和行动能量
+0600C646,XRL.World.Parts.Skill.Tactics_Juke.HandleEvent(CommandEvent),0.165.0,Harmony 闪避提示显示挂钩,实跑三种受阻，核对颜色、目标顺序和选方向标题
+0600C64A,XRL.World.Parts.Skill.Tactics_Juke.AddSkill,0.165.0,既有能力名称查表,核对原技能命令和显示名的中文绑定

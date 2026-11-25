@@ -35,6 +35,87 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     }
 
     [HarmonyPatch]
+    internal static class TacticsFailureDisplayPatch
+    {
+        private const string Charge = "QudL10n.RightPanelLog.ChargeActions";
+        private const string Juke = "QudL10n.CombatDamage.Feedback";
+        private static readonly string[] ChargeFailures = {
+            "You cannot charge while flying.", "You cannot charge while overburdened.",
+            "You cannot charge while in melee combat.", "You cannot charge a flying target.", "You must charge at a target!",
+        };
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.DeclaredMethod(typeof(Tactics_Charge), nameof(Tactics_Charge.PerformCharge)),
+            AccessTools.DeclaredMethod(typeof(Tactics_Juke), nameof(Tactics_Juke.HandleEvent), new[] { typeof(CommandEvent) }),
+        };
+
+        private static string ChargeFailure(string original) => ClassicInterfaceText.Find(Charge, original) ?? original;
+
+        private static string JukePicker(string original) => ClassicInterfaceText.Find(Juke, original) ?? original;
+
+        private static string ChargeRange(string original, int count, bool maximum)
+            => CharacterSheetText.Frame(Charge, maximum ? "MaximumRange" : "MinimumRange",
+                ("count", count.ToString(System.Globalization.CultureInfo.InvariantCulture))) ?? original;
+
+        private static string JukeOne(string prefix, string target, string suffix)
+            => CharacterSheetText.Frame(Juke, prefix == "You cannot juke into " ? "JukeSolid" : "JukeRooted",
+                ("target", CombatNoticeText.Reference(target))) ?? string.Concat(prefix, target, suffix);
+
+        private static string JukeBoth(string[] parts)
+            => CharacterSheetText.Frame(Juke, "JukeOccupied",
+                ("first", CombatNoticeText.Reference(parts[1])), ("second", CombatNoticeText.Reference(parts[3]))) ?? string.Concat(parts);
+
+        [HarmonyPriority(Priority.First)]
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var host = typeof(TacticsFailureDisplayPatch);
+            var fail = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Fail), new[] { typeof(string) });
+            var pack = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            var three = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat),
+                new[] { typeof(string), typeof(string), typeof(string) });
+            var offsets = FixedNoticePatch.StockOffsets(code);
+            if (original.DeclaringType == typeof(Tactics_Juke))
+            {
+                foreach (var (offset, concat, hook) in new[] {
+                    (0x010B, three, nameof(JukeOne)), (0x01E6, three, nameof(JukeOne)), (0x026E, pack, nameof(JukeBoth)),
+                })
+                {
+                    int at = Array.IndexOf(offsets, offset);
+                    if (at >= 0 && code[at].Calls(concat) && code[at + 1].Calls(fail))
+                        code[at].operand = AccessTools.DeclaredMethod(host, hook);
+                }
+                int title = Array.IndexOf(offsets, 0x0064);
+                if (title >= 0 && code[title].LoadsConstant("Juke where?")
+                    && code[title + 2].Calls(AccessTools.DeclaredMethod(typeof(IComponent<GameObject>),
+                        nameof(IComponent<GameObject>.PickDirectionS), new[] { typeof(string), typeof(GameObject) })))
+                    code.Insert(title + 1, CodeInstruction.Call(host, nameof(JukePicker)));
+                return code;
+            }
+            var edits = new Dictionary<int, CodeInstruction[]>();
+            int label = Array.IndexOf(offsets, 0x00A4);
+            if (label >= 0 && code[label].LoadsConstant("Charge")
+                && code[label + 3].Calls(AccessTools.DeclaredMethod(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.PickLine))))
+                edits.Add(label + 1, new[] { CodeInstruction.Call(host, nameof(ChargeFailure)) });
+            for (int at = 1; at < code.Count; at++)
+            {
+                if (!code[at].Calls(fail) || !PlaceNameGenerationPatch.Unlabelled(code[at]))
+                    continue;
+                if (code[at - 1].opcode == OpCodes.Ldstr && code[at - 1].operand is string raw && ChargeFailures.Contains(raw))
+                    edits.Add(at, new[] { CodeInstruction.Call(host, nameof(ChargeFailure)) });
+                if (!code[at - 1].Calls(pack) || offsets[at - 1] is not (0x0120 or 0x0171))
+                    continue;
+                bool maximum = offsets[at - 1] == 0x0171;
+                edits.Add(at, new[] { CodeInstruction.LoadLocal(maximum ? 1 : 0),
+                    new CodeInstruction(maximum ? OpCodes.Ldc_I4_1 : OpCodes.Ldc_I4_0), CodeInstruction.Call(host, nameof(ChargeRange)) });
+            }
+            foreach (var edit in edits.OrderByDescending(edit => edit.Key))
+                code.InsertRange(edit.Key, edit.Value);
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
     internal static class MeleeAbilityNoticePatch
     {
         private const string Scope = "QudL10n.RightPanelLog.MeleeAbility";

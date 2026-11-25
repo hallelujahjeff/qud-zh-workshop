@@ -3455,6 +3455,150 @@ internal static partial class QuestPreviewProbe
         System.Console.WriteLine("Nasal feedback: all eight stock callbacks, player and witness, visibility and original log-only behavior.");
     }
 
+    private static string tacticsGate;
+    private static int tacticsDistance;
+    private static string tacticsPicker;
+    private static Cell tacticsOrigin;
+    private static GameObject tacticsTarget;
+    private static GameObject tacticsBlocker;
+
+    private static bool TacticsGate(MethodBase __originalMethod, ref bool __result)
+    {
+        __result = tacticsGate == __originalMethod.Name;
+        return false;
+    }
+
+    private static bool TacticsLine(string Label, ref List<Cell> __result)
+    {
+        tacticsPicker = Label;
+        __result = tacticsGate == "cancel" ? null : Enumerable.Repeat(tacticsOrigin, tacticsDistance + 2).ToList();
+        return false;
+    }
+
+    private static bool TacticsFlightTarget(bool IgnoreFlight, ref GameObject __result)
+    {
+        __result = IgnoreFlight && tacticsGate == "flying target" ? tacticsTarget : null;
+        return false;
+    }
+
+    private static bool TacticsDirection(string Label, ref string __result)
+    {
+        tacticsPicker = Label;
+        __result = "E";
+        return false;
+    }
+
+    private static bool TacticsSolid(GameObject __instance, ref bool __result)
+    {
+        __result = tacticsGate == "solid" && __instance == tacticsBlocker;
+        return false;
+    }
+
+    private static bool TacticsRooted(GameObject Object, ref bool __result)
+    {
+        __result = tacticsGate == "rooted" && Object == tacticsBlocker;
+        return false;
+    }
+
+    private static bool RejectUnexpectedJukeMove()
+        => throw new InvalidOperationException("A juke refusal reached movement with the " + tacticsGate + " fixture.");
+
+    private static void VerifyTacticsFailures(bool chinese, GameObject player, GameObject blocker, GameObject other)
+    {
+        var fixture = new Harmony("qud.zh.tactics.failure.fixture");
+        void Prefix(MethodBase method, string name) => fixture.Patch(method,
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), name)) { priority = Priority.First });
+        tacticsOrigin = player.CurrentCell;
+        tacticsTarget = other;
+        tacticsBlocker = blocker;
+        var destination = tacticsOrigin.GetCellFromDirection("E", BuiltOnly: false);
+        blocker.Render.DisplayName = chinese ? "{{R|咬颚兽〔本轮〕}}" : "{{R|snapjaw}}";
+        other.Render.DisplayName = chinese ? "{{G|盐背龟}}" : "{{G|saltback}}";
+        blocker.RemoveIntProperty("ProperNoun");
+        other.RemoveIntProperty("ProperNoun");
+        int energy = player.Energy.BaseValue;
+        try
+        {
+            Prefix(AccessTools.Method(typeof(Popup), nameof(Popup.ShowFail)), nameof(CaptureConversationFailure));
+            Prefix(AccessTools.PropertyGetter(typeof(GameObject), nameof(GameObject.IsFlying)), nameof(TacticsGate));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.IsOverburdened)), nameof(TacticsGate));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.AreViableHostilesAdjacent)), nameof(TacticsGate));
+            Prefix(AccessTools.Method(typeof(IComponent<GameObject>), "PickLine"), nameof(TacticsLine));
+            Prefix(AccessTools.Method(typeof(Cell), nameof(Cell.GetCombatTarget)), nameof(TacticsFlightTarget));
+            var ability = new Tactics_Charge { ParentObject = player };
+            foreach (var (gate, distance, modifier, zh, en) in new[] {
+                ("get_IsFlying", 3, 0, "飞行时无法冲锋。", "You cannot charge while flying."),
+                ("IsOverburdened", 3, 0, "负重过多时无法冲锋。", "You cannot charge while overburdened."),
+                ("minimum", 1, 0, "你至少要冲锋2格。", "You must charge at least two spaces."),
+                ("maximum", 2, -2, "冲锋距离不能超过1格。", "You can't charge more than one space."),
+                ("maximum", 13, 9, "冲锋距离不能超过12格。", "You can't charge more than twelve spaces."),
+                ("AreViableHostilesAdjacent", 3, 0, "贴身交战时无法冲锋。", "You cannot charge while in melee combat."),
+                ("flying target", 3, 0, "无法向飞行中的目标冲锋。", "You cannot charge a flying target."),
+                ("empty", 3, 0, "必须选定目标才能冲锋！", "You must charge at a target!"),
+                ("cancel", 0, 0, null, null),
+            })
+            {
+                tacticsGate = gate;
+                tacticsDistance = distance;
+                player.SetIntProperty("ChargeRangeModifier", modifier);
+                lastPopup = null;
+                tacticsPicker = null;
+                Check(!ability.PerformCharge() && player.CurrentCell == tacticsOrigin && player.Energy.BaseValue == energy
+                    && lastPopup == (chinese && zh != null ? zh + StatusMark : en),
+                    "A stock charge refusal or cancel changed the result, location or wording: " + gate + " / " + lastPopup);
+                Check(tacticsPicker == (gate is "get_IsFlying" or "IsOverburdened" ? null : chinese ? "冲锋" + StatusMark : "Charge"),
+                    "The charge title was changed at the wrong producer: " + tacticsPicker);
+            }
+
+            Prefix(AccessTools.Method(typeof(IComponent<GameObject>), "PickDirectionS", new[] { typeof(string), typeof(GameObject) }), nameof(TacticsDirection));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.ConsiderSolidFor)), nameof(TacticsSolid));
+            Prefix(AccessTools.Method(typeof(IsRootedInPlaceEvent), nameof(IsRootedInPlaceEvent.Check), new[] { typeof(GameObject) }), nameof(TacticsRooted));
+            var jukeHandler = AccessTools.DeclaredMethod(typeof(Tactics_Juke), nameof(Tactics_Juke.HandleEvent), new[] { typeof(CommandEvent) });
+            var move = PatchProcessor.GetOriginalInstructions(jukeHandler).Select(op => op.operand).OfType<MethodInfo>()
+                .Single(method => method.DeclaringType == typeof(GameObject) && method.Name == nameof(GameObject.Move));
+            Prefix(move, nameof(RejectUnexpectedJukeMove));
+            blocker.AddPart(blocker.Physics, DoRegistration: false);
+            other.AddPart(other.Physics, DoRegistration: false);
+            blocker.Flags |= 2;
+            other.Flags |= 2;
+            destination.Objects.Add(blocker);
+            destination.Objects.Add(other);
+            var juke = new Tactics_Juke { ParentObject = player };
+            foreach (var (gate, zh, en) in new[] {
+                ("solid", "你无法用变向步闪入{{R|咬颚兽}}所在的位置。", "You cannot juke into " + blocker.t() + "."),
+                ("rooted", "你无法用变向步移开{{R|咬颚兽}}。", "You cannot juke " + blocker.t() + " out of your way."),
+                ("occupied", "你无法用变向步同时移开{{G|盐背龟}}和{{R|咬颚兽}}。",
+                    "You cannot juke both " + other.t() + " and " + blocker.t() + " out of your way."),
+            })
+            {
+                tacticsGate = gate;
+                lastPopup = null;
+                tacticsPicker = null;
+                Check(!juke.HandleEvent(new CommandEvent { Command = Tactics_Juke.COMMAND_NAME })
+                    && player.CurrentCell == tacticsOrigin && player.Energy.BaseValue == energy
+                    && lastPopup == (chinese ? zh + StatusMark : en)
+                    && tacticsPicker == (chinese ? "往哪个方向闪避？" + StatusMark : "Juke where?"),
+                    "A juke blocker changed result, entity order, marker or original word choice: " + gate + " / " + lastPopup);
+            }
+            var entry = new ActivatedAbilityEntry { Command = Tactics_Juke.COMMAND_NAME, DisplayName = "Juke" };
+            Check(AbilityStatusText.AbilityName(entry) == (chinese ? "闪避" : "Juke") && entry.DisplayName == "Juke",
+                "The existing juke ability label or its underlying name changed.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            destination.Objects.Remove(blocker);
+            destination.Objects.Remove(other);
+            player.RemoveIntProperty("ChargeRangeModifier");
+            tacticsGate = null;
+            tacticsPicker = null;
+            tacticsOrigin = null;
+            tacticsTarget = tacticsBlocker = null;
+            lastPopup = null;
+        }
+        Console.WriteLine("Tactics failures: seven stock charge refusals, range plural forms, cancellation, and the three original juke blocker cases.");
+    }
+
     private static void VerifyWindup(bool chinese, GameObject player, GameObject witness, GameObject device)
     {
         var fixture = new Harmony("hallelujahjeff.qud.zh.windup.fixture");
@@ -3732,6 +3876,7 @@ internal static partial class QuestPreviewProbe
             VerifyChairInteraction(chinese, Start(), Person(false, mobile: false, feet: false), Person(false, mobile: true, feet: true));
             VerifyPreparedMovement(chinese, Start(), Person(false, mobile: true, feet: true));
             VerifyCloneling(chinese, Start(), Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
+            VerifyTacticsFailures(chinese, Start(), Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
             var recoveryActor = Start();
             VerifySleepAndFirefighting(chinese, recoveryActor, Person(false, mobile: false, feet: false), Person(false, mobile: true, feet: true));
             VerifyRecoveryNotices(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
@@ -4034,13 +4179,42 @@ internal static partial class QuestPreviewProbe
 
             foreach (bool lying in new[] { false, true })
             {
-                var prone = new Prone { LyingOn = lying ? support : null };
+                var prone = lying ? new Prone(LyingOn: support) : new Prone();
                 Show(prone);
+                string defaultTag = "[{{B|prone}}]";
+                string stocked = lying ? "{{C|lying on " + support.an(Single: true, Stripped: true) + "}}" : "{{C|prone}}";
+                Check(prone.DisplayName == stocked && prone.CheckLyingOn() == lying && prone.DisplayName == stocked,
+                    "Prone initialization or refresh changed its original state label.");
                 string zh = (lying ? "{{Y|木床}}：\n" : "") + "敏捷 -6。\n闪避值 -5。\n移动速度 -80。\n必须花费一回合起身。";
                 CheckPanel(prone, Text(zh, prone.GetDetails()),
                     Text(lying ? "{{C|躺在木床上}}" : "{{C|倒地}}", prone.GetDescription(), tagged: false));
+                var display = new GetDisplayNameEvent { Object = subject };
+                var reference = new GetDisplayNameEvent { Object = subject, Reference = true };
+                string tag = lying ? stocked.Replace("{{C|", "[{{B|") + "]" : defaultTag;
+                Check(prone.HandleEvent(display) && prone.HandleEvent(reference) && reference.DB.Count == 0
+                    && display.DB.ContainsKey(Text(lying ? "[{{B|躺在木床上}}]" : "[{{B|倒地}}]", tag))
+                    && AbilityStatusText.EffectName(prone) == Text(lying ? "{{C|躺在木床上}}" : "{{C|倒地}}", stocked, tagged: false),
+                    "Prone tag, name or reference filtering diverged: " + string.Join(" / ", display.DB.Keys));
                 Check(prone.LyingOn == (lying ? support : null), "Status rendering changed the stock prone support.");
+                if (lying)
+                {
+                    var cell = support.CurrentCell;
+                    support.Physics._CurrentCell = null;
+                    try
+                    {
+                        display = new GetDisplayNameEvent { Object = subject };
+                        prone.HandleEvent(display);
+                        Check(prone.LyingOn == null && prone.DisplayName == "{{C|prone}}"
+                            && display.DB.ContainsKey(Text("[{{B|倒地}}]", defaultTag)),
+                            "Moving the support left a named prone tag behind.");
+                    }
+                    finally
+                    {
+                        support.Physics._CurrentCell = cell;
+                    }
+                }
             }
+            Console.WriteLine("Prone tags: two native forms, reference exclusion, constructor/status projection, and stale support cleanup.");
             var marker = Person(false, mobile: true, feet: true);
             marker.Render.DisplayName = chinese ? "{{R|斥候〔本轮〕}}" : "{{R|scout}}";
             feedback.Actor = marker;

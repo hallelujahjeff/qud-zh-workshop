@@ -29,6 +29,8 @@ CAMPFIRE_BOOK = "LOC-019655"
 MARK = "〔第2轮〕"
 CIRCULATORY_DAMAGE = "QudL10n.RightPanelLog.LOC-013176"
 BLEEDING_DISPLAY = "QudL10n.RightPanelLog.Bleeding"
+CHARGE_FAILURES = "QudL10n.RightPanelLog.ChargeActions"
+JUKE_FAILURES = "QudL10n.CombatDamage.Feedback"
 REPUTATION_CHANGE = "QudL10n.RightPanelLog.Reputation"
 REPUTATION_PROMOTION = "QudL10n.RightPanelLog.ReputationRank"
 REPUTATION_SHRINES = ("QudL10n.RightPanelLog.LOC-000831", "QudL10n.RightPanelLog.LOC-000832")
@@ -324,6 +326,22 @@ def add(catalog, merged, release, audit):
 
     def state(kind, raw, text):
         write(EFFECTS, EFFECTS + ":EffectName:" + part(kind) + raw, text)
+
+    for key in ("TagProne", "[{{B|prone}}]"):
+        write(STATUS_FEEDBACK, key, CLEAN.sub("", value(inputs[STATUS_FEEDBACK, key])) + MARK)
+    for key in ("You cannot charge while flying.", "You cannot charge while overburdened.",
+                "You cannot charge while in melee combat.", "You cannot charge a flying target.", "You must charge at a target!"):
+        write(CHARGE_FAILURES, key, CLEAN.sub("", value(inputs[CHARGE_FAILURES, key])) + MARK)
+    write(CHARGE_FAILURES, "Charge", CLEAN.sub("", value(inputs["Charge ActivatedAbility Name", "Charge"])) + MARK)
+    minimum = value(inputs["QudL10n.LOC-014765", "You must charge at least =count.cardinal= spaces."])
+    maximum = value(inputs[JUKE_FAILURES, "ChargeRange"])
+    write(CHARGE_FAILURES, "MinimumRange", CLEAN.sub("", minimum).replace(" =count= ", "=count=") + MARK)
+    write(CHARGE_FAILURES, "MaximumRange", CLEAN.sub("", maximum).replace("=range=", "=count=") + MARK)
+    for key in ("JukeRooted", "JukeOccupied"):
+        write(JUKE_FAILURES, key, CLEAN.sub("", value(inputs[JUKE_FAILURES, key])) + MARK)
+    juke_solid = value(inputs["QudL10n.LOC-014778", "You cannot juke into =target.exactDefiniteName=."])
+    write(JUKE_FAILURES, "JukeSolid", CLEAN.sub("", juke_solid).replace("=target.exactDefiniteName|reviewZhReference=", "=target=") + MARK)
+    write(JUKE_FAILURES, "Juke where?", "往哪个方向闪避？" + MARK)
 
     loss_context = "QudL10n.RightPanelLog.CirculatoryLoss"
     for key in ("bleeding", "leaking", "oozing", "fluxing", "hemorrhaging"):

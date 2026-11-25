@@ -214,29 +214,41 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
-    [HarmonyPatch(typeof(Sitting), nameof(Sitting.HandleEvent), new[] { typeof(GetDisplayNameEvent) })]
-    internal static class SittingTagDisplayPatch
+    [HarmonyPatch]
+    internal static class RestingTagDisplayPatch
     {
-        private const string Scope = "QudL10n.ItemEquipment.Interaction.Chair";
-        private const string Unsupported = "[{{B|sitting}}]";
+        private const string Chair = "QudL10n.ItemEquipment.Interaction.Chair";
+        private const string Prone = "QudL10n.Character.StatusFeedback";
+        private const string ProneTag = "[{{B|prone}}]";
 
-        private static string Plain(string raw) => ClassicInterfaceText.Find(Scope, raw) ?? raw;
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.DeclaredMethod(typeof(Sitting), nameof(Sitting.HandleEvent), new[] { typeof(GetDisplayNameEvent) }),
+            AccessTools.DeclaredMethod(typeof(XRL.World.Effects.Prone), nameof(XRL.World.Effects.Prone.HandleEvent),
+                new[] { typeof(GetDisplayNameEvent) }),
+        };
 
-        private static string Supported(string prefix, string seat, string suffix)
-            => CharacterSheetText.Frame(Scope, "TagSitting", ("object", CombatNoticeText.Reference(seat)))
-                ?? string.Concat(prefix, seat, suffix);
+        private static string Plain(string raw) => ClassicInterfaceText.Find(raw == ProneTag ? Prone : Chair, raw) ?? raw;
 
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        private static string Supported(string prefix, string support, string suffix)
+        {
+            bool lying = prefix == "[{{B|lying on ";
+            return CharacterSheetText.Frame(lying ? Prone : Chair, lying ? "TagProne" : "TagSitting",
+                ("object", CombatNoticeText.Reference(support))) ?? string.Concat(prefix, support, suffix);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
             var tags = AccessTools.Method(typeof(GetDisplayNameEvent), nameof(GetDisplayNameEvent.AddTag));
             var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
             int[] sinks = Enumerable.Range(2, code.Count - 2).Where(i => code[i].Calls(tags)).ToArray();
+            bool lying = original.DeclaringType == typeof(XRL.World.Effects.Prone);
             if (sinks.Length != 2 || !code[sinks[0] - 2].Calls(concat)
-                || !code[sinks[1] - 2].LoadsConstant(Unsupported) || !PlaceNameGenerationPatch.Unlabelled(code[sinks[1] - 1]))
+                || !code[sinks[1] - 2].LoadsConstant(lying ? ProneTag : "[{{B|sitting}}]")
+                || !PlaceNameGenerationPatch.Unlabelled(code[sinks[1] - 1]))
                 return code;
-            code[sinks[0] - 2].operand = AccessTools.Method(typeof(SittingTagDisplayPatch), nameof(Supported));
-            code.Insert(sinks[1] - 1, CodeInstruction.Call(typeof(SittingTagDisplayPatch), nameof(Plain)));
+            code[sinks[0] - 2].operand = AccessTools.Method(typeof(RestingTagDisplayPatch), nameof(Supported));
+            code.Insert(sinks[1] - 1, CodeInstruction.Call(typeof(RestingTagDisplayPatch), nameof(Plain)));
             return code;
         }
     }
