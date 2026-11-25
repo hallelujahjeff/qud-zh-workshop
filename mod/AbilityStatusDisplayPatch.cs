@@ -97,7 +97,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return source;
             string command = ability._DescriptionCommand ?? ability.Command;
             return Match("AbilityName", command, source) ?? Match("AbilityName", ability.Command, source)
-                ?? DynamicName(ability, command, source) ?? source;
+                ?? DynamicName(ability, command, source) ?? InventoryAbilityText.ForEntry(ability) ?? source;
         }
 
         private static string DynamicName(ActivatedAbilityEntry ability, string command, string source)

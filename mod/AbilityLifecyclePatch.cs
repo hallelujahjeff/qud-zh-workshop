@@ -5,15 +5,123 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Linq;
     using System.Reflection;
     using System.Reflection.Emit;
+    using ConsoleLib.Console;
     using HarmonyLib;
     using Qud.UI;
     using XRL;
+    using XRL.Language;
     using XRL.Messages;
     using XRL.Templates;
     using XRL.UI;
     using XRL.World;
     using XRL.World.Parts;
     using XRL.World.Text;
+
+    internal static class InventoryAbilityText
+    {
+        private const string Prefix = "CmdInventoryAbility_";
+        private const string Scope = "QudL10n.ItemEquipment.InventoryAbility";
+        private const string Format = "Access your =item=";
+        private const string NativeScope = "InventoryAbilitySystem Access your item";
+        private const string NativeItem = "=subject.name:single=";
+        private const string NativeFormat = "Access your " + NativeItem;
+
+        internal static string ForEntry(ActivatedAbilityEntry entry)
+        {
+            string command = entry.Command;
+            if (command?.StartsWith(Prefix, StringComparison.Ordinal) != true || The.Game?.Systems == null)
+                return null;
+            var system = The.Game.GetSystem<InventoryAbilitySystem>();
+            if (system == null || !system.InventoryAbilitiesByObjectKey.TryGetValue(command.Substring(Prefix.Length), out var ability)
+                || command != ability.CommandID || entry.DisplayName != ability.AbilityName)
+                return null;
+            return DefaultName(ability, inline: false);
+        }
+
+        internal static string DefaultName(InventoryAbilitySystem.InventoryAbility ability, bool inline)
+        {
+            string item = ability.ObjectSimpleName;
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(item) || !IsDefault(ability.AbilityName, item)
+                || ClassicInterfaceText.Find(Scope, Format) is not string frame)
+                return null;
+            string label = frame.StartReplace().SetArgument("item", NativeParameterReplacers.StripRoundMarks(item)).ToString();
+            return inline ? NativeParameterReplacers.StripRoundMarks(label) : label;
+        }
+
+        private static bool IsDefault(string raw, string item)
+            => raw == "Access your " + item
+                || Strings.TryGetString(NativeScope, NativeFormat, out string frame) && !string.IsNullOrEmpty(frame)
+                && frame.Contains(NativeItem) && raw == frame.Replace(NativeItem, item);
+    }
+
+    [HarmonyPatch]
+    internal static class InventoryAbilityEditDisplayPatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.DeclaredMethod(typeof(InventoryAbilitySystem), nameof(InventoryAbilitySystem.EditAbilityName)),
+            AccessTools.DeclaredMethod(typeof(InventoryAbilitySystem), nameof(InventoryAbilitySystem.EditInventoryAbility)),
+        };
+
+        private static string EditLabel(InventoryAbilitySystem.InventoryAbility ability)
+            => InventoryAbilityText.DefaultName(ability, inline: true) ?? ability.AbilityName;
+
+        private static string AskName(string prompt, string original, string sound, string restrict, string specific,
+            int max, int min, bool cancel, bool escapeFormatting, bool? colorize, InventoryAbilitySystem.InventoryAbility ability)
+        {
+            string display = InventoryAbilityText.DefaultName(ability, inline: true);
+            string text = display == null ? original : Options.GetOption("OptionEnableColorTextInput").EqualsNoCase("Yes")
+                ? display : ColorUtility.StripFormatting(display);
+            string answer = Popup.AskString(prompt, text, sound, restrict, specific, max, min, cancel, escapeFormatting, colorize);
+            return text != original && answer == text ? null : answer;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            if (original.Name == nameof(InventoryAbilitySystem.EditAbilityName))
+            {
+                var popup = AccessTools.Method(typeof(Popup), nameof(Popup.AskString));
+                int[] sites = Enumerable.Range(0, code.Count).Where(i => code[i].Calls(popup)).ToArray();
+                if (sites.Length == 1 && PlaceNameGenerationPatch.Unlabelled(code[sites[0]]))
+                {
+                    code[sites[0]].operand = AccessTools.Method(typeof(InventoryAbilityEditDisplayPatch), nameof(AskName));
+                    code.Insert(sites[0], new CodeInstruction(OpCodes.Ldarg_1));
+                }
+                return code;
+            }
+
+            var field = AccessTools.Field(typeof(InventoryAbilitySystem.InventoryAbility), nameof(InventoryAbilitySystem.InventoryAbility.AbilityName));
+            var argument = AccessTools.Method(typeof(ReplaceBuilder), nameof(ReplaceBuilder.SetArgument),
+                new[] { typeof(string), typeof(object), typeof(bool) });
+            int[] labels = Enumerable.Range(2, code.Count - 4).Where(i => code[i].LoadsField(field)
+                && code[i - 2].LoadsConstant("abilityname") && code[i + 2].Calls(argument)).ToArray();
+            if (labels.Length == 3)
+                foreach (int i in labels)
+                {
+                    code[i].opcode = OpCodes.Call;
+                    code[i].operand = AccessTools.Method(typeof(InventoryAbilityEditDisplayPatch), nameof(EditLabel));
+                }
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(RecoilAbility), nameof(RecoilAbility.HandleEvent), new[] { typeof(CommandEvent) })]
+    internal static class RecoilAbilityEmptyDisplayPatch
+    {
+        private const string Empty = "You do not have any recoilers.";
+
+        private static string Notice(string source) => ClassicInterfaceText.Find("QudL10n.ItemEquipment.Interaction.Recoiler", source) ?? source;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            foreach (var op in instructions)
+            {
+                yield return op;
+                if (op.LoadsConstant(Empty))
+                    yield return CodeInstruction.Call(typeof(RecoilAbilityEmptyDisplayPatch), nameof(Notice));
+            }
+        }
+    }
 
     [HarmonyPatch(typeof(ActivatedAbilities), nameof(ActivatedAbilities.AddAbility))]
     internal static class AbilityGainedPatch

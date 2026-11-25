@@ -19,7 +19,7 @@ from upstream_lookup_catalog import TEMPERATURE_REACHED
 from ability_status_catalog import SCOPE as STATUS_SCOPE
 from ability_lifecycle_catalog import SCOPE as ABILITY_SCOPE, TUTORIAL_APPENDIX
 from classic_interface_catalog import OPTION_VALUE_PREFIX, SCOPES as CLASSIC_INTERFACE_SCOPES
-from remaining_notice_catalog import CAMPFIRE_MEAL, CLONE_NAME, EQUIP_DROP_ERROR, SURVIVAL_DISPLAY
+from remaining_notice_catalog import CAMPFIRE_MEAL, CLONE_NAME, EQUIP_DROP_ERROR, INVENTORY_ABILITY, SURVIVAL_DISPLAY
 from player_turn_catalog import LITERALS as PLAYER_TURN_SCOPES, MOVEMENT as TURN_MOVEMENT, SEED as TURN_SEED
 from mutation_catalog import MUTATION_WORKFLOW_SCOPES
 from chargen_catalog import CHARACTER_SHEET_SCOPES, LEGACY_PRONOUN_SCOPES
@@ -320,7 +320,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update({RAPID_ADVANCEMENT, EXPERIENCE_MEAL[0], MODERN_BASE_VALUE, STAT_BOOST_LABEL})
     runtime_only.update(SURVIVAL_DISPLAY)
     runtime_only.add(CLONE_NAME)
-    runtime_only.update({CAMPFIRE_MEAL, EQUIP_DROP_ERROR})
+    runtime_only.update({CAMPFIRE_MEAL, EQUIP_DROP_ERROR, INVENTORY_ABILITY[0]})
     runtime_only.update({JOPPA_LANDMARK, LANDMARK, *SIGNPOST})
     runtime_only.update(context for context, _ in fields if context.startswith(LANDMARK_DIRECTIONS))
     runtime_only.update({POWER_SWITCH, POWER_DEVICE, POWER_FAILURE, PROCESSING, THROWN_IMPACT, TONIC_TARGET, TONIC_USE})

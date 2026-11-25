@@ -144,6 +144,8 @@ internal static partial class QuestPreviewProbe
             && charge.Contains(chinese ? "体质 28" : "Toughness 28") && charge.Contains("40-60"),
             "Native charge details changed a save or damage range: " + charge);
         Record("original producer", "CommandRunOver", charge);
+        Check(actor.DescribeActivatedAbility(runId, collected) && ability.Description == charge,
+            "Refreshing from the collected stats changed the original template and format.");
         string running = Template.Get("ActivatedAbility", "CommandToggleRunning").Build(RunningTemplateValues(), "ability CommandToggleRunning");
         Check(chinese ? running.Contains("150") && !running.Contains("Multiplier") : running == beforeRunning,
             "The movement multiplier lost its non-default branch: " + running);

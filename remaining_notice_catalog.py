@@ -319,6 +319,8 @@ TRADE_CATEGORY_UI = {
 }
 ITEM_PICKER_SCOPES = {"QudL10n.ItemEquipment.PickerLocation", "QudL10n.SystemUI.ObjectFinder"}
 CAMPFIRE_MEAL = "QudL10n.RightPanelLog.CampfireMeal"
+INVENTORY_ABILITY = ("QudL10n.ItemEquipment.InventoryAbility", "Access your =item=")
+RECOIL_ABILITY_EMPTY = ("QudL10n.ItemEquipment.Interaction.Recoiler", "You do not have any recoilers.")
 EQUIP_DROP_ERROR = "Inventory CommandEquipObject Error"
 EQUIP_DROP_FRAME = "=subject.T=] Error dropping object, removing to graveyard zone! (Inventory.cs:CommandEquipObject)"
 
@@ -686,6 +688,8 @@ def add(catalog, merged, stock_data):
         entries[TRADE_DROP_REFUSAL] = TRADE_DROP_REFUSAL_TEXT
     entries.update(TRADE_CATEGORY_UI)
     entries.update({key: CLEAN.sub("", value(inputs[key])) for key in inputs if key[0] in ITEM_PICKER_SCOPES})
+    for key in (INVENTORY_ABILITY, RECOIL_ABILITY_EMPTY):
+        entries[key] = CLEAN.sub("", value(inputs[key]))
     entries.update({(CAMPFIRE_MEAL, key): CLEAN.sub("", value(inputs[CAMPFIRE_MEAL, key]))
                     for key in ("InvalidMeal", "InvalidIngredient")})
     unknown_ingredient = ("Campfire DescribeMeal fallback default ingredients", "unknown")

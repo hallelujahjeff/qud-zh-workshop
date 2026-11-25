@@ -503,3 +503,9 @@
 0600A5DB,XRL.World.Parts.Inventory.FireEvent,0.181.0,装备选择与错误模板,核对原装备菜单绑定。实跑空栏、默认动作、现有装备、主肢体和他人掉落出错
 0600BE92,XRL.World.Parts.DoubleContainer.HandleEvent,0.181.0,核验既有解体原因,核对进入格子的两个调用并实跑原死亡和销毁出口
 0600BE93,XRL.World.Parts.DoubleContainer.HandleEvent,0.181.0,核验既有解体原因,核对死亡清理的连带销毁调用及原销毁界面
+06009B8A,XRL.World.Parts.InventoryAbilitySystem.EditAbilityName,0.182.0,物品能力编辑默认名,实跑带颜色和纯文本输入、确认原默认、取消和重命名
+06009B8B,XRL.World.Parts.InventoryAbilitySystem.AddAbilityToBar,0.182.0,共用能力显示,实跑注册、物品移出和取回。保留原命令、名称字段和分类键
+06009B93,XRL.World.Parts.InventoryAbilitySystem.EditInventoryAbility,0.182.0,物品能力菜单与日志,实跑两种标题、名称修改和移除日志
+06009CC4,XRL.World.Parts.RecoilAbility.HandleEvent,0.182.0,回溯能力提示,实跑空清单、选择标题及取消。保留原返回值
+060062CF,XRL.World.GameObject.DescribeActivatedAbility,0.182.0,核验能力模板及冷却说明,实跑由回调收集的说明、现行冷却原因和最低值
+060062D0,XRL.World.GameObject.DescribeActivatedAbility,0.182.0,核验能力模板及冷却说明,实跑由已收集数值生成的说明并和回调结果对照

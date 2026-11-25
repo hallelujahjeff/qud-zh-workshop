@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection.Emit;
 using System.Xml.Linq;
+using ConsoleLib.Console;
 using HallelujahJeff.QudZhWorkshopProbe;
 using HarmonyLib;
 using Qud.UI;
@@ -15,6 +16,7 @@ using XRL.Language;
 using XRL.Templates;
 using XRL.UI;
 using XRL.World;
+using XRL.World.Anatomy;
 using XRL.World.Parts;
 
 internal static partial class QuestPreviewProbe
@@ -109,6 +111,9 @@ internal static partial class QuestPreviewProbe
                 && added.DisplayName == "Conk" && added.Class == "Skills", "Wrong acquired ability popup or identity: " + lastPopup);
             Record("acquired popup", lastPopup);
             VerifyAbilityRecoilerNames(chinese, actor, core.Game, Record);
+            VerifyRecoilAbilityPrompts(chinese, actor, Record);
+            if (AccessTools.TypeByName(PatchNamespace + "InventoryAbilityEditDisplayPatch") != null)
+                WithWorkshopStatusStrings(chinese, workshop, () => VerifyInventoryAbilityNames(chinese, core.Game, Record));
             lastPopup = null;
             actor.Abilities.AddAbility("Silent fixture", "SilentFixture", "Skills", Silent: true);
             Check(lastPopup == null, "Registering a silent ability showed a popup.");
@@ -225,6 +230,207 @@ internal static partial class QuestPreviewProbe
             VerifyAbilityCooldown(chinese, chinese ? workshop : stock, Record);
         File.WriteAllLines(Path.Combine(auditDirectory, "harmony-ability-lifecycle-" + (chinese ? "zh" : "en") + ".csv"), audit);
         System.Console.WriteLine("Ability lifecycle: gained and silent registration, cooldown and disabled branches, modern display, 21 warnings and two self-target prompts passed.");
+    }
+
+    private static (bool Color, bool Keep, string Reply, string Prompt, string Default, string Menu, string[] Choices, int Choice) inventoryNaming;
+
+    private static bool InventoryNamingColor(string ID, ref string __result)
+    {
+        if (ID != "OptionEnableColorTextInput")
+            return true;
+        __result = inventoryNaming.Color ? "Yes" : "No";
+        return false;
+    }
+
+    private static bool CaptureInventoryAbilityName(string Message, string Default, int MaxLength, bool ReturnNullForEscape,
+        ref string __result)
+    {
+        Check(MaxLength == 64 && ReturnNullForEscape, "The original item ability input changed its limits or cancellation.");
+        inventoryNaming.Prompt = Message;
+        inventoryNaming.Default = Default;
+        __result = inventoryNaming.Keep ? Default : inventoryNaming.Reply;
+        return false;
+    }
+
+    private static bool CaptureInventoryAbilityMenu(string Title, IReadOnlyList<string> Options, bool AllowEscape, ref int __result)
+    {
+        Check(AllowEscape, "The original item ability actions changed escape handling.");
+        inventoryNaming.Menu = Title;
+        inventoryNaming.Choices = Options.ToArray();
+        __result = inventoryNaming.Choice;
+        return false;
+    }
+
+    private static void VerifyInventoryAbilityNames(bool chinese, XRLGame game, Action<string, string> record)
+    {
+        var prior = game.Player._Body;
+        var priorSystems = game.Systems;
+        var palette = AccessTools.Field(typeof(ColorUtility), "CharToColorStringCache");
+        object priorColors = palette.GetValue(null);
+        var hooks = new Harmony("qudzh.verify.inventory.ability");
+        var player = new GameObject();
+        var item = new GameObject { Render = new Render { DisplayName = chinese ? "{{Y|便携回溯器}}" : "{{Y|portable recoiler}}" } };
+        GC.SuppressFinalize(player);
+        GC.SuppressFinalize(item);
+        item.SetBlueprint(new GameObjectBlueprint { Name = "Inventory Ability Fixture" });
+        var body = new Body { ParentObject = player };
+        body._Body = new BodyPart("Body", "body", "body", body);
+        player.Body = body;
+        player.Inventory = new Inventory { ParentObject = player };
+        player.Inventory.Objects.Add(item);
+        player.AddPart(new ActivatedAbilities { _ParentObject = player }, DoRegistration: false);
+        player.SetIntProperty("HasAccessAbilities", 3);
+        var system = new InventoryAbilitySystem();
+        void Hook(System.Reflection.MethodBase target, string prefix) =>
+            hooks.Patch(target, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), prefix)));
+        try
+        {
+            game.Player._Body = player;
+            game.Systems = new List<IGameSystem> { system };
+            palette.SetValue(null, new Dictionary<char, string> { ['k'] = "&k", ['w'] = "&w", ['Y'] = "&Y" });
+            Hook(AccessTools.Method(typeof(Options), nameof(Options.GetOption)), nameof(InventoryNamingColor));
+            Hook(AccessTools.Method(typeof(Popup), nameof(Popup.AskString)), nameof(CaptureInventoryAbilityName));
+            Hook(AccessTools.Method(typeof(Popup), nameof(Popup.PickOption)), nameof(CaptureInventoryAbilityMenu));
+            inventoryNaming.Color = inventoryNaming.Keep = true;
+            inventoryNaming.Choice = -1;
+            string createdDefault = Strings._T("InventoryAbilitySystem Access your item", "Access your =subject.name:single=")
+                .SetSubject(item).ToString();
+            system.AddAbility(item);
+            var ability = system.FindInventoryAbility(item);
+            var shown = player.GetActivatedAbilityByCommand(ability.CommandID);
+            string localized = "取用你的" + NativeParameterReplacers.StripRoundMarks(ability.ObjectSimpleName);
+            string editable = chinese ? localized : createdDefault;
+            string abilityName = chinese ? localized + StatusMark : createdDefault;
+            Check(ability.AbilityName == createdDefault && shown.DisplayName == createdDefault && shown.Command == ability.CommandID
+                && shown.Class == "Abilities" && inventoryNaming.Default == editable
+                && AbilityStatusText.AbilityName(shown) == abilityName,
+                "New item ability lost its original name, localized text or command: " + inventoryNaming.Default);
+            Check(inventoryNaming.Prompt == (chinese ? "为你的自定义能力命名" : "Name your custom ability")
+                && (chinese ? HasChinese(shown.Description) && HasChinese(AbilityStatusText.AbilityCategory(shown.Class))
+                    : shown.Description == "Directly access inventory item" && AbilityStatusText.AbilityCategory(shown.Class) == "Abilities"),
+                "The item ability did not use its native title, description or category.");
+            record("new item ability", abilityName);
+            const string coded = "{{M|=备用号=}}";
+            var sample = new InventoryAbilitySystem.InventoryAbility { ObjectSimpleName = coded, AbilityName = "Access your " + coded };
+            Check(InventoryAbilityText.DefaultName(sample, inline: true) == (chinese ? "取用你的" + coded : null),
+                "An equals sign in an item name was parsed as an ability placeholder.");
+
+            ability.AbilityName = "Access your " + ability.ObjectSimpleName;
+            system.SyncActivatedAbility(ability, item);
+            string legacy = ability.AbilityName;
+            inventoryNaming.Color = false;
+            system.EditAbilityName(ability);
+            Check(inventoryNaming.Default == ColorUtility.StripFormatting(chinese ? localized : legacy)
+                && ability.AbilityName == legacy && shown.DisplayName == legacy,
+                "Confirming the localized default changed the stored item ability.");
+            system.EditInventoryAbility(ability);
+            Check(inventoryNaming.Menu.Contains(chinese ? localized : legacy) && !inventoryNaming.Menu.Contains(StatusMark)
+                && inventoryNaming.Choices.SequenceEqual(chinese ? new[] { "重命名自定义能力", "移除自定义能力" }
+                    : new[] { "Rename custom ability", "Remove custom ability" }),
+                "The item ability action menu lost the source options: " + inventoryNaming.Menu);
+
+            inventoryNaming.Keep = false;
+            inventoryNaming.Reply = null;
+            system.EditAbilityName(ability);
+            Check(ability.AbilityName == legacy, "Cancelling item ability editing rewrote the saved name.");
+            inventoryNaming.Color = true;
+            inventoryNaming.Choice = 0;
+            inventoryNaming.Reply = "{{R|Quick access}}";
+            system.EditInventoryAbility(ability);
+            shown = player.GetActivatedAbilityByCommand(ability.CommandID);
+            Check(ability.AbilityName == inventoryNaming.Reply && shown.DisplayName == ability.AbilityName
+                && AbilityStatusText.AbilityName(shown) == inventoryNaming.Reply, "Renaming failed or changed a user-authored ability.");
+            inventoryNaming.Choice = -1;
+            system.EditInventoryAbility(ability);
+            Check(inventoryNaming.Menu.Contains(inventoryNaming.Reply) && inventoryNaming.Menu.Contains(ability.ObjectSimpleName),
+                "The menu for a custom name lost its original item name: " + inventoryNaming.Menu);
+            player.Inventory.Objects.Clear();
+            system.RefreshAbility(ability, silent: true);
+            Check(player.GetActivatedAbilityByCommand(ability.CommandID) == null, "Removing a matching item left its ability available.");
+            player.Inventory.Objects.Add(item);
+            system.RefreshAbility(ability, silent: true);
+            Check(player.GetActivatedAbilityByCommand(ability.CommandID)?.DisplayName == inventoryNaming.Reply,
+                "Restoring an item failed to restore its authored ability and original command.");
+            ability.AbilityName = legacy;
+            system.SyncActivatedAbility(ability, item);
+            inventoryNaming.Choice = 1;
+            stepOutput.Clear();
+            system.EditInventoryAbility(ability);
+            string removed = chinese ? "已移除物品栏自定义技能：" + localized : "Removed custom inventory ability: " + legacy;
+            Check(stepOutput.Single() == ("log", "{{G|" + removed + "}}", true)
+                && system.FindInventoryAbility(item) == null && player.GetActivatedAbilityByCommand(ability.CommandID) == null,
+                "Removing a default named ability changed its log, stored entry or command.");
+        }
+        finally
+        {
+            hooks.UnpatchAll(hooks.Id);
+            game.Player._Body = prior;
+            game.Systems = priorSystems;
+            palette.SetValue(null, priorColors);
+            inventoryNaming = default;
+            stepOutput.Clear();
+            AbilityManager.RefreshPlayerAbilities();
+        }
+        Console.WriteLine("Item abilities: create, unchanged default, input colors, rename, cancel, relocation and removal log verified.");
+    }
+
+    private static List<GameObject> inventoryRecoilers;
+    private static string inventoryRecoilPrompt;
+
+    private static bool RecoilInventoryList(ref List<GameObject> __result)
+    {
+        __result = inventoryRecoilers;
+        return false;
+    }
+
+    private static bool RecoilInventoryFailure(string msg, ref bool __result)
+    {
+        inventoryRecoilPrompt = msg;
+        __result = false;
+        return false;
+    }
+
+    private static bool RecoilInventoryPick(string Title, IList<GameObject> Objects, bool AllowEscape, bool ShowContext,
+        bool UseYourself, ref GameObject __result)
+    {
+        Check(Objects.SequenceEqual(inventoryRecoilers) && AllowEscape && !ShowContext && UseYourself,
+            "The original recoiler selector changed its objects or controls.");
+        inventoryRecoilPrompt = Title;
+        __result = null;
+        return false;
+    }
+
+    private static void VerifyRecoilAbilityPrompts(bool chinese, GameObject player, Action<string, string> record)
+    {
+        if (AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.RecoilAbilityEmptyDisplayPatch") == null)
+            return;
+        var hooks = new Harmony("qudzh.verify.recoil.ability");
+        void Hook(Type owner, string method, string prefix) => hooks.Patch(AccessTools.Method(owner, method),
+            prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), prefix)));
+        var recoil = new RecoilAbility { ParentObject = player };
+        var device = Blank<GameObject>();
+        GC.SuppressFinalize(device);
+        try
+        {
+            Hook(typeof(GetRecoilersEvent), nameof(GetRecoilersEvent.GetFor), nameof(RecoilInventoryList));
+            Hook(typeof(GameObject), nameof(GameObject.Fail), nameof(RecoilInventoryFailure));
+            Hook(typeof(Popup), nameof(Popup.PickGameObject), nameof(RecoilInventoryPick));
+            var command = new CommandEvent { Actor = player, Command = RecoilAbility.COMMAND_NAME };
+            inventoryRecoilers = new List<GameObject>();
+            Check(!recoil.HandleEvent(command) && inventoryRecoilPrompt == (chinese ? "你没有回溯器。" + StatusMark : "You do not have any recoilers."),
+                "The empty recoiler ability did not return the stock result and message: " + inventoryRecoilPrompt);
+            record("recoil empty", inventoryRecoilPrompt);
+            inventoryRecoilers.Add(device);
+            Check(!recoil.HandleEvent(command) && inventoryRecoilPrompt == (chinese ? "要使用哪台回溯器？" : "Use which recoiler?"),
+                "Cancelling the recoiler selector changed its title or result: " + inventoryRecoilPrompt);
+            record("recoil selection", inventoryRecoilPrompt);
+        }
+        finally
+        {
+            hooks.UnpatchAll(hooks.Id);
+            inventoryRecoilers = null;
+            inventoryRecoilPrompt = null;
+        }
     }
 
     private static string abilityRecoilerFixtureRaw;
