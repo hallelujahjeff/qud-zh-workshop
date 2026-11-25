@@ -156,12 +156,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         internal static string EffectName(Effect effect) => LocalizeEffectName(effect, effect.DisplayName);
 
-        internal static string EffectDescription(Effect effect)
-        {
-            string source = effect.GetDescription();
-            return ReviewedEffectPanel(effect, source, description: true)
+        internal static string EffectDescription(Effect effect) => ProjectEffectDescription(effect, effect.GetDescription());
+
+        internal static string ProjectEffectDescription(Effect effect, string source)
+            => ReviewedEffectPanel(effect, source, description: true)
                 ?? ArmorEffectText(effect, source, details: false) ?? LocalizeEffectName(effect, source);
-        }
 
         internal static string LocalizeEffectName(Effect effect, string source)
         {

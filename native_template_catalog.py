@@ -118,21 +118,81 @@ def source_index(merged):
 
 
 DESCRIPTION_SCOPE = "QudNativeReview Description Short"
+IMPLANT_RULES = "Cybernetics Base Item - Short Description Rules"
+IMPLANT_ADJECTIVE = "Cybernetics Base Item - DisplayName Adjective"
+IMPLANT_BEHAVIOR = "QudL10n.ItemEquipment.CyberneticBehavior."
+INSPECT_EFFECT = "Description LongDescription Effect"
+INSPECT_GENDER = "Description LongDescription Gender"
+INSPECT_LISTS = {
+    "Description LongDescription Physical Features": "Physical Features: =features.commaList=",
+    "Description LongDescription Equipped Items": "Equipped: =equipItems.commaList=",
+}
+ITEM_DECORATIONS = {
+    "Engraved": ("engraving", "镌刻", "刻有"),
+    "Painted": ("painting", "彩绘", "绘有"),
+}
 DESCRIPTION_PRONOUN = re.compile(
     r"(=(?:pronouns|player|subject)\.(?:subjective|they|objective|them|possessive|their|its|possessiveAdjective"
     r"|reflexive|itself|personTerm|this|indicativeProximal))(?=[=|#])", re.IGNORECASE
 )
 
 
+def add_inspection_entries(root, inputs):
+    marker = "〔第2轮〕"
+    templates = {
+        (INSPECT_EFFECT, "=effect.description="): "=effect.reviewZhInspectEffect=",
+        (INSPECT_GENDER, "Gender: =gender.name="): "性别：=gender.reviewZhInspectGender=" + marker,
+        (IMPLANT_RULES, "Target body parts: =slots.commaList="): "可植入部位：=slots.reviewZhImplantSlots=" + marker,
+    }
+    reviewed = {(scope, raw) for scope, raw in INSPECT_LISTS.items()}
+    reviewed.update((IMPLANT_RULES, raw) for raw in (
+        "Destroyed when uninstalled.", "License points: =cost=", "Only compatible with True Kin genotypes",
+    ))
+    reviewed.update({(IMPLANT_ADJECTIVE, "[{{W|Implant}}] -"), ("Last Sultan Name", "Resheph")})
+    behavior = {(context, raw) for context, raw in inputs if context.startswith(IMPLANT_BEHAVIOR)}
+    if len(behavior) != 77:
+        raise ValueError(f"Expected 77 original implant behavior descriptions, found {len(behavior)}.")
+    reviewed.update(behavior)
+
+    for kind, (arg, label, verb) in ITEM_DECORATIONS.items():
+        context = kind + " Postfix"
+        original = (f"{kind}: This item is {kind.lower()} with a scene from the life of the ancient "
+                    "=sultanTerm= {{magenta|=sultan=}}:\n\n=" + arg + "=")
+        templates[context, original] = (f"{label}：这件物品上{verb}古代=sultanTerm|reviewZhFactionTerm="
+                                        "{{magenta|=sultan|reviewZhFactionTerm|reviewZhWithoutMark=}}生平中的一幕：\n\n"
+                                        f"={arg}|reviewZhWithoutMark=" + marker)
+        templates[f"Mod{kind} Story Marred", "<marred and unreadable>"] = "〈因磨损已无法辨认〉" + marker
+
+    for key in sorted(reviewed):
+        text = CLEAN.sub("", value(inputs[key])).rstrip()
+        if key[0] == IMPLANT_ADJECTIVE:
+            text = text.replace("}}] -", marker + "}}] -")
+        elif key[0] != "Last Sultan Name":
+            text += marker
+        templates[key] = text
+    existing = {(node.get("Context") or "", node.get("ID")) for node in root.iter("string")}
+    overlap = existing.intersection(templates)
+    if overlap:
+        raise ValueError(f"Duplicate inspection entries: {sorted(overlap)}")
+    for (context, raw), text in sorted(templates.items()):
+        source = inputs[context, raw]
+        attrs = dict(Context=context, ID=raw, Value=text, QudL10nScoped="true")
+        if source.get("OrderAdjust") is not None:
+            attrs["OrderAdjust"] = source.get("OrderAdjust")
+        ET.SubElement(root, "string", attrs)
+
+
 def add_reviewed_descriptions(catalog, merged):
     root = ET.fromstring(catalog)
-    resources = {key: CLEAN.sub("", value(node)) for (context, key), node in source_index(merged).items()
+    inputs = source_index(merged)
+    resources = {key: CLEAN.sub("", value(node)) for (context, key), node in inputs.items()
                  if context == DESCRIPTION_SCOPE}
     if len(resources) != 322 or any(node.get("Context") == DESCRIPTION_SCOPE for node in root.iter("string")):
         raise ValueError("Unexpected reviewed description set.")
     for key, text in sorted(resources.items()):
         text = DESCRIPTION_PRONOUN.sub(r"\1:reviewZhDescription", text)
         ET.SubElement(root, "string", Context=DESCRIPTION_SCOPE, ID=key, Value=text + "〔第2轮〕", QudL10nScoped="true")
+    add_inspection_entries(root, inputs)
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 

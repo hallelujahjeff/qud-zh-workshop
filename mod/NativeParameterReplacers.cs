@@ -588,7 +588,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return color == null ? description : "{{" + color + "|" + description + "}}";
         }
 
-        private static bool DescribePart(string source, bool concise, out string localized)
+        internal static bool DescribePart(string source, bool concise, out string localized)
         {
             localized = null;
             if (string.IsNullOrEmpty(source))

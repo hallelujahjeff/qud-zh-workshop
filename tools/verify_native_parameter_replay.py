@@ -45,7 +45,7 @@ from remaining_notice_catalog import (BAETYL_FRAMES, CONSUMED, DISASSEMBLY, DISA
                                       VENDOR_REPAIR_IDENTIFY, VENDOR_TITLE, VILLAGE_WALL)
 from damage_death_catalog import RUNTIME as DAMAGE_DEATH
 from special_death_catalog import ROCKS, SCOPE as SPECIAL_DEATH
-from native_template_catalog import DESCRIPTION_SCOPE
+from native_template_catalog import DESCRIPTION_SCOPE, INSPECT_EFFECT, INSPECT_GENDER, INSPECT_LISTS, IMPLANT_RULES, ITEM_DECORATIONS
 from liquid_notice_catalog import LIQUID_PRESENTATION, PRESERVE_ITEM, SEVERED_LIMB, CONTAINER_STORE
 
 
@@ -246,6 +246,9 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update({CODA_SHRINE, QUEST_ACTION_DISPLAY})
     # These frames run through the stock structure generators with actual object and spice arguments.
     runtime_only.add(CODA_STRUCTURES)
+    # These templates run through the native Look and implant events with their original typed arguments.
+    runtime_only.update({INSPECT_EFFECT, INSPECT_GENDER, IMPLANT_RULES, *INSPECT_LISTS})
+    runtime_only.update(kind + " Postfix" for kind in ITEM_DECORATIONS)
     # The dialogue probe runs the stock renderer and compares random draws and voice insertions.
     runtime_only.update(SPEECH)
     runtime_only.add(INCANTATION_MODIFIER)
