@@ -499,6 +499,13 @@ internal static partial class QuestPreviewProbe
                     return;
                 if (expectStockLovesickWarning && diagnostic.Contains("No post processor by key '*sob*}}' found."))
                     return;
+                if (expectStockLegacyNamingWarning && (diagnostic.Contains("No variable replacer by key 'creature.a.name's' found.")
+                    || diagnostic.Contains("spice reference $itemType => $itemType in spice.itemTypes.")
+                    || diagnostic.Contains("spice reference $element => $element in spice.elements.")))
+                {
+                    stockLegacyNamingWarnings++;
+                    return;
+                }
                 throw new InvalidOperationException(diagnostic);
             }
         }
@@ -787,6 +794,7 @@ internal static partial class QuestPreviewProbe
             VerifyRecipeNames(chinese);
             VerifyChronicleSpice(chinese, catalog, Path.GetDirectoryName(auditPath));
             VerifyRelicNames(chinese, catalog);
+            VerifyItemNaming(chinese, catalog);
             VerifyVillageQuestDisplays(chinese);
             WithWorkshopStatusStrings(chinese, workshop, () =>
             {

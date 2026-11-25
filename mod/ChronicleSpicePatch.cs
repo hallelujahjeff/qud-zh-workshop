@@ -338,7 +338,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             }
         }
 
-        private static string Display(string original, string translated)
+        internal static string Display(string original, string translated)
         {
             if (translated == null)
                 return original;

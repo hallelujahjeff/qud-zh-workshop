@@ -9,6 +9,12 @@ from status_notice_catalog import MARK
 PREFIX = "QudL10n.RightPanelLog."
 CONK = PREFIX + "CudgelConk"
 RELIC_NAMES = "HallelujahJeff.QudZh.RelicNames"
+ITEM_NAMING = "QudL10n.ItemEquipment.Naming"
+NAMING_KEYS = (
+    "Enter a name.", "NameByQualities", "Choose a random name from your own culture.", "NameFromKillCulture",
+    "NameFromInfluenceCulture", "RenameTitle", "EnterName", "ChooseNameColor", "NameOnlyItem",
+    "You swell with the inspiration to name an item.", "What would you like to name?", "nothing",
+)
 RELIC_NAME_CONTEXTS = {
     "Faction Heirloom Name", "RelicGenerator Name", "RelicGenerator Name By Region",
     "RandomAltarBaetyl Bestowal Item Name (namedRuin)", "RandomAltarBaetyl Bestowal Item Name (creature/person)",
@@ -256,6 +262,31 @@ def add(catalog, merged):
     if len(relics) != 6 or any("=spice:" not in text or "nativeTemplateReview" not in text for text in relics.values()):
         raise ValueError("Expected six reviewed relic, heirloom and bestowal name templates.")
     entries.update({(RELIC_NAMES, raw): text for raw, text in relics.items()})
+    for key in NAMING_KEYS:
+        entries[ITEM_NAMING, key] = value(inputs[ITEM_NAMING, key])
+    for question in ("RenameTitle", "EnterName", "ChooseNameColor", "NameOnlyItem"):
+        entries[ITEM_NAMING, question] = entries[ITEM_NAMING, question].replace("=item=", "=item|reviewZhReference|reviewZhWithoutMark=")
+    for culture in ("NameFromKillCulture", "NameFromInfluenceCulture"):
+        entries[ITEM_NAMING, culture] = entries[ITEM_NAMING, culture].replace("=source=的", "=source|reviewZhOwnedReference|reviewZhWithoutMark=")
+    entries[ITEM_NAMING, "Named"] = value(inputs["QudL10n.RightPanelLog.LOC-001235", "Statement"]).replace(
+        "=item=", "=item|reviewZhReference|reviewZhWithoutMark=").replace("=name=", "=name|reviewZhWithoutMark=")
+    entries[ITEM_NAMING, "NewQualities"] = value(inputs["QudL10n.RightPanelLog.LOC-001242", "Statement"]).replace(
+        "=item=", "=item|reviewZhReference|reviewZhWithoutMark=")
+    entries[ITEM_NAMING, "LegacyLocation"] = (
+        "=region|reviewZhReference|reviewZhWithoutMark=之=spice:nativeTemplateReview.elements.$element.adjectives.!random="
+        "=spice:nativeTemplateReview.itemTypes.$itemType.!random="
+    )
+    entries[ITEM_NAMING, "LegacyHistory"] = "=spice:nativeTemplateReview.history.relics.names.!random|reviewZhRelicName="
+    for key, raw in {
+        "Journal": "You named =oldItemReference= '=newName='.",
+        "Mural": "Blessed by divine beings, =historyName= discovered the legendary =oldItemName= known as '=newName='.",
+        "Gospel": "At a remote =guildhall= near =landmarkName=, =historyName= met with a group of =professionPlural= and commissioned =oldItemReference= named =newName=.",
+    }.items():
+        text = value(inputs["QudL10n.LOC-001237", raw])
+        entries[ITEM_NAMING, key] = (text.replace("=newName=", "=newName|reviewZhWithoutMark=")
+            .replace("=oldItemName=", "=oldItemName|reviewZhWithoutMark=")
+            .replace("=oldItemReference|reviewZhReference=", "=oldItemReference|reviewZhReference|reviewZhWithoutMark=")
+            .replace("=landmarkName=", "=landmarkName|reviewZhWithoutMark="))
     for key in REPAIR:
         text = CLEAN.sub("", value(inputs[TINKERING, key]))
         entries[TINKERING, key] = text.replace("=item|reviewZhReference|reviewZhOwnedReference=", "=item=")

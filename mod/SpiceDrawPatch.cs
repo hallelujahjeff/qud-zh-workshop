@@ -10,9 +10,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     {
         private readonly Dictionary<string, Queue<(int Min, int Max, int Index)>> pools
             = new Dictionary<string, Queue<(int, int, int)>>();
+        private readonly Func<string, bool> allowUndrawnPool;
         private int seed = 17;
         private Random replay;
         private bool mismatch;
+
+        internal SpiceDraws(Func<string, bool> allowUndrawnPool = null) => this.allowUndrawnPool = allowUndrawnPool;
 
         internal bool Recorded => pools.Count > 0;
         internal bool ReplayedExactly => replay != null && !mismatch && pools.Values.All(choices => choices.Count == 0);
@@ -46,7 +49,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     if (draw.Min == min && draw.Max == max)
                         return draw.Index;
                 }
-                mismatch = true;
+                if (recorded != null || allowUndrawnPool?.Invoke(pool) != true)
+                    mismatch = true;
                 return replay.Next(min, max);
             }
             int index = original.Next(min, max);

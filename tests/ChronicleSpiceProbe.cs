@@ -17,6 +17,7 @@ using XRL.Core;
 using XRL.Language;
 using XRL.Rules;
 using XRL.World;
+using XRL.World.Capabilities;
 using XRL.World.Conversations;
 using XRL.World.Parts;
 using XRL.World.Text;
@@ -143,6 +144,250 @@ internal static partial class QuestPreviewProbe
             (Stat.Rand, Stat.Rnd, Stat.Rnd2, Stat.Rnd4, Stat.Rnd5, Genkit.Calc.R) = oldStat;
         }
         System.Console.WriteLine("Relic names: six original builders, 384 seeded samples and 12 real regional relics with original articles, colors and RNG.");
+    }
+
+    private static string legacyNamingZone;
+    private static bool expectStockLegacyNamingWarning;
+    private static int stockLegacyNamingWarnings;
+    private static int namingMenuChoice;
+    private static string namingMenuIntro;
+    private static string[] namingMenuOptions;
+    private static string namingColorIntro;
+    private static string namingColorPreview;
+    private static string namingManualPrompt;
+
+    private static bool LegacyNamingZone(ref string __result)
+    {
+        __result = legacyNamingZone;
+        return false;
+    }
+
+    private static bool NamingMenu(string Intro, IReadOnlyList<string> Options, IReadOnlyList<char> Hotkeys,
+        int MaxWidth, bool AllowEscape, ref int __result)
+    {
+        Check(AllowEscape && MaxWidth == 60 && Hotkeys.SequenceEqual(new[] { 'a', 'b', 'c', 'd' }),
+            "The original item naming menu changed its controls.");
+        namingMenuIntro = Intro;
+        namingMenuOptions = Options.ToArray();
+        __result = namingMenuChoice;
+        return false;
+    }
+
+    private static bool NamingInput(string Message, int MaxLength, ref string __result)
+    {
+        Check(MaxLength == 30, "The original custom-name character limit changed.");
+        namingManualPrompt = Message;
+        __result = "Farmer's Star";
+        return false;
+    }
+
+    private static bool NamingColor(string Intro, bool AllowEscape, bool includeNone, bool includePatterns,
+        bool allowBackground, string previewContent, ref string __result)
+    {
+        Check(AllowEscape && includeNone && includePatterns && !allowBackground, "The original naming palette options changed.");
+        namingColorIntro = Intro;
+        namingColorPreview = previewContent;
+        __result = null;
+        return false;
+    }
+
+    private static bool NamingFixtureElement(ref string __result)
+    {
+        __result = "glass";
+        return false;
+    }
+
+    private static bool NamingFixtureType(ref string __result)
+    {
+        __result = "LongBlade";
+        return false;
+    }
+
+    private static void VerifyItemNaming(bool chinese, string catalog)
+    {
+        const string scope = "QudL10n.ItemEquipment.Naming";
+        if (!XElement.Load(catalog).Elements("string").Any(row => (string)row.Attribute("Context") == scope))
+            return;
+        var patch = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.ItemNamingDisplayPatch");
+        var generator = AccessTools.DeclaredMethod(typeof(ItemNaming), "GenerateRelicStyleName");
+        var selection = AccessTools.GetDeclaredMethods(typeof(ItemNaming))
+            .Single(method => method.Name == nameof(ItemNaming.NameItem) && method.ReturnType == typeof(bool?));
+        var commit = AccessTools.GetDeclaredMethods(typeof(ItemNaming))
+            .Single(method => method.Name == nameof(ItemNaming.NameItem) && method.ReturnType == typeof(bool));
+        void Bound(MethodInfo target, string hook, int count)
+        {
+            var intercepted = AccessTools.DeclaredMethod(patch, hook);
+            Check(PatchProcessor.GetCurrentInstructions(target).Count(op => op.Calls(intercepted)) == count,
+                "Wrong item naming hook count for " + target.Name + " / " + hook);
+        }
+        Bound(generator, "ExpandItem", 1);
+        Bound(generator, "ExpandLocation", 1);
+        Bound(generator, "ExpandHistory", 1);
+        Bound(selection, "Generated", 2);
+        Bound(selection, "Menu", 7);
+        Bound(selection, "ColorPrompt", 1);
+        Bound(selection, "Preview", 1);
+        Bound(selection, "Commit", 1);
+        Bound(commit, "ColoredName", 1);
+        Bound(commit, "Named", 1);
+        Bound(commit, "Journal", 1);
+        Bound(commit, "Mural", 1);
+        Bound(commit, "Gospel", 1);
+        Bound(AccessTools.DeclaredMethod(typeof(ItemNaming), nameof(ItemNaming.Opportunity)), "Menu", 4);
+        Bound(AccessTools.DeclaredMethod(typeof(ItemNaming), "CheckBestowals"), "Menu", 1);
+
+        string Invoke(string method, params object[] arguments) =>
+            (string)AccessTools.DeclaredMethod(patch, method).Invoke(null, arguments);
+        string item = chinese ? "{{Y|短剑}}〔本轮〕" : "{{Y|short sword}}";
+        string source = chinese ? "{{M|冬冠}}'s" : "{{M|Winter Crown}}'s";
+        string custom = "Farmer's Star";
+        foreach (var (key, stock, translation) in new[] {
+            ("Enter a name.", "Enter a name.", "输入名字。"),
+            ("NameByQualities", "Name it based on its qualities.", "根据这件物品的特征命名。"),
+            ("Choose a random name from your own culture.", "Choose a random name from your own culture.", "从自己的文化中随机选一个名字。"),
+            ("NameFromKillCulture", "Choose a random name from " + source + " culture.", "从{{M|冬冠}}的文化中随机选一个名字。"),
+            ("NameFromInfluenceCulture", "Choose a random name from " + source + " culture.", "从{{M|冬冠}}的文化中随机选一个名字。"),
+            ("RenameTitle", "Rename the " + item + ".", "为{{Y|短剑}}命名。"),
+            ("EnterName", "Enter a new name for the " + item + ".", "为{{Y|短剑}}输入一个新名字。"),
+            ("You swell with the inspiration to name an item.", "You swell with the inspiration to name an item.", "你忽然很想给一件物品起个名字。"),
+            ("What would you like to name?", "What would you like to name?", "你想给哪件物品命名？"),
+            ("nothing", "nothing", "暂不命名"),
+            ("NameOnlyItem", "You swell with the inspiration to name your " + item + ". Do you wish to?", "你忽然很想给你的{{Y|短剑}}起个名字。要现在命名吗？"),
+            ("NewQualities", "The " + item + " seems to have taken on new qualities.", "{{Y|短剑}}似乎有了新的特性。"),
+        })
+            Check(Invoke("Menu", stock, key) == (chinese ? translation + StatusMark : stock),
+                "Item naming menu rendered incorrectly: " + key + " / " + Invoke("Menu", stock, key));
+        string colorPrompt = "You select the name '" + custom + "' for the " + item + ". Choose a color for it.";
+        string named = "You name the " + item + " '{{C|" + custom + "}}'.";
+        Check(Invoke("ColorPrompt", colorPrompt, custom, null) == (chinese
+                ? "你给{{Y|短剑}}起名为「" + custom + "」。请选择名字的颜色。" + StatusMark : colorPrompt)
+            && Invoke("Named", named, "{{C|" + custom + "}}") == (chinese
+                ? "你把{{Y|短剑}}命名为「{{C|" + custom + "}}」。" + StatusMark : named),
+            "The naming preview or confirmation damaged a custom name or item color.");
+        string journal = "You named a " + item + " '" + custom + "'.";
+        string mural = "Blessed by divine beings, =name= discovered the legendary " + item + " known as '" + custom + "'.";
+        string gospel = "At a remote <spice.professions.jeweler.guildhall> near " + (chinese ? "东塔" : "East Tower")
+            + ", =name= met with a group of <spice.professions.jeweler.plural> and commissioned a " + item + " named " + custom + ".";
+        Check(Invoke("Journal", journal, custom) == (chinese ? "你为{{Y|短剑}}取名「" + custom + "」。" + StatusMark : journal),
+            "Item naming journal text left an article or misplaced the name.");
+        Check(Invoke("Mural", mural, custom) == (chinese
+            ? "蒙神灵赐福，=name=发现了又名「" + custom + "」的传奇{{Y|短剑}}。" + StatusMark : mural),
+            "Item naming mural lost the deferred narrator or item name.");
+        string currentGospel = Invoke("Gospel", gospel, custom);
+        Check(chinese ? currentGospel == "在东塔附近一座偏僻的<spice.nativeTemplateReview.professions.jeweler.guildhall>，=name=会见了一群"
+            + "<spice.nativeTemplateReview.professions.jeweler.plural>，委托打造了名为「" + custom + "」的{{Y|短剑}}。" + StatusMark
+            : currentGospel == gospel, "Item naming gospel lost its local vocabulary references: " + currentGospel);
+
+        var fixture = new Harmony("hallelujahjeff.qud.zh.item-naming.fixture");
+        var findZone = AccessTools.DeclaredMethod(typeof(ItemNaming), "FindZoneName");
+        void Prefix(MethodInfo method, string hook) =>
+            fixture.Patch(method, prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), hook)));
+        Prefix(findZone, nameof(LegacyNamingZone));
+        var oldStat = (Stat.Rand, Stat.Rnd, Stat.Rnd2, Stat.Rnd4, Stat.Rnd5, Genkit.Calc.R);
+        var oldHistory = HistoricStringExpander.nullHistory;
+        var oldGender = Gender.Genders;
+        var oldCore = XRLCore.Core;
+        var core = Blank<XRLCore>();
+        core.Game = Blank<XRLGame>();
+        core.Game.sultanHistory = new History(0L);
+        core.Game.Player = new GamePlayer();
+        var owner = new GameObject { Render = new Render { DisplayName = chinese ? "{{M|冬冠}}" : "{{M|Winter Crown}}" }, GenderName = "neuter" };
+        GC.SuppressFinalize(owner);
+        var blueprint = new GameObjectBlueprint { Name = "Fixture owner", Tags = new Dictionary<string, string>() };
+        AccessTools.Field(typeof(GameObjectBlueprint), "_Proper").SetValue(blueprint, true);
+        owner.SetBlueprint(blueprint);
+        try
+        {
+            Gender.Genders = new StringMap<Gender> { ["neuter"] = new Gender("neuter", _Subjective: "it", _Objective: "it", _PossessiveAdjective: "its") };
+            XRLCore.Core = core;
+            expectStockLegacyNamingWarning = true;
+            stockLegacyNamingWarnings = 0;
+            int locations = 0, histories = 0, locationSeed = -1;
+            for (int seed = 0; seed < 96; seed++)
+            {
+                legacyNamingZone = seed >= 48 ? null : chinese ? "东塔" : "East Tower";
+                (string Original, string Translated, int[] Random) Run(bool translated)
+                {
+                    Stat.ReseedFrom(seed * 73 + 43);
+                    HistoricStringExpander.nullHistory = new History(0L, new Random(seed));
+                    object[] arguments = translated
+                        ? new object[] { null, owner, null, null, null, "glass", "LongBlade", null }
+                        : new object[] { null, owner, null, null, null, "glass", "LongBlade" };
+                    var method = translated ? AccessTools.DeclaredMethod(patch, "Generated") : generator;
+                    string result = (string)method.Invoke(null, arguments);
+                    return (result, translated ? (string)arguments[7] : null,
+                        new[] { Stat.Rand.Next(), Stat.Rnd.Next(), Stat.Rnd4.Next(), Genkit.Calc.R.Next() });
+                }
+                var original = Run(false);
+                var localized = Run(true);
+                Check(original.Original == localized.Original && original.Random.SequenceEqual(localized.Random),
+                    "Generating a Chinese item name changed the original result or RNG: " + seed);
+                if (legacyNamingZone != null && original.Original.Contains(legacyNamingZone))
+                {
+                    locations++;
+                    locationSeed = seed;
+                }
+                else
+                    histories++;
+                if (chinese)
+                    Check(localized.Translated != null && localized.Translated.Any(ch => ch is >= '\u3400' and <= '\u9fff')
+                        && !localized.Translated.Contains("<undefined", StringComparison.OrdinalIgnoreCase)
+                        && !localized.Translated.Contains('\u001f') && (!original.Original.Contains("东塔") || localized.Translated.StartsWith("东塔之")),
+                        "A legacy name missed its Chinese replay: " + seed + " / " + original.Original + " / " + localized.Translated);
+                else
+                    Check(localized.Translated == null, "An English item name got a translated form.");
+            }
+            Check(locations > 0 && histories > 0 && stockLegacyNamingWarnings > 0,
+                "Expected both original naming branches and their known legacy binding diagnostics.");
+
+            Prefix(AccessTools.Method(typeof(XRL.UI.Popup), nameof(XRL.UI.Popup.PickOption)), nameof(NamingMenu));
+            Prefix(AccessTools.Method(typeof(XRL.UI.Popup), nameof(XRL.UI.Popup.AskString)), nameof(NamingInput));
+            Prefix(AccessTools.Method(typeof(XRL.UI.Popup), nameof(XRL.UI.Popup.ShowColorPicker)), nameof(NamingColor));
+            Prefix(AccessTools.Method(typeof(RelicGenerator), nameof(RelicGenerator.SelectElement)), nameof(NamingFixtureElement));
+            Prefix(AccessTools.DeclaredMethod(typeof(RelicGenerator), nameof(RelicGenerator.GetType), new[] { typeof(GameObject) }),
+                nameof(NamingFixtureType));
+            var sword = new GameObject { Render = new Render { DisplayName = item }, GenderName = "neuter" };
+            GC.SuppressFinalize(sword);
+            sword.Physics = new Physics { ParentObject = sword };
+            owner.Physics = new Physics { ParentObject = owner };
+            var swordBlueprint = new GameObjectBlueprint { Name = "Fixture sword", Tags = new Dictionary<string, string>() };
+            AccessTools.Field(typeof(GameObjectBlueprint), "_Proper").SetValue(swordBlueprint, false);
+            sword.SetBlueprint(swordBlueprint);
+            core.Game.Player._Body = owner;
+            legacyNamingZone = chinese ? "东塔" : "East Tower";
+            foreach (int choice in new[] { -1, 0, 1 })
+            {
+                Stat.ReseedFrom(locationSeed * 73 + 43);
+                namingMenuChoice = choice;
+                namingMenuIntro = namingColorIntro = namingColorPreview = namingManualPrompt = null;
+                bool? result = ItemNaming.NameItem(sword, owner, owner, CanBestow: false);
+                Check(!result.HasValue && !sword.HasProperName && namingMenuOptions?.Length == 4
+                    && namingMenuIntro.Contains(chinese ? StatusMark : "Rename ")
+                    && namingMenuOptions.All(option => option.EndsWith(chinese ? StatusMark : ".", StringComparison.Ordinal)),
+                    "Cancellation changed the item or skipped the localized naming menu. Choice " + choice + " / " + namingMenuIntro);
+                if (choice == -1)
+                    Check(namingColorIntro == null && namingManualPrompt == null, "Cancelling item naming opened another popup.");
+                if (choice == 0)
+                    Check(namingManualPrompt.Contains(chinese ? "输入一个新名字" : "Enter a new name")
+                        && namingColorPreview == custom && namingColorIntro.Contains(custom), "The original custom name did not reach the color picker.");
+                if (choice == 1)
+                    Check(namingManualPrompt == null && namingColorPreview.Contains(chinese ? "东塔之" : "East Tower")
+                        && namingColorIntro.Contains(chinese ? "东塔之" : "East Tower")
+                        && namingColorPreview.EndsWith(chinese ? StatusMark : "East Tower", StringComparison.Ordinal),
+                        "The generated name did not reach the original color preview: " + namingColorPreview);
+            }
+            System.Console.WriteLine($"Item naming: 17 menu, color, bestowal and journal templates, {locations} location and {histories} history names with original RNG, and three stock menu cases.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            (Stat.Rand, Stat.Rnd, Stat.Rnd2, Stat.Rnd4, Stat.Rnd5, Genkit.Calc.R) = oldStat;
+            HistoricStringExpander.nullHistory = oldHistory;
+            Gender.Genders = oldGender;
+            XRLCore.Core = oldCore;
+            expectStockLegacyNamingWarning = false;
+            legacyNamingZone = null;
+        }
     }
 
     private sealed class VillageQuestContextFixture : VillageDynamicQuestContext
