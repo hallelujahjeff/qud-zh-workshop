@@ -323,6 +323,8 @@ internal static partial class QuestPreviewProbe
         {
             VerifyDamageBranches(chinese, actor, hazard);
             VerifyLiquidDamageProducers(chinese, stock, workshop, actor, hazard);
+            VerifyColdDamageProducers(chinese, core, actor, hazard,
+                Fixture(chinese ? "{{Y|冰冻匕首}}〔本轮〕" : "{{Y|freezing dagger}}", 5));
             VerifyThrowNotices(chinese, actor, hazard, Fixture(chinese ? "{{W|飞刀}}〔本轮〕" : "{{W|knife}}", 4));
             VerifyTrapBranches(chinese, core, actor, hazard, trapPatch);
             VerifyIllnessAndRestraint(chinese, actor, hazard, latchPatch);
@@ -659,10 +661,10 @@ internal static partial class QuestPreviewProbe
         const string attack = "from %t attack.";
         const string stab = "from %t impalement.";
         void Hit(string raw, int amount, GameObject victim, GameObject source, string damageType,
-            bool fragment, bool silent, string zh, string english, bool ignoreVisibility = true)
+            bool fragment, bool silent, string zh, string english, bool ignoreVisibility = true, string attributes = "Bludgeoning")
         {
             var damage = new Damage(amount);
-            damage.AddAttributes("Bludgeoning IgnoreResist");
+            damage.AddAttributes(attributes + " IgnoreResist");
             string reason = "Original death reason fixture.";
             var request = Event.New("TakeDamage").SetParameter("Damage", damage).SetParameter("Message", raw)
                 .SetParameter("DeathReason", reason).SetParameter("ThirdPersonDeathReason", "The fixture died.")
@@ -715,6 +717,18 @@ internal static partial class QuestPreviewProbe
             Hit(raw, 3, player, hazard, "damage", true, false, "，源于" + label + "！", raw);
             Hit(raw, 0, player, hazard, "damage", false, true, null, null);
         }
+        foreach (var (raw, label) in new[] {
+            ("freezing weapon", "冰冻武器"), ("freezing effect", "冰冻效果"), ("freeze", "冰冻吐息"),
+        })
+        {
+            string stock = "from %t " + raw + "!";
+            Hit(stock, 1, player, null, "damage", false, false, "你因" + label + "受到1点{{icy|寒冷伤害}}！",
+                "You take 1 damage from the " + raw + "!", attributes: "Cold");
+            Hit(stock, 0, player, hazard, "damage", false, false, "你没有因尖刺的" + label + "受到伤害！",
+                "You take no damage from the spike trap's " + raw + "!", attributes: "Cold");
+            Hit(stock, 1, player, player, "damage", true, false, "源于自己的" + label + "！",
+                "from your " + raw + "!", attributes: "Cold");
+        }
         hazard.Render.Visible = false;
         Hit(attack, 1, hazard, null, "damage", false, false, null, null, ignoreVisibility: false);
         hazard.Render.Visible = true;
@@ -752,11 +766,14 @@ internal static partial class QuestPreviewProbe
 
     private static GameObject liquidDamageTarget;
     private static Event liquidDamageRequest;
+    private static List<string> coldDamageCalls;
+    private static bool coldDamagePowered;
     private static bool RouteLiquidDamage(GameObject __instance, Event E, ref bool __result)
     {
         if (__instance != liquidDamageTarget || E.ID != "TakeDamage")
             return true;
         liquidDamageRequest = E;
+        coldDamageCalls?.Add("damage");
         __result = __instance.Physics.ProcessTakeDamage(E);
         return false;
     }
@@ -866,6 +883,152 @@ internal static partial class QuestPreviewProbe
             stepOutput.Clear();
         }
         Console.WriteLine("Liquid damage: original acid contact and three drink producers, raw messages, damage, and colored log output.");
+    }
+
+    private static bool FixtureColdPower(bool UseCharge, ref bool __result)
+    {
+        Check(UseCharge, "The stock cold modification did not request power.");
+        __result = coldDamagePowered;
+        return false;
+    }
+
+    private static bool FixtureColdExamineSetting(string Name, ref bool __result)
+    {
+        if (Name != "ContextualExamineFailures")
+            return true;
+        __result = true;
+        return false;
+    }
+
+    private static bool CaptureColdTemperature(int Amount, ref bool __result)
+    {
+        Check(Amount < 0, "The original cold producer did not cool its target.");
+        coldDamageCalls.Add("temperature");
+        __result = false;
+        return false;
+    }
+
+    private static void VerifyColdDamageProducers(bool chinese, XRLCore core, GameObject player, GameObject source, GameObject item)
+    {
+        var harmony = new Harmony("hallelujahjeff.qud.zh.cold-damage.fixture");
+        void Hook(MethodBase method, string prefix) => harmony.Patch(method,
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), prefix)));
+        var cold = typeof(HallelujahJeff.QudZhWorkshopProbe.ColdDamageNoticePatch);
+        var remember = AccessTools.DeclaredMethod(cold, "Remember");
+        var originalRandom = Stat.Rnd;
+        var oldZoneManager = core.Game.ZoneManager;
+        var health = player.GetStat("Hitpoints");
+        int oldHP = health._Value, oldPenalty = health.Penalty;
+        var cell = player.CurrentCell;
+        var oldFlags = player.Flags;
+        var combat = player.AddPart(new Combat { ParentObject = player }, DoRegistration: false);
+        var sourceBody = source.AddPart(new Body { ParentObject = source, _Body = new BodyPart { Type = "Body",
+            Parts = new List<BodyPart> { new BodyPart { Type = "Head" }, new BodyPart { Type = "Hand" } } } }, DoRegistration: false);
+        void Start()
+        {
+            health._Value = 1000;
+            health.Penalty = 0;
+            coldDamageCalls.Clear();
+            stepOutput.Clear();
+            lastPopup = null;
+            liquidDamageRequest = null;
+            int seed = Enumerable.Range(0, 100).First(n => new Random(n).Next(1, 101) <= 25);
+            Stat.Rnd = new Random(seed);
+        }
+        void CheckResult(string raw, string text, GameObject attacker, bool examine)
+        {
+            Check(liquidDamageRequest?.GetStringParameter("Message") == raw
+                && liquidDamageRequest.GetGameObjectParameter("Attacker") == attacker
+                && liquidDamageRequest.HasFlag("UsePopups") == examine && liquidDamageRequest.HasFlag("SilentIfNoDamage") == examine,
+                "Cold damage changed the raw event or its flags: " + (liquidDamageRequest?.GetStringParameter("Message") ?? "missing"));
+            var damage = liquidDamageRequest.GetParameter<Damage>("Damage");
+            Check(damage.IsColdDamage() && damage.Amount > 0 && player.hitpoints == 1000 - damage.Amount
+                && player.Physics.LastDamagedByType == "Cold", "Cold damage changed its request or hitpoint result.");
+            string english = raw.Replace("%t", Grammar.MakePossessive(source.t()));
+            string expected = chinese ? text.Replace("{amount}", damage.Amount.ToString()) + StatusMark
+                : "You take " + damage.Amount + " " + (examine ? "cold damage" : "damage") + " " + english;
+            string display = examine ? lastPopup : stepOutput.Single().Message;
+            Check(ColorUtility.StripFormatting(display) == ColorUtility.StripFormatting(expected) && (examine ? lastPopup != null : lastPopup == null),
+                "Cold damage changed its source, text or original display channel: " + display + " / " + expected);
+            if (chinese)
+                Check(display.Contains("{{icy|寒冷伤害}}") && display.Contains(examine ? "{{Y|冰冻匕首}}" : "{{R|尖刺}}")
+                    && !display.Contains("〔本轮〕"), "The cold notice dropped colors or retained a nested mark: " + display);
+            Check(coldDamageCalls.SequenceEqual(examine ? new[] { "damage", "temperature" } : new[] { "temperature", "damage" }),
+                "Cold damage reordered cooling and damage.");
+        }
+        try
+        {
+            coldDamageCalls = new List<string>();
+            liquidDamageTarget = player;
+            core.Game.ZoneManager = new ZoneManager();
+            cell.Objects.Add(player);
+            Hook(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.FireEvent), new[] { typeof(Event) }), nameof(RouteLiquidDamage));
+            Hook(AccessTools.DeclaredMethod(typeof(Damage), nameof(Damage.PlaySound)), nameof(SkipConsumedUi));
+            Hook(AccessTools.DeclaredMethod(typeof(IActivePart), nameof(IActivePart.IsReady)), nameof(FixtureColdPower));
+            Hook(AccessTools.DeclaredMethod(typeof(GlobalConfig), nameof(GlobalConfig.GetBoolSetting)), nameof(FixtureColdExamineSetting));
+            Hook(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.TemperatureChange)), nameof(CaptureColdTemperature));
+            Hook(AccessTools.DeclaredMethod(typeof(Cell), nameof(Cell.IsVisible), Type.EmptyTypes), nameof(FixtureNoCellVisibility));
+            Hook(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.ParticleText), new[] { typeof(string), typeof(float), typeof(int) }),
+                nameof(SkipConsumedUi));
+            Hook(AccessTools.DeclaredMethod(typeof(BreatherBase), nameof(BreatherBase.DrawBreathInCell)), nameof(SkipConsumedUi));
+            var buffer = ScreenBuffer.create(80, 25);
+            foreach (IPart part in new IPart[] { new ModFreezing { ParentObject = item, Tier = 3 },
+                new ModRelicFreezing { ParentObject = item, Tier = 3 } })
+            {
+                var examine = AccessTools.DeclaredMethod(part.GetType(), "ExamineFailure");
+                Check(PatchProcessor.GetCurrentInstructions(examine).Count(op => op.Calls(remember)) == 1,
+                    "The actual examination call site lost the item identity.");
+                var hit = Event.New("WeaponHit", "Attacker", source, "Defender", player);
+                coldDamagePowered = false;
+                Start();
+                part.FireEvent(hit);
+                Check(coldDamageCalls.Count == 0 && stepOutput.Count == 0, "An unpowered weapon produced cold damage.");
+                coldDamagePowered = true;
+                Start();
+                part.FireEvent(hit);
+                CheckResult("from %t freezing weapon!", "你因尖刺的冰冻武器受到{amount}点寒冷伤害！", source, examine: false);
+                Start();
+                string raw = "from " + item.t() + "!";
+                Check(!part.HandleEvent(new ExamineFailureEvent { Actor = player, Item = item, Pass = 1 }),
+                    "The original failed examination did not handle the event.");
+                CheckResult(raw, "你检视冰冻匕首时遭到冰冻，受到{amount}点寒冷伤害！", player, examine: true);
+            }
+            Start();
+            string matchingText = "from " + item.t() + "!";
+            Check(player.TakeDamage(1, matchingText, Attributes: "Cold", Attacker: player)
+                && ColorUtility.StripFormatting(stepOutput.Single().Message) == ColorUtility.StripFormatting("You take 1 damage " + matchingText),
+                "An unrelated damage event with identical text inherited the examined item.");
+            var ice = new IceBreather { ParentObject = source };
+            var breath = new FreezeBreath { ParentObject = source };
+            var ray = new FreezingRay { ParentObject = source };
+            foreach (var (action, raw, kind) in new (Action, string, string)[] {
+                (() => ice.BreatheInCell(cell, buffer), "from %t freezing effect!", "冰冻效果"),
+                (() => breath.Freeze(cell, buffer), "from %t freeze!", "冰冻吐息"),
+                (() => ray.Freeze(cell, ref buffer), "from %t freezing effect!", "冰冻效果"),
+            })
+            {
+                Start();
+                action();
+                CheckResult(raw, "你因尖刺的" + kind + "受到{amount}点寒冷伤害！", source, examine: false);
+            }
+        }
+        finally
+        {
+            harmony.UnpatchAll(harmony.Id);
+            core.Game.ZoneManager = oldZoneManager;
+            Stat.Rnd = originalRandom;
+            health._Value = oldHP;
+            health.Penalty = oldPenalty;
+            cell.Objects.Remove(player);
+            player.RemovePart(combat);
+            player.Flags = oldFlags;
+            source.RemovePart(sourceBody);
+            liquidDamageTarget = null;
+            liquidDamageRequest = null;
+            coldDamageCalls = null;
+            stepOutput.Clear();
+        }
+        Console.WriteLine("Cold damage: seven stock producers, item identity, original order, amount, visibility channel and power guard.");
     }
 
     private static void VerifyTrapBranches(bool chinese, XRLCore core, GameObject actor, GameObject hazard, Type patch)

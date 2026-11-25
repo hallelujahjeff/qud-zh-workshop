@@ -6,6 +6,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Linq;
     using System.Reflection;
     using System.Reflection.Emit;
+    using System.Runtime.CompilerServices;
     using ConsoleLib.Console;
     using HarmonyLib;
     using XRL;
@@ -379,6 +380,51 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch]
+    internal static class ColdDamageNoticePatch
+    {
+        internal const string Scope = "QudL10n.RightPanelLog.ColdDamage";
+        // Associate the original message instance with its item while the damage event holds the message.
+        private static readonly ConditionalWeakTable<string, GameObject> examinedItems = new();
+
+        internal static string Kind(string raw, out GameObject item)
+        {
+            item = null;
+            return raw switch
+            {
+                "from %t freezing weapon!" => "Weapon",
+                "from %t freezing effect!" => "Effect",
+                "from %t freeze!" => "Freeze",
+                _ => raw != null && examinedItems.TryGetValue(raw, out item) ? "Examine" : null,
+            };
+        }
+
+        private static string Remember(string raw, IPart part)
+        {
+            if (QuestText.IsChinese && part.ParentObject != null)
+                examinedItems.Add(raw, part.ParentObject);
+            return raw;
+        }
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(ModFreezing), "ExamineFailure");
+            yield return AccessTools.DeclaredMethod(typeof(ModRelicFreezing), "ExamineFailure");
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            var sites = Enumerable.Range(1, code.Count - 2).Where(i => code[i].Calls(concat) && code[i - 1].LoadsConstant("!")
+                && Enumerable.Range(Math.Max(0, i - 32), Math.Min(i, 32)).Any(j => code[j].LoadsConstant("from "))).ToArray();
+            if (sites.Length == 1 && PlaceNameGenerationPatch.Unlabelled(code[sites[0] + 1]))
+                code.InsertRange(sites[0] + 1, new[] { new CodeInstruction(OpCodes.Ldarg_0),
+                    CodeInstruction.Call(typeof(ColdDamageNoticePatch), nameof(Remember)) });
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(Physics), nameof(Physics.ProcessTakeDamage))]
     internal static class CommonDamageNoticePatch
     {
@@ -395,9 +441,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return original;
             if (fragment && MeleeNoticeText.DisplayHit(raw, source, physics.ParentObject) is string hit)
                 return hit;
+            GameObject examinedItem = null;
+            string cold = damage.IsColdDamage() ? ColdDamageNoticePatch.Kind(raw, out examinedItem) : null;
             string liquid = damageType == "damage" ? LiquidNoticeText.DamageSource(raw) : null;
             bool waveform = raw == "from %t passage!" && source != null;
-            string scope = liquid != null ? LiquidNoticeText.Damage : raw switch
+            string scope = cold != null ? ColdDamageNoticePatch.Scope : liquid != null ? LiquidNoticeText.Damage : raw switch
             {
                 "from %t attack." => "QudL10n.RightPanelLog.Damage.DefaultAttack",
                 "from %t impalement." => "HallelujahJeff.QudZh.Damage.Impalement",
@@ -414,6 +462,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 key = "Waveform." + shape;
             if (liquid != null)
                 key = liquid + "." + shape;
+            if (cold != null)
+                key = cold + "." + shape + (source != null || examinedItem != null ? ".Named" : ".Unknown");
             scope ??= "QudL10n.RightPanelLog.LegacyDamage";
             if (!Strings.TryGetString(scope, key, out string template))
                 return original;
@@ -422,7 +472,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string actor = fragment ? "" : CombatNoticeText.Actor(target);
             if (!fragment && !target.IsPlayer() && target.Holder is GameObject holder)
                 actor = CombatNoticeText.Actor(holder) + "的" + actor;
-            if (liquid != null)
+            if (liquid != null || cold != null)
                 actor = NativeParameterReplacers.StripRoundMarks(actor);
             var builder = template.StartReplace().SetArgument("target", actor, Silent: true)
                 .SetArgument("amount", damage.Amount, Silent: true);
@@ -434,6 +484,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (waveform)
                 return builder.SetArgument("owner", attacker + "的", Silent: true)
                     .SetArgument("type", damageType ?? "damage", Silent: true).ToString();
+            if (cold != null)
+            {
+                attacker = NativeParameterReplacers.StripRoundMarks(examinedItem == null ? attacker : CombatNoticeText.Name(examinedItem));
+                if (damageType is null or "damage")
+                    damageType = "{{icy|cold damage}}";
+            }
             return builder.SetArgument("source", attacker, Silent: true).SetArgument("damageType", damageType ?? "damage", Silent: true).ToString();
         }
 

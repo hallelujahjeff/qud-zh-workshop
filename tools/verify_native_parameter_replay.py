@@ -27,7 +27,7 @@ from map_secret_catalog import COMPOSED_IDS, EXISTING_FIXED, audited_labels
 from missile_catalog import TARGETING
 from place_catalog import VISIT_SCOPE
 from status_notice_catalog import (
-    DAMAGE_DEFAULT, DAMAGE_IMPALEMENT, DAMAGE_SHRAPNEL, HOOKED_BREAK, IMPALER, LATCH_DETAILS, MARK as STATUS_MARK, MEAL, SPOT,
+    DAMAGE_COLD, DAMAGE_DEFAULT, DAMAGE_IMPALEMENT, DAMAGE_SHRAPNEL, HOOKED_BREAK, IMPALER, LATCH_DETAILS, MARK as STATUS_MARK, MEAL, SPOT,
     CRACKED_NOTICE, CRIPPLE_NOTICE, EFFECT_PANEL_SCOPE, ENGULFMENT, MELEE_GUARD, MELEE_HIT, MELEE_INTERRUPT, MELEE_OUTCOME, STATUS_FEEDBACK,
     KICKBACK, REALITY_CONTEST, TRAP_CAUSE, TWO_HEADED,
     STUCK_DETAILS, STUCK_FALLBACK, STUCK_MOVE, STUCK_NAMED, STUCK_PARTICLE, STUCK_STATE,
@@ -183,7 +183,7 @@ def run_child(game, exe, cases, statistics, catalog):
 
 def release_frame_examples(release, fields):
     keys = ({(RECIPE_FORGET, "ForgetRecipe"), (RECIPE_LESSON, "Learned"), (RECIPE_LESSON, "Shared"), (TRAP_CAUSE, "Trap")}
-            | {key for key in fields if key[0] in {DAMAGE_DEFAULT, LIQUID_DAMAGE}}) & fields.keys()
+            | {key for key in fields if key[0] in {DAMAGE_COLD, DAMAGE_DEFAULT, LIQUID_DAMAGE}}) & fields.keys()
     keys |= {(DROP, "Drop"), (PELLET, "Convert")} & fields.keys()
     subject_frames = {key for key in fields if key[0] == SLIP or (key[0] == DRINK and "=subject.itself=" in key[1])}
     keys |= subject_frames | {key for key in fields if key[0] in {KICKBACK, SUNSLAG}

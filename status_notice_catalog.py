@@ -251,6 +251,7 @@ STATUS_PARTICLES = {
 PARALYZED_POPUP = "You are {{C|paralyzed}}!"
 MELEE_OUTCOMES = (2858, *range(2860, 2868))
 DAMAGE_DEFAULT = "QudL10n.RightPanelLog.Damage.DefaultAttack"
+DAMAGE_COLD = "QudL10n.RightPanelLog.ColdDamage"
 DAMAGE_IMPALEMENT = "HallelujahJeff.QudZh.Damage.Impalement"
 DAMAGE_SHRAPNEL = "HallelujahJeff.QudZh.Damage.Shrapnel"
 TRAP_CAUSE = "QudL10n.RightPanelLog.AutowalkCause"
@@ -616,4 +617,7 @@ def add(catalog, merged, release, audit):
                 raise ValueError(f"The reviewed attack frame changed: {key}")
             write(DAMAGE_IMPALEMENT, key, text.replace("攻击", "穿刺"))
             write(DAMAGE_SHRAPNEL, key, text.replace("攻击", "破片"))
+    for (context, key), node in sorted(inputs.items()):
+        if context == DAMAGE_COLD:
+            write(context, key, CLEAN.sub("", value(node)) + MARK)
     return ET.tostring(root, encoding="utf-8", xml_declaration=True), panel_rules
