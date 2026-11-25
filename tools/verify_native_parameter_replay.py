@@ -185,7 +185,9 @@ def release_frame_examples(release, fields):
     keys = ({(RECIPE_FORGET, "ForgetRecipe"), (RECIPE_LESSON, "Learned"), (RECIPE_LESSON, "Shared"), (TRAP_CAUSE, "Trap")}
             | {key for key in fields if key[0] == DAMAGE_DEFAULT}) & fields.keys()
     keys |= {(DROP, "Drop"), (PELLET, "Convert")} & fields.keys()
-    keys |= {key for key in fields if key[0] in {KICKBACK, SUNSLAG} or (key[0] == DRINK and "=boost=" in key[1] and key not in SOURCE_ALIASES)}
+    drink_subjects = {key for key in fields if key[0] == DRINK and "=subject.itself=" in key[1]}
+    keys |= drink_subjects | {key for key in fields if key[0] in {KICKBACK, SUNSLAG}
+                             or (key[0] == DRINK and "=boost=" in key[1] and key not in SOURCE_ALIASES)}
     motion_scope = "QudL10n.RightPanelLog.ProjectilePassBy"
     keys |= {key for key in fields if key[0] == motion_scope or key[1] == "Projectile pass-by"}
     if not keys:
@@ -200,6 +202,15 @@ def release_frame_examples(release, fields):
         if key not in keys:
             continue
         args = list(case.iter("arg"))
+        if key in drink_subjects:
+            arg, = args
+            if arg.get("name") != "subject" or arg.get("kind") not in {"subject", "player_subject"}:
+                raise ValueError(f"Unexpected archived drink subject: {key}")
+            cases.append({"name": f"Archived drink subject {len(cases)}", "context": key[0], "id": key[1],
+                          "arguments": {"subject": {"type": "game-object", "name": arg.text,
+                                                    "player": arg.get("kind") == "player_subject"}},
+                          "expected": case.get("expected"), "suffix": STATUS_MARK})
+            continue
         substitutions = {}
         if key[0] == SUNSLAG:
             substitutions = {arg.get("name"): arg.text for arg in args if arg.get("kind") == "replace"}

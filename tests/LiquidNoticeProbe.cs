@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Xml.Linq;
 using ConsoleLib.Console;
 using HarmonyLib;
 using HistoryKit;
@@ -30,6 +32,8 @@ internal static partial class QuestPreviewProbe
     private static int liquidPelletsUsed;
     private static string liquidContainerPrompt;
     private static string containerPickerTitle;
+    private static bool acceptDrinkEffect;
+    private static List<string> drinkEffects;
     private static List<(int Damage, string Attributes)> dischargeDamage;
     private static List<string> dischargeText;
     private const string PreserveResult = "FixturePreservedIngredient";
@@ -299,7 +303,7 @@ internal static partial class QuestPreviewProbe
         }
     }
 
-    private static void VerifyLiquidNotices(bool chinese, XRLCore core)
+    private static void VerifyLiquidNotices(bool chinese, XRLCore core, string stock, string workshop)
     {
         const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
         var text = AccessTools.TypeByName(ns + "LiquidNoticeText");
@@ -323,6 +327,8 @@ internal static partial class QuestPreviewProbe
         Bound(AccessTools.Method(typeof(LiquidProximityFrenzies), nameof(LiquidProximityFrenzies.TriggerEffect)), lookup, 1);
         Bound(AccessTools.Method(typeof(TongueOnEat), nameof(TongueOnEat.FireEvent), new[] { typeof(Event) }), lookup, 1);
         Bound(AccessTools.Method(typeof(BrainBrineOnDrink), nameof(BrainBrineOnDrink.Drank)), Method("BrainBrineNoticePatch", "Taste"), 1);
+        Bound(AccessTools.Method(typeof(CloningBehaviors), nameof(CloningBehaviors.Drank)), lookup, 1);
+        Bound(AccessTools.Method(typeof(WaterHydration), nameof(WaterHydration.Drank)), lookup, 2);
         var purify = AccessTools.Method(typeof(DesalinationPellet), nameof(DesalinationPellet.PurifyLiquid));
         Bound(purify, fizzle, 2);
         Bound(purify, convert, 1);
@@ -375,6 +381,7 @@ internal static partial class QuestPreviewProbe
         try
         {
             VerifyLiquidDrinking(chinese, target, Volume(water, 12), Volume(water, 12));
+            VerifyDrinkMessages(chinese, stock, workshop, actor, target, container);
             VerifyLiquidPresentation(chinese, actor, Fixture(chinese ? "水罐" : "jug"), Volume(water, 12));
             VerifyContainerPrompts(chinese, actor, Fixture(chinese ? "{{Y|水罐}}〔本轮〕" : "{{Y|jug}}"),
                 Fixture(chinese ? "{{C|薄片}}〔本轮〕" : "{{C|sliver}}"));
@@ -1029,6 +1036,185 @@ internal static partial class QuestPreviewProbe
             ReplaceBuilder.Return(mural);
             ReplaceBuilder.Return(gospel);
         }
+    }
+
+    private static bool FixtureDrinkEffect(Effect E, ref bool __result)
+    {
+        drinkEffects.Add(E.GetType().Name);
+        __result = acceptDrinkEffect;
+        return false;
+    }
+
+    private static bool FixtureDrinkClone(ref bool __result)
+    {
+        __result = acceptDrinkEffect;
+        return false;
+    }
+
+    private static bool VerifyDrinkHydration(Event E, ref bool __result)
+    {
+        if (E.ID is not ("AddWater" or "AddFood"))
+            return true;
+        drinkEffects.Add(E.ID + (E.ID == "AddWater" ? ":" + E.GetIntParameter("Amount") : ""));
+        __result = true;
+        return false;
+    }
+
+    private static void VerifyDrinkMessages(bool chinese, string stock, string workshop, GameObject actor, GameObject npc, GameObject container)
+    {
+        var harmony = new Harmony("hallelujahjeff.qud.zh.drink-text.fixture");
+        void Hook(Type owner, string method, string patch, params Type[] parameterTypes)
+            => harmony.Patch(AccessTools.Method(owner, method, parameterTypes),
+                prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), patch)));
+        XElement Read(string path) => XElement.Load(Path.Combine(path, "Liquids.xml"));
+        var original = Read(stock);
+        var overlay = Read(workshop);
+        XElement Find(XElement root, string name, string part) => root.Elements()
+            .Single(node => (string)node.Attribute("Name") == name).Elements("part")
+            .Single(node => (string)node.Attribute("Name") == part);
+        string Field(XElement part, string name) => (string)part.Attribute(name)
+            ?? part.Elements().FirstOrDefault(node => node.Name.LocalName.Equals(name, StringComparison.OrdinalIgnoreCase))?.Value;
+        (BaseLiquid Liquid, LiquidVolume Volume) Setup(string name, BaseLiquidPart part, string liquidId = null)
+        {
+            string slug = liquidId ?? (string)original.Elements().Single(node => (string)node.Attribute("Name") == name).Element("slug")
+                ?? name.ToLowerInvariant();
+            var blueprint = Blank<LiquidBlueprint>();
+            blueprint.Temperature = 100;
+            var liquid = new BaseLiquid { ID = slug, Blueprint = blueprint };
+            part.Liquid = liquid;
+            liquid.Parts.Add(part);
+            return (liquid, new LiquidVolume { Primary = slug, Volume = 12, ParentObject = container,
+                ComponentLiquids = { [slug] = 1000 } });
+        }
+        var stomach = actor.AddPart(new Stomach { ParentObject = actor }, DoRegistration: false);
+        var npcStomach = npc.AddPart(new Stomach { ParentObject = npc }, DoRegistration: false);
+        using var message = TextBuilder.Get();
+        try
+        {
+            Hook(typeof(GameObject), nameof(GameObject.ApplyEffect), nameof(FixtureDrinkEffect), typeof(Effect), typeof(GameObject));
+            Hook(typeof(Cloning), nameof(Cloning.CanBeCloned), nameof(FixtureDrinkClone), typeof(GameObject), typeof(GameObject), typeof(string), typeof(bool));
+            Hook(typeof(GameObject), nameof(GameObject.FireEvent), nameof(VerifyDrinkHydration), typeof(Event));
+            drinkEffects = new List<string>();
+            acceptDrinkEffect = true;
+            foreach (var (name, type, translated) in new[] {
+                ("Acid", "MessageOnDrink", "{{G|烧得好疼！}}"), ("Asphalt", "MessageOnDrink", "{{K|烧得好疼！}}"),
+                ("Lava", "MessageOnDrink", "{{lava|烧得好疼！}}"), ("Algae", "SnackOnDrink", "盐水刺得你满口生疼，呼吸里满是湖面的气息。"),
+                ("Blood", "MessageOnDrink", "尝起来有一股金属味。"), ("Cider", "DrankWine", "喝起来辛香可口。"),
+                ("Convalessence", "MessageOnDrink", "喝起来直冒泡！"), ("Gel", "MessageOnDrink", "非常油腻。"),
+                ("GreenGoo", "MessageOnDrink", "真难喝！"), ("GreenGoo", "PoisonOnDrink", "你感到毒素在血管中奔流！"),
+                ("Honey", "SnackOnDrink", "美味！"), ("Ink", "MessageOnDrink", "墨水味很重。"),
+                ("Oil", "MessageOnDrink", "{{K|恶心！}}"), ("Ooze", "MessageOnDrink", "恶心透顶！"),
+                ("Ooze", "DiseaseOnDrink", "你觉得不适！"), ("PrimordialSoup", "HydrateOnDrink", "你感觉汤在胃里晃荡。"),
+                ("Putrescence", "VomitOnDrink", "一股令人作呕的味道！"), ("Salt", "SaltOnDrink", "呸，好咸！"),
+                ("Sap", "SnackOnDrink", "尝起来甜甜的。"), ("Slime", "ConfuseOnDrink", "滑腻得恶心！"),
+                ("Sludge", "MessageOnDrink", "太可怕了！"), ("Sludge", "PoisonOnDrink", "你觉得不适！"),
+                ("Wax", "TemperatureChangeOnDrink", "又烫又恶心。"), ("Wine", "HydrateOnDrink", "酒一下肚，你就浑身发热！"),
+            })
+            {
+                string originalText = Field(Find(original, name, type), "Message");
+                foreach (bool workshopText in chinese ? new[] { false, true } : new[] { false })
+                {
+                    string raw = workshopText ? Field(Find(overlay, name, type), "Message") : originalText;
+                    var part = (MessageOnDrink)Activator.CreateInstance(typeof(MessageOnDrink).Assembly.GetType("XRL.Liquids.Parts." + type, true));
+                    part.Message = raw;
+                    var (liquid, volume) = Setup(name, part);
+                    var target = type == nameof(DrankWine) ? npc : actor;
+                    target.RemoveIntProperty("ConfuseOnEatAmountWine");
+                    drinkEffects.Clear();
+                    message.Clear();
+                    bool exit = false;
+                    string expected = workshopText && name == "Putrescence" ? "真难喝！" : translated;
+                    Check(liquid.Drank(volume, 1, target, message, ref exit) && part.Message == raw
+                        && message.ToString() == (chinese ? expected + StatusMark : originalText)
+                        && exit == (type is nameof(PoisonOnDrink) or nameof(ConfuseOnDrink)),
+                        "Wrong drink output, condition or field for " + name + "/" + type + ": " + message);
+                }
+            }
+
+            var blood = Setup("Blood", new MessageOnDrink { Message = "It has a metallic taste." });
+            var ooze = Setup("Ooze", new MessageOnDrink { Message = "You feel sick!" });
+            var sludge = Setup("Sludge", new MessageOnDrink { Message = "You feel sick!" });
+            blood.Volume.ComponentLiquids[ooze.Liquid.ID] = 200;
+            blood.Volume.ComponentLiquids[sludge.Liquid.ID] = 200;
+            message.Clear();
+            foreach (var liquid in new[] { blood.Liquid, ooze.Liquid, sludge.Liquid })
+                Check(liquid.Drank(blood.Volume, 1, actor, message), "Mixed drink unexpectedly stopped.");
+            string first = chinese ? "尝起来有一股金属味。" + StatusMark : "It has a metallic taste.";
+            string second = chinese ? "你觉得不适！" + StatusMark : "You feel sick!";
+            Check(message.ToString() == first + " " + second, "Mixture changed message order or duplicate suppression: " + message);
+
+            var custom = Setup("Water", new MessageOnDrink { Message = "Custom taste: =amount=." });
+            message.Clear();
+            Check(custom.Liquid.Drank(custom.Volume, 2, actor, message) && message.ToString() == "Custom taste: 2.",
+                "A custom liquid lost its template or fallback.");
+
+            var clone = Setup("CloningDraught", new CloningBehaviors());
+            string cloneText = chinese ? "你心里涌起一股矛盾又不安的感觉。" + StatusMark : "You feel unsettlingly ambivalent.";
+            foreach (bool pure in new[] { false, true })
+            {
+                clone.Volume.ComponentLiquids.Clear();
+                clone.Volume.ComponentLiquids[clone.Liquid.ID] = 1000;
+                if (!pure)
+                    clone.Volume.ComponentLiquids["blood"] = 200;
+                foreach (bool accepted in new[] { false, true })
+                {
+                    acceptDrinkEffect = accepted;
+                    drinkEffects.Clear();
+                    message.Clear();
+                    Check(clone.Liquid.Drank(clone.Volume, 1, actor, message)
+                        && message.ToString() == (accepted ? cloneText : "") && drinkEffects.Count == (accepted && pure ? 1 : 0),
+                        "Cloning draught changed the original permission or pure-only effect: " + message);
+                }
+            }
+
+            var hydration = new WaterHydration();
+            var water = Setup("Water", hydration, "water");
+            water.Volume.ComponentLiquids["salt"] = 200;
+            message.Clear();
+            drinkEffects.Clear();
+            Check(water.Liquid.Drank(water.Volume, 1, actor, message) && message.Length == 0
+                && drinkEffects.SequenceEqual(new[] { "AddWater:10000" }), "Mixed water changed the hydration request or emitted the fresh-water line.");
+            water.Volume.ComponentLiquids.Remove("salt");
+            var amphibious = actor.AddPart(new XRL.World.Parts.Mutation.Amphibious { ParentObject = actor }, DoRegistration: false);
+            try
+            {
+                message.Clear();
+                string fallback = GameText.VariableReplace(hydration.AmphibiousMessage, actor) + " " + hydration.FreshMessage;
+                Check(water.Liquid.Drank(water.Volume, 1, actor, message) && message.ToString() == (chinese
+                    ? "你把水浇在自己身上！" + StatusMark + " 啊，清爽！" + StatusMark : fallback),
+                    "Amphibious drinking lost its subject, reflexive, order or fresh-water message: " + message);
+            }
+            finally
+            {
+                actor.RemovePart(amphibious);
+            }
+            string npcName = npc.Render.DisplayName;
+            var npcAmphibious = npc.AddPart(new XRL.World.Parts.Mutation.Amphibious { ParentObject = npc }, DoRegistration: false);
+            try
+            {
+                npc.Render.DisplayName = chinese ? "{{G|两栖旅者}}〔本轮〕" : "traveler";
+                npc.ResetNameCache();
+                message.Clear();
+                string fallback = GameText.VariableReplace(hydration.AmphibiousMessage, npc) + " " + hydration.FreshMessage;
+                Check(water.Liquid.Drank(water.Volume, 1, npc, message) && message.ToString() == (chinese
+                    ? "{{G|两栖旅者}}把水浇在自己身上！" + StatusMark + " 啊，清爽！" + StatusMark : fallback),
+                    "Amphibious third-person drinking lost its color, name or reflexive: " + message);
+            }
+            finally
+            {
+                npc.Render.DisplayName = npcName;
+                npc.ResetNameCache();
+                npc.RemovePart(npcAmphibious);
+            }
+        }
+        finally
+        {
+            harmony.UnpatchAll(harmony.Id);
+            drinkEffects = null;
+            npc.RemovePart(npcStomach);
+            actor.RemovePart(stomach);
+        }
+        Console.WriteLine("Drink messages: 24 original XML outputs, Workshop aliases, mixed order and deduplication, cloning and amphibious drinking.");
     }
 
     private static void VerifyLiquidContact(bool chinese, GameObject actor, LiquidVolume pool, BaseLiquid liquid)

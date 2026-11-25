@@ -20,6 +20,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     {
         internal const string Prefix = "QudL10n.RightPanelLog.";
         internal const string Drink = Prefix + "DrinkMessage";
+        internal const string Scald = "QudNativeReview MessageOnDrink Message";
 
         internal static string Lookup(string original, string scope)
             => QuestText.IsChinese && !string.IsNullOrEmpty(original) && Strings.TryGetString(scope, original, out string text)
@@ -37,6 +38,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 new[] { "SpawnMessage", "StartMessage", "StopMessage" }),
             (typeof(LiquidProximityFrenzies), nameof(LiquidProximityFrenzies.TriggerEffect), new[] { typeof(GameObject) }, new[] { "Message" }),
             (typeof(TongueOnEat), nameof(TongueOnEat.FireEvent), new[] { typeof(Event) }, new[] { "Message" }),
+            (typeof(WaterHydration), nameof(WaterHydration.Drank), new[] { typeof(BaseLiquidPart.DrankEvent).MakeByRefType() },
+                new[] { "AmphibiousMessage", "FreshMessage" }),
+            (typeof(CloningBehaviors), nameof(CloningBehaviors.Drank), new[] { typeof(BaseLiquidPart.DrankEvent).MakeByRefType() }, new[] { "DrinkMessage" }),
         };
 
         private static IEnumerable<MethodBase> TargetMethods()
@@ -55,6 +59,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 if (reads.Length != (frenzy ? 2 : 1) || !PlaceNameGenerationPatch.Unlabelled(code[reads[^1] + 1]))
                     return code;
                 string scope = frenzy ? LiquidNoticeText.Prefix + "LiquidProximityFrenzy"
+                    : original.Name == nameof(WaterHydration.Drank) ? LiquidNoticeText.Drink
                     : target.Owner == typeof(TongueOnEat) ? "QudL10n.LOC-014510" : LiquidNoticeText.Prefix + target.Owner.Name + "." + name;
                 bindings.Add((reads[^1] + 1, scope));
             }
@@ -82,17 +87,21 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(MessageOnDrink), nameof(MessageOnDrink.BuildMessage))]
+    internal static class DrinkMessagePatch
+    {
+        private static void Prefix(ref string Message)
+        {
+            string reviewed = LiquidNoticeText.Lookup(Message, LiquidNoticeText.Drink);
+            Message = reviewed != Message ? reviewed : LiquidNoticeText.Lookup(Message, LiquidNoticeText.Scald);
+        }
+    }
+
     [HarmonyPatch(typeof(SunSlagOnDrink), nameof(SunSlagOnDrink.BuildMessage))]
     internal static class SunSlagNoticePatch
     {
         private static void Prefix(ref string Message)
         {
-            string drink = LiquidNoticeText.Lookup(Message, LiquidNoticeText.Drink);
-            if (drink != Message)
-            {
-                Message = drink;
-                return;
-            }
             string gospel = LiquidNoticeText.Lookup(Message, "Native Review SunSlagOnDrink GospelText");
             if (gospel != Message)
                 Message = gospel.Replace("=gospelTerrain=", "=terrain.t|reviewZhReference=")
