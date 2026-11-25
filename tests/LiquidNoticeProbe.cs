@@ -35,6 +35,7 @@ internal static partial class QuestPreviewProbe
     private static int liquidPelletsUsed;
     private static string liquidContainerPrompt;
     private static string containerPickerTitle;
+    private static string frozenLiquidReason;
     private static bool acceptDrinkEffect;
     private static List<string> drinkEffects;
     private static List<(int Damage, string Attributes)> dischargeDamage;
@@ -398,6 +399,7 @@ internal static partial class QuestPreviewProbe
             VerifyLiquidEffectPanels(chinese, Fixture(chinese ? "布袍" : "robe"), Volume(water, 1), Volume(blood, 3), mixedStain);
             VerifyLiquidContact(chinese, actor, Volume(blood, 250, -1), blood);
             VerifyLiquidMovement(chinese, stock, workshop, actor, target, Fixture(chinese ? "浅滩" : "puddle"), liquids);
+            VerifyLiquidFreeze(chinese, stock, workshop, Fixture(chinese ? "{{G|液滴}}〔本轮〕" : "{{G|puddle}}"), liquids);
             VerifySoupNotices(chinese, core, zone, container, target, soup, blood, Volume(soup, 600, -1), lookup);
             VerifySludgeReaction(chinese, target, water, Volume(water, 600, -1));
             VerifyPelletNotices(chinese, Fixture(chinese ? "淡化丸" : "pellet"), container,
@@ -1241,6 +1243,97 @@ internal static partial class QuestPreviewProbe
         }
         Check(liquidSaveAttempts == 2 && !actor.HasEffect<Poisoned>(), "The liquid contact changed the saving throw count or status state.");
         liquidSaveActor = null;
+    }
+
+    private static bool CaptureFrozenLiquidRemoval(string Reason, ref bool __result)
+    {
+        frozenLiquidReason = Reason;
+        __result = true;
+        return false;
+    }
+
+    private static void VerifyLiquidFreeze(bool chinese, string stock, string workshop, GameObject pool, StringMap<BaseLiquid> liquids)
+    {
+        XElement Read(string path) => XElement.Load(Path.Combine(path, "Liquids.xml"));
+        var original = Read(stock);
+        var overlay = Read(workshop);
+        XElement Model(XElement root, string name) => root.Elements("liquid").Single(node => (string)node.Attribute("Name") == name);
+        var harmony = new Harmony("hallelujahjeff.qud.zh.liquid-freeze.fixture");
+        void Hook(MethodBase method, string name) => harmony.Patch(method,
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), name)));
+        pool.Physics._CurrentCell = null;
+        try
+        {
+            Hook(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Destroy)), nameof(CaptureFrozenLiquidRemoval));
+            Hook(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.IsVisible), Type.EmptyTypes), nameof(FixtureArcVisibility));
+            foreach (var (liquidName, results) in new[] {
+                ("Convalessence", new[] { ("CryoGas", 1, "sublimate", "sublimates", "升华") }),
+                ("Lava", new[] { ("SmallBoulder", 1, "solidify", "solidifies", "凝固"),
+                    ("MediumBoulder", 100, "solidify", "solidifies", "凝固"), ("Shale", 400, "solidify", "solidifies", "凝固") }),
+                ("Salt", new[] { ("Halite", 500, "solidify", "solidifies", "凝固") }),
+                ("Wax", new[] { ("Wax Nodule", 1, "congeal", "congeals", "凝结"), ("Wax Block", 500, "solidify", "solidifies", "凝固") }),
+            })
+            {
+                var model = Model(original, liquidName);
+                string slug = (string)model.Element("slug") ?? liquidName.ToLowerInvariant();
+                bool known = liquids.TryGetValue(slug, out var previous);
+                var blueprint = Blank<LiquidBlueprint>();
+                try
+                {
+                    liquids[slug] = new BaseLiquid { ID = slug, Blueprint = blueprint };
+                    foreach (bool workshopText in chinese ? new[] { false, true } : new[] { false })
+                    {
+                        blueprint.FreezeObjects = new StringMap<LiquidBlueprint.FreezeObjectBlueprint>();
+                        foreach (XElement node in model.Elements("freezeObject"))
+                        {
+                            string product = (string)node.Attribute("Name");
+                            string verb = workshopText ? (string)Model(overlay, liquidName).Elements("freezeObject")
+                                .Single(row => (string)row.Attribute("Name") == product).Element("verb") : (string)node.Attribute("Verb");
+                            blueprint.FreezeObjects[product] = new LiquidBlueprint.FreezeObjectBlueprint {
+                                Name = product, Threshold = (int)node.Attribute("Threshold"), Verb = verb,
+                            };
+                        }
+                        foreach (var (product, threshold, verb, english, localized) in results)
+                        {
+                            var volume = new LiquidVolume { ParentObject = pool, MaxVolume = -1, Volume = threshold,
+                                Primary = slug, ComponentLiquids = { [slug] = 1000 } };
+                            Check(volume.GetLiquidFreezeObject(out string action) == product && action == (workshopText ? localized : verb),
+                                "The original freeze threshold or product changed for " + product + ": " + action);
+                            foreach (bool visible in new[] { true, false })
+                            {
+                                pool.Render.Visible = visible;
+                                frozenLiquidReason = null;
+                                stepOutput.Clear();
+                                Check(!volume.HandleEvent(new FrozeEvent()) && frozenLiquidReason == "You froze."
+                                    && pool.Physics.LastDamagedByType == "Frozen" && pool.Physics.LastDamageAccidental
+                                    && stepOutput.Count == (visible ? 1 : 0), "The original freeze path changed its death result or visibility for " + product
+                                    + ": " + frozenLiquidReason + " / " + string.Join(", ", stepOutput));
+                                if (visible)
+                                {
+                                    string log = stepOutput.Single().Message;
+                                    Check(chinese ? log == "{{G|液滴}}" + localized + "了！" + StatusMark : log.Contains(english + "!") && !log.Contains(StatusMark),
+                                        "Wrong localized freeze verb, color or markup: " + log);
+                                }
+                            }
+                        }
+                    }
+                }
+                finally
+                {
+                    if (known)
+                        liquids[slug] = previous;
+                    else
+                        liquids.Remove(slug);
+                }
+            }
+        }
+        finally
+        {
+            harmony.UnpatchAll(harmony.Id);
+            frozenLiquidReason = null;
+            stepOutput.Clear();
+        }
+        Console.WriteLine("Liquid freeze: seven original products and thresholds, original Die display, colors, visibility and death metadata.");
     }
 
     private static bool CaptureLiquidSlipMove(string Direction, bool Forced, ref bool __result)

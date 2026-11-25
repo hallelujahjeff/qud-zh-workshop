@@ -35,7 +35,7 @@ from status_notice_catalog import (
 )
 from cookbook_catalog import CLUES as TITLE_CLUES, FOCAL, INCANTATION_MODIFIER, READING as MARKOV_READING, SCOPE as TITLE_SCOPE, SPEECH
 from journal_note_catalog import CHAVVAH, REVEAL as OBSERVATION_REVEAL, SHARE as MAP_SHARE
-from liquid_notice_catalog import DRINK, DROP, FRENZY, GLITCH, PELLET, SLIP, SOUP, SOURCE_ALIASES, SUNSLAG, SUNSLAG_JOURNAL, TONGUE
+from liquid_notice_catalog import DRINK, DROP, FRENZY, GLITCH, LIQUID_DAMAGE, PELLET, SLIP, SOUP, SOURCE_ALIASES, SUNSLAG, SUNSLAG_JOURNAL, TONGUE
 from reward_and_speech_catalog import PSYCHE, RECEIVE_ITEM, REWARD, WRAPPER
 from village_coda_catalog import ENDING, DISCOVERY, STRUCTURES as CODA_STRUCTURES
 from end_game_catalog import CONFIRM, CULT, SAVE_RESULT
@@ -183,7 +183,7 @@ def run_child(game, exe, cases, statistics, catalog):
 
 def release_frame_examples(release, fields):
     keys = ({(RECIPE_FORGET, "ForgetRecipe"), (RECIPE_LESSON, "Learned"), (RECIPE_LESSON, "Shared"), (TRAP_CAUSE, "Trap")}
-            | {key for key in fields if key[0] == DAMAGE_DEFAULT}) & fields.keys()
+            | {key for key in fields if key[0] in {DAMAGE_DEFAULT, LIQUID_DAMAGE}}) & fields.keys()
     keys |= {(DROP, "Drop"), (PELLET, "Convert")} & fields.keys()
     subject_frames = {key for key in fields if key[0] == SLIP or (key[0] == DRINK and "=subject.itself=" in key[1])}
     keys |= subject_frames | {key for key in fields if key[0] in {KICKBACK, SUNSLAG}

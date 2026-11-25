@@ -395,8 +395,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return original;
             if (fragment && MeleeNoticeText.DisplayHit(raw, source, physics.ParentObject) is string hit)
                 return hit;
+            string liquid = damageType == "damage" ? LiquidNoticeText.DamageSource(raw) : null;
             bool waveform = raw == "from %t passage!" && source != null;
-            string scope = raw switch
+            string scope = liquid != null ? LiquidNoticeText.Damage : raw switch
             {
                 "from %t attack." => "QudL10n.RightPanelLog.Damage.DefaultAttack",
                 "from %t impalement." => "HallelujahJeff.QudZh.Damage.Impalement",
@@ -411,6 +412,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string key = rockDetail == null ? shape + (source == null ? ".Unknown" : ".Named") : "FallingRocks." + shape;
             if (waveform)
                 key = "Waveform." + shape;
+            if (liquid != null)
+                key = liquid + "." + shape;
             scope ??= "QudL10n.RightPanelLog.LegacyDamage";
             if (!Strings.TryGetString(scope, key, out string template))
                 return original;
@@ -419,8 +422,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string actor = fragment ? "" : CombatNoticeText.Actor(target);
             if (!fragment && !target.IsPlayer() && target.Holder is GameObject holder)
                 actor = CombatNoticeText.Actor(holder) + "的" + actor;
+            if (liquid != null)
+                actor = NativeParameterReplacers.StripRoundMarks(actor);
             var builder = template.StartReplace().SetArgument("target", actor, Silent: true)
                 .SetArgument("amount", damage.Amount, Silent: true);
+            if (liquid != null)
+                return builder.ToString();
             if (rockDetail != null)
                 return builder.SetArgument("type", damageType ?? "damage", Silent: true).SetArgument("detail", rockDetail).ToString();
             string attacker = source == null ? "" : source == target ? "自己" : CombatNoticeText.Actor(source);

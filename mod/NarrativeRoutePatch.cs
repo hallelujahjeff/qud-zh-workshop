@@ -1045,7 +1045,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string actor = actorEnd < 0 ? "你" : NarrativeDisplayPatch.Reference(message.ToString(frame.Length, actorEnd - frame.Length));
             if (site is "LOC-001774" or "LOC-001779" or "LOC-001785")
                 actor = NativeParameterReplacers.StripRoundMarks(NarrativeDisplayPatch.OwnedReference(actor));
-            if ((site is "LOC-000814" or "LOC-002625" or "LOC-002993" or "LOC-003002" or "LOC-003500" or "LOC-005997"
+            if ((site is "LOC-000814" or "LOC-000916" or "LOC-002625" or "LOC-002993" or "LOC-003002" or "LOC-003500" or "LOC-005997"
                 or "LOC-006017" or "LOC-006148") && actorEnd >= 0)
                 actor = CombatNoticeText.Reference(message.ToString(frame.Length, actorEnd - frame.Length));
             if (site == "LOC-003310" && actorEnd >= 0)

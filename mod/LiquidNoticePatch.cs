@@ -23,6 +23,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal const string Drink = Prefix + "DrinkMessage";
         internal const string Scald = "QudNativeReview MessageOnDrink Message";
         internal const string Slip = Prefix + "Narrative.slipperyMessage";
+        internal const string Damage = Prefix + "LiquidDamage";
+
+        internal static string DamageSource(string source) => source switch
+        {
+            "from {{G|acid}}!" or "因 {{G|酸液}}！" or "因{{G|酸液腐蚀}}！" => "ContactAcid",
+            "from {{G|drinking acid}}!" or "因 {{G|喝下酸液}}！" or "因{{G|喝下酸液}}！" => "DrinkAcid",
+            "from {{K|drinking asphalt}}!" or "因 {{K|喝下沥青}}！" or "因{{K|喝下沥青}}！" => "DrinkAsphalt",
+            "from {{lava|drinking lava}}!" or "因 {{lava|喝下岩浆}}！" or "因{{lava|喝下岩浆}}！" => "DrinkLava",
+            _ => null,
+        };
 
         internal static string Lookup(string original, string scope)
             => QuestText.IsChinese && !string.IsNullOrEmpty(original) && Strings.TryGetString(scope, original, out string text)

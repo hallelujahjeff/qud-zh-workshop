@@ -12,6 +12,8 @@ using XRL.Blueprints;
 using XRL.Collections;
 using XRL.Core;
 using XRL.Language;
+using XRL.Liquids;
+using XRL.Liquids.Parts;
 using XRL.UI;
 using XRL.World;
 using XRL.World.Anatomy;
@@ -20,6 +22,7 @@ using XRL.World.Effects;
 using XRL.World.Parts;
 using XRL.World.Parts.Mutation;
 using XRL.World.Text;
+using Stat = XRL.Rules.Stat;
 
 internal static partial class QuestPreviewProbe
 {
@@ -64,7 +67,7 @@ internal static partial class QuestPreviewProbe
             {
                 VerifyHostileSpotNotices(chinese, actor, other, core);
                 VerifyTwoHeadedReasons(chinese, actor, other);
-                VerifyCombatNotices(chinese, core);
+                VerifyCombatNotices(chinese, core, stock, workshop);
                 VerifyMeleeNotices(chinese, core);
                 VerifyMeleeGuards(chinese, core);
                 VerifyStatusFeedback(chinese, core);
@@ -269,7 +272,7 @@ internal static partial class QuestPreviewProbe
         System.Console.WriteLine("Food and setup: 89 blueprint flavors, three stock meals, two food failures, five category cases, menu language/build labels, and both quest route terms.");
     }
 
-    private static void VerifyCombatNotices(bool chinese, XRLCore core)
+    private static void VerifyCombatNotices(bool chinese, XRLCore core, string stock, string workshop)
     {
         const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
         var damagePatch = AccessTools.TypeByName(ns + "CommonDamageNoticePatch");
@@ -319,6 +322,7 @@ internal static partial class QuestPreviewProbe
         try
         {
             VerifyDamageBranches(chinese, actor, hazard);
+            VerifyLiquidDamageProducers(chinese, stock, workshop, actor, hazard);
             VerifyThrowNotices(chinese, actor, hazard, Fixture(chinese ? "{{W|飞刀}}〔本轮〕" : "{{W|knife}}", 4));
             VerifyTrapBranches(chinese, core, actor, hazard, trapPatch);
             VerifyIllnessAndRestraint(chinese, actor, hazard, latchPatch);
@@ -701,6 +705,16 @@ internal static partial class QuestPreviewProbe
             "你没有因尖刺的穿行冲撞受到伤害！", "You take no damage from the spike trap's passage!");
         Hit(passage, 3, hazard, player, "damage", true, false, "，源于你的穿行冲撞！", "from your passage!");
         Hit(passage, 0, player, hazard, "damage", false, true, null, null);
+        foreach (var (raw, label) in new[] {
+            ("from {{G|acid}}!", "接触{{G|酸液}}"), ("from {{G|drinking acid}}!", "饮下{{G|酸液}}"),
+            ("from {{K|drinking asphalt}}!", "饮下{{K|沥青}}"), ("from {{lava|drinking lava}}!", "饮下{{lava|熔岩}}"),
+        })
+        {
+            Hit(raw, 12, player, hazard, "damage", false, false, "你因" + label + "受到12点伤害！", "You take 12 damage " + raw);
+            Hit(raw, 0, hazard, player, "damage", false, false, "尖刺没有因" + label + "受到伤害！", "The spike trap takes no damage " + raw);
+            Hit(raw, 3, player, hazard, "damage", true, false, "，源于" + label + "！", raw);
+            Hit(raw, 0, player, hazard, "damage", false, true, null, null);
+        }
         hazard.Render.Visible = false;
         Hit(attack, 1, hazard, null, "damage", false, false, null, null, ignoreVisibility: false);
         hazard.Render.Visible = true;
@@ -734,6 +748,124 @@ internal static partial class QuestPreviewProbe
             fixture.UnpatchAll(fixture.Id);
         }
         System.Console.WriteLine("Default damage: original StringBuilder overload, raw event and both player and observer display sites verified.");
+    }
+
+    private static GameObject liquidDamageTarget;
+    private static Event liquidDamageRequest;
+    private static bool RouteLiquidDamage(GameObject __instance, Event E, ref bool __result)
+    {
+        if (__instance != liquidDamageTarget || E.ID != "TakeDamage")
+            return true;
+        liquidDamageRequest = E;
+        __result = __instance.Physics.ProcessTakeDamage(E);
+        return false;
+    }
+
+    private static bool FixtureLiquidDamageExposure(ref int __result)
+    {
+        __result = 24000;
+        return false;
+    }
+
+    private static void VerifyLiquidDamageProducers(bool chinese, string stock, string workshop, GameObject player, GameObject source)
+    {
+        var original = XElement.Load(Path.Combine(stock, "Liquids.xml"));
+        var overlay = XElement.Load(Path.Combine(workshop, "Liquids.xml"));
+        XElement Part(XElement root, string liquid, string kind) => root.Elements("liquid")
+            .Single(node => (string)node.Attribute("Name") == liquid).Elements("part")
+            .Single(node => (string)node.Attribute("Name") == kind);
+        var harmony = new Harmony("hallelujahjeff.qud.zh.liquid-damage.fixture");
+        void Hook(MethodBase originalMethod, string name) => harmony.Patch(originalMethod,
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), name)));
+        var previousRandom = Stat.Rnd;
+        var health = player.GetStat("Hitpoints");
+        int previousHealth = health._Value, previousPenalty = health.Penalty;
+        void Reset()
+        {
+            health._Value = 2000;
+            health.Penalty = 0;
+            liquidDamageRequest = null;
+            stepOutput.Clear();
+            Stat.Rnd = new Random(813);
+        }
+        void CheckResult(string raw, string label, bool contact)
+        {
+            Check(liquidDamageRequest?.GetStringParameter("Message") == raw
+                && liquidDamageRequest.GetGameObjectParameter("Attacker") == source
+                && liquidDamageRequest.HasFlag("SilentIfNoDamage") == contact,
+                "The original liquid producer changed its source, message, or silent-on-zero flag.");
+            var damage = liquidDamageRequest.GetParameter<Damage>("Damage");
+            Check(damage.Amount > 0 && player.hitpoints == 2000 - damage.Amount && stepOutput.Count == 1,
+                "Liquid damage missed the real damage application or log: " + damage.Amount + " / " + player.hitpoints);
+            string expected = chinese ? "你因" + label + "受到" + damage.Amount + "点伤害！" + StatusMark
+                : "You take " + damage.Amount + " damage " + raw;
+            string actual = stepOutput.Single().Message;
+            Check(ColorUtility.StripFormatting(actual) == ColorUtility.StripFormatting(expected)
+                && actual.Contains(label[label.IndexOf("{{", StringComparison.Ordinal)..], StringComparison.Ordinal) == chinese,
+                "Wrong liquid damage text, amount or source color: " + actual + " / " + expected);
+        }
+        try
+        {
+            liquidDamageTarget = player;
+            Hook(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.FireEvent), new[] { typeof(Event) }), nameof(RouteLiquidDamage));
+            Hook(AccessTools.DeclaredMethod(typeof(Damage), nameof(Damage.PlaySound)), nameof(SkipConsumedUi));
+            Hook(AccessTools.DeclaredMethod(typeof(LiquidVolume), nameof(LiquidVolume.GetLiquidExposureMillidrams)), nameof(FixtureLiquidDamageExposure));
+            foreach (var (name, color, label) in new[] {
+                ("Acid", "G", "酸液"), ("Asphalt", "K", "沥青"), ("Lava", "lava", "熔岩"),
+            })
+            {
+                string id = name.ToLowerInvariant();
+                var config = Part(original, name, "DamageOnDrink");
+                string raw = (string)config.Element("message");
+                var liquid = new BaseLiquid { ID = id, Blueprint = Blank<LiquidBlueprint>() };
+                var volume = new LiquidVolume { ParentObject = source, Primary = id, Volume = 12, ComponentLiquids = { [id] = 1000 } };
+                var part = new DamageOnDrink { Liquid = liquid, Attributes = (string)config.Element("attributes"),
+                    DamageRoll = (string)config.Element("damageRoll") };
+                liquid.Parts.Add(part);
+                foreach (bool workshopText in chinese ? new[] { false, true } : new[] { false })
+                {
+                    part.Message = workshopText ? (string)Part(overlay, name, "DamageOnDrink").Attribute("Message") : raw;
+                    foreach (bool pure in new[] { true, false })
+                    {
+                        volume.ComponentLiquids[id] = pure ? 1000 : 300;
+                        if (pure)
+                            volume.ComponentLiquids.Remove("water");
+                        else
+                            volume.ComponentLiquids["water"] = 700;
+                        Reset();
+                        bool exit = false;
+                        using var message = TextBuilder.Get();
+                        Check(liquid.Drank(volume, 1, player, message, ref exit) && exit && message.Length == 0,
+                            "Liquid damage changed the original exit request or appended a taste notice.");
+                        CheckResult(part.Message, "饮下{{" + color + "|" + label + "}}", contact: false);
+                    }
+                }
+                if (name == "Acid")
+                {
+                    var contact = new AcidEating { Liquid = liquid, DamageMessage = (string)Part(original, name, "AcidEating").Element("damageMessage") };
+                    var exposure = new BaseLiquidPart.SmearOnEvent { Target = player, Volume = volume, FromCell = true };
+                    Reset();
+                    Check(contact.SmearOn(ref exposure), "The original acid contact did not continue.");
+                    CheckResult(contact.DamageMessage, "接触{{G|酸液}}", contact: true);
+                    if (chinese)
+                        contact.DamageMessage = (string)Part(overlay, name, "AcidEating").Attribute("DamageMessage");
+                    Reset();
+                    Check(contact.SmearOnTick(ref exposure), "The original acid contact tick did not continue.");
+                    CheckResult(contact.DamageMessage, "接触{{G|酸液}}", contact: true);
+                }
+            }
+        }
+        finally
+        {
+            harmony.UnpatchAll(harmony.Id);
+            Stat.Rnd = previousRandom;
+            health._Value = previousHealth;
+            health.Penalty = previousPenalty;
+            liquidDamageRequest = null;
+            liquidDamageTarget = null;
+            stepOutput.Clear();
+        }
+        Console.WriteLine("Liquid damage: original acid contact and three drink producers, raw messages, damage, and colored log output.");
     }
 
     private static void VerifyTrapBranches(bool chinese, XRLCore core, GameObject actor, GameObject hazard, Type patch)

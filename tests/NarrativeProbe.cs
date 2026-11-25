@@ -890,7 +890,7 @@ internal static partial class QuestPreviewProbe
                                        ("congeal", "congeals", "凝结") })
         {
             var frozen = Render(Args(witness, sample.Item1, null, null, true, "LOC-000916"));
-            string text = chinese ? "{{G|旅人}}" + sample.Item3 + "了！" : "The {{G|旅人}} " + sample.Item2 + ".";
+            string text = chinese ? "{{G|旅人}}" + sample.Item3 + "了！" + StatusMark : "The {{G|旅人}} " + sample.Item2 + ".";
             Check(frozen.Text == text, "Wrong downstream liquid death verb: " + frozen.Text);
             Record("LOC-013230", "XRL.World.Parts.LiquidVolume::HandleEvent", "existing downstream", frozen.Text);
         }
