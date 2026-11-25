@@ -38,3 +38,13 @@
 06008BC8,XRL.World.Effects.Poisoned.HandleEvent(GetCompanionStatusEvent),0.74.0,共用显示出口,保留原优先级 30 以及和心脏骤停的原顺序
 06008DC3,XRL.World.Effects.Stasis.HandleEvent(GetCompanionStatusEvent),0.74.0,共用显示出口,保留原优先级 200 并在共用列表显示处于停滞中
 06008DEF,XRL.World.Effects.Stuck.HandleEvent(GetCompanionStatusEvent),0.74.0,共用显示出口,保留原优先级 60 并在共用列表显示受困
+06009F8A,XRL.World.Parts.CyberneticsPrecisionForceLathe.ActivatePrecisionForceLathe,0.86.0,Harmony 直接挂钩,原版七种设备状态的故障弹窗和颜色通过双语离线回放
+06009FEC,XRL.World.Parts.CyberneticsStasisEntangler.ActivateStasisEntangler,0.86.0,Harmony 直接挂钩,原版七种设备状态的故障弹窗和颜色通过双语离线回放
+0600A027,XRL.World.Parts.CyberneticsTerminal2.AttemptInterface,0.86.0,Harmony 直接挂钩,原版七种设备状态通过，另核对非玩家静默
+0600A6DF,XRL.World.Parts.AutomatedExternalDefibrillator.AttemptDefibrillate,0.86.0,Harmony 直接挂钩,设备故障消息的原版 IL 已核对，原版蓝图没有常规入口
+0600B9D5,XRL.World.Parts.PowerSwitch.HandleEvent(GetDisplayNameEvent),0.86.0,Harmony 直接挂钩,关机形容词通过真实原版事件，排序字段保持原样
+0600B9D6,XRL.World.Parts.PowerSwitch.HandleEvent(GetShortDescriptionEvent),0.86.0,Harmony 直接挂钩,关机短描述和英文回退通过真实原版事件
+0600B9E2,XRL.World.Parts.PowerSwitch.AccessCheck,0.86.0,Harmony 直接挂钩,实跑持钥匙、读心术、拒绝与静默访问
+0600B9EB,XRL.World.Parts.PowerSwitch.TryPowerSwitchOn,0.86.0,Harmony 直接挂钩,核对本机启动的成功、失败，以及旁观者输出
+0600B9EC,XRL.World.Parts.PowerSwitch.TryPowerSwitchOff,0.86.0,Harmony 直接挂钩,核对本机关机的成功、失败，以及旁观者输出
+0600B9F1,XRL.World.Parts.RemotePowerSwitch.HandleEvent(InventoryActionEvent),0.86.0,Harmony 直接挂钩,核对遥控启动、关机、结果顺序及原事件调用

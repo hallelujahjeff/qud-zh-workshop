@@ -272,7 +272,8 @@ internal static partial class QuestPreviewProbe
 
     private static bool FeedbackPopup(string Message, bool LogMessage, bool CopyScrap, bool Capitalize, bool DimBackground)
     {
-        Check(LogMessage == feedback.PopupLogs && CopyScrap && Capitalize && DimBackground, "A status failure changed its popup channel.");
+        Check(LogMessage == (switchFixture != null || feedback.PopupLogs) && CopyScrap && Capitalize && DimBackground,
+            "A status or switch message changed its popup channel.");
         feedback.Popups.Add(Message);
         return false;
     }
@@ -301,6 +302,239 @@ internal static partial class QuestPreviewProbe
         feedback.Saves++;
         __result = feedback.Save;
         return false;
+    }
+
+    private static IActivePart poweredFixture;
+    private static ActivePartStatus poweredStatus;
+    private static PowerSwitch switchFixture;
+    private static RemotePowerSwitch remoteFixture;
+    private static bool switchSucceeds;
+    private static string switchEvent;
+
+    private static bool PoweredFixtureStatus(IActivePart __instance, ref ActivePartStatus __result)
+    {
+        if (__instance != poweredFixture)
+            return true;
+        __result = poweredStatus;
+        return false;
+    }
+
+    private static bool PoweredFixturePopup(string Message)
+    {
+        feedback.Popups.Add(Message);
+        return false;
+    }
+
+    private static bool PoweredFixtureEvent(GameObject __instance, Event E, ref bool __result)
+    {
+        if ((__instance != switchFixture?.ParentObject && __instance != remoteFixture?.ParentObject)
+            || E.ID is not ("PowerSwitchActivate" or "PowerSwitchDeactivate" or "RemotePowerSwitchActivate" or "RemotePowerSwitchDeactivate"))
+            return true;
+        switchEvent = E.ID;
+        __result = switchSucceeds;
+        return false;
+    }
+
+    private static bool PoweredFixtureConnected(RemotePowerSwitch __instance, ref PowerSwitch __result)
+    {
+        if (__instance != remoteFixture)
+            return true;
+        __result = switchFixture;
+        return false;
+    }
+
+    private static void VerifyPoweredDevices(bool chinese, GameObject player, GameObject device, GameObject remote)
+    {
+        const string mark = "〔第2轮〕";
+        string Plain(string value) => ColorUtility.StripFormatting(value);
+        var patch = typeof(HallelujahJeff.QudZhWorkshopProbe.PoweredDeviceNoticePatch);
+        var switches = typeof(PowerSwitch);
+        var remoteType = typeof(RemotePowerSwitch);
+        var devices = new (Type Type, string Entry)[] {
+            (typeof(CyberneticsPrecisionForceLathe), nameof(CyberneticsPrecisionForceLathe.ActivatePrecisionForceLathe)),
+            (typeof(CyberneticsStasisArena), nameof(CyberneticsStasisArena.ActivateStasisArena)),
+            (typeof(CyberneticsStasisEntangler), nameof(CyberneticsStasisEntangler.ActivateStasisEntangler)),
+            (typeof(CyberneticsTerminal2), nameof(CyberneticsTerminal2.AttemptInterface)),
+            (typeof(AutomatedExternalDefibrillator), nameof(AutomatedExternalDefibrillator.AttemptDefibrillate)),
+        };
+        void Site(MethodBase method, string adapter, int count)
+            => Check(PatchProcessor.GetCurrentInstructions(method).Count(op => op.Calls(AccessTools.Method(patch, adapter))) == count,
+                "Power notice did not attach to the original " + method.DeclaringType.Name + "." + method.Name + " / " + adapter);
+        foreach (var entry in devices)
+            Site(AccessTools.DeclaredMethod(entry.Type, entry.Entry), "Failure", 1);
+        Site(AccessTools.DeclaredMethod(switches, nameof(PowerSwitch.TryPowerSwitchOn)), "SwitchMessage", 2);
+        Site(AccessTools.DeclaredMethod(switches, nameof(PowerSwitch.TryPowerSwitchOff)), "SwitchMessage", 2);
+        Site(AccessTools.DeclaredMethod(switches, nameof(PowerSwitch.AccessCheck)), "SwitchMessageForActor", 3);
+        Site(AccessTools.DeclaredMethod(switches, nameof(PowerSwitch.HandleEvent), new[] { typeof(GetShortDescriptionEvent) }), "Description", 2);
+        Site(AccessTools.DeclaredMethod(switches, nameof(PowerSwitch.HandleEvent), new[] { typeof(GetDisplayNameEvent) }), "Adjective", 1);
+        Site(AccessTools.DeclaredMethod(remoteType, nameof(RemotePowerSwitch.HandleEvent), new[] { typeof(InventoryActionEvent) }), "SwitchMessage", 4);
+
+        var fixture = new Harmony("hallelujahjeff.qud.zh.powered.fixture");
+        void Prefix(MethodBase target, string hook)
+            => fixture.Patch(target, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), hook)) { priority = Priority.First });
+        try
+        {
+            Prefix(AccessTools.DeclaredMethod(typeof(IActivePart), nameof(IActivePart.GetActivePartStatus)), nameof(PoweredFixtureStatus));
+            Prefix(AccessTools.Method(typeof(Popup), nameof(Popup.ShowFail)), nameof(PoweredFixturePopup));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.PlayWorldOrUISound)), nameof(SkipConsumedUi));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.FireEvent), new[] { typeof(Event) }), nameof(PoweredFixtureEvent));
+            Prefix(AccessTools.Method(remoteType, nameof(RemotePowerSwitch.Connected)), nameof(PoweredFixtureConnected));
+
+            device.Render.DisplayName = chinese ? "{{Y|终端}}" : "{{Y|Terminal}}";
+            poweredFixture = new CyberneticsTerminal2 { ParentObject = device };
+            var terminal = (CyberneticsTerminal2)poweredFixture;
+            var statuses = new[] {
+                (ActivePartStatus.EMP, "因电磁脉冲停机", "disabled by electromagnetic pulse", "W"),
+                (ActivePartStatus.Unpowered, "未供能", "unpowered", "K"),
+                (ActivePartStatus.ProcessInputMissing, "无燃料", "unfueled", "K"),
+                (ActivePartStatus.ProcessInputInvalid, "因燃料受污染停机", "disabled by fuel contamination", "g"),
+                (ActivePartStatus.SwitchedOff, "已关闭", "switched off", "K"),
+                (ActivePartStatus.Booting, "仍在预热", "still warming up", "b"),
+                (ActivePartStatus.Operational + 100, "无法运作", "nonfunctional", "r"),
+            };
+            void Failure(Func<bool> run, ActivePartStatus status, string zh, string en, string color)
+            {
+                poweredStatus = status;
+                feedback.Popups.Clear();
+                Check(!run() && feedback.Popups.Count == 1,
+                    "The device did not stay in its failure branch: " + poweredFixture.GetType().Name + " / " + status);
+                string actual = feedback.Popups[0];
+                Check(Plain(actual) == (chinese ? "终端" + zh + "。" + mark : "Terminal is " + en + ".")
+                    && actual.Contains("{{" + color + "|" + (chinese ? zh : en) + "}}"),
+                    "Wrong powered device failure text or color: " + actual);
+            }
+            foreach (var (status, zh, en, color) in statuses)
+            {
+                Failure(() => terminal.AttemptInterface(player), status, zh, en, color);
+                feedback.Popups.Clear();
+                Check(!terminal.AttemptInterface(remote) && feedback.Popups.Count == 0,
+                    "The terminal exposed a failure popup for another actor.");
+            }
+            player.Abilities = new ActivatedAbilities { ParentObject = player };
+            player.AddPart(player.Abilities, DoRegistration: false);
+            Guid ability = player.AddActivatedAbility("Power fixture", "PowerFixture", "Skill", IsWorldMapUsable: true, Silent: true);
+            Check(ability != Guid.Empty && player.IsActivatedAbilityUsable(ability), "The powered fixture has no usable ability.");
+            var implant = new CyberneticsBaseItem { ParentObject = device, ImplantedOn = player };
+            device.AddPart(implant, DoRegistration: false);
+            var lathe = new CyberneticsPrecisionForceLathe { ParentObject = device, ActivatedAbilityID = ability };
+            var entangler = new CyberneticsStasisEntangler { ParentObject = device, ActivatedAbilityID = ability };
+            foreach (var (part, run) in new (IActivePart, Func<bool>)[] {
+                (lathe, () => lathe.ActivatePrecisionForceLathe(player)),
+                (entangler, () => entangler.ActivateStasisEntangler(player)),
+            })
+            {
+                poweredFixture = part;
+                poweredStatus = ActivePartStatus.SwitchedOff;
+                Check(part.IsObjectActivePartSubject(player) && !part.IsReady(), "The fixture cannot use " + part.GetType().Name);
+                foreach (var (status, zh, en, color) in statuses)
+                    Failure(run, status, zh, en, color);
+            }
+            poweredFixture = null;
+            implant.ImplantedOn = null;
+
+            device.Render.DisplayName = chinese ? "{{Y|装置}}" : "{{Y|Device}}";
+            remote.Render.DisplayName = chinese ? "{{C|遥控器}}" : "{{C|Remote}}";
+            switchFixture = new PowerSwitch { ParentObject = device, KeylessActivation = true, KeylessDeactivation = true, EnergyCost = 0 };
+            remoteFixture = new RemotePowerSwitch { ParentObject = remote };
+            foreach (bool isRemote in new[] { false, true })
+            foreach (bool activate in new[] { true, false })
+            foreach (bool success in new[] { true, false })
+            {
+                feedback.Popups.Clear();
+                switchSucceeds = success;
+                switchEvent = null;
+                switchFixture.Active = !activate;
+                if (isRemote)
+                    remoteFixture.HandleEvent(new InventoryActionEvent { Actor = player, Item = remote,
+                        Command = activate ? "RemotePowerSwitchOn" : "RemotePowerSwitchOff" });
+                else if (activate)
+                    switchFixture.TryPowerSwitchOn(player);
+                else
+                    switchFixture.TryPowerSwitchOff(player);
+                string target = isRemote ? "遥控器" : "装置";
+                string enTarget = isRemote ? "Remote" : "Device";
+                string action = chinese ? $"你按下了{target}的电源按钮。" : $"You press the power button on {enTarget}.";
+                string result = chinese ? (success ? target + (activate ? "嗡地一声启动了。" : "嗡地一声关机了。") : "没有任何反应。") + mark
+                    : success ? enTarget + (activate ? " starts up with a hum." : " shuts down with a whir.") : "Nothing happens.";
+                Check(feedback.Popups.Select(Plain).SequenceEqual(new[] { action, result }),
+                    "The switch changed the original action/result order or count: " + string.Join(", ", feedback.Popups));
+                Check(switchFixture.Active == !activate
+                    && switchEvent == (isRemote ? "Remote" : "") + "PowerSwitch" + (activate ? "Activate" : "Deactivate"),
+                    "The original switch event was skipped or the renderer changed the switch state.");
+            }
+            feedback.Actor = remote;
+            foreach (bool visible in new[] { true, false })
+            {
+                feedback.Visible = visible;
+                stepOutput.Clear();
+                feedback.Popups.Clear();
+                switchSucceeds = true;
+                switchFixture.TryPowerSwitchOn(remote);
+                switchFixture.TryPowerSwitchOff(remote);
+                var expected = chinese
+                    ? new[] { "遥控器按下了装置的电源按钮。", "装置嗡地一声启动了。" + mark,
+                        "遥控器按下了装置的电源按钮。", "装置嗡地一声关机了。" + mark }
+                    : new[] { "Remote presses the power button on Device.", "Device starts up with a hum.",
+                        "Remote presses the power button on Device.", "Device shuts down with a whir." };
+                Check(feedback.Popups.Count == 0 && (visible ? stepOutput.Select(row => Plain(row.Message)).SequenceEqual(expected)
+                    : stepOutput.Count == 0), "The switch changed another actor's visibility, log order or channel: " + string.Join(", ", stepOutput));
+            }
+            feedback.Actor = player;
+            feedback.Visible = true;
+            switchFixture.KeyObject = "Power Test Key";
+            feedback.Popups.Clear();
+            Check(!switchFixture.AccessCheck(player, Silent: true) && feedback.Popups.Count == 0,
+                "The silent switch access check emitted a message.");
+            Check(!switchFixture.AccessCheck(player) && feedback.Popups.Count == 1 && Plain(feedback.Popups[0])
+                == (chinese ? "一阵响亮的蜂鸣过后，屏幕上闪起了未授权符号。" + mark
+                    : "A loud buzz is emitted. The unauthorized glyph flashes on the display."),
+                "The switch access rejection changed or was untranslated: " + string.Join(", ", feedback.Popups));
+            feedback.Popups.Clear();
+            remote.Render.DisplayName = chinese ? "{{C|钥匙}}〔本轮〕" : "{{C|Key}}";
+            remote.SetBlueprint(new GameObjectBlueprint { Name = "Power Test Key", Tags = new Dictionary<string, string>() });
+            player.Inventory = new Inventory { ParentObject = player };
+            player.AddPart(player.Inventory, DoRegistration: false);
+            player.Inventory.Objects.Add(remote);
+            remote.Physics.InInventory = player;
+            Check(switchFixture.AccessCheck(player) && feedback.Popups.Count == 1 && Plain(feedback.Popups[0])
+                == (chinese ? "装置识别出了你的钥匙。" + mark : "Device recognizes your Key."),
+                "The switch key success message lost its operator or key: " + string.Join(", ", feedback.Popups));
+            feedback.Popups.Clear();
+            switchFixture.KeyObject = "*Psychometry";
+            var psychometry = new Psychometry { ParentObject = player, ActivatedAbilityID = ability, RealityDistortionBased = false };
+            player.AddPart(psychometry, DoRegistration: false);
+            Check(new[] { "*Psychometry" }.SequenceEqual(switchFixture.KeyObject.CachedCommaExpansion())
+                && player.GetPart<Psychometry>() == psychometry && psychometry.Activate(device), "The fixture could not use psychometry.");
+            Check(switchFixture.AccessCheck(player) && feedback.Popups.Count == 1 && Plain(feedback.Popups[0])
+                == (chinese ? "你摸了摸装置，想起了通行码。随后响起一声轻快的提示音。" + mark
+                    : Plain(XRL.GameText.VariableReplace(switchFixture.PsychometryAccessMessage, device))),
+                "The switch mind-reading result changed or was untranslated: " + string.Join(", ", feedback.Popups));
+            switchFixture.Active = false;
+            var description = new GetShortDescriptionEvent { Object = device };
+            switchFixture.HandleEvent(description);
+            Check(Plain(description.Postfix.ToString()).Trim() == (chinese ? "电源已关闭。" + mark
+                : Plain(XRL.GameText.VariableReplace(switchFixture.InactiveDescription, device))),
+                "The stock powered-off description was not preserved: " + description.Postfix);
+            device.RemoveIntProperty("ProperNoun");
+            foreach (bool forSort in new[] { false, true })
+            {
+                var name = new GetDisplayNameEvent { Object = device, AsIfKnown = true, ForSort = forSort };
+                name.DB.AddBase("fixture");
+                switchFixture.HandleEvent(name);
+                Check(name.DB.ToString().Contains(chinese && !forSort ? "{{K|已关闭}}" : "{{K|deactivated}}"),
+                    "The switch adjective was missing or changed the sort name: " + name.DB);
+            }
+            System.Console.WriteLine("Power: five attached device sites, seven status variants on three stock entry points, eight direct/remote switch cases, observer visibility, four access checks and powered-off display/sort.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            poweredFixture = null;
+            switchFixture = null;
+            remoteFixture = null;
+            feedback.Popups.Clear();
+            stepOutput.Clear();
+        }
     }
 
     private static void VerifyRecoveryNotices(bool chinese, GameObject player, GameObject companion, GameObject held)
@@ -534,6 +768,7 @@ internal static partial class QuestPreviewProbe
 
             var recoveryActor = Start();
             VerifyRecoveryNotices(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
+            VerifyPoweredDevices(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
 
             foreach (var (player, rounds, legal) in new[] { (true, 1, true), (true, 4, true), (false, 3, true), (true, 2, false) })
             {

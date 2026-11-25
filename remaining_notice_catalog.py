@@ -29,6 +29,14 @@ RECOVERY_BLEED = PREFIX + "Bleeding"
 RECOVERY_SCOPE = {RECOVERY_HEAL, RECOVERY_LOSS, RECOVERY_BLEED, "Firefighting On Self", "Firefighting On Other"}
 RECOVERY_BLEED_ACTIONS = {"LOC-001774": "Start.Another", "LOC-001779": "Start.Single", "LOC-001785": "Stop.Single"}
 RECOVERY_NARRATIVE = "HallelujahJeff.QudZh.Narrative"
+POWER_SWITCH = PREFIX + "PowerSwitch"
+POWER_DEVICE = "QudL10n.ItemEquipment.Device.PowerSwitch"
+POWER_FAILURE = "QudL10n.ItemEquipment.Device.PowerFailure"
+POWER_STATUS = "ActivePartStatus StatusPhrase"
+POWER_STATES = (
+    "{{W|disabled by electromagnetic pulse}}", "{{K|unpowered}}", "{{K|unfueled}}",
+    "{{g|disabled by fuel contamination}}", "{{K|switched off}}", "{{b|still warming up}}", "{{r|nonfunctional}}",
+)
 END_LOOKUPS = {
     CATEGORY_FRAME, "MainMenu Language", "MainMenu Version Label", "MainMenu Language Select Popup",
     "MainMenu Language Select Popup Intro", "FindASiteDynamicQuestTemplate locate step text",
@@ -384,6 +392,16 @@ def add(catalog, merged, stock_data):
         frame, = [raw for ctx, raw in inputs if ctx == context]
         source = CLEAN.sub("", value(inputs[PREFIX + "Firefighting", key]))
         entries[context, frame] = source.replace("=handsName|", "=hands.name|")
+    entries[POWER_FAILURE, "Statement"] = "=device==status=。"
+    for raw in POWER_STATES:
+        entries[POWER_FAILURE, raw] = CLEAN.sub("", value(inputs[POWER_STATUS, raw]))
+    for (context, raw), node in inputs.items():
+        if context == POWER_DEVICE or (context == POWER_SWITCH and raw not in {"EquipInactive", "UnequipInactive"}):
+            text = CLEAN.sub("", value(node))
+            for name in ("device", "operator"):
+                text = text.replace(f"={name}=", f"={name}.exactLegacyMessageSubject:reviewZh=")
+            text = text.replace("=key=", "=key.displayNameOnlyDirect|reviewZhWithoutMark=")
+            entries[context, raw] = text
     blueprints = stock_blueprints(stock_data)
     for key, text in (deployment_sources(inputs, blueprints) | reviewed_food_flavors(blueprints, merged)).items():
         entries[key] = text

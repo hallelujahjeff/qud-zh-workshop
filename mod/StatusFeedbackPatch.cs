@@ -7,12 +7,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Reflection.Emit;
     using System.Text.RegularExpressions;
     using HarmonyLib;
+    using XRL;
     using XRL.Collections;
     using XRL.Language;
     using XRL.Messages;
     using XRL.UI;
     using XRL.World;
     using XRL.World.Effects;
+    using XRL.World.Parts;
     using XRL.World.Text;
 
     [HarmonyPatch]
@@ -336,6 +338,113 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 int output = other < 0 ? 0 : code.FindIndex(other + 1, Concat) + 1;
                 if (output > other && output > 0 && PlaceNameGenerationPatch.Unlabelled(code[output]))
                     code.InsertRange(output, new[] { new CodeInstruction(OpCodes.Ldarg_1), CodeInstruction.Call(host, nameof(OtherWound)) });
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class PoweredDeviceNoticePatch
+    {
+        private const string Scope = "QudL10n.RightPanelLog.PowerSwitch";
+        private const string DeviceScope = "QudL10n.ItemEquipment.Device.PowerSwitch";
+        private const string FailureScope = "QudL10n.ItemEquipment.Device.PowerFailure";
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.DeclaredMethod(typeof(CyberneticsPrecisionForceLathe), nameof(CyberneticsPrecisionForceLathe.ActivatePrecisionForceLathe)),
+            AccessTools.DeclaredMethod(typeof(CyberneticsStasisArena), nameof(CyberneticsStasisArena.ActivateStasisArena)),
+            AccessTools.DeclaredMethod(typeof(CyberneticsStasisEntangler), nameof(CyberneticsStasisEntangler.ActivateStasisEntangler)),
+            AccessTools.DeclaredMethod(typeof(CyberneticsTerminal2), nameof(CyberneticsTerminal2.AttemptInterface)),
+            AccessTools.DeclaredMethod(typeof(AutomatedExternalDefibrillator), nameof(AutomatedExternalDefibrillator.AttemptDefibrillate)),
+            AccessTools.DeclaredMethod(typeof(PowerSwitch), nameof(PowerSwitch.TryPowerSwitchOn)),
+            AccessTools.DeclaredMethod(typeof(PowerSwitch), nameof(PowerSwitch.TryPowerSwitchOff)),
+            AccessTools.DeclaredMethod(typeof(PowerSwitch), nameof(PowerSwitch.AccessCheck)),
+            AccessTools.DeclaredMethod(typeof(PowerSwitch), nameof(PowerSwitch.HandleEvent), new[] { typeof(GetShortDescriptionEvent) }),
+            AccessTools.DeclaredMethod(typeof(PowerSwitch), nameof(PowerSwitch.HandleEvent), new[] { typeof(GetDisplayNameEvent) }),
+            AccessTools.DeclaredMethod(typeof(RemotePowerSwitch), nameof(RemotePowerSwitch.HandleEvent), new[] { typeof(InventoryActionEvent) }),
+        };
+
+        private static string Failure(string predicate, string space, string status, string punctuation)
+        {
+            if (!QuestText.IsChinese || !Strings.TryGetString(FailureScope, "Statement", out string frame))
+                return string.Concat(predicate, space, status, punctuation);
+            int spaceBeforeVerb = predicate.LastIndexOf(' ');
+            if (spaceBeforeVerb <= 0 || predicate[(spaceBeforeVerb + 1)..] is not ("is" or "are"))
+                return string.Concat(predicate, space, status, punctuation);
+            string device = NativeParameterReplacers.StripRoundMarks(
+                NarrativeDisplayPatch.OwnedReference(predicate[..spaceBeforeVerb].TrimEnd(',')));
+            if (Strings.TryGetString(FailureScope, status, out string localized))
+                status = localized;
+            return frame.StartReplace().SetArgument("device", device, Silent: true)
+                .SetArgument("status", NativeParameterReplacers.StripRoundMarks(status), Silent: true).ToString();
+        }
+
+        private static string SwitchMessage(string stock, GameObject device, GameObject key, bool strip)
+            => SwitchMessageForActor(stock, device, key, strip, null);
+
+        private static string SwitchMessageForActor(string stock, GameObject device, GameObject key, bool strip, GameObject actor)
+        {
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(stock) || !Strings.TryGetString(Scope, stock, out string frame))
+                return GameText.VariableReplace(stock, device, key, strip);
+            return frame.StartReplace().SetArgument("device", device, Silent: true)
+                .SetArgument("key", key, Silent: true).SetArgument("operator", actor, Silent: true).StripColors(strip).ToString();
+        }
+
+        private static string Description(string stock, GameObject device, GameObject key, bool strip)
+        {
+            if (QuestText.IsChinese && !string.IsNullOrEmpty(stock) && Strings.TryGetString(DeviceScope, stock, out string text))
+                stock = text;
+            return GameText.VariableReplace(stock, device, key, strip);
+        }
+
+        private static string Adjective(string stock, GetDisplayNameEvent display)
+            => QuestText.IsChinese && !display.ForSort && !string.IsNullOrEmpty(stock)
+                && Strings.TryGetString(DeviceScope, stock, out string text) ? NativeParameterReplacers.StripRoundMarks(text) : stock;
+
+        [HarmonyPriority(Priority.Last)]
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var host = typeof(PoweredDeviceNoticePatch);
+            if (original.DeclaringType != typeof(PowerSwitch) && original.DeclaringType != typeof(RemotePowerSwitch))
+            {
+                var phrase = AccessTools.DeclaredMethod(typeof(IActivePart), nameof(IActivePart.GetStatusPhrase), Type.EmptyTypes);
+                var concat = AccessTools.Method(typeof(string), nameof(string.Concat), Enumerable.Repeat(typeof(string), 4).ToArray());
+                var fail = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Fail), new[] { typeof(string) });
+                int site = code.FindIndex(op => op.Calls(phrase));
+                if (site > 0 && site + 3 < code.Count && code[site + 1].LoadsConstant(".")
+                    && code[site + 2].Calls(concat) && code[site + 3].Calls(fail)
+                    && code.FindLastIndex(op => op.Calls(phrase)) == site)
+                    code[site + 2].operand = AccessTools.Method(host, nameof(Failure));
+                return code;
+            }
+
+            if (original.GetParameters()[0].ParameterType == typeof(GetDisplayNameEvent))
+            {
+                var inactive = AccessTools.Field(typeof(PowerSwitch), nameof(PowerSwitch.InactiveAdjective));
+                int site = code.FindLastIndex(op => op.LoadsField(inactive));
+                if (site >= 0 && site + 2 < code.Count && code[site + 1].opcode == OpCodes.Ldc_I4_0
+                    && code[site + 2].operand is MethodInfo add
+                    && add.DeclaringType == typeof(GetDisplayNameEvent) && add.Name == nameof(GetDisplayNameEvent.AddAdjective)
+                    && PlaceNameGenerationPatch.Unlabelled(code[site + 1]))
+                    code.InsertRange(site + 1, new[] { new CodeInstruction(OpCodes.Ldarg_1), CodeInstruction.Call(host, nameof(Adjective)) });
+                return code;
+            }
+
+            var replace = AccessTools.Method(typeof(GameText), nameof(GameText.VariableReplace),
+                new[] { typeof(string), typeof(GameObject), typeof(GameObject), typeof(bool) });
+            int[] calls = Enumerable.Range(0, code.Count).Where(i => code[i].Calls(replace)).ToArray();
+            bool access = original.Name == nameof(PowerSwitch.AccessCheck);
+            int expected = access ? 3 : original.DeclaringType == typeof(RemotePowerSwitch) ? 4 : 2;
+            if (calls.Length != expected || (access && calls.Any(i => !PlaceNameGenerationPatch.Unlabelled(code[i]))))
+                return code;
+            bool description = original.GetParameters()[0].ParameterType == typeof(GetShortDescriptionEvent);
+            var adapter = AccessTools.Method(host, access ? nameof(SwitchMessageForActor) : description ? nameof(Description) : nameof(SwitchMessage));
+            foreach (int call in calls.Reverse())
+            {
+                code[call].operand = adapter;
+                if (access)
+                    code.Insert(call, new CodeInstruction(OpCodes.Ldarg_1));
             }
             return code;
         }
