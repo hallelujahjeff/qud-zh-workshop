@@ -13,6 +13,7 @@ using XRL.Collections;
 using XRL.Core;
 using XRL.Language;
 using XRL.Rules;
+using XRL.UI;
 using XRL.World;
 using XRL.World.Anatomy;
 using XRL.World.Parts;
@@ -22,6 +23,9 @@ internal static partial class QuestPreviewProbe
     private static Dictionary<string, GameObject> campfireObjects;
     private static readonly List<string> campfireDraws = new List<string>();
     private static int campfireDestroyed;
+
+    private static bool SkipExpectedMealError(string Context)
+        => Context != "MealIngredient [unknown]" && Context != "Error generating meal description";
 
     [HarmonyPatch(typeof(ZoneManager), nameof(ZoneManager.GetObjectTypeForZone), new[] { typeof(string) })]
     private static class CampfireTerrainProbe
@@ -212,6 +216,48 @@ internal static partial class QuestPreviewProbe
             string meal = Campfire.DescribeMeal(Array.Empty<GameObject>());
             Check(chinese ? meal.EndsWith(StatusMark) && HasChinese(meal) : !meal.Contains(StatusMark),
                 "The original meal description did not render: " + meal);
+            if (AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.CampfireMealDisplayPatch") != null)
+            {
+                var cook = AccessTools.Method(typeof(Campfire), nameof(Campfire.CookFromIngredients));
+                var describe = AccessTools.Method(typeof(Campfire), nameof(Campfire.DescribeMeal));
+                var show = AccessTools.Method(typeof(Popup), nameof(Popup.Show));
+                var sites = PatchProcessor.GetCurrentInstructions(cook);
+                Check(sites.Select((op, i) => (op, i)).Count(site => site.op.Calls(describe)
+                    && sites.Skip(site.i + 1).Take(9).Any(op => op.Calls(show))) == 3,
+                    "One of the three stock cooking branches stopped displaying the common meal description.");
+                var errorHooks = new Harmony("qudzh.verify.campfire.invalid");
+                try
+                {
+                    errorHooks.Patch(AccessTools.Method(typeof(MetricsManager), nameof(MetricsManager.LogException)),
+                        prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), nameof(SkipExpectedMealError))));
+                    var invalid = new GameObject[] { null };
+                    string ingredient = Campfire.RollIngredients(1, invalid)[0];
+                    Check(ingredient == (chinese ? "一份无法辨认的食材" + StatusMark : "{invalid ingredient: unknown}"),
+                        "The original invalid ingredient branch lost its fallback: " + ingredient);
+                    string description = Campfire.DescribeMeal(invalid);
+                    Check(description.Contains(chinese ? "一份无法辨认的食材" : "{invalid ingredient: unknown}")
+                        && (chinese ? description.EndsWith(StatusMark) && description.IndexOf(StatusMark, StringComparison.Ordinal)
+                            == description.Length - StatusMark.Length : !description.Contains(StatusMark)),
+                        "The meal description leaked an inner marker or lost the ingredient: " + description);
+                    var oldCell = player.Physics._CurrentCell;
+                    try
+                    {
+                        player.Physics._CurrentCell = null;
+                        string failure = Campfire.DescribeMeal(null);
+                        Check(failure == (chinese ? "这道菜的食材难以辨认（未知）。" + StatusMark : "{invalid meal: unknown}"),
+                            "The original failure to describe a meal lost its fallback: " + failure);
+                    }
+                    finally
+                    {
+                        player.Physics._CurrentCell = oldCell;
+                    }
+                }
+                finally
+                {
+                    errorHooks.UnpatchAll(errorHooks.Id);
+                }
+                System.Console.WriteLine("Cooking meal fallback: three stock popup routes, invalid ingredient, invalid meal, and English fallback verified.");
+            }
             if (cookbookTitle != null)
             {
                 book.Render.DisplayName = cookbookTitle;

@@ -318,6 +318,9 @@ TRADE_CATEGORY_UI = {
     ("QudL10n.Trade.Filter", "*All"): "全部物品",
 }
 ITEM_PICKER_SCOPES = {"QudL10n.ItemEquipment.PickerLocation", "QudL10n.SystemUI.ObjectFinder"}
+CAMPFIRE_MEAL = "QudL10n.RightPanelLog.CampfireMeal"
+EQUIP_DROP_ERROR = "Inventory CommandEquipObject Error"
+EQUIP_DROP_FRAME = "=subject.T=] Error dropping object, removing to graveyard zone! (Inventory.cs:CommandEquipObject)"
 
 
 def stock_blueprints(stock_data):
@@ -683,6 +686,14 @@ def add(catalog, merged, stock_data):
         entries[TRADE_DROP_REFUSAL] = TRADE_DROP_REFUSAL_TEXT
     entries.update(TRADE_CATEGORY_UI)
     entries.update({key: CLEAN.sub("", value(inputs[key])) for key in inputs if key[0] in ITEM_PICKER_SCOPES})
+    entries.update({(CAMPFIRE_MEAL, key): CLEAN.sub("", value(inputs[CAMPFIRE_MEAL, key]))
+                    for key in ("InvalidMeal", "InvalidIngredient")})
+    unknown_ingredient = ("Campfire DescribeMeal fallback default ingredients", "unknown")
+    entries[unknown_ingredient] = CLEAN.sub("", value(inputs[unknown_ingredient]))
+    drop_text = CLEAN.sub("", value(inputs[EQUIP_DROP_ERROR, "DropError"]))
+    drop_text = drop_text.replace("=subject=", "=subject.name|reviewZhWithoutMark=")
+    drop_text = drop_text.replace("=object=", "=object.name|reviewZhWithoutMark=")
+    existing[EQUIP_DROP_ERROR, EQUIP_DROP_FRAME].set("Value", drop_text + MARK)
     fragments.update(DISASSEMBLY_FRAGMENTS)
     swallowed = value(inputs[PREFIX + "SpecialDeath", "Consumed"]).replace("=source=", "=object.name|reviewZhWithoutMark=")
     entries[CONSUMED, "Player"] = swallowed.replace("=victim=", "你")

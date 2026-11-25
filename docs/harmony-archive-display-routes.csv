@@ -496,3 +496,10 @@
 0600D4DE,XRL.UI.PickItem.ShowPickerInternal,0.180.0,复用分类和总重量模板,核对分类折叠、快捷键、颜色和重量单位。绑定两处位置描述
 06006362,XRL.World.GameObject.GetListDisplayContext,0.180.0,物品位置与部位名称,核对五种原位置和身体部位分支。实跑自身和背包中文及英文回退
 0600D5C8,XRL.UI.ObjectFinder.ConfigFilters,0.180.0,两级筛选菜单显示,实跑菜单标题、三种状态颜色、自定义分类、停用和移动操作
+0600BC61,XRL.World.Parts.Campfire.CookFromIngredients,0.181.0,共用菜品描述,核对三个原弹窗并实跑正常菜品及两种异常回退
+0600BC6D,XRL.World.Parts.Campfire.RollIngredients,0.181.0,食材回退,实跑未知食材并验证原随机顺序和对象清理
+0600BC6E,XRL.World.Parts.Campfire.DescribeMeal,0.181.0,异常菜品回退,实跑无法生成描述和部分食材异常。保留原版英文及单个中文轮次标记
+0600464D,XRL.Blueprints.InventoryActionBlueprint.Create,0.181.0,原版营火与设备菜单,实跑 XML 动作及原命令和快捷键。核对自定义标签
+0600A5DB,XRL.World.Parts.Inventory.FireEvent,0.181.0,装备选择与错误模板,核对原装备菜单绑定。实跑空栏、默认动作、现有装备、主肢体和他人掉落出错
+0600BE92,XRL.World.Parts.DoubleContainer.HandleEvent,0.181.0,核验既有解体原因,核对进入格子的两个调用并实跑原死亡和销毁出口
+0600BE93,XRL.World.Parts.DoubleContainer.HandleEvent,0.181.0,核验既有解体原因,核对死亡清理的连带销毁调用及原销毁界面

@@ -239,11 +239,27 @@ internal static partial class QuestPreviewProbe
                 reader.ReadBlueprint(menuFactory);
             }
             menuFactory.Finish();
-            foreach (string command in new[] { "PowerSwitchOff", "RemotePowerSwitchOff" })
+            foreach (var (command, en, zh) in new[] {
+                ("CookWhipUp", "Whip up a meal.", "随手做一顿饭。"),
+                ("CookPreserve", "Preserve your fresh foods.", "把新鲜食物加工成食材。"),
+                ("CookPreserveExotic", "Preserve your exotic foods.", "把特殊食物加工成食材。"),
+            })
+            {
+                var cooking = new GetCookingActionsEvent { Actor = player, Object = item };
+                var entry = cooking.AddXMLAction(command);
+                string caption = chinese ? zh + StatusMark : en;
+                Check(entry.Command == command && entry.Display == caption && Campfire.EnabledDisplay(false, entry) == "&K" + caption,
+                    "The stock cooking XML action lost its original command or disabled color: " + command);
+                var authored = new InventoryActionBlueprint { Name = command, Display = "Mod cooking option", Command = command, Key = "x" };
+                Check(authored.Create().Display == authored.Display && authored.Create().Key == 'x',
+                    "A custom cooking action was overwritten: " + command);
+            }
+            foreach (var (id, command) in new[] { ("PowerSwitchOff", "PowerSwitchOff"), ("RemotePowerSwitchOff", "RemotePowerSwitchOff"),
+                                                   ("ToggleForceEmitterDeactivate", "ToggleForceEmitter") })
             {
                 var switches = new GetInventoryActionsEvent { Actor = player, Object = item };
-                var deactivate = switches.AddXMLAction(command);
-                Check(deactivate.Command == command && deactivate.Key == 'a' && deactivate.Display == (chinese ? "解除" : "deactivate"),
+                var deactivate = switches.AddXMLAction(id);
+                Check(deactivate.Command == command && deactivate.Key == 'a' && deactivate.Display == (chinese ? "关闭" + StatusMark : "deactivate"),
                     "The stock power-switch XML action did not preserve its command and localized label: " + command);
             }
             var menu = new OwnerGetInventoryActionsEvent { Actor = player, Object = item };

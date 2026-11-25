@@ -179,6 +179,41 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(Inventory), nameof(Inventory.FireEvent), new[] { typeof(Event) })]
+    internal static class EquipSlotChoicePatch
+    {
+        private const string Scope = "QudL10n.ItemEquipment.Equipment.ChooseSlot";
+
+        private static string SlotChoice(BodyPart part)
+        {
+            string template = ClassicInterfaceText.Find(Scope, "Slot");
+            if (template == null)
+                return part.ToString();
+            GameObject item = part.Equipped ?? part.DefaultBehavior;
+            string equipment = item == null ? "{{K|-}}" : "{{" + (part.Equipped == null ? "K" : "C")
+                + "|" + NativeParameterReplacers.StripRoundMarks(item.ShortDisplayName) + "}}";
+            string primary = part.Primary ? ClassicInterfaceText.Compact(Scope, "Primary") : "";
+            return template.StartReplace().SetArgument("part", BelongingsDisplayPatch.DetailedSlot(part))
+                .SetArgument("item", equipment).SetArgument("primary", primary).ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var describe = AccessTools.Method(typeof(object), nameof(ToString));
+            var append = AccessTools.Method(typeof(List<string>), nameof(List<string>.Add));
+            int[] sites = Enumerable.Range(1, code.Count - 2)
+                .Where(i => code[i].Calls(describe) && code[i - 1].IsLdloc() && code[i + 1].Calls(append)
+                    && code[i - 1].operand is LocalBuilder local && local.LocalType == typeof(BodyPart)).ToArray();
+            if (sites.Length == 1)
+            {
+                code[sites[0]].opcode = OpCodes.Call;
+                code[sites[0]].operand = AccessTools.Method(typeof(EquipSlotChoicePatch), nameof(SlotChoice));
+            }
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(PickItem), nameof(PickItem.ShowPickerInternal))]
     internal static class ItemPickerWeightPatch
     {

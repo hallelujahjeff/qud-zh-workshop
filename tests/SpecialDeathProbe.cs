@@ -570,6 +570,20 @@ internal static partial class QuestPreviewProbe
             container.Destroy(brokeApart);
             Finished(brokeApart, chinese ? Render("You broke apart.") : brokeApart, dated: false,
                 popupMessage: chinese ? Render("You broke apart.") : "You die! (good job)");
+            var breakReason = AccessTools.DeclaredMethod(typeof(DoubleContainer), nameof(DoubleContainer.BrokeApartMessage));
+            var entered = AccessTools.DeclaredMethod(typeof(DoubleContainer), nameof(DoubleContainer.HandleEvent),
+                new[] { typeof(EnteredCellEvent) });
+            var cleanup = AccessTools.DeclaredMethod(typeof(DoubleContainer), nameof(DoubleContainer.HandleEvent),
+                new[] { typeof(BeforeDeathRemovalEvent) });
+            var die = AccessTools.Method(typeof(GameObject), nameof(GameObject.Die));
+            var enteredOps = PatchProcessor.GetOriginalInstructions(entered);
+            var cleanupOps = PatchProcessor.GetOriginalInstructions(cleanup);
+            Check(enteredOps.Count(op => op.Calls(breakReason)) == 2 && enteredOps.Count(op => op.Calls(die)) == 1
+                && enteredOps.Count(op => op.Calls(destroy)) == 1 && cleanupOps.Count(op => op.Calls(breakReason)) == 1
+                && cleanupOps.Count(op => op.Calls(destroy)) == 1, "A paired container stopped using its common cause at a stock output.");
+            Start().Die(Reason: brokeApart);
+            Finished(brokeApart, chinese ? Render("You broke apart.") : brokeApart, dated: true);
+            System.Console.WriteLine("Paired containers: all three stock reason arguments use the shared cause, with Die and Destroy displays verified.");
 
             foreach (bool logOnly in new[] { false, true })
             {

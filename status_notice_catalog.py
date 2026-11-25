@@ -799,7 +799,9 @@ def add(catalog, merged, release, audit):
                     .replace("=actionId|reviewZhAction:device|reviewZhWithoutMark=", "=action="))
             write(WINDUP, name + outcome.title(), text + MARK)
     scope = "QudL10n.ItemEquipment.StockDeviceAction"
-    write(scope, "WindUp", CLEAN.sub("", value(inputs[scope, "WindUp"])) + MARK)
+    for key in ("WindUp", "CookWhipUp", "CookPreserve", "CookPreserveExotic",
+                "ToggleForceEmitterDeactivate", "PowerSwitchOff", "RemotePowerSwitchOff"):
+        write(scope, key, CLEAN.sub("", value(inputs[scope, key])) + MARK)
     for kind, group, raw in ARMOR_PANEL_TEMPLATES:
         text = CLEAN.sub("", value(inputs[f"{kind} {group}", raw])).replace("=penalty=", "=amount=")
         if text.count("=amount=") != 1:

@@ -1914,6 +1914,46 @@ internal static partial class QuestPreviewProbe
             && BelongingsDisplayPatch.CompactSlot(unknown) == XRL.Language.Grammar.MakeTitleCase(unknown.GetCardinalName())
             && two.Name == "left arm" && two.GetNamePosition() == 2,
             "The detailed slot lost its description color, mod fallback or original identity.");
+        if (AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.EquipSlotChoicePatch") != null)
+        {
+            var command = AccessTools.DeclaredMethod(typeof(Inventory), nameof(Inventory.FireEvent), new[] { typeof(Event) });
+            var slotChoice = AccessTools.Method(typeof(EquipSlotChoicePatch), "SlotChoice");
+            var commandCode = PatchProcessor.GetCurrentInstructions(command);
+            Check(commandCode.Count(op => op.Calls(slotChoice)) == 1, "The equip picker lost its original output path.");
+            GameObject Object(string name)
+            {
+                var obj = new GameObject { Render = new Render { DisplayName = name } };
+                GC.SuppressFinalize(obj);
+                obj.SetBlueprint(new GameObjectBlueprint { Name = "Equipment fixture " + name });
+                obj.SetIntProperty("ProperNoun", 1);
+                obj.Physics = new Physics { ParentObject = obj };
+                return obj;
+            }
+            string itemName = chinese ? "短剑" : "dagger";
+            var item = Object(itemName);
+            string slot = BelongingsDisplayPatch.DetailedSlot(two);
+            foreach (var (held, standard, primary) in new[] { (false, false, false), (true, false, true), (false, true, true) })
+            {
+                two._Equipped = held ? item : null;
+                two.DefaultBehavior = standard ? item : null;
+                two.Primary = primary;
+                string actual = (string)slotChoice.Invoke(null, new object[] { two });
+                string itemText = held ? "{{C|短剑}}" : standard ? "{{K|短剑}}" : "{{K|-}}";
+                Check(actual == (chinese ? slot + "：" + itemText + (primary ? " {{G|*主肢体}}" : "") + StatusMark
+                    : two.ToString()), "The equip choice lost its item, default behavior or primary indicator: " + actual);
+            }
+            const string context = "Inventory CommandEquipObject Error";
+            const string key = "=subject.T=] Error dropping object, removing to graveyard zone! (Inventory.cs:CommandEquipObject)";
+            Check(commandCode.Count(op => op.LoadsConstant(key)) == 1, "The NPC drop-error template lost its original output path.");
+            foreach (string name in chinese ? new[] { "{{G|机械同伴}}", "看守者" } : new[] { "{{G|Mechanical companion}}", "Warden" })
+            {
+                var actor = Object(name);
+                string failure = Strings._T(context, key).SetSubject(actor).SetObject(item).ToString();
+                string expected = chinese ? name + "丢放短剑时出错，正在将该物品移至墓地区域（Inventory.cs:CommandEquipObject）。" + StatusMark
+                    : key.Replace("=subject.T=", Markup.Strip(actor.DisplayName));
+                Check(failure == expected, "An NPC equipment drop error lost its subject or object: " + failure);
+            }
+        }
         System.Console.WriteLine($"Inventory and equipment: {(chinese ? "zh" : "en")} native labels, tabs, numeric rows, filter, categories and body slots passed.");
     }
 
