@@ -222,3 +222,5 @@
 0600CBD0,XRL.World.Parts.Mutation.MagneticPulse.AddAbility,0.151.0,既有 Harmony 能力显示,原 CommandMagneticPulse 按原身份投影，双语名称通过
 060097CC,XRL.World.Parts.AbsorbablePsyche.HandleEvent(KilledEvent),0.151.0,既有 Harmony 同伴死因显示,原版事件实跑两类死因和未触发分支，核对随机数、弹窗和日志
 060097CD,XRL.World.Parts.AbsorbablePsyche.HandleEvent(BeforeDeathRemovalEvent),0.151.0,既有 Harmony 奖励及纪事显示,双语实跑三类弹窗和三组纪事壁画传说，保留属性增益、成就和原随机数
+0600BC10,XRL.World.Parts.SpindleNegotiation.FireEvent(Event),0.152.0,Harmony 菜单及弹窗,双语实跑选项列表、暂缓、分担及背叛，核对声望调用、交付、任务条件和五个动态出口
+06005C49,XRL.World.DynamicQuestConversationHelper.appendQuestCompletionSequence,0.152.0,原版中文字符串查表,实跑两种奖励对话树，核对随机开场、称呼、任务条件和盖印数据盘交付

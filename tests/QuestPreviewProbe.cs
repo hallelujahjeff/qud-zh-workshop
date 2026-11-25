@@ -947,6 +947,7 @@ internal static partial class QuestPreviewProbe
             VerifyGeneratedGossip(chinese, Path.GetDirectoryName(auditPath));
             WithWorkshopStatusStrings(chinese, workshop, () =>
             {
+                VerifyDynamicQuestCompletion(chinese);
                 VerifyGossipSharing(chinese, Path.GetDirectoryName(auditPath));
                 VerifyPsycheRewards(chinese);
             });
@@ -964,6 +965,92 @@ internal static partial class QuestPreviewProbe
             HistoryKit.HistoricSpice._roots = oldRoots;
             ModManager.ActiveMods.Remove(mod);
         }
+    }
+
+    private static void VerifyDynamicQuestCompletion(bool chinese)
+    {
+        var prior = XRLCore.Core;
+        var priorNullHistory = HistoricStringExpander.nullHistory;
+        var priorGenders = Gender.Genders;
+        var priorPronouns = PronounSet.DefaultPlayer;
+        var core = Blank<XRLCore>();
+        core.Game = Blank<XRLGame>();
+        core.Game.Quests = new StringMap<Quest>();
+        core.Game.FinishedQuests = new StringMap<Quest>();
+        var player = new GameObject { GenderName = "neuter", PronounSetName = "" };
+        GC.SuppressFinalize(player);
+        player.SetBlueprint(new GameObjectBlueprint { Name = "Dynamic quest fixture player" });
+        core.Game.Player = new GamePlayer { _Body = player };
+        XRLCore.Core = core;
+        try
+        {
+            Gender.Genders = new StringMap<Gender> { ["neuter"] = new Gender("neuter") };
+            PronounSet.DefaultPlayer = new PronounSet(_Reflexive: "yourself");
+            foreach (bool village in new[] { false, true })
+            {
+                core.Game.sultanHistory = new HistoryKit.History(0, new Random(13));
+                HistoricStringExpander.nullHistory = new HistoryKit.History(0, new Random(7));
+                var quest = new Quest { ID = "fixture-dynamic-quest" };
+                if (village)
+                    quest._dynamicReward = new DynamicQuestReward { rewards = { new DynamicQuestRewardElement_VillageZeroMainQuestHook() } };
+                var dialogue = new ConversationXMLBlueprint { Name = "Conversation", ID = "fixture" };
+                var start = Qud.API.ConversationsAPI.AddStart(dialogue);
+                var intro = Qud.API.ConversationsAPI.AddNode(dialogue, "intro");
+                var finalize = new List<ConversationXMLBlueprint>();
+                DynamicQuestConversationHelper.appendQuestCompletionSequence(dialogue, quest, intro, "Completion choice", "Incomplete choice",
+                    finalize.Add, finalize.Add, finalize.Add, finalize.Add);
+                Check(finalize.Count == 4 && finalize[1]["IfNotHaveQuest"] == quest.ID && finalize[1]["IfNotFinishedQuest"] == quest.ID
+                    && finalize[2]["IfHaveQuest"] == quest.ID && finalize[2]["IfNotFinishedQuest"] == quest.ID
+                    && finalize[3]["IfHaveQuest"] == quest.ID && finalize[3]["Target"] == "End",
+                    "The original dynamic quest completion gates changed.");
+                IEnumerable<ConversationXMLBlueprint> All(ConversationXMLBlueprint node)
+                    => new[] { node }.Concat(node.Children?.SelectMany(All) ?? Array.Empty<ConversationXMLBlueprint>());
+                var graph = All(dialogue).Distinct().ToArray();
+                var texts = graph.Where(node => !string.IsNullOrEmpty(node.Text)).Select(node => node.Text).ToArray();
+                string Has(string zh, string en)
+                {
+                    string expected = chinese ? zh : en;
+                    string found = texts.FirstOrDefault(line => line.Contains(expected, StringComparison.Ordinal));
+                    Check(found != null, "Missing native dynamic quest output: " + expected + " / " + string.Join(" | ", texts));
+                    return found;
+                }
+                string opening = All(finalize[1]).Single(node => node.Name == "Text").Text;
+                Check(!opening.Contains("=spice", StringComparison.Ordinal)
+                    && (chinese ? opening.EndsWith(StatusMark) && opening.Any(c => c is >= '\u3400' and <= '\u9fff')
+                        : !opening.Contains(StatusMark, StringComparison.Ordinal)), "The generated quest opening failed: " + opening);
+                if (!village)
+                {
+                    Has("请从我们的库藏中选一样东西", "please choose a reward from our stockpile");
+                    Has("生生不息，饮水不断。", "Live and drink.");
+                    continue;
+                }
+                Has("你已经证明自己是我们村的朋友", "a friend to our village. Take this recoiler");
+                Has("古怪的印记", "data disk bearing a peculiar stamp");
+                Has("他们是巴拉瑟姆的门徒。", "They are disciples of Barathrum.");
+                Has("我会把数据盘带到砂砾门", "I will take the disk to Grit Gate");
+                Has("这件事我暂且不能答应", "I must pass on this offer");
+                Has("这些巴拉瑟姆人是谁？", "Who are these Barathrumites?");
+                var thank = Has("多谢，=pronouns.formalAddressTerm=。", "My thanks, =pronouns.formalAddressTerm=.");
+                foreach (string term in new[] { "旅伴", "各位" })
+                {
+                    string final = thank.StartReplace().SetSubject(new GenderedNoun("speaker",
+                        new PronounSet(_FormalAddressTerm: term))).ToString();
+                    Check(final == (chinese ? "多谢，" + term + "。" : "My thanks, " + term + "."),
+                        "The generated quest address did not resolve: " + final);
+                }
+                Check(graph.Count(node => node["GiveItem"] == "Stamped Data Disk" && node["StartQuest"] == "A Signal in the Noise") == 1
+                    && start.Children.Any(node => node["IfFinishedQuest"] == quest.ID && node["IfNotHaveQuest"] == "A Signal in the Noise"),
+                    "The original handoff or returning conversation condition changed.");
+            }
+        }
+        finally
+        {
+            XRLCore.Core = prior;
+            HistoricStringExpander.nullHistory = priorNullHistory;
+            Gender.Genders = priorGenders;
+            PronounSet.DefaultPlayer = priorPronouns;
+        }
+        Console.WriteLine("Dynamic quest completion: stock reward and village graphs, opening, speaker address, handoff and quest gates passed.");
     }
 
     private static void VerifyEntropicReasons(bool chinese)

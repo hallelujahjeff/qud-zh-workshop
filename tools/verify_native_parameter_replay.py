@@ -44,7 +44,7 @@ from cookbook_catalog import CLUES as TITLE_CLUES, FOCAL, INCANTATION_MODIFIER, 
 from journal_note_catalog import (CHAVVAH, CLASSIC_DISPLAYS as CLASSIC_JOURNAL_DISPLAYS, PLACE_NAME_RECORDS,
                                   REVEAL as OBSERVATION_REVEAL, SHARE as MAP_SHARE)
 from liquid_notice_catalog import DRINK, DROP, FRENZY, GLITCH, LIQUID_DAMAGE, PELLET, SLIP, SOUP, SOURCE_ALIASES, SUNSLAG, SUNSLAG_JOURNAL, TONGUE
-from reward_and_speech_catalog import PSYCHE, RECEIVE_ITEM, REWARD, WRAPPER
+from reward_and_speech_catalog import COUNCIL, COUNCIL_MENU, DYNAMIC_QUEST, PSYCHE, RECEIVE_ITEM, REWARD, WRAPPER
 from village_coda_catalog import ENDING, DISCOVERY, STRUCTURES as CODA_STRUCTURES
 from end_game_catalog import CONFIRM, CULT, SAVE_RESULT
 from creature_notice_catalog import RUNTIME_FIELDS, TEMPERATURES
@@ -308,6 +308,8 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(kind + " Postfix" for kind in ITEM_DECORATIONS)
     # The dialogue probe runs the stock renderer and compares random draws and voice insertions.
     runtime_only.update(SPEECH)
+    runtime_only.update({COUNCIL, COUNCIL_MENU})
+    runtime_only.update(context for context, _ in fields if context.startswith(DYNAMIC_QUEST))
     runtime_only.update(context for context, _ in fields if context.startswith("QudL10n.Results.Achievement."))
     runtime_only.update(TERMINAL_POWER_SCOPES | {TERMINAL_SCOPE, CYBERNETICS_SCOPE})
     runtime_only.update(LEGACY_PRONOUN_SCOPES)

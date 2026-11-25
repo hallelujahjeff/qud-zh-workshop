@@ -14,6 +14,97 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Parts;
     using XRL.World.Text;
 
+    [HarmonyPatch(typeof(SpindleNegotiation), nameof(SpindleNegotiation.FireEvent), new[] { typeof(Event) })]
+    internal static class SpindleCouncilDisplayPatch
+    {
+        private const string Scope = "QudL10n.RightPanelLog.SpindleCouncil";
+        private const string Menu = "QudL10n.DialogueFaction.FirstCouncil";
+        private static readonly int[] MenuOffsets = { 0xB2, 0xBA, 0xC2, 0xCA, 0xD2, 0x12F, 0x211, 0x26C, 0x347, 0x3A2 };
+        private static readonly (int Output, string Key, bool Pieces)[] Notices = {
+            (0x449, "DelegateAddress", true),
+            (0x4DE, "Heirloom", true),
+            (0x504, "DelegateBetrayed", false),
+            (0x676, "Accuse", true),
+            (0x6BD, "React", true),
+        };
+
+        internal static string Choice(string original) => ClassicInterfaceText.Find(Menu, original) ?? original;
+
+        internal static string Join(string[] parts, string key)
+        {
+            string reason = key == "Accuse" ? NativeParameterReplacers.StripRoundMarks(parts[5]).TrimEnd('.', '。') : null;
+            string frame = ClassicInterfaceText.Find(Scope, reason == "缘由已无人记得" ? "AccuseUnknown" : key);
+            if (frame == null)
+                return string.Concat(parts);
+            var message = frame.StartReplace();
+            if (key is "DelegateAddress" or "Heirloom")
+            {
+                message.SetArgument("faction", CombatNoticeText.Reference(parts[1]));
+                if (key == "DelegateAddress")
+                    message.SetArgument("address", NativeParameterReplacers.StripRoundMarks(parts[3]));
+                else
+                    message.SetArgument("heirloom", CombatNoticeText.Reference(parts[3]));
+            }
+            else
+            {
+                message.SetArgument("speaker", CombatNoticeText.Reference(parts[1]))
+                    .SetArgument("other", CombatNoticeText.Reference(parts[3]));
+                if (key == "Accuse")
+                    message.SetArgument("reason", reason);
+            }
+            return message.ToString();
+        }
+
+        internal static string Betrayal(string prefix, string faction, string suffix)
+            => CharacterSheetText.Frame(Scope, "DelegateBetrayed", ("faction", CombatNoticeText.Reference(faction)))
+                ?? string.Concat(prefix, faction, suffix);
+
+        [HarmonyPriority(Priority.Last)]
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var stock = PatchProcessor.GetOriginalInstructions(original);
+            var offsets = FixedNoticePatch.StockOffsets(stock);
+            var show = AccessTools.Method(typeof(Popup), nameof(Popup.Show));
+            var stockPopups = Enumerable.Range(0, stock.Count).Where(i => stock[i].Calls(show)).ToArray();
+            var popups = Enumerable.Range(0, code.Count).Where(i => code[i].Calls(show)).ToArray();
+            if (stockPopups.Length != popups.Length)
+                return code;
+            var concatArray = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            var concatThree = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            var edits = new Dictionary<int, CodeInstruction>();
+            var replacements = new List<(int Index, MethodInfo Method)>();
+            foreach (var (output, key, pieces) in Notices)
+            {
+                int ordinal = Array.FindIndex(stockPopups, i => offsets[i] == output);
+                if (ordinal < 0)
+                    return code;
+                int at = popups[ordinal] - show.GetParameters().Length;
+                if (at < 0 || !code[at].Calls(pieces ? concatArray : concatThree) || !PlaceNameGenerationPatch.Unlabelled(code[at]))
+                    return code;
+                if (pieces)
+                    edits.Add(at, new CodeInstruction(OpCodes.Ldstr, key));
+                replacements.Add((at, AccessTools.Method(typeof(SpindleCouncilDisplayPatch), pieces ? nameof(Join) : nameof(Betrayal))));
+            }
+            var menu = MenuOffsets.Select(offset => Array.IndexOf(offsets, offset))
+                .Where(i => i >= 0 && stock[i].opcode == OpCodes.Ldstr).Select(i => (string)stock[i].operand).ToArray();
+            if (menu.Length != MenuOffsets.Length)
+                return code;
+            var choices = Enumerable.Range(0, code.Count - 1)
+                .Where(i => code[i].opcode == OpCodes.Ldstr && menu.Contains(code[i].operand as string)).ToArray();
+            if (!choices.Select(i => code[i].operand as string).SequenceEqual(menu)
+                || choices.Any(i => !PlaceNameGenerationPatch.Unlabelled(code[i + 1])))
+                return code;
+            foreach (int i in choices)
+                edits.Add(i + 1, CodeInstruction.Call(typeof(SpindleCouncilDisplayPatch), nameof(Choice)));
+            foreach (var (at, method) in replacements)
+                code[at].operand = method;
+            foreach (var edit in edits.OrderByDescending(pair => pair.Key))
+                code.Insert(edit.Key, edit.Value);
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(KithAndKinFinale), nameof(KithAndKinFinale.Reward))]
     internal static class KithAndKinRewardPatch
     {

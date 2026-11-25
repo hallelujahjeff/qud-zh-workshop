@@ -2,11 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Xml.Linq;
+using HallelujahJeff.QudZhWorkshopProbe;
 using HarmonyLib;
 using Qud.API;
 using XRL;
 using XRL.Blueprints;
+using XRL.Collections;
+using XRL.Core;
 using XRL.Language;
 using XRL.Rules;
 using XRL.UI;
@@ -14,6 +18,7 @@ using XRL.World;
 using XRL.World.Conversations;
 using XRL.World.Conversations.Parts;
 using XRL.World.Parts;
+using XRL.World.Text;
 using XRL.World.ZoneParts;
 
 internal static partial class QuestPreviewProbe
@@ -31,6 +36,45 @@ internal static partial class QuestPreviewProbe
     private static GameObject speechSource;
     private static bool speechAudible;
     private static readonly List<(string Text, bool IgnoreVisibility)> speechParticles = new List<(string, bool)>();
+    private static Queue<int> councilSelection;
+    private static readonly List<(string Title, string[] Options, char[] Keys)> councilMenus = new();
+    private static List<string> councilActions;
+    private static GameObject councilHeirloom;
+
+    private static bool PickCouncilOption(string Intro, IReadOnlyList<string> Options, IReadOnlyList<char> Hotkeys, ref int __result)
+    {
+        councilMenus.Add((Intro, Options.ToArray(), Hotkeys?.ToArray()));
+        __result = councilSelection.Dequeue();
+        return false;
+    }
+
+    private static bool CouncilReputation(string Faction, int Amount, string Type, ref float __result)
+    {
+        councilActions.Add(Faction + ":" + Amount + ":" + Type);
+        __result = Amount;
+        return false;
+    }
+
+    private static bool CouncilHeirloom(ref GameObject __result)
+    {
+        __result = councilHeirloom;
+        return false;
+    }
+
+    private static bool CouncilReceive(GameObject Object, ref bool __result)
+    {
+        Check(Object == councilHeirloom, "The original council transferred a different heirloom.");
+        councilActions.Add("received");
+        __result = true;
+        return false;
+    }
+
+    private static bool CouncilFinish(string QuestID, string QuestStepList, ref bool __result)
+    {
+        councilActions.Add(QuestID + "/" + QuestStepList);
+        __result = true;
+        return false;
+    }
 
     [HarmonyPatch(typeof(GameObjectFactory), nameof(GameObjectFactory.Factory), MethodType.Getter)]
     private static class RewardFactoryProbe
@@ -290,6 +334,141 @@ internal static partial class QuestPreviewProbe
         }
         System.Console.WriteLine("Reward and zealot: stock reward menu, item and scrap grants, 4 declamations, dialogue, log and particle channels, audibility, frozen branch and RNG verified.");
         VerifyConversationItemReceipt(chinese, player);
+        VerifySpindleCouncil(chinese);
+    }
+
+    private static void VerifySpindleCouncil(bool chinese)
+    {
+        var original = AccessTools.Method(typeof(SpindleNegotiation), nameof(SpindleNegotiation.FireEvent), new[] { typeof(Event) });
+        var instructions = PatchProcessor.GetCurrentInstructions(original);
+        int Calls(string name) => instructions.Count(i => i.Calls(AccessTools.Method(typeof(SpindleCouncilDisplayPatch), name)));
+        Check(Calls("Choice") == 10 && Calls("Join") == 4 && Calls("Betrayal") == 1, "A stock Spindle council display site did not bind.");
+
+        var fixture = new Harmony("hallelujahjeff.qud.zh.spindle.fixture");
+        var hooks = new List<MethodBase>();
+        void Hook(MethodBase target, string probe)
+        {
+            fixture.Patch(target, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), probe)) { priority = Priority.First });
+            hooks.Add(target);
+        }
+        var priorCore = XRLCore.Core;
+        var priorPronouns = PronounSet.DefaultPlayer;
+        var priorGenders = Gender.Genders;
+        var priorOutputs = placeOutput;
+        var factionTable = AccessTools.Field(typeof(Factions), "FactionTable");
+        var priorFactions = factionTable.GetValue(null);
+        var ids = new[] { "Readers", "Neighbors", "Guards", "Nomads" };
+        var names = chinese ? new[] { "{{G|读者}}", "{{Y|邻人}}", "守卫", "游牧者" }
+            : new[] { "{{G|readers}}", "{{Y|neighbors}}", "guards", "nomads" };
+        var factions = ids.Select((id, i) => new Faction(id) { DisplayName = names[i], FormatWithArticle = true })
+            .ToDictionary(faction => faction.Name);
+
+        try
+        {
+            Hook(AccessTools.Method(typeof(Popup), nameof(Popup.PickOption)), nameof(PickCouncilOption));
+            Hook(AccessTools.Method(typeof(Reputation), nameof(Reputation.Modify), new[] {
+                typeof(string), typeof(int), typeof(string), typeof(string), typeof(TextBuilder), typeof(bool), typeof(bool),
+            }), nameof(CouncilReputation));
+            Hook(AccessTools.Method(typeof(Faction), nameof(Faction.GetHeirloom)), nameof(CouncilHeirloom));
+            Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.ReceiveObject), new[] { typeof(GameObject), typeof(bool), typeof(string) }), nameof(CouncilReceive));
+            Hook(AccessTools.Method(typeof(XRLGame), nameof(XRLGame.FinishQuestStep), new[] {
+                typeof(string), typeof(string), typeof(int), typeof(bool), typeof(string),
+            }), nameof(CouncilFinish));
+            factionTable.SetValue(null, factions);
+            Gender.Genders = new StringMap<Gender> { ["neuter"] = new Gender("neuter") };
+            PronounSet.DefaultPlayer = new PronounSet(_FormalAddressTerm: chinese ? "旅伴" : "friend");
+            var player = new GameObject { GenderName = "neuter", PronounSetName = "" };
+            GC.SuppressFinalize(player);
+            player.SetBlueprint(new GameObjectBlueprint { Name = "Council fixture player" });
+            var core = Blank<XRLCore>();
+            core.Game = Blank<XRLGame>();
+            core.Game.Player = new GamePlayer { _Body = player };
+            core.Game.PlayerReputation = new Reputation();
+            XRLCore.Core = core;
+            var earl = new GameObject();
+            GC.SuppressFinalize(earl);
+            var dialogue = earl.AddPart(new ConversationScript(), DoRegistration: false);
+            councilHeirloom = new GameObject { Render = new Render { DisplayName = chinese ? "{{C|传家宝}}〔本轮〕" : "{{C|heirloom}}" } };
+            councilHeirloom.SetBlueprint(new GameObjectBlueprint { Name = "Council fixture heirloom" });
+            GC.SuppressFinalize(councilHeirloom);
+            placeOutput = new();
+            councilActions = new();
+            foreach (var (indices, expected) in new[] {
+                (new[] { 4 }, Array.Empty<string>()),
+                (new[] { 0 }, ids.Select(id => id + ":-50:Quest").ToArray()),
+                (new[] { 1, 1, 0 }, new[] { "Neighbors:-100:Quest", "Readers:-100:Quest" }),
+                (new[] { 2, 1, 0 }, new[] { "Readers:200:Quest", "received", "Neighbors:-800:Quest" }),
+            })
+            {
+                councilMenus.Clear();
+                councilActions.Clear();
+                placeOutput.Clear();
+                dialogue.ConversationID = "AsphodelArrived";
+                var part = new SpindleNegotiation { ParentObject = earl, bArrived = true, DelegateFactions = ids.ToList() };
+                councilSelection = new Queue<int>(indices);
+                Check(part.FireEvent(Event.New("BeginSpindleNegotiation")) && councilSelection.Count == 0, "The council did not consume the original menu selections.");
+                bool settled = indices[0] != 4;
+                Check(part.bNegotiated == settled && !part.bChaosed && dialogue.ConversationID == (settled ? "AsphodelDone" : "AsphodelArrived")
+                    && councilActions.SequenceEqual(settled ? expected.Append("The Earl of Omonporch/Secure the Spindle") : expected),
+                    "The council changed its original outcomes: " + string.Join(", ", councilActions));
+                Check(councilMenus[0].Keys.SequenceEqual("abcde") && councilMenus[0].Options.Length == 5
+                    && councilMenus[0].Title.StartsWith(chinese ? "奥蒙波奇" : "The First Council")
+                    && councilMenus[0].Options[0].Contains("{{C|50}}") && councilMenus[0].Options[1].Contains("{{C|100}}")
+                    && councilMenus[0].Options[2].Contains("{{C|800}}") && councilMenus[0].Options[2].Contains("{{C|200}}")
+                    && councilMenus[0].Options[3].Contains("{{C|300}}")
+                    && councilMenus[0].Options[4] == (chinese ? "再考虑一下。" + StatusMark : "Take time to weigh the options.")
+                    && councilMenus[0].Options.All(option => option.EndsWith(StatusMark) == chinese),
+                    "The stock council menu changed ordering, hotkeys or values.");
+                if (indices.Length > 1)
+                {
+                    Check(councilMenus[1].Options.SequenceEqual(ids.Select(Faction.GetFormattedName))
+                        && councilMenus[2].Options.SequenceEqual(new[] { ids[0], ids[2], ids[3] }.Select(Faction.GetFormattedName)),
+                        "The selected faction was not removed from the second list.");
+                    Check(councilMenus[1].Title.Contains(indices[0] == 1 ? "{{C|100}}" : "{{C|800}}")
+                        && councilMenus[2].Title.Contains(indices[0] == 1 ? "{{C|100}}" : "{{C|200}}")
+                        && councilMenus.Skip(1).All(menu => menu.Title.EndsWith(StatusMark) == chinese),
+                        "A secondary council menu changed its translated heading or amount.");
+                }
+                if (indices[0] == 2)
+                {
+                    string[] notices = placeOutput.Select(row => row.Text).Skip(1).ToArray();
+                    Check(chinese ? notices.SequenceEqual(new[] {
+                        "{{G|读者}}的代表说：「旅伴，生生不息，饮水不断。我们会记住这件事。」" + StatusMark,
+                        "{{G|读者}}的代表赠给你{{C|传家宝}}！" + StatusMark,
+                        "{{Y|邻人}}的代表说：「叛徒！愿你被自己的唾沫噎死！我们会记住这笔账。」" + StatusMark,
+                    }) : notices.Length == 3 && notices[0].Contains("Live and drink, friend") && notices[1].Contains(" gives you ")
+                        && notices[1].Contains("{{C|heirloom}}") && notices[2].Contains("Betrayer!"),
+                        "Wrong council greeting, gift or accusation: " + string.Join(" / ", notices));
+                }
+            }
+            var accusation = new[] { "You yell, 'I cannot believe {{C|", names[0], "}} don't despise {{C|", names[1],
+                "}} for ", chinese ? "发明了无理数〔本轮〕" : "inventing the irrational numbers", ".'" };
+            var reaction = new[] { "Due to your revelation, ", names[0], " change their opinion of ", names[1], "." };
+            Check(SpindleCouncilDisplayPatch.Join(accusation, "Accuse") == (chinese
+                    ? "你喊道：「{{C|{{G|读者}}}}居然不恨{{C|{{Y|邻人}}}}！后者明明发明了无理数。」" + StatusMark : string.Concat(accusation))
+                && SpindleCouncilDisplayPatch.Join(reaction, "React") == (chinese
+                    ? "听了你的揭露，{{G|读者}}改变了对{{Y|邻人}}的看法。" + StatusMark : string.Concat(reaction)),
+                "The chaos lines lost a faction, reason, color or fallback.");
+            accusation[5] = chinese ? "缘由已无人记得" : "reasons lost to time";
+            Check(SpindleCouncilDisplayPatch.Join(accusation, "Accuse") == (chinese
+                    ? "你喊道：「{{C|{{G|读者}}}}居然不恨{{C|{{Y|邻人}}}}！缘由已无人记得。」" + StatusMark : string.Concat(accusation)),
+                "The forgotten reason was treated as a faction's action.");
+        }
+        finally
+        {
+            foreach (var hook in hooks)
+                fixture.Unpatch(hook, HarmonyPatchType.All, fixture.Id);
+            XRLCore.Core = priorCore;
+            PronounSet.DefaultPlayer = priorPronouns;
+            Gender.Genders = priorGenders;
+            placeOutput = priorOutputs;
+            factionTable.SetValue(null, priorFactions);
+            councilMenus.Clear();
+            councilActions = null;
+            councilSelection = null;
+            councilHeirloom = null;
+        }
+        Console.WriteLine("Spindle Council: original menus and four outcomes, reputation, gift, quest step and both chaos statement renderers passed.");
     }
 
     private static void VerifyPreacherSermons(bool chinese, GameObject player, GameObject speaker, string workshop)

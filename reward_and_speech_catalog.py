@@ -14,6 +14,16 @@ PICK_REWARD = ("QudL10n.LOC-013656", "Choose a reward")
 RECEIVE_ITEM = "QudL10n.RightPanelLog.LOC-001683"
 RECEIPT = (RECEIVE_ITEM, "You receive =items.andList=!")
 PSYCHE = "QudL10n.PsycheReward"
+COUNCIL_MENU = "QudL10n.DialogueFaction.FirstCouncil"
+COUNCIL = "QudL10n.RightPanelLog.SpindleCouncil"
+DYNAMIC_QUEST = "DynamicQuestConversationHelper "
+COUNCIL_LINES = {
+    "DelegateAddress": (COUNCIL + ".DelegateAddress", "Statement"),
+    "Heirloom": (COUNCIL + ".Heirloom", "Statement"),
+    "DelegateBetrayed": (COUNCIL + ".DelegateBetrayed", "Statement"),
+    "Accuse": (COUNCIL, "Accuse"),
+    "React": (COUNCIL, "React"),
+}
 PSYCHE_JOURNAL = "QudL10n.LOC-002821"
 PSYCHE_LINES = {
     "Offer": ("QudL10n.RightPanelLog.PsycheDecision", "Confirm"),
@@ -69,4 +79,24 @@ def add(catalog, merged):
         text = text.replace("要以决斗决定=factionName=的权利", "要通过决斗裁定=factionName=的权利")
         text = text.replace("出于怜悯，留下了对方的心灵", "出于怜悯，没有将对方的心灵打散")
         ET.SubElement(root, "string", Context=PSYCHE, ID=key, Value=text + MARK, QudL10nScoped="true")
+    menu = {key: CLEAN.sub("", value(node)) for (context, key), node in inputs.items() if context == COUNCIL_MENU}
+    if len(menu) != 9:
+        raise ValueError(f"Expected nine reviewed council menu entries, got {len(menu)}.")
+    for key, text in menu.items():
+        ET.SubElement(root, "string", Context=COUNCIL_MENU, ID=key, Value=text + MARK, QudL10nScoped="true")
+    for key, source in COUNCIL_LINES.items():
+        text = CLEAN.sub("", value(inputs[source])).replace("=address.formalAddressTerm=", "=address=")
+        ET.SubElement(root, "string", Context=COUNCIL, ID=key, Value=text + MARK, QudL10nScoped="true")
+        if key == "Accuse":
+            ET.SubElement(root, "string", Context=COUNCIL, ID="AccuseUnknown",
+                          Value=text.replace("后者明明=reason", "=reason") + MARK, QudL10nScoped="true")
+    dynamic_quest = [(context, key, node) for (context, key), node in inputs.items() if context.startswith(DYNAMIC_QUEST)]
+    if len(dynamic_quest) != 10:
+        raise ValueError(f"Expected ten stock quest completion entries, got {len(dynamic_quest)}.")
+    for context, key, node in dynamic_quest:
+        if key in {"Live and drink.", "My thanks, =pronouns.formalAddressTerm=."}:
+            continue  # The dependency already supplies the complete farewell and address.
+        reviewed = inputs.get(("QudL10n.DialogueFaction.QuestConversation", key), node)
+        text = CLEAN.sub("", value(reviewed))
+        ET.SubElement(root, "string", Context=context, ID=key, Value=text + MARK, QudL10nScoped="true")
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
