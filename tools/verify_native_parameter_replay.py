@@ -18,6 +18,7 @@ from native_template_catalog import (COLLISION_NOTICES, REALITY_FAILURE, SHORT_C
 from upstream_lookup_catalog import TEMPERATURE_REACHED
 from ability_status_catalog import SCOPE as STATUS_SCOPE
 from ability_lifecycle_catalog import SCOPE as ABILITY_SCOPE, TUTORIAL_APPENDIX
+from player_turn_catalog import LITERALS as PLAYER_TURN_SCOPES, MOVEMENT as TURN_MOVEMENT, SEED as TURN_SEED
 from mutation_catalog import MUTATION_WORKFLOW_SCOPES
 from chargen_catalog import CHARACTER_SHEET_SCOPES, LEGACY_PRONOUN_SCOPES
 from chronicle_spice_catalog import SCOPE as ANNAL_SCOPE, STORY_SITES
@@ -306,6 +307,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(LEGACY_PRONOUN_SCOPES)
     runtime_only.update(CHARACTER_SHEET_SCOPES)
     runtime_only.update(MUTATION_WORKFLOW_SCOPES)
+    runtime_only.update({*PLAYER_TURN_SCOPES, TURN_MOVEMENT, TURN_SEED})
     runtime_only.add(INCANTATION_MODIFIER)
     runtime_only.update({COLLISION, COMPANION, EXPLOSION_DEATH, QUILL_DAMAGE, QUILL_FRAGMENT_CONTEXT, RECIPE_INGREDIENT_SCOPE, "QudL10n.LOC-004366"})
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields

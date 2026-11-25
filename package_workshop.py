@@ -19,6 +19,7 @@ from numeric_notices import generate as numeric_catalog
 from conversation_catalog import add_conversations
 from place_catalog import add_cybernetics_displays, add_places, add_terminal_displays, add_visit_records
 from missile_catalog import generate as missile_catalog
+from player_turn_catalog import add_player_turn
 from mutation_catalog import OVERLAY as MUTATION_XML, add_mutation_workflow, add_variant_names, generate as mutation_catalog
 from chargen_catalog import EMBARK_XML, add_character_sheet, add_legacy_pronouns, generate as chargen_catalog
 from ability_status_catalog import generate as ability_status_catalog
@@ -256,7 +257,9 @@ def main():
         catalog = add_legacy_pronouns(catalog, args.merged_resources)
         catalog = add_character_sheet(catalog, args.merged_resources)
         catalog = add_mutation_workflow(catalog, args.merged_resources)
-        source = b"\n".join((source, (MOD / "MutationWorkflowPatch.cs").read_bytes()))
+        catalog, player_turn_labels = add_player_turn(catalog, args.merged_resources)
+        source = b"\n".join((source, (MOD / "MutationWorkflowPatch.cs").read_bytes(),
+                             (MOD / "PlayerTurnDisplayPatch.cs").read_bytes(), player_turn_labels))
         print(f"Map secret labels: {secret_labels} reviewed resources.")
         spice_rules, catalog = chronicle_spice_catalog(
             args.quest_release, args.fixed_audit, catalog, native_payload[SPICE_OUTPUT])
@@ -309,7 +312,7 @@ def main():
         coverage += "、固定与数值提示、射击中断及命中、地点及日志"
     if native_payload:
         coverage += "、变异说明及选择、角色创建、能力与状态"
-    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.137.0",
+    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.138.0",
                     Title="卡德洞窟简体中文 Harmony 预览",
                     Description=f"2.0.212.32 本地测试。汉化{coverage}，需要启用脚本模组及提供 zh 的语言包。")
     package("QudZhHarmonyPreview", {

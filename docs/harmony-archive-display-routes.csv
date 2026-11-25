@@ -172,3 +172,5 @@
 0600D57C,XRL.UI.StatusScreen.BuyRandomMutation,0.137.0,Harmony 直接挂钩,离线实跑空候选池，核对原随机种子并验证选择器、购买结果、成就和历史的调用点
 0600C706,XRL.World.Parts.Mutation.BaseMutation.GetDescription,0.137.0,Harmony 回退文本,原版使用 XML 加载变异说明，双语实跑无模板时的回退
 0600C707,XRL.World.Parts.Mutation.BaseMutation.GetLevelText,0.137.0,Harmony 回退文本,双语实跑无等级模板时的等级参数和回退
+0600457B,XRL.Core.XRLCore.PlayerTurn,0.138.0,Harmony 直接挂钩,45 处原版界面文案及移动菜单、种子和教程显示绑定通过双语离线验证
+06002644,JoppaTutorial.ExploreJoppa.LateUpdate,0.138.0,Harmony 直接挂钩,按原可选对象和菜单控件标识接通中文麦赫迈特选项的教程高亮

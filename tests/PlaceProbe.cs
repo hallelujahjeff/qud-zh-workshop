@@ -5,7 +5,9 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.Serialization;
 using System.Xml.Linq;
+using HallelujahJeff.QudZhWorkshopProbe;
 using HarmonyLib;
+using JoppaTutorial;
 using HistoryKit;
 using Newtonsoft.Json.Linq;
 using Qud.API;
@@ -15,6 +17,7 @@ using XRL.Annals;
 using XRL.Collections;
 using XRL.Core;
 using XRL.Names;
+using Strings = XRL.Language.Strings;
 using XRL.Rules;
 using XRL.UI;
 using XRL.World;
@@ -168,6 +171,7 @@ internal static partial class QuestPreviewProbe
             JournalAPI.Observations.Add(observation);
             ActivateTerminal(observation, header + observation.Text);
             Check(placeOutput[1].Channel == "journal", "Terminal reveal order changed for a regular journal note.");
+            VerifyPlayerTurnDisplays(chinese, catalogPath, workshop, game);
             VerifyGritGateScreens(chinese, catalogPath);
             VerifyCyberneticsTerminal(chinese, catalogPath);
             VerifyJournalNoteDisplays(chinese, workshop, game);
@@ -835,6 +839,159 @@ internal static partial class QuestPreviewProbe
         terminalQuest = (QuestID, QuestStepList);
         __result = true;
         return false;
+    }
+
+    private static (string Message, string Prompt, string Title, string Payload, bool Log, string CopyMessage) seedPopup;
+
+    private static bool CaptureSeedPopup(string Message, string Prompt, string Title, string CopyInfo, bool LogMessage, string CopyMessage,
+        ref ConsoleLib.Console.Keys __result)
+    {
+        seedPopup = (Message, Prompt, Title, CopyInfo, LogMessage, CopyMessage);
+        __result = default;
+        return false;
+    }
+
+    private static void VerifyPlayerTurnDisplays(bool chinese, string catalog, string workshop, XRLGame game)
+    {
+        var caller = AccessTools.Method(typeof(XRLCore), nameof(XRLCore.PlayerTurn));
+        var instructions = PatchProcessor.GetCurrentInstructions(caller);
+        var patch = typeof(PlayerTurnDisplayPatch);
+        var scopes = PlayerTurnLabels.Scopes.Values.ToHashSet();
+        var texts = XElement.Load(catalog).Elements("string").Where(node => scopes.Contains((string)node.Attribute("Context"))).ToDictionary(
+            node => ((string)node.Attribute("Context") ?? "", (string)node.Attribute("ID")),
+            node => (string)node.Attribute("Value") ?? node.Value);
+        var translate = AccessTools.Method(patch, nameof(PlayerTurnDisplayPatch.Label));
+        var translated = instructions.Select((op, index) => (op, index)).Where(item => item.op.Calls(translate))
+            .Select(item => instructions[item.index - 1].operand as string).ToArray();
+        Check(translated.Length == 45 && translated.Count(label => label == "Open") == 2
+            && translated.Count(label => label == "Control Mapping") == 4 && translated.Contains("&KRestore Checkpoint"),
+            "One or more stock turn labels bound in the wrong branches: " + string.Join(" / ", translated));
+        Check(translated.ToHashSet().SetEquals(PlayerTurnLabels.Scopes.Keys), "One or more staged turn labels have no stock consumer.");
+        foreach (var (raw, scope) in PlayerTurnLabels.Scopes)
+            Check(PlayerTurnDisplayPatch.Label(raw) == (chinese ? texts[(scope, raw)] : raw), "Wrong player-turn label: " + raw);
+
+        var showSeed = AccessTools.Method(patch, "ShowSeed");
+        var moves = AccessTools.Method(patch, nameof(PlayerTurnDisplayPatch.MovementRows));
+        var tutorial = typeof(TutorialPoiDisplayPatch);
+        Check(instructions.Count(op => op.Calls(showSeed)) == 1 && instructions.Count(op => op.Calls(moves)) == 1
+            && instructions.Count(op => op.Calls(AccessTools.Method(tutorial, nameof(TutorialPoiDisplayPatch.Bind)))) == 1,
+            "The native seed, movement or tutorial option display was not bound.");
+        Check(PatchProcessor.GetCurrentInstructions(AccessTools.Method(typeof(ExploreJoppa), nameof(ExploreJoppa.LateUpdate)))
+            .Count(op => op.Calls(AccessTools.Method(tutorial, nameof(TutorialPoiDisplayPatch.Highlight)))) == 1,
+            "The tutorial highlight did not follow the native menu.");
+
+        var movement = new GetMovementCapabilitiesEvent { IncludeAttacks = true };
+        var ready = new ActivatedAbilityEntry { DisplayName = "Charge", Enabled = true, Toggleable = true, ToggleState = true };
+        var blocked = new ActivatedAbilityEntry { DisplayName = "Juke", Enabled = false, Toggleable = true };
+        var disabledAttack = new ActivatedAbilityEntry { DisplayName = "Death From Above", Enabled = false, Toggleable = true, ToggleState = true };
+        movement.Add("Charge", "CmdCharge", 30, ready, IsAttack: true);
+        movement.Add("Juke", "CmdJuke", 25, blocked);
+        movement.Add("Death From Above", "CmdDeathFromAbove", 40, disabledAttack, IsAttack: true);
+        movement.Add("{{K|Move to Point of Interest}}", "CmdMoveToPointOfInterest", 20);
+        movement.Add("Move to Square", "CmdMoveTo", 10);
+        movement.Add("Move to Zone Edge", "CmdMoveToZoneEdge", 11);
+        movement.Add("Move Direction Until Stopped", "CmdWalk", 12);
+        movement.Add("Move Direction One Square", "CmdMoveDirection", 13);
+        movement.Add("Attack Direction", "CmdAttackDirection", 14, IsAttack: true);
+        movement.Add("Move to Point of Interest", "FixtureUncoloredPoi", 15);
+        movement.Add("High-Fidelity Matter Recompositer", "FixtureHighFidelity", 16);
+        movement.Add("Matter Recompositer", "FixtureRecompositer", 17);
+        movement.Add("Ley Shift", "CommandLeyShift", 18);
+        movement.Add("Recoil", "FixtureRecoil", 19);
+        movement.Add("A custom move", "CmdCustom", 50);
+        string[] original = movement.Descriptions.ToArray(), commands = movement.Commands.ToArray();
+        var order = movement.Order.ToArray();
+        string[] shown = PlayerTurnDisplayPatch.MovementRows(movement);
+        string[] reviewed = {
+            "移动到指定格", "移动到区域边缘", "沿指定方向移动直至停止", "沿指定方向移动一格", "向指定方向攻击 {{W|[攻击]}}",
+            "移动到兴趣点", "高保真物质重组器", "物质重组器", "地脉挪移", "回溯", "{{K|移动到兴趣点}}",
+            "{{K|闪避 [关闭]" + StatusMark + "}}", "冲锋 {{W|[攻击]}} {{g|[开启]}}",
+            "{{K|从天而降 [攻击] [开启]" + StatusMark + "}}", "A custom move",
+        };
+        for (int i = 0; i < reviewed.Length; i++)
+        {
+            string expected = chinese ? reviewed[i] : original[i];
+            if (chinese && i != reviewed.Length - 1 && !expected.Contains(StatusMark))
+                expected += StatusMark;
+            Check(shown[i] == expected, "Native movement row lost order, labels or colors: " + shown[i] + " / " + expected);
+        }
+        Check(movement.Descriptions.SequenceEqual(original) && movement.Commands.SequenceEqual(commands) && movement.Order.SequenceEqual(order)
+            && movement.Abilities[movement.Commands.IndexOf("CmdCharge")] == ready, "Movement rendering changed native selections.");
+
+        const string prompt = " {{W|C}} - Copy seed  {{W|ESC}} - Exit ";
+        const string payload = "7E_59-QUZ";
+        string MakeReport(string mode) => "\n\n           " + mode + " mode.\n\n           Turn 180\n\n          World seed: " + payload + "     \n\n\n   ";
+        var popup = AccessTools.Method(typeof(Popup), nameof(Popup.ShowBlockWithCopy));
+        var capture = AccessTools.Method(typeof(QuestPreviewProbe), nameof(CaptureSeedPopup));
+        var fixture = new Harmony("hallelujahjeff.qud.zh.playerturn.fixture");
+        fixture.Patch(popup, prefix: new HarmonyMethod(capture) { priority = Priority.First });
+        try
+        {
+            foreach (var (mode, label) in new[] {
+                ("Classic", "经典"), ("Daily", "每日挑战"), ("Roleplay", "角色扮演"), ("Wander", "漫游"), ("Tutorial", "教程"),
+                ("RoleplayNoCheckpoint", "角色扮演（检查点已关闭）"), ("WanderNoCheckpoint", "漫游（检查点已关闭）"), ("Custom mode", "Custom mode"),
+            })
+            {
+                string raw = MakeReport(mode);
+                string copy = Strings._S("Core Popup World Seed Copy Message", "World seed copied to your clipboard.");
+                showSeed.Invoke(null, new object[] { raw, prompt, "", payload, true, copy });
+                Check(seedPopup.Message == (chinese ? "\n\n           游戏模式：" + label + "\n\n           第 180 回合\n\n          世界种子：" + payload + StatusMark + "     \n\n\n   " : raw)
+                    && seedPopup.Prompt == (chinese ? " {{W|C}} - 复制种子  {{W|ESC}} - 退出" + StatusMark + " " : prompt)
+                    && seedPopup.Title == "" && seedPopup.Payload == payload && seedPopup.Log && seedPopup.CopyMessage == copy,
+                    "Seed popup lost the original value or arguments: " + seedPopup);
+            }
+        }
+        finally
+        {
+            fixture.Unpatch(popup, capture);
+        }
+
+        var me = new GameObject();
+        GC.SuppressFinalize(me);
+        var step = new ExploreJoppa { mehmet = me };
+        const string oldId = "QudTextMenuItem:mehmet [ne]";
+        var points = new List<PointOfInterest> { new(), new() { Object = me } };
+        string[] options = { "first point", "{{Y|麦赫迈特}} [东北]" };
+        char[] hotkeys = { 'a', 'b' };
+        string expectedId = "QudTextMenuItem:" + Popup.GetPopupOption(1, options, hotkeys).simpleText;
+        TutorialPoiDisplayPatch.BindOption(step, points, options, hotkeys);
+        Check(TutorialPoiDisplayPatch.Highlight(oldId, step) == (chinese ? expectedId : oldId)
+            && points[1].Object == me, "The tutorial highlight does not match the translated stock row.");
+        TutorialPoiDisplayPatch.BindOption(step, new List<PointOfInterest> { new() }, options, hotkeys);
+        Check(TutorialPoiDisplayPatch.Highlight(oldId, step) == oldId, "The tutorial retained a stale menu selection.");
+
+        const string pocket = "You're in a pocket dimension with no worldmap.";
+        var previous = game.ZoneManager;
+        game.ZoneManager = new ZoneManager();
+        try
+        {
+            WithWorkshopStatusStrings(chinese, workshop, () =>
+            {
+                foreach (var (scope, raw, zh) in new[] {
+                    ("Core Move Command Popup Title", "Select Move Style", "选择移动方式"),
+                    ("Core Quit Text", "Quit Without Saving", "不存档退出"),
+                    ("Core Abandon Text", "Abandon Character", "放弃角色"),
+                    ("Core Saved Notify", "Game saved!", "游戏已保存！"),
+                })
+                {
+                    string text = Strings._S(scope, raw);
+                    Check(chinese ? NativeParameterReplacers.StripRoundMarks(text) == zh : text == raw,
+                        "The native player menu lookup did not load: " + scope + " / " + text);
+                }
+                var zone = Blank<Zone>();
+                zone.ZoneID = "Fixture.0.0.0.0.10";
+                zone.SetZoneProperty("SpecialUpMessage", Strings._S("Tzimtzlum WorldZoneFactory SpecialUpMessage", pocket));
+                string notice = zone.SpecialUpMessage();
+                Check(chinese ? (notice.Contains("袋状次元") || notice.Contains("口袋维度")) && !notice.Contains("worldmap")
+                    : notice == pocket, "The pocket dimension climb message did not reach its original display source: " + notice);
+            });
+        }
+        finally
+        {
+            game.ZoneManager = previous;
+        }
+        System.Console.WriteLine("Player turn: " + (chinese ? "zh" : "en")
+            + " 45 stock labels, seed popup arguments, movement order and status, tutorial control ID and pocket dimension lookup passed.");
     }
 
     private static void VerifyGritGateScreens(bool chinese, string catalogPath)
