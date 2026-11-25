@@ -16,6 +16,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Capabilities;
     using XRL.World.Effects;
     using XRL.World.Parts;
+    using XRL.World.Parts.Mutation;
     using XRL.World.Text.Delegates;
 
     internal static partial class AbilityStatusText
@@ -32,7 +33,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static readonly Regex StatusNumber = new Regex(@"\A[+-]?[0-9]+\z");
         private static readonly Regex StatusDice = new Regex(@"\A[+-]?[0-9]+(?:[dD][0-9]+(?:[+-][0-9]+)?)?\z");
 
-        private enum PanelValue { None, Number, Dice, Name, Text }
+        private enum PanelValue { None, Number, Dice, Name, Text, Stat }
 
         private readonly struct PanelFrame
         {
@@ -174,6 +175,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return exact;
             if (effect is Stuck stuck && StuckLabel(stuck, source) is string restraint)
                 return restraint;
+            if (effect is Enclosed or Engulfed && ContainmentLabel(effect, source) is string contained)
+                return contained;
             return SupportedEffectName(effect, kind, source) ?? source;
         }
 
@@ -227,6 +230,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 source = "Stained by liquid.";
             if (!description && effect is Stuck stuck)
                 return StuckDetails(stuck, source);
+            if (!description && CompositeEffectDetails(effect, source) is string composed)
+                return composed;
             string kind = effect switch
             {
                 Bleeding => nameof(Bleeding),
@@ -234,6 +239,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 Poisoned => nameof(Poisoned),
                 _ => effect.GetType().Name,
             };
+            return MatchPanel(kind, source, description);
+        }
+
+        private static string MatchPanel(string kind, string source, bool description = false)
+        {
             if (!ReviewedPanelFrames.TryGetValue((kind, description), out var frames))
                 return null;
             foreach (var frame in frames)
@@ -244,6 +254,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     return localized.StartReplace().SetArgument("name", PanelReference(value), Silent: true).ToString();
                 if (frame.Value == PanelValue.Text)
                     return localized.StartReplace().SetArgument("name", NativeParameterReplacers.StripRoundMarks(value), Silent: true).ToString();
+                if (frame.Value == PanelValue.Stat)
+                    return localized.StartReplace().SetArgument("stat", Text("StatAttribute:" + value) ?? value, Silent: true).ToString();
                 return value == null ? localized : localized.StartReplace().SetArgument("amount", value, Silent: true).ToString();
             }
             return null;
@@ -254,6 +266,110 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static string PanelReference(string text)
             => NarrativeDisplayPatch.Reference(NativeParameterReplacers.StripRoundMarks(text));
+
+        private static string CompositeEffectDetails(Effect effect, string source)
+        {
+            switch (effect)
+            {
+                case Enclosed enclosed when enclosed.EnclosedBy?.GetPart<Enclosing>() is Enclosing part:
+                    return ContainmentDetails(source, part.EffectDescriptionPrefix, part.EffectDescriptionPostfix);
+                case Engulfed engulfed when engulfed.EngulfedBy?.GetPart<Engulfing>() is Engulfing part:
+                    return ContainmentDetails(source, part.EffectDescriptionPrefix, part.EffectDescriptionPostfix);
+                case Running:
+                    return AddPanelMark(TranslateLines("RunningLines", source));
+                case Rubbergum_Tonic:
+                    return AddPanelMark(TranslateLines("RubbergumLines", source));
+                case Shamed shamed:
+                    return ShamedDetails(shamed, source);
+                case Unpiloted unpiloted when unpiloted.CanTakeAction && unpiloted.SpeedPenaltyPercent > 0
+                    && unpiloted.SpeedPenaltyPercent % 100 == 0:
+                    int multiplier = unpiloted.SpeedPenaltyPercent / 100 + 1;
+                    return source == "This creature performs non-movement actions " + Translator.Multiplicative(multiplier) + " as slowly."
+                        ? PanelText("Unpiloted.Multiplier")?.StartReplace().SetArgument("amount", multiplier).ToString()
+                        : null;
+                case ItemEffectBonusMutation<Teleportation> bonus:
+                    return GrantedTeleportDetails(bonus, source);
+                default:
+                    return null;
+            }
+        }
+
+        private static string TranslateLines(string kind, string source)
+        {
+            string[] lines = source.Split('\n');
+            bool modified = false;
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (MatchPanel(kind, lines[i]) is not string translated)
+                    continue;
+                lines[i] = NativeParameterReplacers.StripRoundMarks(translated);
+                modified = true;
+            }
+            return modified ? string.Join("\n", lines) : null;
+        }
+
+        private static string AddPanelMark(string text) => text == null ? null
+            : NativeParameterReplacers.StripRoundMarks(text) + CombatNoticeText.Mark;
+
+        private static string ContainmentDetails(string source, string prefix, string postfix)
+        {
+            prefix ??= "";
+            postfix = postfix?.TrimEnd('\n') ?? "";
+            int length = source.Length - prefix.Length - postfix.Length;
+            if (length <= 0 || !source.StartsWith(prefix, StringComparison.Ordinal) || !source.EndsWith(postfix, StringComparison.Ordinal))
+                return null;
+            string body = TranslateLines("ContainmentLines", source.Substring(prefix.Length, length));
+            if (body == null)
+                return null;
+            if (postfix == "Adds 10 levels to mental mutations.")
+                postfix = PanelText("Enclosed.PsiAmp") ?? postfix;
+            return AddPanelMark(prefix + body + postfix);
+        }
+
+        private static string ContainmentLabel(Effect effect, string source)
+        {
+            string prefix = effect is Enclosed ? "{{C|enclosed in " : "{{B|engulfed by ";
+            if (source.Length <= prefix.Length + 2 || !source.StartsWith(prefix, StringComparison.Ordinal)
+                || !source.EndsWith("}}", StringComparison.Ordinal))
+                return null;
+            return PanelText(effect is Enclosed ? "Enclosed.Label" : "Engulfed.Label")?.StartReplace()
+                .SetArgument("name", PanelReference(source.Substring(prefix.Length, source.Length - prefix.Length - 2)), Silent: true).ToString();
+        }
+
+        private static string ShamedDetails(Shamed effect, string source)
+        {
+            int penalty = -effect.Penalty;
+            int speed = effect.Object == null ? -effect.SpeedPenaltyPercent : -effect.SpeedPenalty;
+            string prefix = $"{penalty} DV\n{penalty} to-hit\n{penalty} Willpower\n{penalty} Ego\n";
+            string key = effect.Object == null ? "Preview" : speed == 0 ? "Base" : "Speed";
+            string suffix = key == "Preview" ? speed + "% Quickness" : key == "Speed" ? speed + " Quickness" : "";
+            return source == prefix + suffix ? PanelText("Shamed." + key)?.StartReplace()
+                .SetArgument("penalty", penalty).SetArgument("speed", speed, Silent: true).ToString() : null;
+        }
+
+        private static string GrantedTeleportDetails(ItemEffectBonusMutation<Teleportation> effect, string source)
+        {
+            const string mutation = "Teleportation";
+            if (effect._MutationDisplayName != mutation || PanelText("Granted.Teleportation") is not string name)
+                return null;
+            int tier = effect.Tier;
+            bool added = effect.mutationWasAdded;
+            string english = added ? $"Can use {mutation} at level {tier}."
+                : tier.Signed() + (tier == 1 ? " level to " : " levels to ") + mutation + ".";
+            string branch = added ? "MutationWasAdded" : "MutationImproved";
+            string raw = added ? "Can use =mutation= at level =tier=." : "=tier.signed= =tier.pluralize:level= to =mutation=.";
+            if (source != english && source != Strings._T("FollowersGetTeleport GetDetails " + branch, raw)
+                .SetArgument("mutation", mutation).SetArgument("tier", tier).ToString())
+                return null;
+            return PanelText(added ? "Granted.Added" : "Granted.Improved")?.StartReplace()
+                .SetArgument("mutation", NativeParameterReplacers.StripRoundMarks(name)).SetArgument("tier", tier).ToString();
+        }
+
+        internal static string CookingDescription(string original, bool action)
+        {
+            return QuestText.IsChinese && original == (action ? "[action takes place]" : "[effect]")
+                ? PanelText(action ? "Cooking.TriggeredAction" : "Cooking.Unit") ?? original : original;
+        }
 
         private static bool IsGrabbed(Stuck effect) => effect.Adjective is "grabbed" or "抓取" or "被抓住";
 
@@ -362,6 +478,19 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 ?? original;
 
         internal static string BookEmpty(string original) => Text("Book:Empty") ?? original;
+    }
+
+    [HarmonyPatch]
+    internal static class CookingFallbackPatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods() => new[]
+        {
+            AccessTools.DeclaredMethod(typeof(ProceduralCookingTriggeredAction), nameof(ProceduralCookingTriggeredAction.GetDescription)),
+            AccessTools.DeclaredMethod(typeof(ProceduralCookingEffectUnit), nameof(ProceduralCookingEffectUnit.GetDescription)),
+        };
+
+        private static void Postfix(MethodBase __originalMethod, ref string __result)
+            => __result = AbilityStatusText.CookingDescription(__result, __originalMethod.DeclaringType == typeof(ProceduralCookingTriggeredAction));
     }
 
     [HarmonyPatch]

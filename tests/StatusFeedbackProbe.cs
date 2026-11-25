@@ -16,6 +16,8 @@ using XRL.World.Anatomy;
 using XRL.World.Capabilities;
 using XRL.World.Effects;
 using XRL.World.Parts;
+using XRL.World.Parts.Mutation;
+using XRL.World.Parts.Skill;
 
 internal static partial class QuestPreviewProbe
 {
@@ -27,6 +29,7 @@ internal static partial class QuestPreviewProbe
         internal bool Save;
         internal int Saves;
         internal int LogsAtParticle;
+        internal bool PopupLogs;
         internal readonly List<(string Text, char Color)> Particles = new();
         internal readonly List<string> Popups = new();
     }
@@ -66,7 +69,7 @@ internal static partial class QuestPreviewProbe
 
     private static bool FeedbackPopup(string Message, bool LogMessage, bool CopyScrap, bool Capitalize, bool DimBackground)
     {
-        Check(!LogMessage && CopyScrap && Capitalize && DimBackground, "A status failure changed its popup channel.");
+        Check(LogMessage == feedback.PopupLogs && CopyScrap && Capitalize && DimBackground, "A status failure changed its popup channel.");
         feedback.Popups.Add(Message);
         return false;
     }
@@ -550,6 +553,7 @@ internal static partial class QuestPreviewProbe
                 Check(subject.Stat("MoveSpeed") == 100, "Water movement did not restore the original speed.");
             }
             System.Console.WriteLine("Named effect panels: prone support, visible and anonymous marks, restraint clauses and signed water movement passed.");
+            VerifyCompositeEffectPanels(chinese, subject, support, Show);
         }
         finally
         {
@@ -559,5 +563,207 @@ internal static partial class QuestPreviewProbe
             PronounSet.DefaultPlayer = oldPronouns;
             core.Game = previous;
         }
+    }
+
+    private static void VerifyCompositeEffectPanels(bool chinese, GameObject subject, GameObject container, Action<Effect> show)
+    {
+        const string mark = "〔第2轮〕";
+        string Text(string zh, string en, bool marked = true) => chinese ? zh + (marked ? mark : "") : en;
+        void CheckPanel(Effect effect, string expected)
+        {
+            var panel = ReadStockEffectPanel(subject, effect);
+            string shown = Campfire.ProcessEffectDescription(expected, subject).TrimEnd().Replace("\n", "\n  ");
+            Check(panel.Details == shown && panel.Book.Contains(shown), "Wrong composite status display for " + effect.GetType().Name + ": " + panel);
+        }
+
+        container.Render.DisplayName = chinese ? "{{Y|隔室}}" : "{{Y|chamber}}";
+        foreach (bool swallowed in new[] { false, true })
+        {
+            IPart part = swallowed ? new Engulfing() : new Enclosing();
+            part.ParentObject = container;
+            container.AddPart(part, DoRegistration: false);
+            void Set(string name, object value) => AccessTools.Field(part.GetType(), name).SetValue(part, value);
+            foreach (var (periodic, target, stat, chance, failOnly, escape, exit) in new[] {
+                (0, 0, "", 0, false, "", ""),
+                (100, 0, "", 100, false, "", "\n离开会受到伤害。"),
+                (25, 0, "", 35, false, "", "\n离开可能受到伤害。"),
+                (100, 12, "Strength", 100, true, "\n能否脱身取决于力量。", "\n尝试离开而失败会受到伤害。"),
+                (25, 12, "", 100, false, "\n离开不一定成功。", "\n尝试离开会受到伤害。"),
+                (100, 12, "Agility", 31, true, "\n能否脱身取决于敏捷。", "\n尝试离开而失败可能受到伤害。"),
+                (100, 12, "Intelligence", 31, false, "\n能否脱身取决于智力。", "\n尝试离开可能受到伤害。"),
+            })
+            {
+                const string prefix = "{{C|告示}}";
+                Set("EffectDescriptionPrefix", prefix);
+                Set("EffectDescriptionPostfix", "Adds 10 levels to mental mutations.\n");
+                Set("AVBonus", 2);
+                Set("DVPenalty", 3);
+                Set("Damage", "1d3");
+                Set("DamageChance", periodic);
+                Set("ExitSaveTarget", target);
+                Set("ExitSaveStat", stat);
+                Set("ExitDamageChance", chance);
+                Set("ExitDamageFailOnly", failOnly);
+                Effect effect = swallowed ? new Engulfed(container) : new Enclosed(container);
+                show(effect);
+                string raw = effect.GetDetails();
+                string local = prefix + "护甲值 +2。\n闪避值 -3。"
+                    + (periodic == 100 ? "\n定期造成伤害。" : periodic > 0 ? "\n可能定期造成伤害。" : "")
+                    + (swallowed ? "\n挣脱前无法移动。" : "\n必须先花费一回合离开才能移动。")
+                    + escape + exit + "\n精神变异等级提高 10 级。";
+                CheckPanel(effect, Text(local, raw));
+                string title = ReadStockEffectPanel(subject, effect).Name;
+                Check(chinese ? ColorUtility.StripFormatting(title) == (swallowed ? "被隔室吞没" : "被关在隔室中") + mark
+                    : title == effect.DisplayName, "The enclosure or engulfment title lost its name or English fallback: " + title);
+                Check(effect.Duration > 0 && (swallowed ? ((Engulfed)effect).EngulfedBy : ((Enclosed)effect).EnclosedBy) == container,
+                    "Reading a containment effect changed its owner or duration.");
+            }
+            var unknown = new Examiner { ParentObject = container, Complexity = 4, KeepTile = true, Unknown = null, Alternate = null };
+            container.AddPart(unknown, DoRegistration: false);
+            unknown.EpistemicStatus = 0;
+            Set("MustBeUnderstood", true);
+            Effect concealed = swallowed ? new Engulfed(container) : new Enclosed(container);
+            show(concealed);
+            string obscured = concealed.GetDetails();
+            Check(!container.Understood() && obscured == null, "Unidentified containment exposed details: " + obscured
+                + " / status " + container.GetEpistemicStatus() + " / player " + subject.IsPlayer());
+            unknown.EpistemicStatus = 2;
+            Check(container.Understood() && concealed.GetDetails() != null, "Examined containment no longer opens its details.");
+            container.RemovePart(unknown);
+            if (swallowed)
+            {
+                var movement = AccessTools.Method(typeof(Engulfed), nameof(Engulfed.HandleEvent), new[] { typeof(CanChangeMovementModeEvent) });
+                var formatter = AccessTools.Method(AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.StatusFeedbackPatch"), "EngulfedBlocked");
+                var posture = AccessTools.Method(typeof(Engulfed), nameof(Engulfed.FireEvent), new[] { typeof(Event) });
+                Check(new[] { movement, posture }.All(method => PatchProcessor.GetCurrentInstructions(method).Count(op => op.Calls(formatter)) == 1),
+                    "Both stock swallowed failure outputs must bind exactly once.");
+                var blocked = new Engulfed(container);
+                show(blocked);
+                var game = The.Game;
+                try
+                {
+                    foreach (bool player in new[] { true, false })
+                    foreach (bool message in new[] { true, false })
+                    {
+                        game.Player._Body = player ? subject : container;
+                        feedback.PopupLogs = true;
+                        feedback.Popups.Clear();
+                        Check(!blocked.FireEvent(Event.New("CanChangeBodyPosition").SetFlag("ShowMessage", message))
+                            && feedback.Popups.SequenceEqual(player && message
+                                ? new[] { Text("你被{{Y|隔室}}吞在体内，无法这么做。", "You cannot do that while engulfed by "
+                                    + container.the + container.ShortDisplayName + ".") } : Array.Empty<string>()),
+                            "The stock swallowed posture popup gate or name changed: " + string.Join(",", feedback.Popups));
+                        feedback.PopupLogs = false;
+                        feedback.Popups.Clear();
+                        Check(!blocked.HandleEvent(new CanChangeMovementModeEvent { Object = subject, ShowMessage = message })
+                            && feedback.Popups.SequenceEqual(player && message
+                                ? new[] { Text("你被{{Y|隔室}}吞在体内，无法这么做。", "You cannot do that while engulfed by "
+                                    + container.t() + ".") } : Array.Empty<string>()),
+                            "The stock swallowed movement popup gate or name changed: " + string.Join(",", feedback.Popups));
+                    }
+                }
+                finally
+                {
+                    game.Player._Body = subject;
+                    feedback.PopupLogs = false;
+                }
+            }
+            container.RemovePart(part);
+        }
+
+        foreach (var (hurdle, pistol, enhanced, duration) in new[] {
+            (false, false, false, 1), (false, true, false, 3), (true, false, true, 9999),
+        })
+        {
+            IPart hurdlePart = hurdle ? new Tactics_Hurdle { ParentObject = subject } : null;
+            IPart pistolPart = pistol ? new Pistol_SlingAndRun { ParentObject = subject } : null;
+            if (hurdlePart != null) subject.AddPart(hurdlePart, DoRegistration: false);
+            if (pistolPart != null) subject.AddPart(pistolPart, DoRegistration: false);
+            subject.SetIntProperty("EnhancedSprint", enhanced ? 1 : 0);
+            var running = new Running { Duration = duration, MovespeedBonus = 40 };
+            show(running);
+            string raw = running.GetDetails();
+            string expected = chinese && !hurdle ? raw.Replace("-5 DV", "闪避值 -5") + mark : raw;
+            CheckPanel(running, expected);
+            Check(!hurdle == raw.StartsWith("-5 DV", StringComparison.Ordinal) && running.Duration == duration
+                && running.MovespeedBonus == 40 && (chinese ? raw.Contains("移动") : raw.Contains("move speed"))
+                && (enhanced ? !raw.Contains("10") : raw.Contains("-10")), "The normal sprint branch changed: " + raw);
+            if (chinese)
+                Check(!Regex.IsMatch(expected, @"\b(?:rounds?|duration|pistols?|Left)\b", RegexOptions.IgnoreCase),
+                    "An existing sprint template retained an English word.");
+            if (hurdlePart != null) subject.RemovePart(hurdlePart);
+            if (pistolPart != null) subject.RemovePart(pistolPart);
+        }
+        subject.RemoveIntProperty("EnhancedSprint");
+
+        var previousActor = statusBookActor;
+        string previousName = statusBookActorName;
+        statusBookActorName = subject.DisplayName;
+        statusBookActor = subject;
+        try
+        {
+            foreach (bool trueKin in new[] { false, true })
+            {
+                statusFixtureTrueKin = trueKin;
+                var tonic = new Rubbergum_Tonic();
+                show(tonic);
+                string raw = tonic.GetDetails();
+                string saving = SavingThrows.GetSaveBonusDescription(5, "Restraint") + "\n" + SavingThrows.GetSaveBonusDescription(-5, "Bleeding");
+                int fraction = trueKin ? 25 : 50;
+                string expected = "电击抗性 +100\n寒冷抗性 +" + (trueKin ? 50 : 25) + "\n护甲值 -1\n" + saving
+                    + $"\n只承受 {fraction}% 的钝击伤害。\n只承受 {fraction}% 的坠落伤害。\n不会被抓住。";
+                CheckPanel(tonic, Text(expected, raw));
+            }
+        }
+        finally
+        {
+            statusFixtureTrueKin = null;
+            statusBookActor = previousActor;
+            statusBookActorName = previousName;
+        }
+
+        var renderer = AccessTools.Method(AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.AbilityStatusText"), "EffectDetails");
+        const string shamedBase = "闪避值 -4\n命中 -4\n意志 -4\n自我 -4";
+        foreach (int speed in new[] { 0, 12 })
+        {
+            var shame = new Shamed { Penalty = 4, SpeedPenalty = speed };
+            show(shame);
+            CheckPanel(shame, Text(shamedBase + (speed == 0 ? "" : "\n迅捷 -12"), shame.GetDetails()));
+        }
+        var preview = new Shamed { Penalty = 4, SpeedPenaltyPercent = 15 };
+        Check((string)renderer.Invoke(null, new object[] { preview }) == Text(shamedBase + "\n迅捷 -15%", preview.GetDetails()),
+            "The detached shame preview changed its percentage.");
+        foreach (var (penalty, canAct, expected) in new[] {
+            (0, false, "无法行动。"), (100, true, "非移动动作的耗时为平时的 2 倍。"),
+            (200, true, "非移动动作的耗时为平时的 3 倍。"),
+            (30, true, "非移动动作的行动力消耗 +30%。"), (-20, true, "非移动动作的行动力消耗 -20%。"),
+        })
+        {
+            var unpiloted = new Unpiloted(penalty, canAct);
+            show(unpiloted);
+            CheckPanel(unpiloted, Text(expected, unpiloted.GetDetails()));
+            Check(unpiloted.SpeedPenaltyPercent == penalty && unpiloted.CanTakeAction == canAct, "Vehicle action flags changed during display.");
+        }
+        foreach (var (added, tier) in new[] { (true, 3), (false, 1), (false, 2) })
+        {
+            var effect = new ItemEffectBonusMutation<Teleportation> {
+                DisplayName = "Teleportation granted", MutationDisplayName = "Teleportation", mutationWasAdded = added, Tier = tier,
+            };
+            show(effect);
+            string expected = added ? "可以使用 3 级的传送。" : "传送的等级 +" + tier + "。";
+            CheckPanel(effect, Text(expected, effect.GetDetails()));
+            Check(effect.Tier == tier && effect.MutationDisplayName == "Teleportation", "Reading the grant rewrote the mutation identity or tier.");
+        }
+        string trigger = Text("［触发效果］", "[action takes place]");
+        string unit = Text("［烹饪效果］", "[effect]");
+        var action = new ProceduralCookingTriggeredAction();
+        var ingredient = new ProceduralCookingEffectUnit();
+        var meal = new ProceduralCookingEffectWithTrigger();
+        meal.AddUnit(ingredient);
+        meal.triggeredActions.Add(action);
+        Check(action.GetNotification() == trigger && ingredient.GetTemplatedDescription() == unit
+            && meal.GetTemplatedProceduralEffectDescription().Contains(trigger) && meal.GetProceduralEffectDescription().Contains(unit),
+            "The cooking fallback failed in the original recipe or notification chain.");
+        System.Console.WriteLine("Composite status panels: containment branches, sprint skills, both tonic genotypes, shame, vehicle, mutation grants and cooking fallbacks passed.");
     }
 }

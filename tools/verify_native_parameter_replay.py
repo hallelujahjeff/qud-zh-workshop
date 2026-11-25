@@ -25,7 +25,7 @@ from upstream_lookup_catalog import (
 from map_secret_catalog import COMPOSED_IDS, EXISTING_FIXED, audited_labels
 from status_notice_catalog import (
     DAMAGE_DEFAULT, DAMAGE_IMPALEMENT, DAMAGE_SHRAPNEL, HOOKED_BREAK, IMPALER, LATCH_DETAILS, MARK as STATUS_MARK, MEAL, SPOT,
-    CRACKED_NOTICE, CRIPPLE_NOTICE, EFFECT_PANEL_SCOPE, MELEE_GUARD, MELEE_HIT, MELEE_INTERRUPT, MELEE_OUTCOME, STATUS_FEEDBACK,
+    CRACKED_NOTICE, CRIPPLE_NOTICE, EFFECT_PANEL_SCOPE, ENGULFMENT, MELEE_GUARD, MELEE_HIT, MELEE_INTERRUPT, MELEE_OUTCOME, STATUS_FEEDBACK,
     TRAP_CAUSE, TWO_HEADED,
 )
 from cookbook_catalog import CLUES as TITLE_CLUES, FOCAL, READING as MARKOV_READING, SCOPE as TITLE_SCOPE
@@ -227,7 +227,7 @@ def verify(game, merged, review, audit, out):
                                                 GLITCH, FRENZY, SUNSLAG_JOURNAL, REWARD, WRAPPER, ENDING, DISCOVERY, RECEIVE_ITEM, CULT, CONFIRM,
                                                 *SAVE_RESULT, CONSUMED, SPECIAL_DEATH, PSYCHE, DESCRIPTION_SCOPE,
                                                 MELEE_HIT, MELEE_INTERRUPT, MELEE_OUTCOME, MELEE_GUARD, STATUS_FEEDBACK,
-                                                CRACKED_NOTICE, CRIPPLE_NOTICE} | RUNTIME_FIELDS | TEMPERATURES.keys() | RITUAL | DAMAGE_DEATH
+                                                CRACKED_NOTICE, CRIPPLE_NOTICE, ENGULFMENT} | RUNTIME_FIELDS | TEMPERATURES.keys() | RITUAL | DAMAGE_DEATH
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
                 and case["context"] not in runtime_only]
     for index, case in enumerate(fixtures):
@@ -263,6 +263,19 @@ def verify(game, merged, review, audit, out):
             fixtures.append({"name": f"Named status panel {index} / {name}", "context": key[0], "id": key[1],
                              "reader": "stock-string-frame", "arguments": arguments, "expected": expected, "suffix": STATUS_MARK})
     tested.update(named_panels)
+    composite_values = {"stat": ("敏捷", "敏捷"), "penalty": (-4, "-4"), "speed": (-10, "-10"),
+                        "mutation": ("传送", "传送"), "tier": (2, "2"), "tier.signed": (2, "+2")}
+    for key in sorted(key for key in fields if key[0] == EFFECT_PANEL_SCOPE
+                      and any(f"={slot}=" in fields[key] for slot in composite_values)):
+        expected = fields[key].removesuffix(STATUS_MARK)
+        arguments = {}
+        for slot, (value, rendered) in composite_values.items():
+            if f"={slot}=" in expected:
+                expected = expected.replace(f"={slot}=", rendered)
+                arguments[slot.split(".", 1)[0]] = value
+        fixtures.append({"name": "Composite status panel " + key[1], "context": key[0], "id": key[1],
+                         "reader": "stock-string-frame", "arguments": arguments, "expected": expected, "suffix": STATUS_MARK})
+        tested.add(key)
     stain_titles = {(EFFECT_PANEL_SCOPE, "LiquidStained.Title." + form) for form in ("Single", "Mixed")}
     if any(context.startswith(DIMENSION_SCOPE) for context, _ in fields):
         identities = [case for case in archive_cases

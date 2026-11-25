@@ -48,8 +48,11 @@ ARMOR_PANEL_LABELS = (
     ("ShatteredArmor", "QudL10n.LOC-007084", "{{r|cracked}}"),
 )
 EFFECT_PANEL_SCOPE = "QudL10n.Character.ReviewedEffectPanels"
+ENGULFMENT = "QudL10n.RightPanelLog.Engulfment"
 EFFECT_PANELS = (
     ("Bleeding", "QudL10n.LOC-006830", "Details", "Dice", 4),
+    ("ContainmentLines", "Enclosed Effect Details", "Details", "Stat", 13),
+    ("ContainmentLines", "Engulfed Effect Details", "Details", "None", 1, "Cannot move until @they break free.\n"),
     ("EnergyCellChargeLevelEffect", "QudL10n.LOC-007149", "Details", "None", 1, "Nearly drained of core power."),
     ("ITimeDilated", "ITimeDilated Description", "Description", "Number", 1),
     ("ITimeDilated", "ITimeDilated Details", "Details", "Number", 1),
@@ -64,6 +67,8 @@ EFFECT_PANELS = (
     ("Prone", "Prone Details", "Details", "Name", 2),
     ("RifleMark", "RifleMark Effect Description", "Description", "Name", 1),
     ("RifleMark", "RifleMark Effect Details", "Details", "Name", 2),
+    ("RubbergumLines", "Rubbergum Tonic Details", "Details", "None", 9),
+    ("RunningLines", "Running Details DV Penalty", "Details", "None", 1),
     ("Rusted", "QudL10n.RightPanelLog.Rusted", "Details", "None", 1, "-70 Quickness\nDoesn't function properly."),
     ("Rusted", "QudL10n.RightPanelLog.Rusted", "Details", "None", 1,
      "Doesn't function properly and can't be equipped.\nWill erode into dust if rusted again."),
@@ -75,6 +80,8 @@ EFFECT_PANELS = (
     ("Swimming", "Swimming Details", "Details", "Number", 2),
     ("ToughnessBoosted", "ToughnessBoosted Details", "Details", "Number", 1),
     ("ToughnessDrained", "ToughnessDrained Details", "Details", "Number", 1),
+    ("Unpiloted", "Unpiloted Details", "Details", "Number", 2, "Can't take actions.",
+     "This creature performs non-movement actions at =percent.signedCost=% action cost."),
     ("Wading", "Wading Details", "Details", "Number", 2),
 )
 
@@ -92,6 +99,8 @@ def effect_panel_frames(inputs, write):
         frames = rules.setdefault((kind, channel), [])
         for raw, node in rows:
             text = CLEAN.sub("", value(node))
+            if kind.endswith("Lines"):
+                raw, text = raw.rstrip("\n"), text.rstrip("\n")
             argument = re.search(r"=[^=]+=", raw)
             prefix, suffix = raw, ""
             format_kind = "None"
@@ -101,13 +110,17 @@ def effect_panel_frames(inputs, write):
                 if parameter == "None" or raw.count("=") != 2 or localized_slot is None or text.count(localized_slot.group()) != 1:
                     raise ValueError(f"Invalid effect panel argument: {context} / {raw}")
                 translated_slot = localized_slot.group()
-                target_slot = "=name=" if parameter in ("Name", "Text") else "=amount="
+                format_kind = "Number" if slot == "=amount.signed=" else parameter
+                target_slot = {"Name": "=name=", "Text": "=name=", "Stat": "=stat="}.get(format_kind, "=amount=")
                 prefix, suffix = raw[:argument.start()], raw[argument.end():]
                 text = (text.replace(f" {translated_slot} ", translated_slot).replace(f" {translated_slot}/", f"{translated_slot}/")
                         .replace(translated_slot, target_slot))
-                format_kind = parameter
             if kind == "ITimeDilated":
                 text = text.replace("行动速度", "迅捷")
+            if kind == "RubbergumLines":
+                text = text.replace("擒抱", "抓住")
+            if kind == "Unpiloted":
+                text = text.replace("非移动动作的消耗变动：", "非移动动作的行动力消耗 ")
             if kind in ("Poisoned", "PhasePoisoned"):
                 text = text.replace("=amount=/2 ", "（=amount=）÷2")
             key = f"{kind}.{channel}.{len(frames) + 1}"
@@ -176,6 +189,32 @@ def effect_panel_contexts(inputs, write):
     ):
         text = CLEAN.sub("", value(inputs[source_scope, raw])).replace("=sourceName|reviewZhReference=", "=name=")
         write(EFFECT_PANEL_SCOPE, key, text.replace("擒住", "抓住") + MARK)
+
+    for key, text in (
+        ("Enclosed.Label", "{{C|被关在=name=中}}"),
+        ("Engulfed.Label", "{{B|被=name=吞没}}"),
+    ):
+        write(EFFECT_PANEL_SCOPE, key, text + MARK)
+    psi_amp = "Adds 10 levels to mental mutations."
+    write(EFFECT_PANEL_SCOPE, "Enclosed.PsiAmp", CLEAN.sub("", value(inputs["QudL10n.ItemEquipment.Enclosure", psi_amp])) + MARK)
+
+    for key, context, raw in (
+        ("Cooking.TriggeredAction", "QudL10n.Character.CookingFallback", "[action takes place]"),
+        ("Cooking.Unit", "QudL10n.Character.CookingFallback", "[effect]"),
+        ("Granted.Teleportation", "QudL10n.Character.GrantedMutation", "Teleportation"),
+        ("Granted.Added", "FollowersGetTeleport GetDetails MutationWasAdded", "Can use =mutation= at level =tier=."),
+        ("Granted.Improved", "FollowersGetTeleport GetDetails MutationImproved", "=tier.signed= =tier.pluralize:level= to =mutation=."),
+        ("Unpiloted.Multiplier", "Unpiloted Details", "This creature performs non-movement actions =multiplier.multiplicative= as slowly."),
+    ):
+        text = CLEAN.sub("", value(inputs[context, raw]))
+        if key == "Unpiloted.Multiplier":
+            text = text.replace("此生物执行非移动动作所需的时间为平时的 =multiplier= 倍。", "非移动动作的耗时为平时的 =amount= 倍。")
+        write(EFFECT_PANEL_SCOPE, key, text + MARK)
+
+    shamed = "=penalty= DV\n=penalty= to-hit\n=penalty= Willpower\n=penalty= Ego\n"
+    for suffix, key in (("", "Base"), ("=speed= Quickness", "Speed"), ("=speedPercent=% Quickness", "Preview")):
+        text = CLEAN.sub("", value(inputs["Shamed Details", shamed + suffix])).rstrip("\n")
+        write(EFFECT_PANEL_SCOPE, "Shamed." + key, text.replace("行动速度", "迅捷").replace("=speedPercent=", "=speed=") + MARK)
 STATUS_PARTICLES = {
     "*crippled*", "*knocked prone*", "*made save vs. stun*", "*mobility impaired*", "*overburdened*",
     "*paralyzed*", "*remains stunned*", "*scintillating*", "*stunned*", "*suppressed*",
@@ -250,6 +289,8 @@ def add(catalog, merged, release, audit):
 
     panel_rules = effect_panel_frames(inputs, write)
     effect_panel_contexts(inputs, write)
+    blocked = CLEAN.sub("", value(inputs[ENGULFMENT, "Blocked"]))
+    write(ENGULFMENT, "Blocked", blocked + MARK)
     for kind, context, raw in (
         ("LiquidCovered", "QudL10n.LOC-007632", "covered in liquid"),
         ("RifleMark", "QudL10n.LOC-007667", "{{R|marked}}"),

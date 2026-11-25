@@ -17,6 +17,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     {
         private const string Scope = "QudL10n.Character.StatusFeedback";
         private const int Cripple = 0x0600877F;
+        private const int EngulfedMovement = 0x060088B8;
+        private const int EngulfedPosture = 0x060088BF;
         private const int ParalyzedPopup = 0x06008B77;
         private const int ShatterArmor = 0x06008D10;
         private const int ShatterMentalArmor = 0x06008D25;
@@ -52,6 +54,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static IEnumerable<MethodBase> TargetMethods()
             => DisplaySites.Select(site => (site.Method, site.Caller)).Concat(ArmorSites.Select(site => (site.Method, site.Caller)))
+                .Concat(new[] { (Method: EngulfedMovement, Caller: "XRL.World.Effects.Engulfed::HandleEvent"),
+                    (Method: EngulfedPosture, Caller: "XRL.World.Effects.Engulfed::FireEvent") })
                 .Distinct().Select(site => FixedNoticePatch.FindCaller(site.Method, site.Caller)).Where(method => method != null);
 
         private static string Translate(string original)
@@ -80,6 +84,18 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return frame.StartReplace().SetArgument("item", name, Silent: true).ToString();
         }
 
+        private const string EngulfedPrefix = "You cannot do that while engulfed by ";
+
+        private static string EngulfedBlocked(string original)
+        {
+            if (!QuestText.IsChinese || !original.StartsWith(EngulfedPrefix, StringComparison.Ordinal) || !original.EndsWith(".", StringComparison.Ordinal)
+                || !Strings.TryGetString("QudL10n.RightPanelLog.Engulfment", "Blocked", out string frame) || string.IsNullOrEmpty(frame))
+                return original;
+            string name = NarrativeDisplayPatch.Reference(NativeParameterReplacers.StripRoundMarks(
+                original.Substring(EngulfedPrefix.Length, original.Length - EngulfedPrefix.Length - 1)));
+            return frame.StartReplace().SetArgument("engulfer", name, Silent: true).ToString();
+        }
+
         [HarmonyPriority(Priority.First)]
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
@@ -92,6 +108,23 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var translate = AccessTools.Method(typeof(StatusFeedbackPatch), nameof(Translate));
             var inserts = new List<(int Index, CodeInstruction[] Code)>();
             var armorConcats = new List<int>();
+            if (original.MetadataToken is EngulfedMovement or EngulfedPosture)
+            {
+                bool posture = original.MetadataToken == EngulfedPosture;
+                var destination = posture ? AccessTools.Method(typeof(Popup), nameof(Popup.Show))
+                    : AccessTools.Method(typeof(GameObject), nameof(GameObject.Fail), new[] { typeof(string) });
+                var join = AccessTools.Method(typeof(string), nameof(string.Concat),
+                    Enumerable.Repeat(typeof(string), posture ? 4 : 3).ToArray());
+                int call = Array.IndexOf(offsets, posture ? 0x011F : 0x005E);
+                int joinIndex = call - (posture ? 8 : 1);
+                int prefix = posture ? joinIndex - 8 : Array.IndexOf(offsets, 0x0025);
+                if (joinIndex < 10 || prefix < 0 || prefix >= joinIndex
+                    || !code[call].Calls(destination) || !code[joinIndex].Calls(join)
+                    || !code[joinIndex - 1].LoadsConstant(".") || !PlaceNameGenerationPatch.Unlabelled(code[joinIndex + 1])
+                    || !code.Skip(prefix).Take(joinIndex - prefix).Any(op => op.LoadsConstant(EngulfedPrefix)))
+                    return code;
+                inserts.Add((joinIndex + 1, new[] { CodeInstruction.Call(typeof(StatusFeedbackPatch), nameof(EngulfedBlocked)) }));
+            }
             foreach (var rule in DisplaySites.Where(site => site.Method == original.MetadataToken))
             {
                 int call = Array.IndexOf(offsets, rule.Offset);
