@@ -21,6 +21,24 @@ TEMPLATE = re.compile(r"=[@A-Za-z][^=\n]{0,250}=|<(?:spice|entity|history)\.[^>]
 PRONOUN = re.compile(r"(=spice\.entity:(subject|object|possessive)Pronoun(?:\|capitalize)?)=")
 CHRONICLE_TERMS = {"QudNativeReview Chronicle Color", "QudL10n.RightPanelLog.ChronicleWord"}
 GOSSIP_FRAME = "Faction Gossip Two Faction"
+HISTORY_LEAF = "QudL10n.RightPanelLog.HistoryLeaf"
+HISTORY_LEAF_OUTPUTS = {
+    "BeyLah Surface Gospel", "BodyPart Cybernetics Install Gospel",
+    "CookingDomainDensity_UnitPermanentAV Accomplishment", "CookingDomainSpecial_UnitCrystalTransform muralText",
+    "CookingDomainSpecial_UnitSlogTransform gospelText", "HistoricEntity Marry gospel appendix faction friend",
+    "HistoricEvent Abdicate gospel", "HistoricEvent Abdicate tombInscription", "HistoricEvent BattleItem gospel",
+    "HistoricEvent BornAsHeir gospel", "HistoricEvent ChariotDrivesOffCliff Gospel", "HistoricEvent ChariotDrivesOffCliff tombInscription",
+    "HistoricEvent FakedDeath gospel", "HistoricEvent FoundAsBabe Gospel (faction)",
+    "HistoricEvent FoundAsBabe Gospel (profession)", "HistoricEvent FoundAsBabe Gospel (simple)",
+    "HistoricEvent InspiringExperience gospel", "HistoricEvent LoseItemAtTavern gospel", "HistoricEvent RampageRegion gospel",
+    "HistoricEvent SecretRitual Gospel",
+}
+HISTORY_INSCRIPTIONS = {
+    "HistoricEvent Abdicate tombInscription": 2, "HistoricEvent ChariotDrivesOffCliff tombInscription": 3,
+    "HistoricEvent ChariotDriveOffCliff drivenReasonInscription": 2,
+    "HistoricEvent ChariotDriveOffCliff drivenReasonInscriptionWithPronoun": 2,
+    "QudHistoryHelpers GenerateSultanYearName": 1, "QudHistoryHelpers GetMaskName": 6,
+}
 SUPPORT = {
     ("Calendar Year", "=year= AR"),
     ("MakeAndList Default two-word join", " and "),
@@ -86,7 +104,39 @@ def localize_spice_text(node):
 
 def replay_expected(context, text):
     text = CLEAN.sub("", text)
-    return text.replace("贝拉赫村", "贝拉村") if context == "BeyLah Surface Gospel" else text
+    if context == "BeyLah Surface Gospel":
+        text = text.replace("贝拉赫村", "贝拉村")
+    if context in {"BeyLah Surface Gospel", "HistoricEvent RampageRegion gospel"}:
+        return text.replace("历经整个", "在整个", 1).replace("纵观", "整个", 1)
+    if context in {"HistoricEvent Abdicate gospel", "CookingDomainSpecial_UnitCrystalTransform muralText"}:
+        return re.sub(r"让摄政者代[他她它]?治理朝政", "交由摄政者代理朝政", text).replace("存在主义的绝望", "存在性的绝望")
+    if context == "HistoricEvent ChariotDriveOffCliff drivenReason":
+        return text.replace("结成的同伴", "结成的团伙")
+    if context.startswith("HistoricEvent ChariotDriveOffCliff drivenReasonInscription"):
+        return text.replace("背信弃义的同伴", "背信弃义的团伙")
+    if context == "HistoricEvent LoseItemAtTavern gospel":
+        return text.replace("赌局里输了出去", "赌局中被输掉了")
+    if context == "HistoricEntity Marry gospel appendix faction friend":
+        return text.replace("为庆贺这场", "为庆贺这次")
+    if context == "CookingDomainDensity_UnitPermanentAV Accomplishment":
+        return text.replace("在余生里，", "此后余生，")
+    return text
+
+
+def apply_history_leaf_revisions(reviewed, inputs):
+    revisions = [(raw, node) for (context, raw), node in inputs.items() if context == HISTORY_LEAF]
+    if len(revisions) != 24:
+        raise ValueError("Expected the 24 verified historical vocabulary revisions.")
+    for key, node in revisions:
+        position, original = key.split("|", 1)
+        path, index_text = position.removesuffix("]").rsplit("[", 1)
+        pool = reviewed
+        for segment in path.split("."):
+            pool = pool[segment]
+        index = int(index_text)
+        if pool[index] != original:
+            raise ValueError(f"Reviewed historical leaf no longer matches the verified pool: {position}")
+        pool[index] = CLEAN.sub("", value(node))
 
 
 def spice_payload(merged):
@@ -106,10 +156,10 @@ def spice_payload(merged):
     ingredients["Amaranthine Dust"] = {
         "adj": [dust + "调味的"], "adj1": [dust], "adj2": [dust], "noun": [dust], "nounPlural": [dust],
     }
-    chance = reviewed["elements"]["chance"]
-    chance["murdermethods"] = [text.replace("还是杀=spice.entity:objectPronoun=自己", "还是自尽")
-                               for text in chance["murdermethods"]]
     inputs = source_index(merged)
+    apply_history_leaf_revisions(reviewed, inputs)
+    reviewed["cooking"]["fromThenOn"] = [text.replace("在=spice.entity:name=的余生里", "此后余生")
+                                         for text in reviewed["commonPhrases"]["fromThenOn"]]
     rumors = {raw: CLEAN.sub("", value(node)).replace("=item.name|strip=", "=item.name|strip|reviewZhWithoutMark=")
               for (context, raw), node in inputs.items() if context == "QudL10n.RightPanelLog.GossipPool"}
     actors = {raw: CLEAN.sub("", value(node)) for (context, raw), node in inputs.items()
@@ -159,6 +209,8 @@ def adapt(context, text):
     if context in {"CookingDomainAttributes_UnitPermanentAllStats_25Percent Journal gospelText",
                    "CookingDomainDensity_UnitPermanentAV Accomplishment"}:
         text = text.replace("|reviewZhReference=", "|reviewZhPlacePhrase=")
+    if context == "CookingDomainDensity_UnitPermanentAV Accomplishment":
+        text = text.replace("nativeTemplateReview.commonPhrases.fromThenOn.", "nativeTemplateReview.cooking.fromThenOn.")
     if context == "Saving Throw Description: Highlight Number":
         text = text.replace(".saveBonusTypeDescription=", ".saveBonusTypeDescription|reviewZhSaveLabel=")
     if context == "Saving Throw Vs (List)":
@@ -184,7 +236,7 @@ def adapt(context, text):
         text = text.replace("=spouseName=", "=spouseName|reviewZhGeneratedName=")
     if context == "Campfire RollIngredients ingredient name":
         text = text.replace(".cookingIngredientName=", ".cookingIngredientName|reviewZhLiquidIngredient=")
-    if context == GOSSIP_FRAME:
+    if context == GOSSIP_FRAME or context in HISTORY_LEAF_OUTPUTS:
         text += MARK
     return text
 
@@ -248,6 +300,12 @@ def historic_entries(inputs):
     keys.update((scope, notice) for scope in HISTORIC_NOTICE_SCOPES)
     nodes = [ET.Element("string", dict(inputs[key].attrib, Value=CLEAN.sub("", value(inputs[key])), QudL10nScoped="true"))
              for key in sorted(keys)]
+    for context, count in HISTORY_INSCRIPTIONS.items():
+        matches = [node for (scope, _), node in inputs.items() if scope == context]
+        if len(matches) != count:
+            raise ValueError(f"Missing reviewed historical inscription text: {context}")
+        nodes.extend(ET.Element("string", dict(node.attrib, Value=adapt(context, value(node)), QudL10nScoped="true"))
+                     for node in matches)
     nodes.append(ET.Element("string", Context=HISTORIC_SCOPE, ID="Heading", Value="【=entityName=的历史】",
                             QudL10nScoped="true"))
     return nodes

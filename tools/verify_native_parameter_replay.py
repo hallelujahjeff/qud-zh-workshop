@@ -18,7 +18,8 @@ from ability_status_catalog import SCOPE as STATUS_SCOPE
 from ability_lifecycle_catalog import SCOPE as ABILITY_SCOPE, TUTORIAL_APPENDIX
 from chronicle_spice_catalog import SCOPE as ANNAL_SCOPE, STORY_SITES
 from upstream_lookup_catalog import (
-    DIMENSION_IDENTITIES, DIMENSION_SCOPE, GLASS_SCOPE, GOSSIP_FRAME, HISTORIC_EXAMPLES, MOVE_CONTEXTS, RECOILER_REVIEWED, RECIPE_INGREDIENT_SCOPE, RECIPE_SCOPE, TEMPLATE,
+    DIMENSION_IDENTITIES, DIMENSION_SCOPE, GLASS_SCOPE, GOSSIP_FRAME, HISTORIC_EXAMPLES, HISTORY_LEAF_OUTPUTS,
+    MOVE_CONTEXTS, RECOILER_REVIEWED, RECIPE_INGREDIENT_SCOPE, RECIPE_SCOPE, TEMPLATE,
     RECIPE_FORGET, RECIPE_LESSON, RECIPE_OFFER,
     replay_expected,
 )
@@ -295,7 +296,7 @@ def verify(game, merged, review, audit, out, payload):
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if BAETYL_FRAMES.get(case["context"]) == case["id"]:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
-        if case["context"] == GOSSIP_FRAME:
+        if case["context"] == GOSSIP_FRAME or case["context"] in HISTORY_LEAF_OUTPUTS:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if (case["context"], case["id"]) in DISK_DISPLAY:
             expected = case["expected"]

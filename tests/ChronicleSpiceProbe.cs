@@ -901,13 +901,17 @@ internal static partial class QuestPreviewProbe
                 Run(17, () => { abdication.Generate(); return ""; });
                 string gospel = abdication.GetEventProperty("gospel");
                 string inscription = abdication.GetEventProperty("tombInscription");
-                Check((chinese ? HasChinese(gospel) && HasChinese(inscription)
+                Check((chinese ? HasChinese(gospel) && HasChinese(inscription) && inscription.EndsWith(StatusMark, StringComparison.Ordinal)
+                        && inscription.Count(c => c == '〔') == 1 && !Regex.IsMatch(Markup.Strip(inscription), @"[A-Za-z]|<undefined")
                         : reigning ? gospel.Contains("counselors") && inscription.Contains("advisors")
                             : gospel.Contains("was chosen as the successor") && inscription.Contains("Kesil Face"))
                     && !gospel.Contains("=countered=") && !inscription.Contains("=countered=")
                     && abdication.GetEventProperty("tombInscriptionCategory") == (reigning ? "MeetsWithCounselors" : "CrownedSultan"),
                     "Actual abdication did not bind the reviewed phrase or changed its event branch.");
             }
+            var leaf = new HistoricEvent { year = 0, duration = 0 };
+            leaf.SetEntityHistory(NewEntity("revised-history-leaves", "glass", "glassblower"), history);
+            VerifyRevisedHistoryLeaves(chinese, leaf.GetSnapshot(), directory);
             VerifyAnnalWordDisplays(chinese, catalog, entries[0], directory);
             File.WriteAllLines(Path.Combine(directory, "harmony-chronicle-spice-" + (chinese ? "zh" : "en") + ".csv"), samples);
             System.Console.WriteLine("Annal and meal spice: 17 original call sites, 384 annal samples, 48 meals and both abdication branches.");
@@ -1153,6 +1157,60 @@ internal static partial class QuestPreviewProbe
             File.WriteAllLines(Path.Combine(directory, "harmony-zone-entry-" + (chinese ? "zh" : "en") + ".csv"), log);
             Console.WriteLine("Zone entry log: typed titles, surface and strata, authored names, and revealed map notes in original order.");
         }
+    }
+
+    private static void VerifyRevisedHistoryLeaves(bool chinese, HistoricEntitySnapshot snapshot, string auditDirectory)
+    {
+        var indexByPath = new (string Path, int[] Indices)[]
+        {
+            ("commonPhrases.allThroughout", new[] { 1, 2 }), ("commonPhrases.band", new[] { 0, 2 }),
+            ("commonPhrases.finesse", new[] { 0, 1, 7 }), ("commonPhrases.fromThenOn", new[] { 2 }),
+            ("commonPhrases.inHonorOf", new[] { 0, 1, 3, 4 }), ("commonPhrases.lostInTavern", new[] { 0, 3 }),
+            ("commonPhrases.oneStarryNight", new[] { 3 }), ("elements.chance.murdermethods", new[] { 1 }),
+            ("instancesOf.abdicate", new[] { 1 }), ("instancesOf.fakedDeath", new[] { 0 }),
+            ("instancesOf.illness", new[] { 4, 8 }), ("instancesOf.sultanKnownFor", new[] { 1 }),
+            ("myth.mythicPrepPlaces", new[] { 1, 3, 4 }),
+        };
+        var stock = HistoricSpice.root;
+        var resource = chinese ? stock["nativeTemplateReview"] : stock;
+        static JArray Pool(JToken root, string path) => (JArray)path.Split('.').Aggregate(root, (node, segment) => node[segment]);
+        string Render(string template) => template.StartReplace().AddSpiceEntity(snapshot).ToString();
+        static string Csv(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
+        var rows = new List<string> { "Path,Index,Stock,Loaded,Rendered" };
+        var random = Stat.Rnd4;
+        try
+        {
+            foreach (var (path, indices) in indexByPath)
+            {
+                JArray original = Pool(stock, path);
+                JArray active = Pool(resource, path);
+                Check(active.Count == original.Count, "Reviewed leaf changed the size of " + path);
+                foreach (int index in indices)
+                {
+                    int seed = Enumerable.Range(0, 4096).First(value => new Random(value).Next(0, active.Count) == index);
+                    string leaf = (string)active[index];
+                    Stat.Rnd4 = new Random(seed);
+                    Stat.Rnd4.Next(0, active.Count);
+                    string expected = Render(leaf);
+                    int next = Stat.Rnd4.Next();
+                    Stat.Rnd4 = new Random(seed);
+                    string prefix = chinese ? "=spice:nativeTemplateReview." : "=spice:";
+                    string shown = Render(prefix + path + ".!random=");
+                    Check(shown == expected && Stat.Rnd4.Next() == next && !shown.Contains("<undefined") && !shown.Contains("=spice"),
+                        "Original leaf selection or recursive rendering changed at " + path + "/" + index + ": " + shown);
+                    Check(!chinese || HasChinese(shown) && !Regex.IsMatch(Markup.Strip(shown), @"[A-Za-z]"),
+                        "Chinese history leaf contains an English fragment: " + shown);
+                    rows.Add(string.Join(",", Csv(path), index.ToString(), Csv((string)original[index]), Csv(leaf), Csv(shown)));
+                }
+            }
+        }
+        finally
+        {
+            Stat.Rnd4 = random;
+        }
+        Check(rows.Count == 25, "Expected all 24 revised history vocabulary positions.");
+        File.WriteAllLines(Path.Combine(auditDirectory, "harmony-revised-history-leaves-" + (chinese ? "zh" : "en") + ".csv"), rows);
+        System.Console.WriteLine("History vocabulary revisions: 24 stock indices, recursive parameters and original random draws rendered.");
     }
 
     private static void VerifyAnnalWordDisplays(bool chinese, string catalog, HistoricEvent entry, string auditDirectory)
