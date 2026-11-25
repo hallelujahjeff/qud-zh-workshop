@@ -568,6 +568,80 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     }
 
     [HarmonyPatch]
+    internal static class WindupNoticePatch
+    {
+        private const string Scope = "QudL10n.RightPanelLog.Windup";
+        private const string MenuScope = "QudL10n.ItemEquipment.StockDeviceAction";
+        private static readonly MethodInfo Action = AccessTools.DeclaredMethod(typeof(Windup), nameof(Windup.HandleEvent),
+            new[] { typeof(InventoryActionEvent) });
+        private static readonly MethodInfo Menu = AccessTools.DeclaredMethod(typeof(Windup), nameof(Windup.HandleEvent),
+            new[] { typeof(GetInventoryActionsEvent) });
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] { Action, Menu };
+
+        private static string MenuLabel(string original, Windup part)
+            => QuestText.IsChinese && part.ParentObject.Blueprint == "Massage Chair" && string.IsNullOrEmpty(original)
+                && Strings.TryGetString(MenuScope, "WindUp", out string label) ? label : original;
+
+        private static string Render(Windup part, GameObject actor, string device, bool success)
+        {
+            if (!QuestText.IsChinese)
+                return null;
+            string verb = part.ActionVerb;
+            string action = "";
+            if (verb != null && !Strings.TryGetString("QudL10n.RightPanelLog.PowerAction", "Verb:" + verb.ToLowerInvariant(), out action))
+            {
+                if (!ConsoleLib.Console.Markup.Strip(verb).Any(c => c is >= '\u3400' and <= '\u9fff'))
+                    return null;
+                action = NativeParameterReplacers.StripRoundMarks(verb);
+            }
+            string key = (verb == null ? "Default" : "Configured") + (success ? "Success" : "Failure");
+            if (!Strings.TryGetString(Scope, key, out string frame) || string.IsNullOrEmpty(frame))
+                return null;
+            return frame.StartReplace().SetArgument("actor", CombatNoticeText.Actor(actor), Silent: true)
+                .SetArgument("device", CombatNoticeText.Reference(device), Silent: true)
+                .SetArgument("action", action, Silent: true).ToString();
+        }
+
+        private static string ArrayMessage(string[] parts, Windup part, InventoryActionEvent e)
+        {
+            string device = parts.Length switch { 5 or 7 => parts[3], 8 => parts[4], _ => null };
+            return (device == null ? null : Render(part, e.Actor, device, parts.Length == 5)) ?? string.Concat(parts);
+        }
+
+        private static string ObservedSuccess(string predicate, string space, string device, string end, Windup part, InventoryActionEvent e)
+            => Render(part, e.Actor, device, success: true) ?? string.Concat(predicate, space, device, end);
+
+        [HarmonyPriority(Priority.First)]
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            int[] offsets = FixedNoticePatch.StockOffsets(code);
+            if (original == Menu)
+            {
+                int field = Array.IndexOf(offsets, 0x001A);
+                if (field >= 0 && code[field].LoadsField(AccessTools.Field(typeof(Windup), nameof(Windup.ActionLabel))))
+                    code.InsertRange(field + 1, new[] { new CodeInstruction(OpCodes.Ldarg_0),
+                        CodeInstruction.Call(typeof(WindupNoticePatch), nameof(MenuLabel)) });
+                return code;
+            }
+            int[] sites = new[] { 0x00BA, 0x0181, 0x01F3, 0x027C }.Select(offset => Array.IndexOf(offsets, offset)).ToArray();
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            var four = AccessTools.Method(typeof(string), nameof(string.Concat), Enumerable.Repeat(typeof(string), 4).ToArray());
+            if (sites.Any(i => i < 0 || !PlaceNameGenerationPatch.Unlabelled(code[i]))
+                || !sites.Take(3).All(i => code[i].Calls(concat)) || !code[sites[3]].Calls(four))
+                return code;
+            for (int i = sites.Length - 1; i >= 0; i--)
+            {
+                int site = sites[i];
+                code[site].operand = AccessTools.Method(typeof(WindupNoticePatch), i == 3 ? nameof(ObservedSuccess) : nameof(ArrayMessage));
+                code.InsertRange(site, new[] { new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldarg_1) });
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
     internal static class PoweredDeviceNoticePatch
     {
         private const string Scope = "QudL10n.RightPanelLog.PowerSwitch";

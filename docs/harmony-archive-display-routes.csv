@@ -105,5 +105,7 @@
 060099C5,XRL.World.Parts.Spawner.Spawn,0.99.0,共用显示出口,实跑产卵和蜕落，核对放置、生成名、配色及冷却
 060099CD,XRL.World.Parts.SpawnVessel.Spawn,0.99.0,Harmony 直接挂钩,实跑晶卵配置文案、孵化动词、计时和容器销毁
 0600A4A7,XRL.World.Parts.DeploymentGrenade.DoDetonate,0.99.0,共用显示出口,实跑原动词引爆与展开及启动配置的现有输出
+0600BA30,XRL.World.Parts.Windup.HandleEvent(GetInventoryActionsEvent),0.100.0,Harmony 直接挂钩,实跑按摩椅默认上弦菜单及显式配置菜单。保留动作指令和热键
+0600BA31,XRL.World.Parts.Windup.HandleEvent(InventoryActionEvent),0.100.0,Harmony 直接挂钩,实跑默认和配置的上弦成功与失败。保留弹窗和旁观日志、可见性、耗时及充电行为
 0600CCE8,XRL.World.Parts.Mutation.ElectricalGeneration.HandleEvent,0.99.0,共用显示出口,实跑满电仍吸取电池电量，同时保留弹窗和右侧日志两路原输出
 0600CE0E,XRL.World.Parts.Mutation.LiquidSpitter.HandleEvent,0.99.0,Harmony 直接挂钩,实跑空液体、选区取消和超距，喷吐成功日志通过原叙述出口渲染彩色液体

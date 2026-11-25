@@ -28,7 +28,7 @@ from status_notice_catalog import (
     CRACKED_NOTICE, CRIPPLE_NOTICE, EFFECT_PANEL_SCOPE, ENGULFMENT, MELEE_GUARD, MELEE_HIT, MELEE_INTERRUPT, MELEE_OUTCOME, STATUS_FEEDBACK,
     REALITY_CONTEST, TRAP_CAUSE, TWO_HEADED,
     STUCK_DETAILS, STUCK_FALLBACK, STUCK_MOVE, STUCK_NAMED, STUCK_PARTICLE, STUCK_STATE,
-    BROKEN_EQUIP, BROKEN_PARTICLE, COMPANION, CONTAINMENT_FEEDBACK, MELEE_ABILITY, POWER_ACTION, STASIS_ENTANGLER,
+    BROKEN_EQUIP, BROKEN_PARTICLE, COMPANION, CONTAINMENT_FEEDBACK, MELEE_ABILITY, POWER_ACTION, STASIS_ENTANGLER, WINDUP,
 )
 from cookbook_catalog import CLUES as TITLE_CLUES, FOCAL, INCANTATION_MODIFIER, READING as MARKOV_READING, SCOPE as TITLE_SCOPE, SPEECH
 from journal_note_catalog import CHAVVAH, REVEAL as OBSERVATION_REVEAL, SHARE as MAP_SHARE
@@ -355,12 +355,12 @@ def verify(game, merged, review, audit, out, payload):
                              "reader": "stock-string-frame", "arguments": arguments, "expected": expected, "suffix": STATUS_MARK})
     tested.update(named_panels)
     containment_frames = sorted(key for key in fields
-                                if key[0] in {CONTAINMENT_FEEDBACK, MELEE_ABILITY, POWER_ACTION, STASIS_ENTANGLER}
+                                if key[0] in {CONTAINMENT_FEEDBACK, MELEE_ABILITY, POWER_ACTION, STASIS_ENTANGLER, WINDUP}
                                 and "=" in fields[key])
     for key in containment_frames:
         for actor, target in (("你", "旧柜"), ("{{Y|旅伴}}", "{{B|生化舱}}")):
             frame = fields[key]
-            values = {"actor": actor, "target": target, "field": target, "action": "拨动", "control": "开关",
+            values = {"actor": actor, "target": target, "device": target, "field": target, "action": "拨动", "control": "开关",
                       "tool": "" if actor == "你" else "用{{C|钥匙}}", "detail": "" if actor == "你" else "，然后收手"}
             arguments = {slot: value for slot, value in values.items() if f"={slot}=" in frame}
             expected = frame.removesuffix(STATUS_MARK)

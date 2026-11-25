@@ -74,6 +74,7 @@ CONTAINMENT_FEEDBACK = "QudL10n.Character.ContainmentFeedback"
 ENCLOSURE = "QudL10n.RightPanelLog.Enclosure"
 STASIS_ENTANGLER = "QudL10n.RightPanelLog.StasisEntangler"
 POWER_ACTION = "QudL10n.RightPanelLog.PowerAction"
+WINDUP = "QudL10n.RightPanelLog.Windup"
 EFFECT_PANELS = (
     ("Bleeding", "QudL10n.LOC-006830", "Details", "Dice", 4),
     ("ContainmentLines", "Enclosed Effect Details", "Details", "Stat", 13),
@@ -468,6 +469,18 @@ def add(catalog, merged, release, audit):
     }.items():
         write(POWER_ACTION, "Control:" + key, text)
     write(POWER_ACTION, "key", "钥匙")
+    for group, name in (("Default wind", "Default"), ("Configured action", "Configured")):
+        for outcome, raw in (
+            ("failure", "=actorAction= to =actionVerb= =deviceName=, but =deviceIs= unresponsive."),
+            ("success", "=actorAction= =deviceName=."),
+        ):
+            text = CLEAN.sub("", value(inputs[f"Windup {group} {outcome}", raw]))
+            text = (text.replace("=actor.exactLegacyMessageSubject:reviewZh=", "=actor=")
+                    .replace("=deviceName|reviewZhReference|reviewZhOwnedReference|reviewZhWithoutMark=", "=device=")
+                    .replace("=actionId|reviewZhAction:device|reviewZhWithoutMark=", "=action="))
+            write(WINDUP, name + outcome.title(), text + MARK)
+    scope = "QudL10n.ItemEquipment.StockDeviceAction"
+    write(scope, "WindUp", CLEAN.sub("", value(inputs[scope, "WindUp"])) + MARK)
     for kind, group, raw in ARMOR_PANEL_TEMPLATES:
         text = CLEAN.sub("", value(inputs[f"{kind} {group}", raw])).replace("=penalty=", "=amount=")
         if text.count("=amount=") != 1:

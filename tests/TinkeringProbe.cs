@@ -479,6 +479,21 @@ internal static partial class QuestPreviewProbe
                 "Existing recharge inventory menu was not used.");
         Check(slottedMenu.Actions["RechargeEnergyCell"].FireOn == battery, "Slotted recharge lost its target.");
         recharge.RemoveSkill(player);
+        var chair = create("Massage chair fixture", false);
+        chair.Blueprint = "Massage Chair";
+        var wind = new Windup { ParentObject = chair, MustBeUnderstood = false };
+        var windMenu = new GetInventoryActionsEvent { Actor = player, Object = chair };
+        wind.HandleEvent(windMenu);
+        var actionWind = windMenu.Actions?["WindUp"];
+        Check(actionWind != null && actionWind.Display == (chinese ? "上发条" + StatusMark : null)
+            && actionWind.Key == ' ' && actionWind.Command == "WindUp",
+            "The stock chair windup action label, command or key changed: " + actionWind?.Display);
+        wind.ActionLabel = "custom windup label";
+        wind.ActionKey = "k";
+        windMenu = new GetInventoryActionsEvent { Actor = player, Object = chair };
+        wind.HandleEvent(windMenu);
+        Check(windMenu.Actions["WindUp"].Display == wind.ActionLabel && windMenu.Actions["WindUp"].Key == 'k',
+            "The configured windup action label or key was overwritten.");
         Console.WriteLine($"Tinkering displays: {(chinese ? "zh" : "en")} {samples} native scenarios and menu XML.");
         VerifyDataDiskDisplays(chinese, harmony, player, locker, create);
         VerifyCraftingActions(chinese, harmony, player, locker, create);

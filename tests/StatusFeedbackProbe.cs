@@ -2217,6 +2217,74 @@ internal static partial class QuestPreviewProbe
         System.Console.WriteLine("Recovery: six legacy subject forms, two native firefighting templates, four stock healing cases, signed loss, and six bleeding cases.");
     }
 
+    private static void VerifyWindup(bool chinese, GameObject player, GameObject witness, GameObject device)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.windup.fixture");
+        fixture.Patch(AccessTools.DeclaredMethod(typeof(IActivePart), nameof(IActivePart.GetActivePartStatus)),
+            prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), nameof(PoweredFixtureStatus))) { priority = Priority.First });
+        var wind = new Windup { ParentObject = device };
+        device.Render.DisplayName = chinese ? "{{Y|按摩椅}}〔本轮〕" : "{{Y|chair}}";
+        var clockwork = new Clockwork { ParentObject = device, MaxCharge = 1, ChargeRate = 1 };
+        device.AddPart(clockwork, DoRegistration: false);
+        poweredFixture = wind;
+        try
+        {
+            int consumed = device.ChargeAvailable(wind.ChargeRate, 0L);
+            int charged = clockwork.Charge;
+            Check(charged == 1, "The stock clockwork fixture did not accept charge.");
+            foreach (string verb in new[] { null, "push" })
+            foreach (bool operational in new[] { false, true })
+            foreach (var (actor, visible) in new[] { (player, true), (witness, true), (witness, false) })
+            {
+                stepOutput.Clear();
+                feedback = new StatusFeedbackFixture { Actor = actor, Visible = visible, PopupLogs = true };
+                actor.Energy.BaseValue = 1000;
+                clockwork.Charge = 0;
+                wind.ActionVerb = verb;
+                wind.LastWindDidAnything = false;
+                poweredStatus = operational ? ActivePartStatus.Operational : ActivePartStatus.SwitchedOff;
+                bool own = actor == player;
+                string name = own ? device.t() : device.an();
+                string stockVerb = verb ?? "wind";
+                string stock = operational
+                    ? (own ? "You " + stockVerb : actor.Does(stockVerb)) + " " + name + "."
+                    : (own ? "You try" : actor.Does("try")) + " to " + stockVerb + " " + name + ", but " + device.itis + " unresponsive.";
+                string subject = own ? "你" : NativeParameterName(witness);
+                string localized = verb == null
+                    ? operational ? "给按摩椅上了发条。" : "试着给按摩椅上发条，但设备毫无反应。"
+                    : operational ? "对按摩椅执行了「推动」。" : "试着对按摩椅执行「推动」，但设备毫无反应。";
+                var action = new InventoryActionEvent { Actor = actor, Item = device, Command = "WindUp" };
+                wind.HandleEvent(action);
+                string[] output = (own ? feedback.Popups : stepOutput.Where(row => row.Channel == "log").Select(row => row.Message))
+                    .ToArray();
+                Check(output.Length == (visible ? 1 : 0) && (own ? stepOutput.Count == 0 : feedback.Popups.Count == 0),
+                    "Windup changed speaker visibility or output channel: " + string.Join(", ", output));
+                if (visible)
+                    Check(ColorUtility.StripFormatting(output[0]) == (chinese ? subject + localized + StatusMark : ColorUtility.StripFormatting(stock))
+                        && output[0].Contains("{{Y|"), "Wrong stock windup wording or color: " + output[0]);
+                Check(clockwork.Charge == (operational ? charged : 0) && wind.LastWindDidAnything == (operational && consumed > 0)
+                    && action.InterfaceExitRequested() == operational
+                    && (operational ? actor.Energy.BaseValue < 1000 : actor.Energy.BaseValue == 1000),
+                    $"Wrong Windup state for {verb ?? "default"}, operational={operational}, player={own}, visible={visible}: "
+                    + $"charge={clockwork.Charge}, wound={wind.LastWindDidAnything}, energy={actor.Energy.BaseValue}.");
+            }
+            stepOutput.Clear();
+            feedback = new StatusFeedbackFixture { Actor = player, Visible = true, PopupLogs = true };
+            wind.ActionVerb = "shimmy";
+            poweredStatus = ActivePartStatus.Operational;
+            clockwork.Charge = clockwork.MaxCharge;
+            wind.HandleEvent(new InventoryActionEvent { Actor = player, Item = device, Command = "WindUp" });
+            Check(!wind.LastWindDidAnything && clockwork.Charge == clockwork.MaxCharge && feedback.Popups.Single().Contains("shimmy"),
+                "The unknown verb lost fallback or a full clockwork was marked as charged.");
+        }
+        finally
+        {
+            poweredFixture = null;
+            fixture.UnpatchAll(fixture.Id);
+        }
+        System.Console.WriteLine("Windup: stock default and configured success/failure, popup and witness log, hidden actor, charge, energy, and unknown verb fallback.");
+    }
+
     private static bool holographicUsesNativeEmit;
 
     private static void VerifyHolographicBleeding(bool chinese, GameObject player, GameObject companion)
@@ -2427,6 +2495,7 @@ internal static partial class QuestPreviewProbe
             VerifyRecoveryNotices(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
             VerifyHolographicBleeding(chinese, recoveryActor, Person(false, mobile: true, feet: true));
             VerifyPoweredDevices(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
+            VerifyWindup(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: false, feet: false));
 
             foreach (var (player, rounds, legal) in new[] { (true, 1, true), (true, 4, true), (false, 3, true), (true, 2, false) })
             {
