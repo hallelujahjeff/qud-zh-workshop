@@ -55,7 +55,8 @@ from journal_note_catalog import (CHAVVAH, CLASSIC_DISPLAYS as CLASSIC_JOURNAL_D
                                   REVEAL as OBSERVATION_REVEAL, SHARE as MAP_SHARE)
 from liquid_notice_catalog import DRINK, DROP, FRENZY, GLITCH, LIQUID_DAMAGE, PELLET, SLIP, SOUP, SOURCE_ALIASES, SUNSLAG, SUNSLAG_JOURNAL, TONGUE
 from reward_and_speech_catalog import (
-    CONVERSATION_FAILURE, COUNCIL, COUNCIL_MENU, DYNAMIC_QUEST, LIBRARY, PRONOUN_EXCHANGE, PSYCHE, RECEIVE_ITEM, REWARD,
+    CANNOT_GIVE_ITEM, CONVERSATION_FAILURE, COUNCIL, COUNCIL_MENU, DYNAMIC_QUEST, LIBRARY, MISSING_ITEM,
+    PRONOUN_EXCHANGE, PSYCHE, RECEIVE_ITEM, RESHEPH_APPOINTMENT, REWARD, TAKEN_ITEM,
     WATER_RITUAL_FAILURE, WATER_RITUAL_SCOPES, WRAPPER,
 )
 from village_coda_catalog import ENDING, DISCOVERY, STRUCTURES as CODA_STRUCTURES
@@ -362,6 +363,8 @@ def verify(game, merged, review, audit, out, payload):
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
                 and case["context"] not in runtime_only and (case["context"], case["id"]) not in loadout_runtime]
     for index, case in enumerate(fixtures):
+        if case["context"] == RESHEPH_APPOINTMENT:
+            fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if case["context"] == "Elec Gen DrinkCharge Unretained":
             fixtures[index] = case = dict(case, expected=case["expected"].replace("能量，却似乎", "电能，却"), suffix=STATUS_MARK)
         if (case["context"], case["id"]) == ("", "=subject.An= =subject.verb#ArriveVerb= =subject.to.the.direction=."):
@@ -442,6 +445,17 @@ def verify(game, merged, review, audit, out, payload):
     manifest = json.loads((merged / "merge-manifest.json").read_text(encoding="utf-8-sig"))
     release = Path(manifest["reference_release"])
     fixtures.extend(release_frame_examples(release, fields))
+    handoff_examples = (
+        (MISSING_ITEM, {"holder": "你", "item": "an {{W|盐背兽印记}}"}, "你没有{{W|盐背兽印记}}。"),
+        (MISSING_ITEM, {"holder": "the {{G|村庄商人}}", "item": "一块青铜锭"}, "{{G|村庄商人}}没有一块青铜锭。"),
+        (CANNOT_GIVE_ITEM, {"item": "the {{G|彩色圣歌}}"}, "你无法交出{{G|彩色圣歌}}！"),
+        (TAKEN_ITEM, {"recipient": "你", "item": "{{W|盐背兽印记}} ×2"}, "你拿走了{{W|盐背兽印记}} ×2。"),
+        (TAKEN_ITEM, {"recipient": "{{G|村庄商人}}", "item": "{{W|盐背兽印记}}"}, "{{G|村庄商人}}拿走了{{W|盐背兽印记}}。"),
+    )
+    for (context, key), arguments, expected in handoff_examples:
+        if (context, key) in fields:
+            fixtures.append({"name": f"Conversation handoff / {key} / {expected}", "context": context, "id": key,
+                             "reader": "stock-string-frame", "arguments": arguments, "expected": expected, "suffix": STATUS_MARK})
     tested = {(case["context"], case["id"]) for case in fixtures}
     completed_actions = QUEST_ACTION + ".Completed"
     for action, frame in QUEST_ACTION_COMPLETED.items():

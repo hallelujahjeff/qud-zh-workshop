@@ -11,6 +11,7 @@ LINES = "SixDayZealot Declamation"
 WRAPPER = "SixDayZealot Declamation Wrapper"
 FRAME = "The zealot yells {{W|'=speech='}}"
 PICK_REWARD = ("QudL10n.LOC-013656", "Choose a reward")
+RESHEPH_APPOINTMENT = "Resheph Gospel (appoints Rebekah)"
 RECEIVE_ITEM = "QudL10n.RightPanelLog.LOC-001683"
 RECEIPT = (RECEIVE_ITEM, "You receive =items.andList=!")
 PSYCHE = "QudL10n.PsycheReward"
@@ -30,6 +31,17 @@ WATER_RITUAL_SCOPES = {
 }
 LIBRARY = "QudL10n.DialogueFaction.LibraryDonation"
 LIBRARY_ACTIONS = "QudL10n.DialogueFaction.Actions"
+TAKEN_ITEM = ("QudL10n.RightPanelLog.LOC-001687", "Taken")
+MISSING_ITEM = (LIBRARY_ACTIONS, "=subject.T= =verb:do= not have =object.an=.")
+CANNOT_GIVE_ITEM = (LIBRARY_ACTIONS, "CannotGive")
+QUEST_TAGS = (
+    "{{W|[Accept Quest - level-based reward]}}",
+    "{{W|[Accept Quest]}}",
+    "{{W|[Complete Quest Step]}}",
+    "{{W|[Complete Quest - level-based reward]}}",
+    "{{W|[Complete Quest]}}",
+)
+HANDOFF_KEYS = (TAKEN_ITEM, MISSING_ITEM, CANNOT_GIVE_ITEM, *((LIBRARY_ACTIONS, key) for key in QUEST_TAGS))
 LIBRARY_FIXED = (
     "Choose books to give.",
     "You have no books to give.",
@@ -123,6 +135,8 @@ REVISED = {
 
 def add(catalog, merged):
     root = ET.fromstring(catalog)
+    appointment, = (node for node in root.iter("string") if node.get("Context") == RESHEPH_APPOINTMENT)
+    appointment.set("Value", CLEAN.sub("", value(appointment)) + MARK)
     existing = {(node.get("Context") or "", node.get("ID")) for node in root.iter("string")}
     inputs = source_index(merged)
     keys = [(REWARD, raw) for raw in REWARD_KEYS] + [(LINES, raw) for raw in SPEECH_KEYS] + [(WRAPPER, FRAME), PICK_REWARD, RECEIPT]
@@ -185,6 +199,9 @@ def add(catalog, merged):
         text = CLEAN.sub("", value(inputs["QudL10n.DialogueFaction.WaterRitual", key]))
         ET.SubElement(root, "string", Context=WATER_RITUAL_FAILURE, ID=key, Value=text + MARK, QudL10nScoped="true")
     water_ritual(root, inputs)
+    for context, key in HANDOFF_KEYS:
+        text = CLEAN.sub("", value(inputs[context, key]))
+        ET.SubElement(root, "string", Context=context, ID=key, Value=text + MARK, QudL10nScoped="true")
     for key in (*LIBRARY_FIXED, "BookChoice", "DonationXP"):
         text = CLEAN.sub("", value(inputs[LIBRARY_ACTIONS, key]))
         ET.SubElement(root, "string", Context=LIBRARY, ID=key, Value=text + MARK, QudL10nScoped="true")

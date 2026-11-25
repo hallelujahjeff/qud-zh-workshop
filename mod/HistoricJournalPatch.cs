@@ -11,11 +11,29 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using HistoryKit;
     using Qud.API;
     using Qud.UI;
+    using XRL.Annals;
     using XRL.Language;
     using XRL.UI;
     using XRL.World;
     using XRL.World.Text;
     using Calendar = XRL.World.Calendar;
+
+    [HarmonyPatch(typeof(ReshephAppointsRebekah), nameof(ReshephAppointsRebekah.Generate))]
+    internal static class ReshephGospelRegionPatch
+    {
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var argument = AccessTools.Method(typeof(ReplaceBuilder), nameof(ReplaceBuilder.SetArgument),
+                new[] { typeof(string), typeof(object), typeof(bool) });
+            int[] sites = Enumerable.Range(0, code.Count - 3)
+                .Where(i => code[i].LoadsConstant("region") && code[i + 1].IsLdloc()
+                    && code[i + 2].LoadsConstant(0) && code[i + 3].Calls(argument)).ToArray();
+            if (sites.Length == 1 && PlaceNameGenerationPatch.Unlabelled(code[sites[0] + 2]))
+                code.Insert(sites[0] + 2, CodeInstruction.Call(typeof(PlaceText), nameof(PlaceText.Present)));
+            return code;
+        }
+    }
 
     [HarmonyPatch(typeof(ZoneManager), nameof(ZoneManager.SetActiveZone), new[] { typeof(Zone) })]
     internal static class ZoneVisitRecordPatch

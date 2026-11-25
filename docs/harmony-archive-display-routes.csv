@@ -487,3 +487,8 @@
 06007E66,XRL.World.Conversations.Parts.AskName.HandleEvent,0.178.0,核验既有共用称谓显示,实跑询名授予原称谓并核对显示
 06007F43,XRL.World.Conversations.Parts.ReceiveItem.HandleEvent,0.178.0,核验既有奖励选择和领取文本,实跑自选与全部领取。保留堆数、顺序与颜色
 06002726,Qud.API.ConversationsAPI.chooseOneItem,0.178.0,核验既有通用奖励提示,实跑原奖励菜单、选中对象与取消状态
+06007F68,XRL.World.Conversations.Parts.TakeItem.HandleEvent,0.179.0,缺少交付物模板,实跑玩家与NPC两种主体、物品颜色和自定义提示
+06007F6A,XRL.World.Conversations.Parts.TakeItem.Execute,0.179.0,交付和拒绝共用模板,实跑转交成功和两种拒绝。核对数量、退还顺序及任务物品标记
+06007F3B,XRL.World.Conversations.Parts.QuestHandler.HandleEvent,0.179.0,五种任务标签,实跑原版的奖励条件和自定义标签
+06007EB8,XRL.World.Conversations.Parts.GiveReshephSecret.HandleEvent,0.179.0,秘闻菜单复用生成正文,从原版历史生成实跑16条秘闻并核对筛选、顺序和取消
+060044CD,XRL.Annals.ReshephAppointsRebekah.Generate,0.179.0,秘闻地区显示名,实跑任命秘闻的日期、地区中文显示及历史身份

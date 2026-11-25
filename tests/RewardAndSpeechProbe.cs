@@ -6,8 +6,10 @@ using System.Reflection;
 using System.Xml.Linq;
 using HallelujahJeff.QudZhWorkshopProbe;
 using HarmonyLib;
+using HistoryKit;
 using Qud.API;
 using XRL;
+using XRL.Annals;
 using XRL.Blueprints;
 using XRL.Collections;
 using XRL.Core;
@@ -38,6 +40,10 @@ internal static partial class QuestPreviewProbe
     private static Dictionary<string, GameObject> receiptObjects;
     private static GameObject selectedReceipt;
     private static readonly List<GameObject> receiptDiscards = new List<GameObject>();
+    private static GameObject transferItem;
+    private static GameObject transferRecipient;
+    private static bool acceptsTransfer;
+    private static readonly List<GameObject> transferReceivers = new();
     private static GameObject speechSource;
     private static bool speechAudible;
     private static readonly List<(string Text, bool IgnoreVisibility)> speechParticles = new List<(string, bool)>();
@@ -386,6 +392,9 @@ internal static partial class QuestPreviewProbe
         }
         System.Console.WriteLine("Reward and zealot: stock reward menu, item and scrap grants, 4 declamations, dialogue, log and particle channels, audibility, frozen branch and RNG verified.");
         VerifyConversationItemReceipt(chinese, player);
+        VerifyConversationItemTransfer(chinese);
+        VerifyConversationQuestTags(chinese);
+        VerifyReshephSecretChoices(chinese);
         VerifySpindleCouncil(chinese);
         VerifyConversationFailures(chinese);
         VerifyLibraryDonation(chinese);
@@ -1242,5 +1251,238 @@ internal static partial class QuestPreviewProbe
             receiptDiscards.Clear();
         }
         System.Console.WriteLine("Conversation receipts: stock select or take all, skipped rewards, stack count, colors, order and English fallback verified.");
+    }
+
+    private static bool ReceiveTransfer(GameObject __instance, GameObject Object, ref bool __result)
+    {
+        Check(Object == transferItem, "The original transfer changed its selected item.");
+        transferReceivers.Add(__instance);
+        __result = __instance != transferRecipient || acceptsTransfer;
+        return false;
+    }
+
+    private static bool TransferSample(string Blueprint, ref GameObject __result)
+    {
+        Check(Blueprint == transferItem.Blueprint, "The original missing-item check changed the sample blueprint.");
+        __result = transferItem;
+        return false;
+    }
+
+    private static bool RefuseTransferRemoval(GameObject __instance, ref bool __result)
+    {
+        Check(__instance == transferItem, "The original removal tried a different item.");
+        __result = false;
+        return false;
+    }
+
+    private static void VerifyConversationItemTransfer(bool chinese)
+    {
+        if (AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.ConversationItemTransferPatch") == null)
+            return;
+        var hooks = new Harmony("qudzh.verify.conversation.transfer");
+        void Hook(MethodBase original, string prefix) => hooks.Patch(original,
+            prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), prefix)));
+        GameObject Object(string blueprint, string name)
+        {
+            var obj = new GameObject { Render = new Render { DisplayName = name }, GenderName = "neuter", PronounSetName = "" };
+            GC.SuppressFinalize(obj);
+            obj.SetBlueprint(new GameObjectBlueprint { Name = blueprint });
+            obj.Physics = new Physics { ParentObject = obj };
+            obj.AddPart(new Inventory { ParentObject = obj }, DoRegistration: false);
+            return obj;
+        }
+        var priorCore = XRLCore.Core;
+        var priorSpeaker = ConversationUI.Speaker;
+        var priorGenders = Gender.Genders;
+        var priorPronouns = PronounSet.DefaultPlayer;
+        try
+        {
+            var core = Blank<XRLCore>();
+            core.Game = Blank<XRLGame>();
+            var player = Object("Donor", chinese ? "旅人" : "traveler");
+            string npc = chinese ? "{{G|村庄商人}}" : "{{G|village merchant}}";
+            var speaker = Object("Recipient", npc);
+            core.Game.Player = new GamePlayer { _Body = player };
+            XRLCore.Core = core;
+            ConversationUI.Speaker = speaker;
+            Gender.Genders = new StringMap<Gender> { ["neuter"] = new Gender("neuter") };
+            PronounSet.DefaultPlayer = new PronounSet(_PossessiveAdjective: "your");
+            string itemName = chinese ? "{{W|盐背兽印记}}" : "{{W|saltback token}}";
+            transferItem = Object("Fixture Token", itemName);
+            transferItem.Stacker = new Stacker { ParentObject = transferItem, StackCount = 2 };
+            transferItem.SetStringProperty("OriginalCategory", "Artifacts");
+            Hook(AccessTools.Method(typeof(Popup), nameof(Popup.ShowFail)), nameof(CaptureConversationFailure));
+            Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.ReceiveObject),
+                new[] { typeof(GameObject), typeof(bool), typeof(string) }), nameof(ReceiveTransfer));
+            Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.CreateSample)), nameof(TransferSample));
+            Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.TryRemoveFromContext)), nameof(RefuseTransferRemoval));
+
+            foreach (bool fromSpeaker in new[] { false, true })
+            {
+                var holder = fromSpeaker ? speaker : player;
+                transferRecipient = fromSpeaker ? player : speaker;
+                var take = new TakeItem(transferItem.Blueprint) { Amount = "2", FromSpeaker = fromSpeaker, ClearQuest = true };
+                string holderName = fromSpeaker ? npc : "你";
+                string recipientName = fromSpeaker ? "你" : npc;
+                string missing = "=subject.T= =verb:do= not have =object.an=.";
+                lastPopup = null;
+                Check(!take.HandleEvent(new EnterElementEvent()) && lastPopup == (chinese
+                    ? holderName + "没有" + itemName + " ×2。" + StatusMark
+                    : GameText.VariableReplace(missing, holder, transferItem)),
+                    "Required item popup changed its subject or template: " + lastPopup);
+
+                take.Message = "=subject.T= needs a different item.";
+                Check(!take.HandleEvent(new EnterElementEvent())
+                    && lastPopup == GameText.VariableReplace(take.Message, holder, transferItem),
+                    "The authored missing-item popup no longer uses stock replacement: " + lastPopup);
+                take.Message = null;
+                holder.Inventory.Objects.Add(transferItem);
+                acceptsTransfer = false;
+                string refusal = chinese ? "你无法交出" + itemName + " ×2！" + StatusMark : "You cannot give " + transferItem.t() + "!";
+                transferReceivers.Clear();
+                Check(!take.Execute() && lastPopup == refusal && transferReceivers.SequenceEqual(new[] { transferRecipient, holder }),
+                    "The failed transfer changed the refusal or rollback order: " + lastPopup + " / " + transferReceivers.Count);
+
+                take.Remove = true;
+                transferReceivers.Clear();
+                Check(!take.Execute() && lastPopup == refusal && transferReceivers.Count == 0,
+                    "The failed removal changed its refusal or transferred the item: " + lastPopup);
+                take.Remove = false;
+                acceptsTransfer = true;
+                transferItem.SetIntProperty("WontSell", 0);
+                transferItem.SetIntProperty("QuestItem", 1);
+                transferItem.SetIntProperty("NoAIEquip", 1);
+                Check(take.Execute() && transferReceivers.SequenceEqual(new[] { transferRecipient })
+                    && transferItem.GetIntProperty("WontSell") == 1 && transferItem.GetIntProperty("QuestItem") == 0
+                    && transferItem.GetIntProperty("NoAIEquip") == 0 && transferItem.Physics.Category == "Artifacts",
+                    "Successful transfer changed the transfer or quest item flags.");
+                string stockTaken = transferRecipient.Does("take", Stripped: true) + " "
+                    + transferItem.t(WithoutTitles: true, Short: true, SecondPerson: true, AsPossessed: false) + ".";
+                Check(lastPopup == (chinese ? recipientName + "拿走了" + itemName + " ×2。" + StatusMark : stockTaken) && lastPopupLogged,
+                    "Successful transfer changed its name, amount or log flag: " + lastPopup);
+            }
+        }
+        finally
+        {
+            hooks.UnpatchAll(hooks.Id);
+            XRLCore.Core = priorCore;
+            ConversationUI.Speaker = priorSpeaker;
+            Gender.Genders = priorGenders;
+            PronounSet.DefaultPlayer = priorPronouns;
+            transferItem = transferRecipient = null;
+            transferReceivers.Clear();
+        }
+        System.Console.WriteLine("Conversation handoffs: both directions, stock and authored failure, transfer rollback, remove refusal, stacked names and original quest flags verified.");
+    }
+
+    private static void VerifyConversationQuestTags(bool chinese)
+    {
+        if (AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.ConversationQuestTagPatch") == null)
+            return;
+        const string id = "Quest choice tag fixture";
+        var loaderField = AccessTools.Field(typeof(QuestLoader), "_Loader");
+        object prior = loaderField.GetValue(null);
+        var quest = new Quest();
+        loaderField.SetValue(null, new QuestLoader { QuestsByID = new Dictionary<string, Quest> { [id] = quest } });
+        try
+        {
+            var samples = new[] {
+                (QuestHandler.ACT_START, true, "Accept Quest - level-based reward", "接受任务，奖励随等级变化"),
+                (QuestHandler.ACT_START, false, "Accept Quest", "接受任务"),
+                (QuestHandler.ACT_STEP, false, "Complete Quest Step", "完成任务步骤"),
+                (QuestHandler.ACT_FINISH, true, "Complete Quest - level-based reward", "完成任务，奖励随等级变化"),
+                (QuestHandler.ACT_COMPLETE, false, "Complete Quest", "完成任务"),
+            };
+            foreach (var (type, bonus, en, zh) in samples)
+            {
+                quest.BonusAtLevel = bonus ? "1" : null;
+                var handler = new QuestHandler(id, "fixture-step", Type: type);
+                var choice = new GetChoiceTagEvent();
+                string expected = "{{W|[" + (chinese ? zh : en) + "]}}" + (chinese ? StatusMark : "");
+                Check(!handler.HandleEvent(choice) && choice.Tag == expected, "An original quest action tag changed: " + choice.Tag);
+                handler.Text = "{{W|[" + en + "]}}";
+                Check(!handler.HandleEvent(choice) && choice.Tag == handler.Text, "The quest tag overwrote authored text.");
+            }
+        }
+        finally
+        {
+            loaderField.SetValue(null, prior);
+        }
+        System.Console.WriteLine("Conversation quest tags: all five original branches, white markup and authored overrides verified.");
+    }
+
+    private static bool CancelReshephSecretChoices(IReadOnlyList<string> Options, bool AllowEscape, ref List<(int, int)> __result)
+    {
+        Check(AllowEscape, "Sharing a secret no longer allows cancellation.");
+        lastReshephSecretOptions = Options.ToArray();
+        __result = null;
+        return false;
+    }
+
+    private static string[] lastReshephSecretOptions;
+
+    private static void VerifyReshephSecretChoices(bool chinese)
+    {
+        var priorCore = XRLCore.Core;
+        var priorNotes = JournalAPI.SultanNotes;
+        var priorRandom = Stat.Rnd;
+        var hooks = new Harmony("qudzh.verify.resheph.choices");
+        try
+        {
+            var core = Blank<XRLCore>();
+            core.Game = Blank<XRLGame>();
+            core.Game.StringGameState = new Dictionary<string, string>();
+            XRLCore.Core = core;
+            Stat.Rnd = new Random(71);
+            var history = new History(17, new Random(71));
+            core.Game.sultanHistory = history;
+            const string originalRegion = "the Salt Hills";
+            PlaceText.Remember(originalRegion, "盐丘");
+            history.CreateEntity("fixture-region", 17).ApplyEvent(new SetEntityProperties(new Dictionary<string, string>
+            {
+                ["type"] = "region",
+                ["name"] = originalRegion,
+            }, new Dictionary<string, string>()));
+            QudHistoryFactory.AddResheph(history);
+            var resheph = HistoryAPI.GetResheph();
+            var gospels = resheph.events.Where(e => e.HasEventProperty("gospel")).ToArray();
+            Check(gospels.Length == 16, "The original history did not generate all 16 Resheph secrets.");
+            int flipYear = HistoryAPI.GetFlipYear();
+            JournalAPI.SultanNotes = gospels.Select(e => new JournalSultanNote
+            {
+                SultanID = resheph.id,
+                EventID = e.id,
+                Text = Grammar.ConvertAtoAn(QudHistoryHelpers.ConvertGospelToSultanateCalendarEra(e.GetEventProperty("gospel"), flipYear)),
+                Revealed = true,
+            }).ToList();
+            core.Game.StringGameState["soldcultist_" + gospels[0].id] = "1";
+            JournalAPI.SultanNotes[1].Revealed = false;
+            hooks.Patch(AccessTools.Method(typeof(Popup), nameof(Popup.PickSeveral)),
+                prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), nameof(CancelReshephSecretChoices))));
+            Check(!new GiveReshephSecret().HandleEvent(new EnterElementEvent()), "Cancelling secret sharing changed the stock event result.");
+            Check(lastReshephSecretOptions.SequenceEqual(JournalAPI.SultanNotes.Skip(2).Select(n => n.Text))
+                && core.Game.StringGameState.Keys.Count(k => k.StartsWith("soldcultist_", StringComparison.Ordinal)) == 1,
+                "Secret choices changed their order, filtering or sharing state.");
+            Check(JournalAPI.SultanNotes.All(n => System.Text.RegularExpressions.Regex.IsMatch(n.Text, "[\u4e00-\u9fff]") == chinese
+                && !n.Text.Contains('%') && !n.Text.Contains("=year=") && !n.Text.Contains("=region=")),
+                "A generated secret lost its localized body or left an unrendered token: "
+                + string.Join(" / ", JournalAPI.SultanNotes.Select(n => n.Text)));
+            var appointment = gospels.OfType<ReshephAppointsRebekah>().Single();
+            string date = QudHistoryHelpers.ConvertYearToSultanateCalendarEra(appointment.year, flipYear);
+            string expected = chinese ? $"{date}，雷谢夫任命丽贝卡掌管盐丘。她以雷谢夫的名义赈济病患。" + StatusMark
+                : $"In {date}, Resheph appointed Rebekah administrator of {originalRegion}. She tendered alms for the sick in his name.";
+            Check(JournalAPI.SultanNotes.Single(n => n.EventID == appointment.id).Text == expected
+                && appointment.GetEventProperty("region") == originalRegion,
+                "The generated appointment secret changed its year, prose or region identity: " + appointment.GetEventProperty("gospel"));
+        }
+        finally
+        {
+            hooks.UnpatchAll(hooks.Id);
+            XRLCore.Core = priorCore;
+            JournalAPI.SultanNotes = priorNotes;
+            Stat.Rnd = priorRandom;
+            lastReshephSecretOptions = null;
+        }
+        System.Console.WriteLine("Resheph secret choices: 16 stock-generated gospels, year and region rendering, hidden and shared notes, order and cancellation verified.");
     }
 }

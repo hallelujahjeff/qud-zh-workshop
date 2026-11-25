@@ -601,10 +601,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
 
         private static string ItemLabel(GameObject item)
-        {
-            if (!TryFrame(out _))
-                return item.an();
+            => TryFrame(out _) ? ChineseItemLabel(item) : item.an();
 
+        internal static string ChineseItemLabel(GameObject item)
+        {
             string name = NativeParameterReplacers.StripRoundMarks(item.GetDisplayName(Single: true, Short: true, SecondPerson: true));
             int count = item.Count;
             return count > 1 && Strings.TryGetString(Scope, "Item stack", out string frame)
@@ -646,6 +646,111 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             code.Insert(nameCalls[0] - 20, CodeInstruction.Call(typeof(ConversationItemReceiptPatch), nameof(ItemLabel)));
             code.Insert(titles[0] + 1, CodeInstruction.Call(typeof(ConversationRewardTitlePatch), nameof(ConversationRewardTitlePatch.Translate)));
             return code;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class ConversationItemTransferPatch
+    {
+        private const string Actions = "QudL10n.DialogueFaction.Actions";
+        private const string Transfers = "QudL10n.RightPanelLog.LOC-001687";
+        private const string Missing = "=subject.T= =verb:do= not have =object.an=.";
+        private const string CannotGive = "You cannot give ";
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(TakeItem), nameof(TakeItem.Execute));
+            yield return AccessTools.DeclaredMethod(typeof(TakeItem), nameof(TakeItem.HandleEvent), new[] { typeof(EnterElementEvent) });
+        }
+
+        private static string RenderMissing(string original, GameObject holder, GameObject item, bool stripColors)
+        {
+            string frame = original == Missing && item != null ? ClassicInterfaceText.Find(Actions, Missing) : null;
+            return frame == null ? GameText.VariableReplace(original, holder, item, stripColors)
+                : frame.StartReplace().SetArgument("holder", CombatNoticeText.Actor(holder))
+                    .SetArgument("item", ConversationItemReceiptPatch.ChineseItemLabel(item)).ToString();
+        }
+
+        private static string RenderRefusal(string prefix, string name, string punctuation, GameObject item)
+        {
+            string frame = ClassicInterfaceText.Find(Actions, "CannotGive");
+            return frame == null ? string.Concat(prefix, name, punctuation)
+                : frame.StartReplace().SetArgument("item", ConversationItemReceiptPatch.ChineseItemLabel(item)).ToString();
+        }
+
+        private static string RenderTaken(string subject, string space, string name, string punctuation,
+            GameObject recipient, GameObject item)
+        {
+            string frame = ClassicInterfaceText.Find(Transfers, "Taken");
+            return frame == null ? string.Concat(subject, space, name, punctuation)
+                : frame.StartReplace().SetArgument("recipient", CombatNoticeText.Actor(recipient))
+                    .SetArgument("item", ConversationItemReceiptPatch.ChineseItemLabel(item)).ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            if (original.Name == nameof(TakeItem.HandleEvent))
+            {
+                var replace = AccessTools.Method(typeof(GameText), nameof(GameText.VariableReplace),
+                    new[] { typeof(string), typeof(GameObject), typeof(GameObject), typeof(bool) });
+                int[] sites = Enumerable.Range(0, code.Count - 4)
+                    .Where(i => code[i].Calls(replace) && code[i + 4].Calls(AccessTools.Method(typeof(Popup), nameof(Popup.ShowFail))))
+                    .ToArray();
+                if (sites.Length == 1 && code.Any(op => op.LoadsConstant(Missing)))
+                    code[sites[0]].operand = AccessTools.Method(typeof(ConversationItemTransferPatch), nameof(RenderMissing));
+                return code;
+            }
+
+            var itemName = AccessTools.Method(typeof(GameObject), nameof(GameObject.t));
+            var does = AccessTools.Method(typeof(GameObject), nameof(GameObject.Does));
+            var concatThree = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            var concatFour = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string), typeof(string) });
+            int[] refusals = Enumerable.Range(0, code.Count - 25)
+                .Where(i => code[i].LoadsConstant(CannotGive) && code[i + 1].IsLdloc()
+                    && code[i + 23].Calls(itemName) && code[i + 24].LoadsConstant("!") && code[i + 25].Calls(concatThree))
+                .ToArray();
+            const int takenConcat = 50;
+            int[] transfers = Enumerable.Range(1, code.Count - takenConcat - 1)
+                .Where(i => code[i].LoadsConstant("take") && code[i - 1].IsLdloc() && code[i + 24].Calls(does)
+                    && code[i + 25].LoadsConstant(" ") && code[i + 26].IsLdloc() && code[i + 48].Calls(itemName)
+                    && code[i + 49].LoadsConstant(".") && code[i + takenConcat].Calls(concatFour))
+                .ToArray();
+            if (refusals.Length != 2 || transfers.Length != 1
+                || refusals[1] >= transfers[0]
+                || !PlaceNameGenerationPatch.Unlabelled(code[transfers[0] + takenConcat])
+                || refusals.Any(i => !PlaceNameGenerationPatch.Unlabelled(code[i + 25])))
+                return code;
+
+            int take = transfers[0];
+            code[take + takenConcat].operand = AccessTools.Method(typeof(ConversationItemTransferPatch), nameof(RenderTaken));
+            code.InsertRange(take + takenConcat, new[] { new CodeInstruction(code[take - 1].opcode, code[take - 1].operand),
+                new CodeInstruction(code[take + 26].opcode, code[take + 26].operand) });
+            foreach (int i in refusals.Reverse())
+            {
+                code[i + 25].operand = AccessTools.Method(typeof(ConversationItemTransferPatch), nameof(RenderRefusal));
+                code.Insert(i + 25, new CodeInstruction(code[i + 1].opcode, code[i + 1].operand));
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(QuestHandler), nameof(QuestHandler.HandleEvent), new[] { typeof(GetChoiceTagEvent) })]
+    internal static class ConversationQuestTagPatch
+    {
+        private static readonly HashSet<string> Tags = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "{{W|[Accept Quest - level-based reward]}}",
+            "{{W|[Accept Quest]}}",
+            "{{W|[Complete Quest Step]}}",
+            "{{W|[Complete Quest - level-based reward]}}",
+            "{{W|[Complete Quest]}}",
+        };
+
+        private static void Postfix(QuestHandler __instance, GetChoiceTagEvent E, bool __result)
+        {
+            if (!__result && string.IsNullOrEmpty(__instance.Text) && E.Tag != null && Tags.Contains(E.Tag))
+                E.Tag = ClassicInterfaceText.Find("QudL10n.DialogueFaction.Actions", E.Tag) ?? E.Tag;
         }
     }
 
