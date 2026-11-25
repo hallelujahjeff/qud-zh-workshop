@@ -1284,6 +1284,7 @@ internal static partial class QuestPreviewProbe
         var indicate = AccessTools.Method(typeof(GameObject), nameof(GameObject.Indicate), new[] { typeof(bool) });
         var capture = AccessTools.Method(typeof(QuestPreviewProbe), nameof(CaptureMoveIndicator));
         fixture.Patch(indicate, prefix: new HarmonyMethod(capture) { priority = Priority.First });
+        var oldGenders = Gender.Genders;
         try
         {
             XRLCore.Core = core;
@@ -1308,10 +1309,15 @@ internal static partial class QuestPreviewProbe
                 Check(lastThreat == null, "Inactive movement emitted an interruption.");
             }
             VerifyMagneticPulseNotices(chinese, core, obstacle);
+            Gender.Genders = new StringMap<Gender> { ["neuter"] = new Gender("neuter") };
+            obstacle.GenderName = "neuter";
+            obstacle.PronounSetName = "";
+            VerifyPreparedMovementThreat(chinese, core, obstacle);
         }
         finally
         {
             fixture.Unpatch(indicate, capture);
+            Gender.Genders = oldGenders;
             XRLCore.Core = previous;
         }
         System.Console.WriteLine($"Movement notices: {(chinese ? "zh" : "en")} five failure sites, seven named warning/log sites and native interrupted movement passed.");
@@ -1358,6 +1364,38 @@ internal static partial class QuestPreviewProbe
         }
         item.Render.DisplayName = prior;
         Console.WriteLine("Magnetic pulse: six original display sites, item/companion and visible/hidden formatting, and native interruption passed.");
+    }
+
+    private static void VerifyPreparedMovementThreat(bool chinese, XRLCore core, GameObject source)
+    {
+        GameObject player = core.Game.Player.Body;
+        player.AddPart(new Brain { ParentObject = player, Mobile = true }, DoRegistration: false);
+        player.SetIntProperty("Creature", 1);
+        player.Statistics["Intelligence"] = new Statistic(new StatisticBlueprint { Name = "Intelligence", Minimum = 0 })
+            { Owner = player, _Value = 17 };
+        string oldName = source.Render.DisplayName;
+        source.Render.DisplayName = chinese ? "{{R|盐海妖}}〔本轮〕" : "{{R|saltwurm}}";
+        var prep = new SlowDangerousMovement { ParentObject = source };
+        foreach (var (immediate, localized) in new[] {
+            (true, "你正挡在{{R|盐海妖}}的路上"), (false, "你位于{{R|盐海妖}}的行进路线附近"),
+        })
+        {
+            string raw = "you are " + (immediate ? "in" : "near") + " the path of " + source.an();
+            core.PlayerWalking = "?";
+            indicatedByMove = false;
+            lastThreat = null;
+            prep.CauseFleeing(player, Immediate: immediate);
+            Check(lastThreat == (chinese ? "因为" + localized + "，你停止了探索。" + StatusMark
+                    : "You stop exploring because " + raw + ".")
+                && lastThreatOptions == ('r', false, false, true) && indicatedByMove && !AutoAct.IsActive()
+                && GameObject.AutomoveInterruptBecause == raw && MovementNoticePatch.MarkedInterruptCause == null,
+                "Original kraken movement changed the interruption, indicator or stored reason: " + lastThreat);
+        }
+        lastThreat = null;
+        prep.CauseFleeing(player, Immediate: true);
+        Check(lastThreat == null, "An inactive AutoAct gained a kraken movement warning.");
+        source.Render.DisplayName = oldName;
+        Console.WriteLine("Prepared movement: two original flee warnings preserved native trigger, threat indicator and raw reason.");
     }
 
     private static int Main(string[] args)

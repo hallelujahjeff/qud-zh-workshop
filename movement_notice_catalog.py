@@ -10,7 +10,9 @@ MOVEMENT = "QudL10n.RightPanelLog.MovementConfirmation"
 PANEL = "QudL10n.RightPanelLog.LOC-"
 BLOCKED = PANEL + "000837"
 REJECTED = PANEL + "014313"
-MOVEMENT_SCOPES = {MOVEMENT: 8, BLOCKED: 1, PANEL + "000838": 1, PANEL + "000839": 1, PANEL + "000840": 1, REJECTED: 1}
+PREPARED = "QudL10n.ItemEquipment.PreparedMovement"
+MOVEMENT_SCOPES = {MOVEMENT: 8, BLOCKED: 1, PANEL + "000838": 1, PANEL + "000839": 1, PANEL + "000840": 1,
+                   REJECTED: 1, PREPARED: 3}
 
 
 def add_movement_notices(catalog, merged):
@@ -35,4 +37,17 @@ def add_movement_notices(catalog, merged):
     # The game inserts the directional word into complete sentences.
     upward = ("direction.expanded (U)", "up")
     add(*upward, CLEAN.sub("", value(sources[upward])), mark=False)
+    for who, key in (
+        ("Self", "You widen your mouth in preparation to move =dirward=."),
+        ("Other", "=subject.T's= mouth widens!"),
+        ("Other", "=subject.T's= mouth widens and extrudes a mountain of stomach!"),
+    ):
+        localized = CLEAN.sub("", value(sources[f"QudNativeReview SlowDangerousMovement PrepMessage{who}", key]))
+        # The stock path substitutes the direction before invoking its native variable replacer.
+        add(PREPARED, key, localized.replace("=dirward|reviewZhSnapshotDirection=", "=dirward=")
+            .replace("=subject.name:withTitles=", "=subject.name:withTitles|reviewZhWithoutMark="))
+    source_token = "=source.exactIndefiniteName="
+    for key, position in (("InPath", "in"), ("NearPath", "near")):
+        localized = CLEAN.sub("", value(sources["QudL10n.LOC-014340", f"you are {position} the path of {source_token}"]))
+        add(PREPARED, key, localized.replace(f" {source_token} ", "=source="), mark=False)
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)

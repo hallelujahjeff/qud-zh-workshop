@@ -2645,6 +2645,85 @@ internal static partial class QuestPreviewProbe
     }
 
     private static (int Choice, string Title, string[] Options, bool CanCancel, Asleep Applied) sleepDisplay;
+    private static void VerifyPreparedMovement(bool chinese, GameObject player, GameObject other)
+    {
+        const string self = "You widen your mouth in preparation to move =dirward=.";
+        const string salt = "=subject.T's= mouth widens!";
+        const string star = "=subject.T's= mouth widens and extrudes a mountain of stomach!";
+        var zone = player.CurrentZone;
+        string Log() => stepOutput.Single(row => row.Channel == "log").Message;
+        string Inspect(SlowDangerousMovement part)
+        {
+            var e = new GetShortDescriptionEvent { Object = part.ParentObject };
+            e.Infix.Append("prior");
+            part.HandleEvent(e);
+            return e.Infix.ToString();
+        }
+
+        var prep = new SlowDangerousMovement { ParentObject = player, PrepMessageSelf = self };
+        var destination = zone.GetCell(5, 3);
+        player.Energy.BaseValue = 3000;
+        Check(!prep.TryToMoveTo(destination) && prep.PreparedDirection == "NE"
+            && player.Energy.BaseValue < 3000 && Log() == (chinese
+                ? "你张大嘴，准备向东北移动。" + StatusMark
+                : "You widen your mouth in preparation to move northeastward."),
+            "The original player preparation changed direction, energy or text: " + string.Join(", ", stepOutput));
+        int energy = player.Energy.BaseValue;
+        stepOutput.Clear();
+        Check(prep.TryToMoveTo(destination) && player.Energy.BaseValue == energy && stepOutput.Count == 0,
+            "Repeat movement charged or redrew the preparation.");
+        prep.HandleEvent(new EnteredCellEvent { Object = player, Cell = destination });
+        Check(prep.PreparedDirection == null, "Entering the cell did not clear preparation.");
+
+        feedback.OtherVisible = other;
+        string name = chinese ? "{{Y|海妖}}" : "{{Y|kraken}}";
+        other.Render.DisplayName = name;
+        var npc = new SlowDangerousMovement { ParentObject = other };
+        foreach (var (raw, zh) in new[] {
+            (salt, name + "张大了嘴！"), (star, name + "张大嘴，挤出山一般庞大的胃囊！"),
+            ("[=dir= / =dirward=]", "[" + Directions.GetExpandedDirection("E") + " / 向东]"),
+        })
+        {
+            npc.PreparedDirection = null;
+            npc.PrepMessageOther = raw;
+            stepOutput.Clear();
+            string en = GameText.VariableReplace(raw.Replace("=dir=", "east").Replace("=dirward=", "eastward"), other);
+            Check(!npc.TryToMoveTo(zone.GetCell(6, 4)) && npc.PreparedDirection == "E" && other.GetIntProperty("AIKeepMoving") == 1
+                && Log() == (chinese ? zh + (raw == salt || raw == star ? StatusMark : "") : en),
+                "NPC preparation did not preserve its name, color, authored format or AI: " + string.Join(", ", stepOutput));
+        }
+        stepOutput.Clear();
+        feedback.Visible = false;
+        npc.PreparedDirection = null;
+        npc.PrepMessageOther = star;
+        Check(!npc.TryToMoveTo(zone.GetCell(6, 4)) && npc.PreparedDirection == "E" && stepOutput.Count == 0,
+            "Invisible NPC preparation became visible.");
+        feedback.Visible = true;
+
+        var consumer = new Consumer { ParentObject = other };
+        other.AddPart(consumer, DoRegistration: false);
+        npc.PreparedDirection = "<";
+        npc.LinkedToConsumer = true;
+        foreach (var (chance, zh, en) in new[] {
+            (0, "。", "."),
+            (35, "，可能吞噬沿途的一切。", ", potentially consuming anything in " + other.its + " path."),
+            (100, "，将吞噬沿途的一切。", ", consuming anything in " + other.its + " path."),
+        })
+        {
+            consumer.Chance = chance;
+            string expected = chinese ? "正准备向上移动" + zh + StatusMark : other.Itis + " preparing to move upward" + en;
+            Check(Inspect(npc) == "prior\n" + expected, "Prepared-movement inspection lost its direction or optional warning: " + Inspect(npc));
+        }
+        npc.LinkedToConsumer = false;
+        Check(Inspect(npc) == "prior\n" + (chinese ? "正准备向上移动。" + StatusMark : other.Itis + " preparing to move upward."),
+            "The unlinked creature gained the swallowing warning.");
+        npc.Active = false;
+        Check(Inspect(npc) == "prior", "Inactive preparation gained an inspection line.");
+        npc.Active = true;
+        npc.PreparedDirection = null;
+        Check(Inspect(npc) == "prior", "An unprepared creature gained an inspection line.");
+    }
+
     private static Chair chairFixture;
     private static ActivePartStatus chairStatus;
     private static List<string> chairEvents;
@@ -3336,6 +3415,7 @@ internal static partial class QuestPreviewProbe
             }
 
             VerifyChairInteraction(chinese, Start(), Person(false, mobile: false, feet: false), Person(false, mobile: true, feet: true));
+            VerifyPreparedMovement(chinese, Start(), Person(false, mobile: true, feet: true));
             var recoveryActor = Start();
             VerifySleepAndFirefighting(chinese, recoveryActor, Person(false, mobile: false, feet: false), Person(false, mobile: true, feet: true));
             VerifyRecoveryNotices(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));

@@ -238,3 +238,6 @@
 06008D65,XRL.World.Effects.Sitting.CheckSittingOn,0.155.0,既有 Harmony 效果名称,实跑刷新时的名称及无效座位原清理
 06008D6B,XRL.World.Effects.Sitting.HandleEvent(GetDisplayNameEvent),0.155.0,Harmony 坐姿标签挂钩,实跑带座位、无座位和引用名三个分支
 06008D6A,XRL.World.Effects.Sitting.HandleEvent(EndTurnEvent),0.155.0,Harmony 伤害显示挂钩,核对原回合位置和两种来源的伤害面板回放
+06009D0A,XRL.World.Parts.SlowDangerousMovement.HandleEvent(GetShortDescriptionEvent),0.156.0,Harmony 查看描述挂钩,实跑三个吞噬分支和无准备或停用状态，核对楼层方向及原有描述顺序
+06009D0D,XRL.World.Parts.SlowDangerousMovement.TryToMoveTo,0.156.0,Harmony 移动准备日志挂钩,实跑玩家和两种 NPC 原文及不可见分支，核对方向替换、行动能量和准备状态
+06009D0F,XRL.World.Parts.SlowDangerousMovement.CauseFleeing(GameObject),0.156.0,Harmony 自动探索显示挂钩,实跑路线内和附近的原版中断，核对原原因、标示、颜色和状态清理

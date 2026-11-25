@@ -11,6 +11,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.UI;
     using XRL.World;
     using XRL.World.Capabilities;
+    using XRL.World.Parts;
     using XRL.World.Text;
     using Strings = XRL.Language.Strings;
 
@@ -236,6 +237,81 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     yield return CodeInstruction.Call(typeof(MovementNoticePatch), nameof(Notice));
                 }
             }
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class PreparedMovementPatch
+    {
+        private const string Scope = "QudL10n.ItemEquipment.PreparedMovement";
+        private const int Inspection = 0x06009D0A;
+        private const int Prepare = 0x06009D0D;
+        private const int Threat = 0x06009D0F;
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return FixedNoticePatch.FindCaller(Inspection, "XRL.World.Parts.SlowDangerousMovement::HandleEvent");
+            yield return FixedNoticePatch.FindCaller(Prepare, "XRL.World.Parts.SlowDangerousMovement::TryToMoveTo");
+            yield return FixedNoticePatch.FindCaller(Threat, "XRL.World.Parts.SlowDangerousMovement::CauseFleeing");
+        }
+
+        private static string Preparation(string raw) => ClassicInterfaceText.Find(Scope, raw) ?? raw;
+
+        private static bool AppendDescription(SlowDangerousMovement part, GetShortDescriptionEvent e)
+        {
+            if (!QuestText.IsChinese)
+                return false;
+            int chance = part.LinkedToConsumer ? part.ParentObject.GetPart<Consumer>()?.Chance ?? 0 : 0;
+            string key = chance <= 0 ? "Moving" : chance < 100 ? "MaybeSwallow" : "Swallow";
+            string text = CharacterSheetText.Frame(Scope, key,
+                ("direction", Directions.GetIndicativeDirection(part.PreparedDirection)));
+            if (text == null)
+                return false;
+            e.Infix.Compound(text, "\n");
+            return true;
+        }
+
+        private static void Interrupt(string raw, Cell cell, GameObject source, bool threat, bool immediate)
+        {
+            string display = QuestText.IsChinese ? CharacterSheetText.Frame(Scope, immediate ? "InPath" : "NearPath",
+                ("source", CombatNoticeText.Reference(CombatNoticeText.Name(source)))) : null;
+            MovementNoticePatch.InterruptMarked(raw, cell, source, threat, display);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            int[] offsets = FixedNoticePatch.StockOffsets(code);
+            switch (original.MetadataToken)
+            {
+                case Inspection:
+                    int body = Array.IndexOf(offsets, 0x1B);
+                    int literal = Array.IndexOf(offsets, 0x36);
+                    if (body > 0 && literal >= 0 && code[literal].LoadsConstant(" preparing to move ")
+                        && code[body].IsLdarg(1) && code[body - 1].opcode == OpCodes.Brfalse
+                        && code[body - 1].operand is Label tail)
+                        code.InsertRange(body, new[] { new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(code[body]),
+                            new CodeInstruction(OpCodes.Ldarg_1), CodeInstruction.Call(typeof(PreparedMovementPatch), nameof(AppendDescription)),
+                            new CodeInstruction(OpCodes.Brtrue, tail) });
+                    break;
+                case Prepare:
+                    int message = Array.IndexOf(offsets, 0xA1);
+                    if (message >= 0 && code[message].IsLdloc() && code[message + 1].LoadsConstant("=dir="))
+                        code.InsertRange(message, new[] { CodeInstruction.LoadLocal(2).MoveLabelsFrom(code[message]),
+                            CodeInstruction.Call(typeof(PreparedMovementPatch), nameof(Preparation)), CodeInstruction.StoreLocal(2) });
+                    break;
+                case Threat:
+                    int interrupt = Array.IndexOf(offsets, 0x9B);
+                    var stockInterrupt = AccessTools.Method(typeof(AutoAct), nameof(AutoAct.Interrupt),
+                        new[] { typeof(string), typeof(Cell), typeof(GameObject), typeof(bool) });
+                    if (interrupt >= 0 && code[interrupt].Calls(stockInterrupt))
+                    {
+                        code[interrupt].operand = AccessTools.Method(typeof(PreparedMovementPatch), nameof(Interrupt));
+                        code.Insert(interrupt, new CodeInstruction(OpCodes.Ldarg_3).MoveLabelsFrom(code[interrupt]));
+                    }
+                    break;
+            }
+            return code;
         }
     }
 
