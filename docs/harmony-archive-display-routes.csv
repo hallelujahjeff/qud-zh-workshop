@@ -68,3 +68,7 @@
 0600A2D6,XRL.World.Parts.Enclosing.EnclosureExitImpeded,0.91.0,Harmony 直接挂钩,实跑原版隔室动作拒绝与玩家弹窗
 06008A6D,XRL.World.Effects.LatchedOnto.HandleEvent(BeginTakeActionEvent),0.91.0,证实现有挂钩,实跑两种持有关系的挣脱豁免以及浮字和日志顺序
 06008A70,XRL.World.Effects.LatchedOnto.FireEvent,0.91.0,证实现有挂钩,实跑移动失败和传送挣脱，核对持有关系、浮字及能量消耗
+06004E6C,XRL.World.ChargeUsedEvent.Send,0.92.0,共用显示出口,实跑普通供电、过载破损、地面设备、玩家持有、旅伴持有及不可见分支。清洁原版主语的所有格和标记
+0600BD23,XRL.World.Parts.Tinkering_Mine.AttemptLay,0.92.0,Harmony 直接挂钩,实跑原版放置、装置进入武装状态和目标格失败。区分布设地雷与设置定时炸弹
+0600C692,XRL.World.Parts.Skill.Tinkering_LayMine.AttemptLayMine,0.92.0,Harmony 直接挂钩,实跑两种原版选择标题、空清单、取消、目标格和倒计时，并核对已鉴定与未鉴定的两条日志
+0600CA70,XRL.World.Parts.Mutation.BreatherBase.Cast,0.92.0,共用显示出口,实跑空名称、彩色自定义名称、自我确认、观察者与不可见分支，沿用原扇区、能量和日志路径

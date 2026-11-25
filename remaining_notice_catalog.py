@@ -175,6 +175,7 @@ MATERIAL_NAME_PREFIXES = ("Replacer =GameObject.bone.of.name= ", "Replacer =Game
 FIELD_PICKER = "PickTarget Pick Line Top Bar "
 DEPLOYMENT = "DeployableInfrastructure "
 DEPLOYMENT_LABEL = DEPLOYMENT + "TargetPicker Multi (with Noun)"
+MINE_DEPLOYMENT = "QudL10n.ItemEquipment.Crafting.Deployment"
 ITEM_RULES = {
     "AttackerElementalDamage Amplification of DamageDealt": "造成的=elementaltype|reviewZhGolemElement=伤害 =percent.signed=%",
     "RestoreOnDeath, AppendEffect": "死亡后以 =health=% 的生命值复活=amount.reviewZhCharges=",
@@ -359,6 +360,16 @@ def add(catalog, merged, stock_data):
                 "There's nothing there you can conk.", "Headless", "Self"):
         entries[CONK, raw] = CLEAN.sub("", value(inputs[CONK, raw]))
     entries[CONK, "DirectionTitle"] = "敲头"
+    for raw in ("Select an explosive to lay as a mine:\n\n", "Select an explosive to set as a bomb:\n\n",
+                "You have no explosives to deploy!", "You can't deploy there!",
+                "For how many rounds would you like to set the timer? (max=10)"):
+        text = CLEAN.sub("", value(inputs[MINE_DEPLOYMENT, raw]))
+        if raw.endswith("\n\n"):
+            ET.SubElement(root, "string", Context=MINE_DEPLOYMENT, ID=raw,
+                          Value=text.rstrip() + MARK + "\n\n", QudL10nScoped="true")
+        else:
+            entries[MINE_DEPLOYMENT, raw] = text
+    entries[MINE_DEPLOYMENT, "Lay Mine"] = "选择布设位置"
     relics = {(context + "\n" + raw): CLEAN.sub("", value(node)) for (context, raw), node in inputs.items()
               if context in RELIC_NAME_CONTEXTS}
     if len(relics) != 6 or any("=spice:" not in text or "nativeTemplateReview" not in text for text in relics.values()):

@@ -16,6 +16,53 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Text;
     using XRL.World.Text.Attributes;
 
+    [HarmonyPatch]
+    internal static class MineDeploymentPromptPatch
+    {
+        private const string Scope = "QudL10n.ItemEquipment.Crafting.Deployment";
+        private const int Skill = 0x0600C692;
+        private const int Existing = 0x0600BD23;
+        private const string Direction = "Lay Mine";
+        private const string Invalid = "You can't deploy there!";
+        private static readonly (int Method, int Offset, string Raw)[] Sites = {
+            (Skill, 0x0030, "Select an explosive to lay as a mine:\n\n"),
+            (Skill, 0x0037, "Select an explosive to set as a bomb:\n\n"),
+            (Skill, 0x0064, "You have no explosives to deploy!"),
+            (Skill, 0x00A9, Direction),
+            (Skill, 0x0100, Invalid),
+            (Skill, 0x0125, "For how many rounds would you like to set the timer? (max=10)"),
+            (Existing, 0x0051, Direction),
+            (Existing, 0x008F, Invalid),
+        };
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(Tinkering_LayMine), "AttemptLayMine");
+            yield return AccessTools.DeclaredMethod(typeof(Tinkering_Mine), nameof(Tinkering_Mine.AttemptLay));
+        }
+
+        private static string Translate(string original)
+            => QuestText.IsChinese && Strings.TryGetString(Scope, original, out string text) && !string.IsNullOrEmpty(text) ? text : original;
+
+        [HarmonyPriority(Priority.First)]
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var offsets = FixedNoticePatch.StockOffsets(code);
+            var matches = new List<int>();
+            foreach (var site in Sites.Where(site => site.Method == original.MetadataToken))
+            {
+                int index = Array.IndexOf(offsets, site.Offset);
+                if (index < 0 || !code[index].LoadsConstant(site.Raw))
+                    return code;
+                matches.Add(index);
+            }
+            foreach (int index in matches.OrderByDescending(i => i))
+                code.Insert(index + 1, CodeInstruction.Call(typeof(MineDeploymentPromptPatch), nameof(Translate)));
+            return code;
+        }
+    }
+
     [HasVariableReplacer(Lang = "zh")]
     public static class DeploymentNameReplacer
     {

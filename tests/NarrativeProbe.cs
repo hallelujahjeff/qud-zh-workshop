@@ -384,7 +384,7 @@ internal static partial class QuestPreviewProbe
                     "LOC-003467" => "repair",
                     "LOC-004280" => "reflect",
                     "LOC-004560" or "LOC-004568" or "LOC-004576" or "LOC-004584" => "press",
-                    "LOC-004926" => "set",
+                    "LOC-004926" or "LOC-005594" => "set",
                     "LOC-005556" => "dive",
                     "LOC-005900" => "refract",
                     _ => "act",
@@ -417,7 +417,7 @@ internal static partial class QuestPreviewProbe
                 string key = row.Loc + (row.Loc switch
                 {
                     "LOC-005320" => ":single", "LOC-004280" => ":reflect", "LOC-005556" => ":Dive",
-                    "LOC-004926" or "LOC-005900" => ":1", _ => "",
+                    "LOC-004926" or "LOC-005594" or "LOC-005900" => ":1", _ => "",
                 });
                 string detail = row.Loc switch
                 {
@@ -495,7 +495,7 @@ internal static partial class QuestPreviewProbe
             var set = Render(Args(player, "lay", site: "LOC-004926"));
             var reflect = Render(Args(player, "reflect", site: "LOC-005900"));
             if (chinese)
-                Check(away.Text == "你借助火箭助推跃向{{r|裂角}}！" && set.Text == "你布下了{{r|裂角}}。"
+                Check(away.Text == "你借助火箭助推跃向{{r|裂角}}！" && set.Text == "你布设了{{r|裂角}}。" + StatusMark
                     && reflect.Text == "你反射了{{r|裂角}}！", "A dynamic explicit target did not select its stock verb.");
 
             foreach (var row in actorRules)
@@ -647,7 +647,7 @@ internal static partial class QuestPreviewProbe
         var field = Render(Args(witness, "appear", null, null, true, "LOC-003310", direction: true));
         var cone = Render(Args(player, "breath", "a cone of acid gas", null, false, "LOC-005862"));
         if (chinese)
-            Check(overheat.Text == "你过热了！" && field.Text == "在东边出现了{{G|旅人}}。"
+            Check(overheat.Text == "你过热了！" + StatusMark && field.Text == "在东边出现了{{G|旅人}}。"
                 && cone.Text == "你喷吐出一片锥形的酸雾！", "Wrong overheat, stasis field, or actor breath variant.");
         foreach (var (raw, term) in new[] {
             ("fire", "火焰"), ("ice", "寒气"), ("confusion gas", "致乱气体"), ("acid gas", "酸雾"),

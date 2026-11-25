@@ -296,7 +296,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     detail = extra.Trim();
                 }
             }
-            else if (site == "LOC-004926")
+            else if (site is "LOC-004926" or "LOC-005594")
                 key += verb == "set" ? ":1" : verb == "lay" ? ":2" : ":unknown";
             else if (site == "LOC-005556")
                 key += verb switch { "dive" => ":Dive", "rocket jump" or "火箭跳跃" => ":RocketJump", "leap" => ":Leap", _ => ":unknown" };
@@ -335,6 +335,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             {
                 subject = NativeParameterReplacers.StripRoundMarks(subject);
                 name = NativeParameterReplacers.StripRoundMarks(name);
+            }
+            if (site is "LOC-004926" or "LOC-005594")
+            {
+                if (actorEnd >= 0)
+                    subject = CombatNoticeText.Reference(message.ToString(0, actorEnd));
+                if (actor != target && !target.IsPlayer())
+                    name = CombatNoticeText.Reference(message.ToString(targetStart, targetEnd - targetStart));
             }
             direction = Direction(direction, site == "LOC-005562");
             if (direction == null && template.Contains("=direction="))
@@ -742,10 +749,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     break;
                 case "LOC-005862":
                 case "LOC-005867":
-                    string breath = NarrativeDisplayPatch.Tail(extra, "a cone of ");
-                    string variant = breath == null ? null : Text(site + ":" + breath);
-                    if (variant != null)
-                        key += ":" + breath;
+                    string breath = extra is "a cone of" or "a cone of " ? "" : NarrativeDisplayPatch.Tail(extra, "a cone of ");
+                    if (breath == null)
+                        return;
+                    detail = NativeParameterReplacers.StripRoundMarks(breath).Trim();
+                    if (detail.Length > 0)
+                        key += Text(site + ":" + detail) != null ? ":" + detail : ":custom";
                     break;
                 case "LOC-000916":
                 case "LOC-002499":
@@ -836,8 +845,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string actor = actorEnd < 0 ? "你" : NarrativeDisplayPatch.Reference(message.ToString(frame.Length, actorEnd - frame.Length));
             if (site is "LOC-001774" or "LOC-001779" or "LOC-001785")
                 actor = NativeParameterReplacers.StripRoundMarks(NarrativeDisplayPatch.OwnedReference(actor));
-            if (site == "LOC-000814")
-                actor = actor.Replace("'s ", "的");
+            if (site == "LOC-000814" && actorEnd >= 0)
+                actor = CombatNoticeText.Reference(message.ToString(frame.Length, actorEnd - frame.Length));
             string localized = template.StartReplace().SetArgument("actor", actor, Silent: true)
                 .SetArgument("detail", detail ?? "", Silent: true).SetArgument("detail2", detail2, Silent: true)
                 .SetArgument("direction", direction ?? "", Silent: true).ToString();

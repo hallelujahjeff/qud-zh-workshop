@@ -307,6 +307,271 @@ internal static partial class QuestPreviewProbe
     private static bool ContainmentFail(string __0, ref bool __result)
         => ContainmentShowFailure(__0, ref __result);
 
+    private sealed class DeploymentProbe
+    {
+        internal string Heading;
+        internal string Direction;
+        internal string DirectionHeading;
+        internal string TimerPrompt;
+        internal int? Timer;
+        internal GameObject Pick;
+        internal List<Cell> Cone;
+        internal string Confirmation;
+        internal DialogResult Consent;
+        internal readonly List<(GameObject Target, int Amount, GameObject Actor)> Heat = new();
+    }
+
+    private static DeploymentProbe deployment;
+
+    private sealed class BreathProbe : BreatherBase
+    {
+        internal string Breath;
+        internal readonly List<Cell> Cells = new();
+        public override string GetBreathName() => Breath;
+        public override void BreatheInCell(Cell C, ScreenBuffer Buffer, bool doEffect = true) => Cells.Add(C);
+    }
+
+    private static bool DeployPick(string Title, IList<GameObject> Objects, bool AllowEscape, ref GameObject __result)
+    {
+        Check(AllowEscape && Objects.Contains(deployment.Pick), "The stock explosives list or escape setting changed.");
+        deployment.Heading = Title;
+        __result = deployment.Pick;
+        return false;
+    }
+
+    private static bool DeployDirection(string __0, ref string __result)
+    {
+        deployment.DirectionHeading = __0;
+        __result = deployment.Direction;
+        return false;
+    }
+
+    private static bool DeployTimer(string Message, int Start, int Min, int Max, ref int? __result)
+    {
+        Check((Start, Min, Max) == (1, 0, 10), "The original countdown bounds changed.");
+        deployment.TimerPrompt = Message;
+        __result = deployment.Timer;
+        return false;
+    }
+
+    private static bool DeployCone(ref List<Cell> __result)
+    {
+        __result = deployment.Cone?.ToList();
+        return false;
+    }
+
+    private static bool DeployBuffer(ref ScreenBuffer __result)
+    {
+        __result = ScreenBuffer.create(1, 1);
+        return false;
+    }
+
+    private static bool DeployConfirm(string Message, ref DialogResult __result)
+    {
+        deployment.Confirmation = Message;
+        __result = deployment.Consent;
+        return false;
+    }
+
+    private static bool DeployHeat(GameObject __instance, int Amount, GameObject Actor, ref bool __result)
+    {
+        deployment.Heat.Add((__instance, Amount, Actor));
+        __result = true;
+        return false;
+    }
+
+    private static void VerifyDeploymentNotices(bool chinese, GameObject player, GameObject witness)
+    {
+        var harmony = new Harmony("hallelujahjeff.qud.zh.deployment.verify");
+        void Prefix(Type type, string method, string adapter, params Type[] parameters)
+        {
+            var target = AccessTools.Method(type, method, parameters.Length > 0 ? parameters : null);
+            Check(target != null, "Missing stock deployment boundary for " + adapter);
+            harmony.Patch(target, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), adapter)) { priority = Priority.First });
+        }
+
+        string Text(string zh, string en, bool tagged = true) => chinese ? zh + (tagged ? StatusMark : "") : en;
+        void Reset(GameObject visible, bool show = true)
+        {
+            stepOutput.Clear();
+            deployment = new DeploymentProbe { Direction = "E", Timer = 4 };
+            feedback = new StatusFeedbackFixture { Actor = visible, Visible = show, PopupLogs = true };
+            if (visible.Energy != null)
+                visible.Energy.BaseValue = 1000;
+        }
+        void Log(string expected, string color)
+        {
+            Check(stepOutput.Count == 1 && stepOutput[0].Channel == "log"
+                && ColorUtility.StripFormatting(stepOutput[0].Message).Equals(expected, StringComparison.OrdinalIgnoreCase)
+                && stepOutput[0].Message.Contains(color), "Unexpected deployment log: " + expected + " / " + string.Join(", ", stepOutput));
+        }
+        GameObject Item(string name)
+        {
+            var item = new GameObject { Render = new Render { DisplayName = "{{Y|" + name + "}}", Visible = true }, GenderName = "neuter" };
+            GC.SuppressFinalize(item);
+            item.SetBlueprint(new GameObjectBlueprint { Name = name, Tags = new Dictionary<string, string>() });
+            item.Physics = new Physics { ParentObject = item, IsReal = true };
+            item.AddPart(item.Physics, DoRegistration: false);
+            return item;
+        }
+
+        try
+        {
+            Prefix(typeof(Popup), nameof(Popup.PickGameObject), nameof(DeployPick));
+            Prefix(typeof(Popup), nameof(Popup.AskNumber), nameof(DeployTimer));
+            Prefix(typeof(Popup), nameof(Popup.ShowYesNoCancel), nameof(DeployConfirm));
+            Prefix(typeof(Popup), nameof(Popup.ShowFail), nameof(ContainmentPopupFail));
+            Prefix(typeof(GameObject), nameof(GameObject.Fail), nameof(ContainmentFail), typeof(string));
+            Prefix(typeof(PickDirection), nameof(PickDirection.ShowPicker), nameof(DeployDirection), typeof(string));
+            Prefix(typeof(Cell), nameof(Cell.PlayWorldSound), nameof(SkipConsumedUi));
+            Prefix(typeof(ScreenBuffer), nameof(ScreenBuffer.GetScrapBuffer1), nameof(DeployBuffer));
+            Prefix(typeof(XRLCore), nameof(XRLCore.RenderMapToBuffer), nameof(SkipConsumedUi));
+            Prefix(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.PickCone), nameof(DeployCone));
+            Prefix(typeof(GameObject), nameof(GameObject.TemperatureChange), nameof(DeployHeat));
+
+            var skill = new Tinkering_LayMine { ParentObject = player };
+            var inv = new Inventory { ParentObject = player };
+            player.AddPart(inv, DoRegistration: false);
+            var attempt = AccessTools.Method(typeof(Tinkering_LayMine), "AttemptLayMine");
+            var dest = player.CurrentCell.GetCellFromDirection("E");
+            bool Lay(bool timed) => (bool)attempt.Invoke(skill, new object[] { timed });
+            Reset(player);
+            Check(!Lay(false) && feedback.Popups.SequenceEqual(new[] { Text("你没有可布设的爆炸物！", "You have no explosives to deploy!") }),
+                "The empty-stock deployment prompt did not use its original path.");
+            foreach (bool timed in new[] { false, true })
+            {
+                Reset(player);
+                var payload = Item(chinese ? "试验手雷" : "test grenade");
+                payload.AddPart(new Tinkering_Layable { ParentObject = payload }, DoRegistration: false);
+                var mine = Item(chinese ? "试验装置" : "test device");
+                var part = new Tinkering_Mine { ParentObject = mine, Explosive = payload, Timer = timed ? 5 : -1, Armed = false };
+                mine.AddPart(part, DoRegistration: false);
+                mine.Physics.InInventory = player;
+                inv.Objects.Add(mine);
+                deployment.Pick = mine;
+                deployment.Direction = null;
+                string title = Text(timed ? "选择要设为定时炸弹的爆炸物。" : "选择要布设为地雷的爆炸物。",
+                    timed ? "Select an explosive to set as a bomb:" : "Select an explosive to lay as a mine:") + "\n\n";
+                Check(!Lay(timed) && stepOutput.Count == 0 && !part.Armed && deployment.Heading == title
+                    && deployment.DirectionHeading == Text("选择布设位置", "Lay Mine"),
+                    "Canceling deployment changed the original choice or prompts: " + deployment.Heading + " / " + deployment.DirectionHeading);
+                deployment.Direction = "E";
+                var obstacle = Item(chinese ? "障碍物" : "obstacle");
+                obstacle.Render.RenderLayer = 6;
+                dest.AddObject(obstacle);
+                string obstructed = Text("你无法在那个位置布设！", "You can't deploy there!");
+                Check(!Lay(timed) && feedback.Popups.SequenceEqual(new[] { obstructed }) && stepOutput.Count == 0 && !part.Armed,
+                    "The original blocked tile did not return its skill failure.");
+                dest.RemoveObject(obstacle);
+                if (timed)
+                {
+                    deployment.Timer = null;
+                    Check(!Lay(true) && !part.Armed && stepOutput.Count == 0 && player.Energy.BaseValue == 1000
+                        && deployment.TimerPrompt == Text("要把引信设为多少回合？最多 10 回合。", "For how many rounds would you like to set the timer? (max=10)"),
+                        "The original bomb countdown cancellation changed: " + deployment.TimerPrompt);
+                    deployment.Timer = 4;
+                }
+                Check(Lay(timed) && part.Armed && part.Owner == player && part.Timer == (timed ? 5 : -1)
+                    && mine.CurrentCell == dest && player.Energy.BaseValue < 1000, "The stock skill lost its deployment, countdown, or action cost.");
+                string name = NativeParameterName(mine);
+                Log(Text((timed ? "你设置了" : "你布设了") + name + "。", "You " + (timed ? "set" : "lay") + " a " + name + "."), "{{Y|");
+                dest.RemoveObject(mine);
+
+                Reset(player);
+                var ready = Item(chinese ? (timed ? "试验炸弹" : "试验地雷") : (timed ? "test bomb" : "test mine"));
+                var readyPart = new Tinkering_Mine { ParentObject = ready, Explosive = payload, Timer = timed ? 5 : -1, Armed = false };
+                ready.AddPart(readyPart, DoRegistration: false);
+                ready.Physics.InInventory = player;
+                inv.Objects.Add(ready);
+                dest.AddObject(obstacle);
+                Check(!readyPart.AttemptLay(player) && feedback.Failures.SequenceEqual(new[] { obstructed }) && !readyPart.Armed,
+                    "The ready-item deployment did not preserve the blocked tile and failure channel.");
+                dest.RemoveObject(obstacle);
+                Check(readyPart.AttemptLay(player) && readyPart.Armed && readyPart.Owner == player && ready.CurrentCell == dest,
+                    "Stock ready-item deployment lost its original armed state, holder or destination.");
+                name = NativeParameterName(ready);
+                Log(Text((timed ? "你设置了" : "你布设了") + name + "。", "You " + (timed ? "set" : "lay") + " the " + name + "."), "{{Y|");
+                dest.RemoveObject(ready);
+            }
+
+            Reset(player);
+            var unknown = Item(chinese ? "试验装置" : "test device");
+            var explosive = Item(chinese ? "试验手雷" : "test grenade");
+            explosive.AddPart(new Tinkering_Layable { ParentObject = explosive }, DoRegistration: false);
+            var unknownMine = new Tinkering_Mine { ParentObject = unknown, Explosive = explosive, Armed = false };
+            unknown.AddPart(unknownMine, DoRegistration: false);
+            var examiner = new Examiner { ParentObject = unknown, Complexity = 4, KeepTile = true, Unknown = null, Alternate = null };
+            unknown.AddPart(examiner, DoRegistration: false);
+            examiner.EpistemicStatus = 0;
+            unknown.Physics.InInventory = player;
+            inv.Objects.Add(unknown);
+            deployment.Pick = unknown;
+            Check(!unknown.Understood() && Lay(false) && unknownMine.Armed && unknown.CurrentCell == dest,
+                "The unexamined explosive did not enter the original unnamed branch.");
+            Log(Text("你丢下了某样东西。", "You drop something.", tagged: false), "");
+            dest.RemoveObject(unknown);
+
+            foreach (var (actor, visible, custom) in new[] { (player, true, false), (player, true, true), (witness, true, true), (witness, false, true) })
+            {
+                Reset(actor, visible);
+                string name = chinese ? "寒雾" : "frost mist";
+                var breath = new BreathProbe { ParentObject = actor, Breath = custom ? "{{C|" + name + "}}" : "" };
+                AccessTools.Field(typeof(BaseMutation), "_Entry").SetValue(breath, new FireBreather().GetMutationEntry());
+                var target = actor.CurrentCell.GetCellFromDirection("E");
+                deployment.Cone = new List<Cell> { target };
+                if (actor == player)
+                {
+                    deployment.Consent = DialogResult.No;
+                    Check(!BreatherBase.Cast(breath) && breath.Cells.Count == 0 && stepOutput.Count == 0
+                        && actor.Energy.BaseValue == 1000
+                        && deployment.Confirmation == Text("确定要以自己为目标吗？", "Are you sure you want to target yourself?", tagged: false),
+                        "Canceling a single-cell breath changed the original prompt or action.");
+                }
+                deployment.Consent = DialogResult.Yes;
+                Check(BreatherBase.Cast(breath) && breath.Cells.SequenceEqual(new[] { target }) && actor.Energy.BaseValue < 1000,
+                    "The original breath lost its chosen cell or energy cost.");
+                string line = stepOutput.Count == 1 ? stepOutput[0].Message : "";
+                Check(visible ? line.Contains(Text(custom ? "喷出一片锥形的{{C|寒雾}}！" : "喷出扇形吐息！",
+                    custom ? "a cone of {{C|frost mist}}!" : "a cone of !", tagged: custom)) : line == "",
+                    "The untyped or configured breath changed its emitted name or gate: " + line);
+            }
+
+            foreach (var (holder, visible) in new[] { (null, true), (player, true), (witness, true), (witness, false) })
+            {
+                var device = Item(chinese ? "过载装置" : "overload device");
+                device.SetIntProperty("Breakable", 1);
+                device.Physics._CurrentCell = player.CurrentCell;
+                device.Physics.InInventory = holder;
+                Reset(holder ?? device, visible);
+                feedback.OtherVisible = device;
+                ChargeUsedEvent.Send(device, holder, 100000, 100000, PowerLoadLevel: 100);
+                Check(deployment.Heat.Count == 0 && !device.IsBroken() && stepOutput.Count == 0, "Normal charge use began overheating.");
+                ChargeUsedEvent.Send(device, holder, 100000, 100000, PowerLoadLevel: 200);
+                Check(device.GetEffect<Broken>()?.FromOverload == true && deployment.Heat.SequenceEqual(holder == null
+                    ? new[] { (device, 1001, (GameObject)null) } : new[] { (device, 1001, holder), (holder, 1001, holder) })
+                    && feedback.Particles.Count == 1 && feedback.LogsAtParticle == 0,
+                    "The original overheating, breakage or particle order changed.");
+                if (visible)
+                {
+                    string owner = holder == null ? "" : holder == player ? "你的" : "旅伴的";
+                    string english = holder == null ? "The " : holder == player ? "Your " : "Companion's ";
+                    Log(Text(owner + "过载装置过热了！", english + "overload device overheats!"), "{{Y|");
+                }
+                else
+                    Check(stepOutput.Count == 0, "The invisible overheat emitted a log.");
+            }
+        }
+        finally
+        {
+            deployment = null;
+            harmony.UnpatchAll(harmony.Id);
+        }
+        System.Console.WriteLine("Deployment notices: stock placement, timer and cancellation, named/empty breath, and overload ownership and visibility passed.");
+    }
+
+    private static string NativeParameterName(GameObject obj)
+        => ColorUtility.StripFormatting(obj.GetDisplayName(Reference: true, BaseOnly: true)).Replace(StatusMark, "");
+
     private sealed class ContainmentMovementVeto : IPart
     {
         public override bool WantEvent(int id, int cascade)
@@ -1493,6 +1758,7 @@ internal static partial class QuestPreviewProbe
                 containment.UnpatchAll(containment.Id);
             }
             VerifyLatchActions(chinese, Start(), Person(false, mobile: true, feet: true));
+            VerifyDeploymentNotices(chinese, Start(), Person(false, mobile: true, feet: true));
 
             var subject = Start();
             var support = Person(false, mobile: false, feet: false);

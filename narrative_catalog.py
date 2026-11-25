@@ -59,7 +59,7 @@ def normalize(value, actor_only=False, dual=False):
             if base == "verb.reviewZhConversion#preposition":
                 return "=conversion="
         if actor_only and (base in {"source", "constraint", "liquidName", "webName", "targets", "loss", "state", "rank",
-                                    "rewards", "projectile", "object", "mutation", "skill", "tool", "act"}
+                                    "rewards", "projectile", "object", "mutation", "skill", "tool", "act", "breathName"}
                            or argument == "projectiles.andList"):
             return "=detail="
         if actor_only and base in {"faction", "count", "topic"}:
@@ -98,8 +98,9 @@ def generate(release, audit, catalog, native_review=None):
         if not value or CLEAN.search(value):
             raise ValueError(f"Missing reviewed narrative resource: {loc}{suffix}")
         display = normalize(value, actor_only, dual)
+        revised = loc in {"LOC-000814", "LOC-004926", "LOC-005320", "LOC-005594"} or suffix == ":custom" and loc in {"LOC-005862", "LOC-005867"}
         ET.SubElement(overlay, "string", Context=SCOPE, ID=f"{SCOPE}:{loc}{suffix}",
-                      Value=display + "〔第2轮〕" if loc == "LOC-005320" else display)
+                      Value=display + "〔第2轮〕" if revised else display)
 
     def register(loc, suffix, context, source, actor_only=False):
         add(loc, suffix, texts.get((context, source)), actor_only)
@@ -195,6 +196,7 @@ def generate(release, audit, catalog, native_review=None):
                     variant = row["design"]["variants"][0]["zh"].replace("=breath=", term)
                     add(loc, ":" + breath, variant, True)
             raw("QudL10n.RightPanelLog.ObservedBreath", "BreatherBase")
+            raw("Breather Cone Custom", "=actorName==directionPrefix==breathVerb= a cone of =breathName=!", ":custom")
         elif loc == "LOC-005938":
             native_actor("LOC-005938", "=actor.exactLegacyMessageSubject=")
         else:
@@ -217,6 +219,8 @@ def generate(release, audit, catalog, native_review=None):
         elif loc == "LOC-005556":
             for context, source in keys:
                 register(loc, ":" + source, context, source)
+        elif loc == "LOC-004926":
+            mine_deployment(loc, "Existing Mine Placement")
         elif keys:
             context, source = keys[0]
             register(loc, "", context, source)
@@ -228,6 +232,11 @@ def generate(release, audit, catalog, native_review=None):
         for context, source in keys:
             add(loc, ":" + source.lower() if len(keys) > 1 else "", texts[context, source], dual=True)
 
+    def mine_deployment(loc, scope):
+        source = "=actorName==actionVerb= =mineName=."
+        for number, verb in enumerate(("set", "lay"), 1):
+            register(loc, f":{number}", f"{scope} {verb}", source)
+
     native_overrides = {
         "LOC-002215": ("LOC-002215", "=actorName==verb= down on"),
         "LOC-002232": ("LOC-002232", "=actorName==verb= from"),
@@ -238,7 +247,6 @@ def generate(release, audit, catalog, native_review=None):
         "LOC-005320": ("LOC-005320", "=actorName==attemptVerb= to conk =targetName= on one of"),
         "LOC-005477": ("LOC-005477", "=actorName==tryVerb="),
         "LOC-005583": ("LOC-005583", "=actorName==deployVerb="),
-        "LOC-005594": ("LOC-005594", "=actorName==dropVerb="),
         "LOC-005905": ("LOC-005905", "=actorName==directionPrefix="),
         "LOC-005922": ("LOC-005922", "=actorName==takeVerb="),
     }
@@ -282,7 +290,9 @@ def generate(release, audit, catalog, native_review=None):
             if destination in EXPLICIT_TARGET:
                 explicit_target_resource(row, installed, loc)
                 continue
-            if loc in native_overrides:
+            if loc == "LOC-005594":
+                mine_deployment(loc, "Mine Skill Deployment")
+            elif loc in native_overrides:
                 native_loc(loc, *native_overrides[loc])
                 if loc == "LOC-005320":
                     native_loc(loc, loc, "=actorName==attemptVerb= to conk =targetName= on the", ":single")
