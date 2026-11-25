@@ -34,7 +34,7 @@ from cookbook_catalog import CLUES as TITLE_CLUES, FOCAL, INCANTATION_MODIFIER, 
 from journal_note_catalog import CHAVVAH, REVEAL as OBSERVATION_REVEAL, SHARE as MAP_SHARE
 from liquid_notice_catalog import DRINK, DROP, FRENZY, GLITCH, PELLET, SOUP, SOURCE_ALIASES, SUNSLAG, SUNSLAG_JOURNAL, TONGUE
 from reward_and_speech_catalog import PSYCHE, RECEIVE_ITEM, REWARD, WRAPPER
-from village_coda_catalog import ENDING, DISCOVERY
+from village_coda_catalog import ENDING, DISCOVERY, STRUCTURES as CODA_STRUCTURES
 from end_game_catalog import CONFIRM, CULT, SAVE_RESULT
 from creature_notice_catalog import RUNTIME_FIELDS, TEMPERATURES
 from remaining_notice_catalog import (BAETYL_FRAMES, CONSUMED, DISASSEMBLY, DISASSEMBLY_ENTRY, DISCHARGE, DISK_DISPLAY, RECHARGE, RITUAL,
@@ -244,6 +244,8 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.add(TRADE_DROP_REFUSAL[0])
     runtime_only.update(context for context, _ in TRADE_CATEGORY_UI)
     runtime_only.update({CODA_SHRINE, QUEST_ACTION_DISPLAY})
+    # These frames run through the stock structure generators with actual object and spice arguments.
+    runtime_only.add(CODA_STRUCTURES)
     # The dialogue probe runs the stock renderer and compares random draws and voice insertions.
     runtime_only.update(SPEECH)
     runtime_only.add(INCANTATION_MODIFIER)

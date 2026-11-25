@@ -1,4 +1,4 @@
-"""Stage the five village endings and the two original discovery modes."""
+"""Stage the village endings, discovery messages and generated structures."""
 
 from xml.etree import ElementTree as ET
 
@@ -8,6 +8,49 @@ from status_notice_catalog import MARK
 
 ENDING = "QudL10n.LOC-007969"
 DISCOVERY = "QudL10n.RightPanelLog.VillageDiscovery"
+STRUCTURES = "HallelujahJeff.QudZh.CodaStructure"
+WALL_PLANKS = "{0} of {1} have been cut in a {2} style and bound together with {3} and "
+WALL_BONE = "Crack-stuck {0} binds together the stiff and {1} {2} of "
+CANVAS = "A leather wrought from the peeled and tanned {0} of {1} was hung in a fashion inspired by {2}."
+
+
+def add_structures(root, inputs):
+    names = {
+        "=plantBaseName= hedge": ("011627", "=plantBaseName=篱墙"),
+        "compacted =material= of =creatureName=": ("011627", "=creatureName=的=material=压成的墙"),
+        "compacted =creatureName= =material=": ("011627", "=creatureName==material=压成的墙"),
+        "=species= =skin= tent": ("011626", "=species==skin=帐篷"),
+    }
+    for original, (loc, _) in names.items():
+        if not value(inputs[f"QudL10n.LOC-{loc}", original]):
+            raise ValueError(f"Missing reviewed coda structure name: {original}")
+    canvas_source = ("A leather wrought from the peeled and tanned =skin= of =creatureReference= "
+                     "was hung in a fashion inspired by =inspiration=.")
+    canvas = CLEAN.sub("", value(inputs["QudL10n.LOC-011669", canvas_source]))
+    for suffix in ("|reviewZhReference|reviewZhWithoutMark", "|reviewZhCodaWord:material", "|reviewZhCanvasInspiration"):
+        if suffix not in canvas:
+            raise ValueError(f"Missing reviewed canvas placeholder suffix: {suffix}")
+        canvas = canvas.replace(suffix, "")
+
+    plank = "=plant=的=material==style=切割成形，"
+    templates = {
+        **{original: text for original, (_, text) in names.items()},
+        CANVAS: canvas,
+        WALL_PLANKS + "rope.": plank + "用=tar=与绳子绑在一起。",
+        WALL_PLANKS + "{4} of {5} {6}.": plank + "用=tar=和=other=的=fiberMaterial=制成的=fiber=绑在一起。",
+        WALL_PLANKS + "the {4} of {5}.": plank + "用=tar=与=other=的=skin=绑在一起。",
+        WALL_PLANKS + "{4} {5}.": plank + "用=tar=与=other=的=skin=绑在一起。",
+        WALL_BONE + "{3}.": "从=creatureName=身上取下的坚硬=material==style=拼接成墙，缝隙里填着=tar=。",
+        WALL_BONE + "several slaughtered {3}.": "几只=creatureName=被宰杀后，取下的坚硬=material==style=拼接成墙，缝隙里填着=tar=。",
+    }
+    existing = {node.get("ID") for node in root.iter("string") if node.get("Context") == STRUCTURES}
+    if existing:
+        raise ValueError(f"Duplicate coda structure entries: {sorted(existing)}")
+    for original, text in templates.items():
+        ET.SubElement(root, "string", Context=STRUCTURES, ID=original, Value=text + MARK, QudL10nScoped="true")
+    ET.SubElement(root, "string", Context=STRUCTURES, ID="Style", Value="按「=word=」式样", QudL10nScoped="true")
+
+
 def add(catalog, merged):
     root = ET.fromstring(catalog)
     existing = {(node.get("Context") or "", node.get("ID")) for node in root.iter("string")}
@@ -31,4 +74,5 @@ def add(catalog, merged):
                     .replace("并在砂砾门工匠修士的指导下教会=mayor.name=沿肥沃的道路播种",
                              "并在砂砾门工匠修士的指导下，教=mayor.name|reviewZhCodaPlace=在疫病留下的肥沃地带种植"))
         ET.SubElement(root, "string", Context=context, ID=raw, Value=text + MARK, QudL10nScoped="true")
+    add_structures(root, inputs)
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)

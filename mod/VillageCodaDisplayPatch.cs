@@ -3,10 +3,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System;
     using System.Collections.Generic;
     using System.Linq;
+    using System.Reflection;
     using System.Reflection.Emit;
     using HarmonyLib;
+    using HistoryKit;
+    using Newtonsoft.Json.Linq;
     using XRL.Language;
     using XRL.UI;
+    using XRL.World;
     using XRL.World.Parts;
     using XRL.World.Text;
     using XRL.World.Text.Attributes;
@@ -45,18 +49,22 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string group = context.Parameters[0];
             if (group == "title")
                 return NativeParameterReplacers.FactionTerm(context);
+            return Lookup(original, group);
+        }
+
+        internal static string Lookup(string original, string group)
+        {
             string scope = group == "species" ? "QudNativeReview Apparent Species"
                 : "HallelujahJeff.QudZh.CodaWord." + group;
             string key = group == "species" ? original : original.ToLowerInvariant();
-            return Strings.TryGetString(scope, key, out string translated) ? translated : Term(context);
+            return Strings.TryGetString(scope, key, out string translated) ? translated : Term(original);
         }
 
         [VariablePostProcessor(new[] { "reviewZhCodaTerm" })]
-        public static string Term(VariableContext context)
-        {
-            string original = context.Value.ToString();
-            return Strings.TryGetString("QudNativeReview Annal coda", original, out string display) ? display : original;
-        }
+        public static string Term(VariableContext context) => Term(context.Value.ToString());
+
+        private static string Term(string original)
+            => Strings.TryGetString("QudNativeReview Annal coda", original, out string display) ? display : original;
 
         [VariablePostProcessor(new[] { "reviewZhCodaYear" })]
         public static string Year(VariableContext context)
@@ -68,6 +76,175 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         [VariablePostProcessor(new[] { "reviewZhCodaPlace" })]
         public static string Place(VariableContext context)
             => NativeParameterReplacers.StripRoundMarks(PlaceText.Present(context.Value.ToString()));
+    }
+
+    [HarmonyPatch]
+    internal static class CodaStructurePatch
+    {
+        private const string Scope = "HallelujahJeff.QudZh.CodaStructure";
+        private const string CanvasFrame = "A leather wrought from the peeled and tanned {0} of {1} was hung in a fashion inspired by {2}.";
+        private const string NounQuery = "<spice.nouns.!random>";
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.Method(typeof(VillageCodaBase), nameof(VillageCodaBase.getAVillageWall)),
+            AccessTools.Method(typeof(VillageCodaBase), nameof(VillageCodaBase.getAVillageCanvas)),
+        };
+
+        private static bool Frame(string original, out string frame)
+        {
+            frame = null;
+            return QuestText.IsChinese && Strings.TryGetString(Scope, original, out frame) && !string.IsNullOrEmpty(frame);
+        }
+
+        private static string Reference(string text)
+            => NarrativeDisplayPatch.Reference(NativeParameterReplacers.StripRoundMarks(text));
+
+        private static string Skin(string text)
+            => NativeParameterReplacers.StripRoundMarks(CodaEndingReplacers.Lookup(text, "material"));
+
+        private static string HedgeName(string plant, string suffix)
+            => Frame("=plantBaseName= hedge", out string frame)
+                ? frame.StartReplace().SetArgument("plantBaseName", Reference(plant), Silent: true).ToString()
+                : string.Concat(plant, suffix);
+
+        private static string BoneName(string prefix, string first, string link, string second)
+        {
+            bool named = link == " of ";
+            if (!Frame(named ? "compacted =material= of =creatureName=" : "compacted =creatureName= =material=", out string frame))
+                return string.Concat(prefix, first, link, second);
+            return frame.StartReplace().SetArgument("creatureName", Reference(named ? second : first), Silent: true)
+                .SetArgument("material", NativeParameterReplacers.Material(named ? first : second, "hard-material"), Silent: true).ToString();
+        }
+
+        private static string CanvasName(string species, string space, string skin, string suffix)
+            => Frame("=species= =skin= tent", out string frame)
+                ? frame.StartReplace().SetArgument("species", Reference(CodaEndingReplacers.Lookup(species, "species")), Silent: true)
+                    .SetArgument("skin", Skin(skin), Silent: true).ToString()
+                : string.Concat(species, space, skin, suffix);
+
+        private static string PoolWord(JToken stock, JToken reviewed, string source)
+        {
+            if (stock is JArray originals && reviewed is JArray translations && originals.Count == translations.Count)
+                for (int i = 0; i < originals.Count; i++)
+                    if ((string)originals[i] == source && translations[i] is JValue text)
+                        return (string)text;
+            return null;
+        }
+
+        private static string Style(JObject stock, JObject reviewed, string source)
+        {
+            if (string.IsNullOrWhiteSpace(source) || !Frame("Style", out string frame))
+                return "";
+            string word = null;
+            if (stock?["elements"] is JObject elements && reviewed?["elements"] is JObject terms)
+                foreach (var pair in elements.Properties())
+                {
+                    word = PoolWord((pair.Value as JObject)?["adjectives"], (terms[pair.Name] as JObject)?["adjectives"], source);
+                    if (word != null)
+                        break;
+                }
+            return frame.StartReplace().SetArgument("word", Reference(word ?? source), Silent: true).ToString();
+        }
+
+        private static string WallDescription(string format, object[] args)
+        {
+            if (!Frame(format, out string frame))
+                return string.Format(format, args);
+            bool bone = format.StartsWith("Crack-stuck ", StringComparison.Ordinal);
+            var stock = HistoricSpice.root as JObject;
+            var reviewed = stock?["nativeTemplateReview"] as JObject;
+            string tar = (string)args[bone ? 0 : 3];
+            string material = Grammar.SingularFromPlural(bone ? (string)args[2] : ((string)args[0]).ToLowerInvariant());
+            var builder = frame.StartReplace()
+                .SetArgument("tar", PoolWord(stock?["instancesOf"]?["tar"], reviewed?["instancesOf"]?["tar"], tar) ?? tar, Silent: true)
+                .SetArgument("style", Style(stock, reviewed, (string)args[bone ? 1 : 2]), Silent: true)
+                .SetArgument("material", NativeParameterReplacers.Material(material, bone ? "hard-material" : "building-material"), Silent: true);
+            if (bone)
+                return builder.SetArgument("creatureName", Reference(Grammar.SingularFromPlural((string)args[3])), Silent: true).ToString();
+            builder.SetArgument("plant", Reference((string)args[1]), Silent: true);
+            if (args.Length == 7)
+                builder.SetArgument("other", Reference((string)args[5]), Silent: true)
+                    .SetArgument("fiber", NativeParameterReplacers.Material(Grammar.SingularFromPlural((string)args[4]), "building-material"), Silent: true)
+                    .SetArgument("fiberMaterial", NativeParameterReplacers.Material((string)args[6], "building-material"), Silent: true);
+            if (args.Length == 6)
+            {
+                bool named = format.EndsWith("the {4} of {5}.", StringComparison.Ordinal);
+                builder.SetArgument("other", Reference((string)args[named ? 5 : 4]), Silent: true)
+                    .SetArgument("skin", Skin((string)args[named ? 4 : 5]), Silent: true);
+            }
+            return builder.ToString();
+        }
+
+        private static string CanvasDescription(string format, object skin, object creature, object inspiration)
+            => Frame(format, out string frame)
+                ? frame.StartReplace().SetArgument("skin", Skin((string)skin), Silent: true)
+                    .SetArgument("creatureReference", Reference((string)creature), Silent: true)
+                    .SetArgument("inspiration", Reference((string)inspiration), Silent: true).ToString()
+                : string.Format(format, skin, creature, inspiration);
+
+        private static string CanvasInspiration(string input, Random random)
+        {
+            if (input != NounQuery || !Frame(CanvasFrame, out _) || HistoricSpice.root?["nativeTemplateReview"]?["nouns"] is not JArray)
+                return Grammar.Pluralize(HistoricStringExpander.ExpandString(input, random));
+            var previous = ScopedSpiceDrawPatch.Annal;
+            var draws = new SpiceDraws();
+            ScopedSpiceDrawPatch.Annal = draws;
+            try
+            {
+                string original = Grammar.Pluralize(HistoricStringExpander.ExpandString(input, random));
+                if (!draws.Recorded)
+                    return original;
+                string translated = HistoricStringExpander.ExpandString("=spice:nativeTemplateReview.nouns.!random=", draws.BeginReplay());
+                return string.IsNullOrWhiteSpace(translated) || translated.Contains("<undefined") || translated.Contains("=spice:") ? original : translated;
+            }
+            finally
+            {
+                ScopedSpiceDrawPatch.Annal = previous;
+            }
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            bool canvas = original.Name == nameof(VillageCodaBase.getAVillageCanvas);
+            var setName = AccessTools.PropertySetter(typeof(GameObject), nameof(GameObject.DisplayName));
+            var setShort = AccessTools.PropertySetter(typeof(Description), nameof(Description.Short));
+            var article = AccessTools.Method(typeof(Grammar), nameof(Grammar.ConvertAtoAn), new[] { typeof(string) });
+            var concatTwo = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+            var concatFour = AccessTools.Method(typeof(string), nameof(string.Concat), Enumerable.Repeat(typeof(string), 4).ToArray());
+            var format = AccessTools.Method(typeof(string), nameof(string.Format), canvas
+                ? new[] { typeof(string), typeof(object), typeof(object), typeof(object) }
+                : new[] { typeof(string), typeof(object[]) });
+            var names = Enumerable.Range(1, code.Count - 1).Where(i => code[i].Calls(setName)).Select(i => i - 1).ToArray();
+            var details = Enumerable.Range(0, code.Count - 2).Where(i => code[i].Calls(format)
+                && code[i + 1].Calls(article) && code[i + 2].Calls(setShort)).ToArray();
+            if (names.Length != (canvas ? 1 : 4) || details.Length != (canvas ? 2 : 6)
+                || names.Count(i => code[i].Calls(concatTwo) && i > 0 && code[i - 1].LoadsConstant(" hedge")) != (canvas ? 0 : 2)
+                || names.Count(i => code[i].Calls(concatFour)) != (canvas ? 1 : 2))
+                return code;
+
+            if (canvas)
+            {
+                var expand = AccessTools.Method(typeof(HistoricStringExpander), nameof(HistoricStringExpander.ExpandString), new[] { typeof(string), typeof(Random) });
+                var plural = AccessTools.Method(typeof(Grammar), nameof(Grammar.Pluralize), new[] { typeof(string) });
+                if (names[0] < 1 || !code[names[0] - 1].LoadsConstant(" tent") || details.Any(i => i < 4 || !code[i - 4].LoadsConstant(NounQuery)
+                    || !code[i - 2].Calls(expand) || !code[i - 1].Calls(plural) || !PlaceNameGenerationPatch.Unlabelled(code[i - 1])))
+                    return code;
+                foreach (int i in details)
+                {
+                    code[i - 2].operand = AccessTools.Method(typeof(CodaStructurePatch), nameof(CanvasInspiration));
+                    code[i - 1].opcode = OpCodes.Nop;
+                    code[i - 1].operand = null;
+                }
+            }
+
+            foreach (int i in names)
+                code[i].operand = AccessTools.Method(typeof(CodaStructurePatch), canvas ? nameof(CanvasName)
+                    : code[i].Calls(concatTwo) ? nameof(HedgeName) : nameof(BoneName));
+            foreach (int i in details)
+                code[i].operand = AccessTools.Method(typeof(CodaStructurePatch), canvas ? nameof(CanvasDescription) : nameof(WallDescription));
+            return code;
+        }
     }
 
     [HarmonyPatch(typeof(VillageCoda), nameof(VillageCoda.SetStatueDescription))]

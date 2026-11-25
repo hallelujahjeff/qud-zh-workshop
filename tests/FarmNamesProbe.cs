@@ -24,28 +24,29 @@ using Strings = XRL.Language.Strings;
 internal static partial class QuestPreviewProbe
 {
     private static HashSet<int> farmFrames;
-    private static VillageBase wallVillage;
+    private static object wallVillage;
     private static string wallStyle;
+    private static string wallConstruction;
     private static Queue<GameObject> wallPlants;
     private static Queue<GameObject> wallAnimals;
 
-    private static bool WallPopulationName(VillageBase __instance, string tablePrefix, ref string __result)
+    private static bool WallPopulationName(object __instance, string __0, ref string __result)
     {
-        if (__instance != wallVillage || tablePrefix != "Village_VillageWallStyle")
+        if (__instance != wallVillage || __0 is not ("Village_VillageWallStyle" or "Village_ConstructionAdjectives"))
             return true;
-        __result = "QudZhVillageWallFixture";
+        __result = __0 == "Village_VillageWallStyle" ? "QudZhVillageWallFixture" : "QudZhVillageConstructionFixture";
         return false;
     }
 
     private static bool WallPopulation(string PopulationName, ref PopulationResult __result)
     {
-        if (wallVillage == null || PopulationName != "QudZhVillageWallFixture")
+        if (wallVillage == null || PopulationName is not ("QudZhVillageWallFixture" or "QudZhVillageConstructionFixture"))
             return true;
-        __result = new PopulationResult(wallStyle);
+        __result = new PopulationResult(PopulationName == "QudZhVillageWallFixture" ? wallStyle : wallConstruction);
         return false;
     }
 
-    private static bool WallPlant(VillageBase __instance, ref GameObject __result)
+    private static bool WallPlant(object __instance, ref GameObject __result)
     {
         if (__instance != wallVillage)
             return true;
@@ -53,7 +54,7 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
-    private static bool WallAnimal(VillageBase __instance, ref GameObject __result)
+    private static bool WallAnimal(object __instance, ref GameObject __result)
     {
         if (__instance != wallVillage)
             return true;
@@ -63,7 +64,7 @@ internal static partial class QuestPreviewProbe
 
     private static bool WallObject(string ObjectBlueprint, ref GameObject __result)
     {
-        if (wallVillage == null || ObjectBlueprint is not ("BaseSedimentaryRock" or "BrinestalkWall"))
+        if (wallVillage == null || ObjectBlueprint is not ("BaseSedimentaryRock" or "BrinestalkWall" or "Chiliad CanvasWall"))
             return true;
         __result = new GameObject();
         GC.SuppressFinalize(__result);
@@ -78,6 +79,7 @@ internal static partial class QuestPreviewProbe
         const string scope = "VillageBase getAVillageWall ";
         const string bone = "Replacer =GameObject.bone.of.name= ";
         const string skin = "Replacer =GameObject.skin.of.name= ";
+        const string codaScope = "HallelujahJeff.QudZh.CodaStructure";
         var records = XElement.Load(catalog).Elements("string").Select(node =>
             ((string)node.Attribute("Context"), (string)node.Attribute("ID"), (string)node.Attribute("Value"))).ToArray();
         var frames = records.Where(row => row.Item1?.StartsWith(scope, StringComparison.Ordinal) == true
@@ -87,6 +89,26 @@ internal static partial class QuestPreviewProbe
         if (frames.Length == 0)
             return;
         Check(frames.Length == 12, "Expected eight wall frames and four material name variants.");
+        var codaFrames = records.Where(row => row.Item1 == codaScope)
+            .Select(row => (Context: row.Item1, ID: row.Item2, Display: row.Item3)).ToArray();
+        bool codaAvailable = codaFrames.Length > 0;
+        if (codaAvailable)
+        {
+            Check(codaFrames.Length == 12, "Expected four coda names, seven distinct descriptions and the optional style.");
+            var patch = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.CodaStructurePatch");
+            foreach (var (method, adapter, nameCalls, detailCalls) in new[] {
+                (nameof(VillageCodaBase.getAVillageWall), "WallDescription", 4, 6),
+                (nameof(VillageCodaBase.getAVillageCanvas), "CanvasDescription", 1, 2),
+            })
+            {
+                var code = PatchProcessor.GetCurrentInstructions(AccessTools.Method(typeof(VillageCodaBase), method));
+                var calls = code.Select(op => op.operand).OfType<MethodInfo>().Where(info => info.DeclaringType == patch).ToArray();
+                Check(calls.Count(info => info.Name.EndsWith("Name", StringComparison.Ordinal)) == nameCalls
+                    && calls.Count(info => info.Name == adapter) == detailCalls
+                    && (nameCalls == 4 || calls.Count(info => info.Name == "CanvasInspiration") == 2),
+                    "Original coda structure output sites did not bind: " + method);
+            }
+        }
         if (chinese)
         {
             var root = HistoricSpice.root;
@@ -99,7 +121,10 @@ internal static partial class QuestPreviewProbe
         }
         var table = AccessTools.Method(typeof(StringsLoader), "ContextStrings");
         var strings = frames.Select(row => ((StringMap<string>)table.Invoke(null, new object[] { row.Context }), row.ID, row.Display)).ToArray();
+        var codaStrings = codaFrames.Select(row => ((StringMap<string>)table.Invoke(null, new object[] { row.Context }), row.ID, row.Display)).ToArray();
         var oldCore = XRLCore.Core;
+        var oldGenders = Gender.Genders;
+        var oldNeuter = Gender.DefaultNeuter;
         var oldStat = (Stat.Rand, Stat.Rnd, Stat.Rnd2, Stat.Rnd4, Stat.Rnd5, Calc.R);
         var oldHistory = HistoricStringExpander.nullHistory;
         var factoryField = AccessTools.Field(typeof(GameObjectFactory), "_Factory");
@@ -110,14 +135,20 @@ internal static partial class QuestPreviewProbe
             (AccessTools.Method(typeof(PopulationManager), nameof(PopulationManager.RollOneFrom)), nameof(WallPopulation)),
             (AccessTools.Method(typeof(VillageBase), nameof(VillageBase.getARegionalPlant)), nameof(WallPlant)),
             (AccessTools.Method(typeof(VillageBase), nameof(VillageBase.getARegionalCreature)), nameof(WallAnimal)),
+            (AccessTools.Method(typeof(VillageCodaBase), nameof(VillageCodaBase.ResolvePopulationTableName)), nameof(WallPopulationName)),
+            (AccessTools.Method(typeof(VillageCodaBase), nameof(VillageCodaBase.getARegionalPlant)), nameof(WallPlant)),
+            (AccessTools.Method(typeof(VillageCodaBase), nameof(VillageCodaBase.getARegionalCreature)), nameof(WallAnimal)),
             (AccessTools.Method(typeof(GameObjectFactory), nameof(GameObjectFactory.CreateObject), new[] { typeof(string) }), nameof(WallObject)),
         };
         try
         {
             var core = Blank<XRLCore>();
             core.Game = Blank<XRLGame>();
+            core.Game.Player = new GamePlayer();
             core.Game.StringGameState = new Dictionary<string, string>();
             XRLCore.Core = core;
+            Gender.DefaultNeuter = new Gender("neuter");
+            Gender.Genders = new StringMap<Gender> { ["neuter"] = Gender.DefaultNeuter };
             factoryField.SetValue(null, new GameObjectFactory());
             foreach (var (method, name) in patches)
                 fixture.Patch(method, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), name)));
@@ -136,6 +167,8 @@ internal static partial class QuestPreviewProbe
             willow.SetStringProperty("SemanticFiberMaterial", "bark");
             animal.SetStringProperty("SemanticHardMaterial", "chitin");
             named.SetIntProperty("ProperNoun", 1);
+            animal.SetStringProperty("Species", "snapjaw");
+            named.SetStringProperty("Species", "snapjaw");
             named.GetBlueprint().xTags = new Dictionary<string, Dictionary<string, string>> {
                 ["TextFragments"] = new Dictionary<string, string> { ["Skin"] = "cuticle" },
             };
@@ -149,32 +182,48 @@ internal static partial class QuestPreviewProbe
                     seed++;
                 }
             }
-            foreach (var (style, draw, plants, animals, name, material) in new[] {
+            var common = new[] {
                 ("planks", 1, new[] { poplar, poplar }, Array.Empty<GameObject>(), "沉水杨篱墙", "绳子"),
                 ("planks", 1, new[] { poplar, willow }, Array.Empty<GameObject>(), "沉水杨篱墙", "盐柳的树皮制成的条带"),
                 ("planks", 2, new[] { poplar }, new[] { named }, "沉水杨篱墙", "裂角的表皮"),
                 ("bone", 1, Array.Empty<GameObject>(), new[] { animal }, "咬颚兽甲壳质压成的墙", "几只被宰杀的咬颚兽"),
                 ("bone", 1, Array.Empty<GameObject>(), new[] { named }, "裂角的骨压成的墙", "从裂角身上取下的骨"),
-            })
-            for (int sample = 0; sample < 4; sample++)
+            };
+            var codaOnly = new[] {
+                ("planks", 2, new[] { poplar }, new[] { animal }, "沉水杨篱墙", "咬颚兽的皮"),
+                ("canvas", 1, Array.Empty<GameObject>(), new[] { animal }, "咬颚兽皮帐篷", "取自咬颚兽的皮"),
+                ("canvas", 1, Array.Empty<GameObject>(), new[] { named }, "咬颚兽表皮帐篷", "取自裂角的表皮"),
+            };
+            foreach (bool coda in codaAvailable ? new[] { false, true } : new[] { false })
+            foreach (var (style, draw, plants, animals, name, material) in coda ? common.Concat(codaOnly) : common)
+            for (int sample = 0; sample < (style == "canvas" ? 64 : 4); sample++)
             {
                 int seed = SeedFor(sample * 29, draw);
                 (string Name, string Text, string Blueprint, string Color, string Tile, string Detail, int[] Random) Run(bool translate)
                 {
                     if (chinese)
+                    {
                         foreach (var (group, id, display) in strings)
                             group[id] = translate ? display : id;
+                        foreach (var (group, id, display) in codaStrings)
+                            group[id] = translate ? display : "";
+                    }
                     Stat.ReseedFrom(seed);
                     HistoricStringExpander.nullHistory = new History(0, new Random(seed));
-                    wallVillage = new VillageBase();
+                    var village = coda ? null : new VillageBase();
+                    var codaVillage = coda ? new VillageCodaBase() : null;
+                    wallVillage = (object)village ?? codaVillage;
                     wallStyle = style;
+                    wallConstruction = sample % 2 == 0 ? null : "<spice.elements.glass.adjectives.!random>";
                     wallPlants = new Queue<GameObject>(plants);
                     wallAnimals = new Queue<GameObject>(animals);
-                    GameObject wall = wallVillage.getAVillageWall();
-                    GameObject copy = wallVillage.getAVillageWall();
+                    GameObject Wall() => coda ? codaVillage.getAVillageWall() : village.getAVillageWall();
+                    GameObject wall = Wall();
+                    GameObject copy = Wall();
                     GC.SuppressFinalize(wall);
                     GC.SuppressFinalize(copy);
-                    Check(wall != copy && wall != wallVillage.villageWallPrototype && wallPlants.Count + wallAnimals.Count == 0
+                    Check(wall != copy && wall != (coda ? codaVillage.villageWallPrototype : village.villageWallPrototype)
+                        && wallPlants.Count + wallAnimals.Count == 0
                         && copy.DisplayName == wall.DisplayName && copy.GetPart<Description>().Short == wall.GetPart<Description>().Short,
                         "The original generated wall cache or copy changed.");
                     return (wall.DisplayName, wall.GetPart<Description>().Short, wall.Blueprint,
@@ -187,29 +236,61 @@ internal static partial class QuestPreviewProbe
                 Check(display.Random.SequenceEqual(original.Random)
                     && (display.Blueprint, display.Color, display.Tile, display.Detail) == (original.Blueprint, original.Color, original.Tile, original.Detail),
                     "The wall text changed the original dice, material type or colours.");
+                string expectedMaterial = !coda || style != "bone" ? material : animals[0] == named ? "从裂角身上取下的坚硬骨" : "几只咬颚兽被宰杀后";
                 Check(chinese ? display.Name == name + StatusMark && display.Text.EndsWith(StatusMark, StringComparison.Ordinal)
-                        && display.Text.Contains(material) && !display.Name.Contains("〔本轮〕") && !display.Text.Contains("〔本轮〕")
+                        && display.Text.Contains(expectedMaterial) && !display.Name.Contains("〔本轮〕") && !display.Text.Contains("〔本轮〕")
                         && (style != "planks" || display.Text.Contains("杆材"))
                     : (display.Name, display.Text) == (original.Name, original.Text) && !display.Text.Contains(StatusMark),
                     "Wrong generated wall name or detail: " + display.Name + " / " + display.Text);
+                if (coda && chinese)
+                {
+                    Check(!display.Text.Any(ch => ch is >= 'a' and <= 'z' or >= 'A' and <= 'Z')
+                        && !display.Text[..^StatusMark.Length].Contains(StatusMark)
+                        && (style == "canvas" || display.Text.Contains("式样") == (sample % 2 != 0)),
+                        "Coda structure retained English, duplicated a marker or lost an original draw: " + display.Text);
+                    if (style != "canvas")
+                    {
+                        var vocabulary = HistoricSpice.root;
+                        var parts = new[] { new[] { "instancesOf", "tar" }, new[] { "elements", "glass", "adjectives" } };
+                        foreach (string[] path in parts.Take(sample % 2 == 0 ? 1 : 2))
+                        {
+                            JToken english = vocabulary;
+                            JToken reviewed = vocabulary["nativeTemplateReview"];
+                            foreach (string key in path)
+                            {
+                                english = english[key];
+                                reviewed = reviewed[key];
+                            }
+                            var draws = english.Values<string>().Zip(reviewed.Values<string>(), (en, zh) => (en, zh));
+                            Check(draws.Any(draw => original.Text.IndexOf(" " + draw.en + " ", StringComparison.OrdinalIgnoreCase) >= 0
+                                && display.Text.Contains(draw.zh)), "Coda wall changed the original wall word: " + original.Text + " / " + display.Text);
+                        }
+                    }
+                }
             }
         }
         finally
         {
             if (chinese)
-                foreach (var (group, id, display) in strings)
+                foreach (var (group, id, display) in strings.Concat(codaStrings))
                     group[id] = display;
             foreach (var (method, name) in patches)
                 fixture.Unpatch(method, AccessTools.Method(typeof(QuestPreviewProbe), name));
             wallVillage = null;
+            wallStyle = wallConstruction = null;
             wallPlants = wallAnimals = null;
             XRLCore.Core = oldCore;
+            Gender.Genders = oldGenders;
+            Gender.DefaultNeuter = oldNeuter;
             factoryField.SetValue(null, oldFactory);
             HistoricStringExpander.nullHistory = oldHistory;
             (Stat.Rand, Stat.Rnd, Stat.Rnd2, Stat.Rnd4, Stat.Rnd5, Calc.R) = oldStat;
         }
         System.Console.WriteLine("Village walls: " + (chinese ? "zh" : "en")
             + " 20 generated walls across five original branches, copied wall fields and RNG.");
+        if (codaAvailable)
+            System.Console.WriteLine("Coda walls and canvas: " + (chinese ? "zh" : "en")
+                + " 152 generated structures across eight original branches, optional style, copied fields and RNG.");
     }
 
     private static void ObserveFarmFrame(int frame) => farmFrames?.Add(frame);
