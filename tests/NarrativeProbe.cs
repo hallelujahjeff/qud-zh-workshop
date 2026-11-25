@@ -647,7 +647,7 @@ internal static partial class QuestPreviewProbe
         var field = Render(Args(witness, "appear", null, null, true, "LOC-003310", direction: true));
         var cone = Render(Args(player, "breath", "a cone of acid gas", null, false, "LOC-005862"));
         if (chinese)
-            Check(overheat.Text == "你过热了！" + StatusMark && field.Text == "在东边出现了{{G|旅人}}。"
+            Check(overheat.Text == "你过热了！" + StatusMark && field.Text == "在东边出现了{{G|旅人}}。" + StatusMark
                 && cone.Text == "你喷吐出一片锥形的酸雾！", "Wrong overheat, stasis field, or actor breath variant.");
         foreach (var (raw, term) in new[] {
             ("fire", "火焰"), ("ice", "寒气"), ("confusion gas", "致乱气体"), ("acid gas", "酸雾"),

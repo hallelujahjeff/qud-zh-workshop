@@ -68,7 +68,7 @@ def normalize(value, actor_only=False, dual=False):
             return "=target="
         if base in {"location", "place", "direction"}:
             return "=direction="
-        if base in {"recipe", "amount", "count", "shieldName", "style"}:
+        if base in {"recipe", "amount", "count", "shieldName", "style", "tool"}:
             return f"={base}="
         if base in {"liquid", "handsName", "bodyPart", "extra"}:
             return "=detail="
@@ -98,7 +98,9 @@ def generate(release, audit, catalog, native_review=None):
         if not value or CLEAN.search(value):
             raise ValueError(f"Missing reviewed narrative resource: {loc}{suffix}")
         display = normalize(value, actor_only, dual)
-        revised = loc in {"LOC-000814", "LOC-004926", "LOC-005320", "LOC-005594"} or suffix == ":custom" and loc in {"LOC-005862", "LOC-005867"}
+        revised = (loc in {"LOC-000814", "LOC-003310", "LOC-003317", "LOC-003322", "LOC-004926", "LOC-005320", "LOC-005594"}
+                   or suffix == ":custom" and loc in {"LOC-005862", "LOC-005867"}
+                   or suffix == ":extra" and loc in {"LOC-004560", "LOC-004568", "LOC-004576", "LOC-004584"})
         ET.SubElement(overlay, "string", Context=SCOPE, ID=f"{SCOPE}:{loc}{suffix}",
                       Value=display + "〔第2轮〕" if revised else display)
 
@@ -178,6 +180,9 @@ def generate(release, audit, catalog, native_review=None):
         elif loc == "LOC-003310":
             raw(keys[0][0], "Single")
             raw(keys[0][0], "SingleLocated", ":located")
+        elif loc in {"LOC-003317", "LOC-003322"}:
+            context, source = keys[0]
+            add(loc, "", texts[context, source].replace("静滞力场", "停滞力场"), True)
         elif loc == "LOC-004477":
             for context, source in keys:
                 raw(context, source, "" if source == "Statement" else ":" + source)
@@ -212,7 +217,9 @@ def generate(release, audit, catalog, native_review=None):
         elif loc in {"LOC-004560", "LOC-004568", "LOC-004576", "LOC-004584"}:
             context = "LOC-004560" if loc in {"LOC-004560", "LOC-004576"} else "LOC-004568"
             native_loc(loc, context, "=actorName==actionVerb= the power button on =deviceName=.")
-            native_loc(loc, context, "=actorName==actionVerb= the power button on =deviceName==extraSpacing==extra=", ":extra")
+            source = "=actorName==actionVerb= the power button on =deviceName==extraSpacing==extra=."
+            text = texts[f"QudL10n.{context}", source].replace(":reviewZh=按下", ":reviewZh==tool=按下")
+            add(loc, ":extra", text)
         elif loc == "LOC-004280":
             for context, source in keys:
                 add(loc, ":" + source, texts[context, source].replace("=source=", "=actor="))

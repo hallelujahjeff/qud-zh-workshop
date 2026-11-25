@@ -373,6 +373,94 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch]
+    internal static class StasisEntanglerNoticePatch
+    {
+        private const string Scope = "QudL10n.RightPanelLog.StasisEntangler";
+        private const string Title = "Stasis Entangler";
+        private const string NoTarget = "There is no one there for you to entangle.";
+        private const string Around = " appear all around.";
+        private const string Near = " appear nearby.";
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(CyberneticsStasisEntangler), nameof(CyberneticsStasisEntangler.ActivateStasisEntangler));
+            yield return AccessTools.DeclaredMethod(typeof(CyberneticsStasisEntangler), "DeployToCells");
+        }
+
+        private static string Fixed(string original)
+            => QuestText.IsChinese && Strings.TryGetString(Scope, original, out string text) && !string.IsNullOrEmpty(text) ? text : original;
+
+        internal static string FieldName(string name)
+        {
+            string field = NativeParameterReplacers.StripRoundMarks(name);
+            string stock = ConsoleLib.Console.Markup.Strip(field);
+            return !string.IsNullOrEmpty(stock) && Strings.TryGetString(Scope, "Name:" + stock, out string translated)
+                ? field.Replace(stock, translated) : field;
+        }
+
+        internal static string FieldDirection(string direction)
+        {
+            if (direction != null && direction.StartsWith("往 ", StringComparison.Ordinal))
+            {
+                string compass = direction[2..].Trim();
+                if (compass is "北" or "南" or "东" or "西" or "东北" or "西北" or "东南" or "西南")
+                    return "在" + compass + "边";
+            }
+            return NarrativeDisplayPatch.Direction(direction, moving: false);
+        }
+
+        private static string Fields(string name, string key)
+            => QuestText.IsChinese && Strings.TryGetString(Scope, key, out string frame) && !string.IsNullOrEmpty(frame)
+                ? frame.StartReplace().SetArgument("field", FieldName(name), Silent: true).ToString() : null;
+
+        private static string AllAround(string field, string suffix)
+            => Fields(field, "AllAround") ?? string.Concat(field.Pluralize().Capitalize(), suffix);
+
+        private static string Nearby(string prefix, string field, string suffix)
+            => Fields(field, "Nearby") ?? string.Concat(prefix, field.Pluralize(), suffix);
+
+        private static bool IsNameCall(CodeInstruction op, string name)
+            => op.operand is MethodInfo method && method.Name == name;
+
+        [HarmonyPriority(Priority.First)]
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            int[] offsets = FixedNoticePatch.StockOffsets(code);
+            var host = typeof(StasisEntanglerNoticePatch);
+            if (original.Name == nameof(CyberneticsStasisEntangler.ActivateStasisEntangler))
+            {
+                int title = Array.IndexOf(offsets, 0x00CA);
+                int fail = Array.IndexOf(offsets, 0x00F5);
+                if (title < 0 || fail < 0 || !code[title].LoadsConstant(Title) || !code[fail].LoadsConstant(NoTarget))
+                    return code;
+                code.Insert(fail + 1, CodeInstruction.Call(host, nameof(Fixed)));
+                code.Insert(title + 1, CodeInstruction.Call(host, nameof(Fixed)));
+                return code;
+            }
+
+            int around = Array.IndexOf(offsets, 0x0187);
+            int near = Array.IndexOf(offsets, 0x01AE);
+            var pair = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+            var triple = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            if (around < 4 || near < 5 || !code[around].Calls(pair) || !code[near].Calls(triple)
+                || !code[around - 1].LoadsConstant(Around) || !code[near - 1].LoadsConstant(Near) || !code[near - 5].LoadsConstant("Several ")
+                || !IsNameCall(code[around - 4], "get_ShortDisplayName") || !IsNameCall(code[near - 3], "get_ShortDisplayName")
+                || !IsNameCall(code[around - 3], "Pluralize") || !IsNameCall(code[around - 2], "Capitalize")
+                || !IsNameCall(code[near - 2], "Pluralize"))
+                return code;
+            foreach (int index in new[] { around - 3, around - 2, near - 2 })
+            {
+                code[index].opcode = OpCodes.Nop;
+                code[index].operand = null;
+            }
+            code[around].operand = AccessTools.Method(host, nameof(AllAround));
+            code[near].operand = AccessTools.Method(host, nameof(Nearby));
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(Stuck), nameof(Stuck.GetDetails))]
     internal static class StuckDetailsPatch
     {

@@ -18,6 +18,10 @@ DYNAMIC = ("AbilityCounter.Clone", "AbilityCounter.Quills", "TetheredRecoil",
            "FlamingRayDetails", "InflatableAxons", "FabricatedAbility")
 BOOK = "QudL10n.LOC-011481"
 BOOK_LABELS = {"&WActive Effects&Y - =objectName=": "Book:Title", "No active effects.": "Book:Empty"}
+STASIS_NAMES = {
+    ("CommandStasisEntangler", "Stasis Entangler"): "停滞缠结器",
+    ("ProjectStasisField", "Project Stasis Field"): "投射停滞力场",
+}
 CLASSIC = CHARACTER + "AbilityManager"
 CLASSIC_SUFFIXES = {
     "Exit": ("}}-exit ", " {{W|=button=}}"),
@@ -60,10 +64,10 @@ def generate(release, catalog, stock_data):
     seen = set()
     counts = {}
 
-    def add(group, key, value):
+    def add(group, key, value, revised=False):
         if not value or CLEAN.search(value) or key in seen:
             raise ValueError(f"Invalid or duplicate ability/status resource: {key}")
-        ET.SubElement(root, "string", Context=SCOPE, ID=f"{SCOPE}:{key}", Value=value)
+        ET.SubElement(root, "string", Context=SCOPE, ID=f"{SCOPE}:{key}", Value=value + ("〔第2轮〕" if revised else ""))
         seen.add(key)
         counts[group] = counts.get(group, 0) + 1
 
@@ -108,7 +112,8 @@ def generate(release, catalog, stock_data):
                 identity = suffix.removeprefix(prefix)
                 if not identity:
                     raise ValueError(f"Missing ability or effect identity: {context}")
-                add(group[:-1], group + part(identity) + raw, value)
+                stasis_name = STASIS_NAMES.get((identity, raw)) if group == "AbilityName:" else None
+                add(group[:-1], group + part(identity) + raw, stasis_name or value, revised=stasis_name is not None)
                 break
 
     used = set()

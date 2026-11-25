@@ -71,6 +71,8 @@ EFFECT_PANEL_SCOPE = "QudL10n.Character.ReviewedEffectPanels"
 ENGULFMENT = "QudL10n.RightPanelLog.Engulfment"
 CONTAINMENT_FEEDBACK = "QudL10n.Character.ContainmentFeedback"
 ENCLOSURE = "QudL10n.RightPanelLog.Enclosure"
+STASIS_ENTANGLER = "QudL10n.RightPanelLog.StasisEntangler"
+POWER_ACTION = "QudL10n.RightPanelLog.PowerAction"
 EFFECT_PANELS = (
     ("Bleeding", "QudL10n.LOC-006830", "Details", "Dice", 4),
     ("ContainmentLines", "Enclosed Effect Details", "Details", "Stat", 13),
@@ -422,6 +424,30 @@ def add(catalog, merged, release, audit):
         "ExitBlocked": "你被关在=target=里，无法这么做。",
     }.items():
         write(CONTAINMENT_FEEDBACK, key, text + MARK)
+    for key in ("AllAround", "Nearby", "There is no one there for you to entangle."):
+        text = CLEAN.sub("", value(inputs[STASIS_ENTANGLER, key]))
+        write(STASIS_ENTANGLER, key, text.replace("静滞力场", "停滞力场") + MARK)
+    write(STASIS_ENTANGLER, "Stasis Entangler", "停滞缠结器" + MARK)
+    for key in ("stasis field", "静滞力场", "停滞场"):
+        write(STASIS_ENTANGLER, "Name:" + key, "停滞力场")
+    for key, text in {
+        "Control": "=actor==tool==action=了=target=的=control==detail=。",
+        "Device": "=actor==tool==action=了=target==detail=。",
+        "Wind": "=actor==tool=给=target=上了发条=detail=。",
+    }.items():
+        write(POWER_ACTION, key, text + MARK)
+    for verbs, text in (
+        (("press", "click"), "按下"), (("flip", "toggle"), "拨动"), (("pull",), "拉动"), (("push",), "推动"),
+        (("switch on", "turn on", "activate"), "开启"), (("switch off", "turn off", "deactivate"), "关闭"),
+        (("wind", "wind up"), "上发条"),
+    ):
+        for verb in verbs:
+            write(POWER_ACTION, "Verb:" + verb, text)
+    for key, text in {
+        "the power button on": "电源按钮", "the switch on": "开关", "a switch on": "开关", "the lever on": "操纵杆",
+    }.items():
+        write(POWER_ACTION, "Control:" + key, text)
+    write(POWER_ACTION, "key", "钥匙")
     for kind, group, raw in ARMOR_PANEL_TEMPLATES:
         text = CLEAN.sub("", value(inputs[f"{kind} {group}", raw])).replace("=penalty=", "=amount=")
         if text.count("=amount=") != 1:

@@ -72,3 +72,9 @@
 0600BD23,XRL.World.Parts.Tinkering_Mine.AttemptLay,0.92.0,Harmony 直接挂钩,实跑原版放置、装置进入武装状态和目标格失败。区分布设地雷与设置定时炸弹
 0600C692,XRL.World.Parts.Skill.Tinkering_LayMine.AttemptLayMine,0.92.0,Harmony 直接挂钩,实跑两种原版选择标题、空清单、取消、目标格和倒计时，并核对已鉴定与未鉴定的两条日志
 0600CA70,XRL.World.Parts.Mutation.BreatherBase.Cast,0.92.0,共用显示出口,实跑空名称、彩色自定义名称、自我确认、观察者与不可见分支，沿用原扇区、能量和日志路径
+0600B9EB,XRL.World.Parts.PowerSwitch.TryPowerSwitchOn,0.93.0,共用显示出口,实跑配置的按钮、开关、操纵杆、开启动作、持有代词及未知配置回退
+0600B9EC,XRL.World.Parts.PowerSwitch.TryPowerSwitchOff,0.93.0,共用显示出口,实跑配置的按钮、开关、操纵杆、关闭动作、附加短语及动作结果顺序
+0600B9F1,XRL.World.Parts.RemotePowerSwitch.HandleEvent(InventoryActionEvent),0.93.0,共用显示出口,原版远程开关走同一组句式，核对原遥控器名称、调用事件及指示顺序
+06009FEC,XRL.World.Parts.CyberneticsStasisEntangler.ActivateStasisEntangler,0.93.0,Harmony 直接挂钩,实跑原版选目标标题、无可选目标的拒绝及能量保持
+06009FED,XRL.World.Parts.CyberneticsStasisEntangler.DeployToCells,0.93.0,Harmony 直接挂钩,实跑原版单个、附近、四周分支和可见数量边界，核对创建数量、施放者及持续时间组件
+0600A003,XRL.World.Parts.CyberneticsStasisProjector.HandleEvent(CommandEvent),0.93.0,共用显示出口,实跑选格取消、可见和不可见旁观者及原版能量和部署先于日志

@@ -161,6 +161,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class NarrativeDisplayPatch
     {
         private const string Scope = NarrativeRoutePatch.Scope;
+        private const string PowerActionScope = "QudL10n.RightPanelLog.PowerAction";
         private static readonly Regex Article = new Regex(@"\A((?:(?:\{\{[a-zA-Z-]+\|)|(?:[&^][a-zA-Z]))*)(?:the|some|a|an) ",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         private static readonly Regex Owner = new Regex(@"\A((?:(?:\{\{[a-zA-Z-]+\|)|(?:[&^][a-zA-Z]))*)(your|his|her|its|their) ",
@@ -222,6 +223,44 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return null;
         }
 
+        private static string PowerExtra(string original, out string toolPrefix)
+        {
+            toolPrefix = "";
+            string extra = NativeParameterReplacers.StripRoundMarks(original).Trim();
+            if (extra.Length == 0)
+                return "";
+            if (extra[0] is ',' or '，' or ';' or '；')
+                extra = extra[1..].TrimStart();
+            string tool = Tail(extra, "with ");
+            if (tool != null)
+            {
+                if (tool.EndsWith(" key", StringComparison.Ordinal) && Strings.TryGetString(PowerActionScope, "key", out string key))
+                    tool = tool[..^3] + key;
+                if (!ConsoleLib.Console.Markup.Strip(tool).Any(ch => ch is >= '\u3400' and <= '\u9fff'))
+                    return null;
+                toolPrefix = "用" + CombatNoticeText.Reference(tool);
+                return "";
+            }
+            else if (!ConsoleLib.Console.Markup.Strip(extra).Any(ch => ch is >= '\u3400' and <= '\u9fff'))
+                return null;
+            return "，" + extra.TrimEnd('。', '.');
+        }
+
+        private static bool PowerAction(string verb, string preposition, out string frame, out string action, out string control)
+        {
+            frame = action = control = "";
+            if (string.IsNullOrEmpty(verb))
+                return false;
+            if (preposition is "on" or "off" or "up")
+                verb += " " + preposition;
+            else if (!string.IsNullOrEmpty(preposition) && !Strings.TryGetString(PowerActionScope, "Control:" + preposition, out control))
+                return false;
+            if (!Strings.TryGetString(PowerActionScope, "Verb:" + verb, out action) || string.IsNullOrEmpty(action))
+                return false;
+            return Strings.TryGetString(PowerActionScope, verb is "wind" or "wind up" ? "Wind"
+                : string.IsNullOrEmpty(control) ? "Device" : "Control", out frame);
+        }
+
         private static void Display(string site, TextBuilder message, int actorEnd, int targetStart, int targetEnd,
             string direction, GameObject actor, GameObject target, string verb, string preposition, string extra)
         {
@@ -233,6 +272,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string amount = "";
             string head = "";
             string detail = "";
+            string action = "";
+            string control = "";
+            string toolPrefix = "";
+            string powerFrame = null;
+            bool power = site is "LOC-004560" or "LOC-004568" or "LOC-004576" or "LOC-004584";
             if (site == "LOC-002996")
             {
                 if (verb == "slough")
@@ -286,15 +330,18 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 detail = BodyPartName(extra);
             else if (site == "LOC-004280")
                 key += ":" + verb;
-            else if (site == "LOC-004560" || site == "LOC-004568" || site == "LOC-004576" || site == "LOC-004584")
+            else if (power)
             {
-                if (verb != "press" || preposition != "the power button on")
+                detail = PowerExtra(extra, out toolPrefix);
+                if (detail == null)
                     return;
-                if (!string.IsNullOrEmpty(extra))
+                if (verb == "press" && preposition == "the power button on")
                 {
-                    key += ":extra";
-                    detail = extra.Trim();
+                    if (detail.Length > 0 || toolPrefix.Length > 0)
+                        key += ":extra";
                 }
+                else if (!PowerAction(verb, preposition, out powerFrame, out action, out control))
+                    return;
             }
             else if (site is "LOC-004926" or "LOC-005594")
                 key += verb == "set" ? ":1" : verb == "lay" ? ":2" : ":unknown";
@@ -319,8 +366,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 amount = damage.ToString(CultureInfo.CurrentCulture);
             }
 
-            if (!Strings.TryGetString(Scope, Scope + ":" + key, out string template) || string.IsNullOrEmpty(template)
-                || (template.Contains("=detail=") && string.IsNullOrEmpty(detail)))
+            string template = powerFrame;
+            if ((template == null && !Strings.TryGetString(Scope, Scope + ":" + key, out template)) || string.IsNullOrEmpty(template)
+                || (!power && template.Contains("=detail=") && string.IsNullOrEmpty(detail)))
                 return;
             // The stock builder already selected the name form and attached its color.
             string subject = actorEnd < 0 ? "你" : Reference(message.ToString(0, actorEnd));
@@ -336,7 +384,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 subject = NativeParameterReplacers.StripRoundMarks(subject);
                 name = NativeParameterReplacers.StripRoundMarks(name);
             }
-            if (site is "LOC-004926" or "LOC-005594")
+            if (power || site is "LOC-004926" or "LOC-005594")
             {
                 if (actorEnd >= 0)
                     subject = CombatNoticeText.Reference(message.ToString(0, actorEnd));
@@ -351,7 +399,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 .SetArgument("recipe", extra ?? "", Silent: true).SetArgument("amount", amount, Silent: true)
                 .SetArgument("count", payload, Silent: true).SetArgument("shieldName", Reference(payload), Silent: true)
                 .SetArgument("products", payload, Silent: true).SetArgument("head", head, Silent: true)
-                .SetArgument("detail", detail ?? "", Silent: true).ToString();
+                .SetArgument("detail", detail ?? "", Silent: true).SetArgument("action", action, Silent: true)
+                .SetArgument("control", control ?? "", Silent: true).SetArgument("tool", toolPrefix, Silent: true).ToString();
             message.Clear().Append(localized);
         }
 
@@ -836,7 +885,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (template == null || (template.Contains("=detail=") && string.IsNullOrEmpty(detail))
                 || (template.Contains("=detail2=") && string.IsNullOrEmpty(detail2)))
                 return;
-            direction = NarrativeDisplayPatch.Direction(direction, site == "LOC-005568");
+            direction = site is "LOC-003310" or "LOC-003317" or "LOC-003322"
+                ? StasisEntanglerNoticePatch.FieldDirection(direction) : NarrativeDisplayPatch.Direction(direction, site == "LOC-005568");
             if (direction == null && template.Contains("=direction="))
                 return;
             string frame = string.IsNullOrEmpty(color) ? "" : "{{" + color + "|";
@@ -847,6 +897,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 actor = NativeParameterReplacers.StripRoundMarks(NarrativeDisplayPatch.OwnedReference(actor));
             if (site == "LOC-000814" && actorEnd >= 0)
                 actor = CombatNoticeText.Reference(message.ToString(frame.Length, actorEnd - frame.Length));
+            if (site == "LOC-003310" && actorEnd >= 0)
+                actor = StasisEntanglerNoticePatch.FieldName(actor);
             string localized = template.StartReplace().SetArgument("actor", actor, Silent: true)
                 .SetArgument("detail", detail ?? "", Silent: true).SetArgument("detail2", detail2, Silent: true)
                 .SetArgument("direction", direction ?? "", Silent: true).ToString();

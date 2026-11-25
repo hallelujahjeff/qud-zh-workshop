@@ -993,6 +993,212 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
+    private sealed class StasisFixture
+    {
+        internal bool Chinese;
+        internal Cell Selected;
+        internal List<Cell> Projection;
+        internal string Title;
+        internal int Coverage;
+        internal int LogsAtDeployment;
+        internal readonly List<(GameObject Actor, Cell[] Cells)> Deployed = new();
+        internal readonly List<GameObject> Fields = new();
+        internal readonly HashSet<Cell> Visible = new();
+    }
+
+    private static StasisFixture stasisFixture;
+
+    private static bool StasisPickField(int Cells, string What, ref List<Cell> __result)
+    {
+        stasisFixture.Coverage = Cells;
+        stasisFixture.Title = What;
+        __result = stasisFixture.Projection;
+        return false;
+    }
+
+    private static bool StasisPickTarget(string Label, ref Cell __result)
+    {
+        stasisFixture.Title = Label;
+        __result = stasisFixture.Selected;
+        return false;
+    }
+
+    private static bool StasisProjectorDeploy(List<Cell> Cells, GameObject Actor, ref GameObject __result)
+    {
+        stasisFixture.LogsAtDeployment = stepOutput.Count;
+        stasisFixture.Deployed.Add((Actor, Cells.ToArray()));
+        __result = null;
+        return false;
+    }
+
+    private static bool StasisCellVisible(Cell __instance, ref bool __result)
+    {
+        __result = stasisFixture.Visible.Contains(__instance);
+        return false;
+    }
+
+    private static bool StasisFieldFactory(string Blueprint, ref GameObject __result)
+    {
+        if (Blueprint != "Stasisfield")
+            return true;
+        var field = new GameObject { Render = new Render { DisplayName = "{{C|stasis field}}", Visible = true }, GenderName = "neuter" };
+        GC.SuppressFinalize(field);
+        field.SetBlueprint(new GameObjectBlueprint { Name = Blueprint, Tags = new Dictionary<string, string>() });
+        field.Physics = new Physics { ParentObject = field, IsReal = true };
+        field.AddPart(field.Physics, DoRegistration: false);
+        field.AddPart(new Forcefield { ParentObject = field }, DoRegistration: false);
+        stasisFixture.Fields.Add(field);
+        feedback.OtherVisible = field;
+        if (stasisFixture.Chinese)
+            field.Render.DisplayName = "{{C|停滞场}}" + StatusMark;
+        __result = field;
+        return false;
+    }
+
+    private static void VerifyStasisNotices(bool chinese, GameObject player, GameObject witness, GameObject implant)
+    {
+        var harmony = new Harmony("hallelujahjeff.qud.zh.stasis.fixture");
+        void Prefix(Type type, string method, string hook, params Type[] parameters)
+        {
+            var target = AccessTools.Method(type, method, parameters.Length == 0 ? null : parameters);
+            Check(target != null, "Missing stasis fixture boundary for " + hook);
+            harmony.Patch(target, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), hook)) { priority = Priority.First });
+        }
+        void Reset(GameObject actor, bool visible = true)
+        {
+            stasisFixture = new StasisFixture { Chinese = chinese };
+            feedback = new StatusFeedbackFixture { Actor = actor, Visible = visible, PopupLogs = true };
+            stepOutput.Clear();
+            actor.Energy.BaseValue = 1000;
+        }
+        string Text(string zh, string en, bool tagged = true) => chinese ? zh + (tagged ? StatusMark : "") : en;
+        string Log() => stepOutput.Count == 1 && stepOutput[0].Channel == "log" ? stepOutput[0].Message : "";
+        void LogEquals(string zh, string en, string color)
+            => Check(ColorUtility.StripFormatting(Log()).Equals(Text(zh, en), StringComparison.OrdinalIgnoreCase)
+                && Log().Contains(color), "The stasis notice changed its wording, color or channel: " + string.Join(", ", stepOutput));
+        Guid Ability(GameObject actor, string command)
+        {
+            if (actor.Abilities == null)
+            {
+                actor.Abilities = new ActivatedAbilities { ParentObject = actor };
+                actor.AddPart(actor.Abilities, DoRegistration: false);
+            }
+            return actor.AddActivatedAbility("Stasis fixture", command, "Cybernetics", IsWorldMapUsable: true, Silent: true);
+        }
+
+        try
+        {
+            Prefix(typeof(IActivePart), nameof(IActivePart.GetActivePartStatus), nameof(PoweredFixtureStatus));
+            Prefix(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.PickFieldAdjacent), nameof(StasisPickField));
+            Prefix(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.PickDestinationCell), nameof(StasisPickTarget));
+            Prefix(typeof(CyberneticsStasisProjector), "DeployToCells", nameof(StasisProjectorDeploy));
+            Prefix(typeof(XRLCore), nameof(XRLCore.RenderBase), nameof(SkipConsumedUi));
+            Prefix(typeof(GameObject), nameof(GameObject.Create), nameof(StasisFieldFactory), typeof(string));
+            Prefix(typeof(Cell), nameof(Cell.IsVisible), nameof(StasisCellVisible));
+            Prefix(typeof(GameObject), nameof(GameObject.Fail), nameof(ContainmentFail), typeof(string));
+
+            var item = new CyberneticsBaseItem { ParentObject = implant };
+            implant.AddPart(item, DoRegistration: false);
+            var projector = new CyberneticsStasisProjector { ParentObject = implant, CommandID = "StasisProjectorFixture", BaseCoverage = 1 };
+            poweredFixture = projector;
+            poweredStatus = ActivePartStatus.Operational;
+            var zone = player.CurrentZone;
+            var target = new GameObject { Physics = new Physics() };
+            GC.SuppressFinalize(target);
+            target.Physics.ParentObject = target;
+            foreach (var (actor, visible) in new[] { (player, true), (witness, true), (witness, false) })
+            {
+                Reset(actor, visible);
+                bool isPlayer = actor == player;
+                item.ImplantedOn = actor;
+                projector.ActivatedAbilityID = Ability(actor, projector.CommandID);
+                target.Physics._CurrentCell = actor.CurrentCell.GetCellFromDirection("E");
+                var request = new CommandEvent { Actor = actor, Command = projector.CommandID, Target = isPlayer ? null : target };
+                if (isPlayer)
+                {
+                    Check(!projector.HandleEvent(request) && stasisFixture.Coverage == 1 && stasisFixture.Title == "Field"
+                        && stasisFixture.Deployed.Count == 0 && stepOutput.Count == 0 && actor.Energy.BaseValue == 1000,
+                        "A canceled field selection spent energy, started deployment or emitted a log.");
+                    stasisFixture.Projection = new List<Cell> { target.CurrentCell };
+                }
+                bool projected = projector.HandleEvent(request);
+                Check(projected && stasisFixture.Deployed.Count == 1 && stasisFixture.Deployed[0].Actor == actor
+                    && stasisFixture.Deployed[0].Cells.SequenceEqual(new[] { target.CurrentCell })
+                    && stasisFixture.LogsAtDeployment == 0 && actor.Energy.BaseValue < 1000,
+                    "Projection changed the original target, cost or order: " + projected + " / " + stasisFixture.Deployed.Count);
+                if (isPlayer)
+                    LogEquals("你投射出一片停滞力场。", "You project a stasis field.", "{{");
+                else if (visible)
+                    Check(Log().Contains(chinese ? "{{Y|旅伴}}" : "{{Y|Companion}}")
+                        && Log().Contains(Text("投射出一片停滞力场。", "projects a stasis field.")),
+                        "The witnessed field lost its original subject or direction: " + Log());
+                else
+                    Check(stepOutput.Count == 0, "An invisible field projection emitted a log.");
+            }
+
+            item.ImplantedOn = player;
+            var entangler = new CyberneticsStasisEntangler { ParentObject = implant, ActivatedAbilityID = Ability(player, "StasisEntanglerFixture") };
+            poweredFixture = entangler;
+            Reset(player);
+            stasisFixture.Selected = zone.GetCell(0, 0);
+            Check(!entangler.ActivateStasisEntangler(player) && feedback.Failures.SequenceEqual(new[] {
+                    Text("那里没有可用停滞力场困住的目标。", "There is no one there for you to entangle.") })
+                && stasisFixture.Title == Text("停滞缠结器", "Stasis Entangler") && player.Energy.BaseValue == 1000,
+                "The original empty entanglement target or its picker changed: " + stasisFixture.Title + " / " + string.Join(", ", feedback.Failures));
+
+            var deploy = AccessTools.Method(typeof(CyberneticsStasisEntangler), "DeployToCells");
+            var blanks = Enumerable.Range(1, 7).Select(x => zone.GetCell(x, 1)).ToArray();
+            var creatures = blanks.Select((cell, i) => {
+                var creature = new GameObject();
+                GC.SuppressFinalize(creature);
+                creature.SetBlueprint(new GameObjectBlueprint { Name = "Stasis creature " + i, Tags = new Dictionary<string, string>() });
+                creature.Physics = new Physics { ParentObject = creature, _CurrentCell = cell, IsReal = true };
+                creature.AddPart(creature.Physics, DoRegistration: false);
+                creature.SetIntProperty("Creature", 1);
+                return creature;
+            }).ToArray();
+            foreach (var (placed, visible) in new[] { (1, 1), (3, 2), (7, 6), (2, 0) })
+            {
+                Reset(player);
+                stasisFixture.Chinese = chinese && visible != 6;
+                for (int i = 0; i < placed; i++)
+                    blanks[i].Objects.Add(creatures[i]);
+                stasisFixture.Visible.UnionWith(blanks.Take(visible));
+                try
+                {
+                    Check(deploy.Invoke(entangler, new object[] { zone, player, target, 0, 0 }) is GameObject
+                        && stasisFixture.Fields.Count == placed && stasisFixture.Fields.All(field => field.GetPart<Forcefield>().Creator == player
+                            && field.GetPart<XRL.World.Parts.Temporary>() != null && blanks.Contains(field.CurrentCell)),
+                        "The stock entangler lost its field count, owner, duration or positions: " + placed + " / " + stasisFixture.Fields.Count);
+                    if (visible == 1)
+                    {
+                        Check(chinese ? ColorUtility.StripFormatting(Log()) == "在西北边出现了停滞力场。" + StatusMark
+                            : Log().Contains("stasis field", StringComparison.OrdinalIgnoreCase) && Log().Contains("appears"),
+                            "The original single-field notice or its direction was lost: " + Log());
+                    }
+                    else if (visible >= 6)
+                        LogEquals("四周都出现了停滞力场。", "Stasis fields appear all around.", "{{C|");
+                    else
+                        LogEquals("附近出现了几处停滞力场。", "Several stasis fields appear nearby.", "{{C|");
+                }
+                finally
+                {
+                    foreach (var field in stasisFixture.Fields)
+                        field.CurrentCell?.RemoveObject(field);
+                    for (int i = 0; i < placed; i++)
+                        blanks[i].Objects.Remove(creatures[i]);
+                }
+            }
+        }
+        finally
+        {
+            harmony.UnpatchAll(harmony.Id);
+            stasisFixture = null;
+            poweredFixture = null;
+        }
+        System.Console.WriteLine("Stasis: stock projection and cancellation, witness visibility, target refusal, and one/nearby/all-around field counts verified.");
+    }
+
     private static void VerifyPoweredDevices(bool chinese, GameObject player, GameObject device, GameObject remote)
     {
         const string mark = "〔第2轮〕";
@@ -1112,6 +1318,42 @@ internal static partial class QuestPreviewProbe
                     && switchEvent == (isRemote ? "Remote" : "") + "PowerSwitch" + (activate ? "Activate" : "Deactivate"),
                     "The original switch event was skipped or the renderer changed the switch state.");
             }
+            foreach (bool useRemote in new[] { false, true })
+            foreach (bool activate in new[] { true, false })
+            foreach (var (verb, preposition, extra, zh) in new[] {
+                ("press", "the power button on", ", with his key", "你用他的钥匙按下了{0}的电源按钮。"),
+                ("flip", "the switch on", (string)null, "你拨动了{0}的开关。"),
+                ("pull", "the lever on", chinese ? "，然后松手" : ", then let go", "你拉动了{0}的操纵杆，然后松手。"),
+                ("turn", activate ? "on" : "off", null, activate ? "你开启了{0}。" : "你关闭了{0}。"),
+                ("inspect", "", "with an unknown tool", (string)null),
+            })
+            {
+                feedback.Popups.Clear();
+                switchSucceeds = true;
+                switchEvent = null;
+                switchFixture.Active = !activate;
+                if (activate)
+                    (switchFixture.ActivateVerb, switchFixture.ActivatePreposition, switchFixture.ActivateExtra) = (verb, preposition, extra);
+                else
+                    (switchFixture.DeactivateVerb, switchFixture.DeactivatePreposition, switchFixture.DeactivateExtra) = (verb, preposition, extra);
+                if (useRemote)
+                    remoteFixture.HandleEvent(new InventoryActionEvent { Actor = player, Item = remote,
+                        Command = activate ? "RemotePowerSwitchOn" : "RemotePowerSwitchOff" });
+                else if (activate)
+                    switchFixture.TryPowerSwitchOn(player);
+                else
+                    switchFixture.TryPowerSwitchOff(player);
+                string name = useRemote ? chinese ? "遥控器" : "Remote" : chinese ? "装置" : "Device";
+                string english = "You " + verb + (preposition.Length == 0 ? "" : " " + preposition) + " " + name
+                    + (extra == null ? "" : extra.StartsWith(',') ? extra : " " + extra) + ".";
+                string expected = chinese && zh != null ? string.Format(zh, name) + mark : english;
+                Check(feedback.Popups.Count == 2 && Plain(feedback.Popups[0]).Replace(" ,", ",") == expected
+                    && feedback.Popups[0].Contains(useRemote ? "{{C|" : "{{Y|")
+                    && switchFixture.Active == !activate && switchEvent == (useRemote ? "Remote" : "") + "PowerSwitch" + (activate ? "Activate" : "Deactivate"),
+                    "Configured switch lost its name, optional clause, fallback or action/result order: " + expected + " / " + string.Join(", ", feedback.Popups));
+            }
+            (switchFixture.ActivateVerb, switchFixture.ActivatePreposition, switchFixture.ActivateExtra) = ("press", "the power button on", null);
+            (switchFixture.DeactivateVerb, switchFixture.DeactivatePreposition, switchFixture.DeactivateExtra) = ("press", "the power button on", null);
             feedback.Actor = remote;
             foreach (bool visible in new[] { true, false })
             {
@@ -1174,7 +1416,7 @@ internal static partial class QuestPreviewProbe
                 Check(name.DB.ToString().Contains(chinese && !forSort ? "{{K|已关闭}}" : "{{K|deactivated}}"),
                     "The switch adjective was missing or changed the sort name: " + name.DB);
             }
-            System.Console.WriteLine("Power: five attached device sites, seven status variants on three stock entry points, eight direct/remote switch cases, observer visibility, four access checks and powered-off display/sort.");
+            System.Console.WriteLine("Power: five attached device sites, seven status variants, eight default and twenty configured switch cases, observer visibility, four access checks and powered-off display/sort.");
         }
         finally
         {
@@ -1759,6 +2001,7 @@ internal static partial class QuestPreviewProbe
             }
             VerifyLatchActions(chinese, Start(), Person(false, mobile: true, feet: true));
             VerifyDeploymentNotices(chinese, Start(), Person(false, mobile: true, feet: true));
+            VerifyStasisNotices(chinese, Start(), Person(false, mobile: true, feet: true), Person(false, mobile: false, feet: false));
 
             var subject = Start();
             var support = Person(false, mobile: false, feet: false);
