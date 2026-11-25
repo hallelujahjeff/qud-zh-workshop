@@ -217,6 +217,7 @@ internal static partial class QuestPreviewProbe
                 if (pluralFrame == null) plural.Remove(rawPlural);
             }
             VerifyReadableMarkovBooks(chinese, core, corpus);
+            VerifyGolemIncantations(chinese, core.Game);
             VerifyMarkovSpeech(chinese, markovDialogueFrames);
             if (chinese)
             {

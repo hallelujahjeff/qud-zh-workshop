@@ -9,11 +9,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Text;
     using HarmonyLib;
     using HistoryKit;
+    using Qud.API;
     using Qud.UI;
     using XRL;
+    using XRL.Language;
     using XRL.UI;
     using XRL.World;
     using XRL.World.Parts;
+    using XRL.World.Quests.GolemQuest;
+    using XRL.World.Text;
     using XRL.World.Text.Attributes;
     using XRL.World.Text.Delegates;
     using Strings = XRL.Language.Strings;
@@ -196,6 +200,174 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 result.Insert(offset, cries[index]);
             }
             return result.ToString();
+        }
+    }
+
+    [HarmonyPatch(typeof(GolemIncantationSelection), nameof(GolemIncantationSelection.CreateAccomplishments))]
+    internal static class MarkovIncantationText
+    {
+        private const string Prefix = "HallelujahJeff.QudZh.Incantation.";
+        private const string ModifierScope = "HallelujahJeff.QudZh.Incantation Modifier";
+        [ThreadStatic] private static (MuralCategory Category, string Source, string Display)? pending;
+
+        private static string Key(JournalAccomplishment entry)
+            => Prefix + entry.Time + ":" + (int)entry.MuralCategory + ":" + entry.Text;
+
+        private static bool HasIncantationShape(JournalAccomplishment entry)
+            => entry.Category == "general" && entry.MuralWeight == MuralWeight.Nil && string.IsNullOrEmpty(entry.ID)
+                && !string.IsNullOrEmpty(entry.Text);
+
+        internal static string Present(JournalAccomplishment entry)
+            => QuestText.IsChinese && HasIncantationShape(entry)
+                && The.Game?.StringGameState?.TryGetValue(Key(entry), out string text) == true ? text : entry.Text;
+
+        internal static void Remember(JournalAccomplishment entry)
+        {
+            if (pending is not { } item || entry.MuralCategory != item.Category || !HasIncantationShape(entry))
+                return;
+            pending = null;
+            string source = item.Source.TrimEnd();
+            string lower = source.InitLower();
+            int index = entry.Text.IndexOf(source, StringComparison.Ordinal);
+            if (index < 0)
+                index = entry.Text.IndexOf(lower, StringComparison.Ordinal);
+            if (index < 0)
+                return;
+            string lead = entry.Text[..index];
+            foreach (string prefix in new[] { "While on fire, ", "While frozen solid, " })
+            {
+                if (lead.StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    lead = Strings._S(ModifierScope, prefix) + lead[prefix.Length..];
+                    break;
+                }
+            }
+            string display = lead + item.Display.TrimEnd() + entry.Text[(index + source.Length)..].TrimEnd();
+            The.Game?.StringGameState?.TryAdd(Key(entry), display + JournalRecordText.Mark);
+        }
+
+        internal static string RenderLovesick(ReplaceBuilder builder)
+        {
+            const string raw = "=spice:lovesick.!random=";
+            if (pending is not { } item || !Strings.TryGetString(ModifierScope, raw, out string frame)
+                || !((ReplaceBuilder.Core)builder).TryGetArgument("lover", out object lover))
+                return builder.ToString();
+            var previous = ScopedSpiceDrawPatch.Annal;
+            var trace = new SpiceDraws();
+            ScopedSpiceDrawPatch.Annal = trace;
+            try
+            {
+                string original = builder.ToString();
+                if (!trace.Recorded)
+                    return original;
+                trace.BeginReplay();
+                string display = frame.StartReplace().SetSubject(The.Player)
+                    .SetArgument("lover", lover).SetArgument("text", item.Display.TrimEnd()).ToString();
+                if (!string.IsNullOrEmpty(display) && !display.Contains("<undefined") && !display.Contains("=spice:"))
+                    pending = (item.Category, original, display);
+                return original;
+            }
+            finally
+            {
+                ScopedSpiceDrawPatch.Annal = previous;
+            }
+        }
+
+        private static void Add(string text, string muralText, string gospelText, string aggregateWith,
+            string category, MuralCategory muralCategory, MuralWeight muralWeight, string secretId, long time, bool revealed)
+        {
+            var previous = pending;
+            pending = null;
+            try
+            {
+                if (QuestText.IsChinese && !string.IsNullOrWhiteSpace(text)
+                    && MarkovBook.CorpusData.TryGetValue(MarkovTitleText.CorpusFile, out var corpus))
+                {
+                    string display = MarkovSentenceText.Present(corpus, text);
+                    if (display != text)
+                        pending = (muralCategory, text, display);
+                }
+                JournalAPI.AddAccomplishment(text, muralText, gospelText, aggregateWith, category,
+                    muralCategory, muralWeight, secretId, time, revealed);
+            }
+            finally
+            {
+                pending = previous;
+            }
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var original = AccessTools.Method(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment));
+            var generate = AccessTools.Method(typeof(GameText), nameof(GameText.GenerateMarkovMessageSentence));
+            var targets = code.Where(op => op.Calls(original)).ToArray();
+            if (targets.Length == 1 && code.Count(op => op.Calls(generate)) == 1)
+                targets[0].operand = AccessTools.Method(typeof(MarkovIncantationText), nameof(Add));
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment))]
+    internal static class IncantationRecordPatch
+    {
+        private static void Added(IBaseJournalEntry entry)
+        {
+            if (entry is JournalAccomplishment accomplishment)
+                MarkovIncantationText.Remember(accomplishment);
+            JournalAPI.AddedNote(entry);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var note = AccessTools.Method(typeof(JournalAPI), nameof(JournalAPI.AddedNote));
+            var notes = code.Where(instruction => instruction.Calls(note)).ToArray();
+            if (notes.Length == 1)
+                notes[0].operand = AccessTools.Method(typeof(IncantationRecordPatch), nameof(Added));
+
+            int frame = code.FindIndex(instruction => instruction.LoadsConstant("JournalAPI Accomplishment Modifier Lovesick"));
+            int next = code.FindIndex(frame + 1, instruction => instruction.LoadsConstant("JournalAPI Accomplishment Modifier Aflame"));
+            var render = AccessTools.Method(typeof(object), nameof(ToString), Type.EmptyTypes);
+            if (frame >= 0 && next > frame)
+            {
+                var formats = code.Skip(frame + 1).Take(next - frame - 1).Where(instruction => instruction.Calls(render)).ToArray();
+                if (formats.Length == 1)
+                {
+                    formats[0].opcode = OpCodes.Call;
+                    formats[0].operand = AccessTools.Method(typeof(MarkovIncantationText), nameof(MarkovIncantationText.RenderLovesick));
+                }
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(GolemIncantationSelection), nameof(GolemIncantationSelection.GetNameFor))]
+    internal static class IncantationMaterialNamePatch
+    {
+        private static void Postfix(JournalAccomplishment Material, ref string __result)
+        {
+            if (Material != null && __result == Material.Text)
+                __result = MarkovIncantationText.Present(Material);
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class IncantationJournalPatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.Method(typeof(IBaseJournalEntry), nameof(IBaseJournalEntry.GetShortText));
+            yield return AccessTools.Method(typeof(IBaseJournalEntry), nameof(IBaseJournalEntry.GetDisplayText));
+        }
+
+        private static void Postfix(IBaseJournalEntry __instance, ref string __result)
+        {
+            if (__instance is not JournalAccomplishment entry || string.IsNullOrEmpty(entry.Text))
+                return;
+            string display = MarkovIncantationText.Present(entry);
+            if (display != entry.Text && __result?.StartsWith(entry.Text, StringComparison.Ordinal) == true)
+                __result = display + __result[entry.Text.Length..];
         }
     }
 

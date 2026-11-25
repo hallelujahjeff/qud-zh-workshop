@@ -21,3 +21,6 @@
 06007430,XRL.World.ZoneBuilders.VillageCoda.SetStatueDescription,0.66.0,Harmony 直接挂钩,原神龛说明替换标题和生平句式，引用原事件内容及同一条揭示笔记
 06006170,XRL.World.GameObject.ConfirmUseImportantAsync,0.68.0,原生字符串模板,原异步方法使用同步入口共用的确认模板。中英文验证 11 类操作的确认和取消以及非玩家和未标记物品的返回结果
 06008C19,XRL.World.Effects.RealityStabilized.OptionToContest,0.69.0,Harmony 直接挂钩,在原确认调用前读取三种区域和原版概率色。中英文核对取消与确认分流、零概率退出以及原尝试方法入参
+0600768E,XRL.World.Quests.GolemQuest.GolemIncantationSelection.CreateAccomplishments,0.72.0,Harmony 直接挂钩,原方法补齐缺失类别并按同一随机序列写入原纪事。中文显示随新生成纪事保存
+0600768A,XRL.World.Quests.GolemQuest.GolemIncantationSelection.GetNameFor,0.72.0,Harmony 直接挂钩,材料行和已选项共用纪事显示。原版卷轴图标仍按存储正文生成
+060027A8,Qud.API.JournalAPI.AddAccomplishment,0.72.0,Harmony 直接挂钩,仅记录魔像生成调用的显示文本并重放其相思病抽取。中英文保持原存储记录和原随机状态

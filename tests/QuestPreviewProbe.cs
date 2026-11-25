@@ -497,6 +497,8 @@ internal static partial class QuestPreviewProbe
                 string diagnostic = string.Format(format, args);
                 if (expectStockRevivalWarning && diagnostic.Contains("Message Expect RestoreOnDeath, AppendEffect v2"))
                     return;
+                if (expectStockLovesickWarning && diagnostic.Contains("No post processor by key '*sob*}}' found."))
+                    return;
                 throw new InvalidOperationException(diagnostic);
             }
         }

@@ -15,13 +15,140 @@ using XRL.Language;
 using XRL.Rules;
 using XRL.UI;
 using XRL.World;
+using XRL.World.Effects;
 using XRL.World.Parts;
+using XRL.World.Quests.GolemQuest;
 
 internal static partial class QuestPreviewProbe
 {
     private static readonly string[] MarkovDialoguePaths = {
         "Birds.Start.Text", "WaterBirds.Start.Text", "Euclid.Start.Text", "TextPax.Start.Text",
     };
+    private static bool expectStockLovesickWarning;
+
+    private static void VerifyGolemIncantations(bool chinese, XRLGame game)
+    {
+        const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
+        var create = AccessTools.Method(typeof(GolemIncantationSelection), nameof(GolemIncantationSelection.CreateAccomplishments));
+        var record = AccessTools.Method(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment));
+        var patch = AccessTools.TypeByName(ns + "MarkovIncantationText");
+        var recordPatch = AccessTools.TypeByName(ns + "IncantationRecordPatch");
+        Check(PatchProcessor.GetCurrentInstructions(create).Count(op => op.Calls(AccessTools.Method(patch, "Add"))) == 1
+            && PatchProcessor.GetCurrentInstructions(record).Count(op => op.Calls(AccessTools.Method(recordPatch, "Added"))) == 1
+            && PatchProcessor.GetCurrentInstructions(record).Count(op => op.Calls(AccessTools.Method(patch, "RenderLovesick"))) == 1,
+            "The original generated accomplishment, insertion or lovesickness route did not bind.");
+
+        var oldEntries = JournalAPI.Accomplishments;
+        var oldIndex = JournalAPI.NotesByID;
+        bool oldSort = JournalAPI.sorting;
+        var oldPlayer = game.Player;
+        var oldEvents = game.RegisteredEvents;
+        var oldStringState = game.StringGameState;
+        var oldHistory = HistoricStringExpander.nullHistory;
+        var oldStat = (Stat.Rand, Stat.Rnd, Stat.Rnd2, Stat.Rnd4, Stat.Rnd5, Calc.R);
+        var player = CookbookObject("IncantationPlayer", "旅人");
+        player.Physics = new Physics { ParentObject = player, FlameTemperature = 100, BrittleTemperature = 0 };
+        var lover = CookbookObject("IncantationLover", "{{G|苔影}}");
+        lover.SetIntProperty("ProperNoun", 1);
+        var lovesick = new Lovesick(100, lover) { Object = player };
+        var menu = new GolemIncantationSelection();
+        var categories = GolemMaterialSelection<JournalAccomplishment, MuralCategory>.Units.Keys
+            .Where(category => category != MuralCategory.IsBorn).ToArray();
+        int cases = 0;
+        try
+        {
+            game.Player = new GamePlayer { _Body = player };
+            game.RegisteredEvents = EventRegistry.Get();
+            JournalAPI.NotesByID = new StringMap<IBaseJournalEntry>();
+            JournalAPI.sorting = false;
+            foreach (var (temperature, condition, prefix) in new[] {
+                (25, false, ""), (150, false, "浑身着火时，"), (-25, false, "全身被冻成冰时，"), (25, true, ""),
+            })
+            {
+                player.Physics.Temperature = temperature;
+                if (condition)
+                    player.Effects.Add(lovesick);
+                expectStockLovesickWarning = condition;
+                var ordinary = new JournalAccomplishment {
+                    Text = "An unrelated authored accomplishment.",
+                    MuralCategory = MuralCategory.IsBorn, Category = "general", MuralWeight = MuralWeight.Nil, Revealed = true,
+                };
+                (JournalAccomplishment[] Notes, int[] State) Run(bool useQuest)
+                {
+                    game.StringGameState = new Dictionary<string, string>(oldStringState);
+                    JournalAPI.Accomplishments = new List<JournalAccomplishment> { ordinary };
+                    Stat.ReseedFrom(918 + temperature);
+                    HistoricStringExpander.nullHistory = new History(0L, new Random(712));
+                    if (useQuest)
+                        GolemIncantationSelection.CreateAccomplishments();
+                    else
+                        foreach (MuralCategory category in categories)
+                            JournalAPI.AddAccomplishment(GameText.GenerateMarkovMessageSentence(), "", null, null,
+                                "general", category, MuralWeight.Nil);
+                    return (JournalAPI.Accomplishments.Skip(1).ToArray(), new[] {
+                        Stat.Rand.Next(), Stat.Rnd.Next(), Stat.Rnd2.Next(), Stat.Rnd4.Next(), Stat.Rnd5.Next(),
+                        Calc.R.Next(), HistoricStringExpander.nullHistory.r.Next(),
+                    });
+                }
+                var baseline = Run(false);
+                var actual = Run(true);
+                Check(actual.State.SequenceEqual(baseline.State) && actual.Notes.Length == categories.Length
+                    && actual.Notes.Select(entry => entry.MuralCategory).SequenceEqual(categories),
+                    "The original incantation draws or eligible category order changed.");
+                var usable = menu.GetValidMaterials();
+                Check(usable.Count == 1 + categories.Length && usable[0] == ordinary
+                    && ordinary.GetDisplayText() == ordinary.Text && menu.GetNameFor(ordinary) == ordinary.Text,
+                    "The incantation projection captured unrelated accomplishments.");
+                for (int i = 0; i < categories.Length; i++)
+                {
+                    var note = actual.Notes[i];
+                    var original = baseline.Notes[i];
+                    Check(note.Text == original.Text && note.Time == original.Time && note.Category == original.Category
+                        && note.MuralWeight == original.MuralWeight && note.Revealed && !note.Tradable
+                        && note.ID == original.ID && note.MuralText == original.MuralText && note.GospelText == original.GospelText,
+                        "Incantation localization altered the stored chronicle or game fields.");
+                    menu.Material = note;
+                    string name = menu.GetNameFor(note);
+                    note.History = "{{Y|History fixture.}}";
+                    Check(menu.GetOptionChoice() == name && note.GetShortText() == name
+                        && note.GetDisplayText() == name + "\n" + note.History && note.GetShareText() == name,
+                        "The chronology and material menu disagree on the same incantation.");
+                    var originalIcon = (Renderable)menu.GetIconFor(original);
+                    var icon = (Renderable)menu.GetIconFor(note);
+                    Check(icon.Tile == originalIcon.Tile && icon.TileColor == originalIcon.TileColor
+                        && icon.DetailColor == originalIcon.DetailColor, "The roll used a localized incantation as its icon seed.");
+                    if (chinese)
+                        Check(HasChinese(name) && name.EndsWith(StatusMark, StringComparison.Ordinal)
+                            && name.StartsWith(prefix, StringComparison.Ordinal) && !name.Contains("While ")
+                            && !name.Contains("what was the point") && !name.Contains("didn't love you")
+                            && !name.Contains("You did it for") && !name.Contains("*sob*"),
+                            "An incantation or stock condition leaked English: " + name);
+                    else
+                        Check(name == note.Text && !name.Contains(StatusMark), "The English incantation changed.");
+                    cases++;
+                }
+                int count = JournalAPI.Accomplishments.Count;
+                GolemIncantationSelection.CreateAccomplishments();
+                Check(JournalAPI.Accomplishments.Count == count, "Generating incantations again added duplicate categories.");
+                if (condition)
+                    player.Effects.Remove(lovesick);
+            }
+        }
+        finally
+        {
+            expectStockLovesickWarning = false;
+            JournalAPI.Accomplishments = oldEntries;
+            JournalAPI.NotesByID = oldIndex;
+            JournalAPI.sorting = oldSort;
+            game.Player = oldPlayer;
+            game.RegisteredEvents = oldEvents;
+            game.StringGameState = oldStringState;
+            HistoricStringExpander.nullHistory = oldHistory;
+            (Stat.Rand, Stat.Rnd, Stat.Rnd2, Stat.Rnd4, Stat.Rnd5, Calc.R) = oldStat;
+        }
+        System.Console.WriteLine("Golem incantations: " + (chinese ? "zh" : "en") + $" {cases} stock entries across four conditions.");
+    }
+
     private static void VerifyMarkovSpeech(bool chinese, IReadOnlyDictionary<string, (string Source, string Text)> markovDialogueFrames)
     {
         if (markovDialogueFrames.Count == 0)

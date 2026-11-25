@@ -23,6 +23,7 @@ READING = {
 }
 NOTES = {"MarkovBook Long Book, Prefix Author's Note", "MarkovBook Long Book, Prefix Editor's Note"}
 VOICES = "HallelujahJeff.QudZh.MarkovVoice"
+INCANTATION_MODIFIER = "HallelujahJeff.QudZh.Incantation Modifier"
 SPEECH = {
     "Conversation Birds.Start.Text": ("MARKOVSENTENCE:reviewZh|corvid|reviewZhMarkov", "reviewZhMarkov:corvid"),
     "Conversation WaterBirds.Start.Text": ("MARKOVSENTENCE:reviewZh|waterbird|reviewZhMarkov", "reviewZhMarkov:waterbird"),
@@ -130,6 +131,14 @@ def add(catalog, spice, merged, stock_data):
         if text.count(f"={source}=") != 1:
             raise ValueError(f"Unexpected reviewed Markov dialogue: {context}")
         write(*key, text.replace(f"={source}=", f"={alias}=") + MARK)
+    for condition, prefix in (("Aflame", "While on fire, "), ("Frozen", "While frozen solid, ")):
+        raw = prefix + "=text|initLower="
+        reviewed = CLEAN.sub("", value(inputs["JournalAPI Accomplishment Modifier " + condition, raw]))
+        if not reviewed.endswith("=text="):
+            raise ValueError(f"Unexpected incantation modifier: {condition}")
+        write(INCANTATION_MODIFIER, prefix, reviewed.removesuffix("=text="))
+    lovesick = "=spice:lovesick.!random="
+    write(INCANTATION_MODIFIER, lovesick, CLEAN.sub("", value(inputs["JournalAPI Accomplishment Modifier Lovesick", lovesick])))
 
     cooking = review["cooking"]
     focal = cooking["cookbooks"]["focalName"]
