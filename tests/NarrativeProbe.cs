@@ -9,12 +9,14 @@ using XRL;
 using XRL.Collections;
 using XRL.Core;
 using XRL.Language;
+using XRL.UI;
 using XRL.World;
 using XRL.World.Anatomy;
 using XRL.World.Capabilities;
 using XRL.World.Effects;
 using XRL.World.Parts;
 using XRL.World.Text;
+using Cudgel_Conk = XRL.World.Parts.Skill.Cudgel_Conk;
 
 internal static partial class QuestPreviewProbe
 {
@@ -24,6 +26,165 @@ internal static partial class QuestPreviewProbe
         GameObject Good, GameObject Bad, string Expectation)> narrativeOutput;
     private static List<(GameObject Object, string Message, string Verb)> narrativeDeaths;
     private static GameObject visibleNarrationFixture;
+
+    private sealed class ConkFixture
+    {
+        internal Cell Cell;
+        internal GameObject Target, Weapon;
+        internal bool Equipped = true, CancelDirection;
+        internal DialogResult Answer;
+        internal string Direction, Popup, Failure;
+        internal readonly List<string> Operations = new();
+    }
+
+    private static ConkFixture conk;
+
+    private static bool ConkEquipped(ref bool __result) { __result = conk.Equipped; return false; }
+    private static bool ConkWeapon(ref GameObject __result) { __result = conk.Weapon; return false; }
+    private static bool ConkPick(string Label, ref Cell __result)
+    {
+        conk.Direction = Label;
+        __result = conk.CancelDirection ? null : conk.Cell;
+        return false;
+    }
+    private static bool ConkTarget(ref GameObject __result) { __result = conk.Target; return false; }
+    private static bool ConkFail(string msg, ref bool __result) { conk.Failure = msg; __result = false; return false; }
+    private static bool ConkHeadFailure(string Message) { conk.Popup = Message; return false; }
+    private static bool ConkQuestion(string Message, string Sound, bool AllowEscape, ref DialogResult __result)
+    {
+        Check(Sound == "Sounds/UI/ui_notification" && AllowEscape, "Conk changed its original confirmation options.");
+        conk.Popup = Message;
+        __result = conk.Answer;
+        return false;
+    }
+    private static bool ConkAttack(GameObject Defender, GameObject Weapon, string Properties, bool Primary, ref MeleeAttackResult __result)
+    {
+        Check(Defender == conk.Target && Weapon == conk.Weapon && Properties == "Conking" && Primary,
+            "Conk changed its original attack parameters.");
+        conk.Operations.Add("attack:" + narrativeOutput.Count);
+        __result = default;
+        return false;
+    }
+    private static bool ConkEnergy(int Amount, string Type, ref bool __result)
+    {
+        Check(Amount == 1000 && Type == "Skill Cudgel Conk", "Conk changed the original energy request.");
+        conk.Operations.Add("energy");
+        __result = true;
+        return false;
+    }
+    private static bool ConkCooldown(int Turns, ref bool __result)
+    {
+        Check(Turns == Cudgel_Conk.COOLDOWN, "Conk changed the original cooldown request.");
+        conk.Operations.Add("cooldown");
+        __result = true;
+        return false;
+    }
+
+    private static void VerifyConk(bool chinese, GameObject player, GameObject witness, GameObject target, GameObject weapon)
+    {
+        var patch = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.ConkNoticePatch");
+        if (patch == null)
+            return;
+        var production = PatchProcessor.GetCurrentInstructions(AccessTools.Method(typeof(Cudgel_Conk), nameof(Cudgel_Conk.PerformConk)));
+        foreach (var (hook, count) in new[] { ("Failure", 2), ("DirectionTitle", 1), ("Headless", 1), ("Confirm", 1) })
+            Check(production.Count(op => op.Calls(AccessTools.Method(patch, hook))) == count, "Original Conk display hook did not bind: " + hook);
+
+        var fixture = new Harmony("hallelujahjeff.qud.zh.conk.fixture");
+        void Hook(Type type, string name, string prefix, Type[] signature = null)
+            => fixture.Patch(AccessTools.Method(type, name, signature), prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), prefix)));
+        var model = AccessTools.Field(typeof(Anatomies), "_BodyPartTypeTable");
+        var oldModels = model.GetValue(null);
+        var saved = (player.Body, witness.Body, target.Body, visibleNarrationFixture, PronounSet.DefaultPlayer);
+        var cell = new Zone(6, 6) { ZoneID = "JoppaWorld.1.1.1.1.10" }.GetCell(2, 2);
+        Body Heads(params string[] kinds)
+        {
+            var body = new Body();
+            body._Body = new BodyPart { Type = "Body", ParentBody = body, Parts = kinds.Select(kind =>
+                new BodyPart { Type = "Head", VariantType = kind, Name = kind.ToLowerInvariant(), ParentBody = body }).ToList() };
+            return body;
+        }
+        bool Run(GameObject actor, GameObject foe, bool equip = true, bool cancelPick = false, DialogResult answer = DialogResult.Yes)
+        {
+            narrativeOutput.Clear();
+            conk = new ConkFixture { Target = foe, Equipped = equip, CancelDirection = cancelPick, Answer = answer, Weapon = weapon, Cell = cell };
+            return new Cudgel_Conk { ParentObject = actor }.PerformConk();
+        }
+        void NoAttack() => Check(conk.Operations.Count == 0 && narrativeOutput.Count == 0, "A rejected Conk emitted an attack or log.");
+        void Attack(int logs)
+        {
+            Check(narrativeOutput.Count == logs && conk.Operations.SequenceEqual(new[] { "attack:" + logs, "energy", "cooldown" }),
+                "Conk changed its original log, attack, energy or cooldown order.");
+        }
+        string Mark(string zh, string en) => chinese ? zh + StatusMark : en;
+        try
+        {
+            model.SetValue(null, new Dictionary<string, BodyPartType> { ["Head"] = new BodyPartType("Head"), ["Cap"] = new BodyPartType("Cap") });
+            PronounSet.DefaultPlayer = new PronounSet(_Subjective: "you", _Objective: "you", _PossessiveAdjective: "your", _Reflexive: "yourself");
+            Hook(typeof(Cudgel_Conk), nameof(Cudgel_Conk.IsPrimaryCudgelEquipped), nameof(ConkEquipped));
+            Hook(typeof(Cudgel_Conk), nameof(Cudgel_Conk.GetPrimaryCudgel), nameof(ConkWeapon));
+            Hook(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.PickDirection), nameof(ConkPick), new[] { typeof(string), typeof(GameObject) });
+            Hook(typeof(Cell), nameof(Cell.GetCombatTarget), nameof(ConkTarget));
+            Hook(typeof(GameObject), nameof(GameObject.Fail), nameof(ConkFail));
+            Hook(typeof(Popup), nameof(Popup.ShowFail), nameof(ConkHeadFailure));
+            Hook(typeof(Popup), nameof(Popup.ShowYesNo), nameof(ConkQuestion));
+            Hook(typeof(Combat), nameof(Combat.MeleeAttackWithWeapon), nameof(ConkAttack));
+            Hook(typeof(GameObject), nameof(GameObject.UseEnergy), nameof(ConkEnergy), new[] { typeof(int), typeof(string), typeof(string), typeof(int?), typeof(bool) });
+            Hook(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.CooldownMyActivatedAbility), nameof(ConkCooldown));
+
+            Check(!Run(player, target, equip: false) && conk.Failure == Mark("你的主手必须装备钝器才能敲头。",
+                "You must have a cudgel equipped in your primary hand to conk.") && conk.Direction == null, "Missing main-hand weapon: " + conk.Failure);
+            NoAttack();
+            Check(!Run(player, target, cancelPick: true) && conk.Direction == Mark("敲头", "Conk") && conk.Failure == null,
+                "Cancelling Conk's direction changed the selection or failure behavior: " + conk.Direction);
+            NoAttack();
+            Check(!Run(player, null) && conk.Failure == Mark("那个方向没有可以敲头的目标。", "There's nothing there you can conk."),
+                "Empty direction: " + conk.Failure);
+            NoAttack();
+            target.Body = null;
+            Check(!Run(player, target) && (chinese ? conk.Popup == "{{r|裂角}}没有可以敲击的头部。" + StatusMark
+                : conk.Popup.EndsWith(" have anything like a head to conk.", StringComparison.Ordinal)), "Headless target: " + conk.Popup);
+            NoAttack();
+            player.Body = Heads("Head");
+            Check(!Run(player, player, answer: DialogResult.No) && conk.Popup == Mark("确定要敲自己的头部吗？",
+                "Are you sure you want to conk yourself on the head?"), "Single-head self confirmation: " + conk.Popup);
+            NoAttack();
+            player.Body = Heads("Head", "Cap", "Head");
+            Check(Run(player, player) && conk.Popup == Mark("确定要敲自己的一处头部（头部或菌盖）吗？",
+                "Are you sure you want to conk yourself on one of your heads or caps?"), "Multiple-head self confirmation: " + conk.Popup);
+            Attack(1);
+            Check(chinese ? narrativeOutput[0].Text == "你试图敲击自己的一处头部（头部或菌盖）。" + StatusMark
+                : narrativeOutput[0].Text.Contains("on one of your heads or caps."), "Multiple-head self log: " + narrativeOutput[0].Text);
+            witness.Body = Heads("Head");
+            target.Body = Heads("Head");
+            visibleNarrationFixture = witness;
+            Check(Run(witness, target) && conk.Popup == null, "Conk asked for a non-self confirmation.");
+            Attack(1);
+            Check(narrativeOutput[0].Source == witness && (chinese
+                ? narrativeOutput[0].Text.Contains("试图敲击{{r|裂角}}的头部。" + StatusMark)
+                : narrativeOutput[0].Text.EndsWith("on the head.", StringComparison.Ordinal)), "Visible NPC log: " + narrativeOutput[0].Text);
+            player.Body = Heads("Head");
+            Check(Run(witness, player) && conk.Popup == null, "Conk asked for confirmation when another actor targeted the player.");
+            Attack(1);
+            Check(chinese ? narrativeOutput[0].Text.EndsWith("试图敲击你的头部。" + StatusMark, StringComparison.Ordinal)
+                : narrativeOutput[0].Text.Contains("you on the head."), "NPC targeting the player leaked the wrong pronoun: " + narrativeOutput[0].Text);
+            Check(Run(witness, witness) && conk.Popup == null, "Conk asked for NPC self confirmation.");
+            Attack(1);
+            Check(chinese ? narrativeOutput[0].Text.EndsWith("试图敲击自己的头部。" + StatusMark, StringComparison.Ordinal)
+                : narrativeOutput[0].Text.Contains("itself on the head."), "NPC self log lost the reflexive target: " + narrativeOutput[0].Text);
+            visibleNarrationFixture = null;
+            Check(Run(witness, target) && conk.Popup == null, "An unseen Conk actor changed eligibility.");
+            Attack(0);
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            (player.Body, witness.Body, target.Body, visibleNarrationFixture, PronounSet.DefaultPlayer) = saved;
+            model.SetValue(null, oldModels);
+            narrativeOutput.Clear();
+            conk = null;
+        }
+        Console.WriteLine("Conk: original direction, two failures, headless target, single and multiple heads, confirmation, visibility and combat order.");
+    }
 
     [HarmonyPatch(typeof(GameObject), nameof(GameObject.IsVisible), new Type[0])]
     private static class NarrativeVisibilityProbe
@@ -99,7 +260,7 @@ internal static partial class QuestPreviewProbe
     {
         private static void Prefix(string Context, Exception x)
         {
-            if (narrativeOutput != null && Context == "XDidYToZ")
+            if (narrativeOutput != null && Context is "XDidYToZ" or "Conk")
                 throw new InvalidOperationException("The original narration logged an exception.", x);
         }
     }
@@ -287,12 +448,13 @@ internal static partial class QuestPreviewProbe
             target.Body = body;
             var multi = Render(Args(player, "attempt", "to conk", "on one of its heads or caps", "LOC-005320"));
             if (chinese)
-                Check(multi.Text == "你试图敲击{{r|裂角}}的一处头部（头部或菌盖）。", "Wrong multi-head reference: " + multi.Text);
+                Check(multi.Text == "你试图敲击{{r|裂角}}的一处头部（头部或菌盖）。" + StatusMark, "Wrong multi-head reference: " + multi.Text);
             var lateral = Render(Args(player, "attempt", "to conk", "on the left head", "LOC-005320"));
             if (chinese)
-                Check(lateral.Text == "你试图敲击{{r|裂角}}的左侧头部。", "Wrong named head side: " + lateral.Text);
+                Check(lateral.Text == "你试图敲击{{r|裂角}}的左侧头部。" + StatusMark, "Wrong named head side: " + lateral.Text);
             var renamed = Render(Args(player, "attempt", "to conk", "on the Crown of Ash", "LOC-005320"));
             Check(renamed.Text == "You attempt to conk a {{r|裂角}} on the Crown of Ash.", "An unknown form lost its original anatomy name.");
+            VerifyConk(chinese, player, witness, target, Object());
 
             var other = Object();
             narrativeNames[other] = "an {{Y|玻璃}}";

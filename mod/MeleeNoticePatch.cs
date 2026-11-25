@@ -8,10 +8,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Runtime.CompilerServices;
     using HarmonyLib;
     using XRL.Language;
+    using XRL.UI;
     using XRL.World;
     using XRL.World.Capabilities;
     using XRL.World.Parts;
     using XRL.World.Text;
+    using Cudgel_Conk = XRL.World.Parts.Skill.Cudgel_Conk;
 
     internal static class MeleeNoticeText
     {
@@ -296,6 +298,79 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     new CodeInstruction(i == 1 ? OpCodes.Ldc_I4_1 : OpCodes.Ldc_I4_0),
                     CodeInstruction.Call(typeof(MeleeNoticeText), nameof(MeleeNoticeText.BlockedReach)),
                 });
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(Cudgel_Conk), nameof(Cudgel_Conk.PerformConk))]
+    internal static class ConkNoticePatch
+    {
+        private const string Scope = "QudL10n.RightPanelLog.CudgelConk";
+        private const string MissingWeapon = "You must have a cudgel equipped in your primary hand to conk.";
+        private const string MissingTarget = "There's nothing there you can conk.";
+        private const string NoHead = " have anything like a head to conk.";
+
+        private static bool Read(string key, out string display)
+        {
+            display = null;
+            return QuestText.IsChinese && Strings.TryGetString(Scope, key, out display) && !string.IsNullOrEmpty(display);
+        }
+
+        private static string Failure(string original) => Read(original, out string display) ? display : original;
+        private static string DirectionTitle(string original) => Read("DirectionTitle", out string display) ? display : original;
+
+        private static string Headless(string original)
+        {
+            if (!Read("Headless", out string frame) || !original.EndsWith(NoHead, StringComparison.Ordinal))
+                return original;
+            string subject = original[..^NoHead.Length];
+            string verb = subject.EndsWith(" doesn't", StringComparison.Ordinal) ? " doesn't" : " don't";
+            if (!subject.EndsWith(verb, StringComparison.Ordinal))
+                return original;
+            string name = NarrativeDisplayPatch.Reference(NativeParameterReplacers.StripRoundMarks(subject[..^verb.Length].TrimEnd(',')));
+            return frame.StartReplace().SetArgument("target", name == "You" ? "你" : name, Silent: true).ToString();
+        }
+
+        private static string Confirm(string original, GameObject target, string location)
+        {
+            if (!Read("Self", out string frame) || NarrativeDisplayPatch.ConkHead(target, location, out _) is not string head)
+                return original;
+            return frame.StartReplace().SetArgument("head", head, Silent: true).ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var location = AccessTools.Method(typeof(Cudgel_Conk), nameof(Cudgel_Conk.GetConkLocation));
+            var pick = AccessTools.Method(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.PickDirection), new[] { typeof(string), typeof(GameObject) });
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+            var concatArray = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            var yesNo = AccessTools.Method(typeof(Popup), nameof(Popup.ShowYesNo),
+                new[] { typeof(string), typeof(string), typeof(bool), typeof(DialogResult), typeof(Action<DialogResult>) });
+            int[] failures = Enumerable.Range(0, code.Count - 1).Where(i => code[i].LoadsConstant(MissingWeapon) || code[i].LoadsConstant(MissingTarget)).ToArray();
+            int direction = Enumerable.Range(0, code.Count - 2).Where(i => code[i].LoadsConstant("Conk")
+                && code[i + 1].opcode == OpCodes.Ldnull && code[i + 2].Calls(pick)).DefaultIfEmpty(-1).First();
+            int loc = code.FindIndex(op => op.Calls(location));
+            int headless = code.FindIndex(op => op.LoadsConstant(NoHead));
+            int prompt = code.FindIndex(op => op.LoadsConstant("Are you sure you want to conk "));
+            int yesNoSite = code.FindIndex(op => op.Calls(yesNo));
+            if (failures.Length != 2 || direction < 0 || loc < 1 || !code[loc - 1].IsLdloc() || !code[loc + 1].IsStloc()
+                || headless < 0 || !code[headless + 1].Calls(concat) || prompt <= headless || yesNoSite <= prompt)
+                return code;
+            int assemble = code.FindIndex(prompt, yesNoSite - prompt, op => op.Calls(concatArray));
+            if (assemble < 0 || new[] { headless + 2, assemble + 1, direction + 1 }.Concat(failures.Select(i => i + 1))
+                .Any(i => !PlaceNameGenerationPatch.Unlabelled(code[i])))
+                return code;
+            var sites = new List<(int Index, CodeInstruction[] Payload)> {
+                (assemble + 1, new[] { CodeInstruction.LoadLocal(code[loc - 1].LocalIndex()), CodeInstruction.LoadLocal(code[loc + 1].LocalIndex()),
+                    CodeInstruction.Call(typeof(ConkNoticePatch), nameof(Confirm)) }),
+                (headless + 2, new[] { CodeInstruction.Call(typeof(ConkNoticePatch), nameof(Headless)) }),
+                (direction + 1, new[] { CodeInstruction.Call(typeof(ConkNoticePatch), nameof(DirectionTitle)) }),
+            };
+            foreach (int i in failures)
+                sites.Add((i + 1, new[] { CodeInstruction.Call(typeof(ConkNoticePatch), nameof(Failure)) }));
+            foreach (var (index, payload) in sites.OrderByDescending(site => site.Index))
+                code.InsertRange(index, payload);
             return code;
         }
     }

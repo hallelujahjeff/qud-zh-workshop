@@ -97,7 +97,9 @@ def generate(release, audit, catalog, native_review=None):
     def add(loc, suffix, value, actor_only=False, dual=False):
         if not value or CLEAN.search(value):
             raise ValueError(f"Missing reviewed narrative resource: {loc}{suffix}")
-        ET.SubElement(overlay, "string", Context=SCOPE, ID=f"{SCOPE}:{loc}{suffix}", Value=normalize(value, actor_only, dual))
+        display = normalize(value, actor_only, dual)
+        ET.SubElement(overlay, "string", Context=SCOPE, ID=f"{SCOPE}:{loc}{suffix}",
+                      Value=display + "〔第2轮〕" if loc == "LOC-005320" else display)
 
     def register(loc, suffix, context, source, actor_only=False):
         add(loc, suffix, texts.get((context, source)), actor_only)

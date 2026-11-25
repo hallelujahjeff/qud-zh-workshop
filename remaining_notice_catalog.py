@@ -7,6 +7,7 @@ from quest_catalog import CLEAN
 from status_notice_catalog import MARK
 
 PREFIX = "QudL10n.RightPanelLog."
+CONK = PREFIX + "CudgelConk"
 RITUAL = {PREFIX + "LOC-001" + suffix for suffix in ("698", "699", "700", "701")}
 LEAD = PREFIX + "GossipLeadIn"
 BAETYL = PREFIX + "RandomAltarBaetyl"
@@ -241,6 +242,10 @@ def add(catalog, merged):
     fragments = {LEAD, BAETYL, BAETYL + ".AttributePoints", BAETYL + ".MutationPoints"}
     scoped = RITUAL | REPLICA | fragments
     entries = {key: CLEAN.sub("", value(inputs[key])) for key in inputs if key[0] in scoped}
+    for raw in ("You must have a cudgel equipped in your primary hand to conk.",
+                "There's nothing there you can conk.", "Headless", "Self"):
+        entries[CONK, raw] = CLEAN.sub("", value(inputs[CONK, raw]))
+    entries[CONK, "DirectionTitle"] = "敲头"
     for key in REPAIR:
         text = CLEAN.sub("", value(inputs[TINKERING, key]))
         entries[TINKERING, key] = text.replace("=item|reviewZhReference|reviewZhOwnedReference=", "=item=")

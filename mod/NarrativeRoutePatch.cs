@@ -263,7 +263,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             }
             else if (site == "LOC-005320")
             {
-                head = Head(target, extra, out bool single);
+                head = ConkHead(target, Tail(extra, "on "), out bool single);
                 if (head == null)
                     return;
                 if (single)
@@ -324,6 +324,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             // The stock builder already selected the name form and attached its color.
             string subject = actorEnd < 0 ? "你" : Reference(message.ToString(0, actorEnd));
             string name = actor == target ? "自己" : target.IsPlayer() ? "你" : Reference(message.ToString(targetStart, targetEnd - targetStart));
+            if (site == "LOC-005320")
+            {
+                subject = NativeParameterReplacers.StripRoundMarks(subject);
+                name = NativeParameterReplacers.StripRoundMarks(name);
+            }
             direction = Direction(direction, site == "LOC-005562");
             if (direction == null && template.Contains("=direction="))
                 return;
@@ -353,14 +358,20 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return translated == null ? null : name.Replace(bare, translated);
         }
 
-        private static string Head(GameObject target, string extra, out bool single)
+        internal static string ConkHead(GameObject target, string location, out bool single)
         {
-            single = extra != null && extra.StartsWith("on the ", StringComparison.Ordinal);
+            single = location != null && location.StartsWith("the ", StringComparison.Ordinal);
             if (single)
             {
-                return BodyPartName(extra.Substring("on the ".Length));
+                string name = NativeParameterReplacers.StripRoundMarks(location[4..]);
+                string plain = ConsoleLib.Console.Markup.Strip(name);
+                if (BodyPartName(name) is string reviewed)
+                    return reviewed;
+                if (!string.IsNullOrEmpty(plain) && NativeParameterReplacers.DescribePart(plain, concise: false, out string translated))
+                    return name.Replace(plain, translated);
+                return plain != null && plain.Any(ch => ch is >= '\u3400' and <= '\u9fff') ? name : null;
             }
-            if (extra == null || !extra.StartsWith("on one of ", StringComparison.Ordinal) || target.Body == null)
+            if (location == null || !location.StartsWith("one of ", StringComparison.Ordinal) || target.Body == null)
                 return null;
             var parts = target.Body.GetPart("Head");
             if (parts.Count < 2)
