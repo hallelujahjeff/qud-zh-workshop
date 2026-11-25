@@ -10,6 +10,7 @@ using ConsoleLib.Console;
 using HarmonyLib;
 using Newtonsoft.Json;
 using XRL;
+using XRL.Blueprints;
 using XRL.CharacterBuilds;
 using XRL.CharacterBuilds.Qud;
 using XRL.CharacterBuilds.Qud.UI;
@@ -41,6 +42,7 @@ internal static partial class QuestPreviewProbe
         VerifyEmbarkData(chinese, overlay, gameData, workshop, Record);
         VerifyCustomizationLabels(chinese, workshop, Record);
         VerifyLegacyPronouns(chinese, catalog);
+        VerifyCharacterSheet(chinese, catalog, workshop);
         VerifyBodyAndImplant(chinese);
         VerifyPronounPrompts(chinese);
         VerifyNamedBodySlots(chinese);
@@ -311,6 +313,147 @@ internal static partial class QuestPreviewProbe
         Summary(man, man.GetBasicSummary, man.GetBasicSummary);
         Summary(preferred, preferred.GetBasicSummary, preferred.GetBasicSummary);
         System.Console.WriteLine("Legacy pronoun and gender displays: both original selectors, 43 strings, stock and custom choices, optional grammar flags and summary builder behavior.");
+    }
+
+    private static string sheetQuestion;
+    private static DialogResult sheetAnswer;
+
+    private static bool CaptureSheetQuestion(string Message, ref DialogResult __result)
+    {
+        sheetQuestion = Message;
+        __result = sheetAnswer;
+        return false;
+    }
+
+    private static void VerifyCharacterSheet(bool chinese, string catalog, string workshop)
+    {
+        const string scope = "QudL10n.Character.Sheet";
+        var records = XElement.Load(catalog).Elements("string").Where(node => (string)node.Attribute("Context") == scope)
+            .ToDictionary(node => (string)node.Attribute("ID"), node => (string)node.Attribute("Value"));
+        Check(records.Count == 33 && records.Values.All(text => text.TrimEnd().EndsWith(StatusMark, StringComparison.Ordinal)), "Character sheet resources are incomplete.");
+        var used = new HashSet<string>();
+        void Expect(string raw, string key, params (string Name, string Value)[] args)
+        {
+            string expected = records[key];
+            foreach (var (name, value) in args)
+                expected = expected.Replace("=" + name + "=", value);
+            string display = HallelujahJeff.QudZhWorkshopProbe.CharacterSheetText.Display(raw);
+            Check(display == (chinese ? expected : raw), "Wrong character sheet display for " + key + ": " + display);
+            used.Add(key);
+        }
+        foreach (string key in records.Keys.Where(key => key.Contains("{{") && !records[key].Contains('=')))
+            Expect(key, key);
+        foreach (string element in new[] { "Acid", "Cold", "Electrical", "Heat" })
+        {
+            Expect(element + " Resist: {{G|17}}", element + "Positive", ("value", "17"));
+            Expect(element + " Resist: {{R|-6}}", element + "Negative", ("value", "-6"));
+            Expect(element + " Resist: 0", element + "Zero", ("value", "0"));
+        }
+        const string tabs = "< {{W|LB}} Skills | Inventory {{W|RB}} >";
+        Expect(tabs, "GamepadTabs", ("left", "LB"), ("right", "RB"));
+        Check(HallelujahJeff.QudZhWorkshopProbe.CharacterSheetText.Measure(tabs.AsSpan()) == ColorUtility.StripFormatting(
+            HallelujahJeff.QudZhWorkshopProbe.CharacterSheetText.Display(tabs).AsSpan()), "Translated tabs do not match the alignment text.");
+        Expect(" {{W|B}} to exit ", "Exit", ("key", "B"));
+        Expect(" [{{W|A}}] Raise", "Raise", ("key", "A"));
+        Expect(" [{{W|space}}] Raise selected statistic or mutation ", "RaiseOrMutate", ("term", "变异"));
+        Expect("Buy a new random mutation for 4 MP", "BuyGamepad", ("term", "变异"));
+        Expect("{{W|M}} - Buy a new random 星纹〔本轮〕 for 4 MP", "BuyKeyboard", ("term", "星纹"));
+        Expect("active {{W|e}}ffects [{{C|0}}]", "Effects", ("count", "0"));
+        Expect("active {{W|e}}ffects [{{C|12}}]", "Effects", ("count", "12"));
+        Expect("[ {{M|Mutations}} ]", "MutationHeader", ("color", "M"), ("term", "变异"));
+        Expect("[ {{C|星纹}} ]", "MutationHeader", ("color", "C"), ("term", "星纹"));
+        Expect("Psychic Glimmer ({{R|33}})", "Glimmer", ("score", "33"));
+        Expect("HP: {{C|7}} / {{C|24}}", "Health", ("hp", "{{C|7}} / {{C|24}}"));
+        WithWorkshopStatusStrings(chinese, workshop, () =>
+        {
+            var wounds = XElement.Load(catalog).Elements("string").Where(node => ((string)node.Attribute("Context"))?.StartsWith("Rules Strings WoundLevel ", StringComparison.Ordinal) == true).ToArray();
+            Check(wounds.Length == 11, "Some wound labels were not staged.");
+            foreach (var node in wounds)
+            {
+                string context = (string)node.Attribute("Context"), raw = (string)node.Attribute("ID"), localized = (string)node.Attribute("Value");
+                string wound = Strings._S(context, raw);
+                Check(wound == (chinese ? localized : raw), "The native wound label did not load: " + wound);
+                Expect("HP: " + wound, "Health", ("hp", localized));
+            }
+            Check(Strings._S("Rules Strings WoundLevel nonorganic", "{{R|Damaged}}") == (chinese ? "{{R|受损}}" : "{{R|Damaged}}"),
+                "The normal mechanical damage label must match the reviewed one.");
+        });
+        Expect("Level: {{C|5}}", "Level", ("level", "5"));
+        Expect("XP: {{C|1099}} {{K|({{c|25}} till next level)}}", "Experience", ("xp", "1099"), ("needed", "25"));
+        Expect("Skill points: {{G|3}}, Attribute points: {{K|0}}, Mutation points: {{G|7}}", "AllPoints", ("sp", "{{G|3}}"), ("ap", "{{K|0}}"), ("mp", "{{G|7}}"));
+        Expect("Skill points: {{K|0}}, Attribute points: {{G|5}}", "TrueKinPoints", ("sp", "{{K|0}}"), ("ap", "{{G|5}}"));
+        used.Add("Attribute");
+        foreach (string key in new[] { "Strength", "Agility", "Toughness", "Intelligence", "Willpower", "Ego" })
+        {
+            string name = chinese ? HallelujahJeff.QudZhWorkshopProbe.AbilityStatusText.Text("StatAttribute:" + key) : key;
+            Check(!string.IsNullOrEmpty(name), "Missing reviewed attribute label: " + key);
+            foreach (bool selected in new[] { false, true })
+            {
+                string raw = selected ? "> {{W|" + key + "}}" : "  " + key;
+                string expected = selected ? "> {{W|" + name + "}}" + StatusMark : "  " + name + StatusMark;
+                Check(HallelujahJeff.QudZhWorkshopProbe.CharacterSheetText.Attribute(raw) == (chinese ? expected : raw), "Wrong selected attribute label: " + key);
+            }
+        }
+        Check(used.SetEquals(records.Keys), "Some character sheet resource families did not render.");
+        var sheet = AccessTools.Method(typeof(StatusScreen), nameof(StatusScreen.Show));
+        var sheetPatch = typeof(HallelujahJeff.QudZhWorkshopProbe.CharacterSheetDisplayPatch);
+        var text = typeof(HallelujahJeff.QudZhWorkshopProbe.CharacterSheetText);
+        var current = PatchProcessor.GetCurrentInstructions(sheet);
+        var original = PatchProcessor.GetOriginalInstructions(sheet);
+        var write = AccessTools.Method(typeof(ScreenBuffer), nameof(ScreenBuffer.Write), new[] { typeof(string), typeof(bool), typeof(bool), typeof(bool), typeof(List<string>), typeof(int) });
+        var writeAt = AccessTools.Method(typeof(ScreenBuffer), nameof(ScreenBuffer.WriteAt), new[] { typeof(int), typeof(int), typeof(string), typeof(bool) });
+        Check(current.Count(op => op.Calls(AccessTools.Method(sheetPatch, "Line"))) == original.Count(op => op.Calls(write))
+            && current.Count(op => op.Calls(AccessTools.Method(sheetPatch, "At"))) == original.Count(op => op.Calls(writeAt))
+            && current.Count(op => op.Calls(AccessTools.Method(text, "Measure"))) == 1
+            && current.Count(op => op.Calls(AccessTools.Method(typeof(HallelujahJeff.QudZhWorkshopProbe.LegacyPronounText), "GenderChoice"))) == 1,
+            "Classic character sheet did not bind all writes, alignment or the gender label.");
+        var writeStat = AccessTools.Method(typeof(StatusScreen), "WriteStat");
+        Check(PatchProcessor.GetCurrentInstructions(writeStat).Count(op => op.Calls(AccessTools.Method(sheetPatch, "StatLine")))
+            == PatchProcessor.GetOriginalInstructions(writeStat).Count(op => op.Calls(write)), "Classic attribute display binding changed.");
+
+        var recipe = new Harmony("hallelujahjeff.qud.zh.attribute.purchase.fixture");
+        var popup = AccessTools.Method(typeof(Popup), nameof(Popup.ShowYesNo));
+        recipe.Patch(popup, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), nameof(CaptureSheetQuestion))) { priority = Priority.First });
+        try
+        {
+            var player = new GameObject();
+            GC.SuppressFinalize(player);
+            Statistic Stat(string name, int value) => player.Statistics[name] = new Statistic(new StatisticBlueprint { Name = name, Minimum = 0, Maximum = 500 }) { Owner = player, _Value = value };
+            var strength = Stat("Strength", 100);
+            var ap = Stat("AP", 2);
+            void CheckPopup(string zh, string en, string kind)
+                => Check(lastPopup == (chinese ? zh + StatusMark : en), "Wrong stock purchase " + kind + ": " + lastPopup);
+            StatusScreen.BuyStat(player, "Strength");
+            CheckPopup("你的力量是 {{C|100}}。\n\n属性无法提高到 100 以上。", "Your Strength is {{C|100}}.\n\nYou may not raise an attribute above 100.", "ceiling");
+            strength.BaseValue = 17;
+            strength.Penalty = 1;
+            ap._Value = 0;
+            StatusScreen.BuyStat(player, "Strength");
+            CheckPopup("你的基础力量是 {{C|17}}，修正后为 {{R|16}}。\n\n你没有可用于提高这项属性的属性点。", "Your base Strength is {{C|17}}, modified to {{R|16}}.\n\nYou have no attribute points to raise this attribute.", "empty points");
+            strength.Penalty = 0;
+            ap._Value = 2;
+            sheetAnswer = DialogResult.No;
+            StatusScreen.BuyStat(player, "Strength");
+            Check(sheetQuestion == (chinese ? "你的力量为 {{C|17}}。\n\n花费 {{C|1}} 个属性点可将力量提高 1 点。\n要提高这项属性吗？" + StatusMark
+                : "Your Strength is {{C|17}}.\n\nIt will cost {{C|1}} attribute point to increase Strength by 1.\nDo you wish to increase this attribute?")
+                && strength.BaseValue == 17 && ap.Value == 2, "The attribute prompt changed cancellation or its value: " + sheetQuestion);
+            sheetAnswer = DialogResult.Yes;
+            StatusScreen.BuyStat(player, "Strength");
+            CheckPopup("你的力量提高到了 {{C|18}}！", "You have increased your Strength to {{C|18}}!", "success");
+            Check(strength.BaseValue == 18 && ap.Value == 1, "Buying one attribute no longer consumes exactly one point.");
+            foreach (var (color, sentence) in new[] { ("R", "修正后为 {{R|13}}"), ("G", "修正后为 {{G|13}}") })
+            {
+                string raw = "Your base Strength is {{C|14}}, modified to {{" + color + "|13}}.\n\nYou may not raise an attribute above 100.";
+                string display = HallelujahJeff.QudZhWorkshopProbe.CharacterSheetText.PurchaseMessage(raw);
+                Check(chinese ? display.Contains(sentence) && display.EndsWith(StatusMark) : display == raw, "Wrong comparison color in attribute popup: " + display);
+            }
+        }
+        finally
+        {
+            recipe.UnpatchAll(recipe.Id);
+            sheetQuestion = null;
+        }
+        System.Console.WriteLine("Classic character sheet: 33 display families, exact header and gender binds, resistance colors and four original attribute purchase branches.");
     }
 
     private static void VerifyBodyAndImplant(bool chinese)

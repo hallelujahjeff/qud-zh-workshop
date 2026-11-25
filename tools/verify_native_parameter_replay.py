@@ -18,7 +18,7 @@ from native_template_catalog import (COLLISION_NOTICES, REALITY_FAILURE, SHORT_C
 from upstream_lookup_catalog import TEMPERATURE_REACHED
 from ability_status_catalog import SCOPE as STATUS_SCOPE
 from ability_lifecycle_catalog import SCOPE as ABILITY_SCOPE, TUTORIAL_APPENDIX
-from chargen_catalog import LEGACY_PRONOUN_SCOPES
+from chargen_catalog import CHARACTER_SHEET_SCOPES, LEGACY_PRONOUN_SCOPES
 from chronicle_spice_catalog import SCOPE as ANNAL_SCOPE, STORY_SITES
 from upstream_lookup_catalog import (
     DIMENSION_IDENTITIES, DIMENSION_SCOPE, GLASS_SCOPE, GOSSIP_FRAME, HISTORIC_EXAMPLES, HISTORY_LEAF_OUTPUTS,
@@ -303,6 +303,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(context for context, _ in fields if context.startswith("QudL10n.Results.Achievement."))
     runtime_only.update(TERMINAL_POWER_SCOPES | {TERMINAL_SCOPE, CYBERNETICS_SCOPE})
     runtime_only.update(LEGACY_PRONOUN_SCOPES)
+    runtime_only.update(CHARACTER_SHEET_SCOPES)
     runtime_only.add(INCANTATION_MODIFIER)
     runtime_only.update({COLLISION, COMPANION, EXPLOSION_DEATH, QUILL_DAMAGE, QUILL_FRAGMENT_CONTEXT, RECIPE_INGREDIENT_SCOPE, "QudL10n.LOC-004366"})
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields

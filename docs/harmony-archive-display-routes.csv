@@ -164,3 +164,6 @@
 060037C0,XRL.PronounAndGenderSets.ShowPickGenderAndPronounSet,0.135.0,Harmony 直接挂钩,双语核对两类名称出口和原版提示，包括随机、自定义及放弃更改
 060064B3,XRL.World.Gender.GetBasicSummary,0.135.0,Harmony 直接挂钩,原版摘要构建器的普通与可选字段双语通过，保留字段值及原顺序
 06006534,XRL.World.PronounSet.GetBasicSummary,0.135.0,Harmony 直接挂钩,原版摘要构建器双语通过，核对自定义值、换行以及三个可选语法标记
+0600D575,XRL.UI.StatusScreen.WriteStat,0.136.0,Harmony 直接挂钩,原版两处属性名称显示使用已审属性词表，六项属性的两种选择状态双语通过
+0600D576,XRL.UI.StatusScreen.BuyStat,0.136.0,Harmony 直接挂钩,原版属性提升的上限、点数不足、取消及成功提示实跑通过，保持原判断和扣点
+0600D577,XRL.UI.StatusScreen.Show,0.136.0,Harmony 直接挂钩,保留文字坐标、原版分支与输入逻辑。双语核对标题、手柄键名、面板数值与颜色

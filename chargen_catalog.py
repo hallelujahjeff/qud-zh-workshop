@@ -30,6 +30,14 @@ LEGACY_PRONOUN_SCOPES = {
     "QudL10n.Character.LegacyPronounPrefix": 2,
     "QudL10n.Character.PronounSummary": 14,
 }
+CHARACTER_SHEET_SCOPES = {
+    "QudL10n.Character.Sheet": 33,
+    "QudL10n.RightPanelLog.LOC-006338": 3,
+    "QudL10n.RightPanelLog.LOC-006340": 1,
+    "QudL10n.RightPanelLog.LOC-006341": 3,
+    "QudL10n.LOC-006339": 7,
+}
+WOUND_SCOPES = {"Rules Strings WoundLevel creature": 5, "Rules Strings WoundLevel nonorganic": 5, "Rules Strings WoundLevel no hp stat": 1}
 
 
 def generate(release, native_review, stock_data, catalog):
@@ -107,4 +115,24 @@ def add_legacy_pronouns(catalog, merged):
             if not label or text.count("{{") != text.count("}}"):
                 raise ValueError(f"Invalid pronoun display text: {scope}/{raw}")
             ET.SubElement(root, "string", Context=scope, ID=raw, Value=label + "〔第2轮〕" + text[len(label):], QudL10nScoped="true")
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+
+
+def add_character_sheet(catalog, merged):
+    root = ET.fromstring(catalog)
+    sources = source_index(merged)
+    for scope, count in (CHARACTER_SHEET_SCOPES | WOUND_SCOPES).items():
+        fields = [(raw, CLEAN.sub("", value(node))) for (context, raw), node in sources.items() if context == scope]
+        if len(fields) != count or any(node.get("Context") == scope for node in root.iter("string")):
+            raise ValueError(f"Unexpected reviewed character sheet strings: {scope}")
+        for raw, text in sorted(fields):
+            if scope == "QudL10n.LOC-006339":
+                if not raw.startswith(("Your ", "It will cost ")):
+                    continue  # The complete round-two notices supply the other three messages.
+                text = text.replace("=statName.exactStatKeyDisplay|reviewZhWithoutMark=", "=statName=")
+            label = text.rstrip()
+            if not label or text.count("{{") != text.count("}}"):
+                raise ValueError(f"Invalid character sheet text: {scope}/{raw}")
+            display = text if scope in WOUND_SCOPES else label + "〔第2轮〕" + text[len(label):]
+            ET.SubElement(root, "string", Context=scope, ID=raw, Value=display, QudL10nScoped="true")
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
