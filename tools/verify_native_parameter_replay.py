@@ -36,7 +36,8 @@ from village_coda_catalog import ENDING, DISCOVERY
 from end_game_catalog import CONFIRM, CULT, SAVE_RESULT
 from creature_notice_catalog import RUNTIME_FIELDS, TEMPERATURES
 from remaining_notice_catalog import (BAETYL_FRAMES, CONSUMED, DISASSEMBLY, DISASSEMBLY_ENTRY, RECHARGE, RITUAL,
-                                      TINKERING, TRADE_CATEGORY_UI, VENDOR_ACTIONS, VENDOR_RECHARGE, VENDOR_TITLE)
+                                      TINKERING, TRADE_CATEGORY_UI, TRADE_DROP_REFUSAL, TRADE_SETTLEMENT, VENDOR_ACTIONS, VENDOR_RECHARGE,
+                                      VENDOR_REPAIR_IDENTIFY, VENDOR_TITLE)
 from damage_death_catalog import RUNTIME as DAMAGE_DEATH
 from special_death_catalog import ROCKS, SCOPE as SPECIAL_DEATH
 from native_template_catalog import DESCRIPTION_SCOPE
@@ -233,6 +234,9 @@ def verify(game, merged, review, audit, out):
     runtime_only.update(RECHARGE | {DISASSEMBLY_ENTRY} | {context for context, _ in fields
                                     if context == DISASSEMBLY or context.startswith(DISASSEMBLY + " ")})
     runtime_only.update({VENDOR_ACTIONS, VENDOR_TITLE[0]} | {context for context, _ in VENDOR_RECHARGE})
+    runtime_only.update(context for context, _ in VENDOR_REPAIR_IDENTIFY)
+    runtime_only.update(context for context, _ in TRADE_SETTLEMENT)
+    runtime_only.add(TRADE_DROP_REFUSAL[0])
     runtime_only.update(context for context, _ in TRADE_CATEGORY_UI)
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
                 and case["context"] not in runtime_only]

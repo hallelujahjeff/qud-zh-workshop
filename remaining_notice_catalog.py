@@ -81,6 +81,55 @@ VENDOR_RECHARGE = {
     ("XRLUITradeUI Fully Charged", "=object.T= =object.verb:are= fully charged!"):
         "=object.name|reviewZhWithoutMark=已经充满电！",
 }
+VENDOR_REPAIR_IDENTIFY = {
+    ("XRLUITradeUI Cant Repair", "=trader.T= =trader.verb:do= not have the skill to repair items."):
+        "=trader.name|reviewZhWithoutMark=不会修理物品。",
+    ("XRLUITradeUI RepairTooComplex", "=multiple.if:These items are:This item is= too complex for =trader.t= to repair."):
+        "=multiple.if:这些物品:这件物品=太复杂，=trader.name|reviewZhWithoutMark=修不了。",
+    ("XRLUITradeUI TooPoorToRepair", "You need {{C|=cost=}} =cost.pluralize:dram= of fresh water to repair =multiple.if:those:that=."):
+        "修理=multiple.if:这些物品:这件物品=需要 {{C|=cost=}} 特拉姆淡水，你的淡水不够。",
+    ("XRLUITradeUI RepairCost", "You may repair =multiple.if:those:this= for {{C|=cost=}} =cost.pluralize:dram= of fresh water."):
+        "要花 {{C|=cost=}} 特拉姆淡水修理=multiple.if:这些物品:这件物品=吗？",
+    ("XRLUITradeUI TraderIdentify Fail Dystechnia", "You can't understand =trader.the.name's|strip= explanation."):
+        "你听不懂=trader.name|strip|reviewZhWithoutMark=的解释。",
+    ("XRLUITradeUI TraderIdentify Fail Too Complex", "This item is too complex for =trader.the.name|strip= to identify."):
+        "这件物品太复杂，=trader.name|strip|reviewZhWithoutMark=鉴定不了。",
+    ("XRLUITradeUI TraderIdentify Fail Too Poor", "You do not have the required {{C|=cost=}} =cost.pluralize:dram= to identify this item."):
+        "鉴定这件物品需要 {{C|=cost=}} 特拉姆淡水，你的淡水不够。",
+    ("XRLUITradeUI TraderIdentify Confirm Cost", "You may identify this for =cost= =cost.pluralize:dram= of fresh water."):
+        "要花 =cost= 特拉姆淡水鉴定这件物品吗？",
+    ("XRLUITradeUI TraderIdentify Success", "=trader.Does:identify= =object.the.name:long:notAsPossessed= as =object.a.name:asIfKnown=."):
+        "=trader.name|reviewZhWithoutMark=鉴定出=object.name:long|reviewZhWithoutMark=是=object.name:asIfKnown|reviewZhWithoutMark=。",
+    ("XRLUITradeUI Trader Cant Identify", "=trader.Does:don't|strip= have the skill to identify artifacts."):
+        "=trader.name|strip|reviewZhWithoutMark=不会鉴定古物。",
+}
+TRADE_SETTLEMENT = {
+    ("XRLUITradeUI Pony Up", "You pony up =difference= =difference.pluralize:dram= of fresh water to even up the trade"):
+        "你补付了 =difference= 特拉姆淡水。",
+    ("XRLUITradeUI Have To Pony Up", "You'll have to pony up =difference= =difference.pluralize:dram= of fresh water to even up the trade. Agreed?"):
+        "你还得补付 =difference= 特拉姆淡水。要继续交易吗？",
+    ("XRLUITradeUI Pony Up Owe", "You pony up =available= =available.pluralize:dram= of fresh water, and now owe =trader.the.name|strip= =owe= =owe.pluralize:dram=."):
+        "你补付了 =available= 特拉姆淡水，还欠=trader.name|strip|reviewZhWithoutMark= =owe= 特拉姆。",
+    ("XRLUITradeUI Owe", "You now owe =trader.t= =owe= =owe.pluralize:dram= of fresh water."):
+        "你现在欠=trader.name|strip|reviewZhWithoutMark= =owe= 特拉姆淡水。",
+    ("XRLUITradeUI Trader Pony Up", "=trader.The.name= =trader.verb:pony= up =give= =give.pluralize:dram= of fresh water to even up the trade."):
+        "=trader.name|strip|reviewZhWithoutMark=补付了 =give= 特拉姆淡水。",
+    ("XRLUITradeUI Trader Pony Up Agreed", "=trader.T= will have to pony up =give= =give.pluralize:dram= of fresh water to even up the trade. Agreed?"):
+        "=trader.name|strip|reviewZhWithoutMark=需要补付 =give= 特拉姆淡水。要继续交易吗？",
+    ("XRLUITradeUI Trader Force", "=trader.T= =trader.verb:don't= have =give= =give.pluralize:dram= of fresh water to even up the trade!"):
+        "=trader.name|strip|reviewZhWithoutMark=拿不出 =give= 特拉姆淡水补足差额！",
+    ("XRLUITradeUI PoorTrader", "=trader.T= =trader.verb:don't= have =give= =give.pluralize:dram= of fresh water to even up the trade! Do you want to complete the trade anyway?"):
+        "=trader.name|strip|reviewZhWithoutMark=拿不出 =give= 特拉姆淡水补足差额。仍要完成交易吗？",
+    ("XRLUITradeUI TooMuchWater Force", "You don't have enough water containers to carry that many drams! You can store =storable= =storable.pluralize:dram=."):
+        "你的容器装不下那么多淡水，只能再装 =storable= 特拉姆。",
+    ("XRLUITradeUI TooMuchWater NoForce", "You don't have enough water containers to carry that many drams! Do you want to complete the trade for the =storable= =storable.pluralize:dram= you can store?"):
+        "你的容器装不下那么多淡水。要按能装下的 =storable= 特拉姆完成交易吗？",
+}
+TRADE_DROP_REFUSAL = (
+    "XRLUITradeUI TryRemove",
+    "Trade could not be completed, =subject.the.name|strip= couldn't drop object: =object.name=",
+)
+TRADE_DROP_REFUSAL_TEXT = "交易未能完成。=subject.name|strip|reviewZhWithoutMark=无法放下=object.name|reviewZhWithoutMark=。"
 TRADE_CATEGORY_UI = {
     ("TradeUI ConsoleUI CategoryName", "[{{y|=category=}}]"): "[{{y|=category|reviewZhTradeCategory=}}]",
     ("TradeLine Category and Collapse", "=collapsed.collapsed= =category="):
@@ -119,6 +168,12 @@ def add(catalog, merged):
     entries[VENDOR_ACTIONS, "Recharge"] = "充能"
     entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items() if key[0] == TRADE_MOD_FILTER})
     entries.update(VENDOR_RECHARGE)
+    entries.update(VENDOR_REPAIR_IDENTIFY)
+    entries.update(TRADE_SETTLEMENT)
+    if TRADE_DROP_REFUSAL in existing:
+        existing[TRADE_DROP_REFUSAL].set("Value", TRADE_DROP_REFUSAL_TEXT + MARK)
+    else:
+        entries[TRADE_DROP_REFUSAL] = TRADE_DROP_REFUSAL_TEXT
     entries.update(TRADE_CATEGORY_UI)
     fragments.update(DISASSEMBLY_FRAGMENTS)
     swallowed = value(inputs[PREFIX + "SpecialDeath", "Consumed"]).replace("=source=", "=object.name|reviewZhWithoutMark=")
