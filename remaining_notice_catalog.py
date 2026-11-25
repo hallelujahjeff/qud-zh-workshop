@@ -23,6 +23,12 @@ FOOD_SCOPE = {
     "QudL10n.ItemEquipment.Interaction.Food", "QudL10n.LOC-014689",
 }
 CATEGORY_FRAME = "Replacer =GameObject.this.category="
+RECOVERY_HEAL = "GameObject Heal Message"
+RECOVERY_LOSS = PREFIX + "LOC-000856"
+RECOVERY_BLEED = PREFIX + "Bleeding"
+RECOVERY_SCOPE = {RECOVERY_HEAL, RECOVERY_LOSS, RECOVERY_BLEED, "Firefighting On Self", "Firefighting On Other"}
+RECOVERY_BLEED_ACTIONS = {"LOC-001774": "Start.Another", "LOC-001779": "Start.Single", "LOC-001785": "Stop.Single"}
+RECOVERY_NARRATIVE = "HallelujahJeff.QudZh.Narrative"
 END_LOOKUPS = {
     CATEGORY_FRAME, "MainMenu Language", "MainMenu Version Label", "MainMenu Language Select Popup",
     "MainMenu Language Select Popup Intro", "FindASiteDynamicQuestTemplate locate step text",
@@ -363,6 +369,21 @@ def add(catalog, merged, stock_data):
     entries["GameObject adjunct noun default", "set"] = "套"
     fragments.add("GameObject adjunct noun default")
     entries["Mine State Adjective", "Timer"] = "{{y|[{{R|=seconds= 秒}}]}}"
+    heal = "=subject.Does:heal= for =amount= hit =amount.pluralize:point=."
+    text = CLEAN.sub("", value(inputs[RECOVERY_HEAL, heal]))
+    entries[RECOVERY_HEAL, heal] = text
+    entries[RECOVERY_HEAL, "FromStockName"] = text.replace("=subject.exactLegacyMessageSubject:reviewZh=", "=actorName=")
+    entries[RECOVERY_LOSS, "Statement"] = CLEAN.sub("", value(inputs[RECOVERY_LOSS, "Statement"]))
+    for loc, key in RECOVERY_BLEED_ACTIONS.items():
+        scope = RECOVERY_NARRATIVE
+        source = CLEAN.sub("", value(inputs[RECOVERY_BLEED, key]))
+        entries[scope, scope + ":" + loc] = source.replace("=actorName=", "=actor=").replace("=loss=", "=detail=")
+    entries[RECOVERY_BLEED, "Stop.Another"] = CLEAN.sub("", value(inputs[RECOVERY_BLEED, "Stop.Another"])).replace(
+        "=actorName=", "=actor.exactLegacyMessageSubject:reviewZh=")
+    for context, key in (("Firefighting On Self", "PatSelf"), ("Firefighting On Other", "PatOther")):
+        frame, = [raw for ctx, raw in inputs if ctx == context]
+        source = CLEAN.sub("", value(inputs[PREFIX + "Firefighting", key]))
+        entries[context, frame] = source.replace("=handsName|", "=hands.name|")
     blueprints = stock_blueprints(stock_data)
     for key, text in (deployment_sources(inputs, blueprints) | reviewed_food_flavors(blueprints, merged)).items():
         entries[key] = text

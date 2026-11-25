@@ -33,7 +33,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             && Destinations.Contains(method.MetadataToken)
             && (method.Name is "DidX" or "DidXToY" or "XDidY" or "XDidYToZ" or "DidXToYWithZ" or "WDidXToYWithZ");
 
-        private static string Encode(string loc) => QuestText.IsChinese ? Marker + loc : null;
+        internal static string Encode(string loc) => QuestText.IsChinese ? Marker + loc : null;
         private static string EncodeCount(string loc, int amount) => QuestText.IsChinese
             ? Marker + loc + "\n" + amount.ToString(CultureInfo.InvariantCulture) : null;
         private static string EncodeName(string loc, string name) => QuestText.IsChinese && !string.IsNullOrEmpty(name)
@@ -642,7 +642,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     {
         private const string Scope = NarrativeRoutePatch.Scope;
         private static readonly HashSet<string> LossSites = new HashSet<string>
-            { "LOC-002012", "LOC-002017", "LOC-002022", "LOC-002027", "LOC-002052", "LOC-002057" };
+            { "LOC-001774", "LOC-001779", "LOC-001785", "LOC-002012", "LOC-002017", "LOC-002022", "LOC-002027", "LOC-002052", "LOC-002057" };
 
         private static string Text(string key) => Strings.TryGetString(Scope, Scope + ":" + key, out string value) ? value : null;
 
@@ -657,7 +657,17 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             else if (extra.EndsWith(amount, StringComparison.Ordinal))
                 extra = extra.Substring(0, extra.Length - amount.Length);
             var kind = extra.Substring(extra.LastIndexOf(' ') + 1);
-            return Text("Loss:" + kind);
+            return LossName(kind);
+        }
+
+        internal static string LossName(string kind)
+        {
+            string name = NativeParameterReplacers.StripRoundMarks(kind).Trim();
+            string reviewed = Text("Loss:" + name);
+            if (reviewed != null)
+                return reviewed;
+            return name.Any(ch => ch is >= '\u3400' and <= '\u9fff') && !name.Any(ch => ch is >= 'a' and <= 'z' or >= 'A' and <= 'Z')
+                ? name : null;
         }
 
         private static string Restraint(string extra)
@@ -818,6 +828,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (actorEnd >= 0 && (actorEnd < frame.Length || actorEnd > message.Length))
                 return;
             string actor = actorEnd < 0 ? "你" : NarrativeDisplayPatch.Reference(message.ToString(frame.Length, actorEnd - frame.Length));
+            if (site is "LOC-001774" or "LOC-001779" or "LOC-001785")
+                actor = NativeParameterReplacers.StripRoundMarks(NarrativeDisplayPatch.OwnedReference(actor));
             if (site == "LOC-000814")
                 actor = actor.Replace("'s ", "的");
             string localized = template.StartReplace().SetArgument("actor", actor, Silent: true)

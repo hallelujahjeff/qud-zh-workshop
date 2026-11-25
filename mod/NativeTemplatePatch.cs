@@ -111,9 +111,20 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return Name(context, item);
             string name = item.GetDisplayName(WithoutTitles: true, Short: true, IndicateHidden: true, SecondPerson: true);
             var holder = item.Holder;
-            return holder == null ? name : (holder.IsPlayer() && Grammar.AllowSecondPerson
+            return holder == null || holder == item ? name : (holder.IsPlayer() && Grammar.AllowSecondPerson
                 ? Name(context, holder)
                 : holder.GetDisplayName(WithoutTitles: true, Short: true, IndicateHidden: true)) + "的" + name;
+        }
+
+        [VariableReplacer(new[] { "exactLegacyMessageSubject" })]
+        public static string LegacyMessageSubject(VariableContext context, GameObject item)
+        {
+            if (context.HasParameter("reviewZh"))
+                return NativeParameterReplacers.StripRoundMarks(MessageSubject(context, item));
+            var holder = item.Holder;
+            string possessive = holder == null || holder == item ? null : holder.IsPlayer() ? "your"
+                : Grammar.MakePossessive(holder.One(IndicateHidden: false, SecondPerson: false));
+            return item.One(DefaultDefiniteArticle: possessive);
         }
 
         private static string DescriptionPronoun(VariableContext context, GameObject item)

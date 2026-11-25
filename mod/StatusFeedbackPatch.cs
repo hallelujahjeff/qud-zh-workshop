@@ -234,6 +234,113 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch]
+    internal static class RecoveryNoticePatch
+    {
+        private const string HealScope = "GameObject Heal Message";
+        private const string LossScope = "QudL10n.RightPanelLog.LOC-000856";
+        private const string BleedScope = "QudL10n.RightPanelLog.Bleeding";
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Heal), new[] { typeof(int), typeof(bool), typeof(bool), typeof(bool) }),
+            AccessTools.DeclaredMethod(typeof(Bleeding), nameof(Bleeding.StartMessage)),
+            AccessTools.DeclaredMethod(typeof(Bleeding), nameof(Bleeding.StopMessage)),
+        };
+
+        private static string Health(string original, string phrase, int amount)
+        {
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(phrase))
+                return original;
+            int split = phrase.LastIndexOf(' ');
+            if (split <= 0 || phrase[(split + 1)..] is not ("heal" or "heals" or "lose" or "loses"))
+                return original;
+            bool gain = amount > 0;
+            if (!Strings.TryGetString(gain ? HealScope : LossScope, gain ? "FromStockName" : "Statement", out string frame))
+                return original;
+            string actor = NativeParameterReplacers.StripRoundMarks(NarrativeDisplayPatch.OwnedReference(phrase[..split].TrimEnd(',')));
+            if (actor is "You" or "you")
+                actor = "你";
+            return frame.StartReplace().SetArgument(gain ? "actorName" : "subject", actor, Silent: true)
+                .SetArgument(gain ? "amount" : "points", Math.Abs((long)amount), Silent: true).ToString();
+        }
+
+        private static string OtherWound(string original, GameObject actor)
+        {
+            const string stops = " stops ";
+            if (!QuestText.IsChinese || !Strings.TryGetString(BleedScope, "Stop.Another", out string frame))
+                return original;
+            int boundary = original.LastIndexOf(stops, StringComparison.Ordinal);
+            if (boundary < 0 || !original.EndsWith(".", StringComparison.Ordinal))
+                return original;
+            string tail = original[(boundary + stops.Length)..^1];
+            string loss = NarrativeActorDisplayPatch.LossName(tail);
+            if (loss == null)
+                return original;
+            return frame.StartReplace().SetArgument("actor", actor, Silent: true)
+                .SetArgument("loss", loss, Silent: true).ToString();
+        }
+
+        private static bool Concat(CodeInstruction op) => op.operand is MethodInfo method
+            && method.DeclaringType == typeof(string) && method.Name == nameof(string.Concat);
+
+        [HarmonyPriority(Priority.Last)]
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions,
+            MethodBase original, ILGenerator generator)
+        {
+            var code = instructions.ToList();
+            var host = typeof(RecoveryNoticePatch);
+            if (original.DeclaringType == typeof(GameObject))
+            {
+                var log = AccessTools.DeclaredMethod(typeof(MessageQueue), nameof(MessageQueue.AddPlayerMessage),
+                    new[] { typeof(string), typeof(char), typeof(bool) });
+                var does = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Does));
+                int[] names = Enumerable.Range(0, code.Count).Where(i => code[i].Calls(does)).ToArray();
+                int[] logs = Enumerable.Range(0, code.Count).Where(i => code[i].Calls(log)).ToArray();
+                var locals = original.GetMethodBody().LocalVariables;
+                if (names.Length != 2 || logs.Length != 2 || locals.Count == 0 || locals[0].LocalType != typeof(int))
+                    return code;
+                var edits = new List<(int At, CodeInstruction[] Code)>();
+                for (int branch = 0; branch < names.Length; branch++)
+                {
+                    int name = names[branch];
+                    int output = code.FindLastIndex(logs[branch] - 1, op => Concat(op)) + 1;
+                    if (output <= name + 1 || !PlaceNameGenerationPatch.Unlabelled(code[output])
+                        || !PlaceNameGenerationPatch.Unlabelled(code[name + 1]))
+                        return code;
+                    var subject = generator.DeclareLocal(typeof(string));
+                    edits.Add((name + 1, new[] { new CodeInstruction(OpCodes.Dup), new CodeInstruction(OpCodes.Stloc, subject) }));
+                    edits.Add((output, new[] { new CodeInstruction(OpCodes.Ldloc, subject), new CodeInstruction(OpCodes.Ldloc_0),
+                        CodeInstruction.Call(host, nameof(Health)) }));
+                }
+                foreach (var edit in edits.OrderByDescending(edit => edit.At))
+                    code.InsertRange(edit.At, edit.Code);
+                return code;
+            }
+
+            bool start = original.Name == nameof(Bleeding.StartMessage);
+            int[] branches = Enumerable.Range(1, code.Count - 1).Where(i => code[i].operand is MethodInfo call
+                && call.Name == "DidX" && call.GetParameters()[^1].Name == "ExpectMessage").ToArray();
+            if (branches.Length != (start ? 2 : 1) || branches.Any(i => code[i - 1].opcode != OpCodes.Ldnull
+                || !PlaceNameGenerationPatch.Unlabelled(code[i])))
+                return code;
+            for (int branch = branches.Length - 1; branch >= 0; branch--)
+            {
+                int call = branches[branch];
+                code[call - 1].opcode = OpCodes.Ldstr;
+                code[call - 1].operand = start ? branch == 0 ? "LOC-001774" : "LOC-001779" : "LOC-001785";
+                code.Insert(call, CodeInstruction.Call(typeof(NarrativeRoutePatch), nameof(NarrativeRoutePatch.Encode)));
+            }
+            if (!start)
+            {
+                int other = code.FindIndex(op => op.LoadsConstant("One of "));
+                int output = other < 0 ? 0 : code.FindIndex(other + 1, Concat) + 1;
+                if (output > other && output > 0 && PlaceNameGenerationPatch.Unlabelled(code[output]))
+                    code.InsertRange(output, new[] { new CodeInstruction(OpCodes.Ldarg_1), CodeInstruction.Call(host, nameof(OtherWound)) });
+            }
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(Effect), nameof(Effect.GetStateDescription))]
     internal static class StuckStatePatch
     {

@@ -303,6 +303,113 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
+    private static void VerifyRecoveryNotices(bool chinese, GameObject player, GameObject companion, GameObject held)
+    {
+        var patch = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.RecoveryNoticePatch");
+        if (patch == null)
+            return;
+        var health = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Heal),
+            new[] { typeof(int), typeof(bool), typeof(bool), typeof(bool) });
+        var start = AccessTools.DeclaredMethod(typeof(Bleeding), nameof(Bleeding.StartMessage));
+        var stop = AccessTools.DeclaredMethod(typeof(Bleeding), nameof(Bleeding.StopMessage));
+        var route = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.NarrativeRoutePatch");
+        var encode = AccessTools.DeclaredMethod(route, "Encode");
+        var render = AccessTools.DeclaredMethod(patch, "Health");
+        Check(PatchProcessor.GetCurrentInstructions(health).Count(op => op.Calls(render)) == 2
+            && PatchProcessor.GetCurrentInstructions(start).Count(op => op.Calls(encode)) == 2
+            && PatchProcessor.GetCurrentInstructions(stop).Count(op => op.Calls(encode)) == 1
+            && PatchProcessor.GetCurrentInstructions(stop).Count(op => op.Calls(AccessTools.DeclaredMethod(patch, "OtherWound"))) == 1,
+            "A recovery or bleeding clause did not bind to its original sink.");
+
+        string Mark(string localized, string stock) => chinese ? localized + StatusMark : stock;
+        held.Render.DisplayName = chinese ? "{{C|水囊〔本轮〕}}" : "{{C|waterskin}}";
+        companion.Render.DisplayName = chinese ? "{{Y|旅伴}}" : "{{Y|Companion}}";
+        if (chinese)
+        {
+            foreach (var (alias, cleanup) in new[] { ("actor", ""), ("actor", "|reviewZhWithoutMark"), ("device", ""),
+                ("subject", ""), ("subject", "|reviewZhWithoutMark"), ("reclaimer", "") })
+            {
+                string Subject(GameObject item) => ("=" + alias + ".exactLegacyMessageSubject:reviewZh" + cleanup + "=")
+                    .StartReplace().SetArgument(alias, item).ToString();
+                Check(Subject(player) == "你" && Subject(companion) == "{{Y|旅伴}}", "Wrong legacy player or witness subject: " + alias);
+                held.Physics.InInventory = player;
+                Check(Subject(held) == "你的{{C|水囊}}", "Wrong legacy player ownership: " + Subject(held));
+                held.Physics.InInventory = companion;
+                Check(Subject(held) == "{{Y|旅伴}}的{{C|水囊}}", "Wrong legacy witness ownership: " + Subject(held));
+            }
+        }
+
+        const string self = "=subject.Does:beat= at the flames with =subject.its= =hands.name=!";
+        const string other = "=subject.Does:beat= at the flames on =object.the.name= with =subject.its= =hands.name=!";
+        string Fire(string scope, string key) => XRL.Language.Strings._T(scope, key).SetSubject(player).SetObject(companion)
+            .AddNoun("hands", "hands").ToString();
+        string patSelf = Fire("Firefighting On Self", self);
+        string patOther = Fire("Firefighting On Other", other);
+        var nativeFire = PatchProcessor.GetCurrentInstructions(AccessTools.DeclaredMethod(typeof(Firefighting), "AttemptFirefightingCore"));
+        Check(nativeFire.Count(op => op.LoadsConstant("Firefighting On Self") || op.LoadsConstant("Firefighting On Other")) == 4
+            && nativeFire.Count(op => op.operand is MethodInfo method && method.DeclaringType == route
+                && method.Name.StartsWith("Encode", StringComparison.Ordinal)) == 4,
+            "The previously covered roll, dodge and phase branches or the stock patting templates moved.");
+        Check(chinese ? patSelf == "你用双手拍打自己身上的火焰！" + StatusMark
+                && patOther == "你用双手拍打{{Y|旅伴}}身上的火焰！" + StatusMark
+            : patSelf.Contains("your hands") && patOther.Contains("Companion") && patOther.Contains("your hands"),
+            "Native firefighting lost its original hands or target: " + patSelf + " / " + patOther);
+
+        var hitpoints = new Statistic(new StatisticBlueprint { Name = "Hitpoints", Minimum = 0, Maximum = 100 }) {
+            Owner = player, Name = "Hitpoints", BaseValue = 20, Penalty = 6,
+        };
+        player.Statistics["Hitpoints"] = hitpoints;
+        foreach (var (amount, message, visible, expected) in new[] { (1, true, true, "You heal for 1 hit point."),
+            (2, true, true, "You heal for 2 hit points."), (2, true, false, (string)null), (1, false, true, null) })
+        {
+            stepOutput.Clear();
+            feedback.Visible = visible;
+            int before = hitpoints.Value;
+            Check(player.Heal(amount, Message: message) == amount && hitpoints.Value == before + amount,
+                "Recovery changed the original hitpoint delta.");
+            string actual = stepOutput.Count == 0 ? null : stepOutput.Single().Message;
+            Check(actual == (expected == null ? null : Mark("你恢复了 " + amount + " 点生命值。", expected)),
+                "Original healing visibility or grammar changed: " + actual);
+        }
+        const string legacyLoss = "You lose-2 hit points.";
+        Check((string)render.Invoke(null, new object[] { legacyLoss, "You lose", -2 }) ==
+            Mark("你失去了 2 点生命值。", legacyLoss), "The other original health branch changed sign or wording.");
+
+        feedback.Visible = true;
+        foreach (bool multiple in new[] { false, true })
+        {
+            player.Effects.Clear();
+            var bleed = new Bleeding { Object = player };
+            if (multiple)
+                player.Effects.Add(new Bleeding { Object = player });
+            stepOutput.Clear();
+            bleed.StartMessage(player);
+            bleed.StopMessage(player);
+            string[] expected = {
+                Mark(multiple ? "你又有一处伤口开始流血了！" : "你开始流血了！",
+                    multiple ? "You begin bleeding from another wound!" : "You begin bleeding!"),
+                Mark(multiple ? "你有一处伤口不再流血了。" : "你不再流血了。",
+                    multiple ? "One of your wounds stops bleeding." : "You stop bleeding."),
+            };
+            string Plain(string text) => ColorUtility.StripFormatting(text);
+            Check(stepOutput.Count == 2 && stepOutput.Select(row => Plain(row.Message)).SequenceEqual(expected),
+                "Ordinary bleeding changed the original number, wound status or message order: " + string.Join(", ", stepOutput));
+        }
+        player.Effects.Clear();
+        stepOutput.Clear();
+        feedback.Actor = companion;
+        var leak = new Bleeding { Object = companion, DisplayName = chinese ? "{{G|泄漏}}" : "{{G|leaking}}" };
+        feedback.Visible = false;
+        leak.StartMessage(companion);
+        Check(stepOutput.Count == 0, "The new wound text exposed an invisible actor.");
+        feedback.Visible = true;
+        leak.StartMessage(companion);
+        Check(stepOutput.Count == 1 && ColorUtility.StripFormatting(stepOutput[0].Message)
+            == Mark("旅伴开始泄漏了！", "Companion begins leaking!"), "The original other-actor loss display was wrong: " + string.Join(", ", stepOutput));
+        stepOutput.Clear();
+        System.Console.WriteLine("Recovery: six legacy subject forms, two native firefighting templates, four stock healing cases, signed loss, and six bleeding cases.");
+    }
+
     private static void VerifyStatusFeedback(bool chinese, XRLCore core)
     {
         const string mark = "〔第2轮〕";
@@ -424,6 +531,9 @@ internal static partial class QuestPreviewProbe
                 Check(stepOutput.Any(row => row.Channel == "log" && ColorUtility.StripFormatting(row.Message).Contains(expected)),
                     "The existing status statement was not used: " + expected + " / " + string.Join(",", stepOutput));
             }
+
+            var recoveryActor = Start();
+            VerifyRecoveryNotices(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
 
             foreach (var (player, rounds, legal) in new[] { (true, 1, true), (true, 4, true), (false, 3, true), (true, 2, false) })
             {

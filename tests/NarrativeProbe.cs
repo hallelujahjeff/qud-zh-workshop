@@ -649,6 +649,17 @@ internal static partial class QuestPreviewProbe
         if (chinese)
             Check(overheat.Text == "你过热了！" && field.Text == "在东边出现了{{G|旅人}}。"
                 && cone.Text == "你喷吐出一片锥形的酸雾！", "Wrong overheat, stasis field, or actor breath variant.");
+        foreach (var (raw, term) in new[] {
+            ("fire", "火焰"), ("ice", "寒气"), ("confusion gas", "致乱气体"), ("acid gas", "酸雾"),
+            ("normality gas", "常态气体"), ("poison gas", "毒气"), ("shame gas", "羞惭气体"),
+            ("sleep gas", "催眠气体"), ("stun gas", "致晕气体"),
+        })
+        {
+            var direct = Render(Args(player, "breath", "a cone of " + raw, null, false, "LOC-005862"));
+            var observed = Render(Args(witness, "breath", "a cone of " + raw, null, true, "LOC-005867"));
+            Check(direct.Text.Contains(chinese ? term : raw) && observed.Text.Contains(chinese ? term : raw),
+                "The original direct or observed breath lost its concrete type: " + raw);
+        }
         var custom = Render(Args(player, "petrify", null, null, false, "LOC-000916"));
         Check(custom.Text == "You petrify.", "A custom death verb lost the original fallback.");
         var expectation = Render(Args(player, "say", null, null, false, null, expectation: "other mod"));
