@@ -1,9 +1,13 @@
 """Stage the reviewed sample files for Caves of Qud's Workshop uploader."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
+from time import perf_counter
 import zipfile
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -103,6 +107,37 @@ def package(folder, payload, optional_outputs=(), *, stage_only=False):
     print(f"Archive SHA-256: {digest}")
 
 
+def verify_stage(args):
+    preview = STAGING / "QudZhHarmonyPreview"
+    commands = {
+        f"regression-{args.verify_stage}": [ROOT / "tests/verify_quest_preview.py", "--language", args.verify_stage],
+    }
+    if args.verify_stage == "both":
+        commands["template-replay"] = [
+            ROOT / "tools/verify_native_parameter_replay.py",
+            "--merged-resources", args.merged_resources.resolve(),
+            "--native-review", args.native_review.resolve(),
+            "--fixed-audit", args.fixed_audit.resolve(),
+        ]
+
+    def run(name):
+        log = STAGING / f"verify-{name}.log"
+        started = perf_counter()
+        with log.open("wb") as output:
+            result = subprocess.run(
+                [sys.executable, "-X", "utf8", *commands[name], "--preview", preview],
+                cwd=ROOT, stdout=output, stderr=subprocess.STDOUT,
+            )
+        print(f"{name}: {'passed' if result.returncode == 0 else 'failed'} "
+              f"in {perf_counter() - started:.1f}s ({log})")
+        return result.returncode
+
+    with ThreadPoolExecutor(max_workers=len(commands)) as pool:
+        results = list(pool.map(run, commands))
+    if any(results):
+        raise SystemExit(1)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--quest-release", type=Path,
@@ -115,7 +150,17 @@ def main():
                         help="Verified merged resource directory used for native parameter templates.")
     parser.add_argument("--stage-only", action="store_true",
                         help="Build test files under local/workshop-stage without changing dist or writing a ZIP.")
+    parser.add_argument("--verify-stage", choices=("zh", "both"),
+                        help="Stage the Harmony preview with workspace defaults and verify it offline. "
+                             "Both runs bilingual regression and template replay.")
     args = parser.parse_args()
+    if args.verify_stage:
+        research = ROOT.parent / "LocalizationResearch/LocalizationResearch"
+        args.stage_only = True
+        args.quest_release = args.quest_release or (
+            research / "TemplateGeneration/RightPanelPatch-2.0.212.32/final-chinese-mutation-loader-2.0.212.32")
+        args.fixed_audit = args.fixed_audit or research / "HardcodedTextAudit/2.0.212.32/RightPanelLog/typed-calls.jsonl"
+        args.native_review = args.native_review or research / "NativeTemplateReview/2.0.212.32"
     check_sources()
     if args.native_review and not args.fixed_audit:
         parser.error("--native-review requires --fixed-audit.")
@@ -262,6 +307,8 @@ def main():
         **native_payload,
     }, optional_outputs=(MUTATION_XML, EMBARK_XML, EFFECT_XML, ABILITY_XML, SPICE_OUTPUT), stage_only=args.stage_only)
     print(f"Selected {count} quest display translations from the verified release.")
+    if args.verify_stage:
+        verify_stage(args)
 
 
 if __name__ == "__main__":

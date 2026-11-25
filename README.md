@@ -38,13 +38,16 @@ python tests/verify_quest_preview.py --game "<游戏工作区>"
 
 ### 开发暂存与发布验证
 
-按同一个原版输出入口集中核对现有覆盖、收集句式变体和补译。一个共用入口的相关修改做完后，统一构建一次暂存。把 `--stage-only` 加到上述完整构建命令，结果写入 `local/workshop-stage/QudZhHarmonyPreview`。已有 `dist` 和 ZIP 可继续用作上次验收的产物。
+按共用输出入口集中核对覆盖、收集句式变体和补译。涉及同一套模板或钩子的相邻入口可以合成一批。工作区有上一节对应的归档和审计材料时，可用一条命令暂存并验证：
 
 ```powershell
-python tests/verify_quest_preview.py --preview local/workshop-stage/QudZhHarmonyPreview --language zh
+python -X utf8 package_workshop.py --verify-stage zh
+python -X utf8 package_workshop.py --verify-stage both
 ```
 
-修改英文回退或通用钩子时可省略 `--language zh`，直接跑双语。共用入口完成后，双语回归和模板回放可并行读取同一份暂存文件，后者也接受 `--preview`。验证通过后集中回写 LOC CSV。资源加载、作用域规则或合并输入变化时，再补跑 `tools/verify_native_resource_load.py`。发布候选使用正常构建命令生成 ZIP，并对最终目录做完整验证。迁移完成后集中安装一次候选版并启动游戏，按各批次记录验证游戏内编译、装载和新档场景。
+`zh` 用于译文迭代。修改补丁钩子、共用替换器或英文回退时，以及每个模块收尾时，运行 `both`。它会对同一个暂存目录并行运行双语回归和全量模板回放，日志位于 `local/workshop-stage`。可以用本页所列构建参数覆盖默认归档和审计路径。单独重建暂存时，仍可在完整构建命令后加 `--stage-only`。
+
+核验通过后记录每批 LOC 的结果，在模块收尾集中回写 LOC CSV 和直接挂钩对账。资源加载、作用域规则或合并输入变化时，再运行 `tools/verify_native_resource_load.py`。需要交付核验的发布候选才用正常构建命令生成 ZIP，并对最终目录做完整验证。迁移完成后集中安装一次候选版并启动游戏，按各批次记录验证编译、加载和新档场景。
 
 原版和归档 DLL 沿用同一版本时，DLL 对账可加 `--reuse-inventory "<上次通过验证的库存目录>"`。命令校验两份 DLL、归档资源和差异 CSV 的指纹，再把既有差异与本次双语探针输出的目标表对账。输入变更后运行完整对账。
 
