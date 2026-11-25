@@ -321,6 +321,37 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 _ => serving,
             };
 
+        [VariablePostProcessor(new[] { "reviewZhGolemElement" })]
+        public static string GolemElement(VariableContext context)
+        {
+            string attribute = context.Value.ToString();
+            return attribute.ToLowerInvariant() switch
+            {
+                "heat" => "高温", "acid" => "酸蚀", "poison" => "毒素", _ => attribute,
+            };
+        }
+
+        [VariableReplacer(new[] { "reviewZhCharges" })]
+        public static string Charges(VariableContext context, int amount) => amount > 0 ? "（剩余" + amount + "次）" : "";
+
+        [VariableReplacer(new[] { "reviewZhImportant" })]
+        public static string ImportantAction(VariableContext context, string verb, string extra)
+        {
+            verb = StripRoundMarks(verb);
+            extra = StripRoundMarks(extra);
+            if ((verb is "use" or "使用") && (extra is "up" or "掉"))
+                return "用完它";
+            if ((verb is "throw" or "投掷" or "投入") && (extra is "down" or "向下"))
+                return "把它扔进井里";
+            string action = verb switch
+            {
+                "use" => "使用", "trade" => "交易", "transfer" => "转移", "donate" => "捐赠",
+                "preserve" => "加工保存", "butcher" => "屠宰", "harvest" => "采集",
+                "break down" or "disassemble" => "拆解", "load" => "装填", "throw" => "投掷", _ => verb,
+            };
+            return extra.Length == 0 ? action + "它" : action + "它（" + extra + "）";
+        }
+
         [VariableReplacer(new[] { "to.the.direction" }, Default = "somewhere", Capitalization = true, Override = true)]
         public static void DirectionTo(VariableContext context, GameObject item)
         {

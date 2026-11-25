@@ -493,7 +493,12 @@ internal static partial class QuestPreviewProbe
         public void LogFormat(UnityEngine.LogType level, UnityEngine.Object context, string format, params object[] args)
         {
             if (level == UnityEngine.LogType.Error || level == UnityEngine.LogType.Exception)
-                throw new InvalidOperationException(string.Format(format, args));
+            {
+                string diagnostic = string.Format(format, args);
+                if (expectStockRevivalWarning && diagnostic.Contains("Message Expect RestoreOnDeath, AppendEffect v2"))
+                    return;
+                throw new InvalidOperationException(diagnostic);
+            }
         }
 
         public void LogException(Exception exception, UnityEngine.Object context) => throw exception;

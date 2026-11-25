@@ -37,7 +37,7 @@ from end_game_catalog import CONFIRM, CULT, SAVE_RESULT
 from creature_notice_catalog import RUNTIME_FIELDS, TEMPERATURES
 from remaining_notice_catalog import (BAETYL_FRAMES, CONSUMED, DISASSEMBLY, DISASSEMBLY_ENTRY, DISCHARGE, DISK_DISPLAY, RECHARGE, RITUAL,
                                       TINKERING, TRADE_CATEGORY_UI, TRADE_DROP_REFUSAL, TRADE_SETTLEMENT, VENDOR_ACTIONS, VENDOR_RECHARGE,
-                                      BODY_PRESENTATION, CODA_SHRINE, GENDER_PROMPT, PRONOUN_PROMPTS,
+                                      BODY_PRESENTATION, CODA_SHRINE, GENDER_PROMPT, ITEM_RULES, PRONOUN_PROMPTS,
                                       QUEST_ACTION, QUEST_ACTION_DISPLAY, QUEST_INTERACTION, TINKER_ACTIONS, TINKER_SNAPSHOT,
                                       VENDOR_REPAIR_IDENTIFY, VENDOR_TITLE)
 from damage_death_catalog import RUNTIME as DAMAGE_DEATH
@@ -272,6 +272,9 @@ def verify(game, merged, review, audit, out, payload):
                 fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if case["context"].startswith(QUEST_INTERACTION) and case["context"] != QUEST_INTERACTION + "gospelText":
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
+        if case["context"] in ITEM_RULES:
+            expected = case["expected"].replace("热伤害", "高温伤害") if case["context"].startswith("AttackerElementalDamage ") else case["expected"]
+            fixtures[index] = case = dict(case, expected=expected, suffix=STATUS_MARK)
         if (case["context"].lower().startswith(LIQUID_PRESENTATION) or case["context"].startswith(PRESERVE_ITEM)
                 or case["context"] in {SEVERED_LIMB, CONTAINER_STORE}
                 or case["context"].startswith(DISCHARGE) and case["context"] != DISCHARGE + "PassesThrough"):

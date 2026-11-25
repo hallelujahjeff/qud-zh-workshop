@@ -22,6 +22,96 @@ using Strings = XRL.Language.Strings;
 
 internal static partial class QuestPreviewProbe
 {
+    private static string importantPrompt;
+    private static DialogResult importantAnswer;
+    private static bool expectStockRevivalWarning;
+
+    private static bool CaptureImportantPrompt(string Message, ref DialogResult __result)
+    {
+        importantPrompt = Message;
+        __result = importantAnswer;
+        return false;
+    }
+
+    private static void VerifyItemRules(bool chinese, GameObject player, GameObject item)
+    {
+        using var text = TextBuilder.Get();
+        foreach (var (element, amount, name) in new[] { ("Heat", 60, "高温"), ("Acid", 75, "酸蚀"), ("Poison", 100, "毒素"), ("ModDamage", -25, "ModDamage") })
+        {
+            var rule = new AttackerElementalAmplifier(element, amount);
+            text.Clear();
+            rule.AppendAmplification(text);
+            string signed = amount > 0 ? "+" + amount : amount.ToString();
+            string expected = chinese ? $"造成的{name}伤害 {signed}%{StatusMark}" : $"{signed}% {element.ToLowerInvariant()} damage dealt";
+            Check(text.ToString() == expected && rule.Attribute == element && rule.Amplification == amount,
+                "The elemental rules lost their signed percentage or changed the original part: " + text);
+        }
+        foreach (int amount in new[] { -1, 0, 1, 2, 3 })
+        {
+            var rule = new RestoreOnDeath { Amount = amount, Health = 25, CurrentCooldown = 3 };
+            text.Clear();
+            // The legacy string in the stock assertion omits all nonpositive counts.
+            expectStockRevivalWarning = !chinese && amount <= 0;
+            try
+            {
+                rule.AppendEffect(text);
+            }
+            finally
+            {
+                expectStockRevivalWarning = false;
+            }
+            string times = amount > 0 ? "（剩余" + amount + "次）" : "";
+            const string raw = "Respawns =amount.multiplicative:zeroEmpty= at =health=% health";
+            string expected = chinese ? "死亡后以 25% 的生命值复活" + times + StatusMark
+                : raw.StartReplace().SetArgument("amount", amount).SetArgument("health", 25).ToString();
+            Check(text.ToString() == expected && rule.Amount == amount && rule.Health == 25 && rule.CurrentCooldown == 3,
+                "The revival rules lost health, limited charges or original state: " + text);
+        }
+
+        const string rawConfirm = "=subject.Does:are:single= important. Are you sure you want to =verb= them =extra=?";
+        var fixture = new Harmony("hallelujahjeff.qud.zh.important.fixture");
+        var method = AccessTools.Method(typeof(Popup), nameof(Popup.ShowYesNo));
+        var capture = AccessTools.Method(typeof(QuestPreviewProbe), nameof(CaptureImportantPrompt));
+        fixture.Patch(method, prefix: new HarmonyMethod(capture));
+        try
+        {
+            item.SetImportant(false, force: true);
+            importantPrompt = null;
+            Check(item.ConfirmUseImportant(player) && !item.ConfirmUseImportantAsync(player).GetAwaiter().GetResult()
+                && importantPrompt == null, "An unmarked item reached the original confirmation popup.");
+            item.SetImportant(true, force: true, player: true);
+            Check(item.ConfirmUseImportant(item) && !item.ConfirmUseImportantAsync(item).GetAwaiter().GetResult()
+                && importantPrompt == null, "A non-player reached the original important-item popup.");
+            foreach (var (verb, extra, action) in new[] {
+                ((string)null, (string)null, "使用它"), ("use", "up", "用完它"), ("disassemble", null, "拆解它"),
+                ("transfer", null, "转移它"), ("preserve", null, "加工保存它"), ("harvest", null, "采集它"),
+                ("butcher", null, "屠宰它"), ("donate", null, "捐赠它"), ("load", null, "装填它"), ("trade", null, "交易它"),
+                (Strings._S("StiltWell Verb ConfirmUseImportant", "throw"), Strings._S("StiltWell Particle ConfirmUseImportant", "down"), "把它扔进井里"),
+            })
+            {
+                foreach (bool accept in new[] { false, true })
+                {
+                    importantAnswer = accept ? DialogResult.Yes : DialogResult.No;
+                    string expected = chinese ? "这是标为重要的物品。确定要" + action + "吗？" + StatusMark
+                        : rawConfirm.StartReplace().SetSubject(item).SetArgument("verb", verb ?? "use").SetArgument("extra", extra ?? "").ToString();
+                    importantPrompt = null;
+                    Check(item.ConfirmUseImportant(player, verb, extra, 1) == accept && importantPrompt == expected,
+                        "The synchronous item confirmation changed the action or decision: " + importantPrompt);
+                    importantPrompt = null;
+                    Check(item.ConfirmUseImportantAsync(player, verb, extra, 2).GetAwaiter().GetResult() == accept
+                        && importantPrompt == expected && item.IsMarkedImportantByPlayer(),
+                        "The asynchronous item confirmation changed the action, decision or item flag: " + importantPrompt);
+                }
+            }
+        }
+        finally
+        {
+            item.RemoveIntProperty("Important");
+            fixture.Unpatch(method, capture);
+        }
+        System.Console.WriteLine("Item rules: " + (chinese ? "zh" : "en") + " four elemental, five revival and 46 confirmation cases.");
+    }
+
     private static IEnumerable<CodeInstruction> ReplicaNoticeSlice(IEnumerable<CodeInstruction> instructions)
     {
         var code = instructions.ToList();

@@ -109,6 +109,11 @@ CODA_WORDS = {
 }
 CODA_SHRINE = "QudL10n.LOC-011668"
 DISCHARGE = "Physics ApplyDischarge "
+ITEM_RULES = {
+    "AttackerElementalDamage Amplification of DamageDealt": "造成的=elementaltype|reviewZhGolemElement=伤害 =percent.signed=%",
+    "RestoreOnDeath, AppendEffect": "死亡后以 =health=% 的生命值复活=amount.reviewZhCharges=",
+    "GameObject ConfirmUseImportant ConfirmationPopup": "这是标为重要的物品。确定要=verb.reviewZhImportant#extra=吗？",
+}
 CODA_SHRINE_PREFIX = "This shrine depicts a significant event from the life of the ancient =sultan.term= =subject.name=:\n\n"
 DISASSEMBLY_CONFIRMATIONS = {
     "OwnedByAnother": "=item=不属于你。确定要拆解吗？",
@@ -308,6 +313,11 @@ def add(catalog, merged):
             translation = translation.replace(f"={alias}.name=", f"={alias}.name|reviewZhWithoutMark=")
         translation = translation.replace("=sourceSnapshotDesc|reviewZhReference=", "=sourceSnapshotDesc|reviewZhReference|reviewZhWithoutMark=")
         ET.SubElement(root, "string", Context=context, ID=raw, Value=translation + MARK, QudL10nScoped="true")
+    for (context, raw) in sorted(key for key in inputs if key[0] in ITEM_RULES):
+        node = existing.get((context, raw))
+        if node is None:
+            node = ET.SubElement(root, "string", Context=context, ID=raw, QudL10nScoped="true")
+        node.set("Value", ITEM_RULES[context] + MARK)
     for key, translation in QUEST_PLANS.items():
         ET.SubElement(root, "string", Context=QUEST_ACTION_DISPLAY, ID=key, Value=translation, QudL10nScoped="true")
     for kind, terms in CODA_WORDS.items():
