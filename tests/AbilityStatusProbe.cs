@@ -398,6 +398,41 @@ internal static partial class QuestPreviewProbe
             Check(capturedSkins.Last().Text == renamed.DisplayName, "The armor panel overwrote a custom display name.");
             System.Console.WriteLine("Armor status panels: three stock effects, zero and stacked values, modern row and detail, and legacy book passed.");
 
+            var longBladePanels = new (Effect Effect, string Raw, string Zh)[] {
+                (new LongbladeEffect_EnGarde(), "{{G|En garde!}}", "{{G|备战姿态}}"),
+                (new LongbladeStance_Aggressive(), "{{R|aggressive stance}}", "{{R|进攻架势}}"),
+                (new LongbladeStance_Defensive(), "{{G|defensive stance}}", "{{G|防御架势}}"),
+                (new LongbladeStance_Dueling(), "{{W|dueling stance}}", "{{W|决斗架势}}"),
+            };
+            foreach (var (effect, raw, zh) in longBladePanels)
+            {
+                effect.Object = actor;
+                actor.Effects.Clear();
+                actor.Effects.Add(effect);
+                string label = PanelText(zh, raw);
+                line.setData(new CharacterEffectLineData { effect = effect });
+                Check(capturedSkins.Last().Text == label, "Wrong long blade status row for " + raw);
+                actor.ShowActiveEffects();
+                string page = capturedBooks.Last().Page.Replace("\r\n", "\n");
+                Check(page.StartsWith("{{Y|\n" + label + "\n}}", StringComparison.Ordinal)
+                    && effect.DisplayName == raw && effect.GetDescription() == raw && effect.Duration == 9999,
+                    "Long blade status book changed its label, state, or color for " + raw + ": " + page);
+                if (effect is not LongbladeEffect_EnGarde)
+                {
+                    actor.Effects.Add(new Asleep { Object = actor, DisplayName = "<sleep-visibility-fixture>" });
+                    Check(effect.GetDescription() == null, "A sleeping actor exposed the long blade stance.");
+                    actor.ShowActiveEffects();
+                    string hidden = capturedBooks.Last().Page;
+                    Check(!hidden.Contains(label) && !hidden.Contains(raw), "Long blade stance was visible in the sleeping actor's status book.");
+                }
+                record("long blade status row and book", effect.GetType().Name, label);
+            }
+            var enGarde = longBladePanels[0].Effect;
+            status.HandleHighlightEffect(new CharacterEffectLineData { effect = enGarde });
+            string guardDetail = PanelText("突刺和挥击无需冷却。", "Lunge and Swipe have no cooldown.");
+            Check(capturedSkins.Last().Text.TrimEnd() == guardDetail, "En garde details use the wrong skill names.");
+            System.Console.WriteLine("Long blade status: four stock names, original sleep visibility, color, and En garde details passed.");
+
             void CheckDetails(Effect effect, string raw, string expected)
             {
                 effect.Object = actor;

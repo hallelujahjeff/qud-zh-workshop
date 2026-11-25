@@ -116,6 +116,16 @@ def generate(release, catalog, stock_data):
                 add(group[:-1], group + part(identity) + raw, stasis_name or value, revised=stasis_name is not None)
                 break
 
+    for kind, color, source, value in (
+        ("LongbladeEffect_EnGarde", "G", "En garde!", "备战姿态"),
+        ("LongbladeStance_Aggressive", "R", "aggressive stance", "进攻架势"),
+        ("LongbladeStance_Defensive", "G", "defensive stance", "防御架势"),
+        ("LongbladeStance_Dueling", "W", "dueling stance", "决斗架势"),
+    ):
+        identity = "XRL.World.Effects." + kind
+        add("EffectName", "EffectName:" + part(identity) + "{{" + color + "|" + source + "}}",
+            "{{" + color + "|" + value + "}}", revised=True)
+
     used = set()
     for loc, item in coverage["outside_round2"].items():
         for context, raw in item.get("keys", ()):
@@ -125,7 +135,9 @@ def generate(release, catalog, stock_data):
             if not match or raw not in details:
                 raise ValueError(f"No verified effect type and details pair for {loc}")
             used.add(raw)
-            add("EffectDetails", "EffectDetails:" + part(match[1]) + raw, details[raw])
+            en_garde = loc == "LOC-007014" and raw == "Lunge and Swipe have no cooldown."
+            add("EffectDetails", "EffectDetails:" + part(match[1]) + raw,
+                "突刺和挥击无需冷却。" if en_garde else details[raw], revised=en_garde)
     if used != details.keys():
         raise ValueError("Unmapped direct effect details in the archive.")
 
