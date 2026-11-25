@@ -366,6 +366,50 @@ internal static partial class QuestPreviewProbe
             customPlayer.Obliterate(custom);
             Finished(custom, custom, dated: false, popupMessage: chinese ? "你死了！（干得好）" : "You die! (good job)");
 
+            Prefix(AccessTools.DeclaredMethod(typeof(IActivePart), nameof(IActivePart.GetActivePartStatus)), nameof(PoweredFixtureStatus));
+            foreach (var (create, name) in new (Func<IActivePart>, string)[] {
+                (() => new Capacitor { CatastrophicDisable = true, MinimumChargeToExplode = 1, Charge = 10 }, "capacitor"),
+                (() => new Clockwork { CatastrophicDisable = true, MinimumChargeToExplode = 1, Charge = 10 }, "clockwork"),
+                (() => new Flywheel { CatastrophicDisable = true, MinimumChargeToExplode = 1, Charge = 10 }, "flywheel"),
+                (() => new FusionReactor { CatastrophicDisable = true, ExplodeChance = 100, Description = "fusion reactor" }, "fusion reactor"),
+                (() => new FusionReactor { CatastrophicDisable = true, ExplodeChance = 100, Description = "micro-fusion reactor" }, "micro-fusion reactor"),
+            })
+            {
+                var part = create();
+                var patient = Start();
+                part.ParentObject = patient;
+                poweredFixture = part;
+                poweredStatus = ActivePartStatus.Operational;
+                part.HandleEvent(new EffectAppliedEvent());
+                Check(core.Game.Running, "An operating device reported catastrophic failure.");
+                poweredStatus = ActivePartStatus.EMP;
+                part.HandleEvent(new EffectAppliedEvent());
+                string raw = "Your " + name + " failed catastrophically.";
+                Finished(raw, chinese ? Render(raw) : raw, dated: true);
+                if (part is FusionReactor reactor)
+                    Check((bool)AccessTools.DeclaredField(typeof(FusionReactor), "ForceExplode").GetValue(reactor) && reactor.PartWasDisabled,
+                        "A reactor failure lost its original explosion state.");
+                var player = Start();
+                string companionName = chinese ? "{{Y|绒尾}}" : "{{Y|Fuzz Tail}}";
+                var companion = Person(companionName);
+                companion.Brain = new Brain { ParentObject = companion };
+                ((GameObjectReference)AccessTools.Field(typeof(Brain), "LeaderReference").GetValue(companion.Brain)).Object = player;
+                companion.SetIntProperty("NoFollowerDeathPopup", 1);
+                string thirdPerson = companion.Its + " " + name + " failed catastrophically.";
+                lastPopup = null;
+                stepOutput.Clear();
+                var companionPart = create();
+                companionPart.ParentObject = companion;
+                poweredFixture = companionPart;
+                companionPart.HandleEvent(new EffectAppliedEvent());
+                string notice = stepOutput.Single().Message;
+                Check(core.Game.Running && lastPopup == null && notice == (chinese ? "你的同伴" + Render(raw, person: companionName)
+                    : "Your companion, " + companionName + ", died. " + thirdPerson),
+                    "A catastrophic device failure changed the companion death log: " + notice);
+            }
+            poweredFixture = null;
+            System.Console.WriteLine("Device failures: stock capacitor, clockwork, flywheel and both reactor descriptions reach the existing death display.");
+
             int fixedCount = 0;
             foreach (string raw in rows.Keys.Where(key => !key.StartsWith('@') && !destroyReasons.Contains(key)
                         && (chinese || key[0] < 128)))

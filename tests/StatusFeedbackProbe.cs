@@ -2173,6 +2173,7 @@ internal static partial class QuestPreviewProbe
     }
 
     private static IActivePart poweredFixture;
+    private static IActivePart[] chargeSapFixtureParts;
     private static ActivePartStatus poweredStatus;
     private static PowerSwitch switchFixture;
     private static RemotePowerSwitch remoteFixture;
@@ -2181,7 +2182,7 @@ internal static partial class QuestPreviewProbe
 
     private static bool PoweredFixtureStatus(IActivePart __instance, ref ActivePartStatus __result)
     {
-        if (__instance != poweredFixture)
+        if (__instance != poweredFixture && chargeSapFixtureParts?.Contains(__instance) != true)
             return true;
         __result = poweredStatus;
         return false;
@@ -2336,6 +2337,147 @@ internal static partial class QuestPreviewProbe
             fixture.UnpatchAll(fixture.Id);
         }
         Console.WriteLine("Equipment power: stock equip rejection/unequip, cell lock and depletion, broadcast decline, supply menu and fuel consumption.");
+    }
+
+    private static void VerifyReceiverAndChargeSap(bool chinese, GameObject player, GameObject weapon, GameObject victim,
+        GameObject firstCell, GameObject secondCell)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.receiver.sap.fixture");
+        var game = The.Game;
+        var priorBooleans = game.BooleanGameState;
+        string priorReason = BroadcastPowerReceiver.SatellitePowerOcclusionReason;
+        var priorInventory = victim.Inventory;
+        try
+        {
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(IActivePart), nameof(IActivePart.GetActivePartStatus)),
+                prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(PoweredFixtureStatus))) { priority = Priority.First });
+            poweredStatus = ActivePartStatus.Operational;
+            game.BooleanGameState = new Dictionary<string, bool>();
+            var receiver = new BroadcastPowerReceiver { ParentObject = player, Obvious = true, SatellitePowerOcclusionReadout = true,
+                SatelliteWorld = "*", MaxSatellitePowerDepth = 100 };
+            poweredFixture = receiver;
+            const string prefix = "This object has a broadcast power receiver that can pick up electrical charge";
+            foreach (bool satellite in new[] { true, false })
+            {
+                receiver.CanReceiveSatellitePower = satellite;
+                foreach (var (reason, zh) in new[] {
+                    ("orbital debris", "轨道碎片"), ("a glass storm", "玻璃风暴"), ("a flock of birds", "一群飞鸟"),
+                    ("acid rain", "酸雨"), ("drift film", "漂移薄膜"), ("an unidentified anomaly", "不明异常现象"),
+                    ("Custom Barrier", "Custom Barrier"), ("", ""),
+                })
+                {
+                    BroadcastPowerReceiver.SatellitePowerOccluded = true;
+                    BroadcastPowerReceiver.SatellitePowerOcclusionReason = reason;
+                    var description = new GetShortDescriptionEvent { Object = player };
+                    receiver.HandleEvent(description);
+                    string actual = description.Postfix.ToString();
+                    string basic = chinese ? satellite ? "此物配有无线供电接收器。只要在地下的深度不太大，就能从卫星接收电力，也可从附近的无线供电发射器接收电力。"
+                        : "此物配有无线供电接收器，可从附近的无线供电发射器接收电力。"
+                        : prefix + (satellite ? " either from satellites if not too far underground or" : "") + " from a nearby broadcast power transmitter.";
+                    string warning = chinese ? (zh.Length == 0 ? "卫星供电信号受到遮挡。" : "卫星供电信号受到{{R|" + zh + "}}遮挡。")
+                        : "Satellite broadcast power is currently occluded by {{R|" + reason + "}}.";
+                    int intro = actual.IndexOf(basic, StringComparison.Ordinal);
+                    Check(intro >= 0 && actual.IndexOf(warning, StringComparison.Ordinal) > intro
+                        && BroadcastPowerReceiver.SatellitePowerOcclusionReason == reason,
+                        "The broadcast receiver changed the optional clause, reason or display order: " + actual);
+                }
+            }
+            receiver.IgnoresSatellitePowerOcclusion = true;
+            var ignored = new GetShortDescriptionEvent { Object = player };
+            receiver.HandleEvent(ignored);
+            Check(!ignored.Postfix.ToString().Contains(chinese ? "受到遮挡" : "currently occluded"), "The receiver bypassed the occlusion display guard.");
+
+            foreach (var (part, original, localized) in new (IPart, string, string)[] {
+                (new FollowersGetTeleport(), "Companions gain Teleportation 1.", "同伴获得 1 级传送能力。"),
+                (new GreaseBoots(), "You may walk freely over webs.", "你可以在蛛网上自由行走。"),
+                (new IntPropertyChanger(), "Wearer may take any action while sprinting at no additional penalty.", "穿戴者疾跑时可采取任何行动，而不受额外惩罚。"),
+                (new TemperatureAdjuster(), "Provides a small amount of cooling.", "能略微降温。"),
+                (new TemperatureAdjuster(), "Heats up the area around the wearer when in operation.", "运转时会加热穿戴者周围的区域。"),
+                (new Toolbox(), "This item increases the chance of recovering additional bits when you disassemble an artifact.", "此物品可提高你拆解古物时回收额外配件的几率。"),
+                (new LatchesOn(), "Latches onto metal objects for 8-12 rounds.", "吸附金属物体，持续 8-12 回合。"),
+                (new SapChargeOnHit(), "On hit, this weapon drains electrical charge from its target and their equipment and transfers it to a slotted energy cell.",
+                    "命中时，这件武器会抽取目标及其装备的电荷，并转移到插入武器的能量电池中。"),
+            })
+            {
+                part.ParentObject = weapon;
+                poweredFixture = part as IActivePart;
+                var field = AccessTools.DeclaredField(part.GetType(), "BehaviorDescription");
+                foreach (bool known in new[] { true, false })
+                {
+                    string stored = known ? original : "Custom device rule.";
+                    field.SetValue(part, stored);
+                    var description = new GetShortDescriptionEvent { Object = weapon, Context = "Tinkering" };
+                    part.HandleEvent(description);
+                    Check(description.Postfix.ToString().Contains(chinese && known ? localized + StatusMark : stored)
+                        && (string)field.GetValue(part) == stored, "The saved device rule changed its source field or display: " + part.GetType().Name);
+                }
+            }
+
+            weapon.Render.DisplayName = chinese ? "{{Y|吸能剑}}" : "{{Y|sapping sword}}";
+            weapon.RemoveIntProperty("ProperNoun");
+            weapon.Physics._Equipped = player;
+            victim.Render.DisplayName = chinese ? "{{G|旅伴}}〔本轮〕" : "{{G|Companion}}";
+            firstCell.Render.DisplayName = secondCell.Render.DisplayName = chinese ? "{{C|电池}}〔本轮〕" : "{{C|battery}}";
+            var victimCharge = new EnergyCell { Charge = 0, MaxCharge = 20 };
+            var first = new EnergyCell { Charge = 0, MaxCharge = 20 };
+            var second = new EnergyCell { Charge = 0, MaxCharge = 20 };
+            victim.AddPart(victimCharge, DoRegistration: false);
+            firstCell.AddPart(first, DoRegistration: false);
+            secondCell.AddPart(second, DoRegistration: false);
+            victim.Inventory = new Inventory { ParentObject = victim, Objects = { firstCell, secondCell } };
+            var storage = new Circuitry { ParentObject = weapon, MaxCharge = 100, ActiveTurn = XRLCore.CurrentTurn };
+            weapon.AddPart(storage, DoRegistration: false);
+            var sap = new SapChargeOnHit { ParentObject = weapon, Amount = "5", LiveChargeOnly = false, DrawZapOnMessage = false };
+            poweredFixture = sap;
+            chargeSapFixtureParts = new IActivePart[] { victimCharge, first, second, storage };
+            foreach (var (body, cells, store, silent, custom) in new[] {
+                (true, false, true, false, false), (false, true, true, false, false), (true, true, false, false, false),
+                (false, false, false, false, false), (true, true, true, true, false), (true, false, true, false, true),
+            })
+            {
+                stepOutput.Clear();
+                feedback = new StatusFeedbackFixture { Actor = victim, Visible = true };
+                victimCharge.Charge = body ? 10 : 0;
+                first.Charge = second.Charge = cells ? 10 : 0;
+                storage.Charge = store ? 0 : storage.MaxCharge;
+                storage.IncomingCharge = 0;
+                sap.ChargeStoredMessage = custom ? "Custom arc reaches %w." : new SapChargeOnHit().ChargeStoredMessage;
+                var hit = Event.New("WeaponHit", "Attacker", player).SetParameter("Defender", victim);
+                hit.SetSilent(silent);
+                bool applied = sap.CheckApply(hit);
+                Check(applied && hit.GetIntParameter("DidSpecialEffect") == 1 && victimCharge.Charge == (body ? 5 : 0)
+                    && first.Charge == (cells ? 5 : 0) && second.Charge == first.Charge
+                    && storage.GetCharge() == (store ? (body ? 5 : 0) + (cells ? 10 : 0) : storage.MaxCharge),
+                    $"Charging from a hit changed the original drain, capacity, or event result: {body}/{cells}/{store} "
+                    + $"produced {applied}, {victimCharge.Charge}/{first.Charge}/{second.Charge}, storage {storage.GetCharge()}.");
+                string[] messages = stepOutput.Where(row => row.Channel == "log").Select(row => row.Message).ToArray();
+                if (silent || !body && !cells)
+                    Check(messages.Length == 0, "A silent or empty drain gained a log message.");
+                else if (custom)
+                    Check(messages.Single().StartsWith("Custom arc reaches ", StringComparison.Ordinal), "A custom charge template was overwritten.");
+                else if (chinese)
+                {
+                    const string whom = "{{G|旅伴}}";
+                    string origin = (body ? whom : "") + (cells ? (body ? "和" : "") + whom + "身上的2件{{C|电池}}" : "");
+                    string expected = "一道{{W|电流}}从" + origin + (store ? "跃向你的{{Y|吸能剑}}。" : "跃入空气中。") + StatusMark;
+                    Check(messages.Single() == expected, $"Charge discharge for {body}/{cells}/{store}: {expected} / " + string.Join(" / ", messages));
+                }
+                else
+                    Check(messages.Single().StartsWith("A {{W|ribbon of electricity}} leaps from ", StringComparison.Ordinal)
+                        && messages.Single().EndsWith(store ? player.poss(weapon) + "." : " into the air.", StringComparison.Ordinal),
+                        $"The English charge discharge for {body}/{cells}/{store}: " + string.Join(" / ", messages) + " / " + player.poss(weapon));
+            }
+        }
+        finally
+        {
+            game.BooleanGameState = priorBooleans;
+            BroadcastPowerReceiver.SatellitePowerOcclusionReason = priorReason;
+            victim.Inventory = priorInventory;
+            poweredFixture = null;
+            chargeSapFixtureParts = null;
+            fixture.UnpatchAll(fixture.Id);
+        }
+        Console.WriteLine("Receiver and charge sap: stock satellite causes, device rules, drained charge, grouped names, and log gates.");
     }
 
     private static void VerifyChargeDisplays(bool chinese, GameObject device)
@@ -4361,6 +4503,8 @@ internal static partial class QuestPreviewProbe
             VerifyPoweredDevices(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
             VerifyEquipmentPower(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: false));
             VerifyChargeDisplays(chinese, Person(false, mobile: false, feet: false));
+            VerifyReceiverAndChargeSap(chinese, recoveryActor, Person(false, mobile: false, feet: false), Person(false, mobile: true, feet: true),
+                Person(false, mobile: false, feet: false), Person(false, mobile: false, feet: false));
             VerifyTurretNotice(chinese, recoveryActor, Person(false, mobile: false, feet: true));
             VerifyWindup(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: false, feet: false));
 

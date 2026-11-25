@@ -358,3 +358,17 @@
 0600B916,XRL.World.Parts.IPowerTransmission.HandleEvent(GetShortDescriptionEvent),0.169.0,沿用原版设备详情出口,实跑设备详情拼接四类系统的十六种描述
 06007967,XRL.World.AI.GoalHandlers.Kill.TryMissileWeapon,0.169.0,Harmony 听觉方位提示挂钩,实跑炮塔预热和右侧日志。核对可闻与静默及原回合消耗
 0600B131,XRL.World.Parts.MissileWeapon.MissileHit,0.169.0,Harmony 暴击粒子及既有命中片段,核对暴击原调用点与共用译文。复跑精神攻击无效和后续片段
+0600B7DD,XRL.World.Parts.BroadcastPowerReceiver.HandleEvent(GetShortDescriptionEvent),0.170.0,Harmony 接收器说明出口,实跑有无卫星接收分句和六种遮挡原因。核对原显示顺序及红色标记
+0600A8B3,XRL.World.Parts.FollowersGetTeleport.HandleEvent(GetShortDescriptionEvent),0.170.0,Harmony 共用设备说明查表,实跑传送说明及自定义词条回退
+0600A992,XRL.World.Parts.GreaseBoots.HandleEvent(GetShortDescriptionEvent),0.170.0,Harmony 共用设备说明查表,实跑蛛网通行说明及自定义词条回退
+0600AA2D,XRL.World.Parts.IntPropertyChanger.HandleEvent(GetShortDescriptionEvent),0.170.0,Harmony 共用设备说明查表,实跑疾跑说明并保留工匠上下文的状态摘要条件
+0600ADC3,XRL.World.Parts.TemperatureAdjuster.HandleEvent(GetShortDescriptionEvent),0.170.0,Harmony 共用设备说明查表,实跑升温和降温说明
+0600AE2B,XRL.World.Parts.Toolbox.HandleEvent(GetShortDescriptionEvent),0.170.0,Harmony 共用设备说明查表,实跑工具箱说明并保留状态摘要调用
+0600AF50,XRL.World.Parts.LatchesOn.HandleEvent(GetShortDescriptionEvent),0.170.0,Harmony 共用设备说明查表,实跑吸附说明中的回合数
+0600AF95,XRL.World.Parts.SapChargeOnHit.HandleEvent(GetShortDescriptionEvent),0.170.0,Harmony 共用设备说明查表,实跑汲电说明和自定义词条回退
+0600AF92,XRL.World.Parts.SapChargeOnHit.ctor,0.170.0,原默认句式由日志出口查表,保留原配置和两种结果句式键
+0600AF9B,XRL.World.Parts.SapChargeOnHit.CheckApply,0.170.0,Harmony 汲电日志出口,双语实跑对象、物品计数和归属。验证储能实值、静默和无电荷
+0600B7FF,XRL.World.Parts.Capacitor.HandleEvent(EffectAppliedEvent),0.170.0,既有设备严重故障死因查表,实跑玩家和同伴故障。核对原死因字段和右侧日志
+0600B837,XRL.World.Parts.Clockwork.HandleEvent(EffectAppliedEvent),0.170.0,既有设备严重故障死因查表,实跑玩家和同伴发条机构故障
+0600B8BD,XRL.World.Parts.Flywheel.HandleEvent(EffectAppliedEvent),0.170.0,既有设备严重故障死因查表,实跑玩家和同伴飞轮故障
+0600B8D2,XRL.World.Parts.FusionReactor.HandleEvent(EffectAppliedEvent),0.170.0,既有设备严重故障死因查表,实跑两类反应堆的玩家和同伴故障及原爆炸状态

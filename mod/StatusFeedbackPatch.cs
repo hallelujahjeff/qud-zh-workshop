@@ -1182,6 +1182,136 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch]
+    internal static class SavedDeviceRulePatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            typeof(FollowersGetTeleport), typeof(GreaseBoots), typeof(IntPropertyChanger), typeof(TemperatureAdjuster),
+            typeof(Toolbox), typeof(LatchesOn), typeof(SapChargeOnHit),
+        }.Select(type => AccessTools.DeclaredMethod(type, nameof(IPart.HandleEvent), new[] { typeof(GetShortDescriptionEvent) }));
+
+        private static string Translate(string original, string scope) => ClassicInterfaceText.Find(scope, original) ?? original;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var field = AccessTools.DeclaredField(original.DeclaringType, "BehaviorDescription");
+            int load = code.FindLastIndex(op => op.LoadsField(field));
+            if (load >= 0 && code.Skip(load + 1).Any(op => op.operand is MethodInfo method
+                && method.DeclaringType == typeof(XRL.Extensions) && method.Name == nameof(XRL.Extensions.AppendRules)))
+                code.InsertRange(load + 1, new[] {
+                    new CodeInstruction(OpCodes.Ldstr, "QudL10n.ItemEquipment.Device.SavedRules." + original.DeclaringType.Name),
+                    CodeInstruction.Call(typeof(SavedDeviceRulePatch), nameof(Translate)),
+                });
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(BroadcastPowerReceiver), nameof(BroadcastPowerReceiver.HandleEvent), new[] { typeof(GetShortDescriptionEvent) })]
+    internal static class BroadcastReceiverDescriptionPatch
+    {
+        private const string RulesPrefix = "\n{{rules|";
+        private const string ReceiverStart = RulesPrefix + "This object has a broadcast power receiver that can pick up electrical charge";
+        private const string ReceiverEnd = " from a nearby broadcast power transmitter.";
+        private const string OcclusionStart = "\n{{rules|Satellite broadcast power is currently occluded by {{R|";
+        private const string Scope = "QudL10n.ItemEquipment.Device.Satellite";
+
+        private static TextBuilder AppendReceiver(TextBuilder builder, string start, string satellite, string end)
+        {
+            if (QuestText.IsChinese && ClassicInterfaceText.Find("QudL10n.LOC-008075", start[RulesPrefix.Length..] + satellite + end) is string text)
+                return builder.Append(RulesPrefix).Append(text);
+            return builder.Append(start).Append(satellite).Append(end);
+        }
+
+        private static string Occlusion(string start, string reason, string end)
+        {
+            if (!QuestText.IsChinese)
+                return string.Concat(start, reason, end);
+            if (string.IsNullOrEmpty(reason))
+                return ClassicInterfaceText.Find(Scope, "OccludedUnknown") ?? string.Concat(start, reason, end);
+            return CharacterSheetText.Frame(Scope, "Occluded", ("reason", ClassicInterfaceText.Find(Scope + ".Reason", reason) ?? reason))
+                ?? string.Concat(start, reason, end);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var append = AccessTools.DeclaredMethod(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(string) });
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            int start = code.FindIndex(op => op.LoadsConstant(ReceiverStart));
+            int end = code.FindIndex(op => op.LoadsConstant(ReceiverEnd));
+            if (start >= 0 && end > start + 2 && code[start + 1].Calls(append) && code[end - 1].Calls(append) && code[end + 1].Calls(append))
+            {
+                foreach (int intermediate in new[] { start + 1, end - 1 })
+                {
+                    code[intermediate].opcode = OpCodes.Nop;
+                    code[intermediate].operand = null;
+                }
+                code[end + 1].opcode = OpCodes.Call;
+                code[end + 1].operand = AccessTools.DeclaredMethod(typeof(BroadcastReceiverDescriptionPatch), nameof(AppendReceiver));
+            }
+            int occluded = code.FindIndex(op => op.LoadsConstant(OcclusionStart));
+            if (occluded >= 0 && code[occluded + 3].Calls(concat))
+                code[occluded + 3].operand = AccessTools.DeclaredMethod(typeof(BroadcastReceiverDescriptionPatch), nameof(Occlusion));
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(SapChargeOnHit), nameof(SapChargeOnHit.CheckApply))]
+    internal static class ChargeSapMessagePatch
+    {
+        private const string Scope = "QudL10n.RightPanelLog.SapCharge";
+
+        private static string Render(string original, string raw, SapChargeOnHit part, GameObject victim, bool drainedVictim,
+            Dictionary<string, int> counts, Dictionary<string, GameObject> examples)
+        {
+            string template = ClassicInterfaceText.Find(Scope, raw);
+            if (template == null || counts == null)
+                return original;
+            string target = NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(victim));
+            var worn = counts.Select(row => {
+                string name = NativeParameterReplacers.StripRoundMarks(examples[row.Key].GetDisplayName(Single: true, Short: true, WithoutTitles: true, Reference: true));
+                return row.Value == 1 ? name : row.Value + "件" + name;
+            });
+            string items = counts.Count == 0 ? "" : target + "身上的" + string.Join("、", worn);
+            string origin = drainedVictim ? target + (items.Length == 0 ? "" : "和" + items) : items;
+            var builder = template.StartReplace().SetArgument("origin", origin, Silent: true);
+            if (raw.Contains("%w", StringComparison.Ordinal))
+            {
+                var receiver = part.ParentObject;
+                string name = CombatNoticeText.Actor(receiver);
+                if (!receiver.IsPlayer() && receiver.Equipped is GameObject holder && !receiver.HasProperName)
+                    name = CombatNoticeText.Actor(holder) + "的" + name;
+                builder.SetArgument("recipient", NativeParameterReplacers.StripRoundMarks(name), Silent: true);
+            }
+            return builder.ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var stock = FixedNoticePatch.StockOffsets(code);
+            int chosen = Array.IndexOf(stock, 0x0279);
+            int emit = Array.IndexOf(stock, 0x07C1);
+            var stored = AccessTools.DeclaredField(typeof(SapChargeOnHit), nameof(SapChargeOnHit.ChargeStoredMessage));
+            var output = AccessTools.DeclaredMethod(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.AddPlayerMessage),
+                new[] { typeof(string), typeof(string), typeof(bool) });
+            if (chosen < 1 || emit < 3 || !code[chosen - 1].LoadsField(stored) || !code[chosen].IsStloc() || code[chosen].LocalIndex() != 18
+                || !code[emit].Calls(output) || !code[emit - 3].IsLdloc() || code[emit - 3].LocalIndex() != 18
+                || original.GetMethodBody().LocalVariables[19].LocalType != typeof(Dictionary<string, int>)
+                || original.GetMethodBody().LocalVariables[20].LocalType != typeof(Dictionary<string, GameObject>))
+                return code;
+            var raw = generator.DeclareLocal(typeof(string));
+            code.InsertRange(emit - 2, new[] {
+                new CodeInstruction(OpCodes.Ldloc, raw), CodeInstruction.LoadArgument(0), CodeInstruction.LoadLocal(1),
+                CodeInstruction.LoadLocal(17), CodeInstruction.LoadLocal(19), CodeInstruction.LoadLocal(20),
+                CodeInstruction.Call(typeof(ChargeSapMessagePatch), nameof(Render)),
+            });
+            code.InsertRange(chosen, new[] { new CodeInstruction(OpCodes.Dup).MoveLabelsFrom(code[chosen]), new CodeInstruction(OpCodes.Stloc, raw) });
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(EnergyStorage), nameof(EnergyStorage.GetChargeStatus))]
     internal static class EnergyChargeDisplayPatch
     {

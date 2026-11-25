@@ -42,6 +42,9 @@ CHARGE_TAG = "QudL10n.ItemEquipment.Device.ChargeTag"
 CHARGE_STATUS_PREFIX = "Energy Charge Status "
 POWER_TRANSMISSION = "QudL10n.ItemEquipment.Device.Transmission"
 POWER_ASSEMBLY = "QudL10n Power Readout Assembly"
+SAVED_DEVICE_RULES = "QudL10n.ItemEquipment.Device.SavedRules."
+SATELLITE = "QudL10n.ItemEquipment.Device.Satellite"
+SAVED_SAP = "QudL10n.RightPanelLog.SapCharge"
 TURRET_CHIRP = ("QudL10n.RightPanelLog.LOC-014497", "Chirp")
 POWER_CELL_SLAG = ("QudL10n.RightPanelLog.LOC-004527", "=objectName1= burns into bright slag.")
 CELL_SUPPLY_TITLE = ("EnergyAmmoLoader SupplyWithCell PickOption",
@@ -383,6 +386,9 @@ def add(catalog, merged, release, audit):
     for (scope, key), node in inputs.items():
         if scope == CHARGE_TAG or scope == POWER_ASSEMBLY or scope.startswith(POWER_TRANSMISSION):
             write(scope, key, CLEAN.sub("", value(node)) + MARK)
+        if scope in {SAVED_SAP, SATELLITE, SATELLITE + ".Reason", "QudL10n.LOC-008075"} or scope.startswith(SAVED_DEVICE_RULES):
+            write(scope, key, CLEAN.sub("", value(node)) + MARK)
+    write(SATELLITE, "OccludedUnknown", "\n{{rules|卫星供电信号受到遮挡。}}" + MARK)
     write(*TURRET_CHIRP, CLEAN.sub("", value(inputs[TURRET_CHIRP])) + MARK)
     for (scope, key), node in inputs.items():
         if scope in (ACTIVE_PART_NAMES, ACTIVE_PART_NAMES + ".ButcheryTool"):
