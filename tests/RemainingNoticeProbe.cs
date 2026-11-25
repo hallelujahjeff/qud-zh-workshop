@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
 using ConsoleLib.Console;
 using HarmonyLib;
 using HistoryKit;
+using Newtonsoft.Json.Linq;
 using Qud.API;
 using XRL;
 using XRL.Collections;
@@ -446,7 +448,142 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
-    private static void VerifyGossipSharing(bool chinese)
+    private static GameObject gossipFixtureItem;
+    private static int gossipFixtureDisposals;
+
+    private static bool GossipFixtureFactions(ref List<string> __result)
+    {
+        __result = new List<string>();
+        return false;
+    }
+
+    private static bool GossipFixturePick(string Parent, ref string __result)
+    {
+        Check(Parent == "Item", "Gossip selected from a different item population.");
+        __result = "Gossip fixture";
+        return false;
+    }
+
+    private static bool GossipFixtureCreate(string Blueprint, ref GameObject __result)
+    {
+        if (Blueprint != "Gossip fixture")
+            return true;
+        __result = gossipFixtureItem;
+        return false;
+    }
+
+    private static bool GossipFixtureDestroy(GameObject __instance, ref bool __result)
+    {
+        if (__instance != gossipFixtureItem)
+            return true;
+        gossipFixtureDisposals++;
+        __result = true;
+        return false;
+    }
+
+    private static void VerifyGeneratedGossip(bool chinese, string auditDirectory)
+    {
+        var oldCore = XRLCore.Core;
+        var oldRng = (Stat.Rnd, Stat.Rand, Stat.Rnd4);
+        var oldGenders = Gender.Genders;
+        var oldNeuter = Gender.DefaultNeuter;
+        var core = Blank<XRLCore>();
+        var game = core.Game = Blank<XRLGame>();
+        game.Player = new GamePlayer();
+        var fixture = new Harmony("hallelujahjeff.qud.zh.gossip.fixture");
+        var source = HistoricSpice.root;
+        var active = chinese ? source["nativeTemplateReview"] : source;
+        var stories = (JArray)active["gossip"]["twoFaction"];
+        var group = (JArray)active["commonPhrases"]["group"];
+        var people = (JArray)active["commonPhrases"]["someone"];
+        Check((stories.Count, group.Count, people.Count) == (27, 7, 19), "The original gossip pool sizes changed.");
+        string first = chinese ? "{{C|苇族}}" : "{{C|Reed Folk}}";
+        string second = chinese ? "{{M|盐族}}" : "{{M|Salt Folk}}";
+        var audit = new List<string> { "Pool,Index,Display" };
+        static string Csv(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
+        string Expected(int index, string actor, string other)
+            => ((string)stories[index]).StartReplace().SetArgument("item", gossipFixtureItem, true)
+                .SetArgument("f1", actor).SetArgument("f2", other).ToString() + (chinese ? StatusMark : "");
+        void Patch(MethodBase target, string prefix)
+            => fixture.Patch(target, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), prefix)));
+        void Reset(int seed)
+        {
+            Stat.Rnd = new Random(seed * 53 + 42);
+            Stat.Rand = new Random(seed * 79 + 911);
+            Stat.Rnd4 = new Random(seed + 19);
+            game.sultanHistory = new History(0, new Random(seed));
+        }
+        (int, int, int, int) Next() => (Stat.Rnd.Next(), Stat.Rand.Next(), Stat.Rnd4.Next(), game.sultanHistory.r.Next());
+        void Record(string pool, int index, string display)
+            => audit.Add(string.Join(",", pool, index.ToString(), Csv(display)));
+        try
+        {
+            XRLCore.Core = core;
+            Gender.Genders = new StringMap<Gender> { ["neuter"] = Gender.DefaultNeuter = new Gender("neuter") };
+            gossipFixtureItem = new GameObject { GenderName = "neuter",
+                Render = new Render { DisplayName = chinese ? "{{Y|石匣}}〔本轮〕" : "{{Y|stone chest}}" } };
+            GC.SuppressFinalize(gossipFixtureItem);
+            gossipFixtureItem.SetBlueprint(new GameObjectBlueprint { Name = "Gossip fixture", Tags = new Dictionary<string, string>() });
+            Patch(AccessTools.Method(typeof(Factions), nameof(Factions.GetFactionNames)), nameof(GossipFixtureFactions));
+            Patch(AccessTools.Method(typeof(EncountersAPI), nameof(EncountersAPI.GetARandomDescendantOf)), nameof(GossipFixturePick));
+            Patch(AccessTools.Method(typeof(GameObject), nameof(GameObject.Create), new[] { typeof(string) }), nameof(GossipFixtureCreate));
+            Patch(AccessTools.Method(typeof(GameObject), nameof(GameObject.Destroy)), nameof(GossipFixtureDestroy));
+            var seen = new HashSet<int>();
+            for (int seed = 0; seed < 1024 && seen.Count < stories.Count; seed++)
+            {
+                Reset(seed);
+                int index = game.sultanHistory.r.Next(0, stories.Count);
+                if (!seen.Add(index))
+                    continue;
+                var next = Next();
+                Reset(seed);
+                gossipFixtureDisposals = 0;
+                string actual = Gossip.GenerateGossip_TwoFactions(first, second);
+                Check(actual == Expected(index, first, second) && Next() == next && gossipFixtureDisposals == 2,
+                    "Wrong native two-faction gossip or RNG at " + index + ": " + actual);
+                if (chinese && index is 0 or 1)
+                    Check(actual.Contains("石匣") && !actual.Contains("〔本轮〕") && !actual.Contains("{{Y|"), "A rumor leaked an item marker or color: " + actual);
+                if (chinese && index == 23)
+                    Check(actual.Contains("代表" + second + "一位首领的塑像"), "The reviewed effigy phrase was skipped.");
+                Record("gossip.twoFaction", index, actual);
+            }
+            Check(seen.Count == stories.Count, "Some two-faction stories never ran.");
+            var fragments = new HashSet<(bool Group, int Index)>();
+            for (int seed = 0; seed < 1024 && fragments.Count < group.Count + people.Count; seed++)
+            {
+                Reset(seed);
+                bool chooseGroup = 50.in100();
+                var pool = chooseGroup ? group : people;
+                int index = game.sultanHistory.r.Next(0, pool.Count);
+                if (!fragments.Add((chooseGroup, index)))
+                    continue;
+                int story = game.sultanHistory.r.Next(0, stories.Count);
+                var next = Next();
+                string fragment = (chooseGroup ? chinese ? "某个" : "some " : "") + (string)pool[index];
+                string expected = chooseGroup ? Expected(story, first, fragment) : Expected(story, fragment, first);
+                Reset(seed);
+                string actual = Gossip.GenerateGossip_OneFaction(first);
+                Check(actual == expected && Next() == next, "Wrong native anonymous faction or RNG: " + actual);
+                if (chinese && !chooseGroup && index is 1 or 9 or 11 or 18)
+                    Check(actual.StartsWith("某个人", StringComparison.Ordinal), "A reviewed anonymous actor was skipped: " + actual);
+                Record(chooseGroup ? "commonPhrases.group" : "commonPhrases.someone", index, actual);
+            }
+            Check(fragments.Count == group.Count + people.Count, "Some one-faction fragments never ran.");
+            File.WriteAllLines(Path.Combine(auditDirectory, "harmony-gossip-pools-" + (chinese ? "zh" : "en") + ".csv"), audit);
+            System.Console.WriteLine("Faction gossip: 27 stories and 26 anonymous actors rendered through the original generators and matched RNG draws.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            gossipFixtureItem = null;
+            Gender.Genders = oldGenders;
+            Gender.DefaultNeuter = oldNeuter;
+            (Stat.Rnd, Stat.Rand, Stat.Rnd4) = oldRng;
+            XRLCore.Core = oldCore;
+        }
+    }
+
+    private static void VerifyGossipSharing(bool chinese, string auditDirectory)
     {
         const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
         var patch = AccessTools.TypeByName(ns + "SecretSharingDisplayPatch");
@@ -486,6 +623,8 @@ internal static partial class QuestPreviewProbe
         string content = Strings._S("Journal - Observations", raw);
         Check(content == (chinese ? "卡德曾被称为萨卢姆。" : raw), "Missing existing stock observation.");
         var all = new HashSet<string>();
+        var openings = new List<string> { "Pool,Index,Display" };
+        var leadIns = ((JArray)HistoricSpice.root["gossip"]["leadIns"]).Select(token => (string)token).ToList();
         try
         {
             for (int seed = 0; all.Count < 5 && seed < 200; seed++)
@@ -511,6 +650,7 @@ internal static partial class QuestPreviewProbe
                 Check(note.Revealed && note.Attributes.Contains(faction.NoBuySecretString) && record.secretsRemaining == 0
                     && Stat.Rnd4.Next() == next && note.Text == content,
                     "Sharing changed the rumor, reveal flags, price count or original random draw.");
+                openings.Add("gossip.leadIns," + leadIns.IndexOf(lead) + ",\"" + lastPopup.Replace("\"", "\"\"") + "\"");
             }
             Check(all.Count == 5, "Only some actual gossip openings were covered.");
             var remark = new SharedObservationFixture { Text = "A neutral remark." };
@@ -560,6 +700,7 @@ internal static partial class QuestPreviewProbe
             ConversationUI.Speaker = priorSpeaker;
             XRLCore.Core = priorCore;
         }
+        File.WriteAllLines(Path.Combine(auditDirectory, "harmony-gossip-openings-" + (chinese ? "zh" : "en") + ".csv"), openings);
         System.Console.WriteLine("Remaining notices: stock water ritual popups, five gossip lead-ins, reveal flags, and original RNG verified.");
     }
 }

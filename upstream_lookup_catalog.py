@@ -20,6 +20,7 @@ MENTAL_ARMOR_FOOD = "CookingDomainFear_UnitBonusMA Description"
 TEMPLATE = re.compile(r"=[@A-Za-z][^=\n]{0,250}=|<(?:spice|entity|history)\.[^>]+>")
 PRONOUN = re.compile(r"(=spice\.entity:(subject|object|possessive)Pronoun(?:\|capitalize)?)=")
 CHRONICLE_TERMS = {"QudNativeReview Chronicle Color", "QudL10n.RightPanelLog.ChronicleWord"}
+GOSSIP_FRAME = "Faction Gossip Two Faction"
 SUPPORT = {
     ("Calendar Year", "=year= AR"),
     ("MakeAndList Default two-word join", " and "),
@@ -108,6 +109,17 @@ def spice_payload(merged):
     chance = reviewed["elements"]["chance"]
     chance["murdermethods"] = [text.replace("还是杀=spice.entity:objectPronoun=自己", "还是自尽")
                                for text in chance["murdermethods"]]
+    inputs = source_index(merged)
+    rumors = {raw: CLEAN.sub("", value(node)).replace("=item.name|strip=", "=item.name|strip|reviewZhWithoutMark=")
+              for (context, raw), node in inputs.items() if context == "QudL10n.RightPanelLog.GossipPool"}
+    actors = {raw: CLEAN.sub("", value(node)) for (context, raw), node in inputs.items()
+              if context == "QudL10n.RightPanelLog.GossipActor"}
+    pool = reviewed["gossip"]["twoFaction"]
+    people = reviewed["commonPhrases"]["someone"]
+    if len(rumors) != 3 or not rumors.keys() <= set(pool) or len(actors) != 1 or not actors.keys() <= set(people):
+        raise ValueError("Reviewed gossip variants must match their original pool entries.")
+    reviewed["gossip"]["twoFaction"] = [rumors.get(text, text) for text in pool]
+    reviewed["commonPhrases"]["someone"] = [actors.get(text, text) for text in people]
     interaction = reviewed["quests"]["InteractWithAnObject"]
     for stage in interaction.values():
         for key, phrases in stage.items():
@@ -172,6 +184,8 @@ def adapt(context, text):
         text = text.replace("=spouseName=", "=spouseName|reviewZhGeneratedName=")
     if context == "Campfire RollIngredients ingredient name":
         text = text.replace(".cookingIngredientName=", ".cookingIngredientName|reviewZhLiquidIngredient=")
+    if context == GOSSIP_FRAME:
+        text += MARK
     return text
 
 

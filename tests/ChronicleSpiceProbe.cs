@@ -908,7 +908,7 @@ internal static partial class QuestPreviewProbe
                     && abdication.GetEventProperty("tombInscriptionCategory") == (reigning ? "MeetsWithCounselors" : "CrownedSultan"),
                     "Actual abdication did not bind the reviewed phrase or changed its event branch.");
             }
-            VerifyAnnalWordDisplays(chinese, catalog, entries[0]);
+            VerifyAnnalWordDisplays(chinese, catalog, entries[0], directory);
             File.WriteAllLines(Path.Combine(directory, "harmony-chronicle-spice-" + (chinese ? "zh" : "en") + ".csv"), samples);
             System.Console.WriteLine("Annal and meal spice: 17 original call sites, 384 annal samples, 48 meals and both abdication branches.");
         }
@@ -1155,7 +1155,7 @@ internal static partial class QuestPreviewProbe
         }
     }
 
-    private static void VerifyAnnalWordDisplays(bool chinese, string catalog, HistoricEvent entry)
+    private static void VerifyAnnalWordDisplays(bool chinese, string catalog, HistoricEvent entry, string auditDirectory)
     {
         var rows = XElement.Load(catalog).Elements("string").ToArray();
         IEnumerable<string> Keys(string context) => rows.Where(row => (string)row.Attribute("Context") == context)
@@ -1205,17 +1205,41 @@ internal static partial class QuestPreviewProbe
             .SetArgument("drivenReason", "车轮脱落").SetArgument("professionRank", "apprentice").ToString();
         Check(apprentice.Contains(chinese ? "学徒" : "apprentice"), "Profession rank did not reach the chariot chronicle.");
 
-        int itemTypes = 0;
-        foreach (var pool in new[] { "weapons", "armor", "misc" })
+        string[] categories = { "weapons", "armor", "misc" };
+        var stockTypes = (JArray)spice["items"]["types"];
+        Check(stockTypes.Values<string>().SequenceEqual(categories.Select(category => "=spice:items." + category + ".!random=")),
+            "The original tavern item type selection no longer routes through the three expected pools.");
+        var pools = categories.Select(category => (JArray)spice["items"][category]).ToArray();
+        var chosen = new HashSet<(int Pool, int Index)>();
+        var byType = new List<string> { "Pool,Index,Raw,Display" };
+        static string Csv(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
+        var currentRandom = Stat.Rnd4;
+        try
         {
-            foreach (string raw in spice["items"][pool].Values<string>())
+            for (int seed = 0; seed < 1024 && chosen.Count < 14; seed++)
             {
-                if (chinese)
-                    Check(HasChinese("=item|reviewZhChronicleWord=".StartReplace().SetArgument("item", raw).ToString()),
-                        "Missing tavern item type translation: " + raw);
-                itemTypes++;
+                var reference = new Random(seed);
+                int group = reference.Next(0, pools.Length);
+                int index = reference.Next(0, pools[group].Count);
+                if (!chosen.Add((group, index)))
+                    continue;
+                Stat.Rnd4 = new Random(seed);
+                string raw = entry.Expand("spice.items.types.!random");
+                Check(raw == (string)pools[group][index] && Stat.Rnd4.Next() == reference.Next(),
+                    "The original item pool selection changed: " + raw);
+                string item = chinese ? "=item|reviewZhChronicleWord=".StartReplace().SetArgument("item", raw).ToString() : raw;
+                string display = Template(tavern, buy).SetArgument("region", "盐丘").SetArgument("location", "乔帕")
+                    .SetArgument("itemDescription", "glazed").SetArgument("itemType", raw).SetArgument("itemName", "兰石").ToString();
+                Check(display.Contains((chinese ? "上釉的" : "glazed ") + item) && (!chinese || HasChinese(item)),
+                    "The native tavern gospel did not render the selected item type: " + display);
+                byType.Add(string.Join(",", "items." + categories[group], index.ToString(), Csv(raw), Csv(display)));
             }
         }
+        finally
+        {
+            Stat.Rnd4 = currentRandom;
+        }
+        File.WriteAllLines(Path.Combine(auditDirectory, "harmony-tavern-item-types-" + (chinese ? "zh" : "en") + ".csv"), byType);
         int colors = 0;
         const string sky = "HistoricEvent UnderWeirdSky cognomen";
         var noun = new GenderedNoun("iron gauntlet", new Gender("neuter"));
@@ -1230,7 +1254,8 @@ internal static partial class QuestPreviewProbe
             }
             colors++;
         }
-        Check(ranks == 21 && itemTypes == 14 && colors == 34, "Incomplete original chronicle vocabulary checks.");
+        Check(ranks == 21 && chosen.Count == 14 && colors == 34, "Incomplete original chronicle vocabulary checks.");
         System.Console.WriteLine("Historical vocabulary: forge and tavern terms, 21 professions, 14 item types and 34 colors.");
+        System.Console.WriteLine("Tavern items: 14 stock leaves reached the native gospel template through three original type pools.");
     }
 }

@@ -933,9 +933,10 @@ internal static partial class QuestPreviewProbe
             VerifyRelicNames(chinese, catalog);
             VerifyItemNaming(chinese, catalog);
             VerifyVillageQuestDisplays(chinese, gameData, workshop, Path.GetDirectoryName(auditPath));
+            VerifyGeneratedGossip(chinese, Path.GetDirectoryName(auditPath));
             WithWorkshopStatusStrings(chinese, workshop, () =>
             {
-                VerifyGossipSharing(chinese);
+                VerifyGossipSharing(chinese, Path.GetDirectoryName(auditPath));
                 VerifyPsycheRewards(chinese);
             });
             string cookbookTitle = VerifyCookbookTitles(chinese, gameData, catalog, markovDialogueFrames);
