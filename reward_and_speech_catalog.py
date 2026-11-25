@@ -20,6 +20,14 @@ DYNAMIC_QUEST = "DynamicQuestConversationHelper "
 CONVERSATION_FAILURE = "ConversationScript Fail "
 PRONOUN_EXCHANGE = "ConversationScript PronounExchange"
 WATER_RITUAL_FAILURE = "QudL10n.DialogueFaction.WaterRitual.Begin"
+WATER_RITUAL = "QudL10n.DialogueFaction.WaterRitual"
+WATER_RITUAL_NARRATION = "QudL10n.RightPanelLog.WaterRitual"
+WATER_RITUAL_JOURNAL = "QudL10n.QuestJournal.WaterRitual"
+WATER_RITUAL_SCOPES = {
+    WATER_RITUAL, WATER_RITUAL_JOURNAL, WATER_RITUAL_NARRATION,
+    WATER_RITUAL + ".CookingOffer", WATER_RITUAL + ".MutationCategory",
+    *(WATER_RITUAL_NARRATION + "." + kind for kind in ("Gift", "Joined", "Circle", "MutationLesson", "MentalMutationMessage", "SkillStory", "Craft", "Hermit")),
+}
 LIBRARY = "QudL10n.DialogueFaction.LibraryDonation"
 LIBRARY_ACTIONS = "QudL10n.DialogueFaction.Actions"
 LIBRARY_FIXED = (
@@ -52,6 +60,49 @@ PSYCHE_LINES.update({
     branch + ".Gospel": ("QudL10n.RightPanelLog.PsycheGospel", branch)
     for branch in ("Encoded", "Vanished", "Ordinary")
 })
+
+
+def water_ritual(root, inputs):
+    menu, panel, journal = WATER_RITUAL, WATER_RITUAL_NARRATION, WATER_RITUAL_JOURNAL
+
+    def write(scope, key, text, marked=True):
+        text = CLEAN.sub("", text)
+        if marked:
+            body = text.rstrip("\n")
+            text = body + MARK + text[len(body):]
+        ET.SubElement(root, "string", Context=scope, ID=key, Value=text, QudL10nScoped="true")
+
+    def reviewed(scope, key):
+        return value(inputs[scope, key])
+
+    summary = reviewed(menu, "Summary").replace("|reviewZhReference=", "=").replace("为 {{", "为{{").replace("授予 {{", "授予{{").replace("}} 点", "}}点")
+    write(menu, "Summary", summary)
+    for key in ("Cost", "NoSecrets", "NoReputation", "Incompatible", "You can't be mutated."):
+        write(menu, key, reviewed(menu, key))
+    write(menu, "ModOffer", "[{{W|物品改装}}] - {{C|=mod=}}")
+    for (scope, key), node in inputs.items():
+        if scope in {menu + ".CookingOffer", menu + ".MutationCategory", panel + ".MentalMutationMessage"}:
+            write(scope, key, value(node).replace("=subject.name=", "=subject.name|reviewZhWithoutMark="),
+                  marked=scope != menu + ".MutationCategory")
+    village = reviewed("QudL10n.LOC-010932", "What a savory smell! Teach me to cook the favorite dish of =villageName=.\n")
+    write(menu + ".CookingOffer", "Village", village)
+    write(panel, "Ritual", reviewed(panel, "Ritual"))
+    write(journal, "Shared", reviewed(journal, "Shared"))
+    saga = "QudL10n.LOC-001691"
+    mural = next(value(node) for (scope, key), node in inputs.items() if scope == saga and key.startswith("In sacred ritual =historyName="))
+    gospel = next(value(node) for (scope, key), node in inputs.items() if scope == saga and key.startswith("<spice.elements."))
+    write(journal, "Mural", mural)
+    write(journal, "Gospel", gospel)
+    write(journal, "GospelNoFaction", gospel.replace("，由此加深了与=factionName=的友谊", "，由此加深了彼此的情谊"))
+    for loc, sub, source, key in (
+        ("001697", "Gift", "Gift", "Gift"), ("001704", "MutationLesson", "Mutation", "Mutation"),
+        ("001705", "Joined", "Joined", "Joined"), ("001707", "Circle", "You receive =item.a.name=!", "Received"),
+        ("001714", "Craft", "Learned", "Mod"), ("001715", "Craft", "Learned", "Item"),
+        ("003261", "Hermit", "You bothered =objectName1= again.", "Bothered"),
+    ):
+        write(panel + "." + sub, key, reviewed("QudL10n.RightPanelLog.LOC-" + loc, source))
+    story = next(value(node) for (scope, _), node in inputs.items() if scope == "QudL10n.RightPanelLog.LOC-001712")
+    write(panel + ".SkillStory", "Story", story)
 REWARD_KEYS = (
     "In return for your service, you receive:\n",
     "failed energy relay x=count=",
@@ -133,6 +184,7 @@ def add(catalog, merged):
     for key in ("TooFar", "NeedLiquid"):
         text = CLEAN.sub("", value(inputs["QudL10n.DialogueFaction.WaterRitual", key]))
         ET.SubElement(root, "string", Context=WATER_RITUAL_FAILURE, ID=key, Value=text + MARK, QudL10nScoped="true")
+    water_ritual(root, inputs)
     for key in (*LIBRARY_FIXED, "BookChoice", "DonationXP"):
         text = CLEAN.sub("", value(inputs[LIBRARY_ACTIONS, key]))
         ET.SubElement(root, "string", Context=LIBRARY, ID=key, Value=text + MARK, QudL10nScoped="true")

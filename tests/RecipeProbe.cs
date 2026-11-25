@@ -484,10 +484,20 @@ internal static partial class QuestPreviewProbe
 
         var faction = AccessTools.Field(typeof(WaterRitual), "_RecordFaction");
         var savedFaction = faction.GetValue(null);
+        var savedSpeaker = ConversationUI.Speaker;
         try
         {
             faction.SetValue(null, Blank<Faction>());
             var ritual = new RecipeOfferFixture { Recipe = learned.Recipe, Reputation = 11 };
+            var chef = new GameObject { Render = new Render { DisplayName = "{{G|厨师}}" } };
+            GC.SuppressFinalize(chef);
+            chef.SetBlueprint(new GameObjectBlueprint { Name = "Ritual recipe chef fixture" });
+            ConversationUI.Speaker = chef;
+            const string recipeName = "{{W|Apple Matz}}";
+            string lessonText = (string)AccessTools.DeclaredMethod(lesson, "Shared").Invoke(null,
+                new object[] { "The chef shares", " the recipe for {{W|", recipeName, "}}!", ritual });
+            Check(lessonText == (chinese ? chef.ShortDisplayName + "把{{W|苹果马茨薄饼}}的食谱教给了你！" + StatusMark
+                : "The chef shares the recipe for {{W|" + recipeName + "}}!"), "The existing ritual recipe lesson failed its colored display: " + lessonText);
             foreach (var (outer, price) in new[] { ("g", "C"), ("K", "r"), ("K", "") })
             {
                 ritual.OuterColor = outer;
@@ -502,6 +512,7 @@ internal static partial class QuestPreviewProbe
         finally
         {
             faction.SetValue(null, savedFaction);
+            ConversationUI.Speaker = savedSpeaker;
         }
         System.Console.WriteLine("Fixed recipes: ten stock names, eight descriptions, menu order, colored and silent lessons, and unmodified identities.");
     }

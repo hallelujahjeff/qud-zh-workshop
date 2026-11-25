@@ -50,7 +50,7 @@ from journal_note_catalog import (CHAVVAH, CLASSIC_DISPLAYS as CLASSIC_JOURNAL_D
 from liquid_notice_catalog import DRINK, DROP, FRENZY, GLITCH, LIQUID_DAMAGE, PELLET, SLIP, SOUP, SOURCE_ALIASES, SUNSLAG, SUNSLAG_JOURNAL, TONGUE
 from reward_and_speech_catalog import (
     CONVERSATION_FAILURE, COUNCIL, COUNCIL_MENU, DYNAMIC_QUEST, LIBRARY, PRONOUN_EXCHANGE, PSYCHE, RECEIVE_ITEM, REWARD,
-    WATER_RITUAL_FAILURE, WRAPPER,
+    WATER_RITUAL_FAILURE, WATER_RITUAL_SCOPES, WRAPPER,
 )
 from village_coda_catalog import ENDING, DISCOVERY, STRUCTURES as CODA_STRUCTURES
 from end_game_catalog import CONFIRM, CULT, SAVE_RESULT
@@ -318,7 +318,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(kind + " Postfix" for kind in ITEM_DECORATIONS)
     # The dialogue probe runs the stock renderer and compares random draws and voice insertions.
     runtime_only.update(SPEECH)
-    runtime_only.update({COUNCIL, COUNCIL_MENU, LIBRARY, WATER_RITUAL_FAILURE})
+    runtime_only.update({COUNCIL, COUNCIL_MENU, LIBRARY, WATER_RITUAL_FAILURE} | WATER_RITUAL_SCOPES)
     runtime_only.update(context for context, _ in fields
                         if context.startswith((DYNAMIC_QUEST, CONVERSATION_FAILURE, PRONOUN_EXCHANGE)))
     runtime_only.update(context for context, _ in fields if context.startswith("QudL10n.Results.Achievement."))

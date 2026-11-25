@@ -270,3 +270,24 @@
 06005997,XRL.World.Reputation.Modify,0.162.0,Harmony 声望显示挂钩,双语实跑两种明细出口、五种水礼原因和五种新态度
 060059B2,XRL.World.Reputation.ApplyFactionWorshipAttitudes,0.162.0,Harmony 神龛总览挂钩,双语实跑九种总览并核对分值和隐藏派系
 060059BA,XRL.World.Reputation.ApplyFactionBlasphemyAttitudes,0.162.0,Harmony 神龛总览挂钩,双语实跑十种总览并核对分值和隐藏派系
+06007F9B,XRL.World.Conversations.Parts.WaterRitual.HandleEvent(DisplayTextEvent),0.163.0,Harmony 水礼面板挂钩,实跑公开和隐藏派系及颜色、正负显示和段落
+06007F9E,XRL.World.Conversations.Parts.WaterRitual.PerformRitual,0.163.0,Harmony 水礼开场挂钩,实跑原方法并核对带色液体和完成标记
+06007FA0,XRL.World.Conversations.Parts.WaterRitual.AddAccomplishment,0.163.0,Harmony 水礼记录挂钩,实跑三处叙事出口并核对日志字段和姓名占位符
+06007FB2,XRL.World.Conversations.Parts.WaterRitualBuyItem.HandleEvent(EnteredElementEvent),0.163.0,Harmony 赠礼挂钩,核对原版分支和带色物品名
+06007FBB,XRL.World.Conversations.Parts.WaterRitualBuySecret.RevealEntry,0.163.0,既有秘密分享补丁,轮跑五种实际传闻开头、食谱、地点和苏丹传记，原随机顺序与秘密计数一致
+06007FBD,XRL.World.Conversations.Parts.WaterRitualBuySecret.HandleEvent(EnteredElementEvent),0.163.0,Harmony 秘密耗尽挂钩,实跑无秘密可买分支
+06007FBE,XRL.World.Conversations.Parts.WaterRitualBuySecret.HandleEvent(GetChoiceTagEvent),0.163.0,Harmony 费用显示挂钩,实跑原版声望费用颜色和数值
+06007FC2,XRL.World.Conversations.Parts.WaterRitualCookingRecipe.GetSpecificRecipe,0.163.0,Harmony 食谱话术显示挂钩,在 PrepareTextEvent 核对固定话术、村庄名和第三方自定义原文
+06007FC6,XRL.World.Conversations.Parts.WaterRitualCookingRecipe.HandleEvent(EnteredElementEvent),0.163.0,既有食谱教学补丁,核对原版入口和苹果马茨薄饼的带色中文提示
+06007FD1,XRL.World.Conversations.Parts.WaterRitualGainMutation.HandleEvent(EnteredElementEvent),0.163.0,Harmony 变异教学挂钩,核对原版成功出口和带色变异名
+06007FDD,XRL.World.Conversations.Parts.WaterRitualJoinParty.HandleEvent(EnteredElementEvent),0.163.0,Harmony 入队提示挂钩,核对入队与提示的原版调用位置及主体
+06007FDE,XRL.World.Conversations.Parts.WaterRitualJoinParty.HandleEvent(GetChoiceTagEvent),0.163.0,Harmony 费用显示挂钩,实跑原版声望费用颜色和数值
+06007FF0,XRL.World.Conversations.Parts.WaterRitualNephilimPacify.TryGiveCircle,0.163.0,Harmony 圣环奖励挂钩,核对原版领取出口和带色物品名
+06007FF1,XRL.World.Conversations.Parts.WaterRitualNephilimPacify.HandleEvent(GetChoiceTagEvent),0.163.0,Harmony 费用显示挂钩,实跑原版声望费用颜色和数值
+06007FF7,XRL.World.Conversations.Parts.WaterRitualRandomMutation.HandleEvent(EnteredElementEvent),0.163.0,Harmony 变异叙事和拒绝挂钩,实跑三种拒绝并用原渲染器回放聚合心智文字
+06008006,XRL.World.Conversations.Parts.WaterRitualSellSecret.HandleEvent(EnteredElementEvent),0.163.0,Harmony 声望额度耗尽挂钩,实跑声望额度为零的拒绝
+0600800B,XRL.World.Conversations.Parts.WaterRitualSkillPoint.HandleEvent(EnteredElementEvent),0.163.0,Harmony 技能点回忆挂钩,核对原版奖励调用及中文剧情
+06008010,XRL.World.Conversations.Parts.WaterRitualTinkeringRecipe.HandleEvent(PrepareTextEvent),0.163.0,Harmony 图纸选项显示挂钩,实跑改装类型标签和带色图纸名
+06008011,XRL.World.Conversations.Parts.WaterRitualTinkeringRecipe.HandleEvent(EnteredElementEvent),0.163.0,Harmony 学会制作提示挂钩,核对原版物品和改装两种奖励出口及颜色
+06008012,XRL.World.Conversations.Parts.WaterRitualTinkeringRecipe.HandleEvent(GetChoiceTagEvent),0.163.0,Harmony 费用显示挂钩,实跑原版声望费用颜色和数值
+06009D98,XRL.World.Parts.WaterRitualRecord.HandleEvent(BeginConversationEvent),0.163.0,Harmony 隐士违约提示挂钩,实跑只扣一次声望并核对提醒与原账目

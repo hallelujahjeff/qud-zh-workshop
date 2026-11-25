@@ -14,6 +14,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Conversations.Parts;
     using XRL.World.Parts;
     using XRL.World.Text;
+    using XRL.World.Tinkering;
 
     [HarmonyPatch(typeof(SpindleNegotiation), nameof(SpindleNegotiation.FireEvent), new[] { typeof(Event) })]
     internal static class SpindleCouncilDisplayPatch
@@ -129,6 +130,241 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (sites.Length == 2)
                 foreach (int i in sites)
                     code[i].operand = AccessTools.Method(typeof(WaterRitualFailurePatch), nameof(Render));
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class WaterRitualDisplayPatch
+    {
+        private const string Scope = "QudL10n.DialogueFaction.WaterRitual";
+        private const string Journal = "QudL10n.QuestJournal.WaterRitual";
+        private const string Narration = "QudL10n.RightPanelLog.WaterRitual";
+        private const string Cooking = Scope + ".CookingOffer";
+        private const string MentalMessage = Narration + ".MentalMutationMessage";
+
+        private static readonly Type[] CostTags = {
+            typeof(WaterRitualBuySecret), typeof(WaterRitualJoinParty), typeof(WaterRitualNephilimPacify), typeof(WaterRitualTinkeringRecipe),
+        };
+
+        private static readonly (Type Owner, Type Event, int Offset, string Hook)[] Sites = {
+            (typeof(WaterRitualBuyItem), typeof(EnteredElementEvent), 0x91, nameof(Gift)),
+            (typeof(WaterRitualBuySecret), typeof(EnteredElementEvent), 0x3B, nameof(NoSecrets)),
+            (typeof(WaterRitualSellSecret), typeof(EnteredElementEvent), 0x3B, nameof(NoReputation)),
+            (typeof(WaterRitualJoinParty), typeof(EnteredElementEvent), 0x6C, nameof(Joined)),
+            (typeof(WaterRitualGainMutation), typeof(EnteredElementEvent), 0x6A, nameof(MutationLesson)),
+            (typeof(WaterRitualRandomMutation), typeof(EnteredElementEvent), 0x37, nameof(Incompatible)),
+            (typeof(WaterRitualSkillPoint), typeof(EnteredElementEvent), 0x43, nameof(SkillStory)),
+            (typeof(WaterRitualTinkeringRecipe), typeof(EnteredElementEvent), 0xA6, nameof(CraftMod)),
+            (typeof(WaterRitualTinkeringRecipe), typeof(EnteredElementEvent), 0x133, nameof(CraftItem)),
+            (typeof(WaterRitualTinkeringRecipe), typeof(PrepareTextEvent), 0x3C, nameof(ModOffer)),
+            (typeof(WaterRitualRecord), typeof(BeginConversationEvent), 0x5E, nameof(Hermit)),
+        };
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(WaterRitual), nameof(WaterRitual.HandleEvent), new[] { typeof(DisplayTextEvent) });
+            yield return AccessTools.DeclaredMethod(typeof(WaterRitual), nameof(WaterRitual.PerformRitual));
+            yield return AccessTools.DeclaredMethod(typeof(WaterRitual), nameof(WaterRitual.AddAccomplishment));
+            yield return AccessTools.DeclaredMethod(typeof(WaterRitualNephilimPacify), nameof(WaterRitualNephilimPacify.TryGiveCircle));
+            yield return AccessTools.DeclaredMethod(typeof(WaterRitualCookingRecipe), nameof(WaterRitualCookingRecipe.HandleEvent), new[] { typeof(PrepareTextEvent) });
+            foreach (var owner in CostTags)
+                yield return AccessTools.DeclaredMethod(owner, nameof(IConversationPart.HandleEvent), new[] { typeof(GetChoiceTagEvent) });
+            foreach (var pair in Sites.Select(site => (site.Owner, site.Event)).Distinct())
+                yield return AccessTools.DeclaredMethod(pair.Owner, nameof(IConversationPart.HandleEvent), new[] { pair.Event });
+        }
+
+        private static bool Summary(DisplayTextEvent e)
+        {
+            if (ClassicInterfaceText.Find(Scope, "Summary") is not string frame)
+                return false;
+            var faction = WaterRitual.RecordFaction;
+            string target = faction.Visible ? "{{C|" + CombatNoticeText.Reference(faction.GetFormattedName()) + "}}"
+                : CombatNoticeText.Reference(The.Speaker.GetReferenceDisplayName(Stripped: true, WithIndefiniteArticle: true));
+            int reputation = faction.CurrentReputation;
+            string source = faction.Visible
+                ? The.Speaker.T(Stripped: true, WithoutTitles: true, Short: true, BaseOnly: true) : "对方";
+            e.Text.Append(frame.StartReplace().SetArgument("target", target)
+                .SetArgument("reputation", reputation).SetArgument("source", CombatNoticeText.Reference(source))
+                .SetArgument("available", WaterRitual.Record.totalFactionAvailable).ToString());
+            return true;
+        }
+
+        private static string Opening(string[] parts)
+            => CharacterSheetText.Frame(Narration, "Ritual", ("liquid", parts[1]), ("speaker", parts[3])) ?? string.Concat(parts);
+
+        private static string Shared(string[] parts)
+            => CharacterSheetText.Frame(Journal, "Shared", ("liquid", parts[1]), ("speaker", parts[3])) ?? string.Concat(parts);
+
+        private static string Mural(string[] parts)
+            => CharacterSheetText.Frame(Journal, "Mural", ("historyName", "=name="), ("liquid", parts[3]), ("speakerName", parts[5]))
+                ?? string.Concat(parts);
+
+        private static string Gospel(string[] parts)
+            => CharacterSheetText.Frame(Journal, string.IsNullOrEmpty(parts[5]) ? "GospelNoFaction" : "Gospel",
+                ("domain", parts[1]), ("historyName", "=name="), ("factionName", CombatNoticeText.Reference(parts[5])), ("speakerName", parts[7]))
+                ?? string.Concat(parts);
+
+        private static string Cost(string[] parts)
+            => CharacterSheetText.Frame(Scope, "Cost", ("lowlight", parts[1]), ("numeric", parts[3]), ("cost", parts[5]))
+                ?? string.Concat(parts);
+
+        private static string SpeakerNotice(string scope, string key, params (string Name, string Value)[] arguments)
+        {
+            if (!QuestText.IsChinese)
+                return null;
+            var speaker = ("speaker", CombatNoticeText.Name(The.Speaker));
+            return CharacterSheetText.Frame(scope, key, arguments.Prepend(speaker).ToArray());
+        }
+
+        private static string Gift(string actor, string infix, string item, string suffix)
+            => SpeakerNotice(Narration + ".Gift", "Gift", ("item", CombatNoticeText.Reference(item))) ?? string.Concat(actor, infix, item, suffix);
+
+        private static string NoSecrets(string actor, string suffix)
+            => SpeakerNotice(Scope, "NoSecrets") ?? string.Concat(actor, suffix);
+
+        private static string NoReputation(string actor, string suffix)
+            => SpeakerNotice(Scope, "NoReputation") ?? string.Concat(actor, suffix);
+
+        private static string Joined(string actor, string suffix)
+            => SpeakerNotice(Narration + ".Joined", "Joined") ?? string.Concat(actor, suffix);
+
+        private static string Circle(string prefix, string item, string suffix)
+            => CharacterSheetText.Frame(Narration + ".Circle", "Received", ("item", CombatNoticeText.Reference(item))) ?? string.Concat(prefix, item, suffix);
+
+        private static string Hermit(string prefix, string hermit, string suffix)
+            => CharacterSheetText.Frame(Narration + ".Hermit", "Bothered", ("objectName1", CombatNoticeText.Reference(hermit)))
+                ?? string.Concat(prefix, hermit, suffix);
+
+        private static string MutationLesson(string[] parts)
+            => SpeakerNotice(Narration + ".MutationLesson", "Mutation", ("mutation", parts[3])) ?? string.Concat(parts);
+
+        private static string Incompatible(string prefix, string category, string suffix)
+            => ClassicInterfaceText.Find(Scope + ".MutationCategory", category) is string translated
+                ? CharacterSheetText.Frame(Scope, "Incompatible", ("category", translated)) ?? string.Concat(prefix, category, suffix)
+                : string.Concat(prefix, category, suffix);
+
+        private static string CannotMutate(string raw) => ClassicInterfaceText.Find(Scope, raw) ?? raw;
+        private static string MentalNarration(string raw) => ClassicInterfaceText.Find(MentalMessage, raw) ?? raw;
+        private static string MutationName(MutationEntry entry) => QuestText.IsChinese ? entry.GetDisplayName(false) : entry.Name;
+        private static string CookingOffer(string raw)
+        {
+            if (ClassicInterfaceText.Find(Cooking, raw) is string translated)
+                return translated;
+            const string prefix = "What a savory smell! Teach me to cook the favorite dish of ";
+            const string suffix = ".\n";
+            if (!QuestText.IsChinese || raw == null || !raw.StartsWith(prefix, StringComparison.Ordinal)
+                || !raw.EndsWith(suffix, StringComparison.Ordinal))
+                return raw;
+            string village = raw.Substring(prefix.Length, raw.Length - prefix.Length - suffix.Length);
+            return CharacterSheetText.Frame(Cooking, "Village", ("villageName", PlaceText.Present(village))) ?? raw;
+        }
+
+        private static string SkillStory(string prefix, string speaker, string suffix)
+            => SpeakerNotice(Narration + ".SkillStory", "Story") ?? string.Concat(prefix, speaker, suffix);
+
+        private static string ModOffer(string prefix, string infix, string suffix, WaterRitualTinkeringRecipe ritual)
+            => CharacterSheetText.Frame(Scope, "ModOffer", ("mod", TinkeringSchematicDisplayPatch.SchematicName(ritual.Data)))
+                ?? string.Concat(prefix, infix, suffix);
+
+        private static string CraftMod(string actor, string infix, string mod, string suffix, WaterRitualTinkeringRecipe ritual)
+            => SpeakerNotice(Narration + ".Craft", "Mod", ("mod", TinkeringSchematicDisplayPatch.SchematicName(ritual.Data)))
+                ?? string.Concat(actor, infix, mod, suffix);
+
+        private static string CraftItem(string actor, string infix, string item, string suffix)
+            => SpeakerNotice(Narration + ".Craft", "Item", ("item", CombatNoticeText.Reference(item))) ?? string.Concat(actor, infix, item, suffix);
+
+        private static string PluralItem(string item)
+            => QuestText.IsChinese && !string.IsNullOrEmpty(item) && item.Any(c => c >= '\u3400' && c <= '\u9fff')
+                ? item : Grammar.Pluralize(item);
+
+        [HarmonyPriority(Priority.First)]
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original, ILGenerator generator)
+        {
+            var code = instructions.ToList();
+            var offsets = FixedNoticePatch.StockOffsets(code);
+            var host = typeof(WaterRitualDisplayPatch);
+            var owner = original.DeclaringType;
+            var ev = original.GetParameters().FirstOrDefault()?.ParameterType;
+            var edits = new List<(int Index, CodeInstruction Instruction)>();
+
+            int At(int offset) => Array.IndexOf(offsets, offset);
+            void Bind(int offset, string hook, bool instance = false)
+            {
+                int at = At(offset);
+                var method = AccessTools.DeclaredMethod(host, hook);
+                if (at < 0 || code[at].operand is not MethodInfo prior || prior.DeclaringType != typeof(string)
+                    || prior.Name != nameof(string.Concat) || !prior.GetParameters().Select(p => p.ParameterType)
+                        .SequenceEqual(method.GetParameters().Take(method.GetParameters().Length - (instance ? 1 : 0)).Select(p => p.ParameterType)))
+                    return;
+                if (instance)
+                    edits.Add((at, CodeInstruction.LoadArgument(0).MoveLabelsFrom(code[at])));
+                code[at].operand = method;
+            }
+
+            if (ev == typeof(DisplayTextEvent) && owner == typeof(WaterRitual))
+            {
+                int tail = At(0x103);
+                if (code.Any(op => op.LoadsConstant("\n\n{{C|-----}}\n{{y|Your reputation with ")) && tail >= 0 && code[tail].IsLdarg(0))
+                {
+                    var complete = generator.DefineLabel();
+                    code[tail].labels.Add(complete);
+                    code.InsertRange(0, new[] {
+                        CodeInstruction.LoadArgument(1), CodeInstruction.Call(host, nameof(Summary)),
+                        new CodeInstruction(OpCodes.Brtrue, complete),
+                    });
+                }
+                return code;
+            }
+            if (owner == typeof(WaterRitual))
+            {
+                if (original.Name == nameof(WaterRitual.PerformRitual))
+                    Bind(0x56, nameof(Opening));
+                else
+                {
+                    Bind(0x77, nameof(Shared));
+                    Bind(0xB7, nameof(Mural));
+                    Bind(0x14E, nameof(Gospel));
+                }
+            }
+            if (owner == typeof(WaterRitualNephilimPacify) && ev == null)
+                Bind(0x65, nameof(Circle));
+            if (ev == typeof(GetChoiceTagEvent))
+                Bind(0x4F, nameof(Cost));
+            foreach (var site in Sites)
+                if (site.Owner == owner && site.Event == ev)
+                    Bind(site.Offset, site.Hook, site.Hook is nameof(CraftMod) or nameof(ModOffer));
+            if (owner == typeof(WaterRitualTinkeringRecipe) && ev != typeof(GetChoiceTagEvent))
+            {
+                var pluralize = AccessTools.Method(typeof(Grammar), nameof(Grammar.Pluralize), new[] { typeof(string) });
+                foreach (var op in code.Where(op => op.Calls(pluralize)))
+                    op.operand = AccessTools.DeclaredMethod(host, nameof(PluralItem));
+            }
+            if (owner == typeof(WaterRitualRandomMutation))
+            {
+                int message = At(0x6C);
+                if (message > 0 && code[message].Calls(AccessTools.Method(typeof(GameText), nameof(GameText.StartReplace), new[] { typeof(string) })))
+                    edits.Add((message, CodeInstruction.Call(host, nameof(MentalNarration)).MoveLabelsFrom(code[message])));
+                int name = At(0x8C);
+                if (name >= 0 && code[name].LoadsField(AccessTools.Field(typeof(IPartEntry), nameof(IPartEntry.Name))))
+                {
+                    code[name].opcode = OpCodes.Call;
+                    code[name].operand = AccessTools.DeclaredMethod(host, nameof(MutationName));
+                }
+                int refusal = code.FindIndex(op => op.LoadsConstant("You can't be mutated."));
+                if (refusal >= 0)
+                    edits.Add((refusal + 1, CodeInstruction.Call(host, nameof(CannotMutate))));
+            }
+            if (owner == typeof(WaterRitualCookingRecipe))
+            {
+                var field = AccessTools.Field(owner, nameof(WaterRitualCookingRecipe.Text));
+                var append = AccessTools.Method(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(string) });
+                int at = Enumerable.Range(1, code.Count - 1).SingleOrDefault(i => code[i - 1].LoadsField(field) && code[i].Calls(append));
+                if (at > 0)
+                    edits.Add((at, CodeInstruction.Call(host, nameof(CookingOffer)).MoveLabelsFrom(code[at])));
+            }
+            foreach (var edit in edits.OrderByDescending(edit => edit.Index))
+                code.Insert(edit.Index, edit.Instruction);
             return code;
         }
     }

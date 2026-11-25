@@ -22,6 +22,7 @@ using XRL.World.Effects;
 using XRL.World.Parts;
 using XRL.World.Parts.Mutation;
 using XRL.World.Text;
+using XRL.World.Tinkering;
 using XRL.World.ZoneParts;
 using Strings = XRL.Language.Strings;
 
@@ -696,6 +697,7 @@ internal static partial class QuestPreviewProbe
             lastPopup = null;
             Refused(ConversationScript.AttemptConversation(player, speaker, Silent: true), null);
             VerifyWaterRitualFailures(chinese, player, speaker, name);
+            VerifyWaterRitualDisplay(chinese, fixture, speaker, name);
 
             var pronouns = new PronounSet(_Generated: true, _Plural: true, _Subjective: chinese ? "彼等" : "they",
                 _Objective: chinese ? "他们" : "them", _PossessiveAdjective: chinese ? "他们的" : "their", _UseBareIndicative: true);
@@ -778,6 +780,215 @@ internal static partial class QuestPreviewProbe
             ConversationUI.Speaker = priorSpeaker;
             player.Physics._CurrentCell = speaker.Physics._CurrentCell = null;
         }
+    }
+
+    private static (string Text, string Mural, string Gospel) ritualRecordText;
+
+    private sealed class WaterRitualBuyProbe : WaterRitualBuySecret { public override void Awake() { } }
+    private sealed class WaterRitualSellProbe : WaterRitualSellSecret { public override void Awake() { } }
+
+    private static bool CaptureWaterRitualJournal(string text, string muralText, string gospelText,
+        string aggregateWith, string category, MuralCategory muralCategory, long time, bool revealed)
+    {
+        Check(aggregateWith == null && category == "general" && muralCategory == MuralCategory.Treats && time == -1 && revealed,
+            "Water ritual changed the original journal metadata.");
+        ritualRecordText = (text, muralText, gospelText);
+        return false;
+    }
+
+    private static bool WaterRitualMythicDomain(ref string __result)
+    {
+        __result = "salt";
+        return false;
+    }
+
+    private static void VerifyWaterRitualDisplay(bool chinese, Harmony fixture, GameObject speaker, string name)
+    {
+        var host = typeof(WaterRitualDisplayPatch);
+        MethodInfo Method<T, E>() => AccessTools.DeclaredMethod(typeof(T), nameof(IConversationPart.HandleEvent), new[] { typeof(E) });
+        void Bind(MethodBase method, string probe) => fixture.Patch(method,
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), probe)));
+        string Call(string method, params object[] arguments) =>
+            (string)AccessTools.DeclaredMethod(host, method).Invoke(null, arguments);
+        var routes = new[] {
+            (AccessTools.DeclaredMethod(typeof(WaterRitual), nameof(WaterRitual.PerformRitual)), "Opening"),
+            (AccessTools.DeclaredMethod(typeof(WaterRitual), nameof(WaterRitual.AddAccomplishment)), "Shared"),
+            (AccessTools.DeclaredMethod(typeof(WaterRitual), nameof(WaterRitual.AddAccomplishment)), "Mural"),
+            (AccessTools.DeclaredMethod(typeof(WaterRitual), nameof(WaterRitual.AddAccomplishment)), "Gospel"),
+            (AccessTools.DeclaredMethod(typeof(WaterRitualNephilimPacify), nameof(WaterRitualNephilimPacify.TryGiveCircle)), "Circle"),
+            (Method<WaterRitualBuyItem, EnteredElementEvent>(), "Gift"),
+            (Method<WaterRitualJoinParty, EnteredElementEvent>(), "Joined"),
+            (Method<WaterRitualGainMutation, EnteredElementEvent>(), "MutationLesson"),
+            (Method<WaterRitualRandomMutation, EnteredElementEvent>(), "MentalNarration"),
+            (Method<WaterRitualRandomMutation, EnteredElementEvent>(), "MutationName"),
+            (Method<WaterRitualSkillPoint, EnteredElementEvent>(), "SkillStory"),
+            (Method<WaterRitualTinkeringRecipe, EnteredElementEvent>(), "CraftMod"),
+            (Method<WaterRitualTinkeringRecipe, EnteredElementEvent>(), "CraftItem"),
+        };
+        foreach (var (method, hook) in routes)
+            Check(PatchProcessor.GetCurrentInstructions(method).Count(op => op.Calls(AccessTools.DeclaredMethod(host, hook))) == 1,
+                "Water ritual output did not bind once at " + method.DeclaringType.Name + " / " + hook);
+
+        var faction = new Faction("WaterRitualDisplayFixture", DisplayName: chinese ? "水礼派系" : "ritual faction")
+            { FormatWithArticle = true };
+        var record = new WaterRitualRecord { faction = faction.Name, totalFactionAvailable = 16, secretsRemaining = 0 };
+        var fields = new[] { "_Liquid", "_Record", "_RecordFaction", "_Alternative" }
+            .Select(field => AccessTools.Field(typeof(WaterRitual), field)).ToArray();
+        object[] saved = fields.Select(field => field.GetValue(null)).ToArray();
+        var rep = The.Game.PlayerReputation;
+        var state = The.Game.StringGameState;
+        var events = The.Game.RegisteredEvents;
+        var table = AccessTools.Field(typeof(Factions), "FactionTable");
+        object originalTable = table.GetValue(null);
+        var originalSpeaker = ConversationUI.Speaker;
+        string liquid = chinese ? "{{C|淡水}}" : "{{C|water}}";
+        try
+        {
+            ConversationUI.Speaker = speaker;
+            var definition = Blank<LiquidBlueprint>();
+            definition.DisplayName = liquid;
+            fields[0].SetValue(null, new BaseLiquid { Blueprint = definition });
+            fields[1].SetValue(null, record);
+            fields[2].SetValue(null, faction);
+            fields[3].SetValue(null, (bool?)false);
+            table.SetValue(null, new Dictionary<string, Faction> { [faction.Name] = faction });
+            The.Game.PlayerReputation = new Reputation();
+            The.Game.StringGameState = new Dictionary<string, string>();
+            The.Game.RegisteredEvents = EventRegistry.Get();
+            The.Game.PlayerReputation.ReputationValues[faction.Name] = -36;
+            Bind(AccessTools.DeclaredMethod(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment)), nameof(CaptureWaterRitualJournal));
+            Bind(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.GetMythicDomain)), nameof(WaterRitualMythicDomain));
+            foreach (string method in new[] { nameof(WaterRitual.HandleAchievements), nameof(WaterRitual.ModifyReputation), nameof(WaterRitual.NameItems) })
+                Bind(AccessTools.DeclaredMethod(typeof(WaterRitual), method), nameof(SkipConsumedUi));
+            var ritual = new WaterRitual();
+            ritual.PerformRitual();
+            string reference = speaker.GetReferenceDisplayName(Stripped: true, WithIndefiniteArticle: true);
+            string bareName = ConsoleLib.Console.ColorUtility.StripFormatting(name);
+            Check(speaker.GetIntProperty("WaterRitualed") == 1 && lastPopup == (chinese
+                ? "你与" + bareName + "分享" + liquid + "，开始举行水礼。" + StatusMark
+                : "You share your " + liquid + " with " + reference + " and begin the water ritual."),
+                "The original ritual opening did not mark the speaker and show the correct text: " + lastPopup);
+            Check(chinese
+                    ? ritualRecordText.Text == "你与" + name + "行了水礼，分享了自己的" + liquid + "。" + StatusMark
+                      && ritualRecordText.Mural.Contains("=name=与名士") && ritualRecordText.Mural.Contains("淡水")
+                      && ritualRecordText.Gospel.Contains("<spice.nativeTemplateReview.elements.salt.weddingConditions.!random.capitalize>")
+                      && ritualRecordText.Gospel.Contains("加深了彼此的情谊")
+                    : ritualRecordText.Text.StartsWith("In sacred ritual you shared your ")
+                      && ritualRecordText.Mural.StartsWith("In sacred ritual =name= shared ")
+                      && ritualRecordText.Gospel.StartsWith("<spice.elements.salt.weddingConditions.!random.capitalize>, =name= cemented "),
+                "A water ritual journal field lost its named speaker, domain, future player reference, or English fallback: " + ritualRecordText);
+
+            using var display = XRL.World.Text.TextBuilder.Get();
+            foreach (bool visible in new[] { true, false })
+            {
+                faction.Visible = visible;
+                record.totalFactionAvailable = visible ? 16 : 0;
+                var text = new DisplayTextEvent { Text = display.Clear().Append("original body") };
+                Check(ritual.HandleEvent(text), "Water ritual display did not continue to the base event.");
+                string target = visible ? "{{C|" + faction.GetFormattedName() + "}}" : reference;
+                if (chinese)
+                    target = visible ? "{{C|水礼派系}}" : bareName;
+                string actor = visible ? speaker.T(Stripped: true, WithoutTitles: true, Short: true, BaseOnly: true) : speaker.It;
+                string expected = "original body\n\n{{C|-----}}\n{{y|" + (chinese
+                    ? "你在" + target + "的声望为{{C|-36}}。\n" + (visible ? bareName : "对方")
+                        + "还能额外授予{{C|" + record.totalFactionAvailable + "}}点声望。}}" + StatusMark
+                    : "Your reputation with " + target + " is {{C|-36}}.\n" + actor
+                        + " can award an additional {{C|" + record.totalFactionAvailable + "}} reputation.}}");
+                Check(text.Text.ToString() == expected, "Water ritual summary changed actor, visibility, values, or layout: " + text.Text);
+            }
+            foreach (var option in new IWaterRitualPart[] {
+                new WaterRitualBuySecret(), new WaterRitualJoinParty(), new WaterRitualNephilimPacify(), new WaterRitualTinkeringRecipe(),
+            })
+            {
+                option.Reputation = 50;
+                var label = new GetChoiceTagEvent();
+                string code = option.Lowlight, numeric = option.Numeric, amount = option.GetReputationCost().ToString();
+                Check(!option.HandleEvent(label) && label.Tag == "{{" + code + "|[{{" + numeric + "|" + amount
+                    + (chinese ? "}} 声望]}}" + StatusMark : "}} reputation]}}"),
+                    "Water ritual price did not preserve the native colors/cost: " + option.GetType().Name + " / " + label.Tag);
+            }
+            new WaterRitualBuyProbe().HandleEvent(new EnteredElementEvent());
+            Check(lastPopup == (chinese ? name + "已经没有秘密能与你分享了。" + StatusMark
+                : speaker.T(Stripped: true) + " has no more secrets to share."), "Water ritual secret exhaustion: " + lastPopup);
+            new WaterRitualSellProbe().HandleEvent(new EnteredElementEvent());
+            Check(lastPopup == (chinese ? name + "已经无法再为你提高声望了。" + StatusMark
+                : speaker.T(Stripped: true) + " can't grant you any more reputation."), "Water ritual reputation exhaustion: " + lastPopup);
+            foreach (var (mutant, category, zh, en) in new[] {
+                (false, "Physical", "你无法发生变异。", "You can't be mutated."),
+                (true, "Physical", "你无法获得肉体变异。", "You can't gain physical mutations."),
+                (true, "Mental", "你无法获得精神变异。", "You can't gain mental mutations."),
+            })
+            {
+                new WaterRitualRandomMutation { Mutant = mutant, Incompatible = true, Category = category }.HandleEvent(new EnteredElementEvent());
+                Check(lastPopup == (chinese ? zh + StatusMark : en), "Water ritual mutation refusal: " + lastPopup);
+            }
+
+            record.ParentObject = speaker;
+            record.hermitChatPenalty = 15;
+            var reopened = new BeginConversationEvent { Actor = The.Player, SpeakingWith = speaker };
+            record.HandleEvent(reopened);
+            Check(lastPopup == (chinese ? "你又打扰了" + name + "。" + StatusMark : "You bothered " + speaker.t() + " again.")
+                && record.hermitChatPenalty == 0 && faction.CurrentReputation == -51,
+                "Ritual hermit penalty changed text, order or reset: " + lastPopup);
+            lastPopup = null;
+            record.HandleEvent(reopened);
+            Check(lastPopup == null && faction.CurrentReputation == -51, "The one-off hermit penalty repeated.");
+
+            const string dish = "Would you share the favorite dish of Ezra's villagers?";
+            var cooking = new WaterRitualCookingRecipe { Text = dish };
+            cooking.HandleEvent(new PrepareTextEvent { Text = display.Clear().Append("old prompt") });
+            Check(display.ToString() == (chinese ? "能教我做埃兹拉村民最爱吃的菜吗？" + StatusMark : dish) && cooking.Text == dish,
+                "Ritual cooking changed stored text or failed to translate the original prompt: " + display);
+            cooking.Text = "A custom dish.";
+            cooking.HandleEvent(new PrepareTextEvent { Text = display.Clear() });
+            Check(display.ToString() == cooking.Text, "Ritual cooking changed a custom dish prompt.");
+            cooking.Text = "What a savory smell! Teach me to cook the favorite dish of Mossbrook.\n";
+            PlaceText.Remember("Mossbrook", "苔溪");
+            cooking.HandleEvent(new PrepareTextEvent { Text = display.Clear() });
+            Check(display.ToString() == (chinese ? "闻着真香！教我做苔溪最受欢迎的菜吧。" + StatusMark + "\n" : cooking.Text),
+                "Ritual cooking lost the dynamic village name or the trailing newline: " + display);
+            var schematic = new WaterRitualTinkeringRecipe { Data = new TinkerData { Type = "Mod", DisplayName = "{{G|强化}}" } };
+            schematic.HandleEvent(new PrepareTextEvent { Text = display.Clear().Append("=recipe=") });
+            Check(display.ToString() == (chinese ? "[{{W|物品改装}}] - {{C|{{G|强化}}}}" + StatusMark
+                : "[{{W|Item mod}}] - {{C|{{G|强化}}}}"), "Ritual crafting choice lost the mod's markup: " + display);
+
+            foreach (var (hook, args, zh, en) in new (string, object[], string, string)[] {
+                ("Gift", new object[] { "They gift", " you ", "the {{W|手杖}}", "!" }, name + "送给你{{W|手杖}}！", "They gift you the {{W|手杖}}!"),
+                ("Joined", new object[] { "They join", " you!" }, name + "加入了你的队伍！", "They join you!"),
+                ("Circle", new object[] { "You receive ", "an {{Y|圣环}}", "!" }, "你收到了{{Y|圣环}}！", "You receive an {{Y|圣环}}!"),
+                ("CraftItem", new object[] { "They teach", " you to craft ", "{{W|手杖}}", "." }, name + "教会了你如何制作{{W|手杖}}。", "They teach you to craft {{W|手杖}}."),
+                ("CraftMod", new object[] { "They teach", " you to craft the item modification {{W|", "{{G|强化}}", "}}.", schematic }, name + "教会了你如何制作物品改装{{W|{{G|强化}}}}。", "They teach you to craft the item modification {{W|{{G|强化}}}}."),
+                ("MutationLesson", new object[] { new[] { "Despite your genetic limitations, ", "they teach", " you to improvise {{M|", "心灵感应", "}}!" } }, "尽管你的基因有所限制，" + name + "还是教会了你如何施展{{M|心灵感应}}！", "Despite your genetic limitations, they teach you to improvise {{M|心灵感应}}!"),
+                ("SkillStory", new object[] { "Talking to ", "the Watcher", " rouses in you an inert truth." },
+                    "与" + name + "交谈，唤醒了你心底沉睡的真理。你也曾穿着孩童的长衫，让盐从指缝间漏下，看着一个个世界成形。如今，一切还能如此简单吗？",
+                    "Talking to the Watcher rouses in you an inert truth."),
+            })
+                Check(Call(hook, args) == (chinese ? zh + StatusMark : en), "Water ritual reward binding diverged for " + hook + ": " + Call(hook, args));
+            const string mental = "=subject.T= =verb:grab= your hand and you close your eyes. You find =player.reflexive= in a darkling thicket. =subject.T= =verb:tug= you over roots of braided nether, until finally you stumble into a glade. Others are here. You take their hands as =subject.t= took yours.\n\nAfter a moment or an eon, you awaken knowing =mutation.name=.";
+            string narration = Call("MentalNarration", mental);
+            string rendered = narration.StartReplace().SetSubject(speaker).SetArgument("mutation.name", "{{M|心灵感应}}").StripColors().ToString();
+            Check(chinese ? rendered.StartsWith(bareName + "握住你的手。") && rendered.Contains("领悟了心灵感应。")
+                && rendered.EndsWith(StatusMark) : narration == mental, "Random mental mutation lost the speaker, mutation or native wording: " + rendered);
+        }
+        finally
+        {
+            foreach (var method in new MethodBase[] {
+                AccessTools.DeclaredMethod(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment)),
+                AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.GetMythicDomain)),
+            }.Concat(new[] { nameof(WaterRitual.HandleAchievements), nameof(WaterRitual.ModifyReputation), nameof(WaterRitual.NameItems) }
+                .Select(nameOfMethod => AccessTools.DeclaredMethod(typeof(WaterRitual), nameOfMethod))))
+                fixture.Unpatch(method, HarmonyPatchType.All, fixture.Id);
+            for (int i = 0; i < fields.Length; i++)
+                fields[i].SetValue(null, saved[i]);
+            speaker.RemoveIntProperty("WaterRitualed");
+            The.Game.PlayerReputation = rep;
+            The.Game.StringGameState = state;
+            The.Game.RegisteredEvents = events;
+            table.SetValue(null, originalTable);
+            ConversationUI.Speaker = originalSpeaker;
+            ritualRecordText = default;
+        }
+        Console.WriteLine("Water ritual: native opening, journal, both faction summaries, four price tags, refusal routes, recipe text, and reward bindings passed.");
     }
 
     private static void VerifySpindleCouncil(bool chinese)
