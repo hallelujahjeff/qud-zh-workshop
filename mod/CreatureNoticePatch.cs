@@ -188,6 +188,69 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(Garbage), nameof(Garbage.AttemptRifle))]
+    internal static class ScavengingNoticePatch
+    {
+        private static readonly (int Insert, int Output, string Key, int FoundLocal)[] Sites =
+        {
+            (0x37B, 0x387, "Note", -1),
+            (0x4C8, 0x4DA, "Found", 16),
+            (0x5C2, 0x5D4, "Found", 17),
+            (0x643, 0x64E, "Empty", -1),
+            (0x6F2, 0x6F4, "Seen", -1),
+            (0x751, 0x753, "Unseen", -1),
+        };
+
+        internal static string Render(string raw, GameObject actor, GameObject pile, Cell location, Cell from,
+            GameObject found, IBaseJournalEntry note, string key)
+        {
+            if (key == "Note")
+                key = note is JournalMapNote ? "LocationNote" : "OtherNote";
+            if (!CreatureNoticeText.TryText(key, "Scavenging", out string template))
+                return raw;
+            string where = "";
+            if (location != null && from != null && location != from)
+            {
+                string place = ThreatNoticeText.Place(from.GetDirectionFromCell(location));
+                if (place != null)
+                    where = (key == "Unseen" || actor.IsPlayer() ? "" : "自己") + place + "的";
+            }
+            var builder = template.StartReplace()
+                .SetArgument("pile", CombatNoticeText.Reference(CombatNoticeText.Name(pile)))
+                .SetArgument("where", where, Silent: true);
+            if (key != "Unseen")
+                builder.SetArgument("actor", CombatNoticeText.Reference(CombatNoticeText.Actor(actor)));
+            if (found != null)
+                builder.SetArgument("item", CombatNoticeText.Reference(CombatNoticeText.Name(found)));
+            if (note != null)
+                builder.SetArgument("note", NativeParameterReplacers.StripRoundMarks(JournalRecordText.Present(note)));
+            return builder.ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var offsets = FixedNoticePatch.StockOffsets(code);
+            foreach (var (insert, output, key, _) in Sites)
+            {
+                int at = Array.IndexOf(offsets, insert);
+                int sink = Array.IndexOf(offsets, output);
+                if (at < 1 || sink <= at || !PlaceNameGenerationPatch.Unlabelled(code[at])
+                    || code[sink].operand is not MethodInfo method || method.DeclaringType != typeof(IComponent<GameObject>)
+                    || method.Name != (key is "Seen" or "Unseen" ? "AddPlayerMessage" : "EmitMessage"))
+                    return code;
+            }
+            foreach (var (insert, _, key, foundLocal) in Sites.Reverse())
+                code.InsertRange(Array.IndexOf(offsets, insert), new[] {
+                    new CodeInstruction(OpCodes.Ldarg_1), CodeInstruction.LoadLocal(4), CodeInstruction.LoadLocal(3),
+                    CodeInstruction.LoadLocal(5), foundLocal < 0 ? new CodeInstruction(OpCodes.Ldnull) : CodeInstruction.LoadLocal(foundLocal),
+                    key == "Note" ? CodeInstruction.LoadLocal(12) : new CodeInstruction(OpCodes.Ldnull),
+                    new CodeInstruction(OpCodes.Ldstr, key), CodeInstruction.Call(typeof(ScavengingNoticePatch), nameof(Render)),
+                });
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(SoupSludge), nameof(SoupSludge.CatalyzeMessage))]
     internal static class SludgeCatalyzeNoticePatch
     {

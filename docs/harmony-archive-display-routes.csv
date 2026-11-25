@@ -217,3 +217,8 @@
 06009CAF,XRL.World.Parts.Preacher.PreacherHomily,0.150.0,Harmony 显示挂钩,四名布道者及高跷大祭司的前缀和正文复用工坊资源，实跑布道日志、对话、浮字及回退
 0600B7A9,XRL.World.Parts.PetEitherOr.trigger,0.150.0,Harmony 日志挂钩,双语实跑原闪烁日志位置，保留显示名颜色和原日志参数
 0600B7AC,XRL.World.Parts.PetEitherOr.explode,0.150.0,Harmony 日志挂钩,绑定十二个原版日志调用，回放动态生物、物品列表与液体，并实跑力线分支的日志和收尾
+0600A925,XRL.World.Parts.Garbage.AttemptRifle,0.151.0,Harmony 显示挂钩,绑定六处原版显示调用，双语核对两类线索、拾获、空手、方向、颜色和姓名可见性
+0600CBCD,XRL.World.Parts.Mutation.MagneticPulse.EmitMagneticPulse,0.151.0,Harmony 显示挂钩,绑定六处原显示调用，显示双语测试并实跑原自动探索中断和原威胁状态
+0600CBD0,XRL.World.Parts.Mutation.MagneticPulse.AddAbility,0.151.0,既有 Harmony 能力显示,原 CommandMagneticPulse 按原身份投影，双语名称通过
+060097CC,XRL.World.Parts.AbsorbablePsyche.HandleEvent(KilledEvent),0.151.0,既有 Harmony 同伴死因显示,原版事件实跑两类死因和未触发分支，核对随机数、弹窗和日志
+060097CD,XRL.World.Parts.AbsorbablePsyche.HandleEvent(BeforeDeathRemovalEvent),0.151.0,既有 Harmony 奖励及纪事显示,双语实跑三类弹窗和三组纪事壁画传说，保留属性增益、成就和原随机数

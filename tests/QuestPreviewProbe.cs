@@ -1220,6 +1220,7 @@ internal static partial class QuestPreviewProbe
                 MovementNoticePatch.InterruptMovement(cause, null, obstacle, true, refused);
                 Check(lastThreat == null, "Inactive movement emitted an interruption.");
             }
+            VerifyMagneticPulseNotices(chinese, core, obstacle);
         }
         finally
         {
@@ -1227,6 +1228,49 @@ internal static partial class QuestPreviewProbe
             XRLCore.Core = previous;
         }
         System.Console.WriteLine($"Movement notices: {(chinese ? "zh" : "en")} five failure sites, seven named warning/log sites and native interrupted movement passed.");
+    }
+
+    private static void VerifyMagneticPulseNotices(bool chinese, XRLCore core, GameObject item)
+    {
+        var pulse = AccessTools.Method(typeof(MagneticPulse), nameof(MagneticPulse.EmitMagneticPulse));
+        var render = AccessTools.Method(typeof(MagneticPulseNoticePatch), "Render");
+        var interrupt = AccessTools.Method(typeof(MagneticPulseNoticePatch), "Interrupt");
+        var instructions = PatchProcessor.GetCurrentInstructions(pulse);
+        Check(instructions.Count(op => op.Calls(render)) == 4 && instructions.Count(op => op.Calls(interrupt)) == 2,
+            "Magnetic Pulse display did not bind to all stock branches.");
+        var prior = item.Render.DisplayName;
+        item.Render.DisplayName = "{{R|铁盔}}〔本轮〕";
+        var companion = new GameObject { Render = new Render { DisplayName = "{{G|随从}}〔第2轮〕" } };
+        GC.SuppressFinalize(companion);
+        const string raw = "stock magnetic force";
+        foreach (var (key, subject, zh) in new[] {
+            ("Ripped", (GameObject)null, "{{R|铁盔}}被从你身上扯了下来！"),
+            ("CompanionRipped", companion, "你的同伴{{G|随从}}身上的{{R|铁盔}}被扯下来了！"),
+            ("HiddenPull", null, "{{R|铁盔}}被吸向某处。"),
+            ("VisiblePull", companion, "{{R|铁盔}}被吸向{{G|随从}}。"),
+            ("VisiblePull", core.Game.Player.Body, "{{R|铁盔}}被吸向你。"),
+        })
+        {
+            string text = MagneticPulseNoticePatch.Render(raw, item, subject, key);
+            Check(text == (chinese ? zh + StatusMark : raw), "Wrong magnetic pull visibility, subject or colors: " + text);
+        }
+        foreach (var (who, localized) in new[] {
+            ((GameObject)null, "{{R|铁盔}}被从你身上扯了下来"),
+            (companion, "你的同伴{{G|随从}}身上的{{R|铁盔}}被扯下来了"),
+        })
+        {
+            core.PlayerWalking = "?";
+            indicatedByMove = false;
+            lastThreat = null;
+            interrupt.Invoke(null, new object[] { raw, null, companion, true, item, who });
+            Check(lastThreat == (chinese ? "因为" + localized + "，你停止了探索。" + StatusMark
+                    : "You stop exploring because " + raw + ".")
+                && lastThreatOptions == ('r', false, false, true) && indicatedByMove
+                && !AutoAct.IsActive() && GameObject.AutomoveInterruptBecause == raw && MovementNoticePatch.MarkedInterruptCause == null,
+                "Magnetic Pulse changed the native interruption or leaked a display cause: " + lastThreat);
+        }
+        item.Render.DisplayName = prior;
+        Console.WriteLine("Magnetic pulse: six original display sites, item/companion and visible/hidden formatting, and native interruption passed.");
     }
 
     private static int Main(string[] args)

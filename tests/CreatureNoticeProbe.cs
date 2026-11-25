@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
 using System.Xml.Linq;
+using HallelujahJeff.QudZhWorkshopProbe;
 using HarmonyLib;
 using Qud.API;
 using XRL;
@@ -243,6 +244,7 @@ internal static partial class QuestPreviewProbe
             Check(eitherOrBooms == 1, "Either/Or changed the original cleanup count.");
             creature.Brain = priorBrain;
             Console.WriteLine("Either/Or pet: thirteen original log sites, all templates, original trigger log and explode cleanup passed.");
+            VerifyScavengingNotices(chinese, player, creature, loot, zone);
 
             var consumer = new Consumer { ParentObject = creature, SuppressCorpseDrops = false };
             narrativeDeaths = new List<(GameObject, string, string)>();
@@ -478,6 +480,34 @@ internal static partial class QuestPreviewProbe
             stepOutput.Clear();
         }
         System.Console.WriteLine("Creature notices: consume, both step results, nest spawn and collapse, explores and fetch, pet, chat, pickup and four temperatures verified.");
+    }
+
+    private static void VerifyScavengingNotices(bool chinese, GameObject player, GameObject npc, GameObject loot, Zone zone)
+    {
+        var render = AccessTools.Method(typeof(ScavengingNoticePatch), "Render");
+        var original = AccessTools.Method(typeof(Garbage), nameof(Garbage.AttemptRifle));
+        var instructions = PatchProcessor.GetCurrentInstructions(original);
+        var keys = instructions.Select((op, i) => (op, i)).Where(pair => pair.op.Calls(render))
+            .Select(pair => (string)instructions[pair.i - 1].operand);
+        Check(keys.SequenceEqual(new[] { "Note", "Found", "Found", "Empty", "Seen", "Unseen" }),
+            "A scavenging renderer was not bound to its stock branch.");
+        var location = zone.GetCell(7, 4);
+        var from = zone.GetCell(6, 5);
+        var map = new JournalMapNote { Text = "{{W|地点}}〔本轮〕" };
+        var clue = new JournalObservation { Text = "{{W|线索}}〔第2轮〕" };
+        string Message(GameObject actor, Cell origin, GameObject item, IBaseJournalEntry note, string key) =>
+            ScavengingNoticePatch.Render("stock scavenging", actor, loot, location, origin, item, note, key);
+        foreach (var (rendered, expected) in new[] {
+            (Message(player, from, npc, null, "Found"), "你翻找了东北边的{{Y|石筹}}，找到了{{G|软泥怪}}。" + StatusMark),
+            (Message(player, location, npc, null, "Found"), "你翻找了{{Y|石筹}}，找到了{{G|软泥怪}}。" + StatusMark),
+            (Message(player, location, null, null, "Empty"), "{{K|你翻找了{{Y|石筹}}，什么也没找到。}}" + StatusMark),
+            (Message(npc, from, null, null, "Seen"), "{{G|软泥怪}}翻找了自己东北边的{{Y|石筹}}。" + StatusMark),
+            (Message(npc, from, null, null, "Unseen"), "有人翻找了东北边的{{Y|石筹}}。" + StatusMark),
+            (Message(player, location, null, map, "Note"), "你翻找了{{Y|石筹}}，从零碎的线索中找到了这处地点。" + StatusMark + "\n\n{{W|地点}}"),
+            (Message(npc, from, null, clue, "Note"), "{{G|软泥怪}}翻找了自己东北边的{{Y|石筹}}，从零碎的线索中得出了以下结论。" + StatusMark + "\n\n{{W|线索}}"),
+        })
+            Check(rendered == (chinese ? expected : "stock scavenging"), "Wrong scavenging result: " + rendered + " / " + expected);
+        Console.WriteLine("Scavenging: six native display sites and found, empty, visible, hidden, directional and journal note rendering passed.");
     }
 
     private static void VerifyCreatureChat(bool chinese, GameObject player, GameObject creature, string workshop)

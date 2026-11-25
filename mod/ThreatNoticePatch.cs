@@ -11,6 +11,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL;
     using XRL.Language;
     using Directions = XRL.Rules.Directions;
+    using XRL.UI;
     using XRL.World;
     using XRL.World.Capabilities;
     using XRL.World.Parts;
@@ -198,6 +199,91 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 int call = calls[j];
                 code[call].operand = LocalInterrupt;
                 code.Insert(call, new CodeInstruction(OpCodes.Ldstr, rules[j].Route));
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(MagneticPulse), nameof(MagneticPulse.EmitMagneticPulse))]
+    internal static class MagneticPulseNoticePatch
+    {
+        private static readonly (int Prepare, int Output, string Key)[] Sites =
+        {
+            (0x46A, 0x46A, "Cause"),
+            (0x4AC, 0x4B7, "Ripped"),
+            (0x5D7, 0x5D7, "CompanionCause"),
+            (0x69C, 0x6A7, "CompanionRipped"),
+            (0x846, 0x848, "VisiblePull"),
+            (0x88C, 0x88E, "HiddenPull"),
+        };
+
+        internal static string Render(string raw, GameObject item, GameObject subject, string key)
+        {
+            if (!CreatureNoticeText.TryText(key, "MagneticPulse", out string template))
+                return raw;
+            var builder = template.StartReplace()
+                .SetArgument("item", CombatNoticeText.Reference(CombatNoticeText.Name(item)));
+            if (key == "VisiblePull")
+                builder.SetArgument("source", CombatNoticeText.Reference(CombatNoticeText.Actor(subject)));
+            if (key is "CompanionCause" or "CompanionRipped")
+                builder.SetArgument("companion", CombatNoticeText.Reference(CombatNoticeText.Name(subject)));
+            return builder.ToString();
+        }
+
+        private static void Interrupt(string raw, Cell cell, GameObject threat, bool isThreat, GameObject item, GameObject companion)
+        {
+            string display = Render(null, item, companion, companion == null ? "Cause" : "CompanionCause");
+            MovementNoticePatch.InterruptMarked(raw, cell, threat, isThreat, display);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var offsets = FixedNoticePatch.StockOffsets(code);
+            int closureRead = Array.IndexOf(offsets, 0x5C9);
+            if (closureRead < 0 || code[closureRead].operand is not FieldInfo companion || companion.FieldType != typeof(GameObject)
+                || companion.Name != "affectedObject")
+                return code;
+            var pullTarget = AccessTools.PropertyGetter(typeof(Tuple<GameObject, int>), nameof(Tuple<GameObject, int>.Item1));
+            foreach (var (prepare, output, key) in Sites)
+            {
+                int at = Array.IndexOf(offsets, prepare);
+                int sink = Array.IndexOf(offsets, output);
+                if (at < 0 || sink < at || !PlaceNameGenerationPatch.Unlabelled(code[at])
+                    || code[sink].operand is not MethodInfo method)
+                    return code;
+                var expected = key switch
+                {
+                    "Cause" or "CompanionCause" => (typeof(AutoAct), nameof(AutoAct.Interrupt)),
+                    "Ripped" or "CompanionRipped" => (typeof(Popup), nameof(Popup.Show)),
+                    _ => (typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.AddPlayerMessage)),
+                };
+                if ((method.DeclaringType, method.Name) != expected)
+                    return code;
+            }
+            foreach (var (prepare, output, key) in Sites.Reverse())
+            {
+                int at = Array.IndexOf(offsets, prepare);
+                bool pull = key is "VisiblePull" or "HiddenPull";
+                bool interrupt = prepare == output;
+                var extra = new List<CodeInstruction> { CodeInstruction.LoadLocal(pull ? 28 : 21) };
+                if (pull)
+                    extra.Add(new CodeInstruction(OpCodes.Callvirt, pullTarget));
+                if (key is "CompanionCause" or "CompanionRipped")
+                {
+                    extra.Add(CodeInstruction.LoadLocal(18));
+                    extra.Add(new CodeInstruction(OpCodes.Ldfld, companion));
+                }
+                else
+                    extra.Add(new CodeInstruction(key == "VisiblePull" ? OpCodes.Ldarg_0 : OpCodes.Ldnull));
+                if (interrupt)
+                    code[at].operand = AccessTools.Method(typeof(MagneticPulseNoticePatch), nameof(Interrupt));
+                else
+                {
+                    extra.Add(new CodeInstruction(OpCodes.Ldstr, key));
+                    extra.Add(CodeInstruction.Call(typeof(MagneticPulseNoticePatch), nameof(Render)));
+                }
+                code.InsertRange(at, extra);
             }
             return code;
         }

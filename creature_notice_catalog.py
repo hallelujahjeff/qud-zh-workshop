@@ -12,8 +12,11 @@ FIELDS = {PREFIX + name for name in ("Consumer", "LootOnStep", "Nest.SpawnMessag
                                     "Explores", "Fetches", "ChatSource", "ChatLine", "Pet")}
 EITHER_OR_SCOPES = {PREFIX + f"LOC-{loc:06d}" for loc in range(4493, 4506)}
 SERMON = PREFIX + "Sermon"
+SCAVENGING = PREFIX + "Scavenging"
+MAGNETIC_PULSE = PREFIX + "MagneticPulse"
 RUNTIME_FIELDS = (FIELDS - {PREFIX + "Nest.SpawnMessage", PREFIX + "Nest.CollapseMessage"}) | {
-    PREFIX + "LOC-002991", "QudL10n.LOC-002985.ordinary", SLUDGE_CHRONICLE, SERMON, *EITHER_OR_SCOPES,
+    PREFIX + "LOC-002991", "QudL10n.LOC-002985.ordinary", SLUDGE_CHRONICLE, SERMON, SCAVENGING, MAGNETIC_PULSE,
+    *EITHER_OR_SCOPES,
 }
 SERMON_DEFAULTS = {
     "Say": ("QudL10n.LOC-011806", "=speaker.T= =speaker.verb:say= {{W|'=line='}}"),
@@ -101,6 +104,12 @@ def add(catalog, merged):
         entries[SERMON, key] = CLEAN.sub("", value(inputs[SERMON, key]))
     for key, source in SERMON_DEFAULTS.items():
         entries[SERMON, key] = CLEAN.sub("", value(inputs[source]))
+    for key in ("Empty", "Found", "LocationNote", "OtherNote", "Seen", "Unseen"):
+        entries[SCAVENGING, key] = CLEAN.sub("", value(inputs[SCAVENGING, key]))
+    for key in ("Cause", "Ripped", "VisiblePull", "HiddenPull"):
+        entries[MAGNETIC_PULSE, key] = CLEAN.sub("", value(inputs[MAGNETIC_PULSE, key]))
+    for key, loc, original_key in (("CompanionCause", "014359", "Cause"), ("CompanionRipped", "005944", "Statement")):
+        entries[MAGNETIC_PULSE, key] = CLEAN.sub("", value(inputs[PREFIX + "LOC-" + loc, original_key]))
     for key in ("Direct", "Direction"):
         del entries[PREFIX + "ChatLine", key]
     for (context, raw), text in sorted(entries.items()):
@@ -110,7 +119,11 @@ def add(catalog, merged):
             text = text.replace("=speaker=", "=subject.name|reviewZhWithoutMark=")
         if context == PREFIX + "Scene.SpawnVessel":
             text = text.replace("=subject.name=", "=subject.name|reviewZhWithoutMark=")
-        fragment = context == PREFIX + "ChatSource" and raw == "Hi!"
+        fragment = (context == PREFIX + "ChatSource" and raw == "Hi!"
+                    or context == MAGNETIC_PULSE and raw in {"Cause", "CompanionCause"})
+        if context == SCAVENGING and raw in {"LocationNote", "OtherNote"}:
+            text = text.replace("\n\n=note=", MARK + "\n\n=note=")
+            fragment = True  # The newly translated sentence comes before the separate journal entry.
         ET.SubElement(root, "string", Context=context, ID=raw, Value=text if fragment else text + MARK, QudL10nScoped="true")
     for raw in SHEKHINAH:
         ET.SubElement(root, "string", Context=PREFIX + "ChatSource", ID=raw,

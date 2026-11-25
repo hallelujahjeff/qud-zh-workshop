@@ -177,6 +177,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                         display = NativeParameterReplacers.StripRoundMarks(blocked).TrimEnd('。');
                 }
             }
+            InterruptMarked(because, cell, obstacle, threat, display);
+        }
+
+        internal static void InterruptMarked(string because, Cell cell, GameObject obstacle, bool threat, string display)
+        {
             string previous = MarkedInterruptCause;
             MarkedInterruptCause = display != null ? because : null;
             try
