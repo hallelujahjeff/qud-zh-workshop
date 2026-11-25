@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Xml;
 using System.Xml.Linq;
 using HarmonyLib;
 using XRL;
@@ -10,6 +11,7 @@ using XRL.Blueprints;
 using XRL.Collections;
 using XRL.Core;
 using XRL.Language;
+using Stat = XRL.Rules.Stat;
 using XRL.UI;
 using XRL.World;
 using XRL.World.Anatomy;
@@ -30,6 +32,8 @@ internal static partial class QuestPreviewProbe
     private static List<(GameObject Object, string Message, string Verb)> narrativeDeaths;
     private static GameObject visibleNarrationFixture;
     private static List<GameObject> stareAttacks;
+    private static Queue<GameObject> conversionProducts;
+    private static List<GameObject> conversionDelivered;
 
     private static bool SkipBaetylDemand() => false;
 
@@ -356,7 +360,7 @@ internal static partial class QuestPreviewProbe
         }
     }
 
-    private static void VerifyNarratives(bool chinese, string catalog, string auditDirectory)
+    private static void VerifyNarratives(bool chinese, string catalog, string gameData, string auditDirectory)
     {
         const string Namespace = "HallelujahJeff.QudZhWorkshopProbe.";
         const string Scope = "HallelujahJeff.QudZh.Narrative";
@@ -498,6 +502,7 @@ internal static partial class QuestPreviewProbe
                     "LOC-001172" => ", but your left hand pass through them",
                     "LOC-002884" => "with {{B|克隆液}}",
                     "LOC-003304" => "left hand",
+                    "LOC-003452" => "into",
                     "LOC-004560" or "LOC-004568" or "LOC-004576" or "LOC-004584" => null,
                     "LOC-005320" => "on the head", "LOC-006073" => "but don't seem to retain any of it", _ => "{{Y|藻类炖菜}}",
                 };
@@ -564,9 +569,9 @@ internal static partial class QuestPreviewProbe
             string outputList = (string)makeProducts.Invoke(null, listArgs);
             Check(originalList == outputList && (string)listArgs[8] == (chinese ? "{{r|裂角}}、{{Y|玻璃}}" : null),
                 "Manufacturing changed its original names or the local list.");
-            var strip = Render(Args(player, "strip", site: "LOC-003452", payload: listArgs[8]));
+            var strip = Render(Args(player, "strip", extra: "into", site: "LOC-003452", payload: listArgs[8]));
             if (chinese)
-                Check(strip.Text == "你从{{r|裂角}}中加工出了{{r|裂角}}、{{Y|玻璃}}。", "Wrong manufacturing verb variant: " + strip.Text);
+                Check(strip.Text == "你把{{r|裂角}}拉成了{{r|裂角}}、{{Y|玻璃}}。" + StatusMark, "Wrong manufacturing verb variant: " + strip.Text);
             narrativeDirection = "to the northeast";
             var place = Render(Args(witness, "place", site: "LOC-001595", visible: true, direction: true));
             if (chinese)
@@ -693,6 +698,7 @@ internal static partial class QuestPreviewProbe
                 AccessTools.Field(rulesType, "ReleaseRules").GetValue(null);
             VerifyDualNarration(chinese, rows, dualRules, releases, player, witness, target, other, EncodeSite, Record);
             VerifyContainerStorage(chinese, player, target, other, Record);
+            VerifyItemConversions(chinese, gameData, Object, Record);
             VerifyRewardAndStareRoutes(chinese, player, target, other, Record);
         }
         finally
@@ -1002,6 +1008,153 @@ internal static partial class QuestPreviewProbe
         }
     }
 
+    private static bool CreateConversionProduct(string Blueprint, ref GameObject __result)
+    {
+        __result = conversionProducts.Dequeue();
+        Check(__result.Blueprint == Blueprint, "The stock converter requested an unexpected output blueprint.");
+        return false;
+    }
+
+    private static bool ReplaceConversionInput(GameObject NewObject, ref GameObject __result)
+    {
+        conversionDelivered.Add(NewObject);
+        __result = NewObject;
+        return false;
+    }
+
+    private static bool ReceiveConversionProduct(GameObject Object, ref bool __result)
+    {
+        conversionDelivered.Add(Object);
+        __result = true;
+        return false;
+    }
+
+    private static bool GetConversionContext(GameObject __instance, ref GameObject ObjectContext, ref Cell CellContext)
+    {
+        ObjectContext = __instance.Physics?.InInventory;
+        CellContext = null;
+        return false;
+    }
+
+    private static void VerifyItemConversions(bool chinese, string stock, Func<GameObject> create,
+        Action<string, string, string, string> record)
+    {
+        XElement Read(string name)
+        {
+            using var reader = XmlReader.Create(Path.Combine(stock, "ObjectBlueprints", name + ".xml"),
+                new XmlReaderSettings { CheckCharacters = false });
+            return XElement.Load(reader);
+        }
+        XElement Blueprint(XElement root, string name) => root.Elements("object").Single(row => (string)row.Attribute("Name") == name);
+        XElement Part(XElement blueprint) => blueprint.Elements("part").Single(row => (string)row.Attribute("Name") == "ItemConvertor");
+        var furniture = Read("Furniture");
+        var hidden = Read("HiddenObjects");
+        var items = Read("Items");
+        var harmony = new Harmony("hallelujahjeff.qud.zh.conversion.fixture");
+        var process = AccessTools.DeclaredMethod(typeof(ItemConvertor), "ProcessItem");
+        var previousRandom = Stat.Rnd;
+        var previousVisible = visibleNarrationFixture;
+        void Prefix(MethodBase method, string fixture)
+            => harmony.Patch(method, prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), fixture)));
+        GameObject Item(string id, string name)
+        {
+            var item = create();
+            item.SetBlueprint(new GameObjectBlueprint { Name = id });
+            narrativeNames[item] = name;
+            return item;
+        }
+        try
+        {
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.CreateUnmodified), new[] { typeof(string) }), nameof(CreateConversionProduct));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.ReplaceWith), new[] { typeof(GameObject) }), nameof(ReplaceConversionInput));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.ReceiveObject), new[] { typeof(GameObject), typeof(bool), typeof(string) }),
+                nameof(ReceiveConversionProduct));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.GetContext),
+                new[] { typeof(GameObject).MakeByRefType(), typeof(Cell).MakeByRefType() }), nameof(GetConversionContext));
+            foreach (var (root, id, zhMachine, inputId, inputName, enVerb) in new[] {
+                (furniture, "Rock Tumbler", "滚石机", "Rough Agate", "粗玛瑙", "tumbles"),
+                (furniture, "Wire Extruder", "拉线机", "Bronze Ingot", "青铜锭", "strips"),
+                (hidden, "Nacham's Loom", "纳查姆的织机", "Bronze Ingot", "青铜锭", "spins"),
+            })
+            {
+                var blueprint = Blueprint(root, id);
+                var config = Part(blueprint);
+                var conversion = new ItemConvertor { Verb = (string)config.Attribute("Verb") };
+                var parentConfig = root == hidden ? Part(Blueprint(furniture, (string)blueprint.Attribute("Inherits"))) : config;
+                conversion.Preposition = (string)(config.Attribute("Preposition") ?? parentConfig.Attribute("Preposition"));
+                conversion.ConversionTag = (string)(config.Attribute("ConversionTag") ?? parentConfig.Attribute("ConversionTag"));
+                conversion.Chance = (int?)config.Attribute("Chance") ?? (int?)parentConfig.Attribute("Chance") ?? 100;
+                string result = (string)Blueprint(items, inputId).Elements("tag")
+                    .Single(tag => (string)tag.Attribute("Name") == conversion.ConversionTag).Attribute("Value");
+                string productId = result.Split(':')[0];
+                int quantity = result.Contains(':') ? int.Parse(result.Split(':')[1]) : 1;
+                int successSeed = Enumerable.Range(0, 100).First(seed => new Random(seed).Next(1, 101) <= conversion.Chance);
+                string machineName = chinese ? "{{C|" + zhMachine + "}}〔本轮〕" : "The {{C|machine}}";
+                string rawName = chinese ? "{{r|" + inputName + "}}〔第2轮〕" : "a {{r|raw material}}";
+                var machine = Item(id, machineName);
+                conversion.ParentObject = machine;
+                string originalPreposition = conversion.Preposition;
+                foreach (var (count, stack, visible, custom) in new[] {
+                    (1, false, true, false), (2, false, true, false), (quantity, true, true, false),
+                    (1, false, false, false), (2, false, false, false), (1, false, true, true), (2, false, true, true),
+                })
+                {
+                    var input = Item(inputId, rawName);
+                    input.Physics.InInventory = machine;
+                    conversion.Preposition = custom ? "toward" : originalPreposition;
+                    input.SetStringProperty(conversion.ConversionTag, count == quantity ? result : productId + ":" + count);
+                    string outputName = productId == "Wire Strand" ? "金属丝" : "抛光玛瑙";
+                    var first = Item(productId, chinese ? "{{G|" + outputName + "}}〔本轮〕" : "a {{G|product}}");
+                    var products = stack || count == 1 ? new[] { first }
+                        : new[] { first, Item(productId, chinese ? "{{Y|" + outputName + "}}〔第2轮〕" : "a {{Y|product}}") };
+                    if (stack)
+                    {
+                        first.Render = new Render { ParentObject = first, DisplayName = chinese ? narrativeNames[first] : "{{G|product}}" };
+                        first.AddPart(new Stacker { ParentObject = first });
+                        narrativeNames.Remove(first);
+                    }
+                    else
+                        first.SetIntProperty("NeverStack", 1);
+                    conversionProducts = new Queue<GameObject>(products);
+                    conversionDelivered = new List<GameObject>();
+                    visibleNarrationFixture = visible ? machine : null;
+                    narrativeOutput.Clear();
+                    Stat.Rnd = new Random(successSeed);
+                    Check(!(bool)process.Invoke(conversion, new object[] { input }) && conversionProducts.Count == 0
+                        && conversionDelivered.SequenceEqual(products) && first.Count == (stack ? count : 1),
+                        "The stock converter changed quantity, output order or conversion result: " + id);
+                    Check(narrativeOutput.Count == (visible ? 1 : 0), "The stock converter changed visibility: " + id);
+                    if (!visible)
+                        continue;
+                    string output = narrativeOutput.Single().Text;
+                    string material = "{{r|" + inputName + "}}";
+                    string productsText = stack
+                        ? HallelujahJeff.QudZhWorkshopProbe.NativeParameterReplacers.StripRoundMarks(
+                            HallelujahJeff.QudZhWorkshopProbe.NarrativeDisplayPatch.Reference(first.one(WithIndefiniteArticle: true)))
+                        : "{{G|" + outputName + "}}" + (products.Length == 1 ? "" : "、{{Y|" + outputName + "}}");
+                    string sentence = conversion.Verb switch {
+                        "tumble" => "把" + material + "滚磨成了", "strip" => "把" + material + "拉成了", _ => "用" + material + "纺出了",
+                    };
+                    Check(chinese && !custom ? output == "{{C|" + zhMachine + "}}" + sentence + productsText + "。" + StatusMark
+                        : output.Contains(enVerb + " ") && output.Contains(" " + conversion.Preposition + (products.Length == 1 ? " " : chinese ? "{{G|" : "a {{G|")),
+                        "Wrong stock converter wording, marks or color: " + id + " / " + output);
+                    if (stack && count > 1)
+                        Check(output.Contains(count.ToString()), "The converted stack count was missing from the log: " + output);
+                    record(products.Length == 1 ? "LOC-003457" : "LOC-003452", id, custom ? "custom preposition fallback" : "original ProcessItem", output);
+                }
+            }
+        }
+        finally
+        {
+            harmony.UnpatchAll(harmony.Id);
+            Stat.Rnd = previousRandom;
+            visibleNarrationFixture = previousVisible;
+            conversionProducts = null;
+            conversionDelivered = null;
+        }
+        Console.WriteLine("Item converters: original single, stacked, split, invisible and custom-preposition outputs for all three stock machines.");
+    }
+
     private static void VerifyDualNarration(bool chinese, Dictionary<string, string> rows,
         (int Caller, int Destination, int Offset, string Name, string Loc)[] rules,
         (int Caller, int Destination, int Offset, string Name, string Loc)[] releaseRules,
@@ -1060,7 +1213,7 @@ internal static partial class QuestPreviewProbe
                 && stored.Text == "你把{{r|裂角}}放进了{{Y|玻璃}}。", "Wrong self, player-target, or container variant.");
             var strip = Render(Args(player, "strip", "into", "LOC-003457"));
             var spin = Render(Args(player, "spin", "into", "LOC-003457"));
-            Check(strip.Text == "你从{{r|裂角}}中加工出了{{Y|玻璃}}。" && spin.Text == "你用{{r|裂角}}纺出了{{Y|玻璃}}。",
+            Check(strip.Text == "你把{{r|裂角}}拉成了{{Y|玻璃}}。" + StatusMark && spin.Text == "你用{{r|裂角}}纺出了{{Y|玻璃}}。" + StatusMark,
                 "The other original manufacturing verbs did not select the right strings.");
             var relative = Render(Args(witness, "put", "上", "LOC-003566", extra: "to their west"));
             Check(relative.Text == "{{G|旅人}}把{{r|裂角}}放在了{{Y|玻璃}}上（在西边）。",

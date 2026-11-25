@@ -372,6 +372,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string head = "";
             string detail = "";
             string action = "";
+            bool itemConversion = site == "LOC-003452";
             string control = "";
             string toolPrefix = "";
             string powerFrame = null;
@@ -398,9 +399,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return;
             else if (site == "LOC-005477" && string.IsNullOrEmpty(payload))
                 return;
-            else if (site == "LOC-003452")
+            else if (itemConversion)
             {
-                if (string.IsNullOrEmpty(payload) || (verb != "tumble" && verb != "strip" && verb != "spin"))
+                if (string.IsNullOrEmpty(payload) || !NarrativeDualDisplayPatch.StockItemConversion(verb, extra))
                     return;
                 if (verb != "tumble")
                     key += ":" + verb;
@@ -475,6 +476,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             // The stock builder already selected the name form and attached its color.
             string subject = actorEnd < 0 ? "你" : Reference(message.ToString(0, actorEnd));
             string name = actor == target ? "自己" : target.IsPlayer() ? "你" : Reference(message.ToString(targetStart, targetEnd - targetStart));
+            if (itemConversion)
+            {
+                subject = NativeParameterReplacers.StripRoundMarks(subject);
+                name = NativeParameterReplacers.StripRoundMarks(name);
+                payload = NativeParameterReplacers.StripRoundMarks(payload);
+            }
             if (site == "LOC-000937")
             {
                 if (actorEnd >= 0)
@@ -641,6 +648,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return NarrativeDisplayPatch.Direction(source, moving: false);
         }
 
+        internal static bool StockItemConversion(string verb, string preposition)
+            => (verb, preposition) is ("tumble" or "strip", "into") or ("spin", null or "" or "into");
+
         internal static string Conversion(string verb, string preposition)
         {
             if (!string.IsNullOrEmpty(preposition) && preposition is not ("into" or "成" or "变成"))
@@ -673,8 +683,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string key = site;
             string direction = "";
             string conversion = "";
-            if (site == "LOC-003457")
+            bool itemConversion = site == "LOC-003457";
+            if (itemConversion)
+            {
+                if (!StockItemConversion(verb, preposition))
+                    return;
                 key += ":" + verb;
+            }
             else if (site == "LOC-003566")
             {
                 key += preposition switch { "里" => ":in", "上" => ":on", _ => ":" + preposition };
@@ -700,6 +715,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string directName = ObjectText(message, directStart, directEnd, actor, direct, self);
             string indirectName = indirect == direct && (!self || indirect != actor) && !indirect.IsPlayer()
                 ? "它" : ObjectText(message, indirectStart, indirectEnd, actor, indirect, self);
+            if (itemConversion)
+            {
+                subject = NativeParameterReplacers.StripRoundMarks(subject);
+                directName = NativeParameterReplacers.StripRoundMarks(directName);
+                indirectName = NativeParameterReplacers.StripRoundMarks(indirectName);
+            }
             string localized = template.StartReplace().SetArgument("actor", subject, Silent: true)
                 .SetArgument("direct", directName, Silent: true).SetArgument("indirect", indirectName, Silent: true)
                 .SetArgument("direction", direction, Silent: true).SetArgument("conversion", conversion, Silent: true).ToString();
