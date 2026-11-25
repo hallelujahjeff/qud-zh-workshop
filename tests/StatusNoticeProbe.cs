@@ -752,7 +752,21 @@ internal static partial class QuestPreviewProbe
             Hit(stock, 1, player, player, "damage", true, false, "源于自己的" + label + "！",
                 "from your " + raw + "!", attributes: "Cold");
         }
+        const string enclosureRaw = "from %O!";
+        string enclosureSource = chinese ? HallelujahJeff.QudZhWorkshopProbe.EnclosureDamageSourcePatch.Message : enclosureRaw;
+        Hit(enclosureSource, 2, player, hazard, "{{icy|cold damage}}", false, false, "你因尖刺受到2点{{icy|寒冷伤害}}。",
+            "You take 2 {{icy|cold damage}} from the spike trap!");
+        Hit(enclosureSource, 0, player, hazard, "damage", false, false, "你因尖刺没有受到伤害。",
+            "You take no damage from the spike trap!");
+        Hit(enclosureSource, 2, player, null, "damage", false, false, "你受到2点伤害。", "You take 2 damage from %O!");
+        Hit(enclosureSource, 0, player, null, "damage", false, false, "你没有受到伤害。", "You take no damage from %O!");
+        Hit(enclosureSource, 2, hazard, player, "damage", true, false, "，源于你！", "from you!");
+        Hit(enclosureSource, 1, player, null, "damage", true, false, "，伤害来源不明！", "from %O!");
+        Hit(enclosureSource, 2, player, player, "damage", false, false, "你因自己受到2点伤害。",
+            "You take 2 damage from you!");
+        Hit(enclosureSource, 0, player, hazard, "damage", false, true, null, null);
         hazard.Render.Visible = false;
+        Hit(enclosureSource, 1, hazard, null, "damage", false, false, null, null, ignoreVisibility: false);
         Hit(attack, 1, hazard, null, "damage", false, false, null, null, ignoreVisibility: false);
         hazard.Render.Visible = true;
 
@@ -778,13 +792,32 @@ internal static partial class QuestPreviewProbe
                 Check(stepOutput.Count == 1 && ColorUtility.StripFormatting(stepOutput[0].Message) == expected,
                     "The default attack did not reach the correct player or observer log: " + string.Join(" / ", stepOutput));
             }
+            defaultDamageFixtureTarget = null;
+            fixture.Patch(AccessTools.Method(typeof(GameObject), nameof(GameObject.FireEvent), new[] { typeof(Event) }),
+                prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), nameof(CaptureImpactDamage))));
+            var enclosure = new Enclosing { ParentObject = hazard, Damage = "2", DamageAttributes = "Bludgeoning IgnoreResist",
+                DamageBloodSplatterChance = 0 };
+            int beforeEnclosure = player.hitpoints;
+            stepOutput.Clear();
+            impactRequests.Clear();
+            Check(enclosure.PerformDamage(player) && player.hitpoints == beforeEnclosure - 2, "The native enclosure roll or HP change failed.");
+            var e = impactRequests.Single().Event;
+            Check(e.GetParameter<Damage>("Damage").Amount == 2 && e.GetGameObjectParameter("Owner") == hazard
+                && e.GetStringParameter("Message") == enclosureRaw
+                && (!chinese || ReferenceEquals(e.GetStringParameter("Message"), enclosureSource)),
+                "The native enclosure damage message or owner was changed.");
+            Check(ColorUtility.StripFormatting(stepOutput.Single().Message)
+                == (chinese ? "你因尖刺受到2点伤害。" + StatusMark : "You take 2 damage from the spike trap!"),
+                "The native enclosure damage event did not reach the original display sink.");
         }
         finally
         {
             defaultDamageFixtureTarget = null;
+            impactRequests.Clear();
             fixture.UnpatchAll(fixture.Id);
         }
         System.Console.WriteLine("Default damage: original StringBuilder overload, raw event and both player and observer display sites verified.");
+        System.Console.WriteLine("Enclosure damage: native source, all six frames, self/source names, visibility, raw event and HP passed.");
     }
 
     private static GameObject liquidDamageTarget;

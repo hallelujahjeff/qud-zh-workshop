@@ -53,6 +53,7 @@ from remaining_notice_catalog import (ADJUNCT, BAETYL_FRAMES, CATEGORY_FRAME, CO
                                       QUEST_ACTION, QUEST_ACTION_COMPLETED, QUEST_ACTION_DISPLAY, QUEST_COMPLETED_WRAPPERS,
                                       QUEST_INTERACTION, TINKER_ACTIONS, TINKER_SNAPSHOT,
                                       VENDOR_REPAIR_IDENTIFY, VENDOR_TITLE, VILLAGE_WALL)
+from enclosure_catalog import ENCLOSURE_SCOPES
 from damage_death_catalog import RUNTIME as DAMAGE_DEATH
 from special_death_catalog import (COLLISION, DAMAGE_FRAMES, EXPLOSION_DEATH, GAS_NOUNS, QUILL_DAMAGE, QUILL_FRAGMENT_CONTEXT, REALITY_INTERDICT_KEYS,
                                   ROCKS, WAVEFORM, SCOPE as SPECIAL_DEATH)
@@ -308,6 +309,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(LEGACY_PRONOUN_SCOPES)
     runtime_only.update(CHARACTER_SHEET_SCOPES)
     runtime_only.update(MUTATION_WORKFLOW_SCOPES)
+    runtime_only.update(ENCLOSURE_SCOPES)
     runtime_only.update({*PLAYER_TURN_SCOPES, TURN_MOVEMENT, TURN_SEED, *CLASSIC_INTERFACE_SCOPES})
     runtime_only.update(context for context, _ in fields if context.startswith(OPTION_VALUE_PREFIX))
     runtime_only.add(INCANTATION_MODIFIER)

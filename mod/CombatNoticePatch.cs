@@ -433,6 +433,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return original;
             if (fragment && MeleeNoticeText.DisplayHit(raw, source, physics.ParentObject) is string hit)
                 return hit;
+            bool enclosure = ReferenceEquals(raw, EnclosureDamageSourcePatch.Message);
             string gasDetail = GasDetail(raw, request);
             bool coldDamage = damage.IsColdDamage(), heatDamage = damage.IsHeatDamage();
             GameObject examinedItem = coldDamage || heatDamage ? DamageExamineSourcePatch.Find(raw) : null;
@@ -470,7 +471,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 _ when heatDamage && examinedItem != null => "FlamingExamine",
                 _ => null,
             };
-            string scope = cold != null ? "QudL10n.RightPanelLog.ColdDamage" : liquid != null ? LiquidNoticeText.Damage : raw switch
+            string scope = enclosure ? EnclosureDamageSourcePatch.Scope : cold != null ? "QudL10n.RightPanelLog.ColdDamage" : liquid != null ? LiquidNoticeText.Damage : raw switch
             {
                 "from %t attack." => "QudL10n.RightPanelLog.Damage.DefaultAttack",
                 "from %t impalement." => "HallelujahJeff.QudZh.Damage.Impalement",
@@ -483,12 +484,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return original;
             string shape = fragment ? "Fragment" : damage.Amount > 0 ? "Positive" : "Zero";
             string key = rockDetail == null ? shape + (source == null ? ".Unknown" : ".Named") : "FallingRocks." + shape;
-            if (legacy != null)
-                key = legacy + "." + shape;
-            if (liquid != null)
-                key = liquid + "." + shape;
-            if (cold != null)
-                key = cold + "." + shape + (source != null || examinedItem != null ? ".Named" : ".Unknown");
+            if (!enclosure)
+            {
+                if (legacy != null)
+                    key = legacy + "." + shape;
+                if (liquid != null)
+                    key = liquid + "." + shape;
+                if (cold != null)
+                    key = cold + "." + shape + (source != null || examinedItem != null ? ".Named" : ".Unknown");
+            }
             scope ??= LegacyScope;
             if (!Strings.TryGetString(scope, key, out string template))
                 return original;
@@ -497,10 +501,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string actor = fragment ? "" : CombatNoticeText.Actor(target);
             if (!fragment && !target.IsPlayer() && target.Holder is GameObject holder)
                 actor = CombatNoticeText.Actor(holder) + "的" + actor;
-            if (liquid != null || cold != null || legacy != null)
+            if (enclosure || liquid != null || cold != null || legacy != null)
                 actor = NativeParameterReplacers.StripRoundMarks(actor);
             var builder = template.StartReplace().SetArgument("target", actor, Silent: true)
                 .SetArgument("amount", damage.Amount, Silent: true);
+            if (enclosure)
+            {
+                string cause = source == null ? "" : source == target ? "自己" : CombatNoticeText.Actor(source);
+                return builder.SetArgument("source", NativeParameterReplacers.StripRoundMarks(cause), Silent: true)
+                    .SetArgument("damageType", damageType ?? "damage", Silent: true).ToString();
+            }
             if (liquid != null)
                 return builder.ToString();
             if (rockDetail != null)

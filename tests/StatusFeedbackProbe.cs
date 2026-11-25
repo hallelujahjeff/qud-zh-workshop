@@ -1715,6 +1715,86 @@ internal static partial class QuestPreviewProbe
             => e.To != "Engulfed" && base.HandleEvent(e);
     }
 
+    private static void VerifyEnclosureRules(bool chinese, GameObject container)
+    {
+        var method = AccessTools.DeclaredMethod(typeof(Enclosing), nameof(Enclosing.HandleEvent), new[] { typeof(GetShortDescriptionEvent) });
+        var patch = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.EnclosureRuleDisplayPatch");
+        Check(PatchProcessor.GetCurrentInstructions(method).Count(op => op.Calls(AccessTools.Method(patch, "Rule"))) == 23,
+            "Not all of the original enclosure rule writes were bound.");
+        var enclosure = new Enclosing { ParentObject = container, Damage = "1d4", EffectDescriptionPostfix = "Adds 10 levels to mental mutations.", RequiresLiquid = "water" };
+        void Read(params (string English, string Chinese)[] ordered)
+        {
+            var read = new GetShortDescriptionEvent { Object = container };
+            read.Postfix.Append("existing text");
+            Check(enclosure.HandleEvent(read), "The native enclosure description event changed its result.");
+            string expected = "existing text" + string.Concat(ordered.Select(row => "\n{{rules|" +
+                (chinese ? row.Chinese + StatusMark : row.English) + "}}"));
+            Check(read.Postfix.ToString() == expected, "Wrong enclosure rule order or text: " + read.Postfix.ToString() + " / " + expected);
+        }
+
+        string liquid = chinese ? "{{b|淡水}}" : "water";
+        var registry = AccessTools.Field(typeof(LiquidVolume), "_Liquids");
+        var previous = registry.GetValue(null);
+        var blueprint = Blank<LiquidBlueprint>();
+        blueprint.DisplayName = liquid;
+        try
+        {
+            registry.SetValue(null, new StringMap<XRL.Liquids.BaseLiquid> {
+                ["water"] = new XRL.Liquids.BaseLiquid { ID = "water", Blueprint = blueprint },
+            });
+            foreach (var (check, failOnly, chance, verb, cn, probability, damage) in new[] {
+                (true, true, 100, "Attempting to {0} and failing", "尝试{0}失败时", "inflicts", "会"),
+                (true, false, 100, "Attempting to {0}", "尝试{0}时", "inflicts", "会"),
+                (false, false, 100, "{1}", "{0}时", "inflicts", "会"),
+                (true, true, 35, "Attempting to {0} and failing", "尝试{0}失败时", "may inflict", "可能"),
+                (true, false, 35, "Attempting to {0}", "尝试{0}时", "may inflict", "可能"),
+                (false, false, 35, "{1}", "{0}时", "may inflict", "可能"),
+            })
+            {
+                enclosure.EnterSaveTarget = enclosure.ExitSaveTarget = check ? 15 : 0;
+                enclosure.EnterSaveStat = failOnly ? "Agility" : null;
+                enclosure.ExitSaveStat = failOnly ? "Strength" : null;
+                enclosure.EnterDamageFailOnly = enclosure.ExitDamageFailOnly = failOnly;
+                enclosure.EnterDamageChance = enclosure.ExitDamageChance = enclosure.DamageChance = chance;
+                enclosure.AVBonus = failOnly ? -4 : 4;
+                enclosure.DVPenalty = failOnly ? -2 : 2;
+                string armor = failOnly ? "-4" : "+4", dodge = failOnly ? "+2" : "-2";
+                (string, string) Strike(string action, string gerund, string zh) =>
+                    (string.Format(verb, action, gerund) + " " + probability + " damage.", string.Format(cn, zh) + damage + "受到伤害。");
+                var rows = new List<(string, string)>();
+                if (check)
+                    rows.Add(failOnly ? ("Entering may not succeed, and is a task dependent on Agility.", "能否进入取决于敏捷。")
+                        : ("Entering may not succeed.", "进入不一定成功。"));
+                rows.Add(Strike("enter", "Entering", "进入"));
+                rows.Add((armor + " AV to occupant.", "身处其中时，护甲值 " + armor + "。"));
+                rows.Add((dodge + " DV to occupant.", "身处其中时，闪避值 " + dodge + "。"));
+                rows.Add(chance == 100 ? ("Inflicts periodic damage to occupant.", "身处其中时会定期受到伤害。")
+                    : ("May inflict periodic damage to occupant.", "身处其中时可能定期受到伤害。"));
+                rows.Add(("Must spend a turn exiting before moving.", "移动前必须花费一个回合离开。"));
+                if (check)
+                    rows.Add(failOnly ? ("Exiting may not succeed, and is a task dependent on Strength.", "能否离开取决于力量。")
+                        : ("Exiting may not succeed.", "离开不一定成功。"));
+                rows.Add(Strike("exit", "Exiting", "离开"));
+                rows.Add(("Must be completely filled with water to be fully functional.", "必须装满" + liquid + "才能正常发挥作用。"));
+                rows.Add(("Adds 10 levels to mental mutations.", "心灵变异等级提高 10 级。"));
+                Read(rows.ToArray());
+            }
+            enclosure.ShowGeneralInfoInShortDescription = false;
+            Read(("Adds 10 levels to mental mutations.", "心灵变异等级提高 10 级。"));
+            enclosure.EffectDescriptionPostfix = null;
+            Read();
+            var authored = new GetShortDescriptionEvent { Object = container };
+            enclosure.EffectDescriptionPostfix = "Custom enclosure description";
+            enclosure.HandleEvent(authored);
+            Check(authored.Postfix.ToString() == "\n{{rules|Custom enclosure description}}", "The native custom description was replaced.");
+        }
+        finally
+        {
+            registry.SetValue(null, previous);
+        }
+        System.Console.WriteLine($"Enclosure inspection: {(chinese ? "zh" : "en")} 23 rules, ordered branches, original signed values, liquid and custom fallback passed.");
+    }
+
     private static void VerifyContainmentActions(bool chinese, GameObject player, GameObject visitor, GameObject container)
     {
         string place = chinese ? "舱室" : "chamber";
@@ -3197,6 +3277,7 @@ internal static partial class QuestPreviewProbe
                     new[] { typeof(GameObject), typeof(string) }), nameof(ContainmentShowFailure));
                 ContainmentPrefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.Fail), new[] { typeof(string) }), nameof(ContainmentFail));
                 VerifyContainmentActions(chinese, Start(), Person(false, mobile: true, feet: true), Person(false, mobile: false, feet: false));
+                VerifyEnclosureRules(chinese, Person(false, mobile: false, feet: false));
             }
             finally
             {

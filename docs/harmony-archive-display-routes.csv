@@ -182,3 +182,5 @@
 06002A55,Qud.UI.OptionsComboBoxRow.get_DisplayOptions,0.140.0,Harmony 显示出口,复用 37 个组合显示值并保留原选项标识和数组
 06002A74,Qud.UI.OptionsScreen.<OptionsMenu>b__22_0,0.140.0,Harmony 显示出口,双语实跑原分类行，分类和折叠标识沿用原键
 0600E642,Qud.UI.OptionsScreen+<>c__DisplayClass47_0.<HandleMenuOption>b__0,0.140.0,共用显示出口,原帮助弹窗继续读取选项行；两种审定帮助文字由原选项行构造时接入
+0600A2C6,XRL.World.Parts.Enclosing.HandleEvent(GetShortDescriptionEvent),0.141.0,Harmony 直接挂钩,23 个原版规则显示点实跑，保留原分支、属性和有正负号的修正值
+0600A2CE,XRL.World.Parts.Enclosing.PerformDamage,0.141.0,共用伤害显示出口,原事件保留来源字段与英文参数；六种显示句式和扣血、静默及可见性双语通过
