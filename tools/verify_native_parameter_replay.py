@@ -46,7 +46,8 @@ from status_notice_catalog import (
     KICKBACK, REALITY_CONTEST, TRAP_CAUSE, TWO_HEADED,
     STUCK_DETAILS, STUCK_FALLBACK, STUCK_MOVE, STUCK_NAMED, STUCK_PARTICLE, STUCK_STATE,
     AUTO_EQUIP, BROKEN_EQUIP, BROKEN_PARTICLE, COMPANION, COMPANION_ABILITY, COMPANION_ABILITY_LOGS, COMPANION_DIRECTION, COMPANION_FOLLOW,
-    DEVICE_FEEDBACK, EQUIPMENT_EXAMINE, EQUIPMENT_STAT, RECOILER_LOCATION, UNEQUIP,
+    DEVICE_FEEDBACK, EQUIPMENT_EXAMINE, EQUIPMENT_STAT, LOADOUT_NAME, RECOILER_LOCATION,
+    RENAME, RENAME_ACHIEVEMENT, RENAME_RESULT, UNEQUIP,
     CONTAINMENT_FEEDBACK, LONG_BLADES, MELEE_ABILITY, POWER_ACTION, STASIS_DEFLECTION, STASIS_ENTANGLER, WINDUP,
 )
 from cookbook_catalog import CLUES as TITLE_CLUES, FOCAL, INCANTATION_MODIFIER, READING as MARKOV_READING, SCOPE as TITLE_SCOPE, SPEECH
@@ -351,8 +352,14 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update({COMPANION_ABILITY, COMPANION_DIRECTION, COMPANION_FOLLOW, *COMPANION_ABILITY_LOGS})
     runtime_only.update({AUTO_EQUIP, DEVICE_FEEDBACK, UNEQUIP})
     runtime_only.update({EQUIPMENT_STAT, EQUIPMENT_STAT + " - Activated", RECOILER_LOCATION, *EQUIPMENT_EXAMINE})
+    runtime_only.update({RENAME, RENAME_RESULT, RENAME_ACHIEVEMENT[0], "GameObject Rename Prompt"})
+    runtime_only.update(context for context, _ in fields if context.startswith(LOADOUT_NAME))
+    loadout_runtime = {key for key, text in fields.items()
+                       if (key[0].startswith(("EquipmentLoadoutSystem ", "EquipmentLoadoutManager "))
+                           or key[0] == "Manage Equipment Set Header")
+                       and (text.endswith(STATUS_MARK) or key[0].endswith(" default name"))}
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
-                and case["context"] not in runtime_only]
+                and case["context"] not in runtime_only and (case["context"], case["id"]) not in loadout_runtime]
     for index, case in enumerate(fixtures):
         if case["context"] == "Elec Gen DrinkCharge Unretained":
             fixtures[index] = case = dict(case, expected=case["expected"].replace("能量，却似乎", "电能，却"), suffix=STATUS_MARK)
@@ -505,7 +512,7 @@ def verify(game, merged, review, audit, out, payload):
         fixtures.extend(identities)
     remaining = {key for key in fields.keys() - tested
                  if key not in ROCKS | WAVEFORM and key[0] not in MOVE_CONTEXTS | HISTORIC_EXAMPLES | {GLASS_SCOPE, RECIPE_SCOPE}
-                 and key[0] not in runtime_only and key not in stain_titles
+                 and key[0] not in runtime_only and key not in stain_titles | loadout_runtime
                  and not (key[0] == "QudL10n.RightPanelLog.LegacyDamage" and key[1] in FORCED_PHASE_DAMAGE)
                  and not (key[0] == RECOVERY_NARRATIVE and key[1].removeprefix(RECOVERY_NARRATIVE + ":") in {*RECOVERY_BLEED_ACTIONS, "LOC-000937"})
                  # The stock Campfire probe renders the two typed ingredient arguments in RollIngredients.

@@ -5,6 +5,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Linq;
     using System.Reflection;
     using System.Reflection.Emit;
+    using ConsoleLib.Console;
     using HarmonyLib;
     using XRL;
     using XRL.Language;
@@ -396,6 +397,173 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             };
             foreach (var (index, codeToInsert) in edits.OrderByDescending(edit => edit.Item1))
                 code.InsertRange(index, codeToInsert);
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(GameObject), "HandleRename")]
+    internal static class RenameDisplayPatch
+    {
+        private const string Scope = "QudL10n.ItemEquipment.Rename";
+        private const string TitleScope = "GameObject Rename Prompt";
+        private const string AchievementScope = "QudL10n.LOC-000894";
+        private const string Achievement = "You started calling =targetName= by the name '=newName='.";
+        private const string Mural = "=justice=! =historyName= brought enlightenment to a simple =targetName= and bestowed onto =targetPronoun= the name =newName=.";
+        private const string Gospel = "=weddingCondition=, =historyName= cemented =playerPossessive= friendship with =factionName= by marrying =oldName=, who took the name =newName=.";
+
+        private static string Title(string original) => ClassicInterfaceText.Find(TitleScope, original) ?? original;
+        private static string OwnCulture(string original) => ClassicInterfaceText.Find(Scope, original) ?? original;
+
+        private static string Name(GameObject target)
+            => CombatNoticeText.Reference(CombatNoticeText.Name(target));
+
+        private static string Prompt(string original, GameObject target, string key)
+        {
+            if (!QuestText.IsChinese)
+                return original;
+            string display = !target.IsPlayer() ? Name(target) : key switch
+            {
+                "RefuseRename" => "你",
+                "RandomOwnCulture" => "你自己",
+                _ => "自己",
+            };
+            return CharacterSheetText.Frame(Scope, key, ("target", display)) ?? original;
+        }
+
+        private static string Result(string[] parts, InventoryActionEvent action)
+        {
+            string key = action.Item.IsPlayer() ? "Self" : "Companion";
+            string template = ClassicInterfaceText.Find("QudL10n.RightPanelLog.LOC-000892", key);
+            return template == null ? string.Concat(parts) : template.StartReplace()
+                .SetArgument("oldName", Name(action.Item), Silent: true).SetArgument("newName", parts[3], Silent: true).ToString();
+        }
+
+        private static string JournalEntry(string[] parts, InventoryActionEvent action)
+            => ClassicInterfaceText.Find(AchievementScope, Achievement)?.StartReplace()
+                .SetArgument("targetName", Name(action.Item), Silent: true).SetArgument("newName", parts[3], Silent: true).ToString()
+                ?? string.Concat(parts);
+
+        private static string JournalMural(string[] parts)
+            => ClassicInterfaceText.Find(AchievementScope, Mural)?.StartReplace()
+                .SetArgument("justice", "<spice.instancesOf.justice.!random.capitalize>", Silent: true)
+                .SetArgument("historyName", "=name=", Silent: true).SetArgument("targetName", parts[1], Silent: true)
+                .SetArgument("newName", parts[5], Silent: true).ToString() ?? string.Concat(parts);
+
+        private static string JournalGospel(string[] parts)
+            => ClassicInterfaceText.Find(AchievementScope, string.IsNullOrEmpty(parts[5]) ? "GospelWithoutFaction" : Gospel)?.StartReplace()
+                .SetArgument("weddingCondition", parts[0] + parts[1] + ".weddingConditions.!random.capitalize>", Silent: true)
+                .SetArgument("historyName", "=name=", Silent: true).SetArgument("factionName", parts[5] ?? "", Silent: true)
+                .SetArgument("oldName", parts[7], Silent: true).SetArgument("newName", parts[9], Silent: true).ToString()
+                ?? string.Concat(parts);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var host = typeof(RenameDisplayPatch);
+            var item = AccessTools.Field(typeof(IActOnItemEvent), nameof(IActOnItemEvent.Item));
+            var offsets = FixedNoticePatch.StockOffsets(code);
+            var edits = new List<(int Index, CodeInstruction[] Ops)>();
+            var str = typeof(string);
+            void Fixed(int offset, string source, string adapter)
+            {
+                int index = Array.IndexOf(offsets, offset);
+                if (index >= 0 && code[index].LoadsConstant(source))
+                    edits.Add((index + 1, new[] { CodeInstruction.Call(host, adapter) }));
+            }
+            bool Concat(int index, params Type[] parameters)
+                => index >= 0 && code[index].Calls(AccessTools.Method(str, nameof(string.Concat), parameters));
+
+            Fixed(0x242, "Rename your companion", nameof(Title));
+            Fixed(0x249, "Rename yourself", nameof(Title));
+            Fixed(0x22e, "Choose a random name from your own culture.", nameof(OwnCulture));
+            foreach (var (offset, key) in new[] {
+                (0x6c, "RefuseRename"), (0xcf, "ManualRenameOption"), (0x11b, "RandomOwnCulture"),
+                (0x1f0, "RandomOtherCulture"), (0x2bf, "EnterNewName"),
+            })
+            {
+                int index = Array.IndexOf(offsets, offset);
+                if (!(offset == 0x6c ? Concat(index, str, str) : Concat(index, str, str, str)))
+                    continue;
+                var args = offset == 0x1f0 ? new List<CodeInstruction> { CodeInstruction.LoadLocal(10) }
+                    : new List<CodeInstruction> { CodeInstruction.LoadArgument(1), new CodeInstruction(OpCodes.Ldfld, item) };
+                args.Add(new CodeInstruction(OpCodes.Ldstr, key));
+                args.Add(CodeInstruction.Call(host, nameof(Prompt)));
+                edits.Add((index + 1, args.ToArray()));
+            }
+            foreach (var (offset, adapter) in new[] { (0x354, nameof(Result)), (0x3cf, nameof(JournalEntry)) })
+            {
+                int index = Array.IndexOf(offsets, offset);
+                if (Concat(index, typeof(string[])) && PlaceNameGenerationPatch.Unlabelled(code[index]))
+                {
+                    code[index] = CodeInstruction.Call(host, adapter);
+                    edits.Add((index, new[] { CodeInstruction.LoadArgument(1) }));
+                }
+            }
+            foreach (var (offset, adapter) in new[] { (0x43e, nameof(JournalMural)), (0x4de, nameof(JournalGospel)) })
+            {
+                int index = Array.IndexOf(offsets, offset);
+                if (Concat(index, typeof(string[])))
+                    code[index].operand = AccessTools.Method(host, adapter);
+            }
+            foreach (var (index, ops) in edits.OrderByDescending(edit => edit.Index))
+                code.InsertRange(index, ops);
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(Titles), nameof(Titles.HandleEvent), new[] { typeof(GetDisplayNameEvent) })]
+    internal static class NamedTitleDisplayPatch
+    {
+        private static void AddTitle(GetDisplayNameEvent display, string title, int order)
+        {
+            string translated = display.ForSort ? null : ClassicInterfaceText.Find("QudL10n.Character.NamedTitle", title);
+            display.AddTitle(translated ?? title, order);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var add = AccessTools.Method(typeof(GetDisplayNameEvent), nameof(GetDisplayNameEvent.AddTitle));
+            foreach (var op in instructions)
+            {
+                if (op.Calls(add))
+                {
+                    op.opcode = OpCodes.Call;
+                    op.operand = AccessTools.Method(typeof(NamedTitleDisplayPatch), nameof(AddTitle));
+                }
+                yield return op;
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(EquipmentLoadoutSystem), nameof(EquipmentLoadoutSystem.PickLoadout))]
+    internal static class LoadoutDisplayPatch
+    {
+        private static string StoredName(EquipmentLoadoutSystem.LoadoutPart part)
+        {
+            string source = part.EquipDisplayName;
+            string translated = ClassicInterfaceText.Find("QudL10n.ItemEquipment.LoadoutName." + part.EquipBlueprint, source);
+            return translated == null ? source : ColorUtility.StripFormatting(NativeParameterReplacers.StripRoundMarks(translated));
+        }
+
+        private static string Join(string separator, IEnumerable<string> list)
+            => QuestText.IsChinese ? string.Join("、", list.Select(NativeParameterReplacers.StripRoundMarks))
+                : string.Join(separator, list);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var cachedName = AccessTools.Field(typeof(EquipmentLoadoutSystem.LoadoutPart), nameof(EquipmentLoadoutSystem.LoadoutPart.EquipDisplayName));
+            var names = code.Where(op => op.LoadsField(cachedName)).ToArray();
+            var join = AccessTools.Method(typeof(string), nameof(string.Join), new[] { typeof(string), typeof(IEnumerable<string>) });
+            var joins = code.Where(op => op.Calls(join)).ToArray();
+            if (names.Length != 3 || joins.Length != 1)
+                return code;
+            foreach (var op in names)
+            {
+                op.opcode = OpCodes.Call;
+                op.operand = AccessTools.Method(typeof(LoadoutDisplayPatch), nameof(StoredName));
+            }
+            joins[0].operand = AccessTools.Method(typeof(LoadoutDisplayPatch), nameof(Join));
             return code;
         }
     }

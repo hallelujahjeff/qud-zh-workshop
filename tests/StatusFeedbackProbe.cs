@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using ConsoleLib.Console;
 using HallelujahJeff.QudZhWorkshopProbe;
 using HarmonyLib;
+using Qud.API;
 using XRL;
 using XRL.Blueprints;
 using XRL.Collections;
@@ -1335,6 +1336,228 @@ internal static partial class QuestPreviewProbe
             player.Abilities = null;
             fixture.UnpatchAll(fixture.Id);
             itemInteractions = null;
+            feedback = null;
+        }
+    }
+
+    private sealed class NamingMenuFixture
+    {
+        internal readonly Queue<int> Choices = new();
+        internal readonly List<(string Title, string Intro, string[] Options, char[] Hotkeys)> Menus = new();
+        internal string Prompt, DefaultName, EnteredName, Journal, Mural, Gospel;
+        internal int MaxLength;
+        internal bool EscapeNull;
+    }
+
+    private static NamingMenuFixture namingMenu;
+
+    private static bool CaptureNamingMenu(string Title, string Intro, IReadOnlyList<string> Options,
+        IReadOnlyList<char> Hotkeys, bool AllowEscape, ref int __result)
+    {
+        Check(AllowEscape, "A rename or equipment set menu changed escape handling.");
+        namingMenu.Menus.Add((Title, Intro, Options.ToArray(), Hotkeys?.ToArray()));
+        __result = namingMenu.Choices.Count == 0 ? -1 : namingMenu.Choices.Dequeue();
+        return false;
+    }
+
+    private static bool CaptureNamingInput(string Message, string Default, int MaxLength, bool ReturnNullForEscape, ref string __result)
+    {
+        namingMenu.Prompt = Message;
+        namingMenu.DefaultName = Default;
+        namingMenu.MaxLength = MaxLength;
+        namingMenu.EscapeNull = ReturnNullForEscape;
+        __result = namingMenu.EnteredName;
+        return false;
+    }
+
+    private static bool CaptureNamingJournal(string text, string muralText, string gospelText, string category)
+    {
+        Check(category == "general", "Renaming changed the journal category.");
+        namingMenu.Journal = text;
+        namingMenu.Mural = muralText;
+        namingMenu.Gospel = gospelText;
+        return false;
+    }
+
+    private static bool FixtureNamingSpice(string __0, ref string __result)
+    {
+        __result = __0.Replace("<spice.instancesOf.justice.!random.capitalize>", "ProbeJustice").Replace("=spice:instancesOf.justice.!random.capitalize=", "ProbeJustice");
+        return false;
+    }
+
+    private static bool FixtureNamingDomain(ref string __result)
+    {
+        __result = "salt";
+        return false;
+    }
+
+    private static bool FixtureNamingKeyMapped(ref bool __result)
+    {
+        __result = false;
+        return false;
+    }
+
+    private static bool FixtureNamingFaction(ref Faction __result)
+    {
+        __result = null;
+        return false;
+    }
+
+    private static void VerifyNamingAndLoadout(bool chinese, GameObject player, GameObject companion, GameObject culture)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.naming.menu.fixture");
+        void Prefix(MethodBase target, string name)
+            => fixture.Patch(target, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), name)) { priority = Priority.First });
+        string Text(string zh, string en) => chinese ? zh + StatusMark : en;
+        string Plain(string text) => ColorUtility.StripFormatting(text);
+        string oldPlayerName = player.Render.DisplayName;
+        string oldGameName = The.Game.PlayerName;
+        var oldPlayerProper = player.GetIntProperty("ProperNoun");
+        var cell = culture.CurrentCell;
+        cell.Objects.Add(culture);
+        culture.Render.DisplayName = chinese ? "{{W|走商}}" : "{{W|peddler}}";
+        culture.SetIntProperty("ProperNoun", 0);
+        companion.Render.DisplayName = chinese ? "{{Y|旅伴}}" : "{{Y|Companion}}";
+        namingMenu = new NamingMenuFixture();
+        feedback = new StatusFeedbackFixture { Actor = player, Visible = true, PopupLogs = true };
+        try
+        {
+            Prefix(AccessTools.Method(typeof(Popup), nameof(Popup.PickOption)), nameof(CaptureNamingMenu));
+            Prefix(AccessTools.Method(typeof(Popup), nameof(Popup.AskString)), nameof(CaptureNamingInput));
+            Prefix(AccessTools.Method(typeof(Popup), nameof(Popup.ShowFail)), nameof(ContainmentPopupFail));
+            Prefix(AccessTools.Method(typeof(Look), nameof(Look.HideTooltips)), nameof(SkipConsumedUi));
+            Prefix(AccessTools.Method(typeof(ControlManager), nameof(ControlManager.isKeyMapped),
+                new[] { typeof(ConsoleLib.Console.Keys), typeof(List<string>) }), nameof(FixtureNamingKeyMapped));
+            Prefix(AccessTools.Method(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment),
+                new[] { typeof(string), typeof(string), typeof(string), typeof(string), typeof(string), typeof(MuralCategory),
+                    typeof(MuralWeight), typeof(string), typeof(long), typeof(bool) }), nameof(CaptureNamingJournal));
+            Prefix(AccessTools.Method(typeof(HistoryKit.HistoricStringExpander), "ExpandString", new[] { typeof(string), typeof(Random) }),
+                nameof(FixtureNamingSpice));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.GetMythicDomain), new[] { typeof(int), typeof(Random) }),
+                nameof(FixtureNamingDomain));
+            Prefix(AccessTools.Method(typeof(Factions), nameof(Factions.GetIfExists), new[] { typeof(string) }), nameof(FixtureNamingFaction));
+
+            InventoryActionEvent Rename(GameObject target, int selection = -1, string entered = null)
+            {
+                namingMenu.Menus.Clear();
+                namingMenu.Prompt = null;
+                namingMenu.EnteredName = entered;
+                namingMenu.Choices.Enqueue(selection);
+                feedback.Popups.Clear();
+                var action = new InventoryActionEvent { Actor = player, Item = target, Command = "CompanionRename" };
+                Check(player.HandleEvent(action), "Renaming changed the original interaction return.");
+                namingMenu.Choices.Clear();
+                return action;
+            }
+
+            int energy = player.Energy.BaseValue;
+            Check(!Rename(companion).InterfaceExitRequested() && namingMenu.Menus.Count == 0 && player.Energy.BaseValue == energy
+                && Plain(feedback.Popups.Single()) == Plain(Text("旅伴不想换新名字。", companion.Does("don't") + " want a new name.")),
+                "A companion with an original proper name changed its refusal.");
+
+            companion.SetIntProperty("ProperNoun", 0);
+            string companionRaw = companion.Render.DisplayName;
+            Check(!Rename(companion, 0).InterfaceExitRequested() && player.Energy.BaseValue == energy && feedback.Popups.Count == 0
+                && companion.Render.DisplayName == companionRaw && namingMenu.DefaultName == companionRaw
+                && namingMenu.MaxLength == 128 && namingMenu.EscapeNull, "Cancelling a companion name changed an original input or state.");
+            var menu = namingMenu.Menus.Single();
+            Check(menu.Title == Text("为同伴改名", "Rename your companion") && menu.Options.Length == 4
+                && (chinese ? menu.Options.Select(Plain).SequenceEqual(new[] {
+                    "给旅伴取个名字。" + StatusMark, "从旅伴的文化中随机选取一个名字。" + StatusMark,
+                    "从走商的文化中随机选取一个名字。" + StatusMark, "从你自己的文化中随机选取一个名字。" + StatusMark,
+                }) : menu.Options[0].StartsWith("Enter a name for ", StringComparison.Ordinal)
+                    && menu.Options[1].Contains("Companion") && menu.Options[2].Contains("peddler")
+                    && menu.Options[3] == "Choose a random name from your own culture."),
+                "The original rename choices changed order, count or culture text: " + string.Join(" / ", menu.Options));
+            Check(Plain(namingMenu.Prompt) == Plain(Text("给旅伴取个新名字。", "Enter a new name for " + companion.t() + ".")),
+                "The manual rename prompt changed: " + namingMenu.Prompt);
+
+            string newName = "New-Name〔玩家〕";
+            Check(Rename(companion, 0, newName).InterfaceExitRequested() && companion.HasProperName
+                && companion.Render.DisplayName == newName && companion.GetIntProperty("Renamed") == 1
+                && energy - player.Energy.BaseValue is >= 900 and <= 1100, "Naming a companion changed its stored name or energy cost.");
+            string done = feedback.Popups.Single();
+            Check(chinese ? Plain(done) == "你给旅伴取名为「" + newName + "」。" + StatusMark
+                    && Plain(namingMenu.Journal) == "你开始称旅伴为「" + newName + "」。" + StatusMark
+                    && namingMenu.Mural.Contains("赐名「" + newName + "」")
+                    && namingMenu.Gospel.Contains("彼此的友谊") && namingMenu.Mural.Contains("=name=") && namingMenu.Gospel.Contains("=name=")
+                : done.StartsWith("You start calling ", StringComparison.Ordinal) && namingMenu.Journal.Contains("You started calling")
+                    && namingMenu.Mural.Contains("brought enlightenment") && namingMenu.Gospel.Contains("cemented"),
+                "Naming changed the original confirmation or lost journal bindings: " + done + " / " + namingMenu.Mural + " / " + namingMenu.Gospel);
+
+            player.SetIntProperty("ProperNoun", 0);
+            player.SetStringProperty("TitleIfNamed", "Mechanimist paladin");
+            Check(Rename(player, 0, "New Player").InterfaceExitRequested() && player.Render.DisplayName == "New Player"
+                && namingMenu.Menus.Single().Title == Text("为自己改名", "Rename yourself")
+                && (chinese ? namingMenu.Menus.Single().Options[0] == "给自己取个名字。" + StatusMark
+                    && feedback.Popups.Single() == "你给自己取名为「New Player」。" + StatusMark
+                    : feedback.Popups.Single().Contains("by the name 'New Player'.")),
+                "The self-rename branches changed their title, prompt, confirmation or stored value.");
+
+            var titles = player.GetPart<Titles>();
+            Check(titles.TitleList == "Mechanimist paladin", "Rename no longer stores the original title.");
+            titles.AddTitle("protector of the Stilt", -40);
+            titles.AddTitle("player title");
+            var titleBuilder = DescriptionBuilder.Create();
+            titles.HandleEvent(new GetDisplayNameEvent { Object = player, DB = titleBuilder, AsIfKnown = true });
+            var sortBuilder = DescriptionBuilder.Create();
+            titles.HandleEvent(new GetDisplayNameEvent { Object = player, DB = sortBuilder, AsIfKnown = true, ForSort = true });
+            Check(titleBuilder.Titles.SequenceEqual(new[] { Text("机械教圣骑士", "Mechanimist paladin"),
+                    Text("高跷守护者", "protector of the Stilt"), "player title" })
+                && sortBuilder.Titles.SequenceEqual(new[] { "Mechanimist paladin", "protector of the Stilt", "player title" }),
+                "The rename title display changed title order, custom text or sorting.");
+
+            var system = new EquipmentLoadoutSystem();
+            var preset = new EquipmentLoadoutSystem.Loadout { Name = "Custom Set" };
+            system.Loadouts.Add(preset);
+            preset.Parts.Add(new EquipmentLoadoutSystem.LoadoutPart {
+                PartName = "Head", partRef = new EquipmentLoadoutSystem.BodyPartRef { PartID = -10, Path = {
+                    new EquipmentLoadoutSystem.BodyPartPathElement { Type = "Head", VariantType = "Head" },
+                } },
+            });
+            var missing = new EquipmentLoadoutSystem.LoadoutPart {
+                PartName = "Feet", partRef = EquipmentLoadoutSystem.BodyPartRef.FromBodyPart(player.Body._Body),
+                EquipID = "missing-relay-id", EquipBlueprint = "GritGateChromeBeacon", EquipDisplayName = "chromeling signal relay",
+            };
+            preset.Parts.Add(missing);
+            namingMenu.Menus.Clear();
+            system.PickLoadout();
+            menu = namingMenu.Menus.Single();
+            Check(menu.Title == Text("切换到哪个装备方案？", "Switch to which equipment set")
+                && (chinese ? menu.Options[0].Contains("{{R|缺少装备：铬裔信号中继器}}、{{Y|缺少部位：头部}}")
+                    && menu.Options[0].Contains("Custom Set") && menu.Options[0].EndsWith(StatusMark)
+                    : menu.Options[0].Contains("{{R|MISSING chromeling signal relay}}, {{Y|NO Head}}"))
+                && menu.Hotkeys.SequenceEqual("1abc") && missing.EquipDisplayName == "chromeling signal relay"
+                && missing.EquipID == "missing-relay-id" && system.LastLoadout == null,
+                "The equipment set preview changed cached data, order or hotkeys: " + string.Join(" / ", menu.Options));
+            namingMenu.Menus.Clear();
+            namingMenu.Choices.Enqueue(0);
+            system.ManageLoadouts();
+            Check(namingMenu.Menus.Count == 2
+                && namingMenu.Menus[0].Title == Text("{{P|管理装备方案}}", "{{P|Manage Equipment Sets}}")
+                && namingMenu.Menus[1].Title == Text("{{P|管理装备方案「Custom Set」}}", "{{P|Manage Custom Set}}")
+                && namingMenu.Menus[1].Options.SequenceEqual(new[] { Text("装备", "Equip"), Text("编辑", "Edit"), Text("删除", "Delete") })
+                && namingMenu.Menus[1].Hotkeys.SequenceEqual("123"),
+                "Equipment set management changed the title, action order or original hotkeys.");
+            namingMenu.Menus.Clear();
+            system.EditLoadout(preset);
+            menu = namingMenu.Menus.Single();
+            Check(menu.Hotkeys[0] == 'S' && menu.Options[0] == Text("保存装备方案", "Save Equipment Set")
+                && menu.Intro.StartsWith(chinese ? "此方案已记录 2 个装备部位" : "Currently saved 2 parts", StringComparison.Ordinal)
+                && preset.Parts.Count == 2 && system.LastLoadout == null, "Cancelling edit changed the equipment set or translated slot list.");
+            System.Console.WriteLine("Naming and loadouts: rename menus, refusal, journal, title grants, missing equipment and management passed.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            player.Render.DisplayName = oldPlayerName;
+            The.Game.PlayerName = oldGameName;
+            player.SetIntProperty("ProperNoun", oldPlayerProper);
+            player.RemoveStringProperty("TitleIfNamed");
+            player.RemoveIntProperty("Renamed");
+            player.RemovePart<Titles>();
+            cell.Objects.Remove(culture);
+            namingMenu = null;
             feedback = null;
         }
     }
@@ -4851,6 +5074,7 @@ internal static partial class QuestPreviewProbe
             VerifyCompanionStatuses(chinese, Person(false, mobile: true, feet: true), observer);
             VerifyCompanionAbilities(chinese, observer, Person(false, mobile: true, feet: true));
             VerifyItemInteractionNotices(chinese, observer, Person(false, mobile: true, feet: true));
+            VerifyNamingAndLoadout(chinese, observer, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
             int samples = 0;
 
             GameObject Start(bool player = true, bool visible = true, bool mobile = true, bool feet = true)

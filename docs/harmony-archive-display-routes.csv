@@ -470,3 +470,6 @@
 0600A9CC,XRL.World.Parts.HelpingHands.ExamineFailure,0.175.0,检视失误和共用伤害出口,双语实跑两段部件描述、原伤害和弹窗顺序
 0600ABEE,XRL.World.Parts.ProgrammableRecoiler.HandleEvent,0.175.0,共用物品目的地模板,实跑新缓存、本地地名、玩家命名、原排序键和专名
 0600AC2F,XRL.World.Parts.RandomRuinRecoiler.HandleEvent,0.175.0,共用物品目的地模板,实跑新缓存、本地地名、玩家命名、原排序键和专名
+060062F6,XRL.World.GameObject.HandleRename,0.176.0,菜单、提示与日记模板,实跑拒绝、取消、自己或同伴改名、文化选项、称谓授予和后世故事参数
+0600660A,XRL.World.EquipmentLoadoutSystem.PickLoadout,0.176.0,原生菜单查表和名称预览,实跑缺少装备与部位的预览。保留装备 ID、名称缓存、方案名及热键
+0600660B,XRL.World.EquipmentLoadoutSystem.ManageLoadouts,0.176.0,原生管理菜单查表,实跑两级标题及装备编辑删除三项。保留顺序和热键

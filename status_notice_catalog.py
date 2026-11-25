@@ -128,6 +128,23 @@ EQUIPMENT_EXAMINE = {
     "QudL10n.RightPanelLog.LOC-003750": "Malfunction",
     "QudL10n.LOC-003841": "Two tubular sections of =deviceName= flail around and batter =victimName=!",
 }
+RENAME = "QudL10n.ItemEquipment.Rename"
+RENAME_RESULT = "QudL10n.RightPanelLog.LOC-000892"
+RENAME_ACHIEVEMENT = ("QudL10n.LOC-000894", "You started calling =targetName= by the name '=newName='.")
+RENAME_MURAL = "=justice=! =historyName= brought enlightenment to a simple =targetName= and bestowed onto =targetPronoun= the name =newName=."
+RENAME_GOSPEL = "=weddingCondition=, =historyName= cemented =playerPossessive= friendship with =factionName= by marrying =oldName=, who took the name =newName=."
+BLUEPRINT_NAME = "QudL10n.ItemEquipment.GeneratedName.Blueprint."
+LOADOUT_NAME = "QudL10n.ItemEquipment.LoadoutName."
+NAMED_TITLES = {
+    "novice of the Sightless Way": "Novice of the Sightless Way",
+    "disciple of the Sightless Way": "Disciple of the Sightless Way",
+    "dervish of the Sightless Way": "Dervish of the Sightless Way",
+    "high dervish of the Sightless Way": "High Dervish of the Sightless Way",
+    "arch dervish of the Sightless Way": "Arch Dervish of the Sightless Way",
+    "Mechanimist paladin": "Mechanimist Temple Paladin",
+    "warden of the Sanctum": "Mechanimist Warden",
+    "protector of the Stilt": "Stilt Warden",
+}
 COMPANION_ABILITY = "QudL10n.Character.CompanionAbility"
 COMPANION_DIRECTION = "QudL10n.Character.CompanionAndImplants"
 COMPANION_FOLLOW = "QudL10n.ItemEquipment.Interaction.Follow"
@@ -423,6 +440,32 @@ def add(catalog, merged, release, audit):
     for scope, key in EQUIPMENT_EXAMINE.items():
         text = CLEAN.sub("", value(inputs[scope, key])).replace("= 的", "=的").replace("击 =", "击=")
         write(scope, key, text + MARK)
+    for scope, keys in {
+        RENAME: ("RefuseRename", "ManualRenameOption", "EnterNewName", "RandomOwnCulture", "RandomOtherCulture",
+                 "Choose a random name from your own culture."),
+        RENAME_RESULT: ("Companion", "Self"),
+        "GameObject Rename Prompt": ("Rename yourself", "Rename your companion"),
+        RENAME_ACHIEVEMENT[0]: (RENAME_ACHIEVEMENT[1], RENAME_MURAL, RENAME_GOSPEL),
+    }.items():
+        for key in keys:
+            write(scope, key, CLEAN.sub("", value(inputs[scope, key])) + MARK)
+    write(RENAME_ACHIEVEMENT[0], "GospelWithoutFaction",
+          "=weddingCondition|reviewZhDeferredHistory=，=historyName=与后来改名为「=newName=」的=oldName|reviewZhReference=成婚，由此加深了彼此的友谊。" + MARK)
+    for title, blueprint in NAMED_TITLES.items():
+        write("QudL10n.Character.NamedTitle", title, CLEAN.sub("", value(inputs[BLUEPRINT_NAME + blueprint, title])) + MARK)
+    for (scope, key), node in sorted(inputs.items()):
+        if scope.startswith(BLUEPRINT_NAME):
+            write(LOADOUT_NAME + scope.removeprefix(BLUEPRINT_NAME), key, CLEAN.sub("", value(node)) + MARK)
+        elif (scope.startswith(("EquipmentLoadoutSystem ", "EquipmentLoadoutManager ")) or scope == "Manage Equipment Set Header") \
+                and (scope, key) not in current and value(node) != key:
+            text = CLEAN.sub("", value(node)).replace("装备配置", "装备方案").replace("装备套装", "装备方案").replace("装备组", "装备方案")
+            if scope == "EquipmentLoadoutSystem pick a loadout to activate":
+                text = "切换到哪个装备方案？"
+            if scope.endswith(" default name"):
+                # These values initialize the name that the player may save.
+                write(scope, key, text)
+            else:
+                write(scope, key, text + MARK)
 
     for scope, keys in {
         **COMPANION_ABILITY_LOGS,
