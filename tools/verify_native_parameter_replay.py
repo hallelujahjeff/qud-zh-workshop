@@ -27,6 +27,7 @@ from status_notice_catalog import (
     DAMAGE_DEFAULT, DAMAGE_IMPALEMENT, DAMAGE_SHRAPNEL, HOOKED_BREAK, IMPALER, LATCH_DETAILS, MARK as STATUS_MARK, MEAL, SPOT,
     CRACKED_NOTICE, CRIPPLE_NOTICE, EFFECT_PANEL_SCOPE, ENGULFMENT, MELEE_GUARD, MELEE_HIT, MELEE_INTERRUPT, MELEE_OUTCOME, STATUS_FEEDBACK,
     REALITY_CONTEST, TRAP_CAUSE, TWO_HEADED,
+    STUCK_DETAILS, STUCK_FALLBACK, STUCK_MOVE, STUCK_NAMED, STUCK_PARTICLE, STUCK_STATE,
 )
 from cookbook_catalog import CLUES as TITLE_CLUES, FOCAL, INCANTATION_MODIFIER, READING as MARKOV_READING, SCOPE as TITLE_SCOPE, SPEECH
 from journal_note_catalog import CHAVVAH, REVEAL as OBSERVATION_REVEAL, SHARE as MAP_SHARE
@@ -281,6 +282,15 @@ def verify(game, merged, review, audit, out, payload):
             fixtures[index] = case = dict(case, expected=expected, suffix=STATUS_MARK)
         if case["context"] == REALITY_CONTEST:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
+        if case["context"] in {STUCK_STATE, STUCK_MOVE, STUCK_FALLBACK, STUCK_PARTICLE}:
+            expected = case["expected"].replace("擒住", "抓住") if case["context"] == STUCK_PARTICLE else case["expected"]
+            fixtures[index] = case = dict(case, expected=expected, suffix=STATUS_MARK)
+        if (case["context"], case["id"]) == (STUCK_DETAILS, STUCK_NAMED):
+            arguments = dict(case["arguments"])
+            arguments["name"] = arguments.pop("dependency")["name"]
+            arguments["preposition"] = "in"
+            fixtures[index] = case = dict(case, arguments=arguments,
+                                          expected=case["expected"].replace("（在", "（").replace("中）", "里）"))
         if case["context"].startswith((FIELD_PICKER, DEPLOYMENT)) and case["context"] != DEPLOYMENT_LABEL:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if (case["context"].lower().startswith(LIQUID_PRESENTATION) or case["context"].startswith(PRESERVE_ITEM)

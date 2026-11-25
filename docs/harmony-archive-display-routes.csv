@@ -24,3 +24,7 @@
 0600768E,XRL.World.Quests.GolemQuest.GolemIncantationSelection.CreateAccomplishments,0.72.0,Harmony 直接挂钩,原方法补齐缺失类别并按同一随机序列写入原纪事。中文显示随新生成纪事保存
 0600768A,XRL.World.Quests.GolemQuest.GolemIncantationSelection.GetNameFor,0.72.0,Harmony 直接挂钩,材料行和已选项共用纪事显示。原版卷轴图标仍按存储正文生成
 060027A8,Qud.API.JournalAPI.AddAccomplishment,0.72.0,Harmony 直接挂钩,仅记录魔像生成调用的显示文本并重放其相思病抽取。中英文保持原存储记录和原随机状态
+06008DFB,XRL.World.Effects.Stuck.GetDetails,0.73.0,Harmony 直接挂钩,原详情出口及面板使用同一显示。核对来源介词、期限、来源复核和豁免后缀
+06008DEE,XRL.World.Effects.Stuck.HandleEvent(CanChangeMovementModeEvent),0.73.0,Harmony 直接挂钩,原移动模式变化的失败判定与提示开关通过双语实跑
+06008DF0,XRL.World.Effects.Stuck.HandleEvent(GetDisplayNameEvent),0.73.0,Harmony 直接挂钩,原版命名事件保留颜色及引用名称规则，状态来源仍读原存储名
+06008DFF,XRL.World.Effects.Stuck.FireEvent,0.73.0,Harmony 直接挂钩,逃脱失败的右侧日志和禁止改姿势的提示通过双语实跑

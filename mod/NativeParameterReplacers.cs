@@ -303,6 +303,20 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         public static string ContainerPosition(VariableContext context, string position)
             => position switch { "in" or "里" => "里面", "on" or "上" => "上面", _ => "这里" };
 
+        [VariablePostProcessor(new[] { "reviewZhStuckAdjective" })]
+        public static string StuckAdjective(VariableContext context) => RestraintAdjective(context.Value.ToString());
+
+        internal static string RestraintAdjective(string source)
+        {
+            string adjective = StripRoundMarks(source);
+            return adjective.ToLowerInvariant() switch
+            {
+                "stuck" or "困住" or "被困" => "被困",
+                "grabbed" or "抓取" or "被擒住" or "被抓住" => "被抓住",
+                _ => adjective,
+            };
+        }
+
         [VariableReplacer(new[] { "reviewZhLiquidPrefix" })]
         public static string LiquidPrefix(VariableContext context, string position)
             => position is "of" or "with" or "containing" ? "装有" : position;

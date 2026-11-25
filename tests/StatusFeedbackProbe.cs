@@ -9,6 +9,7 @@ using XRL;
 using XRL.Blueprints;
 using XRL.Collections;
 using XRL.Core;
+using XRL.Language;
 using XRL.Rules;
 using XRL.UI;
 using XRL.World;
@@ -28,6 +29,7 @@ internal static partial class QuestPreviewProbe
         internal string RejectEvent;
         internal bool Save;
         internal int Saves;
+        internal (string Stat, int Difficulty, string Vs) SaveInputs = ("Toughness", 12, "Stun");
         internal int LogsAtParticle;
         internal bool PopupLogs;
         internal readonly List<(string Text, char Color)> Particles = new();
@@ -188,7 +190,7 @@ internal static partial class QuestPreviewProbe
     {
         if (__instance != feedback?.Actor)
             return true;
-        Check(Stat == "Toughness" && Difficulty == 12 && Vs == "Stun", "The original stun save inputs changed.");
+        Check((Stat, Difficulty, Vs) == feedback.SaveInputs, "The original status save inputs changed.");
         feedback.Saves++;
         __result = feedback.Save;
         return false;
@@ -628,6 +630,102 @@ internal static partial class QuestPreviewProbe
                     Check(!Regex.IsMatch(panel.Details, @"\b(?:it|his|her|either|in his|your|where)\b", RegexOptions.IgnoreCase),
                         "English grammar leaked from the restraint: " + panel.Details);
             }
+
+            var restraintPatch = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.StuckOutputPatch");
+            foreach (var (method, helper, count) in new[] {
+                (AccessTools.Method(typeof(Stuck), nameof(Stuck.HandleEvent), new[] { typeof(GetDisplayNameEvent) }), "NameTag", 1),
+                (AccessTools.Method(typeof(Stuck), nameof(Stuck.HandleEvent), new[] { typeof(CanChangeMovementModeEvent) }), "FailedMove", 1),
+                (AccessTools.Method(typeof(Stuck), nameof(Stuck.FireEvent), new[] { typeof(Event) }), "FailedMove", 2),
+                (AccessTools.Method(typeof(Stuck), nameof(Stuck.Apply), new[] { typeof(GameObject) }), "Particle", 1),
+            })
+                Check(PatchProcessor.GetCurrentInstructions(method).Count(op => op.Calls(AccessTools.Method(restraintPatch, helper))) == count,
+                    "A stock restraint output did not bind: " + method + " / " + helper);
+            support.Render.DisplayName = chinese ? "{{Y|石板〔本轮〕}}" : "{{Y|slab}}";
+            support.RemoveIntProperty("ProperNoun");
+            foreach (var (adjective, preposition, state, detail) in new[] {
+                ("stuck", "under", "被困（{{Y|石板}}下方）", "被困（{{Y|石板}}下方）"),
+                ("stuck", null, "被困（{{Y|石板}}）", "被困（{{Y|石板}}处）"),
+                ("被缠住", "on", "被缠住（{{Y|石板}}上）", "被缠住（{{Y|石板}}上）"),
+            })
+            {
+                var stuck = new Stuck(12, Adjective: adjective, Preposition: preposition, DependsOn: support.ID);
+                Show(stuck);
+                string originalName = stuck.DisplayName;
+                string save = SavingThrows.GetSaveBonusDescription(stuck.DefendingSaveBonus, stuck.DefendingSaveBonusVs);
+                string expectedDetail = chinese ? detail + "\n" + save + StatusMark
+                    : adjective.InitUpper() + " in " + support.an() + "\n" + save;
+                string name = subject.GetDisplayName();
+                string tag = chinese ? "[{{B|" + state + "}}]" + StatusMark : "[{{B|" + originalName + "}}]";
+                Check(stuck.GetDetails() == expectedDetail && ((Effect)stuck).GetStateDescription() == (chinese ? state : originalName)
+                    && name.Contains(tag) && !subject.GetDisplayName(Reference: true).Contains(tag)
+                    && stuck.DisplayName == originalName && stuck.DependsOn == support.ID && stuck.Duration == 12,
+                    "The restraint detail, stored name, or reference tag changed: " + name + " / " + stuck.GetDetails());
+                var panel = ReadStockEffectPanel(subject, stuck);
+                Check(panel.Name == Text(state, originalName) && panel.Details == expectedDetail.Replace("\n", "\n  "),
+                    "The original restraint panel and direct detail disagreed: " + panel);
+            }
+
+            var blockedRestraint = new Stuck(12, Adjective: "grabbed", Preposition: "by", DependsOn: support.ID);
+            Show(blockedRestraint);
+            string oldState = blockedRestraint.DisplayName;
+            support.Render.DisplayName = chinese ? "{{Y|新石板〔本轮〕}}" : "{{Y|new slab}}";
+            blockedRestraint.GetDetails();
+            Check(blockedRestraint.DisplayName != oldState
+                && ((Effect)blockedRestraint).GetStateDescription().Contains(chinese ? "新石板" : "new slab")
+                && blockedRestraint.Duration == 12 && blockedRestraint.DependsOn == support.ID,
+                "A valid source name change did not refresh the stock state.");
+            foreach (bool message in new[] { false, true })
+            {
+                feedback.Popups.Clear();
+                feedback.PopupLogs = false;
+                Check(!blockedRestraint.HandleEvent(new CanChangeMovementModeEvent { Object = subject, ShowMessage = message })
+                    && feedback.Popups.SequenceEqual(message ? new[] { Text("你被抓住了！", "You are grabbed!") } : Array.Empty<string>()),
+                    "The original movement restriction or failure popup changed.");
+                feedback.Popups.Clear();
+                feedback.PopupLogs = true;
+                Check(!blockedRestraint.FireEvent(Event.New("CanChangeBodyPosition").SetFlag("ShowMessage", message))
+                    && feedback.Popups.SequenceEqual(message ? new[] { Text("你被抓住了！", "You are grabbed!") } : Array.Empty<string>()),
+                    "The original posture restriction or failure popup changed.");
+            }
+            support.Physics._CurrentCell = zone.GetCell(8, 8);
+            string expired = blockedRestraint.GetDetails();
+            Check(blockedRestraint.Duration == 0 && blockedRestraint.DependsOn == null
+                && expired.Contains(chinese ? "石板" : "slab")
+                && !blockedRestraint.GetDetails().Contains(chinese ? "石板" : "slab"),
+                "Invalidation changed the original transition from a named source to no source: " + expired);
+            support.Physics._CurrentCell = subject.CurrentCell;
+            var previousFeedback = feedback;
+            try
+            {
+                foreach (var (adjective, particle, failed) in new[] {
+                    ("stuck", "*困住*", "你被困住了！"), ("grabbed", "*抓住*", "你被抓住了！"),
+                })
+                {
+                    var actor = Person(true, mobile: true, feet: true);
+                    game.Player._Body = actor;
+                    feedback = new StatusFeedbackFixture { Actor = actor, Visible = true, SaveInputs = ("Strength", 15, "Stuck Restraint") };
+                    var effect = new Stuck(10, Adjective: adjective);
+                    stepOutput.Clear();
+                    Check(actor.ApplyEffect(effect) && effect.Duration == 10, "The original status application changed.");
+                    One(particle, "*" + adjective + "*", ColorCoding.ConsequentialColorChar(null, actor));
+                    string apply = chinese ? "你动不了了（" + (adjective == "stuck" ? "困住" : "擒住") + "）！"
+                        : "You are " + adjective + "!";
+                    Check(stepOutput.Any(output => output.Channel == "log" && output.Message.Contains(apply))
+                        && feedback.LogsAtParticle > 0, "The previously localized application log or its order changed: "
+                        + string.Join(",", stepOutput));
+                    stepOutput.Clear();
+                    Check(!effect.FireEvent(Event.New("LeaveCell").SetParameter("Dragging", actor)) && feedback.Saves == 1
+                        && stepOutput.Count == 1 && stepOutput[0].Message == Text(failed, "You are " + adjective + "!"),
+                        "The original failed escape changed its save or right-side log: " + string.Join(",", stepOutput));
+                }
+            }
+            finally
+            {
+                game.Player._Body = subject;
+                feedback = previousFeedback;
+            }
+            System.Console.WriteLine("Stuck displays: " + (chinese ? "zh" : "en")
+                + " native detail, name tags, invalidation, movement, posture, particles and escape log.");
 
             var movement = new FeedbackMovement { ParentObject = subject };
             subject.AddPart(movement, DoRegistration: false);

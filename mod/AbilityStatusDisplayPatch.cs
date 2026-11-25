@@ -17,10 +17,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Effects;
     using XRL.World.Parts;
     using XRL.World.Parts.Mutation;
+    using XRL.World.Text;
     using XRL.World.Text.Delegates;
 
     internal static partial class AbilityStatusText
     {
+        private const string StuckStateScope = "QudL10n.LOC-007688";
+        private const string StuckDetailsScope = "Stuck Effect Details";
         private const string Scope = "HallelujahJeff.QudZh.AbilityStatus";
         internal const string BookPrefix = "&WActive Effects&Y - ";
 
@@ -228,8 +231,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return LiquidCoveringDetails(covering.Liquid, source);
             if (!description && effect is LiquidStained && source == "Stained by .")
                 source = "Stained by liquid.";
-            if (!description && effect is Stuck stuck)
-                return StuckDetails(stuck, source);
             if (!description && CompositeEffectDetails(effect, source) is string composed)
                 return composed;
             string kind = effect switch
@@ -371,20 +372,29 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 ? PanelText(action ? "Cooking.TriggeredAction" : "Cooking.Unit") ?? original : original;
         }
 
-        private static bool IsGrabbed(Stuck effect) => effect.Adjective is "grabbed" or "抓取" or "被抓住";
+        private static bool IsGrabbed(Stuck effect) => NativeParameterReplacers.RestraintAdjective(effect.Adjective) == "被抓住";
 
         private static string StuckLabel(Stuck effect, string source)
         {
             bool grabbed = IsGrabbed(effect);
             if (grabbed && source == effect.Adjective)
                 return PanelText("Stuck.GrabbedLabel");
-            if (grabbed ? effect.Preposition != "by" : effect.Adjective != "stuck" || effect.Preposition != "in")
-                return null;
-            string prefix = effect.Adjective + " " + effect.Preposition + " ";
+            bool generic = grabbed ? effect.Preposition != "by" : effect.Adjective != "stuck" || effect.Preposition != "in";
+            bool hasPreposition = !string.IsNullOrEmpty(effect.Preposition);
+            string prefix = effect.Adjective + (hasPreposition ? " " + effect.Preposition : "") + " ";
             if (!source.StartsWith(prefix, StringComparison.Ordinal) || source.Length == prefix.Length)
                 return null;
+            string name = PanelReference(source.Substring(prefix.Length));
+            if (generic)
+            {
+                string key = hasPreposition ? "=adjective= =preposition= =sourceName=" : "=adjective= =sourceName=";
+                return Strings.TryGetString(StuckStateScope, key, out string frame)
+                    ? frame.StartReplace().SetArgument("adjective", effect.Adjective).SetArgument("preposition", effect.Preposition ?? "")
+                        .SetArgument("sourceName", name, Silent: true).ToString()
+                    : null;
+            }
             return PanelText(grabbed ? "Stuck.GrabbedLabelWithSource" : "Stuck.LabelWithSource")?.StartReplace()
-                .SetArgument("name", PanelReference(source.Substring(prefix.Length)), Silent: true).ToString();
+                .SetArgument("name", name, Silent: true).ToString();
         }
 
         private static string LiquidCoveringDetails(LiquidVolume liquid, string source)
@@ -423,11 +433,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 : NativeParameterReplacers.StripRoundMarks(text).Color(liquid.StainedColor) + CombatNoticeText.Mark;
         }
 
-        private static string StuckDetails(Stuck effect, string source)
+        internal static string StuckDetails(Stuck effect, string source)
         {
             bool grabbed = IsGrabbed(effect);
-            if (!grabbed && effect.Adjective is not ("stuck" or "被困"))
-                return null;
+            bool stuck = NativeParameterReplacers.RestraintAdjective(effect.Adjective) == "被困";
             string save = SavingThrows.GetSaveBonusDescription(effect.DefendingSaveBonus, effect.DefendingSaveBonusVs);
             string tail = string.IsNullOrEmpty(save) ? "" : "\n" + save;
             if (!source.EndsWith(tail, StringComparison.Ordinal))
@@ -439,12 +448,24 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string text;
             if (lead.StartsWith(withSource, StringComparison.Ordinal))
             {
-                string frame = PanelText(grabbed ? "Stuck.GrabbedWithSource" : "Stuck.WithSource");
-                text = frame?.StartReplace().SetArgument("name", PanelReference(lead.Substring(withSource.Length)), Silent: true).ToString();
+                string name = PanelReference(lead.Substring(withSource.Length));
+                if (grabbed && effect.Preposition == "by" || stuck && effect.Preposition == "in")
+                    text = PanelText(grabbed ? "Stuck.GrabbedWithSource" : "Stuck.WithSource")?.StartReplace()
+                        .SetArgument("name", name, Silent: true).ToString();
+                else
+                    text = Strings.TryGetString(StuckDetailsScope, "=adjective= in =dependency.exactIndefiniteName=", out string frame)
+                        ? frame.StartReplace().SetArgument("adjective", effect.Adjective).SetArgument("name", name, Silent: true)
+                            .SetArgument("preposition", effect.Preposition ?? "").ToString()
+                        : null;
             }
             else if (lead.StartsWith(withoutSource, StringComparison.Ordinal) && lead.EndsWith(".", StringComparison.Ordinal))
             {
-                text = PanelText(grabbed ? "Stuck.GrabbedWithoutSource" : "Stuck.WithoutSource");
+                if (grabbed || stuck)
+                    text = PanelText(grabbed ? "Stuck.GrabbedWithoutSource" : "Stuck.WithoutSource");
+                else
+                    text = Strings.TryGetString(StuckDetailsScope, "=adjective= where =subject.exactItIs=.", out string frame)
+                        ? frame.StartReplace().SetArgument("adjective", effect.Adjective).SetSubject(effect.Object).ToString()
+                        : null;
             }
             else
             {

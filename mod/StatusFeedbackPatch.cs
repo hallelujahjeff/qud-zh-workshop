@@ -11,6 +11,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.Messages;
     using XRL.UI;
     using XRL.World;
+    using XRL.World.Effects;
     using XRL.World.Text;
 
     [HarmonyPatch]
@@ -218,6 +219,99 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 code[index].operand = armorCaption;
             foreach (var insert in inserts.OrderByDescending(item => item.Index))
                 code.InsertRange(insert.Index, insert.Code);
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(Stuck), nameof(Stuck.GetDetails))]
+    internal static class StuckDetailsPatch
+    {
+        private static void Postfix(Stuck __instance, ref string __result)
+        {
+            if (QuestText.IsChinese && !string.IsNullOrEmpty(__result))
+                __result = AbilityStatusText.StuckDetails(__instance, __result) ?? __result;
+        }
+    }
+
+    [HarmonyPatch(typeof(Effect), nameof(Effect.GetStateDescription))]
+    internal static class StuckStatePatch
+    {
+        private static void Postfix(Effect __instance, ref string __result)
+        {
+            if (__instance is not Stuck || !QuestText.IsChinese)
+                return;
+            string display = AbilityStatusText.LocalizeEffectName(__instance, __result);
+            if (display != __result)
+                __result = NativeParameterReplacers.StripRoundMarks(display);
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class StuckOutputPatch
+    {
+        private const string Block = "QudL10n.RightPanelLog.Stuck";
+        private const string ParticleScope = "QudL10n.LOC-002380";
+        private const string Generic = "QudL10n.LOC-014641";
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.Method(typeof(Stuck), nameof(Stuck.HandleEvent), new[] { typeof(GetDisplayNameEvent) });
+            yield return AccessTools.Method(typeof(Stuck), nameof(Stuck.HandleEvent), new[] { typeof(CanChangeMovementModeEvent) });
+            yield return AccessTools.Method(typeof(Stuck), nameof(Stuck.FireEvent), new[] { typeof(Event) });
+            yield return AccessTools.Method(typeof(Stuck), nameof(Stuck.Apply), new[] { typeof(GameObject) });
+        }
+
+        private static string NameTag(string prefix, string state, string suffix, Stuck effect)
+        {
+            string display = AbilityStatusText.LocalizeEffectName(effect, state);
+            return display == state ? string.Concat(prefix, state, suffix)
+                : string.Concat(prefix, NativeParameterReplacers.StripRoundMarks(display), suffix, CombatNoticeText.Mark);
+        }
+
+        private static string FailedMove(string prefix, string adjective, string suffix)
+        {
+            if (!QuestText.IsChinese)
+                return string.Concat(prefix, adjective, suffix);
+            string state = NativeParameterReplacers.RestraintAdjective(adjective);
+            string key = state == "被困" ? "Stuck" : state == "被抓住" ? "Grabbed" : null;
+            if (key != null && Strings.TryGetString(Block, key, out string fixedText))
+                return fixedText;
+            const string raw = "You are =adjective=!";
+            return Strings.TryGetString(Generic, raw, out string frame)
+                ? frame.StartReplace().SetArgument("adjective", state).ToString()
+                : string.Concat(prefix, adjective, suffix);
+        }
+
+        private static string Particle(string prefix, string adjective, string suffix)
+        {
+            string state = NativeParameterReplacers.RestraintAdjective(adjective);
+            string key = state == "被困" ? "*stuck*" : state == "被抓住" ? "*grabbed*" : null;
+            return QuestText.IsChinese && key != null && Strings.TryGetString(ParticleScope, key, out string text)
+                ? text : string.Concat(prefix, adjective, suffix);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var argument = original.GetParameters()[0].ParameterType;
+            bool tag = argument == typeof(GetDisplayNameEvent);
+            bool apply = original.Name == nameof(Stuck.Apply);
+            string prefix = tag ? "[{{B|" : apply ? "*" : "You are ";
+            string suffix = tag ? "}}]" : apply ? "*" : "!";
+            var field = tag ? AccessTools.Field(typeof(Effect), nameof(Effect.DisplayName)) : AccessTools.Field(typeof(Stuck), nameof(Stuck.Adjective));
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            var matches = Enumerable.Range(4, Math.Max(0, code.Count - 4)).Where(i => code[i].Calls(concat)
+                && code[i - 4].LoadsConstant(prefix) && code[i - 3].IsLdarg(0) && code[i - 2].LoadsField(field)
+                && code[i - 1].LoadsConstant(suffix) && PlaceNameGenerationPatch.Unlabelled(code[i])).ToArray();
+            if (matches.Length != (original.Name == nameof(Stuck.FireEvent) ? 2 : 1))
+                return code;
+            var replacement = AccessTools.Method(typeof(StuckOutputPatch), tag ? nameof(NameTag) : apply ? nameof(Particle) : nameof(FailedMove));
+            foreach (int index in matches.Reverse())
+            {
+                code[index].operand = replacement;
+                if (tag)
+                    code.Insert(index, new CodeInstruction(OpCodes.Ldarg_0));
+            }
             return code;
         }
     }

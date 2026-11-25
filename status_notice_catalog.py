@@ -35,6 +35,12 @@ STATUS_FEEDBACK = "QudL10n.Character.StatusFeedback"
 CRIPPLE_NOTICE = "QudL10n.RightPanelLog.LOC-001883"
 CRACKED_NOTICE = "QudL10n.RightPanelLog.LOC-002337"
 REALITY_CONTEST = "QudL10n.LOC-002262"
+STUCK_STATE = "QudL10n.LOC-007688"
+STUCK_DETAILS = "Stuck Effect Details"
+STUCK_NAMED = "=adjective= in =dependency.exactIndefiniteName="
+STUCK_MOVE = "QudL10n.RightPanelLog.Stuck"
+STUCK_FALLBACK = "QudL10n.LOC-014641"
+STUCK_PARTICLE = "QudL10n.LOC-002380"
 MENTAL_ARMOR_STATE = "LOC-016792"
 ARMOR_PANEL_TEMPLATES = (
     ("ShatterArmor", "Description", "{{r|cleaved ({{C|-=penalty= AV}})}}"),
@@ -295,6 +301,18 @@ def add(catalog, merged, release, audit):
         raise ValueError("Expected six reviewed reality contest prompts.")
     for key in contest_frames:
         write(*key, CLEAN.sub("", value(inputs[key])) + MARK)
+    for raw in ("=adjective= =sourceName=", "=adjective= =preposition= =sourceName="):
+        write(STUCK_STATE, raw, CLEAN.sub("", value(inputs[STUCK_STATE, raw])) + MARK)
+    write(STUCK_DETAILS, STUCK_NAMED, "=adjective|reviewZhStuckAdjective=（=name.reviewZhSpatialLocation#preposition=）")
+    raw = "=adjective= where =subject.exactItIs=."
+    write(STUCK_DETAILS, raw, CLEAN.sub("", value(inputs[STUCK_DETAILS, raw]))
+          .replace("=subject.name=", "=subject.name|reviewZhWithoutMark="))
+    for raw in ("Grabbed", "Stuck"):
+        write(STUCK_MOVE, raw, CLEAN.sub("", value(inputs[STUCK_MOVE, raw])) + MARK)
+    raw = "You are =adjective=!"
+    write(STUCK_FALLBACK, raw, CLEAN.sub("", value(inputs[STUCK_FALLBACK, raw])) + MARK)
+    for raw in ("*grabbed*", "*stuck*"):
+        write(STUCK_PARTICLE, raw, CLEAN.sub("", value(inputs[STUCK_PARTICLE, raw])).replace("擒住", "抓住") + MARK)
     blocked = CLEAN.sub("", value(inputs[ENGULFMENT, "Blocked"]))
     write(ENGULFMENT, "Blocked", blocked + MARK)
     for kind, context, raw in (
