@@ -103,6 +103,20 @@ def generate(release, audit, catalog):
     add("MentalShield", table["QudL10n.RightPanelLog.MissileOutcome", MENTAL])
     # This stock producer has only English singular and plural forms and carries no names.
     add("Grapple", "，但仍然挂住了")
+    mark = "〔第2轮〕"
+    for suffix in ("367", "373", "379", "385", "391", "397", "403"):
+        context, key = f"QudL10n.RightPanelLog.LOC-004{suffix}", "Projectile pass-by"
+        ET.SubElement(root, "string", Context=context, ID=key, Value=CLEAN.sub("", table[context, key]) + mark, QudL10nScoped="true")
+    motion_scope = "QudL10n.RightPanelLog.ProjectilePassBy"
+    for (context, key), text in table.items():
+        if context == motion_scope:
+            ET.SubElement(root, "string", Context=context, ID=key, Value=CLEAN.sub("", text), QudL10nScoped="true")
+    wild_scope = "QudL10n.LOC-004366"
+    wild_player = "Your shot goes wild!"
+    wild_other = "=sourcePossessive= shot goes wild!"
+    ET.SubElement(root, "string", Context=wild_scope, ID=wild_player, Value=CLEAN.sub("", native_table[wild_scope, wild_player]) + mark,
+                  QudL10nScoped="true")
+    ET.SubElement(root, "string", Context=wild_scope, ID=wild_other, Value="=attacker=这一击打偏了！" + mark, QudL10nScoped="true")
     targeting = {raw: CLEAN.sub("", text) for (context, raw), text in table.items() if context == TARGETING}
     if len(targeting) != 38 or not targeting["Cooldown"]:
         raise ValueError("The reviewed missile targeting table has changed.")

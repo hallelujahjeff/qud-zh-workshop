@@ -625,6 +625,63 @@ internal static partial class QuestPreviewProbe
             Check(customReflection.Text == Render(Args(witness, "ricochet", visible: true)).Text,
                 "A custom projectile verb lost its fallback.");
 
+            var flight = typeof(HallelujahJeff.QudZhWorkshopProbe.ProjectileFlightText);
+            var fire = AccessTools.DeclaredMethod(typeof(MissileWeapon), nameof(MissileWeapon.FireEvent));
+            var fireCode = PatchProcessor.GetCurrentInstructions(fire);
+            var projectile = Object();
+            projectile.Blueprint = "Narrative missile fixture";
+            projectile.Render = new Render { DisplayName = "{{C|弹丸}}" };
+            narrativeNames[projectile] = "a {{C|弹丸}}〔本轮〕";
+            var part = new Projectile { ParentObject = projectile, PassByVerb = "whiz" };
+            projectile.AddPart(part, DoRegistration: false);
+            const string flightRoute = "MissileFlight:";
+            foreach (var (site, actor, victim, verb, prep, extra, expected) in new[] {
+                ("LOC-004367", player, projectile, "attempt", "to flinch away, but", "is too wide", "你想闪开，可{{C|弹丸}}太宽了！"),
+                ("LOC-004373", witness, projectile, "attempt", "to flinch out of the way of", ", but it's too wide",
+                    "{{G|旅人}}想闪开，却躲不掉太宽的{{C|弹丸}}！"),
+                ("LOC-004379", player, projectile, "flinch", "away as", "whizzes past from the north",
+                    "你闪身躲开，{{C|弹丸}}从北边嗖地掠过！"),
+                ("LOC-004385", projectile, player, "whiz", "past from above", (string)null,
+                    "{{C|弹丸}}从上方贴着你嗖地掠过！"),
+                ("LOC-004391", witness, projectile, "flinch", "out of the way of", "from the northeast",
+                    "{{G|旅人}}闪开了从东北边飞来的{{C|弹丸}}！"),
+                ("LOC-004397", projectile, witness, "whiz", "past", null, "{{C|弹丸}}贴着{{G|旅人}}嗖地掠过！"),
+            })
+            {
+                Check(Enumerable.Range(0, fireCode.Count - 2).Count(i => fireCode[i].LoadsConstant(flightRoute + site)
+                    && fireCode[i + 1].Calls(encode) && fireCode[i + 2].operand is MethodInfo method
+                    && method.MetadataToken == 0x060049B3) == 1, "Missile flight did not retain the original consumer for " + site);
+                var stock = Render(Args(actor, verb, prep, extra, visible: true, objectOverride: victim));
+                var actual = Render(Args(actor, verb, prep, extra, site: flightRoute + site, visible: true, objectOverride: victim));
+                Check(actual.Text == (chinese ? expected + StatusMark : stock.Text) && actual.Source == stock.Source
+                    && actual.Color == stock.Color && actual.Good == stock.Good && actual.Bad == stock.Bad && actual.Popup == stock.Popup,
+                    "Wrong projectile fly-by output for " + site + ": " + actual.Text);
+                Record(site, "MissileWeapon.FireEvent", "verified trajectory", actual.Text);
+            }
+            narrativeOutput.Clear();
+            consumer.Invoke(null, Args(projectile, "whiz", "past", site: flightRoute + "LOC-004397", objectOverride: witness));
+            Check(narrativeOutput.Count == 0, "An invisible projectile bypassed the original message guard.");
+            string passing = HallelujahJeff.QudZhWorkshopProbe.ProjectileFlightText.Passing("a projectile whizzes", " past ",
+                "from nearby", ".", projectile, part);
+            Check(passing == (chinese ? "{{C|弹丸}}从附近嗖地掠过。" + StatusMark : "a projectile whizzes past from nearby.")
+                && fireCode.Count(op => op.Calls(AccessTools.Method(flight, "Passing"))) == 1,
+                "An unopposed pass-by lost its stock call or rendered direction: " + passing);
+            part.PassByVerb = "custom-passage";
+            Check(HallelujahJeff.QudZhWorkshopProbe.ProjectileFlightText.Passing("a projectile skirrs", " past ",
+                "from below", ".", projectile, part) == "a projectile skirrs past from below.", "An unknown projectile motion lost its fallback.");
+            projectile.SetBlueprint(new GameObjectBlueprint { Name = "BaseRocketProjectile" });
+            Check(HallelujahJeff.QudZhWorkshopProbe.ProjectileFlightText.MotionKey(projectile, "嗖") == "whoosh", "A rocket used the slug motion.");
+            projectile.SetBlueprint(new GameObjectBlueprint { Name = "BaseLeadSlugProjectile" });
+            Check(HallelujahJeff.QudZhWorkshopProbe.ProjectileFlightText.MotionKey(projectile, "嗖") == "whiz", "A slug used the rocket motion.");
+            string ownShot = HallelujahJeff.QudZhWorkshopProbe.ProjectileFlightText.WildPlayer("Your shot goes wild!");
+            string otherShot = HallelujahJeff.QudZhWorkshopProbe.ProjectileFlightText.WildObserver("The guard's shot", " goes wild!", witness);
+            Check(fireCode.Count(op => op.Calls(AccessTools.Method(flight, "WildPlayer"))) == 1
+                && fireCode.Count(op => op.Calls(AccessTools.Method(flight, "WildObserver"))) == 1
+                && ownShot == (chinese ? "你打偏了！" + StatusMark : "Your shot goes wild!")
+                && otherShot == (chinese ? "{{G|旅人}}这一击打偏了！" + StatusMark : "The guard's shot goes wild!"),
+                "A wild shot changed its source or fallback: " + ownShot + " / " + otherShot);
+            Console.WriteLine("Projectile flight: six stock narration branches, opening and unseen passes, directional clauses and wild-shot fallbacks passed.");
+
             foreach (var row in actorRules)
                 VerifyRoute(row, row.Loc == "LOC-003093" ? encodeRank
                     : row.Loc == "LOC-004355" || row.Loc == "LOC-004360" || row.Loc == "LOC-005418" ? encodeName : encode);

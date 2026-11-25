@@ -119,3 +119,4 @@
 0600B119,XRL.World.Parts.MissileWeapon.ShowPicker,0.104.0,Harmony 直接挂钩,实跑现代与经典瞄准、五种菜单选择、取消、锁定切换、究极射击冷却和十条拒绝分支。另静态核验三类原版不可达的冷却分支
 0600BCC2,XRL.World.Parts.LongBladesCore.FireEvent,0.105.0,Harmony 直接挂钩,复用原角色及目标、显示颜色和触发顺序。双语实跑装备限制、突刺和挥击变体、旁观静默及备战倒计时
 0600C64F,XRL.World.Parts.Skill.Tactics_Kickback.HandleEvent,0.107.0,Harmony 直接挂钩,保持九个原版日志调用及其顺序。十九组双语场景覆盖相位穿透、击退失败和成功、三种视角及隐藏条件。传递原颜色和大写标志
+0600B133,XRL.World.Parts.MissileWeapon.FireEvent,0.109.0,Harmony 直接挂钩与共用出口,验证 17 个显示出口。关联 52 个弹体动作，保留原来向、可见性、颜色和供弹失败来源

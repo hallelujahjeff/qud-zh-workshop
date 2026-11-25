@@ -68,6 +68,7 @@ internal static partial class QuestPreviewProbe
                 VerifyMeleeNotices(chinese, core);
                 VerifyMeleeGuards(chinese, core);
                 VerifyStatusFeedback(chinese, core);
+                VerifyAmmoText(chinese);
                 VerifyRepairDisplays(chinese, core, stock, workshop);
                 VerifyLiquidNotices(chinese, core);
                 VerifyRewardAndSpeech(chinese, actor, other);
@@ -849,6 +850,69 @@ internal static partial class QuestPreviewProbe
             Check(AutoexploreGuard.DoSanityCheck(start, zone) == null, "Early no-progress exit after reset.");
         Interrupt(AutoexploreGuard.DoSanityCheck(start, zone), "you aren't making progress exploring the area", "探索这片区域一直没有进展");
         Console.WriteLine("Auto act: nine original description paths and three exploration interrupt reasons.");
+    }
+
+    private static void VerifyAmmoText(bool chinese)
+    {
+        const string color = "{{Y|";
+        string name = color + (chinese ? "测试枪" : "Test Gun") + "}}";
+        var weapon = new GameObject { Render = new Render { DisplayName = name }, GenderName = "neuter", PronounSetName = "" };
+        GC.SuppressFinalize(weapon);
+        weapon.SetBlueprint(new GameObjectBlueprint { Name = "Ammo fixture", Tags = new Dictionary<string, string>() });
+        weapon.SetIntProperty("ProperNoun", 1);
+        var magazine = new MagazineAmmoLoader { ParentObject = weapon };
+        var bio = new BioAmmoLoader { ParentObject = weapon, Available = 0 };
+        var cooldown = new CooldownAmmoLoader { ParentObject = weapon, LastFireTimeTick = The.Game.TimeTicks - 1, Readout = true };
+        AccessTools.Field(typeof(CooldownAmmoLoader), "CurrentCooldown").SetValue(cooldown, 3);
+        void Text(string value, string zh, string en)
+        {
+            Check(value.Contains(name) && value.Contains(chinese ? zh : en),
+                "Ammo failure lost its name, color or language: " + value + " / " + (chinese ? zh : en));
+        }
+        foreach (var (part, zh, en) in new (IPart Part, string Zh, string En)[] {
+            (magazine, "的弹药已耗尽", "no more ammo"),
+            (bio, "的弹药已耗尽", "exhausted"),
+            (cooldown, "冷却 2 回合", "2 more rounds"),
+        })
+        {
+            var check = new CheckLoadAmmoEvent();
+            var load = new LoadAmmoEvent();
+            Check(!part.HandleEvent(check) && !part.HandleEvent(load), "A rejected ammo event unexpectedly succeeded.");
+            Text(check.Message, zh, en);
+            Text(load.Message, zh, en);
+            check.Message = load.Message = "custom ammo refusal";
+            Check(!part.HandleEvent(check) && !part.HandleEvent(load) && check.Message == load.Message
+                && load.Message == "custom ammo refusal", "An existing ammo refusal was overwritten.");
+        }
+        var electricity = new ElectricalDischargeLoader { ParentObject = weapon };
+        var energy = new EnergyAmmoLoader { ParentObject = weapon };
+        var liquid = new LiquidAmmoLoader { ParentObject = weapon };
+        var cooled = new ModLiquidCooled { ParentObject = weapon };
+        Text(electricity.GetStatusMessage(ActivePartStatus.Unpowered), "咔哒", "click");
+        Text(energy.GetStatusMessage(ActivePartStatus.Unpowered), "咔嗒", "click");
+        Text(liquid.GetStatusMessage(ActivePartStatus.ProcessInputMissing), "没有装液体", "empty");
+        Text(liquid.GetStatusMessage(ActivePartStatus.ProcessInputInvalid), "液体不对", "correct liquid");
+        Text(cooled.GetStatusMessage(ActivePartStatus.ProcessInputMissing), "摩擦声", "grinding noise");
+        foreach (var (status, zh, en) in new[] {
+            (ActivePartStatus.EMP, "电磁脉冲", "electromagnetic pulse"),
+            (ActivePartStatus.ProcessInputMissing, "无燃料", "unfueled"),
+            (ActivePartStatus.SwitchedOff, "已关闭", "switched off"),
+            (ActivePartStatus.Booting, "仍在预热", "still warming up"),
+            (ActivePartStatus.Operational, "无法运作", "nonfunctional"),
+        })
+            Text(energy.GetStatusMessage(status), zh, en);
+        Console.WriteLine("Missile ammo: seven stock producers under the Workshop strings, preflight and load refusal messages, status phrases and English fallbacks passed.");
+
+        var projectile = new Projectile { ParentObject = weapon };
+        foreach (var (direction, zh) in new[] { ("N", "北边"), ("SE", "东南边"), ("U", "上方"), (".", "附近"), ("?", "某处") })
+        {
+            string raw = XRL.Rules.Directions.GetIncomingDirectionDescription(direction);
+            string sentence = HallelujahJeff.QudZhWorkshopProbe.ProjectileFlightText.Passing("a bullet whizzes", " past ",
+                raw, ".", weapon, projectile);
+            Check(sentence == (chinese ? name + "从" + zh + "嗖地掠过。" + StatusMark : "a bullet whizzes past " + raw + "."),
+                "Projectile direction from Workshop XML did not render: " + raw + " => " + sentence);
+        }
+        Console.WriteLine("Projectile direction: actual Workshop direction strings and default motion passed.");
     }
 
     private static void WithWorkshopStatusStrings(bool chinese, string workshop, Action verify)

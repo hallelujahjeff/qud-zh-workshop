@@ -241,7 +241,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             _ => null,
         };
 
-        private static string ProjectileReference(GameObject projectile, string name)
+        internal static string ProjectileReference(GameObject projectile, string name)
         {
             string original = ConsoleLib.Console.Markup.Strip(NativeParameterReplacers.StripRoundMarks(projectile.Render?.DisplayName ?? name));
             return original.Length > 0 && Strings.TryGetString("QudL10n.ItemEquipment.GeneratedName.Blueprint." + projectile.Blueprint,
@@ -293,6 +293,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (site == null || targetStart < 0 || targetEnd < targetStart || targetEnd > message.Length
                 || actorEnd > targetStart || !QuestText.IsChinese)
                 return;
+            if (site.StartsWith(ProjectileFlightText.Route, StringComparison.Ordinal))
+            {
+                string flight = ProjectileFlightText.Narrative(site[ProjectileFlightText.Route.Length..],
+                    actor, target, verb, preposition, extra);
+                if (flight != null)
+                    message.Clear().Append(flight);
+                return;
+            }
             string payload = NarrativeRoutePatch.Split(ref site);
             string key = site;
             string amount = "";

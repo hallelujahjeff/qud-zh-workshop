@@ -124,6 +124,170 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+
+    internal static class ProjectileFlightText
+    {
+        internal const string Route = "MissileFlight:";
+        private const string Scope = "QudL10n.RightPanelLog.ProjectilePassBy";
+        private const string WildScope = "QudL10n.LOC-004366";
+        private static readonly Dictionary<string, string> MotionAliases = new(StringComparer.Ordinal)
+        {
+            ["呼啸"] = "whistle", ["喷吐"] = "spew", ["嗖鸣"] = "zing", ["嗡嗡声"] = "thrum",
+            ["嗡鸣"] = "hum", ["噼啪"] = "crackle", ["尖啸"] = "screech", ["扑动"] = "flutter",
+            ["掠过"] = "pass", ["旋卷"] = "swirl", ["无形化"] = "discorporate", ["明灭"] = "flicker",
+            ["滋滋作响"] = "sizzle", ["猛掷"] = "hurtle", ["疾冲"] = "rush", ["疾鸣"] = "zip",
+            ["纹理"] = "streak", ["跃迁"] = "leap", ["飞散"] = "fly", ["飞镖"] = "dart",
+        };
+
+        internal static string MotionKey(GameObject projectile, string verb)
+        {
+            if (MotionAliases.TryGetValue(verb, out string key))
+                return key;
+            if (verb != "嗖")
+                return verb;
+            for (var blueprint = projectile.GetBlueprint(UseDefault: false); blueprint != null; blueprint = blueprint.ShallowParent)
+            {
+                if (blueprint.Name is "BaseRocketProjectile" or "ProjectileFlamethrower" or "ProjectileFlamingRay" or "ProjectileFreezingRay")
+                    return "whoosh";
+                if (blueprint.Name is "BaseLeadSlugProjectile" or "ProjectileSpatSeed" or "Projectile_Slugsnout_Slug")
+                    break;
+            }
+            return "whiz";
+        }
+
+        private static string Name(GameObject actor) => CombatNoticeText.Reference(CombatNoticeText.Actor(actor));
+
+        private static string Incoming(string description)
+        {
+            if (string.IsNullOrEmpty(description))
+                return "";
+            if (description.StartsWith("从", StringComparison.Ordinal))
+                return description.Replace(" ", "");
+            if (description.StartsWith("自", StringComparison.Ordinal))
+            {
+                string place = description[1..].Replace(" ", "");
+                if (place.EndsWith("方向", StringComparison.Ordinal))
+                    place = place[..^2] + "边";
+                return "从" + place;
+            }
+            if (description.StartsWith("from the ", StringComparison.Ordinal)
+                && NarrativeDisplayPatch.Direction("to the " + description[9..], moving: false) is string direction)
+                return "从" + direction[1..];
+            return description switch {
+                "from above" => "从上方", "from below" => "从下方",
+                "from nearby" => "从附近", "from somewhere" => "从某处", _ => null,
+            };
+        }
+
+        internal static string Render(string id, GameObject projectile, GameObject target, string verb, string rawDirection)
+        {
+            if (!QuestText.IsChinese || !Strings.TryGetString("QudL10n.RightPanelLog." + id, "Projectile pass-by", out string template)
+                || string.IsNullOrEmpty(template))
+                return null;
+            string direction = Incoming(rawDirection);
+            if (direction == null)
+                return null;
+            if (id == "LOC-004391" && direction.Length != 0)
+                direction += "飞来的";
+            string motion = "";
+            if (template.Contains("=motion="))
+            {
+                if (string.IsNullOrEmpty(verb) || !Strings.TryGetString(Scope, MotionKey(projectile, verb), out motion)
+                    || string.IsNullOrEmpty(motion))
+                    return null;
+                motion = NativeParameterReplacers.StripRoundMarks(motion);
+            }
+            string name = NarrativeDisplayPatch.ProjectileReference(projectile, Name(projectile));
+            var builder = template.StartReplace()
+                .SetArgument("projectile", NativeParameterReplacers.StripRoundMarks(name), Silent: true)
+                .SetArgument("direction", direction, Silent: true).SetArgument("motion", motion, Silent: true);
+            if (target != null)
+                builder.SetArgument("target", Name(target), Silent: true);
+            return builder.ToString();
+        }
+
+        internal static string Narrative(string id, GameObject actor, GameObject obj, string verb, string preposition, string extra)
+        {
+            bool projectileIsActor = id is "LOC-004385" or "LOC-004397";
+            var projectile = projectileIsActor ? actor : obj;
+            var target = projectileIsActor ? obj : actor;
+            if (id == "LOC-004379")
+            {
+                const string separator = " past ";
+                int past = extra?.LastIndexOf(separator, StringComparison.Ordinal) ?? -1;
+                if (past < 0)
+                    return null;
+                return Render(id, projectile, target, projectile.GetPart<Projectile>()?.PassByVerb, extra[(past + separator.Length)..]);
+            }
+            if (id == "LOC-004385")
+                return Render(id, projectile, target, verb, NarrativeDisplayPatch.Tail(preposition, "past "));
+            if (id is "LOC-004391" or "LOC-004397")
+                return Render(id, projectile, target, projectileIsActor ? verb : null, extra);
+            return Render(id, projectile, target, null, null);
+        }
+
+        internal static string Passing(string name, string join, string direction, string end, GameObject projectile, Projectile part)
+            => Render("LOC-004403", projectile, null, part.PassByVerb, direction) ?? string.Concat(name, join, direction, end);
+
+        internal static string WildPlayer(string original)
+            => QuestText.IsChinese && Strings.TryGetString(WildScope, original, out string text) ? text : original;
+
+        internal static string WildObserver(string possessive, string suffix, GameObject shooter)
+            => QuestText.IsChinese && Strings.TryGetString(WildScope, "=sourcePossessive= shot goes wild!", out string text)
+                ? text.StartReplace().SetArgument("attacker", Name(shooter)).ToString()
+                : string.Concat(possessive, suffix);
+    }
+
+    [HarmonyPatch(typeof(MissileWeapon), nameof(MissileWeapon.FireEvent))]
+    internal static class ProjectileFlightPatch
+    {
+        private static readonly (int Offset, string Loc)[] NarrativeSites = {
+            (0x21DE, "LOC-004367"), (0x2235, "LOC-004373"), (0x238B, "LOC-004379"),
+            (0x23CB, "LOC-004385"), (0x243A, "LOC-004391"), (0x2485, "LOC-004397"),
+        };
+
+        [HarmonyPriority(Priority.First)]
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            int[] offsets = FixedNoticePatch.StockOffsets(code);
+            var narrative = NarrativeSites.Select(site => (Index: Array.IndexOf(offsets, site.Offset), site.Loc)).ToArray();
+            int player = Array.IndexOf(offsets, 0x06C7);
+            int observer = Array.IndexOf(offsets, 0x0700);
+            int shooter = Array.IndexOf(offsets, 0x06EA);
+            int pass = Array.IndexOf(offsets, 0x2867);
+            int projectile = Array.IndexOf(offsets, 0x2821);
+            int part = Array.IndexOf(offsets, 0x2823);
+            var concat2 = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+            var concat4 = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string), typeof(string) });
+            if (narrative.Any(site => site.Index <= 0 || code[site.Index].operand is not MethodInfo call
+                    || call.MetadataToken != 0x060049B3 || code[site.Index - 1].opcode != OpCodes.Ldnull
+                    || !PlaceNameGenerationPatch.Unlabelled(code[site.Index]))
+                || player < 0 || code[player].opcode != OpCodes.Ldstr || !Equals(code[player].operand, "Your shot goes wild!")
+                || observer <= 0 || !Equals(code[observer - 1].operand, " goes wild!") || !code[observer].Calls(concat2)
+                || !PlaceNameGenerationPatch.Unlabelled(code[observer]) || shooter < 0 || code[shooter].opcode != OpCodes.Ldloc_0
+                || code[shooter + 1].operand is not FieldInfo { Name: "Attacker" } attacker || attacker.FieldType != typeof(GameObject)
+                || pass < 0 || !code[pass].Calls(concat4) || !PlaceNameGenerationPatch.Unlabelled(code[pass])
+                || projectile < 0 || code[projectile].LocalIndex() != 170 || part < 0 || code[part].LocalIndex() != 171)
+                return code;
+
+            // Keep the original narration helper and evaluate the translated frame inside its existing guards.
+            code[pass].operand = AccessTools.Method(typeof(ProjectileFlightText), nameof(ProjectileFlightText.Passing));
+            code.InsertRange(pass, new[] { new CodeInstruction(code[projectile].opcode, code[projectile].operand),
+                new CodeInstruction(code[part].opcode, code[part].operand) });
+            foreach (var site in narrative.OrderByDescending(site => site.Index))
+            {
+                code[site.Index - 1].opcode = OpCodes.Ldstr;
+                code[site.Index - 1].operand = ProjectileFlightText.Route + site.Loc;
+                code.Insert(site.Index, CodeInstruction.Call(typeof(NarrativeRoutePatch), nameof(NarrativeRoutePatch.Encode)));
+            }
+            code[observer].operand = AccessTools.Method(typeof(ProjectileFlightText), nameof(ProjectileFlightText.WildObserver));
+            code.InsertRange(observer, new[] { new CodeInstruction(OpCodes.Ldloc_0), new CodeInstruction(OpCodes.Ldfld, attacker) });
+            code.Insert(player + 1, CodeInstruction.Call(typeof(ProjectileFlightText), nameof(ProjectileFlightText.WildPlayer)));
+            return code;
+        }
+    }
+
     internal enum MissileSource { None, MessageOrigin, Attacker, Owner }
     internal enum MissileTarget { None, Actor, SelfOrigin, SelfOwner }
     internal enum MissileDirection { None, OwnerTowardDefender, DefenderTowardOwner, PlayerTowardOwner }

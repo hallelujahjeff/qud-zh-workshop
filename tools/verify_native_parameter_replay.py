@@ -184,6 +184,8 @@ def release_frame_examples(release, fields):
             | {key for key in fields if key[0] == DAMAGE_DEFAULT}) & fields.keys()
     keys |= {(DROP, "Drop"), (PELLET, "Convert")} & fields.keys()
     keys |= {key for key in fields if key[0] in {KICKBACK, SUNSLAG} or (key[0] == DRINK and "=boost=" in key[1] and key not in SOURCE_ALIASES)}
+    motion_scope = "QudL10n.RightPanelLog.ProjectilePassBy"
+    keys |= {key for key in fields if key[0] == motion_scope or key[1] == "Projectile pass-by"}
     if not keys:
         return []
     receipt = json.loads((release / "verification.json").read_text(encoding="utf-8-sig"))
@@ -211,7 +213,7 @@ def release_frame_examples(release, fields):
             expected = expected.replace("却直接穿了过去", "这一脚却穿了过去")
         sample = {"name": f"Archived frame {len(cases)}", "context": key[0], "id": key[1],
                   "reader": "stock-string-frame", "arguments": arguments,
-                  "expected": expected, "suffix": STATUS_MARK}
+                  "expected": expected, "suffix": "" if key[0] == motion_scope else STATUS_MARK}
         cases.append(sample)
         for (scope, alias), native in SOURCE_ALIASES.items():
             if native == key and (scope, alias) in fields:
@@ -265,7 +267,7 @@ def verify(game, merged, review, audit, out, payload):
     # The dialogue probe runs the stock renderer and compares random draws and voice insertions.
     runtime_only.update(SPEECH)
     runtime_only.add(INCANTATION_MODIFIER)
-    runtime_only.add(COMPANION)
+    runtime_only.update({COMPANION, "QudL10n.LOC-004366"})
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
                 and case["context"] not in runtime_only]
     for index, case in enumerate(fixtures):
