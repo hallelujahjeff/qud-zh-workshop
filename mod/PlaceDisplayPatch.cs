@@ -644,6 +644,114 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     }
 
     [HarmonyPatch]
+    internal static class TerminalScreenDisplayPatch
+    {
+        private const string GritGate = "QudL10n.DialogueFaction.Terminal";
+        private static readonly MethodInfo Classic = AccessTools.Method(typeof(TerminalScreen), nameof(TerminalScreen.Update));
+        private static readonly MethodInfo ModernText = AccessTools.PropertyGetter(typeof(TerminalScreen), nameof(TerminalScreen.RenderedTextForModernUI));
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return Classic;
+            yield return ModernText;
+            var stateMachine = AccessTools.Method(typeof(CyberneticsTerminalScreen), nameof(CyberneticsTerminalScreen.GetMenuItems))
+                .GetCustomAttribute<IteratorStateMachineAttribute>();
+            if (stateMachine != null)
+                yield return AccessTools.Method(stateMachine.StateMachineType, "MoveNext");
+        }
+
+        internal static string Translate(string raw, string scope) => QuestText.IsChinese && raw != null
+            && Strings.TryGetString(scope, raw.Replace("\r\n", "\n"), out string text) && !string.IsNullOrEmpty(text) ? text : raw;
+
+        private static string MainText(TerminalScreen screen)
+            => screen is GritGateTerminalScreen && QuestText.IsChinese
+                ? Translate(screen.MainText, GritGate) : screen.MainText;
+
+        private static string Option(TerminalScreen screen, int index)
+        {
+            string raw = screen.Options[index];
+            if (screen is not GritGateTerminalScreen || !QuestText.IsChinese || raw == null)
+                return raw;
+            const string raise = "Overclock chromelings (+10 QN, current level: {{C|";
+            const string lower = "Reduce clock on chromelings (-10 QN, current level: {{C|";
+            string prefix = raw.StartsWith(raise, StringComparison.Ordinal) ? raise
+                : raw.StartsWith(lower, StringComparison.Ordinal) ? lower : null;
+            if (prefix == null)
+                return raw is "Overclock" or "ReduceClock" ? raw : Translate(raw, GritGate);
+            string ending = prefix == raise ? "}}). [{{R|-22.5 amps}}]" : "}}). [{{G|+22.5 amps}}]";
+            return raw.Length > prefix.Length + ending.Length && raw.EndsWith(ending, StringComparison.Ordinal)
+                && int.TryParse(raw.Substring(prefix.Length, raw.Length - prefix.Length - ending.Length), out int level)
+                && Strings.TryGetString(GritGate, prefix == raise ? "Overclock" : "ReduceClock", out string frame)
+                ? frame.StartReplace().SetArgument("level", level, Silent: true).ToString() : raw;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase __originalMethod)
+        {
+            var code = instructions.ToList();
+            bool classic = __originalMethod == Classic;
+            if (classic || __originalMethod == ModernText)
+            {
+                var main = AccessTools.Field(typeof(TerminalScreen), nameof(TerminalScreen.MainText));
+                var reads = code.Where(op => op.LoadsField(main)).ToArray();
+                if (reads.Length != 1)
+                    return code;
+                reads[0].opcode = OpCodes.Call;
+                reads[0].operand = AccessTools.Method(typeof(TerminalScreenDisplayPatch), nameof(MainText));
+                if (!classic)
+                    return code;
+            }
+
+            var options = AccessTools.Field(typeof(TerminalScreen), nameof(TerminalScreen.Options));
+            var item = AccessTools.PropertyGetter(typeof(List<string>), "Item");
+            int span = classic ? 2 : 3;
+            int[] sites = Enumerable.Range(0, code.Count - span).Where(i => code[i].LoadsField(options) && code[i + span].Calls(item)
+                && (classic ? code[i + 1].IsLdloc() : code[i + 1].opcode == OpCodes.Ldarg_0 && code[i + 2].opcode == OpCodes.Ldfld)).ToArray();
+            if (sites.Length == 1)
+            {
+                code[sites[0]].opcode = OpCodes.Nop;
+                code[sites[0]].operand = null;
+                code[sites[0] + span].opcode = OpCodes.Call;
+                code[sites[0] + span].operand = AccessTools.Method(typeof(TerminalScreenDisplayPatch), nameof(Option));
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(GritGateTerminalScreen), nameof(GritGateTerminalScreen.BeforeRender))]
+    internal static class GritGateTerminalPowerPatch
+    {
+        private static string Power(string raw)
+        {
+            if (!QuestText.IsChinese || raw == null)
+                return raw;
+            if (raw == "[{{R|!!! ERROR: POWER SYSTEMS HAVE FAILED !!!}}]")
+                return TerminalScreenDisplayPatch.Translate(raw, "ScriptCallToArms Power Fail");
+            if (raw == "[{{W|!!! WARNING: INSUFFICIENT POWER !!!}}]")
+                return TerminalScreenDisplayPatch.Translate(raw, "ScriptCallToArms Power Insufficient");
+            const string prefix = " Available power: ";
+            const string suffix = " amps ";
+            return raw.Length > prefix.Length + suffix.Length && raw.StartsWith(prefix, StringComparison.Ordinal)
+                && raw.EndsWith(suffix, StringComparison.Ordinal)
+                && Strings.TryGetString("ScriptCallToArms Power Available", " Available power: =available= amps ", out string frame)
+                ? frame.StartReplace().SetArgument("available", raw.Substring(prefix.Length, raw.Length - prefix.Length - suffix.Length), Silent: true).ToString()
+                : raw;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var display = AccessTools.Field(typeof(GritGateAmperageImposter), nameof(GritGateAmperageImposter.display));
+            int[] footers = Enumerable.Range(0, code.Count).Where(i => code[i].opcode == OpCodes.Stind_Ref).ToArray();
+            int overlay = code.FindIndex(op => op.opcode == OpCodes.Stsfld && Equals(op.operand, display));
+            if (footers.Length != 3 || overlay < 0 || footers.Append(overlay).Any(i => !PlaceNameGenerationPatch.Unlabelled(code[i])))
+                return code;
+            foreach (int index in footers.Append(overlay).OrderByDescending(i => i))
+                code.Insert(index, CodeInstruction.Call(typeof(GritGateTerminalPowerPatch), nameof(Power)));
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
     internal static class TerminalInsightPatch
     {
         private const string Header = "Ereshkigal delivers insight from the Thin World:\n\n";

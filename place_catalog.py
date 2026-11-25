@@ -22,6 +22,8 @@ NAME_STYLE = "QudNativeReview Name Style "
 SLOTS = re.compile(r"=([a-z]+)=")
 JSONC_COMMENTS = re.compile(r'"(?:\\.|[^"\\])*"|//[^\r\n]*|/\*.*?\*/', re.DOTALL)
 HEADER = "Ereshkigal delivers insight from the Thin World:\n\n"
+TERMINAL_SCOPE = "QudL10n.DialogueFaction.Terminal"
+TERMINAL_POWER_SCOPES = {"ScriptCallToArms Power Available", "ScriptCallToArms Power Fail", "ScriptCallToArms Power Insufficient"}
 PREFIXES = {
     "QudL10n.SystemUI.SavedLocation": "Fixed:",
     "QudL10n.RightPanelLog.HistoricLocationName": "Unknown:",
@@ -186,4 +188,25 @@ def add_visit_records(catalog, merged):
     for (context, key), node in sources.items():
         if context in {ARCH_NOUN_SCOPE, "Calendar Month", "Calendar TimeOfDay"}:
             ET.SubElement(root, "string", Context=context, ID=key, Value=CLEAN.sub("", value(node)), QudL10nScoped="true")
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+
+
+def add_terminal_displays(catalog, merged):
+    root = ET.fromstring(catalog)
+    existing = {(node.get("Context"), node.get("ID")) for node in root.iter("string")}
+    sources = source_index(merged)
+    keys = {key for key in sources if key[0] in TERMINAL_POWER_SCOPES or key[0] == TERMINAL_SCOPE}
+    if len(keys) != 27 or keys & existing:
+        raise ValueError("Expected 24 Grit Gate screen entries and three power entries.")
+    for scope, raw in sorted(keys):
+        text = CLEAN.sub("", value(sources[scope, raw]))
+        if raw == "[{{R|!!! ERROR: CHROMELING BROADCAST BEACON IS OFFLINE !!!}}]":
+            device = sources["QudL10n.ItemEquipment.GeneratedName.Blueprint.GritGateChromeBeacon", "chromeling signal relay"]
+            text = text.replace("铬灵广播信标", CLEAN.sub("", value(device)))
+        if raw.startswith("{{y|Scanning"):
+            # The stock page leaves its outer color open to the end of the report.
+            text += "}}"
+        if not text.strip() or text.count("{{") != text.count("}}"):
+            raise ValueError(f"Empty Grit Gate text or unbalanced color markup: {scope} / {raw[:60]}")
+        ET.SubElement(root, "string", Context=scope, ID=raw, Value=text + MARK, QudL10nScoped="true")
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)

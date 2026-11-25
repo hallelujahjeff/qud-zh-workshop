@@ -136,3 +136,9 @@
 0600D6C4,XRL.UI.Framework.AchievementInfoData..ctor,0.132.0,Harmony 直接挂钩,双语逐项验证导航条目标题与未修改的成就 ID
 0600022F,AchievementInfo.NotifyProgress,0.132.0,Harmony 直接挂钩,双语验证原通知保留计数、图标、颜色及无音效
 06000230,AchievementInfo.NotifyUnlock,0.132.0,Harmony 直接挂钩,双语验证原通知保留颜色、图标及解锁音效
+0600D471,XRL.UI.GritGateTerminalScreen.BeforeRender,0.133.0,Harmony 直接挂钩,双语实跑断电、过载和正常供电，保留原电流与叠加显示值
+0600D484,XRL.UI.GritGateTerminalScreenKnowledge..ctor,0.133.0,共用显示出口,现代和经典界面验证首次和复问两种页面的正文及原菜单编号
+0600D488,XRL.UI.GritGateTerminalScreenRoot..ctor,0.133.0,共用显示出口,现代和经典界面验证传感器访问页的正文
+0600D489,XRL.UI.GritGateTerminalScreenRoot.BeforeRender,0.133.0,共用显示出口,初次进入的扫描和退出选项通过双语回归，保留扫描标记和菜单回调
+0600D48A,XRL.UI.GritGateTerminalScreenRoot.UpdatePowerOptions,0.133.0,共用显示出口,双语运行离线及联机设备选项和三档频率，验证颜色、等级与入口编号
+0600D490,XRL.UI.GritGateTerminalScreenMessage..ctor,0.133.0,共用显示出口,双语验证扫描报告、退出项和自定义报告原值回退

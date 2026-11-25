@@ -27,7 +27,7 @@ from upstream_lookup_catalog import (
 )
 from map_secret_catalog import COMPOSED_IDS, EXISTING_FIXED, audited_labels
 from missile_catalog import TARGETING
-from place_catalog import VISIT_SCOPE
+from place_catalog import TERMINAL_POWER_SCOPES, TERMINAL_SCOPE, VISIT_SCOPE
 from status_notice_catalog import (
     DAMAGE_COLD, DAMAGE_DEFAULT, DAMAGE_IMPALEMENT, DAMAGE_SHRAPNEL, HOOKED_BREAK, IMPALER, LATCH_DETAILS, MARK as STATUS_MARK, MEAL, SPOT,
     CRACKED_NOTICE, CRIPPLE_NOTICE, EFFECT_PANEL_SCOPE, ENGULFMENT, MELEE_GUARD, MELEE_HIT, MELEE_INTERRUPT, MELEE_OUTCOME, STATUS_FEEDBACK,
@@ -300,6 +300,7 @@ def verify(game, merged, review, audit, out, payload):
     # The dialogue probe runs the stock renderer and compares random draws and voice insertions.
     runtime_only.update(SPEECH)
     runtime_only.update(context for context, _ in fields if context.startswith("QudL10n.Results.Achievement."))
+    runtime_only.update(TERMINAL_POWER_SCOPES | {TERMINAL_SCOPE})
     runtime_only.add(INCANTATION_MODIFIER)
     runtime_only.update({COLLISION, COMPANION, EXPLOSION_DEATH, QUILL_DAMAGE, QUILL_FRAGMENT_CONTEXT, RECIPE_INGREDIENT_SCOPE, "QudL10n.LOC-004366"})
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields

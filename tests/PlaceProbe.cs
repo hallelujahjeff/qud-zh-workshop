@@ -63,6 +63,8 @@ internal static partial class QuestPreviewProbe
         game.StringGameState = new Dictionary<string, string>();
         game.IntGameState = new Dictionary<string, int>();
         game.BooleanGameState = new Dictionary<string, bool>();
+        game.ObjectGameState = new Dictionary<string, object>();
+        game.Int64GameState = new Dictionary<string, long>();
         game.RegisteredEvents = EventRegistry.Get();
         game.Player = new GamePlayer { _Body = player };
         game.TimeTicks = 43602;
@@ -164,6 +166,7 @@ internal static partial class QuestPreviewProbe
             JournalAPI.Observations.Add(observation);
             ActivateTerminal(observation, header + observation.Text);
             Check(placeOutput[1].Channel == "journal", "Terminal reveal order changed for a regular journal note.");
+            VerifyGritGateScreens(chinese, catalogPath);
             VerifyJournalNoteDisplays(chinese, workshop, game);
             VerifyFixedRecipePresentation(chinese, game);
             System.Console.WriteLine("Locations verified: original name and RNG, " + terrainCount
@@ -805,5 +808,176 @@ internal static partial class QuestPreviewProbe
             && placeOutput[0].Text.Replace("\r\n", "\n") == expected, "Wrong terminal popup or journal order: " + lastPopup);
         Check(entry.Revealed && entry.LearnedFrom == "Ereshkigal" && The.Game.IntGameState["EreshkigalSecret"] == 1
             && CyberneticsTerminal.Instance.CurrentScreen == null, "Terminal reveal state changed.");
+    }
+
+    private static int terminalDraw;
+    private static (string Quest, string Step) terminalQuest;
+
+    private static bool FixtureTerminalDraw(ref int __result)
+    {
+        __result = terminalDraw;
+        return false;
+    }
+
+    private static bool FixtureTerminalTransition(CyberneticsTerminal __instance, TerminalScreen value)
+    {
+        __instance._CurrentScreen = value;
+        __instance.Selected = 0;
+        value?.Update();
+        return false;
+    }
+
+    private static bool FixtureTerminalQuest(string QuestID, string QuestStepList, ref bool __result)
+    {
+        terminalQuest = (QuestID, QuestStepList);
+        __result = true;
+        return false;
+    }
+
+    private static void VerifyGritGateScreens(bool chinese, string catalogPath)
+    {
+        const string scope = "QudL10n.DialogueFaction.Terminal";
+        var values = XElement.Load(catalogPath).Elements("string")
+            .Where(row => row.Attribute("Context")?.Value is string name && (name == scope || name.StartsWith("ScriptCallToArms Power ")
+                || name == "HallelujahJeff.QudZh.Fixed"))
+            .ToDictionary(row => ((string)row.Attribute("Context"), (string)row.Attribute("ID")), row => (string)row.Attribute("Value"));
+        string Value(string raw, string context = scope) => chinese && values.TryGetValue((context, raw.Replace("\r\n", "\n")), out var display) ? display : raw;
+        string Fixed(string site, string raw) => chinese ? values[("HallelujahJeff.QudZh.Fixed", "HallelujahJeff.QudZh.Fixed:" + site)] : raw;
+        Check(values[(scope, "[{{R|!!! ERROR: CHROMELING BROADCAST BEACON IS OFFLINE !!!}}]")].Contains("铬裔信号中继器"),
+            "The terminal's beacon name must match its blueprint.");
+        var terminal = CyberneticsTerminal.Instance;
+        var ui = Blank<CyberneticsTerminalScreen>();
+        AccessTools.Field(typeof(CyberneticsTerminalScreen), "cyberneticsTerminal").SetValue(ui, terminal);
+        var used = new HashSet<string>();
+        void Page(TerminalScreen page, Func<string, string> Option = null)
+        {
+            Option ??= raw => page is GritGateTerminalScreen ? Value(raw) : raw;
+            terminal._CurrentScreen = page;
+            terminal.Selected = page.Options.Count > 1 ? 1 : 0;
+            string main = page.MainText;
+            var options = page.Options.ToArray();
+            foreach (string raw in options.Prepend(main))
+                used.Add(raw.Replace("\r\n", "\n"));
+            var classicMain = StringFormat.ClipText(page is GritGateTerminalScreen ? Value(main) : main, 67, KeepNewlines: true);
+            int previousLines = page.OptionLines.Count;
+            page.Update();
+            var items = ui.GetMenuItems().Cast<CyberneticsTerminalLineData>().ToArray();
+            Check(items.Select(item => item.OptionID).SequenceEqual(Enumerable.Range(-1, options.Length + 1))
+                && items.Select(item => item.Text).SequenceEqual(options.Select(Option).Prepend(classicMain))
+                && page.RenderedText.StartsWith(classicMain + "\n\n", StringComparison.Ordinal)
+                && page.MainText == main && page.Options.SequenceEqual(options) && page.OptionLines.Count == previousLines + options.Length,
+                "Wrong modern or classic terminal binding: " + page.GetType().Name + " / " + string.Join(" / ", items.Select(row => row.Text)));
+            for (int i = 0; i < options.Length; i++)
+            {
+                string target = (i == terminal.Selected ? ">" : " ") + (char)('A' + i) + ". "
+                    + StringFormat.ClipText("{{|" + Option(options[i]) + "}}", 60, KeepNewlines: true);
+                Check(page.RenderedText.Contains(target), "Classic terminal changed selection order or color: " + target);
+            }
+        }
+
+        var zone = new Zone(6, 12) { ZoneID = "JoppaWorld.1.1.1.1.10" };
+        GameObject Device(string id, int x)
+        {
+            var obj = new GameObject();
+            GC.SuppressFinalize(obj);
+            obj.SetBlueprint(new GameObjectBlueprint { Name = id });
+            var cell = zone.GetCell(x, 10);
+            obj.Physics = new Physics { ParentObject = obj, _CurrentCell = cell };
+            cell.Objects.Add(obj);
+            return obj;
+        }
+        var fixture = new Harmony("hallelujahjeff.qud.zh.gritgate.fixture");
+        void Hook(MethodBase method, string name) => fixture.Patch(method, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), name)));
+        var previous = terminal.Terminal;
+        var oldScreen = terminal._CurrentScreen;
+        int oldSelected = terminal.Selected;
+        string oldOverlay = GritGateAmperageImposter.display;
+        var previousState = new Dictionary<string, int>(The.Game.IntGameState);
+        try
+        {
+            terminal.Terminal = Device("fixture terminal", 0);
+            Hook(AccessTools.PropertySetter(typeof(CyberneticsTerminal), nameof(CyberneticsTerminal.CurrentScreen)), nameof(FixtureTerminalTransition));
+            Hook(AccessTools.Method(typeof(IPowerTransmission), nameof(IPowerTransmission.GetTotalDraw)), nameof(FixtureTerminalDraw));
+            Hook(AccessTools.Method(typeof(XRLGame), nameof(XRLGame.FinishQuestStep), new[] { typeof(string), typeof(string), typeof(int), typeof(bool), typeof(string) }), nameof(FixtureTerminalQuest));
+            The.Game.IntGameState.Remove("EreshkigalSecret");
+            foreach (var page in new GritGateTerminalScreen[] { new GritGateTerminalScreenGoodbye(), new GritGateTerminalScreenBasicAccess(),
+                new GritGateTerminalScreenWhoAreYou(), new GritGateTerminalScreenThinWorld(), new GritGateTerminalScreenSapient(), new GritGateTerminalScreenKnowledge() })
+                Page(page);
+            The.Game.IntGameState["EreshkigalSecret"] = 1;
+            Page(new GritGateTerminalScreenKnowledge());
+            Page(new TerminalScreen { MainText = "It is done.", Options = { "Exit." } });
+            Page(new GritGateTerminalScreenMessage("external terminal report\r\nIt is done.", null));
+
+            The.Game.IntGameState.Remove("GritGateAttackScanned");
+            var root = new GritGateTerminalScreenRoot();
+            terminal._CurrentScreen = root;
+            string footer = null;
+            root.BeforeRender(null, ref footer);
+            Check(root.available == 0 && footer == Value("[{{R|!!! ERROR: POWER SYSTEMS HAVE FAILED !!!}}]", "ScriptCallToArms Power Fail"), "Wrong power-failure footer: " + footer);
+            Page(root);
+            terminal.Selected = 0;
+            root.Activate();
+            Check(root.ActionTaken && The.Game.IntGameState["GritGateAttackScanned"] == 1 && terminal.CurrentScreen is GritGateTerminalScreenMessage,
+                "The scan option did not open the report or store the stock game state.");
+            var report = terminal.CurrentScreen;
+            Page(report);
+            terminalQuest = default;
+            stepOutput.Clear();
+            report.Activate();
+            Check(stepOutput.Any(line => line.Message == Fixed("PANEL-0600D493-0007", "Alarms blare across the enclave.")) && terminal.CurrentScreen == null
+                && terminalQuest == ("Grave Thoughts", "Investigate the Rumbling"), "Wrong alarm log or stock quest-step request.");
+
+            root.UpdatePowerOptions();
+            Page(root);
+            var generator = Device("GritGateFusionPowerStation", 1);
+            generator.AddPart(new ElectricalPowerTransmission(), DoRegistration: false);
+            terminalDraw = 2495;
+            root.BeforeRender(null, ref footer);
+            string expectedPower = chinese ? Value(" Available power: =available= amps ", "ScriptCallToArms Power Available").Replace("=available=", 150.5f.ToString())
+                : " Available power: " + 150.5f + " amps ";
+            Check(root.available == 1505 && GritGateAmperageImposter.display == expectedPower && footer == expectedPower, "Wrong power overlay or footer: " + footer);
+            terminalDraw = 4020;
+            root.BeforeRender(null, ref footer);
+            Check(root.available == -20 && footer == Value("[{{W|!!! WARNING: INSUFFICIENT POWER !!!}}]", "ScriptCallToArms Power Insufficient"), "Wrong power warning: " + footer);
+
+            var powerSwitch = Device("GritGateBroadcastPowerStation", 2).AddPart(new PowerSwitch { Active = false }, DoRegistration: false);
+            var beacon = Device("GritGateChromeBeacon", 3);
+            foreach (int level in new[] { 0, 4, 10 })
+            {
+                beacon.SetIntProperty("beaconlevel", level);
+                powerSwitch.Active = level != 0;
+                root.UpdatePowerOptions();
+                Page(root, raw => !chinese ? raw : raw.StartsWith("Overclock chromelings", StringComparison.Ordinal)
+                    ? Value("Overclock").Replace("=level=", level.ToString()) : raw.StartsWith("Reduce clock on chromelings", StringComparison.Ordinal)
+                        ? Value("ReduceClock").Replace("=level=", level.ToString()) : Value(raw));
+                Check(root.Options.Any(text => text.StartsWith("Overclock chromelings")) == (level < 10)
+                    && root.Options.Any(text => text.StartsWith("Reduce clock on chromelings")) == (level > 0)
+                    && beacon.GetIntProperty("beaconlevel") == level && root.Options.Count == root.optionActions.Count,
+                    "Translation changed the power menu gates, options, or current level.");
+            }
+            foreach (var (option, site, error) in new[] {
+                ("Activate a chain", "PANEL-0600FEA9-0010", "CHAIN LASER EMPLACEMENTS MUST BE ACTIVATED MANUALLY"),
+                ("Activate a force", "PANEL-0600FEAA-0010", "FORCE PROJECTORS MUST BE ACTIVATED MANUALLY"),
+            })
+            {
+                terminal.Selected = root.Options.FindIndex(raw => raw.StartsWith(option, StringComparison.Ordinal));
+                root.Activate();
+                Check(lastPopup?.Replace("\r\n", "\n") == Fixed(site, "[{{R|!!! ERROR: REMOTE MANAGEMENT OFFLINE !!!}}]\n[{{R|!!! " + error + " !!!}}]"),
+                    "Wrong remote-management popup: " + lastPopup);
+            }
+            Check(values.Keys.Where(key => key.Item1 == scope && key.Item2 is not ("Overclock" or "ReduceClock"))
+                .All(key => used.Contains(key.Item2)), "Some stock Grit Gate keys did not reach either UI.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            terminal.Terminal = previous;
+            terminal._CurrentScreen = oldScreen;
+            terminal.Selected = oldSelected;
+            GritGateAmperageImposter.display = oldOverlay;
+            The.Game.IntGameState = previousState;
+            stepOutput.Clear();
+        }
+        System.Console.WriteLine("Grit Gate terminals: modern and classic pages, stock option IDs, scan, alarm, three power modes, colored levels and both remote failures.");
     }
 }
