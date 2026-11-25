@@ -462,7 +462,7 @@ internal static partial class QuestPreviewProbe
                 holder.Statistics["Willpower"].BaseValue = high ? 20 : 12;
                 var details = new StatCollector { mode = "ability fixture" };
                 details.CollectCooldownTurns(willpowerAbility, 20);
-                string expected = chinese ? (high ? "\n受意志力较高影响，冷却时间缩短 4 回合。" : "\n受意志力较低影响，冷却时间延长 4 回合。")
+                string expected = chinese ? (high ? "\n受意志较高影响，冷却时间缩短 4 回合。" : "\n受意志较低影响，冷却时间延长 4 回合。")
                     : (high ? "\nCooldown reduced by 4 due to high Willpower." : "\nCooldown increased by 4 due to low Willpower.");
                 Check(details.postfix == expected && details.Get("Cooldown") == (high ? "16" : "24"),
                     "Wrong willpower reason or cooldown: " + details.postfix + " / " + details.Get("Cooldown"));

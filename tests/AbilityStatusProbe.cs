@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Reflection.Emit;
 using System.Runtime.Serialization;
 using System.Xml.Linq;
 using ConsoleLib.Console;
@@ -15,6 +16,8 @@ using XRL.World;
 using XRL.World.Effects;
 using XRL.World.Parts;
 using XRL.World.Text.Delegates;
+using BaseMutation = XRL.World.Parts.Mutation.BaseMutation;
+using Teleportation = XRL.World.Parts.Mutation.Teleportation;
 
 internal static partial class QuestPreviewProbe
 {
@@ -322,9 +325,200 @@ internal static partial class QuestPreviewProbe
             missileNames = null;
         }
         VerifyStatusPanels(chinese, flame, fixedDetails, Record);
+        VerifyModernAttributes(chinese);
         File.WriteAllLines(auditPath, audit);
         System.Console.WriteLine("Ability and status: original name replacer, all exact ability resources, field guards, "
             + "dynamic bindings, modern panels and legacy effects book passed.");
+    }
+
+    private static Media.SizeClass modernSize;
+    private static int modernGlimmer;
+
+    private static bool FixtureAttributeSize(ref Media.SizeClass __result)
+    {
+        __result = modernSize;
+        return false;
+    }
+
+    private static bool FixtureAttributeGlimmer(ref int __result)
+    {
+        __result = modernGlimmer;
+        return false;
+    }
+
+    private static bool DifferentAttributeSkins(UnityEngine.Object left, UnityEngine.Object right) => !ReferenceEquals(left, right);
+
+    private static IEnumerable<CodeInstruction> AttributeSkinComparisons(IEnumerable<CodeInstruction> instructions)
+    {
+        var compare = AccessTools.DeclaredMethod(typeof(UnityEngine.Object), "op_Inequality");
+        var fixture = AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(DifferentAttributeSkins));
+        foreach (var op in instructions)
+        {
+            if (op.Calls(compare))
+            {
+                op.opcode = OpCodes.Call;
+                op.operand = fixture;
+            }
+            yield return op;
+        }
+    }
+
+    private static void VerifyModernAttributes(bool chinese)
+    {
+        var actor = new GameObject();
+        GC.SuppressFinalize(actor);
+        actor.SetBlueprint(new GameObjectBlueprint { Name = "Attribute fixture" });
+        var previousActor = StatusScreensScreen.GO;
+        var previousCompute = CharacterStatusScreen.CP;
+        var fixture = new Harmony("hallelujahjeff.qud.zh.modern.attributes.fixture");
+        void Prefix(MethodBase method, string name) => fixture.Patch(method,
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), name)) { priority = Priority.First });
+        var line = Blank<CharacterAttributeLine>();
+        line.attributeText = Blank<UITextSkin>();
+        line.valueText = Blank<UITextSkin>();
+        line.modifierText = Blank<UITextSkin>();
+        AccessTools.DeclaredField(typeof(CharacterAttributeLine), "context").SetValue(line, new CharacterAttributeLine.Context());
+        var screen = Blank<CharacterStatusScreen>();
+        screen.primaryAttributesDetails = Blank<UITextSkin>();
+        screen.secondaryAttributesDetails = Blank<UITextSkin>();
+        screen.resistanceAttributesDetails = Blank<UITextSkin>();
+        var attributeCases = new[] {
+            ("Strength", "STR", "力量"), ("Agility", "AGI", "敏捷"), ("Toughness", "TOU", "体质"),
+            ("Intelligence", "INT", "智力"), ("Willpower", "WIL", "意志"), ("Ego", "EGO", "自我"),
+            ("Speed", "QN", "迅捷"), ("MoveSpeed", "MS", "移速"), ("AV", "AV", "护甲"),
+            ("DV", "DV", "闪避"), ("MA", "MA", "精神护甲"), ("CP", "CP", "算力"),
+            ("AcidResistance", "AR", "酸抗"), ("ElectricResistance", "ER", "电抗"), ("ColdResistance", "CR", "寒抗"),
+            ("HeatResistance", "HR", "热抗"), ("ModStat", "MOD", "MOD"),
+        };
+        foreach (var (id, shortName, _) in attributeCases.Where(row => row.Item1 != "CP"))
+        {
+            var blueprint = new StatisticBlueprint { Name = id, ShortName = shortName, DisplayName = id, HelpText = "{{W|Fixture help.}}", Minimum = -1000 };
+            actor.Statistics[id] = new Statistic(blueprint) { Owner = actor, _Value = id == "MoveSpeed" ? 100 : 16, _Bonus = id == "MoveSpeed" ? -5 : 2 };
+        }
+        string Captured(UITextSkin skin) => capturedSkins.Last(text => ReferenceEquals(text.Target, skin)).Text;
+        try
+        {
+            capturedSkins = new List<(UITextSkin, string)>();
+            CharacterStatusScreen.CP = 7;
+            foreach (var (id, source, localized) in attributeCases)
+            {
+                capturedSkins.Clear();
+                actor.Statistics.TryGetValue(id, out var stat);
+                var row = new CharacterAttributeLineData { data = stat, go = actor, stat = id };
+                line.setData(row);
+                string expected = chinese && source != localized ? localized + StatusMark : source;
+                int expectedValue = id switch {
+                    "CP" => 7, "MoveSpeed" => 105, "AV" => XRL.Rules.Stats.GetCombatAV(actor),
+                    "DV" => XRL.Rules.Stats.GetCombatDV(actor), "MA" => XRL.Rules.Stats.GetCombatMA(actor), _ => 18,
+                };
+                Check(Captured(line.attributeText) == expected && Captured(line.valueText) == "{{" + (id == "CP" ? "C" : "G") + "|" + expectedValue + "}}"
+                    && (stat == null || stat.GetShortDisplayName() == source), "Modern attribute row changed its rule, value or title: " + id);
+            }
+            Prefix(AccessTools.PropertyGetter(typeof(Media), nameof(Media.sizeClass)), nameof(FixtureAttributeSize));
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(CharacterStatusScreen), nameof(CharacterStatusScreen.HandleHighlightAttribute)),
+                transpiler: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(AttributeSkinComparisons))) { priority = Priority.Last });
+            foreach (var size in new[] { Media.SizeClass.Small, Media.SizeClass.Medium })
+            {
+                modernSize = size;
+                var target = size == Media.SizeClass.Small ? screen.resistanceAttributesDetails : screen.secondaryAttributesDetails;
+                foreach (var (id, localized) in new[] { ("AV", "护甲值"), ("DV", "闪避值"), ("MA", "精神护甲") })
+                {
+                    capturedSkins.Clear();
+                    screen.HandleHighlightAttribute(new CharacterAttributeLineData { category = CharacterAttributeLineData.Category.secondary, stat = id, data = actor.Statistics[id] });
+                    string expected = chinese ? "你的基础" + localized + "为 16。" + StatusMark : "Your base " + id + " is 16.";
+                    string actual = Captured(target);
+                    Check(actual.Contains("{{W|Fixture help.}}") && actual.EndsWith(expected, StringComparison.Ordinal),
+                        "The modern attribute help lost its base value, text, or target pane: " + actual);
+                }
+                screen.HandleHighlightAttribute(new CharacterAttributeLineData { category = CharacterAttributeLineData.Category.secondary, stat = "CP" });
+                Check(Captured(target).Contains(chinese ? "{{W|算力（CP）}}" : "{{W|Compute Power (CP)}}")
+                    && Captured(target).EndsWith(chinese ? StatusMark : "Your base compute power is 0.", StringComparison.Ordinal),
+                    "The native compute help failed to use the staged language.");
+            }
+
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.GetPsychicGlimmer)), nameof(FixtureAttributeGlimmer));
+            StatusScreensScreen.GO = actor;
+            AccessTools.Field(typeof(CharacterStatusScreen), "GO").SetValue(screen, actor);
+            var proxyField = AccessTools.DeclaredField(typeof(CharacterStatusScreen), "glimmerProxy");
+            var proxy = (BaseMutation)Activator.CreateInstance(proxyField.FieldType, nonPublic: true);
+            proxyField.SetValue(screen, proxy);
+            var mutations = (List<BaseMutation>)AccessTools.DeclaredField(typeof(CharacterStatusScreen), "mutations").GetValue(null);
+            modernGlimmer = 0;
+            screen.UpdateData();
+            Check(mutations.Count == 0, "The panel exposed imperceptible psychic glimmer.");
+            modernGlimmer = 33;
+            screen.UpdateData();
+            Check(mutations.Single() == proxy && proxy.Name == "Psychic Glimmer" && proxy.GetUIDisplayLevel() == 33
+                && proxy.GetDisplayName() == (chinese ? "灵光" + StatusMark : "Psychic Glimmer"), "The glimmer label rewrote the original rank or identity.");
+        }
+        finally
+        {
+            capturedSkins = null;
+            StatusScreensScreen.GO = previousActor;
+            CharacterStatusScreen.CP = previousCompute;
+            fixture.UnpatchAll(fixture.Id);
+        }
+        Console.WriteLine("Modern attributes: sixteen stock row labels, special values, two pane sizes, base help and psychic glimmer.");
+    }
+
+    private static ItemEffectBonusMutation<Teleportation> capturedTeleportEffect;
+
+    private static bool CaptureFollowerTeleportEffect(Effect E, ref bool __result)
+    {
+        if (E is not ItemEffectBonusMutation<Teleportation> teleport)
+            return true;
+        capturedTeleportEffect = teleport;
+        __result = true;
+        return false;
+    }
+
+    private static void VerifyDynamicEffectLabels(bool chinese, CharacterEffectLine line, GameObject actor)
+    {
+        string Row(Effect effect)
+        {
+            line.setData(new CharacterEffectLineData { effect = effect });
+            return capturedSkins.Last().Text;
+        }
+        var mount = new GameObject { Render = new Render { DisplayName = chinese ? "{{C|雷霆穹顶}}" : "{{C|thunder dome}}" },
+            GenderName = "neuter", PronounSetName = "" };
+        GC.SuppressFinalize(mount);
+        mount.SetBlueprint(new GameObjectBlueprint { Name = "Piloting fixture" });
+        var previousGenders = Gender.Genders;
+        try
+        {
+            Gender.Genders = new XRL.Collections.StringMap<Gender> { ["neuter"] = new Gender("neuter") };
+            var piloting = new Piloting(mount);
+            string raw = piloting.DisplayName;
+            Check(Row(piloting) == (chinese ? "{{C|正在驾驶{{C|雷霆穹顶}}}}" : raw) && piloting.DisplayName == raw
+                && piloting.Vehicle == mount && piloting.Duration == 1, "The stock piloting constructor lost the vehicle or its color.");
+            piloting.DisplayName = "Custom flight";
+            Check(Row(piloting) == "Custom flight", "A custom vehicle effect name was overwritten.");
+        }
+        finally { Gender.Genders = previousGenders; }
+        var sprint = new Running(8, "sprinting", "sprinting");
+        Check(Row(sprint) == (chinese ? "疾跑" : "sprinting") && sprint.Duration == 8
+            && sprint.DisplayName == "sprinting" && sprint.MessageName == "sprinting", "The running label rewrote the original movement state.");
+        Check(Row(new Running(8, "moon sprint", "moon sprint")) == "moon sprint", "Custom running text was overwritten.");
+
+        var fixture = new Harmony("hallelujahjeff.qud.zh.follower.teleport.fixture");
+        var apply = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.ApplyEffect), new[] { typeof(Effect), typeof(GameObject) });
+        fixture.Patch(apply, prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(CaptureFollowerTeleportEffect))) {
+            priority = Priority.First,
+        });
+        try
+        {
+            var granting = new IsAFollowerGettingTeleport();
+            granting.Apply(actor);
+            Check(capturedTeleportEffect != null && capturedTeleportEffect.ID == granting.effectGuid
+                && Row(capturedTeleportEffect) == (chinese ? "{{C|有传送冲动}}" + StatusMark : "{{C|spurred to teleport}}"),
+                "The native follower teleport effect lost its linked display name or color.");
+        }
+        finally
+        {
+            capturedTeleportEffect = null;
+            fixture.UnpatchAll(fixture.Id);
+        }
+        Console.WriteLine("Dynamic effect labels: stock piloting and running constructors and the follower teleport grant.");
     }
 
     private static void VerifyStatusPanels(bool chinese, ActivatedAbilityEntry flame,
@@ -355,6 +549,7 @@ internal static partial class QuestPreviewProbe
             line.setData(new CharacterEffectLineData { effect = cripple });
             Check(capturedSkins.Last().Text == (chinese ? "{{R|行动受损}}" : "{{R|crippled}}")
                 && cripple.DisplayName == "{{R|crippled}}" && cripple.Duration == 4, "The effect row changed color or state.");
+            VerifyDynamicEffectLabels(chinese, line, actor);
             var status = Blank<CharacterStatusScreen>();
             status.mutationsDetails = Blank<UITextSkin>();
             status.HandleHighlightEffect(new CharacterEffectLineData { effect = cripple });

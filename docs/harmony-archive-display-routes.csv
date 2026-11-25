@@ -438,3 +438,12 @@
 06008F7F,XRL.World.Effects.Gleaming.ctor,0.171.0,既有角色状态显示查表,双语运行原版构造器并进入现代状态行。核对原状态字段与英文回退及中文颜色。
 06008F89,XRL.World.Effects.Inspired.ctor,0.171.0,既有角色状态显示查表,双语运行原版构造器并进入现代状态行。核对原状态字段与英文回退及中文颜色。
 06008F99,XRL.World.Effects.Hobbled.ctor,0.171.0,既有角色状态显示查表,双语运行原版构造器并进入现代状态行。核对原状态字段与英文回退及中文颜色。
+06002AE6,Qud.UI.CharacterAttributeLine.setData,0.172.0,Harmony 现代属性行显示挂钩,双语实跑 16 个标签、移速颜色与原战斗数值
+06002B10,Qud.UI.CharacterStatusScreen.HandleHighlightAttribute,0.172.0,Harmony 属性说明名词及原生模板,实跑两种面板尺寸和护甲、闪避、精神护甲、算力说明及原基础数值
+06002B0A,Qud.UI.CharacterStatusScreen.UpdateData,0.172.0,Harmony 灵光标题显示挂钩,复跑可感知与不可感知分支。核对原内部名和数值
+06008350,XRL.World.Effects.BoostStatistic.ctor,0.172.0,原生属性增强标题模板,双语实跑默认力量增强的原构造器
+06008351,XRL.World.Effects.BoostStatistic.ctor,0.172.0,原生属性增强标题模板,实跑九种属性、原版与工坊属性数据及正负值
+06008357,XRL.World.Effects.BoostStatistic.GetDetails,0.172.0,既有属性模板名称和标题挂钩,原效果说明实跑九种属性和两种符号
+06008BA3,XRL.World.Effects.Piloting.ctor,0.172.0,既有状态名动态显示,验证带色载具名称、无冠词和自定义显示回退
+06008C6A,XRL.World.Effects.Running.ctor,0.172.0,既有角色状态显示查表,实跑疾跑和自定义状态。保留原动作名和持续时间
+06008F50,XRL.World.Effects.IsAFollowerGettingTeleport.Apply,0.172.0,原生授予效果名称模板,实跑原应用事件生成并链接状态。核对标签及颜色

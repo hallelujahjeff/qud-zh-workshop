@@ -9,13 +9,72 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using ConsoleLib.Console;
     using Genkit;
     using HarmonyLib;
+    using Qud.UI;
     using XRL;
     using XRL.Language;
     using XRL.UI;
     using XRL.World;
     using XRL.World.Conversations;
     using XRL.World.Conversations.Parts;
+    using XRL.World.Parts.Mutation;
     using XRL.World.Skills;
+
+    [HarmonyPatch]
+    internal static class ModernAttributeDisplayPatch
+    {
+        private const string Scope = "QudL10n.Character.Attribute.";
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.DeclaredMethod(typeof(CharacterAttributeLine), nameof(CharacterAttributeLine.setData)),
+            AccessTools.DeclaredMethod(typeof(CharacterStatusScreen), nameof(CharacterStatusScreen.HandleHighlightAttribute)),
+            AccessTools.DeclaredMethod(typeof(CharacterStatusScreen), nameof(CharacterStatusScreen.UpdateData)),
+        };
+
+        private static bool Label(UITextSkin skin, string original, CharacterAttributeLineData row)
+            => skin.SetText(ClassicInterfaceText.Find(Scope + (row.data?.Name ?? row.stat), original) ?? original);
+
+        private static string HelpName(Statistic statistic)
+            => ClassicInterfaceText.Compact(Scope + "Help." + statistic.Name, statistic.GetDisplayName());
+
+        private static string Glimmer(string original) => ClassicInterfaceText.Find("QudL10n.Character.Status", original) ?? original;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var host = typeof(ModernAttributeDisplayPatch);
+            if (original.DeclaringType == typeof(CharacterAttributeLine))
+            {
+                var setText = AccessTools.DeclaredMethod(typeof(UITextSkin), nameof(UITextSkin.SetText), new[] { typeof(string) });
+                var label = AccessTools.DeclaredField(typeof(CharacterAttributeLine), "attributeText");
+                int field = code.FindIndex(op => op.LoadsField(label));
+                int site = field < 0 ? -1 : code.FindIndex(field + 1, op => op.Calls(setText));
+                if (site >= 0)
+                {
+                    code[site].opcode = OpCodes.Call;
+                    code[site].operand = AccessTools.DeclaredMethod(host, nameof(Label));
+                    code.Insert(site, CodeInstruction.LoadLocal(0).MoveLabelsFrom(code[site]));
+                }
+            }
+            else if (original.Name == nameof(CharacterStatusScreen.HandleHighlightAttribute))
+            {
+                var name = AccessTools.DeclaredMethod(typeof(Statistic), nameof(Statistic.GetDisplayName));
+                int site = code.FindIndex(op => op.Calls(name));
+                if (site > 1 && code[site - 2].LoadsConstant("statName") && code.FindLastIndex(op => op.Calls(name)) == site)
+                {
+                    code[site].opcode = OpCodes.Call;
+                    code[site].operand = AccessTools.DeclaredMethod(host, nameof(HelpName));
+                }
+            }
+            else
+            {
+                var display = AccessTools.DeclaredMethod(typeof(BaseMutation), nameof(BaseMutation.SetDisplayName));
+                int site = code.FindIndex(op => op.Calls(display));
+                if (site > 0 && code[site - 1].LoadsConstant("Psychic Glimmer"))
+                    code.Insert(site, CodeInstruction.Call(host, nameof(Glimmer)).MoveLabelsFrom(code[site]));
+            }
+            return code;
+        }
+    }
 
     internal static class CharacterSheetText
     {

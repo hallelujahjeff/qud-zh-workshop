@@ -121,6 +121,7 @@ internal static partial class QuestPreviewProbe
         Load(true);
         Check(TemplateFactory.Repository.Count == 66 && XElement.Load(overlay).Elements("template").Count() == 65,
             "Missing or duplicated native status templates.");
+        VerifyStatisticBoostLabels(chinese, stock, workshop);
         foreach (var row in fixedTemplates)
         {
             string id = (string)row.Attribute("ID");
@@ -185,6 +186,67 @@ internal static partial class QuestPreviewProbe
                 && entry.Command == key && entry.DisplayName == en, "A phase implant activation label changed its command or saved value.");
         }
         Console.WriteLine("Phase and reality status: original details, visibility and strength, ambient name, and two implant commands.");
+    }
+
+    private static bool AcceptStockBoostCapitalization(string OldMessage, string NewMessage, string Location, ref string __result)
+    {
+        if (Location != "BoostStatistic Effect DisplayName" || !string.Equals(OldMessage, NewMessage, StringComparison.OrdinalIgnoreCase))
+            return true;
+        __result = NewMessage;
+        return false;
+    }
+
+    private static void VerifyStatisticBoostLabels(bool chinese, string stock, string workshop)
+    {
+        var factory = (Factory)AccessTools.Field(AccessTools.Inner(typeof(StatisticBlueprint), "InternalFactory"), "Instance").GetValue(null);
+        var statMap = (XRL.Collections.StringMap<StatisticBlueprint>)AccessTools.Field(typeof(IFactory<StatisticBlueprint>), "Valid").GetValue(null);
+        var priorStats = statMap.ToArray();
+        void LoadStatistics(string path)
+        {
+            using var stream = File.OpenRead(Path.Combine(path, "Statistics.xml"));
+            using var reader = new BlueprintReader(stream, factory);
+            reader.MoveToContent();
+            reader.ReadBlueprint(factory);
+            factory.Finish();
+        }
+        LoadStatistics(stock);
+        var fixture = new Harmony("hallelujahjeff.qud.zh.stock.boost.fixture");
+        var assertion = AccessTools.DeclaredMethod(typeof(Strings), nameof(Strings.AssertLocalizationMatch),
+            new[] { typeof(string), typeof(string), typeof(string), typeof(bool) });
+        fixture.Patch(assertion, prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(AcceptStockBoostCapitalization))));
+        try
+        {
+            foreach (bool useWorkshop in chinese ? new[] { false, true } : new[] { false })
+            {
+                if (useWorkshop)
+                    LoadStatistics(workshop);
+                var defaultBoost = new BoostStatistic();
+                Check(AbilityStatusText.EffectName(defaultBoost) == (chinese ? "力量强化" + StatusMark : "boosted strength"),
+                    "The default boost constructor did not reach the expected display: " + defaultBoost.DisplayName);
+                foreach (var (stat, name) in new[] { ("Strength", "力量"), ("Agility", "敏捷"), ("Toughness", "体质"), ("Intelligence", "智力"),
+                    ("Willpower", "意志"), ("Ego", "自我"), ("AV", "护甲值"), ("DV", "闪避值"), ("MA", "精神护甲") })
+                foreach (int bonus in new[] { -3, 4 })
+                {
+                    var boost = new BoostStatistic(5, stat, bonus);
+                    string raw = boost.DisplayName;
+                    string title = AbilityStatusText.EffectName(boost);
+                    string details = boost.GetDetails();
+                    string label = chinese ? name : boost.StatBlueprint.DisplayTitle;
+                    string expected = chinese ? name + "强化" + StatusMark : "boosted " + boost.StatBlueprint.DisplayName;
+                    Check(title == expected && details.Contains(label) && details.Contains(bonus.Signed())
+                        && boost.DisplayName == raw && boost.Duration == 5 && boost.Bonus == bonus,
+                        "A stock statistic boost changed its title, signed detail or original state: " + raw + " / " + title + " / " + details);
+                }
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            statMap.Clear();
+            foreach (var stat in priorStats)
+                statMap[stat.Key] = stat.Value;
+        }
+        Console.WriteLine("Statistic boosts: default and parameterized constructors, original stat template and signed details.");
     }
 
     private static void VerifyComplexEffectValues(bool chinese, Action<string, string, string> record)

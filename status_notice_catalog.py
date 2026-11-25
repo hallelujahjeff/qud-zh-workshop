@@ -4,7 +4,7 @@ import json
 import re
 from xml.etree import ElementTree as ET
 
-from ability_status_catalog import SCOPE as EFFECTS, part
+from ability_status_catalog import SCOPE as EFFECTS, STAT_TERMS, part
 from native_template_catalog import source_index, value
 from quest_catalog import CLEAN
 
@@ -46,6 +46,11 @@ SAVED_DEVICE_RULES = "QudL10n.ItemEquipment.Device.SavedRules."
 SATELLITE = "QudL10n.ItemEquipment.Device.Satellite"
 SAVED_SAP = "QudL10n.RightPanelLog.SapCharge"
 RAPID_ADVANCEMENT = "QudL10n.Character.RapidAdvancement"
+MODERN_ATTRIBUTE = "QudL10n.Character.Attribute."
+MODERN_BASE_VALUE = "CharacterStatusScreen Statistic HelpText BaseValue"
+MODERN_COMPUTE = "CharacterStatusScreen highlight cp"
+FOLLOWER_TELEPORT_LABEL = "FollowersGetTeleport TeleportEffect DisplayName"
+STAT_BOOST_LABEL = "BoostStatistic Effect DisplayName"
 EXPERIENCE_MEAL = ("QudL10n.RightPanelLog.LOC-001847", "Gained")
 TURRET_CHIRP = ("QudL10n.RightPanelLog.LOC-014497", "Chirp")
 POWER_CELL_SLAG = ("QudL10n.RightPanelLog.LOC-004527", "=objectName1= burns into bright slag.")
@@ -390,6 +395,10 @@ def add(catalog, merged, release, audit):
             write(scope, key, CLEAN.sub("", value(node)) + MARK)
         if scope in {SAVED_SAP, SATELLITE, SATELLITE + ".Reason", "QudL10n.LOC-008075"} or scope.startswith(SAVED_DEVICE_RULES):
             write(scope, key, CLEAN.sub("", value(node)) + MARK)
+        if scope.startswith(MODERN_ATTRIBUTE) or scope in {MODERN_BASE_VALUE, MODERN_COMPUTE, FOLLOWER_TELEPORT_LABEL, STAT_BOOST_LABEL}:
+            chosen = STAT_TERMS.get(scope.removeprefix(MODERN_ATTRIBUTE))
+            write(scope, key, (chosen or CLEAN.sub("", value(node))) + MARK)
+    write("QudL10n.Character.Status", "Psychic Glimmer", CLEAN.sub("", value(inputs["QudL10n.Character.Status", "Psychic Glimmer"])) + MARK)
     write(SATELLITE, "OccludedUnknown", "\n{{rules|卫星供电信号受到遮挡。}}" + MARK)
     for key in ("Offer", "PickPhysical"):
         write(RAPID_ADVANCEMENT, key, CLEAN.sub("", value(inputs[RAPID_ADVANCEMENT, key])) + MARK)

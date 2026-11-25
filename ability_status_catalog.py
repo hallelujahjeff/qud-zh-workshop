@@ -9,6 +9,7 @@ from quest_catalog import CLEAN, part, read_catalogs
 
 SCOPE = "HallelujahJeff.QudZh.AbilityStatus"
 CHARACTER = "QudL10n.Character."
+STAT_TERMS = {"Toughness": "体质", "Willpower": "意志"}
 DETAILS = CHARACTER + "CustomEffectDetails"
 PREFIXES = {
     "AbilityName.": "AbilityName:", "AbilityDescription.": "AbilityDescription:",
@@ -114,8 +115,18 @@ def generate(release, catalog, stock_data):
                 if not identity:
                     raise ValueError(f"Missing ability or effect identity: {context}")
                 stasis_name = STASIS_NAMES.get((identity, raw)) if group == "AbilityName:" else None
-                add(group[:-1], group + part(identity) + raw, stasis_name or value, revised=stasis_name is not None)
+                stat_boost = STAT_TERMS.get(identity) if group == "StatBoostName:" else None
+                add(group[:-1], group + part(identity) + raw, stasis_name or (stat_boost + "强化" if stat_boost else value),
+                    revised=stasis_name is not None or stat_boost is not None)
                 break
+
+    for identity, raw, localized in (
+        ("Intelligence", "intelligence", "智力"), ("Intelligence", "Intelligence", "智力"),
+        ("Toughness", "坚韧", STAT_TERMS["Toughness"]), ("Willpower", "意志力", STAT_TERMS["Willpower"]),
+    ):
+        key = "Statistic:" + part(identity) + raw
+        if key not in seen:
+            add("Statistic", key, localized)
 
     for kind, color, source, value in (
         ("LongbladeEffect_EnGarde", "G", "En garde!", "备战姿态"),
