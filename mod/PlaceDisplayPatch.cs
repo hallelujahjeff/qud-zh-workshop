@@ -22,6 +22,110 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Text.Delegates;
     using XRL.World.WorldBuilders;
 
+    [HarmonyPatch(typeof(IZoneLandmark), nameof(IZoneLandmark.Append))]
+    internal static class LandmarkDisplayPatch
+    {
+        internal const string Scope = "QudL10n.RightPanelLog.Landmark";
+        private const string Joppa = "QudL10n.RightPanelLog.JoppaLandmark";
+
+        internal static string Phrase(IZoneLandmark landmark, GameObject observer)
+        {
+            if (!QuestText.IsChinese || landmark.ParentObject is not GameObject parent)
+                return null;
+            string relation = string.IsNullOrEmpty(landmark.Preposition) ? "at" : landmark.Preposition;
+            string name = NativeParameterReplacers.StripRoundMarks(landmark.GetDisplayName());
+            if (string.IsNullOrEmpty(name))
+                return null;
+            bool hasOwner = landmark.OwnerID != 0 || !string.IsNullOrEmpty(landmark.OwnerBlueprint);
+            string frame = ClassicInterfaceText.Find(Joppa, parent.Blueprint + "/" + relation + "/" + name);
+            if (frame == null || (hasOwner && !frame.Contains("=owner=", StringComparison.Ordinal)))
+                frame = ClassicInterfaceText.Find(Scope, relation);
+            if (frame == null)
+                return null;
+            string owner = "";
+            if (hasOwner && frame.Contains("=owner=", StringComparison.Ordinal))
+            {
+                if (observer != null && (landmark.OwnerBlueprint == observer.Blueprint
+                    || (observer.HasID && landmark.OwnerID == observer.BaseID)))
+                    owner = "自己的";
+                else if (parent.CurrentZone is Zone zone)
+                {
+                    GameObject resident = landmark.OwnerID != 0 ? zone.FindObjectByID(landmark.OwnerID) : null;
+                    if (resident == null && !string.IsNullOrEmpty(landmark.OwnerBlueprint))
+                        resident = zone.FindObject(landmark.OwnerBlueprint);
+                    if (resident != null)
+                        owner = CombatNoticeText.Reference(resident.GetReferenceDisplayName(
+                            Stripped: true, WithoutTitles: true, Short: true)) + "的";
+                }
+            }
+            return frame.StartReplace().SetArgument("landmark", name, Silent: true)
+                .SetArgument("owner", owner, Silent: true).ToString();
+        }
+
+        private static bool Prefix(IZoneLandmark __instance, TextBuilder Builder, GameObject Object)
+        {
+            string text = Phrase(__instance, Object);
+            if (text == null)
+                return true;
+            Builder.Append(text);
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(ListReplacers), nameof(ListReplacers.ListDirectionsTo))]
+    internal static class LandmarkDirectionsPatch
+    {
+        private static void Append(IZoneLandmark landmark, TextBuilder builder, GameObject observer)
+        {
+            int start = builder.Length;
+            landmark.Append(builder, observer);
+            if (QuestText.IsChinese && start > 0 && builder.Length > start && builder[start - 1] == ',' && builder[start] == '在')
+                builder[start - 1] = '，';
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var append = AccessTools.Method(typeof(IZoneLandmark), nameof(IZoneLandmark.Append));
+            var display = AccessTools.Method(typeof(LandmarkDirectionsPatch), nameof(Append));
+            foreach (var op in instructions)
+            {
+                if (op.Calls(append))
+                {
+                    op.opcode = OpCodes.Call;
+                    op.operand = display;
+                }
+                yield return op;
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(IZoneLandmark), nameof(IZoneLandmark.WishCurrent))]
+    internal static class LandmarkWishDisplayPatch
+    {
+        private const string Missing = "You are nut currently in a landmark location.";
+        private const string Prefix = "You are";
+
+        private static string NoLandmark(string raw) => ClassicInterfaceText.Find(LandmarkDisplayPatch.Scope, raw) ?? raw;
+
+        private static string Current(string raw)
+            => QuestText.IsChinese && raw.StartsWith(Prefix + "在", StringComparison.Ordinal) && raw.EndsWith(".", StringComparison.Ordinal)
+                ? CharacterSheetText.Frame(LandmarkDisplayPatch.Scope, "Wish", ("location", raw[Prefix.Length..^1])) ?? raw
+                : raw;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            foreach (var op in instructions)
+            {
+                yield return op;
+                if (op.LoadsConstant(Missing))
+                    yield return CodeInstruction.Call(typeof(LandmarkWishDisplayPatch), nameof(NoLandmark));
+                else if (op.opcode == OpCodes.Callvirt && op.operand is MethodInfo method
+                    && method.Name == nameof(ToString) && method.ReturnType == typeof(string) && method.GetParameters().Length == 0)
+                    yield return CodeInstruction.Call(typeof(LandmarkWishDisplayPatch), nameof(Current));
+            }
+        }
+    }
+
     internal static class PlaceText
     {
         internal const string Scope = "HallelujahJeff.QudZh.Places";

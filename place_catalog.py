@@ -12,6 +12,11 @@ from status_notice_catalog import MARK
 
 SCOPE = "HallelujahJeff.QudZh.Places"
 VISIT_SCOPE = "QudL10n.WorldExploration.Visit"
+LANDMARK = "QudL10n.RightPanelLog.Landmark"
+JOPPA_LANDMARK = "QudL10n.RightPanelLog.JoppaLandmark"
+LANDMARK_MISSING = "You are nut currently in a landmark location."
+LANDMARK_DIRECTIONS = "Text Replacer listDirectionsTo "
+SIGNPOST = ("DynamicQuestSignpostConversation", "DynamicQuestSignpostConversation Dialog")
 ARCH_NOUN_SCOPE = "QudL10n.RightPanelLog.RustedArchNoun"
 RAW_STYLES = ("Chiliad Qudish Site", "Eater", "Qudish", "Qudish Site")
 SETTLEMENT_STYLES = ("Goatfolk Site", "Qlippoth Site")
@@ -189,7 +194,24 @@ def add_visit_records(catalog, merged):
     for (context, key), node in sources.items():
         if context in {ARCH_NOUN_SCOPE, "Calendar Month", "Calendar TimeOfDay"}:
             ET.SubElement(root, "string", Context=context, ID=key, Value=CLEAN.sub("", value(node)), QudL10nScoped="true")
+    add_landmark_displays(root, sources)
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+
+
+def add_landmark_displays(root, sources):
+    existing = {(node.get("Context"), node.get("ID")): node for node in root.iter("string")}
+    frames = {(scope, key): CLEAN.sub("", value(node)) for (scope, key), node in sources.items()
+              if scope in {LANDMARK, JOPPA_LANDMARK, *SIGNPOST} or scope.startswith(LANDMARK_DIRECTIONS)}
+    if len(frames) != 21:
+        raise ValueError(f"Expected 21 reviewed landmark and signpost frames, found {len(frames)}.")
+    frames[LANDMARK, LANDMARK_MISSING] = CLEAN.sub("", value(sources["QudL10n.DebugTools.Reports", LANDMARK_MISSING]))
+    for (scope, key), text in sorted(frames.items()):
+        if scope in SIGNPOST or (scope == LANDMARK and key in {"Wish", LANDMARK_MISSING}):
+            text += MARK
+        if (scope, key) in existing:
+            existing[scope, key].set("Value", text)
+        else:
+            ET.SubElement(root, "string", Context=scope, ID=key, Value=text, QudL10nScoped="true")
 
 
 def add_terminal_displays(catalog, merged):

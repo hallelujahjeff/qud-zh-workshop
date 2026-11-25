@@ -26,6 +26,8 @@ using XRL.World;
 using XRL.World.Anatomy;
 using XRL.World.Effects;
 using XRL.World.Parts;
+using XRL.World.Text;
+using XRL.World.Conversations;
 using XRL.World.WorldBuilders;
 
 internal static partial class QuestPreviewProbe
@@ -197,6 +199,160 @@ internal static partial class QuestPreviewProbe
             Stat.Rnd = oldRandom;
             Stat.Rand = oldNamingRandom;
             XRLCore.Core = oldCore;
+        }
+    }
+
+    private static void VerifyJoppaLandmarks(bool chinese, string gameData, string workshop)
+    {
+        var previousCore = XRLCore.Core;
+        var previousGenders = Gender.Genders;
+        var previousPronouns = PronounSet.DefaultPlayer;
+        var zone = new Zone(80, 25) { ZoneID = "JoppaWorld.3.3.1.1.10" };
+        var core = Blank<XRLCore>();
+        var game = Blank<XRLGame>();
+        core.Game = game;
+        game.ZoneManager = new ZoneManager { ActiveZone = zone };
+        game.Player = new GamePlayer();
+        game.Quests = new StringMap<Quest>();
+        game.FinishedQuests = new StringMap<Quest>();
+        game.StringGameState = new Dictionary<string, string>();
+        game.IntGameState = new Dictionary<string, int>();
+        game.RegisteredEvents = EventRegistry.Get();
+        game.sultanHistory = new History(17);
+        game.TimeTicks = 1000;
+        GameObject Object(string blueprint, string display, int x, int y)
+        {
+            var obj = new GameObject { Render = new Render { DisplayName = display, Visible = true }, GenderName = "neuter", PronounSetName = "" };
+            GC.SuppressFinalize(obj);
+            obj.SetBlueprint(new GameObjectBlueprint { Name = blueprint, Tags = new Dictionary<string, string>() });
+            obj.SetIntProperty("ProperNoun", 1);
+            obj.Physics = new Physics { ParentObject = obj };
+            zone.GetCell(x, y).AddObject(obj);
+            return obj;
+        }
+        var harmony = new Harmony("hallelujahjeff.qud.zh.landmark.fixture");
+        try
+        {
+            XRLCore.Core = core;
+            Gender.Genders = new StringMap<Gender> { ["neuter"] = new Gender("neuter", _PossessiveAdjective: "its") };
+            PronounSet.DefaultPlayer = new PronounSet(_Subjective: "you", _PossessiveAdjective: "your");
+            var asker = Object("VillageFixture", chinese ? "领路人" : "guide", 1, 3);
+            var player = Object("PlayerFixture", chinese ? "旅人" : "traveler", 2, 3);
+            game.Player._Body = player;
+            var stock = XElement.Load(Path.Combine(gameData, "ObjectBlueprints", "Widgets.xml"));
+            var pack = XElement.Load(Path.Combine(workshop, "Widgets.xml"));
+            string Location(IZoneLandmark landmark, GameObject observer)
+            {
+                using var builder = TextBuilder.Get();
+                landmark.Append(builder, observer);
+                return builder.ToString();
+            }
+            XElement Part(XElement source, string id) => source.Elements("object").Single(obj => (string)obj.Attribute("Name") == id)
+                .Elements("part").Single(element => ((string)element.Attribute("Name")).StartsWith("ZoneLandmark", StringComparison.Ordinal));
+            var givers = new List<GameObject>();
+            var locations = new List<string>();
+            foreach (var (suffix, x, zh, en) in new[] {
+                ("IrudadHut", 2, "在自己的小屋里", "in its hut"),
+                ("ArgyveWorkshop", 20, "在自己的工坊里", "in its workshop"),
+                ("TamTent", 35, "在自己的帐篷里", "in its tent"),
+                ("Watervine", 47, "在水藤田旁", "by the watervine patch"),
+                ("Mill", 61, "在村里的磨坊旁", "by the village mill"),
+            })
+            {
+                string id = "LandmarkJoppa" + suffix;
+                var native = Part(stock, id);
+                var display = chinese ? Part(pack, id) : native;
+                string name = (string)display.Attribute("DisplayName");
+                string owner = (string)native.Attribute("OwnerBlueprint");
+                var widget = Object(id, id, x, 3);
+                IZoneLandmark landmark;
+                if ((string)native.Attribute("Name") == "ZoneLandmarkGroup")
+                {
+                    var group = new ZoneLandmarkGroup { DisplayName = name, Blueprint = (string)native.Attribute("Blueprint"),
+                        Count = (int)native.Attribute("Count"), Padding = (int)native.Attribute("Padding") };
+                    for (int column = x; column < x + group.Count; column++)
+                        Object(group.Blueprint, group.Blueprint, column, 3);
+                    landmark = group;
+                }
+                else
+                {
+                    var box = new ZoneLandmarkBox { DisplayName = name, Width = (int)native.Attribute("Width"),
+                        Height = (int)native.Attribute("Height"), RequireBlueprint = (string)native.Attribute("RequireBlueprint"),
+                        RequireCount = (int)native.Attribute("RequireCount") };
+                    for (int column = x; column < x + box.RequireCount; column++)
+                        Object(box.RequireBlueprint, box.RequireBlueprint, column, 3);
+                    landmark = box;
+                }
+                landmark.Preposition = (string)display.Attribute("Preposition");
+                landmark.OwnerBlueprint = owner;
+                landmark.ParentObject = widget;
+                widget.AddPart(landmark, DoRegistration: false);
+                var giver = Object(owner ?? "Giver" + suffix, chinese ? "向导" + givers.Count : "guide" + givers.Count, x, 3);
+                giver.SetStringProperty("GivesDynamicQuest", "landmark-quest-" + givers.Count);
+                givers.Add(giver);
+                locations.Add(chinese ? zh : en);
+                Check(IZoneLandmark.GetBestFor(giver.CurrentCell) == landmark && landmark.GetDisplayName() == name
+                    && Location(landmark, giver) == (chinese ? zh : en),
+                    "Stock landmark selection, name or relation differs for " + id + ": " + Location(landmark, giver));
+                if (owner != null)
+                    Check(Location(landmark, asker) == (chinese ? zh.Replace("自己的", giver.Render.DisplayName + "的")
+                        : en.Replace("its", giver.Render.DisplayName + "'s")), "The resident's landmark lost its ownership: " + id);
+            }
+
+            var shrineXml = XElement.Load(Path.Combine(chinese ? workshop : Path.Combine(gameData, "ObjectBlueprints"), "Furniture.xml"))
+                .Elements("object").Single(obj => (string)obj.Attribute("Name") == "JoppaReshephShrine");
+            string shrineName = (string)shrineXml.Elements("part").Single(part => (string)part.Attribute("Name") == "Render").Attribute("DisplayName");
+            var shrine = Object("JoppaReshephShrine", shrineName, 73, 16);
+            var shrineLandmark = new ZoneLandmarkObject { ParentObject = shrine, Preposition = "by", Radius = 6, Visual = false };
+            shrine.AddPart(shrineLandmark, DoRegistration: false);
+            Check(Location(shrineLandmark, asker) == (chinese ? "在雷谢夫神龛旁" : "by the shrine to Resheph"),
+                "The shrine did not use its original name and localized relation: " + Location(shrineLandmark, asker));
+            var current = IZoneLandmark.GetBestFor(player.CurrentCell);
+            current.OwnerID = player.BaseID;
+            Check(Location(current, player) == (chinese ? "在自己的小屋里" : "in your hut"),
+                "The landmark did not honor the original owner ID.");
+            var capture = new HarmonyMethod(typeof(QuestPreviewProbe), nameof(CaptureConversationFailure)) { priority = Priority.First };
+            harmony.Patch(AccessTools.Method(typeof(Popup), nameof(Popup.Show)), prefix: capture);
+            harmony.Patch(AccessTools.Method(typeof(Popup), nameof(Popup.ShowFail)), prefix: capture);
+            lastPopup = null;
+            IZoneLandmark.WishCurrent();
+            Check(lastPopup == (chinese ? "你在自己的小屋里。" + StatusMark : "You are in your hut."),
+                "The landmark wish lost its template, final punctuation or ownership: " + lastPopup);
+            player.CurrentCell.Objects.Remove(player);
+            player.Physics._CurrentCell = zone.GetCell(0, 20);
+            player.CurrentCell.Objects.Add(player);
+            IZoneLandmark.WishCurrent();
+            Check(lastPopup == (chinese ? "你当前所在的位置没有地标。" + StatusMark : "You are nut currently in a landmark location."),
+                "The no-landmark branch changed: " + lastPopup);
+            current.OwnerID = 0;
+
+            var dialog = new Conversation();
+            var start = dialog.AddNode("Start", "Fixture");
+            start.AddChoice(null, "existing choice", "End");
+            dialog.Starts = new List<Node> { start };
+            var signpost = new DynamicQuestSignpostConversation { ParentObject = asker };
+            signpost.HandleEvent(new BeforeConversationEvent { Conversation = dialog });
+            const string link = "*DynamicQuestSignpostConversationIntro";
+            var question = dialog.Starts[0].Elements.OfType<Choice>().Single(choice => choice.Target == link);
+            var directions = dialog.Elements.OfType<Node>().Single(node => node.ID == link);
+            Check(givers.Zip(locations, (giver, phrase) =>
+                "{{Y|" + giver.Render.DisplayName + "}}" + (chinese ? "，" : ", ") + phrase)
+                .All(text => directions.Text.Contains(text))
+                && directions.Elements.OfType<Choice>().Select(choice => choice.Text).SequenceEqual(chinese
+                    ? new[] { "谢谢。我还有事要问。", "生生不息，饮水不断。" }
+                    : new[] { "Thank you. I have more to ask.", "Live and drink." })
+                && (chinese ? question.Text.EndsWith(StatusMark) && directions.Text.EndsWith("。" + StatusMark)
+                        && !System.Text.RegularExpressions.Regex.IsMatch(directions.Text, @"\b(also|its|east|the|or)\b")
+                    : !directions.Text.Contains(StatusMark) && directions.Text.EndsWith(".")),
+                "The original quest signpost changed its question, giver names, directions or options: " + directions.Text);
+            Console.WriteLine("Joppa landmarks: five configured widgets, shrine, owner ID/blueprint, both wishes and original signpost dialogue.");
+        }
+        finally
+        {
+            harmony.UnpatchAll(harmony.Id);
+            XRLCore.Core = previousCore;
+            Gender.Genders = previousGenders;
+            PronounSet.DefaultPlayer = previousPronouns;
         }
     }
 

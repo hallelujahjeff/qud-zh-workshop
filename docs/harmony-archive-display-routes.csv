@@ -256,3 +256,8 @@
 060098C9,XRL.World.Parts.Cloneling.SyncAbility,0.159.0,既有能力计数显示挂钩,原版同步后检查储存名称及中文计数
 060098CD,XRL.World.Parts.Cloneling.PerformCloning,0.159.0,Harmony 克隆体名称与既有结果日志,实跑原克隆出口并核对亲本、基因和显示名称
 060098CE,XRL.World.Parts.Cloneling.AttemptCloning,0.159.0,Harmony 克隆交互文字挂钩,实跑停用、无药剂、无目标、飞行和相位不匹配、拒绝及操作失败
+06009449,XRL.World.Parts.IZoneLandmark.Append,0.160.0,Harmony 地标方位显示挂钩,核对五个原版地标和雷谢夫神龛的方位及住户指代
+0600944B,XRL.World.Parts.IZoneLandmark.WishCurrent,0.160.0,Harmony 地标愿望提示挂钩,实跑位于地标和无地标的原版弹窗
+06009451,XRL.World.Parts.ZoneLandmarkGroup.GetDisplayName,0.160.0,既有中文蓝图,读取现用工坊水藤田配置并实跑原版名称读取和范围查找
+06009456,XRL.World.Parts.ZoneLandmarkBox.GetDisplayName,0.160.0,既有中文蓝图,读取现用工坊四个箱形地标配置并实跑原版名称读取和范围查找
+060093BE,XRL.World.Parts.DynamicQuestSignpostConversation.HandleEvent(BeforeConversationEvent),0.160.0,原版问路模板和方位显示挂钩,双语生成原版问路节点并检查彩色人名、多个地标、方向及结束选项

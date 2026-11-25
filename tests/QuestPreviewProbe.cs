@@ -950,6 +950,7 @@ internal static partial class QuestPreviewProbe
                 VerifyDynamicQuestCompletion(chinese);
                 VerifyGossipSharing(chinese, Path.GetDirectoryName(auditPath));
                 VerifyPsycheRewards(chinese);
+                VerifyJoppaLandmarks(chinese, gameData, workshop);
             });
             string cookbookTitle = VerifyCookbookTitles(chinese, gameData, catalog, markovDialogueFrames);
             VerifyCampfireIngredients(chinese, gameData, workshop, cookbookTitle);

@@ -32,7 +32,10 @@ from upstream_lookup_catalog import (
 )
 from map_secret_catalog import COMPOSED_IDS, EXISTING_FIXED, audited_labels
 from missile_catalog import TARGETING
-from place_catalog import CYBERNETICS_SCOPE, TERMINAL_POWER_SCOPES, TERMINAL_SCOPE, VISIT_SCOPE
+from place_catalog import (
+    CYBERNETICS_SCOPE, JOPPA_LANDMARK, LANDMARK, LANDMARK_DIRECTIONS, SIGNPOST,
+    TERMINAL_POWER_SCOPES, TERMINAL_SCOPE, VISIT_SCOPE,
+)
 from status_notice_catalog import (
     DAMAGE_COLD, DAMAGE_DEFAULT, DAMAGE_IMPALEMENT, DAMAGE_SHRAPNEL, HOOKED_BREAK, IMPALER, LATCH_DETAILS, MARK as STATUS_MARK, MEAL, SPOT,
     CRACKED_NOTICE, CRIPPLE_NOTICE, EFFECT_PANEL_SCOPE, ENGULFMENT, MELEE_GUARD, MELEE_HIT, MELEE_INTERRUPT, MELEE_OUTCOME, STATUS_FEEDBACK,
@@ -303,6 +306,8 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(RECOVERY_SCOPE)
     runtime_only.update(SURVIVAL_DISPLAY)
     runtime_only.add(CLONE_NAME)
+    runtime_only.update({JOPPA_LANDMARK, LANDMARK, *SIGNPOST})
+    runtime_only.update(context for context, _ in fields if context.startswith(LANDMARK_DIRECTIONS))
     runtime_only.update({POWER_SWITCH, POWER_DEVICE, POWER_FAILURE, PROCESSING, THROWN_IMPACT, TONIC_TARGET, TONIC_USE})
     # These frames run through the stock structure generators with actual object and spice arguments.
     runtime_only.add(CODA_STRUCTURES)
