@@ -27,6 +27,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private const string StuckStateScope = "QudL10n.LOC-007688";
         private const string StuckDetailsScope = "Stuck Effect Details";
         private const string Scope = "HallelujahJeff.QudZh.AbilityStatus";
+        private const string GolemMotivation = "&Cmotivated|Stat:Speed:5|Mult:Hitpoints:20|Stat:Strength:3|Stat:Agility:3"
+            + "|Stat:Toughness:3|Stat:Intelligence:3|Stat:Willpower:3|Stat:Ego:3";
         internal const string BookPrefix = "&WActive Effects&Y - ";
 
         private static readonly Regex Quills = new Regex(@"\AQuill Fling \[(-?[0-9]+) quills? left\]\z");
@@ -175,6 +177,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 && source == $"&Coverclocked {percent}%" && adjusted.Spec == $"{source}|Stat:Speed:{percent}|Animate:ColorString:&W|Animate:FirstFrame:20|Animate:LastFrame:27"
                 && Match("EffectName", kind, "&Coverclocked =percent=%") is string overclocked)
                 return overclocked.StartReplace().SetArgument("percent", percent, Silent: true).ToString();
+            if (effect is Adjusted golem && source == "&Cmotivated" && golem.Spec == GolemMotivation
+                && ClassicInterfaceText.Find("QudL10n.LOC-007540", source) is string motivated)
+                return motivated;
             if (Match("EffectName", kind, source) is string exact)
                 return exact;
             if (effect is Bleeding && CirculatoryNoticeText.Label(source) is string bleeding && bleeding != source)

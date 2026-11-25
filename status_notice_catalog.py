@@ -29,6 +29,13 @@ CAMPFIRE_BOOK = "LOC-019655"
 MARK = "〔第2轮〕"
 CIRCULATORY_DAMAGE = "QudL10n.RightPanelLog.LOC-013176"
 BLEEDING_DISPLAY = "QudL10n.RightPanelLog.Bleeding"
+LIFE_DRAIN_FEEDBACK = {
+    ("QudL10n.RightPanelLog.LifeDrainActions", "*bonded*"),
+    ("QudL10n.RightPanelLog.LOC-002125", "Resisted"),
+    ("QudL10n.RightPanelLog.LOC-002126", "Resisted"),
+    ("QudL10n.RightPanelLog.LOC-014333", "you hear a cry of distress from =objectName1="),
+}
+SUBMERGED_DENIAL = ("QudL10n.RightPanelLog.Submerged", "You cannot do that while submerged.")
 CHARGE_FAILURES = "QudL10n.RightPanelLog.ChargeActions"
 JUKE_FAILURES = "QudL10n.CombatDamage.Feedback"
 REPUTATION_CHANGE = "QudL10n.RightPanelLog.Reputation"
@@ -326,6 +333,16 @@ def add(catalog, merged, release, audit):
 
     def state(kind, raw, text):
         write(EFFECTS, EFFECTS + ":EffectName:" + part(kind) + raw, text)
+
+    for scope, key in sorted(LIFE_DRAIN_FEEDBACK | {SUBMERGED_DENIAL, ("QudL10n.LOC-007540", "&Cmotivated")}):
+        text = CLEAN.sub("", value(inputs[scope, key]))
+        # The interrupt's complete message already carries a revision marker.
+        write(scope, key, text if scope.endswith("LOC-014333") else text + MARK)
+    for kind, scope, raw in (
+        ("LifeDrain", "QudL10n.LOC-007631", "syphoned"),
+        ("Submerged", "Submerged Effect DisplayName", "{{B|submerged}}"),
+    ):
+        state("XRL.World.Effects." + kind, raw, CLEAN.sub("", value(inputs[scope, raw])) + MARK)
 
     for key in ("TagProne", "[{{B|prone}}]"):
         write(STATUS_FEEDBACK, key, CLEAN.sub("", value(inputs[STATUS_FEEDBACK, key])) + MARK)

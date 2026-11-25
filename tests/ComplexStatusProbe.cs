@@ -6,12 +6,14 @@ using System.Reflection;
 using System.Runtime.Serialization;
 using System.Text;
 using System.Xml.Linq;
+using HallelujahJeff.QudZhWorkshopProbe;
 using HarmonyLib;
 using XRL;
 using XRL.Blueprints;
 using XRL.Language;
 using XRL.Templates;
 using XRL.UI;
+using XRL.World;
 using XRL.World.Capabilities;
 using XRL.World.Effects;
 using XRL.World.Parts;
@@ -187,6 +189,45 @@ internal static partial class QuestPreviewProbe
         string stat = "=stat.title= =stat.name=".StartReplace().SetArgument("stat", blueprint, Silent: true).ToString();
         Check(stat == (chinese ? "闪避值 闪避值" : "DV DV") && blueprint.DisplayName == "DV" && blueprint.DisplayTitle == "DV",
             "Statistic renderer changed its blueprint or prose: " + stat);
+        var propertyEffect = new Adjusted("fixture|Property:Analgesia:1|Property:CarryBonus:-3|Property:BioScannerEquipped:0", 5);
+        propertyEffect.ApplySpec();
+        string propertyDetails = propertyEffect.GetDetails();
+        Check(propertyDetails == (chinese ? "赋予镇痛\n负重上限 -3\n抑制生物扫描" :
+            "provides analgesia\n-3 to carrying capacity\ninhibits bioscanning") && propertyEffect.DisplayName == "fixture",
+            "The adjusted panel changed the original order, sign or boolean branches: " + propertyDetails);
+        record("adjusted effects", "properties", propertyDetails);
+        var initial = new Adjusted();
+        Check(AbilityStatusText.EffectName(initial) == (chinese ? "{{g|已调整}}" : "{{g|adjusted}}"), "Wrong initial adjusted name.");
+        foreach (int percent in new[] { 10, 30, 100 })
+        {
+            string raw = $"&Coverclocked {percent}%";
+            string spec = raw + $"|Stat:Speed:{percent}|Animate:ColorString:&W|Animate:FirstFrame:20|Animate:LastFrame:27";
+            var adjusted = new Adjusted(spec, 7, "effect-source");
+            adjusted.ApplySpec();
+            var copied = new Adjusted(adjusted);
+            string expected = chinese ? $"&C超频 {percent}%" : raw;
+            Check(AbilityStatusText.EffectName(adjusted) == expected && AbilityStatusText.EffectName(copied) == expected
+                && copied.Duration == 7 && copied.SourceID == adjusted.SourceID && copied.StatAdjusts["Speed"] == percent
+                && copied.DisplayName == raw && copied.Spec == spec && copied.AnimateFirstFrame == 20 && copied.AnimateLastFrame == 27,
+                "Copying an adjusted effect changed its display, amount, duration or animation.");
+        }
+        var touch = new Adjusted("&mtouchkept|suppress|Stat:Willpower:3", 5);
+        touch.ApplySpec();
+        Check(AbilityStatusText.EffectName(new Adjusted(touch)) == (chinese ? "&m圣触庇护" : "&mtouchkept")
+            && touch.StatAdjusts["Willpower"] == 3 && touch.SuppressInLookDisplay(), "Touchkept lost its suppressed state or name.");
+        var creature = new GameObject();
+        GC.SuppressFinalize(creature);
+        creature.Statistics["Hitpoints"] = new Statistic(new StatisticBlueprint { Name = "Hitpoints", Minimum = 0 }) { _Value = 50 };
+        const string golemSpec = "&Cmotivated|Stat:Speed:5|Mult:Hitpoints:20|Stat:Strength:3|Stat:Agility:3|Stat:Toughness:3|Stat:Intelligence:3|Stat:Willpower:3|Stat:Ego:3";
+        var golem = new Adjusted(golemSpec, 7) { Object = creature };
+        golem.ApplySpec();
+        Check(AbilityStatusText.EffectName(golem) == (chinese ? "&C干劲十足" + StatusMark : "&Cmotivated")
+            && golem.Spec == golemSpec && golem.DisplayName == "&Cmotivated" && golem.StatAdjusts["Hitpoints"] == 10,
+            "Golem motivation did not retain its raw configuration or multiplier.");
+        var unknown = new Adjusted("&Cmotivated|Stat:Ego:1", 4);
+        unknown.ApplySpec();
+        Check(AbilityStatusText.EffectName(unknown) == "&Cmotivated", "A custom motivation was translated using the golem label.");
+        Console.WriteLine("Adjusted display: original property order, default, copied overclock, touchkept, and golem motivation.");
         var effectHelper = Assembly.GetExecutingAssembly().GetType("HallelujahJeff.QudZhWorkshopProbe.AbilityStatusText")
             .GetMethod("EffectDetails", PrivateStatic);
         foreach (int chance in new[] { 1, 75, 100 })

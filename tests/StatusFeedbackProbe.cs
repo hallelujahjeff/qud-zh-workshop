@@ -3599,6 +3599,111 @@ internal static partial class QuestPreviewProbe
         Console.WriteLine("Tactics failures: seven stock charge refusals, range plural forms, cancellation, and the three original juke blocker cases.");
     }
 
+    private static (string Raw, string Display, GameObject Victim, bool Threat) drainAlert;
+
+    private static bool RecordedDrainAlert(string Because, GameObject IndicateObject, bool IsThreat)
+    {
+        drainAlert = (Because, ThreatNoticeText.DisplayCause(Because), IndicateObject, IsThreat);
+        return false;
+    }
+
+    private static bool AudibleDrainWitness(ref bool __result)
+    {
+        __result = true;
+        return false;
+    }
+
+    private static void VerifyDrainAndSubmersion(bool chinese, GameObject player, GameObject companion, GameObject drainer)
+    {
+        var fixture = new Harmony("qud.zh.drain.submersion.fixture");
+        var oldZoneManager = The.Game.ZoneManager;
+        void Capture(MethodBase method, string mine) => fixture.Patch(method,
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), mine)) { priority = Priority.First });
+        try
+        {
+            The.Game.ZoneManager = new ZoneManager { ActiveZone = player.CurrentZone };
+            Capture(AccessTools.Method(typeof(Popup), nameof(Popup.ShowFail)), nameof(CaptureConversationFailure));
+            Capture(AccessTools.Method(typeof(AutoAct), nameof(AutoAct.Interrupt),
+                new[] { typeof(string), typeof(Cell), typeof(GameObject), typeof(bool) }), nameof(RecordedDrainAlert));
+            Capture(AccessTools.Method(typeof(GameObject), nameof(GameObject.IsAudible)), nameof(AudibleDrainWitness));
+            companion.Brain.PartyLeader = player;
+            drainer.Render.DisplayName = chinese ? "{{R|镜巫〔本轮〕}}" : "{{R|mirror mage}}";
+            foreach (var actor in new[] { player, companion, drainer })
+            {
+                actor.Flags |= 2;
+                actor.IsOrganic = true;
+                foreach (var (key, amount) in new[] { ("Hitpoints", 100), ("MA", 50), ("Ego", 16), ("Willpower", 16) })
+                    actor.Statistics[key] = new Statistic(new StatisticBlueprint { Name = key, Minimum = 0 }) { Owner = actor, _Value = amount };
+            }
+            string Tagged(string translated, string original) => chinese ? translated + StatusMark : original;
+            var injury = new XRL.World.Effects.LifeDrain { Object = companion, Drainer = drainer, Duration = 5, Level = 1, Damage = "2" };
+            Check(AbilityStatusText.EffectName(injury) == Tagged("遭汲取", "syphoned") && injury.DisplayName == "syphoned",
+                "The life-drain display overwrote the internal effect name.");
+            feedback = new StatusFeedbackFixture { Actor = companion, Visible = false };
+            drainAlert = default;
+            Check(injury.Apply(companion) && injury.Drainer == drainer && drainAlert.Raw == "you hear a cry of distress from " + companion.t()
+                && drainAlert.Display == (chinese ? "你听见{{Y|旅伴}}发出一声惨叫" : drainAlert.Raw)
+                && drainAlert.Victim == companion && drainAlert.Threat,
+                "Life drain changed its audible companion gate, target or raw interrupter: " + drainAlert);
+            feedback.Visible = true;
+            drainAlert = default;
+            feedback.Particles.Clear();
+            Check(injury.Apply(companion) && feedback.Particles.Single().Text == Tagged("*已建立联系*", "*bonded*")
+                && drainAlert.Raw == null && drainAlert.Victim == companion && drainAlert.Threat,
+                "Life-drain connection caption or visible interruption changed.");
+
+            foreach (var (attacker, target, translated, english, color) in new[] {
+                (player, companion, "{{Y|旅伴}}抵抗住了你的生命汲取！", companion.Does("resist") + " your life drain!", "r"),
+                (drainer, player, "你抵抗住了{{R|镜巫}}的生命汲取！", "You resist " + drainer.poss("life drain") + "!", "g"),
+                (drainer, companion, null, null, null),
+            })
+            {
+                injury.Object = target;
+                injury.Drainer = attacker;
+                stepOutput.Clear();
+                Check(injury.HandleEvent(EndTurnEvent.Instance) && target.hitpoints == 100 && attacker.hitpoints == 100,
+                    "A resisted life drain changed hitpoints or duration.");
+                Check(translated == null ? stepOutput.Count == 0
+                    : stepOutput.Count == 1 && stepOutput[0].Message == Tagged(translated, english) && lastStepLogColor == color,
+                    "The life-drain resistance changed actor, color, possessive or visibility: " + string.Join(" / ", stepOutput));
+            }
+
+            var submerged = new Submerged { Object = player };
+            Check(AbilityStatusText.EffectName(submerged) == Tagged("{{B|潜入水下}}", "{{B|submerged}}")
+                && submerged.DisplayName == "{{B|submerged}}", "Submersion lost its original display color or state value.");
+            foreach (string key in new[] { "BeginAttack", "CanFireMissileWeapon", "CanChangeBodyPosition", "CanMoveExtremities" })
+            {
+                lastPopup = null;
+                Check(!submerged.FireEvent(Event.New(key).SetFlag("ShowMessage", true))
+                    && lastPopup == Tagged("潜水时无法这样做。", "You cannot do that while submerged.") && submerged.Duration == 1,
+                    "The original submerged denial was wrong for " + key + ": " + lastPopup);
+            }
+            foreach (bool show in new[] { true, false })
+            {
+                lastPopup = null;
+                Check(!submerged.HandleEvent(new CanChangeMovementModeEvent { Object = player, To = "Charging", ShowMessage = show })
+                    && lastPopup == (show ? Tagged("潜水时无法这样做。", "You cannot do that while submerged.") : null),
+                    "A submerged movement-mode check changed its message flag.");
+            }
+            lastPopup = null;
+            Check(submerged.HandleEvent(new CanChangeMovementModeEvent { Object = player, To = "Wading", ShowMessage = true })
+                && submerged.HandleEvent(new CanChangeMovementModeEvent { Object = player, To = "Standing", ShowMessage = true, Involuntary = true })
+                && lastPopup == null, "The submerged rule started blocking allowed movement.");
+            var entry = new ActivatedAbilityEntry { Command = "CommandEndSubmerged", DisplayName = "Surface" };
+            Check(AbilityStatusText.AbilityName(entry) == (chinese ? "上浮" : "Surface") && entry.DisplayName == "Surface",
+                "The existing submerged ending ability did not render its original command.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            The.Game.ZoneManager = oldZoneManager;
+            drainAlert = default;
+            stepOutput.Clear();
+            lastPopup = null;
+        }
+        Console.WriteLine("Drain and submersion: stock link captions, audible ally interruption, two resistance perspectives, and submerged denial gates.");
+    }
+
     private static void VerifyWindup(bool chinese, GameObject player, GameObject witness, GameObject device)
     {
         var fixture = new Harmony("hallelujahjeff.qud.zh.windup.fixture");
@@ -3877,6 +3982,7 @@ internal static partial class QuestPreviewProbe
             VerifyPreparedMovement(chinese, Start(), Person(false, mobile: true, feet: true));
             VerifyCloneling(chinese, Start(), Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
             VerifyTacticsFailures(chinese, Start(), Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
+            VerifyDrainAndSubmersion(chinese, Start(), Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
             var recoveryActor = Start();
             VerifySleepAndFirefighting(chinese, recoveryActor, Person(false, mobile: false, feet: false), Person(false, mobile: true, feet: true));
             VerifyRecoveryNotices(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));

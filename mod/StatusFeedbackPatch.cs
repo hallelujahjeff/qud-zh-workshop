@@ -564,6 +564,93 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch]
+    internal static class SubmergedDenialPatch
+    {
+        private const string Raw = "You cannot do that while submerged.";
+        private const string Scope = "QudL10n.RightPanelLog.Submerged";
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.DeclaredMethod(typeof(Submerged), nameof(Submerged.FireEvent), new[] { typeof(Event) }),
+            AccessTools.DeclaredMethod(typeof(Submerged), nameof(Submerged.HandleEvent), new[] { typeof(CanChangeMovementModeEvent) }),
+        };
+
+        private static string Denial(string raw) => ClassicInterfaceText.Find(Scope, raw) ?? raw;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            foreach (var op in instructions)
+            {
+                yield return op;
+                if (op.LoadsConstant(Raw))
+                    yield return CodeInstruction.Call(typeof(SubmergedDenialPatch), nameof(Denial));
+            }
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class LifeDrainFeedbackPatch
+    {
+        internal const string Scope = "QudL10n.RightPanelLog.LifeDrainActions";
+        internal const string Heard = "you hear a cry of distress from =objectName1=";
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.DeclaredMethod(typeof(LifeDrain), nameof(LifeDrain.Apply), new[] { typeof(GameObject) }),
+            AccessTools.DeclaredMethod(typeof(LifeDrain), nameof(LifeDrain.HandleEvent), new[] { typeof(EndTurnEvent) }),
+        };
+
+        private static string BondCaption(string raw) => ClassicInterfaceText.Find(Scope, raw) ?? raw;
+
+        private static string Resistance(string original, LifeDrain effect, bool drainerIsPlayer)
+        {
+            if (!QuestText.IsChinese)
+                return original;
+            string scope = drainerIsPlayer ? "QudL10n.RightPanelLog.LOC-002125" : "QudL10n.RightPanelLog.LOC-002126";
+            var witness = drainerIsPlayer ? effect.Object : effect.Drainer;
+            return CharacterSheetText.Frame(scope, "Resisted", (drainerIsPlayer ? "target" : "drainer", CombatNoticeText.Actor(witness)))
+                ?? original;
+        }
+
+        private static void Distress(string because, Cell cell, GameObject victim, bool threat)
+        {
+            string display = !QuestText.IsChinese || victim == null ? null
+                : CharacterSheetText.Frame("QudL10n.RightPanelLog.LOC-014333", Heard, ("target", CombatNoticeText.Name(victim)));
+            ThreatNoticeText.InterruptWithDisplay(because, cell, victim, threat, display);
+        }
+
+        [HarmonyPriority(Priority.First)]
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var offsets = FixedNoticePatch.StockOffsets(code);
+            var host = typeof(LifeDrainFeedbackPatch);
+            if (original.Name == nameof(LifeDrain.Apply))
+            {
+                int interrupt = Array.IndexOf(offsets, 0x01F9);
+                var stock = AccessTools.DeclaredMethod(typeof(AutoAct), nameof(AutoAct.Interrupt),
+                    new[] { typeof(string), typeof(Cell), typeof(GameObject), typeof(bool) });
+                if (interrupt >= 0 && code[interrupt].Calls(stock))
+                    code[interrupt].operand = AccessTools.DeclaredMethod(host, nameof(Distress));
+                int particle = Array.IndexOf(offsets, 0x0111);
+                if (particle >= 0 && code[particle].LoadsConstant("*bonded*"))
+                    code.Insert(particle + 1, CodeInstruction.Call(host, nameof(BondCaption)));
+            }
+            else
+            {
+                foreach (var (offset, drainerIsPlayer) in new[] { (0x01D9, false), (0x01A2, true) })
+                {
+                    int at = Array.IndexOf(offsets, offset);
+                    if (at < 0 || code[at].operand is not MethodInfo concat || concat.DeclaringType != typeof(string) || concat.Name != nameof(string.Concat))
+                        continue;
+                    code.InsertRange(at + 1, new[] { CodeInstruction.LoadArgument(0),
+                        new CodeInstruction(drainerIsPlayer ? OpCodes.Ldc_I4_1 : OpCodes.Ldc_I4_0),
+                        CodeInstruction.Call(host, nameof(Resistance)) });
+                }
+            }
+            return code;
+        }
+    }
+
     internal static class CirculatoryNoticeText
     {
         internal const string DamageScope = "QudL10n.RightPanelLog.LOC-013176";

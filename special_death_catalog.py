@@ -128,7 +128,7 @@ def add(catalog, merged):
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
-def gas_damage_overlay(merged, stock):
+def damage_message_overlay(merged, stock):
     originals = {node.get("Name"): node for node in ET.parse(stock / "DamageTypes.xml").getroot().findall("damage")}
     inputs = source_index(merged)
     overlay = ET.Element("damageTypes", Lang="zh", Encoding="utf-8")
@@ -147,4 +147,14 @@ def gas_damage_overlay(merged, stock):
         node = ET.SubElement(overlay, "damage", Name=name, Load="Merge")
         for tag in ("message", "messageWithOrigin"):
             ET.SubElement(node, tag).text = template
+    drain = originals["LifeDrain"]
+    if (drain.findtext("message") != "=target.Does:take= =amount= damage."
+            or drain.findtext("messageWithOrigin") != "=target.Does:take= =amount= damage from =origin.the.name's= life drain."
+            or any(drain.find(tag) is not None for tag in ("terseMessage", "terseMessageWithOrigin", "inherits"))):
+        raise ValueError("Unexpected stock life-drain blueprint.")
+    node = ET.SubElement(overlay, "damage", Name="LifeDrain", Load="Merge")
+    for tag, owner in (("message", ""),
+                       ("messageWithOrigin", "=origin.name|reviewZhReference|reviewZhWithoutMark=的")):
+        ET.SubElement(node, tag).text = ("=target.name|reviewZhReference|reviewZhWithoutMark=因" + owner + "生命汲取"
+                                        + "=amount.absOrEmpty|wrap:受到:点伤害|after::没有受到伤害=。" + MARK)
     return ET.tostring(overlay, encoding="utf-8", xml_declaration=True)

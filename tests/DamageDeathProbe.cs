@@ -323,6 +323,36 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
+    private static void VerifyLifeDrainDamage(bool chinese, GameObject player, GameObject creator, Action<bool> reset)
+    {
+        var blueprint = DamageBlueprint.Get("LifeDrain");
+        Check(blueprint.GetType() == typeof(DamageBlueprint) && blueprint.DeathCategory == "Drain"
+            && blueprint.TerseMessage == null && blueprint.TerseMessageWithOrigin == null,
+            "The life drain XML merge changed its category or terse behavior.");
+        player.Flags |= 2;
+        player.IsOrganic = true;
+        creator.Statistics["Hitpoints"] = new Statistic(new StatisticBlueprint { Name = "Hitpoints", Minimum = 0 }) { Owner = creator, _Value = 100, Penalty = 5 };
+        reset(false);
+        var drain = new XRL.World.Effects.LifeDrain { Object = player, Drainer = creator, Damage = "2", Level = 100, Duration = 3 };
+        bool accepted = drain.HandleEvent(EndTurnEvent.Instance);
+        Check(accepted && player.hitpoints == 98 && creator.hitpoints == 97 && drain.Duration == 2,
+            $"The original life drain tick diverged: accepted={accepted}, victim={player.hitpoints}, drainer={creator.hitpoints}, duration={drain.Duration}.");
+        var request = liquidDamageRequest;
+        Check(request.GetParameter<Damage>("Damage").Blueprint == blueprint && request.HasFlag("Indirect")
+            && request.GetGameObjectParameter("Owner") == creator, "The life drain blueprint changed its original damage request.");
+        string main = ColorUtility.StripFormatting(stepOutput.First().Message);
+        Check(main == (chinese ? "你因向导的生命汲取受到2点伤害。" + StatusMark
+            : "You take 2 damage from " + ColorUtility.StripFormatting(creator.poss("life drain")) + "."), "Wrong positive life-drain log: " + main);
+        reset(false);
+        expectStockGasDiagnostic = true;
+        int damage = 0;
+        blueprint.Apply(player, ref damage);
+        string zero = ColorUtility.StripFormatting(stepOutput.Single().Message);
+        Check(player.hitpoints == 100 && damage == 0 && zero == (chinese ? "你因生命汲取没有受到伤害。" + StatusMark : "You take 0 damage."),
+            "Wrong zero or unowned life-drain log: " + zero);
+        Console.WriteLine("Life drain damage: stock tick, owner, healing, zero, and native Chinese-only XML merge passed.");
+    }
+
     private static void VerifyCirculatoryDamage(bool chinese, string stock, GameObject player, GameObject attacker, Action<bool> reset)
     {
         var registry = AccessTools.Field(typeof(LiquidVolume), "_Liquids");
@@ -568,6 +598,10 @@ internal static partial class QuestPreviewProbe
             Start(false);
             Check(legacy.ApplyDamagingGasWithResult(player) && stepOutput.Single().Message.Contains("custom gas fixture", StringComparison.Ordinal)
                 && !stepOutput[0].Message.Contains(StatusMark), "An unknown configured gas was assigned a stock name.");
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.PlayWorldSound)), nameof(SkipConsumedUi));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.ParticleText),
+                new[] { typeof(string), typeof(char), typeof(bool), typeof(float), typeof(float) }), nameof(SkipConsumedUi));
+            VerifyLifeDrainDamage(chinese, player, creator, Start);
         }
         finally
         {

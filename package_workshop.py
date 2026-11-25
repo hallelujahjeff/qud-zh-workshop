@@ -44,7 +44,7 @@ from remaining_notice_catalog import add as remaining_notice_catalog
 from movement_notice_catalog import add_movement_notices
 from enclosure_catalog import add_enclosure
 from damage_death_catalog import add as damage_death_catalog
-from special_death_catalog import DAMAGE_TYPES_XML, add as special_death_catalog, gas_damage_overlay
+from special_death_catalog import DAMAGE_TYPES_XML, add as special_death_catalog, damage_message_overlay
 
 
 ROOT = Path(__file__).resolve().parent
@@ -318,7 +318,7 @@ def main():
         catalog = add_enclosure(catalog, args.merged_resources)
         catalog = add_movement_notices(catalog, args.merged_resources)
         catalog = special_death_catalog(catalog, args.merged_resources)
-        native_payload[DAMAGE_TYPES_XML] = gas_damage_overlay(args.merged_resources, stock_data)
+        native_payload[DAMAGE_TYPES_XML] = damage_message_overlay(args.merged_resources, stock_data)
         catalog = add_reviewed_descriptions(catalog, args.merged_resources)
         catalog, native_payload[SPICE_OUTPUT] = cookbook_catalog(
             catalog, native_payload[SPICE_OUTPUT], args.merged_resources, stock_data)
@@ -357,7 +357,7 @@ def main():
         coverage += "、固定与数值提示、射击中断及命中、地点及日志"
     if native_payload:
         coverage += "、变异说明及选择、角色创建、能力与状态"
-    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.165.0",
+    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.166.0",
                     Title="卡德洞窟简体中文 Harmony 预览",
                     Description=f"2.0.212.32 本地测试。汉化{coverage}，需要启用脚本模组及提供 zh 的语言包。")
     package("QudZhHarmonyPreview", {

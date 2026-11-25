@@ -309,3 +309,12 @@
 0600C62C,XRL.World.Parts.Skill.Tactics_Charge.PerformCharge,0.165.0,Harmony 冲锋提示显示挂钩,实跑七类拒绝、最大距离单复数、取消及标题，核对位置和行动能量
 0600C646,XRL.World.Parts.Skill.Tactics_Juke.HandleEvent(CommandEvent),0.165.0,Harmony 闪避提示显示挂钩,实跑三种受阻，核对颜色、目标顺序和选方向标题
 0600C64A,XRL.World.Parts.Skill.Tactics_Juke.AddSkill,0.165.0,既有能力名称查表,核对原技能命令和显示名的中文绑定
+0600825B,XRL.World.Effects.Adjusted.ctor,0.166.0,既有状态显示查表,双语核对默认状态名
+0600825F,XRL.World.Effects.Adjusted.ctor(Adjusted),0.166.0,既有状态显示查表,双语实跑复制超频和圣触庇护，保留原状态与动画
+06008264,XRL.World.Effects.Adjusted.GetDetails,0.166.0,既有属性调整显示,双语实跑原属性项顺序、负数和布尔启停
+06008266,XRL.World.Effects.Adjusted.ApplySpec,0.166.0,既有状态投影加魔像状态名,实跑超频、圣触庇护、魔像数值及自定义描述回退
+06008A7B,XRL.World.Effects.LifeDrain.Apply,0.166.0,Harmony 粒子和求救挂钩,实跑同伴可见和不可见分支，保留中断原原因和目标
+06008A7F,XRL.World.Effects.LifeDrain.HandleEvent(EndTurnEvent),0.166.0,Harmony 抵抗提示加原生伤害 XML,实跑两种抵抗视角及成功的扣血、治疗和原伤害来源
+06008E24,XRL.World.Effects.Submerged.Apply,0.166.0,既有上浮能力名查表,核对原命令与带语言的现有显示名
+06008E27,XRL.World.Effects.Submerged.HandleEvent(CanChangeMovementModeEvent),0.166.0,Harmony 潜没限制提示,实跑静默拒绝、拒绝提示和允许的游泳涉水类动作
+06008E2C,XRL.World.Effects.Submerged.FireEvent,0.166.0,Harmony 潜没限制提示,双语实跑攻击、射击、体位和四肢限制的显示条件
