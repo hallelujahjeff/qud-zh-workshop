@@ -448,7 +448,7 @@ internal static partial class QuestPreviewProbe
             var shield = Render(Args(player, "try", "to shield slam", ", but your {{G|盾牌}} passes through them",
                 site: "LOC-005477", payload: "your {{G|盾牌}}"));
             if (chinese)
-                Check(shield.Text == "你试图盾击{{r|裂角}}，但你的{{G|盾牌}}直接穿了过去！", "Wrong shield reference: " + shield.Text);
+                Check(shield.Text == "你试图盾击{{r|裂角}}，但你的{{G|盾牌}}直接穿了过去！" + StatusMark, "Wrong shield reference: " + shield.Text);
             var body = new Body { _Body = new BodyPart { Type = "Body", Parts = new List<BodyPart> {
                 new BodyPart { Type = "Head", VariantType = "Head", Name = "head" },
                 new BodyPart { Type = "Head", VariantType = "Cap", Name = "cap" },
@@ -601,7 +601,7 @@ internal static partial class QuestPreviewProbe
                 "LOC-004355" => "{{W|飞镖}}", "LOC-004360" => "{{r|飞镖}}、{{Y|铅弹}}",
                 "LOC-004125" => "{{G|药剂}}", "LOC-004458" => "{{C|双头}}",
                 "LOC-004477" => "甩了句糟糕的一语双关", "LOC-004916" => "{{W|敲头}}",
-                "LOC-005313" => "{{G|旅人}}", "LOC-005974" => "你",
+                "LOC-005313" => "{{G|旅人}}的", "LOC-005974" => "你",
                 "LOC-002012" or "LOC-002017" or "LOC-002022" or "LOC-002027" or "LOC-002052" or "LOC-002057" => "流血",
                 "LOC-002094" => "钳制", "LOC-002100" => "{{Y|黏胶}}", "LOC-002380" => "擒住",
                 "LOC-002993" or "LOC-006148" => "{{B|水}}", "LOC-005418" => "{{r|裂角}}、{{Y|玻璃}}",

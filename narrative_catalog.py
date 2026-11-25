@@ -98,7 +98,7 @@ def generate(release, audit, catalog, native_review=None):
         if not value or CLEAN.search(value):
             raise ValueError(f"Missing reviewed narrative resource: {loc}{suffix}")
         display = normalize(value, actor_only, dual)
-        revised = (loc in {"LOC-000814", "LOC-003310", "LOC-003317", "LOC-003322", "LOC-004926", "LOC-005320", "LOC-005594"}
+        revised = (loc in {"LOC-000814", "LOC-003310", "LOC-003317", "LOC-003322", "LOC-004926", "LOC-005313", "LOC-005320", "LOC-005477", "LOC-005594"}
                    or suffix == ":custom" and loc in {"LOC-005862", "LOC-005867"}
                    or suffix == ":extra" and loc in {"LOC-004560", "LOC-004568", "LOC-004576", "LOC-004584"})
         ET.SubElement(overlay, "string", Context=SCOPE, ID=f"{SCOPE}:{loc}{suffix}",
@@ -188,7 +188,8 @@ def generate(release, audit, catalog, native_review=None):
                 raw(context, source, "" if source == "Statement" else ":" + source)
         elif loc == "LOC-005313":
             context, source = keys[0]
-            add(loc, "", texts[context, source].replace("=target=", "=actor="), True)
+            text = texts[context, source].replace("=target=", "=actor=").replace("=source=的", "=source=")
+            add(loc, "", text, True)
         elif loc in {"LOC-005361", "LOC-005365"}:
             native_actor("LOC-005361", "=actorName==areVerb= destroyed!")
         elif loc in {"LOC-005862", "LOC-005867"}:

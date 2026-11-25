@@ -15,6 +15,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World;
     using XRL.World.Effects;
     using XRL.World.Parts;
+    using XRL.World.Parts.Skill;
     using XRL.World.Text;
     using XRL.World.Text.Attributes;
 
@@ -30,6 +31,106 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         internal static string Reference(string text)
             => NativeParameterReplacers.StripRoundMarks(NarrativeDisplayPatch.OwnedReference(text));
+    }
+
+    [HarmonyPatch]
+    internal static class MeleeAbilityNoticePatch
+    {
+        private const string Scope = "QudL10n.RightPanelLog.MeleeAbility";
+        private const int ShieldSlam = 0x0600C5A0;
+        private const int ShieldTarget = 0x0600C5A1;
+        private const int CudgelSlam = 0x0600C3F2;
+        private static readonly (int Method, int Offset, int Arity, string Anchor, string Key)[] Sites = {
+            (ShieldSlam, 0x01AC, 0, "*resisted*", "Resisted"),
+            (ShieldSlam, 0x0206, 2, " your shield slam.", "ResistTarget"),
+            (ShieldSlam, 0x023E, 3, "You resist ", "ResistPlayer"),
+            (ShieldTarget, 0x0017, 0, "You must have a shield equipped to perform a shield slam.", "NeedsShield"),
+            (ShieldTarget, 0x003A, 0, "Shield Slam", "ShieldTitle"),
+            (ShieldTarget, 0x00FD, -1, " to shield slam ", "ShieldReach"),
+            (ShieldTarget, 0x010E, 0, "There's nothing there you can shield slam.", "NoShieldTarget"),
+            (ShieldTarget, 0x013D, 3, "You cannot shield slam ", "ShieldSelf"),
+            (CudgelSlam, 0x005C, 0, "Slam what?", "SlamTitle"),
+            (CudgelSlam, 0x0147, 3, "You cannot slam ", "CannotSlam"),
+            (CudgelSlam, 0x01D5, -1, " to slam ", "SlamReach"),
+            (CudgelSlam, 0x01E8, 0, "There's nothing there to slam.", "NoSlamTarget"),
+            (CudgelSlam, 0x0234, 0, "You have no weapon!", "NoWeapon"),
+            (CudgelSlam, 0x038B, 3, "Are you sure you want to slam ", "SlamSelf"),
+            (CudgelSlam, 0x0452, 3, "You aren't strong enough to slam through ", "NotStrongEnough"),
+            (CudgelSlam, 0x05EA, 2, " open.", "DoorOpen"),
+            (CudgelSlam, 0x0637, 3, "You aren't strong enough to slam through ", "NotStrongEnough"),
+        };
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(Shield_Slam), nameof(Shield_Slam.Slam));
+            yield return AccessTools.DeclaredMethod(typeof(Shield_Slam), nameof(Shield_Slam.PerformShieldSlam));
+            yield return AccessTools.DeclaredMethod(typeof(Cudgel_Slam), nameof(Cudgel_Slam.Cast));
+        }
+
+        private static string Render(string original, string key, string name = "")
+            => QuestText.IsChinese && name != null && Strings.TryGetString(Scope, key, out string frame) && !string.IsNullOrEmpty(frame)
+                ? frame.StartReplace().SetArgument("target", CombatNoticeText.Reference(name), Silent: true).ToString() : original;
+
+        private static string Literal(string original, string key) => Render(original, key);
+
+        private static string Pair(string subject, string suffix, string key)
+        {
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(subject))
+                return string.Concat(subject, suffix);
+            int last = subject.LastIndexOf(' ');
+            string name = last > 0 && subject[(last + 1)..] is "is" or "are" or "resist" or "resists" ? subject[..last] : null;
+            return Render(string.Concat(subject, suffix), key, name);
+        }
+
+        private static string Triple(string prefix, string name, string suffix, string key)
+        {
+            const string slam = " shield slam";
+            string original = string.Concat(prefix, name, suffix);
+            if (QuestText.IsChinese && key == "ResistPlayer")
+            {
+                if (name == null || !name.EndsWith(slam, StringComparison.Ordinal))
+                    return original;
+                name = name[..^slam.Length];
+            }
+            return Render(original, key, name);
+        }
+
+        private static string Several(string[] parts, string key) => Render(string.Concat(parts), key, parts[1]);
+
+        [HarmonyPriority(Priority.First)]
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            int[] offsets = FixedNoticePatch.StockOffsets(code);
+            var edits = new List<(int Index, int Arity, string Key)>();
+            foreach (var site in Sites.Where(site => site.Method == original.MetadataToken))
+            {
+                int index = Array.IndexOf(offsets, site.Offset);
+                if (index < 0)
+                    return code;
+                var concat = site.Arity == 0 ? null : AccessTools.Method(typeof(string), nameof(string.Concat), site.Arity < 0
+                    ? new[] { typeof(string[]) } : Enumerable.Repeat(typeof(string), site.Arity).ToArray());
+                if (site.Arity == 0 ? !code[index].LoadsConstant(site.Anchor)
+                    : !code[index].Calls(concat) || !code.Take(index).Any(op => op.LoadsConstant(site.Anchor)))
+                    return code;
+                int insertion = site.Arity == 0 ? index + 1 : index;
+                if (!PlaceNameGenerationPatch.Unlabelled(code[insertion]))
+                    return code;
+                edits.Add((insertion, site.Arity, site.Key));
+            }
+
+            foreach (var edit in edits.OrderByDescending(row => row.Index))
+            {
+                string adapter = edit.Arity switch { -1 => nameof(Several), 0 => nameof(Literal), 2 => nameof(Pair), _ => nameof(Triple) };
+                var method = AccessTools.Method(typeof(MeleeAbilityNoticePatch), adapter);
+                if (edit.Arity == 0)
+                    code.Insert(edit.Index, new CodeInstruction(OpCodes.Call, method));
+                else
+                    code[edit.Index].operand = method;
+                code.Insert(edit.Index, new CodeInstruction(OpCodes.Ldstr, edit.Key));
+            }
+            return code;
+        }
     }
 
     [HarmonyPatch(typeof(GameObject), nameof(GameObject.PerformThrow))]

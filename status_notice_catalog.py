@@ -31,6 +31,7 @@ MELEE_HIT = "QudL10n.RightPanelLog.MeleeHit"
 MELEE_INTERRUPT = "QudL10n.RightPanelLog.MeleeInterrupt"
 MELEE_OUTCOME = "QudL10n.RightPanelLog.MeleeOutcome"
 MELEE_GUARD = "QudL10n.RightPanelLog.MeleeGuard"
+MELEE_ABILITY = "QudL10n.RightPanelLog.MeleeAbility"
 STATUS_FEEDBACK = "QudL10n.Character.StatusFeedback"
 CRIPPLE_NOTICE = "QudL10n.RightPanelLog.LOC-001883"
 CRACKED_NOTICE = "QudL10n.RightPanelLog.LOC-002337"
@@ -379,6 +380,25 @@ def add(catalog, merged, release, audit):
         write(MELEE_GUARD, key, text + MARK)
     shield = inputs["QudL10n.CombatDamage.Feedback", "ShieldBlock"]
     write(MELEE_GUARD, "LOC-002853", CLEAN.sub("", value(shield)).replace(" =armor=", "=armor=") + MARK)
+    for key, text in {
+        "Resisted": "*抵住了*",
+        "ResistTarget": "=target=抵住了你的盾击。",
+        "ResistPlayer": "你抵住了=target=盾击。",
+        "NeedsShield": "必须装备盾牌才能使用盾击。",
+        "ShieldTitle": "盾击",
+        "ShieldReach": "你够不到=target=，无法发动盾击。",
+        "NoShieldTarget": "那个方向没有可以盾击的目标。",
+        "ShieldSelf": "不能盾击自己。",
+        "SlamTitle": "要猛击哪里？",
+        "SlamSelf": "确定要猛击自己吗？",
+    }.items():
+        write(MELEE_ABILITY, key, text + MARK)
+    for key, source in {
+        "CannotSlam": "NoTarget", "SlamReach": "OutOfReach", "NoSlamTarget": "There's nothing there to slam.",
+        "NoWeapon": "You have no weapon!", "NotStrongEnough": "NotStrongEnough", "DoorOpen": "DoorOpen",
+    }.items():
+        text = CLEAN.sub("", value(inputs["QudL10n.RightPanelLog.CudgelSlam", source]))
+        write(MELEE_ABILITY, key, text + MARK)
     for key in sorted(STATUS_PARTICLES | {PARALYZED_POPUP}):
         text = CLEAN.sub("", value(inputs[STATUS_FEEDBACK, key]))
         if key == "*paralyzed*" or key == PARALYZED_POPUP:

@@ -384,7 +384,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 subject = NativeParameterReplacers.StripRoundMarks(subject);
                 name = NativeParameterReplacers.StripRoundMarks(name);
             }
-            if (power || site is "LOC-004926" or "LOC-005594")
+            if (power || site is "LOC-004926" or "LOC-005477" or "LOC-005594")
             {
                 if (actorEnd >= 0)
                     subject = CombatNoticeText.Reference(message.ToString(0, actorEnd));
@@ -397,7 +397,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string localized = template.StartReplace().SetArgument("actor", subject, Silent: true)
                 .SetArgument("target", name, Silent: true).SetArgument("direction", direction ?? "", Silent: true)
                 .SetArgument("recipe", extra ?? "", Silent: true).SetArgument("amount", amount, Silent: true)
-                .SetArgument("count", payload, Silent: true).SetArgument("shieldName", Reference(payload), Silent: true)
+                .SetArgument("count", payload, Silent: true).SetArgument("shieldName", CombatNoticeText.Reference(Reference(payload)), Silent: true)
                 .SetArgument("products", payload, Silent: true).SetArgument("head", head, Silent: true)
                 .SetArgument("detail", detail ?? "", Silent: true).SetArgument("action", action, Silent: true)
                 .SetArgument("control", control ?? "", Silent: true).SetArgument("tool", toolPrefix, Silent: true).ToString();
@@ -787,9 +787,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     detail2 = Text(site + ":Topic." + topic) ?? NarrativeDisplayPatch.Reference(topic);
                     break;
                 case "LOC-005313":
+                    const string bludgeoning = " bludgeoning";
+                    string owner = NarrativeDisplayPatch.Tail(extra, "from the force of ");
+                    if (owner == null || !owner.EndsWith(bludgeoning, StringComparison.Ordinal))
+                        return;
+                    detail = CombatNoticeText.Reference(owner[..^bludgeoning.Length]);
+                    break;
                 case "LOC-005974":
-                    string effect = site == "LOC-005313" ? " bludgeoning" : " charge!";
-                    string possessive = NarrativeDisplayPatch.Tail(extra, site == "LOC-005313" ? "from the force of " : "shoved by ");
+                    const string effect = " charge!";
+                    string possessive = NarrativeDisplayPatch.Tail(extra, "shoved by ");
                     if (possessive == null || !possessive.EndsWith(effect, StringComparison.Ordinal))
                         return;
                     string name = possessive.Substring(0, possessive.Length - effect.Length);

@@ -78,3 +78,9 @@
 06009FEC,XRL.World.Parts.CyberneticsStasisEntangler.ActivateStasisEntangler,0.93.0,Harmony 直接挂钩,实跑原版选目标标题、无可选目标的拒绝及能量保持
 06009FED,XRL.World.Parts.CyberneticsStasisEntangler.DeployToCells,0.93.0,Harmony 直接挂钩,实跑原版单个、附近、四周分支和可见数量边界，核对创建数量、施放者及持续时间组件
 0600A003,XRL.World.Parts.CyberneticsStasisProjector.HandleEvent(CommandEvent),0.93.0,共用显示出口,实跑选格取消、可见和不可见旁观者及原版能量和部署先于日志
+0600BCC1,XRL.World.Parts.LongBladesCore.ChangeStance,0.94.0,证实现有挂钩,实跑进攻、防御和决斗架势，核对原防御加值、可见性和重复选择
+0600C328,XRL.World.Parts.Skill.Axe_Berserk.FireEvent,0.94.0,证实现有挂钩,实跑主手要求与狂暴激活，核对状态、冷却和先日志后浮字
+0600C3C2,XRL.World.Parts.Skill.Cudgel_Bludgeon.FireEvent,0.94.0,共用显示出口,实跑双方视角的钝击日志、原恍惚状态和属性变化
+0600C3F2,XRL.World.Parts.Skill.Cudgel_Slam.Cast,0.94.0,Harmony 直接挂钩,实跑标题、自我确认、无武器与相位不匹配。其余选目标提示通过挂钩定位与模板验证
+0600C5A0,XRL.World.Parts.Skill.Shield_Slam.Slam,0.94.0,Harmony 直接挂钩,实跑两方视角的盾牌归属与抵抗浮字。核对原豁免、耗能、倒地条件、颜色与顺序
+0600C5A1,XRL.World.Parts.Skill.Shield_Slam.PerformShieldSlam,0.94.0,Harmony 直接挂钩,实跑无盾牌、标题和取消。其余目标提示通过挂钩定位与模板验证

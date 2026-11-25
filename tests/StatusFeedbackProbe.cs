@@ -40,6 +40,260 @@ internal static partial class QuestPreviewProbe
     }
 
     private static StatusFeedbackFixture feedback;
+    private sealed class MeleeAbilityFixture
+    {
+        internal bool Axe;
+        internal bool Mismatched;
+        internal string Direction;
+        internal string Title;
+        internal string Confirmation;
+        internal GameObject Shield;
+        internal int Radials;
+    }
+
+    private static MeleeAbilityFixture meleeAbility;
+
+    private static bool MeleePrimary(string Type, ref bool __result)
+    {
+        __result = Type == "LongBlades" || Type == "Axe" && meleeAbility.Axe;
+        return false;
+    }
+
+    private static bool MeleePhase(ref bool __result)
+    {
+        __result = !meleeAbility.Mismatched;
+        return false;
+    }
+
+    private static bool MeleeShield(ref GameObject __result)
+    {
+        __result = meleeAbility.Shield;
+        return false;
+    }
+
+    private static bool MeleeNoPrimaryWeapon(ref GameObject __result)
+    {
+        __result = null;
+        return false;
+    }
+
+    private static bool MeleePicker(string Label, ref string __result)
+    {
+        meleeAbility.Title = Label;
+        __result = meleeAbility.Direction;
+        return false;
+    }
+
+    private static bool MeleeDeclineSelf(string Message, ref DialogResult __result)
+    {
+        meleeAbility.Confirmation = Message;
+        __result = DialogResult.No;
+        return false;
+    }
+
+    private static bool MeleeStockDazeDiagnostic(string Message)
+        => !Message.StartsWith("Message Expect Dazed Effect Apply expected(", StringComparison.Ordinal);
+
+    private static bool MeleeRadials()
+    {
+        meleeAbility.Radials++;
+        return false;
+    }
+
+    private static bool BerserkNoticeParticle(string Text)
+    {
+        feedback.Particles.Add((Text, default));
+        feedback.LogsAtParticle = stepOutput.Count;
+        return false;
+    }
+
+    private static void VerifyMeleeAbilityNotices(bool chinese, GameObject player, GameObject witness)
+    {
+        var harmony = new Harmony("hallelujahjeff.qud.zh.melee.notice.fixture");
+        var particles = XRLCore.ParticleManager;
+        var patch = typeof(HallelujahJeff.QudZhWorkshopProbe.MeleeAbilityNoticePatch);
+        foreach (var (type, method, expected) in new[] {
+            (typeof(Shield_Slam), nameof(Shield_Slam.Slam), 3),
+            (typeof(Shield_Slam), nameof(Shield_Slam.PerformShieldSlam), 5),
+            (typeof(Cudgel_Slam), nameof(Cudgel_Slam.Cast), 9),
+        })
+        {
+            var route = AccessTools.DeclaredMethod(type, method);
+            int attached = PatchProcessor.GetCurrentInstructions(route).Count(op => op.operand is MethodInfo target && target.DeclaringType == patch);
+            Check(attached == expected, $"The stock melee notice map did not attach to {type.Name}.{method}: {attached} of {expected}.");
+        }
+
+        void Prefix(Type type, string method, string hook, params Type[] args)
+        {
+            var target = AccessTools.Method(type, method, args.Length == 0 ? null : args);
+            Check(target != null, "Missing melee fixture boundary for " + hook);
+            harmony.Patch(target, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), hook)) { priority = Priority.First });
+        }
+
+        void Reset(GameObject target, GameObject other = null, bool visible = true)
+        {
+            meleeAbility = new MeleeAbilityFixture();
+            feedback = new StatusFeedbackFixture { Actor = target, OtherVisible = other, Visible = visible };
+            stepOutput.Clear();
+            target.Energy.BaseValue = 1000;
+            if (other != null)
+                other.Energy.BaseValue = 1000;
+        }
+        string Text(string zh, string en, bool tagged = true) => chinese ? zh + (tagged ? StatusMark : "") : en;
+        string LastLog() => stepOutput.Count == 0 ? "" : ColorUtility.StripFormatting(stepOutput[^1].Message);
+        void CheckLog(string expected)
+            => Check(stepOutput.Count > 0 && stepOutput[^1].Channel == "log" && LastLog().Equals(expected, StringComparison.OrdinalIgnoreCase),
+                "Wrong stock melee notice: " + expected + " / " + string.Join(", ", stepOutput));
+        void Abilities(GameObject actor)
+        {
+            actor.Abilities = new ActivatedAbilities { ParentObject = actor };
+            actor.AddPart(actor.Abilities, DoRegistration: false);
+        }
+        GameObject Weapon(string name, string kind)
+        {
+            var item = new GameObject { Render = new Render { DisplayName = "{{G|" + name + "}}", Visible = true }, GenderName = "neuter" };
+            GC.SuppressFinalize(item);
+            item.SetBlueprint(new GameObjectBlueprint { Name = name, Tags = new Dictionary<string, string>() });
+            item.Physics = new Physics { ParentObject = item };
+            if (kind == "shield")
+                item.AddPart(new XRL.World.Parts.Shield { ParentObject = item, AV = 3 }, DoRegistration: false);
+            else
+                item.AddPart(new MeleeWeapon { ParentObject = item, Skill = "Cudgel" }, DoRegistration: false);
+            return item;
+        }
+
+        try
+        {
+            Prefix(typeof(GameObject), nameof(GameObject.HasPrimaryWeaponOfType), nameof(MeleePrimary));
+            Prefix(typeof(GameObject), nameof(GameObject.PhaseMatches), nameof(MeleePhase), typeof(GameObject));
+            Prefix(typeof(GameObject), nameof(GameObject.GetShieldWithHighestAV), nameof(MeleeShield));
+            Prefix(typeof(GameObject), nameof(GameObject.GetPrimaryWeapon), nameof(MeleeNoPrimaryWeapon));
+            Prefix(typeof(Brain), nameof(Brain.Attacked), nameof(SkipConsumedUi));
+            Prefix(typeof(GameObject), nameof(GameObject.Fail), nameof(ContainmentFail), typeof(string));
+            Prefix(AccessTools.TypeByName("Extensions"), "ShowFailure", nameof(ContainmentShowFailure), typeof(GameObject), typeof(string));
+            Prefix(typeof(Popup), nameof(Popup.ShowFail), nameof(ContainmentPopupFail));
+            Prefix(typeof(Popup), nameof(Popup.ShowYesNo), nameof(MeleeDeclineSelf));
+            if (!chinese)
+                Prefix(typeof(MetricsManager), nameof(MetricsManager.LogError), nameof(MeleeStockDazeDiagnostic), typeof(string));
+            Prefix(typeof(GameObject), nameof(GameObject.ParticleText), nameof(BerserkNoticeParticle), typeof(string), typeof(bool));
+            Prefix(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.PickDirectionS), nameof(MeleePicker), typeof(string), typeof(GameObject));
+            Prefix(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.PickDirectionS), nameof(MeleePicker), typeof(bool), typeof(GameObject), typeof(string));
+            Prefix(typeof(ParticleManager), nameof(ParticleManager.AddRadial), nameof(MeleeRadials),
+                typeof(string), typeof(float), typeof(float), typeof(float), typeof(float), typeof(float), typeof(float), typeof(int), typeof(long));
+            XRLCore.ParticleManager = new ParticleManager();
+            Abilities(player);
+            Abilities(witness);
+
+            foreach (var (actor, visible) in new[] { (player, true), (witness, true), (witness, false) })
+            {
+                var stance = new LongBladesCore { ParentObject = actor };
+                foreach (var (mode, label, type) in new[] { ("aggressive", "进攻", typeof(LongbladeStance_Aggressive)),
+                    ("defensive", "防御", typeof(LongbladeStance_Defensive)), ("dueling", "决斗", typeof(LongbladeStance_Dueling)) })
+                {
+                    Reset(actor, visible: visible);
+                    stance.ChangeStance(mode);
+                    Check(stance.currentStance == mode && actor.HasEffect(type) && actor.Stat("DV") == (mode == "defensive" ? 8 : 6),
+                        "Stance changed its original state or defensive bonus.");
+                    if (visible)
+                        CheckLog(Text((actor == player ? "你" : "旅伴") + "切换到" + label + "架势。",
+                            (actor == player ? "You switch" : "Companion switches") + " to " + mode + " stance.", tagged: false));
+                    else
+                        Check(stepOutput.Count == 0 && meleeAbility.Radials == 0, "An unseen stance change emitted a notice.");
+                    stepOutput.Clear();
+                    stance.ChangeStance(mode);
+                    Check(stepOutput.Count == 0 && meleeAbility.Radials == (visible ? 8 : 0), "Re-selecting the same stance emitted another notice.");
+                }
+            }
+
+            var berserk = new Axe_Berserk { ParentObject = player,
+                ActivatedAbilityID = player.AddActivatedAbility("Berserk!", "CommandAxeBerserk", "Stances", Silent: true) };
+            Reset(player);
+            Check(!berserk.FireEvent(Event.New("CommandAxeBerserk")) && feedback.Popups.SequenceEqual(new[] {
+                Text("主手必须装备斧头才能发动狂暴。", "You must have an axe equipped in your primary hand to go berserk.", tagged: false) }),
+                "Berserk no longer uses the existing weapon requirement.");
+            Reset(player);
+            meleeAbility.Axe = true;
+            Check(berserk.FireEvent(Event.New("CommandAxeBerserk")) && player.GetEffect<Berserk>()?.Duration == berserk.GetDuration()
+                && player.IsActivatedAbilityCoolingDown(berserk.ActivatedAbilityID), "Berserk changed the original effect or cooldown.");
+            CheckLog(Text("你陷入了嗜血的狂怒！", "You work yourself into a blood frenzy!", tagged: false));
+            Check(feedback.Particles.Count == 1 && feedback.Particles[0].Text == "&R!!!" && feedback.LogsAtParticle == 1,
+                "Berserk changed the order of its original log and particles.");
+
+            var cudgel = Weapon(chinese ? "棍棒" : "club", "cudgel");
+            foreach (var (attacker, target) in new[] { (player, witness), (witness, player) })
+            {
+                Reset(target, attacker);
+                attacker.SetIntProperty("ImprovedBludgeon", 1);
+                target.Flags |= 2;
+                var skill = new Cudgel_Bludgeon { ParentObject = attacker };
+                Check(skill.FireEvent(Event.New("AttackerAfterAttack").SetParameter("Attacker", attacker)
+                        .SetParameter("Defender", target).SetParameter("Weapon", cudgel))
+                    && target.GetEffect<Dazed>()?.Duration is 3 or 4 && target.Stat("Agility") == 14,
+                    "The original bludgeon daze or stat shift changed.");
+                CheckLog(Text(attacker == player ? "旅伴被你的钝击震得踉跄。" : "你被旅伴的钝击震得踉跄。",
+                    attacker == player ? "Companion reels from the force of your bludgeoning." : "You reel from the force of Companion's bludgeoning."));
+                target.RemoveEffect(target.GetEffect<Dazed>());
+            }
+
+            var shieldSkill = new Shield_Slam { ParentObject = player };
+            Reset(player);
+            Check(!shieldSkill.PerformShieldSlam() && feedback.Failures.SequenceEqual(new[] {
+                Text("必须装备盾牌才能使用盾击。", "You must have a shield equipped to perform a shield slam.") }),
+                "The original no-shield gate or popup changed.");
+            var shield = Weapon(chinese ? "试验盾牌" : "test shield", "shield");
+            Reset(player);
+            meleeAbility.Shield = shield;
+            Check(!shieldSkill.PerformShieldSlam() && meleeAbility.Title == Text("盾击", "Shield Slam") && stepOutput.Count == 0,
+                "The shield picker changed its title or cancellation.");
+            Reset(player);
+            Check(!Cudgel_Slam.Cast(player, requireWeapon: false) && meleeAbility.Title == Text("要猛击哪里？", "Slam what?")
+                && meleeAbility.Confirmation == Text("确定要猛击自己吗？", "Are you sure you want to slam yourself?")
+                && player.Energy.BaseValue == 1000, "The cudgel picker lost its title, self-target prompt or cancellation.");
+            Check(!Cudgel_Slam.Cast(player, target: witness) && feedback.Failures.SequenceEqual(new[] {
+                Text("你没有武器！", "You have no weapon!") }) && player.Energy.BaseValue == 1000,
+                "The cudgel attack bypassed its original weapon requirement.");
+
+            foreach (var (attacker, target) in new[] { (player, witness), (witness, player) })
+            {
+                Reset(target, attacker);
+                shieldSkill.ParentObject = attacker;
+                shield.Physics.Equipped = attacker;
+                meleeAbility.Mismatched = true;
+                Check(shieldSkill.Slam(target, shield, Free: true) && attacker.Energy.BaseValue == 1000
+                    && feedback.Saves == 0 && feedback.Particles.Count == 0,
+                    "The mismatched free shield slam spent energy or attempted a save.");
+                string shieldLine = LastLog();
+                Check(chinese ? shieldLine.Contains(attacker == player ? "你的试验盾牌" : "其试验盾牌")
+                        && shieldLine.EndsWith("直接穿了过去！" + StatusMark, StringComparison.Ordinal)
+                    : shieldLine.Contains("passes through"), "Wrong shield owner or phase failure text: " + shieldLine);
+                Reset(target, attacker);
+                meleeAbility.Mismatched = true;
+                Check(!Cudgel_Slam.Cast(attacker, target: target, requireWeapon: false) && attacker.Energy.BaseValue < 1000
+                    && feedback.Saves == 0, "Phase-mismatched cudgel attack changed its return or energy cost.");
+                Check(chinese ? LastLog().Contains("这一击直接穿了过去，没造成伤害。")
+                        && LastLog().Contains(attacker == player ? "旅伴" : "你") : LastLog().Contains("harmlessly"),
+                    "Cudgel phase miss lost its target or no-damage wording: " + LastLog());
+
+                Reset(target, attacker);
+                feedback.Save = true;
+                feedback.SaveInputs = ("Strength", Shield_Slam.SlamSave, "ShieldSlam Slam");
+                Check(shieldSkill.Slam(target, shield) && feedback.Saves == 1 && attacker.Energy.BaseValue < 1000
+                    && feedback.Particles.Count == 1 && feedback.Particles[0].Text == Text("*抵住了*", "*resisted*")
+                    && feedback.LogsAtParticle == 1 && stepOutput.Count == 2 && !target.HasEffect<Prone>(),
+                    "Shield resistance changed the original save, particle, log order or prone state.");
+                CheckLog(attacker == player ? Text("旅伴抵住了你的盾击。", "Companion resists your shield slam.")
+                    : Text("你抵住了旅伴的盾击。", "You resist Companion's shield slam."));
+                Check(lastStepLogColor == (attacker == player ? "r" : "g"), "Shield resistance changed its original log color.");
+            }
+        }
+        finally
+        {
+            harmony.UnpatchAll(harmony.Id);
+            XRLCore.ParticleManager = particles;
+            meleeAbility = null;
+        }
+        System.Console.WriteLine("Melee abilities: original stance, berserk, bludgeon, shield resistance and phase-miss routes verified.");
+    }
     private static readonly List<(GameObject Actor, int Adjustment, int Performance)> contestAttempts = new();
     private static string contestPrompt;
     private static DialogResult contestAnswer;
@@ -2002,6 +2256,7 @@ internal static partial class QuestPreviewProbe
             VerifyLatchActions(chinese, Start(), Person(false, mobile: true, feet: true));
             VerifyDeploymentNotices(chinese, Start(), Person(false, mobile: true, feet: true));
             VerifyStasisNotices(chinese, Start(), Person(false, mobile: true, feet: true), Person(false, mobile: false, feet: false));
+            VerifyMeleeAbilityNotices(chinese, Start(), Person(false, mobile: true, feet: true));
 
             var subject = Start();
             var support = Person(false, mobile: false, feet: false);
