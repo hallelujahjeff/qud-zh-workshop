@@ -328,6 +328,8 @@ internal static partial class QuestPreviewProbe
                 Fixture(chinese ? "{{R|燃烧匕首}}〔本轮〕" : "{{R|flaming dagger}}", 5));
             VerifyTemperatureReached(chinese, core, actor,
                 Fixture(chinese ? "{{transkinetic|转能}}腕箍〔本轮〕" : "{{transkinetic|transkinetic}} cuffs", 4));
+            VerifyRealityDamageNotices(chinese, actor, Fixture(chinese ? "{{Y|相位仪}}〔本轮〕" : "{{Y|phase device}}", 5),
+                Fixture(chinese ? "{{W|守卫}}〔本轮〕" : "{{W|guard}}", 5));
             VerifyThrowNotices(chinese, actor, hazard, Fixture(chinese ? "{{W|飞刀}}〔本轮〕" : "{{W|knife}}", 4));
             VerifyTrapBranches(chinese, core, actor, hazard, trapPatch);
             VerifyIllnessAndRestraint(chinese, actor, hazard, latchPatch);
@@ -1061,6 +1063,7 @@ internal static partial class QuestPreviewProbe
             {
                 player.RemovePart(physics);
                 player.Physics = physics;
+                physics.ParentObject = player;
                 item.Physics._CurrentCell = itemCell;
             }
         }
@@ -1256,6 +1259,234 @@ internal static partial class QuestPreviewProbe
             stepOutput.Clear();
         }
         Console.WriteLine("Stock wrist temperature controller: Chinese and English default template, equipment, cooldown and duplicate guard.");
+    }
+
+    private static List<string> realityPopups;
+    private static SensePsychicEffect realityWitness;
+    private static bool expectStockRealityDiagnostic;
+
+    private static bool CaptureRealityPopup(string Message)
+    {
+        realityPopups.Add(Message);
+        coldDamageCalls.Add("popup");
+        return false;
+    }
+
+    private static bool CaptureRealityEnergy(int Amount, string Type, ref bool __result)
+    {
+        Check(Amount == 1000 && (Type == "Effect" || Type == "Item Use Failure"), "The failed operation changed its energy request.");
+        coldDamageCalls.Add("energy");
+        __result = true;
+        return false;
+    }
+
+    private static bool CaptureRealityCharge(int Charge, bool LiveOnly, ref bool __result)
+    {
+        Check(Charge >= 10 && Charge <= 1000 && !LiveOnly, "The original short circuit changed how it spends charge.");
+        coldDamageCalls.Add("charge");
+        __result = true;
+        return false;
+    }
+
+    private static bool CaptureRealitySave(string Stat, int Difficulty, string Vs, ref bool __result)
+    {
+        Check(Stat == "Willpower" && Difficulty == 20 && Vs == "RealityStabilization Daze", "The stock failure's daze save changed.");
+        coldDamageCalls.Add("save");
+        __result = true;
+        return false;
+    }
+
+    private static bool FixtureRealityWitness(ref SensePsychicEffect __result)
+    {
+        __result = realityWitness;
+        return false;
+    }
+
+    private static void VerifyRealityDamageNotices(bool chinese, GameObject player, GameObject device, GameObject witness)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.reality.damage.fixture");
+        MethodInfo Method(Type type, string name, params Type[] parameters)
+            => AccessTools.Method(type, name, parameters.Length == 0 ? null : parameters);
+        void Prefix(MethodBase target, string method)
+            => fixture.Patch(target, prefix: new HarmonyMethod(Method(typeof(QuestPreviewProbe), method)) { priority = Priority.First });
+        var failed = Method(typeof(RealityStabilized), "FailedToContest");
+        var circuit = Method(typeof(RealityStabilized), "ShortCircuitDevice", typeof(GameObject), typeof(GameObject), typeof(Event));
+        var state = new RealityStabilized();
+        var energy = Method(typeof(GameObject), nameof(GameObject.UseEnergy), typeof(int), typeof(string), typeof(string), typeof(int?), typeof(bool));
+        var health = player.GetStat("Hitpoints");
+        int priorHP = health._Value, priorPenalty = health.Penalty;
+        bool drawArcs = Options.DrawArcs;
+        var face = new BodyPart { Type = "Face", VariantType = "Face" };
+        var body = player.AddPart(new Body { ParentObject = player, _Body = new BodyPart {
+            Type = "Body", Parts = new List<BodyPart> { face },
+        } }, DoRegistration: false);
+        void Start(GameObject target)
+        {
+            liquidDamageTarget = target;
+            liquidDamageRequest = null;
+            health._Value = 100;
+            health.Penalty = 0;
+            witness.GetStat("Hitpoints").Penalty = 0;
+            realityPopups.Clear();
+            stepOutput.Clear();
+            coldDamageCalls.Clear();
+        }
+        string Plain(string text) => ColorUtility.StripFormatting(text);
+        try
+        {
+            damageUsesNativeEmit = true;
+            realityPopups = new List<string>();
+            coldDamageCalls = new List<string>();
+            Prefix(Method(typeof(Popup), nameof(Popup.Show)), nameof(CaptureRealityPopup));
+            Prefix(Method(typeof(Popup), nameof(Popup.ShowBlock)), nameof(CaptureRealityPopup));
+            Prefix(Method(typeof(GameObject), nameof(GameObject.FireEvent), typeof(Event)), nameof(RouteLiquidDamage));
+            Prefix(Method(typeof(Damage), nameof(Damage.PlaySound)), nameof(SkipConsumedUi));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.IsVisible), Type.EmptyTypes), nameof(FixtureArcVisibility));
+            Prefix(AccessTools.Method(typeof(Cell), nameof(Cell.IsVisible), Type.EmptyTypes), nameof(FixtureNoCellVisibility));
+            Prefix(Method(typeof(GameObject), nameof(GameObject.ParticleText), typeof(string), typeof(bool)), nameof(SkipConsumedUi));
+            Prefix(Method(typeof(GameObject), nameof(GameObject.PlayWorldSound)), nameof(SkipConsumedUi));
+            Prefix(Method(typeof(GameObject), nameof(GameObject.UseCharge)), nameof(CaptureRealityCharge));
+            Prefix(energy, nameof(CaptureRealityEnergy));
+            Prefix(Method(typeof(GameObject), nameof(GameObject.MakeSave), typeof(string), typeof(int), typeof(GameObject), typeof(string),
+                typeof(string), typeof(bool), typeof(bool), typeof(bool), typeof(bool), typeof(GameObject)), nameof(CaptureRealitySave));
+            Prefix(Method(typeof(SensePsychic), nameof(SensePsychic.SensePsychicFromPlayer)), nameof(FixtureRealityWitness));
+
+            const string attempt = "from %t failed assault on the structure of spacetime.";
+            foreach (bool pain in new[] { false, true })
+            {
+                if (!pain)
+                    player.SetIntProperty("Analgesia", 1);
+                else
+                    player.RemoveIntProperty("Analgesia");
+                Start(player);
+                failed.Invoke(state, new object[] { player });
+                string popup = chinese ? "你试图冲破常态晶格，它却猛地弹回了原位。" + (pain ? "你疼得直咧嘴。" : "") + StatusMark
+                    : "You try to push through the normality lattice, but it snaps back into place." + (pain ? " You wince in pain." : "");
+                var damage = liquidDamageRequest.GetParameter<Damage>("Damage");
+                string line = chinese ? "你因冲击时空结构失败引起的反噬受到" + damage.Amount + "点伤害。" + StatusMark
+                    : "You take " + damage.Amount + " damage from your failed assault on the structure of spacetime.";
+                Check(realityPopups.Count == 1 && realityPopups[0] == popup && stepOutput.Count == 1 && Plain(stepOutput[0].Message) == line
+                    && liquidDamageRequest.GetStringParameter("Message") == attempt
+                    && liquidDamageRequest.GetGameObjectParameter("Attacker") == player && player.hitpoints == 100 - damage.Amount
+                    && coldDamageCalls.SequenceEqual(new[] { "popup", "damage", "save", "energy" }), "Wrong stock contest failure: "
+                    + string.Join(" / ", realityPopups) + " / " + string.Join(" / ", stepOutput) + " / " + string.Join(", ", coldDamageCalls));
+            }
+            foreach (bool identified in new[] { false, true })
+            {
+                Start(witness);
+                realityWitness = new SensePsychicEffect { Identified = identified };
+                expectStockRealityDiagnostic = identified;
+                failed.Invoke(state, new object[] { witness });
+                expectStockRealityDiagnostic = false;
+                string line = chinese ? "你感觉到一次沉闷的灵能震荡。" + (identified ? "{{W|守卫}}" : "有人")
+                    + "试图冲破时空结构，却失败了。" + StatusMark
+                    : "You feel a psychic thud as " + (identified ? witness.does("push") : "someone pushes")
+                    + " against the structure of spacetime and " + (identified ? witness.GetVerb("fail").TrimStart() : "fails") + " to break through.";
+                Check(stepOutput.Count == 1 && stepOutput[0].Message == line && realityPopups.Count == 0
+                    && coldDamageCalls.SequenceEqual(new[] { "damage", "save", "energy" }), "Wrong sensory failure notice: " + string.Join(" / ", stepOutput));
+            }
+            Start(witness);
+            realityWitness = null;
+            witness.AddPart(new Body { ParentObject = witness, _Body = new BodyPart {
+                Type = "Body", Parts = new List<BodyPart> { new BodyPart { Type = "Face", VariantType = "Face" } },
+            } }, DoRegistration: false);
+            failed.Invoke(state, new object[] { witness });
+            string wince = chinese ? "{{W|守卫}}疼得一缩。" + StatusMark : witness.Does("wince") + ".";
+            Check(stepOutput.Count == 1 && stepOutput[0].Message == wince, "Wrong witness pain notice: " + string.Join(" / ", stepOutput));
+
+            const string shock = "from %t electrical discharge!";
+            foreach (var (user, visible) in new[] { ((GameObject)null, true), (player, true), (witness, true), (witness, false) })
+            {
+                Start(user);
+                witness.Render.Visible = visible;
+                var operation = Event.New("RealityCircuitFixture");
+                expectStockRealityDiagnostic = !chinese && user == witness && visible;
+                circuit.Invoke(null, new object[] { device, user, operation });
+                expectStockRealityDiagnostic = false;
+                Check(operation.InterfaceExitRequested(), "The stock short circuit stopped requesting an interface exit.");
+                if (user == null)
+                {
+                    string sparks = stepOutput.Single().Message;
+                    Check(coldDamageCalls.Count == 0 && (chinese ? sparks == "{{Y|相位仪}}突然火花四溅。" + StatusMark
+                        : Plain(sparks) == "The phase device showers sparks everywhere."), "Wrong unheld short-circuit notice: " + sparks);
+                    continue;
+                }
+                var damage = liquidDamageRequest.GetParameter<Damage>("Damage");
+                Check(liquidDamageRequest.GetStringParameter("Message") == shock
+                    && liquidDamageRequest.GetGameObjectParameter("Owner") == user
+                    && liquidDamageRequest.GetGameObjectParameter("DescribeAsFrom") == device
+                    && damage.IsElectricDamage(), "The short circuit changed the raw request or its device attribution.");
+                if (user == player)
+                {
+                    var expected = chinese ? new[] { "你的相位仪迸出一阵火花！" + StatusMark,
+                        "你因相位仪的放电受到" + damage.Amount + "点伤害！" + StatusMark }
+                        : new[] { "Your phase device emits a shower of sparks!", "You take " + damage.Amount + " damage from the phase device's electrical discharge!" };
+                    Check(realityPopups.Select(Plain).SequenceEqual(expected) && (!chinese || realityPopups.All(line => line.Contains("{{Y|相位仪}}")))
+                        && coldDamageCalls.SequenceEqual(new[] { "popup", "damage", "popup", "charge", "energy" })
+                        && player.hitpoints == 100 - damage.Amount, "Wrong player short circuit sequence: " + string.Join(" / ", realityPopups));
+                }
+                else
+                {
+                    Check(stepOutput.Count == (visible ? 1 : 0) && realityPopups.Count == 0
+                        && coldDamageCalls.SequenceEqual(new[] { "damage", "charge", "energy" }), "Wrong observer or hidden short circuit.");
+                    if (visible)
+                        Check(chinese ? stepOutput[0].Message == "{{W|守卫}}的{{Y|相位仪}}突然火花四溅。" + StatusMark
+                            : Plain(stepOutput[0].Message).EndsWith(" sparks everywhere.", StringComparison.Ordinal)
+                                && !stepOutput[0].Message.Contains(StatusMark),
+                            "Wrong visible owner in the short-circuit notice: " + stepOutput[0].Message);
+                }
+            }
+
+            Start(player);
+            Options.DrawArcs = false;
+            int shown = 0;
+            device.Physics.ApplyDischarge(device.CurrentCell, player.CurrentCell, 1, ref shown, 5,
+                Target: player, Source: device, DescribeAsFrom: device, SourceVisible: true, Phase: player.GetPhase());
+            Check(player.hitpoints == 95 && shown == 2 && stepOutput.Count == 2
+                && stepOutput[0].Message.Contains(chinese ? "{{electrical|电弧}}" : "{{electrical|electrical arc}}")
+                && Plain(stepOutput[1].Message) == (chinese ? "你因相位仪的放电受到5点伤害！" + StatusMark
+                    : "You take 5 damage from the phase device's electrical discharge!")
+                && liquidDamageRequest.GetGameObjectParameter("DescribeAsFrom") == device,
+                "Wrong arc or damage notice order: " + string.Join(" / ", stepOutput));
+
+            foreach (var (show, area, dual) in new (Action<GameObject, Event>, string, bool)[] {
+                (RealityStabilized.ShowGenericInterdictMessage, "当前位置", false),
+                (RealityStabilized.ShowDistantInterdictMessage, "目标区域", false),
+                (RealityStabilized.ShowDualInterdictMessage, "当前位置或目标区域", true),
+            })
+            foreach (string purpose in new[] { null, "alter the phase of " + (chinese ? "the {{C|子弹}}〔本轮〕" : "the {{C|bullet}}") })
+            {
+                Start(player);
+                var action = Event.New("RealityInterdictFixture").SetParameter("Purpose", purpose);
+                show(witness, action);
+                Check(realityPopups.Count == 0, "The interdict emitted a new popup to a bystander.");
+                show(player, action);
+                string english = "You cannot alter spacetime through " + (dual
+                    ? "either the normality lattice in your local region or the local region you're trying to interact with"
+                    : "the normality lattice in the local region") + (purpose == null ? "" : ", in order to " + purpose) + ".";
+                string translated = "你无法突破" + area + "的常态晶格来改变时空" + (purpose == null ? "" : "，因此无法改变{{C|子弹}}的相位") + "。" + StatusMark;
+                Check(realityPopups.Count == 1 && realityPopups[0] == (chinese ? translated : english),
+                    "Wrong original interdict branch: " + string.Join(" / ", realityPopups));
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            player.RemovePart(body);
+            player.RemoveIntProperty("Analgesia");
+            health._Value = priorHP;
+            health.Penalty = priorPenalty;
+            Options.DrawArcs = drawArcs;
+            damageUsesNativeEmit = false;
+            expectStockRealityDiagnostic = false;
+            realityWitness = null;
+            realityPopups = null;
+            coldDamageCalls = null;
+            liquidDamageTarget = null;
+            liquidDamageRequest = null;
+            stepOutput.Clear();
+        }
+        Console.WriteLine("Reality stabilization: stock interdict popups, failure, witness, short circuit and actual discharge.");
     }
 
     private static void VerifyTrapBranches(bool chinese, XRLCore core, GameObject actor, GameObject hazard, Type patch)

@@ -337,7 +337,7 @@ internal static partial class QuestPreviewProbe
         private static bool Prefix(ReplaceBuilder __instance, char Color, bool FromDialog, bool UsePopup, bool AlwaysVisible,
             ref string __result)
         {
-            if (melee?.ChargeDust != null || tinkeringUsesNativeEmit || holographicUsesNativeEmit || gasUsesNativeEmit)
+            if (melee?.ChargeDust != null || tinkeringUsesNativeEmit || holographicUsesNativeEmit || damageUsesNativeEmit)
                 return true;
             lastThreat = __result = __instance.ToString();
             lastThreatOptions = (Color, FromDialog, UsePopup, AlwaysVisible);
@@ -624,6 +624,11 @@ internal static partial class QuestPreviewProbe
                 if (expectStockRevivalWarning && diagnostic.Contains("Message Expect RestoreOnDeath, AppendEffect v2"))
                     return;
                 if (expectStockLovesickWarning && diagnostic.Contains("No post processor by key '*sob*}}' found."))
+                    return;
+                if (expectStockRealityDiagnostic &&
+                    (diagnostic.Contains("Message Expect RealityStabilized FailedToContest Player Witnessing expected(")
+                    || diagnostic.Contains("Variable replacer =GameObject.The.name's#GameObject= not found.")
+                    || diagnostic.Contains("Message Expect RealityStabilized ShortCircuitDevice, other user v4 expected(")))
                     return;
                 // Stock ownerless gas death reasons and zero-damage comparisons log diagnostics.
                 if (expectStockGasDiagnostic && (diagnostic.Contains("No variable replacer by key 'responsible.a.damage.source' found.")

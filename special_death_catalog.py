@@ -10,6 +10,9 @@ from status_notice_catalog import MARK
 SCOPE = "QudL10n.RightPanelLog.DeathReason.Special"
 SPECIAL = "QudL10n.RightPanelLog.SpecialDeath"
 DAMAGE = "QudL10n.RightPanelLog.LegacyDamage"
+REALITY_INTERDICT = "QudL10n.RightPanelLog.RealityInterdict"
+REALITY_INTERDICT_KEYS = {(REALITY_INTERDICT, region + variant) for region in ("Local", "Distant", "Dual")
+                         for variant in ("", "WithPurpose")}
 DAMAGE_TYPES_XML = "DamageTypes.zh.xml"
 GAS_TYPES = {
     "AcidGas": ("acid", "酸"),
@@ -22,7 +25,8 @@ GAS_NOUNS = {(DAMAGE, "GasNoun." + noun) for pair in GAS_TYPES.values() for noun
 ROCKS = {(DAMAGE, "FallingRocks." + kind) for kind in ("Fragment", "Positive", "Zero")}
 WAVEFORM = {(DAMAGE, "Waveform." + kind) for kind in ("Fragment", "Positive", "Zero")}
 DAMAGE_FRAMES = {(DAMAGE, source + "." + kind)
-                 for source in ("Cryokinesis", "Pyrokinesis", "Flames", "FlamingWeapon", "FlamingExamine", "Steam", "AcidJet", "Gas")
+                 for source in ("Cryokinesis", "Pyrokinesis", "Flames", "FlamingWeapon", "FlamingExamine", "Steam",
+                                "AcidJet", "Gas", "Spacetime", "Discharge")
                  for kind in ("Fragment", "Positive", "Zero")}
 FIXED = {
     "You were destroyed": "Destroyed",
@@ -83,7 +87,7 @@ def add(catalog, merged):
                     entries[alias] = entries[raw]
                     entries[alias + MARK] = entries[raw]
     scoped = {(SCOPE, raw): source for raw, source in entries.items()}
-    scoped.update({key: key for key in ROCKS | WAVEFORM | DAMAGE_FRAMES})
+    scoped.update({key: key for key in ROCKS | WAVEFORM | DAMAGE_FRAMES | REALITY_INTERDICT_KEYS})
     for scope, raw in sorted(GAS_NOUNS):
         node = inputs[scope, raw]
         if (scope, raw) in existing:

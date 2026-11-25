@@ -133,7 +133,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         public static string DistortionPurpose(VariableContext context)
         {
             const string Prefix = "alter the phase of ";
-            string purpose = context.Value.ToString();
+            string purpose = NativeParameterReplacers.StripRoundMarks(context.Value.ToString());
             return purpose.StartsWith(Prefix, StringComparison.Ordinal)
                 ? "改变" + NarrativeDisplayPatch.Reference(purpose.Substring(Prefix.Length)) + "的相位" : purpose;
         }

@@ -17,6 +17,21 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Parts;
     using XRL.World.Text;
 
+    [HarmonyPatch(typeof(RealityStabilized), "InterdictMessage")]
+    internal static class RealityInterdictPatch
+    {
+        private static void Postfix(RealityStabilized.RealityRegion Region, string Purpose, ref string __result)
+        {
+            if (!QuestText.IsChinese)
+                return;
+            string key = Region.ToString();
+            if (!string.IsNullOrEmpty(Purpose))
+                key += "WithPurpose";
+            if (Strings.TryGetString("QudL10n.RightPanelLog.RealityInterdict", key, out string template))
+                __result = template.StartReplace().SetArgument("purpose", Purpose, Silent: true).ToString();
+        }
+    }
+
     [HarmonyPatch]
     internal static class StatusFeedbackPatch
     {

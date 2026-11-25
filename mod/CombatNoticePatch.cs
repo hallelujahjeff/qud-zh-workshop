@@ -454,6 +454,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 "from %t flaming weapon!" when heatDamage => "FlamingWeapon",
                 "from %t scalding steam!" when heatDamage && damage.HasAttribute("Steam") => "Steam",
                 "from a plume of acid!" when damage.IsAcidDamage() => "AcidJet",
+                "from %t electrical discharge!" or "因 %t 放电！" when damage.IsElectricDamage() => "Discharge",
+                "from %t failed assault on the structure of spacetime." when damage.HasAttribute("RealityDistortionFailure") => "Spacetime",
                 _ when heatDamage && examinedItem != null => "FlamingExamine",
                 _ => null,
             };
@@ -503,7 +505,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 }
                 else if (legacy == "FlamingExamine")
                     builder.SetArgument("detail", NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Name(examinedItem)), Silent: true);
-                return builder.SetArgument("owner", source == null ? "" : NativeParameterReplacers.StripRoundMarks(attacker) + "的", Silent: true)
+                string owner = source == null || legacy == "Spacetime" && source == target
+                    ? "" : NativeParameterReplacers.StripRoundMarks(attacker) + "的";
+                return builder.SetArgument("owner", owner, Silent: true)
                     .SetArgument("type", damageType ?? "damage", Silent: true).ToString();
             }
             if (cold != null)

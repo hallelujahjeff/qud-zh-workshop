@@ -304,7 +304,7 @@ internal static partial class QuestPreviewProbe
         }
     }
 
-    private static bool gasUsesNativeEmit;
+    private static bool damageUsesNativeEmit;
     private static bool expectStockGasDiagnostic;
 
     private static void VerifyGasDamageNotices(bool chinese, XRLCore core, string stock, Func<string, GameObject> makeObject)
@@ -337,7 +337,7 @@ internal static partial class QuestPreviewProbe
 
         try
         {
-            gasUsesNativeEmit = true;
+            damageUsesNativeEmit = true;
             core.Game = Blank<XRLGame>();
             core.Game.Player = new GamePlayer { _Body = player };
             core.Game.StringGameState = new Dictionary<string, string>();
@@ -435,7 +435,7 @@ internal static partial class QuestPreviewProbe
         finally
         {
             fixture.UnpatchAll(fixture.Id);
-            gasUsesNativeEmit = false;
+            damageUsesNativeEmit = false;
             expectStockGasDiagnostic = false;
             expectation.SetValue(null, priorExpectation);
             liquidDamageTarget = null;

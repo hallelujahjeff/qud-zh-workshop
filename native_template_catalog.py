@@ -41,7 +41,12 @@ LIST_CONTEXTS = {
     "StiltWell Threw Items Message", "ProperAndList replacer - proper names",
     "ProperAndList replacer - regular names", "ProperAndList replacer - proper names and regular names",
 }
-STATIC_SUPPORT_CONTEXTS = {"CookingDomainAgility_UnitAgility Description"}
+REALITY_FAILURE = "RealityStabilized FailedToContest"
+REALITY_FAILURE_FIXED = {REALITY_FAILURE + " " + branch for branch in
+                         ("Popup", "Popup, has face and feels pain", "- Player Witnessing, not identified")}
+REALITY_WITNESS = REALITY_FAILURE + " - Player Witnessing"
+SHORT_CIRCUIT = "RealityStabilized ShortCircuitDevice, "
+STATIC_SUPPORT_CONTEXTS = {"CookingDomainAgility_UnitAgility Description"} | REALITY_FAILURE_FIXED
 SUPPORT_CONTEXTS = STATIC_SUPPORT_CONTEXTS | {
     "Base Liquid - drams of liquid template no color", "Base Liquid - drams of liquid template with color",
     "Base Liquid - cardinal drams of liquid template no color", "Base Liquid - cardinal drams of liquid template with color",
@@ -53,7 +58,7 @@ SUPPORT_CONTEXTS = STATIC_SUPPORT_CONTEXTS | {
     "ProperAndList replacer - pluralize name",
     "AggregatedAndList replacer - =aggregate= list item",
     "CookingDomainPhotosyntheticSkin_UnitQuickness Description",
-} | ZONE_NAME_CONTEXTS
+} | ZONE_NAME_CONTEXTS | {REALITY_WITNESS}
 
 
 def add_body_slots(root, native_review):
@@ -75,6 +80,13 @@ def adapt(context, text):
         text = text.replace(".andList", ".reviewZhList")
     if context in {"Companion fell down a hole message log", "StairsDown FallDown"}:
         text = text.replace("#useDefinite=", "#useDefinite|reviewZhReference=")
+    if context.startswith(REALITY_FAILURE) or context.startswith(SHORT_CIRCUIT):
+        text = (text.replace("=subject.name=", "=subject.name|reviewZhWithoutMark=")
+                    .replace("=object.name=", "=object.name|reviewZhWithoutMark=")
+                    .replace("=user.name=", "=user.name|reviewZhWithoutMark=")
+                    .replace("=subject.name:includeAdjunctNoun=", "=subject.name:includeAdjunctNoun|reviewZhWithoutMark=")
+                    .replace("迸出四溅的火花", "突然火花四溅"))
+        text += "〔第2轮〕"
     if context in ZONE_ENTRY_TITLES or context == ZONE_ENTRY_NOTES:
         text += "〔第2轮〕"
     return text
