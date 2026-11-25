@@ -557,6 +557,14 @@ internal static partial class QuestPreviewProbe
             tested++;
         }
         Check(tested == 13, "Some reviewed map notice variants were missing.");
+        placeOutput.Clear();
+        var fallback = new JournalMapNote { Category = "Uncatalogued", Text = source };
+        fallback.Reveal("fixture");
+        string diagnostic = chinese ? "未知的地点分类：Uncatalogued。请报告给 support@freeholdgames.com。"
+            : "tell support@freeholdgames.com unknown location category: Uncatalogued";
+        Check(placeOutput.SequenceEqual(new[] { ("journal", diagnostic) }) && fallback.Revealed && fallback.Category == "Uncatalogued",
+            "The map notice fallback changed the original category or bypassed the stock diagnostic.");
+        Console.WriteLine("Map reveal fallback verified in " + (chinese ? "zh" : "en") + ".");
         return tested;
     }
 
