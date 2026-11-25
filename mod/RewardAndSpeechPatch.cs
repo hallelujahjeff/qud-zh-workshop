@@ -10,6 +10,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.Language;
     using XRL.UI;
     using XRL.World;
+    using XRL.World.Conversations;
     using XRL.World.Conversations.Parts;
     using XRL.World.Parts;
     using XRL.World.Text;
@@ -101,6 +102,33 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 code[at].operand = method;
             foreach (var edit in edits.OrderByDescending(pair => pair.Key))
                 code.Insert(edit.Key, edit.Value);
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(WaterRitualBegin), nameof(WaterRitualBegin.HandleEvent), new[] { typeof(EnterElementEvent) })]
+    internal static class WaterRitualFailurePatch
+    {
+        private const string Scope = "QudL10n.DialogueFaction.WaterRitual.Begin";
+        private const string Distance = " to perform the water ritual.";
+        private const string Liquid = " to begin the ritual.";
+
+        private static string Render(string prefix, string value, string suffix)
+        {
+            bool distance = suffix == Distance;
+            return CharacterSheetText.Frame(Scope, distance ? "TooFar" : "NeedLiquid",
+                (distance ? "speaker" : "liquid", CombatNoticeText.Reference(value))) ?? string.Concat(prefix, value, suffix);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            var sites = Enumerable.Range(1, code.Count - 1).Where(i => code[i].Calls(concat)
+                && (code[i - 1].LoadsConstant(Distance) || code[i - 1].LoadsConstant(Liquid))).ToArray();
+            if (sites.Length == 2)
+                foreach (int i in sites)
+                    code[i].operand = AccessTools.Method(typeof(WaterRitualFailurePatch), nameof(Render));
             return code;
         }
     }

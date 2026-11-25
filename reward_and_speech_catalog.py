@@ -17,6 +17,9 @@ PSYCHE = "QudL10n.PsycheReward"
 COUNCIL_MENU = "QudL10n.DialogueFaction.FirstCouncil"
 COUNCIL = "QudL10n.RightPanelLog.SpindleCouncil"
 DYNAMIC_QUEST = "DynamicQuestConversationHelper "
+CONVERSATION_FAILURE = "ConversationScript Fail "
+PRONOUN_EXCHANGE = "ConversationScript PronounExchange"
+WATER_RITUAL_FAILURE = "QudL10n.DialogueFaction.WaterRitual.Begin"
 COUNCIL_LINES = {
     "DelegateAddress": (COUNCIL + ".DelegateAddress", "Statement"),
     "Heirloom": (COUNCIL + ".Heirloom", "Statement"),
@@ -99,4 +102,26 @@ def add(catalog, merged):
         reviewed = inputs.get(("QudL10n.DialogueFaction.QuestConversation", key), node)
         text = CLEAN.sub("", value(reviewed))
         ET.SubElement(root, "string", Context=context, ID=key, Value=text + MARK, QudL10nScoped="true")
+    failures = [(context, key, node) for (context, key), node in inputs.items() if context.startswith(CONVERSATION_FAILURE)]
+    if len(failures) != 12:
+        raise ValueError(f"Expected twelve conversation failures, got {len(failures)}.")
+    for context, key, node in failures:
+        if context == CONVERSATION_FAILURE + "You Are Incapable":
+            continue  # Already complete in the Workshop language pack.
+        text = CLEAN.sub("", value(node)).replace("=subject.name=", "=subject.name|reviewZhWithoutMark=")
+        if context == CONVERSATION_FAILURE + "Frozen":
+            text = CLEAN.sub("", value(inputs["QudL10n.DialogueFaction.ConversationFailure", key]))
+        ET.SubElement(root, "string", Context=context, ID=key, Value=text + MARK, QudL10nScoped="true")
+    exchanges = [(context, key, node) for (context, key), node in inputs.items() if context.startswith(PRONOUN_EXCHANGE)]
+    if len(exchanges) != 4:
+        raise ValueError(f"Expected four conversation exchange texts, got {len(exchanges)}.")
+    for context, key, node in exchanges:
+        text = CLEAN.sub("", value(node)).replace("=subject.name=", "=subject.name|reviewZhWithoutMark=")
+        text = text.replace("=subject.pronouns=", "=subject.reviewZhConversationPronouns=")
+        if context == PRONOUN_EXCHANGE + " Text Prepend":
+            text = text.rstrip("\n") + MARK + "\n\n"
+        ET.SubElement(root, "string", Context=context, ID=key, Value=text, QudL10nScoped="true")
+    for key in ("TooFar", "NeedLiquid"):
+        text = CLEAN.sub("", value(inputs["QudL10n.DialogueFaction.WaterRitual", key]))
+        ET.SubElement(root, "string", Context=WATER_RITUAL_FAILURE, ID=key, Value=text + MARK, QudL10nScoped="true")
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)

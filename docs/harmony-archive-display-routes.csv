@@ -224,3 +224,8 @@
 060097CD,XRL.World.Parts.AbsorbablePsyche.HandleEvent(BeforeDeathRemovalEvent),0.151.0,既有 Harmony 奖励及纪事显示,双语实跑三类弹窗和三组纪事壁画传说，保留属性增益、成就和原随机数
 0600BC10,XRL.World.Parts.SpindleNegotiation.FireEvent(Event),0.152.0,Harmony 菜单及弹窗,双语实跑选项列表、暂缓、分担及背叛，核对声望调用、交付、任务条件和五个动态出口
 06005C49,XRL.World.DynamicQuestConversationHelper.appendQuestCompletionSequence,0.152.0,原版中文字符串查表,实跑两种奖励对话树，核对随机开场、称呼、任务条件和盖印数据盘交付
+060097AB,XRL.World.Parts.ConversationScript.IsPhysicalConversationPossible,0.153.0,原版中文字符串查表,双语实跑身体及战斗状态，保持沉默模式、原选项和事件自定义原因
+060097AE,XRL.World.Parts.ConversationScript.IsMentalConversationPossible,0.153.0,原版中文字符串查表,双语实跑未感应、敌意和无法建立联系，保留原版英文及自定义原因
+060097B4,XRL.World.Parts.ConversationScript.AttemptConversation,0.153.0,原版中文字符串查表,原无对话分支和沉默模式实跑，检查带色对象名及原返回值
+060097A4,XRL.World.Parts.ConversationScript.HandleEvent(BeginConversationEvent),0.153.0,原版中文字符串与代词显示,原开场事件实跑称谓交换及前置位置，核对复数、非人称和两行分隔
+06007FA9,XRL.World.Conversations.Parts.WaterRitualBegin.HandleEvent(EnterElementEvent),0.153.0,Harmony 显示挂钩,双语实跑距离及液体不足的拒绝分支，原判定和带色名词均保持

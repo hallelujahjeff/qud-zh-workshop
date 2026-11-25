@@ -12,14 +12,18 @@ using XRL.Blueprints;
 using XRL.Collections;
 using XRL.Core;
 using XRL.Language;
+using XRL.Liquids;
 using XRL.Rules;
 using XRL.UI;
 using XRL.World;
 using XRL.World.Conversations;
 using XRL.World.Conversations.Parts;
+using XRL.World.Effects;
 using XRL.World.Parts;
+using XRL.World.Parts.Mutation;
 using XRL.World.Text;
 using XRL.World.ZoneParts;
+using Strings = XRL.Language.Strings;
 
 internal static partial class QuestPreviewProbe
 {
@@ -40,6 +44,46 @@ internal static partial class QuestPreviewProbe
     private static readonly List<(string Title, string[] Options, char[] Keys)> councilMenus = new();
     private static List<string> councilActions;
     private static GameObject councilHeirloom;
+    private static string conversationGate;
+
+    private static bool CaptureConversationFailure(string Message)
+    {
+        lastPopup = Message;
+        return false;
+    }
+
+    private static bool ConversationPredicate(MethodBase __originalMethod, ref bool __result)
+    {
+        __result = __originalMethod.Name switch
+        {
+            nameof(GameObject.TestCharge) => conversationGate != "charge",
+            nameof(GameObject.CanMakeTelepathicContactWith) => conversationGate != "contact",
+            _ => __originalMethod.Name == conversationGate,
+        };
+        return false;
+    }
+
+    private static bool ConversationResponsiveness(out string Message, ref bool __result)
+    {
+        __result = conversationGate != "custom response";
+        Message = __result ? null : "Fixture response.";
+        return false;
+    }
+
+    private static bool ConversationStart(out string FailureMessage, ref bool __result)
+    {
+        __result = conversationGate is not ("blocked" or "custom start");
+        FailureMessage = conversationGate == "custom start" ? "Fixture gate." : null;
+        return false;
+    }
+
+    private static bool StockMentalContactPunctuation(string OldMessage, string NewMessage, string Location, ref string __result)
+    {
+        if (Location != "ConversationScript, Cant Mentally Contact" || OldMessage != NewMessage + ".")
+            return true;
+        __result = NewMessage;
+        return false;
+    }
 
     private static bool PickCouncilOption(string Intro, IReadOnlyList<string> Options, IReadOnlyList<char> Hotkeys, ref int __result)
     {
@@ -335,6 +379,202 @@ internal static partial class QuestPreviewProbe
         System.Console.WriteLine("Reward and zealot: stock reward menu, item and scrap grants, 4 declamations, dialogue, log and particle channels, audibility, frozen branch and RNG verified.");
         VerifyConversationItemReceipt(chinese, player);
         VerifySpindleCouncil(chinese);
+        VerifyConversationFailures(chinese);
+    }
+
+    private static void VerifyConversationFailures(bool chinese)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.conversation.failure.fixture");
+        var hooks = new List<MethodBase>();
+        void Hook(MethodBase target, string probe)
+        {
+            fixture.Patch(target, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), probe)) { priority = Priority.First });
+            hooks.Add(target);
+        }
+        var priorCore = XRLCore.Core;
+        var priorGenders = Gender.Genders;
+        var priorPronouns = PronounSet.PronounSets;
+        var priorExchange = PronounSet.EnableConversationalExchange;
+        var priorNode = ConversationUI.StartNode;
+        GameObject Person(string name)
+        {
+            var person = new GameObject { Render = new Render { DisplayName = name }, GenderName = "neuter", PronounSetName = "" };
+            GC.SuppressFinalize(person);
+            person.SetBlueprint(new GameObjectBlueprint { Name = "Conversation failure fixture" });
+            person.Physics = new Physics { ParentObject = person };
+            person.SetIntProperty("ProperNoun", 1);
+            return person;
+        }
+        var player = Person(chinese ? "旅人" : "Traveler");
+        string name = chinese ? "{{Y|巡守者}}" : "{{Y|Watcher}}";
+        var speaker = Person(name);
+        string Frame(string zh) => zh + StatusMark;
+        try
+        {
+            var core = Blank<XRLCore>();
+            core.Game = Blank<XRLGame>();
+            core.Game.Player = new GamePlayer { _Body = player };
+            XRLCore.Core = core;
+            Gender.Genders = new StringMap<Gender> { ["neuter"] = new Gender("neuter") };
+            Hook(AccessTools.Method(typeof(Popup), nameof(Popup.ShowFail)), nameof(CaptureConversationFailure));
+            Hook(AccessTools.Method(typeof(Strings), nameof(Strings.AssertLocalizationMatch), new[] {
+                typeof(string), typeof(string), typeof(string), typeof(bool),
+            }), nameof(StockMentalContactPunctuation));
+            Hook(AccessTools.Method(typeof(IsConversationallyResponsiveEvent), "Check", new[] {
+                typeof(GameObject), typeof(GameObject), typeof(string).MakeByRefType(), typeof(bool), typeof(bool),
+            }), nameof(ConversationResponsiveness));
+            Hook(AccessTools.Method(typeof(CanStartConversationEvent), "Check", new[] {
+                typeof(GameObject), typeof(GameObject), typeof(string).MakeByRefType(), typeof(bool), typeof(bool),
+            }), nameof(ConversationStart));
+            foreach (string predicate in new[] { nameof(GameObject.IsAflame), nameof(GameObject.IsFrozen),
+                nameof(GameObject.IsEngagedInMelee), nameof(GameObject.IsHostileTowards),
+                nameof(GameObject.TestCharge), nameof(GameObject.CanMakeTelepathicContactWith) })
+                Hook(AccessTools.Method(typeof(GameObject), predicate), nameof(ConversationPredicate));
+
+            void Refused(bool accepted, string expected) =>
+                Check(!accepted && lastPopup == expected, "Wrong original conversation failure: " + lastPopup + " / " + expected);
+            foreach (var (effect, zh, en) in new (Effect, string, string)[] {
+                (new Stun(), "你现在的状态没法开始交谈。", "You are in no shape to start a conversation."),
+                (new Exhausted(), "你现在的状态没法开始交谈。", "You are in no shape to start a conversation."),
+                (new Paralyzed(), "你现在的状态没法开始交谈。", "You are in no shape to start a conversation."),
+                (new Asleep(), "你现在的状态没法开始交谈。", "You are in no shape to start a conversation."),
+                (new Confused(), Frame("你似乎听不明白" + name + "在说什么。"), "You can't seem to make out what " + speaker.t() + speaker.Is + " saying."),
+            })
+            {
+                player.Effects.Add(effect);
+                lastPopup = null;
+                Refused(ConversationScript.IsPhysicalConversationPossible(player, speaker), chinese ? zh : en);
+                lastPopup = null;
+                Refused(ConversationScript.IsPhysicalConversationPossible(player, speaker, ShowPopup: false), null);
+                player.Effects.Remove(effect);
+            }
+            foreach (var (gate, zh, en) in new[] {
+                ("charge", name + "毫无反应。", speaker.T() + speaker.Is + " utterly unresponsive."),
+                (nameof(GameObject.IsFrozen), "你听见冰块里传来一声闷哼。", "You hear a muffled grunting coming from inside the block of ice."),
+                (nameof(GameObject.IsHostileTowards), name + "拒绝和你说话。", speaker.T() + speaker.GetVerb("refuse") + " to speak to you."),
+                (nameof(GameObject.IsEngagedInMelee), name + "正在近身搏斗，顾不上跟你交谈。", speaker.Does("are") + " engaged in hand-to-hand combat and" + speaker.Is + " too busy to have a conversation with you."),
+                (nameof(GameObject.IsAflame), name + "身上正着火，顾不上和你说话。", speaker.Does("are") + " on fire and" + speaker.Is + " too busy to have a conversation with you."),
+                ("blocked", "你似乎没法跟" + name + "攀谈。", "You cannot seem to engage " + speaker.T() + " in conversation."),
+            })
+            {
+                conversationGate = gate;
+                lastPopup = null;
+                Refused(ConversationScript.IsPhysicalConversationPossible(player, speaker, ChargeUse: gate == "charge" ? 1 : 0), chinese ? Frame(zh) : en);
+                if (gate.StartsWith("Is", StringComparison.Ordinal))
+                {
+                    lastPopup = null;
+                    Check(ConversationScript.IsPhysicalConversationPossible(player, speaker, AllowCombat: true, AllowFrozen: true)
+                        && lastPopup == null, "The original conversation override failed for " + gate);
+                }
+            }
+            player.AddPart(new Telepathy(), DoRegistration: false);
+            foreach (var (gate, zh, en) in new[] {
+                ("contact", "你从" + name + "那里感应不到任何信息。", "You can sense nothing from " + speaker.t() + "."),
+                (nameof(GameObject.IsHostileTowards), "你从" + name + "那里只感应到敌意。", "You sense only hostility from " + speaker.t() + "."),
+                ("blocked", "你似乎无法与" + name + "建立心灵联系。", "You cannot seem to make contact with " + speaker.t()),
+            })
+            {
+                conversationGate = gate;
+                lastPopup = null;
+                Refused(ConversationScript.IsMentalConversationPossible(player, speaker), chinese ? Frame(zh) : en);
+            }
+            foreach (var (gate, custom) in new[] { ("custom start", "Fixture gate."), ("custom response", "Fixture response.") })
+            {
+                conversationGate = gate;
+                lastPopup = null;
+                Refused(ConversationScript.IsPhysicalConversationPossible(player, speaker), custom);
+                lastPopup = null;
+                Refused(ConversationScript.IsMentalConversationPossible(player, speaker), custom);
+            }
+            conversationGate = null;
+            lastPopup = null;
+            Refused(ConversationScript.AttemptConversation(player, speaker), chinese ? Frame(name + "没什么可说的。")
+                : speaker.Does("have") + " nothing to say.");
+            lastPopup = null;
+            Refused(ConversationScript.AttemptConversation(player, speaker, Silent: true), null);
+            VerifyWaterRitualFailures(chinese, player, speaker, name);
+
+            var pronouns = new PronounSet(_Generated: true, _Plural: true, _Subjective: chinese ? "彼等" : "they",
+                _Objective: chinese ? "他们" : "them", _PossessiveAdjective: chinese ? "他们的" : "their", _UseBareIndicative: true);
+            PronounSet.PronounSets = new Dictionary<string, PronounSet> { [pronouns.Name] = pronouns };
+            PronounSet.EnableConversationalExchange = true;
+            player.SetPronounSet(pronouns);
+            speaker.SetPronounSet(pronouns);
+            speaker.SetIntProperty("KnowsPlayerPronounsAsOfTick", 0);
+            speaker.Brain = new Brain { ParentObject = speaker };
+            ConversationUI.StartNode = new Node();
+            new ConversationScript { ParentObject = speaker }.HandleEvent(new BeginConversationEvent { Actor = player, SpeakingWith = speaker });
+            var insert = ConversationUI.StartNode.Parts.OfType<TextInsert>().Single();
+            if (chinese)
+            {
+                Check(insert.Text.StartsWith("［你与" + name + "交换了人称代词。对方使用的是「", StringComparison.Ordinal)
+                    && insert.Text.Contains("彼等/他们/他们的") && !insert.Text.Contains("plural/") && !insert.Text.Contains("nonperson/")
+                    && insert.Text.EndsWith("」。］" + StatusMark + "\n\n", StringComparison.Ordinal),
+                    "The plural/nonperson conversation pronouns or bracket changed: " + insert.Text);
+                Check(ConversationScript.PronounExchangeDescription(player, speaker, true, false, false).StartsWith(name + "告诉你")
+                    && ConversationScript.PronounExchangeDescription(player, speaker, false, true, false) == "你向" + name + "报上了自己的人称代词。"
+                    && ConversationScript.PronounExchangeDescription(player, speaker, false, true, true) == "你向" + name + "报上了自己新选的人称代词。",
+                    "The one-sided or updated pronoun exchange produced the wrong line.");
+            }
+            else
+                Check(insert.Text.StartsWith("[You and ") && insert.Text.Contains(pronouns.GetShortName()) && insert.Text.EndsWith("]\n\n"),
+                    "The stock English pronoun notice changed: " + insert.Text);
+            Check(insert.Prepend && !insert.Spoken && speaker.GetIntProperty("ConversationCount") == 1 && speaker.IsPronounSetKnown()
+                && ConversationScript.PronounExchangeDescription(player, speaker, false, false, false) == null,
+                "The original exchange state or rendering path changed.");
+        }
+        finally
+        {
+            foreach (var hook in hooks)
+                fixture.Unpatch(hook, HarmonyPatchType.All, fixture.Id);
+            XRLCore.Core = priorCore;
+            Gender.Genders = priorGenders;
+            PronounSet.PronounSets = priorPronouns;
+            PronounSet.EnableConversationalExchange = priorExchange;
+            ConversationUI.StartNode = priorNode;
+            conversationGate = null;
+        }
+        Console.WriteLine("Conversation failures: stock physical, mental and no-conversation routes, custom reasons, and single/dual pronoun exchange passed.");
+    }
+
+    private static void VerifyWaterRitualFailures(bool chinese, GameObject player, GameObject speaker, string name)
+    {
+        var liquidField = AccessTools.Field(typeof(WaterRitual), "_Liquid");
+        var priorLiquid = liquidField.GetValue(null);
+        var priorSpeaker = ConversationUI.Speaker;
+        var zone = new Zone(80, 25);
+        player.Physics._CurrentCell = zone.GetCell(4, 4);
+        speaker.Physics._CurrentCell = zone.GetCell(8, 4);
+        ConversationUI.Speaker = speaker;
+        try
+        {
+            var begin = new WaterRitualBegin { Drams = 2 };
+            lastPopup = null;
+            Check(!begin.HandleEvent(new EnterElementEvent()) && begin.Drams == 2
+                && lastPopup == (chinese ? "你离" + name + "太远，无法举行水礼。" + StatusMark
+                    : "You are too far from " + speaker.t() + " to perform the water ritual."),
+                "The stock water ritual distance refusal changed: " + lastPopup);
+            speaker.Physics._CurrentCell = zone.GetCell(5, 4);
+            begin.Drams = 0;
+            foreach (string liquidName in chinese ? new[] { "{{C|淡水}}", "{{Y|蜂蜜}}" } : new[] { "{{C|water}}", "{{Y|honey}}" })
+            {
+                var definition = Blank<LiquidBlueprint>();
+                definition.DisplayName = liquidName;
+                liquidField.SetValue(null, new BaseLiquid { Blueprint = definition });
+                lastPopup = null;
+                Check(!begin.HandleEvent(new EnterElementEvent()) && begin.Drams == 0
+                    && lastPopup == (chinese ? "你的" + liquidName + "不够，无法举行水礼。" + StatusMark
+                        : "You don't have enough " + liquidName + " to begin the ritual."),
+                    "The stock water ritual liquid refusal changed: " + lastPopup);
+            }
+            Console.WriteLine("Water ritual: original distant and insufficient-liquid refusals with colored variable liquids passed.");
+        }
+        finally
+        {
+            liquidField.SetValue(null, priorLiquid);
+            ConversationUI.Speaker = priorSpeaker;
+            player.Physics._CurrentCell = speaker.Physics._CurrentCell = null;
+        }
     }
 
     private static void VerifySpindleCouncil(bool chinese)

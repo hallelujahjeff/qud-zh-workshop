@@ -619,6 +619,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             } : source;
         }
 
+        [VariableReplacer(new[] { "reviewZhConversationPronouns" })]
+        public static string ConversationPronouns(VariableContext context, GameObject speaker)
+        {
+            var pronouns = speaker.GetPronounSet();
+            return pronouns == null ? "" : StripRoundMarks(LegacyPronounText.PronounChoice(pronouns));
+        }
+
         [VariablePostProcessor(new[] { "reviewZhFactionParagraph" })]
         public static string FactionParagraph(VariableContext context)
         {
