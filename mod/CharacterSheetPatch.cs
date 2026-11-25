@@ -43,7 +43,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             ("XP: ", new Regex(@"\AXP: \{\{C\|(?<xp>-?\d+)\}\} \{\{K\|\(\{\{c\|(?<needed>-?\d+)\}\} till next level\)\}\}\z"), "Experience", new[] { "xp", "needed" }),
         };
 
-        private static string Frame(string scope, string key, params (string Name, string Value)[] arguments)
+        internal static string Frame(string scope, string key, params (string Name, string Value)[] arguments)
         {
             if (!Strings.TryGetString(scope, key, out string localized) || string.IsNullOrEmpty(localized))
                 return null;
@@ -53,9 +53,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return builder.ToString();
         }
 
-        private static string StatName(string value) => AbilityStatusText.Text("StatAttribute:" + value);
+        internal static string StatName(string value) => AbilityStatusText.Text("StatAttribute:" + value);
 
-        private static string MutationTerm(string term) => term.ToLowerInvariant() is "mutation" or "mutations" ? "变异" : term;
+        internal static string MutationTerm(string term) => term?.ToLowerInvariant() is "mutation" or "mutations" or "变异s" ? "变异" : term;
 
         internal static string Attribute(string raw)
         {

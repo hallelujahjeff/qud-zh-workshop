@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
+from native_template_catalog import source_index
 from quest_catalog import CLEAN, read_catalogs
 
 
@@ -124,3 +125,41 @@ def generate(native_review, stock_data):
         raise ValueError("No reviewed mutation changes were found.")
     # Do not reindent the rich template nodes. Their mixed text and child tails are game inputs.
     return ET.tostring(overlay, encoding="utf-8", xml_declaration=True), counts
+
+
+MUTATION_UI = "QudL10n.Character.Mutations"
+MUTATION_RANK = "QudL10n.Character.MutationRank"
+MUTATION_JOURNAL = "QudL10n.LOC-006358"
+MUTATION_GOSPEL = "QudL10n.RightPanelLog.LOC-006360"
+MUTATION_GAIN = "QudL10n.RightPanelLog.LOC-006355"
+MUTATION_EXHAUSTED = "QudL10n.RightPanelLog.LOC-006364"
+MUTATION_WORKFLOW_SCOPES = {MUTATION_UI, MUTATION_RANK, MUTATION_JOURNAL, MUTATION_GOSPEL,
+                            MUTATION_GAIN, MUTATION_EXHAUSTED}
+
+
+def add_mutation_workflow(catalog, merged):
+    root = ET.fromstring(catalog)
+    existing = {(row.get("Context"), row.get("ID")) for row in root.iter("string")}
+    counts = dict.fromkeys(MUTATION_WORKFLOW_SCOPES, 0)
+    for (scope, key), resource in source_index(merged).items():
+        if scope not in counts:
+            continue
+        if scope == MUTATION_JOURNAL and not key.startswith(("Your genome ", "<spice.commonPhrases.oneStarryNight.")):
+            continue
+        if scope == MUTATION_EXHAUSTED and key != "Statement":
+            continue
+        text = CLEAN.sub("", resource.get("Value") or resource.text or "")
+        if scope == MUTATION_JOURNAL and key.startswith("Your genome "):
+            text = "你的基因组失稳，获得了「=mutationName=」这项=mutationTerm=。"
+        if scope == MUTATION_RANK and key.startswith("Category"):
+            text = text.replace("=category=等级", "=category=的等级")
+        label = text.rstrip()
+        if not label or text.count("{{") != text.count("}}") or (scope, key) in existing:
+            raise ValueError(f"Invalid or duplicate mutation display resource: {scope}/{key}")
+        ET.SubElement(root, "string", Context=scope, ID=key,
+                      Value=label + "〔第2轮〕" + text[len(label):], QudL10nScoped="true")
+        counts[scope] += 1
+    if counts != {MUTATION_UI: 8, MUTATION_RANK: 20, MUTATION_JOURNAL: 2, MUTATION_GOSPEL: 3,
+                  MUTATION_GAIN: 1, MUTATION_EXHAUSTED: 1}:
+        raise ValueError(f"Incomplete mutation workflow resources: {counts}")
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True)

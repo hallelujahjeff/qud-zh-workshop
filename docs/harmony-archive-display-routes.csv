@@ -167,3 +167,8 @@
 0600D575,XRL.UI.StatusScreen.WriteStat,0.136.0,Harmony 直接挂钩,原版两处属性名称显示使用已审属性词表，六项属性的两种选择状态双语通过
 0600D576,XRL.UI.StatusScreen.BuyStat,0.136.0,Harmony 直接挂钩,原版属性提升的上限、点数不足、取消及成功提示实跑通过，保持原判断和扣点
 0600D577,XRL.UI.StatusScreen.Show,0.136.0,Harmony 直接挂钩,保留文字坐标、原版分支与输入逻辑。双语核对标题、手柄键名、面板数值与颜色
+0600D57A,XRL.UI.StatusScreen.ShowMutationPopup,0.137.0,Harmony 直接挂钩,离线实跑原版两级详情与升阶分支并核对取消及扣点
+0600D57B,XRL.UI.StatusScreen.AppendRankBoost,0.137.0,Harmony 显示出口,按原顺序和颜色显示基础等级及后续修正说明，双语样例覆盖全部来源
+0600D57C,XRL.UI.StatusScreen.BuyRandomMutation,0.137.0,Harmony 直接挂钩,离线实跑空候选池，核对原随机种子并验证选择器、购买结果、成就和历史的调用点
+0600C706,XRL.World.Parts.Mutation.BaseMutation.GetDescription,0.137.0,Harmony 回退文本,原版使用 XML 加载变异说明，双语实跑无模板时的回退
+0600C707,XRL.World.Parts.Mutation.BaseMutation.GetLevelText,0.137.0,Harmony 回退文本,双语实跑无等级模板时的等级参数和回退

@@ -4,9 +4,15 @@ using System.IO;
 using System.Linq;
 using System.Runtime.Serialization;
 using System.Xml.Linq;
+using HarmonyLib;
+using HallelujahJeff.QudZhWorkshopProbe;
 using XRL;
 using XRL.Core;
+using XRL.Blueprints;
 using XRL.Templates;
+using XRL.UI;
+using XRL.World;
+using XRL.World.Parts;
 using XRL.World.Parts.Mutation;
 
 internal static partial class QuestPreviewProbe
@@ -120,8 +126,162 @@ internal static partial class QuestPreviewProbe
                 audit.Add("\"" + name.Replace("\"", "\"\"") + "\"," + key + "," + (chinese ? "zh" : "fallback"));
             }
         }
+        VerifyMutationWorkflow(chinese);
         File.WriteAllLines(auditPath, audit);
         System.Console.WriteLine("Stock mutation XML: 132 stable entries, " + (audit.Count - 1)
             + " audited text templates, native rendering and language filtering passed.");
+    }
+
+    private static bool EmptyMutationPool(ref List<MutationEntry> __result)
+    {
+        __result = new List<MutationEntry>();
+        return false;
+    }
+
+    private static bool FixtureMutationCount(string Name, int Default, ref int __result)
+    {
+        if (Name != "RandomBuyMutationCount")
+            return true;
+        __result = Default;
+        return false;
+    }
+
+    private static void VerifyMutationWorkflow(bool chinese)
+    {
+        var method = AccessTools.Method(typeof(StatusScreen), nameof(StatusScreen.BuyRandomMutation));
+        var ops = PatchProcessor.GetCurrentInstructions(method);
+        foreach (var (type, target, count) in new[] {
+            (typeof(MutationWorkflowPatch), "ShowResult", 2), (typeof(MutationWorkflowPatch), "Expand", 1),
+            (typeof(MutationWorkflowPatch), "Record", 1), (typeof(MutationWorkflowText), "Choice", 1),
+            (typeof(MutationWorkflowText), "Literal", 1),
+        })
+            Check(ops.Count(op => op.Calls(AccessTools.Method(type, target))) == count, "Missing native mutation purchase binding: " + target);
+
+        void Expect(string raw, string zh, Func<string, string> display)
+        {
+            string actual = display(raw);
+            Check(actual == (chinese ? zh + StatusMark : raw), "Wrong mutation display: " + actual + " for " + raw);
+        }
+
+        Expect("Choose a mutation.", "请选择一项变异。", MutationWorkflowText.Choice);
+        Expect("Choose an echo.", "请选择一项echo。", MutationWorkflowText.Choice);
+        Expect("{{G| + grow a new body part}}", "{{G| + 生长新的身体部位}}", MutationWorkflowText.Literal);
+        Expect("You gain {{Y|尖刺}}!", "你获得了{{Y|尖刺}}！", MutationWorkflowText.Result);
+        Expect("You have all available mutations.", "你已获得所有可选的变异。", MutationWorkflowText.Result);
+        Expect("You have all available 变异s.", "你已获得所有可选的变异。", MutationWorkflowText.Result);
+        Expect("<description>", "〈暂无变异简介〉", MutationWorkflowText.Fallback);
+        Expect("<Does level 7 stuff>", "〈暂无 7 级的变异说明〉", MutationWorkflowText.Fallback);
+        Expect("You have increased {{Y|尖刺's}} base rank to {{C|4}}!", "「{{Y|尖刺}}」的基础等级已提升至 {{C|4}}！", MutationWorkflowText.Detail);
+        Expect("{{C|You do not have enough mutation points to increase that mutation's rank.}}",
+            "{{C|变异点不足，无法提升这项变异的等级。}}", MutationWorkflowText.Detail);
+        Expect("{{C|You may not advance this {{C|星纹's}} rank yet.}}",
+            "{{C|目前还无法提升这项{{C|星纹}}的等级。}}", MutationWorkflowText.Detail);
+        foreach (var (color, raw, expected) in new[] {
+            ("C", "* This mutation's base rank is 1.", "* 这项变异的基础等级为 1。"),
+            ("C", "* You do not possess this mutation inherently, and so you cannot advance its rank.", "* 这项变异并非天生拥有，无法主动提升等级。"),
+            ("G", "+ This mutation's rank is increased by 2 due to your high Ego.", "+ 你的自我较高，这项变异的等级提高 2 级。"),
+            ("R", "- This mutation's rank is decreased by 2 due to your low Ego.", "- 你的自我较低，这项变异的等级降低 2 级。"),
+            ("G", "+ All your mutations' ranks are increased by 2.", "+ 你的所有变异等级提高 2 级。"),
+            ("R", "- All your mutations' ranks are decreased by 2.", "- 你的所有变异等级降低 2 级。"),
+            ("G", "+ All your {{M|心灵变异}} mutations' ranks are increased by 3.", "+ 你的所有{{M|心灵变异}}的等级提高 3 级。"),
+            ("R", "- All your {{M|心灵变异}} mutations' ranks are decreased by 3.", "- 你的所有{{M|心灵变异}}的等级降低 3 级。"),
+            ("G", "+ This mutation's rank is increased by 1 due to your high adrenaline.", "+ 你的肾上腺素水平较高，这项变异的等级提高 1 级。"),
+            ("G", "+ This mutation's rank is increased by 3 due to being rapidly advanced 1 time.", "+ 这项变异经过 1 次快速提升，等级提高 3 级。"),
+            ("G", "+ This mutation's rank is increased by 6 due to being rapidly advanced 2 times.", "+ 这项变异经过 2 次快速提升，等级提高 6 级。"),
+            ("G", "+ This mutation's rank is increased by 1 due to a metabolizing effect.", "+ 受消化效果影响，这项变异的等级调整 1 级。"),
+            ("G", "+ This mutation's rank is increased by 2 due to a tonic effect.", "+ 受药剂效果影响，这项变异的等级调整 2 级。"),
+            ("G", "+ This mutation's rank is increased by 5 due to your equipped item, {{Y|黄铜手镯}}.", "+ 受装备{{Y|黄铜手镯}}影响，这项变异的等级调整 5 级。"),
+            ("G", "+ This mutation's rank is increased by 1 due to {{Y|阿戈尔戈特's}} chord.", "+ 受{{Y|阿戈尔戈特}}的弦音影响，这项变异的等级调整 1 级。"),
+            ("R", "+ This mutation's rank is increased by 2 due to your {{R|创伤}}.", "- 受{{R|创伤}}影响，这项变异的等级调整 -2 级。"),
+            ("G", "+ Mutation ranks cannot be reduced below 1.", "+ 变异等级最低为 1。"),
+            ("R", "- This mutation's rank is capped at 3 due to your level.", "- 受角色等级限制，这项变异的等级最高为 3。"),
+        })
+            Expect(raw, expected, value => MutationWorkflowText.Reason(color, value));
+
+        Expect("Your genome destabilized and you gained the {{Y|尖刺}} mutation.",
+            "你的基因组失稳，获得了「{{Y|尖刺}}」这项变异。", value => MutationWorkflowText.RenderAccomplishment(value, "mutation"));
+        const string mural = "<spice.commonPhrases.oneStarryNight.!random.capitalize>, =name= manifested a latent power inside them and joined the divine ranks of {{Y|猫人}}.";
+        Expect(mural, "<spice.nativeTemplateReview.commonPhrases.oneStarryNight.!random.capitalize>，=name=激发了潜藏在自己体内的力量，跻身{{Y|猫人}}的神圣行列。", MutationWorkflowText.RenderMural);
+        foreach (var (place, direction) in new[] { ("under the salt sun", "在盐日下漫游"), ("around {{Y|盐沙漠}}", "在{{Y|盐沙漠}}一带漫游") })
+        {
+            const string quality = "<spice.elements.glass.quality.!random>";
+            string raw = $"While wandering {place}, =name= stumbled upon a clan of {{{{Y|猫人}}}}. Because of Yal's {quality}, they accepted them into their fold and taught them their secrets.";
+            string actual = MutationWorkflowText.RenderGospel(raw);
+            Check(chinese ? actual.StartsWith(direction + "时，=name=撞见一个由{{Y|猫人}}组成的部族。", StringComparison.Ordinal)
+                    && actual.Contains("quality.!random>") && actual.EndsWith(StatusMark, StringComparison.Ordinal)
+                    && !actual.Contains("Yal") && !actual.Contains("=quality")
+                : actual == raw, "Mutation gospel lost the original history substitutions: " + actual);
+        }
+
+        var player = new GameObject();
+        GC.SuppressFinalize(player);
+        player.SetStringProperty("Genotype", "Mutated Human");
+        player.Statistics["MP"] = new Statistic(new StatisticBlueprint { Name = "MP", Minimum = 0, Maximum = 20 }) { Owner = player, _Value = 2 };
+        player.Statistics["Level"] = new Statistic(new StatisticBlueprint { Name = "Level", Minimum = 1, Maximum = 50 }) { Owner = player, _Value = 12 };
+        player.Statistics["Speed"] = new Statistic(new StatisticBlueprint { Name = "Speed", Minimum = 1, Maximum = 500 }) { Owner = player, _Value = 100 };
+        var mutation = new HeightenedSpeed { ParentObject = player, BaseLevel = 1 };
+        player.AddPart(new Mutations());
+        var unlisted = new BaseMutation { ParentObject = player };
+        AccessTools.Field(typeof(BaseMutation), "_Entry").SetValue(unlisted, new MutationEntry { Name = "Nonexistent fixture mutation" });
+        Check(unlisted.GetDescription() == (chinese ? "〈暂无变异简介〉" + StatusMark : "<description>") &&
+            unlisted.GetLevelText(7) == (chinese ? "〈暂无 7 级的变异说明〉" + StatusMark : "<Does level 7 stuff>"),
+            "The stock fallback methods did not return their localized descriptions.");
+        var harmony = new Harmony("hallelujahjeff.qud.zh.mutation.workflow.fixture");
+        var popup = AccessTools.Method(typeof(Popup), nameof(Popup.ShowYesNo));
+        var hook = AccessTools.Method(typeof(QuestPreviewProbe), nameof(CaptureSheetQuestion));
+        harmony.Patch(popup, prefix: new HarmonyMethod(hook) { priority = Priority.First });
+        var getPool = AccessTools.Method(typeof(Mutations), nameof(Mutations.GetMutatePool), new[] { typeof(Predicate<MutationEntry>), typeof(bool) });
+        var exhausted = AccessTools.Method(typeof(QuestPreviewProbe), nameof(EmptyMutationPool));
+        harmony.Patch(getPool, prefix: new HarmonyMethod(exhausted));
+        var getCount = AccessTools.Method(typeof(GlobalConfig), nameof(GlobalConfig.GetIntSetting));
+        var countFixture = AccessTools.Method(typeof(QuestPreviewProbe), nameof(FixtureMutationCount));
+        harmony.Patch(getCount, prefix: new HarmonyMethod(countFixture));
+        var genotypes = GenotypeFactory.GenotypesByName;
+        bool insertedGenotype = genotypes.TryAdd("Mutated Human", new GenotypeEntry { Name = "Mutated Human", IsMutant = true });
+        try
+        {
+            sheetQuestion = null;
+            sheetAnswer = DialogResult.No;
+            StatusScreen.ShowMutationPopup(player, mutation);
+            Check(sheetQuestion != null && mutation.BaseLevel == 1 && player.Stat("MP") == 2, "Preview or cancel modified mutation rank or MP.");
+            string name = mutation.GetDisplayName();
+            Check(chinese ? sheetQuestion.Contains("{{w|当前等级}}：") && sheetQuestion.Contains("{{w|下一级}}：")
+                    && sheetQuestion.Contains("这项变异的基础等级为 1。") && sheetQuestion.Contains("「" + name + "」")
+                    && sheetQuestion.EndsWith("要提升这项变异吗？" + StatusMark, StringComparison.Ordinal)
+                : sheetQuestion.Contains("{{w|This rank}}:") && sheetQuestion.Contains("{{w|Next rank}}:")
+                    && sheetQuestion.Contains("This mutation's base rank is 1.") && sheetQuestion.Contains(name + "'s rank by 1."),
+                "Original mutation popup lost labels, rank, prompt, or color: " + sheetQuestion);
+            sheetAnswer = DialogResult.Yes;
+            StatusScreen.ShowMutationPopup(player, mutation);
+            Check(mutation.BaseLevel == 2 && player.Stat("MP") == 1
+                && lastPopup.StartsWith(chinese ? "「" + name + "」的基础等级已提升至 {{C|2}}！" + StatusMark
+                    : "You have increased " + XRL.Language.Grammar.MakePossessive(name) + " base rank to {{C|2}}!", StringComparison.Ordinal),
+                "Raising a rank did not use exactly one MP or show the correct result: " + lastPopup);
+            player.Statistics["MP"]._Value = 0;
+            StatusScreen.ShowMutationPopup(player, mutation);
+            Check(lastPopup.EndsWith(chinese ? "{{C|变异点不足，无法提升这项变异的等级。}}" + StatusMark
+                : "{{C|You do not have enough mutation points to increase that mutation's rank.}}", StringComparison.Ordinal),
+                "The stock mutation popup lost the insufficient-points branch: " + lastPopup);
+            mutation.BaseLevel = mutation.GetMaxLevel();
+            StatusScreen.ShowMutationPopup(player, mutation);
+            Check(lastPopup.EndsWith(chinese ? "{{C|目前还无法提升这项变异的等级。}}" + StatusMark
+                : "{{C|You may not advance this mutation's rank yet.}}", StringComparison.Ordinal),
+                "The stock mutation popup lost the cap branch: " + lastPopup);
+            const int seed = 386733;
+            const string channel = "RandomSeed:RandomMutationBuy";
+            player.SetIntProperty(channel, seed);
+            Check(!StatusScreen.BuyRandomMutation(player) && player.GetIntProperty(channel) == new Random(seed).Next()
+                && lastPopup == (chinese ? "你已获得所有可选的变异。" + StatusMark : "You have all available mutations."),
+                "The exhausted mutation pool changed the stock return, seed, or popup: " + lastPopup);
+        }
+        finally
+        {
+            harmony.Unpatch(popup, hook);
+            harmony.Unpatch(getPool, exhausted);
+            harmony.Unpatch(getCount, countFixture);
+            if (insertedGenotype)
+                genotypes.Remove("Mutated Human");
+        }
+        System.Console.WriteLine("Mutation workflow: " + (chinese ? "zh" : "en") + " stock popup branches and point consumption, picker and record bindings, rank sources and history substitutions passed.");
     }
 }
