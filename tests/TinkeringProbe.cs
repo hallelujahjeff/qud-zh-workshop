@@ -17,6 +17,8 @@ using XRL.World.Tinkering;
 internal static partial class QuestPreviewProbe
 {
     private static bool tinkeringUsesNativeEmit;
+    private static string tinkeringEnergyType;
+    private static int tinkeringOutputBeforeEnergy;
     private static (string Gate, string Progress, int? Bits, int? Offered, int Energy, string PickerTitle,
         GameObject Picked, GameObject[] Menu) tinkering;
 
@@ -76,8 +78,11 @@ internal static partial class QuestPreviewProbe
 
     private static void TinkerEnergy(int Amount, string Type)
     {
-        Check(Amount == 1000 && (Type == "Skill Tinkering Disassemble" || Type == "Skill Tinkering Recharge"), "Tinkering energy cost changed.");
+        Check(Amount == 1000 && Type is "Skill Tinkering Disassemble" or "Skill Tinkering Recharge"
+            or "Skill Tinkering Data Disk Build" or "Skill Tinkering Build" or "Skill Tinkering Mod", "Tinkering energy cost changed.");
         tinkering.Energy++;
+        tinkeringEnergyType = Type;
+        tinkeringOutputBeforeEnergy = lastPopup != null ? 1 : stepOutput.Count;
     }
 
     private static bool TinkerAskBits(string Message, string Sound, string RestrictChars,
@@ -476,6 +481,7 @@ internal static partial class QuestPreviewProbe
         recharge.RemoveSkill(player);
         Console.WriteLine($"Tinkering displays: {(chinese ? "zh" : "en")} {samples} native scenarios and menu XML.");
         VerifyDataDiskDisplays(chinese, harmony, player, locker, create);
+        VerifyCraftingActions(chinese, harmony, player, locker, create);
         VerifyVendorTrade(chinese, harmony, player, create);
     }
 
@@ -643,6 +649,254 @@ internal static partial class QuestPreviewProbe
             skillField.SetValue(null, priorFactory);
             dataDiskSample = null;
             harmony.Unpatch(sampleMethod, AccessTools.Method(typeof(QuestPreviewProbe), nameof(DataDiskSample)));
+        }
+    }
+
+    private static Func<string, GameObject> craftingObject;
+
+    private static bool CraftingObject(string Blueprint, ref GameObject __result)
+    {
+        var result = craftingObject?.Invoke(Blueprint);
+        if (result == null)
+            return true;
+        __result = result;
+        return false;
+    }
+
+    private static bool RefuseCraftMaterial(Event E, ref bool __result)
+    {
+        if (E.ID != "CommandRemoveObject")
+            return true;
+        __result = false;
+        return false;
+    }
+
+    private static void VerifyCraftingActions(bool chinese, Harmony harmony, GameObject player, BitLocker locker,
+        Func<string, bool, GameObject> create)
+    {
+        var patch = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.TinkeringDisplayRoutes");
+        if (patch == null || AccessTools.Method(patch, "CaptureIngredientName") == null)
+            return;
+        foreach (string route in new[] { nameof(TinkeringScreen.PerformUITinkerBuild), nameof(TinkeringScreen.PerformUITinkerMod) })
+        {
+            var code = PatchProcessor.GetCurrentInstructions(AccessTools.Method(typeof(TinkeringScreen), route));
+            foreach (string helper in new[] { "CaptureIngredientName", "IngredientDisplayArgument" })
+                Check(code.Count(op => op.Calls(AccessTools.Method(patch, helper))) == 1, "Missing stock ingredient binding: " + route);
+        }
+        const string outputId = "FixtureCraftedRing";
+        string ring = chinese ? "{{Y|铜戒指}}〔本轮〕" : "{{Y|bronze ring}}";
+        string[] ids = { "FixtureIngredientAmber", "FixtureIngredientGlass", "FixtureIngredientLens" };
+        string[] displayed = chinese ? new[] { "{{C|琥珀}}〔本轮〕", "{{G|玻璃板}}〔第2轮〕", "{{W|透镜}}" }
+            : new[] { "{{C|amber}}", "{{G|glass plate}}", "{{W|lens}}" };
+        var samples = new List<string>();
+        int count = 1;
+        craftingObject = blueprint =>
+        {
+            int ingredient = Array.IndexOf(ids, blueprint);
+            if (ingredient < 0 && blueprint != outputId)
+                return null;
+            samples.Add(blueprint);
+            var item = create(ingredient < 0 ? ring : displayed[ingredient], false);
+            item.SetBlueprint(new GameObjectBlueprint { Name = blueprint, Tags = new Dictionary<string, string>() });
+            item.Physics.Takeable = true;
+            if (ingredient < 0)
+                item.AddPart(new TinkerItem { ParentObject = item, NumberMade = count }, DoRegistration: false);
+            return item;
+        };
+        var shortSignature = new[] { typeof(string) };
+        var createSignature = new[] { typeof(string), typeof(int), typeof(int), typeof(string), typeof(Action<GameObject>),
+            typeof(Action<GameObject>), typeof(string), typeof(List<GameObject>) };
+        var factoryCalls = new[] {
+            AccessTools.Method(typeof(GameObject), nameof(GameObject.CreateSample), shortSignature),
+            AccessTools.Method(typeof(GameObject), nameof(GameObject.Create), shortSignature),
+            AccessTools.Method(typeof(GameObject), nameof(GameObject.Create), createSignature),
+        };
+        var fixture = AccessTools.Method(typeof(QuestPreviewProbe), nameof(CraftingObject));
+        var sound = AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayUISound));
+        var skipUi = AccessTools.Method(typeof(QuestPreviewProbe), nameof(SkipConsumedUi));
+        var inventoryEvent = AccessTools.Method(typeof(Inventory), nameof(Inventory.FireEvent), new[] { typeof(Event) });
+        var refuse = AccessTools.Method(typeof(QuestPreviewProbe), nameof(RefuseCraftMaterial));
+        foreach (var call in factoryCalls)
+            harmony.Patch(call, prefix: new HarmonyMethod(fixture));
+        harmony.Patch(sound, prefix: new HarmonyMethod(skipUi));
+        var originalInventory = player.Inventory.Objects.ToArray();
+        var originalBits = locker.BitStorage.ToArray();
+        var build = new TinkerData { Type = "Build", Blueprint = outputId, Tier = 3 };
+        var mod = new TinkerData { Type = "Mod", Blueprint = "[mod]ModReinforced", DisplayName = "{{G|reinforced}}", Tier = 3 };
+        var disk = create(chinese ? "数据盘" : "data disk", false);
+        var part = new DataDisk { ParentObject = disk, Data = build };
+        var armor = create(chinese ? "{{C|皮甲}}〔本轮〕" : "{{C|leather armor}}", false);
+        armor.AddPart(new Armor { ParentObject = armor, AV = 1 }, DoRegistration: false);
+        armor.Physics.InInventory = player;
+        string Text(string zh, string en) => chinese ? zh + StatusMark : en;
+        bool DiskBuild(GameObject actor) => part.HandleEvent(new InventoryActionEvent { Command = "BuildFromDataDisk", Actor = actor, Item = disk });
+        bool Mod(ref bool applied) => TinkeringScreen.PerformUITinkerMod(player, armor, mod, new BitCost("R"), null, ref applied);
+        int scenarios = 0;
+        void Start(string gate = null)
+        {
+            scenarios++;
+            repair = (gate, null, DialogResult.Cancel, 0, 0);
+            tinkering = (gate, null, null, null, 0, null, null, null);
+            lastPopup = null;
+            stepOutput.Clear();
+            samples.Clear();
+            locker.BitStorage.Clear();
+            locker.BitStorage['R'] = 2;
+        }
+        try
+        {
+            TinkerItem.BitCostMap[outputId] = "R";
+            foreach (int candidates in new[] { 1, 2, 3 })
+            {
+                build.Ingredient = mod.Ingredient = string.Join(",", ids.Take(candidates));
+                foreach (string route in new[] { "build", "mod", "disk" })
+                {
+                    Start();
+                    bool applied = false;
+                    Check((route == "build" ? TinkeringScreen.PerformUITinkerBuild(player, build, null)
+                            : route == "mod" ? Mod(ref applied) : DiskBuild(player)) && !applied,
+                        "Missing ingredients changed a return value or applied a modification.");
+                    var zhNames = new[] { "{{C|琥珀}}", "{{G|玻璃板}}", "{{W|透镜}}" };
+                    string joined = candidates == 1 ? zhNames[0] : string.Join("、", zhNames.Take(candidates - 1)) + "或" + zhNames[candidates - 1];
+                    var englishNames = route == "disk" ? displayed.Take(candidates).ToArray() : ids.Take(candidates).ToArray();
+                    string old = "You don't have the required ingredient: " + Translator.MakeOrList(englishNames, true)
+                        + (route == "disk" ? "" : "!");
+                    Check(lastPopup == Text("你缺少所需材料：" + joined + "。", old)
+                        && stepOutput.Count == 0 && tinkering.Energy == 0 && locker.GetBitCount('R') == 2
+                        && samples.SequenceEqual(ids.Take(candidates)),
+                        $"Wrong {route} missing material ({candidates}), sample reuse or craft state: {lastPopup}");
+                }
+            }
+            build.Ingredient = mod.Ingredient = null;
+            foreach (string route in new[] { "disk", "build", "mod" })
+            {
+                Start("hostiles");
+                bool applied = false;
+                bool continued = route == "disk" ? DiskBuild(player)
+                    : route == "build" ? TinkeringScreen.PerformUITinkerBuild(player, build, null) : Mod(ref applied);
+                Check(continued == (route != "disk") && !applied && locker.GetBitCount('R') == 2 && tinkering.Energy == 0
+                    && lastPopup == Text(route == "disk" ? "附近有敌对生物，无法制造！" : "附近有敌对生物，无法制造或改装！",
+                        "You can't tinker with hostiles nearby!"), $"The {route} combat gate or message changed: {lastPopup}");
+            }
+
+            var material = craftingObject(ids[0]);
+            material.Flags |= 8;
+            material.Physics.InInventory = player;
+            player.Inventory.Objects.Add(material);
+            Start();
+            mod.Ingredient = ids[0];
+            bool didMod = false;
+            Check(Mod(ref didMod) && !didMod && locker.GetBitCount('R') == 2 && tinkering.Energy == 0
+                && lastPopup == Text("{{C|琥珀}}不能用作制造材料。", "You can't craft with that FixtureIngredientAmber."),
+                "A temporary ingredient passed the original check or rendered incorrectly: " + lastPopup);
+
+            material.Flags &= ~8;
+            build.Ingredient = ids[0];
+            harmony.Patch(inventoryEvent, prefix: new HarmonyMethod(refuse));
+            foreach (string route in new[] { "disk", "build", "mod" })
+            {
+                Start();
+                bool continued = route == "disk" ? DiskBuild(player)
+                    : route == "build" ? TinkeringScreen.PerformUITinkerBuild(player, build, null) : Mod(ref didMod);
+                Check(continued == (route != "build") && !didMod && locker.GetBitCount('R') == 2
+                    && tinkering.Energy == 0 && player.Inventory.Objects.Contains(material)
+                    && lastPopup == Text("这种材料无法使用！", "You cannot use the ingredient!"),
+                    $"The {route} material rejection changed its state or message: {lastPopup}");
+            }
+            harmony.Unpatch(inventoryEvent, refuse);
+            player.Inventory.Objects.Remove(material);
+            build.Ingredient = mod.Ingredient = null;
+
+            var skillField = AccessTools.Field(typeof(SkillFactory), "_Factory");
+            var previousSkillFactory = skillField.GetValue(null);
+            try
+            {
+                skillField.SetValue(null, Activator.CreateInstance(typeof(SkillFactory), nonPublic: true));
+                Start();
+                build.Tier = 7;
+                Check(TinkeringScreen.PerformUITinkerBuild(player, build, null) && tinkering.Energy == 0
+                    && samples.Count == 0 && locker.GetBitCount('R') == 2
+                    && lastPopup == Text("你缺少所需技能：工匠 III！", "You don't have the required skill: Tinker III!"),
+                    "Missing screen build skill changed the original gate or message: " + lastPopup);
+                build.Tier = 3;
+            }
+            finally
+            {
+                skillField.SetValue(null, previousSkillFactory);
+            }
+            foreach (string route in new[] { "build", "mod" })
+            {
+                Start();
+                locker.BitStorage.Clear();
+                Check((route == "build" ? TinkeringScreen.PerformUITinkerBuild(player, build, null) : Mod(ref didMod))
+                    && !didMod && tinkering.Energy == 0 && samples.Count == 0
+                    && lastPopup.StartsWith(chinese ? "你缺少所需的工匠元件" : "You don't have the required", StringComparison.Ordinal)
+                    && lastPopup.EndsWith(chinese ? "没有工匠元件" + StatusMark : "no bits", StringComparison.Ordinal),
+                    $"The {route} bits gate did not reuse the existing data disk template: {lastPopup}");
+            }
+
+            foreach (string route in new[] { "disk", "build" })
+            {
+                foreach (int quantity in new[] { 1, 3 })
+                {
+                    Start();
+                    count = quantity;
+                    int before = player.Inventory.Objects.Count;
+                    Check(route == "disk" ? DiskBuild(player) : TinkeringScreen.PerformUITinkerBuild(player, build, null),
+                        "A successful craft requested interface exit without hostiles.");
+                    string expected = "你制造了 " + count + " 件{{Y|铜戒指}}！" + StatusMark;
+                    Check(lastPopup != null && lastPopupLogged && (chinese ? lastPopup == expected
+                            : lastPopup.StartsWith("You tinker up ", StringComparison.Ordinal) && lastPopup.Contains("bronze ring"))
+                        && stepOutput.Count == 0 && player.Inventory.Objects.Count == before + count
+                        && player.Inventory.Objects.Skip(before).All(item => item.Blueprint == outputId && item.GetIntProperty("TinkeredItem") == 1)
+                        && samples.Count == count + 1 && locker.GetBitCount('R') == 1 && tinkering.Energy == 1
+                        && tinkeringEnergyType == (route == "disk" ? "Skill Tinkering Data Disk Build" : "Skill Tinkering Build")
+                        && tinkeringOutputBeforeEnergy == 1,
+                        $"Wrong {route} craft output, inventory, cost or ordering: {lastPopup}");
+                }
+            }
+            Start();
+            Check(Mod(ref didMod) && didMod && armor.HasPart<ModReinforced>() && armor.GetPart<Armor>().AV == 2
+                && locker.GetBitCount('R') == 1 && tinkering.Energy == 1 && tinkeringOutputBeforeEnergy == 1 && lastPopupLogged
+                && lastPopup == Text("你改装了皮甲（{{C|{{G|加固}}}}）。",
+                    "You mod the leather armor to be {{C|{{G|reinforced}}}}."),
+                "The stock modification or its fallback name, cost and text changed: " + lastPopup);
+
+            var npc = create(chinese ? "{{G|工匠}}〔本轮〕" : "{{G|tinker}}", false);
+            npc.AddPart(new Tinkering_Tinker1 { ParentObject = npc }, DoRegistration: false);
+            npc.Inventory = new Inventory { ParentObject = npc };
+            npc.AddPart(npc.Inventory, DoRegistration: false);
+            var npcBits = new BitLocker { ParentObject = npc };
+            npc.AddPart(npcBits, DoRegistration: false);
+            foreach (bool visible in new[] { true, false })
+            {
+                Start(visible ? "visible" : null);
+                count = 1;
+                npcBits.BitStorage['R'] = 2;
+                int before = npc.Inventory.Objects.Count;
+                Check(DiskBuild(npc) && npc.Inventory.Objects.Count == before + 1 && npcBits.GetBitCount('R') == 1
+                    && tinkering.Energy == 1 && lastPopup == null && tinkeringOutputBeforeEnergy == (visible ? 1 : 0),
+                    "The stock NPC data disk craft routing or visibility changed.");
+                Check(visible ? stepOutput.Count == 1 && (chinese
+                        ? stepOutput[0].Message == "{{G|工匠}}制造了 1 件{{Y|铜戒指}}！" + StatusMark
+                        : stepOutput[0].Message.Contains("tinkers up") && stepOutput[0].Message.Contains("bronze ring"))
+                    : stepOutput.Count == 0, "Wrong visible/hidden NPC line: " + stepOutput.FirstOrDefault().Message);
+            }
+            Console.WriteLine($"Crafting actions: {(chinese ? "zh" : "en")} {scenarios} stock requirement and output scenarios.");
+        }
+        finally
+        {
+            player.Inventory.Objects.Clear();
+            player.Inventory.Objects.AddRange(originalInventory);
+            locker.BitStorage.Clear();
+            foreach (var (bit, value) in originalBits)
+                locker.BitStorage[bit] = value;
+            TinkerItem.BitCostMap.Remove(outputId);
+            craftingObject = null;
+            foreach (var call in factoryCalls)
+                harmony.Unpatch(call, fixture);
+            harmony.Unpatch(sound, skipUi);
+            harmony.Unpatch(inventoryEvent, refuse);
         }
     }
 }

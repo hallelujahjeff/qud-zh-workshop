@@ -156,6 +156,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 ? item.GetDisplayName(Short: true, WithoutTitles: true, SecondPerson: false)
                 : NativeChineseReplacers.Name(context, item)).ToArray());
 
+        [VariableReplacer(new[] { "reviewZhEitherList" })]
+        public static string EitherList(VariableContext context, IReadOnlyList<string> entries)
+        {
+            if (entries.Count < 2)
+                return entries.Count == 1 ? StripRoundMarks(entries[0]) : "";
+            return string.Join("、", entries.Take(entries.Count - 1).Select(StripRoundMarks))
+                + "或" + StripRoundMarks(entries[entries.Count - 1]);
+        }
+
         [VariableReplacer(new[] { "reviewZhAggregatedList" })]
         public static string AggregatedList(VariableContext context, IReadOnlyList<GameObject> entries)
         {

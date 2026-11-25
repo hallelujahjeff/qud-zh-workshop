@@ -70,13 +70,15 @@ internal static partial class QuestPreviewProbe
     }
 
     private static string lastPopup;
+    private static bool lastPopupLogged;
 
     [HarmonyPatch(typeof(Popup), nameof(Popup.Show))]
     private static class PopupProbe
     {
-        private static bool Prefix(string Message)
+        private static bool Prefix(string Message, bool LogMessage)
         {
             lastPopup = Message;
+            lastPopupLogged = LogMessage;
             placeOutput?.Add(("popup", Message));
             return false;
         }

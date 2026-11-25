@@ -51,6 +51,32 @@ DISK_DISPLAY = {
         "你缺少所需的工匠元件 <=bitcost=>。目前拥有：\n\n=bits.replace:no bits:没有工匠元件=",
     ("Tinkering ConsoleUI Mod and Cost", "=modname= <=cost=>"): "=modname= <=cost=>",
 }
+TINKER_SNAPSHOT = "Tinkering Snapshot =oldname="
+TINKER_ACTIONS = {
+    ("Tinkering MissingIngredient", "You don't have the required ingredient: =ingredients.orList=!"):
+        "你缺少所需材料：=ingredients.reviewZhEitherList=。",
+    ("DataDisk InventoryActionsEvent MissingIngredientList", "You don't have the required ingredient: =ingredientList.orlist="):
+        "你缺少所需材料：=ingredientList.reviewZhEitherList=。",
+    ("Tinkering FakeIngredient", "You can't craft with that =object=."):
+        "=object.name|reviewZhWithoutMark=不能用作制造材料。",
+    ("Tinkering Don'tHaveRequiredSkill", "You don't have the required skill: =skill=!"):
+        "你缺少所需技能：=skill|reviewZhWithoutMark=！",
+    ("Tinkering CantTinkerWithHostiles", "You can't tinker with hostiles nearby!"):
+        "附近有敌对生物，无法制造或改装！",
+    ("DataDisk InventoryActionsEvent HostilesNearby", "You can't tinker with hostiles nearby!"):
+        "附近有敌对生物，无法制造！",
+    ("Tinkering Can'tUseTheIngredient", "You cannot use the ingredient!"): "这种材料无法使用！",
+    ("DataDisk InventoryActionsEvent CannotUseIngredient", "You cannot use the ingredient!"): "这种材料无法使用！",
+    (TINKER_SNAPSHOT, "=item.the.name|strip="): "=item.name|strip|reviewZhWithoutMark=",
+    ("Tinkering Can'tUnequip", "You can't unequip =object.the.name=."):
+        "你无法卸下=object.name|reviewZhWithoutMark=。",
+    ("Tinkering YouTinkerUp", "You tinker up =num.a.or.x.things#object=!"):
+        "你制造了 =num= 件=object.name:single|reviewZhWithoutMark=！",
+    ("DataDisk You tinker up...", "=subject.Does:tinker= up =number.a.or.cardinal.names#object=!"):
+        "=subject.name|reviewZhWithoutMark=制造了 =number= 件=object.name:single|reviewZhWithoutMark=！",
+    ("Tinkering YouModXToBeY", "You mod =oldname= to be =modtype|color:C=."):
+        "你改装了=oldname|reviewZhWithoutMark=（=modtype|reviewZhWithoutMark|color:C=）。",
+}
 DISASSEMBLY_CONFIRMATIONS = {
     "OwnedByAnother": "=item=不属于你。确定要拆解吗？",
     "StackOwnedByAnother": "这 =count= 件=item=不属于你。确定要全部拆解吗？",
@@ -188,7 +214,7 @@ def add(catalog, merged):
             if text != raw or context not in fragments | DISASSEMBLY_FRAGMENTS:
                 entries[key] = text
     fragments.add(DISK_SKILLS)
-    for key, translation in DISK_DISPLAY.items():
+    for key, translation in (DISK_DISPLAY | TINKER_ACTIONS).items():
         context, raw = key
         node = existing.get(key)
         if node is None:
@@ -196,7 +222,7 @@ def add(catalog, merged):
             source = inputs.get(key)
             if source is not None and source.get("OrderAdjust") is not None:
                 node.set("OrderAdjust", source.get("OrderAdjust"))
-        node.set("Value", translation + MARK)
+        node.set("Value", translation if context == TINKER_SNAPSHOT else translation + MARK)
     entries.update({(DISASSEMBLY_ENTRY, key): text for key, text in DISASSEMBLY_CONFIRMATIONS.items()})
     vendor_labels = ("Look", "Add to trade", "Identify", "Repair", "Recharge", "Read")
     vendor_keys = [VENDOR_TITLE, ALL_FILTER] + [(VENDOR_ACTIONS, label) for label in vendor_labels]

@@ -137,6 +137,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private const string Requires = "\n\n{{rules|Requires:}} ";
         private const string Known = "\n\n{{rules|You already know this recipe.}}";
         private const string Navigation = "< {{W|7}} Journal | Skills {{W|9}} >";
+        private const string MissingIngredient = "Tinkering MissingIngredient";
+        private const string DiskIngredient = "DataDisk InventoryActionsEvent MissingIngredientList";
 
         private static IEnumerable<MethodBase> TargetMethods()
         {
@@ -147,6 +149,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             yield return AccessTools.Method(typeof(TinkeringScreen), nameof(TinkeringScreen.Show),
                 new[] { typeof(GameObject), typeof(GameObject), typeof(IEvent) });
             yield return AccessTools.Method(typeof(TinkeringScreen), nameof(TinkeringScreen.PerformUITinkerMod));
+            yield return AccessTools.Method(typeof(TinkeringScreen), nameof(TinkeringScreen.PerformUITinkerBuild));
         }
 
         private static string Translate(string scope, string raw)
@@ -174,7 +177,53 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return name == recipe.DisplayName ? name : name + Mark;
         }
 
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        private static string CaptureIngredientName(string name, ref List<string> names)
+        {
+            if (QuestText.IsChinese)
+                (names ??= new List<string>()).Add(name);
+            return name;
+        }
+
+        private static object IngredientDisplayArgument(object original, List<string> names)
+            => names != null && Strings.TryGetString(MissingIngredient,
+                "You don't have the required ingredient: =ingredients.orList=!", out _)
+                    ? names : original;
+
+        private static ReplaceBuilder DiskIngredientFrame(string context, string key)
+        {
+            if (Strings.DebugEnabled || Strings.TryGetString(context, key, out _))
+                return Strings._T(context, key);
+            return key.Replace(".orlist=", ".orList=").StartReplace();
+        }
+
+        private static void BindIngredientNames(List<CodeInstruction> code, ILGenerator generator)
+        {
+            var sampleName = AccessTools.Method(typeof(TinkeringHelpers), nameof(TinkeringHelpers.TinkeredItemShortDisplayName));
+            var argument = AccessTools.Method(typeof(ReplaceBuilder), nameof(ReplaceBuilder.SetArgument),
+                new[] { typeof(string), typeof(object), typeof(bool) });
+            var contexts = Enumerable.Range(0, code.Count).Where(i => code[i].LoadsConstant(MissingIngredient)).ToArray();
+            if (contexts.Length != 1)
+                return;
+            int frame = contexts[0];
+            var sources = Enumerable.Range(0, frame).Where(i => code[i].Calls(sampleName)).ToArray();
+            var destinations = Enumerable.Range(frame, code.Count - frame - 4)
+                .Where(i => code[i].LoadsConstant("ingredients") && code[i + 1].IsLdloc()
+                    && code[i + 2].opcode == OpCodes.Ldc_I4_0 && code[i + 3].Calls(argument)).ToArray();
+            if (sources.Length != 1 || destinations.Length != 1)
+                return;
+            var names = generator.DeclareLocal(typeof(List<string>));
+            code.InsertRange(destinations[0] + 2, new[] {
+                new CodeInstruction(OpCodes.Ldloc, names),
+                CodeInstruction.Call(typeof(TinkeringDisplayRoutes), nameof(IngredientDisplayArgument)),
+            });
+            code.InsertRange(sources[0] + 1, new[] {
+                new CodeInstruction(OpCodes.Ldloca, names),
+                CodeInstruction.Call(typeof(TinkeringDisplayRoutes), nameof(CaptureIngredientName)),
+            });
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original,
+            ILGenerator generator)
         {
             var code = instructions.ToList();
             var field = AccessTools.Field(typeof(TinkerData), nameof(TinkerData.DisplayName));
@@ -226,6 +275,17 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (sites.Length == (original.GetParameters()[0].ParameterType == typeof(GetDisplayNameEvent) ? 2 : 1))
                 foreach (int i in sites)
                     Replace(i, schematic);
+            if (original.DeclaringType == typeof(TinkeringScreen))
+                BindIngredientNames(code, generator);
+            else if (original.GetParameters()[0].ParameterType == typeof(InventoryActionEvent))
+            {
+                var template = AccessTools.Method(typeof(IComponent<GameObject>), "_T", new[] { typeof(string), typeof(string) });
+                var frames = Enumerable.Range(0, code.Count - 2).Where(i => code[i].LoadsConstant(DiskIngredient)
+                    && code[i + 1].LoadsConstant("You don't have the required ingredient: =ingredientList.orlist=")
+                    && code[i + 2].Calls(template)).ToArray();
+                if (frames.Length == 1)
+                    Replace(frames[0] + 2, AccessTools.Method(typeof(TinkeringDisplayRoutes), nameof(DiskIngredientFrame)));
+            }
             return code;
 
             void Replace(int index, MethodInfo method)

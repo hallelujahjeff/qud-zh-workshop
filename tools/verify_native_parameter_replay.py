@@ -37,7 +37,7 @@ from end_game_catalog import CONFIRM, CULT, SAVE_RESULT
 from creature_notice_catalog import RUNTIME_FIELDS, TEMPERATURES
 from remaining_notice_catalog import (BAETYL_FRAMES, CONSUMED, DISASSEMBLY, DISASSEMBLY_ENTRY, DISK_DISPLAY, RECHARGE, RITUAL,
                                       TINKERING, TRADE_CATEGORY_UI, TRADE_DROP_REFUSAL, TRADE_SETTLEMENT, VENDOR_ACTIONS, VENDOR_RECHARGE,
-                                      VENDOR_REPAIR_IDENTIFY, VENDOR_TITLE)
+                                      TINKER_ACTIONS, TINKER_SNAPSHOT, VENDOR_REPAIR_IDENTIFY, VENDOR_TITLE)
 from damage_death_catalog import RUNTIME as DAMAGE_DEATH
 from special_death_catalog import ROCKS, SCOPE as SPECIAL_DEATH
 from native_template_catalog import DESCRIPTION_SCOPE
@@ -251,6 +251,17 @@ def verify(game, merged, review, audit, out):
                 expected = expected.replace("没有元件", "没有工匠元件")
             elif case["context"] == "DataDisk InventoryActionEvent YouLearnMod":
                 expected = expected.replace("你掌握了", "你学会了「", 1).replace("}}改装。", "}}」改装。")
+            fixtures[index] = case = dict(case, expected=expected, suffix=STATUS_MARK)
+        if (case["context"], case["id"]) in TINKER_ACTIONS and case["context"] != TINKER_SNAPSHOT:
+            context, expected = case["context"], case["expected"]
+            if context == "Tinkering YouModXToBeY":
+                expected = expected.replace("，现在它是", "（", 1).removesuffix("。") + "）。"
+            elif context == "Tinkering Don'tHaveRequiredSkill":
+                expected = expected.replace("你还没学会所需的技能「", "你缺少所需技能：", 1).replace("」！", "！")
+            elif context == "Tinkering MissingIngredient":
+                expected = expected.replace("以下材料", "所需材料", 1).removesuffix("！") + "。"
+            elif context == "DataDisk You tinker up...":
+                expected = expected.replace("造出了", "制造了", 1)
             fixtures[index] = case = dict(case, expected=expected, suffix=STATUS_MARK)
         if case["context"] in MARKOV_READING | RECOILER_REVIEWED.keys() | {SPOT, TWO_HEADED, MEAL, CHAVVAH, MAP_SHARE, RECIPE_OFFER, PELLET, TONGUE}:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
