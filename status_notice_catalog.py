@@ -34,6 +34,9 @@ MELEE_GUARD = "QudL10n.RightPanelLog.MeleeGuard"
 STATUS_FEEDBACK = "QudL10n.Character.StatusFeedback"
 CRIPPLE_NOTICE = "QudL10n.RightPanelLog.LOC-001883"
 CRACKED_NOTICE = "QudL10n.RightPanelLog.LOC-002337"
+RUSTED_NOTICE = "QudL10n.RightPanelLog.Rusted"
+BROKEN_PARTICLE = "Broken Effect Particle Text"
+BROKEN_EQUIP = "Broken Effect Equip Fail Player Message"
 REALITY_CONTEST = "QudL10n.LOC-002262"
 STUCK_STATE = "QudL10n.LOC-007688"
 STUCK_DETAILS = "Stuck Effect Details"
@@ -388,6 +391,17 @@ def add(catalog, merged, release, audit):
     cracked_tag = "[{{r|cracked}}]"
     tag = CLEAN.sub("", value(inputs["ShatteredArmor Display Name Tag", cracked_tag]))
     write(STATUS_FEEDBACK, cracked_tag, tag.replace("破裂", "开裂") + MARK)
+    rusted_name = "{{r|rusted}}"
+    rusted_tag = f"[{rusted_name}]"
+    state("XRL.World.Effects.Rusted", rusted_name, CLEAN.sub("", value(inputs["QudL10n.LOC-007672", rusted_name])) + MARK)
+    for key in ("DustParticle", "RustParticle", rusted_tag):
+        text = CLEAN.sub("", value(inputs[RUSTED_NOTICE, key]))
+        write(STATUS_FEEDBACK, key, text.replace("生锈", "锈蚀") + MARK)
+    write(STATUS_FEEDBACK, "RustedEquip", "=item=锈蚀严重，无法装备！" + MARK)
+    broken_particle = "*=subject.name:withTitles|strip= broken*"
+    write(BROKEN_PARTICLE, broken_particle, "*=subject.name:withTitles|strip=已损坏*" + MARK)
+    broken_equip = "You can't equip =object.the.name=, =object.itis= broken!"
+    write(BROKEN_EQUIP, broken_equip, "=object.name|reviewZhWithoutMark=已损坏，无法装备！" + MARK)
     for kind, group, raw in ARMOR_PANEL_TEMPLATES:
         text = CLEAN.sub("", value(inputs[f"{kind} {group}", raw])).replace("=penalty=", "=amount=")
         if text.count("=amount=") != 1:

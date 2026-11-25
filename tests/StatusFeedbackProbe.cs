@@ -32,6 +32,7 @@ internal static partial class QuestPreviewProbe
         internal (string Stat, int Difficulty, string Vs) SaveInputs = ("Toughness", 12, "Stun");
         internal int LogsAtParticle;
         internal bool PopupLogs;
+        internal (GameObject Item, string Reason, string ThirdPerson, string Display, int LogCount) RustDeath;
         internal readonly List<(string Text, char Color)> Particles = new();
         internal readonly List<string> Popups = new();
     }
@@ -276,6 +277,142 @@ internal static partial class QuestPreviewProbe
             "A status or switch message changed its popup channel.");
         feedback.Popups.Add(Message);
         return false;
+    }
+
+    private static bool FeedbackRustDeath(GameObject __instance, string Reason, string ThirdPersonReason)
+    {
+        if (feedback?.Actor != __instance || Reason != "You were reduced to dust.")
+            return true;
+        var type = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.SpecialDeathText");
+        string display = (string)AccessTools.Method(type, "AtDeath").Invoke(null, new object[] { __instance, Reason });
+        feedback.RustDeath = (__instance, Reason, ThirdPersonReason, display, stepOutput.Count);
+        return false;
+    }
+
+    private static void VerifyEquipmentStates(bool chinese, GameObject player, GameObject other)
+    {
+        string Text(string zh, string en) => chinese ? zh + StatusMark : en;
+        string Plain(string text) => ColorUtility.StripFormatting(text);
+        void RustLog(string itemName, string zh, string en)
+        {
+            string line = stepOutput.Count == 1 ? Plain(stepOutput[0].Message) : "";
+            Check(stepOutput.Count == 1 && stepOutput[0].Channel == "log"
+                && line.Contains(itemName) && line.Contains(chinese ? zh : en)
+                && (!chinese || !Regex.IsMatch(line, @"\b(it|his|either|your|the)\b", RegexOptions.IgnoreCase)),
+                "The existing rust log did not resolve: " + string.Join(",", stepOutput));
+        }
+
+        GameObject Item(bool plural = false)
+        {
+            string name = plural ? chinese ? "铁护腕" : "iron bracers" : chinese ? "铁盾" : "iron shield";
+            var item = new GameObject { Render = new Render { DisplayName = "{{Y|" + name + "}}", Visible = true },
+                GenderName = plural ? "equipment-plural" : "neuter" };
+            GC.SuppressFinalize(item);
+            item.SetBlueprint(new GameObjectBlueprint { Name = name, Tags = new Dictionary<string, string>() });
+            item.Physics = new Physics { ParentObject = item, _CurrentCell = player.CurrentCell };
+            item.Statistics["Speed"] = new Statistic(new StatisticBlueprint { Name = "Speed", Minimum = -1000 }) { Owner = item, _Value = 100 };
+            feedback = new StatusFeedbackFixture { Actor = item, Visible = true, PopupLogs = true };
+            stepOutput.Clear();
+            return item;
+        }
+
+        foreach (bool plural in new[] { false, true })
+        {
+            var item = Item(plural);
+            Check(!item.ApplyEffect(new Rusted()) && feedback.Particles.Count == 0, "A nonmetal item rusted.");
+            item.AddPart(new Metal { ParentObject = item }, DoRegistration: false);
+            feedback.RejectEvent = "ApplyRusted";
+            Check(!item.ApplyEffect(new Rusted()) && feedback.Particles.Count == 0, "The rust veto was bypassed.");
+            feedback.RejectEvent = null;
+            var effect = new Rusted();
+            string baseName = item.DisplayNameOnlyStripped;
+            if (plural)
+            {
+                item.Physics.InInventory = player;
+                feedback.Actor = player;
+            }
+            Check(item.ApplyEffect(effect) && item.Stat("Speed") == 30 && feedback.LogsAtParticle == 0,
+                "Rust no longer applies its original stat shift before the item can be used again.");
+            Check(feedback.Particles.SequenceEqual(new[] { (Text("*" + baseName + "锈蚀*", "*" + baseName + " rusted*"), 'r') }),
+                "The first rust particle changed its name or color: " + string.Join(",", feedback.Particles));
+            RustLog(baseName, "锈", plural ? " rust." : " rusts.");
+            string tag = Text("[{{r|锈蚀}}]", "[{{r|rusted}}]");
+            Check(item.GetDisplayName().Contains(tag) && item.GetDisplayName(Reference: true).Contains(tag)
+                && effect.DisplayName == "{{r|rusted}}", "Rust changed its tag reference gate or stored effect: " + item.GetDisplayName());
+
+            foreach (bool automatic in new[] { false, true })
+            foreach (bool isPlayer in new[] { false, true })
+            {
+                feedback.Popups.Clear();
+                var attempt = Event.New("BeginBeingEquipped").SetParameter("Equipper", isPlayer ? player : other)
+                    .SetParameter("AutoEquipTry", automatic ? 1 : 0);
+                string english = "You can't equip " + item.t() + ", " + item.itis + " badly rusted!";
+                string expected = Text(baseName + "锈蚀严重，无法装备！", english);
+                Check(!effect.FireEvent(attempt), "Rust no longer rejects the original equip event.");
+                string failure = attempt.GetStringParameter("FailureMessage");
+                Check((automatic ? (chinese ? ColorUtility.StripFormatting(failure) : failure) == expected : string.IsNullOrEmpty(failure))
+                    && feedback.Popups.Select(text => chinese ? ColorUtility.StripFormatting(text) : text)
+                        .SequenceEqual(isPlayer && !automatic ? new[] { expected } : Array.Empty<string>()),
+                    "The rust equip refusal changed its channels or name: " + failure + " / " + string.Join(",", feedback.Popups));
+                if (chinese && (automatic || isPlayer))
+                    Check((automatic ? failure : feedback.Popups[0]).Contains("{{Y|" + baseName + "}}"),
+                        "The rust equip refusal lost the item's color.");
+            }
+
+            if (plural)
+            {
+                Check(item.RemoveEffect(effect) && item.Stat("Speed") == 100 && !item.GetDisplayName().Contains(tag),
+                    "Repair left the rust tag or speed penalty behind.");
+                continue;
+            }
+            feedback.Particles.Clear();
+            stepOutput.Clear();
+            string dustName = item.DisplayNameOnlyStripped;
+            Check(item.ApplyEffect(new Rusted()) && feedback.RustDeath.Item == item
+                && feedback.RustDeath.Reason == "You were reduced to dust."
+                && feedback.RustDeath.ThirdPerson.EndsWith(" @@reduced to dust.", StringComparison.Ordinal),
+                "Rust no longer calls the stock death path with its original reasons: " + feedback.RustDeath);
+            Check(feedback.Particles.SequenceEqual(new[] { (Text("*" + dustName + "锈成尘土*", "*" + dustName + " reduced to dust*"), 'r') })
+                && feedback.LogsAtParticle == 0 && feedback.RustDeath.LogCount == 1,
+                "The second rust particle changed its name, color or order: " + string.Join(",", feedback.Particles));
+            RustLog(baseName, "尘土", " reduced to dust!");
+            Check(chinese ? Plain(feedback.RustDeath.Display) == baseName + "锈成了尘土。" + StatusMark
+                : feedback.RustDeath.Display == null, "The stock special death display did not resolve: " + feedback.RustDeath);
+        }
+
+        var hidden = Item();
+        hidden.AddPart(new Metal { ParentObject = hidden }, DoRegistration: false);
+        hidden.SetIntProperty("Creature", 1);
+        feedback.Visible = false;
+        Check(hidden.ApplyEffect(new Rusted()) && !hidden.ApplyEffect(new Rusted()) && feedback.Particles.Count == 0
+            && feedback.RustDeath.Item == null, "A hidden creature showed a rust particle or died from repeat rust.");
+
+        foreach (bool held in new[] { false, true })
+        {
+            var brokenItem = Item();
+            brokenItem.SetIntProperty("Breakable", 1);
+            if (held)
+            {
+                brokenItem.Physics.InInventory = player;
+                feedback.Actor = player;
+            }
+            var broken = new Broken();
+            Check(brokenItem.ApplyEffect(broken) && !brokenItem.ApplyEffect(new Broken()), "The stock breakage gate changed.");
+            string brokenTag = chinese ? "[{{r|损坏}}]" : "[{{r|broken}}]";
+            Check(broken.DisplayName == (chinese ? "{{r|损坏}}" : "{{r|broken}}")
+                && brokenItem.GetDisplayName().Contains(brokenTag) && !brokenItem.GetDisplayName(Reference: true).Contains(brokenTag),
+                "The Workshop's stock breakage labels were not used: " + broken.DisplayName + " / " + brokenItem.GetDisplayName());
+            char color = held ? ColorCoding.ConsequentialColorChar(null, player) : 'R';
+            Check(feedback.Particles.SequenceEqual(new[] { (Text("*铁盾已损坏*", "*iron shield broken*"), color) }),
+                "The stock breakage particle did not resolve: " + string.Join(",", feedback.Particles));
+            var brokenAttempt = Event.New("BeginBeingEquipped").SetParameter("Equipper", player).SetParameter("AutoEquipTry", 1);
+            Check(!broken.FireEvent(brokenAttempt), "A broken item was allowed to equip.");
+            string brokenFailure = brokenAttempt.GetStringParameter("FailureMessage");
+            Check(chinese ? Plain(brokenFailure) == "铁盾已损坏，无法装备！" + StatusMark
+                : brokenFailure == "You can't equip " + brokenItem.t() + ", " + brokenItem.itis + " broken!",
+                "The stock breakage refusal is incomplete: " + brokenFailure);
+        }
+        System.Console.WriteLine("Equipment states: rust/speed, color and visibility, singular/plural equip refusal, repair, death projection and stock breakage checked.");
     }
 
     private static bool FeedbackIsVisible(GameObject __instance, ref bool __result)
@@ -738,6 +875,7 @@ internal static partial class QuestPreviewProbe
             (typeof(Paralyzed), nameof(Paralyzed.Apply), stockApply, 1),
             (typeof(Paralyzed), nameof(Paralyzed.FireEvent), new[] { typeof(Event) }, 1),
             (typeof(Prone), nameof(Prone.Apply), stockApply, 1),
+            (typeof(Rusted), nameof(Rusted.HandleEvent), new[] { typeof(GetDisplayNameEvent) }, 1),
             (typeof(Scintillating), nameof(Scintillating.Apply), stockApply, 1),
             (typeof(ShatteredArmor), nameof(ShatteredArmor.HandleEvent), new[] { typeof(GetDisplayNameEvent) }, 1),
             (typeof(Stun), nameof(Stun.Apply), stockApply, 1),
@@ -753,17 +891,20 @@ internal static partial class QuestPreviewProbe
         Check(cripple.Count(op => op.Calls(AccessTools.Method(patch, "CrippleDuration"))) == 1
             && (string)translate.Invoke(null, new object[] { "*custom status*" }) == "*custom status*",
             "The original cripple counter or unmatched text fallback was not preserved.");
-        var armorCaption = AccessTools.Method(patch, "ArmorCaption");
-        foreach (var (type, sites) in new[] { (typeof(ShatterArmor), 2), (typeof(ShatterMentalArmor), 2), (typeof(ShatteredArmor), 1) })
+        var statusCaption = AccessTools.Method(patch, "StatusCaption");
+        foreach (var (type, sites) in new[] { (typeof(ShatterArmor), 2), (typeof(ShatterMentalArmor), 2), (typeof(ShatteredArmor), 1), (typeof(Rusted), 2) })
         {
             var target = AccessTools.Method(type, "Apply", stockApply);
-            int actual = PatchProcessor.GetCurrentInstructions(target).Count(op => op.Calls(armorCaption));
+            int actual = PatchProcessor.GetCurrentInstructions(target).Count(op => op.Calls(statusCaption));
             Check(actual == sites, $"Expected {sites} localized particle sites in {type.Name}, found {actual}.");
         }
         Check(PatchProcessor.GetCurrentInstructions(AccessTools.Method(typeof(ShatteredArmor), nameof(ShatteredArmor.Apply), stockApply))
             .Count(op => op.Calls(AccessTools.Method(patch, "CrackedLog"))) == 1
-            && (string)armorCaption.Invoke(null, new object[] { "test (", "3", ")", "Unmatched" }) == "test (3)",
+            && (string)statusCaption.Invoke(null, new object[] { "test (", "3", ")", "Unmatched" }) == "test (3)",
             "The equipment log hook or missing-frame fallback was not preserved.");
+        Check(PatchProcessor.GetCurrentInstructions(AccessTools.Method(typeof(Rusted), nameof(Rusted.FireEvent), new[] { typeof(Event) }))
+            .Count(op => op.Calls(AccessTools.Method(patch, "RustedEquipMessage"))) == 1,
+            "The rust equip failure must translate once before its two stock channels.");
 
         var fixture = new Harmony("hallelujahjeff.qud.zh.status.feedback.fixture");
         void Prefix(MethodBase target, string name, int priority = Priority.Last)
@@ -804,6 +945,7 @@ internal static partial class QuestPreviewProbe
             Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.ParticleText),
                 new[] { typeof(string), typeof(char), typeof(bool), typeof(float), typeof(float) }), nameof(FeedbackParticle));
             Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.PlayWorldSound)), nameof(SkipConsumedUi));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.Die)), nameof(FeedbackRustDeath));
             Prefix(AccessTools.Method(typeof(Popup), nameof(Popup.Show)), nameof(FeedbackPopup), Priority.First);
             Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.IsVisible), Type.EmptyTypes), nameof(FeedbackIsVisible), Priority.First);
             Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.FireEvent), new[] { typeof(string) }), nameof(FeedbackCancel));
@@ -1084,6 +1226,8 @@ internal static partial class QuestPreviewProbe
                     "Equipment repair did not restore armor or clear its display tag.");
             }
             System.Console.WriteLine($"Armor feedback: {samples - armorStart} stock scenarios, five particles, display tag, and ordered player log passed.");
+            Start();
+            VerifyEquipmentStates(chinese, feedback.Actor, Person(false, mobile: true, feet: true));
 
             var subject = Start();
             var support = Person(false, mobile: false, feet: false);
@@ -1107,6 +1251,11 @@ internal static partial class QuestPreviewProbe
                     && panel.Book.Contains(detail.Replace("\n", "\n  ")),
                     "Wrong named status panel: " + effect.GetType().Name + " / " + panel);
             }
+
+            var rusty = new Rusted();
+            Show(rusty);
+            CheckPanel(rusty, Text("运作异常，无法装备。\n再次锈蚀时会化为尘土。", rusty.GetDetails()),
+                Text("{{r|锈蚀}}", "{{r|rusted}}"));
 
             foreach (bool lying in new[] { false, true })
             {

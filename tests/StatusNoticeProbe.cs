@@ -51,7 +51,8 @@ internal static partial class QuestPreviewProbe
         var avoid = typeof(XRLCore).GetField("PlayerAvoid");
         avoid.SetValue(core, Activator.CreateInstance(avoid.FieldType));
         XRLCore.Core = core;
-        Gender.Genders = new StringMap<Gender> { ["neuter"] = new Gender("neuter") };
+        Gender.Genders = new StringMap<Gender> { ["neuter"] = new Gender("neuter"),
+            ["equipment-plural"] = new Gender("equipment-plural", _Plural: true, _Subjective: "they") };
         PronounSet.DefaultPlayer = new PronounSet(_Subjective: "you", _Objective: "you", _PossessiveAdjective: "your");
         try
         {

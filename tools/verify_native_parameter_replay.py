@@ -28,7 +28,7 @@ from status_notice_catalog import (
     CRACKED_NOTICE, CRIPPLE_NOTICE, EFFECT_PANEL_SCOPE, ENGULFMENT, MELEE_GUARD, MELEE_HIT, MELEE_INTERRUPT, MELEE_OUTCOME, STATUS_FEEDBACK,
     REALITY_CONTEST, TRAP_CAUSE, TWO_HEADED,
     STUCK_DETAILS, STUCK_FALLBACK, STUCK_MOVE, STUCK_NAMED, STUCK_PARTICLE, STUCK_STATE,
-    COMPANION,
+    BROKEN_EQUIP, BROKEN_PARTICLE, COMPANION,
 )
 from cookbook_catalog import CLUES as TITLE_CLUES, FOCAL, INCANTATION_MODIFIER, READING as MARKOV_READING, SCOPE as TITLE_SCOPE, SPEECH
 from journal_note_catalog import CHAVVAH, REVEAL as OBSERVATION_REVEAL, SHARE as MAP_SHARE
@@ -294,7 +294,7 @@ def verify(game, merged, review, audit, out, payload):
         if case["context"] in ITEM_RULES:
             expected = case["expected"].replace("热伤害", "高温伤害") if case["context"].startswith("AttackerElementalDamage ") else case["expected"]
             fixtures[index] = case = dict(case, expected=expected, suffix=STATUS_MARK)
-        if case["context"] == REALITY_CONTEST:
+        if case["context"] in {BROKEN_EQUIP, BROKEN_PARTICLE, REALITY_CONTEST}:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if case["context"].startswith(VILLAGE_WALL):
             expected = case["expected"]
