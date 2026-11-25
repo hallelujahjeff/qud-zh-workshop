@@ -433,6 +433,20 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return original;
             if (fragment && MeleeNoticeText.DisplayHit(raw, source, physics.ParentObject) is string hit)
                 return hit;
+            if (CirculatoryNoticeText.DamageKind(raw, damage) is string loss)
+            {
+                string lossShape = fragment ? "Fragment" : damage.Amount > 0 ? "Positive" : "Zero";
+                if (Strings.TryGetString(CirculatoryNoticeText.DamageScope, loss + "." + lossShape, out string frame))
+                {
+                    var victim = physics.ParentObject;
+                    string name = fragment ? "" : CombatNoticeText.Actor(victim);
+                    if (!fragment && !victim.IsPlayer() && victim.Holder is GameObject owner)
+                        name = CombatNoticeText.Actor(owner) + "的" + name;
+                    return frame.StartReplace().SetArgument("target", NativeParameterReplacers.StripRoundMarks(name), Silent: true)
+                        .SetArgument("amount", damage.Amount, Silent: true)
+                        .SetArgument("damageType", damageType ?? "damage", Silent: true).ToString();
+                }
+            }
             bool enclosure = ReferenceEquals(raw, EnclosureDamageSourcePatch.Message);
             bool sitting = ReferenceEquals(raw, SittingDamageSourcePatch.WithSeat) || raw == SittingDamageSourcePatch.WithoutSeat;
             string gasDetail = GasDetail(raw, request);

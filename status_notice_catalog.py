@@ -27,6 +27,8 @@ CAMPFIRE_PATCHED = {"LOC-019653", "LOC-019654"}
 CAMPFIRE_REUSED = {"LOC-019656", "LOC-019657"}
 CAMPFIRE_BOOK = "LOC-019655"
 MARK = "〔第2轮〕"
+CIRCULATORY_DAMAGE = "QudL10n.RightPanelLog.LOC-013176"
+BLEEDING_DISPLAY = "QudL10n.RightPanelLog.Bleeding"
 REPUTATION_CHANGE = "QudL10n.RightPanelLog.Reputation"
 REPUTATION_PROMOTION = "QudL10n.RightPanelLog.ReputationRank"
 REPUTATION_SHRINES = ("QudL10n.RightPanelLog.LOC-000831", "QudL10n.RightPanelLog.LOC-000832")
@@ -322,6 +324,32 @@ def add(catalog, merged, release, audit):
 
     def state(kind, raw, text):
         write(EFFECTS, EFFECTS + ":EffectName:" + part(kind) + raw, text)
+
+    loss_context = "QudL10n.RightPanelLog.CirculatoryLoss"
+    for key in ("bleeding", "leaking", "oozing", "fluxing", "hemorrhaging"):
+        text = CLEAN.sub("", value(inputs[loss_context, key])).replace("渗出通量液", "逸流")
+        write(BLEEDING_DISPLAY, "Term." + key, "大出血" if key == "hemorrhaging" else text)
+    for key, text in (("bleeding", "鼻出血"), ("leaking", "鼻部泄漏"), ("oozing", "鼻部渗液"), ("fluxing", "鼻部逸流")):
+        write(BLEEDING_DISPLAY, "Term.nasal-" + key, text)
+    write(BLEEDING_DISPLAY, "State.Nasal", "鼻部=loss=" + MARK)
+    write(BLEEDING_DISPLAY, "State.Cerebral", "脑部=loss=" + MARK)
+    for action in ("Start", "Stop"):
+        for count in ("nose", "noses"):
+            for wound in (0, 1):
+                key = f"Nasal.{action}.{count}.{wound}"
+                write(BLEEDING_DISPLAY, key, CLEAN.sub("", value(inputs[BLEEDING_DISPLAY, key])) + MARK)
+    for kind in ("bleeding", "leaking", "oozing", "fluxing", "hemorrhaging",
+                 "nasal-bleeding", "nasal-leaking", "nasal-oozing", "nasal-fluxing",
+                 "SunderNosebleed", "SunderProcessor", "SunderHemorrhage", "SunderPsychic"):
+        scope = "QudL10n.RightPanelLog.LegacyDamage" if kind.startswith("Sunder") else CIRCULATORY_DAMAGE
+        for shape in ("Fragment", "Positive", "Zero"):
+            key = kind + "." + shape
+            if kind == "hemorrhaging":
+                text = value(inputs[scope, "bleeding." + shape]).replace("流血", "大出血")
+            else:
+                text = value(inputs[scope, key])
+            text = CLEAN.sub("", text).replace("渗出通量液", "逸流")
+            write(CIRCULATORY_DAMAGE, key, text.replace("=type|", "=damageType|") + MARK)
 
     for scope, expected in ((REPUTATION_CHANGE, 14), (REPUTATION_PROMOTION, 1),
                             (REPUTATION_SHRINES[0], 9), (REPUTATION_SHRINES[1], 10)):

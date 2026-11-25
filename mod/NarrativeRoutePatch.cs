@@ -855,6 +855,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal static string LossName(string kind)
         {
             string name = NativeParameterReplacers.StripRoundMarks(kind).Trim();
+            if (CirculatoryNoticeText.Word(name) is string word)
+                return word;
             string reviewed = Text("Loss:" + name);
             if (reviewed != null)
                 return reviewed;

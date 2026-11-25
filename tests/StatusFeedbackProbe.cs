@@ -3391,6 +3391,70 @@ internal static partial class QuestPreviewProbe
         System.Console.WriteLine("Recovery: six legacy subject forms, two native firefighting templates, four stock healing cases, signed loss, and six bleeding cases.");
     }
 
+    private static int nasalFaces;
+
+    private static bool BleedingFaceCount(string Type, ref int __result)
+    {
+        if (Type != "Face")
+            return true;
+        __result = nasalFaces;
+        return false;
+    }
+
+    private static void VerifyNosebleedNotices(bool chinese, GameObject player, GameObject witness)
+    {
+        var fixture = new Harmony("qud.zh.nosebleed.fixture");
+        var count = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.GetBodyPartCount), new[] { typeof(string) });
+        fixture.Patch(count, prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(BleedingFaceCount))));
+        try
+        {
+            foreach (var actor in new[] { player, witness })
+            foreach (bool multiple in new[] { true, false })
+            foreach (bool another in new[] { true, false })
+            {
+                nasalFaces = multiple ? 2 : 1;
+                feedback = new StatusFeedbackFixture { Actor = actor, Visible = true, PopupLogs = true };
+                stepOutput.Clear();
+                actor.Effects.Clear();
+                if (another)
+                    actor.Effects.Add(new Nosebleed { Object = actor });
+                const string loss = "oozing";
+                var effect = new Nosebleed { Object = actor, CirculatoryLossTerm = chinese && actor == witness ? "正在渗漏" : loss,
+                    StartMessageUsePopup = true, StopMessageUsePopup = true };
+                effect.StartMessage(actor);
+                effect.StopMessage(actor);
+                string natural = (actor == player ? "你" : "旅伴") + "的" + (multiple ? "几个鼻子" : "鼻子");
+                string original = ColorUtility.StripFormatting(actor.Poss(multiple ? "noses" : "nose").Capitalize());
+                string[] expected = chinese ? new[] {
+                    natural + (another ? "渗液加重了。" : "开始渗液了。") + StatusMark,
+                    natural + (another ? "渗液减轻了。" : "不再渗液了。") + StatusMark,
+                } : new[] {
+                    original + (multiple ? " begin " : " begins ") + loss + (another ? " more heavily." : "."),
+                    original + (multiple ? " stop " : " stops ") + loss + (another ? " quite so heavily." : "."),
+                };
+                Check(stepOutput.Select(entry => entry.Channel).SequenceEqual(new[] { "log", "log" })
+                    && stepOutput.Select(entry => ColorUtility.StripFormatting(entry.Message)).SequenceEqual(expected)
+                    && feedback.Popups.Count == 0, "Nasal feedback changed original order, channel or clause: " + string.Join(" / ", stepOutput));
+                if (actor == witness)
+                {
+                    feedback.Visible = false;
+                    stepOutput.Clear();
+                    effect.StartMessage(actor);
+                    effect.StopMessage(actor);
+                    Check(stepOutput.Count == 0, "Nasal feedback exposed an invisible witness.");
+                }
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            player.Effects.Clear();
+            witness.Effects.Clear();
+            stepOutput.Clear();
+        }
+        System.Console.WriteLine("Nasal feedback: all eight stock callbacks, player and witness, visibility and original log-only behavior.");
+    }
+
     private static void VerifyWindup(bool chinese, GameObject player, GameObject witness, GameObject device)
     {
         var fixture = new Harmony("hallelujahjeff.qud.zh.windup.fixture");
@@ -3671,6 +3735,7 @@ internal static partial class QuestPreviewProbe
             var recoveryActor = Start();
             VerifySleepAndFirefighting(chinese, recoveryActor, Person(false, mobile: false, feet: false), Person(false, mobile: true, feet: true));
             VerifyRecoveryNotices(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
+            VerifyNosebleedNotices(chinese, recoveryActor, Person(false, mobile: true, feet: true));
             VerifyHolographicBleeding(chinese, recoveryActor, Person(false, mobile: true, feet: true));
             VerifyPoweredDevices(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
             VerifyWindup(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: false, feet: false));

@@ -12,9 +12,12 @@ using XRL.Blueprints;
 using XRL.Collections;
 using XRL.Core;
 using XRL.Language;
+using XRL.Liquids;
 using XRL.UI;
 using XRL.World;
+using XRL.World.Effects;
 using XRL.World.Parts;
+using XRL.World.Parts.Mutation;
 using XRL.World.Text;
 
 internal static partial class QuestPreviewProbe
@@ -307,6 +310,138 @@ internal static partial class QuestPreviewProbe
     private static bool damageUsesNativeEmit;
     private static bool expectStockGasDiagnostic;
 
+    private sealed class PersistentBleedProbe : Bleeding
+    {
+        public override bool RecoveryChance(int ReduceSaveTargetBy = 1, bool ReduceFirst = false) => false;
+    }
+
+    private static bool circulatoryNoseAvailable;
+
+    private static bool CirculatoryNoseFixture(ref bool __result)
+    {
+        __result = circulatoryNoseAvailable;
+        return false;
+    }
+
+    private static void VerifyCirculatoryDamage(bool chinese, string stock, GameObject player, GameObject attacker, Action<bool> reset)
+    {
+        var registry = AccessTools.Field(typeof(LiquidVolume), "_Liquids");
+        var previous = registry.GetValue(null);
+        var liquids = new StringMap<BaseLiquid>();
+        registry.SetValue(null, liquids);
+        var source = XElement.Load(Path.Combine(stock, "Liquids.xml"));
+        try
+        {
+            var initial = new Bleeding();
+            Check(initial.DisplayName == "{{r|bleeding}}" && initial.GetDescription() ==
+                (chinese ? "{{r|流血}}" + StatusMark : initial.DisplayName), "The initial bleeding label changed the original effect state.");
+            foreach (var (name, term, noun, localizedTerm, localizedNoun, shown, nasal) in new[] {
+                ("Blood", "bleeding", "bleed", "流血", "流血", "流血", "鼻出血"),
+                ("GreenGoo", "oozing", "ooze", "正在渗漏", "软泥", "渗液", "鼻部渗液"),
+                ("NeutronFlux", "fluxing", "fluxation", "流变", "流变物", "逸流", "鼻部逸流"),
+                ("Ooze", "oozing", "ooze", "正在渗漏", "软泥", "渗液", "鼻部渗液"),
+                ("Slime", "oozing", "ooze", "正在渗漏", "软泥", "渗液", "鼻部渗液"),
+                ("Sludge", "oozing", "ooze", "正在渗漏", "软泥", "渗液", "鼻部渗液"),
+            })
+            {
+                var node = source.Elements("liquid").Single(liquid => (string)liquid.Attribute("Name") == name);
+                string slug = (string)node.Element("slug"), color = "g";
+                Check((string)node.Element("circulatoryLossTerm") == term && (string)node.Element("circulatoryLossNoun") == noun,
+                    "The supported liquid no longer supplies its original wound vocabulary: " + name);
+                foreach (bool overlay in chinese ? new[] { false, true } : new[] { false })
+                {
+                    string loadedTerm = overlay ? localizedTerm : term, loadedNoun = overlay ? localizedNoun : noun;
+                    var blueprint = Blank<LiquidBlueprint>();
+                    blueprint.Colors = "gG";
+                    blueprint.CirculatoryLossTerm = loadedTerm;
+                    blueprint.CirculatoryLossNoun = loadedNoun;
+                    var liquid = new BaseLiquid { ID = slug, Blueprint = blueprint };
+                    liquids[slug] = liquid;
+                    player.SetStringProperty("BleedLiquid", slug + "-1000");
+                    var bleeding = new PersistentBleedProbe { Object = player, Damage = "2", Owner = attacker, Internal = true };
+                    var label = new Bleeding { Object = player };
+                    var nose = new Nosebleed { Object = player };
+                    bleeding.SyncVersion();
+                    label.SyncVersion();
+                    nose.SyncVersion();
+                    string Colored(string value) => "{{" + color + "|" + value + "}}";
+                    Check(label.DisplayName == Colored(loadedTerm) && label.GetDescription() == (chinese ? Colored(shown) + StatusMark : Colored(term))
+                        && nose.DisplayName == Colored("nose" + loadedNoun) && nose.GetDescription() == (chinese ? Colored(nasal) + StatusMark : Colored("nose" + noun))
+                        && nose.GetStateDescription() == Colored(chinese ? "鼻部" + shown + StatusMark : "nasally " + term),
+                        "Circulatory label lost its actual liquid, anatomy or color: " + label.GetDescription() + " / " + nose.GetStateDescription());
+                    nose.Hemorrhage = true;
+                    Check(nose.GetStateDescription() == Colored(chinese ? "脑部" + shown + StatusMark : "cerebrally " + term),
+                        "Cerebral loss reused the nasal state or lost its color.");
+                    reset(false);
+                    bleeding.ProcessBleeding();
+                    var request = liquidDamageRequest;
+                    string plain = ColorUtility.StripFormatting(stepOutput.Single().Message);
+                    Check(request.GetStringParameter("Message") == "from " + loadedTerm + "." && request.GetGameObjectParameter("Attacker") == attacker
+                        && request.HasFlag("Indirect") && request.GetParameter<Damage>("Damage").HasAttribute("Bleeding")
+                        && player.hitpoints == 98 && plain == (chinese ? "你因" + shown + "受到2点伤害。" + StatusMark
+                            : "You take 2 damage from " + term + "."),
+                        "Original bleed tick changed damage, source, raw event, or localized message: " + plain);
+                }
+            }
+            var battle = new MemberOfPsychicBattle { turnsRemaining = 4 };
+            var sunder = new SunderMind { ParentObject = attacker };
+            foreach (var (hasNose, robot, term, shown) in new[] {
+                (true, false, "nosebleed", "流鼻血"),
+                (false, false, "hemorrhage", "脑出血"),
+                (false, true, "processor leak", "处理器泄漏"),
+            })
+            {
+                reset(false);
+                circulatoryNoseAvailable = hasNose;
+                var part = robot ? player.AddPart(new Robot { ParentObject = player }, DoRegistration: false) : null;
+                try
+                {
+                    sunder.Nosebleed(player, battle);
+                    var request = liquidDamageRequest;
+                    string output = ColorUtility.StripFormatting(stepOutput.Single().Message);
+                    Check(request.GetGameObjectParameter("Attacker") == attacker && request.GetGameObjectParameter("Owner") == attacker
+                        && request.GetParameter<Damage>("Damage").HasAttribute("Circulatory") && player.hitpoints == 99
+                        && request.GetStringParameter("DeathReason") == (chinese ? "你死于" + shown + "。" : "You died from a " + term + ".")
+                        && (chinese ? output == "你因" + shown + "受到1点伤害。" + StatusMark
+                            : output == "You take 1 damage from a " + term + "."),
+                        "The original Sunder Mind producer lost cause, owner, damage or display: "
+                        + request.GetStringParameter("Message") + " / " + output + " / " + request.GetStringParameter("DeathReason"));
+                }
+                finally
+                {
+                    if (part != null)
+                        player.RemovePart(part);
+                }
+            }
+            foreach (var (raw, attributes, shown, fragment) in new[] {
+                ("from a nosebleed.", "Bleeding", "流鼻血", false),
+                ("from a noseleak.", "Bleeding", "鼻部泄漏", false),
+                ("from hemorrhaging.", "Bleeding", "大出血", false),
+                ("from a hemorrhage.", "Physical Circulatory", "脑出血", false),
+                ("from a processor leak.", "Physical Circulatory", "处理器泄漏", true),
+                ("from a psychic attack.", "Physical Circulatory", "心灵攻击", false),
+            })
+            {
+                reset(false);
+                var damage = new Damage(0);
+                damage.AddAttributes(attributes + " Unavoidable IgnoreResist");
+                var request = Event.New("TakeDamage").SetParameter("Damage", damage).SetParameter("Message", raw)
+                    .SetFlag("NoSetTarget", true).SetFlag("NoDamageMessage", fragment);
+                player.Physics.ProcessTakeDamage(request);
+                string output = ColorUtility.StripFormatting(stepOutput.Single().Message);
+                Check(player.hitpoints == 100 && output == (chinese
+                    ? (fragment ? "，源于" + shown + "。" : "你没有因" + shown + "受到伤害。") + StatusMark
+                    : fragment ? raw : "You take no damage " + raw), "Zero/fragment damage had the wrong output: " + output);
+            }
+        }
+        finally
+        {
+            player.RemoveStringProperty("BleedLiquid");
+            registry.SetValue(null, previous);
+        }
+        Console.WriteLine("Circulatory damage: six stock liquids and installed aliases, original bleed ticks, nose and cerebral labels, zero damage and fragment outlets.");
+    }
+
     private static void VerifyGasDamageNotices(bool chinese, XRLCore core, string stock, Func<string, GameObject> makeObject)
     {
         var config = XElement.Load(Path.Combine(stock, "ObjectBlueprints/PhysicalPhenomena.xml"));
@@ -346,6 +481,8 @@ internal static partial class QuestPreviewProbe
             Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.FireEvent), new[] { typeof(Event) }), nameof(RouteLiquidDamage));
             Prefix(AccessTools.Method(typeof(Damage), nameof(Damage.PlaySound)), nameof(SkipConsumedUi));
             Prefix(AccessTools.Method(typeof(Cell), nameof(Cell.IsVisible), Type.EmptyTypes), nameof(FixtureNoCellVisibility));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.CanHaveNosebleed)), nameof(CirculatoryNoseFixture));
+            VerifyCirculatoryDamage(chinese, stock, player, creator, Start);
             foreach (var (objectName, blueprintName, cause, label) in new[] {
                 ("AcidGas", "AcidGas", "{{G|acid}}", "{{G|酸雾}}"),
                 ("DefoliantGas", "DefoliantGas", "{{y|defoliant}}", "{{y|脱叶剂}}"),

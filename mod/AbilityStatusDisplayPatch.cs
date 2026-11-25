@@ -177,6 +177,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return overclocked.StartReplace().SetArgument("percent", percent, Silent: true).ToString();
             if (Match("EffectName", kind, source) is string exact)
                 return exact;
+            if (effect is Bleeding && CirculatoryNoticeText.Label(source) is string bleeding && bleeding != source)
+                return bleeding;
             if (effect is Stuck stuck && StuckLabel(stuck, source) is string restraint)
                 return restraint;
             if (effect is Enclosed or Engulfed && ContainmentLabel(effect, source) is string contained)

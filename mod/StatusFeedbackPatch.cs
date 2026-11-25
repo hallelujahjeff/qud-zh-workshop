@@ -6,6 +6,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Reflection;
     using System.Reflection.Emit;
     using System.Text.RegularExpressions;
+    using ConsoleLib.Console;
     using HarmonyLib;
     using XRL;
     using XRL.Collections;
@@ -560,6 +561,129 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (QuestText.IsChinese && !string.IsNullOrEmpty(__result))
                 __result = AbilityStatusText.StuckDetails(__instance, __result) ?? __result;
+        }
+    }
+
+    internal static class CirculatoryNoticeText
+    {
+        internal const string DamageScope = "QudL10n.RightPanelLog.LOC-013176";
+        internal const string DisplayScope = "QudL10n.RightPanelLog.Bleeding";
+
+        internal static string Kind(string term) => term switch
+        {
+            "bleeding" or "流血" => "bleeding",
+            "leaking" or "正在泄漏" or "泄漏" => "leaking",
+            "oozing" or "正在渗漏" or "渗液" => "oozing",
+            "fluxing" or "流变" or "逸流" or "渗出通量液" => "fluxing",
+            "hemorrhaging" or "大出血" or "出血" => "hemorrhaging",
+            "nosebleed" or "nose流血" or "鼻出血" => "nasal-bleeding",
+            "noseleak" or "nose泄漏" or "鼻部泄漏" => "nasal-leaking",
+            "noseooze" or "nose软泥" or "鼻部渗液" => "nasal-oozing",
+            "nosefluxation" or "nose流变物" or "鼻部逸流" => "nasal-fluxing",
+            _ => null,
+        };
+
+        internal static string Word(string raw)
+            => Kind(NativeParameterReplacers.StripRoundMarks(raw)?.Trim()) is string kind
+                ? ClassicInterfaceText.Find(DisplayScope, "Term." + kind) : null;
+
+        internal static string Label(string raw)
+        {
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(raw) || raw.Contains(CombatNoticeText.Mark))
+                return raw;
+            string plain = ColorUtility.StripFormatting(raw);
+            int at = raw.LastIndexOf(plain, StringComparison.Ordinal);
+            return at >= 0 && Word(plain) is string shown ? raw[..at] + shown + raw[(at + plain.Length)..] + CombatNoticeText.Mark : raw;
+        }
+
+        internal static string DamageKind(string raw, Damage damage)
+        {
+            bool bleeding = damage.HasAttribute("Bleeding");
+            if (!bleeding && (!damage.HasAttribute("Circulatory") || !damage.HasAttribute("Unavoidable")))
+                return null;
+            string message = NativeParameterReplacers.StripRoundMarks(raw);
+            string term = message?.StartsWith("from ", StringComparison.Ordinal) == true && message.EndsWith(".", StringComparison.Ordinal)
+                ? message[5..^1]
+                : message?.StartsWith("来自", StringComparison.Ordinal) == true && message.EndsWith("。", StringComparison.Ordinal)
+                    ? message[2..^1] : null;
+            if (term == null)
+                return null;
+            term = CombatNoticeText.Reference(term.Trim());
+            if (bleeding)
+                return Kind(term);
+            return term switch
+            {
+                "nosebleed" or "流鼻血" => "SunderNosebleed",
+                "processor leak" or "处理器泄漏" => "SunderProcessor",
+                "hemorrhage" or "脑出血" => "SunderHemorrhage",
+                "psychic attack" or "心灵攻击" => "SunderPsychic",
+                _ => null,
+            };
+        }
+    }
+
+    [HarmonyPatch(typeof(Bleeding), nameof(Bleeding.GetDescription))]
+    internal static class BleedingLabelPatch
+    {
+        private static void Postfix(Bleeding __instance, ref string __result)
+        {
+            if (__instance.GetType().Assembly == typeof(Bleeding).Assembly)
+                __result = CirculatoryNoticeText.Label(__result);
+        }
+    }
+
+    [HarmonyPatch(typeof(Nosebleed), nameof(Nosebleed.GetStateDescription))]
+    internal static class NosebleedStatePatch
+    {
+        private static void Postfix(Nosebleed __instance, ref string __result)
+        {
+            if (!QuestText.IsChinese || __instance.GetType().Assembly != typeof(Nosebleed).Assembly
+                || CirculatoryNoticeText.Word(__instance.CirculatoryLossTerm) is not string loss)
+                return;
+            string area = __instance.Hemorrhage ? "Cerebral" : "Nasal";
+            if (ClassicInterfaceText.Find(CirculatoryNoticeText.DisplayScope, "State." + area) is string frame)
+                __result = frame.StartReplace().SetArgument("loss", loss).ToString().Color(__instance.Color);
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class NosebleedNoticePatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.DeclaredMethod(typeof(Nosebleed), nameof(Nosebleed.StartMessage)),
+            AccessTools.DeclaredMethod(typeof(Nosebleed), nameof(Nosebleed.StopMessage)),
+        };
+
+        private static string Present(string possessor, string verb, string term, string suffix, GameObject actor, string key)
+        {
+            if (!QuestText.IsChinese || CirculatoryNoticeText.Word(term) is not string loss
+                || ClassicInterfaceText.Find(CirculatoryNoticeText.DisplayScope, key) is not string frame)
+                return string.Concat(possessor, verb, term, suffix);
+            string name = CombatNoticeText.Actor(actor);
+            if (!actor.IsPlayer() && actor.Holder is GameObject holder)
+                name = CombatNoticeText.Actor(holder) + "的" + name;
+            return frame.StartReplace().SetArgument("actorName", NativeParameterReplacers.StripRoundMarks(name))
+                .SetArgument("loss", loss).ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat),
+                new[] { typeof(string), typeof(string), typeof(string), typeof(string) });
+            var calls = Enumerable.Range(0, code.Count).Where(at => code[at].Calls(concat)).ToArray();
+            if (calls.Length != 4 || calls.Where((at, index) => code[at - 1].operand as string != (index % 2 == 0
+                ? original.Name == nameof(Nosebleed.StartMessage) ? " more heavily." : " quite so heavily." : ".")).Any())
+                return code;
+            string action = original.Name == nameof(Nosebleed.StartMessage) ? "Start" : "Stop";
+            for (int index = calls.Length - 1; index >= 0; index--)
+            {
+                int at = calls[index];
+                string key = "Nasal." + action + "." + (index < 2 ? "noses" : "nose") + "." + index % 2;
+                code[at].operand = AccessTools.DeclaredMethod(typeof(NosebleedNoticePatch), nameof(Present));
+                code.InsertRange(at, new[] { CodeInstruction.LoadArgument(1).MoveLabelsFrom(code[at]), new CodeInstruction(OpCodes.Ldstr, key) });
+            }
+            return code;
         }
     }
 

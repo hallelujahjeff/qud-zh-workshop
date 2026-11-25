@@ -291,3 +291,11 @@
 06008011,XRL.World.Conversations.Parts.WaterRitualTinkeringRecipe.HandleEvent(EnteredElementEvent),0.163.0,Harmony 学会制作提示挂钩,核对原版物品和改装两种奖励出口及颜色
 06008012,XRL.World.Conversations.Parts.WaterRitualTinkeringRecipe.HandleEvent(GetChoiceTagEvent),0.163.0,Harmony 费用显示挂钩,实跑原版声望费用颜色和数值
 06009D98,XRL.World.Parts.WaterRitualRecord.HandleEvent(BeginConversationEvent),0.163.0,Harmony 隐士违约提示挂钩,实跑只扣一次声望并核对提醒与原账目
+06008319,XRL.World.Effects.Bleeding.ctor,0.164.0,既有默认状态名查表,核对构造器字段和默认状态名的原版显示
+0600831F,XRL.World.Effects.Bleeding.GetDescription,0.164.0,Harmony 状态名显示挂钩,实跑初始和依液体选择的带色名称
+06008330,XRL.World.Effects.Bleeding.ProcessBleeding,0.164.0,Harmony 共用伤害出口,原生扣血、伤害来源、液体术语、零伤害和附加原因分支通过
+06008333,XRL.World.Effects.Bleeding.StartMessage,0.164.0,既有流血消息挂钩,复跑首次和叠加伤口及不可见旁观者
+06008334,XRL.World.Effects.Bleeding.StopMessage,0.164.0,既有流血消息挂钩,复跑仍有其他伤口和最后一处伤口恢复
+06008B40,XRL.World.Effects.Nosebleed.StartMessage,0.164.0,Harmony 鼻部通知挂钩,实跑单鼻多鼻以及首发加重和不可见时抑制
+06008B41,XRL.World.Effects.Nosebleed.StopMessage,0.164.0,Harmony 鼻部通知挂钩,实跑单鼻多鼻以及完全停止和减轻
+0600C9AA,XRL.World.Parts.Mutation.SunderMind.Nosebleed,0.164.0,Harmony 共用伤害出口,实跑鼻血、脑出血和处理器泄漏并核对原伤害和死亡原因参数
