@@ -16,6 +16,12 @@ BAETYL_FRAMES = {
 }
 REPLICA = {PREFIX + "EvilTwin.Miniature", PREFIX + "EvilTwin.Shadow"}
 CONSUMED = PREFIX + "ConsumedDeath"
+TINKERING = PREFIX + "Tinkering"
+REPAIR = (
+    "You're too confused to do that.", "You can't repair with hostile creatures nearby.",
+    "OutOfReach", "OutOfPhase", "NotUnderstood", "CannotRepair", "InsufficientBits", "ConfirmCost",
+    "Repaired", "Bits", "RepairProgress", "RepairFailed", "Broken",
+)
 
 
 def add(catalog, merged):
@@ -25,6 +31,10 @@ def add(catalog, merged):
     fragments = {LEAD, BAETYL, BAETYL + ".AttributePoints", BAETYL + ".MutationPoints"}
     scoped = RITUAL | REPLICA | fragments
     entries = {key: CLEAN.sub("", value(inputs[key])) for key in inputs if key[0] in scoped}
+    for key in REPAIR:
+        text = CLEAN.sub("", value(inputs[TINKERING, key]))
+        entries[TINKERING, key] = text.replace("=item|reviewZhReference|reviewZhOwnedReference=", "=item=")
+    entries[TINKERING, "EmptyBits"] = "没有工匠元件"
     swallowed = value(inputs[PREFIX + "SpecialDeath", "Consumed"]).replace("=source=", "=object.name|reviewZhWithoutMark=")
     entries[CONSUMED, "Player"] = swallowed.replace("=victim=", "你")
     entries[CONSUMED, "Dated"] = "=month==reviewZhMonthDay=，" + entries[CONSUMED, "Player"]
@@ -33,7 +43,8 @@ def add(catalog, merged):
         if (context, raw) in existing:
             raise ValueError(f"Duplicate remaining notice: {context} / {raw}")
         ET.SubElement(root, "string", Context=context, ID=raw,
-                      Value=text if context in fragments else text + MARK, QudL10nScoped="true")
+                      Value=text if context in fragments or (context, raw) == (TINKERING, "EmptyBits") else text + MARK,
+                      QudL10nScoped="true")
     for context, raw in BAETYL_FRAMES.items():
         node = existing.get((context, raw))
         text = CLEAN.sub("", value(node if node is not None else inputs[context, raw])) + MARK

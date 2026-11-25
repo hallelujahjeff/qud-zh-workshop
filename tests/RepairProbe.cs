@@ -1,0 +1,340 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Xml.Linq;
+using HarmonyLib;
+using XRL;
+using XRL.Blueprints;
+using XRL.Collections;
+using XRL.Core;
+using XRL.Rules;
+using XRL.UI;
+using XRL.World;
+using XRL.World.Effects;
+using XRL.World.Parts;
+using XRL.World.Parts.Skill;
+using XRL.World.Tinkering;
+
+internal static partial class QuestPreviewProbe
+{
+    private static (string Gate, string Prompt, DialogResult Choice, int EnergyCalls, int DestroyCalls) repair;
+
+    private static bool RepairHasConfusion(ref int __result)
+    {
+        __result = repair.Gate == "confusion" ? 1 : 0;
+        return false;
+    }
+
+    private static bool RepairMatchesFlight(ref bool __result)
+    {
+        __result = repair.Gate != "flight";
+        return false;
+    }
+
+    private static bool RepairMatchesPhase(ref bool __result)
+    {
+        __result = repair.Gate != "phase";
+        return false;
+    }
+
+    private static bool RepairHasHostiles(ref bool __result)
+    {
+        __result = repair.Gate == "hostiles";
+        return false;
+    }
+
+    private static bool RepairIsVisible(ref bool __result)
+    {
+        __result = repair.Gate == "visible";
+        return false;
+    }
+
+    private static bool RepairAnswer(string Message, string Sound, bool AllowEscape, DialogResult defaultResult, ref DialogResult __result)
+    {
+        Check(Sound == "Sounds/UI/ui_notification" && AllowEscape && defaultResult == DialogResult.Cancel,
+            "The stock repair prompt changed its sound, escape or default option.");
+        repair.Prompt = Message;
+        __result = repair.Choice;
+        return false;
+    }
+
+    private static void RepairEnergy(int Amount, string Type)
+    {
+        Check(Amount == 1000 && Type == "Skill Tinkering Repair", "Stock repair energy changed.");
+        repair.EnergyCalls++;
+    }
+
+    private static bool RepairDestroy()
+    {
+        repair.DestroyCalls++;
+        return false;
+    }
+
+    private static void VerifyRepairDisplays(bool chinese, XRLCore core, string stock, string workshop)
+    {
+        var patch = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.RepairDisplayPatch");
+        if (patch == null)
+            return;
+        var skillType = typeof(Tinkering_Repair);
+        foreach (var (method, args, expected) in new[] {
+            ("HandleEvent", new[] { typeof(InventoryActionEvent) }, 8),
+            (nameof(Tinkering_Repair.RepairResultSuccess), new[] { typeof(GameObject), typeof(GameObject) }, 1),
+            (nameof(Tinkering_Repair.RepairResultExceptionalSuccess), new[] { typeof(GameObject), typeof(GameObject) }, 1),
+            (nameof(Tinkering_Repair.RepairResultPartialSuccess), new[] { typeof(GameObject), typeof(GameObject) }, 1),
+            (nameof(Tinkering_Repair.RepairResultFailure), new[] { typeof(GameObject), typeof(GameObject) }, 1),
+            (nameof(Tinkering_Repair.RepairResultCriticalFailure), new[] { typeof(GameObject), typeof(GameObject) }, 1),
+        })
+        {
+            int actual = PatchProcessor.GetCurrentInstructions(AccessTools.Method(skillType, method, args))
+                .Count(op => op.operand is MethodInfo replacement && replacement.DeclaringType == patch);
+            Check(actual == expected, $"Repair {method} expected {expected} display sites, found {actual}.");
+        }
+        var triple = AccessTools.Method(patch, "Triple");
+        Check((string)triple.Invoke(null, new object[] { "other ", "a device", ".", "MissingKey" }) == "other a device.",
+            "An absent repair resource changed the original sentence.");
+
+        var harmony = new Harmony("hallelujahjeff.qud.zh.repair.fixture");
+        var previous = core.Game;
+        var previousRandom = Stat.Rnd;
+        var previousDice = Stat.Rand;
+        var factoryField = AccessTools.Field(typeof(GameObjectFactory), "_Factory");
+        var previousFactory = factoryField.GetValue(null);
+        var stockBits = XDocument.Load(Path.Combine(stock, "ObjectBlueprints", "Data.xml"));
+        var chineseBits = XDocument.Load(Path.Combine(workshop, "Data.xml"));
+        var zone = new Zone(10, 10) { ZoneID = "JoppaWorld.3.3.1.1.10" };
+        string Text(string zh, string en) => chinese ? zh + StatusMark : en;
+        string display = chinese ? "{{Y|电池}}" : "{{Y|battery}}";
+
+        void Prefix(Type type, string method, string probe, Type[] args = null)
+        {
+            var target = AccessTools.Method(type, method, args);
+            Check(target != null, "Missing stock repair fixture target " + method);
+            harmony.Patch(target, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), probe)) { priority = Priority.First });
+        }
+
+        GameObject Object(string name, bool breakable = false)
+        {
+            var result = new GameObject { Render = new Render { DisplayName = name, Visible = true }, GenderName = "neuter", PronounSetName = "" };
+            GC.SuppressFinalize(result);
+            result.SetBlueprint(new GameObjectBlueprint { Name = name, Tags = new Dictionary<string, string>() });
+            result.Physics = new Physics { ParentObject = result, _CurrentCell = zone.GetCell(5, breakable ? 4 : 5) };
+            if (breakable)
+            {
+                result.SetIntProperty("Breakable", 1);
+                result.SetStringProperty("RepairCost", "RR");
+            }
+            return result;
+        }
+
+        try
+        {
+            var fixtureFactory = new GameObjectFactory();
+            factoryField.SetValue(null, fixtureFactory);
+            BitType.Init();
+            foreach (var bit in BitType.BitTypes)
+            {
+                string id = $"BitType_{bit.Level}_{bit.BitID}_Data";
+                var tags = new Dictionary<string, string>();
+                foreach (var document in chinese ? new[] { stockBits, chineseBits } : new[] { stockBits })
+                    foreach (var entry in document.Descendants("object").Where(e => (string)e.Attribute("Name") == id).Elements("tag"))
+                        tags[(string)entry.Attribute("Name")] = (string)entry.Attribute("Value");
+                Check(tags.Count == 3, "Incomplete native bit blueprint " + id);
+                fixtureFactory.Blueprints[id] = new GameObjectBlueprint { Name = id, Tags = tags };
+            }
+            Prefix(typeof(GameObject), nameof(GameObject.GetTotalConfusion), nameof(RepairHasConfusion), Type.EmptyTypes);
+            Prefix(typeof(GameObject), nameof(GameObject.FlightMatches), nameof(RepairMatchesFlight), new[] { typeof(GameObject) });
+            Prefix(typeof(GameObject), nameof(GameObject.PhaseMatches), nameof(RepairMatchesPhase), new[] { typeof(GameObject) });
+            Prefix(typeof(GameObject), nameof(GameObject.AreHostilesNearby), nameof(RepairHasHostiles), Type.EmptyTypes);
+            Prefix(typeof(GameObject), nameof(GameObject.IsVisible), nameof(RepairIsVisible), Type.EmptyTypes);
+            Prefix(typeof(GameObject), nameof(GameObject.PlayWorldOrUISound), nameof(SkipConsumedUi));
+            Prefix(typeof(GameObject), nameof(GameObject.PlayWorldSound), nameof(SkipConsumedUi));
+            Prefix(typeof(GameObject), nameof(GameObject.ParticleText), nameof(SkipConsumedUi),
+                new[] { typeof(string), typeof(char), typeof(bool), typeof(float), typeof(float) });
+            Prefix(typeof(GameObject), nameof(GameObject.UseEnergy), nameof(RepairEnergy),
+                new[] { typeof(int), typeof(string), typeof(string), typeof(int?), typeof(bool) });
+            Prefix(typeof(GameObject), nameof(GameObject.Destroy), nameof(RepairDestroy));
+            Prefix(typeof(Popup), nameof(Popup.ShowYesNoCancel), nameof(RepairAnswer));
+
+            var player = Object(chinese ? "旅人" : "Traveler");
+            var npc = Object(chinese ? "修理工" : "Mechanic");
+            var locker = new BitLocker { ParentObject = player };
+            player.AddPart(locker, DoRegistration: false);
+            var skill = new Tinkering_Repair { ParentObject = player };
+            player.AddPart(skill, DoRegistration: false);
+            var game = Blank<XRLGame>();
+            game.Player = new GamePlayer { _Body = player };
+            game.RegisteredEvents = EventRegistry.Get();
+            game.ActionManager = new ActionManager();
+            game.StringGameState = new Dictionary<string, string>();
+            game.IntGameState = new Dictionary<string, int>();
+            core.Game = game;
+            Stat.Rnd = new Random(123);
+            Stat.Rand = new Random(456);
+
+            var item = Object(display, breakable: true);
+            var plural = Object(chinese ? "{{G|格栅}}〔本轮〕" : "{{G|tongs}}", breakable: true);
+            plural.SetIntProperty("Plural", 1);
+            int samples = 0;
+            void Start(string gate = null, DialogResult choice = DialogResult.Cancel)
+            {
+                repair = (gate, null, choice, 0, 0);
+                stepOutput.Clear();
+                lastPopup = null;
+                samples++;
+            }
+            bool Run(GameObject target) => skill.HandleEvent(new InventoryActionEvent { Command = "Repair", Actor = player, Item = target });
+            void PopupText(string expected)
+                => Check(lastPopup == expected && stepOutput.Count == 0 && repair.Prompt == null,
+                    $"Wrong repair popup or destination: {lastPopup} / expected {expected}");
+            void Failure(string gate, string zh, string en, GameObject target = null)
+            {
+                Start(gate);
+                Check(!Run(target ?? item) && repair.EnergyCalls == 0, $"Repair gate {gate} consumed a turn or let the action through.");
+                PopupText(Text(zh, en));
+            }
+
+            Failure("confusion", "你太迷糊了，没法修理。", "You're too confused to do that.");
+            Failure("flight", $"你够不着{display}，没法修理。", "You cannot reach " + item.t() + " to repair " + item.them + ".");
+            Failure("phase", "你与{{G|格栅}}不在同一相位，无法修理。",
+                "You are out of phase with " + plural.t() + " and cannot repair " + plural.them + ".", plural);
+            Failure("hostiles", "敌对生物就在附近，你没法修理。", "You can't repair with hostile creatures nearby.");
+            var examiner = new Examiner { ParentObject = item, Complexity = 4, KeepTile = true, Unknown = null, Alternate = null, EpistemicStatus = 0 };
+            item.AddPart(examiner, DoRegistration: false);
+            string PrefixName(GameObject target) => target.t(AsIfKnown: false, Single: true);
+            Failure("unknown", $"你得先弄懂{display}，才能修理。", "You cannot repair " + PrefixName(item) + " until you understand " + item.them + ".");
+            examiner.EpistemicStatus = 2;
+            item.SetIntProperty("NoRepair", 1);
+            Failure("no-repair", $"你无法修理{display}。", "You cannot repair " + PrefixName(item) + ".");
+            item.RemoveIntProperty("NoRepair");
+
+            string cost = new BitCost("RR").ToString();
+            string Poor(string have) => Text($"修理{display}需要 <{cost}>，你的工匠元件不够。\n\n现有元件\n{have}",
+                $"You don't have <{cost}> to repair {PrefixName(item)}. You have:\n\n{have}");
+            Start();
+            Check(!Run(item) && repair.EnergyCalls == 0 && locker.GetTotalBitCount() == 0, "Empty repair inventory changed.");
+            PopupText(Poor(chinese ? "没有工匠元件" : "no bits"));
+            locker.AddBits("G");
+            string inventory = locker.GetBitsString();
+            Check(inventory.Contains("{{C|1}}") && inventory.Contains(BitType.BitMap['G'].Description)
+                && (chinese ? inventory.Any(c => c > 127 && char.IsLetter(c)) : !inventory.Any(c => c > 127 && char.IsLetter(c))),
+                "The stock inventory did not read its localized bit blueprint: " + inventory);
+            Start();
+            Check(!Run(item) && repair.EnergyCalls == 0 && locker.GetTotalBitCount() == 1, "Insufficient repair inventory changed.");
+            PopupText(Poor(inventory));
+
+            locker.AddBits("RRR");
+            Check(item.ApplyEffect(new Broken()) && item.IsBroken(), "Breakable repair fixture did not become broken.");
+            var menuFactory = (Factory)AccessTools.Field(AccessTools.Inner(typeof(InventoryActionBlueprint), "InternalFactory"), "Instance").GetValue(null);
+            var menuPaths = chinese ? new[] { stock, workshop } : new[] { stock };
+            foreach (string path in menuPaths)
+            {
+                using var stream = File.OpenRead(Path.Combine(path, "InventoryActions.xml"));
+                using var reader = new BlueprintReader(stream, menuFactory);
+                reader.MoveToContent();
+                reader.ReadBlueprint(menuFactory);
+            }
+            menuFactory.Finish();
+            var menu = new OwnerGetInventoryActionsEvent { Actor = player, Object = item };
+            skill.HandleEvent(menu);
+            var action = menu.Actions?["RepairOnActor"];
+            Check(action != null && action.Display == (chinese ? "修理" : "repair")
+                && action.Command == "Repair" && action.FireOnActor && action.Key == 'R' && action.Default == 25,
+                "The repair inventory action did not read its existing XML display or preserved behavior.");
+            string Success() => Text($"你修好了{display}。", "You repair " + PrefixName(item) + ".");
+            foreach (DialogResult choice in new[] { DialogResult.Cancel, DialogResult.No, DialogResult.Yes })
+            {
+                string have = locker.GetBitsString();
+                string prompt = Text($"要花费 <{cost}> 修理{display}吗？\n\n现有元件\n{have}",
+                    $"Do you want to spend <{cost}> to repair {PrefixName(item)}? You have:\n\n{have}");
+                string success = Success();
+                Start(choice: choice);
+                Run(item);
+                Check(repair.Prompt == prompt && lastPopup == null && repair.EnergyCalls == 1,
+                    "Repair prompt, options or time did not match: " + repair.Prompt);
+                if (choice == DialogResult.Yes)
+                    Check(!item.IsBroken() && locker.GetBitCount('R') == 1
+                        && stepOutput.SequenceEqual(new[] { ("popup", success, true) }), "Confirmed repair changed its effects, costs or log flags.");
+                else
+                    Check(item.IsBroken() && locker.GetBitCount('R') == 3 && stepOutput.Count == 0, "Declined repair changed the item or cost.");
+            }
+
+            Start();
+            skill.RepairResultPartialSuccess(player, item);
+            PopupText(Text($"你在修理{display}时取得了一些进展。", "You make some progress repairing " + PrefixName(item) + "."));
+            Check(!item.IsBroken(), "Partial repair changed the item.");
+            Start();
+            skill.RepairResultFailure(player, item);
+            PopupText(Text($"你想不出该怎么修理{display}。", "You can't figure out how to fix " + PrefixName(item) + "."));
+            Check(!item.IsBroken(), "Failed repair changed the item.");
+
+            Start();
+            string originalBreak = "You think you broke " + item.them + "...";
+            skill.RepairResultCriticalFailure(player, item);
+            Check(item.IsBroken(), "The original critical failure no longer applies Broken.");
+            PopupText(Text($"你觉得自己好像把{display}弄坏了……", originalBreak));
+
+            Start();
+            item.SetIntProperty("CantDestroyOnRepair", 1);
+            skill.RepairResultCriticalFailure(player, item);
+            PopupText(Text($"你想不出该怎么修理{display}。", "You can't figure out how to fix " + PrefixName(item) + "."));
+            Check(item.IsBroken() && repair.DestroyCalls == 0, "Protected equipment reached destruction.");
+            item.RemoveIntProperty("CantDestroyOnRepair");
+
+            Start();
+            skill.RepairResultCriticalFailure(player, item);
+            string destruction = stepOutput.Single().Message;
+            Check(repair.DestroyCalls == 1 && lastPopup == null && stepOutput[0].Channel == "log"
+                && (chinese ? destruction.Contains("毁") && destruction.Contains(display) : destruction.Contains("accidentally destroy")),
+                "The existing destruction log or original destruction call was lost: " + destruction);
+            foreach (bool visible in new[] { false, true })
+            {
+                Start(visible ? "visible" : "hidden");
+                skill.RepairResultCriticalFailure(npc, item);
+                Check(repair.DestroyCalls == 1 && lastPopup == null && stepOutput.Count == (visible ? 1 : 0),
+                    "NPC repair destruction changed its original visibility or effect.");
+                if (visible)
+                {
+                    string otherDestruction = stepOutput[0].Message;
+                    Check(stepOutput[0].Channel == "log" && otherDestruction.Contains(display)
+                        && (chinese ? otherDestruction == $"修理工失手毁坏了{display}！"
+                            : otherDestruction.Contains("echanic") && otherDestruction.Contains("destroy")),
+                        "The visible NPC destruction log did not use its original actor and item: " + otherDestruction);
+                }
+            }
+
+            int before = locker.GetTotalBitCount();
+            string rewardSuccess = Success();
+            Stat.Rnd = new Random(37);
+            Stat.Rand = new Random(78);
+            string reward = BitType.GetRandomBits("3d6".Roll(), item.GetComplexity());
+            Stat.Rnd = new Random(37);
+            Stat.Rand = new Random(78);
+            Start();
+            skill.RepairResultExceptionalSuccess(player, item);
+            string glyphs = BitType.GetDisplayString(reward);
+            Check(!item.IsBroken() && locker.GetTotalBitCount() == before + reward.Length
+                && stepOutput.SequenceEqual(new[] { ("popup", rewardSuccess, true) })
+                && lastPopup == Text($"你得到了工匠元件 <{{{{|{glyphs}}}}}>。", $"You receive tinkering bits <{{{{|{glyphs}}}}}>"),
+                "Exceptional repair changed the colored reward, its amount or success output: " + lastPopup);
+            Start();
+            Check(item.ApplyEffect(new Broken()), "NPC repair fixture did not become broken.");
+            skill.RepairResultSuccess(npc, item);
+            Check(!item.IsBroken() && lastPopup == null && stepOutput.Count == 0, "NPC repair changed player output or repair effects.");
+
+            Console.WriteLine($"Repair displays: {(chinese ? "zh" : "en")} {samples} native branches, original choices, qualifying conditions, effects and color.");
+        }
+        finally
+        {
+            harmony.UnpatchAll(harmony.Id);
+            core.Game = previous;
+            Stat.Rnd = previousRandom;
+            Stat.Rand = previousDice;
+            factoryField.SetValue(null, previousFactory);
+            BitType.Init();
+            stepOutput.Clear();
+            lastPopup = null;
+        }
+    }
+}
