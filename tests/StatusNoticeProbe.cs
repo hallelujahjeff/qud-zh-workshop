@@ -23,6 +23,7 @@ using XRL.World.Parts;
 using XRL.World.Parts.Mutation;
 using XRL.World.Text;
 using Stat = XRL.Rules.Stat;
+using Stats = XRL.Rules.Stats;
 
 internal static partial class QuestPreviewProbe
 {
@@ -330,6 +331,9 @@ internal static partial class QuestPreviewProbe
                 Fixture(chinese ? "{{transkinetic|转能}}腕箍〔本轮〕" : "{{transkinetic|transkinetic}} cuffs", 4));
             VerifyRealityDamageNotices(chinese, actor, Fixture(chinese ? "{{Y|相位仪}}〔本轮〕" : "{{Y|phase device}}", 5),
                 Fixture(chinese ? "{{W|守卫}}〔本轮〕" : "{{W|guard}}", 5));
+            VerifyDefibrillatorNotices(chinese, actor, Fixture(chinese ? "{{Y|除颤器}}〔本轮〕" : "{{Y|defibrillator}}", 4),
+                Fixture(chinese ? "{{W|护甲}}〔本轮〕" : "{{W|armor}}", 4),
+                Fixture(chinese ? "{{C|旅伴}}〔本轮〕" : "{{C|companion}}", 5));
             VerifyThrowNotices(chinese, actor, hazard, Fixture(chinese ? "{{W|飞刀}}〔本轮〕" : "{{W|knife}}", 4));
             VerifyTrapBranches(chinese, core, actor, hazard, trapPatch);
             VerifyIllnessAndRestraint(chinese, actor, hazard, latchPatch);
@@ -1487,6 +1491,192 @@ internal static partial class QuestPreviewProbe
             stepOutput.Clear();
         }
         Console.WriteLine("Reality stabilization: stock interdict popups, failure, witness, short circuit and actual discharge.");
+    }
+
+    private static Cell defibCell;
+    private static GameObject defibTarget;
+    private static bool defibHostile;
+    private static string defibDeathReason;
+
+    private static bool DefibPick(ref Cell __result) { __result = defibCell; return false; }
+    private static bool DefibReady(ref bool __result) { __result = true; return false; }
+    private static bool DefibAlternate(ref GameObject __result) { __result = defibTarget; return false; }
+    private static bool DefibHostility(ref bool __result) { __result = defibHostile; return false; }
+    private static bool DefibDefense(ref int __result) { __result = 100; return false; }
+    private static bool DefibConfirm(ref DialogResult __result) { __result = DialogResult.Yes; return false; }
+
+    private static bool DefibCharge(ref bool __result)
+    {
+        coldDamageCalls.Add("charge");
+        __result = true;
+        return false;
+    }
+
+    private static bool DefibEnergy(int Amount, string Type, ref bool __result)
+    {
+        Check(Amount == 1000 && Type == "Item Medical Defibrillator", "The external defibrillator changed its original action cost.");
+        coldDamageCalls.Add("energy");
+        __result = true;
+        return false;
+    }
+
+    private static bool DefibDeath(string Reason, ref bool __result)
+    {
+        defibDeathReason = Reason;
+        __result = true;
+        return false;
+    }
+
+    private static void VerifyDefibrillatorNotices(bool chinese, GameObject player, GameObject device, GameObject armor, GameObject ally)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.defibrillator.fixture");
+        void Hook(MethodBase method, string prefix) => fixture.Patch(method,
+            prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), prefix)) { priority = Priority.First });
+        var stock = new AutomatedExternalDefibrillator { ParentObject = device, RequireSkill = null, Chance = 100, Damage = "4" };
+        var modification = armor.AddPart(new ModDefib { ParentObject = armor, Tier = 20 }, DoRegistration: false);
+        armor.GetPart<Examiner>().EpistemicStatus = 2;
+        var health = player.GetStat("Hitpoints");
+        int priorHP = health._Value, priorPenalty = health.Penalty;
+        int priorBleeds = player.GetIntProperty("Bleeds");
+        Random originalRandom = Stat.Rnd;
+        var priorAttributes = Statistic.Attributes;
+        void Start(GameObject victim)
+        {
+            health._Value = 100;
+            health.Penalty = 0;
+            liquidDamageTarget = victim;
+            liquidDamageRequest = null;
+            stepOutput.Clear();
+            realityPopups.Clear();
+            coldDamageCalls.Clear();
+            Stat.Rnd = new Random(4);
+        }
+        string Plain(string text) => ColorUtility.StripFormatting(text);
+        void Status(string actual, string translated, string english, bool marked = true)
+            => Check(Plain(actual) == (chinese ? translated + (marked ? StatusMark : "") : english), "Wrong defibrillation or cardiac notice: " + actual);
+        try
+        {
+            defibCell = player.CurrentCell;
+            defibCell.Objects.Add(player);
+            player.SetIntProperty("Bleeds", 1);
+            ally.SetIntProperty("Bleeds", 1);
+            realityPopups = new List<string>();
+            coldDamageCalls = new List<string>();
+            Hook(AccessTools.Method(typeof(Popup), nameof(Popup.Show)), nameof(CaptureRealityPopup));
+            Hook(AccessTools.Method(typeof(Popup), nameof(Popup.ShowBlock)), nameof(CaptureRealityPopup));
+            Hook(AccessTools.Method(typeof(Popup), nameof(Popup.ShowYesNo)), nameof(DefibConfirm));
+            Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.FireEvent), new[] { typeof(Event) }), nameof(RouteLiquidDamage));
+            Hook(AccessTools.Method(typeof(Damage), nameof(Damage.PlaySound)), nameof(SkipConsumedUi));
+            Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.PickDirection)), nameof(DefibPick));
+            Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.CanMoveExtremities)), nameof(DefibReady));
+            Hook(AccessTools.Method(typeof(IActivePart), nameof(IActivePart.IsReady)), nameof(DefibReady));
+            Hook(AccessTools.Method(typeof(IActivePart), nameof(IActivePart.ConsumeCharge), new[] { typeof(int?), typeof(int?) }), nameof(DefibCharge));
+            Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.UseEnergy),
+                new[] { typeof(int), typeof(string), typeof(string), typeof(int?), typeof(bool) }), nameof(DefibEnergy));
+            Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.IsVisible), Type.EmptyTypes), nameof(FixtureArcVisibility));
+            Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.IsMobile)), nameof(DefibReady));
+            Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.IsHostileTowards)), nameof(DefibHostility));
+            Hook(AccessTools.Method(typeof(Stats), nameof(Stats.GetCombatDV)), nameof(DefibDefense));
+            Hook(AccessTools.Method(typeof(AutomatedExternalDefibrillator), "FindAlternateTarget"), nameof(DefibAlternate));
+            Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.Die)), nameof(DefibDeath));
+
+            Start(player);
+            Check(player.ApplyEffect(new CardiacArrest()), "The stock cardiac arrest did not start.");
+            Status(realityPopups.Single(), "你的心脏骤停！", "You go into cardiac arrest!");
+            Start(player);
+            var use = Event.New("DefibrillatorFixture");
+            Check(stock.AttemptDefibrillate(player, use) && use.InterfaceExitRequested() && !player.HasEffect<CardiacArrest>(),
+                "The original external defibrillator did not spend the action or restore a heart.");
+            Check(liquidDamageRequest.GetStringParameter("Message") == "from the device."
+                && liquidDamageRequest.GetGameObjectParameter("Attacker") == player && player.hitpoints == 96
+                && coldDamageCalls.SequenceEqual(new[] { "charge", "energy", "popup", "damage", "popup" }),
+                "Defibrillator changed the original damage, channel or order: " + string.Join(", ", coldDamageCalls));
+            Status(realityPopups[0], "你对自己使用了除颤器。", "You use the defibrillator on " + player.itself + ".");
+            Status(realityPopups[1], "你的心脏恢复了跳动！", "Your heart restarts!", marked: false);
+            Status(stepOutput.Single().Message, "你因除颤装置放电受到4点伤害。", "You take 4 damage from the device.");
+            Check(realityPopups[1].Contains("{{G|"), "The recovery popup lost its stock green color.");
+
+            Start(ally);
+            use = Event.New("DefibrillatorFixture");
+            defibTarget = ally;
+            defibHostile = true;
+            Check(!stock.AttemptDefibrillate(player, use) && use.InterfaceExitRequested() && liquidDamageRequest == null
+                && coldDamageCalls.SequenceEqual(new[] { "charge", "energy", "popup" }), "Dodging changed charge, energy or victim damage.");
+            string dodge = realityPopups.Single();
+            Check(chinese ? Plain(dodge) == "你想对旅伴使用除颤器，却被躲开了！" + StatusMark
+                    && dodge.Contains("{{C|旅伴}}") && dodge.Contains("{{Y|除颤器}}")
+                : Plain(dodge).Contains(" dodges!"), "Wrong stock dodge notice: " + dodge);
+            defibHostile = false;
+
+            player.SetIntProperty("ExtraHearts", 1);
+            Check(player.ApplyEffect(new CardiacArrest(2)), "The two-heart fixture did not enter cardiac arrest.");
+            Start(player);
+            Check(modification.CheckDefib(player) == true && !player.HasEffect<CardiacArrest>(), "Powered armor did not finish its stock recovery.");
+            var damage = liquidDamageRequest.GetParameter<Damage>("Damage");
+            Check(liquidDamageRequest.GetGameObjectParameter("Owner") == armor && damage.IsElectricDamage()
+                && player.hitpoints == 100 - damage.Amount && coldDamageCalls.SequenceEqual(new[] { "damage", "popup" }),
+                "The armor shock changed its original order, owner or damage.");
+            string hit = stepOutput.Single().Message;
+            Status(hit, "你因你的除颤型 护甲释放的电击受到" + damage.Amount + "点伤害！",
+                "You take " + damage.Amount + " damage from an electrical shock delivered by your defib armor.");
+            if (chinese)
+                Check(hit.Contains("{{love|除颤型}}") && hit.Contains("{{W|护甲}}") && hit.Contains("{{electrical|电击}}")
+                    && !hit.Contains("〔本轮〕"), "Armor shock lost a color or repeated a marker.");
+            Status(realityPopups.Single(), "你的几颗心脏恢复了跳动！", "Your hearts restart!", marked: false);
+            Start(player);
+            Check(modification.CheckDefib(player) == false && liquidDamageRequest == null && stepOutput.Count == 0,
+                "The armor emitted a shock without cardiac arrest.");
+            player.TakeDamage(1, "from the device.", "Electric");
+            Check(Plain(stepOutput.Single().Message) == "You take 1 damage from the device.",
+                "An unrelated damage event received the defibrillator translation.");
+
+            ally.SetIntProperty("ExtraHearts", 1);
+            Start(ally);
+            Check(ally.ApplyEffect(new CardiacArrest()) && !ally.ApplyEffect(new CardiacArrest())
+                && ally.GetEffect<CardiacArrest>().HeartsStopped == 2, "Recurrent cardiac arrest changed how it counts hearts.");
+            Check(stepOutput.Count == 2, "Cardiac start or recurrence lost its visibility.");
+            Status(stepOutput[0].Message, "旅伴的心脏骤停！", "The companion goes into cardiac arrest!");
+            Status(stepOutput[1].Message, "旅伴的心脏再次骤停！", "The companion goes into another cardiac arrest!");
+            var condition = ally.GetEffect<CardiacArrest>();
+            ally.Statistics["Strength"] = new Statistic(new StatisticBlueprint { Name = "Strength", Minimum = 0 }) {
+                _Value = 1, Owner = ally,
+            };
+            Statistic.Attributes = new List<string> { "Strength" };
+            condition.IllFactor = 0;
+            foreach (bool multiple in new[] { true, false })
+            {
+                ally.SetIntProperty("ExtraHearts", multiple ? 1 : 0, RemoveIfZero: true);
+                condition.HeartsStopped = multiple ? 2 : 1;
+                defibDeathReason = null;
+                condition.CardiacArrestProgress();
+                Check(defibDeathReason == (multiple ? "Your hearts stopped." : "Your heart stopped."),
+                    "Wrong original cardiac death reason: " + defibDeathReason);
+            }
+            Start(ally);
+            Check(ally.RemoveEffect(condition), "The stock companion did not recover.");
+            Status(stepOutput.Single().Message, "旅伴看起来好些了。", "The companion looks less stricken.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            defibCell?.Objects.Remove(player);
+            defibCell = null;
+            defibTarget = null;
+            defibHostile = false;
+            defibDeathReason = null;
+            player.RemoveIntProperty("ExtraHearts");
+            player.SetIntProperty("Bleeds", priorBleeds, RemoveIfZero: true);
+            health._Value = priorHP;
+            health.Penalty = priorPenalty;
+            Stat.Rnd = originalRandom;
+            Statistic.Attributes = priorAttributes;
+            realityPopups = null;
+            coldDamageCalls = null;
+            liquidDamageTarget = null;
+            liquidDamageRequest = null;
+            stepOutput.Clear();
+        }
+        Console.WriteLine("Defibrillators: original use and dodge, armor, cardiac recurrence, visible recovery and death reason.");
     }
 
     private static void VerifyTrapBranches(bool chinese, XRLCore core, GameObject actor, GameObject hazard, Type patch)

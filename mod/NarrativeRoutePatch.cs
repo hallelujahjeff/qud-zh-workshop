@@ -715,7 +715,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string directName = ObjectText(message, directStart, directEnd, actor, direct, self);
             string indirectName = indirect == direct && (!self || indirect != actor) && !indirect.IsPlayer()
                 ? "它" : ObjectText(message, indirectStart, indirectEnd, actor, indirect, self);
-            if (itemConversion)
+            if (itemConversion || site is "LOC-003645" or "LOC-003652")
             {
                 subject = NativeParameterReplacers.StripRoundMarks(subject);
                 directName = NativeParameterReplacers.StripRoundMarks(directName);
@@ -1045,7 +1045,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string actor = actorEnd < 0 ? "你" : NarrativeDisplayPatch.Reference(message.ToString(frame.Length, actorEnd - frame.Length));
             if (site is "LOC-001774" or "LOC-001779" or "LOC-001785")
                 actor = NativeParameterReplacers.StripRoundMarks(NarrativeDisplayPatch.OwnedReference(actor));
-            if ((site is "LOC-000814" or "LOC-000916" or "LOC-002625" or "LOC-002944" or "LOC-002949" or "LOC-002993"
+            if ((site is "LOC-000814" or "LOC-000916" or "LOC-001811" or "LOC-001816" or "LOC-001823"
+                or "LOC-002625" or "LOC-002944" or "LOC-002949" or "LOC-002993"
                 or "LOC-003002" or "LOC-003500" or "LOC-005997"
                 or "LOC-006017" or "LOC-006148") && actorEnd >= 0)
                 actor = CombatNoticeText.Reference(message.ToString(frame.Length, actorEnd - frame.Length));

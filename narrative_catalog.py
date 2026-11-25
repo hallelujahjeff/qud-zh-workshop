@@ -112,9 +112,9 @@ def generate(release, audit, catalog, native_review=None):
         if loc in {"LOC-003452", "LOC-003457"} and suffix == ":strip":
             input_arg, output_arg = ("direct", "indirect") if dual else ("target", "products")
             display = f"=actor=把={input_arg}=拉成了={output_arg}=。"
-        revised = (loc in {"LOC-000814", "LOC-000916", "LOC-002625", "LOC-002868", "LOC-002944", "LOC-002949", "LOC-002993", "LOC-002996",
+        revised = (loc in {"LOC-000814", "LOC-000916", "LOC-001811", "LOC-001816", "LOC-001823", "LOC-002625", "LOC-002868", "LOC-002944", "LOC-002949", "LOC-002993", "LOC-002996",
                            "LOC-003002", "LOC-003310", "LOC-003317",
-                           "LOC-003322", "LOC-003452", "LOC-003457", "LOC-003500", "LOC-004280", "LOC-004865", "LOC-004876",
+                           "LOC-003322", "LOC-003452", "LOC-003457", "LOC-003500", "LOC-003645", "LOC-003652", "LOC-004280", "LOC-004865", "LOC-004876",
                            "LOC-004885", "LOC-004900", "LOC-004921", "LOC-004926",
                            "LOC-004932", "LOC-005313", "LOC-005320", "LOC-005477", "LOC-005583", "LOC-005594",
                            "LOC-005900", "LOC-005905", "LOC-005922", "LOC-005997", "LOC-006001", "LOC-006007", "LOC-006012",

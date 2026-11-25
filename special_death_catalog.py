@@ -26,7 +26,7 @@ ROCKS = {(DAMAGE, "FallingRocks." + kind) for kind in ("Fragment", "Positive", "
 WAVEFORM = {(DAMAGE, "Waveform." + kind) for kind in ("Fragment", "Positive", "Zero")}
 DAMAGE_FRAMES = {(DAMAGE, source + "." + kind)
                  for source in ("Cryokinesis", "Pyrokinesis", "Flames", "FlamingWeapon", "FlamingExamine", "Steam",
-                                "AcidJet", "Gas", "Spacetime", "Discharge")
+                                "AcidJet", "Gas", "Spacetime", "Discharge", "Defibrillator", "DefibMod")
                  for kind in ("Fragment", "Positive", "Zero")}
 FIXED = {
     "You were destroyed": "Destroyed",
@@ -93,6 +93,8 @@ def add(catalog, merged):
         if (scope, raw) in existing:
             raise ValueError(f"Duplicate gas noun: {raw}")
         ET.SubElement(root, "string", Context=scope, ID=raw, Value=CLEAN.sub("", value(node)), QudL10nScoped="true")
+    ET.SubElement(root, "string", Context="QudL10n.ItemEquipment.Defib", ID="{{love|defib}}",
+                  Value="{{love|除颤型}}" + MARK, QudL10nScoped="true")
     for (scope, raw), source in sorted(scoped.items()):
         if (scope, raw) in existing:
             raise ValueError(f"Duplicate special death translation: {raw}")

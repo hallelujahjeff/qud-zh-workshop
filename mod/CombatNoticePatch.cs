@@ -456,6 +456,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 "from a plume of acid!" when damage.IsAcidDamage() => "AcidJet",
                 "from %t electrical discharge!" or "因 %t 放电！" when damage.IsElectricDamage() => "Discharge",
                 "from %t failed assault on the structure of spacetime." when damage.HasAttribute("RealityDistortionFailure") => "Spacetime",
+                _ when ReferenceEquals(raw, DefibrillatorDisplayPatch.Message) => "Defibrillator",
+                _ when damage.IsElectricDamage() && source?.GetPart<ModDefib>() != null
+                    && raw?.StartsWith("from an {{electrical|electrical shock}} delivered by ", StringComparison.Ordinal) == true
+                    && raw.EndsWith(".", StringComparison.Ordinal) => "DefibMod",
                 _ when heatDamage && examinedItem != null => "FlamingExamine",
                 _ => null,
             };
@@ -505,6 +509,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 }
                 else if (legacy == "FlamingExamine")
                     builder.SetArgument("detail", NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Name(examinedItem)), Silent: true);
+                else if (legacy == "DefibMod")
+                {
+                    builder.SetArgument("detail", NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Name(source)), Silent: true);
+                    attacker = NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(target));
+                }
                 string owner = source == null || legacy == "Spacetime" && source == target
                     ? "" : NativeParameterReplacers.StripRoundMarks(attacker) + "的";
                 return builder.SetArgument("owner", owner, Silent: true)
@@ -590,6 +599,45 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     CodeInstruction.Call(typeof(CommonDamageNoticePatch), nameof(Present)),
                 });
             code.InsertRange(captureAt, new[] { new CodeInstruction(OpCodes.Ldloc_S, (byte)10), new CodeInstruction(OpCodes.Stloc, raw) });
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class DefibrillatorDisplayPatch
+    {
+        // Match the original emitter by message identity while retaining its text for the damage event.
+        private const string Stock = "from the device.";
+        internal static readonly string Message = new string(Stock.ToCharArray());
+        private static string Source() => QuestText.IsChinese ? Message : Stock;
+
+        private static string Adjective(string stock, GetDisplayNameEvent display)
+            => QuestText.IsChinese && !display.ForSort && Strings.TryGetString("QudL10n.ItemEquipment.Defib", stock, out string text)
+                ? NativeParameterReplacers.StripRoundMarks(text) : stock;
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(AutomatedExternalDefibrillator), nameof(AutomatedExternalDefibrillator.AttemptDefibrillate));
+            yield return AccessTools.DeclaredMethod(typeof(ModDefib), nameof(ModDefib.HandleEvent), new[] { typeof(GetDisplayNameEvent) });
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            if (original.DeclaringType == typeof(ModDefib))
+            {
+                int at = code.FindIndex(op => op.LoadsConstant("{{love|defib}}"));
+                if (at >= 0 && at + 1 < code.Count && PlaceNameGenerationPatch.Unlabelled(code[at + 1]))
+                    code.InsertRange(at + 1, new[] { new CodeInstruction(OpCodes.Ldarg_1),
+                        CodeInstruction.Call(typeof(DefibrillatorDisplayPatch), nameof(Adjective)) });
+                return code;
+            }
+            var sites = code.Where(op => op.LoadsConstant(Stock)).ToArray();
+            if (sites.Length == 1)
+            {
+                sites[0].opcode = OpCodes.Call;
+                sites[0].operand = AccessTools.Method(typeof(DefibrillatorDisplayPatch), nameof(Source));
+            }
             return code;
         }
     }
