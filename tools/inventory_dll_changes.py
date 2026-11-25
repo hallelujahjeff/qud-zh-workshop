@@ -37,39 +37,55 @@ def main():
     parser.add_argument("game", type=Path)
     parser.add_argument("release", type=Path)
     parser.add_argument("--harmony-targets", type=Path, help="Join the inventory with a verified Harmony probe target TSV.")
+    parser.add_argument("--reuse-inventory", type=Path,
+                        help="Reuse a verified inventory directory for the same DLLs and catalog.")
     parser.add_argument("--output-directory", type=Path, default=REPO / "local/dll-inventory",
                         help="Keep inventories for successive checked DLL releases in separate directories.")
     args = parser.parse_args()
     research = args.game.resolve() / "LocalizationResearch/LocalizationResearch"
     release = args.release.resolve()
-    sdk = research / "Tools/dotnet"
-    dotnet = sdk / "dotnet.exe"
-    csc, = sdk.glob("sdk/8.*/Roslyn/bincore/csc.dll")
-    framework, = sdk.glob("packs/Microsoft.NETCore.App.Ref/8.*/ref/net8.0")
     template = research / "TemplateGeneration/TemplatePatch-2.0.212.32"
-    tools = template / "PatchBuilder/bin/Release/net8.0"
     stock = template / "staging/stock/Assembly-CSharp.dll"
     patched = release / stock.name
     stock_receipt = research / "NativeTemplateReview/2.0.212.32/staging/runtime-build.json"
-    if digest(stock) != read_json(stock_receipt)["stock_sha256"]:
+    stock_hash = digest(stock)
+    if stock_hash != read_json(stock_receipt)["stock_sha256"]:
         raise ValueError("The original DLL hash does not match its receipt.")
     build = read_json(release / "build.json")
     verify = read_json(release / "verification.json")
-    if not verify["unity_mono"] or digest(patched) != build["patch_sha256"] or build["patch_sha256"] != verify["patch_sha256"]:
+    patch_hash = digest(patched)
+    if not verify["unity_mono"] or patch_hash != build["patch_sha256"] or patch_hash != verify["patch_sha256"]:
         raise ValueError("The release DLL hash does not match its verified receipt.")
 
     report_dir = args.output_directory.resolve()
-    build_dir = report_dir / "tools"
-    build_dir.mkdir(parents=True, exist_ok=True)
-    program = build_dir / "DllChangeInventory.dll"
+    report_dir.mkdir(parents=True, exist_ok=True)
     table = report_dir / "DLL代码变更清单.csv"
-    copyfile(tools / "PatchBuilder.runtimeconfig.json", program.with_suffix(".runtimeconfig.json"))
-    for filename in ("Mono.Cecil.dll", "PatchBuilder.dll"):
-        copyfile(tools / filename, build_dir / filename)
-    subprocess.run([dotnet, csc, "/nologo", "/nostdlib+", "/utf8output", f"/out:{program}",
-                    *(f"/reference:{file}" for file in sorted(framework.glob("*.dll"))),
-                    f"/reference:{build_dir / 'Mono.Cecil.dll'}", Path(__file__).with_name("DllChangeInventory.cs")], check=True)
-    subprocess.run([dotnet, program, stock, patched, build_dir / "PatchBuilder.dll", table], check=True)
+    if args.reuse_inventory:
+        prior = args.reuse_inventory.resolve()
+        cached = prior / table.name
+        receipt = read_json(prior / "inventory.json")
+        if (receipt["stock_sha256"], receipt["patch_sha256"], receipt["catalog_sha256"], receipt["inventory_sha256"]) != (
+                stock_hash, patch_hash, build["xml_sha256"], digest(cached)):
+            raise ValueError("The cached DLL inventory does not match the verified release or its recorded CSV hash.")
+        if cached != table:
+            copyfile(cached, table)
+        print(f"Reused verified DLL inventory: {cached}")
+    else:
+        sdk = research / "Tools/dotnet"
+        dotnet = sdk / "dotnet.exe"
+        csc, = sdk.glob("sdk/8.*/Roslyn/bincore/csc.dll")
+        framework, = sdk.glob("packs/Microsoft.NETCore.App.Ref/8.*/ref/net8.0")
+        tools = template / "PatchBuilder/bin/Release/net8.0"
+        build_dir = report_dir / "tools"
+        build_dir.mkdir(exist_ok=True)
+        program = build_dir / "DllChangeInventory.dll"
+        copyfile(tools / "PatchBuilder.runtimeconfig.json", program.with_suffix(".runtimeconfig.json"))
+        for filename in ("Mono.Cecil.dll", "PatchBuilder.dll"):
+            copyfile(tools / filename, build_dir / filename)
+        subprocess.run([dotnet, csc, "/nologo", "/nostdlib+", "/utf8output", f"/out:{program}",
+                        *(f"/reference:{file}" for file in sorted(framework.glob("*.dll"))),
+                        f"/reference:{build_dir / 'Mono.Cecil.dll'}", Path(__file__).with_name("DllChangeInventory.cs")], check=True)
+        subprocess.run([dotnet, program, stock, patched, build_dir / "PatchBuilder.dll", table], check=True)
 
     with table.open(encoding="utf-8", newline="") as source:
         rows = list(csv.DictReader(source))
@@ -82,7 +98,7 @@ def main():
     for key in ("type", "field", "method"):
         if totals[key, "added"] != expected["Added" + key.title() + "s"]:
             raise ValueError(f"Registered and observed added {key} counts differ.")
-    report = {"release": release.name, "stock_sha256": digest(stock), "patch_sha256": digest(patched),
+    report = {"release": release.name, "stock_sha256": stock_hash, "patch_sha256": patch_hash,
               "catalog_sha256": build["xml_sha256"], "inventory_sha256": digest(table),
               "changes": [{"kind": kind, "change": change, "count": count}
                           for (kind, change), count in sorted(totals.items())]}

@@ -36,6 +36,18 @@ python tests/verify_quest_preview.py --game "<游戏工作区>"
 
 同一批次也包含区域标题、地图发现提示和砂砾门终端。再加 `--native-review "<NativeTemplateReview/2.0.212.32 目录>"` 可加入经过审计的地形组合名、山羊人聚落名、复合遗迹名和变异说明。目录需保留 `reviewed-data`、`installed-data.json`、`inventory-summary.json` 和 `render-audit/last-installed-audit.json`。构建器按审计指纹校验原语言包，提取变异差异，输出独立的 `Mutations.QudZh.zh.xml`。新档可在角色创建界面查看不稳定基因组的两段说明、预览不同等级的迅捷强化，并查看冰霜射线的部位描述。
 
+### 开发暂存与发布验证
+
+按同一个游戏输出入口集中积累几组译文，再运行一轮暂存和离线验证。把 `--stage-only` 加到上述完整构建命令，结果写入 `local/workshop-stage/QudZhHarmonyPreview`。已有 `dist` 和 ZIP 可继续用作上次验收的产物。
+
+```powershell
+python tests/verify_quest_preview.py --preview local/workshop-stage/QudZhHarmonyPreview --language zh
+```
+
+修改英文回退或通用钩子时可省略 `--language zh`，直接跑双语。模块收束时用同一份暂存文件跑双语回归和模板回放，后者也接受 `--preview`。资源加载、作用域规则或合并输入变化时，再补跑 `tools/verify_native_resource_load.py`。发布候选使用正常构建命令生成 ZIP，并对最终目录做完整验证。
+
+原版和归档 DLL 沿用同一版本时，DLL 对账可加 `--reuse-inventory "<上次通过验证的库存目录>"`。命令校验两份 DLL、归档资源和差异 CSV 的指纹，再把既有差异与本次双语探针输出的目标表对账。输入变更后运行完整对账。
+
 弹道命中批次还覆盖穿透失败、暴击、未知来源和特殊射击提示。离线探针输出 `local/harmony-missile-zh.csv` 和 `local/harmony-missile-en.csv`。
 
 变异选择批次复用同一组中文名称。最终联测时，在新档选择烈焰射线或冰霜射线，比较部位菜单、变异列表和角色摘要。游戏内触发变异选择时检查取消和部位不可用的提示。离线名称核验见 `local/harmony-variants-zh.csv` 和 `local/harmony-variants-en.csv`。

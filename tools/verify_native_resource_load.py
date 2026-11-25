@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def verify(merged):
+def verify(merged, preview):
     sys.path.insert(0, str(merged))
     from verify_merge import BASE, STOCK, build, groups
 
@@ -32,7 +32,7 @@ def verify(merged):
         StringsLoader.LoadStrings();""")
         source.write_text(program, encoding="utf-8")
         compiled = temporary / "ResourceProbe.exe"
-        payload = ROOT / "dist/QudZhHarmonyPreview/QuestDisplayPatch.cs"
+        payload = preview / "QuestDisplayPatch.cs"
         stock = STOCK / "Assembly-CSharp.dll"
         refs = [stock, *(path for path in sorted(build.MANAGED.glob("*.dll")) if path.name != stock.name)]
         build.run([build.DOTNET, build.CSC, "/nologo", "/nostdlib+", "/utf8output", f"/out:{compiled}",
@@ -60,4 +60,6 @@ def verify(merged):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--merged-resources", type=Path, default=ROOT.parent / "outputs/qud-zh-merged-2.0.212.32")
-    verify(parser.parse_args().merged_resources.resolve())
+    parser.add_argument("--preview", type=Path, default=ROOT / "dist/QudZhHarmonyPreview")
+    args = parser.parse_args()
+    verify(args.merged_resources.resolve(), args.preview.resolve())

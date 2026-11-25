@@ -42,6 +42,7 @@ from special_death_catalog import add as special_death_catalog
 ROOT = Path(__file__).resolve().parent
 MOD = ROOT / "mod"
 DIST = ROOT / "dist"
+STAGING = ROOT / "local" / "workshop-stage"
 FOLDER = "QudZhWorkshopProbe"
 FILES = ("manifest.json", "Strings.EmptySlot.zh.xml", "EmptySlotPatch.cs", "Preview.png")
 CONTEXT = "HallelujahJeff.QudZhWorkshopProbe"
@@ -68,8 +69,8 @@ def check_sources():
             raise ValueError(f"Expected a regular source file: {name}")
 
 
-def package(folder, payload, optional_outputs=()):
-    target = DIST / folder
+def package(folder, payload, optional_outputs=(), *, stage_only=False):
+    target = (STAGING if stage_only else DIST) / folder
     target.mkdir(parents=True, exist_ok=True)
     # A staged draft never overwrites a folder linked to an existing Steam item.
     extras = {path.name for path in target.iterdir()} - payload.keys()
@@ -81,9 +82,14 @@ def package(folder, payload, optional_outputs=()):
         output = target / name
         if output.is_symlink() or (output.exists() and not output.is_file()):
             raise ValueError(f"Expected a regular output file: {name}")
-        output.write_bytes(data)
+        if not output.exists() or output.read_bytes() != data:
+            output.write_bytes(data)
     for output in stale_outputs:
         output.unlink()
+
+    print(f"Workshop staging folder: {target}")
+    if stage_only:
+        return
 
     archive = DIST / f"{folder}.zip"
     with TemporaryDirectory(dir=DIST) as working:
@@ -94,7 +100,6 @@ def package(folder, payload, optional_outputs=()):
                 bundle.writestr(entry, data, compress_type=zipfile.ZIP_DEFLATED)
         temporary.replace(archive)
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-    print(f"Workshop staging folder: {target}")
     print(f"Archive SHA-256: {digest}")
 
 
@@ -108,6 +113,8 @@ def main():
                         help="Include audited place names, mutation and character creation text from NativeTemplateReview.")
     parser.add_argument("--merged-resources", type=Path, default=ROOT.parent / "outputs/qud-zh-merged-2.0.212.32",
                         help="Verified merged resource directory used for native parameter templates.")
+    parser.add_argument("--stage-only", action="store_true",
+                        help="Build test files under local/workshop-stage without changing dist or writing a ZIP.")
     args = parser.parse_args()
     check_sources()
     if args.native_review and not args.fixed_audit:
@@ -115,7 +122,7 @@ def main():
     if args.quest_release is None:
         if args.fixed_audit:
             parser.error("--fixed-audit requires --quest-release.")
-        package(FOLDER, {name: (MOD / name).read_bytes() for name in FILES})
+        package(FOLDER, {name: (MOD / name).read_bytes() for name in FILES}, stage_only=args.stage_only)
         return
 
     catalog, count = create_catalog(args.quest_release)
@@ -253,7 +260,7 @@ def main():
         "QuestDisplayPatch.cs": source,
         "Strings.Quests.zh.xml": catalog,
         **native_payload,
-    }, optional_outputs=(MUTATION_XML, EMBARK_XML, EFFECT_XML, ABILITY_XML, SPICE_OUTPUT))
+    }, optional_outputs=(MUTATION_XML, EMBARK_XML, EFFECT_XML, ABILITY_XML, SPICE_OUTPUT), stage_only=args.stage_only)
     print(f"Selected {count} quest display translations from the verified release.")
 
 

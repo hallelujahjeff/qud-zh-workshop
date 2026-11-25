@@ -4,6 +4,7 @@ import csv
 import hashlib
 import json
 import re
+from functools import cache
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -96,7 +97,9 @@ def merged_xml(merged, filename, tag):
     return root
 
 
+@cache
 def source_index(merged):
+    """Read and verify the input XML once per build. Catalog stages treat its nodes as read-only."""
     root = merged_xml(merged, MERGED_STRINGS, "strings")
 
     ordinary = {}

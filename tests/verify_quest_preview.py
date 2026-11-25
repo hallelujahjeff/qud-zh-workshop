@@ -45,14 +45,16 @@ REPAIR_PROBE = PROBE.with_name("RepairProbe.cs")
 TINKERING_PROBE = PROBE.with_name("TinkeringProbe.cs")
 VENDOR_TRADE_PROBE = PROBE.with_name("VendorTradeProbe.cs")
 EXECUTABLE = ROOT / "local" / "QuestPreviewProbe.exe"
-CATALOG = ROOT / "dist" / "QudZhHarmonyPreview" / "Strings.Quests.zh.xml"
-SOURCE = CATALOG.with_name("QuestDisplayPatch.cs")
+PREVIEW = ROOT / "dist" / "QudZhHarmonyPreview"
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--game", type=Path, default=ROOT.parent,
                         help="Caves of Qud directory with the existing LocalizationResearch verifier.")
+    parser.add_argument("--preview", type=Path, default=PREVIEW, help="Directory with the generated preview files.")
+    parser.add_argument("--language", choices=("both", "zh", "en"), default="both",
+                        help="Run both languages, or focus on one while iterating.")
     parser.add_argument("--culture", choices=("zh", "en"), help=argparse.SUPPRESS)
     args = parser.parse_args()
     game = args.game.resolve()
@@ -65,8 +67,11 @@ def main():
     stock_hash = json.loads(build.PLAN_PATH.read_text(encoding="utf-8-sig"))["assembly_sha256"]
     if build.digest(stock) != stock_hash:
         raise ValueError("The original verification assembly failed its stock SHA-256 comparison.")
-    if not CATALOG.is_file():
-        parser.error("Package the quest preview with --quest-release before verification.")
+    preview = args.preview.resolve()
+    catalog = preview / "Strings.Quests.zh.xml"
+    source = preview / "QuestDisplayPatch.cs"
+    if not catalog.is_file() or not source.is_file():
+        parser.error("Build a quest preview with --quest-release and pass its output directory as --preview.")
     if args.culture:
         # The interception captures popup text before its UI logic runs.
         # Unity normally supplies this constructor call when initializing Popup's console buffer.
@@ -85,7 +90,7 @@ def main():
         complex_status_audit = EXECUTABLE.with_name(f"harmony-complex-status-{args.culture}.csv")
         ability_template_audit = EXECUTABLE.with_name(f"harmony-ability-templates-{args.culture}.csv")
         return native_run(EXECUTABLE, [
-            args.culture, CATALOG, audit, numeric_audit, game_data, targets, missile_audit, language_pack,
+            args.culture, catalog, audit, numeric_audit, game_data, targets, missile_audit, language_pack,
             mutation_audit, variant_audit, chargen_audit, status_audit, complex_status_audit, ability_template_audit
         ],
                           stage=stock.parent, internal_calls={
@@ -97,7 +102,7 @@ def main():
     EXECUTABLE.parent.mkdir(exist_ok=True)
     references = [stock, *(file for file in sorted(build.MANAGED.glob("*.dll")) if file.name != stock.name)]
     build.run([build.DOTNET, build.CSC, "/nologo", "/nostdlib+", "/utf8output", f"/out:{EXECUTABLE}",
-               *(f"/reference:{file}" for file in references), SOURCE, PROBE, PLACE_PROBE, MISSILE_PROBE,
+               *(f"/reference:{file}" for file in references), source, PROBE, PLACE_PROBE, MISSILE_PROBE,
                MUTATION_PROBE, VARIANT_PROBE, CHARGEN_PROBE, ABILITY_STATUS_PROBE, COMPLEX_STATUS_PROBE,
                ABILITY_TEMPLATE_PROBE, ABILITY_LIFECYCLE_PROBE, NARRATIVE_PROBE, RECIPE_PROBE, CHRONICLE_SPICE_PROBE,
                FARM_NAMES_PROBE, STATUS_NOTICE_PROBE, CAMPFIRE_INGREDIENT_PROBE, COOKBOOK_TITLE_PROBE,
@@ -106,8 +111,10 @@ def main():
                REVIEWED_DESCRIPTION_PROBE, RECOILER_PROBE, MELEE_PROBE, MELEE_GUARD_PROBE, STATUS_FEEDBACK_PROBE, REPAIR_PROBE,
                TINKERING_PROBE, VENDOR_TRADE_PROBE])
     # Unity Mono can initialize only once in each process.
-    for language in ("zh", "en"):
-        subprocess.run([sys.executable, __file__, "--game", str(game), "--culture", language], check=True)
+    languages = ("zh", "en") if args.language == "both" else (args.language,)
+    for language in languages:
+        subprocess.run([sys.executable, __file__, "--game", str(game), "--preview", str(preview), "--culture", language],
+                       check=True)
     return 0
 
 

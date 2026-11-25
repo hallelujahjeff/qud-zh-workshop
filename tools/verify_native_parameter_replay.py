@@ -218,9 +218,8 @@ def release_frame_examples(release, fields):
     return cases
 
 
-def verify(game, merged, review, audit, out):
+def verify(game, merged, review, audit, out, payload):
     build, _ = stock_tools(game)
-    payload = ROOT / "dist/QudZhHarmonyPreview"
     catalog = payload / "Strings.Quests.zh.xml"
     strings = list(ET.parse(catalog).getroot().iter("string"))
     fields = {(node.get("Context") or "", node.get("ID")): node.get("Value", node.text or "")
@@ -410,6 +409,7 @@ if __name__ == "__main__":
     parser.add_argument("--merged-resources", type=Path)
     parser.add_argument("--native-review", type=Path)
     parser.add_argument("--fixed-audit", type=Path)
+    parser.add_argument("--preview", type=Path, default=ROOT / "dist/QudZhHarmonyPreview")
     args = parser.parse_args()
     game = args.game.resolve()
     merged = args.merged_resources or game / "outputs/qud-zh-merged-2.0.212.32"
@@ -417,4 +417,4 @@ if __name__ == "__main__":
     audit = args.fixed_audit or game / "LocalizationResearch/LocalizationResearch/HardcodedTextAudit/2.0.212.32/RightPanelLog/typed-calls.jsonl"
     out = ROOT / "local/harmony-native-parameters-validation.csv"
     out.parent.mkdir(exist_ok=True)
-    verify(game, merged.resolve(), review.resolve(), audit.resolve(), out)
+    verify(game, merged.resolve(), review.resolve(), audit.resolve(), out, args.preview.resolve())
