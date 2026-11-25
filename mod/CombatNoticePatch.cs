@@ -381,23 +381,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     }
 
     [HarmonyPatch]
-    internal static class ColdDamageNoticePatch
+    internal static class DamageExamineSourcePatch
     {
-        internal const string Scope = "QudL10n.RightPanelLog.ColdDamage";
         // Associate the original message instance with its item while the damage event holds the message.
         private static readonly ConditionalWeakTable<string, GameObject> examinedItems = new();
 
-        internal static string Kind(string raw, out GameObject item)
-        {
-            item = null;
-            return raw switch
-            {
-                "from %t freezing weapon!" => "Weapon",
-                "from %t freezing effect!" => "Effect",
-                "from %t freeze!" => "Freeze",
-                _ => raw != null && examinedItems.TryGetValue(raw, out item) ? "Examine" : null,
-            };
-        }
+        internal static GameObject Find(string raw)
+            => raw != null && examinedItems.TryGetValue(raw, out var item) ? item : null;
 
         private static string Remember(string raw, IPart part)
         {
@@ -410,6 +400,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             yield return AccessTools.DeclaredMethod(typeof(ModFreezing), "ExamineFailure");
             yield return AccessTools.DeclaredMethod(typeof(ModRelicFreezing), "ExamineFailure");
+            yield return AccessTools.DeclaredMethod(typeof(ModFlaming), "ExamineFailure");
         }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
@@ -420,7 +411,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 && Enumerable.Range(Math.Max(0, i - 32), Math.Min(i, 32)).Any(j => code[j].LoadsConstant("from "))).ToArray();
             if (sites.Length == 1 && PlaceNameGenerationPatch.Unlabelled(code[sites[0] + 1]))
                 code.InsertRange(sites[0] + 1, new[] { new CodeInstruction(OpCodes.Ldarg_0),
-                    CodeInstruction.Call(typeof(ColdDamageNoticePatch), nameof(Remember)) });
+                    CodeInstruction.Call(typeof(DamageExamineSourcePatch), nameof(Remember)) });
             return code;
         }
     }
@@ -428,6 +419,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch(typeof(Physics), nameof(Physics.ProcessTakeDamage))]
     internal static class CommonDamageNoticePatch
     {
+        private const string LegacyScope = "QudL10n.RightPanelLog.LegacyDamage";
         private static readonly (string Anchor, int Before)[] DisplaySites = {
             ("Physics TakeDamage Message - Pre-Completed", 13),
             ("Physics TakeDamage Message - Player", 14),
@@ -441,22 +433,34 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return original;
             if (fragment && MeleeNoticeText.DisplayHit(raw, source, physics.ParentObject) is string hit)
                 return hit;
-            GameObject examinedItem = null;
-            string cold = damage.IsColdDamage() ? ColdDamageNoticePatch.Kind(raw, out examinedItem) : null;
+            bool coldDamage = damage.IsColdDamage(), heatDamage = damage.IsHeatDamage();
+            GameObject examinedItem = coldDamage || heatDamage ? DamageExamineSourcePatch.Find(raw) : null;
+            string cold = !coldDamage ? null : raw switch
+            {
+                "from %t freezing weapon!" => "Weapon",
+                "from %t freezing effect!" => "Effect",
+                "from %t freeze!" => "Freeze",
+                _ => examinedItem != null ? "Examine" : null,
+            };
             string liquid = damageType == "damage" ? LiquidNoticeText.DamageSource(raw) : null;
             string legacy = raw switch
             {
                 "from %t passage!" when source != null => "Waveform",
-                "from %t cryokinesis!" when damage.IsColdDamage() => "Cryokinesis",
-                "from %t pyrokinesis!" when damage.IsHeatDamage() => "Pyrokinesis",
+                "from %t cryokinesis!" when coldDamage => "Cryokinesis",
+                "from %t pyrokinesis!" when heatDamage => "Pyrokinesis",
+                "from %t flames!" when heatDamage => "Flames",
+                "from %t flaming weapon!" when heatDamage => "FlamingWeapon",
+                "from %t scalding steam!" when heatDamage && damage.HasAttribute("Steam") => "Steam",
+                "from a plume of acid!" when damage.IsAcidDamage() => "AcidJet",
+                _ when heatDamage && examinedItem != null => "FlamingExamine",
                 _ => null,
             };
-            string scope = cold != null ? ColdDamageNoticePatch.Scope : liquid != null ? LiquidNoticeText.Damage : raw switch
+            string scope = cold != null ? "QudL10n.RightPanelLog.ColdDamage" : liquid != null ? LiquidNoticeText.Damage : raw switch
             {
                 "from %t attack." => "QudL10n.RightPanelLog.Damage.DefaultAttack",
                 "from %t impalement." => "HallelujahJeff.QudZh.Damage.Impalement",
                 "from %t shrapnel." => "HallelujahJeff.QudZh.Damage.Shrapnel",
-                _ when legacy != null => "QudL10n.RightPanelLog.LegacyDamage",
+                _ when legacy != null => LegacyScope,
                 _ => null,
             };
             string rockDetail = scope == null ? FallingRockDetail(raw) : null;
@@ -470,7 +474,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 key = liquid + "." + shape;
             if (cold != null)
                 key = cold + "." + shape + (source != null || examinedItem != null ? ".Named" : ".Unknown");
-            scope ??= "QudL10n.RightPanelLog.LegacyDamage";
+            scope ??= LegacyScope;
             if (!Strings.TryGetString(scope, key, out string template))
                 return original;
 
@@ -488,8 +492,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return builder.SetArgument("type", damageType ?? "damage", Silent: true).SetArgument("detail", rockDetail).ToString();
             string attacker = source == null ? "" : source == target ? "自己" : CombatNoticeText.Actor(source);
             if (legacy != null)
+            {
+                if (legacy == "FlamingExamine")
+                    builder.SetArgument("detail", NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Name(examinedItem)), Silent: true);
                 return builder.SetArgument("owner", source == null ? "" : NativeParameterReplacers.StripRoundMarks(attacker) + "的", Silent: true)
                     .SetArgument("type", damageType ?? "damage", Silent: true).ToString();
+            }
             if (cold != null)
             {
                 attacker = NativeParameterReplacers.StripRoundMarks(examinedItem == null ? attacker : CombatNoticeText.Name(examinedItem));

@@ -324,7 +324,8 @@ internal static partial class QuestPreviewProbe
             VerifyDamageBranches(chinese, actor, hazard);
             VerifyLiquidDamageProducers(chinese, stock, workshop, actor, hazard);
             VerifyColdDamageProducers(chinese, core, actor, hazard,
-                Fixture(chinese ? "{{Y|冰冻匕首}}〔本轮〕" : "{{Y|freezing dagger}}", 5));
+                Fixture(chinese ? "{{Y|冰冻匕首}}〔本轮〕" : "{{Y|freezing dagger}}", 5),
+                Fixture(chinese ? "{{R|燃烧匕首}}〔本轮〕" : "{{R|flaming dagger}}", 5));
             VerifyTemperatureReached(chinese, core, actor,
                 Fixture(chinese ? "{{transkinetic|转能}}腕箍〔本轮〕" : "{{transkinetic|transkinetic}} cuffs", 4));
             VerifyThrowNotices(chinese, actor, hazard, Fixture(chinese ? "{{W|飞刀}}〔本轮〕" : "{{W|knife}}", 4));
@@ -900,7 +901,7 @@ internal static partial class QuestPreviewProbe
 
     private static bool FixtureColdPower(bool UseCharge, ref bool __result)
     {
-        Check(UseCharge, "The stock cold modification did not request power.");
+        Check(UseCharge, "The stock temperature modification did not request power.");
         __result = coldDamagePowered;
         return false;
     }
@@ -920,13 +921,13 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
-    private static void VerifyColdDamageProducers(bool chinese, XRLCore core, GameObject player, GameObject source, GameObject item)
+    private static void VerifyColdDamageProducers(bool chinese, XRLCore core, GameObject player, GameObject source,
+        GameObject item, GameObject flamingItem)
     {
         var harmony = new Harmony("hallelujahjeff.qud.zh.cold-damage.fixture");
         void Hook(MethodBase method, string prefix) => harmony.Patch(method,
             prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), prefix)));
-        var cold = typeof(HallelujahJeff.QudZhWorkshopProbe.ColdDamageNoticePatch);
-        var remember = AccessTools.DeclaredMethod(cold, "Remember");
+        var remember = AccessTools.DeclaredMethod(typeof(HallelujahJeff.QudZhWorkshopProbe.DamageExamineSourcePatch), "Remember");
         var originalRandom = Stat.Rnd;
         var oldZoneManager = core.Game.ZoneManager;
         var health = player.GetStat("Hitpoints");
@@ -1024,6 +1025,8 @@ internal static partial class QuestPreviewProbe
                 CheckResult(raw, "你因尖刺的" + kind + "受到{amount}点寒冷伤害！", source, examine: false);
             }
 
+            VerifyHeatDamageProducers(chinese, player, source, flamingItem, buffer, Start, remember, Hook);
+
             var cryo = new CryoZone { ParentObject = item, Owner = source };
             var pyro = new PyroZone { ParentObject = item, Owner = source };
             var itemCell = item.Physics._CurrentCell;
@@ -1079,6 +1082,135 @@ internal static partial class QuestPreviewProbe
         }
         Console.WriteLine("Cold damage: seven stock producers, item identity, original order, amount, visibility channel and power guard.");
         Console.WriteLine("Temperature zone damage: original CryoZone and PyroZone events, damage attribution and order.");
+    }
+
+    private static GameObject acidPoolFixture;
+
+    private static bool CreateAcidPoolFixture(string Blueprint, ref GameObject __result)
+    {
+        if (Blueprint != "AcidPool")
+            return true;
+        __result = acidPoolFixture;
+        return false;
+    }
+
+    private static bool PlaceAcidPoolFixture(GameObject Object, ref GameObject __result)
+    {
+        if (Object != acidPoolFixture)
+            return true;
+        Check(Object.HasPart<XRL.World.Parts.Temporary>(), "The original acid spray did not give its pool a duration.");
+        __result = Object;
+        return false;
+    }
+
+    private static void VerifyHeatDamageProducers(bool chinese, GameObject player, GameObject source, GameObject item,
+        ScreenBuffer buffer, Action start, MethodInfo remember, Action<MethodBase, string> hook)
+    {
+        var cell = player.CurrentCell;
+        void Result(string raw, string cause, GameObject owner, GameObject attacker, string[] sequence,
+            bool examine = false, bool steam = false, bool acid = false)
+        {
+            var request = liquidDamageRequest;
+            var damage = request?.GetParameter<Damage>("Damage");
+            Check(damage != null && (acid ? damage.IsAcidDamage() : damage.IsHeatDamage())
+                && damage.HasAttribute("Steam") == steam && damage.Amount > 0 && player.hitpoints == 1000 - damage.Amount
+                && request.GetStringParameter("Message") == raw && request.GetGameObjectParameter("Owner") == owner
+                && request.GetGameObjectParameter("Attacker") == attacker && request.HasFlag("UsePopups") == examine
+                && request.HasFlag("SilentIfNoDamage") == examine && coldDamageCalls.SequenceEqual(sequence),
+                "Stock fire, steam or acid changed its source, flags, result or order: " + raw + " / " + string.Join(", ", coldDamageCalls)
+                + " / " + damage?.Amount + " / " + request?.GetGameObjectParameter("Attacker")?.DebugName);
+            var englishSource = (owner ?? attacker) == null ? "the" : Grammar.MakePossessive((owner ?? attacker).t());
+            string display = examine ? lastPopup : stepOutput.Single().Message;
+            string expected = chinese ? "你因" + cause + "受到" + damage.Amount + (examine ? "点高温伤害！" : "点伤害！") + StatusMark
+                : "You take " + damage.Amount + (examine ? " heat damage " : " damage ") + raw.Replace("%t", englishSource);
+            Check(ColorUtility.StripFormatting(display) == ColorUtility.StripFormatting(expected),
+                "Wrong stock fire, steam or acid notice: " + display + " / " + expected);
+            if (chinese)
+                Check(!display.Contains("〔本轮〕") && (!examine || display.Contains("{{R|燃烧匕首}}") && display.Contains("{{fiery|高温伤害}}"))
+                    && (!cause.StartsWith("尖刺的") || display.Contains("{{R|尖刺}}")), "The notice lost color or repeated a mark: " + display);
+        }
+
+        var mod = new ModFlaming { ParentObject = item, Tier = 3 };
+        Check(PatchProcessor.GetCurrentInstructions(AccessTools.DeclaredMethod(typeof(ModFlaming), "ExamineFailure"))
+            .Count(op => op.Calls(remember)) == 1, "The stock flaming examination did not capture the item.");
+        var hit = Event.New("WeaponHit", "Attacker", source, "Defender", player);
+        coldDamagePowered = false;
+        start();
+        mod.FireEvent(hit);
+        Check(coldDamageCalls.Count == 0 && stepOutput.Count == 0, "An unpowered weapon produced flame damage.");
+        coldDamagePowered = true;
+        start();
+        mod.FireEvent(hit);
+        Result("from %t flaming weapon!", "尖刺的燃烧武器", source, source, new[] { "heat", "damage" });
+        start();
+        string examined = "from " + item.t() + "!";
+        Check(!mod.HandleEvent(new ExamineFailureEvent { Actor = player, Item = item, Pass = 1 }),
+            "The stock flaming examination failure did not take effect.");
+        Result(examined, "检视燃烧匕首引发的灼烧", player, player, new[] { "damage", "heat" }, examine: true);
+        start();
+        Check(player.TakeDamage(1, "from " + item.t() + "!", Attributes: "Fire", Attacker: player)
+            && ColorUtility.StripFormatting(stepOutput.Single().Message) == ColorUtility.StripFormatting("You take 1 damage " + examined),
+            "Unrelated fire damage used the examined item's template.");
+
+        var ray = new FlamingRay { ParentObject = source };
+        var breath = new FireBreather { ParentObject = source };
+        var cross = new CrossFlameOnStep { ParentObject = source, Length = "1" };
+        var originalBuffer = CrossFlameOnStep.Buffer;
+        var organic = player.IsOrganic;
+        var gas = item.AddPart(new Gas { ParentObject = item, GasType = "SteamGas", _Density = 12, Creator = source }, DoRegistration: false);
+        try
+        {
+            CrossFlameOnStep.Buffer = buffer;
+            foreach (var (action, attacker) in new (Action, GameObject)[] {
+                (() => ray.Flame(cell, buffer, DoEffect: false), null),
+                (() => breath.BreatheInCell(cell, buffer, doEffect: false), source),
+                (cross.Discharge, source),
+            })
+            {
+                start();
+                action();
+                Result("from %t flames!", "尖刺的火焰", source, attacker, new[] { "heat", "damage" });
+            }
+            start();
+            cross.Discharge();
+            Check(cross.CooldownLeft > 0 && coldDamageCalls.Count == 0, "The flame trap ignored its stock cooldown.");
+
+            var steam = new GasSteam { ParentObject = item };
+            player.SetIntProperty("Creature", 1);
+            player.IsOrganic = false;
+            start();
+            steam.ApplySteam(player);
+            Check(coldDamageCalls.Count == 0, "Steam damaged a non-organic target.");
+            player.IsOrganic = true;
+            foreach (var (creator, cause) in new[] { (source, "尖刺的灼热蒸汽"), (null, "灼热蒸汽") })
+            {
+                gas.Creator = creator;
+                start();
+                steam.ApplySteam(player);
+                Result("from %t scalding steam!", cause, creator, creator, new[] { "damage" }, steam: true);
+                Check(liquidDamageRequest.GetParameter<Damage>("Damage").Amount == 3, "Steam changed the stock density-to-damage calculation.");
+            }
+
+            acidPoolFixture = new GameObject();
+            GC.SuppressFinalize(acidPoolFixture);
+            acidPoolFixture.SetBlueprint(new GameObjectBlueprint { Name = "AcidPool" });
+            hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.Create), new[] { typeof(string) }), nameof(CreateAcidPoolFixture));
+            hook(typeof(Cell).GetMethods().Single(method => method.Name == nameof(Cell.AddObject)
+                && method.GetParameters()[0].ParameterType == typeof(GameObject)), nameof(PlaceAcidPoolFixture));
+            start();
+            new WalltrapAcid { ParentObject = source }.Flame(cell);
+            Result("from a plume of acid!", "一股喷出的酸液", source, source, new[] { "damage" }, acid: true);
+            Check(acidPoolFixture.HasPart<XRL.World.Parts.Temporary>(), "The stock acid trap did not create a temporary pool.");
+        }
+        finally
+        {
+            acidPoolFixture = null;
+            item.RemovePart(gas);
+            CrossFlameOnStep.Buffer = originalBuffer;
+            player.RemoveIntProperty("Creature");
+            player.IsOrganic = organic;
+        }
+        Console.WriteLine("Heat sources: stock flame weapon and examination, ray, breath, cross flame, steam and acid spray.");
     }
 
     private static void VerifyTemperatureReached(bool chinese, XRLCore core, GameObject player, GameObject cuffs)
