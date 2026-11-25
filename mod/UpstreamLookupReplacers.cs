@@ -171,6 +171,24 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         [VariablePostProcessor(new[] { "reviewZhGeneratedName" })]
         public static string GeneratedName(VariableContext context) => PlaceText.Present(context.Value.ToString());
 
+        [VariablePostProcessor(new[] { "reviewZhWeddingMethod" })]
+        public static string WeddingMethod(VariableContext context)
+        {
+            string method = context.Value.ToString();
+            return method switch
+            {
+                _ when method.StartsWith("用", StringComparison.Ordinal) => method + "杀死一名仇敌",
+                _ when method.StartsWith("扼死", StringComparison.Ordinal) => "亲手扼死一名仇敌",
+                _ when method.StartsWith("屠尽", StringComparison.Ordinal) => "杀死一名仇敌，灭其全族",
+                _ => "杀死一名仇敌",
+            };
+        }
+
+        [VariablePostProcessor(new[] { "reviewZhWeddingOccasion" })]
+        public static string WeddingOccasion(VariableContext context)
+            => context.Value.ToString().Replace("这次场合", "这场婚礼").Replace("这次仪式", "这场婚礼")
+                .Replace("这次事件", "这场婚礼").Replace("这次结合", "这场婚礼");
+
         [VariablePostProcessor(new[] { "reviewZhNarratedEntityName" })]
         public static string NarratedEntityName(VariableContext context)
         {

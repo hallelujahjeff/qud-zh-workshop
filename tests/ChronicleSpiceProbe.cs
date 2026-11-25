@@ -912,6 +912,12 @@ internal static partial class QuestPreviewProbe
             var leaf = new HistoricEvent { year = 0, duration = 0 };
             leaf.SetEntityHistory(NewEntity("revised-history-leaves", "glass", "glassblower"), history);
             VerifyRevisedHistoryLeaves(chinese, leaf.GetSnapshot(), directory);
+            VerifyMarriageAndProfessionSpice(chinese, catalog, directory, (id, element, profession) =>
+            {
+                var entry = new HistoricEvent { year = 0, duration = 0 };
+                entry.SetEntityHistory(NewEntity(id, element, profession), history);
+                return entry;
+            });
             VerifyAnnalWordDisplays(chinese, catalog, entries[0], directory);
             File.WriteAllLines(Path.Combine(directory, "harmony-chronicle-spice-" + (chinese ? "zh" : "en") + ".csv"), samples);
             System.Console.WriteLine("Annal and meal spice: 17 original call sites, 384 annal samples, 48 meals and both abdication branches.");
@@ -1211,6 +1217,112 @@ internal static partial class QuestPreviewProbe
         Check(rows.Count == 25, "Expected all 24 revised history vocabulary positions.");
         File.WriteAllLines(Path.Combine(auditDirectory, "harmony-revised-history-leaves-" + (chinese ? "zh" : "en") + ".csv"), rows);
         System.Console.WriteLine("History vocabulary revisions: 24 stock indices, recursive parameters and original random draws rendered.");
+    }
+
+    private static void VerifyMarriageAndProfessionSpice(bool chinese, string catalog, string auditDirectory,
+        Func<string, string, string, HistoricEvent> create)
+    {
+        var resources = XElement.Load(catalog).Elements("string").ToLookup(row => (string)row.Attribute("Context"));
+        ReplaceBuilder Frame(string context, HistoricEvent entry)
+            => Strings._T(context, (string)resources[context].Single().Attribute("ID")).AddSpiceEntity(entry.GetSnapshot());
+        var stock = HistoricSpice.root;
+        var review = chinese ? stock["nativeTemplateReview"] : stock;
+        var faction = new Faction("Chronicle-Faction-Fixture", Visibility: false, DisplayName: chinese ? "盐裔" : "Salt Folk");
+        string spouse = chinese ? "{{Y|苇歌}}" : "{{Y|Reedsong}}";
+        string gift = chinese ? "同心佩" : "Unity Pendant";
+        var rows = new List<string> { "Pool,Index,Stock,Displayed,FrameA,FrameB,ExtraFrame" };
+        static string Csv(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
+        static bool Complete(string text)
+            => HasChinese(text) && text.EndsWith(StatusMark, StringComparison.Ordinal) && text.Count(c => c == '〔') == 1
+                && !Regex.IsMatch(Markup.Strip(text), @"[A-Za-z]|<undefined|=spice");
+        (string Text, int Next) Draw(int seed, Func<string> action)
+        {
+            Stat.Rnd4 = new Random(seed);
+            string output = action();
+            return (output, Stat.Rnd4.Next());
+        }
+        void Record(string group, int index, string stockText, string shown, string first, string second, string extra)
+            => rows.Add(string.Join(",", new[] { group, index.ToString(), stockText, shown, first, second, extra }.Select(Csv)));
+
+        int weddingCount = 0;
+        foreach (var element in ((JObject)stock["elements"]).Properties().Where(node => node.Value["weddingConditions"] is JArray))
+        {
+            var entry = create("reviewed-wedding-" + element.Name, element.Name, "glassblower");
+            var pool = (JArray)element.Value["weddingConditions"];
+            Check(pool.Count == 4 && ((JArray)review["elements"][element.Name]["weddingConditions"]).Count == pool.Count,
+                "The wedding condition slots changed for " + element.Name);
+            var query = new[] { "spice.elements", element.Name, "weddingConditions.!random" };
+            for (int index = 0; index < pool.Count; index++)
+            {
+                int seed = Enumerable.Range(0, 1024).First(value => new Random(value).Next(0, pool.Count) == index);
+                var original = Draw(seed, () => entry.Expand(query));
+                var current = Draw(seed, () => HallelujahJeff.QudZhWorkshopProbe.ChronicleSpicePatch.Annal(entry, query, "LOC-017949"));
+                Check(original.Next == current.Next && (chinese ? HasChinese(current.Text) && !Regex.IsMatch(current.Text, @"[A-Za-z]|<undefined")
+                    : original.Text == current.Text), "Wedding condition missed an indexed leaf or consumed different RNG: " + element.Name + "/" + index);
+                string factionGospel = Frame("HistoricEntity Marry gospel faction friend", entry).SetArgument("weddingConditions", current.Text)
+                    .SetArgument("spouseName", spouse).SetArgument("faction", faction).ToString();
+                string tradeGospel = Frame("HistoricEntity Marry gospel profession friend", entry).SetArgument("weddingConditions", current.Text)
+                    .SetArgument("spouseName", spouse).AddSpiceVariable("$profession", "glassblower").ToString();
+                string appendix = Frame("HistoricEntity Marry gospel appendix faction friend", entry).SetArgument("gospel", factionGospel)
+                    .SetArgument("itemName", gift).SetArgument("faction", faction).ToString();
+                Check(factionGospel.Contains(spouse) && tradeGospel.Contains(spouse) && appendix.Contains(gift)
+                    && (chinese ? Complete(factionGospel) && Complete(tradeGospel) && Complete(appendix)
+                        && factionGospel.StartsWith(current.Text, StringComparison.Ordinal) && tradeGospel.StartsWith(current.Text, StringComparison.Ordinal)
+                        && tradeGospel.Contains("玻璃吹制匠") && (appendix.Contains("这场婚礼") || appendix.Contains("为表达谢意"))
+                        : factionGospel.Contains("by marrying") && tradeGospel.Contains("by marrying")
+                            && appendix.Contains("wedding gift") && !appendix.Contains(StatusMark)),
+                    "Marriage output lost its local condition, spouses, gift or mode: " + element.Name + "/" + index + " " + appendix);
+                Record("elements." + element.Name + ".weddingConditions", index, original.Text, current.Text, factionGospel, tradeGospel, appendix);
+                weddingCount++;
+            }
+            if (chinese && element.Name == "might")
+            {
+                string[] methods = { "杀死一名仇敌后", "亲手扼死一名仇敌后", "杀死一名仇敌，灭其全族后" };
+                for (int index = 0; index < methods.Length; index++)
+                {
+                    int seed = Enumerable.Range(0, 1024).First(value =>
+                    {
+                        var random = new Random(value);
+                        return random.Next(0, pool.Count) == 0 && random.Next(0, methods.Length) == index;
+                    });
+                    var original = Draw(seed, () => entry.Expand(query));
+                    var current = Draw(seed, () => HallelujahJeff.QudZhWorkshopProbe.ChronicleSpicePatch.Annal(entry, query, "LOC-017949"));
+                    Check(current.Text.EndsWith(methods[index], StringComparison.Ordinal) && current.Next == original.Next
+                        && (index != 0 || current.Text.StartsWith("用", StringComparison.Ordinal)), "Wrong indexed wedding deed: " + current.Text);
+                }
+            }
+        }
+        Check(weddingCount == 44, "Expected 44 original wedding condition slots.");
+        int actionCount = 0;
+        const string professionQuery = "spice.professions.entity@profession.actions.!random";
+        const string actionContext = "HistoricEvent MeetFactions professionAction";
+        foreach (var profession in ((JObject)stock["professions"]).Properties().Where(node => node.Value["actions"] is JArray))
+        {
+            var entry = create("reviewed-profession-" + profession.Name, "glass", profession.Name);
+            Check(((JArray)profession.Value["actions"]).Count == 1 && ((JArray)review["professions"][profession.Name]["actions"]).Count == 1,
+                "The stock action no longer has one indexed leaf: " + profession.Name);
+            var original = Draw(43, () => entry.Expand(professionQuery));
+            var bySnapshot = Draw(43, () => HallelujahJeff.QudZhWorkshopProbe.ChronicleSpicePatch.Annal(entry, new[] { professionQuery }, "LOC-017950"));
+            var byArgument = Draw(43, () => Frame(actionContext, entry).AddSpiceVariable("$profession", profession.Name).ToString());
+            Check(bySnapshot.Text == byArgument.Text && bySnapshot.Next == original.Next
+                && (chinese ? HasChinese(bySnapshot.Text) && !Regex.IsMatch(bySnapshot.Text, @"[A-Za-z]|<undefined") : bySnapshot.Text == original.Text),
+                "The two stock profession action producers disagree: " + profession.Name + " / " + bySnapshot.Text + " / " + byArgument.Text);
+            string prefix = chinese ? "在盐境深处" : "deep in Salt Realm";
+            string location = chinese ? "{{C|泪湖}}" : "{{C|Lake of Tears}}";
+            string Gospel(string context) => Frame(context, entry).SetArgument("prefix", prefix).SetArgument("newLocation", location)
+                .SetArgument("faction", faction).SetArgument("professionAction", bySnapshot.Text).ToString();
+            string gospel = Gospel("HistoricEvent MeetFaction gospel");
+            string inscription = Gospel("HistoricEvent MeetFaction tombInscription");
+            Check(gospel.Contains(bySnapshot.Text) && inscription.Contains(bySnapshot.Text) && gospel.Contains(location) && inscription.Contains(location)
+                && (chinese ? Complete(gospel) && Complete(inscription) && !inscription.Contains("令其归顺") && !inscription.Contains("野生的")
+                    : !gospel.Contains(StatusMark) && !inscription.Contains(StatusMark)),
+                "MeetFaction's original gospel or inscription lost the profession action: " + gospel + " / " + inscription);
+            Record("professions." + profession.Name + ".actions", 0, original.Text, bySnapshot.Text, gospel, inscription, "");
+            actionCount++;
+        }
+        Check(actionCount == 21, "Expected 21 original profession action slots.");
+        File.WriteAllLines(Path.Combine(auditDirectory, "harmony-marriage-profession-" + (chinese ? "zh" : "en") + ".csv"), rows);
+        System.Console.WriteLine("Marriage and profession: 44 wedding conditions, 21 profession actions, original draw streams and full gospel or inscription rendering verified.");
     }
 
     private static void VerifyAnnalWordDisplays(bool chinese, string catalog, HistoricEvent entry, string auditDirectory)

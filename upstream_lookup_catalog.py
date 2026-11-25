@@ -26,17 +26,20 @@ HISTORY_LEAF_OUTPUTS = {
     "BeyLah Surface Gospel", "BodyPart Cybernetics Install Gospel",
     "CookingDomainDensity_UnitPermanentAV Accomplishment", "CookingDomainSpecial_UnitCrystalTransform muralText",
     "CookingDomainSpecial_UnitSlogTransform gospelText", "HistoricEntity Marry gospel appendix faction friend",
+    "HistoricEntity Marry gospel faction friend", "HistoricEntity Marry gospel profession friend",
     "HistoricEvent Abdicate gospel", "HistoricEvent Abdicate tombInscription", "HistoricEvent BattleItem gospel",
     "HistoricEvent BornAsHeir gospel", "HistoricEvent ChariotDrivesOffCliff Gospel", "HistoricEvent ChariotDrivesOffCliff tombInscription",
     "HistoricEvent FakedDeath gospel", "HistoricEvent FoundAsBabe Gospel (faction)",
     "HistoricEvent FoundAsBabe Gospel (profession)", "HistoricEvent FoundAsBabe Gospel (simple)",
     "HistoricEvent InspiringExperience gospel", "HistoricEvent LoseItemAtTavern gospel", "HistoricEvent RampageRegion gospel",
-    "HistoricEvent SecretRitual Gospel",
+    "HistoricEvent Marry tombInscription", "HistoricEvent Marry tombInscription faction friend",
+    "HistoricEvent MeetFaction gospel", "HistoricEvent MeetFaction tombInscription", "HistoricEvent SecretRitual Gospel",
 }
 HISTORY_INSCRIPTIONS = {
     "HistoricEvent Abdicate tombInscription": 2, "HistoricEvent ChariotDrivesOffCliff tombInscription": 3,
     "HistoricEvent ChariotDriveOffCliff drivenReasonInscription": 2,
     "HistoricEvent ChariotDriveOffCliff drivenReasonInscriptionWithPronoun": 2,
+    "HistoricEvent MeetFaction tombInscription": 1,
     "QudHistoryHelpers GenerateSultanYearName": 1, "QudHistoryHelpers GetMaskName": 6,
 }
 SUPPORT = {
@@ -117,7 +120,7 @@ def replay_expected(context, text):
     if context == "HistoricEvent LoseItemAtTavern gospel":
         return text.replace("赌局里输了出去", "赌局中被输掉了")
     if context == "HistoricEntity Marry gospel appendix faction friend":
-        return text.replace("为庆贺这场", "为庆贺这次")
+        return re.sub(r"(为(?:纪念|庆贺|庆祝))这[场次](?:场合|仪式|事件|结合)", r"\1这场婚礼", text)
     if context == "CookingDomainDensity_UnitPermanentAV Accomplishment":
         return text.replace("在余生里，", "此后余生，")
     return text
@@ -158,6 +161,12 @@ def spice_payload(merged):
     }
     inputs = source_index(merged)
     apply_history_leaf_revisions(reviewed, inputs)
+    common = reviewed["commonPhrases"]
+    common["tamed"] = ["招降了" if text == "令其归顺" else text for text in common["tamed"]]
+    common["wild"] = ["野性未驯" if text == "野生" else text for text in common["wild"]]
+    reviewed["elements"]["might"]["weddingConditions"][0] = (
+        "=spice:nativeTemplateReview.elements.might.murdermethods.!random|reviewZhWeddingMethod=后"
+    )
     reviewed["cooking"]["fromThenOn"] = [text.replace("在=spice.entity:name=的余生里", "此后余生")
                                          for text in reviewed["commonPhrases"]["fromThenOn"]]
     rumors = {raw: CLEAN.sub("", value(node)).replace("=item.name|strip=", "=item.name|strip|reviewZhWithoutMark=")
@@ -234,6 +243,9 @@ def adapt(context, text):
         text = text.replace("=spice.entity:name=", "=spice.entity:name|reviewZhNarratedEntityName=")
     if context.startswith(("HistoricEntity Marry ", "HistoricEvent Marry ")):
         text = text.replace("=spouseName=", "=spouseName|reviewZhGeneratedName=")
+        if context.startswith("HistoricEntity Marry gospel appendix "):
+            text = (text.replace("=gospel=", "=gospel|reviewZhWithoutMark=")
+                    .replace("commonPhrases.inHonorOf.!random=", "commonPhrases.inHonorOf.!random|reviewZhWeddingOccasion="))
     if context == "Campfire RollIngredients ingredient name":
         text = text.replace(".cookingIngredientName=", ".cookingIngredientName|reviewZhLiquidIngredient=")
     if context == GOSSIP_FRAME or context in HISTORY_LEAF_OUTPUTS:
