@@ -10,10 +10,19 @@ from status_notice_catalog import MARK
 SCOPE = "QudL10n.RightPanelLog.DeathReason.Special"
 SPECIAL = "QudL10n.RightPanelLog.SpecialDeath"
 DAMAGE = "QudL10n.RightPanelLog.LegacyDamage"
+DAMAGE_TYPES_XML = "DamageTypes.zh.xml"
+GAS_TYPES = {
+    "AcidGas": ("acid", "酸"),
+    "DefoliantGas": ("defoliant", "脱叶剂"),
+    "FungicideGas": ("fungicide", "杀真菌剂"),
+    "NormalityGas": ("normality gas", "规常气体"),
+    "Plasma": ("plasma", "等离子"),
+}
+GAS_NOUNS = {(DAMAGE, "GasNoun." + noun) for pair in GAS_TYPES.values() for noun in pair}
 ROCKS = {(DAMAGE, "FallingRocks." + kind) for kind in ("Fragment", "Positive", "Zero")}
 WAVEFORM = {(DAMAGE, "Waveform." + kind) for kind in ("Fragment", "Positive", "Zero")}
 DAMAGE_FRAMES = {(DAMAGE, source + "." + kind)
-                 for source in ("Cryokinesis", "Pyrokinesis", "Flames", "FlamingWeapon", "FlamingExamine", "Steam", "AcidJet")
+                 for source in ("Cryokinesis", "Pyrokinesis", "Flames", "FlamingWeapon", "FlamingExamine", "Steam", "AcidJet", "Gas")
                  for kind in ("Fragment", "Positive", "Zero")}
 FIXED = {
     "You were destroyed": "Destroyed",
@@ -75,6 +84,11 @@ def add(catalog, merged):
                     entries[alias + MARK] = entries[raw]
     scoped = {(SCOPE, raw): source for raw, source in entries.items()}
     scoped.update({key: key for key in ROCKS | WAVEFORM | DAMAGE_FRAMES})
+    for scope, raw in sorted(GAS_NOUNS):
+        node = inputs[scope, raw]
+        if (scope, raw) in existing:
+            raise ValueError(f"Duplicate gas noun: {raw}")
+        ET.SubElement(root, "string", Context=scope, ID=raw, Value=CLEAN.sub("", value(node)), QudL10nScoped="true")
     for (scope, raw), source in sorted(scoped.items()):
         if (scope, raw) in existing:
             raise ValueError(f"Duplicate special death translation: {raw}")
@@ -83,3 +97,25 @@ def add(catalog, merged):
             frame = frame.replace("=source=心灵", "=source=的心灵")
         ET.SubElement(root, "string", Context=scope, ID=raw, Value=frame + MARK, QudL10nScoped="true")
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+
+
+def gas_damage_overlay(merged, stock):
+    originals = {node.get("Name"): node for node in ET.parse(stock / "DamageTypes.xml").getroot().findall("damage")}
+    inputs = source_index(merged)
+    overlay = ET.Element("damageTypes", Lang="zh", Encoding="utf-8")
+    for name, (noun, _) in GAS_TYPES.items():
+        original = originals[name]
+        cause = original.findtext("assert/message").removeprefix("from the ").removesuffix("!")
+        stock_text = "=target.Does:take= =amount= damage from the " + cause + "!"
+        if (not cause.endswith("|" + noun + "}}") or original.findtext("message") != stock_text
+                or original.findtext("messageWithOrigin") != stock_text
+                or any(original.find(tag) is not None for tag in ("terseMessage", "terseMessageWithOrigin", "inherits"))):
+            raise ValueError(f"Unexpected stock gas damage blueprint: {name}")
+        translated = CLEAN.sub("", value(inputs[DAMAGE, "GasNoun." + noun]))
+        colored = cause.removesuffix(noun + "}}") + translated + "}}"
+        template = ("=target.name|reviewZhReference|reviewZhWithoutMark=因" + colored
+                    + "=amount.absOrEmpty|wrap:受到:点伤害|after::没有受到伤害=！" + MARK)
+        node = ET.SubElement(overlay, "damage", Name=name, Load="Merge")
+        for tag in ("message", "messageWithOrigin"):
+            ET.SubElement(node, tag).text = template
+    return ET.tostring(overlay, encoding="utf-8", xml_declaration=True)

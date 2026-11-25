@@ -3,12 +3,15 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.Serialization;
+using System.Xml.Linq;
 using ConsoleLib.Console;
 using HarmonyLib;
 using XRL;
 using XRL.Blueprints;
 using XRL.Collections;
 using XRL.Core;
+using XRL.Language;
 using XRL.UI;
 using XRL.World;
 using XRL.World.Parts;
@@ -16,7 +19,7 @@ using XRL.World.Text;
 
 internal static partial class QuestPreviewProbe
 {
-    private static void VerifyDamageDeaths(bool chinese, XRLCore core, string stock)
+    private static void VerifyDamageDeaths(bool chinese, XRLCore core, string stock, string catalog)
     {
         const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
         var patch = AccessTools.TypeByName(ns + "DamageDeathText");
@@ -37,13 +40,7 @@ internal static partial class QuestPreviewProbe
             new[] { typeof(string), typeof(TextBuilder), typeof(string).MakeByRefType() });
 
         var factory = (DamageTypesFactory)AccessTools.Field(typeof(DamageTypesFactory), "Instance").GetValue(null);
-        using (var stream = File.OpenRead(Path.Combine(stock, "DamageTypes.xml")))
-        using (var reader = new BlueprintReader(stream, factory))
-        {
-            reader.MoveToContent();
-            reader.ReadBlueprint(factory);
-        }
-        factory.Finish();
+        LoadDamageTypes(chinese, factory, stock, catalog);
 
         var previous = core.Game;
         var fixture = new Harmony("hallelujahjeff.qud.zh.damage.death.fixture");
@@ -58,6 +55,8 @@ internal static partial class QuestPreviewProbe
             creature.Physics = new Physics { ParentObject = creature };
             return creature;
         }
+
+        VerifyGasDamageNotices(chinese, core, stock, Creature);
 
         try
         {
@@ -274,5 +273,176 @@ internal static partial class QuestPreviewProbe
             core.Game = previous;
             fixture.UnpatchAll(fixture.Id);
         }
+    }
+
+    private static void LoadDamageTypes(bool chinese, DamageTypesFactory factory, string stock, string catalog)
+    {
+        const string root = "damageTypes";
+        var roots = (Dictionary<string, List<DataFile>>)AccessTools.Field(typeof(DataManager), "XMLFilesByRoot").GetValue(null);
+        var cache = AccessTools.Method(typeof(DataManager), "CacheFile");
+        var mod = (ModInfo)FormatterServices.GetUninitializedObject(typeof(ModInfo));
+        mod.ID = "hallelujahjeff_qud_zh_harmony_preview";
+        mod.Manifest = new ModManifest();
+        bool hadRoot = roots.Remove(root, out var prior);
+        try
+        {
+            string overlay = Path.Combine(Path.GetDirectoryName(catalog), "DamageTypes.zh.xml");
+            cache.Invoke(null, new object[] { Path.Combine(stock, "DamageTypes.xml"), null });
+            cache.Invoke(null, new object[] { overlay, mod });
+            var indexed = DataManager.GetXMLFilesWithRoot(root);
+            indexed.Sort();
+            Check(indexed.Count == (chinese ? 2 : 1) && (!chinese || indexed[1].Path == overlay),
+                "The original XML index did not restrict the gas damage overlay to Chinese.");
+            factory.Load();
+            factory.Finish();
+        }
+        finally
+        {
+            roots.Remove(root);
+            if (hadRoot)
+                roots.Add(root, prior);
+        }
+    }
+
+    private static bool gasUsesNativeEmit;
+    private static bool expectStockGasDiagnostic;
+
+    private static void VerifyGasDamageNotices(bool chinese, XRLCore core, string stock, Func<string, GameObject> makeObject)
+    {
+        var config = XElement.Load(Path.Combine(stock, "ObjectBlueprints/PhysicalPhenomena.xml"));
+        var previous = core.Game;
+        var expectation = AccessTools.Field(typeof(XRL.World.Capabilities.Messaging), "NextMessageTest");
+        object priorExpectation = expectation.GetValue(null);
+        var fixture = new Harmony("hallelujahjeff.qud.zh.gas.damage.fixture");
+        void Prefix(MethodBase target, string method)
+            => fixture.Patch(target, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), method)));
+        var player = makeObject(chinese ? "旅人" : "traveler");
+        var creator = makeObject(chinese ? "{{R|向导}}" : "{{R|guide}}");
+        var health = new Statistic(new StatisticBlueprint { Name = "Hitpoints", Minimum = 0 }) { _Value = 100, Owner = player };
+        player.Statistics["Hitpoints"] = health;
+        player.AddPart(player.Physics, DoRegistration: false);
+        var zone = new Zone(80, 25);
+        player.Physics._CurrentCell = zone.GetCell(4, 4);
+        creator.Physics._CurrentCell = player.CurrentCell;
+
+        void Start(bool terse)
+        {
+            core.Game.Player.Messages.Terse = terse;
+            health.Penalty = 0;
+            stepOutput.Clear();
+            liquidDamageRequest = null;
+            expectation.SetValue(null, null);
+            expectStockGasDiagnostic = terse;
+        }
+
+        try
+        {
+            gasUsesNativeEmit = true;
+            core.Game = Blank<XRLGame>();
+            core.Game.Player = new GamePlayer { _Body = player };
+            core.Game.StringGameState = new Dictionary<string, string>();
+            core.Game.RegisteredEvents = EventRegistry.Get();
+            liquidDamageTarget = player;
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.FireEvent), new[] { typeof(Event) }), nameof(RouteLiquidDamage));
+            Prefix(AccessTools.Method(typeof(Damage), nameof(Damage.PlaySound)), nameof(SkipConsumedUi));
+            Prefix(AccessTools.Method(typeof(Cell), nameof(Cell.IsVisible), Type.EmptyTypes), nameof(FixtureNoCellVisibility));
+            foreach (var (objectName, blueprintName, cause, label) in new[] {
+                ("AcidGas", "AcidGas", "{{G|acid}}", "{{G|酸雾}}"),
+                ("DefoliantGas", "DefoliantGas", "{{y|defoliant}}", "{{y|脱叶剂}}"),
+                ("FungicideGas", "FungicideGas", "{{y|fungicide}}", "{{y|杀真菌剂}}"),
+                ("NormalityGas", "NormalityGas", "{{y|normality gas}}", "{{y|规常气体}}"),
+                ("Plasma", "Plasma", "{{W|plasma}}", "{{W|等离子}}"),
+            })
+            {
+                var row = config.Elements("object").Single(node => (string)node.Attribute("Name") == objectName)
+                    .Elements("part").Single(node => (string)node.Attribute("Name") == "GasDamaging");
+                var source = makeObject(objectName);
+                source.Physics._CurrentCell = player.CurrentCell;
+                var gas = source.AddPart(new Gas { ParentObject = source, _Density = 12 }, DoRegistration: false);
+                var damaging = source.AddPart(new GasDamaging {
+                    ParentObject = source, GasType = (string)row.Attribute("GasType"), DamageBlueprint = (string)row.Attribute("DamageBlueprint"),
+                    TargetPart = (string)row.Attribute("TargetPart"), TargetTag = (string)row.Attribute("TargetTag"),
+                    ExcludeTag = (string)row.Attribute("ExcludeTag"), Respiratory = (bool?)row.Attribute("Respiratory") ?? false,
+                    CreatureDamageDivisor = (int?)row.Attribute("CreatureDamageDivisor") ?? 200,
+                }, DoRegistration: false);
+                if (damaging.TargetTag != null)
+                {
+                    Check(!damaging.Match(player), "The stock gas target gate did not exclude an unqualified target.");
+                    player.SetIntProperty(damaging.TargetTag, 1);
+                }
+                var blueprint = DamageBlueprint.Get(blueprintName);
+                string raw = "from the " + cause + "!";
+                Check(damaging.DamageBlueprint == blueprintName && blueprint.Assert.Message == raw
+                    && blueprint.TerseMessage == null && blueprint.TerseMessageWithOrigin == null,
+                    "The gas overlay changed the stock assertion or terse availability.");
+                foreach (bool terse in new[] { false, true })
+                {
+                    gas.Creator = terse ? null : creator;
+                    Start(terse);
+                    Check(damaging.ApplyDamagingGasWithResult(player), "Stock gas did not affect its qualified target.");
+                    var request = liquidDamageRequest;
+                    var damage = request.GetParameter<Damage>("Damage");
+                    string text = chinese ? "你因" + label + "受到12点伤害！" + StatusMark : "You take 12 damage " + raw;
+                    Check(damage.Blueprint == blueprint && damage.Amount == 12 && player.hitpoints == 88
+                        && request.GetStringParameter("Message") == raw && request.GetGameObjectParameter("Source") == source
+                        && request.GetGameObjectParameter("Owner") == gas.Creator && request.HasFlag("Indirect"),
+                        "The stock gas altered HP, event source, assertion or ownership.");
+                    Check(stepOutput.Count == (terse ? 0 : 1) && stepOutput.All(item => item.Message == "{{R|" + text + "}}"),
+                        "Wrong gas damage display: " + string.Join(" / ", stepOutput) + " / " + text
+                        + " / terse " + terse + " / template " + damage.MessageTemplate);
+                    if (!terse)
+                    {
+                        string observer = damage.BuildMessage(creator, request).ToString();
+                        string named = chinese ? "{{R|向导}}因" + label + "受到12点伤害！" + StatusMark
+                            : "{{R|Guide}} takes 12 damage " + raw;
+                        Check(ColorUtility.StripFormatting(observer) == ColorUtility.StripFormatting(named)
+                            && (!chinese || observer == named), "Wrong named target in the gas blueprint: " + observer);
+                    }
+                }
+                Start(false);
+                expectStockGasDiagnostic = true;
+                int zero = 0;
+                blueprint.Apply(player, ref zero, Source: source, Owner: creator);
+                string noDamage = chinese ? "你因" + label + "没有受到伤害！" + StatusMark : "You take 0 damage " + raw;
+                Check(player.hitpoints == 100 && stepOutput.Count == 1 && stepOutput[0].Message == "{{R|" + noDamage + "}}",
+                    "Wrong stock zero damage outlets: " + string.Join(" / ", stepOutput));
+                if (damaging.TargetTag != null)
+                    player.RemoveIntProperty(damaging.TargetTag);
+            }
+
+            var cloud = makeObject(chinese ? "{{C|气云}}〔本轮〕" : "cloud");
+            cloud.Physics._CurrentCell = player.CurrentCell;
+            cloud.AddPart(new Gas { ParentObject = cloud, Creator = creator, _Density = 4 }, DoRegistration: false);
+            var legacy = cloud.AddPart(new GasDamaging {
+                ParentObject = cloud, TargetPart = "Physics", DamageAttributes = "Acid Gas",
+                Noun = chinese ? "酸" : "acid", MessageColor = "G",
+            }, DoRegistration: false);
+            Start(false);
+            Check(legacy.ApplyDamagingGasWithResult(player) && stepOutput.Count == 1
+                && stepOutput[0].Message == "{{R|" + (chinese ? "你因{{C|气云}}的{{G|酸雾}}受到4点伤害！" + StatusMark
+                    : "You take 4 damage from " + Grammar.MakePossessive(cloud.t()) + " {{G|acid}}!") + "}}",
+                "The gas fallback lost its original possessive branch: " + string.Join(" / ", stepOutput));
+            cloud.Render.DisplayName = legacy.Noun;
+            Start(false);
+            string unowned = chinese ? "你因{{G|酸雾}}受到4点伤害！" + StatusMark : "You take 4 damage from the {{G|acid}}!";
+            Check(legacy.ApplyDamagingGasWithResult(player) && stepOutput.Single().Message == "{{R|" + unowned + "}}",
+                "The gas fallback added a possessive to the stock unowned message: " + string.Join(" / ", stepOutput));
+            legacy.Noun = "custom gas fixture";
+            Start(false);
+            Check(legacy.ApplyDamagingGasWithResult(player) && stepOutput.Single().Message.Contains("custom gas fixture", StringComparison.Ordinal)
+                && !stepOutput[0].Message.Contains(StatusMark), "An unknown configured gas was assigned a stock name.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            gasUsesNativeEmit = false;
+            expectStockGasDiagnostic = false;
+            expectation.SetValue(null, priorExpectation);
+            liquidDamageTarget = null;
+            liquidDamageRequest = null;
+            stepOutput.Clear();
+            core.Game = previous;
+        }
+        Console.WriteLine("Gas damage: five stock blueprints, detailed and terse branches, zero, source and legacy configured gas.");
     }
 }

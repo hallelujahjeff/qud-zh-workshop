@@ -427,12 +427,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         };
 
         private static string Present(string original, Physics physics, string raw, Damage damage,
-            GameObject source, string damageType, bool fragment, bool asserted)
+            GameObject source, string damageType, bool fragment, bool asserted, Event request)
         {
             if (!QuestText.IsChinese || asserted)
                 return original;
             if (fragment && MeleeNoticeText.DisplayHit(raw, source, physics.ParentObject) is string hit)
                 return hit;
+            string gasDetail = GasDetail(raw, request);
             bool coldDamage = damage.IsColdDamage(), heatDamage = damage.IsHeatDamage();
             GameObject examinedItem = coldDamage || heatDamage ? DamageExamineSourcePatch.Find(raw) : null;
             string cold = !coldDamage ? null : raw switch
@@ -445,6 +446,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string liquid = damageType == "damage" ? LiquidNoticeText.DamageSource(raw) : null;
             string legacy = raw switch
             {
+                _ when gasDetail != null => "Gas",
                 "from %t passage!" when source != null => "Waveform",
                 "from %t cryokinesis!" when coldDamage => "Cryokinesis",
                 "from %t pyrokinesis!" when heatDamage => "Pyrokinesis",
@@ -493,7 +495,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string attacker = source == null ? "" : source == target ? "自己" : CombatNoticeText.Actor(source);
             if (legacy != null)
             {
-                if (legacy == "FlamingExamine")
+                if (gasDetail != null)
+                {
+                    builder.SetArgument("detail", gasDetail, Silent: true);
+                    if (!raw.StartsWith("from %t ", StringComparison.Ordinal))
+                        source = null;
+                }
+                else if (legacy == "FlamingExamine")
                     builder.SetArgument("detail", NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Name(examinedItem)), Silent: true);
                 return builder.SetArgument("owner", source == null ? "" : NativeParameterReplacers.StripRoundMarks(attacker) + "的", Silent: true)
                     .SetArgument("type", damageType ?? "damage", Silent: true).ToString();
@@ -505,6 +513,21 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     damageType = "{{icy|cold damage}}";
             }
             return builder.SetArgument("source", attacker, Silent: true).SetArgument("damageType", damageType ?? "damage", Silent: true).ToString();
+        }
+
+        private static string GasDetail(string raw, Event request)
+        {
+            if (raw == null || !raw.StartsWith("from ", StringComparison.Ordinal) || !request.HasFlag("Indirect")
+                || request.GetGameObjectParameter("Source")?.GetPart<GasDamaging>() is not GasDamaging gas
+                || gas.DamageBlueprint != null || string.IsNullOrEmpty(gas.Noun))
+                return null;
+            string noun = gas.Noun, color = gas.MessageColor;
+            string original = string.IsNullOrEmpty(color) ? noun : "{{" + color + "|" + noun + "}}";
+            if (raw != "from the " + original + "!" && raw != "from %t " + original + "!")
+                return null;
+            if (!Strings.TryGetString(LegacyScope, "GasNoun." + noun, out string localized))
+                return null;
+            return string.IsNullOrEmpty(color) ? localized : "{{" + color + "|" + localized + "}}";
         }
 
         private static string FallingRockDetail(string raw)
@@ -559,7 +582,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldloc, raw),
                     new CodeInstruction(OpCodes.Ldloc_3), new CodeInstruction(OpCodes.Ldloc_S, (byte)6),
                     new CodeInstruction(OpCodes.Ldloc_S, (byte)30), new CodeInstruction(i == 0 ? OpCodes.Ldc_I4_1 : OpCodes.Ldc_I4_0),
-                    new CodeInstruction(OpCodes.Ldloc_S, (byte)9), CodeInstruction.Call(typeof(CommonDamageNoticePatch), nameof(Present)),
+                    new CodeInstruction(OpCodes.Ldloc_S, (byte)9), new CodeInstruction(OpCodes.Ldarg_1),
+                    CodeInstruction.Call(typeof(CommonDamageNoticePatch), nameof(Present)),
                 });
             code.InsertRange(captureAt, new[] { new CodeInstruction(OpCodes.Ldloc_S, (byte)10), new CodeInstruction(OpCodes.Stloc, raw) });
             return code;

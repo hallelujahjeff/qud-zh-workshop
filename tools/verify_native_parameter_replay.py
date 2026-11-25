@@ -49,7 +49,7 @@ from remaining_notice_catalog import (ADJUNCT, BAETYL_FRAMES, CATEGORY_FRAME, CO
                                       QUEST_INTERACTION, TINKER_ACTIONS, TINKER_SNAPSHOT,
                                       VENDOR_REPAIR_IDENTIFY, VENDOR_TITLE, VILLAGE_WALL)
 from damage_death_catalog import RUNTIME as DAMAGE_DEATH
-from special_death_catalog import DAMAGE_FRAMES, ROCKS, WAVEFORM, SCOPE as SPECIAL_DEATH
+from special_death_catalog import DAMAGE_FRAMES, GAS_NOUNS, ROCKS, WAVEFORM, SCOPE as SPECIAL_DEATH
 from native_template_catalog import (DESCRIPTION_SCOPE, INSPECT_EFFECT, INSPECT_GENDER, INSPECT_LISTS,
                                      IMPLANT_DYNAMIC, IMPLANT_RULES, IMPLANT_SOCIAL, IMPLANT_SOFTWARE, ITEM_DECORATIONS)
 from liquid_notice_catalog import LIQUID_PRESENTATION, PRESERVE_ITEM, SEVERED_LIMB, CONTAINER_PROMPTS
@@ -185,7 +185,7 @@ def run_child(game, exe, cases, statistics, catalog):
 def release_frame_examples(release, fields):
     keys = ({(RECIPE_FORGET, "ForgetRecipe"), (RECIPE_LESSON, "Learned"), (RECIPE_LESSON, "Shared"), (TRAP_CAUSE, "Trap")}
             | {key for key in fields if key[0] in {DAMAGE_COLD, DAMAGE_DEFAULT, LIQUID_DAMAGE}}) & fields.keys()
-    keys |= ({(DROP, "Drop"), (PELLET, "Convert")} | DAMAGE_FRAMES) & fields.keys()
+    keys |= ({(DROP, "Drop"), (PELLET, "Convert")} | DAMAGE_FRAMES | GAS_NOUNS) & fields.keys()
     subject_frames = {key for key in fields if key[0] == SLIP or (key[0] == DRINK and "=subject.itself=" in key[1])}
     keys |= subject_frames | {key for key in fields if key[0] in {KICKBACK, SUNSLAG}
                              or (key[0] == DRINK and "=boost=" in key[1] and key not in SOURCE_ALIASES)}
@@ -227,7 +227,7 @@ def release_frame_examples(release, fields):
             expected = expected.replace("却直接穿了过去", "这一脚却穿了过去")
         sample = {"name": f"Archived frame {len(cases)}", "context": key[0], "id": key[1],
                   "reader": "stock-string-frame", "arguments": arguments,
-                  "expected": expected, "suffix": "" if key[0] == motion_scope else STATUS_MARK}
+                  "expected": expected, "suffix": "" if key[0] == motion_scope or key in GAS_NOUNS else STATUS_MARK}
         cases.append(sample)
         for (scope, alias), native in SOURCE_ALIASES.items():
             if native == key and (scope, alias) in fields:
