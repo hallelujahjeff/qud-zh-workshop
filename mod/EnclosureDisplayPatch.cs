@@ -7,6 +7,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL;
     using XRL.Language;
     using XRL.World;
+    using XRL.World.Effects;
     using XRL.World.Parts;
     using XRL.World.Text;
 
@@ -77,6 +78,31 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
             var source = AccessTools.Method(typeof(EnclosureDamageSourcePatch), nameof(Source));
+            foreach (var op in instructions)
+            {
+                if (op.LoadsConstant(Stock))
+                {
+                    op.opcode = OpCodes.Call;
+                    op.operand = source;
+                }
+                yield return op;
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(Sitting), nameof(Sitting.HandleEvent), new[] { typeof(EndTurnEvent) })]
+    internal static class SittingDamageSourcePatch
+    {
+        private const string Stock = "from %O!";
+        internal const string WithoutSeat = "from sitting!";
+        internal const string Scope = "QudL10n.RightPanelLog.LOC-013214";
+        internal static readonly string WithSeat = new string(Stock.ToCharArray());
+
+        private static string Source() => QuestText.IsChinese ? WithSeat : Stock;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var source = AccessTools.Method(typeof(SittingDamageSourcePatch), nameof(Source));
             foreach (var op in instructions)
             {
                 if (op.LoadsConstant(Stock))

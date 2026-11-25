@@ -9,7 +9,8 @@ from quest_catalog import CLEAN
 RULES = "QudL10n.ItemEquipment.Enclosure"
 ENTER = "QudL10n.LOC-007807"
 DAMAGE = "QudL10n.RightPanelLog.LOC-013317"
-ENCLOSURE_SCOPES = {RULES: 21, ENTER: 2, DAMAGE: 6}
+SITTING_DAMAGE = "QudL10n.RightPanelLog.LOC-013214"
+ENCLOSURE_SCOPES = {RULES: 21, ENTER: 2, DAMAGE: 6, SITTING_DAMAGE: 6}
 
 
 def add_enclosure(catalog, merged):

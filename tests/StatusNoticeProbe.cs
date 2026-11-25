@@ -766,6 +766,19 @@ internal static partial class QuestPreviewProbe
         Hit(enclosureSource, 2, player, player, "damage", false, false, "你因自己受到2点伤害。",
             "You take 2 damage from you!");
         Hit(enclosureSource, 0, player, hazard, "damage", false, true, null, null);
+        var sittingEvent = AccessTools.DeclaredMethod(typeof(Sitting), nameof(Sitting.HandleEvent), new[] { typeof(EndTurnEvent) });
+        var sittingSource = AccessTools.Method(typeof(HallelujahJeff.QudZhWorkshopProbe.SittingDamageSourcePatch), "Source");
+        Check(PatchProcessor.GetCurrentInstructions(sittingEvent).Count(op => op.Calls(sittingSource)) == 1,
+            "The sitting damage source did not bind to the original tick.");
+        string sittingDamage = (string)sittingSource.Invoke(null, null);
+        Hit(sittingDamage, 2, player, hazard, "{{icy|cold damage}}", false, false, "你因坐在原地受到2点{{icy|寒冷伤害}}。",
+            "You take 2 {{icy|cold damage}} from the spike trap!");
+        Hit(sittingDamage, 0, player, hazard, "damage", false, false, "你因坐在原地没有受到伤害。",
+            "You take no damage from the spike trap!");
+        Hit(sittingDamage, 1, player, hazard, "damage", true, false, "，源于坐姿！", "from the spike trap!");
+        Hit("from sitting!", 2, player, null, "damage", false, false, "你因坐在原地受到2点伤害。", "You take 2 damage from sitting!");
+        Hit("from sitting!", 0, player, null, "damage", false, false, "你因坐在原地没有受到伤害。", "You take no damage from sitting!");
+        Hit("from sitting!", 1, player, null, "damage", true, false, "，源于坐姿！", "from sitting!");
         hazard.Render.Visible = false;
         Hit(enclosureSource, 1, hazard, null, "damage", false, false, null, null, ignoreVisibility: false);
         Hit(attack, 1, hazard, null, "damage", false, false, null, null, ignoreVisibility: false);

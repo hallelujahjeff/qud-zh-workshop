@@ -2645,6 +2645,176 @@ internal static partial class QuestPreviewProbe
     }
 
     private static (int Choice, string Title, string[] Options, bool CanCancel, Asleep Applied) sleepDisplay;
+    private static Chair chairFixture;
+    private static ActivePartStatus chairStatus;
+    private static List<string> chairEvents;
+
+    private static bool ChairFixtureStatus(IActivePart __instance, ref ActivePartStatus __result)
+    {
+        if (__instance != chairFixture)
+            return true;
+        __result = chairStatus;
+        return false;
+    }
+
+    private static bool ChairFixtureEvent(Event E, ref bool __result)
+    {
+        if (E.ID == "CommandUnequipObject")
+        {
+            __result = false;
+            return false;
+        }
+        if (E.ID is "SatIn" or "BeingSatOn")
+            chairEvents.Add(E.ID);
+        return true;
+    }
+
+    private static bool ChairFixtureDrop(string Command, ref bool __result)
+    {
+        if (Command != "CommandDropObject")
+            return true;
+        __result = false;
+        return false;
+    }
+
+    private static bool ChairFixtureMove(ref bool __result)
+    {
+        __result = false;
+        return false;
+    }
+
+    private static bool ChairEnergy(int Amount, string Type)
+    {
+        if (Type == "Position")
+            chairEvents.Add("Energy:" + Amount);
+        return true;
+    }
+
+    private static void VerifyChairInteraction(bool chinese, GameObject player, GameObject furniture, GameObject other)
+    {
+        chairFixture = new Chair { ParentObject = furniture, Level = 4, DamageAttributes = "Bludgeoning" };
+        chairStatus = ActivePartStatus.Operational;
+        chairEvents = new List<string>();
+        string name = chinese ? "{{C|木椅}}" : "{{C|chair}}";
+        furniture.Render.DisplayName = name;
+        furniture.Physics._CurrentCell = player.CurrentCell;
+        var sit = AccessTools.DeclaredMethod(typeof(Chair), nameof(Chair.SitDown));
+        var stand = AccessTools.DeclaredMethod(typeof(Chair), nameof(Chair.StandUp));
+        var patch = AccessTools.Method(typeof(ChairInteractionDisplayPatch), "Failure");
+        Check(PatchProcessor.GetCurrentInstructions(sit).Count(op => op.Calls(patch)) == 10
+            && PatchProcessor.GetCurrentInstructions(stand).Count(op => op.Calls(patch)) == 2,
+            "A stock chair failure did not bind.");
+        var fixture = new Harmony("hallelujahjeff.qud.zh.chair.fixture");
+        void Hook(MethodBase method, string prefix)
+            => fixture.Patch(method, prefix: new HarmonyMethod(typeof(QuestPreviewProbe), prefix) { priority = Priority.First });
+        try
+        {
+            Hook(AccessTools.Method(typeof(IActivePart), nameof(IActivePart.GetActivePartStatus)), nameof(ChairFixtureStatus));
+            Hook(AccessTools.Method(typeof(Popup), nameof(Popup.ShowFail)), nameof(CaptureConversationFailure));
+            Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.FireEvent), new[] { typeof(Event) }), nameof(ChairFixtureEvent));
+            Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.UseEnergy), new[] {
+                typeof(int), typeof(string), typeof(string), typeof(int?), typeof(bool),
+            }), nameof(ChairEnergy));
+            var calls = PatchProcessor.GetOriginalInstructions(sit).Select(op => op.operand).OfType<MethodInfo>().ToArray();
+            Hook(calls.Single(method => method.DeclaringType == typeof(InventoryActionEvent) && method.Name == "Check"), nameof(ChairFixtureDrop));
+            Hook(calls.Single(method => method.DeclaringType == typeof(GameObject) && method.Name == "Move"), nameof(ChairFixtureMove));
+            void ExpectChairPopup(bool result, string zh, string en, bool broken = false)
+            {
+                string expected = chinese ? zh + StatusMark : en;
+                Check(result == broken && lastPopup == expected, "Wrong chair failure, name, or return value: " + lastPopup + " / " + expected);
+                lastPopup = null;
+            }
+            ExpectChairPopup(new Chair { ParentObject = player }.SitDown(player), "你不能坐在自己身上。", "You cannot sit on " + player.itself + ".");
+            chairStatus = ActivePartStatus.Broken;
+            ExpectChairPopup(chairFixture.SitDown(player), name + "坏了。", furniture.Itis + " broken.");
+            chairStatus = ActivePartStatus.Unpowered;
+            ExpectChairPopup(chairFixture.SitDown(player), name + "似乎无法使用。", furniture.Does("don't") + " seem to be working.");
+            chairStatus = ActivePartStatus.Operational;
+            var otherSeat = new Sitting(other) { Object = player };
+            player.Effects.Add(otherSeat);
+            ExpectChairPopup(chairFixture.SitDown(player), "你已经坐下了。", "You are already sitting down.");
+            ExpectChairPopup(chairFixture.StandUp(player), "你现在没坐在" + name + "上。", "It is not " + furniture.t() + " that you are sitting on.");
+            player.Effects.Remove(otherSeat);
+            ExpectChairPopup(chairFixture.StandUp(player), "你现在没有坐下。", "You are not sitting down.");
+            var enclosed = new Enclosed(other) { Object = player };
+            player.Effects.Add(enclosed);
+            ExpectChairPopup(chairFixture.SitDown(player), "身处容纳物内时无法这样做。", "You cannot do that while enclosed.");
+            player.Effects.Remove(enclosed);
+            var flying = new Flying { Object = furniture, Duration = 1 };
+            furniture.Effects.Add(flying);
+            ExpectChairPopup(chairFixture.SitDown(player), "你够不到" + name + "。", "You cannot reach " + furniture.t() + ".");
+            furniture.Effects.Remove(flying);
+            player.SetIntProperty("Nullphase", 1);
+            ExpectChairPopup(chairFixture.SitDown(player), "你和" + name + "不处于同一相位。", "You are out of phase with " + furniture.t() + ".");
+            player.RemoveIntProperty("Nullphase");
+            furniture.Physics._CurrentCell = null;
+            furniture.Physics._Equipped = player;
+            ExpectChairPopup(chairFixture.SitDown(player), "你无法卸下" + name + "。", "You cannot unequip " + furniture.t() + ".");
+            furniture.Physics._Equipped = null;
+            furniture.Physics._InInventory = player;
+            ExpectChairPopup(chairFixture.SitDown(player), "你无法把" + name + "放下！", "You cannot set " + furniture.t() + " down!");
+            furniture.Physics._InInventory = null;
+            furniture.Physics._CurrentCell = other.CurrentCell;
+            var action = new InventoryActionEvent();
+            stepOutput.Clear();
+            Check(!chairFixture.SitDown(player, action) && action.InterfaceExitRequested() && lastPopup == null
+                && !player.HasEffect<Sitting>() && stepOutput.Count == 0, "A blocked move gained a new notice or sitting effect.");
+            furniture.Physics._CurrentCell = player.CurrentCell;
+            action = new InventoryActionEvent();
+            player.Energy.BaseValue = 3000;
+            int before = player.Energy.BaseValue;
+            Check(chairFixture.SitDown(player, action) && action.InterfaceExitRequested(), "The original successful sit or exit failed.");
+            var sitting = player.GetEffect<Sitting>();
+            Check(sitting != null && sitting.SittingOn == furniture && sitting.Level == 4 && sitting.DamageAttributes == "Bludgeoning"
+                && before - player.Energy.BaseValue is >= 900 and <= 1100
+                && chairEvents.SequenceEqual(new[] { "Energy:1000", "SatIn", "BeingSatOn" }),
+                "Wrong sitting effect, energy or sequence: " + sitting?.Level + "/" + player.Energy.BaseValue + "/" + string.Join(", ", chairEvents));
+            string sitLog = chinese ? "你坐到木椅上。" : "You sit down on";
+            Check(stepOutput.Any(row => row.Message.Strip().Contains(sitLog)), "The seated success log lost its existing translation: "
+                + string.Join(" / ", stepOutput.Select(row => row.Message)));
+            string projected = AbilityStatusText.EffectName(sitting);
+            Check(chinese ? projected == "{{C|坐在" + name + "上}}" : projected == sitting.DisplayName, "Wrong existing sitting effect name: " + projected);
+            Check(sitting.CheckSittingOn() && AbilityStatusText.EffectName(sitting) == projected, "Refreshing sitting changed the display or support.");
+            var display = new GetDisplayNameEvent { Object = player };
+            sitting.HandleEvent(display);
+            string tag = chinese ? "[{{B|坐在木椅上}}]" + StatusMark : "[{{B|sitting on " + furniture.an(Single: true, Stripped: true) + "}}]";
+            Check(display.DB.ContainsKey(tag), "Wrong supported sitting tag: " + string.Join(" / ", display.DB.Keys));
+            var byReference = new GetDisplayNameEvent { Object = player, Reference = true };
+            sitting.HandleEvent(byReference);
+            Check(byReference.DB.Count == 0, "A reference name acquired a sitting tag.");
+            action = new InventoryActionEvent();
+            Check(chairFixture.StandUp(player, action) && action.InterfaceExitRequested() && !player.HasEffect<Sitting>()
+                && before - player.Energy.BaseValue is >= 1800 and <= 2200 && lastPopup == null
+                && chairEvents.SequenceEqual(new[] { "Energy:1000", "SatIn", "BeingSatOn", "Energy:1000" }),
+                "Standing changed energy, result or effect removal.");
+            Check(stepOutput.Any(row => row.Message.Strip().Contains(chinese ? "你站起来了。" : "You stand up.")),
+                "The standing success log lost its existing translation.");
+            furniture.Physics._CurrentCell = other.CurrentCell;
+            display = new GetDisplayNameEvent { Object = player };
+            sitting.HandleEvent(display);
+            Check(display.DB.ContainsKey(chinese ? "[{{B|坐着}}]" + StatusMark : "[{{B|sitting}}]") && sitting.SittingOn == null,
+                "The unsupported sitting tag or original stale-seat cleanup changed.");
+            furniture.Physics._CurrentCell = player.CurrentCell;
+            furniture.SetIntProperty("Breakable", 1);
+            player.IsGiganticCreature = true;
+            feedback.Actor = furniture;
+            feedback.Particles.Clear();
+            ExpectChairPopup(chairFixture.SitDown(player), "你可能把" + name + "坐坏了……",
+                "You think you broke " + furniture.them + "...", broken: true);
+            Check(furniture.HasEffect<Broken>() && !player.HasEffect<Sitting>()
+                && feedback.Particles.Count == 1 && feedback.Particles[0].Color == 'R',
+                "A gigantic actor did not break the chair through the original effect.");
+            Console.WriteLine("Chair: twelve native failures, original sit and stand state, energy, named and unnamed tags and English fallback passed.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            chairFixture = null;
+            chairEvents = null;
+            lastPopup = null;
+            stepOutput.Clear();
+        }
+    }
 
     private static bool SleepMenuFixture(string Title, IReadOnlyList<string> Options, bool AllowEscape, ref int __result)
     {
@@ -3165,6 +3335,7 @@ internal static partial class QuestPreviewProbe
                     "The existing status statement was not used: " + expected + " / " + string.Join(",", stepOutput));
             }
 
+            VerifyChairInteraction(chinese, Start(), Person(false, mobile: false, feet: false), Person(false, mobile: true, feet: true));
             var recoveryActor = Start();
             VerifySleepAndFirefighting(chinese, recoveryActor, Person(false, mobile: false, feet: false), Person(false, mobile: true, feet: true));
             VerifyRecoveryNotices(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));

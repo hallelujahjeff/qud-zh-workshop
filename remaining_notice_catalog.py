@@ -32,8 +32,9 @@ RECOVERY_NARRATIVE = "HallelujahJeff.QudZh.Narrative"
 SLEEP = "QudL10n.ItemEquipment.Sleep"
 SLEEP_TITLE = "QudL10n.TMP-G300-001-BED-TITLE"
 SLEEP_TIME = "QudL10n.TMP-G300-001-BED-TIME"
+CHAIR = "QudL10n.ItemEquipment.Interaction.Chair"
 FIREFIGHTING_ALERTS = "QudL10n.LOC-001161"
-SURVIVAL_DISPLAY = {SLEEP: 11, SLEEP_TITLE: 1, SLEEP_TIME: 1, FIREFIGHTING_ALERTS: 5}
+SURVIVAL_DISPLAY = {SLEEP: 11, SLEEP_TITLE: 1, SLEEP_TIME: 1, CHAIR: 10, FIREFIGHTING_ALERTS: 5}
 POWER_SWITCH = PREFIX + "PowerSwitch"
 POWER_DEVICE = "QudL10n.ItemEquipment.Device.PowerSwitch"
 POWER_FAILURE = "QudL10n.ItemEquipment.Device.PowerFailure"
@@ -379,6 +380,10 @@ def add(catalog, merged, stock_data):
         if len(texts) != count:
             raise ValueError(f"Expected {count} survival displays in {scope}, found {len(texts)}.")
         entries.update(texts)
+    entries[CHAIR, "Self"] = "你不能坐在自己身上。"
+    entries[CHAIR, "OtherSeat"] = "你现在没坐在=seat=上。"
+    for key in ("TagSitting", "[{{B|sitting}}]"):
+        entries[CHAIR, key] = CLEAN.sub("", value(inputs["QudL10n.Character.StatusFeedback", key]))
     for raw in ("You must have a cudgel equipped in your primary hand to conk.",
                 "There's nothing there you can conk.", "Headless", "Self"):
         entries[CONK, raw] = CLEAN.sub("", value(inputs[CONK, raw]))

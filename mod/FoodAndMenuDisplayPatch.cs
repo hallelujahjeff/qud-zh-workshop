@@ -10,6 +10,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.Language;
     using XRL.UI;
     using XRL.World;
+    using XRL.World.Effects;
     using XRL.World.Parts;
     using XRL.World.Text;
     using XRL.World.Text.Attributes;
@@ -82,6 +83,82 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 if (op.LoadsConstant(Heading))
                     yield return CodeInstruction.Call(typeof(SleepInteractionDisplayPatch), nameof(Title));
             }
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class ChairInteractionDisplayPatch
+    {
+        private const string Scope = "QudL10n.ItemEquipment.Interaction.Chair";
+        private static readonly (int Offset, string Key)[] Sit = {
+            (0x1F, "Self"), (0x69, "Broken"), (0xAB, "Inoperable"),
+            (0xBF, "You are already sitting down."), (0xD3, "You cannot do that while enclosed."),
+            (0x13E, "OutOfReach"), (0x18C, "OutOfPhase"), (0x232, "CannotUnequip"),
+            (0x2AD, "CannotPlace"), (0x381, "BrokeSeat"),
+        };
+        private static readonly (int Offset, string Key)[] Stand = {
+            (0x14, "You are not sitting down."), (0x62, "OtherSeat"),
+        };
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(Chair), nameof(Chair.SitDown));
+            yield return AccessTools.DeclaredMethod(typeof(Chair), nameof(Chair.StandUp));
+        }
+
+        private static string Failure(string raw, Chair chair, string key)
+        {
+            if (ClassicInterfaceText.Find(Scope, key) is not string template)
+                return raw;
+            return template.Contains("=seat=", StringComparison.Ordinal)
+                ? template.StartReplace().SetArgument("seat", CombatNoticeText.Reference(CombatNoticeText.Name(chair.ParentObject))).ToString()
+                : template;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var stock = PatchProcessor.GetOriginalInstructions(original);
+            var offsets = FixedNoticePatch.StockOffsets(stock);
+            var fail = AccessTools.Method(typeof(GameObject), nameof(GameObject.Fail), new[] { typeof(string) });
+            int[] sites = Enumerable.Range(0, code.Count).Where(i => code[i].Calls(fail)).ToArray();
+            var expected = original.Name == nameof(Chair.SitDown) ? Sit : Stand;
+            if (sites.Length != expected.Length || !stock.Select((op, i) => (op, i)).Where(row => row.op.Calls(fail))
+                .Select(row => offsets[row.i]).SequenceEqual(expected.Select(row => row.Offset))
+                || sites.Any(i => !PlaceNameGenerationPatch.Unlabelled(code[i])))
+                return code;
+            for (int index = sites.Length - 1; index >= 0; index--)
+                code.InsertRange(sites[index], new[] { new CodeInstruction(OpCodes.Ldarg_0),
+                    new CodeInstruction(OpCodes.Ldstr, expected[index].Key),
+                    CodeInstruction.Call(typeof(ChairInteractionDisplayPatch), nameof(Failure)) });
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(Sitting), nameof(Sitting.HandleEvent), new[] { typeof(GetDisplayNameEvent) })]
+    internal static class SittingTagDisplayPatch
+    {
+        private const string Scope = "QudL10n.ItemEquipment.Interaction.Chair";
+        private const string Unsupported = "[{{B|sitting}}]";
+
+        private static string Plain(string raw) => ClassicInterfaceText.Find(Scope, raw) ?? raw;
+
+        private static string Supported(string prefix, string seat, string suffix)
+            => CharacterSheetText.Frame(Scope, "TagSitting", ("object", CombatNoticeText.Reference(seat)))
+                ?? string.Concat(prefix, seat, suffix);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var tags = AccessTools.Method(typeof(GetDisplayNameEvent), nameof(GetDisplayNameEvent.AddTag));
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            int[] sinks = Enumerable.Range(2, code.Count - 2).Where(i => code[i].Calls(tags)).ToArray();
+            if (sinks.Length != 2 || !code[sinks[0] - 2].Calls(concat)
+                || !code[sinks[1] - 2].LoadsConstant(Unsupported) || !PlaceNameGenerationPatch.Unlabelled(code[sinks[1] - 1]))
+                return code;
+            code[sinks[0] - 2].operand = AccessTools.Method(typeof(SittingTagDisplayPatch), nameof(Supported));
+            code.Insert(sinks[1] - 1, CodeInstruction.Call(typeof(SittingTagDisplayPatch), nameof(Plain)));
+            return code;
         }
     }
 
