@@ -1,0 +1,183 @@
+namespace HallelujahJeff.QudZhWorkshopProbe
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Linq;
+    using System.Reflection;
+    using System.Reflection.Emit;
+    using ConsoleLib.Console;
+    using HarmonyLib;
+    using XRL;
+    using XRL.Language;
+    using XRL.UI;
+    using Calendar = XRL.World.Calendar;
+
+    internal static class ClassicInterfaceText
+    {
+        internal static string Find(string scope, string key)
+            => QuestText.IsChinese && key != null && Strings.TryGetString(scope, key, out string text)
+                && !string.IsNullOrEmpty(text) ? text : null;
+
+        // Console fields share columns with the next value or key legend.
+        internal static string Compact(string scope, string key)
+            => Find(scope, key) is string text ? NativeParameterReplacers.StripRoundMarks(text) : key;
+    }
+
+    [HarmonyPatch]
+    internal static class ClassicSidebarPatch
+    {
+        private const string Scope = "QudL10n.SystemUI.Sidebar";
+        private const string DateScope = "QudL10n.LOC-010409";
+        private const string DateKey = "{day} of {month}";
+        private static readonly HashSet<string> Labels = new()
+        {
+            "HP: ", "unknown", "Dom: ", "&YST&y: &C", "&WAG&y: &C", "QN: ", "MS: ", "&RTO&y: &C",
+            "&GWI&y: &C", "T: ", "&BIN&y: &C", "&MEG&y: &C", "AV: ", "DV: ", "MA: ", "XP: ", "<more...>",
+        };
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.Method(typeof(Sidebar), nameof(Sidebar.Render)),
+            AccessTools.DeclaredMethod(typeof(Sidebar), "RenderCurrentCellPopup"),
+        };
+
+        internal static string Label(string raw) => ClassicInterfaceText.Compact(Scope, raw);
+
+        internal static void WriteDate(ScreenBuffer buffer)
+        {
+            string day = Calendar.GetDay();
+            string frame = ClassicInterfaceText.Find(DateScope, DateKey);
+            if (frame == null)
+            {
+                buffer.Write(day);
+                buffer.Write(" of ");
+                buffer.Write(Calendar.GetMonth());
+                return;
+            }
+            string month = Calendar.GetMonth();
+            buffer.Write(frame.Replace("{month}", month).Replace("{day}", day));
+        }
+
+        [HarmonyPriority(Priority.Last)]
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            if (original.Name == nameof(Sidebar.Render))
+            {
+                var day = AccessTools.Method(typeof(Calendar), nameof(Calendar.GetDay), Type.EmptyTypes);
+                var month = AccessTools.Method(typeof(Calendar), nameof(Calendar.GetMonth), Type.EmptyTypes);
+                var write = AccessTools.Method(typeof(ScreenBuffer), nameof(ScreenBuffer.Write),
+                    new[] { typeof(string), typeof(bool), typeof(bool), typeof(bool), typeof(List<string>), typeof(int) });
+                int start = code.FindIndex(op => op.Calls(day)) - 1;
+                // Three stock Write(string) calls with the same receiver and default arguments.
+                if (start >= 0 && start + 26 < code.Count && code[start].opcode == OpCodes.Ldarg_0
+                    && code[start + 10].LoadsConstant(" of ") && code[start + 19].Calls(month)
+                    && new[] { 7, 16, 25 }.All(offset => code[start + offset].Calls(write) && code[start + offset + 1].opcode == OpCodes.Pop)
+                    && code.Skip(start + 1).Take(26).All(PlaceNameGenerationPatch.Unlabelled))
+                {
+                    code.RemoveRange(start + 1, 26);
+                    code.Insert(start + 1, CodeInstruction.Call(typeof(ClassicSidebarPatch), nameof(WriteDate)));
+                }
+            }
+
+            foreach (var op in code)
+            {
+                yield return op;
+                if (op.opcode == OpCodes.Ldstr && op.operand is string key && Labels.Contains(key))
+                    yield return CodeInstruction.Call(typeof(ClassicSidebarPatch), nameof(Label));
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(KeyMappingUI), nameof(KeyMappingUI.Show))]
+    internal static class ClassicKeyMappingPatch
+    {
+        private const string Scope = "QudL10n.SystemUI.KeyMapping";
+        private const string Confirm = "QudL10n.SystemUI.Confirm";
+        private const string CategoryScope = "QudL10n.SystemUI.CommandCategory";
+        private const string CommandScope = "QudL10n.RightPanelLog.KeyBinding";
+        private const string FinalScope = "QudL10n.RightPanelLog.LOC-006322";
+        private const string BindScope = "QudL10n.RightPanelLog.LOC-006325";
+        private const string Remove = "Can not remove the last binding for ";
+        private const string Clear = "Are you sure you want to clear this binding for {{C|";
+        private const string Assign = "Press control to bind to {{C|";
+        private const string Hint = " [{{W|";
+        private const string Delete = "}}-Delete binding] ";
+        private const string Defaults = "}}-Load defaults] ";
+
+        private static readonly HashSet<string> Fixed = new()
+        {
+            "[ {{w|Control Mapping}} ]", "Loading...", " {{W|ESC}} - Exit ", "{{y|<none>}}", "{{K|<none>}}",
+            " [{{W|Space}}-Assign] ", "{{W|<More...>}}", "Are you sure you want to override your bindings with the default?",
+            "Would you like to save your changes?",
+        };
+
+        internal static string Label(string raw)
+            => ClassicInterfaceText.Find(Confirm, raw) ?? ClassicInterfaceText.Compact(Scope, raw);
+
+        internal static string Category(string raw) => ClassicInterfaceText.Compact(CategoryScope, raw);
+
+        internal static string Command(string raw) => ClassicInterfaceText.Compact(CommandScope, raw);
+
+        internal static string Compose(string prefix, string value, string suffix)
+        {
+            if (!QuestText.IsChinese)
+                return string.Concat(prefix, value, suffix);
+            var (scope, key, parameter) = prefix switch
+            {
+                Remove when suffix == "." => (FinalScope, "Final", "command"),
+                Clear when suffix == "}}?" => (Scope, "ClearBinding", "command"),
+                Assign when suffix == "}}" => (BindScope, "Binding", "command"),
+                Hint when suffix == Delete => (Scope, "DeleteHint", "button"),
+                Hint when suffix == Defaults => (Scope, "DefaultsHint", "button"),
+                _ => (null, null, null),
+            };
+            if (scope == null || ClassicInterfaceText.Find(scope, key) is not string frame)
+                return string.Concat(prefix, value, suffix);
+            if (parameter == "command")
+            {
+                string command = prefix == Remove && value?.StartsWith("{{C|", StringComparison.Ordinal) == true
+                    && value.EndsWith("}}", StringComparison.Ordinal) ? value[4..^2] : value;
+                value = Command(command);
+            }
+            else
+            {
+                frame = NativeParameterReplacers.StripRoundMarks(frame);
+            }
+            return frame.StartReplace().SetArgument(parameter, value, Silent: true).ToString();
+        }
+
+        [HarmonyPriority(Priority.Last)]
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            var combine = AccessTools.Method(typeof(ClassicKeyMappingPatch), nameof(Compose));
+            var command = AccessTools.Field(typeof(GameCommand), nameof(GameCommand.DisplayText));
+            var dynamicSites = new HashSet<int>();
+            int beforePopups = code.FindIndex(op => op.LoadsConstant(Remove));
+            for (int index = 0; index < code.Count; index++)
+            {
+                var op = code[index];
+                if (op.LoadsConstant(Delete) || op.LoadsConstant(Defaults))
+                    dynamicSites.Add(index + 1);
+                else if (op.LoadsConstant(Remove) || op.LoadsConstant(Clear) || op.LoadsConstant(Assign))
+                {
+                    int call = code.FindIndex(index + 1, Math.Min(12, code.Count - index - 1), item => item.Calls(concat));
+                    if (call > index)
+                        dynamicSites.Add(call);
+                }
+                if (dynamicSites.Contains(index) && op.Calls(concat))
+                    op.operand = combine;
+                yield return op;
+                if (op.opcode == OpCodes.Ldstr && op.operand is string key && Fixed.Contains(key))
+                    yield return CodeInstruction.Call(typeof(ClassicKeyMappingPatch), nameof(Label));
+                if (index < beforePopups && op.LoadsField(command))
+                    yield return CodeInstruction.Call(typeof(ClassicKeyMappingPatch), nameof(Command));
+                if (op.opcode == OpCodes.Ldfld && op.operand is FieldInfo category && category.Name == "Category"
+                    && category.DeclaringType?.IsGenericType == true && category.DeclaringType.GetGenericTypeDefinition() == typeof(ConsoleTreeNode<>)
+                    && index + 2 < code.Count && code[index + 1].LoadsConstant("}}") && code[index + 2].Calls(concat))
+                    yield return CodeInstruction.Call(typeof(ClassicKeyMappingPatch), nameof(Category));
+            }
+        }
+    }
+}

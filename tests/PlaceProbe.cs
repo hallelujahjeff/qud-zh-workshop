@@ -172,6 +172,7 @@ internal static partial class QuestPreviewProbe
             ActivateTerminal(observation, header + observation.Text);
             Check(placeOutput[1].Channel == "journal", "Terminal reveal order changed for a regular journal note.");
             VerifyPlayerTurnDisplays(chinese, catalogPath, workshop, game);
+            VerifyClassicInterface(chinese, catalogPath, workshop);
             VerifyGritGateScreens(chinese, catalogPath);
             VerifyCyberneticsTerminal(chinese, catalogPath);
             VerifyJournalNoteDisplays(chinese, workshop, game);
@@ -799,8 +800,13 @@ internal static partial class QuestPreviewProbe
             Check((string)modernCaption.Invoke(null, new object[] { zone }) == expected && zone.DisplayName == raw,
                 "HUD location changed the expected display, markup, or original name: " + raw);
         }
+        var factory = Blank<WorldFactory>();
+        factory.ZoneIDToDisplay = new Dictionary<string, string> { [id] = "Red Rock" };
+        Check((string)classicCaption.Invoke(null, new object[] { factory, id }) == (chinese ? "红岩" : "Red Rock")
+            && factory.ZoneIDToDisplay[id] == "Red Rock", "The classic sidebar did not project the stock location name.");
         The.Game.BooleanGameState["ZoneNamedByPlayer_" + id] = true;
-        Check((string)modernCaption.Invoke(null, new object[] { zone }) == "Bethesda Susa",
+        Check((string)modernCaption.Invoke(null, new object[] { zone }) == "Bethesda Susa"
+            && (string)classicCaption.Invoke(null, new object[] { factory, id }) == "Red Rock",
             "HUD translated a player-named location.");
     }
 
@@ -992,6 +998,96 @@ internal static partial class QuestPreviewProbe
         }
         System.Console.WriteLine("Player turn: " + (chinese ? "zh" : "en")
             + " 45 stock labels, seed popup arguments, movement order and status, tutorial control ID and pocket dimension lookup passed.");
+    }
+
+    private static void VerifyClassicInterface(bool chinese, string catalog, string workshop)
+    {
+        const string sidebarScope = "QudL10n.SystemUI.Sidebar";
+        const string mappingScope = "QudL10n.SystemUI.KeyMapping";
+        const string categoryScope = "QudL10n.SystemUI.CommandCategory";
+        const string commandScope = "QudL10n.RightPanelLog.KeyBinding";
+        var xs = XElement.Load(catalog);
+        Dictionary<string, string> Resources(string scope) => xs.Elements("string").Where(node => (string)node.Attribute("Context") == scope)
+            .ToDictionary(node => (string)node.Attribute("ID"), node => (string)node.Attribute("Value") ?? node.Value);
+        var sidebar = AccessTools.Method(typeof(Sidebar), nameof(Sidebar.Render));
+        var hover = AccessTools.DeclaredMethod(typeof(Sidebar), "RenderCurrentCellPopup");
+        var keyMapping = AccessTools.Method(typeof(KeyMappingUI), nameof(KeyMappingUI.Show));
+        var sidebarOps = PatchProcessor.GetCurrentInstructions(sidebar);
+        var keyOps = PatchProcessor.GetCurrentInstructions(keyMapping);
+        var sidebarLabels = AccessTools.Method(typeof(ClassicSidebarPatch), nameof(ClassicSidebarPatch.Label));
+        var mappingLabels = AccessTools.Method(typeof(ClassicKeyMappingPatch), nameof(ClassicKeyMappingPatch.Label));
+        string[] Bound(IReadOnlyList<CodeInstruction> code, MethodInfo method)
+            => code.Select((op, i) => (op, i)).Where(item => item.op.Calls(method)).Select(item => (string)code[item.i - 1].operand).ToArray();
+        var sidebarFixed = Bound(sidebarOps, sidebarLabels);
+        var nearbyFixed = Bound(PatchProcessor.GetCurrentInstructions(hover), sidebarLabels);
+        Check(sidebarFixed.Length == 20 && sidebarFixed.Count(label => label == "HP: ") == 3 && sidebarFixed.Count(label => label == "Dom: ") == 3
+            && nearbyFixed.SequenceEqual(new[] { "<more...>" }) && sidebarFixed.Concat(nearbyFixed).ToHashSet().SetEquals(Resources(sidebarScope).Keys),
+            "The classic sidebar literals did not bind to the native draw paths: " + string.Join(" / ", sidebarFixed));
+        Check(sidebarOps.Count(op => op.Calls(AccessTools.Method(typeof(ClassicSidebarPatch), nameof(ClassicSidebarPatch.WriteDate)))) == 1,
+            "Classic sidebar date did not replace the original three writes.");
+        Check(sidebarOps.Count(op => op.Calls(AccessTools.Method(typeof(ZoneCaptionPatch), "SidebarCaption"))) == 1,
+            "Classic sidebar lost its existing location caption.");
+        foreach (var (raw, text) in Resources(sidebarScope))
+            Check(ClassicSidebarPatch.Label(raw) == (chinese ? NativeParameterReplacers.StripRoundMarks(text) : raw),
+                "A compact sidebar label has the wrong color, spacing or text: " + raw);
+
+        var labels = Bound(keyOps, mappingLabels);
+        Check(labels.Length == 13 && labels.Count(label => label == "[ {{w|Control Mapping}} ]") == 2
+            && labels.Count(label => label == "{{K|<none>}}") == 2 && labels.Count(label => label == "{{y|<none>}}") == 2,
+            "Classic key mapping did not bind all stock labels: " + string.Join(" / ", labels));
+        foreach (var (name, count) in new[] { ("Category", 1), ("Command", 2), ("Compose", 5) })
+            Check(keyOps.Count(op => op.Calls(AccessTools.Method(typeof(ClassicKeyMappingPatch), name))) == count,
+                "Classic key mapping did not bind the stock displays: " + name);
+        foreach (var (scope, translate, count) in new (string, Func<string, string>, int)[] {
+            (categoryScope, ClassicKeyMappingPatch.Category, 14), (commandScope, ClassicKeyMappingPatch.Command, 201),
+        })
+        {
+            var records = Resources(scope);
+            Check(records.Count == count, "Missing reviewed legacy keyboard entries: " + scope);
+            foreach (var (raw, text) in records)
+                Check(translate(raw) == (chinese ? NativeParameterReplacers.StripRoundMarks(text) : raw),
+                    "The original display lookup did not translate " + raw);
+            Check(translate("Custom category or input") == "Custom category or input", "The display changed a custom input label.");
+        }
+        foreach (var (raw, text) in Resources(mappingScope).Where(pair => labels.Contains(pair.Key)))
+            Check(ClassicKeyMappingPatch.Label(raw) == (chinese ? NativeParameterReplacers.StripRoundMarks(text) : raw), "Wrong control label: " + raw);
+        foreach (var (raw, zh) in new[] { ("Are you sure you want to override your bindings with the default?", "确定要恢复默认键位吗？"),
+                                        ("Would you like to save your changes?", "要保存更改吗？") })
+            Check(ClassicKeyMappingPatch.Label(raw) == (chinese ? zh + StatusMark : raw), "Wrong key-mapping confirmation: " + raw);
+
+        foreach (var (prefix, value, suffix, zh) in new[] {
+            ("Can not remove the last binding for ", "{{C|Move north}}", ".", "无法移除「{{C|向北移动}}」仅剩的按键绑定。" + StatusMark),
+            ("Are you sure you want to clear this binding for {{C|", "Move north", "}}?", "确定要清除「{{C|向北移动}}」的这条绑定吗？" + StatusMark),
+            ("Press control to bind to {{C|", "Mod command", "}}", "请按下要绑定到「{{C|Mod command}}」的按键或控制器按钮。" + StatusMark),
+            (" [{{W|", "Del", "}}-Delete binding] ", " [{{W|Del}}-解绑] "),
+            (" [{{W|", "{{Y|Y}}", "}}-Load defaults] ", " [{{W|{{Y|Y}}}}-恢复默认] "),
+        })
+        {
+            string output = ClassicKeyMappingPatch.Compose(prefix, value, suffix);
+            Check(output == (chinese ? zh : prefix + value + suffix), "Wrong bind prompt, command label or live key glyph: " + output);
+        }
+
+        WithWorkshopStatusStrings(chinese, workshop, () =>
+        {
+            var buffer = ConsoleLib.Console.ScreenBuffer.create(80, 25);
+            string CellText(int x, int y, int count)
+                => new string(Enumerable.Range(x, count).Select(column => buffer[column, y].Char).ToArray());
+            buffer.Goto(1, 2).Write(ClassicSidebarPatch.Label("&RTO&y: &C")).Write(17);
+            buffer.Goto(9, 2).Write(ClassicSidebarPatch.Label("&GWI&y: &C")).Write(100);
+            buffer.Goto(17, 2).Write(ClassicSidebarPatch.Label("MS: ")).Write(100);
+            foreach (var (column, display) in new[] { (1, chinese ? "坚韧: 17" : "TO: 17"),
+                (9, chinese ? "意志力: 100" : "WI: 100"), (17, chinese ? "移速: 100" : "MS: 100") })
+                Check(CellText(column, 2, display.Length) == display, "A sidebar value overlapped the next native column: " + display);
+            buffer.Goto(1, 9);
+            string day = XRL.World.Calendar.GetDay(), month = XRL.World.Calendar.GetMonth();
+            ClassicSidebarPatch.WriteDate(buffer);
+            string visible = CellText(1, 9, buffer.X - 1);
+            string expected = chinese ? month + "月" + day + StatusMark : day + " of " + month;
+            Check(visible == ConsoleLib.Console.ColorUtility.StripFormatting(expected) && buffer.X <= 25,
+                "Classic sidebar date lost order or exceeded the original panel: " + visible);
+        });
+        System.Console.WriteLine("Classic interface: " + (chinese ? "zh" : "en")
+            + " native sidebar columns, dates, 14 command categories, 201 command labels, and five dynamic key prompts passed.");
     }
 
     private static void VerifyGritGateScreens(bool chinese, string catalogPath)

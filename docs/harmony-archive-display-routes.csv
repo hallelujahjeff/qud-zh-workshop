@@ -174,3 +174,6 @@
 0600C707,XRL.World.Parts.Mutation.BaseMutation.GetLevelText,0.137.0,Harmony 回退文本,双语实跑无等级模板时的等级参数和回退
 0600457B,XRL.Core.XRLCore.PlayerTurn,0.138.0,Harmony 直接挂钩,45 处原版界面文案及移动菜单、种子和教程显示绑定通过双语离线验证
 06002644,JoppaTutorial.ExploreJoppa.LateUpdate,0.138.0,Harmony 直接挂钩,按原可选对象和菜单控件标识接通中文麦赫迈特选项的教程高亮
+0600D3E1,XRL.UI.Sidebar.Render,0.139.0,Harmony 直接挂钩,核对原生命及属性标签、支配状态、地点和日历，保留原坐标及数值
+0600D3E4,XRL.UI.Sidebar.RenderCurrentCellPopup,0.139.0,Harmony 显示出口,使用原条件在悬停列表中写入更多项目提示
+0600D4F2,XRL.UI.KeyMappingUI.Show,0.139.0,Harmony 直接挂钩,双语核对分类、命令、空键位及动态设置提示，命令 ID 和热键来源沿用原版
