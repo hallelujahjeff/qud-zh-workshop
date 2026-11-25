@@ -1,11 +1,13 @@
 """Run the Harmony quest preview against the workspace's original game DLL in Unity Mono."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import ctypes
 import json
 from pathlib import Path
 import subprocess
 import sys
+from time import perf_counter
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -101,6 +103,7 @@ def main():
 
     EXECUTABLE.parent.mkdir(exist_ok=True)
     references = [stock, *(file for file in sorted(build.MANAGED.glob("*.dll")) if file.name != stock.name)]
+    started = perf_counter()
     build.run([build.DOTNET, build.CSC, "/nologo", "/nostdlib+", "/utf8output", f"/out:{EXECUTABLE}",
                *(f"/reference:{file}" for file in references), source, PROBE, PLACE_PROBE, MISSILE_PROBE,
                MUTATION_PROBE, VARIANT_PROBE, CHARGEN_PROBE, ABILITY_STATUS_PROBE, COMPLEX_STATUS_PROBE,
@@ -110,11 +113,26 @@ def main():
                ENDING_PROBE, CREATURE_NOTICE_PROBE, REMAINING_NOTICE_PROBE, DAMAGE_DEATH_PROBE, SPECIAL_DEATH_PROBE,
                REVIEWED_DESCRIPTION_PROBE, RECOILER_PROBE, MELEE_PROBE, MELEE_GUARD_PROBE, STATUS_FEEDBACK_PROBE, REPAIR_PROBE,
                TINKERING_PROBE, VENDOR_TRADE_PROBE])
-    # Unity Mono can initialize only once in each process.
+    print(f"Compile offline probe: {perf_counter() - started:.1f}s", flush=True)
+    # Each culture uses its own Mono process, audit paths, and local history directory.
     languages = ("zh", "en") if args.language == "both" else (args.language,)
-    for language in languages:
-        subprocess.run([sys.executable, __file__, "--game", str(game), "--preview", str(preview), "--culture", language],
-                       check=True)
+
+    def run_culture(language):
+        started = perf_counter()
+        result = subprocess.run(
+            [sys.executable, __file__, "--game", str(game), "--preview", str(preview), "--culture", language],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        )
+        return result, perf_counter() - started
+
+    with ThreadPoolExecutor(max_workers=len(languages)) as pool:
+        results = list(pool.map(run_culture, languages))
+    for language, (result, elapsed) in zip(languages, results):
+        sys.stdout.buffer.write(result.stdout)
+        sys.stdout.buffer.flush()
+        print(f"Run offline {language} probe: {elapsed:.1f}s", flush=True)
+    for result, _ in results:
+        result.check_returncode()
     return 0
 
 

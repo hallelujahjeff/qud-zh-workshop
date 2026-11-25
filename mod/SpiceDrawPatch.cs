@@ -12,8 +12,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             = new Dictionary<string, Queue<(int, int, int)>>();
         private int seed = 17;
         private Random replay;
+        private bool mismatch;
 
         internal bool Recorded => pools.Count > 0;
+        internal bool ReplayedExactly => replay != null && !mismatch && pools.Values.All(choices => choices.Count == 0);
         internal Random BeginReplay() => replay = new Random(seed);
 
         internal Random ForPool(Random original, string pool) => new PoolRandom(this, original, pool);
@@ -44,6 +46,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     if (draw.Min == min && draw.Max == max)
                         return draw.Index;
                 }
+                mismatch = true;
                 return replay.Next(min, max);
             }
             int index = original.Next(min, max);

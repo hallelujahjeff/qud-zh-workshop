@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using ConsoleLib.Console;
 using HarmonyLib;
 using HistoryKit;
 using Newtonsoft.Json.Linq;
@@ -23,6 +25,126 @@ using Strings = XRL.Language.Strings;
 
 internal static partial class QuestPreviewProbe
 {
+    private static void VerifyRelicNames(bool chinese, string catalog)
+    {
+        const string scope = "HallelujahJeff.QudZh.RelicNames";
+        var keys = XElement.Load(catalog).Elements("string").Where(row => (string)row.Attribute("Context") == scope)
+            .Select(row => (string)row.Attribute("ID")).ToArray();
+        if (keys.Length == 0)
+            return;
+        Check(keys.Length == 6, "Expected six original relic name frames.");
+        var patch = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.RelicNameDisplayPatch");
+        var render = AccessTools.Method(patch, "Render");
+        var display = AccessTools.Method(patch, "Display");
+        foreach (var (method, names) in new[] {
+            (AccessTools.Method(typeof(Faction), nameof(Faction.GenerateHeirloom), new[] { typeof(string) }), 2),
+            (AccessTools.Method(typeof(RandomAltarBaetyl), nameof(RandomAltarBaetyl.GenerateItem), new[] { typeof(string), typeof(int), typeof(int) }), 2),
+            (AccessTools.Method(typeof(RelicGenerator), nameof(RelicGenerator.GenerateRelicName)), 1),
+            (AccessTools.Method(typeof(RelicGenerator), nameof(RelicGenerator.GenerateRelicNameByRegion)), 1),
+        })
+        {
+            var instructions = PatchProcessor.GetCurrentInstructions(method);
+            Check(instructions.Count(op => op.Calls(render)) == names && instructions.Count(op => op.Calls(display)) == 1,
+                "Original relic name routes were not bound: " + method);
+        }
+
+        var oldStat = (Stat.Rand, Stat.Rnd, Stat.Rnd2, Stat.Rnd4, Stat.Rnd5, Genkit.Calc.R);
+        var elements = ((JObject)HistoricSpice.root["elements"]).Properties().Select(property => property.Name).ToArray();
+        var types = ((JObject)HistoricSpice.root["itemTypes"]).Properties().Select(property => property.Name).ToArray();
+        try
+        {
+            foreach (string key in keys)
+            for (int seed = 0; seed < 64; seed++)
+            {
+                int divider = key.IndexOf('\n');
+                string raw = key[(divider + 1)..];
+                string land = chinese ? "东塔" : "East Tower";
+                string person = chinese ? "守塔人" : "the tower keeper";
+                (string Raw, string Localized, int[] Random) Run(bool localized)
+                {
+                    Stat.ReseedFrom(seed * 137 + 11);
+                    var history = new History(0, new Random(seed));
+                    var entity = history.GetNewEntity(0).GetCurrentSnapshot();
+                    entity.properties["newName"] = land;
+                    var builder = raw.StartReplace().AddSpiceEntity(entity).AddSpiceVariable("$element", elements[seed % elements.Length])
+                        .AddSpiceVariable("$itemType", types[seed % types.Length]).AddSpiceVariable("$type", types[seed % types.Length])
+                        .SetArgument("namedRuin", land).SetArgument("ruins", new JournalMapNote { Text = land })
+                        .SetArgument("creature", new GenderedNoun(person, new Gender("neuter"), Proper: true));
+                    var args = new object[] { builder, key, null };
+                    string output = localized ? (string)render.Invoke(null, args) : builder.ToString();
+                    return (output, (string)args[2], new[] { history.r.Next(), Stat.Rand.Next(), Stat.Rnd.Next(), Genkit.Calc.R.Next() });
+                }
+                var original = Run(false);
+                var projected = Run(true);
+                Check(original.Raw == projected.Raw && projected.Random.SequenceEqual(original.Random),
+                    "Relic localization changed a source name or original random stream: " + key + " / " + seed);
+                if (chinese)
+                {
+                    Check(projected.Localized != null && projected.Localized.Any(ch => ch is >= '\u3400' and <= '\u9fff')
+                        && !Regex.IsMatch(projected.Localized, @"\b(?:the|of|either|his|her|its)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+                        && !projected.Localized.Contains("<undefined") && !projected.Localized.Contains('\u001f'),
+                        "A stock relic name did not replay its selected Chinese words: " + key + " / " + seed + " / " + projected.Raw + " / " + projected.Localized);
+                    string formatted = (string)display.Invoke(null, new object[] { "{{R-Y-g sequence|" + projected.Raw + "}}", projected.Localized });
+                    Check(formatted == "{{R-Y-g sequence|" + projected.Localized + "}}" + StatusMark,
+                        "The relic name changed its selected color pattern or round marker: " + formatted);
+                }
+                else
+                    Check(projected.Localized == null, "The English relic name acquired a Chinese form.");
+            }
+
+            string regional = keys.Single(key => key.StartsWith("RelicGenerator Name By Region\n", StringComparison.Ordinal));
+            var table = (StringMap<string>)AccessTools.Method(typeof(StringsLoader), "ContextStrings").Invoke(null, new object[] { scope });
+            if (chinese)
+                Check(table.ContainsKey(regional), "The scoped regional relic template was not loaded.");
+            table.TryGetValue(regional, out string saved);
+            var originalColors = MarkupShaders.PickerColors;
+            var originalPatterns = MarkupShaders.Patterns;
+            // Ansify needs the palette that Unity normally initializes. Keep its real coloring algorithm.
+            MarkupShaders.PickerColors = new List<SolidColor> {
+                new SolidColor("red", 'r', LightTone: 'R'),
+                new SolidColor("blue", 'b', LightTone: 'B'),
+                new SolidColor("green", 'g', LightTone: 'G'),
+            };
+            MarkupShaders.Patterns = new List<IMarkupShader> { new MarkupShaders.SequencePattern() };
+            try
+            {
+                for (int seed = 0; seed < 12; seed++)
+                {
+                    (string Name, string Article, int[] Random) Run(bool localized)
+                    {
+                        if (chinese)
+                            table[regional] = localized ? saved : "";
+                        Stat.ReseedFrom(seed * 73 + 43);
+                        var history = new History(0, new Random(seed));
+                        var region = history.GetNewEntity(0).GetCurrentSnapshot();
+                        region.properties["newName"] = chinese ? "东塔" : "East Tower";
+                        string name = RelicGenerator.GenerateRelicNameByRegion("LongBlade", region, "glass", out string article);
+                        return (name, article, new[] { history.r.Next(), Stat.Rand.Next(), Stat.Rnd.Next(), Genkit.Calc.R.Next() });
+                    }
+                    var original = Run(false);
+                    var current = Run(true);
+                    string ColorPrefix(string name) => name.StartsWith("{{", StringComparison.Ordinal) ? name[..(name.IndexOf('|') + 1)] : "";
+                    Check(original.Random.SequenceEqual(current.Random) && current.Article == "the" && current.Article == original.Article
+                        && ColorPrefix(current.Name) == ColorPrefix(original.Name)
+                        && (chinese ? current.Name.Contains("东塔之") && current.Name.EndsWith(StatusMark, StringComparison.Ordinal)
+                            : current.Name == original.Name), "The original regional relic method changed its article or generated color: " + current.Name);
+                }
+            }
+            finally
+            {
+                if (chinese)
+                    table[regional] = saved;
+                MarkupShaders.PickerColors = originalColors;
+                MarkupShaders.Patterns = originalPatterns;
+            }
+        }
+        finally
+        {
+            (Stat.Rand, Stat.Rnd, Stat.Rnd2, Stat.Rnd4, Stat.Rnd5, Genkit.Calc.R) = oldStat;
+        }
+        System.Console.WriteLine("Relic names: six original builders, 384 seeded samples and 12 real regional relics with original articles, colors and RNG.");
+    }
+
     private sealed class VillageQuestContextFixture : VillageDynamicQuestContext
     {
         public override string getQuestOriginZone() => "青苇村";

@@ -8,6 +8,11 @@ from status_notice_catalog import MARK
 
 PREFIX = "QudL10n.RightPanelLog."
 CONK = PREFIX + "CudgelConk"
+RELIC_NAMES = "HallelujahJeff.QudZh.RelicNames"
+RELIC_NAME_CONTEXTS = {
+    "Faction Heirloom Name", "RelicGenerator Name", "RelicGenerator Name By Region",
+    "RandomAltarBaetyl Bestowal Item Name (namedRuin)", "RandomAltarBaetyl Bestowal Item Name (creature/person)",
+}
 RITUAL = {PREFIX + "LOC-001" + suffix for suffix in ("698", "699", "700", "701")}
 LEAD = PREFIX + "GossipLeadIn"
 BAETYL = PREFIX + "RandomAltarBaetyl"
@@ -246,6 +251,11 @@ def add(catalog, merged):
                 "There's nothing there you can conk.", "Headless", "Self"):
         entries[CONK, raw] = CLEAN.sub("", value(inputs[CONK, raw]))
     entries[CONK, "DirectionTitle"] = "敲头"
+    relics = {(context + "\n" + raw): CLEAN.sub("", value(node)) for (context, raw), node in inputs.items()
+              if context in RELIC_NAME_CONTEXTS}
+    if len(relics) != 6 or any("=spice:" not in text or "nativeTemplateReview" not in text for text in relics.values()):
+        raise ValueError("Expected six reviewed relic, heirloom and bestowal name templates.")
+    entries.update({(RELIC_NAMES, raw): text for raw, text in relics.items()})
     for key in REPAIR:
         text = CLEAN.sub("", value(inputs[TINKERING, key]))
         entries[TINKERING, key] = text.replace("=item|reviewZhReference|reviewZhOwnedReference=", "=item=")

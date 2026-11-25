@@ -37,7 +37,7 @@ from reward_and_speech_catalog import PSYCHE, RECEIVE_ITEM, REWARD, WRAPPER
 from village_coda_catalog import ENDING, DISCOVERY, STRUCTURES as CODA_STRUCTURES
 from end_game_catalog import CONFIRM, CULT, SAVE_RESULT
 from creature_notice_catalog import RUNTIME_FIELDS, TEMPERATURES
-from remaining_notice_catalog import (BAETYL_FRAMES, CONK, CONSUMED, DISASSEMBLY, DISASSEMBLY_ENTRY, DISCHARGE, DISK_DISPLAY, RECHARGE, RITUAL,
+from remaining_notice_catalog import (BAETYL_FRAMES, CONK, CONSUMED, DISASSEMBLY, DISASSEMBLY_ENTRY, DISCHARGE, DISK_DISPLAY, RECHARGE, RELIC_NAMES, RITUAL,
                                       TINKERING, TRADE_CATEGORY_UI, TRADE_DROP_REFUSAL, TRADE_SETTLEMENT, VENDOR_ACTIONS, VENDOR_RECHARGE,
                                       BODY_PRESENTATION, CODA_SHRINE, DEPLOYMENT, DEPLOYMENT_LABEL, FIELD_PICKER,
                                       GENDER_PROMPT, ITEM_RULES, PRONOUN_PROMPTS,
@@ -245,7 +245,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.add(TRADE_DROP_REFUSAL[0])
     runtime_only.update(context for context, _ in TRADE_CATEGORY_UI)
     runtime_only.update({CODA_SHRINE, QUEST_ACTION_DISPLAY})
-    runtime_only.add(CONK)
+    runtime_only.update({CONK, RELIC_NAMES})
     # These frames run through the stock structure generators with actual object and spice arguments.
     runtime_only.add(CODA_STRUCTURES)
     # These templates run through the native Look and implant events with their original typed arguments.

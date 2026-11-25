@@ -8,7 +8,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using HarmonyLib;
     using HistoryKit;
     using Newtonsoft.Json.Linq;
+    using XRL.Annals;
     using XRL.Language;
+    using XRL.World;
+    using XRL.World.Parts;
     using XRL.World.Text;
     using XRL.World.Text.Attributes;
     using XRL.World.ZoneBuilders;
@@ -267,6 +270,122 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     call.labels.Clear();
                     code.Insert(index, loc);
                 }
+            }
+            return code;
+        }
+    }
+
+    [HasVariableReplacer(Lang = "zh")]
+    public static class RelicNameReplacers
+    {
+        [VariablePostProcessor(new[] { "reviewZhRelicName" })]
+        public static string Name(VariableContext context)
+        {
+            string name = context.Value.ToString();
+            int split = name.IndexOf('\u001f');
+            return split < 0 ? name : name[(split + 1)..] + "之" + name[..split];
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class RelicNameDisplayPatch
+    {
+        private const string Scope = "HallelujahJeff.QudZh.RelicNames";
+        private static readonly HashSet<string> Contexts = new HashSet<string>(StringComparer.Ordinal) {
+            "Faction Heirloom Name", "RelicGenerator Name", "RelicGenerator Name By Region",
+            "RandomAltarBaetyl Bestowal Item Name (namedRuin)", "RandomAltarBaetyl Bestowal Item Name (creature/person)",
+        };
+        private static readonly string[] Arguments = { "spice", "person", "personNounPossessive", "creature", "namedRuin", "ruins", "item" };
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.Method(typeof(Faction), nameof(Faction.GenerateHeirloom), new[] { typeof(string) }),
+            AccessTools.Method(typeof(RelicGenerator), nameof(RelicGenerator.GenerateRelicName)),
+            AccessTools.Method(typeof(RelicGenerator), nameof(RelicGenerator.GenerateRelicNameByRegion)),
+            AccessTools.Method(typeof(RandomAltarBaetyl), nameof(RandomAltarBaetyl.GenerateItem), new[] { typeof(string), typeof(int), typeof(int) }),
+        };
+
+        private static string Render(ReplaceBuilder source, string key, out string display)
+        {
+            display = null;
+            if (!QuestText.IsChinese || !Strings.TryGetString(Scope, key, out string frame)
+                || string.IsNullOrEmpty(frame) || HistoricSpice.root?["nativeTemplateReview"] == null)
+                return source.ToString();
+
+            var core = (ReplaceBuilder.Core)source;
+            var arguments = Arguments.Select(alias => (alias, core.TryGetArgument(alias, out object value) ? value : null)).ToArray();
+            var previous = ScopedSpiceDrawPatch.Annal;
+            var draws = new SpiceDraws();
+            ScopedSpiceDrawPatch.Annal = draws;
+            try
+            {
+                string original = source.ToString();
+                if (!draws.Recorded || string.IsNullOrEmpty(original))
+                    return original;
+                draws.BeginReplay();
+                var translated = frame.StartReplace();
+                foreach (var (alias, value) in arguments)
+                    if (value != null)
+                        translated.SetArgument(alias, value, Silent: true);
+                string text = translated.ToString();
+                if (draws.ReplayedExactly && !string.IsNullOrWhiteSpace(text) && !text.Contains("<undefined")
+                    && !text.Contains("=spice:") && !text.Contains('\u001f'))
+                    display = NativeParameterReplacers.StripRoundMarks(text);
+                return original;
+            }
+            finally
+            {
+                ScopedSpiceDrawPatch.Annal = previous;
+            }
+        }
+
+        private static string Display(string original, string translated)
+        {
+            if (translated == null)
+                return original;
+            // Ansify chooses its pattern using the original name's length and random stream.
+            int separator = original.StartsWith("{{", StringComparison.Ordinal) && original.EndsWith("}}", StringComparison.Ordinal)
+                ? original.IndexOf('|') : -1;
+            return (separator < 0 ? translated : original[..(separator + 1)] + translated + "}}") + "〔第2轮〕";
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original, ILGenerator generator)
+        {
+            var code = instructions.ToList();
+            var render = AccessTools.Method(typeof(object), nameof(ToString), Type.EmptyTypes);
+            var builderRender = AccessTools.Method(typeof(ReplaceBuilder), nameof(ToString), Type.EmptyTypes);
+            int[] starts = Enumerable.Range(0, code.Count - 1).Where(i => code[i].operand is string context && Contexts.Contains(context)
+                && code[i + 1].opcode == OpCodes.Ldstr).ToArray();
+            bool reward = original.DeclaringType == typeof(RandomAltarBaetyl);
+            if (starts.Length != (reward || original.DeclaringType == typeof(Faction) ? 2 : 1))
+                return code;
+
+            var sites = starts.Select(i => (Index: code.FindIndex(i + 2, op => op.Calls(render) || op.Calls(builderRender)),
+                Key: (string)code[i].operand + "\n" + (string)code[i + 1].operand)).ToArray();
+            int outlet;
+            if (reward)
+            {
+                int finalizer = code.FindIndex(op => op.LoadsConstant("RandomAltarBaetyl Bestowal Item Name Finalizer"));
+                outlet = finalizer < 0 ? -1 : code.FindIndex(finalizer + 1, op => op.Calls(render) || op.Calls(builderRender));
+            }
+            else
+            {
+                var ansify = AccessTools.Method(typeof(QudHistoryHelpers), nameof(QudHistoryHelpers.Ansify), new[] { typeof(string), typeof(string) });
+                outlet = code.FindIndex(op => op.Calls(ansify));
+            }
+            if (outlet < 0 || outlet + 1 >= code.Count || sites.Any(site => site.Index < 0 || site.Index >= outlet || code[site.Index].blocks.Count != 0)
+                || !PlaceNameGenerationPatch.Unlabelled(code[outlet + 1]) || sites.Select(site => site.Index).Distinct().Count() != sites.Length)
+                return code;
+
+            var translated = generator.DeclareLocal(typeof(string));
+            code.InsertRange(outlet + 1, new[] { new CodeInstruction(OpCodes.Ldloc, translated), CodeInstruction.Call(typeof(RelicNameDisplayPatch), nameof(Display)) });
+            foreach (var (index, key) in sites.OrderByDescending(site => site.Index))
+            {
+                var load = new CodeInstruction(OpCodes.Ldstr, key);
+                load.labels.AddRange(code[index].labels);
+                code[index].labels.Clear();
+                code[index].opcode = OpCodes.Call;
+                code[index].operand = AccessTools.Method(typeof(RelicNameDisplayPatch), nameof(Render));
+                code.InsertRange(index, new[] { load, new CodeInstruction(OpCodes.Ldloca, translated) });
             }
             return code;
         }

@@ -45,7 +45,7 @@ python -X utf8 package_workshop.py --verify-stage zh
 python -X utf8 package_workshop.py --verify-stage both
 ```
 
-`zh` 用于译文迭代。修改补丁钩子、共用替换器或英文回退时，以及每个模块收尾时，运行 `both`。它会对同一个暂存目录并行运行双语回归和全量模板回放，日志位于 `local/workshop-stage`。可以用本页所列构建参数覆盖默认归档和审计路径。单独重建暂存时，仍可在完整构建命令后加 `--stage-only`。
+`zh` 用于快速排查正在修改的译文。把共用钩子、模板和英文回退用例放进同一批，批末运行一次 `both`。改动已齐时可直接运行 `both`，让中文回归、英文回归和全量模板回放并行读取同一份暂存产物。若只改了测试夹具，可运行 `python -X utf8 tests/verify_quest_preview.py --preview "local/workshop-stage/QudZhHarmonyPreview" --language zh` 复用当前批次的暂存产物。修改补丁或资源后重新暂存。脚本会记录构建暂存、编译、各语言回归和模板回放耗时，日志位于 `local/workshop-stage`。可以用本页所列构建参数覆盖默认归档和审计路径。单独重建暂存时，仍可在完整构建命令后加 `--stage-only`。
 
 核验通过后记录每批 LOC 的结果，在模块收尾集中回写 LOC CSV 和直接挂钩对账。资源加载、作用域规则或合并输入变化时，再运行 `tools/verify_native_resource_load.py`。需要交付核验的发布候选才用正常构建命令生成 ZIP，并对最终目录做完整验证。迁移完成后集中安装一次候选版并启动游戏，按各批次记录验证编译、加载和新档场景。
 
