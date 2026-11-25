@@ -1090,6 +1090,98 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch]
+    internal static class EquipmentPowerNoticePatch
+    {
+        private const string Scope = "QudL10n.ItemEquipment.DeviceFeedback";
+        private const string GridWarning = "You are leaving the ambient broadcast power grid and transitioning to backup power. Are you sure?";
+        private const string Slag = "=objectName1= burns into bright slag.";
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.DeclaredMethod(typeof(RequiresPowerToEquip), nameof(RequiresPowerToEquip.FireEvent)),
+            AccessTools.DeclaredMethod(typeof(RequiresPowerToEquip), nameof(RequiresPowerToEquip.CheckEquip)),
+            AccessTools.DeclaredMethod(typeof(CursedCellSocket), nameof(CursedCellSocket.HandleEvent), new[] { typeof(CellChangedEvent) }),
+            AccessTools.DeclaredMethod(typeof(CursedCellSocket), nameof(CursedCellSocket.HandleEvent), new[] { typeof(CellDepletedEvent) }),
+            AccessTools.DeclaredMethod(typeof(LiquidFueledPowerPlant), nameof(LiquidFueledPowerPlant.HandleEvent), new[] { typeof(EndTurnEvent) }),
+            AccessTools.DeclaredMethod(typeof(AmbientPowerReceiver), nameof(AmbientPowerReceiver.HandleEvent), new[] { typeof(EnteringZoneEvent) }),
+            AccessTools.DeclaredMethod(typeof(EnergyAmmoLoader), nameof(EnergyAmmoLoader.FireEvent)),
+        };
+
+        private static string EquipFailure(string article, string name, string verb, string ending)
+            => (QuestText.IsChinese ? CharacterSheetText.Frame(Scope, "EquipInoperative", ("object", CombatNoticeText.Reference(name))) : null)
+                ?? string.Concat(article, name, verb, ending);
+
+        private static string Unequip(string[] pieces)
+            => (QuestText.IsChinese ? CharacterSheetText.Frame(Scope, "EquipStopped", ("object", CombatNoticeText.Reference(pieces[0]))) : null)
+                ?? string.Concat(pieces);
+
+        private static string CellLocked(string subjectAndVerb, string ending, CellChangedEvent change)
+            => (QuestText.IsChinese ? CharacterSheetText.Frame(Scope, "CellLocked", ("object", CombatNoticeText.Name(change.NewCell))) : null)
+                ?? string.Concat(subjectAndVerb, ending);
+
+        private static string CellSlag(string subject, string ending)
+            => (QuestText.IsChinese ? CharacterSheetText.Frame("QudL10n.RightPanelLog.LOC-004527", Slag,
+                ("objectName1", CombatNoticeText.Reference(subject))) : null) ?? string.Concat(subject, ending);
+
+        private static string FuelSpent(string[] pieces)
+            => (QuestText.IsChinese ? CharacterSheetText.Frame(Scope, "FuelConsumed", ("object", CombatNoticeText.Reference(pieces[1])),
+                ("liquid", pieces[6])) : null) ?? string.Concat(pieces);
+
+        private static string GridNotice(string original) => ClassicInterfaceText.Find(Scope, original) ?? original;
+
+        private static string EmptySupplyOption(string original) => ClassicInterfaceText.Find(Scope, "CellSupplyNone") ?? original;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            Type host = original.DeclaringType;
+            string adapter;
+            string anchor;
+            Type[] concatArguments;
+            if (host == typeof(AmbientPowerReceiver) || host == typeof(EnergyAmmoLoader))
+            {
+                bool ambient = host == typeof(AmbientPowerReceiver);
+                anchor = ambient ? GridWarning : "none";
+                adapter = ambient ? nameof(GridNotice) : nameof(EmptySupplyOption);
+                int literal = code.FindIndex(op => op.LoadsConstant(anchor));
+                if (literal >= 0 && code.FindLastIndex(op => op.LoadsConstant(anchor)) == literal)
+                    code.Insert(literal + 1, CodeInstruction.Call(typeof(EquipmentPowerNoticePatch), adapter));
+                return code;
+            }
+
+            if (host == typeof(RequiresPowerToEquip) && original.Name == nameof(RequiresPowerToEquip.FireEvent))
+            {
+                (anchor, adapter) = (" not seem operational.", nameof(EquipFailure));
+                concatArguments = new[] { typeof(string), typeof(string), typeof(string), typeof(string) };
+            }
+            else if (host == typeof(CursedCellSocket))
+            {
+                bool locked = original.GetParameters()[0].ParameterType == typeof(CellChangedEvent);
+                (anchor, adapter) = locked ? (" firmly into the socket, preventing removal.", nameof(CellLocked))
+                    : (" burns into bright slag.", nameof(CellSlag));
+                concatArguments = new[] { typeof(string), typeof(string) };
+            }
+            else
+            {
+                (anchor, adapter) = host == typeof(LiquidFueledPowerPlant) ? (" consumed all of ", nameof(FuelSpent))
+                    : (" operating; you unequip ", nameof(Unequip));
+                concatArguments = new[] { typeof(string[]) };
+            }
+
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), concatArguments);
+            int index = code.FindIndex(op => op.LoadsConstant(anchor));
+            if (index < 0 || code.FindLastIndex(op => op.LoadsConstant(anchor)) != index)
+                return code;
+            int site = concatArguments[0] == typeof(string[]) ? code.FindIndex(index + 1, op => op.Calls(concat)) : index + 1;
+            if (site < 0 || site >= code.Count || !code[site].Calls(concat))
+                return code;
+            code[site].operand = AccessTools.DeclaredMethod(typeof(EquipmentPowerNoticePatch), adapter);
+            if (adapter == nameof(CellLocked))
+                code.Insert(site, CodeInstruction.LoadArgument(1).MoveLabelsFrom(code[site]));
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(Effect), nameof(Effect.GetStateDescription))]
     internal static class StuckStatePatch
     {

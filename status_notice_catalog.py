@@ -37,6 +37,22 @@ LIFE_DRAIN_FEEDBACK = {
 }
 SUBMERGED_DENIAL = ("QudL10n.RightPanelLog.Submerged", "You cannot do that while submerged.")
 ACTIVE_PART_NAMES = "QudL10n.ItemEquipment.Device.StatusName"
+EQUIPMENT_POWER = "QudL10n.ItemEquipment.DeviceFeedback"
+POWER_CELL_SLAG = ("QudL10n.RightPanelLog.LOC-004527", "=objectName1= burns into bright slag.")
+CELL_SUPPLY_TITLE = ("EnergyAmmoLoader SupplyWithCell PickOption",
+                     "Select =already.sign:one:another= of your cells to supply =object.the.name= with, if desired.")
+EQUIPMENT_POWER_REUSED = (
+    (EQUIPMENT_POWER, "CellLocked"),
+    (EQUIPMENT_POWER, "You are leaving the ambient broadcast power grid and transitioning to backup power. Are you sure?"),
+    POWER_CELL_SLAG,
+    CELL_SUPPLY_TITLE,
+)
+EQUIPMENT_POWER_TEXT = {
+    "EquipInoperative": "=object=似乎无法运转。",
+    "EquipStopped": "=object=停止运转，你卸下了这件装备。",
+    "FuelConsumed": "你的=object=耗尽了全部=liquid=。",
+    "CellSupplyNone": "不提供电池",
+}
 FORCED_PHASE_DAMAGE = {
     "ForcedPhase.Fragment": "，因被强行拉回原相位。",
     "ForcedPhase.Positive": "=target=被强行拉回原相位，受到了=amount=点=type|reviewZhDamageType=。",
@@ -350,6 +366,10 @@ def add(catalog, merged, release, audit):
 
     for scope, key in REALITY_STATUS_TEXT:
         write(scope, key, CLEAN.sub("", value(inputs[scope, key])) + MARK)
+    for scope, key in EQUIPMENT_POWER_REUSED:
+        write(scope, key, CLEAN.sub("", value(inputs[scope, key])) + MARK)
+    for key, text in EQUIPMENT_POWER_TEXT.items():
+        write(EQUIPMENT_POWER, key, text + MARK)
     for (scope, key), node in inputs.items():
         if scope in (ACTIVE_PART_NAMES, ACTIVE_PART_NAMES + ".ButcheryTool"):
             write(scope, key, CLEAN.sub("", value(node)))

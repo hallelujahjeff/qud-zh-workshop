@@ -239,6 +239,13 @@ internal static partial class QuestPreviewProbe
                 reader.ReadBlueprint(menuFactory);
             }
             menuFactory.Finish();
+            foreach (string command in new[] { "PowerSwitchOff", "RemotePowerSwitchOff" })
+            {
+                var switches = new GetInventoryActionsEvent { Actor = player, Object = item };
+                var deactivate = switches.AddXMLAction(command);
+                Check(deactivate.Command == command && deactivate.Key == 'a' && deactivate.Display == (chinese ? "解除" : "deactivate"),
+                    "The stock power-switch XML action did not preserve its command and localized label: " + command);
+            }
             var menu = new OwnerGetInventoryActionsEvent { Actor = player, Object = item };
             skill.HandleEvent(menu);
             var action = menu.Actions?["RepairOnActor"];

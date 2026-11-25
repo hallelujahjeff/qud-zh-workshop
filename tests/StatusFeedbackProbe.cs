@@ -21,6 +21,7 @@ using XRL.World.Effects;
 using XRL.World.Parts;
 using XRL.World.Parts.Mutation;
 using XRL.World.Parts.Skill;
+using XRL.World.Text;
 
 internal static partial class QuestPreviewProbe
 {
@@ -2185,6 +2186,157 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
+    private static string[] powerSupplyChoices;
+
+    private static bool CapturePowerSupply(string Title, IReadOnlyList<string> Options, IReadOnlyList<char> Hotkeys, ref int __result)
+    {
+        feedback.Popups.Add(Title);
+        powerSupplyChoices = Options.ToArray();
+        Check(Hotkeys.SequenceEqual(new[] { '-', 'a' }), "The battery supply menu changed option hotkeys or order.");
+        __result = 0;
+        return false;
+    }
+
+    private static void VerifyEquipmentPower(bool chinese, GameObject player, GameObject device, GameObject cell)
+    {
+        string Plain(string text) => ColorUtility.StripFormatting(text);
+        string Text(string zh, string en) => chinese ? zh + StatusMark : Plain(en);
+        void Output(string actual, string expected, string color = null)
+            => Check(Plain(actual) == expected && (color == null || actual.Contains("{{" + color + "|")),
+                "Wrong equipment power text or color: " + expected + " / " + actual);
+        void PopupText(string expected, string color = null) => Output(feedback.Popups.Single(), expected, color);
+        var fixture = new Harmony("hallelujahjeff.qud.zh.equipment.power.fixture");
+        void Prefix(MethodBase target, string hook)
+            => fixture.Patch(target, prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), hook)) { priority = Priority.First });
+        var game = The.Game;
+        var zones = game.ZoneManager;
+        var priorInventory = player.Inventory;
+        var inventory = new Inventory { ParentObject = player };
+        var slot = player.Body._Body;
+        var priorEquipped = slot._Equipped;
+        var liquidRegistry = AccessTools.Field(typeof(LiquidVolume), "_Liquids");
+        object priorLiquids = liquidRegistry.GetValue(null);
+        try
+        {
+            Prefix(AccessTools.DeclaredMethod(typeof(IActivePart), nameof(IActivePart.GetActivePartStatus)), nameof(PoweredFixtureStatus));
+            Prefix(AccessTools.Method(typeof(Popup), nameof(Popup.ShowYesNo)), nameof(FireRollOfferFixture));
+            Prefix(AccessTools.Method(typeof(Popup), nameof(Popup.PickOption)), nameof(CapturePowerSupply));
+            var requirement = new RequiresPowerToEquip { ParentObject = device };
+            poweredFixture = requirement;
+            poweredStatus = ActivePartStatus.Unpowered;
+            foreach (bool plural in new[] { false, true })
+            {
+                device.GenderName = plural ? "equipment-plural" : "neuter";
+                device.Render.DisplayName = chinese ? "{{Y|动力靴}}〔本轮〕" : "{{Y|power boots}}";
+                Check(device.GetVerb("do").Trim() == (plural ? "do" : "does"), "The equipment name fixture did not exercise both English numbers.");
+                string en = device.The + device.DisplayNameOnly + device.GetVerb("do") + " not seem operational.";
+                foreach (bool auto in new[] { true, false })
+                {
+                    feedback = new StatusFeedbackFixture { Actor = player, Visible = true, PopupLogs = true };
+                    var equip = Event.New("BeginBeingEquipped", "Equipper", player).SetParameter("AutoEquipTry", auto ? 1 : 0);
+                    Check(!requirement.FireEvent(equip), "An unpowered item became equippable.");
+                    string expect = Text("动力靴似乎无法运转。", en);
+                    if (!auto)
+                        PopupText(expect, "Y");
+                    else
+                    {
+                        Output(equip.GetStringParameter("FailureMessage"), expect, "Y");
+                        Check(feedback.Popups.Count == 0, "Automatic equipment failure gained a popup.");
+                    }
+                }
+            }
+            feedback.Popups.Clear();
+            string unequip = player.Poss(device) + device.GetVerb("stop") + " operating; you unequip " + device.them + ".";
+            player.Inventory = inventory;
+            player.RegisterPartEvent(inventory, "CommandForceUnequipObject");
+            player.RegisterPartEvent(inventory, "PerformUnequip");
+            device.Physics._Equipped = player;
+            slot._Equipped = device;
+            requirement.CheckEquip();
+            Check(device.Equipped == null && slot.Equipped == null, "The unpowered equipment did not come off.");
+            PopupText(Text("动力靴停止运转，你卸下了这件装备。", unequip), "Y");
+
+            var battery = new EnergyCell { ParentObject = cell, IsRechargeable = true };
+            cell.AddPart(battery, DoRegistration: false);
+            cell.Render.DisplayName = chinese ? "{{C|太阳能电池}}〔本轮〕" : "{{C|solar cell}}";
+            var socket = new CursedCellSocket { ParentObject = device };
+            feedback = new StatusFeedbackFixture { Actor = device, Visible = true };
+            string lockStock = cell.Does("lock") + " firmly into the socket, preventing removal.";
+            Check(socket.HandleEvent(new CellChangedEvent { Actor = player, Item = device, NewCell = cell })
+                && !battery.IsRechargeable && !socket.FireEvent(Event.New("BeforeRemoveCell")),
+                "The cursed cell no longer locks or blocks recharging and removal.");
+            PopupText(Text("太阳能电池牢牢锁进了插槽，无法取出。", lockStock), "C");
+
+            feedback.Popups.Clear();
+            game.ZoneManager = new ZoneManager();
+            var receiver = new AmbientPowerReceiver { ParentObject = player, ChargeRate = 20 };
+            poweredFixture = receiver;
+            poweredStatus = ActivePartStatus.Operational;
+            Check(!receiver.HandleEvent(new EnteringZoneEvent { Object = player, Cell = player.CurrentCell }) && receiver.ChargeRate == 20,
+                "Declining to leave the broadcast grid changed the original charge rate or exit result.");
+            PopupText(Text("你即将离开无线供电范围，切换到备用电源。确定要继续吗？",
+                "You are leaving the ambient broadcast power grid and transitioning to backup power. Are you sure?"));
+
+            feedback.Popups.Clear();
+            inventory.Objects.Clear();
+            inventory.Objects.Add(cell);
+            var loader = new EnergyAmmoLoader { ParentObject = device, ChargeUse = 1 };
+            device.Render.DisplayName = chinese ? "{{Y|哨戒炮}}" : "{{Y|turret}}";
+            loader.FireEvent(Event.New("SupplyIntegratedHostWithAmmo", "Host", device).SetParameter("Actor", player));
+            Check(powerSupplyChoices?.Length == 2 && Plain(powerSupplyChoices[1]).Contains(chinese ? "太阳能电池" : "solar cell")
+                && player.Inventory.Objects.SequenceEqual(new[] { cell }), "Declining ammo supply changed the cell menu or inventory.");
+            Output(powerSupplyChoices[0], Text("不提供电池", "none"));
+            PopupText(Text("如需给哨戒炮供能，可以选一块电池。", "Select one of your cells to supply " + device.the + device.ShortDisplayName + " with, if desired."), "Y");
+            if (chinese)
+            {
+                Check(XRL.Language.Strings.TryGetString("EnergyAmmoLoader SupplyWithCell PickOption",
+                    "Select =already.sign:one:another= of your cells to supply =object.the.name= with, if desired.", out string title),
+                    "The native supply title resource is missing.");
+                Output(title.StartReplace().SetSubject(player).SetObject("host", device).SetArgument("already", 1).ToString(),
+                    "如需给哨戒炮供能，可以再选一块电池。" + StatusMark, "Y");
+            }
+
+            feedback.Popups.Clear();
+            feedback.PopupLogs = true;
+            var oil = new BaseLiquid { ID = "oil", Blueprint = Blank<LiquidBlueprint>() };
+            oil.Blueprint.DisplayName = chinese ? "{{g|油}}" : "{{g|oil}}";
+            liquidRegistry.SetValue(null, new StringMap<BaseLiquid> { ["oil"] = oil });
+            var liquid = new LiquidVolume { ParentObject = device, Primary = "oil", Volume = 1, MaxVolume = 10,
+                ComponentLiquids = { ["oil"] = 1000 } };
+            device.LiquidVolume = liquid;
+            device.AddPart(liquid, DoRegistration: false);
+            device.Physics._Equipped = player;
+            slot._Equipped = device;
+            var plant = new LiquidFueledPowerPlant { ParentObject = device, ChancePerRoundToEmptyOneIn = 1 };
+            poweredFixture = plant;
+            string liquidName = liquid.GetLiquidName();
+            string drained = "Your " + device.DisplayNameOnlyDirect + device.GetVerb("have") + " consumed all of "
+                + device.GetPronounProvider().PossessiveAdjective + " " + liquidName + ".";
+            Check(plant.HandleEvent(new EndTurnEvent()) && liquid.Volume == 0, "The fuel depletion did not empty the original container.");
+            PopupText(Text("你的哨戒炮耗尽了全部油。", drained), "Y");
+            Check(feedback.Popups.Single().Contains("{{g|"), "The fuel popup lost the original liquid color.");
+
+            stepOutput.Clear();
+            battery.SlottedIn = device;
+            string slagStock = cell.T() + " burns into bright slag.";
+            Check(!socket.HandleEvent(new CellDepletedEvent { Object = cell, Cell = battery }), "The depleted cursed cell changed its event result.");
+            Output(stepOutput.Single(row => row.Channel == "log").Message, Text("太阳能电池烧成了发亮的熔渣。", slagStock), "C");
+        }
+        finally
+        {
+            slot._Equipped = priorEquipped;
+            player.UnregisterPartEvent(inventory, "CommandForceUnequipObject");
+            player.UnregisterPartEvent(inventory, "PerformUnequip");
+            player.Inventory = priorInventory;
+            game.ZoneManager = zones;
+            liquidRegistry.SetValue(null, priorLiquids);
+            poweredFixture = null;
+            powerSupplyChoices = null;
+            fixture.UnpatchAll(fixture.Id);
+        }
+        Console.WriteLine("Equipment power: stock equip rejection/unequip, cell lock and depletion, broadcast decline, supply menu and fuel consumption.");
+    }
+
     private static void VerifyActivePartNames(bool chinese)
     {
         var fixture = new Harmony("qud.zh.active.part.name.fixture");
@@ -2231,6 +2383,25 @@ internal static partial class QuestPreviewProbe
             })
                 Verify(new RealityStabilizeOnHit { NameForStatus = key }, key, zh);
             Verify(new IntPropertyChanger { AffectedProperty = "OtherProperty", NameForStatus = "Edge" }, "Edge", "Edge", recognized: false);
+
+            const string property = "PowerStatusProbe";
+            var observer = The.Player;
+            var described = new RealityStabilizeOnHit { ParentObject = observer, DescribeStatusForProperty = property, StatusStyle = "plain" };
+            poweredFixture = described;
+            poweredStatus = ActivePartStatus.Unpowered;
+            var hidden = new GetShortDescriptionEvent { Object = observer };
+            described.HandleEvent(hidden);
+            observer.SetIntProperty(property, 1);
+            try
+            {
+                var visible = new GetShortDescriptionEvent { Object = observer };
+                var tinkering = new GetShortDescriptionEvent { Object = observer, Context = "Tinkering" };
+                described.HandleEvent(visible);
+                described.HandleEvent(tinkering);
+                Check(visible.Infix.ToString() == "\n" + described.GetStatusDescription() && hidden.Infix.Length == 0 && tinkering.Infix.Length == 0,
+                    "The original equipment preview did not render the localized status under its existing visibility conditions.");
+            }
+            finally { observer.RemoveIntProperty(property); }
         }
         finally
         {
@@ -4045,6 +4216,7 @@ internal static partial class QuestPreviewProbe
             VerifyNosebleedNotices(chinese, recoveryActor, Person(false, mobile: true, feet: true));
             VerifyHolographicBleeding(chinese, recoveryActor, Person(false, mobile: true, feet: true));
             VerifyPoweredDevices(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
+            VerifyEquipmentPower(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: false));
             VerifyWindup(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: false, feet: false));
 
             foreach (var (player, rounds, legal) in new[] { (true, 1, true), (true, 4, true), (false, 3, true), (true, 2, false) })

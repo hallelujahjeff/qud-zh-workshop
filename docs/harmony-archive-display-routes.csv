@@ -337,3 +337,13 @@
 0600AF44,XRL.World.Parts.GroundOnHit.ctor,0.167.0,Harmony 设备共用状态名挂钩,实跑飞行封锁装置的原配置及三套显示样式
 0600AF89,XRL.World.Parts.RealityStabilizeOnHit.ctor,0.167.0,Harmony 设备共用状态名挂钩,实跑常态投射装置的原配置及三套显示样式
 0600B5D4,XRL.World.Parts.ModImprovedMutationBase.Configure,0.167.0,Harmony 设备共用状态名挂钩,核对六种原变异增幅器的生成名称
+0600B046,XRL.World.Parts.EnergyAmmoLoader.FireEvent,0.168.0,原生标题模板和 Harmony 选项显示挂钩,实跑首个选项与带色电池名。核对第二块标题参数和取消补给
+0600B7C2,XRL.World.Parts.AmbientPowerReceiver.HandleEvent(EnteringZoneEvent),0.168.0,Harmony 确认弹窗文本挂钩,实跑拒绝离开供电区并核对原充电率
+0600B845,XRL.World.Parts.CursedCellSocket.HandleEvent(CellChangedEvent),0.168.0,Harmony 电池锁定弹窗文本挂钩,实跑锁入事件并核对禁止充电与取出
+0600B846,XRL.World.Parts.CursedCellSocket.HandleEvent(CellDepletedEvent),0.168.0,Harmony 电池耗尽日志文本挂钩,实跑带色电池名和电池耗尽后的原事件返回值
+0600B9B0,XRL.World.Parts.LiquidFueledPowerPlant.HandleEvent(EndTurnEvent),0.168.0,Harmony 燃料耗尽弹窗文本挂钩,实跑原液体颜色和容器清空
+0600B9FD,XRL.World.Parts.RequiresPowerToEquip.FireEvent,0.168.0,Harmony 装备失败共用文本挂钩,实跑手动弹窗与自动装备失败字段及单双数
+0600B9FE,XRL.World.Parts.RequiresPowerToEquip.CheckEquip,0.168.0,Harmony 自动卸下弹窗文本挂钩,实跑装备卸下和所有格名称
+0600A52F,XRL.World.Parts.IActivePart.HandleEvent(GetShortDescriptionEvent),0.168.0,既有设备共用状态格式器,实跑设备查看页显示条件满足与未满足及工匠菜单条件
+0600B9D7,XRL.World.Parts.PowerSwitch.HandleEvent(GetInventoryActionsAlwaysEvent),0.168.0,既有工坊原生操作 XML,实读原 XML 动作文本及按键和命令 ID
+0600B9F0,XRL.World.Parts.RemotePowerSwitch.HandleEvent(GetInventoryActionsEvent),0.168.0,既有工坊原生操作 XML,实读原 XML 动作文本及按键和命令 ID
