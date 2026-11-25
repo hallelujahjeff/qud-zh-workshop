@@ -142,3 +142,21 @@
 0600D489,XRL.UI.GritGateTerminalScreenRoot.BeforeRender,0.133.0,共用显示出口,初次进入的扫描和退出选项通过双语回归，保留扫描标记和菜单回调
 0600D48A,XRL.UI.GritGateTerminalScreenRoot.UpdatePowerOptions,0.133.0,共用显示出口,双语运行离线及联机设备选项和三档频率，验证颜色、等级与入口编号
 0600D490,XRL.UI.GritGateTerminalScreenMessage..ctor,0.133.0,共用显示出口,双语验证扫描报告、退出项和自定义报告原值回退
+0600D42F,XRL.UI.CyberneticsScreen.BeforeRender,0.134.0,Harmony 直接挂钩,双语核对现代整行以及经典三处页脚使用的三个原数值
+0600D431,XRL.UI.CyberneticsScreenMainMenu..ctor,0.134.0,共用显示出口,双语核对玩家称呼、旁观者颜色及四项原编号
+0600D433,XRL.UI.CyberneticsScreenGoodbye..ctor,0.134.0,共用显示出口,双语核对拒绝访问页和原继续符号
+0600D435,XRL.UI.CyberneticsScreenLearn..ctor,0.134.0,共用显示出口,双语核对义体介绍正文和菜单索引
+0600D438,XRL.UI.CyberneticsScreenLearnHowMany.OnUpdate,0.134.0,共用显示出口,双语核对执照容量说明及返回菜单
+0600D43C,XRL.UI.CyberneticsScreenLearnUninstall.OnUpdate,0.134.0,共用显示出口,双语核对义体卸除说明及返回菜单
+0600D440,XRL.UI.CyberneticsScreenInstall.OnUpdate,0.134.0,共用显示出口,双语核对空清单、重复安装和单复数容量的原颜色
+0600D442,XRL.UI.CyberneticsScreenInstall.Activate,0.134.0,共用显示出口,双语执行重复安装、容量不足及义体故障三个原版拒绝分支
+0600D446,XRL.UI.CyberneticsScreenInstallLocation.OnUpdate,0.134.0,共用显示出口,双语核对空位和替换部位，保持原义体和部位选择
+0600D44A,XRL.UI.CyberneticsScreenSimpleText..ctor,0.134.0,共用显示出口,双语核对返回选项并保留不匹配的自定义正文
+0600D44D,XRL.UI.CyberneticsScreenRemove.OnUpdate,0.134.0,共用显示出口,双语核对空清单和同时含有两项限制的卸除选项
+0600D450,XRL.UI.CyberneticsScreenRemove.Activate,0.134.0,共用显示出口,原版不可卸除动作的双语提示通过，保留已安装义体
+0600D453,XRL.UI.CyberneticsScreenUpgrade.OnUpdate,0.134.0,共用显示出口,原版四档价格、额外执照等级及不足警告双语通过
+0600D455,XRL.UI.CyberneticsScreenUpgrade.Activate,0.134.0,共用显示出口,原版不足与升级成功两条提示双语通过，核对执照状态
+0600D457,XRL.UI.CyberneticsInstallResult..ctor,0.134.0,共用显示出口,双语核对安装报告的义体名、进度行、顺序及返回项
+0600D458,XRL.UI.CyberneticsInstallResult.TextComplete,0.134.0,共用显示出口,原版无法卸下部位装备的提示双语通过并保持义体未安装
+0600D45B,XRL.UI.CyberneticsRemoveResult..ctor,0.134.0,共用显示出口,双语核对卸除报告的义体名、进度行及返回项
+0600D465,XRL.UI.CyberneticsTerminal._ShowTerminal,0.134.0,Harmony 直接挂钩,两处原版滚动提示的绑定及双语显示通过

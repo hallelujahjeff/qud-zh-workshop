@@ -23,6 +23,7 @@ SLOTS = re.compile(r"=([a-z]+)=")
 JSONC_COMMENTS = re.compile(r'"(?:\\.|[^"\\])*"|//[^\r\n]*|/\*.*?\*/', re.DOTALL)
 HEADER = "Ereshkigal delivers insight from the Thin World:\n\n"
 TERMINAL_SCOPE = "QudL10n.DialogueFaction.Terminal"
+CYBERNETICS_SCOPE = "QudL10n.Character.Cybernetics"
 TERMINAL_POWER_SCOPES = {"ScriptCallToArms Power Available", "ScriptCallToArms Power Fail", "ScriptCallToArms Power Insufficient"}
 PREFIXES = {
     "QudL10n.SystemUI.SavedLocation": "Fixed:",
@@ -209,4 +210,19 @@ def add_terminal_displays(catalog, merged):
         if not text.strip() or text.count("{{") != text.count("}}"):
             raise ValueError(f"Empty Grit Gate text or unbalanced color markup: {scope} / {raw[:60]}")
         ET.SubElement(root, "string", Context=scope, ID=raw, Value=text + MARK, QudL10nScoped="true")
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+
+
+def add_cybernetics_displays(catalog, merged):
+    root = ET.fromstring(catalog)
+    source = source_index(merged)
+    entries = {raw: CLEAN.sub("", value(node)) for (scope, raw), node in source.items() if scope == CYBERNETICS_SCOPE}
+    if len(entries) != 52 or any(node.get("Context") == CYBERNETICS_SCOPE for node in root.iter("string")):
+        raise ValueError("Expected the 52 reviewed cybernetics terminal strings.")
+    for raw, text in sorted(entries.items()):
+        if raw in {"Slot", "Replace", "UninstallChoice"}:
+            text = text.replace("=slot=", "=slot|reviewZhBodySlot=")
+        if not text.strip() or text.count("{{") != text.count("}}"):
+            raise ValueError(f"Empty cybernetics text or unbalanced color markup: {raw[:50]}")
+        ET.SubElement(root, "string", Context=CYBERNETICS_SCOPE, ID=raw, Value=text + MARK, QudL10nScoped="true")
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)

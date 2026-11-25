@@ -664,13 +664,25 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             && Strings.TryGetString(scope, raw.Replace("\r\n", "\n"), out string text) && !string.IsNullOrEmpty(text) ? text : raw;
 
         private static string MainText(TerminalScreen screen)
-            => screen is GritGateTerminalScreen && QuestText.IsChinese
-                ? Translate(screen.MainText, GritGate) : screen.MainText;
+        {
+            if (!QuestText.IsChinese || screen.MainText == null)
+                return screen.MainText;
+            return screen switch
+            {
+                GritGateTerminalScreen => Translate(screen.MainText, GritGate),
+                CyberneticsScreen => CyberneticsTerminalText.Page(screen, screen.MainText),
+                _ => screen.MainText,
+            };
+        }
 
         private static string Option(TerminalScreen screen, int index)
         {
             string raw = screen.Options[index];
-            if (screen is not GritGateTerminalScreen || !QuestText.IsChinese || raw == null)
+            if (!QuestText.IsChinese || raw == null)
+                return raw;
+            if (screen is CyberneticsScreen)
+                return CyberneticsTerminalText.Option(screen, index, raw);
+            if (screen is not GritGateTerminalScreen)
                 return raw;
             const string raise = "Overclock chromelings (+10 QN, current level: {{C|";
             const string lower = "Reduce clock on chromelings (-10 QN, current level: {{C|";

@@ -18,6 +18,8 @@ using XRL.Names;
 using XRL.Rules;
 using XRL.UI;
 using XRL.World;
+using XRL.World.Anatomy;
+using XRL.World.Effects;
 using XRL.World.Parts;
 using XRL.World.WorldBuilders;
 
@@ -167,6 +169,7 @@ internal static partial class QuestPreviewProbe
             ActivateTerminal(observation, header + observation.Text);
             Check(placeOutput[1].Channel == "journal", "Terminal reveal order changed for a regular journal note.");
             VerifyGritGateScreens(chinese, catalogPath);
+            VerifyCyberneticsTerminal(chinese, catalogPath);
             VerifyJournalNoteDisplays(chinese, workshop, game);
             VerifyFixedRecipePresentation(chinese, game);
             System.Console.WriteLine("Locations verified: original name and RNG, " + terrainCount
@@ -979,5 +982,206 @@ internal static partial class QuestPreviewProbe
             stepOutput.Clear();
         }
         System.Console.WriteLine("Grit Gate terminals: modern and classic pages, stock option IDs, scan, alarm, three power modes, colored levels and both remote failures.");
+    }
+
+    private static bool RefuseFixtureUnequip(ref bool __result)
+    {
+        __result = false;
+        return false;
+    }
+
+    private static void VerifyCyberneticsTerminal(bool chinese, string catalogPath)
+    {
+        const string scope = "QudL10n.Character.Cybernetics";
+        var texts = XElement.Load(catalogPath).Elements("string").Where(row => (string)row.Attribute("Context") == scope)
+            .ToDictionary(row => (string)row.Attribute("ID"), row => (string)row.Attribute("Value"));
+        Check(texts.Count == 52 && texts.Values.All(text => text.EndsWith(StatusMark, StringComparison.Ordinal)), "Incomplete cybernetics resource set.");
+        string T(string key, params (string Name, string Value)[] args)
+        {
+            string output = texts[key];
+            foreach (var (name, value) in args)
+                output = output.Replace("=" + name + "=", value).Replace("=" + name + "|reviewZhBodySlot=", value);
+            return output;
+        }
+        string Unmark(string text) => text.Replace(StatusMark, "");
+        var previous = CyberneticsTerminal.Instance;
+        var terminal = new CyberneticsTerminal { Licenses = 6 };
+        var ui = Blank<CyberneticsTerminalScreen>();
+        AccessTools.Field(typeof(CyberneticsTerminalScreen), "cyberneticsTerminal").SetValue(ui, terminal);
+        void Page(CyberneticsScreen page, Func<string, string> body, Func<string, int, string> option = null)
+        {
+            terminal._CurrentScreen = page;
+            terminal.Selected = 0;
+            page.Update();
+            string main = page.MainText;
+            var raw = page.Options.ToArray();
+            string expected = chinese ? body(main) : main;
+            string formatted = StringFormat.ClipText(expected, 67, KeepNewlines: true);
+            string[] choices = raw.Select((text, i) => !chinese ? text : option?.Invoke(text, i) ?? texts.GetValueOrDefault(text, text)).ToArray();
+            var rows = ui.GetMenuItems().Cast<CyberneticsTerminalLineData>().ToArray();
+            Check(rows.Select(row => row.OptionID).SequenceEqual(Enumerable.Range(-1, raw.Length + 1))
+                && rows.Select(row => row.Text).SequenceEqual(choices.Prepend(formatted))
+                && page.RenderedText.StartsWith(formatted + "\n\n", StringComparison.Ordinal)
+                && page.MainText == main && page.Options.SequenceEqual(raw), "Wrong cybernetics page: " + page.GetType().Name
+                + " / " + string.Join(" / ", rows.Select(row => row.Text)) + " / expected: " + string.Join(" / ", choices.Prepend(formatted)));
+            for (int i = 0; i < choices.Length; i++)
+                Check(page.RenderedText.Contains((i == terminal.Selected ? ">" : " ") + (char)('A' + i) + ". "
+                    + StringFormat.ClipText("{{|" + choices[i] + "}}", 60, KeepNewlines: true)), "Classic cybernetics option changed: " + raw[i]);
+        }
+        string Exact(string raw) => T(raw);
+        GameObject Object(string id, string display, params string[] tags)
+        {
+            var obj = new GameObject { Render = new Render { DisplayName = display } };
+            GC.SuppressFinalize(obj);
+            obj.SetBlueprint(new GameObjectBlueprint { Name = id, Tags = tags.ToDictionary(tag => tag, _ => "true") });
+            obj.PronounSetName = "";
+            return obj;
+        }
+        GameObject Implant(string id, string display, int cost, params string[] tags)
+        {
+            var obj = Object(id, display, tags);
+            obj.AddPart(new CyberneticsBaseItem { ParentObject = obj, Cost = cost, Slots = "Hand" }, DoRegistration: false);
+            return obj;
+        }
+        var subject = Object("cybernetics fixture subject", "{{C|岚影}}〔本轮〕");
+        var hand = new BodyPart { Type = "Hand", Name = "Left Hand" };
+        var freeHand = new BodyPart { Type = "Hand", Name = "Right Hand" };
+        var core = new BodyPart { Type = "Body", Name = "Body", Parts = new List<BodyPart> { hand, freeHand } };
+        var anatomy = subject.AddPart(new Body { ParentObject = subject, _Body = core }, DoRegistration: false);
+        core.ParentBody = hand.ParentBody = freeHand.ParentBody = anatomy;
+        var law = new Harmony("hallelujahjeff.qud.zh.cybernetics.terminal.fixture");
+        void Hook(MethodBase method, string name) => law.Patch(method, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), name)));
+        var oldPlayer = The.Game.Player;
+        var oldGenders = Gender.Genders;
+        var oldNeuter = Gender.DefaultNeuter;
+        var oldPronouns = PronounSet.DefaultPlayer;
+        try
+        {
+            CyberneticsTerminal.Instance = terminal;
+            terminal.Subject = subject;
+            The.Game.Player = new GamePlayer { _Body = subject };
+            Gender.Genders = new StringMap<Gender> { ["neuter"] = Gender.DefaultNeuter = new Gender("neuter", _Subjective: "it", _Reflexive: "itself") };
+            PronounSet.DefaultPlayer = new PronounSet(_Subjective: "you", _Reflexive: "yourself");
+            Hook(AccessTools.PropertySetter(typeof(CyberneticsTerminal), nameof(CyberneticsTerminal.CurrentScreen)), nameof(FixtureTerminalTransition));
+            Hook(AccessTools.Method(typeof(BodyPart), nameof(BodyPart.TryUnequip)), nameof(RefuseFixtureUnequip));
+            Hook(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayUISound)), nameof(SkipConsumedUi));
+            Page(new CyberneticsScreenMainMenu(), _ => T("Welcome", ("subject", "您")));
+            The.Game.Player = oldPlayer;
+            Page(new CyberneticsScreenMainMenu(), _ => T("Welcome", ("subject", "{{C|岚影}}")));
+            foreach (var page in new CyberneticsScreen[] { new CyberneticsScreenGoodbye(), new CyberneticsScreenLearn(),
+                new CyberneticsScreenLearnHowMany(), new CyberneticsScreenLearnUninstall() })
+                Page(page, Exact);
+            Page(new CyberneticsScreenSimpleText("modded service\r\nuser text", null), raw => raw);
+
+            var install = new CyberneticsScreenInstall();
+            var remove = new CyberneticsScreenRemove();
+            Page(install, raw => Unmark(T(raw[..raw.IndexOf("\n\n", StringComparison.Ordinal)])) + T("\n\n{{R|<No implants available>}}"));
+            Page(remove, raw => Unmark(T(raw[..raw.IndexOf("\n\n", StringComparison.Ordinal)])) + T("\n\n{{R|<no implants installed>}}"));
+            var fitted = Implant("cybernetics fixture fitted", "{{W|光学阵列}}〔本轮〕", 1, "CyberneticsOneOnly", "CyberneticsDestroyOnRemoval");
+            var costly = Implant("cybernetics fixture larger", "{{C|高阶阵列}}", 8);
+            var small = Implant("cybernetics fixture small", "{{G|小型义体}}", 1);
+            hand._Cybernetics = fitted;
+            terminal.Implants.AddRange(new[] { fitted, costly, small });
+            Page(install, Exact, (_, i) => i switch
+            {
+                0 => Unmark(fitted.BaseDisplayName.Replace("〔本轮〕", "")) + T(" {{R|[already installed]}}"),
+                1 => costly.BaseDisplayName + " {{R|" + Unmark(T("Capacity", ("cost", "8"))) + "}}" + StatusMark,
+                2 => small.BaseDisplayName + " {{C|" + Unmark(T("Capacity", ("cost", "1"))) + "}}" + StatusMark,
+                _ => T("Return to main menu"),
+            });
+
+            void Reject(int index, string key, string name)
+            {
+                terminal.Selected = index;
+                install.Activate();
+                Check(terminal.CurrentScreen is CyberneticsScreenSimpleText, "Original implant gate was bypassed: " + key);
+                Page((CyberneticsScreen)terminal.CurrentScreen, _ => T(key, ("implant", name.Replace("〔本轮〕", ""))));
+            }
+            Reject(0, "AlreadyPresent", fitted.BaseDisplayName);
+            Reject(1, "CapacityShort", costly.BaseDisplayName);
+            small.Effects.Add(new Broken { Object = small });
+            Reject(2, "Condition", small.BaseDisplayName);
+
+            var locations = new CyberneticsScreenInstallLocation(small);
+            Page(locations, Exact, (raw, i) => i == 0 ? T("Replace", ("slot", "左侧手部"), ("implant", fitted.BaseKnownDisplayName.Replace("〔本轮〕", "")),
+                ("warning", Unmark(T("{{R|[destroyed on uninstall]}}")))) : i == 1 ? T("Slot", ("slot", "右侧手部")) : T(raw));
+            terminal.Selected = 1;
+            locations.Activate();
+            var result = terminal.CurrentScreen as CyberneticsInstallResult;
+            Check(result != null && result.Slot == 1 && result.Slots[result.Slot] == freeHand && result.implant == small && !result.installed,
+                "Stock implant and slot selection changed.");
+            string Report(string raw, bool installing, string name)
+            {
+                string begin = installing ? "Installing " : "Uninstalling ";
+                string dots = installing ? ".............\n" : "...........\n";
+                string connection = "Interfacing with nervous system...................\n";
+                string complete = ".....Complete!\n\n";
+                string head = installing ? "Congratulations! Your cybernetic implant was successfully installed.\n" : "Congratulations! ";
+                string end = installing ? "You are becoming." : "Your cybernetic implant was successfully uninstalled.";
+                return raw.Replace(begin + name + dots, Unmark(T(installing ? "Installing" : "Uninstalling", ("implant", name.Replace("〔本轮〕", "")))))
+                    .Replace(connection, Unmark(T(connection))).Replace(complete, Unmark(T(complete))).Replace(head, Unmark(T(head))).Replace(end, T(end));
+            }
+            Page(result, raw => Report(raw, true, small.BaseDisplayName));
+            Page(new CyberneticsRemoveResult(fitted), raw => Report(raw, false, fitted.BaseKnownDisplayName));
+            var forced = Implant("cybernetics fixture equip", "{{Y|专用义体}}", 1, "CyberneticsUsesEqSlot");
+            freeHand._Equipped = Object("fixture held item", "fixture held item");
+            var blocked = new CyberneticsInstallResult(forced, new List<BodyPart> { freeHand }, 0);
+            blocked.TextComplete();
+            Check(blocked.installed && freeHand.Cybernetics == null && terminal.CurrentScreen is CyberneticsScreenSimpleText, "The stock unequip failure changed.");
+            Page((CyberneticsScreen)terminal.CurrentScreen, Exact);
+
+            var locked = Implant("cybernetics fixture locked", "{{W|固定阵列}}", 2, "CyberneticsNoRemove", "CyberneticsDestroyOnRemoval");
+            hand._Cybernetics = locked;
+            Page(remove, Exact, (raw, i) => i == 0 ? T("UninstallChoice", ("slot", "左侧手部"), ("implant", locked.BaseKnownDisplayName),
+                ("warning", Unmark(T(" {{R|[cannot be uninstalled]}}")) + Unmark(T(" {{R|[destroyed on uninstall]}}")))) : T(raw));
+            remove.Activate();
+            Check(hand.Cybernetics == locked && terminal.CurrentScreen is CyberneticsScreenSimpleText, "The original non-removal condition changed.");
+            Page((CyberneticsScreen)terminal.CurrentScreen, Exact);
+
+            var upgrade = new CyberneticsScreenUpgrade();
+            foreach (var (license, free, credits, cost) in new[] { (7, 0, 5, 1), (9, 1, 0, 2), (16, 0, 5, 3), (25, 1, 5, 4) })
+            {
+                (terminal.Licenses, terminal.FreeLicenses, terminal.Credits) = (license, free, credits);
+                Page(upgrade, raw => free == 0 ? T(raw) : Unmark(T(raw[..raw.IndexOf("\nRemember,", StringComparison.Ordinal)]))
+                    + T("BaseTier", ("tier", (license - free).ToString())), (raw, i) => i != 0 ? T(raw)
+                        : Unmark(T("Upgrade", ("cost", cost.ToString()))) + (credits < cost ? Unmark(T(" {{R|insufficent credits}}")) : "") + StatusMark);
+                Check(upgrade.GetUpgradeCost() == cost, "The original license threshold changed.");
+            }
+            terminal.Credits = 0;
+            upgrade.Activate();
+            Check(terminal.CurrentScreen is CyberneticsScreenSimpleText && subject.GetIntProperty("CyberneticsLicenses") == 0, "Insufficient credits modified the license.");
+            Page((CyberneticsScreen)terminal.CurrentScreen, Exact);
+            terminal.Credits = 5;
+            upgrade.Activate();
+            Check(subject.GetIntProperty("CyberneticsLicenses") == 1 && terminal.CurrentScreen is CyberneticsScreenSimpleText, "The stock upgrade state did not advance.");
+            Page((CyberneticsScreen)terminal.CurrentScreen, Exact);
+
+            terminal.LicensesUsed = 3;
+            string footer = null;
+            upgrade.BeforeRender(null, ref footer);
+            Check(footer == (chinese ? T("Footer", ("credits", "5"), ("tier", "25"), ("used", "3")) : " Credits: 5  License Tier: 25  Points Used: 3"), "Wrong modern terminal footer: " + footer);
+            var footerSource = AccessTools.Method(typeof(CyberneticsScreen), nameof(CyberneticsScreen.BeforeRender));
+            var show = AccessTools.Method(typeof(CyberneticsTerminal), "_ShowTerminal");
+            var textType = Assembly.GetExecutingAssembly().GetType("HallelujahJeff.QudZhWorkshopProbe.CyberneticsTerminalText");
+            var classic = AccessTools.Method(textType, "ClassicFooter");
+            var literal = AccessTools.Method(textType, "Literal");
+            Check(PatchProcessor.GetCurrentInstructions(footerSource).Count(op => op.Calls(classic)) == 3
+                && PatchProcessor.GetCurrentInstructions(show).Count(op => op.Calls(literal)) == 2, "Classic terminal labels are not bound to their stock writes.");
+            foreach (var (prefix, number) in new[] { (" Credits: ", "5"), (" License Tier: ", "25"), (" Points Used: ", "3") })
+                Check((string)classic.Invoke(null, new object[] { prefix + number + " " }) == (chinese
+                    ? Unmark(T(prefix)) + number + (prefix == " Points Used: " ? StatusMark : "") + " " : prefix + number + " "),
+                    "A classic terminal field lost its original value.");
+            Check((string)literal.Invoke(null, new object[] { "<more...>" }) == (chinese ? T("<more...>") : "<more...>"), "Wrong classic scroll label.");
+        }
+        finally
+        {
+            law.UnpatchAll(law.Id);
+            The.Game.Player = oldPlayer;
+            Gender.Genders = oldGenders;
+            Gender.DefaultNeuter = oldNeuter;
+            PronounSet.DefaultPlayer = oldPronouns;
+            CyberneticsTerminal.Instance = previous;
+        }
+        System.Console.WriteLine("Cybernetics terminals: both interfaces, service and learning pages, three install rejections, stock slot and upgrade state, status reports, footer and paging.");
     }
 }
