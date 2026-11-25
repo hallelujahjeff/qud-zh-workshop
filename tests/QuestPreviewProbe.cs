@@ -7,6 +7,7 @@ using System.Reflection.Emit;
 using System.Runtime.Serialization;
 using System.Xml.Linq;
 using ConsoleLib.Console;
+using HallelujahJeff.QudZhWorkshopProbe;
 using HarmonyLib;
 using HistoryKit;
 using XRL;
@@ -1124,6 +1125,108 @@ internal static partial class QuestPreviewProbe
         }
         File.WriteAllLines(Path.Combine(directory, "harmony-move-confirmation-" + (chinese ? "zh" : "en") + ".csv"), report);
         System.Console.WriteLine("Movement confirmation: 2 stock red-log locations, 12 directions and 3 aliases.");
+        VerifyMovementNotices(chinese, move);
+    }
+
+    private static bool indicatedByMove;
+
+    private static bool CaptureMoveIndicator(bool AsThreat)
+    {
+        indicatedByMove = AsThreat;
+        return false;
+    }
+
+    private static void VerifyMovementNotices(bool chinese, MethodBase move)
+    {
+        var code = PatchProcessor.GetCurrentInstructions(move);
+        var patch = typeof(MovementNoticePatch);
+        var render = AccessTools.Method(patch, nameof(MovementNoticePatch.Notice));
+        var popup = AccessTools.Method(typeof(Popup), nameof(Popup.WarnYesNo));
+        var log = AccessTools.Method(typeof(MessageQueue), nameof(MessageQueue.AddPlayerMessage),
+            new[] { typeof(string), typeof(string), typeof(bool) });
+        var routed = code.Select((op, i) => (op, i)).Where(entry => entry.op.Calls(render)).ToArray();
+        Check(routed.Length == 7 && code.Count(op => op.Calls(AccessTools.Method(patch, nameof(MovementNoticePatch.Failure)))) == 5
+            && code.Count(op => op.Calls(AccessTools.Method(patch, nameof(MovementNoticePatch.InterruptMovement)))) == 2,
+            "Movement notices did not bind to all original branches: " + string.Join(" / ", routed.Select(entry => code[entry.i - 1].operand)));
+        foreach (var (op, i) in routed)
+        {
+            string key = (string)code[i - 1].operand;
+            bool warning = !key.StartsWith("000", StringComparison.Ordinal);
+            Check(warning ? code[i + 1].LoadsConstant("Sounds/UI/ui_notification_warning") && code[i + 2].LoadsConstant(1)
+                    && code[i + 3].LoadsConstant(1) && code[i + 4].Calls(popup)
+                : code[i + 1].opcode == OpCodes.Ldnull && code[i + 2].LoadsConstant(1) && code[i + 3].Calls(log),
+                "Movement display changed a warning default, channel or log flag: " + key);
+        }
+
+        var obstacle = new GameObject { Render = new Render { DisplayName = chinese ? "{{R|熔岩池}}〔本轮〕" : "{{R|lava pool}}", Visible = true } };
+        GC.SuppressFinalize(obstacle);
+        obstacle.SetBlueprint(new GameObjectBlueprint { Name = "MovementFixture" });
+        foreach (var (key, english, localized) in new[] {
+            ("000837", "You are stopped short by a lava pool.", "{{R|熔岩池}}挡住了你的去路。"),
+            ("000838", "The lava pool cannot be moved.", "你挪不动{{R|熔岩池}}。"),
+            ("000839", "The lava pool is stuck.", "{{R|熔岩池}}被卡住了。"),
+            ("000840", "You can't budge the lava pool.", "你推不动{{R|熔岩池}}。"),
+            ("DangerousLiquid", "Your path would take you into a lava pool. Are you sure you want to do this?", "继续走会进入{{R|熔岩池}}。确定要继续吗？"),
+            ("DangerousAppearance", "There is a dangerous-looking lava pool that way. Are you sure you want to move into it?",
+                "前方有{{R|熔岩池}}，看起来很危险。确定要进去吗？"),
+            ("DropLevel", "There is a lava pool that way. Are you sure you want to move there and drop down a level?",
+                "前方是{{R|熔岩池}}。确定要走过去并落到下一层吗？"),
+        })
+        {
+            string shown = MovementNoticePatch.Notice(english, obstacle, key);
+            Check(shown == (chinese ? localized + StatusMark : english), "Movement object or color changed: " + shown);
+        }
+        foreach (var (english, localized) in new[] {
+            ("You are not a mobile creature.", "你无法自行移动。"), ("You are paralyzed!", "你麻痹了，无法移动！"),
+            ("You are carrying too much to move!", "你带的东西太重，无法移动！"),
+            ("You are an aquatic creature and may not move onto land!", "你是水生生物，无法上岸！"),
+            ("You are a wall-dwelling creature and may only move onto walls.", "你是栖壁生物，只能沿墙壁移动。"),
+        })
+            Check(MovementNoticePatch.Failure(english) == (chinese ? localized + StatusMark : english), "Wrong stock movement failure: " + english);
+
+        var previous = XRLCore.Core;
+        var player = new GameObject();
+        GC.SuppressFinalize(player);
+        var core = Blank<XRLCore>();
+        core.Game = Blank<XRLGame>();
+        core.Game.Player = new GamePlayer { _Body = player };
+        core.Game.Turns = 190;
+        var avoid = AccessTools.Field(typeof(XRLCore), "PlayerAvoid");
+        avoid.SetValue(core, Activator.CreateInstance(avoid.FieldType));
+        var fixture = new Harmony("hallelujahjeff.qud.zh.movement.fixture");
+        var indicate = AccessTools.Method(typeof(GameObject), nameof(GameObject.Indicate), new[] { typeof(bool) });
+        var capture = AccessTools.Method(typeof(QuestPreviewProbe), nameof(CaptureMoveIndicator));
+        fixture.Patch(indicate, prefix: new HarmonyMethod(capture) { priority = Priority.First });
+        try
+        {
+            XRLCore.Core = core;
+            foreach (var (cause, localized, refused) in new[] {
+                ("you chose not to enter the lava pool", "你选择不进入{{R|熔岩池}}", true),
+                ("there is a lava pool in your way", "{{R|熔岩池}}挡住了你的去路", false),
+                ("Lava Pool is in your way", "{{R|熔岩池}}挡住了你的去路", false),
+            })
+            {
+                core.PlayerWalking = "?";
+                indicatedByMove = false;
+                lastThreat = null;
+                MovementNoticePatch.InterruptMovement(cause, null, obstacle, true, refused);
+                string expected = chinese ? "因为" + localized + "，你停止了探索。" + StatusMark
+                    : "You stop exploring because " + cause + ".";
+                Check(lastThreat == expected && lastThreatOptions == ('r', false, false, true)
+                    && indicatedByMove && !AutoAct.IsActive() && GameObject.AutomoveInterruptBecause == cause
+                    && GameObject.AutomoveInterruptTurn == 190 && MovementNoticePatch.MarkedInterruptCause == null,
+                    "The movement interruption lost its raw cause, display or resets: " + lastThreat);
+                lastThreat = null;
+                MovementNoticePatch.InterruptMovement(cause, null, obstacle, true, refused);
+                Check(lastThreat == null, "Inactive movement emitted an interruption.");
+            }
+        }
+        finally
+        {
+            fixture.Unpatch(indicate, capture);
+            XRLCore.Core = previous;
+        }
+        System.Console.WriteLine($"Movement notices: {(chinese ? "zh" : "en")} five failure sites, seven named warning/log sites and native interrupted movement passed.");
     }
 
     private static int Main(string[] args)

@@ -186,3 +186,5 @@
 0600A2CE,XRL.World.Parts.Enclosing.PerformDamage,0.141.0,共用伤害显示出口,原事件保留来源字段与英文参数；六种显示句式和扣血、静默及可见性双语通过
 0600D4D6,XRL.UI.InventoryScreen.Show,0.142.0,Harmony 直接挂钩,双语核对导航、筛选、重量、四路分类名称及单复数，已覆盖快捷键弹窗仍走原绑定
 0600D4C5,XRL.UI.EquipmentScreen.Show,0.142.0,Harmony 直接挂钩,原装备及义体导航、主肢体颜色、紧凑与详细槽位双语通过
+06005ED0,XRL.World.GameObject.Move,0.143.0,Harmony 直接挂钩,双语核对七个物体提示和五个失败出口，既有方向确认保持原红色和方向状态
+06006EC7,XRL.World.Capabilities.AutoAct.Interrupt,0.143.0,共用显示出口,双语实跑绕开危险液体与路障中断，保持原原因字段、回合、颜色、指示和静默分支

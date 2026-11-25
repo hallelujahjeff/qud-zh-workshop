@@ -41,6 +41,7 @@ from village_coda_catalog import add as village_coda_catalog
 from end_game_catalog import add as end_game_catalog
 from creature_notice_catalog import add as creature_notice_catalog
 from remaining_notice_catalog import add as remaining_notice_catalog
+from movement_notice_catalog import add_movement_notices
 from enclosure_catalog import add_enclosure
 from damage_death_catalog import add as damage_death_catalog
 from special_death_catalog import DAMAGE_TYPES_XML, add as special_death_catalog, gas_damage_overlay
@@ -279,6 +280,7 @@ def main():
         catalog = remaining_notice_catalog(catalog, args.merged_resources, stock_data)
         catalog = damage_death_catalog(catalog, args.merged_resources)
         catalog = add_enclosure(catalog, args.merged_resources)
+        catalog = add_movement_notices(catalog, args.merged_resources)
         catalog = special_death_catalog(catalog, args.merged_resources)
         native_payload[DAMAGE_TYPES_XML] = gas_damage_overlay(args.merged_resources, stock_data)
         catalog = add_reviewed_descriptions(catalog, args.merged_resources)
@@ -319,7 +321,7 @@ def main():
         coverage += "、固定与数值提示、射击中断及命中、地点及日志"
     if native_payload:
         coverage += "、变异说明及选择、角色创建、能力与状态"
-    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.142.0",
+    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.143.0",
                     Title="卡德洞窟简体中文 Harmony 预览",
                     Description=f"2.0.212.32 本地测试。汉化{coverage}，需要启用脚本模组及提供 zh 的语言包。")
     package("QudZhHarmonyPreview", {

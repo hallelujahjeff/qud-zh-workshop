@@ -8,7 +8,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using HarmonyLib;
     using XRL.Messages;
     using XRL.Rules;
+    using XRL.UI;
     using XRL.World;
+    using XRL.World.Capabilities;
     using XRL.World.Text;
     using Strings = XRL.Language.Strings;
 
@@ -110,6 +112,153 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 code.Insert(match.Concat, direction);
             }
             return code;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class MovementNoticePatch
+    {
+        internal const string Scope = "QudL10n.RightPanelLog.MovementConfirmation";
+        internal const string BlockedKey = "You are stopped short by =objectName1=.";
+        internal const string RejectedKey = "you chose not to enter =objectName1=";
+        [ThreadStatic] internal static string MarkedInterruptCause;
+        private const string Panel = "QudL10n.RightPanelLog.LOC-";
+        private static readonly MethodInfo Log = AccessTools.Method(typeof(MessageQueue), nameof(MessageQueue.AddPlayerMessage),
+            new[] { typeof(string), typeof(string), typeof(bool) });
+        private static readonly MethodInfo Warn = AccessTools.Method(typeof(Popup), nameof(Popup.WarnYesNo));
+        private static readonly MethodInfo Interrupt = AccessTools.Method(typeof(AutoAct), nameof(AutoAct.Interrupt),
+            new[] { typeof(string), typeof(Cell), typeof(GameObject), typeof(bool) });
+
+        private static readonly (string Anchor, string Key, int ObjectLocal, bool Popup)[] Notices =
+        {
+            ("Your path would take you into ", "DangerousLiquid", 22, true),
+            (" that way. Are you sure you want to move into ", "DangerousAppearance", 24, true),
+            (" that way. Are you sure you want to move there and drop down a level?", "DropLevel", 24, true),
+            ("You are stopped short by ", "000837", 13, false),
+            (" be moved.", "000838", 13, false),
+            (" stuck.", "000839", 13, false),
+            ("You can't budge ", "000840", 13, false),
+        };
+        private static readonly HashSet<string> Failures = new()
+        {
+            "You are not a mobile creature.", "You are paralyzed!", "You are carrying too much to move!",
+            "You are an aquatic creature and may not move onto land!", "You are a wall-dwelling creature and may only move onto walls.",
+        };
+
+        private static MethodBase TargetMethod() => FixedNoticePatch.FindCaller(0x06005ED0, "XRL.World.GameObject::Move");
+
+        internal static string Failure(string raw) => ClassicInterfaceText.Find(Scope, raw) ?? raw;
+
+        internal static string Notice(string raw, GameObject obstacle, string route)
+        {
+            if (!QuestText.IsChinese || obstacle == null)
+                return raw;
+            var (scope, key, parameter) = route switch
+            {
+                "000837" => (Panel + route, BlockedKey, "objectName1"),
+                "000838" or "000839" => (Panel + route, "Statement", "obstacle"),
+                "000840" => (Panel + route, "You can't budge =objectName1=.", "objectName1"),
+                _ => (Scope, route, "terrain"),
+            };
+            return CharacterSheetText.Frame(scope, key, (parameter, CombatNoticeText.Name(obstacle))) ?? raw;
+        }
+
+        internal static void InterruptMovement(string because, Cell cell, GameObject obstacle, bool threat, bool rejectedLiquid)
+        {
+            string display = null;
+            if (QuestText.IsChinese && obstacle != null)
+            {
+                if (rejectedLiquid)
+                    display = CharacterSheetText.Frame(Panel + "014313", RejectedKey, ("liquid", CombatNoticeText.Name(obstacle)));
+                else
+                {
+                    string blocked = Notice(null, obstacle, "000837");
+                    if (blocked != null)
+                        display = NativeParameterReplacers.StripRoundMarks(blocked).TrimEnd('。');
+                }
+            }
+            string previous = MarkedInterruptCause;
+            MarkedInterruptCause = display != null ? because : null;
+            try
+            {
+                ThreatNoticeText.InterruptWithDisplay(because, cell, obstacle, threat, display == null ? null : NativeParameterReplacers.StripRoundMarks(display));
+            }
+            finally
+            {
+                MarkedInterruptCause = previous;
+            }
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var producers = new Dictionary<int, (LocalBuilder Object, string Key)>();
+            foreach (var (anchor, key, objectLocal, popup) in Notices)
+            {
+                int literal = code.FindIndex(op => op.LoadsConstant(anchor));
+                if (literal < 0)
+                    continue;
+                MethodInfo sink = popup ? Warn : Log;
+                int destination = code.FindIndex(literal + 1, Math.Min(52, code.Count - literal - 1), op => op.Calls(sink));
+                int producer = destination - (popup ? 4 : 3);
+                if (producer <= literal || code[producer].operand is not MethodInfo concat
+                    || concat.DeclaringType != typeof(string) || concat.Name != nameof(string.Concat)
+                    || !PlaceNameGenerationPatch.Unlabelled(code[producer + 1]))
+                    continue;
+                var local = code.Skip(Math.Max(0, literal - 30)).Take(destination - Math.Max(0, literal - 30))
+                    .Select(op => op.operand as LocalBuilder).FirstOrDefault(local => local?.LocalIndex == objectLocal
+                        && local.LocalType == typeof(GameObject));
+                if (local != null)
+                    producers.Add(producer, (local, key));
+            }
+
+            for (int index = 0; index < code.Count; index++)
+            {
+                var op = code[index];
+                if (op.Calls(Interrupt) && index > 2 && code[index - 2].operand is LocalBuilder local &&
+                    local.LocalType == typeof(GameObject) && local.LocalIndex is 13 or 22 && PlaceNameGenerationPatch.Unlabelled(op))
+                {
+                    yield return new CodeInstruction(local.LocalIndex == 22 ? OpCodes.Ldc_I4_1 : OpCodes.Ldc_I4_0);
+                    op.operand = AccessTools.Method(typeof(MovementNoticePatch), nameof(InterruptMovement));
+                }
+                yield return op;
+                if (op.opcode == OpCodes.Ldstr && op.operand is string text && Failures.Contains(text))
+                    yield return CodeInstruction.Call(typeof(MovementNoticePatch), nameof(Failure));
+                if (producers.TryGetValue(index, out var notice))
+                {
+                    yield return new CodeInstruction(OpCodes.Ldloc, notice.Object);
+                    yield return new CodeInstruction(OpCodes.Ldstr, notice.Key);
+                    yield return CodeInstruction.Call(typeof(MovementNoticePatch), nameof(Notice));
+                }
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(AutoAct), nameof(AutoAct.Interrupt),
+        new[] { typeof(string), typeof(Cell), typeof(GameObject), typeof(bool) })]
+    internal static class MovementInterruptDisplayPatch
+    {
+        private static ReplaceBuilder Template(string scope, string key, string cause)
+            => cause != null && ReferenceEquals(cause, MovementNoticePatch.MarkedInterruptCause)
+                && ClassicInterfaceText.Find(MovementNoticePatch.Scope, "MarkedInterrupt") != null
+                ? Strings._T(MovementNoticePatch.Scope, "MarkedInterrupt") : Strings._T(scope, key);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var lookup = AccessTools.Method(typeof(Strings), nameof(Strings._T), new[] { typeof(string), typeof(string) });
+            const string message = "You stop =autoActDescription= because =because=.";
+            for (int index = 0; index < code.Count; index++)
+            {
+                var op = code[index];
+                if (index >= 2 && op.Calls(lookup) && code[index - 2].LoadsConstant("AutoAct Interrupt Message")
+                    && code[index - 1].LoadsConstant(message) && PlaceNameGenerationPatch.Unlabelled(op))
+                {
+                    yield return new CodeInstruction(OpCodes.Ldarg_0);
+                    op.operand = AccessTools.Method(typeof(MovementInterruptDisplayPatch), nameof(Template));
+                }
+                yield return op;
+            }
         }
     }
 }
