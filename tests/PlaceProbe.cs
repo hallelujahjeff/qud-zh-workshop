@@ -174,6 +174,7 @@ internal static partial class QuestPreviewProbe
             VerifyPlayerTurnDisplays(chinese, catalogPath, workshop, game);
             VerifyClassicInterface(chinese, catalogPath, workshop);
             VerifyOptionsDisplay(chinese, catalogPath, gameData);
+            VerifyBelongingsDisplay(chinese, catalogPath, workshop);
             VerifyGritGateScreens(chinese, catalogPath);
             VerifyCyberneticsTerminal(chinese, catalogPath);
             VerifyJournalNoteDisplays(chinese, workshop, game);
@@ -1189,6 +1190,101 @@ internal static partial class QuestPreviewProbe
         Check(restart == (chinese ? "以下设置需要重启游戏才能生效：\n\n{{g|* 自动探索模式}}\n\n要现在重启游戏吗？" + StatusMark
             : start + "\n{{g|* Autoexplore Mode}}" + end), "The original restart prompt lost a label or line break: " + restart);
         System.Console.WriteLine($"Settings: {(chinese ? "zh" : "en")} 37 option values, native IDs, restart and save paths, modern categories and help passed.");
+    }
+
+    private static void VerifyBelongingsDisplay(bool chinese, string catalog, string workshop)
+    {
+        var patch = typeof(BelongingsDisplayPatch);
+        var inventory = AccessTools.DeclaredMethod(typeof(InventoryScreen), nameof(InventoryScreen.Show));
+        var equipment = AccessTools.DeclaredMethod(typeof(EquipmentScreen), nameof(EquipmentScreen.Show));
+        var inventoryOps = PatchProcessor.GetCurrentInstructions(inventory);
+        var equipmentOps = PatchProcessor.GetCurrentInstructions(equipment);
+        void Sites(IReadOnlyList<CodeInstruction> code, params (string Name, int Count)[] required)
+        {
+            foreach (var (name, count) in required)
+                Check(code.Count(op => op.Calls(AccessTools.Method(patch, name))) == count, "Missing inventory/equipment display binding: " + name);
+        }
+        Sites(inventoryOps, ("InventoryLabel", 9), ("InventoryTabs", 1), ("InventoryButton", 1), ("TotalWeight", 1),
+            ("CategoryCount", 1), ("CategoryName", 4), ("Hidden", 1));
+        Sites(equipmentOps, ("EquipmentLabel", 7), ("EquipmentTabs", 1), ("EquipmentButton", 3),
+            ("DetailedSlot", 1), ("CompactSlot", 1));
+        Check(inventoryOps.Count(op => op.Calls(AccessTools.Method(typeof(FixedNoticePatch), nameof(FixedNoticePatch.Translate)))) > 0,
+            "The original shortcut popup lost its existing fixed notice.");
+        var xml = XElement.Load(catalog);
+        foreach (var (scope, render, bindings) in new (string, Func<string,string>, IReadOnlyList<CodeInstruction>)[] {
+            (BelongingsDisplayPatch.Inventory, BelongingsDisplayPatch.InventoryLabel, inventoryOps),
+            (BelongingsDisplayPatch.Equipment, BelongingsDisplayPatch.EquipmentLabel, equipmentOps),
+        })
+        {
+            bool isInventory = scope == BelongingsDisplayPatch.Inventory;
+            var translate = AccessTools.Method(patch, isInventory ? "InventoryLabel" : "EquipmentLabel");
+            var literals = bindings.Select((op, index) => (op, index)).Where(pair => pair.op.Calls(translate))
+                .Select(pair => (string)bindings[pair.index - 1].operand).Distinct();
+            var values = xml.Elements("string").Where(node => (string)node.Attribute("Context") == scope
+                || isInventory && (string)node.Attribute("Context") == scope + ".Filter")
+                .ToDictionary(node => (string)node.Attribute("ID"), node => (string)node.Attribute("Value"));
+            foreach (string raw in literals)
+            {
+                string expected = raw == BelongingsDisplayPatch.Filter ? values[raw] : NativeParameterReplacers.StripRoundMarks(values[raw]);
+                Check(render(raw) == (chinese ? expected : raw), "An inventory/equipment label lost its color or text: " + raw);
+            }
+        }
+
+        var invTabs = new[] { "< {{W|", "LB", "}} Character | Equipment {{W|", "RB", "}} >" };
+        var eqTabs = new[] { "< {{W|", "LT", "}} Inventory | Factions {{W|", "RT", "}} >" };
+        Check(BelongingsDisplayPatch.InventoryTabs(invTabs) == (chinese ? "< {{W|LB}} 角色 | 装备 {{W|RB}} >" : string.Concat(invTabs))
+            && BelongingsDisplayPatch.EquipmentTabs(eqTabs) == (chinese ? "< {{W|LT}} 背包 | 派系 {{W|RT}} >" : string.Concat(eqTabs)),
+            "An inventory/equipment tab lost the original left or right button.");
+        const string exit = "}} to exit ";
+        Check(BelongingsDisplayPatch.InventoryButton(" {{W|", "B", exit) == (chinese ? " {{W|B}} 退出 " : " {{W|B}} to exit ")
+            && BelongingsDisplayPatch.EquipmentButton(" {{W|", "ESC", exit) == (chinese ? " {{W|ESC}} 退出 " : " {{W|ESC}} to exit "),
+            "An exit prompt lost its bound button.");
+        foreach (string color in new[] { "W", "K" })
+        {
+            string before = "[{{" + color + "|";
+            string result = BelongingsDisplayPatch.EquipmentButton(before, "Insert", " - Set primary limb}}]");
+            Check(result == before + (chinese ? "Insert - 设为主肢体}}]" : "Insert - Set primary limb}}]"),
+                "The primary-limb shortcut lost its enablement color: " + result);
+        }
+        foreach (int count in new[] { 0, 1, 12 })
+        {
+            const string hidden = " items hidden by filter";
+            Check(BelongingsDisplayPatch.Hidden(count.ToString(), hidden) == (chinese ? $"筛选隐藏了 {count} 件物品" : count + hidden),
+                "The filter status changed the count.");
+            using var builder = XRL.World.Text.TextBuilder.Get("{{K|, " + count);
+            string suffix = count == 1 ? " item" : " items";
+            Check(BelongingsDisplayPatch.CategoryCount(builder, suffix).Append("}}").ToString()
+                == (chinese ? "{{K|，" + count + " 件}}" : "{{K|, " + count + suffix + "}}"),
+                "The count lost its stock category color or singular/plural branch.");
+        }
+        using (var weight = XRL.World.Text.TextBuilder.Get("Total weight: {{Y|145 {{y|/}}  90"))
+            Check(BelongingsDisplayPatch.TotalWeight(weight, " lbs.}}").ToString()
+                == (chinese ? "总重量：{{Y|145 {{y|/}} 90 磅}}" : "Total weight: {{Y|145 {{y|/}}  90 lbs.}}"),
+                "Total weight lost the original order, values or nested colors.");
+        WithWorkshopStatusStrings(chinese, workshop, () =>
+        {
+            string ammo = BelongingsDisplayPatch.CategoryName("Ammo");
+            Check(chinese ? ammo != "Ammo" && ammo.Contains("弹") : ammo == "Ammo", "The inventory category did not use the native translation.");
+            Check(BelongingsDisplayPatch.CategoryName("Custom category") == "Custom category", "A mod category identity was substituted.");
+        });
+
+        var body = new Body();
+        var root = new BodyPart("Body", "body", "body", body) { Abstract = true };
+        var left = new BodyPart("Arm", "left arm", "left arm", body) { DescriptionPrefix = "Worn on", Category = BodyPartCategory.CYBERNETIC };
+        var two = new BodyPart("Arm", "left arm", "left arm", body) { DescriptionPrefix = "Worn on", Category = BodyPartCategory.CYBERNETIC };
+        var unknown = new BodyPart("Fixture", "opal fin", "opal fin", body) { Abstract = true, IgnorePosition = true };
+        root.Parts = new List<BodyPart> { left, two, unknown };
+        body._Body = root;
+        string colorName = BodyPartCategory.GetColor(two.Category);
+        Check(BelongingsDisplayPatch.CompactSlot(left) == (chinese ? "左手臂" : XRL.Language.Grammar.MakeTitleCase(left.GetCardinalName()))
+            && BelongingsDisplayPatch.CompactSlot(two) == (chinese ? "左手臂（2）" : XRL.Language.Grammar.MakeTitleCase(two.GetCardinalName())),
+            "The compact slot lost its laterality or duplicate ordinal.");
+        Check(BelongingsDisplayPatch.DetailedSlot(two) == (chinese ? "{{" + colorName + "|佩戴于左侧手臂（2）}}" : two.GetCardinalDescription())
+            && BelongingsDisplayPatch.DetailedSlot(unknown) == unknown.GetCardinalDescription()
+            && BelongingsDisplayPatch.CompactSlot(unknown) == XRL.Language.Grammar.MakeTitleCase(unknown.GetCardinalName())
+            && two.Name == "left arm" && two.GetNamePosition() == 2,
+            "The detailed slot lost its description color, mod fallback or original identity.");
+        System.Console.WriteLine($"Inventory and equipment: {(chinese ? "zh" : "en")} native labels, tabs, numeric rows, filter, categories and body slots passed.");
     }
 
     private static void VerifyGritGateScreens(bool chinese, string catalogPath)

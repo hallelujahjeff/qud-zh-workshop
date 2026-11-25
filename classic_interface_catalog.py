@@ -21,10 +21,16 @@ OPTION_CATEGORY = "QudL10n.SystemUI.OptionCategory"
 OPTION_HELP = "QudL10n.SystemUI.OptionHelp"
 OPTION_VALUE_PREFIX = "QudL10n.SystemUI.OptionValue."
 CONTROL_LABELS = "QudL10n.SystemUI.ControlLabels"
+INVENTORY = "QudL10n.ItemEquipment.Inventory"
+EQUIPMENT = "QudL10n.ItemEquipment.Equipment"
+INVENTORY_FILTER = INVENTORY + ".Filter"
+EQUIPMENT_SLOT = EQUIPMENT + ".Slot"
+WEIGHT = "QudL10n.ItemEquipment.Weight"
+BELONGINGS_SCOPES = {INVENTORY: 12, EQUIPMENT: 10, INVENTORY_FILTER: 1, EQUIPMENT_SLOT: 2, WEIGHT: 1}
 OPTIONS_SCOPES = {OPTIONS: 6, OPTIONS_RESTART: 2, OPTION_TITLE: 4, OPTION_CATEGORY: 14, OPTION_HELP: 2, CONTROL_LABELS: 1}
 CONFIRMATIONS = ("Are you sure you want to override your bindings with the default?", "Would you like to save your changes?")
 SCOPES = {SIDEBAR: 17, SIDEBAR_DATE: 1, KEY_MAPPING: 10, COMMAND_CATEGORY: 14, COMMAND: 201,
-          REMOVE: 1, ASSIGN: 1, CONFIRM: len(CONFIRMATIONS)} | OPTIONS_SCOPES
+          REMOVE: 1, ASSIGN: 1, CONFIRM: len(CONFIRMATIONS)} | OPTIONS_SCOPES | BELONGINGS_SCOPES
 
 
 def add_classic_interface(catalog, merged):
