@@ -10,6 +10,114 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using Newtonsoft.Json.Linq;
     using XRL.Language;
     using XRL.World.Text;
+    using XRL.World.Text.Attributes;
+    using XRL.World.ZoneBuilders;
+
+    [HasVariableReplacer(Lang = "zh")]
+    public static class DeferredHistoryReplacer
+    {
+        [VariablePostProcessor(new[] { "reviewZhDeferredHistory" })]
+        public static string Deferred(VariableContext context)
+        {
+            const string prefix = "<spice.";
+            string source = context.Value.ToString();
+            if (!source.StartsWith(prefix, StringComparison.Ordinal) || !source.EndsWith(">", StringComparison.Ordinal))
+                return source;
+            var reviewed = HistoricSpice.root?["nativeTemplateReview"];
+            bool matched = false;
+            foreach (string part in source[prefix.Length..^1].Split('.'))
+            {
+                if (reviewed is JArray && part == "!random")
+                    return source.Insert(prefix.Length, "nativeTemplateReview.");
+                if (reviewed is JValue)
+                    break;
+                reviewed = (reviewed as JObject)?[part];
+                if (reviewed == null)
+                    return source;
+                matched = true;
+            }
+            return matched && reviewed is JValue ? source.Insert(prefix.Length, "nativeTemplateReview.") : source;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class VillageQuestDisplayPatch
+    {
+        private const string Scope = "HallelujahJeff.QudZh.VillageQuest";
+        private const string Intro = "InteractWithAnObjectDynamicQuestTemplate quest intro";
+        private static readonly string[] IntroArguments = { "item", "deliveryTarget", "sacredThing", "verb", "plan" };
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.Method(typeof(InteractWithAnObjectDynamicQuestTemplate_FabricateQuestGiver), "fabricateInteractWithAnObjectQuest"),
+            AccessTools.Method(typeof(InteractWithAnObjectDynamicQuestTemplate_FabricateQuestGiver), "addQuestConversationToGiver"),
+        };
+
+        private static string Plan(string stock)
+            => QuestText.IsChinese && Strings.TryGetString(Scope, stock, out string translated) ? translated : stock;
+
+        private static string RenderIntro(ReplaceBuilder builder, string key)
+        {
+            if (!QuestText.IsChinese || !Strings.TryGetString(Scope, key, out string frame))
+                return builder.ToString();
+            var args = IntroArguments.Select(alias => (alias, ((ReplaceBuilder.Core)builder).TryGetArgument(alias, out object value) ? value : null)).ToArray();
+            var previous = ScopedSpiceDrawPatch.Annal;
+            var trace = new SpiceDraws();
+            ScopedSpiceDrawPatch.Annal = trace;
+            try
+            {
+                string original = builder.ToString();
+                if (!trace.Recorded)
+                    return original;
+                trace.BeginReplay();
+                var reviewed = frame.StartReplace();
+                foreach (var (alias, value) in args)
+                    if (value != null)
+                        reviewed.SetArgument(alias, value, Silent: true);
+                string translated = reviewed.ToString();
+                return string.IsNullOrEmpty(translated) || translated.Contains("<undefined") || translated.Contains("=spice:")
+                    ? original : translated;
+            }
+            finally
+            {
+                ScopedSpiceDrawPatch.Annal = previous;
+            }
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            if (original.Name == "fabricateInteractWithAnObjectQuest")
+            {
+                var expand = AccessTools.Method(typeof(HistoricStringExpander), nameof(HistoricStringExpander.Expand), new[] { typeof(string[]) });
+                var sites = Enumerable.Range(3, code.Count - 3).Where(i => code[i].Calls(expand)
+                    && code[i - 2].LoadsConstant("spice.commonPhrases.plan.!random")).ToArray();
+                if (sites.Length == 1)
+                    code.Insert(sites[0] + 1, CodeInstruction.Call(typeof(VillageQuestDisplayPatch), nameof(Plan)));
+                return code;
+            }
+            var render = AccessTools.Method(typeof(object), nameof(ToString), Type.EmptyTypes);
+            var argument = AccessTools.Method(typeof(ReplaceBuilder), nameof(ReplaceBuilder.SetArgument), new[] { typeof(string), typeof(object), typeof(bool) });
+            var frames = Enumerable.Range(0, code.Count - 1).Where(i => code[i].LoadsConstant(Intro)
+                && code[i + 1].opcode == OpCodes.Ldstr).Select(i => (Start: i + 1, Key: (string)code[i + 1].operand)).ToArray();
+            if (frames.Length != 3)
+                return code;
+            var sitesToPatch = frames.Select(frame => (End: code.FindIndex(frame.Start + 1,
+                instruction => instruction.Calls(render)), frame.Key)).ToArray();
+            if (sitesToPatch.Any(site => site.End < 1 || !code[site.End - 1].Calls(argument) || code[site.End].blocks.Count != 0)
+                || sitesToPatch.Select(site => site.End).Distinct().Count() != 3)
+                return code;
+            foreach (var (end, key) in sitesToPatch.OrderByDescending(site => site.End))
+            {
+                var loadKey = new CodeInstruction(OpCodes.Ldstr, key);
+                loadKey.labels.AddRange(code[end].labels);
+                code[end].labels.Clear();
+                code[end].opcode = OpCodes.Call;
+                code[end].operand = AccessTools.Method(typeof(VillageQuestDisplayPatch), nameof(RenderIntro));
+                code.Insert(end, loadKey);
+            }
+            return code;
+        }
+    }
 
     internal sealed class SpiceDisplayRule
     {

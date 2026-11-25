@@ -19,6 +19,31 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HasVariableReplacer(Lang = "zh")]
     public static class NativeParameterReplacers
     {
+        internal const string VillageActionScope = "QudL10n.RightPanelLog.VillageQuestAction";
+
+        [VariablePostProcessor(new[] { "reviewZhQuestVerb" })]
+        public static string QuestVerb(VariableContext context)
+        {
+            string verb = StripRoundMarks(context.Value.ToString());
+            bool suffix = context.HasParameter("suffix");
+            string key = verb switch
+            {
+                "开" => "open", "关" => "close", "进入" => "enter", "坐于" => "sit on",
+                "卧于" or "睡到自然醒" => "sleep in", "躺上去睡" => "sleep on",
+                "放入物品" => "put something in", "放上东西" => "put something on",
+                "饮于" => "drink from", "炊于" => "cook at", "吸于" => "smoke from",
+                "祈祷" or "祈祷于" => "pray at", "亵渎" => "desecrate", _ => verb,
+            };
+            const string target = "=target=";
+            if (Strings.TryGetString(VillageActionScope, key, out string frame))
+            {
+                int index = frame.IndexOf(target, StringComparison.Ordinal);
+                if (index >= 0)
+                    return suffix ? frame[(index + target.Length)..] : frame[..index];
+            }
+            return suffix || verb.Length == 0 ? "" : verb + " ";
+        }
+
         private const string BodySlots = "HallelujahJeff.QudZh.BodySlots";
 
         [VariablePostProcessor(new[] { "reviewZhAction" })]

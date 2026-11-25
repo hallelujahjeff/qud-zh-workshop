@@ -37,7 +37,8 @@ from end_game_catalog import CONFIRM, CULT, SAVE_RESULT
 from creature_notice_catalog import RUNTIME_FIELDS, TEMPERATURES
 from remaining_notice_catalog import (BAETYL_FRAMES, CONSUMED, DISASSEMBLY, DISASSEMBLY_ENTRY, DISK_DISPLAY, RECHARGE, RITUAL,
                                       TINKERING, TRADE_CATEGORY_UI, TRADE_DROP_REFUSAL, TRADE_SETTLEMENT, VENDOR_ACTIONS, VENDOR_RECHARGE,
-                                      BODY_PRESENTATION, GENDER_PROMPT, PRONOUN_PROMPTS, TINKER_ACTIONS, TINKER_SNAPSHOT,
+                                      BODY_PRESENTATION, CODA_SHRINE, GENDER_PROMPT, PRONOUN_PROMPTS,
+                                      QUEST_ACTION, QUEST_ACTION_DISPLAY, QUEST_INTERACTION, TINKER_ACTIONS, TINKER_SNAPSHOT,
                                       VENDOR_REPAIR_IDENTIFY, VENDOR_TITLE)
 from damage_death_catalog import RUNTIME as DAMAGE_DEATH
 from special_death_catalog import ROCKS, SCOPE as SPECIAL_DEATH
@@ -239,6 +240,7 @@ def verify(game, merged, review, audit, out):
     runtime_only.update(context for context, _ in TRADE_SETTLEMENT)
     runtime_only.add(TRADE_DROP_REFUSAL[0])
     runtime_only.update(context for context, _ in TRADE_CATEGORY_UI)
+    runtime_only.update({CODA_SHRINE, QUEST_ACTION_DISPLAY})
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
                 and case["context"] not in runtime_only]
     for index, case in enumerate(fixtures):
@@ -268,6 +270,8 @@ def verify(game, merged, review, audit, out):
                 or (case["context"], case["id"]) == GENDER_PROMPT:
             if case["expected"]:
                 fixtures[index] = case = dict(case, suffix=STATUS_MARK)
+        if case["context"].startswith(QUEST_INTERACTION) and case["context"] != QUEST_INTERACTION + "gospelText":
+            fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if case["context"] in MARKOV_READING | RECOILER_REVIEWED.keys() | {SPOT, TWO_HEADED, MEAL, CHAVVAH, MAP_SHARE, RECIPE_OFFER, PELLET, TONGUE}:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if case["context"] == SPOT and case["arguments"]["action"] == "explore":
@@ -325,7 +329,7 @@ def verify(game, merged, review, audit, out):
                  and key[0] not in {"Campfire random ingredient creaturePossessive",
                                     "Campfire random ingredient creatureBodyPart"}
                  and key[1] not in COMPOSED_IDS and not (key[0] == ANNAL_SCOPE and key[1] in STORY_SITES)}
-    if not tested or any(context not in STATIC_SUPPORT_CONTEXTS and (TEMPLATE.search(id_) or TEMPLATE.search(fields[context, id_]))
+    if not tested or any(context not in STATIC_SUPPORT_CONTEXTS | {QUEST_ACTION} and (TEMPLATE.search(id_) or TEMPLATE.search(fields[context, id_]))
                          for context, id_ in remaining):
         raise ValueError("The staged native parameters do not all have archived replay examples.")
     fixtures.extend({"name": f"Stock lookup {index}", "context": context, "id": id_,

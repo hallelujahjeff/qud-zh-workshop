@@ -119,6 +119,34 @@ internal static partial class QuestPreviewProbe
                         && !result.Gospel.Strip().Any(c => c is >= 'a' and <= 'z' or >= 'A' and <= 'Z'),
                         "Missing region, crop or localized generated name: " + result.Gospel);
             }
+            if (AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.CodaShrineDescriptionPatch") is Type shrinePatch)
+            {
+                var code = PatchProcessor.GetCurrentInstructions(AccessTools.Method(typeof(VillageCoda), nameof(VillageCoda.SetStatueDescription)));
+                Check(code.Count(op => op.Calls(AccessTools.Method(shrinePatch, "TranslatePrefix"))) == 1
+                    && code.Count(op => op.Calls(AccessTools.Method(shrinePatch, "Description"))) == 1,
+                    "The original Coda shrine prefix and description sink must bind.");
+                foreach (var (term, label) in new[] { ("sultan", "苏丹"), ("freeholder", "自由民"), ("authored term", "authored term") })
+                {
+                    core.Game.StringGameState["SultanTerm"] = term;
+                    JournalAPI.SultanNotes = new List<JournalSultanNote>();
+                    JournalAPI.NotesByID = new StringMap<IBaseJournalEntry>();
+                    var shrine = new GameObject();
+                    GC.SuppressFinalize(shrine);
+                    var part = new Description { ParentObject = shrine };
+                    shrine.AddPart(part, DoRegistration: false);
+                    coda.SetStatueDescription(shrine);
+                    var note = JournalAPI.SultanNotes.Single();
+                    string output = part.Short;
+                    Check(shrine.GetPart<RevealNoteOnLook>()?.NoteID == note.ID
+                        && output.StartsWith(chinese ? "这座神龛描绘了古代" + label + "{{Y|季岚}}生平中的一件大事：\n\n"
+                           : "This shrine depicts a significant event from the life of the ancient " + term + " {{Y|季岚}}:\n\n",
+                           StringComparison.Ordinal)
+                        && output.EndsWith(note.Text, StringComparison.Ordinal)
+                        && (!chinese || output.Split(new[] { StatusMark }, StringSplitOptions.None).Length == 2),
+                        "The shrine lost its reveal note, title, or original story: " + output);
+                }
+                System.Console.WriteLine($"Coda shrine: {(chinese ? "zh" : "en")} 3 original description and reveal paths.");
+            }
         }
         finally
         {

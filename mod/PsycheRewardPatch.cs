@@ -17,7 +17,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class PsycheRewardPatch
     {
         private const string Scope = "QudL10n.PsycheReward";
-        private const string Pretender = "<spice.nativeTemplateReview.commonPhrases.pretender.!random>";
+        private const string Pretender = "<spice.commonPhrases.pretender.!random>";
         // The stock legacy setter adds the scope separator when it converts this to =spice.set:...=.
         private const string PossessiveDraw = "<$rightPanelPsycheDraw=spicepronouns.possessive.!random>";
         private static readonly string[] Branches = { "Encoded", "Vanished", "Ordinary" };

@@ -15,3 +15,7 @@
 060058FA,XRL.World.Faction.GetRankText,0.65.0,Harmony 直接挂钩,沿原阵营阶位文本路径验证大熊族四阶称谓。阶位 ID 和是否显示的原设置保持不变
 0600F078,XRL.World.BasePronounProvider.CustomizeProcess 的异步 MoveNext,0.65.0,Harmony 直接挂钩,原版性别和代词组各走完整十四条提示，保留输入限制、字段顺序、英语示例及取消流程
 0600F092,XRL.World.Gender.CustomizeProcess 的异步 MoveNext,0.65.0,Harmony 直接挂钩,性别命名提示接入中文资源，重名警告复用原有固定提示。实跑重名重试和清理首尾及重复空格
+060070C7,XRL.World.ZoneBuilders.InteractWithAnObjectDynamicQuestTemplate_FabricateQuestGiver.addQuestConversationToGiver,0.66.0,Harmony 直接挂钩,朝圣、亵渎和古怪计划的三种开场白复用原抽取，原接受、完成及未完成选项保留地图和任务条件
+060070C8,XRL.World.ZoneBuilders.InteractWithAnObjectDynamicQuestTemplate_FabricateQuestGiver.fabricateInteractWithAnObjectQuest,0.66.0,Harmony 直接挂钩,原计划只抽取一次，实跑三种标题分支及两个步骤，任务动词标识、顺序和经验值不变
+0600F344,XRL.World.ZoneBuilders.InteractWithAnObjectDynamicQuestManager.System.FinishEntry,0.66.0,原生字符串模板,原完成流程置位互动步骤并移除相应触发项。实跑纪事、壁画和福音，职业原抽取与既有福音资源继续使用
+06007430,XRL.World.ZoneBuilders.VillageCoda.SetStatueDescription,0.66.0,Harmony 直接挂钩,原神龛说明替换标题和生平句式，引用原事件内容及同一条揭示笔记

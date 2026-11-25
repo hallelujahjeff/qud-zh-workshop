@@ -763,6 +763,7 @@ internal static partial class QuestPreviewProbe
             VerifyEntropicReasons(chinese);
             VerifyRecipeNames(chinese);
             VerifyChronicleSpice(chinese, catalog, Path.GetDirectoryName(auditPath));
+            VerifyVillageQuestDisplays(chinese);
             WithWorkshopStatusStrings(chinese, workshop, () =>
             {
                 VerifyGossipSharing(chinese);

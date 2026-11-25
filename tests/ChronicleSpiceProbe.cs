@@ -7,6 +7,7 @@ using System.Xml.Linq;
 using HarmonyLib;
 using HistoryKit;
 using Newtonsoft.Json.Linq;
+using Qud.API;
 using XRL;
 using XRL.Annals;
 using XRL.Collections;
@@ -14,11 +15,233 @@ using XRL.Core;
 using XRL.Language;
 using XRL.Rules;
 using XRL.World;
+using XRL.World.Conversations;
+using XRL.World.Parts;
 using XRL.World.Text;
+using XRL.World.ZoneBuilders;
 using Strings = XRL.Language.Strings;
 
 internal static partial class QuestPreviewProbe
 {
+    private sealed class VillageQuestContextFixture : VillageDynamicQuestContext
+    {
+        public override string getQuestOriginZone() => "青苇村";
+        public override DynamicQuestReward getQuestReward() => null;
+        public override List<string> getSacredThings() => new List<string> { "晨星" };
+    }
+
+    private static GameObject villageQuestFixtureItem;
+    private static List<(string Text, string Mural, string Gospel)> villageQuestJournal;
+
+    private static bool VillageQuestFixtureCache(string ID, ref GameObject __result)
+    {
+        if (ID != "fixture-shrine")
+            return true;
+        __result = villageQuestFixtureItem;
+        return false;
+    }
+
+    private static bool VillageQuestFixtureJournal(string text, string muralText, string gospelText,
+        MuralCategory muralCategory, MuralWeight muralWeight)
+    {
+        Check(muralCategory == MuralCategory.FindsObject && muralWeight == MuralWeight.Medium,
+            "The original quest journal category or weight changed.");
+        villageQuestJournal.Add((text, muralText, gospelText));
+        return false;
+    }
+
+    private static void VerifyVillageQuestDisplays(bool chinese)
+    {
+        const string scope = "HallelujahJeff.QudZh.VillageQuest";
+        const string context = "InteractWithAnObjectDynamicQuestTemplate ";
+        const string key = "=verb|title= =item.the.basename|strip|titleCaseWithArticle=";
+        var patch = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.VillageQuestDisplayPatch");
+        if (patch == null)
+            return;
+        var builderType = typeof(InteractWithAnObjectDynamicQuestTemplate_FabricateQuestGiver);
+        foreach (var (method, local, count) in new[] { ("fabricateInteractWithAnObjectQuest", "Plan", 1), ("addQuestConversationToGiver", "RenderIntro", 3) })
+            Check(PatchProcessor.GetCurrentInstructions(AccessTools.Method(builderType, method))
+                .Count(op => op.Calls(AccessTools.Method(patch, local))) == count, "Missing village quest display bindings in " + method);
+        var oldCore = XRLCore.Core;
+        var seeds = (Stat.Rnd, Stat.Rand, Stat.Rnd4);
+        var oldNull = HistoricStringExpander.nullHistory;
+        var oldGenders = Gender.Genders;
+        var core = Blank<XRLCore>();
+        var game = Blank<XRLGame>();
+        game.ObjectGameState = new Dictionary<string, object>();
+        game.StringGameState = new Dictionary<string, string>();
+        game.BooleanGameState = new Dictionary<string, bool>();
+        game.Quests = new StringMap<Quest>();
+        game.RegisteredEvents = EventRegistry.Get();
+        game.ZoneManager = Blank<ZoneManager>();
+        game.Player = new GamePlayer();
+        core.Game = game;
+        var fixture = new Harmony("hallelujahjeff.qud.zh.village-quest.fixture");
+        var cache = AccessTools.Method(typeof(ZoneManager), nameof(ZoneManager.peekCachedObject));
+        var find = AccessTools.Method(typeof(QuestPreviewProbe), nameof(VillageQuestFixtureCache));
+        var journal = AccessTools.Method(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment));
+        var capture = AccessTools.Method(typeof(QuestPreviewProbe), nameof(VillageQuestFixtureJournal));
+        var sound = AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayUISound));
+        var skipSound = AccessTools.Method(typeof(QuestPreviewProbe), "SkipConsumedUi");
+        fixture.Patch(cache, prefix: new HarmonyMethod(find));
+        fixture.Patch(journal, prefix: new HarmonyMethod(capture));
+        fixture.Patch(sound, prefix: new HarmonyMethod(skipSound));
+        var frames = (StringMap<string>)AccessTools.Method(typeof(StringsLoader), "ContextStrings").Invoke(null, new object[] { scope });
+        var intros = frames.Where(pair => pair.Key.Contains("=spice:")).ToArray();
+        GameObject Object(string name)
+        {
+            var result = new GameObject { Render = new Render { DisplayName = name }, GenderName = "neuter" };
+            var blueprint = new GameObjectBlueprint { Name = name, Tags = new Dictionary<string, string>() };
+            AccessTools.Field(typeof(GameObjectBlueprint), "_Proper").SetValue(blueprint, false);
+            result.SetBlueprint(blueprint);
+            GC.SuppressFinalize(result);
+            return result;
+        }
+        IEnumerable<ConversationXMLBlueprint> Nodes(ConversationXMLBlueprint node)
+        {
+            yield return node;
+            if (node.Children != null)
+                foreach (var child in node.Children.SelectMany(Nodes))
+                    yield return child;
+        }
+        try
+        {
+            XRLCore.Core = core;
+            Gender.Genders = new StringMap<Gender> { ["neuter"] = new Gender("neuter", _Subjective: "it", _Objective: "it", _PossessiveAdjective: "its") };
+            game.Player._Body = Object(chinese ? "旅人" : "Traveler");
+            var item = villageQuestFixtureItem = Object(chinese ? "{{Y|祭坛}}〔本轮〕" : "{{Y|altar}}");
+            foreach (var (verb, rendered) in new[] {
+                ("pray at", "在祭坛前祈祷"), ("desecrate", "亵渎祭坛"), ("cook at", "在祭坛处做饭"),
+                ("drink from", "从祭坛里喝一口"), ("enter", "进入祭坛"), ("open", "打开祭坛"), ("close", "关上祭坛"),
+                ("put something in", "往祭坛里放一样东西"), ("put something on", "在祭坛上放一样东西"),
+                ("sit on", "坐到祭坛上"), ("sleep in", "在祭坛里睡一觉"), ("sleep on", "在祭坛上睡一觉"),
+                ("smoke from", "用祭坛抽一口烟"), ("睡到自然醒", "在祭坛里睡一觉"), ("authored action", "authored action 祭坛"),
+            })
+            {
+                string displayed = Strings._T(context + "locate step name", key).SetArgument("verb", verb).SetArgument("item", item).ToString();
+                Check(chinese ? displayed == rendered + StatusMark : displayed.Contains("altar", StringComparison.OrdinalIgnoreCase)
+                    && !displayed.Contains(StatusMark), "Wrong original quest verb and object rendering: " + displayed);
+            }
+            (Quest Quest, string[] Dialog, string Plan, int Random, int World, int History) Fabricate(
+                QuestStoryType_InteractWithAnObject story, string verb, int seed = 0)
+            {
+                HistoricStringExpander.nullHistory = new History(0, new Random(7));
+                game.sultanHistory = new History(0, new Random(11));
+                Stat.Rnd = new Random(13 + seed);
+                Stat.Rand = new Random(17 + seed);
+                Stat.Rnd4 = new Random(19);
+                item.SetStringProperty("QuestVerb", verb);
+                item.SetStringProperty("QuestEvent", verb == "desecrate" ? "Desecrated" : "Activated");
+                var giver = Object(chinese ? "守庙人" : "keeper");
+                var conversation = new ConversationXMLBlueprint { Name = "Conversation" };
+                ConversationsAPI.AddStart(conversation, "Begin.");
+                giver.AddPart(new ConversationScript { Blueprint = conversation }, DoRegistration: false);
+                var source = new InteractWithAnObjectDynamicQuestTemplate_FabricateQuestGiver
+                {
+                    QST = story, questContext = new VillageQuestContextFixture(),
+                    deliveryTarget = new DynamicQuestDeliveryTarget { displayName = chinese ? "苇泽" : "Reed Marsh", secretId = "fixture-map" },
+                };
+                var result = source.fabricateInteractWithAnObjectQuest(giver, "fixture-shrine");
+                Check(DynamicQuestsGameState.Instance.Quests[result.ID] == result && giver.GetStringProperty("GivesDynamicQuest") == result.ID
+                    && item.GetStringProperty("QuestVerb") == verb && result.StepsByID.Keys.SequenceEqual(new[] { "a_use", "b_return" })
+                    && result.StepsByID.Values.All(step => step.XP == 100 && !step.Finished), "Stock dynamic quest identity, state or XP changed.");
+                var all = Nodes(conversation).ToArray();
+                Check(all.Any(node => node["RevealMapNote"] == "fixture-map")
+                    && all.Any(node => node["IfFinishedQuestStep"] == result.ID + "~a_use")
+                    && all.Any(node => node["IfNotFinishedQuestStep"] == result.ID + "~a_use"), "Stock quest dialogue gates changed.");
+                return (result, all.Select(node => node.Text).Where(text => !string.IsNullOrEmpty(text)).ToArray(),
+                    source.plan, Stat.Rand.Next(), Stat.Rnd.Next(), HistoricStringExpander.nullHistory.r.Next());
+            }
+            foreach (var (story, verb, pick) in new[] {
+                (QuestStoryType_InteractWithAnObject.HolyItem, "pray at", "在祭坛前祈祷"),
+                (QuestStoryType_InteractWithAnObject.HolyItem, "desecrate", "亵渎祭坛"),
+                (QuestStoryType_InteractWithAnObject.StrangePlan, "drink from", "从祭坛里喝一口"),
+            })
+            {
+                foreach (var frame in intros)
+                    frames.Remove(frame.Key);
+                var stock = Fabricate(story, verb);
+                foreach (var frame in intros)
+                    frames[frame.Key] = frame.Value;
+                var localized = Fabricate(story, verb);
+                Check((stock.Random, stock.World, stock.History) == (localized.Random, localized.World, localized.History),
+                    "Replaying an introduction advanced the stock RNG.");
+                Check(chinese ? localized.Quest.StepsByID["a_use"].Name == pick + StatusMark
+                    && localized.Quest.StepsByID["a_use"].Text == "前往苇泽，" + pick + "。" + StatusMark
+                    && localized.Quest.StepsByID["b_return"].Name == "返回青苇村" + StatusMark
+                    && localized.Quest.StepsByID["b_return"].Text == "返回青苇村，向守庙人汇报。" + StatusMark
+                    && localized.Dialog.Any(text => text.EndsWith(StatusMark) && text.Length > 50 && text.Contains("苇泽") && !text.Contains("〔本轮〕"))
+                    && localized.Dialog.Any(text => text.StartsWith("好，我会", StringComparison.Ordinal) && text.Contains(pick))
+                    && localized.Dialog.Any(text => text.StartsWith("我已经", StringComparison.Ordinal) && text.Contains(pick))
+                    && localized.Dialog.Any(text => text.StartsWith("我还没", StringComparison.Ordinal) && text.Contains(pick))
+                    && localized.Plan.All(ch => ch > 127)
+                    : localized.Quest.StepsByID["a_use"].Name == stock.Quest.StepsByID["a_use"].Name
+                    && localized.Dialog.SequenceEqual(stock.Dialog) && localized.Plan == stock.Plan, "Wrong quest dialogue or fallback: " + string.Join(" / ", localized.Dialog));
+                game.Quests[localized.Quest.ID] = localized.Quest;
+                localized.Quest.StepsByID["a_use"].Awarded = true;
+                var entry = new InteractWithAnObjectDynamicQuestManager.QuestEntry
+                {
+                    itemID = "fixture-shrine", questID = localized.Quest.ID, questStepID = "a_use", verb = verb,
+                };
+                var manager = new InteractWithAnObjectDynamicQuestManager.System
+                {
+                    quests = new List<InteractWithAnObjectDynamicQuestManager.QuestEntry> { entry },
+                };
+                villageQuestJournal = new List<(string, string, string)>();
+                manager.FinishEntry(entry, item);
+                var record = villageQuestJournal.Single();
+                Check(manager.quests.Count == 0 && localized.Quest.StepsByID["a_use"].Finished
+                    && !localized.Quest.StepsByID["b_return"].Finished && entry.verb == verb,
+                    "The original finish flow did not update the objective and remove its trigger.");
+                Check(chinese ? record.Text.Contains("你已") && record.Text.Contains("祭坛") && !record.Text.Contains("〔本轮〕")
+                    && record.Text.EndsWith(StatusMark) && record.Mural.Contains("未知之地") && record.Mural.EndsWith(StatusMark)
+                    && record.Gospel.Contains("鲜为人知")
+                    : record.Text.Contains("altar") && record.Mural.Contains("the fabled contraption")
+                    && record.Gospel.Contains("visiting an obscure"),
+                    "Wrong accomplishment, mural, or gospel text: " + record);
+            }
+            var titleForms = new HashSet<string>();
+            for (int seed = 0; seed < 16 && titleForms.Count < 3; seed++)
+            {
+                var result = Fabricate(QuestStoryType_InteractWithAnObject.StrangePlan, "open", seed);
+                string title = result.Quest.Name;
+                Check(!chinese || title.EndsWith(StatusMark) && !title.Contains("〔本轮〕"), "Wrong quest title markers: " + title);
+                titleForms.Add(title.Contains(chinese ? "的古怪" : " Strange ") ? "Plan"
+                    : title.Contains(chinese ? "打开" : "Open", StringComparison.OrdinalIgnoreCase) ? "Action" : "Item");
+            }
+            Check(titleForms.SetEquals(new[] { "Plan", "Action", "Item" }), "Not all three original quest title branches ran.");
+            var plan = AccessTools.Method(patch, "Plan");
+            foreach (var (raw, translated) in new[] {
+                ("plan", "方案"), ("scheme", "图谋"), ("idea", "想法"), ("stratagem", "计策"),
+                ("ploy", "计谋"), ("ruse", "诡计"), ("authored plan", "authored plan"),
+            })
+                Check((string)plan.Invoke(null, new object[] { raw }) == (chinese ? translated : raw), "Wrong plan label: " + raw);
+            if (chinese)
+            {
+                string Rewrite(string value) => "=fragment|reviewZhDeferredHistory=".StartReplace().SetArgument("fragment", value).ToString();
+                const string original = "<spice.instancesOf.justice.!random.capitalize>";
+                string deferred = Rewrite(original);
+                Check(deferred == "<spice.nativeTemplateReview.instancesOf.justice.!random.capitalize>"
+                    && Rewrite(deferred) == deferred && Rewrite("<spice.community.unreviewed.!random>") == "<spice.community.unreviewed.!random>",
+                    "Reviewed deferred history did not preserve its expansion or unknown fallback.");
+            }
+            System.Console.WriteLine($"Village quest: {(chinese ? "zh" : "en")} 15 verb forms, 7 plan labels, and all original quest and title branches.");
+        }
+        finally
+        {
+            foreach (var frame in intros)
+                frames[frame.Key] = frame.Value;
+            HistoricStringExpander.nullHistory = oldNull;
+            Gender.Genders = oldGenders;
+            (Stat.Rnd, Stat.Rand, Stat.Rnd4) = seeds;
+            XRLCore.Core = oldCore;
+            villageQuestFixtureItem = null;
+            fixture.Unpatch(cache, find);
+            fixture.Unpatch(journal, capture);
+            fixture.Unpatch(sound, skipSound);
+        }
+    }
+
     private static void VerifyChronicleSpice(bool chinese, string catalog, string directory)
     {
         const string mealQuery = "spice.cooking.ate.!random";

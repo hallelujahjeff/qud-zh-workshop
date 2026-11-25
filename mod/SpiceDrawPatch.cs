@@ -75,7 +75,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     return;
                 log = RecipeNames.Active.Choices;
             }
-            R ??= history?.r;
+            R ??= history?.r ?? HistoricStringExpander.nullHistory?.r;
             if (R == null)
                 return;
             string path = parts[0] + "." + string.Join(".", parts.Skip(start)

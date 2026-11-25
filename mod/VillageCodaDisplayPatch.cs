@@ -36,6 +36,21 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HasVariableReplacer(Lang = "zh")]
     public static class CodaEndingReplacers
     {
+        [VariablePostProcessor(new[] { "reviewZhCodaWord" })]
+        public static string Word(VariableContext context)
+        {
+            string original = context.Value.ToString();
+            if (context.Parameters.Count == 0)
+                return original;
+            string group = context.Parameters[0];
+            if (group == "title")
+                return NativeParameterReplacers.FactionTerm(context);
+            string scope = group == "species" ? "QudNativeReview Apparent Species"
+                : "HallelujahJeff.QudZh.CodaWord." + group;
+            string key = group == "species" ? original : original.ToLowerInvariant();
+            return Strings.TryGetString(scope, key, out string translated) ? translated : Term(context);
+        }
+
         [VariablePostProcessor(new[] { "reviewZhCodaTerm" })]
         public static string Term(VariableContext context)
         {
@@ -53,6 +68,37 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         [VariablePostProcessor(new[] { "reviewZhCodaPlace" })]
         public static string Place(VariableContext context)
             => NativeParameterReplacers.StripRoundMarks(PlaceText.Present(context.Value.ToString()));
+    }
+
+    [HarmonyPatch(typeof(VillageCoda), nameof(VillageCoda.SetStatueDescription))]
+    internal static class CodaShrineDescriptionPatch
+    {
+        private const string Scope = "QudL10n.LOC-011668";
+        private const string Original = "This shrine depicts a significant event from the life of the ancient =sultan.term= =subject.name=:\n\n";
+
+        private static string TranslatePrefix(string text)
+            => QuestText.IsChinese && Strings.TryGetString(Scope, text, out string localized) ? localized : text;
+
+        private static string Description(string prefix, string eventText)
+            => QuestText.IsChinese && Strings.TryGetString(Scope, Original, out _)
+                ? prefix + NativeParameterReplacers.StripRoundMarks(eventText) + "〔第2轮〕"
+                : prefix + eventText;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var setter = AccessTools.PropertySetter(typeof(XRL.World.Parts.Description), nameof(XRL.World.Parts.Description.Short));
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+            var start = AccessTools.Method(typeof(XRL.GameText), nameof(XRL.GameText.StartReplace), new[] { typeof(string) });
+            var prefixes = Enumerable.Range(0, code.Count - 1).Where(i => code[i].LoadsConstant(Original) && code[i + 1].Calls(start)).ToArray();
+            var sink = Enumerable.Range(0, code.Count - 1).Where(i => code[i].Calls(concat) && code[i + 1].Calls(setter)).ToArray();
+            if (prefixes.Length == 1 && sink.Length == 1)
+            {
+                code[sink[0]].operand = AccessTools.Method(typeof(CodaShrineDescriptionPatch), nameof(Description));
+                code.Insert(prefixes[0] + 1, CodeInstruction.Call(typeof(CodaShrineDescriptionPatch), nameof(TranslatePrefix)));
+            }
+            return code;
+        }
     }
 
     [HarmonyPatch(typeof(VillageSurface), nameof(VillageSurface.CheckReveal))]

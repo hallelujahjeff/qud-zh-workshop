@@ -99,6 +99,15 @@ def spice_payload(merged):
     # The game's normal mod loader registers this namespace under the stock spice root.
     recipes = reviewed["cooking"]["cookTemplate"]
     reviewed["cooking"]["cookTemplate"] = [text.replace(".andList=", ".reviewZhList=") for text in recipes]
+    interaction = reviewed["quests"]["InteractWithAnObject"]
+    for stage in interaction.values():
+        for key, phrases in stage.items():
+            stage[key] = [text.replace("=item.name|strip=", "=item.name|strip|reviewZhWithoutMark=")
+                          .replace("=item.name=", "=item.name|reviewZhWithoutMark=")
+                          .replace("=deliveryTarget=", "=deliveryTarget|reviewZhCodaPlace=") for text in phrases]
+    strange_plan = interaction["strangeplan"]
+    strange_plan["intro"] = ["{{emote|" + text[1:-1] + "}}" if text.startswith("*") and text.endswith("*") else text
+                             for text in strange_plan["intro"]]
     return (json.dumps({"lang": "zh", "spice": {"nativeTemplateReview": localize_spice_text(reviewed)}},
                        ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
 

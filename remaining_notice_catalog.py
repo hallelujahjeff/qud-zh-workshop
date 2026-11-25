@@ -87,6 +87,28 @@ FACTION_RANKS = "QudL10n.DialogueFaction.Rank.Barathrumites"
 FACTION_TERMS = "HallelujahJeff.QudZh.FactionTerm"
 PRONOUN_PROMPTS = "QudL10n.LOC-006606"
 GENDER_PROMPT = ("QudL10n.Character.Customize", "GenderName")
+QUEST_INTERACTION = "InteractWithAnObjectDynamicQuestTemplate "
+QUEST_ACTION = "QudL10n.RightPanelLog.VillageQuestAction"
+QUEST_ACTION_DISPLAY = "HallelujahJeff.QudZh.VillageQuest"
+QUEST_PLANS = {
+    "plan": "方案", "scheme": "图谋", "idea": "想法", "stratagem": "计策", "ploy": "计谋", "ruse": "诡计",
+}
+CODA_WORD = "HallelujahJeff.QudZh.CodaWord."
+CODA_WORDS = {
+    "material": {
+        "annuli": "环纹", "branchiae": "鳃", "casing": "外壳", "shell": "外壳", "chassis": "底盘",
+        "chitin": "几丁质", "cocoon": "茧壳", "cuticle": "表皮", "feathers": "羽毛", "flesh": "血肉",
+        "fur": "毛皮", "glaze": "釉层", "keratin": "角质", "machinery": "机械", "membrane": "薄膜",
+        "panel": "面板", "scale": "鳞片", "scales": "鳞片", "sheets": "布料", "skin": "皮",
+        "spikes": "尖刺", "spines": "尖刺", "stem": "茎秆", "stipe": "茎秆", "texture": "表层",
+        "tonguey flesh": "舌状肉质", "bone": "骨料", "stone": "石制", "wood": "木制",
+        "marble": "大理石", "carving": "雕刻",
+    },
+    "divine": {"wisdom": "智慧", "prudence": "审慎", "judgement": "判断力", "love": "爱", "sanctity": "圣洁", "divinity": "神性"},
+    "profane": {"profanity": "亵渎", "obscenity": "污秽", "blasphemy": "渎神", "impiety": "不虔", "irreverence": "不敬"},
+}
+CODA_SHRINE = "QudL10n.LOC-011668"
+CODA_SHRINE_PREFIX = "This shrine depicts a significant event from the life of the ancient =sultan.term= =subject.name=:\n\n"
 DISASSEMBLY_CONFIRMATIONS = {
     "OwnedByAnother": "=item=不属于你。确定要拆解吗？",
     "StackOwnedByAnother": "这 =count= 件=item=不属于你。确定要全部拆解吗？",
@@ -257,6 +279,33 @@ def add(catalog, merged):
                   Value=CLEAN.sub("", value(inputs[GENDER_PROMPT])) + MARK, QudL10nScoped="true")
     ET.SubElement(root, "string", Context="Faction Secret Description (extras)", ID="=fragments.join: =",
                   Value="=fragments.join: |reviewZhFactionParagraph=", QudL10nScoped="true")
+    for (context, raw), source in inputs.items():
+        if not context.startswith(QUEST_INTERACTION) and context not in {QUEST_ACTION, "QudNativeReview Apparent Species"}:
+            continue
+        translation = CLEAN.sub("", value(source))
+        if context == QUEST_ACTION:
+            ET.SubElement(root, "string", Context=context, ID=raw, Value=translation, QudL10nScoped="true")
+        elif context.startswith(QUEST_INTERACTION) and context != QUEST_INTERACTION + "gospelText":
+            if context == QUEST_INTERACTION + "quest intro":
+                context = QUEST_ACTION_DISPLAY
+            translation = (translation.replace("=item.basename|strip=", "=item.basename|strip|reviewZhWithoutMark=")
+                           .replace("=item.name:long=", "=item.name:long|reviewZhWithoutMark=")
+                           .replace("=item.name=", "=item.name|reviewZhWithoutMark=")
+                           .replace("=item.basename=", "=item.basename|reviewZhWithoutMark=")
+                           .replace("=deliveryTargetName=", "=deliveryTargetName|reviewZhCodaPlace=")
+                           .replace("=originZoneName=", "=originZoneName|reviewZhCodaPlace=")
+                           .replace("=object.zone.name|reviewZhReference=", "=object.zone.name|reviewZhPlacePhrase=")
+                           .replace("=giver.displayNameOnlyDirect|strip=", "=giver.displayNameOnlyDirect|strip|reviewZhWithoutMark="))
+            ET.SubElement(root, "string", Context=context, ID=raw, Value=translation + MARK, QudL10nScoped="true")
+        elif context == "QudNativeReview Apparent Species" and (context, raw) not in existing:
+            ET.SubElement(root, "string", Context=context, ID=raw, Value=translation, QudL10nScoped="true")
+    for key, translation in QUEST_PLANS.items():
+        ET.SubElement(root, "string", Context=QUEST_ACTION_DISPLAY, ID=key, Value=translation, QudL10nScoped="true")
+    for kind, terms in CODA_WORDS.items():
+        for key, translation in terms.items():
+            ET.SubElement(root, "string", Context=CODA_WORD + kind, ID=key, Value=translation, QudL10nScoped="true")
+    ET.SubElement(root, "string", Context=CODA_SHRINE, ID=CODA_SHRINE_PREFIX, QudL10nScoped="true",
+                  Value="这座神龛描绘了古代=sultan.term|reviewZhCodaWord:title==subject.name|reviewZhWithoutMark=生平中的一件大事：\n\n")
     entries.update({(DISASSEMBLY_ENTRY, key): text for key, text in DISASSEMBLY_CONFIRMATIONS.items()})
     vendor_labels = ("Look", "Add to trade", "Identify", "Repair", "Recharge", "Read")
     vendor_keys = [VENDOR_TITLE, ALL_FILTER] + [(VENDOR_ACTIONS, label) for label in vendor_labels]

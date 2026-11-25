@@ -64,7 +64,7 @@ def add(catalog, merged):
     ET.SubElement(root, "string", Context=RECEIVE_ITEM, ID="Item stack", Value="=name= ×=count=", QudL10nScoped="true")
     for key, source in PSYCHE_LINES.items():
         text = CLEAN.sub("", value(inputs[source])).replace("=victimName|reviewZhReference=", "=target=")
-        text = text.replace("=pretenderZh|reviewZhDeferredHistory=", "=pretender=")
+        text = text.replace("=pretenderZh|reviewZhDeferredHistory=", "=pretender|reviewZhDeferredHistory=")
         text = text.replace("=historyName=", "=name=")
         text = text.replace("要以决斗决定=factionName=的权利", "要通过决斗裁定=factionName=的权利")
         text = text.replace("出于怜悯，留下了对方的心灵", "出于怜悯，没有将对方的心灵打散")
