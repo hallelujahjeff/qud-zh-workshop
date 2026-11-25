@@ -9,7 +9,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.CharacterBuilds.Qud;
     using XRL.CharacterBuilds.Qud.UI;
     using XRL.Language;
+    using XRL.UI;
     using XRL.World;
+    using XRL.World.Text;
 
     internal static class ChargenDisplayText
     {
@@ -76,6 +78,88 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var data = __instance.data;
             BasePronounProvider row = __originalMethod == GenderLabel ? (BasePronounProvider)data?.gender : data?.pronounSet;
             __result = ChargenDisplayText.Choice(row, __result);
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class PronounPromptPatch
+    {
+        private const string Scope = "QudL10n.LOC-006606";
+        private const string GenderPrefix = "What name should be used for your ";
+        private const string GrammarKey = "Is an entity with this =what= treated grammatically as a person, such that it would be improper to say \"look at =indicativeFirst=\" in reference to =objectiveFirst= -- one would say \"look at =indicativeSecond= =personTerm=\" or \"look at =objectiveSecond=\" instead?";
+        private static readonly string[] Prefixes = {
+            "Should your ",
+            "What subjective pronoun (he, she, they, etc.) should be used for this ",
+            "What objective pronoun (him, her, them, etc.) should be used for this ",
+            "What possessive adjective (his, her, their, etc.) should be used for this ",
+            "What substantive possessive (his, hers, theirs, etc.) should be used for this ",
+            "What reflexive pronoun (himself, herself, themself, themselves, etc.) should be used for this ",
+            "What term should be used for a mature person of this ",
+            "What term should be used for an immature person of this ",
+            "What term should be used to formally address a person of this ",
+            "What term should be used to address a person of this ",
+            "Is an entity with this ",
+            GenderPrefix,
+        };
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] { typeof(BasePronounProvider), typeof(Gender) }
+            .Select(type => AccessTools.AsyncMoveNext(AccessTools.DeclaredMethod(type, "CustomizeProcess", new[] { typeof(string) })));
+
+        private static string Render(string original, BasePronounProvider provider, string what, int prefix)
+        {
+            if (!QuestText.IsChinese || original.Length < prefix + (what?.Length ?? 0))
+                return original;
+            if (original.StartsWith(GenderPrefix, StringComparison.Ordinal))
+                return Strings.TryGetString("QudL10n.Character.Customize", "GenderName", out string genderPrompt) ? genderPrompt : original;
+            bool grammar = original.StartsWith("Is an entity with this ", StringComparison.Ordinal);
+            string key = grammar ? GrammarKey : original.Substring(0, prefix) + "=what=" + original.Substring(prefix + (what?.Length ?? 0));
+            if (!Strings.TryGetString(Scope, key, out string localized))
+                return original;
+            var text = localized.StartReplace().SetArgument("what", what ?? "");
+            if (grammar)
+                text.SetArgument("indicativeFirst", provider.IndicativeDistal).SetArgument("indicativeSecond", provider.IndicativeDistal)
+                    .SetArgument("objectiveFirst", provider.Objective).SetArgument("objectiveSecond", provider.Objective)
+                    .SetArgument("personTerm", provider.PersonTerm);
+            return text.ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var machine = original.DeclaringType;
+            var provider = AccessTools.Field(machine, "<>4__this");
+            var label = AccessTools.Field(machine, "What");
+            if (provider == null || !typeof(BasePronounProvider).IsAssignableFrom(provider.FieldType) || label?.FieldType != typeof(string))
+                return code;
+            var sites = new List<(int End, int PrefixLength)>();
+            for (int i = 0; i < code.Count; i++)
+            {
+                if (code[i].opcode != OpCodes.Ldstr || code[i].operand is not string prefix || !Prefixes.Contains(prefix))
+                    continue;
+                int end = code.FindIndex(i + 1, instruction => instruction.operand is MethodInfo sink && sink.DeclaringType == typeof(Popup)
+                    && sink.Name is nameof(Popup.AskStringAsync) or nameof(Popup.ShowYesNoCancelAsync));
+                if (end < 0)
+                    return code;
+                int concat = code.FindLastIndex(end - 1, end - i, instruction => instruction.operand is MethodInfo method
+                    && method.DeclaringType == typeof(string) && method.Name == nameof(string.Concat));
+                if (concat < i || code[concat + 1].labels.Count != 0 || code[concat + 1].blocks.Count != 0)
+                    return code;
+                sites.Add((concat, prefix.Length));
+            }
+            bool gender = machine.DeclaringType == typeof(Gender);
+            int expected = gender ? 1 : 14;
+            if (sites.Count != expected || sites.Select(site => site.End).Distinct().Count() != expected)
+                return code;
+            foreach (var (end, length) in sites.OrderByDescending(site => site.End))
+                code.InsertRange(end + 1, new[] {
+                    new CodeInstruction(OpCodes.Ldarg_0),
+                    new CodeInstruction(OpCodes.Ldfld, provider),
+                    new CodeInstruction(OpCodes.Ldarg_0),
+                    new CodeInstruction(OpCodes.Ldfld, label),
+                    new CodeInstruction(OpCodes.Ldc_I4, length),
+                    CodeInstruction.Call(typeof(PronounPromptPatch), nameof(Render)),
+                });
+            return code;
         }
     }
 

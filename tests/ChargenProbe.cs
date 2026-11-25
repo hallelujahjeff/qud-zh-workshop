@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.Serialization;
 using System.Text;
+using System.Threading.Tasks;
 using System.Xml.Linq;
 using ConsoleLib.Console;
 using HarmonyLib;
@@ -12,11 +13,16 @@ using XRL;
 using XRL.CharacterBuilds;
 using XRL.CharacterBuilds.Qud;
 using XRL.CharacterBuilds.Qud.UI;
+using XRL.Collections;
 using XRL.Core;
 using XRL.Language;
+using XRL.UI;
 using XRL.UI.Framework;
 using XRL.World;
+using XRL.World.Anatomy;
+using XRL.World.Parts;
 using XRL.World.Text;
+using XRL.World.Units;
 
 internal static partial class QuestPreviewProbe
 {
@@ -35,6 +41,9 @@ internal static partial class QuestPreviewProbe
         VerifyEmbarkData(chinese, overlay, gameData, workshop, Record);
         VerifyCustomizationLabels(chinese, workshop, Record);
         VerifyBodyAndImplant(chinese);
+        VerifyPronounPrompts(chinese);
+        VerifyNamedBodySlots(chinese);
+        VerifyFactionDetails(chinese);
         File.WriteAllLines(auditPath, audit);
         System.Console.WriteLine("Character creation: original embark loader, 17 changed options, "
             + "five inherited types, four selector paths, saved identities and summary displays passed.");
@@ -236,6 +245,241 @@ internal static partial class QuestPreviewProbe
         {
             field.SetValue(null, oldFactory);
             ColorUtility.ColorMap = oldColors;
+        }
+    }
+
+    private static List<(string Message, int Max, int Min, string Allowed)> pronounInputs;
+    private static List<string> pronounDialog;
+    private static List<string> pronounWarnings;
+    private static Queue<DialogResult> pronounDecisions;
+    private static Queue<string> pronounAnswers;
+
+    private static bool CapturePronounInput(string Message, int MaxLength, int MinLength, string RestrictChars, ref Task<string> __result)
+    {
+        pronounInputs.Add((Message, MaxLength, MinLength, RestrictChars));
+        __result = Task.FromResult(pronounAnswers.Dequeue());
+        return false;
+    }
+
+    private static bool CapturePronounQuestion(string Message, ref Task<DialogResult> __result)
+    {
+        pronounDialog.Add(Message);
+        __result = Task.FromResult(pronounDecisions.Dequeue());
+        return false;
+    }
+
+    private static bool CapturePronounWarning(string Message, ref Task __result)
+    {
+        pronounWarnings.Add(Message);
+        __result = Task.CompletedTask;
+        return false;
+    }
+
+    private static void VerifyPronounPrompts(bool chinese)
+    {
+        var patch = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.PronounPromptPatch");
+        if (patch == null)
+            return;
+        var customize = AccessTools.Method(typeof(BasePronounProvider), "CustomizeProcess", new[] { typeof(string) });
+        var patched = PatchProcessor.GetCurrentInstructions(AccessTools.AsyncMoveNext(customize));
+        Check(patched.Count(op => op.Calls(AccessTools.Method(patch, "Render"))) == 14,
+            "All fourteen stock pronoun prompt producers must bind.");
+        var gender = AccessTools.AsyncMoveNext(AccessTools.DeclaredMethod(typeof(Gender), "CustomizeProcess"));
+        var genderIl = PatchProcessor.GetCurrentInstructions(gender);
+        Check(genderIl.Count(op => op.Calls(AccessTools.Method(patch, "Render"))) == 1,
+            "The original gender name prompt must bind.");
+        var fixture = new Harmony("hallelujahjeff.qud.zh.pronoun.fixture");
+        var ask = AccessTools.Method(typeof(Popup), nameof(Popup.AskStringAsync));
+        var decide = AccessTools.Method(typeof(Popup), nameof(Popup.ShowYesNoCancelAsync));
+        var warning = AccessTools.Method(typeof(Popup), nameof(Popup.ShowAsync));
+        var probe = typeof(QuestPreviewProbe);
+        fixture.Patch(ask, prefix: new HarmonyMethod(AccessTools.Method(probe, nameof(CapturePronounInput))));
+        fixture.Patch(decide, prefix: new HarmonyMethod(AccessTools.Method(probe, nameof(CapturePronounQuestion))));
+        fixture.Patch(warning, prefix: new HarmonyMethod(AccessTools.Method(probe, nameof(CapturePronounWarning))));
+        var previousGenders = Gender.Genders;
+        try
+        {
+            string[] answers = { "she", "her", "her", "hers", "herself", "woman", "girl", "madam", "daughter", "sister", "mother" };
+            Gender.Genders = new StringMap<Gender> { ["test"] = new Gender("test") };
+            foreach (string kind in new[] { "gender", "pronoun set" })
+            {
+                bool isGender = kind == "gender";
+                var provider = isGender ? (BasePronounProvider)new Gender("test") : new PronounSet();
+                pronounInputs = new List<(string, int, int, string)>();
+                pronounDialog = new List<string>();
+                pronounWarnings = new List<string>();
+                pronounDecisions = new Queue<DialogResult>(new[] { DialogResult.No, DialogResult.Yes, DialogResult.Yes });
+                pronounAnswers = new Queue<string>(isGender ? new[] { "test", "  custom  form " }.Concat(answers) : answers);
+                Check(((Task<bool>)customize.Invoke(provider, new object[] { kind })).GetAwaiter().GetResult(),
+                    "The original customization state machine did not finish.");
+                if (isGender)
+                {
+                    string title = chinese ? "你想把这个性别称作什么？（例如 male 或 female）" + StatusMark
+                        : "What name should be used for your gender? (Male, female, etc.)";
+                    Check(pronounInputs.Take(2).SequenceEqual(Enumerable.Repeat((title, 12, 0, "abcdefghijklmnopqrstuvwxyz "), 2))
+                        && pronounWarnings.SequenceEqual(new[] { chinese ? "这个名字已有人使用。" : "That name is already in use." })
+                        && ((Gender)provider).Name == "custom form", "The original gender name validation changed.");
+                    pronounInputs.RemoveRange(0, 2);
+                }
+                string label = chinese ? kind == "gender" ? "性别" : "代词组" : kind;
+                string[] concepts = chinese
+                    ? new[] { "主格代词", "宾格代词", "形容词性物主代词", "名词性物主代词", "反身代词", "成年人", "未成年人", "正式称呼", "子女", "手足", "家长" }
+                    : new[] { "subjective pronoun", "objective pronoun", "possessive adjective", "substantive possessive", "reflexive pronoun",
+                        "mature person", "immature person", "formally address", "offspring", "sibling", "parent" };
+                Check(pronounInputs.Count == 11 && pronounDialog.Count == 3 && pronounDecisions.Count == 0 && pronounAnswers.Count == 0
+                    && pronounInputs.Select(x => x.Max).SequenceEqual(new[] { 6, 6, 6, 6, 12, 12, 12, 12, 12, 12, 12 })
+                    && pronounInputs.All(x => x.Min == 0 && x.Allowed == "abcdefghijklmnopqrstuvwxyz"),
+                    "The stock pronoun fields, order, or input rules changed.");
+                for (int i = 0; i < concepts.Length; i++)
+                    Check(pronounInputs[i].Message.Contains(concepts[i]) && pronounInputs[i].Message.Contains(label)
+                        && pronounInputs[i].Message.EndsWith(chinese ? StatusMark : i < 5 ? "?" : ")", StringComparison.Ordinal),
+                        "Unexpected pronoun input: " + pronounInputs[i].Message);
+                Check(pronounDialog.All(message => message.Contains(label) && (!chinese || message.EndsWith(StatusMark)))
+                    && pronounDialog[2].Contains("look at " + provider.IndicativeDistal + " woman")
+                    && pronounDialog[2].Contains("look at her") && provider.Subjective == "she" && provider.Objective == "her"
+                    && provider.PersonTerm == "woman" && provider.ParentTerm == "mother" && !provider.Plural && provider.PseudoPlural,
+                    "The original final grammar example or customized values changed: " + pronounDialog[2]);
+            }
+
+            pronounInputs.Clear();
+            pronounDialog.Clear();
+            pronounDecisions.Enqueue(DialogResult.Cancel);
+            Check(!((Task<bool>)customize.Invoke(new PronounSet(), new object[] { "pronoun set" })).GetAwaiter().GetResult()
+                && pronounDialog.Count == 1 && pronounInputs.Count == 0, "Canceling still requested pronoun inputs.");
+            System.Console.WriteLine($"Pronoun prompts: {(chinese ? "zh" : "en")} both sets of fourteen stock prompts and cancellation.");
+        }
+        finally
+        {
+            Gender.Genders = previousGenders;
+            fixture.Unpatch(ask, AccessTools.Method(probe, nameof(CapturePronounInput)));
+            fixture.Unpatch(decide, AccessTools.Method(probe, nameof(CapturePronounQuestion)));
+            fixture.Unpatch(warning, AccessTools.Method(probe, nameof(CapturePronounWarning)));
+        }
+    }
+
+    private static void VerifyNamedBodySlots(bool chinese)
+    {
+        if (AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.PronounPromptPatch") == null)
+            return;
+        var bodyParts = AccessTools.Field(typeof(Anatomies), "_BodyPartTypeTable");
+        var previousParts = bodyParts.GetValue(null);
+        var factoryField = AccessTools.Field(typeof(GameObjectFactory), "_Factory");
+        var previousFactory = factoryField.GetValue(null);
+        try
+        {
+            var parts = new Dictionary<string, BodyPartType>
+            {
+                ["Arm"] = new BodyPartType("Arm"),
+                ["Hand"] = new BodyPartType("Hand"),
+                ["Hands"] = new BodyPartType("Hands"),
+                ["Left arm"] = new BodyPartType("Left arm"),
+                ["CustomPart"] = new BodyPartType("CustomPart", Name: "opal fin"),
+            };
+            bodyParts.SetValue(null, parts);
+            var factory = new GameObjectFactory();
+            var claw = new GameObjectBlueprint { Name = "FixtureClaw" };
+            claw.Parts["Render"] = new GamePartBlueprint("Render")
+            {
+                Parameters = new Dictionary<string, string> { ["DisplayName"] = "spotted claw" },
+            };
+            factory.Blueprints[claw.Name] = claw;
+            factoryField.SetValue(null, factory);
+            var arms = new ArmsOnEquip { Pairs = 2 };
+            string DescribeArms()
+            {
+                var description = new GetShortDescriptionEvent();
+                arms.HandleEvent(description);
+                return description.Postfix.ToString();
+            }
+            Check(DescribeArms() == (chinese ? "\n{{rules|增加 4 条手臂" + StatusMark + "}}" : "\n{{rules|Grants 4 arms}}"),
+                "Added arm description lost a count or original markup: " + DescribeArms());
+            arms.DefaultHandBehavior = claw.Name;
+            Check(DescribeArms() == (chinese ? "\n{{rules|增加 4 条手臂（末端带斑纹爪）" + StatusMark + "}}"
+                    : "\n{{rules|Grants 4 arms with spotted claws}}"),
+                "Added arm description lost its hand type or original markup: " + DescribeArms());
+            var slot = new GameObjectBodyPartUnit { Type = "Left arm" };
+            Check(slot.GetDescription() == (chinese ? "额外的左侧手臂装备部位" + StatusMark : "Extra left arm slot"),
+                "The original added-slot description lost its side or fallback: " + slot.GetDescription());
+            slot.Type = "CustomPart";
+            Check(slot.GetDescription().Contains("opal fin") && slot.Type == "CustomPart", "An authored body slot was replaced.");
+            string marked = (chinese ? "=slot|reviewZhBodySlot=" : "=slot=").StartReplace()
+                .SetArgument("slot", "{{Y|right hand}}").ToString();
+            Check(marked == (chinese ? "{{Y|右侧手部}}" : "{{Y|right hand}}"), "Body slot lost its side or color: " + marked);
+            System.Console.WriteLine($"Body displays: {(chinese ? "zh" : "en")} five equipment and body slot scenarios.");
+        }
+        finally
+        {
+            factoryField.SetValue(null, previousFactory);
+            bodyParts.SetValue(null, previousParts);
+        }
+    }
+
+    private static bool fixtureFactionRankEnabled;
+
+    private static bool FixtureFactionRankSetting(string Name, ref bool __result)
+    {
+        if (Name != "ShowFacitonRank")
+            return true;
+        __result = fixtureFactionRankEnabled;
+        return false;
+    }
+
+    private static void VerifyFactionDetails(bool chinese)
+    {
+        var patch = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.FactionRankTextPatch");
+        if (patch == null)
+            return;
+        Check(PatchProcessor.GetCurrentInstructions(AccessTools.Method(typeof(Faction), nameof(Faction.GetRankText)))
+            .Count(op => op.Calls(AccessTools.Method(patch, "DisplayRank"))) == 1, "The stock faction rank binding is absent.");
+        var fixture = new Harmony("hallelujahjeff.qud.zh.faction.fixture");
+        var setting = AccessTools.Method(typeof(GlobalConfig), nameof(GlobalConfig.GetBoolSetting));
+        var prefix = AccessTools.Method(typeof(QuestPreviewProbe), nameof(FixtureFactionRankSetting));
+        fixture.Patch(setting, prefix: new HarmonyMethod(prefix));
+        var table = AccessTools.Field(typeof(Factions), "FactionTable");
+        var previousTable = table.GetValue(null);
+        var previousCore = XRLCore.Core;
+        var core = Blank<XRLCore>();
+        var game = Blank<XRLGame>();
+        game.StringGameState = new Dictionary<string, string>();
+        game.BooleanGameState = new Dictionary<string, bool>();
+        var player = new GameObject { Render = new Render { DisplayName = "Player" } };
+        GC.SuppressFinalize(player);
+        game.Player = new GamePlayer { _Body = player };
+        game.PlayerReputation = new Reputation();
+        var bears = new Faction { Name = "Barathrumites", _DisplayName = chinese ? "大熊族" : "Barathrumites" };
+        var cult = new Faction { Name = "PlayerCultFixture", _DisplayName = chinese ? "证人会" : "Witnesses" };
+        try
+        {
+            core.Game = game;
+            XRLCore.Core = core;
+            table.SetValue(null, new Dictionary<string, Faction> { [bears.Name] = bears, [cult.Name] = cult });
+            fixtureFactionRankEnabled = true;
+            Check(bears.GetRankText() == "", "An absent rank was displayed.");
+            foreach (var (key, translation) in new[] { ("apprentice", "学徒"), ("disciple", "门徒"), ("journeyfriend", "旅伴"), ("meyvn", "梅文") })
+            {
+                game.PlayerReputation.FactionRanks[bears.Name] = key;
+                Check(bears.GetRankText() == (chinese ? "你在大熊族的阶位是「" + translation + "」。" + StatusMark
+                        : "You hold the rank of " + key + " among them.")
+                    && game.PlayerReputation.GetFactionRank(bears.Name) == key, "Wrong faction rank label or rank ID: " + bears.GetRankText());
+            }
+            fixtureFactionRankEnabled = false;
+            Check(bears.GetRankText() == "", "The original show-rank option was ignored.");
+            foreach (var (term, translation) in new[] { ("sultan", "苏丹"), ("freeholder", "自由民"), ("authored term", "authored term") })
+            {
+                game.StringGameState["SultanTerm"] = term;
+                string text = Faction.GetPreferredSecretDescription(cult.Name);
+                Check(chinese ? text.Contains("想交换有关他们崇拜的" + translation + "的秘密")
+                    && text.EndsWith(StatusMark, StringComparison.Ordinal) && text.Split(new[] { StatusMark }, StringSplitOptions.None).Length == 2
+                    : text.Contains("interested in trading secrets about the " + term + " they worship"),
+                    "The original secret branches lost their term, group order, or final marker: " + text);
+            }
+            System.Console.WriteLine($"Faction screens: {(chinese ? "zh" : "en")} nine native rank and secret scenarios.");
+        }
+        finally
+        {
+            table.SetValue(null, previousTable);
+            XRLCore.Core = previousCore;
+            fixture.Unpatch(setting, prefix);
         }
     }
 }

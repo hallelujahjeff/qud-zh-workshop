@@ -338,11 +338,48 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static bool TrySlot(string source, out string text)
             => Strings.TryGetString(BodySlots, BodySlots + ":" + source.ToLowerInvariant(), out text);
 
-        [VariablePostProcessor(new[] { "reviewZhSlot" })]
+        [VariablePostProcessor(new[] { "reviewZhSlot", "reviewZhBodySlot" })]
         public static string BodySlot(VariableContext context)
         {
             string source = context.Value.ToString();
-            return TrySlot(source, out string text) ? text : source;
+            if (!QuestText.IsChinese)
+                return source;
+            string plain = ConsoleLib.Console.Markup.Strip(source);
+            return !string.IsNullOrEmpty(plain) && DescribePart(plain, concise: false, out string text)
+                ? source.Replace(plain, text) : source;
+        }
+
+        [VariablePostProcessor(new[] { "reviewZhEquippedHand" })]
+        public static string EquippedHand(VariableContext context)
+            => QuestText.IsChinese && context.Value.ToString() == "spotted claw" ? "斑纹爪" : BodySlot(context);
+
+        [VariablePostProcessor(new[] { "reviewZhFactionTerm" })]
+        public static string FactionTerm(VariableContext context)
+        {
+            string source = context.Value.ToString();
+            if (!QuestText.IsChinese)
+                return source;
+            string plain = ConsoleLib.Console.Markup.Strip(source).Trim();
+            string content = plain.ToLowerInvariant();
+            string replacement = content == "resheph" ? Strings._S("Last Sultan Name", "Resheph")
+                : Strings.TryGetString("HallelujahJeff.QudZh.FactionTerm", content, out string translated) ? translated : null;
+            return replacement == null ? source : source.Trim().Replace(plain, replacement);
+        }
+
+        [VariablePostProcessor(new[] { "reviewZhPronounLabel" })]
+        public static string PronounLabel(VariableContext context)
+        {
+            string source = context.Value.ToString();
+            return QuestText.IsChinese ? source switch {
+                "pronoun set" => "代词组", "gender" => "性别", _ => source,
+            } : source;
+        }
+
+        [VariablePostProcessor(new[] { "reviewZhFactionParagraph" })]
+        public static string FactionParagraph(VariableContext context)
+        {
+            string source = context.Value.ToString();
+            return QuestText.IsChinese && !string.IsNullOrWhiteSpace(source) ? source + "〔第2轮〕" : source;
         }
 
         [VariableReplacer(new[] { "ordinalName" }, Capitalization = true, Override = true)]

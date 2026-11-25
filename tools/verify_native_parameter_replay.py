@@ -37,7 +37,8 @@ from end_game_catalog import CONFIRM, CULT, SAVE_RESULT
 from creature_notice_catalog import RUNTIME_FIELDS, TEMPERATURES
 from remaining_notice_catalog import (BAETYL_FRAMES, CONSUMED, DISASSEMBLY, DISASSEMBLY_ENTRY, DISK_DISPLAY, RECHARGE, RITUAL,
                                       TINKERING, TRADE_CATEGORY_UI, TRADE_DROP_REFUSAL, TRADE_SETTLEMENT, VENDOR_ACTIONS, VENDOR_RECHARGE,
-                                      TINKER_ACTIONS, TINKER_SNAPSHOT, VENDOR_REPAIR_IDENTIFY, VENDOR_TITLE)
+                                      BODY_PRESENTATION, GENDER_PROMPT, PRONOUN_PROMPTS, TINKER_ACTIONS, TINKER_SNAPSHOT,
+                                      VENDOR_REPAIR_IDENTIFY, VENDOR_TITLE)
 from damage_death_catalog import RUNTIME as DAMAGE_DEATH
 from special_death_catalog import ROCKS, SCOPE as SPECIAL_DEATH
 from native_template_catalog import DESCRIPTION_SCOPE
@@ -263,6 +264,10 @@ def verify(game, merged, review, audit, out):
             elif context == "DataDisk You tinker up...":
                 expected = expected.replace("造出了", "制造了", 1)
             fixtures[index] = case = dict(case, expected=expected, suffix=STATUS_MARK)
+        if case["context"] in BODY_PRESENTATION | {PRONOUN_PROMPTS, "Faction Rank Text", "Faction Secret Description (extras)"} \
+                or (case["context"], case["id"]) == GENDER_PROMPT:
+            if case["expected"]:
+                fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if case["context"] in MARKOV_READING | RECOILER_REVIEWED.keys() | {SPOT, TWO_HEADED, MEAL, CHAVVAH, MAP_SHARE, RECIPE_OFFER, PELLET, TONGUE}:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if case["context"] == SPOT and case["arguments"]["action"] == "explore":

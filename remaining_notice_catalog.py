@@ -77,6 +77,16 @@ TINKER_ACTIONS = {
     ("Tinkering YouModXToBeY", "You mod =oldname= to be =modtype|color:C=."):
         "你改装了=oldname|reviewZhWithoutMark=（=modtype|reviewZhWithoutMark|color:C=）。",
 }
+BODY_PRESENTATION = {
+    "Arms On Equip Description", "Arms On Equip Description With Hands", "Unit Add Body Part",
+    "Flaming Ray Missing Limb Message", "Freezing Ray Missing Limb Message",
+    "FlamingRay Chargen Variant", "FreezingRay Chargen Variant", "Mutation Use Fail BodyPart Too Damaged (null)",
+}
+FACTION_DETAILS = {"Faction Secret Description (fragment)", "Faction Secret Description Extra (fragment)"}
+FACTION_RANKS = "QudL10n.DialogueFaction.Rank.Barathrumites"
+FACTION_TERMS = "HallelujahJeff.QudZh.FactionTerm"
+PRONOUN_PROMPTS = "QudL10n.LOC-006606"
+GENDER_PROMPT = ("QudL10n.Character.Customize", "GenderName")
 DISASSEMBLY_CONFIRMATIONS = {
     "OwnedByAnother": "=item=不属于你。确定要拆解吗？",
     "StackOwnedByAnother": "这 =count= 件=item=不属于你。确定要全部拆解吗？",
@@ -223,6 +233,30 @@ def add(catalog, merged):
             if source is not None and source.get("OrderAdjust") is not None:
                 node.set("OrderAdjust", source.get("OrderAdjust"))
         node.set("Value", translation if context == TINKER_SNAPSHOT else translation + MARK)
+    for key, source in inputs.items():
+        context, raw = key
+        if context not in BODY_PRESENTATION | FACTION_DETAILS | {FACTION_RANKS, PRONOUN_PROMPTS, "Faction Rank Text"}:
+            continue
+        if context == PRONOUN_PROMPTS and "=what=" not in raw:
+            continue
+        translation = CLEAN.sub("", value(source))
+        if context in FACTION_DETAILS:
+            translation = translation.replace(".andList=", ".reviewZhList=")
+        if context == "Faction Rank Text":
+            translation = "你在=faction.name=的=faction.rankTerm|reviewZhFactionTerm=是「=rank=」。"
+        node = existing.get(key)
+        if node is None:
+            node = ET.SubElement(root, "string", Context=context, ID=raw, QudL10nScoped="true")
+        node.set("Value", translation if context in FACTION_DETAILS or context == FACTION_RANKS else translation + MARK)
+    for key, translation in {
+        "rank": "阶位", "sultan": "苏丹", "freeholder": "自由民",
+        "interested in the resources necessary for building new societies:": "想了解建立新社会所需的资源：",
+    }.items():
+        ET.SubElement(root, "string", Context=FACTION_TERMS, ID=key, Value=translation, QudL10nScoped="true")
+    ET.SubElement(root, "string", Context=GENDER_PROMPT[0], ID=GENDER_PROMPT[1],
+                  Value=CLEAN.sub("", value(inputs[GENDER_PROMPT])) + MARK, QudL10nScoped="true")
+    ET.SubElement(root, "string", Context="Faction Secret Description (extras)", ID="=fragments.join: =",
+                  Value="=fragments.join: |reviewZhFactionParagraph=", QudL10nScoped="true")
     entries.update({(DISASSEMBLY_ENTRY, key): text for key, text in DISASSEMBLY_CONFIRMATIONS.items()})
     vendor_labels = ("Look", "Add to trade", "Identify", "Repair", "Recharge", "Read")
     vendor_keys = [VENDOR_TITLE, ALL_FILTER] + [(VENDOR_ACTIONS, label) for label in vendor_labels]

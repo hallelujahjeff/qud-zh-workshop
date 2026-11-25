@@ -12,3 +12,6 @@
 0600D66D,XRL.UI.TinkeringScreen.Show,0.63.0,Harmony 直接挂钩,原版成品行、改装行、已掌握改装列表和固定快捷键的指令绑定及离线渲染通过，界面排版待实玩
 0600D66E,XRL.UI.TinkeringScreen.PerformUITinkerMod,0.63.0,Harmony 直接挂钩,0.64.0 实跑原改装材料检查及成功路径，在读取材料样品时复用原版显示名，验证加固改装和图纸后备名
 0600D66F,XRL.UI.TinkeringScreen.PerformUITinkerBuild,0.64.0,Harmony 直接挂钩,实跑单候选及多候选材料、技能和元件门控、材料拒绝、敌对生物门控及单件和批量制造，保留实际产出数量与输出顺序
+060058FA,XRL.World.Faction.GetRankText,0.65.0,Harmony 直接挂钩,沿原阵营阶位文本路径验证大熊族四阶称谓。阶位 ID 和是否显示的原设置保持不变
+0600F078,XRL.World.BasePronounProvider.CustomizeProcess 的异步 MoveNext,0.65.0,Harmony 直接挂钩,原版性别和代词组各走完整十四条提示，保留输入限制、字段顺序、英语示例及取消流程
+0600F092,XRL.World.Gender.CustomizeProcess 的异步 MoveNext,0.65.0,Harmony 直接挂钩,性别命名提示接入中文资源，重名警告复用原有固定提示。实跑重名重试和清理首尾及重复空格

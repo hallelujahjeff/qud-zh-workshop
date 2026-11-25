@@ -18,6 +18,36 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Parts;
     using XRL.World.Text;
 
+    [HarmonyPatch(typeof(Faction), nameof(Faction.GetRankText))]
+    internal static class FactionRankTextPatch
+    {
+        private static string DisplayRank(string rank, Faction faction)
+        {
+            if (!QuestText.IsChinese)
+                return rank;
+            string display = faction.GetDisplayRank(rank);
+            if (faction.Name == "Barathrumites" && Strings.TryGetString("QudL10n.DialogueFaction.Rank.Barathrumites",
+                rank + "\n" + display, out string localized))
+                display = localized;
+            return NativeParameterReplacers.StripRoundMarks(display);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var setArgument = AccessTools.Method(typeof(ReplaceBuilder), nameof(ReplaceBuilder.SetArgument),
+                new[] { typeof(string), typeof(object), typeof(bool) });
+            var sites = Enumerable.Range(0, code.Count - 3).Where(i => code[i].LoadsConstant("rank")
+                && code[i + 1].IsLdloc() && code[i + 2].opcode == OpCodes.Ldc_I4_0 && code[i + 3].Calls(setArgument)).ToArray();
+            if (sites.Length == 1)
+                code.InsertRange(sites[0] + 2, new[] {
+                    new CodeInstruction(OpCodes.Ldarg_0),
+                    CodeInstruction.Call(typeof(FactionRankTextPatch), nameof(DisplayRank)),
+                });
+            return code;
+        }
+    }
+
     internal static class EndingText
     {
         internal static string Present(string source)
