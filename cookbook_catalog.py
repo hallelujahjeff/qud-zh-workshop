@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 from xml.etree import ElementTree as ET
 
 from native_template_catalog import source_index, value
@@ -21,6 +22,13 @@ READING = {
     "MarkovBook Accomplishment mural text", "MarkovBook Accomplishment gospel text",
 }
 NOTES = {"MarkovBook Long Book, Prefix Author's Note", "MarkovBook Long Book, Prefix Editor's Note"}
+VOICES = "HallelujahJeff.QudZh.MarkovVoice"
+SPEECH = {
+    "Conversation Birds.Start.Text": ("MARKOVSENTENCE:reviewZh|corvid|reviewZhMarkov", "reviewZhMarkov:corvid"),
+    "Conversation WaterBirds.Start.Text": ("MARKOVSENTENCE:reviewZh|waterbird|reviewZhMarkov", "reviewZhMarkov:waterbird"),
+    "Conversation Euclid.Start.Text": ("MARKOVPARAGRAPH:reviewZh|reviewZhMarkov", "reviewZhMarkov:paragraph"),
+    "Conversation TextPax.Start.Text": ("MARKOVSENTENCE:reviewZh|reviewZhMarkov", "reviewZhMarkov"),
+}
 
 
 def add(catalog, spice, merged, stock_data):
@@ -100,7 +108,30 @@ def add(catalog, spice, merged, stock_data):
     setting("Landmarks", "|".join(key for key, _ in grouped[LANDMARKS]))
 
     spices = json.loads(spice)
-    cooking = spices["spice"]["nativeTemplateReview"]["cooking"]
+    review = spices["spice"]["nativeTemplateReview"]
+    stock_spice = (stock_data / "HistorySpice.jsonc").read_text(encoding="utf-8-sig")
+    for voice in ("corvid", "waterbird"):
+        match = re.search(rf'"{voice}"\s*:\s*(?=\[)', stock_spice)
+        if match is None:
+            raise ValueError(f"Missing stock Markov voice: {voice}")
+        original, _ = json.JSONDecoder().raw_decode(stock_spice, match.end())
+        localized = review["textFilters"][voice]
+        if len(original) != len(localized):
+            raise ValueError(f"Markov voice list changed length: {voice}")
+        sounds = {}
+        for raw, text in zip(original, localized):
+            if sounds.setdefault(raw, text) != text:
+                raise ValueError(f"Markov voice has conflicting translations: {raw}")
+        for raw, text in sounds.items():
+            write(VOICES, raw, text)
+    for context, (source, alias) in SPEECH.items():
+        (key,) = [key for key in inputs if key[0] == context]
+        text = CLEAN.sub("", value(inputs[key]))
+        if text.count(f"={source}=") != 1:
+            raise ValueError(f"Unexpected reviewed Markov dialogue: {context}")
+        write(*key, text.replace(f"={source}=", f"={alias}=") + MARK)
+
+    cooking = review["cooking"]
     focal = cooking["cookbooks"]["focalName"]
     if len(focal) != 8 or sum("=MARKOVTITLE:reviewZh=" in row for row in focal) != 3:
         raise ValueError("Unexpected reviewed focal cookbook branches.")

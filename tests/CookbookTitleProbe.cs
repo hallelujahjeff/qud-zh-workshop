@@ -98,7 +98,8 @@ internal static partial class QuestPreviewProbe
         return obj;
     }
 
-    private static string VerifyCookbookTitles(bool chinese, string gameData, string catalog)
+    private static string VerifyCookbookTitles(bool chinese, string gameData, string catalog,
+        IReadOnlyDictionary<string, (string Source, string Text)> markovDialogueFrames)
     {
         const string module = "HallelujahJeff.QudZhWorkshopProbe.";
         var titleText = AccessTools.TypeByName(module + "MarkovTitleText");
@@ -216,6 +217,7 @@ internal static partial class QuestPreviewProbe
                 if (pluralFrame == null) plural.Remove(rawPlural);
             }
             VerifyReadableMarkovBooks(chinese, core, corpus);
+            VerifyMarkovSpeech(chinese, markovDialogueFrames);
             if (chinese)
             {
                 VerifyMarkovClueTitles(catalog, titleText);

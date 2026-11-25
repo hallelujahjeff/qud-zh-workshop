@@ -504,14 +504,20 @@ internal static partial class QuestPreviewProbe
         public void LogException(Exception exception, UnityEngine.Object context) => throw exception;
     }
 
-    private static void VerifyConversations(bool chinese, string catalogPath, string gameData)
+    private static Dictionary<string, (string Source, string Text)> VerifyConversations(bool chinese, string catalogPath, string gameData)
     {
         const string scope = "HallelujahJeff.QudZh.Conversation";
-        var expected = XElement.Load(catalogPath).Elements("string")
+        var rows = XElement.Load(catalogPath).Elements("string").ToArray();
+        var expected = rows
             .Where(row => (string)row.Attribute("Context") == scope)
             .ToDictionary(row => (string)row.Attribute("ID"), row => (string)row.Attribute("Value"));
+        var speech = rows.Where(row => MarkovDialoguePaths.Contains(((string)row.Attribute("Context") ?? "")
+                .Replace("Conversation ", "", StringComparison.Ordinal)))
+            .ToDictionary(row => ((string)row.Attribute("Context"), (string)row.Attribute("ID")),
+                row => (string)row.Attribute("Value"));
+        var markovDialogueFrames = new Dictionary<string, (string Source, string Text)>();
         if (expected.Count == 0)
-            return;
+            return markovDialogueFrames;
         var finalize = typeof(ConversationXMLBlueprint).GetMethod("FinalizeConversationTree", PrivateStatic);
         var loadText = typeof(ConversationXMLBlueprint).GetMethod("LoadTextFromTranslation", PrivateStatic);
         Check(Harmony.GetPatchInfo(loadText)?.Prefixes.Count > 0, "Missing conversation translation hook.");
@@ -564,9 +570,17 @@ internal static partial class QuestPreviewProbe
                 if (chinese)
                     text = context.Text.Clear().Append(translation).Unindent().ToString();
             }
+            if (speech.TryGetValue((path, line.Source), out string markov))
+            {
+                Check(text == line.Source, "Two resources claimed the same Markov dialogue line: " + path);
+                if (chinese)
+                    text = context.Text.Clear().Append(markov).Unindent().ToString();
+                markovDialogueFrames.Add(line.Path, (line.Source, line.Node.Text));
+            }
             Check(line.Node.Text == text, "Stock conversation text differs in " + line.Path);
         }
         Check(matches.SetEquals(expected.Keys) && lines.Count > matches.Count, "Conversation catalog has unmatched stock paths.");
+        Check(markovDialogueFrames.Count == speech.Count, "A Markov dialogue template did not bind to its stock conversation.");
 
         const string reviewed = "Mehmet.BackFromRedrock.Text";
         var sample = lines.First(line => line.Path == reviewed);
@@ -589,7 +603,8 @@ internal static partial class QuestPreviewProbe
             VerifyDialoguePronouns(pluralText);
         }
         System.Console.WriteLine("Stock dialogue verified: " + matches.Count + " reviewed fields and "
-            + (lines.Count - matches.Count) + " fallback fields across " + blueprints.Count + " dialogue trees.");
+            + markovDialogueFrames.Count + " generated fields across " + blueprints.Count + " dialogue trees.");
+        return markovDialogueFrames;
     }
 
     private static void VerifyDialoguePronouns(string template)
@@ -727,7 +742,8 @@ internal static partial class QuestPreviewProbe
         System.Console.WriteLine($"Native parameters: {scoped.Length} scoped resources, conversion and language filtering.");
     }
 
-    private static void VerifyHistoryVocabulary(bool chinese, string catalog, string gameData, string workshop, string auditPath)
+    private static void VerifyHistoryVocabulary(bool chinese, string catalog, string gameData, string workshop, string auditPath,
+        IReadOnlyDictionary<string, (string Source, string Text)> markovDialogueFrames)
     {
         string path = Path.Combine(Path.GetDirectoryName(catalog), "historyspice.qudzh.json");
         if (!File.Exists(path))
@@ -774,7 +790,7 @@ internal static partial class QuestPreviewProbe
                 VerifyGossipSharing(chinese);
                 VerifyPsycheRewards(chinese);
             });
-            string cookbookTitle = VerifyCookbookTitles(chinese, gameData, catalog);
+            string cookbookTitle = VerifyCookbookTitles(chinese, gameData, catalog, markovDialogueFrames);
             VerifyCampfireIngredients(chinese, gameData, workshop, cookbookTitle);
             VerifyFarmNames(chinese, catalog, gameData, Path.GetDirectoryName(auditPath));
             System.Console.WriteLine("History vocabulary: stock JSON registration with language filter.");
@@ -964,14 +980,14 @@ internal static partial class QuestPreviewProbe
             StringsLoader.LoadStrings();
             VerifyNativeParameters(chinese, args[1]);
         }
-        VerifyHistoryVocabulary(chinese, args[1], args[4], args[7], args[2]);
+        var markovDialogueFrames = VerifyConversations(chinese, args[1], args[4]);
+        VerifyHistoryVocabulary(chinese, args[1], args[4], args[7], args[2], markovDialogueFrames);
         VerifyAndList(chinese, args[1]);
         VerifyMoveConfirmation(chinese, Path.GetDirectoryName(args[2]));
         VerifyFixedNotices(chinese, args[2]);
         VerifyMissileNotices(chinese, args[1], args[6]);
         bool terminalVerified = VerifyPlaces(harmony, chinese, args[1], args[4], args[7]);
         VerifyNumericNotices(chinese, args[3], terminalVerified);
-        VerifyConversations(chinese, args[1], args[4]);
 
         var display = typeof(Quest).GetProperty(nameof(Quest.DisplayName)).GetGetMethod();
         string Title(Quest quest) => (string)display.Invoke(quest, null);

@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using ConsoleLib.Console;
 using Genkit;
 using HarmonyLib;
+using HistoryKit;
 using Qud.API;
 using Qud.UI;
 using XRL;
@@ -17,6 +19,101 @@ using XRL.World.Parts;
 
 internal static partial class QuestPreviewProbe
 {
+    private static readonly string[] MarkovDialoguePaths = {
+        "Birds.Start.Text", "WaterBirds.Start.Text", "Euclid.Start.Text", "TextPax.Start.Text",
+    };
+    private static void VerifyMarkovSpeech(bool chinese, IReadOnlyDictionary<string, (string Source, string Text)> markovDialogueFrames)
+    {
+        if (markovDialogueFrames.Count == 0)
+            return;
+        const string voiceScope = "HallelujahJeff.QudZh.MarkovVoice";
+        var oldHistory = HistoricStringExpander.nullHistory;
+        var oldStat = (Stat.Rand, Stat.Rnd, Stat.Rnd2, Stat.Rnd4, Stat.Rnd5, Calc.R);
+        var cries = new Regex(@"\{\{emote\|\*[^*]+\*\}\}");
+        string[] Sounds(string text) => cries.Matches(text).Cast<Match>().Select(match => match.Value).ToArray();
+        (string Text, int[] State) Render(string template, int seed)
+        {
+            Stat.ReseedFrom(seed);
+            HistoricStringExpander.nullHistory = new History(0L, new Random(seed));
+            string text = new XRL.World.Conversations.ConversationText { Text = template }.GetDisplayText();
+            return (text, new[] { Stat.Rand.Next(), Stat.Rnd.Next(), Stat.Rnd2.Next(), Stat.Rnd4.Next(),
+                Stat.Rnd5.Next(), Calc.R.Next(), HistoricStringExpander.nullHistory.r.Next() });
+        }
+
+        try
+        {
+            var covered = new HashSet<string>();
+            foreach (string path in MarkovDialoguePaths)
+            {
+                var frame = markovDialogueFrames[path];
+                for (int seed = 0; seed < 16; seed++)
+                {
+                    var original = Render(frame.Source, seed);
+                    var result = Render(frame.Text, seed);
+                    Check(original.State.SequenceEqual(result.State), "A Markov dialogue changed the next random draw: " + path);
+                    if (!chinese)
+                    {
+                        Check(result.Text == original.Text && !result.Text.Contains(StatusMark), "English dialogue changed: " + path);
+                        continue;
+                    }
+                    Check(HasChinese(cries.Replace(result.Text, "")) && result.Text.EndsWith(StatusMark, StringComparison.Ordinal)
+                        && !result.Text.Contains("=reviewZhMarkov") && !result.Text.Contains('\u0001')
+                        && !cries.Replace(result.Text, "").Contains("Klanq puff"),
+                        "A projected Markov dialogue retained an unresolved variable or English description: " + result.Text);
+                    string[] source = Sounds(original.Text), projected = Sounds(result.Text);
+                    Check(source.Length == projected.Length, "A Markov dialogue changed the count of its stock emotes: " + path);
+                    if (path == "Euclid.Start.Text")
+                        Check(projected.All(cry => cry == "{{emote|*嗒、嗒、嗒、嗒*}}") && result.Text.Contains("\n\n"),
+                            "Euclid's generated paragraph lost its sound or spacing.");
+                    else if (path == "TextPax.Start.Text")
+                        Check(result.Text.StartsWith("克兰克朝你喷出一团气雾。", StringComparison.Ordinal),
+                            "Pax's stock lead-in or glossary name was lost.");
+                    else
+                    {
+                        string[] expected = source.Select(cry => XRL.Language.Strings._S(voiceScope, cry)).ToArray();
+                        Check(projected.SequenceEqual(expected) && expected.All(HasChinese),
+                            "Bird voice variants changed in number, order or markup: " + result.Text);
+                        if (projected.Length > 2)
+                            covered.Add(path);
+                    }
+                }
+            }
+            Check(!chinese || covered.SetEquals(new[] { "Birds.Start.Text", "WaterBirds.Start.Text" }),
+                "The dialogue probe missed a voice insertion route.");
+            if (chinese)
+            {
+                var scope = (StringMap<string>)AccessTools.Method(typeof(StringsLoader), "ContextStrings")
+                    .Invoke(null, new object[] { "HallelujahJeff.QudZh.MarkovTitle" });
+                const string key = "HallelujahJeff.QudZh.MarkovTitle:SourceDigest";
+                string digest = scope[key];
+                try
+                {
+                    scope[key] = "unsupported";
+                    foreach (var (original, translated) in new[] { ("=MARKOVSENTENCE=", "=reviewZhMarkov="),
+                        ("=MARKOVPARAGRAPH=", "=reviewZhMarkov:paragraph="), ("=MARKOVSENTENCE|corvid=", "=reviewZhMarkov:corvid="),
+                        ("=MARKOVSENTENCE|waterbird=", "=reviewZhMarkov:waterbird=") })
+                    {
+                        var baseline = Render(original, 17);
+                        var display = Render(translated, 17);
+                        Check(baseline.Text == display.Text && baseline.State.SequenceEqual(display.State),
+                            "An unsupported corpus changed stock dialogue or its random state.");
+                    }
+                }
+                finally
+                {
+                    scope[key] = digest;
+                }
+            }
+        }
+        finally
+        {
+            HistoricStringExpander.nullHistory = oldHistory;
+            (Stat.Rand, Stat.Rnd, Stat.Rnd2, Stat.Rnd4, Stat.Rnd5, Calc.R) = oldStat;
+        }
+        System.Console.WriteLine("Markov dialogue: " + (chinese ? "zh" : "en")
+            + " four stock dialogue renderers and 64 seeded dialogue samples.");
+    }
+
     private static MarkovBook openMarkovBook;
     private static MarkovBook shownMarkovBook;
     private static List<(string Text, string Mural, string Gospel)> markovReading;

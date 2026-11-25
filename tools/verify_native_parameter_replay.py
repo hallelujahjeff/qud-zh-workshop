@@ -28,7 +28,7 @@ from status_notice_catalog import (
     CRACKED_NOTICE, CRIPPLE_NOTICE, EFFECT_PANEL_SCOPE, ENGULFMENT, MELEE_GUARD, MELEE_HIT, MELEE_INTERRUPT, MELEE_OUTCOME, STATUS_FEEDBACK,
     REALITY_CONTEST, TRAP_CAUSE, TWO_HEADED,
 )
-from cookbook_catalog import CLUES as TITLE_CLUES, FOCAL, READING as MARKOV_READING, SCOPE as TITLE_SCOPE
+from cookbook_catalog import CLUES as TITLE_CLUES, FOCAL, READING as MARKOV_READING, SCOPE as TITLE_SCOPE, SPEECH
 from journal_note_catalog import CHAVVAH, REVEAL as OBSERVATION_REVEAL, SHARE as MAP_SHARE
 from liquid_notice_catalog import DRINK, DROP, FRENZY, GLITCH, PELLET, SOUP, SOURCE_ALIASES, SUNSLAG, SUNSLAG_JOURNAL, TONGUE
 from reward_and_speech_catalog import PSYCHE, RECEIVE_ITEM, REWARD, WRAPPER
@@ -242,6 +242,8 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.add(TRADE_DROP_REFUSAL[0])
     runtime_only.update(context for context, _ in TRADE_CATEGORY_UI)
     runtime_only.update({CODA_SHRINE, QUEST_ACTION_DISPLAY})
+    # The dialogue probe runs the stock renderer and compares random draws and voice insertions.
+    runtime_only.update(SPEECH)
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
                 and case["context"] not in runtime_only]
     for index, case in enumerate(fixtures):

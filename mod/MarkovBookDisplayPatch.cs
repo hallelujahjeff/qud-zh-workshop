@@ -8,11 +8,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Security.Cryptography;
     using System.Text;
     using HarmonyLib;
+    using HistoryKit;
     using Qud.UI;
     using XRL;
     using XRL.UI;
     using XRL.World;
     using XRL.World.Parts;
+    using XRL.World.Text.Attributes;
+    using XRL.World.Text.Delegates;
+    using Strings = XRL.Language.Strings;
 
     [HasModSensitiveStaticCache]
     internal static class MarkovSentenceText
@@ -110,6 +114,89 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return raw;
             return Present(data, raw + " ").TrimEnd(' ');
         }
+
+        internal static string Paragraph(MarkovChainData corpus, out string raw)
+        {
+            var sentences = new List<string>();
+            raw = MarkovParagraphCapturePatch.Generate(corpus, sentences);
+            return raw == string.Concat(sentences) + "\n\n"
+                ? string.Concat(sentences.Select(text => Present(corpus, text))) + "\n\n"
+                : raw;
+        }
+    }
+
+    [HasVariableReplacer(Lang = "zh")]
+    public static class MarkovConversationText
+    {
+        private const string VoiceScope = "HallelujahJeff.QudZh.MarkovVoice";
+        private const char Boundary = '\u0001';
+        private const string ClauseEnds = "，、；。！？";
+
+        [VariableReplacer(new[] { "reviewZhMarkov" })]
+        public static void Speech(VariableContext context)
+        {
+            string mode = context.GetParameter(0);
+            if (mode == "paragraph")
+            {
+                MarkovBook.EnsureCorpusLoaded(MarkovTitleText.CorpusFile);
+                var data = MarkovBook.CorpusData[MarkovTitleText.CorpusFile];
+                context.Value.Rebase(MarkovTitleText.Reviewed(data, out _)
+                    ? MarkovSentenceText.Paragraph(data, out _)
+                    : MarkovChain.GenerateParagraph(data));
+                return;
+            }
+
+            string raw = GameText.GenerateMarkovMessageSentence();
+            context.Value.Rebase(raw);
+            var corpus = MarkovBook.CorpusData[MarkovTitleText.CorpusFile];
+            string display = MarkovSentenceText.Present(corpus, raw);
+            if (mode is "corvid" or "waterbird")
+                display = Voice(context, raw, display, mode);
+            context.Value.Rebase(display);
+        }
+
+        private static string Voice(VariableContext context, string raw, string display, string mode)
+        {
+            if (display == raw || raw.IndexOf(Boundary) >= 0)
+            {
+                if (mode == "corvid")
+                    PostProcessors.Corvid(context);
+                else
+                    PostProcessors.WaterBird(context);
+                return context.Value.ToString();
+            }
+
+            // The stock insertion loop skips its inserted text. Internal markers record its exact source positions.
+            var cries = new List<string>();
+            PostProcessors.RNGWordInsert(context, () =>
+            {
+                string cry = HistoricStringExpander.Expand("spice.textFilters." + mode + ".!random");
+                cries.Add(Strings._S(VoiceScope, cry));
+                return Boundary.ToString();
+            });
+            if (cries.Count == 0)
+                return display;
+
+            var positions = new List<int>(cries.Count);
+            for (int index = 0; index < context.Value.Length; index++)
+                if (context.Value[index] == Boundary)
+                    positions.Add(index - 1 - 2 * positions.Count);
+            int bodyLength = display.IndexOf('\n');
+            if (bodyLength < 0)
+                bodyLength = display.Length;
+            var result = new StringBuilder(display);
+            for (int index = cries.Count - 1; index >= 0; index--)
+            {
+                int offset = positions.Count == cries.Count
+                    ? Math.Min(bodyLength, (int)((long)positions[index] * bodyLength / Math.Max(1, raw.Length)))
+                    : bodyLength;
+                while (offset < bodyLength && ClauseEnds.IndexOf(display[offset++]) < 0)
+                {
+                }
+                result.Insert(offset, cries[index]);
+            }
+            return result.ToString();
+        }
     }
 
     [HarmonyPatch(typeof(DescriptionBuilder), nameof(DescriptionBuilder.ToString))]
@@ -199,7 +286,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             internal GameObject Owner;
             internal readonly StringBuilder Raw = new();
             internal readonly StringBuilder Display = new();
-            internal List<string> Sentences;
             internal string Note;
             internal string DisplayNote;
         }
@@ -217,31 +303,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var capture = active;
             if (capture == null || !MarkovTitleText.Reviewed(corpus, out _))
                 return MarkovChain.GenerateParagraph(corpus);
-            var words = new List<string>();
-            capture.Sentences = words;
-            try
-            {
-                string raw = MarkovChain.GenerateParagraph(corpus);
-                capture.Raw.Append(raw);
-                if (raw == string.Concat(words) + "\n\n")
-                {
-                    capture.Display.Append(string.Concat(words.Select(word => MarkovSentenceText.Present(corpus, word))));
-                    capture.Display.Append("\n\n");
-                }
-                else
-                    capture.Display.Append(raw);
-                return raw;
-            }
-            finally
-            {
-                capture.Sentences = null;
-            }
-        }
-
-        internal static string Sentence(MarkovChainData corpus, string seed)
-        {
-            string raw = MarkovChain.GenerateSentence(corpus, seed);
-            active?.Sentences?.Add(raw);
+            capture.Display.Append(MarkovSentenceText.Paragraph(corpus, out string raw));
+            capture.Raw.Append(raw);
             return raw;
         }
 
@@ -291,13 +354,36 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch(typeof(MarkovChain), nameof(MarkovChain.GenerateParagraph))]
     internal static class MarkovParagraphCapturePatch
     {
+        [ThreadStatic] private static List<string> active;
+
+        internal static string Generate(MarkovChainData corpus, List<string> sentences)
+        {
+            var previous = active;
+            active = sentences;
+            try
+            {
+                return MarkovChain.GenerateParagraph(corpus);
+            }
+            finally
+            {
+                active = previous;
+            }
+        }
+
+        private static string Sentence(MarkovChainData corpus, string seed)
+        {
+            string raw = MarkovChain.GenerateSentence(corpus, seed);
+            active?.Add(raw);
+            return raw;
+        }
+
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
             var code = instructions.ToList();
             var sentence = AccessTools.Method(typeof(MarkovChain), nameof(MarkovChain.GenerateSentence));
             var match = code.Where(instruction => instruction.Calls(sentence)).ToArray();
             if (match.Length == 1)
-                match[0].operand = AccessTools.Method(typeof(MarkovPageDisplayPatch), nameof(MarkovPageDisplayPatch.Sentence));
+                match[0].operand = AccessTools.Method(typeof(MarkovParagraphCapturePatch), nameof(Sentence));
             return code;
         }
     }
