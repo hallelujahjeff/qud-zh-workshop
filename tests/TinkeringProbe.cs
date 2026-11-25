@@ -474,5 +474,6 @@ internal static partial class QuestPreviewProbe
         Check(slottedMenu.Actions["RechargeEnergyCell"].FireOn == battery, "Slotted recharge lost its target.");
         recharge.RemoveSkill(player);
         Console.WriteLine($"Tinkering displays: {(chinese ? "zh" : "en")} {samples} native scenarios and menu XML.");
+        VerifyVendorTrade(chinese, harmony, player, create);
     }
 }

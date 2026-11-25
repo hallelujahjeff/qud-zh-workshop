@@ -1,0 +1,7 @@
+原版方法标识,归档方法,Harmony 版本,迁移方式,离线证据
+0600D4AB,XRL.UI.TradeUI.ShowVendorActions,0.61.0,Harmony 直接挂钩,经典和现代菜单的标题及六项显示通过实跑。返回标识与能力门控沿用原列表
+06002D16,Qud.UI.TradeScreen.UpdateViewFromData,0.61.0,Harmony 直接挂钩,原调用传入提示委托。实跑 FilterBar 的全部和具体类别筛选，保留原分类键和顺序
+06002E9E,Qud.UI.FilterBarCategoryButton.SetCategory,0.61.0,Harmony 直接挂钩,核对原文字和提示位置，验证全部和改装分类显示、自定义提示及英文回退
+0600D4A9,XRL.UI.TradeUI.ShowTradeScreen,0.61.0,原生字符串模板,买卖双方分类调用同一条已接入的原生模板。绑定和渲染验证保留双层颜色，经典界面待实玩复核
+06002CEA,Qud.UI.TradeLine.setData,0.61.0,原生字符串模板,沿用分类行的原生布尔参数和分类参数，展开或收起时的标记及中文均通过渲染
+06002D11,Qud.UI.TradeScreen.showScreen,0.61.0,原生字符串模板,核对原状态机使用的排序键，离线渲染按名称和按类别，原排序索引保持

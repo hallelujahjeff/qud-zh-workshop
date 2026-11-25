@@ -67,6 +67,27 @@ TINKER_REVISIONS = {
     ("Tinker Recharge", "You have no items that require charging."): "你没有需要充能的物品。",
     ("Tinker Recharge pick item title", "Select an item to charge."): "选择要充能的物品。",
 }
+VENDOR_ACTIONS = "QudL10n Vendor Action"
+VENDOR_TITLE = ("QudL10n.LOC-013783", "select an action")
+TRADE_MOD_FILTER = "QudL10n.ItemEquipment.ModFilter"
+ALL_FILTER = ("QudL10n.SystemUI.Filters", "ALL")
+VENDOR_RECHARGE = {
+    ("XRLUITradeUI Cant Recharge", "=trader.T= =trader.verb:do= not have the skill to recharge items."):
+        "=trader.name|reviewZhWithoutMark=不会给物品充能。",
+    ("XRLUITradeUI TooPoor For Recharge", "You need {{C|=cost.cardinal=}} =cost.pluralize:dram= of fresh water to charge =object.isplural:one of :==object.indicativeDistal=."):
+        "给=object.reviewZhStackChoice:这叠物品中的一件:这件物品=充能需要 {{C|=cost=}} 特拉姆淡水。",
+    ("XRLUITradeUI Recharge Cost", "You may recharge =object.isplural:one of :==object.indicativeDistal= for {{C|=cost.cardinal=}} =cost.pluralize:dram= of fresh water."):
+        "要花 {{C|=cost=}} 特拉姆淡水，为=object.reviewZhStackChoice:这叠物品中的一件:这件物品=充能吗？",
+    ("XRLUITradeUI Fully Charged", "=object.T= =object.verb:are= fully charged!"):
+        "=object.name|reviewZhWithoutMark=已经充满电！",
+}
+TRADE_CATEGORY_UI = {
+    ("TradeUI ConsoleUI CategoryName", "[{{y|=category=}}]"): "[{{y|=category|reviewZhTradeCategory=}}]",
+    ("TradeLine Category and Collapse", "=collapsed.collapsed= =category="):
+        "=collapsed.collapsed= =category|reviewZhTradeCategory=",
+    ("TradeScreen sort name a-z", "A-Z"): "按名称",
+    ("QudL10n.Trade.Filter", "*All"): "全部物品",
+}
 
 
 def add(catalog, merged):
@@ -92,6 +113,13 @@ def add(catalog, merged):
             if text != raw or context not in DISASSEMBLY_FRAGMENTS:
                 entries[key] = text
     entries.update({(DISASSEMBLY_ENTRY, key): text for key, text in DISASSEMBLY_CONFIRMATIONS.items()})
+    vendor_labels = ("Look", "Add to trade", "Identify", "Repair", "Recharge", "Read")
+    vendor_keys = [VENDOR_TITLE, ALL_FILTER] + [(VENDOR_ACTIONS, label) for label in vendor_labels]
+    entries.update({key: CLEAN.sub("", value(inputs[key])) for key in vendor_keys})
+    entries[VENDOR_ACTIONS, "Recharge"] = "充能"
+    entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items() if key[0] == TRADE_MOD_FILTER})
+    entries.update(VENDOR_RECHARGE)
+    entries.update(TRADE_CATEGORY_UI)
     fragments.update(DISASSEMBLY_FRAGMENTS)
     swallowed = value(inputs[PREFIX + "SpecialDeath", "Consumed"]).replace("=source=", "=object.name|reviewZhWithoutMark=")
     entries[CONSUMED, "Player"] = swallowed.replace("=victim=", "你")

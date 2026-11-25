@@ -246,6 +246,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             context.Value.Append(place ? Place(direction) : location ? AttributedPlace(direction) : Toward(direction, here: true));
         }
 
+        [VariableReplacer(new[] { "reviewZhStackChoice" })]
+        public static string StackChoice(VariableContext context, GameObject item)
+            => context.FetchParameter(item.Count > 1 ? 0 : 1);
+
         [VariableReplacer(new[] { "to.its.direction" }, Default = "somewhere", Capitalization = true, Override = true)]
         public static string RelativeDirectionTo(VariableContext context, GameObject subject, GameObject item)
         {
