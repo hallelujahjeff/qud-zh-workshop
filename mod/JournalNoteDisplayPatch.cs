@@ -53,6 +53,182 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch]
+    internal static class ClassicJournalDisplayPatch
+    {
+        internal const string Scope = "QudL10n.QuestJournal.Journal";
+        internal const string NewName = "Enter a name for this location.";
+        internal const string DeleteEntry = "Are you sure you want to delete this entry?";
+        internal const string KeyboardTabs = "< {{W|7}} Quests | Tinkering {{W|9}} >";
+        internal const string RenamePrompt = "Enter a new name for ";
+        internal const string NamedPrefix = "You start calling this location '";
+        private const string NamedRecordPrefix = "You started calling a location '";
+        private const string RecordScope = "QudL10n.LOC-006305";
+        private const string RecordNamed = "You started calling a location '=newName='.";
+        private const string RecordRenamed = "You stopped calling a location '=oldName=' and start calling it '=newName='.";
+        private const string AtlasRecord = "In =month= of =year=, =historyName= commanded =possessive= cartographers to change the name of =oldPlace= in the world atlas to =newName=.";
+        private const string GospelStart = "In =historyYear=, =historyName= won a decisive victory against the combined forces of =landmarkText=";
+        private const string GospelEnd = ". As a result of the battle, =ruinedPlace= was so =ruinReason= that it was renamed =newName=.";
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(JournalScreen), nameof(JournalScreen.Show));
+            yield return AccessTools.DeclaredMethod(typeof(JournalScreen), nameof(JournalScreen.HandleInsert));
+            yield return AccessTools.DeclaredMethod(typeof(JournalScreen), nameof(JournalScreen.HandleDelete));
+        }
+
+        private static string Compact(string key, params (string Name, string Value)[] arguments)
+            => QuestText.IsChinese && CharacterSheetText.Frame(Scope, key, arguments) is string display
+                ? NativeParameterReplacers.StripRoundMarks(display) : null;
+
+        internal static string Fixed(string raw) => raw switch
+        {
+            KeyboardTabs => Compact("Tabs", ("left", "7"), ("right", "9")) ?? raw,
+            NewName or DeleteEntry or "Entry text" => ClassicInterfaceText.Find(Scope, raw) ?? raw,
+            _ => ClassicInterfaceText.Compact(Scope, raw),
+        };
+
+        internal static string Button(string prefix, string button, string suffix)
+        {
+            string key = suffix == "}} to exit " ? "Exit" : suffix == "}} - Delete " ? "Delete" : "RenameAction";
+            return Compact(key, ("button", button)) ?? string.Concat(prefix, button, suffix);
+        }
+
+        internal static string Controls(string[] parts)
+        {
+            if (parts.Length != 5)
+                return string.Concat(parts);
+            string display = parts[4] == "}} >" ? Compact("Tabs", ("left", parts[1]), ("right", parts[3]))
+                : Compact("AddDelete", ("add", parts[1]), ("delete", parts[3]));
+            return display ?? string.Concat(parts);
+        }
+
+        internal static string Naming(string prefix, string name, string suffix)
+        {
+            bool rename = prefix == RenamePrompt;
+            string template = ClassicInterfaceText.Find(rename ? Scope : "QudL10n.RightPanelLog.LOC-006310",
+                rename ? "RenamePlace" : "Named");
+            return template == null ? string.Concat(prefix, name, suffix)
+                : template.StartReplace().SetArgument(rename ? "place" : "name", name, Silent: true).ToString();
+        }
+
+        internal static string Renamed(string[] parts)
+            => parts.Length == 5 && ClassicInterfaceText.Find("QudL10n.RightPanelLog.LOC-006303", "Renamed") is string template
+                ? template.StartReplace().SetArgument("before", parts[1], Silent: true).SetArgument("after", parts[3], Silent: true).ToString()
+                : string.Concat(parts);
+
+        internal static string NamedRecord(string prefix, string name, string suffix)
+            => ClassicInterfaceText.Find(RecordScope, RecordNamed) is string frame
+                ? frame.StartReplace().SetArgument("newName", name, Silent: true).ToString() : string.Concat(prefix, name, suffix);
+
+        internal static string RenamedRecord(string[] parts)
+            => parts.Length == 5 && ClassicInterfaceText.Find(RecordScope, RecordRenamed) is string frame
+                ? frame.StartReplace().SetArgument("oldName", parts[1], Silent: true).SetArgument("newName", parts[3], Silent: true).ToString()
+                : string.Concat(parts);
+
+        internal static string Landmark(JournalMapNote note) => QuestText.IsChinese ? PlaceText.MapName(note) : note.Text;
+
+        private static string ProsaicPlace(string name, bool namedByPlayer)
+        {
+            const string outskirts = "the outskirts of ";
+            if (namedByPlayer)
+                return name;
+            if (name == "an unnamed place")
+                return ClassicInterfaceText.Compact(RecordScope, name);
+            if (name?.StartsWith(outskirts, StringComparison.Ordinal) == true)
+            {
+                string display = CharacterSheetText.Frame(RecordScope, "Outskirts",
+                    ("place", PlaceText.PresentDecorated(name[outskirts.Length..])));
+                if (display != null)
+                    return NativeParameterReplacers.StripRoundMarks(display);
+            }
+            return PlaceText.PresentDecorated(name);
+        }
+
+        internal static string LocationMural(string[] parts, bool namedByPlayer)
+            => parts.Length == 11 && ClassicInterfaceText.Find(RecordScope, AtlasRecord) is string frame
+                ? frame.StartReplace().Explicit().Cull(false).SetArgument("historyName", "=name=", Silent: true)
+                    .SetArgument("month", parts[1], Silent: true).SetArgument("year", parts[3], Silent: true)
+                    .SetArgument("oldPlace", ProsaicPlace(parts[7], namedByPlayer), Silent: true)
+                    .SetArgument("newName", parts[9], Silent: true).ToString()
+                : string.Concat(parts);
+
+        internal static string LocationGospel(string[] parts)
+        {
+            if (parts.Length != 11)
+                return string.Concat(parts);
+            string key = GospelStart + parts[2] + "=battlePlace=" + GospelEnd;
+            bool namedByPlayer = parts[2] == " at the bloody Battle of ";
+            return ClassicInterfaceText.Find(RecordScope, key) is string frame
+                ? frame.StartReplace().Explicit().Cull(false).SetArgument("historyYear", "=year=", Silent: true)
+                    .SetArgument("historyName", "=name=", Silent: true)
+                    .SetArgument("landmarkText", parts[1], Silent: true)
+                    .SetArgument("battlePlace", ProsaicPlace(parts[3], namedByPlayer), Silent: true)
+                    .SetArgument("ruinedPlace", ProsaicPlace(parts[5], namedByPlayer), Silent: true)
+                    .SetArgument("ruinReason", "<spice.elements." + parts[7] + ".ruinReason>", Silent: true)
+                    .SetArgument("newName", parts[9], Silent: true).ToString()
+                : string.Concat(parts);
+        }
+
+        [HarmonyPriority(Priority.Last)]
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            bool screen = original.Name == nameof(JournalScreen.Show);
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            var array = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            var nearest = AccessTools.Method(typeof(JournalAPI), nameof(JournalAPI.GetLandmarkNearest));
+            var noteText = AccessTools.Field(typeof(IBaseJournalEntry), nameof(IBaseJournalEntry.Text));
+            var code = instructions.ToList();
+            for (int index = 0; index < code.Count; index++)
+            {
+                var op = code[index];
+                string adapter = null;
+                if (screen && index >= 3 && op.Calls(concat))
+                {
+                    if (code[index - 1].operand is "}} to exit " or "}} - Delete " or "}} - Rename Location")
+                        adapter = nameof(Button);
+                    else if (code[index - 3].operand is RenamePrompt or NamedPrefix)
+                        adapter = nameof(Naming);
+                    else if (code[index - 3].LoadsConstant(NamedRecordPrefix))
+                        adapter = nameof(NamedRecord);
+                }
+                else if (screen && index >= 10 && op.Calls(array))
+                {
+                    if (code[index - 2].operand is "}} >" or "}} - Delete ")
+                        adapter = nameof(Controls);
+                    else if (code[index - 2].LoadsConstant("'.") && code[index - 10].LoadsConstant("' and start calling it '") && index + 2 < code.Count)
+                    {
+                        if (code[index + 1].opcode == OpCodes.Ldnull && code[index + 2].LoadsConstant("Sounds/UI/ui_notification"))
+                            adapter = nameof(Renamed);
+                        else if (code[index + 1].LoadsConstant(11) && code[index + 2].opcode == OpCodes.Newarr)
+                            adapter = nameof(RenamedRecord);
+                    }
+                    else if (code[index - 2].LoadsConstant("."))
+                    {
+                        if (code[index - 10].LoadsConstant(" in the world atlas to "))
+                            adapter = nameof(LocationMural);
+                        else if (code[index - 10].LoadsConstant(".ruinReason> that it was renamed "))
+                            adapter = nameof(LocationGospel);
+                    }
+                }
+                if (screen && index > 0 && op.LoadsField(noteText) && code[index - 1].Calls(nearest))
+                {
+                    op.opcode = OpCodes.Call;
+                    adapter = nameof(Landmark);
+                }
+                if (adapter == nameof(LocationMural))
+                    yield return CodeInstruction.LoadLocal(20);
+                if (adapter != null)
+                    op.operand = AccessTools.Method(typeof(ClassicJournalDisplayPatch), adapter);
+                yield return op;
+                if (op.opcode == OpCodes.Ldstr && (screen
+                        ? op.operand is "[ {{W|Journal}} ]" or KeyboardTabs or " {{W|del}} - Delete " or NewName
+                        : op.operand is DeleteEntry or "Entry text"))
+                    yield return CodeInstruction.Call(typeof(ClassicJournalDisplayPatch), nameof(Fixed));
+            }
+        }
+    }
+
     [HarmonyPatch(typeof(IBaseJournalEntry), nameof(IBaseJournalEntry.GetShortText))]
     internal static class JournalShortTextPatch
     {

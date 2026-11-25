@@ -41,7 +41,8 @@ from status_notice_catalog import (
     BROKEN_EQUIP, BROKEN_PARTICLE, COMPANION, CONTAINMENT_FEEDBACK, LONG_BLADES, MELEE_ABILITY, POWER_ACTION, STASIS_ENTANGLER, WINDUP,
 )
 from cookbook_catalog import CLUES as TITLE_CLUES, FOCAL, INCANTATION_MODIFIER, READING as MARKOV_READING, SCOPE as TITLE_SCOPE, SPEECH
-from journal_note_catalog import CHAVVAH, REVEAL as OBSERVATION_REVEAL, SHARE as MAP_SHARE
+from journal_note_catalog import (CHAVVAH, CLASSIC_DISPLAYS as CLASSIC_JOURNAL_DISPLAYS, PLACE_NAME_RECORDS,
+                                  REVEAL as OBSERVATION_REVEAL, SHARE as MAP_SHARE)
 from liquid_notice_catalog import DRINK, DROP, FRENZY, GLITCH, LIQUID_DAMAGE, PELLET, SLIP, SOUP, SOURCE_ALIASES, SUNSLAG, SUNSLAG_JOURNAL, TONGUE
 from reward_and_speech_catalog import PSYCHE, RECEIVE_ITEM, REWARD, WRAPPER
 from village_coda_catalog import ENDING, DISCOVERY, STRUCTURES as CODA_STRUCTURES
@@ -315,6 +316,8 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(ENCLOSURE_SCOPES)
     runtime_only.update(MOVEMENT_SCOPES)
     runtime_only.update({*PLAYER_TURN_SCOPES, TURN_MOVEMENT, TURN_SEED, *CLASSIC_INTERFACE_SCOPES})
+    runtime_only.update(CLASSIC_JOURNAL_DISPLAYS)
+    runtime_only.add(PLACE_NAME_RECORDS)
     runtime_only.update(context for context, _ in fields if context.startswith(OPTION_VALUE_PREFIX))
     runtime_only.add(INCANTATION_MODIFIER)
     runtime_only.update({COLLISION, COMPANION, EXPLOSION_DEATH, QUILL_DAMAGE, QUILL_FRAGMENT_CONTEXT, RECIPE_INGREDIENT_SCOPE, "QudL10n.LOC-004366"})

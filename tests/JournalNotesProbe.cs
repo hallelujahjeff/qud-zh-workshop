@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
+using ConsoleLib.Console;
+using HallelujahJeff.QudZhWorkshopProbe;
 using HarmonyLib;
 using Qud.API;
 using XRL;
@@ -51,6 +54,7 @@ internal static partial class QuestPreviewProbe
             WithWorkshopStatusStrings(chinese, workshop, () =>
             {
                 VerifyStockJournalTabs(chinese, game);
+                VerifyClassicJournalControls(chinese, game.Player.Body);
                 VerifyStockObservations(chinese, game.TimeTicks);
                 VerifyStockCaravan(chinese);
                 VerifyStockChavvah(chinese);
@@ -65,6 +69,222 @@ internal static partial class QuestPreviewProbe
             game.ZoneManager = oldManager;
         }
         System.Console.WriteLine("Journal notes: seven tab identities, stock observations, caravan create and reveal, Chavvah flags and notices.");
+    }
+
+    private sealed class JournalControlsFixture
+    {
+        internal ControlManager.InputDeviceType Device;
+        internal readonly Queue<Keys> Keys = new();
+        internal readonly List<string> Writes = new();
+        internal readonly List<(string Text, int Limit)> Prompts = new();
+        internal readonly List<string> Confirmations = new();
+        internal readonly List<(string Text, string Mural, string Gospel)> Records = new();
+        internal string Entry;
+        internal int Pushes, Pops;
+    }
+
+    private static JournalControlsFixture journalControls;
+
+    private static bool JournalControlsPush(string NewView)
+    {
+        Check(NewView == "Journal", "The journal view identity changed.");
+        journalControls.Pushes++;
+        return false;
+    }
+    private static bool JournalControlsPop() { journalControls.Pops++; return false; }
+    private static bool JournalControlsInput(ref Keys __result)
+    {
+        Check(journalControls.Keys.Count > 0, "The journal did not take its original exit.");
+        __result = journalControls.Keys.Dequeue();
+        return false;
+    }
+    private static bool JournalControlsDevice(ref ControlManager.InputDeviceType __result) { __result = journalControls.Device; return false; }
+    private static bool JournalControlsBinding(string id, ref string __result)
+    {
+        __result = id switch {
+            "Page Left" => "LB", "Page Right" => "RB", "Cancel" => "ESC", "CmdInsert" => "Ins",
+            "CmdDelete" => "Back", "V Positive" => "N", _ => id,
+        };
+        return false;
+    }
+    private static bool JournalControlsWrite(ScreenBuffer __instance, string s, ref ScreenBuffer __result)
+    {
+        journalControls.Writes.Add(s);
+        __result = __instance;
+        return false;
+    }
+    private static bool JournalControlsAsk(string Message, int MaxLength, ref string __result)
+    {
+        journalControls.Prompts.Add((Message, MaxLength));
+        __result = journalControls.Entry;
+        return false;
+    }
+    private static bool JournalControlsDecline(string Message, ref DialogResult __result)
+    {
+        journalControls.Confirmations.Add(Message);
+        __result = DialogResult.No;
+        return false;
+    }
+    private static bool JournalNamingDomain(ref string __result) { __result = "glass"; return false; }
+    private static bool JournalNamingPronouns(ref IPronounProvider __result)
+    {
+        __result = new PronounSet(_Subjective: "you", _Objective: "you", _PossessiveAdjective: "your");
+        return false;
+    }
+    private static bool JournalNamingLandmark(ref JournalMapNote __result)
+    {
+        __result = new JournalMapNote { Category = "Settlements", Text = "Joppa" };
+        return false;
+    }
+    private static bool JournalNamingRecord(string text, string muralText, string gospelText, string category,
+        MuralCategory muralCategory, MuralWeight muralWeight, long time, bool revealed)
+    {
+        Check(category == "general" && muralCategory == MuralCategory.DoesBureaucracy && muralWeight == MuralWeight.Low
+            && time == -1 && revealed, "Location naming changed the original record metadata.");
+        journalControls.Records.Add((text, muralText, gospelText));
+        return false;
+    }
+
+    private static void VerifyClassicJournalControls(bool chinese, GameObject player)
+    {
+        var screen = AccessTools.DeclaredMethod(typeof(JournalScreen), nameof(JournalScreen.Show));
+        var insert = AccessTools.DeclaredMethod(typeof(JournalScreen), nameof(JournalScreen.HandleInsert));
+        var delete = AccessTools.DeclaredMethod(typeof(JournalScreen), nameof(JournalScreen.HandleDelete));
+        int Sites(MethodBase method, Type owner, string member)
+            => PatchProcessor.GetCurrentInstructions(method).Count(op => op.Calls(AccessTools.DeclaredMethod(owner, member)));
+        var patch = typeof(ClassicJournalDisplayPatch);
+        Check(Sites(screen, patch, "Fixed") == 4 && Sites(screen, patch, "Button") == 3
+            && Sites(screen, patch, "Controls") == 2 && Sites(screen, patch, "Naming") == 2 && Sites(screen, patch, "Renamed") == 1,
+            "Classic journal bindings are incomplete.");
+        Check(Sites(screen, patch, "NamedRecord") == 1 && Sites(screen, patch, "RenamedRecord") == 1
+            && Sites(screen, patch, "LocationMural") == 2 && Sites(screen, patch, "LocationGospel") == 2
+            && Sites(screen, patch, "Landmark") == 2
+            && Sites(screen, typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment)) == 2,
+            "Location chronicles did not keep both original record calls.");
+        Check(Sites(insert, patch, "Fixed") == 1 && Sites(delete, patch, "Fixed") == 3
+            && Sites(delete, typeof(RecipeLessonPatch), "Forget") == 1,
+            "Journal editing lost a regular or recipe confirmation.");
+        string Choose(string zh, string en) => chinese ? zh : en;
+        const string name = "{{C|Grey Hill}}";
+        const string renamed = "{{Y|River's End}}";
+        string[] oldParts = { "You stop calling this location '", name, "' and start calling it '", renamed, "'." };
+        Check(ClassicJournalDisplayPatch.Naming(ClassicJournalDisplayPatch.NamedPrefix, renamed, "'.")
+                == Choose("你把这处地点命名为「" + renamed + "」。" + StatusMark, "You start calling this location '" + renamed + "'.")
+            && ClassicJournalDisplayPatch.Renamed(oldParts)
+                == Choose("你把这处地点的名字从「" + name + "」改成了「" + renamed + "」。" + StatusMark, string.Concat(oldParts)),
+            "Naming notifications lost the custom name, punctuation or color.");
+
+        var old = (GameManager.Instance, Popup._TextConsole, TextConsole.ScrapBuffer, player.Physics, JournalAPI.GeneralNotes);
+        var zone = new Zone(1, 1) { ZoneID = "JoppaWorld.3.3.1.1.10" };
+        var fixture = new Harmony("qud.zh.classic-journal-fixture");
+        void Bind(MethodBase method, string prefix) => fixture.Patch(method, prefix: new HarmonyMethod(typeof(QuestPreviewProbe), prefix));
+        try
+        {
+            GameManager.Instance = Blank<GameManager>();
+            Popup._TextConsole = Blank<TextConsole>();
+            TextConsole.ScrapBuffer = ScreenBuffer.create(80, 25);
+            player.Physics = new Physics { ParentObject = player, _CurrentCell = zone.GetCell(0, 0) };
+            JournalAPI.GeneralNotes = new List<JournalGeneralNote>();
+            zone.BaseDisplayName = name;
+            Bind(AccessTools.Method(typeof(GameManager), nameof(GameManager.PushGameView)), nameof(JournalControlsPush));
+            Bind(AccessTools.Method(typeof(GameManager), nameof(GameManager.PopGameView)), nameof(JournalControlsPop));
+            Bind(AccessTools.Method(typeof(Keyboard), nameof(Keyboard.getvk)), nameof(JournalControlsInput));
+            Bind(AccessTools.PropertyGetter(typeof(ControlManager), nameof(ControlManager.activeControllerType)), nameof(JournalControlsDevice));
+            Bind(AccessTools.Method(typeof(ControlManager), nameof(ControlManager.getCommandInputDescription)), nameof(JournalControlsBinding));
+            Bind(AccessTools.Method(typeof(TextConsole), nameof(TextConsole.DrawBuffer)), nameof(SkipConsumedUi));
+            Bind(AccessTools.Method(typeof(ScreenBuffer), nameof(ScreenBuffer.Write),
+                new[] { typeof(string), typeof(bool), typeof(bool), typeof(bool), typeof(List<string>), typeof(int) }), nameof(JournalControlsWrite));
+            Bind(AccessTools.Method(typeof(Popup), nameof(Popup.AskString)), nameof(JournalControlsAsk));
+            Bind(AccessTools.Method(typeof(Popup), nameof(Popup.ShowYesNo)), nameof(JournalControlsDecline));
+            Bind(AccessTools.Method(typeof(GameObject), nameof(GameObject.GetMythicDomain)), nameof(JournalNamingDomain));
+            Bind(AccessTools.Method(typeof(GameObject), nameof(GameObject.GetPronounProvider)), nameof(JournalNamingPronouns));
+            Bind(AccessTools.Method(typeof(JournalAPI), nameof(JournalAPI.GetLandmarkNearest)), nameof(JournalNamingLandmark));
+            Bind(AccessTools.Method(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment)), nameof(JournalNamingRecord));
+            foreach (bool gamepad in new[] { false, true })
+            {
+                journalControls = new JournalControlsFixture { Device = gamepad ? ControlManager.InputDeviceType.Gamepad : ControlManager.InputDeviceType.Keyboard };
+                zone.NamedByPlayer = gamepad;
+                journalControls.Keys.Enqueue(Keys.N);
+                journalControls.Keys.Enqueue(Keys.NumPad4);
+                journalControls.Keys.Enqueue(Keys.NumPad7);
+                Check(new JournalScreen().Show(player) == ScreenReturn.Previous && journalControls.Pushes == 1 && journalControls.Pops == 1
+                    && journalControls.Keys.Count == 0 && zone.BaseDisplayName == name,
+                    "Journal navigation or cancellation changed the original screen result or saved name.");
+                string left = gamepad ? "LB" : "7";
+                string right = gamepad ? "RB" : "9";
+                string deleteKey = gamepad ? "Back" : "del";
+                var expected = new[] {
+                    Choose("[ {{W|日志}} ]", "[ {{W|Journal}} ]"),
+                    Choose($"< {{{{W|{left}}}}} 任务 | 工艺 {{{{W|{right}}}}} >", $"< {{{{W|{left}}}}} Quests | Tinkering {{{{W|{right}}}}} >"),
+                    Choose(" {{W|ESC}} 退出 ", " {{W|ESC}} to exit "),
+                    Choose(" {{W|Ins}} 添加 {{W|Back}} 删除 ", " {{W|Ins}} Add {{W|Back}} - Delete "),
+                    Choose("{{W|N}} 重命名地点", "{{W|N}} - Rename Location"),
+                    Choose($" {{{{W|{deleteKey}}}}} 删除 ", $" {{{{W|{deleteKey}}}}} - Delete "),
+                };
+                Check(expected.All(journalControls.Writes.Contains), "The journal omitted a label or lost a key: "
+                    + string.Join(" / ", expected.Except(journalControls.Writes)));
+                string prompt = gamepad ? Choose("请输入「" + name + "」的新名称。" + StatusMark, "Enter a new name for " + name + ".")
+                    : Choose("请为此地点输入一个名称。" + StatusMark, ClassicJournalDisplayPatch.NewName);
+                Check(journalControls.Prompts.SequenceEqual(new[] { (prompt, 40) }), "The original journal naming prompt or field limit changed.");
+            }
+
+            const string authored = "{{C|Red Rock}}";
+            zone.NamedByPlayer = false;
+            zone.NameContext = "Red Rock";
+            foreach (bool alreadyNamed in new[] { false, true })
+            {
+                journalControls = new JournalControlsFixture { Device = ControlManager.InputDeviceType.Keyboard,
+                    Entry = alreadyNamed ? renamed : authored };
+                journalControls.Keys.Enqueue(Keys.N);
+                journalControls.Keys.Enqueue(Keys.NumPad7);
+                if (alreadyNamed)
+                    zone.DisplayName = authored;
+                lastPopup = null;
+                var result = new JournalScreen().Show(player);
+                string notification = alreadyNamed
+                    ? Choose("你把这处地点的名字从「" + authored + "」改成了「" + renamed + "」。" + StatusMark,
+                        "You stop calling this location '" + authored + "' and start calling it '" + renamed + "'.")
+                    : Choose("你把这处地点命名为「" + authored + "」。" + StatusMark, "You start calling this location '" + authored + "'.");
+                Check(result == ScreenReturn.Previous && zone.NamedByPlayer && zone.HasProperName
+                    && zone.BaseDisplayName == journalControls.Entry && lastPopupLogged && lastPopup == notification
+                    && journalControls.Records.Count == 1, "Naming changed the original result, record or zone update: "
+                    + $"{alreadyNamed}, {result}, {zone.NamedByPlayer}, {zone.HasProperName}, {zone.BaseDisplayName}, "
+                    + $"{lastPopup}, {journalControls.Records.Count}.");
+                var record = journalControls.Records.Single();
+                string expected = alreadyNamed
+                    ? Choose("你不再称一处地点为「" + authored + "」，改称它为「" + renamed + "」。" + StatusMark,
+                        "You stopped calling a location '" + authored + "' and start calling it '" + renamed + "'.")
+                    : Choose("你开始称一处地点为「" + authored + "」。" + StatusMark, "You started calling a location '" + authored + "'.");
+                string oldPlace = alreadyNamed ? authored : Choose("红岩郊外", "the outskirts of Red Rock");
+                Check(record.Text == expected && record.Mural.Contains(oldPlace) && record.Mural.Contains(Calendar.GetMonth())
+                    && record.Mural.Contains(Calendar.GetYear().ToString()) && record.Mural.Contains("=name=")
+                    && record.Gospel.Contains(oldPlace) && record.Gospel.Contains(Choose("乔帕", "Joppa"))
+                    && record.Gospel.Contains("=year=") && record.Gospel.Contains("=name=")
+                    && record.Gospel.Contains("<spice.elements.glass.ruinReason>")
+                    && record.Mural.Contains(journalControls.Entry) && record.Gospel.Contains(journalControls.Entry),
+                    "The location chronicle lost an authored name or the original expansion inputs: " + record);
+                if (chinese)
+                    Check(!record.Mural.Contains("your ", StringComparison.Ordinal)
+                        && record.Mural.EndsWith(StatusMark) && record.Gospel.EndsWith(StatusMark),
+                        "The location chronicle retained an English possessive or lost its round markers.");
+            }
+
+            journalControls = new JournalControlsFixture { Entry = renamed };
+            Check(JournalScreen.HandleInsert(JournalScreen.STR_GENERAL, player) && JournalAPI.GeneralNotes.Single().Text == renamed
+                && journalControls.Prompts.SequenceEqual(new[] { (Choose("请输入日志内容" + StatusMark, "Entry text"), int.MaxValue - 1) }),
+                "Journal notes changed the original input or insert result.");
+            var note = JournalAPI.GeneralNotes.Single();
+            Check(!JournalScreen.HandleDelete(JournalScreen.STR_GENERAL, note, player) && JournalAPI.GeneralNotes.Single() == note
+                && journalControls.Confirmations.SequenceEqual(new[] { Choose("确定删除这条日志吗？" + StatusMark, ClassicJournalDisplayPatch.DeleteEntry) }),
+                "Declining to delete a journal note changed the original entry.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            (GameManager.Instance, Popup._TextConsole, TextConsole.ScrapBuffer, player.Physics, JournalAPI.GeneralNotes) = old;
+            journalControls = null;
+        }
+        System.Console.WriteLine("Classic journal controls, naming and editing verified in " + (chinese ? "zh" : "en") + ".");
     }
 
     private static void VerifyStockJournalTabs(bool chinese, XRLGame game)

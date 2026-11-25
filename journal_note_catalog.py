@@ -17,6 +17,16 @@ TAB = "QudL10n Journal Tab"
 RUMOR = "Gossip and Lore"
 CARAVAN_TEXT = "A {{w|dromad}} caravan"
 MAQQOM_TEXT = "The Palladium Reef was once called Maqqom Yd, the Place outside Itself."
+CLASSIC = "QudL10n.QuestJournal.Journal"
+PLACE_RENAMED = "QudL10n.RightPanelLog.LOC-006303"
+PLACE_NAMED = "QudL10n.RightPanelLog.LOC-006310"
+PLACE_NAME_RECORDS = "QudL10n.LOC-006305"
+CLASSIC_DISPLAYS = {
+    CLASSIC: ("[ {{W|Journal}} ]", "Exit", "Tabs", "Delete", " {{W|del}} - Delete ", "AddDelete", "RenameAction",
+              "RenamePlace", "Enter a name for this location.", "Entry text", "Are you sure you want to delete this entry?"),
+    PLACE_RENAMED: ("Renamed",),
+    PLACE_NAMED: ("Named",),
+}
 
 
 def add(catalog, merged):
@@ -45,4 +55,16 @@ def add(catalog, merged):
     for scope, raw in ((REVEAL, "Observation"), (CHAVVAH, "You discover =note.text|initLowerIfArticle=!"),
                        (SHARE, "The location of =note.text|lowerArticles=")):
         write(scope, raw, reviewed(scope, raw) + MARK)
+    for scope, keys in CLASSIC_DISPLAYS.items():
+        for key in keys:
+            text = reviewed(scope, key)
+            trimmed = text.rstrip()
+            write(scope, key, trimmed + MARK + text[len(trimmed):])
+    names = [key for scope, key in source if scope == PLACE_NAME_RECORDS]
+    if len(names) != 5:
+        raise ValueError(f"Expected five chronicle templates for naming a location, found {len(names)}.")
+    for key in names:
+        write(PLACE_NAME_RECORDS, key, reviewed(PLACE_NAME_RECORDS, key) + MARK)
+    write(PLACE_NAME_RECORDS, "an unnamed place", "一处无名之地" + MARK)
+    write(PLACE_NAME_RECORDS, "Outskirts", "=place=郊外" + MARK)
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)

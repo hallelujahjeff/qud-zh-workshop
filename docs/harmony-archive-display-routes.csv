@@ -196,3 +196,6 @@
 0600A21C,XRL.World.Parts.Bed.AttemptSleep,0.145.0,Harmony 直接挂钩,11 条失败文本双语回放，实跑三项原版时间选项与取消，保留床具和睡眠时长
 06006F1E,XRL.World.Capabilities.Firefighting.AttemptFirefightingCore,0.145.0,Harmony 弹窗挂钩及既有日志出口,实跑五个原版弹窗并复核四处共用日志调用，保留原判定、颜色和对象参数
 0600269B,Qud.API.JournalMapNote.Reveal,0.145.0,证实现有共用显示出口,双语实跑十三种原版发现提示和未知分类诊断，保留名称、状态与静默和去重条件
+0600D4ED,XRL.UI.JournalScreen.Show,0.146.0,Harmony 直接挂钩,键鼠与手柄实跑原绘制和地点命名，保留原标签身份、输入结果、日期及六处纪事参数
+0600D4E9,XRL.UI.JournalScreen.HandleInsert,0.146.0,Harmony 直接挂钩,实跑新增笔记并保留输入原文和字段长度
+0600D4EA,XRL.UI.JournalScreen.HandleDelete,0.146.0,Harmony 直接挂钩及既有食谱挂钩,三处确认复用同一译文，验证拒绝删除和食谱专用路径
