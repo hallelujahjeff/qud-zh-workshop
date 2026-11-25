@@ -7,18 +7,276 @@ using System.Reflection.Emit;
 using System.Runtime.Serialization;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using ConsoleLib.Console;
 using HarmonyLib;
+using Qud.UI;
 using XRL;
 using XRL.Blueprints;
 using XRL.Collections;
 using XRL.Core;
 using XRL.Language;
+using XRL.UI;
 using XRL.World;
+using XRL.World.Effects;
 using XRL.World.Parts;
+using XRL.World.Parts.Skill;
 
 internal static partial class QuestPreviewProbe
 {
     private static Dictionary<GameObject, string> missileNames;
+
+    private sealed class MissilePickerFixture
+    {
+        internal GameObject Target;
+        internal bool Advanced;
+        internal int MenuIndex;
+        internal string MenuTitle;
+        internal IReadOnlyList<string> MenuLabels;
+        internal readonly Queue<Keys> Keys = new();
+        internal readonly List<string> Draws = new();
+        internal readonly List<string> Errors = new();
+        internal int Entered, Exited;
+    }
+
+    private static MissilePickerFixture missilePicker;
+
+    private static bool MissilePickerPush(string NewView)
+    {
+        Check(NewView == "FireMissileWeapon", "The picker changed its game view identifier.");
+        missilePicker.Entered++;
+        return false;
+    }
+
+    private static bool MissilePickerPop()
+    {
+        missilePicker.Exited++;
+        return false;
+    }
+
+    private static bool MissilePickerInput(ref Keys __result)
+    {
+        Check(missilePicker.Keys.Count > 0, "The picker did not take the expected stock exit.");
+        __result = missilePicker.Keys.Dequeue();
+        return false;
+    }
+
+    private static bool MissilePickerReady(ref bool __result) { __result = true; return false; }
+
+    private static bool MissilePickerDraw()
+    {
+        if (Options.ModernUI)
+            missilePicker.Draws.Add(PickTargetWindow.currentText);
+        return false;
+    }
+
+    private static bool MissilePickerWrite(ScreenBuffer __instance, string s, ref ScreenBuffer __result)
+    {
+        missilePicker.Draws.Add(s);
+        __result = __instance;
+        return false;
+    }
+
+    private static bool MissilePickerControls(string id, ref string __result)
+    {
+        __result = id switch {
+            "Accept" => "A", "CmdLockUnlock" => "L", "CmdMarkTarget" => "M", "CmdMissileWeaponMenu" => "B",
+            "CmdAltFire1" => "1", "CmdAltFire2" => "2", "CmdAltFire3" => "3", "CmdAltFire4" => "4", _ => id,
+        };
+        return false;
+    }
+
+    private static bool MissilePickerCriteria(ref bool __result) { __result = missilePicker.Advanced; return false; }
+    private static bool MissilePickerTarget(ref GameObject __result) { __result = missilePicker.Target; return false; }
+    private static bool MissilePickerReject(string Message) { missilePicker.Errors.Add(Message); return false; }
+
+    private static bool MissilePickerMenu(string Title, IReadOnlyList<string> Options, bool AllowEscape, ref int __result)
+    {
+        Check(AllowEscape, "The original missile mode menu ceased to allow cancellation.");
+        missilePicker.MenuTitle = Title;
+        missilePicker.MenuLabels = Options.ToArray();
+        __result = missilePicker.MenuIndex;
+        return false;
+    }
+
+    private static void VerifyMissilePicker(bool chinese, string catalogPath, string auditDirectory)
+    {
+        const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
+        const string scope = "QudL10n.CombatDamage.Targeting";
+        var caption = AccessTools.DeclaredMethod(AccessTools.TypeByName(ns + "MissileTargetingPatch"), "Caption");
+        var keys = XElement.Load(catalogPath).Elements("string").Where(row => (string)row.Attribute("Context") == scope)
+            .ToDictionary(row => (string)row.Attribute("ID"), row => (string)row.Attribute("Value"));
+        var picker = AccessTools.Method(typeof(MissileWeapon), nameof(MissileWeapon.ShowPicker));
+        var stock = PatchProcessor.GetOriginalInstructions(picker);
+        var applied = PatchProcessor.GetCurrentInstructions(picker);
+        var raw = stock.Where(op => op.opcode == OpCodes.Ldstr && op.operand is string text && keys.ContainsKey(text)).Select(op => (string)op.operand).ToArray();
+        var hooked = applied.Select((op, index) => (op, index)).Where(entry => entry.op.Calls(caption))
+            .Select(entry => (string)applied[entry.index - 1].operand).ToArray();
+        Check(raw.SequenceEqual(hooked) && raw.Distinct().Count() == keys.Count - 1, "Missile picker lost an archived literal or changed its order.");
+        var evidence = new List<string> { "Case,Display" };
+        void Record(string scenario, string text)
+            => evidence.Add("\"" + scenario + "\",\"" + text.Replace("\"", "\"\"").Replace("\n", " ") + "\"");
+        foreach (string key in raw.Distinct())
+        {
+            string display = (string)caption.Invoke(null, new object[] { key });
+            string expected = keys[key];
+            if (key == " {{K||" || key.EndsWith(" (") || (key.StartsWith(" - ") && key.EndsWith(" ")))
+                expected = expected.Replace(StatusMark, "");
+            Check(display == (chinese ? expected : key), "A stock targeting fragment resolved incorrectly: " + key);
+            Record(key, display);
+        }
+        foreach (var (ticks, rounds) in new[] { (0, 1), (1, 1), (10, 1), (11, 2), (21, 3), (99, 10) })
+        {
+            string display = MissileWeapon.GetRoundCooldown(ticks);
+            string number = "{{C|" + rounds + "}}";
+            Check(display == (chinese ? "（" + number + " 回合）" + StatusMark : "(" + number + (rounds == 1 ? " turn)" : " turns)")),
+                "The missile cooldown changed its original rounding: " + display);
+            Record("cooldown " + ticks, display);
+        }
+
+        var fixture = new Harmony("hallelujahjeff.qud.zh.missile-picker.fixture");
+        void Prefix(MethodBase target, string adapter) => fixture.Patch(target,
+            prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), adapter)) { priority = Priority.First });
+        var original = (XRLCore.Core, GameManager.Instance, Popup._TextConsole, TextConsole.ScrapBuffer,
+            Options.ModernUI, Keyboard.CurrentMouseEvent, PickTargetWindow.currentMode, PickTargetWindow.currentText);
+        var locking = AccessTools.Field(typeof(MissileWeapon), "LockActive");
+        var previouslyLocked = locking.GetValue(null);
+        var cooldownField = AccessTools.Field(typeof(Rifle_OneShot), "CommandCooldown");
+        var core = Blank<XRLCore>();
+        core.Game = Blank<XRLGame>();
+        core.Game.ZoneManager = new ZoneManager();
+        var player = new GameObject();
+        var target = new GameObject();
+        GC.SuppressFinalize(player);
+        GC.SuppressFinalize(target);
+        var zone = new Zone(1, 1);
+        var cell = zone.GetCell(0, 0);
+        player.Physics = new Physics { ParentObject = player, _CurrentCell = cell };
+        core.Game.Player = new GamePlayer { _Body = player };
+        var aim = new Rifle_DrawABead { ParentObject = player };
+        var ultra = new Rifle_OneShot { ParentObject = player };
+        var cooldown = new CommandCooldown("CommandRifleOneShot", 0);
+        cooldownField.SetValue(ultra, cooldown);
+        foreach (var part in new BaseSkill[] { aim, ultra, new Rifle_SuppressiveFire(), new Rifle_FlatteningFire(),
+            new Rifle_WoundingFire(), new Rifle_DisorientingFire(), new Rifle_SureFire(), new Rifle_BeaconFire() })
+            player.AddPart(part, DoRegistration: false);
+        try
+        {
+            XRLCore.Core = core;
+            GameManager.Instance = Blank<GameManager>();
+            Popup._TextConsole = Blank<TextConsole>();
+            TextConsole.ScrapBuffer = ScreenBuffer.create(80, 25);
+            Prefix(AccessTools.Method(typeof(GameManager), nameof(GameManager.PushGameView)), nameof(MissilePickerPush));
+            Prefix(AccessTools.Method(typeof(GameManager), nameof(GameManager.PopGameView)), nameof(MissilePickerPop));
+            Prefix(AccessTools.Method(typeof(XRLCore), nameof(XRLCore.RenderMapToBuffer)), nameof(SkipConsumedUi));
+            Prefix(AccessTools.Method(typeof(TextConsole), nameof(TextConsole.LoadScrapBuffers)), nameof(SkipConsumedUi));
+            Prefix(AccessTools.Method(typeof(TextConsole), nameof(TextConsole.DrawBuffer)), nameof(MissilePickerDraw));
+            Prefix(AccessTools.Method(typeof(ScreenBuffer), nameof(ScreenBuffer.Write),
+                new[] { typeof(string), typeof(bool), typeof(bool), typeof(bool), typeof(List<string>), typeof(int) }), nameof(MissilePickerWrite));
+            Prefix(AccessTools.Method(typeof(ControlManager), nameof(ControlManager.getCommandInputFormatted)), nameof(MissilePickerControls));
+            Prefix(AccessTools.Method(typeof(ControlManager), nameof(ControlManager.getCommandInputDescription)), nameof(MissilePickerControls));
+            Prefix(AccessTools.Method(typeof(Keyboard), nameof(Keyboard.kbhit)), nameof(MissilePickerReady));
+            Prefix(AccessTools.Method(typeof(Keyboard), nameof(Keyboard.getvk)), nameof(MissilePickerInput));
+            Prefix(AccessTools.Method(typeof(Cell), nameof(Cell.GetCombatTarget)), nameof(MissilePickerTarget));
+            Prefix(AccessTools.Method(typeof(Popup), nameof(Popup.PickOption)), nameof(MissilePickerMenu));
+            Prefix(AccessTools.Method(typeof(Popup), nameof(Popup.ShowFail)), nameof(MissilePickerReject));
+            foreach (Type type in new[] { typeof(Rifle_FlatteningFire), typeof(Rifle_DisorientingFire), typeof(Rifle_BeaconFire) })
+                Prefix(AccessTools.Method(type, "MeetsCriteria"), nameof(MissilePickerCriteria));
+
+            void Reset(bool modern, bool marked, bool advanced, int ticks, params Keys[] inputs)
+            {
+                Options.ModernUI = modern;
+                locking.SetValue(null, advanced);
+                Keyboard.CurrentMouseEvent = new Keyboard.MouseEvent("Command:CmdMissileWeaponMenu");
+                missilePicker = new MissilePickerFixture { Target = target, Advanced = advanced };
+                target.Effects.Clear();
+                if (marked)
+                    target.Effects.Add(new RifleMark(player) { Object = target });
+                cooldown.Segments = ticks;
+                foreach (Keys key in inputs)
+                    missilePicker.Keys.Enqueue(key);
+            }
+
+            string Run(AllowVis visibility, FireType expected, bool accepted)
+            {
+                var actual = FireType.Normal;
+                var shot = MissileWeapon.ShowPicker(0, 0, false, visibility, 6, true, null, ref actual);
+                Check(actual == expected && (shot != null) == accepted && (shot == null || shot.Path.Last() == cell)
+                    && missilePicker.Entered == 1 && missilePicker.Exited == 1 && missilePicker.Keys.Count == 0,
+                    "The targeting text changed the selected cell, mode or original exit behavior.");
+                return string.Join(" ", missilePicker.Draws);
+            }
+
+            string Text(string zh, string en) => chinese ? zh : en;
+            foreach (bool modern in new[] { false, true })
+            foreach (bool marked in new[] { false, true })
+            foreach (bool advanced in new[] { false, true })
+            {
+                Reset(modern, marked, advanced, marked && advanced ? 21 : 0, Keys.Escape);
+                string display = Run(AllowVis.Any, FireType.Normal, false);
+                string[] alternate = advanced ? new[] { "平射", "扰乱射击", "信标射击" } : new[] { "压制射击", "致伤射击", "必中射击" };
+                string[] stockModes = advanced ? new[] { "Flattening Fire", "Disorienting Fire", "Beacon Fire" }
+                    : new[] { "Suppressive Fire", "Wounding Fire", "Sure Fire" };
+                Check(display.Contains(Text("选择 | " + (advanced ? "解除锁定（" : "锁定（"), "select | " + (advanced ? "unlock (" : "lock (")))
+                    && display.Contains("{{W|A}}") && display.Contains(Text("L）", "L)"))
+                    && display.Contains(Text(marked ? "已标记目标" : "标记目标", marked ? "marked target" : "mark target"))
+                    && display.Contains(Text("究极射击", "Ultra Fire"))
+                    && (chinese ? alternate : stockModes).All(label => display.Contains(label))
+                    && (!modern || display.Contains(Text("发射远程武器", "Fire Missile Weapon")))
+                    && (!chinese || !display.Contains("{{K||")),
+                    "The modern or classic targeting display lost a bound option or style: " + display);
+                if (!marked)
+                    Check(Regex.Matches(display, Regex.Escape(Text("（目标未标记）", " (not marked)"))).Count == 4,
+                        "The original disabled options were not shown for an unmarked target.");
+                if (marked && advanced)
+                    Check(display.Contains(Text("（{{C|3}} 回合）", "({{C|3}} turns)")), "The live ultra cooldown lost its round count.");
+                Record((modern ? "modern" : "classic") + " marked=" + marked + " advanced=" + advanced, display);
+            }
+
+            Reset(true, false, false, 0, Keys.MouseEvent);
+            Run(AllowVis.Any, FireType.Mark, true);
+            Check(missilePicker.MenuTitle == Text("选择射击模式" + StatusMark, "Select Fire Mode")
+                && missilePicker.MenuLabels.SequenceEqual(new[] { Text("标记目标" + StatusMark, "mark target") }),
+                "The original marking menu lost its caption or selection.");
+            Reset(true, false, false, 0, Keys.MouseEvent, Keys.L, Keys.Escape);
+            missilePicker.MenuIndex = -1;
+            string canceled = Run(AllowVis.Any, FireType.Normal, false);
+            Check(canceled.Contains(Text("锁定（", "select | lock (")) && canceled.Contains(Text("解除锁定（", "select | unlock ("))
+                && (bool)locking.GetValue(null), "Canceling the fire menu or toggling the lock changed the original controls.");
+            for (int index = 0; index < 4; index++)
+            {
+                Reset(true, true, true, 0, Keys.MouseEvent);
+                missilePicker.MenuIndex = index;
+                // The offline core has no cooldown scheduler. Ultra's original test flag disables assigning a new cooldown here.
+                core.cool = true;
+                Run(AllowVis.Any, new[] { FireType.FlatteningFire, FireType.DisorientingFire, FireType.BeaconFire, FireType.OneShot }[index], true);
+                string[] expected = chinese ? new[] { "平射", "扰乱射击", "信标射击", "究极射击" }
+                    : new[] { "Flattening Fire", "Disorienting Fire", "Beacon Fire", "Ultra Fire" };
+                Check(missilePicker.MenuLabels.SequenceEqual(expected.Select(label => chinese ? label + StatusMark : label)),
+                    "The missile mode menu changed option order or captions.");
+            }
+            foreach (var (vis, zh, en) in new[] {
+                (AllowVis.OnlyVisible, "只能选择视野内的格子！", "You may only select a visible square!"),
+                (AllowVis.OnlyExplored, "只能选择已探索的格子！", "You may only select an explored square!"),
+            })
+            foreach (Keys key in new[] { Keys.D1, Keys.D2, Keys.D3, Keys.D4, Keys.Enter })
+            {
+                Reset(true, true, false, 0, key, Keys.Escape);
+                Run(vis, FireType.Normal, false);
+                Check(missilePicker.Errors.SequenceEqual(new[] { Text(zh + StatusMark, en) }),
+                    "A blocked shot lost its original rejection or changed the choice.");
+            }
+            File.WriteAllLines(Path.Combine(auditDirectory, "harmony-missile-picker-" + (chinese ? "zh" : "en") + ".csv"), evidence);
+            Console.WriteLine("Missile picker: every bound fragment, both UI modes, five stock menu selections, cancellation, round counts, and ten invalid targeting paths.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            (XRLCore.Core, GameManager.Instance, Popup._TextConsole, TextConsole.ScrapBuffer,
+                Options.ModernUI, Keyboard.CurrentMouseEvent, PickTargetWindow.currentMode, PickTargetWindow.currentText) = original;
+            locking.SetValue(null, previouslyLocked);
+            missilePicker = null;
+        }
+    }
 
     [HarmonyPatch]
     private static class MissileNameProbe
@@ -54,6 +312,7 @@ internal static partial class QuestPreviewProbe
         var patch = Assembly.GetExecutingAssembly().GetType(ns + "MissileNoticePatch");
         if (patch == null)
             return;
+        VerifyMissilePicker(chinese, catalogPath, Path.GetDirectoryName(auditPath));
         var render = patch.GetMethod("Render", PrivateStatic);
         var translateOutcome = patch.GetMethod("TranslateOutcome", PrivateStatic);
         var missileHit = AccessTools.Method(typeof(MissileWeapon), "MissileHit");

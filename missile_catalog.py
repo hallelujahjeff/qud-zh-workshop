@@ -10,6 +10,7 @@ from quest_catalog import CLEAN, read_catalogs
 
 
 SCOPE = "HallelujahJeff.QudZh.Missile"
+TARGETING = "QudL10n.CombatDamage.Targeting"
 STRATEGY = "localized_missile_hit_branch"
 MENTAL = ", but your mental attack has no effect"
 
@@ -96,9 +97,19 @@ def generate(release, audit, catalog):
     add("MentalShield", table["QudL10n.RightPanelLog.MissileOutcome", MENTAL])
     # This stock producer has only English singular and plural forms and carries no names.
     add("Grapple", "，但仍然挂住了")
+    targeting = {raw: CLEAN.sub("", text) for (context, raw), text in table.items() if context == TARGETING}
+    if len(targeting) != 38 or not targeting["Cooldown"]:
+        raise ValueError("The reviewed missile targeting table has changed.")
+    targeting[" {{K||"] = " {{K|"
+    for raw, text in sorted(targeting.items()):
+        label = text.rstrip()
+        ET.SubElement(root, "string", Context=TARGETING, ID=raw, Value=label + "〔第2轮〕" + text[len(label):],
+                      QudL10nScoped="true")
     source = ["namespace HallelujahJeff.QudZhWorkshopProbe", "{", "    internal static class MissileRules",
               "    {", "        internal static readonly MissileRule[] Entries =", "        {"]
     source.extend(rules[offset] for offset in sorted(rules))
+    source.extend(["        };", "        internal static readonly string[] TargetingKeys =", "        {"])
+    source.extend(f"            {json.dumps(raw)}," for raw in sorted(targeting.keys() - {"Cooldown"}))
     source.extend(["        };", "    }", "}", ""])
     ET.indent(root, space="  ")
     return "\n".join(source).encode("utf-8"), ET.tostring(root, encoding="utf-8", xml_declaration=True), len(rules)

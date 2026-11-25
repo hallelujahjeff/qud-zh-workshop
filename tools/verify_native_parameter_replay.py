@@ -23,6 +23,7 @@ from upstream_lookup_catalog import (
     replay_expected,
 )
 from map_secret_catalog import COMPOSED_IDS, EXISTING_FIXED, audited_labels
+from missile_catalog import TARGETING
 from place_catalog import VISIT_SCOPE
 from status_notice_catalog import (
     DAMAGE_DEFAULT, DAMAGE_IMPALEMENT, DAMAGE_SHRAPNEL, HOOKED_BREAK, IMPALER, LATCH_DETAILS, MARK as STATUS_MARK, MEAL, SPOT,
@@ -247,7 +248,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(context for context, _ in TRADE_CATEGORY_UI)
     runtime_only.update({CODA_SHRINE, QUEST_ACTION_DISPLAY})
     runtime_only.update({CONK, ITEM_NAMING, RELIC_NAMES})
-    runtime_only.update(ZONE_ENTRY_TITLES | ZONE_NAME_CONTEXTS | {ZONE_ENTRY_NOTES})
+    runtime_only.update(ZONE_ENTRY_TITLES | ZONE_NAME_CONTEXTS | {ZONE_ENTRY_NOTES, TARGETING})
     runtime_only.update(DEPLOYMENT_NAME_SCOPES)
     runtime_only.update(FOOD_SCOPE)
     runtime_only.update(RECOVERY_SCOPE)

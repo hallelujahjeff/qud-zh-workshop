@@ -12,6 +12,52 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using Directions = XRL.Rules.Directions;
     using XRL.World;
     using XRL.World.Parts;
+    using XRL.World.Text;
+
+    [HarmonyPatch]
+    internal static class MissileTargetingPatch
+    {
+        private const string Scope = "QudL10n.CombatDamage.Targeting";
+        private const string DisabledColor = " {{K||";
+
+        private static string Caption(string raw)
+        {
+            if (!QuestText.IsChinese || !Strings.TryGetString(Scope, raw, out string text) || string.IsNullOrEmpty(text))
+                return raw;
+            // These fragments are followed by the original control key or countdown.
+            return raw == DisabledColor || raw.EndsWith(" (", StringComparison.Ordinal)
+                || (raw.StartsWith(" - ", StringComparison.Ordinal) && raw.EndsWith(" ", StringComparison.Ordinal))
+                ? NativeParameterReplacers.StripRoundMarks(text) : text;
+        }
+
+        [HarmonyPatch(typeof(MissileWeapon), nameof(MissileWeapon.ShowPicker))]
+        [HarmonyTranspiler]
+        private static IEnumerable<CodeInstruction> Picker(IEnumerable<CodeInstruction> instructions)
+        {
+            var keys = new HashSet<string>(MissileRules.TargetingKeys, StringComparer.Ordinal);
+            foreach (var instruction in instructions)
+            {
+                yield return instruction;
+                if (instruction.opcode == OpCodes.Ldstr && instruction.operand is string raw && keys.Contains(raw))
+                    yield return CodeInstruction.Call(typeof(MissileTargetingPatch), nameof(Caption));
+            }
+        }
+
+        [HarmonyPatch(typeof(MissileWeapon), nameof(MissileWeapon.GetRoundCooldown))]
+        [HarmonyPostfix]
+        private static void Cooldown(ref string __result)
+        {
+            const string prefix = "({{C|";
+            if (!QuestText.IsChinese || __result == null || !__result.StartsWith(prefix, StringComparison.Ordinal))
+                return;
+            int end = __result.IndexOf("}} turn", StringComparison.Ordinal);
+            if (end < prefix.Length || (__result[end..] != "}} turn)" && __result[end..] != "}} turns)")
+                || !int.TryParse(__result.AsSpan(prefix.Length, end - prefix.Length), out int rounds)
+                || !Strings.TryGetString(Scope, "Cooldown", out string frame) || string.IsNullOrEmpty(frame))
+                return;
+            __result = frame.StartReplace().SetArgument("rounds", rounds).ToString();
+        }
+    }
 
     internal enum MissileSource { None, MessageOrigin, Attacker, Owner }
     internal enum MissileTarget { None, Actor, SelfOrigin, SelfOwner }

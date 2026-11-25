@@ -115,3 +115,5 @@
 06006C71,XRL.World.ZoneManager.GetZoneDisplayName,0.103.0,Harmony 直接挂钩,进入区域的标题复用原版地名与深度生成。分别实跑地表、地下、地上、原版地名、自定义名及完整地区上下文
 06006EC4,XRL.World.Capabilities.AutoAct.GetDescription,0.102.0,原生字符串模板,原方法九个输出路径实跑证明已调用中文资源。挖掘状态、休息两种输入和未知移动输入保留各自分支
 06006F08,XRL.World.Capabilities.AutoexploreGuard.DoSanityCheck,0.102.0,共用显示出口,实跑阻挡、绕圈和无进展三条中断原因。原始原因、回合、计数和日志颜色一致
+0600B118,XRL.World.Parts.MissileWeapon.GetRoundCooldown,0.104.0,Harmony 直接挂钩,实跑六组原版冷却值，保留原向上取整、单复数英文回退与青色数字
+0600B119,XRL.World.Parts.MissileWeapon.ShowPicker,0.104.0,Harmony 直接挂钩,实跑现代与经典瞄准、五种菜单选择、取消、锁定切换、究极射击冷却和十条拒绝分支。另静态核验三类原版不可达的冷却分支
