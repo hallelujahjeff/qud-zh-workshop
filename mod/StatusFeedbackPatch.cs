@@ -1182,6 +1182,105 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(EnergyStorage), nameof(EnergyStorage.GetChargeStatus))]
+    internal static class EnergyChargeDisplayPatch
+    {
+        [ThreadStatic] internal static int Sorting;
+
+        private static void Postfix(string Style, ref string __result)
+        {
+            // The stock cache stays in English. Apply the current language to its returned display value.
+            if (Sorting != 0 || Style is "amount" or "percentage" or "roughpercentage" || !QuestText.IsChinese || __result == null || __result.Length < 7
+                || __result[3] != '|' || !__result.StartsWith("{{", StringComparison.Ordinal)
+                || !__result.EndsWith("}}", StringComparison.Ordinal))
+                return;
+            string label = ClassicInterfaceText.Find("Energy Charge Status " + Style, __result[4..^2]);
+            if (label != null)
+                __result = __result[..4] + NativeParameterReplacers.StripRoundMarks(label) + "}}" + CombatNoticeText.Mark;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class EnergyChargeTagPatch
+    {
+        internal const string Scope = "QudL10n.ItemEquipment.Device.ChargeTag";
+
+        private static IEnumerable<MethodBase> TargetMethods()
+            => new[] { typeof(Capacitor), typeof(Circuitry), typeof(Clockwork), typeof(EnergyCell), typeof(Flywheel), typeof(IntegratedPowerSystems) }
+                .Select(part => AccessTools.DeclaredMethod(part, nameof(IPart.HandleEvent), new[] { typeof(GetDisplayNameEvent) }));
+
+        private static void Prefix(GetDisplayNameEvent E, out bool __state)
+        {
+            __state = E.ForSort;
+            if (__state)
+                EnergyChargeDisplayPatch.Sorting++;
+        }
+
+        private static void Finalizer(bool __state)
+        {
+            if (__state)
+                EnergyChargeDisplayPatch.Sorting--;
+        }
+
+        private static void AddTag(GetDisplayNameEvent display, string original, int order, string component, string status)
+        {
+            if (!display.ForSort && QuestText.IsChinese)
+            {
+                string name = ClassicInterfaceText.Find(Scope, component) ?? component;
+                original = (component == null ? CharacterSheetText.Frame(Scope, "StatusOnly", ("status", status))
+                    : CharacterSheetText.Frame(Scope, "ComponentStatus", ("component", name), ("status", status))) ?? original;
+            }
+            display.AddTag(original, order);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var add = AccessTools.DeclaredMethod(typeof(GetDisplayNameEvent), nameof(GetDisplayNameEvent.AddTag));
+            int site = code.FindIndex(op => op.Calls(add));
+            int status = code.FindIndex(op => op.operand is MethodInfo method && method.Name == nameof(EnergyCell.ChargeStatus)
+                && method.ReturnType == typeof(string) && method.GetParameters().Length == 0);
+            if (site < 0 || code.FindLastIndex(op => op.Calls(add)) != site || status < 0 || !code[status + 1].IsStloc())
+                return code;
+            var loadStatus = CodeInstruction.LoadLocal(code[status + 1].LocalIndex());
+            var description = AccessTools.DeclaredField(original.DeclaringType, "Description");
+            var arguments = description == null ? new[] { new CodeInstruction(OpCodes.Ldnull), loadStatus }
+                : new[] { CodeInstruction.LoadArgument(0), new CodeInstruction(OpCodes.Ldfld, description), loadStatus };
+            arguments[0].MoveLabelsFrom(code[site]);
+            code[site].opcode = OpCodes.Call;
+            code[site].operand = AccessTools.DeclaredMethod(typeof(EnergyChargeTagPatch), nameof(AddTag));
+            code.InsertRange(site, arguments);
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(IPowerTransmission), nameof(IPowerTransmission.GetBehaviorDescription))]
+    internal static class PowerTransmissionDescriptionPatch
+    {
+        private const string Scope = "QudL10n.ItemEquipment.Device.Transmission";
+
+        private static string Name(string category, string source)
+            => ClassicInterfaceText.Find(Scope + "." + category, source) ?? source;
+
+        private static bool Prefix(IPowerTransmission __instance, ref string __result)
+        {
+            if (!QuestText.IsChinese)
+                return true;
+            var part = __instance;
+            string kind = part.IsConduit ? "Conduit" : part.IsProducer ? "Producer" : part.IsConsumer ? "Consumer" : "Relay";
+            string template = ClassicInterfaceText.Find(Scope, kind);
+            if (template == null)
+                return true;
+            string medium = part.GetPowerTransmissionType() + " " + part.Substance;
+            string assembly = ClassicInterfaceText.Find("QudL10n Power Readout Assembly", part.Assembly) ?? part.Assembly;
+            __result = template.StartReplace().SetArgument("assembly", NativeParameterReplacers.StripRoundMarks(assembly), Silent: true)
+                .SetArgument("medium", NativeParameterReplacers.StripRoundMarks(Name("Medium", medium)), Silent: true)
+                .SetArgument("activity", NativeParameterReplacers.StripRoundMarks(Name("Activity", part.Activity)), Silent: true)
+                .SetArgument("constituent", NativeParameterReplacers.StripRoundMarks(Name("Constituent", part.Constituent)), Silent: true).ToString();
+            return false;
+        }
+    }
+
     [HarmonyPatch(typeof(Effect), nameof(Effect.GetStateDescription))]
     internal static class StuckStatePatch
     {

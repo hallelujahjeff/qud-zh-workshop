@@ -318,6 +318,12 @@ internal static partial class QuestPreviewProbe
         var missileHit = AccessTools.Method(typeof(MissileWeapon), "MissileHit");
         var stock = PatchProcessor.GetOriginalInstructions(missileHit);
         var current = PatchProcessor.GetCurrentInstructions(missileHit);
+        var criticalParticle = AccessTools.DeclaredMethod(typeof(HallelujahJeff.QudZhWorkshopProbe.MeleeNoticeText), "CriticalParticle");
+        int particle = current.FindIndex(op => op.LoadsConstant("*critical hit*"));
+        Check(particle >= 0 && current[particle + 1].Calls(criticalParticle)
+            && current.Count(op => op.Calls(criticalParticle)) == 1
+            && HallelujahJeff.QudZhWorkshopProbe.MeleeNoticeText.CriticalParticle("*critical hit*") == (chinese ? "*暴击*〔第2轮〕" : "*critical hit*"),
+            "The missile critical particle did not keep its original display site or use the shared translation.");
         var offsets = (int[])Assembly.GetExecutingAssembly().GetType(ns + "FixedNoticePatch")
             .GetMethod("StockOffsets", PrivateStatic).Invoke(null, new[] { stock });
         var rules = (Array)Assembly.GetExecutingAssembly().GetType(ns + "MissileRules")

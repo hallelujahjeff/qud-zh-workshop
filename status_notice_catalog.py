@@ -38,6 +38,11 @@ LIFE_DRAIN_FEEDBACK = {
 SUBMERGED_DENIAL = ("QudL10n.RightPanelLog.Submerged", "You cannot do that while submerged.")
 ACTIVE_PART_NAMES = "QudL10n.ItemEquipment.Device.StatusName"
 EQUIPMENT_POWER = "QudL10n.ItemEquipment.DeviceFeedback"
+CHARGE_TAG = "QudL10n.ItemEquipment.Device.ChargeTag"
+CHARGE_STATUS_PREFIX = "Energy Charge Status "
+POWER_TRANSMISSION = "QudL10n.ItemEquipment.Device.Transmission"
+POWER_ASSEMBLY = "QudL10n Power Readout Assembly"
+TURRET_CHIRP = ("QudL10n.RightPanelLog.LOC-014497", "Chirp")
 POWER_CELL_SLAG = ("QudL10n.RightPanelLog.LOC-004527", "=objectName1= burns into bright slag.")
 CELL_SUPPLY_TITLE = ("EnergyAmmoLoader SupplyWithCell PickOption",
                      "Select =already.sign:one:another= of your cells to supply =object.the.name= with, if desired.")
@@ -370,6 +375,15 @@ def add(catalog, merged, release, audit):
         write(scope, key, CLEAN.sub("", value(inputs[scope, key])) + MARK)
     for key, text in EQUIPMENT_POWER_TEXT.items():
         write(EQUIPMENT_POWER, key, text + MARK)
+    charge_labels = {key: value(node) for key, node in inputs.items() if key[0].startswith(CHARGE_STATUS_PREFIX)}
+    if len(charge_labels) != 42:
+        raise ValueError("The stock seven-style charge table is incomplete")
+    for (scope, key), text in charge_labels.items():
+        write(scope, key, CLEAN.sub("", text) + MARK)
+    for (scope, key), node in inputs.items():
+        if scope == CHARGE_TAG or scope == POWER_ASSEMBLY or scope.startswith(POWER_TRANSMISSION):
+            write(scope, key, CLEAN.sub("", value(node)) + MARK)
+    write(*TURRET_CHIRP, CLEAN.sub("", value(inputs[TURRET_CHIRP])) + MARK)
     for (scope, key), node in inputs.items():
         if scope in (ACTIVE_PART_NAMES, ACTIVE_PART_NAMES + ".ButcheryTool"):
             write(scope, key, CLEAN.sub("", value(node)))

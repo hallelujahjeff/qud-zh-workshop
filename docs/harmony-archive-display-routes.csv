@@ -347,3 +347,14 @@
 0600A52F,XRL.World.Parts.IActivePart.HandleEvent(GetShortDescriptionEvent),0.168.0,既有设备共用状态格式器,实跑设备查看页显示条件满足与未满足及工匠菜单条件
 0600B9D7,XRL.World.Parts.PowerSwitch.HandleEvent(GetInventoryActionsAlwaysEvent),0.168.0,既有工坊原生操作 XML,实读原 XML 动作文本及按键和命令 ID
 0600B9F0,XRL.World.Parts.RemotePowerSwitch.HandleEvent(GetInventoryActionsEvent),0.168.0,既有工坊原生操作 XML,实读原 XML 动作文本及按键和命令 ID
+06006EFE,XRL.World.Capabilities.EnergyStorage.GetChargeStatus,0.169.0,Harmony 电量标签共用显示挂钩,双语实跑七样式的六档及缓存命中。验证百分比与数值分支
+0600B800,XRL.World.Parts.Capacitor.HandleEvent(GetDisplayNameEvent),0.169.0,Harmony 部件电量名称标签挂钩,实跑电容器及自定义带色名称。保留参考名称和排序条件
+0600B827,XRL.World.Parts.Circuitry.HandleEvent(GetDisplayNameEvent),0.169.0,Harmony 部件电量名称标签挂钩,实跑电路的原颜色、无供能抑制及排序键
+0600B83D,XRL.World.Parts.Clockwork.HandleEvent(GetDisplayNameEvent),0.169.0,Harmony 部件电量名称标签挂钩,实跑发条机构标签和工匠菜单条件
+0600B867,XRL.World.Parts.EnergyCell.HandleEvent(GetDisplayNameEvent),0.169.0,Harmony 电池电量名称标签挂钩,实跑无组件名标签。保留颜色、原排序键和无供能抑制
+0600B8BE,XRL.World.Parts.Flywheel.HandleEvent(GetDisplayNameEvent),0.169.0,Harmony 部件电量名称标签挂钩,实跑飞轮状态和工匠菜单条件
+0600B97E,XRL.World.Parts.IntegratedPowerSystems.HandleEvent(GetDisplayNameEvent),0.169.0,Harmony 部件电量名称标签挂钩,实跑集成供能标签和原始不限最大电量的状态
+0600B94E,XRL.World.Parts.IPowerTransmission.GetBehaviorDescription,0.169.0,Harmony 传动系统行为描述挂钩,双语实跑四种系统和四种职责。保留原职责优先顺序
+0600B916,XRL.World.Parts.IPowerTransmission.HandleEvent(GetShortDescriptionEvent),0.169.0,沿用原版设备详情出口,实跑设备详情拼接四类系统的十六种描述
+06007967,XRL.World.AI.GoalHandlers.Kill.TryMissileWeapon,0.169.0,Harmony 听觉方位提示挂钩,实跑炮塔预热和右侧日志。核对可闻与静默及原回合消耗
+0600B131,XRL.World.Parts.MissileWeapon.MissileHit,0.169.0,Harmony 暴击粒子及既有命中片段,核对暴击原调用点与共用译文。复跑精神攻击无效和后续片段

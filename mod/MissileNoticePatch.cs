@@ -11,6 +11,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.Language;
     using Directions = XRL.Rules.Directions;
     using XRL.World;
+    using XRL.World.AI.GoalHandlers;
     using XRL.World.Parts;
     using XRL.World.Parts.Skill;
     using XRL.World.Text;
@@ -288,6 +289,35 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(Kill), nameof(Kill.TryMissileWeapon))]
+    internal static class TurretChirpNoticePatch
+    {
+        private static string Heard(string subject, string direction, string punctuation)
+        {
+            if (QuestText.IsChinese && NarrativeDisplayPatch.StationaryDirection(direction) is string localized)
+            {
+                if (localized.StartsWith("在", StringComparison.Ordinal))
+                    localized = localized[1..];
+                return CharacterSheetText.Frame("QudL10n.RightPanelLog.LOC-014497", "Chirp", ("direction", localized))
+                    ?? string.Concat(subject, direction, punctuation);
+            }
+            return string.Concat(subject, direction, punctuation);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            int start = code.FindIndex(op => op.LoadsConstant("Something chirps "));
+            if (start < 0 || code.FindLastIndex(op => op.LoadsConstant("Something chirps ")) != start)
+                return code;
+            int site = code.FindIndex(start + 1, op => op.Calls(concat));
+            if (site > start && code[site - 1].LoadsConstant("."))
+                code[site].operand = AccessTools.DeclaredMethod(typeof(TurretChirpNoticePatch), nameof(Heard));
+            return code;
+        }
+    }
+
     internal enum MissileSource { None, MessageOrigin, Attacker, Owner }
     internal enum MissileTarget { None, Actor, SelfOrigin, SelfOwner }
     internal enum MissileDirection { None, OwnerTowardDefender, DefenderTowardOwner, PlayerTowardOwner }
@@ -533,6 +563,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     new CodeInstruction(OpCodes.Pop),
                 });
             }
+            int particle = code.FindIndex(op => op.LoadsConstant("*critical hit*"));
+            if (particle >= 0 && code.FindLastIndex(op => op.LoadsConstant("*critical hit*")) == particle)
+                code.Insert(particle + 1, CodeInstruction.Call(typeof(MeleeNoticeText), nameof(MeleeNoticeText.CriticalParticle)));
             return code;
         }
     }

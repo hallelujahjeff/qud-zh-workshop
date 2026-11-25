@@ -22,6 +22,7 @@ using XRL.World.Parts;
 using XRL.World.Parts.Mutation;
 using XRL.World.Parts.Skill;
 using XRL.World.Text;
+using TurretAttackGoal = XRL.World.AI.GoalHandlers.Kill;
 
 internal static partial class QuestPreviewProbe
 {
@@ -2337,6 +2338,148 @@ internal static partial class QuestPreviewProbe
         Console.WriteLine("Equipment power: stock equip rejection/unequip, cell lock and depletion, broadcast decline, supply menu and fuel consumption.");
     }
 
+    private static void VerifyChargeDisplays(bool chinese, GameObject device)
+    {
+        var styles = new[] { "electrical", "clockwork", "kinetic", "tension", "glow", "dark", "bio" };
+        int[] charges = { 0, 8, 20, 40, 65, 90 };
+        string Status(string style, string raw, int level)
+        {
+            if (!chinese)
+                return EnergyStorage.ColorByChargeLevel(raw, level);
+            Check(XRL.Language.Strings.TryGetString("Energy Charge Status " + style, raw, out string text)
+                && text.Any(c => c is >= '\u3400' and <= '\u9fff') && text.EndsWith(StatusMark), "Missing localized charge label: " + style + "/" + raw);
+            return EnergyStorage.ColorByChargeLevel(NativeParameterReplacers.StripRoundMarks(text), level) + StatusMark;
+        }
+        foreach (string style in styles)
+        {
+            var raw = (string[])AccessTools.DeclaredField(typeof(EnergyStorage), style + "Descriptions").GetValue(null);
+            for (int level = 0; level < charges.Length; level++)
+            {
+                string expected = Status(style, raw[level], level);
+                Check(EnergyStorage.GetChargeStatus(charges[level], 100, style) == expected
+                    && EnergyStorage.GetChargeStatus(charges[level], 100, style) == expected,
+                    "The current or cached charge status lost its wording or color: " + style + "/" + level);
+            }
+        }
+        Check(EnergyStorage.GetChargeStatus(20, 100, "amount") == "{{W|20}}"
+            && EnergyStorage.GetChargeStatus(20, 100, "percentage") == "{{R|20%}}"
+            && EnergyStorage.GetChargeStatus(20, 100, "roughpercentage") == "{{R|~25%}}",
+            "The charge status changed the numeric or percentage display.");
+
+        var fixture = new Harmony("hallelujahjeff.qud.zh.charge.display.fixture");
+        fixture.Patch(AccessTools.DeclaredMethod(typeof(IActivePart), nameof(IActivePart.GetActivePartStatus)),
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(PoweredFixtureStatus))) { priority = Priority.First });
+        try
+        {
+            foreach (var (part, zhName, enName, englishLabel, chineseLabel) in new (IActivePart, string, string, string, string)[] {
+                (new Capacitor { Charge = 0, MaxCharge = 100, ChargeDisplayStyle = "electrical" }, "电容器", "capacitor", "{{K|Drained}}", "{{K|电量耗尽}}"),
+                (new Circuitry { Charge = 0, MaxCharge = 100, ChargeDisplayStyle = "electrical" }, "电路", "circuitry", "{{K|Drained}}", "{{K|电量耗尽}}"),
+                (new Clockwork { Charge = 0, MaxCharge = 100, ChargeDisplayStyle = "clockwork" }, "发条机构", "clockwork", "{{K|Run Down}}", "{{K|发条已松尽}}"),
+                (new EnergyCell { Charge = 0, MaxCharge = 100, ChargeDisplayStyle = "electrical" }, null, null, "{{K|Drained}}", "{{K|电量耗尽}}"),
+                (new Flywheel { Charge = 0, MaxCharge = 100, ChargeDisplayStyle = "kinetic" }, "飞轮", "flywheel", "{{K|Stopped}}", "{{K|已停止}}"),
+                (new IntegratedPowerSystems { ChargeDisplayStyle = "electrical", WorksOnSelf = true }, "集成供能系统", "integrated power", "{{G|Full}}", "{{G|电量满}}"),
+                (new Capacitor { Charge = 0, MaxCharge = 100, ChargeDisplayStyle = "electrical", Description = "{{C|自定义组件}}" },
+                    "{{C|自定义组件}}", "{{C|自定义组件}}", "{{K|Drained}}", "{{K|电量耗尽}}"),
+            })
+            {
+                part.ParentObject = device;
+                poweredFixture = part;
+                poweredStatus = ActivePartStatus.Operational;
+                string stock = "{{y|(" + (enName != null ? enName + ": " : "") + englishLabel + ")}}";
+                string zh = "{{y|（" + (zhName != null ? zhName + "：" : "") + chineseLabel + "）}}" + StatusMark;
+                var shown = new GetDisplayNameEvent { Object = device, AsIfKnown = true };
+                part.HandleEvent(shown);
+                var sorting = new GetDisplayNameEvent { Object = device, AsIfKnown = true, ForSort = true };
+                part.HandleEvent(sorting);
+                var ignored = new GetDisplayNameEvent { Object = device, AsIfKnown = true, Reference = true, Context = "Tinkering" };
+                part.HandleEvent(ignored);
+                poweredStatus = ActivePartStatus.Unpowered;
+                var disabled = new GetDisplayNameEvent { Object = device, AsIfKnown = true };
+                part.HandleEvent(disabled);
+                string[] Tags(GetDisplayNameEvent display) => display.DB.Where(row => row.Value == 1100).Select(row => row.Key).ToArray();
+                Check(Tags(shown).SequenceEqual(new[] { chinese ? zh : stock }) && Tags(sorting).SequenceEqual(new[] { stock })
+                    && Tags(ignored).Length == 0 && Tags(disabled).Length == 0 && EnergyChargeDisplayPatch.Sorting == 0,
+                    "A charge tag changed its label, sort key or gate: " + part.GetType().Name + ": " + string.Join(" / ", Tags(shown)));
+            }
+        }
+        finally
+        {
+            poweredFixture = null;
+            fixture.UnpatchAll(fixture.Id);
+        }
+
+        foreach (var (part, assembly, component, action, medium) in new (IPowerTransmission, string, string, string, string)[] {
+            (new ElectricalPowerTransmission(), "电网", "线路", "传导", "电荷"),
+            (new MechanicalPowerTransmission(), "机械传动系统", "机械装置", "输送", "机械动力"),
+            (new HydraulicPowerTransmission(), "液压传动系统", "管路", "输送", "液压动力"),
+            (new BiomechanicalPowerTransmission(), "生物机械传动系统", "生物机械装置", "输送", "生物机械动力"),
+        })
+        {
+            part.ParentObject = device;
+            part.Readout = false;
+            foreach (var (conduit, producer, consumer, zh, en) in new[] {
+                (true, true, true, $"作为{assembly}的一部分，在各处之间{action}{medium}。", "conduit"),
+                (false, true, true, $"内含{component}，能作为{assembly}的一部分产生{medium}。", "producing"),
+                (false, false, true, $"内含{component}，能作为{assembly}的一部分消耗{medium}。", "consuming"),
+                (false, false, false, $"内含{component}，能作为{assembly}的一部分在各处之间{action}{medium}。", "relay"),
+            })
+            {
+                (part.IsConduit, part.IsProducer, part.IsConsumer) = (conduit, producer, consumer);
+                string stockMedium = part.GetPowerTransmissionType() + " " + part.Substance;
+                string stockAssembly = Grammar.A(part.Assembly);
+                string english = conduit ? $"Functions as part of {stockAssembly}, {part.Activity} {stockMedium} between locations."
+                    : $"Contains {part.Constituent} enabling {device.them} to function as part of {stockAssembly}, "
+                        + (en == "relay" ? $"{part.Activity} {stockMedium} between locations." : $"{en} {stockMedium}.");
+                var description = new GetShortDescriptionEvent { Object = device };
+                part.HandleEvent(description);
+                Check(description.Postfix.ToString().Contains(chinese ? zh + StatusMark : english),
+                    "The stock power transmission description lost a template parameter: " + description.Postfix);
+            }
+        }
+        Console.WriteLine("Charge and transmission: 42 cached status labels, six stock tag events and sort keys, and sixteen behavior descriptions.");
+    }
+
+    private static bool TurretAudibleFixture(ref bool __result)
+    {
+        __result = feedback.Save;
+        return false;
+    }
+
+    private static void VerifyTurretNotice(bool chinese, GameObject player, GameObject turret)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.turret.chirp.fixture");
+        var priorZones = The.Game.ZoneManager;
+        try
+        {
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.IsAudible)),
+                prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(TurretAudibleFixture))));
+            The.Game.ZoneManager = new ZoneManager { ActiveZone = turret.CurrentZone };
+            var goal = new TurretAttackGoal { ParentBrain = turret.Brain };
+            foreach (bool audible in new[] { true, false })
+            {
+                stepOutput.Clear();
+                feedback = new StatusFeedbackFixture { Actor = turret, Visible = false, Save = audible };
+                turret.RemoveEffect<WarmingUp>();
+                turret.Energy.BaseValue = 1000;
+                turret.SetIntProperty("TurretWarmup", 1);
+                Check(goal.TryMissileWeapon(turret, player, turret.CurrentCell, player.CurrentCell)
+                    && turret.GetIntProperty("TurretWarmup") == 2 && turret.HasEffect<WarmingUp>() && Math.Abs(turret.Energy.BaseValue) <= 100,
+                    "The original turret did not transition from warmup or spend its energy.");
+                string[] messages = stepOutput.Where(row => row.Channel == "log").Select(row => ColorUtility.StripFormatting(row.Message)).ToArray();
+                string expected = chinese ? "东边传来一声啁啾。" + StatusMark
+                    : "Something chirps " + player.DescribeDirectionToward(turret) + ".";
+                Check(messages.SequenceEqual(audible ? new[] { expected } : Array.Empty<string>()),
+                    "The unseen turret chirp lost its direction or audibility gate: " + string.Join(", ", messages));
+            }
+        }
+        finally
+        {
+            The.Game.ZoneManager = priorZones;
+            fixture.UnpatchAll(fixture.Id);
+        }
+        Console.WriteLine("Turret warmup: stock hidden actor direction and audibility, effect and energy.");
+    }
+
     private static void VerifyActivePartNames(bool chinese)
     {
         var fixture = new Harmony("qud.zh.active.part.name.fixture");
@@ -4217,6 +4360,8 @@ internal static partial class QuestPreviewProbe
             VerifyHolographicBleeding(chinese, recoveryActor, Person(false, mobile: true, feet: true));
             VerifyPoweredDevices(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
             VerifyEquipmentPower(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: false));
+            VerifyChargeDisplays(chinese, Person(false, mobile: false, feet: false));
+            VerifyTurretNotice(chinese, recoveryActor, Person(false, mobile: false, feet: true));
             VerifyWindup(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: false, feet: false));
 
             foreach (var (player, rounds, legal) in new[] { (true, 1, true), (true, 4, true), (false, 3, true), (true, 2, false) })
