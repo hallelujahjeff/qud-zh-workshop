@@ -35,7 +35,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 "祈祷" or "祈祷于" => "pray at", "亵渎" => "desecrate", _ => verb,
             };
             const string target = "=target=";
-            if (Strings.TryGetString(VillageActionScope, key, out string frame))
+            string scope = context.HasParameter("completed") ? VillageActionScope + ".Completed" : VillageActionScope;
+            if (Strings.TryGetString(scope, key, out string frame))
             {
                 int index = frame.IndexOf(target, StringComparison.Ordinal);
                 if (index >= 0)

@@ -151,6 +151,18 @@ GENDER_PROMPT = ("QudL10n.Character.Customize", "GenderName")
 QUEST_INTERACTION = "InteractWithAnObjectDynamicQuestTemplate "
 QUEST_ACTION = "QudL10n.RightPanelLog.VillageQuestAction"
 QUEST_ACTION_DISPLAY = "HallelujahJeff.QudZh.VillageQuest"
+QUEST_ACTION_COMPLETED = {
+    "close": "关上了=target=", "cook at": "在=target=处做了饭", "desecrate": "亵渎了=target=",
+    "drink from": "从=target=里喝了一口", "enter": "进入了=target=", "open": "打开了=target=",
+    "pray at": "在=target=前祈祷过", "put something in": "往=target=里放了样东西",
+    "put something on": "在=target=上放了样东西", "sit on": "在=target=上坐过",
+    "sleep in": "在=target=里睡了一觉", "sleep on": "在=target=上睡了一觉", "smoke from": "用=target=抽了一口烟",
+}
+QUEST_COMPLETED_WRAPPERS = {
+    "accomplishment": "你=verb|reviewZhQuestVerb:completed==item.name:long|reviewZhWithoutMark==verb|reviewZhQuestVerb:completed:suffix=。",
+    "muralText": "=name=在探索=object.zone.name|reviewZhPlacePhrase=时，=verb|reviewZhQuestVerb:completed=传说中的机关=item.basename|reviewZhWithoutMark==verb|reviewZhQuestVerb:completed:suffix=。",
+    "complete option": "我已经=verb|reviewZhQuestVerb:completed==item.basename|strip|reviewZhWithoutMark==verb|reviewZhQuestVerb:completed:suffix=。",
+}
 QUEST_PLANS = {
     "plan": "方案", "scheme": "图谋", "idea": "想法", "stratagem": "计策", "ploy": "计谋", "ruse": "诡计",
 }
@@ -567,6 +579,7 @@ def add(catalog, merged, stock_data):
         elif context.startswith(QUEST_INTERACTION) and context != QUEST_INTERACTION + "gospelText":
             if context == QUEST_INTERACTION + "quest intro":
                 context = QUEST_ACTION_DISPLAY
+            translation = QUEST_COMPLETED_WRAPPERS.get(context.removeprefix(QUEST_INTERACTION), translation)
             translation = (translation.replace("=item.basename|strip=", "=item.basename|strip|reviewZhWithoutMark=")
                            .replace("=item.name:long=", "=item.name:long|reviewZhWithoutMark=")
                            .replace("=item.name=", "=item.name|reviewZhWithoutMark=")
@@ -578,6 +591,10 @@ def add(catalog, merged, stock_data):
             ET.SubElement(root, "string", Context=context, ID=raw, Value=translation + MARK, QudL10nScoped="true")
         elif context == "QudNativeReview Apparent Species" and (context, raw) not in existing:
             ET.SubElement(root, "string", Context=context, ID=raw, Value=translation, QudL10nScoped="true")
+    if {raw for context, raw in inputs if context == QUEST_ACTION} != QUEST_ACTION_COMPLETED.keys():
+        raise ValueError("Completed actions must match the reviewed village quest action keys.")
+    for raw, frame in QUEST_ACTION_COMPLETED.items():
+        ET.SubElement(root, "string", Context=QUEST_ACTION + ".Completed", ID=raw, Value=frame, QudL10nScoped="true")
     for (context, raw), source in inputs.items():
         if not context.startswith(DISCHARGE) or (context, raw) in existing:
             continue

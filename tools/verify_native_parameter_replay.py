@@ -43,7 +43,8 @@ from remaining_notice_catalog import (ADJUNCT, BAETYL_FRAMES, CATEGORY_FRAME, CO
                                       TINKERING, TRADE_CATEGORY_UI, TRADE_DROP_REFUSAL, TRADE_SETTLEMENT, VENDOR_ACTIONS, VENDOR_RECHARGE,
                                       BODY_PRESENTATION, CODA_SHRINE, DEPLOYMENT, DEPLOYMENT_LABEL, FIELD_PICKER,
                                       GENDER_PROMPT, ITEM_RULES, PRONOUN_PROMPTS,
-                                      QUEST_ACTION, QUEST_ACTION_DISPLAY, QUEST_INTERACTION, TINKER_ACTIONS, TINKER_SNAPSHOT,
+                                      QUEST_ACTION, QUEST_ACTION_COMPLETED, QUEST_ACTION_DISPLAY, QUEST_COMPLETED_WRAPPERS,
+                                      QUEST_INTERACTION, TINKER_ACTIONS, TINKER_SNAPSHOT,
                                       VENDOR_REPAIR_IDENTIFY, VENDOR_TITLE, VILLAGE_WALL)
 from damage_death_catalog import RUNTIME as DAMAGE_DEATH
 from special_death_catalog import ROCKS, WAVEFORM, SCOPE as SPECIAL_DEATH
@@ -230,6 +231,23 @@ def release_frame_examples(release, fields):
     return cases
 
 
+def village_completion_expected(case):
+    arguments = case["arguments"].get("bindings", case["arguments"])
+    verb = arguments["verb"]
+    canonical = {"放上东西": "put something on", "放入物品": "put something in", "祈祷于": "pray at",
+                 "睡到自然醒": "sleep in"}.get(verb, verb)
+    kind = case["context"].removeprefix(QUEST_INTERACTION)
+    if kind == "muralText":
+        prefix = arguments["playerName"] + "在探索未知之地时，"
+        target = "传说中的机关" + arguments["itemName"]
+    else:
+        prefix = "你" if kind == "accomplishment" else "我已经"
+        target = arguments["item"]["name"]
+        if kind == "complete option":
+            target = re.sub(r"\{\{[^|{}]+\|([^{}]*)\}\}", r"\1", target)
+    return prefix + QUEST_ACTION_COMPLETED[canonical].replace("=target=", target) + "。"
+
+
 def verify(game, merged, review, audit, out, payload):
     build, _ = stock_tools(game)
     catalog = payload / "Strings.Quests.zh.xml"
@@ -302,7 +320,8 @@ def verify(game, merged, review, audit, out, payload):
             if case["expected"]:
                 fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if case["context"].startswith(QUEST_INTERACTION) and case["context"] != QUEST_INTERACTION + "gospelText":
-            fixtures[index] = case = dict(case, suffix=STATUS_MARK)
+            expected = village_completion_expected(case) if case["context"].removeprefix(QUEST_INTERACTION) in QUEST_COMPLETED_WRAPPERS else case["expected"]
+            fixtures[index] = case = dict(case, expected=expected, suffix=STATUS_MARK)
         if case["context"] in ITEM_RULES:
             expected = case["expected"].replace("热伤害", "高温伤害") if case["context"].startswith("AttackerElementalDamage ") else case["expected"]
             fixtures[index] = case = dict(case, expected=expected, suffix=STATUS_MARK)
@@ -341,6 +360,16 @@ def verify(game, merged, review, audit, out, payload):
     release = Path(manifest["reference_release"])
     fixtures.extend(release_frame_examples(release, fields))
     tested = {(case["context"], case["id"]) for case in fixtures}
+    completed_actions = QUEST_ACTION + ".Completed"
+    for action, frame in QUEST_ACTION_COMPLETED.items():
+        key = (completed_actions, action)
+        if key not in fields:
+            continue
+        for name in ("木柜", "{{Y|彩绘石匣}}"):
+            fixtures.append({"name": f"Completed village quest / {action} / {name}", "context": key[0], "id": key[1],
+                             "reader": "stock-string-frame", "arguments": {"target": name},
+                             "expected": frame.replace("=target=", name)})
+        tested.add(key)
     armor_frames = sorted(key for key in fields if key[0] == STATUS_SCOPE
                           and key[1].startswith((STATUS_SCOPE + ":ArmorDescription:", STATUS_SCOPE + ":ArmorDetails:")))
     reviewed_panels = sorted(key for key in fields if key[0] == EFFECT_PANEL_SCOPE and "=amount=" in fields[key])

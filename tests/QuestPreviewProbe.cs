@@ -932,7 +932,7 @@ internal static partial class QuestPreviewProbe
             VerifyBundledVillageTerms(chinese, catalog, loaded);
             VerifyRelicNames(chinese, catalog);
             VerifyItemNaming(chinese, catalog);
-            VerifyVillageQuestDisplays(chinese);
+            VerifyVillageQuestDisplays(chinese, gameData, workshop, Path.GetDirectoryName(auditPath));
             WithWorkshopStatusStrings(chinese, workshop, () =>
             {
                 VerifyGossipSharing(chinese);
