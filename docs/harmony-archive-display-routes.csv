@@ -98,3 +98,5 @@
 0600CC19,XRL.World.Parts.Mutation.SpiderWebs.HandleEvent,0.97.0,共用显示出口,实跑织网计时、测试蛛网放置、原豁免值及捕获反馈。相位和自定义蛛网名称通过渲染探针
 0600CC32,XRL.World.Parts.Mutation.StickyTongue.HandleEvent,0.97.0,证实现有挂钩,实跑无舌状态触发拒绝弹窗并核对能量与蓄势计数
 0600CC3A,XRL.World.Parts.Mutation.StickyTongue.HarpoonNearest,0.97.0,共用显示出口,用可控视线与移动实跑拉拽失败、相邻、部分拉近、原重力调用、隐藏和空目标
+0600928A,XRL.World.Parts.Physics.ProcessTargetedMove,0.98.0,共用显示出口,实跑默认和配置传送、隐藏静默、移动前后方位、日志顺序和原版耗能。迁移范围沿用原版动词参数
+0600CC5D,XRL.World.Parts.Mutation.WaveformWorm.FireEvent,0.98.0,Harmony 直接挂钩,实跑方向选择取消和穿行位移。原始伤害调用通过共用伤害出口实跑正值、零值、片段与静默

@@ -682,6 +682,13 @@ internal static partial class QuestPreviewProbe
         Hit(rocks, 0, player, null, "damage", false, false, "你没有因落石受到伤害！ {{Y|(×12)}}", "You take no damage " + rocks);
         Hit(rocks, 3, player, null, "damage", true, false, "，源于落石！ {{Y|(×12)}}", rocks);
         Hit(rocks, 0, player, null, "damage", false, true, null, null);
+        const string passage = "from %t passage!";
+        Hit(passage, 3, player, hazard, "crushing damage", false, false,
+            "你因尖刺的穿行冲撞受到3点碾压伤害！", "You take 3 crushing damage from the spike trap's passage!");
+        Hit(passage, 0, player, hazard, "damage", false, false,
+            "你没有因尖刺的穿行冲撞受到伤害！", "You take no damage from the spike trap's passage!");
+        Hit(passage, 3, hazard, player, "damage", true, false, "，源于你的穿行冲撞！", "from your passage!");
+        Hit(passage, 0, player, hazard, "damage", false, true, null, null);
         hazard.Render.Visible = false;
         Hit(attack, 1, hazard, null, "damage", false, false, null, null, ignoreVisibility: false);
         hazard.Render.Visible = true;

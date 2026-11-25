@@ -11,6 +11,7 @@ SCOPE = "QudL10n.RightPanelLog.DeathReason.Special"
 SPECIAL = "QudL10n.RightPanelLog.SpecialDeath"
 DAMAGE = "QudL10n.RightPanelLog.LegacyDamage"
 ROCKS = {(DAMAGE, "FallingRocks." + kind) for kind in ("Fragment", "Positive", "Zero")}
+WAVEFORM = {(DAMAGE, "Waveform." + kind) for kind in ("Fragment", "Positive", "Zero")}
 FIXED = {
     "You were destroyed": "Destroyed",
     "You were obliterated": "Obliterated",
@@ -70,7 +71,7 @@ def add(catalog, merged):
                     entries[alias] = entries[raw]
                     entries[alias + MARK] = entries[raw]
     scoped = {(SCOPE, raw): source for raw, source in entries.items()}
-    scoped.update({key: key for key in ROCKS})
+    scoped.update({key: key for key in ROCKS | WAVEFORM})
     for (scope, raw), source in sorted(scoped.items()):
         if (scope, raw) in existing:
             raise ValueError(f"Duplicate special death translation: {raw}")

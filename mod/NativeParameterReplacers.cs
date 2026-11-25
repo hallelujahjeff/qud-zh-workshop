@@ -55,6 +55,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         [VariablePostProcessor(new[] { "reviewZhHardMaterial" })]
         public static string HardMaterial(VariableContext context) => Material(context.Value.ToString(), "hard-material");
 
+        internal static string TravelAction(string verb) => verb switch
+        {
+            "appear" or "出现" or "出现了" => "出现了",
+            "disappear" or "消失" or "vanish" or "fade away" => "消失了",
+            "leave" or "depart" => "离开了",
+            "arrive" => "抵达了",
+            "teleport" => "传送了",
+            _ => null,
+        };
+
         [VariablePostProcessor(new[] { "reviewZhBuildingMaterial" })]
         public static string BuildingMaterial(VariableContext context) => Material(context.Value.ToString(), "building-material");
 
@@ -65,6 +75,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return (context.GetParameter(0), action) switch
             {
                 ("appear", "appear" or "出现" or "出现了") => "出现了",
+                ("move", _) => TravelAction(action) ?? action,
                 ("leak", "leak" or "泄漏" or "漏出") => "漏出了",
                 ("pickup", "found" or "发现" or "已发现") => "发现了",
                 ("jump", "jump" or "leap") => "跳跃",

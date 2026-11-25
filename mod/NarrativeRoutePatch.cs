@@ -856,7 +856,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                         return;
                     break;
                 case "LOC-002625":
-                    key += verb switch { "消失" => ":disappear", "出现" => ":appear", _ => ":" + verb };
+                    detail = NativeParameterReplacers.TravelAction(verb);
+                    if (detail == null)
+                        return;
+                    key += detail switch { "消失了" => ":disappear", "出现了" => ":appear", _ => ":custom" };
                     break;
                 case "LOC-003002":
                     if (verb != "hatch")
@@ -929,7 +932,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (template == null || (template.Contains("=detail=") && string.IsNullOrEmpty(detail))
                 || (template.Contains("=detail2=") && string.IsNullOrEmpty(detail2)))
                 return;
-            direction = site is "LOC-003310" or "LOC-003317" or "LOC-003322"
+            direction = site is "LOC-002625" or "LOC-003310" or "LOC-003317" or "LOC-003322" or "LOC-006017"
                 ? NarrativeDisplayPatch.StationaryDirection(direction) : NarrativeDisplayPatch.Direction(direction, site == "LOC-005568");
             if (direction == null && template.Contains("=direction="))
                 return;
@@ -939,7 +942,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string actor = actorEnd < 0 ? "你" : NarrativeDisplayPatch.Reference(message.ToString(frame.Length, actorEnd - frame.Length));
             if (site is "LOC-001774" or "LOC-001779" or "LOC-001785")
                 actor = NativeParameterReplacers.StripRoundMarks(NarrativeDisplayPatch.OwnedReference(actor));
-            if ((site is "LOC-000814" or "LOC-005997") && actorEnd >= 0)
+            if ((site is "LOC-000814" or "LOC-002625" or "LOC-005997" or "LOC-006017") && actorEnd >= 0)
                 actor = CombatNoticeText.Reference(message.ToString(frame.Length, actorEnd - frame.Length));
             if (site == "LOC-003310" && actorEnd >= 0)
                 actor = StasisEntanglerNoticePatch.FieldName(actor);
@@ -997,8 +1000,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     {
         private static readonly MethodInfo Falls = AccessTools.Method(typeof(FallsApart), nameof(FallsApart.TurnTick));
         private static readonly MethodInfo Travel = AccessTools.Method(typeof(Physics), nameof(Physics.ProcessTargetedMove));
+        private static readonly MethodInfo Waveform = AccessTools.Method(typeof(XRL.World.Parts.Mutation.WaveformWorm), nameof(IPart.FireEvent),
+            new[] { typeof(Event) });
 
-        private static IEnumerable<MethodBase> TargetMethods() => new[] { Falls, Travel };
+        private static IEnumerable<MethodBase> TargetMethods() => new[] { Falls, Travel, Waveform };
+
+        private static string WaveformTitle(string original)
+            => AbilityStatusText.Match("AbilityName", "CommandWaveformWorm", original) is string text ? text + CombatNoticeText.Mark : original;
 
         private static string FallsApartMessage(string original, FallsApart part)
         {
@@ -1028,7 +1036,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     code.InsertRange(sites[0] + 1, new[] { new CodeInstruction(OpCodes.Ldarg_0),
                         CodeInstruction.Call(typeof(NarrativePeripheralPatch), nameof(FallsApartMessage)) });
             }
-            else
+            else if (original == Travel)
             {
                 int[] sites = Enumerable.Range(2, code.Count - 2).Where(i => code[i - 2].LoadsConstant("NoTeleport")
                     && code[i].operand is MethodInfo method && method.DeclaringType == typeof(GameObject)
@@ -1037,6 +1045,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                         && consumer.DeclaringType == typeof(Popup) && consumer.Name == nameof(Popup.Show))).ToArray();
                 if (sites.Length == 1)
                     code.Insert(sites[0] + 1, CodeInstruction.Call(typeof(NarrativePeripheralPatch), nameof(NoTeleport)));
+            }
+            else if (original == Waveform)
+            {
+                int title = code.FindIndex(op => op.LoadsConstant("Waveform Dash"));
+                if (title >= 0 && code.Skip(title + 1).Take(3).Any(op => op.operand is MethodInfo picker && picker.Name == "PickDirection"))
+                    code.Insert(title + 1, CodeInstruction.Call(typeof(NarrativePeripheralPatch), nameof(WaveformTitle)));
             }
             return code;
         }

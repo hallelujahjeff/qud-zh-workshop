@@ -372,6 +372,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 "damage" => "伤害",
                 "heat damage" => "高温伤害",
                 "cold damage" => "寒冷伤害",
+                "crushing damage" => "碾压伤害",
                 _ => null,
             };
             return localized == null ? raw : raw.Replace(plain, localized);
@@ -394,11 +395,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return original;
             if (fragment && MeleeNoticeText.DisplayHit(raw, source, physics.ParentObject) is string hit)
                 return hit;
+            bool waveform = raw == "from %t passage!" && source != null;
             string scope = raw switch
             {
                 "from %t attack." => "QudL10n.RightPanelLog.Damage.DefaultAttack",
                 "from %t impalement." => "HallelujahJeff.QudZh.Damage.Impalement",
                 "from %t shrapnel." => "HallelujahJeff.QudZh.Damage.Shrapnel",
+                "from %t passage!" when waveform => "QudL10n.RightPanelLog.LegacyDamage",
                 _ => null,
             };
             string rockDetail = scope == null ? FallingRockDetail(raw) : null;
@@ -406,6 +409,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return original;
             string shape = fragment ? "Fragment" : damage.Amount > 0 ? "Positive" : "Zero";
             string key = rockDetail == null ? shape + (source == null ? ".Unknown" : ".Named") : "FallingRocks." + shape;
+            if (waveform)
+                key = "Waveform." + shape;
             scope ??= "QudL10n.RightPanelLog.LegacyDamage";
             if (!Strings.TryGetString(scope, key, out string template))
                 return original;
@@ -419,6 +424,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (rockDetail != null)
                 return builder.SetArgument("type", damageType ?? "damage", Silent: true).SetArgument("detail", rockDetail).ToString();
             string attacker = source == null ? "" : source == target ? "自己" : CombatNoticeText.Actor(source);
+            if (waveform)
+                return builder.SetArgument("owner", attacker + "的", Silent: true)
+                    .SetArgument("type", damageType ?? "damage", Silent: true).ToString();
             return builder.SetArgument("source", attacker, Silent: true).SetArgument("damageType", damageType ?? "damage", Silent: true).ToString();
         }
 

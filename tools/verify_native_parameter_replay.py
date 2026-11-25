@@ -44,7 +44,7 @@ from remaining_notice_catalog import (ADJUNCT, BAETYL_FRAMES, CATEGORY_FRAME, CO
                                       QUEST_ACTION, QUEST_ACTION_DISPLAY, QUEST_INTERACTION, TINKER_ACTIONS, TINKER_SNAPSHOT,
                                       VENDOR_REPAIR_IDENTIFY, VENDOR_TITLE, VILLAGE_WALL)
 from damage_death_catalog import RUNTIME as DAMAGE_DEATH
-from special_death_catalog import ROCKS, SCOPE as SPECIAL_DEATH
+from special_death_catalog import ROCKS, WAVEFORM, SCOPE as SPECIAL_DEATH
 from native_template_catalog import (DESCRIPTION_SCOPE, INSPECT_EFFECT, INSPECT_GENDER, INSPECT_LISTS,
                                      IMPLANT_DYNAMIC, IMPLANT_RULES, IMPLANT_SOCIAL, IMPLANT_SOFTWARE, ITEM_DECORATIONS)
 from liquid_notice_catalog import LIQUID_PRESENTATION, PRESERVE_ITEM, SEVERED_LIMB, CONTAINER_STORE
@@ -263,6 +263,8 @@ def verify(game, merged, review, audit, out, payload):
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
                 and case["context"] not in runtime_only]
     for index, case in enumerate(fixtures):
+        if (case["context"], case["id"]) == ("", "=subject.An= =subject.verb#ArriveVerb= =subject.to.the.direction=."):
+            fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if BAETYL_FRAMES.get(case["context"]) == case["id"]:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if (case["context"], case["id"]) in DISK_DISPLAY:
@@ -387,7 +389,7 @@ def verify(game, merged, review, audit, out, payload):
             raise ValueError("Expected 24 original, unmodified dimension name examples.")
         fixtures.extend(identities)
     remaining = {key for key in fields.keys() - tested
-                 if key not in ROCKS and key[0] not in MOVE_CONTEXTS | HISTORIC_EXAMPLES | {GLASS_SCOPE, RECIPE_SCOPE}
+                 if key not in ROCKS | WAVEFORM and key[0] not in MOVE_CONTEXTS | HISTORIC_EXAMPLES | {GLASS_SCOPE, RECIPE_SCOPE}
                  and key[0] not in runtime_only and key not in stain_titles
                  and not (key[0] == RECOVERY_NARRATIVE and key[1].removeprefix(RECOVERY_NARRATIVE + ":") in {*RECOVERY_BLEED_ACTIONS, "LOC-000937"})
                  # The stock Campfire probe renders the two typed ingredient arguments in RollIngredients.

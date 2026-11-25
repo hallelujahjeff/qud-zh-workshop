@@ -262,6 +262,9 @@ def generate(merged, release, audit, native_review, catalog):
             if key in appended:
                 continue
             text = adapt(key[0], value(node))
+            if key == ("", "=subject.An= =subject.verb#ArriveVerb= =subject.to.the.direction=."):
+                text = text.replace("=subject.name=", "=subject.name|reviewZhReference|reviewZhWithoutMark=")
+                text = text.replace("reviewZhAction:appear", "reviewZhAction:move") + "〔第2轮〕"
             if key in existing:
                 root.remove(existing[key])
             attrs = dict(node.attrib, Value=text, QudL10nScoped="true")

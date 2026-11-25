@@ -924,6 +924,85 @@ internal static partial class QuestPreviewProbe
     private static string NativeParameterName(GameObject obj)
         => ColorUtility.StripFormatting(obj.GetDisplayName(Reference: true, BaseOnly: true)).Replace(StatusMark, "");
 
+    private static void VerifyTravelNotices(bool chinese, GameObject player, GameObject traveler)
+    {
+        var harmony = new Harmony("hallelujahjeff.qud.zh.travel.verify");
+        void Prefix(Type type, string method, string adapter, params Type[] arguments)
+        {
+            var target = AccessTools.Method(type, method, arguments.Length == 0 ? null : arguments);
+            Check(target != null, "Missing original travel boundary: " + method);
+            harmony.Patch(target, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), adapter)) { priority = Priority.First });
+        }
+        void Reset(GameObject actor, bool visible = true)
+        {
+            stepOutput.Clear();
+            feedback = new StatusFeedbackFixture { Actor = actor, Visible = visible, PopupLogs = true };
+            deployment = new DeploymentProbe();
+        }
+        string Text(string zh, string en) => chinese ? zh : en;
+        string[] Logs() => stepOutput.Where(row => row.Channel == "log")
+            .Select(row => ColorUtility.StripFormatting(row.Message)).ToArray();
+        var zone = player.CurrentZone;
+        var east = zone.GetCell(6, 4);
+        var north = zone.GetCell(4, 2);
+        var game = The.Game;
+        var previousZones = game.ZoneManager;
+        var previousWalk = (The.Core.PlayerWalking, AutoAct._Action, AutoAct.ResumeSetting, AutoAct._ResumeAction);
+        bool previousEmit = tinkeringUsesNativeEmit;
+        try
+        {
+            Prefix(typeof(PickDirection), nameof(PickDirection.ShowPicker), nameof(DeployDirection), typeof(string));
+            Prefix(typeof(GameObject), nameof(GameObject.InActiveZone), nameof(TongueHiddenCell));
+            tinkeringUsesNativeEmit = true;
+            game.ZoneManager = new ZoneManager();
+            east.AddObject(traveler);
+            string name = NativeParameterName(traveler);
+            Reset(traveler);
+            int oldEnergy = traveler.Energy.BaseValue;
+            Check(traveler.TeleportTo(north) && traveler.CurrentCell == north && traveler.Energy.BaseValue == oldEnergy,
+                "Default teleport changed its location or energy.");
+            var travel = Logs();
+            Check(travel.Length == 2 && (chinese
+                ? travel.SequenceEqual(new[] { name + "在东边出现了。" + StatusMark, name + "在北边出现了。" + StatusMark })
+                : travel[0].Contains("appears") && travel[0].Contains("east") && travel[1].Contains("appears") && travel[1].Contains("north")),
+                "The original teleport exits changed language, positions or order: " + string.Join(", ", travel));
+
+            Reset(traveler, visible: false);
+            Check(traveler.TeleportTo(east) && traveler.CurrentCell == east && stepOutput.Count == 0,
+                "Hidden teleport emitted or changed its position.");
+            Reset(traveler);
+            Check(traveler.TeleportTo(north, leaveVerb: "fade away", arriveVerb: "arrive"), "Configured teleport failed.");
+            travel = Logs();
+            Check(travel.Length == 2 && (chinese
+                ? travel.SequenceEqual(new[] { name + "在东边消失了。" + StatusMark, name + "在北边抵达了。" + StatusMark })
+                : travel[0].Contains("fade aways") && travel[1].Contains("arrives")),
+                "The configured movement or original log order changed: " + string.Join(", ", travel));
+            north.RemoveObject(traveler);
+
+            Reset(player);
+            player.Energy.BaseValue = 1000;
+            var wave = new WaveformWorm { ParentObject = player };
+            bool Dash() => wave.FireEvent(Event.New("CommandWaveformWorm"));
+            var origin = player.CurrentCell;
+            Check(!Dash() && player.CurrentCell == origin && player.Energy.BaseValue == 1000 && stepOutput.Count == 0
+                && deployment.DirectionHeading == Text("波形突进" + StatusMark, "Waveform Dash"),
+                "Original waveform cancellation, cost or heading changed: " + deployment.DirectionHeading);
+            deployment.Direction = "E";
+            Check(Dash() && player.CurrentCell.X > origin.X && player.Energy.BaseValue < 1000
+                && Logs().SequenceEqual(new[] { Text("你冲过了时空隧道。" + StatusMark, "You dash through a tunnel in spacetime.") }),
+                "The original waveform action, position or narration changed: " + string.Join(", ", Logs()));
+        }
+        finally
+        {
+            game.ZoneManager = previousZones;
+            (The.Core.PlayerWalking, AutoAct._Action, AutoAct.ResumeSetting, AutoAct._ResumeAction) = previousWalk;
+            tinkeringUsesNativeEmit = previousEmit;
+            deployment = null;
+            harmony.UnpatchAll(harmony.Id);
+        }
+        System.Console.WriteLine("Targeted movement: default, configured and hidden teleport, waveform heading, cancellation and original movement.");
+    }
+
     private static (GameObject Actor, GameObject Target, List<Tuple<Cell, char>> Line, int Steps, int Moves, int Falls, GameObject Web) webTongue;
 
     private static bool TongueCanSee(GameObject __instance, GameObject Object, ref bool __result)
@@ -2529,6 +2608,7 @@ internal static partial class QuestPreviewProbe
             VerifyLatchActions(chinese, Start(), Person(false, mobile: true, feet: true));
             VerifyDeploymentNotices(chinese, Start(), Person(false, mobile: true, feet: true));
             VerifyWebAndTongue(chinese, Start(), Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
+            VerifyTravelNotices(chinese, Start(), Person(false, mobile: true, feet: true));
             VerifyStasisNotices(chinese, Start(), Person(false, mobile: true, feet: true), Person(false, mobile: false, feet: false));
             VerifyMeleeAbilityNotices(chinese, Start(), Person(false, mobile: true, feet: true));
 

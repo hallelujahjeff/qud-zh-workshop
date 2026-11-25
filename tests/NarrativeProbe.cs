@@ -628,7 +628,7 @@ internal static partial class QuestPreviewProbe
                 "LOC-002380" => "grabbed", "LOC-002993" => "reacting with the {{B|水}}",
                 "LOC-003256" => "a cloud of steam to cool off", "LOC-004853" => "to dueling stance",
                 "LOC-005568" => "to the northeast", "LOC-005997" => "a {{W|蛛网}}",
-                "LOC-006148" => "a puddle of {{B|水}}", _ => null,
+                "LOC-006017" => "through a tunnel in spacetime", "LOC-006148" => "a puddle of {{B|水}}", _ => null,
             };
             string suffix = rule.Loc switch
             {
@@ -690,7 +690,19 @@ internal static partial class QuestPreviewProbe
         narrativeDirection = "to the east";
         var vanish = Render(Args(witness, "disappear", null, null, true, "LOC-002625", direction: true));
         if (chinese)
-            Check(vanish.Text == "{{G|旅人}}在东边消失了。", "Wrong teleport direction: " + vanish.Text);
+            Check(vanish.Text == "{{G|旅人}}在东边消失了。" + StatusMark, "Wrong teleport direction: " + vanish.Text);
+        narrativeDirection = "往 西北";
+        foreach (var (verb, expected) in new[] { ("appear", "出现了"), ("fade away", "消失了"), ("depart", "离开了"), ("teleport", "传送了") })
+        {
+            var before = Render(Args(witness, verb, null, null, true, null, direction: true));
+            var after = Render(Args(witness, verb, null, null, true, "LOC-002625", direction: true));
+            Check(after.Text == (chinese ? "{{G|旅人}}在西北边" + expected + "。" + StatusMark : before.Text),
+                "Wrong configured travel direction or action: " + after.Text);
+        }
+        var customTravel = Render(Args(witness, "shimmer", null, null, true, "LOC-002625"));
+        Check(customTravel.Text == Render(Args(witness, "shimmer", null, null, true, null)).Text,
+            "An unknown movement verb lost its original fallback.");
+        narrativeDirection = "to the east";
         var white = Render(Args(player, "feel", "a bit glitchy", "W", false, "LOC-000507"));
         Check(white.Text == (chinese ? "{{W|你感觉有点不对劲。}}" : "{{W|You feel a bit glitchy.}}"),
             "The actor narration changed the original color wrapper: " + white.Text);
