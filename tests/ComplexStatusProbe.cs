@@ -127,6 +127,10 @@ internal static partial class QuestPreviewProbe
                 "A fixed effect template rendered unexpected output: " + id + "/" + shown);
             record("native effect detail", id, shown);
         }
+        string dream = new WakingDream().GetDetails();
+        Check(dream.Contains(chinese ? "安然醒来" : "wake pleasantly")
+            && dream.Contains(chinese ? "惊醒" : "wake fitfully"), "The original waking dream effect lost a detail branch: " + dream);
+        record("original effect detail", "Effect.WakingDream.Details", dream);
         string sleep = new Asleep().GetDetails();
         string robot = Render("Effect.Asleep.Details", stats => stats.Set("UsesSleepMode", true));
         Check(sleep.Contains(chinese ? "失去意识" : "Unconscious") && robot.Contains(chinese ? "节能模式" : "power conservation")

@@ -261,3 +261,8 @@
 06009451,XRL.World.Parts.ZoneLandmarkGroup.GetDisplayName,0.160.0,既有中文蓝图,读取现用工坊水藤田配置并实跑原版名称读取和范围查找
 06009456,XRL.World.Parts.ZoneLandmarkBox.GetDisplayName,0.160.0,既有中文蓝图,读取现用工坊四个箱形地标配置并实跑原版名称读取和范围查找
 060093BE,XRL.World.Parts.DynamicQuestSignpostConversation.HandleEvent(BeforeConversationEvent),0.160.0,原版问路模板和方位显示挂钩,双语生成原版问路节点并检查彩色人名、多个地标、方向及结束选项
+0600D56D,XRL.UI.FactionsScreen.Show,0.161.0,Harmony 经典派系界面挂钩,双语实跑键鼠和手柄及原翻页结果，核对标题列名和声望数值颜色
+0600D569,XRL.UI.FactionsScreen.WriteFaction,0.161.0,Harmony 派系显示名挂钩,核对派系名称和选中颜色，保留原派系标识、隐藏条件及数字宽度
+060058E7,XRL.World.Faction.get_DisplayName,0.161.0,派系名称显示位置挂钩,离线实跑经典和现代显示、五种苏丹教团、生成居民和结局名并保留原名查询
+06005968,XRL.World.FactionInterest.GetDescription,0.161.0,Harmony 描述缓存更新,实跑换语言后重新计算已有描述，保留扩展提供的说明
+06002B3E,Qud.UI.FactionsStatusScreen.ShowScreen,0.161.0,既有原版中文查表,核对原版展开全部、折叠全部、筛选和排序标签的实际查表键

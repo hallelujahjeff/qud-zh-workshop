@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Runtime.Serialization;
 using System.Threading.Tasks;
 using System.Xml.Linq;
+using ConsoleLib.Console;
 using HallelujahJeff.QudZhWorkshopProbe;
 using HarmonyLib;
 using JoppaTutorial;
@@ -177,6 +178,7 @@ internal static partial class QuestPreviewProbe
             Check(placeOutput[1].Channel == "journal", "Terminal reveal order changed for a regular journal note.");
             VerifyPlayerTurnDisplays(chinese, catalogPath, workshop, game);
             VerifyClassicInterface(chinese, catalogPath, workshop);
+            WithWorkshopStatusStrings(chinese, workshop, () => VerifyFactionScreens(chinese, game));
             VerifyOptionsDisplay(chinese, catalogPath, gameData);
             VerifyBelongingsDisplay(chinese, catalogPath, workshop);
             VerifyStartupDisplay(chinese, catalogPath, workshop);
@@ -1257,6 +1259,177 @@ internal static partial class QuestPreviewProbe
         });
         System.Console.WriteLine("Classic interface: " + (chinese ? "zh" : "en")
             + " native sidebar columns, dates, 14 command categories, 201 command labels, and five dynamic key prompts passed.");
+    }
+
+    private static void VerifyFactionScreens(bool chinese, XRLGame game)
+    {
+        var table = AccessTools.Field(typeof(Factions), "FactionTable");
+        var list = AccessTools.Field(typeof(Factions), "FactionList");
+        object oldList = list.GetValue(null);
+        var old = (GameManager.Instance, Popup._TextConsole, TextConsole.ScrapBuffer, table.GetValue(null),
+            game.PlayerReputation, game.sultanHistory, game.Player._Body, game.GetStringGameState("EndType"));
+        var boolSettings = AccessTools.Field(typeof(GlobalConfig), "BoolSettings");
+        var stringSettings = AccessTools.Field(typeof(GlobalConfig), "StringSettings");
+        var oldSettings = (boolSettings.GetValue(null), stringSettings.GetValue(null));
+        var fixture = new Harmony("qud.zh.classic-faction-fixture");
+        void Bind(MethodBase method, string prefix) => fixture.Patch(method, prefix: new HarmonyMethod(typeof(QuestPreviewProbe), prefix));
+        var player = new GameObject { Render = new Render { DisplayName = "Faction fixture player" }, GenderName = "neuter", PronounSetName = "" };
+        GC.SuppressFinalize(player);
+        player.SetBlueprint(new GameObjectBlueprint { Name = "FactionScreenFixture", Tags = new Dictionary<string, string>() });
+        try
+        {
+            game.Player._Body = player;
+            boolSettings.SetValue(null, new Dictionary<string, bool>());
+            stringSettings.SetValue(null, new Dictionary<string, string>());
+            game.PlayerReputation = new Reputation();
+            game.sultanHistory = new History(7);
+            GameManager.Instance = Blank<GameManager>();
+            Popup._TextConsole = Blank<TextConsole>();
+            TextConsole.ScrapBuffer = ScreenBuffer.create(80, 25);
+            Bind(AccessTools.Method(typeof(GameManager), nameof(GameManager.PushGameView)), nameof(JournalControlsPush));
+            Bind(AccessTools.Method(typeof(GameManager), nameof(GameManager.PopGameView)), nameof(JournalControlsPop));
+            Bind(AccessTools.Method(typeof(Keyboard), nameof(Keyboard.getvk)), nameof(JournalControlsInput));
+            Bind(AccessTools.PropertyGetter(typeof(ControlManager), nameof(ControlManager.activeControllerType)), nameof(JournalControlsDevice));
+            Bind(AccessTools.Method(typeof(ControlManager), nameof(ControlManager.getCommandInputDescription)), nameof(JournalControlsBinding));
+            Bind(AccessTools.Method(typeof(TextConsole), nameof(TextConsole.DrawBuffer)), nameof(SkipConsumedUi));
+            Bind(AccessTools.Method(typeof(ScreenBuffer), nameof(ScreenBuffer.Write),
+                new[] { typeof(string), typeof(bool), typeof(bool), typeof(bool), typeof(List<string>), typeof(int) }), nameof(JournalControlsWrite));
+
+            var main = new Faction("Barathrumites", DisplayName: "Tinkers' Guild") { FormatWithArticle = true };
+            var hidden = new Faction("FixtureHidden", Visibility: false, DisplayName: "Hidden faction");
+            table.SetValue(null, new Dictionary<string, Faction> { [main.Name] = main, [hidden.Name] = hidden });
+            list.SetValue(null, new List<Faction> { main, hidden });
+            var interest = new FactionInterest { Tags = "tech" };
+            main.Interests.Add(interest);
+            game.PlayerReputation.ReputationValues[main.Name] = 124;
+            game.SetStringGameState("EndType", "");
+            Check(main.DisplayName == main._DisplayName, "A faction outside the ending gained an alternate name.");
+            game.SetStringGameState("EndType", "Launch");
+            string mainName = chinese ? "工匠公会" : "Tinkers' Guild";
+            Check(main.DisplayName == "Tinkers' Guild" && main._DisplayName == "Tinkers' Guild" && main.Name == "Barathrumites"
+                && Factions.GetByDisplayName("Tinkers' Guild") == main,
+                "Generated coda name changed identity or saved text.");
+            string formatted = main.GetFormattedName();
+            Check(formatted == (chinese ? mainName : "the " + mainName), "Faction article persisted in Chinese: " + formatted);
+            string point = FactionsScreen.FormatFactionReputation(main.Name);
+            Check(point == "{{" + Reputation.GetColor(124) + "|  124}}", "The fixed-width reputation color or value changed.");
+            var display = new FactionsLineData().set(main.Name, formatted, null, false);
+            Check(display.id == main.Name && display.name == main.DisplayName && display.label == formatted
+                && display.rep == 124 && !display.expanded && display.searchText.Contains(interest.GetDescription(main).ToLowerInvariant()),
+                "The modern row lost its name, value, search term or collapsed state.");
+
+            var screen = new FactionsScreen();
+            Check(screen.GetHeaderMessage() == null && screen.IsRelevant(), "An ordinary player acquired the waking dream warning.");
+            var dreaming = new WakingDream { Object = player };
+            player.Effects.Add(dreaming);
+            Check(screen.GetHeaderMessage() == (chinese
+                    ? "{{C|前世的声望已成往事，如今与你无关。}}" + StatusMark
+                    : "{{C|The reputations of your former life are a mere memory and no longer relevant.}}")
+                && !screen.IsRelevant(), "The waking dream warning or its relevance gate changed.");
+            player.Effects.Remove(dreaming);
+            foreach (bool gamepad in new[] { false, true })
+            {
+                journalControls = new JournalControlsFixture { View = "Factions",
+                    Device = gamepad ? ControlManager.InputDeviceType.Gamepad : ControlManager.InputDeviceType.Keyboard };
+                journalControls.Keys.Enqueue(gamepad ? Keys.NumPad9 : Keys.NumPad7);
+                Check(screen.Show(player) == (gamepad ? ScreenReturn.Next : ScreenReturn.Previous)
+                    && journalControls.Pushes == 1 && journalControls.Pops == 1 && journalControls.Keys.Count == 0,
+                    "Original reputation navigation or view stack changed.");
+                string left = gamepad ? "LB" : "7", right = gamepad ? "RB" : "9";
+                string footer = "< {{W|" + left + "}} " + (chinese ? "装备 | 任务" : "Equipment | Quests") + " {{W|" + right + "}} >";
+                string cancel = chinese ? " {{W|ESC}} 退出 " : " {{W|ESC}} to exit ";
+                var labels = chinese ? new[] { "[ {{W|声望}} ]", "{{W|派系}}", "{{W|声望}}" }
+                    : new[] { "[ {{W|Reputation}} ]", "{{W|Faction}}", "{{W|Reputation}}" };
+                var writes = journalControls.Writes;
+                Check(labels.Append(footer).Append(cancel).Append(point).All(writes.Contains)
+                    && writes.Any(write => write.Contains(mainName)) && writes.All(write => !write.Contains(hidden.DisplayName)),
+                    "The original reputation screen lost a binding, caption, visible faction or color: " + string.Join(" / ", writes));
+            }
+
+            var sultan = game.sultanHistory.CreateEntity("faction-fixture-sultan", 0);
+            sultan.ApplyEvent(new SetEntityProperties(new Dictionary<string, string> {
+                ["isCandidate"] = "true", ["period"] = "1", ["name"] = "伊沙尔", ["nameRoot"] = "伊沙尔",
+                ["cultName"] = "Cult of 伊沙尔",
+            }, new Dictionary<string, string> { ["cognomen"] = "the 守誓者" }));
+            var cult = new Faction("SultanCult1");
+            string rawCult = "Cult of 伊沙尔";
+            game.SetStringGameState("CultDisplayName_SultanCult1", rawCult);
+            Check(cult.GetFormattedName() == (chinese ? "伊沙尔教团" : rawCult) && cult.DisplayName == rawCult,
+                "Original sultan cult name did not retain its saved identity.");
+            string adherent = XRL.Language.Grammar.GetWordRoot("伊沙尔") + "ian";
+            foreach (var (source, suffix, translated) in new[] {
+                ("Church of the 守誓者", "0", "尊奉守誓者的教会"),
+                ("守誓者 Church", "0", "守誓者之教会"),
+                (adherent + " Society", "0", "伊沙尔结社"),
+                (new XRL.Language.TranslatorEnglish().Ordinal(2) + " " + adherent + " Clan", "2", "伊沙尔氏族第2支"),
+            })
+            {
+                sultan.ApplyEvent(new SetEntityProperties(new Dictionary<string, string> { ["cultName"] = source, ["suffix"] = suffix },
+                    new Dictionary<string, string>()));
+                game.SetStringGameState("CultDisplayName_SultanCult1", source);
+                Check(cult.GetFormattedName() == (chinese ? translated : source) && cult.DisplayName == source,
+                    "A generated cult form changed its canonical name or dropped a name component: " + cult.GetFormattedName());
+            }
+            game.SetStringGameState("CultDisplayName_SultanCult1", "Cult of Another name");
+            Check(cult.GetFormattedName() == "Cult of Another name", "An unverified faction name was translated.");
+            var village = game.sultanHistory.CreateEntity("faction-fixture-village", 0);
+            village.ApplyEvent(new SetEntityProperties(new Dictionary<string, string> { ["name"] = "雾岬", ["type"] = "village" },
+                new Dictionary<string, string>()));
+            var community = new Faction("villagers of 雾岬") { EntityID = village.id,
+                IntProperties = new Dictionary<string, int> { ["Village"] = 1 } };
+            Check(community.GetFormattedName() == (chinese ? "雾岬的村民" : community.Name) && community.DisplayName == community.Name,
+                "The generated village faction lost its history-backed display or identity.");
+
+            string language = XRL.Language.LanguageLoader.ActiveLanguage;
+            string cached = interest.GetDescription(main);
+            interest.Tags = "book";
+            Check(interest.GetDescription(main) == cached, "Faction interest was regenerated within the same language.");
+            try
+            {
+                Options.Bag.SetValue("Language", chinese ? "en" : "zh", false);
+                string changed = interest.GetDescription(main);
+                Check(changed == interest.GenerateDescription(main) && changed != cached, "A language switch reused old faction interest text.");
+                interest.Description = "Player-provided faction interest";
+                Check(interest.GetDescription(main) == interest.Description, "A supplied faction interest description changed.");
+            }
+            finally
+            {
+                Options.Bag.SetValue("Language", language, false);
+            }
+            foreach (var (scope, stock, zh) in new[] {
+                ("Character Status Screen Tab Name (Long)", "Reputation", "声望"),
+                ("FactionsStatusScreen sort options", "Sort Options", "排序选项"),
+                ("FactionStatusScreen SortMode Title", "Sort by", "排序方式"),
+                ("FactionStatusScreen sort mode name highrep", "Highest Reputation", "声望最高"),
+                ("FactionStatusScreen sort mode name lowrep", "Lowest Reputation", "声望最低"),
+                ("FactionStatusScreen sort mode name alphabetical", "Alphabetical", "按字母"),
+            })
+                Check(Strings._S(scope, stock) == (chinese ? zh : stock), "A native modern reputation label lost its language resource: " + stock);
+            var lineControls = PatchProcessor.GetOriginalInstructions(AccessTools.Method(typeof(FactionsLine), nameof(FactionsLine.SetupContexts)));
+            var pageControls = PatchProcessor.GetOriginalInstructions(AccessTools.Method(typeof(FactionsStatusScreen), nameof(FactionsStatusScreen.ShowScreen)));
+            foreach (var (property, value, zh, en, code) in new[] {
+                (nameof(CommonUIStrings.MenuOptionExpand), CommonUIStrings.MenuOptionExpand, "展开", "Expand", lineControls),
+                (nameof(CommonUIStrings.MenuOptionCollapse), CommonUIStrings.MenuOptionCollapse, "折叠", "Collapse", lineControls),
+                (nameof(CommonUIStrings.MenuOptionsExpandAll), CommonUIStrings.MenuOptionsExpandAll, "全部展开", "Expand All", pageControls),
+                (nameof(CommonUIStrings.MenuOptionCollapseAll), CommonUIStrings.MenuOptionCollapseAll, "全部折叠", "Collapse All", pageControls),
+                (nameof(CommonUIStrings.MenuOptionFilter), CommonUIStrings.MenuOptionFilter, "筛选", "Filter", pageControls),
+            })
+                Check(value == (chinese ? zh : en) && code.Any(op => op.Calls(AccessTools.PropertyGetter(typeof(CommonUIStrings), property))),
+                    "A modern faction control lost its original localized binding: " + property);
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            (GameManager.Instance, Popup._TextConsole, TextConsole.ScrapBuffer) = (old.Item1, old.Item2, old.Item3);
+            table.SetValue(null, old.Item4);
+            list.SetValue(null, oldList);
+            boolSettings.SetValue(null, oldSettings.Item1);
+            stringSettings.SetValue(null, oldSettings.Item2);
+            (game.PlayerReputation, game.sultanHistory, game.Player._Body) = (old.Item5, old.Item6, old.Item7);
+            game.SetStringGameState("EndType", old.Item8);
+            journalControls = null;
+        }
+        Console.WriteLine("Factions: native classic keyboard/controller, modern row and sort labels, dream warning, history-backed names and language cache.");
     }
 
     private static void VerifyOptionsDisplay(bool chinese, string catalog, string gameData)

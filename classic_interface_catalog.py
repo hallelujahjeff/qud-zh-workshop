@@ -37,11 +37,22 @@ STARTUP_SCOPES = {START_MENU: 31, SYSTEM_UI: 1, SAVE: 3, SAVE_MODS: 8, SAVE_CLAS
 SKILLS = "QudL10n.Character.Skills"
 SKILL_LOADING = "QudL10n.Character.Loading"
 RITUAL_SKILL = "QudL10n.DialogueFaction.WaterRitual"
+LEGACY_REPUTATION = "QudL10n.DialogueFaction.LegacyReputation"
+GENERATED_FACTIONS = {
+    "QudL10n.DialogueFaction.SavedSultanCult": 5,
+    "QudL10n.DialogueFaction.SavedSultanCult.Term": 15,
+    "QudL10n.DialogueFaction.CodaFaction": 1,
+    "QudL10n.DialogueFaction.CodaFaction.Barathrumites": 5,
+    "QudL10n.DialogueFaction.CodaFaction.Hindren": 2,
+    "QudL10n.DialogueFaction.CodaFaction.Mechanimists": 1,
+    "QudL10n.DialogueFaction.CodaFaction.Nephilim": 1,
+}
 SKILL_SCOPES = {SKILLS: 5, SKILL_LOADING: 1, RITUAL_SKILL: 1}
 OPTIONS_SCOPES = {OPTIONS: 6, OPTIONS_RESTART: 2, OPTION_TITLE: 4, OPTION_CATEGORY: 14, OPTION_HELP: 2, CONTROL_LABELS: 1}
 CONFIRMATIONS = ("Are you sure you want to override your bindings with the default?", "Would you like to save your changes?")
 SCOPES = {SIDEBAR: 17, SIDEBAR_DATE: 1, KEY_MAPPING: 10, COMMAND_CATEGORY: 14, COMMAND: 201,
-          REMOVE: 1, ASSIGN: 1, CONFIRM: len(CONFIRMATIONS)} | OPTIONS_SCOPES | BELONGINGS_SCOPES | STARTUP_SCOPES | SKILL_SCOPES
+          REMOVE: 1, ASSIGN: 1, CONFIRM: len(CONFIRMATIONS), LEGACY_REPUTATION: 7
+          } | OPTIONS_SCOPES | BELONGINGS_SCOPES | STARTUP_SCOPES | SKILL_SCOPES | GENERATED_FACTIONS
 
 
 def add_classic_interface(catalog, merged):
@@ -63,6 +74,8 @@ def add_classic_interface(catalog, merged):
             continue
         if scope == RITUAL_SKILL and key != "You don't have enough skill points.":
             continue
+        if (scope, key) == ("QudL10n.DialogueFaction.CodaFaction", "Cult of =player="):
+            continue
         text = CLEAN.sub("", value(resource))
         if (scope, key) == (START_MENU, MENU_COPYRIGHT):
             text = " {{Y|版权所有 {{w|©}} Freehold Games{{w|™}}}} "
@@ -72,7 +85,8 @@ def add_classic_interface(catalog, merged):
             raise ValueError(f"Invalid classic interface resource: {scope}/{key}")
         if scope == SIDEBAR_DATE and (text.count("{day}") != 1 or text.count("{month}") != 1):
             raise ValueError(f"Invalid sidebar day and month slots: {key}")
-        ET.SubElement(root, "string", Context=scope, ID=key, Value=label + "〔第2轮〕" + text[len(label):], QudL10nScoped="true")
+        suffix = "" if scope in GENERATED_FACTIONS else "〔第2轮〕"
+        ET.SubElement(root, "string", Context=scope, ID=key, Value=label + suffix + text[len(label):], QudL10nScoped="true")
         counts[group] += 1
     if counts != expected:
         raise ValueError(f"Incomplete classic interface resources: {counts}")

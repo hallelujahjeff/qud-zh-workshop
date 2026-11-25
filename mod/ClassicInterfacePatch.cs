@@ -23,6 +23,55 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             => Find(scope, key) is string text ? NativeParameterReplacers.StripRoundMarks(text) : key;
     }
 
+    [HarmonyPatch(typeof(FactionsScreen), nameof(FactionsScreen.Show))]
+    internal static class ClassicFactionPagePatch
+    {
+        internal const string Scope = "QudL10n.DialogueFaction.LegacyReputation";
+        private static readonly HashSet<string> Labels = new(StringComparer.Ordinal) {
+            "< {{W|7}} Equipment | Quests {{W|9}} >", "[ {{W|Reputation}} ]", "{{W|Faction}}", "{{W|Reputation}}",
+        };
+
+        private static string Label(string raw) => ClassicInterfaceText.Compact(Scope, raw);
+
+        private static string Page(string[] parts)
+            => parts.Length == 5 && parts[0] == "< {{W|" && parts[2] == "}} Equipment | Quests {{W|" && parts[4] == "}} >"
+                && ClassicInterfaceText.Find(Scope, "Page") is string frame
+                ? NativeParameterReplacers.StripRoundMarks(frame.StartReplace()
+                    .SetArgument("left", parts[1], Silent: true).SetArgument("right", parts[3], Silent: true).ToString())
+                : string.Concat(parts);
+
+        private static string Exit(string prefix, string key, string suffix)
+            => ClassicInterfaceText.Find(Scope, "Exit") is string frame
+                ? NativeParameterReplacers.StripRoundMarks(frame.StartReplace().SetArgument("cancel", key, Silent: true).ToString())
+                : string.Concat(prefix, key, suffix);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var pack = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            var triple = AccessTools.Method(typeof(string), nameof(string.Concat),
+                new[] { typeof(string), typeof(string), typeof(string) });
+            for (int i = 0; i < code.Count; i++)
+            {
+                var op = code[i];
+                if (i >= 3 && op.Calls(pack) && code[i - 1].opcode == OpCodes.Stelem_Ref && code[i - 2].LoadsConstant("}} >"))
+                    op.operand = AccessTools.Method(typeof(ClassicFactionPagePatch), nameof(Page));
+                else if (i > 0 && op.Calls(triple) && code[i - 1].LoadsConstant("}} to exit "))
+                    op.operand = AccessTools.Method(typeof(ClassicFactionPagePatch), nameof(Exit));
+                yield return op;
+                if (op.opcode == OpCodes.Ldstr && Labels.Contains((string)op.operand))
+                    yield return CodeInstruction.Call(typeof(ClassicFactionPagePatch), nameof(Label));
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(FactionsScreen), nameof(FactionsScreen.GetHeaderMessage))]
+    internal static class ClassicFactionHeaderPatch
+    {
+        private static void Postfix(ref string __result)
+            => __result = ClassicInterfaceText.Find(ClassicFactionPagePatch.Scope, __result) ?? __result;
+    }
+
     [HarmonyPatch]
     internal static class ClassicSidebarPatch
     {

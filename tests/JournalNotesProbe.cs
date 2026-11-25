@@ -73,6 +73,7 @@ internal static partial class QuestPreviewProbe
 
     private sealed class JournalControlsFixture
     {
+        internal string View = "Journal";
         internal ControlManager.InputDeviceType Device;
         internal readonly Queue<Keys> Keys = new();
         internal readonly List<string> Writes = new();
@@ -87,7 +88,7 @@ internal static partial class QuestPreviewProbe
 
     private static bool JournalControlsPush(string NewView)
     {
-        Check(NewView == "Journal", "The journal view identity changed.");
+        Check(NewView == journalControls.View, "The classic screen view identity changed.");
         journalControls.Pushes++;
         return false;
     }

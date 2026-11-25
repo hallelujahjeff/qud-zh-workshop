@@ -5,6 +5,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Linq;
     using System.Reflection;
     using System.Reflection.Emit;
+    using System.Runtime.CompilerServices;
     using ConsoleLib.Console;
     using HarmonyLib;
     using Qud.API;
@@ -18,6 +19,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Conversations.Parts;
     using XRL.World.Parts;
     using XRL.World.Text;
+    using XRL.World.Text.Delegates;
 
     [HarmonyPatch(typeof(Faction), nameof(Faction.GetRankText))]
     internal static class FactionRankTextPatch
@@ -316,14 +318,137 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch(typeof(Faction), nameof(Faction.DisplayName), MethodType.Getter)]
     internal static class CodaCultNamePatch
     {
+        internal const string Coda = "QudL10n.DialogueFaction.CodaFaction";
+        internal const string CultPrefix = "Cult of ";
+
         private static void Postfix(Faction __instance, ref string __result)
         {
-            const string Prefix = "Cult of ";
-            if (QuestText.IsChinese && __instance.Name == "PlayerCult"
-                && __result?.StartsWith(Prefix, StringComparison.Ordinal) == true && __result.Length > Prefix.Length
-                && Strings.TryGetString("QudL10n.DialogueFaction.CodaFaction", "Cult of =player=", out string frame)
-                && !string.IsNullOrEmpty(frame))
-                __result = frame.StartReplace().SetArgument("player", __result[Prefix.Length..], Silent: true).ToString();
+            if (QuestText.IsChinese && __instance.Name == "PlayerCult" && __result?.StartsWith(CultPrefix, StringComparison.Ordinal) == true
+                && __result.Length > CultPrefix.Length)
+                __result = CharacterSheetText.Frame(Coda, "Cult of =player=", ("player", __result[CultPrefix.Length..])) ?? __result;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class GeneratedFactionNamePatch
+    {
+        private const string Coda = CodaCultNamePatch.Coda;
+        private const string Cult = "QudL10n.DialogueFaction.SavedSultanCult";
+        private const string VillagePrefix = "villagers of ";
+        private static readonly string[] Orders = {
+            "brood", "cabal", "church", "clan", "cult", "family", "flock", "folk",
+            "host", "kinfolk", "kith", "order", "people", "sect", "society",
+        };
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.DeclaredMethod(typeof(Faction), nameof(Faction.GetFormattedName), Type.EmptyTypes),
+            AccessTools.DeclaredMethod(typeof(FactionsScreen), "WriteFaction"),
+            AccessTools.DeclaredMethod(typeof(FactionReplacers), nameof(FactionReplacers.Name)),
+            AccessTools.DeclaredMethod(typeof(FactionReplacers), nameof(FactionReplacers.FormattedNameColor)),
+            AccessTools.DeclaredMethod(typeof(FactionReplacers), nameof(FactionReplacers.GetFactionName), new[] { typeof(VariableContext) }),
+            AccessTools.DeclaredMethod(typeof(FactionReplacers), nameof(FactionReplacers.MostHatedFactionName)),
+            AccessTools.DeclaredMethod(typeof(FactionReplacers), nameof(FactionReplacers.MostSecondHatedFactionName)),
+        };
+
+        private static string DisplayName(Faction faction)
+        {
+            string raw = faction.DisplayName;
+            return QuestText.IsChinese && !string.IsNullOrEmpty(raw) ? Present(faction, raw) ?? raw : raw;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var getter = AccessTools.PropertyGetter(typeof(Faction), nameof(Faction.DisplayName));
+            var display = AccessTools.Method(typeof(GeneratedFactionNamePatch), nameof(DisplayName));
+            foreach (var op in instructions)
+            {
+                if (op.Calls(getter))
+                {
+                    op.opcode = OpCodes.Call;
+                    op.operand = display;
+                }
+                yield return op;
+            }
+        }
+
+        private static string Present(Faction faction, string raw)
+        {
+            string identity = faction.Name;
+            if (identity?.Length == 11 && identity.StartsWith("SultanCult", StringComparison.Ordinal) && identity[10] is >= '1' and <= '5')
+                return SultanCult(raw, HistoryAPI.GetSultanForPeriod(identity[10] - '0'));
+            bool coda = XRL.The.Game?.StringGameState != null && EndGame.IsAnyNorthSheva;
+            if (coda && identity is "Barathrumites" or "Hindren" or "Mechanimists" or "Nephilim")
+                return ClassicInterfaceText.Find(Coda + "." + identity, raw);
+            if (identity?.StartsWith(VillagePrefix, StringComparison.Ordinal) == true
+                && raw.StartsWith(VillagePrefix, StringComparison.Ordinal) && raw.Length > VillagePrefix.Length
+                && (identity == raw || coda) && faction.GetIntProperty("Village") == 1 && !string.IsNullOrEmpty(faction.EntityID)
+                && HistoryAPI.GetEntityCurrentSnapshot(faction.EntityID) is HistoryKit.HistoricEntitySnapshot village
+                && identity == VillagePrefix + village.GetProperty("name"))
+                return CharacterSheetText.Frame(Coda, "villagers of =place=", ("place", PlaceText.PresentDecorated(raw[VillagePrefix.Length..])));
+            return null;
+        }
+
+        private static string SultanCult(string raw, HistoryKit.HistoricEntitySnapshot sultan)
+        {
+            if (sultan == null || sultan.GetProperty("cultName") != raw)
+                return null;
+            string name = sultan.GetProperty("name");
+            if (raw == CodaCultNamePatch.CultPrefix + name)
+                return RenderCult("Sultan", name);
+            string root = sultan.GetProperty("nameRoot", name);
+            if (string.IsNullOrEmpty(root))
+                return null;
+            string adherent = Grammar.GetWordRoot(root) + "ian";
+            int.TryParse(sultan.GetProperty("suffix", "0"), out int suffix);
+            string ordinal = suffix > 0 ? new TranslatorEnglish().Ordinal(suffix) + " " : "";
+            var cognomens = sultan.GetList("cognomen").Select(Grammar.TrimLeadingThe).ToArray();
+            foreach (string kind in Orders)
+            {
+                string noun = kind.InitUpper();
+                foreach (string epithet in cognomens)
+                {
+                    if (raw == noun + " of the " + epithet)
+                        return RenderCult("Venerate", epithet, kind);
+                    if (raw == epithet + " " + noun)
+                        return RenderCult("Epithet", epithet, kind);
+                }
+                if (raw.Equals(ordinal + adherent + " " + noun, StringComparison.OrdinalIgnoreCase))
+                    return RenderCult(suffix > 0 ? "Branch" : "Root", root, kind, suffix);
+            }
+            return null;
+        }
+
+        private static string RenderCult(string kind, string name, string term = null, int number = 0)
+            => CharacterSheetText.Frame(Cult, kind, ("name", PlaceText.PresentDecorated(name)),
+                ("kind", term == null ? "" : ClassicInterfaceText.Compact(Cult + ".Term", term)),
+                ("number", number.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+    }
+
+    [HarmonyPatch(typeof(FactionInterest), nameof(FactionInterest.GetDescription))]
+    internal static class FactionInterestCachePatch
+    {
+        private sealed class Locale
+        {
+            internal string Language;
+        }
+
+        private static readonly ConditionalWeakTable<FactionInterest, Locale> CachedLocales = new();
+
+        private static bool Prefix(FactionInterest __instance, ref string ___DescriptionCache, ref string __result)
+        {
+            if (!string.IsNullOrEmpty(__instance.Description))
+            {
+                __result = __instance.Description;
+                return false;
+            }
+            var state = CachedLocales.GetValue(__instance, _ => new Locale());
+            string language = LanguageLoader.ActiveLanguage;
+            if (state.Language != language)
+            {
+                ___DescriptionCache = null;
+                state.Language = language;
+            }
+            return true;
         }
     }
 }
