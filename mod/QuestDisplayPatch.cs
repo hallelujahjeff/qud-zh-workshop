@@ -19,13 +19,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal const string Scope = "HallelujahJeff.QudZh.Quests";
         internal const string QuestAlias = "hallelujahjeffQudZhQuest";
         private const string RetryPrefix = "Reclamation, attempt #";
+        private const string LocalizedRetryPrefix = "Reclamation（第 ";
+        private const string LocalizedRetrySuffix = " 次尝试）";
         private const string DefeatPrefix = "Defeat ";
 
         internal static bool IsChinese => LanguageLoader.ActiveLanguage == "zh";
 
         internal static string Part(string value) => value.Length.ToString(CultureInfo.InvariantCulture) + ":" + value;
 
-        private static bool TryText(string key, out string value)
+        internal static bool TryText(string key, out string value)
         {
             value = null;
             return Strings.TryGetString(Scope, Scope + ":" + key, out value) && !string.IsNullOrEmpty(value);
@@ -37,13 +39,24 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return source;
             if (TryText("title:" + Part(quest.ID) + source, out string title))
                 return title;
-            if (quest.ID == "Reclamation" && source.StartsWith(RetryPrefix, StringComparison.Ordinal)
-                && int.TryParse(source.Substring(RetryPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int attempt)
+            if (quest.ID == "Reclamation" && TryRetryAttempt(source, out int attempt)
                 && attempt > 0 && TryText("title:" + Part(quest.ID) + quest.ID, out title)
                 && TryText("RetryTitle", out string template))
                 return template.StartReplace().SetArgument("title", title, Silent: true)
                     .SetArgument("attempt", attempt, Silent: true).ToString();
             return source;
+        }
+
+        private static bool TryRetryAttempt(string source, out int attempt)
+        {
+            attempt = 0;
+            if (source.StartsWith(RetryPrefix, StringComparison.Ordinal))
+                return int.TryParse(source.AsSpan(RetryPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out attempt);
+            return source.Length > LocalizedRetryPrefix.Length + LocalizedRetrySuffix.Length
+                && source.StartsWith(LocalizedRetryPrefix, StringComparison.Ordinal)
+                && source.EndsWith(LocalizedRetrySuffix, StringComparison.Ordinal)
+                && int.TryParse(source.AsSpan(LocalizedRetryPrefix.Length, source.Length - LocalizedRetryPrefix.Length - LocalizedRetrySuffix.Length),
+                    NumberStyles.None, CultureInfo.InvariantCulture, out attempt);
         }
 
         internal static string StepName(Quest quest, QuestStep step, string source)

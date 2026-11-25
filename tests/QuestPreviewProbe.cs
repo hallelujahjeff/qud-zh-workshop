@@ -15,6 +15,7 @@ using XRL.Collections;
 using XRL.Core;
 using XRL.Language;
 using XRL.Messages;
+using Directions = XRL.Rules.Directions;
 using XRL.UI;
 using XRL.World;
 using XRL.World.Effects;
@@ -22,6 +23,7 @@ using XRL.World.Capabilities;
 using XRL.World.Conversations;
 using XRL.World.Parts;
 using XRL.World.Parts.Mutation;
+using XRL.World.Quests;
 using XRL.World.Text;
 using XRL.World.Text.Delegates;
 
@@ -108,6 +110,130 @@ internal static partial class QuestPreviewProbe
             guardFixture?.Record("log", Message, Color);
             return false;
         }
+    }
+
+    private static void VerifyXmlQuestLabels(bool chinese, string catalogPath, string gameData, string languagePack, string auditDirectory)
+    {
+        string path = Path.Combine(gameData, "Quests.xml");
+        var originals = XElement.Load(path).Elements("quest").ToDictionary(
+            row => (string)row.Attribute("ID") ?? (string)row.Attribute("Name"));
+        var roots = (Dictionary<string, List<DataFile>>)AccessTools.Field(typeof(DataManager), "XMLFilesByRoot").GetValue(null);
+        bool hadQuests = roots.TryGetValue("quests", out var oldQuests);
+        var loaderField = AccessTools.Field(typeof(QuestLoader), "_Loader");
+        object oldLoader = loaderField.GetValue(null);
+        var loader = new QuestLoader();
+        const string scope = "HallelujahJeff.QudZh.Quests";
+        var values = XElement.Load(catalogPath).Elements("string")
+            .Where(row => (string)row.Attribute("Context") == scope)
+            .ToDictionary(row => ((string)row.Attribute("ID"))[(scope.Length + 1)..], row => (string)row.Attribute("Value"));
+        static string Part(string key) => key.Length + ":" + key;
+        static string Csv(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
+        var audit = new List<string> { "Quest,Step,RawLabel,LoadedLabel,Display" };
+        try
+        {
+            roots["quests"] = new List<DataFile> { new DataFile { Path = path } };
+            if (chinese)
+                roots["quests"].Add(new DataFile { Path = Path.Combine(languagePack, "Quests.xml") });
+            loaderField.SetValue(null, loader);
+            loader.LoadQuests();
+            foreach (var quest in loader.QuestsByID.Values)
+            {
+                string questKey = Part(quest.ID);
+                XElement source = originals[quest.ID];
+                string rawTitle = (string)source.Attribute("Name");
+                string title = "{{W|" + (chinese ? values["title:" + questKey + rawTitle] : rawTitle) + "}}";
+                Check(QuestLog.GetLinesForQuest(quest, Clip: false)[0] == title, "Wrong stock quest title: " + quest.ID);
+                audit.Add(string.Join(",", Csv(quest.ID), Csv(""), Csv(rawTitle), Csv(quest.Name), Csv(title)));
+                var rawSteps = source.Elements("step").ToDictionary(
+                    row => (string)row.Attribute("ID") ?? (string)row.Attribute("Name"), row => (string)row.Attribute("Name"));
+                foreach (var step in quest.StepsByID.Values)
+                {
+                    string raw = rawSteps[step.ID];
+                    string loaded = step.Name;
+                    bool hidden = step.Hidden;
+                    string color = step.Failed ? "black" : "white";
+                    string optional = !step.Optional ? "" : chinese ? "（可选）" : "Optional: ";
+                    string shown;
+                    // CreateWarleaders resolves the XML token before the player sees the quest step.
+                    if (quest.ID == "Reclamation" && raw == "Defeat =name=")
+                    {
+                        const string Leader = "{{Y|裂角}}";
+                        step.Name = loaded.StartReplace().SetArgument("name", Leader).ToString();
+                        shown = chinese ? values["Warleader"].Replace("=name=", Leader) : step.Name;
+                    }
+                    else
+                        shown = chinese ? values["step:" + questKey + Part(step.ID) + raw] : raw;
+                    string suffix = "{{" + color + "|" + optional + shown + "}}}}";
+                    bool Matches(string line) => line.EndsWith(suffix, StringComparison.Ordinal);
+                    string currentName = step.Name;
+                    if (hidden)
+                    {
+                        Check(!QuestLog.GetLinesForQuest(quest, Clip: false).Any(Matches), "A hidden quest step leaked: " + step.ID);
+                        // SpawnNephilim reveals this step when the reinforcement arrives.
+                        step.Hidden = false;
+                    }
+                    string output = QuestLog.GetLinesForQuest(quest, Clip: false).SingleOrDefault(Matches);
+                    Check(output != null && step.Name == currentName, "Wrong stock quest step: " + quest.ID + "/" + step.ID + " expected " + suffix);
+                    audit.Add(string.Join(",", Csv(quest.ID), Csv(step.ID), Csv(raw), Csv(loaded), Csv(output)));
+                    step.Name = loaded;
+                    step.Hidden = hidden;
+                }
+            }
+            Check(audit.Count == 113, "Expected 28 quest titles and 84 quest step labels from Quests.xml.");
+            File.WriteAllLines(Path.Combine(auditDirectory, "harmony-xml-quest-labels-" + (chinese ? "zh" : "en") + ".csv"), audit);
+            Console.WriteLine("Quest XML labels: 28 titles and 84 steps rendered through the original quest log.");
+            Quest reclamation = loader.QuestsByID["Reclamation"];
+            VerifyReclamationArrival(chinese, reclamation, values);
+            string nativeRetry = Strings._T("Reclamation Quest, failed attempt rename", "=questName=, attempt #=number=")
+                .SetArgument("questName", reclamation.Name).SetArgument("number", 12).ToString();
+            foreach (string name in new[] { nativeRetry, "Reclamation（第 12 次尝试）" })
+            {
+                reclamation.Name = name;
+                Check(QuestLog.GetLinesForQuest(reclamation, Clip: false)[0]
+                    == (chinese ? "{{W|夺回失地（第12次尝试）〔第2轮〕}}" : "{{W|" + name + "}}") && reclamation.Name == name,
+                    "Reclamation retry propagated a mixed label or modified the stored title: " + name);
+            }
+            Console.WriteLine("Reclamation title: native retry rename and mixed-language stored title verified.");
+        }
+        finally
+        {
+            if (hadQuests)
+                roots["quests"] = oldQuests;
+            else
+                roots.Remove("quests");
+            loaderField.SetValue(null, oldLoader);
+        }
+    }
+
+    private static void VerifyReclamationArrival(bool chinese, Quest quest, Dictionary<string, string> values)
+    {
+        var target = AccessTools.Method(typeof(ReclamationSystem), nameof(ReclamationSystem.SpawnNephilim));
+        var code = PatchProcessor.GetCurrentInstructions(target);
+        var patch = typeof(HallelujahJeff.QudZhWorkshopProbe.ReclamationArrivalPatch);
+        foreach (string method in new[] { "Begin", "DescribeDirection", "Name", "Direction" })
+            Check(code.Count(i => i.Calls(AccessTools.Method(patch, method))) == 1, "Missing arrival display route: " + method);
+
+        const string name = "{{Y|炼狱王}}〔本轮〕";
+        var sources = values.Keys.Where(key => key.StartsWith("arrival:", StringComparison.Ordinal))
+            .Select(key => key["arrival:".Length..]).ToArray();
+        Check(sources.Length == 4 && sources.Contains(quest.GetProperty("MessageArrival"))
+            && sources.Contains(quest.GetProperty("MessageArrivalSuper")), "The installed or stock arrival XML did not match the selected keys.");
+        var directions = new[] { ("NE", "东北边"), ("U", "上方"), (".", "近处") };
+        foreach (string source in sources.Append("Custom arrival =name= {{R|=direction=}}"))
+        foreach ((string direction, string translated) in directions)
+        {
+            string stockDirection = Directions.GetDirectionDescription(direction);
+            var builder = HallelujahJeff.QudZhWorkshopProbe.ReclamationArrivalPatch.Begin(source, out bool localized);
+            string shown = builder.SetArgument("name", HallelujahJeff.QudZhWorkshopProbe.ReclamationArrivalPatch.Name(name, localized), true)
+                .SetArgument("direction", HallelujahJeff.QudZhWorkshopProbe.ReclamationArrivalPatch.Direction(stockDirection, direction, localized), true).ToString();
+            bool expectedLocalized = chinese && sources.Contains(source);
+            string expected = expectedLocalized
+                ? values["arrival:" + source].Replace("=name=", "{{Y|炼狱王}}").Replace("=direction=", translated)
+                : source.StartReplace().SetArgument("name", name, true).SetArgument("direction", stockDirection, true).ToString();
+            Check(localized == expectedLocalized && shown == expected && !shown.Contains("=direction=") && !shown.Contains("=name="),
+                "Wrong Reclamation arrival for " + direction + ": " + shown);
+        }
+        Console.WriteLine("Reclamation arrival: four authored forms, unknown-template fallback, three directions and original spawn wiring verified.");
     }
 
     private static void VerifyStepCompleted(Quest quest, QuestStep step, bool chinese)
@@ -1018,6 +1144,7 @@ internal static partial class QuestPreviewProbe
         List<string> Lines(Quest quest) => (List<string>)render.Invoke(null, new object[] { quest, true, false, 74 });
         Check(Harmony.GetPatchInfo(display)?.Postfixes.Count == 1 && Harmony.GetPatchInfo(render)?.Transpilers.Count == 1,
             "Harmony did not register the intended postfix and transpiler.");
+        VerifyXmlQuestLabels(chinese, args[1], args[4], args[7], Path.GetDirectoryName(args[2]));
 
         var redRock = new QuestStep { ID = RedRock, Name = RedRock, Text = RawBody, Optional = true, Collapse = true, XP = 25, Ordinal = 1 };
         var hidden = new QuestStep { ID = "Find the Vermin", Name = "Find the Vermin", Text = "hidden fixture", Hidden = true, Ordinal = 2 };
@@ -1046,7 +1173,7 @@ internal static partial class QuestPreviewProbe
         var retry = new Quest { ID = "Reclamation", Name = "Reclamation, attempt #12", StepsByID = new Dictionary<string, QuestStep>() };
         var warleader = new QuestStep { ID = "Warleader3", Name = "Defeat {{Y|裂角}}", Text = "authored body" };
         retry.StepsByID.Add(warleader.ID, warleader);
-        Check(Title(retry) == (chinese ? "{{W|夺回失地（第12次尝试）}}" : "{{W|" + retry.Name + "}}"),
+        Check(Title(retry) == (chinese ? "{{W|夺回失地（第12次尝试）〔第2轮〕}}" : "{{W|" + retry.Name + "}}"),
             "Retry suffix or exact English fallback changed.");
         flat = string.Join("\n", Lines(retry));
         Check(flat.Contains(chinese ? "击败{{Y|裂角}}" : "Defeat {{Y|裂角}}"), "Unexpected dynamic step: " + flat);

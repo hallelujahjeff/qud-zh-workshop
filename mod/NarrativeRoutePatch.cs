@@ -10,13 +10,78 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using HarmonyLib;
     using XRL;
     using XRL.Language;
+    using Directions = XRL.Rules.Directions;
     using XRL.UI;
     using XRL.World;
     using XRL.World.Anatomy;
     using XRL.World.Capabilities;
     using XRL.World.Effects;
     using XRL.World.Parts;
+    using XRL.World.Quests;
     using XRL.World.Text;
+
+    [HarmonyPatch(typeof(ReclamationSystem), nameof(ReclamationSystem.SpawnNephilim))]
+    internal static class ReclamationArrivalPatch
+    {
+        internal static string DescribeDirection(GameObject source, GameObject target, bool general, bool useShort, out string direction)
+        {
+            direction = source.GetDirectionToward(target, general);
+            return useShort ? Directions.GetDirectionShortDescription(direction) : Directions.GetDirectionDescription(direction);
+        }
+
+        internal static ReplaceBuilder Begin(string source, out bool localized)
+        {
+            localized = false;
+            if (QuestText.IsChinese && source != null && QuestText.TryText("arrival:" + source, out string template))
+            {
+                localized = true;
+                return template.StartReplace();
+            }
+            return source.StartReplace();
+        }
+
+        internal static string Name(string name, bool localized)
+            => localized ? NativeParameterReplacers.StripRoundMarks(name) : name;
+
+        internal static string Direction(string original, string direction, bool localized)
+            => localized ? ThreatNoticeText.Place(direction) ?? (direction == "." ? "近处" : "某处") : original;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
+        {
+            var code = instructions.ToList();
+            var describe = AccessTools.Method(typeof(GameObject), nameof(GameObject.DescribeDirectionToward),
+                new[] { typeof(GameObject), typeof(bool), typeof(bool) });
+            var start = AccessTools.Method(typeof(GameText), nameof(GameText.StartReplace), new[] { typeof(string) });
+            var shortName = AccessTools.PropertyGetter(typeof(GameObject), nameof(GameObject.ShortDisplayName));
+            var set = AccessTools.Method(typeof(ReplaceBuilder), nameof(ReplaceBuilder.SetArgument),
+                new[] { typeof(string), typeof(object), typeof(bool) });
+            var descriptions = Enumerable.Range(0, code.Count).Where(i => code[i].Calls(describe)).ToArray();
+            var frames = Enumerable.Range(0, code.Count).Where(i => code[i].Calls(start)).ToArray();
+            var names = Enumerable.Range(0, code.Count).Where(i => code[i].Calls(shortName)).ToArray();
+            var arguments = Enumerable.Range(2, code.Count - 4).Where(i => code[i - 2].LoadsConstant("direction")
+                && code[i - 1].IsLdloc() && code[i].opcode == OpCodes.Ldc_I4_0 && code[i + 1].Calls(set)).ToArray();
+            if (descriptions.Length != 1 || frames.Length != 1 || names.Length != 1 || arguments.Length != 1
+                || !(descriptions[0] < frames[0] && frames[0] < names[0] && names[0] < arguments[0])
+                || !new[] { descriptions[0], frames[0], arguments[0] }.All(i => PlaceNameGenerationPatch.Unlabelled(code[i])))
+                return code;
+
+            var direction = generator.DeclareLocal(typeof(string));
+            var localized = generator.DeclareLocal(typeof(bool));
+            void Replace(int index, string method, LocalBuilder output)
+            {
+                code[index].opcode = OpCodes.Call;
+                code[index].operand = AccessTools.Method(typeof(ReclamationArrivalPatch), method);
+                code.Insert(index, new CodeInstruction(OpCodes.Ldloca, output));
+            }
+            code.InsertRange(arguments[0], new[] { new CodeInstruction(OpCodes.Ldloc, direction),
+                new CodeInstruction(OpCodes.Ldloc, localized), CodeInstruction.Call(typeof(ReclamationArrivalPatch), nameof(Direction)) });
+            code.InsertRange(names[0] + 1, new[] { new CodeInstruction(OpCodes.Ldloc, localized),
+                CodeInstruction.Call(typeof(ReclamationArrivalPatch), nameof(Name)) });
+            Replace(frames[0], nameof(Begin), localized);
+            Replace(descriptions[0], nameof(DescribeDirection), direction);
+            return code;
+        }
+    }
 
     [HarmonyPatch]
     internal static class NarrativeRoutePatch

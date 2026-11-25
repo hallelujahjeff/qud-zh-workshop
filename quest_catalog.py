@@ -11,6 +11,7 @@ SCOPE = "HallelujahJeff.QudZh.Quests"
 LABEL = "QudL10n.RightPanelLog.QuestLabel:"
 BODY = "QudL10n.QuestJournal.StaticStepText:"
 NOTICE = "QudL10n.RightPanelLog.QuestNotice"
+ARRIVAL = "QudL10n.RightPanelLog.ReclamationArrival"
 NOTICE_KEYS = ("Start", "Fail", "FailStep", "Finish", "FinishStep")
 CLEAN = re.compile(r"〔(?:本轮|第[23]轮)〕")
 
@@ -48,6 +49,8 @@ def key_for(context, raw):
         return raw
     if context == NOTICE and raw in NOTICE_KEYS:
         return "notice:" + raw
+    if context == ARRIVAL:
+        return "arrival:" + raw
     if context == "QudL10n.LOC-000963" and raw == "\nYou gain {{C|=xp=}} XP!":
         return "notice:StepXp"
     return None
@@ -81,7 +84,8 @@ def create_catalog(release: Path):
         if key in seen or not value or CLEAN.search(value):
             raise ValueError(f"Unexpected or duplicate quest translation: {key}")
         seen.add(key)
-        ET.SubElement(root, "string", Context=SCOPE, ID=f"{SCOPE}:{key}", Value=value)
+        ET.SubElement(root, "string", Context=SCOPE, ID=f"{SCOPE}:{key}",
+                      Value=value + "〔第2轮〕" if key == "RetryTitle" or key.startswith("arrival:") else value)
     required = {"RetryTitle", "Warleader", *("notice:" + key for key in NOTICE_KEYS)}
     if not required <= seen or not all(
         any(key.startswith(prefix) for key in seen) for prefix in ("title:", "step:", "body:")
