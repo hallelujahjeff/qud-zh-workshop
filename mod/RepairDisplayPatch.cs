@@ -8,6 +8,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.Language;
     using XRL.UI;
     using XRL.World;
+    using XRL.World.Parts;
     using XRL.World.Parts.Skill;
     using XRL.World.Text;
 
@@ -47,10 +48,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 "You can't figure out how to fix ", "RepairFailed"),
             (CriticalFailure, nameof(Tinkering_Repair.RepairResultCriticalFailure), 0x006C, 0x007C, 0x00AC, Form.Broken, nameof(Popup.Show),
                 "You think you broke ", "Broken"),
+            (0x0600BD25, nameof(Tinkering_Mine.DisarmingResultSuccess), 0x0009, 0x0038, 0x0048, Form.Triple, "EmitMessage",
+                "You disarm ", "Disarmed"),
+            (0x0600BD26, nameof(Tinkering_Mine.DisarmingResultExceptionalSuccess), 0x0042, 0x0052, 0x0062, Form.Triple, "EmitMessage",
+                "You receive tinkering bits <{{|", "Bits"),
+            (0x0600BD27, nameof(Tinkering_Mine.DisarmingResultPartialSuccess), 0x0009, 0x0038, 0x0048, Form.Triple, "EmitMessage",
+                "You make some progress disarming ", "DisarmProgress"),
         };
 
-        private static IEnumerable<MethodBase> TargetMethods() => Sites.Select(site => (site.Token, site.Method)).Distinct()
-            .Select(site => FixedNoticePatch.FindCaller(site.Token, typeof(Tinkering_Repair).FullName + "::" + site.Method))
+        private static IEnumerable<MethodBase> TargetMethods() => Sites.Select(site => (site.Token, site.Method, Mine: site.Consumer == "EmitMessage")).Distinct()
+            .Select(site => FixedNoticePatch.FindCaller(site.Token, (site.Mine ? typeof(Tinkering_Mine) : typeof(Tinkering_Repair)).FullName + "::" + site.Method))
             .Where(method => method != null);
 
         private static string Read(string key) => QuestText.IsChinese
@@ -67,7 +74,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (frame == null)
                 return string.Concat(prefix, value, suffix);
             return key == "Bits" ? frame.StartReplace().SetArgument("bits", value, Silent: true).ToString()
-                : frame.StartReplace().SetArgument("item", Name(value), Silent: true).ToString();
+                : frame.StartReplace().SetArgument("item", key is "Disarmed" or "DisarmProgress"
+                    ? CombatNoticeText.Reference(value) : Name(value), Silent: true).ToString();
         }
 
         private static string Sequence(string[] values, string key)
@@ -105,9 +113,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 int prefix = System.Array.IndexOf(offsets, site.Start);
                 int producer = System.Array.IndexOf(offsets, site.Producer);
                 int sink = System.Array.IndexOf(offsets, site.Sink);
-                var consumer = site.Consumer == "ShowFailure"
-                    ? AccessTools.Method(typeof(global::Extensions), site.Consumer, new[] { typeof(GameObject), typeof(string) })
-                    : AccessTools.Method(typeof(Popup), site.Consumer);
+                var consumer = site.Consumer switch
+                {
+                    "ShowFailure" => AccessTools.Method(typeof(global::Extensions), site.Consumer, new[] { typeof(GameObject), typeof(string) }),
+                    "EmitMessage" => AccessTools.Method(typeof(IComponent<GameObject>), site.Consumer,
+                        new[] { typeof(GameObject), typeof(string), typeof(char), typeof(bool), typeof(bool), typeof(bool),
+                            typeof(GameObject), typeof(GameObject), typeof(string) }),
+                    _ => AccessTools.Method(typeof(Popup), site.Consumer),
+                };
                 if (prefix < 0 || producer < prefix || sink <= producer || !code[prefix].LoadsConstant(site.Prefix)
                     || !code[sink].Calls(consumer))
                     return code;

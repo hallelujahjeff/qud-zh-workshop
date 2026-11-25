@@ -89,3 +89,9 @@
 0600CB4C,XRL.World.Parts.Mutation.IDelayedLineMutation.Refract,0.95.0,共用显示出口,定位原折射出口并核对语言包动作参数、玩家和旁观视角及彩色弹体名
 0600CB57,XRL.World.Parts.Mutation.IDelayedLineMutation.HandleEvent,0.95.0,共用显示出口,定位蓄势输出并核对两种凝视、两种罗盘格式、可选方位和所有格
 0600CBA5,XRL.World.Parts.Mutation.IrisdualBeam.InflictDamage,0.95.0,共用显示出口,定位原版合计伤害输出。叙述探针核对原整数和霓虹弹体颜色
+0600BD22,XRL.World.Parts.Tinkering_Mine.AttemptArm,0.96.0,共用显示出口,实跑地雷与定时炸弹的引信启动、所有者和耗能
+0600BD24,XRL.World.Parts.Tinkering_Mine.AttemptDisarm,0.96.0,Harmony 直接挂钩,实跑不足与约为两种概率、取消、通过豁免后解除引信及原版耗能
+0600BD25,XRL.World.Parts.Tinkering_Mine.DisarmingResultSuccess,0.96.0,Harmony 直接挂钩,实跑手动弹窗、自动日志和非玩家静默
+0600BD26,XRL.World.Parts.Tinkering_Mine.DisarmingResultExceptionalSuccess,0.96.0,Harmony 直接挂钩,以相同随机种子核对工匠元件奖励数量和颜色。成功提示仍先于奖励提示
+0600BD27,XRL.World.Parts.Tinkering_Mine.DisarmingResultPartialSuccess,0.96.0,Harmony 直接挂钩,实跑进展提示并核对手动、自动两种渠道及引信仍然启动
+0600C66D,XRL.World.Parts.Skill.Tinkering_DeployTurret.FireEvent,0.96.0,Harmony 直接挂钩,实跑无可部署武器、取消物品及方位选择、不可用地块和成功部署。保留武器参数和行动耗能

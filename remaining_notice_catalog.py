@@ -81,7 +81,7 @@ TINKERING = PREFIX + "Tinkering"
 REPAIR = (
     "You're too confused to do that.", "You can't repair with hostile creatures nearby.",
     "OutOfReach", "OutOfPhase", "NotUnderstood", "CannotRepair", "InsufficientBits", "ConfirmCost",
-    "Repaired", "Bits", "RepairProgress", "RepairFailed", "Broken",
+    "Repaired", "Bits", "RepairProgress", "RepairFailed", "Broken", "Disarmed", "DisarmProgress",
 )
 DISASSEMBLY = "Disassembly"
 DISASSEMBLY_ENTRY = "QudL10n.ItemEquipment.Disassembly"

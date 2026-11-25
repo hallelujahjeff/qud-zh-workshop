@@ -237,7 +237,7 @@ def verify(game, merged, review, audit, out, payload):
                                                 MELEE_HIT, MELEE_INTERRUPT, MELEE_OUTCOME, MELEE_GUARD, STATUS_FEEDBACK,
                                                 CRACKED_NOTICE, CRIPPLE_NOTICE, ENGULFMENT, TINKERING} | RUNTIME_FIELDS | TEMPERATURES.keys() | RITUAL | DAMAGE_DEATH
     # The tinkering probe runs the original action methods, including the output assembled from nested fragments.
-    runtime_only.update(RECHARGE | {DISASSEMBLY_ENTRY} | {context for context, _ in fields
+    runtime_only.update(RECHARGE | {DISASSEMBLY_ENTRY, "QudL10n.ItemEquipment.Crafting.Disarm"} | {context for context, _ in fields
                                     if context == DISASSEMBLY or context.startswith(DISASSEMBLY + " ")})
     runtime_only.update({VENDOR_ACTIONS, VENDOR_TITLE[0]} | {context for context, _ in VENDOR_RECHARGE})
     runtime_only.update(context for context, _ in VENDOR_REPAIR_IDENTIFY)
@@ -311,6 +311,8 @@ def verify(game, merged, review, audit, out, payload):
             fixtures[index] = case = dict(case, arguments=arguments,
                                           expected=case["expected"].replace("（在", "（").replace("中）", "里）"))
         if case["context"].startswith((FIELD_PICKER, DEPLOYMENT)) and case["context"] != DEPLOYMENT_LABEL:
+            fixtures[index] = case = dict(case, suffix=STATUS_MARK)
+        if (case["context"], case["id"]) == ("QudL10n.LOC-005583", "Deploy =weaponName="):
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if case["context"].startswith(ADJUNCT) or case["context"] in END_LOOKUPS - {CATEGORY_FRAME}:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)

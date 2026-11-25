@@ -328,6 +328,47 @@ internal static partial class QuestPreviewProbe
 
             Console.WriteLine($"Repair displays: {(chinese ? "zh" : "en")} {samples} native branches, original choices, qualifying conditions, effects and color.");
             tinkeringUsesNativeEmit = true;
+            var mine = new Tinkering_Mine { ParentObject = item, Explosive = item };
+            bool MineResult(bool auto, string text) => auto
+                ? lastPopup == null && stepOutput.Count == 1 && stepOutput[0].Channel == "log" && stepOutput[0].Message == text
+                : stepOutput.Count == 0 && lastPopup == text && lastPopupLogged;
+            foreach (bool auto in new[] { true, false })
+            {
+                mine.Armed = true;
+                Start();
+                mine.DisarmingResultPartialSuccess(player, item, auto);
+                string partial = Text($"你在拆除{display}的引信时取得了一些进展。",
+                    "You make some progress disarming " + PrefixName(item) + ".");
+                Check(mine.Armed && MineResult(auto, partial),
+                    $"Partial mine disarming changed state or channel ({auto}): {lastPopup} / {string.Join(", ", stepOutput)}");
+                Start();
+                mine.DisarmingResultSuccess(player, item, auto);
+                string disarmed = Text($"你解除了{display}的引信。", "You disarm " + PrefixName(item) + ".");
+                Check(!mine.Armed && MineResult(auto, disarmed),
+                    $"Successful mine disarming changed state or channel ({auto}): {lastPopup} / {string.Join(", ", stepOutput)}");
+            }
+            Start();
+            mine.Armed = true;
+            mine.DisarmingResultSuccess(npc, item, true);
+            Check(!mine.Armed && stepOutput.Count == 0, "NPC disarming emitted a player-only result.");
+
+            Stat.Rnd = new Random(37);
+            Stat.Rand = new Random(78);
+            string disarmReward = BitType.GetRandomBits("1d4".Roll(), item.GetTier());
+            Stat.Rnd = new Random(37);
+            Stat.Rand = new Random(78);
+            int priorBits = locker.GetTotalBitCount();
+            string disarmGlyphs = BitType.GetDisplayString(disarmReward);
+            string disarmSuccess = Text($"你解除了{display}的引信。", "You disarm " + PrefixName(item) + ".");
+            string disarmBits = Text($"你得到了工匠元件 <{{{{|{disarmGlyphs}}}}}>。", $"You receive tinkering bits <{{{{|{disarmGlyphs}}}}}>");
+            Start();
+            mine.Armed = true;
+            mine.DisarmingResultExceptionalSuccess(player, item, true);
+            Check(!mine.Armed && !string.IsNullOrEmpty(disarmReward) && locker.GetTotalBitCount() == priorBits + disarmReward.Length
+                && stepOutput.Count == 2 && stepOutput.All(row => row.Channel == "log")
+                && stepOutput.Select(row => row.Message).SequenceEqual(new[] { disarmSuccess, disarmBits }),
+                "Exceptional mine disarming changed reward order, bits or placement: " + string.Join(", ", stepOutput));
+            Console.WriteLine("Mine disarming results: native success, partial progress, automatic and manual channels, quiet NPC success and colored exceptional rewards.");
             VerifyTinkeringDisplays(chinese, harmony, player, locker, Object);
         }
         finally

@@ -569,6 +569,9 @@ internal static partial class QuestPreviewProbe
         internal string TimerPrompt;
         internal int? Timer;
         internal GameObject Pick;
+        internal bool CancelPick;
+        internal GameObject Turret;
+        internal int Chance;
         internal List<Cell> Cone;
         internal string Confirmation;
         internal DialogResult Consent;
@@ -587,9 +590,9 @@ internal static partial class QuestPreviewProbe
 
     private static bool DeployPick(string Title, IList<GameObject> Objects, bool AllowEscape, ref GameObject __result)
     {
-        Check(AllowEscape && Objects.Contains(deployment.Pick), "The stock explosives list or escape setting changed.");
+        Check(AllowEscape && Objects.Contains(deployment.Pick), "The stock deployment list or escape setting changed.");
         deployment.Heading = Title;
-        __result = deployment.Pick;
+        __result = deployment.CancelPick ? null : deployment.Pick;
         return false;
     }
 
@@ -634,6 +637,22 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
+    private static bool DeployTurretCreate(GameObject weapon, GameObject owner, bool overrideSupply, ref GameObject __result)
+    {
+        Check(weapon == deployment.Pick && owner == feedback.Actor && !overrideSupply,
+            "The stock deployment changed the weapon, owner or ammunition decision.");
+        __result = deployment.Turret;
+        return false;
+    }
+
+    private static bool DeployEstimate(string Stat, string Vs, ref int __result)
+    {
+        Check(Stat == "Intelligence" && (Vs is "Tinkering Mine Disarm" or "Tinkering Bomb Disarm"),
+            "The stock disarming estimate changed its statistic or action.");
+        __result = deployment.Chance;
+        return false;
+    }
+
     private static void VerifyDeploymentNotices(bool chinese, GameObject player, GameObject witness)
     {
         var harmony = new Harmony("hallelujahjeff.qud.zh.deployment.verify");
@@ -674,6 +693,7 @@ internal static partial class QuestPreviewProbe
             Prefix(typeof(Popup), nameof(Popup.PickGameObject), nameof(DeployPick));
             Prefix(typeof(Popup), nameof(Popup.AskNumber), nameof(DeployTimer));
             Prefix(typeof(Popup), nameof(Popup.ShowYesNoCancel), nameof(DeployConfirm));
+            Prefix(typeof(Popup), nameof(Popup.ShowYesNo), nameof(DeployConfirm));
             Prefix(typeof(Popup), nameof(Popup.ShowFail), nameof(ContainmentPopupFail));
             Prefix(typeof(GameObject), nameof(GameObject.Fail), nameof(ContainmentFail), typeof(string));
             Prefix(typeof(PickDirection), nameof(PickDirection.ShowPicker), nameof(DeployDirection), typeof(string));
@@ -682,6 +702,8 @@ internal static partial class QuestPreviewProbe
             Prefix(typeof(XRLCore), nameof(XRLCore.RenderMapToBuffer), nameof(SkipConsumedUi));
             Prefix(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.PickCone), nameof(DeployCone));
             Prefix(typeof(GameObject), nameof(GameObject.TemperatureChange), nameof(DeployHeat));
+            Prefix(typeof(GameObject), nameof(GameObject.SaveChance), nameof(DeployEstimate));
+            Prefix(typeof(IntegratedWeaponHosts), nameof(IntegratedWeaponHosts.GenerateTurret), nameof(DeployTurretCreate));
 
             var skill = new Tinkering_LayMine { ParentObject = player };
             var inv = new Inventory { ParentObject = player };
@@ -764,6 +786,82 @@ internal static partial class QuestPreviewProbe
                 "The unexamined explosive did not enter the original unnamed branch.");
             Log(Text("你丢下了某样东西。", "You drop something.", tagged: false), "");
             dest.RemoveObject(unknown);
+
+            var turretSkill = new Tinkering_DeployTurret { ParentObject = player };
+            bool DeployTurret() => turretSkill.FireEvent(Event.New("CommandDeployTurret"));
+            Reset(player);
+            Check(!DeployTurret() && feedback.Failures.SequenceEqual(new[] {
+                Text("你没有可用来部署的远程武器。", "You have no missile weapons to deploy.") }),
+                "The original empty turret inventory did not reach its failure.");
+            var weapon = Item(chinese ? "试验步枪" : "test rifle");
+            weapon.AddPart(new MissileWeapon { ParentObject = weapon, FiresManually = true }, DoRegistration: false);
+            weapon.Physics.InInventory = player;
+            inv.Objects.Add(weapon);
+            Reset(player);
+            deployment.Pick = weapon;
+            deployment.CancelPick = true;
+            string chooseWeapon = Text("[选择要装到炮塔上的武器]", "[Select a weapon to deploy on the turret]") + "\n\n";
+            Check(!DeployTurret() && deployment.Heading == chooseWeapon && deployment.DirectionHeading == null
+                && inv.Objects.Contains(weapon) && player.Energy.BaseValue == 1000,
+                "Canceling the weapon picker changed the stock list, heading or time: " + deployment.Heading);
+            deployment.CancelPick = false;
+            deployment.Direction = null;
+            string direction = Text("部署 试验步枪", "Deploy test rifle");
+            Check(!DeployTurret() && deployment.DirectionHeading == direction && inv.Objects.Contains(weapon)
+                && player.Energy.BaseValue == 1000, "The turret direction title or cancellation changed: " + deployment.DirectionHeading);
+            deployment.Direction = "E";
+            var terrain = Item("excavation");
+            terrain.SetBlueprint(new GameObjectBlueprint { Name = "excavation",
+                Tags = new Dictionary<string, string> { ["ExcavatoryTerrainFeature"] = "" } });
+            dest.AddObject(terrain);
+            Check(!DeployTurret() && feedback.Failures.SequenceEqual(new[] {
+                Text("你不能在那里部署！", "You can't deploy there!") }) && inv.Objects.Contains(weapon)
+                && player.Energy.BaseValue == 1000, "The original blocked turret target changed its failure or cost.");
+            dest.RemoveObject(terrain);
+            var turret = Item(chinese ? "试验炮塔〔第2轮〕" : "test turret");
+            deployment.Turret = turret;
+            Check(DeployTurret() && turret.CurrentCell == dest && player.Energy.BaseValue is >= -1200 and <= -800,
+                "The original turret placement or its energy cost changed: " + player.Energy.BaseValue);
+            Log(Text("你部署了试验炮塔。", "You deploy a test turret."), "{{Y|");
+            dest.RemoveObject(turret);
+
+            foreach (bool timed in new[] { false, true })
+            {
+                Reset(player);
+                var device = Item(chinese ? (timed ? "试验定时炸弹" : "试验地雷") : (timed ? "test bomb" : "test mine"));
+                var fuse = new Tinkering_Mine { ParentObject = device, Timer = timed ? 4 : -1, Explosive = explosive, Armed = false };
+                device.AddPart(fuse, DoRegistration: false);
+                dest.AddObject(device);
+                string name = NativeParameterName(device);
+                Check(fuse.AttemptArm(player) && fuse.Armed && fuse.Owner == player && player.Energy.BaseValue is >= -100 and <= 100,
+                    "Arming changed the original owner, state or time.");
+                Log(Text("你启动了" + name + "的引信。", "You arm the " + name + "."), "{{Y|");
+
+                Reset(player);
+                deployment.Chance = timed ? 46 : 11;
+                deployment.Consent = DialogResult.No;
+                bool below = !timed;
+                int displayedChance = timed ? 30 : 10;
+                string color = Stat.GetChanceColor(timed ? 30 : 0);
+                string nameWithColor = device.t(AsIfKnown: false, Single: true);
+                string enChance = $"Failing to disarm {nameWithColor} will detonate {device.it}. You estimate you have"
+                    + (below ? " less than a " : " about a ") + color + displayedChance + "%" + color
+                    + " chance of success. Do you want to make the attempt?";
+                string zhChance = $"拆除{{{{Y|{name}}}}}的引信失败会引爆它。你估计成功率"
+                    + (below ? "不足" : "约为") + color + displayedChance + "%" + color + "。要尝试拆除吗？";
+                string prompt = Text(zhChance, enChance);
+                Check(!fuse.AttemptDisarm(player) && fuse.Armed && stepOutput.Count == 0 && feedback.Saves == 0
+                    && deployment.Confirmation == prompt && player.Energy.BaseValue == 1000,
+                    "The original disarm decline, estimate or color changed: " + deployment.Confirmation + " / " + prompt);
+                deployment.Consent = DialogResult.Yes;
+                feedback.Save = true;
+                feedback.SaveInputs = ("Intelligence", 9 + explosive.GetTier() + explosive.GetMark(),
+                    timed ? "Tinkering Bomb Disarm" : "Tinkering Mine Disarm");
+                Check(fuse.AttemptDisarm(player) && !fuse.Armed && feedback.Saves == 1 && player.Energy.BaseValue is >= -100 and <= 100,
+                    "The successful original save did not remove the armed state or use the original action cost.");
+                Log(Text("你解除了" + name + "的引信。", "You disarm the " + name + "."), "{{Y|");
+                dest.RemoveObject(device);
+            }
 
             foreach (var (actor, visible, custom) in new[] { (player, true, false), (player, true, true), (witness, true, true), (witness, false, true) })
             {

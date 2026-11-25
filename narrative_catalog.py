@@ -94,12 +94,24 @@ def generate(release, audit, catalog, native_review=None):
     for part, value in HEAD_NAMES.items():
         ET.SubElement(overlay, "string", Context=SCOPE, ID=f"{SCOPE}:Head:{part.lower()}", Value=value)
 
+    for context, keys in {
+        "QudL10n.LOC-005583": ("You have no missile weapons to deploy.", "You can't deploy there!",
+                              "[Select a weapon to deploy on the turret]\n\n", "Deploy =weaponName="),
+        "QudL10n.ItemEquipment.Crafting.Disarm": ("Below estimate", "Approximate estimate"),
+    }.items():
+        for key in keys:
+            value = CLEAN.sub("", texts[context, key])
+            label = value.rstrip("\n")
+            ET.SubElement(overlay, "string", Context=context, ID=key,
+                          Value=label + "〔第2轮〕" + value[len(label):], QudL10nScoped="true")
+
     def add(loc, suffix, value, actor_only=False, dual=False):
         if not value or CLEAN.search(value):
             raise ValueError(f"Missing reviewed narrative resource: {loc}{suffix}")
         display = normalize(value, actor_only, dual)
-        revised = (loc in {"LOC-000814", "LOC-003310", "LOC-003317", "LOC-003322", "LOC-004280", "LOC-004926",
-                           "LOC-005313", "LOC-005320", "LOC-005477", "LOC-005594", "LOC-005900", "LOC-005905", "LOC-005922"}
+        revised = (loc in {"LOC-000814", "LOC-003310", "LOC-003317", "LOC-003322", "LOC-004280", "LOC-004921", "LOC-004926",
+                           "LOC-004932", "LOC-005313", "LOC-005320", "LOC-005477", "LOC-005583", "LOC-005594",
+                           "LOC-005900", "LOC-005905", "LOC-005922"}
                    or suffix == ":custom" and loc in {"LOC-005862", "LOC-005867"}
                    or suffix == ":extra" and loc in {"LOC-004560", "LOC-004568", "LOC-004576", "LOC-004584"})
         ET.SubElement(overlay, "string", Context=SCOPE, ID=f"{SCOPE}:{loc}{suffix}",
@@ -234,6 +246,9 @@ def generate(release, audit, catalog, native_review=None):
                 register(loc, ":" + source, context, source)
         elif loc == "LOC-004926":
             mine_deployment(loc, "Existing Mine Placement")
+        elif loc in {"LOC-004921", "LOC-004932"}:
+            verb = "启动" if loc == "LOC-004921" else "解除"
+            add(loc, "", f"=actor={verb}了=target=的引信。")
         elif keys:
             context, source = keys[0]
             register(loc, "", context, source)

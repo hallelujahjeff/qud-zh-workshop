@@ -9,6 +9,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Text.RegularExpressions;
     using HarmonyLib;
     using XRL.Language;
+    using XRL.UI;
     using XRL.World;
     using XRL.World.Capabilities;
     using XRL.World.Parts;
@@ -17,11 +18,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Text.Attributes;
 
     [HarmonyPatch]
-    internal static class MineDeploymentPromptPatch
+    internal static class DeploymentPromptPatch
     {
         private const string Scope = "QudL10n.ItemEquipment.Crafting.Deployment";
+        private const string TurretScope = "QudL10n.LOC-005583";
+        private const string DisarmScope = "QudL10n.ItemEquipment.Crafting.Disarm";
         private const int Skill = 0x0600C692;
         private const int Existing = 0x0600BD23;
+        private const int Turret = 0x0600C66D;
+        private const int Disarm = 0x0600BD24;
         private const string Direction = "Lay Mine";
         private const string Invalid = "You can't deploy there!";
         private static readonly (int Method, int Offset, string Raw)[] Sites = {
@@ -33,22 +38,70 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             (Skill, 0x0125, "For how many rounds would you like to set the timer? (max=10)"),
             (Existing, 0x0051, Direction),
             (Existing, 0x008F, Invalid),
+            (Turret, 0x0066, "You have no missile weapons to deploy."),
+            (Turret, 0x0073, "[Select a weapon to deploy on the turret]\n\n"),
+            (Turret, 0x00EB, Invalid),
         };
 
         private static IEnumerable<MethodBase> TargetMethods()
         {
             yield return AccessTools.DeclaredMethod(typeof(Tinkering_LayMine), "AttemptLayMine");
             yield return AccessTools.DeclaredMethod(typeof(Tinkering_Mine), nameof(Tinkering_Mine.AttemptLay));
+            yield return AccessTools.DeclaredMethod(typeof(Tinkering_Mine), nameof(Tinkering_Mine.AttemptDisarm));
+            yield return AccessTools.DeclaredMethod(typeof(Tinkering_DeployTurret), nameof(Tinkering_DeployTurret.FireEvent));
         }
 
-        private static string Translate(string original)
-            => QuestText.IsChinese && Strings.TryGetString(Scope, original, out string text) && !string.IsNullOrEmpty(text) ? text : original;
+        private static string Read(string scope, string key)
+            => QuestText.IsChinese && Strings.TryGetString(scope, key, out string text) && !string.IsNullOrEmpty(text) ? text : null;
+
+        private static string Translate(string original) => Read(Scope, original) ?? original;
+        private static string TurretPrompt(string original) => Read(TurretScope, original) ?? original;
+
+        private static string TurretTitle(string prefix, string weapon)
+        {
+            string frame = Read(TurretScope, "Deploy =weaponName=");
+            return frame == null ? string.Concat(prefix, weapon) : frame.StartReplace()
+                .SetArgument("weaponName", weapon, Silent: true).ToString();
+        }
+
+        private static string DisarmPrompt(string original, string mine, int chance, int precision, string color)
+        {
+            bool below = chance < precision;
+            string frame = Read(DisarmScope, below ? "Below estimate" : "Approximate estimate");
+            return frame == null ? original : frame.StartReplace()
+                .SetArgument("mine", CombatNoticeText.Reference(mine), Silent: true)
+                .SetArgument("chance", color + (below ? precision : chance) + "%" + color, Silent: true).ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> DisarmInstructions(List<CodeInstruction> code, int[] offsets, ILGenerator generator)
+        {
+            int estimate = Array.IndexOf(offsets, 0x019C);
+            int name = Array.IndexOf(offsets, 0x01D0);
+            int interval = Array.IndexOf(offsets, 0x0200);
+            int producer = Array.IndexOf(offsets, 0x0270);
+            int display = Array.IndexOf(offsets, 0x027D);
+            if (estimate < 0 || name <= estimate || interval <= name || producer <= interval || display <= producer
+                || code[estimate].operand is not LocalBuilder color || code[interval].operand is not LocalBuilder precision
+                || code[name].operand is not MethodInfo { Name: "t" } getter || getter.DeclaringType != typeof(GameObject)
+                || !code[producer].Calls(AccessTools.Method(typeof(object), nameof(object.ToString)))
+                || !code[display].Calls(AccessTools.Method(typeof(Popup), nameof(Popup.ShowYesNo)))
+                || !PlaceNameGenerationPatch.Unlabelled(code[name + 1]) || !PlaceNameGenerationPatch.Unlabelled(code[producer + 1]))
+                return code;
+            var mine = generator.DeclareLocal(typeof(string));
+            code.InsertRange(producer + 1, new[] { new CodeInstruction(OpCodes.Ldloc, mine), new CodeInstruction(OpCodes.Ldloc_2),
+                new CodeInstruction(OpCodes.Ldloc, precision), new CodeInstruction(OpCodes.Ldloc, color),
+                CodeInstruction.Call(typeof(DeploymentPromptPatch), nameof(DisarmPrompt)) });
+            code.InsertRange(name + 1, new[] { new CodeInstruction(OpCodes.Dup), new CodeInstruction(OpCodes.Stloc, mine) });
+            return code;
+        }
 
         [HarmonyPriority(Priority.First)]
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original, ILGenerator generator)
         {
             var code = instructions.ToList();
             var offsets = FixedNoticePatch.StockOffsets(code);
+            if (original.MetadataToken == Disarm)
+                return DisarmInstructions(code, offsets, generator);
             var matches = new List<int>();
             foreach (var site in Sites.Where(site => site.Method == original.MetadataToken))
             {
@@ -57,8 +110,19 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     return code;
                 matches.Add(index);
             }
+            bool turret = original.MetadataToken == Turret;
+            if (turret)
+            {
+                int prefix = Array.IndexOf(offsets, 0x008B);
+                int concat = Array.IndexOf(offsets, 0x00BD);
+                if (prefix < 0 || concat <= prefix || !code[prefix].LoadsConstant("Deploy ")
+                    || !code[concat].Calls(AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) })))
+                    return code;
+                code[concat].operand = AccessTools.Method(typeof(DeploymentPromptPatch), nameof(TurretTitle));
+            }
+            var translate = AccessTools.Method(typeof(DeploymentPromptPatch), turret ? nameof(TurretPrompt) : nameof(Translate));
             foreach (int index in matches.OrderByDescending(i => i))
-                code.Insert(index + 1, CodeInstruction.Call(typeof(MineDeploymentPromptPatch), nameof(Translate)));
+                code.Insert(index + 1, new CodeInstruction(OpCodes.Call, translate));
             return code;
         }
     }
