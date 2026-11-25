@@ -9,6 +9,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using HarmonyLib;
     using XRL;
     using XRL.Language;
+    using XRL.Liquids;
     using XRL.Liquids.Parts;
     using XRL.World;
     using XRL.World.Capabilities;
@@ -21,6 +22,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal const string Prefix = "QudL10n.RightPanelLog.";
         internal const string Drink = Prefix + "DrinkMessage";
         internal const string Scald = "QudNativeReview MessageOnDrink Message";
+        internal const string Slip = Prefix + "Narrative.slipperyMessage";
 
         internal static string Lookup(string original, string scope)
             => QuestText.IsChinese && !string.IsNullOrEmpty(original) && Strings.TryGetString(scope, original, out string text)
@@ -66,6 +68,26 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             foreach (var (index, scope) in bindings.OrderByDescending(row => row.Index))
                 code.InsertRange(index, new[] { new CodeInstruction(OpCodes.Ldstr, scope),
                     CodeInstruction.Call(typeof(LiquidNoticeText), nameof(LiquidNoticeText.Lookup)) });
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(BaseLiquid), nameof(BaseLiquid.ObjectEnteredCell), new[] { typeof(LiquidVolume), typeof(IObjectCellInteractionEvent) })]
+    internal static class LiquidSlipNoticePatch
+    {
+        private static string SlipMessage(string original) => LiquidNoticeText.Lookup(original, LiquidNoticeText.Slip);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var getter = AccessTools.PropertyGetter(typeof(BaseLiquid), nameof(BaseLiquid.SlipperyMessage));
+            var reads = Enumerable.Range(0, code.Count - 1).Where(i => code[i].Calls(getter)).ToArray();
+            // Each branch first checks the configured text and then reads it for rendering.
+            if (reads.Length != 4 || !PlaceNameGenerationPatch.Unlabelled(code[reads[1] + 1])
+                || !PlaceNameGenerationPatch.Unlabelled(code[reads[3] + 1]))
+                return code;
+            foreach (int index in new[] { reads[3], reads[1] })
+                code.Insert(index + 1, CodeInstruction.Call(typeof(LiquidSlipNoticePatch), nameof(SlipMessage)));
             return code;
         }
     }

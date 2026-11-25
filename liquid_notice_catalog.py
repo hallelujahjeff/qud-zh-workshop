@@ -9,6 +9,7 @@ from status_notice_catalog import MARK
 
 DRINK = "QudL10n.RightPanelLog.DrinkMessage"
 SCALD = "QudNativeReview MessageOnDrink Message"
+SLIP = "QudL10n.RightPanelLog.Narrative.slipperyMessage"
 SUNSLAG = "Native Review SunSlagOnDrink GospelText"
 SUNSLAG_JOURNAL = "HallelujahJeff.QudZh.SunSlagJournal"
 FRENZY = "QudL10n.RightPanelLog.LiquidProximityFrenzy"
@@ -60,7 +61,7 @@ def add(catalog, merged):
     root = ET.fromstring(catalog)
     existing = {(node.get("Context") or "", node.get("ID")): node for node in root.iter("string")}
     inputs = source_index(merged)
-    complete = CONTACT | SOUP | {DRINK, SCALD, SUNSLAG, FRENZY}
+    complete = CONTACT | SOUP | {DRINK, SCALD, SLIP, SUNSLAG, FRENZY}
     keys = {key for key in inputs if key[0] in complete}
     keys |= {key for key in inputs if key[0] == PELLET and key[1] not in {CONVERT_MESSAGE, CONVERT_ALIAS}}
     aliases = dict(SOURCE_ALIASES)
@@ -92,7 +93,7 @@ def add(catalog, merged):
             text = (text.replace("=object.name|strip=", "=object.name|strip|reviewZhWithoutMark=")
                     .replace("=object.name=", "=object.name|reviewZhWithoutMark=")
                     .replace("=container.name=", "=container.name|reviewZhWithoutMark="))
-        if context == DRINK:
+        if context in {DRINK, SLIP}:
             text = text.replace("=subject.name=", "=subject.name|reviewZhWithoutMark=")
         if key != PRESERVE_MEASURE:
             text += MARK

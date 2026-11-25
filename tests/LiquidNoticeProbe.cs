@@ -29,6 +29,9 @@ internal static partial class QuestPreviewProbe
     private static GameObject liquidSaveActor;
     private static GameObject liquidPellet;
     private static int liquidSaveAttempts;
+    private static bool liquidSaveSuccess = true;
+    private static List<string> liquidMotion;
+    private static int liquidLogsAtParticle;
     private static int liquidPelletsUsed;
     private static string liquidContainerPrompt;
     private static string containerPickerTitle;
@@ -285,7 +288,7 @@ internal static partial class QuestPreviewProbe
             if (__instance != liquidSaveActor)
                 return true;
             liquidSaveAttempts++;
-            __result = true;
+            __result = liquidSaveSuccess;
             return false;
         }
     }
@@ -394,6 +397,7 @@ internal static partial class QuestPreviewProbe
             mixedStain.ComponentLiquids[water.ID] = 300;
             VerifyLiquidEffectPanels(chinese, Fixture(chinese ? "布袍" : "robe"), Volume(water, 1), Volume(blood, 3), mixedStain);
             VerifyLiquidContact(chinese, actor, Volume(blood, 250, -1), blood);
+            VerifyLiquidMovement(chinese, stock, workshop, actor, target, Fixture(chinese ? "浅滩" : "puddle"), liquids);
             VerifySoupNotices(chinese, core, zone, container, target, soup, blood, Volume(soup, 600, -1), lookup);
             VerifySludgeReaction(chinese, target, water, Volume(water, 600, -1));
             VerifyPelletNotices(chinese, Fixture(chinese ? "淡化丸" : "pellet"), container,
@@ -404,11 +408,7 @@ internal static partial class QuestPreviewProbe
                 "Transmutation lost its color, subject, result, or English fallback: " + transformed);
             Check((string)glitch.Invoke(null, new object[] { "custom frame", "Custom =subject.T=", container, target }) == "custom frame",
                 "A custom transmutation was localized as a stock glitch.");
-            var frenzy = new LiquidProximityFrenzies();
-            var phrase = (string)lookup.Invoke(null, new object[] { frenzy.Message, "QudL10n.RightPanelLog.LiquidProximityFrenzy" });
-            string smell = GameText.VariableReplace(phrase.Replace("=liquid=", chinese ? "血" : "blood"), container, target);
-            Check(chinese ? smell.StartsWith("{{C|水囊}}在北边", StringComparison.Ordinal) && smell.EndsWith("闻到血的气味，陷入了狂暴！" + StatusMark, StringComparison.Ordinal)
-                : smell.Contains("frenzied by the scent of blood"), "The frenzy display dropped the subject, optional direction or liquid: " + smell);
+            VerifyLiquidFrenzy(chinese, container, target);
         }
         finally
         {
@@ -1241,6 +1241,224 @@ internal static partial class QuestPreviewProbe
         }
         Check(liquidSaveAttempts == 2 && !actor.HasEffect<Poisoned>(), "The liquid contact changed the saving throw count or status state.");
         liquidSaveActor = null;
+    }
+
+    private static bool CaptureLiquidSlipMove(string Direction, bool Forced, ref bool __result)
+    {
+        Check(Forced && !string.IsNullOrEmpty(Direction), "The original slip did not request a forced move.");
+        liquidMotion.Add("move");
+        __result = true;
+        return false;
+    }
+
+    private static bool CaptureLiquidSlipParticle(string Text)
+    {
+        liquidLogsAtParticle = stepOutput.Count;
+        liquidMotion.Add("particle:" + Text);
+        return false;
+    }
+
+    private static bool CaptureLiquidMovementContact(bool Initial, bool FromCell, ref int __result)
+    {
+        Check(Initial && FromCell, "The stock cell entry changed the liquid contact request.");
+        liquidMotion.Add("contact");
+        __result = 0;
+        return false;
+    }
+
+    private static void VerifyLiquidFrenzy(bool chinese, GameObject source, GameObject pool)
+    {
+        var harmony = new Harmony("hallelujahjeff.qud.zh.liquid-frenzy.fixture");
+        var apply = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.ApplyEffect), new[] { typeof(Effect), typeof(GameObject) });
+        var visible = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.IsVisible), Type.EmptyTypes);
+        var previous = source.Render.Visible;
+        try
+        {
+            harmony.Patch(apply, prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(FixtureDrinkEffect))));
+            harmony.Patch(visible, prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(FixtureArcVisibility))));
+            var frenzy = new LiquidProximityFrenzies { ParentObject = source };
+            string fallback = GameText.VariableReplace(frenzy.Message.Replace("=liquid=", chinese ? "血" : "blood"), source, pool);
+            drinkEffects = new List<string>();
+            foreach (var (accept, isVisible) in new[] { (false, true), (true, false), (true, true) })
+            {
+                acceptDrinkEffect = accept;
+                source.Render.Visible = isVisible;
+                stepOutput.Clear();
+                drinkEffects.Clear();
+                Check(frenzy.TriggerEffect(pool) == accept && drinkEffects.SequenceEqual(new[] { "Frenzied" })
+                    && stepOutput.Count == (accept && isVisible ? 1 : 0), "The original proximity frenzy changed its effect or visibility.");
+                if (accept && isVisible)
+                    Check(stepOutput.Single().Message == (chinese ? "{{C|水囊}}在北边闻到血的气味，陷入了狂暴！" + StatusMark : fallback),
+                        "The original frenzy display dropped its name, direction or liquid: " + stepOutput.Single().Message);
+            }
+            stepOutput.Clear();
+            frenzy.Message = "Custom scent: =liquid=.";
+            Check(frenzy.TriggerEffect(pool) && stepOutput.Single().Message == (chinese ? "Custom scent: 血." : "Custom scent: blood."),
+                "A custom liquid frenzy lost its source output.");
+        }
+        finally
+        {
+            source.Render.Visible = previous;
+            harmony.UnpatchAll(harmony.Id);
+            drinkEffects = null;
+            stepOutput.Clear();
+        }
+        Console.WriteLine("Liquid frenzy: original effect acceptance, visibility, direction, liquid name and custom fallback.");
+    }
+
+    private static void VerifyLiquidMovement(bool chinese, string stock, string workshop, GameObject player, GameObject npc,
+        GameObject ground, StringMap<BaseLiquid> liquids)
+    {
+        var original = XElement.Load(Path.Combine(stock, "Liquids.xml"));
+        var overlay = XElement.Load(Path.Combine(workshop, "Liquids.xml"));
+        XElement Source(XElement root, string name) => root.Elements("liquid").Single(node => (string)node.Attribute("Name") == name);
+        var harmony = new Harmony("hallelujahjeff.qud.zh.liquid-movement.fixture");
+        var method = AccessTools.DeclaredMethod(typeof(BaseLiquid), nameof(BaseLiquid.ObjectEnteredCell),
+            new[] { typeof(LiquidVolume), typeof(IObjectCellInteractionEvent) });
+        var patch = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.LiquidSlipNoticePatch");
+        Check(PatchProcessor.GetCurrentInstructions(method).Count(op => op.Calls(AccessTools.DeclaredMethod(patch, "SlipMessage"))) == 2,
+            "The original slippery and sticky rendering sites did not bind.");
+        void Hook(MethodBase target, string name) => harmony.Patch(target,
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), name)));
+        var playerBody = player.AddPart(new Body { ParentObject = player }, DoRegistration: false);
+        var npcBody = npc.AddPart(new Body { ParentObject = npc }, DoRegistration: false);
+        var priorName = npc.Render.DisplayName;
+        var priorLayers = (player.Render.RenderLayer, npc.Render.RenderLayer);
+        var priorVisible = (player.Render.Visible, npc.Render.Visible);
+        var priorReal = (player.Physics.IsReal, npc.Physics.IsReal);
+        var priorSlimewalking = (player.GetIntProperty("Slimewalking"), npc.GetIntProperty("Slimewalking"));
+        var priorWater = liquids["water"];
+        var added = new List<string>();
+        try
+        {
+            Hook(typeof(GameObject).GetMethods().Single(m => m.Name == nameof(GameObject.Move)
+                && m.GetParameters().Length > 1 && m.GetParameters()[0].ParameterType == typeof(string)
+                && m.GetParameters()[1].ParameterType == typeof(bool)), nameof(CaptureLiquidSlipMove));
+            Hook(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.ParticleText), new[] { typeof(string), typeof(bool) }),
+                nameof(CaptureLiquidSlipParticle));
+            Hook(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.IsVisible), Type.EmptyTypes), nameof(FixtureArcVisibility));
+            Hook(AccessTools.DeclaredMethod(typeof(LiquidVolume), nameof(LiquidVolume.ProcessContact)), nameof(CaptureLiquidMovementContact));
+            Hook(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.ApplyEffect), new[] { typeof(Effect), typeof(GameObject) }),
+                nameof(FixtureDrinkEffect));
+            player.Render.RenderLayer = npc.Render.RenderLayer = 10;
+            player.Physics.IsReal = npc.Physics.IsReal = true;
+            npc.Render.DisplayName = chinese ? "{{G|旅人}}〔本轮〕" : "{{G|traveler}}";
+            npc.ResetNameCache();
+            liquidMotion = new List<string>();
+            drinkEffects = new List<string>();
+            acceptDrinkEffect = true;
+            foreach (var (name, color, line) in new[] {
+                ("Gel", "Y", "踩到凝胶，滑了一跤！"), ("Ink", "K", "踩到墨水，滑了一跤！"),
+                ("Oil", "C", "踩到油，滑了一跤！"), ("Slime", "slimy", "踩到黏液，滑了一跤！"), ("Water", "C", "在冰上滑了一跤！"),
+                ("Asphalt", "", ""), ("Honey", "", ""), ("Sap", "", ""), ("Wax", "", ""),
+            })
+            {
+                XElement model = Source(original, name);
+                string raw = (string)model.Element("slipperyMessage");
+                var config = Blank<LiquidBlueprint>();
+                config.SlipperyWhenFrozen = (bool?)model.Element("slipperyWhenFrozen") == true;
+                config.SlipperyWhenWet = (bool?)model.Element("slipperyWhenWet") == true;
+                config.StickyWhenWet = (bool?)model.Element("stickyWhenWet") == true;
+                config.SlipperyMessage = raw;
+                config.SlipperyParticle = (string)model.Element("slipperyParticle");
+                config.StickyDuration = (int?)model.Element("stickyDuration") ?? 0;
+                string slug = (string)model.Element("slug") ?? name.ToLowerInvariant();
+                var liquid = new BaseLiquid { Blueprint = config, ID = slug };
+                if (!liquids.ContainsKey(slug))
+                    added.Add(slug);
+                liquids[slug] = liquid;
+                var pool = new LiquidVolume { ParentObject = ground, MaxVolume = -1, Volume = 20, Primary = slug,
+                    ComponentLiquids = { [slug] = 1000 } };
+                string[] contact = { "contact" };
+                void Enter(GameObject actor, bool visible = true, bool frozen = false, int depth = 20, bool ignoreGravity = false,
+                    bool save = false, bool slimewalking = false)
+                {
+                    ground.Physics.Temperature = frozen ? -200 : 25;
+                    actor.Render.Visible = visible;
+                    actor.Slimewalking = slimewalking;
+                    liquidSaveActor = actor;
+                    liquidSaveSuccess = save;
+                    liquidSaveAttempts = 0;
+                    stepOutput.Clear();
+                    liquidMotion.Clear();
+                    drinkEffects.Clear();
+                    pool.Volume = depth;
+                    Check(pool.HandleEvent(new ObjectEnteredCellEvent { Object = actor, Cell = ground.CurrentCell, IgnoreGravity = ignoreGravity }),
+                        "The original volume handler changed its cell-event return value.");
+                }
+                void CheckSlip(GameObject actor, bool visible, string expected, bool frozen)
+                {
+                    Enter(actor, visible, frozen);
+                    Check(liquidSaveAttempts == 1 && drinkEffects.Count == 0
+                        && liquidMotion.SequenceEqual(new[] { "particle:" + config.SlipperyParticle, "move", "contact" })
+                        && stepOutput.Count == (visible ? 1 : 0) && liquidLogsAtParticle == stepOutput.Count,
+                        "The stock slip changed its save, visibility, particle or movement order for "
+                        + name + ": " + (liquidSaveAttempts, stepOutput.Count, string.Join(", ", liquidMotion)));
+                    if (visible)
+                        Check(stepOutput.Single().Message == expected, "Wrong stock slip text or colors for " + name + ": " + stepOutput.Single().Message);
+                }
+                if (raw != null)
+                {
+                    string localized(string subject) => "{{" + color + "|" + subject + line + "}}" + StatusMark;
+                    foreach (bool workshopText in chinese ? new[] { false, true } : new[] { false })
+                    {
+                        config.SlipperyMessage = workshopText ? (string)Source(overlay, name).Element("slipperyMessage") : raw;
+                        CheckSlip(player, true, chinese ? localized("你") : GameText.VariableReplace(raw, player, ground), frozen: !config.SlipperyWhenWet);
+                        CheckSlip(npc, true, chinese ? localized("{{G|旅人}}") : GameText.VariableReplace(raw, npc, ground), frozen: true);
+                    }
+                    CheckSlip(npc, false, null, frozen: true);
+                    Enter(player, frozen: !config.SlipperyWhenWet, save: true);
+                    Check(liquidSaveAttempts == 1 && stepOutput.Count == 0 && liquidMotion.SequenceEqual(contact), "A successful save triggered a slip.");
+                    Enter(player, depth: 250);
+                    Check(liquidSaveAttempts == 0 && stepOutput.Count == 0 && liquidMotion.SequenceEqual(contact), "Deep liquid triggered a wet slip.");
+                    Enter(player, slimewalking: true);
+                    Check(liquidSaveAttempts == 0 && stepOutput.Count == 0 && liquidMotion.SequenceEqual(contact), "Slimewalking triggered a wet slip.");
+                    Enter(player, frozen: true, ignoreGravity: true);
+                    Check(liquidSaveAttempts == 0 && stepOutput.Count == 0 && liquidMotion.Count == 0, "Ignoring gravity touched the liquid.");
+                }
+                else
+                {
+                    Enter(player);
+                    Check(liquidSaveAttempts == 1 && stepOutput.Count == 0 && drinkEffects.SequenceEqual(new[] { "Stuck" })
+                        && liquidMotion.SequenceEqual(contact), "The original sticky liquid gained a slip log or lost the stuck effect: " + name);
+                    if (name == "Sap")
+                    {
+                        config.SlipperyMessage = chinese ? "{{Y|=subject.Does:滑过= 在凝胶上！}}" : "{{Y|=subject.Does:slip= on the gel!}}";
+                        Enter(player);
+                        string displayed = chinese ? "{{Y|你踩到凝胶，滑了一跤！}}" + StatusMark
+                            : GameText.VariableReplace(config.SlipperyMessage, player, ground);
+                        Check(stepOutput.Single().Message == displayed && drinkEffects.SequenceEqual(new[] { "Stuck" })
+                            && liquidMotion.SequenceEqual(contact), "A configured sticky message bypassed localization or applied a slip.");
+                        config.SlipperyMessage = "Custom sticky message.";
+                        Enter(player);
+                        Check(stepOutput.Single().Message == config.SlipperyMessage && drinkEffects.SequenceEqual(new[] { "Stuck" }),
+                            "An unknown sticky message lost its original display.");
+                    }
+                }
+            }
+        }
+        finally
+        {
+            harmony.UnpatchAll(harmony.Id);
+            foreach (string slug in added)
+                liquids.Remove(slug);
+            liquids["water"] = priorWater;
+            npc.Render.DisplayName = priorName;
+            npc.ResetNameCache();
+            (player.Render.RenderLayer, npc.Render.RenderLayer) = priorLayers;
+            (player.Render.Visible, npc.Render.Visible) = priorVisible;
+            (player.Physics.IsReal, npc.Physics.IsReal) = priorReal;
+            player.SetIntProperty("Slimewalking", priorSlimewalking.Item1);
+            npc.SetIntProperty("Slimewalking", priorSlimewalking.Item2);
+            player.RemovePart(playerBody);
+            npc.RemovePart(npcBody);
+            liquidSaveActor = null;
+            liquidSaveSuccess = true;
+            liquidMotion = null;
+            drinkEffects = null;
+            stepOutput.Clear();
+        }
+        Console.WriteLine("Liquid movement: five stock slip surfaces and four sticky liquids, original event, saves, visibility and force requests.");
     }
 
     private static void VerifySoupNotices(bool chinese, XRLCore core, Zone zone, GameObject container, GameObject target,

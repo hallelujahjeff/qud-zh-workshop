@@ -35,7 +35,7 @@ from status_notice_catalog import (
 )
 from cookbook_catalog import CLUES as TITLE_CLUES, FOCAL, INCANTATION_MODIFIER, READING as MARKOV_READING, SCOPE as TITLE_SCOPE, SPEECH
 from journal_note_catalog import CHAVVAH, REVEAL as OBSERVATION_REVEAL, SHARE as MAP_SHARE
-from liquid_notice_catalog import DRINK, DROP, FRENZY, GLITCH, PELLET, SOUP, SOURCE_ALIASES, SUNSLAG, SUNSLAG_JOURNAL, TONGUE
+from liquid_notice_catalog import DRINK, DROP, FRENZY, GLITCH, PELLET, SLIP, SOUP, SOURCE_ALIASES, SUNSLAG, SUNSLAG_JOURNAL, TONGUE
 from reward_and_speech_catalog import PSYCHE, RECEIVE_ITEM, REWARD, WRAPPER
 from village_coda_catalog import ENDING, DISCOVERY, STRUCTURES as CODA_STRUCTURES
 from end_game_catalog import CONFIRM, CULT, SAVE_RESULT
@@ -185,8 +185,8 @@ def release_frame_examples(release, fields):
     keys = ({(RECIPE_FORGET, "ForgetRecipe"), (RECIPE_LESSON, "Learned"), (RECIPE_LESSON, "Shared"), (TRAP_CAUSE, "Trap")}
             | {key for key in fields if key[0] == DAMAGE_DEFAULT}) & fields.keys()
     keys |= {(DROP, "Drop"), (PELLET, "Convert")} & fields.keys()
-    drink_subjects = {key for key in fields if key[0] == DRINK and "=subject.itself=" in key[1]}
-    keys |= drink_subjects | {key for key in fields if key[0] in {KICKBACK, SUNSLAG}
+    subject_frames = {key for key in fields if key[0] == SLIP or (key[0] == DRINK and "=subject.itself=" in key[1])}
+    keys |= subject_frames | {key for key in fields if key[0] in {KICKBACK, SUNSLAG}
                              or (key[0] == DRINK and "=boost=" in key[1] and key not in SOURCE_ALIASES)}
     motion_scope = "QudL10n.RightPanelLog.ProjectilePassBy"
     keys |= {key for key in fields if key[0] == motion_scope or key[1] == "Projectile pass-by"}
@@ -202,12 +202,12 @@ def release_frame_examples(release, fields):
         if key not in keys:
             continue
         args = list(case.iter("arg"))
-        if key in drink_subjects:
+        if key in subject_frames:
             arg, = args
             if arg.get("name") != "subject" or arg.get("kind") not in {"subject", "player_subject"}:
-                raise ValueError(f"Unexpected archived drink subject: {key}")
-            cases.append({"name": f"Archived drink subject {len(cases)}", "context": key[0], "id": key[1],
-                          "arguments": {"subject": {"type": "game-object", "name": arg.text,
+                raise ValueError(f"Unexpected archived liquid notice subject: {key}")
+            cases.append({"name": f"Archived liquid notice subject {len(cases)}", "context": key[0], "id": key[1],
+                          "arguments": {"subject": {"type": "game-object", "name": arg.text or "旅者",
                                                     "player": arg.get("kind") == "player_subject"}},
                           "expected": case.get("expected"), "suffix": STATUS_MARK})
             continue
