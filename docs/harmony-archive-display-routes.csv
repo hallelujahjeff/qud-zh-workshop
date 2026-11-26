@@ -549,3 +549,8 @@
 06006E08,XRL.World.Units.GameObjectUnitAggregate.GetDescription,0.189.0,凝胶抗性说明,实跑材料预览与刻文。四项抗性与护甲数值仍走原始单位
 0600C2CE,XRL.World.Parts.GolemQuestMound.DisplayOptions,0.189.0,魔像土丘选材说明,核对说明写入原弹窗及未知说明回退
 0600C2D0,XRL.World.Parts.GolemQuestMound.Place,0.189.0,魔像完工纪事,核对原纪事调用与显示模板。测试名称、色标和纺锤术语
+060076D3,XRL.World.Quests.GolemQuest.GolemQuestSelection.ProcessDescription,0.190.0,动态魔像成品描述,双语实跑两种成品正文、外部来源与自用来源。核对选材、原随机出口及色标
+0600B1FD,XRL.World.Parts.ModDisguise.BeingAppliedBy,0.190.0,伪装选择列表,实跑菜单及取消。名称使用蓝图词表，保留原顺序、热键和选择 ID
+0600B203,XRL.World.Parts.ModDisguise.HandleEvent,0.190.0,物品伪装名称,实跑带目标、排序和无目标分支。保留原名称附注顺序
+0600B204,XRL.World.Parts.ModDisguise.HandleEvent,0.190.0,物品伪装检视,测试原规则正文生成器、可选展示名、声望模板和英文回退
+0600B20B,XRL.World.Parts.ModDisguise.GetDescription,0.190.0,缺省伪装规则,验证无目标时的原生规则正文

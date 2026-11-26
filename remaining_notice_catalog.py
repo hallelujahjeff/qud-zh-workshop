@@ -8,6 +8,18 @@ from status_notice_catalog import MARK
 
 PREFIX = "QudL10n.RightPanelLog."
 GOLEM_COMPLETION_RAW = "With the help of Pax Klanq and the Barathrumites, you constructed =golem.a.name= to climb the Spindle."
+GOLEM_DESCRIPTION = "QudL10n.QuestJournal.GolemDescription"
+GOLEM_FEATURES = GOLEM_DESCRIPTION + ".Features"
+GOLEM_LIQUIDS = GOLEM_DESCRIPTION + ".Liquid."
+GOLEM_SKILLS = GOLEM_DESCRIPTION + ".Skill."
+GENERATED_BLUEPRINT_NAME = "QudL10n.ItemEquipment.GeneratedName.Blueprint."
+DISGUISE = "QudL10n.ItemEquipment.GeneratedName.Disguise"
+DISGUISE_SCOPES = {
+    "ModDisguise Mod DisplayName", "ModDisguise Not Familiar", "ModDisguise Popup Title",
+    "ModDisguise DisplayName Clause No Blueprint", "ModDisguise Already Wearing",
+    "ModDisguise Description", "ModDisguise Instance Description Part1", "ModDisguise Instance Description Reputation Lines",
+    "Disguise Blueprint Default Display",
+}
 CONK = PREFIX + "CudgelConk"
 ADJUNCT = "GameObject.GetDisplayName adjunct noun "
 ARTICLE = "GameObject.GetDisplayName prepend article-like "
@@ -378,6 +390,45 @@ def reviewed_food_flavors(blueprints, objects):
     return flavors
 
 
+def golem_descriptions(blueprints, objects, liquids, skills, stock_data):
+    localized = {node.get("Name"): node for node in objects.findall("object")}
+    descriptions = {}
+    for name in ("BaseVehicleGolem", "Mechanical Golem"):
+        raw = blueprints[name].find("part[@Name='Description']").attrib["Short"]
+        translated = localized[name].find("part[@Name='Description']").attrib["Short"]
+        descriptions[GOLEM_DESCRIPTION, raw] = CLEAN.sub("", translated)
+    features = {(GOLEM_FEATURES, "artfulness,gentle stillness,childlike wonder"): "灵巧的神态,恬静的姿态,孩童般的好奇"}
+    for name, obj in localized.items():
+        shown = obj.find("xtagTextFragments[@PoeticFeatures]")
+        if shown is None or name not in blueprints:
+            continue
+        source = blueprints[name].find("xtagTextFragments[@PoeticFeatures]")
+        if source is not None:
+            key = (GOLEM_FEATURES, source.attrib["PoeticFeatures"])
+            translated = CLEAN.sub("", shown.attrib["PoeticFeatures"])
+            if key in features and features[key] != translated:
+                raise ValueError(f"Conflicting golem features for {name}")
+            features[key] = translated
+    stock = {node.get("Name"): node for node in ET.parse(stock_data / "Liquids.xml").getroot()}
+    for node in liquids:
+        name = node.attrib["Name"]
+        raw = stock[name].findtext("displayName")
+        shown = node.findtext("displayName")
+        if raw and shown:
+            descriptions[GOLEM_LIQUIDS + name, raw] = CLEAN.sub("", shown)
+    localized_skills = {node.attrib["Name"]: node for node in skills.findall("skill")}
+    weapons = {"Axe", "Cudgel", "HeavyWeapons", "LongBlades", "Pistol", "Rifles", "ShortBlades"}
+    for original in ET.parse(stock_data / "Skills.xml").getroot().findall("skill"):
+        skill = original.attrib["Class"]
+        if skill not in weapons:
+            continue
+        raw = original.attrib["Name"]
+        shown = localized_skills[raw].attrib["DisplayName"]
+        descriptions[GOLEM_SKILLS + skill, raw] = shown
+        descriptions[GOLEM_SKILLS + skill, original.attrib["Snippet"]] = shown
+    return descriptions, features
+
+
 def add(catalog, merged, stock_data):
     root = ET.fromstring(catalog)
     existing = {(node.get("Context") or "", node.get("ID")): node for node in root.iter("string")}
@@ -536,14 +587,22 @@ def add(catalog, merged, stock_data):
         entries[PROCESSING, f"Butcher.Direction.{code}"] = "在" + place
     blueprints = stock_blueprints(stock_data)
     objects = merged_xml(merged, "Objects.xml", "objects")
+    descriptions, features = golem_descriptions(blueprints, objects, merged_xml(merged, "Liquids.xml", "liquids"),
+                                                merged_xml(merged, "Skills.xml", "skills"), stock_data)
+    entries.update(descriptions | features)
+    fragments.update(context for context, _ in descriptions if context.startswith((GOLEM_LIQUIDS, GOLEM_SKILLS)))
+    fragments.add(GOLEM_FEATURES)
+    entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items()
+                    if key[0] in DISGUISE_SCOPES or key[0] == DISGUISE})
+    fragments.add("Disguise Blueprint Default Display")
+    entries[DISGUISE, "TargetClause"] = "、=appearance|reviewZhWithoutMark=伪装"
     for key, text in (deployment_sources(inputs, blueprints) | reviewed_food_flavors(blueprints, objects)).items():
         entries[key] = text
         fragments.add(key[0])
-    for blueprint, raw in (("ProjectileCrungleGaze", "crungling gaze"), ("ProjectileStoneGaze", "baleful gaze"),
-                           ("ProjectileIrisdualBeam", "flash of neon")):
-        context = "QudL10n.ItemEquipment.GeneratedName.Blueprint." + blueprint
-        entries[context, raw] = CLEAN.sub("", value(inputs[context, raw]))
-        fragments.add(context)
+    for key, node in inputs.items():
+        if key[0].startswith(GENERATED_BLUEPRINT_NAME) and key not in existing:
+            entries[key] = CLEAN.sub("", value(node))
+            fragments.add(key[0])
     narrative = "HallelujahJeff.QudZh.Narrative"
     for blueprint, raw in (("Web", "web"), ("PhaseWeb", "phase web")):
         render = objects.find(f"object[@Name='{blueprint}']/part[@Name='Render']")

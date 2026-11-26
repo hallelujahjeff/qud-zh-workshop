@@ -3,16 +3,22 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System;
     using System.Collections.Generic;
     using System.Linq;
+    using System.Reflection;
     using System.Reflection.Emit;
     using ConsoleLib.Console;
     using HarmonyLib;
     using HistoryKit;
     using Qud.API;
     using XRL;
+    using XRL.Language;
+    using XRL.Liquids;
     using XRL.UI;
+    using XRL.World;
     using XRL.World.Conversations.Parts;
+    using XRL.World.Effects;
     using XRL.World.Parts;
     using XRL.World.Parts.Mutation;
+    using XRL.World.Quests.GolemQuest;
     using XRL.World.Text;
     using XRL.World.Units;
 
@@ -96,6 +102,169 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 yield return op;
                 if (op.Calls(source))
                     yield return CodeInstruction.Call(typeof(GolemMoundTextPatch), nameof(Translate));
+            }
+        }
+    }
+
+    internal static class GeneratedBlueprintText
+    {
+        internal static string Name(string blueprint, string raw)
+            => blueprint == null ? raw
+                : ClassicInterfaceText.Compact("QudL10n.ItemEquipment.GeneratedName.Blueprint." + blueprint, raw);
+    }
+
+    [HarmonyPatch(typeof(GolemQuestSelection), nameof(GolemQuestSelection.ProcessDescription))]
+    internal static class GolemFinishedDescriptionPatch
+    {
+        private const string Scope = "QudL10n.QuestJournal.GolemDescription";
+
+        private static string Template(string original) => ClassicInterfaceText.Find(Scope, original) ?? original;
+
+        private static string SkillName(IPartEntry skill)
+            => QuestText.IsChinese ? ClassicInterfaceText.Find(Scope + ".Skill." + skill.Class, skill.Name)
+                ?? skill.BaseDisplayName ?? skill.Name : Grammar.Pluralize(skill.Name.ToLowerInvariant());
+
+        private static string SkillSnippet(IPartEntry skill)
+            => ClassicInterfaceText.Compact(Scope + ".Skill." + skill.Class, skill.Snippet);
+
+        private static string SavedName(GameObject source, string key, string fallback)
+        {
+            string name = source.GetStringProperty(key, fallback);
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(name))
+                return name;
+            return key switch {
+                "AtzmusSourceDisplayName" => GeneratedBlueprintText.Name(source.GetStringProperty("AtzmusSourceBlueprint"), name),
+                "HamsaDisplayName" => GeneratedBlueprintText.Name(source.GetStringProperty("HamsaBlueprint"), name),
+                _ => name,
+            };
+        }
+
+        private static string RandomName(GameObjectBlueprint blueprint)
+            => GeneratedBlueprintText.Name(blueprint.Name, blueprint.DisplayName());
+
+        private static string WithArticle(string article, string name) => QuestText.IsChinese ? name : article + name;
+
+        private static string Features(IReadOnlyList<string> features, bool capitalize)
+        {
+            if (!QuestText.IsChinese)
+                return Grammar.MakeTheList(features, capitalize);
+            string localized = ClassicInterfaceText.Find(Scope + ".Features", string.Join(",", features));
+            return NativeParameterReplacers.List(null, localized == null ? features : localized.Split(','));
+        }
+
+        private static string Liquid(BaseLiquid liquid)
+            => ClassicInterfaceText.Compact(Scope + ".Liquid." + liquid.Blueprint.Name, liquid.Name);
+
+        private static string DefaultLiquid(string original)
+            => ClassicInterfaceText.Compact(Scope + ".Liquid.Water", original);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var skill = AccessTools.Field(typeof(IPartEntry), nameof(IPartEntry.Name));
+            var snippet = AccessTools.Field(typeof(IPartEntry), nameof(IPartEntry.Snippet));
+            var lower = AccessTools.Method(typeof(string), nameof(string.ToLowerInvariant));
+            var plural = AccessTools.Method(typeof(Grammar), nameof(Grammar.Pluralize), new[] { typeof(string) });
+            var shortText = AccessTools.Field(typeof(Description), nameof(Description._Short));
+            var substitutions = new Dictionary<MethodInfo, string> {
+                [AccessTools.Method(typeof(GameObject), nameof(GameObject.GetStringProperty))] = nameof(SavedName),
+                [AccessTools.Method(typeof(GameObjectBlueprint), nameof(GameObjectBlueprint.DisplayName))] = nameof(RandomName),
+                [AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) })] = nameof(WithArticle),
+                [AccessTools.Method(typeof(Grammar), nameof(Grammar.MakeTheList))] = nameof(Features),
+                [AccessTools.PropertyGetter(typeof(BaseLiquid), nameof(BaseLiquid.Name))] = nameof(Liquid),
+            };
+            for (int i = 0; i < code.Count; i++)
+            {
+                var op = code[i];
+                if (i + 2 < code.Count && op.LoadsField(skill) && code[i + 1].Calls(lower) && code[i + 2].Calls(plural)
+                    && PlaceNameGenerationPatch.Unlabelled(code[i + 1]) && PlaceNameGenerationPatch.Unlabelled(code[i + 2]))
+                {
+                    yield return CodeInstruction.Call(typeof(GolemFinishedDescriptionPatch), nameof(SkillName)).MoveLabelsFrom(op);
+                    i += 2;
+                    continue;
+                }
+                string helper = op.LoadsField(snippet) ? nameof(SkillSnippet) : null;
+                if ((op.opcode == OpCodes.Call || op.opcode == OpCodes.Callvirt) && op.operand is MethodInfo method)
+                    substitutions.TryGetValue(method, out helper);
+                if (helper != null)
+                {
+                    op.opcode = OpCodes.Call;
+                    op.operand = AccessTools.Method(typeof(GolemFinishedDescriptionPatch), helper);
+                }
+                yield return op;
+                if (op.LoadsField(shortText))
+                    yield return CodeInstruction.Call(typeof(GolemFinishedDescriptionPatch), nameof(Template));
+                if (op.LoadsConstant("water"))
+                    yield return CodeInstruction.Call(typeof(GolemFinishedDescriptionPatch), nameof(DefaultLiquid));
+            }
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class DisguiseDisplayPatch
+    {
+        private const string Scope = "QudL10n.ItemEquipment.GeneratedName.Disguise";
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.Method(typeof(ModDisguise), nameof(ModDisguise.GetModificationDisplayName));
+            yield return AccessTools.Method(typeof(ModDisguise), nameof(ModDisguise.GetInstanceDescription));
+            yield return AccessTools.Method(typeof(ModDisguise), nameof(ModDisguise.HandleEvent), new[] { typeof(GetDisplayNameEvent) });
+            yield return AccessTools.Method(typeof(ModDisguise), nameof(ModDisguise.BeingAppliedBy));
+        }
+
+        private static string Choice(string raw, string blueprint) => GeneratedBlueprintText.Name(blueprint, raw);
+
+        private static string Appearance(ModDisguise disguise)
+        {
+            if (QuestText.IsChinese && !string.IsNullOrEmpty(disguise.DisguiseBlueprint)
+                && GameObjectFactory.Factory.Blueprints.TryGetValue(disguise.DisguiseBlueprint, out var blueprint))
+                return Choice(blueprint.GetPartParameter("Render", "DisplayName", Disguised.DefaultDisguiseName), blueprint.Name);
+            return disguise.GetDisguiseAppearanceDescription();
+        }
+
+        private static string Clause(string original, string native, string context, bool spammy, ModDisguise disguise, GetDisplayNameEvent e)
+        {
+            if (QuestText.IsChinese && e.ForSort)
+                return original;
+            if (QuestText.IsChinese && GameObjectFactory.Factory.Blueprints.TryGetValue(disguise.DisguiseBlueprint, out var blueprint))
+            {
+                string raw = blueprint.GetPartParameter("Render", "DisplayName", "creature");
+                string name = raw == "creature" ? ClassicInterfaceText.Compact(Scope, raw) : Choice(raw, blueprint.Name);
+                return CharacterSheetText.Frame(Scope, "TargetClause", ("appearance", name)) ?? native;
+            }
+            return Strings.AssertLocalizationMatch(original, native, context, spammy);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var appearance = AccessTools.Method(typeof(ModDisguise), nameof(ModDisguise.GetDisguiseAppearanceDescription));
+            var compare = AccessTools.Method(typeof(Strings), nameof(Strings.AssertLocalizationMatch),
+                new[] { typeof(string), typeof(string), typeof(string), typeof(bool) });
+            for (int i = 0; i < code.Count; i++)
+            {
+                var op = code[i];
+                if (op.Calls(appearance))
+                {
+                    op.opcode = OpCodes.Call;
+                    op.operand = AccessTools.Method(typeof(DisguiseDisplayPatch), nameof(Appearance));
+                }
+                if (original.Name == nameof(ModDisguise.HandleEvent) && op.Calls(compare))
+                {
+                    yield return new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(op);
+                    yield return new CodeInstruction(OpCodes.Ldarg_1);
+                    op.operand = AccessTools.Method(typeof(DisguiseDisplayPatch), nameof(Clause));
+                }
+                yield return op;
+                if (original.Name == nameof(ModDisguise.BeingAppliedBy) && i >= 2
+                    && op.opcode == OpCodes.Ldelem_Ref && code[i - 1].LoadsConstant(1) && code[i - 2].IsLdloc())
+                {
+                    yield return code[i - 2].Clone();
+                    yield return new CodeInstruction(OpCodes.Ldc_I4_0);
+                    yield return new CodeInstruction(OpCodes.Ldelem_Ref);
+                    yield return CodeInstruction.Call(typeof(DisguiseDisplayPatch), nameof(Choice));
+                }
             }
         }
     }

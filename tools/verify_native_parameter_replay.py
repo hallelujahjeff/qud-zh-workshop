@@ -19,7 +19,8 @@ from upstream_lookup_catalog import TEMPERATURE_REACHED
 from ability_status_catalog import SCOPE as STATUS_SCOPE
 from ability_lifecycle_catalog import SCOPE as ABILITY_SCOPE, TUTORIAL_APPENDIX
 from classic_interface_catalog import OPTION_VALUE_PREFIX, SCOPES as CLASSIC_INTERFACE_SCOPES
-from remaining_notice_catalog import CAMPFIRE_MEAL, CLONE_NAME, EQUIP_DROP_ERROR, GOLEM_COMPLETION_RAW, INVENTORY_ABILITY, SURVIVAL_DISPLAY
+from remaining_notice_catalog import (CAMPFIRE_MEAL, CLONE_NAME, DISGUISE, EQUIP_DROP_ERROR, GOLEM_COMPLETION_RAW,
+                                      GOLEM_DESCRIPTION, INVENTORY_ABILITY, SURVIVAL_DISPLAY)
 from player_turn_catalog import LITERALS as PLAYER_TURN_SCOPES, MOVEMENT as TURN_MOVEMENT, SEED as TURN_SEED
 from mutation_catalog import MUTATION_WORKFLOW_SCOPES
 from chargen_catalog import CHARACTER_SHEET_SCOPES, LEGACY_PRONOUN_SCOPES
@@ -352,7 +353,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(REGION_DISCOVERY)
     runtime_only.add(RELIC_RECOVERY)
     runtime_only.update({CUDGEL_FOLLOWUP, GENOME_OUTCOME})
-    runtime_only.update({"QudL10n.QuestJournal.GolemArmament", "ModDisplacer Description"})
+    runtime_only.update({"QudL10n.QuestJournal.GolemArmament", "ModDisplacer Description", GOLEM_DESCRIPTION, DISGUISE})
     runtime_only.update(context for context, _ in fields if context.startswith(OPTION_VALUE_PREFIX))
     runtime_only.add(INCANTATION_MODIFIER)
     runtime_only.update({REPUTATION_CHANGE, REPUTATION_PROMOTION, *REPUTATION_SHRINES})
@@ -372,6 +373,9 @@ def verify(game, merged, review, audit, out, payload):
     for index, case in enumerate(fixtures):
         if (case["context"], case["id"]) == ("", GOLEM_COMPLETION_RAW):
             fixtures[index] = case = dict(case, expected=case["expected"].replace("攀登尖塔。", "攀登纺锤。"), suffix=STATUS_MARK)
+        if case["context"] in {"ModDisguise Mod DisplayName", "ModDisguise Instance Description Part1",
+                               "ModDisguise Instance Description Reputation Lines"}:
+            fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if case["context"] == RESHEPH_APPOINTMENT:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if case["context"] == "Elec Gen DrinkCharge Unretained":

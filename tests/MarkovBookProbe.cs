@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using ConsoleLib.Console;
 using Genkit;
 using HarmonyLib;
@@ -9,15 +10,18 @@ using HistoryKit;
 using Qud.API;
 using Qud.UI;
 using XRL;
+using XRL.Blueprints;
 using XRL.Collections;
 using XRL.Core;
 using XRL.Language;
+using XRL.Liquids;
 using XRL.Rules;
 using XRL.UI;
 using XRL.World;
 using XRL.World.Effects;
 using XRL.World.Parts;
 using XRL.World.Quests.GolemQuest;
+using XRL.World.Skills;
 using XRL.World.Units;
 
 internal static partial class QuestPreviewProbe
@@ -26,6 +30,166 @@ internal static partial class QuestPreviewProbe
         "Birds.Start.Text", "WaterBirds.Start.Text", "Euclid.Start.Text", "TextPax.Start.Text",
     };
     private static bool expectStockLovesickWarning;
+    private static GameObjectBlueprint golemCreatureFallback;
+    private static GameObjectBlueprint golemHamsaFallback;
+    private static int golemFallbackDraws;
+
+    private static bool PickGolemCreature(ref GameObjectBlueprint __result)
+    {
+        __result = golemCreatureFallback;
+        golemFallbackDraws++;
+        return false;
+    }
+
+    private static bool PickGolemHamsa(ref GameObjectBlueprint __result)
+    {
+        __result = golemHamsaFallback;
+        golemFallbackDraws++;
+        return false;
+    }
+
+    private static void VerifyFinishedGolemAndDisguises(bool chinese, string catalog)
+    {
+        const string scope = "QudL10n.QuestJournal.GolemDescription";
+        var templates = XElement.Load(catalog).Elements("string").Where(n => (string)n.Attribute("Context") == scope)
+            .Select(n => (string)n.Attribute("ID")).ToArray();
+        Check(templates.Length == 2, "Missing a stock golem body description.");
+
+        var factoryField = AccessTools.Field(typeof(GameObjectFactory), "_Factory");
+        var skillField = AccessTools.Field(typeof(SkillFactory), "_Factory");
+        var liquidField = AccessTools.Field(typeof(LiquidVolume), "_Liquids");
+        var disguiseField = AccessTools.Field(typeof(ModDisguise), "DisguiseBlueprints");
+        var before = new[] { factoryField.GetValue(null), skillField.GetValue(null), liquidField.GetValue(null), disguiseField.GetValue(null) };
+        var game = The.Game;
+        var oldPlayer = game.Player;
+        var fixture = new Harmony("qud.zh.golem-disguise-fixture");
+        var golem = CookbookObject("FixtureGolem", "fixture golem");
+        var source = CookbookObject("FixtureSource", "fixture source");
+        var description = golem.AddPart(new Description(), DoRegistration: false);
+        var armor = CookbookObject("FixtureArmor", "vest");
+        var disguise = new ModDisguise(1) { ParentObject = armor };
+        var snapjaw = new GameObjectBlueprint { Name = "Snapjaw" };
+        var glowfish = new GameObjectBlueprint { Name = "Glowfish" };
+        var custom = new GameObjectBlueprint { Name = "FixtureCreature" };
+        void Render(GameObjectBlueprint blueprint, string name)
+        {
+            blueprint.Parts["Render"] = new GamePartBlueprint("Render") {
+                Parameters = new Dictionary<string, string> { ["DisplayName"] = name },
+            };
+            AccessTools.Field(typeof(GameObjectBlueprint), "_Seen").SetValue(blueprint, true);
+        }
+        Render(snapjaw, "snapjaw");
+        Render(glowfish, "glowfish");
+        Render(custom, "{{W|opal cat}}");
+        string Local(string zh, string en) => chinese ? zh + StatusMark : en;
+
+        try
+        {
+            var factory = Blank<GameObjectFactory>();
+            factory.Blueprints = new Dictionary<string, GameObjectBlueprint> {
+                [snapjaw.Name] = snapjaw, [glowfish.Name] = glowfish, [custom.Name] = custom,
+            };
+            factoryField.SetValue(null, factory);
+            var skills = (SkillFactory)Activator.CreateInstance(typeof(SkillFactory), nonPublic: true);
+            skills.SkillByClass.Add("Cudgel", new SkillEntry { Class = "Cudgel", Name = "Cudgel", Snippet = "the cudgel" });
+            skillField.SetValue(null, skills);
+            var gel = Blank<LiquidBlueprint>();
+            gel.Name = "Gel";
+            gel.DisplayName = "{{Y|gel}}";
+            liquidField.SetValue(null, new StringMap<BaseLiquid> { ["gel"] = new BaseLiquid { ID = "gel", Blueprint = gel } });
+            source.SetStringProperty("AtzmusSourceBlueprint", snapjaw.Name);
+            source.SetStringProperty("AtzmusSourceDisplayName", "snapjaw");
+            source.SetStringProperty("AtzmusSourceIndefiniteArticle", "a ");
+            source.SetStringProperty("HamsaBlueprint", glowfish.Name);
+            source.SetStringProperty("HamsaDisplayName", "glowfish");
+            source.SetStringProperty("HamsaIndefiniteArticle", "a ");
+            source.SetStringProperty("CatalystLiquid", "gel");
+            foreach (string template in templates)
+            {
+                description._Short = template;
+                GolemQuestSelection.ProcessDescription(golem, source);
+                string text = description._Short;
+                Check(chinese
+                    ? text.Contains("灵巧的神态、恬静的姿态与孩童般的好奇") && text.Contains("{{Y|凝胶}}")
+                        && text.Contains("咬颚兽") && text.Contains("短棍") && text.Contains("光鱼")
+                        && !Regex.IsMatch(text, @"[a-zA-Z]{2,}|=") && text.EndsWith(StatusMark, StringComparison.Ordinal)
+                    : text.Contains("artfulness") && text.Contains("{{Y|gel}}") && text.Contains("snapjaw")
+                        && text.Contains("the cudgel") && text.Contains("a glowfish")
+                        && !text.Contains("=body.features=") && !text.Contains(StatusMark),
+                    "Stock finished golem failed saved names, grammar, colors or material substitution: " + text);
+            }
+            Check(source.GetStringProperty("HamsaDisplayName") == "glowfish"
+                && source.GetStringProperty("AtzmusSourceIndefiniteArticle") == "a ",
+                "Golem display changed the persisted part information.");
+
+            golemCreatureFallback = custom;
+            golemHamsaFallback = glowfish;
+            fixture.Patch(AccessTools.Method(typeof(EncountersAPI), nameof(EncountersAPI.GetACreatureBlueprintModel)),
+                prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), nameof(PickGolemCreature))));
+            fixture.Patch(AccessTools.Method(typeof(EncountersAPI), nameof(EncountersAPI.GetAnItemBlueprintModel)),
+                prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), nameof(PickGolemHamsa))));
+            golemFallbackDraws = 0;
+            golem.SetStringProperty("CatalystLiquid", "gel");
+            description._Short = templates.Single(text => text.StartsWith("Scrap metals", StringComparison.Ordinal));
+            GolemQuestSelection.ProcessDescription(golem);
+            Check(golemFallbackDraws == 2 && description._Short.Contains("{{W|opal cat}}")
+                && description._Short.Contains(chinese ? "光鱼" : "a glowfish"),
+                "An unconfigured golem lost the original two selection calls, custom name, or color.");
+
+            GameObject player = oldPlayer?.Body ?? golem;
+            game.Player = new GamePlayer { _Body = player };
+            fixture.Patch(AccessTools.Method(typeof(Popup), nameof(Popup.PickOption)),
+                prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), nameof(PickMakerMark))));
+            disguiseField.SetValue(null, new List<GameObjectBlueprint> { snapjaw, custom });
+            makersMark = default;
+            Check(disguise.BeingAppliedBy(armor, player) && disguise.DisguiseBlueprint == custom.Name
+                && makersMark.Options.SequenceEqual(new[] { "{{W|opal cat}}", chinese ? "咬颚兽" : "snapjaw" })
+                && makersMark.Keys.SequenceEqual(new[] { 'a', 'b' })
+                && makersMark.Title == Local("选择要制作的伪装。", "Choose a disguise to make."),
+                "Stock disguise picker lost display names, raw sort or selected blueprint: " + string.Join(", ", makersMark.Options));
+            makersMark.Choice = -1;
+            Check(!disguise.BeingAppliedBy(armor, player) && disguise.DisguiseBlueprint == custom.Name,
+                "Cancelling a disguise selection changed the blueprint.");
+
+            disguise.DisguiseBlueprint = snapjaw.Name;
+            Check(disguise.GetModificationDisplayName() == Local("伪装成咬颚兽", "a disguise of a snapjaw")
+                && disguise.GetInstanceDescription() == Local("伪装：穿戴后，外表看起来像咬颚兽。", "Disguise: This item makes its wearer appear to be a snapjaw."),
+                "The stock disguise description or optional appearance did not localize: " + disguise.GetModificationDisplayName()
+                    + " / " + disguise.GetInstanceDescription());
+            var display = new GetDisplayNameEvent { Object = armor, AsIfKnown = true };
+            display.DB.Object = armor;
+            disguise.HandleEvent(display);
+            string clause = Local("、咬颚兽伪装", "and snapjaw disguise");
+            Check(display.DB.TryGetValue(clause, out int order) && order == 580,
+                "Disguise name clause or order changed: " + string.Join(", ", display.DB.Keys));
+            display.DB = DescriptionBuilder.Create();
+            display.ForSort = true;
+            disguise.HandleEvent(display);
+            Check(display.DB.ContainsKey("and snapjaw disguise"), "Disguise sort used a translated clause.");
+            disguise.DisguiseBlueprint = null;
+            Check(disguise.GetModificationDisplayName() == Local("伪装", "a disguise")
+                && disguise.GetInstanceDescription() == Local("伪装：此物品会改变穿戴者的外观，并提升其与被模仿生物所属派系的声望。",
+                    "Disguise: This item changes its wearer's appearance and improves their reputation with the faction of the mimicked creature."),
+                "A missing disguise blueprint retained an optional appearance or lost the default rules.");
+            display.DB = DescriptionBuilder.Create();
+            display.ForSort = false;
+            disguise.HandleEvent(display);
+            Check(display.DB.TryGetValue(Local("以及伪装", "and disguise"), out order) && order == 580,
+                "The disguise clause lost its unnamed variant or original position.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            factoryField.SetValue(null, before[0]);
+            skillField.SetValue(null, before[1]);
+            liquidField.SetValue(null, before[2]);
+            disguiseField.SetValue(null, before[3]);
+            game.Player = oldPlayer;
+            makersMark = default;
+            golemCreatureFallback = golemHamsaFallback = null;
+        }
+        Console.WriteLine("Finished golem and disguise: stock material names, mark and colors; picker ordering, stored IDs, clauses and English fallback verified.");
+    }
 
     private static void VerifyGolemConstruction(bool chinese)
     {
