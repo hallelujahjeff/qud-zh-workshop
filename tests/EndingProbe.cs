@@ -8,11 +8,14 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Xml.Linq;
 using HarmonyLib;
+using Overlay.MapEditor;
 using Qud.API;
 using Qud.UI;
+using RedShadow.CommonDialogs;
 using Steamworks;
 using XRL;
 using XRL.Core;
+using XRL.EditorFormats.Map;
 using XRL.UI;
 using XRL.UI.Framework;
 using XRL.World;
@@ -332,6 +335,129 @@ internal static partial class QuestPreviewProbe
             workshopNotices.Clear();
         }
         System.Console.WriteLine("Workshop uploader: native create and submit callbacks, 64-bit ID, error order, nine progress labels and file picker title.");
+    }
+
+    private static string mapEditorCaption;
+
+    private static UnityEngine.GameObject HeadlessMapEditorChild(MapEditorView view, string path) => null;
+    private static UnityEngine.UI.Text HeadlessMapEditorText(UnityEngine.GameObject child) => null;
+    private static void CaptureMapEditorText(UnityEngine.UI.Text control, string text) => mapEditorCaption = text;
+
+    private static IEnumerable<CodeInstruction> CaptureMapEditorLabels(IEnumerable<CodeInstruction> instructions)
+    {
+        var setText = AccessTools.PropertySetter(typeof(UnityEngine.UI.Text), "text");
+        foreach (var op in instructions)
+        {
+            if (op.operand is MethodInfo call && call.Name == "FindChild" && call.ReturnType == typeof(UnityEngine.GameObject))
+            {
+                op.opcode = OpCodes.Call;
+                op.operand = EndingFixture(nameof(HeadlessMapEditorChild));
+            }
+            else if (op.operand is MethodInfo component && component.Name == "GetComponent" && component.ReturnType == typeof(UnityEngine.UI.Text))
+            {
+                op.opcode = OpCodes.Call;
+                op.operand = EndingFixture(nameof(HeadlessMapEditorText));
+            }
+            else if (op.Calls(setText))
+            {
+                op.opcode = OpCodes.Call;
+                op.operand = EndingFixture(nameof(CaptureMapEditorText));
+            }
+            yield return op;
+        }
+    }
+
+    private static void VerifyMapEditorDisplays(bool chinese, string catalog)
+    {
+        var editor = Blank<MapEditorView>();
+        var view = typeof(MapEditorView);
+        var label = typeof(HallelujahJeff.QudZhWorkshopProbe.MapEditorText);
+        string Fixed(string raw) => HallelujahJeff.QudZhWorkshopProbe.MapEditorText.Label(raw);
+        string Expected(string en, string zh) => chinese ? zh + StatusMark : en;
+        var hover = AccessTools.DeclaredMethod(view, nameof(MapEditorView.UpdateHoverXY));
+        var selection = AccessTools.DeclaredMethod(view, nameof(MapEditorView.UpdateSelectedXY));
+        var fixture = new Harmony("qud.zh.probe.map.editor");
+        try
+        {
+            foreach (var method in new[] { hover, selection })
+                fixture.Patch(method, transpiler: new HarmonyMethod(EndingFixture(nameof(CaptureMapEditorLabels))) { priority = Priority.Last });
+            editor.Brush = new MapFileRegion(1, 1);
+            Check(editor.GetBrushText() == (chinese ? "0 个对象" : "0 objects"), "An empty original brush changed its count.");
+            const string id = "MapEditor Custom Blueprint";
+            editor.Brush.GetOrCreateCellAt(0, 0).Objects.Add(new MapFileObjectBlueprint(id));
+            Check(editor.GetBrushText() == id, "A single blueprint ID was translated or altered.");
+            editor.Brush.GetOrCreateCellAt(0, 0).Objects.Add(new MapFileObjectBlueprint("Other Item"));
+            Check(editor.GetBrushText() == (chinese ? "2 个对象" : "2 objects"), "The native single-cell brush lost its object count.");
+            editor.UpdateHoverXY(-3, 42);
+            Check(mapEditorCaption == Expected("Mouse Position: -3, 42", "鼠标位置：-3，42"),
+                "Wrong stock hover coordinates: " + mapEditorCaption);
+            editor.Brush = new MapFileRegion(2, 3);
+            editor.Brush.GetOrCreateCellAt(0, 0).Objects.Add(new MapFileObjectBlueprint(id));
+            string brush = editor.GetBrushText();
+            Check(brush == (chinese ? "2×3 格，1 个对象" : "2x3 brush, 1 objects")
+                && string.Format(Fixed("Brush: {0}"), brush) == Expected("Brush: 2x3 brush, 1 objects", "画笔：2×3 格，1 个对象"),
+                "Wrong native rectangular brush count or full brush caption: " + brush);
+            foreach (var (hasRegion, rect, en, zh) in new[] {
+                (false, UnityEngine.Rect.zero, "Selected Cell: none", "未选中格子"),
+                (true, new UnityEngine.Rect(3, 7, 0, 0), "Selected Cell: 3, 7", "选中格：3，7"),
+                (true, new UnityEngine.Rect(3, 5, 7, 11), "Selected Cell: 3, 5 - 10, 16", "选中范围：（3，5）至（10，16）"),
+            })
+            {
+                (editor.HasSelectedRegion, editor.SelectedRegion) = (hasRegion, rect);
+                editor.UpdateSelectedXY();
+                Check(mapEditorCaption == Expected(en, zh) && editor.HasSelectedRegion == hasRegion && editor.SelectedRegion.Equals(rect),
+                    "Wrong original map selection label or state: " + mapEditorCaption);
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            mapEditorCaption = null;
+        }
+
+        var getLabel = AccessTools.DeclaredMethod(label, "Label");
+        foreach (var (method, key, expected) in new[] {
+            (AccessTools.DeclaredMethod(view, nameof(MapEditorView.SetBrush)), "Brush: {0}", "画笔：{0}"),
+            (AccessTools.DeclaredMethod(view, nameof(MapEditorView.UpdateTitle)), "Map Editor", "地图编辑器"),
+            (AccessTools.EnumeratorMoveNext(AccessTools.DeclaredMethod(view, "_ReloadBlueprints")),
+                "Reloading ObjectBlueprints.xml\nMay take a few seconds...", "正在重新加载 ObjectBlueprints.xml……\n可能需要几秒。"),
+            (AccessTools.EnumeratorMoveNext(AccessTools.DeclaredMethod(view, "_ReloadBlueprints")), "Working...", "处理中……"),
+        })
+        {
+            var code = PatchProcessor.GetCurrentInstructions(method);
+            int site = code.FindIndex(op => op.LoadsConstant(key));
+            Check(site >= 0 && code[site + 1].Calls(getLabel) && Fixed(key) == Expected(key, expected),
+                "Map editor did not bind the original caption: " + key);
+        }
+        var dialog = AccessTools.DeclaredMethod(typeof(MessageDialog), nameof(MessageDialog.show));
+        var buttonLabel = AccessTools.DeclaredMethod(label, "Button");
+        var add = AccessTools.DeclaredMethod(typeof(MessageDialog), nameof(MessageDialog.addButton));
+        var show = PatchProcessor.GetCurrentInstructions(dialog);
+        foreach (var (raw, translation) in new[] { ("Ok", "确定"), ("Cancel", "取消"), ("Yes", "是"), ("No", "否"),
+            ("Abort", "中止"), ("Retry", "重试"), ("Ignore", "忽略") })
+        {
+            int site = show.FindIndex(op => op.LoadsConstant(raw));
+            Check(site >= 0 && show[site + 1].Calls(buttonLabel) && show[site + 3].Calls(add)
+                && HallelujahJeff.QudZhWorkshopProbe.MapEditorText.Button(raw) == Expected(raw, translation),
+                "Wrong default dialog button label or original result binding: " + raw);
+        }
+        Check(!PatchProcessor.GetCurrentInstructions(add).Any(op => op.Calls(buttonLabel))
+            && HallelujahJeff.QudZhWorkshopProbe.MapEditorText.Button("Custom button") == "Custom button",
+            "A custom dialog button was altered.");
+
+        var captions = typeof(HallelujahJeff.QudZhWorkshopProbe.MapEditorMenuPatch);
+        var itemCaption = AccessTools.DeclaredMethod(captions, "ItemCaption");
+        var barCaption = AccessTools.DeclaredMethod(captions, "BarCaption");
+        var enter = PatchProcessor.GetCurrentInstructions(AccessTools.DeclaredMethod(view, nameof(MapEditorView.OnEnter)));
+        var recent = PatchProcessor.GetCurrentInstructions(AccessTools.DeclaredMethod(view, nameof(MapEditorView.UpdateRecent)));
+        Check(enter.Count(op => op.Calls(itemCaption)) == 19 && enter.Count(op => op.Calls(barCaption)) == 5
+            && recent.Count(op => op.Calls(itemCaption)) == 2, "Map editor menu captions lost their original item sites.");
+        var menuRows = XElement.Load(catalog).Elements("string").Where(row => (string)row.Attribute("Context")
+            == HallelujahJeff.QudZhWorkshopProbe.MapEditorText.Menus).ToArray();
+        Check(menuRows.Length == 25 && menuRows.All(row => HallelujahJeff.QudZhWorkshopProbe.MapEditorText.MenuLabel((string)row.Attribute("ID"))
+                == (string)row.Attribute(chinese ? "Value" : "ID")),
+            "A map editor menu caption is missing.");
+        System.Console.WriteLine("Map editor: original brushes, coordinate and selection cases, title, reload statuses, 25 menu labels and seven default dialog buttons.");
     }
 
     private static IEnumerable<CodeInstruction> StartEndingWithoutUi(IEnumerable<CodeInstruction> instructions)
@@ -775,6 +901,7 @@ internal static partial class QuestPreviewProbe
         {
             VerifyRetirementAndMenuLabels(chinese, game);
             VerifyWorkshopUploaderDisplays(chinese, catalog);
+            VerifyMapEditorDisplays(chinese, catalog);
             VerifyThinWorldSceneText(chinese);
             Slice(credits, nameof(CreditsCaptionSlice));
             Slice(summary, nameof(SummaryCaptionSlice));

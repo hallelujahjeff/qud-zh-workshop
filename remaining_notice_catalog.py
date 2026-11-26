@@ -48,6 +48,18 @@ SONNET = "QudL10n.HistoricalText.EskhindSonnet"
 SONNET_INPUT = "EskhindSonnetBook "
 CHECKPOINT_RETIRE = ("QudL10n.Results.CheckpointRetire", "Retire")
 WORKSHOP_UPLOADER = "QudL10n.DebugTools.WorkshopUploader"
+MAP_EDITOR = "QudL10n.DebugTools.MapEditor"
+MAP_EDITOR_MENUS = "QudL10n.DebugTools.MapEditorMenus"
+DIALOG_BUTTONS = "QudL10n.DebugTools.CommonDialogButton"
+MAP_EDITOR_FORMATS = {
+    "Brush": ("Brush: {0}", ("brush",)),
+    "Hover": ("Mouse Position: {0}, {1}", ("x", "y")),
+    "SelectionEmpty": ("Selected Cell: none", ()),
+    "SelectedCell": ("Selected Cell: {0}, {1}", ("x", "y")),
+    "SelectedRange": ("Selected Cell: {0}, {1} - {2}, {3}", ("left", "top", "right", "bottom")),
+    "BrushRegion": ("{0}x{1} brush, {2} objects", ("width", "height", "count")),
+}
+MAP_BRUSH_FRAGMENTS = {(MAP_EDITOR, " objects"), (MAP_EDITOR, MAP_EDITOR_FORMATS["BrushRegion"][0])}
 HISTORIC_OBJECT_GENERATION = {"HistoricEvent NewGovernment founderName",
                               "HistoricEntity BecomesKnownFor historic item name",
                               "HistoricEntity BecomesKnownFor item refname for spice"}
@@ -641,9 +653,21 @@ def add(catalog, merged, stock_data):
     existing = {(node.get("Context") or "", node.get("ID")): node for node in root.iter("string")}
     inputs = source_index(merged)
     fragments = {LEAD, BAETYL, BAETYL + ".AttributePoints", BAETYL + ".MutationPoints", CLONE_NAME}
-    scoped = RITUAL | REPLICA | fragments | JOURNAL_CATEGORIES | COMBAT_DISPLAY | SULTAN_OBJECTS | {RECLAMATION, QUEST_REWARD, OPENING_COLOR, SONNET, WORKSHOP_UPLOADER}
+    scoped = (RITUAL | REPLICA | fragments | JOURNAL_CATEGORIES | COMBAT_DISPLAY | SULTAN_OBJECTS
+              | {RECLAMATION, QUEST_REWARD, OPENING_COLOR, SONNET, WORKSHOP_UPLOADER, MAP_EDITOR, MAP_EDITOR_MENUS, DIALOG_BUTTONS})
     entries = {key: CLEAN.sub("", value(inputs[key])) for key in inputs if key[0] in scoped}
     entries[CHECKPOINT_RETIRE] = CLEAN.sub("", value(inputs[CHECKPOINT_RETIRE]))
+    for key, (source, parameters) in MAP_EDITOR_FORMATS.items():
+        template = entries.pop((MAP_EDITOR, key))
+        if set(re.findall(r"=([a-z]+)=", template)) != set(parameters) or "{" in template or "}" in template:
+            raise ValueError(f"Map editor template parameters changed for {key}: {template}")
+        for index, parameter in enumerate(parameters):
+            template = template.replace(f"={parameter}=", "{" + str(index) + "}")
+        entries[MAP_EDITOR, source] = template
+    count_template = entries.pop((MAP_EDITOR, "BrushSingleCell"))
+    if not count_template.startswith("=count=") or "=" in count_template[len("=count="):]:
+        raise ValueError("Map editor single-cell brush must retain its leading count.")
+    entries[MAP_EDITOR, " objects"] = count_template.removeprefix("=count=")
     entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items()
                     if key[0] == "CheckpointingSystem RetireDisappointmentWarning"})
     for (scope, raw), node in inputs.items():
@@ -1212,7 +1236,8 @@ def add(catalog, merged, stock_data):
         if (context, raw) in existing:
             raise ValueError(f"Duplicate remaining notice: {context} / {raw}")
         ET.SubElement(root, "string", Context=context, ID=raw,
-                      Value=text if context in fragments or (context, raw) in {(TINKERING, "EmptyBits"), (ROBOTICIZED, "{{c|mechanical}}")} else text + MARK,
+                      Value=text if context in fragments or (context, raw) in MAP_BRUSH_FRAGMENTS
+                      or (context, raw) in {(TINKERING, "EmptyBits"), (ROBOTICIZED, "{{c|mechanical}}")} else text + MARK,
                       QudL10nScoped="true")
     for context, raw in BAETYL_FRAMES.items():
         node = existing.get((context, raw))

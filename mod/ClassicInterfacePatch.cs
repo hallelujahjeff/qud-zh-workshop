@@ -7,7 +7,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Reflection.Emit;
     using ConsoleLib.Console;
     using HarmonyLib;
+    using Overlay.MapEditor;
     using Qud.UI;
+    using RedShadow.CommonDialogs;
     using XRL;
     using XRL.Help;
     using XRL.Language;
@@ -97,6 +99,126 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 .Any(op => op.operand is MethodInfo method && method.Name == "OpenFilePanelAsync"))
                 code.Insert(title + 1, CodeInstruction.Call(typeof(WorkshopUploaderText), nameof(WorkshopUploaderText.Literal)));
             return code;
+        }
+    }
+
+    internal static class MapEditorText
+    {
+        internal const string Scope = "QudL10n.DebugTools.MapEditor";
+        internal const string Menus = "QudL10n.DebugTools.MapEditorMenus";
+        internal const string Buttons = "QudL10n.DebugTools.CommonDialogButton";
+
+        private static string Find(string scope, string source)
+            => QuestText.IsChinese && source != null && ScopedStringLoadPatch.TryGet(scope, source, out string translated) ? translated : source;
+
+        internal static string Label(string source) => Find(Scope, source);
+        internal static string MenuLabel(string source) => Find(Menus, source);
+        internal static string Button(string source) => Find(Buttons, source);
+    }
+
+    [HarmonyPatch]
+    internal static class MapEditorLabelPatch
+    {
+        private static readonly string[] Methods = {
+            "GetBrushText", "SetBrush", "UpdateHoverXY", "UpdateSelectedXY", "UpdateTitle", "LoadMap",
+            "NewButton", "Exit", "Save", "Test", "SaveAs", "SaveCallback", "Load", "LoadCallback", "SetMapID",
+            "SetPartForContext", "AddPropertyForContext", "AddIntPropertyForContext", "RemovePropertyForContext", "SetOwnerInRegion",
+        };
+        private static readonly HashSet<string> Labels = new(StringComparer.Ordinal) {
+            " objects", "{0}x{1} brush, {2} objects", "Brush: {0}", "Mouse Position: {0}, {1}",
+            "Selected Cell: none", "Selected Cell: {0}, {1}", "Selected Cell: {0}, {1} - {2}, {3}",
+            "Map Editor", "File does not exist.", "Create a new map?", "Are you sure you want to go back and lose any unsaved changes?",
+            "Map saved!", "Save Map", "No map is loaded for testing.", "Starting test...", "Save Map As", "Load Map", "Map loaded!",
+            "Define map ID", "New part:", "Define property name and value", "Invalid property value. Value must be an integer.",
+            "No properties defined.", "Choose a property to remove", "New owner:",
+            "Reloading ObjectBlueprints.xml\nMay take a few seconds...", "There was an error while loading ObjectBlueprints.xml", "Working...",
+        };
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            var view = typeof(MapEditorView);
+            foreach (string method in Methods)
+                yield return AccessTools.DeclaredMethod(view, method);
+            yield return AccessTools.EnumeratorMoveNext(AccessTools.DeclaredMethod(view, "_ReloadBlueprints"));
+            foreach (var type in view.GetNestedTypes(AccessTools.all).Prepend(view))
+                foreach (var method in AccessTools.GetDeclaredMethods(type))
+                    if (method.Name.StartsWith("<AddIntPropertyForContext>", StringComparison.Ordinal))
+                        yield return method;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            foreach (var op in instructions)
+            {
+                yield return op;
+                if (op.opcode == OpCodes.Ldstr && op.operand is string source && Labels.Contains(source))
+                    yield return CodeInstruction.Call(typeof(MapEditorText), nameof(MapEditorText.Label));
+            }
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class MapEditorMenuPatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(MapEditorView), nameof(MapEditorView.OnEnter));
+            yield return AccessTools.DeclaredMethod(typeof(MapEditorView), nameof(MapEditorView.UpdateRecent));
+        }
+
+        private static MenuItem ItemCaption(MenuItem item)
+        {
+            string caption = MapEditorText.MenuLabel(item.Text);
+            if (caption != item.Text)
+                item.transform.Find("Text").GetComponent<TMPro.TextMeshProUGUI>().text = caption;
+            return item;
+        }
+
+        private static MenuBarButton BarCaption(MenuBarButton button)
+        {
+            string caption = MapEditorText.MenuLabel(button.Text);
+            if (caption != button.Text)
+                button.transform.Find("Text").GetComponent<TMPro.TextMeshProUGUI>().text = caption;
+            return button;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var addItem = AccessTools.DeclaredMethod(typeof(Menu), nameof(Menu.addItem));
+            var addMenu = AccessTools.DeclaredMethod(typeof(MenuBar), nameof(MenuBar.addMenu));
+            var setText = AccessTools.DeclaredMethod(typeof(MenuItem), nameof(MenuItem.setText));
+            bool recent = original.Name == nameof(MapEditorView.UpdateRecent);
+            for (int i = 0; i < code.Count; i++)
+            {
+                var op = code[i];
+                yield return op;
+                if (recent)
+                {
+                    if (i > 0 && code[i - 1].LoadsConstant("No history") && (op.Calls(addItem) || op.Calls(setText)))
+                        yield return CodeInstruction.Call(typeof(MapEditorMenuPatch), nameof(ItemCaption));
+                }
+                else if (op.Calls(addItem))
+                    yield return CodeInstruction.Call(typeof(MapEditorMenuPatch), nameof(ItemCaption));
+                else if (op.Calls(addMenu))
+                    yield return CodeInstruction.Call(typeof(MapEditorMenuPatch), nameof(BarCaption));
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(MessageDialog), nameof(MessageDialog.show))]
+    internal static class CommonDialogDefaultButtonPatch
+    {
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var add = AccessTools.DeclaredMethod(typeof(MessageDialog), nameof(MessageDialog.addButton));
+            for (int i = 0; i < code.Count; i++)
+            {
+                yield return code[i];
+                if (i + 2 < code.Count && code[i].opcode == OpCodes.Ldstr && code[i + 2].Calls(add))
+                    yield return CodeInstruction.Call(typeof(MapEditorText), nameof(MapEditorText.Button));
+            }
         }
     }
 
