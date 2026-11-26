@@ -617,3 +617,11 @@
 0600BC80,XRL.World.Parts.PreparedCookingIngredient.HandleEvent(GetShortDescriptionEvent),0.200.0,烹饪用料检视,在原规则显示调用处套用 65 类中文效果。双语核对组合顺序、去重、存储字段和自定义说明。
 0600BC7F,XRL.World.Parts.PreparedCookingIngredient.HandleEvent(GetDisplayNameEvent),0.200.0,烹饪用料份数,原版查表保留数量、配色、零份时的隐藏条件和顺序。
 060026C8,Qud.API.JournalRecipeNote.Reveal,0.200.0,既有食谱学习提示,当前双语回归复验实际学习、重复学习、静默学习和原时间戳。
+0600A381,XRL.World.Parts.RegenTank.HandleEvent,0.201.0,再生槽原检视,保持原状态判断与显示顺序。核对液量、配比、克隆药剂、颜色和自定义字段。
+0600A6F1,XRL.World.Parts.Banner.HandleEvent,0.201.0,圣菱之旗说明,原版效果和派系参数经原生模板渲染。双语及语言包派系样例已核对。
+06009981,XRL.World.Parts.Panhumor.SetupPod,0.201.0,泛液素伪足,原版四种形态保留伤害属性和命中部件。在名称显示时应用中文。
+06009A50,XRL.World.Parts.ElementalJelly.SetupPod,0.201.0,元素凝胶伪足,与泛液素共用四种名称。原版四种形态的元素属性和命中部件分别运行。
+0600A792,XRL.World.Parts.CyclopeanPrism.ResetPrism,0.201.0,棱镜重置名称,双语运行原重置，保持原物品属性和边框配色。
+0600A7E9,XRL.World.Parts.DiThermoBeam.FlipBeam,0.201.0,双温光束名称,保留翻转条件下的原名称及冷热配色。
+0600997B,XRL.World.Parts.MoltingBasilisk.SyncState,0.201.0,蜕皮蛇怪检视,运行躯壳和生物状态。仅在玩家检视与名称显示时投射审校译文。
+0600A93A,XRL.World.Parts.Gaslight..ctor,0.201.0,气灯武器充能名称,双语验证原版三种气灯武器的充能及耗尽名称。兼容语言包里的已本地化字段。

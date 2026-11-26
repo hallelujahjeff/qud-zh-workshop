@@ -28,6 +28,69 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         public static string MutationSnapshot(VariableContext context)
             => ClassicInterfaceText.Compact("QudL10n.ItemEquipment.MutationSnapshot",
                 NativeParameterReplacers.StripRoundMarks(context.Value.ToString()));
+
+        [VariablePostProcessor(new[] { "reviewZhBannerEffect", "reviewZhBannerFaction" })]
+        public static string BannerTerm(VariableContext context)
+            => ClassicInterfaceText.Compact("QudL10n.ItemEquipment.Banner", context.Value.ToString());
+    }
+
+    [HarmonyPatch(typeof(RegenTank), nameof(RegenTank.HandleEvent), new[] { typeof(GetShortDescriptionEvent) })]
+    internal static class RegenTankDescriptionPatch
+    {
+        private const string Scope = "QudL10n.ItemEquipment.RegenTank";
+        private const string StatusScope = "QudL10n.LOC-007837";
+        private const string Insufficient = "{{K|insufficient ";
+
+        private static string Status(string label, string status)
+        {
+            string key = label switch {
+                "{{C|Rejuvenation status: }}" => "RejuvenationStatusLine",
+                "{{C|Limb regeneration status: }}" => "LimbRegenerationStatusLine",
+                _ => null,
+            };
+            if (ClassicInterfaceText.Find(Scope, key) is not string frame)
+                return label + status;
+
+            string shown = ClassicInterfaceText.Compact(StatusScope, status);
+            if (status != null && status.StartsWith(Insufficient, StringComparison.Ordinal) && status.EndsWith("}}", StringComparison.Ordinal))
+            {
+                string liquid = ClassicInterfaceText.Compact(Scope, status[Insufficient.Length..^2]);
+                shown = CharacterSheetText.Frame(StatusScope, "{{K|insufficient =liquidName=}}", ("liquidName", liquid)) ?? shown;
+            }
+            return frame.StartReplace().SetArgument("status", NativeParameterReplacers.StripRoundMarks(shown)).ToString();
+        }
+
+        private static string Rules(string text)
+            => text == DefaultRules && ClassicInterfaceText.Find(Scope, "Rules") is string reviewed ? reviewed : text;
+
+        private const string DefaultRules = "Rejuvenates health and regenerates lost body parts.\n"
+            + "Must be filled with at least 100 drams of a liquid mixture that's at least 2/3rds convalessence to be fully functional.\n"
+            + "If 1+ dram of cloning draught is present in the mixture, all lost body parts are regenerated over time and 1 dram of cloning draught is consumed. Excess cloning draught is not consumed.\n"
+            + "Must be entered and waited inside for regeneration to take effect.";
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var calls = new[] { AccessTools.Method(typeof(RegenTank), nameof(RegenTank.GetRejuvenationStatusString)),
+                AccessTools.Method(typeof(RegenTank), nameof(RegenTank.GetLimbRegenerationStatusString)) };
+            var append = AccessTools.Method(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(string) });
+            var status = Enumerable.Range(2, code.Count - 3).Where(i => calls.Any(code[i].Calls)
+                && code[i - 2].Calls(append) && code[i - 1].IsLdarg(0) && code[i + 1].Calls(append)).ToArray();
+            if (status.Length == calls.Length)
+                foreach (int i in status.Reverse())
+                {
+                    code[i - 2].opcode = OpCodes.Nop;
+                    code[i - 2].operand = null;
+                    code.Insert(i + 1, CodeInstruction.Call(typeof(RegenTankDescriptionPatch), nameof(Status)));
+                }
+
+            var rules = AccessTools.Field(typeof(RegenTank), nameof(RegenTank.RulesDescription));
+            int[] reads = Enumerable.Range(0, code.Count - 1).Where(i => code[i].LoadsField(rules)
+                && code[i + 1].operand is MethodInfo method && method.Name == "AppendRules").ToArray();
+            if (reads.Length == 1)
+                code.Insert(reads[0] + 1, CodeInstruction.Call(typeof(RegenTankDescriptionPatch), nameof(Rules)));
+            return code;
+        }
     }
 
     [HarmonyPatch]
@@ -292,6 +355,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (description.ParentObject?.GetStringProperty("EvilTwin") == "true"
                 && ScopedStringLoadPatch.TryGet("QudL10n.CombatDamage.TwinInspection", raw, out string twin))
                 return twin;
+            if (description.ParentObject?.Blueprint is "Molting Basilisk" or "Molting Basilisk Husk"
+                && ClassicInterfaceText.Find("QudL10n.LOC-011712", raw) is string basilisk)
+                return basilisk;
             return (Inspecting == description || context == "Tinkering") && Strings.TryGetString(Scope, raw, out string text)
                 ? text : raw;
         }
@@ -520,6 +586,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (cloneName != raw)
                 return cloneName;
             string deployment = DeploymentNamePatch.Project(item, raw);
+            if (deployment == raw)
+                deployment = GeneratedItemName(item, raw);
             if (deployment != raw || !raw.StartsWith("{{Y|", StringComparison.Ordinal))
                 return deployment;
             string scope = item.Blueprint switch {
@@ -558,6 +626,24 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 || !Strings.TryGetString(scope, prefix + "=skillName=" + End, out string template))
                 return raw;
             return template.StartReplace().SetArgument("skillName", ImplantSoftwareText.SkillLabel(entry), Silent: true).ToString();
+        }
+
+        private static string GeneratedItemName(GameObject item, string raw)
+        {
+            string scope = item.Blueprint switch {
+                "Humor_Pseudopod" or "Gyrohumor_Pseudopod" => "Pseudopod",
+                "Cyclopean Prism" => "Prism",
+                "Di-Thermo Beam" => "ThermalBeam",
+                "Molting Basilisk" or "Molting Basilisk Husk" => "Basilisk",
+                "Gaslight Chisel" or "Gaslight Dagger" or "Gaslight Sword" => "Gaslight." + item.Blueprint,
+                _ => null,
+            };
+            if (scope == null || item.GetIntProperty("Renamed") != 0 || item.GetHasProperName(AsIfKnown: true))
+                return raw;
+            if (raw != item.DisplayNameBase && !(scope.StartsWith("Gaslight.", StringComparison.Ordinal)
+                && item.GetPart<Gaslight>() is Gaslight light && (raw == light.ChargedName || raw == light.UnchargedName)))
+                return raw;
+            return ClassicInterfaceText.Find("QudL10n.ItemEquipment.GeneratedName." + scope, raw) ?? raw;
         }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)

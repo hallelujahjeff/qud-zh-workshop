@@ -250,6 +250,12 @@ ARMOR_BONUS_LABEL = "QudL10n Armor Bonus Label "
 SENTIENT_PREFERENCES = "QudL10n.ItemEquipment.Sentient"
 SENTIENT_FEELING = "QudL10n.LOC-008130"
 FEELINGS = ("hates you", "dislikes you", "feels neutral towards you", "loves you", "likes you")
+REGEN_TANK = "QudL10n.ItemEquipment.RegenTank"
+REGEN_STATUS = "QudL10n.LOC-007837"
+BANNER_DESCRIPTION = "Banner Description"
+BANNER_TERMS = "QudL10n.ItemEquipment.Banner"
+GENERATED_NAMES = "QudL10n.ItemEquipment.GeneratedName."
+BASILISK_DESCRIPTION = "QudL10n.LOC-011712"
 
 
 def add_equipment_inspection(root, inputs):
@@ -275,6 +281,42 @@ def add_equipment_inspection(root, inputs):
                       Value=text if nested else text + "〔第2轮〕")
 
 
+def add_device_details(root, inputs):
+    marker = "〔第2轮〕"
+    scopes = {REGEN_TANK, REGEN_STATUS, BANNER_DESCRIPTION, BASILISK_DESCRIPTION,
+              "Banner Display Adjective", "Banner Display Adjective Raised", "Active Part Local Failure RegenTank"}
+    generated = {"Pseudopod", "Prism", "ThermalBeam", "Basilisk",
+                 "Gaslight.Gaslight Dagger", "Gaslight.Gaslight Sword", "Gaslight.Gaslight Chisel"}
+    scopes.update(GENERATED_NAMES + name for name in generated)
+    rows = {(scope, key): CLEAN.sub("", value(node)) for (scope, key), node in inputs.items() if scope in scopes}
+    war_trance = "{{r|war trance}}"
+    rows[BANNER_TERMS, war_trance] = CLEAN.sub("", value(inputs[BANNER_TERMS, war_trance]))
+    for name in ("the Putus Templar", "Putus Templar", "the 普图斯圣殿骑士团"):
+        rows[BANNER_TERMS, name] = "普图斯圣殿骑士团"
+    rows[REGEN_TANK, "cloning draught"] = "克隆药剂"
+    for (scope, key), node in inputs.items():
+        if scope == "ActivePartStatus StatusSummary":
+            rows[REGEN_STATUS, key] = CLEAN.sub("", value(node))
+    for (scope, key), text in tuple(rows.items()):
+        if scope.startswith(GENERATED_NAMES + "Gaslight.") and key.startswith("{{gaslight|gaslight}}"):
+            uncharged = rows[scope, key.replace("{{gaslight|gaslight}}", "gaslight", 1)]
+            charged = "{{gaslight|气灯}}" + uncharged.removeprefix("气灯")
+            rows[scope, key] = rows[scope, text] = charged
+            rows[scope, uncharged] = uncharged
+    for (scope, key), text in sorted(rows.items()):
+        if scope == BANNER_DESCRIPTION:
+            text = text.replace("=effect.name=", "=effect.name|reviewZhBannerEffect=")
+            text = text.replace("=factionId.factionName=", "=factionId.factionName|reviewZhBannerFaction=")
+        if scope == REGEN_STATUS:
+            text = text.replace("=liquidName= 不足", "=liquidName=不足")
+        nested = scope in {BANNER_TERMS, REGEN_STATUS, "Active Part Local Failure RegenTank"} or (scope, key) == (REGEN_TANK, "cloning draught")
+        attrs = dict(Context=scope, ID=key, QudL10nScoped="true", Value=text if nested else text + marker)
+        order = inputs.get((scope, key))
+        if order is not None and order.get("OrderAdjust") is not None:
+            attrs["OrderAdjust"] = order.get("OrderAdjust")
+        ET.SubElement(root, "string", attrs)
+
+
 def add_reviewed_descriptions(catalog, merged):
     root = ET.fromstring(catalog)
     inputs = source_index(merged)
@@ -287,6 +329,7 @@ def add_reviewed_descriptions(catalog, merged):
         ET.SubElement(root, "string", Context=DESCRIPTION_SCOPE, ID=key, Value=text + "〔第2轮〕", QudL10nScoped="true")
     add_inspection_entries(root, inputs)
     add_equipment_inspection(root, inputs)
+    add_device_details(root, inputs)
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 

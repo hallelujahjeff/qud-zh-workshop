@@ -83,7 +83,8 @@ from enclosure_catalog import ENCLOSURE_SCOPES
 from damage_death_catalog import RUNTIME as DAMAGE_DEATH
 from special_death_catalog import (COLLISION, DAMAGE_FRAMES, EXPLOSION_DEATH, GAS_NOUNS, QUILL_DAMAGE, QUILL_FRAGMENT_CONTEXT, REALITY_INTERDICT_KEYS,
                                   ROCKS, WAVEFORM, SCOPE as SPECIAL_DEATH)
-from native_template_catalog import (DESCRIPTION_SCOPE, INSPECT_EFFECT, INSPECT_GENDER, INSPECT_LISTS, SENTIENT_FEELING, SENTIENT_PREFERENCES,
+from native_template_catalog import (BANNER_DESCRIPTION, BASILISK_DESCRIPTION, DESCRIPTION_SCOPE, INSPECT_EFFECT, INSPECT_GENDER, INSPECT_LISTS,
+                                     REGEN_STATUS, REGEN_TANK, SENTIENT_FEELING, SENTIENT_PREFERENCES,
                                      IMPLANT_DYNAMIC, IMPLANT_RULES, IMPLANT_SOCIAL, IMPLANT_SOFTWARE, ITEM_DECORATIONS)
 from liquid_notice_catalog import LIQUID_PRESENTATION, PRESERVE_ITEM, SEVERED_LIMB, CONTAINER_PROMPTS
 
@@ -358,6 +359,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(MOVEMENT_SCOPES)
     runtime_only.update(scope for scope, _ in STASIS_DEFLECTION)
     runtime_only.update({SENTIENT_FEELING, SENTIENT_PREFERENCES})
+    runtime_only.update({REGEN_TANK, REGEN_STATUS, BANNER_DESCRIPTION, BASILISK_DESCRIPTION})
     runtime_only.update({*PLAYER_TURN_SCOPES, TURN_MOVEMENT, TURN_SEED, *CLASSIC_INTERFACE_SCOPES})
     runtime_only.update(CLASSIC_JOURNAL_DISPLAYS)
     runtime_only.update(EPITAPH_TEXT | EPITAPH_BINDINGS | {"Tombstone Engraving", "Tombstone (part2)", "EaterCryptPlaque engraving"})

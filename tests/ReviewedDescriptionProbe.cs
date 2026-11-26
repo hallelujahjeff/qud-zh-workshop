@@ -296,12 +296,194 @@ internal static partial class QuestPreviewProbe
             }
             VerifyInspectionEntries(chinese, catalog, stock, Actor);
             VerifyEquipmentInspection(chinese, Actor("fixture gear", "neuter"));
+            VerifyDeviceDetails(chinese, Actor);
             System.Console.WriteLine($"Reviewed descriptions: {rows.Count} original craft previews and inspections, five pronoun sets and ownership forms.");
         }
         finally
         {
             Gender.Genders = prior;
         }
+    }
+
+    private static void VerifyDeviceDetails(bool chinese, Func<string, string, GameObject> actor)
+    {
+        GameObject Item(string blueprint, string name = "fixture item")
+        {
+            var item = actor(blueprint, "neuter");
+            item.RemoveIntProperty("ProperNoun");
+            item.Render.ParentObject = item;
+            item.Render.DisplayName = name;
+            return item;
+        }
+
+        string Name(GameObject item, string basis = null)
+        {
+            var builder = DescriptionBuilder.Create();
+            builder.Object = item;
+            builder.AddBase(basis ?? item.Render.DisplayName);
+            return builder.ToString();
+        }
+
+        foreach (var (blueprint, maker, form) in new (string, IPart, Action<IPart, string>)[] {
+            ("Humor_Pseudopod", new Panhumor { Level = 2 }, (part, value) => ((Panhumor)part).Form = value),
+            ("Gyrohumor_Pseudopod", new ElementalJelly { Level = 2 }, (part, value) => ((ElementalJelly)part).Form = value),
+        })
+        {
+            var setup = AccessTools.DeclaredMethod(maker.GetType(), "SetupPod");
+            var item = Item(blueprint);
+            var damage = new ElementalDamage();
+            item.AddPart(damage);
+            foreach (var (state, key, raw, localized, thermal, shock) in new[] {
+                ("Fire", "Fire", "{{R|flaming pseudopod}}", "{{R|烈焰伪足}}", true, false),
+                ("Ice", "Cold", "{{C|hoary pseudopod}}", "{{C|霜白伪足}}", true, false),
+                ("Acid", "Acid", "{{G|acidic pseudopod}}", "{{G|酸蚀伪足}}", false, false),
+                ("Shocking", "Shock", "{{W|sparking pseudopod}}", "{{W|迸电伪足}}", false, true),
+            })
+            {
+                form(maker, state);
+                setup.Invoke(maker, new object[] { item });
+                Check(Name(item) == (chinese ? localized + StatusMark : raw) && item.Render.DisplayName == raw
+                    && damage.Attributes == key && item.HasPart<TemperatureOnHit>() == thermal && item.HasPart<DischargeOnHit>() == shock,
+                    "Pseudopod display changed its form or hit behavior: " + Name(item));
+            }
+            item.SetIntProperty("Renamed", 1);
+            Check(Name(item) == item.Render.DisplayName, "A manual pseudopod name was localized.");
+        }
+
+        const string heat = "{{R|di-thermo}} beam";
+        const string cold = "{{C|di-thermo}} beam";
+        var weapon = Item("Di-Thermo Beam", heat);
+        weapon.Render.ColorString = "&R";
+        var beam = new DiThermoBeam { ParentObject = weapon, HeatName = heat, ColdName = cold };
+        foreach (bool flipped in new[] { true, false })
+        {
+            beam.FlipBeam(weapon);
+            string color = flipped ? "C" : "R";
+            Check(beam.Flipped == flipped && weapon.Render.DisplayName == (flipped ? cold : heat)
+                && weapon.Render.ColorString == "&" + color && Name(weapon) == (chinese ? "{{" + color + "|双温}}光束" + StatusMark : weapon.Render.DisplayName),
+                "The beam's original name and color change were not preserved: " + Name(weapon));
+        }
+
+        var prism = Item("Cyclopean Prism");
+        var armor = new Armor();
+        prism.AddPart(armor);
+        new CyclopeanPrism { ParentObject = prism }.ResetPrism();
+        Check(armor.Ego == 1 && armor.Willpower == -1 && prism.GetStringProperty("EquipmentFrameColors") == "KKKK"
+            && Name(prism) == (chinese ? "{{K|紫红色}}棱镜" + StatusMark : "{{K|amaranthine}} prism"),
+            "Resetting the prism lost its name or original properties.");
+
+        foreach (var (blueprint, model, label, installed) in new[] {
+            ("Gaslight Chisel", "chisel", "凿刀", "凿子"), ("Gaslight Dagger", "kris", "克里斯弯匕", "克里斯匕首"),
+            ("Gaslight Sword", "flyssa", "弗利萨弯刀", "弗利萨刀"),
+        })
+        foreach (bool workshop in chinese ? new[] { false, true } : new[] { false })
+        {
+            string raw = workshop ? "气灯" + label : "gaslight " + model;
+            string powered = workshop ? "{{gaslight|煤气灯}} " + installed : "{{gaslight|gaslight}} " + model;
+            var item = Item(blueprint, raw);
+            var light = new Gaslight { ParentObject = item, ChargedName = powered, UnchargedName = raw };
+            item.AddPart(light);
+            var nameEvent = new GetDisplayNameEvent { AsIfKnown = true };
+            nameEvent.DB.Object = item;
+            nameEvent.DB.AddBase(raw);
+            light.HandleEvent(nameEvent);
+            Check(Name(item) == (chinese ? "气灯" + label + StatusMark : raw)
+                && nameEvent.DB.ToString() == (chinese ? "{{gaslight|气灯}}" + label + StatusMark : powered)
+                && item.Render.DisplayName == raw && light.ChargedName == powered && light.UnchargedName == raw,
+                "Gaslight name lost its original states or charging color: " + nameEvent.DB.ToString());
+        }
+
+        var basilisk = Item("Molting Basilisk");
+        var hide = new Description();
+        basilisk.AddPart(hide);
+        basilisk.Brain = new Brain { ParentObject = basilisk };
+        var molt = new MoltingBasilisk { ParentObject = basilisk };
+        foreach (bool living in new[] { false, true })
+        {
+            basilisk.Brain.Kill = living ? new Kill { Target = prism } : null;
+            molt.SyncState();
+            string text = hide.GetShortDescription(AsIfKnown: true, NoConfusion: true);
+            string expectedName = chinese ? (living ? "蜕皮的蛇怪" : "蜕皮的蛇怪躯壳") + StatusMark
+                : living ? "molting basilisk" : "molting basilisk husk";
+            Check(Name(basilisk) == expectedName && basilisk.GetIntProperty("HideCon") == (living ? 0 : 1)
+                && text.Contains(chinese ? (living ? "石英鳞片" : "蜕下的皮") : living ? "quartz scales" : "sloughed off skin")
+                && text.Contains(StatusMark) == chinese && !text.Contains("=pronouns"),
+                "The basilisk changed its state or leaked an unrendered description: " + Name(basilisk) + " / "
+                + basilisk.Render.DisplayName + " / " + basilisk.GetIntProperty("HideCon") + " / " + text);
+        }
+
+        var liquidField = AccessTools.Field(typeof(LiquidVolume), "_Liquids");
+        var oldLiquids = liquidField.GetValue(null);
+        var factionField = AccessTools.Field(typeof(Factions), "FactionTable");
+        var oldFactions = factionField.GetValue(null);
+        try
+        {
+            var cloning = new BaseLiquid { ID = "cloning", Blueprint = Blank<LiquidBlueprint>() };
+            cloning.Blueprint.DisplayName = "{{C|cloning draught}}";
+            liquidField.SetValue(null, new StringMap<BaseLiquid> { ["cloning"] = cloning });
+            var item = Item("Regen Tank");
+            var tank = new RegenTank { ParentObject = item, ChargeUse = 0, MustBeUnderstood = false };
+            string rules = tank.RulesDescription;
+            foreach (var (volume, concentration, clone, first, second, label1, label2) in new[] {
+                (50, 1000, 0, 2, 2, "{{K|液罐未满}}", "{{K|液罐未满}}"),
+                (100, 500, 0, 3, 3, "{{R|混合物不合要求}}", "{{R|混合物不合要求}}"),
+                (100, 1000, 0, 1, 4, "{{G|就绪}}", "{{K|克隆药剂不足}}"),
+                (100, 990, 10, 1, 1, "{{G|就绪}}", "{{G|就绪}}"),
+            })
+            {
+                item.LiquidVolume = new LiquidVolume { ParentObject = item, Volume = volume };
+                item.LiquidVolume.ComponentLiquids.Add("convalessence", concentration);
+                if (clone > 0)
+                    item.LiquidVolume.ComponentLiquids.Add("cloning", clone);
+                string raw1 = tank.GetRejuvenationStatusString();
+                string raw2 = tank.GetLimbRegenerationStatusString();
+                var look = new GetShortDescriptionEvent();
+                tank.HandleEvent(look);
+                string expected = chinese ? "\n\n{{C|恢复状态：}}" + label1 + StatusMark + "\n{{C|肢体再生状态：}}" + label2 + StatusMark
+                    : "\n\n" + tank.RejuvenationStatusLine + raw1 + "\n" + tank.LimbRegenerationStatusLine + raw2;
+                Check(tank.GetRejuvenationStatus() == first && tank.GetLimbRegenerationStatus() == second
+                    && look.Base.ToString() == expected && look.Postfix.ToString().Contains(chinese ? "100 特拉姆" : rules)
+                    && tank.RulesDescription == rules && item.LiquidVolume.Volume == volume,
+                    "The tank changed its original status or contents: " + look.Base);
+            }
+            tank.RejuvenationStatusLine = "";
+            tank.LimbRegenerationStatusLine = "Fixture status: ";
+            tank.RulesDescription = "custom rule";
+            var custom = new GetShortDescriptionEvent();
+            tank.HandleEvent(custom);
+            Check(custom.Base.ToString() == "\n\nFixture status: " + tank.GetLimbRegenerationStatusString()
+                && custom.Postfix.ToString().Contains("custom rule"), "A custom or disabled tank label was changed.");
+
+            factionField.SetValue(null, new Dictionary<string, Faction> { ["Templar"] = new Faction { Name = "Templar", DisplayName = "Putus Templar", FormatWithArticle = true } });
+            var banner = new Banner { ParentObject = Item("Banner of the Holy Rhombus"), Effect = "WarTrance", Faction = "Templar" };
+            var description = new GetShortDescriptionEvent();
+            banner.HandleEvent(description);
+            string shown = description.Postfix.ToString();
+            Check(chinese ? shown.Contains("普图斯圣殿骑士团") && shown.Contains("{{r|战斗狂热}}") && shown.Contains(StatusMark) && !shown.Contains("the ")
+                    : shown.Contains("the Putus Templar") && shown.Contains("{{r|war trance}}") && !shown.Contains(StatusMark),
+                "Banner lost effect or faction markup: " + shown);
+            var name = new GetDisplayNameEvent();
+            banner.HandleEvent(name);
+            Check(name.DB.ContainsKey(chinese ? "{{y|[{{K|已收起}}]}}" + StatusMark : "{{y|[{{K|furled}}]}}"), "The furled banner lost its color indicator.");
+            banner.ParentObject.Physics = new Physics { ParentObject = banner.ParentObject, _Equipped = prism };
+            name = new GetDisplayNameEvent();
+            banner.HandleEvent(name);
+            Check(name.DB.ContainsKey(chinese ? "{{y|[{{g|已升起}}]}}" + StatusMark : "{{y|[{{g|raised}}]}}"), "The raised banner lost its color indicator.");
+            if (chinese)
+            {
+                Factions.Get("Templar").DisplayName = "普图斯圣殿骑士团";
+                var fresh = new Banner { ParentObject = banner.ParentObject, Effect = "WarTrance", Faction = "Templar" };
+                description = new GetShortDescriptionEvent();
+                fresh.HandleEvent(description);
+                Check(description.Postfix.ToString() == shown, "The installed faction name retained an English article: " + description.Postfix);
+            }
+        }
+        finally
+        {
+            liquidField.SetValue(null, oldLiquids);
+            factionField.SetValue(null, oldFactions);
+        }
+        Console.WriteLine("Device inspection: regeneration status and mixture, banner effect, and stock generated equipment and creature names.");
     }
 
     private sealed class InspectionFixtureEffect : Effect
