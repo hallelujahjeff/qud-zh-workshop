@@ -409,6 +409,7 @@ internal static partial class QuestPreviewProbe
         {
             VerifyDamageBranches(chinese, actor, hazard);
             VerifyFabricationOutput(chinese, actor);
+            VerifyConfiguredCombatNotices(chinese, actor, zone);
             VerifyLiquidDamageProducers(chinese, stock, workshop, actor, hazard);
             VerifyColdDamageProducers(chinese, core, actor, hazard,
                 Fixture(chinese ? "{{Y|冰冻匕首}}〔本轮〕" : "{{Y|freezing dagger}}", 5),
@@ -436,6 +437,202 @@ internal static partial class QuestPreviewProbe
             core.Game.Player = prior;
         }
         System.Console.WriteLine("Combat notices: stock damage amounts and visibility, trap cause/collision text, latch ownership and illness routes.");
+    }
+
+    private static readonly List<GameObject> configuredGasMoves = new();
+    private static readonly List<string> configuredEquipmentFlow = new();
+    private static GameObject configuredDestroyed;
+
+    private static bool PlaceConfiguredGas(Cell __instance, GameObject Object, ref GameObject __result)
+    {
+        configuredGasMoves.Add(Object);
+        Object.Physics._CurrentCell = __instance;
+        __result = Object;
+        return false;
+    }
+
+    private static bool RecordConfiguredDestroy(GameObject __instance, ref bool __result)
+    {
+        configuredDestroyed = __instance;
+        configuredEquipmentFlow.Add("destroy");
+        __result = true;
+        return false;
+    }
+
+    private static bool CaptureConfiguredEquipmentLog(string Msg, char Color, bool FromDialog)
+    {
+        Check(Color == ' ' && FromDialog, "Trauma plate changed its original log channel.");
+        configuredEquipmentFlow.Add(Msg);
+        return false;
+    }
+
+    private static bool CaptureConfiguredPopup(string Message)
+    {
+        lastPopup = Message;
+        return false;
+    }
+
+    private static void VerifyConfiguredCombatNotices(bool chinese, GameObject player, Zone zone)
+    {
+        var patch = typeof(ConfiguredCombatNoticePatch);
+        var gasPatch = typeof(ConfiguredCombatNoticePatch.GasDisplay);
+        var gasCaller = AccessTools.DeclaredMethod(typeof(BlowAwayGas), nameof(BlowAwayGas.BlowAway));
+        var cocoonCaller = AccessTools.DeclaredMethod(typeof(TimeCubeProtection), nameof(TimeCubeProtection.IncrementHarm));
+        var portableCaller = AccessTools.DeclaredMethod(typeof(PortableWall), nameof(PortableWall.HandleEvent), new[] { typeof(InventoryActionEvent) });
+        var examineCaller = AccessTools.DeclaredMethod(typeof(PortableWall), "ExamineFailure");
+        var saverCaller = AccessTools.DeclaredMethod(typeof(LifeSaver), nameof(LifeSaver.CheckLifeSaverActivation));
+        var moteCaller = AccessTools.DeclaredMethod(typeof(DestroyOnUnequip), nameof(DestroyOnUnequip.HandleEvent), new[] { typeof(UnequippedEvent) });
+        void CheckBinding(MethodBase caller, Type owner, string hook, int count = 1)
+            => Check(PatchProcessor.GetCurrentInstructions(caller).Count(op => op.Calls(AccessTools.DeclaredMethod(owner, hook))) == count,
+                "Wrong configured combat notice binding: " + caller + " / " + hook);
+        foreach (string hook in new[] { "Record", "Begin", "Name" })
+            CheckBinding(gasCaller, gasPatch, hook);
+        CheckBinding(cocoonCaller, patch, "Translate");
+        CheckBinding(portableCaller, patch, "Replace");
+        CheckBinding(examineCaller, patch, "Replace");
+        CheckBinding(moteCaller, patch, "Replace");
+        CheckBinding(saverCaller, patch, "Replace", 2);
+
+        var fixture = new Harmony("hallelujahjeff.qud.zh.configured-combat.fixture");
+        void Prefix(MethodBase original, string method) => fixture.Patch(original,
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), method)));
+        var priorRnd = Stat.Rnd;
+        var priorVisible = visibleNarrationFixture;
+        var priorHP = player.GetStat("Hitpoints");
+        GameObject Create(string blueprint, string name, int x, int y)
+        {
+            var obj = CookbookObject(blueprint, name);
+            obj.GenderName = "neuter";
+            obj.Physics = new Physics { ParentObject = obj, _CurrentCell = zone.GetCell(x, y) };
+            return obj;
+        }
+        const string gasFrame = "=subject.T= =verb:bat= =subject.possessive= banded wings and blows the =gas= away!";
+        const string cocoonFrame = "=subject.T= =verb:enter= a spacetime cocoon!";
+        const string severe = "=subject.Name's= =object.name= =object.verb:burst= outward, destroying =objpronouns.reflexive= to prevent catastrophic damage.";
+        const string lethal = "=subject.Name's= =object.name= =object.verb:burst= outward, destroying =objpronouns.reflexive= to prevent potentially lethal damage.";
+        const string usedUp = "The charge is spent.";
+        const string opened = "You open the box and expose the compressed foamcrete to air. It starts to expand.";
+        const string erupts = "=subject.T= suddenly =verb:erupt= in =object.name=!";
+        var owner = Create("Boss notice fixture", chinese ? "{{M|环翼巨兽}}" : "{{M|bandwing}}", 12, 12);
+        var device = Create("Trauma plate fixture", chinese ? "{{Y|创伤护板}}" : "{{Y|trauma plate}}", 4, 4);
+        var box = Create("Portable wall fixture", chinese ? "{{G|泡沫凝土盒}}" : "{{G|foamcrete box}}", 4, 4);
+        var wall = Create("Foamcrete wall fixture", chinese ? "{{W|泡沫凝土}}" : "{{W|foamcrete}}", 4, 4);
+        var gases = new[] {
+            Create("Cloud fixture 1", chinese ? "{{C|毒气}}〔本轮〕" : "{{C|poison gas}}", 13, 12),
+            Create("Cloud fixture 2", chinese ? "{{C|毒气}}〔本轮〕" : "{{C|poison gas}}", 14, 12),
+            Create("Cloud fixture 3", chinese ? "{{B|烟雾}}" : "{{B|smoke}}", 15, 12),
+            Create("Cloud fixture 4", chinese ? "自身气体" : "own gas", 12, 13),
+        };
+        var originalCells = gases.Select(gas => gas.CurrentCell).ToArray();
+        bool addPlayerToCell = !player.CurrentCell.Objects.Contains(player);
+        try
+        {
+            Stat.Rnd = new Random(49);
+            visibleNarrationFixture = owner;
+            Prefix(AccessTools.Method(typeof(Cell), nameof(Cell.AddObject), new[] { typeof(GameObject), typeof(bool), typeof(bool),
+                typeof(bool), typeof(bool), typeof(bool), typeof(bool), typeof(bool), typeof(string), typeof(string),
+                typeof(GameObject), typeof(GameObject), typeof(GameObject), typeof(GameObject), typeof(List<GameObject>), typeof(IEvent) }),
+                nameof(PlaceConfiguredGas));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.Destroy)), nameof(RecordConfiguredDestroy));
+            Prefix(AccessTools.Method(typeof(Popup), nameof(Popup.Show)), nameof(CaptureConfiguredPopup));
+            foreach (var gas in gases)
+            {
+                gas.AddPart(new Gas { ParentObject = gas, Creator = gas == gases[3] ? owner : null }, DoRegistration: false);
+                gas.CurrentCell.Objects.Add(gas);
+            }
+            var blowAway = new BlowAwayGas { ParentObject = owner, Radius = 4, Message = gasFrame };
+            configuredGasMoves.Clear();
+            stepOutput.Clear();
+            blowAway.BlowAway();
+            var expectedGases = gases.Take(3).Select(gas => gas.Render.DisplayName).Distinct().ToArray();
+            Check(configuredGasMoves.SequenceEqual(gases.Take(3)) && gases[3].CurrentCell == originalCells[3]
+                && blowAway.Message == gasFrame && stepOutput.Count == 2, "Gas motion, source exclusion, deduplication or order changed.");
+            for (int i = 0; i < expectedGases.Length; i++)
+            {
+                string expected = chinese ? "{{M|环翼巨兽}}扇动环纹双翼，吹散了"
+                    + NativeParameterReplacers.StripRoundMarks(expectedGases[i]) + "！" + StatusMark
+                    : gasFrame.StartReplace().SetSubject(owner).SetArgument("gas", expectedGases[i]).ToString();
+                Check(stepOutput[i].Message == expected, "Wrong gas notice: " + stepOutput[i].Message + " / " + expected);
+            }
+            stepOutput.Clear();
+            var cocoon = new TimeCubeProtection { ParentObject = owner, Message = cocoonFrame };
+            cocoon.IncrementHarm();
+            cocoon.IncrementHarm();
+            Check(cocoon.HarmCount == 2 && !owner.HasEffect<Nullphased>() && stepOutput.Count == 0, "Cocoon predamage threshold changed.");
+            cocoon.IncrementHarm();
+            cocoon.IncrementHarm();
+            string cocoonExpected = chinese ? "{{M|环翼巨兽}}钻进了时空茧！" + StatusMark : GameText.VariableReplace(cocoonFrame, owner);
+            Check(cocoon.HarmCount == 0 && owner.GetEffect<Nullphased>()?.Duration == 1 && cocoon.Message == cocoonFrame
+                && stepOutput.Count == 1 && stepOutput[0].Message == cocoonExpected,
+                "Cocoon counter, original effect, display or repeat suppression changed: " + string.Join(" / ", stepOutput));
+
+            visibleNarrationFixture = player;
+            player.Statistics["Hitpoints"] = new Statistic(new StatisticBlueprint { Name = "Hitpoints", Minimum = 0 })
+                { _Value = 100, Owner = player };
+            device.Physics._CurrentCell = player.CurrentCell;
+            if (addPlayerToCell)
+                player.CurrentCell.Objects.Add(player);
+            var emit = AccessTools.Method(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.EmitMessage),
+                new[] { typeof(GameObject), typeof(string), typeof(char), typeof(bool), typeof(bool), typeof(bool),
+                    typeof(GameObject), typeof(GameObject), typeof(string) });
+            Prefix(emit, nameof(CaptureConfiguredEquipmentLog));
+            var saver = new LifeSaver { ParentObject = device, WorksOnCellContents = true, WorksOnEquipper = false,
+                LethalMessage = lethal, MaxHitpointsThresholdMessage = severe, DestroyWhenUsedUpMessage = usedUp };
+            void CheckSavingDamage(int damage, string raw, string difference)
+            {
+                saver.Used = 0;
+                configuredDestroyed = null;
+                configuredEquipmentFlow.Clear();
+                string expected = chinese ? "你的创伤护板向外炸开，牺牲自身，替你挡下了" + difference + "。" + StatusMark
+                    : GameText.VariableReplace(raw, player, device, StripColors: true);
+                Check(saver.CheckLifeSaverActivation(player, new Damage(damage))
+                    && saver.Used == 1 && configuredDestroyed == device
+                    && configuredEquipmentFlow.SequenceEqual(new[] { expected, usedUp, "destroy" }),
+                    "Trauma plate changed use, destruction, display, or fallback ordering: "
+                    + string.Join(" / ", configuredEquipmentFlow) + " / " + expected);
+            }
+            stepOutput.Clear();
+            CheckSavingDamage(70, severe, "重创");
+            CheckSavingDamage(100, lethal, "可能致命的伤害");
+
+            const string moteFrame = "The mote of light is extinguished.";
+            var mote = new DestroyOnUnequip { ParentObject = device, Message = moteFrame };
+            configuredDestroyed = null;
+            lastPopup = null;
+            mote.HandleEvent(new UnequippedEvent { Actor = player });
+            Check(configuredDestroyed == device && mote.Message == moteFrame
+                && lastPopup == (chinese ? "微光之尘熄灭了。" + StatusMark : moteFrame), "Wrong light mote cleanup popup: " + lastPopup);
+            const string confirm = "=subject.The.name= will be destroyed if =subject.itis= unequipped. Do you want to continue?";
+            string unequip = Strings._T("DestroyOnUnEquipMessage Popup Message", confirm).SetSubject(device).SetObject(player).ToString();
+            Check(ColorUtility.StripFormatting(unequip) == (chinese ? "卸下创伤护板会使它损毁。要继续吗？" + StatusMark
+                : ColorUtility.StripFormatting(confirm.StartReplace().SetSubject(device).SetObject(player).ToString())),
+                "Wrong original destroy-on-unequip confirmation: " + unequip);
+            string Portable(string raw, string scope, GameObject subject, GameObject obj)
+                => GameText.VariableReplace(ConfiguredCombatNoticePatch.Translate(raw, scope), subject, obj, StripColors: true);
+            Check(Portable(opened, "PortableWall default Message", player, box) == (chinese
+                    ? "你打开盒子，让压缩泡沫凝土接触空气。它开始膨胀。" + StatusMark : opened)
+                && Portable(erupts, "QudL10n.RightPanelLog.LOC-003937", box, wall) == (chinese
+                    ? "泡沫凝土盒突然涌出了大片泡沫凝土！" + StatusMark : GameText.VariableReplace(erupts, box, wall, true))
+                && new PortableWall().DeployingWhat == (chinese ? "墙壁" + StatusMark : "Wall"),
+                "Wrong portable wall templates or original target picker label.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            visibleNarrationFixture = priorVisible;
+            Stat.Rnd = priorRnd;
+            player.Statistics["Hitpoints"] = priorHP;
+            if (addPlayerToCell)
+                player.CurrentCell.Objects.Remove(player);
+            for (int i = 0; i < gases.Length; i++)
+                originalCells[i].Objects.Remove(gases[i]);
+            configuredGasMoves.Clear();
+            configuredEquipmentFlow.Clear();
+            configuredDestroyed = null;
+            stepOutput.Clear();
+            lastPopup = null;
+        }
+        System.Console.WriteLine("Configured combat notices: stock gas deduplication, cocoon threshold, trauma plate branches and equipment popups.");
     }
 
     private static string throwPrompt;

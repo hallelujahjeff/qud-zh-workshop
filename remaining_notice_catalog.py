@@ -21,6 +21,12 @@ PART_INTERACTIONS = {
     (PREFIX + "LOC-003465", "Imploded"),
     (PREFIX + "EngulfingDescends", "Swallowed"),
 }
+CONFIGURED_COMBAT_SCOPES = {
+    PREFIX + "BlowAwayGas", PREFIX + "TimeCubeProtection", PREFIX + "LOC-003937",
+    "DestroyOnUnequip Default Message", "DestroyOnUnEquipMessage Popup Message",
+    "QudNativeReview LifeSaver Message", "PortableWall default Message",
+    "PortableWall default DeployingWhat (used in title bar when picking tiles)",
+}
 ASCENSION_STORY = "QudL10n.QuestJournal.Ascension"
 ASCENSION_WAIT = "Do you want to wait until the ascent is done?"
 ASCENSION_PARTY = PREFIX + "LOC-001543"
@@ -468,6 +474,14 @@ def add(catalog, merged, stock_data):
     entries = {key: CLEAN.sub("", value(inputs[key])) for key in inputs if key[0] in scoped}
     entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items() if key[0] in REACTION_SCOPES})
     entries.update({key: CLEAN.sub("", value(inputs[key])) for key in PART_INTERACTIONS})
+    for key, node in inputs.items():
+        context, raw = key
+        if context not in CONFIGURED_COMBAT_SCOPES:
+            continue
+        text = CLEAN.sub("", value(node))
+        for token in ("subject", "object"):
+            text = text.replace(f"={token}.name=", f"={token}.name|reviewZhWithoutMark=")
+        entries[key] = text
     notice_scopes = {PREFIX + scope for scope in (
         "LOC-002479", "LOC-003003", "LOC-003004", "LOC-003126", "LOC-003150", "LOC-003151",
         "LOC-004130", "LOC-004636", "LOC-005643", "LOC-005880", "DanceRitual",

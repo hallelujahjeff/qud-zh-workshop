@@ -35,6 +35,112 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             => NativeParameterReplacers.StripRoundMarks(NarrativeDisplayPatch.OwnedReference(text));
     }
 
+    [HarmonyPatch]
+    internal static class ConfiguredCombatNoticePatch
+    {
+        private const string Prefix = "QudL10n.RightPanelLog.";
+        private const string GasScope = Prefix + "BlowAwayGas";
+        private static readonly MethodInfo Cocoon = AccessTools.DeclaredMethod(typeof(TimeCubeProtection), nameof(TimeCubeProtection.IncrementHarm));
+        private static readonly Dictionary<MethodBase, (string Scope, int Sites)> Routes = new()
+        {
+            [Cocoon] = (Prefix + "TimeCubeProtection", 1),
+            [AccessTools.DeclaredMethod(typeof(DestroyOnUnequip), nameof(DestroyOnUnequip.HandleEvent), new[] { typeof(UnequippedEvent) })]
+                = ("DestroyOnUnequip Default Message", 1),
+            [AccessTools.DeclaredMethod(typeof(LifeSaver), nameof(LifeSaver.CheckLifeSaverActivation))]
+                = ("QudNativeReview LifeSaver Message", 2),
+            [AccessTools.DeclaredMethod(typeof(PortableWall), nameof(PortableWall.HandleEvent), new[] { typeof(InventoryActionEvent) })]
+                = ("PortableWall default Message", 1),
+            [AccessTools.DeclaredMethod(typeof(PortableWall), "ExamineFailure")]
+                = (Prefix + "LOC-003937", 1),
+        };
+
+        private static IEnumerable<MethodBase> TargetMethods() => Routes.Keys;
+
+        internal static string Translate(string original, string scope)
+            => QuestText.IsChinese && !string.IsNullOrEmpty(original)
+                && Strings.TryGetString(scope, original, out string translated) && !string.IsNullOrEmpty(translated)
+                ? translated : original;
+
+        private static string Replace(string original, GameObject subject, GameObject obj, bool stripColors, string scope)
+            => GameText.VariableReplace(Translate(original, scope), subject, obj, stripColors);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase __originalMethod)
+        {
+            var code = instructions.ToList();
+            var (scope, count) = Routes[__originalMethod];
+            bool startsBuilder = __originalMethod == Cocoon;
+            var stock = startsBuilder
+                ? AccessTools.Method(typeof(GameText), nameof(GameText.StartReplace), new[] { typeof(string) })
+                : AccessTools.Method(typeof(GameText), nameof(GameText.VariableReplace),
+                    new[] { typeof(string), typeof(GameObject), typeof(GameObject), typeof(bool) });
+            var sites = Enumerable.Range(0, code.Count).Where(i => code[i].Calls(stock)).ToArray();
+            if (sites.Length != count || !sites.All(i => PlaceNameGenerationPatch.Unlabelled(code[i])))
+                return code;
+            foreach (int site in sites.Reverse())
+            {
+                if (!startsBuilder)
+                    code[site].operand = AccessTools.DeclaredMethod(typeof(ConfiguredCombatNoticePatch), nameof(Replace));
+                code.Insert(site, new CodeInstruction(OpCodes.Ldstr, scope));
+                if (startsBuilder)
+                    code.Insert(site + 1, CodeInstruction.Call(typeof(ConfiguredCombatNoticePatch), nameof(Translate)));
+            }
+            return code;
+        }
+
+        [HarmonyPatch(typeof(BlowAwayGas), nameof(BlowAwayGas.BlowAway))]
+        internal static class GasDisplay
+        {
+            private static void Record(List<string> names, string name, GameObject gas, ref Dictionary<string, GameObject> objects)
+            {
+                names.Add(name);
+                if (QuestText.IsChinese && !string.IsNullOrEmpty(name))
+                    (objects ??= new Dictionary<string, GameObject>(StringComparer.Ordinal)).Add(name, gas);
+            }
+
+            private static ReplaceBuilder Begin(string original, out bool translated)
+            {
+                string template = Translate(original, GasScope);
+                translated = !ReferenceEquals(original, template);
+                return template.StartReplace();
+            }
+
+            private static string Name(string original, Dictionary<string, GameObject> objects, bool translated)
+                => translated && !string.IsNullOrEmpty(original) && objects != null && objects.TryGetValue(original, out var gas)
+                    ? NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Name(gas)) : original;
+
+            private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
+            {
+                var code = instructions.ToList();
+                var add = AccessTools.Method(typeof(List<string>), nameof(List<string>.Add));
+                var start = AccessTools.Method(typeof(GameText), nameof(GameText.StartReplace), new[] { typeof(string) });
+                var set = AccessTools.Method(typeof(ReplaceBuilder), nameof(ReplaceBuilder.SetArgument),
+                    new[] { typeof(string), typeof(object), typeof(bool) });
+                var render = AccessTools.Field(typeof(GameObject), nameof(GameObject.Render));
+                var display = AccessTools.Field(typeof(Render), nameof(Render.DisplayName));
+                var records = Enumerable.Range(3, code.Count - 3).Where(i => code[i].Calls(add)
+                    && code[i - 3].IsLdloc() && code[i - 2].LoadsField(render) && code[i - 1].LoadsField(display)).ToArray();
+                var begins = Enumerable.Range(0, code.Count).Where(i => code[i].Calls(start)).ToArray();
+                var arguments = Enumerable.Range(2, code.Count - 3).Where(i => code[i + 1].Calls(set)
+                    && code[i - 2].LoadsConstant("gas") && code[i - 1].IsLdloc() && code[i].opcode == OpCodes.Ldc_I4_0).ToArray();
+                if (records.Length != 1 || begins.Length != 1 || arguments.Length != 1
+                    || !(records[0] < begins[0] && begins[0] < arguments[0])
+                    || !new[] { records[0], begins[0], arguments[0] }.All(i => PlaceNameGenerationPatch.Unlabelled(code[i])))
+                    return code;
+                var objects = generator.DeclareLocal(typeof(Dictionary<string, GameObject>));
+                var translated = generator.DeclareLocal(typeof(bool));
+                code.InsertRange(arguments[0], new[] { new CodeInstruction(OpCodes.Ldloc, objects),
+                    new CodeInstruction(OpCodes.Ldloc, translated), CodeInstruction.Call(typeof(GasDisplay), nameof(Name)) });
+                code[begins[0]].operand = AccessTools.DeclaredMethod(typeof(GasDisplay), nameof(Begin));
+                code.Insert(begins[0], new CodeInstruction(OpCodes.Ldloca, translated));
+                code[records[0]].opcode = OpCodes.Call;
+                code[records[0]].operand = AccessTools.DeclaredMethod(typeof(GasDisplay), nameof(Record));
+                code.InsertRange(records[0], new[] { new CodeInstruction(code[records[0] - 3].opcode, code[records[0] - 3].operand),
+                    new CodeInstruction(OpCodes.Ldloca, objects) });
+                return code;
+            }
+        }
+    }
+
     [HarmonyPatch(typeof(Cudgel_Slam), nameof(Cudgel_Slam.Cast))]
     internal static class SlamImpactNoticePatch
     {

@@ -784,3 +784,9 @@
 0600C3F2,XRL.World.Parts.Skill.Cudgel_Slam.Cast,0.219.0,猛击撞墙伤害及死因,绑定原伤害调用，验证四种墙数、可选武器和死亡弹窗、纪事及结算。
 06009AB2,XRL.World.Parts.FabricateFromSelf.Initialize,0.219.0,自身制造能力名称,确认原初始化读取显示名并双语运行该属性。
 06009AB7,XRL.World.Parts.FabricateFromSelf.Activate,0.219.0,挖掘和制造日志及材料消耗,双语运行自身挖掘和替代材料制造，核对数量、原材料、扣血和输出顺序。
+0600980C,XRL.World.Parts.BlowAwayGas.BlowAway,0.220.0,吹散气体显示,保留原气体移动和原名称去重，实跑两种有色气体及自身气体排除。
+06009D6D,XRL.World.Parts.TimeCubeProtection.IncrementHarm,0.220.0,时空茧显示,实跑受创计数、原相位效果及重复抑制。
+0600AA6F,XRL.World.Parts.LifeSaver.CheckLifeSaverActivation,0.220.0,创伤护板激活显示,实跑重创与致命伤害，核对触发与耗尽消息先于设备损毁。
+0600A7E1,XRL.World.Parts.DestroyOnUnequip.HandleEvent,0.220.0,卸下微光之尘,实跑原卸下弹窗和销毁顺序。
+0600ABD6,XRL.World.Parts.PortableWall.HandleEvent,0.220.0,部署便携泡沫凝土,核对原成功弹窗调用和地块选择标题。
+0600ABD9,XRL.World.Parts.PortableWall.ExamineFailure,0.220.0,鉴定失败时泡沫凝土喷涌,核对原失败弹窗调用并双语渲染盒子及泡沫凝土名称。
