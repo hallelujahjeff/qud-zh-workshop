@@ -885,6 +885,8 @@ python tests/verify_quest_preview.py
 
 0.256.0 接通音频请求环形日志及曲目、普通音效和空间音效的诊断文本。保留原条目顺序、空记录过滤、音效 ID、声道、音量、低通、音高、淡入淡出参数和坐标。双语运行原 `soundlog` 报告，核对环形回绕、空报告和颜色；音效缺失分支检查原开关、玩家日志和系统警告。曲目及音效的其余输出检查原调用绑定及参数回放。实际音频播放留作游戏内验收。逐项记录见 `local/harmony-audio-diagnostics-0.256-coverage.csv`。
 
+0.257.0 接通蓝图查找与原 XML、部件池、事件榜及属性修正诊断。双语运行蓝图成功和失败分支，核对原 XML 的转义及字面占位符。部件池继续按容量排序，事件榜保留前 20 项和追踪总数。实际新增、更新和移除属性修正，核对原加值与减值、正负号、带色来源和关闭诊断时的静默行为。调试时可用 `bpxml`、`partpoolcount`、`topevents` 和 `showstatshifts` 复现。逐项记录见 `local/harmony-factory-statistics-0.257-coverage.csv`。
+
 ## 创意工坊验收
 
 0.10.0 已在使用原版 DLL 和独立存档目录的游戏副本通过游戏内置编译和 Harmony 装载。简体中文语言包的游戏内 ID 为 `sebastianwei_qudcn`，加载顺序为语言包、预览包。

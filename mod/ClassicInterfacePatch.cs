@@ -1213,6 +1213,173 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     }
 
     [HarmonyPatch]
+    internal static class FactoryAndStatisticsDisplayPatch
+    {
+        private static readonly MethodInfo AppendText = AccessTools.DeclaredMethod(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(string) });
+        private static readonly MethodInfo AppendInt = AccessTools.DeclaredMethod(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(int) });
+        private static readonly MethodInfo AppendChar = AccessTools.DeclaredMethod(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(char) });
+
+        private static bool TryFrame(string loc, string key, out string frame)
+            => DebugToolText.TryFind("QudL10n.RightPanelLog.LOC-" + loc, key, out frame);
+
+        private static string MissingBlueprint(string prefix, string blueprint, string suffix)
+            => TryFrame("000956", "Statement", out string frame)
+                ? frame.StartReplace().SetArgument("blueprint", blueprint ?? "", Silent: true).ToString()
+                : string.Concat(prefix, blueprint, suffix);
+
+        private static string BlueprintXml(string xml)
+            => TryFrame("000957", "Statement", out string frame) ? frame.StartReplace().SetArgument("xml", xml, Silent: true).ToString() : xml;
+
+        private static TextBuilder PoolRow(TextBuilder output, string part, int count, int capacity)
+            => TryFrame("000958", "Row", out string frame)
+                ? output.Compound(frame.StartReplace().SetArgument("part", part, Silent: true)
+                    .SetArgument("count", count, Silent: true).SetArgument("capacity", capacity, Silent: true).ToString(), '\n')
+                : output.Compound(part, '\n').Append(": ").Append(count).Append('/').Append(capacity);
+
+        private static TextBuilder EventRow(TextBuilder output, string name, int frequency)
+            => TryFrame("000835", "Event", out string frame)
+                ? output.Append(frame.StartReplace().SetArgument("event", name, Silent: true)
+                    .SetArgument("frequency", frequency, Silent: true).ToString()).Append('\n')
+                : output.Append(name).Append(": ").Append(frequency).Append('\n');
+
+        private static TextBuilder EventTotal(TextBuilder output, int count)
+            => TryFrame("000835", "Total", out string frame)
+                ? output.Append(frame.StartReplace().SetArgument("count", count, Silent: true).ToString())
+                : output.Append("(total tracked: ").Append(count).Append(')');
+
+        private static TextBuilder StatHeader(TextBuilder output, string name)
+            => TryFrame("000993", "Stat", out string frame)
+                ? output.Append(frame.StartReplace().SetArgument("stat", name, Silent: true).ToString())
+                : output.Append(name).Append(':');
+
+        private static TextBuilder StatRow(TextBuilder output, Statistic.StatShift shift)
+        {
+            if (TryFrame("000993", "Shift", out string frame))
+                return output.Append(frame.StartReplace().SetArgument("amount", (shift.Amount > 0 ? "+" : "") + shift.Amount, Silent: true)
+                    .SetArgument("source", shift.DisplayName ?? "", Silent: true).ToString());
+            output.Append("  ");
+            if (shift.Amount > 0)
+                output.Append('+');
+            return output.Append(shift.Amount).Append(" from ").Append(shift.DisplayName);
+        }
+
+        private static string StatChange(string format, object[] args)
+        {
+            bool update = args.Length == 6;
+            string loc = update ? "014444" : format.StartsWith("DEBUG: NEW ", StringComparison.Ordinal) ? "014442" : "014443";
+            if (!TryFrame(loc, "Statement", out string frame))
+                return string.Format(format, args);
+            var text = frame.StartReplace().SetArgument("owner", args[0] ?? "", Silent: true)
+                .SetArgument("stat", args[1] ?? "", Silent: true).SetArgument("source", args[^1] ?? "", Silent: true);
+            if (update)
+                text.SetArgument("old", args[2], Silent: true).SetArgument("new", args[3], Silent: true).SetArgument("change", args[4], Silent: true);
+            else
+                text.SetArgument("amount", args[2], Silent: true);
+            return text.ToString();
+        }
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(Event), nameof(Event.ShowTopEvents));
+            yield return AccessTools.DeclaredMethod(typeof(GameObjectFactory), nameof(GameObjectFactory.HandleBlueprintXML));
+            yield return AccessTools.DeclaredMethod(typeof(GameObjectFactory), nameof(GameObjectFactory.PartPoolWish));
+            yield return AccessTools.DeclaredMethod(typeof(StatWishHandler), nameof(StatWishHandler.ShowStatShifts));
+            yield return AccessTools.DeclaredMethod(typeof(Statistic), nameof(Statistic.AddShift));
+            yield return AccessTools.DeclaredMethod(typeof(Statistic), nameof(Statistic.RemoveShift));
+            yield return AccessTools.DeclaredMethod(typeof(Statistic), nameof(Statistic.UpdateShift));
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            switch (original.Name)
+            {
+                case nameof(Event.ShowTopEvents):
+                    BindEventReport(code);
+                    break;
+                case nameof(GameObjectFactory.HandleBlueprintXML):
+                    var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+                    var replace = AccessTools.DeclaredMethod(typeof(string), nameof(string.Replace), new[] { typeof(string), typeof(string) });
+                    int missing = code.FindIndex(op => op.LoadsConstant("\" found."));
+                    if (missing >= 0 && code[missing + 1].Calls(concat))
+                        Replace(code, missing + 1, nameof(MissingBlueprint));
+                    int escape = code.FindIndex(op => op.LoadsConstant("^^"));
+                    if (escape >= 1 && code[escape - 1].LoadsConstant("^") && code[escape + 1].Calls(replace))
+                        code.Insert(escape + 2, CodeInstruction.Call(typeof(FactoryAndStatisticsDisplayPatch), nameof(BlueprintXml)));
+                    break;
+                case nameof(GameObjectFactory.PartPoolWish):
+                    BindPoolReport(code);
+                    break;
+                case nameof(StatWishHandler.ShowStatShifts):
+                    BindStatReport(code);
+                    break;
+                default:
+                    var format = AccessTools.DeclaredMethod(typeof(string), nameof(string.Format), new[] { typeof(string), typeof(object[]) });
+                    var emit = AccessTools.DeclaredMethod(typeof(MessageQueue), nameof(MessageQueue.Add), new[] { typeof(string) });
+                    int heading = code.FindIndex(op => op.operand is string anchor && anchor.StartsWith("DEBUG: ", StringComparison.Ordinal)
+                        && anchor.Contains("STAT SHIFT", StringComparison.Ordinal));
+                    int site = heading < 0 ? -1 : code.FindIndex(heading + 1, op => op.Calls(format));
+                    if (site >= 0 && code[site + 1].Calls(emit))
+                        Replace(code, site, nameof(StatChange));
+                    break;
+            }
+            return code;
+        }
+
+        private static void BindEventReport(List<CodeInstruction> code)
+        {
+            int row = code.FindIndex(op => op.LoadsConstant(": "));
+            if (row >= 1 && code[row - 1].Calls(AppendText) && code[row + 1].Calls(AppendText) && code[row + 4].Calls(AppendInt)
+                && code[row + 5].LoadsConstant("\n") && code[row + 6].Calls(AppendText))
+                Replace(code, row + 6, nameof(EventRow), row - 1, row, row + 1, row + 4, row + 5);
+            int total = code.FindIndex(op => op.LoadsConstant("(total tracked: "));
+            if (total >= 0 && code[total + 1].Calls(AppendText) && code[total + 4].Calls(AppendInt)
+                && code[total + 5].LoadsConstant(")") && code[total + 6].Calls(AppendText))
+                Replace(code, total + 6, nameof(EventTotal), total, total + 1, total + 4, total + 5);
+        }
+
+        private static void BindPoolReport(List<CodeInstruction> code)
+        {
+            var compound = AccessTools.DeclaredMethod(typeof(TextBuilder), nameof(TextBuilder.Compound), new[] { typeof(string), typeof(char) });
+            int row = code.FindIndex(op => op.Calls(compound));
+            if (row >= 1 && code[row - 1].LoadsConstant(10) && code[row + 1].LoadsConstant(": ") && code[row + 2].Calls(AppendText)
+                && code[row + 6].Calls(AppendInt) && code[row + 7].LoadsConstant(47) && code[row + 8].Calls(AppendChar)
+                && code[row + 12].Calls(AppendInt))
+                Replace(code, row + 12, nameof(PoolRow), row - 1, row, row + 1, row + 2, row + 6, row + 7, row + 8);
+        }
+
+        private static void BindStatReport(List<CodeInstruction> code)
+        {
+            int header = code.FindIndex(op => op.LoadsConstant(":"));
+            if (header >= 3 && code[header - 3].Calls(AppendText) && code[header - 2].opcode == OpCodes.Pop
+                && code[header + 1].Calls(AppendText) && code[header + 2].opcode == OpCodes.Pop)
+                Replace(code, header - 3, nameof(StatHeader), header - 1, header, header + 1, header + 2);
+            int start = code.FindIndex(op => op.LoadsConstant("  "));
+            var display = AccessTools.DeclaredField(typeof(Statistic.StatShift), nameof(Statistic.StatShift.DisplayName));
+            int source = start < 0 ? -1 : code.FindIndex(start + 1, op => op.LoadsField(display));
+            if (source > start && code[source - 1].IsLdloc()
+                && code[source - 1].operand is LocalBuilder local && local.LocalType == typeof(Statistic.StatShift)
+                && code[source + 1].Calls(AppendText) && code.Skip(start + 1).Take(source - start).Any(op => op.LoadsConstant(" from ")))
+            {
+                code[start].opcode = OpCodes.Ldloc;
+                code[start].operand = local;
+                Replace(code, source + 1, nameof(StatRow), Enumerable.Range(start + 1, source - start).ToArray());
+            }
+        }
+
+        private static void Replace(List<CodeInstruction> code, int index, string adapter, params int[] remove)
+        {
+            foreach (int site in remove)
+            {
+                code[site].opcode = OpCodes.Nop;
+                code[site].operand = null;
+            }
+            code[index].opcode = OpCodes.Call;
+            code[index].operand = AccessTools.DeclaredMethod(typeof(FactoryAndStatisticsDisplayPatch), adapter);
+        }
+    }
+
+    [HarmonyPatch]
     internal static class AudioDiagnosticsDisplayPatch
     {
         internal const string Scope = "QudL10n.RightPanelLog.AudioDiagnostics";

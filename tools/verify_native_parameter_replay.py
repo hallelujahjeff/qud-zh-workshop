@@ -31,7 +31,8 @@ from remaining_notice_catalog import (ASCENSION_CABLE_FAILURES, ASCENSION_PARTY,
                                       LOAD_ERROR_SUMMARY, MINE_INTERACTION, MINER_NAME, STATUE_NAME, STRIDE_EXTRUSION, WALL_SNAPSHOT,
                                       NECTAR_SCOPE, NIGHT_VISION_SCOPE, PART_INTERACTIONS, QUEST_STEP_ERROR,
                                       REACTION_SCOPES, REGENERATION, SAVE_MISSING, UBERNOSTRUM, WATER_RITUAL_CURSE,
-                                      SURVIVAL_DISPLAY, TRAINING_BOOK, TRANSMUTATION_FRAMES, WISH_DIAGNOSTIC_STATEMENTS)
+                                      SURVIVAL_DISPLAY, TRAINING_BOOK, TRANSMUTATION_FRAMES, WISH_DIAGNOSTIC_STATEMENTS,
+                                      FACTORY_STATISTIC_SCOPES)
 from player_turn_catalog import LITERALS as PLAYER_TURN_SCOPES, MOVEMENT as TURN_MOVEMENT, SEED as TURN_SEED
 from mutation_catalog import MUTATION_WORKFLOW_SCOPES
 from chargen_catalog import CHARACTER_SHEET_SCOPES, LEGACY_PRONOUN_SCOPES
@@ -372,6 +373,7 @@ def verify(game, merged, review, audit, out, payload):
                          "QudL10n.RightPanelLog.LOC-000472", "QudL10n.RightPanelLog.LOC-000473",
                          "QudL10n.RightPanelLog.CallToArms.WarningName"})
     runtime_only.add("QudL10n.RightPanelLog.AudioDiagnostics")
+    runtime_only.update(FACTORY_STATISTIC_SCOPES)
     runtime_only.update({"QudL10n.DebugTools.Touch", "QudL10n.DebugTools.DeferredDisplay"})
     runtime_only.update({"QudL10n.DebugTools.Performance", "QudL10n.DebugTools.Reports"})
     runtime_only.update(context for context, _ in fields if context.startswith(REGIONAL_CREATURE))

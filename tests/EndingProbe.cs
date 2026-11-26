@@ -1767,6 +1767,119 @@ internal static partial class QuestPreviewProbe
         Console.WriteLine("Audio diagnostics: original soundlog in ring order, exact clip and track frames, and native missing sound exits.");
     }
 
+    private static void CaptureStatDebugMessage(XRL.Messages.MessageQueue queue, string text) => wishDetails.Add(text);
+
+    private static IEnumerable<CodeInstruction> CaptureStatDebugOutput(IEnumerable<CodeInstruction> instructions)
+    {
+        var add = AccessTools.DeclaredMethod(typeof(XRL.Messages.MessageQueue), "Add", new[] { typeof(string) });
+        foreach (var op in instructions)
+        {
+            if (op.Calls(add))
+            {
+                op.opcode = OpCodes.Call;
+                op.operand = EndingFixture(nameof(CaptureStatDebugMessage));
+            }
+            yield return op;
+        }
+    }
+
+    private static void VerifyFactoryAndStatistics(bool chinese, XRLGame game)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.factory-statistics.fixture");
+        var oldEvents = XRL.World.Event.TopEvents;
+        var oldPlayer = game.Player._Body;
+        bool oldDebug = Options.DebugStatShift;
+        const string blueprintId = "FixtureBlueprint257";
+        var blueprints = GameObjectFactory.Factory.Blueprints;
+        var pools = GamePartBlueprint.PartReflectionCache.CacheByType;
+        var more = typeof(QuestPreviewProbe);
+        var less = typeof(ReportAction);
+        try
+        {
+            foreach (var (type, name) in new[] { (typeof(XRL.World.Event), "ShowTopEvents"), (typeof(GameObjectFactory), "HandleBlueprintXML"),
+                (typeof(GameObjectFactory), "PartPoolWish"), (typeof(StatWishHandler), "ShowStatShifts") })
+                fixture.Patch(AccessTools.DeclaredMethod(type, name),
+                    transpiler: new HarmonyMethod(EndingFixture(nameof(CaptureWishDiagnosticCalls))) { priority = Priority.Last });
+            foreach (string name in new[] { "AddShift", "RemoveShift", "UpdateShift" })
+                fixture.Patch(AccessTools.DeclaredMethod(typeof(Statistic), name),
+                    transpiler: new HarmonyMethod(EndingFixture(nameof(CaptureStatDebugOutput))) { priority = Priority.Last });
+            wishDetails = new();
+            var blueprint = new GameObjectBlueprint { Name = blueprintId, Tags = new Dictionary<string, string> { ["Fixture"] = "one & two ^ =fixture=" } };
+            blueprints.Add(blueprintId, blueprint);
+            GameObjectFactory.HandleBlueprintXML("absent257");
+            GameObjectFactory.HandleBlueprintXML(blueprintId.ToLowerInvariant());
+            string originalXml = blueprint.BlueprintXML().Replace("&", "&&").Replace("^", "^^");
+            Check(wishDetails.SequenceEqual(chinese ? new[] { "未找到名为「absent257」的蓝图。〔第2轮〕", "蓝图 XML\n" + originalXml + "〔第2轮〕" }
+                : new[] { "No blueprint named \"absent257\" found.", originalXml }), "Blueprint search changed the missing branch or XML escapes.");
+            wishDetails.Clear();
+            XRL.World.Event.TopEvents = Enumerable.Range(0, 22).ToDictionary(i => "event-" + i, i => 3 * i);
+            XRL.World.Event.ShowTopEvents();
+            string nativeEvents = string.Join("\n", Enumerable.Range(2, 20).Reverse()
+                .Select(i => chinese ? $"event-{i}：{3 * i}〔第2轮〕" : $"event-{i}: {3 * i}"));
+            Check(wishDetails.Single() == nativeEvents + (chinese ? "\n（共追踪 22 种事件）〔第2轮〕" : "\n(total tracked: 22)"),
+                "The actual event report changed sorting, its top-20 limit or total.");
+
+            wishDetails.Clear();
+            var a = (GamePartBlueprint.PartReflectionCache)FormatterServices.GetUninitializedObject(typeof(GamePartBlueprint.PartReflectionCache));
+            var b = (GamePartBlueprint.PartReflectionCache)FormatterServices.GetUninitializedObject(typeof(GamePartBlueprint.PartReflectionCache));
+            a.Pool = new IPartPool(16);
+            b.Pool = new IPartPool(8);
+            b.Pool.Return(new IPart());
+            pools.Add(more, a);
+            pools.Add(less, b);
+            GameObjectFactory.PartPoolWish();
+            var poolLines = wishDetails.Single().Split('\n');
+            string big = chinese ? $"{more.Name}：0/{a.Pool.Capacity}〔第2轮〕" : $"{more.Name}: 0/{a.Pool.Capacity}";
+            string small = chinese ? $"{less.Name}：1/{b.Pool.Capacity}〔第2轮〕" : $"{less.Name}: 1/{b.Pool.Capacity}";
+            Check(Array.IndexOf(poolLines, big) >= 0 && Array.IndexOf(poolLines, small) > Array.IndexOf(poolLines, big),
+                "The actual part pool report changed count, capacity or descending order.");
+
+            wishDetails.Clear();
+            var owner = new GameObject { GenderName = "neuter", Render = new Render { DisplayName = "{{Y|Fixture}}" } };
+            owner.Render.ParentObject = owner;
+            owner.SetBlueprint(new GameObjectBlueprint { Name = "FixtureStat257", Tags = new Dictionary<string, string>() });
+            game.Player._Body = owner;
+            var stat = new Statistic(new XRL.Blueprints.StatisticBlueprint { Name = "Strength", Minimum = -100, Maximum = 100 })
+                { Owner = owner, _Value = 10 };
+            owner.Statistics.Add(stat.Name, stat);
+            const string source = "{{C|测试来源}}";
+            Options.DebugStatShift = true;
+            Guid id = stat.AddShift(4, source);
+            Check(stat.Bonus == 4 && stat.Penalty == 0, "Adding a diagnostic stat shift changed its value.");
+            new StatWishHandler().ShowStatShifts();
+            Check(stat.UpdateShift(id, -3) && stat.Bonus == 0 && stat.Penalty == 3, "Updating a diagnostic stat shift changed its value.");
+            new StatWishHandler().ShowStatShifts();
+            stat.RemoveShift(id);
+            Options.DebugStatShift = false;
+            Guid silent = stat.AddShift(2, source);
+            stat.RemoveShift(silent);
+            Check(stat.Bonus == 0 && stat.Penalty == 0 && (stat.Shifts == null || stat.Shifts.Count == 0) && wishDetails.Count == 5,
+                "Stat shift display changed cleanup, counts or diagnostic flag.");
+            string add = owner.DisplayNameOnly, remove = owner.DisplayNameOnlyDirect, debug = owner.DebugName;
+            Check(wishDetails.SequenceEqual(chinese ? new[] {
+                    $"调试 · 新增属性修正：{source}使{add}的Strength变化了 4 点。〔第2轮〕",
+                    "Strength：〔第2轮〕\n  +4（来源：" + source + "）〔第2轮〕\n",
+                    $"调试 · 更新属性修正：{source}对{debug}的Strength修正从 4 变为 -3，变化 -7 点。〔第2轮〕",
+                    "Strength：〔第2轮〕\n  -3（来源：" + source + "）〔第2轮〕\n",
+                    $"调试 · 移除属性修正：已撤销{source}对{remove}的Strength造成的 -3 点变化。〔第2轮〕" }
+                : new[] { $"DEBUG: NEW STAT SHIFT - {add}'s Strength was shifted 4 by the {source}.", "Strength:\n  +4 from " + source + "\n",
+                    $"DEBUG: UPDATED STAT SHIFT - {debug}'s Strength shift was 4, now -3, change -7, from {source}.",
+                    "Strength:\n  -3 from " + source + "\n", $"DEBUG: REMOVED STAT SHIFT - {remove}'s Strength was shifted -3 by the {source}." }),
+                "A real stat report changed the original owner, value, source color or display order: " + string.Join(" | ", wishDetails));
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            XRL.World.Event.TopEvents = oldEvents;
+            game.Player._Body = oldPlayer;
+            Options.DebugStatShift = oldDebug;
+            blueprints.Remove(blueprintId);
+            pools.Remove(more);
+            pools.Remove(less);
+        }
+        Console.WriteLine("Factory and statistics: original XML view, sorted part and event reports, and native stat displays with state changes.");
+    }
+
     private static void VerifyEndingDisplays(bool chinese, XRLCore core, string catalog)
     {
         const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
@@ -1832,6 +1945,7 @@ internal static partial class QuestPreviewProbe
             VerifyPopulationTools(chinese);
             VerifyPlayerDisplaySources(chinese, game);
             VerifyAudioDiagnostics(chinese);
+            VerifyFactoryAndStatistics(chinese, game);
             VerifyThinWorldSceneText(chinese);
             Slice(credits, nameof(CreditsCaptionSlice));
             Slice(summary, nameof(SummaryCaptionSlice));

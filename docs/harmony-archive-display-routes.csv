@@ -974,3 +974,10 @@
 0600DC73,SoundManager.SetChannelTrack.MoveNext,0.256.0,曲目诊断使用现有声道与轨道参数,双语核对成功与缺失的调用及参数。
 0600DC75,SoundManager._PlaySound.MoveNext,0.256.0,普通音效日志保持条件与播放,双语运行缺失分支和关闭日志并回放其余两种输出。
 0600DC77,SoundManager._PlayWorldSound.MoveNext,0.256.0,空间音效日志保持条件与位置播放,双语运行缺失分支并回放其余两种输出。
+06005CF1,XRL.World.Event.ShowTopEvents,0.257.0,事件 ID 和频次继续由原版排序,双语实跑前 20 项及原追踪总数。
+06006458,XRL.World.GameObjectFactory.HandleBlueprintXML,0.257.0,原查找结果与转义后的 XML 到达原弹窗,双语实跑缺失和成功结果。
+06006459,XRL.World.GameObjectFactory.PartPoolWish,0.257.0,部件池报告沿用原接口的数量和容量,双语实跑并核对原排序。
+0600669F,XRL.World.StatWishHandler.ShowStatShifts,0.257.0,属性标题与每项修正保留原符号和来源,双语实跑正负值与带色来源。
+060066D6,XRL.World.Statistic.AddShift,0.257.0,新增属性日志使用原格式参数,双语实跑原加值和诊断开关。
+060066D7,XRL.World.Statistic.RemoveShift,0.257.0,撤销属性日志保留原数额与所有者,双语实跑原减值回退。
+060066D8,XRL.World.Statistic.UpdateShift,0.257.0,更新属性日志保留旧值新值与差值,双语实跑跨越零值。
