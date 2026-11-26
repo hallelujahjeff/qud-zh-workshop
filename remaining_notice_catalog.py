@@ -80,7 +80,8 @@ WISH_WORSHIP = WISH_DIAGNOSTICS + ".Worship"
 WISH_DIAGNOSTIC_STATEMENTS = {1298, 1304, 1325, 1326, 1327, 1328, 1336, 1359, 1392, 1402, 1435, 1446, 1449, 1505, 1506}
 DEBUG_TOOL_DISPLAYS = {"QudL10n.DebugTools.Touch", "QudL10n.DebugTools.GeometryExample",
                        "QudL10n.DebugTools.DeferredDisplay", "QudL10n.DebugTools.DeferredDisplay.WishOptions",
-                       "QudL10n.DebugTools.Performance", "QudL10n.DebugTools.WishAndVariables"}
+                       "QudL10n.DebugTools.Performance", "QudL10n.DebugTools.WishAndVariables",
+                       "QudL10n.DebugTools.Population", "QudL10n.DebugTools.BlueprintFinder"}
 DEBUG_REPORTS = "QudL10n.DebugTools.Reports"
 DEBUG_REPORT_KEYS = {
     "Hotloading game configuration...", "Ok", "Sonnet Test", "NoConnectionObject", "Reloading strings, please wait...",
@@ -705,8 +706,11 @@ def add(catalog, merged, stock_data):
     wish_frames.update((WISH_WORSHIP, key) for key in ("Being", "Record"))
     wish_frames.update((f"{PREFIX}LOC-{loc:06d}", "Statement") for loc in WISH_DIAGNOSTIC_STATEMENTS)
     wish_frames.update((f"{PREFIX}LOC-{loc:06d}", "Mismatch") for loc in (6642, 6643))
+    wish_frames.update((f"{PREFIX}LOC-{loc:06d}", "Statement") for loc in (472, 473))
     for key in wish_frames:
         entries[key] = CLEAN.sub("", value(inputs[key]))
+    warning = (PREFIX + "CallToArms.WarningName", "Otho yells, '{{W|=name=! Come back here!}}'")
+    entries[warning] = CLEAN.sub("", value(inputs[warning]))
     for key, (source, parameters) in MAP_EDITOR_FORMATS.items():
         template = entries.pop((MAP_EDITOR, key))
         if set(re.findall(r"=([a-z]+)=", template)) != set(parameters) or "{" in template or "}" in template:

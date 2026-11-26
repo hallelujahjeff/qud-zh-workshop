@@ -1213,6 +1213,136 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     }
 
     [HarmonyPatch]
+    internal static class PopulationToolDisplayPatch
+    {
+        private const string Generation = "QudL10n.DebugTools.Population";
+        private const string Finder = "QudL10n.DebugTools.BlueprintFinder";
+
+        private static string Failure(string prefix, string value, string suffix)
+        {
+            bool input = prefix == "'";
+            string scope = input ? "QudL10n.RightPanelLog.LOC-000472" : "QudL10n.RightPanelLog.LOC-000473";
+            return DebugToolText.TryFind(scope, "Statement", out string template)
+                ? template.StartReplace().SetArgument(input ? "input" : "table", value, Silent: true).ToString()
+                : string.Concat(prefix, value, suffix);
+        }
+
+        private static string Progress(string table, object percent, string fallback)
+            => DebugToolText.TryFind(Generation, "Progress", out string template)
+                ? template.StartReplace().SetArgument("table", table, Silent: true).SetArgument("percent", percent, Silent: true).ToString()
+                : fallback;
+
+        private static string Partial(string format, object table, object percent)
+            => Progress((string)table, percent, string.Format(format, table, percent));
+
+        private static string Finished(string prefix, string table, string suffix)
+            => Progress(table, 100, string.Concat(prefix, table, suffix));
+
+        private static string TableStatus(string prefix, string table, string suffix)
+            => DebugToolText.TryFind(Finder, prefix == "Analyzing " ? "Analyze" : "Fabricate", out string template)
+                ? template.StartReplace().SetArgument("table", table, Silent: true).ToString()
+                : string.Concat(prefix, table, suffix);
+
+        private static string LoadingLabel(string value) => DebugToolText.Literal(Finder, value);
+
+        private static string AppendDetails(string heading, string native, int detailLength)
+        {
+            string details = native[^detailLength..];
+            const string mark = CombatNoticeText.Mark;
+            return heading.EndsWith(mark, StringComparison.Ordinal) ? heading[..^mark.Length] + details + mark : heading + details;
+        }
+
+        private static string GenerateReport(string native, int detailLength, string table, int count)
+        {
+            if (!DebugToolText.TryFind(Generation, detailLength == 0 ? "NoResults" : "Results", out string text))
+                return native;
+            var heading = text.StartReplace().SetArgument("table", table, Silent: true);
+            return detailLength == 0 ? heading.ToString()
+                : AppendDetails(heading.SetArgument("count", count, Silent: true).ToString(), native, detailLength);
+        }
+
+        private static string FindReport(string native, int detailLength, string blueprint, bool exists)
+        {
+            if (!DebugToolText.TryFind(Finder, detailLength == 0 ? "None" : "Found", out string text))
+                return native;
+            string result = text.StartReplace().SetArgument("blueprint", blueprint, Silent: true).ToString();
+            if (detailLength != 0)
+                result = AppendDetails(result, native, detailLength);
+            if (!exists && DebugToolText.TryFind(Finder, "MissingBlueprint", out string warning))
+                result = warning.StartReplace().SetArgument("blueprint", blueprint, Silent: true).ToString() + "\n" + result;
+            return result;
+        }
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(PopulationManager), "WishGenerate");
+            yield return AccessTools.DeclaredMethod(typeof(PopulationManager), "WishFindBlueprint");
+            yield return AccessTools.DeclaredMethod(typeof(PopulationManager), "RequireSemanticTables");
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original, ILGenerator generator)
+        {
+            var code = instructions.ToList();
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            bool generate = original.Name == "WishGenerate", find = original.Name == "WishFindBlueprint";
+            for (int i = 1; i < code.Count; i++)
+            {
+                if (!code[i].Calls(concat))
+                    continue;
+                if (generate && code[i - 1].operand is "' is not a valid integer." or "' could be resolved.")
+                    code[i].operand = AccessTools.DeclaredMethod(typeof(PopulationToolDisplayPatch), nameof(Failure));
+                else if (generate && code[i - 1].LoadsConstant(" 100%..."))
+                    code[i].operand = AccessTools.DeclaredMethod(typeof(PopulationToolDisplayPatch), nameof(Finished));
+                else if (!generate && i >= 3 && code[i - 1].LoadsConstant("...") && code[i - 3].operand is "Analyzing " or "Fabricating ")
+                    code[i].operand = AccessTools.DeclaredMethod(typeof(PopulationToolDisplayPatch), nameof(TableStatus));
+            }
+            if (generate)
+            {
+                var format = AccessTools.DeclaredMethod(typeof(string), nameof(string.Format), new[] { typeof(string), typeof(object), typeof(object) });
+                int progress = code.FindIndex(op => op.LoadsConstant("Generating {0} {1}%..."));
+                if (progress >= 0 && code[progress + 4].Calls(format))
+                    code[progress + 4].operand = AccessTools.DeclaredMethod(typeof(PopulationToolDisplayPatch), nameof(Partial));
+            }
+            else if (find && code[0].LoadsConstant("Fabricating semantic tables..."))
+                code.Insert(1, CodeInstruction.Call(typeof(PopulationToolDisplayPatch), nameof(LoadingLabel)));
+
+            if (generate || find)
+            {
+                var length = AccessTools.PropertyGetter(typeof(System.Text.StringBuilder), nameof(System.Text.StringBuilder.Length));
+                int heading = code.FindIndex(op => op.LoadsConstant(generate ? "The population '" : "The blueprint '"));
+                int size = heading < 4 ? -1 : code.FindLastIndex(heading - 1, 4, op => op.Calls(length));
+                int clipboard = code.FindIndex(op => op.operand is MethodInfo method && method.DeclaringType == typeof(ClipboardHelper)
+                    && method.Name == nameof(ClipboardHelper.SetClipboardData));
+                if (size < 0 || clipboard < size || code[clipboard - 1].opcode != OpCodes.Dup)
+                    return code;
+                var detail = generator.DeclareLocal(typeof(int));
+                var arguments = new List<CodeInstruction> { new CodeInstruction(OpCodes.Ldloc, detail) };
+                if (generate)
+                {
+                    arguments.Add(new CodeInstruction(OpCodes.Ldloc_3));
+                    arguments.Add(new CodeInstruction(OpCodes.Ldloc_2));
+                }
+                else
+                {
+                    var contains = AccessTools.DeclaredMethod(typeof(Dictionary<string, GameObjectBlueprint>), nameof(Dictionary<string, GameObjectBlueprint>.ContainsKey));
+                    int lookup = code.FindIndex(size + 1, op => op.Calls(contains));
+                    if (lookup < 0 || lookup >= clipboard)
+                        return code;
+                    var exists = generator.DeclareLocal(typeof(bool));
+                    arguments.Add(new CodeInstruction(OpCodes.Ldarg_0));
+                    arguments.Add(new CodeInstruction(OpCodes.Ldloc, exists));
+                    code.InsertRange(lookup + 1, new[] { new CodeInstruction(OpCodes.Dup), new CodeInstruction(OpCodes.Stloc, exists) });
+                    clipboard += 2;
+                }
+                arguments.Add(CodeInstruction.Call(typeof(PopulationToolDisplayPatch), generate ? nameof(GenerateReport) : nameof(FindReport)));
+                code.InsertRange(clipboard + 1, arguments);
+                code.InsertRange(size + 1, new[] { new CodeInstruction(OpCodes.Dup), new CodeInstruction(OpCodes.Stloc, detail) });
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
     internal static class DebugStatusDisplayPatch
     {
         private const string Reports = "QudL10n.DebugTools.Reports";

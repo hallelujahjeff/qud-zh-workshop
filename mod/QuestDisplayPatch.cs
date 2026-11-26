@@ -576,6 +576,41 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 ? Strings._S("BeyLah RegionName", display) : display);
         }
 
+        internal static string Giver(Quest quest)
+        {
+            string original = quest.QuestGiverName;
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(original))
+                return original;
+            int delimiter = original.StartsWith("{{", StringComparison.Ordinal) && original.EndsWith("}}", StringComparison.Ordinal)
+                ? original.IndexOf('|') : -1;
+            string name = delimiter >= 3 ? original[(delimiter + 1)..^2] : original;
+            string blueprint = (quest.ID, name) switch
+            {
+                ("A Call to Arms" or "Decoding the Signal" or "Grave Thoughts" or "The Assessment" or "The Earl of Omonporch", "Otho") => "Otho",
+                ("A Canticle for Barathrum" or "Fetch Argyve Another Knickknack" or "Fetch Argyve a Knickknack" or "Weirdwire Conduit... Eureka!", "Argyve") => "Argyve",
+                ("Pax Klanq, I Presume?" or "The Golem" or "Tomb of the Eaters" or "We Are Starfreight", "Barathrum") => "Barathrum",
+                ("Landing Pads" or "Return to the Hydropon", "Thah") => "Thah",
+                ("A Call to Arms", "communications panel") => "GritGateMainframeRoomCommPanel",
+                ("More Than a Willing Spirit", "communications panel") => "GritGateCommPanel",
+                ("Find Eskhind", "Hindriarch Keh") => "Keh",
+                ("Fraying Favorites", "Agyra") => "Agyra",
+                ("If, Then, Else", "Dyvvrach") => "Dyvvrach",
+                ("Kith and Kin", "Eskhind") => "Eskhind",
+                ("O Glorious Shekhinah!", "watervine farmer and Mechanimist convert") => "VillageZeroConvert",
+                ("Petals on the Wind", "Lulihart") => "Lulihart",
+                ("Raising Indrix", "Indrix") => "Warden Indrix",
+                ("The Buried Watchers", "Zothom") => "Zothom",
+                ("What's Eating the Watervine?", "Mehmet") => "Mehmet",
+                _ => quest.SystemType == typeof(SpreadPax) && name == "Pax Klanq" ? "BasePaxKlanq" : null,
+            };
+            if (blueprint == null)
+                return original;
+            string display = QuestText.BlueprintName(blueprint, name);
+            if (display == name)
+                return original;
+            return delimiter < 3 ? display : original[..(delimiter + 1)] + display + "}}";
+        }
+
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
@@ -588,6 +623,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             {
                 code[sites[0]].opcode = OpCodes.Call;
                 code[sites[0]].operand = AccessTools.DeclaredMethod(typeof(QuestGiverLocationDisplayPatch), nameof(Location));
+            }
+            if (original != Pins)
+            {
+                var giver = AccessTools.DeclaredField(typeof(Quest), nameof(Quest.QuestGiverName));
+                int site = code.FindIndex(op => op.LoadsField(giver));
+                if (site >= 0 && code[site + 1].opcode == OpCodes.Dup)
+                {
+                    code[site].opcode = OpCodes.Call;
+                    code[site].operand = AccessTools.DeclaredMethod(typeof(QuestGiverLocationDisplayPatch), nameof(Giver));
+                }
             }
             return code;
         }

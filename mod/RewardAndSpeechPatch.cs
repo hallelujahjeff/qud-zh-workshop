@@ -1001,6 +1001,30 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(ScriptCallToArms), nameof(ScriptCallToArms.ShowWarning))]
+    internal static class CallToArmsWarningPatch
+    {
+        private const string Context = "ScriptCallToArms Warnings3";
+        internal const string Scope = "QudL10n.RightPanelLog.CallToArms.WarningName";
+        internal const string Source = "Otho yells, '{{W|=name=! Come back here!}}'";
+
+        private static string Warning(ReplaceBuilder builder, string original, string location, bool spammy)
+            => QuestText.IsChinese && ScopedStringLoadPatch.TryGet(Scope, Source, out string frame)
+                ? frame.StartReplace().SetArgument("name", The.Game.PlayerName ?? "", Silent: true).ToString()
+                : Strings.InlineLocalizationMatch(builder, original, location, spammy);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var original = AccessTools.DeclaredMethod(typeof(Strings), nameof(Strings.InlineLocalizationMatch),
+                new[] { typeof(ReplaceBuilder), typeof(string), typeof(string), typeof(bool) });
+            for (int i = 2; i < code.Count; i++)
+                if (code[i].Calls(original) && code[i - 2].LoadsConstant(Context))
+                    code[i].operand = AccessTools.DeclaredMethod(typeof(CallToArmsWarningPatch), nameof(Warning));
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(ScriptCallToArms), nameof(ScriptCallToArms.GenerateResultConversation))]
     internal static class CallToArmsReportPatch
     {

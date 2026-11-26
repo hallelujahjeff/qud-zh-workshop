@@ -1016,6 +1016,7 @@ internal static partial class QuestPreviewProbe
     private static void VerifyQuestJournalDisplays(bool chinese, XRLGame game)
     {
         var location = AccessTools.DeclaredMethod(typeof(QuestGiverLocationDisplayPatch), "Location");
+        var row = AccessTools.DeclaredMethod(typeof(QuestsLine), nameof(QuestsLine.setData));
         foreach (var method in new[] { AccessTools.DeclaredMethod(typeof(QuestsStatusScreen), nameof(QuestsStatusScreen.UpdateViewFromData)),
             AccessTools.DeclaredMethod(typeof(QuestsLine), nameof(QuestsLine.setData)) })
             Check(PatchProcessor.GetCurrentInstructions(method).Count(op => op.Calls(location)) == 1,
@@ -1027,6 +1028,20 @@ internal static partial class QuestPreviewProbe
         game.BooleanGameState[state] = true;
         try { Check(QuestGiverLocationDisplayPatch.Location(quest) == "Bey Lah", "A player-authored quest location was translated."); }
         finally { game.BooleanGameState.Remove(state); }
+        Check(PatchProcessor.GetCurrentInstructions(row).Count(op => op.Calls(
+            AccessTools.DeclaredMethod(typeof(QuestGiverLocationDisplayPatch), "Giver"))) == 1,
+            "The modern quest row missed the giver name adapter.");
+        foreach (var (id, native, display) in new[] { ("A Call to Arms", "{{Y|Otho}}", "{{Y|奥索}}"),
+            ("Find Eskhind", "Hindriarch Keh", "鹿人女主凯赫"), ("More Than a Willing Spirit", "communications panel", "通讯面板"),
+            ("What's Eating the Watervine?", "Mehmet", "梅赫梅特"), ("custom", "{{Y|Otho}}", "{{Y|Otho}}") })
+        {
+            var giver = new Quest { ID = id, QuestGiverName = native };
+            Check(QuestGiverLocationDisplayPatch.Giver(giver) == (chinese ? display : native) && giver.QuestGiverName == native,
+                "Quest giver display changed an original name or its color: " + id);
+        }
+        var spread = new Quest { ID = "fixture", SystemType = typeof(XRL.World.QuestManagers.SpreadPax), QuestGiverName = "Pax Klanq" };
+        Check(QuestGiverLocationDisplayPatch.Giver(spread) == (chinese ? "帕克斯·克兰克" : "Pax Klanq"),
+            "Dynamic quest giver missed the original system identity.");
 
         var screen = Blank<JournalStatusScreen>();
         screen.categoryInfos = new List<JournalStatusScreen.CategoryInfo> { new JournalStatusScreen.CategoryInfo() };
@@ -1057,6 +1072,10 @@ internal static partial class QuestPreviewProbe
             string notice = chinese ? "你寻回了故去苏丹国的死亡印记。" : "You recover the Mark of Death of the late sultanate.";
             Check(note != null && note.RevealText == notice && !note.Revealed && mark.Length == 6 && mark.SequenceEqual(mark.Reverse()),
                 "The original Mark of Death did not create the expected secret or reveal text.");
+            string body = chinese ? "苏丹晚期遗失的死亡印记是" + mark + "。" : "The lost Mark of Death from the late sultanate was " + mark + ".";
+            string expanded = string.IsNullOrEmpty(note.History) ? body : body + "\n" + note.History;
+            Check(note.GetShortText() == body && note.GetDisplayText() == expanded,
+                "A fresh Mark of Death observation lost its saved mark or translated body: " + note.GetDisplayText());
             placeOutput.Clear();
             note.Reveal("fixture");
             note.Reveal("later");

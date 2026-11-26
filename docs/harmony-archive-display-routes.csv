@@ -965,3 +965,8 @@
 0600F2D5,XRL.World.Capabilities.Wishing.<>c.<HandleWish>b__1_19,0.254.0,保留原包含检查并翻译失败提示,双语运行通过与失败两条路径。
 0600F2D6,XRL.World.Capabilities.Wishing.<>c.<HandleWish>b__1_20,0.254.0,保留原排除检查并翻译失败提示,双语运行通过与失败两条路径。
 0600F2E7,XRL.World.Capabilities.Wishing.<>c.<HandleWish>b__1_29,0.254.0,重要物件原回调复用格内对象报告,双语回放有色对象列表和原坐标。
+06003A7C,XRL.PopulationManager.WishGenerate,0.255.0,捕获原报告明细边界和已计算进度,双语运行错误与分布并对比剪贴板。
+06003A7D,XRL.PopulationManager.WishFindBlueprint,0.255.0,复用原蓝图命中率和查找结果,双语运行缺失与无结果及加载回调。
+06003A80,XRL.PopulationManager.RequireSemanticTables,0.255.0,仅语义表原进度文本接入译文,双语回放生成时传入的表 ID。
+06002C2D,Qud.UI.QuestsLine.setData,0.255.0,标题下方发布者按任务身份显示中文,双语回放正式任务与自定义名及带色原名。
+06006E6A,XRL.World.ZoneParts.ScriptCallToArms.ShowWarning,0.255.0,砂砾门第三条警告用原玩家名填充,双语运行实际弹窗参数与嵌套色标。

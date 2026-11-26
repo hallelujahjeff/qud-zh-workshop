@@ -1523,6 +1523,146 @@ internal static partial class QuestPreviewProbe
         Console.WriteLine("Structured wish reports: gates, zone parse, recipes, duplicates, weather, names, mods, snapshot, and coordinates.");
     }
 
+    private sealed class ReportAction : OngoingAction { }
+    private static List<string> populationClipboard;
+    private static List<string> populationProgress;
+
+    private static void CapturePopulationClipboard(string text) => populationClipboard.Add(text);
+    private static void CapturePopulationProgress(string text, bool wait) => populationProgress.Add(text);
+    private static void CapturePopulationLoad(string text, Action work, bool show)
+        => diagnosticLoad = (text, work.Method.Name, show);
+
+    private static IEnumerable<CodeInstruction> CapturePopulationOutputs(IEnumerable<CodeInstruction> instructions)
+    {
+        foreach (var op in instructions)
+        {
+            if (op.operand is MethodInfo method)
+            {
+                if (method.DeclaringType == typeof(Popup) && method.Name == nameof(Popup.Show))
+                    op.operand = EndingFixture(nameof(CaptureWishDetails));
+                else if (method.DeclaringType == typeof(ClipboardHelper) && method.Name == nameof(ClipboardHelper.SetClipboardData))
+                    op.operand = EndingFixture(nameof(CapturePopulationClipboard));
+                else if (method.DeclaringType == typeof(Loading) && method.Name == nameof(Loading.SetLoadingStatus))
+                    op.operand = EndingFixture(nameof(CapturePopulationProgress));
+                else if (method.DeclaringType == typeof(Loading) && method.Name == nameof(Loading.LoadTask))
+                    op.operand = EndingFixture(nameof(CapturePopulationLoad));
+            }
+            yield return op;
+        }
+    }
+
+    private static void VerifyPopulationTools(bool chinese)
+    {
+        var manager = typeof(PopulationManager);
+        var adapter = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.PopulationToolDisplayPatch");
+        var generate = AccessTools.DeclaredMethod(manager, "WishGenerate");
+        var find = AccessTools.DeclaredMethod(manager, "WishFindBlueprint");
+        var semantic = AccessTools.DeclaredMethod(manager, "RequireSemanticTables");
+        foreach (var (method, hook, n) in new[] { (generate, "Failure", 2), (generate, "Partial", 1), (generate, "Finished", 1),
+            (generate, "GenerateReport", 1), (find, "LoadingLabel", 1), (find, "FindReport", 1), (find, "TableStatus", 1), (semantic, "TableStatus", 1) })
+        {
+            var dest = AccessTools.DeclaredMethod(adapter, hook);
+            Check(PatchProcessor.GetCurrentInstructions(method).Count(op => op.Calls(dest)) == n, "A population tool lost its original display site: " + hook);
+        }
+        var status = AccessTools.DeclaredMethod(adapter, "TableStatus");
+        Check((string)status.Invoke(null, new object[] { "Fabricating ", "DynamicSemanticTable:Test::8", "..." })
+            == (chinese ? "正在构建语义表「DynamicSemanticTable:Test::8」……〔第2轮〕" : "Fabricating DynamicSemanticTable:Test::8..."),
+            "Semantic table progress did not preserve the table ID.");
+
+        var fixture = new Harmony("hallelujahjeff.qud.zh.population.fixture");
+        var populations = AccessTools.Field(manager, "_Populations");
+        object saved = populations.GetValue(null);
+        const string known = "QudZhProbeKnown";
+        var blueprints = GameObjectFactory.Factory.Blueprints;
+        try
+        {
+            const string missing = "QudZhProbeUnknown";
+            blueprints.Add(known, new GameObjectBlueprint { Name = known });
+            var table = new PopulationInfo("Fixture");
+            table.Items.Add(new PopulationObject(missing, "1", 1, null));
+            var empty = new PopulationInfo("EmptyFixture");
+            populations.SetValue(null, new Dictionary<string, PopulationInfo> { [table.Name] = table, [empty.Name] = empty });
+            foreach (var method in new[] { generate, find })
+                fixture.Patch(method, transpiler: new HarmonyMethod(EndingFixture(nameof(CapturePopulationOutputs))) { priority = Priority.Last });
+            wishDetails = new();
+            populationProgress = new();
+            populationClipboard = new();
+            generate.Invoke(null, new object[] { "Fixture#bad" });
+            generate.Invoke(null, new object[] { "MissingFixture#3" });
+            generate.Invoke(null, new object[] { "EmptyFixture#0" });
+            generate.Invoke(null, new object[] { "Fixture#3" });
+            string distribution = "\n" + missing + ": " + (1d).ToString("P5");
+            string rawGeneration = "The population 'Fixture' distributed as follows over 3 generations;\n" + distribution;
+            Check(wishDetails.SequenceEqual(chinese ? new[] { "「bad」不是有效的整数。〔第2轮〕", "未找到名为「MissingFixture」的生成表。〔第2轮〕",
+                "生成表「EmptyFixture」未产生结果。〔第2轮〕", "生成表「Fixture」共运行 3 次，结果分布如下。\n" + distribution + "〔第2轮〕" }
+                : new[] { "'bad' is not a valid integer.", "No table by the name 'MissingFixture' could be resolved.",
+                    "The population 'EmptyFixture' did not generate any results.", rawGeneration }),
+                "Population generation changed errors, distribution, counts, or fallback: " + string.Join(" | ", wishDetails));
+            Check(populationClipboard.SequenceEqual(new[] { "The population 'EmptyFixture' did not generate any results.", rawGeneration })
+                && populationProgress.Where(x => x != null).SequenceEqual(chinese
+                    ? new[] { "正在根据 EmptyFixture 生成，已完成 100%……〔第2轮〕", "正在根据 Fixture 生成，已完成 33%……〔第2轮〕",
+                        "正在根据 Fixture 生成，已完成 66%……〔第2轮〕", "正在根据 Fixture 生成，已完成 100%……〔第2轮〕" }
+                    : new[] { "Generating EmptyFixture 100%...", "Generating Fixture 33%...", "Generating Fixture 66%...", "Generating Fixture 100%..." })
+                && populationProgress.Count(x => x == null) == 2, "Population generation changed the progress/reset sequence or native clipboard copy.");
+
+            wishDetails.Clear();
+            populationClipboard.Clear();
+            find.Invoke(null, new object[] { missing });
+            find.Invoke(null, new object[] { known });
+            string matches = "\nFixture: " + (1d).ToString("P5");
+            string nativeMissing = $"The blueprint '{missing}' was not found in any object blueprints.\nThe blueprint '{missing}' has the approximate probability of generating at least once from the following tables;\n" + matches;
+            string nativeKnown = $"The blueprint '{known}' was not found in any population tables.";
+            Check(GameObjectFactory.Factory.Blueprints.ContainsKey(known) && !GameObjectFactory.Factory.Blueprints.ContainsKey(missing),
+                "Blueprint test no longer distinguishes an existing asset from a missing one.");
+            Check(wishDetails.SequenceEqual(chinese ? new[] { $"对象蓝图中没有找到「{missing}」。〔第2轮〕\n蓝图「{missing}」在以下生成表中至少出现一次的估算概率如下。\n" + matches + "〔第2轮〕",
+                $"没有生成表会生成蓝图「{known}」。〔第2轮〕" } : new[] { nativeMissing, nativeKnown })
+                && populationClipboard.SequenceEqual(new[] { nativeMissing, nativeKnown })
+                && diagnosticLoad == (chinese ? "正在构建语义表……〔第2轮〕" : "Fabricating semantic tables...", "RequireSemanticTables", true),
+                "Blueprint search changed probability details, missing-asset warning, original clipboard, or load callback: " + string.Join(" | ", wishDetails));
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            blueprints.Remove(known);
+            populations.SetValue(null, saved);
+        }
+        Console.WriteLine("Population and blueprint tools: original reports, errors, progress, two clipboard copies, and loading callbacks.");
+    }
+
+    private static IEnumerable<CodeInstruction> CaptureCallToArmsWarning(IEnumerable<CodeInstruction> instructions)
+    {
+        var code = instructions.ToList();
+        var popup = code.Select((op, index) => (op, index)).Where(x => x.op.operand is MethodInfo method
+            && method.DeclaringType == typeof(Popup) && method.Name == nameof(Popup.Show)).Select(x => x.index).ToArray();
+        var warning = code.Skip(popup[1] + 1).Take(popup[2] - popup[1]).ToList();
+        warning.Last().operand = EndingFixture(nameof(CaptureWishDetails));
+        warning.Add(new CodeInstruction(OpCodes.Ret));
+        return warning;
+    }
+
+    private static void VerifyPlayerDisplaySources(bool chinese, XRLGame game)
+    {
+        Check(new ReportAction().GetDescription() == (chinese ? "行动" : "acting"), "The default action description missed its staged resource.");
+        var target = AccessTools.DeclaredMethod(typeof(XRL.World.ZoneParts.ScriptCallToArms), "ShowWarning");
+        var fixture = new Harmony("hallelujahjeff.qud.zh.warning.fixture");
+        string playerName = game.PlayerName;
+        try
+        {
+            game.PlayerName = "{{C|Fixture}}";
+            wishDetails = new();
+            fixture.Patch(target, transpiler: new HarmonyMethod(EndingFixture(nameof(CaptureCallToArmsWarning))) { priority = Priority.Last });
+            new XRL.World.ZoneParts.ScriptCallToArms().ShowWarning();
+            Check(wishDetails.Single() == (chinese ? "奥索喊道：「{{W|{{C|Fixture}}！快回来！}}」〔第2轮〕" : "Otho yells, '{{W|{{C|Fixture}}! Come back here!}}'"),
+                "The actual Call to Arms warning lost the player name or color: " + string.Join(" | ", wishDetails));
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            game.PlayerName = playerName;
+        }
+        Console.WriteLine("Player display sources: native ongoing action and the actual Call to Arms warning with the player's name and markup.");
+    }
+
     private static void VerifyEndingDisplays(bool chinese, XRLCore core, string catalog)
     {
         const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
@@ -1585,6 +1725,8 @@ internal static partial class QuestPreviewProbe
             VerifyDebugToolDisplays(chinese, game, catalog);
             VerifyPerformanceAndReports(chinese, catalog);
             VerifyWishDiagnosticFrames(chinese, catalog);
+            VerifyPopulationTools(chinese);
+            VerifyPlayerDisplaySources(chinese, game);
             VerifyThinWorldSceneText(chinese);
             Slice(credits, nameof(CreditsCaptionSlice));
             Slice(summary, nameof(SummaryCaptionSlice));
