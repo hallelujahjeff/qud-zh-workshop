@@ -96,6 +96,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 ("deployInfrastructure", "deploy" or "部署") => "布设",
                 ("deployInfrastructureNoun", "wiring") => "线路",
                 ("deployInfrastructureNoun", "tech" or "科技") => "装置",
+                ("vehicleNoun", "vehicle") => ClassicInterfaceText.Compact("QudL10n.ItemEquipment.StockDeviceAction", "vehicle"),
+                ("vehicleNoun", "golem") when context.Invocation.Subject is GameObject { Blueprint: "Reshaping Nook" }
+                    => ClassicInterfaceText.Compact("QudL10n.ItemEquipment.StockDeviceAction", "golem"),
                 ("harvest", "harvest" or "采集" or "收获") => "采到",
                 ("harvest", "break down" or "故障") => "拆取",
                 ("boot", "buzz" or "hum" or "嗡" or "嗡鸣") => "嗡嗡作响",

@@ -26,6 +26,7 @@ using XRL.World.Parts;
 using XRL.World.Parts.Mutation;
 using XRL.World.Text;
 using XRL.World.WorldBuilders;
+using Grammar = XRL.Language.Grammar;
 using Strings = XRL.Language.Strings;
 
 internal static partial class QuestPreviewProbe
@@ -249,6 +250,54 @@ internal static partial class QuestPreviewProbe
         return frames;
     }
 
+    private static void VerifyEquipmentCaptions(bool chinese)
+    {
+        foreach (var (method, scope, source, translation) in new[] {
+            (AccessTools.Method(typeof(Engraver), nameof(Engraver.AttemptEngrave)), "Engraver Part Picker Title",
+                "Choose a body part to engrave.", "选择要镌刻的身体部位。"),
+            (AccessTools.Method(typeof(TattooGun), nameof(TattooGun.AttemptTattoo)), "TattooGun Part Picker Title",
+                "Choose a body part to tattoo.", "选择要纹身的身体部位。"),
+        })
+        {
+            var code = PatchProcessor.GetCurrentInstructions(method);
+            int index = code.FindIndex(op => op.LoadsConstant(scope));
+            Check(index >= 0 && code[index + 1].LoadsConstant(source)
+                && code.Skip(index + 2).Take(5).Any(op => op.operand is MethodInfo lookup && lookup.Name == "_S")
+                && code.Any(op => op.operand is MethodInfo popup && popup.DeclaringType == typeof(Popup) && popup.Name == nameof(Popup.PickOption))
+                && Strings._S(scope, source) == (chinese ? translation + StatusMark : source),
+                "The original inscription selector did not read its body part title: " + scope);
+        }
+        const string glyph = "EquipmentLine primary hand glyph";
+        var equipment = AccessTools.Method(typeof(Qud.UI.EquipmentLine), nameof(Qud.UI.EquipmentLine.setData));
+        Check(StockFrames(equipment, glyph)[glyph] == "{{G|*}}" && Strings._S(glyph, "{{G|*}}") == "{{G|*}}",
+            "The native primary-hand indicator lost its color or glyph.");
+
+        var item = CookbookObject("Expanded Slot Relic", chinese ? "古遗物" : "relic");
+        var part = new NoteExpandedSlots { ParentObject = item };
+        foreach (var (slots, expected) in new[] {
+            ("", ""), ("Hand", "手部"), ("Arm,Face,Tail", "手臂、面部或尾部"), ("Face,auxiliary port", "面部或auxiliary port"),
+        })
+        {
+            part.Slots = slots;
+            var look = new GetShortDescriptionEvent();
+            using var expectedText = TextBuilder.Get();
+            look.Postfix.Append("Fixture before.");
+            expectedText.Append("Fixture before.");
+            if (slots.Length > 0)
+            {
+                string category = item.GetDescriptiveCategory();
+                string original = item.IndicativeProximal + " " + (item.IsPlural ? Grammar.Pluralize(category) : category)
+                    + item.GetVerb("are") + ", unusually, able to function in "
+                    + Grammar.A(Grammar.MakeOrList(slots.CachedCommaExpansion())).ToLower() + ".";
+                expectedText.AppendRules(chinese ? "这件装备也可以装在" + expected + "。" + StatusMark : original);
+            }
+            part.HandleEvent(look);
+            Check(look.Postfix.ToString() == expectedText.ToString() && part.Slots == slots,
+                "The expanded relic slots lost original list order, optional output or custom name: " + look.Postfix);
+        }
+        System.Console.WriteLine("Equipment captions: two native inscription selectors, primary hand glyph, and four relic rule cases.");
+    }
+
     private static void VerifyFieldAndDeployment(bool chinese, GameObject player)
     {
         const string prefix = "PickTarget Pick Line Top Bar ";
@@ -424,6 +473,7 @@ internal static partial class QuestPreviewProbe
             VerifyPartNotices(chinese, player);
             VerifyJourneyInteractions(chinese, player);
             VerifyEquipmentNoticeRoutes(chinese, player);
+            VerifyEquipmentCaptions(chinese);
             VerifyFinalDiagnostics(chinese, core.Game);
             var missing = new HistoricEntitySnapshot();
             var literal = new HistoricEntitySnapshot();

@@ -22,7 +22,8 @@ from classic_interface_catalog import OPTION_VALUE_PREFIX, SCOPES as CLASSIC_INT
 from remaining_notice_catalog import (ASCENSION_CABLE_FAILURES, ASCENSION_PARTY, ASCENSION_STORY,
                                       CAMPFIRE_MEAL, CLONE_NAME, DISGUISE, EQUIP_DROP_ERROR, GOLEM_COMPLETION_RAW,
                                       GOLEM_DESCRIPTION, GRAFT_DETAILS, IDENTIFICATION, INVENTORY_ABILITY, MUTATION_RULE,
-                                      BAETYL_OFFER, CLOCKWORK_SCOPE, CONFIGURED_COMBAT_SCOPES, LOAD_ERROR_SUMMARY,
+                                      BAETYL_OFFER, CLOCKWORK_SCOPE, CONFIGURED_COMBAT_SCOPES, DEVICE_MENU,
+                                      ELECTRICAL_SUPPLY_TITLE, EXPANDED_SLOTS, LOAD_ERROR_SUMMARY,
                                       NECTAR_SCOPE, NIGHT_VISION_SCOPE, PART_INTERACTIONS, QUEST_STEP_ERROR,
                                       REACTION_SCOPES, REGENERATION, SAVE_MISSING, UBERNOSTRUM, WATER_RITUAL_CURSE,
                                       SURVIVAL_DISPLAY, TRAINING_BOOK, TRANSMUTATION_FRAMES)
@@ -332,6 +333,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(CONFIGURED_COMBAT_SCOPES)
     runtime_only.update(BELCH | {NECTAR_SCOPE, NIGHT_VISION_SCOPE, CLOCKWORK_SCOPE, WATER_RITUAL_CURSE, REGENERATION, UBERNOSTRUM})
     runtime_only.update((BAETYL_OFFER, LOAD_ERROR_SUMMARY[0], QUEST_STEP_ERROR))
+    runtime_only.update({ELECTRICAL_SUPPLY_TITLE[0], EXPANDED_SLOTS})
     runtime_only.update({"QudL10n.RightPanelLog.LOC-003450", "QudL10n.RightPanelLog.Scene.Interactable"})
     runtime_only.add("FabricateFromSelf Ability DisplayName")
     runtime_only.update(IDENTIFICATION)
@@ -404,12 +406,13 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update({EQUIPMENT_STAT, EQUIPMENT_STAT + " - Activated", RECOILER_LOCATION, *EQUIPMENT_EXAMINE})
     runtime_only.update({RENAME, RENAME_RESULT, RENAME_ACHIEVEMENT[0], "GameObject Rename Prompt"})
     runtime_only.update(context for context, _ in fields if context.startswith(LOADOUT_NAME))
-    loadout_runtime = {key for key, text in fields.items()
-                       if (key[0].startswith(("EquipmentLoadoutSystem ", "EquipmentLoadoutManager "))
-                           or key[0] == "Manage Equipment Set Header")
-                       and (text.endswith(STATUS_MARK) or key[0].endswith(" default name"))}
+    typed_runtime = {key for key, text in fields.items()
+                     if (key[0].startswith(("EquipmentLoadoutSystem ", "EquipmentLoadoutManager "))
+                         or key[0] == "Manage Equipment Set Header")
+                     and (text.endswith(STATUS_MARK) or key[0].endswith(" default name"))}
+    typed_runtime.update((DEVICE_MENU, key) for key in ("DeployInfrastructure", "RecallVehicle", "RepairVehicle"))
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
-                and case["context"] not in runtime_only and (case["context"], case["id"]) not in loadout_runtime]
+                and case["context"] not in runtime_only and (case["context"], case["id"]) not in typed_runtime]
     for index, case in enumerate(fixtures):
         if case["context"] == "QudL10n.LOC-003478":
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
@@ -724,7 +727,7 @@ def verify(game, merged, review, audit, out, payload):
         fixtures.extend(identities)
     remaining = {key for key in fields.keys() - tested
                  if key not in ROCKS | WAVEFORM and key[0] not in MOVE_CONTEXTS | HISTORIC_EXAMPLES | {GLASS_SCOPE, RECIPE_SCOPE}
-                 and key[0] not in runtime_only and key not in stain_titles | loadout_runtime
+                 and key[0] not in runtime_only and key not in stain_titles | typed_runtime
                  and not (key[0] == "QudL10n.RightPanelLog.LegacyDamage" and key[1] in FORCED_PHASE_DAMAGE)
                  and not (key[0] == RECOVERY_NARRATIVE and key[1].removeprefix(RECOVERY_NARRATIVE + ":") in {*RECOVERY_BLEED_ACTIONS, "LOC-000937"})
                  # The stock Campfire probe renders the two typed ingredient arguments in RollIngredients.

@@ -3473,20 +3473,28 @@ internal static partial class QuestPreviewProbe
             feedback.Popups.Clear();
             inventory.Objects.Clear();
             inventory.Objects.Add(cell);
-            var loader = new EnergyAmmoLoader { ParentObject = device, ChargeUse = 1 };
             device.Render.DisplayName = chinese ? "{{Y|哨戒炮}}" : "{{Y|turret}}";
-            loader.FireEvent(Event.New("SupplyIntegratedHostWithAmmo", "Host", device).SetParameter("Actor", player));
-            Check(powerSupplyChoices?.Length == 2 && Plain(powerSupplyChoices[1]).Contains(chinese ? "太阳能电池" : "solar cell")
-                && player.Inventory.Objects.SequenceEqual(new[] { cell }), "Declining ammo supply changed the cell menu or inventory.");
-            Output(powerSupplyChoices[0], Text("不提供电池", "none"));
-            PopupText(Text("如需给哨戒炮供能，可以选一块电池。", "Select one of your cells to supply " + device.the + device.ShortDisplayName + " with, if desired."), "Y");
-            if (chinese)
+            foreach (var (loader, scope, verb) in new (IPart, string, string)[] {
+                (new EnergyAmmoLoader { ParentObject = device, ChargeUse = 1 }, "EnergyAmmoLoader SupplyWithCell PickOption", "供能"),
+                (new ElectricalDischargeLoader { ParentObject = device, ChargeUse = 1 },
+                    "ElectricalDischargeLoader SupplyWithCell PickOption", "供电"),
+            })
             {
-                Check(XRL.Language.Strings.TryGetString("EnergyAmmoLoader SupplyWithCell PickOption",
-                    "Select =already.sign:one:another= of your cells to supply =object.the.name= with, if desired.", out string title),
-                    "The native supply title resource is missing.");
-                Output(title.StartReplace().SetSubject(player).SetObject("host", device).SetArgument("already", 1).ToString(),
-                    "如需给哨戒炮供能，可以再选一块电池。" + StatusMark, "Y");
+                feedback.Popups.Clear();
+                powerSupplyChoices = null;
+                var supply = Event.New("SupplyIntegratedHostWithAmmo", "Host", device).SetParameter("Actor", player).SetFlag("TrackSupply", true);
+                loader.FireEvent(supply);
+                Check(powerSupplyChoices?.Length == 2 && Plain(powerSupplyChoices[1]).Contains(chinese ? "太阳能电池" : "solar cell")
+                    && player.Inventory.Objects.SequenceEqual(new[] { cell }) && supply.HasFlag("AnySupplies"),
+                    "Declining ammo supply changed the cell menu, tracking flag or inventory.");
+                Output(powerSupplyChoices[0], Text("不提供电池", "none"));
+                PopupText(Text("如需给哨戒炮" + verb + "，可以选一块电池。",
+                    "Select one of your cells to supply " + device.the + device.ShortDisplayName + " with, if desired."), "Y");
+                const string source = "Select =already.sign:one:another= of your cells to supply =object.the.name= with, if desired.";
+                string nextTitle = XRL.Language.Strings._T(scope, source).SetSubject(player).SetObject("host", device)
+                    .SetArgument("already", 1).ToString();
+                Output(nextTitle, Text("如需给哨戒炮" + verb + "，可以再选一块电池。",
+                    "Select another of your cells to supply " + device.the + device.ShortDisplayName + " with, if desired."), "Y");
             }
 
             feedback.Popups.Clear();

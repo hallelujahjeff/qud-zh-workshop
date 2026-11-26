@@ -805,3 +805,11 @@
 060036F5,XRL.XRLGame.FinishQuestStep,0.225.0,任务步骤异常,双语实跑异常出口并核对原任务和步骤标识、异常细节及红色日志。
 060094E9,XRL.World.Parts.RandomAltarBaetyl.BaetylWantsSacrifice,0.225.0,拜提尔献祭,双语实跑原需求和六种献祭确认以及拒绝分支，核对原物品计数与纪事更新。
 0600D638,XRL.UI.Popup.DisplayLoadError,0.225.0,载入错误,双语实跑首次存档错误和重复区域错误，核对数量、模组标题和原弹窗与日志分流。
+0600A84E,XRL.World.Parts.Engraver.AttemptEngrave,0.226.0,镌刻部位选择,核对原查表后送入原部位选择弹窗，双语验证标题。
+0600AD89,XRL.World.Parts.TattooGun.AttemptTattoo,0.226.0,纹身部位选择,核对原查表后送入原部位选择弹窗，双语验证标题。
+0600B027,XRL.World.Parts.ElectricalDischargeLoader.FireEvent,0.226.0,电池补给选单,双语实跑原补给菜单和取消，验证再次供电提示、对象颜色及原热键。
+0600A040,XRL.World.Parts.NoteExpandedSlots.HandleEvent,0.226.0,额外装备部位说明,双语实跑空列表、单项和多项及自定义部位名称，保留规则顺序。
+0600A7D3,XRL.World.Parts.DeployableInfrastructure.HandleEvent,0.226.0,布设动作名称,双语实跑原获取物品操作事件，布设参数按原顺序替换。
+0600AA42,XRL.World.Parts.Interactable.HandleEvent,0.226.0,自定义交互动作名称,双语实跑原敲钟和魔像进入，验证原命令、热键及非原版动作。
+0600C13D,XRL.World.Parts.VehicleRecall.HandleEvent,0.226.0,载具召回动作名称,双语实跑原物品动作，验证魔像和自定义载具。
+0600C146,XRL.World.Parts.VehicleRepair.HandleEvent,0.226.0,载具修理动作名称,与召回共用动作标题查表及载具名替换。

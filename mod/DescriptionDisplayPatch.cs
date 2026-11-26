@@ -16,6 +16,33 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Text;
     using XRL.World.Text.Attributes;
 
+    [HarmonyPatch(typeof(NoteExpandedSlots), nameof(NoteExpandedSlots.HandleEvent), new[] { typeof(GetShortDescriptionEvent) })]
+    internal static class ExpandedEquipmentSlotsPatch
+    {
+        private const string Scope = "QudL10n.ItemEquipment.RelicSlots";
+
+        private static string Rules(string original, NoteExpandedSlots part)
+        {
+            string template = ClassicInterfaceText.Find(Scope, "Additional equipment slots");
+            if (template == null)
+                return original;
+            var slots = part.Slots.CachedCommaExpansion().Select(slot => ClassicInterfaceText.Compact(Scope, slot)).ToArray();
+            return template.StartReplace().SetArgument("slots", slots).ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var append = AccessTools.DeclaredMethod(typeof(Extensions), nameof(Extensions.AppendRules),
+                new[] { typeof(TextBuilder), typeof(string) });
+            int site = code.FindIndex(op => op.Calls(append));
+            if (site > 0 && PlaceNameGenerationPatch.Unlabelled(code[site]))
+                code.InsertRange(site, new[] { new CodeInstruction(OpCodes.Ldarg_0),
+                    CodeInstruction.Call(typeof(ExpandedEquipmentSlotsPatch), nameof(Rules)) });
+            return code;
+        }
+    }
+
     [HasVariableReplacer]
     public static class EquipmentDescriptionReplacers
     {

@@ -1346,6 +1346,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             AccessTools.DeclaredMethod(typeof(LiquidFueledPowerPlant), nameof(LiquidFueledPowerPlant.HandleEvent), new[] { typeof(EndTurnEvent) }),
             AccessTools.DeclaredMethod(typeof(AmbientPowerReceiver), nameof(AmbientPowerReceiver.HandleEvent), new[] { typeof(EnteringZoneEvent) }),
             AccessTools.DeclaredMethod(typeof(EnergyAmmoLoader), nameof(EnergyAmmoLoader.FireEvent)),
+            AccessTools.DeclaredMethod(typeof(ElectricalDischargeLoader), nameof(ElectricalDischargeLoader.FireEvent)),
         };
 
         private static string EquipFailure(string article, string name, string verb, string ending)
@@ -1379,7 +1380,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string adapter;
             string anchor;
             Type[] concatArguments;
-            if (host == typeof(AmbientPowerReceiver) || host == typeof(EnergyAmmoLoader))
+            if (host == typeof(AmbientPowerReceiver) || host == typeof(EnergyAmmoLoader) || host == typeof(ElectricalDischargeLoader))
             {
                 bool ambient = host == typeof(AmbientPowerReceiver);
                 anchor = ambient ? GridWarning : "none";

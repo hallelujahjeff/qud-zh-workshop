@@ -21,6 +21,51 @@ internal static partial class QuestPreviewProbe
 {
     private static (string Gate, string Prompt, DialogResult Choice, int EnergyCalls, int DestroyCalls) repair;
 
+    private static void VerifyStockEquipmentMenus(bool chinese, GameObject player)
+    {
+        var wire = CookbookObject("Wire Strand", "wire");
+        var nook = CookbookObject("Reshaping Nook", "nook");
+        nook.SetStringProperty("VehicleTerm", "golem");
+        var custom = CookbookObject("Custom Garage", "garage");
+        custom.SetStringProperty("VehicleTerm", "{{C|sky skiff}}");
+        foreach (var (part, id, key, en, zh) in new (IPart, string, char, string, string)[] {
+            (new DeployableInfrastructure { ParentObject = wire, DeployNoun = "wiring" }, "DeployInfrastructure", 'y',
+                "deploy wiring", "布设线路"),
+            (new DeployableInfrastructure { ParentObject = custom, DeployNoun = "field net" }, "DeployInfrastructure", 'y',
+                "deploy field net", "布设field net"),
+            (new VehicleRecall { ParentObject = nook }, "RecallVehicle", 'c', "recall golem", "召回魔像"),
+            (new VehicleRepair { ParentObject = nook }, "RepairVehicle", 'r', "repair golem", "修理魔像"),
+            (new VehicleRecall { ParentObject = custom }, "RecallVehicle", 'c', "recall {{C|sky skiff}}", "召回{{C|sky skiff}}"),
+            (new VehicleRepair { ParentObject = custom }, "RepairVehicle", 'r', "repair {{C|sky skiff}}", "修理{{C|sky skiff}}"),
+        })
+        {
+            var menu = new GetInventoryActionsEvent { Actor = player, Object = part.ParentObject };
+            part.HandleEvent(menu);
+            var action = menu.Actions[id];
+            Check(action.Name == id && action.Command == id && action.Key == key
+                && action.Display == (chinese ? zh + StatusMark : en),
+                "A stock device menu changed its command, key, noun or color: " + action.Display);
+        }
+        var authored = new InventoryActionBlueprint { Name = "DeployInfrastructure", Display = "Mod deployment caption", Command = "ModCommand", Key = "z" };
+        Check(authored.Create().Display == "Mod deployment caption", "A mod's action template was overwritten.");
+
+        foreach (var (blueprint, raw, zh) in new[] {
+            ("Sheva Bell", "chime", "敲钟"), ("Mechanical Golem", "enter", "进入"),
+            ("Custom Device", "chime", (string)null), ("Mechanical Golem", "custom entry", (string)null),
+        })
+        {
+            var item = CookbookObject(blueprint, raw);
+            var interaction = new Interactable { ParentObject = item, Action = raw };
+            var menu = new GetInventoryActionsEvent { Actor = player, Object = item };
+            interaction.HandleEvent(menu);
+            var action = menu.Actions.Values.Single();
+            Check(action.Command == interaction.CommandID && action.Key == raw[0] && interaction.Action == raw
+                && action.Display == (chinese && zh != null ? zh + StatusMark : raw),
+                "The original interactable action, hotkey or caption changed: " + action.Display);
+        }
+        Console.WriteLine("Stock equipment menus: actual action XML, original wire and vehicle dispatch, two authored labels and custom fallback.");
+    }
+
     private static bool RepairHasConfusion(ref int __result)
     {
         __result = repair.Gate == "confusion" ? 1 : 0;
@@ -239,6 +284,7 @@ internal static partial class QuestPreviewProbe
                 reader.ReadBlueprint(menuFactory);
             }
             menuFactory.Finish();
+            VerifyStockEquipmentMenus(chinese, player);
             foreach (var (command, en, zh) in new[] {
                 ("CookWhipUp", "Whip up a meal.", "随手做一顿饭。"),
                 ("CookPreserve", "Preserve your fresh foods.", "把新鲜食物加工成食材。"),

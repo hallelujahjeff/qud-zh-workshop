@@ -42,6 +42,12 @@ LOAD_ERROR_SUMMARY = (
     "There =errorCount.ifPlural:were:was= =errorCount.things:error= while loading this =loadable=.",
 )
 BAETYL_OFFER = "RandomAltarBaetyl Offer Message"
+EXPANDED_SLOTS = "QudL10n.ItemEquipment.RelicSlots"
+DEVICE_MENU = "QudL10n.ItemEquipment.StockDeviceAction"
+ELECTRICAL_SUPPLY_TITLE = (
+    "ElectricalDischargeLoader SupplyWithCell PickOption",
+    "Select =already.sign:one:another= of your cells to supply =object.the.name= with, if desired.",
+)
 ASCENSION_STORY = "QudL10n.QuestJournal.Ascension"
 ASCENSION_WAIT = "Do you want to wait until the ascent is done?"
 ASCENSION_PARTY = PREFIX + "LOC-001543"
@@ -509,6 +515,21 @@ def add(catalog, merged, stock_data):
         entries[context, key] = CLEAN.sub("", value(inputs[context, key]))
     entries[REGENERATION, "Metabolism"] = "你的再生代谢"
     entries[REGENERATION, "Malady"] = "一种病症"
+    entries["Engraver Part Picker Title", "Choose a body part to engrave."] = "选择要镌刻的身体部位。"
+    entries["TattooGun Part Picker Title", "Choose a body part to tattoo."] = "选择要纹身的身体部位。"
+    entries[ELECTRICAL_SUPPLY_TITLE] = "如需给=object.name|reviewZhWithoutMark=供电，可以=already.sign:选一块:再选一块=电池。"
+    entries[EXPANDED_SLOTS, "Additional equipment slots"] = (
+        CLEAN.sub("", value(inputs[EXPANDED_SLOTS, "Additional equipment slots"]))
+        .replace("=slots.orList=", "=slots.reviewZhEitherList=")
+    )
+    for slot in ("Arm", "Face", "Hand", "Tail"):
+        entries[EXPANDED_SLOTS, slot] = CLEAN.sub("", value(inputs[EXPANDED_SLOTS, slot]))
+    for key in ("chime", "enter", "golem"):
+        entries[DEVICE_MENU, key] = CLEAN.sub("", value(inputs[DEVICE_MENU, key]))
+    entries[DEVICE_MENU, "vehicle"] = "载具"
+    entries[DEVICE_MENU, "DeployInfrastructure"] = "布设=deployNoun|reviewZhAction:deployInfrastructureNoun|reviewZhWithoutMark="
+    entries[DEVICE_MENU, "RecallVehicle"] = "召回=vehicleTerm|reviewZhAction:vehicleNoun|reviewZhWithoutMark="
+    entries[DEVICE_MENU, "RepairVehicle"] = "修理=vehicleTerm|reviewZhAction:vehicleNoun|reviewZhWithoutMark="
     entries[QUEST_STEP_ERROR, "Failed"] = CLEAN.sub("", value(inputs[QUEST_STEP_ERROR, "Failed"]))
     summary = CLEAN.sub("", value(inputs[PREFIX + "LoadError", "Summary"]))
     summary = summary.replace("=loadable=", "=loadable|reviewZhLoadable=").replace("=count=", "=errorCount=")

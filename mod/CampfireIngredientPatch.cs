@@ -114,9 +114,38 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 ("ToggleForceEmitterDeactivate" or "PowerSwitchOff" or "RemotePowerSwitchOff", "deactivate" or "解除") or
                 ("CookWhipUp", "Whip up a meal." or "快手做一顿饭。") or
                 ("CookPreserve", "Preserve your fresh foods." or "保存你的新鲜食物。") or
-                ("CookPreserveExotic", "Preserve your exotic foods." or "保存你的异域食物。"))
+                ("CookPreserveExotic", "Preserve your exotic foods." or "保存你的异域食物。") or
+                ("DeployInfrastructure", "deploy =deployNoun=" or "部署=deployNoun=") or
+                ("RecallVehicle", "recall =vehicleTerm=" or "召回=vehicleTerm=") or
+                ("RepairVehicle", "repair =vehicleTerm=" or "修理=vehicleTerm="))
                 __result.Display = ClassicInterfaceText.Find("QudL10n.ItemEquipment.StockDeviceAction", __instance.Name)
                     ?? __result.Display;
+        }
+    }
+
+    [HarmonyPatch(typeof(Interactable), nameof(Interactable.HandleEvent), new[] { typeof(GetInventoryActionsEvent) })]
+    internal static class ConfiguredInventoryActionLabelPatch
+    {
+        private static string Display(string original, Interactable part)
+        {
+            string key = (part.ParentObject.Blueprint, original) switch
+            {
+                ("Sheva Bell", "chime" or "钟音") => "chime",
+                ("Mechanical Golem", "enter") => "enter",
+                _ => null,
+            };
+            return ClassicInterfaceText.Find("QudL10n.ItemEquipment.StockDeviceAction", key) ?? original;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var display = AccessTools.Field(typeof(InventoryAction), nameof(InventoryAction.Display));
+            int store = code.FindIndex(op => op.StoresField(display));
+            if (store > 0 && PlaceNameGenerationPatch.Unlabelled(code[store]))
+                code.InsertRange(store, new[] { new CodeInstruction(OpCodes.Ldarg_0),
+                    CodeInstruction.Call(typeof(ConfiguredInventoryActionLabelPatch), nameof(Display)) });
+            return code;
         }
     }
 }
