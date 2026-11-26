@@ -33,12 +33,206 @@ internal static partial class QuestPreviewProbe
     private static string importantPrompt;
     private static DialogResult importantAnswer;
     private static bool expectStockRevivalWarning;
+    private static Exception questStepDiagnostic;
+    private static string[] savedDiagnosticMods;
+    private static List<GameObject> offeringInventory;
+    private static int offeringJournalUpdates;
 
     private static bool CaptureImportantPrompt(string Message, ref DialogResult __result)
     {
         importantPrompt = Message;
         __result = importantAnswer;
         return false;
+    }
+
+    private static bool FaultQuestStepPopup() => throw new InvalidOperationException("Fixture quest-step failure");
+
+    private static bool CaptureQuestStepDiagnostic(string Context, Exception x)
+    {
+        if (Context != "FinishQuestStep")
+            return true;
+        questStepDiagnostic = x;
+        return false;
+    }
+
+    private static bool SavedDiagnosticMods(ref IEnumerable<string> __result)
+    {
+        __result = savedDiagnosticMods;
+        return false;
+    }
+
+    private static bool RunningDiagnosticMods(ref IEnumerable<string> __result)
+    {
+        __result = new[] { "Present mod" };
+        return false;
+    }
+
+    private static bool OfferingInventory(ref List<GameObject> __result)
+    {
+        __result = offeringInventory;
+        return false;
+    }
+
+    private static bool OfferingJournal()
+    {
+        offeringJournalUpdates++;
+        return false;
+    }
+
+    private static void VerifyFinalDiagnostics(bool chinese, XRLGame game)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.diagnostic.fixture");
+        void Prefix(MethodBase target, string name)
+            => fixture.Patch(target, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), name)));
+
+        var oldQuests = game.Quests;
+        bool oldDisplayedError = Popup.DisplayedLoadError;
+        try
+        {
+            Prefix(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayUISound)), nameof(SkipConsumedUi));
+            Prefix(AccessTools.Method(typeof(XRLGame), nameof(XRLGame.PopupFinishQuestStep)), nameof(FaultQuestStepPopup));
+            Prefix(AccessTools.Method(typeof(MetricsManager), nameof(MetricsManager.LogError), new[] { typeof(string), typeof(Exception) }),
+                nameof(CaptureQuestStepDiagnostic));
+            const string questID = "fixtureQuest";
+            const string stepIDs = "fixtureStep~unused";
+            var step = new QuestStep { ID = "fixtureStep", Name = "Fixture Step" };
+            var quest = new Quest {
+                ID = questID, Name = "Fixture Quest", StepsByID = new Dictionary<string, QuestStep> { [step.ID] = step },
+            };
+            game.Quests = new StringMap<Quest> { [quest.ID] = quest };
+            questStepDiagnostic = null;
+            stepOutput.Clear();
+            Check(game.FinishQuestStep(quest, stepIDs, CanFinishQuest: false) && step.Finished && !step.Awarded
+                && questStepDiagnostic is InvalidOperationException, "The original quest step exception path changed.");
+            string error = questStepDiagnostic.ToString();
+            string questLog = chinese ? $"完成任务步骤失败。\n任务 {questID} @ {stepIDs}\n{error}{StatusMark}"
+                : $"Error finishing quest step {questID} @ {stepIDs} : {error}";
+            Check(stepOutput.Count == 1 && stepOutput[0] == ("log", questLog, true) && lastStepLogColor == "R",
+                "The quest step lost its identifiers, original exception or red log: " + string.Join(" / ", stepOutput));
+
+            Prefix(AccessTools.Method(typeof(SerializationReader), nameof(SerializationReader.GetSavedMods)), nameof(SavedDiagnosticMods));
+            Prefix(AccessTools.Method(typeof(ModManager), nameof(ModManager.GetRunningMods)), nameof(RunningDiagnosticMods));
+            Prefix(AccessTools.Method(typeof(ModManager), nameof(ModManager.GetModTitle)), nameof(StartupModTitle));
+            Prefix(AccessTools.Method(typeof(Popup), nameof(Popup.ShowYesNoCancel)), nameof(CaptureImportantPrompt));
+            var reader = Blank<SerializationReader>();
+            GC.SuppressFinalize(reader);
+            Popup.DisplayedLoadError = false;
+            foreach (var (loadable, errors, saved, answer) in new[] {
+                ("save", 1, new[] { "Present mod" }, DialogResult.Cancel),
+                ("zone", 3, new[] { "Missing A", "Present mod", "Missing B" }, DialogResult.No),
+            })
+            {
+                bool repeated = Popup.DisplayedLoadError;
+                savedDiagnosticMods = saved;
+                importantAnswer = answer;
+                importantPrompt = null;
+                stepOutput.Clear();
+                Popup.DisplayLoadError(reader, loadable, errors);
+                string summary = chinese ? $"载入{(loadable == "save" ? "存档" : "区域")}时遇到{errors}个错误。"
+                    : $"There {(errors == 1 ? "was" : "were")} {errors} error{(errors == 1 ? "" : "s")} while loading this {loadable}.";
+                string missing = repeated ? (chinese ? "\n\n缺失的模组：" : "\n\nMissing mods: ") + "Missing A, Missing B." : "";
+                string question = chinese ? "要检查 Player.log 中的这些错误吗？" + StatusMark
+                    : "Do you want to examine these errors in the Player.log?";
+                Check(importantPrompt == summary + missing + "\n\n" + question && Popup.DisplayedLoadError
+                    && (repeated ? stepOutput.Count == 1 && stepOutput[0].Message == summary + (chinese ? StatusMark : "") : stepOutput.Count == 0),
+                    "The original load error lost its summary, missing mods, prompt or repeat log: " + importantPrompt + " / " + string.Join(" / ", stepOutput));
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            game.Quests = oldQuests;
+            Popup.DisplayedLoadError = oldDisplayedError;
+            questStepDiagnostic = null;
+            savedDiagnosticMods = null;
+            stepOutput.Clear();
+        }
+        System.Console.WriteLine("Final diagnostics: " + (chinese ? "zh" : "en") + " quest exception, save error, repeated zone error and missing mod titles.");
+    }
+
+    private static void VerifyBaetylOffering(bool chinese)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.offering.fixture");
+        void Prefix(MethodBase target, string name)
+            => fixture.Patch(target, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), name)));
+        const string id = "FixtureOfferingToken";
+        GameObject Token(int count)
+        {
+            var item = CookbookObject(id, chinese ? "{{Y|石筹}}" : "{{Y|token}}");
+            item.Physics = new Physics { ParentObject = item };
+            item.Stacker = new Stacker { ParentObject = item, _StackCount = count };
+            return item;
+        }
+        try
+        {
+            Prefix(AccessTools.Method(typeof(Popup), nameof(Popup.Show)), nameof(CaptureConfiguredPopup));
+            Prefix(AccessTools.Method(typeof(Popup), nameof(Popup.ShowYesNo)), nameof(CaptureImportantPrompt));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.GetInventoryAndEquipment), Type.EmptyTypes), nameof(OfferingInventory));
+            Prefix(AccessTools.Method(typeof(RandomAltarBaetyl), nameof(RandomAltarBaetyl.UpdateJournalNote)), nameof(OfferingJournal));
+            var zone = new Zone(5, 5);
+            var owner = CookbookObject("FixtureOfferingBaetyl", chinese ? "{{C|拜提尔}}" : "{{C|baetyl}}");
+            owner.Physics = new Physics { ParentObject = owner, _CurrentCell = zone.GetCell(2, 2) };
+            var cell = zone.GetCell(3, 2);
+            var altar = new RandomAltarBaetyl { ParentObject = owner, DemandBlueprint = id, DemandObject = Token(1),
+                RewardType = "AttributePoints", DemandCount = 3 };
+            importantAnswer = DialogResult.No;
+            offeringJournalUpdates = 0;
+            foreach (var (nearby, inventory) in new[] { (0, 0), (3, 0), (4, 0), (0, 3), (0, 4), (1, 2), (1, 3) })
+            {
+                var ground = nearby == 0 ? null : Token(nearby);
+                var carried = inventory == 0 ? null : Token(inventory);
+                cell.Objects.Clear();
+                if (ground != null)
+                {
+                    ground.Physics._CurrentCell = cell;
+                    cell.Objects.Add(ground);
+                }
+                if (carried != null)
+                    carried.Physics._InInventory = The.Player;
+                offeringInventory = carried == null ? new List<GameObject>() : new List<GameObject> { carried };
+                importantPrompt = lastPopup = null;
+                int before = offeringJournalUpdates;
+                altar.BaetylWantsSacrifice();
+                bool enough = nearby + inventory >= 3;
+                string shown = enough ? importantPrompt : lastPopup;
+                Check(shown != null && (enough ? lastPopup == null : importantPrompt == null) && !altar.Fulfilled
+                    && (ground?.Count ?? 0) == nearby && (carried?.Count ?? 0) == inventory && offeringJournalUpdates == before + 1,
+                    "The baetyl changed its decision channel, original inventory or journal update: " + shown);
+                if (chinese)
+                {
+                    Check(shown.Contains("3 件石筹") && shown.Contains("额外的属性点")
+                        && shown.EndsWith(StatusMark, StringComparison.Ordinal)
+                        && shown.IndexOf(StatusMark, StringComparison.Ordinal) == shown.Length - StatusMark.Length,
+                        "The baetyl demand lost its item, count, reward or final marker: " + shown);
+                    if (enough)
+                        Check(shown.Contains("{{Y|石筹}}") && shown.Contains("献给") && shown.Contains("拜提尔")
+                            && shown.Contains("附近的") == (nearby > 0) && shown.Contains("身上的") == (inventory > 0)
+                            && shown.Contains("中取出3件") == (nearby + inventory > 3),
+                            "The baetyl offer lost its location, count, item color or recipient: " + shown);
+                }
+                else
+                {
+                    Check(shown.StartsWith("PETTY MORTAL! BRING ME THREE TOKENS, AND I SHALL REWARD YOU WITH ENHANCED PROWESS.")
+                        && shown.Contains("\n\nOffer ") == enough && !shown.Contains(StatusMark)
+                        && (!enough || shown.Contains(" nearby") == (nearby > 0)
+                            && shown.Contains("{{Y|token}}") && shown.Contains("3 out of ") == (nearby + inventory > 3)),
+                        "The English baetyl prompt changed: " + shown);
+                }
+            }
+            altar.Fulfilled = true;
+            lastPopup = null;
+            int beforeSated = offeringJournalUpdates;
+            altar.BaetylWantsSacrifice();
+            Check(lastPopup != null && offeringJournalUpdates == beforeSated
+                && (chinese ? lastPopup.Contains(StatusMark) : lastPopup == "I AM SATED, MORTAL. BEGONE."),
+                "The fulfilled baetyl changed its original early popup: " + lastPopup);
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            offeringInventory = null;
+        }
+        System.Console.WriteLine("Baetyl offering: " + (chinese ? "zh" : "en") + " demand-only, six offering prompts, refusal and fulfilled popup.");
     }
 
     private static Dictionary<string, string> StockFrames(MethodBase method, string prefix)
@@ -230,6 +424,7 @@ internal static partial class QuestPreviewProbe
             VerifyPartNotices(chinese, player);
             VerifyJourneyInteractions(chinese, player);
             VerifyEquipmentNoticeRoutes(chinese, player);
+            VerifyFinalDiagnostics(chinese, core.Game);
             var missing = new HistoricEntitySnapshot();
             var literal = new HistoricEntitySnapshot();
             literal.setProperty("name", "unknown");
@@ -275,6 +470,7 @@ internal static partial class QuestPreviewProbe
                 ["MutationPoints"] = new RandomAltarBaetylReward { Description = "ENHANCED PROWESS" },
                 ["Custom"] = new RandomAltarBaetylReward { Description = "Custom reward" },
             };
+            VerifyBaetylOffering(chinese);
             foreach (var (kind, original, translation) in new[] {
                 ((string)null, "STUFF", "一些东西"), ("missing", "STUFF", "一些东西"),
                 ("AttributePoints", "ENHANCED PROWESS", "额外的属性点"),

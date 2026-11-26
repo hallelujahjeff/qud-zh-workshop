@@ -21,6 +21,18 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     {
         internal const string VillageActionScope = "QudL10n.RightPanelLog.VillageQuestAction";
 
+        [VariablePostProcessor(new[] { "reviewZhLoadable" })]
+        public static string Loadable(VariableContext context)
+        {
+            string original = context.Value.ToString();
+            const string scope = "Popup DisplayLoadError Loadable";
+            return Strings.TryGetString(scope, original, out string name) ? StripRoundMarks(name) : original;
+        }
+
+        internal static string MarkCombinedNotice(string message)
+            => QuestText.IsChinese && message.Contains(CombatNoticeText.Mark, StringComparison.Ordinal)
+                ? StripRoundMarks(message) + CombatNoticeText.Mark : message;
+
         [VariablePostProcessor(new[] { "reviewZhQuestVerb" })]
         public static string QuestVerb(VariableContext context)
         {

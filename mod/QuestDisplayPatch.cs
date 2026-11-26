@@ -232,6 +232,51 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(XRLGame), nameof(XRLGame.FinishQuestStep),
+        new[] { typeof(Quest), typeof(string), typeof(int), typeof(bool), typeof(string) })]
+    internal static class QuestStepErrorDisplayPatch
+    {
+        private static string Present(string[] pieces)
+            => QuestText.IsChinese && Strings.TryGetString("QudL10n.RightPanelLog.LOC-000416", "Failed", out string template)
+                ? template.StartReplace().SetArgument("quest", pieces[1]).SetArgument("step", pieces[3])
+                    .SetArgument("exception", pieces[5]).ToString()
+                : string.Concat(pieces);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            var log = AccessTools.Method(typeof(MessageQueue), nameof(MessageQueue.AddPlayerMessage),
+                new[] { typeof(string), typeof(char), typeof(bool) });
+            int start = code.FindIndex(op => op.LoadsConstant("GameMain quest step error"));
+            if (start >= 4 && code[start - 4].LoadsConstant(6) && code[start - 3].opcode == OpCodes.Newarr)
+            {
+                int end = code.FindIndex(start + 1, op => op.Calls(concat));
+                if (end > start && end + 3 < code.Count && code[end + 3].Calls(log)
+                    && code[start + 1].LoadsConstant("Error finishing quest step "))
+                    code[end].operand = AccessTools.DeclaredMethod(typeof(QuestStepErrorDisplayPatch), nameof(Present));
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(Popup), nameof(Popup.DisplayLoadError))]
+    internal static class LoadErrorDialogPatch
+    {
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            int question = code.FindIndex(op => op.LoadsConstant("Popup DisplayLoadError DoYouWantToExamineErrors"));
+            int prompt = question < 0 ? -1 : code.FindIndex(question + 1, op => op.operand is MethodInfo method
+                && method.DeclaringType == typeof(Popup) && method.Name == nameof(Popup.ShowYesNoCancel));
+            int text = prompt < 0 ? -1 : code.FindLastIndex(prompt - 1,
+                op => op.Calls(AccessTools.Method(typeof(object), nameof(object.ToString))));
+            if (text > question && PlaceNameGenerationPatch.Unlabelled(code[text + 1]))
+                code.Insert(text + 1, CodeInstruction.Call(typeof(NativeParameterReplacers), nameof(NativeParameterReplacers.MarkCombinedNotice)));
+            return code;
+        }
+    }
+
     [HarmonyPatch]
     internal static class AscensionDisplayPatch
     {

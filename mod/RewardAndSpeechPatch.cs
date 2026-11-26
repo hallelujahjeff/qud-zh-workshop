@@ -49,6 +49,22 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(RandomAltarBaetyl), nameof(RandomAltarBaetyl.BaetylWantsSacrifice))]
+    internal static class BaetylOfferPopupPatch
+    {
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            int prompt = code.FindIndex(op => op.operand is MethodInfo method && method.DeclaringType == typeof(Popup)
+                && method.Name == nameof(Popup.ShowYesNo));
+            int text = prompt < 0 ? -1 : code.FindLastIndex(prompt - 1,
+                op => op.Calls(AccessTools.Method(typeof(object), nameof(object.ToString))));
+            if (text >= 0 && PlaceNameGenerationPatch.Unlabelled(code[text + 1]))
+                code.Insert(text + 1, CodeInstruction.Call(typeof(NativeParameterReplacers), nameof(NativeParameterReplacers.MarkCombinedNotice)));
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(GenerateFriendOrFoe), nameof(GenerateFriendOrFoe.getHateReason))]
     internal static class ReputationReasonNoticePatch
     {

@@ -36,6 +36,12 @@ VILLAGE_SACRED_THING = PREFIX + "VillageSacredThing"
 WATER_RITUAL_CURSE = PREFIX + "LOC-003107"
 REGENERATION = PREFIX + "LOC-000870"
 UBERNOSTRUM = "QudL10n.LOC-007126"
+QUEST_STEP_ERROR = PREFIX + "LOC-000416"
+LOAD_ERROR_SUMMARY = (
+    "Popup DisplayLoadError OneError",
+    "There =errorCount.ifPlural:were:was= =errorCount.things:error= while loading this =loadable=.",
+)
+BAETYL_OFFER = "RandomAltarBaetyl Offer Message"
 ASCENSION_STORY = "QudL10n.QuestJournal.Ascension"
 ASCENSION_WAIT = "Do you want to wait until the ascent is done?"
 ASCENSION_PARTY = PREFIX + "LOC-001543"
@@ -503,6 +509,24 @@ def add(catalog, merged, stock_data):
         entries[context, key] = CLEAN.sub("", value(inputs[context, key]))
     entries[REGENERATION, "Metabolism"] = "你的再生代谢"
     entries[REGENERATION, "Malady"] = "一种病症"
+    entries[QUEST_STEP_ERROR, "Failed"] = CLEAN.sub("", value(inputs[QUEST_STEP_ERROR, "Failed"]))
+    summary = CLEAN.sub("", value(inputs[PREFIX + "LoadError", "Summary"]))
+    summary = summary.replace("=loadable=", "=loadable|reviewZhLoadable=").replace("=count=", "=errorCount=")
+    existing[LOAD_ERROR_SUMMARY].set("Value", summary + MARK)
+    entries["Popup DisplayLoadError Loadable", "save"] = "存档"
+    entries["Popup DisplayLoadError Loadable", "zone"] = "区域"
+    for key in (("Popup DisplayLoadError MissingMods", "Missing mods: "),
+                ("Popup DisplayLoadError DoYouWantToExamineErrors", "Do you want to examine these errors in the Player.log?"),
+                ("RandomAltarBaetyl", "I AM SATED, MORTAL. BEGONE.")):
+        if key not in existing:
+            entries[key] = CLEAN.sub("", value(inputs[key]))
+    for (context, raw), node in inputs.items():
+        if context != BAETYL_OFFER:
+            continue
+        text = CLEAN.sub("", value(node)).replace(" =needed= 件", "=needed=件")
+        for name in ("nearby", "inventory"):
+            text = text.replace(f"={name}.andList=", f"={name}.reviewZhList|reviewZhWithoutMark=")
+        entries[context, raw] = text.replace("=subject.name=", "=subject.name|reviewZhWithoutMark=")
     notice_scopes = {PREFIX + scope for scope in (
         "LOC-002479", "LOC-003003", "LOC-003004", "LOC-003126", "LOC-003150", "LOC-003151",
         "LOC-004130", "LOC-004636", "LOC-005643", "LOC-005880", "DanceRitual",

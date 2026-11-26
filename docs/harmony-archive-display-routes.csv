@@ -802,3 +802,6 @@
 0600612E,XRL.World.GameObject.FireEvent(Regenera),0.224.0,再生治愈与万能灵药,双语实跑原病症选择、普通和具名路径及提示顺序，核对非玩家静默和原效果移除。
 06003BB7,XRL.Liquids.Parts.AltAdjectiveWhenPurityBelow.GetAdjective,0.224.0,低纯度盐液体描述,使用原蓝图阈值实跑三个边界样例并保存原字段和颜色。
 06009B24,XRL.World.Parts.GenerateFriendOrFoe.getHateReason,0.224.0,无人记得的仇恨缘由,双语实跑原随机理由池，成句可直接接入派系描述并复用议会未知缘由句式。
+060036F5,XRL.XRLGame.FinishQuestStep,0.225.0,任务步骤异常,双语实跑异常出口并核对原任务和步骤标识、异常细节及红色日志。
+060094E9,XRL.World.Parts.RandomAltarBaetyl.BaetylWantsSacrifice,0.225.0,拜提尔献祭,双语实跑原需求和六种献祭确认以及拒绝分支，核对原物品计数与纪事更新。
+0600D638,XRL.UI.Popup.DisplayLoadError,0.225.0,载入错误,双语实跑首次存档错误和重复区域错误，核对数量、模组标题和原弹窗与日志分流。
