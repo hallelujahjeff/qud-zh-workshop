@@ -189,6 +189,7 @@ internal static partial class QuestPreviewProbe
             Console.WriteLine("Quest XML labels: 28 titles and 84 steps rendered through the original quest log.");
             Quest reclamation = loader.QuestsByID["Reclamation"];
             VerifyReclamationArrival(chinese, reclamation, values);
+            VerifyReclamationObjectives(chinese, reclamation);
             string nativeRetry = Strings._T("Reclamation Quest, failed attempt rename", "=questName=, attempt #=number=")
                 .SetArgument("questName", reclamation.Name).SetArgument("number", 12).ToString();
             foreach (string name in new[] { nativeRetry, "Reclamation（第 12 次尝试）" })
@@ -239,6 +240,98 @@ internal static partial class QuestPreviewProbe
                 "Wrong Reclamation arrival for " + direction + ": " + shown);
         }
         Console.WriteLine("Reclamation arrival: four authored forms, unknown-template fallback, three directions and original spawn wiring verified.");
+    }
+
+    private static (string Text, string Sound, bool Escape, DialogResult Default, bool Callback)? retreatPopup;
+
+    private static bool CancelRetreat(string Message, string Sound, bool AllowEscape, DialogResult defaultResult,
+        Action<DialogResult> callback, ref DialogResult __result)
+    {
+        retreatPopup = (Message, Sound, AllowEscape, defaultResult, callback != null);
+        __result = DialogResult.No;
+        return false;
+    }
+
+    private static void VerifyReclamationObjectives(bool chinese, Quest quest)
+    {
+        var fixture = new Harmony("qud.zh.probe.reclamation.retreat");
+        var popup = AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.ShowYesNo));
+        fixture.Patch(popup, prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(CancelRetreat))));
+        string originalPrompt = quest.GetProperty("MessageLeaving");
+        const string StockPrompt = "Leaving the battlefield may give the Templar time to regroup and result in more Barathrumite casualties. Proceed?";
+        const string ChinesePrompt = "离开战场可能让圣殿骑士有时间重整旗鼓，导致更多巴拉瑟姆人伤亡。要继续吗？";
+        try
+        {
+            var system = new ReclamationSystem { Quest = quest, Active = true };
+            var zone = new Zone(2, 2) { ZoneID = "JoppaWorld.0.0.0.0.10" };
+            var leaving = new EnteringZoneEvent { Cell = zone.GetCell(0, 0) };
+            foreach (var (source, expected) in new[] { (StockPrompt, chinese ? ChinesePrompt + StatusMark : StockPrompt),
+                (originalPrompt, originalPrompt), ("Custom retreat?", "Custom retreat?") })
+            {
+                quest.SetProperty("MessageLeaving", source);
+                retreatPopup = null;
+                Check(!system.HandleEvent(leaving) && retreatPopup == (expected, "Sounds/UI/ui_notification", true, DialogResult.No, false)
+                    && quest.GetProperty("MessageLeaving") == source,
+                    "Retreat prompt changed the frame, dialog options or original cancellation: " + retreatPopup);
+            }
+            leaving.Forced = true;
+            retreatPopup = null;
+            Check(system.HandleEvent(leaving) && retreatPopup == null, "Forced travel showed a retreat prompt.");
+        }
+        finally
+        {
+            fixture.Unpatch(popup, HarmonyPatchType.Prefix, fixture.Id);
+            quest.SetProperty("MessageLeaving", originalPrompt);
+            retreatPopup = null;
+        }
+
+        var step = quest.StepsByID["Nephal"];
+        var original = (step.Hidden, step.Value, step.Text);
+        try
+        {
+            step.Hidden = false;
+            step.Value = "Ehalcodon";
+            foreach (string source in new[] { "Remove the threat of Ehalcodon.", "消除 Ehalcodon 的威胁。", "Custom objective." })
+            {
+                step.Text = source;
+                string expected = chinese && source != "Custom objective." ? "消除{{M|埃哈尔科顿}}的威胁。" + StatusMark : source;
+                var lines = QuestLog.GetLinesForQuest(quest, IncludeTitle: false, Clip: false);
+                Check(lines.Any(line => line.Contains(expected)) && step.Text == source && step.Value == "Ehalcodon",
+                    "Wrong Nephilim objective display: " + string.Join(" / ", lines));
+            }
+        }
+        finally { (step.Hidden, step.Value, step.Text) = original; }
+        Console.WriteLine("Reclamation: original retreat event and popup flags; original quest log with both Nephilim objective frames.");
+    }
+
+    private static void VerifyDynamicQuestNames(bool chinese)
+    {
+        var item = new GameObject();
+        GC.SuppressFinalize(item);
+        item.SetBlueprint(new GameObjectBlueprint { Name = "Torch" });
+        item.Render = new Render { DisplayName = "torch", ParentObject = item };
+        var delivery = AccessTools.DeclaredMethod(typeof(FindASpecificItemDynamicQuestTemplate), nameof(FindASpecificItemDynamicQuestTemplate.init));
+        var baseName = AccessTools.DeclaredMethod(typeof(QuestDeliveryItemNamePatch), "BaseName");
+        var award = AccessTools.DeclaredMethod(typeof(DynamicQuestRewardElement_ChoiceFromPopulation), nameof(DynamicQuestRewardElement_ChoiceFromPopulation.award));
+        var awardCode = PatchProcessor.GetCurrentInstructions(award);
+        Check(PatchProcessor.GetCurrentInstructions(delivery).Count(op => op.Calls(baseName)) == 1
+            && awardCode.Count(op => op.Calls(AccessTools.DeclaredMethod(typeof(QuestRewardDisplayPatch), "ItemName"))) == 1
+            && awardCode.Count(op => op.Calls(AccessTools.DeclaredMethod(typeof(QuestRewardDisplayPatch), "Group"))) == 1,
+            "Missing original delivery item or reward grouping binding.");
+        string name = chinese ? "火炬" : "torch";
+        Check(QuestDeliveryItemNamePatch.BaseName(item.Render) == name && QuestRewardDisplayPatch.ItemName(item) == name
+            && item.Render.DisplayName == "torch", "The original reward and delivery item lost the same blueprint name.");
+        item.Render.DisplayName = "Custom item";
+        Check(QuestDeliveryItemNamePatch.BaseName(item.Render) == "Custom item" && QuestRewardDisplayPatch.ItemName(item) == "Custom item",
+            "A custom item name was overwritten.");
+        foreach (var entries in new[] { new List<string> { "{{Y|" + name + "}}" }, new List<string> { "{{Y|" + name + "}} {{W|x2}}", "{{G|罗盘}}" } })
+        {
+            const string context = "DynamicQuest entry list", source = "=entries.commaList=";
+            string expected = chinese ? string.Join("、", entries) + StatusMark : Strings._T(context, source).SetArgument("entries", entries).ToString();
+            Check(QuestRewardDisplayPatch.Group(context, source).SetArgument("entries", entries).ToString() == expected,
+                "Reward option lost its items, counts or colors.");
+        }
+        Console.WriteLine("Dynamic quest items: named delivery and reward name routes, one or multiple entries, counts and markup.");
     }
 
     private static void VerifyStepCompleted(Quest quest, QuestStep step, bool chinese)
@@ -1497,6 +1590,7 @@ internal static partial class QuestPreviewProbe
         Check(Harmony.GetPatchInfo(display)?.Postfixes.Count == 1 && Harmony.GetPatchInfo(render)?.Transpilers.Count == 1,
             "Harmony did not register the intended postfix and transpiler.");
         VerifyXmlQuestLabels(chinese, args[1], args[4], args[7], Path.GetDirectoryName(args[2]));
+        VerifyDynamicQuestNames(chinese);
 
         var redRock = new QuestStep { ID = RedRock, Name = RedRock, Text = RawBody, Optional = true, Collapse = true, XP = 25, Ordinal = 1 };
         var hidden = new QuestStep { ID = "Find the Vermin", Name = "Find the Vermin", Text = "hidden fixture", Hidden = true, Ordinal = 2 };

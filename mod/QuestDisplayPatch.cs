@@ -25,6 +25,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     {
         internal const string Scope = "HallelujahJeff.QudZh.Quests";
         internal const string QuestAlias = "hallelujahjeffQudZhQuest";
+        internal const string ReclamationScope = "QudL10n.QuestJournal.Reclamation";
         private const string RetryPrefix = "Reclamation, attempt #";
         private const string LocalizedRetryPrefix = "Reclamation（第 ";
         private const string LocalizedRetrySuffix = " 次尝试）";
@@ -86,11 +87,29 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         internal static string StepBody(string source, Quest quest, QuestStep step)
         {
-            if (IsChinese && quest.SystemType == typeof(SpreadPax))
+            if (!IsChinese || source == null || quest.ID == null || step.ID == null)
+                return source;
+            if (quest.SystemType == typeof(SpreadPax))
                 return SpreadPaxText.Step(quest, step.ID, source, title: false);
-            return IsChinese && source != null && quest.ID != null && step.ID != null
-                && TryText("body:" + Part(quest.ID) + Part(step.ID) + source, out string body) ? body : source;
+            if (TryText("body:" + Part(quest.ID) + Part(step.ID) + source, out string body))
+                return body;
+            if (quest.ID != "Reclamation" || step.ID != "Nephal" || string.IsNullOrEmpty(step.Value)
+                || !ScopedStringLoadPatch.TryGet(ReclamationScope, "Nephal", out string template))
+                return source;
+            const string stock = "Remove the threat of ";
+            string prefix = source.StartsWith(stock, StringComparison.Ordinal) ? stock : "消除 ";
+            string suffix = prefix == stock ? "." : " 的威胁。";
+            if (!source.StartsWith(prefix, StringComparison.Ordinal) || !source.EndsWith(suffix, StringComparison.Ordinal)
+                || source.Length <= prefix.Length + suffix.Length)
+                return source;
+            string name = source[prefix.Length..^suffix.Length];
+            return template.StartReplace().SetArgument("target", BlueprintName(step.Value, name), Silent: true).ToString();
         }
+
+        internal static string BlueprintName(string blueprint, string source)
+            => IsChinese && blueprint != null && source != null
+                && ScopedStringLoadPatch.TryGet("QudL10n.ItemEquipment.GeneratedName.Blueprint." + blueprint, source, out string translated)
+                ? NativeParameterReplacers.StripRoundMarks(translated) : source;
 
         internal static string Notice(string original, Quest quest, QuestStep step, string key)
         {
@@ -569,6 +588,75 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             {
                 code[sites[0]].opcode = OpCodes.Call;
                 code[sites[0]].operand = AccessTools.DeclaredMethod(typeof(QuestGiverLocationDisplayPatch), nameof(Location));
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(ReclamationSystem), nameof(ReclamationSystem.HandleEvent), new[] { typeof(EnteringZoneEvent) })]
+    internal static class ReclamationLeavingPatch
+    {
+        internal static DialogResult Prompt(string source, string sound, bool escape, DialogResult result, Action<DialogResult> callback)
+        {
+            if (QuestText.IsChinese && source != null && ScopedStringLoadPatch.TryGet(QuestText.ReclamationScope, source, out string translated))
+                source = translated;
+            return Popup.ShowYesNo(source, sound, escape, result, callback);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var popup = AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.ShowYesNo));
+            int key = code.FindIndex(op => op.LoadsConstant("MessageLeaving"));
+            int sink = code.FindIndex(op => op.Calls(popup));
+            if (key >= 0 && sink > key && code.Count(op => op.Calls(popup)) == 1)
+                code[sink].operand = AccessTools.DeclaredMethod(typeof(ReclamationLeavingPatch), nameof(Prompt));
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(FindASpecificItemDynamicQuestTemplate), nameof(FindASpecificItemDynamicQuestTemplate.init))]
+    internal static class QuestDeliveryItemNamePatch
+    {
+        internal static string BaseName(Render render) => QuestText.BlueprintName(render.ParentObject?.Blueprint, render.DisplayName);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var display = AccessTools.DeclaredField(typeof(Render), nameof(Render.DisplayName));
+            var mutation = AccessTools.DeclaredMethod(typeof(DynamicQuestContext), nameof(DynamicQuestContext.getQuestItemNameMutation));
+            int index = code.FindIndex(op => op.Calls(mutation));
+            if (index > 0 && code[index - 1].LoadsField(display))
+            {
+                code[index - 1].opcode = OpCodes.Call;
+                code[index - 1].operand = AccessTools.DeclaredMethod(typeof(QuestDeliveryItemNamePatch), nameof(BaseName));
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(DynamicQuestRewardElement_ChoiceFromPopulation), nameof(DynamicQuestRewardElement_ChoiceFromPopulation.award))]
+    internal static class QuestRewardDisplayPatch
+    {
+        internal static string ItemName(GameObject item) => QuestText.BlueprintName(item.Blueprint, item.DisplayNameOnlyDirect);
+
+        internal static ReplaceBuilder Group(string context, string source)
+            => QuestText.IsChinese && ScopedStringLoadPatch.TryGet("QudL10n.QuestJournal.RewardChoice", "Group", out string template)
+                ? template.StartReplace() : Strings._T(context, source);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var name = AccessTools.PropertyGetter(typeof(GameObject), nameof(GameObject.DisplayNameOnlyDirect));
+            var frame = AccessTools.DeclaredMethod(typeof(Strings), nameof(Strings._T), new[] { typeof(string), typeof(string) });
+            int item = code.FindIndex(op => op.Calls(name));
+            int group = code.FindIndex(op => op.LoadsConstant("DynamicQuest entry list"));
+            if (item >= 0 && group > item && group + 2 < code.Count
+                && code[group + 1].LoadsConstant("=entries.commaList=") && code[group + 2].Calls(frame))
+            {
+                code[item].opcode = OpCodes.Call;
+                code[item].operand = AccessTools.DeclaredMethod(typeof(QuestRewardDisplayPatch), nameof(ItemName));
+                code[group + 2].operand = AccessTools.DeclaredMethod(typeof(QuestRewardDisplayPatch), nameof(Group));
             }
             return code;
         }

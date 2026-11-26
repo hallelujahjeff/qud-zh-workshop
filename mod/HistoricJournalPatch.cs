@@ -197,6 +197,48 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(OpeningStory), nameof(OpeningStory.AddAccomplishment))]
+    internal static class OpeningStoryGospelPatch
+    {
+        internal static ReplaceBuilder Bind(ReplaceBuilder builder, string key, object value, bool silent, string domain)
+        {
+            if (QuestText.IsChinese && value is string source
+                && ((ReplaceBuilder.Core)builder).Target.ToString().Contains("=elementNoun=", StringComparison.Ordinal))
+            {
+                if (key == "elementNoun")
+                    builder.SetArgument("name", "=player.name=".StartReplace().ForceThirdPerson().ToString(), Silent: true);
+                string context = key == "color" ? "QudL10n.QuestJournal.OpeningColor" : "QudL10n.RightPanelLog.RustedArchNoun";
+                string id = key == "color" ? source : domain + "/" + source;
+                if (ScopedStringLoadPatch.TryGet(context, id, out string translated))
+                    value = NativeParameterReplacers.StripRoundMarks(translated);
+            }
+            return builder.SetArgument(key, value, silent);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
+        {
+            var code = instructions.ToList();
+            var domain = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.GetMythicDomain));
+            var set = AccessTools.DeclaredMethod(typeof(ReplaceBuilder), nameof(ReplaceBuilder.SetArgument),
+                new[] { typeof(string), typeof(object), typeof(bool) });
+            int draw = code.FindIndex(op => op.Calls(domain));
+            var args = Enumerable.Range(0, Math.Max(0, code.Count - 3)).Where(i =>
+                (code[i].LoadsConstant("color") || code[i].LoadsConstant("elementNoun"))
+                && code[i + 1].IsLdloc() && code[i + 2].opcode == OpCodes.Ldc_I4_0 && code[i + 3].Calls(set)).ToArray();
+            if (draw < 0 || args.Length != 2 || args[0] <= draw)
+                return code;
+            var selectedDomain = generator.DeclareLocal(typeof(string));
+            foreach (int index in args.Reverse())
+            {
+                code[index + 3].opcode = OpCodes.Call;
+                code[index + 3].operand = AccessTools.DeclaredMethod(typeof(OpeningStoryGospelPatch), nameof(Bind));
+                code.Insert(index + 3, new CodeInstruction(OpCodes.Ldloc, selectedDomain));
+            }
+            code.InsertRange(draw + 1, new[] { new CodeInstruction(OpCodes.Dup), new CodeInstruction(OpCodes.Stloc, selectedDomain) });
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(ZoneManager), nameof(ZoneManager.SetActiveZone), new[] { typeof(Zone) })]
     internal static class ZoneVisitRecordPatch
     {

@@ -339,6 +339,24 @@ internal static partial class QuestPreviewProbe
                 }
             }
             Check(checkedFields == entries.Count, "Quest narrative coverage differs from the two XML inputs: " + checkedFields);
+            var opening = AccessTools.DeclaredMethod(typeof(OpeningStory), nameof(OpeningStory.AddAccomplishment));
+            var bindOpening = AccessTools.DeclaredMethod(typeof(HallelujahJeff.QudZhWorkshopProbe.OpeningStoryGospelPatch), "Bind");
+            Check(PatchProcessor.GetCurrentInstructions(opening).Count(op => op.Calls(bindOpening)) == 2,
+                "Missing opening gospel bindings for the original color and mythic noun.");
+            JournalAPI.Accomplishments.Clear();
+            Stat.Rnd = new Random(21);
+            Stat.Rand = new Random(23);
+            Stat.Rnd4 = new Random(25);
+            OpeningStory.AddAccomplishment(chinese ? "乔帕" : "Joppa");
+            var first = JournalAPI.Accomplishments.Single();
+            Check(first.MuralCategory == MuralCategory.IsBorn && first.MuralWeight == MuralWeight.Medium && first.Revealed,
+                "Opening gospel changed the original journal entry metadata.");
+            string gospel = first.GospelText;
+            Check(chinese
+                ? gospel.Contains("乔帕") && gospel.Contains("岚") && gospel.Contains("中的")
+                    && !Regex.IsMatch(gospel, @"\b[A-Za-z]{2,}\b|=|<undefined")
+                : gospel.Contains("Joppa") && gospel.Contains("sky") && gospel.Contains("bathed in"),
+                "Wrong opening gospel after the original draws: " + gospel);
             var unknown = new Quest { ID = "Kith and Kin", Gospel = "custom journal text" };
             Check(Select(unknown, "Gospel", unknown.Gospel) == unknown.Gospel, "A custom quest narrative was overwritten.");
             var capitalize = AccessTools.DeclaredMethod(typeof(JournalAPI), "FinalizeEntryText");

@@ -898,3 +898,8 @@
 0600E44E,Qud.API.JournalMapNote+Categories.GetDisplayName,0.242.0,按分类键读取补充资源,双语验证三种地点分类并保留原分组键。
 06002BDC,Qud.UI.JournalLineData.set,0.242.0,日志分组使用独立的显示标签,用原版行数据构造验证缺失来源或分类和字面 Unknown。
 06002BE8,Qud.UI.JournalStatusScreen.UpdateViewFromData,0.242.0,识别原分组的缺失苏丹标题,验证原分组及绘制调用和缺失历史记录的颜色。
+0600758B,XRL.World.Quests.ReclamationSystem.HandleEvent,0.243.0,原撤退弹窗加载已知句式,双语运行原进入区域事件并检查取消及强制移动。
+0600759D,XRL.World.Quests.ReclamationSystem.SpawnNephilim,0.243.0,原任务日志投影援军正文,覆盖原版和语言包句式及带色首领名。
+0600A0ED,XRL.World.Parts.OpeningStory.AddAccomplishment,0.243.0,复用原色彩及神话名词抽取,双语运行纪事写入并核对元数据及英文代词。
+06005C4C,XRL.World.FindASpecificItemDynamicQuestTemplate.init,0.243.0,原命名前为蓝图名称应用已有译文,验证原命名调用及自定义名称回退。
+06005C72,XRL.World.DynamicQuestRewardElement_ChoiceFromPopulation.award,0.243.0,共享蓝图译名和奖励组模板,核对原分组调用和单组多件带颜色数量的输出。
