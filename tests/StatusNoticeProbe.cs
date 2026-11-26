@@ -79,6 +79,7 @@ internal static partial class QuestPreviewProbe
                 VerifyLiquidNotices(chinese, core, stock, workshop);
                 VerifyRewardAndSpeech(chinese, actor, other, workshop);
                 VerifyVillageDiscovery(chinese, core.Game, actor, other);
+                VerifyVillageSpeech(chinese, catalog);
                 VerifyEndingDisplays(chinese, core, catalog);
                 VerifyAscensionDisplays(chinese, core);
                 VerifyCreatureNotices(chinese, core, actor, other, workshop);

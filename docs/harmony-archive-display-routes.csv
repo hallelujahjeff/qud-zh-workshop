@@ -597,3 +597,7 @@
 0600AB68,XRL.World.Parts.NeutronFluxContainment.HandleEvent(BeginTakeActionEvent),0.196.0,中子流设备警报,步行和旅行共用警报正文。核对原电量倍率、旅行警报抑制与中断顺序。
 06009B82,XRL.World.Parts.Impaler.HandleEvent(InterruptAutowalkEvent),0.196.0,复验现有自动探索警告,原自动探索实跑有方向的停止理由与隐藏陷阱分支。
 06009B84,XRL.World.Parts.Impaler.HandleEvent(ObjectEnteredCellEvent),0.196.0,复验现有穿刺日志和浮字,双语实跑默认与废料币配置。保留颜色、日志先于伤害、不可见静默和原流血请求。
+06007E36,XRL.World.Conversations.IConversationElement.Prepare,0.197.0,村庄对白与尾声提问,接入原随机选择后的台词。双语核对药剂师、守护者、工匠、宠物以及村史提问。
+06007416,XRL.World.ZoneBuilders.VillageBase.placeStories,0.197.0,普通村史提问和回答,覆盖报信人和村史机器人的原摘要及正文入口。保留编号与事件后缀字段。
+0600749D,XRL.World.ZoneBuilders.VillageCodaBase.placeStories,0.197.0,尾声村史提问和回答,复用同一正文和提问模板，核对原颜色与同一对话出口。
+060026DC,Qud.API.JournalVillageNote.GetShortText,0.197.0,村史日志正文,双语核对六条固定村史、带色动态正文与原存储字段。

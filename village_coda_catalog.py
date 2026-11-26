@@ -9,6 +9,19 @@ from status_notice_catalog import MARK
 ENDING = "QudL10n.LOC-007969"
 DISCOVERY = "QudL10n.RightPanelLog.VillageDiscovery"
 STRUCTURES = "HallelujahJeff.QudZh.CodaStructure"
+GENERATED_SPEECH = "QudL10n.DialogueFaction.Generated"
+WARDEN_SPEECH = GENERATED_SPEECH + ".Warden"
+STORY_PROMPT = "QudL10n.LOC-011023"
+STORY_PROMPTS = {STORY_PROMPT, *(
+    "VillageBase placeStories " + route for route in (
+        "crier conversation default", "robot default conversation", "crier conversation prompt", "robot conversation prompt",
+    )
+)}
+STORY_NOTES = {"Journal - Village Notes, " + village for village in ("Joppa", "Kyakukya", "Yd")}
+VILLAGE_TRADE_SPEECH = {"Village " + route for route in (
+    "apothecary conversation intro low tier", "apothecary conversation intro", "apothecary conversation prompt",
+    "tinker conversation intro", "tinker conversation prompt",
+)}
 WALL_PLANKS = "{0} of {1} have been cut in a {2} style and bound together with {3} and "
 WALL_BONE = "Crack-stuck {0} binds together the stiff and {1} {2} of "
 CANVAS = "A leather wrought from the peeled and tanned {0} of {1} was hung in a fashion inspired by {2}."
@@ -51,6 +64,31 @@ def add_structures(root, inputs):
     ET.SubElement(root, "string", Context=STRUCTURES, ID="Style", Value="按「=word=」式样", QudL10nScoped="true")
 
 
+def add_speech(root, inputs):
+    terms = {"恶麦": "苦麦", "补剂": "补药", "刺果": "刺芒", "谦卑派": "苦荞派", "追猎心灵的家伙": "猎心者"}
+    lines = {}
+    for (scope, raw), node in inputs.items():
+        if scope == GENERATED_SPEECH and raw != "TombCultistGreeting":
+            text = CLEAN.sub("", value(node))
+            for original, reviewed in terms.items():
+                text = text.replace(original, reviewed)
+            lines[raw] = text
+    opener = "I know a lot about the town!"
+    lines[opener] = CLEAN.sub("", value(inputs["VillageBase placeStories crier conversation default", opener]))
+    entries = {(GENERATED_SPEECH, key): text + MARK for key, text in lines.items()}
+    entries.update({(scope, raw): CLEAN.sub("", value(node)) + MARK for (scope, raw), node in inputs.items()
+                    if scope in STORY_NOTES | STORY_PROMPTS | {WARDEN_SPEECH}})
+    question = entries[STORY_PROMPT, "Tell me about {{=color=|=snippet=}}..."]
+    for scope in STORY_PROMPTS:
+        if scope.endswith("conversation prompt"):
+            entries[scope, "Tell me about {{=mainColor=|=snippet=}}..."] = question.replace("=color=", "=mainColor=")
+    for scope, raw in inputs:
+        if scope in VILLAGE_TRADE_SPEECH:
+            entries[scope, raw] = "~".join(lines[part] + MARK for part in raw.split("~"))
+    for (scope, raw), text in sorted(entries.items()):
+        ET.SubElement(root, "string", Context=scope, ID=raw, Value=text, QudL10nScoped="true")
+
+
 def add(catalog, merged):
     root = ET.fromstring(catalog)
     existing = {(node.get("Context") or "", node.get("ID")) for node in root.iter("string")}
@@ -75,4 +113,5 @@ def add(catalog, merged):
                              "并在砂砾门工匠修士的指导下，教=mayor.name|reviewZhCodaPlace=在疫病留下的肥沃地带种植"))
         ET.SubElement(root, "string", Context=context, ID=raw, Value=text + MARK, QudL10nScoped="true")
     add_structures(root, inputs)
+    add_speech(root, inputs)
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)

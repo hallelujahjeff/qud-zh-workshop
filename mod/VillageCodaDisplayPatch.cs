@@ -9,13 +9,156 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using HarmonyLib;
     using HistoryKit;
     using Newtonsoft.Json.Linq;
+    using Qud.API;
+    using XRL;
     using XRL.Language;
     using XRL.UI;
     using XRL.World;
+    using XRL.World.Conversations;
     using XRL.World.Parts;
     using XRL.World.Text;
     using XRL.World.Text.Attributes;
     using XRL.World.ZoneBuilders;
+    using ColorUtility = ConsoleLib.Console.ColorUtility;
+
+    [HarmonyPatch(typeof(IConversationElement), nameof(IConversationElement.Prepare))]
+    internal static class GeneratedVillageSpeechPatch
+    {
+        private const string Scope = "QudL10n.DialogueFaction.Generated";
+        private const string StoryScope = "QudL10n.LOC-011023";
+        private const string StoryPrompt = "Tell me about {{=color=|=snippet=}}...";
+        private const string StoryPrefix = "Tell me about {{";
+        private const string StorySuffix = "}}...";
+
+        private static string Present(string raw, IConversationElement element)
+        {
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(raw))
+                return raw;
+            var speaker = The.Speaker;
+            string translated = speaker?.GetIntProperty("VillageWarden") == 1 ? ClassicInterfaceText.Find(Scope + ".Warden", raw) : null;
+            translated ??= ClassicInterfaceText.Find(Scope, raw);
+            if (translated != null)
+                return translated;
+            if (element is not Choice || speaker?.Blueprint is not ("Village Crier" or "Village Robot")
+                || !raw.StartsWith(StoryPrefix, StringComparison.Ordinal) || !raw.EndsWith(StorySuffix, StringComparison.Ordinal))
+                return raw;
+            int separator = raw.IndexOf('|', StoryPrefix.Length);
+            int end = raw.Length - StorySuffix.Length;
+            if (separator <= StoryPrefix.Length || separator >= end)
+                return raw;
+            return CharacterSheetText.Frame(StoryScope, StoryPrompt,
+                ("color", raw.Substring(StoryPrefix.Length, separator - StoryPrefix.Length)),
+                ("snippet", raw.Substring(separator + 1, end - separator - 1))) ?? raw;
+        }
+
+        private static void Postfix(IConversationElement __instance)
+        {
+            if (QuestText.IsChinese && The.Speaker?.GetIntProperty("VillageWarden") == 1)
+                __instance.Text = ClassicInterfaceText.Find(Scope + ".Warden", __instance.Text) ?? __instance.Text;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var draw = AccessTools.DeclaredMethod(typeof(global::Extensions), nameof(global::Extensions.GetRandomSubstring),
+                new[] { typeof(string), typeof(char), typeof(bool), typeof(Random) });
+            foreach (var op in instructions)
+            {
+                yield return op;
+                if (op.Calls(draw))
+                {
+                    yield return CodeInstruction.LoadArgument(0);
+                    yield return CodeInstruction.Call(typeof(GeneratedVillageSpeechPatch), nameof(Present));
+                }
+            }
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class VillageStoryDisplayPatch
+    {
+        private static readonly char[] SentenceEnds = { '。', '？', '！' };
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.DeclaredMethod(typeof(VillageBase), nameof(VillageBase.placeStories)),
+            AccessTools.DeclaredMethod(typeof(VillageCodaBase), nameof(VillageCodaBase.placeStories)),
+        };
+
+        internal static string Body(JournalVillageNote note)
+        {
+            string raw = note.Text;
+            if (string.IsNullOrEmpty(raw))
+                return raw;
+            int suffix = raw.LastIndexOf('|');
+            if (suffix >= 0 && long.TryParse(raw.Substring(suffix + 1), out _))
+                raw = raw.Substring(0, suffix);
+            string scope = note.ID switch {
+                "JoppaSecret1" or "JoppaSecret2" => "Journal - Village Notes, Joppa",
+                "KyakukyaSecret1" or "KyakukyaSecret2" => "Journal - Village Notes, Kyakukya",
+                "YdFreeholdSecret1" or "YdFreeholdSecret2" => "Journal - Village Notes, Yd",
+                _ => null,
+            };
+            return scope == null ? raw : ClassicInterfaceText.Find(scope, raw) ?? raw;
+        }
+
+        private static string StoryOptionBody(JournalVillageNote note) => QuestText.IsChinese ? Body(note) : note.Text.Split('|')[0];
+
+        private static string StorySnippet(JournalVillageNote note, int spaces, int characters)
+        {
+            if (!QuestText.IsChinese)
+                return note.Text.Snippet(spaces, characters);
+            string plain = ColorUtility.StripFormatting(NativeParameterReplacers.StripRoundMarks(Body(note))) ?? "";
+            int boundary = plain.IndexOfAny(SentenceEnds);
+            if (boundary >= 0 && boundary < characters)
+                return plain.Substring(0, boundary);
+            int length = Math.Min(characters, plain.Length);
+            if (length > 0 && length < plain.Length && char.IsHighSurrogate(plain[length - 1]))
+                length--;
+            return plain.Substring(0, length);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var text = AccessTools.Field(typeof(IBaseJournalEntry), nameof(IBaseJournalEntry.Text));
+            var snippet = AccessTools.DeclaredMethod(typeof(global::Extensions), nameof(global::Extensions.Snippet));
+            var split = AccessTools.DeclaredMethod(typeof(string), nameof(string.Split), new[] { typeof(char), typeof(StringSplitOptions) });
+            var information = AccessTools.DeclaredMethod(typeof(ConversationsAPI), nameof(ConversationsAPI.addSimpleRootInformationOption));
+            for (int i = 0; i < code.Count; i++)
+            {
+                var op = code[i];
+                if (op.LoadsField(text) && i + 6 < code.Count)
+                {
+                    if (code[i + 1].LoadsConstant('|') && code[i + 2].LoadsConstant(0) && code[i + 3].Calls(split)
+                        && code[i + 4].LoadsConstant(0) && code[i + 5].opcode == OpCodes.Ldelem_Ref && code[i + 6].Calls(information))
+                    {
+                        yield return CodeInstruction.Call(typeof(VillageStoryDisplayPatch), nameof(StoryOptionBody)).MoveLabelsFrom(op);
+                        i += 5;
+                        continue;
+                    }
+                    if (code[i + 3].Calls(snippet))
+                    {
+                        var firstArgument = code[++i];
+                        firstArgument.labels.AddRange(op.labels);
+                        yield return firstArgument;
+                        yield return code[++i];
+                        yield return CodeInstruction.Call(typeof(VillageStoryDisplayPatch), nameof(StorySnippet)).MoveLabelsFrom(code[++i]);
+                        continue;
+                    }
+                }
+                yield return op;
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(JournalVillageNote), nameof(JournalVillageNote.GetShortText))]
+    internal static class VillageJournalBodyPatch
+    {
+        private static void Postfix(JournalVillageNote __instance, ref string __result)
+        {
+            if (QuestText.IsChinese)
+                __result = VillageStoryDisplayPatch.Body(__instance);
+        }
+    }
 
     [HarmonyPatch(typeof(VillageCoda), nameof(VillageCoda.GenerateEndEvent))]
     internal static class CodaEndingPatch

@@ -65,7 +65,8 @@ from reward_and_speech_catalog import (
     PRONOUN_EXCHANGE, PSYCHE, RECEIVE_ITEM, RESHEPH_APPOINTMENT, REWARD, TAKEN_ITEM,
     WATER_RITUAL_FAILURE, WATER_RITUAL_SCOPES, WRAPPER,
 )
-from village_coda_catalog import ENDING, DISCOVERY, STRUCTURES as CODA_STRUCTURES
+from village_coda_catalog import (ENDING, DISCOVERY, GENERATED_SPEECH, STORY_PROMPTS, VILLAGE_TRADE_SPEECH,
+                                  STRUCTURES as CODA_STRUCTURES)
 from end_game_catalog import CONFIRM, CULT, LEADERBOARD, SAVE_RESULT, SAVED_RUN, SCORE_TITLE, SCOREBOARD
 from creature_notice_catalog import RUNTIME_FIELDS, TEMPERATURES
 from remaining_notice_catalog import (ADJUNCT, BAETYL_FRAMES, CATEGORY_FRAME, CONK, CONSUMED, DEPLOYMENT_NAME_SCOPES, DISASSEMBLY, DISASSEMBLY_ENTRY, DISCHARGE, DISK_DISPLAY, END_LOOKUPS, FOOD_SCOPE, ITEM_NAMING, POWER_DEVICE, POWER_FAILURE, POWER_SWITCH, PROCESSING, RECHARGE, RECOVERY_BLEED_ACTIONS, RECOVERY_NARRATIVE, RECOVERY_SCOPE, RELIC_NAMES, RITUAL, THROWN_IMPACT, TONIC_TARGET, TONIC_USE,
@@ -335,6 +336,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update({POWER_SWITCH, POWER_DEVICE, POWER_FAILURE, PROCESSING, THROWN_IMPACT, TONIC_TARGET, TONIC_USE})
     # These frames run through the stock structure generators with actual object and spice arguments.
     runtime_only.add(CODA_STRUCTURES)
+    runtime_only.update(VILLAGE_TRADE_SPEECH | {GENERATED_SPEECH})
     # These templates run through the native Look and implant events with their original typed arguments.
     runtime_only.update({INSPECT_EFFECT, INSPECT_GENDER, IMPLANT_RULES, IMPLANT_DYNAMIC, IMPLANT_SOCIAL, *INSPECT_LISTS})
     runtime_only.update(IMPLANT_SOFTWARE)
@@ -404,6 +406,11 @@ def verify(game, merged, review, audit, out, payload):
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if case["context"] in TRANSMUTATION_FRAMES | {GRAFT_DETAILS, MUTATION_RULE}:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
+        if case["context"] in STORY_PROMPTS:
+            expected = case["expected"]
+            if case["context"].endswith("conversation prompt"):
+                expected = expected.replace("的事……", "……")
+            fixtures[index] = case = dict(case, expected=expected, suffix=STATUS_MARK)
         if case["context"].startswith((REALITY_FAILURE, SHORT_CIRCUIT)):
             fixtures[index] = case = dict(case, expected=case["expected"].replace("迸出四溅的火花", "突然火花四溅"), suffix=STATUS_MARK)
         if case["context"] in COLLISION_NOTICES:

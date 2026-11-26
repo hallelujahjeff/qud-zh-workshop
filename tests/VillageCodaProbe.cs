@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Xml.Linq;
 using HarmonyLib;
 using HistoryKit;
 using Qud.API;
@@ -9,13 +10,150 @@ using XRL.Collections;
 using XRL.Core;
 using XRL.Language;
 using XRL.Rules;
+using XRL.UI;
 using XRL.World;
+using XRL.World.Conversations;
 using XRL.World.Parts;
 using XRL.World.ZoneBuilders;
 using Strings = XRL.Language.Strings;
 
 internal static partial class QuestPreviewProbe
 {
+    private static void VerifyVillageSpeech(bool chinese, string catalog)
+    {
+        const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
+        var route = AccessTools.TypeByName(ns + "VillageStoryDisplayPatch");
+        var body = AccessTools.Method(route, "StoryOptionBody");
+        var snippet = AccessTools.Method(route, "StorySnippet");
+        foreach (Type village in new[] { typeof(VillageBase), typeof(VillageCodaBase) })
+        {
+            var code = PatchProcessor.GetCurrentInstructions(AccessTools.DeclaredMethod(village, "placeStories"));
+            Check(code.Count(op => op.Calls(body)) == 2 && code.Count(op => op.Calls(snippet)) == 2
+                && code.Count(op => op.Calls(AccessTools.DeclaredMethod(typeof(ConversationsAPI), nameof(ConversationsAPI.addSimpleRootInformationOption)))) == 2,
+                "Both stock story speakers must use the journal projection: " + village.Name);
+        }
+
+        var previousSpeaker = ConversationUI.Speaker;
+        var previousRandom = Stat.Rand;
+        var speaker = new GameObject { Render = new Render { DisplayName = "village speaker" }, GenderName = "neuter", PronounSetName = "" };
+        GC.SuppressFinalize(speaker);
+        string Prepare(IConversationElement element, string raw, int seed = 0)
+        {
+            var blueprint = new ConversationXMLBlueprint { ID = "VillageSpeechProbe", Name = element is Choice ? "Choice" : "Node" };
+            ConversationsAPI.AddText(blueprint, Text: raw);
+            element.Load(blueprint);
+            Stat.Rand = new Random(seed);
+            element.Prepare();
+            Check(element.Texts.Single().Text == raw && element.ID == blueprint.CardinalID, "Presentation changed the stored conversation source.");
+            return element.GetDisplayText();
+        }
+
+        try
+        {
+            ConversationUI.Speaker = speaker;
+            speaker.SetBlueprint(new GameObjectBlueprint { Name = "fixture apothecary" });
+            var fields = XElement.Load(catalog).Elements("string").ToLookup(node => (string)node.Attribute("Context"));
+            const string dialogue = "QudL10n.DialogueFaction.Generated";
+            var generated = fields[dialogue].ToDictionary(node => (string)node.Attribute("ID"), node => (string)node.Attribute("Value"));
+            foreach (var (scope, count) in new[] { ("Village apothecary conversation intro low tier", 4), ("Village apothecary conversation intro", 8) })
+            {
+                string stock = (string)fields[scope].Single().Attribute("ID");
+                string loaded = Strings._S(scope, stock);
+                var seen = new HashSet<string>();
+                for (int seed = 0; seed < 256 && seen.Count < count; seed++)
+                {
+                    Stat.Rand = new Random(seed);
+                    string draw = stock.GetRandomSubstring('~', Trim: true);
+                    int expectedRandom = Stat.Rand.Next();
+                    string expected = chinese ? generated[draw] : GameText.VariableReplace(draw, speaker);
+                    foreach (string source in new[] { stock, loaded })
+                    {
+                        string display = Prepare(new Node(), source, seed);
+                        Check(display == expected && Stat.Rand.Next() == expectedRandom,
+                            "The original apothecary draw or formal address changed: " + display + " / " + expected);
+                    }
+                    seen.Add(draw);
+                }
+                Check(seen.Count == count && loaded.Split('~').Length == count, "Not all original apothecary variants were reached.");
+            }
+            foreach (var (raw, choice) in new[] { ("Live and drink.", true), ("Live and drink, tinker.", true),
+                ("*does not react*", false), ("I know a lot about the town!", false) })
+            {
+                string actual = Prepare(choice ? new Choice() : new Node(), raw);
+                Check(actual == (chinese ? generated[raw] : raw), "The generated village greeting or reply lost its original text: " + actual);
+            }
+            string pet = Strings._S("Village pet conversation intro", "*does not react*");
+            Check(Prepare(new Node(), pet) == (chinese ? "*毫无反应*" : "*does not react*"),
+                "The regular village pet no longer uses its existing XML reply.");
+            string tinker = (string)fields["Village tinker conversation intro"].Single().Attribute("ID");
+            foreach (string source in new[] { tinker, Strings._S("Village tinker conversation intro", tinker) })
+                Check(Prepare(new Node(), source) == (chinese ? generated[tinker] : GameText.VariableReplace(tinker, speaker)),
+                    "The generated tinker offer lost the shared template.");
+            foreach (var (scope, raw) in new[] { ("Village apothecary conversation prompt", "Live and drink."),
+                ("Village tinker conversation prompt", "Live and drink, tinker.") })
+                Check(Prepare(new Choice(), Strings._S(scope, raw)) == (chinese ? generated[raw] : raw),
+                    "The existing village farewell source lost its prepared display.");
+            speaker.SetIntProperty("VillageWarden", 1);
+            foreach (var entry in fields[dialogue + ".Warden"])
+            {
+                string raw = (string)entry.Attribute("ID");
+                string shown = Prepare(new Node(), raw);
+                string expected = chinese ? (string)entry.Attribute("Value") : raw;
+                Check(shown == expected, "A warden address or greeting failed after stock preparation: " + raw + " / " + shown + " / " + expected);
+            }
+            speaker.SetIntProperty("VillageWarden", 0);
+            Check(Prepare(new Node(), "Watch yourself, nomad.") == "Watch yourself, nomad.", "A custom non-warden line was localized as a warden.");
+
+            const string rawStory = "{{G|先民建起了茅屋。}}村民在屋旁种下了树。|123";
+            const string preserved = "{{G|先民建起了茅屋。}}村民在屋旁种下了树。";
+            var note = new JournalVillageNote { ID = "FixtureNote", Text = rawStory, History = "" };
+            foreach (string blueprint in new[] { "Village Crier", "Village Robot" })
+            {
+                speaker.SetBlueprint(new GameObjectBlueprint { Name = blueprint });
+                var options = new[] { "C", "Y" };
+                foreach (string color in options)
+                {
+                    string summary = (string)snippet.Invoke(null, new object[] { note, 4, 10 });
+                    string detail = (string)body.Invoke(null, new[] { note });
+                    string stockPrompt = "Tell me about {{" + color + "|" + summary + "}}...";
+                    string shown = Prepare(new Choice(), stockPrompt);
+                    var nativeScope = "VillageBase placeStories " + (blueprint == "Village Crier" ? "crier" : "robot") + " conversation prompt";
+                    string native = Strings._T(nativeScope, "Tell me about {{=mainColor=|=snippet=}}...")
+                        .SetArgument("mainColor", color).SetArgument("snippet", summary).ToString();
+                    Check(detail == (chinese ? preserved : rawStory.Split('|')[0]) && note.Text == rawStory
+                        && shown == (chinese ? "跟我说说{{" + color + "|先民建起了茅屋}}……" + StatusMark : GameText.VariableReplace(stockPrompt, speaker))
+                        && native == (chinese ? shown : stockPrompt),
+                        "The village story changed its source, suffix, snippet or color: " + shown + " / " + detail + " / " + native);
+                }
+            }
+            Check(note.GetShortText() == preserved, "The original journal body was truncated at an embedded color separator.");
+            speaker.SetBlueprint(new GameObjectBlueprint { Name = "fixture third-party" });
+            Check(Prepare(new Choice(), "Tell me about {{G|authored lore}}...") == "Tell me about {{G|authored lore}}...",
+                "The village story prompt localized a third-party conversation.");
+            foreach (var (scope, ids) in new[] { ("Joppa", new[] { "JoppaSecret1", "JoppaSecret2" }),
+                ("Kyakukya", new[] { "KyakukyaSecret2", "KyakukyaSecret1" }), ("Yd", new[] { "YdFreeholdSecret1", "YdFreeholdSecret2" }) })
+            {
+                var entries = fields["Journal - Village Notes, " + scope].ToArray();
+                Check(entries.Length == 2, "Missing fixed village history text: " + scope);
+                foreach (var (entry, id) in entries.Zip(ids, (entry, id) => (entry, id)))
+                {
+                    string raw = (string)entry.Attribute("ID");
+                    note.ID = id;
+                    note.Text = raw + "|456";
+                    string expected = chinese ? (string)entry.Attribute("Value") : raw;
+                    Check(note.GetShortText() == expected && (string)body.Invoke(null, new[] { note }) == expected && note.Text == raw + "|456",
+                        "The original journal and village story did not share the same localized fixed body.");
+                }
+            }
+        }
+        finally
+        {
+            ConversationUI.Speaker = previousSpeaker;
+            Stat.Rand = previousRandom;
+        }
+        Console.WriteLine("Village speech: all apothecary draws, warden and tinker greetings, crier and robot colors, six fixed journal stories and raw identity passed.");
+    }
+
     private static void VerifyCodaEndings(bool chinese)
     {
         if (AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.CodaEndingPatch") == null)
