@@ -215,6 +215,26 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(Combat), nameof(Combat.ThrowWeapon))]
+    internal static class ThrowWeaponFailurePatch
+    {
+        private const string MissingWeapon = "You do not have a thrown weapon equipped.";
+
+        private static string Translate(string original)
+            => ClassicInterfaceText.Find("QudL10n.CombatDamage.Feedback", original) ?? original;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var fail = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Fail), new[] { typeof(string) });
+            int[] sites = Enumerable.Range(0, code.Count - 1).Where(i => code[i].LoadsConstant(MissingWeapon)
+                && code[i + 1].Calls(fail) && PlaceNameGenerationPatch.Unlabelled(code[i + 1])).ToArray();
+            if (sites.Length == 1)
+                code.Insert(sites[0] + 1, CodeInstruction.Call(typeof(ThrowWeaponFailurePatch), nameof(Translate)));
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(GameObject), nameof(GameObject.PerformThrow))]
     internal static class ThrowNoticePatch
     {

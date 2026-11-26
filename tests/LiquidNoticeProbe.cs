@@ -1832,7 +1832,23 @@ internal static partial class QuestPreviewProbe
     private static void VerifySoupNotices(bool chinese, XRLCore core, Zone zone, GameObject container, GameObject target,
         BaseLiquid soup, BaseLiquid blood, LiquidVolume pool, MethodInfo lookup)
     {
+        const string scope = "QudL10n.RightPanelLog.SoupSludgeSpawner.";
         var part = new LiquidSoupSpawner { Liquid = soup };
+        var process = AccessTools.DeclaredMethod(typeof(LiquidSoupSpawner), nameof(LiquidSoupSpawner.ProcessTurns));
+        var code = PatchProcessor.GetCurrentInstructions(process);
+        foreach (var (fieldName, fallback) in new[] {
+            (nameof(part.StartMessage), part.StartMessage), (nameof(part.SpawnMessage), part.SpawnMessage),
+            (nameof(part.StopMessage), part.StopMessage),
+        })
+        {
+            var field = AccessTools.DeclaredField(typeof(LiquidSoupSpawner), fieldName);
+            Check(Enumerable.Range(0, code.Count - 2).Count(i => code[i].LoadsField(field)
+                && code[i + 1].LoadsConstant(scope + fieldName) && code[i + 2].Calls(lookup)) == 1,
+                "The original soup recipe did not route its configured " + fieldName + " to the language catalog.");
+            string selected = (string)lookup.Invoke(null, new object[] { fallback, scope + fieldName });
+            Check(chinese ? selected != fallback && selected.EndsWith(StatusMark) : selected == fallback,
+                "The default soup recipe message did not resolve in the selected language: " + selected);
+        }
         if (chinese)
         {
             part.StartMessage = "原生汤开始与=liquid.name=发生反应=subject.to.the.direction|wrap:（:）=。";
@@ -1861,7 +1877,7 @@ internal static partial class QuestPreviewProbe
             lastThreat = null;
             Check(part.ProcessTurns(pool, container, 1) && container.GetIntProperty("SoupCounter") == -5
                 && lastThreat == (chinese ? "液体的反应停止了。" + StatusMark : part.StopMessage), "A depleted soup reaction emitted the wrong stop notice.");
-            string pattern = (string)lookup.Invoke(null, new object[] { part.SpawnMessage, "QudL10n.RightPanelLog.SoupSludgeSpawner.SpawnMessage" });
+            string pattern = (string)lookup.Invoke(null, new object[] { part.SpawnMessage, scope + nameof(part.SpawnMessage) });
             string spawned = pattern.StartReplace().SetSubject(container).SetObject(target).ToString();
             Check(chinese ? spawned == "正在反应的液体凝成了{{G|软泥怪}}。" + StatusMark : spawned.Contains("congeal into"),
                 "The soup spawn template lost its creature or markup: " + spawned);

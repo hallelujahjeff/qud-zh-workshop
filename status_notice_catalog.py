@@ -575,6 +575,8 @@ def add(catalog, merged, release, audit):
     juke_solid = value(inputs["QudL10n.LOC-014778", "You cannot juke into =target.exactDefiniteName=."])
     write(JUKE_FAILURES, "JukeSolid", CLEAN.sub("", juke_solid).replace("=target.exactDefiniteName|reviewZhReference=", "=target=") + MARK)
     write(JUKE_FAILURES, "Juke where?", "往哪个方向闪避？" + MARK)
+    missing_throw_weapon = "You do not have a thrown weapon equipped."
+    write(JUKE_FAILURES, missing_throw_weapon, CLEAN.sub("", value(inputs[JUKE_FAILURES, missing_throw_weapon])) + MARK)
 
     loss_context = "QudL10n.RightPanelLog.CirculatoryLoss"
     for key in ("bleeding", "leaking", "oozing", "fluxing", "hemorrhaging"):

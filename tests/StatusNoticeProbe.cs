@@ -409,10 +409,19 @@ internal static partial class QuestPreviewProbe
         {
             fixture.Patch(AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.ShowYesNoCancel)),
                 prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(CancelThrowTarget))));
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.ShowFail)),
+                prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(CaptureConversationFailure))));
             fixture.Patch(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.IsVisible), Type.EmptyTypes),
                 prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(FixtureArcVisibility))));
             player.Body = body;
             weapon.Physics._Equipped = player;
+            lastPopup = null;
+            Check(!Combat.ThrowWeapon(player, Weapons: Array.Empty<GameObject>()) && body._Body._Equipped == weapon
+                && lastPopup == (chinese ? "你没有装备投掷武器。" + StatusMark : "You do not have a thrown weapon equipped."),
+                "The original missing throwable branch changed its refusal or equipment: " + lastPopup);
+            lastPopup = null;
+            Check(!Combat.ThrowWeapon(target, Weapons: Array.Empty<GameObject>()) && lastPopup == null,
+                "A non-player throwable refusal generated a player popup.");
             PronounSet.DefaultPlayer = new PronounSet(_Reflexive: "yourself");
             throwPrompt = null;
             Check(!player.PerformThrow(weapon, player.CurrentCell, player, Phase: 1) && weapon.EquippedOn() == body._Body
@@ -438,9 +447,10 @@ internal static partial class QuestPreviewProbe
             weapon.Physics._Equipped = null;
             target.Render.Visible = true;
             PronounSet.DefaultPlayer = oldPronouns;
+            lastPopup = null;
             stepOutput.Clear();
         }
-        System.Console.WriteLine("Throw: three original hit bindings and four fragment samples; stock impact visibility and canceled self-target passed.");
+        System.Console.WriteLine("Throw: original empty-equipment refusal, impact visibility, and canceled self-target passed; three hit bindings and four fragment samples.");
     }
 
     private static bool tonicAllows;

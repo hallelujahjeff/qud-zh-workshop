@@ -637,3 +637,16 @@
 0600C074,XRL.World.Parts.ThinWorld.RunThinWorldIntroSequence,0.204.0,薄界入场文字,原纪事写入和五行控制台文字均已双语核对。保留原地址和输出顺序。
 0600C075,XRL.World.Parts.ThinWorld.TransitToThinWorld,0.204.0,安葬纪事及结算,补齐原安葬纪事。复验同场结算说明和现代字幕的既有中文。
 0600C078,XRL.World.Parts.ThinWorld.ReturnToQud,0.204.0,返回物质世界的纪事,沿原剧情阶段把重获躯体写入日志。保留原调用与成就触发。
+06009840,XRL.World.Parts.Combat.ThrowWeapon,0.205.0,投掷武器为空的拒绝,双语实跑原弹窗和返回值。保留装备与原失败路径。
+06003C4B,XRL.Liquids.Parts.SoupSludgeSpawner.ProcessTurns,0.205.0,核验液体反应三种显示,默认字段与液体资源均经原出口查表。实跑启动和停止并回放凝聚句式。
+06009AC3,XRL.World.Parts.FallsApart.TurnTick,0.205.0,核验散架显示,双语实跑原到期以及玩家死亡页和两条同伴渠道。复验普通对象的默认和脱水文案。
+060062FE,XRL.World.GameObject.Explode,0.205.0,核验直接爆炸死因,原普通和中子直接死亡与已有共用死亡显示匹配。回放原死因和结算。
+06008F29,XRL.World.Effects.WakingDream.Award,0.205.0,核验梦境崩塌死因,原生模板结果回放玩家死亡页、纪事和结算。
+0600928D,XRL.World.Parts.Physics.CheckThresholds,0.205.0,核验汽化死因,原温度阈值的死因匹配已有模板和三个玩家出口。
+0600A3FA,XRL.World.Parts.Gas.Dissipate,0.205.0,核验消散死因,原到期的固定死因匹配已有共用死亡模板。
+0600A78C,XRL.World.Parts.CyclopeanPrism.HandleEvent,0.205.0,核验棱镜死因,原完整死因和共用死亡模板逐字对应。
+0600A951,XRL.World.Parts.GenocideCurio.HandleEvent,0.205.0,核验存在支撑丧失死因,原固定原因通过双语共用死亡显示回放。
+0600B0F9,XRL.World.Parts.DestroyContiguous.ChainDestroy,0.205.0,核验连锁抹除死因,原固定原因通过双语共用死亡显示回放。
+0600C339,XRL.World.Parts.Skill.Axe_Decapitate.Decapitate,0.205.0,核验斩首和致命断肢死因,两条原原因绑定攻击者并回放带颜色的角色名。
+0600CC44,XRL.World.Parts.Mutation.StoneGaze.FireLine,0.205.0,核验石化死因,回放原原因并用带颜色的施术者名称。
+06009D40,XRL.World.Parts.Stomach.HandleEvent,0.205.0,核验缺水死因,原生查表结果经 CheckHP 进入死亡显示。实跑原成就及结算。

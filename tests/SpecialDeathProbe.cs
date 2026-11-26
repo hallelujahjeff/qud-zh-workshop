@@ -447,6 +447,30 @@ internal static partial class QuestPreviewProbe
                 Finished(raw, chinese ? Render(key, killer: "{{R|裂颚}}") : raw, dated: true);
             }
 
+            const string collapse = "You fell apart.";
+            var collapsingPlayer = Start();
+            new FallsApart { ParentObject = collapsingPlayer, TurnsLeft = 1, Duration = "1" }.TurnTick(0, 1);
+            Finished(collapse, chinese ? Render(collapse) : collapse, dated: true);
+            foreach (bool logOnly in new[] { false, true })
+            {
+                var leader = Start();
+                string name = chinese ? "{{Y|绒尾}}" : "{{Y|Fuzz Tail}}";
+                var follower = Person(name);
+                follower.Brain = new Brain { ParentObject = follower };
+                ((GameObjectReference)AccessTools.Field(typeof(Brain), "LeaderReference").GetValue(follower.Brain)).Object = leader;
+                if (logOnly)
+                    follower.SetIntProperty("NoFollowerDeathPopup", 1);
+                string english = "Your companion, " + name + ", died. " + follower.It + " fell apart.";
+                lastPopup = null;
+                stepOutput.Clear();
+                new FallsApart { ParentObject = follower, TurnsLeft = 1, Duration = "1", Message = "" }.TurnTick(0, 1);
+                string output = logOnly ? stepOutput.Single().Message : lastPopup;
+                Check(output == (chinese ? "你的同伴" + Render(collapse, person: name) : english)
+                    && core.Game.Running && (logOnly ? lastPopup == null : stepOutput.Count == 0),
+                    "Fall-apart death changed the companion notice or its channel: " + output);
+            }
+            System.Console.WriteLine("Fall-apart deaths: original player and companion expiry, including the optional log-only notification.");
+
             var hit = Start();
             var physics = hit.Physics;
             var damage = new Damage(1);
