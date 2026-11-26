@@ -3,6 +3,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System;
     using System.Collections.Generic;
     using System.Linq;
+    using System.Reflection;
     using System.Reflection.Emit;
     using System.Runtime.CompilerServices;
     using HarmonyLib;
@@ -208,6 +209,30 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 new CodeInstruction(OpCodes.Ldc_I4_0), new CodeInstruction(OpCodes.Call, present),
             });
             return code;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class DebugDeathConfirmationPatch
+    {
+        private const string Prompt = "DEBUG: Do you really want to die?";
+
+        private static string Present(string source) => DebugToolText.Literal("CheckpointingSystem ReallyWantToDie", source);
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Destroy));
+            yield return AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Die));
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            foreach (var op in instructions)
+            {
+                yield return op;
+                if (op.LoadsConstant(Prompt))
+                    yield return CodeInstruction.Call(typeof(DebugDeathConfirmationPatch), nameof(Present));
+            }
         }
     }
 }

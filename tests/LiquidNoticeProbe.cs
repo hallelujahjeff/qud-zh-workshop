@@ -477,6 +477,8 @@ internal static partial class QuestPreviewProbe
         var pourOriginal = PatchProcessor.GetOriginalInstructions(pour);
         var glitchObject = AccessTools.Method(typeof(BaseGlitchPart), nameof(BaseGlitchPart.GlitchObject));
         var glitchZone = AccessTools.Method(typeof(BaseGlitchPart), nameof(BaseGlitchPart.GlitchZone));
+        var wishTransmute = AccessTools.DeclaredMethod(typeof(BaseGlitchPart), nameof(BaseGlitchPart.WishTransmute));
+        var transmuteObject = AccessTools.DeclaredMethod(typeof(Transmutation), nameof(Transmutation.TransmuteObject));
         var glitchVolume = Method("GlitchLiquidNoticePatch", "Present");
         Bound(pour, warmZone, 1);
         Bound(pour, warmJournal, 2);
@@ -494,6 +496,11 @@ internal static partial class QuestPreviewProbe
         Check(objectCall > 0 && pourOriginal[objectCall - 1].LoadsField(AccessTools.Field(typeof(GlitchOnPour), nameof(GlitchOnPour.MessageObject)))
             && PatchProcessor.GetOriginalInstructions(glitchZone).Any(op => op.Calls(glitchObject)),
             "The original pour object and zone routes no longer share transmutation notices.");
+        var wishGlitch = PatchProcessor.GetCurrentInstructions(wishTransmute);
+        int wishCall = wishGlitch.FindIndex(op => op.Calls(glitchObject));
+        Check(wishCall > 0 && wishGlitch[wishCall - 1].LoadsConstant("=subject.T= =verb:glitch= into =object.an=.")
+            && PatchProcessor.GetCurrentInstructions(glitchObject).Any(op => op.Calls(transmuteObject)),
+            "The original warm-player wish missed the shared localized transmutation path.");
 
         var registry = AccessTools.Field(typeof(LiquidVolume), "_Liquids");
         var previousRegistry = registry.GetValue(null);
@@ -564,6 +571,7 @@ internal static partial class QuestPreviewProbe
             VerifySludgeReaction(chinese, target, water, Volume(water, 600, -1));
             VerifyPelletNotices(chinese, actor, Fixture(chinese ? "淡化丸" : "pellet"), container,
                 Volume(liquids["salt"], 12), Volume(liquids["salt"], 2), Volume(tea, 12), drop);
+            VerifyWarmEffectWishes(chinese, actor, target);
             foreach (var (raw, localized) in new[] {
                 ("=subject.T= =verb:glitch= into =object.an=.", "一阵闪烁，变成了"),
                 ("=subject.T= =verb:故障闪烁= 成了 =object.an=。", "一阵闪烁，变成了"),
@@ -614,6 +622,106 @@ internal static partial class QuestPreviewProbe
             registry.SetValue(null, previousRegistry);
         }
         System.Console.WriteLine("Liquid notices: pure and mixed drinking, stock contact and soup events, pellet volume and conversion, and shared glitch names.");
+    }
+
+    private sealed class WarmFixtureEffect : Effect, ITierInitialized
+    {
+        public WarmFixtureEffect() => DisplayName = warmFixtureName;
+        public void Initialize(int Tier) => warmFixtureTier = Tier;
+    }
+
+    private static string warmFixtureName;
+    private static int warmFixtureTier;
+    private static int warmFixtureAttempts;
+    private static GameObject warmFixtureTarget;
+    private static Effect warmFixtureRandomEffect;
+    private static List<(GameObject Receiver, string Message, GameObject Object, string Color, bool FromDialog)> warmFixtureOutput;
+
+    private static Effect WarmRandomEffect(GameObject target, int tier, bool emit, bool fromDialog)
+    {
+        Check(target == The.Player && tier == 0 && emit && !fromDialog, "Warm effect changed the original application request.");
+        return warmFixtureRandomEffect;
+    }
+
+    private static bool WarmApplyEffect(GameObject target, Effect effect, GameObject source)
+    {
+        Check(source == null && effect is WarmFixtureEffect, "The named warm effect changed its original source.");
+        warmFixtureAttempts++;
+        return target == warmFixtureTarget;
+    }
+
+    private static void CaptureWarmWish(GameObject receiver, string message, GameObject obj, string color, bool fromDialog)
+        => warmFixtureOutput.Add((receiver, message, obj, color, fromDialog));
+
+    private static IEnumerable<CodeInstruction> CaptureWarmWishCalls(IEnumerable<CodeInstruction> instructions)
+    {
+        foreach (var op in instructions)
+        {
+            if (op.operand is MethodInfo call)
+            {
+                string adapter = call.Name switch
+                {
+                    nameof(BaseGlitchPart.ApplyRandomEffectTo) => nameof(WarmRandomEffect),
+                    nameof(GameObject.ApplyEffect) => nameof(WarmApplyEffect),
+                    nameof(GameObject.EmitMessage) => nameof(CaptureWarmWish),
+                    _ => null,
+                };
+                if (adapter != null)
+                {
+                    op.opcode = OpCodes.Call;
+                    op.operand = EndingFixture(adapter);
+                }
+            }
+            yield return op;
+        }
+    }
+
+    private static void VerifyWarmEffectWishes(bool chinese, GameObject player, GameObject target)
+    {
+        var randomEffects = AccessTools.Field(typeof(Effect), "_RandomEffects");
+        var oldEffects = randomEffects.GetValue(null);
+        var oldInventory = player.Inventory;
+        var fixture = new Harmony("hallelujahjeff.qud.zh.warm-effect-wish.fixture");
+        try
+        {
+            foreach (string method in new[] { nameof(BaseGlitchPart.WishWarmEffect), nameof(BaseGlitchPart.WishWarmEffectSpec) })
+                fixture.Patch(AccessTools.DeclaredMethod(typeof(BaseGlitchPart), method),
+                    transpiler: new HarmonyMethod(EndingFixture(nameof(CaptureWarmWishCalls))) { priority = Priority.Last });
+            warmFixtureName = chinese ? "{{R|测试效果}}〔本轮〕" : "{{R|fixture effect}}";
+            AccessTools.Field(typeof(Zone), "_NewTier").SetValue(player.CurrentZone, 4);
+            player.Inventory = new Inventory { ParentObject = player };
+            player.Inventory.Objects.Add(target);
+            randomEffects.SetValue(null, new List<Type> { typeof(WarmFixtureEffect) });
+            warmFixtureOutput = new();
+            warmFixtureRandomEffect = new WarmFixtureEffect();
+            BaseGlitchPart.WishWarmEffect();
+            warmFixtureRandomEffect = null;
+            BaseGlitchPart.WishWarmEffect();
+            BaseGlitchPart.WishWarmEffectSpec("UnknownEffect259");
+            Check(warmFixtureOutput.Count == 2, "An unknown warm effect added a message.");
+            warmFixtureAttempts = 0;
+            warmFixtureTarget = target;
+            BaseGlitchPart.WishWarmEffectSpec(nameof(WarmFixtureEffect));
+            Check(warmFixtureAttempts == 2 && warmFixtureTier == 4, "The named warm effect changed target order or tier initialization.");
+            warmFixtureAttempts = 0;
+            warmFixtureTarget = null;
+            BaseGlitchPart.WishWarmEffectSpec(nameof(WarmFixtureEffect));
+            Check(warmFixtureAttempts == 10, "The named warm effect changed its original retry limit.");
+            string[] expected = chinese ? new[] { "已对你施加「测试效果」。", "未能对你施加效果。",
+                "已对{{G|软泥怪}}施加「测试效果」。", "找不到可以施加「测试效果」的目标。" }
+                : new[] { "fixture effect applied to " + player.DisplayNameOnlyDirectAndStripped + ".",
+                    " applied to " + player.DisplayNameOnlyDirectAndStripped + ".", "fixture effect applied to " + target.DisplayNameOnlyDirectAndStripped + ".",
+                    "No valid targets for fixture effect." };
+            Check(warmFixtureOutput.SequenceEqual(expected.Select(text => (player, chinese ? text + StatusMark : text, (GameObject)null, "K", false))),
+                "Warm effect wishes changed message order, actors, effect name, color or failure branch: " + string.Join(" | ", warmFixtureOutput));
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            randomEffects.SetValue(null, oldEffects);
+            player.Inventory = oldInventory;
+        }
+        Console.WriteLine("Warm wishes: random success and failure, named retries and original shared player transmutation.");
     }
 
     private static readonly List<(string Channel, string Text)> fluxText = new();

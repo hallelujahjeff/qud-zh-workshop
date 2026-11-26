@@ -523,6 +523,54 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch]
+    internal static class WarmEffectWishDisplayPatch
+    {
+        private const string AppliedScope = LiquidNoticeText.Prefix + "LOC-014408";
+        private const string NoTargetScope = LiquidNoticeText.Prefix + "LOC-014412";
+
+        private static string Applied(string effectName, string separator, string targetName, string suffix, GameObject target, Effect effect)
+            => DebugToolText.TryFind(AppliedScope, effect == null ? "Failed" : "Applied", out string frame)
+                ? frame.StartReplace().SetArgument("target", CombatNoticeText.Actor(target), Silent: true)
+                    .SetArgument("effect", NativeParameterReplacers.StripRoundMarks(effectName ?? ""), Silent: true).ToString()
+                : string.Concat(effectName, separator, targetName, suffix);
+
+        private static string NoTarget(string prefix, string effect, string suffix)
+            => DebugToolText.TryFind(NoTargetScope, "NoTarget", out string frame)
+                ? frame.StartReplace().SetArgument("effect", NativeParameterReplacers.StripRoundMarks(effect ?? ""), Silent: true).ToString()
+                : string.Concat(prefix, effect, suffix);
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(BaseGlitchPart), nameof(BaseGlitchPart.WishWarmEffect));
+            yield return AccessTools.DeclaredMethod(typeof(BaseGlitchPart), nameof(BaseGlitchPart.WishWarmEffectSpec));
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var concatThree = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            var concatFour = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat),
+                new[] { typeof(string), typeof(string), typeof(string), typeof(string) });
+            var targetName = AccessTools.PropertyGetter(typeof(GameObject), nameof(GameObject.DisplayNameOnlyDirectAndStripped));
+            int missing = code.FindIndex(op => op.LoadsConstant("No valid targets for "));
+            if (missing >= 0 && code[missing + 4].Calls(concatThree))
+                code[missing + 4].operand = AccessTools.DeclaredMethod(typeof(WarmEffectWishDisplayPatch), nameof(NoTarget));
+            int applied = code.FindIndex(op => op.LoadsConstant(" applied to "));
+            var effect = original.GetMethodBody()?.LocalVariables.FirstOrDefault(local => local.LocalType == typeof(Effect));
+            if (applied >= 0 && effect != null && code[applied + 2].Calls(targetName) && code[applied + 3].LoadsConstant(".")
+                && code[applied + 4].Calls(concatFour))
+            {
+                var call = code[applied + 4];
+                call.operand = AccessTools.DeclaredMethod(typeof(WarmEffectWishDisplayPatch), nameof(Applied));
+                var loadTarget = code[applied + 1];
+                code.InsertRange(applied + 4, new[] { new CodeInstruction(loadTarget.opcode, loadTarget.operand).MoveLabelsFrom(call),
+                    CodeInstruction.LoadLocal(effect.LocalIndex) });
+            }
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(DesalinationPellet), nameof(DesalinationPellet.PurifyLiquid))]
     internal static class DesalinationResultNoticePatch
     {

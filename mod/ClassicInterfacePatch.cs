@@ -1216,6 +1216,89 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     }
 
     [HarmonyPatch]
+    internal static class BrainDiagnosticsDisplayPatch
+    {
+        private const string Attitude = "QudL10n.DebugTools.Attitude";
+        private static readonly MethodInfo AppendText = AccessTools.DeclaredMethod(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(string) });
+
+        private static string Thinking(string actor, string separator, string thought, string suffix)
+            => DebugToolText.TryFind("QudL10n.RightPanelLog.LOC-002495", "Thinking", out string frame)
+                ? frame.StartReplace().SetArgument("actor", actor ?? "", Silent: true).SetArgument("thought", thought ?? "", Silent: true).ToString()
+                : string.Concat(actor, separator, thought, suffix);
+
+        private static string SamplesSaved(string[] args)
+            => DebugToolText.TryFind("QudL10n.RightPanelLog.LOC-002501", "Saved", out string frame)
+                ? frame.StartReplace().SetArgument("count", args[0], Silent: true).SetArgument("textFile", args[2], Silent: true)
+                    .SetArgument("directory", args[4], Silent: true).ToString()
+                : string.Concat(args);
+
+        private static string Heading(string original) => ClassicInterfaceText.Compact(Attitude, original);
+
+        private static TextBuilder Date(TextBuilder builder, long time)
+            => DebugToolText.TryFind(Attitude, "Date", out string frame)
+                ? builder.Append(NativeParameterReplacers.StripRoundMarks(frame).StartReplace().SetArgument("time", time, Silent: true).ToString())
+                : builder.Append("\nOn the ").Append(Calendar.GetDay(time)).Append(" of ").Append(Calendar.GetMonth(time)).Append(' ');
+
+        private static string Report(string original)
+            => DebugToolText.TryFind(Attitude, "---- Allegiances ---- ", out _) ? original + CombatNoticeText.Mark : original;
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(Brain), nameof(Brain.Think));
+            yield return AccessTools.DeclaredMethod(typeof(Brain), nameof(Brain.BuildChronology));
+            yield return AccessTools.DeclaredMethod(typeof(Brain), nameof(Brain.HandleEvent), new[] { typeof(InventoryActionEvent) });
+            yield return AccessTools.DeclaredMethod(typeof(Brain), "WriteFeelingSamples");
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            if (original.Name == nameof(Brain.BuildChronology))
+            {
+                BindChronology(code);
+                return code;
+            }
+            if (original.Name == nameof(Brain.HandleEvent))
+            {
+                var chronology = AccessTools.DeclaredMethod(typeof(Brain), nameof(Brain.BuildChronology));
+                int report = code.FindIndex(op => op.Calls(chronology));
+                if (report >= 0)
+                    code.Insert(report + 1, CodeInstruction.Call(typeof(BrainDiagnosticsDisplayPatch), nameof(Report)));
+                return code;
+            }
+
+            bool isThink = original.Name == nameof(Brain.Think);
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), isThink
+                ? new[] { typeof(string), typeof(string), typeof(string), typeof(string) } : new[] { typeof(string[]) });
+            int anchor = code.FindIndex(op => op.LoadsConstant(isThink ? " thinks: '" : " feelings written to "));
+            int site = anchor < 0 ? -1 : code.FindIndex(anchor + 1, op => op.Calls(concat));
+            if (site >= 0)
+                code[site].operand = AccessTools.DeclaredMethod(typeof(BrainDiagnosticsDisplayPatch), isThink ? nameof(Thinking) : nameof(SamplesSaved));
+            return code;
+        }
+
+        private static void BindChronology(List<CodeInstruction> code)
+        {
+            var getDay = AccessTools.DeclaredMethod(typeof(Calendar), nameof(Calendar.GetDay), new[] { typeof(long) });
+            var getMonth = AccessTools.DeclaredMethod(typeof(Calendar), nameof(Calendar.GetMonth), new[] { typeof(long) });
+            var appendChar = AccessTools.DeclaredMethod(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(char) });
+            int date = code.FindIndex(op => op.LoadsConstant("\nOn the "));
+            if (date >= 0 && code[date + 1].Calls(AppendText) && code[date + 4].Calls(getDay)
+                && code[date + 10].Calls(getMonth) && code[date + 13].Calls(appendChar))
+            {
+                // Keep the builder and original timestamp load.
+                code.RemoveRange(date + 4, 10);
+                code.Insert(date + 4, CodeInstruction.Call(typeof(BrainDiagnosticsDisplayPatch), nameof(Date)));
+                code.RemoveRange(date, 2);
+            }
+            for (int i = code.Count - 1; i >= 0; i--)
+                if (code[i].operand is string text && text is "Base allegiance " or "---- Leader ---- " or "\n Feeling ("
+                    or "---- Allegiances ---- " or "\n\n---- Opinions ---- " or "    Reputation (")
+                    code.Insert(i + 1, CodeInstruction.Call(typeof(BrainDiagnosticsDisplayPatch), nameof(Heading)));
+        }
+    }
+
+    [HarmonyPatch]
     internal static class WorldReportDisplayPatch
     {
         private const string HamsaHeader = "Hamsa without defined effects\n-----";

@@ -987,3 +987,12 @@
 060071AD,XRL.World.ZoneBuilders.FactionEncounters.HandleFactionEncounterWish,0.258.0,只翻译原生成失败分支,双语验证原派系 ID 等级与层级以及成功静默。
 060075A1,XRL.World.Quests.ReclamationSystem.WishTimer,0.258.0,原倒计时值交给模板,双语核对带符号值与日志颜色。
 06007657,XRL.World.Quests.GolemQuest.GolemHamsaSelection.WishList,0.258.0,弹窗翻译树标题并沿用原剪贴板输出,双语实跑树报表与原剪贴板。
+0600600D,XRL.World.GameObject.Destroy,0.259.0,两个销毁分支共用原调试确认,双语实跑普通拒绝和支配中确定。
+060062FB,XRL.World.GameObject.Die,0.259.0,普通死亡调试确认只替换文本,双语实跑拒绝并保留存活及纪事状态。
+06009027,XRL.World.Parts.Brain.Think,0.259.0,思考诊断沿用原条件和参数,双语核对诊断开关和字面文本。
+0600904A,XRL.World.Parts.Brain.HandleEvent,0.259.0,原态度弹窗显示 BuildChronology 的报告,双语实跑原弹窗选项和原分组。
+0600904B,XRL.World.Parts.Brain.BuildChronology,0.259.0,原时间戳进入中文日历模板,双语核对月中节与归属先后。
+060090A6,XRL.World.Parts.Brain.WriteFeelingSamples,0.259.0,完成报告保留样本计数文件名和目录,双语实跑两种原导出。
+06003BCE,XRL.Liquids.Parts.BaseGlitchPart.WishWarmEffect,0.259.0,随机施效的原结果进入原日志,双语实跑成功和失败。
+06003BCF,XRL.Liquids.Parts.BaseGlitchPart.WishWarmEffectSpec,0.259.0,指定施效复用成功模板并处理无目标,双语实跑原选取次序及十次上限。
+06003BCB,XRL.Liquids.Parts.BaseGlitchPart.WishTransmute,0.259.0,自我转化原调用复用已有转化出口,双语核对原调用与模板回放。

@@ -93,6 +93,9 @@ ERROR_POPUP_CAPTIONS = {(PREFIX + "LOC-000078", "ModError"), (PREFIX + "LOC-0000
 FACTORY_STATISTIC_SCOPES = {f"{PREFIX}LOC-{loc:06d}" for loc in (835, 956, 957, 958, 993, 14442, 14443, 14444)}
 WORLD_REPORT_SCOPES = {"QudL10n.DebugTools.BiomeDistribution",
                        *(f"{PREFIX}LOC-{loc:06d}" for loc in (1525, 1526, 1527, 1529, 1530, 1554, 1556))}
+BRAIN_DIAGNOSTIC_SCOPES = {"QudL10n.DebugTools.Attitude", PREFIX + "LOC-002495", PREFIX + "LOC-002501"}
+WARM_EFFECT_WISH_SCOPES = {PREFIX + "LOC-014408", PREFIX + "LOC-014412"}
+DEBUG_DEATH_PROMPT = ("CheckpointingSystem ReallyWantToDie", "DEBUG: Do you really want to die?")
 MAP_EDITOR_FORMATS = {
     "Brush": ("Brush: {0}", ("brush",)),
     "Hover": ("Mouse Position: {0}, {1}", ("x", "y")),
@@ -696,11 +699,13 @@ def add(catalog, merged, stock_data):
     inputs = source_index(merged)
     fragments = {LEAD, BAETYL, BAETYL + ".AttributePoints", BAETYL + ".MutationPoints", CLONE_NAME}
     scoped = (RITUAL | REPLICA | fragments | JOURNAL_CATEGORIES | COMBAT_DISPLAY | SULTAN_OBJECTS | DEBUG_TOOL_DISPLAYS
-              | FACTORY_STATISTIC_SCOPES | WORLD_REPORT_SCOPES
+              | FACTORY_STATISTIC_SCOPES | WORLD_REPORT_SCOPES | BRAIN_DIAGNOSTIC_SCOPES | WARM_EFFECT_WISH_SCOPES
               | {RECLAMATION, QUEST_REWARD, OPENING_COLOR, SONNET, WORKSHOP_UPLOADER, MAP_EDITOR, MAP_EDITOR_MENUS,
                  DIALOG_BUTTONS, WISH_DISPATCH, WISH_OPTION_TEST})
     entries = {key: CLEAN.sub("", value(inputs[key])) for key in inputs if key[0] in scoped}
     entries[CHECKPOINT_RETIRE] = CLEAN.sub("", value(inputs[CHECKPOINT_RETIRE]))
+    entries[DEBUG_DEATH_PROMPT] = CLEAN.sub("", value(inputs[DEBUG_DEATH_PROMPT]))
+    entries["QudL10n.DebugTools.Attitude", "Date"] = "\n=time.month=月=time.reviewZhMonthDay= "
     for key in ERROR_POPUP_CAPTIONS | {(DEBUG_REPORTS, label) for label in DEBUG_REPORT_KEYS}:
         entries[key] = CLEAN.sub("", value(inputs[key]))
     for key in ("Quest", "QuestStep"):

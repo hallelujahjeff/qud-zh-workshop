@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
@@ -20,6 +21,7 @@ using XRL.EditorFormats.Map;
 using XRL.UI;
 using XRL.UI.Framework;
 using XRL.World;
+using XRL.World.AI;
 using XRL.World.Biomes;
 using XRL.World.Capabilities;
 using XRL.World.Conversations;
@@ -2098,6 +2100,96 @@ internal static partial class QuestPreviewProbe
         Console.WriteLine("World reports: psychic depth, biome clicks and totals, ordered quest locations, faction failure, timer and Hamsa clipboard.");
     }
 
+    private static string feelingSampleFolder;
+    private static string FeelingSamplePath(string path)
+    {
+        Check(path == "Trash/Text/", "Feeling samples changed their original output directory.");
+        return feelingSampleFolder;
+    }
+
+    private static void CaptureAttitudePopup(string Message, string Title, string Sound, bool CopyScrap, bool Capitalize,
+        bool DimBackground, bool LogMessage, Genkit.Location2D PopupLocation)
+    {
+        Check(!LogMessage && CopyScrap && Title == null && Sound == "Sounds/UI/ui_notification",
+            "Attitude report changed its original popup channel or controls.");
+        wishDetails.Add(Message);
+    }
+
+    private static IEnumerable<CodeInstruction> CaptureBrainDiagnostics(IEnumerable<CodeInstruction> instructions, MethodBase original)
+    {
+        foreach (var op in CaptureWorldReport(instructions))
+        {
+            if (op.operand is MethodInfo call && call.DeclaringType == typeof(DataManager) && call.Name == nameof(DataManager.SavePath))
+                op.operand = EndingFixture(nameof(FeelingSamplePath));
+            if (original.Name == nameof(Brain.HandleEvent) && op.Calls(EndingFixture(nameof(CaptureWishDetails))))
+                op.operand = EndingFixture(nameof(CaptureAttitudePopup));
+            yield return op;
+        }
+    }
+
+    private static void VerifyBrainDiagnostics(bool chinese)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.brain-diagnostics.fixture");
+        var factory = GameObjectFactory.Factory;
+        var oldBlueprints = factory.BlueprintList;
+        string directory = Path.Combine(Path.GetTempPath(), "qud-zh-feelings-" + Guid.NewGuid().ToString("N"));
+        feelingSampleFolder = directory + Path.DirectorySeparatorChar;
+        try
+        {
+            var sample = AccessTools.DeclaredMethod(typeof(Brain), "WriteFeelingSamples");
+            var action = AccessTools.DeclaredMethod(typeof(Brain), nameof(Brain.HandleEvent), new[] { typeof(InventoryActionEvent) });
+            foreach (var target in new[] { sample, action, AccessTools.DeclaredMethod(typeof(Brain), nameof(Brain.Think)) })
+                fixture.Patch(target, transpiler: new HarmonyMethod(EndingFixture(nameof(CaptureBrainDiagnostics))) { priority = Priority.Last });
+            wishDetails = new();
+            worldMessages = new();
+            populationProgress = new();
+            const string mark = "〔第2轮〕";
+            var actor = new GameObject { Render = new Render { DisplayName = "{{R|Fixture actor}}" } };
+            var brain = new Brain { ParentObject = actor };
+            actor.Brain = brain;
+            brain.Think("quiet");
+            Check(worldMessages.Count == 0, "Think-out-loud text ignored the original property.");
+            actor.SetIntProperty("ThinkOutLoud", 1);
+            brain.Think("=fixture=");
+            Check(worldMessages.Count == 1 && worldMessages[0] == (chinese ? actor.DebugName + "在想「=fixture=」。" + mark
+                : actor.DebugName + " thinks: '=fixture='", null, true), "Think-out-loud lost its original actor, verbatim text or trigger.");
+            long time = Calendar.TurnsPerDay * 15L;
+            brain.Allegiance = new AllegianceSet { Reason = new AllyWish { Time = time }, Previous = new AllegianceSet() };
+            brain.Allegiance["Fixture"] = 17;
+            action.Invoke(brain, new object[] { new InventoryActionEvent { Command = "DebugShowAttitude" } });
+            string englishDate = "On the " + Calendar.GetDay(time) + " of " + Calendar.GetMonth(time) + " ";
+            string expectedDate = chinese ? Calendar.GetMonth(time) + "月的月中节 " : englishDate;
+            Check(wishDetails.Count == 1, "The original attitude action did not open the report exactly once.");
+            string report = wishDetails[0];
+            Check(report.Contains((chinese ? "基础归属 ()\n" : "Base allegiance ()\n") + expectedDate
+                + (chinese ? "基础归属 (Fixture-17)" : "Base allegiance (Fixture-17)"))
+                && report.Contains(chinese ? "---- 归属 ---- " : "---- Allegiances ---- ")
+                && report.EndsWith(chinese ? "---- 态度 ---- " + mark : "---- Opinions ---- ", StringComparison.Ordinal),
+                "Attitude chronology changed its labels, date order or allegiance values: " + report);
+            wishDetails.Clear();
+            factory.BlueprintList = new();
+            sample.Invoke(null, new object[] { false });
+            sample.Invoke(null, new object[] { true });
+            string[] files = { "AllFeelings.txt", "AllFeelingLevels.txt" };
+            Check(wishDetails.SequenceEqual(files.Select(file => chinese ? $"已将 0 条态度样本写入{file}，目录为{feelingSampleFolder}。" + mark
+                : $"0 feelings written to {file} in {feelingSampleFolder}!"))
+                && files.All(file => File.Exists(Path.Combine(directory, file))) && populationProgress.SequenceEqual(new string[] { null, null }),
+                "Feeling sample reports changed filenames, count, output path or clears.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            factory.BlueprintList = oldBlueprints;
+            if (Directory.Exists(directory))
+            {
+                foreach (string file in new[] { "AllFeelings.txt", "AllFeelingLevels.txt" })
+                    File.Delete(Path.Combine(directory, file));
+                Directory.Delete(directory);
+            }
+        }
+        Console.WriteLine("Brain diagnostics: conditional thoughts, native attitude chronology and both feeling sample exports.");
+    }
+
     private static void VerifyEndingDisplays(bool chinese, XRLCore core, string catalog)
     {
         const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
@@ -2165,6 +2257,7 @@ internal static partial class QuestPreviewProbe
             VerifyAudioDiagnostics(chinese);
             VerifyFactoryAndStatistics(chinese, game);
             VerifyWorldReports(chinese, game);
+            VerifyBrainDiagnostics(chinese);
             VerifyThinWorldSceneText(chinese);
             Slice(credits, nameof(CreditsCaptionSlice));
             Slice(summary, nameof(SummaryCaptionSlice));

@@ -250,6 +250,18 @@ internal static partial class QuestPreviewProbe
     }
 
     private static readonly List<AchievementInfo> specialAchievements = new List<AchievementInfo>();
+    private static readonly List<string> debugDeathPrompts = new();
+    private static DialogResult debugDeathAnswer;
+
+    private static bool CaptureDebugDeathConfirmation(string Message, string Sound, bool AllowEscape, DialogResult defaultResult,
+        Action<DialogResult> callback, ref DialogResult __result)
+    {
+        Check(Sound == PsycheSound && AllowEscape && defaultResult == DialogResult.No && callback == null,
+            "Debug death confirmation changed its sound or response controls.");
+        debugDeathPrompts.Add(Message);
+        __result = debugDeathAnswer;
+        return false;
+    }
 
     private static bool CaptureSpecialAchievement(AchievementInfo __instance)
     {
@@ -365,6 +377,31 @@ internal static partial class QuestPreviewProbe
             const string custom = "Your custom device failed catastrophically.";
             customPlayer.Obliterate(custom);
             Finished(custom, custom, dated: false, popupMessage: chinese ? "你死了！（干得好）" : "You die! (good job)");
+
+            var confirmation = AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.ShowYesNo),
+                new[] { typeof(string), typeof(string), typeof(bool), typeof(DialogResult), typeof(Action<DialogResult>) });
+            bool oldConfirm = Options.AllowReallydie;
+            Prefix(confirmation, nameof(CaptureDebugDeathConfirmation));
+            try
+            {
+                Options.AllowReallydie = true;
+                debugDeathPrompts.Clear();
+                debugDeathAnswer = DialogResult.No;
+                Check(!Start().Destroy() && core.Game.Running && core.Game.DeathReason == null, "Declined destroy stopped the game.");
+                Check(!Start().Die(Reason: custom) && core.Game.Running && consumedJournal == null, "Declined death stopped the game or recorded a journal.");
+                var dominated = Start();
+                dominated.Effects.Add(new Dominated { Duration = 1 });
+                debugDeathAnswer = DialogResult.Yes;
+                Check(dominated.Destroy() && !core.Game.Running && core.Game.DeathReason == destroyReasons[2], "Accepted dominated death changed the original result.");
+                string prompt = chinese ? "调试：你真的想死吗？〔第2轮〕" : "DEBUG: Do you really want to die?";
+                Check(debugDeathPrompts.SequenceEqual(Enumerable.Repeat(prompt, 3)), "One of the three debug death confirmations missed its translation.");
+            }
+            finally
+            {
+                Options.AllowReallydie = oldConfirm;
+                fixture.Unpatch(confirmation, HarmonyPatchType.Prefix, fixture.Id);
+            }
+            System.Console.WriteLine("Debug death confirmation: original normal destruction, domination and regular death responses.");
 
             Prefix(AccessTools.DeclaredMethod(typeof(IActivePart), nameof(IActivePart.GetActivePartStatus)), nameof(PoweredFixtureStatus));
             foreach (var (create, name) in new (Func<IActivePart>, string)[] {
