@@ -861,3 +861,14 @@
 060070AD,XRL.World.ZoneBuilders.FindASpecificSiteDynamicQuestTemplate_FabricateQuestGiver.addQuestConversationToGiver,0.235.0,村落寻址任务开场,双语实跑旅人和旧记录开场，保留原任务节点、地图提示和随机状态。
 060070BA,XRL.World.ZoneBuilders.FindASpecificItemDynamicQuestTemplate_FabricateQuestGiver.addQuestConversationToGiver,0.235.0,村落寻物任务开场,双语实跑圣物和私事开场，保留道具、目的地、崇敬对象和原随机状态。
 060073C8,XRL.World.ZoneBuilders.Village.generateWarden,0.235.0,普通村落守卫问候,核对原生成出口指令，双语运行原渲染调用并验证问候和随机状态。
+06009B21,XRL.World.Parts.GivesRep.AppendReputationDescription,0.236.0,声望附言,双语实跑四种关系、两种原动态缘由、自定义缘由和隐藏派系，核对颜色、句末和调试声望。
+0600ABC0,XRL.World.Parts.PointedAsteriskBuilder.BuildAsterisk,0.236.0,星形信物名称,确认原奖励生成调用并运行命名器，验证三种角数、冠词、颜色和原始输入。
+060071E1,XRL.World.ZoneBuilders.GirshLairMakerBase.EnrollInCult,0.236.0,遗迹教团成员,双语实跑原加入事件并验证原派系权重、存储称号和中文显示。
+0600737A,XRL.World.ZoneBuilders.SultanDungeon.BuildZoneFromArgs,0.236.0,苏丹遗迹首领,核对原区域生成的首领调用，双语运行称号生成和原显示事件。
+0600737B,XRL.World.ZoneBuilders.SultanDungeon.EnrollInCult,0.236.0,苏丹遗迹成员,双语运行原加入事件，保留原派系权重和存储称号。
+060073CA,XRL.World.ZoneBuilders.Village.generateMerchant,0.236.0,普通村落商人,原生查表复用已有译文，双语实跑卓玛德及其他商人的两条问候路径。
+06007446,XRL.World.ZoneBuilders.VillageCoda.generateMerchant,0.236.0,结局村落商人,复用普通村落商人资源，双语实跑问候、告别、默认回答和原商人标记。
+06009B77,XRL.World.Parts.IBondedCompanion.HandleEvent,0.236.0,随从尊称及头衔,双语运行原随从显示事件，保留尊称位置、称号排序和原字段。
+06009C6D,XRL.World.Parts.Pariah.MakePariah,0.236.0,离群者称呼,双语实跑具名和未具名离群者，保留原势力以及具名角色的种类。
+0600A068,XRL.World.Parts.DisplayNameFactionAdjective.HandleEvent,0.236.0,派系内外形容词,双语运行成员和非成员分支，核对原排序及词条位置。
+0600A0C7,XRL.World.Parts.SocialRoles.HandleEvent,0.236.0,教团称号共用显示,复用现有派系名和称号词表，通过首领色标、成员称号和排序回归。

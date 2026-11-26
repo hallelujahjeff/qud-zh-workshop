@@ -10,6 +10,14 @@ PREFIX = "QudL10n.RightPanelLog."
 PILGRIM_SCOPE = "QudL10n.DialogueFaction.Pilgrim"
 VILLAGE_INTRODUCTIONS = "QudL10n.DialogueFaction.VillageIntroduction"
 THAH_COMMENTARY = "QudL10n.DialogueFaction.Thah"
+CULT_ROLES = "QudL10n.DialogueFaction.CultRole"
+ASTERISK_NAME = "PointedAsteriskBuilder BuildAsteriskName"
+REPUTATION_DESCRIPTION = "GivesRep Description Suffix"
+DIALOGUE_TITLES = "QudL10n.DialogueFaction.Titles"
+REPUTATION_REASONS = "QudNativeReview GivesRep Message"
+REPUTATION_REASON_DISPLAY = "QudL10n.DialogueFaction.ReputationReason"
+MERCHANT_DIALOGUE = {"Village merchant conversation intro", "Village merchant conversation prompt",
+                     "VillageBase AddVillagerConversation default response"}
 IDENTIFICATION = (PREFIX + "LOC-000819", PREFIX + "LOC-000820")
 SAVE_MISSING = PREFIX + "LOC-006574"
 PART_INTERACTIONS = {
@@ -546,6 +554,17 @@ def add(catalog, merged, stock_data):
     scoped = RITUAL | REPLICA | fragments
     entries = {key: CLEAN.sub("", value(inputs[key])) for key in inputs if key[0] in scoped}
     village_dialogue(entries, merged, inputs)
+    entries[CULT_ROLES, "Member"] = "=cultName=的成员"
+    entries[CULT_ROLES, "Leader"] = "{{W|=cultName=的首领}}"
+    asterisk = "=points=-pointed asterisk of =useArticle.if:the= {{=color=|=factionName=}}"
+    entries[ASTERISK_NAME, asterisk] = "{{=color=|=factionName|reviewZhAsteriskFaction=}}的=points=角星号"
+    for (context, raw), node in inputs.items():
+        if context == REPUTATION_DESCRIPTION:
+            entries[context, raw] = CLEAN.sub("", value(node)).rstrip("。") + "。"
+        if context == REPUTATION_REASONS:
+            entries[REPUTATION_REASON_DISPLAY, raw] = CLEAN.sub("", value(node))
+        if context in MERCHANT_DIALOGUE | {DIALOGUE_TITLES, DIALOGUE_TITLES + ".FactionAdjective"}:
+            entries[context, raw] = CLEAN.sub("", value(node))
     entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items() if key[0] in REACTION_SCOPES})
     entries.update({key: CLEAN.sub("", value(inputs[key])) for key in PART_INTERACTIONS})
     for key, node in inputs.items():

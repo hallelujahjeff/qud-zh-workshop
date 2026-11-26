@@ -16,6 +16,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Parts;
     using XRL.World.Text;
     using XRL.World.Tinkering;
+    using XRL.World.ZoneBuilders;
     using XRL.World.ZoneParts;
 
     [HarmonyPatch(typeof(GivesRep), nameof(GivesRep.HandleEvent), new[] { typeof(BeforeDeathRemovalEvent) })]
@@ -75,6 +76,81 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (CreatureNoticeText.TryText(__result, "ReputationReason", out string reason))
                 __result = NativeParameterReplacers.StripRoundMarks(reason);
         }
+    }
+
+    [HarmonyPatch(typeof(GivesRep), nameof(GivesRep.AppendReputationDescription), new[] { typeof(TextBuilder) })]
+    internal static class ReputationDescriptionPatch
+    {
+        private static ReplaceBuilder Argument(ReplaceBuilder builder, string key, object value, bool silent)
+        {
+            if (key == "reason" && value is string raw)
+                value = NativeParameterReplacers.StripRoundMarks(
+                    ClassicInterfaceText.Find("QudL10n.DialogueFaction.ReputationReason", raw)
+                    ?? ClassicInterfaceText.Find("QudL10n.RightPanelLog.ReputationReason", raw) ?? raw);
+            return builder.SetArgument(key, value, silent);
+        }
+
+        private static TextBuilder EndLine(TextBuilder builder, string raw)
+            => builder.Append(QuestText.IsChinese && builder.EndsWith("。〔第2轮〕".AsSpan()) ? "\n" : raw);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var argument = AccessTools.DeclaredMethod(typeof(ReplaceBuilder), nameof(ReplaceBuilder.SetArgument));
+            var append = AccessTools.Method(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(string) });
+            int ending = code.FindIndex(op => op.LoadsConstant(".\n"));
+            if (ending < 0 || ending + 1 >= code.Count || !code[ending + 1].Calls(append))
+                return code;
+            code[ending + 1].opcode = OpCodes.Call;
+            code[ending + 1].operand = AccessTools.DeclaredMethod(typeof(ReputationDescriptionPatch), nameof(EndLine));
+            return code.MethodReplacer(argument, AccessTools.DeclaredMethod(typeof(ReputationDescriptionPatch), nameof(Argument)));
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class CultRoleIdentityPatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.DeclaredMethod(typeof(GirshLairMakerBase), "MemberOfDisplayString"),
+            AccessTools.DeclaredMethod(typeof(SultanDungeon), "MemberOfDisplayString"),
+            AccessTools.DeclaredMethod(typeof(SultanDungeon), "LeaderOfDisplayString"),
+        };
+
+        private static ReplaceBuilder Role(string scope, string raw)
+            => QuestText.IsChinese ? raw.StartReplace() : Strings._T(scope, raw);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+            => instructions.MethodReplacer(AccessTools.DeclaredMethod(typeof(Strings), nameof(Strings._T),
+                new[] { typeof(string), typeof(string) }), AccessTools.DeclaredMethod(typeof(CultRoleIdentityPatch), nameof(Role)));
+    }
+
+    [HarmonyPatch(typeof(IBondedCompanion), nameof(IBondedCompanion.HandleEvent), new[] { typeof(GetDisplayNameEvent) })]
+    internal static class BondedCompanionRolePatch
+    {
+        private static void AddHonorific(GetDisplayNameEvent display, string raw, int order)
+            => display.AddHonorific(display.ForSort ? raw : SocialRoleDisplayPatch.Title(raw), order);
+
+        private static void AddTitle(GetDisplayNameEvent display, string raw, int order)
+            => display.AddTitle(display.ForSort ? raw : SocialRoleDisplayPatch.Title(raw), order);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+            => instructions.MethodReplacer(AccessTools.DeclaredMethod(typeof(GetDisplayNameEvent), nameof(GetDisplayNameEvent.AddHonorific)),
+                AccessTools.DeclaredMethod(typeof(BondedCompanionRolePatch), nameof(AddHonorific)))
+                .MethodReplacer(AccessTools.DeclaredMethod(typeof(GetDisplayNameEvent), nameof(GetDisplayNameEvent.AddTitle)),
+                    AccessTools.DeclaredMethod(typeof(BondedCompanionRolePatch), nameof(AddTitle)));
+    }
+
+    [HarmonyPatch(typeof(DisplayNameFactionAdjective), nameof(DisplayNameFactionAdjective.HandleEvent), new[] { typeof(GetDisplayNameEvent) })]
+    internal static class FactionAdjectiveDisplayPatch
+    {
+        internal const string Scope = SocialRoleDisplayPatch.TitleScope + ".FactionAdjective";
+
+        private static void AddAdjective(GetDisplayNameEvent display, string raw, int order)
+            => display.AddAdjective(display.ForSort ? raw : ClassicInterfaceText.Find(Scope, raw) ?? raw, order);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+            => instructions.MethodReplacer(AccessTools.DeclaredMethod(typeof(GetDisplayNameEvent), nameof(GetDisplayNameEvent.AddAdjective)),
+                AccessTools.DeclaredMethod(typeof(FactionAdjectiveDisplayPatch), nameof(AddAdjective)));
     }
 
     [HarmonyPatch(typeof(SpindleNegotiation), nameof(SpindleNegotiation.FireEvent), new[] { typeof(Event) })]

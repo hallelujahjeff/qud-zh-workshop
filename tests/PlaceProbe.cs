@@ -31,6 +31,7 @@ using XRL.World.Parts;
 using XRL.World.Text;
 using XRL.World.Conversations;
 using XRL.World.WorldBuilders;
+using XRL.World.ZoneBuilders;
 
 internal static partial class QuestPreviewProbe
 {
@@ -1875,6 +1876,7 @@ internal static partial class QuestPreviewProbe
         var boolSettings = AccessTools.Field(typeof(GlobalConfig), "BoolSettings");
         var stringSettings = AccessTools.Field(typeof(GlobalConfig), "StringSettings");
         var oldSettings = (boolSettings.GetValue(null), stringSettings.GetValue(null));
+        var oldGenders = Gender.Genders;
         var fixture = new Harmony("qud.zh.classic-faction-fixture");
         void Bind(MethodBase method, string prefix) => fixture.Patch(method, prefix: new HarmonyMethod(typeof(QuestPreviewProbe), prefix));
         var player = new GameObject { Render = new Render { DisplayName = "Faction fixture player" }, GenderName = "neuter", PronounSetName = "" };
@@ -1883,6 +1885,7 @@ internal static partial class QuestPreviewProbe
         try
         {
             game.Player._Body = player;
+            Gender.Genders = new StringMap<Gender> { ["neuter"] = new Gender("neuter", _PossessiveAdjective: "its") };
             boolSettings.SetValue(null, new Dictionary<string, bool>());
             stringSettings.SetValue(null, new Dictionary<string, string>());
             game.PlayerReputation = new Reputation();
@@ -1901,8 +1904,10 @@ internal static partial class QuestPreviewProbe
 
             var main = new Faction("Barathrumites", DisplayName: "Tinkers' Guild") { FormatWithArticle = true };
             var hidden = new Faction("FixtureHidden", Visibility: false, DisplayName: "Hidden faction");
-            table.SetValue(null, new Dictionary<string, Faction> { [main.Name] = main, [hidden.Name] = hidden });
-            list.SetValue(null, new List<Faction> { main, hidden });
+            var factions = new Dictionary<string, Faction> { [main.Name] = main, [hidden.Name] = hidden };
+            var orderedFactions = new List<Faction> { main, hidden };
+            table.SetValue(null, factions);
+            list.SetValue(null, orderedFactions);
             var interest = new FactionInterest { Tags = "tech" };
             main.Interests.Add(interest);
             game.PlayerReputation.ReputationValues[main.Name] = 124;
@@ -1960,6 +1965,9 @@ internal static partial class QuestPreviewProbe
             game.SetStringGameState("CultDisplayName_SultanCult1", rawCult);
             Check(cult.GetFormattedName() == (chinese ? "伊沙尔教团" : rawCult) && cult.DisplayName == rawCult,
                 "Original sultan cult name did not retain its saved identity.");
+            factions.Add(cult.Name, cult);
+            orderedFactions.Add(cult);
+            VerifyDialogueFactionRoles(chinese, cult, main, hidden);
             string adherent = XRL.Language.Grammar.GetWordRoot("伊沙尔") + "ian";
             foreach (var (source, suffix, translated) in new[] {
                 ("Church of the 守誓者", "0", "尊奉守誓者的教会"),
@@ -2028,6 +2036,7 @@ internal static partial class QuestPreviewProbe
             (GameManager.Instance, Popup._TextConsole, TextConsole.ScrapBuffer) = (old.Item1, old.Item2, old.Item3);
             table.SetValue(null, old.Item4);
             list.SetValue(null, oldList);
+            Gender.Genders = oldGenders;
             boolSettings.SetValue(null, oldSettings.Item1);
             stringSettings.SetValue(null, oldSettings.Item2);
             (game.PlayerReputation, game.sultanHistory, game.Player._Body) = (old.Item5, old.Item6, old.Item7);
@@ -2035,6 +2044,138 @@ internal static partial class QuestPreviewProbe
             journalControls = null;
         }
         Console.WriteLine("Factions: native classic keyboard/controller, modern row and sort labels, dream warning, history-backed names and language cache.");
+    }
+
+    private static void VerifyDialogueFactionRoles(bool chinese, Faction cult, Faction visible, Faction hidden)
+    {
+        GameObject Creature(string id)
+        {
+            var actor = CookbookObject(id, chinese ? "乌尔希布" : "urshiib");
+            actor.GenderName = "neuter";
+            actor.GetBlueprint().Parts = new Dictionary<string, GamePartBlueprint> {
+                ["Render"] = new GamePartBlueprint("Render") { Parameters = new Dictionary<string, string> {
+                    ["DisplayName"] = actor.Render.DisplayName,
+                } },
+            };
+            actor.GetBlueprint().Tags = new Dictionary<string, string>();
+            actor.Brain = new Brain { ParentObject = actor };
+            actor.Physics = new Physics { ParentObject = actor };
+            return actor;
+        }
+        var member = Creature("Cult member fixture");
+        var args = new SultanDungeonArgs { cultFaction = cult.Name, cultName = cult.DisplayName };
+        foreach (Action<GameObject, SultanDungeonArgs> enroll in new Action<GameObject, SultanDungeonArgs>[] {
+            new SultanDungeon().EnrollInCult, new AgolgotColumn().EnrollInCult,
+        })
+        {
+            enroll(member, args);
+            var roles = member.GetPart<SocialRoles>();
+            string raw = "member of the " + cult.DisplayName;
+            Check(roles.RoleList.SequenceEqual(new[] { raw }) && member.Brain.Allegiance[cult.Name] == 100,
+                "The native cult enrollment changed the stored role or membership.");
+            var display = new GetDisplayNameEvent { Object = member };
+            roles.HandleEvent(display);
+            Check(display.DB.Titles.Single() == (chinese ? "伊沙尔教团的成员" + StatusMark : raw),
+                "The cult member role retained a partial translation: " + display.DB.Titles.Single());
+        }
+        var originalLeader = AccessTools.DeclaredMethod(typeof(SultanDungeon), "LeaderOfDisplayString");
+        var zone = AccessTools.DeclaredMethod(typeof(SultanDungeon), nameof(SultanDungeon.BuildZoneFromArgs));
+        Check(PatchProcessor.GetOriginalInstructions(zone).Any(op => op.Calls(originalLeader)),
+            "Sultan dungeon no longer uses the tested leader construction.");
+        var memberRoles = member.GetPart<SocialRoles>();
+        memberRoles.RemoveRole(memberRoles.RoleList.Single());
+        memberRoles = member.RequirePart<SocialRoles>();
+        string rawLeader = (string)originalLeader.Invoke(null, new object[] { member, cult.DisplayName });
+        memberRoles.RequireRole(rawLeader);
+        foreach (bool sort in new[] { false, true })
+        {
+            var display = new GetDisplayNameEvent { Object = member, ForSort = sort };
+            memberRoles.HandleEvent(display);
+            Check(rawLeader == "{{W|leader of the Cult of 伊沙尔}}" &&
+                display.DB.Titles.Single() == (chinese && !sort ? "{{W|伊沙尔教团的首领}}" + StatusMark : rawLeader),
+                "The native leader display lost its color, argument or original sort value: " + display.DB.Titles.Single());
+        }
+        var adjectives = new DisplayNameFactionAdjective { Faction = cult.Name, FactionAdjective = "Barathrumite",
+            NonFactionAdjective = "urshiib", EvenIfProperName = true, OrderAdjust = 117 };
+        foreach (bool belonging in new[] { true, false })
+        foreach (bool sort in new[] { false, true })
+        {
+            var actor = belonging ? member : Creature("Nonmember fixture");
+            var display = new GetDisplayNameEvent { Object = actor, ForSort = sort };
+            adjectives.HandleEvent(display);
+            string expected = chinese && !sort ? (belonging ? "巴拉瑟姆人" : "乌尔希布") + StatusMark
+                : (belonging ? adjectives.FactionAdjective : adjectives.NonFactionAdjective);
+            Check(display.DB.TryGetValue(expected, out int order) && order == DescriptionBuilder.ORDER_ADJECTIVE + adjectives.OrderAdjust,
+                "A faction adjective missed its original branch or order: " + string.Join(", ", display.DB.Keys));
+        }
+        foreach (bool named in new[] { false, true })
+        {
+            var actor = Creature("Pariah fixture");
+            actor.HasProperName = named;
+            Pariah.MakePariah(actor);
+            var roles = actor.GetPart<SocialRoles>();
+            const string unnamed = "pariah to =pronouns.possessive= people";
+            string species = actor.GetBlueprint().DisplayName();
+            var display = new GetDisplayNameEvent { Object = actor };
+            roles.HandleEvent(display);
+            string expected = named ? (chinese ? species + "·离群者" + StatusMark : XRL.Language.Grammar.MakeTitleCase(species) + " Pariah")
+                : chinese ? "遭族人放逐" + StatusMark : GameText.VariableReplace(unnamed, actor);
+            Check(actor.Brain.Allegiance["Pariahs"] == 100 && display.DB.Titles.Single() == expected,
+                "A named or unnamed pariah lost its latent role, faction or display: " + display.DB.Titles.Single());
+        }
+        var companion = new HiredGuard { ParentObject = member, CompanionOf = member, Honorific = "domesticated", Title = "hired guard" };
+        foreach (bool sort in new[] { false, true })
+        {
+            var display = new GetDisplayNameEvent { Object = member, AsIfKnown = true, ForSort = sort };
+            companion.HandleEvent(display);
+            Check(display.DB.ContainsKey(chinese && !sort ? "被驯役的" + StatusMark : companion.Honorific)
+                && display.DB.Titles.Single() == (chinese && !sort ? "受雇护卫" + StatusMark : companion.Title)
+                && companion.Title == "hired guard", "A bonded companion lost its title, honorific or sort value: "
+                + string.Join(", ", display.DB.Keys) + " / " + string.Join(", ", display.DB.Titles ?? new List<string>()));
+        }
+        var givesRep = new GivesRep { ParentObject = member };
+        const string knownReason = "=pronouns.possessive= queer appearance";
+        const string confidential = "some reason =pronouns.subjective= won't share";
+        string[] dispositions = { "love", "friend", "dislike", "hate" };
+        givesRep.relatedFactions.AddRange(dispositions.Select(disposition => new FriendorFoe(visible.Name, disposition, knownReason)));
+        givesRep.relatedFactions.Add(new FriendorFoe(hidden.Name, "love", "Hidden fixture reason"));
+        givesRep.relatedFactions.Add(new FriendorFoe(visible.Name, "friend", "Custom fixture reason"));
+        givesRep.relatedFactions.Add(new FriendorFoe(visible.Name, "friend", confidential));
+        bool oldDebug = Options.GivesRepShowsCurrentRep;
+        try
+        {
+            foreach (bool debug in new[] { false, true })
+            {
+                Options.GivesRepShowsCurrentRep = debug;
+                using var description = TextBuilder.Get();
+                givesRep.AppendReputationDescription(description);
+                string text = description.ToString();
+                string[] reasons = text.Split('\n').Where(line => line.Contains(chinese ? "打扮与众不同" : knownReason)).ToArray();
+                Check(reasons.Length == 4 && reasons.All(line => line.EndsWith(chinese ? "。" + StatusMark : "."))
+                    && reasons.All(line => line.Contains(debug ? "{{K|(124)}}" : "{{C|"))
+                    && text.Contains(chinese ? "某个始终不愿透露的缘故" : confidential)
+                    && text.Contains("Custom fixture reason") && !text.Contains("Hidden fixture reason")
+                    && givesRep.relatedFactions[0].reason == knownReason,
+                    "Original reputation lines lost a reason, an optional value, order or hidden-faction filter: " + text);
+            }
+        }
+        finally { Options.GivesRepShowsCurrentRep = oldDebug; }
+        var buildAsterisk = AccessTools.DeclaredMethod(typeof(PointedAsteriskBuilder), "BuildAsteriskName");
+        Check(PatchProcessor.GetOriginalInstructions(AccessTools.DeclaredMethod(typeof(PointedAsteriskBuilder), nameof(PointedAsteriskBuilder.BuildAsterisk)))
+            .Any(op => op.Calls(buildAsterisk)), "The Landing Pads reward no longer uses the tested name builder.");
+        foreach (var (name, shown, color, points, article) in new[] {
+            ("Joppa", "乔帕", "g", 3, false), (cult.DisplayName, cult.DisplayName, "Y", 10, true),
+            ("Named mod village", "Named mod village", "C", 5, false),
+        })
+        {
+            var data = new PointedAsteriskBuilder.FactionData { Name = name, Color = color, Article = article };
+            string actual = (string)buildAsterisk.Invoke(null, new object[] { "FixtureFaction", points, data });
+            string expected = chinese ? "{{" + color + "|" + shown + "}}的" + points + "角星号" + StatusMark
+                : points + "-pointed asterisk of " + (article ? "the " : "") + "{{" + color + "|" + name + "}}";
+            Check(actual == expected && data.Name == name && data.Color == color && data.Article == article,
+                "The native asterisk name lost the faction name, point count, article or color: " + actual);
+        }
+        System.Console.WriteLine("Faction roles and reputation: native membership, leader color, companion and pariah titles, adjectives and four relations.");
     }
 
     private static void VerifyReputationNotices(bool chinese, XRLGame game, Faction faction, Faction hidden)

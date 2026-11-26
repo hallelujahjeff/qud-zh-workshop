@@ -16,6 +16,7 @@ using XRL.Blueprints;
 using XRL.Collections;
 using XRL.Core;
 using XRL.Language;
+using XRL.Names;
 using XRL.Rules;
 using XRL.UI;
 using XRL.World;
@@ -1175,6 +1176,75 @@ internal static partial class QuestPreviewProbe
         Console.WriteLine("Village introductions: native site and item quest nodes, map conditions, reviewed warden speech and unchanged random state.");
     }
 
+    private static (GameObject Actor, string Intro, string Reply) merchantGreeting;
+
+    private static bool CaptureVillageMerchantGreeting(GameObject obj, string message, string response)
+    {
+        merchantGreeting = (obj, message, response);
+        return false;
+    }
+
+    private static bool FixtureVillageMerchantTitle(ref string __result)
+    {
+        __result = "Fixture title";
+        return false;
+    }
+
+    private static void VerifyVillageMerchantGreetings(bool chinese, XRLGame game, Func<string, GameObject> make)
+    {
+        var fixture = new Harmony("qud.zh.village-merchant-fixture");
+        void Bind(MethodBase method, string prefix) => fixture.Patch(method, prefix: new HarmonyMethod(typeof(QuestPreviewProbe), prefix));
+        Bind(AccessTools.DeclaredMethod(typeof(NameMaker), nameof(NameMaker.MakeTitle)), nameof(FixtureVillageMerchantTitle));
+        Bind(AccessTools.DeclaredMethod(typeof(VillageBase), nameof(VillageBase.AddVillagerConversation)), nameof(CaptureVillageMerchantGreeting));
+        Bind(AccessTools.DeclaredMethod(typeof(VillageCodaBase), nameof(VillageCodaBase.AddVillagerConversation)), nameof(CaptureVillageMerchantGreeting));
+        Bind(AccessTools.DeclaredMethod(typeof(GenericInventoryRestocker), nameof(GenericInventoryRestocker.PerformRestock)), nameof(SkipConsumedUi));
+        var factory = AccessTools.DeclaredField(typeof(GameObjectFactory), "_Factory");
+        var saved = factory.GetValue(null);
+        var playerPronouns = PronounSet.DefaultPlayer;
+        try
+        {
+            PronounSet.DefaultPlayer = new PronounSet(_FormalAddressTerm: chinese ? "旅伴" : "friend");
+            var objects = new GameObjectFactory();
+            objects.Blueprints["Dromad"] = new GameObjectBlueprint { Name = "Dromad" };
+            factory.SetValue(null, objects);
+            var snapshot = game.sultanHistory.GetNewEntity(0).GetCurrentSnapshot();
+            var normal = new Village { villageSnapshot = snapshot, villageFaction = "FixtureVillage" };
+            var coda = new VillageCoda { villageSnapshot = snapshot, villageFaction = "FixtureVillage" };
+            foreach (Func<GameObject, GameObject> generate in new Func<GameObject, GameObject>[] { normal.generateMerchant, coda.generateMerchant })
+            foreach (bool dromad in new[] { true, false })
+            {
+                var actor = make(dromad ? "Fixture Dromad merchant" : "Fixture merchant");
+                actor.GetBlueprint().Inherits = dromad ? "Dromad" : null;
+                actor.GetBlueprint().Tags["Species"] = dromad ? "dromad" : "bird";
+                actor.Brain = new Brain { ParentObject = actor };
+                actor.HasProperName = true;
+                merchantGreeting = default;
+                var result = generate(actor);
+                string title = actor.GetPart<Titles>()?.TitleList;
+                int allegiance = actor.Brain.Allegiance["FixtureVillage"];
+                Check(result == actor && merchantGreeting.Actor == actor && actor.GetIntProperty("VillageMerchant") == 1
+                    && title == "Fixture title" && allegiance == 100, "The original village merchant lost its speaker, title or role: "
+                    + $"dromad={dromad}, sameActor={result == actor && merchantGreeting.Actor == actor}, title={title}, allegiance={allegiance}");
+                string intro = dromad ? "Welcome, =player.species=. What do you desire?" : "Come. Browse my wares, =player.formalAddressTerm=.";
+                string reply = dromad ? generate.Target == coda ? "Live and drink." : null : "Live and drink, =pronouns.formalAddressTerm=.";
+                Check(chinese ? HasChinese(merchantGreeting.Intro) && (reply == null ? merchantGreeting.Reply == null : HasChinese(merchantGreeting.Reply))
+                    : merchantGreeting.Intro == intro && merchantGreeting.Reply == reply,
+                    "A native merchant branch lost the greeting or the stock farewell: " + merchantGreeting.Intro + " / " + merchantGreeting.Reply);
+                string rendered = GameText.VariableReplace(merchantGreeting.Intro, actor);
+                Check(!rendered.Contains("=player.") && (chinese ? HasChinese(rendered) : !HasChinese(rendered)),
+                    "The actual merchant template did not render its player argument: " + rendered);
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            factory.SetValue(null, saved);
+            PronounSet.DefaultPlayer = playerPronouns;
+            merchantGreeting = default;
+        }
+        Console.WriteLine("Village merchants: ordinary and Coda generators, Dromad and other greetings, farewell, title and merchant role.");
+    }
+
     private static void VerifyVillageQuestDisplays(bool chinese, string gameData, string workshop, string auditDirectory)
     {
         const string scope = "HallelujahJeff.QudZh.VillageQuest";
@@ -1240,6 +1310,7 @@ internal static partial class QuestPreviewProbe
             game.Player._Body = Object(chinese ? "旅人" : "Traveler");
             VerifySiteAndItemIntroductions(chinese, game, Object, Nodes);
             VerifyThahCommentaryAndTitles(chinese, game);
+            VerifyVillageMerchantGreetings(chinese, game, Object);
             var item = villageQuestFixtureItem = Object(chinese ? "{{Y|祭坛}}〔本轮〕" : "{{Y|altar}}");
             foreach (var (verb, rendered) in new[] {
                 ("pray at", "在祭坛前祈祷"), ("desecrate", "亵渎祭坛"), ("cook at", "在祭坛处做饭"),

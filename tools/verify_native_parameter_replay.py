@@ -19,7 +19,8 @@ from upstream_lookup_catalog import TEMPERATURE_REACHED
 from ability_status_catalog import SCOPE as STATUS_SCOPE
 from ability_lifecycle_catalog import SCOPE as ABILITY_SCOPE, TUTORIAL_APPENDIX
 from classic_interface_catalog import LOOK_PREFIX, OPTION_VALUE_PREFIX, POPUP_CONTROLS, TUTORIAL, SCOPES as CLASSIC_INTERFACE_SCOPES
-from remaining_notice_catalog import THAH_COMMENTARY, VILLAGE_INTRODUCTIONS
+from remaining_notice_catalog import (ASTERISK_NAME, CULT_ROLES, DIALOGUE_TITLES, MERCHANT_DIALOGUE,
+                                      REPUTATION_DESCRIPTION, REPUTATION_REASON_DISPLAY, THAH_COMMENTARY, VILLAGE_INTRODUCTIONS)
 from remaining_notice_catalog import (ASCENSION_CABLE_FAILURES, ASCENSION_PARTY, ASCENSION_STORY,
                                       CAMPFIRE_MEAL, CLONE_NAME, DISGUISE, EQUIP_DROP_ERROR, GOLEM_COMPLETION_RAW,
                                       GOLEM_DESCRIPTION, GRAFT_DETAILS, IDENTIFICATION, INVENTORY_ABILITY, MUTATION_RULE,
@@ -349,7 +350,8 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update({POPUP_CONTROLS, TUTORIAL})
     runtime_only.update({JOPPA_PARTICLE, JOPPA_YELL[0]})
     runtime_only.update(context for context, _ in fields if context.startswith(CALL_TO_ARMS))
-    runtime_only.update({THAH_COMMENTARY, VILLAGE_INTRODUCTIONS})
+    runtime_only.update(MERCHANT_DIALOGUE | {ASTERISK_NAME, CULT_ROLES, DIALOGUE_TITLES, REPUTATION_DESCRIPTION,
+                                             REPUTATION_REASON_DISPLAY, THAH_COMMENTARY, VILLAGE_INTRODUCTIONS})
     runtime_only.update(context for context, _ in fields if context.startswith(LOOK_PREFIX))
     runtime_only.update({ACTIVE_PART_NAMES, ACTIVE_PART_NAMES + ".ButcheryTool"})
     runtime_only.update({EQUIPMENT_POWER, POWER_CELL_SLAG[0], CELL_SUPPLY_TITLE[0], CHARGE_TAG, POWER_TRANSMISSION, TURRET_CHIRP[0]})

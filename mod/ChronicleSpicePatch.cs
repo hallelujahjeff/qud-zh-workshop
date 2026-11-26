@@ -293,6 +293,44 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(VillageCoda), nameof(VillageCoda.generateMerchant))]
+    internal static class CodaMerchantDialoguePatch
+    {
+        private const string Browse = "Come. Browse my wares, =player.formalAddressTerm=.";
+        private const string Welcome = "Welcome, =player.species=. What do you desire?";
+        private const string Farewell = "Live and drink, =pronouns.formalAddressTerm=.";
+        private const string DefaultReply = "Live and drink.";
+
+        private static string Present(string raw)
+        {
+            string context = raw switch
+            {
+                Farewell => "Village merchant conversation prompt",
+                DefaultReply => "VillageBase AddVillagerConversation default response",
+                _ => "Village merchant conversation intro",
+            };
+            return ClassicInterfaceText.Find(context, raw) ?? raw;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            foreach (var op in instructions)
+            {
+                yield return op;
+                if (op.operand is string raw && op.opcode == OpCodes.Ldstr && raw is Browse or Welcome or Farewell or DefaultReply)
+                    yield return CodeInstruction.Call(typeof(CodaMerchantDialoguePatch), nameof(Present));
+            }
+        }
+    }
+
+    [HasVariableReplacer(Lang = "zh")]
+    public static class AsteriskNameReplacer
+    {
+        [VariablePostProcessor(new[] { "reviewZhAsteriskFaction" })]
+        public static string Faction(VariableContext context)
+            => NativeParameterReplacers.StripRoundMarks(PlaceText.PresentDecorated(context.Value.ToString()));
+    }
+
     internal sealed class SpiceDisplayRule
     {
         internal readonly int Method;

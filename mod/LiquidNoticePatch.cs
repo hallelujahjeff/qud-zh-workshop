@@ -98,11 +98,44 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     }
 
     [HarmonyPatch(typeof(SocialRoles), nameof(SocialRoles.HandleEvent), new[] { typeof(GetDisplayNameEvent) })]
-    internal static class SludgeRoleDisplayPatch
+    internal static class SocialRoleDisplayPatch
     {
+        internal const string TitleScope = "QudL10n.DialogueFaction.Titles";
+        private const string CultScope = "QudL10n.DialogueFaction.CultRole";
+        private const string MemberPrefix = "member of the ";
+        private const string LeaderPrefix = "{{W|leader of the ";
+
+        internal static string Title(string raw)
+            => ClassicInterfaceText.Find(TitleScope, raw)
+                ?? ClassicInterfaceText.Find("QudL10n.Character.NamedTitle", raw)
+                ?? ClassicInterfaceText.Find("QudL10n.DialogueFaction.SavedHeroTitle", raw) ?? raw;
+
         private static string Present(string raw, SocialRoles roles, GetDisplayNameEvent display)
-            => QuestText.IsChinese && !display.ForSort && roles.ParentObject.GetPart<SoupSludge>() is SoupSludge sludge
-                ? SludgeDisplayText.Resolve(sludge, raw) ?? raw : raw;
+        {
+            if (!QuestText.IsChinese || display.ForSort)
+                return raw;
+            var owner = roles.ParentObject;
+            if (owner.GetPart<SoupSludge>() is SoupSludge sludge && SludgeDisplayText.Resolve(sludge, raw) is string projected)
+                return projected;
+            if (raw.EndsWith(" Pariah", StringComparison.Ordinal) && owner.GetBlueprint().DisplayName() is string species
+                && raw == Grammar.MakeTitleCase(species) + " Pariah")
+                return CharacterSheetText.Frame(TitleScope, "NamedPariah", ("creature", species)) ?? raw;
+            if (raw.StartsWith(MemberPrefix, StringComparison.Ordinal) && raw.Length > MemberPrefix.Length)
+                return Cult("Member", raw[MemberPrefix.Length..], owner) ?? raw;
+            if (raw.StartsWith(LeaderPrefix, StringComparison.Ordinal) && raw.EndsWith("}}", StringComparison.Ordinal)
+                && raw.Length > LeaderPrefix.Length + 2)
+                return Cult("Leader", raw[LeaderPrefix.Length..^2], owner) ?? raw;
+            return Title(raw);
+        }
+
+        private static string Cult(string role, string name, GameObject owner)
+        {
+            var faction = owner.GetPrimaryFactionObject();
+            if (faction?.DisplayName != name)
+                faction = Factions.GetByDisplayName(name);
+            string localized = faction == null ? name : GeneratedFactionNamePatch.DisplayName(faction);
+            return CharacterSheetText.Frame(CultScope, role, ("cultName", PlaceText.PresentDecorated(localized)));
+        }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
@@ -111,7 +144,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             int index = code.FindIndex(op => op.Calls(item)) + 1;
             if (index > 0 && index < code.Count && PlaceNameGenerationPatch.Unlabelled(code[index]))
                 code.InsertRange(index, new[] { new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldarg_1),
-                    CodeInstruction.Call(typeof(SludgeRoleDisplayPatch), nameof(Present)) });
+                    CodeInstruction.Call(typeof(SocialRoleDisplayPatch), nameof(Present)) });
             return code;
         }
     }
