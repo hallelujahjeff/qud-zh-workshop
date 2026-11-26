@@ -196,6 +196,54 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static void Finalizer(bool __state) => RecipeNames.TileName = __state;
     }
 
+    [HarmonyPatch(typeof(PreparedCookingIngredient), nameof(PreparedCookingIngredient.HandleEvent),
+        new[] { typeof(GetShortDescriptionEvent) })]
+    internal static class PreparedCookingIngredientDescriptionPatch
+    {
+        private const string Scope = "QudL10n.ItemEquipment.Crafting.SavedIngredient";
+        private const string OriginalContext = "PreparedCookingIngredient Description Postfix";
+        private const string OriginalFrame = "Adds =ingredientTypes.orList= effects to cooked meals.";
+
+        private static string Describe(PreparedCookingIngredient part)
+        {
+            string description = part.descriptionPostfix;
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(description) || string.IsNullOrEmpty(part.type))
+                return description;
+
+            var source = new List<string>();
+            var reviewed = new List<string>();
+            foreach (string domain in part.type.CachedCommaExpansion())
+            {
+                if (!Strings.TryGetString(Scope + ".Source", domain, out string english)
+                    || !Strings.TryGetString(Scope + ".Term", domain, out string chinese))
+                    return description;
+                if (!source.Contains(english))
+                    source.Add(english);
+                if (!reviewed.Contains(chinese))
+                    reviewed.Add(chinese);
+            }
+
+            if (description != "Adds " + Grammar.MakeOrList(source) + " effects to cooked meals."
+                && description != Strings._T(OriginalContext, OriginalFrame).SetArgument("ingredientTypes", reviewed).ToString())
+                return description;
+            if (reviewed.Count == 0)
+                return Strings.TryGetString(Scope, "EmptyEffects", out string empty) ? empty : description;
+            if (!Strings.TryGetString(Scope, "SavedEffects", out string template))
+                return description;
+            return template.StartReplace().SetArgument("effects", NativeParameterReplacers.EitherList(null, reviewed)).ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var field = AccessTools.Field(typeof(PreparedCookingIngredient), nameof(PreparedCookingIngredient.descriptionPostfix));
+            var loads = code.Where(instruction => instruction.LoadsField(field)).ToArray();
+            if (loads.Length == 1)
+                FixedRecipeDisplayPatch.Replace(loads[0], typeof(PreparedCookingIngredientDescriptionPatch), nameof(Describe));
+            return code;
+        }
+    }
+
     internal static class FixedRecipeText
     {
         private const string Names = "QudL10n.RightPanelLog.FixedRecipe";

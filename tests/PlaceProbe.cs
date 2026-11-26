@@ -188,6 +188,7 @@ internal static partial class QuestPreviewProbe
             VerifyCyberneticsTerminal(chinese, catalogPath);
             VerifyJournalNoteDisplays(chinese, workshop, game);
             VerifyFixedRecipePresentation(chinese, game);
+            VerifyPreparedCookingIngredients(chinese, gameData);
             System.Console.WriteLine("Locations verified: original name and RNG, " + terrainCount
                 + " terrain styles, " + settlements + " settlement frames, " + ruins
                 + " composite ruins branches, 3 HUD routes, " + revealCount + " map notices and both terminal branches.");

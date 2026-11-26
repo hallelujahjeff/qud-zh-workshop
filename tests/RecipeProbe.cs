@@ -362,6 +362,89 @@ internal static partial class QuestPreviewProbe
         }
     }
 
+    private static void VerifyPreparedCookingIngredients(bool chinese, string gameData)
+    {
+        const string prefix = "ProceduralCookingIngredient_";
+        const string terms = "QudL10n.ItemEquipment.Crafting.SavedIngredient.Term";
+        var factoryField = AccessTools.Field(typeof(GameObjectFactory), "_Factory");
+        var previous = factoryField.GetValue(null);
+        var factory = new GameObjectFactory();
+        var domains = XElement.Load(Path.Combine(gameData, "ObjectBlueprints", "Data.xml"))
+            .Elements("object").Select(node => ((string)node.Attribute("Name"),
+                (string)node.Elements("tag").FirstOrDefault(tag => (string)tag.Attribute("Name") == "Description")?.Attribute("Value")))
+            .Where(entry => entry.Item1.StartsWith(prefix, StringComparison.Ordinal) && entry.Item2 != null).ToArray();
+        foreach (var (name, description) in domains)
+            factory.Blueprints[name] = new GameObjectBlueprint { Name = name, Tags = new Dictionary<string, string> { ["Description"] = description } };
+        factoryField.SetValue(null, factory);
+        var item = new GameObject { Stacker = new Stacker { StackCount = 1 } };
+        GC.SuppressFinalize(item);
+        item.SetBlueprint(new GameObjectBlueprint { Name = "Meal ingredient fixture",
+            Tags = new Dictionary<string, string> { ["SpecialCookingIngredient"] = "true" } });
+        string Look(string domains, string authored = null)
+        {
+            var ingredient = new PreparedCookingIngredient { ParentObject = item, type = domains };
+            ingredient.HandleEvent(new ObjectCreatedEvent());
+            if (authored != null)
+                ingredient.descriptionPostfix = authored;
+            string cached = ingredient.descriptionPostfix;
+            var examine = new GetShortDescriptionEvent();
+            ingredient.HandleEvent(examine);
+            Check(ingredient.descriptionPostfix == cached && ingredient.type == domains, "Inspecting an ingredient changed the stored part.");
+            return examine.Postfix.ToString();
+        }
+        try
+        {
+            Check(domains.Length == 65, "The stock cooking domain inventory changed.");
+            foreach (var (name, description) in domains)
+            {
+                string id = name[prefix.Length..];
+                string expected = chinese ? "用于烹饪时，可赋予食物" + XRL.Language.Strings._S(terms, id) + "效果。" + StatusMark
+                    : "Adds " + description + " effects to cooked meals.";
+                Check(Look(id).Contains(expected) && (!chinese || HasChinese(expected)), "A stock cooking ingredient lost its effect: " + id);
+            }
+            string display = Look("heat,cold,randomHighTier,cold");
+            string effects = "基于热与火的、基于寒冷的或随机，通常强力";
+            Check(display.Contains(chinese ? effects + "效果。" + StatusMark
+                : "heat and fire-based; cold-based; or random, usually powerful"), "Combined cooking ingredient effects changed order: " + display);
+            if (chinese)
+            {
+                foreach (var (name, _) in domains)
+                    factory.Blueprints[name].Tags["Description"] = XRL.Language.Strings._S(terms, name[prefix.Length..]);
+                Check(Look("heat,cold,randomHighTier,cold").Contains(effects + "效果。" + StatusMark),
+                    "The installed Chinese domain tags did not produce a Chinese sentence.");
+            }
+            Check(Look("heat", "Adds a mod-authored effect to cooked meals.").Contains("Adds a mod-authored effect to cooked meals."),
+                "A customized ingredient rule was overwritten.");
+
+            var servings = new PreparedCookingIngredient { ParentObject = item };
+            foreach (int count in new[] { 0, 1, 3 })
+            {
+                servings.charges = count;
+                var nameEvent = new GetDisplayNameEvent();
+                servings.HandleEvent(nameEvent);
+                string colored = "{{C|" + count + "}}";
+                string singular = count == 1 ? "serving" : "servings";
+                string tag = chinese ? "{{y|[" + colored + " 份烹饪用料]" + StatusMark + "}}"
+                    : "{{y|[" + colored + " cooking " + singular + "]}}";
+                Check(count == 0 ? nameEvent.DB.Count == 0 : nameEvent.DB.ContainsKey(tag), "The serving count or its original visibility changed: " + tag);
+                foreach (int stackCount in new[] { 1, 4 })
+                {
+                    item.Stacker.StackCount = stackCount;
+                    var stack = Event.New("SelfRenderStackerDisplay");
+                    servings.FireEvent(stack);
+                    string multiplier = stackCount == 1 ? "" : " x" + stackCount;
+                    string expected = "[" + colored + (chinese ? " 份]" + multiplier + StatusMark : " " + singular + "]" + multiplier);
+                    Check(stack.GetStringParameter("Display").TrimEnd() == expected, "Wrong stack/serving count: " + stack.GetStringParameter("Display"));
+                }
+            }
+        }
+        finally
+        {
+            factoryField.SetValue(null, previous);
+        }
+        Console.WriteLine("Prepared ingredients: 65 stock effects, duplicate suppression, localized tags, servings and stack counts.");
+    }
+
     private static void VerifyFixedRecipePresentation(bool chinese, XRLGame game)
     {
         const string ns = "HallelujahJeff.QudZhWorkshopProbe.";

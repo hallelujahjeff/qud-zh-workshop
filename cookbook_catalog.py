@@ -24,6 +24,11 @@ READING = {
 NOTES = {"MarkovBook Long Book, Prefix Author's Note", "MarkovBook Long Book, Prefix Editor's Note"}
 VOICES = "HallelujahJeff.QudZh.MarkovVoice"
 INCANTATION_MODIFIER = "HallelujahJeff.QudZh.Incantation Modifier"
+INGREDIENT_DESCRIPTION = "QudL10n.ItemEquipment.Crafting.SavedIngredient"
+INGREDIENT_TERMS = INGREDIENT_DESCRIPTION + ".Term"
+INGREDIENT_SOURCE = INGREDIENT_DESCRIPTION + ".Source"
+INGREDIENT_SERVINGS = "PreparedCookingIngredient DisplayName Tag Serving Count"
+INGREDIENT_STACK = "PreparedCookingIngredient Stacker Display"
 SPEECH = {
     "Conversation Birds.Start.Text": ("MARKOVSENTENCE:reviewZh|corvid|reviewZhMarkov", "reviewZhMarkov:corvid"),
     "Conversation WaterBirds.Start.Text": ("MARKOVSENTENCE:reviewZh|waterbird|reviewZhMarkov", "reviewZhMarkov:waterbird"),
@@ -37,13 +42,32 @@ def add(catalog, spice, merged, stock_data):
     current = {(node.get("Context"), node.get("ID")): node for node in root.iter("string")}
     inputs = source_index(merged)
 
-    def write(context, id_, text):
+    def write(context, id_, text, **attributes):
         if (context, id_) in current:
             raise ValueError(f"Duplicate generated book resource: {context} / {id_}")
-        current[context, id_] = ET.SubElement(root, "string", Context=context, ID=id_, Value=text, QudL10nScoped="true")
+        current[context, id_] = ET.SubElement(root, "string", Context=context, ID=id_, Value=text, QudL10nScoped="true", **attributes)
 
     def setting(key, text):
         write(SCOPE, SCOPE + ":" + key, str(text))
+
+    ingredient_prefix = "ProceduralCookingIngredient_"
+    stock_ingredients = ET.parse(stock_data / "ObjectBlueprints" / "Data.xml").getroot()
+    stock_terms = {
+        item.get("Name").removeprefix(ingredient_prefix): tag.get("Value")
+        for item in stock_ingredients.findall("object")
+        if item.get("Name", "").startswith(ingredient_prefix) and (tag := item.find('tag[@Name="Description"]')) is not None
+    }
+    if stock_terms.keys() != {key for scope, key in inputs if scope == INGREDIENT_TERMS}:
+        raise ValueError("Prepared ingredient domain identifiers do not match the stock blueprint data.")
+    for key, raw in stock_terms.items():
+        write(INGREDIENT_SOURCE, key, raw, **({"QudL10nBindIdentity": "true"} if key == raw else {}))
+        write(INGREDIENT_TERMS, key, CLEAN.sub("", value(inputs[INGREDIENT_TERMS, key])))
+    write(INGREDIENT_DESCRIPTION, "SavedEffects", CLEAN.sub("", value(inputs[INGREDIENT_DESCRIPTION, "SavedEffects"])) + MARK)
+    write(INGREDIENT_DESCRIPTION, "EmptyEffects", "可作为烹饪用料。" + MARK)
+    servings = "[=charges|color:C= cooking =charges.pluralize:serving=]"
+    write(INGREDIENT_SERVINGS, servings, CLEAN.sub("", value(inputs[INGREDIENT_SERVINGS, servings])) + MARK)
+    write(INGREDIENT_STACK, "[=servings|color:C= =servings.pluralize:serving=] =times.x.multiple=",
+          "[=servings|color:C= 份]=times.x.multiple|before: =" + MARK)
 
     manifest = json.loads((merged / "merge-manifest.json").read_text(encoding="utf-8-sig"))
     source, = (entry for entry in manifest["runtime_json_resources"] if entry["file"].startswith("qudl10n.markov.zh."))

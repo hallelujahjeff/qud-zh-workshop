@@ -614,3 +614,6 @@
 0600A3CD,XRL.World.Parts.Tombstone.HandleEvent,0.199.0,普通随机墓碑,原检视生成两种死因样例并保留姓名和缓存标志。
 0600BEA2,XRL.World.Parts.EaterCryptPlaque.WithVariables,0.199.0,墓穴匾文家族名,仅替换用于排版的家族名称并复用原阶层配色与家训生成。
 0600C022,XRL.World.Parts.TempleDedicationPlaque.HandleEvent,0.199.0,神殿奉献匾文,原检视显示中文刻文并用双语固定随机样例核对原抽取顺序。
+0600BC80,XRL.World.Parts.PreparedCookingIngredient.HandleEvent(GetShortDescriptionEvent),0.200.0,烹饪用料检视,在原规则显示调用处套用 65 类中文效果。双语核对组合顺序、去重、存储字段和自定义说明。
+0600BC7F,XRL.World.Parts.PreparedCookingIngredient.HandleEvent(GetDisplayNameEvent),0.200.0,烹饪用料份数,原版查表保留数量、配色、零份时的隐藏条件和顺序。
+060026C8,Qud.API.JournalRecipeNote.Reveal,0.200.0,既有食谱学习提示,当前双语回归复验实际学习、重复学习、静默学习和原时间戳。
