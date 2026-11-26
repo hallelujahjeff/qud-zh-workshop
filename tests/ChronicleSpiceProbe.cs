@@ -12,6 +12,7 @@ using Newtonsoft.Json.Linq;
 using Qud.API;
 using XRL;
 using XRL.Annals;
+using XRL.Blueprints;
 using XRL.Collections;
 using XRL.Core;
 using XRL.Language;
@@ -21,12 +22,173 @@ using XRL.World;
 using XRL.World.Capabilities;
 using XRL.World.Conversations;
 using XRL.World.Parts;
+using XRL.World.QuestManagers;
 using XRL.World.Text;
 using XRL.World.ZoneBuilders;
 using Strings = XRL.Language.Strings;
 
 internal static partial class QuestPreviewProbe
 {
+    private static Quest capturedSpreadQuest;
+
+    private static bool CaptureSpreadQuest(Quest Quest, string QuestGiverName, ref Quest __result)
+    {
+        Check(QuestGiverName == "Pax Klanq", "The original quest giver changed.");
+        capturedSpreadQuest = __result = Quest;
+        return false;
+    }
+
+    private static void VerifySpreadPaxDisplays(bool chinese)
+    {
+        var former = XRLCore.Core;
+        var factoryField = AccessTools.Field(typeof(GameObjectFactory), "_Factory");
+        var formerFactory = factoryField.GetValue(null);
+        var factions = AccessTools.Field(typeof(Factions), "FactionTable");
+        var formerFactions = factions.GetValue(null);
+        var game = Blank<XRLGame>();
+        game.IntGameState = new Dictionary<string, int>();
+        game.StringGameState = new Dictionary<string, string>();
+        var core = Blank<XRLCore>();
+        core.Game = game;
+        XRLCore.Core = core;
+        var fixture = new Harmony("qud.zh.probe.spread.pax");
+        var start = AccessTools.DeclaredMethod(typeof(XRLGame), nameof(XRLGame.StartQuest),
+            new[] { typeof(Quest), typeof(string), typeof(string), typeof(string) });
+        fixture.Patch(start, prefix: new HarmonyMethod(EndingFixture(nameof(CaptureSpreadQuest))));
+        try
+        {
+            var targets = new List<(string Target, string Title, string Body, string ZhTitle, string ZhBody)> {
+                ("Underground:20", "Spread Klanq Deep in the Earth", "Puff Klanq spores at a depth of at least 20 levels.", "在地底深处传播克兰克", "在地下至少 20 层的位置喷洒克兰克孢子。"),
+                ("Faction:fixture", "Spread Klanq to The Frog Council", "Puff Klanq spores on a sentient member of the Frog Council faction.", "向{{G|青蛙议会}}传播克兰克", "向{{G|青蛙议会}}的一位智慧成员喷洒克兰克孢子。"),
+                ("Item:quest-spread-widget", "Spread Klanq onto A Horn", "Puff Klanq spores onto a horn", "在{{C|号角}}上传播克兰克", "向{{C|号角}}喷洒克兰克孢子。"),
+            };
+            var places = new[] { "乔帕", "基亚库基亚", "沥青矿", "锈蚀拱门", "锈井", "红岩", "砂砾门", "六日高跷", "戈尔戈萨", "拜塞斯达·苏萨", "奥蒙波奇" };
+            for (int i = 0; i < SpreadPax.paxPlaces.Length; ++i)
+            {
+                string place = SpreadPax.paxPlaces[i];
+                string raw = SpreadPax.paxPlacesDisplay.TryGetValue(place, out string display) ? display : place;
+                string at = SpreadPax.paxPlacesPreposition.TryGetValue(place, out string preposition) ? preposition : "in";
+                targets.Add(("Place:" + place, "Spread Klanq " + at + " " + raw, "Puff Klanq spores in the vicinity of " + raw + ".",
+                    "在" + places[i] + "传播克兰克", "在" + places[i] + "附近喷洒克兰克孢子。"));
+            }
+            var system = new SpreadPax { Steps = targets.Select(x => new PaxQuestStep { Name = x.Title, Text = x.Body, Target = x.Target }).ToList() };
+            game.Systems = new List<IGameSystem> { system };
+            factions.SetValue(null, new Dictionary<string, Faction> { ["fixture"] = new Faction { Name = "fixture", DisplayName = "{{G|青蛙议会}}" } });
+            var factory = new GameObjectFactory();
+            var blueprint = new GameObjectBlueprint { Name = "quest-spread-widget" };
+            blueprint.Parts["Render"] = new GamePartBlueprint("Render") { Parameters = new Dictionary<string, string> { ["DisplayName"] = "{{C|号角}}" } };
+            factory.Blueprints[blueprint.Name] = blueprint;
+            factoryField.SetValue(null, factory);
+            Check(SpreadPax.StartQuest() && capturedSpreadQuest is Quest, "The original SpreadPax start did not create a quest.");
+            var quest = capturedSpreadQuest;
+            string title = chinese ? "任选四种方式，把克兰克传遍卡德" + StatusMark : SpreadPax.questName;
+            Check(quest.System == system && quest.ID == system.MyQuestID && quest.Name == SpreadPax.questName
+                && quest.DisplayName == "{{W|" + title + "}}" && quest.StepsByID.Count == targets.Count,
+                "The generated quest changed its title, source ID or steps.");
+            string log = string.Join("\n", QuestLog.GetLinesForQuest(quest, Clip: false));
+            for (int i = 0; i < targets.Count; ++i)
+            {
+                var expected = targets[i];
+                var step = quest.StepsByID[system.Steps[i].Name];
+                Check(step.Name == expected.Title && step.Text == expected.Body && step.XP == 1500 && system.Steps[i].Target == expected.Target
+                    && log.Contains(chinese ? expected.ZhTitle + StatusMark : expected.Title)
+                    && log.Contains(chinese ? expected.ZhBody + StatusMark : expected.Body), "A real quest log lost its generated target: " + expected.Target + " / " + log);
+            }
+            var unrecognized = quest.StepsByID[system.Steps[0].Name];
+            unrecognized.Text = "Custom objective.";
+            Check(string.Join("\n", QuestLog.GetLinesForQuest(quest, Clip: false)).Contains(unrecognized.Text), "A custom step lost its text.");
+
+            var narrative = AccessTools.DeclaredMethod(typeof(HallelujahJeff.QudZhWorkshopProbe.QuestNarrativePatch), "Narrative");
+            string Result(string text, string field) => (string)narrative.Invoke(null, new object[] { text, quest, field });
+            Check(Result(quest.Accomplishment, nameof(Quest.Accomplishment)) == (chinese
+                ? "你和同名的蘑菇科学家联手，把克兰克传遍了卡德。" + StatusMark : quest.Accomplishment), "The accomplishment did not use the original quest's narrative outlet.");
+            foreach (var (day, number) in new[] { ("21st", "21"), ("Ides", "15"), ("第4日", "4") })
+            {
+                string raw = "Bless the " + day + " of Ubu Ut, when =name= cemented a historic alliance with the godhead Klanq and the two became one!"
+                    + " Together the being known as Klanq-=name= puffed the Royal Vapor into every nook and crevice of Qud.";
+                string mural = Result(raw, nameof(Quest.Hagiograph));
+                Check(chinese ? mural.Contains("月" + number + "日") && Regex.Matches(mural, "=name=").Count == 2
+                    && mural.EndsWith(StatusMark) && !mural.Contains("Ubu Ut") : mural == raw, "Wrong quest mural date or history placeholder: " + mural);
+            }
+        }
+        finally
+        {
+            capturedSpreadQuest = null;
+            fixture.UnpatchAll(fixture.Id);
+            factoryField.SetValue(null, formerFactory);
+            factions.SetValue(null, formerFactions);
+            XRLCore.Core = former;
+        }
+        Console.WriteLine("Spread Klanq: stock start, 14 log objectives, original targets and IDs, plus three mural date formats.");
+    }
+
+    private static void VerifyInvestigationClues(bool chinese, string catalog)
+    {
+        var rows = XElement.Load(catalog).Elements("string")
+            .Where(node => ((string)node.Attribute("Context") ?? "").StartsWith("KithAndKinGameState", StringComparison.Ordinal))
+            .ToDictionary(node => ((string)node.Attribute("Context"), (string)node.Attribute("ID")), node => (string)node.Attribute("Value"));
+        var stock = typeof(KithAndKinGameState).GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic)
+            .SelectMany(type => AccessTools.GetDeclaredMethods(type)).SelectMany(method => {
+                var code = PatchProcessor.GetOriginalInstructions(method);
+                return Enumerable.Range(1, Math.Max(0, code.Count - 1)).Where(i => code[i - 1].operand is string context
+                    && context.StartsWith("KithAndKinGameState", StringComparison.Ordinal) && code[i].operand is string)
+                    .Select(i => ((string)code[i - 1].operand, (string)code[i].operand));
+            }).ToHashSet();
+        Check(stock.Count == 72 && stock.SetEquals(rows.Keys), "The clue XML differs from the original investigation choices.");
+        foreach (var key in stock)
+            Check(Strings._S(key.Item1, key.Item2) == (chinese ? rows[key] : key.Item2), "A native clue resource was not bound: " + key.Item1);
+
+        var former = XRLCore.Core;
+        var formerNotes = JournalAPI.Observations;
+        var formerIndex = JournalAPI.NotesByID;
+        var random = (Stat.Rand, Stat.Rnd, Stat.Rnd4);
+        var core = Blank<XRLCore>();
+        core.Game = Blank<XRLGame>();
+        XRLCore.Core = core;
+        try
+        {
+            var covered = new HashSet<string>();
+            for (int seed = 0; seed < 64; ++seed)
+            {
+                (Stat.Rand, Stat.Rnd, Stat.Rnd4) = (new Random(seed), new Random(seed + 400), new Random(seed + 900));
+                JournalAPI.Observations = new List<JournalObservation>();
+                JournalAPI.NotesByID = new StringMap<IBaseJournalEntry>();
+                var state = new KithAndKinGameState();
+                state.Initialize();
+                Check(JournalAPI.Observations.Count == 8 && state.clueItems.Count + state.lookClues.Count + state.rumors.Count == 8
+                    && JournalAPI.Observations.All(note => note.Attributes.Contains("hindrenclue") && !note.Revealed && !note.Tradable),
+                    "Investigation clue generation changed its original variants or constraints.");
+                var texts = JournalAPI.Observations.SelectMany(note => new[] { note.Text, note.RevealText }).Where(text => !string.IsNullOrEmpty(text))
+                    .Concat(state.rumors.Select(rumor => rumor.text)).Concat(state.lookClues.Select(clue => clue.text));
+                foreach (string text in texts)
+                {
+                    Check((chinese ? rows.Values.Contains(text) : rows.Keys.Any(key => key.Item2 == text)), "An original clue generated outside its verified text resource: " + text);
+                    covered.Add(text);
+                }
+                var look = state.lookClues.FirstOrDefault(clue => clue.target == "Eskhind");
+                if (look != null && seed < 8)
+                {
+                    var eskhind = new GameObject();
+                    GC.SuppressFinalize(eskhind);
+                    eskhind.SetBlueprint(new GameObjectBlueprint { Name = "Eskhind" });
+                    var info = new Description { _Short = "fixture body" };
+                    eskhind.AddPart(info);
+                    look.apply(eskhind);
+                    Check(info._Short == "fixture body " + look.text && eskhind.HasPart<HindrenClueItem>(), "Applying a look clue changed the original description path.");
+                }
+            }
+            Check(covered.Count >= 70, "The sampled investigation missed some authored clues.");
+        }
+        finally
+        {
+            JournalAPI.NotesByID = formerIndex;
+            JournalAPI.Observations = formerNotes;
+            (Stat.Rand, Stat.Rnd, Stat.Rnd4) = random;
+            XRLCore.Core = former;
+        }
+        Console.WriteLine("Bey Lah clues: 72 original XML keys, 64 seeded investigations, physical inspection and hidden journal identities.");
+    }
+
     private static void VerifyQuestNarrativeOutputs(bool chinese, string catalog, string gameData, string workshop)
     {
         const string prefix = "QudNativeReview Quest ";

@@ -629,3 +629,8 @@
 0600279D,Qud.API.JournalAPI.FinalizeEntryText,0.202.0,传闻正文大小写,中文正文以原大小写入库。双语运行原模板出口确认。
 0600279F,Qud.API.JournalAPI.InitializeObservations,0.202.0,固定见闻初始化,原版三条见闻的标识和数量经双语验证。明暗界用词及钯礁的显示和揭示已核对。
 060065C2,XRL.World.Quest.ShowFinishStepPopup,0.202.0,已有步骤完成显示,复验零经验和有经验两条原分支。核对弹窗与日志顺序、任务和步骤颜色及数值。
+06006E13,XRL.World.QuestManagers.SpreadPax.Init,0.203.0,克兰克传播目标,原生成目标和任务进度键供显示定位。核对地底、派系、物品及 11 个地区。
+06006E16,XRL.World.QuestManagers.SpreadPax.StartQuest,0.203.0,克兰克任务标题与完成记录,双语运行原启动和日志列表。核对 1500 点经验、原标识和壁画日期参数。
+060066ED,XRL.World.KithAndKinGameState.initRumorClue,0.203.0,贝拉传闻线索,沿原 72 个取词键接入中文并按固定种子核对两种语言生成的线索与对白。
+060066EE,XRL.World.KithAndKinGameState.initLookClue,0.203.0,贝拉检视线索,沿原角色线索和检视说明应用审校译文。保留线索属性和附加组件。
+060066EF,XRL.World.KithAndKinGameState.initItemClue,0.203.0,贝拉物件线索,沿原物件目标取中文笔记和揭示文本。双语检查原隐藏和交易条件。

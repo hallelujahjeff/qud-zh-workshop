@@ -26,6 +26,9 @@ PLACE_NAME_RECORDS = "QudL10n.LOC-006305"
 QUEST_NARRATIVE = "QudNativeReview Quest "
 QUEST_NARRATIVE_ELEMENTS = "QudL10n.QuestJournal.Narrative Element Fallback"
 FINALIZE_ENTRY = "Journal - Finalize entry text"
+SPREAD_STEPS = "QudL10n.LOC-012325"
+SPREAD_NOTICE = "QudL10n.RightPanelLog.SpreadKlanq"
+SPREAD_STORY = "QudL10n.QuestJournal.SpreadKlanq"
 CLASSIC_DISPLAYS = {
     CLASSIC: ("[ {{W|Journal}} ]", "Exit", "Tabs", "Delete", " {{W|del}} - Delete ", "AddDelete", "RenameAction",
               "RenamePlace", "Enter a name for this location.", "Entry text", "Are you sure you want to delete this entry?"),
@@ -76,6 +79,18 @@ def add(catalog, merged):
             text = re.sub(r"=spice:nativeTemplateReview\.elements\.entity@elements\[random\]\.([a-zA-Z]+)\.!random=",
                           r"=spice.reviewZhQuestElement:\1=", text)
             write(scope, key, text + MARK)
+        elif scope.startswith("KithAndKinGameState"):
+            original = reviewed(scope, key)
+            text = original.replace("贝拉赫", "贝拉").replace("凯塞金德", "凯塞欣德").replace("贝拉城外", "贝拉以外")
+            trimmed = text.rstrip()
+            write(scope, key, trimmed + MARK + text[len(trimmed):] if text != original else text)
+        elif scope in {SPREAD_STEPS, SPREAD_NOTICE, SPREAD_STORY}:
+            text = reviewed(scope, key)
+            if scope == SPREAD_STORY:
+                text = text.replace("=historyName=", "=name=")
+            if scope == SPREAD_STEPS and "=depth=" in text:
+                text = "在地下至少 =depth= 层的位置喷洒克兰克孢子。"
+            write(scope, key, text.rstrip() + MARK + text[len(text.rstrip()):])
     for label in ("Locations", RUMOR, "Chronology", "General Notes", "Recipes"):
         write(TAB, label, reviewed(TAB, label))
     for scope, raw in ((REVEAL, "Observation"), (CHAVVAH, "You discover =note.text|initLowerIfArticle=!"),

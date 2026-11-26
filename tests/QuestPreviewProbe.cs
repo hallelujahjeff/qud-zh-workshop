@@ -958,6 +958,8 @@ internal static partial class QuestPreviewProbe
                 VerifyPsycheRewards(chinese);
                 VerifyJoppaLandmarks(chinese, gameData, workshop);
                 VerifyQuestNarrativeOutputs(chinese, catalog, gameData, workshop);
+                VerifySpreadPaxDisplays(chinese);
+                VerifyInvestigationClues(chinese, catalog);
             });
             string cookbookTitle = VerifyCookbookTitles(chinese, gameData, workshop, catalog, markovDialogueFrames);
             VerifyCampfireIngredients(chinese, gameData, workshop, cookbookTitle);

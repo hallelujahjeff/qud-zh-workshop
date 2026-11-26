@@ -58,7 +58,7 @@ from status_notice_catalog import (
 from cookbook_catalog import (CLUES as TITLE_CLUES, FOCAL, INCANTATION_MODIFIER, INGREDIENT_DESCRIPTION,
                               INGREDIENT_SERVINGS, INGREDIENT_STACK, READING as MARKOV_READING, SCOPE as TITLE_SCOPE, SPEECH)
 from journal_note_catalog import (CHAVVAH, CLASSIC_DISPLAYS as CLASSIC_JOURNAL_DISPLAYS, EPITAPH_BINDINGS, EPITAPH_TEXT,
-                                  FINALIZE_ENTRY, QUEST_NARRATIVE,
+                                  FINALIZE_ENTRY, QUEST_NARRATIVE, SPREAD_NOTICE, SPREAD_STEPS, SPREAD_STORY,
                                   PLACE_NAME_RECORDS,
                                   REVEAL as OBSERVATION_REVEAL, SHARE as MAP_SHARE)
 from liquid_notice_catalog import (DRINK, DROP, FLUX_POUR, FLUX_TRAVEL, FLUX_WARNING, FRENZY, GLITCH, GLITCH_LIQUIDS,
@@ -366,6 +366,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(EPITAPH_TEXT | EPITAPH_BINDINGS | {"Tombstone Engraving", "Tombstone (part2)", "EaterCryptPlaque engraving"})
     runtime_only.add("IPlaquePart Inscription")
     runtime_only.add(FINALIZE_ENTRY)
+    runtime_only.update({SPREAD_NOTICE, SPREAD_STEPS, SPREAD_STORY})
     runtime_only.update(context for context, _ in fields if context.startswith(QUEST_NARRATIVE))
     runtime_only.update(context for context, _ in fields if context.startswith("Tombstone (part3) "))
     runtime_only.add(PLACE_NAME_RECORDS)

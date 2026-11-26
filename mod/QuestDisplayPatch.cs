@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Text.RegularExpressions;
 using HarmonyLib;
 using XRL;
 using XRL.Language;
@@ -12,6 +13,7 @@ using XRL.UI;
 using XRL.World;
 using XRL.World.Parts;
 using XRL.World.Quests;
+using XRL.World.QuestManagers;
 using XRL.World.Text;
 using XRL.World.Text.Attributes;
 using XRL.World.Text.Delegates;
@@ -41,6 +43,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (!IsChinese || quest.ID == null || source == null)
                 return source;
+            if (quest.SystemType == typeof(SpreadPax))
+                return SpreadPaxText.Title(source);
             if (TryText("title:" + Part(quest.ID) + source, out string title))
                 return title;
             if (quest.ID == "Reclamation" && TryRetryAttempt(source, out int attempt)
@@ -67,6 +71,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (!IsChinese || quest.ID == null || step.ID == null || source == null)
                 return source;
+            if (quest.SystemType == typeof(SpreadPax))
+                return SpreadPaxText.Step(quest, step.ID, source, title: true);
             if (TryText("step:" + Part(quest.ID) + Part(step.ID) + source, out string name))
                 return name;
             if (quest.ID == "Reclamation" && (step.ID == "Warleader1" || step.ID == "Warleader2"
@@ -79,6 +85,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         internal static string StepBody(string source, Quest quest, QuestStep step)
         {
+            if (IsChinese && quest.SystemType == typeof(SpreadPax))
+                return SpreadPaxText.Step(quest, step.ID, source, title: false);
             return IsChinese && source != null && quest.ID != null && step.ID != null
                 && TryText("body:" + Part(quest.ID) + Part(step.ID) + source, out string body) ? body : source;
         }
@@ -104,6 +112,81 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             => IsChinese ? builder.SetArgument(QuestAlias, quest, Silent: true) : builder;
     }
 
+    internal static class SpreadPaxText
+    {
+        private const string Notice = "QudL10n.RightPanelLog.SpreadKlanq";
+        private const string Steps = "QudL10n.LOC-012325";
+        private const string Story = "QudL10n.QuestJournal.SpreadKlanq";
+        private const string QuestTitle = "Spread Klanq around Qud in 4 Ways of Your Choosing";
+        private const string MuralStart = "Bless the ";
+        private const string MuralEnd = ", when =name= cemented a historic alliance with the godhead Klanq and the two became one!"
+            + " Together the being known as Klanq-=name= puffed the Royal Vapor into every nook and crevice of Qud.";
+        private static readonly Regex Day = new Regex(@"^(?:第)?([0-9]{1,2})(?:st|nd|rd|th|日)?$", RegexOptions.CultureInvariant);
+
+        internal static string Title(string source) => source == QuestTitle ? ClassicInterfaceText.Find(Notice, source) ?? source : source;
+
+        private static string ItemName(string blueprint, string original)
+        {
+            if (original.Any(c => c >= '\u3400' && c <= '\u9fff'))
+                return original;
+            if (GameObjectFactory.Factory.Blueprints.TryGetValue(blueprint, out var item)
+                && item.GetPartParameter<string>("Render", "DisplayName") is string name && !name.Contains('=')
+                && name.Any(c => c >= '\u3400' && c <= '\u9fff'))
+                return name;
+            return original;
+        }
+
+        internal static string Step(Quest quest, string id, string source, bool title)
+        {
+            if (source == null || id == null || quest.System is not SpreadPax system || system.MyQuestID != quest.ID
+                || system.Steps?.FirstOrDefault(candidate => candidate.Name == id)?.Target is not string target)
+                return source;
+            if (target == "Underground:20" && !title && source == "Puff Klanq spores at a depth of at least 20 levels.")
+                return CharacterSheetText.Frame(Steps, "Puff Klanq spores at a depth of at least =depth= levels.", ("depth", "20")) ?? source;
+            if (target == "Underground:20" || target.StartsWith("Place:", StringComparison.Ordinal))
+                return ClassicInterfaceText.Find(Steps, source) ?? source;
+
+            bool faction = target.StartsWith("Faction:", StringComparison.Ordinal);
+            if (!faction && !target.StartsWith("Item:", StringComparison.Ordinal))
+                return source;
+            string prefix = faction ? (title ? "Spread Klanq to " : "Puff Klanq spores on a sentient member of the ")
+                : (title ? "Spread Klanq onto " : "Puff Klanq spores onto ");
+            string suffix = faction && !title ? " faction." : "";
+            if (source.Length <= prefix.Length + suffix.Length || !source.StartsWith(prefix, StringComparison.Ordinal)
+                || !source.EndsWith(suffix, StringComparison.Ordinal))
+                return source;
+            string name = source.Substring(prefix.Length, source.Length - prefix.Length - suffix.Length);
+            if (faction && Factions.TryGet(target["Faction:".Length..], out var team) && team != null)
+                name = team.DisplayName;
+            if (!faction)
+                name = ItemName(target["Item:".Length..], name);
+            return CharacterSheetText.Frame(Notice, (faction ? "Faction" : "Item") + (title ? "Title" : "Body"), ("target", name)) ?? source;
+        }
+
+        internal static string Narrative(string original, string field)
+        {
+            if (field == nameof(Quest.Accomplishment))
+                return ClassicInterfaceText.Find(Story, original) ?? original;
+            if (field != nameof(Quest.Hagiograph) || original == null || !original.StartsWith(MuralStart, StringComparison.Ordinal)
+                || !original.EndsWith(MuralEnd, StringComparison.Ordinal) || ClassicInterfaceText.Find(Story, "Mural") is not string frame)
+                return original;
+            string date = original[MuralStart.Length..^MuralEnd.Length];
+            int split = date.IndexOf(" of ", StringComparison.Ordinal);
+            if (split < 0)
+                return original;
+            string day = date[..split];
+            var digits = Day.Match(day);
+            if (day is "Ides" or "月中节" or "望日")
+                day = "15";
+            else if (digits.Success)
+                day = digits.Groups[1].Value;
+            else
+                return original;
+            string month = date[(split + " of ".Length)..];
+            return frame.Replace("=day=", day).Replace("=month=", ClassicInterfaceText.Compact("Calendar Month", month));
+        }
+    }
+
     [HasVariableReplacer(Lang = "zh")]
     public static class QuestNarrativeReplacers
     {
@@ -122,7 +205,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class QuestNarrativePatch
     {
         private static string Narrative(string original, Quest quest, string field)
-            => quest.ID == null ? original : ClassicInterfaceText.Find("QudNativeReview Quest " + field + " " + quest.ID, original) ?? original;
+            => !QuestText.IsChinese || quest.ID == null ? original : quest.SystemType == typeof(SpreadPax)
+                ? SpreadPaxText.Narrative(original, field)
+                : ClassicInterfaceText.Find("QudNativeReview Quest " + field + " " + quest.ID, original) ?? original;
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
