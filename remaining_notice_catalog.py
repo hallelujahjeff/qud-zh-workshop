@@ -55,7 +55,16 @@ WISH_DISPATCH = "QudL10n.DebugTools.WishDispatch"
 WISH_OPTION_TEST = WISH_DISPATCH + ".OptionTest"
 WISH_REPORT = "QudL10n.RightPanelLog.Wish.Report"
 DEBUG_TOOL_DISPLAYS = {"QudL10n.DebugTools.Touch", "QudL10n.DebugTools.GeometryExample",
-                       "QudL10n.DebugTools.DeferredDisplay", "QudL10n.DebugTools.DeferredDisplay.WishOptions"}
+                       "QudL10n.DebugTools.DeferredDisplay", "QudL10n.DebugTools.DeferredDisplay.WishOptions",
+                       "QudL10n.DebugTools.Performance", "QudL10n.DebugTools.WishAndVariables"}
+DEBUG_REPORTS = "QudL10n.DebugTools.Reports"
+DEBUG_REPORT_KEYS = {
+    "Hotloading game configuration...", "Ok", "Sonnet Test", "NoConnectionObject", "Reloading strings, please wait...",
+    "Reload complete!", "Testing all replacers... please wait, this will take a second...",
+    "Testing lang replacers... please wait, this will take a second...", "Temporarily Disabled",
+}
+ERROR_POPUP_CAPTIONS = {(PREFIX + "LOC-000078", "ModError"), (PREFIX + "LOC-000083", "StackError"),
+                        (PREFIX + "LOC-000085", "ExceptionError"), (PREFIX + "LOC-000087", "LoggedException")}
 MAP_EDITOR_FORMATS = {
     "Brush": ("Brush: {0}", ("brush",)),
     "Hover": ("Mouse Position: {0}, {1}", ("x", "y")),
@@ -663,6 +672,8 @@ def add(catalog, merged, stock_data):
                  DIALOG_BUTTONS, WISH_DISPATCH, WISH_OPTION_TEST})
     entries = {key: CLEAN.sub("", value(inputs[key])) for key in inputs if key[0] in scoped}
     entries[CHECKPOINT_RETIRE] = CLEAN.sub("", value(inputs[CHECKPOINT_RETIRE]))
+    for key in ERROR_POPUP_CAPTIONS | {(DEBUG_REPORTS, label) for label in DEBUG_REPORT_KEYS}:
+        entries[key] = CLEAN.sub("", value(inputs[key]))
     for key in ("Quest", "QuestStep"):
         entries[WISH_REPORT, key] = CLEAN.sub("", value(inputs[WISH_REPORT, key]))
     for key, (source, parameters) in MAP_EDITOR_FORMATS.items():

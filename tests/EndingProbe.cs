@@ -1093,6 +1093,115 @@ internal static partial class QuestPreviewProbe
         Console.WriteLine("Debug tools: touch bindings and parameters, geometry labels, stock wish rows, wish failures, and ending states.");
     }
 
+    private static (string Text, bool Escape, int MaxLength) diagnosticWish;
+    private static (string Text, string Callback, bool Show) diagnosticLoad;
+
+    private static bool CaptureDiagnosticWish(string Message, bool ReturnNullForEscape, int MaxLength, ref string __result)
+    {
+        diagnosticWish = (Message, ReturnNullForEscape, MaxLength);
+        __result = "";
+        return false;
+    }
+
+    private static bool CaptureDiagnosticLoad(string description, Action work, bool showToUser)
+    {
+        diagnosticLoad = (description, work.Method.Name, showToUser);
+        return false;
+    }
+
+    private static void VerifyPerformanceAndReports(bool chinese, string catalog)
+    {
+        const string prefix = "QudL10n.DebugTools.";
+        const string wishes = prefix + "WishAndVariables";
+        const string reports = prefix + "Reports";
+        const string panels = "QudL10n.RightPanelLog.LOC-";
+        const string error = "{{R|Error}}";
+        var entries = XDocument.Load(catalog).Descendants("string")
+            .Where(n => (string)n.Attribute("Context") is string scope &&
+                (scope.StartsWith(prefix, StringComparison.Ordinal) || scope.StartsWith(panels, StringComparison.Ordinal)))
+            .ToDictionary(n => ((string)n.Attribute("Context"), (string)n.Attribute("ID")), n => (string)n.Attribute("Value"));
+        string Text(string scope, string key, string fallback) => chinese ? entries[(scope, key)] : fallback;
+        MethodInfo Adapter(string patch, string name)
+            => AccessTools.DeclaredMethod(AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe." + patch), name);
+        string Render(string patch, string name, params object[] args) => (string)Adapter(patch, name).Invoke(null, args);
+        void Count(MethodBase method, string patch, string hook, int expected)
+            => Check(PatchProcessor.GetCurrentInstructions(method).Count(op => op.Calls(Adapter(patch, hook))) == expected,
+                "Missing diagnostic output binding: " + method + "/" + hook);
+
+        const string performance = "PerformanceDisplayPatch";
+        var overlay = AccessTools.DeclaredMethod(typeof(XRLCore), nameof(XRLCore.RenderBase));
+        Count(overlay, performance, "Frame", 1);
+        Count(overlay, performance, "Counter", 3);
+        Count(AccessTools.DeclaredMethod(typeof(Brain), "WriteFeelingSamples"), performance, "Sampling", 1);
+        string[] frame = { "Frame: ", "831", " GC:", "5", " M:", "12345678901" };
+        Check(Render(performance, "Frame", (object)frame) == (chinese ? "帧：831  第0代回收：5  内存：12345678901" : string.Concat(frame)),
+            "The performance overlay changed the frame data or included a legend marker.");
+        foreach (var (label, expected) in new[] { ("Objects Created: ", "已创建物件："), ("Rendered Objects: ", "已渲染物件："), ("FPS: ", "帧率：") })
+            Check(Render(performance, "Counter", label, "815") == (chinese ? expected : label) + "815", "The counter or rate format changed.");
+        Check(Render(performance, "Sampling", "Sampling ", "{{Y|Sample}}", "...") ==
+            (chinese ? "正在采样 {{Y|Sample}}……〔第2轮〕" : "Sampling {{Y|Sample}}..."), "Sampling lost its blueprint string.");
+
+        const string status = "DebugStatusDisplayPatch";
+        Count(AccessTools.DeclaredMethod(typeof(MarkovCorpusGeneratorView), "OnCommand"), status, "Report", 1);
+        Count(AccessTools.AsyncMoveNext(AccessTools.DeclaredMethod(typeof(HistoryTestView), "OnCommand")), status, "Report", 5);
+        Count(AccessTools.DeclaredMethod(typeof(EskhindSonnetBook), "TestSonnet"), status, "Report", 2);
+        Count(AccessTools.DeclaredMethod(typeof(XRL.World.Text.Delegates.VariableReplacers), "WishTest", new[] { typeof(bool) }), status, "Wish", 1);
+        Count(AccessTools.DeclaredMethod(typeof(ZoneManager), nameof(ZoneManager.GenerateZone)), status, "Connection", 1);
+        Check(Render(status, "Report", "Sonnet Test") == Text(reports, "Sonnet Test", "Sonnet Test")
+            && Render(status, "Report", "Hotloading game configuration...") == Text(reports, "Hotloading game configuration...", "Hotloading game configuration..."),
+            "Debug report labels were not read from the correct resource.");
+        var plain = new ZoneConnection { Type = "North" };
+        var owned = new ZoneConnection { Type = "North", Object = "Fixture" };
+        var cached = new CachedZoneConnection("-", 1, 2, "North", null);
+        Check(Render(status, "Connection", plain) == (chinese ? "North <无对象>" : plain.ToString())
+            && Render(status, "Connection", owned) == owned.ToString() && Render(status, "Connection", cached) == cached.ToString(),
+            "Zone diagnostics changed a connection with an object or a custom formatter.");
+
+        const string errors = "ErrorPopupCaptionPatch";
+        var metrics = typeof(MetricsManager);
+        Count(AccessTools.DeclaredMethod(metrics, nameof(MetricsManager.LogModError)), errors, "ModCaption", 1);
+        var mod = (ModInfo)FormatterServices.GetUninitializedObject(typeof(ModInfo));
+        mod.Manifest = new ModManifest { Title = "{{C|Fixture}}" };
+        Check(Render(errors, "ModCaption", "{{R|Mod}} " + error, null)
+            == Text(panels + "000078", "ModError", "{{R|Mod}} " + error)
+            && Render(errors, "ModCaption", "{{C|Fixture}} " + error, mod)
+            == "{{C|Fixture}} " + Text(panels + "000078", "ModError", error), "Error captions changed the mod title or color.");
+        foreach (var (name, args, scope, key) in new[]
+        {
+            ("LogError", new[] { typeof(string) }, wishes, error),
+            ("LogError", new[] { typeof(string), typeof(string) }, panels + "000083", "StackError"),
+            ("LogError", new[] { typeof(string), typeof(Exception) }, panels + "000085", "ExceptionError"),
+            ("LogException", new[] { typeof(string), typeof(Exception), typeof(string) }, panels + "000087", "LoggedException"),
+        })
+        {
+            var method = AccessTools.DeclaredMethod(metrics, name, args);
+            var code = PatchProcessor.GetCurrentInstructions(method);
+            int index = code.FindIndex(op => op.Calls(Adapter(errors, "Caption")));
+            Check(index >= 3 && code[index - 3].LoadsConstant(error) && code[index - 2].LoadsConstant(scope)
+                && code[index - 1].LoadsConstant(key) && Render(errors, "Caption", error, scope, key) == Text(scope, key, error),
+                "The error popup binding did not preserve its original title position.");
+        }
+
+        var fixture = new Harmony("hallelujahjeff.qud.zh.diagnostics.fixture");
+        try
+        {
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.AskString)),
+                prefix: new HarmonyMethod(EndingFixture(nameof(CaptureDiagnosticWish))) { priority = Priority.Last });
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(Loading), nameof(Loading.LoadTask), new[] { typeof(string), typeof(Action), typeof(bool) }),
+                prefix: new HarmonyMethod(EndingFixture(nameof(CaptureDiagnosticLoad))));
+            XRL.Wish.WishManager.AskWish();
+            XRL.Wish.WishManager.Rewish();
+            Check(diagnosticWish == (Text(wishes, "Your wish is my command!", "Your wish is my command!"), false, 999)
+                && diagnosticLoad == (Text(wishes, "Loading wish commands", "Loading wish commands"), "UpdateCommandCollection", true),
+                "Wish prompts changed the original input options or loading callback.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+        }
+        Console.WriteLine("Diagnostics: performance counters, stock reports, reachable map labels, error captions, and native wish prompts.");
+    }
+
     private static void VerifyEndingDisplays(bool chinese, XRLCore core, string catalog)
     {
         const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
@@ -1153,6 +1262,7 @@ internal static partial class QuestPreviewProbe
             VerifyMapEditorDisplays(chinese, catalog);
             VerifyWishDisplays(chinese, game, catalog);
             VerifyDebugToolDisplays(chinese, game, catalog);
+            VerifyPerformanceAndReports(chinese, catalog);
             VerifyThinWorldSceneText(chinese);
             Slice(credits, nameof(CreditsCaptionSlice));
             Slice(summary, nameof(SummaryCaptionSlice));

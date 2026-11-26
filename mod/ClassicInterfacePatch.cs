@@ -12,13 +12,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using Qud.UI;
     using RedShadow.CommonDialogs;
     using XRL;
+    using XRL.Core;
     using XRL.Help;
     using XRL.Language;
     using XRL.UI;
+    using XRL.Wish;
     using XRL.World;
     using XRL.World.Capabilities;
     using XRL.World.Parts;
     using XRL.World.Quests.GolemQuest;
+    using XRL.World.Text.Delegates;
     using Calendar = XRL.World.Calendar;
     using EndGame = XRL.World.Conversations.Parts.EndGame;
 
@@ -511,6 +514,175 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             op.opcode = OpCodes.Call;
             op.operand = AccessTools.DeclaredMethod(typeof(WishToolDisplayPatch), method);
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class DebugStatusDisplayPatch
+    {
+        private const string Reports = "QudL10n.DebugTools.Reports";
+        private const string Wishes = "QudL10n.DebugTools.WishAndVariables";
+        private static readonly HashSet<string> ReportLabels = new(StringComparer.Ordinal)
+        {
+            "Hotloading game configuration...", "Ok", "Sonnet Test", "Reloading strings, please wait...",
+            "Reload complete!", "Testing all replacers... please wait, this will take a second...",
+            "Testing lang replacers... please wait, this will take a second...", "Temporarily Disabled",
+        };
+        private static readonly HashSet<string> WishLabels = new(StringComparer.Ordinal)
+        {
+            "Your wish is my command!", "Loading wish commands", "Testing replacers...",
+        };
+
+        private static string Report(string source) => DebugToolText.Literal(Reports, source);
+        private static string Wish(string source) => DebugToolText.Literal(Wishes, source);
+
+        private static string Connection(ZoneConnection connection)
+            => connection.GetType() == typeof(ZoneConnection) && connection.Object == null
+                && DebugToolText.TryFind(Reports, "NoConnectionObject", out string template)
+                ? NativeParameterReplacers.StripRoundMarks(template.StartReplace()
+                    .SetArgument("type", connection.Type ?? "", Silent: true).ToString())
+                : connection.ToString();
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(MarkovCorpusGeneratorView), nameof(MarkovCorpusGeneratorView.OnCommand));
+            yield return AccessTools.AsyncMoveNext(AccessTools.DeclaredMethod(typeof(HistoryTestView), nameof(HistoryTestView.OnCommand)));
+            yield return AccessTools.DeclaredMethod(typeof(EskhindSonnetBook), nameof(EskhindSonnetBook.TestSonnet));
+            yield return AccessTools.DeclaredMethod(typeof(WishManager), nameof(WishManager.AskWish));
+            yield return AccessTools.DeclaredMethod(typeof(WishManager), nameof(WishManager.Rewish));
+            yield return AccessTools.DeclaredMethod(typeof(VariableReplacers), nameof(VariableReplacers.WishTest), new[] { typeof(bool) });
+            yield return AccessTools.DeclaredMethod(typeof(ZoneManager), nameof(ZoneManager.GenerateZone));
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            if (original.DeclaringType == typeof(ZoneManager))
+            {
+                var toString = AccessTools.DeclaredMethod(typeof(object), nameof(ToString));
+                for (int i = 1; i < code.Count - 6; i++)
+                {
+                    if (code[i - 1].operand is LocalBuilder local && local.LocalType == typeof(ZoneConnection)
+                        && code[i].Calls(toString) && code[i + 6].operand is MethodInfo call
+                        && call.DeclaringType == typeof(ScreenBuffer) && call.Name == nameof(ScreenBuffer.Write))
+                    {
+                        code[i].opcode = OpCodes.Call;
+                        code[i].operand = AccessTools.DeclaredMethod(typeof(DebugStatusDisplayPatch), nameof(Connection));
+                    }
+                }
+                return code;
+            }
+
+            bool wish = original.DeclaringType == typeof(WishManager) || original.DeclaringType == typeof(VariableReplacers);
+            var labels = wish ? WishLabels : ReportLabels;
+            for (int i = code.Count - 1; i >= 0; i--)
+                if (code[i].opcode == OpCodes.Ldstr && code[i].operand is string label && labels.Contains(label))
+                    code.Insert(i + 1, CodeInstruction.Call(typeof(DebugStatusDisplayPatch), wish ? nameof(Wish) : nameof(Report)));
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class PerformanceDisplayPatch
+    {
+        private const string Scope = "QudL10n.DebugTools.Performance";
+        private static readonly Dictionary<string, string> Renderers = new(StringComparer.Ordinal)
+        {
+            ["Frame: "] = nameof(Frame), ["Objects Created: "] = nameof(Counter), ["Rendered Objects: "] = nameof(Counter),
+            ["FPS: "] = nameof(Counter), ["Sampling "] = nameof(Sampling),
+        };
+
+        private static string Frame(string[] values)
+            => DebugToolText.TryFind(Scope, "Frame", out string template)
+                ? NativeParameterReplacers.StripRoundMarks(template.StartReplace().SetArgument("frame", values[1], Silent: true)
+                    .SetArgument("collections", values[3], Silent: true).SetArgument("bytes", values[5], Silent: true).ToString())
+                : string.Concat(values);
+
+        private static string Counter(string prefix, string value)
+        {
+            string key = prefix == "FPS: " ? "Rate" : prefix == "Objects Created: " ? "Created" : "Rendered";
+            return DebugToolText.TryFind(Scope, key, out string template)
+                ? NativeParameterReplacers.StripRoundMarks(template.StartReplace()
+                    .SetArgument(key == "Rate" ? "fps" : "count", value, Silent: true).ToString())
+                : prefix + value;
+        }
+
+        private static string Sampling(string prefix, string blueprint, string suffix)
+            => DebugToolText.TryFind(Scope, "Sampling", out string template)
+                ? template.StartReplace().SetArgument("blueprint", blueprint, Silent: true).ToString()
+                : string.Concat(prefix, blueprint, suffix);
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(XRLCore), nameof(XRLCore.RenderBase));
+            yield return AccessTools.DeclaredMethod(typeof(Brain), "WriteFeelingSamples");
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            string renderer = null;
+            foreach (var op in instructions)
+            {
+                if (op.opcode == OpCodes.Ldstr && Renderers.TryGetValue((string)op.operand, out string method))
+                    renderer = method;
+                else if (renderer != null && op.operand is MethodInfo concat && concat.DeclaringType == typeof(string)
+                    && concat.Name == nameof(string.Concat))
+                {
+                    op.operand = AccessTools.DeclaredMethod(typeof(PerformanceDisplayPatch), renderer);
+                    renderer = null;
+                }
+                yield return op;
+            }
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class ErrorPopupCaptionPatch
+    {
+        private const string Scope = "QudL10n.RightPanelLog.LOC-";
+        private const string WishScope = "QudL10n.DebugTools.WishAndVariables";
+        private const string Error = "{{R|Error}}";
+
+        private static string Caption(string source, string scope, string key)
+            => DebugToolText.TryFind(scope, key, out string text) ? text : source;
+
+        private static string ModCaption(string source, ModInfo mod)
+            => DebugToolText.TryFind(Scope + "000078", "ModError", out string text)
+                ? (mod?.DisplayTitle is string title ? title + " " + text : text) : source;
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            var metrics = typeof(MetricsManager);
+            yield return AccessTools.DeclaredMethod(metrics, nameof(MetricsManager.LogModError), new[] { typeof(ModInfo), typeof(object) });
+            yield return AccessTools.DeclaredMethod(metrics, nameof(MetricsManager.LogError), new[] { typeof(string) });
+            yield return AccessTools.DeclaredMethod(metrics, nameof(MetricsManager.LogError), new[] { typeof(string), typeof(string) });
+            yield return AccessTools.DeclaredMethod(metrics, nameof(MetricsManager.LogError), new[] { typeof(string), typeof(Exception) });
+            yield return AccessTools.DeclaredMethod(metrics, nameof(MetricsManager.LogException), new[] { typeof(string), typeof(Exception), typeof(string) });
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            if (original.Name == nameof(MetricsManager.LogModError))
+            {
+                int tail = code.FindIndex(op => op.LoadsConstant(" " + Error));
+                if (tail >= 0 && code[tail + 1].operand is MethodInfo concat && concat.DeclaringType == typeof(string)
+                    && concat.Name == nameof(string.Concat))
+                    code.InsertRange(tail + 2, new[] { new CodeInstruction(OpCodes.Ldarg_0),
+                        CodeInstruction.Call(typeof(ErrorPopupCaptionPatch), nameof(ModCaption)) });
+                return code;
+            }
+
+            var parameters = original.GetParameters();
+            var (scope, key) = original.Name == nameof(MetricsManager.LogException) ? (Scope + "000087", "LoggedException")
+                : parameters.Length == 1 ? (WishScope, Error)
+                : parameters[1].ParameterType == typeof(Exception) ? (Scope + "000085", "ExceptionError")
+                : (Scope + "000083", "StackError");
+            int caption = code.FindIndex(op => op.LoadsConstant(Error));
+            if (caption >= 0)
+                code.InsertRange(caption + 1, new[] { new CodeInstruction(OpCodes.Ldstr, scope), new CodeInstruction(OpCodes.Ldstr, key),
+                    CodeInstruction.Call(typeof(ErrorPopupCaptionPatch), nameof(Caption)) });
+            return code;
         }
     }
 

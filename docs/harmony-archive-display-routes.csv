@@ -942,3 +942,17 @@
 0600C2B9,XRL.World.Parts.WishMenu.HandleWishNode,0.250.0,加载时识别来自原版 XML 的条目,双语运行原版及同名模组条目并核对命令。
 0600C2BA,XRL.World.Parts.WishMenu.OpenWishMenu,0.250.0,原愿望菜单标题及条目在弹窗处显示,双语运行原菜单并验证取消路径。
 0600FD12,XRL.World.Parts.WishMenu.WishCommandXML.get_DisplayText,0.250.0,原版条目标题按语言读取,保留原显示附注和原状态。
+06004583,XRL.Core.XRLCore.RenderBase,0.251.0,四行性能叠层沿用已格式化帧和计数,双语回放三项内存参数和三条数值显示。
+060090A6,XRL.World.Parts.Brain.WriteFeelingSamples,0.251.0,采样进度沿用原蓝图名,双语回放带色值并核对原显示调用。
+06006CC1,XRL.World.ZoneManager.GenerateZone,0.251.0,可达性地图只处理无对象的普通连接,离线检查普通有对象及派生缓存连接。
+0600054E,MarkovCorpusGeneratorView.OnCommand,0.251.0,原语料生成热重载提示,中英核对控件文本入口。
+0600DBA3,HistoryTestView.OnCommand.MoveNext,0.251.0,五条历史测试和重载状态,中英核对异步方法中的原显示绑定。
+06009680,XRL.World.Parts.EskhindSonnetBook.TestSonnet,0.251.0,仅接通测试弹窗标题与确认按钮,核对原正文和复制出口。
+06003C6D,XRL.Wish.WishManager.AskWish,0.251.0,愿望输入标题接入翻译,离线运行原输入方法并检查取消及长度。
+06003C6E,XRL.Wish.WishManager.Rewish,0.251.0,愿望刷新状态接入翻译,离线运行原加载调用并核对回调。
+0600D19D,XRL.World.Text.Delegates.VariableReplacers.WishTest,0.251.0,替换器测试原进度标题,两种语言核对原调用绑定。
+06000E18,MetricsManager.LogModError,0.251.0,模组错误的原弹窗标题,回放模组原名和无模组回退。
+06000E1C,MetricsManager.LogError,0.251.0,单条错误弹窗的原显示标题,核对原颜色和范围。
+06000E1D,MetricsManager.LogError,0.251.0,含上下文的错误弹窗标题,双语核对标题及原消息路径。
+06000E20,MetricsManager.LogError,0.251.0,异常对象的错误弹窗标题,双语核对标题及原异常路径。
+06000E2A,MetricsManager.LogException,0.251.0,异常日志弹窗标题,双语核对显示键及原日志条件。
