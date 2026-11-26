@@ -670,3 +670,7 @@
 06008D9C,XRL.World.Effects.SphynxSalt_Tonic.Remove,0.209.0,补剂到期询问,双语实跑玩家拒绝返回及非玩家静默。原确认和效果移除流程保留。
 06008E4E,XRL.World.Effects.Swimming.HandleEvent,0.209.0,游泳名称标签,实跑原颜色标记及引用名称隐藏标签的条件。
 06008F0A,XRL.World.Effects.Wading.HandleEvent,0.209.0,涉水名称标签,实跑原颜色标记及引用名称隐藏标签的条件。
+060069B2,XRL.World.PointOfInterest.GetDisplayName,0.210.0,地点列表名称及注释,双语实跑零到两个注释和原方位。验证带颜色及含逗号的参数。
+060069B9,XRL.World.PointOfInterest.NavigateTo,0.210.0,已抵达及缺失坐标提示,双语实跑 at 与 in 及缺失坐标。复验非玩家静默及自定义介词回退。
+06008ADC,XRL.World.Effects.Lost.HandleEvent,0.210.0,迷路者名称修饰,双语实跑原版非玩家名称和引用名称。
+0600D41B,XRL.UI.ConversationUI.CheckLost,0.210.0,给迷路角色指路弹窗,双语实跑两侧问路和不合资格分支。复验移除效果和 100 点经验。

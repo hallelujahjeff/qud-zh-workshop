@@ -319,6 +319,7 @@ internal static partial class QuestPreviewProbe
             var capture = new HarmonyMethod(typeof(QuestPreviewProbe), nameof(CaptureConversationFailure)) { priority = Priority.First };
             harmony.Patch(AccessTools.Method(typeof(Popup), nameof(Popup.Show)), prefix: capture);
             harmony.Patch(AccessTools.Method(typeof(Popup), nameof(Popup.ShowFail)), prefix: capture);
+            VerifyNavigationAndLost(chinese, harmony, zone, player, asker);
             lastPopup = null;
             IZoneLandmark.WishCurrent();
             Check(lastPopup == (chinese ? "你在自己的小屋里。" + StatusMark : "You are in your hut."),
@@ -359,6 +360,114 @@ internal static partial class QuestPreviewProbe
             Gender.Genders = previousGenders;
             PronounSet.DefaultPlayer = previousPronouns;
         }
+    }
+
+    private static int directionsXP;
+
+    private static bool CaptureDirectionsXP(int Amount, ref int __result)
+    {
+        directionsXP += Amount;
+        __result = Amount;
+        return false;
+    }
+
+    private static void VerifyNavigationAndLost(bool chinese, Harmony harmony, Zone zone, GameObject player, GameObject speaker)
+    {
+        const string mark = "〔第2轮〕";
+        string site = chinese ? "{{Y|磨坊}}" : "{{Y|mill}}";
+        string annotation = chinese ? "{{C|指示牌，旧}}〔本轮〕" : "{{C|sign, old}}";
+        var point = new PointOfInterest { DisplayName = site, Location = player.CurrentCell.Location, Radius = 0 };
+        Check(point.GetDisplayName(null) == site, "A point with no annotations changed its name.");
+        Check(point.GetDisplayName(player) == (chinese ? site + "（此处）" + mark : site + " [here]"), "Wrong current point annotation.");
+        point.Explanation = annotation;
+        string expected = chinese ? site + "（{{C|指示牌，旧}}，此处）" + mark : site + " [" + annotation + ", here]";
+        Check(point.GetDisplayName(player) == expected, "Wrong two point annotations: " + point.GetDisplayName(player));
+        Check(point.GetDisplayName(null) == (chinese ? site + "（{{C|指示牌，旧}}）" + mark : site + " [" + annotation + "]"),
+            "An optional direction changed the remaining annotation.");
+        point.Location = zone.GetCell(player.CurrentCell.X + 3, player.CurrentCell.Y).Location;
+        expected = chinese ? site + "（{{C|指示牌，旧}}，东）" + mark : site + " [" + annotation + ", E]";
+        Check(point.GetDisplayName(player) == expected, "Point direction did not use the original localized route: " + point.GetDisplayName(player));
+
+        // Use the stock article path with an uncolored name to check all three arrival prepositions.
+        point.DisplayName = chinese ? "磨坊" : "mill";
+        point.Location = player.CurrentCell.Location;
+        foreach (var (relation, zh, en) in new[] {
+            ("at", "你已经到了磨坊。" + mark, "You are already at the mill."),
+            ("in", "你已经在磨坊里面了。" + mark, "You are already in the mill."),
+            ("beside", "You are already beside the 磨坊.", "You are already beside the mill."),
+        })
+        {
+            lastPopup = null;
+            point.Preposition = relation;
+            Check(!point.NavigateTo(player) && lastPopup == (chinese ? zh : en), "Wrong original arrival branch: " + lastPopup);
+        }
+        point.Location = null;
+        lastPopup = null;
+        Check(point.NavigateTo(player) && lastPopup == (chinese ? "找不到磨坊的位置。" + mark : "Somehow there seems to be no location for the mill."),
+            "Wrong original missing location branch: " + lastPopup);
+        point.Location = speaker.CurrentCell.Location;
+        lastPopup = null;
+        Check(!point.NavigateTo(speaker) && lastPopup == null, "Arriving as a non-player produced a popup.");
+
+        var popupPrefix = new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(CaptureConversationFailure)));
+        harmony.Patch(AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.ShowSpace)), prefix: popupPrefix);
+        harmony.Patch(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.AwardXP)),
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(CaptureDirectionsXP))));
+        var oldParticipants = (ConversationUI.Listener, ConversationUI.Speaker, ConversationUI.CurrentConversation);
+        try
+        {
+            ConversationUI.Listener = player;
+            ConversationUI.Speaker = speaker;
+            ConversationUI.CurrentConversation = new Conversation();
+            var directions = new Lost { Object = player, World = zone.ZoneWorld };
+            Check(!directions.HandleEvent(new CanTravelEvent { Object = player }), "The lost player's original travel restriction was removed.");
+            directions.World = "AnotherWorld";
+            Check(directions.HandleEvent(new CanTravelEvent { Object = player }), "Travel was blocked in a different world.");
+            lastPopup = null;
+            directions.Duration = -1;
+            directions.Remove(player);
+            Check(lastPopup == (chinese ? "你认出了这一带，找回了方向！" : "You recognize the area and stop being lost!"),
+                "Recognizing the area missed its existing display route: " + lastPopup);
+            directions.Duration = 0;
+            directions.Remove(player);
+            Check(lastPopup == (chinese ? "你找回了方向。" : "You regain your bearings."),
+                "Natural recovery missed its existing display route: " + lastPopup);
+
+            var playerLost = new Lost { Object = player, LostOn = 1 };
+            var speakerLost = new Lost { Object = speaker, LostOn = 1 };
+            directionsXP = 0;
+            player.Effects.Add(playerLost);
+            lastPopup = null;
+            ConversationUI.CheckLost();
+            Check(player.HasEffect<Lost>() && lastPopup == null, "An unqualified speaker gave directions.");
+            speaker.SetIntProperty("ClearLost", 1);
+            ConversationUI.CheckLost();
+            Check(!player.HasEffect<Lost>() && directionsXP == 0 && lastPopup == (chinese
+                ? "你问到了自己的位置，找回了方向。" : "You ask about your location and are no longer lost."),
+                "Original listener recovery or its fixed text changed: " + lastPopup);
+
+            speaker.Effects.Add(speakerLost);
+            var shown = new GetDisplayNameEvent { Object = speaker };
+            var byReference = new GetDisplayNameEvent { Object = speaker, Reference = true };
+            speakerLost.HandleEvent(shown);
+            speakerLost.HandleEvent(byReference);
+            string adjective = chinese ? "迷路的" : "lost";
+            Check(shown.DB.Any(row => row.Key == adjective) && !byReference.DB.Any(row => row.Key == adjective),
+                "The lost NPC adjective changed or leaked into reference names.");
+            lastPopup = null;
+            ConversationUI.CheckLost();
+            string name = CombatNoticeText.Name(speaker);
+            string enPopup = speaker.Does("ask", int.MaxValue, Stripped: true) + " about " + speaker.its + " location and "
+                + speaker.GetVerb("are", PrependSpace: false) + " no longer lost.";
+            Check(!speaker.HasEffect<Lost>() && directionsXP == 100
+                && lastPopup == (chinese ? name + "问清了自己身在何处，找回了方向。" + mark : enPopup),
+                "Original NPC recovery, pronoun or 100 XP changed: " + lastPopup);
+        }
+        finally
+        {
+            (ConversationUI.Listener, ConversationUI.Speaker, ConversationUI.CurrentConversation) = oldParticipants;
+        }
+        Console.WriteLine("Navigation and lost: original point labels and failure gates, recovery popups, NPC adjective, and directions XP.");
     }
 
     private static void VerifyNameStyleTerms(bool chinese, string catalogPath, string gameData, string auditDirectory)

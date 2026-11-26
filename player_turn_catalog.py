@@ -11,6 +11,8 @@ PAUSE = "QudL10n.SystemUI.PauseMenu"
 CONFIRM = "QudL10n.SystemUI.Confirm"
 PROGRESS = "QudL10n.SystemUI.Progress"
 NAVIGATION = "QudL10n.WorldExploration.Navigation"
+POINT_LABEL = "QudL10n.LOC-006733"
+FOUND = "QudL10n.RightPanelLog.LOC-006220"
 MOVEMENT = "QudL10n.WorldExploration.MovementMenu"
 SEED = "QudL10n.RightPanelLog.LOC-000615"
 TARGETS = "QudL10n.CombatDamage.Targeting.PickerLabel"
@@ -51,7 +53,15 @@ def add_player_turn(catalog, merged):
     root = ET.fromstring(catalog)
     sources = source_index(merged)
     existing = {(entry.get("Context"), entry.get("ID")) for entry in root.iter("string")}
-    for scope, keys in (LITERALS | {MOVEMENT: STOCK_MOVEMENT + MOVEMENT_SUFFIXES, SEED: SEED_KEYS}).items():
+    navigation_frames = {
+        NAVIGATION: ("at", "in", "MissingSite"),
+        POINT_LABEL: ("here", "=name= [=annotation=]", "=name= [=explanation=, =direction=]"),
+        FOUND: ("Located",),
+        "QudL10n.Character.StatusFeedback": ("lost",),
+    }
+    selected = LITERALS | {MOVEMENT: STOCK_MOVEMENT + MOVEMENT_SUFFIXES, SEED: SEED_KEYS} | navigation_frames
+    selected[NAVIGATION] = LITERALS[NAVIGATION] + navigation_frames[NAVIGATION]
+    for scope, keys in selected.items():
         for key in keys:
             text = CLEAN.sub("", value(sources[scope, key]))
             label = text.rstrip()

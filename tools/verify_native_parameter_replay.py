@@ -367,6 +367,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update({SENTIENT_FEELING, SENTIENT_PREFERENCES})
     runtime_only.update({REGEN_TANK, REGEN_STATUS, BANNER_DESCRIPTION, BASILISK_DESCRIPTION})
     runtime_only.update({*PLAYER_TURN_SCOPES, TURN_MOVEMENT, TURN_SEED, *CLASSIC_INTERFACE_SCOPES})
+    runtime_only.update({"QudL10n.LOC-006733", "QudL10n.RightPanelLog.LOC-006220"})
     runtime_only.update(CLASSIC_JOURNAL_DISPLAYS)
     runtime_only.update(EPITAPH_TEXT | EPITAPH_BINDINGS | {"Tombstone Engraving", "Tombstone (part2)", "EaterCryptPlaque engraving"})
     runtime_only.add("IPlaquePart Inscription")

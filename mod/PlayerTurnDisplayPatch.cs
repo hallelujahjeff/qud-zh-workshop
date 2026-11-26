@@ -15,6 +15,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.Language;
     using XRL.UI;
     using XRL.World;
+    using XRL.World.Effects;
 
     [HarmonyPatch(typeof(XRLCore), nameof(XRLCore.PlayerTurn))]
     internal static class PlayerTurnDisplayPatch
@@ -144,6 +145,138 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 if (op.opcode == OpCodes.Ldstr && op.operand is string raw &&
                     (raw == "Open" ? openLabels.Contains(i) : PlayerTurnLabels.Scopes.ContainsKey(raw)))
                     yield return new CodeInstruction(OpCodes.Call, label);
+            }
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class PointOfInterestDisplayPatch
+    {
+        private const string LabelScope = "QudL10n.LOC-006733";
+        private const string NavigationScope = "QudL10n.WorldExploration.Navigation";
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(PointOfInterest), nameof(PointOfInterest.GetDisplayName));
+            yield return AccessTools.DeclaredMethod(typeof(PointOfInterest), nameof(PointOfInterest.NavigateTo));
+        }
+
+        private static string Here(string stock) =>
+            NativeParameterReplacers.StripRoundMarks(ClassicInterfaceText.Find(LabelScope, stock) ?? stock);
+
+        private static string Annotations(string name, string open, string joined, string close, List<string> items)
+        {
+            if (QuestText.IsChinese)
+            {
+                string display = items.Count switch
+                {
+                    1 => CharacterSheetText.Frame(LabelScope, "=name= [=annotation=]", ("name", name), ("annotation", items[0])),
+                    2 => CharacterSheetText.Frame(LabelScope, "=name= [=explanation=, =direction=]",
+                        ("name", name), ("explanation", items[0]), ("direction", items[1])),
+                    _ => null,
+                };
+                if (display != null)
+                    return display;
+            }
+            return string.Concat(name, open, joined, close);
+        }
+
+        private static string NavigationFailure(string stock, PointOfInterest point, bool arrived)
+        {
+            if (!QuestText.IsChinese)
+                return stock;
+            string key = arrived ? point.Preposition : "MissingSite";
+            if (arrived && key is not ("at" or "in"))
+                return stock;
+            return CharacterSheetText.Frame(NavigationScope, key, ("site", CombatNoticeText.Reference(point.DisplayName))) ?? stock;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var patch = typeof(PointOfInterestDisplayPatch);
+            if (original.Name == nameof(PointOfInterest.GetDisplayName))
+            {
+                var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), Enumerable.Repeat(typeof(string), 4).ToArray());
+                var items = AccessTools.Field(typeof(PointOfInterest), "DisplayItems");
+                for (int i = 0; i < code.Count; i++)
+                {
+                    var op = code[i];
+                    if (i > 0 && op.Calls(concat) && code[i - 1].LoadsConstant("]")
+                        && PlaceNameGenerationPatch.Unlabelled(op))
+                    {
+                        yield return new CodeInstruction(OpCodes.Ldsfld, items);
+                        op.operand = AccessTools.DeclaredMethod(patch, nameof(Annotations));
+                    }
+                    yield return op;
+                    if (op.LoadsConstant("here"))
+                        yield return CodeInstruction.Call(patch, nameof(Here));
+                }
+                yield break;
+            }
+
+            var popup = AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.ShowFail));
+            var sentenceName = AccessTools.DeclaredMethod(typeof(PointOfInterest), nameof(PointOfInterest.GetSentenceName));
+            for (int i = 0; i < code.Count; i++)
+            {
+                var op = code[i];
+                yield return op;
+                if (i < 3 || i + 4 >= code.Count || !code[i + 4].Calls(popup)
+                    || op.operand is not MethodInfo method || method.DeclaringType != typeof(string) || method.Name != nameof(string.Concat)
+                    || !PlaceNameGenerationPatch.Unlabelled(code[i + 1]))
+                    continue;
+                int start = Math.Max(0, i - 30);
+                var producer = code.Skip(start).Take(i - start);
+                if (!producer.Any(candidate => candidate.Calls(sentenceName)))
+                    continue;
+                int anchor = code.FindLastIndex(i - 1, i - start, candidate => candidate.LoadsConstant("You are already ")
+                    || candidate.LoadsConstant("Somehow there seems to be no location for "));
+                if (anchor < 0)
+                    continue;
+                yield return CodeInstruction.LoadArgument(0);
+                yield return new CodeInstruction(code[anchor].LoadsConstant("You are already ") ? OpCodes.Ldc_I4_1 : OpCodes.Ldc_I4_0);
+                yield return CodeInstruction.Call(patch, nameof(NavigationFailure));
+            }
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class LostNavigationDisplayPatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(ConversationUI), nameof(ConversationUI.CheckLost));
+            yield return AccessTools.DeclaredMethod(typeof(Lost), nameof(Lost.HandleEvent), new[] { typeof(GetDisplayNameEvent) });
+        }
+
+        private static string Located(string stock) => QuestText.IsChinese
+            ? CharacterSheetText.Frame("QudL10n.RightPanelLog.LOC-006220", "Located",
+                ("speaker", CombatNoticeText.Actor(ConversationUI.Speaker))) ?? stock
+            : stock;
+
+        private static string LostAdjective(string stock) => NativeParameterReplacers.StripRoundMarks(
+            ClassicInterfaceText.Find("QudL10n.Character.StatusFeedback", stock) ?? stock);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var patch = typeof(LostNavigationDisplayPatch);
+            var popup = AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.Show));
+            var adjective = AccessTools.DeclaredMethod(typeof(GetDisplayNameEvent), nameof(GetDisplayNameEvent.AddAdjective));
+            for (int i = 0; i < code.Count; i++)
+            {
+                var op = code[i];
+                yield return op;
+                if (original.DeclaringType == typeof(Lost))
+                {
+                    if (i + 2 < code.Count && op.LoadsConstant("lost") && code[i + 2].Calls(adjective))
+                        yield return CodeInstruction.Call(patch, nameof(LostAdjective));
+                }
+                else if (i > 2 && i + 8 < code.Count && code[i + 8].Calls(popup)
+                    && op.operand is MethodInfo join && join.DeclaringType == typeof(string) && join.Name == nameof(string.Concat)
+                    && (code[i - 1].LoadsConstant(" no longer lost.") || code[i - 2].LoadsConstant(" no longer lost."))
+                    && PlaceNameGenerationPatch.Unlabelled(code[i + 1]))
+                    yield return CodeInstruction.Call(patch, nameof(Located));
             }
         }
     }
