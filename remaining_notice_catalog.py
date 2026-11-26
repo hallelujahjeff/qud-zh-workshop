@@ -46,6 +46,8 @@ COMBAT_DISPLAY = {"QudL10n.CombatDamage.MissingLimbs", "QudL10n.CombatDamage.See
 SULTAN_OBJECTS = {"QudL10n.HistoricalText.SultanSurface", "QudL10n.LOC-011637"}
 SONNET = "QudL10n.HistoricalText.EskhindSonnet"
 SONNET_INPUT = "EskhindSonnetBook "
+CHECKPOINT_RETIRE = ("QudL10n.Results.CheckpointRetire", "Retire")
+WORKSHOP_MANAGING = ("QudL10n.DebugTools.WorkshopUploader", "Managing")
 HISTORIC_OBJECT_GENERATION = {"HistoricEvent NewGovernment founderName",
                               "HistoricEntity BecomesKnownFor historic item name",
                               "HistoricEntity BecomesKnownFor item refname for spice"}
@@ -641,6 +643,9 @@ def add(catalog, merged, stock_data):
     fragments = {LEAD, BAETYL, BAETYL + ".AttributePoints", BAETYL + ".MutationPoints", CLONE_NAME}
     scoped = RITUAL | REPLICA | fragments | JOURNAL_CATEGORIES | COMBAT_DISPLAY | SULTAN_OBJECTS | {RECLAMATION, QUEST_REWARD, OPENING_COLOR, SONNET}
     entries = {key: CLEAN.sub("", value(inputs[key])) for key in inputs if key[0] in scoped}
+    entries.update({key: CLEAN.sub("", value(inputs[key])) for key in (CHECKPOINT_RETIRE, WORKSHOP_MANAGING)})
+    entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items()
+                    if key[0] == "CheckpointingSystem RetireDisappointmentWarning"})
     for (scope, raw), node in inputs.items():
         if scope in HISTORIC_OBJECT_GENERATION and (scope, raw) not in existing:
             ET.SubElement(root, "string", Context=scope, ID=raw, Value=CLEAN.sub("", value(node)), QudL10nScoped="true")

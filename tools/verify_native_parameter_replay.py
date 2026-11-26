@@ -363,6 +363,7 @@ def verify(game, merged, review, audit, out, payload):
                          "HistoricEvent NewGovernment founderName", "HistoricEntity BecomesKnownFor historic item name",
                          "HistoricEntity BecomesKnownFor item refname for spice"})
     runtime_only.update(context for context, _ in fields if context.startswith("EskhindSonnetBook Verse "))
+    runtime_only.update({"QudL10n.Results.CheckpointRetire", "QudL10n.DebugTools.WorkshopUploader"})
     runtime_only.update(context for context, _ in fields if context.startswith(REGIONAL_CREATURE))
     runtime_only.update(context for context, _ in fields if context.startswith(LOOK_PREFIX))
     runtime_only.update({ACTIVE_PART_NAMES, ACTIVE_PART_NAMES + ".ButcheryTool"})

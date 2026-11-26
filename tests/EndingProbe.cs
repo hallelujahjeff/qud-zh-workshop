@@ -107,6 +107,99 @@ internal static partial class QuestPreviewProbe
     private static CapabilityManager.PlatformClassification FixtureEndingPlatform() => endingPlatform;
     private static void QueueEnding() => endingQueued++;
 
+    private static int retirementSelections;
+
+    private static bool SelectRetirement(IReadOnlyList<string> Options, ref int __result)
+    {
+        Check(Options.Count == 4 && Options[2] == Strings._S("CheckpointSystem RetireCharacter", "Retire character"),
+            "Checkpoint retirement changed its original menu order.");
+        retirementSelections++;
+        __result = 2;
+        return false;
+    }
+
+    private static bool ConfirmRetirement(string Message, string Default, string Sound, string RestrictChars,
+        string WantsSpecificPrompt, int MaxLength, int MinLength, bool ReturnNullForEscape, bool EscapeNonMarkupFormatting, bool? AllowColorize,
+        ref string __result)
+    {
+        typedEndingConfirmation = retirementSelections == 1 ? "Fixture wrong answer" : WantsSpecificPrompt;
+        __result = ConfirmEnding(Message, Default, Sound, RestrictChars, WantsSpecificPrompt, MaxLength, MinLength,
+            ReturnNullForEscape, EscapeNonMarkupFormatting, AllowColorize);
+        return false;
+    }
+
+    private static IEnumerable<CodeInstruction> UseRetirementPlatform(IEnumerable<CodeInstruction> instructions)
+        => instructions.MethodReplacer(AccessTools.DeclaredMethod(typeof(CapabilityManager), nameof(CapabilityManager.CurrentPlatformClassification)),
+            EndingFixture(nameof(FixtureEndingPlatform)));
+
+    private static void VerifyRetirementAndMenuLabels(bool chinese, XRLGame game)
+    {
+        var harmony = new Harmony("qud.zh.probe.checkpoint.retire");
+        var prior = (game.StringGameState, Options.Bag, Options.AllowReallydie, endingQuestion, endingDefault, endingPlatform,
+            typedEndingConfirmation, retirementSelections);
+        void Hook(Type type, string original, string prefix)
+            => harmony.Patch(AccessTools.DeclaredMethod(type, original), prefix: new HarmonyMethod(EndingFixture(prefix)));
+        try
+        {
+            Hook(typeof(Popup), nameof(Popup.PickOption), nameof(SelectRetirement));
+            Hook(typeof(Popup), nameof(Popup.AskString), nameof(ConfirmRetirement));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(CheckpointingSystem), nameof(CheckpointingSystem.ShowDeathMessage)),
+                transpiler: new HarmonyMethod(EndingFixture(nameof(UseRetirementPlatform))) { priority = Priority.Last });
+            game.StringGameState = new Dictionary<string, string> { ["Checkpointing"] = "Enabled" };
+            Options.Bag = new NameValueBag(null);
+            Options.Bag.SetValue("Language", chinese ? "zh" : "en", false);
+            Options.AllowReallydie = false;
+            string keyword = Strings._S("CheckpointingSystem RETIRE", "RETIRE");
+            foreach (bool console in new[] { false, true })
+            {
+                endingPlatform = console ? CapabilityManager.PlatformClassification.Console : CapabilityManager.PlatformClassification.PC;
+                Options.Bag.SetValue("OptionDefaultDeathToViewFinalMessages", console ? "Yes" : "No", false);
+                retirementSelections = 0;
+                Check(!CheckpointingSystem.ShowDeathMessage("Checkpoint fixture.") && retirementSelections == 2
+                    && endingQuestion.Keyword == keyword && endingQuestion.Length == keyword.Length + 1 && !endingQuestion.Escape,
+                    "Checkpoint retirement skipped the wrong response or changed its accepted token.");
+                string prompt = chinese ? "输入「" + keyword + "」确认。" + StatusMark : "Type 'RETIRE' to confirm.";
+                Check((!chinese || endingQuestion.Text.Contains("一旦退役")) && (console
+                    ? !endingQuestion.Text.Contains(prompt) && endingDefault == null
+                    : endingQuestion.Text.EndsWith(prompt, StringComparison.Ordinal) && endingDefault == ""),
+                    "Checkpoint retirement used the wrong prompt for " + endingPlatform + ": " + endingQuestion.Text);
+            }
+        }
+        finally
+        {
+            harmony.UnpatchAll(harmony.Id);
+            (game.StringGameState, Options.Bag, Options.AllowReallydie, endingQuestion, endingDefault, endingPlatform,
+                typedEndingConfirmation, retirementSelections) = prior;
+        }
+
+        var nav = AccessTools.DeclaredMethod(typeof(AchievementView), nameof(AchievementView.UpdateMenuBars));
+        var label = AccessTools.DeclaredMethod(typeof(HallelujahJeff.QudZhWorkshopProbe.AchievementNavigationPromptPatch), "Label");
+        var navCode = PatchProcessor.GetCurrentInstructions(nav);
+        Check(navCode.Count(op => op.Calls(label)) == 1 && navCode.Count(op => op.LoadsConstant("NavigationXYAxis")) == 1
+            && HallelujahJeff.QudZhWorkshopProbe.AchievementNavigationPromptPatch.Label("navigate") == (chinese ? "浏览" : "navigate"),
+            "The achievement navigation label changed or detached from the stock command.");
+
+        var managing = AccessTools.DeclaredMethod(typeof(SteamWorkshopUploaderView), nameof(SteamWorkshopUploaderView.SetModInfo));
+        var managingLabel = AccessTools.DeclaredMethod(typeof(HallelujahJeff.QudZhWorkshopProbe.WorkshopManagingLabelPatch), "Label");
+        const string id = "qud.zh.preview-246";
+        Check(PatchProcessor.GetCurrentInstructions(managing).Count(op => op.Calls(managingLabel)) == 1
+            && HallelujahJeff.QudZhWorkshopProbe.WorkshopManagingLabelPatch.Label("Managing - ", id)
+                == (chinese ? "正在管理 " + id + StatusMark : "Managing - " + id),
+            "The original Workshop uploader selection did not retain its mod ID.");
+
+        const string menuContext = "ModToolkit menu item text";
+        var toolkit = AccessTools.DeclaredMethod(typeof(ModToolkit), "RelocalizeStatics");
+        var toolkitCode = PatchProcessor.GetCurrentInstructions(toolkit);
+        var menuRows = new[] { ("Mod Manager", "模组管理器"), ("Workshop Uploader", "创意工坊上传器"), ("Map Editor", "地图编辑器"),
+            ("Mod Wiki Website", "模组维基网站"), ("Blueprint Browser", "蓝图浏览器"), ("Open Save Folder", "打开存档文件夹"),
+            ("Write Mods.csproj File", "写出 Mods.csproj 文件"), ("Histographicnomicon", "史图典籍"), ("Waveform Collapse Map Generator", "波形坍缩地图生成器") };
+        Check(toolkitCode.Count(op => op.LoadsConstant(menuContext)) >= menuRows.Length
+            && menuRows.All(row => toolkitCode.Any(op => op.LoadsConstant(row.Item1))
+                && Strings._S(menuContext, row.Item1) == (chinese ? row.Item2 : row.Item1)),
+            "A stock mod toolkit menu label is missing its translation.");
+        System.Console.WriteLine("Retirement, achievements, and Workshop labels: original token and retry, menu ID, preserved mod ID, and nine stock toolkit labels.");
+    }
+
     private static IEnumerable<CodeInstruction> StartEndingWithoutUi(IEnumerable<CodeInstruction> instructions)
     {
         var code = instructions.ToList();
@@ -546,6 +639,7 @@ internal static partial class QuestPreviewProbe
 
         try
         {
+            VerifyRetirementAndMenuLabels(chinese, game);
             VerifyThinWorldSceneText(chinese);
             Slice(credits, nameof(CreditsCaptionSlice));
             Slice(summary, nameof(SummaryCaptionSlice));

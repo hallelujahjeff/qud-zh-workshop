@@ -12,6 +12,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using HarmonyLib;
     using Qud.API;
     using Qud.UI;
+    using XRL;
     using XRL.Core;
     using XRL.Language;
     using XRL.UI;
@@ -644,6 +645,47 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 else if (original.DeclaringType == typeof(Scores) && ClassicLabels.Contains(literal))
                     yield return CodeInstruction.Call(typeof(ScoreboardDisplayPatch), nameof(Label));
             }
+        }
+    }
+
+    [HarmonyPatch(typeof(CheckpointingSystem), nameof(CheckpointingSystem.ShowDeathMessage))]
+    internal static class CheckpointRetirePromptPatch
+    {
+        internal const string Scope = "QudL10n.Results.CheckpointRetire";
+
+        private static string Prompt(string context, string source)
+        {
+            if (!QuestText.IsChinese || !ScopedStringLoadPatch.TryGet(Scope, "Retire", out string template))
+                return Strings._S(context, source);
+            string keyword = Strings._S("CheckpointingSystem RETIRE", "RETIRE");
+            return template.StartReplace().SetArgument("prompt", keyword, Silent: true).ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var lookup = AccessTools.DeclaredMethod(typeof(Strings), nameof(Strings._S), new[] { typeof(string), typeof(string) });
+            int index = code.FindIndex(op => op.LoadsConstant("CheckpointingSystem TypeRetire"));
+            if (index >= 0 && index + 2 < code.Count && code[index + 1].LoadsConstant("Type 'RETIRE' to confirm.")
+                && code[index + 2].Calls(lookup))
+                code[index + 2].operand = AccessTools.DeclaredMethod(typeof(CheckpointRetirePromptPatch), nameof(Prompt));
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(AchievementView), nameof(AchievementView.UpdateMenuBars))]
+    internal static class AchievementNavigationPromptPatch
+    {
+        internal static string Label(string source) => QuestText.IsChinese ? CommonUIStrings.MenuOptionNavigateText : source;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            int command = code.FindIndex(op => op.LoadsConstant("NavigationXYAxis"));
+            int label = code.FindIndex(op => op.LoadsConstant("navigate"));
+            if (command >= 0 && label > command && label - command < 8)
+                code.Insert(label + 1, CodeInstruction.Call(typeof(AchievementNavigationPromptPatch), nameof(Label)));
+            return code;
         }
     }
 

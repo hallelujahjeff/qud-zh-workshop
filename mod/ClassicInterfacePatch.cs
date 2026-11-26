@@ -25,6 +25,26 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             => Find(scope, key) is string text ? NativeParameterReplacers.StripRoundMarks(text) : key;
     }
 
+    [HarmonyPatch(typeof(SteamWorkshopUploaderView), nameof(SteamWorkshopUploaderView.SetModInfo))]
+    internal static class WorkshopManagingLabelPatch
+    {
+        internal const string Scope = "QudL10n.DebugTools.WorkshopUploader";
+
+        internal static string Label(string prefix, string id)
+            => QuestText.IsChinese && ScopedStringLoadPatch.TryGet(Scope, "Managing", out string template)
+                ? template.StartReplace().SetArgument("mod", id ?? "", Silent: true).ToString() : string.Concat(prefix, id);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+            int label = code.FindIndex(op => op.LoadsConstant("Managing - "));
+            if (label >= 0 && label + 3 < code.Count && code[label + 3].Calls(concat))
+                code[label + 3].operand = AccessTools.DeclaredMethod(typeof(WorkshopManagingLabelPatch), nameof(Label));
+            return code;
+        }
+    }
+
     [HarmonyPatch]
     internal static class ClassicManualDisplayPatch
     {

@@ -914,3 +914,6 @@
 060073FF,XRL.World.ZoneBuilders.VillageBase.generateSignatureItems,0.245.0,原村庄历史词池用于代表物名称,核对其物件槽、历史快照原名与蓝图。
 06007488,XRL.World.ZoneBuilders.VillageCodaBase.generateSignatureItems,0.245.0,历史尾声复用同一名称生成出口,双语运行原村庄尾声代表物构建。
 060096C9,XRL.World.Parts.VillageHistoryBook.HandleEvent,0.245.0,阅读和物件检视复用现有村史标题,核对村名、罗马卷号、私人书名和阅读前后揭示顺序。
+060037E6,XRL.CheckpointingSystem.ShowDeathMessage,0.246.0,退役确认提示取原口令,双语运行键盘和主机选择与确认分支并核对错误重试。
+06002916,Qud.UI.AchievementView.UpdateMenuBars,0.246.0,导航命令保留原值并读取共用说明,双语核对导航命令和成就页说明绑定。
+060005AA,SteamWorkshopUploaderView.SetModInfo,0.246.0,管理标题按选中的原模组 ID 渲染,双语核对原控件入口与原 ID。
