@@ -16,6 +16,10 @@ REGION_DISCOVERY = {
     "Region Discovery Popup", "Region Discovery Accomplishment", "Region Discovery mural text",
     "Region Discovery gospel text", "HistoricEvent AddQuestsForRegion Step Name", "HistoricEvent AddQuestsForRegion Quest Name",
 }
+RELIC_DISCOVERY = "HistoricEvent AddQuestsForRelic "
+RELIC_RECORDS = {"SultanShrine Relic Discovery Mural", "SultanShrine Relic Discovery Gospel"}
+RELIC_RECOVERY = "QudL10n.QuestJournal.HistoricRelic"
+JOURNAL_REPORTS = "QudL10n.DebugTools.Reports"
 LANDMARK = "QudL10n.RightPanelLog.Landmark"
 JOPPA_LANDMARK = "QudL10n.RightPanelLog.JoppaLandmark"
 LANDMARK_MISSING = "You are nut currently in a landmark location."
@@ -208,7 +212,27 @@ def add_visit_records(catalog, merged):
         if context in {ARCH_NOUN_SCOPE, "Calendar Month", "Calendar TimeOfDay"}:
             ET.SubElement(root, "string", Context=context, ID=key, Value=CLEAN.sub("", value(node)), QudL10nScoped="true")
     add_landmark_displays(root, sources)
+    add_relic_and_report_displays(root, sources, existing)
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+
+
+def add_relic_and_report_displays(root, sources, existing):
+    keys = [(context, key) for context, key in sources if context.startswith(RELIC_DISCOVERY)
+            or context in RELIC_RECORDS
+            or (context, key) == (RELIC_RECOVERY, "Recovered")]
+    if len(keys) != 8:
+        raise ValueError("Expected five relic quest fields and three recovery records.")
+    keys.extend((JOURNAL_REPORTS, key) for key in ("Journal", "Gospel", "{{W|[MISSING MURAL]}}", "{{W|[MISSING GOSPEL]}}"))
+    for context, key in keys:
+        frame = CLEAN.sub("", value(sources[context, key]))
+        if context.startswith(RELIC_DISCOVERY):
+            frame = frame.replace("=relic|strip=", "=relic|reviewZhWithoutMark|reviewZhReference|strip=")
+        elif context in RELIC_RECORDS:
+            frame = frame.replace("=relic=", "=relic|reviewZhReference=")
+        target = existing.get((context, key))
+        if target is None:
+            target = ET.SubElement(root, "string", Context=context, ID=key, QudL10nScoped="true")
+        target.set("Value", frame + MARK)
 
 
 def add_landmark_displays(root, sources):

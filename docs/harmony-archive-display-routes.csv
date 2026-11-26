@@ -520,3 +520,7 @@
 060044BD,XRL.Annals.QudHistoryFactory.NameRuinsSite,0.184.0,核验已有遗迹构名,双语实跑原冠词和无专名回退及三种组合。保留原名称、随机分支与种子进度
 06004471,XRL.Annals.InitializeRegion.NameRegion,0.184.0,核验区域构名,实跑原区域名称及备用名称与共用词根显示
 06002766,Qud.API.HistoryAPI.GetEntityName,0.184.0,核验历史日志显示出口,三个固定名和缺省名走现有日志显示。保留原实体名称与实体键
+0600212B,HistoryKit.HistoricEvent.AddQuestsForRelic,0.185.0,历史遗物任务,实跑原发现路径并核对五个标题与步骤字段、遗物和任务键、两步经验以及一次性发现
+0600FB8A,XRL.World.Parts.LocateRelicQuestManager+LocateRelicQuestManagerSystem.CheckCompleted,0.185.0,找回遗物的三种记录,实跑错误物品、原有双冠词匹配及移除任务。核对纪事、壁画和圣传的角色、遗物颜色和地点
+060027DB,Qud.API.JournalAPI.WishJournalAccomplishments,0.185.0,纪事调试报告,实跑标题和缺少壁画或圣传的颜色提示。原报告仍不写入日志
+060027DC,Qud.API.JournalAPI.WishGospelAccomplishments,0.185.0,圣传调试报告,实跑标题和缺少圣传的颜色提示。原报告仍不写入日志

@@ -967,6 +967,20 @@ internal static partial class QuestPreviewProbe
     private static Zone regionDiscoveryWorld;
     private static Quest regionDiscoveryQuest;
     private static List<string> regionDiscoveryActions;
+    private static string relicRecoveryQuestId;
+    private static JournalMapNote relicRecoveryLandmark;
+
+    private static bool RecoveryLandmark(ref JournalMapNote __result)
+    {
+        __result = relicRecoveryLandmark;
+        return false;
+    }
+
+    private static bool RecoveryQuest(string questID)
+    {
+        relicRecoveryQuestId = questID;
+        return false;
+    }
 
     private static bool DiscoveryWorld(string ZoneID, ref Zone __result)
     {
@@ -1130,6 +1144,7 @@ internal static partial class QuestPreviewProbe
             }
             VerifyEntryLog();
             VerifyRegionDiscovery();
+            VerifyRelicQuest();
             File.WriteAllLines(Path.Combine(directory, "harmony-zone-visits-" + (chinese ? "zh" : "en") + ".csv"), results);
             Console.WriteLine("Zone visits: 15 original location gates, 45 generated records, repeated visits, dates, and translated history draws.");
         }
@@ -1147,6 +1162,8 @@ internal static partial class QuestPreviewProbe
             regionDiscoveryWorld = null;
             regionDiscoveryQuest = null;
             regionDiscoveryActions = null;
+            relicRecoveryQuestId = null;
+            relicRecoveryLandmark = null;
             stepOutput.Clear();
         }
         static bool IsEnglish(char c) => c is >= 'A' and <= 'Z' or >= 'a' and <= 'z';
@@ -1207,6 +1224,99 @@ internal static partial class QuestPreviewProbe
             Check(lastPopup == null && regionDiscoveryActions.Count == 2 && visitRecords.Count == 1,
                 "A historic region was revealed and rewarded twice.");
             Console.WriteLine("Historic region discovery: original popup, reveal, quest, identity, XP, mural, gospel and one-time gate verified.");
+        }
+
+        void VerifyRelicQuest()
+        {
+            if (AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.HistoricRelicRecoveryDisplayPatch") == null)
+                return;
+            const string rawRegion = "{{Y|Salt Hills}}";
+            const string rawLocation = "{{C|Reed Keep}}";
+            game.PlayerName = chinese ? "苇旅者" : "Wayfarer";
+            string region = chinese ? "{{Y|盐丘}}" : rawRegion;
+            string location = chinese ? "{{C|芦堡}}" : rawLocation;
+            string mark = chinese ? StatusMark : "";
+            string bareRelic = chinese ? "绯月护符" : "Crimson Pendant";
+            string coloredRelic = "{{G|" + bareRelic + "}}";
+            string rawRelic = "the " + coloredRelic;
+            HallelujahJeff.QudZhWorkshopProbe.PlaceText.Remember(rawLocation, "{{C|芦堡}}" + StatusMark);
+            var historic = new HistoricEvent();
+            historic.SetEventProperty("revealsItem", rawRelic);
+            historic.SetEventProperty("revealsItemLocation", rawLocation);
+            historic.SetEventProperty("revealsItemRegion", rawRegion);
+            regionDiscoveryActions.Clear();
+            historic.PerformRelicQuestReveal();
+            var quest = regionDiscoveryQuest;
+            var steps = quest.StepsByID.Values.ToArray();
+            var manager = (LocateRelicQuestManager)quest._Manager;
+            Check(quest.ID == "Recover the " + bareRelic && manager.QuestID == quest.ID && manager.Relic == rawRelic
+                && steps.Length == 2 && steps.All(step => step.XP == 1000)
+                && quest.Name == (chinese ? "寻回" + bareRelic + mark : "Recover the " + bareRelic)
+                && steps[0].Name == (chinese ? "找到" + region + mark : "Locate " + rawRegion)
+                && steps[0].Text == (chinese ? "前往历史遗址" + region + "。" + mark : "Travel to the historical site of " + rawRegion + ".")
+                && steps[1].Name == quest.Name
+                && steps[1].Text == (chinese ? "在" + location + "寻回" + bareRelic + "。" + mark : "Recover the " + bareRelic + " at " + rawLocation + "."),
+                "Relic discovery lost the original quest identity or one of its five visible fields: "
+                + quest.Name + " / " + string.Join(" / ", steps.Select(step => step.Name + ", " + step.Text)));
+            historic.PerformRelicQuestReveal();
+            Check(regionDiscoveryActions.SequenceEqual(new[] { "quest" }) && game.GetIntGameState("sultanItemReveal_" + rawRelic) == 1,
+                "A relic discovery bypassed its original one-time key.");
+
+            Prefix(AccessTools.Method(typeof(JournalAPI), nameof(JournalAPI.GetLandmarkNearestPlayer)), nameof(RecoveryLandmark));
+            Prefix(AccessTools.Method(typeof(XRLGame), nameof(XRLGame.CompleteQuest)), nameof(RecoveryQuest));
+            Prefix(AccessTools.Method(typeof(XRLGame), nameof(XRLGame.FlagSystemsForRemoval)), nameof(SkipConsumedUi));
+            game.FinishedQuests = new StringMap<Quest>();
+            relicRecoveryLandmark = new JournalMapNote { Text = rawLocation };
+            var system = new LocateRelicQuestManager.LocateRelicQuestManagerSystem
+            {
+                quests = new List<LocateRelicQuestManager.LocateRelicQuestManager_QuestEntry>
+                    { new LocateRelicQuestManager.LocateRelicQuestManager_QuestEntry { Relic = rawRelic, QuestID = quest.ID } },
+            };
+            var relic = new GameObject { Render = new Render { DisplayName = coloredRelic + mark } };
+            relic.SetBlueprint(new GameObjectBlueprint { Name = "Fixture historic relic" });
+            GC.SuppressFinalize(relic);
+            visitRecords.Clear();
+            relic.SetStringProperty("RelicName", "other relic");
+            system.CheckCompleted(relic);
+            Check(relicRecoveryQuestId == null && visitRecords.Count == 0 && system.quests.Count == 1,
+                "A nonmatching relic finished the quest.");
+            relic.SetStringProperty("RelicName", "the " + rawRelic);
+            system.CheckCompleted(relic);
+            system.CheckCompleted(relic);
+            var record = visitRecords.Single();
+            Check(relicRecoveryQuestId == quest.ID && system.quests.Count == 0 && record.Weight == MuralWeight.High
+                && record.Text == (chinese ? "你找回了历史遗物「" + coloredRelic + "」。" + mark
+                    : "You recovered the historic relic, " + rawRelic + "."),
+                "Relic recovery lost its original match, quest completion or its colored object name: " + record);
+            string mural = HistoricStringExpander.ExpandString(record.Mural).StartReplace().ForceThirdPerson().ToString();
+            string gospel = HistoricStringExpander.ExpandString(record.Gospel, snapshot, history).StartReplace().ForceThirdPerson().ToString();
+            Check(mural.Contains(coloredRelic) && gospel.Contains(coloredRelic) && gospel.Contains(location)
+                && (chinese ? new[] { mural, gospel }.All(prose => prose.Contains("苇旅者")
+                    && !Markup.Strip(prose).Any(IsEnglish) && !prose.Contains("<undefined") && !prose.Contains('=')
+                    && prose.IndexOf(mark, StringComparison.Ordinal) == prose.Length - mark.Length)
+                    : new[] { mural, gospel }.All(prose => prose.Contains("recovered") && !prose.Contains(StatusMark))),
+                "Relic mural or gospel did not render the original name, location and player: " + mural + " / " + gospel);
+            results.Add(string.Join(",", new[] { "LOC-006669", rawLocation, record.Text, mural, gospel }.Select(Csv)));
+
+            var previousAccomplishments = JournalAPI.Accomplishments;
+            try
+            {
+                JournalAPI.Accomplishments = new List<JournalAccomplishment> { new JournalAccomplishment { Text = record.Text } };
+                string missingGospel = chinese ? "{{W|［缺少圣传文本］}}" + mark : "{{W|[MISSING GOSPEL]}}";
+                JournalAPI.WishJournalAccomplishments();
+                Check(lastPopupTitle == (chinese ? "纪事" + mark : "Journal") && !lastPopupLogged
+                    && lastPopup.Contains(record.Text) && lastPopup.Contains(missingGospel)
+                    && lastPopup.Contains(chinese ? "{{W|［缺少壁画文本］}}" + mark : "{{W|[MISSING MURAL]}}"),
+                    "Journal report lost its title, fallback or log flag: " + lastPopupTitle + " / " + lastPopup);
+                JournalAPI.WishGospelAccomplishments();
+                Check(lastPopupTitle == (chinese ? "圣传" + mark : "Gospel") && !lastPopupLogged
+                    && lastPopup.Contains(missingGospel), "Gospel report lost its title, fallback or log flag: " + lastPopupTitle + " / " + lastPopup);
+            }
+            finally
+            {
+                JournalAPI.Accomplishments = previousAccomplishments;
+            }
+            Console.WriteLine("Historic relic quest: five display fields, original identity and gates, three recovery records and two journal reports verified.");
         }
 
         void VerifyEntryLog()
@@ -1373,6 +1483,31 @@ internal static partial class QuestPreviewProbe
                 Record("elements." + element.Name + ".weddingConditions", index, original.Text, current.Text, factionGospel, tradeGospel, appendix);
                 weddingCount++;
             }
+            if (element.Name == "salt")
+            {
+                string[] days = { "两", "三", "四", "五", "六", "七", "八", "九", "十" };
+                var numbers = (JArray)stock["instancesOf"]["twoToTen"];
+                Check(numbers.Count == days.Length, "The original salt wedding day pool changed.");
+                for (int index = 0; index < days.Length; index++)
+                {
+                    int seed = Enumerable.Range(0, 1024).First(value =>
+                    {
+                        var random = new Random(value);
+                        return random.Next(0, pool.Count) == 0 && random.Next(0, days.Length) == index;
+                    });
+                    var original = Draw(seed, () => entry.Expand(query));
+                    var current = Draw(seed, () => HallelujahJeff.QudZhWorkshopProbe.ChronicleSpicePatch.Annal(entry, query, "LOC-017949"));
+                    string phrase = chinese ? "一连" + days[index] + "天滴水未沾之后" : original.Text;
+                    string gospel = Frame("HistoricEntity Marry gospel faction friend", entry)
+                        .SetArgument("weddingConditions", current.Text).SetArgument("spouseName", spouse)
+                        .SetArgument("faction", faction).ToString();
+                    Check(original.Text.Contains("for " + numbers[index] + " days") && original.Next == current.Next
+                        && current.Text == phrase && gospel.IndexOf(phrase, StringComparison.OrdinalIgnoreCase) >= 0 && gospel.Contains(spouse)
+                        && (chinese ? Complete(gospel) : !gospel.Contains(StatusMark)),
+                        "Salt wedding days changed a random slot or missed the gospel: " + index + " / " + gospel);
+                    Record("instancesOf.twoToTen", index, original.Text, current.Text, gospel, "", "");
+                }
+            }
             if (chinese && element.Name == "might")
             {
                 string[] methods = { "杀死一名仇敌后", "亲手扼死一名仇敌后", "杀死一名仇敌，灭其全族后" };
@@ -1420,7 +1555,7 @@ internal static partial class QuestPreviewProbe
         }
         Check(actionCount == 21, "Expected 21 original profession action slots.");
         File.WriteAllLines(Path.Combine(auditDirectory, "harmony-marriage-profession-" + (chinese ? "zh" : "en") + ".csv"), rows);
-        System.Console.WriteLine("Marriage and profession: 44 wedding conditions, 21 profession actions, original draw streams and full gospel or inscription rendering verified.");
+        System.Console.WriteLine("Marriage and profession: 44 wedding conditions, all nine salt wedding day counts, 21 profession actions and original draw streams verified.");
     }
 
     private static void VerifyAnnalWordDisplays(bool chinese, string catalog, HistoricEvent entry, string auditDirectory)

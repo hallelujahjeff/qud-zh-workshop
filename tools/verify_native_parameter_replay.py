@@ -33,7 +33,8 @@ from upstream_lookup_catalog import (
 from map_secret_catalog import COMPOSED_IDS, EXISTING_FIXED, audited_labels
 from missile_catalog import TARGETING
 from place_catalog import (
-    CYBERNETICS_SCOPE, JOPPA_LANDMARK, LANDMARK, LANDMARK_DIRECTIONS, REGION_DISCOVERY, SIGNPOST,
+    CYBERNETICS_SCOPE, JOPPA_LANDMARK, LANDMARK, LANDMARK_DIRECTIONS, REGION_DISCOVERY,
+    RELIC_DISCOVERY, RELIC_RECORDS, RELIC_RECOVERY, SIGNPOST,
     TERMINAL_POWER_SCOPES, TERMINAL_SCOPE, VISIT_SCOPE,
 )
 from status_notice_catalog import (
@@ -348,6 +349,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(CLASSIC_JOURNAL_DISPLAYS)
     runtime_only.add(PLACE_NAME_RECORDS)
     runtime_only.update(REGION_DISCOVERY)
+    runtime_only.add(RELIC_RECOVERY)
     runtime_only.update(context for context, _ in fields if context.startswith(OPTION_VALUE_PREFIX))
     runtime_only.add(INCANTATION_MODIFIER)
     runtime_only.update({REPUTATION_CHANGE, REPUTATION_PROMOTION, *REPUTATION_SHRINES})
@@ -595,6 +597,8 @@ def verify(game, merged, review, audit, out, payload):
         for case in fixtures:
             expected = (case["expected"] if case.get("reader") == "stock-lookup-text"
                         else replay_expected(case["context"], case["expected"]) + case.get("suffix", ""))
+            if case["context"].startswith(RELIC_DISCOVERY) or case["context"] in RELIC_RECORDS:
+                expected += STATUS_MARK
             row = observations.get(case["name"], {})
             actual = row.get("actual")
             error = row.get("error", "No output recorded" if not row else "")

@@ -15,6 +15,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.Language;
     using XRL.UI;
     using XRL.World;
+    using XRL.World.Parts;
     using XRL.World.Text;
     using Calendar = XRL.World.Calendar;
 
@@ -27,7 +28,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             AccessTools.DeclaredMethod(typeof(HistoricEvent), nameof(HistoricEvent.AddQuestsForRegion)),
         };
 
-        private static string Name(string region) => QuestText.IsChinese
+        internal static string Name(string region) => QuestText.IsChinese
             ? NativeParameterReplacers.StripRoundMarks(PlaceText.Present(region)) : region;
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
@@ -44,6 +45,104 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 foreach (int i in sites.Reverse())
                     code.Insert(i + 2, CodeInstruction.Call(typeof(HistoricRegionNamePatch), nameof(Name)));
             return code;
+        }
+    }
+
+    internal static class HistoricRelicText
+    {
+        internal static string Name(GameObject relic)
+            => QuestText.IsChinese ? NativeParameterReplacers.StripRoundMarks(
+                relic.GetDisplayName(AsIfKnown: true, Single: true, WithoutTitles: true)) : null;
+
+        internal static string Recovered(string original, string name)
+            => name != null && Strings.TryGetString("QudL10n.QuestJournal.HistoricRelic", "Recovered", out string frame)
+                && !string.IsNullOrEmpty(frame)
+                ? frame.StartReplace().SetArgument("relic", name, Silent: true).ToString() : original;
+    }
+
+    [HarmonyPatch(typeof(HistoricEvent), nameof(HistoricEvent.AddQuestsForRelic))]
+    internal static class HistoricRelicQuestDisplayPatch
+    {
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var argument = AccessTools.Method(typeof(ReplaceBuilder), nameof(ReplaceBuilder.SetArgument),
+                new[] { typeof(string), typeof(object), typeof(bool) });
+            int[] sites = Enumerable.Range(0, code.Count - 3)
+                .Where(i => (code[i].LoadsConstant("region") || code[i].LoadsConstant("location"))
+                    && code[i + 2].LoadsConstant(0) && code[i + 3].Calls(argument)).ToArray();
+            if (sites.Length == 3 && sites.All(i => PlaceNameGenerationPatch.Unlabelled(code[i + 2])))
+                foreach (int i in sites.Reverse())
+                    code.Insert(i + 2, CodeInstruction.Call(typeof(HistoricRegionNamePatch), nameof(HistoricRegionNamePatch.Name)));
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(LocateRelicQuestManager.LocateRelicQuestManagerSystem),
+        nameof(LocateRelicQuestManager.LocateRelicQuestManagerSystem.CheckCompleted))]
+    internal static class HistoricRelicRecoveryDisplayPatch
+    {
+        private static string DisplayName(string original, string display) => display ?? original;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
+        {
+            var code = instructions.ToList();
+            var argument = AccessTools.Method(typeof(ReplaceBuilder), nameof(ReplaceBuilder.SetArgument),
+                new[] { typeof(string), typeof(object), typeof(bool) });
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat),
+                new[] { typeof(string), typeof(string), typeof(string) });
+            int mural = code.FindIndex(op => op.LoadsConstant("SultanShrine Relic Discovery Mural"));
+            int gospel = code.FindIndex(op => op.LoadsConstant("SultanShrine Relic Discovery Gospel"));
+            if (mural < 3 || gospel <= mural || !code[mural - 1].Calls(concat)
+                || !code[mural - 2].LoadsConstant(".") || !PlaceNameGenerationPatch.Unlabelled(code[mural]))
+                return code;
+            var sites = Enumerable.Range(mural, code.Count - mural - 4)
+                .Where(i => (code[i].LoadsConstant("relic") || code[i].LoadsConstant("location"))
+                    && code[i + 3].LoadsConstant(0) && code[i + 4].Calls(argument)).ToArray();
+            if (sites.Length != 3 || sites.Count(i => code[i].LoadsConstant("relic")) != 2
+                || sites.Any(i => !PlaceNameGenerationPatch.Unlabelled(code[i + 3])))
+                return code;
+
+            var name = generator.DeclareLocal(typeof(string));
+            foreach (int i in sites.Reverse())
+            {
+                if (code[i].LoadsConstant("location"))
+                    code.Insert(i + 3, CodeInstruction.Call(typeof(HistoricRegionNamePatch), nameof(HistoricRegionNamePatch.Name)));
+                else
+                    code.InsertRange(i + 3, new[] { new CodeInstruction(OpCodes.Ldloc, name),
+                        CodeInstruction.Call(typeof(HistoricRelicRecoveryDisplayPatch), nameof(DisplayName)) });
+            }
+            code.InsertRange(mural, new[] { new CodeInstruction(OpCodes.Ldarg_1),
+                CodeInstruction.Call(typeof(HistoricRelicText), nameof(HistoricRelicText.Name)),
+                new CodeInstruction(OpCodes.Stloc, name), new CodeInstruction(OpCodes.Ldloc, name),
+                CodeInstruction.Call(typeof(HistoricRelicText), nameof(HistoricRelicText.Recovered)) });
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class JournalReportDisplayPatch
+    {
+        private const string Scope = "QudL10n.DebugTools.Reports";
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.Method(typeof(JournalAPI), nameof(JournalAPI.WishJournalAccomplishments)),
+            AccessTools.Method(typeof(JournalAPI), nameof(JournalAPI.WishGospelAccomplishments)),
+        };
+
+        private static string Translate(string original)
+            => QuestText.IsChinese && Strings.TryGetString(Scope, original, out string translated)
+                && !string.IsNullOrEmpty(translated) ? translated : original;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            foreach (var instruction in instructions)
+            {
+                yield return instruction;
+                if (instruction.opcode == OpCodes.Ldstr && instruction.operand is
+                    ("Journal" or "Gospel" or "{{W|[MISSING MURAL]}}" or "{{W|[MISSING GOSPEL]}}"))
+                    yield return CodeInstruction.Call(typeof(JournalReportDisplayPatch), nameof(Translate));
+            }
         }
     }
 
