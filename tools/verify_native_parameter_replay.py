@@ -32,7 +32,8 @@ from remaining_notice_catalog import (ASCENSION_CABLE_FAILURES, ASCENSION_PARTY,
                                       NECTAR_SCOPE, NIGHT_VISION_SCOPE, PART_INTERACTIONS, QUEST_STEP_ERROR,
                                       REACTION_SCOPES, REGENERATION, SAVE_MISSING, UBERNOSTRUM, WATER_RITUAL_CURSE,
                                       SURVIVAL_DISPLAY, TRAINING_BOOK, TRANSMUTATION_FRAMES, WISH_DIAGNOSTIC_STATEMENTS,
-                                      FACTORY_STATISTIC_SCOPES, WORLD_REPORT_SCOPES, BRAIN_DIAGNOSTIC_SCOPES, WARM_EFFECT_WISH_SCOPES)
+                                      FACTORY_STATISTIC_SCOPES, WORLD_REPORT_SCOPES, BRAIN_DIAGNOSTIC_SCOPES, WARM_EFFECT_WISH_SCOPES,
+                                      FINAL_WISH_SCOPES)
 from player_turn_catalog import LITERALS as PLAYER_TURN_SCOPES, MOVEMENT as TURN_MOVEMENT, SEED as TURN_SEED
 from mutation_catalog import MUTATION_WORKFLOW_SCOPES
 from chargen_catalog import CHARACTER_SHEET_SCOPES, LEGACY_PRONOUN_SCOPES
@@ -376,6 +377,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(FACTORY_STATISTIC_SCOPES)
     runtime_only.update(WORLD_REPORT_SCOPES)
     runtime_only.update(BRAIN_DIAGNOSTIC_SCOPES | WARM_EFFECT_WISH_SCOPES)
+    runtime_only.update(FINAL_WISH_SCOPES)
     runtime_only.update({"QudL10n.DebugTools.Touch", "QudL10n.DebugTools.DeferredDisplay"})
     runtime_only.update({"QudL10n.DebugTools.Performance", "QudL10n.DebugTools.Reports"})
     runtime_only.update(context for context, _ in fields if context.startswith(REGIONAL_CREATURE))
@@ -455,6 +457,7 @@ def verify(game, merged, review, audit, out, payload):
     typed_runtime.update((DEVICE_MENU, key) for key in ("DeployInfrastructure", "RecallVehicle", "RepairVehicle"))
     typed_runtime.update((MINE_INTERACTION, key) for key in ("ReachInteraction", "PhaseInteraction"))
     runtime_only.update({INFLUENCE_FAILURE, INVALID_OBJECT, DESCRIPTION_WITH_CLAUSE})
+    typed_runtime.add(("QudL10n.RightPanelLog.DanceRitual", "RitualChoice"))
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
                 and case["context"] not in runtime_only and (case["context"], case["id"]) not in typed_runtime]
     for index, case in enumerate(fixtures):

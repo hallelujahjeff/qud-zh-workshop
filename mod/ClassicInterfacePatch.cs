@@ -1216,6 +1216,147 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     }
 
     [HarmonyPatch]
+    internal static class RemainingWishDisplayPatch
+    {
+        private const string Log = "QudL10n.RightPanelLog.";
+        private const string Dance = Log + "DanceRitual";
+        private const string Corpus = "QudL10n.DebugTools.Corpus";
+        private static readonly (string Prefix, string Key)[] CorpusSteps =
+        {
+            ("Downloading: ", "Download"), ("Processing book: ", "Book"), ("Processing conversation: ", "Conversation"),
+            ("Processing manual page: ", "Manual"), ("Processing quest: ", "Quest"), ("Processing skill: ", "Skill"),
+            ("Reading: ", "Read"), ("Processing gameobject: ", "Object"), ("Processing sultan: ", "Sultan"),
+        };
+        private static readonly MethodInfo ConcatTwo = Concat(typeof(string), typeof(string));
+        private static readonly MethodInfo ConcatThree = Concat(typeof(string), typeof(string), typeof(string));
+        private static readonly MethodInfo ConcatFour = Concat(typeof(string), typeof(string), typeof(string), typeof(string));
+        private static readonly MethodInfo ConcatArray = Concat(typeof(string[]));
+
+        private static MethodInfo Concat(params Type[] types) => AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), types);
+
+        private static string Frame(string scope, string key, params (string Name, string Value)[] arguments)
+            => QuestText.IsChinese ? CharacterSheetText.Frame(scope, key, arguments) : null;
+
+        private static string Progress(string original)
+        {
+            if (!QuestText.IsChinese)
+                return original;
+            foreach (var (prefix, key) in CorpusSteps)
+                if (original.StartsWith(prefix, StringComparison.Ordinal))
+                    return Frame(Corpus, key, ("value", original.Substring(prefix.Length))) ?? original;
+            return DebugToolText.Literal(Corpus, original);
+        }
+
+        private static string Item(string prefix, string debugName, string suffix, GameObject item)
+            => Frame(Log + "LOC-001243", suffix == " as kill.]\n" ? "Kill" : "Inspiration",
+                ("object", QuestText.IsChinese ? CombatNoticeText.Name(item) : debugName)) is string display
+                ? display + "\n" : string.Concat(prefix, debugName, suffix);
+
+        private static string Reward(string prefix, string rawItem, string separator, string demand, GameObject item)
+            => Frame(Log + "LOC-002767", "Generated", ("demand", demand ?? ""),
+                ("item", QuestText.IsChinese ? CombatNoticeText.Name(item) : rawItem)) ?? string.Concat(prefix, rawItem, separator, demand);
+
+        private static string Sample(string original)
+        {
+            if (!QuestText.IsChinese)
+                return original;
+            string sentence = MarkovBook.CorpusData.TryGetValue(MarkovTitleText.CorpusFile, out var corpus)
+                ? MarkovSentenceText.Present(corpus, original) : original;
+            return Frame(Log + "LOC-002800", "Sample", ("sentence", sentence)) ?? original;
+        }
+
+        private static string MissingMutation(string prefix, string name, string suffix)
+            => Frame(Log + "LOC-004457", "NoMutation", ("name", name ?? "")) ?? string.Concat(prefix, name, suffix);
+
+        private static string MissingVariant(string[] args)
+            => Frame(Log + "LOC-004457", "NoVariant", ("name", args[1] ?? ""), ("variant", args[3] ?? "")) ?? string.Concat(args);
+
+        private static string DanceChoice(string prefix, string ritual)
+            => Frame(Dance, "RitualChoice", ("ritual", ClassicInterfaceText.Compact(Dance, ritual))) ?? prefix + ritual;
+
+        private static string Achievement(string prefix, string id)
+            => Frame(Log + "LOC-006497", "Unlocked", ("achievement", id ?? "")) ?? prefix + id;
+
+        private static string Reset(string prefix, string properties, string separator, string actor)
+            => Frame(Log + "LOC-006641", "Reset", ("properties", properties ?? ""), ("object", actor ?? ""))
+                ?? string.Concat(prefix, properties, separator, actor);
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.EnumeratorMoveNext(AccessTools.DeclaredMethod(typeof(MarkovCorpusGenerator), "Generate_"));
+            yield return AccessTools.DeclaredMethod(typeof(ItemNaming), nameof(ItemNaming.HandleItemNamingWish));
+            yield return AccessTools.DeclaredMethod(typeof(RandomAltarBaetyl), "HandleBaetylRewardWish", new[] { typeof(string) });
+            yield return AccessTools.DeclaredMethod(typeof(MarkovBook), nameof(MarkovBook.WishSultanMarkov));
+            yield return AccessTools.DeclaredMethod(typeof(Mutations), nameof(Mutations.WishMutation));
+            yield return AccessTools.DeclaredMethod(typeof(DanceRitualOpponent), nameof(DanceRitualOpponent.HandleEvent), new[] { typeof(BeforeAITakingActionEvent) });
+            yield return AccessTools.DeclaredMethod(typeof(AchievementManager.AchievementWishes), nameof(AchievementManager.AchievementWishes.DebugUnlockAnyAchievement));
+            yield return FixedNoticePatch.FindCaller(0x0600F2AE, "XRL.World.Capabilities.AutoAct+<>c::<ResetAutoexploreProperties>b__79_0");
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            switch (original.Name)
+            {
+                case "MoveNext":
+                    var progress = AccessTools.DeclaredMethod(typeof(MarkovCorpusGenerator), nameof(MarkovCorpusGenerator.ProgressUpdate));
+                    for (int i = code.Count - 1; i >= 0; i--)
+                        if (code[i].Calls(progress))
+                            code.Insert(i, CodeInstruction.Call(typeof(RemainingWishDisplayPatch), nameof(Progress)).MoveLabelsFrom(code[i]));
+                    break;
+                case nameof(ItemNaming.HandleItemNamingWish):
+                    foreach (string suffix in new[] { " as InfluencedBy.]\n", " as kill.]\n" })
+                    {
+                        int end = code.FindIndex(op => op.LoadsConstant(suffix));
+                        if (end >= 3 && code[end + 1].Calls(ConcatThree) && code[end - 3].LoadsConstant("[Debug: Created "))
+                            BindObject(code, end + 1, end - 2, nameof(Item));
+                    }
+                    break;
+                case "HandleBaetylRewardWish":
+                    int start = code.FindIndex(op => op.LoadsConstant("Generated "));
+                    int reward = start < 0 ? -1 : code.FindIndex(start + 1, op => op.Calls(ConcatFour));
+                    if (reward >= 0 && code[reward - 4].LoadsConstant(" as reward for "))
+                        BindObject(code, reward, start + 1, nameof(Reward));
+                    break;
+                case nameof(MarkovBook.WishSultanMarkov):
+                    int popup = code.FindIndex(op => op.operand is MethodInfo call && call.DeclaringType == typeof(Popup) && call.Name == nameof(Popup.Show));
+                    if (popup >= 8 && code[popup - 8].opcode == OpCodes.Ldfld && code[popup - 8].operand is FieldInfo field && field.Name == "sentence")
+                        code.Insert(popup - 7, CodeInstruction.Call(typeof(RemainingWishDisplayPatch), nameof(Sample)));
+                    break;
+                case nameof(Mutations.WishMutation):
+                    int variant = code.FindIndex(op => op.LoadsConstant("' and variant '"));
+                    Bind(code, variant, ConcatArray, nameof(MissingVariant));
+                    int mutation = code.FindLastIndex(op => op.LoadsConstant("No mutation by the name '"));
+                    Bind(code, mutation, ConcatThree, nameof(MissingMutation));
+                    break;
+                case nameof(DanceRitualOpponent.HandleEvent):
+                    Bind(code, code.FindIndex(op => op.LoadsConstant("&KDebug: Angor chooses ")), ConcatTwo, nameof(DanceChoice));
+                    break;
+                case nameof(AchievementManager.AchievementWishes.DebugUnlockAnyAchievement):
+                    Bind(code, code.FindIndex(op => op.LoadsConstant("Unlocked Achievement: ")), ConcatTwo, nameof(Achievement));
+                    break;
+                default:
+                    Bind(code, code.FindIndex(op => op.LoadsConstant("Resetting ")), ConcatFour, nameof(Reset));
+                    break;
+            }
+            return code;
+        }
+
+        private static void Bind(List<CodeInstruction> code, int anchor, MethodInfo formatter, string adapter)
+        {
+            int call = anchor < 0 ? -1 : code.FindIndex(anchor + 1, op => op.Calls(formatter));
+            if (call >= 0)
+                code[call].operand = AccessTools.DeclaredMethod(typeof(RemainingWishDisplayPatch), adapter);
+        }
+
+        private static void BindObject(List<CodeInstruction> code, int call, int load, string adapter)
+        {
+            code[call].operand = AccessTools.DeclaredMethod(typeof(RemainingWishDisplayPatch), adapter);
+            code.Insert(call, new CodeInstruction(code[load].opcode, code[load].operand).MoveLabelsFrom(code[call]));
+        }
+    }
+
+    [HarmonyPatch]
     internal static class BrainDiagnosticsDisplayPatch
     {
         private const string Attitude = "QudL10n.DebugTools.Attitude";

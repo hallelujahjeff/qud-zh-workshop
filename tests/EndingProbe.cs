@@ -2190,6 +2190,220 @@ internal static partial class QuestPreviewProbe
         Console.WriteLine("Brain diagnostics: conditional thoughts, native attitude chronology and both feeling sample exports.");
     }
 
+    private static readonly Dictionary<string, GameObject> wishObjects = new();
+    private static Queue<string> wishSentences;
+    private static GameObject wishReward, wishAddedReward;
+    private static (GameObject Kill, GameObject Inspiration) wishNaming;
+    private static int wishUnlocks;
+
+    private static GameObject WishDebugObject(string id) => wishObjects[id];
+    private static bool WishDebugNaming(GameObject owner, GameObject kill, GameObject inspiration, string zone, string kind,
+        int any, int same, int level, int bypass, bool force)
+    {
+        Check(owner == The.Player && zone == null && kind == "Wish" && any == 0 && same == 0 && level == 0 && bypass == 0 && force,
+            "The naming wish changed its original operation.");
+        wishNaming = (kill, inspiration);
+        return true;
+    }
+
+    private static string WishDebugSentence() => wishSentences.Dequeue();
+    private static IEnumerable<MutationEntry> WishNoMutations() => Array.Empty<MutationEntry>();
+    private static List<Type> WishNoMutationTypes(Type type, bool cache) => new();
+    private static List<Cell> WishDanceCells(Cell cell) => new();
+
+    private static void WishGenerateDemand(RandomAltarBaetyl part, Zone zone)
+        => Check(zone == The.Player.CurrentZone, "The baetyl wish changed its demand's zone.");
+
+    private static GameObject WishGenerateReward(RandomAltarBaetyl part, string spec, int value)
+    {
+        Check(spec == "@Fixture Reward {tier}" && value == 100, "The baetyl wish changed the original reward specification.");
+        return wishReward;
+    }
+
+    private static string WishRewardDemand(RandomAltarBaetyl part, bool caps) => caps ? "==fixture== x3" : "fixture x3";
+
+    private static GameObject WishAddReward(Cell cell, GameObject reward, bool forced, bool system, bool ignoreGravity,
+        bool noStack, bool silent, bool repaint, bool flushTransient, string direction, string type, GameObject dragging,
+        GameObject actor, GameObject swap, GameObject ignore, List<GameObject> tracking, IEvent parent)
+    {
+        Check(cell == The.Player.CurrentCell && wishDetails.Count == 1, "The baetyl wish changed the timing of reward placement or its cell.");
+        return wishAddedReward = reward;
+    }
+
+    private static void WishUnlock(AchievementInfo info)
+    {
+        Check(worldMessages.Count == 1 && !info.Achieved, "The achievement was unlocked outside the original message order.");
+        info.Achieved = true;
+        wishUnlocks++;
+    }
+
+    private static IEnumerable<CodeInstruction> CaptureLastWishes(IEnumerable<CodeInstruction> instructions)
+    {
+        foreach (var op in CaptureWorldReport(instructions))
+        {
+            if (op.operand is MethodInfo call)
+            {
+                string handler = call.Name switch
+                {
+                    "Create" when call.DeclaringType == typeof(GameObject) => nameof(WishDebugObject),
+                    nameof(ItemNaming.Opportunity) => nameof(WishDebugNaming),
+                    nameof(GameText.GenerateMarkovMessageSentence) => nameof(WishDebugSentence),
+                    nameof(MutationFactory.AllMutationEntries) => nameof(WishNoMutations),
+                    nameof(ModManager.GetTypesAssignableFrom) => nameof(WishNoMutationTypes),
+                    nameof(RandomAltarBaetyl.GenerateDemand) => nameof(WishGenerateDemand),
+                    nameof(RandomAltarBaetyl.GenerateItem) => nameof(WishGenerateReward),
+                    nameof(RandomAltarBaetyl.GetDemandName) => nameof(WishRewardDemand),
+                    nameof(Cell.AddObject) => nameof(WishAddReward),
+                    "GetLocalEmptyAdjacentCells" => nameof(WishDanceCells),
+                    nameof(AchievementInfo.Unlock) => nameof(WishUnlock),
+                    _ => null,
+                };
+                if (handler != null)
+                {
+                    op.opcode = OpCodes.Call;
+                    op.operand = EndingFixture(handler);
+                }
+            }
+            yield return op;
+        }
+    }
+
+    private static void VerifyLastWishes(bool chinese, XRLGame game)
+    {
+        const string mark = "〔第2轮〕";
+        var fixture = new Harmony("hallelujahjeff.qud.zh.last-wishes.fixture");
+        var adapter = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.RemainingWishDisplayPatch");
+        var iterator = AccessTools.EnumeratorMoveNext(AccessTools.DeclaredMethod(typeof(MarkovCorpusGenerator), "Generate_"));
+        var progress = AccessTools.DeclaredMethod(adapter, "Progress");
+        var stockProgress = AccessTools.DeclaredMethod(typeof(MarkovCorpusGenerator), nameof(MarkovCorpusGenerator.ProgressUpdate));
+        var ops = PatchProcessor.GetCurrentInstructions(iterator);
+        Check(ops.Count(op => op.Calls(stockProgress)) == 12 && Enumerable.Range(1, ops.Count - 1)
+            .Count(i => ops[i].Calls(stockProgress) && ops[i - 1].Calls(progress)) == 12,
+            "Corpus progress did not bind all of the original generator displays.");
+        foreach (var (raw, display) in new[]
+        {
+            ("Downloading: https://example.invalid", "正在下载：https://example.invalid"), ("Processing book: =book=", "正在处理书籍：=book="),
+            ("Processing conversation: DialogueID", "正在处理对话：DialogueID"), ("Processing manual page: 9", "正在处理手册第 9 页"),
+            ("Processing quest: QuestID", "正在处理任务：QuestID"), ("Processing skill: SkillID", "正在处理技能：SkillID"),
+            ("Reading: C:/data.txt", "正在读取：C:/data.txt"), ("Processing gameobject: 14", "正在处理第 14 个游戏物件"),
+            ("Processing sultan: Qas", "正在处理苏丹：Qas"), ("Hotloading game configuration...", "正在热重载游戏配置……"),
+            ("Generating corpus...", "正在生成语料库……"), ("Saving corpus...", "正在保存语料库……"),
+        })
+            Check((string)progress.Invoke(null, new object[] { raw }) == (chinese ? display + mark : raw), "Corpus progress changed: " + raw);
+        Check((string)progress.Invoke(null, new object[] { "custom progress" }) == "custom progress", "Unknown corpus progress changed.");
+
+        var oldPlayer = game.Player._Body;
+        var oldState = game.StringGameState;
+        var oldAchievements = AchievementManager.State;
+        var oldRandom = XRL.Rules.Stat.Rnd;
+        var callback = typeof(AutoAct).Module.ResolveMethod(0x0600F2AE);
+        var rewardCall = AccessTools.DeclaredMethod(typeof(RandomAltarBaetyl), "HandleBaetylRewardWish", new[] { typeof(string) });
+        var mutation = AccessTools.DeclaredMethod(typeof(Mutations), nameof(Mutations.WishMutation));
+        try
+        {
+            foreach (var target in new[] { rewardCall, mutation, callback,
+                AccessTools.DeclaredMethod(typeof(ItemNaming), nameof(ItemNaming.HandleItemNamingWish)),
+                AccessTools.DeclaredMethod(typeof(MarkovBook), nameof(MarkovBook.WishSultanMarkov)),
+                AccessTools.DeclaredMethod(typeof(DanceRitualOpponent), nameof(DanceRitualOpponent.HandleEvent), new[] { typeof(BeforeAITakingActionEvent) }),
+                AccessTools.DeclaredMethod(typeof(AchievementManager.AchievementWishes), nameof(AchievementManager.AchievementWishes.DebugUnlockAnyAchievement)) })
+                fixture.Patch(target, transpiler: new HarmonyMethod(EndingFixture(nameof(CaptureLastWishes))) { priority = Priority.Last });
+            var zone = new Zone(1, 1) { ZoneID = "JoppaWorld.10.20.1.0.10" };
+            var cell = zone.GetCell(0, 0);
+            GameObject Person(string name)
+            {
+                var item = new GameObject { Render = new Render { DisplayName = name }, PronounSetName = "", GenderName = "neuter" };
+                item.SetBlueprint(new GameObjectBlueprint { Name = name });
+                item.Physics = new Physics { ParentObject = item, _CurrentCell = cell };
+                return item;
+            }
+            var player = Person("Fixture player");
+            game.Player._Body = player;
+            wishDetails = new();
+            worldMessages = new();
+            var kill = Person(chinese ? "{{R|裂颚}}" : "{{R|snapjaw}}");
+            var influence = Person(chinese ? "{{G|古树}}" : "{{G|ancient tree}}");
+            wishObjects["KillFixture"] = kill;
+            wishObjects["InspirationFixture"] = influence;
+            Match pair = Regex.Match("itemnaming:KillFixture:InspirationFixture", "^itemnaming:([^:]+):([^:]+)$");
+            Check(ItemNaming.HandleItemNamingWish(pair) && wishNaming == (kill, influence)
+                && wishDetails.Single() == (chinese ? "［调试：已创建 {{R|裂颚}}，作为击杀对象。］" + mark + "\n［调试：已创建 {{G|古树}}，作为命名灵感来源。］" + mark + "\n"
+                    : "[Debug: Created " + kill.DebugName + " as kill.]\n[Debug: Created " + influence.DebugName + " as InfluencedBy.]\n"),
+                "The item naming wish changed selection order, names, markup or the original opportunity.");
+
+            wishDetails.Clear();
+            wishReward = influence;
+            wishAddedReward = null;
+            Check((bool)rewardCall.Invoke(null, new object[] { "@Fixture Reward {tier}" }) && ReferenceEquals(wishAddedReward, wishReward)
+                && wishDetails.Single() == (chinese ? "为==fixture== x3生成了奖励：{{G|古树}}。" + mark
+                    : "Generated " + wishReward.an() + " as reward for ==fixture== x3"), "The original baetyl reward changed its demand or object.");
+
+            wishDetails.Clear();
+            game.StringGameState = new();
+            for (int i = 1; i <= 5; i++)
+                game.StringGameState["*Sultan" + i + "Name*"] = "SultanToken" + i;
+            wishSentences = new(new[] { "unmatched first sentence", "custom SultanToken3 =text=" });
+            MarkovBook.WishSultanMarkov();
+            Check(wishSentences.Count == 0 && wishDetails.Single() == (chinese
+                ? "马尔可夫语料抽样\n\ncustom SultanToken3 =text=" + mark : "custom SultanToken3 =text="), "The Sultan sample changed its raw match or second draw.");
+
+            wishDetails.Clear();
+            mutation.Invoke(null, new object[] { "missing-mutation" });
+            mutation.Invoke(null, new object[] { "missing-mutation:variant-19" });
+            Check(wishDetails.SequenceEqual(chinese ? new[] { "未找到名为「missing-mutation」的变异。" + mark,
+                "未找到名为「missing-mutation」、变体为「variant-19」的变异。" + mark } : new[]
+                { "No mutation by the name 'missing-mutation' could be found.", "No mutation by the name 'missing-mutation' and variant 'variant-19' could be found." }),
+                "Missing mutations changed the entered name or the variant branch.");
+
+            var dance = new PlayerDanceRitual { ParentObject = player };
+            player.AddPart(dance, DoRegistration: false);
+            var opponent = Person("Angor");
+            var dancer = new DanceRitualOpponent { ParentObject = opponent };
+            XRL.Rules.Stat.Rnd = new Random(130);
+            foreach (var (ritual, shown) in new[] { ("Attack", "进攻"), ("Mimic", "模仿"), ("Mirror", "镜像") })
+            {
+                dance.CurrentState = "#MakeChoice";
+                dance.CurrentLeader = "Angor";
+                AccessTools.Field(typeof(PlayerDanceRitual), "_Rituals").SetValue(dance, new List<RitualTypeEntry> { new(ritual, "r") });
+                worldMessages.Clear();
+                dancer.HandleEvent(new BeforeAITakingActionEvent());
+                Check(worldMessages[1] == (chinese ? "&K调试：安戈尔选择了「" + shown + "」舞式。" + mark : "&KDebug: Angor chooses " + ritual, null, true)
+                    && dance.CurrentState == ritual && dance.TurnsLeft == 5 && opponent.Render.ColorString == "&r"
+                    && dance.PlayerMovementLog.Count == 0 && dance.OpponentMovementLog.Count == 0, "Dance choice changed the selected move, color or original reset.");
+            }
+
+            worldMessages.Clear();
+            wishUnlocks = 0;
+            AchievementManager.State = new AchievementState(2);
+            _ = new AchievementInfo("first_achievement", "First", "first.png", "") { Achieved = true };
+            var locked = new AchievementInfo("second_achievement", "Second", "second.png", "");
+            AchievementManager.AchievementWishes.DebugUnlockAnyAchievement();
+            Check(locked.Achieved && wishUnlocks == 1 && worldMessages.Single().Text == (chinese
+                ? "已解锁成就 second_achievement。" + mark : "Unlocked Achievement: second_achievement"), "The wish changed which achievement was unlocked.");
+
+            worldMessages.Clear();
+            var auto = Person("Fixture auto");
+            auto.SetIntProperty("AutoexploreTrace", 7);
+            auto.SetIntProperty("OtherProperty", 9);
+            var closure = AccessTools.Field(callback.DeclaringType, "<>9").GetValue(null);
+            callback.Invoke(closure, new object[] { auto });
+            callback.Invoke(closure, new object[] { auto });
+            Check(worldMessages.Single().Text == (chinese ? "正在重置" + auto.DebugName + "的属性 AutoexploreTrace。" + mark
+                : "Resetting AutoexploreTrace on " + auto.DebugName) && !auto.TryGetIntProperty("AutoexploreTrace", out _)
+                && auto.TryGetIntProperty("OtherProperty", out int value) && value == 9,
+                "The original autoexplore callback reset the wrong properties or logged twice.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            game.Player._Body = oldPlayer;
+            game.StringGameState = oldState;
+            AchievementManager.State = oldAchievements;
+            XRL.Rules.Stat.Rnd = oldRandom;
+            wishObjects.Clear();
+        }
+        Console.WriteLine("Last wishes: 12 corpus progress outputs, named objects and rewards, Sultan sample, mutation failures, dance, achievements and autoexplore reset.");
+    }
+
     private static void VerifyEndingDisplays(bool chinese, XRLCore core, string catalog)
     {
         const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
@@ -2258,6 +2472,7 @@ internal static partial class QuestPreviewProbe
             VerifyFactoryAndStatistics(chinese, game);
             VerifyWorldReports(chinese, game);
             VerifyBrainDiagnostics(chinese);
+            VerifyLastWishes(chinese, game);
             VerifyThinWorldSceneText(chinese);
             Slice(credits, nameof(CreditsCaptionSlice));
             Slice(summary, nameof(SummaryCaptionSlice));

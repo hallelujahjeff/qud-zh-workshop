@@ -96,6 +96,9 @@ WORLD_REPORT_SCOPES = {"QudL10n.DebugTools.BiomeDistribution",
 BRAIN_DIAGNOSTIC_SCOPES = {"QudL10n.DebugTools.Attitude", PREFIX + "LOC-002495", PREFIX + "LOC-002501"}
 WARM_EFFECT_WISH_SCOPES = {PREFIX + "LOC-014408", PREFIX + "LOC-014412"}
 DEBUG_DEATH_PROMPT = ("CheckpointingSystem ReallyWantToDie", "DEBUG: Do you really want to die?")
+FINAL_WISH_SCOPES = {"QudL10n.DebugTools.Corpus",
+                     *(f"{PREFIX}LOC-{loc:06d}" for loc in (1243, 2767, 2800, 4457, 6497, 6641))}
+FINAL_DANCE_KEYS = ("RitualChoice", "Attack", "Mimic", "Mirror")
 MAP_EDITOR_FORMATS = {
     "Brush": ("Brush: {0}", ("brush",)),
     "Hover": ("Mouse Position: {0}, {1}", ("x", "y")),
@@ -699,13 +702,16 @@ def add(catalog, merged, stock_data):
     inputs = source_index(merged)
     fragments = {LEAD, BAETYL, BAETYL + ".AttributePoints", BAETYL + ".MutationPoints", CLONE_NAME}
     scoped = (RITUAL | REPLICA | fragments | JOURNAL_CATEGORIES | COMBAT_DISPLAY | SULTAN_OBJECTS | DEBUG_TOOL_DISPLAYS
-              | FACTORY_STATISTIC_SCOPES | WORLD_REPORT_SCOPES | BRAIN_DIAGNOSTIC_SCOPES | WARM_EFFECT_WISH_SCOPES
+              | FACTORY_STATISTIC_SCOPES | WORLD_REPORT_SCOPES | BRAIN_DIAGNOSTIC_SCOPES | WARM_EFFECT_WISH_SCOPES | FINAL_WISH_SCOPES
               | {RECLAMATION, QUEST_REWARD, OPENING_COLOR, SONNET, WORKSHOP_UPLOADER, MAP_EDITOR, MAP_EDITOR_MENUS,
                  DIALOG_BUTTONS, WISH_DISPATCH, WISH_OPTION_TEST})
     entries = {key: CLEAN.sub("", value(inputs[key])) for key in inputs if key[0] in scoped}
     entries[CHECKPOINT_RETIRE] = CLEAN.sub("", value(inputs[CHECKPOINT_RETIRE]))
     entries[DEBUG_DEATH_PROMPT] = CLEAN.sub("", value(inputs[DEBUG_DEATH_PROMPT]))
     entries["QudL10n.DebugTools.Attitude", "Date"] = "\n=time.month=月=time.reviewZhMonthDay= "
+    for key in FINAL_DANCE_KEYS:
+        scope = PREFIX + "DanceRitual"
+        entries[scope, key] = CLEAN.sub("", value(inputs[scope, key]))
     for key in ERROR_POPUP_CAPTIONS | {(DEBUG_REPORTS, label) for label in DEBUG_REPORT_KEYS}:
         entries[key] = CLEAN.sub("", value(inputs[key]))
     for key in ("Quest", "QuestStep"):

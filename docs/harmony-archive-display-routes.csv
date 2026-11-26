@@ -996,3 +996,11 @@
 06003BCE,XRL.Liquids.Parts.BaseGlitchPart.WishWarmEffect,0.259.0,随机施效的原结果进入原日志,双语实跑成功和失败。
 06003BCF,XRL.Liquids.Parts.BaseGlitchPart.WishWarmEffectSpec,0.259.0,指定施效复用成功模板并处理无目标,双语实跑原选取次序及十次上限。
 06003BCB,XRL.Liquids.Parts.BaseGlitchPart.WishTransmute,0.259.0,自我转化原调用复用已有转化出口,双语核对原调用与模板回放。
+06000544,MarkovCorpusGenerator.ProgressUpdate,0.260.0,原生成器 12 处调用在交给进度面板前翻译,双语回放发布资源并核对原调用数。
+06006F5D,XRL.World.Capabilities.ItemNaming.HandleItemNamingWish,0.260.0,原击杀及灵感对象进入报表,双语实跑两个原对象与后续机会调用。
+060094F6,XRL.World.Parts.RandomAltarBaetyl.HandleBaetylRewardWish,0.260.0,原需求和生成物进入说明,双语实跑原愿望并核对显示和放置顺序。
+06009693,XRL.World.Parts.MarkovBook.WishSultanMarkov,0.260.0,在原苏丹名匹配后翻译样本弹窗,双语实跑原跳过及命中分支。
+0600B70A,XRL.World.Parts.Mutations.WishMutation,0.260.0,分开处理变异和变体查找失败,双语实跑两个原分支。
+0600BBFD,XRL.World.Parts.DanceRitualOpponent.HandleEvent,0.260.0,中文舞式名仅用于原调试日志,双语实跑进攻模仿及镜像。
+0600DAE6,AchievementManager.AchievementWishes.DebugUnlockAnyAchievement,0.260.0,原成就 ID 进入日志,双语核对首次未解锁项及原顺序。
+0600F2AE,XRL.World.Capabilities.AutoAct.ResetAutoexploreProperties.Callback,0.260.0,原清理回调保留物件和属性清单,双语实跑原移除和重复静默。
