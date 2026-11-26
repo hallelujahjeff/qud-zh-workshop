@@ -98,7 +98,7 @@ internal static partial class QuestPreviewProbe
         return obj;
     }
 
-    private static string VerifyCookbookTitles(bool chinese, string gameData, string catalog,
+    private static string VerifyCookbookTitles(bool chinese, string gameData, string workshop, string catalog,
         IReadOnlyDictionary<string, (string Source, string Text)> markovDialogueFrames)
     {
         const string module = "HallelujahJeff.QudZhWorkshopProbe.";
@@ -147,6 +147,7 @@ internal static partial class QuestPreviewProbe
         string mealTitle = null;
         try
         {
+            WithWorkshopStatusStrings(chinese, workshop, () => VerifyEpitaphs(chinese));
             var ornaments = new HashSet<string>();
             for (int seed = 0; seed < 192; seed++)
             {

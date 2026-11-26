@@ -27,6 +27,125 @@ using Strings = XRL.Language.Strings;
 
 internal static partial class QuestPreviewProbe
 {
+    private static void VerifyEpitaphs(bool chinese)
+    {
+        const string family = "Epitaph Fixture";
+        const string displayedFamily = "霜枝";
+        const string deathMark = "{{R|†}}";
+        var previousCore = XRLCore.Core;
+        var previousRandom = (Stat.Rnd, Stat.Rand, Stat.Rnd4);
+        var core = Blank<XRLCore>();
+        core.Game = Blank<XRLGame>();
+        core.Game.IntGameState = new Dictionary<string, int>();
+        core.Game.StringGameState = new Dictionary<string, string>
+        {
+            ["QudL10n.RightPanel.PresentedPlace." + family] = displayedFamily + StatusMark,
+            ["MarkOfDeath"] = deathMark,
+        };
+        XRLCore.Core = core;
+
+        string CheckFrame(string text, string label)
+        {
+            string plain = ColorUtility.StripFormatting(text);
+            Check(plain.Contains('\n') && Regex.Matches(plain, StatusMark).Count == (chinese ? 1 : 0)
+                && !plain.Contains("=spice:") && !plain.Contains("<undefined")
+                && (!chinese || !Regex.IsMatch(plain, @"\b(it|his|either)\b", RegexOptions.IgnoreCase)), label + ": " + text);
+            return plain;
+        }
+
+        try
+        {
+            Stat.Rnd = new Random(11);
+            Stat.Rand = new Random(13);
+            Stat.Rnd4 = new Random(17);
+            var rebekah = new RachelsTombstone();
+            var look = new GetShortDescriptionEvent();
+            rebekah.HandleEvent(look);
+            string text = CheckFrame(look.Base.ToString(), "Rebekah's tombstone");
+            Check(text.Contains(chinese ? "丽贝卡" : "Rebekah") && text.Contains(chinese ? "死于腐舌症。" : "Succumbed to glotrot.")
+                && text.Contains('†') && rebekah.NeedsGeneration, "The tombstone changed the original mark or generation: " + text);
+
+            var recoming = new RecomingPlaque { Prefix = "prefix fixture", Postfix = "postfix fixture" };
+            look = new GetShortDescriptionEvent();
+            look.Base.Append("replaced fixture");
+            recoming.HandleEvent(look);
+            string quote = chinese ? "「解下你的殓布，去吧。」" : "Unwrap thyself of thy grave clothes, and go.";
+            text = CheckFrame(look.Base.ToString(), "Recoming plaque");
+            Check(string.Concat(text.Where(c => !char.IsWhiteSpace(c) && c != '│')).Contains(quote.Replace(" ", ""))
+                && recoming.Inscription == look.Base.ToString() && !recoming.NeedsGeneration
+                && look.Prefix.ToString() == recoming.Prefix && look.Postfix.ToString() == recoming.Postfix,
+                "The plaque did not preserve the native look fields: " + text);
+
+            foreach (var (lower, upper, kind) in new[] { (750, 800, "naturalDeath"), (800, 851, "genericDeath") })
+            {
+                int seed = Enumerable.Range(0, 256).First(n => new Random(n).Next(0, 851) is int roll && roll >= lower && roll < upper);
+                Stat.Rnd = new Random(seed);
+                var tombstone = new Tombstone { name = family };
+                look = new GetShortDescriptionEvent();
+                tombstone.HandleEvent(look);
+                text = CheckFrame(look.Prefix.ToString(), kind);
+                Check(text.Contains(chinese ? displayedFamily : family) && tombstone.name == family && !tombstone.NeedsGeneration
+                    && (chinese ? tombstone.Inscription.Any(c => c >= '\u3400' && c <= '\u9fff')
+                        : Regex.IsMatch(tombstone.Inscription, "[A-Za-z]")), "The native tombstone lost its name or random cause: " + text);
+            }
+
+            foreach (var (caste, color) in new[] { ("tutor", "&C^c"), ("royal", "&M^m"), ("warrior", "&R^r"), ("priest", "&W^w") })
+            {
+                var crypt = new EaterCryptPlaque { Caste = caste, FamilyName = family };
+                look = new GetShortDescriptionEvent();
+                crypt.HandleEvent(look);
+                string plaque = look.Base.ToString();
+                if (chinese)
+                {
+                    text = CheckFrame(plaque, "Crypt plaque " + caste);
+                    Check(plaque.Contains(color) && text.Contains(displayedFamily) && !text.Contains(family),
+                        "The crypt plaque lost its caste color or rendered family: " + plaque);
+                }
+                else
+                    Check(!plaque.Contains(displayedFamily) && !plaque.Contains(StatusMark), "The English crypt received Chinese: " + plaque);
+                Check(crypt.FamilyName == family && crypt.Caste == caste && !crypt.NeedsGeneration && plaque == crypt.Inscription,
+                    "The crypt changed its stored fields or original generation flag: " + caste);
+                var empty = new EaterCryptPlaque { Caste = caste, IsEmpty = true };
+                string emptyText = empty.GeneratePlaque();
+                Check(empty.EmptyText == (chinese ? "〈匾上没有铭文。〉" + StatusMark : "<The plaque has no inscription.>")
+                    && (!chinese || emptyText.Contains(color)) && empty.NeedsGeneration && empty.Inscription == "",
+                    "The empty crypt plaque changed its generation state: " + emptyText);
+            }
+
+            foreach (int seed in new[] { 17, 257, 727 })
+            {
+                core.Game.IntGameState["WorldSeed"] = seed;
+                Stat.Rnd4 = new Random(seed);
+                var owner = new GameObject();
+                GC.SuppressFinalize(owner);
+                var temple = new TempleDedicationPlaque { ParentObject = owner };
+                string inscription = temple.GenerateInscription();
+                int next = Stat.Rnd4.Next();
+                const string original = "This temple was built in 638,01qy by the Exhaustiers' Guild, who detached from their egregore "
+                    + "=spice:egregorePrefix.!random|title= =spice:nouns.!random|title= in the =spice:nouns.!random|title= Era";
+                Stat.Rnd4 = new Random(seed);
+                var builder = original.StartReplace();
+                builder.GetSpiceContext().Random = Stat.GetSeededRandomGenerator("TempleDedicationPlaque");
+                string source = builder.ToString();
+                Check(Stat.Rnd4.Next() == next && (chinese || inscription == source) && inscription.Contains("638,01qy")
+                    && inscription.Contains(chinese ? "排气匠人行会" : "Exhaustiers' Guild")
+                    && inscription.Contains(StatusMark) == chinese && !inscription.Contains("=spice:") && !inscription.Contains("<undefined"),
+                    "The seeded temple dedication did not render: " + inscription);
+                Stat.Rnd4 = new Random(seed);
+                look = new GetShortDescriptionEvent();
+                temple.HandleEvent(look);
+                text = CheckFrame(look.Base.ToString(), "Temple dedication plaque");
+                Check(look.Base.ToString().Contains(temple.CornerColor) && text.Contains("638,01qy"), "The temple plaque lost its frame or date: " + text);
+            }
+        }
+        finally
+        {
+            (Stat.Rnd, Stat.Rand, Stat.Rnd4) = previousRandom;
+            XRLCore.Core = previousCore;
+        }
+        Console.WriteLine("Epitaphs: original inspection paths, death mark, crypt castes and seeded dedication passed.");
+    }
+
     private static void VerifyBundledVillageTerms(bool chinese, string catalog, JToken spice)
     {
         const string scope = "VillageHistory PopulationInflux Immigrant villageActivity (leader)";

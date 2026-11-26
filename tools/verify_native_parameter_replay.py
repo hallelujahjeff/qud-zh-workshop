@@ -56,7 +56,8 @@ from status_notice_catalog import (
     STASIS_DEFLECTION, STASIS_ENTANGLER, WINDUP,
 )
 from cookbook_catalog import CLUES as TITLE_CLUES, FOCAL, INCANTATION_MODIFIER, READING as MARKOV_READING, SCOPE as TITLE_SCOPE, SPEECH
-from journal_note_catalog import (CHAVVAH, CLASSIC_DISPLAYS as CLASSIC_JOURNAL_DISPLAYS, PLACE_NAME_RECORDS,
+from journal_note_catalog import (CHAVVAH, CLASSIC_DISPLAYS as CLASSIC_JOURNAL_DISPLAYS, EPITAPH_BINDINGS, EPITAPH_TEXT,
+                                  PLACE_NAME_RECORDS,
                                   REVEAL as OBSERVATION_REVEAL, SHARE as MAP_SHARE)
 from liquid_notice_catalog import (DRINK, DROP, FLUX_POUR, FLUX_TRAVEL, FLUX_WARNING, FRENZY, GLITCH, GLITCH_LIQUIDS,
                                    LIQUID_DAMAGE, PELLET, SLIP, SOUP, SOURCE_ALIASES, SUNSLAG, SUNSLAG_JOURNAL, TONGUE)
@@ -358,6 +359,9 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update({SENTIENT_FEELING, SENTIENT_PREFERENCES})
     runtime_only.update({*PLAYER_TURN_SCOPES, TURN_MOVEMENT, TURN_SEED, *CLASSIC_INTERFACE_SCOPES})
     runtime_only.update(CLASSIC_JOURNAL_DISPLAYS)
+    runtime_only.update(EPITAPH_TEXT | EPITAPH_BINDINGS | {"Tombstone Engraving", "Tombstone (part2)", "EaterCryptPlaque engraving"})
+    runtime_only.add("IPlaquePart Inscription")
+    runtime_only.update(context for context, _ in fields if context.startswith("Tombstone (part3) "))
     runtime_only.add(PLACE_NAME_RECORDS)
     runtime_only.update(REGION_DISCOVERY)
     runtime_only.add(RELIC_RECOVERY)

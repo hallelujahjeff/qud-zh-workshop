@@ -954,7 +954,7 @@ internal static partial class QuestPreviewProbe
                 VerifyPsycheRewards(chinese);
                 VerifyJoppaLandmarks(chinese, gameData, workshop);
             });
-            string cookbookTitle = VerifyCookbookTitles(chinese, gameData, catalog, markovDialogueFrames);
+            string cookbookTitle = VerifyCookbookTitles(chinese, gameData, workshop, catalog, markovDialogueFrames);
             VerifyCampfireIngredients(chinese, gameData, workshop, cookbookTitle);
             VerifyFarmNames(chinese, catalog, gameData, Path.GetDirectoryName(auditPath));
             VerifyVillageWalls(chinese, catalog);

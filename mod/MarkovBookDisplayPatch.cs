@@ -136,6 +136,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private const char Boundary = '\u0001';
         private const string ClauseEnds = "，、；。！？";
 
+        [VariablePostProcessor(new[] { "reviewZhMarkov" })]
+        public static void PresentSeededSentence(VariableContext context)
+        {
+            var corpus = MarkovBook.CorpusData[MarkovTitleText.CorpusFile];
+            context.Value.Rebase(MarkovSentenceText.Present(corpus, context.Value.ToString()));
+        }
+
         [VariableReplacer(new[] { "reviewZhMarkov" })]
         public static void Speech(VariableContext context)
         {

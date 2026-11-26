@@ -7,6 +7,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Reflection;
     using System.Reflection.Emit;
     using System.Runtime.CompilerServices;
+    using System.Text;
+    using ConsoleLib.Console;
     using HarmonyLib;
     using HistoryKit;
     using Qud.API;
@@ -17,7 +19,56 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World;
     using XRL.World.Parts;
     using XRL.World.Text;
+    using XRL.World.Text.Attributes;
+    using XRL.World.Text.Delegates;
     using Calendar = XRL.World.Calendar;
+
+    [HasVariableReplacer(Lang = "zh")]
+    public static class InscriptionText
+    {
+        [VariablePostProcessor(new[] { "reviewZhInscriptionLines" })]
+        public static void Wrap(VariableContext context, int width = 25)
+        {
+            const string roundMark = "〔第2轮〕";
+            string text = Markup.Transform(context.Value.ToString());
+            var wrapped = new StringBuilder(text.Length);
+            string newline = "";
+            foreach (string original in text.Split('\n'))
+            {
+                wrapped.Append(newline);
+                newline = "\n";
+                string line = original;
+                char? foreground = null;
+                char? background = null;
+                while (ColorUtility.LengthExceptFormatting(line.AsSpan()) > width)
+                {
+                    string head = ColorUtility.ClipExceptFormatting(line, width);
+                    int mark = line.IndexOf(roundMark, StringComparison.Ordinal);
+                    if (mark > 0 && mark < head.Length && head.Length < mark + roundMark.Length)
+                        head = line[..mark];
+                    wrapped.Append(head).Append('\n');
+                    line = line[head.Length..];
+                    ColorUtility.FindLastForegroundAndBackground(head.AsSpan(), ref foreground, ref background);
+                    if (foreground.HasValue)
+                        wrapped.Append('&').Append(foreground.Value);
+                    if (background.HasValue)
+                        wrapped.Append('^').Append(background.Value);
+                }
+                wrapped.Append(line);
+            }
+            context.Value.Rebase(wrapped.ToString());
+        }
+    }
+
+    [HarmonyPatch(typeof(EaterCryptPlaque), "WithVariables")]
+    internal static class CryptFamilyNamePatch
+    {
+        private static void Prefix(ref string familyName)
+        {
+            if (QuestText.IsChinese)
+                familyName = NativeParameterReplacers.StripRoundMarks(PlaceText.Present(familyName));
+        }
+    }
 
     [HarmonyPatch]
     internal static class HistoricRegionNamePatch

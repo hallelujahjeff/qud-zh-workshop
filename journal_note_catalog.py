@@ -27,6 +27,14 @@ CLASSIC_DISPLAYS = {
     PLACE_RENAMED: ("Renamed",),
     PLACE_NAMED: ("Named",),
 }
+EPITAPH_TEXT = {
+    "Rebekahs tombstone engraving", "RecomingPlaque Text",
+    "EaterCryptPlaque EmptyText", "TempleDedication Plaque Inscription Text",
+}
+EPITAPH_BINDINGS = {
+    "Rebekahs tombstone name", "Tombstone (part1)", "EaterCryptPlaque familyCognomen", "EaterCryptPlaque part1",
+    "EaterCryptPlaque part2", "EaterCryptPlaque part3", "EaterCryptPlaque finalize", "EaterCryptPlaque finalize (empty)",
+}
 
 
 def add(catalog, merged):
@@ -60,6 +68,24 @@ def add(catalog, merged):
             text = reviewed(scope, key)
             trimmed = text.rstrip()
             write(scope, key, trimmed + MARK + text[len(trimmed):])
+    for scope, key in source:
+        if scope in EPITAPH_BINDINGS or scope.startswith("Tombstone (part3) "):
+            text = reviewed(scope, key)
+            if scope.startswith("EaterCryptPlaque finalize"):
+                text = text.replace("|eaterPlaque", "|reviewZhInscriptionLines|eaterPlaque")
+            write(scope, key, text)
+        elif scope in EPITAPH_TEXT:
+            text = reviewed(scope, key)
+            if scope == "RecomingPlaque Text":
+                text = reviewed("QudL10n.HistoricalText.RecomingPlaque", key)
+            elif scope == "EaterCryptPlaque EmptyText":
+                text = "〈匾上没有铭文。〉"
+            write(scope, key, text + MARK)
+    write("Tombstone Engraving", "=part1=\n\n=part2=\n\n=part3=", "=part1=\n\n=part2=\n\n=part3=" + MARK)
+    write("EaterCryptPlaque engraving", "=part1=\n\n=part2=\n\n=part3=", "=part1=\n\n=part2=\n\n=part3=" + MARK)
+    write("Tombstone (part2)", "=name=", "=name|reviewZhCodaPlace=")
+    write("IPlaquePart Inscription", "=baseInscription|varyPlaque#wordWrap#cornerColor#edgeColor#darkColor=",
+          "=baseInscription|reviewZhInscriptionLines#wordWrap|varyPlaque#wordWrap#cornerColor#edgeColor#darkColor=")
     names = [key for scope, key in source if scope == PLACE_NAME_RECORDS]
     if len(names) != 5:
         raise ValueError(f"Expected five chronicle templates for naming a location, found {len(names)}.")
