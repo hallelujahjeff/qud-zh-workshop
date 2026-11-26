@@ -18,6 +18,7 @@ using XRL.World;
 using XRL.World.Effects;
 using XRL.World.Parts;
 using XRL.World.Quests.GolemQuest;
+using XRL.World.Units;
 
 internal static partial class QuestPreviewProbe
 {
@@ -25,6 +26,88 @@ internal static partial class QuestPreviewProbe
         "Birds.Start.Text", "WaterBirds.Start.Text", "Euclid.Start.Text", "TextPax.Start.Text",
     };
     private static bool expectStockLovesickWarning;
+
+    private static void VerifyGolemConstruction(bool chinese)
+    {
+        const string chassisRaw = "antelope chassis";
+        const string completion = "With the help of Pax Klanq and the Barathrumites, you constructed =golem.a.name= to climb the Spindle.";
+        var body = new GameObject { Render = new Render { DisplayName = chassisRaw }, GenderName = "neuter", PronounSetName = "" };
+        GC.SuppressFinalize(body);
+        body.SetBlueprint(new GameObjectBlueprint { Name = "Fixture Chassis" });
+        Check(body.GetDisplayName(BaseOnly: true) == chassisRaw, "A normal object picked up the golem chassis name.");
+        body.SetIntProperty("GolemChassis", 1);
+        Check(body.GetDisplayName(BaseOnly: true) == (chinese ? "羚羊魔像躯壳" + StatusMark : chassisRaw)
+            && body.GetDisplayName(BaseOnly: true, ForSort: true) == chassisRaw && body.Render.DisplayName == chassisRaw,
+            "Golem chassis changed sort identity, persisted name, or display.");
+        body.Render.DisplayName = "Custom chassis";
+        Check(body.GetDisplayName(BaseOnly: true) == "Custom chassis", "A custom chassis name did not fall back.");
+
+        var catalyst = new GolemCatalystSelection();
+        var combined = (GameObjectUnitAggregate)catalyst.YieldEffectsOf("gel").Single();
+        var unit = combined.Units.OfType<GameObjectUnitAggregate>().Single();
+        const string raw = "+50 to all resists";
+        string gel = chinese ? "所有抗性 +50" + StatusMark : raw;
+        using var description = XRL.World.Text.TextBuilder.Get();
+        catalyst.AppendEffectsOf("gel", description);
+        Check(unit.Description == raw && unit.GetDescription(Inscription: true) == gel && description.ToString().Contains(gel)
+            && unit.Units.Count == 4 && unit.Units.OfType<GameObjectAttributeUnit>().Count(attribute => attribute.Value == 50) == 4
+            && combined.Units.OfType<GameObjectAttributeUnit>().Single().Value == 3,
+            "The actual gel choice or inscription changed its rules or numeric effect.");
+        Check(new GameObjectUnitAggregate("Custom effect").GetDescription() == "Custom effect", "An unrelated aggregate was translated.");
+
+        var factoryRecord = AccessTools.Field(typeof(GameObjectFactory), "_Factory");
+        var oldFactory = factoryRecord.GetValue(null);
+        var factory = Blank<GameObjectFactory>();
+        factory.Blueprints = new Dictionary<string, GameObjectBlueprint>();
+        factoryRecord.SetValue(null, factory);
+        try
+        {
+            foreach (string skill in new[] { "LongBlades", "mod.weapon_42" })
+            {
+                var armament = new GameObjectMetachromeUnit { Skill = skill };
+                string key = "Metachrome " + skill;
+                string expected = chinese ? "[武装生成失败：找不到蓝图「" + key + "」]" + StatusMark
+                    : "[GameObjectMetachromeUnit Error: Unknown blueprint '" + key + "']";
+                Check(armament.GetDescription() == expected && armament.Skill == skill, "The armament diagnostic lost the original blueprint ID.");
+            }
+        }
+        finally
+        {
+            factoryRecord.SetValue(null, oldFactory);
+        }
+
+        body.RemoveIntProperty("GolemChassis");
+        body.Render.DisplayName = chinese ? "{{M|暮星}}" + "〔本轮〕" : "{{M|Evenstar}}";
+        var playerBefore = The.Game.Player;
+        var gendersBefore = Gender.Genders;
+        string message;
+        try
+        {
+            The.Game.Player ??= new GamePlayer();
+            Gender.Genders ??= new StringMap<Gender> { ["neuter"] = new Gender("neuter", _Subjective: "it") };
+            message = XRL.Language.Strings._T(completion).SetArgument("golem", body).ToString();
+        }
+        finally
+        {
+            The.Game.Player = playerBefore;
+            Gender.Genders = gendersBefore;
+        }
+        var place = PatchProcessor.GetOriginalInstructions(AccessTools.DeclaredMethod(typeof(GolemQuestMound), nameof(GolemQuestMound.Place)));
+        Check(place.Any(op => op.LoadsConstant(completion)) && place.Any(op => op.Calls(
+                AccessTools.Method(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment))))
+            && (chinese ? message == "在帕克斯·克兰克和巴拉瑟姆人的帮助下，你造出了{{M|暮星}}，准备用它攀登纺锤。" + StatusMark
+                : message.StartsWith("With the help of Pax Klanq and the Barathrumites", StringComparison.Ordinal) && message.Contains("Evenstar")),
+            "The original golem completion journal missed its actor, color or fallback: " + message);
+
+        const string mound = "Wet clay sticks to a wheel and soldering board. It's flowered with diodes, circuits, vane pumps, and magnets.";
+        var adapter = AccessTools.Method(AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.GolemMoundTextPatch"), "Translate");
+        var menu = AccessTools.DeclaredMethod(typeof(GolemQuestMound), nameof(GolemQuestMound.DisplayOptions));
+        Check(PatchProcessor.GetCurrentInstructions(menu).Count(op => op.Calls(adapter)) == 1
+            && (string)adapter.Invoke(null, new object[] { mound }) == (chinese ? "湿黏土沾在转盘和焊接板上，二极管、电路、叶片泵和磁铁密布其间。" + StatusMark : mound)
+            && (string)adapter.Invoke(null, new object[] { "Modded golem introduction." }) == "Modded golem introduction.",
+            "The mound menu lost its stock introduction or custom fallback.");
+        Console.WriteLine("Golem construction: original chassis display, gel rule and inscription, armament ID, completion and mound intro verified.");
+    }
 
     private static void VerifyGolemIncantations(bool chinese, XRLGame game)
     {

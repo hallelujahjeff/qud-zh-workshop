@@ -218,6 +218,7 @@ internal static partial class QuestPreviewProbe
             }
             VerifyReadableMarkovBooks(chinese, core, corpus);
             VerifyGolemIncantations(chinese, core.Game);
+            VerifyGolemConstruction(chinese);
             VerifyMarkovSpeech(chinese, markovDialogueFrames);
             if (chinese)
             {

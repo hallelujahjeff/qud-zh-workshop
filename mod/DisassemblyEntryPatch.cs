@@ -5,6 +5,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Reflection;
     using System.Reflection.Emit;
     using HarmonyLib;
+    using TinkeringDetailsLine = Qud.UI.TinkeringDetailsLine;
+    using TinkeringLine = Qud.UI.TinkeringLine;
     using XRL.Language;
     using XRL.UI;
     using XRL.World;
@@ -94,9 +96,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
-    [HarmonyPatch(typeof(Disassembly), nameof(Disassembly.Continue))]
+    [HarmonyPatch]
     internal static class TinkeringSchematicDisplayPatch
     {
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.DeclaredMethod(typeof(Disassembly), nameof(Disassembly.Continue)),
+            AccessTools.DeclaredMethod(typeof(TinkeringLine), nameof(TinkeringLine.setData)),
+            AccessTools.DeclaredMethod(typeof(TinkeringDetailsLine), nameof(TinkeringDetailsLine.setData)),
+        };
+
         internal static string SchematicName(TinkerData recipe)
         {
             string name = recipe.DisplayName;
@@ -113,13 +121,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     : name;
         }
 
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
             var field = AccessTools.Field(typeof(TinkerData), nameof(TinkerData.DisplayName));
             var add = AccessTools.Method(typeof(List<string>), nameof(List<string>.Add));
             var matches = Enumerable.Range(0, code.Count - 1)
-                .Where(index => code[index].LoadsField(field) && code[index + 1].Calls(add))
+                .Where(index => code[index].LoadsField(field)
+                    && (original.DeclaringType != typeof(Disassembly) || code[index + 1].Calls(add)))
                 .ToArray();
             if (matches.Length == 1)
             {
@@ -127,6 +136,46 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 code[matches[0]].operand = AccessTools.Method(typeof(TinkeringSchematicDisplayPatch), nameof(SchematicName));
             }
             return code;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class CraftingSetupTextPatch
+    {
+        private const string MarkScope = "QudL10n.ItemEquipment.Crafting.MakerMark";
+        private const string LoadingScope = "QudL10n.ItemEquipment.Crafting.Loading";
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.DeclaredMethod(typeof(TinkeringHelpers), nameof(TinkeringHelpers.CheckMakersMark)),
+            AccessTools.DeclaredMethod(typeof(BitType), nameof(BitType.CheckInit)),
+        };
+
+        private static string MakerText(string original) => ClassicInterfaceText.Find(MarkScope, original) ?? original;
+        private static string LoadingText(string original) => ClassicInterfaceText.Find(LoadingScope, original) ?? original;
+
+        private static string[] MarkOptions(string[] options)
+        {
+            if (options.Length > 0 && options[0] == "none")
+                options[0] = MakerText(options[0]);
+            return options;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var pack = AccessTools.DeclaredMethod(typeof(List<string>), nameof(List<string>.ToArray));
+            foreach (var op in instructions)
+            {
+                yield return op;
+                if (original.DeclaringType == typeof(BitType))
+                {
+                    if (op.LoadsConstant("Initialize tinkering"))
+                        yield return CodeInstruction.Call(typeof(CraftingSetupTextPatch), nameof(LoadingText));
+                }
+                else if (op.LoadsConstant("Select your maker's mark.") || op.LoadsConstant("Choose a color for your maker's mark."))
+                    yield return CodeInstruction.Call(typeof(CraftingSetupTextPatch), nameof(MakerText));
+                else if (op.Calls(pack))
+                    yield return CodeInstruction.Call(typeof(CraftingSetupTextPatch), nameof(MarkOptions));
+            }
         }
     }
 

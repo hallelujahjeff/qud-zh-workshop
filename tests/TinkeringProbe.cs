@@ -106,12 +106,125 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
+    private static (int Choice, string Title, string[] Options, char[] Keys, string ColorTitle, string Preview, string Used, string Applied) makersMark;
+    private static string constructionLoading;
+
+    private static bool EnableMakerFixture(string Name, ref bool __result)
+    {
+        if (Name != "DynamicMakersMarks")
+            return true;
+        __result = true;
+        return false;
+    }
+
+    private static bool MakerEligible(ref bool __result) { __result = true; return false; }
+    private static bool MakerGlyphs(ref List<string> __result) { __result = new List<string> { "◇", "○" }; return false; }
+
+    private static bool PickMakerMark(string Title, IReadOnlyList<string> Options, IReadOnlyList<char> Hotkeys, ref int __result)
+    {
+        makersMark.Title = Title;
+        makersMark.Options = Options.ToArray();
+        makersMark.Keys = Hotkeys.ToArray();
+        __result = makersMark.Choice;
+        return false;
+    }
+
+    private static bool PickMakerColor(string Title, string previewContent, bool includeNone, bool includePatterns,
+        bool allowBackground, ref string __result)
+    {
+        Check(!includeNone && !includePatterns && !allowBackground, "The stock mark color restrictions changed.");
+        makersMark.ColorTitle = Title;
+        makersMark.Preview = previewContent;
+        __result = "C";
+        return false;
+    }
+
+    private static bool UseMakerMark(string Mark) { makersMark.Used = Mark; return false; }
+
+    private static bool ApplyMakerMark(string CrafterMark, string MarkColor, ref bool __result)
+    {
+        makersMark.Applied = CrafterMark + MarkColor;
+        __result = true;
+        return false;
+    }
+
+    private static bool CraftingLoad(string description, Action work)
+    {
+        Check(work.Method.Name == nameof(BitType.Init), "Tinkering loading lost its original initializer.");
+        constructionLoading = description;
+        return false;
+    }
+
+    private static void VerifyCraftingSetup(bool chinese, GameObject player, GameObject item)
+    {
+        var fixture = new Harmony("qud.zh.makers-mark-fixture");
+        void Bind(Type type, string method, string probe) => fixture.Patch(AccessTools.Method(type, method),
+            prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), probe)) { priority = Priority.First });
+        var game = XRL.The.Game;
+        var before = (game.BooleanGameState, game.StringGameState);
+        var bitTypes = AccessTools.Field(typeof(BitType), "_BitTypes");
+        object bits = bitTypes.GetValue(null);
+        string Text(string zh, string en) => chinese ? zh + StatusMark : en;
+        try
+        {
+            game.BooleanGameState = new Dictionary<string, bool>();
+            game.StringGameState = new Dictionary<string, string>();
+            Bind(typeof(XRL.GlobalConfig), nameof(XRL.GlobalConfig.GetBoolSetting), nameof(EnableMakerFixture));
+            Bind(typeof(TriggersMakersMarkCreationEvent), nameof(TriggersMakersMarkCreationEvent.Check), nameof(MakerEligible));
+            Bind(typeof(MakersMark), nameof(MakersMark.GetUsable), nameof(MakerGlyphs));
+            Bind(typeof(MakersMark), nameof(MakersMark.RecordUsage), nameof(UseMakerMark));
+            Bind(typeof(MakersMark), nameof(MakersMark.AddCrafter), nameof(ApplyMakerMark));
+            Bind(typeof(Popup), nameof(Popup.PickOption), nameof(PickMakerMark));
+            Bind(typeof(Popup), nameof(Popup.ShowColorPicker), nameof(PickMakerColor));
+            item.AddPart(new Description { ParentObject = item }, DoRegistration: false);
+            foreach (int choice in new[] { 0, 2 })
+            {
+                makersMark = default;
+                makersMark.Choice = choice;
+                game.BooleanGameState.Clear();
+                game.StringGameState.Clear();
+                TinkeringHelpers.CheckMakersMark(item, player);
+                Check(makersMark.Title == Text("选择你的工匠印记。", "Select your maker's mark.")
+                    && makersMark.Options.SequenceEqual(new[] { Text("不使用印记", "none"), "◇", "○" })
+                    && makersMark.Keys.SequenceEqual(new[] { 'a', 'b', 'c' }) && game.GetBooleanGameState("PlayerMakersMarkDone"),
+                    "The stock maker's mark menu lost its role, options or hotkeys.");
+                Check(choice == 0 ? !game.StringGameState.ContainsKey("PlayerMakersMark") && makersMark.ColorTitle == null
+                    : game.GetStringGameState("PlayerMakersMark") == "○" && game.GetStringGameState("PlayerMakersMarkColor") == "C"
+                        && makersMark.ColorTitle == Text("为你的工匠印记选择颜色。", "Choose a color for your maker's mark.")
+                        && makersMark.Preview == "○" && makersMark.Used == "○" && makersMark.Applied == "○C",
+                    "The maker's mark display changed the stored choice or color: " + choice + " / " + makersMark);
+            }
+            Bind(typeof(Loading), nameof(Loading.LoadTask), nameof(CraftingLoad));
+            bitTypes.SetValue(null, null);
+            BitType.CheckInit();
+            Check(constructionLoading == Text("正在初始化制作系统", "Initialize tinkering"), "The original tinkering initializer lost its label.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            bitTypes.SetValue(null, bits);
+            (game.BooleanGameState, game.StringGameState) = before;
+            makersMark = default;
+            constructionLoading = null;
+        }
+        foreach (int load in new[] { 0, 550 })
+        {
+            int maximum = 4 + IComponent<GameObject>.PowerLoadBonus(load);
+            string text = ModDisplacer.GetDescription(1, load);
+            Check(text == Text($"移形：武器有电时，命中后会将目标随机传送到距其原位置 1 至 {maximum} 格的地点。",
+                $"Displacer: When powered, this weapon randomly teleports its target 1-{maximum} tiles away on a successful hit."),
+                "The displacement mod lost its range or powered requirement: " + text);
+        }
+        Console.WriteLine("Crafting: original maker's mark title, choices, colors, loading callback and displacer range verified.");
+    }
+
     private static void VerifyTinkeringDisplays(bool chinese, Harmony harmony, GameObject player, BitLocker locker,
         Func<string, bool, GameObject> create)
     {
         var disassemblyPatch = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.DisassemblyEntryPatch");
         if (disassemblyPatch == null)
             return;
+        VerifyCraftingSetup(chinese, player, create("crafting mark fixture", false));
         var entry = AccessTools.Method(typeof(TinkerItem), nameof(TinkerItem.HandleEvent), new[] { typeof(InventoryActionEvent) });
         Check(PatchProcessor.GetCurrentInstructions(entry).Count(op => op.Calls(AccessTools.Method(disassemblyPatch, "Translate"))) == 6,
             "Not all six original disassembly entry displays were bound.");
@@ -533,11 +646,18 @@ internal static partial class QuestPreviewProbe
             (show, patch, "VisibleSchematicName", 2),
             (show, patch, "NavigationKeys", 1),
             (AccessTools.Method(typeof(TinkeringScreen), nameof(TinkeringScreen.PerformUITinkerMod)), names, "SchematicName", 1),
+            (AccessTools.DeclaredMethod(typeof(Qud.UI.TinkeringLine), nameof(Qud.UI.TinkeringLine.setData)), names, "SchematicName", 1),
+            (AccessTools.DeclaredMethod(typeof(Qud.UI.TinkeringDetailsLine), nameof(Qud.UI.TinkeringDetailsLine.setData)), names, "SchematicName", 1),
         })
         {
             int actual = PatchProcessor.GetCurrentInstructions(method).Count(op => op.Calls(AccessTools.Method(helper, name)));
             Check(actual == expected, $"Stock {method.DeclaringType.Name}.{method.Name} bound {actual} {name} sites, expected {expected}.");
         }
+        var learn = PatchProcessor.GetOriginalInstructions(AccessTools.DeclaredMethod(typeof(Tinkering), nameof(Tinkering.LearnNewRecipe)));
+        var diskName = AccessTools.PropertyGetter(typeof(GameObject), nameof(GameObject.DisplayName));
+        Check(learn.Any(op => op.LoadsConstant("DataDisk")) && Enumerable.Range(0, learn.Count - 1)
+            .Count(i => learn[i].Calls(diskName) && learn[i + 1].opcode == System.Reflection.Emit.OpCodes.Stelem_Ref) == 1,
+            "The recipe choice stopped reading the same stock data-disk display name.");
 
         string Text(string zh, string en) => chinese ? zh + StatusMark : en;
         var visible = AccessTools.Method(patch, "VisibleSchematicName");

@@ -7,6 +7,7 @@ from quest_catalog import CLEAN
 from status_notice_catalog import MARK
 
 PREFIX = "QudL10n.RightPanelLog."
+GOLEM_COMPLETION_RAW = "With the help of Pax Klanq and the Barathrumites, you constructed =golem.a.name= to climb the Spindle."
 CONK = PREFIX + "CudgelConk"
 ADJUNCT = "GameObject.GetDisplayName adjunct noun "
 ARTICLE = "GameObject.GetDisplayName prepend article-like "
@@ -384,6 +385,25 @@ def add(catalog, merged, stock_data):
     fragments = {LEAD, BAETYL, BAETYL + ".AttributePoints", BAETYL + ".MutationPoints", CLONE_NAME}
     scoped = RITUAL | REPLICA | fragments
     entries = {key: CLEAN.sub("", value(inputs[key])) for key in inputs if key[0] in scoped}
+    construction_scopes = {
+        "QudL10n.ItemEquipment.Crafting.MakerMark", "QudL10n.ItemEquipment.Crafting.Loading",
+        "QudL10n.QuestJournal.GolemArmament", "QudL10n.QuestJournal.GolemRules",
+        "QudL10n.QuestJournal.GolemChassis", "QudL10n.QuestJournal.GolemMound",
+    }
+    entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items() if key[0] in construction_scopes})
+    raw = GOLEM_COMPLETION_RAW
+    frame = value(inputs["QudL10n.QuestJournal.GolemCompletion", raw])
+    frame = CLEAN.sub("", frame).replace("=golem.name=", "=golem.name|reviewZhWithoutMark=")
+    if ("", raw) in existing:
+        existing["", raw].set("Value", frame + MARK)
+    else:
+        ET.SubElement(root, "string", Context="", ID=raw, Value=frame + MARK, QudL10nScoped="true", QudNativeContextless="true")
+    displacer = "Displacer: When powered, this weapon randomly teleports its target =min=-=max= tiles away on a successful hit."
+    frame = CLEAN.sub("", value(inputs["ModDisplacer Description", displacer]))
+    if ("ModDisplacer Description", displacer) in existing:
+        existing["ModDisplacer Description", displacer].set("Value", frame + MARK)
+    else:
+        entries["ModDisplacer Description", displacer] = frame
     for scope, count in SURVIVAL_DISPLAY.items():
         texts = {(context, raw): CLEAN.sub("", value(node)) for (context, raw), node in inputs.items()
                  if context == scope and (scope != FIREFIGHTING_ALERTS

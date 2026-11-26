@@ -538,3 +538,14 @@
 0600CA10,XRL.World.Parts.Mutation.TemporalFugue.Mutate,0.188.0,核验错位能力显示,双语实跑时间和量子错位的原注册与移除。核对命令和显示
 0600CA0C,XRL.World.Parts.Mutation.TemporalFugue.CreateFugueCopyOf,0.188.0,核验分身闲聊,核对实际 Chat 构造参数及其共用显示
 0600BB3E,XRL.World.Parts.Temporary.Expire,0.188.0,核验临时分身退场,实跑原可见、隐蔽与静默条件。保留消失日志与原销毁原因
+06002C9E,Qud.UI.TinkeringDetailsLine.setData,0.189.0,图纸详情名,原图纸名称字段接入共用显示函数
+06002CAB,Qud.UI.TinkeringLine.setData,0.189.0,制作列表图纸名,原名称参数接入共用图纸词表
+0600C6C3,XRL.World.Parts.Skill.Tinkering.LearnNewRecipe,0.189.0,核验配方学习选项名,确认原选择器读取数据盘显示名称。双语复核构造与改装名称
+06007753,XRL.World.Tinkering.TinkeringHelpers.CheckMakersMark,0.189.0,工匠印记界面,实跑不使用和选择印记。核对热键、颜色限制及存储值
+06007720,XRL.World.Tinkering.BitType.CheckInit,0.189.0,制作初始化标签,原加载回调及其双语标签实跑
+0600B225,XRL.World.Parts.ModDisplacer.GetDescription,0.189.0,移形说明,双语实跑两种功率和原传送范围
+06007611,XRL.World.Quests.GolemQuest.GolemBodySelection.CreateChassis,0.189.0,魔像躯壳显示名,原始躯壳名接到显示模板。保留默认名称、排序键及自定义名称
+06006DCB,XRL.World.Units.GameObjectMetachromeUnit.GetDescription,0.189.0,武装蓝图缺失提示,双语核对原版和自定义蓝图 ID
+06006E08,XRL.World.Units.GameObjectUnitAggregate.GetDescription,0.189.0,凝胶抗性说明,实跑材料预览与刻文。四项抗性与护甲数值仍走原始单位
+0600C2CE,XRL.World.Parts.GolemQuestMound.DisplayOptions,0.189.0,魔像土丘选材说明,核对说明写入原弹窗及未知说明回退
+0600C2D0,XRL.World.Parts.GolemQuestMound.Place,0.189.0,魔像完工纪事,核对原纪事调用与显示模板。测试名称、色标和纺锤术语

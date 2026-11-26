@@ -48,6 +48,58 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             => __result = ClassicInterfaceText.Find("QudL10n.QuestJournal.ConstructionUnit", __result) ?? __result;
     }
 
+    [HarmonyPatch(typeof(GameObjectUnitAggregate), nameof(GameObjectUnitAggregate.GetDescription))]
+    internal static class GolemAggregateRulePatch
+    {
+        private static void Postfix(ref string __result)
+        {
+            if (__result == "+50 to all resists")
+                __result = ClassicInterfaceText.Find("QudL10n.QuestJournal.GolemRules", __result) ?? __result;
+        }
+    }
+
+    [HarmonyPatch(typeof(GameObjectMetachromeUnit), nameof(GameObjectMetachromeUnit.GetDescription))]
+    internal static class GolemArmamentDescriptionPatch
+    {
+        private static void Postfix(ref string __result)
+        {
+            const string start = "[GameObjectMetachromeUnit Error: Unknown blueprint '";
+            if (!__result.StartsWith(start, StringComparison.Ordinal) || !__result.EndsWith("']", StringComparison.Ordinal)
+                || ClassicInterfaceText.Find("QudL10n.QuestJournal.GolemArmament", "UnknownBlueprint") is not string frame)
+                return;
+            __result = frame.StartReplace().SetArgument("blueprint", __result[start.Length..^2], Silent: true).ToString();
+        }
+    }
+
+    [HarmonyPatch(typeof(GetDisplayNameEvent), nameof(GetDisplayNameEvent.GetFor))]
+    internal static class GolemChassisNamePatch
+    {
+        private static void Prefix(GameObject Object, ref string Base, bool ForSort)
+        {
+            if (QuestText.IsChinese && !ForSort && Base != null && Base == Object?.Render?.DisplayName
+                && Object?.IntProperty?.ContainsKey("GolemChassis") == true
+                && ClassicInterfaceText.Find("QudL10n.QuestJournal.GolemChassis", Base) is string name)
+                Base = name;
+        }
+    }
+
+    [HarmonyPatch(typeof(GolemQuestMound), nameof(GolemQuestMound.DisplayOptions))]
+    internal static class GolemMoundTextPatch
+    {
+        private static string Translate(string original) => ClassicInterfaceText.Find("QudL10n.QuestJournal.GolemMound", original) ?? original;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var source = AccessTools.PropertyGetter(typeof(Description), nameof(Description.Short));
+            foreach (var op in instructions)
+            {
+                yield return op;
+                if (op.Calls(source))
+                    yield return CodeInstruction.Call(typeof(GolemMoundTextPatch), nameof(Translate));
+            }
+        }
+    }
+
     [HarmonyPatch(typeof(RandomAltarBaetyl), nameof(RandomAltarBaetyl.GetRewardDescription))]
     internal static class BaetylRewardDescriptionPatch
     {
