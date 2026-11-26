@@ -16,6 +16,7 @@ SUNSLAG_JOURNAL = "HallelujahJeff.QudZh.SunSlagJournal"
 FRENZY = "QudL10n.RightPanelLog.LiquidProximityFrenzy"
 TONGUE = "QudL10n.LOC-014510"
 GLITCH = "QudL10n.RightPanelLog.WarmStatic"
+GLITCH_JOURNAL = GLITCH + ".Journal"
 GLITCH_LIQUIDS = {"QudL10n.RightPanelLog.LOC-000505", "QudL10n.RightPanelLog.LOC-000506"}
 PELLET = "QudNativeReview DesalinationPellet Message"
 DROP = "QudL10n.RightPanelLog.LOC-002728"
@@ -27,6 +28,7 @@ SOUP = {f"QudL10n.RightPanelLog.SoupSludgeSpawner.{field}" for field in (
 )}
 BOOST = "Brightness burns your mouth and inspirits you.\n\nYour Quickness is permanently increased by {{rules|=boost=}}."
 SOURCE_ALIASES = {
+    (GLITCH, "=subject.name=一阵闪烁，变成了=object.name=。"): (GLITCH, "=subject.T= =verb:glitch= into =object.an=."),
     (DRINK, "耀眼的光灼烧着你的嘴，也让你精神振奋。\n\n你的迅捷永久提高 {{rules|=boost=}}。"): (DRINK, BOOST),
     (SCALD, "{{G|好烫！}}"): (SCALD, "{{G|IT BURNS!}}"),
     (SCALD, "{{G|灼痛难忍！}}"): (SCALD, "{{G|IT BURNS!}}"),
@@ -42,6 +44,14 @@ MURAL = "See =player.name= crack apart the bones of poleis and drink their marro
 JOURNAL_ENTRIES = {
     (SUNSLAG_JOURNAL, ACCOMPLISHMENT): "你饮下了钯礁的明亮乳脂，变得迅捷。",
     (SUNSLAG_JOURNAL, MURAL): "看哪，=player.name=剖开列邦的骨骼，饮下它们的骨髓！愿城中百姓的鲜血赐予您迅捷，我们的萨阿德！",
+    (GLITCH_JOURNAL, "You poured the raw entropy of the universe onto things and caused them to glitch into other things."):
+        "你把宇宙的原始熵倒在物件上，使它们异变成了别的东西。",
+    (GLITCH_JOURNAL, "你把宇宙的原始熵倒在了物件上，使它们故障成了其他物件。"):
+        "你把宇宙的原始熵倒在物件上，使它们异变成了别的东西。",
+    (GLITCH_JOURNAL, "You poured the raw entropy of the universe on the ground and caused the space around you to glitch."):
+        "你把宇宙的原始熵倒在地上，使周围的空间开始错乱。",
+    (GLITCH_JOURNAL, "你把宇宙的原始熵倒在地上，使你周围的空间开始故障。"):
+        "你把宇宙的原始熵倒在地上，使周围的空间开始错乱。",
 }
 LIQUID_PRESENTATION = ("liquid volume - description clause", "liquid volume - description tag",
                        "liquid volume - auto collecting description tag")

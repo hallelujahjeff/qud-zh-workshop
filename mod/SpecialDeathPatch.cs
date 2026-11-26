@@ -32,14 +32,39 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         [ThreadStatic]
         private static Cause active;
+        [ThreadStatic]
+        private static Cause pending;
         private static readonly ConditionalWeakTable<XRLGame, Cause> committed = new();
         private static readonly ConditionalWeakTable<GameObject, Cause> psyche = new();
 
         internal static Cause Begin(GameObject victim, GameObject killer, string raw, string thirdPerson)
         {
             var previous = active;
-            active = Identify(victim, killer, raw, thirdPerson);
+            active = pending != null && ReferenceEquals(pending.Victim, victim)
+                && ReferenceEquals(pending.Raw, raw) && ReferenceEquals(pending.ThirdPerson, thirdPerson)
+                ? pending : Identify(victim, killer, raw, thirdPerson);
             return previous;
+        }
+
+        internal static bool DieWithDisplay(GameObject victim, GameObject killer, string killerText, string reason, string thirdPerson,
+            bool accidental, GameObject weapon, GameObject projectile, bool force, bool usePopups, string message, string verb,
+            string deathCategory, string display)
+        {
+            var previous = pending;
+            var game = display != null && !string.IsNullOrEmpty(reason) ? The.Game : null;
+            pending = game == null ? null : new Cause {
+                Victim = victim, Game = game, Raw = reason, ThirdPerson = thirdPerson,
+                Display = display, WasRunning = game.Running,
+            };
+            try
+            {
+                return victim.Die(killer, killerText, reason, thirdPerson, accidental, weapon, projectile,
+                    force, usePopups, message, verb, deathCategory);
+            }
+            finally
+            {
+                pending = previous;
+            }
         }
 
         internal static void End(Cause previous, Exception error)

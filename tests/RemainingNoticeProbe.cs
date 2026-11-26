@@ -15,6 +15,7 @@ using XRL.Core;
 using XRL.Rules;
 using XRL.UI;
 using XRL.World;
+using XRL.World.Capabilities;
 using XRL.World.Conversations.Parts;
 using XRL.World.Parts;
 using XRL.World.Parts.Mutation;
@@ -393,6 +394,140 @@ internal static partial class QuestPreviewProbe
         Check(consumedJournal == null, "Consumption added an extra accomplishment.");
         consumedJournal = text;
         return false;
+    }
+
+    private static void VerifyLiquidDeathDisplays(bool chinese, XRLCore core)
+    {
+        const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
+        var special = AccessTools.TypeByName(ns + "SpecialDeathText");
+        var die = AccessTools.Method(special, "DieWithDisplay");
+        var transmutation = AccessTools.Method(AccessTools.TypeByName(ns + "GlitchTransformationNoticePatch"), "Render");
+        var originalDie = AccessTools.Method(typeof(GameObject), nameof(GameObject.Die));
+        var transmuteMethod = AccessTools.Method(typeof(Transmutation), nameof(Transmutation.TransmuteObject));
+        var body = PatchProcessor.GetCurrentInstructions(transmuteMethod);
+        int site = body.FindIndex(op => op.Calls(die));
+        Check(body.Count(op => op.Calls(die)) == 1 && site > 0 && body[site - 1].Calls(transmutation),
+            "Typed display did not bind to the original transmutation death call.");
+        var freeze = PatchProcessor.GetCurrentInstructions(
+            AccessTools.Method(typeof(LiquidVolume), nameof(LiquidVolume.HandleEvent), new[] { typeof(FrozeEvent) }));
+        int freezeReason = freeze.FindIndex(op => op.LoadsConstant("You froze."));
+        Check(freezeReason >= 0 && freeze.Skip(freezeReason + 1).Take(25).Any(op => op.Calls(originalDie)),
+            "The original freeze event no longer submits the existing scoped death reason.");
+        var previous = core.Game;
+        var score = AccessTools.Method(typeof(XRLCore), nameof(XRLCore.ConstructScore),
+            new[] { typeof(string), typeof(TextBuilder), typeof(string).MakeByRefType() });
+        var fixture = new Harmony("hallelujahjeff.qud.zh.liquid.deaths.fixture");
+        void Prefix(MethodBase target, string method)
+            => fixture.Patch(target, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), method)) { priority = Priority.Last });
+        GameObject Creature(string name)
+        {
+            var result = new GameObject { Render = new Render { DisplayName = name }, GenderName = "neuter", PronounSetName = "" };
+            GC.SuppressFinalize(result);
+            result.SetBlueprint(new GameObjectBlueprint { Name = name });
+            result.SetIntProperty("ProperNoun", 1);
+            return result;
+        }
+        const string original = "=subject.T= =verb:glitch= into =object.an=.";
+        const string localized = "=subject.name=一阵闪烁，变成了=object.name=。";
+        const string weapon = "=subject.Does:were= transmuted into =object.a.name=.";
+        try
+        {
+            Prefix(AccessTools.Method(typeof(XRLCore), nameof(XRLCore.RenderBase)), nameof(SkipConsumedUi));
+            Prefix(AccessTools.Method(typeof(AchievementInfo), nameof(AchievementInfo.Unlock)), nameof(SkipConsumedUi));
+            Prefix(AccessTools.Method(typeof(CheckpointingSystem), nameof(CheckpointingSystem.ShowDeathMessage)), nameof(CaptureConsumedPopup));
+            Prefix(AccessTools.Method(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment)), nameof(CaptureConsumedJournal));
+            fixture.Patch(score, transpiler: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), nameof(ScoreCauseSlice))) {
+                priority = Priority.Last
+            });
+            foreach (var (template, recover, day) in new[] {
+                (original, false, 16), (localized, false, 15), (weapon, false, 16),
+                (original, true, 16), (null, false, 16), (null, true, 15), ("Unrelated fixture cause.", false, 16),
+            })
+            {
+                var player = Creature("Traveler");
+                var replacement = Creature(chinese ? "{{C|铁箱}}〔本轮〕" : "{{C|iron chest}}");
+                core.Game = Blank<XRLGame>();
+                core.Game.Player = new GamePlayer { _Body = player };
+                core.Game.StringGameState = new Dictionary<string, string>();
+                core.Game.IntGameState = new Dictionary<string, int>();
+                core.Game.RegisteredEvents = EventRegistry.Get();
+                core.Game.Turns = 42;
+                core.Game.TimeTicks = Calendar.TurnsPerDay * (long)day;
+                core.Game.Running = true;
+                core.Game.DeathReason = "Unchanged initial reason.";
+                consumedPopup = default;
+                consumedJournal = null;
+                consumedRecovered = recover;
+                bool freezing = template == null;
+                bool translated = chinese && (template == null || template.StartsWith("=subject.", StringComparison.Ordinal));
+                string raw = freezing ? "You froze." : GameText.VariableReplace(template, player, replacement);
+                string display = freezing ? null : (string)transmutation.Invoke(null, new object[] { template, player, replacement });
+                string expected = !translated ? raw : freezing ? "你冻死了。" + StatusMark
+                    : "你" + (template == weapon ? "变成了" : "一阵闪烁，变成了") + "{{C|铁箱}}。" + StatusMark;
+                object[] arguments = { null, null, raw, freezing ? "It @@froze." : null, freezing, null, null, false, false, null, null, null };
+                bool died = freezing ? (bool)originalDie.Invoke(player, arguments)
+                    : (bool)die.Invoke(null, new object[] { player }.Concat(arguments).Append(display).ToArray());
+                Check(died && consumedPopup == (expected, true) && core.Game.Running == recover,
+                    "Liquid death changed the checkpoint branch, popup, or arguments: " + consumedPopup);
+                Check(recover ? core.Game.DeathReason == "Unchanged initial reason." : ReferenceEquals(raw, core.Game.DeathReason),
+                    "Liquid death replaced the original saved cause.");
+                string date = Calendar.GetMonth() + "月" + (day == 15 ? "的" + Strings._S("Calendar Day 15", "Ides") : day + "日");
+                string legacy = "On the " + Calendar.GetDay() + " of " + Calendar.GetMonth() + ", "
+                    + char.ToLower(raw[0]) + raw[1..].Replace("!", ".");
+                Check(recover ? consumedJournal == null : consumedJournal == (translated ? date + "，" + expected : legacy),
+                    "Liquid death lost the original date or retained an inner marker: " + consumedJournal);
+                if (!recover)
+                {
+                    using var details = TextBuilder.Get();
+                    core.ConstructScore(null, details, out string cause);
+                    Check(cause == raw && details.ToString() == expected + "\n",
+                        "Liquid death changed the canonical summary cause or missed its displayed cause: " + details);
+                    if (!freezing)
+                    {
+                        core.Game.DeathReason = new string(raw.ToCharArray());
+                        Check(AccessTools.Method(special, "Summary").Invoke(null, new object[] { raw }) == null,
+                            "A separate cause with the same text inherited the transmutation display.");
+                    }
+                }
+                Check(AccessTools.Field(special, "pending").GetValue(null) == null,
+                    "A liquid death retained its pending display after returning.");
+            }
+            core.Game.Player = new GamePlayer { _Body = Creature("Traveler") };
+            core.Game.Running = true;
+            foreach (bool logOnly in new[] { false, true })
+            {
+                string tag = chinese ? "{{Y|绒尾}}" : "{{Y|Fuzz Tail}}";
+                var follower = Creature(tag);
+                var replacement = Creature(chinese ? "{{C|铁箱}}" : "{{C|iron chest}}");
+                follower.Brain = new Brain { ParentObject = follower };
+                ((GameObjectReference)AccessTools.Field(typeof(Brain), "LeaderReference").GetValue(follower.Brain)).Object = core.Game.Player._Body;
+                if (logOnly)
+                    follower.SetIntProperty("NoFollowerDeathPopup", 1);
+                string raw = GameText.VariableReplace(original, follower, replacement);
+                string display = (string)transmutation.Invoke(null, new object[] { original, follower, replacement });
+                stepOutput.Clear();
+                lastPopup = null;
+                bool died = (bool)die.Invoke(null, new object[] {
+                    follower, null, null, raw, null, false, null, null, false, false, "", null, null, display,
+                });
+                string output = logOnly ? stepOutput.Single().Message : lastPopup;
+                Check(died && core.Game.Running && (logOnly ? lastPopup == null : stepOutput.Count == 0)
+                    && (chinese ? output == "你的同伴" + tag + "一阵闪烁，变成了{{C|铁箱}}。" + StatusMark
+                        : output.StartsWith("Your companion, ", StringComparison.Ordinal) && output.Contains("iron chest")),
+                    "A liquid companion death changed its channel, name, or transformed result: " + output);
+            }
+        }
+        finally
+        {
+            core.Game = previous;
+            fixture.UnpatchAll(fixture.Id);
+            consumedPopup = default;
+            consumedJournal = null;
+            consumedRecovered = false;
+            lastPopup = null;
+            stepOutput.Clear();
+        }
+        Console.WriteLine("Liquid deaths: transmutation and freezing preserve the stock popup, dated cause, summary, recovery and English fallback.");
     }
 
     private static void VerifyConsumedDeaths(bool chinese, XRLCore core)

@@ -282,6 +282,7 @@ internal static partial class QuestPreviewProbe
             (typeof(BurrowingClaws), nameof(BurrowingClaws.Mutate), "CommandToggleBurrowingClaws", "Burrowing Claws", "掘地爪", null, null),
             (typeof(Tinkering_LayMine), nameof(Tinkering_LayMine.AddSkill), "CommandLayMine", "Lay Mine", "布设地雷", null, null),
             (typeof(Tinkering_LayMine), nameof(Tinkering_LayMine.AddSkill), "CommandLayMineTimed", "Set Bomb", "设置定时炸弹", null, null),
+            (typeof(LiquidSpitter), nameof(LiquidSpitter.Mutate), "CommandSpitLiquid", "Spit Liquid", "喷吐液体", null, null),
         };
         foreach (var sample in samples)
         {

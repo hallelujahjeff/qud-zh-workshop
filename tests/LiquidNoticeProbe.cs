@@ -339,12 +339,23 @@ internal static partial class QuestPreviewProbe
         Bound(AccessTools.Method(typeof(DesalinationPellet), nameof(DesalinationPellet.HandleEvent), new[] { typeof(InventoryActionEvent) }), drop, 1);
         Bound(AccessTools.Method(typeof(Transmutation), nameof(Transmutation.TransmuteObject)), glitch, 1);
         var warmZone = Method("WarmStaticZoneNoticePatch", "Present");
+        var warmJournal = Method("WarmStaticZoneNoticePatch", "Accomplishment");
         var pour = AccessTools.Method(typeof(GlitchOnPour), nameof(GlitchOnPour.PourIntoCell));
         var pourOriginal = PatchProcessor.GetOriginalInstructions(pour);
         var glitchObject = AccessTools.Method(typeof(BaseGlitchPart), nameof(BaseGlitchPart.GlitchObject));
         var glitchZone = AccessTools.Method(typeof(BaseGlitchPart), nameof(BaseGlitchPart.GlitchZone));
         var glitchVolume = Method("GlitchLiquidNoticePatch", "Present");
         Bound(pour, warmZone, 1);
+        Bound(pour, warmJournal, 2);
+        var poured = PatchProcessor.GetCurrentInstructions(pour);
+        foreach (string configured in new[] { nameof(GlitchOnPour.AccomplishmentObject), nameof(GlitchOnPour.AccomplishmentZone) })
+        {
+            var source = AccessTools.Field(typeof(GlitchOnPour), configured);
+            int site = poured.FindIndex(op => op.LoadsField(source));
+            Check(site >= 0 && poured[site + 1].Calls(warmJournal) && poured.Skip(site + 2).Take(12).Any(op =>
+                op.operand is MethodInfo call && call.DeclaringType == typeof(JournalAPI) && call.Name == nameof(JournalAPI.AddAccomplishment)),
+                "Warm static accomplishment lost the original journal destination.");
+        }
         Bound(AccessTools.Method(typeof(BaseGlitchPart), nameof(BaseGlitchPart.GlitchLiquidComponents)), glitchVolume, 2);
         int objectCall = pourOriginal.FindIndex(op => op.Calls(glitchObject));
         Check(objectCall > 0 && pourOriginal[objectCall - 1].LoadsField(AccessTools.Field(typeof(GlitchOnPour), nameof(GlitchOnPour.MessageObject)))
@@ -420,6 +431,7 @@ internal static partial class QuestPreviewProbe
             foreach (var (raw, localized) in new[] {
                 ("=subject.T= =verb:glitch= into =object.an=.", "一阵闪烁，变成了"),
                 ("=subject.T= =verb:故障闪烁= 成了 =object.an=。", "一阵闪烁，变成了"),
+                ("=subject.name=一阵闪烁，变成了=object.name=。", "一阵闪烁，变成了"),
                 ("=subject.Does:were= transmuted into =object.a.name=.", "变成了"),
                 ("=subject.Does:是= 转化为 =object.a.name=。", "变成了"),
             })
@@ -434,6 +446,16 @@ internal static partial class QuestPreviewProbe
                 Check(display == (chinese && raw != "custom zone text" ? "你周围的空间开始错乱。" + StatusMark : raw),
                     "Warm static zone text lost its native fallback: " + display);
             }
+            foreach (var (raw, expected) in new[] {
+                ("You poured the raw entropy of the universe onto things and caused them to glitch into other things.", "你把宇宙的原始熵倒在物件上，使它们异变成了别的东西。"),
+                ("你把宇宙的原始熵倒在了物件上，使它们故障成了其他物件。", "你把宇宙的原始熵倒在物件上，使它们异变成了别的东西。"),
+                ("You poured the raw entropy of the universe on the ground and caused the space around you to glitch.", "你把宇宙的原始熵倒在地上，使周围的空间开始错乱。"),
+                ("你把宇宙的原始熵倒在地上，使你周围的空间开始故障。", "你把宇宙的原始熵倒在地上，使周围的空间开始错乱。"),
+            })
+                Check((string)warmJournal.Invoke(null, new object[] { raw }) == (chinese ? expected + StatusMark : raw),
+                    "Warm static produced the wrong accomplishment: " + raw);
+            Check((string)warmJournal.Invoke(null, new object[] { "Custom accomplishment" }) == "Custom accomplishment",
+                "An unrelated accomplishment was translated.");
             foreach (bool closed in new[] { false, true })
             {
                 string display = (string)glitchVolume.Invoke(null, new object[] { "stock liquid line", container, closed });

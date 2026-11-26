@@ -573,3 +573,7 @@
 06003C15,XRL.Liquids.Parts.GlitchOnPour.PourIntoCell,0.192.0,倾倒温暖的静电,区域弹窗保持原配色入口，物体沿原异变调用
 06003BC5,XRL.Liquids.Parts.BaseGlitchPart.GlitchLiquidComponents,0.192.0,容器内液体异变,核对原敞口和封闭分支的显示及容器颜色
 06006FD2,XRL.World.Capabilities.Transmutation.TransmuteObject,0.192.0,物体异变日志,核对原日志入口及四种目标和结果模板
+06006FD2,XRL.World.Capabilities.Transmutation.TransmuteObject,0.193.0,物体异变死因,复用原死亡处理和结算显示。验证原死因字段、配置别名、色标和检查点回退
+06003C15,XRL.Liquids.Parts.GlitchOnPour.PourIntoCell,0.193.0,倾倒后的两条纪事,核对原液体字段与纪事出口，渲染原版值和语言包别名
+0600916F,XRL.World.Parts.LiquidVolume.HandleEvent,0.193.0,复验冻结死因,验证原冻结死亡调用复用现有中文与原死因字段
+0600600D,XRL.World.GameObject.Destroy,0.193.0,复验原死亡显示,实跑同伴弹窗和日志以及玩家被摧毁、抹去和意识消逝

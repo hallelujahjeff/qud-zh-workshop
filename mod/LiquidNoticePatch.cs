@@ -147,15 +147,20 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class WarmStaticZoneNoticePatch
     {
         private static string Present(string message) => LiquidNoticeText.Lookup(message, LiquidNoticeText.Prefix + "WarmStatic");
+        private static string Accomplishment(string message) => LiquidNoticeText.Lookup(message, LiquidNoticeText.Prefix + "WarmStatic.Journal");
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
             var field = AccessTools.Field(typeof(GlitchOnPour), nameof(GlitchOnPour.MessageZone));
+            var objectJournal = AccessTools.Field(typeof(GlitchOnPour), nameof(GlitchOnPour.AccomplishmentObject));
+            var zoneJournal = AccessTools.Field(typeof(GlitchOnPour), nameof(GlitchOnPour.AccomplishmentZone));
             foreach (var op in instructions)
             {
                 yield return op;
                 if (op.LoadsField(field))
                     yield return CodeInstruction.Call(typeof(WarmStaticZoneNoticePatch), nameof(Present));
+                else if (op.LoadsField(objectJournal) || op.LoadsField(zoneJournal))
+                    yield return CodeInstruction.Call(typeof(WarmStaticZoneNoticePatch), nameof(Accomplishment));
             }
         }
     }
@@ -194,13 +199,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch(typeof(Transmutation), nameof(Transmutation.TransmuteObject))]
     internal static class GlitchTransformationNoticePatch
     {
-        private static string Present(string original, string message, GameObject subject, GameObject result)
+        private static string Render(string message, GameObject subject, GameObject result)
         {
             if (message?.StartsWith("=subject.", StringComparison.Ordinal) != true)
-                return original;
+                return null;
             string display = LiquidNoticeText.Lookup(message, LiquidNoticeText.Prefix + "WarmStatic");
-            return display == message ? original : GameText.VariableReplace(display, subject, result);
+            return display == message ? null : GameText.VariableReplace(display, subject, result);
         }
+
+        private static string Present(string original, string message, GameObject subject, GameObject result)
+            => Render(message, subject, result) ?? original;
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
@@ -216,6 +224,18 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (sites.Length == 1)
                 code.InsertRange(sites[0], new[] { new CodeInstruction(OpCodes.Ldarg_S, (byte)5), new CodeInstruction(OpCodes.Ldarg_0),
                     new CodeInstruction(OpCodes.Ldloc_2), CodeInstruction.Call(typeof(GlitchTransformationNoticePatch), nameof(Present)) });
+
+            var die = AccessTools.Method(typeof(GameObject), nameof(GameObject.Die));
+            int deathSite = code.FindIndex(op => op.Calls(die));
+            if (deathSite >= 0)
+            {
+                var call = code[deathSite];
+                call.opcode = OpCodes.Call;
+                call.operand = AccessTools.Method(typeof(SpecialDeathText), nameof(SpecialDeathText.DieWithDisplay));
+                code.InsertRange(deathSite, new[] { new CodeInstruction(OpCodes.Ldarg_S, (byte)5).MoveLabelsFrom(call),
+                    new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldloc_2),
+                    CodeInstruction.Call(typeof(GlitchTransformationNoticePatch), nameof(Render)) });
+            }
             return code;
         }
     }
