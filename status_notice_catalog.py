@@ -448,6 +448,7 @@ def add(catalog, merged, release, audit):
     for scope, keys in {
         "QudL10n.RightPanelLog.LightManipulation": ("Waiting", "PlayerBeam", "HostileBeam"),
         "QudL10n.ItemEquipment.Interaction.Lathe": ("NoRoom", "NoRoomForProduct", "Something went wrong."),
+        "QudL10n.RightPanelLog.LOC-002157": ("GlowEnded",),
     }.items():
         for key in keys:
             write(scope, key, CLEAN.sub("", value(inputs[scope, key])) + MARK)
@@ -750,11 +751,14 @@ def add(catalog, merged, release, audit):
         if key == "Through":
             text = text.replace("却直接穿了过去", "这一脚却穿了过去")
         write(KICKBACK, key, text + MARK)
-    for key in sorted(STATUS_PARTICLES | {PARALYZED_POPUP}):
+    for key in sorted(STATUS_PARTICLES | {PARALYZED_POPUP, "{{y|[{{B|swimming}}]}}", "{{y|[{{B|wading}}]}}",
+                "Your {{sphynx|sphynx}} {{Y|salt}} is about to run out. Would you like to return to the start of your vision?"}):
         text = CLEAN.sub("", value(inputs[STATUS_FEEDBACK, key]))
         if key == "*paralyzed*" or key == PARALYZED_POPUP:
             text = text.replace("瘫痪", "麻痹")
         write(STATUS_FEEDBACK, key, text + MARK)
+    paralysis_name = "{{C|paralyzed}}"
+    state("XRL.World.Effects.Paralyzed", paralysis_name, CLEAN.sub("", value(inputs["QudL10n.LOC-007651", paralysis_name])) + MARK)
     cripple = CLEAN.sub("", value(inputs[CRIPPLE_NOTICE, "Crippled"]))
     write(CRIPPLE_NOTICE, "Crippled", cripple.replace("持续 =rounds= 回合", "持续=rounds=回合") + MARK)
     for key in ("ExistingArmorPenalty", "NewArmorPenalty", "ExistingMentalArmorPenalty", "NewMentalArmorPenalty",

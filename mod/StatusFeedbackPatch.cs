@@ -128,6 +128,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private const int EngulfedMovement = 0x060088B8;
         private const int EngulfedPosture = 0x060088BF;
         private const int ParalyzedPopup = 0x06008B77;
+        private const int SphynxExpiry = 0x06008D9C;
+        private const int SwimmingTag = 0x06008E4E;
+        private const int WadingTag = 0x06008F0A;
         private const int RustedApply = 0x06008C82;
         private const int RustedNameTag = 0x06008C85;
         private const int RustedEquip = 0x06008C8A;
@@ -147,6 +150,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             (0x06008B5F, "XRL.World.Effects.Overburdened::Apply", 0x002D, "*overburdened*"),
             (0x06008B6C, "XRL.World.Effects.Paralyzed::Apply", 0x007C, "*paralyzed*"),
             (ParalyzedPopup, "XRL.World.Effects.Paralyzed::FireEvent", 0x007C, "You are {{C|paralyzed}}!"),
+            (SphynxExpiry, "XRL.World.Effects.SphynxSalt_Tonic::Remove", 0x0025,
+                "Your {{sphynx|sphynx}} {{Y|salt}} is about to run out. Would you like to return to the start of your vision?"),
+            (SwimmingTag, "XRL.World.Effects.Swimming::HandleEvent", 0x001F, "{{y|[{{B|swimming}}]}}"),
+            (WadingTag, "XRL.World.Effects.Wading::HandleEvent", 0x001F, "{{y|[{{B|wading}}]}}"),
             (0x06008BD8, "XRL.World.Effects.Prone::Apply", 0x010D, "*knocked prone*"),
             (RustedNameTag, "XRL.World.Effects.Rusted::HandleEvent", 0x0008, "[{{r|rusted}}]"),
             (0x06008CA5, "XRL.World.Effects.Scintillating::Apply", 0x0055, "*scintillating*"),
@@ -250,6 +257,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var particle = AccessTools.Method(typeof(GameObject), nameof(GameObject.ParticleText),
                 new[] { typeof(string), typeof(char), typeof(bool), typeof(float), typeof(float) });
             var popup = AccessTools.Method(typeof(Popup), nameof(Popup.ShowFail));
+            var confirm = AccessTools.Method(typeof(Popup), nameof(Popup.ShowYesNo));
             var tag = AccessTools.Method(typeof(GetDisplayNameEvent), nameof(GetDisplayNameEvent.AddTag));
             var translate = AccessTools.Method(typeof(StatusFeedbackPatch), nameof(Translate));
             var inserts = new List<(int Index, CodeInstruction[] Code)>();
@@ -295,7 +303,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             foreach (var rule in DisplaySites.Where(site => site.Method == original.MetadataToken))
             {
                 int call = Array.IndexOf(offsets, rule.Offset);
-                var destination = rule.Method == ParalyzedPopup ? popup : rule.Method is CrackedNameTag or RustedNameTag ? tag : particle;
+                var destination = rule.Method switch {
+                    ParalyzedPopup => popup,
+                    SphynxExpiry => confirm,
+                    CrackedNameTag or RustedNameTag or SwimmingTag or WadingTag => tag,
+                    _ => particle,
+                };
                 if (call < 1 || !code[call].Calls(destination))
                     return code;
                 int start = Math.Max(0, call - 10);

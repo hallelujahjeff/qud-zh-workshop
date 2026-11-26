@@ -339,6 +339,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(context for context, _ in fields if context.startswith(LANDMARK_DIRECTIONS))
     runtime_only.update({POWER_SWITCH, POWER_DEVICE, POWER_FAILURE, PROCESSING, THROWN_IMPACT, TONIC_TARGET, TONIC_USE})
     runtime_only.update({"QudL10n.RightPanelLog.LightManipulation", "QudL10n.ItemEquipment.Interaction.Lathe"})
+    runtime_only.add("QudL10n.RightPanelLog.LOC-002157")
     # These frames run through the stock structure generators with actual object and spice arguments.
     runtime_only.add(CODA_STRUCTURES)
     runtime_only.update(VILLAGE_TRADE_SPEECH | {GENERATED_SPEECH})

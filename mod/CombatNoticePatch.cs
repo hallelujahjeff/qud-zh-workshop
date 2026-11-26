@@ -35,6 +35,29 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             => NativeParameterReplacers.StripRoundMarks(NarrativeDisplayPatch.OwnedReference(text));
     }
 
+    [HarmonyPatch(typeof(Luminous), nameof(Luminous.Remove))]
+    internal static class LuminousExitPatch
+    {
+        private static string Extinguished(string original, GameObject subject)
+        {
+            string template = ClassicInterfaceText.Find("QudL10n.RightPanelLog.LOC-002157", "GlowEnded");
+            return template == null ? original : template.StartReplace()
+                .SetArgument("actor", NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(subject)), Silent: true).ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+            int[] joins = Enumerable.Range(1, code.Count - 2).Where(i => code[i].Calls(concat) && code[i - 1].LoadsConstant(" dims until it's extinguished.")
+                && PlaceNameGenerationPatch.Unlabelled(code[i + 1]) && code.Skip(i + 1).Take(10).Any(op => op.operand is MethodInfo method
+                    && method.DeclaringType == typeof(IComponent<GameObject>) && method.Name == nameof(IComponent<GameObject>.EmitMessage))).ToArray();
+            if (joins.Length == 1)
+                code.InsertRange(joins[0] + 1, new[] { CodeInstruction.LoadArgument(1), CodeInstruction.Call(typeof(LuminousExitPatch), nameof(Extinguished)) });
+            return code;
+        }
+    }
+
     [HarmonyPatch]
     internal static class LightManipulationNoticePatch
     {

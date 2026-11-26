@@ -2331,6 +2331,12 @@ internal static partial class QuestPreviewProbe
         var illness = new Ill();
         Check(new Hooked().HookedMessage == (chinese ? "你被钩住了！" : hooked)
             && illness.Message == (chinese ? "毒性开始消退，但你仍然恶心。" : nausea), "A stock effect constructor missed its native XML.");
+        var hookField = AccessTools.DeclaredField(typeof(Hooked), nameof(Hooked.HookedMessage));
+        var fire = AccessTools.DeclaredMethod(typeof(Hooked), nameof(Hooked.FireEvent), new[] { typeof(Event) });
+        var hookCode = PatchProcessor.GetCurrentInstructions(fire);
+        Check(Enumerable.Range(0, hookCode.Count).Count(i => hookCode[i].LoadsField(hookField) && hookCode.Skip(i + 1).Take(10)
+            .Any(op => op.operand is MethodInfo sink && sink.Name == "EmitPlayerMessage")) == 1,
+            "The native Hooked message did not reach its original movement-failure log.");
         lastThreat = null;
         Check(illness.Apply(actor) && lastThreat == illness.Message && !lastThreatOptions.UsePopup,
             "The default illness was not emitted in its original log channel.");

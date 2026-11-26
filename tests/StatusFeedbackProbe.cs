@@ -5831,6 +5831,88 @@ internal static partial class QuestPreviewProbe
         System.Console.WriteLine("Holographic wounds: eight original cases with start/stop order, visibility and analgesia.");
     }
 
+    private static void VerifyMovementStatusWarnings(bool chinese, GameObject player, GameObject other)
+    {
+        foreach (var (effect, blocked, allowed, zh, en) in new (Effect, string, string, string, string)[] {
+            (new Grounded(), "Flying", "Walking", "你现在无法飞行。", "You can't fly right now."),
+            (new Overburdened(), "Flying", "Walking", "超载时无法飞行。", "You can't fly while overburdened."),
+            (new Paralyzed(), "Flying", null, "你麻痹了，无法移动！" + StatusMark, "You are paralyzed!"),
+            (new Swimming(), "Walking", "Flying", "游泳时无法这么做。", "You cannot do that while swimming."),
+            (new Wading(), "Walking", "Swimming", "涉水时无法这么做。", "You cannot do that while wading."),
+        })
+        {
+            effect.Duration = 3;
+            effect.Object = player;
+            foreach (bool show in new[] { true, false })
+            {
+                feedback.Popups.Clear();
+                var change = new CanChangeMovementModeEvent { Object = player, To = blocked, ShowMessage = show };
+                Check(!effect.HandleEvent(change) && feedback.Popups.SequenceEqual(show ? new[] { chinese ? zh : en } : Array.Empty<string>()),
+                    "Movement status changed the original refusal or popup: " + string.Join(" / ", feedback.Popups));
+            }
+            var pass = new CanChangeMovementModeEvent { Object = player, To = allowed ?? blocked, Involuntary = allowed == null, ShowMessage = true };
+            Check(effect.HandleEvent(pass) && feedback.Popups.Count == 0 && effect.Duration == 3,
+                "A permitted change to movement mode or duration changed: " + effect.ClassName);
+            effect.Object = other;
+            var npc = new CanChangeMovementModeEvent { Object = other, To = blocked, ShowMessage = true };
+            Check(!effect.HandleEvent(npc) && feedback.Popups.Count == 0, "A non-player movement refusal sent a player popup.");
+        }
+
+        foreach (var (effect, zh, en) in new (Effect, string, string)[] {
+            (new Swimming(), "{{y|[{{B|游泳}}]}}", "{{y|[{{B|swimming}}]}}"),
+            (new Wading(), "{{y|[{{B|涉水}}]}}", "{{y|[{{B|wading}}]}}"),
+        })
+        {
+            effect.Object = player;
+            effect.Duration = 3;
+            foreach (bool reference in new[] { false, true })
+            {
+                var name = new GetDisplayNameEvent { Object = player, Reference = reference };
+                name.DB.AddBase("Traveler");
+                effect.HandleEvent(name);
+                string shown = name.DB.ToString();
+                Check(reference ? shown == "Traveler" : shown.Contains(chinese ? zh + StatusMark : en),
+                    "Water movement name tag changed its colors, reference gate or translation: " + shown);
+            }
+        }
+        Console.WriteLine("Movement restrictions: five original event gates, quiet and involuntary branches, and two colored water tags.");
+    }
+
+    private static void VerifyArchivedWarnings(bool chinese)
+    {
+        var translate = AccessTools.DeclaredMethod(typeof(AbilityWarningPatch), "Warning");
+        foreach (var (token, loc, sink, raw, zh) in new[] {
+            (0x0600C328, "LOC-005246", "ShowFail", "You can't go berserk until Dismember is off cooldown.", "肢解冷却结束后才能发动狂暴。"),
+            (0x0600C8D1, "LOC-005712", "ShowFail", "You cannot do that here.", "你在这里无法发动地脉挪移。"),
+            (0x0600CA3A, "LOC-005853", "ShowFail", "That is out of range! (8 squares)", "目标超出射程（8 格）！"),
+            (0x0600CACC, "LOC-005878", "ShowFail", "You are already burrowed.", "你已经钻入地下了。"),
+            (0x0600CD67, "LOC-006133", "ShowFail", "That is out of range! (12 squares)", "目标超出射程（12 格）！"),
+            (0x06008ADE, "LOC-011120", "ShowFailure", "You are lost!", "你迷路了！"),
+            (0x0600C4AC, "LOC-014745", "Fail", "You cannot berate without a tongue.", "没有舌头，无法发动斥责。"),
+        })
+        {
+            var code = PatchProcessor.GetCurrentInstructions(typeof(GameObject).Module.ResolveMethod(token));
+            int bindings = Enumerable.Range(0, code.Count - 2).Count(i => code[i].LoadsConstant(raw) && code[i + 1].LoadsConstant(loc)
+                && code[i + 2].Calls(translate) && code.Skip(i + 3).Take(9).Any(op => op.operand is MethodInfo call && call.Name == sink));
+            Check(bindings == 1 && (string)translate.Invoke(null, new object[] { raw, loc }) == (chinese ? zh : raw),
+                "An archived ability warning did not reach its stock display: " + loc);
+        }
+        Console.WriteLine("Archived ability warnings: seven exact stock display bindings and both language outputs.");
+    }
+
+    private static bool StatusExpiryTrueKin(ref bool __result)
+    {
+        __result = true;
+        return false;
+    }
+
+    private static bool DeclineSphynxExpiry(string Message, ref DialogResult __result)
+    {
+        feedback.Popups.Add(Message);
+        __result = DialogResult.No;
+        return false;
+    }
+
     private static void VerifyStatusFeedback(bool chinese, XRLCore core)
     {
         const string mark = "〔第2轮〕";
@@ -6051,6 +6133,8 @@ internal static partial class QuestPreviewProbe
                 $"Paralysis lost the original modifier: previous DV {priorDV}, applied {paralyzed}, apparent DV {hero.Stat("DV")}, penalty {paralysis.DVPenalty}.");
             One("*麻痹*", "*paralyzed*", ColorCoding.ConsequentialColorChar(null, hero));
             Statement("你麻痹了！", "You are paralyzed!");
+            Check(AbilityStatusText.EffectName(paralysis) == (chinese ? "{{C|麻痹}}" + StatusMark : "{{C|paralyzed}}")
+                && paralysis.DisplayName == "{{C|paralyzed}}", "Paralysis effect label changed its color or saved text.");
             stepOutput.Clear();
             var turn = new BeginTakeActionEvent { Object = hero };
             paralysis.HandleEvent(turn);
@@ -6066,6 +6150,45 @@ internal static partial class QuestPreviewProbe
                     "The original paralysis movement popup or quiet failure changed.");
             }
             Check(hero.RemoveEffect(paralysis) && hero.Stat("DV") == 6, "Paralysis did not restore DV.");
+            VerifyMovementStatusWarnings(chinese, hero, Person(false, mobile: true, feet: true));
+            VerifyArchivedWarnings(chinese);
+
+            foreach (var (player, visible) in new[] { (true, true), (false, true), (false, false) })
+            {
+                var actor = Start(player, visible);
+                var glow = new Luminous(1) { Object = actor };
+                actor.Effects.Add(glow);
+                string expected = chinese
+                    ? (player ? "你" : "{{Y|旅伴}}") + "身上的光芒逐渐暗淡，最终熄灭了。" + StatusMark
+                    : actor.Poss("glow") + " dims until it's extinguished.";
+                Check(actor.RemoveEffect(glow) && !actor.HasEffect<Luminous>() && (visible
+                    ? stepOutput.SequenceEqual(new[] { ("log", expected, true) }) : stepOutput.Count == 0),
+                    "The light expiry changed its removal, visibility or possessive display: " + string.Join(" / ", stepOutput));
+            }
+
+            var expiry = new Harmony("hallelujahjeff.qud.zh.sphynx.expiry.fixture");
+            try
+            {
+                expiry.Patch(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.IsTrueKin)),
+                    prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(StatusExpiryTrueKin)));
+                expiry.Patch(AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.ShowYesNo)),
+                    prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(DeclineSphynxExpiry)));
+                var traveler = Start();
+                var sphynx = new SphynxSalt_Tonic { Object = traveler, WasPlayer = true, Duration = 1 };
+                traveler.Effects.Add(sphynx);
+                const string saltPrompt = "Your {{sphynx|sphynx}} {{Y|salt}} is about to run out. Would you like to return to the start of your vision?";
+                string saltExpected = chinese ? "{{sphynx|斯芬克斯}}{{Y|盐}}的药效即将结束。要回到幻象开始的时刻吗？" + StatusMark : saltPrompt;
+                Check(traveler.RemoveEffect(sphynx) && !traveler.HasEffect<SphynxSalt_Tonic>()
+                    && feedback.Popups.SequenceEqual(new[] { saltExpected }), "The sphynx expiry prompt changed its colors, choice or removal.");
+                var nonPlayer = Start(player: false);
+                new SphynxSalt_Tonic { Object = nonPlayer, WasPlayer = true }.Remove(nonPlayer);
+                Check(feedback.Popups.Count == 0, "A non-player sphynx effect opened a player prompt.");
+            }
+            finally
+            {
+                expiry.UnpatchAll(expiry.Id);
+            }
+            Console.WriteLine("Effect expiry: visible and hidden glow, original sphynx decline and original non-player silence.");
 
             foreach (var (save, permanent) in new[] { (false, false), (true, false), (false, true) })
             {

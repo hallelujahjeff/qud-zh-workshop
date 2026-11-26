@@ -663,3 +663,10 @@
 0600C8F3,XRL.World.Parts.Mutation.LightManipulation.HandleEvent,0.208.0,照明冷却的日志和弹窗,实跑原消息选项、1 和 12 回合计数及失败返回。复验黑暗吞噬原生键。
 0600C8FD,XRL.World.Parts.Mutation.LightManipulation.Lase,0.208.0,激光未穿透护甲日志,实跑原零穿透和三种视角。保留红绿日志、角色配色和生命值。
 06009F85,XRL.World.Parts.CyberneticsPrecisionForceLathe.HandleEvent,0.208.0,核验既有制造力场刀能力名,实跑原能力注册和移除。原名称字段、命令 ID 及已有中文名一致。
+06008B09,XRL.World.Effects.Luminous.Remove,0.209.0,发光结束日志,双语实跑玩家及可见和不可见的非玩家。保留原发出条件与效果移除。
+06008B6C,XRL.World.Effects.Paralyzed.Apply,0.209.0,核验麻痹生效日志与飘字,双语实跑原应用、闪避惩罚和恢复。保留粒子颜色。
+06008B71,XRL.World.Effects.Paralyzed.HandleEvent,0.209.0,修订麻痹移动警告,原移动拒绝复用统一术语。实跑主动、被动、无提示及非玩家情况。
+06008B77,XRL.World.Effects.Paralyzed.FireEvent,0.209.0,核验麻痹动作阻断,双语实跑身体姿势和肢体移动的原弹窗开关。
+06008D9C,XRL.World.Effects.SphynxSalt_Tonic.Remove,0.209.0,补剂到期询问,双语实跑玩家拒绝返回及非玩家静默。原确认和效果移除流程保留。
+06008E4E,XRL.World.Effects.Swimming.HandleEvent,0.209.0,游泳名称标签,实跑原颜色标记及引用名称隐藏标签的条件。
+06008F0A,XRL.World.Effects.Wading.HandleEvent,0.209.0,涉水名称标签,实跑原颜色标记及引用名称隐藏标签的条件。

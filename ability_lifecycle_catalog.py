@@ -45,13 +45,13 @@ def generate(release, native_review, catalog):
     if hashlib.sha256(native_data).hexdigest() != installed["inputs"][NATIVE_FILE]:
         raise ValueError("Ability lifecycle resources do not match the verified native strings catalog.")
 
-    def add(context, key, value):
+    def add(context, key, value, revised=False):
         if not value or CLEAN.search(value):
             raise ValueError(f"Invalid reviewed ability notification: {context}/{key}")
-        ET.SubElement(overlay, "string", Context=context, ID=key, Value=value)
+        ET.SubElement(overlay, "string", Context=context, ID=key, Value=value + ("〔第2轮〕" if revised else ""))
 
-    def scoped(key, value):
-        add(SCOPE, f"{SCOPE}:{key}", value)
+    def scoped(key, value, revised=False):
+        add(SCOPE, f"{SCOPE}:{key}", value, revised)
 
     found = set()
     for row in ET.fromstring(native_data).iter("string"):
@@ -105,7 +105,8 @@ def generate(release, native_review, catalog):
                 self_target.append(token)
             else:
                 rules.append((token, loc, raw))
-                scoped("Warning:" + loc, authored[context, raw])
+                paralysis = loc == "LOC-014640"
+                scoped("Warning:" + loc, "你麻痹了，无法移动！" if paralysis else authored[context, raw], revised=paralysis)
     if len(rules) != 21 or len(self_target) != 2:
         raise ValueError("The ability warning inventory is incomplete.")
     scoped("ConfirmSelfTarget", authored[WARNING_CONTEXT, "ConfirmSelfTarget"])
