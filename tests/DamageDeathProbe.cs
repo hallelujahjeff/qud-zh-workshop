@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Runtime.Serialization;
 using System.Xml.Linq;
 using ConsoleLib.Console;
+using HallelujahJeff.QudZhWorkshopProbe;
 using HarmonyLib;
 using XRL;
 using XRL.Blueprints;
@@ -86,7 +87,7 @@ internal static partial class QuestPreviewProbe
             var physics = player.Physics;
 
             (string Raw, string Popup, string Dated) Hit(string attributes, GameObject killer, string category = null,
-                GameObject origin = null, string explicitReason = null)
+                GameObject origin = null, string explicitReason = null, string message = null, string thirdPerson = "Other cause.")
             {
                 health.Penalty = 0;
                 var damage = new Damage(1);
@@ -106,7 +107,9 @@ internal static partial class QuestPreviewProbe
                     explicitReason = DeathCategoryBlueprint.Get(category).DeathMessageTemplate(player, request).ToString();
                 }
                 if (explicitReason != null)
-                    request.SetParameter("DeathReason", explicitReason).SetParameter("ThirdPersonDeathReason", "Other cause.");
+                    request.SetParameter("DeathReason", explicitReason).SetParameter("ThirdPersonDeathReason", thirdPerson);
+                if (message != null)
+                    request.SetParameter("Message", message);
                 Check(physics.ProcessTakeDamage(request) && player.hitpoints == 99 && damage.Amount == 1,
                     "Damage death display changed damage, event rejection or health.");
                 string raw = physics.LastDeathReason;
@@ -175,6 +178,53 @@ internal static partial class QuestPreviewProbe
             var custom = Hit("", null, explicitReason: copied.Raw);
             Check(custom.Popup == null && custom.Dated == null && ReferenceEquals(custom.Raw, copied.Raw),
                 "An explicit cause reused an unrelated damage frame.");
+
+            var cast = AccessTools.DeclaredMethod(typeof(XRL.World.Parts.Skill.Cudgel_Slam), nameof(XRL.World.Parts.Skill.Cudgel_Slam.Cast));
+            var captureSlam = AccessTools.DeclaredMethod(typeof(SlamImpactNoticePatch), nameof(SlamImpactNoticePatch.Bind));
+            Check(PatchProcessor.GetCurrentInstructions(cast).Count(op => op.Calls(captureSlam)) == 1,
+                "The original slam damage call did not capture its weapon, source and wall count.");
+            var slamWeapon = Creature(chinese ? "{{W|钨锤}}" : "{{W|tungsten hammer}}");
+            var attackerName = CombatNoticeText.Actor(attacker);
+            foreach (var (walls, message, english, cause, weapon) in new[] {
+                (0, "from %o slam!", "from " + Grammar.MakePossessive(attacker.GetDisplayName(Short: true)) + " slam!", attackerName + "的猛击", (GameObject)null),
+                (1, "from slamming into a wall!", "from slamming into a wall!", "撞上一堵墙", slamWeapon),
+                (2, "from slamming into {{W|two}} walls!", "from slamming into {{W|two}} walls!", "撞上{{W|2}}堵墙", (GameObject)null),
+                (5, "from slamming into {{r|five}} walls!", "from slamming into {{r|five}} walls!", "撞上{{r|5}}堵墙", slamWeapon),
+            })
+            {
+                string rawReason = walls == 0 ? "You were slammed by the hunter." : "You were slammed into a wall by the hunter.";
+                string rawMessage = SlamImpactNoticePatch.Bind(message, player, attacker, weapon, walls, rawReason);
+                stepOutput.Clear();
+                const string third = "It was @@slammed into a wall by the hunter.";
+                var result = Hit("Crushing", attacker, explicitReason: rawReason, message: rawMessage, thirdPerson: third);
+                Check(ReferenceEquals(result.Raw, rawReason) && physics.LastThirdPersonDeathReason == third && rawMessage == message,
+                    "A slam display changed the stock damage message or death reason.");
+                string action = chinese ? "你因" + cause + "受到1点伤害。" + StatusMark : "You take 1 damage " + english;
+                Check(ColorUtility.StripFormatting(stepOutput.Single().Message) == ColorUtility.StripFormatting(action),
+                    "The reviewed slam did not display its wall damage: " + stepOutput.Single().Message);
+                CheckDisplay(result, walls == 0 ? "猛击致死" : "撞上" + walls + "堵墙");
+                if (chinese && walls >= 2)
+                    Check(stepOutput.Single().Message.Contains(walls == 2 ? "{{W|2}}" : "{{r|5}}"), "A slam wall count lost its original color.");
+                if (walls == 5)
+                {
+                    core.Game.Running = true;
+                    consumedJournal = null;
+                    consumedPopup = default;
+                    consumedRecovered = false;
+                    Check(physics.CheckHP(0) && consumedPopup == (chinese ? result.Popup : result.Raw, true),
+                        "The fatal slam lost the original popup route.");
+                    string journal = chinese ? result.Dated
+                        : "On the " + Calendar.GetDay() + " of " + Calendar.GetMonth() + ", " + char.ToLower(result.Raw[0]) + result.Raw[1..];
+                    using var details = TextBuilder.Get();
+                    core.ConstructScore(null, details, out string scoreReason);
+                    Check(consumedJournal == journal && ReferenceEquals(scoreReason, rawReason) &&
+                        details.ToString() == (chinese ? result.Popup : result.Raw) + "\n",
+                        "The fatal slam's journal or final score lost its original source.");
+                    core.Game.Running = true;
+                    AccessTools.Field(typeof(GameObject), "Dying").SetValue(player, false);
+                }
+            }
+            System.Console.WriteLine("Slam damage: original capture binding, 0/1/2/5 walls, optional weapon, stock death popup, journal and score.");
 
             foreach (var (category, recover) in new[] { ((string)null, false), ("Default", false), ("Acid", true) })
             {

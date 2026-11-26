@@ -328,6 +328,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(scope for scope, _ in LIFE_DRAIN_FEEDBACK)
     runtime_only.update(scope for scope, _ in PART_INTERACTIONS)
     runtime_only.update({"QudL10n.RightPanelLog.LOC-003450", "QudL10n.RightPanelLog.Scene.Interactable"})
+    runtime_only.add("FabricateFromSelf Ability DisplayName")
     runtime_only.update(IDENTIFICATION)
     runtime_only.add(SAVE_MISSING)
     runtime_only.update({ACTIVE_PART_NAMES, ACTIVE_PART_NAMES + ".ButcheryTool"})
@@ -614,6 +615,29 @@ def verify(game, merged, review, audit, out, payload):
     for context, key, arguments, expected in source_examples:
         if (context, key) in fields:
             fixtures.append({"name": f"Damage source / {context} / {key}", "context": context, "id": key,
+                             "reader": "stock-string-frame", "arguments": arguments, "expected": expected, "suffix": STATUS_MARK})
+    slam = log_scope + "SlamImpact"
+    fabrication = log_scope + "FabricationAction"
+    impact_examples = (
+        (slam, "Direct", {"owner": "自己的"}, "自己的猛击"),
+        (slam, "Wall", {"walls": "{{W|2}}"}, "撞上{{W|2}}堵墙"),
+        (slam, "Wall", {"walls": "{{r|5}}"}, "撞上{{r|5}}堵墙"),
+        (slam, "Weapon", {"weapon": "{{W|钨锤}}"}, "用{{W|钨锤}}"),
+        (slam, "Death", {"victim": "你", "attacker": "{{Y|守卫}}", "weapon": ""}, "你被{{Y|守卫}}猛击致死。"),
+        (slam, "Death.Wall", {"victim": "{{M|旅伴}}", "attacker": "你", "weapon": "用{{W|钨锤}}", "walls": 5},
+         "{{M|旅伴}}被你用{{W|钨锤}}打得撞上5堵墙，因而丧命。"),
+        (fabrication, "Excavated", {"actor": "你", "amount": 1, "item": "{{G|石块}}"}, "你从身上挖出1件{{G|石块}}。"),
+        (fabrication, "Fabricated", {"actor": "你", "amount": 2, "item": "{{G|石块}}"}, "你用自身的材料制造出2件{{G|石块}}。"),
+        (fabrication, "Excavated.Material", {"actor": "{{Y|旅伴}}", "amount": 1, "item": "石块", "source": "残骸与碎屑"},
+         "{{Y|旅伴}}从残骸与碎屑中挖出1件石块。"),
+        (fabrication, "Fabricated.Material", {"actor": "{{Y|旅伴}}", "amount": 3, "item": "弹药", "source": "残骸与碎屑"},
+         "{{Y|旅伴}}用残骸与碎屑制造出3件弹药。"),
+        (fabrication, "Damage", {"source": "自身"}, "将自身用作原料"),
+        (fabrication, "Damage", {"source": "残骸与碎屑"}, "将残骸与碎屑用作原料"),
+    )
+    for context, key, arguments, expected in impact_examples:
+        if (context, key) in fields:
+            fixtures.append({"name": f"Impact / {context} / {key} / {arguments}", "context": context, "id": key,
                              "reader": "stock-string-frame", "arguments": arguments, "expected": expected, "suffix": STATUS_MARK})
     tested = {(case["context"], case["id"]) for case in fixtures}
     completed_actions = QUEST_ACTION + ".Completed"

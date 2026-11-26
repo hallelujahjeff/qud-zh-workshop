@@ -12,6 +12,8 @@ SPECIAL = "QudL10n.RightPanelLog.SpecialDeath"
 DAMAGE = "QudL10n.RightPanelLog.LegacyDamage"
 SOURCES = "QudL10n.RightPanelLog.DamageSources"
 RUN_OVER = "QudL10n.RightPanelLog.LOC-013313"
+SLAM_IMPACT = "QudL10n.RightPanelLog.SlamImpact"
+FABRICATION_ACTION = "QudL10n.RightPanelLog.FabricationAction"
 EXPLOSION_DEATH = "QudL10n.CombatDamage.ExplosionDeath"
 EXPLOSION_DEATH_KEYS = {"ExplodedBy", "Named", "NamedBy", "NamedSelf", "Unknown", "UnknownBy", "UnknownSelf"}
 COLLISION = "QudL10n.RightPanelLog.Collision"
@@ -98,9 +100,19 @@ def add(catalog, merged):
     }.items():
         ET.SubElement(root, "string", Context=SOURCES, ID=key, Value=text + MARK, QudL10nScoped="true")
     for (scope, key), node in inputs.items():
-        if scope == RUN_OVER:
+        if scope in {RUN_OVER, FABRICATION_ACTION, "FabricateFromSelf Ability DisplayName"} and (scope, key) not in existing:
             ET.SubElement(root, "string", Context=scope, ID=key, Value=CLEAN.sub("", value(node)) + MARK,
                           QudL10nScoped="true")
+    ET.SubElement(root, "string", Context=FABRICATION_ACTION, ID="Damage", Value="将=source=用作原料" + MARK,
+                  QudL10nScoped="true")
+    for key, text in {
+        "Direct": "=owner=猛击",
+        "Wall": "撞上=walls=堵墙",
+        "Weapon": "用=weapon=",
+        "Death": "=victim=被=attacker==weapon=猛击致死。",
+        "Death.Wall": "=victim=被=attacker==weapon=打得撞上=walls=堵墙，因而丧命。",
+    }.items():
+        ET.SubElement(root, "string", Context=SLAM_IMPACT, ID=key, Value=text + MARK, QudL10nScoped="true")
     entries = {key: (SPECIAL, slot) for key, slot in FIXED.items()}
     entries.update(OTHER)
     entries.update({"@" + key: (SPECIAL, key) for key in TARGETED})

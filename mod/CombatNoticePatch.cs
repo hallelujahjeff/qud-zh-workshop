@@ -35,6 +35,148 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             => NativeParameterReplacers.StripRoundMarks(NarrativeDisplayPatch.OwnedReference(text));
     }
 
+    [HarmonyPatch(typeof(Cudgel_Slam), nameof(Cudgel_Slam.Cast))]
+    internal static class SlamImpactNoticePatch
+    {
+        private const string Scope = "QudL10n.RightPanelLog.SlamImpact";
+        private sealed class Impact
+        {
+            internal GameObject Target;
+            internal GameObject Attacker;
+            internal GameObject Weapon;
+            internal int Walls;
+            internal string Reason;
+        }
+        private static readonly ConditionalWeakTable<string, Impact> Sources = new();
+
+        internal static string Bind(string message, GameObject target, GameObject attacker, GameObject weapon, int walls, string reason)
+        {
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(message))
+                return message;
+            string source = new string(message.ToCharArray());
+            Sources.Add(source, new Impact { Target = target, Attacker = attacker, Weapon = weapon, Walls = walls, Reason = reason });
+            return source;
+        }
+
+        internal static string DamageCause(GameObject target, string raw)
+        {
+            if (raw == null || !Sources.TryGetValue(raw, out var impact) || impact.Target != target)
+                return null;
+            string owner = impact.Attacker == target ? "自己的" : CombatNoticeText.Actor(impact.Attacker) + "的";
+            string walls = impact.Walls.ToString(CultureInfo.InvariantCulture);
+            return impact.Walls == 0 ? CharacterSheetText.Frame(Scope, "Direct", ("owner", owner))
+                : CharacterSheetText.Frame(Scope, "Wall", ("walls", impact.Walls == 1 ? "一"
+                    : impact.Walls == 2 ? "{{W|2}}" : "{{r|" + walls + "}}"));
+        }
+
+        internal static string Death(GameObject target, string raw, string reason)
+        {
+            if (raw == null || reason == null || !Sources.TryGetValue(raw, out var impact)
+                || impact.Target != target || !ReferenceEquals(impact.Reason, reason))
+                return null;
+            string attacker = impact.Attacker == target ? "自己" : CombatNoticeText.Actor(impact.Attacker);
+            string instrument = impact.Weapon == null ? "" : CharacterSheetText.Frame(Scope, "Weapon",
+                ("weapon", CombatNoticeText.Name(impact.Weapon)));
+            return CharacterSheetText.Frame(Scope, impact.Walls == 0 ? "Death" : "Death.Wall",
+                ("victim", CombatNoticeText.Actor(target)), ("attacker", attacker), ("weapon", instrument),
+                ("walls", impact.Walls.ToString(CultureInfo.InvariantCulture)));
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var sites = Enumerable.Range(23, code.Count - 23)
+                .Where(i => code[i].operand is MethodInfo call && call.DeclaringType == typeof(GameObject)
+                    && call.Name == nameof(GameObject.TakeDamage) && call.GetParameters()[0].ParameterType == typeof(int)
+                    && code[i - 22].IsLdloc() && code[i - 22].LocalIndex() == 36
+                    && code[i - 21].LoadsConstant("Crushing") && code[i - 20].IsLdloc() && code[i - 20].LocalIndex() == 37
+                    && code[i - 17].IsLdloc() && code[i - 17].LocalIndex() == 14).ToArray();
+            if (sites.Length == 1 && PlaceNameGenerationPatch.Unlabelled(code[sites[0] - 21]))
+                code.InsertRange(sites[0] - 21, new[] { CodeInstruction.LoadLocal(28), CodeInstruction.LoadLocal(14),
+                    CodeInstruction.LoadLocal(4), CodeInstruction.LoadLocal(30), CodeInstruction.LoadLocal(37),
+                    CodeInstruction.Call(typeof(SlamImpactNoticePatch), nameof(Bind)) });
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(FabricateFromSelf), "Activate")]
+    internal static class FabricationNoticePatch
+    {
+        private const string Scope = "QudL10n.RightPanelLog.FabricationAction";
+        private static readonly ConditionalWeakTable<string, string> Causes = new();
+
+        private static string Material(FabricateFromSelf part, string original)
+            => ClassicInterfaceText.Find(Scope, part.FabricateAlternateSource) ?? CombatNoticeText.Reference(original);
+
+        internal static string Present(string original, FabricateFromSelf part, GameObject created, GameObject sample, int amount, string material)
+        {
+            if (!QuestText.IsChinese)
+                return original;
+            string action = part.FabricateVerb switch
+            {
+                "excavate" or "挖掘" => "Excavated",
+                "fabricate" or "制造" => "Fabricated",
+                _ => null,
+            };
+            if (action == null || (amount == 1 ? created : sample) is not GameObject product)
+                return original;
+            bool alternate = !string.IsNullOrEmpty(part.FabricateAlternateSource);
+            return CharacterSheetText.Frame(Scope, alternate ? action + ".Material" : action,
+                ("actor", CombatNoticeText.Actor(part.ParentObject)), ("item", product.GetDisplayName(Single: true, Short: true, Reference: true)),
+                ("amount", amount.ToString(CultureInfo.InvariantCulture)), ("source", alternate ? Material(part, material) : null)) ?? original;
+        }
+
+        internal static string BindDamage(string original, FabricateFromSelf part, string material)
+        {
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(original))
+                return original;
+            string name = string.IsNullOrEmpty(part.FabricateAlternateSource) ? "自身" : Material(part, material);
+            string cause = CharacterSheetText.Frame(Scope, "Damage", ("source", name));
+            if (cause == null)
+                return original;
+            string raw = new string(original.ToCharArray());
+            Causes.Add(raw, cause);
+            return raw;
+        }
+
+        internal static string DamageCause(string original)
+            => original != null && Causes.TryGetValue(original, out string cause) ? cause : null;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
+        {
+            var code = instructions.ToList();
+            var assertion = AccessTools.DeclaredMethod(typeof(Strings), nameof(Strings.AssertLocalizationMatch),
+                new[] { typeof(string), typeof(string), typeof(string), typeof(bool) });
+            var log = AccessTools.DeclaredMethod(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.AddPlayerMessage),
+                new[] { typeof(string), typeof(string), typeof(bool) });
+            int logCall = code.FindIndex(op => op.Calls(log));
+            int damage = code.FindIndex(op => op.LoadsConstant("Fabrication"));
+            int sample = logCall > 0 ? code.FindLastIndex(logCall - 1, op => IsGetter(op, "get_Sample")) : -1;
+            int longSource = code.FindIndex(op => IsGetter(op, "get_UseFabricateSource"));
+            int shortSource = code.FindIndex(op => IsGetter(op, "get_UseFabricateSourceShort"));
+            if (logCall < 3 || logCall >= shortSource || damage <= shortSource || sample < 0 || longSource < sample || longSource >= logCall
+                || !code[logCall - 3].Calls(assertion) || !code[damage - 1].Calls(assertion)
+                || new[] { logCall - 2, damage, sample + 1, longSource + 1, shortSource + 1 }.Any(i => !PlaceNameGenerationPatch.Unlabelled(code[i])))
+                return code;
+            var product = generator.DeclareLocal(typeof(GameObject));
+            var material = generator.DeclareLocal(typeof(string));
+            code.InsertRange(damage, new[] { CodeInstruction.LoadArgument(0), new CodeInstruction(OpCodes.Ldloc, material),
+                CodeInstruction.Call(typeof(FabricationNoticePatch), nameof(BindDamage)) });
+            Capture(shortSource, material);
+            code.InsertRange(logCall - 2, new[] { CodeInstruction.LoadArgument(0), CodeInstruction.LoadLocal(1),
+                new CodeInstruction(OpCodes.Ldloc, product), CodeInstruction.LoadLocal(0), new CodeInstruction(OpCodes.Ldloc, material),
+                CodeInstruction.Call(typeof(FabricationNoticePatch), nameof(Present)) });
+            Capture(longSource, material);
+            Capture(sample, product);
+            return code;
+
+            static bool IsGetter(CodeInstruction op, string name) => op.operand is MethodInfo method
+                && method.DeclaringType == typeof(FabricateFromSelf) && method.Name == name;
+            void Capture(int index, LocalBuilder local)
+                => code.InsertRange(index + 1, new[] { new CodeInstruction(OpCodes.Dup), new CodeInstruction(OpCodes.Stloc, local) });
+        }
+    }
+
     [HarmonyPatch(typeof(Luminous), nameof(Luminous.Remove))]
     internal static class LuminousExitPatch
     {
@@ -830,6 +972,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static string DamageSource(string raw, GameObject target, GameObject source, Damage damage,
             string damageType, bool fragment, Event request)
         {
+            string bound = SlamImpactNoticePatch.DamageCause(target, raw) ?? FabricationNoticePatch.DamageCause(raw);
             string key = raw switch
             {
                 "from %t spores!" when damage.HasAttribute("Spores") => "Spores",
@@ -842,7 +985,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 _ => null,
             };
             GameObject objectSource = null;
-            if (key == null && raw != "from %t attack." && raw?.StartsWith("from ", StringComparison.Ordinal) == true
+            if (bound == null && key == null && raw != "from %t attack." && raw?.StartsWith("from ", StringComparison.Ordinal) == true
                 && raw.EndsWith(".", StringComparison.Ordinal))
             {
                 objectSource = request.GetGameObjectParameter("Source");
@@ -851,7 +994,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 else if (objectSource?.GetPart<ElementalDamage>() != null && source != null)
                     key = "Elemental";
             }
-            if (key == null)
+            if (bound == null && key == null)
                 return null;
 
             string shape = fragment ? "Fragment" : damage.Amount > 0 ? "Positive" : "Zero";
@@ -864,7 +1007,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return CharacterSheetText.Frame(RunOverScope, shape + (source == null ? ".Unknown" : ".Named"),
                     ("target", actor), ("source", origin), ("amount", number), ("damageType", damageType ?? "damage"));
 
-            string cause = CharacterSheetText.Frame(SourceScope, key,
+            string cause = bound ?? CharacterSheetText.Frame(SourceScope, key,
                 ("owner", origin.Length == 0 ? "" : origin + "的"),
                 ("item", objectSource == null ? null : CombatNoticeText.Name(objectSource)));
             return cause == null ? null : CharacterSheetText.Frame(SourceScope, shape,

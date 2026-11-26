@@ -38,7 +38,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             internal bool Accidental;
             internal bool Reflected;
             internal bool Attached;
-            internal bool Explosion;
+            internal bool UseDisplayForJournal;
             internal string Display;
         }
 
@@ -56,11 +56,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (!CanDisplay(physics.ParentObject))
                 return;
             Causes.Remove(physics);
+            string raw = request.GetStringParameter("DeathReason");
+            if (SlamImpactNoticePatch.Death(physics.ParentObject, request.GetStringParameter("Message"), raw) is string slam)
+            {
+                Causes.Add(physics, new Cause { Raw = raw, Display = slam, UseDisplayForJournal = true });
+                return;
+            }
             if (request.GetStringParameter("Message") != "from %t explosion!"
                 || request.GetParameter<Damage>("Damage") is not Damage damage || damage.Blueprint != null
                 || !damage.HasAttribute("Explosion"))
                 return;
-            string raw = request.GetStringParameter("DeathReason");
             var victim = physics.ParentObject;
             var origin = request.GetGameObjectParameter("Source");
             var owner = request.GetGameObjectParameter("Owner");
@@ -84,7 +89,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 .SetArgument("owner", ownerName, Silent: true)
                 .SetArgument("source", origin == null ? "" : NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(origin)), Silent: true)
                 .ToString();
-            Causes.Add(physics, new Cause { Raw = raw, Display = display, Explosion = true });
+            Causes.Add(physics, new Cause { Raw = raw, Display = display, UseDisplayForJournal = true });
         }
 
         private static (string Kind, string Display) Keys(string verb, string link) => verb switch
@@ -214,7 +219,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (Find(victim, raw) is not Cause cause)
                 return null;
-            if (cause.TypedFrame != null || cause.Explosion)
+            if (cause.TypedFrame != null || cause.UseDisplayForJournal)
                 return DateBody(RenderDisplay(victim, cause));
             string key = cause.Kind + ":"
                 + (cause.Illusion ? "1" : "0") + (cause.Accidental ? "1" : "0")

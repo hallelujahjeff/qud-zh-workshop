@@ -408,6 +408,7 @@ internal static partial class QuestPreviewProbe
         try
         {
             VerifyDamageBranches(chinese, actor, hazard);
+            VerifyFabricationOutput(chinese, actor);
             VerifyLiquidDamageProducers(chinese, stock, workshop, actor, hazard);
             VerifyColdDamageProducers(chinese, core, actor, hazard,
                 Fixture(chinese ? "{{Y|冰冻匕首}}〔本轮〕" : "{{Y|freezing dagger}}", 5),
@@ -1086,6 +1087,102 @@ internal static partial class QuestPreviewProbe
         coldDamageCalls?.Add("damage");
         __result = __instance.Physics.ProcessTakeDamage(E);
         return false;
+    }
+
+    private static GameObject fabricationFixtureProduct;
+    private static int fabricationTransfers;
+
+    private static bool CreateFabricationFixture(ref GameObject __result)
+    {
+        __result = fabricationFixtureProduct;
+        return false;
+    }
+
+    private static bool RecordFabricationTransfer(GameObject Object, ref bool __result)
+    {
+        Check(Object == fabricationFixtureProduct && stepOutput.Count == 0, "The original product transfer moved past the fabrication log.");
+        fabricationTransfers++;
+        __result = true;
+        return false;
+    }
+
+    private static void VerifyFabricationOutput(bool chinese, GameObject actor)
+    {
+        var activate = AccessTools.DeclaredMethod(typeof(FabricateFromSelf), "Activate");
+        var code = PatchProcessor.GetCurrentInstructions(activate);
+        foreach (string name in new[] { nameof(FabricationNoticePatch.Present), nameof(FabricationNoticePatch.BindDamage) })
+            Check(code.Count(op => op.Calls(AccessTools.DeclaredMethod(typeof(FabricationNoticePatch), name))) == 1,
+                "Missing original fabrication binding: " + name);
+
+        var fixture = new Harmony("hallelujahjeff.qud.zh.fabrication.fixture");
+        void Hook(MethodBase method, string name)
+            => fixture.Patch(method, prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), name)));
+        var original = PatchProcessor.GetOriginalInstructions(activate).Select(op => op.operand).OfType<MethodInfo>().Distinct().ToArray();
+        var health = actor.GetStat("Hitpoints");
+        int penalty = health.Penalty;
+        try
+        {
+            Hook(original.Single(method => method.Name == nameof(GameObject.CreateUnmodified)), nameof(CreateFabricationFixture));
+            Hook(original.Single(method => method.Name == nameof(GameObject.ReceiveObject)), nameof(RecordFabricationTransfer));
+            Hook(original.Single(method => method.Name == "Visible"), nameof(DefibReady));
+            Hook(original.Single(method => method.Name == "IsDisabled"), nameof(DefibReady));
+            Hook(original.Single(method => method.Name == nameof(GameObject.PlayWorldSound)), nameof(SkipConsumedUi));
+            Hook(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.FireEvent), new[] { typeof(Event) }), nameof(RouteLiquidDamage));
+            Hook(AccessTools.DeclaredMethod(typeof(Damage), nameof(Damage.PlaySound)), nameof(SkipConsumedUi));
+            var sample = AccessTools.Field(typeof(FabricateFromSelf), "_Sample");
+            var abilityName = AccessTools.PropertyGetter(typeof(FabricateFromSelf), "AbilityDisplayName");
+            var initialize = AccessTools.DeclaredMethod(typeof(FabricateFromSelf), nameof(FabricateFromSelf.Initialize));
+            Check(PatchProcessor.GetOriginalInstructions(initialize).Any(op => op.Calls(abilityName)),
+                "The stock ability does not read the fabrication display name.");
+            foreach (var (verb, material, count, cost) in new[] {
+                ("excavate", (string)null, 1, 1), ("excavate", (string)null, 2, 1),
+                ("fabricate", "debris and scraps", 3, 0),
+            })
+            {
+                health.Penalty = 0;
+                fabricationFixtureProduct = CookbookObject("FabricationFixture", chinese ? "{{G|石块}}" : "{{G|stone}}");
+                fabricationFixtureProduct.GenderName = "neuter";
+                fabricationTransfers = 0;
+                liquidDamageTarget = actor;
+                liquidDamageRequest = null;
+                stepOutput.Clear();
+                var part = new FabricateFromSelf { ParentObject = actor, FabricateBlueprint = "FabricationFixture",
+                    FabricateVerb = verb, FabricateAlternateSource = material, ChargeUse = 0, EnergyCost = 0, Cooldown = "",
+                    BatchSize = count.ToString(), HitpointsPer = cost.ToString() };
+                sample.SetValue(part, fabricationFixtureProduct);
+                string title = ColorUtility.StripFormatting((string)abilityName.Invoke(part, null));
+                Check(chinese ? title == "制造石块" + StatusMark : title == "Fabricate stones",
+                    "The native fabrication ability name lost its localized product or English plural: " + title);
+                int before = actor.hitpoints;
+                Check((bool)activate.Invoke(part, new object[] { true }) && fabricationTransfers == count
+                    && actor.hitpoints == before - count * cost, "Fabrication changed original output quantity or HP cost.");
+                Check(stepOutput.Count == (cost == 0 ? 1 : 2), "Fabrication changed the original log count or order.");
+                string first = ColorUtility.StripFormatting(stepOutput[0].Message);
+                string zh = verb == "excavate" ? "你从身上挖出" + count + "件石块。" : "你用残骸与碎屑制造出" + count + "件石块。";
+                Check(chinese ? first == zh + StatusMark : first.StartsWith(verb == "excavate" ? "You excavate " : "You fabricate "),
+                    "The fabrication log lost the original action, source or product: " + first);
+                if (cost > 0)
+                {
+                    Check(liquidDamageRequest.GetGameObjectParameter("Owner") == actor
+                        && liquidDamageRequest.GetParameter<Damage>("Damage").HasAttribute("Fabrication"),
+                        "Fabrication changed its original damage owner or category.");
+                    string damage = ColorUtility.StripFormatting(stepOutput[1].Message);
+                    Check(chinese ? damage == "你因将自身用作原料受到" + count + "点伤害。" + StatusMark
+                        : damage == "You take " + count + " damage from using " + actor.GetPronounProvider().PossessiveAdjective + " body as raw materials.",
+                        "Fabrication damage lost its stock display: " + damage);
+                }
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            health.Penalty = penalty;
+            fabricationFixtureProduct = null;
+            liquidDamageTarget = null;
+            liquidDamageRequest = null;
+            stepOutput.Clear();
+        }
+        System.Console.WriteLine("Fabrication: stock transfer order, one and multiple items, both material routes, HP damage and English fallback.");
     }
 
     private static bool FixtureLiquidDamageExposure(ref int __result)

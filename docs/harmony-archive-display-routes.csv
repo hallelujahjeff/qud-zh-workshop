@@ -781,3 +781,6 @@
 0600928E,XRL.World.Parts.Physics.CheckHP,0.218.0,致命自伤、外源和现实冲击,复核已有条件、现实击杀成就和死亡弹窗、纪事及结算。
 06008CE1,XRL.World.Effects.ShadeOil_Tonic.ApplyOverdose,0.218.0,影油过量显影,核对既有双生体显示出口和过量消息。
 0600B15D,XRL.World.Parts.GlitchOnHit.FireEvent,0.218.0,命中引发转化,核对原设置进入 GlitchObject 和 TransmuteObject，测试有色主体和目标。
+0600C3F2,XRL.World.Parts.Skill.Cudgel_Slam.Cast,0.219.0,猛击撞墙伤害及死因,绑定原伤害调用，验证四种墙数、可选武器和死亡弹窗、纪事及结算。
+06009AB2,XRL.World.Parts.FabricateFromSelf.Initialize,0.219.0,自身制造能力名称,确认原初始化读取显示名并双语运行该属性。
+06009AB7,XRL.World.Parts.FabricateFromSelf.Activate,0.219.0,挖掘和制造日志及材料消耗,双语运行自身挖掘和替代材料制造，核对数量、原材料、扣血和输出顺序。
