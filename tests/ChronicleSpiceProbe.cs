@@ -178,6 +178,7 @@ internal static partial class QuestPreviewProbe
                 }
             }
             Check(covered.Count >= 70, "The sampled investigation missed some authored clues.");
+            VerifyNativeRumorDisplay(core.Game, rows, chinese);
         }
         finally
         {
@@ -187,6 +188,42 @@ internal static partial class QuestPreviewProbe
             XRLCore.Core = former;
         }
         Console.WriteLine("Bey Lah clues: 72 original XML keys, 64 seeded investigations, physical inspection and hidden journal identities.");
+    }
+
+    private static void VerifyNativeRumorDisplay(XRLGame game, Dictionary<(string, string), string> rows, bool chinese)
+    {
+        var old = (game.ObjectGameState, ConversationUI.CurrentConversation);
+        try
+        {
+            var state = new KithAndKinGameState();
+            game.ObjectGameState = new Dictionary<string, object> { ["KithAndKinGameState"] = state };
+            var pool = rows.Where(row => row.Key.Item1.StartsWith("KithAndKinGameState RumorClueConvo ", StringComparison.Ordinal))
+                .OrderBy(row => row.Key.Item1).Take(3).ToArray();
+            int index = 0;
+            foreach (var (conversation, category) in new[] {
+                ("HindrenVillager", "*villager"), ("FaundrenVillager", "*faundren"), ("HindrenScout", "*scout"),
+            })
+            {
+                var authored = pool[index++];
+                string text = chinese ? authored.Value : authored.Key.Item2;
+                var rumor = new HindrenClueRumor { villagerCategory = category, text = text, secret = "fixture-undiscovered" };
+                var untouched = new HindrenClueRumor { villagerCategory = "*custom", text = "custom rumor" };
+                state.rumors.Clear();
+                state.rumors.AddRange(new[] { rumor, untouched });
+                ConversationUI.CurrentConversation = new Conversation { ID = conversation };
+                var node = new Node { ID = "AskRumor" };
+                var line = new ConversationXMLBlueprint { Name = "Text", ID = "Rumor", Text = "Original fallback" };
+                var part = new XRL.World.Conversations.Parts.KithAndKinRumor { ParentElement = node, Blueprint = line };
+                part.Awake();
+                Check(ReferenceEquals(part.Rumor, rumor) && rumor.text == text && rumor.secret == "fixture-undiscovered"
+                    && state.rumors.SequenceEqual(new[] { untouched }) && line.Text == text
+                    && node.GetElementByID("Rumor")?.Text == text, "An investigation rumor changed its native choice, identity or delivered text.");
+            }
+        }
+        finally
+        {
+            (game.ObjectGameState, ConversationUI.CurrentConversation) = old;
+        }
     }
 
     private static void VerifyQuestNarrativeOutputs(bool chinese, string catalog, string gameData, string workshop)

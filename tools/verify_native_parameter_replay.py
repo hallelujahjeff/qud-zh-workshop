@@ -69,7 +69,8 @@ from journal_note_catalog import (CHAVVAH, CLASSIC_DISPLAYS as CLASSIC_JOURNAL_D
 from liquid_notice_catalog import (DRINK, DROP, FLUX_POUR, FLUX_TRAVEL, FLUX_WARNING, FRENZY, GLITCH, GLITCH_LIQUIDS,
                                    LIQUID_DAMAGE, PELLET, SLIP, SOUP, SOURCE_ALIASES, SUNSLAG, SUNSLAG_JOURNAL, TONGUE)
 from reward_and_speech_catalog import (
-    CANNOT_GIVE_ITEM, CONVERSATION_FAILURE, COUNCIL, COUNCIL_MENU, DYNAMIC_QUEST, LIBRARY, MISSING_ITEM,
+    CALL_TO_ARMS, CANNOT_GIVE_ITEM, CONVERSATION_FAILURE, COUNCIL, COUNCIL_MENU, DYNAMIC_QUEST,
+    JOPPA_PARTICLE, JOPPA_YELL, LIBRARY, MISSING_ITEM,
     PRONOUN_EXCHANGE, PSYCHE, RECEIVE_ITEM, RESHEPH_APPOINTMENT, REWARD, TAKEN_ITEM,
     WATER_RITUAL_FAILURE, WATER_RITUAL_SCOPES, WRAPPER,
 )
@@ -345,6 +346,8 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(IDENTIFICATION)
     runtime_only.add(SAVE_MISSING)
     runtime_only.update({POPUP_CONTROLS, TUTORIAL})
+    runtime_only.update({JOPPA_PARTICLE, JOPPA_YELL[0]})
+    runtime_only.update(context for context, _ in fields if context.startswith(CALL_TO_ARMS))
     runtime_only.update(context for context, _ in fields if context.startswith(LOOK_PREFIX))
     runtime_only.update({ACTIVE_PART_NAMES, ACTIVE_PART_NAMES + ".ButcheryTool"})
     runtime_only.update({EQUIPMENT_POWER, POWER_CELL_SLAG[0], CELL_SUPPLY_TITLE[0], CHARGE_TAG, POWER_TRANSMISSION, TURRET_CHIRP[0]})

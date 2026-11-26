@@ -855,3 +855,5 @@
 0600392C,XRL.ModInfo.ConfirmDependencies,0.233.0,模组依赖对话框,双语捕获原弹窗与四种状态，核对依赖 ID、版本、顺序和颜色。
 0600392D,XRL.ModInfo.ConfirmUpdate,0.233.0,模组更新对话框,双语运行原更新检查并核对标题、版本和 Steam 下载确认分支。
 06003F2A,XRL.CharacterBuilds.Qud.QudMutationModuleDataRow.get_DisplayName,0.233.0,创建角色变异名称回退,双语运行原无实现回退并验证显示名与原条目存储身份。
+0600995B,XRL.World.Parts.JoppaZealot.ZealotDeclaim,0.234.0,乔帕狂信徒喊话及飘字,双语运行四条原文本及冻结、可听和对话条件，保留原比对调用及随机顺序。
+06007E72,XRL.World.Conversations.Parts.CallToArmsResult.HandleEvent,0.234.0,砂砾门战后对话,双语实跑原插入事件、无伤亡与单多伤亡报告，核对姓名、数字、颜色和段落顺序。

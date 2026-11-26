@@ -340,7 +340,7 @@ internal static partial class QuestPreviewProbe
         private static bool Prefix(ReplaceBuilder __instance, char Color, bool FromDialog, bool UsePopup, bool AlwaysVisible,
             ref string __result)
         {
-            if (melee?.ChargeDust != null || tinkeringUsesNativeEmit || holographicUsesNativeEmit || damageUsesNativeEmit)
+            if (melee?.ChargeDust != null || tinkeringUsesNativeEmit || holographicUsesNativeEmit || damageUsesNativeEmit || joppaSpeechActive)
                 return true;
             lastThreat = __result = __instance.ToString();
             lastThreatOptions = (Color, FromDialog, UsePopup, AlwaysVisible);
@@ -760,9 +760,52 @@ internal static partial class QuestPreviewProbe
             string pluralText = lines.First(line => line.Path == "Lulihart.Very Well.Text").Node.Text;
             VerifyDialoguePronouns(pluralText);
         }
+        VerifyNativeConversationWindow(sample.Node.Text, lines.First(line => line.Path == "Mehmet.BackFromRedrock.EndChoice.Text").Node.Text);
         System.Console.WriteLine("Stock dialogue verified: " + matches.Count + " reviewed fields and "
             + markovDialogueFrames.Count + " generated fields across " + blueprints.Count + " dialogue trees.");
         return markovDialogueFrames;
+    }
+
+    private static (string Body, string[] Choices) nativeConversationPopup;
+
+    private static bool CaptureNativeConversationPopup(string Intro, List<string> Options, ref int __result)
+    {
+        nativeConversationPopup = (Intro, Options.ToArray());
+        __result = Options.Count;
+        return false;
+    }
+
+    private static void VerifyNativeConversationWindow(string body, string choice)
+    {
+        var old = (ConversationUI.CurrentConversation, ConversationUI.CurrentNode, ConversationUI.CurrentChoices, ConversationUI.Speaker);
+        var fixture = new Harmony("qud.zh.native-dialogue-sink");
+        fixture.Patch(AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.ShowConversation),
+            new[] { typeof(string), typeof(IRenderable), typeof(string), typeof(List<string>), typeof(bool), typeof(bool), typeof(bool) }),
+            prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(CaptureNativeConversationPopup)));
+        try
+        {
+            ConversationUI.Speaker = null;
+            var conversation = ConversationUI.CurrentConversation = new Conversation { ID = "Mehmet" };
+            var current = ConversationUI.CurrentNode = new Node { ID = "BackFromRedrock", Text = body, Parent = conversation };
+            ConversationUI.CurrentChoices = new List<Choice> {
+                new Choice { ID = "EndChoice", Text = choice, Parent = current },
+                new Choice { ID = "Authored", Text = "{{Y|Expected custom choice.}}", Parent = current },
+            };
+            ConversationUI.Render();
+            Check(nativeConversationPopup.Body == current.GetDisplayText(WithColor: true)
+                && nativeConversationPopup.Body.Contains(body)
+                && nativeConversationPopup.Choices.SequenceEqual(ConversationUI.CurrentChoices.Select(item => item.GetDisplayText(WithColor: true)))
+                && nativeConversationPopup.Choices[0].Contains(choice)
+                && nativeConversationPopup.Choices[1].Contains("{{Y|Expected custom choice.}}"),
+                "The actual conversation window lost a reviewed prompt, colored choice, original order or custom text: "
+                + nativeConversationPopup.Body + " / " + string.Join(" / ", nativeConversationPopup.Choices));
+        }
+        finally
+        {
+            (ConversationUI.CurrentConversation, ConversationUI.CurrentNode, ConversationUI.CurrentChoices, ConversationUI.Speaker) = old;
+            nativeConversationPopup = default;
+            fixture.UnpatchAll(fixture.Id);
+        }
     }
 
     private static void VerifyDialoguePronouns(string template)

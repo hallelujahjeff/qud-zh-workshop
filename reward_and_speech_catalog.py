@@ -9,6 +9,10 @@ from status_notice_catalog import MARK
 REWARD = "QudL10n.LOC-001658"
 LINES = "SixDayZealot Declamation"
 WRAPPER = "SixDayZealot Declamation Wrapper"
+JOPPA_LINES = "Joppa Zealot Yells"
+JOPPA_YELL = ("Joppa Zealot Yell", "=subject.Does:yell=, {{W|'=message='}}")
+JOPPA_PARTICLE = "QudL10n.DialogueFaction.JoppaDeclaim"
+CALL_TO_ARMS = "ScriptCallToArms Result Conversation "
 FRAME = "The zealot yells {{W|'=speech='}}"
 PICK_REWARD = ("QudL10n.LOC-013656", "Choose a reward")
 RESHEPH_APPOINTMENT = "Resheph Gospel (appoints Rebekah)"
@@ -133,6 +137,31 @@ REVISED = {
 }
 
 
+def add_speech_and_battle_report(root, inputs):
+    existing = {(node.get("Context"), node.get("ID")): node for node in root.iter("string")}
+
+    def stage(context, key, text):
+        marked = CLEAN.sub("", text) + MARK
+        if (context, key) in existing:
+            existing[context, key].set("Value", marked)
+        else:
+            ET.SubElement(root, "string", Context=context, ID=key, Value=marked, QudL10nScoped="true")
+
+    for (context, key), node in inputs.items():
+        if context == JOPPA_LINES:
+            stage(context, key, value(node))
+        if context == CALL_TO_ARMS + "Start":
+            stage(context, key, value(inputs["QudL10n.DialogueFaction.CallToArms", "Start"]))
+        if context == CALL_TO_ARMS + "Killed List":
+            stage(context, key, value(inputs["QudL10n.DialogueFaction.CallToArms", "Casualties"])
+                  .replace("=names=", "=killedList.reviewZhList|reviewZhWithoutMark="))
+        if context == CALL_TO_ARMS + "Damage Report":
+            stage(context, key, value(node))
+    stage(*JOPPA_YELL, value(inputs[JOPPA_PARTICLE, "Yell"]).replace("=speaker=", "=subject.name|reviewZhWithoutMark=")
+          .replace("=line=", "=message|reviewZhWithoutMark="))
+    stage(JOPPA_PARTICLE, "Particle", value(inputs[JOPPA_PARTICLE, "Particle"]))
+
+
 def add(catalog, merged):
     root = ET.fromstring(catalog)
     appointment, = (node for node in root.iter("string") if node.get("Context") == RESHEPH_APPOINTMENT)
@@ -148,6 +177,7 @@ def add(catalog, merged):
         if context == WRAPPER or (context, raw) in {PICK_REWARD, RECEIPT}:
             text += MARK
         ET.SubElement(root, "string", Context=context, ID=raw, Value=text, QudL10nScoped="true")
+    add_speech_and_battle_report(root, inputs)
     ET.SubElement(root, "string", Context=RECEIVE_ITEM, ID="Item stack", Value="=name= ×=count=", QudL10nScoped="true")
     for key, source in PSYCHE_LINES.items():
         text = CLEAN.sub("", value(inputs[source])).replace("=victimName|reviewZhReference=", "=target=")

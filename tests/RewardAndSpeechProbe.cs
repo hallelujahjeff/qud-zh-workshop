@@ -47,6 +47,8 @@ internal static partial class QuestPreviewProbe
     private static readonly List<GameObject> transferReceivers = new();
     private static GameObject speechSource;
     private static bool speechAudible;
+    private static bool joppaSpeechActive;
+    private static readonly List<(string Expectation, string Text, bool Dialog)> joppaSpeech = new();
     private static int curseAchievement, curseJournal;
 
     private static bool CaptureWaterCurseAchievement(AchievementInfo __instance)
@@ -486,6 +488,7 @@ internal static partial class QuestPreviewProbe
                     "The inaudible or frozen branch changed: " + stepOutput.FirstOrDefault().Message);
             }
             VerifyPreacherSermons(chinese, player, zealotObject, workshop);
+            VerifyJoppaZealot(chinese, zealotObject);
         }
         finally
         {
@@ -497,6 +500,7 @@ internal static partial class QuestPreviewProbe
         }
         System.Console.WriteLine("Reward and zealot: stock reward menu, item and scrap grants, 4 declamations, dialogue, log and particle channels, audibility, frozen branch and RNG verified.");
         VerifyConversationItemReceipt(chinese, player);
+        VerifyCallToArmsReport(chinese);
         VerifyConversationItemTransfer(chinese);
         VerifyConversationQuestTags(chinese);
         VerifyReshephSecretChoices(chinese);
@@ -1237,6 +1241,131 @@ internal static partial class QuestPreviewProbe
             councilHeirloom = null;
         }
         Console.WriteLine("Spindle Council: original menus and four outcomes, reputation, gift, quest step and both chaos statement renderers passed.");
+    }
+
+    private static void VerifyJoppaZealot(bool chinese, GameObject speaker)
+    {
+        var fixture = new Harmony("qud.zh.joppa-declaim-fixture");
+        fixture.Patch(AccessTools.DeclaredMethod(typeof(XRL.World.Capabilities.Messaging), "HandleMessage", new[] {
+            typeof(GameObject), typeof(string), typeof(char), typeof(bool), typeof(bool), typeof(GameObject), typeof(GameObject),
+            typeof(string), typeof(string),
+        }), prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(CaptureJoppaSpeech)));
+        fixture.Patch(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.ParticleText),
+            new[] { typeof(string), typeof(float), typeof(float), typeof(char), typeof(bool) }),
+            prefix: new HarmonyMethod(typeof(SpeechParticleProbe), "Prefix"));
+        try
+        {
+            joppaSpeechActive = true;
+            VerifyJoppaZealotRoutes(chinese, speaker);
+        }
+        finally
+        {
+            joppaSpeechActive = false;
+            fixture.UnpatchAll(fixture.Id);
+            joppaSpeech.Clear();
+        }
+    }
+
+    private static bool CaptureJoppaSpeech(GameObject Source, string Msg, bool FromDialog, string ExpectMessage)
+    {
+        if (Source != speechSource)
+            return true;
+        joppaSpeech.Add((ExpectMessage, Msg, FromDialog));
+        return false;
+    }
+
+    private static void VerifyJoppaZealotRoutes(bool chinese, GameObject speaker)
+    {
+        const string scope = "Joppa Zealot Yells";
+        string[] original = {
+            "Who ventures into the Great Salt Desert, and nearer the Six Day Stilt?",
+            "Hmm, what of your artifacts? Make an offering of them to Shekhinah at the Sacred Well.",
+            "The beauty! My stomach is in stirs.",
+            "Is it a dybbuk that possesses the robot? It should be sacred and still.",
+        };
+        var seen = new HashSet<int>();
+        var zealot = new JoppaZealot { ParentObject = speaker };
+        speaker.Physics._Temperature = 25;
+        speaker.Physics._CurrentCell = new Zone(8, 8).GetCell(2, 3);
+        speechAudible = true;
+        for (int seed = 0; seed < 48 && seen.Count < 4; ++seed)
+        {
+            var order = new Random(seed);
+            int choice = order.Next(1, 5) - 1;
+            int next = order.Next();
+            if (!seen.Add(choice))
+                continue;
+            string displayed = Strings._S(scope, original[choice]);
+            string line = NativeParameterReplacers.StripRoundMarks(displayed);
+            Check(chinese ? line != original[choice] && displayed.EndsWith(StatusMark) : line == original[choice],
+                "A normal Joppa declamation missed its reviewed line.");
+            string expected = chinese ? "=subject.name=".StartReplace().SetSubject(speaker).ToString() + "喊道：{{W|「" + line + "」}}" + StatusMark
+                : "=subject.Does:yell=, {{W|'=message='}}".StartReplace().SetSubject(speaker).SetArgument("message", line).ToString();
+            foreach (bool dialog in new[] { false, true })
+            {
+                joppaSpeech.Clear();
+                speechParticles.Clear();
+                lastPopup = null;
+                Stat.Rnd = new Random(seed);
+                zealot.ZealotDeclaim(speaker, dialog);
+                Check(joppaSpeech.Select(item => (item.Expectation, item.Dialog)).SequenceEqual(new[] { ("Zealot Yell", dialog), (null, false) })
+                    && joppaSpeech[1].Text == expected && lastPopup == null
+                    && (dialog ? speechParticles.Count == 0 : speechParticles.SequenceEqual(
+                        new[] { ("{{W|" + line + "}}" + (chinese ? StatusMark : ""), true) })),
+                    "The stock Joppa declamation changed delivery, naming or particles: "
+                    + string.Join(" / ", joppaSpeech) + " / " + string.Join(" / ", speechParticles));
+                Check(Stat.Rnd.Next() == next, "The original Joppa speech draw changed.");
+            }
+        }
+        Check(seen.Count == 4, "The Joppa speech probe did not sample all four lines.");
+        foreach (bool frozen in new[] { false, true })
+        {
+            speechAudible = frozen;
+            speaker.Physics._Temperature = frozen ? speaker.Physics.BrittleTemperature : 25;
+            joppaSpeech.Clear();
+            speechParticles.Clear();
+            Stat.Rnd = new Random(71);
+            zealot.ZealotDeclaim(null, false);
+            Check(joppaSpeech.Count == 0 && speechParticles.Count == 0 && Stat.Rnd.Next() == new Random(71).Next(),
+                "An inaudible or frozen Joppa zealot spoke or used a random draw.");
+        }
+    }
+
+    private static void VerifyCallToArmsReport(bool chinese)
+    {
+        var game = The.Game;
+        var old = (game.PlayerName, game.StringGameState, game.IntGameState);
+        try
+        {
+            game.PlayerName = chinese ? "岚旅人" : "Probe Wanderer";
+            game.StringGameState = new Dictionary<string, string>();
+            game.IntGameState = new Dictionary<string, int> {
+                ["CallToArmsChromelings"] = 1, ["CallToArmsBooks"] = 0, ["CallToArmsBookshelves"] = 3,
+                ["CallToArmsCrops"] = 4, ["CallToArmsGadgets"] = 1, ["CallToArmsFurniture"] = 2,
+            };
+            foreach (string deaths in new[] { null, "{{C|A}}", "{{C|A}},{{Y|B}},{{W|C}}" })
+            {
+                if (deaths != null)
+                    game.StringGameState["CallToArmsPersonsKilled"] = deaths;
+                using var text = TextBuilder.Get("Native closing text.");
+                var part = new CallToArmsResult();
+                part.HandleEvent(new PrepareTextEvent { Text = text });
+                string output = text.ToString();
+                Check(output.StartsWith(game.PlayerName, StringComparison.Ordinal) && output.EndsWith("\n\nNative closing text.", StringComparison.Ordinal)
+                    && output.Contains("{{C|A}}") == (deaths != null) && output.Contains("{{Y|B}}") == (deaths?.Contains("B") == true),
+                    "The result dialogue changed order, player name or casualty binding: " + output);
+                Check(chinese ? output.Contains("1 台机器人阵亡，0 本书被烧毁，3 个书架被毁，4 株作物遭破坏，1 件装置被砸碎，还有 2 件家具被毁。" + StatusMark)
+                    && !output.Contains("and ") && (deaths?.Contains("B") != true || output.Contains("{{C|A}}、{{Y|B}}与{{W|C}}"))
+                    : output.Contains(deaths == null ? "One robot perished" : "one robot perished") && output.Contains("no books were burned")
+                        && (deaths == null || output.Contains(deaths.Contains("B") ? "deaths of our friends" : "death of our friend")),
+                    "The selected damage and casualty grammar did not render: " + output);
+            }
+        }
+        finally
+        {
+            (game.PlayerName, game.StringGameState, game.IntGameState) = old;
+        }
+        System.Console.WriteLine("Battle report: original conversation insertion, zero, one and multiple casualties, native counts and colors.");
     }
 
     private static void VerifyPreacherSermons(bool chinese, GameObject player, GameObject speaker, string workshop)

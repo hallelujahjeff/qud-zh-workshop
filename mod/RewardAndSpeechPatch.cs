@@ -7,6 +7,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Reflection.Emit;
     using HarmonyLib;
     using Qud.API;
+    using XRL;
     using XRL.Language;
     using XRL.UI;
     using XRL.World;
@@ -15,6 +16,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Parts;
     using XRL.World.Text;
     using XRL.World.Tinkering;
+    using XRL.World.ZoneParts;
 
     [HarmonyPatch(typeof(GivesRep), nameof(GivesRep.HandleEvent), new[] { typeof(BeforeDeathRemovalEvent) })]
     internal static class WaterRitualCursePopupPatch
@@ -810,6 +812,50 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (!__result && string.IsNullOrEmpty(__instance.Text) && E.Tag != null && Tags.Contains(E.Tag))
                 E.Tag = ClassicInterfaceText.Find("QudL10n.DialogueFaction.Actions", E.Tag) ?? E.Tag;
+        }
+    }
+
+    [HarmonyPatch(typeof(JoppaZealot), nameof(JoppaZealot.ZealotDeclaim), new[] { typeof(GameObject), typeof(bool) })]
+    internal static class JoppaDeclaimDisplayPatch
+    {
+        private static string Particle(string prefix, string line, string suffix)
+            => CharacterSheetText.Frame("QudL10n.DialogueFaction.JoppaDeclaim", "Particle", ("line", line))
+                ?? string.Concat(prefix, line, suffix);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            for (int i = 3; i < code.Count; i++)
+                if (code[i].Calls(concat) && code[i - 3].LoadsConstant("{{W|") && code[i - 1].LoadsConstant("}}"))
+                    code[i].operand = AccessTools.DeclaredMethod(typeof(JoppaDeclaimDisplayPatch), nameof(Particle));
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(ScriptCallToArms), nameof(ScriptCallToArms.GenerateResultConversation))]
+    internal static class CallToArmsReportPatch
+    {
+        private const string Scope = "ScriptCallToArms Result Conversation ";
+
+        private static ReplaceBuilder Template(string context, string raw)
+        {
+            if (ClassicInterfaceText.Find(context, raw) is not string translated)
+                return Strings._T(context, raw);
+            if (context == Scope + "Damage Report")
+                return translated.StartReplace();
+            var builder = NativeParameterReplacers.StripRoundMarks(translated).StartReplace();
+            return context == Scope + "Start" ? builder.SetArgument("player", The.Game.PlayerName) : builder;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var lookup = AccessTools.DeclaredMethod(typeof(IComponent<Zone>), "_T", new[] { typeof(string), typeof(string) });
+            for (int i = 2; i < code.Count; i++)
+                if (code[i].Calls(lookup) && code[i - 2].operand is string context && context.StartsWith(Scope, StringComparison.Ordinal))
+                    code[i].operand = AccessTools.DeclaredMethod(typeof(CallToArmsReportPatch), nameof(Template));
+            return code;
         }
     }
 
