@@ -90,6 +90,7 @@ internal static partial class QuestPreviewProbe
                 VerifyDamageDeaths(chinese, core, stock, catalog);
                 VerifySpecialDeaths(chinese, core, catalog);
                 VerifyReviewedDescriptions(chinese, catalog, stock);
+                VerifyEquipmentDisplayRoutes(chinese, core.Game);
             });
         }
         finally

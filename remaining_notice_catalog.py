@@ -20,6 +20,13 @@ DISGUISE_SCOPES = {
     "ModDisguise Description", "ModDisguise Instance Description Part1", "ModDisguise Instance Description Reputation Lines",
     "Disguise Blueprint Default Display",
 }
+TRAINING_BOOK = "QudL10n.ItemEquipment.TrainingBook"
+GRAFT_ADJECTIVES = "QudL10n.ItemEquipment.GraftekGraft"
+GRAFT_DETAILS = "QudL10n.LOC-007735"
+TRANSMUTATION_TERM = "QudL10n.ItemEquipment.TransmutationTerm"
+MUTATION_SNAPSHOT = "QudL10n.ItemEquipment.MutationSnapshot"
+MUTATION_RULE = "ModImprovedMutationBase Description"
+TRANSMUTATION_FRAMES = {"ModTransmuteOnHit Description", "ModTransmuteOnHit Description Small Chance"}
 REACTION_SCOPES = {
     PREFIX + "LOC-" + loc for loc in
     ("002574", "003005", "003006", "003007", "003008", "003009", "003010", "003011", "003292", "003293")
@@ -446,6 +453,21 @@ def add(catalog, merged, stock_data):
         (PREFIX + "LOC-003292", "One"): "你从=module=取出了=injector=。",
         (PREFIX + "LOC-003292", "Multiple"): "你从=module=取出了多支注射器。",
     })
+    item_scopes = {TRAINING_BOOK, GRAFT_ADJECTIVES, GRAFT_DETAILS, MUTATION_RULE, PREFIX + "LOC-002802",
+                   "QudL10n.LOC-008475"} | TRANSMUTATION_FRAMES
+    for (context, raw), node in inputs.items():
+        if context.startswith(MUTATION_SNAPSHOT + "."):
+            entries[MUTATION_SNAPSHOT, raw] = CLEAN.sub("", value(node))
+        elif context in item_scopes and (context, raw) not in existing:
+            shown = CLEAN.sub("", value(node))
+            if context in TRANSMUTATION_FRAMES:
+                shown = shown.replace("=descriptionTerm=", "=descriptionTerm|reviewZhTransmutationTerm=")
+            elif context == MUTATION_RULE:
+                shown = shown.replace("=mutationName=", "=mutationName|reviewZhMutationSnapshot=")
+            entries[context, raw] = shown
+    entries[TRANSMUTATION_TERM, "a gemstone"] = CLEAN.sub("", value(inputs["ModTransmute =descriptionTerm=", "a gemstone"]))
+    entries[TRAINING_BOOK, "Attribute"] = "阅读后可提高=attribute=。"
+    fragments.update({MUTATION_SNAPSHOT, TRANSMUTATION_TERM})
     construction_scopes = {
         "QudL10n.ItemEquipment.Crafting.MakerMark", "QudL10n.ItemEquipment.Crafting.Loading",
         "QudL10n.QuestJournal.GolemArmament", "QudL10n.QuestJournal.GolemRules",

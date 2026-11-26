@@ -8,8 +8,30 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.Blueprints;
     using XRL.World;
     using XRL.World.Capabilities;
+    using XRL.World.Effects;
     using XRL.World.Text;
     using XRL.World.Text.Delegates;
+
+    [HarmonyPatch(typeof(Disguised), nameof(Disguised.CollectStats))]
+    internal static class DisguiseAppearancePatch
+    {
+        private static void Postfix(Disguised __instance, XRL.Templates.StatCollector stats)
+        {
+            string raw = __instance.Appearance;
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(raw) || string.IsNullOrEmpty(__instance.BlueprintName))
+                return;
+            string display = GeneratedBlueprintText.Name(__instance.BlueprintName, raw);
+            if (display == raw && (raw.StartsWith("a ", System.StringComparison.Ordinal) || raw.StartsWith("an ", System.StringComparison.Ordinal)))
+            {
+                string name = raw.Substring(raw.IndexOf(' ') + 1);
+                string localized = GeneratedBlueprintText.Name(__instance.BlueprintName, name);
+                if (localized != name)
+                    display = localized;
+            }
+            if (display != raw)
+                stats.Set("Appearance", display);
+        }
+    }
 
     [HarmonyPatch(typeof(Effect), nameof(Effect.GetDetails))]
     internal static class EmptyEffectDetailsPatch

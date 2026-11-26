@@ -11,7 +11,10 @@ using XRL.Collections;
 using XRL.Core;
 using XRL.Liquids;
 using XRL.Rules;
+using XRL.Templates;
+using XRL.UI;
 using XRL.World;
+using XRL.World.AI.GoalHandlers;
 using XRL.World.Anatomy;
 using XRL.World.Capabilities;
 using XRL.World.Effects;
@@ -23,6 +26,159 @@ using XRL.World.Tinkering;
 
 internal static partial class QuestPreviewProbe
 {
+    private static List<string> trainingBookPopups;
+
+    private static void CaptureTrainingBookPopup(string message, string title, string sound, bool copyScrap, bool capitalize,
+        bool dimBackground, bool logMessage, Genkit.Location2D location) => trainingBookPopups.Add(message);
+
+    private static IEnumerable<CodeInstruction> CaptureTrainingBookRead(IEnumerable<CodeInstruction> instructions)
+        => instructions.MethodReplacer(AccessTools.Method(typeof(Popup), nameof(Popup.Show)),
+            AccessTools.Method(typeof(QuestPreviewProbe), nameof(CaptureTrainingBookPopup)));
+
+    private static void VerifyEquipmentDisplayRoutes(bool chinese, XRLGame game)
+    {
+        GameObject Item(string name)
+        {
+            var item = new GameObject { Render = new Render { DisplayName = name }, GenderName = "neuter", PronounSetName = "" };
+            GC.SuppressFinalize(item);
+            item.SetBlueprint(new GameObjectBlueprint { Name = name });
+            return item;
+        }
+
+        string Inspect(IPart part)
+        {
+            var e = new GetShortDescriptionEvent { Object = part.ParentObject };
+            part.HandleEvent(e);
+            return e.Postfix.ToString();
+        }
+
+        void Rule(IPart part, string zh, string en)
+        {
+            string actual = Inspect(part);
+            Check(actual.Contains("{{rules|") && actual.Contains(chinese ? zh + StatusMark : en),
+                part.GetType().Name + " emitted an unexpected rule: " + actual);
+        }
+
+        var book = new TrainingBook { ParentObject = Item("fixture book"), Attribute = "Strength" };
+        string them = book.ParentObject.them;
+        Rule(book, "阅读后可提高力量。", "Increases the Strength of anyone who reads " + them + ".");
+        var factoryField = AccessTools.Field(typeof(SkillFactory), "_Factory");
+        var savedFactory = factoryField.GetValue(null);
+        try
+        {
+            var skill = new SkillEntry { Class = "Cudgel", Name = "Cudgel", BaseDisplayName = "短棍" };
+            var power = new PowerEntry { Class = "Cudgel_Bludgeon", Name = "Bludgeon", BaseDisplayName = "钝击" };
+            var factory = (SkillFactory)Activator.CreateInstance(typeof(SkillFactory), nonPublic: true);
+            factory.SkillByClass.Add(skill.Class, skill);
+            factory.PowersByClass.Add(power.Class, power);
+            factoryField.SetValue(null, factory);
+            book.Attribute = null;
+            book.Skill = skill.Class;
+            Rule(book, "阅读后可学会短棍。", "Teaches Cudgel to anyone who reads " + them + ".");
+            book.Skill = power.Class;
+            Rule(book, "阅读后可学会钝击。", "Teaches Bludgeon to anyone who reads " + them + ".");
+            book.Skill = "missing-fixture-skill";
+            Check(Inspect(book) == "", "An unresolved training skill produced a rule.");
+        }
+        finally { factoryField.SetValue(null, savedFactory); }
+
+        var reader = Item("fixture reader");
+        reader.Statistics["Strength"] = new Statistic(new StatisticBlueprint { Name = "Strength", Minimum = 1 }) { Owner = reader, _Value = 10 };
+        book.Attribute = "Strength";
+        book.Skill = null;
+        book.ParentObject.SetStringProperty("BookID", "workshop-training-fixture");
+        var previousBody = game.Player._Body;
+        var notice = new Harmony("qud.zh.probe.training-book");
+        var read = AccessTools.Method(typeof(TrainingBook), nameof(TrainingBook.HandleEvent), new[] { typeof(InventoryActionEvent) });
+        trainingBookPopups = new List<string>();
+        try
+        {
+            notice.Patch(read, transpiler: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), nameof(CaptureTrainingBookRead))));
+            game.Player._Body = reader;
+            var action = new InventoryActionEvent { Command = "Read", Actor = reader, Item = book.ParentObject };
+            read.Invoke(book, new[] { action });
+            read.Invoke(book, new[] { action });
+            Check(reader.Statistics["Strength"].BaseValue == 11 && book.HasRead(reader) && trainingBookPopups.SequenceEqual(new[] {
+                chinese ? "你的力量提高了 {{G|1}} 点！" + StatusMark : "Your Strength is increased by {{G|1}}!",
+            }), $"The training-book read produced stat {reader.Statistics["Strength"].BaseValue}, read flag {book.HasRead(reader)}, "
+                + $"player {reader.IsPlayer()} and popups [{string.Join(" / ", trainingBookPopups)}].");
+        }
+        finally
+        {
+            notice.Unpatch(read, HarmonyPatchType.Transpiler, notice.Id);
+            game.Player._Body = previousBody;
+            trainingBookPopups = null;
+        }
+
+        var transmutation = new ModTransmuteOnHit { ParentObject = Item("fixture weapon"), DescriptionTerm = "a gemstone" };
+        transmutation.ChancePerThousand = 9;
+        Rule(transmutation, "命中时有小概率将敌人变成一块宝石。", "Small chance to transmute an enemy into a gemstone on hit.");
+        foreach (var (chance, percent) in new[] { (10, 1), (27, 2) })
+        {
+            transmutation.ChancePerThousand = chance;
+            Rule(transmutation, $"命中时有 {percent}% 的概率将敌人变成一块宝石。", $"{percent}% chance to transmute an enemy into a gemstone on hit.");
+            Check(transmutation.DescriptionTerm == "a gemstone" && transmutation.ChancePerThousand == chance,
+                "Inspection changed a transmutation setting.");
+        }
+        transmutation.DescriptionTerm = "{{C|opal fixture}}";
+        Rule(transmutation, "命中时有 2% 的概率将敌人变成{{C|opal fixture}}。", "2% chance to transmute an enemy into {{C|opal fixture}} on hit.");
+        var creature = Item("fixture creature");
+        creature.GetBlueprint().Tags = new Dictionary<string, string> { ["Creature"] = "" };
+        Check(Inspect(new ModTransmuteOnHit { ParentObject = creature }) == "",
+            "The creature transmutation part produced an item-only rule.");
+
+        var mutation = new ModImprovedClairvoyance { ParentObject = transmutation.ParentObject, Tier = 3 };
+        foreach (var (raw, expected) in new[] { ("Clairvoyance", "千里眼"), ("Confusion", "混乱"),
+            ("Electrical Generation", "发电"), ("Light Manipulation", "光之操控"), ("Teleportation", "传送"),
+            ("Temporal Fugue", "时间错位"), ("{{C|custom fixture}}", "{{C|custom fixture}}") })
+        {
+            mutation.MutationDisplayName = raw;
+            Rule(mutation, $"获得 3 级的{expected}。若已拥有此变异，其等级提高 3 级。",
+                $"Grants you {raw} at level 3. If you already have {raw}, its level is increased by 3.");
+            Check(mutation.MutationDisplayName == raw && mutation.Tier == 3, "Inspection changed the mutation snapshot or tier.");
+        }
+
+        var graft = new GraftekGraft { ParentObject = Item("fixture grafted") };
+        foreach (var (type, raw, adjective, color, en, zh) in new[] {
+            (1, "grafted", "经嫁接改造的", "c", "Twining metallic musculature has been grotesquely merged with =pronouns.possessive= body.", "盘绕的金属肌束以怪诞的方式融进了身躯。"),
+            (2, "cyberized", "经机械改造的", "c", "Shining metallic veins pulse beneath =pronouns.possessive= skin.", "发亮的金属脉管在皮下搏动。"),
+            (3, "chromed", "镀铬的", "C", "=pronouns.Possessive= skin is tesselated in tiny chrome scales.", "皮肤上镶满了细小的铬鳞。"),
+        })
+        {
+            graft.GraftType = type;
+            foreach (var (sort, reference) in new[] { (false, false), (true, false), (false, true) })
+            {
+                var name = new GetDisplayNameEvent { Object = graft.ParentObject, ForSort = sort, Reference = reference };
+                graft.HandleEvent(name);
+                Check(reference ? !name.DB.ContainsKey(raw) && !name.DB.ContainsKey(adjective) && name.DB.ColorPriority != 20
+                    : name.DB.ContainsKey(chinese && !sort ? adjective : raw) && name.DB.Color == color && name.DB.ColorPriority == 20,
+                    "The graft adjective changed its sort, color or reference behavior.");
+            }
+            var unknown = new GetUnknownShortDescriptionEvent { Object = graft.ParentObject };
+            graft.HandleEvent(unknown);
+            string details = "\n" + (chinese ? zh + StatusMark : en);
+            Check(Inspect(graft) == details && unknown.Postfix.ToString() == details,
+                "Both known and unknown graft descriptions must emit the same complete clause.");
+        }
+
+        var module = new CyberneticsMedassistModule { ParentObject = Item("fixture medassist") };
+        var stats = new StatCollector();
+        string Loadout()
+        {
+            module.CollectStats(stats);
+            return stats.Get("Loadout");
+        }
+        Check(Loadout() == "", "Missing module inventory produced a loadout.");
+        module.ParentObject.Inventory = new Inventory { ParentObject = module.ParentObject };
+        string header = chinese ? "\n{{c|当前装载：}}" : "\n{{c|Current loadout:}}";
+        Check(Loadout() == header + (chinese ? " {{y|无注射器}}" + StatusMark : " {{y|no injectors}}"), "The empty module loadout changed format.");
+        var injectors = new[] { Item("{{C|first fixture}}"), Item("{{R|second fixture}}") };
+        module.ParentObject.Inventory.Objects.AddRange(injectors);
+        Check(Loadout() == header + string.Concat(injectors.Select(item => "\n · " + item.DisplayName))
+            && module.ParentObject.Inventory.Objects.SequenceEqual(injectors), "The full loadout changed injector order, color or identity.");
+        Console.WriteLine("Equipment displays: training descriptions and read guard, transmutation thresholds, mutation snapshots, graft descriptions and injector loadout passed.");
+    }
+
     private static void VerifyReviewedDescriptions(bool chinese, string catalog, string stock)
     {
         const string ns = "HallelujahJeff.QudZhWorkshopProbe.";

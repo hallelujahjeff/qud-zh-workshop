@@ -577,3 +577,11 @@
 06003C15,XRL.Liquids.Parts.GlitchOnPour.PourIntoCell,0.193.0,倾倒后的两条纪事,核对原液体字段与纪事出口，渲染原版值和语言包别名
 0600916F,XRL.World.Parts.LiquidVolume.HandleEvent,0.193.0,复验冻结死因,验证原冻结死亡调用复用现有中文与原死因字段
 0600600D,XRL.World.GameObject.Destroy,0.193.0,复验原死亡显示,实跑同伴弹窗和日志以及玩家被摧毁、抹去和意识消逝
+060096BA,XRL.World.Parts.TrainingBook.HandleEvent,0.194.0,训练书检视,实跑属性、技能和招式三条原分支。技能名称复用原技能 XML。
+060096BC,XRL.World.Parts.TrainingBook.HandleEvent,0.194.0,训练书阅读弹窗,双语实跑首次和重复阅读。属性只增加一点并保持颜色。
+0600B57D,XRL.World.Parts.ModTransmuteOnHit.HandleEvent,0.194.0,命中异变说明,实跑 9‰、10‰、27‰ 以及自定义产物和生物过滤。
+0600B5D6,XRL.World.Parts.ModImprovedMutationBase.HandleEvent,0.194.0,设备变异增幅说明,双语实跑六种存储名称及一个带色自定义名称。等级与原字段保留。
+060079E2,XRL.World.AI.GoalHandlers.GraftekGraft.HandleEvent,0.194.0,嫁接改造名称形容词,实跑三个名称、颜色、排序键与引用名称分支。
+060079E5,XRL.World.AI.GoalHandlers.GraftekGraft.AddShortDescription,0.194.0,嫁接改造检视说明,三个句式均核对普通及未鉴定的检视入口。
+06008827,XRL.World.Effects.Disguised.CollectStats,0.194.0,伪装详情,原版效果模板实跑带冠词、带色、缺省及自定义外观。复用蓝图词条。
+06009EF2,XRL.World.Parts.CyberneticsMedassistModule.AppendCurrentLoadout,0.194.0,医疗辅助模块装载清单,原版状态采集实跑无库存、空库存和两支注射器并核对名称、顺序和颜色。

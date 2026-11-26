@@ -7,12 +7,140 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Reflection.Emit;
     using Cysharp.Text;
     using HarmonyLib;
+    using XRL;
     using XRL.Language;
+    using XRL.World.AI.GoalHandlers;
     using XRL.World;
     using XRL.World.Parts;
     using XRL.World.Skills;
     using XRL.World.Text;
     using XRL.World.Text.Attributes;
+
+    [HasVariableReplacer]
+    public static class EquipmentDescriptionReplacers
+    {
+        [VariablePostProcessor(new[] { "reviewZhTransmutationTerm" })]
+        public static string TransmutationTerm(VariableContext context)
+            => ClassicInterfaceText.Compact("QudL10n.ItemEquipment.TransmutationTerm",
+                NativeParameterReplacers.StripRoundMarks(context.Value.ToString()));
+
+        [VariablePostProcessor(new[] { "reviewZhMutationSnapshot" })]
+        public static string MutationSnapshot(VariableContext context)
+            => ClassicInterfaceText.Compact("QudL10n.ItemEquipment.MutationSnapshot",
+                NativeParameterReplacers.StripRoundMarks(context.Value.ToString()));
+    }
+
+    [HarmonyPatch]
+    internal static class TrainingBookNoticePatch
+    {
+        private const string Scope = "QudL10n.ItemEquipment.TrainingBook";
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.Method(typeof(TrainingBook), nameof(TrainingBook.HandleEvent), new[] { typeof(GetShortDescriptionEvent) }),
+            AccessTools.Method(typeof(TrainingBook), nameof(TrainingBook.HandleEvent), new[] { typeof(InventoryActionEvent) }),
+        };
+
+        private static string Render(string original, TrainingBook book, string route)
+        {
+            if (!QuestText.IsChinese)
+                return original;
+            if (route == "Skill")
+            {
+                var factory = SkillFactory.Factory;
+                IPartEntry entry;
+                if (factory.SkillByClass.TryGetValue(book.Skill, out var skill))
+                    entry = skill;
+                else if (factory.PowersByClass.TryGetValue(book.Skill, out var power))
+                    entry = power;
+                else
+                    return original;
+                string name = NativeParameterReplacers.StripRoundMarks(entry.GetDisplayName());
+                return CharacterSheetText.Frame(Scope, "Skill", ("skill", name)) ?? original;
+            }
+            string attribute = CharacterSheetText.StatName(book.Attribute) ?? book.Attribute;
+            string scope = route == "Increased" ? "QudL10n.RightPanelLog.LOC-002802" : Scope;
+            return CharacterSheetText.Frame(scope, route, ("attribute", attribute)) ?? original;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            bool description = original.GetParameters()[0].ParameterType == typeof(GetShortDescriptionEvent);
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), description ? new[] { typeof(string[]) }
+                : new[] { typeof(string), typeof(string), typeof(string) });
+            var sites = new List<(int Index, string Key)>();
+            for (int i = 0; i < code.Count; i++)
+            {
+                string key = code[i].operand as string switch {
+                    "Increases the " when description => "Attribute",
+                    "Teaches " when description => "Skill",
+                    "Your " when !description => "Increased",
+                    _ => null,
+                };
+                if (key == null)
+                    continue;
+                int combined = code.FindIndex(i + 1, op => op.Calls(concat));
+                if (combined > 0 && combined - i < 30)
+                    sites.Add((combined + 1, key));
+            }
+            foreach (var (index, key) in sites.AsEnumerable().Reverse())
+                code.InsertRange(index, new[] { new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldstr, key),
+                    CodeInstruction.Call(typeof(TrainingBookNoticePatch), nameof(Render)) });
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class GraftekDescriptionPatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.Method(typeof(GraftekGraft), nameof(GraftekGraft.HandleEvent), new[] { typeof(GetDisplayNameEvent) }),
+            AccessTools.Method(typeof(GraftekGraft), nameof(GraftekGraft.AddShortDescription)),
+        };
+
+        private static string Adjective(string raw, GetDisplayNameEvent e)
+            => e.ForSort ? raw : ClassicInterfaceText.Compact("QudL10n.ItemEquipment.GraftekGraft", raw);
+
+        private static string Description(string raw) => ClassicInterfaceText.Find("QudL10n.LOC-007735", raw) ?? raw;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            bool adjective = original.Name == nameof(GraftekGraft.HandleEvent);
+            foreach (var op in instructions)
+            {
+                yield return op;
+                if (op.opcode != OpCodes.Ldstr || op.operand is not string text)
+                    continue;
+                if (adjective && text is "grafted" or "cyberized" or "chromed")
+                {
+                    yield return new CodeInstruction(OpCodes.Ldarg_1);
+                    yield return CodeInstruction.Call(typeof(GraftekDescriptionPatch), nameof(Adjective));
+                }
+                else if (!adjective && text.StartsWith("\n", StringComparison.Ordinal))
+                    yield return CodeInstruction.Call(typeof(GraftekDescriptionPatch), nameof(Description));
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(CyberneticsMedassistModule), nameof(CyberneticsMedassistModule.AppendCurrentLoadout))]
+    internal static class MedassistLoadoutPatch
+    {
+        private const string Scope = "QudL10n.LOC-008475";
+        private static string Header(string raw) => ClassicInterfaceText.Compact(Scope, raw);
+        private static string Empty(string raw) => ClassicInterfaceText.Find(Scope, raw) ?? raw;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            foreach (var op in instructions)
+            {
+                yield return op;
+                if (op.LoadsConstant("\n{{c|Current loadout:}}"))
+                    yield return CodeInstruction.Call(typeof(MedassistLoadoutPatch), nameof(Header));
+                else if (op.LoadsConstant(" {{y|no injectors}}"))
+                    yield return CodeInstruction.Call(typeof(MedassistLoadoutPatch), nameof(Empty));
+            }
+        }
+    }
 
     [HarmonyPatch(typeof(Armor), nameof(Armor.HandleEvent), new[] { typeof(GetShortDescriptionEvent) })]
     internal static class ArmorRuleDisplayPatch

@@ -20,7 +20,8 @@ from ability_status_catalog import SCOPE as STATUS_SCOPE
 from ability_lifecycle_catalog import SCOPE as ABILITY_SCOPE, TUTORIAL_APPENDIX
 from classic_interface_catalog import OPTION_VALUE_PREFIX, SCOPES as CLASSIC_INTERFACE_SCOPES
 from remaining_notice_catalog import (CAMPFIRE_MEAL, CLONE_NAME, DISGUISE, EQUIP_DROP_ERROR, GOLEM_COMPLETION_RAW,
-                                      GOLEM_DESCRIPTION, INVENTORY_ABILITY, REACTION_SCOPES, SURVIVAL_DISPLAY)
+                                      GOLEM_DESCRIPTION, GRAFT_DETAILS, INVENTORY_ABILITY, MUTATION_RULE, REACTION_SCOPES,
+                                      SURVIVAL_DISPLAY, TRAINING_BOOK, TRANSMUTATION_FRAMES)
 from player_turn_catalog import LITERALS as PLAYER_TURN_SCOPES, MOVEMENT as TURN_MOVEMENT, SEED as TURN_SEED
 from mutation_catalog import MUTATION_WORKFLOW_SCOPES
 from chargen_catalog import CHARACTER_SHEET_SCOPES, LEGACY_PRONOUN_SCOPES
@@ -324,6 +325,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(SURVIVAL_DISPLAY)
     runtime_only.add(CLONE_NAME)
     runtime_only.update({CAMPFIRE_MEAL, EQUIP_DROP_ERROR, INVENTORY_ABILITY[0]})
+    runtime_only.update({TRAINING_BOOK, "QudL10n.RightPanelLog.LOC-002802"})
     runtime_only.update({JOPPA_LANDMARK, LANDMARK, *SIGNPOST})
     runtime_only.update(context for context, _ in fields if context.startswith(LANDMARK_DIRECTIONS))
     runtime_only.update({POWER_SWITCH, POWER_DEVICE, POWER_FAILURE, PROCESSING, THROWN_IMPACT, TONIC_TARGET, TONIC_USE})
@@ -395,6 +397,8 @@ def verify(game, merged, review, audit, out, payload):
         if BAETYL_FRAMES.get(case["context"]) == case["id"]:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if case["context"] in {GOSSIP_FRAME, TEMPERATURE_REACHED, "ZoneManager StrataText"} or case["context"] in HISTORY_LEAF_OUTPUTS:
+            fixtures[index] = case = dict(case, suffix=STATUS_MARK)
+        if case["context"] in TRANSMUTATION_FRAMES | {GRAFT_DETAILS, MUTATION_RULE}:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if case["context"].startswith((REALITY_FAILURE, SHORT_CIRCUIT)):
             fixtures[index] = case = dict(case, expected=case["expected"].replace("迸出四溅的火花", "突然火花四溅"), suffix=STATUS_MARK)
