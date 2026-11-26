@@ -516,6 +516,76 @@ internal static partial class QuestPreviewProbe
         Console.WriteLine("Circulatory damage: six stock liquids and installed aliases, original bleed ticks, nose and cerebral labels, zero damage and fragment outlets.");
     }
 
+    private static void VerifyChargeDamageNotices(bool chinese, GameObject player, GameObject source, Action<bool> reset)
+    {
+        var producer = PatchProcessor.GetOriginalInstructions(AccessTools.DeclaredMethod(typeof(MultiHorns), nameof(MultiHorns.PerformCharge)));
+        var takeDamage = AccessTools.Method(typeof(GameObject), nameof(GameObject.TakeDamage),
+            new[] { typeof(int), typeof(string), typeof(string), typeof(string), typeof(string), typeof(GameObject),
+                typeof(GameObject), typeof(GameObject), typeof(GameObject), typeof(GameObject), typeof(bool), typeof(bool),
+                typeof(bool), typeof(bool), typeof(bool), typeof(bool), typeof(bool), typeof(bool), typeof(bool),
+                typeof(int), typeof(int), typeof(string), typeof(DamageBlueprint) });
+        var inputs = new[] {
+            ("from %t charge!", "$owner冲锋"),
+            ("from being slammed into a wall by %t charge!", "被$owner冲锋撞到一堵墙上"),
+            ("from being slammed into {{W|2}} walls by %t charge!", "被$owner冲锋撞到{{W|两}}堵墙上"),
+            ("from being slammed into {{W|12}} walls by %t charge!", "被$owner冲锋撞到{{W|12}}堵墙上"),
+        };
+        Check(producer.Count(op => op.Calls(takeDamage)) == 1 && inputs.Take(3).All(row => producer.Any(op => op.LoadsConstant(row.Item1)))
+            && producer.Any(op => op.LoadsConstant("from being slammed into {{W|"))
+            && producer.Any(op => op.LoadsConstant("}} walls by %t charge!")), "The four original charge damage forms no longer share one consumer.");
+        foreach (var (raw, pattern) in inputs)
+        foreach (var (amount, fragment) in new[] { (7, false), (0, false), (7, true) })
+            Sample(player, raw, pattern, source, "damage", "伤害", amount, fragment);
+        Sample(player, inputs[0].Item1, inputs[0].Item2, player, "{{icy|cold damage}}", "{{icy|寒冷伤害}}", 1, false);
+        Sample(player, inputs[1].Item1, inputs[1].Item2, null, "damage", "伤害", 0, false);
+        source.Statistics["Hitpoints"] = new Statistic(new StatisticBlueprint { Name = "Hitpoints", Minimum = 0 }) { _Value = 100, Owner = source };
+        try
+        {
+            Sample(source, inputs[0].Item1, inputs[0].Item2, player, "damage", "伤害", 7, false);
+            Sample(player, inputs[2].Item1, inputs[2].Item2, source, "damage", "伤害", 0, false, silent: true);
+        }
+        finally
+        {
+            source.Statistics.Remove("Hitpoints");
+        }
+        Console.WriteLine("Wrecking Charge: four stock causes and twelve output forms, preserved damage and original owner references.");
+
+        void Sample(GameObject target, string raw, string pattern, GameObject owner, string damageType, string translatedType,
+            int amount, bool fragment, bool silent = false)
+        {
+            reset(false);
+            var damage = new Damage(amount);
+            damage.AddAttributes("Unavoidable IgnoreResist");
+            var request = Event.New("TakeDamage").SetParameter("Damage", damage).SetParameter("Message", raw)
+                .SetParameter("Owner", owner).SetParameter("Attacker", owner).SetParameter("ShowDamageType", damageType)
+                .SetFlag("NoSetTarget", true).SetFlag("NoDamageMessage", fragment).SetFlag("SilentIfNoDamage", silent)
+                .SetFlag("ShowForInanimate", target != player).SetFlag("IgnoreVisibility", target != player);
+            bool result = target.Physics.ProcessTakeDamage(request);
+            Check(result && target.hitpoints == 100 - amount && damage.Amount == amount
+                && request.GetStringParameter("Message") == raw && request.GetGameObjectParameter("Owner") == owner,
+                "Charge damage changed the HP or source.");
+            if (silent)
+            {
+                Check(stepOutput.Count == 0, "The original silent charge request emitted a log.");
+                return;
+            }
+            string possessive = owner == null ? "the" : owner == player ? "your" : "guide's";
+            string english = raw.Replace("%t", possessive);
+            if (!fragment)
+                english = (target == player ? "You take " : "Guide takes ") + (amount > 0 ? amount + " " + damageType : "no damage") + " " + english;
+            string cause = pattern.Replace("$owner", owner == null ? "" : owner == target ? "自己的" : owner == player ? "你的" : "{{R|向导}}的");
+            string subject = target == player ? "你" : "{{R|向导}}";
+            string localized = (fragment ? "，源于" + cause + "！"
+                : amount > 0 ? subject + "因" + cause + "受到" + amount + "点" + translatedType + "！"
+                    : subject + "没有因" + cause + "受到伤害！") + StatusMark;
+            string actual = stepOutput.Count == 1 ? stepOutput[0].Message : string.Join(" / ", stepOutput);
+            Check(stepOutput.Count == 1 && stepOutput[0].Channel == "log"
+                && (chinese ? actual.Contains(localized, StringComparison.Ordinal)
+                    : ColorUtility.StripFormatting(actual).Equals(ColorUtility.StripFormatting(english), StringComparison.OrdinalIgnoreCase)),
+                "Charge damage changed the original color or output: " + actual + " / " + (chinese ? localized : english));
+        }
+    }
+
     private static void VerifyGasDamageNotices(bool chinese, XRLCore core, string stock, Func<string, GameObject> makeObject)
     {
         var config = XElement.Load(Path.Combine(stock, "ObjectBlueprints/PhysicalPhenomena.xml"));
@@ -557,6 +627,7 @@ internal static partial class QuestPreviewProbe
             Prefix(AccessTools.Method(typeof(Cell), nameof(Cell.IsVisible), Type.EmptyTypes), nameof(FixtureNoCellVisibility));
             Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.CanHaveNosebleed)), nameof(CirculatoryNoseFixture));
             VerifyCirculatoryDamage(chinese, stock, player, creator, Start);
+            VerifyChargeDamageNotices(chinese, player, creator, Start);
             foreach (var (objectName, blueprintName, cause, label) in new[] {
                 ("AcidGas", "AcidGas", "{{G|acid}}", "{{G|酸雾}}"),
                 ("DefoliantGas", "DefoliantGas", "{{y|defoliant}}", "{{y|脱叶剂}}"),

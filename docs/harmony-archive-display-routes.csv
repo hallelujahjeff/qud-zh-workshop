@@ -529,3 +529,6 @@
 06008F98,XRL.World.Effects.Cudgel_SmashingUp.FireEvent,0.186.0,拆毁剩余回合,双语实跑多回合、单回合和归零
 06008B29,XRL.World.Effects.Mutating.HandleEvent,0.186.0,基因失稳结果,实跑变异、缺陷和变异点的弹窗。复核色标、应用顺序和 NPC 静默分支
 060082B9,XRL.World.Effects.Asleep.HandleEvent,0.186.0,核验睡眠日志,实跑定时和不定时睡眠。保留行动限制和去重
+0600CBE2,XRL.World.Parts.Mutation.MultiHorns.PerformCharge,0.187.0,破坏性冲锋伤害,核对四种原伤害字符串汇入同一 TakeDamage 入口。双语实跑伤害日志、零伤害和原因片段
+06008A71,XRL.World.Effects.LatchedOnto.WhatSubjectIsHeldBy,0.187.0,钳制来源回退,武器消失后沿用原清除引用。双语实跑移动拦截和成功挣脱的两个出口
+06009A78,XRL.World.Parts.EngulfingClones.FireEvent,0.187.0,核验折射克隆已有覆盖,原调用实跑单个、多个和常态晶格阻断。核对尝试次数、冷却及参与角色

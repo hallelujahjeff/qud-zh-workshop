@@ -994,7 +994,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 case "LOC-002100":
                     detail = NarrativeDisplayPatch.Tail(extra, site == "LOC-002094" ? "free from " : "held in place by ");
                     if (detail == "being latched onto")
+                    {
                         detail = Text("Constraint");
+                        if (site == "LOC-002100")
+                            key += ":unknown";
+                    }
                     else
                         detail = NarrativeDisplayPatch.Reference(detail);
                     break;

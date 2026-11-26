@@ -82,6 +82,7 @@ REALITY_STATUS_TEXT = (
     ("AmbientRealityStabilized Effect Removal Popup", "The astral friction diffuses."),
 )
 CHARGE_FAILURES = "QudL10n.RightPanelLog.ChargeActions"
+CHARGE_DAMAGE = "QudL10n.RightPanelLog.ChargeDamage"
 JUKE_FAILURES = "QudL10n.CombatDamage.Feedback"
 REPUTATION_CHANGE = "QudL10n.RightPanelLog.Reputation"
 REPUTATION_PROMOTION = "QudL10n.RightPanelLog.ReputationRank"
@@ -565,6 +566,10 @@ def add(catalog, merged, release, audit):
     maximum = value(inputs[JUKE_FAILURES, "ChargeRange"])
     write(CHARGE_FAILURES, "MinimumRange", CLEAN.sub("", minimum).replace(" =count= ", "=count=") + MARK)
     write(CHARGE_FAILURES, "MaximumRange", CLEAN.sub("", maximum).replace("=range=", "=count=") + MARK)
+    for cause in ("Charge", "WallOne", "WallTwo", "Walls"):
+        for shape in ("Fragment", "Hit", "Zero"):
+            key = cause + shape
+            write(CHARGE_DAMAGE, key, CLEAN.sub("", value(inputs[CHARGE_DAMAGE, key])) + MARK)
     for key in ("JukeRooted", "JukeOccupied"):
         write(JUKE_FAILURES, key, CLEAN.sub("", value(inputs[JUKE_FAILURES, key])) + MARK)
     juke_solid = value(inputs["QudL10n.LOC-014778", "You cannot juke into =target.exactDefiniteName=."])

@@ -120,6 +120,7 @@ def generate(release, audit, catalog, native_review=None):
                            "LOC-005900", "LOC-005905", "LOC-005922", "LOC-005997", "LOC-006001", "LOC-006007", "LOC-006012",
                            "LOC-006017", "LOC-006073", "LOC-006148"}
                    or suffix == ":custom" and loc in {"LOC-005862", "LOC-005867"}
+                   or suffix == ":unknown" and loc == "LOC-002100"
                    or suffix == ":extra" and loc in {"LOC-004560", "LOC-004568", "LOC-004576", "LOC-004584"})
         ET.SubElement(overlay, "string", Context=SCOPE, ID=f"{SCOPE}:{loc}{suffix}",
                       Value=display + "〔第2轮〕" if revised else display)
@@ -373,6 +374,7 @@ def generate(release, audit, catalog, native_review=None):
     add("State", ":stuck in", "困在=target=里")
     add("State", ":grabbed by", "被=target=抓住")
     register("Constraint", "", "QudL10n.RightPanelLog.LatchedOnto", "being latched onto")
+    register("LOC-002100", ":unknown", "QudL10n.RightPanelLog.LatchedOnto", "Blocked.Unknown", actor_only=True)
     release_text = texts["QudL10n.RightPanelLog.LatchedOnto", "Release"]
     for suffix, value in (("Other", release_text), ("Player", release_text.replace("=subject==color=。", "=subject=。"))):
         ET.SubElement(overlay, "string", Context=SCOPE, ID=f"{SCOPE}:Release:{suffix}", Value=value)

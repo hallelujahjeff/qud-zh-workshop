@@ -536,6 +536,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class CommonDamageNoticePatch
     {
         private const string LegacyScope = "QudL10n.RightPanelLog.LegacyDamage";
+        private const string ChargeScope = "QudL10n.RightPanelLog.ChargeDamage";
         private static readonly (string Anchor, int Before)[] DisplaySites = {
             ("Physics TakeDamage Message - Pre-Completed", 13),
             ("Physics TakeDamage Message - Player", 14),
@@ -549,6 +550,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return original;
             if (fragment && MeleeNoticeText.DisplayHit(raw, source, physics.ParentObject) is string hit)
                 return hit;
+            if (ChargeDamage(raw, physics.ParentObject, source, damage.Amount, damageType, fragment) is string charge)
+                return charge;
             if (CirculatoryNoticeText.DamageKind(raw, damage) is string loss)
             {
                 string lossShape = fragment ? "Fragment" : damage.Amount > 0 ? "Positive" : "Zero";
@@ -679,6 +682,42 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     damageType = "{{icy|cold damage}}";
             }
             return builder.SetArgument("source", attacker, Silent: true).SetArgument("damageType", damageType ?? "damage", Silent: true).ToString();
+        }
+
+        private static string ChargeDamage(string raw, GameObject target, GameObject source, int amount, string damageType, bool fragment)
+        {
+            int walls = 0;
+            string cause = raw switch
+            {
+                "from %t charge!" => "Charge",
+                "from being slammed into a wall by %t charge!" => "WallOne",
+                "from being slammed into {{W|2}} walls by %t charge!" => "WallTwo",
+                _ => null,
+            };
+            if (cause == null)
+            {
+                const string prefix = "from being slammed into {{W|";
+                const string suffix = "}} walls by %t charge!";
+                if (raw?.StartsWith(prefix, StringComparison.Ordinal) != true || !raw.EndsWith(suffix, StringComparison.Ordinal))
+                    return null;
+                var number = raw.AsSpan(prefix.Length, raw.Length - prefix.Length - suffix.Length);
+                if (!int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out walls)
+                    || walls < 3 || number[0] == '0')
+                    return null;
+                cause = "Walls";
+            }
+            string shape = fragment ? "Fragment" : amount > 0 ? "Hit" : "Zero";
+            if (!Strings.TryGetString(ChargeScope, cause + shape, out string template) || string.IsNullOrEmpty(template))
+                return null;
+
+            string attacker = source == null ? "" : source == target ? "自己的"
+                : NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(source)) + "的";
+            string victim = fragment ? "" : CombatNoticeText.Actor(target);
+            if (!fragment && !target.IsPlayer() && target.Holder is GameObject owner)
+                victim = CombatNoticeText.Actor(owner) + "的" + victim;
+            return template.StartReplace().SetArgument("subject", NativeParameterReplacers.StripRoundMarks(victim), Silent: true)
+                .SetArgument("owner", attacker, Silent: true).SetArgument("count", walls, Silent: true)
+                .SetArgument("amount", amount, Silent: true).SetArgument("damageType", damageType ?? "damage", Silent: true).ToString();
         }
 
         private static string GasDetail(string raw, Event request)

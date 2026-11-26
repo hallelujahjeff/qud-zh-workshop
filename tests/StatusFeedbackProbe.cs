@@ -3046,8 +3046,100 @@ internal static partial class QuestPreviewProbe
                 && feedback.Particles.Count == 1 && feedback.Particles[0].Text == (chinese ? "*挣脱*" + StatusMark : "*broke free*"),
                 "Teleporting changed the latch release float, log or original conditions.");
             victim.RemoveEffect(teleported);
+
+            // Keep the original equipped reference until the stock holder lookup notices the destroyed weapon.
+            weapon.Flags |= 4;
+            foreach (bool escaping in new[] { false, true })
+            {
+                var lost = new LatchedOnto(weapon, 15);
+                Check(victim.ApplyEffect(lost), "The original disappearing-weapon latch did not apply.");
+                feedback.Save = true;
+                stepOutput.Clear();
+                victim.Energy.BaseValue = 1000;
+                if (escaping)
+                    lost.HandleEvent(new BeginTakeActionEvent { Object = victim });
+                else
+                    Check(!lost.FireEvent(Event.New("BeginMove").SetParameter("DestinationCell", player.CurrentCell))
+                        && victim.Energy.BaseValue < 1000, "A vanished weapon bypassed the stock movement gate or cost.");
+                string fallback = escaping
+                    ? chinese ? actor + "挣脱了钳制！" : actor + (victim == player ? " break" : " breaks") + " free from being latched onto!"
+                    : chinese ? actor + "仍受钳制，动弹不得！" + StatusMark : actor + (victim == player ? " are" : " is") + " held in place by being latched onto!";
+                Check(lost.LatchedOnWeapon == null && victim.HasEffect<LatchedOnto>() == !escaping
+                    && stepOutput.Count == 1 && stepOutput[0].Channel == "log"
+                    && ColorUtility.StripFormatting(stepOutput[0].Message).Equals(fallback, StringComparison.OrdinalIgnoreCase),
+                    "The original holder fallback did not reach the right latch output: " + string.Join(", ", stepOutput));
+                if (!escaping)
+                    victim.RemoveEffect(lost);
+            }
         }
-        System.Console.WriteLine("Latch actions: stock blocked movement and release verified for both player ownership perspectives.");
+        System.Console.WriteLine("Latch actions: blocked movement, release and disappearing-weapon fallback verified for player and visible NPC.");
+    }
+
+    private static (EngulfingClones Part, GameObject Victim, bool Blocked, int Attempts, int Copies) refraction;
+
+    private static bool RefractionTransit(GameObject __instance, Event E, ref bool __result)
+    {
+        if (E.ID != "InitiateRealityDistortionTransit")
+            return true;
+        Check(__instance == refraction.Victim && E.GetGameObjectParameter("Object") == __instance
+            && E.GetParameter("Cell") is Cell && E.GetParameter("Mutation") == refraction.Part
+            && E.GetIntParameter("RealityStabilizationPenetration") == refraction.Part.RealityStabilizationPenetration,
+            "The original refraction transit arguments changed.");
+        refraction.Attempts++;
+        __result = !refraction.Blocked;
+        return false;
+    }
+
+    private static bool RefractionClone(GameObject Original, string Prefix, Cell TargetCell, string Message, string ColorString,
+        GameObject Actor, bool MakeExtras, string Description, ref bool __result)
+    {
+        var part = refraction.Part;
+        Check(Original == refraction.Victim && Actor == part.ParentObject && TargetCell != null && Prefix == part.Prefix
+            && Message == part.Message && ColorString == part.ColorString && MakeExtras && Description == part.Description,
+            "The original refraction clone arguments changed.");
+        refraction.Copies++;
+        __result = true;
+        return false;
+    }
+
+    private static void VerifyRefractionNotices(bool chinese, GameObject player, GameObject other)
+    {
+        var fixture = new Harmony("qud.zh.refraction-fixture");
+        void Bind(MethodBase method, string hook) => fixture.Patch(method,
+            prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), hook)));
+        try
+        {
+            Bind(AccessTools.Method(typeof(GameObject), nameof(GameObject.FireEvent), new[] { typeof(Event) }), nameof(RefractionTransit));
+            Bind(AccessTools.Method(typeof(EvilTwin), nameof(EvilTwin.CreateEvilTwin)), nameof(RefractionClone));
+            foreach (var (actor, victim) in new[] { (player, other), (other, player) })
+            foreach (var (count, blocked) in new[] { (1, false), (3, false), (2, true) })
+            {
+                var part = new EngulfingClones { ParentObject = actor, TurnsLeft = 0, Clones = count.ToString(),
+                    Cooldown = "4", RealityStabilizationPenetration = 2 };
+                refraction = (part, victim, blocked, 0, 0);
+                stepOutput.Clear();
+                feedback = new StatusFeedbackFixture { Actor = actor, OtherVisible = victim, Visible = true };
+                Check(part.FireEvent(Event.New("EndTurnEngulfing").SetParameter("Object", victim))
+                    && part.TurnsLeft == 4 && refraction.Attempts == count && refraction.Copies == (blocked ? 0 : count),
+                    "Refraction changed its original number of attempts, veto or cooldown.");
+                string pronoun = actor == player ? "你" : "旅伴", target = actor == player ? "旅伴" : "你";
+                string localized = blocked ? pronoun + "尝试折射" + target + "，却未能穿透此处时空的常态晶格。"
+                    : pronoun + "折射出了" + target + "的" + count + "个额外克隆体。";
+                string actual = stepOutput.Count == 1 ? ColorUtility.StripFormatting(stepOutput[0].Message) : "";
+                string clause = blocked ? "fails to push through the normality lattice" : "into " + Grammar.Cardinal(count)
+                    + " additional " + (count == 1 ? "clone." : "clones.");
+                Check(stepOutput.Count == 1 && stepOutput[0].Channel == "log"
+                    && (chinese ? actual == localized : actual.Contains(clause, StringComparison.OrdinalIgnoreCase)),
+                    "Refraction missed its original success or blocked display: " + string.Join(" / ", stepOutput));
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            refraction = default;
+            stepOutput.Clear();
+        }
+        Console.WriteLine("Refraction: original single and multiple clone outcomes and both sides of the transit veto verified.");
     }
 
     private static void VerifyEquipmentStates(bool chinese, GameObject player, GameObject other)
@@ -5951,6 +6043,7 @@ internal static partial class QuestPreviewProbe
                 ContainmentPrefix(AccessTools.Method(AccessTools.TypeByName("Extensions"), "ShowFailure",
                     new[] { typeof(GameObject), typeof(string) }), nameof(ContainmentShowFailure));
                 ContainmentPrefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.Fail), new[] { typeof(string) }), nameof(ContainmentFail));
+                VerifyRefractionNotices(chinese, Start(), Person(false, mobile: true, feet: true));
                 VerifyContainmentActions(chinese, Start(), Person(false, mobile: true, feet: true), Person(false, mobile: false, feet: false));
                 VerifyEnclosureRules(chinese, Person(false, mobile: false, feet: false));
             }
