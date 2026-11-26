@@ -972,6 +972,127 @@ internal static partial class QuestPreviewProbe
         Console.WriteLine("Wishes: native quest menus and details, charset list, ten option layouts and four object search frames.");
     }
 
+    private static bool SkipEndEvaluation(ref bool __result)
+    {
+        __result = true;
+        return false;
+    }
+
+    private static void VerifyDebugToolDisplays(bool chinese, XRLGame game, string catalog)
+    {
+        const string prefix = "QudL10n.DebugTools.";
+        const string deferred = prefix + "DeferredDisplay";
+        const string options = deferred + ".WishOptions";
+        var entries = XDocument.Load(catalog).Descendants("string")
+            .Where(n => ((string)n.Attribute("Context"))?.StartsWith(prefix, StringComparison.Ordinal) == true)
+            .ToDictionary(n => ((string)n.Attribute("Context"), (string)n.Attribute("ID")), n => (string)n.Attribute("Value"));
+        string Text(string scope, string raw) => chinese ? entries[(scope, raw)] : raw;
+        MethodInfo Adapter(string patch, string name)
+            => AccessTools.DeclaredMethod(AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe." + patch), name);
+        string Render(string patch, string method, params object[] args) => (string)Adapter(patch, method).Invoke(null, args);
+        List<CodeInstruction> Code(Type type, string name) => PatchProcessor.GetCurrentInstructions(AccessTools.DeclaredMethod(type, name));
+
+        const string touch = "TouchDiagnosticsDisplayPatch";
+        var manager = typeof(UAP_AccessibilityManager);
+        var touchSites = new[] { ("UpdateThreeFingerTapDetection", new[] { "TripleTap", "Literal" }),
+            ("UpdateExploreByTouch", new[] { "SingleTap", "Ratio", "Literal" }),
+            ("UpdateSwipeDetection", new[] { "Swipe", "Literal" }) };
+        foreach (var (name, hooks) in touchSites)
+        {
+            var code = Code(manager, name);
+            foreach (string hook in hooks)
+                Check(code.Count(op => op.Calls(Adapter(touch, hook))) == (name == "UpdateSwipeDetection" && hook == "Literal" ? 2 : 1),
+                    "The stock touch diagnostic is missing its display binding: " + name + "/" + hook);
+        }
+        string[] tap = { "Explore by Touch Single Tap \nFinger Delta: ", "001.01250", " on a screen with ", "96",
+            " dpi. (Start: ", "(1.0, 2.0)", " End: ", "(2.0, 2.0)", ")" };
+        Check(Render(touch, "TripleTap", "Three finger touch - Count: ", "3") == (chinese ? "三指触摸，次数：3〔第2轮〕" : "Three finger touch - Count: 3")
+            && Render(touch, "SingleTap", (object)tap) == (chinese ? "触摸探索：单击\n手指移动距离：001.01250，屏幕 DPI：96（起点：(1.0, 2.0)，终点：(2.0, 2.0)）〔第2轮〕" : string.Concat(tap))
+            && Render(touch, "Ratio", "Explore by Touch. Ratio: ", "3.00421", " distance: ", "17.5321")
+                == (chinese ? "触摸探索，比例：3.00421，距离：17.5321〔第2轮〕" : "Explore by Touch. Ratio: 3.00421 distance: 17.5321")
+            && Render(touch, "Swipe", "Swipe found. Direction ", "Left", " - Finger Count: ", "2")
+                == (chinese ? "已识别滑动，方向：Left，手指数：2〔第2轮〕" : "Swipe found. Direction Left - Finger Count: 2"),
+            "Touch displays changed the original direction, decimal format or coordinates.");
+
+        const string geometry = "GeometryExampleDisplayPatch";
+        foreach (string shape in new[] { "Cylinder", "Sphere", "Cube" })
+        {
+            foreach (var (method, count) in new[] { ("Show" + shape + "Info", 2), ("Highlight" + shape, 1) })
+            {
+                var code = Code(typeof(uGUI3DExampleGameLogic), method);
+                var sites = code.Select((op, i) => i).Where(i => code[i].Calls(Adapter(geometry, "Literal"))).ToArray();
+                Check(sites.Length == count && sites.All(i => code[i - 1].operand is string raw && raw.Length != 0
+                    && Render(geometry, "Literal", raw) == Text(prefix + "GeometryExample", raw)), "Geometry sample text is not bound: " + method);
+            }
+        }
+
+        const string wish = "WishToolDisplayPatch";
+        foreach (var (type, method, adapter) in new[] { (typeof(IntegratedWeaponHosts), "HandleTurretWish", "Turret"),
+            (typeof(XRL.World.Quests.GolemQuest.GolemBodySelection), "WishSpec", "Golem"),
+            (typeof(Mutations), "WishMutation", "Mutation"), (typeof(GameUnique), "OnCreated", "Unique") })
+            Check(Code(type, method).Count(op => op.Calls(Adapter(wish, adapter))) == 1, "Wish failure adapter was not bound: " + method);
+        Check(Render(wish, "Turret", "Could not generate turret from blueprint \"", "TEST", "\"\n\n", "Fixture exception\nTrace")
+            == (chinese ? "无法从蓝图「TEST」生成炮塔。\n\nFixture exception\nTrace〔第2轮〕" : "Could not generate turret from blueprint \"TEST\"\n\nFixture exception\nTrace")
+            && Render(wish, "Golem", "No blueprint by ID '", "FIXTURE", "' found.")
+                == (chinese ? "找不到 ID 为「FIXTURE」的蓝图。〔第2轮〕" : "No blueprint by ID 'FIXTURE' found."),
+            "Wish failure prompts changed blueprint IDs, line breaks or diagnostic text.");
+        var mutation = new MutationEntry { Name = "Wings", BaseDisplayName = "{{Y|翼}}〔第2轮〕" };
+        const string uniqueTail = ") is considered unique, are you sure you want to create another?";
+        var uniqueObject = new GameObject { GenderName = "neuter", PronounSetName = "", Render = new Render { DisplayName = "{{C|测试物件}}" } };
+        uniqueObject.Render.ParentObject = uniqueObject;
+        uniqueObject.SetBlueprint(new GameObjectBlueprint { Name = "FixtureUnique", Tags = new Dictionary<string, string>() });
+        var unique = new GameUnique { ParentObject = uniqueObject };
+        Check(Render(wish, "Mutation", "Did you mean ", mutation, "?")
+            == (chinese ? "你指的是「{{Y|翼}}」吗？〔第2轮〕" : "Did you mean Wings?")
+            && Render(wish, "Unique", "The fixture", " (", "FixtureUnique", uniqueTail, unique)
+                == (chinese ? "{{C|测试物件}}（FixtureUnique）是唯一物件。确定还要再创建一个吗？〔第2轮〕" : "The fixture (FixtureUnique" + uniqueTail),
+            "Wish confirmations lost the localized name, original ID, color or English fallback.");
+
+        const string option = "Calm creatures";
+        const string command = "fixture-wish";
+        var saved = (WishMenu.MenuItems, game.StringGameState);
+        var fixture = new Harmony("hallelujahjeff.qud.zh.wish-tools.fixture");
+        try
+        {
+            WishMenu.MenuItems = new();
+            const string node = "<wishcommands Encoding='utf-8'><wish Commands='fixture-wish' DisplayName='Calm creatures' Author='Author' ModName='Tool'/></wishcommands>";
+            foreach (var origin in new[] { null, (ModInfo)FormatterServices.GetUninitializedObject(typeof(ModInfo)) })
+            {
+                using var xml = new XmlDataHelper(new System.IO.MemoryStream(System.Text.Encoding.UTF8.GetBytes(node)), origin);
+                xml.HandleNodes(WishMenu.nodes);
+            }
+            Check(WishMenu.MenuItems.Count == 2 && WishMenu.MenuItems.All(x => x.DisplayName == option && x.Commands.Single() == command),
+                "Wish XML source or its unchanged command was lost.");
+            wishOptions = new();
+            wishChoices = new Queue<int>(new[] { -1, 7 });
+            var popup = Code(typeof(WishMenu), nameof(WishMenu.OpenWishMenu)).Select(op => op.operand).OfType<MethodInfo>()
+                .First(m => m.DeclaringType == typeof(Popup) && m.Name == nameof(Popup.PickOption));
+            fixture.Patch(popup, prefix: new HarmonyMethod(EndingFixture(nameof(CaptureWishOptions))) { priority = Priority.Last });
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(EndGame), nameof(EndGame.EvaluateState)),
+                prefix: new HarmonyMethod(EndingFixture(nameof(SkipEndEvaluation))));
+            WishMenu.OpenWishMenu();
+            var menu = wishOptions.Single();
+            Check(menu.Title == Text(deferred, "Wish Menu") && menu.Rows.Length == 2
+                && menu.Rows[0].StartsWith(Text(options, option) + "\n") && menu.Rows[1].StartsWith(option + "\n")
+                && menu.Rows.All(x => x.Contains(command) && x.Contains("Tool") && x.Contains("Author")),
+                "The native wish menu translated a mod row or changed provenance and command text.");
+            game.StringGameState = new Dictionary<string, string>();
+            EndGame.PickState();
+            string[] states = { "Return", "Return Ultra", "Covenant", "Covenant Ultra", "Accede", "Accede Ultra",
+                "Launch", "Launch Ultra", "Marooned", "Marooned Ultra" };
+            Check(wishOptions[1].Title == Text(deferred, "Pick end game state")
+                && wishOptions[1].Rows.SequenceEqual(states.Select(s => Text(deferred, s)))
+                && game.GetStringGameState("EndType") == "Launch" && game.GetStringGameState("EndGrade") == "Super",
+                "The native ending state labels changed order or persisted a translated state.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            (WishMenu.MenuItems, game.StringGameState) = saved;
+        }
+        Console.WriteLine("Debug tools: touch bindings and parameters, geometry labels, stock wish rows, wish failures, and ending states.");
+    }
+
     private static void VerifyEndingDisplays(bool chinese, XRLCore core, string catalog)
     {
         const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
@@ -1031,6 +1152,7 @@ internal static partial class QuestPreviewProbe
             VerifyWorkshopUploaderDisplays(chinese, catalog);
             VerifyMapEditorDisplays(chinese, catalog);
             VerifyWishDisplays(chinese, game, catalog);
+            VerifyDebugToolDisplays(chinese, game, catalog);
             VerifyThinWorldSceneText(chinese);
             Slice(credits, nameof(CreditsCaptionSlice));
             Slice(summary, nameof(SummaryCaptionSlice));

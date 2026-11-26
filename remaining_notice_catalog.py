@@ -54,6 +54,8 @@ DIALOG_BUTTONS = "QudL10n.DebugTools.CommonDialogButton"
 WISH_DISPATCH = "QudL10n.DebugTools.WishDispatch"
 WISH_OPTION_TEST = WISH_DISPATCH + ".OptionTest"
 WISH_REPORT = "QudL10n.RightPanelLog.Wish.Report"
+DEBUG_TOOL_DISPLAYS = {"QudL10n.DebugTools.Touch", "QudL10n.DebugTools.GeometryExample",
+                       "QudL10n.DebugTools.DeferredDisplay", "QudL10n.DebugTools.DeferredDisplay.WishOptions"}
 MAP_EDITOR_FORMATS = {
     "Brush": ("Brush: {0}", ("brush",)),
     "Hover": ("Mouse Position: {0}, {1}", ("x", "y")),
@@ -656,7 +658,7 @@ def add(catalog, merged, stock_data):
     existing = {(node.get("Context") or "", node.get("ID")): node for node in root.iter("string")}
     inputs = source_index(merged)
     fragments = {LEAD, BAETYL, BAETYL + ".AttributePoints", BAETYL + ".MutationPoints", CLONE_NAME}
-    scoped = (RITUAL | REPLICA | fragments | JOURNAL_CATEGORIES | COMBAT_DISPLAY | SULTAN_OBJECTS
+    scoped = (RITUAL | REPLICA | fragments | JOURNAL_CATEGORIES | COMBAT_DISPLAY | SULTAN_OBJECTS | DEBUG_TOOL_DISPLAYS
               | {RECLAMATION, QUEST_REWARD, OPENING_COLOR, SONNET, WORKSHOP_UPLOADER, MAP_EDITOR, MAP_EDITOR_MENUS,
                  DIALOG_BUTTONS, WISH_DISPATCH, WISH_OPTION_TEST})
     entries = {key: CLEAN.sub("", value(inputs[key])) for key in inputs if key[0] in scoped}

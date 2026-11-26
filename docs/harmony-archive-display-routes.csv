@@ -925,3 +925,20 @@
 0600259D,Overlay.MapEditor.MapEditorView.UpdateTitle,0.248.0,固定标题独立于地图 ID 及文件名,双语核对标题常量绑定。
 0600E41B,Overlay.MapEditor.MapEditorView._ReloadBlueprints.MoveNext,0.248.0,蓝图重载状态复用原协程出口,双语核对重载开始与等待文本。
 06006FE2,XRL.World.Capabilities.Wishing.HandleWish,0.249.0,任务与步骤详情和测试弹窗在原愿望显示调用取译文,双语运行任务与字符表及十种选项布局并回放四种对象查找参数。
+06000C90,UAP_AccessibilityManager.UpdateThreeFingerTapDetection,0.250.0,原触控诊断标签与手指数,双语核对原版文本写入位置及计数。
+06000C98,UAP_AccessibilityManager.UpdateExploreByTouch,0.250.0,原拖动标签及单击和比例的格式化参数,双语核对距离与起止坐标。
+06000CB6,UAP_AccessibilityManager.UpdateSwipeDetection,0.250.0,原滑动诊断标签及方向码和手指数,双语核对原版文本写入位置和格式化参数。
+06000BBA,uGUI3DExampleGameLogic.ShowCylinderInfo,0.250.0,原例程详情入口,双语核对圆柱体说明及示例。
+06000BBB,uGUI3DExampleGameLogic.HighlightCylinder,0.250.0,仅替换高亮时显示的名称,双语核对圆柱体名称。
+06000BBC,uGUI3DExampleGameLogic.ShowSphereInfo,0.250.0,原例程详情入口,双语核对球体说明及示例。
+06000BBD,uGUI3DExampleGameLogic.HighlightSphere,0.250.0,仅替换高亮时显示的名称,双语核对球体名称。
+06000BBE,uGUI3DExampleGameLogic.ShowCubeInfo,0.250.0,原例程详情入口,双语核对立方体说明及示例。
+06000BBF,uGUI3DExampleGameLogic.HighlightCube,0.250.0,仅替换高亮时显示的名称,双语核对立方体名称。
+06006F51,XRL.World.Capabilities.IntegratedWeaponHosts.HandleTurretWish,0.250.0,原失败弹窗接收蓝图 ID 与原异常文本,中英双语回放标点换行和参数。
+06007613,XRL.World.Quests.GolemQuest.GolemBodySelection.WishSpec,0.250.0,原失败弹窗接收蓝图 ID,中英回放未找到分支。
+0600A3E3,XRL.World.Parts.GameUnique.OnCreated,0.250.0,唯一对象的愿望确认保留原对象与蓝图 ID,回放带色名称和英语原句。
+0600B70A,XRL.World.Parts.Mutations.WishMutation,0.250.0,原模糊匹配确认接收变异显示名称,回放带色名称和英语原句。
+06007EA6,XRL.World.Conversations.Parts.EndGame.PickState,0.250.0,只在原状态选择之前转换可见文本,双语核对十个显示项及原状态写入。
+0600C2B9,XRL.World.Parts.WishMenu.HandleWishNode,0.250.0,加载时识别来自原版 XML 的条目,双语运行原版及同名模组条目并核对命令。
+0600C2BA,XRL.World.Parts.WishMenu.OpenWishMenu,0.250.0,原愿望菜单标题及条目在弹窗处显示,双语运行原菜单并验证取消路径。
+0600FD12,XRL.World.Parts.WishMenu.WishCommandXML.get_DisplayText,0.250.0,原版条目标题按语言读取,保留原显示附注和原状态。

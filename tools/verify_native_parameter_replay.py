@@ -365,6 +365,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(context for context, _ in fields if context.startswith("EskhindSonnetBook Verse "))
     runtime_only.update({"QudL10n.Results.CheckpointRetire", "QudL10n.DebugTools.WorkshopUploader"})
     runtime_only.update({"QudL10n.DebugTools.WishDispatch", "QudL10n.RightPanelLog.Wish.Report"})
+    runtime_only.update({"QudL10n.DebugTools.Touch", "QudL10n.DebugTools.DeferredDisplay"})
     runtime_only.update(context for context, _ in fields if context.startswith(REGIONAL_CREATURE))
     runtime_only.update(context for context, _ in fields if context.startswith(LOOK_PREFIX))
     runtime_only.update({ACTIVE_PART_NAMES, ACTIVE_PART_NAMES + ".ButcheryTool"})

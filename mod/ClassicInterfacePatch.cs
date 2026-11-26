@@ -5,6 +5,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Linq;
     using System.Reflection;
     using System.Reflection.Emit;
+    using System.Runtime.CompilerServices;
     using ConsoleLib.Console;
     using HarmonyLib;
     using Overlay.MapEditor;
@@ -16,7 +17,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.UI;
     using XRL.World;
     using XRL.World.Capabilities;
+    using XRL.World.Parts;
+    using XRL.World.Quests.GolemQuest;
     using Calendar = XRL.World.Calendar;
+    using EndGame = XRL.World.Conversations.Parts.EndGame;
 
     internal static class ClassicInterfaceText
     {
@@ -278,6 +282,235 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             code.opcode = OpCodes.Call;
             code.operand = AccessTools.DeclaredMethod(typeof(WishDispatchDisplayPatch), method);
+        }
+    }
+
+    internal static class DebugToolText
+    {
+        internal const string Deferred = "QudL10n.DebugTools.DeferredDisplay";
+        internal const string Touch = "QudL10n.DebugTools.Touch";
+        internal const string Geometry = "QudL10n.DebugTools.GeometryExample";
+
+        internal static bool TryFind(string scope, string key, out string text)
+        {
+            text = null;
+            return QuestText.IsChinese && key != null && ScopedStringLoadPatch.TryGet(scope, key, out text);
+        }
+
+        internal static string Literal(string scope, string source) => TryFind(scope, source, out string text) ? text : source;
+    }
+
+    [HarmonyPatch]
+    internal static class TouchDiagnosticsDisplayPatch
+    {
+        private const string Scope = DebugToolText.Touch;
+        private static readonly Dictionary<string, string> Frames = new(StringComparer.Ordinal)
+        {
+            ["Three finger touch - Count: "] = nameof(TripleTap),
+            ["Explore by Touch Single Tap \nFinger Delta: "] = nameof(SingleTap),
+            ["Explore by Touch. Ratio: "] = nameof(Ratio),
+            ["Swipe found. Direction "] = nameof(Swipe),
+        };
+        private static readonly HashSet<string> Labels = new(StringComparer.Ordinal)
+        {
+            "Three finger triple tap detected.", "Explore by Touch - Drag active",
+            "No swipe, minimum distance not reached", "No swipe, distance/time ratio to small",
+        };
+
+        private static string Literal(string source) => DebugToolText.Literal(Scope, source);
+
+        private static string TripleTap(string prefix, string count)
+            => DebugToolText.TryFind(Scope, "TripleTap", out string template)
+                ? template.StartReplace().SetArgument("count", count, Silent: true).ToString() : prefix + count;
+
+        private static string SingleTap(string[] values)
+            => DebugToolText.TryFind(Scope, "SingleTap", out string template)
+                ? template.StartReplace().SetArgument("distance", values[1], Silent: true).SetArgument("dpi", values[3], Silent: true)
+                    .SetArgument("start", values[5], Silent: true).SetArgument("end", values[7], Silent: true).ToString()
+                : string.Concat(values);
+
+        private static string Ratio(string prefix, string ratio, string separator, string distance)
+            => DebugToolText.TryFind(Scope, "ExploreRatio", out string template)
+                ? template.StartReplace().SetArgument("ratio", ratio, Silent: true).SetArgument("distance", distance, Silent: true).ToString()
+                : string.Concat(prefix, ratio, separator, distance);
+
+        private static string Swipe(string prefix, string direction, string separator, string count)
+            => DebugToolText.TryFind(Scope, "Swipe", out string template)
+                ? template.StartReplace().SetArgument("direction", direction, Silent: true).SetArgument("count", count, Silent: true).ToString()
+                : string.Concat(prefix, direction, separator, count);
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            var manager = typeof(UAP_AccessibilityManager);
+            yield return AccessTools.DeclaredMethod(manager, "UpdateThreeFingerTapDetection");
+            yield return AccessTools.DeclaredMethod(manager, "UpdateExploreByTouch");
+            yield return AccessTools.DeclaredMethod(manager, "UpdateSwipeDetection");
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var text = AccessTools.PropertySetter(typeof(UnityEngine.UI.Text), nameof(UnityEngine.UI.Text.text));
+            string frame = null;
+            for (int i = 0; i < code.Count; i++)
+            {
+                var op = code[i];
+                if (op.opcode == OpCodes.Ldstr && Frames.TryGetValue((string)op.operand, out string method))
+                    frame = method;
+                else if (frame != null && i + 1 < code.Count && code[i + 1].Calls(text)
+                    && op.operand is MethodInfo concat && concat.DeclaringType == typeof(string) && concat.Name == nameof(string.Concat))
+                {
+                    op.operand = AccessTools.DeclaredMethod(typeof(TouchDiagnosticsDisplayPatch), frame);
+                    frame = null;
+                }
+
+                yield return op;
+                if (op.opcode == OpCodes.Ldstr && Labels.Contains((string)op.operand))
+                    yield return CodeInstruction.Call(typeof(TouchDiagnosticsDisplayPatch), nameof(Literal));
+            }
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class GeometryExampleDisplayPatch
+    {
+        private static string Literal(string source) => DebugToolText.Literal(DebugToolText.Geometry, source);
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            var sample = typeof(uGUI3DExampleGameLogic);
+            foreach (string shape in new[] { "Cylinder", "Sphere", "Cube" })
+            {
+                yield return AccessTools.DeclaredMethod(sample, "Show" + shape + "Info");
+                yield return AccessTools.DeclaredMethod(sample, "Highlight" + shape);
+            }
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            foreach (var op in instructions)
+            {
+                yield return op;
+                if (op.opcode == OpCodes.Ldstr && op.operand is string label && label.Length != 0)
+                    yield return CodeInstruction.Call(typeof(GeometryExampleDisplayPatch), nameof(Literal));
+            }
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class WishToolDisplayPatch
+    {
+        private const string Scope = DebugToolText.Deferred;
+        private const string MenuOptions = Scope + ".WishOptions";
+        private static readonly ConditionalWeakTable<WishMenu.WishCommandXML, XmlOrigin> Origins = new();
+        private sealed class XmlOrigin { internal static readonly XmlOrigin Stock = new(); }
+
+        private static string Literal(string source) => DebugToolText.Literal(Scope, source);
+
+        private static void AddMenuItem(List<WishMenu.WishCommandXML> items, WishMenu.WishCommandXML item, XmlDataHelper xml)
+        {
+            if (xml.modInfo == null)
+                Origins.Add(item, XmlOrigin.Stock);
+            items.Add(item);
+        }
+
+        private static string ItemName(WishMenu.WishCommandXML item)
+            => Origins.TryGetValue(item, out _) ? DebugToolText.Literal(MenuOptions, item.DisplayName) : item.DisplayName;
+
+        private static string Turret(string prefix, string id, string separator, string exception)
+            => DebugToolText.TryFind(Scope, "Turret", out string template)
+                ? template.StartReplace().SetArgument("id", id, Silent: true).SetArgument("exception", exception, Silent: true).ToString()
+                : string.Concat(prefix, id, separator, exception);
+
+        private static string Golem(string prefix, string id, string tail)
+            => DebugToolText.TryFind(Scope, "GolemBody", out string template)
+                ? template.StartReplace().SetArgument("id", id, Silent: true).ToString() : string.Concat(prefix, id, tail);
+
+        private static string Mutation(string prefix, MutationEntry entry, string tail)
+            => DebugToolText.TryFind(Scope, "Mutation", out string template)
+                ? template.StartReplace().SetArgument("mutation", NativeParameterReplacers.StripRoundMarks(entry.GetDisplayName()), Silent: true).ToString()
+                : string.Concat(prefix, entry.Name, tail);
+
+        private static string Unique(string name, string separator, string id, string tail, GameUnique part)
+            => DebugToolText.TryFind(Scope, "Unique", out string template)
+                ? template.StartReplace().SetArgument("name", CombatNoticeText.Actor(part.ParentObject), Silent: true)
+                    .SetArgument("id", id, Silent: true).ToString()
+                : string.Concat(name, separator, id, tail);
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(IntegratedWeaponHosts), nameof(IntegratedWeaponHosts.HandleTurretWish));
+            yield return AccessTools.DeclaredMethod(typeof(GolemBodySelection), "WishSpec");
+            yield return AccessTools.DeclaredMethod(typeof(Mutations), nameof(Mutations.WishMutation));
+            yield return AccessTools.DeclaredMethod(typeof(GameUnique), nameof(GameUnique.OnCreated));
+            yield return AccessTools.DeclaredMethod(typeof(EndGame), nameof(EndGame.PickState));
+            yield return AccessTools.DeclaredMethod(typeof(WishMenu), nameof(WishMenu.OpenWishMenu));
+            yield return AccessTools.DeclaredMethod(typeof(WishMenu), nameof(WishMenu.HandleWishNode));
+            yield return AccessTools.PropertyGetter(typeof(WishMenu.WishCommandXML), nameof(WishMenu.WishCommandXML.DisplayText));
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            string method = original.Name;
+            if (method == nameof(WishMenu.HandleWishNode))
+            {
+                var add = AccessTools.DeclaredMethod(typeof(List<WishMenu.WishCommandXML>), nameof(List<WishMenu.WishCommandXML>.Add));
+                int site = code.FindIndex(op => op.Calls(add));
+                if (site >= 0)
+                {
+                    Replace(code[site], nameof(AddMenuItem));
+                    code.Insert(site, new CodeInstruction(OpCodes.Ldarg_0));
+                }
+            }
+            else if (original.DeclaringType == typeof(WishMenu.WishCommandXML))
+            {
+                var name = AccessTools.Field(typeof(WishMenu.WishCommandXML), nameof(WishMenu.WishCommandXML.DisplayName));
+                int site = code.FindIndex(op => op.LoadsField(name));
+                if (site >= 0)
+                    Replace(code[site], nameof(ItemName));
+            }
+            else if (method is nameof(WishMenu.OpenWishMenu) or nameof(EndGame.PickState))
+            {
+                int popup = code.FindIndex(op => op.operand is MethodInfo call && call.DeclaringType == typeof(Popup) && call.Name == nameof(Popup.PickOption));
+                for (int i = popup - 1; i >= 0; i--)
+                    if (code[i].opcode == OpCodes.Ldstr && code[i].operand is string label && label.Length != 0 && label != "Sounds/UI/ui_notification")
+                        code.Insert(i + 1, CodeInstruction.Call(typeof(WishToolDisplayPatch), nameof(Literal)));
+            }
+            else
+            {
+                var (anchor, adapter) = method switch
+                {
+                    nameof(IntegratedWeaponHosts.HandleTurretWish) => ("Could not generate turret from blueprint \"", nameof(Turret)),
+                    "WishSpec" => ("No blueprint by ID '", nameof(Golem)),
+                    nameof(Mutations.WishMutation) => ("Did you mean ", nameof(Mutation)),
+                    _ => (") is considered unique, are you sure you want to create another?", nameof(Unique)),
+                };
+                int start = code.FindIndex(op => op.LoadsConstant(anchor));
+                if (start >= 0)
+                {
+                    int concat = code.FindIndex(start + 1, op => op.operand is MethodInfo call && call.DeclaringType == typeof(string)
+                        && call.Name == nameof(string.Concat));
+                    if (concat >= 0)
+                    {
+                        if (adapter == nameof(Mutation))
+                        {
+                            code[start + 2].opcode = OpCodes.Nop;
+                            code[start + 2].operand = null;
+                        }
+                        Replace(code[concat], adapter);
+                        if (adapter == nameof(Unique))
+                            code.Insert(concat, new CodeInstruction(OpCodes.Ldarg_0));
+                    }
+                }
+            }
+            return code;
+        }
+
+        private static void Replace(CodeInstruction op, string method)
+        {
+            op.opcode = OpCodes.Call;
+            op.operand = AccessTools.DeclaredMethod(typeof(WishToolDisplayPatch), method);
         }
     }
 
