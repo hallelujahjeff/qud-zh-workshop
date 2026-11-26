@@ -16,6 +16,83 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using Strings = XRL.Language.Strings;
 
     [HarmonyPatch]
+    internal static class TravelFailureDisplayPatch
+    {
+        private const string Device = "QudL10n.ItemEquipment.DeviceFeedback";
+        private const string VehicleFailure = "You can't do that here.";
+        private const string GateSealed = "The gates are sealed for eternity.";
+        private const string GateQuest = "The gates are secured shut until the threat to Omonporch is eliminated.";
+        private const string Unresponsive = " unresponsive.";
+        private const string Socket = "'s socket is sealed.";
+        private const string FlightQuestion = " you're above. Are you sure you want to stop flying?";
+
+        private static readonly HashSet<string> Failures = new(StringComparer.Ordinal) {
+            VehicleFailure, GateSealed, GateQuest,
+            "You can only teleport to a place you have seen before!",
+            "You may only teleport into an empty square!",
+            "There are no places to escape to safely!",
+        };
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            foreach (Type recipient in new[] { typeof(RunOver), typeof(CyberneticsHighFidelityMatterRecompositer),
+                typeof(CyberneticsMatterRecompositer), typeof(CyberneticsCathedra) })
+                yield return AccessTools.DeclaredMethod(recipient, nameof(IPart.HandleEvent), new[] { typeof(CommandEvent) });
+            foreach (Type recipient in new[] { typeof(LifeGate), typeof(DeathGate), typeof(VehicleSocketSeal) })
+                yield return AccessTools.DeclaredMethod(recipient, nameof(IPart.FireEvent), new[] { typeof(Event) });
+            yield return AccessTools.DeclaredMethod(typeof(ForceProjector), nameof(ForceProjector.ForceProjectorActivate));
+            yield return AccessTools.DeclaredMethod(typeof(ForceProjector), nameof(ForceProjector.ForceProjectorDeactivate));
+        }
+
+        private static string Failure(string raw)
+        {
+            string scope = raw switch {
+                VehicleFailure => "QudL10n.ItemEquipment.Interaction.Vehicle",
+                GateSealed or GateQuest => "QudL10n.WorldExploration.Obstructions",
+                _ => "QudL10n.ItemEquipment.Interaction.Teleport",
+            };
+            return ClassicInterfaceText.Find(scope, raw) ?? raw;
+        }
+
+        private static string Notice(string predicate, string ending, IPart part)
+        {
+            string key = ending == Socket ? "SocketSealed" : "UnresponsiveProjector";
+            return (QuestText.IsChinese ? CharacterSheetText.Frame(Device, key, ("object", CombatNoticeText.Name(part.ParentObject))) : null)
+                ?? string.Concat(predicate, ending);
+        }
+
+        private static string StopFlight(string prefix, string article, string pit, string suffix)
+            => (QuestText.IsChinese ? CharacterSheetText.Frame("QudL10n.Character.CompanionAndImplants", "StopFlyingOverPit",
+                ("pit", CombatNoticeText.Reference(pit))) : null) ?? string.Concat(prefix, article, pit, suffix);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var patch = typeof(TravelFailureDisplayPatch);
+            var pair = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+            var four = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string), typeof(string) });
+            var warning = AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.WarnYesNo));
+            for (int i = 0; i < code.Count; i++)
+            {
+                var op = code[i];
+                if (i > 0 && op.Calls(four) && code[i - 1].LoadsConstant(FlightQuestion)
+                    && code.Skip(i + 1).Take(5).Any(candidate => candidate.Calls(warning)))
+                    op.operand = AccessTools.DeclaredMethod(patch, nameof(StopFlight));
+                if (i > 0 && op.Calls(pair) && (code[i - 1].LoadsConstant(Unresponsive) || code[i - 1].LoadsConstant(Socket))
+                    && code.Skip(i + 1).Take(6).Any(candidate => candidate.operand is MethodInfo call && call.Name == "ShowFailure"))
+                {
+                    yield return CodeInstruction.LoadArgument(0).MoveLabelsFrom(op);
+                    op.operand = AccessTools.DeclaredMethod(patch, nameof(Notice));
+                }
+                yield return op;
+                if (op.opcode == OpCodes.Ldstr && op.operand is string raw && Failures.Contains(raw)
+                    && code.Skip(i + 1).Take(6).Any(candidate => candidate.operand is MethodInfo call && call.Name is "Fail" or "ShowFailure" or "ShowFail"))
+                    yield return CodeInstruction.Call(patch, nameof(Failure));
+            }
+        }
+    }
+
+    [HarmonyPatch]
     internal static class ShaftDisplayPatch
     {
         private const string DefaultFall = "You fall down a deep shaft!";

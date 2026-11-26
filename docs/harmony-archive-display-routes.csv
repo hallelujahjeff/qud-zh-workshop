@@ -688,3 +688,14 @@
 0600D413,XRL.UI.ConversationUI.RenderBox,0.212.0,经典对话交易热键,核对原框线写入位置。双语渲染单键及组合键。
 0600E61E,Qud.UI.MainMenu+<SelectedInfo>d__26.MoveNext,0.212.0,现代兑换代码提示,核对原输入框参数复用经典菜单译文。
 0600FE58,XRL.UI.CommandBindingManager+<RestoreDefaults>d__38.MoveNext,0.212.0,恢复默认键位方案,双语实跑原异步选项顺序及取消保留键位。
+06009CE0,XRL.World.Parts.RunOver.HandleEvent,0.213.0,载具碾压拒绝,双语实跑无可用格子的拒绝分支。
+06009E20,XRL.World.Parts.CyberneticsCathedra.HandleEvent,0.213.0,主教座深坑降落确认,双语实跑拒绝停止飞行和地物色标。
+06009EBC,XRL.World.Parts.CyberneticsHighFidelityMatterRecompositer.HandleEvent,0.213.0,精确传送拒绝,双语实跑目标取消及未探索和受阻格。
+06009EEC,XRL.World.Parts.CyberneticsMatterRecompositer.HandleEvent,0.213.0,紧急传送拒绝,双语实跑没有安全落点且能量和位置不变。
+06009F29,XRL.World.Parts.CyberneticsNocturnalApex.HandleEvent,0.213.0,潜猎夜间已用提示,原动作更新状态和冷却。共用显示双语通过。
+06009F2A,XRL.World.Parts.CyberneticsNocturnalApex.HandleEvent,0.213.0,潜猎日间限制提示,原昼夜状态机双语实跑。核对天亮后重置。
+0600A269,XRL.World.Parts.DeathGate.FireEvent,0.213.0,死亡之门封闭提示,双语实跑原死亡印记与玩家条件。开门提示复用既有绑定。
+0600A303,XRL.World.Parts.ForceProjector.ForceProjectorActivate,0.213.0,投射器启动无响应提示,双语实跑原失败与非玩家静默。
+0600A304,XRL.World.Parts.ForceProjector.ForceProjectorDeactivate,0.213.0,投射器关闭无响应提示,双语实跑原失败并保留装置名及颜色。
+0600A310,XRL.World.Parts.LifeGate.FireEvent,0.213.0,生命之门任务限制提示,双语实跑原任务未开始和未完成分支。
+0600BA1D,XRL.World.Parts.VehicleSocketSeal.FireEvent,0.213.0,非己载具插槽封闭提示,双语实跑原所有权及非玩家条件。

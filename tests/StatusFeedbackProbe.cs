@@ -5913,6 +5913,172 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
+    private static Cell implantDestination;
+    private static bool implantHasExploredDestination, implantDestinationEmpty, implantDay;
+
+    private static bool PickImplantDestination(ref Cell __result) { __result = implantDestination; return false; }
+    private static bool ImplantExplored(ref bool __result) { __result = implantHasExploredDestination; return false; }
+    private static bool ImplantEmpty(ref bool __result) { __result = implantDestinationEmpty; return false; }
+    private static bool ImplantDay(ref bool __result) { __result = implantDay; return false; }
+    private static bool DeclineImplantLanding(string Message, ref DialogResult __result)
+    {
+        lastPopup = Message;
+        __result = DialogResult.No;
+        return false;
+    }
+
+    private static void VerifyTravelAndImplantFailures(bool chinese, GameObject player, GameObject npc)
+    {
+        string Text(string zh, string en) => chinese ? zh + StatusMark : en;
+        GameObject Item(string id, string zh, string en) => CookbookObject(id, chinese ? zh : en);
+        var game = XRL.The.Game;
+        var previousQuests = game.Quests;
+        var previousFinished = game.FinishedQuests;
+        var fixture = new Harmony("hallelujahjeff.qud.zh.travel-and-implant.fixture");
+        void Hook(MethodBase target, string prefix) => fixture.Patch(target,
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), prefix)));
+        MethodInfo Call(MethodBase method, string name) => PatchProcessor.GetOriginalInstructions(method).Select(op => op.operand)
+            .OfType<MethodInfo>().Distinct().Single(call => call.Name == name);
+        MethodInfo Command(IPart part) => AccessTools.DeclaredMethod(part.GetType(), nameof(IPart.HandleEvent), new[] { typeof(CommandEvent) });
+        void Refused(Func<bool> call, string expected)
+        {
+            lastPopup = null;
+            Check(!call() && lastPopup == expected, "The original travel refusal or its channel changed: " + lastPopup);
+        }
+        try
+        {
+            Hook(AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.ShowFail)), nameof(CaptureConversationFailure));
+            var projector = Item("Travel fixture projector", "{{C|力场投射器}}", "{{C|force projector}}");
+            var force = new ForceProjector { ParentObject = projector };
+            Hook(Call(AccessTools.DeclaredMethod(typeof(ForceProjector), nameof(ForceProjector.ForceProjectorActivate)), "IsReady"), nameof(DefibReady));
+            string noResponse = Text(CombatNoticeText.Name(projector) + "没有反应。", projector.Does("are") + " unresponsive.");
+            Refused(() => force.ForceProjectorActivate(player), noResponse);
+            Refused(() => force.ForceProjectorDeactivate(player), noResponse);
+            Refused(() => force.ForceProjectorActivate(npc), null);
+
+            var vehicle = Item("Travel fixture vehicle", "{{Y|雪橇}}", "{{Y|sled}}");
+            var wheels = new Vehicle { ParentObject = vehicle, Autonomous = true, OwnerID = "Fixture owner" };
+            vehicle.AddPart(wheels, DoRegistration: false);
+            var socket = new VehicleSocketSeal { ParentObject = vehicle };
+            var supply = Event.New("BeforeReplaceCell").SetParameter("Actor", player);
+            Refused(() => socket.FireEvent(supply), Text(CombatNoticeText.Name(vehicle) + "的插槽已封闭。", vehicle.T() + "'s socket is sealed."));
+            Refused(() => socket.FireEvent(Event.New("BeforeReplaceCell").SetParameter("Actor", npc)), null);
+            lastPopup = null;
+            wheels.OwnerID = "Player";
+            Check(socket.FireEvent(supply) && lastPopup == null, "The vehicle's owner could no longer access its socket.");
+            var run = new RunOver { ParentObject = vehicle };
+            Refused(() => run.HandleEvent(new CommandEvent { Command = "CommandRunOver", Actor = player }),
+                Text("你在这里无法这样做。", "You can't do that here."));
+
+            const string sealedGate = "The gates are sealed for eternity.";
+            var gate = Item("Travel fixture gate", "大门", "gate");
+            var life = new LifeGate { ParentObject = gate };
+            game.Quests = new StringMap<Quest>();
+            game.FinishedQuests = new StringMap<Quest>();
+            var unlock = Event.New("AttemptDoorUnlock").SetParameter("Actor", player);
+            Refused(() => life.FireEvent(unlock), Text("这些大门已被永久封闭。", sealedGate));
+            game.Quests.Add("Reclamation", new Quest());
+            Refused(() => life.FireEvent(unlock), Text("大门紧闭，只有解除奥蒙波奇面临的威胁后才会开启。",
+                "The gates are secured shut until the threat to Omonporch is eliminated."));
+            var death = new DeathGate { ParentObject = gate };
+            int deathMark = player.GetIntProperty("HasMarkOfDeath");
+            player.SetIntProperty("HasMarkOfDeath", 2);
+            try
+            {
+                Refused(() => death.FireEvent(Event.New("AttemptDoorUnlock").SetParameter("Opener", player)), Text("这些大门已被永久封闭。", sealedGate));
+                Refused(() => death.FireEvent(Event.New("AttemptDoorUnlock").SetParameter("Opener", npc)), null);
+            }
+            finally
+            {
+                if (deathMark == 0)
+                    player.RemoveIntProperty("HasMarkOfDeath");
+                else
+                    player.SetIntProperty("HasMarkOfDeath", deathMark);
+            }
+
+            var implant = Item("Travel fixture implant", "{{Y|义体}}", "{{Y|implant}}");
+            implant.AddPart(new CyberneticsBaseItem { ParentObject = implant, ImplantedOn = player }, DoRegistration: false);
+            var precise = new CyberneticsHighFidelityMatterRecompositer { ParentObject = implant };
+            var emergency = new CyberneticsMatterRecompositer { ParentObject = implant };
+            var move = new CommandEvent { Actor = player, Command = "Fixture transit" };
+            AccessTools.DeclaredField(precise.GetType(), "commandId").SetValue(precise, move.Command);
+            AccessTools.DeclaredField(emergency.GetType(), "commandId").SetValue(emergency, move.Command);
+            var method = Command(precise);
+            Hook(Call(method, "PickDestinationCell"), nameof(PickImplantDestination));
+            Hook(Call(method, nameof(Cell.IsExplored)), nameof(ImplantExplored));
+            Hook(Call(method, nameof(Cell.IsEmptyOfSolidFor)), nameof(ImplantEmpty));
+            int energy = player.Energy.BaseValue;
+            implantDestination = null;
+            Refused(() => precise.HandleEvent(move), null);
+            implantDestination = player.CurrentCell;
+            implantHasExploredDestination = implantDestinationEmpty = false;
+            Refused(() => precise.HandleEvent(move), Text("你只能传送到曾经见过的地方！", "You can only teleport to a place you have seen before!"));
+            implantHasExploredDestination = true;
+            Refused(() => precise.HandleEvent(move), Text("你只能传送到没有障碍的格子！", "You may only teleport into an empty square!"));
+            Refused(() => emergency.HandleEvent(move), Text("附近没有可以安全逃往的地方！", "There are no places to escape to safely!"));
+            Check(player.Energy.BaseValue == energy && player.CurrentCell == implantDestination
+                && implant.GetIntProperty("ActivatedAbilityCommandsProcessed") == 0, "A denied transit consumed energy, moved or processed the command.");
+
+            player.RequireAbilities();
+            var chair = new CyberneticsCathedra { ParentObject = implant };
+            chair.FlightActivatedAbilityID = player.AddActivatedAbility("Fly (Cathedra)", chair.FlightEvent, "Cybernetics",
+                Toggleable: true, DefaultToggleState: true, Silent: true);
+            Hook(Call(Command(chair), nameof(StairsDown.IsLongFall)), nameof(DefibReady));
+            Hook(Call(Command(chair), nameof(Popup.WarnYesNo)), nameof(DeclineImplantLanding));
+            var pit = Item("Travel fixture pit", "{{K|竖井}}", "{{K|shaft}}");
+            pit.Physics = new Physics { ParentObject = pit, _CurrentCell = player.CurrentCell };
+            pit.AddPart(new StairsDown { ParentObject = pit }, DoRegistration: false);
+            player.CurrentCell.Objects.Add(pit);
+            try
+            {
+                Refused(() => chair.HandleEvent(new CommandEvent { Actor = player, Command = chair.FlightEvent }),
+                    Text("下方的" + CombatNoticeText.Reference(pit.ShortDisplayName) + "看起来很深。确定要停止飞行吗？",
+                    "It looks like a long way down " + pit.the + pit.ShortDisplayName + " you're above. Are you sure you want to stop flying?"));
+                Check(player.IsActivatedAbilityToggledOn(chair.FlightActivatedAbilityID), "Declining the warning disabled flight.");
+            }
+            finally
+            {
+                player.CurrentCell.Objects.Remove(pit);
+                var flight = chair.FlightActivatedAbilityID;
+                player.RemoveActivatedAbility(ref flight);
+            }
+
+            var prowl = new CyberneticsNocturnalApex { ParentObject = implant };
+            const string prowlCommand = "CommandToggleNocturnalApex";
+            var nightMove = new CommandEvent { Actor = player, Command = "Fixture prowl" };
+            AccessTools.DeclaredField(prowl.GetType(), "commandId").SetValue(prowl, nightMove.Command);
+            prowl.ActivatedAbilityID = player.AddActivatedAbility("Prowl", nightMove.Command, "Cybernetics", Silent: true, CommandForDescription: prowlCommand);
+            var entry = player.GetActivatedAbility(prowl.ActivatedAbilityID);
+            Hook(AccessTools.DeclaredMethod(typeof(XRL.World.Calendar), nameof(XRL.World.Calendar.IsDay), Type.EmptyTypes), nameof(ImplantDay));
+            var turn = new BeginTakeActionEvent { Object = player };
+            void Reason(string en, string zh) => Check(!entry.Enabled && entry.DisabledMessage == en
+                && entry.NotUsableDescription == (chinese ? zh : en), "The original Prowl reason lost its state or display: " + entry.NotUsableDescription);
+            implantDay = true;
+            prowl.HandleEvent(turn);
+            Reason("You can only prowl at night.", "你只能在夜间潜猎。");
+            implantDay = false;
+            prowl.HandleEvent(turn);
+            Check(entry.Enabled, "Nightfall did not enable the original Prowl ability.");
+            prowl.HandleEvent(nightMove);
+            Reason("You've already prowled tonight.", "你今晚已经潜猎过了。");
+            Check(prowl.Used && player.HasEffect<NocturnalApexed>(), "Prowl lost the original effect or nightly use.");
+            player.RemoveEffect<NocturnalApexed>();
+            implantDay = true;
+            prowl.HandleEvent(turn);
+            Check(!prowl.Used, "Daybreak did not clear the nightly use.");
+            Reason("You can only prowl at night.", "你只能在夜间潜猎。");
+            player.RemoveActivatedAbility(ref prowl.ActivatedAbilityID);
+        }
+        finally
+        {
+            game.Quests = previousQuests;
+            game.FinishedQuests = previousFinished;
+            fixture.UnpatchAll(fixture.Id);
+            implantDestination = null;
+        }
+        System.Console.WriteLine("Travel and implants: stock gates, projector and socket ownership, transit refusals, flight cancellation and both Prowl reasons.");
+    }
+
     private static void VerifyStatusFeedback(bool chinese, XRLCore core)
     {
         const string mark = "〔第2轮〕";
@@ -6020,6 +6186,7 @@ internal static partial class QuestPreviewProbe
             VerifyCompanionStatuses(chinese, Person(false, mobile: true, feet: true), observer);
             VerifyCompanionAbilities(chinese, observer, Person(false, mobile: true, feet: true));
             VerifyItemInteractionNotices(chinese, observer, Person(false, mobile: true, feet: true));
+            VerifyTravelAndImplantFailures(chinese, observer, Person(false, mobile: true, feet: true));
             VerifyNamingAndLoadout(chinese, observer, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
             VerifyApplicators(chinese, observer);
             int samples = 0;

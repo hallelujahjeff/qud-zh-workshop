@@ -13,6 +13,20 @@ REJECTED = PANEL + "014313"
 PREPARED = "QudL10n.ItemEquipment.PreparedMovement"
 SHAFT_FALL = "QudL10n.RightPanelLog.ShaftFall"
 SHAFT_JUMP = "QudL10n.WorldExploration.JumpPrompt"
+TRAVEL_FAILURES = {
+    "QudL10n.ItemEquipment.Interaction.Vehicle": ("You can't do that here.",),
+    "QudL10n.ItemEquipment.Interaction.Teleport": (
+        "You can only teleport to a place you have seen before!",
+        "You may only teleport into an empty square!",
+        "There are no places to escape to safely!",
+    ),
+    "QudL10n.WorldExploration.Obstructions": (
+        "The gates are sealed for eternity.",
+        "The gates are secured shut until the threat to Omonporch is eliminated.",
+    ),
+    "QudL10n.ItemEquipment.DeviceFeedback": ("UnresponsiveProjector", "SocketSealed"),
+    "QudL10n.Character.CompanionAndImplants": ("StopFlyingOverPit",),
+}
 MOVEMENT_SCOPES = {MOVEMENT: 8, BLOCKED: 1, PANEL + "000838": 1, PANEL + "000839": 1, PANEL + "000840": 1,
                    REJECTED: 1, PREPARED: 3}
 
@@ -35,6 +49,12 @@ def add_movement_notices(catalog, merged):
             counts[scope] += 1
     if counts != MOVEMENT_SCOPES:
         raise ValueError(f"Incomplete movement notices: {counts}")
+    for scope, keys in TRAVEL_FAILURES.items():
+        for key in keys:
+            text = CLEAN.sub("", value(sources[scope, key]))
+            if key == "You may only teleport into an empty square!":
+                text = "你只能传送到没有障碍的格子！"
+            add(scope, key, text)
     add(MOVEMENT, "MarkedInterrupt", CLEAN.sub("", value(sources["AutoAct Interrupt Message", "MarkedCause"])).replace("=action=", "=autoActDescription="))
     for scope, key in (
         ("QudL10n.RightPanelLog.FlightFailure", "You can't fly underground!"),
