@@ -18,19 +18,31 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Text;
     using Calendar = XRL.World.Calendar;
 
-    [HarmonyPatch(typeof(ReshephAppointsRebekah), nameof(ReshephAppointsRebekah.Generate))]
-    internal static class ReshephGospelRegionPatch
+    [HarmonyPatch]
+    internal static class HistoricRegionNamePatch
     {
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.DeclaredMethod(typeof(ReshephAppointsRebekah), nameof(ReshephAppointsRebekah.Generate)),
+            AccessTools.DeclaredMethod(typeof(HistoricEvent), nameof(HistoricEvent.PerformRegionReveal)),
+            AccessTools.DeclaredMethod(typeof(HistoricEvent), nameof(HistoricEvent.AddQuestsForRegion)),
+        };
+
+        private static string Name(string region) => QuestText.IsChinese
+            ? NativeParameterReplacers.StripRoundMarks(PlaceText.Present(region)) : region;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
             var argument = AccessTools.Method(typeof(ReplaceBuilder), nameof(ReplaceBuilder.SetArgument),
                 new[] { typeof(string), typeof(object), typeof(bool) });
+            bool quest = original.Name == nameof(HistoricEvent.AddQuestsForRegion);
+            int expected = quest ? 3 : original.Name == nameof(HistoricEvent.PerformRegionReveal) ? 4 : 1;
             int[] sites = Enumerable.Range(0, code.Count - 3)
-                .Where(i => code[i].LoadsConstant("region") && code[i + 1].IsLdloc()
+                .Where(i => code[i].LoadsConstant("region") && (quest ? code[i + 1].opcode == OpCodes.Ldarg_0 : code[i + 1].IsLdloc())
                     && code[i + 2].LoadsConstant(0) && code[i + 3].Calls(argument)).ToArray();
-            if (sites.Length == 1 && PlaceNameGenerationPatch.Unlabelled(code[sites[0] + 2]))
-                code.Insert(sites[0] + 2, CodeInstruction.Call(typeof(PlaceText), nameof(PlaceText.Present)));
+            if (sites.Length == expected && sites.All(i => PlaceNameGenerationPatch.Unlabelled(code[i + 2])))
+                foreach (int i in sites.Reverse())
+                    code.Insert(i + 2, CodeInstruction.Call(typeof(HistoricRegionNamePatch), nameof(Name)));
             return code;
         }
     }

@@ -964,6 +964,42 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
+    private static Zone regionDiscoveryWorld;
+    private static Quest regionDiscoveryQuest;
+    private static List<string> regionDiscoveryActions;
+
+    private static bool DiscoveryWorld(string ZoneID, ref Zone __result)
+    {
+        Check(ZoneID == "JoppaWorld", "Region discovery changed the original world key.");
+        __result = regionDiscoveryWorld;
+        return false;
+    }
+
+    private static bool DiscoveryTier(string ZoneID, ref int __result)
+    {
+        Check(ZoneID == "JoppaWorld.2.3.1.1.10", "Region discovery changed the original zone-tier key: " + ZoneID);
+        __result = 3;
+        return false;
+    }
+
+    private static bool DiscoveryCellEvent(Cell __instance, string ID, ref bool __result)
+    {
+        Check(__instance == regionDiscoveryWorld.GetCell(2, 3) && ID == "SultanReveal", "Region discovery fired a different cell event.");
+        regionDiscoveryActions.Add("reveal");
+        __result = true;
+        return false;
+    }
+
+    private static bool DiscoveryQuest(Quest Quest, string QuestGiverName, string QuestGiverLocationName, string QuestGiverLocationZoneID,
+        ref Quest __result)
+    {
+        Check(QuestGiverName == null && QuestGiverLocationName == null && QuestGiverLocationZoneID == null,
+            "Region discovery changed the source of the historical site quest.");
+        regionDiscoveryQuest = __result = Quest;
+        regionDiscoveryActions.Add("quest");
+        return false;
+    }
+
     private static void VerifyZoneVisitRecords(bool chinese, string directory)
     {
         var harmony = new Harmony("hallelujahjeff.qud.zh.zone-visit.fixture");
@@ -1093,6 +1129,7 @@ internal static partial class QuestPreviewProbe
                 Check(visitRecords.Count == 0, "A repeat location visit bypassed its original gate: " + landmark.Zone);
             }
             VerifyEntryLog();
+            VerifyRegionDiscovery();
             File.WriteAllLines(Path.Combine(directory, "harmony-zone-visits-" + (chinese ? "zh" : "en") + ".csv"), results);
             Console.WriteLine("Zone visits: 15 original location gates, 45 generated records, repeated visits, dates, and translated history draws.");
         }
@@ -1107,9 +1144,70 @@ internal static partial class QuestPreviewProbe
             visitLandmark = null;
             visitBlueprint = null;
             visitDepth = 0;
+            regionDiscoveryWorld = null;
+            regionDiscoveryQuest = null;
+            regionDiscoveryActions = null;
             stepOutput.Clear();
         }
         static bool IsEnglish(char c) => c is >= 'A' and <= 'Z' or >= 'a' and <= 'z';
+
+        void VerifyRegionDiscovery()
+        {
+            if (AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.HistoricRegionNamePatch") == null)
+                return;
+            const string raw = "{{Y|Salt Hills}}";
+            string display = chinese ? "{{Y|盐丘}}" : raw;
+            string mark = chinese ? StatusMark : "";
+            HallelujahJeff.QudZhWorkshopProbe.PlaceText.Remember(raw, "{{Y|盐丘}}" + StatusMark);
+            regionDiscoveryWorld = new Zone(5, 5) { ZoneID = "JoppaWorld" };
+            regionDiscoveryActions = new List<string>();
+            game.ObjectGameState = new Dictionary<string, object> { ["sultanRegionPosition_" + raw] = new Vector2i(2, 3) };
+            game.sultanHistory = history;
+            Gender.Genders["male"] = new Gender("male", _Subjective: "he", _Objective: "him", _PossessiveAdjective: "his");
+            Gender.Genders["female"] = new Gender("female", _Subjective: "she", _Objective: "her", _PossessiveAdjective: "her");
+            Prefix(AccessTools.Method(typeof(ZoneManager), nameof(ZoneManager.GetZone), new[] { typeof(string) }), nameof(DiscoveryWorld));
+            Prefix(AccessTools.Method(typeof(ZoneManager), nameof(ZoneManager.GetZoneTier), new[] { typeof(string) }), nameof(DiscoveryTier));
+            Prefix(AccessTools.Method(typeof(Cell), nameof(Cell.FireEvent), new[] { typeof(string) }), nameof(DiscoveryCellEvent));
+            Prefix(AccessTools.Method(typeof(XRLGame), nameof(XRLGame.StartQuest),
+                new[] { typeof(Quest), typeof(string), typeof(string), typeof(string) }), nameof(DiscoveryQuest));
+
+            const int seed = 73;
+            Stat.Rnd = new Random(seed);
+            Stat.Rand = new Random(seed + 1);
+            Stat.Rnd4 = new Random(seed + 2);
+            var historic = new HistoricEvent();
+            historic.SetEventProperty("revealsRegion", raw);
+            visitRecords.Clear();
+            lastPopup = null;
+            historic.PerformRegionReveal();
+            var work = regionDiscoveryQuest;
+            var step = work?.StepsByID.Values.Single();
+            string popup = chinese ? "你发现了" + display + "的位置！" + mark : "You discover the location of " + raw + ".";
+            Check(lastPopup == popup && lastPopupLogged && regionDiscoveryActions.SequenceEqual(new[] { "reveal", "quest" })
+                && work?.ID == "Visit " + raw && ((VisitSultanDungeonQuestManager)work._Manager).Region == raw && step.XP == 750
+                && work.Name == (chinese ? "造访" + display + mark : "Visit " + raw)
+                && step.Name == (chinese ? "前往" + display + "的古迹" + mark : "Travel to the historical site of " + raw)
+                && historic.GetEventProperty("revealsRegion") == raw && game.GetIntGameState("sultanRegionReveal_" + raw) == 1,
+                "Region discovery changed the popup, title, XP, event order or raw quest identity: " + lastPopup + " / " + work?.Name);
+            var record = visitRecords.Single();
+            string text = chinese ? "你找到了" + display + "的位置。" + mark : "You discovered the location of " + raw + ".";
+            string mural = chinese ? HistoricStringExpander.ExpandString(record.Mural) : record.Mural;
+            string gospel = chinese ? HistoricStringExpander.ExpandString(record.Gospel, snapshot, history, Random: new Random(seed)) : record.Gospel;
+            Check(record.Text == text && record.Weight == MuralWeight.Medium
+                && mural.Contains(display) && gospel.Contains(display), "The discovery journal lost its original place or record category: " + record);
+            if (chinese)
+                Check(new[] { mural, gospel }.All(prose => prose.EndsWith(mark, StringComparison.Ordinal)
+                    && !Markup.Strip(prose).Any(IsEnglish) && !prose.Contains('=') && !prose.Contains("<undefined")
+                    && prose.IndexOf(mark, StringComparison.Ordinal) == prose.Length - mark.Length),
+                    "A discovery mural or gospel retained English, a token, or an inner round marker: " + mural + " / " + gospel);
+            else
+                Check(!mural.Contains(StatusMark) && !gospel.Contains(StatusMark), "English discovery history acquired Chinese markers.");
+            lastPopup = null;
+            historic.PerformRegionReveal();
+            Check(lastPopup == null && regionDiscoveryActions.Count == 2 && visitRecords.Count == 1,
+                "A historic region was revealed and rewarded twice.");
+            Console.WriteLine("Historic region discovery: original popup, reveal, quest, identity, XP, mural, gospel and one-time gate verified.");
+        }
 
         void VerifyEntryLog()
         {

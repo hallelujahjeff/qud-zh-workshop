@@ -12,6 +12,10 @@ from status_notice_catalog import MARK
 
 SCOPE = "HallelujahJeff.QudZh.Places"
 VISIT_SCOPE = "QudL10n.WorldExploration.Visit"
+REGION_DISCOVERY = {
+    "Region Discovery Popup", "Region Discovery Accomplishment", "Region Discovery mural text",
+    "Region Discovery gospel text", "HistoricEvent AddQuestsForRegion Step Name", "HistoricEvent AddQuestsForRegion Quest Name",
+}
 LANDMARK = "QudL10n.RightPanelLog.Landmark"
 JOPPA_LANDMARK = "QudL10n.RightPanelLog.JoppaLandmark"
 LANDMARK_MISSING = "You are nut currently in a landmark location."
@@ -168,6 +172,15 @@ def add_places(release, catalog, native_review=None):
 def add_visit_records(catalog, merged):
     root = ET.fromstring(catalog)
     sources = source_index(merged)
+    existing = {(node.get("Context"), node.get("ID")): node for node in root.iter("string")}
+    region = {(context, key): CLEAN.sub("", value(node)) for (context, key), node in sources.items() if context in REGION_DISCOVERY}
+    if len(region) != len(REGION_DISCOVERY):
+        raise ValueError("Expected six reviewed region discovery and quest templates.")
+    for (context, key), text in region.items():
+        target = existing.get((context, key))
+        if target is None:
+            target = ET.SubElement(root, "string", Context=context, ID=key, QudL10nScoped="true")
+        target.set("Value", text + MARK)
     for number in range(1031, 1116, 6):
         loc = f"LOC-{number:06d}"
         if number < 1049:

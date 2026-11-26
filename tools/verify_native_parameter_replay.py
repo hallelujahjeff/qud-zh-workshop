@@ -33,7 +33,7 @@ from upstream_lookup_catalog import (
 from map_secret_catalog import COMPOSED_IDS, EXISTING_FIXED, audited_labels
 from missile_catalog import TARGETING
 from place_catalog import (
-    CYBERNETICS_SCOPE, JOPPA_LANDMARK, LANDMARK, LANDMARK_DIRECTIONS, SIGNPOST,
+    CYBERNETICS_SCOPE, JOPPA_LANDMARK, LANDMARK, LANDMARK_DIRECTIONS, REGION_DISCOVERY, SIGNPOST,
     TERMINAL_POWER_SCOPES, TERMINAL_SCOPE, VISIT_SCOPE,
 )
 from status_notice_catalog import (
@@ -347,6 +347,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update({*PLAYER_TURN_SCOPES, TURN_MOVEMENT, TURN_SEED, *CLASSIC_INTERFACE_SCOPES})
     runtime_only.update(CLASSIC_JOURNAL_DISPLAYS)
     runtime_only.add(PLACE_NAME_RECORDS)
+    runtime_only.update(REGION_DISCOVERY)
     runtime_only.update(context for context, _ in fields if context.startswith(OPTION_VALUE_PREFIX))
     runtime_only.add(INCANTATION_MODIFIER)
     runtime_only.update({REPUTATION_CHANGE, REPUTATION_PROMOTION, *REPUTATION_SHRINES})

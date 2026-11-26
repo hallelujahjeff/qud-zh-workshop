@@ -134,7 +134,9 @@ internal static partial class QuestPreviewProbe
             int terrainCount = VerifyTerrainNames(style, raw, translated, chinese, catalogPath, gameData);
             int settlements = VerifySettlementNames(chinese, catalogPath, gameData);
             VerifyNameStyleTerms(chinese, catalogPath, gameData, auditDirectory);
-            int ruins = VerifyRuinsNames(harmony, style, raw, translated, chinese, catalogPath);
+            int ruins = 0;
+            WithWorkshopStatusStrings(chinese, workshop, () =>
+                ruins = VerifyRuinsNames(harmony, style, raw, translated, chinese, catalogPath));
             VerifyZoneCaptions(raw, translated, chinese);
 
             var note = new JournalMapNote { Category = "Historic Sites", Text = raw, ID = "harmony-generated-place" };
@@ -677,6 +679,9 @@ internal static partial class QuestPreviewProbe
             }
             Check(branches.Count == 3 && patched.Any(name => !name.Proper) && patched.Any(name => name.Raw == name.Root),
                 "Ruins fixtures missed a stock naming branch.");
+            Check(patched.Where(name => !name.Proper).All(name => name.Raw == (chinese ? "某处被遗忘的废墟" : "some forgotten ruins"))
+                && patched.Any(name => name.Raw.StartsWith(chinese ? "该 " : "The ", StringComparison.Ordinal)),
+                "The active language pack lost the original article or the forgotten-ruins fallback.");
             return branches.Count;
         }
         finally

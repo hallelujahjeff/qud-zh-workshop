@@ -515,3 +515,8 @@
 0600A0E7,XRL.World.Parts.MessageWhenFirstSeen.Render,0.183.0,首见显示模板,双语实跑弹窗、日志和自定义文字。保留原已看见状态
 0600A0E8,XRL.World.Parts.MessageWhenFirstSeen..ctor,0.183.0,首见默认值,核对默认值经原版变量替换到两个输出
 0600BA75,XRL.World.Parts.ExtradimensionalLoot.FireEvent,0.183.0,异维掉落提示,双语实跑概率、可见性及原掉落实体。核对名字与颜色
+06002127,HistoryKit.HistoricEvent.PerformRegionReveal,0.184.0,遗址发现显示参数,双语实跑发现、纪事、壁画及圣传。核对原地区键、顺序和一次性判定
+06002128,HistoryKit.HistoricEvent.AddQuestsForRegion,0.184.0,访问遗址任务显示参数,保留原任务 ID 与管理器地区字段。核对标题、步骤和原经验值
+060044BD,XRL.Annals.QudHistoryFactory.NameRuinsSite,0.184.0,核验已有遗迹构名,双语实跑原冠词和无专名回退及三种组合。保留原名称、随机分支与种子进度
+06004471,XRL.Annals.InitializeRegion.NameRegion,0.184.0,核验区域构名,实跑原区域名称及备用名称与共用词根显示
+06002766,Qud.API.HistoryAPI.GetEntityName,0.184.0,核验历史日志显示出口,三个固定名和缺省名走现有日志显示。保留原实体名称与实体键
