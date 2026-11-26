@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
 using ConsoleLib.Console;
+using HallelujahJeff.QudZhWorkshopProbe;
 using HarmonyLib;
 using HistoryKit;
 using Newtonsoft.Json.Linq;
@@ -17,6 +18,7 @@ using XRL.UI;
 using XRL.World;
 using XRL.World.Capabilities;
 using XRL.World.Conversations.Parts;
+using XRL.World.Effects;
 using XRL.World.Parts;
 using XRL.World.Parts.Mutation;
 using XRL.World.Text;
@@ -220,6 +222,8 @@ internal static partial class QuestPreviewProbe
         try
         {
             VerifySummoningCurio(chinese);
+            VerifyPilgrimSpeech(chinese);
+            VerifyPartInteractions(chinese, player);
             var missing = new HistoricEntitySnapshot();
             var literal = new HistoricEntitySnapshot();
             literal.setProperty("name", "unknown");
@@ -291,6 +295,224 @@ internal static partial class QuestPreviewProbe
             fixture.Unpatch(replica, HarmonyPatchType.Transpiler, fixture.Id);
         }
         System.Console.WriteLine("Remaining notices: stock missing location labels, 2 replica popups, baetyl reward types and compound promises verified.");
+    }
+
+    private static void VerifyPilgrimSpeech(bool chinese)
+    {
+        const string scope = "QudL10n.DialogueFaction.Pilgrim";
+        var conversions = new[] { nameof(ConvertSpawner.CreateMechanimistConvert), nameof(ConvertSpawner.CreateKyakukyanConvert) };
+        var groups = conversions.SelectMany(name => PatchProcessor.GetOriginalInstructions(AccessTools.DeclaredMethod(typeof(ConvertSpawner), name)))
+            .Select(op => op.operand as string).Where(text => text?.StartsWith("\n\n", StringComparison.Ordinal) == true && text.Contains('~')).ToArray();
+        Check(groups.Select(group => group.Split('~').Length).SequenceEqual(new[] { 4, 3, 6 }), "Missing original pilgrim dialogue pools.");
+        var previous = Stat.Rand;
+        var phrases = new HashSet<string>();
+        using var output = TextBuilder.Get();
+        try
+        {
+            foreach (string group in groups)
+            foreach (bool prepend in new[] { false, true })
+            for (int seed = 0; seed < 40; seed++)
+            {
+                Stat.Rand = new Random(seed);
+                string raw = group.GetRandomSubstring('~');
+                int next = Stat.Rand.Next();
+                string display = chinese ? ClassicInterfaceText.Find(scope, raw) : raw;
+                Check(!string.IsNullOrEmpty(display) && (!chinese || display.StartsWith("\n\n", StringComparison.Ordinal)
+                    && display.EndsWith(StatusMark, StringComparison.Ordinal)), "An original pilgrim line is missing: " + raw);
+                Stat.Rand = new Random(seed);
+                var part = new TextInsert { Text = group, Prepend = prepend };
+                output.Clear().Append("base\n");
+                part.Insert(output);
+                Check(output.ToString() == (prepend ? display + "\nbase\n" : "base\n" + display)
+                    && part.Text == raw && Stat.Rand.Next() == next,
+                    "Pilgrim dialogue changed the random choice or line breaks, prepend=" + prepend + ", seed=" + seed + ": " + output);
+                phrases.Add(raw);
+            }
+            Check(phrases.Count == 12, "The seeded pilgrim runs did not cover all 12 lines.");
+            var custom = new TextInsert { Text = "Custom prayer", NewLines = 1 };
+            output.Clear().Append("base\n");
+            custom.Insert(output);
+            Check(output.ToString() == "base\nCustom prayer", "A custom speech insertion lost its fallback.");
+        }
+        finally
+        {
+            Stat.Rand = previous;
+        }
+        System.Console.WriteLine("Pilgrim dialogue: three stock pools, 12 lines, original random draws, and both insertion paths.");
+    }
+
+    private static int partSupplyMode;
+    private static bool partFugueSucceeds, partVisible;
+    private static GameObject partDisarmed;
+    private static int partTransfers, partExplosions;
+
+    private static bool SetPartSupplyFlags(Event E, ref bool __result)
+    {
+        if (E.ID != "SupplyIntegratedHostWithAmmo")
+            return true;
+        Check(E.HasFlag("TrackSupply") && E.GetGameObjectParameter("Host") != null
+            && E.GetGameObjectParameter("Owner").IsPlayer(), "The original supply event changed.");
+        E.SetFlag("AnySupplyHandler", partSupplyMode > 0);
+        E.SetFlag("AnySupplies", partSupplyMode == 2);
+        __result = partSupplyMode >= 0;
+        return false;
+    }
+
+    private static bool PartDisarm(ref GameObject __result)
+    {
+        __result = partDisarmed;
+        return false;
+    }
+
+    private static bool PartReceive(GameObject Object, ref bool __result)
+    {
+        Check(Object == partDisarmed && stepOutput.Count == 0, "The stock transfer changed or moved after its log.");
+        partTransfers++;
+        __result = true;
+        return false;
+    }
+
+    private static bool PartFugue(ref bool __result) { __result = partFugueSucceeds; return false; }
+    private static bool PartVisible(ref bool __result) { __result = partVisible; return false; }
+    private static bool PartNormality(ref bool __result) { __result = true; return false; }
+
+    private static bool PartExplode(object[] __args)
+    {
+        Check(__args.Contains(20000) && __args.Contains("12d10+300") && stepOutput.Count == (partVisible ? 1 : 0),
+            "The original implosion changed its force, damage or log order.");
+        partExplosions++;
+        return false;
+    }
+
+    private static void VerifyPartInteractions(bool chinese, GameObject player)
+    {
+        var assembly = typeof(GameObject).Module;
+        MethodInfo Call(int token, string name) => PatchProcessor.GetOriginalInstructions(assembly.ResolveMethod(token))
+            .Select(op => op.operand).OfType<MethodInfo>().Distinct().Single(method => method.Name == name);
+        var adapter = AccessTools.DeclaredMethod(typeof(PartInteractionDisplayPatch), "Present");
+        foreach (var (token, count) in new[] { (0x060093F3, 1), (0x06009916, 1), (0x06009A80, 2),
+            (0x06009ADE, 2), (0x06009D52, 2), (0x0600A357, 1) })
+        {
+            var code = PatchProcessor.GetCurrentInstructions(assembly.ResolveMethod(token));
+            Check(code.Count(op => op.Calls(adapter)) == count, "An original part interaction missed its message adapter: " + token.ToString("X8"));
+        }
+
+        GameObject Named(string id, string zh, string en)
+        {
+            var obj = CookbookObject(id, chinese ? zh : en);
+            obj.GenderName = "neuter";
+            return obj;
+        }
+
+        string Pick(string zh, string en) => chinese ? zh + StatusMark : en;
+        void Log(string expected) => Check(stepOutput.SequenceEqual(new[] { ("log", expected, true) }),
+            "The original part logged a different message or flags: " + string.Join(" / ", stepOutput));
+
+        var npc = Named("InteractionNPC", "{{M|守卫}}", "{{M|guard}}");
+        var item = Named("InteractionItem", "{{G|短剑}}", "{{G|short sword}}");
+        var host = Named("InteractionHost", "{{Y|装置}}", "{{Y|device}}");
+        string hostName = CombatNoticeText.Name(host);
+        string itemName = CombatNoticeText.Name(item);
+        string npcName = CombatNoticeText.Name(npc);
+        var fixture = new Harmony("hallelujahjeff.qud.zh.part-interactions.fixture");
+        void Hook(MethodBase method, string prefix) => fixture.Patch(method,
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), prefix)));
+        try
+        {
+            var supply = new SupplyableIntegratedHost { ParentObject = host };
+            Hook(Call(0x06009D52, nameof(GameObject.FireEventOnBodyparts)), nameof(SetPartSupplyFlags));
+            foreach (int mode in new[] { -1, 0, 1, 2 })
+            {
+                partSupplyMode = mode;
+                lastPopup = null;
+                string expected = mode switch {
+                    0 => Pick(hostName + "无需补给。", host.The + host.ShortDisplayName + host.GetVerb("need") + " no supplies."),
+                    1 => Pick("你没有" + hostName + "需要的补给。", "You have no supplies that " + host.the + host.ShortDisplayName + host.GetVerb("need") + "."),
+                    _ => null,
+                };
+                Check(supply.AttemptSupply(player) && lastPopup == expected, "Wrong supply branch: " + lastPopup);
+            }
+
+            var tonic = new LoveTonicApplicator { ParentObject = item };
+            stepOutput.Clear();
+            Check(tonic.FireEvent(Event.New("ApplyTonic").SetParameter("Actor", player).SetParameter("Attacker", player)
+                .SetParameter("Subject", npc).SetParameter("Dosage", 0)), "The original love tonic no-effect path changed.");
+            Log(Pick(npcName + "上下打量了你一番，体内的{{love|爱露}}已被代谢，毫无效果。",
+                npc.Does("look") + " you over and" + npc.GetVerb("metabolize") + " the love tonic with no effect."));
+
+            Hook(Call(0x06009916, nameof(Disarming.Disarm)), nameof(PartDisarm));
+            Hook(Call(0x06009916, nameof(GameObject.ReceiveObject)), nameof(PartReceive));
+            var palm = new GelatenousPalmProperties { ParentObject = host };
+            partTransfers = 0;
+            foreach (var attacker in new[] { player, npc })
+            {
+                stepOutput.Clear();
+                partDisarmed = item;
+                Check(palm.FireEvent(Event.New("DefendMeleeHit").SetParameter("Attacker", attacker)),
+                    "The gelatinous palm changed its original event result.");
+                if (attacker == player)
+                    Log(Pick(itemName + "陷进黏浆里，不见了！", item.Does("are") + " lost in the goop!"));
+                else
+                    Check(stepOutput.Count == 0, "The gelatinous palm logged a private NPC interaction.");
+            }
+            Check(partTransfers == 2, "The original jelly disarm lost a transfer.");
+
+            Hook(Call(0x06009ADE, nameof(TemporalFugue.PerformTemporalFugue)), nameof(PartFugue));
+            Hook(Call(0x06009ADE, nameof(IComponent<GameObject>.Visible)), nameof(PartVisible));
+            var trap = new FugueOnStep { ParentObject = host, Duration = "1", Copies = "1" };
+            foreach (var subject in new[] { player, npc })
+            foreach (bool visible in new[] { false, true })
+            foreach (bool success in new[] { false, true })
+            {
+                partVisible = visible;
+                partFugueSucceeds = success;
+                stepOutput.Clear();
+                Check(trap.Activate(subject) == success, "The step trigger changed the original temporal fugue result.");
+                if (visible && success)
+                    Log(subject.IsPlayer() ? Pick("你踩上" + hostName + "，随即在时空中震荡穿行。",
+                        "You step on " + host.t() + " and vibrate through spacetime.")
+                        : Pick(npcName + "踏上" + hostName + "，身形在时空中震颤。",
+                            npc.Does("step") + " on " + host.t() + " and" + npc.GetVerb("vibrate") + " through spacetime."));
+                else
+                    Check(stepOutput.Count == 0, "A hidden or failed step trigger reached the original log.");
+            }
+
+            var rippler = new QuantumRippler { ParentObject = host };
+            var stabilize = new RealityStabilizeEvent { Effect = new RealityStabilized(), Object = host };
+            Hook(Call(0x0600A357, "Explode"), nameof(PartExplode));
+            Hook(Call(0x0600A357, nameof(GameObject.ParticleBlip)), nameof(SkipConsumedUi));
+            Hook(AccessTools.DeclaredMethod(typeof(RealityStabilized), nameof(RealityStabilized.RandomlyTakeEffect), Type.EmptyTypes), nameof(PartNormality));
+            partExplosions = 0;
+            foreach (bool visible in new[] { false, true })
+            {
+                stepOutput.Clear();
+                partVisible = visible;
+                Check(!rippler.HandleEvent(stabilize), "The original rippler stopped imploding.");
+                if (visible)
+                    Log(Pick(hostName + "在常态压力下塌缩，随即内爆。",
+                        host.Does("collapse") + " under the pressure of normality and" + host.GetVerb("implode") + "."));
+                else
+                    Check(stepOutput.Count == 0, "A hidden rippler reached the log.");
+            }
+            Check(partExplosions == 2, "The original rippler explosion was not called twice.");
+
+            const string fall = "&y engulfing you melts through the floor! You fall to the level below.";
+            var descends = new EngulfingDescends { ParentObject = npc };
+            string original = npc.The + npc.ShortDisplayName + fall;
+            string swallowed = (string)adapter.Invoke(null, new object[] { original, descends, null, 3067 });
+            Check(swallowed == Pick("吞没你的" + npcName + "&y熔穿了地板！你掉到了下一层。", original),
+                "The swallowed-player popup lost its name, color reset or English fallback.");
+            const string self = "You melt through the floor and descend with your meal.";
+            Check((string)adapter.Invoke(null, new object[] { self, descends, null, 3066 }) == Pick("你熔穿地板，带着猎物下到下一层。", self),
+                "The original player-engulfer popup has no localized text.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            partDisarmed = null;
+            stepOutput.Clear();
+        }
+        System.Console.WriteLine("Part interactions: nine stock bindings, both supply, step and descent notices, disarm transfer, and visible or hidden implosion.");
     }
 
     private static GameObject curioSample;

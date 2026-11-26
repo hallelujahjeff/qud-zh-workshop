@@ -674,3 +674,10 @@
 060069B9,XRL.World.PointOfInterest.NavigateTo,0.210.0,已抵达及缺失坐标提示,双语实跑 at 与 in 及缺失坐标。复验非玩家静默及自定义介词回退。
 06008ADC,XRL.World.Effects.Lost.HandleEvent,0.210.0,迷路者名称修饰,双语实跑原版非玩家名称和引用名称。
 0600D41B,XRL.UI.ConversationUI.CheckLost,0.210.0,给迷路角色指路弹窗,双语实跑两侧问路和不合资格分支。复验移除效果和 100 点经验。
+06007F78,XRL.World.Conversations.Parts.TextInsert.Insert,0.211.0,朝圣者随机对白,在原抽选后的显示参数查表。双语覆盖全部十二句及随机数顺序。
+060093F3,XRL.World.Parts.LoveTonicApplicator.FireEvent,0.211.0,爱露失效日志,双语实跑原未生效分支。核对角色名及爱露色标。
+06009916,XRL.World.Parts.GelatenousPalmProperties.FireEvent,0.211.0,黏浆吞入缴械物品日志,双语实跑原先转移后发消息及非玩家静默。
+06009A80,XRL.World.Parts.EngulfingDescends.FireEvent,0.211.0,吞没穿层两种弹窗,核对原弹窗参数绑定及双语渲染。复核已有旁观叙述。
+06009ADE,XRL.World.Parts.FugueOnStep.Activate,0.211.0,踏步时间错位日志,双语实跑玩家和非玩家的成功及可见分支。
+06009D52,XRL.World.Parts.SupplyableIntegratedHost.AttemptSupply,0.211.0,装置补给提示,双语实跑无需补给和缺少补给。覆盖已有补给和取消。
+0600A357,XRL.World.Parts.QuantumRippler.HandleEvent,0.211.0,涟漪器内爆日志,双语实跑可见和不可见的原内爆。核对爆炸参数和调用顺序。

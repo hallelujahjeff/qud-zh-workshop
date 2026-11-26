@@ -9,6 +9,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using Qud.API;
     using XRL;
     using XRL.Language;
+    using XRL.UI;
     using XRL.World;
     using XRL.World.Parts;
     using XRL.World.Text;
@@ -31,6 +32,79 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         internal static string ReactionName(GameObject actor)
             => GeneratedBlueprintText.Name(actor.Blueprint, CombatNoticeText.Actor(actor));
+    }
+
+    [HarmonyPatch]
+    internal static class PartInteractionDisplayPatch
+    {
+        private const string Log = CreatureNoticeText.Prefix;
+        private static readonly (int Token, string Caller, string Anchor, int Loc, int? SubjectLocal, bool Popup)[] Sites =
+        {
+            (0x060093F3, "XRL.World.Parts.LoveTonicApplicator::FireEvent", " the love tonic with no effect.", 2685, 2, false),
+            (0x06009916, "XRL.World.Parts.GelatenousPalmProperties::FireEvent", " lost in the goop!", 2909, 0, false),
+            (0x06009A80, "XRL.World.Parts.EngulfingDescends::FireEvent", "You melt through the floor and descend with your meal.", 3066, null, true),
+            (0x06009A80, "XRL.World.Parts.EngulfingDescends::FireEvent", "&y engulfing you melts through the floor! You fall to the level below.", 3067, null, true),
+            (0x06009ADE, "XRL.World.Parts.FugueOnStep::Activate", " and vibrate through spacetime.", 3100, null, false),
+            (0x06009ADE, "XRL.World.Parts.FugueOnStep::Activate", " through spacetime.", 3101, null, false),
+            (0x06009D52, "XRL.World.Parts.SupplyableIntegratedHost::AttemptSupply", " no supplies.", 3253, null, true),
+            (0x06009D52, "XRL.World.Parts.SupplyableIntegratedHost::AttemptSupply", "You have no supplies that ", 3254, null, true),
+            (0x0600A357, "XRL.World.Parts.QuantumRippler::HandleEvent", " under the pressure of normality and", 3465, null, false),
+        };
+
+        private static IEnumerable<MethodBase> TargetMethods()
+            => Sites.Select(site => (site.Token, site.Caller)).Distinct()
+                .Select(site => FixedNoticePatch.FindCaller(site.Token, site.Caller)).Where(method => method != null);
+
+        private static string Present(string original, IPart part, GameObject subject, int loc)
+        {
+            if (!QuestText.IsChinese)
+                return original;
+            string scope = Log + "LOC-" + loc.ToString("D6", System.Globalization.CultureInfo.InvariantCulture);
+            return (loc switch
+            {
+                2685 => CharacterSheetText.Frame(scope, "NoEffect", ("target", CombatNoticeText.Actor(subject))),
+                2909 => CharacterSheetText.Frame(scope, "Lost", ("item", CombatNoticeText.Name(subject))),
+                3066 => ClassicInterfaceText.Find("QudL10n.LOC-003068", original),
+                3067 => CharacterSheetText.Frame(Log + "EngulfingDescends", "Swallowed", ("engulfer", CombatNoticeText.Name(part.ParentObject))),
+                3100 => CharacterSheetText.Frame(scope, "You step on =objectName1= and vibrate through spacetime.",
+                    ("objectName1", CombatNoticeText.Name(part.ParentObject))),
+                3101 => CharacterSheetText.Frame(scope, "Activated", ("actor", CombatNoticeText.Actor(subject)),
+                    ("trap", CombatNoticeText.Name(part.ParentObject))),
+                3253 => CharacterSheetText.Frame(scope, "NoNeed", ("device", CombatNoticeText.Name(part.ParentObject))),
+                3254 => CharacterSheetText.Frame(scope, "NoStock", ("device", CombatNoticeText.Name(part.ParentObject))),
+                3465 => CharacterSheetText.Frame(scope, "Imploded", ("item", CombatNoticeText.Name(part.ParentObject))),
+                _ => null,
+            }) ?? original;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var log = AccessTools.DeclaredMethod(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.AddPlayerMessage),
+                new[] { typeof(string), typeof(string), typeof(bool) });
+            var popup = AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.Show));
+            foreach (var site in Sites.Where(site => site.Token == original.MetadataToken).Reverse())
+            {
+                int anchor = code.FindIndex(op => op.LoadsConstant(site.Anchor));
+                if (anchor < 0)
+                    continue;
+                var sink = site.Popup ? popup : log;
+                int call = code.FindIndex(anchor + 1, Math.Min(48, code.Count - anchor - 1), op => op.Calls(sink));
+                int message = call - (site.Popup ? 8 : 3);
+                if (message < anchor || !PlaceNameGenerationPatch.Unlabelled(code[message + 1]))
+                    continue;
+                if (site.Loc == 3066 ? message != anchor : message == anchor || code[message].operand is not MethodInfo method
+                    || method.DeclaringType != typeof(string) || method.Name != nameof(string.Concat))
+                    continue;
+                if (site.SubjectLocal is int local && original.GetMethodBody().LocalVariables[local].LocalType != typeof(GameObject))
+                    continue;
+                var subject = site.SubjectLocal is int index ? CodeInstruction.LoadLocal(index) : site.Loc == 3101
+                    ? CodeInstruction.LoadArgument(1) : new CodeInstruction(OpCodes.Ldnull);
+                code.InsertRange(message + 1, new[] { CodeInstruction.LoadArgument(0), subject,
+                    new CodeInstruction(OpCodes.Ldc_I4, site.Loc), CodeInstruction.Call(typeof(PartInteractionDisplayPatch), nameof(Present)) });
+            }
+            return code;
+        }
     }
 
     [HarmonyPatch]

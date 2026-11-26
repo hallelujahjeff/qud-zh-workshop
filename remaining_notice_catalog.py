@@ -7,6 +7,18 @@ from quest_catalog import CLEAN
 from status_notice_catalog import MARK
 
 PREFIX = "QudL10n.RightPanelLog."
+PILGRIM_SCOPE = "QudL10n.DialogueFaction.Pilgrim"
+PART_INTERACTIONS = {
+    (PREFIX + "LOC-002685", "NoEffect"),
+    (PREFIX + "LOC-002909", "Lost"),
+    ("QudL10n.LOC-003068", "You melt through the floor and descend with your meal."),
+    (PREFIX + "LOC-003100", "You step on =objectName1= and vibrate through spacetime."),
+    (PREFIX + "LOC-003101", "Activated"),
+    (PREFIX + "LOC-003253", "NoNeed"),
+    (PREFIX + "LOC-003254", "NoStock"),
+    (PREFIX + "LOC-003465", "Imploded"),
+    (PREFIX + "EngulfingDescends", "Swallowed"),
+}
 ASCENSION_STORY = "QudL10n.QuestJournal.Ascension"
 ASCENSION_WAIT = "Do you want to wait until the ascent is done?"
 ASCENSION_PARTY = PREFIX + "LOC-001543"
@@ -453,6 +465,11 @@ def add(catalog, merged, stock_data):
     scoped = RITUAL | REPLICA | fragments
     entries = {key: CLEAN.sub("", value(inputs[key])) for key in inputs if key[0] in scoped}
     entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items() if key[0] in REACTION_SCOPES})
+    entries.update({key: CLEAN.sub("", value(inputs[key])) for key in PART_INTERACTIONS})
+    entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items() if key[0] == PILGRIM_SCOPE})
+    entries[PREFIX + "LOC-002685", "NoEffect"] = "=target=上下打量了你一番，体内的{{love|爱露}}已被代谢，毫无效果。"
+    entries["QudL10n.LOC-003068", "You melt through the floor and descend with your meal."] = "你熔穿地板，带着猎物下到下一层。"
+    entries[PREFIX + "EngulfingDescends", "Swallowed"] = "吞没你的=engulfer=&y熔穿了地板！你掉到了下一层。"
     entries.update({
         (PREFIX + "MedassistLoad", "Statement"): "你把=injector=装入了=module=。",
         (PREFIX + "LOC-003292", "One"): "你从=module=取出了=injector=。",

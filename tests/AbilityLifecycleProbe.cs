@@ -114,7 +114,7 @@ internal static partial class QuestPreviewProbe
             Record("acquired popup", lastPopup);
             VerifyArchivedAbilityEntries(chinese, actor, Record);
             VerifyStanceAndMutationAbilities(chinese, actor, Record);
-            VerifyFugueAbilities(chinese, actor, Record);
+            VerifyDynamicMutationAbilities(chinese, actor, Record);
             VerifyAbilityRecoilerNames(chinese, actor, core.Game, Record);
             VerifyRecoilAbilityPrompts(chinese, actor, Record);
             if (AccessTools.TypeByName(PatchNamespace + "InventoryAbilityEditDisplayPatch") != null)
@@ -324,28 +324,31 @@ internal static partial class QuestPreviewProbe
         System.Console.WriteLine("Archived ability entries: " + samples.Length + " exact stock registrations, bilingual names and descriptions.");
     }
 
-    private static void VerifyFugueAbilities(bool chinese, GameObject actor, Action<string, string> record)
+    private static void VerifyDynamicMutationAbilities(bool chinese, GameObject actor, Action<string, string> record)
     {
-        foreach (var (mutation, command, raw, localized) in new[] {
-            (new TemporalFugue(), "CommandTemporalFugue", "Temporal Fugue", "时间错位"),
-            ((TemporalFugue)new QuantumFugue(), "CommandQuantumFugue", "Quantum Fugue", "量子错位"),
+        foreach (var (mutation, command, raw, localized, kind) in new (BaseMutation, string, string, string, string)[] {
+            (new TemporalFugue(), "CommandTemporalFugue", "Temporal Fugue", "时间错位", "Mental"),
+            (new QuantumFugue(), "CommandQuantumFugue", "Quantum Fugue", "量子错位", "Mental"),
+            (new UrchinBelcher(), "CommandBelchUrchins", "Belch Urchins", "吐出海胆", "Physical"),
+            (new RepellingForce(), "CommandRepellingForce", "Repelling Force", "斥力场", "Mental"),
         })
         {
             mutation.ParentObject = actor;
             mutation.SetDisplayName(raw);
-            var definition = new MutationEntry { Name = raw, Type = "Mental" };
+            var definition = new MutationEntry { Name = raw, Type = kind };
             AccessTools.Field(typeof(BaseMutation), "_Entry").SetValue(mutation, definition);
             AccessTools.Field(typeof(MutationEntry), "_Mutation").SetValue(definition, mutation);
             lastPopup = null;
-            Check(mutation.Mutate(actor, 1), "A stock fugue mutation failed to register.");
-            var entry = actor.GetActivatedAbility(mutation.ActivatedAbilityID);
+            Check(mutation.Mutate(actor, 1), "A stock mutation failed to register: " + command);
+            var entry = actor.Abilities.GetAbilityByCommand(command);
             string shown = chinese ? localized : raw;
-            Check(entry != null && entry.Command == command && entry.DisplayName == raw && entry.Class == mutation.AbilityClass
+            string category = mutation is TemporalFugue fugue ? fugue.AbilityClass : kind + " Mutations";
+            Check(entry != null && entry.Command == command && entry.DisplayName == raw && entry.Class == category
                 && AbilityStatusText.AbilityName(entry) == shown && lastPopup?.Contains("{{Y|" + shown + "}}") == true,
-                "The fugue ability used a different command, raw name or localized display: " + lastPopup);
+                "The mutation ability used a different command, raw name or localized display: " + lastPopup);
             record(command, lastPopup);
             Check(mutation.Unmutate(actor) && actor.Abilities.GetAbilityByCommand(command) == null,
-                "Fugue unregistration left an extra active ability.");
+                "Mutation unregistration left an extra active ability.");
         }
     }
 
