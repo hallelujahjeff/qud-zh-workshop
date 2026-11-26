@@ -8,12 +8,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using HarmonyLib;
     using HistoryKit;
     using Newtonsoft.Json.Linq;
+    using Qud.API;
     using XRL.Annals;
     using XRL.Language;
+    using Stat = XRL.Rules.Stat;
     using XRL.World;
+    using XRL.World.Conversations.Parts;
     using XRL.World.Parts;
     using XRL.World.Text;
     using XRL.World.Text.Attributes;
+    using XRL.World.Text.Delegates;
     using XRL.World.ZoneBuilders;
 
     [HasVariableReplacer(Lang = "zh")]
@@ -156,6 +160,136 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 code.Insert(end, loadKey);
             }
             return code;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class VillageIntroductionDisplayPatch
+    {
+        private const string Scope = "QudL10n.DialogueFaction.VillageIntroduction";
+        [ThreadStatic] internal static SpiceDraws ArgumentDraws;
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.DeclaredMethod(typeof(FindASpecificSiteDynamicQuestTemplate_FabricateQuestGiver), "addQuestConversationToGiver"),
+            AccessTools.DeclaredMethod(typeof(FindASpecificItemDynamicQuestTemplate_FabricateQuestGiver), "addQuestConversationToGiver"),
+            AccessTools.DeclaredMethod(typeof(Village), nameof(Village.generateWarden)),
+        };
+
+        private static string Render(ReplaceBuilder builder)
+        {
+            if (!QuestText.IsChinese)
+                return builder.ToString();
+            var core = (ReplaceBuilder.Core)builder;
+            if (ClassicInterfaceText.Find(Scope, core.Target.ToString()) is not string frame)
+                return builder.ToString();
+            var arguments = core.Aliases.Select(pair => (pair.Key, Value: core.GetArgument(pair.Value))).ToArray();
+            var previous = ScopedSpiceDrawPatch.Annal;
+            var previousArguments = ArgumentDraws;
+            var draws = new SpiceDraws();
+            ScopedSpiceDrawPatch.Annal = ArgumentDraws = draws;
+            try
+            {
+                string raw = builder.ToString();
+                draws.BeginReplay();
+                var translated = frame.StartReplace();
+                foreach (var (key, value) in arguments)
+                    if (value != null)
+                        translated.SetArgument(key, PresentArgument(key, value), Silent: true);
+                string text = translated.ToString();
+                return string.IsNullOrEmpty(text) || text.Contains("<undefined") || text.Contains("=spice:") ? raw : text;
+            }
+            finally
+            {
+                ScopedSpiceDrawPatch.Annal = previous;
+                ArgumentDraws = previousArguments;
+            }
+        }
+
+        private static object PresentArgument(string key, object value)
+        {
+            if (value is not string text)
+                return value;
+            if (key is "deliveryTarget" or "siteName")
+                return NativeParameterReplacers.StripRoundMarks(PlaceText.PresentDecorated(text));
+            if (key == "sanctityOfSacredThing" && text.IndexOf(" of ", StringComparison.Ordinal) is int split && split > 0
+                && ClassicInterfaceText.Find(Scope + ".Sanctity", text[..split]) is string quality)
+                return NativeParameterReplacers.StripRoundMarks(PlaceText.PresentDecorated(text[(split + 4)..]))
+                    + "的" + NativeParameterReplacers.StripRoundMarks(quality);
+            return text;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            string anchor = original.DeclaringType == typeof(Village) ? "Village Warden Conversation dialog"
+                : original.DeclaringType == typeof(FindASpecificItemDynamicQuestTemplate_FabricateQuestGiver) ? "sanctityOfSacredThing" : "quest";
+            var render = AccessTools.DeclaredMethod(typeof(object), nameof(ToString), Type.EmptyTypes);
+            int start = code.FindIndex(op => op.LoadsConstant(anchor));
+            int site = start < 0 ? -1 : code.FindIndex(start + 1, op => op.Calls(render));
+            if (site > start && site - start < 12)
+            {
+                code[site].opcode = OpCodes.Call;
+                code[site].operand = AccessTools.DeclaredMethod(typeof(VillageIntroductionDisplayPatch), nameof(Render));
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(GameObjectReplacers), "GetFragment")]
+    internal static class VillageFragmentDrawPatch
+    {
+        private static string Pick(string text, char separator, bool trim, Random random, string key)
+            => text.GetRandomSubstring(separator, trim, VillageIntroductionDisplayPatch.ArgumentDraws is SpiceDraws draws
+                ? draws.ForPool(random ?? Stat.Rand, "fragment." + key) : random);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var choose = AccessTools.DeclaredMethod(typeof(global::Extensions), nameof(global::Extensions.GetRandomSubstring),
+                new[] { typeof(string), typeof(char), typeof(bool), typeof(Random) });
+            foreach (var instruction in instructions)
+            {
+                if (instruction.Calls(choose))
+                {
+                    yield return new CodeInstruction(OpCodes.Ldarg_1).MoveLabelsFrom(instruction);
+                    instruction.operand = AccessTools.DeclaredMethod(typeof(VillageFragmentDrawPatch), nameof(Pick));
+                }
+                yield return instruction;
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(QuestReplacers), nameof(QuestReplacers.SacredThing))]
+    internal static class VillageSacredThingDrawPatch
+    {
+        private static bool Prefix(VillageDynamicQuestContext Quest, ref string __result)
+        {
+            if (VillageIntroductionDisplayPatch.ArgumentDraws is not SpiceDraws draws)
+                return true;
+            __result = Quest.getSacredThings().GetRandomElement(draws.ForPool(Stat.Rand, "quest.sacredThing"));
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(ThahDynamicCommentary), nameof(ThahDynamicCommentary.Awake))]
+    internal static class ThahVillageCommentaryPatch
+    {
+        private static string Expand(string text, string faction, HistoricEntitySnapshot snapshot)
+            => HistoryAPI.ExpandVillageText(ClassicInterfaceText.Find("QudL10n.DialogueFaction.Thah", text) ?? text, faction, snapshot);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+            => instructions.MethodReplacer(AccessTools.DeclaredMethod(typeof(HistoryAPI), nameof(HistoryAPI.ExpandVillageText),
+                new[] { typeof(string), typeof(string), typeof(HistoricEntitySnapshot) }),
+                AccessTools.DeclaredMethod(typeof(ThahVillageCommentaryPatch), nameof(Expand)));
+    }
+
+    [HasVariableReplacer(Lang = "zh")]
+    public static class VillageCommentaryReplacers
+    {
+        [VariablePostProcessor(new[] { "reviewZhVillageDetail" })]
+        public static string Detail(VariableContext context)
+        {
+            string raw = NativeParameterReplacers.StripRoundMarks(context.Value.ToString());
+            return ClassicInterfaceText.Compact("QudL10n.DialogueFaction.Thah.Detail", PlaceText.PresentDecorated(raw));
         }
     }
 

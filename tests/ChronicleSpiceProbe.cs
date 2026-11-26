@@ -21,6 +21,7 @@ using XRL.UI;
 using XRL.World;
 using XRL.World.Capabilities;
 using XRL.World.Conversations;
+using XRL.World.Conversations.Parts;
 using XRL.World.Parts;
 using XRL.World.QuestManagers;
 using XRL.World.Text;
@@ -883,7 +884,9 @@ internal static partial class QuestPreviewProbe
     {
         public override string getQuestOriginZone() => "青苇村";
         public override DynamicQuestReward getQuestReward() => null;
-        public override List<string> getSacredThings() => new List<string> { "晨星" };
+        public List<string> SacredNames;
+        public override List<string> getSacredThings() => SacredNames ?? new List<string> { "晨星" };
+        public override Func<GameObject, bool> getQuestActorFilter() => _ => true;
     }
 
     private static GameObject villageQuestFixtureItem;
@@ -954,6 +957,224 @@ internal static partial class QuestPreviewProbe
         Check(token == context.getSacredThings().Single(), "The native quest placeholder did not use the original sacred reader: " + token);
     }
 
+    private static HistoricEntitySnapshot thahSnapshot;
+
+    private static bool FixtureThahSnapshot(string Faction, ref HistoricEntitySnapshot __result)
+    {
+        __result = Faction == "FixtureVillage" ? thahSnapshot : null;
+        return false;
+    }
+
+    private static bool FixtureThahFactionMembers(string Faction, ref List<GameObjectBlueprint> __result)
+    {
+        if (Faction != "FixtureVillage")
+            return true;
+        __result = new List<GameObjectBlueprint> {
+            new GameObjectBlueprint { Name = "Resident", xTags = new Dictionary<string, Dictionary<string, string>> {
+                ["TextFragments"] = new Dictionary<string, string> { ["Activity"] = "roaming around idly" },
+            } },
+        };
+        return false;
+    }
+
+    private static void VerifyThahCommentaryAndTitles(bool chinese, XRLGame game)
+    {
+        var history = new History(0, new Random(621));
+        thahSnapshot = history.GetNewEntity(0).GetCurrentSnapshot();
+        thahSnapshot.properties["name"] = chinese ? "青苇村" : "Green Reed";
+        thahSnapshot.properties["baseFaction"] = "FixtureVillage";
+        thahSnapshot.properties["defaultSacredThing"] = chinese ? "{{Y|晨星}}〔本轮〕" : "{{Y|the Morning Star}}";
+        thahSnapshot.properties["defaultProfaneThing"] = chinese ? "破坏水井" : "breaking wells";
+        const string commentary = "I read a history once that mentioned =village.name=, taking note of their reverence for =village.sacred= and equal loathing of =village.profane=.\n\nWill my kin accept a life of =village.activity=? I will consult with them.";
+        const string accepted = "The village of =village.name= has agreed to accept the slynth as their own.";
+        var fixture = new Harmony("qud.zh.thah-village-fixture");
+        void Bind(MethodBase method, string prefix) => fixture.Patch(method, prefix: new HarmonyMethod(typeof(QuestPreviewProbe), prefix));
+        Bind(AccessTools.DeclaredMethod(typeof(HistoryAPI), nameof(HistoryAPI.GetVillageSnapshot)), nameof(FixtureThahSnapshot));
+        Bind(AccessTools.DeclaredMethod(typeof(GameObjectFactory), nameof(GameObjectFactory.GetFactionMembers)), nameof(FixtureThahFactionMembers));
+        var factory = AccessTools.DeclaredField(typeof(GameObjectFactory), "_Factory");
+        var old = (game.Systems, factory.GetValue(null), game.sultanHistory);
+        try
+        {
+            factory.SetValue(null, new GameObjectFactory());
+            game.sultanHistory = history;
+            var system = new XRL.World.Quests.LandingPadsSystem();
+            system.candidateFactions.AddRange(new[] { "FixtureVillage", "UnresolvedVillage" });
+            game.Systems = new List<IGameSystem> { system };
+            var node = new Node { ID = "LandingPadsCommentary" };
+            var text = new ConversationXMLBlueprint { Name = "Text", ID = "Text", Text = commentary };
+            text.SetAttribute("IfLastChoice", "Dynamic");
+            var choiceText = new ConversationXMLBlueprint { Name = "Text", ID = "Text", Text = accepted };
+            var choice = new ConversationXMLBlueprint { Name = "Choice", ID = "Dynamic" };
+            choice.AddChild(choiceText);
+            var part = new ThahDynamicCommentary {
+                ParentElement = node, TextBlueprint = text, ChoiceBlueprint = choice, ChoiceTextBlueprint = choiceText,
+            };
+            part.Awake();
+            part.Awake();
+            var newText = node.Texts.Single(element => element.ID == "FixtureVillage").Text;
+            var option = node.Elements.Single(element => element.ID == "FixtureVillage").Texts.Single().Text;
+            Check(newText.Contains(thahSnapshot.Name) && option.Contains(thahSnapshot.Name)
+                && newText.Contains(chinese ? "{{Y|晨星}}" : "{{Y|the Morning Star}}")
+                && newText.Contains(chinese ? "随意走动" : "roaming around idly")
+                && newText.Contains(chinese ? "破坏水井" : "breaking wells")
+                && (!chinese || !newText.Contains("〔本轮〕"))
+                && new[] { newText, option }.All(element => element.EndsWith(StatusMark) == chinese && !element.Contains("=village."))
+                && !node.Elements.Any(element => element.ID == "UnresolvedVillage") && text.Text == commentary && choiceText.Text == accepted,
+                "The original village commentary lost a record, parameter, color or repeat gate: "
+                + newText + " / " + option);
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            game.Systems = old.Systems;
+            factory.SetValue(null, old.Item2);
+            game.sultanHistory = old.sultanHistory;
+            thahSnapshot = null;
+        }
+        var owner = CookbookObject("Title fixture", "Display target");
+        const string novice = "novice of the Sightless Way";
+        const string custom = "Custom title";
+        foreach (int order in new[] { 0, -43 })
+        {
+            var titles = new Titles { ParentObject = owner };
+            titles.AddTitle(novice, order);
+            titles.AddTitle(custom);
+            foreach (bool sort in new[] { false, true })
+            {
+                var display = new GetDisplayNameEvent { Object = owner, AsIfKnown = true, ForSort = sort };
+                display.DB.Reset();
+                titles.HandleEvent(display);
+                string selected = chinese && !sort ? "无目之道学徒" + StatusMark : novice;
+                Check(display.DB.Titles.SequenceEqual(new[] { selected, custom }) && titles.TitleList.Contains(novice)
+                    && (order == 0 || display.DB.TitleOrder[selected] == order), "The title display changed authoring, sorting or order.");
+            }
+        }
+        Console.WriteLine("Village commentary: native candidate loop, bindings, repeat gate, and ordered and unordered title rendering.");
+    }
+
+    private static void VerifySiteAndItemIntroductions(bool chinese, XRLGame game, Func<string, GameObject> make,
+        Func<ConversationXMLBlueprint, IEnumerable<ConversationXMLBlueprint>> nodes)
+    {
+        const string scope = "QudL10n.DialogueFaction.VillageIntroduction";
+        var translate = AccessTools.DeclaredMethod(typeof(HallelujahJeff.QudZhWorkshopProbe.VillageIntroductionDisplayPatch), "Render");
+        var siteMethod = AccessTools.DeclaredMethod(typeof(FindASpecificSiteDynamicQuestTemplate_FabricateQuestGiver), "addQuestConversationToGiver");
+        var itemMethod = AccessTools.DeclaredMethod(typeof(FindASpecificItemDynamicQuestTemplate_FabricateQuestGiver), "addQuestConversationToGiver");
+        var warden = AccessTools.DeclaredMethod(typeof(Village), nameof(Village.generateWarden));
+        Check(new[] { siteMethod, itemMethod, warden }.All(method => PatchProcessor.GetCurrentInstructions(method).Count(op => op.Calls(translate)) == 1),
+            "A village quest or warden method missed its original dialogue render.");
+        var frames = (StringMap<string>)AccessTools.DeclaredMethod(typeof(StringsLoader), "ContextStrings").Invoke(null, new object[] { scope });
+        var reviewed = frames.ToArray();
+        Quest Quest() => new Quest { ID = "Fixture:VillageQuest", Name = "Fixture Village Quest", StepsByID = new Dictionary<string, QuestStep>() };
+        GameObject Giver(out ConversationXMLBlueprint conversation)
+        {
+            var giver = make(chinese ? "守村人" : "Keeper");
+            giver.GetBlueprint().xTags = new Dictionary<string, Dictionary<string, string>> {
+                ["TextFragments"] = new Dictionary<string, string> { ["GuestActivity"] = chinese ? "喝茶,修理水井" : "drinking tea,repairing wells" },
+            };
+            giver.Brain = new Brain { ParentObject = giver, Wanders = true, WandersRandomly = true };
+            conversation = new ConversationXMLBlueprint { Name = "Conversation", ID = "FixtureConvo" };
+            ConversationsAPI.AddStart(conversation, "Fixture introduction start.");
+            giver.AddPart(new ConversationScript { ParentObject = giver, Blueprint = conversation }, DoRegistration: false);
+            return giver;
+        }
+        (string Display, int NextHistory, int NextWorld, int NextFragment) Run(Action<GameObject, Quest> generate, string gate)
+        {
+            game.sultanHistory = new History(0, new Random(71));
+            HistoricStringExpander.nullHistory = game.sultanHistory;
+            Stat.Rand = new Random(72);
+            Stat.Rnd = new Random(73);
+            Stat.Rnd4 = new Random(74);
+            var giver = Giver(out var conversation);
+            var quest = Quest();
+            generate(giver, quest);
+            var result = nodes(conversation).ToArray();
+            Check(giver.GetStringProperty("GivesDynamicQuest") == quest.ID && !giver.Brain.Wanders && !giver.Brain.WandersRandomly
+                && result.Any(node => node["RevealMapNote"] == gate), "A village introduction changed its native quest or map-note gate.");
+            string intro = result.First(node => node.Name == "Node").GetChild("Text").Text;
+            return (intro, game.sultanHistory.r.Next(), Stat.Rnd.Next(), Stat.Rand.Next());
+        }
+        string CheckPaired(Action<GameObject, Quest> generate, string gate)
+        {
+            var saved = Run(generate, gate);
+            if (!chinese)
+            {
+                Check(!saved.Display.Contains(StatusMark), "English quest introduction used the reviewed resources.");
+                return saved.Display;
+            }
+            try
+            {
+                frames.Clear();
+                var stock = Run(generate, gate);
+                Check(saved.Display.EndsWith(StatusMark) && (saved.NextHistory, saved.NextWorld, saved.NextFragment)
+                        == (stock.NextHistory, stock.NextWorld, stock.NextFragment)
+                    && !saved.Display.Contains("<undefined") && !saved.Display.Contains("=spice:"),
+                    "The selected village introduction missed its template or changed random state: " + saved.Display);
+            }
+            finally
+            {
+                foreach (var line in reviewed)
+                    frames[line.Key] = line.Value;
+            }
+            return saved.Display;
+        }
+
+        var landmark = new JournalMapNote { ID = "fixture-landmark", Text = chinese ? "石堤" : "Stone Causeway" };
+        var destination = new JournalMapNote { ID = "fixture-destination", Text = chinese ? "岚湾" : "Mist Bay" };
+        void SetSite(FindASpecificSiteDynamicQuestTemplate_FabricateQuestGiver generator, string field, object value)
+            => AccessTools.DeclaredField(generator.GetType(), field).SetValue(generator, value);
+        foreach (var story in new[] { QuestStoryType_FindASite.Travelers, QuestStoryType_FindASite.Records })
+        {
+            var generator = new FindASpecificSiteDynamicQuestTemplate_FabricateQuestGiver {
+                QST = story, questContext = new VillageQuestContextFixture { SacredNames = new List<string> { "晨星", "河灵" } },
+            };
+            SetSite(generator, "targetLocation", destination);
+            SetSite(generator, "landmarkLocation", landmark);
+            SetSite(generator, "typeOfDirections", "path");
+            SetSite(generator, "direction", "N");
+            SetSite(generator, "path", "river");
+            string shown = CheckPaired(generator.addQuestConversationToGiver, landmark.ID);
+            Check(shown.Contains(landmark.Text) && shown.Contains(destination.Text) && (!chinese || shown.Contains("河流")),
+                "The site introduction lost its village, landmarks, path or destination: " + shown);
+        }
+        var zone = new Zone(8, 8);
+        var resident = make(chinese ? "花枝" : "Blossom");
+        resident.Physics = new Physics { ParentObject = resident, _CurrentCell = zone.GetCell(1, 2) };
+        zone.GetCell(1, 2).Objects.Add(resident);
+        var sought = make(chinese ? "石筹" : "stone token");
+        foreach (var story in new[] { QuestStoryType_FindASpecificItem.SacredItem, QuestStoryType_FindASpecificItem.PersonalFavor })
+        {
+            var generator = new FindASpecificItemDynamicQuestTemplate_FabricateQuestGiver {
+                QST = story, questContext = new VillageQuestContextFixture(), deliveryItemID = "fixture-item",
+                deliveryTarget = new DynamicQuestDeliveryTarget { displayName = destination.Text, secretId = destination.ID },
+                sanctityOfSacredThing = "wisdom of " + (chinese ? "晨星" : "the Morning Star"),
+            };
+            AccessTools.Field(typeof(ZoneBuilderSandbox), "zone").SetValue(generator, zone);
+            string shown = CheckPaired((giver, quest) => generator.addQuestConversationToGiver(giver, quest, sought), destination.ID);
+            Check(shown.Contains(sought.Render.DisplayName) && shown.Contains(destination.Text)
+                && (story != QuestStoryType_FindASpecificItem.SacredItem || shown.Contains(chinese ? "晨星的智慧" : "wisdom of the Morning Star")),
+                "The item introduction lost its item, destination or sacred reason: " + shown);
+        }
+
+        const string wardenQuery = "=spice:villages.warden.introDialog.!random=";
+        var snapshot = game.sultanHistory.GetNewEntity(0).GetCurrentSnapshot();
+        var historyRandom = Stat.Rnd4;
+        try
+        {
+            Stat.Rnd4 = new Random(583);
+            string shown = (string)translate.Invoke(null, new object[] { wardenQuery.StartReplace().AddSpiceEntity(snapshot) });
+            int next = Stat.Rnd4.Next();
+            Stat.Rnd4 = new Random(583);
+            string stock = wardenQuery.StartReplace().AddSpiceEntity(snapshot).ToString();
+            Check(next == Stat.Rnd4.Next() && (chinese ? shown.EndsWith(StatusMark) : shown == stock),
+                "The normal village warden changed its source draw or fallback: " + shown);
+        }
+        finally
+        {
+            Stat.Rnd4 = historyRandom;
+        }
+        Console.WriteLine("Village introductions: native site and item quest nodes, map conditions, reviewed warden speech and unchanged random state.");
+    }
+
     private static void VerifyVillageQuestDisplays(bool chinese, string gameData, string workshop, string auditDirectory)
     {
         const string scope = "HallelujahJeff.QudZh.VillageQuest";
@@ -1017,6 +1238,8 @@ internal static partial class QuestPreviewProbe
             VerifyVillageContextText(chinese);
             Gender.Genders = new StringMap<Gender> { ["neuter"] = new Gender("neuter", _Subjective: "it", _Objective: "it", _PossessiveAdjective: "its") };
             game.Player._Body = Object(chinese ? "旅人" : "Traveler");
+            VerifySiteAndItemIntroductions(chinese, game, Object, Nodes);
+            VerifyThahCommentaryAndTitles(chinese, game);
             var item = villageQuestFixtureItem = Object(chinese ? "{{Y|祭坛}}〔本轮〕" : "{{Y|altar}}");
             foreach (var (verb, rendered) in new[] {
                 ("pray at", "在祭坛前祈祷"), ("desecrate", "亵渎祭坛"), ("cook at", "在祭坛处做饭"),

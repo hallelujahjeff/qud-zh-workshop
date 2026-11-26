@@ -8,6 +8,8 @@ from status_notice_catalog import MARK
 
 PREFIX = "QudL10n.RightPanelLog."
 PILGRIM_SCOPE = "QudL10n.DialogueFaction.Pilgrim"
+VILLAGE_INTRODUCTIONS = "QudL10n.DialogueFaction.VillageIntroduction"
+THAH_COMMENTARY = "QudL10n.DialogueFaction.Thah"
 IDENTIFICATION = (PREFIX + "LOC-000819", PREFIX + "LOC-000820")
 SAVE_MISSING = PREFIX + "LOC-006574"
 PART_INTERACTIONS = {
@@ -507,6 +509,35 @@ def golem_descriptions(blueprints, objects, liquids, skills, stock_data):
     return descriptions, features
 
 
+def village_dialogue(entries, merged, inputs):
+    introductions = ("FindASiteDynamicQuestTemplate quest intro dialog", "FindASpecificItemDynamicQuestTemplate dialog text",
+                     "Village Warden Conversation dialog")
+    thah = "Conversation Thah.LandingPadsCommentary.ThahDynamicCommentary"
+    for node in merged_xml(merged, "Strings.zh.xml", "strings").iter("string"):
+        context, raw = node.get("Context", ""), node.get("ID", "")
+        if context.startswith(introductions) and raw.startswith("=spice:"):
+            translated = CLEAN.sub("", value(inputs[context, raw]))
+            for key in (raw, CLEAN.sub("", value(node))):
+                if not key.startswith("=spice:nativeTemplateReview."):
+                    entries[VILLAGE_INTRODUCTIONS, key] = translated
+        if context in {thah, thah + ".Dynamic.Text"}:
+            translated = CLEAN.sub("", value(inputs[context, raw]))
+            for slot in ("name", "sacred", "profane", "activity"):
+                translated = translated.replace(f"=village.{slot}=", f"=village.{slot}|reviewZhVillageDetail=")
+            for key in (raw, CLEAN.sub("", value(node))):
+                entries[THAH_COMMENTARY, key] = translated
+    for key, text in (
+        ("a village", "一座村庄"), ("roaming around idly", "随意走动"), ("the act of procreating", "繁衍后代"),
+        ("those who oppose arable land and the act of procreating", "反对耕作和繁衍的人"),
+    ):
+        entries[THAH_COMMENTARY + ".Detail", key] = text
+    for key, text in (
+        ("sanctity", "神圣"), ("divinity", "神性"), ("purity", "纯洁"), ("goodness", "善"),
+        ("virtue", "美德"), ("wisdom", "智慧"), ("knowledge", "学识"), ("enlightenment", "启迪"),
+    ):
+        entries[VILLAGE_INTRODUCTIONS + ".Sanctity", key] = text
+
+
 def add(catalog, merged, stock_data):
     root = ET.fromstring(catalog)
     existing = {(node.get("Context") or "", node.get("ID")): node for node in root.iter("string")}
@@ -514,6 +545,7 @@ def add(catalog, merged, stock_data):
     fragments = {LEAD, BAETYL, BAETYL + ".AttributePoints", BAETYL + ".MutationPoints", CLONE_NAME}
     scoped = RITUAL | REPLICA | fragments
     entries = {key: CLEAN.sub("", value(inputs[key])) for key in inputs if key[0] in scoped}
+    village_dialogue(entries, merged, inputs)
     entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items() if key[0] in REACTION_SCOPES})
     entries.update({key: CLEAN.sub("", value(inputs[key])) for key in PART_INTERACTIONS})
     for key, node in inputs.items():

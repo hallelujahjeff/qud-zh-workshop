@@ -857,3 +857,7 @@
 06003F2A,XRL.CharacterBuilds.Qud.QudMutationModuleDataRow.get_DisplayName,0.233.0,创建角色变异名称回退,双语运行原无实现回退并验证显示名与原条目存储身份。
 0600995B,XRL.World.Parts.JoppaZealot.ZealotDeclaim,0.234.0,乔帕狂信徒喊话及飘字,双语运行四条原文本及冻结、可听和对话条件，保留原比对调用及随机顺序。
 06007E72,XRL.World.Conversations.Parts.CallToArmsResult.HandleEvent,0.234.0,砂砾门战后对话,双语实跑原插入事件、无伤亡与单多伤亡报告，核对姓名、数字、颜色和段落顺序。
+06007F80,XRL.World.Conversations.Parts.ThahDynamicCommentary.Awake,0.235.0,撒哈的随机村落评语,双语实跑原候选循环，核对村名、崇敬、禁忌、习俗、颜色与缺失和重复条件。
+060070AD,XRL.World.ZoneBuilders.FindASpecificSiteDynamicQuestTemplate_FabricateQuestGiver.addQuestConversationToGiver,0.235.0,村落寻址任务开场,双语实跑旅人和旧记录开场，保留原任务节点、地图提示和随机状态。
+060070BA,XRL.World.ZoneBuilders.FindASpecificItemDynamicQuestTemplate_FabricateQuestGiver.addQuestConversationToGiver,0.235.0,村落寻物任务开场,双语实跑圣物和私事开场，保留道具、目的地、崇敬对象和原随机状态。
+060073C8,XRL.World.ZoneBuilders.Village.generateWarden,0.235.0,普通村落守卫问候,核对原生成出口指令，双语运行原渲染调用并验证问候和随机状态。
