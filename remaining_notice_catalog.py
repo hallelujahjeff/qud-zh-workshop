@@ -20,6 +20,10 @@ DISGUISE_SCOPES = {
     "ModDisguise Description", "ModDisguise Instance Description Part1", "ModDisguise Instance Description Reputation Lines",
     "Disguise Blueprint Default Display",
 }
+REACTION_SCOPES = {
+    PREFIX + "LOC-" + loc for loc in
+    ("002574", "003005", "003006", "003007", "003008", "003009", "003010", "003011", "003292", "003293")
+} | {PREFIX + "MedassistLoad"}
 CONK = PREFIX + "CudgelConk"
 ADJUNCT = "GameObject.GetDisplayName adjunct noun "
 ARTICLE = "GameObject.GetDisplayName prepend article-like "
@@ -436,6 +440,12 @@ def add(catalog, merged, stock_data):
     fragments = {LEAD, BAETYL, BAETYL + ".AttributePoints", BAETYL + ".MutationPoints", CLONE_NAME}
     scoped = RITUAL | REPLICA | fragments
     entries = {key: CLEAN.sub("", value(inputs[key])) for key in inputs if key[0] in scoped}
+    entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items() if key[0] in REACTION_SCOPES})
+    entries.update({
+        (PREFIX + "MedassistLoad", "Statement"): "你把=injector=装入了=module=。",
+        (PREFIX + "LOC-003292", "One"): "你从=module=取出了=injector=。",
+        (PREFIX + "LOC-003292", "Multiple"): "你从=module=取出了多支注射器。",
+    })
     construction_scopes = {
         "QudL10n.ItemEquipment.Crafting.MakerMark", "QudL10n.ItemEquipment.Crafting.Loading",
         "QudL10n.QuestJournal.GolemArmament", "QudL10n.QuestJournal.GolemRules",

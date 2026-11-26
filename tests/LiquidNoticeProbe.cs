@@ -338,6 +338,18 @@ internal static partial class QuestPreviewProbe
         Bound(purify, convert, 1);
         Bound(AccessTools.Method(typeof(DesalinationPellet), nameof(DesalinationPellet.HandleEvent), new[] { typeof(InventoryActionEvent) }), drop, 1);
         Bound(AccessTools.Method(typeof(Transmutation), nameof(Transmutation.TransmuteObject)), glitch, 1);
+        var warmZone = Method("WarmStaticZoneNoticePatch", "Present");
+        var pour = AccessTools.Method(typeof(GlitchOnPour), nameof(GlitchOnPour.PourIntoCell));
+        var pourOriginal = PatchProcessor.GetOriginalInstructions(pour);
+        var glitchObject = AccessTools.Method(typeof(BaseGlitchPart), nameof(BaseGlitchPart.GlitchObject));
+        var glitchZone = AccessTools.Method(typeof(BaseGlitchPart), nameof(BaseGlitchPart.GlitchZone));
+        var glitchVolume = Method("GlitchLiquidNoticePatch", "Present");
+        Bound(pour, warmZone, 1);
+        Bound(AccessTools.Method(typeof(BaseGlitchPart), nameof(BaseGlitchPart.GlitchLiquidComponents)), glitchVolume, 2);
+        int objectCall = pourOriginal.FindIndex(op => op.Calls(glitchObject));
+        Check(objectCall > 0 && pourOriginal[objectCall - 1].LoadsField(AccessTools.Field(typeof(GlitchOnPour), nameof(GlitchOnPour.MessageObject)))
+            && PatchProcessor.GetOriginalInstructions(glitchZone).Any(op => op.Calls(glitchObject)),
+            "The original pour object and zone routes no longer share transmutation notices.");
 
         var registry = AccessTools.Field(typeof(LiquidVolume), "_Liquids");
         var previousRegistry = registry.GetValue(null);
@@ -405,10 +417,30 @@ internal static partial class QuestPreviewProbe
             VerifySludgeReaction(chinese, target, water, Volume(water, 600, -1));
             VerifyPelletNotices(chinese, actor, Fixture(chinese ? "淡化丸" : "pellet"), container,
                 Volume(liquids["salt"], 12), Volume(liquids["salt"], 2), Volume(tea, 12), drop);
-            var glitchRaw = "=subject.T= =verb:glitch= into =object.an=.";
-            string transformed = (string)glitch.Invoke(null, new object[] { "stock frame", glitchRaw, container, target });
-            Check(chinese ? transformed == "{{C|水囊}}一阵闪烁，变成了{{G|软泥怪}}。" + StatusMark : transformed == "stock frame",
-                "Transmutation lost its color, subject, result, or English fallback: " + transformed);
+            foreach (var (raw, localized) in new[] {
+                ("=subject.T= =verb:glitch= into =object.an=.", "一阵闪烁，变成了"),
+                ("=subject.T= =verb:故障闪烁= 成了 =object.an=。", "一阵闪烁，变成了"),
+                ("=subject.Does:were= transmuted into =object.a.name=.", "变成了"),
+                ("=subject.Does:是= 转化为 =object.a.name=。", "变成了"),
+            })
+            {
+                string transformed = (string)glitch.Invoke(null, new object[] { "stock frame", raw, container, target });
+                Check(transformed == (chinese ? "{{C|水囊}}" + localized + "{{G|软泥怪}}。" + StatusMark : "stock frame"),
+                    "Transmutation lost its color, subject, result, or English fallback: " + transformed);
+            }
+            foreach (string raw in new[] { "The space around you starts to glitch.", "你周围的空间开始故障。", "custom zone text" })
+            {
+                string display = (string)warmZone.Invoke(null, new object[] { raw });
+                Check(display == (chinese && raw != "custom zone text" ? "你周围的空间开始错乱。" + StatusMark : raw),
+                    "Warm static zone text lost its native fallback: " + display);
+            }
+            foreach (bool closed in new[] { false, true })
+            {
+                string display = (string)glitchVolume.Invoke(null, new object[] { "stock liquid line", container, closed });
+                string expected = "{{C|水囊}}" + (closed ? "里的混合液开始异变。" : "开始异变。");
+                Check(display == (chinese ? expected + StatusMark : "stock liquid line"),
+                    "The glitch lost its open or closed container label and color: " + display);
+            }
             Check((string)glitch.Invoke(null, new object[] { "custom frame", "Custom =subject.T=", container, target }) == "custom frame",
                 "A custom transmutation was localized as a stock glitch.");
             VerifyLiquidFrenzy(chinese, container, target);

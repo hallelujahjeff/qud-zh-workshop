@@ -285,8 +285,11 @@ def reflected_armor_entries(sites, calls, inputs):
         keys.update(expected)
     if verified != GLASS_SITES or len(keys) != 4:
         raise ValueError("Expected four stock glass armor templates and their language variants.")
-    return [ET.Element("string", dict(inputs[key].attrib, Value=CLEAN.sub("", value(inputs[key])), QudL10nScoped="true"))
-            for key in sorted(keys)]
+    materials = {(context, raw.replace("glass", material)) for context, raw in keys if "glass armor." in raw
+                 for material in ("quartz", "toothed")}
+    return [ET.Element("string", dict(inputs[key].attrib,
+                   Value=CLEAN.sub("", value(inputs[key])) + (MARK if key in materials else ""), QudL10nScoped="true"))
+            for key in sorted(keys | materials)]
 
 
 def dimension_entries(inputs):

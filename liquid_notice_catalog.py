@@ -16,6 +16,7 @@ SUNSLAG_JOURNAL = "HallelujahJeff.QudZh.SunSlagJournal"
 FRENZY = "QudL10n.RightPanelLog.LiquidProximityFrenzy"
 TONGUE = "QudL10n.LOC-014510"
 GLITCH = "QudL10n.RightPanelLog.WarmStatic"
+GLITCH_LIQUIDS = {"QudL10n.RightPanelLog.LOC-000505", "QudL10n.RightPanelLog.LOC-000506"}
 PELLET = "QudNativeReview DesalinationPellet Message"
 DROP = "QudL10n.RightPanelLog.LOC-002728"
 CONTACT = {f"QudL10n.RightPanelLog.{part}.Message" for part in (
@@ -42,7 +43,6 @@ JOURNAL_ENTRIES = {
     (SUNSLAG_JOURNAL, ACCOMPLISHMENT): "你饮下了钯礁的明亮乳脂，变得迅捷。",
     (SUNSLAG_JOURNAL, MURAL): "看哪，=player.name=剖开列邦的骨骼，饮下它们的骨髓！愿城中百姓的鲜血赐予您迅捷，我们的萨阿德！",
 }
-GLITCH_MESSAGE = "=subject.T= =verb:glitch= into =object.an=."
 LIQUID_PRESENTATION = ("liquid volume - description clause", "liquid volume - description tag",
                        "liquid volume - auto collecting description tag")
 PRESERVE_ITEM = "Campfire PreserveItem item "
@@ -62,7 +62,7 @@ def add(catalog, merged):
     root = ET.fromstring(catalog)
     existing = {(node.get("Context") or "", node.get("ID")): node for node in root.iter("string")}
     inputs = source_index(merged)
-    complete = CONTACT | SOUP | {DRINK, SCALD, SLIP, LIQUID_DAMAGE, SUNSLAG, FRENZY}
+    complete = CONTACT | SOUP | GLITCH_LIQUIDS | {DRINK, SCALD, SLIP, LIQUID_DAMAGE, SUNSLAG, FRENZY, GLITCH}
     keys = {key for key in inputs if key[0] in complete}
     keys |= {key for key in inputs if key[0] == PELLET and key[1] not in {CONVERT_MESSAGE, CONVERT_ALIAS}}
     aliases = dict(SOURCE_ALIASES)
@@ -71,7 +71,7 @@ def add(catalog, merged):
             alias = key[0], CLEAN.sub("", value(inputs[key]))
             if alias not in inputs and "=" not in alias[1]:
                 aliases.setdefault(alias, key)
-    keys |= {(GLITCH, GLITCH_MESSAGE), (TONGUE, TONGUE_MESSAGE), (DROP, "Drop")}
+    keys |= {(TONGUE, TONGUE_MESSAGE), (DROP, "Drop")}
     keys |= aliases.keys() | JOURNAL_ENTRIES.keys()
     keys |= {(context, raw) for context, raw in inputs if context.lower().startswith(LIQUID_PRESENTATION)
              or context.startswith(PRESERVE_ITEM) or context in CONTAINER_PROMPTS | {SEVERED_LIMB}}

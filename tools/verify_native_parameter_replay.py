@@ -20,7 +20,7 @@ from ability_status_catalog import SCOPE as STATUS_SCOPE
 from ability_lifecycle_catalog import SCOPE as ABILITY_SCOPE, TUTORIAL_APPENDIX
 from classic_interface_catalog import OPTION_VALUE_PREFIX, SCOPES as CLASSIC_INTERFACE_SCOPES
 from remaining_notice_catalog import (CAMPFIRE_MEAL, CLONE_NAME, DISGUISE, EQUIP_DROP_ERROR, GOLEM_COMPLETION_RAW,
-                                      GOLEM_DESCRIPTION, INVENTORY_ABILITY, SURVIVAL_DISPLAY)
+                                      GOLEM_DESCRIPTION, INVENTORY_ABILITY, REACTION_SCOPES, SURVIVAL_DISPLAY)
 from player_turn_catalog import LITERALS as PLAYER_TURN_SCOPES, MOVEMENT as TURN_MOVEMENT, SEED as TURN_SEED
 from mutation_catalog import MUTATION_WORKFLOW_SCOPES
 from chargen_catalog import CHARACTER_SHEET_SCOPES, LEGACY_PRONOUN_SCOPES
@@ -56,7 +56,7 @@ from status_notice_catalog import (
 from cookbook_catalog import CLUES as TITLE_CLUES, FOCAL, INCANTATION_MODIFIER, READING as MARKOV_READING, SCOPE as TITLE_SCOPE, SPEECH
 from journal_note_catalog import (CHAVVAH, CLASSIC_DISPLAYS as CLASSIC_JOURNAL_DISPLAYS, PLACE_NAME_RECORDS,
                                   REVEAL as OBSERVATION_REVEAL, SHARE as MAP_SHARE)
-from liquid_notice_catalog import DRINK, DROP, FRENZY, GLITCH, LIQUID_DAMAGE, PELLET, SLIP, SOUP, SOURCE_ALIASES, SUNSLAG, SUNSLAG_JOURNAL, TONGUE
+from liquid_notice_catalog import DRINK, DROP, FRENZY, GLITCH, GLITCH_LIQUIDS, LIQUID_DAMAGE, PELLET, SLIP, SOUP, SOURCE_ALIASES, SUNSLAG, SUNSLAG_JOURNAL, TONGUE
 from reward_and_speech_catalog import (
     CANNOT_GIVE_ITEM, CONVERSATION_FAILURE, COUNCIL, COUNCIL_MENU, DYNAMIC_QUEST, LIBRARY, MISSING_ITEM,
     PRONOUN_EXCHANGE, PSYCHE, RECEIVE_ITEM, RESHEPH_APPOINTMENT, REWARD, TAKEN_ITEM,
@@ -355,6 +355,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update({CUDGEL_FOLLOWUP, GENOME_OUTCOME})
     runtime_only.update({"QudL10n.QuestJournal.GolemArmament", "ModDisplacer Description", GOLEM_DESCRIPTION, DISGUISE})
     runtime_only.update({LEADERBOARD, SAVED_RUN, SCOREBOARD})
+    runtime_only.update(REACTION_SCOPES | GLITCH_LIQUIDS)
     runtime_only.update(context for context, _ in fields if context.startswith(OPTION_VALUE_PREFIX))
     runtime_only.add(INCANTATION_MODIFIER)
     runtime_only.update({REPUTATION_CHANGE, REPUTATION_PROMOTION, *REPUTATION_SHRINES})

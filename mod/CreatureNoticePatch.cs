@@ -28,6 +28,193 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         internal static string Lookup(string original, string name)
             => TryText(original, name, out string text) ? text : original;
+
+        internal static string ReactionName(GameObject actor)
+            => GeneratedBlueprintText.Name(actor.Blueprint, CombatNoticeText.Actor(actor));
+    }
+
+    [HarmonyPatch]
+    internal static class MentalShieldNoticePatch
+    {
+        private const string Raw = "Your mental attack does not affect =target=.";
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.Method(typeof(MentalShield), nameof(MentalShield.HandleEvent), new[] { typeof(BeforeApplyDamageEvent) }),
+            AccessTools.Method(typeof(MentalShield), nameof(MentalShield.HandleEvent), new[] { typeof(BeginMentalDefendEvent) }),
+        };
+
+        private static string Present(string original, MentalShield shield)
+            => !QuestText.IsChinese ? original : CharacterSheetText.Frame(CreatureNoticeText.Prefix + "LOC-002574", Raw,
+                ("target", CreatureNoticeText.ReactionName(shield.ParentObject))) ?? original;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            int prefix = code.FindIndex(op => op.LoadsConstant("Your mental attack does not affect "));
+            for (int i = prefix + 1; prefix >= 0 && i < code.Count; i++)
+                if (code[i].Calls(concat) && code[i - 1].LoadsConstant("."))
+                {
+                    code.InsertRange(i + 1, new[] { new CodeInstruction(OpCodes.Ldarg_0),
+                        CodeInstruction.Call(typeof(MentalShieldNoticePatch), nameof(Present)) });
+                    break;
+                }
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class TrollBuddingNoticePatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.Method(typeof(TrollKing), nameof(TrollKing.CheckSpawn)),
+            AccessTools.Method(typeof(TrollKing), nameof(TrollKing.StopBudding)),
+        };
+
+        private static string Present(string original, TrollKing effect, int branch)
+        {
+            if (!QuestText.IsChinese)
+                return original;
+            string scope = CreatureNoticeText.Prefix + "LOC-0030" + (8 + branch).ToString("00");
+            string key = branch == 3 ? "The protuberance on =objectName1= shrinks." : "Statement";
+            return CharacterSheetText.Frame(scope, key, ("troll", CreatureNoticeText.ReactionName(effect.ParentObject))) ?? original;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var log = AccessTools.Method(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.AddPlayerMessage),
+                new[] { typeof(string), typeof(string), typeof(bool) });
+            var startConcat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            var stopConcat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            var sites = new List<(int Index, int Branch)>();
+            for (int i = 0; i < code.Count; i++)
+            {
+                bool start = code[i].LoadsConstant("A grotesque protuberance swells from ");
+                if (!start && !code[i].LoadsConstant("The protuberance on "))
+                    continue;
+                int end = code.FindIndex(i + 1, op => op.Calls(log));
+                if (end < 3 || !code[end - 3].Calls(start ? startConcat : stopConcat))
+                    continue;
+                bool back = code.Skip(i + 1).Take(end - i - 1).Any(op => op.LoadsConstant("back"));
+                sites.Add((end - 2, (start ? 0 : 2) + (back ? 0 : 1)));
+            }
+            foreach (var (index, branch) in sites.AsEnumerable().Reverse())
+                code.InsertRange(index, new[] { new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldc_I4, branch),
+                    CodeInstruction.Call(typeof(TrollBuddingNoticePatch), nameof(Present)) });
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(ThiefBot), nameof(ThiefBot.FireEvent), new[] { typeof(Event) })]
+    internal static class ThiefBotNoticePatch
+    {
+        private static string Attempt(string original, ThiefBot thief, bool phased)
+            => !QuestText.IsChinese ? original : CharacterSheetText.Frame(CreatureNoticeText.Prefix + (phased ? "LOC-003005" : "LOC-003007"),
+                phased ? "Phased" : "Dodged", ("actor", CreatureNoticeText.ReactionName(thief.ParentObject))) ?? original;
+
+        private static string Stolen(string original, ThiefBot thief, GameObject owner, GameObject item)
+            => !QuestText.IsChinese ? original : CharacterSheetText.Frame(CreatureNoticeText.Prefix + "LOC-003006", "Stolen",
+                ("actor", CreatureNoticeText.ReactionName(thief.ParentObject)), ("owner", CreatureNoticeText.ReactionName(owner)),
+                ("object", CreatureNoticeText.ReactionName(item))) ?? original;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var concatTwo = AccessTools.Method(typeof(string), nameof(string.Concat), Enumerable.Repeat(typeof(string), 2).ToArray());
+            var concatThree = AccessTools.Method(typeof(string), nameof(string.Concat), Enumerable.Repeat(typeof(string), 3).ToArray());
+            var stringify = AccessTools.Method(typeof(object), nameof(ToString), Type.EmptyTypes);
+            var locals = original.GetMethodBody().LocalVariables;
+            for (int i = code.Count - 2; i >= 0; i--)
+            {
+                bool phased = code[i].LoadsConstant(" pincers pass through you harmlessly.") && code[i + 1].Calls(concatTwo);
+                if (phased || code[i].LoadsConstant(" pincers.") && code[i + 1].Calls(concatThree))
+                    code.InsertRange(i + 2, new[] { new CodeInstruction(OpCodes.Ldarg_0),
+                        new CodeInstruction(phased ? OpCodes.Ldc_I4_1 : OpCodes.Ldc_I4_0),
+                        CodeInstruction.Call(typeof(ThiefBotNoticePatch), nameof(Attempt)) });
+                else if (code[i].LoadsConstant("snag") && locals.Count > 1
+                    && locals[0].LocalType == typeof(GameObject) && locals[1].LocalType == typeof(GameObject))
+                {
+                    int finish = code.FindIndex(i + 1, op => op.Calls(stringify));
+                    if (finish > 0)
+                        code.InsertRange(finish + 1, new[] { new CodeInstruction(OpCodes.Ldarg_0),
+                            new CodeInstruction(OpCodes.Ldloc_0), new CodeInstruction(OpCodes.Ldloc_1),
+                            CodeInstruction.Call(typeof(ThiefBotNoticePatch), nameof(Stolen)) });
+                }
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class MedassistNoticePatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.Method(typeof(CyberneticsMedassistModule), nameof(CyberneticsMedassistModule.HandleEvent), new[] { typeof(InventoryActionEvent) }),
+            AccessTools.Method(typeof(CyberneticsMedassistModule), nameof(CyberneticsMedassistModule.AttemptMedicalAssistance)),
+        };
+
+        private static string Present(string original, CyberneticsMedassistModule module, GameObject injector, string scope, string key)
+        {
+            if (!QuestText.IsChinese)
+                return original;
+            string tonic = injector == null ? "" : GeneratedBlueprintText.Name(injector.Blueprint,
+                injector.GetDisplayName(WithoutTitles: true, Short: true, Reference: true, Single: true));
+            return CharacterSheetText.Frame(CreatureNoticeText.Prefix + scope, key,
+                ("module", CreatureNoticeText.ReactionName(module.ParentObject)), ("injector", tonic)) ?? original;
+        }
+
+        private static string Load(string original, CyberneticsMedassistModule module, GameObject item)
+            => Present(original, module, item, "MedassistLoad", "Statement");
+        private static string Eject(string original, CyberneticsMedassistModule module, GameObject item, int count)
+            => Present(original, module, count == 1 ? item : null, "LOC-003292", count == 1 ? "One" : "Multiple");
+        private static string Inject(string original, CyberneticsMedassistModule module, GameObject item)
+            => Present(original, module, item, "LOC-003293", "Statement");
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var locals = original.GetMethodBody().LocalVariables;
+            bool action = original.Name == nameof(CyberneticsMedassistModule.HandleEvent);
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), action ? new[] { typeof(string[]) }
+                : new[] { typeof(string), typeof(string), typeof(string), typeof(string) });
+            var sites = new List<(int Index, int Item, string Method)>();
+            int firstLoad = -1;
+            for (int i = 0; i < code.Count; i++)
+            {
+                int item;
+                string render;
+                if (action && code[i].LoadsConstant("You slot "))
+                {
+                    item = firstLoad < 0 ? 2 : 12;
+                    firstLoad = i;
+                    render = nameof(Load);
+                }
+                else if (action && code[i].LoadsConstant("You eject ") && locals.Count > 14 && locals[14].LocalType == typeof(int))
+                {
+                    item = 18;
+                    render = nameof(Eject);
+                }
+                else if (!action && code[i].LoadsConstant(" you with "))
+                {
+                    item = 3;
+                    render = nameof(Inject);
+                }
+                else
+                    continue;
+                int join = code.FindIndex(i + 1, op => op.Calls(concat));
+                if (join > 0 && join - i < 60 && item < locals.Count && locals[item].LocalType == typeof(GameObject))
+                    sites.Add((join + 1, item, render));
+            }
+            foreach (var (index, item, render) in sites.AsEnumerable().Reverse())
+            {
+                var insert = new List<CodeInstruction> { new(OpCodes.Ldarg_0), new(OpCodes.Ldloc_S, (byte)item) };
+                if (render == nameof(Eject))
+                    insert.Add(new CodeInstruction(OpCodes.Ldloc_S, (byte)14));
+                insert.Add(CodeInstruction.Call(typeof(MedassistNoticePatch), render));
+                code.InsertRange(index, insert);
+            }
+            return code;
+        }
     }
 
     [HarmonyPatch]

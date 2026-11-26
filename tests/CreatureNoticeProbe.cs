@@ -14,6 +14,7 @@ using XRL.Rules;
 using XRL.UI;
 using XRL.World;
 using XRL.World.AI;
+using XRL.World.Anatomy;
 using XRL.World.Conversations;
 using XRL.World.Conversations.Parts;
 using XRL.World.Effects;
@@ -429,6 +430,7 @@ internal static partial class QuestPreviewProbe
                 Prefix(AccessTools.Method(part, "GetDescriptionReference"), nameof(TemperatureReference));
             VerifyPetFailures(chinese, player, creature);
             VerifyCreatureCompanionDisplays(chinese, player, creature, loot);
+            VerifyCreatureReactions(chinese, core, player, creature, loot, zone);
             fixture.Patch(petMethod, transpiler: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), nameof(PetResponseSlice))) {
                 priority = Priority.Last
             });
@@ -776,6 +778,145 @@ internal static partial class QuestPreviewProbe
             stepOutput.Clear();
         }
         System.Console.WriteLine("Creature notices: consume, both step results, nest spawn and collapse, explores and fetch, pet, chat, pickup and four temperatures verified.");
+    }
+
+    private static void VerifyCreatureReactions(bool chinese, XRLCore core, GameObject player, GameObject creature, GameObject item, Zone zone)
+    {
+        const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
+        MethodInfo Helper(string patch, string name) => AccessTools.Method(AccessTools.TypeByName(ns + patch), name);
+        void Bound(MethodBase method, MethodInfo helper, int count) =>
+            Check(PatchProcessor.GetCurrentInstructions(method).Count(op => op.Calls(helper)) == count,
+                "Missing reaction output: " + method + " / " + helper.Name);
+        string Name(GameObject obj) => obj.GetDisplayName(WithoutTitles: true, Short: true, Reference: true);
+        string Text(string zh, string en) => chinese ? zh + StatusMark : en;
+        void AssertLog(string expected)
+        {
+            Check(stepOutput.Count == 1 && stepOutput[0].Message == expected,
+                "Wrong reaction log: " + string.Join(", ", stepOutput) + " / " + expected);
+            stepOutput.Clear();
+        }
+        string creatureName = Name(creature);
+        string itemName = Name(item);
+        var shield = Helper("MentalShieldNoticePatch", "Present");
+        Bound(AccessTools.Method(typeof(MentalShield), nameof(MentalShield.HandleEvent), new[] { typeof(BeforeApplyDamageEvent) }), shield, 1);
+        Bound(AccessTools.Method(typeof(MentalShield), nameof(MentalShield.HandleEvent), new[] { typeof(BeginMentalDefendEvent) }), shield, 1);
+        var oldDisabled = MentalShield.Disabled;
+        var defense = new MentalShield { ParentObject = creature };
+        try
+        {
+            MentalShield.Disabled = false;
+            string expected = Text("你的精神攻击对" + creatureName + "不起作用。", "Your mental attack does not affect " + creature.t() + ".");
+            var begin = new BeginMentalDefendEvent { Psionic = true, Defender = creature, Attacker = player };
+            stepOutput.Clear();
+            Check(!defense.HandleEvent(begin), "Mental shield accepted the original psionic attack.");
+            AssertLog(expected);
+            foreach (bool indirect in new[] { false, true })
+            {
+                foreach (bool useFragment in new[] { false, true })
+                {
+                    var damage = new Damage(7);
+                    damage.AddAttribute("Mental");
+                    var hit = new BeforeApplyDamageEvent { Object = creature, Actor = player, Damage = damage,
+                        Indirect = indirect, WillUseOutcomeMessageFragment = useFragment };
+                    Check(!defense.HandleEvent(hit) && damage.Amount == 0, "Mental defense changed damage or allowed the hit.");
+                    if (!indirect && !useFragment)
+                        AssertLog(expected);
+                    else
+                        Check(stepOutput.Count == 0 && hit.OutcomeMessageFragment == (!indirect
+                            ? ", but your mental attack has no effect" : null), "Mental defense changed direct log or outcome routing.");
+                }
+            }
+            MentalShield.Disabled = true;
+            Check(defense.HandleEvent(begin) && stepOutput.Count == 0, "Disabled mental shield blocked or emitted a warning.");
+        }
+        finally
+        {
+            MentalShield.Disabled = oldDisabled;
+        }
+
+        var budding = Helper("TrollBuddingNoticePatch", "Present");
+        Bound(AccessTools.Method(typeof(TrollKing), nameof(TrollKing.CheckSpawn)), budding, 4);
+        Bound(AccessTools.Method(typeof(TrollKing), nameof(TrollKing.StopBudding)), budding, 2);
+        var oldZone = core.Game.ZoneManager.ActiveZone;
+        var oldBody = creature.Body;
+        int oldTemperature = creature.Physics.Temperature;
+        try
+        {
+            core.Game.ZoneManager.ActiveZone = zone;
+            foreach (bool back in new[] { false, true })
+            {
+                creature.Body = back ? new Body { ParentObject = creature } : null;
+                if (back)
+                    creature.Body._Body = new BodyPart { Type = "Back", ParentBody = creature.Body };
+                var troll = new TrollKing { ParentObject = creature };
+                string part = back ? "背上" : "身上";
+                string name = back ? creature.poss("back") : creature.t();
+                string start = Text(creatureName + "开始出芽繁殖，" + part + "鼓起了一个瘤包！",
+                    "A grotesque protuberance swells from " + name + " as " + creature.does("begin", Pronoun: true) + " to bud!");
+                string stop = Text(creatureName + part + "的瘤包缩了下去。", "The protuberance on " + name + " shrinks.");
+                creature.Physics.Temperature = 25;
+                troll.CheckSpawn();
+                AssertLog(start);
+                creature.Physics.Temperature = 0;
+                troll.CheckSpawn();
+                AssertLog(stop);
+                creature.Physics.Temperature = 25;
+                troll.CheckSpawn();
+                AssertLog(start);
+                troll.StopBudding();
+                AssertLog(stop);
+                troll.StopBudding();
+                Check(stepOutput.Count == 0, "An idle troll emitted a stop notice.");
+            }
+        }
+        finally
+        {
+            creature.Body = oldBody;
+            creature.Physics.Temperature = oldTemperature;
+            core.Game.ZoneManager.ActiveZone = oldZone;
+        }
+
+        var attempt = Helper("ThiefBotNoticePatch", "Attempt");
+        var stolen = Helper("ThiefBotNoticePatch", "Stolen");
+        var thiefEvent = AccessTools.Method(typeof(ThiefBot), nameof(ThiefBot.FireEvent), new[] { typeof(Event) });
+        Bound(thiefEvent, attempt, 2);
+        Bound(thiefEvent, stolen, 1);
+        var thief = new ThiefBot { ParentObject = creature };
+        foreach (bool phased in new[] { false, true })
+            Check((string)attempt.Invoke(null, new object[] { "stock attempt", thief, phased }) == Text(
+                phased ? creatureName + "的钳子穿过了你，没伤到你。" : "你避开了" + creatureName + "的钳子。", "stock attempt"),
+                "The stock thief attempt lost its actor or distinct outcome.");
+        Check((string)stolen.Invoke(null, new object[] { "stock stolen", thief, player, item }) == Text(
+            creatureName + "抢走了你的" + itemName + "！", "stock stolen"), "Thief lost the item color or second-person owner.");
+        thief.ParentObject = player;
+        Check((string)stolen.Invoke(null, new object[] { "stock stolen", thief, creature, item }) == Text(
+            "你抢走了" + creatureName + "的" + itemName + "！", "stock stolen"), "Player thief lost the owner reference.");
+
+        var load = Helper("MedassistNoticePatch", "Load");
+        var eject = Helper("MedassistNoticePatch", "Eject");
+        var inject = Helper("MedassistNoticePatch", "Inject");
+        var inventory = AccessTools.Method(typeof(CyberneticsMedassistModule), nameof(CyberneticsMedassistModule.HandleEvent), new[] { typeof(InventoryActionEvent) });
+        Bound(inventory, load, 2);
+        Bound(inventory, eject, 1);
+        Bound(AccessTools.Method(typeof(CyberneticsMedassistModule), nameof(CyberneticsMedassistModule.AttemptMedicalAssistance)), inject, 1);
+        var module = new CyberneticsMedassistModule { ParentObject = creature };
+        foreach (var (helper, args, expected) in new[] {
+            (load, new object[] { "stock log", module, item }, "你把" + itemName + "装入了" + creatureName + "。"),
+            (eject, new object[] { "stock log", module, item, 1 }, "你从" + creatureName + "取出了" + itemName + "。"),
+            (eject, new object[] { "stock log", module, null, 3 }, "你从" + creatureName + "取出了多支注射器。"),
+            (inject, new object[] { "stock log", module, item }, creatureName + "给你注射了" + itemName + "。"),
+        })
+            Check((string)helper.Invoke(null, args) == Text(expected, "stock log"), "Medassist output lost the module, injector, or plural variant.");
+        var implanted = AccessTools.Method(typeof(CyberneticsMedassistModule), nameof(CyberneticsMedassistModule.HandleEvent), new[] { typeof(ImplantedEvent) });
+        var producer = PatchProcessor.GetOriginalInstructions(implanted);
+        int nameSite = producer.FindIndex(op => op.LoadsConstant("Medassist Module"));
+        Check(nameSite >= 0 && producer[nameSite + 1].LoadsField(AccessTools.Field(typeof(CyberneticsMedassistModule), "COMMAND_NAME"))
+            && producer.Skip(nameSite + 1).Take(24).Any(op => op.operand is MethodInfo call && call.Name == nameof(GameObject.AddActivatedAbility))
+            && AbilityStatusText.AbilityName(new ActivatedAbilityEntry {
+                DisplayName = "Medassist Module", Command = CyberneticsMedassistModule.COMMAND_NAME,
+            }) == (chinese ? "医疗辅助模块" : "Medassist Module"),
+            "The original medassist activation command did not match its existing localized display.");
+        Console.WriteLine("Equipment reactions: original mental protection and troll state branches; theft and medassist call sites and bilingual templates verified.");
     }
 
     private static void VerifyGroundItemNotices(bool chinese, GameObject creature, GameObject item)

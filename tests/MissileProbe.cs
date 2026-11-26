@@ -503,10 +503,12 @@ internal static partial class QuestPreviewProbe
         origin.Physics = new Physics();
         foreach (int amount in new[] { 1, 7 })
         {
-            foreach (bool formerLocalization in new[] { false, true })
+            foreach (var (material, armor, newlyCovered) in new[] {
+                ("glass", "玻璃甲", false), ("玻璃", "玻璃甲", false), ("quartz", "石英护甲", true), ("toothed", "带齿护甲", true),
+            })
             {
-                string bare = formerLocalization ? templates.MessageTemplate.Replace("glass", "玻璃") : templates.MessageTemplate;
-                string owned = formerLocalization ? templates.MessageWithOriginTemplate.Replace("glass", "玻璃") : templates.MessageWithOriginTemplate;
+                string bare = templates.MessageTemplate.Replace("glass", material);
+                string owned = templates.MessageWithOriginTemplate.Replace("glass", material);
                 var reflected = (Damage)adapter.Invoke(null, new object[] { incoming, amount, bare, owned });
                 var target = amount == 1 ? player : defender;
                 var eventData = Event.New("TakeDamage").SetParameter("Damage", reflected);
@@ -519,8 +521,9 @@ internal static partial class QuestPreviewProbe
                 if (chinese)
                 {
                     string name = target == player ? "你" : "目标";
-                    Check(noOrigin == name + "受到玻璃甲反弹的" + amount + "点伤害。"
-                        && withOrigin == name + "受到显名来源的玻璃甲反弹的" + amount + "点伤害。",
+                    string mark = newlyCovered ? StatusMark : "";
+                    Check(noOrigin == name + "受到" + armor + "反弹的" + amount + "点伤害。" + mark
+                        && withOrigin == name + "受到显名来源的" + armor + "反弹的" + amount + "点伤害。" + mark,
                         "Glass armor used the wrong target, origin or damage text: " + noOrigin + " / " + withOrigin);
                 }
                 else
@@ -534,6 +537,6 @@ internal static partial class QuestPreviewProbe
         var custom = (Damage)adapter.Invoke(null, new object[] { incoming, 1, "Custom fixture hit", "Custom origin" });
         Check(custom.MessageTemplate == "Custom fixture hit" && custom.MessageWithOriginTemplate == "Custom origin",
             "Glass armor replaced a custom template.");
-        System.Console.WriteLine("Glass armor reflection: two constructors, four stored templates, two amounts, and both stock origin routes.");
+        System.Console.WriteLine("Armor reflection: two constructors, glass, quartz and toothed templates, two amounts and both stock origin routes.");
     }
 }

@@ -562,3 +562,14 @@
 0600E5BF,Qud.UI.HighScoresScreen.SelectedInfo,0.191.0,现代记录详情,实跑原弹窗入口，核对文本与原字段
 0600E5BB,Qud.UI.HighScoresScreen.HandleDelete,0.191.0,现代记录删除确认,核对详情标题的显示调用与模板，轮次标记只显示一次
 0600F9BD,XRL.World.Conversations.Parts.EndGame.RunCreditsAsync callback,0.191.0,复验片尾已有覆盖,全量复跑 21 个结局分支及每条写入的结局字段，并对照两种回顾入口
+060091F5,XRL.World.Parts.MentalShield.HandleEvent,0.192.0,精神护盾的伤害日志,双语实跑直接攻击、间接攻击、命中后缀和原伤害归零
+060091FA,XRL.World.Parts.MentalShield.HandleEvent,0.192.0,发动精神攻击时的抵抗提示,双语实跑精神防御检测和停用分支
+060099DA,XRL.World.Parts.ThiefBot.FireEvent,0.192.0,窃物机器人钳击和夺物,核对三个原消息调用，双语渲染相位、躲开和双方所有者
+060099DE,XRL.World.Parts.TrollKing.CheckSpawn,0.192.0,巨魔出芽与退缩,双语实跑有背部和无背部的变体及温度门槛
+060099DF,XRL.World.Parts.TrollKing.StopBudding,0.192.0,巨魔取消出芽,双语实跑两种身体描述和原空闲分支
+06009EFB,XRL.World.Parts.CyberneticsMedassistModule.HandleEvent,0.192.0,装填和取出注射器,核对两条装填分支及原数量判断，双语渲染一支和多支
+06009F01,XRL.World.Parts.CyberneticsMedassistModule.AttemptMedicalAssistance,0.192.0,自动施注日志,核对选中的注射器及原显示出口
+0600B30B,XRL.World.Parts.ModGlassArmor.Read,0.192.0,反伤护甲材质说明,使用原配置和原伤害渲染，核对有无伤害来源及实际数值
+06003C15,XRL.Liquids.Parts.GlitchOnPour.PourIntoCell,0.192.0,倾倒温暖的静电,区域弹窗保持原配色入口，物体沿原异变调用
+06003BC5,XRL.Liquids.Parts.BaseGlitchPart.GlitchLiquidComponents,0.192.0,容器内液体异变,核对原敞口和封闭分支的显示及容器颜色
+06006FD2,XRL.World.Capabilities.Transmutation.TransmuteObject,0.192.0,物体异变日志,核对原日志入口及四种目标和结果模板

@@ -143,14 +143,60 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(GlitchOnPour), nameof(GlitchOnPour.PourIntoCell))]
+    internal static class WarmStaticZoneNoticePatch
+    {
+        private static string Present(string message) => LiquidNoticeText.Lookup(message, LiquidNoticeText.Prefix + "WarmStatic");
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var field = AccessTools.Field(typeof(GlitchOnPour), nameof(GlitchOnPour.MessageZone));
+            foreach (var op in instructions)
+            {
+                yield return op;
+                if (op.LoadsField(field))
+                    yield return CodeInstruction.Call(typeof(WarmStaticZoneNoticePatch), nameof(Present));
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(BaseGlitchPart), nameof(BaseGlitchPart.GlitchLiquidComponents))]
+    internal static class GlitchLiquidNoticePatch
+    {
+        private static string Present(string original, GameObject container, bool closed)
+        {
+            if (!QuestText.IsChinese)
+                return original;
+            string scope = LiquidNoticeText.Prefix + (closed ? "LOC-000506" : "LOC-000505");
+            string key = (closed ? "The liquid mixture inside " : "") + "=objectName1= starts to glitch.";
+            return CharacterSheetText.Frame(scope, key, ("objectName1", CreatureNoticeText.ReactionName(container))) ?? original;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var open = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+            var closed = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            for (int i = 0; i < code.Count; i++)
+            {
+                var op = code[i];
+                yield return op;
+                if (i > 0 && code[i - 1].LoadsConstant(" starts to glitch.") && (op.Calls(open) || op.Calls(closed)))
+                {
+                    yield return new CodeInstruction(OpCodes.Ldarg_0);
+                    yield return new CodeInstruction(op.Calls(closed) ? OpCodes.Ldc_I4_1 : OpCodes.Ldc_I4_0);
+                    yield return CodeInstruction.Call(typeof(GlitchLiquidNoticePatch), nameof(Present));
+                }
+            }
+        }
+    }
+
     [HarmonyPatch(typeof(Transmutation), nameof(Transmutation.TransmuteObject))]
     internal static class GlitchTransformationNoticePatch
     {
-        private const string Raw = "=subject.T= =verb:glitch= into =object.an=.";
-
         private static string Present(string original, string message, GameObject subject, GameObject result)
         {
-            if (message != Raw)
+            if (message?.StartsWith("=subject.", StringComparison.Ordinal) != true)
                 return original;
             string display = LiquidNoticeText.Lookup(message, LiquidNoticeText.Prefix + "WarmStatic");
             return display == message ? original : GameText.VariableReplace(display, subject, result);
