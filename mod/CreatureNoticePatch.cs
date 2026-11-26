@@ -35,6 +35,163 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     }
 
     [HarmonyPatch]
+    internal static class PartNoticeDisplayPatch
+    {
+        private const string Log = CreatureNoticeText.Prefix;
+        private const string Journal = "QudL10n.QuestJournal.";
+        private const string Dance = Log + "DanceRitual";
+        private const string Slam = "You must have a cudgel equipped in order to use slam.";
+        private static readonly (int Token, string Caller, string Anchor, int Loc)[] Sites =
+        {
+            (0x06008F43, "XRL.World.Effects.MutationInfection::FireEvent", "You gain ", 2479),
+            (0x06008F43, "XRL.World.Effects.MutationInfection::FireEvent", "Your larva gestated and you gained the ", 2480),
+            (0x060099D3, "XRL.World.Parts.TabulaRasae::HandleEvent", "Your attack does not affect ", 3003),
+            (0x060099D4, "XRL.World.Parts.TabulaRasae::HandleEvent", "The Tabula Rasae adapt to ", 3004),
+            (0x06009B68, "XRL.World.Parts.HologramInvulnerability::HandleEvent", " passes harmlessly through ", 3126),
+            (0x06009C28, "XRL.World.Parts.NephalProperties::HandleEvent", "A sphere of light in the chord of ", 3150),
+            (0x06009C2D, "XRL.World.Parts.NephalProperties::TryPacify", " in pacification and radiates a chord of light.", 3151),
+            (0x0600A1CB, "XRL.World.Parts.StatOnEat::FireEvent", "You ate ", 3387),
+            (0x0600AEC9, "XRL.World.Parts.Tonic::FireEvent", " destroyed.", 4130),
+            (0x0600BBF0, "XRL.World.Parts.PlayerDanceRitual::ExecuteMove", " steps ", 4636),
+            (0x0600BBF3, "XRL.World.Parts.PlayerDanceRitual::PassStep", "&GYou executed that step correctly! [", 4637),
+            (0x0600BBF4, "XRL.World.Parts.PlayerDanceRitual::FailStep", "&RYou executed that step incorrectly! [", 4638),
+            (0x0600BBF5, "XRL.World.Parts.PlayerDanceRitual::FailDance", "The dance ended in failure! [", 4639),
+            (0x0600BBF6, "XRL.World.Parts.PlayerDanceRitual::SuccessDance", "The dance ended in success! [", 4640),
+            (0x0600C3F3, "XRL.World.Parts.Skill.Cudgel_Slam::FireEvent", Slam, 11176),
+            (0x0600C7A8, "XRL.World.Parts.Mutation.PackRat::FireEvent", " to work up the willpower to drop something!", 5643),
+            (0x0600CAF4, "XRL.World.Parts.Mutation.Decarbonizer::ShutDownTargeting", " goes offline.", 5880),
+        };
+
+        private static IEnumerable<MethodBase> TargetMethods()
+            => Sites.Select(site => (site.Token, site.Caller)).Distinct()
+                .Select(site => FixedNoticePatch.FindCaller(site.Token, site.Caller)).Where(method => method != null);
+
+        private static string Frame(string scope, string key, string name, string value)
+            => CharacterSheetText.Frame(scope, key, (name, value));
+
+        private static string Join(string prefix, string name, string suffix, int loc)
+        {
+            if (QuestText.IsChinese)
+            {
+                string translated = loc switch
+                {
+                    2479 => Frame(Log + "LOC-002479", "Mutation", "mutation", name),
+                    2480 => Frame(Journal + "MutationInfection", "Mutation", "mutation", name),
+                    3003 => Frame(Log + "LOC-003003", "Your attack does not affect =objectName1=.", "objectName1",
+                        CombatNoticeText.Reference(name)),
+                    3004 => Adaptation(name),
+                    3150 => Frame(Log + "LOC-003150", "Absorbed", "name", name),
+                    3387 => Frame(Journal + "Eating", "Meal", "food", CombatNoticeText.Reference(name)),
+                    4637 => DanceResult("StepRight", name),
+                    4638 => DanceResult("StepWrong", name),
+                    4639 => DanceResult("DanceFailed", name),
+                    4640 => DanceResult("DanceSucceeded", name),
+                    _ => null,
+                };
+                if (translated != null)
+                    return translated;
+            }
+            return string.Concat(prefix, name, suffix);
+        }
+
+        private static string Adaptation(string attribute)
+        {
+            const string scope = Log + "LOC-003004";
+            return Strings.TryGetString(scope, "Attribute." + attribute.ToLowerInvariant(), out string name)
+                ? Frame(scope, "Adaptation", "attribute", name)
+                : ClassicInterfaceText.Find(scope, "UnknownAdaptation");
+        }
+
+        private static string DanceResult(string key, string reason)
+        {
+            string detail = string.IsNullOrEmpty(reason) ? "" : "［" +
+                (Strings.TryGetString(Dance, reason, out string translated) ? translated : reason) + "］";
+            return Frame(Dance, key, "detail", detail);
+        }
+
+        private static string DanceMove(string color, string actor, string verb, string direction)
+        {
+            if (QuestText.IsChinese)
+            {
+                string shownActor = actor switch { "Player" => "你", "Opponent" => "对手", _ => actor };
+                string shownDirection = direction?.ToUpperInvariant() switch
+                {
+                    "N" or "NE" or "E" or "SE" or "S" or "SW" or "W" or "NW" => "向" + XRL.Rules.Directions.GetExpandedDirection(direction),
+                    "U" or "<" => "向上",
+                    "D" or ">" => "向下",
+                    _ => "",
+                };
+                return CharacterSheetText.Frame(Log + "LOC-004636", "Statement",
+                    ("actor", shownActor), ("direction", shownDirection)) ?? string.Concat(color, actor, verb, direction);
+            }
+            return string.Concat(color, actor, verb, direction);
+        }
+
+        private static string Present(string original, IPart part, object context, int loc)
+        {
+            if (!QuestText.IsChinese)
+                return original;
+            return (loc switch
+            {
+                3126 when context is BeforeApplyDamageEvent damage => CharacterSheetText.Frame(Log + "LOC-003126", "PassedThrough",
+                    ("attacker", CombatNoticeText.Actor(damage.Actor)), ("target", CombatNoticeText.Actor(damage.Object))),
+                3151 => Frame(Log + "LOC-003151", "Pacified", "speaker", CombatNoticeText.Actor(The.Speaker)),
+                4130 when context is GameObject target => CharacterSheetText.Frame(Log + "LOC-004130", "Failed",
+                    ("item", CombatNoticeText.Name(part.ParentObject)), ("target", CombatNoticeText.Actor(target))),
+                5643 when part is XRL.World.Parts.Mutation.PackRat packRat => Frame(Log + "LOC-005643", "Wait", "rounds",
+                    packRat.DropCooldown.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                5880 => Frame(Log + "LOC-005880", "Offline", "owner", CombatNoticeText.Actor(part.ParentObject)),
+                11176 => ClassicInterfaceText.Find(Log + "CudgelSlam", Slam),
+                _ => null,
+            }) ?? original;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            foreach (var site in Sites.Where(site => site.Token == original.MetadataToken))
+            {
+                var matches = code.Select((op, index) => (op, index)).Where(pair => pair.op.LoadsConstant(site.Anchor)).ToArray();
+                if (matches.Length != 1)
+                    continue;
+                int anchor = matches[0].index;
+                int join = site.Loc == 11176 ? anchor : code.FindIndex(anchor + 1, Math.Min(35, code.Count - anchor - 1),
+                    op => op.operand is MethodInfo method && method.DeclaringType == typeof(string) && method.Name == nameof(string.Concat));
+                if (join < 0 || !PlaceNameGenerationPatch.Unlabelled(code[join + 1]))
+                    continue;
+
+                if (site.Loc == 4636)
+                {
+                    if (code[join].Calls(AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat),
+                        new[] { typeof(string), typeof(string), typeof(string), typeof(string) })))
+                        code[join].operand = AccessTools.DeclaredMethod(typeof(PartNoticeDisplayPatch), nameof(DanceMove));
+                }
+                else if (site.Loc is 2479 or 2480 or 3003 or 3004 or 3150 or 3387 or >= 4637 and <= 4640)
+                {
+                    if (((MethodInfo)code[join].operand).GetParameters().Length != 3)
+                        continue;
+                    var call = CodeInstruction.Call(typeof(PartNoticeDisplayPatch), nameof(Join));
+                    code[join].opcode = OpCodes.Ldc_I4;
+                    code[join].operand = site.Loc;
+                    code.Insert(join + 1, call);
+                }
+                else
+                {
+                    var context = site.Loc switch
+                    {
+                        3126 => CodeInstruction.LoadArgument(1),
+                        4130 => CodeInstruction.LoadLocal(0),
+                        _ => new CodeInstruction(OpCodes.Ldnull),
+                    };
+                    code.InsertRange(join + 1, new[] { CodeInstruction.LoadArgument(0), context,
+                        new CodeInstruction(OpCodes.Ldc_I4, site.Loc), CodeInstruction.Call(typeof(PartNoticeDisplayPatch), nameof(Present)) });
+                }
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
     internal static class PartInteractionDisplayPatch
     {
         private const string Log = CreatureNoticeText.Prefix;

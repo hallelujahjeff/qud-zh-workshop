@@ -517,6 +517,38 @@ def verify(game, merged, review, audit, out, payload):
         if (context, key) in fields:
             fixtures.append({"name": f"Conversation handoff / {key} / {expected}", "context": context, "id": key,
                              "reader": "stock-string-frame", "arguments": arguments, "expected": expected, "suffix": STATUS_MARK})
+    log_scope = "QudL10n.RightPanelLog."
+    part_examples = (
+        ("QudL10n.QuestJournal.Eating", "Meal", {"food": "an {{G|长生果}}"}, "你吃了{{G|长生果}}。"),
+        ("QudL10n.QuestJournal.MutationInfection", "Mutation", {"mutation": "传送"}, "幼虫完成了发育，你获得了「传送」变异。"),
+        (log_scope + "LOC-002479", "Mutation", {"mutation": "{{G|多足}}"}, "你获得了{{G|多足}}！"),
+        (log_scope + "LOC-003003", "Your attack does not affect =objectName1=.", {"objectName1": "{{M|白板族}}"},
+         "你的攻击对{{M|白板族}}无效。"),
+        (log_scope + "LOC-003004", "Adaptation", {"attribute": "电击"}, "白板族已适应电击类伤害。"),
+        (log_scope + "LOC-003126", "PassedThrough", {"attacker": "你", "target": "{{M|全息影像}}"},
+         "你的攻击穿过了{{M|全息影像}}，未造成伤害。"),
+        (log_scope + "LOC-003126", "PassedThrough", {"attacker": "{{Y|旅伴}}", "target": "你"},
+         "{{Y|旅伴}}的攻击穿过了你，未造成伤害。"),
+        (log_scope + "LOC-003150", "Absorbed", {"name": "涅法尔"},
+         "一团与涅法尔同调的光向外辐散。\n\n你感觉它在别处被吸收了。"),
+        (log_scope + "LOC-003151", "Pacified", {"speaker": "{{Y|涅法尔}}"},
+         "{{Y|涅法尔}}平静下来，垂下身子，散出一束和弦般的光。"),
+        (log_scope + "LOC-004130", "Failed", {"item": "{{G|药剂}}", "target": "你"}, "{{G|药剂}}没能穿透你的护甲，损毁了。"),
+        (log_scope + "LOC-004636", "Statement", {"actor": "你", "direction": "向东北"}, "&K你向东北迈了一步。"),
+        (log_scope + "LOC-004636", "Statement", {"actor": "对手", "direction": ""}, "&K对手迈了一步。"),
+        (log_scope + "LOC-005643", "Wait", {"rounds": "1"}, "你还要等1回合，才能下定决心丢掉东西！"),
+        (log_scope + "LOC-005643", "Wait", {"rounds": "10"}, "你还要等10回合，才能下定决心丢掉东西！"),
+        (log_scope + "LOC-005880", "Offline", {"owner": "{{Y|除碳者}}"}, "{{Y|除碳者}}的分子炮停止运转了。"),
+        (log_scope + "DanceRitual", "StepRight", {"detail": "［舞步吻合］"}, "&G这一步跳对了！［舞步吻合］"),
+        (log_scope + "DanceRitual", "StepWrong", {"detail": "［舞步不吻合］"}, "&R这一步跳错了！［舞步不吻合］"),
+        (log_scope + "DanceRitual", "DanceFailed", {"detail": "［你提前离场了］"}, "舞蹈以失败告终！［你提前离场了］"),
+        (log_scope + "DanceRitual", "DanceSucceeded", {"detail": ""}, "舞蹈顺利结束！"),
+    )
+    for context, key, arguments, expected in part_examples:
+        if (context, key) in fields:
+            fixtures.append({"name": f"Part notice / {context} / {key} / {expected}", "context": context,
+                             "id": key, "reader": "stock-string-frame", "arguments": arguments,
+                             "expected": expected, "suffix": STATUS_MARK})
     tested = {(case["context"], case["id"]) for case in fixtures}
     completed_actions = QUEST_ACTION + ".Completed"
     for action, frame in QUEST_ACTION_COMPLETED.items():

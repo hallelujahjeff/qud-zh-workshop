@@ -468,6 +468,19 @@ def add(catalog, merged, stock_data):
     entries = {key: CLEAN.sub("", value(inputs[key])) for key in inputs if key[0] in scoped}
     entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items() if key[0] in REACTION_SCOPES})
     entries.update({key: CLEAN.sub("", value(inputs[key])) for key in PART_INTERACTIONS})
+    notice_scopes = {PREFIX + scope for scope in (
+        "LOC-002479", "LOC-003003", "LOC-003004", "LOC-003126", "LOC-003150", "LOC-003151",
+        "LOC-004130", "LOC-004636", "LOC-005643", "LOC-005880", "DanceRitual",
+    )}
+    entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items()
+                    if key[0] in notice_scopes and (key[0] != PREFIX + "DanceRitual"
+                                                   or key[1] not in {"Attack", "Mimic", "Mirror", "RitualChoice"})})
+    for scope, raw in (
+        ("QudL10n.QuestJournal.MutationInfection", "Mutation"), ("QudL10n.QuestJournal.Eating", "Meal"),
+        (PREFIX + "CudgelSlam", "You must have a cudgel equipped in order to use slam."),
+    ):
+        entries[scope, raw] = CLEAN.sub("", value(inputs[scope, raw]))
+    entries[PREFIX + "LOC-003004", "UnknownAdaptation"] = "白板族适应了一种新的伤害。"
     entries.update({(scope, "Statement"): CLEAN.sub("", value(inputs[scope, "Statement"])) for scope in IDENTIFICATION})
     entries[SAVE_MISSING, "Missing"] = CLEAN.sub("", value(inputs[SAVE_MISSING, "Missing"]))
     entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items() if key[0] == PILGRIM_SCOPE})

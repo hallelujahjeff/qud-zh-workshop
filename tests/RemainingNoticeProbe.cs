@@ -224,6 +224,7 @@ internal static partial class QuestPreviewProbe
             VerifySummoningCurio(chinese);
             VerifyPilgrimSpeech(chinese);
             VerifyPartInteractions(chinese, player);
+            VerifyPartNotices(chinese, player);
             var missing = new HistoricEntitySnapshot();
             var literal = new HistoricEntitySnapshot();
             literal.setProperty("name", "unknown");
@@ -513,6 +514,167 @@ internal static partial class QuestPreviewProbe
             stepOutput.Clear();
         }
         System.Console.WriteLine("Part interactions: nine stock bindings, both supply, step and descent notices, disarm transfer, and visible or hidden implosion.");
+    }
+
+    private static int partNoticeDestroyCount;
+
+    private static bool CapturePartNoticeDestroy(bool Silent, ref bool __result)
+    {
+        Check(Silent && stepOutput.Count == (partVisible ? 1 : 0), "The tonic's original destruction lost its silence or output order.");
+        partNoticeDestroyCount++;
+        __result = true;
+        return false;
+    }
+
+    private static bool PartNoticeWeight(ref int __result) { __result = 100; return false; }
+
+    private static void VerifyPartNotices(bool chinese, GameObject player)
+    {
+        var module = typeof(GameObject).Module;
+        var patch = typeof(PartNoticeDisplayPatch);
+        foreach (var (token, adapter, count) in new[]
+        {
+            (0x06008F43, "Join", 2), (0x060099D3, "Join", 1), (0x060099D4, "Join", 1),
+            (0x06009B68, "Present", 1), (0x06009C28, "Join", 1), (0x06009C2D, "Present", 1),
+            (0x0600A1CB, "Join", 1), (0x0600AEC9, "Present", 1), (0x0600BBF0, "DanceMove", 1),
+            (0x0600BBF3, "Join", 1), (0x0600BBF4, "Join", 1), (0x0600BBF5, "Join", 1),
+            (0x0600BBF6, "Join", 1), (0x0600C3F3, "Present", 1), (0x0600C7A8, "Present", 1),
+            (0x0600CAF4, "Present", 1),
+        })
+        {
+            var method = module.ResolveMethod(token);
+            var call = AccessTools.DeclaredMethod(patch, adapter);
+            Check(PatchProcessor.GetCurrentInstructions(method).Count(op => op.Calls(call)) == count,
+                "A stock part notice missed its output adapter: " + method.DeclaringType + "::" + method.Name);
+        }
+
+        string Pick(string zh, string en) => chinese ? zh + StatusMark : en;
+        void Log(string expected)
+        {
+            Check(stepOutput.SequenceEqual(new[] { ("log", expected, true) }),
+                "Wrong original part log: " + string.Join(" / ", stepOutput) + " expected " + expected);
+            stepOutput.Clear();
+        }
+
+        var other = CookbookObject("PartNoticeOther", chinese ? "{{M|全息影像}}" : "{{M|hologram}}");
+        other.GenderName = "neuter";
+        other.Physics = new Physics { ParentObject = other };
+        var dance = new PlayerDanceRitual { ParentObject = player };
+        AccessTools.Field(typeof(PlayerDanceRitual), "_Opponent").SetValue(dance, other);
+        stepOutput.Clear();
+        dance.ExecuteMove("Player", "NE");
+        Log(Pick("&K你向东北迈了一步。", "&KPlayer steps NE"));
+        dance.ExecuteMove("Opponent", "SW");
+        Log(Pick("&K对手向西南迈了一步。", "&KOpponent steps SW"));
+        Check(dance.PlayerMovementLog.SequenceEqual(new[] { "NE" }) && dance.OpponentMovementLog.SequenceEqual(new[] { "SW" }),
+            "Localized direction leaked into the original move records.");
+        dance.PassStep("Movement log matches");
+        Log(Pick("&G这一步跳对了！［舞步吻合］", "&GYou executed that step correctly! [Movement log matches]"));
+        dance.FailStep("Movement log didn't match");
+        Log(Pick("&R这一步跳错了！［舞步不吻合］", "&RYou executed that step incorrectly! [Movement log didn't match]"));
+        dance.SuccessDance();
+        Check(lastPopup == Pick("舞蹈顺利结束！", "The dance ended in success! []"), "Wrong dance success popup: " + lastPopup);
+        dance.FailDance("You left the dance early!");
+        Check(lastPopup == Pick("舞蹈以失败告终！［你提前离场了］", "The dance ended in failure! [You left the dance early!]"),
+            "Wrong dance failure popup: " + lastPopup);
+        Check(dance.StepsPassed == 1 && dance.StepsFailed == 1, "Localized dance results changed the original counters.");
+
+        var fixture = new Harmony("hallelujahjeff.qud.zh.part-notices.fixture");
+        var visible = PatchProcessor.GetOriginalInstructions(module.ResolveMethod(0x06009B68))
+            .Select(op => op.operand).OfType<MethodInfo>().Distinct().Single(method => method.Name == "Visible");
+        void Hook(MethodBase method, string prefix) => fixture.Patch(method,
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), prefix)));
+
+        try
+        {
+            Hook(visible, nameof(PartVisible));
+            var hologram = new HologramInvulnerability { ParentObject = other };
+            foreach (var (actor, target) in new[] { (player, other), (other, player) })
+            foreach (bool shown in new[] { true, false })
+            {
+                partVisible = shown;
+                var damage = new Damage(10);
+                var notice = new BeforeApplyDamageEvent { Actor = actor, Object = target, Damage = damage };
+                Check(!hologram.HandleEvent(notice) && notice.DidSpecialEffect == shown && damage.Amount == 10,
+                    "The hologram's original damage or visibility decision changed.");
+                if (shown)
+                    Log(Pick(CombatNoticeText.Actor(actor) + "的攻击穿过了" + CombatNoticeText.Actor(target) + "，未造成伤害。",
+                        actor.Poss("attack") + " passes harmlessly through " + target.t() + "."));
+                else
+                    Check(stepOutput.Count == 0, "A hidden hologram emitted an attack log.");
+            }
+
+            var tonicItem = CookbookObject("PartNoticeTonic", chinese ? "{{G|药剂}}" : "{{G|tonic}}");
+            tonicItem.GenderName = "neuter";
+            var tonic = new Tonic { ParentObject = tonicItem };
+            Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.Destroy)), nameof(CapturePartNoticeDestroy));
+            partNoticeDestroyCount = 0;
+            foreach (var defender in new[] { player, other })
+            foreach (bool shown in new[] { true, false })
+            {
+                partVisible = shown;
+                Check(tonic.FireEvent(Event.New("ThrownProjectileHit").SetParameter("Defender", defender)),
+                    "The failed tonic changed the original event result.");
+                if (shown)
+                    Log(Pick(CombatNoticeText.Name(tonicItem) + "没能穿透" + CombatNoticeText.Actor(defender) + "的护甲，损毁了。",
+                        tonicItem.Does("fail") + " to penetrate " + defender.poss("armor") + " and" + tonicItem.Is + " destroyed."));
+                else
+                    Check(stepOutput.Count == 0, "An unseen tonic emitted a log.");
+            }
+            Check(partNoticeDestroyCount == 4, "A failed tonic lost its original destruction.");
+
+            var cannon = new Decarbonizer { ParentObject = other };
+            foreach (bool shown in new[] { true, false })
+            {
+                partVisible = shown;
+                cannon.Aiming = 1;
+                Check(cannon.ShutDownTargeting() && cannon.Aiming == 0, "The original cannon shutdown did not clear its aim.");
+                if (shown)
+                    Log(Pick(CombatNoticeText.Actor(other) + "的分子炮停止运转了。", other.Poss("molecular cannon") + " goes offline."));
+                Check(!cannon.ShutDownTargeting() && stepOutput.Count == 0, "An inactive or hidden cannon emitted a log.");
+            }
+
+            Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.GetCarriedWeight)), nameof(PartNoticeWeight));
+            Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.GetMaxCarriedWeight)), nameof(PartNoticeWeight));
+            var pack = new PackRat { ParentObject = player };
+            foreach (int turns in new[] { 1, 10 })
+            {
+                pack.DropCooldown = turns;
+                lastPopup = null;
+                var drop = Event.New("BeginDrop").SetParameter("Object", tonicItem);
+                Check(!pack.FireEvent(drop) && pack.DropCooldown == turns
+                    && lastPopup == Pick("你还要等" + turns + "回合，才能下定决心丢掉东西！",
+                        "You must wait " + turns.Things("more turn", "more turns") + " to work up the willpower to drop something!"),
+                    "The original pack-rat drop gate or cooldown text changed: " + lastPopup);
+                lastPopup = null;
+                Check(pack.FireEvent(drop.SetFlag("Forced", true)) && lastPopup == null, "A forced drop hit the cooldown popup.");
+            }
+
+            Hook(AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.ShowFail)), nameof(CaptureConversationFailure));
+            var slam = new XRL.World.Parts.Skill.Cudgel_Slam { ParentObject = other };
+            lastPopup = null;
+            Check(!slam.FireEvent(Event.New("CommandCudgelSlam")) && lastPopup == null,
+                "An unequipped NPC emitted a player-only combat prompt.");
+            var body = player.Body;
+            try
+            {
+                player.Body = null;
+                slam.ParentObject = player;
+                Check(!slam.FireEvent(Event.New("CommandCudgelSlam"))
+                    && lastPopup == Pick("你需要装备钝器才能使用猛击。", "You must have a cudgel equipped in order to use slam."),
+                    "The original cudgel requirement did not emit its bilingual player prompt: " + lastPopup);
+            }
+            finally
+            {
+                player.Body = body;
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            stepOutput.Clear();
+        }
+        System.Console.WriteLine("Part notices: 17 stock bindings, bilingual dance, hologram, tonic, cannon and drop cooldown; original state and visibility.");
     }
 
     private static GameObject curioSample;
