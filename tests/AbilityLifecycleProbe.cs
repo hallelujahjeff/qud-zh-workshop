@@ -112,6 +112,7 @@ internal static partial class QuestPreviewProbe
             Check(lastPopup == expected && added.Command == "FixtureConk" && added.ID == id
                 && added.DisplayName == "Conk" && added.Class == "Skills", "Wrong acquired ability popup or identity: " + lastPopup);
             Record("acquired popup", lastPopup);
+            VerifyArchivedAbilityEntries(chinese, actor, Record);
             VerifyStanceAndMutationAbilities(chinese, actor, Record);
             VerifyFugueAbilities(chinese, actor, Record);
             VerifyAbilityRecoilerNames(chinese, actor, core.Game, Record);
@@ -234,6 +235,93 @@ internal static partial class QuestPreviewProbe
             VerifyAbilityCooldown(chinese, chinese ? workshop : stock, Record);
         File.WriteAllLines(Path.Combine(auditDirectory, "harmony-ability-lifecycle-" + (chinese ? "zh" : "en") + ".csv"), audit);
         System.Console.WriteLine("Ability lifecycle: gained and silent registration, cooldown and disabled branches, modern display, 21 warnings and two self-target prompts passed.");
+    }
+
+    private static void VerifyArchivedAbilityEntries(bool chinese, GameObject actor, Action<string, string> record)
+    {
+        var samples = new[] {
+            ("LOC-008599", 0x06008CD8, "ShadeOilPhase", "Phase", "相位化", false),
+            ("LOC-008679", 0x06009A63, "CommandEngulf", "Engulf", "吞覆", false),
+            ("LOC-008710", 0x06009CDD, "CommandRunOver", "Run Over", "碾压", false),
+            ("LOC-008716", 0x06009DAE, "CommandToggleAnchorSpikes", "Anchor Spikes", "锚定钉", false),
+            ("LOC-008729", 0x06009E2F, "CommandActivateCathedra", "Wormhole", "虫洞", false),
+            ("LOC-008736", 0x06009E34, "CommandActivateCathedra", "Pyrokinesis Field", "念动力火焰场", false),
+            ("LOC-008743", 0x06009E45, "CommandActivateCathedra", "Stunning Force", "震慑力场", false),
+            ("LOC-008750", 0x06009E49, "CommandActivateCathedra", "Glitter Bomb", "闪粉炸弹", false),
+            ("LOC-008757", 0x06009E82, "CommandToggleFireSuppressionSystem", "Fire Suppression", "灭火系统", false),
+            ("LOC-008772", 0x06009F1C, "CommandToggleCyberNightVision", "Night Vision", "夜视", false),
+            ("LOC-008780", 0x06009F5F, "CommandTogglePenetratingRadar", "Penetrating Radar", "穿透雷达", false),
+            ("LOC-009034", 0x0600C329, "CommandAxeBerserk", "Berserk!", "狂暴！", false),
+            ("LOC-009088", 0x0600C3F5, "CommandCudgelSlam", "Slam", "猛击", false),
+            ("LOC-009104", 0x0600C45D, "CommandDeathblow", "En Garde!", "准备接招！", false),
+            ("LOC-009109", 0x0600C468, "CommandDuelingStance", "Dueling Stance", "决斗架势", false),
+            ("LOC-009112", 0x0600C468, "CommandDuelingStance", "+2/3 to hit while wielding a long blade in your primary hand", "主手持长刃时，命中获得 +2/3 加值。", true),
+            ("LOC-009114", 0x0600C474, "CommandLunge", "Lunge", "突刺", false),
+            ("LOC-009119", 0x0600C482, "CommandSwipe", "Swipe", "挥击", false),
+            ("LOC-009130", 0x0600C4AF, "CommandPersuasionBerate", "Berate", "斥责", false),
+            ("LOC-009135", 0x0600C4C3, "CommandIntimidate", "Intimidate", "威吓", false),
+            ("LOC-009188", 0x0600C59E, "CommandShieldSlam", "Shield Slam", "盾击", false),
+            ("LOC-009312", 0x0600C8DD, "CommandLeyShift", "Ley Shift", "地脉挪移", false),
+            ("LOC-009370", 0x0600C979, "CommandSerenity", "Serenity", "宁静", false),
+            ("LOC-009454", 0x0600CA3C, "CommandSpitAcid", "Spit Acid", "喷吐酸液", false),
+            ("LOC-009469", 0x0600CAD4, "CommandBurrow", "Burrow", "钻地", false),
+            ("LOC-009474", 0x0600CB12, "CommandDecarbonizer", "Decarbonize", "脱碳", false),
+            ("LOC-009479", 0x0600CB1F, "CommandScintillate", "Scintillate", "闪耀", false),
+            ("LOC-009484", 0x0600CB35, "CommandFearAura", "Fear Aura", "恐惧光环", false),
+            ("LOC-009500", 0x0600CBAF, "CommandIrisdualBeam", "Irisdual Beam", "双虹膜射束", false),
+            ("LOC-009521", 0x0600CC1E, "CommandSpinSimpleWeb", "Spin Webs", "织网", false),
+            ("LOC-009597", 0x0600CD68, "CommandFrostWebs", "Knit Frosty Webs", "编织霜网", false),
+        };
+        var module = typeof(GameObject).Module;
+        var selected = PatchProcessor.GetCurrentInstructions(AccessTools.DeclaredMethod(typeof(AbilityManagerScreen), nameof(AbilityManagerScreen.HandleHighlightLeft)));
+        Check(selected.Count(op => op.Calls(AccessTools.DeclaredMethod(typeof(AbilityStatusText), nameof(AbilityStatusText.AbilityName)))) == 1
+            && selected.Count(op => op.Calls(AccessTools.DeclaredMethod(typeof(AbilityStatusText), nameof(AbilityStatusText.AbilityDescription)))) == 1,
+            "The ability details panel lost the common name or description lookup.");
+
+        foreach (var (loc, token, command, raw, localized, description) in samples)
+        {
+            var stock = PatchProcessor.GetOriginalInstructions(module.ResolveMethod(token));
+            int offset = description ? -2 : 1;
+            bool IsCommand(CodeInstruction op) => op.LoadsConstant(command)
+                || op.opcode == OpCodes.Ldsfld && op.operand is System.Reflection.FieldInfo field
+                    && field.FieldType == typeof(string) && (string)field.GetValue(null) == command;
+            Check(Enumerable.Range(2, stock.Count - 3).Any(index => stock[index].LoadsConstant(raw)
+                && IsCommand(stock[index + offset])
+                && stock.Skip(index + 1).Take(36).Any(op => op.operand is System.Reflection.MethodInfo call
+                    && call.Name is "AddMyActivatedAbility" or "AddActivatedAbility")),
+                "The stock ability registration lost its source name or command: " + loc);
+            string descriptionCommand = command == "CommandActivateCathedra"
+                ? stock.Select(op => op.operand as string).Single(value => value?.StartsWith("CommandCathedra", StringComparison.Ordinal) == true)
+                : null;
+            const string dueling = "Dueling Stance";
+            string name = description ? dueling : raw;
+            lastPopup = null;
+            Guid id = actor.Abilities.AddAbility(name, command, "Skills", Description: description ? raw : null, Silent: description,
+                CommandForDescription: descriptionCommand);
+            try
+            {
+                var entry = actor.GetActivatedAbility(id);
+                string actual = description ? AbilityStatusText.AbilityDescription(entry) : AbilityStatusText.AbilityName(entry);
+                string expected = chinese ? localized : raw;
+                Check(actual == expected && entry.Command == command && entry.DisplayName == name
+                    && (!description || entry.Description == raw), "Wrong archived ability display or identity: " + loc + " / " + actual);
+                if (!description)
+                {
+                    Check(lastPopup == (chinese ? "你获得了主动能力{{Y|" + expected + "}}。"
+                        : "You have gained the activated ability {{Y|" + raw + "}}."),
+                        "Wrong archived ability acquisition popup: " + loc + " / " + lastPopup);
+                    string list = Strings._T("AbilityManagerLine Ready NotAttack", "=key=) =ability.name=")
+                        .SetArgument("key", "a").SetArgument("ability", entry).ToString();
+                    Check(list.Contains(expected, StringComparison.Ordinal), "Wrong stock ability list name: " + loc + " / " + list);
+                }
+                record(loc, actual);
+            }
+            finally
+            {
+                actor.Abilities.RemoveAbility(id);
+            }
+        }
+        System.Console.WriteLine("Archived ability entries: " + samples.Length + " exact stock registrations, bilingual names and descriptions.");
     }
 
     private static void VerifyFugueAbilities(bool chinese, GameObject actor, Action<string, string> record)
