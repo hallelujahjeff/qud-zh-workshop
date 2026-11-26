@@ -1094,6 +1094,7 @@ internal static partial class QuestPreviewProbe
             WithWorkshopStatusStrings(chinese, workshop, () =>
             {
                 VerifyDynamicQuestCompletion(chinese);
+                VerifyHistoricItemSource(chinese);
                 VerifyGossipSharing(chinese, Path.GetDirectoryName(auditPath));
                 VerifyPsycheRewards(chinese);
                 VerifyJoppaLandmarks(chinese, gameData, workshop);
@@ -1234,17 +1235,18 @@ internal static partial class QuestPreviewProbe
             }
             Check(unseenHate.Count == 0 && unseenLike.Count == 0, "Some original Entropic branches were not rendered.");
             string unknownReason = chinese ? "做了件如今已无人记得的事" : "some reason no one remembers";
-            bool drewUnknown = false;
-            for (int generic = 0; generic < 128 && !drewUnknown; generic++)
+            var spice = chinese ? HistoricSpice.root["nativeTemplateReview"] : HistoricSpice.root;
+            var family = spice["friendOrFoe"][GenerateFriendOrFoe.SpiceKey];
+            var reasons = family["hateReasons"];
+            string source = chinese ? "缘由已无人记得" : unknownReason;
+            Check(reasons.Values<string>().Contains(source), "Missing the forgotten reason in the original generic hate pool.");
+            try
             {
-                core.Game.sultanHistory = new HistoryKit.History(0, new Random(generic));
+                family["hateReasons"] = new Newtonsoft.Json.Linq.JArray(source);
                 string reason = GenerateFriendOrFoe.getHateReason();
-                if (chinese)
-                    Check(!reason.Contains("some reason no one remembers") && !reason.Contains("缘由已无人记得"),
-                        "The stock generic hate reason leaked its original phrase: " + reason);
-                drewUnknown = reason == unknownReason;
+                Check(reason == unknownReason, "The original generic hate reason was not rendered correctly: " + reason);
             }
-            Check(drewUnknown, "The original generic hate pool did not produce the reviewed forgotten reason.");
+            finally { family["hateReasons"] = reasons; }
             System.Console.WriteLine("Entropic reasons: six original reason branches, in both like and hate pools.");
         }
         finally

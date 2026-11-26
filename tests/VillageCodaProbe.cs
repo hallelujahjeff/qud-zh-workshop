@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using HarmonyLib;
 using HistoryKit;
@@ -99,6 +100,27 @@ internal static partial class QuestPreviewProbe
                 nameof(CaptureVillageBookView));
             Capture(AccessTools.DeclaredMethod(typeof(JournalVillageNote), nameof(JournalVillageNote.Reveal)), nameof(CaptureVillageNotice));
 
+            var founder = CookbookObject("Founder fixture", chinese ? "乌兰" : "Ulan");
+            foreach (string title in new[] { "King", "Queen" })
+            {
+                string source = title + " =founder.name= I";
+                string shown = Strings._T("HistoricEvent NewGovernment founderName", source).SetArgument("founder", founder).ToString();
+                Check(shown == (chinese ? "乌兰一世" + (title == "King" ? "国王" : "女王") : title + " Ulan I"),
+                    "Wrong founder from the original title template: " + shown);
+            }
+            string historicItem = chinese ? "古老的石匣" : "the ancient stone chest";
+            entity.ApplyEvent(new XRL.Annals.SetEntityProperties(new Dictionary<string, string>
+            {
+                ["signatureHistoricObjectType"] = "Book", ["signatureHistoricObjectName"] = historicItem,
+            }, null));
+            village.villageSnapshot = coda.villageSnapshot = entity.GetCurrentSnapshot();
+            village.generateSignatureItems();
+            coda.generateSignatureItems();
+            Check(village.signatureHistoricObjectInstance.Render.DisplayName == historicItem
+                && coda.signatureHistoricObjectInstance.Render.DisplayName == historicItem
+                && village.villageSnapshot.GetProperty("signatureHistoricObjectType") == "Book",
+                "The two original village builders did not preserve the snapshot item name and blueprint.");
+
             foreach (var (books, collection, ending) in new[] { (village.generateHistoryBooks(), village.generatePreacherBook(), false),
                 (coda.generateHistoryBooks(), coda.generatePreacherBook(), true) })
             {
@@ -132,6 +154,19 @@ internal static partial class QuestPreviewProbe
                 combined.HandleEvent(new InventoryActionEvent { Actor = game.Player.Body, Item = collection, Command = "Read" });
                 Check(villageBookView == (combined.Title, combined.Text, false) && firstNote.Revealed && secondNote.Revealed && combined.GetHasBeenRead(),
                     "Original reading did not open the same title and body before revealing both note IDs.");
+            }
+            foreach (var (title, translated) in new[] { ("History of Old Branch, Vol. XII", "《故枝村史》卷 XII" + StatusMark),
+                ("History of Old Branch", "《故枝村史》" + StatusMark), ("Personal journal", "Personal journal") })
+            {
+                var bookItem = CookbookObject("Book", title);
+                const string body = "{{w|This book recounts a tale from the history of the village Old Branch.}}\n\nAn earlier chronicle.";
+                var book = bookItem.AddPart(new VillageHistoryBook(title, body, firstNote.ID) { ParentObject = bookItem }, DoRegistration: false);
+                firstNote.Revealed = secondNote.Revealed = false;
+                book.HandleEvent(new InventoryActionEvent { Actor = game.Player.Body, Item = bookItem, Command = "Read" });
+                string shown = chinese ? translated : title;
+                Check(villageBookView == (shown, body, false) && firstNote.Revealed && !secondNote.Revealed
+                    && book.Title == title && bookItem.GetDisplayName(AsIfKnown: true, BaseOnly: true) == shown,
+                    "A cached original book changed its title identity, body, or read order: " + title + " / " + villageBookView);
             }
 
             var route = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.VillageStoryDisplayPatch");
@@ -196,6 +231,66 @@ internal static partial class QuestPreviewProbe
             villageNoticeViews.Clear();
         }
         Console.WriteLine("Village books and inscriptions: stock volumes and collections, read order, both tattoo closures and all look styles passed.");
+    }
+
+    private static void VerifyEskhindSonnet(bool chinese, XRLGame game, string catalog)
+    {
+        const string scope = "QudL10n.HistoricalText.EskhindSonnet.Pair.";
+        const string seed = "RandomSeed:EskhindSonnetBook";
+        var priorState = game.ObjectGameState;
+        var priorSeeds = game.IntGameState;
+        try
+        {
+            game.ObjectGameState = new Dictionary<string, object>();
+            game.IntGameState = new Dictionary<string, int> { [seed] = 1729 };
+            var sonnet = new EskhindSonnetBook();
+            var first = sonnet.GetContents().Single();
+            var stored = sonnet.pages.Single();
+            int advancedSeed = game.IntGameState[seed];
+            Check(advancedSeed == new Random(1729).Next() && first.Title == sonnet.GetTitle()
+                && first.Format == "Auto" && first.Margins == "1,2,2,2" && stored.Text.Count(ch => ch == '\n') == 17,
+                "The sonnet changed its source seed, title, line breaks or margins.");
+            Check(chinese ? HasChinese(first.Text) && !Regex.IsMatch(first.Text, @"[A-Za-z]{2,}|=")
+                && first.Text.EndsWith(StatusMark + "\n") && !ReferenceEquals(first, stored)
+                : first.Text.Contains("When ") && ReferenceEquals(first, stored), "The stock sonnet did not render in the active language: " + first.Text);
+            Check(sonnet.GetContents().Single().Text == first.Text && game.IntGameState[seed] == advancedSeed,
+                "Reading the same sonnet drew another poem.");
+            if (!chinese)
+                return;
+            var entries = XElement.Load(catalog).Elements("string").Where(row => ((string)row.Attribute("Context"))?.StartsWith(scope) == true)
+                .GroupBy(row => (string)row.Attribute("Context")).ToDictionary(g => g.Key, g => g.ToList());
+            var slots = new[] { (0, 2), (1, 3), (5, 7), (6, 8), (10, 12), (11, 13), (15, 16) };
+            string[] raw = Enumerable.Repeat("", 18).ToArray();
+            string[] expected = Enumerable.Repeat("", 18).ToArray();
+            for (int i = 0; i < slots.Length; i++)
+            {
+                var row = entries[scope + i].Where(node => !HasChinese((string)node.Attribute("ID"))).ElementAt(i == 1 ? 1 : 0);
+                var original = ((string)row.Attribute("ID")).Split('\n');
+                var reviewed = ((string)row.Attribute("Value")).Split('\n');
+                var (a, b) = slots[i];
+                (raw[a], raw[b]) = (original[0], original[1]);
+                (expected[a], expected[b]) = (reviewed[1], reviewed[2]);
+            }
+            stored.Text = string.Join("\n", raw);
+            stored.Title = "{{W|a crumpled sheet of paper}}";
+            var replayed = sonnet.GetContents().Single();
+            Check(replayed.Text == string.Join("\n", expected, 0, 17) + StatusMark + "\n" && replayed.Title == first.Title
+                && stored.Text == string.Join("\n", raw) && game.IntGameState[seed] == advancedSeed,
+                "The saved poem chose different rhymes or changed game state.");
+            stored.Text = "A custom poem.";
+            Check(ReferenceEquals(sonnet.GetContents().Single(), stored), "A custom poem was rewritten.");
+            Console.WriteLine("Eskhind sonnet: native seeded poem, same cached rhyme pairs, independent title and custom fallback.");
+        }
+        finally { (game.ObjectGameState, game.IntGameState) = (priorState, priorSeeds); }
+    }
+
+    private static void VerifyHistoricItemSource(bool chinese)
+    {
+        string item = chinese ? "石匣" : "the stone chest";
+        string historicItem = Strings._T("HistoricEntity BecomesKnownFor historic item name", "=spice:villages.SignatureHistoricObject.!random=")
+            .AddSpiceHistory(new History(0, new Random(32))).SetArgument("var", item).ToString();
+        Check(historicItem.Contains(item) && (!chinese || HasChinese(historicItem)) && !historicItem.Contains("=")
+            && !historicItem.Contains("<undefined"), "The historic item template lost its stock item slot: " + historicItem);
     }
 
     private static void VerifyVillageSpeech(bool chinese, string catalog)

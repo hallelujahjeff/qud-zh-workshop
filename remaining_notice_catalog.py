@@ -1,5 +1,6 @@
 """Stage the remaining reviewed replica, ritual and reward resources."""
 
+import re
 from copy import deepcopy
 from xml.etree import ElementTree as ET
 
@@ -42,6 +43,12 @@ QUEST_REWARD = "QudL10n.QuestJournal.RewardChoice"
 OPENING_COLOR = "QudL10n.QuestJournal.OpeningColor"
 COMBAT_DISPLAY = {"QudL10n.CombatDamage.MissingLimbs", "QudL10n.CombatDamage.SeekerRank",
                   "QudL10n.CombatDamage.SeveredLimb"}
+SULTAN_OBJECTS = {"QudL10n.HistoricalText.SultanSurface", "QudL10n.LOC-011637"}
+SONNET = "QudL10n.HistoricalText.EskhindSonnet"
+SONNET_INPUT = "EskhindSonnetBook "
+HISTORIC_OBJECT_GENERATION = {"HistoricEvent NewGovernment founderName",
+                              "HistoricEntity BecomesKnownFor historic item name",
+                              "HistoricEntity BecomesKnownFor item refname for spice"}
 IDENTIFICATION = (PREFIX + "LOC-000819", PREFIX + "LOC-000820")
 SAVE_MISSING = PREFIX + "LOC-006574"
 PART_INTERACTIONS = {
@@ -592,13 +599,52 @@ def hero_naming_overlay(stock_data):
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
+def sonnet_catalog(root, existing, inputs):
+    choices = {}
+    verses = {}
+    for (scope, raw), node in inputs.items():
+        if not scope.startswith(SONNET_INPUT):
+            continue
+        text = CLEAN.sub("", value(node))
+        if (scope, raw) in existing:
+            raise ValueError(f"Duplicate sonnet line: {scope}")
+        entry = ET.SubElement(root, "string", Context=scope, ID=raw, Value=text, QudL10nScoped="true")
+        if text == raw:
+            entry.set("QudL10nBindIdentity", "true")
+        if match := re.fullmatch(r"Scheme (A/B|[C-G]) Choice ([1-6]) Line ([12])", scope.removeprefix(SONNET_INPUT)):
+            group, pick, line = match.groups()
+            choices[group, int(pick), int(line)] = raw, text
+        elif match := re.fullmatch(r"Verse ([1-4]) Line ([1-4])", scope.removeprefix(SONNET_INPUT)):
+            verses[tuple(map(int, match.groups()))] = raw, text
+    if len(verses) != 14 or len(choices) != 62:
+        raise ValueError(f"Unexpected sonnet input: {len(verses)} verse templates and {len(choices)} rhyme lines")
+    pairs = (
+        ("A/B", (1, 1), (1, 3)), ("A/B", (1, 2), (1, 4)), ("C", (2, 1), (2, 3)),
+        ("D", (2, 2), (2, 4)), ("E", (3, 1), (3, 3)), ("F", (3, 2), (3, 4)), ("G", (4, 1), (4, 2)),
+    )
+    token = re.compile(r"=[a-g][12]=")
+    for index, (group, first, second) in enumerate(pairs):
+        scope = f"{SONNET}.Pair.{index}"
+        for choice in range(1, 7 if group == "A/B" else 6):
+            def render(language):
+                return "\n".join(token.sub(lambda _: choices[group, choice, line][language], verses[position][language])
+                                 for line, position in enumerate((first, second), 1))
+            reviewed = render(1)
+            for raw in dict.fromkeys((render(0), reviewed)):
+                ET.SubElement(root, "string", Context=scope, ID=raw, Value=f"{choice}\n{reviewed}", QudL10nScoped="true")
+
+
 def add(catalog, merged, stock_data):
     root = ET.fromstring(catalog)
     existing = {(node.get("Context") or "", node.get("ID")): node for node in root.iter("string")}
     inputs = source_index(merged)
     fragments = {LEAD, BAETYL, BAETYL + ".AttributePoints", BAETYL + ".MutationPoints", CLONE_NAME}
-    scoped = RITUAL | REPLICA | fragments | JOURNAL_CATEGORIES | COMBAT_DISPLAY | {RECLAMATION, QUEST_REWARD, OPENING_COLOR}
+    scoped = RITUAL | REPLICA | fragments | JOURNAL_CATEGORIES | COMBAT_DISPLAY | SULTAN_OBJECTS | {RECLAMATION, QUEST_REWARD, OPENING_COLOR, SONNET}
     entries = {key: CLEAN.sub("", value(inputs[key])) for key in inputs if key[0] in scoped}
+    for (scope, raw), node in inputs.items():
+        if scope in HISTORIC_OBJECT_GENERATION and (scope, raw) not in existing:
+            ET.SubElement(root, "string", Context=scope, ID=raw, Value=CLEAN.sub("", value(node)), QudL10nScoped="true")
+    sonnet_catalog(root, existing, inputs)
     entries[QUEST_REWARD, "Group"] = entries[QUEST_REWARD, "Group"].replace("=items.join:", "=entries.join:")
     village_dialogue(entries, merged, inputs)
     entries[CULT_ROLES, "Member"] = "=cultName=的成员"

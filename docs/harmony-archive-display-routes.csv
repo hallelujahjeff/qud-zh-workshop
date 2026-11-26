@@ -907,3 +907,10 @@
 0600D51C,XRL.UI.PickTarget.ShowPicker,0.244.0,原选格入口映射已知标题,核对八个标题和空值与自定义回退。
 06009606,XRL.World.Parts.Body.Dismember,0.244.0,原短描述使用断肢来源和液体数据,验证原版与语言包句式及带色名称。
 06003827,XRL.PsychicHunterSystem.CreateSeekerHunters,0.244.0,头衔模板接收原阶名对应译文,验证原灵光分阶调用和七组名称。
+0600A078,XRL.World.Parts.GameTextReplace.Replace,0.245.0,基于原版苏丹时代和名称投影物件名,运行原变量替换并核对三种材质与带线石墙。
+0600A3A9,XRL.World.Parts.SultanShrine.ShrineInitialize,0.245.0,原揭示事件关联同一苏丹和绰号,核对可选绰号、真实物件名称和祭祀身份。
+06002944,Qud.UI.BookLineData.set,0.245.0,共用动态书的十四行诗显示,验证新生成及既有原文的押韵组合和缓存。
+0600450D,XRL.Annals.NewGovernment.Generate,0.245.0,原建国纪事模板加载审定的称号,核对男女君主的原专名及一世称号。
+060073FF,XRL.World.ZoneBuilders.VillageBase.generateSignatureItems,0.245.0,原村庄历史词池用于代表物名称,核对其物件槽、历史快照原名与蓝图。
+06007488,XRL.World.ZoneBuilders.VillageCodaBase.generateSignatureItems,0.245.0,历史尾声复用同一名称生成出口,双语运行原村庄尾声代表物构建。
+060096C9,XRL.World.Parts.VillageHistoryBook.HandleEvent,0.245.0,阅读和物件检视复用现有村史标题,核对村名、罗马卷号、私人书名和阅读前后揭示顺序。

@@ -929,6 +929,7 @@ internal static partial class QuestPreviewProbe
                 entity.ApplyEvent(new SetEntityProperties(new Dictionary<string, string>
                 {
                     ["name"] = raw, ["type"] = "sultan", ["nameRoot"] = root, ["suffix"] = ordinal.ToString(),
+                    ["period"] = ordinal.ToString(), ["isCandidate"] = "true",
                 }, null));
                 var snapshot = entity.GetCurrentSnapshot();
                 Check(JournalStatueNameDisplayPatch.Name(raw, snapshot) == visible && snapshot.GetProperty("name") == raw,
@@ -950,6 +951,8 @@ internal static partial class QuestPreviewProbe
                     && titles[1] == "" && screen.selectedCategory == entity.id, "The classic history title used the wrong name or selection.");
                 VerifyModernHeading("{{W|HISTORY OF " + raw.ToUpperInvariant() + "}}", chinese ? "{{W|" + visible + "的历史}}" :
                     "{{W|HISTORY OF " + raw.ToUpperInvariant() + "}}", learned);
+                if (ordinal == 1)
+                    VerifySultanObjectNames(chinese, entity, raw, visible);
             }
             System.Console.WriteLine("Historic journal: original Roman identity, three ordinals, three fixed villages, missing names and original reveals.");
         }
@@ -972,6 +975,42 @@ internal static partial class QuestPreviewProbe
             heading.categoryName = "Reused row";
             Check((string)title.Invoke(null, new object[] { heading }) == "Reused row", "A recycled row retained a history title.");
         }
+    }
+
+    private static void VerifySultanObjectNames(bool chinese, HistoricEntity ruler, string name, string visible)
+    {
+        foreach (var (id, prefix, translation) in new[] {
+            ("SultanSarcophagusPeriod1", "imperial sarcophagus of ", visible + "的御用石棺"),
+            ("SultanWall_Period1", "carved stone from the sultanate of ", visible + "在位时的雕花石墙"),
+            ("HighCapacityWiredSultanWall_Period1", "carved stone from the sultanate of ", visible + "在位时的雕花石墙"),
+            ("InnerSultanWall_Period1", "gilded marble from the sultanate of ", visible + "在位时的鎏金大理石墙"),
+        })
+        {
+            var item = CookbookObject(id, prefix + "=sultan:1=");
+            new GameTextReplace { ParentObject = item }.Replace();
+            string stored = item.Render.DisplayName;
+            string shown = item.GetDisplayName(AsIfKnown: true, BaseOnly: true);
+            Check(stored == prefix + name && shown == (chinese ? translation + StatusMark : stored),
+                "Wrong stock sultan surface or stored name: " + id + " / " + stored + " / " + shown);
+            item.Render.DisplayName = prefix + "Another person";
+            Check(item.GetDisplayName(AsIfKnown: true, BaseOnly: true) == item.Render.DisplayName, "An edited surface name was translated.");
+        }
+        var origin = ruler.events.Last();
+        origin.addedListProperties ??= new Dictionary<string, List<string>>();
+        origin.addedListProperties["cognomen"] = new List<string> { "无壁王" };
+        const string prefixName = "shrine to ";
+        var shrine = CookbookObject("SultanShrine", prefixName + name);
+        shrine.AddPart(new SultanShrine { ParentObject = shrine, RevealedEventID = origin.id }, DoRegistration: false);
+        shrine.SetStringProperty("WorshippedAs", name);
+        foreach (var (suffix, translation) in new[] { ("", visible + "神龛"), (", 无壁王", visible + "神龛（无壁王）"), (", Custom name", null) })
+        {
+            string stored = shrine.Render.DisplayName = prefixName + name + suffix;
+            Check(shrine.GetDisplayName(AsIfKnown: true, BaseOnly: true)
+                == (chinese && translation != null ? translation + StatusMark : stored)
+                && shrine.Render.DisplayName == stored && shrine.GetStringProperty("WorshippedAs") == name,
+                "Wrong shrine display, original name, or worship identity: " + stored);
+        }
+        Console.WriteLine("Sultan objects: native name expansion, four surfaces, optional cognomen, and original worship identity.");
     }
 
     private static void VerifyQuestJournalDisplays(bool chinese, XRLGame game)

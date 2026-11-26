@@ -73,6 +73,53 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(VillageHistoryBook), nameof(VillageHistoryBook.HandleEvent), new[] { typeof(InventoryActionEvent) })]
+    internal static class VillageBookReadingPatch
+    {
+        internal const string TitlePrefix = "History of ";
+        private const string Preface = "{{w|This book recounts a tale from the history of the village ";
+        private const string PrefaceEnd = ".}}\n\n";
+        private const string Volume = ", Vol. ";
+
+        internal static string Title(VillageHistoryBook book)
+        {
+            string original = book.Title;
+            if (!QuestText.IsChinese || original == null || !original.StartsWith(TitlePrefix, StringComparison.Ordinal)
+                || book.Text?.StartsWith(Preface, StringComparison.Ordinal) != true || string.IsNullOrEmpty(book.Events))
+                return original;
+            int end = book.Text.IndexOf(PrefaceEnd, Preface.Length, StringComparison.Ordinal);
+            if (end <= Preface.Length)
+                return original;
+            string village = book.Text[Preface.Length..end];
+            string prefix = TitlePrefix + village;
+            string display = ClassicInterfaceText.Compact("QudL10n.SystemUI.SavedLocation", PlaceText.PresentDecorated(village));
+            if (original == prefix)
+                return CharacterSheetText.Frame("QudL10n.LOC-011536", "History of =villageName=", ("villageName", display)) ?? original;
+            if (!original.StartsWith(prefix + Volume, StringComparison.Ordinal))
+                return original;
+            string roman = original[(prefix.Length + Volume.Length)..];
+            return roman.Length > 0 && roman.All(ch => "IVXLCDM".Contains(ch))
+                ? CharacterSheetText.Frame("QudL10n.LOC-011535", "History of =villageName=, Vol. =volumeRoman=",
+                    ("villageName", display), ("volumeRoman", roman)) ?? original : original;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var title = AccessTools.DeclaredField(typeof(VillageHistoryBook), nameof(VillageHistoryBook.Title));
+            var show = AccessTools.DeclaredMethod(typeof(BookUI), nameof(BookUI.ShowBook),
+                new[] { typeof(string), typeof(string), typeof(string), typeof(Action<int>), typeof(Action<int>) });
+            int window = code.FindIndex(op => op.Calls(show));
+            int index = code.FindIndex(op => op.LoadsField(title));
+            if (index >= 0 && window == index + 4)
+            {
+                code[index].opcode = OpCodes.Call;
+                code[index].operand = AccessTools.DeclaredMethod(typeof(VillageBookReadingPatch), nameof(Title));
+            }
+            return code;
+        }
+    }
+
     [HarmonyPatch]
     internal static class VillageStoryDisplayPatch
     {

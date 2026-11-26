@@ -359,6 +359,10 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update({EXPLORATION_FEEDBACK, RING_GATE, SHRINE_LIQUID})
     runtime_only.update({"QudL10n.QuestJournal.Reclamation", "QudL10n.QuestJournal.RewardChoice"})
     runtime_only.update({"QudL10n.CombatDamage.MissingLimbs", "QudL10n.CombatDamage.SeveredLimb"})
+    runtime_only.update({"QudL10n.HistoricalText.SultanSurface", "QudL10n.LOC-011637", "QudL10n.HistoricalText.EskhindSonnet",
+                         "HistoricEvent NewGovernment founderName", "HistoricEntity BecomesKnownFor historic item name",
+                         "HistoricEntity BecomesKnownFor item refname for spice"})
+    runtime_only.update(context for context, _ in fields if context.startswith("EskhindSonnetBook Verse "))
     runtime_only.update(context for context, _ in fields if context.startswith(REGIONAL_CREATURE))
     runtime_only.update(context for context, _ in fields if context.startswith(LOOK_PREFIX))
     runtime_only.update({ACTIVE_PART_NAMES, ACTIVE_PART_NAMES + ".ButcheryTool"})

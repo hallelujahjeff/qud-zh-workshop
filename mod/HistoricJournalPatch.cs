@@ -8,6 +8,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Reflection.Emit;
     using System.Runtime.CompilerServices;
     using System.Text;
+    using System.Text.RegularExpressions;
     using ConsoleLib.Console;
     using HarmonyLib;
     using HistoryKit;
@@ -21,6 +22,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Text;
     using XRL.World.Text.Attributes;
     using XRL.World.Text.Delegates;
+    using BookPageInfo = XRL.World.Parts.IBookContents.BookPageInfo;
     using Calendar = XRL.World.Calendar;
 
     [HasVariableReplacer(Lang = "zh")]
@@ -418,6 +420,114 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return string.Concat(parts);
             return template.StartReplace().SetArgument("categoryName", Strings._S(JournalRecordText.TabScope, parts[1]), Silent: true)
                 .SetArgument("entityName", Name(parts[3], id) ?? "", Silent: true).ToString();
+        }
+    }
+
+    [HarmonyPatch(typeof(GetDisplayNameEvent), nameof(GetDisplayNameEvent.GetFor))]
+    internal static class HistoricObjectNamePatch
+    {
+        private const string ShrinePrefix = "shrine to ";
+        private static readonly Regex Period = new Regex(@"Period([1-6])(?:$| )", RegexOptions.CultureInvariant);
+
+        private static string Sultan(string name, HistoricEntitySnapshot snapshot)
+            => ClassicInterfaceText.Compact("QudL10n Markov fixed world name", HistoricJournalText.SnapshotName(name, snapshot));
+
+        private static string Surface(string blueprint, string source)
+        {
+            (string key, string prefix) = blueprint switch
+            {
+                string id when id.StartsWith("SultanSarcophagus", StringComparison.Ordinal) => ("Sarcophagus", "imperial sarcophagus of "),
+                string id when id.StartsWith("InnerSultanWall_", StringComparison.Ordinal) => ("Marble", "gilded marble from the sultanate of "),
+                string id when id.StartsWith("SultanWall_", StringComparison.Ordinal)
+                    || id.StartsWith("HighCapacityWiredSultanWall_", StringComparison.Ordinal) => ("Carved", "carved stone from the sultanate of "),
+                _ => (null, null),
+            };
+            if (key == null || !source.StartsWith(prefix, StringComparison.Ordinal))
+                return null;
+            var match = Period.Match(blueprint);
+            if (!match.Success)
+                return null;
+            var snapshot = HistoryAPI.GetSultanForPeriod(match.Groups[1].Value[0] - '0');
+            string name = snapshot?.GetProperty("name");
+            if (string.IsNullOrEmpty(name) || source != prefix + name
+                || !ScopedStringLoadPatch.TryGet("QudL10n.HistoricalText.SultanSurface", key, out string frame))
+                return null;
+            return frame.StartReplace().SetArgument("sultan", Sultan(name, snapshot), Silent: true).ToString();
+        }
+
+        private static string Shrine(GameObject item, string source)
+        {
+            if (!source.StartsWith(ShrinePrefix, StringComparison.Ordinal) || item.GetPart<SultanShrine>() is not { RevealedEventID: >= 0 } shrine)
+                return null;
+            var snapshot = HistoryAPI.GetEvent(shrine.RevealedEventID)?.entity?.GetCurrentSnapshot();
+            string name = snapshot?.GetProperty("name");
+            if (string.IsNullOrEmpty(name))
+                return null;
+            string prefix = ShrinePrefix + name;
+            string cognomen = "";
+            if (source != prefix)
+            {
+                prefix += ", ";
+                if (!source.StartsWith(prefix, StringComparison.Ordinal))
+                    return null;
+                cognomen = source[prefix.Length..];
+                if (cognomen.Length == 0 || !snapshot.GetList("cognomen").Contains(cognomen))
+                    return null;
+            }
+            string key = cognomen.Length == 0 ? "shrine to =sultanName=" : "shrine to =sultanName=, =cognomen=";
+            if (!ScopedStringLoadPatch.TryGet("QudL10n.LOC-011637", key, out string frame))
+                return null;
+            return frame.StartReplace().SetArgument("sultanName", Sultan(name, snapshot), Silent: true)
+                .SetArgument("cognomen", ClassicInterfaceText.Compact("Resheph Cognomen", PlaceText.Present(cognomen)), Silent: true).ToString();
+        }
+
+        private static void Prefix(GameObject Object, ref string Base, bool ForSort)
+        {
+            if (QuestText.IsChinese && !ForSort && Base != null && Base == Object?.Render?.DisplayName)
+            {
+                Base = Surface(Object.Blueprint, Base) ?? Shrine(Object, Base) ?? Base;
+                if (Base.StartsWith(VillageBookReadingPatch.TitlePrefix, StringComparison.Ordinal)
+                    && Object.GetPart<VillageHistoryBook>() is { } book && Base == book.Title)
+                    Base = VillageBookReadingPatch.Title(book);
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(EskhindSonnetBook), nameof(EskhindSonnetBook.GetContents))]
+    internal static class EskhindSonnetDisplayPatch
+    {
+        private const string Scope = "QudL10n.HistoricalText.EskhindSonnet";
+        private static readonly (int First, int Second)[] Positions = { (0, 2), (1, 3), (5, 7), (6, 8), (10, 12), (11, 13), (15, 16) };
+
+        private static void Postfix(EskhindSonnetBook __instance, ref List<BookPageInfo> __result)
+        {
+            if (!QuestText.IsChinese || __result?.Count != 1
+                || __result[0] is not { Format: "Auto", Margins: "1,2,2,2", Text: string poem } page
+                || !ScopedStringLoadPatch.TryGet(Scope, "CachedPage", out string frame))
+                return;
+            string title = __instance.GetTitle();
+            if (page.Title != "{{W|a crumpled sheet of paper}}" && page.Title != title)
+                return;
+            string[] lines = poem.Replace("\r\n", "\n").Split('\n');
+            if (lines.Length != 18 || lines[4] != "" || lines[9] != "" || lines[14] != "" || lines[17] != "")
+                return;
+            string firstChoice = null;
+            for (int i = 0; i < Positions.Length; i++)
+            {
+                var (first, second) = Positions[i];
+                string key = lines[first] + "\n" + lines[second];
+                if (!ScopedStringLoadPatch.TryGet(Scope + ".Pair." + i.ToString(CultureInfo.InvariantCulture), key, out string pair))
+                    return;
+                string[] translated = pair.Split('\n');
+                if (translated.Length != 3 || i == 1 && translated[0] == firstChoice)
+                    return;
+                if (i == 0)
+                    firstChoice = translated[0];
+                lines[first] = translated[1];
+                lines[second] = translated[2];
+            }
+            string display = frame.StartReplace().SetArgument("poem", string.Join("\n", lines, 0, 17), Silent: true).ToString();
+            __result = new List<BookPageInfo> { new BookPageInfo { Text = display + "\n", Title = title, Format = page.Format, Margins = page.Margins } };
         }
     }
 
