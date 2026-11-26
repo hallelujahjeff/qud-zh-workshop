@@ -1093,6 +1093,18 @@ internal static partial class QuestPreviewProbe
                 Verify(like, unseenLike);
             }
             Check(unseenHate.Count == 0 && unseenLike.Count == 0, "Some original Entropic branches were not rendered.");
+            string unknownReason = chinese ? "做了件如今已无人记得的事" : "some reason no one remembers";
+            bool drewUnknown = false;
+            for (int generic = 0; generic < 128 && !drewUnknown; generic++)
+            {
+                core.Game.sultanHistory = new HistoryKit.History(0, new Random(generic));
+                string reason = GenerateFriendOrFoe.getHateReason();
+                if (chinese)
+                    Check(!reason.Contains("some reason no one remembers") && !reason.Contains("缘由已无人记得"),
+                        "The stock generic hate reason leaked its original phrase: " + reason);
+                drewUnknown = reason == unknownReason;
+            }
+            Check(drewUnknown, "The original generic hate pool did not produce the reviewed forgotten reason.");
             System.Console.WriteLine("Entropic reasons: six original reason branches, in both like and hate pools.");
         }
         finally

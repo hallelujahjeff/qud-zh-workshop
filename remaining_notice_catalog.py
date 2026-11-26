@@ -34,6 +34,8 @@ CLOCKWORK_COMPONENT = PREFIX + "ClockworkBreakage"
 OVERLAND_BLOCK_SCOPE = PREFIX + "OverlandBlockMessage"
 VILLAGE_SACRED_THING = PREFIX + "VillageSacredThing"
 WATER_RITUAL_CURSE = PREFIX + "LOC-003107"
+REGENERATION = PREFIX + "LOC-000870"
+UBERNOSTRUM = "QudL10n.LOC-007126"
 ASCENSION_STORY = "QudL10n.QuestJournal.Ascension"
 ASCENSION_WAIT = "Do you want to wait until the ascent is done?"
 ASCENSION_PARTY = PREFIX + "LOC-001543"
@@ -493,7 +495,14 @@ def add(catalog, merged, stock_data):
         entries[NECTAR_SCOPE, name] = CLEAN.sub("", value(inputs[NECTAR_SCOPE, name])).replace("=stat.statDisplayName=", "=attribute=")
     entries[NIGHT_VISION_SCOPE, "StoppedWorking"] = CLEAN.sub("", value(inputs[NIGHT_VISION_SCOPE, "StoppedWorking"]))
     entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items()
-                    if key[0] in {CLOCKWORK_SCOPE, CLOCKWORK_COMPONENT, OVERLAND_BLOCK_SCOPE, VILLAGE_SACRED_THING, WATER_RITUAL_CURSE}})
+                    if key[0] in {CLOCKWORK_SCOPE, CLOCKWORK_COMPONENT, OVERLAND_BLOCK_SCOPE, VILLAGE_SACRED_THING, WATER_RITUAL_CURSE,
+                                  PREFIX + "ReputationReason"}})
+    for context, key in ((REGENERATION, "Recovered"),
+                         (UBERNOSTRUM, "The {{ubernostrum|ubernostrum}} tonic cures you of =maladyName=."),
+                         (UBERNOSTRUM, "The {{ubernostrum|ubernostrum}} tonic cures you of a malady.")):
+        entries[context, key] = CLEAN.sub("", value(inputs[context, key]))
+    entries[REGENERATION, "Metabolism"] = "你的再生代谢"
+    entries[REGENERATION, "Malady"] = "一种病症"
     notice_scopes = {PREFIX + scope for scope in (
         "LOC-002479", "LOC-003003", "LOC-003004", "LOC-003126", "LOC-003150", "LOC-003151",
         "LOC-004130", "LOC-004636", "LOC-005643", "LOC-005880", "DanceRitual",

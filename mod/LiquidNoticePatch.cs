@@ -39,6 +39,30 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 ? text : original;
     }
 
+    [HarmonyPatch(typeof(AltAdjectiveWhenPurityBelow), nameof(AltAdjectiveWhenPurityBelow.GetAdjective))]
+    internal static class SaltAdjectivePatch
+    {
+        private static string Present(string original, AltAdjectiveWhenPurityBelow part)
+        {
+            const string scope = "Narrative.AltAdjectiveWhenPurityBelow.Alt";
+            return QuestText.IsChinese && part.Liquid?.ID == "salt" && CreatureNoticeText.TryText(original, scope, out string name)
+                ? NativeParameterReplacers.StripRoundMarks(name) : original;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var alt = AccessTools.Field(typeof(AltAdjectiveWhenPurityBelow), nameof(AltAdjectiveWhenPurityBelow.Alt));
+            var word = AccessTools.Field(typeof(BaseLiquidPart.GetDescriptiveWordEvent), nameof(BaseLiquidPart.GetDescriptiveWordEvent.Word));
+            var sites = Enumerable.Range(0, code.Count - 1).Where(i => code[i].LoadsField(alt)
+                && code[i + 1].StoresField(word) && PlaceNameGenerationPatch.Unlabelled(code[i + 1])).ToArray();
+            if (sites.Length == 1)
+                code.InsertRange(sites[0] + 1, new[] { new CodeInstruction(OpCodes.Ldarg_0),
+                    CodeInstruction.Call(typeof(SaltAdjectivePatch), nameof(Present)) });
+            return code;
+        }
+    }
+
     [HarmonyPatch]
     internal static class NeutronFluxContainmentNoticePatch
     {

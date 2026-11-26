@@ -20,6 +20,7 @@ GLITCH_JOURNAL = GLITCH + ".Journal"
 GLITCH_LIQUIDS = {"QudL10n.RightPanelLog.LOC-000505", "QudL10n.RightPanelLog.LOC-000506"}
 PELLET = "QudNativeReview DesalinationPellet Message"
 DROP = "QudL10n.RightPanelLog.LOC-002728"
+SALT_ADJECTIVE = "QudL10n.RightPanelLog.Narrative.AltAdjectiveWhenPurityBelow.Alt"
 FLUX_WARNING = "QudL10n.RightPanelLog.LOC-003888"
 FLUX_TRAVEL = "QudL10n.LOC-003887"
 FLUX_POUR = "QudL10n.ItemEquipment.Device.MagneticContainment"
@@ -76,7 +77,7 @@ def add(catalog, merged):
     root = ET.fromstring(catalog)
     existing = {(node.get("Context") or "", node.get("ID")): node for node in root.iter("string")}
     inputs = source_index(merged)
-    complete = CONTACT | SOUP | GLITCH_LIQUIDS | {DRINK, SCALD, SLIP, LIQUID_DAMAGE, SUNSLAG, FRENZY, GLITCH, FLUX_WARNING, FLUX_POUR}
+    complete = CONTACT | SOUP | GLITCH_LIQUIDS | {DRINK, SCALD, SLIP, LIQUID_DAMAGE, SUNSLAG, FRENZY, GLITCH, FLUX_WARNING, FLUX_POUR, SALT_ADJECTIVE}
     keys = {key for key in inputs if key[0] in complete}
     keys |= {key for key in inputs if key[0] == PELLET and key[1] not in {CONVERT_MESSAGE, CONVERT_ALIAS}}
     aliases = dict(SOURCE_ALIASES)

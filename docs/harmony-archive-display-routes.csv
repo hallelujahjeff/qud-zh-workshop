@@ -799,3 +799,6 @@
 06009B13,XRL.World.Parts.GivesRep.HandleEvent(BeforeDeathRemovalEvent),0.223.0,水礼破誓弹窗,双语实跑实际扣分、原派系顺序、声望色、成就及纪事，重复调用静默。
 06005CA3,XRL.World.VillageDynamicQuestContext.getQuestOriginZone,0.223.0,随机村庄任务返程地名,核对原地点标识及共享名称生成。
 06005CAA,XRL.World.VillageDynamicQuestContext.getSacredThings,0.223.0,随机村庄任务崇敬对象,双语实跑真实名单、未生成生灵和缺失默认值，保留原村史和值序。
+0600612E,XRL.World.GameObject.FireEvent(Regenera),0.224.0,再生治愈与万能灵药,双语实跑原病症选择、普通和具名路径及提示顺序，核对非玩家静默和原效果移除。
+06003BB7,XRL.Liquids.Parts.AltAdjectiveWhenPurityBelow.GetAdjective,0.224.0,低纯度盐液体描述,使用原蓝图阈值实跑三个边界样例并保存原字段和颜色。
+06009B24,XRL.World.Parts.GenerateFriendOrFoe.getHateReason,0.224.0,无人记得的仇恨缘由,双语实跑原随机理由池，成句可直接接入派系描述并复用议会未知缘由句式。

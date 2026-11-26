@@ -49,6 +49,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(GenerateFriendOrFoe), nameof(GenerateFriendOrFoe.getHateReason))]
+    internal static class ReputationReasonNoticePatch
+    {
+        private static void Postfix(ref string __result)
+        {
+            if (CreatureNoticeText.TryText(__result, "ReputationReason", out string reason))
+                __result = NativeParameterReplacers.StripRoundMarks(reason);
+        }
+    }
+
     [HarmonyPatch(typeof(SpindleNegotiation), nameof(SpindleNegotiation.FireEvent), new[] { typeof(Event) })]
     internal static class SpindleCouncilDisplayPatch
     {
@@ -68,7 +78,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal static string Join(string[] parts, string key)
         {
             string reason = key == "Accuse" ? NativeParameterReplacers.StripRoundMarks(parts[5]).TrimEnd('.', '。') : null;
-            string frame = ClassicInterfaceText.Find(Scope, reason == "缘由已无人记得" ? "AccuseUnknown" : key);
+            string frame = ClassicInterfaceText.Find(Scope, reason is "缘由已无人记得" or "做了件如今已无人记得的事" ? "AccuseUnknown" : key);
             if (frame == null)
                 return string.Concat(parts);
             var message = frame.StartReplace();

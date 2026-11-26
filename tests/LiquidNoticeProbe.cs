@@ -1385,6 +1385,26 @@ internal static partial class QuestPreviewProbe
 
             var hydration = new WaterHydration();
             var water = Setup("Water", hydration, "water");
+            var stockSalt = Find(original, "Salt", nameof(AltAdjectiveWhenPurityBelow));
+            var adjective = new AltAdjectiveWhenPurityBelow
+            {
+                Alt = Field(stockSalt, nameof(AltAdjectiveWhenPurityBelow.Alt)),
+                Purity = int.Parse(Field(stockSalt, nameof(AltAdjectiveWhenPurityBelow.Purity))),
+            };
+            var salt = Setup("Salt", adjective, "salt");
+            salt.Liquid.Blueprint.Adjective = "{{y|salty}}";
+            string stockAlt = adjective.Alt;
+            foreach (int purity in new[] { adjective.Purity - 1, adjective.Purity, adjective.Purity + 1 })
+            {
+                salt.Volume.ComponentLiquids["salt"] = purity;
+                string expected = purity >= adjective.Purity ? "{{y|salty}}" : chinese ? "{{w|微咸的}}" : stockAlt;
+                Check(salt.Liquid.GetAdjective(salt.Volume) == expected && adjective.Alt == stockAlt,
+                    "Wrong stock salt adjective at purity " + purity + ": " + salt.Liquid.GetAdjective(salt.Volume));
+            }
+            salt.Volume.ComponentLiquids["salt"] = 10;
+            adjective.Alt = "custom briny";
+            Check(salt.Liquid.GetAdjective(salt.Volume) == "custom briny" && salt.Liquid.GetAdjective(null) == "{{y|salty}}",
+                "A custom or absent salt adjective lost its original fallback.");
             water.Volume.ComponentLiquids["salt"] = 200;
             message.Clear();
             drinkEffects.Clear();

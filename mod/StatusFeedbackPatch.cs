@@ -19,6 +19,66 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Parts;
     using XRL.World.Text;
 
+    [HarmonyPatch(typeof(GameObject), nameof(GameObject.FireEvent), new[] { typeof(Event) })]
+    internal static class RegenerationNoticePatch
+    {
+        private const string Scope = "LOC-000870";
+        private const string Tonic = "QudL10n.LOC-007126";
+        private const string TonicCause = "The {{ubernostrum|ubernostrum}} tonic cures you of";
+
+        private static string Present(string original, Effect effect, GameObject source, Event e)
+        {
+            if (!QuestText.IsChinese)
+                return original;
+            string description = source == null ? e.GetStringParameter("SourceDescription") : null;
+            if (description != null && description != TonicCause)
+                return original;
+            string raw = effect.DisplayName;
+            bool named = raw != effect.ClassName;
+            string condition = named ? NativeParameterReplacers.StripRoundMarks(
+                AbilityStatusText.LocalizeEffectName(effect, raw)) : null;
+            if (description == TonicCause)
+            {
+                string key = TonicCause + (named ? " =maladyName=." : " a malady.");
+                return CharacterSheetText.Frame(Tonic, key, ("maladyName", condition)) ?? original;
+            }
+            string from;
+            if (source != null)
+                from = CombatNoticeText.Actor(source);
+            else if (!CreatureNoticeText.TryText("Metabolism", Scope, out from))
+                return original;
+            if (!named && !CreatureNoticeText.TryText("Malady", Scope, out condition))
+                return original;
+            return CharacterSheetText.Frame(CreatureNoticeText.Prefix + Scope, "Recovered",
+                ("source", NativeParameterReplacers.StripRoundMarks(from)),
+                ("condition", NativeParameterReplacers.StripRoundMarks(condition))) ?? original;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var log = AccessTools.Method(typeof(MessageQueue), nameof(MessageQueue.AddPlayerMessage),
+                new[] { typeof(string), typeof(string), typeof(bool) });
+            var display = AccessTools.Field(typeof(Effect), nameof(Effect.DisplayName));
+            var getSource = AccessTools.Method(typeof(Event), nameof(Event.GetGameObjectParameter), new[] { typeof(string) });
+            int regen = code.FindIndex(i => i.LoadsConstant("Regenera"));
+            if (regen < 0)
+                return code;
+            int from = code.FindIndex(regen + 1, op => op.LoadsConstant("Source"));
+            var sites = Enumerable.Range(8, code.Count - 8).Where(i => code[i].Calls(log)
+                && code[i - 7].LoadsField(display) && code[i - 8].IsLdloc()
+                && code[i - 5].operand is MethodInfo join && join.DeclaringType == typeof(string) && join.Name == nameof(string.Concat)
+                && PlaceNameGenerationPatch.Unlabelled(code[i - 2])).ToArray();
+            if (sites.Length != 1 || from < 0 || from + 2 >= sites[0] || !code[from + 1].Calls(getSource) || !code[from + 2].IsStloc())
+                return code;
+            var effect = code[sites[0] - 8];
+            code.InsertRange(sites[0] - 2, new[] { new CodeInstruction(effect.opcode, effect.operand),
+                new CodeInstruction(OpCodes.Ldloc, code[from + 2].operand), new CodeInstruction(OpCodes.Ldarg_1),
+                CodeInstruction.Call(typeof(RegenerationNoticePatch), nameof(Present)) });
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(Clockwork), nameof(Clockwork.FireEvent))]
     internal static class ClockworkBreakageNoticePatch
     {

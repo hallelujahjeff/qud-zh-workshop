@@ -408,6 +408,7 @@ internal static partial class QuestPreviewProbe
         try
         {
             VerifyDamageBranches(chinese, actor, hazard);
+            VerifyRegenerationNotices(chinese, actor, hazard, zone);
             VerifyFabricationOutput(chinese, actor);
             VerifyConfiguredCombatNotices(chinese, actor, zone);
             VerifyBelchNotice(chinese, actor, zone);
@@ -642,6 +643,77 @@ internal static partial class QuestPreviewProbe
     }
 
     private static string throwPrompt;
+
+    private sealed class RegenerationFixtureMalady : Effect
+    {
+        internal int MessagesOnRemove = -1;
+        public override int GetEffectType() => 117440516;
+        public override void Remove(GameObject Object) => MessagesOnRemove = stepOutput.Count;
+    }
+
+    private static void VerifyRegenerationNotices(bool chinese, GameObject player, GameObject npc, Zone zone)
+    {
+        var caller = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.FireEvent), new[] { typeof(Event) });
+        Check(PatchProcessor.GetCurrentInstructions(caller)
+            .Count(op => op.Calls(AccessTools.DeclaredMethod(typeof(RegenerationNoticePatch), "Present"))) == 1, "Missing original Regenera display binding.");
+        var doctor = CookbookObject("Regeneration source fixture", chinese ? "{{C|医师}}〔本轮〕" : "{{C|healer}}");
+        doctor.Physics = new Physics { ParentObject = doctor, _CurrentCell = zone.GetCell(5, 4) };
+        doctor.GenderName = "neuter";
+        const string tonic = "The {{ubernostrum|ubernostrum}} tonic cures you of";
+        const string metabolism = "Your regenerative metabolism cures you of";
+        var oldRandom = Stat.Rnd;
+        try
+        {
+            Stat.Rnd = new Random(41);
+            var fear = new Terrified();
+            Check(fear.GetDescription() == "{{W|terrified}}" && AbilityStatusText.EffectDescription(fear) == (chinese ? "{{W|惊恐}}" : fear.GetDescription())
+                && fear.GetDetails() == "Fleeing in panic." && AbilityStatusText.EffectDetails(fear) == (chinese ? "正惊慌逃窜。" : fear.GetDetails())
+                && fear.DisplayName == "{{W|terrified}}", "Wrong fear detail, description, or original state.");
+            foreach (var (target, source, description, named, translation) in new[] {
+                (player, (GameObject)null, (string)null, true, "你的再生代谢治好了你身上的{{r|流血}}。"),
+                (player, (GameObject)null, (string)null, false, "你的再生代谢治好了你身上的一种病症。"),
+                (player, doctor, (string)null, false, "{{C|医师}}治好了你身上的一种病症。"),
+                (player, (GameObject)null, tonic, true, "{{ubernostrum|万能灵药}}药剂治好了你的{{r|流血}}。"),
+                (player, (GameObject)null, tonic, false, "{{ubernostrum|万能灵药}}药剂治好了你的一种病症。"),
+                (player, (GameObject)null, "A custom remedy cures you of", false, (string)null),
+                (npc, (GameObject)null, (string)null, false, (string)null),
+            })
+            {
+                Effect effect = named ? new Bleeding() : new RegenerationFixtureMalady();
+                if (!named)
+                    effect.DisplayName = effect.ClassName;
+                effect.Object = target;
+                target.Effects.Add(effect);
+                var evt = Event.New("Regenera").SetParameter("Level", 1);
+                if (source != null)
+                    evt.SetParameter("Source", source);
+                if (description != null)
+                    evt.SetParameter("SourceDescription", description);
+                stepOutput.Clear();
+                Check(target.FireEvent(evt) && !target.Effects.Contains(effect), "The original Regenera event failed to remove its selected effect.");
+                if (effect is RegenerationFixtureMalady sample)
+                    Check(sample.MessagesOnRemove == (target == player ? 1 : 0), "Regenera changed its original log and removal order.");
+                string raw = (source == null ? description ?? metabolism : source.Does("cure") + " you of")
+                    + (named ? " " + effect.DisplayName + "." : " a malady.");
+                string expected = chinese && translation != null ? translation + StatusMark : raw;
+                string stop = chinese ? "{{G|你不再流血了。" + StatusMark + "}}" : "{{G|You stop bleeding.}}";
+                bool matches = target != player ? stepOutput.Count == 0 : named
+                    ? stepOutput.Select(line => line.Message).SequenceEqual(new[] { expected, stop })
+                    : stepOutput.Count == 1 && stepOutput[0].Message == expected;
+                Check(matches,
+                    "Wrong regeneration source or condition: " + string.Join(" / ", stepOutput) + " / " + expected);
+            }
+            stepOutput.Clear();
+            Check(player.FireEvent(Event.New("Regenera").SetParameter("Level", 1)) && stepOutput.Count == 0,
+                "Regenera emitted without an eligible effect.");
+        }
+        finally
+        {
+            Stat.Rnd = oldRandom;
+            stepOutput.Clear();
+        }
+        System.Console.WriteLine("Regeneration and fear: original cure branches, effect removal order, visible names, and state details.");
+    }
 
     private static bool AllowConfiguredTeleport(ref bool __result) { __result = true; return false; }
 
