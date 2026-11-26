@@ -2069,7 +2069,7 @@ internal static partial class QuestPreviewProbe
         try
         {
             cached.SetValue(null, null);
-            Check(LoadingLabels.Text.Count == 10 && LoadingLabels.Text.All(row => LoadingStatusDisplayPatch.Text(row.Key) == Label(row.Key))
+            Check(LoadingLabels.Text.Count == 11 && LoadingLabels.Text.All(row => LoadingStatusDisplayPatch.Text(row.Key) == Label(row.Key))
                 && LoadingStatusDisplayPatch.Text("Custom loading label") == "Custom loading label"
                 && LoadingStatusDisplayPatch.Text(null) == null && cached.GetValue(null) == null,
                 "Translation of loading labels touched the cold string cache or changed a custom status.");

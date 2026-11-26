@@ -35,6 +35,153 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     }
 
     [HarmonyPatch]
+    internal static class InteractionDisplayLiteralPatch
+    {
+        private const string Dialogue = "QudL10n.DialogueFaction.Actions";
+        private const string Keyboard = "QudL10n.SystemUI.Accessibility";
+        private const string Destination = "QudL10n.LOC-013704";
+        private const string CyberneticRules = "QudL10n.ItemEquipment.Interaction.CyberneticRules";
+        private static readonly (int Token, string Caller, string Literal, string Scope, string Key, bool Compact)[] Sites =
+        {
+            (0x06000D3D, "UAP_VirtualKeyboard::SetNumbersLayout", "abc", Keyboard, "Keyboard_Letters", true),
+            (0x06000D3E, "UAP_VirtualKeyboard::SetSymbolsLayout", "abc", Keyboard, "Keyboard_Letters", true),
+            (0x06002725, "Qud.API.ConversationsAPI::addSimpleRootInformationOption", "I have more to ask.", Dialogue, null, false),
+            (0x06002967, "Qud.UI.Credits::UpdateMenuBars", "space", "QudL10n.SystemUI.ControlLabels", null, true),
+            (0x06006025, "XRL.World.GameObject::PullDown", "Current location", Destination, null, true),
+            (0x06006025, "XRL.World.GameObject::PullDown", "Center", Destination, null, true),
+            (0x06006025, "XRL.World.GameObject::PullDown", "Arrival location", Destination, null, true),
+            (0x06006025, "XRL.World.GameObject::PullDown", "Select a destination", Destination, null, false),
+            (0x06007F30, "XRL.World.Conversations.Parts.PaxInfectLimb::HandleEvent", "{{g|[Select limb to infect]}}", Dialogue, null, false),
+            (0x06007F5B, "XRL.World.Conversations.Parts.StartFight::HandleEvent", "{{R|[Fight]}}", Dialogue, null, false),
+            (0x06009925, "XRL.World.Parts.GiantClamProperties::TeleportToClamWorld",
+                "This zone didn't build properly, do you wish to rebuild it?", "QudL10n.WorldExploration.Obstructions", null, false),
+            (0x06009C51, "XRL.World.Parts.ShugruithChord::AppendRules", "\n• Omniphase", "QudL10n.ItemEquipment.Interaction.RelicRules", null, false),
+            (0x06009E53, "XRL.World.Parts.CyberneticsCommunicationsInterlock::HandleEvent",
+                "For mutants, the first communications interlock allows the use of Rebuke Robot at a level of ability comparable to that of a True Kin with no communications interlock.",
+                CyberneticRules, null, false),
+            (0x0600B7CD, "XRL.World.Parts.ArtificialIntelligence::HandleEvent", "{{y|[{{K|deactivated}}]}}", "QudL10n.ItemEquipment.Interaction.Robot", null, false),
+            (0x0600B7CE, "XRL.World.Parts.ArtificialIntelligence::HandleEvent", "Deactivated: Currently without power.", "QudL10n.LOC-008074", null, false),
+            (0x0600B7CE, "XRL.World.Parts.ArtificialIntelligence::HandleEvent", "Deactivated: Currently switched off.", "QudL10n.LOC-008074", null, false),
+            (0x0600B7CE, "XRL.World.Parts.ArtificialIntelligence::HandleEvent", "Deactivated: Currently non-functional.", "QudL10n.LOC-008074", null, false),
+        };
+
+        private static IEnumerable<MethodBase> TargetMethods()
+            => Sites.Select(site => (site.Token, site.Caller)).Distinct()
+                .Select(site => FixedNoticePatch.FindCaller(site.Token, site.Caller)).Where(method => method != null);
+
+        private static string Text(string original, string scope, string key)
+            => ClassicInterfaceText.Find(scope, key ?? original) ?? original;
+
+        private static string CompactText(string original, string scope, string key)
+            => NativeParameterReplacers.StripRoundMarks(Text(original, scope, key));
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var edits = new List<(int Index, string Scope, string Key, bool Compact)>();
+            foreach (var site in Sites.Where(site => site.Token == original.MetadataToken))
+            {
+                var matches = Enumerable.Range(0, code.Count - 1).Where(i => code[i].LoadsConstant(site.Literal)).ToArray();
+                if (matches.Length == 1 && code[matches[0] + 1].blocks.Count == 0)
+                    edits.Add((matches[0], site.Scope, site.Key, site.Compact));
+            }
+            foreach (var edit in edits.OrderByDescending(item => item.Index))
+                code.InsertRange(edit.Index + 1, new[]
+                {
+                    new CodeInstruction(OpCodes.Ldstr, edit.Scope),
+                    edit.Key == null ? new CodeInstruction(OpCodes.Ldnull) : new CodeInstruction(OpCodes.Ldstr, edit.Key),
+                    CodeInstruction.Call(typeof(InteractionDisplayLiteralPatch), edit.Compact ? nameof(CompactText) : nameof(Text)),
+                });
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class JourneyConfirmationDisplayPatch
+    {
+        private const string Panel = CreatureNoticeText.Prefix;
+        private const string Destination = "QudL10n.LOC-013704";
+        private const string EntombPrefix = "The sealing mechanisms inside this sarcophagus will certainly kill you if you close ";
+        private const string EntombTail = " inside. Are you sure you want to enter the sarcophagus?\n\nType 'ENTOMB' to confirm.";
+        private static readonly (int Token, string Caller, string Anchor, Type[] Join, string Renderer)[] Sites =
+        {
+            (0x06003A5C, "XRL.PopulationManager::RollOneFrom", "Error generating population:",
+                new[] { typeof(string), typeof(string), typeof(string) }, nameof(PopulationFailure)),
+            (0x06006025, "XRL.World.GameObject::PullDown", ", ", new[] { typeof(string), typeof(string), typeof(string) }, nameof(Note)),
+            (0x06006025, "XRL.World.GameObject::PullDown", " (", new[] { typeof(string), typeof(string), typeof(string), typeof(string) }, nameof(Direction)),
+            (0x06006025, "XRL.World.GameObject::PullDown", " (C)", new[] { typeof(string), typeof(string) }, nameof(Center)),
+            (0x06006CC1, "XRL.World.ZoneManager::GenerateZone", "Zone build failure:",
+                new[] { typeof(string), typeof(string) }, nameof(ZoneFailure)),
+            (0x060087BF, "XRL.World.Effects.DeepDream::Crungle", "You woke from a long, convincing dream and returned to your life as the ",
+                new[] { typeof(string[]) }, nameof(Dream)),
+            (0x0600A392, "XRL.World.Parts.ReshephsCrypt::FireEvent", EntombTail,
+                new[] { typeof(string), typeof(string), typeof(string) }, nameof(Entomb)),
+        };
+
+        private static IEnumerable<MethodBase> TargetMethods()
+            => Sites.Select(site => (site.Token, site.Caller)).Distinct()
+                .Select(site => FixedNoticePatch.FindCaller(site.Token, site.Caller)).Where(method => method != null);
+
+        private static string Note(string location, string separator, string note)
+            => (QuestText.IsChinese ? CharacterSheetText.Frame(Destination, "=location=, =noteText=", ("location", location), ("noteText", note)) : null)
+                ?? string.Concat(location, separator, note);
+
+        private static string Direction(string location, string open, string direction, string close)
+            => (QuestText.IsChinese ? CharacterSheetText.Frame(Destination, "=location= (" + direction + ")", ("location", location)) : null)
+                ?? string.Concat(location, open, direction, close);
+
+        private static string Center(string location, string original)
+            => (QuestText.IsChinese ? CharacterSheetText.Frame(Destination, "=location= (C)", ("location", location)) : null)
+                ?? string.Concat(location, original);
+
+        private static string Dream(string[] fragments, XRL.World.Effects.DeepDream dream)
+        {
+            if (!QuestText.IsChinese || fragments.Length != 5 || dream.Target is not GameObject target)
+                return string.Concat(fragments);
+            string kind = GeneratedBlueprintText.Name(target.Blueprint, fragments[1]);
+            string name = GeneratedBlueprintText.Name(target.Blueprint, fragments[3]);
+            string identity = string.IsNullOrEmpty(name) || string.IsNullOrEmpty(kind) ? kind + name
+                : string.Equals(ConsoleLib.Console.ColorUtility.StripFormatting(name), ConsoleLib.Console.ColorUtility.StripFormatting(kind), StringComparison.OrdinalIgnoreCase)
+                    ? name : kind + "「" + name + "」";
+            return CharacterSheetText.Frame("QudL10n.QuestJournal.DeepDream", "Woke", ("identity", identity)) ?? string.Concat(fragments);
+        }
+
+        private static string Entomb(string prefix, string pronoun, string tail)
+            => ClassicInterfaceText.Find("QudL10n.LOC-003478", EntombPrefix + "=reflexive=" + EntombTail) ?? string.Concat(prefix, pronoun, tail);
+
+        private static string PopulationFailure(string prefix, string table, string tail)
+            => (QuestText.IsChinese ? CharacterSheetText.Frame(Panel + "LOC-000471", "Statement", ("table", table),
+                ("contact", "support@freeholdgames.com")) : null) ?? string.Concat(prefix, table, tail);
+
+        private static string ZoneFailure(string prefix, string detail)
+            => (QuestText.IsChinese ? CharacterSheetText.Frame(Panel + "LOC-001123", "Error", ("detail", detail)) : null)
+                ?? string.Concat(prefix, detail);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            foreach (var site in Sites.Where(site => site.Token == original.MetadataToken))
+            {
+                int[] anchors = Enumerable.Range(0, code.Count).Where(i => code[i].LoadsConstant(site.Anchor)).ToArray();
+                if (anchors.Length != 1)
+                    continue;
+                var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), site.Join);
+                int anchor = anchors[0] + 1;
+                int join = code.FindIndex(anchor, Math.Min(48, code.Count - anchor), op => op.Calls(concat));
+                if (join < 0)
+                    continue;
+                if (site.Renderer == nameof(Dream))
+                {
+                    code.Insert(join, CodeInstruction.LoadArgument(0).MoveLabelsFrom(code[join]));
+                    join++;
+                }
+                code[join].operand = AccessTools.DeclaredMethod(typeof(JourneyConfirmationDisplayPatch), site.Renderer);
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
     internal static class PartNoticeDisplayPatch
     {
         private const string Log = CreatureNoticeText.Prefix;
@@ -45,6 +192,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             (0x06008F43, "XRL.World.Effects.MutationInfection::FireEvent", "You gain ", 2479),
             (0x06008F43, "XRL.World.Effects.MutationInfection::FireEvent", "Your larva gestated and you gained the ", 2480),
+            (0x060093B7, "XRL.World.Parts.GritGateMainframeTerminal::HandleEvent", " unresponsive.", 2684),
             (0x060099D3, "XRL.World.Parts.TabulaRasae::HandleEvent", "Your attack does not affect ", 3003),
             (0x060099D4, "XRL.World.Parts.TabulaRasae::HandleEvent", "The Tabula Rasae adapt to ", 3004),
             (0x06009B68, "XRL.World.Parts.HologramInvulnerability::HandleEvent", " passes harmlessly through ", 3126),
@@ -133,6 +281,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return original;
             return (loc switch
             {
+                2684 => Frame(Log + "LOC-002684", "Inactive", "terminal", CombatNoticeText.Name(part.ParentObject)),
                 3126 when context is BeforeApplyDamageEvent damage => CharacterSheetText.Frame(Log + "LOC-003126", "PassedThrough",
                     ("attacker", CombatNoticeText.Actor(damage.Actor)), ("target", CombatNoticeText.Actor(damage.Object))),
                 3151 => Frame(Log + "LOC-003151", "Pacified", "speaker", CombatNoticeText.Actor(The.Speaker)),

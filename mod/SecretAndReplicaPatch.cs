@@ -82,10 +82,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     {
         private static void Prefix(GameObject Object, ref string Base, bool ForSort)
         {
-            if (QuestText.IsChinese && !ForSort && Base != null && Base == Object?.Render?.DisplayName
-                && Object?.IntProperty?.ContainsKey("GolemChassis") == true
-                && ClassicInterfaceText.Find("QudL10n.QuestJournal.GolemChassis", Base) is string name)
-                Base = name;
+            if (!QuestText.IsChinese || ForSort || Base == null || Base != Object?.Render?.DisplayName)
+                return;
+            if (Object.Blueprint == "Eskhind" && Base == "Hindriarch Esk")
+                Base = ClassicInterfaceText.Find("QudL10n.QuestJournal.BeyLah", Base) ?? Base;
+            else if (Object.IntProperty?.ContainsKey("GolemChassis") == true)
+                Base = ClassicInterfaceText.Find("QudL10n.QuestJournal.GolemChassis", Base) ?? Base;
         }
     }
 

@@ -102,6 +102,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static string DynamicName(ActivatedAbilityEntry ability, string command, string source)
         {
+            if (command == "CommandPlaceMine" && source.StartsWith("Lay Mine [", StringComparison.Ordinal)
+                && source.EndsWith("]", StringComparison.Ordinal))
+            {
+                const string scope = "QudL10n.ItemEquipment.GeneratedName.Miner";
+                int rank = source.LastIndexOf("mk ", StringComparison.Ordinal);
+                if (rank > "Lay Mine [".Length && ClassicInterfaceText.Find(scope + ".Payload", source["Lay Mine [".Length..rank]) is string payload)
+                    return CharacterSheetText.Frame(scope, "Ability", ("mark", source[(rank + 3)..^1]), ("payload", payload));
+            }
             if (command == "CommandFlyToggle")
             {
                 const string scope = "QudL10n.LOC-008571";

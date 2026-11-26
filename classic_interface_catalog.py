@@ -31,6 +31,7 @@ LOADING_LABELS = {
     "QudL10n.SystemUI.Loading": ("Loading object blueprints", "Dispatch LoadBlueprint", "Loading genders",
                                "Loading PronounSets.xml", "Initialize liquids"),
     "QudL10n.QuestJournal.Loading": ("Loading Quests.xml",),
+    "QudL10n.DialogueFaction.Actions": ("Loading medication names",),
     "QudL10n.SystemUI.Save": ("File in use, retrying...",),
 }
 RESTORE_KEYMAP = "QudL10n.SystemUI.RestoreKeymap"

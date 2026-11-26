@@ -404,6 +404,8 @@ def verify(game, merged, review, audit, out, payload):
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
                 and case["context"] not in runtime_only and (case["context"], case["id"]) not in loadout_runtime]
     for index, case in enumerate(fixtures):
+        if case["context"] == "QudL10n.LOC-003478":
+            fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if (case["context"], case["id"]) == ("", GOLEM_COMPLETION_RAW):
             fixtures[index] = case = dict(case, expected=case["expected"].replace("攀登尖塔。", "攀登纺锤。"), suffix=STATUS_MARK)
         if case["context"] in {"ModDisguise Mod DisplayName", "ModDisguise Instance Description Part1",
@@ -549,6 +551,30 @@ def verify(game, merged, review, audit, out, payload):
             fixtures.append({"name": f"Part notice / {context} / {key} / {expected}", "context": context,
                              "id": key, "reader": "stock-string-frame", "arguments": arguments,
                              "expected": expected, "suffix": STATUS_MARK})
+    ascent = "QudL10n.LOC-013704"
+    entomb = ("The sealing mechanisms inside this sarcophagus will certainly kill you if you close =reflexive= "
+              "inside. Are you sure you want to enter the sarcophagus?\n\nType 'ENTOMB' to confirm.")
+    journey_examples = [
+        (ascent, "=location=, =noteText=", {"location": "抵达地点", "noteText": "{{Y|盐湖}}"}, "抵达地点，{{Y|盐湖}}"),
+        (log_scope + "LOC-000471", "Statement", {"table": "Junk 1", "contact": "support@freeholdgames.com"},
+         "生成表「Junk 1」时出错。\n\n请将此错误报告至 support@freeholdgames.com。"),
+        (log_scope + "LOC-001123", "Error", {"detail": "{{R|JoppaWorld.10.3.1.1.10}}"}, "区域构建失败。{{R|JoppaWorld.10.3.1.1.10}}"),
+        ("QudL10n.LOC-003478", entomb, {"reflexive": "yourself"},
+         "如果把自己封在石棺里，棺内的密封机构必定会让你丧命。确定要进入石棺？\n\n输入「ENTOMB」以确认。"),
+        ("QudL10n.LOC-003478", entomb, {"reflexive": "yourselves"},
+         "如果把自己封在石棺里，棺内的密封机构必定会让你丧命。确定要进入石棺？\n\n输入「ENTOMB」以确认。"),
+        ("QudL10n.QuestJournal.DeepDream", "Woke", {"identity": "洞穴蜘蛛「{{Y|梦旅者}}」"}, "你从漫长而逼真的梦中醒来，又过起了洞穴蜘蛛「{{Y|梦旅者}}」的生活。"),
+        (log_scope + "LOC-002684", "Inactive", {"terminal": "{{G|主机终端}}"}, "{{G|主机终端}}没有反应。"),
+        ("QudL10n.ItemEquipment.GeneratedName.Miner", "Ability", {"mark": "II", "payload": "{{C|冷冻}}"},
+         "布设地雷［II 型{{C|冷冻}}］"),
+    ]
+    for code, direction in (("N", "北"), ("NE", "东北"), ("E", "东"), ("SE", "东南"), ("S", "南"),
+                            ("SW", "西南"), ("W", "西"), ("NW", "西北"), ("C", "中央")):
+        journey_examples.append((ascent, f"=location= ({code})", {"location": "{{G|盐湖}}"}, f"{{{{G|盐湖}}}}（{direction}）"))
+    for context, key, arguments, expected in journey_examples:
+        if (context, key) in fields:
+            fixtures.append({"name": f"Journey / {key} / {arguments}", "context": context, "id": key,
+                             "reader": "stock-string-frame", "arguments": arguments, "expected": expected, "suffix": STATUS_MARK})
     tested = {(case["context"], case["id"]) for case in fixtures}
     completed_actions = QUEST_ACTION + ".Completed"
     for action, frame in QUEST_ACTION_COMPLETED.items():

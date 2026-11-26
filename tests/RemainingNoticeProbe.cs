@@ -17,6 +17,7 @@ using XRL.Rules;
 using XRL.UI;
 using XRL.World;
 using XRL.World.Capabilities;
+using XRL.World.Conversations;
 using XRL.World.Conversations.Parts;
 using XRL.World.Effects;
 using XRL.World.Parts;
@@ -225,6 +226,7 @@ internal static partial class QuestPreviewProbe
             VerifyPilgrimSpeech(chinese);
             VerifyPartInteractions(chinese, player);
             VerifyPartNotices(chinese, player);
+            VerifyJourneyInteractions(chinese, player);
             var missing = new HistoricEntitySnapshot();
             var literal = new HistoricEntitySnapshot();
             literal.setProperty("name", "unknown");
@@ -675,6 +677,98 @@ internal static partial class QuestPreviewProbe
             stepOutput.Clear();
         }
         System.Console.WriteLine("Part notices: 17 stock bindings, bilingual dance, hologram, tonic, cannon and drop cooldown; original state and visibility.");
+    }
+
+    private static void VerifyJourneyInteractions(bool chinese, GameObject player)
+    {
+        var module = typeof(GameObject).Module;
+        var literal = typeof(InteractionDisplayLiteralPatch);
+        var render = AccessTools.DeclaredMethod(literal, "Text");
+        var compact = AccessTools.DeclaredMethod(literal, "CompactText");
+        foreach (var (token, count) in new[]
+        {
+            (0x06000D3D, 1), (0x06000D3E, 1), (0x06002725, 1), (0x06002967, 1), (0x06006025, 4),
+            (0x06007F30, 1), (0x06007F5B, 1), (0x06009925, 1), (0x06009C51, 1), (0x06009E53, 1),
+            (0x0600B7CD, 1), (0x0600B7CE, 3),
+        })
+        {
+            var method = module.ResolveMethod(token);
+            Check(PatchProcessor.GetCurrentInstructions(method).Count(op => op.Calls(render) || op.Calls(compact)) == count,
+                "A reviewed interaction missed its stock literal: " + method.DeclaringType + "::" + method.Name);
+        }
+        var journey = typeof(JourneyConfirmationDisplayPatch);
+        foreach (var (token, adapter) in new[]
+        {
+            (0x06003A5C, "PopulationFailure"), (0x06006025, "Note"), (0x06006025, "Direction"),
+            (0x06006025, "Center"), (0x06006CC1, "ZoneFailure"), (0x060087BF, "Dream"), (0x0600A392, "Entomb"),
+        })
+        {
+            var method = module.ResolveMethod(token);
+            Check(PatchProcessor.GetCurrentInstructions(method).Count(op => op.Calls(AccessTools.DeclaredMethod(journey, adapter))) == 1,
+                "Missing the original journey format for " + adapter);
+        }
+
+        string Pick(string zh, string en) => chinese ? zh + StatusMark : en;
+        var tag = new GetChoiceTagEvent();
+        Check(!new StartFight().HandleEvent(tag) && tag.Tag == Pick("{{R|[开战]}}", "{{R|[Fight]}}"),
+            "The original combat choice lost its tag or result: " + tag.Tag);
+        Check(!new PaxInfectLimb().HandleEvent(tag)
+            && tag.Tag == Pick("{{g|[选择要感染的部位]}}", "{{g|[Select limb to infect]}}"),
+            "The original infection choice lost its tag or result: " + tag.Tag);
+        Check(LoadingStatusDisplayPatch.Text("Loading medication names") == Pick("正在加载药物名称……", "Loading medication names"),
+            "The original medication label missed the common loading window.");
+
+        const string title = "Hindriarch Esk";
+        var esk = CookbookObject("Eskhind", title);
+        Check(GetDisplayNameEvent.GetFor(esk, title) == Pick("鹿人女主埃斯", title)
+            && GetDisplayNameEvent.GetFor(esk, title, ForSort: true) == title && esk.Render.DisplayName == title,
+            "The promoted Eskhind's displayed name changed the stored name or sort name.");
+
+        const string source = "Lay Mine [{{C|freeze}} mk II]";
+        var ability = new ActivatedAbilityEntry { DisplayName = source, Command = Miner.COMMAND_NAME };
+        Check(AbilityStatusText.AbilityName(ability) == Pick("布设地雷［II 型{{C|冷冻}}］", source)
+            && ability.DisplayName == source && ability.Command == "CommandPlaceMine", "Wrong miner ability name, state or rank.");
+        ability.DisplayName = "Lay Mine [mod payload mk V]";
+        Check(AbilityStatusText.AbilityName(ability) == ability.DisplayName, "An unknown payload lost its registered name.");
+
+        const string wake = "You woke from a long, convincing dream and returned to your life as the ";
+        var spider = CookbookObject("Cave Spider", "cave spider");
+        var dream = new DeepDream { Target = spider };
+        var wakeText = AccessTools.DeclaredMethod(journey, "Dream");
+        string DreamLine(string name) => (string)wakeText.Invoke(null, new object[] { new[] { wake, "cave spider", " ", name, "." }, dream });
+        Check(DreamLine("cave spider") == Pick("你从漫长而逼真的梦中醒来，又过起了洞穴蜘蛛的生活。", wake + "cave spider cave spider.")
+            && DreamLine("{{Y|梦旅者}}") == Pick("你从漫长而逼真的梦中醒来，又过起了洞穴蜘蛛「{{Y|梦旅者}}」的生活。",
+                wake + "cave spider {{Y|梦旅者}}."), "The original dream journal lost a named or unnamed subject.");
+
+        var originalTerminal = module.ResolveMethod(0x060093B7);
+        var site = AccessTools.DeclaredMethod(typeof(PartNoticeDisplayPatch), "Present");
+        Check(PatchProcessor.GetCurrentInstructions(originalTerminal).Count(op => op.Calls(site)) == 1,
+            "Missing the original terminal popup adapter.");
+        var isReady = PatchProcessor.GetOriginalInstructions(originalTerminal).Select(op => op.operand).OfType<MethodInfo>()
+            .Distinct().Single(method => method.Name == "IsReady");
+        var fixture = new Harmony("hallelujahjeff.qud.zh.journey-interactions.fixture");
+        try
+        {
+            partVisible = false;
+            fixture.Patch(isReady, prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(PartVisible))));
+            var terminalName = CookbookObject("JourneyTestTerminal", chinese ? "{{G|主机终端}}" : "{{G|mainframe terminal}}");
+            terminalName.GenderName = "neuter";
+            var terminal = new GritGateMainframeTerminal { ParentObject = terminalName };
+            var action = new InventoryActionEvent { Actor = player, Item = terminalName, Command = "OtherAction" };
+            lastPopup = null;
+            terminal.HandleEvent(action);
+            Check(lastPopup == null, "An unrelated inventory command emitted the terminal popup.");
+            action.Command = "InterfaceWithGritGateMainframe";
+            terminal.HandleEvent(action);
+            var expected = Pick(CombatNoticeText.Name(terminalName) + "没有反应。",
+                terminalName.The + terminalName.ShortDisplayName + terminalName.Is + " unresponsive.");
+            Check(lastPopup == expected, "Wrong unpowered terminal popup: " + lastPopup);
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+        }
+        System.Console.WriteLine("Journey interactions: stock literals and template bindings, original choice tags, inactive terminal and display-only names.");
     }
 
     private static GameObject curioSample;

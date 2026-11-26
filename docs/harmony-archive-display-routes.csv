@@ -729,3 +729,23 @@
 0600C7A8,XRL.World.Parts.Mutation.PackRat.FireEvent,0.215.0,弃物冷却弹窗,双语实跑一回合、多回合及强制丢弃时的原门控。
 0600CAF4,XRL.World.Parts.Mutation.Decarbonizer.ShutDownTargeting,0.215.0,分子炮停机日志,双语实跑可见、不可见及未启动的原状态和日志。
 0600CD37,XRL.World.Parts.Mutation.FreezeBreath.FireEvent,0.215.0,冷冻吐息自我瞄准提示,原确认弹窗已经接通已有提示。核对单数和复数反身代词的双语回放。
+06000D3D,UAP_VirtualKeyboard.SetNumbersLayout,0.216.0,数字键盘切换字母标签,核对原文字属性、位置和简短中文。
+06000D3E,UAP_VirtualKeyboard.SetSymbolsLayout,0.216.0,符号键盘切换字母标签,原符号布局使用同一简短中文。
+06002725,Qud.API.ConversationsAPI.addSimpleRootInformationOption,0.216.0,返回对话根选项,核对原 AddChoice 文本插入点及不变的 Start 路由。
+06002967,Qud.UI.Credits.UpdateMenuBars,0.216.0,制作名单空格键提示,只替换 KeyDescription。保留原导航指令和选项顺序。
+06003A5C,XRL.PopulationManager.RollOneFrom,0.216.0,生成表异常弹窗,核对原异常分支及回退，回放表名和支持邮箱。
+06006025,XRL.World.GameObject.PullDown,0.216.0,下降目的地选单,核对原标题及三种地点标签。回放地点、地标附注和九个方向。
+06006CC1,XRL.World.ZoneManager.GenerateZone,0.216.0,区域构建失败日志,核对原重试上限后出现的显示点及颜色，回放诊断详情。
+06006E4D,XRL.World.ZoneParts.HindrenQuestOutcome.KehIsReplacedByEskhind,0.216.0,晋升后的埃斯称号,双语实跑显示及排序接口，保留原存储名称。
+06007D84,XRL.World.Conversations.ConversationDelegates.IfUnderstood,0.216.0,药物名称加载提示,验证原初始化任务标签经共用窗口双语显示。
+06007F30,XRL.World.Conversations.Parts.PaxInfectLimb.HandleEvent,0.216.0,感染对话选项标签,双语实跑原 GetChoiceTagEvent，保留颜色和事件结果。
+06007F5B,XRL.World.Conversations.Parts.StartFight.HandleEvent,0.216.0,开战对话选项标签,双语实跑原 GetChoiceTagEvent，保留颜色和事件结果。
+060087BF,XRL.World.Effects.DeepDream.Crungle,0.216.0,梦醒游记,核对原游记第一字段，双语回放有名及无名身份。
+060093B7,XRL.World.Parts.GritGateMainframeTerminal.HandleEvent,0.216.0,粗砾门终端无响应弹窗,双语实跑无响应及其他命令静默。
+06009925,XRL.World.Parts.GiantClamProperties.TeleportToClamWorld,0.216.0,区域重新生成确认,核对原生成异常分支、询问类型及分支返回值。
+06009C05,XRL.World.Parts.Miner.SetupMinerConfiguration,0.216.0,可变布雷能力名,双语运行显示入口并验证彩色载荷、罗马型号和原能力命令。
+06009C51,XRL.World.Parts.ShugruithChord.AppendRules,0.216.0,和弦装备全相位说明,核对原说明排列和最终显示附加行。
+06009E53,XRL.World.Parts.CyberneticsCommunicationsInterlock.HandleEvent,0.216.0,通信联锁植入规则,核对原条件和说明位置，保留后续算力规则。
+0600A392,XRL.World.Parts.ReshephsCrypt.FireEvent,0.216.0,封棺确认,原口令及取消语义保持，回放单复数反身代词及双行提示。
+0600B7CD,XRL.World.Parts.ArtificialIntelligence.HandleEvent,0.216.0,停用机器人名称标签,核对原标签条件、位置和颜色。
+0600B7CE,XRL.World.Parts.ArtificialIntelligence.HandleEvent,0.216.0,停用机器人详细规则,核对原未通电、关闭和其他故障三种文本出口。

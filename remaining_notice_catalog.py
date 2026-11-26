@@ -481,6 +481,29 @@ def add(catalog, merged, stock_data):
     ):
         entries[scope, raw] = CLEAN.sub("", value(inputs[scope, raw]))
     entries[PREFIX + "LOC-003004", "UnknownAdaptation"] = "白板族适应了一种新的伤害。"
+    interaction_scopes = {
+        "QudL10n.LOC-003478", "QudL10n.LOC-008074", "QudL10n.LOC-013704",
+        "QudL10n.ItemEquipment.Interaction.RelicRules", "QudL10n.ItemEquipment.Interaction.Robot",
+        "QudL10n.QuestJournal.BeyLah", "QudL10n.QuestJournal.DeepDream",
+        PREFIX + "LOC-000471", PREFIX + "LOC-001123", PREFIX + "LOC-002684",
+        "QudL10n.ItemEquipment.GeneratedName.Miner.Payload",
+    }
+    interaction_keys = {
+        ("QudL10n.SystemUI.Accessibility", "Keyboard_Letters"),
+        ("QudL10n.SystemUI.ControlLabels", "space"),
+        ("QudL10n.DialogueFaction.Actions", "I have more to ask."),
+        ("QudL10n.DialogueFaction.Actions", "{{R|[Fight]}}"),
+        ("QudL10n.DialogueFaction.Actions", "{{g|[Select limb to infect]}}"),
+        ("QudL10n.ItemEquipment.Interaction.CyberneticRules",
+         "For mutants, the first communications interlock allows the use of Rebuke Robot at a level of ability comparable to that of a True Kin with no communications interlock."),
+        ("QudL10n.WorldExploration.Obstructions", "This zone didn't build properly, do you wish to rebuild it?"),
+        ("QudL10n.ItemEquipment.GeneratedName.Miner", "Ability"),
+        ("QudL10n.ItemEquipment.GeneratedName.Blueprint.Cave Spider", "cave spider"),
+        ("QudL10n.ItemEquipment.GeneratedName.Blueprint.GiantAmoeba", "giant amoeba"),
+        ("QudL10n.ItemEquipment.GeneratedName.Blueprint.Glowfish", "glowfish"),
+    }
+    entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items() if key not in existing
+                    and (key[0] in interaction_scopes or key in interaction_keys)})
     entries.update({(scope, "Statement"): CLEAN.sub("", value(inputs[scope, "Statement"])) for scope in IDENTIFICATION})
     entries[SAVE_MISSING, "Missing"] = CLEAN.sub("", value(inputs[SAVE_MISSING, "Missing"]))
     entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items() if key[0] == PILGRIM_SCOPE})
