@@ -22,6 +22,13 @@ VILLAGE_TRADE_SPEECH = {"Village " + route for route in (
     "apothecary conversation intro low tier", "apothecary conversation intro", "apothecary conversation prompt",
     "tinker conversation intro", "tinker conversation prompt",
 )}
+VILLAGE_BOOK_SCOPES = {
+    "VillageBase generateHistoryBooks book title", "VillageBase generateHistoryBooks book content",
+    "VillageBase generatePreacherBooks title", "VillageBase generatePreacherBook book text",
+}
+VILLAGE_TATTOO = "VillageBase placeStories tattoo"
+INSCRIPTION_SCOPES = {"VillageStoryReveal AddStory " + style for style in ("Painting", "Engraving", "Monument", "Holographic")}
+CODA_BOOK_SCOPES = {"QudL10n.LOC-011535", "QudL10n.LOC-011536"}
 WALL_PLANKS = "{0} of {1} have been cut in a {2} style and bound together with {3} and "
 WALL_BONE = "Crack-stuck {0} binds together the stiff and {1} {2} of "
 CANVAS = "A leather wrought from the peeled and tanned {0} of {1} was hung in a fashion inspired by {2}."
@@ -89,6 +96,27 @@ def add_speech(root, inputs):
         ET.SubElement(root, "string", Context=scope, ID=raw, Value=text, QudL10nScoped="true")
 
 
+def add_books_and_inscriptions(root, inputs):
+    entries = {}
+    for (scope, raw), node in inputs.items():
+        if scope not in VILLAGE_BOOK_SCOPES | INSCRIPTION_SCOPES | {VILLAGE_TATTOO}:
+            continue
+        text = CLEAN.sub("", value(node)).replace("=villageName=", "=villageName|reviewZhCodaPlace=")
+        text = text.replace("=event=", "=event|reviewZhWithoutMark=").replace("=story=", "=story|reviewZhWithoutMark=")
+        if scope == "VillageBase generateHistoryBooks book title":
+            text = text.replace("=num=", "=num.roman=")
+        entries[scope, raw] = text + MARK
+    content_scope = "VillageBase generateHistoryBooks book content"
+    for layout, scope in (("Volume", content_scope), ("Collection", "VillageBase generatePreacherBook book text")):
+        text = next(text for (context, _), text in entries.items() if context == scope)
+        entries[content_scope, f"Coda{layout}Preface"] = text.split("\n\n", 1)[0] + MARK + "\n\n"
+    volume_title = entries["VillageBase generateHistoryBooks book title", "History of =villageName=, Vol. =num.roman="]
+    entries["QudL10n.LOC-011535", "History of =villageName=, Vol. =volumeRoman="] = volume_title.replace("=num.roman=", "=volumeRoman=")
+    entries["QudL10n.LOC-011536", "History of =villageName="] = entries["VillageBase generatePreacherBooks title", "History of =villageName="]
+    for (scope, raw), text in sorted(entries.items()):
+        ET.SubElement(root, "string", Context=scope, ID=raw, Value=text, QudL10nScoped="true")
+
+
 def add(catalog, merged):
     root = ET.fromstring(catalog)
     existing = {(node.get("Context") or "", node.get("ID")) for node in root.iter("string")}
@@ -114,4 +142,5 @@ def add(catalog, merged):
         ET.SubElement(root, "string", Context=context, ID=raw, Value=text + MARK, QudL10nScoped="true")
     add_structures(root, inputs)
     add_speech(root, inputs)
+    add_books_and_inscriptions(root, inputs)
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)

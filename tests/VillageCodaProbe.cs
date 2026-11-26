@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Xml.Linq;
 using HarmonyLib;
 using HistoryKit;
@@ -19,6 +20,184 @@ using Strings = XRL.Language.Strings;
 
 internal static partial class QuestPreviewProbe
 {
+    private static (string Title, string Text, bool PreviouslyRevealed) villageBookView;
+    private static (string Text, string Color, string Detail) villageTattooView;
+    private static readonly List<string> villageNoticeViews = new();
+
+    private static bool VillageBookFixture(ref GameObject __result)
+    {
+        __result = new GameObject { Render = new Render { DisplayName = "book fixture" } };
+        GC.SuppressFinalize(__result);
+        __result.SetBlueprint(new GameObjectBlueprint { Name = "Book" });
+        return false;
+    }
+
+    private static bool PreacherBookFixture(string Blueprint, ref GameObject __result)
+        => Blueprint != "Book" || VillageBookFixture(ref __result);
+
+    private static void RecordVillageBook(string text, string title, string sound, Action<int> onShow, Action<int> afterShow)
+    {
+        Check(sound == "Sounds/Interact/sfx_interact_book_read" && onShow == null && afterShow == null,
+            "Opening the village book changed the original viewer options.");
+        villageBookView = (title, text, JournalAPI.VillageNotes.Any(note => note.Revealed));
+    }
+
+    private static Tattoos.ApplyResult RecordVillageTattoo(GameObject subject, bool tattoo, bool engrave, string text, string color, string detail)
+    {
+        Check(tattoo && engrave, "The original village tattoo options changed.");
+        villageTattooView = (text, color, detail);
+        return Tattoos.ApplyResult.Tattooable;
+    }
+
+    private static IEnumerable<CodeInstruction> CaptureVillageBookView(IEnumerable<CodeInstruction> instructions)
+        => instructions.MethodReplacer(AccessTools.DeclaredMethod(typeof(BookUI), nameof(BookUI.ShowBook),
+                new[] { typeof(string), typeof(string), typeof(string), typeof(Action<int>), typeof(Action<int>) }),
+            EndingFixture(nameof(RecordVillageBook)));
+
+    private static IEnumerable<CodeInstruction> CaptureVillageTattoo(IEnumerable<CodeInstruction> instructions)
+        => instructions.MethodReplacer(AccessTools.DeclaredMethod(typeof(Tattoos), nameof(Tattoos.ApplyTattoo),
+                new[] { typeof(GameObject), typeof(bool), typeof(bool), typeof(string), typeof(string), typeof(string) }),
+            EndingFixture(nameof(RecordVillageTattoo)));
+
+    private static void RecordVillageNotice(string message, string sound) => villageNoticeViews.Add(message);
+
+    private static IEnumerable<CodeInstruction> CaptureVillageNotice(IEnumerable<CodeInstruction> instructions)
+        => instructions.MethodReplacer(AccessTools.DeclaredMethod(typeof(IBaseJournalEntry), nameof(IBaseJournalEntry.DisplayMessage)),
+            EndingFixture(nameof(RecordVillageNotice)));
+
+    private static void VerifyVillageBooksAndInscriptions(bool chinese, XRLGame game)
+    {
+        var priorHistory = game.sultanHistory;
+        var priorState = game.StringGameState;
+        var priorNotes = JournalAPI.VillageNotes;
+        var fixture = new Harmony("qud.zh.probe.village.books");
+        void Prefix(MethodInfo original, string handler) => fixture.Patch(original, prefix: new HarmonyMethod(EndingFixture(handler)));
+        void Capture(MethodBase original, string handler)
+            => fixture.Patch(original, transpiler: new HarmonyMethod(EndingFixture(handler)) { priority = Priority.Last });
+        try
+        {
+            var history = game.sultanHistory = new History(0, new Random(41));
+            const string villageName = "Old Branch";
+            var entity = history.CreateEntity("village-book-probe", 0);
+            entity.ApplyEvent(new XRL.Annals.SetEntityProperties(new Dictionary<string, string> { ["name"] = villageName }, new Dictionary<string, string>()));
+            var historic = history.events.Last();
+            var perspective = new HistoricPerspective { mainColor = "G", supportColor = "Y" };
+            historic.perspectives = new Dictionary<string, HistoricPerspective> { [entity.id] = perspective };
+            var snapshot = entity.GetCurrentSnapshot();
+            game.StringGameState = new Dictionary<string, string> { ["QudL10n.RightPanel.PresentedPlace." + villageName] = "故枝" + StatusMark };
+            string first = chinese ? "{{C|先民建起了茅屋。}}村民在屋旁种下了树。" : "The settlers planted a tree beside the hut.";
+            string second = chinese ? "第二年，村民在树下相聚。" : "They gathered under the tree the following year.";
+            var firstNote = new JournalVillageNote { ID = "BookFirst", VillageID = entity.id, Text = first + "|751", EventID = historic.id, History = "" };
+            var secondNote = new JournalVillageNote { ID = "BookSecond", VillageID = entity.id, Text = second + "|752", EventID = historic.id, History = "" };
+            JournalAPI.VillageNotes = new List<JournalVillageNote> { firstNote, secondNote };
+            var village = new VillageBase { villageName = villageName, villageEntity = entity, villageSnapshot = snapshot };
+            var coda = new VillageCodaBase { villageName = villageName, villageEntity = entity, villageSnapshot = snapshot };
+            Prefix(AccessTools.DeclaredMethod(typeof(VillageBase), nameof(VillageBase.getAVillageBook)), nameof(VillageBookFixture));
+            Prefix(AccessTools.DeclaredMethod(typeof(VillageCodaBase), nameof(VillageCodaBase.getAVillageBook)), nameof(VillageBookFixture));
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Create), new[] { typeof(string) }), nameof(PreacherBookFixture));
+            Capture(AccessTools.DeclaredMethod(typeof(VillageHistoryBook), nameof(VillageHistoryBook.HandleEvent), new[] { typeof(InventoryActionEvent) }),
+                nameof(CaptureVillageBookView));
+            Capture(AccessTools.DeclaredMethod(typeof(JournalVillageNote), nameof(JournalVillageNote.Reveal)), nameof(CaptureVillageNotice));
+
+            foreach (var (books, collection, ending) in new[] { (village.generateHistoryBooks(), village.generatePreacherBook(), false),
+                (coda.generateHistoryBooks(), coda.generatePreacherBook(), true) })
+            {
+                Check(books.Count == 2, "The original village note count no longer matches the number of volumes.");
+                for (int i = 0; i < books.Count; i++)
+                {
+                    var item = books[i];
+                    var value = item.GetPart<VillageHistoryBook>();
+                    var journal = JournalAPI.VillageNotes[i];
+                    string roman = i == 0 ? "I" : "II";
+                    string title = chinese ? "《故枝村史》卷 " + roman + StatusMark : "History of Old Branch, Vol. " + roman;
+                    Check(value.Title == title && item.Render.DisplayName == title && item.Render.ColorString == "&G"
+                        && item.Render.DetailColor == "Y" && value.Events == journal.ID && value.Text.Contains(journal.GetShortText()),
+                        "A generated village volume changed title, color, story or identity: " + value.Title + " / " + value.Text);
+                    Check(chinese ? value.Text.Contains("{{w|书里记着故枝村的一桩往事。}}") && !value.Text.Contains("Old Branch")
+                        : value.Text == "{{w|This book recounts a tale from the history of the village Old Branch.}}\n\n" + journal.GetShortText(),
+                        "The generated volume used the wrong preface or English fallback: " + value.Text);
+                }
+                var combined = collection.GetPart<VillageHistoryBook>();
+                string heading = chinese ? "《故枝村史》" + StatusMark : "History of Old Branch";
+                Check(combined.Title == heading && collection.Render.DisplayName == heading && combined.Events == "BookFirst,BookSecond"
+                    && combined.Text.Contains(first) && combined.Text.IndexOf(second, StringComparison.Ordinal) > combined.Text.IndexOf(first, StringComparison.Ordinal)
+                    && (chinese ? combined.Text.Contains("{{w|这里记着故枝村的往事。}}") && !combined.Text.Contains("|751") && !combined.Text.Contains("|752")
+                        : combined.Text.Contains(firstNote.Text) && combined.Text.Contains(secondNote.Text)),
+                    "The preacher collection changed the original order, IDs or embedded text: " + combined.Text);
+                if (ending)
+                    Check(combined.Text.Contains("\n\n" + Environment.NewLine), "The Coda preacher book lost its original paragraph break.");
+
+                firstNote.Revealed = secondNote.Revealed = false;
+                Check(!combined.GetHasBeenRead(), "The original unread flag was set by generating the book.");
+                combined.HandleEvent(new InventoryActionEvent { Actor = game.Player.Body, Item = collection, Command = "Read" });
+                Check(villageBookView == (combined.Title, combined.Text, false) && firstNote.Revealed && secondNote.Revealed && combined.GetHasBeenRead(),
+                    "Original reading did not open the same title and body before revealing both note IDs.");
+            }
+
+            var route = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.VillageStoryDisplayPatch");
+            var findClosure = AccessTools.DeclaredMethod(route, "StoryDecorator");
+            foreach (var builder in new object[] { village, coda })
+            {
+                var callback = (MethodInfo)findClosure.Invoke(null, new[] { builder.GetType() });
+                Capture(callback, nameof(CaptureVillageTattoo));
+                var closure = Activator.CreateInstance(callback.DeclaringType, nonPublic: true);
+                foreach (var (field, value) in new (string, object)[] { ("<>4__this", builder), ("objectMarkingStyle", "tattoo"),
+                    ("perspective", perspective), ("story", firstNote) })
+                    AccessTools.DeclaredField(callback.DeclaringType, field).SetValue(closure, value);
+                GameObject subject = null;
+                VillageBookFixture(ref subject);
+                villageTattooView = default;
+                callback.Invoke(closure, new[] { subject });
+                var reveal = subject.GetPart<VillageStoryReveal>();
+                Check(villageTattooView == (chinese ? "{{M|故枝}}村往事中的一幕{{C|：" + first + "}}" + StatusMark
+                    : "a scene from the history of the village {{M|Old Branch}}{{C|: " + first + "}}", "&G", "Y")
+                    && reveal.secretId == firstNote.ID && reveal.eventText == first && reveal.style == "tattoo", "The tattoo lost its body, colors or reveal ID: " + villageTattooView);
+                villageTattooView = default;
+                callback.Invoke(closure, new[] { subject });
+                Check(villageTattooView == default && subject.GetPart<VillageStoryReveal>() == reveal, "Existing tattoos received a duplicate story.");
+            }
+
+            foreach (var (style, zh, en) in new[] { ("painting", "彩绘：", "Painted:"), ("engraving", "镌刻：", "Engraved:"),
+                ("monument", "这座纪念物", "This object is a monument"), ("light-pattern", "全息：", "Holographic:"), ("tattoo", "", "") })
+            {
+                var reveal = new VillageStoryReveal(firstNote, style);
+                var standard = new GetShortDescriptionEvent();
+                var unknown = new GetUnknownShortDescriptionEvent();
+                reveal.HandleEvent(standard);
+                reveal.HandleEvent(unknown);
+                string display = standard.Postfix.ToString();
+                Check(display == unknown.Postfix.ToString() && (style == "tattoo" ? display == "" :
+                    display.Contains(chinese ? zh : en) && display.Contains(chinese ? "{{M|故枝}}" : "{{M|Old Branch}}") && display.Contains(first)
+                    && display.Contains(StatusMark) == chinese), "The original look paths lost a village inscription style: " + display);
+                if (style is "painting" or "engraving")
+                {
+                    var name = new GetDisplayNameEvent();
+                    reveal.HandleEvent(name);
+                    string adjective = style == "painting" ? (chinese ? "{{painted|彩绘的}}" : "{{painted|painted}}")
+                        : chinese ? "{{engraved|雕饰的}}" : "{{engraved|engraved}}";
+                    Check(name.DB.ContainsKey(adjective), "The original display name did not use its existing style XML: " + adjective);
+                }
+            }
+            var discovery = new VillageStoryReveal(firstNote, "engraving");
+            firstNote.Revealed = false;
+            villageNoticeViews.Clear();
+            discovery.FireEvent(Event.New("AfterLookedAt"));
+            Check(discovery.bLookedAt && firstNote.Revealed && firstNote.Text == first + "|751", "The inscription changed note discovery or its stored source.");
+            Check(villageNoticeViews.Count == 1 && villageNoticeViews[0].Contains(chinese ? "你把这条信息记在日志" : "You note this piece of information")
+                && villageNoticeViews[0].Contains(chinese ? "故枝" : "Old Branch"),
+                "Unexpected village discovery notice: " + string.Join(" / ", villageNoticeViews));
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            game.sultanHistory = priorHistory;
+            game.StringGameState = priorState;
+            JournalAPI.VillageNotes = priorNotes;
+            villageNoticeViews.Clear();
+        }
+        Console.WriteLine("Village books and inscriptions: stock volumes and collections, read order, both tattoo closures and all look styles passed.");
+    }
+
     private static void VerifyVillageSpeech(bool chinese, string catalog)
     {
         const string ns = "HallelujahJeff.QudZhWorkshopProbe.";

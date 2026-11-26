@@ -601,3 +601,11 @@
 06007416,XRL.World.ZoneBuilders.VillageBase.placeStories,0.197.0,普通村史提问和回答,覆盖报信人和村史机器人的原摘要及正文入口。保留编号与事件后缀字段。
 0600749D,XRL.World.ZoneBuilders.VillageCodaBase.placeStories,0.197.0,尾声村史提问和回答,复用同一正文和提问模板，核对原颜色与同一对话出口。
 060026DC,Qud.API.JournalVillageNote.GetShortText,0.197.0,村史日志正文,双语核对六条固定村史、带色动态正文与原存储字段。
+06007417,XRL.World.ZoneBuilders.VillageBase.generateHistoryBooks,0.198.0,普通村史书,双语实跑两卷标题和正文。保持罗马卷号、书封配色和原纪事编号。
+06007418,XRL.World.ZoneBuilders.VillageBase.generatePreacherBook,0.198.0,普通村史合集,双语实跑同两条故事的序与纪事编号。
+0600749E,XRL.World.ZoneBuilders.VillageCodaBase.generateHistoryBooks,0.198.0,尾声村史书,复用村史中文书名及单卷书首。保留原卷号和书封颜色。
+0600749F,XRL.World.ZoneBuilders.VillageCodaBase.generatePreacherBook,0.198.0,尾声村史合集,原书首、换行和故事顺序逐项核对。
+060096C9,XRL.World.Parts.VillageHistoryBook.HandleEvent,0.198.0,新生成村史书阅读,实跑原 Read 操作，核对先打开中文书页再解锁原纪事编号。
+06007416,XRL.World.ZoneBuilders.VillageBase.placeStories,0.198.0,普通村庄纹饰,运行原纹饰委托，确认正文、主色、辅色及防重复。
+0600749D,XRL.World.ZoneBuilders.VillageCodaBase.placeStories,0.198.0,尾声村庄纹饰,纹饰共用原模板及日志正文。验证原色标和发现编号。
+0600A162,XRL.World.Parts.VillageStoryReveal.HandleEvent,0.198.0,村史铭刻检视,已鉴定与未鉴定入口都实跑彩绘、镌刻、纪念物和全息。

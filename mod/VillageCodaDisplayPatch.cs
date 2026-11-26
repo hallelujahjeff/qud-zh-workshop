@@ -78,10 +78,21 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     {
         private static readonly char[] SentenceEnds = { '。', '？', '！' };
 
-        private static IEnumerable<MethodBase> TargetMethods() => new[] {
-            AccessTools.DeclaredMethod(typeof(VillageBase), nameof(VillageBase.placeStories)),
-            AccessTools.DeclaredMethod(typeof(VillageCodaBase), nameof(VillageCodaBase.placeStories)),
-        };
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            foreach (var owner in new[] { typeof(VillageBase), typeof(VillageCodaBase) })
+            {
+                yield return AccessTools.DeclaredMethod(owner, nameof(VillageBase.placeStories));
+                yield return AccessTools.DeclaredMethod(owner, nameof(VillageBase.generateHistoryBooks));
+                yield return AccessTools.DeclaredMethod(owner, nameof(VillageBase.generatePreacherBook));
+                yield return StoryDecorator(owner);
+            }
+            yield return AccessTools.DeclaredConstructor(typeof(VillageStoryReveal), new[] { typeof(JournalVillageNote), typeof(string) });
+        }
+
+        internal static MethodInfo StoryDecorator(Type owner)
+            => owner.GetNestedTypes(BindingFlags.NonPublic).SelectMany(AccessTools.GetDeclaredMethods)
+                .Single(method => method.Name == "<placeStories>b__0");
 
         internal static string Body(JournalVillageNote note)
         {
@@ -102,6 +113,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static string StoryOptionBody(JournalVillageNote note) => QuestText.IsChinese ? Body(note) : note.Text.Split('|')[0];
 
+        private static string CollectionStory(JournalVillageNote note)
+            => QuestText.IsChinese ? NativeParameterReplacers.StripRoundMarks(Body(note)) : note.Text;
+
         private static string StorySnippet(JournalVillageNote note, int spaces, int characters)
         {
             if (!QuestText.IsChinese)
@@ -116,26 +130,31 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return plain.Substring(0, length);
         }
 
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
             var text = AccessTools.Field(typeof(IBaseJournalEntry), nameof(IBaseJournalEntry.Text));
             var snippet = AccessTools.DeclaredMethod(typeof(global::Extensions), nameof(global::Extensions.Snippet));
             var split = AccessTools.DeclaredMethod(typeof(string), nameof(string.Split), new[] { typeof(char), typeof(StringSplitOptions) });
-            var information = AccessTools.DeclaredMethod(typeof(ConversationsAPI), nameof(ConversationsAPI.addSimpleRootInformationOption));
+            bool collection = original.Name == nameof(VillageBase.generatePreacherBook);
             for (int i = 0; i < code.Count; i++)
             {
                 var op = code[i];
-                if (op.LoadsField(text) && i + 6 < code.Count)
+                if (op.LoadsField(text))
                 {
-                    if (code[i + 1].LoadsConstant('|') && code[i + 2].LoadsConstant(0) && code[i + 3].Calls(split)
-                        && code[i + 4].LoadsConstant(0) && code[i + 5].opcode == OpCodes.Ldelem_Ref && code[i + 6].Calls(information))
+                    if (collection)
+                    {
+                        yield return CodeInstruction.Call(typeof(VillageStoryDisplayPatch), nameof(CollectionStory)).MoveLabelsFrom(op);
+                        continue;
+                    }
+                    if (i + 5 < code.Count && code[i + 1].LoadsConstant('|') && code[i + 2].LoadsConstant(0) && code[i + 3].Calls(split)
+                        && code[i + 4].LoadsConstant(0) && code[i + 5].opcode == OpCodes.Ldelem_Ref)
                     {
                         yield return CodeInstruction.Call(typeof(VillageStoryDisplayPatch), nameof(StoryOptionBody)).MoveLabelsFrom(op);
                         i += 5;
                         continue;
                     }
-                    if (code[i + 3].Calls(snippet))
+                    if (i + 3 < code.Count && code[i + 3].Calls(snippet))
                     {
                         var firstArgument = code[++i];
                         firstArgument.labels.AddRange(op.labels);
@@ -145,6 +164,66 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                         continue;
                     }
                 }
+                yield return op;
+            }
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class CodaBookAndTattooDisplayPatch
+    {
+        private const string BookScope = "VillageBase generateHistoryBooks book content";
+        private const string TattooScope = "VillageBase placeStories tattoo";
+        private const string TattooText = "a scene from the history of the village {{M|=villageName=}}{{C|: =story=}}";
+
+        private static IEnumerable<MethodBase> TargetMethods() => new MethodBase[] {
+            AccessTools.DeclaredMethod(typeof(VillageCodaBase), nameof(VillageCodaBase.generateHistoryBooks)),
+            AccessTools.DeclaredMethod(typeof(VillageCodaBase), nameof(VillageCodaBase.generatePreacherBook)),
+            VillageStoryDisplayPatch.StoryDecorator(typeof(VillageCodaBase)),
+        };
+
+        private static string Volume(string prefix, string village, string separator, string roman)
+            => QuestText.IsChinese ? CharacterSheetText.Frame("QudL10n.LOC-011535", "History of =villageName=, Vol. =volumeRoman=",
+                ("villageName", village), ("volumeRoman", roman)) ?? string.Concat(prefix, village, separator, roman)
+                : string.Concat(prefix, village, separator, roman);
+
+        private static string Collection(string prefix, string village)
+            => QuestText.IsChinese ? CharacterSheetText.Frame("QudL10n.LOC-011536", "History of =villageName=",
+                ("villageName", village)) ?? string.Concat(prefix, village) : string.Concat(prefix, village);
+
+        private static string Preface(string prefix, string village, string suffix, bool collection)
+            => QuestText.IsChinese ? CharacterSheetText.Frame(BookScope, collection ? "CodaCollectionPreface" : "CodaVolumePreface",
+                ("villageName", village)) ?? string.Concat(prefix, village, suffix) : string.Concat(prefix, village, suffix);
+
+        private static string Tattoo(string[] parts)
+            => QuestText.IsChinese && parts.Length == 5 && parts[0] == "a scene from the history of the village {{M|"
+                ? CharacterSheetText.Frame(TattooScope, TattooText,
+                    ("villageName", parts[1]), ("story", parts[3])) ?? string.Concat(parts) : string.Concat(parts);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var host = typeof(CodaBookAndTattooDisplayPatch);
+            var two = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+            var three = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            var four = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), Enumerable.Repeat(typeof(string), 4).ToArray());
+            var pack = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            var roman = AccessTools.DeclaredMethod(typeof(Grammar), nameof(Grammar.GetRomanNumeral), new[] { typeof(int) });
+            bool collection = original.Name == nameof(VillageBase.generatePreacherBook);
+            for (int i = 0; i < code.Count; i++)
+            {
+                var op = code[i];
+                if (i > 0 && op.Calls(four) && code[i - 1].Calls(roman))
+                    op.operand = AccessTools.DeclaredMethod(host, nameof(Volume));
+                else if (i >= 3 && collection && op.Calls(two) && code[i - 3].LoadsConstant("History of "))
+                    op.operand = AccessTools.DeclaredMethod(host, nameof(Collection));
+                else if (i > 0 && op.Calls(three) && code[i - 1].LoadsConstant(".}}\n\n"))
+                {
+                    yield return new CodeInstruction(collection ? OpCodes.Ldc_I4_1 : OpCodes.Ldc_I4_0).MoveLabelsFrom(op);
+                    op.operand = AccessTools.DeclaredMethod(host, nameof(Preface));
+                }
+                else if (i >= 2 && op.Calls(pack) && code[i - 2].LoadsConstant("}}"))
+                    op.operand = AccessTools.DeclaredMethod(host, nameof(Tattoo));
                 yield return op;
             }
         }

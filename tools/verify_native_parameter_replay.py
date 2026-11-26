@@ -65,8 +65,8 @@ from reward_and_speech_catalog import (
     PRONOUN_EXCHANGE, PSYCHE, RECEIVE_ITEM, RESHEPH_APPOINTMENT, REWARD, TAKEN_ITEM,
     WATER_RITUAL_FAILURE, WATER_RITUAL_SCOPES, WRAPPER,
 )
-from village_coda_catalog import (ENDING, DISCOVERY, GENERATED_SPEECH, STORY_PROMPTS, VILLAGE_TRADE_SPEECH,
-                                  STRUCTURES as CODA_STRUCTURES)
+from village_coda_catalog import (CODA_BOOK_SCOPES, ENDING, DISCOVERY, GENERATED_SPEECH, INSCRIPTION_SCOPES, STORY_PROMPTS,
+                                  VILLAGE_BOOK_SCOPES, VILLAGE_TATTOO, VILLAGE_TRADE_SPEECH, STRUCTURES as CODA_STRUCTURES)
 from end_game_catalog import CONFIRM, CULT, LEADERBOARD, SAVE_RESULT, SAVED_RUN, SCORE_TITLE, SCOREBOARD
 from creature_notice_catalog import RUNTIME_FIELDS, TEMPERATURES
 from remaining_notice_catalog import (ADJUNCT, BAETYL_FRAMES, CATEGORY_FRAME, CONK, CONSUMED, DEPLOYMENT_NAME_SCOPES, DISASSEMBLY, DISASSEMBLY_ENTRY, DISCHARGE, DISK_DISPLAY, END_LOOKUPS, FOOD_SCOPE, ITEM_NAMING, POWER_DEVICE, POWER_FAILURE, POWER_SWITCH, PROCESSING, RECHARGE, RECOVERY_BLEED_ACTIONS, RECOVERY_NARRATIVE, RECOVERY_SCOPE, RELIC_NAMES, RITUAL, THROWN_IMPACT, TONIC_TARGET, TONIC_USE,
@@ -337,6 +337,7 @@ def verify(game, merged, review, audit, out, payload):
     # These frames run through the stock structure generators with actual object and spice arguments.
     runtime_only.add(CODA_STRUCTURES)
     runtime_only.update(VILLAGE_TRADE_SPEECH | {GENERATED_SPEECH})
+    runtime_only.update(VILLAGE_BOOK_SCOPES | CODA_BOOK_SCOPES | INSCRIPTION_SCOPES | {VILLAGE_TATTOO})
     # These templates run through the native Look and implant events with their original typed arguments.
     runtime_only.update({INSPECT_EFFECT, INSPECT_GENDER, IMPLANT_RULES, IMPLANT_DYNAMIC, IMPLANT_SOCIAL, *INSPECT_LISTS})
     runtime_only.update(IMPLANT_SOFTWARE)
