@@ -51,6 +51,9 @@ WORKSHOP_UPLOADER = "QudL10n.DebugTools.WorkshopUploader"
 MAP_EDITOR = "QudL10n.DebugTools.MapEditor"
 MAP_EDITOR_MENUS = "QudL10n.DebugTools.MapEditorMenus"
 DIALOG_BUTTONS = "QudL10n.DebugTools.CommonDialogButton"
+WISH_DISPATCH = "QudL10n.DebugTools.WishDispatch"
+WISH_OPTION_TEST = WISH_DISPATCH + ".OptionTest"
+WISH_REPORT = "QudL10n.RightPanelLog.Wish.Report"
 MAP_EDITOR_FORMATS = {
     "Brush": ("Brush: {0}", ("brush",)),
     "Hover": ("Mouse Position: {0}, {1}", ("x", "y")),
@@ -654,9 +657,12 @@ def add(catalog, merged, stock_data):
     inputs = source_index(merged)
     fragments = {LEAD, BAETYL, BAETYL + ".AttributePoints", BAETYL + ".MutationPoints", CLONE_NAME}
     scoped = (RITUAL | REPLICA | fragments | JOURNAL_CATEGORIES | COMBAT_DISPLAY | SULTAN_OBJECTS
-              | {RECLAMATION, QUEST_REWARD, OPENING_COLOR, SONNET, WORKSHOP_UPLOADER, MAP_EDITOR, MAP_EDITOR_MENUS, DIALOG_BUTTONS})
+              | {RECLAMATION, QUEST_REWARD, OPENING_COLOR, SONNET, WORKSHOP_UPLOADER, MAP_EDITOR, MAP_EDITOR_MENUS,
+                 DIALOG_BUTTONS, WISH_DISPATCH, WISH_OPTION_TEST})
     entries = {key: CLEAN.sub("", value(inputs[key])) for key in inputs if key[0] in scoped}
     entries[CHECKPOINT_RETIRE] = CLEAN.sub("", value(inputs[CHECKPOINT_RETIRE]))
+    for key in ("Quest", "QuestStep"):
+        entries[WISH_REPORT, key] = CLEAN.sub("", value(inputs[WISH_REPORT, key]))
     for key, (source, parameters) in MAP_EDITOR_FORMATS.items():
         template = entries.pop((MAP_EDITOR, key))
         if set(re.findall(r"=([a-z]+)=", template)) != set(parameters) or "{" in template or "}" in template:

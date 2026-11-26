@@ -924,3 +924,4 @@
 06002589,Overlay.MapEditor.MapEditorView.UpdateSelectedXY,0.248.0,原选区三分支替换各自格式,双语运行无选区、单格、矩形范围并保留原状态。
 0600259D,Overlay.MapEditor.MapEditorView.UpdateTitle,0.248.0,固定标题独立于地图 ID 及文件名,双语核对标题常量绑定。
 0600E41B,Overlay.MapEditor.MapEditorView._ReloadBlueprints.MoveNext,0.248.0,蓝图重载状态复用原协程出口,双语核对重载开始与等待文本。
+06006FE2,XRL.World.Capabilities.Wishing.HandleWish,0.249.0,任务与步骤详情和测试弹窗在原愿望显示调用取译文,双语运行任务与字符表及十种选项布局并回放四种对象查找参数。

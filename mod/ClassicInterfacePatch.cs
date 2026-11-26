@@ -14,6 +14,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.Help;
     using XRL.Language;
     using XRL.UI;
+    using XRL.World;
+    using XRL.World.Capabilities;
     using Calendar = XRL.World.Calendar;
 
     internal static class ClassicInterfaceText
@@ -99,6 +101,183 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 .Any(op => op.operand is MethodInfo method && method.Name == "OpenFilePanelAsync"))
                 code.Insert(title + 1, CodeInstruction.Call(typeof(WorkshopUploaderText), nameof(WorkshopUploaderText.Literal)));
             return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(Wishing), nameof(Wishing.HandleWish))]
+    internal static class WishDispatchDisplayPatch
+    {
+        private const string Scope = "QudL10n.DebugTools.WishDispatch";
+        private const string OptionScope = Scope + ".OptionTest";
+        private const string Report = "QudL10n.RightPanelLog.Wish.Report";
+        private static readonly HashSet<string> Labels = new(StringComparer.Ordinal)
+        {
+            "<Quest Debug>", "(newline)", "charset", "Test1", "Test2", "Test3", "Not found.",
+            "Are you sure you want to RESET ALL YOUR ACHIEVEMENTS?", "You died.",
+            "You were immolated by a dawnglider.", "You were lased to death by a crypt sitter.",
+        };
+
+        private static bool TryFind(string scope, string key, out string text)
+        {
+            text = null;
+            return QuestText.IsChinese && ScopedStringLoadPatch.TryGet(scope, key, out text);
+        }
+
+        private static string Literal(string source) => TryFind(Scope, source, out string text) ? text : source;
+        private static string Option(string source) => TryFind(OptionScope, source, out string text) ? text : source;
+        private static string QuestName(Quest quest) => QuestText.Title(quest, quest.Name);
+
+        private static string[] Actions(string[] options)
+        {
+            for (int i = 0; i < options.Length; i++)
+                options[i] = Literal(options[i]);
+            return options;
+        }
+
+        private static string QuestCaption(string prefix, Quest quest)
+            => TryFind(Scope, prefix == "Debug: " ? "QuestDebug" : "QuestSteps", out string template)
+                ? template.StartReplace().SetArgument("quest", NativeParameterReplacers.StripRoundMarks(QuestName(quest)), Silent: true).ToString()
+                : prefix + quest.Name;
+
+        private static string StepCaption(string prefix, string details)
+            => TryFind(Scope, "QuestStep", out string template)
+                ? template.StartReplace().SetArgument("step", NativeParameterReplacers.StripRoundMarks(details ?? ""), Silent: true).ToString()
+                : prefix + details;
+
+        private static string StepDetails(QuestStep step)
+            => TryFind(Report, "QuestStep", out string template)
+                ? template.StartReplace().SetArgument("id", step.ID ?? "", Silent: true)
+                    .SetArgument("name", step.Name ?? "", Silent: true).SetArgument("text", step.Text ?? "", Silent: true)
+                    .SetArgument("xp", step.XP, Silent: true).SetArgument("done", step.Finished ? "是" : "否", Silent: true).ToString()
+                : step.ToString();
+
+        private static string QuestDetails(Quest quest)
+        {
+            if (!TryFind(Report, "Quest", out string template))
+                return quest.ToString();
+            var text = new System.Text.StringBuilder(template.StartReplace()
+                .SetArgument("id", quest.ID ?? "", Silent: true).SetArgument("name", quest.Name ?? "", Silent: true)
+                .SetArgument("accomplishment", quest.Accomplishment ?? "", Silent: true)
+                .SetArgument("achievement", quest.Achievement ?? "", Silent: true)
+                .SetArgument("bonus", quest.BonusAtLevel ?? "", Silent: true).SetArgument("hagiograph", quest.Hagiograph ?? "", Silent: true)
+                .SetArgument("category", quest.HagiographCategory ?? "", Silent: true).SetArgument("factions", quest.Factions ?? "", Silent: true)
+                .SetArgument("reputation", quest.Reputation ?? "", Silent: true).SetArgument("level", quest.Level, Silent: true)
+                .SetArgument("done", quest.Finished ? "是" : "否", Silent: true)
+                .SetArgument("system", quest.SystemType?.FullName ?? "", Silent: true)
+                .SetArgument("giver", quest.QuestGiverName ?? "", Silent: true)
+                .SetArgument("location", quest.QuestGiverLocationName ?? "", Silent: true)
+                .SetArgument("zone", quest.QuestGiverLocationZoneID ?? "", Silent: true)
+                .SetArgument("reward", quest._dynamicReward?.ToString() ?? "无", Silent: true)
+                .SetArgument("count", quest.StepsByID.Count, Silent: true).ToString());
+            foreach (var step in quest.StepsByID)
+                text.AppendLine().AppendLine().Append(step.Key).AppendLine().Append(StepDetails(step.Value));
+            return text.ToString();
+        }
+
+        private static string FoundParts(string[] parts)
+        {
+            bool body = parts[3] == " body part ";
+            return TryFind(Scope, body ? "FoundBody" : "FoundCell", out string template)
+                ? template.StartReplace().SetArgument("object", parts[0], Silent: true)
+                    .SetArgument(body ? "owner" : "cell", parts[2], Silent: true)
+                    .SetArgument(body ? "part" : "zone", parts[4], Silent: true).ToString()
+                : string.Concat(parts);
+        }
+
+        private static string FoundOwner(string item, string separator, string owner)
+            => TryFind(Scope, "FoundOwner", out string template)
+                ? template.StartReplace().SetArgument("object", item, Silent: true).SetArgument("owner", owner, Silent: true).ToString()
+                : string.Concat(item, separator, owner);
+
+        private static string FoundWithoutContext(string item, string suffix)
+            => TryFind(Scope, "FoundWithoutContext", out string template)
+                ? template.StartReplace().SetArgument("object", item, Silent: true).ToString() : item + suffix;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var name = AccessTools.Field(typeof(Quest), nameof(Quest.Name));
+            var toString = AccessTools.DeclaredMethod(typeof(object), nameof(ToString));
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+            var options = AccessTools.DeclaredMethod(typeof(List<string>), nameof(List<string>.ToArray));
+            int questMenu = code.FindIndex(op => op.LoadsConstant("<Quest Debug>"));
+            int stepMenu = code.FindIndex(op => op.LoadsConstant("Debug step "));
+            int endQuest = code.FindIndex(op => op.LoadsConstant("finishallquests"));
+            int optionStart = code.FindIndex(op => op.LoadsConstant("Title only - short"));
+            int optionEnd = code.FindIndex(op => op.LoadsConstant("checkforpart:"));
+            int foundStart = code.FindIndex(op => op.LoadsConstant("Not found."));
+            int foundEnd = code.FindIndex(op => op.LoadsConstant(" found with no context"));
+            if (questMenu >= 0)
+            {
+                int rootName = code.FindLastIndex(questMenu - 1, Math.Min(30, questMenu), op => op.LoadsField(name));
+                if (rootName >= 0)
+                    Replace(code[rootName], nameof(QuestName));
+            }
+
+            bool actionMenu = false;
+            bool stepCaption = false;
+            for (int i = 0; i < code.Count; i++)
+            {
+                var op = code[i];
+                if (i == stepMenu)
+                {
+                    actionMenu = true;
+                    stepCaption = true;
+                }
+                else if (i > questMenu && i < endQuest && (op.LoadsConstant("Debug: ") || op.LoadsConstant("Pick step from ")))
+                {
+                    actionMenu = op.LoadsConstant("Debug: ");
+                    if (code[i + 4].LoadsField(name) && code[i + 5].Calls(concat))
+                    {
+                        code[i + 4].opcode = OpCodes.Nop;
+                        code[i + 4].operand = null;
+                        Replace(code[i + 5], nameof(QuestCaption));
+                    }
+                }
+                else if (questMenu >= 0 && i > questMenu && i < endQuest && op.Calls(toString))
+                    Replace(op, i < stepMenu ? nameof(QuestDetails) : nameof(StepDetails));
+                else if (stepCaption && op.Calls(concat))
+                {
+                    Replace(op, nameof(StepCaption));
+                    stepCaption = false;
+                }
+                else if (foundStart >= 0 && i > foundStart && i <= foundEnd + 1
+                    && op.operand is MethodInfo method && method.DeclaringType == typeof(string) && method.Name == nameof(string.Concat)
+                    && code[i + 4].operand is MethodInfo popup && popup.DeclaringType == typeof(Popup) && popup.Name == nameof(Popup.ShowFail))
+                {
+                    var parameters = method.GetParameters();
+                    if (parameters.Length == 1 && parameters[0].ParameterType == typeof(string[]))
+                        Replace(op, nameof(FoundParts));
+                    else if (parameters.Length == 3 && parameters.All(p => p.ParameterType == typeof(string)))
+                        Replace(op, nameof(FoundOwner));
+                    else if (op.Calls(concat) && i == foundEnd + 1)
+                        Replace(op, nameof(FoundWithoutContext));
+                }
+
+                yield return op;
+                if (op.opcode == OpCodes.Ldstr && op.operand is string source)
+                {
+                    if (Labels.Contains(source))
+                        yield return Call(nameof(Literal));
+                    else if (optionStart >= 0 && i >= optionStart && i < optionEnd
+                        && (source.StartsWith("Title", StringComparison.Ordinal) || source.StartsWith("Option ", StringComparison.Ordinal)
+                            || source.StartsWith("This is a multi line intro", StringComparison.Ordinal)))
+                        yield return Call(nameof(Option));
+                }
+                else if (actionMenu && i < endQuest && op.Calls(options))
+                {
+                    yield return Call(nameof(Actions));
+                    actionMenu = false;
+                }
+            }
+        }
+
+        private static CodeInstruction Call(string method) => CodeInstruction.Call(typeof(WishDispatchDisplayPatch), method);
+
+        private static void Replace(CodeInstruction code, string method)
+        {
+            code.opcode = OpCodes.Call;
+            code.operand = AccessTools.DeclaredMethod(typeof(WishDispatchDisplayPatch), method);
         }
     }
 

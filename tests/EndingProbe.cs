@@ -844,6 +844,134 @@ internal static partial class QuestPreviewProbe
         Console.WriteLine("Thin World: three native journal writes, five original console rows, garden name and rebirth lookup.");
     }
 
+    private static List<(string Title, string Intro, string[] Rows, char[] Keys, int Spacing, bool Newlines)> wishOptions;
+    private static List<string> wishDetails;
+    private static Queue<int> wishChoices;
+
+    private static bool UseBuiltInWish(ref bool __result)
+    {
+        __result = false;
+        return false;
+    }
+
+    private static bool CaptureWishOptions(string Title, string Intro, IReadOnlyList<string> Options,
+        IReadOnlyList<char> Hotkeys, int Spacing, bool RespectOptionNewlines, ref int __result)
+    {
+        wishOptions.Add((Title, Intro, Options.ToArray(), Hotkeys?.ToArray(), Spacing, RespectOptionNewlines));
+        __result = wishChoices.Count > 0 ? wishChoices.Dequeue() : -1;
+        return false;
+    }
+
+    private static void CaptureWishDetails(string message, string title, string sound, bool copyScrap,
+        bool capitalize, bool dimBackground, bool logMessage, Genkit.Location2D popupLocation)
+        => wishDetails.Add(message);
+
+    private static IEnumerable<CodeInstruction> CaptureWishDetailCalls(IEnumerable<CodeInstruction> instructions)
+    {
+        bool questMenu = false;
+        foreach (var op in instructions)
+        {
+            if (op.LoadsConstant("<Quest Debug>"))
+                questMenu = true;
+            else if (op.LoadsConstant("finishallquests"))
+                questMenu = false;
+            if (questMenu && op.operand is MethodInfo method && method.DeclaringType == typeof(Popup) && method.Name == nameof(Popup.Show))
+                op.operand = EndingFixture(nameof(CaptureWishDetails));
+            yield return op;
+        }
+    }
+
+    private static void VerifyWishDisplays(bool chinese, XRLGame game, string catalog)
+    {
+        const string scope = "QudL10n.DebugTools.WishDispatch";
+        var entries = XDocument.Load(catalog).Descendants("string")
+            .Where(n => ((string)n.Attribute("Context"))?.StartsWith(scope, StringComparison.Ordinal) == true)
+            .ToDictionary(n => ((string)n.Attribute("Context"), (string)n.Attribute("ID")), n => (string)n.Attribute("Value"));
+        string Text(string source, string context = scope) => chinese ? entries[(context, source)] : source;
+        var target = AccessTools.DeclaredMethod(typeof(Wishing), nameof(Wishing.HandleWish));
+        var active = PatchProcessor.GetCurrentInstructions(target);
+        var adapter = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.WishDispatchDisplayPatch");
+        int Calls(string name) => active.Count(op => op.Calls(AccessTools.DeclaredMethod(adapter, name)));
+        Check(Calls("QuestName") == 1 && Calls("QuestCaption") == 2 && Calls("QuestDetails") == 1
+            && Calls("StepCaption") == 1 && Calls("StepDetails") == 2 && Calls("Actions") == 2,
+            "The native wish quest menu and details were not bound.");
+        Check(Calls("FoundParts") == 2 && Calls("FoundOwner") == 1 && Calls("FoundWithoutContext") == 1,
+            "The native object search branches were not bound.");
+        Check(Calls("Literal") == 12, "The native wish literals were not all bound.");
+        var parts = AccessTools.DeclaredMethod(adapter, "FoundParts");
+        string Render(MethodInfo method, params object[] values) => (string)method.Invoke(null, values);
+        string[] body = { "{{G|one}}", " found in ", "owner", " body part ", "left hand" };
+        string[] cell = { "one", " found in ", "(2,3)", " of ", "NULL" };
+        Check(Render(parts, (object)body) == (chinese ? "已找到 {{G|one}}，位于 owner 的部位 left hand。〔第2轮〕" : string.Concat(body))
+            && Render(parts, (object)cell) == (chinese ? "已找到 one，位于区域 NULL 的格子 (2,3)。〔第2轮〕" : string.Concat(cell))
+            && Render(AccessTools.DeclaredMethod(adapter, "FoundOwner"), "one", " found in ", "owner")
+                == (chinese ? "已找到 one，位于 owner 内。〔第2轮〕" : "one found in owner")
+            && Render(AccessTools.DeclaredMethod(adapter, "FoundWithoutContext"), "one", " found with no context")
+                == (chinese ? "已找到 one，但没有位置或持有者信息。〔第2轮〕" : "one found with no context"),
+            "Wish object search lost a parameter, assembly order, or a color.");
+
+        var old = (game.Quests, game.FinishedQuests);
+        var step = new QuestStep { ID = "fixture-step", Name = "Fixture Step", Text = "{{Y|Fixture text}}", XP = 7 };
+        var quest = new Quest { ID = "What's Eating the Watervine?", Name = "What's Eating the Watervine?",
+            StepsByID = new Dictionary<string, QuestStep> { [step.ID] = step } };
+        var fixture = new Harmony("hallelujahjeff.qud.zh.wish.fixture");
+        void Intercept(MethodBase method, string hook)
+            => fixture.Patch(method, prefix: new HarmonyMethod(EndingFixture(hook)) { priority = Priority.Last });
+        try
+        {
+            wishOptions = new();
+            wishDetails = new();
+            wishChoices = new Queue<int>(new[] { 0, 0, 0, 2, 0, 0, -1, -1, -1 });
+            game.Quests = new XRL.Collections.StringMap<Quest> { [quest.ID] = quest };
+            game.FinishedQuests = new XRL.Collections.StringMap<Quest>();
+            Intercept(AccessTools.DeclaredMethod(typeof(XRL.Wish.WishManager), "HandleWish"), nameof(UseBuiltInWish));
+            var popup = active.Select(op => op.operand).OfType<MethodInfo>().First(m => m.DeclaringType == typeof(Popup) && m.Name == nameof(Popup.PickOption));
+            Intercept(popup, nameof(CaptureWishOptions));
+            fixture.Patch(target, transpiler: new HarmonyMethod(EndingFixture(nameof(CaptureWishDetailCalls))) { priority = Priority.Last });
+            Wishing.HandleWish(null, "questdebug");
+            Check(wishOptions.Count == 9 && wishChoices.Count == 0 && wishDetails.Count == 2 && !quest.Finished && !step.Finished,
+                $"Quest debug menu selection order or state changed: {string.Join(" | ", wishOptions.Select(x => x.Title))}, remaining choices {wishChoices.Count}, details {wishDetails.Count}.");
+            string renderedTitle = wishOptions[0].Rows.Single();
+            Check(wishOptions[0].Title == Text("<Quest Debug>") && (chinese ? renderedTitle != quest.Name : renderedTitle == quest.Name)
+                && wishOptions[1].Rows.SequenceEqual(new[] { Text("info"), Text("complete"), Text("steps") })
+                && wishOptions[4].Rows.SequenceEqual(new[] { step.ID })
+                && wishOptions[5].Rows.SequenceEqual(new[] { Text("info"), Text("finish") }),
+                "Quest debug title, action routing or step key changed.");
+            Check(chinese
+                ? wishOptions[1].Title.StartsWith("调试任务「") && wishOptions[4].Title.StartsWith("选择「")
+                    && wishOptions[5].Title.Contains("说明：{{Y|Fixture text}}") && wishOptions[5].Title.Contains("完成：否〔第2轮〕")
+                    && wishDetails[0].Contains("步骤数量：1") && wishDetails[0].Contains("动态奖励：无") && wishDetails[1].Contains("经验值：7")
+                : wishOptions[1].Title == "Debug: " + quest.Name && wishOptions[4].Title == "Pick step from " + quest.Name
+                    && wishOptions[5].Title == "Debug step " + step && wishDetails[0] == quest.ToString() && wishDetails[1] == step.ToString(),
+                "Quest or step details lost the native fields or fallbacks.");
+
+            wishOptions.Clear();
+            Wishing.HandleWish(null, "showcharset");
+            Check(wishOptions.Count == 1 && wishOptions[0].Title == Text("charset")
+                && wishOptions[0].Rows.Length == 255 && wishOptions[0].Rows[9].EndsWith(Text("(newline)")),
+                "The character-set test lost a CP437 row or its newline indicator.");
+
+            wishOptions.Clear();
+            Wishing.HandleWish(null, "optionspop");
+            const string optionScope = scope + ".OptionTest";
+            const string intro = "This is a multi line intro of 3 lines\nThe second line &KColors&r something\nbut probably doesnt bleed?";
+            Check(wishOptions.Count == 10 && wishOptions.Select(x => x.Rows.Length).SequenceEqual(new[] { 3, 3, 3, 3, 3, 3, 3, 16, 28, 28 })
+                && wishOptions.All(x => chinese ? x.Title.EndsWith("〔第2轮〕") && x.Rows.All(r => r.EndsWith("〔第2轮〕")) : x.Title.StartsWith("Title"))
+                && wishOptions[1].Keys.SequenceEqual(new[] { 'a', 'b', 'c' }) && wishOptions[3].Keys.SequenceEqual(wishOptions[1].Keys)
+                && wishOptions[5].Spacing == 1 && !wishOptions[5].Newlines && wishOptions[6].Newlines
+                && wishOptions[8].Intro == Text(intro, optionScope) && wishOptions[8].Intro.Count(c => c == '\n') == 2
+                && wishOptions[8].Intro.Contains("&K") && wishOptions[8].Intro.Contains("&r")
+                && wishOptions[9].Rows[6] == Text("Option g:\nHas multiple lines", optionScope)
+                && wishOptions[8].Newlines && !wishOptions[9].Newlines, "Option tests changed order, hotkeys, spacing, or markup.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            (game.Quests, game.FinishedQuests) = old;
+        }
+        Console.WriteLine("Wishes: native quest menus and details, charset list, ten option layouts and four object search frames.");
+    }
+
     private static void VerifyEndingDisplays(bool chinese, XRLCore core, string catalog)
     {
         const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
@@ -902,6 +1030,7 @@ internal static partial class QuestPreviewProbe
             VerifyRetirementAndMenuLabels(chinese, game);
             VerifyWorkshopUploaderDisplays(chinese, catalog);
             VerifyMapEditorDisplays(chinese, catalog);
+            VerifyWishDisplays(chinese, game, catalog);
             VerifyThinWorldSceneText(chinese);
             Slice(credits, nameof(CreditsCaptionSlice));
             Slice(summary, nameof(SummaryCaptionSlice));
