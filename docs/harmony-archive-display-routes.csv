@@ -767,3 +767,17 @@
 06003C09,XRL.Liquids.Parts.DiseaseOnGoingProne.ObjectGoingProne,0.217.0,污液接触提示,双语实跑同一默认模板及 Ooze 配置值。
 06003C3A,XRL.Liquids.Parts.PoisonOnGoingProne.ObjectGoingProne,0.217.0,有毒液接触提示,双语实跑浅液静默及深液提示，核对原豁免。
 06003C45,XRL.Liquids.Parts.RustOnGoingProne.ObjectGoingProne,0.217.0,锈浆接触提示,双语实跑浅液静默及深液提示，核对原豁免。
+06008DAE,XRL.World.Effects.SporeCloudPoison.HandleEvent,0.218.0,孢子伤害,原共用伤害出口实跑已结算伤害、英文回退和同一来源。
+06008DE2,XRL.World.Effects.Stressed.HandleEvent,0.218.0,肾上腺负荷伤害,通过原伤害出口验证自身伤害、属性和既有死因字段。
+06009A64,XRL.World.Parts.Engulfing.PerformDamage,0.218.0,被吞没时受到的伤害,双语实跑原吞没与封闭部件的伤害调用、拥有者和结算结果。
+06009CE9,XRL.World.Parts.RunOver.PerformCharge,0.218.0,碾压伤害,复用归档有来源和无来源句式。实跑原观察者零伤害输出。
+0600A799,XRL.World.Parts.DamageContents.DoDamageContentsItem,0.218.0,物件内含物伤害,原伤害输出接收同一来源及视角。双语验证带色物件名。
+0600AF25,XRL.World.Parts.ElementalDamage.FireEvent,0.218.0,元素武器伤害,详细伤害分支实跑原持有者、武器和寒冷颜色，沿用简短分支已有输出。
+0600C3A8,XRL.World.Parts.Skill.Smash_Floor.FireEvent,0.218.0,投射物撞击伤害,双语实跑无来源和零伤害，复用结算出口。
+0600C849,XRL.World.Parts.Mutation.Disintegration.Disintegrate,0.218.0,崩解伤害,原版和语言包的原因两种值均纳入专属伤害类型，核对只显示原因的分支。
+0600C996,XRL.World.Parts.Mutation.StunningForce.Concussion,0.218.0,震慑冲击伤害,验证自身冲击、零伤害和英文回退。
+0600C9A9,XRL.World.Parts.Mutation.SunderMind.Tick,0.218.0,精神攻击累计创伤,核对普通观察者的伤害、来源和原死亡原因。
+06009217,XRL.World.Parts.Physics.ProcessTakeDamage,0.218.0,玩家和同伴的普通致命伤害,复核已有濒死、死亡记录和结果名，原死亡原因保留于游戏对象。
+0600928E,XRL.World.Parts.Physics.CheckHP,0.218.0,致命自伤、外源和现实冲击,复核已有条件、现实击杀成就和死亡弹窗、纪事及结算。
+06008CE1,XRL.World.Effects.ShadeOil_Tonic.ApplyOverdose,0.218.0,影油过量显影,核对既有双生体显示出口和过量消息。
+0600B15D,XRL.World.Parts.GlitchOnHit.FireEvent,0.218.0,命中引发转化,核对原设置进入 GlitchObject 和 TransmuteObject，测试有色主体和目标。

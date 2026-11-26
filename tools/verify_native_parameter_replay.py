@@ -589,6 +589,32 @@ def verify(game, merged, review, audit, out, payload):
         if (context, key) in fields:
             fixtures.append({"name": f"Equipment notice / {context} / {key}", "context": context, "id": key,
                              "reader": "stock-string-frame", "arguments": arguments, "expected": expected, "suffix": STATUS_MARK})
+    sources = log_scope + "DamageSources"
+    source_examples = [(sources, key, {"owner": "{{Y|敌人}}的", "item": "{{G|齿轮}}"}, expected)
+                       for key, expected in (
+                           ("Spores", "{{Y|敌人}}的孢子"), ("Adrenal", "肾上腺压力"),
+                           ("Projectile", "{{Y|敌人}}的投射物"), ("Disintegration", "{{Y|敌人}}的崩解"),
+                           ("Concussion", "{{Y|敌人}}的震慑冲击"), ("PsychicTrauma", "{{Y|敌人}}的精神攻击累积的创伤"),
+                           ("Contents", "{{G|齿轮}}"), ("Elemental", "{{Y|敌人}}的{{G|齿轮}}"),
+                       )]
+    source_examples.extend((
+        (sources, "Fragment", {"cause": "{{G|齿轮}}"}, "，源于{{G|齿轮}}。"),
+        (sources, "Positive", {"target": "你", "cause": "孢子", "amount": 1, "damageType": "{{icy|cold damage}}"},
+         "你因孢子受到1点{{icy|寒冷伤害}}。"),
+        (sources, "Zero", {"target": "{{Y|旅伴}}", "cause": "自己的震慑冲击"}, "{{Y|旅伴}}没有因自己的震慑冲击受到伤害。"),
+    ))
+    for actor, label, cause in (("{{Y|旅伴}}", "Named", "遭{{G|载具}}碾压"), ("你", "Unknown", "遭到碾压")):
+        scope = log_scope + "LOC-013313"
+        arguments = {"target": actor, "source": "{{G|载具}}", "amount": 4, "damageType": "damage"}
+        source_examples.extend((
+            (scope, "Fragment." + label, arguments, "遭到{{G|载具}}碾压。" if label == "Named" else "遭到碾压。"),
+            (scope, "Positive." + label, arguments, actor + "因" + cause + "受到4点伤害。"),
+            (scope, "Zero." + label, arguments, actor + "因" + cause + "没有受到伤害。"),
+        ))
+    for context, key, arguments, expected in source_examples:
+        if (context, key) in fields:
+            fixtures.append({"name": f"Damage source / {context} / {key}", "context": context, "id": key,
+                             "reader": "stock-string-frame", "arguments": arguments, "expected": expected, "suffix": STATUS_MARK})
     tested = {(case["context"], case["id"]) for case in fixtures}
     completed_actions = QUEST_ACTION + ".Completed"
     for action, frame in QUEST_ACTION_COMPLETED.items():

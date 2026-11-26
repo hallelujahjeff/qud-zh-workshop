@@ -66,12 +66,18 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
-    [HarmonyPatch(typeof(Enclosing), nameof(Enclosing.PerformDamage))]
+    [HarmonyPatch]
     internal static class EnclosureDamageSourcePatch
     {
         private const string Stock = "from %O!";
         internal const string Scope = "QudL10n.RightPanelLog.LOC-013317";
         internal static readonly string Message = new string(Stock.ToCharArray());
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(Enclosing), nameof(Enclosing.PerformDamage));
+            yield return AccessTools.DeclaredMethod(typeof(Engulfing), nameof(Engulfing.PerformDamage));
+        }
 
         private static string Source() => QuestText.IsChinese ? Message : Stock;
 

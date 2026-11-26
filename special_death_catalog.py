@@ -10,6 +10,8 @@ from status_notice_catalog import MARK
 SCOPE = "QudL10n.RightPanelLog.DeathReason.Special"
 SPECIAL = "QudL10n.RightPanelLog.SpecialDeath"
 DAMAGE = "QudL10n.RightPanelLog.LegacyDamage"
+SOURCES = "QudL10n.RightPanelLog.DamageSources"
+RUN_OVER = "QudL10n.RightPanelLog.LOC-013313"
 EXPLOSION_DEATH = "QudL10n.CombatDamage.ExplosionDeath"
 EXPLOSION_DEATH_KEYS = {"ExplodedBy", "Named", "NamedBy", "NamedSelf", "Unknown", "UnknownBy", "UnknownSelf"}
 COLLISION = "QudL10n.RightPanelLog.Collision"
@@ -81,6 +83,24 @@ def add(catalog, merged):
     root = ET.fromstring(catalog)
     existing = {(node.get("Context") or "", node.get("ID")): node for node in root.iter("string")}
     inputs = source_index(merged)
+    for key, text in {
+        "Spores": "=owner=孢子",
+        "Adrenal": "肾上腺压力",
+        "Projectile": "=owner=投射物",
+        "Disintegration": "=owner=崩解",
+        "Concussion": "=owner=震慑冲击",
+        "PsychicTrauma": "=owner=精神攻击累积的创伤",
+        "Contents": "=item=",
+        "Elemental": "=owner==item=",
+        "Fragment": "，源于=cause=。",
+        "Positive": "=target=因=cause=受到=amount=点=damageType|reviewZhDamageType=。",
+        "Zero": "=target=没有因=cause=受到伤害。",
+    }.items():
+        ET.SubElement(root, "string", Context=SOURCES, ID=key, Value=text + MARK, QudL10nScoped="true")
+    for (scope, key), node in inputs.items():
+        if scope == RUN_OVER:
+            ET.SubElement(root, "string", Context=scope, ID=key, Value=CLEAN.sub("", value(node)) + MARK,
+                          QudL10nScoped="true")
     entries = {key: (SPECIAL, slot) for key, slot in FIXED.items()}
     entries.update(OTHER)
     entries.update({"@" + key: (SPECIAL, key) for key in TARGETED})

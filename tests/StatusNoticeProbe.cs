@@ -869,7 +869,8 @@ internal static partial class QuestPreviewProbe
         const string attack = "from %t attack.";
         const string stab = "from %t impalement.";
         void Hit(string raw, int amount, GameObject victim, GameObject source, string damageType,
-            bool fragment, bool silent, string zh, string english, bool ignoreVisibility = true, string attributes = "Bludgeoning")
+            bool fragment, bool silent, string zh, string english, bool ignoreVisibility = true, string attributes = "Bludgeoning",
+            GameObject objectSource = null, GameObject perspective = null)
         {
             var damage = new Damage(amount);
             damage.AddAttributes(attributes + " IgnoreResist");
@@ -877,6 +878,7 @@ internal static partial class QuestPreviewProbe
             var request = Event.New("TakeDamage").SetParameter("Damage", damage).SetParameter("Message", raw)
                 .SetParameter("DeathReason", reason).SetParameter("ThirdPersonDeathReason", "The fixture died.")
                 .SetParameter("Owner", source).SetParameter("Attacker", source).SetParameter("ShowDamageType", damageType)
+                .SetParameter("Source", objectSource).SetParameter("Perspective", perspective)
                 .SetFlag("IgnoreVisibility", ignoreVisibility).SetFlag("NoSetTarget", true).SetFlag("NoDamageMessage", fragment)
                 .SetFlag("ShowForInanimate", !victim.IsPlayer()).SetFlag("SilentIfNoDamage", silent);
             int before = victim.hitpoints;
@@ -901,6 +903,40 @@ internal static partial class QuestPreviewProbe
         Hit(attack, 2, player, hazard, "{{icy|cold damage}}", false, false,
             "你因尖刺的攻击受到2点{{icy|寒冷伤害}}。", "You take 2 {{icy|cold damage}} from the spike trap's attack.");
         Hit(stab, 3, hazard, player, "damage", false, false, "尖刺因你的穿刺受到3点伤害。", "The spike trap takes 3 damage from your impalement.");
+        int playerPenalty = player.GetStat("Hitpoints").Penalty;
+        int hazardPenalty = hazard.GetStat("Hitpoints").Penalty;
+        Hit("from %t spores!", 1, player, hazard, "damage", false, false, "你因尖刺的孢子受到1点伤害。",
+            "You take 1 damage from the spike trap's spores!", attributes: "Poison Gas Fungal Spores Unavoidable");
+        Hit("from %t adrenal stress!", 1, player, player, "damage", false, false, "你因肾上腺压力受到1点伤害。",
+            "You take 1 damage from your adrenal stress!", attributes: "Metabolic Unavoidable");
+        Hit("being run over by %O.", 0, hazard, player, "damage", false, false, "尖刺因遭你碾压没有受到伤害。",
+            "The spike trap takes no damage being run over by you.");
+        Hit("from %t projectile.", 0, player, null, "damage", false, false, "你没有因投射物受到伤害。",
+            "You take no damage from the projectile.");
+        Hit(chinese ? "来自 %t 的崩解！" : "from %t disintegration!", 0, player, hazard, "damage", true, false,
+            "，源于尖刺的崩解。", "from the spike trap's disintegration!", attributes: "Disintegration");
+        Hit("from %t stunning force!", 0, player, player, "damage", false, false, "你没有因自己的震慑冲击受到伤害。",
+            "You take no damage from your stunning force!", attributes: "Concussion");
+        Hit("from the cumulative trauma of %t mental assault!", 1, hazard, player, "damage", false, false,
+            "尖刺因你的精神攻击累积的创伤受到1点伤害。", "The spike trap takes 1 damage from the cumulative trauma of your mental assault!",
+            attributes: "Mental Psionic Unavoidable");
+        var equipment = CookbookObject("DamageSourceFixture", chinese ? "{{G|齿轮}}" : "{{G|gear}}");
+        var contents = equipment.AddPart(new DamageContents(), DoRegistration: false);
+        string contentsCause = "from " + equipment.t() + ".";
+        Hit(contentsCause, 0, player, null, "damage", false, false, "你没有因{{G|齿轮}}受到伤害。", "You take no damage " + contentsCause,
+            objectSource: equipment, perspective: equipment);
+        equipment.RemovePart(contents);
+        equipment.AddPart(new ElementalDamage(), DoRegistration: false);
+        string elementalCause = "from " + hazard.poss(equipment) + ".";
+        Hit(elementalCause, 1, player, hazard, "{{icy|cold damage}}", false, false,
+            "你因尖刺的{{G|齿轮}}受到1点{{icy|寒冷伤害}}。", "You take 1 {{icy|cold damage}} " + elementalCause,
+            attributes: "Cold", objectSource: equipment);
+        var engulfing = AccessTools.DeclaredMethod(typeof(Engulfing), nameof(Engulfing.PerformDamage));
+        var engulfingSource = AccessTools.DeclaredMethod(typeof(EnclosureDamageSourcePatch), "Source");
+        Check(PatchProcessor.GetCurrentInstructions(engulfing).Count(op => op.Calls(engulfingSource)) == 1,
+            "Swallowing damage did not join the stock enclosure text route.");
+        player.GetStat("Hitpoints").Penalty = playerPenalty;
+        hazard.GetStat("Hitpoints").Penalty = hazardPenalty;
         Hit("from %t shrapnel.", 2, player, hazard, "damage", false, false,
             "你因尖刺的破片受到2点伤害。", "You take 2 damage from the spike trap's shrapnel.");
         const string rocks = "from falling rocks! {{Y|(x12)}}";
@@ -1006,18 +1042,26 @@ internal static partial class QuestPreviewProbe
                 prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), nameof(CaptureImpactDamage))));
             var enclosure = new Enclosing { ParentObject = hazard, Damage = "2", DamageAttributes = "Bludgeoning IgnoreResist",
                 DamageBloodSplatterChance = 0 };
-            int beforeEnclosure = player.hitpoints;
-            stepOutput.Clear();
-            impactRequests.Clear();
-            Check(enclosure.PerformDamage(player) && player.hitpoints == beforeEnclosure - 2, "The native enclosure roll or HP change failed.");
-            var e = impactRequests.Single().Event;
-            Check(e.GetParameter<Damage>("Damage").Amount == 2 && e.GetGameObjectParameter("Owner") == hazard
-                && e.GetStringParameter("Message") == enclosureRaw
-                && (!chinese || ReferenceEquals(e.GetStringParameter("Message"), enclosureSource)),
-                "The native enclosure damage message or owner was changed.");
-            Check(ColorUtility.StripFormatting(stepOutput.Single().Message)
-                == (chinese ? "你因尖刺受到2点伤害。" + StatusMark : "You take 2 damage from the spike trap!"),
-                "The native enclosure damage event did not reach the original display sink.");
+            var swallow = new Engulfing { ParentObject = hazard, Damage = enclosure.Damage, DamageAttributes = enclosure.DamageAttributes,
+                DamageBloodSplatterChance = 0 };
+            var health = player.GetStat("Hitpoints");
+            int penalty = health.Penalty;
+            foreach (var perform in new Func<GameObject, bool>[] { enclosure.PerformDamage, swallow.PerformDamage })
+            {
+                health.Penalty = penalty;
+                int beforeEnclosure = player.hitpoints;
+                stepOutput.Clear();
+                impactRequests.Clear();
+                Check(perform(player) && player.hitpoints == beforeEnclosure - 2, "The native enclosure roll or HP change failed.");
+                var e = impactRequests.Single().Event;
+                Check(e.GetParameter<Damage>("Damage").Amount == 2 && e.GetGameObjectParameter("Owner") == hazard
+                    && e.GetStringParameter("Message") == enclosureRaw
+                    && (!chinese || ReferenceEquals(e.GetStringParameter("Message"), enclosureSource)),
+                    "The native enclosure damage message or owner was changed.");
+                Check(ColorUtility.StripFormatting(stepOutput.Single().Message)
+                    == (chinese ? "你因尖刺受到2点伤害。" + StatusMark : "You take 2 damage from the spike trap!"),
+                    "The native enclosure or swallowing event missed the original display sink.");
+            }
         }
         finally
         {
@@ -1027,6 +1071,7 @@ internal static partial class QuestPreviewProbe
         }
         System.Console.WriteLine("Default damage: original StringBuilder overload, raw event and both player and observer display sites verified.");
         System.Console.WriteLine("Enclosure damage: native source, all six frames, self/source names, visibility, raw event and HP passed.");
+        System.Console.WriteLine("Reviewed damage causes: nine legacy producers, three message shapes, source names, and native swallowing damage passed.");
     }
 
     private static GameObject liquidDamageTarget;

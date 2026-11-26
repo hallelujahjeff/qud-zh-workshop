@@ -676,6 +676,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     {
         private const string LegacyScope = "QudL10n.RightPanelLog.LegacyDamage";
         private const string ChargeScope = "QudL10n.RightPanelLog.ChargeDamage";
+        private const string SourceScope = "QudL10n.RightPanelLog.DamageSources";
+        private const string RunOverScope = "QudL10n.RightPanelLog.LOC-013313";
         private static readonly (string Anchor, int Before)[] DisplaySites = {
             ("Physics TakeDamage Message - Pre-Completed", 13),
             ("Physics TakeDamage Message - Player", 14),
@@ -689,6 +691,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return original;
             if (fragment && MeleeNoticeText.DisplayHit(raw, source, physics.ParentObject) is string hit)
                 return hit;
+            if (DamageSource(raw, physics.ParentObject, source, damage, damageType, fragment, request) is string detailed)
+                return detailed;
             if (ChargeDamage(raw, physics.ParentObject, source, damage.Amount, damageType, fragment) is string charge)
                 return charge;
             if (CirculatoryNoticeText.DamageKind(raw, damage) is string loss)
@@ -821,6 +825,50 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     damageType = "{{icy|cold damage}}";
             }
             return builder.SetArgument("source", attacker, Silent: true).SetArgument("damageType", damageType ?? "damage", Silent: true).ToString();
+        }
+
+        private static string DamageSource(string raw, GameObject target, GameObject source, Damage damage,
+            string damageType, bool fragment, Event request)
+        {
+            string key = raw switch
+            {
+                "from %t spores!" when damage.HasAttribute("Spores") => "Spores",
+                "from %t adrenal stress!" when damage.HasAttribute("Metabolic") => "Adrenal",
+                "being run over by %O." => "RunOver",
+                "from %t projectile." => "Projectile",
+                "from %t disintegration!" or "来自 %t 的崩解！" when damage.HasAttribute("Disintegration") => "Disintegration",
+                "from %t stunning force!" when damage.HasAttribute("Concussion") => "Concussion",
+                "from the cumulative trauma of %t mental assault!" when damage.HasAttribute("Psionic") => "PsychicTrauma",
+                _ => null,
+            };
+            GameObject objectSource = null;
+            if (key == null && raw != "from %t attack." && raw?.StartsWith("from ", StringComparison.Ordinal) == true
+                && raw.EndsWith(".", StringComparison.Ordinal))
+            {
+                objectSource = request.GetGameObjectParameter("Source");
+                if (objectSource?.GetPart<DamageContents>() != null && objectSource == request.GetGameObjectParameter("Perspective") && source == null)
+                    key = "Contents";
+                else if (objectSource?.GetPart<ElementalDamage>() != null && source != null)
+                    key = "Elemental";
+            }
+            if (key == null)
+                return null;
+
+            string shape = fragment ? "Fragment" : damage.Amount > 0 ? "Positive" : "Zero";
+            string actor = fragment ? "" : CombatNoticeText.Actor(target);
+            if (!fragment && !target.IsPlayer() && target.Holder is GameObject holder)
+                actor = CombatNoticeText.Actor(holder) + "的" + actor;
+            string number = damage.Amount.ToString(CultureInfo.InvariantCulture);
+            string origin = source == null ? "" : source == target ? "自己" : CombatNoticeText.Actor(source);
+            if (key == "RunOver")
+                return CharacterSheetText.Frame(RunOverScope, shape + (source == null ? ".Unknown" : ".Named"),
+                    ("target", actor), ("source", origin), ("amount", number), ("damageType", damageType ?? "damage"));
+
+            string cause = CharacterSheetText.Frame(SourceScope, key,
+                ("owner", origin.Length == 0 ? "" : origin + "的"),
+                ("item", objectSource == null ? null : CombatNoticeText.Name(objectSource)));
+            return cause == null ? null : CharacterSheetText.Frame(SourceScope, shape,
+                ("target", actor), ("cause", cause), ("amount", number), ("damageType", damageType ?? "damage"));
         }
 
         private static string ChargeDamage(string raw, GameObject target, GameObject source, int amount, string damageType, bool fragment)
