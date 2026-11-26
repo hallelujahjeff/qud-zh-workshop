@@ -1231,7 +1231,7 @@ internal static partial class QuestPreviewProbe
                 int site = (int)current[i - 1].operand;
                 hooks[site] = hooks.TryGetValue(site, out int count) ? count + 1 : 1;
             }
-        Check(rules.Length == 55 && hooks.Count == rules.Length && current.Count(op => op.Calls(AccessTools.Method(frame, "CouncilLabel"))) == 6,
+        Check(rules.Length == 59 && hooks.Count == rules.Length && current.Count(op => op.Calls(AccessTools.Method(frame, "CouncilLabel"))) == 6,
             "A native wish output or council demo choice is missing: verified " + hooks.Count + "/" + rules.Length
                 + ", missing " + string.Join(",", Enumerable.Range(0, rules.Length).Where(i => !hooks.ContainsKey(i))));
         for (int site = 0; site < rules.Length; site++)
@@ -1244,7 +1244,8 @@ internal static partial class QuestPreviewProbe
             Check(hooks[site] == (key == "Part?" ? 2 : 1), "Wrong number of bindings for " + loc);
             foreach (bool alternate in new[] { false, true })
             {
-                var args = Enumerable.Range(0, arity == 0 ? 5 : arity).Select(i => i == 0 ? "{{C|样例}}" : "arg" + i).ToArray();
+                var args = Enumerable.Range(0, arity == 0 ? (key == "Report.ZoneName" ? 21 : 5) : arity)
+                    .Select(i => i == 0 ? "{{C|样例}}" : "arg" + i).ToArray();
                 string context = scope;
                 string id = key;
                 if (id == "Statement")
@@ -1271,13 +1272,17 @@ internal static partial class QuestPreviewProbe
                 }
                 if (key == "BooleanState" || key == "ToggleState")
                     args[2] = key == "BooleanState" ? (alternate ? "True" : "False") : (alternate ? "yes" : "no");
+                if (id == "ZoneName")
+                    foreach (int slot in new[] { 9, 15, 17, 19 })
+                        args[slot] = alternate ? "True" : "False";
                 string expected = string.Concat(args);
                 if (chinese)
                 {
                     expected = entries[(context, id)];
                     foreach (var (name, slot) in parameters)
                     {
-                        string value = name == "state" ? (alternate ? "是" : "否")
+                        string value = name == "state" || id == "ZoneName" && name is "proper" or "includeContext" or "includeStratum" or "namedByPlayer"
+                            ? (alternate ? "是" : "否")
                             : name == "hint" && alternate ? "{{Y|向导}}:17" : args[slot];
                         expected = expected.Replace("=" + name + "=", value);
                     }
@@ -1316,12 +1321,79 @@ internal static partial class QuestPreviewProbe
                 && demo.Rows[4] == (chinese ? entries[(council, "Take time to weigh the options.")] : "Take time to weigh the options.")
                 && (!chinese || demo.Rows.All(row => row.EndsWith("〔第2轮〕"))),
                 "Council demo changed its option order, colors or input layout.");
+            VerifyWishReports(chinese, who, current, wishDetails);
         }
         finally
         {
             fixture.UnpatchAll(fixture.Id);
         }
-        Console.WriteLine("Wish diagnostics: 55 native outputs, both state and optional branches, and the five-choice council demo passed.");
+        Console.WriteLine("Wish diagnostics: 59 native outputs, both state and optional branches, and the five-choice council demo passed.");
+    }
+
+    private static void VerifyWishReports(bool chinese, GameObject who, List<CodeInstruction> current, List<string> output)
+    {
+        var patch = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.WishReportDisplayPatch");
+        MethodInfo Hook(string name) => AccessTools.DeclaredMethod(patch, name);
+        object Render(string name, params object[] args) => Hook(name).Invoke(null, args);
+        foreach (var (hook, count) in new[] { ("Cooldown", 1), ("Number", 2), ("FoundObject", 1), ("MissingObject", 1),
+            ("Being", 1), ("Record", 2), ("BodyPartText", 3), ("Follower", 2) })
+            Check(current.Count(op => op.Calls(Hook(hook))) == count, "Missing original wish report call: " + hook);
+        var parts = current.Select((op, i) => i).Where(i => current[i].Calls(Hook("BodyPartText")))
+            .Select(i => (string)current[i - 1].operand);
+        Check(parts.SequenceEqual(new[] { "IntegralBodyPart", "AttachedBodyPart", "FixedBodyPart" }), "Body part prompts changed original branches.");
+        output.Clear();
+        foreach (string command in new[] { "showcooldownminima", "testcardinal", "testordinal" })
+            Wishing.HandleWish(who, command);
+        Check(output.Count == 3 && output[0].StartsWith(chinese ? "20：最低 " : "20: ")
+            && output[0].Split('\n', StringSplitOptions.RemoveEmptyEntries).Length == 11
+            && output.Skip(1).All(report => report.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length == 151
+                && report.Contains(chinese ? "\n150：" : "\n150: ")),
+            "Wish numerical report changed its original iteration or row order.");
+        using var buffer = TextBuilder.Get();
+        Render("MissingObject", buffer, "Fixture: A");
+        Check(buffer.ToString() == (chinese ? "当前区域未找到「Fixture: A」。〔第2轮〕" : "no Fixture: A found in zone"), "Missing object lost its original ID.");
+        buffer.Clear();
+        Render("FoundObject", buffer, 9, 23);
+        Check(buffer.ToString() == (chinese ? "坐标（9，23）〔第2轮〕" : "9 23"), "Two coordinates changed order.");
+        var worship = new Worshippable { Name = "{{Y|Fixture}}", Faction = "TEST", Sources = "story", Blueprints = "BL", Power = 14 };
+        var tracking = new WorshipTracking { Name = "{{Y|Fixture}}", Faction = "TEST", Devoted = true, Times = 5, First = 123, Last = 789 };
+        Check((string)Render("Being", worship) == (chinese ? "名称：{{Y|Fixture}}\n派系：TEST\n来源：story\n蓝图：BL\n力量：14〔第2轮〕" : worship.ToString())
+            && (string)Render("Record", tracking) == (chinese ? "名称：{{Y|Fixture}}\n派系：TEST\n虔诚：是\n次数：5\n首次：123\n最近：789〔第2轮〕" : tracking.ToString()),
+            "Worship report lost colors or changed the original tracking values.");
+        var body = new XRL.World.Anatomy.BodyPart("Hand", "left hand", "left hand", null);
+        string[] native = { "Your ", "left hand", " is not dismemberable." };
+        Check((string)Render("BodyPartText", native, body, "FixedBodyPart") == (chinese ? "你的左手无法切除。〔第2轮〕" : string.Concat(native)),
+            "Body part diagnostic lost anatomic laterality.");
+        var actor = new GameObject { GenderName = "neuter", PronounSetName = "", Render = new Render { DisplayName = "{{C|测试伙伴}}" } };
+        actor.Render.ParentObject = actor;
+        actor.SetBlueprint(new GameObjectBlueprint { Name = "FixtureFollower", Tags = new Dictionary<string, string>() });
+        Check((string)Render("Follower", "The fixture is", " no longer your follower.", actor)
+            == (chinese ? "{{C|测试伙伴}}不再跟随你。〔第2轮〕" : "The fixture is no longer your follower.")
+            && (string)Render("Follower", "The fixture is", " now your follower.", actor)
+            == (chinese ? "{{C|测试伙伴}}现在会跟随你。〔第2轮〕" : "The fixture is now your follower."),
+            "Follower messages lost the original actor, color or direction of the change.");
+
+        var gender = new Gender("fixture", _Subjective: "it", _Objective: "it", _PossessiveAdjective: "its", _SubstantivePossessive: "its",
+            _Reflexive: "itself", _PersonTerm: "fixture", _ImmaturePersonTerm: "fixture", _FormalAddressTerm: "fixture",
+            _OffspringTerm: "fixture", _SiblingTerm: "fixture", _ParentTerm: "fixture");
+        var pronouns = new PronounSet(gender);
+        string genderText = gender.GetSummary(), pronounText = pronouns.GetSummary();
+        Check(genderText.Contains(chinese ? "主格代词：it" : "Subjective Pronoun: it")
+            && genderText.Contains(chinese ? "通用：否" : "Generic: No")
+            && pronounText.Contains(chinese ? "源自性别：是" : "From Gender: Yes"), "Grammar reports changed original forms or forgot a label.");
+        var pools = AccessTools.Field(typeof(MinEvent), "EventPoolCounts");
+        object saved = pools.GetValue(null);
+        try
+        {
+            pools.SetValue(null, new Dictionary<string, MinEvent.EventPoolCount> { ["first"] = () => 11, ["third"] = () => 3, ["second"] = () => 11 });
+            Check(MinEvent.GetTopPoolCountReport(1) == (chinese ? "first：11〔第2轮〕\nsecond：11〔第2轮〕\n" : "first: 11\nsecond: 11\n"),
+                "Pool report changed sorting or count limits.");
+        }
+        finally
+        {
+            pools.SetValue(null, saved);
+        }
+        Console.WriteLine("Wish reports: original numerical and pool reports, anatomy, worship, grammar fields, and follower frames.");
     }
 
     private static void VerifyEndingDisplays(bool chinese, XRLCore core, string catalog)

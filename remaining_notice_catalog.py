@@ -56,6 +56,7 @@ WISH_OPTION_TEST = WISH_DISPATCH + ".OptionTest"
 WISH_REPORT = "QudL10n.RightPanelLog.Wish.Report"
 WISH_DIAGNOSTICS = PREFIX + "Wish"
 WISH_DIAGNOSTIC_KEYS = {
+    "AddFollower", "AttachedBodyPart", "FixedBodyPart", "IntegralBodyPart", "RemoveFollower",
     "BlueprintDisplay", "BooleanState", "CalmNo", "CalmYes",
     "CellLiquid", "CoolmodeNo", "CoolmodeYes", "EmptyState",
     "ExcludedBlueprint", "FailedBodyRebuild", "GainMutationPointsNo", "GainMutationPointsYes",
@@ -67,7 +68,12 @@ WISH_DIAGNOSTIC_KEYS = {
     "RenderLayer", "StatBase", "StatBonus", "StatPenalty",
     "StringState", "ToggleState", "UnflaggedBlueprint", "ZoneCell",
 }
-WISH_DIAGNOSTIC_REPORTS = {"BodyParts", "Builders", "CP437", "FarmerBlueprints", "ZoneParts"}
+WISH_DIAGNOSTIC_REPORTS = {
+    "BodyParts", "Builders", "CP437", "FarmerBlueprints", "ZoneParts", "Cooldown", "EventPool", "FoundObject",
+    "GrammarNumber", "GrammarSummary", "GrammarYes", "GrammarNo", "MissingObject", "ZoneName",
+    *(f"GrammarField{i}" for i in range(22)),
+}
+WISH_WORSHIP = WISH_DIAGNOSTICS + ".Worship"
 WISH_DIAGNOSTIC_STATEMENTS = {1298, 1304, 1325, 1326, 1327, 1328, 1336, 1359, 1392, 1435, 1446, 1449, 1505, 1506}
 DEBUG_TOOL_DISPLAYS = {"QudL10n.DebugTools.Touch", "QudL10n.DebugTools.GeometryExample",
                        "QudL10n.DebugTools.DeferredDisplay", "QudL10n.DebugTools.DeferredDisplay.WishOptions",
@@ -693,6 +699,7 @@ def add(catalog, merged, stock_data):
         entries[WISH_REPORT, key] = CLEAN.sub("", value(inputs[WISH_REPORT, key]))
     wish_frames = {(WISH_DIAGNOSTICS, key) for key in WISH_DIAGNOSTIC_KEYS}
     wish_frames.update((WISH_REPORT, key) for key in WISH_DIAGNOSTIC_REPORTS)
+    wish_frames.update((WISH_WORSHIP, key) for key in ("Being", "Record"))
     wish_frames.update((f"{PREFIX}LOC-{loc:06d}", "Statement") for loc in WISH_DIAGNOSTIC_STATEMENTS)
     for key in wish_frames:
         entries[key] = CLEAN.sub("", value(inputs[key]))

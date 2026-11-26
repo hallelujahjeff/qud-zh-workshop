@@ -20,9 +20,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.UI;
     using XRL.Wish;
     using XRL.World;
+    using XRL.World.Anatomy;
     using XRL.World.Capabilities;
     using XRL.World.Parts;
     using XRL.World.Quests.GolemQuest;
+    using XRL.World.Text;
     using XRL.World.Text.Delegates;
     using Calendar = XRL.World.Calendar;
     using EndGame = XRL.World.Conversations.Parts.EndGame;
@@ -207,6 +209,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var code = instructions.ToList();
             var name = AccessTools.Field(typeof(Quest), nameof(Quest.Name));
             WishDiagnosticFrames.Apply(code, original);
+            WishReportDisplayPatch.ApplyWish(code);
             var toString = AccessTools.DeclaredMethod(typeof(object), nameof(ToString));
             var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
             var options = AccessTools.DeclaredMethod(typeof(List<string>), nameof(List<string>.ToArray));
@@ -318,6 +321,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             new(0x0CBC, 1301, "MissingIntegerProperty", 3, ("key", 1)),
             new(0x1BFF, 1303, "CellLiquid", 3, ("liquid", 1)),
             new(0x1C29, 1304, "Statement", 1, ("value", 0)),
+            new(0x215B, 1314, "Report.GrammarSummary", 1, ("body", 0)),
+            new(0x21B0, 1315, "Report.GrammarSummary", 1, ("body", 0)),
+            new(0x2231, 1316, "Report.GrammarSummary", 1, ("body", 0)),
+            new(0x26B4, 1321, "Report.ZoneName", 0, ("displayName", 1), ("baseDisplayName", 3),
+                ("referenceDisplayName", 5), ("context", 7), ("proper", 9), ("definite", 11), ("indefinite", 13),
+                ("includeContext", 15), ("includeStratum", 17), ("namedByPlayer", 19)),
             new(0x1FC4, 1310, "BlueprintDisplay", 3, ("blueprint", 0), ("displayName", 2)),
             new(0x20A1, 1312, "BlueprintDisplay", 3, ("blueprint", 0), ("displayName", 2)),
             new(0x2772, 1324, "Report.ZoneParts", 1, ("value", 0)),
@@ -395,7 +404,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             foreach (var (name, slot) in rule.Arguments)
             {
                 string value = values[slot] ?? "";
-                if (name == "state")
+                if (name == "state" || key == "ZoneName" && name is "proper" or "includeContext" or "includeStratum" or "namedByPlayer")
                     value = value == bool.TrueString || value == "yes" ? "是" : "否";
                 else if (name == "hint")
                 {
@@ -403,7 +412,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                         continue;
                     value = value[" hint:".Length..];
                 }
-                else if (key == "Builders")
+                else if (key is "Builders" or "GrammarSummary")
                     value = value.TrimEnd();
                 text.SetArgument(name, value, Silent: true);
             }
@@ -522,6 +531,195 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             operand.labels.AddRange(code[index].labels);
             code[index].labels.Clear();
             edits.Add(index, after == null ? new[] { operand } : new[] { operand, after });
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class WishReportDisplayPatch
+    {
+        private const string Scope = "QudL10n.RightPanelLog.Wish";
+        private const string Report = Scope + ".Report";
+        private const string Worship = Scope + ".Worship";
+        private static readonly MethodInfo AppendText = AccessTools.DeclaredMethod(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(string) });
+        private static readonly MethodInfo AppendInt = AccessTools.DeclaredMethod(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(int) });
+        private static readonly MethodInfo AppendChar = AccessTools.DeclaredMethod(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(char) });
+        private static readonly string[] GrammarLabels =
+        {
+            "Name: ", "Short Name: ", "Generic: ", "Generated: ", "Plural: ", "Pseudo-Plural: ",
+            "Subjective Pronoun: ", "Objective Pronoun: ", "Possessive Adjective: ", "Substantive Possessive: ",
+            "Reflexive Pronoun: ", "Person Term: ", "Immature Person Term: ", "Formal Address Term: ",
+            "Offspring Term: ", "Sibling Term: ", "Parent Term: ", "Indicative Proximal: ", "Indicative Distal: ",
+            "Use Bare Indicative: ", "Do Not Replicate As Pronoun Set: ", "From Gender: ",
+        };
+
+        private static string GrammarLabel(string source, string key)
+            => DebugToolText.TryFind(Report, key, out string value) ? NativeParameterReplacers.StripRoundMarks(value) : source;
+
+        private static TextBuilder Cooldown(TextBuilder output, int cooldown, int minimum, int percent)
+            => DebugToolText.TryFind(Report, "Cooldown", out string text)
+                ? output.Append(text.StartReplace().SetArgument("cooldown", cooldown, Silent: true)
+                    .SetArgument("minimum", minimum, Silent: true).SetArgument("percent", percent, Silent: true).ToString()).Append('\n')
+                : output.Append(cooldown).Append(": ").Append(minimum).Append(" (").Append(percent).Append("%)\n");
+
+        private static TextBuilder Number(TextBuilder output, int number, string result)
+            => DebugToolText.TryFind(Report, "GrammarNumber", out string text)
+                ? output.Append(text.StartReplace().SetArgument("number", number, Silent: true).SetArgument("result", result, Silent: true).ToString())
+                : output.Append(number).Append(": ").Append(result);
+
+        private static TextBuilder MissingObject(TextBuilder output, string blueprint)
+            => DebugToolText.TryFind(Report, "MissingObject", out string text)
+                ? output.Append(text.StartReplace().SetArgument("blueprint", blueprint, Silent: true).ToString())
+                : output.Append("no ").Append(blueprint).Append(" found in zone");
+
+        private static TextBuilder FoundObject(TextBuilder output, int x, int y)
+            => DebugToolText.TryFind(Report, "FoundObject", out string text)
+                ? output.Append(text.StartReplace().SetArgument("x", x, Silent: true).SetArgument("y", y, Silent: true).ToString())
+                : output.Append(x).Append(' ').Append(y);
+
+        private static TextBuilder Pool(TextBuilder output, string name, int count)
+            => DebugToolText.TryFind(Report, "EventPool", out string text)
+                ? output.Append(text.StartReplace().SetArgument("event", name, Silent: true).SetArgument("count", count, Silent: true).ToString())
+                : output.Append(name).Append(": ").Append(count);
+
+        private static string Being(Worshippable being)
+            => DebugToolText.TryFind(Worship, "Being", out string text)
+                ? text.StartReplace().SetArgument("name", being.Name ?? "", Silent: true)
+                    .SetArgument("faction", being.Faction ?? "", Silent: true).SetArgument("sources", being.Sources ?? "", Silent: true)
+                    .SetArgument("blueprints", being.Blueprints ?? "", Silent: true).SetArgument("power", being.Power, Silent: true).ToString()
+                : being.ToString();
+
+        private static string Record(WorshipTracking record)
+            => DebugToolText.TryFind(Worship, "Record", out string text)
+                ? text.StartReplace().SetArgument("name", record.Name ?? "", Silent: true).SetArgument("faction", record.Faction ?? "", Silent: true)
+                    .SetArgument("devoted", record.Devoted ? "是" : "否", Silent: true).SetArgument("times", record.Times, Silent: true)
+                    .SetArgument("first", record.First.ToString(), Silent: true).SetArgument("last", record.Last.ToString(), Silent: true).ToString()
+                : record.ToString();
+
+        private static string BodyPartText(string[] native, BodyPart part, string key)
+            => DebugToolText.TryFind(Scope, key, out string text)
+                ? text.StartReplace().SetArgument("part",
+                    NativeParameterReplacers.DescribePart(part.Name, concise: true, out string name) ? name : part.Name, Silent: true).ToString()
+                : string.Concat(native);
+
+        private static string Follower(string subject, string tail, GameObject actor)
+            => DebugToolText.TryFind(Scope, tail == " now your follower." ? "AddFollower" : "RemoveFollower", out string text)
+                ? text.StartReplace().SetArgument("follower", CombatNoticeText.Actor(actor), Silent: true).ToString() : subject + tail;
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(Gender), nameof(Gender.GetSummary), new[] { typeof(TextBuilder) });
+            yield return AccessTools.DeclaredMethod(typeof(PronounSet), nameof(PronounSet.GetSummary), new[] { typeof(TextBuilder) });
+            yield return AccessTools.DeclaredMethod(typeof(MinEvent), nameof(MinEvent.GetTopPoolCountReport));
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            if (original.DeclaringType == typeof(MinEvent))
+            {
+                int separator = code.FindIndex(op => op.LoadsConstant(": "));
+                int count = separator < 1 ? -1 : code.FindIndex(separator + 1, op => op.Calls(AppendInt));
+                if (count >= 0 && code[separator - 1].Calls(AppendText) && code[separator + 1].Calls(AppendText))
+                    Rewrite(code, count, nameof(Pool), separator - 1, separator, separator + 1);
+                return code;
+            }
+            for (int i = code.Count - 1; i >= 0; i--)
+            {
+                if (code[i].opcode != OpCodes.Ldstr || code[i].operand is not string value)
+                    continue;
+                int label = Array.IndexOf(GrammarLabels, value);
+                string key = label >= 0 ? "GrammarField" + label : value == "Yes" ? "GrammarYes" : value == "No" ? "GrammarNo" : null;
+                if (key != null)
+                    code.InsertRange(i + 1, new[] { new CodeInstruction(OpCodes.Ldstr, key), CodeInstruction.Call(typeof(WishReportDisplayPatch), nameof(GrammarLabel)) });
+            }
+            return code;
+        }
+
+        internal static void ApplyWish(List<CodeInstruction> code)
+        {
+            int suffix = code.FindIndex(op => op.LoadsConstant("%)\n"));
+            if (suffix >= 18 && code[suffix - 1].Calls(AppendInt) && code[suffix + 1].Calls(AppendText)
+                && code[suffix - 18].Calls(AppendInt) && code[suffix - 14].Calls(AppendInt))
+                Rewrite(code, suffix + 1, nameof(Cooldown), suffix - 18, suffix - 17, suffix - 16,
+                    suffix - 14, suffix - 13, suffix - 12, suffix - 1, suffix);
+
+            int notFound = code.FindIndex(op => op.LoadsConstant(" found in zone"));
+            if (notFound >= 4 && code[notFound - 4].LoadsConstant("no ") && code[notFound - 3].Calls(AppendText)
+                && code[notFound - 1].Calls(AppendText) && code[notFound + 1].Calls(AppendText))
+            {
+                Rewrite(code, notFound + 1, nameof(MissingObject), notFound - 4, notFound - 3, notFound - 1, notFound);
+                int x = code.FindIndex(notFound + 2, op => op.Calls(AppendInt));
+                int y = x + 7;
+                if (x >= 0 && code[x + 1].LoadsConstant(32) && code[x + 2].Calls(AppendChar) && code[y].Calls(AppendInt))
+                    Rewrite(code, y, nameof(FoundObject), x, x + 1, x + 2);
+            }
+
+            var cardinal = AccessTools.DeclaredMethod(typeof(Translator), nameof(Translator.Cardinal), new[] { typeof(int) });
+            var ordinal = AccessTools.DeclaredMethod(typeof(Translator), nameof(Translator.Ordinal), new[] { typeof(int) });
+            foreach (string wish in new[] { "testcardinal", "testordinal" })
+            {
+                int start = code.FindIndex(op => op.LoadsConstant(wish));
+                int number = start < 0 ? -1 : code.FindIndex(start + 1, op => op.Calls(wish == "testcardinal" ? cardinal : ordinal));
+                if (number >= 4 && code[number - 4].Calls(AppendInt) && code[number - 3].LoadsConstant(": ")
+                    && code[number - 2].Calls(AppendText) && code[number + 1].Calls(AppendText))
+                    Rewrite(code, number + 1, nameof(Number), number - 4, number - 3, number - 2);
+            }
+
+            var toString = AccessTools.DeclaredMethod(typeof(object), nameof(ToString));
+            for (int i = 1; i < code.Count - 1; i++)
+            {
+                if (!code[i].Calls(toString) || !code[i + 1].LoadsConstant("\n\n") || code[i - 1].operand is not LocalBuilder obj)
+                    continue;
+                string renderer = obj.LocalType == typeof(Worshippable) ? nameof(Being) : obj.LocalType == typeof(WorshipTracking) ? nameof(Record) : null;
+                if (renderer != null)
+                    Rewrite(code, i, renderer);
+            }
+
+            var concatArray = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            var concatPair = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+            var edits = new List<(int Index, CodeInstruction[] Arguments)>();
+            for (int i = 1; i < code.Count; i++)
+            {
+                if (code[i].Calls(concatArray) && i > 3 && code[i - 2].operand is string end &&
+                    (end is " not dismemberable." or " not directly dismemberable, instead being lost when other body parts are dismembered."))
+                {
+                    var part = code.Skip(Math.Max(0, i - 28)).Take(Math.Min(i, 28))
+                        .Select(op => op.operand).OfType<LocalBuilder>().LastOrDefault(local => local.LocalType == typeof(BodyPart));
+                    if (part == null)
+                        continue;
+                    string key = end.StartsWith(" not directly", StringComparison.Ordinal) ? "AttachedBodyPart"
+                        : code.Skip(Math.Max(0, i - 32)).Take(Math.Min(i, 32)).Any(op => op.LoadsConstant(" an integral part of your body and ")) ? "IntegralBodyPart" : "FixedBodyPart";
+                    Rewrite(code, i, nameof(BodyPartText));
+                    edits.Add((i, new[] { new CodeInstruction(OpCodes.Ldloc, part), new CodeInstruction(OpCodes.Ldstr, key) }));
+                }
+                else if (code[i].Calls(concatPair) && code[i - 1].operand is string tail &&
+                    (tail is " now your follower." or " no longer your follower."))
+                {
+                    var actor = code.Skip(Math.Max(0, i - 32)).Take(Math.Min(i, 32))
+                        .Select(op => op.operand).OfType<LocalBuilder>().LastOrDefault(local => local.LocalType == typeof(GameObject));
+                    if (actor == null)
+                        continue;
+                    Rewrite(code, i, nameof(Follower));
+                    edits.Add((i, new[] { new CodeInstruction(OpCodes.Ldloc, actor) }));
+                }
+            }
+            foreach (var (i, arguments) in edits.OrderByDescending(edit => edit.Index))
+            {
+                arguments[0].labels.AddRange(code[i].labels);
+                code[i].labels.Clear();
+                code.InsertRange(i, arguments);
+            }
+        }
+
+        private static void Rewrite(List<CodeInstruction> code, int call, string adapter, params int[] removed)
+        {
+            foreach (int index in removed)
+            {
+                code[index].opcode = OpCodes.Nop;
+                code[index].operand = null;
+            }
+            code[call].opcode = OpCodes.Call;
+            code[call].operand = AccessTools.DeclaredMethod(typeof(WishReportDisplayPatch), adapter);
         }
     }
 

@@ -365,7 +365,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(context for context, _ in fields if context.startswith("EskhindSonnetBook Verse "))
     runtime_only.update({"QudL10n.Results.CheckpointRetire", "QudL10n.DebugTools.WorkshopUploader"})
     runtime_only.update({"QudL10n.DebugTools.WishDispatch", "QudL10n.RightPanelLog.Wish.Report"})
-    runtime_only.add("QudL10n.RightPanelLog.Wish")
+    runtime_only.update({"QudL10n.RightPanelLog.Wish", "QudL10n.RightPanelLog.Wish.Worship"})
     runtime_only.update(f"QudL10n.RightPanelLog.LOC-{loc:06d}" for loc in WISH_DIAGNOSTIC_STATEMENTS)
     runtime_only.update({"QudL10n.DebugTools.Touch", "QudL10n.DebugTools.DeferredDisplay"})
     runtime_only.update({"QudL10n.DebugTools.Performance", "QudL10n.DebugTools.Reports"})

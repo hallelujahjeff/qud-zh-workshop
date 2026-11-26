@@ -877,6 +877,8 @@ python tests/verify_quest_preview.py
 
 0.252.0 按原显示调用接通愿望属性查询、状态开关、蓝图、人口表、身体与区域诊断。补回阿斯福德尔议会演示的导语和五项选择，复用正式剧情译文，保留原选项顺序、快捷键和英文色码。中英离线运行原属性查询与议会演示，并逐条回放 55 条诊断记录的原参数位置，覆盖可选提示、布尔状态、颜色和英文回退。两个任务调试详情经复验已有覆盖。调试时可用 `showstringproperty:<属性名>` 和 `testearl` 复现。逐项记录见 `local/harmony-wish-diagnostics-0.252-coverage.csv`。
 
+0.253.0 接通愿望的冷却与数词报告、对象搜索、性别与代词概要、崇拜与亵渎记录、区域命名、身体部位提示、伙伴变更和事件池统计。继续使用原生成数值、显示顺序、派系与对象 ID，诊断概要保留被检查的原代词数据。双语运行原冷却、数词和事件池报告，复验排序、数量和换行，同时回放颜色、解剖方位和伙伴名字。调试时可用 `showcooldownminima`、`testcardinal`、`testordinal` 和 `highpools` 复现。逐项记录见 `local/harmony-wish-reports-0.253-coverage.csv`。
+
 ## 创意工坊验收
 
 0.10.0 已在使用原版 DLL 和独立存档目录的游戏副本通过游戏内置编译和 Harmony 装载。简体中文语言包的游戏内 ID 为 `sebastianwei_qudcn`，加载顺序为语言包、预览包。
