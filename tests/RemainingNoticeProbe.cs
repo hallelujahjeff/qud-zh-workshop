@@ -11,8 +11,10 @@ using HistoryKit;
 using Newtonsoft.Json.Linq;
 using Qud.API;
 using XRL;
+using XRL.Blueprints;
 using XRL.Collections;
 using XRL.Core;
+using XRL.Liquids;
 using XRL.Rules;
 using XRL.UI;
 using XRL.World;
@@ -227,6 +229,7 @@ internal static partial class QuestPreviewProbe
             VerifyPartInteractions(chinese, player);
             VerifyPartNotices(chinese, player);
             VerifyJourneyInteractions(chinese, player);
+            VerifyEquipmentNoticeRoutes(chinese, player);
             var missing = new HistoricEntitySnapshot();
             var literal = new HistoricEntitySnapshot();
             literal.setProperty("name", "unknown");
@@ -769,6 +772,144 @@ internal static partial class QuestPreviewProbe
             fixture.UnpatchAll(fixture.Id);
         }
         System.Console.WriteLine("Journey interactions: stock literals and template bindings, original choice tags, inactive terminal and display-only names.");
+    }
+
+    private static readonly List<(GameObject Object, int Volume)> sprayEffects = new();
+    private static string equipmentMessage;
+    private static bool equipmentFromDialog;
+
+    private static bool CaptureEquipmentMessage(string Msg, bool FromDialog)
+    {
+        equipmentMessage = Msg;
+        equipmentFromDialog = FromDialog;
+        return false;
+    }
+
+    private static bool CaptureEquipmentEffect(GameObject __instance, Effect E, ref bool __result)
+    {
+        if (E is not LiquidCovered liquid)
+            return true;
+        sprayEffects.Add((__instance, liquid.Liquid.Volume));
+        __result = true;
+        return false;
+    }
+
+    private static bool SkipEquipmentSplash() => false;
+
+    private static void VerifyEquipmentNoticeRoutes(bool chinese, GameObject player)
+    {
+        var module = typeof(GameObject).Module;
+        MethodInfo Calls(int token, string name) => PatchProcessor.GetOriginalInstructions(module.ResolveMethod(token))
+            .Select(op => op.operand).OfType<MethodInfo>().Distinct().Single(method => method.Name == name);
+        void Binding(int token, Type patch, string adapter, int expected)
+            => Check(PatchProcessor.GetCurrentInstructions(module.ResolveMethod(token))
+                .Count(op => op.Calls(AccessTools.DeclaredMethod(patch, adapter))) == expected,
+                "An equipment output missed its original binding " + token.ToString("X8") + "/" + adapter);
+
+        foreach (int token in new[] { 0x0600AEAB, 0x0600AEB4, 0x0600AEB8, 0x0600AA44 })
+            Binding(token, typeof(LiquidNoticeText), nameof(LiquidNoticeText.Lookup), 1);
+        Binding(0x0600A301, typeof(LiquidNoticeText), nameof(LiquidNoticeText.Lookup), 2);
+        Binding(0x06009415, typeof(TonicUseNoticePatch), "Use", 1);
+        Binding(0x06009ACB, typeof(FireSuppressionDisplayPatch), "Spray", 2);
+        Binding(0x06009E7F, typeof(FireSuppressionDisplayPatch), "Spray", 2);
+        Binding(0x0600CB4E, typeof(LineThreatDisplayPatch), "Interrupt", 1);
+        Binding(0x0600CBB4, typeof(LineThreatDisplayPatch), "Interrupt", 1);
+
+        string Pick(string zh, string en) => chinese ? zh + StatusMark : en;
+        var item = CookbookObject("EquipmentNoticeDevice", chinese ? "{{G|投射器}}" : "{{G|projector}}");
+        item.GenderName = "neuter";
+        var npc = CookbookObject("EquipmentNoticeActor", chinese ? "{{Y|旅伴}}" : "{{Y|companion}}");
+        npc.GenderName = "neuter";
+        npc.Physics = new Physics { ParentObject = npc };
+        string npcName = CombatNoticeText.Actor(npc);
+        string itemName = CombatNoticeText.Name(item);
+        Check(LineThreatDisplayPatch.Cause(new StoneGaze { ParentObject = npc }, "石化光束")
+            == (chinese ? "你正挡在" + npcName + "发出的石化光束前方" + StatusMark : null)
+            && LineThreatDisplayPatch.Cause(new IrisdualBeam { ParentObject = npc }, "irisdual beam")
+            == (chinese ? "你正挡在" + npcName + "发出的双虹膜射束前方" + StatusMark : null), "Wrong typed beam interrupt clause.");
+
+        var fixture = new Harmony("hallelujahjeff.qud.zh.equipment-notices.fixture");
+        void Hook(MethodBase method, string prefix) => fixture.Patch(method,
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), prefix)));
+        var liquidRegistry = AccessTools.Field(typeof(LiquidVolume), "_Liquids");
+        object priorLiquids = liquidRegistry.GetValue(null);
+        int playerTemperature = player.Physics.Temperature;
+        try
+        {
+            Hook(Calls(0x0600A301, "EmitMessage"), nameof(CaptureEquipmentMessage));
+            var projector = new ForceProjector { ParentObject = item, KeyObject = "EquipmentTestKey" };
+            var access = module.ResolveMethod(0x0600A301);
+            equipmentMessage = null;
+            Check(!(bool)access.Invoke(projector, new object[] { npc, true }) && equipmentMessage == null,
+                "The force projector's silent denial emitted a message.");
+            Check(!(bool)access.Invoke(projector, new object[] { npc, false }) && equipmentFromDialog
+                && equipmentMessage == Pick("设备发出刺耳的嗡鸣，屏幕上闪起未获授权的符号。", projector.AccessFailureMessage),
+                "The force projector's original failed-access notice missed its translation: " + equipmentMessage);
+
+            string psychometry = LiquidNoticeText.Lookup(projector.PsychometryAccessMessage, "QudL10n.RightPanelLog.LOC-003450");
+            string displayed = GameText.VariableReplace(psychometry, item, null, StripColors: true);
+            string bare = ConsoleLib.Console.ColorUtility.StripFormatting(itemName);
+            Check(displayed == (chinese ? Pick("你触碰" + bare + "，想起了它的通行密码。" + bare + "发出一声轻柔的提示音。", "")
+                : GameText.VariableReplace(projector.PsychometryAccessMessage, item, null, StripColors: true)),
+                "The psychometry template introduced a pronoun, article or formatting mismatch: " + displayed);
+
+            const string rusted = "=object.Does:are= much too old and rusted to enter.";
+            var interact = new Interactable { ParentObject = item, Message = rusted, UsePopup = true, Sound = null };
+            interact.DoInteract(player);
+            string interaction = Pick(itemName + "已锈蚀得太厉害，无法进入。",
+                rusted.StartReplace().SetSubject(player).SetObject(item).ToString());
+            Check(lastPopup == interaction && interact.Message == rusted, "The original interaction's popup or stored text changed: " + lastPopup);
+            Hook(Calls(0x0600AA44, "EmitMessage"), nameof(CaptureEquipmentMessage));
+            interact.UsePopup = false;
+            equipmentMessage = null;
+            interact.DoInteract(player);
+            Check(equipmentMessage == interaction && !equipmentFromDialog, "The same interaction lost its non-popup route.");
+            interact.Message = "Custom device notice.";
+            interact.DoInteract(player);
+            Check(equipmentMessage == interact.Message, "A custom interaction lost its original text.");
+
+            var gelData = Blank<LiquidBlueprint>();
+            gelData.DisplayName = gelData.Adjective = chinese ? "{{G|黏胶}}" : "{{G|gel}}";
+            gelData.Colors = "gG";
+            var gel = new BaseLiquid { ID = "gel", Blueprint = gelData };
+            liquidRegistry.SetValue(null, new StringMap<BaseLiquid> { ["gel"] = gel });
+            Hook(Calls(0x06009ACB, "IsReady"), nameof(DefibReady));
+            Hook(Calls(0x06009ACB, "Visible"), nameof(PartVisible));
+            Hook(Calls(0x06009ACB, "ApplyEffect"), nameof(CaptureEquipmentEffect));
+            Hook(Calls(0x06009ACB, "LiquidSplash"), nameof(SkipEquipmentSplash));
+            var device = new FireSuppressionSystem { ParentObject = item };
+            player.Physics.Temperature = player.Physics.FlameTemperature;
+            npc.Physics.Temperature = npc.Physics.FlameTemperature;
+            sprayEffects.Clear();
+            foreach (var (subject, visible, amount) in new[] { (player, true, 1), (npc, true, 3), (npc, false, 4) })
+            {
+                stepOutput.Clear();
+                partVisible = visible;
+                device.Amount = amount.ToString();
+                bool success = device.CheckFireSuppression(subject);
+                Check(success && sprayEffects.LastOrDefault() == (subject, amount),
+                    "The original sprayer lost its liquid effect: " + subject.Blueprint + "/" + amount + "/" + success + "/" + sprayEffects.Count);
+                string liquid = gel.GetName(null);
+                string suffix = subject.IsPlayer() ? "you" : subject.the + subject.ShortDisplayName;
+                string expected = Pick(amount + " 特拉姆" + liquid + "喷了" + (subject.IsPlayer() ? "你" : npcName) + "一身。",
+                    amount + (amount == 1 ? " dram of " : " drams of ") + liquid + " discharges all over " + suffix + ".");
+                Check(visible ? stepOutput.SequenceEqual(new[] { ("log", expected, true) }) : stepOutput.Count == 0,
+                    "The sprayer changed its observed output or visibility: " + string.Join(" / ", stepOutput));
+            }
+            stepOutput.Clear();
+            device.Amount = "0";
+            Check(!device.CheckFireSuppression(player) && sprayEffects.Count == 3 && stepOutput.Count == 0,
+                "Zero liquid triggered the original device.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            liquidRegistry.SetValue(null, priorLiquids);
+            player.Physics.Temperature = playerTemperature;
+            stepOutput.Clear();
+            sprayEffects.Clear();
+        }
+        System.Console.WriteLine("Equipment notices: stock display sites, original projector access and interaction channels, suppression amounts and visibility.");
     }
 
     private static GameObject curioSample;

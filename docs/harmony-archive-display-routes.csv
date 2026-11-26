@@ -749,3 +749,21 @@
 0600A392,XRL.World.Parts.ReshephsCrypt.FireEvent,0.216.0,封棺确认,原口令及取消语义保持，回放单复数反身代词及双行提示。
 0600B7CD,XRL.World.Parts.ArtificialIntelligence.HandleEvent,0.216.0,停用机器人名称标签,核对原标签条件、位置和颜色。
 0600B7CE,XRL.World.Parts.ArtificialIntelligence.HandleEvent,0.216.0,停用机器人详细规则,核对原未通电、关闭和其他故障三种文本出口。
+06009415,XRL.World.Parts.SphynxSalt_Tonic_Applicator.FireEvent,0.217.0,旁观用药日志,原可见的旁观分支复用通用用药句式。核对原输出绑定及已有模板。
+06009ACB,XRL.World.Parts.FireSuppressionSystem.CheckFireSuppression,0.217.0,设备喷洒日志,双语实跑玩家、可见和不可见同伴以及零液量。核对原液量与效果。
+06009E7F,XRL.World.Parts.CyberneticsFireSuppressionSystem.TurnTick,0.217.0,义体喷洒日志,验证玩家和旁观日志绑定，回放义体、目标、液名和特拉姆。
+0600A301,XRL.World.Parts.ForceProjector.AccessCheck,0.217.0,通行权限反馈,双语实跑原拒绝和静默分支。触物读忆正文回放名称和去色。
+0600AA44,XRL.World.Parts.Interactable.DoInteract,0.217.0,设备配置交互正文,实跑机械魔像配置的弹窗和日志通道，以及自定义文本回退。
+0600AEAB,XRL.World.Parts.HealMedication.HandleEvent,0.217.0,治疗药剂提示,核对原玩家应用时读取的模板字段，保留扩展覆盖。
+0600AEB4,XRL.World.Parts.RegenMedication.HandleEvent,0.217.0,再生药剂提示,核对原玩家应用时读取的模板字段，保留原再生和销毁路径。
+0600AEB8,XRL.World.Parts.StatBoostMedication.HandleEvent,0.217.0,属性增强药剂提示,核对原玩家应用时读取的模板字段，保留原属性增益及持续时间。
+0600CB4E,XRL.World.Parts.Mutation.IDelayedLineMutation.AlertTargetLine,0.217.0,蓄力瞄准中断原因,绑定原中断调用并复用原已取得的弹体名。验证可组合中文原因。
+0600CBB4,XRL.World.Parts.Mutation.IrisdualBeam.AlertTargetLine,0.217.0,双虹膜射束中断原因,绑定原中断调用并按能力表统一术语。验证可组合中文原因。
+0600985E,XRL.World.Parts.Consumer.Consume,0.217.0,吞食默认模板,证实现有配置译文在原吞食输出使用，实跑有无方向。
+06009865,XRL.World.Parts.Consumer..ctor,0.217.0,吞食默认模板配置,复核同一默认字段在吞食时实际查表。
+0600B752,XRL.World.Parts.Explores.Explore,0.217.0,探索日志,证实现有配置译文，实跑同伴离开及任务选择。
+0600B75A,XRL.World.Parts.Fetches.HandleEvent,0.217.0,嗅闻与取物日志,证实现有两处调用。双语实跑拾取目标有无、日志顺序及同伴目标。
+06009C58,XRL.World.Parts.Nest..ctor,0.217.0,巢穴出生和坍塌模板,验证两个默认字段在原计时及生成路径使用中文。
+06003C09,XRL.Liquids.Parts.DiseaseOnGoingProne.ObjectGoingProne,0.217.0,污液接触提示,双语实跑同一默认模板及 Ooze 配置值。
+06003C3A,XRL.Liquids.Parts.PoisonOnGoingProne.ObjectGoingProne,0.217.0,有毒液接触提示,双语实跑浅液静默及深液提示，核对原豁免。
+06003C45,XRL.Liquids.Parts.RustOnGoingProne.ObjectGoingProne,0.217.0,锈浆接触提示,双语实跑浅液静默及深液提示，核对原豁免。

@@ -504,6 +504,12 @@ def add(catalog, merged, stock_data):
     }
     entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items() if key not in existing
                     and (key[0] in interaction_scopes or key in interaction_keys)})
+    equipment_notices = {PREFIX + name for name in ("LOC-003098", "LOC-003099", "LOC-003272", "LOC-003273",
+                                                    "LOC-003450", "LOC-003451", "Scene.Interactable", "LOC-014356", "LOC-014357")}
+    equipment_notices.update(f"{part} Default Message" for part in ("HealMedication", "RegenMedication", "StatBoostMedication"))
+    entries.update({key: CLEAN.sub("", value(node)).replace("德拉姆", "特拉姆") for key, node in inputs.items()
+                    if key[0] in equipment_notices and key not in existing})
+    entries["Irisdual Beam Display Name", "irisdual beam"] = "双虹膜射束"
     entries.update({(scope, "Statement"): CLEAN.sub("", value(inputs[scope, "Statement"])) for scope in IDENTIFICATION})
     entries[SAVE_MISSING, "Missing"] = CLEAN.sub("", value(inputs[SAVE_MISSING, "Missing"]))
     entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items() if key[0] == PILGRIM_SCOPE})

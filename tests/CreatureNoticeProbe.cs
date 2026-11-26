@@ -362,7 +362,7 @@ internal static partial class QuestPreviewProbe
         var text = AccessTools.TypeByName(ns + "CreatureNoticeText");
         if (text == null)
             return;
-        var lookup = AccessTools.Method(text, "Lookup");
+        var lookup = AccessTools.DeclaredMethod(typeof(LiquidNoticeText), nameof(LiquidNoticeText.Lookup));
         var petPatch = AccessTools.TypeByName(ns + "PetResponseNoticePatch");
         var eitherOrRender = AccessTools.Method(AccessTools.TypeByName(ns + "EitherOrPetNoticePatch"), "Render");
         var eitherOrTrigger = AccessTools.Method(typeof(PetEitherOr), nameof(PetEitherOr.trigger));
@@ -437,7 +437,7 @@ internal static partial class QuestPreviewProbe
             targets.Add(petMethod);
 
             string RawFrame(string raw, string scope, GameObject subject, GameObject obj = null)
-                => GameText.VariableReplace((string)lookup.Invoke(null, new object[] { raw, scope }), subject, obj);
+                => GameText.VariableReplace((string)lookup.Invoke(null, new object[] { raw, CreatureNoticeText.Prefix + scope }), subject, obj);
             void Log(string expected) => Check(stepOutput.Count == 1 && stepOutput[0].Message == expected,
                 "Wrong creature log: " + stepOutput.FirstOrDefault().Message + " / " + expected);
             void Reset()

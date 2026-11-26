@@ -204,6 +204,53 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch]
+    internal static class LineThreatDisplayPatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(IDelayedLineMutation), nameof(IDelayedLineMutation.AlertTargetLine));
+            yield return AccessTools.DeclaredMethod(typeof(IrisdualBeam), nameof(IrisdualBeam.AlertTargetLine));
+        }
+
+        internal static string Cause(IPart source, string projectile)
+        {
+            if (!QuestText.IsChinese)
+                return null;
+            bool iris = source is IrisdualBeam;
+            string beam = iris ? ClassicInterfaceText.Compact("Irisdual Beam Display Name", projectile)
+                : CombatNoticeText.Reference(projectile);
+            return CharacterSheetText.Frame(CreatureNoticeText.Prefix + (iris ? "LOC-014357" : "LOC-014356"), "InPath",
+                ("actor", CombatNoticeText.Actor(source.ParentObject)), ("beam", beam));
+        }
+
+        private static void Interrupt(string raw, Cell cell, GameObject target, bool threat, IPart source, string projectile)
+            => MovementNoticePatch.InterruptMarked(raw, cell, target, threat, Cause(source, projectile));
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var sink = AccessTools.DeclaredMethod(typeof(AutoAct), nameof(AutoAct.Interrupt),
+                new[] { typeof(string), typeof(Cell), typeof(GameObject), typeof(bool) });
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+            var possessive = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.poss), new[] { typeof(string), typeof(bool) });
+            var name = AccessTools.PropertyGetter(typeof(GameObject), nameof(GameObject.DisplayNameOnlyStripped));
+            int alert = code.FindIndex(op => op.Calls(sink));
+            int join = alert > 0 ? code.FindLastIndex(alert - 1, Math.Min(8, alert), op => op.Calls(concat)) : -1;
+            bool iris = original.DeclaringType == typeof(IrisdualBeam);
+            if (join < 3 || !code[join - 1].Calls(possessive) || !PlaceNameGenerationPatch.Unlabelled(code[join - 2])
+                || !PlaceNameGenerationPatch.Unlabelled(code[alert])
+                || !(iris ? code[join - 3].LoadsConstant("irisdual beam") : code[join - 3].Calls(name)))
+                return code;
+
+            var projectile = generator.DeclareLocal(typeof(string));
+            code[alert].operand = AccessTools.DeclaredMethod(typeof(LineThreatDisplayPatch), nameof(Interrupt));
+            code.InsertRange(alert, new[] { CodeInstruction.LoadArgument(0), new CodeInstruction(OpCodes.Ldloc, projectile) });
+            code.InsertRange(join - 2, new[] { new CodeInstruction(OpCodes.Dup), new CodeInstruction(OpCodes.Stloc, projectile) });
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(MagneticPulse), nameof(MagneticPulse.EmitMagneticPulse))]
     internal static class MagneticPulseNoticePatch
     {

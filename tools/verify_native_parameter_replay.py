@@ -327,6 +327,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update({CHARGE_DAMAGE, CHARGE_FAILURES, CIRCULATORY_DAMAGE, JUKE_FAILURES})
     runtime_only.update(scope for scope, _ in LIFE_DRAIN_FEEDBACK)
     runtime_only.update(scope for scope, _ in PART_INTERACTIONS)
+    runtime_only.update({"QudL10n.RightPanelLog.LOC-003450", "QudL10n.RightPanelLog.Scene.Interactable"})
     runtime_only.update(IDENTIFICATION)
     runtime_only.add(SAVE_MISSING)
     runtime_only.update({ACTIVE_PART_NAMES, ACTIVE_PART_NAMES + ".ButcheryTool"})
@@ -574,6 +575,19 @@ def verify(game, merged, review, audit, out, payload):
     for context, key, arguments, expected in journey_examples:
         if (context, key) in fields:
             fixtures.append({"name": f"Journey / {key} / {arguments}", "context": context, "id": key,
+                             "reader": "stock-string-frame", "arguments": arguments, "expected": expected, "suffix": STATUS_MARK})
+    equipment_examples = (
+        (log_scope + "LOC-003098", "Discharge", {"amount": 1, "liquid": "{{G|黏胶}}"}, "1 特拉姆{{G|黏胶}}喷了你一身。"),
+        (log_scope + "LOC-003099", "Discharge", {"amount": 3, "liquid": "{{G|黏胶}}", "target": "{{Y|旅伴}}"}, "3 特拉姆{{G|黏胶}}喷了{{Y|旅伴}}一身。"),
+        (log_scope + "LOC-003272", "Player", {"device": "灭火义体", "amount": 1, "liquid": "{{G|黏胶}}"}, "你的灭火义体喷出了 1 特拉姆{{G|黏胶}}，溅了你一身。"),
+        (log_scope + "LOC-003273", "Observer", {"target": "旅伴", "device": "灭火义体", "amount": 4, "liquid": "{{G|黏胶}}"},
+         "旅伴的灭火义体喷出了 4 特拉姆{{G|黏胶}}，溅了旅伴一身。"),
+        (log_scope + "LOC-014356", "InPath", {"actor": "{{Y|观察者}}", "beam": "石化光束"}, "你正挡在{{Y|观察者}}发出的石化光束前方"),
+        (log_scope + "LOC-014357", "InPath", {"actor": "{{Y|观察者}}", "beam": "双虹膜射束"}, "你正挡在{{Y|观察者}}发出的双虹膜射束前方"),
+    )
+    for context, key, arguments, expected in equipment_examples:
+        if (context, key) in fields:
+            fixtures.append({"name": f"Equipment notice / {context} / {key}", "context": context, "id": key,
                              "reader": "stock-string-frame", "arguments": arguments, "expected": expected, "suffix": STATUS_MARK})
     tested = {(case["context"], case["id"]) for case in fixtures}
     completed_actions = QUEST_ACTION + ".Completed"

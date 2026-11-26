@@ -600,17 +600,28 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch]
     internal static class CreatureNoticeFieldPatch
     {
-        private static readonly (MethodInfo Method, (string Field, string Scope)[] Fields)[] Targets = {
-            (AccessTools.Method(typeof(Consumer), nameof(Consumer.Consume)), new[] { ("Message", "Consumer") }),
+        private const string Panel = CreatureNoticeText.Prefix;
+        private static readonly (MethodInfo Method, (string Field, string Scope, int Reads)[] Fields)[] Targets = {
+            (AccessTools.Method(typeof(Consumer), nameof(Consumer.Consume)), new[] { ("Message", Panel + "Consumer", 1) }),
             (AccessTools.Method(typeof(LootOnStep), nameof(LootOnStep.HandleEvent), new[] { typeof(ObjectEnteredCellEvent) }),
-                new[] { ("SuccessMessage", "LootOnStep"), ("FailMessage", "LootOnStep") }),
+                new[] { ("SuccessMessage", Panel + "LootOnStep", 1), ("FailMessage", Panel + "LootOnStep", 1) }),
             (AccessTools.Method(typeof(MessageWhenFirstSeen), nameof(MessageWhenFirstSeen.Render)),
-                new[] { ("Message", "Scene.FirstSeen") }),
-            (AccessTools.Method(typeof(Nest), nameof(Nest.TurnTick)), new[] { ("SpawnMessage", "Nest.SpawnMessage"), ("CollapseMessage", "Nest.CollapseMessage") }),
-            (AccessTools.Method(typeof(SpawnVessel), nameof(SpawnVessel.Spawn)), new[] { ("SpawnMessage", "Scene.SpawnVessel") }),
-            (AccessTools.Method(typeof(Explores), nameof(Explores.Explore)), new[] { ("ExploreMessage", "Explores") }),
-            (AccessTools.Method(typeof(Fetches), nameof(Fetches.HandleEvent), new[] { typeof(AIBoredEvent) }), new[] { ("SniffMessage", "Fetches") }),
+                new[] { ("Message", Panel + "Scene.FirstSeen", 1) }),
+            (AccessTools.Method(typeof(Nest), nameof(Nest.TurnTick)),
+                new[] { ("SpawnMessage", Panel + "Nest.SpawnMessage", 1), ("CollapseMessage", Panel + "Nest.CollapseMessage", 1) }),
+            (AccessTools.Method(typeof(SpawnVessel), nameof(SpawnVessel.Spawn)), new[] { ("SpawnMessage", Panel + "Scene.SpawnVessel", 2) }),
+            (AccessTools.Method(typeof(Explores), nameof(Explores.Explore)), new[] { ("ExploreMessage", Panel + "Explores", 1) }),
+            (AccessTools.Method(typeof(Fetches), nameof(Fetches.HandleEvent), new[] { typeof(AIBoredEvent) }), new[] { ("SniffMessage", Panel + "Fetches", 1) }),
+            (AccessTools.DeclaredMethod(typeof(ForceProjector), "AccessCheck"),
+                new[] { ("PsychometryAccessMessage", Panel + "LOC-003450", 2), ("AccessFailureMessage", Panel + "LOC-003451", 2) }),
+            (AccessTools.DeclaredMethod(typeof(Interactable), "DoInteract"), new[] { ("Message", Panel + "Scene.Interactable", 2) }),
+            (Medication(typeof(HealMedication)), new[] { ("Message", "HealMedication Default Message", 1) }),
+            (Medication(typeof(RegenMedication)), new[] { ("Message", "RegenMedication Default Message", 1) }),
+            (Medication(typeof(StatBoostMedication)), new[] { ("Message", "StatBoostMedication Default Message", 1) }),
         };
+
+        private static MethodInfo Medication(Type type)
+            => AccessTools.DeclaredMethod(type, nameof(IPart.HandleEvent), new[] { typeof(InventoryActionEvent) });
 
         private static IEnumerable<MethodBase> TargetMethods() => Targets.Select(item => item.Method);
 
@@ -619,18 +630,17 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var code = instructions.ToList();
             var target = Targets.Single(row => row.Method == original);
             var sites = new List<(int Index, string Scope)>();
-            foreach (var (name, scope) in target.Fields)
+            foreach (var (name, scope, expected) in target.Fields)
             {
                 var field = AccessTools.Field(original.DeclaringType, name);
                 int[] reads = Enumerable.Range(0, code.Count - 1).Where(i => code[i].LoadsField(field)).ToArray();
-                int expected = original.DeclaringType == typeof(SpawnVessel) ? 2 : 1;
                 if (reads.Length != expected || !PlaceNameGenerationPatch.Unlabelled(code[reads[^1] + 1]))
                     return code;
                 sites.Add((reads[^1] + 1, scope));
             }
             foreach (var (index, scope) in sites.OrderByDescending(row => row.Index))
                 code.InsertRange(index, new[] { new CodeInstruction(OpCodes.Ldstr, scope),
-                    CodeInstruction.Call(typeof(CreatureNoticeText), nameof(CreatureNoticeText.Lookup)) });
+                    CodeInstruction.Call(typeof(LiquidNoticeText), nameof(LiquidNoticeText.Lookup)) });
             return code;
         }
     }

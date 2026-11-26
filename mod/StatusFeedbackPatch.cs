@@ -62,6 +62,64 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch]
+    internal static class FireSuppressionDisplayPatch
+    {
+        private static readonly MethodBase Device = AccessTools.DeclaredMethod(typeof(FireSuppressionSystem),
+            nameof(FireSuppressionSystem.CheckFireSuppression), new[] { typeof(GameObject) });
+        private static readonly MethodBase Implant = AccessTools.DeclaredMethod(typeof(CyberneticsFireSuppressionSystem),
+            nameof(CyberneticsFireSuppressionSystem.TurnTick));
+        private static readonly MethodInfo Log = AccessTools.DeclaredMethod(typeof(IComponent<GameObject>),
+            nameof(IComponent<GameObject>.AddPlayerMessage), new[] { typeof(string), typeof(string), typeof(bool) });
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] { Device, Implant };
+
+        private static string Spray(string original, IPart item, GameObject target, int amount, string liquid, int loc)
+        {
+            if (!QuestText.IsChinese)
+                return original;
+            string scope = CreatureNoticeText.Prefix + "LOC-" + loc.ToString("D6", System.Globalization.CultureInfo.InvariantCulture);
+            string number = amount.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return (loc switch
+            {
+                3098 => CharacterSheetText.Frame(scope, "Discharge", ("amount", number), ("liquid", liquid)),
+                3099 => CharacterSheetText.Frame(scope, "Discharge", ("amount", number), ("liquid", liquid),
+                    ("target", CombatNoticeText.Actor(target))),
+                3272 => CharacterSheetText.Frame(scope, "Player", ("amount", number), ("liquid", liquid),
+                    ("device", CombatNoticeText.Name(item.ParentObject))),
+                3273 => CharacterSheetText.Frame(scope, "Observer", ("amount", number), ("liquid", liquid),
+                    ("device", CombatNoticeText.Name(item.ParentObject)), ("target", CombatNoticeText.Actor(target))),
+                _ => null,
+            }) ?? original;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var offsets = FixedNoticePatch.StockOffsets(code);
+            bool implanted = original == Implant;
+            var sites = implanted ? new[] { (0xE7, 3272), (0x183, 3273) } : new[] { (0xCA, 3098), (0x13A, 3099) };
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            var edits = new List<(int Index, int Loc)>();
+            foreach (var (offset, loc) in sites)
+            {
+                int index = Array.IndexOf(offsets, offset);
+                if (index < 3 || !code[index].Calls(Log) || !code[index - 3].Calls(concat)
+                    || !PlaceNameGenerationPatch.Unlabelled(code[index - 2]))
+                    return code;
+                edits.Add((index - 2, loc));
+            }
+            foreach (var (index, loc) in edits.AsEnumerable().Reverse())
+            {
+                var target = implanted ? CodeInstruction.LoadLocal(0) : CodeInstruction.LoadArgument(1);
+                code.InsertRange(index, new[] { CodeInstruction.LoadArgument(0), target,
+                    CodeInstruction.LoadLocal(1), CodeInstruction.LoadLocal(2), new CodeInstruction(OpCodes.Ldc_I4, loc),
+                    CodeInstruction.Call(typeof(FireSuppressionDisplayPatch), nameof(Spray)) });
+            }
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(Mutating), nameof(Mutating.HandleEvent), new[] { typeof(EndTurnEvent) })]
     internal static class GenomeOutcomeDisplayPatch
     {

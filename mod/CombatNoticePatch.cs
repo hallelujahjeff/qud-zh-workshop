@@ -404,6 +404,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static IEnumerable<MethodBase> TargetMethods() => new[] {
             AccessTools.DeclaredMethod(typeof(Tonic), nameof(Tonic.HandleEvent), new[] { typeof(InventoryActionEvent) }),
             AccessTools.DeclaredMethod(typeof(Robot), nameof(Robot.FireEvent), new[] { typeof(Event) }),
+            AccessTools.DeclaredMethod(typeof(SphynxSalt_Tonic_Applicator), nameof(SphynxSalt_Tonic_Applicator.FireEvent), new[] { typeof(Event) }),
         };
 
         private static string Describe(string original, string key, string tonic, string target = null)
@@ -512,6 +513,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 && code[i - 3].Calls(concat) && code[i - 4].LoadsConstant(".")).ToArray();
             if (sites.Length == 1)
                 code[sites[0] - 3].operand = AccessTools.DeclaredMethod(host, nameof(Use));
+
+            if (original.DeclaringType == typeof(SphynxSalt_Tonic_Applicator))
+                return code;
 
             var pair = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
             var triple = AccessTools.Method(typeof(string), nameof(string.Concat), Enumerable.Repeat(typeof(string), 3).ToArray());
