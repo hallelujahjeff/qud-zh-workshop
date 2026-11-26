@@ -2,10 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using HarmonyLib;
+using HistoryKit;
 using XRL;
+using XRL.Annals;
 using XRL.Blueprints;
 using XRL.Collections;
 using XRL.Core;
@@ -38,6 +41,7 @@ internal static partial class QuestPreviewProbe
     private static void VerifyEquipmentDisplayRoutes(bool chinese, XRLGame game)
     {
         VerifyPitInspection(chinese);
+        VerifyHolographicVisage(chinese, game);
         GameObject Item(string name)
         {
             var item = new GameObject { Render = new Render { DisplayName = name }, GenderName = "neuter", PronounSetName = "" };
@@ -188,6 +192,214 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
+    private static string shaftPrompt;
+
+    private static bool ShaftDistance(out int Distance, ref Cell __result)
+    {
+        Distance = 2;
+        __result = null;
+        return false;
+    }
+
+    private static bool CanFallInFixture(ref bool __result)
+    {
+        __result = true;
+        return false;
+    }
+
+    private static bool RejectShaftPrompt(string Message, ref DialogResult __result)
+    {
+        shaftPrompt = Message;
+        __result = DialogResult.Cancel;
+        return false;
+    }
+
+    private static void VerifyShaftDisplay(bool chinese, StairsDown stairs, GameObject traveler, Cell cell, Harmony fixture)
+    {
+        void Hook(MethodBase target, string name) => fixture.Patch(target,
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), name)));
+        Hook(AccessTools.DeclaredMethod(typeof(StairsDown), nameof(StairsDown.GetPullDownCell),
+            new[] { typeof(Cell), typeof(int).MakeByRefType(), typeof(int) }), nameof(ShaftDistance));
+        Hook(AccessTools.PropertyGetter(typeof(GameObject), nameof(GameObject.CanFall)), nameof(CanFallInFixture));
+        Hook(AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.WarnYesNoCancel)), nameof(RejectShaftPrompt));
+        var oldPlayer = The.Game.Player._Body;
+        The.Game.Player._Body = traveler;
+        try
+        {
+            foreach (var (source, expected) in new[] {
+                ("It looks like an awfully long fall. Are you sure you want to jump into the shaft?", "竖井看起来深不见底。你确定要跳下去吗？" + StatusMark),
+                ("It looks like an awfully long fall. Are you sure you want to jump?", "这摔下去可不轻。你确定要跳吗？" + StatusMark),
+                ("Fixture shaft prompt", "Fixture shaft prompt"),
+            })
+            {
+                stairs.JumpPrompt = source;
+                shaftPrompt = null;
+                Check(!stairs.HandleEvent(new ObjectEnteringCellEvent { Object = traveler, Cell = cell })
+                    && shaftPrompt == (chinese ? expected : source) && stairs.JumpPrompt == source,
+                    "The original voluntary shaft prompt lost its text, choice or configured value: " + shaftPrompt);
+                shaftPrompt = null;
+                Check(stairs.HandleEvent(new ObjectEnteringCellEvent { Object = traveler, Cell = cell, Forced = true }) && shaftPrompt == null,
+                    "A forced move displayed the voluntary shaft prompt.");
+            }
+        }
+        finally
+        {
+            The.Game.Player._Body = oldPlayer;
+            shaftPrompt = null;
+        }
+
+        var pull = AccessTools.DeclaredMethod(typeof(StairsDown), nameof(StairsDown.CheckPullDown));
+        var fallText = AccessTools.DeclaredMethod(typeof(HallelujahJeff.QudZhWorkshopProbe.ShaftDisplayPatch), "FallText");
+        var field = AccessTools.DeclaredField(typeof(StairsDown), nameof(StairsDown.PullMessage));
+        var code = PatchProcessor.GetCurrentInstructions(pull);
+        Check(Enumerable.Range(0, code.Count - 5).Count(i => code[i].LoadsField(field) && code[i + 1].Calls(fallText)
+            && code[i + 4].operand is MethodInfo sink && sink.Name == "AddPlayerMessage") == 1
+            && code.Count(op => op.LoadsConstant("StairsDown You fall downward")) == 1,
+            "The configured fall text is missing from its stock short fall branch or altered the long fall branch.");
+        Check(new StairsDown().PullMessage == (chinese ? "你跌下了一口深竖井！" : "You fall down a deep shaft!")
+            && XRL.Language.Strings._S("StairsDown You fall downward", "You fall downward!")
+                == (chinese ? "你向下坠落！" : "You fall downward!"),
+            "The original long fall or shaft default did not resolve through the language pack.");
+        foreach (var (source, expected) in new[] {
+            ("You fall down the slimy shaft!", "你掉进了黏滑的竖井！" + StatusMark),
+            ("You fall down!", "你掉了下去！" + StatusMark),
+            ("You scramble down a craggy ledge.", "你手脚并用，爬下了嶙峋的崖沿。" + StatusMark),
+            ("Fixture shaft notice", "Fixture shaft notice"), (null, null),
+        })
+        {
+            string actual = (string)fallText.Invoke(null, new object[] { source });
+            Check(actual == (chinese ? expected : source), "Wrong configured fall notice or fallback: " + actual);
+        }
+        System.Console.WriteLine("Shaft: original voluntary prompt and forced bypass, direct short fall binding and three configured output samples.");
+    }
+
+    private static (string Title, string[] Options) visageMenu;
+    private static (GameObject Source, string Text, char Color, bool FromDialog, bool UsePopup) visageNotice;
+    private static int visageAnswer;
+    private static bool visageVisible;
+
+    private static bool CaptureVisageMenu(string Title, IReadOnlyList<string> Options, ref int __result)
+    {
+        visageMenu = (Title, Options.ToArray());
+        __result = visageAnswer;
+        return false;
+    }
+
+    private static bool CaptureVisageNotice(GameObject Source, string Msg, char Color, bool FromDialog, bool UsePopup)
+    {
+        visageNotice = (Source, Msg, Color, FromDialog, UsePopup);
+        return false;
+    }
+
+    private static bool VisageVisibility(ref bool __result)
+    {
+        __result = visageVisible;
+        return false;
+    }
+
+    private static void VerifyHolographicVisage(bool chinese, XRLGame game)
+    {
+        var select = AccessTools.DeclaredMethod(typeof(CyberneticsHolographicVisage), "SelectVisage");
+        var table = AccessTools.DeclaredField(typeof(Factions), "FactionTable");
+        var list = AccessTools.DeclaredField(typeof(Factions), "FactionList");
+        object oldTable = table.GetValue(null), oldList = list.GetValue(null);
+        var oldPlayer = game.Player._Body;
+        var oldRandom = Stat.Rnd;
+        var oldHistory = game.sultanHistory;
+        var oldStrings = game.StringGameState;
+        var fixture = new Harmony("hallelujahjeff.qud.zh.visage.fixture");
+        void Hook(MethodBase method, string hook)
+            => fixture.Patch(method, prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), hook)));
+        GameObject Subject(string name)
+        {
+            var obj = new GameObject { Render = new Render { DisplayName = name }, GenderName = "neuter", PronounSetName = "" };
+            obj.SetBlueprint(new GameObjectBlueprint { Name = "Visage fixture " + name });
+            obj.Physics = new Physics { ParentObject = obj };
+            obj.SetIntProperty("ProperNoun", 1);
+            GC.SuppressFinalize(obj);
+            return obj;
+        }
+
+        try
+        {
+            var player = Subject("Traveler");
+            var actor = Subject(chinese ? "{{Y|绒尾}}" : "{{Y|Fuzz Tail}}");
+            game.Player._Body = player;
+            var first = new Faction("VisageA", DisplayName: chinese ? "{{C|甲派}}" : "{{C|Alpha}}") { FormatWithArticle = true };
+            var second = new Faction("VisageB", DisplayName: chinese ? "朱砂派" : "Zulu") { FormatWithArticle = true };
+            var hidden = new Faction("VisageHidden", Visibility: false, DisplayName: "Hidden");
+            var cult = new Faction("SultanCult1");
+            const string rawCult = "Cult of 伊沙尔";
+            game.StringGameState = new Dictionary<string, string> { ["CultDisplayName_SultanCult1"] = rawCult };
+            game.sultanHistory = new History(7);
+            game.sultanHistory.CreateEntity("visage-cult", 0).ApplyEvent(new SetEntityProperties(new Dictionary<string, string> {
+                ["isCandidate"] = "true", ["period"] = "1", ["name"] = "伊沙尔", ["nameRoot"] = "伊沙尔", ["cultName"] = rawCult,
+            }, new Dictionary<string, string>()));
+            string Name(Faction faction) => chinese && faction == cult ? "伊沙尔教团" : faction.DisplayName;
+            var factions = new List<Faction> { second, cult, hidden, first };
+            var ordered = factions.Where(faction => faction.Visible).OrderBy(faction => faction.DisplayName).ToArray();
+            table.SetValue(null, factions.ToDictionary(faction => faction.Name));
+            list.SetValue(null, factions);
+            Hook(AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.PickOption)), nameof(CaptureVisageMenu));
+            Hook(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.IsVisible), Type.EmptyTypes), nameof(VisageVisibility));
+            Hook(AccessTools.DeclaredMethod(typeof(Messaging), "HandleMessage", new[] {
+                typeof(GameObject), typeof(string), typeof(char), typeof(bool), typeof(bool), typeof(GameObject), typeof(GameObject), typeof(string), typeof(string),
+            }), nameof(CaptureVisageNotice));
+            var device = new CyberneticsHolographicVisage { ParentObject = Subject("holographic visage") };
+            string Notice(GameObject subject, Faction faction) => chinese
+                ? "流光掠过，" + (subject == player ? "你" : "{{Y|绒尾}}") + "的面容化成了" + Name(faction) + "所喜爱的模样。" + StatusMark
+                : "In a glissade of light, " + subject.poss("visage") + " morphs into an image pleasing to " + faction.GetFormattedName() + ".";
+
+            foreach (int answer in new[] { 1, 2, 3, 0, -1 })
+            {
+                const int seed = 29;
+                Stat.Rnd = new Random(seed);
+                var reference = new Random(seed);
+                visageAnswer = answer;
+                visageMenu = default;
+                visageNotice = default;
+                var selection = answer == 0 ? null : ordered[(answer < 0 ? reference.Next(1, ordered.Length + 1) : answer) - 1];
+                select.Invoke(device, new object[] { player });
+                Check(visageMenu.Title == (chinese ? "选择全息伪装要模拟的派系。" + StatusMark : "Choose a model faction for your holographic glamour.")
+                    && visageMenu.Options.SequenceEqual(new[] { chinese ? "无" + StatusMark : "none" }.Concat(ordered.Select(Name)))
+                    && cult.DisplayName == rawCult
+                    && device.Faction == selection?.Name && Stat.Rnd.Next() == reference.Next(),
+                    "The original visage picker lost order, faction identity, or random selection: " + visageMenu.Title);
+                Check(selection == null ? visageNotice == default : visageNotice == (player, Notice(player, selection), ' ', true, false),
+                    "The original visage notice changed its actor, faction or dialog routing: " + visageNotice);
+                var description = new GetShortDescriptionEvent { Object = device.ParentObject };
+                device.HandleEvent(description);
+                string shown = description.Postfix.ToString();
+                Check(selection == null ? shown == "" : shown.Contains("{{rules|") && shown.Contains(chinese
+                    ? "与" + Name(selection) + "的声望+200" + StatusMark : "+200 reputation with " + selection.GetFormattedName()),
+                    "The visage inspection lost the reputation and faction: " + shown);
+            }
+            foreach (bool visible in new[] { true, false })
+            {
+                visageVisible = visible;
+                visageNotice = default;
+                visageMenu = default;
+                select.Invoke(device, new object[] { actor });
+                var selection = ordered.Single(faction => faction.Name == device.Faction);
+                Check(visageMenu == default && (visible ? visageNotice == (actor, Notice(actor, selection), ' ', true, false) : visageNotice == default),
+                    "The original NPC visibility or random choice path changed: " + visageNotice);
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            table.SetValue(null, oldTable);
+            list.SetValue(null, oldList);
+            game.Player._Body = oldPlayer;
+            Stat.Rnd = oldRandom;
+            game.sultanHistory = oldHistory;
+            game.StringGameState = oldStrings;
+            visageNotice = default;
+            visageMenu = default;
+        }
+        System.Console.WriteLine("Holographic visage: original option order, none, cancel RNG, visible and hidden NPCs, colored names and inspection reputation.");
+    }
+
     private static void VerifyPitInspection(bool chinese)
     {
         const string description = "Ground material splinters and opens onto a void.";
@@ -242,6 +454,7 @@ internal static partial class QuestPreviewProbe
             other.Render.DisplayName = "craggy ledge";
             Check(GetDisplayNameEvent.GetFor(other, "craggy ledge", NoColor: true, BaseOnly: true) == "craggy ledge",
                 "The pit display scope matched an unrelated object with an identical name.");
+            VerifyShaftDisplay(chinese, stairs, Terrain("Shaft fixture traveler"), cell, fixture);
         }
         finally
         {

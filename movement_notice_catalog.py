@@ -11,6 +11,8 @@ PANEL = "QudL10n.RightPanelLog.LOC-"
 BLOCKED = PANEL + "000837"
 REJECTED = PANEL + "014313"
 PREPARED = "QudL10n.ItemEquipment.PreparedMovement"
+SHAFT_FALL = "QudL10n.RightPanelLog.ShaftFall"
+SHAFT_JUMP = "QudL10n.WorldExploration.JumpPrompt"
 MOVEMENT_SCOPES = {MOVEMENT: 8, BLOCKED: 1, PANEL + "000838": 1, PANEL + "000839": 1, PANEL + "000840": 1,
                    REJECTED: 1, PREPARED: 3}
 
@@ -46,6 +48,9 @@ def add_movement_notices(catalog, merged):
         add(scope, key, CLEAN.sub("", value(sources[scope, key])))
     mechanical = ("MechanicalWings FlightSourceDescription", "Mechanical Wings")
     add(*mechanical, CLEAN.sub("", value(sources[mechanical])), mark=False)
+    for scope, key in sources:
+        if scope in {SHAFT_FALL, SHAFT_JUMP}:
+            add(scope, key, CLEAN.sub("", value(sources[scope, key])).replace("嶙峋的岩架", "嶙峋的崖沿"))
     # The game inserts the directional word into complete sentences.
     upward = ("direction.expanded (U)", "up")
     add(*upward, CLEAN.sub("", value(sources[upward])), mark=False)

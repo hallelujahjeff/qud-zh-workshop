@@ -353,6 +353,7 @@ def verify(game, merged, review, audit, out, payload):
                         if context.startswith((DYNAMIC_QUEST, CONVERSATION_FAILURE, PRONOUN_EXCHANGE)))
     runtime_only.update(context for context, _ in fields if context.startswith("QudL10n.Results.Achievement."))
     runtime_only.update(TERMINAL_POWER_SCOPES | {TERMINAL_SCOPE, CYBERNETICS_SCOPE})
+    runtime_only.update({"QudL10n.RightPanelLog.LOC-003284", "QudL10n.LOC-007786"})
     runtime_only.update(LEGACY_PRONOUN_SCOPES)
     runtime_only.update(CHARACTER_SHEET_SCOPES)
     runtime_only.update(MUTATION_WORKFLOW_SCOPES)

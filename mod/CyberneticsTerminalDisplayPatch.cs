@@ -10,6 +10,90 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL;
     using XRL.Language;
     using XRL.UI;
+    using XRL.World;
+    using XRL.World.Parts;
+
+    [HarmonyPatch]
+    internal static class HolographicVisageDisplayPatch
+    {
+        private const string Menu = "QudL10n.Character.HolographicVisage";
+        private const string Log = "QudL10n.RightPanelLog.LOC-003284";
+        private const string Reputation = "QudL10n.LOC-007786";
+        private const string ReputationKey = "=amount.signed= reputation with =faction.factionName=";
+        private const string Question = "Choose a model faction for your holographic glamour.";
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(CyberneticsHolographicVisage), "SelectVisage");
+            yield return AccessTools.DeclaredMethod(typeof(CyberneticsHolographicVisage), nameof(CyberneticsHolographicVisage.HandleEvent),
+                new[] { typeof(GetShortDescriptionEvent) });
+        }
+
+        private static string MenuText(string original) => ClassicInterfaceText.Find(Menu, original) ?? original;
+
+        private static string VisageLog(string[] parts, GameObject subject)
+        {
+            string frame = ClassicInterfaceText.Find(Log, "Visage");
+            if (frame == null || parts.Length != 5 || parts[0] != "In a glissade of light, "
+                || parts[2] != " morphs into an image pleasing to " || parts[4] != ".")
+                return string.Concat(parts);
+            return frame.StartReplace()
+                .SetArgument("subject", NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(subject)), Silent: true)
+                .SetArgument("faction", CombatNoticeText.Reference(parts[3]), Silent: true).ToString();
+        }
+
+        private static string ReputationRule(string signed, string between, string faction)
+        {
+            string frame = ClassicInterfaceText.Find(Reputation, ReputationKey);
+            return frame == null ? string.Concat(signed, between, faction) : frame.StartReplace()
+                .SetArgument("amount", CyberneticsHolographicVisage.AMOUNT, Silent: true)
+                .SetArgument("faction", CombatNoticeText.Reference(faction), Silent: true).ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var host = typeof(HolographicVisageDisplayPatch);
+            if (original.Name == "SelectVisage")
+            {
+                var add = AccessTools.DeclaredMethod(typeof(List<string>), nameof(List<string>.Add));
+                var pick = AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.PickOption));
+                var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+                var factionName = AccessTools.PropertyGetter(typeof(Faction), nameof(Faction.DisplayName));
+                for (int i = 0; i < code.Count; i++)
+                {
+                    if (i + 1 < code.Count && code[i].Calls(factionName) && code[i + 1].Calls(add))
+                    {
+                        code[i].opcode = OpCodes.Call;
+                        code[i].operand = AccessTools.DeclaredMethod(typeof(GeneratedFactionNamePatch), nameof(GeneratedFactionNamePatch.DisplayName));
+                    }
+                    if (i >= 2 && code[i].Calls(concat) && code[i - 2].LoadsConstant(".") && PlaceNameGenerationPatch.Unlabelled(code[i])
+                        && code.Skip(i + 1).Take(10).Any(op => op.operand is MethodInfo method
+                            && method.Name == nameof(IComponent<GameObject>.EmitMessage) && method.DeclaringType == typeof(IComponent<GameObject>)))
+                    {
+                        yield return CodeInstruction.LoadArgument(1);
+                        code[i].operand = AccessTools.DeclaredMethod(host, nameof(VisageLog));
+                    }
+                    yield return code[i];
+                    if (i + 1 < code.Count && PlaceNameGenerationPatch.Unlabelled(code[i + 1])
+                        && (code[i].LoadsConstant("none") && code[i + 1].Calls(add)
+                            || code[i].LoadsConstant(Question) && code.Skip(i + 1).Take(28).Any(op => op.Calls(pick))))
+                        yield return CodeInstruction.Call(host, nameof(MenuText));
+                }
+                yield break;
+            }
+
+            var name = AccessTools.DeclaredMethod(typeof(Faction), nameof(Faction.GetFormattedName), new[] { typeof(string) });
+            var triple = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            for (int i = 0; i < code.Count; i++)
+            {
+                if (i > 0 && i + 1 < code.Count && code[i - 1].Calls(name) && code[i].Calls(triple)
+                    && code[i + 1].operand is MethodInfo append && append.Name == "AppendRules")
+                    code[i].operand = AccessTools.DeclaredMethod(host, nameof(ReputationRule));
+                yield return code[i];
+            }
+        }
+    }
 
     internal static class CyberneticsTerminalText
     {

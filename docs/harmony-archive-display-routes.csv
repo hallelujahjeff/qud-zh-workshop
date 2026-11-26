@@ -656,3 +656,7 @@
 06006F45,XRL.World.Capabilities.Flight.Land,0.206.0,旁观着陆日志,复用原主动降落译文并验证原调用无重复日志。
 06006F46,XRL.World.Capabilities.Flight.FailFlying,0.206.0,旁观坠地日志,双语实跑飞行失效及原可见条件。
 060090BF,XRL.World.Parts.Description.GetShortDescription,0.206.0,竖井崖沿检查文案,实跑两条原地形刷新路径。共用名称与描述入口保留原地形字段和下落规则。
+06009ECA,XRL.World.Parts.CyberneticsHolographicVisage.SelectVisage,0.207.0,全息面容菜单和变形日志,实跑原无选项、选择、取消随机及非玩家可见性。原菜单顺序和派系标识保留。
+06009EC5,XRL.World.Parts.CyberneticsHolographicVisage.HandleEvent,0.207.0,全息面容检查声望规则,沿原检查出口渲染带颜色的派系名与有符号的原声望值。未选择时无规则。
+0600BDAE,XRL.World.Parts.StairsDown.HandleEvent,0.207.0,竖井跳下警告,双语实跑两种原提示和自定义回退。强制进入保持原跳过条件。
+0600BDB8,XRL.World.Parts.StairsDown.CheckPullDown,0.207.0,竖井短距离坠落日志,确认原 PullMessage 分支挂钩及既有长距离查表。双语回放短距离配置和自定义回退。

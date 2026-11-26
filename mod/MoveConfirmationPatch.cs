@@ -16,6 +16,39 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using Strings = XRL.Language.Strings;
 
     [HarmonyPatch]
+    internal static class ShaftDisplayPatch
+    {
+        private const string DefaultFall = "You fall down a deep shaft!";
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(StairsDown), nameof(StairsDown.HandleEvent), new[] { typeof(ObjectEnteringCellEvent) });
+            yield return AccessTools.DeclaredMethod(typeof(StairsDown), nameof(StairsDown.CheckPullDown));
+        }
+
+        private static string JumpText(string original)
+            => ClassicInterfaceText.Find("QudL10n.WorldExploration.JumpPrompt", original) ?? original;
+
+        private static string FallText(string original)
+            => ClassicInterfaceText.Find(original == DefaultFall ? "StairsDown PullMessage Default" : "QudL10n.RightPanelLog.ShaftFall", original) ?? original;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            bool jump = original.Name == nameof(StairsDown.HandleEvent);
+            var field = AccessTools.DeclaredField(typeof(StairsDown), jump ? nameof(StairsDown.JumpPrompt) : nameof(StairsDown.PullMessage));
+            var sink = jump ? AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.WarnYesNoCancel))
+                : AccessTools.DeclaredMethod(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.AddPlayerMessage),
+                    new[] { typeof(string), typeof(string), typeof(bool) });
+            int[] sites = Enumerable.Range(0, code.Count - 1).Where(i => code[i].LoadsField(field)
+                && PlaceNameGenerationPatch.Unlabelled(code[i + 1]) && code.Skip(i + 1).Take(jump ? 4 : 3).Any(op => op.Calls(sink))).ToArray();
+            if (sites.Length == 1)
+                code.Insert(sites[0] + 1, CodeInstruction.Call(typeof(ShaftDisplayPatch), jump ? nameof(JumpText) : nameof(FallText)));
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
     internal static class FlightNoticePatch
     {
         private const string Underground = "You can't fly underground!";

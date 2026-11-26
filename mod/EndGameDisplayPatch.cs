@@ -736,7 +736,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             AccessTools.DeclaredMethod(typeof(FactionReplacers), nameof(FactionReplacers.MostSecondHatedFactionName)),
         };
 
-        private static string DisplayName(Faction faction)
+        internal static string DisplayName(Faction faction)
         {
             string raw = faction.DisplayName;
             return QuestText.IsChinese && !string.IsNullOrEmpty(raw) ? Present(faction, raw) ?? raw : raw;

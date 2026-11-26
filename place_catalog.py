@@ -284,4 +284,12 @@ def add_cybernetics_displays(catalog, merged):
         if not text.strip() or text.count("{{") != text.count("}}"):
             raise ValueError(f"Empty cybernetics text or unbalanced color markup: {raw[:50]}")
         ET.SubElement(root, "string", Context=CYBERNETICS_SCOPE, ID=raw, Value=text + MARK, QudL10nScoped="true")
+    visage = "QudL10n.Character.HolographicVisage"
+    reputation = ("QudL10n.LOC-007786", "=amount.signed= reputation with =faction.factionName=")
+    for key in ((visage, "none"), (visage, "Choose a model faction for your holographic glamour."),
+                ("QudL10n.RightPanelLog.LOC-003284", "Visage"), reputation):
+        text = CLEAN.sub("", value(source[key]))
+        if key == reputation:
+            text = text.replace(" =faction.factionName= ", "=faction=").replace(" =amount.signed=", "=amount.signed=")
+        ET.SubElement(root, "string", Context=key[0], ID=key[1], Value=text + MARK, QudL10nScoped="true")
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
