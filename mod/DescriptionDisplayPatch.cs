@@ -392,6 +392,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (!QuestText.IsChinese || string.IsNullOrEmpty(raw))
                 return raw;
+            if (raw == description._Short && description.ParentObject is GameObject parent
+                && GeneratedObjectText.Description(parent, raw) is string generated)
+                return generated;
             if (raw == "Ground material splinters and opens onto a void." && description.ParentObject?.HasPart<PitMaterial>() == true
                 && ClassicInterfaceText.Find(PitInspectionNamePatch.Scope, raw) is string pit)
                 return pit;

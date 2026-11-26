@@ -813,3 +813,7 @@
 0600AA42,XRL.World.Parts.Interactable.HandleEvent,0.226.0,自定义交互动作名称,双语实跑原敲钟和魔像进入，验证原命令、热键及非原版动作。
 0600C13D,XRL.World.Parts.VehicleRecall.HandleEvent,0.226.0,载具召回动作名称,双语实跑原物品动作，验证魔像和自定义载具。
 0600C146,XRL.World.Parts.VehicleRepair.HandleEvent,0.226.0,载具修理动作名称,与召回共用动作标题查表及载具名替换。
+06009C05,XRL.World.Parts.Miner.SetupMinerConfiguration,0.227.0,布雷机和投弹机名称,双语实跑 I 至 III 型的六种生成及原能力注册，沿用载荷词表并保留原始字段与排序。
+0600A367,XRL.World.Parts.RandomStatue.SetCreature,0.227.0,随机雕像名称和说明,双语实跑雕像主体和材料形态，核对原图块、空正文和自定义回退。
+0600A4F8,XRL.World.Parts.HiddenRender.Reveal,0.227.0,岩石裂隙显露后的名称,双语实跑首次和重复显露，并以原参数回放显露模板。
+0600AC15,XRL.World.Parts.RandomFigurine.HandleEvent,0.227.0,复核工坊小像名称和说明,用原版及工坊 XML 实跑十种材质与特定犀牛小像，核对生物和材质变量、颜色与阵营输入。

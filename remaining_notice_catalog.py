@@ -44,6 +44,9 @@ LOAD_ERROR_SUMMARY = (
 BAETYL_OFFER = "RandomAltarBaetyl Offer Message"
 EXPANDED_SLOTS = "QudL10n.ItemEquipment.RelicSlots"
 DEVICE_MENU = "QudL10n.ItemEquipment.StockDeviceAction"
+STATUE_NAME = "QudL10n.ItemEquipment.GeneratedName.Statue"
+MINER_NAME = "QudL10n.ItemEquipment.GeneratedName.Miner"
+REVEALED_TERRAIN = "QudL10n.ItemEquipment.GeneratedName.RevealedTerrain"
 ELECTRICAL_SUPPLY_TITLE = (
     "ElectricalDischargeLoader SupplyWithCell PickOption",
     "Select =already.sign:one:another= of your cells to supply =object.the.name= with, if desired.",
@@ -530,6 +533,14 @@ def add(catalog, merged, stock_data):
     entries[DEVICE_MENU, "DeployInfrastructure"] = "布设=deployNoun|reviewZhAction:deployInfrastructureNoun|reviewZhWithoutMark="
     entries[DEVICE_MENU, "RecallVehicle"] = "召回=vehicleTerm|reviewZhAction:vehicleNoun|reviewZhWithoutMark="
     entries[DEVICE_MENU, "RepairVehicle"] = "修理=vehicleTerm|reviewZhAction:vehicleNoun|reviewZhWithoutMark="
+    for key, node in inputs.items():
+        context, raw = key
+        if context in {STATUE_NAME, STATUE_NAME + ".Shape", REVEALED_TERRAIN} or (context == MINER_NAME and raw in {"Miner", "Bomber"}):
+            entries[key] = CLEAN.sub("", value(node))
+        if context == STATUE_NAME + ".SubjectDetail.Unimax":
+            entries[key] = ("白雨般的马鬃披在独马健美的身躯上，仿佛雨落苍海。它又有一绺绺品红长鬃，翻卷着抽打身躯。"
+                            "长鬃与尾巴飘扬，宛如那个「失落且永不」的王国的旗帜。额顶仿佛许诺着一场梦，"
+                            "骨质向虚无的一点延伸，外面裹着时间以吐息凝成的闪亮角质。")
     entries[QUEST_STEP_ERROR, "Failed"] = CLEAN.sub("", value(inputs[QUEST_STEP_ERROR, "Failed"]))
     summary = CLEAN.sub("", value(inputs[PREFIX + "LoadError", "Summary"]))
     summary = summary.replace("=loadable=", "=loadable|reviewZhLoadable=").replace("=count=", "=errorCount=")
@@ -566,7 +577,7 @@ def add(catalog, merged, stock_data):
         "QudL10n.ItemEquipment.Interaction.RelicRules", "QudL10n.ItemEquipment.Interaction.Robot",
         "QudL10n.QuestJournal.BeyLah", "QudL10n.QuestJournal.DeepDream",
         PREFIX + "LOC-000471", PREFIX + "LOC-001123", PREFIX + "LOC-002684",
-        "QudL10n.ItemEquipment.GeneratedName.Miner.Payload",
+        MINER_NAME + ".Payload",
     }
     interaction_keys = {
         ("QudL10n.SystemUI.Accessibility", "Keyboard_Letters"),
@@ -577,7 +588,7 @@ def add(catalog, merged, stock_data):
         ("QudL10n.ItemEquipment.Interaction.CyberneticRules",
          "For mutants, the first communications interlock allows the use of Rebuke Robot at a level of ability comparable to that of a True Kin with no communications interlock."),
         ("QudL10n.WorldExploration.Obstructions", "This zone didn't build properly, do you wish to rebuild it?"),
-        ("QudL10n.ItemEquipment.GeneratedName.Miner", "Ability"),
+        (MINER_NAME, "Ability"),
         ("QudL10n.ItemEquipment.GeneratedName.Blueprint.Cave Spider", "cave spider"),
         ("QudL10n.ItemEquipment.GeneratedName.Blueprint.GiantAmoeba", "giant amoeba"),
         ("QudL10n.ItemEquipment.GeneratedName.Blueprint.Glowfish", "glowfish"),

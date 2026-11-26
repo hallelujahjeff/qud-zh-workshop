@@ -4,6 +4,8 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Xml;
+using System.Xml.Linq;
 using ConsoleLib.Console;
 using HallelujahJeff.QudZhWorkshopProbe;
 using HarmonyLib;
@@ -28,12 +30,14 @@ using XRL.World.Text;
 using XRL.World.WorldBuilders;
 using Grammar = XRL.Language.Grammar;
 using Strings = XRL.Language.Strings;
+using TextConstants = XRL.Language.TextConstants;
 
 internal static partial class QuestPreviewProbe
 {
     private static string importantPrompt;
     private static DialogResult importantAnswer;
     private static bool expectStockRevivalWarning;
+    private static GameObject generatedObjectSample;
     private static Exception questStepDiagnostic;
     private static string[] savedDiagnosticMods;
     private static List<GameObject> offeringInventory;
@@ -248,6 +252,198 @@ internal static partial class QuestPreviewProbe
                 frames.Add(context, raw);
         }
         return frames;
+    }
+
+    private static bool ReturnGeneratedObjectSample(string Blueprint, ref GameObject __result)
+    {
+        if (generatedObjectSample?.Blueprint != Blueprint)
+            return true;
+        __result = generatedObjectSample;
+        return false;
+    }
+
+    private static bool KeepGeneratedObjectSample(GameObject __instance, ref bool __result)
+    {
+        if (__instance != generatedObjectSample)
+            return true;
+        __result = true;
+        return false;
+    }
+
+    private static bool PickGeneratedObjectSample(string PopulationName, ref PopulationResult __result)
+    {
+        if (generatedObjectSample == null || !PopulationName.StartsWith("Explosives ", StringComparison.Ordinal))
+            return true;
+        __result = new PopulationResult(generatedObjectSample.Blueprint);
+        return false;
+    }
+
+    private static bool ScanGeneratedObjectSample(GameObject obj, ref Scanning.Scan __result)
+    {
+        if (obj != generatedObjectSample)
+            return true;
+        __result = Scanning.Scan.Tech;
+        return false;
+    }
+
+    private static void VerifyGeneratedObjectDisplays(bool chinese, GameObject player, string stock, string workshop)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.generated.objects.fixture");
+        void Prefix(MethodBase target, string name)
+            => fixture.Patch(target, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), name)));
+        var factory = AccessTools.Field(typeof(GameObjectFactory), "_Factory");
+        object oldFactory = factory.GetValue(null);
+        var oldPhysics = player.Physics;
+        bool addedGlyph = TextConstants.Glyphs.TryAdd("UpDown", new TextConstants.GlyphData { Name = "UpDown", Glyph = "↕", Color = "y" });
+        string Shown(GameObject item, bool sort = false) => GetDisplayNameEvent.GetFor(item, item.Render.DisplayName,
+            ForSort: sort, AsIfKnown: true, NoConfusion: true);
+        try
+        {
+            factory.SetValue(null, new GameObjectFactory());
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.CreateSample), new[] { typeof(string) }), nameof(ReturnGeneratedObjectSample));
+            Prefix(AccessTools.Method(typeof(GameObjectFactory), nameof(GameObjectFactory.CreateSampleObject),
+                new[] { typeof(string), typeof(Action<GameObject>) }), nameof(ReturnGeneratedObjectSample));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.Destroy)), nameof(KeepGeneratedObjectSample));
+            Prefix(AccessTools.Method(typeof(PopulationManager), nameof(PopulationManager.RollOneFrom)), nameof(PickGeneratedObjectSample));
+            Prefix(AccessTools.Method(typeof(Scanning), nameof(Scanning.GetScanTypeFor)), nameof(ScanGeneratedObjectSample));
+            foreach (var (mark, rank) in new[] { (1, "I"), (2, "II"), (3, "III") })
+            {
+                foreach (bool bomber in new[] { false, true })
+                {
+                    generatedObjectSample = CookbookObject("ColdGrenade" + mark, "{{C|freeze}} grenade mk " + rank);
+                    generatedObjectSample.GetBlueprint().Tags["Mark"] = mark.ToString();
+                    generatedObjectSample.AddPart(new Tinkering_Layable { ParentObject = generatedObjectSample }, DoRegistration: false);
+                    var obj = CookbookObject("Miner Mk " + rank, "unconfigured");
+                    obj.Abilities = new ActivatedAbilities { ParentObject = obj, Silent = true };
+                    var miner = new Miner { ParentObject = obj, Mark = mark, MineTimer = bomber ? "5" : "-1" };
+                    obj.AddPart(miner, DoRegistration: false);
+                    miner.SetupMinerConfiguration();
+                    string raw = "{{C|freeze}} " + (bomber ? "bomber" : "miner") + " mk " + rank;
+                    string expected = rank + " 型" + (bomber ? "投弹机" : "布雷机") + "（{{C|冷冻}}）" + StatusMark;
+                    var ability = obj.GetActivatedAbility(miner.ActivatedAbilityID);
+                    string originalAbility = "Lay Mine [{{C|freeze}} mk " + rank + "]";
+                    Check(obj.Render.DisplayName == raw && Shown(obj) == (chinese ? expected : raw) && Shown(obj, sort: true) == raw
+                        && miner.MineType == generatedObjectSample.Blueprint && miner.MineName == "{{C|freeze}} "
+                        && ability.DisplayName == originalAbility && ability.Command == "CommandPlaceMine"
+                        && AbilityStatusText.AbilityName(ability) == (chinese ? "布设地雷［" + rank + " 型{{C|冷冻}}］" + StatusMark : originalAbility),
+                        "The original miner lost its payload, rank, ability, colors or saved/sort name: "
+                        + Shown(obj) + " / sort " + Shown(obj, sort: true) + " / ability " + AbilityStatusText.AbilityName(ability));
+                    obj.Render.DisplayName = "custom miner name";
+                    Check(Shown(obj) == "custom miner name", "A custom miner name was overwritten.");
+                }
+            }
+
+            const string horse = "Horse hair carpets his beautiful brawn like white rain on the Pale Sea, and then it's battered by streamers of magenta mane. That and his tail are pennants of a Lost and Never kingdom. Ofer the head a dream is promised: bone races itself to a nothing-point and is sheathed by Time's breath in the keratin of glitter.";
+            var creature = CookbookObject("Unimax", "unimax");
+            creature.Render.Tile = "fixture-unimax";
+            creature.Render.RenderString = "U";
+            var body = new Description { ParentObject = creature, _Short = horse };
+            creature.AddPart(body, DoRegistration: false);
+            foreach (var (material, type, shape, prose) in new[] {
+                ("stone", (string)null, "石雕", ""),
+                ("marble", (string)null, "大理石雕像", "独马身披白色的鬃毛。"),
+                ("wood", "carving", "木雕", horse),
+                ("fixture resin", "cast", (string)null, "A custom subject detail."),
+            })
+            {
+                body._Short = prose;
+                var item = CookbookObject("Fixture Statue", "unconfigured");
+                var statue = new RandomStatue { ParentObject = item, Material = material, StatueType = type };
+                var description = new Description { ParentObject = item };
+                item.AddPart(statue, DoRegistration: false);
+                item.AddPart(description, DoRegistration: false);
+                statue.SetCreature(creature);
+                string raw = item.Render.DisplayName;
+                string saved = description._Short;
+                string shown = Shown(item);
+                string text = description.GetShortDescription(AsIfKnown: true);
+                bool localized = chinese && shape != null;
+                string heading = "这件" + shape + "细致地刻画了独马";
+                Check(statue.BaseBlueprint == creature.Blueprint && item.Render.Tile == creature.Render.Tile
+                    && item.Render.RenderString == creature.Render.RenderString && Shown(item, sort: true) == raw
+                    && shown == (localized ? "独马的" + shape + StatusMark : raw) && description._Short == saved
+                    && (localized ? text.StartsWith(heading, StringComparison.Ordinal) && text.TrimEnd().EndsWith(StatusMark, StringComparison.Ordinal)
+                        && (prose.Length == 0 ? !text.Contains("\n\n") : text.Contains(prose == horse ? "白雨般的马鬃" : prose))
+                        && !text.Contains(" his ") && !text.Contains("=detail=") : text.Contains(saved.TrimEnd())),
+                    "A generated statue lost its name, shape, source prose, stored data or tiles: " + shown + " / " + text);
+                item.SetIntProperty("Renamed", 1);
+                Check(Shown(item) == raw, "The statue projection overrode a marked custom name.");
+            }
+
+            var zone = new Zone(8, 8);
+            player.Physics = new Physics { ParentObject = player, _CurrentCell = zone.GetCell(4, 4) };
+            var crack = CookbookObject("PondDown", chinese ? "小裂隙" : "small crack");
+            crack.Physics = new Physics { ParentObject = crack, _CurrentCell = zone.GetCell(5, 4) };
+            var hidden = new HiddenRender { ParentObject = crack, DisplayName = "stone crack", RenderString = ">", ColorString = "&Y",
+                Tile = "terrain/sw_crack.bmp", RenderLayer = 3, Visible = true };
+            crack.AddPart(hidden, DoRegistration: false);
+            Check(Shown(crack) == crack.Render.DisplayName, "The hidden crack exposed its revealed name too early.");
+            hidden.Reveal();
+            hidden.RenderString = "unused second reveal";
+            hidden.Reveal();
+            string revealMessage = Strings._T("HiddenRender RevealedSomewhere",
+                "=subject.A.name= =subject.verb:are= revealed =subject.to.the.direction=!").SetSubject(crack).ToString();
+            Check(hidden.Found && crack.Render.DisplayName == "stone crack" && crack.Render.RenderString == ">"
+                && crack.Render.ColorString == "&Y" && crack.Render.Visible && Shown(crack, sort: true) == "stone crack"
+                && Shown(crack) == (chinese ? "岩石裂隙" + StatusMark : "stone crack")
+                && revealMessage.Contains(chinese ? "岩石裂隙" : "stone crack"),
+                "The initial or repeat reveal changed its flags or name: " + Shown(crack) + " / " + revealMessage);
+
+            VerifyNativeFigurines(chinese, stock, workshop);
+        }
+        finally
+        {
+            factory.SetValue(null, oldFactory);
+            generatedObjectSample = null;
+            player.Physics = oldPhysics;
+            stepOutput.Clear();
+            fixture.UnpatchAll(fixture.Id);
+            if (addedGlyph)
+                TextConstants.Glyphs.Remove("UpDown");
+        }
+        System.Console.WriteLine("Generated objects: six stock miner variants, four statue forms, one terrain reveal and eleven native figurines.");
+    }
+
+    private static void VerifyNativeFigurines(bool chinese, string stock, string workshop)
+    {
+        XElement Load(string path)
+        {
+            using var reader = XmlReader.Create(path, new XmlReaderSettings { CheckCharacters = false });
+            return XElement.Load(reader);
+        }
+        var original = Load(Path.Combine(stock, "ObjectBlueprints", "Items.xml"));
+        var localized = chinese ? Load(Directory.GetFiles(workshop, "Items.xml", SearchOption.AllDirectories).Single()) : original;
+        XElement Part(XElement item, string name) => item.Elements("part").Single(part => (string)part.Attribute("Name") == name);
+        XElement Definition(XElement source, string name) => source.Elements("object").Single(item => (string)item.Attribute("Name") == name);
+        string description = (string)Part(Definition(localized, "Random Figurine"), "Description").Attribute("Short");
+        var rows = original.Elements("object").Where(item => item.Elements("part").Any(part => (string)part.Attribute("Name") == "RandomFigurine"));
+        foreach (var row in rows)
+        {
+            string id = (string)row.Attribute("Name");
+            string material = (string)Part(row, "RandomFigurine").Attribute("Material");
+            string template = (string)Part(Definition(localized, id), "Render").Attribute("DisplayName");
+            var item = CookbookObject(id, template);
+            item.GenderName = "neuter";
+            var look = new Description { ParentObject = item, _Short = description };
+            item.AddPart(look, DoRegistration: false);
+            generatedObjectSample = CookbookObject("Rhinox", chinese ? "犀牛" : "rhinox");
+            generatedObjectSample.GenderName = "neuter";
+            generatedObjectSample.AddPart(new Description { ParentObject = generatedObjectSample,
+                _Short = chinese ? "它有三个头。" : "It has three heads." }, DoRegistration: false);
+            generatedObjectSample.Brain = new Brain { ParentObject = generatedObjectSample };
+            generatedObjectSample.Brain.Allegiance["Beasts"] = 100;
+            var figurine = new RandomFigurine { ParentObject = item, Creature = "Rhinox", Material = material };
+            var reputation = new AddsRep { ParentObject = item, Faction = "", Value = figurine.GetFigurineRepValue(material) };
+            item.AddPart(reputation, DoRegistration: false);
+            figurine.HandleEvent(new ObjectCreatedEvent());
+            string name = item.Render.DisplayName;
+            Check(figurine.Creature == "Rhinox" && figurine.Material == material && reputation.Faction == "Beasts"
+                && reputation.Value == figurine.GetFigurineRepValue(material) && name.Contains("{{") && !name.Contains("=creature")
+                && name.Contains(chinese ? "犀牛" : "rhinox") && name.EndsWith(chinese ? "小像" : " figurine", StringComparison.Ordinal)
+                && look._Short.Contains(chinese ? "它有三个头。" : "It has three heads.")
+                && !look._Short.Contains("=material") && !look._Short.Contains("=creature"),
+                "A native figurine lost its material color, creature or original description: " + name + " / " + look._Short);
+        }
     }
 
     private static void VerifyEquipmentCaptions(bool chinese)

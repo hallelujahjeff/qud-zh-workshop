@@ -23,7 +23,7 @@ from remaining_notice_catalog import (ASCENSION_CABLE_FAILURES, ASCENSION_PARTY,
                                       CAMPFIRE_MEAL, CLONE_NAME, DISGUISE, EQUIP_DROP_ERROR, GOLEM_COMPLETION_RAW,
                                       GOLEM_DESCRIPTION, GRAFT_DETAILS, IDENTIFICATION, INVENTORY_ABILITY, MUTATION_RULE,
                                       BAETYL_OFFER, CLOCKWORK_SCOPE, CONFIGURED_COMBAT_SCOPES, DEVICE_MENU,
-                                      ELECTRICAL_SUPPLY_TITLE, EXPANDED_SLOTS, LOAD_ERROR_SUMMARY,
+                                      ELECTRICAL_SUPPLY_TITLE, EXPANDED_SLOTS, LOAD_ERROR_SUMMARY, MINER_NAME, STATUE_NAME,
                                       NECTAR_SCOPE, NIGHT_VISION_SCOPE, PART_INTERACTIONS, QUEST_STEP_ERROR,
                                       REACTION_SCOPES, REGENERATION, SAVE_MISSING, UBERNOSTRUM, WATER_RITUAL_CURSE,
                                       SURVIVAL_DISPLAY, TRAINING_BOOK, TRANSMUTATION_FRAMES)
@@ -334,6 +334,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(BELCH | {NECTAR_SCOPE, NIGHT_VISION_SCOPE, CLOCKWORK_SCOPE, WATER_RITUAL_CURSE, REGENERATION, UBERNOSTRUM})
     runtime_only.update((BAETYL_OFFER, LOAD_ERROR_SUMMARY[0], QUEST_STEP_ERROR))
     runtime_only.update({ELECTRICAL_SUPPLY_TITLE[0], EXPANDED_SLOTS})
+    runtime_only.update({MINER_NAME, STATUE_NAME, STATUE_NAME + ".SubjectDetail.Unimax"})
     runtime_only.update({"QudL10n.RightPanelLog.LOC-003450", "QudL10n.RightPanelLog.Scene.Interactable"})
     runtime_only.add("FabricateFromSelf Ability DisplayName")
     runtime_only.update(IDENTIFICATION)

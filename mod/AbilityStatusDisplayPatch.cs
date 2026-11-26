@@ -105,10 +105,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (command == "CommandPlaceMine" && source.StartsWith("Lay Mine [", StringComparison.Ordinal)
                 && source.EndsWith("]", StringComparison.Ordinal))
             {
-                const string scope = "QudL10n.ItemEquipment.GeneratedName.Miner";
                 int rank = source.LastIndexOf("mk ", StringComparison.Ordinal);
-                if (rank > "Lay Mine [".Length && ClassicInterfaceText.Find(scope + ".Payload", source["Lay Mine [".Length..rank]) is string payload)
-                    return CharacterSheetText.Frame(scope, "Ability", ("mark", source[(rank + 3)..^1]), ("payload", payload));
+                if (rank > "Lay Mine [".Length
+                    && GeneratedObjectText.MinerLabel("Ability", source["Lay Mine [".Length..rank], source[(rank + 3)..^1]) is string label)
+                    return label;
             }
             if (command == "CommandFlyToggle")
             {

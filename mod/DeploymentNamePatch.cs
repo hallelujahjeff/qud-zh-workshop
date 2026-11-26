@@ -7,6 +7,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Reflection.Emit;
     using System.Runtime.CompilerServices;
     using System.Text.RegularExpressions;
+    using ConsoleLib.Console;
     using HarmonyLib;
     using XRL.Language;
     using XRL.UI;
@@ -16,6 +17,115 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Parts.Skill;
     using XRL.World.Text;
     using XRL.World.Text.Attributes;
+
+    [HarmonyPatch(typeof(GetDisplayNameEvent), nameof(GetDisplayNameEvent.ProcessFor))]
+    internal static class GeneratedObjectNameDisplayPatch
+    {
+        private static string Present(DescriptionBuilder builder, GetDisplayNameEvent display)
+        {
+            if (!display.ForSort && !display.ColorOnly && QuestText.IsChinese
+                && builder.Object is GameObject item && builder.PrimaryBase is string raw
+                && builder.TryGetValue(raw, out int order) && GeneratedObjectText.Name(item, raw) is string label)
+                display.ReplacePrimaryBase(label, order - 10);
+            return builder.ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var render = AccessTools.DeclaredMethod(typeof(DescriptionBuilder), nameof(DescriptionBuilder.ToString), Type.EmptyTypes);
+            var toString = AccessTools.DeclaredMethod(typeof(object), nameof(ToString), Type.EmptyTypes);
+            var builder = AccessTools.Field(typeof(GetDisplayNameEvent), nameof(GetDisplayNameEvent.DB));
+            var wrap = AccessTools.DeclaredMethod(typeof(Markup), nameof(Markup.Wrap), new[] { typeof(string) });
+            int site = code.FindIndex(1, op => op.Calls(wrap)) - 1;
+            if (site > 0 && code[site - 1].LoadsField(builder) && (code[site].Calls(render) || code[site].Calls(toString))
+                && PlaceNameGenerationPatch.Unlabelled(code[site]))
+            {
+                code[site] = CodeInstruction.Call(typeof(GeneratedObjectNameDisplayPatch), nameof(Present));
+                code.Insert(site, new CodeInstruction(OpCodes.Ldarg_0));
+            }
+            return code;
+        }
+    }
+
+    internal static class GeneratedObjectText
+    {
+        private const string MinerScope = "QudL10n.ItemEquipment.GeneratedName.Miner";
+        private const string StatueScope = "QudL10n.ItemEquipment.GeneratedName.Statue";
+        private const string SourceName = "QudL10n.ItemEquipment.GeneratedName.Blueprint.";
+        private const string RevealedTerrain = "QudL10n.ItemEquipment.GeneratedName.RevealedTerrain";
+
+        internal static string MinerLabel(string key, string payload, string rank)
+            => ClassicInterfaceText.Find(MinerScope + ".Payload", payload) is string name
+                ? CharacterSheetText.Frame(MinerScope, key, ("payload", name), ("mark", rank)) : null;
+
+        internal static string Name(GameObject item, string raw)
+        {
+            if (raw != item.Render?.DisplayName)
+                return null;
+            bool minerName = raw.Contains("miner mk ", StringComparison.Ordinal) || raw.Contains("bomber mk ", StringComparison.Ordinal);
+            bool statueName = raw.Contains(" of ", StringComparison.Ordinal);
+            bool terrainName = item.Blueprint == "PondDown";
+            if (!(minerName || statueName || terrainName) || item.GetIntProperty("Renamed") != 0 || item.GetHasProperName(AsIfKnown: true))
+                return null;
+            if (minerName && item.GetPart<Miner>() is Miner miner && !string.IsNullOrEmpty(miner.MineName))
+            {
+                string rank = Grammar.GetRomanNumeral(miner.Mark);
+                if (raw == miner.MineName + "miner mk " + rank)
+                    return MinerLabel("Miner", miner.MineName, rank);
+                if (raw == miner.MineName + "bomber mk " + rank)
+                    return MinerLabel("Bomber", miner.MineName, rank);
+            }
+            if (statueName && item.GetPart<RandomStatue>() is RandomStatue statue)
+            {
+                string type = StatueType(statue);
+                if (StatueShape(statue, type) is string shape)
+                {
+                    string prefix = Grammar.InitLower(statue.Material) + " " + type + " of ";
+                    if (raw.StartsWith(prefix, StringComparison.Ordinal) && raw.Length > prefix.Length)
+                        return CharacterSheetText.Frame(StatueScope, "Name", ("shape", shape),
+                            ("creature", Subject(statue.BaseBlueprint, raw[prefix.Length..])));
+                }
+            }
+            return terrainName && item.GetPart<HiddenRender>() is { Found: true } hidden && hidden.DisplayName == raw
+                ? ClassicInterfaceText.Find(RevealedTerrain, raw) : null;
+        }
+
+        internal static string Description(GameObject item, string raw)
+        {
+            if (!raw.Contains(" intricately depicts ", StringComparison.Ordinal) || item.GetPart<RandomStatue>() is not RandomStatue statue)
+                return null;
+            string type = StatueType(statue);
+            if (StatueShape(statue, type) is not string shape)
+                return null;
+            string prefix = "This " + type + " worked from " + statue.Material + " intricately depicts ";
+            if (!raw.StartsWith(prefix, StringComparison.Ordinal))
+                return null;
+            const string separator = ":\n\n";
+            int end = raw.IndexOf(separator, prefix.Length, StringComparison.Ordinal);
+            if (end <= prefix.Length)
+                return null;
+            string subject = Subject(statue.BaseBlueprint, raw[prefix.Length..end]);
+            string body = raw[(end + separator.Length)..].Trim();
+            if (body.Length == 0)
+                return CharacterSheetText.Frame(StatueScope, "DetailWithoutText", ("shape", shape), ("creature", subject));
+            string detail = ClassicInterfaceText.Find(StatueScope + ".SubjectDetail." + statue.BaseBlueprint, body)
+                ?? ClassicInterfaceText.Find(DescriptionDisplayPatch.Scope, body) ?? body;
+            return CharacterSheetText.Frame(StatueScope, "Detail", ("shape", shape), ("creature", subject), ("detail", detail));
+        }
+
+        private static string StatueType(RandomStatue statue) => string.IsNullOrEmpty(statue.StatueType) ? "statue" : statue.StatueType;
+
+        private static string StatueShape(RandomStatue statue, string type)
+            => ClassicInterfaceText.Find(StatueScope + ".Shape", statue.Material?.ToLowerInvariant() + " " + type);
+
+        private static string Subject(string blueprint, string original)
+        {
+            string name = CombatNoticeText.Reference(original);
+            string translated = ClassicInterfaceText.Find(SourceName + blueprint, name);
+            return translated == null ? name : ColorUtility.StripFormatting(translated);
+        }
+    }
 
     [HarmonyPatch]
     internal static class DeploymentPromptPatch
