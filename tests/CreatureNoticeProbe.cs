@@ -92,6 +92,12 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
+    private static bool CaptureFirstSightPopup(string Message)
+    {
+        lastPopup = Message;
+        return false;
+    }
+
     private static bool CreateNestCreature(string Blueprint, ref GameObject __result)
     {
         if (expectedNestBlueprint == null)
@@ -368,6 +374,8 @@ internal static partial class QuestPreviewProbe
 
         Binding(AccessTools.Method(typeof(Consumer), nameof(Consumer.Consume)), lookup, 1);
         Binding(AccessTools.Method(typeof(LootOnStep), nameof(LootOnStep.HandleEvent), new[] { typeof(ObjectEnteredCellEvent) }), lookup, 2);
+        if (AccessTools.TypeByName(ns + "ExtradimensionalLootDisplayPatch") != null)
+            Binding(AccessTools.Method(typeof(MessageWhenFirstSeen), nameof(MessageWhenFirstSeen.Render)), lookup, 1);
         Binding(AccessTools.Method(typeof(Nest), nameof(Nest.TurnTick)), lookup, 2);
         Binding(AccessTools.Method(typeof(SpawnVessel), nameof(SpawnVessel.Spawn)), lookup, 1);
         Binding(AccessTools.Method(typeof(Explores), nameof(Explores.Explore)), lookup, 1);
@@ -412,6 +420,7 @@ internal static partial class QuestPreviewProbe
             Prefix(AccessTools.Method(typeof(EncountersAPI), nameof(EncountersAPI.GetAnItem)), nameof(SelectStepLoot));
             Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.Create), new[] { typeof(string) }), nameof(CreateNestCreature));
             Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.Slimesplatter)), nameof(CaptureCreatureSound));
+            Prefix(AccessTools.Method(typeof(Popup), nameof(Popup.ShowSpace)), nameof(CaptureFirstSightPopup));
             Prefix(AccessTools.Method(typeof(Cell), nameof(Cell.AddObject), new[] { typeof(GameObject), typeof(bool), typeof(bool),
                 typeof(bool), typeof(bool), typeof(bool), typeof(bool), typeof(bool), typeof(string), typeof(string),
                 typeof(GameObject), typeof(GameObject), typeof(GameObject), typeof(GameObject), typeof(List<GameObject>), typeof(IEvent) }), nameof(PlaceCreatureFixture));
@@ -510,6 +519,32 @@ internal static partial class QuestPreviewProbe
                 Check((reveals ? lastPopup : stepOutput.FirstOrDefault().Message) == (reveals ? display.Strip() : display)
                     && creaturePlaced.Count == (reveals ? 1 : 0) && narrativeDeaths.Last().Object == creature,
                     "Wrong native step result, destination or number of dropped items: " + lastPopup + "/" + stepOutput.FirstOrDefault().Message);
+            }
+            if (AccessTools.TypeByName(ns + "ExtradimensionalLootDisplayPatch") != null)
+            {
+                stepped.Chance = 100;
+                creatureNoticeLoot = null;
+                Reset();
+                creaturePlaced.Clear();
+                int previousDeaths = narrativeDeaths.Count;
+                stepped.HandleEvent(new ObjectEnteredCellEvent { Object = player, Cell = zone.GetCell(4, 4) });
+                Check(lastPopup == null && stepOutput.Count == 0 && creaturePlaced.Count == 0 && narrativeDeaths.Count == previousDeaths,
+                    "A successful roll with no available loot produced a death or notice.");
+                creatureNoticeLoot = loot;
+                stepped.HandleEvent(new ObjectEnteredCellEvent { Object = loot, Cell = zone.GetCell(4, 4) });
+                Check(lastPopup == null && stepOutput.Count == 0 && narrativeDeaths.Count == previousDeaths,
+                    "A non-player stepping over a loot creature triggered the notice.");
+                if (chinese)
+                {
+                    narrativeNames[creature] += "〔本轮〕";
+                    narrativeNames[loot] += StatusMark;
+                    string display = RawFrame(stepped.SuccessMessage, "LootOnStep", creature, loot);
+                    Check(display == "{{G|软泥怪}}弯折崩裂，露出了{{Y|石筹}}。" + StatusMark,
+                        "Stepped-on loot included item or creature round markers inside the message: " + display);
+                    narrativeNames[creature] = namesWithMarks.Item1;
+                    narrativeNames[loot] = namesWithMarks.Item2;
+                }
+                VerifyGroundItemNotices(chinese, creature, loot);
             }
             narrativeDeaths = null;
             var nest = new Nest { ParentObject = creature, NumberToSpawn = 0 };
@@ -740,6 +775,81 @@ internal static partial class QuestPreviewProbe
             stepOutput.Clear();
         }
         System.Console.WriteLine("Creature notices: consume, both step results, nest spawn and collapse, explores and fetch, pet, chat, pickup and four temperatures verified.");
+    }
+
+    private static void VerifyGroundItemNotices(bool chinese, GameObject creature, GameObject item)
+    {
+        foreach (var (mode, raw) in new[] { ("Popup", "[unset]"), ("Log", "[unset]"), ("Log", "Custom =subject.name= text.") })
+        {
+            var first = new MessageWhenFirstSeen { ParentObject = creature, Message = raw, Mode = mode };
+            string expected = chinese && raw == "[unset]" ? "[未设置]" + StatusMark
+                : GameText.VariableReplace(raw, creature, (GameObject)null, StripColors: true);
+            stepOutput.Clear();
+            lastPopup = null;
+            first.Render(new RenderEvent());
+            first.Render(new RenderEvent());
+            Check(first.Seen && first.Message == raw && first.Mode == mode && (mode == "Popup"
+                ? lastPopup == expected && stepOutput.Count == 0 : lastPopup == null && stepOutput.Single().Message == expected),
+                "First-sight notices changed their one-time output, existing text or channel.");
+        }
+
+        var extradimensional = new ExtradimensionalLoot { ParentObject = creature };
+        var priorInventory = creature.Inventory;
+        var priorFlags = item.Physics.Flags;
+        var priorVisible = visibleNarrationFixture;
+        var priorRng = Stat.Rnd;
+        var priorRender = creature.Render;
+        var names = (narrativeNames[creature], narrativeNames[item]);
+        var mod = Blank<ModExtradimensional>();
+        mod.ParentObject = item;
+        try
+        {
+            creature.Inventory = new Inventory { ParentObject = creature };
+            creature.Inventory.Objects.Add(item);
+            item.Physics.IsReal = true;
+            item.PartsList.Add(mod);
+            if (chinese)
+            {
+                narrativeNames[creature] += "〔本轮〕";
+                narrativeNames[item] += StatusMark;
+            }
+            int hit = Enumerable.Range(0, 500).First(seed => new Random(seed).Next(1, 101) <= 5);
+            int miss = Enumerable.Range(0, 500).First(seed => new Random(seed).Next(1, 101) > 5);
+            foreach (var (roll, visible, drops) in new[] { (miss, true, false), (hit, true, true), (hit, false, true) })
+            {
+                visibleNarrationFixture = visible ? creature : null;
+                creature.Render = visible ? priorRender : null;
+                Stat.Rnd = new Random(roll);
+                stepOutput.Clear();
+                creaturePlaced.Clear();
+                Check(extradimensional.FireEvent(Event.New("BeforeDeathRemoval")), "The original dimensional drop changed its event result.");
+                Check(creaturePlaced.SequenceEqual(drops ? new[] { item } : Array.Empty<GameObject>()),
+                    "The original dimensional drop changed its probability or selected item.");
+                if (visible && drops)
+                {
+                    string expected = chinese ? "{{G|软泥怪}}掉落了{{Y|石筹}}。这件物品碰巧穿过量子隧道，在这个维度完全实体化了。" + StatusMark
+                        : creature.Does("drop") + " " + item.an() + ", and by sheer chance "
+                            + item.does("quantum tunnel", Pronoun: true) + " and fully" + item.GetVerb("materialize") + " in this dimension.";
+                    Check(stepOutput.Single() == ("log", expected, true),
+                        "Dimensional loot lost its item, actor, markup or English wording: " + stepOutput.FirstOrDefault().Message);
+                }
+                else
+                    Check(stepOutput.Count == 0, "An invisible or failed dimensional drop was announced.");
+            }
+        }
+        finally
+        {
+            creature.Inventory = priorInventory;
+            creature.Render = priorRender;
+            item.Physics.Flags = priorFlags;
+            item.PartsList.Remove(mod);
+            (narrativeNames[creature], narrativeNames[item]) = names;
+            visibleNarrationFixture = priorVisible;
+            Stat.Rnd = priorRng;
+            stepOutput.Clear();
+            creaturePlaced.Clear();
+        }
+        Console.WriteLine("Ground notices: first-sight popup and log, configured text, dimensional drop probability, visibility, loot and English fallback verified.");
     }
 
     private static void VerifyScavengingNotices(bool chinese, GameObject player, GameObject npc, GameObject loot, Zone zone)

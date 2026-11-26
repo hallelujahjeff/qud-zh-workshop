@@ -509,3 +509,9 @@
 06009CC4,XRL.World.Parts.RecoilAbility.HandleEvent,0.182.0,回溯能力提示,实跑空清单、选择标题及取消。保留原返回值
 060062CF,XRL.World.GameObject.DescribeActivatedAbility,0.182.0,核验能力模板及冷却说明,实跑由回调收集的说明、现行冷却原因和最低值
 060062D0,XRL.World.GameObject.DescribeActivatedAbility,0.182.0,核验能力模板及冷却说明,实跑由已收集数值生成的说明并和回调结果对照
+06009BDE,XRL.World.Parts.LootOnStep.HandleEvent,0.183.0,踩踏崩裂与掉落模板,实跑揭示、无掉落、仅崩裂和非玩家经过。核对原弹窗与日志以及标记
+06009BDF,XRL.World.Parts.LootOnStep.SteppedOn,0.183.0,核验共用踩踏死因,实跑玩家弹窗与纪事、同伴弹窗和日志
+06009BE2,XRL.World.Parts.LootOnStep..ctor,0.183.0,默认句式接入共用出口,核对默认字段、角色和物品颜色及单个轮次标记
+0600A0E7,XRL.World.Parts.MessageWhenFirstSeen.Render,0.183.0,首见显示模板,双语实跑弹窗、日志和自定义文字。保留原已看见状态
+0600A0E8,XRL.World.Parts.MessageWhenFirstSeen..ctor,0.183.0,首见默认值,核对默认值经原版变量替换到两个输出
+0600BA75,XRL.World.Parts.ExtradimensionalLoot.FireEvent,0.183.0,异维掉落提示,双语实跑概率、可见性及原掉落实体。核对名字与颜色

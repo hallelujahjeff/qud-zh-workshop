@@ -8,12 +8,13 @@ from status_notice_catalog import MARK
 
 PREFIX = "QudL10n.RightPanelLog."
 SLUDGE_CHRONICLE = "QudL10n.LOC-002985"
-FIELDS = {PREFIX + name for name in ("Consumer", "LootOnStep", "Nest.SpawnMessage", "Nest.CollapseMessage", "Scene.SpawnVessel",
+FIELDS = {PREFIX + name for name in ("Consumer", "LootOnStep", "Nest.SpawnMessage", "Nest.CollapseMessage", "Scene.SpawnVessel", "Scene.FirstSeen",
                                     "Explores", "Fetches", "ChatSource", "ChatLine", "Pet")}
 EITHER_OR_SCOPES = {PREFIX + f"LOC-{loc:06d}" for loc in range(4493, 4506)}
 SERMON = PREFIX + "Sermon"
 SCAVENGING = PREFIX + "Scavenging"
 MAGNETIC_PULSE = PREFIX + "MagneticPulse"
+EXTRADIMENSIONAL_LOOT = PREFIX + "LOC-004604"
 PET_FAILURE = PREFIX + "PetFailure"
 DEMEANOR = "QudL10n.Character.Demeanor"
 GLOAMING = {
@@ -24,7 +25,7 @@ GLOAMING = {
 }
 RUNTIME_FIELDS = (FIELDS - {PREFIX + "Nest.SpawnMessage", PREFIX + "Nest.CollapseMessage"}) | {
     PREFIX + "LOC-002991", "QudL10n.LOC-002985.ordinary", SLUDGE_CHRONICLE, SERMON, SCAVENGING, MAGNETIC_PULSE,
-    PET_FAILURE, DEMEANOR, *GLOAMING, *EITHER_OR_SCOPES,
+    PET_FAILURE, DEMEANOR, EXTRADIMENSIONAL_LOOT, *GLOAMING, *EITHER_OR_SCOPES,
 }
 SERMON_DEFAULTS = {
     "Say": ("QudL10n.LOC-011806", "=speaker.T= =speaker.verb:say= {{W|'=line='}}"),
@@ -125,6 +126,8 @@ def add(catalog, merged):
         entries[SERMON, key] = CLEAN.sub("", value(inputs[source]))
     for key in ("Empty", "Found", "LocationNote", "OtherNote", "Seen", "Unseen"):
         entries[SCAVENGING, key] = CLEAN.sub("", value(inputs[SCAVENGING, key]))
+    drop = (EXTRADIMENSIONAL_LOOT, "Materialized")
+    entries[drop] = CLEAN.sub("", value(inputs[drop]))
     for key in ("Cause", "Ripped", "VisiblePull", "HiddenPull"):
         entries[MAGNETIC_PULSE, key] = CLEAN.sub("", value(inputs[MAGNETIC_PULSE, key]))
     for key, loc, original_key in (("CompanionCause", "014359", "Cause"), ("CompanionRipped", "005944", "Statement")):
@@ -138,6 +141,9 @@ def add(catalog, merged):
             text = text.replace("=speaker=", "=subject.name|reviewZhWithoutMark=")
         if context == PREFIX + "Scene.SpawnVessel":
             text = text.replace("=subject.name=", "=subject.name|reviewZhWithoutMark=")
+        if context == PREFIX + "LootOnStep":
+            for name in ("subject", "object"):
+                text = text.replace(f"={name}.name=", f"={name}.name|reviewZhWithoutMark=")
         fragment = (context == PREFIX + "ChatSource" and raw == "Hi!"
                     or context == MAGNETIC_PULSE and raw in {"Cause", "CompanionCause"})
         if context == SCAVENGING and raw in {"LocationNote", "OtherNote"}:

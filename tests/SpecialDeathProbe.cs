@@ -585,6 +585,30 @@ internal static partial class QuestPreviewProbe
             Finished(brokeApart, chinese ? Render("You broke apart.") : brokeApart, dated: true);
             System.Console.WriteLine("Paired containers: all three stock reason arguments use the shared cause, with Die and Destroy displays verified.");
 
+            const string trampled = "You were stepped on.";
+            var steppedPlayer = Start();
+            new LootOnStep { ParentObject = steppedPlayer }.SteppedOn(Person("Walker"), Accidental: true);
+            Finished(trampled, chinese ? Render(trampled) : trampled, dated: true);
+            foreach (bool logOnly in new[] { false, true })
+            {
+                var walker = Start();
+                string name = chinese ? "{{Y|绒尾}}" : "{{Y|Fuzz Tail}}";
+                var follower = Person(name);
+                follower.Brain = new Brain { ParentObject = follower };
+                ((GameObjectReference)AccessTools.Field(typeof(Brain), "LeaderReference").GetValue(follower.Brain)).Object = walker;
+                if (logOnly)
+                    follower.SetIntProperty("NoFollowerDeathPopup", 1);
+                string english = "Your companion, " + name + ", died. " + follower.Does("were", Pronoun: true) + " stepped on.";
+                lastPopup = null;
+                stepOutput.Clear();
+                new LootOnStep { ParentObject = follower }.SteppedOn(walker, Accidental: true);
+                string notice = logOnly ? stepOutput.Single().Message : lastPopup;
+                Check(notice == (chinese ? "你的同伴" + Render(trampled, person: name) : english)
+                    && core.Game.Running && (logOnly ? lastPopup == null : stepOutput.Count == 0),
+                    "Stepped-on companion lost the cause or notification preference: " + notice);
+            }
+            System.Console.WriteLine("Stepped-on death: executed the original cause for player and companion, journal, popup and log verified.");
+
             foreach (bool logOnly in new[] { false, true })
             {
                 var player = Start();

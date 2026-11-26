@@ -37,6 +37,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             (AccessTools.Method(typeof(Consumer), nameof(Consumer.Consume)), new[] { ("Message", "Consumer") }),
             (AccessTools.Method(typeof(LootOnStep), nameof(LootOnStep.HandleEvent), new[] { typeof(ObjectEnteredCellEvent) }),
                 new[] { ("SuccessMessage", "LootOnStep"), ("FailMessage", "LootOnStep") }),
+            (AccessTools.Method(typeof(MessageWhenFirstSeen), nameof(MessageWhenFirstSeen.Render)),
+                new[] { ("Message", "Scene.FirstSeen") }),
             (AccessTools.Method(typeof(Nest), nameof(Nest.TurnTick)), new[] { ("SpawnMessage", "Nest.SpawnMessage"), ("CollapseMessage", "Nest.CollapseMessage") }),
             (AccessTools.Method(typeof(SpawnVessel), nameof(SpawnVessel.Spawn)), new[] { ("SpawnMessage", "Scene.SpawnVessel") }),
             (AccessTools.Method(typeof(Explores), nameof(Explores.Explore)), new[] { ("ExploreMessage", "Explores") }),
@@ -62,6 +64,35 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             foreach (var (index, scope) in sites.OrderByDescending(row => row.Index))
                 code.InsertRange(index, new[] { new CodeInstruction(OpCodes.Ldstr, scope),
                     CodeInstruction.Call(typeof(CreatureNoticeText), nameof(CreatureNoticeText.Lookup)) });
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(ExtradimensionalLoot), nameof(ExtradimensionalLoot.FireEvent), new[] { typeof(Event) })]
+    internal static class ExtradimensionalLootDisplayPatch
+    {
+        private static string Display(string original, ExtradimensionalLoot part, GameObject item)
+        {
+            if (!CreatureNoticeText.TryText("Materialized", "LOC-004604", out string frame))
+                return original;
+            return frame.StartReplace().SetArgument("actor", NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(part.ParentObject)))
+                .SetArgument("item", CombatNoticeText.Reference(CombatNoticeText.Name(item))).ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var add = AccessTools.Method(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.AddPlayerMessage),
+                new[] { typeof(string), typeof(string), typeof(bool) });
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            int[] sites = Enumerable.Range(5, code.Count - 5).Where(i => code[i].Calls(add)
+                && code[i - 5].LoadsConstant(" in this dimension.") && code[i - 4].opcode == OpCodes.Stelem_Ref
+                && code[i - 3].Calls(concat) && code[i - 2].opcode == OpCodes.Ldnull && code[i - 1].LoadsConstant(1)).ToArray();
+            var locals = original.GetMethodBody().LocalVariables;
+            if (sites.Length == 1 && locals.Count > 1 && locals[1].LocalType == typeof(GameObject)
+                && PlaceNameGenerationPatch.Unlabelled(code[sites[0] - 2]))
+                code.InsertRange(sites[0] - 2, new[] { new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldloc_1),
+                    CodeInstruction.Call(typeof(ExtradimensionalLootDisplayPatch), nameof(Display)) });
             return code;
         }
     }
