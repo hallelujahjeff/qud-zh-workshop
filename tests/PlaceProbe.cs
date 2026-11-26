@@ -1953,6 +1953,7 @@ internal static partial class QuestPreviewProbe
         var modLiterals = Literals(mods, typeof(SaveModDisplayPatch), "Label").ToList();
         Check(modLiterals.Count == 8 && modLiterals.ToHashSet().SetEquals(modText.Keys), "The save mod prompt bindings are incomplete.");
         VerifyStartupModPrompts(chinese);
+        VerifyLoadingAndMissingSaves(chinese);
 
         var read = AccessTools.AsyncMoveNext(AccessTools.DeclaredMethod(typeof(SavesAPI), nameof(SavesAPI.ReadSaveJson)));
         var classic = AccessTools.AsyncMoveNext(AccessTools.DeclaredMethod(typeof(XRLCore), nameof(XRLCore.SaveManagement)));
@@ -2016,6 +2017,142 @@ internal static partial class QuestPreviewProbe
             }
         });
         Console.WriteLine("Classic startup menu and native save-reader checks passed in " + (chinese ? "zh" : "en"));
+    }
+
+    private static readonly List<(string Raw, string Shown)> loadingMessages = new();
+    private static readonly List<string> missingSavePaths = new();
+    private const string FixtureSaveRoot = "C:/qud-probe/saves";
+
+    private static bool MissingSavePath(ref string __result) { __result = FixtureSaveRoot; return false; }
+
+    private static bool MissingSaveExists(string __0, ref Task<bool> __result)
+    {
+        missingSavePaths.Add(__0);
+        __result = Task.FromResult(false);
+        return false;
+    }
+
+    private static bool CaptureLoadingMessage(string description)
+    {
+        loadingMessages.Add((description, LoadingStatusDisplayPatch.Text(description)));
+        return false;
+    }
+
+    private static void VerifyLoadingAndMissingSaves(bool chinese)
+    {
+        const string blueprints = "Loading object blueprints";
+        const string retry = "File in use, retrying...";
+        string Label(string raw) => chinese && LoadingLabels.Text.TryGetValue(raw, out string translated) ? translated : raw;
+        var module = typeof(GameObject).Module;
+        foreach (var (token, raw, count) in new[] {
+            (0x06002132, "Loading HistorySpice.json", 1), (0x06003A00, "Loading Mutations.xml", 1),
+            (0x06003AD8, "Loading ZoneTemplates.xml", 1), (0x06006429, blueprints, 1), (0x0600642B, blueprints, 1),
+            (0x0600642D, "Dispatch LoadBlueprint", 1), (0x060064BE, "Loading genders", 1),
+            (0x0600653A, "Loading PronounSets.xml", 1), (0x060065F2, "Loading Quests.xml", 1),
+            (0x060090ED, "Initialize liquids", 1), (0x0600E898, retry, 2),
+        })
+        {
+            var original = PatchProcessor.GetOriginalInstructions(module.ResolveMethod(token));
+            string sink = raw == retry ? nameof(Loading.StartTask) : nameof(Loading.LoadTask);
+            Check(original.Select((op, i) => (op, i)).Count(item => item.op.LoadsConstant(raw)
+                && original.Skip(item.i + 1).Take(14).Any(op => op.operand is MethodInfo call
+                    && call.DeclaringType == typeof(Loading) && call.Name == sink)) == count, "Wrong original loading label or destination: " + raw);
+        }
+        var display = AccessTools.AsyncMoveNext(AccessTools.DeclaredMethod(typeof(LoadingStatusWindow), nameof(LoadingStatusWindow.SetLoadingTextAsync)));
+        var adapter = AccessTools.DeclaredMethod(typeof(LoadingStatusDisplayPatch), nameof(LoadingStatusDisplayPatch.Text));
+        var instructions = PatchProcessor.GetCurrentInstructions(display);
+        Check(instructions.Select((op, i) => (op, i)).Count(item => item.op.Calls(adapter)
+            && instructions[item.i + 1].operand is MethodInfo method && method.DeclaringType == typeof(UITextSkin)
+            && method.Name == nameof(UITextSkin.SetText)) == 1, "The loading label did not reach the native screen write.");
+        var cached = AccessTools.DeclaredField(typeof(XRL.Language.StringsLoader), "Strings");
+        object previousStrings = cached.GetValue(null);
+        try
+        {
+            cached.SetValue(null, null);
+            Check(LoadingLabels.Text.Count == 10 && LoadingLabels.Text.All(row => LoadingStatusDisplayPatch.Text(row.Key) == Label(row.Key))
+                && LoadingStatusDisplayPatch.Text("Custom loading label") == "Custom loading label"
+                && LoadingStatusDisplayPatch.Text(null) == null && cached.GetValue(null) == null,
+                "Translation of loading labels touched the cold string cache or changed a custom status.");
+        }
+        finally
+        {
+            cached.SetValue(null, previousStrings);
+        }
+
+        var fixture = new Harmony("hallelujahjeff.qud.zh.loading.fixture");
+        var loading = AccessTools.DeclaredMethod(typeof(Loading), nameof(Loading.SetLoadingStatus));
+        fixture.Patch(loading, prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(CaptureLoadingMessage))));
+        try
+        {
+            loadingMessages.Clear();
+            bool initialized = false;
+            Loading.LoadTask(blueprints, () =>
+            {
+                using var status = Loading.StartTask(retry);
+                Check(status.Message == retry && status.Description == retry, "The localized status changed the task stack or metrics text.");
+                initialized = true;
+                Loading.LoadTask("Loading genders", () => { }, showToUser: false);
+            });
+            Check(initialized && loadingMessages.SequenceEqual(new[] {
+                (blueprints, Label(blueprints)), (retry, Label(retry)), (blueprints, Label(blueprints)), ((string)null, (string)null),
+            }), "Nested loading changed its callbacks, timing or visibility: " + string.Join(" / ", loadingMessages));
+        }
+        finally
+        {
+            loadingMessages.Clear();
+            fixture.UnpatchAll(fixture.Id);
+        }
+
+        var loadGame = AccessTools.AsyncMoveNext(AccessTools.DeclaredMethod(typeof(XRLGame), nameof(XRLGame.LoadGame)));
+        var missing = AccessTools.DeclaredMethod(typeof(MissingSaveDisplayPatch), "Message");
+        Check(PatchProcessor.GetCurrentInstructions(loadGame).Count(op => op.Calls(missing)) == 1,
+            "The missing-save popup did not bind its original sanitized-path producer.");
+        var exists = PatchProcessor.GetOriginalInstructions(loadGame).Select(op => op.operand).OfType<MethodInfo>()
+            .First(method => method.Name == "ExistsAsync");
+        fixture.Patch(exists, prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(MissingSaveExists))));
+        fixture.Patch(AccessTools.DeclaredMethod(typeof(DataManager), nameof(DataManager.SavePath)),
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(MissingSavePath))));
+        try
+        {
+            const string path = FixtureSaveRoot + "/测试 存档";
+            const string sanitized = "<...>/CavesOfQud/测试 存档";
+            Check(DataManager.SanitizePathForDisplay(path) == sanitized, "The fixture did not run the original path sanitizer.");
+            foreach (bool show in new[] { true, false })
+            {
+                missingSavePaths.Clear();
+                lastPopup = null;
+                string expected = !show ? null : chinese ? "未找到存档（" + sanitized + "）。" + StatusMark
+                    : "No saved game exists. (" + sanitized + ")";
+                Check(XRLGame.LoadGame(path, ShowPopup: show).GetAwaiter().GetResult() == null && lastPopup == expected
+                    && missingSavePaths.SequenceEqual(new[] { path + ".sav.gz", path + ".sav.gz.bak", path + ".sav" }),
+                    "The missing-save display lost the native path, fallback or original file checks: " + lastPopup);
+            }
+        }
+        finally
+        {
+            missingSavePaths.Clear();
+            fixture.UnpatchAll(fixture.Id);
+        }
+
+        var left = MainMenu.LeftOptions;
+        var right = MainMenu.RightOptions;
+        try
+        {
+            Blank<MainMenu>().InitOptions();
+            string code = Options.Language;
+            string language = code == "en" ? "英语"
+                : XRL.Language.LanguageLoader.Languages.TryGetValue(code, out var data) && !string.IsNullOrEmpty(data.DisplayName)
+                    ? data.DisplayName : code == "zh" ? "简体中文" : code;
+            var item = MainMenu.RightOptions.Single(option => option.Command == "Pick:Language");
+            Check(item.Text == (chinese ? "语言（" + language + "）" + StatusMark : "Language (" + code + ")"),
+                "The original menu did not retain the language command and render its selected language: " + item.Text);
+        }
+        finally
+        {
+            MainMenu.LeftOptions = left;
+            MainMenu.RightOptions = right;
+        }
+        System.Console.WriteLine("Loading: 12 stock producers, 10 cache-independent labels, nested task visibility, missing save and original language option.");
     }
 
     private static List<string> startupAvailable;

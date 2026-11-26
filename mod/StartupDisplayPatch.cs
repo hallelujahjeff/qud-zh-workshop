@@ -16,6 +16,56 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.UI;
 
     [HarmonyPatch]
+    internal static class LoadingStatusDisplayPatch
+    {
+        private static MethodBase TargetMethod()
+            => AccessTools.AsyncMoveNext(AccessTools.DeclaredMethod(typeof(Qud.UI.LoadingStatusWindow), nameof(Qud.UI.LoadingStatusWindow.SetLoadingTextAsync)));
+
+        internal static string Text(string raw)
+            => raw != null && QuestText.IsChinese && LoadingLabels.Text.TryGetValue(raw, out string localized) ? localized : raw;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var set = AccessTools.DeclaredMethod(typeof(UITextSkin), nameof(UITextSkin.SetText), new[] { typeof(string) });
+            var status = AccessTools.DeclaredField(typeof(Qud.UI.LoadingStatusWindow), nameof(Qud.UI.LoadingStatusWindow.StatusText));
+            int[] writes = Enumerable.Range(2, code.Count - 2).Where(i => code[i].Calls(set)
+                && code.Skip(Math.Max(0, i - 5)).Take(Math.Min(5, i)).Any(op => op.LoadsField(status))).ToArray();
+            if (writes.Length == 1)
+                code.Insert(writes[0], CodeInstruction.Call(typeof(LoadingStatusDisplayPatch), nameof(Text)).MoveLabelsFrom(code[writes[0]]));
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class MissingSaveDisplayPatch
+    {
+        private static MethodBase TargetMethod()
+            => AccessTools.AsyncMoveNext(AccessTools.DeclaredMethod(typeof(XRLGame), nameof(XRLGame.LoadGame)));
+
+        private static string Message(string header, string open, string path, string close)
+        {
+            string frame = ClassicInterfaceText.Find("QudL10n.RightPanelLog.LOC-006574", "Missing");
+            return frame == null ? string.Concat(header, open, path, close)
+                : frame.StartReplace().SetArgument("path", path, Silent: true).ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string), typeof(string) });
+            var sanitized = AccessTools.DeclaredMethod(typeof(DataManager), nameof(DataManager.SanitizePathForDisplay));
+            var popup = AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.Show));
+            int[] sites = Enumerable.Range(8, code.Count - 16).Where(i => code[i].Calls(concat)
+                && code[i - 1].LoadsConstant(")") && code[i - 2].Calls(sanitized) && code[i - 5].LoadsConstant(" (")
+                && code[i - 8].LoadsConstant("GameMain NoSavedGame") && code[i + 8].Calls(popup)).ToArray();
+            if (sites.Length == 1)
+                code[sites[0]].operand = AccessTools.DeclaredMethod(typeof(MissingSaveDisplayPatch), nameof(Message));
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
     internal static class LegacyStartDisplayPatch
     {
         internal const string Scope = "QudL10n.SystemUI.LegacyMainMenu";

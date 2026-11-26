@@ -699,3 +699,16 @@
 0600A304,XRL.World.Parts.ForceProjector.ForceProjectorDeactivate,0.213.0,投射器关闭无响应提示,双语实跑原失败并保留装置名及颜色。
 0600A310,XRL.World.Parts.LifeGate.FireEvent,0.213.0,生命之门任务限制提示,双语实跑原任务未开始和未完成分支。
 0600BA1D,XRL.World.Parts.VehicleSocketSeal.FireEvent,0.213.0,非己载具插槽封闭提示,双语实跑原所有权及非玩家条件。
+06002132,HistoryKit.HistoricSpice.CheckInit,0.214.0,历史词库加载标签,核对原 Loading.LoadTask 入参和共用窗口写入。
+06003A00,XRL.MutationFactory.CheckInit,0.214.0,变异数据加载标签,核对原 Loading.LoadTask 入参和共用窗口写入。
+06003AD8,XRL.ZoneTemplateManager.CheckInit,0.214.0,区域模板加载标签,核对原 Loading.LoadTask 入参和共用窗口写入。
+06006429,XRL.World.GameObjectFactory.get_Factory,0.214.0,物件蓝图加载标签,原懒初始化的原文参数经过共用窗口显示。
+0600642B,XRL.World.GameObjectFactory.Init,0.214.0,物件蓝图加载标签,显式初始化复用同一译文。核对原参数和显示出口。
+0600642D,XRL.World.GameObjectFactory.DispatchLoadBlueprints,0.214.0,蓝图分派标签,核对原分派任务入参和共用窗口显示。
+060064BE,XRL.World.Gender.ResetModSensitiveStaticCache,0.214.0,性别设定加载标签,核对原缓存重置任务和共用窗口显示。
+0600653A,XRL.World.PronounSet.Reinit,0.214.0,代词组加载标签,保留原文件名和任务参数。由共用窗口翻译。
+060065F2,XRL.World.QuestLoader.CheckInit,0.214.0,任务数据加载标签,核对原 Loading.LoadTask 入参和共用窗口写入。
+060090ED,XRL.World.Parts.LiquidVolume.get_Liquids,0.214.0,液体初始化标签,核对原懒加载入参和共用窗口写入。
+0600E898,XRL.XRLGame+<CacheCopy>d__189.MoveNext,0.214.0,缓存复制及删除的占用重试标签,核对原两处分支与同一原文。双语实跑嵌套任务恢复。
+0600E89A,XRL.XRLGame+<LoadGame>d__184.MoveNext,0.214.0,找不到存档弹窗,双语实跑存档及备份均缺失。保留原路径脱敏及是否弹窗参数。
+06002A06,Qud.UI.MainMenu.InitOptions,0.214.0,主菜单语言标签,双语实跑原选项构建与语言选择命令。沿用现有模板。

@@ -1,5 +1,6 @@
 """Stage the reviewed sidebar, key mapping and settings resources."""
 
+import json
 from xml.etree import ElementTree as ET
 
 from native_template_catalog import merged_xml, source_index, value
@@ -24,6 +25,14 @@ CONTROL_LABELS = "QudL10n.SystemUI.ControlLabels"
 MANUAL = "QudL10n.SystemUI.Manual"
 MANUAL_TOPIC = MANUAL + ".Topic"
 MANUAL_XML = "Manual.zh.xml"
+LOADING_LABELS = {
+    "QudL10n.WorldExploration.Loading": ("Loading HistorySpice.json", "Loading ZoneTemplates.xml"),
+    "QudL10n.Character.Loading": ("Loading Mutations.xml",),
+    "QudL10n.SystemUI.Loading": ("Loading object blueprints", "Dispatch LoadBlueprint", "Loading genders",
+                               "Loading PronounSets.xml", "Initialize liquids"),
+    "QudL10n.QuestJournal.Loading": ("Loading Quests.xml",),
+    "QudL10n.SystemUI.Save": ("File in use, retrying...",),
+}
 RESTORE_KEYMAP = "QudL10n.SystemUI.RestoreKeymap"
 CONVERSATION_CLASSIC = "QudL10n.DialogueFaction.Classic"
 CONVERSATION_ACTIONS = "QudL10n.DialogueFaction.Actions"
@@ -74,6 +83,30 @@ def manual_overlay(merged, stock_data):
         if topic.tag != "topic" or not topic.get("DisplayName") or not (topic.text or "").strip():
             raise ValueError(f"Missing reviewed handbook content: {topic.get('name')}")
     return ET.tostring(reviewed, encoding="utf-8", xml_declaration=True)
+
+
+def add_loading_labels(catalog, merged):
+    root = ET.fromstring(catalog)
+    inputs = source_index(merged)
+    # The loading window can draw before the game has finished loading its string tables.
+    labels = []
+    for scope, keys in LOADING_LABELS.items():
+        for key in keys:
+            text = CLEAN.sub("", value(inputs[scope, key])).rstrip() + "〔第2轮〕"
+            ET.SubElement(root, "string", Context=scope, ID=key, Value=text, QudL10nScoped="true")
+            labels.append(f"            [{json.dumps(key)}] = {json.dumps(text)},")
+    code = """namespace HallelujahJeff.QudZhWorkshopProbe
+{
+    internal static class LoadingLabels
+    {
+        internal static readonly System.Collections.Generic.Dictionary<string, string> Text = new(System.StringComparer.Ordinal)
+        {
+""" + "\n".join(labels) + """
+        };
+    }
+}
+"""
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True), code.encode("utf-8")
 
 
 def add_classic_interface(catalog, merged):

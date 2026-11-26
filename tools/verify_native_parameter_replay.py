@@ -22,7 +22,7 @@ from classic_interface_catalog import OPTION_VALUE_PREFIX, SCOPES as CLASSIC_INT
 from remaining_notice_catalog import (ASCENSION_CABLE_FAILURES, ASCENSION_PARTY, ASCENSION_STORY,
                                       CAMPFIRE_MEAL, CLONE_NAME, DISGUISE, EQUIP_DROP_ERROR, GOLEM_COMPLETION_RAW,
                                       GOLEM_DESCRIPTION, GRAFT_DETAILS, IDENTIFICATION, INVENTORY_ABILITY, MUTATION_RULE,
-                                      PART_INTERACTIONS, REACTION_SCOPES,
+                                      PART_INTERACTIONS, REACTION_SCOPES, SAVE_MISSING,
                                       SURVIVAL_DISPLAY, TRAINING_BOOK, TRANSMUTATION_FRAMES)
 from player_turn_catalog import LITERALS as PLAYER_TURN_SCOPES, MOVEMENT as TURN_MOVEMENT, SEED as TURN_SEED
 from mutation_catalog import MUTATION_WORKFLOW_SCOPES
@@ -328,6 +328,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(scope for scope, _ in LIFE_DRAIN_FEEDBACK)
     runtime_only.update(scope for scope, _ in PART_INTERACTIONS)
     runtime_only.update(IDENTIFICATION)
+    runtime_only.add(SAVE_MISSING)
     runtime_only.update({ACTIVE_PART_NAMES, ACTIVE_PART_NAMES + ".ButcheryTool"})
     runtime_only.update({EQUIPMENT_POWER, POWER_CELL_SLAG[0], CELL_SUPPLY_TITLE[0], CHARGE_TAG, POWER_TRANSMISSION, TURRET_CHIRP[0]})
     runtime_only.update({SATELLITE, SAVED_SAP})
