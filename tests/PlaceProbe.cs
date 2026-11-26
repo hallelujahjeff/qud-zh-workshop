@@ -23,6 +23,7 @@ using XRL.Help;
 using XRL.Names;
 using Strings = XRL.Language.Strings;
 using XRL.Rules;
+using XRL.Serialization;
 using XRL.UI;
 using XRL.World;
 using XRL.World.Anatomy;
@@ -140,6 +141,12 @@ internal static partial class QuestPreviewProbe
             WithWorkshopStatusStrings(chinese, workshop, () =>
                 ruins = VerifyRuinsNames(harmony, style, raw, translated, chinese, catalogPath));
             VerifyZoneCaptions(raw, translated, chinese);
+            WithWorkshopStatusStrings(chinese, workshop, () =>
+            {
+                VerifyNamedZoneAndTerrainNotes(chinese, raw, translated);
+                VerifyCryptWallDescriptions(chinese, catalogPath);
+                VerifyTravelEncounterPrompts(chinese, catalogPath);
+            });
 
             var note = new JournalMapNote { Category = "Historic Sites", Text = raw, ID = "harmony-generated-place" };
             var displayCache = AccessTools.Field(typeof(JournalMapNote), "_displayText");
@@ -1096,6 +1103,181 @@ internal static partial class QuestPreviewProbe
         Check((string)modernCaption.Invoke(null, new object[] { zone }) == "Bethesda Susa"
             && (string)classicCaption.Invoke(null, new object[] { factory, id }) == "Red Rock",
             "HUD translated a player-named location.");
+    }
+
+    private static void VerifyNamedZoneAndTerrainNotes(bool chinese, string source, string display)
+    {
+        var fixture = new Harmony("qud.zh.named-zone-fixture");
+        var game = The.Game;
+        var previous = (game.ZoneManager, visitDepth, visitBlueprint);
+        const string id = "JoppaWorld.0.0.1.1.8";
+        string nameKey = "ZoneName_" + id, contextKey = "ZoneNameContext_" + id;
+        string playerKey = "ZoneNamedByPlayer_" + id;
+        const string originalContext = "Bethesda Susa";
+        var zone = new Zone(2, 2) { ZoneID = id };
+        var originalName = AccessTools.DeclaredField(typeof(Zone), "_DisplayName");
+        originalName.SetValue(zone, source);
+        try
+        {
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(ZoneManager), nameof(ZoneManager.GetZoneBlueprint),
+                new[] { typeof(string), typeof(int).MakeByRefType() }),
+                prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(LoadVisitBlueprint)));
+            visitDepth = 8;
+            visitBlueprint = new ZoneBlueprint(null) { HasBiomes = false, IncludeContextInZoneDisplay = true, IncludeStratumInZoneDisplay = true };
+            game.ZoneManager = new ZoneManager(game);
+            foreach (bool authored in new[] { false, true })
+            foreach (bool stratum in new[] { false, true })
+            foreach (var (indefinite, definite) in new[] { (false, false), (true, false), (false, true) })
+            {
+                game.BooleanGameState[playerKey] = authored;
+                game.StringGameState[nameKey] = authored ? "Bethesda Susa" : display;
+                game.StringGameState[contextKey] = chinese ? "拜塞斯达·苏萨" : originalContext;
+                string expected = game.ZoneManager.GetZoneDisplayName(id, indefinite, definite, stratum, Mutate: false);
+                game.StringGameState[nameKey] = authored ? "Bethesda Susa" : source;
+                game.StringGameState[contextKey] = originalContext;
+                string shown = zone.GetDisplayName(indefinite, definite, stratum, Mutate: false);
+                Check(shown == expected && zone.DisplayName == source && game.StringGameState[contextKey] == originalContext
+                    && game.StringGameState[nameKey] == (authored ? "Bethesda Susa" : source),
+                    "A direct zone description changed the native articles, depth, context, original name or cache: " + shown + " / " + expected);
+            }
+
+            var terrain = CookbookObject("Terrain note fixture", "terrain");
+            terrain.Physics = new Physics { ParentObject = terrain, _CurrentCell = zone.GetCell(0, 0) };
+            var generated = new JournalMapNote { Category = "Historic Sites", Text = source, WorldID = zone.GetZoneWorld() };
+            var named = new JournalMapNote { Category = "Named Locations", Text = "Bethesda Susa", WorldID = zone.GetZoneWorld() };
+            var differentWorld = new JournalMapNote { Category = "Historic Sites", Text = "Other world fixture", WorldID = "ThinWorld" };
+            var notes = new TerrainNotes { ParentObject = terrain, notes = new List<JournalMapNote> { generated, named, differentWorld } };
+            string Inspect()
+            {
+                var description = new GetShortDescriptionEvent { Object = terrain };
+                notes.HandleEvent(description);
+                return ColorUtility.StripFormatting(description.Postfix.ToString()).Replace("\r\n", "\n");
+            }
+            string first = Inspect();
+            string expectedNotes = (chinese ? "备注：" : "Notes:") + "\n" + display + "\nBethesda Susa";
+            Check(first.Contains(expectedNotes) && !first.Contains(differentWorld.Text) && generated.Text == source
+                && Inspect() == first, "Terrain notes lost their native header, world filter, order, cache or authored name: " + first);
+            if (chinese)
+            {
+                try
+                {
+                    Options.Bag.SetValue("Language", "en", false);
+                    Check(Inspect().Contains("\n" + source + "\nBethesda Susa"), "The terrain cache reused a Chinese name after changing language.");
+                }
+                finally { Options.Bag.SetValue("Language", "zh", false); }
+                Check(Inspect() == first, "Terrain notes did not rebuild after switching back to Chinese.");
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            (game.ZoneManager, visitDepth, visitBlueprint) = previous;
+            game.StringGameState.Remove(nameKey);
+            game.StringGameState.Remove(contextKey);
+            game.BooleanGameState.Remove(playerKey);
+        }
+        Console.WriteLine("Zone names and terrain notes: original articles, stratum, custom names, ordered notes and language changes.");
+    }
+
+    private static void VerifyCryptWallDescriptions(bool chinese, string catalog)
+    {
+        const string scope = "QudL10n.WorldExploration.CryptWall";
+        var resources = XElement.Load(catalog).Elements("string").Where(node => (string)node.Attribute("Context") == scope)
+            .ToDictionary(node => (string)node.Attribute("ID"), node => (string)node.Attribute("Value"));
+        const string native = "Crypt of Warriors - wall description ";
+        var builder = PatchProcessor.GetOriginalInstructions(AccessTools.DeclaredMethod(typeof(CryptOfWarriors), nameof(CryptOfWarriors.BuildZone)));
+        var cases = builder.Select((op, i) => (op, i)).Where(item => item.op.operand is string key && key.StartsWith(native, StringComparison.Ordinal))
+            .Select(item => ((string)item.op.operand, (string)builder[item.i + 1].operand)).ToArray();
+        Check(cases.Length == 4 && resources.Count == 8, "Four original crypt wall variants and their native Chinese aliases are required.");
+        const string body = "Whole worlds are threaded in three-dimensional filigree, simulacra of the motley lives of ash-dreaming Eaters. Palm leaves lift pyramids into the star-ribboned sky, and the water of life pours over the lip of an oinochoe.";
+        var wall = CookbookObject("CryptWall Period 1", "ornately filigreed marble");
+        wall.GetBlueprint().Tags = new Dictionary<string, string> { ["Wall"] = "" };
+        wall.Physics = new Physics { ParentObject = wall, Takeable = false };
+        var description = wall.AddPart(new Description { ParentObject = wall }, DoRegistration: false);
+        string prefix = ClassicInterfaceText.Compact("QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Description.CryptWall Period 1", body);
+        foreach (var (context, source) in cases)
+        foreach (string suffix in new[] { source, Strings._S(context, source) }.Distinct())
+        {
+            string stored = body + " " + suffix;
+            description._Short = stored;
+            string expected = chinese ? resources[source].Replace("=wall=", prefix) : stored;
+            string shown = description.GetShortDescription(AsIfKnown: true, NoConfusion: true);
+            Check(shown == expected && description._Short == stored,
+                "The original wall inspection lost its base description, artwork or persistent text: " + context + " / " + shown + " / " + expected);
+        }
+        Console.WriteLine("Crypt wall: four original engravings after native assembly of both stock and Workshop text.");
+    }
+
+    private static string travelEncounterPrompt;
+
+    private static bool DeclineTravelEncounter(string Message, ref DialogResult __result)
+    {
+        travelEncounterPrompt = Message;
+        __result = DialogResult.No;
+        return false;
+    }
+
+    private static bool GuaranteedTravelEncounter(ref int __result)
+    {
+        __result = 900;
+        return false;
+    }
+
+    private static void VerifyTravelEncounterPrompts(bool chinese, string catalog)
+    {
+        var resources = XElement.Load(catalog).Elements("string").Where(node => (string)node.Attribute("Context") == TravelEncounterDisplayPatch.Scope)
+            .ToDictionary(node => (string)node.Attribute("ID"), node => (string)node.Attribute("Value"));
+        Check(resources.Count == 13, "A reviewed optional encounter prompt is missing.");
+        var previousPlayer = The.Game.Player._Body;
+        var player = CookbookObject("Travel encounter player", "traveler");
+        player.GetBlueprint().Tags = new Dictionary<string, string>();
+        var terrain = CookbookObject("Travel encounter terrain", "terrain");
+        terrain.GetBlueprint().Tags = new Dictionary<string, string>();
+        var travel = new TerrainTravel { ParentObject = terrain, Encounters = new List<EncounterEntry>() };
+        var fixture = new Harmony("qud.zh.travel-encounter-fixture");
+        void Hook(MethodBase target, string prefix) => fixture.Patch(target,
+            prefix: new HarmonyMethod(typeof(QuestPreviewProbe), prefix) { priority = Priority.First });
+        try
+        {
+            The.Game.Player._Body = player;
+            Hook(AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.ShowYesNo)), nameof(DeclineTravelEncounter));
+            Hook(AccessTools.DeclaredMethod(typeof(EncounterChanceEvent), nameof(EncounterChanceEvent.GetFor)), nameof(GuaranteedTravelEncounter));
+            Hook(AccessTools.DeclaredMethod(typeof(SoundManager), nameof(SoundManager.PlayUISound)), nameof(SkipConsumedUi));
+            var stored = resources.Keys.Append("Custom encounter: do you want to go?").Select(
+                raw => new EncounterEntry(raw, "JoppaWorld.0.0.1.1.10", null, "", true)).ToArray();
+            var cache = new FastSerialization.Cache(32);
+            using var writer = new SerializationWriter(cache);
+            writer.Start(XRLGame.SaveVersion);
+            foreach (var entry in stored)
+                entry.Write(writer);
+            writer.FinalizeWrite();
+            cache.MemoryStream.Position = 0;
+            using var reader = new SerializationReader(cache);
+            reader.Start();
+            foreach (var original in stored)
+            {
+                var restored = new EncounterEntry();
+                restored.Read(reader);
+                foreach (var entry in new[] { original, restored })
+                {
+                    travel.Encounters.Clear();
+                    travel.Encounters.Add(entry);
+                    travelEncounterPrompt = null;
+                    travel.HandleEvent(new ObjectEnteredCellEvent { Object = player });
+                    string expected = chinese && resources.TryGetValue(original.Text, out var text) ? text : original.Text;
+                    Check(travelEncounterPrompt == expected && ReferenceEquals(travel.Encounters.Single(), entry)
+                        && entry.Text == original.Text && entry.Zone == original.Zone && entry.secretID == original.secretID && entry.Optional && entry.Enabled,
+                        "An original encounter altered its stored prompt, state, or decline result: " + travelEncounterPrompt);
+                }
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            The.Game.Player._Body = previousPlayer;
+            travelEncounterPrompt = null;
+        }
+        Console.WriteLine("Travel encounters: thirteen stock prompts and one authored fallback after original construction and serialization.");
     }
 
     private static void ActivateTerminal(IBaseJournalEntry entry, string expected)

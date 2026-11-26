@@ -563,6 +563,23 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         [ThreadStatic]
         internal static Description Inspecting;
 
+        private static string CryptWall(GameObject wall, string raw)
+        {
+            if (wall.Blueprint?.StartsWith("CryptWall", StringComparison.Ordinal) != true)
+                return null;
+            int start = raw.LastIndexOf("In tracery around the margins, ", StringComparison.Ordinal);
+            if (start < 0)
+                start = raw.LastIndexOf(' ') + 1;
+            if (start > 0 && raw[start - 1] != ' ')
+                return null;
+            string frame = ClassicInterfaceText.Find("QudL10n.WorldExploration.CryptWall", raw[start..]);
+            if (frame == null)
+                return null;
+            string body = raw[..start].TrimEnd();
+            string shown = body.Length == 0 ? body : GeneratedObjectText.Description(wall, body) ?? ClassicInterfaceText.Find(Scope, body) ?? body;
+            return frame.StartReplace().SetArgument("wall", NativeParameterReplacers.StripRoundMarks(shown), Silent: true).ToString();
+        }
+
         private static string Project(string raw, Description description, string context)
         {
             if (!QuestText.IsChinese || string.IsNullOrEmpty(raw))
@@ -571,7 +588,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return defaultText;
             if (raw == description._Short && description.ParentObject is GameObject parent
                 && (CherubDisplayText.Description(parent, raw) ?? MechanicalDescriptionText.Description(parent, raw)
-                    ?? GeneratedObjectText.Description(parent, raw)) is string generated)
+                    ?? CryptWall(parent, raw) ?? GeneratedObjectText.Description(parent, raw)) is string generated)
                 return generated;
             if (raw == "Ground material splinters and opens onto a void." && description.ParentObject?.HasPart<PitMaterial>() == true
                 && ClassicInterfaceText.Find(PitInspectionNamePatch.Scope, raw) is string pit)

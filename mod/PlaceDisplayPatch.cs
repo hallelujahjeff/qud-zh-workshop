@@ -245,12 +245,17 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         [ThreadStatic] private static bool renderingEntry;
 
         internal static string Render(Zone zone)
+            => NativeParameterReplacers.StripRoundMarks(NamedDisplay(The.ZoneManager, zone.ZoneID, false, false, true, true)).Replace(" ，", "，");
+
+        internal static string NamedDisplay(ZoneManager manager, string zoneId, bool indefinite, bool definite, bool stratum, bool mutate)
         {
+            if (!QuestText.IsChinese)
+                return manager.GetZoneDisplayName(zoneId, indefinite, definite, stratum, mutate);
             bool previous = renderingEntry;
             renderingEntry = true;
             try
             {
-                return NativeParameterReplacers.StripRoundMarks(The.ZoneManager.GetZoneDisplayName(zone.ZoneID)).Replace(" ，", "，");
+                return manager.GetZoneDisplayName(zoneId, indefinite, definite, stratum, mutate);
             }
             finally
             {
@@ -283,6 +288,71 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             code.Insert(contextIndex + 1, CodeInstruction.Call(typeof(ZoneEntryNamePatch), nameof(ContextName)));
             code.InsertRange(baseIndex + 1, new[] { new CodeInstruction(OpCodes.Ldarg_1),
                 CodeInstruction.Call(typeof(ZoneEntryNamePatch), nameof(BaseName)) });
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(Zone), nameof(Zone.GetDisplayName))]
+    internal static class NamedZoneDisplayPatch
+    {
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+            => instructions.MethodReplacer(AccessTools.DeclaredMethod(typeof(ZoneManager), nameof(ZoneManager.GetZoneDisplayName),
+                new[] { typeof(string), typeof(bool), typeof(bool), typeof(bool), typeof(bool) }),
+                AccessTools.DeclaredMethod(typeof(ZoneEntryNamePatch), nameof(ZoneEntryNamePatch.NamedDisplay)));
+    }
+
+    [HarmonyPatch(typeof(TerrainNotes), nameof(TerrainNotes.HandleEvent), new[] { typeof(GetShortDescriptionEvent) })]
+    internal static class TerrainNotesDisplayPatch
+    {
+        private sealed class RenderingLanguage
+        {
+            internal string Language;
+        }
+
+        private static readonly ConditionalWeakTable<TerrainNotes, RenderingLanguage> Languages = new();
+
+        private static void Prefix(TerrainNotes __instance, ref string ___descriptionCache)
+        {
+            string language = LanguageLoader.ActiveLanguage;
+            var cache = Languages.GetValue(__instance, _ => new RenderingLanguage());
+            if (cache.Language != language)
+            {
+                ___descriptionCache = null;
+                cache.Language = language;
+            }
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var field = AccessTools.DeclaredField(typeof(IBaseJournalEntry), nameof(IBaseJournalEntry.Text));
+            foreach (var op in instructions)
+            {
+                if (op.LoadsField(field))
+                {
+                    op.opcode = OpCodes.Call;
+                    op.operand = AccessTools.DeclaredMethod(typeof(PlaceText), nameof(PlaceText.MapName));
+                }
+                yield return op;
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(TerrainTravel), nameof(TerrainTravel.HandleEvent), new[] { typeof(ObjectEnteredCellEvent) })]
+    internal static class TravelEncounterDisplayPatch
+    {
+        internal const string Scope = "QudL10n.WorldExploration.TravelEncounter";
+
+        private static string Prompt(string raw) => ClassicInterfaceText.Find(Scope, raw) ?? raw;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var text = AccessTools.DeclaredField(typeof(EncounterEntry), nameof(EncounterEntry.Text));
+            var confirm = AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.ShowYesNo));
+            int sink = code.FindIndex(op => op.Calls(confirm));
+            int source = sink < 0 ? -1 : code.FindLastIndex(sink, op => op.LoadsField(text));
+            if (source >= 0 && source + 1 < sink && PlaceNameGenerationPatch.Unlabelled(code[source + 1]))
+                code.Insert(source + 1, CodeInstruction.Call(typeof(TravelEncounterDisplayPatch), nameof(Prompt)));
             return code;
         }
     }

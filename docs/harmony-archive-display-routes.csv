@@ -885,3 +885,7 @@
 0600C772,XRL.World.Parts.Mutation.Gigantism.HandleEvent,0.238.0,巨型名称前缀,双语运行原名称事件，验证原专名条件、排序键和词序。
 0600C5E9,XRL.World.Parts.Skill.SingleWeaponFighting_OpportuneAttacks.Refresh,0.239.0,单手作战冷却刷新日志,原技能选择与冷却流程不变，核对无结果、单项、多项和同名分支。
 0600C4AE,XRL.World.Parts.Skill.Persuasion_Berate.ApplyBerate,0.239.0,斥责的三种失败提示,双语实跑缺舌、冻结和心灵联系失败，保留目标颜色、原拒绝结果和玩家弹窗条件。
+06006ADA,XRL.World.Zone.GetDisplayName,0.240.0,直接地点名,原冠词、地层与地貌参数经同一原版格式化，保留玩家指定名和缓存。
+06009394,XRL.World.Parts.TerrainNotes.HandleEvent(GetShortDescriptionEvent),0.240.0,地形备注,实跑世界过滤、顺序、原备注和语言切换。
+060073B8,XRL.World.ZoneBuilders.CryptOfWarriors.BuildZone,0.240.0,武士墓穴墙饰,四种原片段均到达墙的原检查方法，保留原描述和建造数据。
+06009332,XRL.World.Parts.EncounterEntry.Read,0.240.0,可选旅途遭遇,从原构造和序列化读回后调用原遭遇弹窗，验证十三条及自定义文本。
