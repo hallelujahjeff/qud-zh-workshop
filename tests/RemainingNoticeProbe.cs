@@ -632,6 +632,86 @@ internal static partial class QuestPreviewProbe
         }
     }
 
+    private static void VerifyStrideMasonDisplay(bool chinese)
+    {
+        const string original = "Rock is eroded to sand, sand is blown into lakes, lakes are buried in mud, and mud crushes sand to rock. Earth is rearranged.";
+        const string translated = "岩石被侵蚀成沙，沙被吹聚成湖，湖被埋在泥下，泥又把沙压回岩石。大地就这样被重新排布。";
+        GameObject Wall(string id, string raw, string text)
+        {
+            var item = CookbookObject(id, raw);
+            item.GenderName = "neuter";
+            item.GetBlueprint().Tags["Wall"] = "";
+            item.Physics = new Physics { ParentObject = item, IsReal = true };
+            item.AddPart(new Description { ParentObject = item, _Short = text }, DoRegistration: false);
+            return item;
+        }
+        var fixture = new Harmony("hallelujahjeff.qud.zh.stride.fixture");
+        var part = new StrideMason { ParentObject = CookbookObject("Stride fixture", chinese ? "步匠" : "step sower"),
+            Source = "Look", Imitate = true, Blueprint = "PlantWall", DynamicCharge = false, BlueprintChargeUse = 8 };
+        part.ParentObject.GenderName = "neuter";
+        var source = Wall("Sandstone", "sandstone", original);
+        source.Render.Tile = "wall.bmp";
+        source.Render.RenderString = "#";
+        source.Render.ColorString = "&y";
+        source.Render.TileColor = "&W";
+        source.Render.DetailColor = "R";
+        Event Look(GameObject wall) => Event.New("LookedAt", "Object", wall);
+        try
+        {
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(IActivePart), nameof(IActivePart.GetActivePartStatus)),
+                prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(PoweredFixtureStatus))));
+            poweredFixture = part;
+            poweredStatus = ActivePartStatus.Unpowered;
+            part.FireEvent(Look(source));
+            Check(part.Blueprint == "PlantWall" && part.Renderable == null && part.BlueprintChargeUse == 8,
+                "An unpowered step sower copied its target.");
+            poweredStatus = ActivePartStatus.Operational;
+            part.FireEvent(Look(part.ParentObject));
+            Check(part.Blueprint == "PlantWall" && part.DisplayName == null, "A non-wall entered the original snapshot path.");
+            part.FireEvent(Look(source));
+            Check(part.Blueprint == "Sandstone" && part.DisplayName == "sandstone"
+                && part.Description == original && part.BlueprintChargeUse == -1,
+                "The original inspected wall snapshot or charge reset changed.");
+
+            var product = Wall("Sandstone", "fallback name", "Fallback description.");
+            product.GetBlueprint().Tags["Immutable"] = "";
+            part.ApplyRenderable(product);
+            var description = product.GetPart<Description>();
+            string actual = GetDisplayNameEvent.GetFor(product, product.Render.DisplayName, AsIfKnown: true);
+            string seen = description.GetShortDescription(AsIfKnown: true);
+            string sorted = GetDisplayNameEvent.GetFor(product, "sandstone", ForSort: true);
+            Check(product.Render.DisplayName == "sandstone" && description._Short == original
+                && product.Render.Tile == "wall.bmp" && product.Render.RenderString == "#" && product.Render.ColorString == "&y"
+                && product.Render.TileColor == "&W" && product.Render.DetailColor == "R" && product.GetIntProperty("ForceMutableSave") == 1
+                && sorted == "sandstone"
+                && actual == (chinese ? "砂岩" + StatusMark : "sandstone")
+                && seen.StartsWith((chinese ? translated + StatusMark : original) + "\n", StringComparison.Ordinal)
+                && seen.Contains(chinese ? "重量" : "Weight"),
+                "The copied wall lost raw fields, visuals, localized name or description: " + actual + " / " + seen
+                + " / " + sorted + " / " + product.Render.Tile + " / " + product.Render.RenderString
+                + " / " + product.Render.ColorString + " / " + product.Render.TileColor + " / " + product.Render.DetailColor
+                + " / mutable " + product.GetIntProperty("ForceMutableSave") + " / stored short " + (description._Short == original));
+            string extrusion = Strings._T("StrideMason (Step Sowers) Extrude", "=subject.Does:extrude= =object.a.name=!")
+                .SetSubject(part.ParentObject).SetObject(product).ToString();
+            Check(chinese ? extrusion == "步匠挤出了砂岩！" + StatusMark : extrusion.Contains("extrud") && extrusion.Contains("sandstone")
+                && !extrusion.Contains(StatusMark), "The original extrusion template lost its wall name: " + extrusion);
+
+            var custom = Wall("Sandstone", "authored rampart", "A custom description.");
+            custom.Render.Tile = "custom.bmp";
+            part.FireEvent(Look(custom));
+            part.ApplyRenderable(product);
+            Check(product.Render.Tile == "custom.bmp" && GetDisplayNameEvent.GetFor(product, product.Render.DisplayName) == "authored rampart"
+                && description.GetShortDescription(AsIfKnown: true).StartsWith("A custom description.\n", StringComparison.Ordinal),
+                "A custom wall snapshot was overwritten.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            poweredFixture = null;
+        }
+        System.Console.WriteLine("Step sower: native acquisition and copied wall fields, name, description, original look template and custom fallback.");
+    }
+
     private static void VerifyEquipmentCaptions(bool chinese)
     {
         foreach (var (method, scope, source, translation) in new[] {

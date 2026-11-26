@@ -47,6 +47,9 @@ DEVICE_MENU = "QudL10n.ItemEquipment.StockDeviceAction"
 STATUE_NAME = "QudL10n.ItemEquipment.GeneratedName.Statue"
 MINER_NAME = "QudL10n.ItemEquipment.GeneratedName.Miner"
 REVEALED_TERRAIN = "QudL10n.ItemEquipment.GeneratedName.RevealedTerrain"
+WALL_SNAPSHOT = "QudL10n.ItemEquipment.GeneratedName.WallSnapshot."
+LIQUID_SURFACE = "QudL10n.ItemEquipment.Device.LiquidAdjective."
+STRIDE_EXTRUSION = ("StrideMason (Step Sowers) Extrude", "=subject.Does:extrude= =object.a.name=!")
 CHERUB_NAME = "QudL10n.LOC-011547"
 CHERUB_BASE = "QudNativeReview Cherub Base Name"
 CHERUB_DESC = "QudL10n.ItemEquipment.CherubDescription."
@@ -541,6 +544,15 @@ def add(catalog, merged, stock_data):
     entries[DEVICE_MENU, "DeployInfrastructure"] = "布设=deployNoun|reviewZhAction:deployInfrastructureNoun|reviewZhWithoutMark="
     entries[DEVICE_MENU, "RecallVehicle"] = "召回=vehicleTerm|reviewZhAction:vehicleNoun|reviewZhWithoutMark="
     entries[DEVICE_MENU, "RepairVehicle"] = "修理=vehicleTerm|reviewZhAction:vehicleNoun|reviewZhWithoutMark="
+    for key, node in inputs.items():
+        if key[0].startswith((WALL_SNAPSHOT, LIQUID_SURFACE)):
+            entries[key] = CLEAN.sub("", value(node))
+    entries[LIQUID_SURFACE + "Smear", "沾满液体"] = entries[LIQUID_SURFACE + "Smear", "liquid-covered"]
+    entries[LIQUID_SURFACE + "Stain", "污渍"] = entries[LIQUID_SURFACE + "Stain", "stained"]
+    extrusion = CLEAN.sub("", value(existing[STRIDE_EXTRUSION]))
+    existing[STRIDE_EXTRUSION].set("Value",
+        extrusion.replace("=subject.name=", "=subject.name|reviewZhWithoutMark=")
+        .replace("=object.name=", "=object.name|reviewZhWithoutMark=") + MARK)
     for key, node in inputs.items():
         context, raw = key
         if context in {STATUE_NAME, STATUE_NAME + ".Shape", REVEALED_TERRAIN} or (context == MINER_NAME and raw in {"Miner", "Bomber"}):

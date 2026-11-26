@@ -824,3 +824,7 @@
 06009B62,XRL.World.Parts.HexacherubimSpawner.HandleEvent,0.228.0,六相智天使名称,双语运行原生成并核对六条原规则、等级、阵营、锁及颜色。
 0600A05F,XRL.World.Parts.DisplayNameAdjectives.HandleEvent,0.228.0,生成物形容词,双语实跑原名称事件，保留自定义项、排序及排列参数。
 0600A0BC,XRL.World.Parts.SizeAdjective.HandleEvent,0.228.0,装备大小形容词,双语实跑原名称事件并保留尺寸优先级与原存储值。
+0600AD52,XRL.World.Parts.StrideMason.FireEvent,0.229.0,墙体名称与描述的取样,双语实跑原查看事件并核对电力、墙体判断和原字段。
+0600AD48,XRL.World.Parts.StrideMason.ApplyRenderable,0.229.0,步匠复制的墙体显示,双语实跑原复制并核对中文显示、原图块和颜色、持久化标记、原排序和自定义墙体。
+06009109,XRL.World.Parts.LiquidVolume.ProcessSmear,0.229.0,液体附着名称修饰,双语实跑空成分至三种成分，核对原字段、显示标记、指代和排序。
+0600910D,XRL.World.Parts.LiquidVolume.ProcessStain,0.229.0,液体污渍名称修饰,双语实跑空成分、单污渍和双污渍，保留颜色与位置并覆盖含空格的原成分名。

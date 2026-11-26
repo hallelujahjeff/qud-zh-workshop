@@ -27,6 +27,76 @@ using LiquidSoupSpawner = XRL.Liquids.Parts.SoupSludgeSpawner;
 
 internal static partial class QuestPreviewProbe
 {
+    private static void VerifyLiquidSurfaceAdjectives(bool chinese)
+    {
+        var registry = AccessTools.Field(typeof(LiquidVolume), "_Liquids");
+        object before = registry.GetValue(null);
+        var liquids = new StringMap<BaseLiquid>();
+        void Add(string id, string name, string smear, string modifier, string color)
+        {
+            var blueprint = Blank<LiquidBlueprint>();
+            blueprint.DisplayName = blueprint.StainedName = name;
+            blueprint.SmearedName = smear;
+            blueprint.SmearedAdjective = modifier;
+            blueprint.Colors = color;
+            liquids[id] = new BaseLiquid { ID = id, Blueprint = blueprint };
+        }
+        Add("water", "{{B|water}}", "{{B|wet}}", "{{Y|dilute}}", "B");
+        Add("warmstatic", "{{Y|warm static}}", "{{Y|entropic}}", "{{Y|entropic}}", "Y");
+        Add("oil", "{{K|oil}}", "{{K|oily}}", "{{K|oily}}", "K");
+        Add("acid", chinese ? "{{G|酸}}" : "{{G|acid}}", chinese ? "{{G|覆酸}}" : "{{G|acid-covered}}", "{{G|acidic}}", "G");
+        try
+        {
+            registry.SetValue(null, liquids);
+            LiquidVolume Surface(string first, string second = null, string third = null)
+            {
+                var patch = new LiquidVolume { Volume = 2, Primary = first, Secondary = second };
+                foreach (string id in new[] { first, second, third })
+                    if (id != null)
+                        patch.ComponentLiquids[id] = id == first ? 500 : 250;
+                return patch;
+            }
+            foreach (var (volume, smear, stain) in new[] {
+                (Surface(null), "沾着液体的", "带污渍的"),
+                (Surface("water"), "{{B|湿漉漉的}}", "沾有{{B|水}}污渍的"),
+                (Surface("water", "warmstatic"), "{{Y|熵化的}}、{{B|湿漉漉的}}", "沾有{{B|水}}和{{Y|温暖的静电}}污渍的"),
+                (Surface("water", "warmstatic", "oil"), "{{Y|熵化的}}、{{K|油腻的}}、{{B|湿漉漉的}}",
+                    "沾有{{B|水}}和{{Y|温暖的静电}}污渍的"),
+                (Surface("acid", "oil"), "{{K|油腻的}}、{{G|覆酸}}", "沾有{{G|酸}}和{{K|油}}污渍的"),
+                (new LiquidVolume { _SmearedName = "{{R|custom smear}}", _SmearedColor = "R", _StainedName = "custom-stained", _StainedColor = "r" },
+                    "{{R|custom smear}}", "custom-stained"),
+            })
+            {
+                string oldSmear = volume.SmearedName;
+                string oldStain = volume.StainedName;
+                foreach (var (sort, visible, reference) in new[] {
+                    (false, true, false), (true, true, false), (false, false, false), (false, true, true),
+                })
+                {
+                    var display = new GetDisplayNameEvent { ForSort = sort, Visible = visible, Reference = reference };
+                    display.DB.Reset();
+                    display.AddBase("surface fixture");
+                    volume.ProcessSmear(display);
+                    volume.ProcessStain(display);
+                    bool shown = visible && !reference;
+                    string smearText = chinese && !sort ? smear : oldSmear;
+                    string stainText = chinese && !sort ? stain : oldStain;
+                    Check((shown ? display.DB.TryGetValue(smearText, out int smearOrder) && smearOrder == -525
+                            && display.DB.TryGetValue(stainText, out int stainOrder) && stainOrder == -520
+                            && display.DB.ColorPriority == 22 && display.DB.Color == volume.SmearedColor
+                            : display.DB.Count == 1 && display.DB.Color == null)
+                        && volume.SmearedName == oldSmear && volume.StainedName == oldStain,
+                        "A surface adjective changed its original ordering, visibility, color or cached words: "
+                        + string.Join(" / ", display.DB.Keys));
+                }
+            }
+        }
+        finally
+        {
+            registry.SetValue(null, before);
+        }
+        Console.WriteLine("Liquid surfaces: native zero through three components, mixed-language terms, colors, reference and sort gates.");
+    }
     private static GameObject liquidSaveActor;
     private static GameObject liquidPellet;
     private static int liquidSaveAttempts;

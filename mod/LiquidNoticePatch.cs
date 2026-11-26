@@ -5,6 +5,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Linq;
     using System.Reflection;
     using System.Reflection.Emit;
+    using System.Text.RegularExpressions;
     using ConsoleLib.Console;
     using HarmonyLib;
     using XRL;
@@ -37,6 +38,72 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal static string Lookup(string original, string scope)
             => QuestText.IsChinese && !string.IsNullOrEmpty(original) && Strings.TryGetString(scope, original, out string text)
                 ? text : original;
+    }
+
+    [HarmonyPatch]
+    internal static class LiquidSurfaceAdjectivePatch
+    {
+        private const string Scope = "QudL10n.ItemEquipment.Device.LiquidAdjective.";
+        private static readonly Regex SmearTerm = new(@"\{\{[^{}]+\}\}|[^\s{}]+", RegexOptions.CultureInvariant);
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.DeclaredMethod(typeof(LiquidVolume), nameof(LiquidVolume.ProcessSmear)),
+            AccessTools.DeclaredMethod(typeof(LiquidVolume), nameof(LiquidVolume.ProcessStain)),
+        };
+
+        private static string Term(string kind, string value)
+            => ClassicInterfaceText.Find(Scope + kind, value)
+                ?? (Markup.Strip(value).Any(character => character is >= '\u3400' and <= '\u9fff') ? value : null);
+
+        private static string Smear(string raw)
+        {
+            if (ClassicInterfaceText.Find(Scope + "Smear", raw) is string single)
+                return single;
+            var terms = SmearTerm.Matches(raw);
+            if (terms.Count < 2)
+                return raw;
+            var parts = new string[terms.Count];
+            int end = 0;
+            for (int i = 0; i < terms.Count; i++)
+            {
+                Match term = terms[i];
+                if (!string.IsNullOrWhiteSpace(raw[end..term.Index]))
+                    return raw;
+                string value = Term(i == terms.Count - 1 ? "Smear" : "SmearModifier", term.Value);
+                if (value == null)
+                    return raw;
+                parts[i] = NativeParameterReplacers.StripRoundMarks(value);
+                end = term.Index + term.Length;
+            }
+            return string.IsNullOrWhiteSpace(raw[end..]) ? string.Join("、", parts) : raw;
+        }
+
+        private static string Stain(string raw)
+        {
+            const string suffix = "-stained";
+            if (!raw.EndsWith(suffix, StringComparison.Ordinal))
+                return ClassicInterfaceText.Compact(Scope + "Stain", raw);
+            string[] terms = raw[..^suffix.Length].Split(new[] { "-and-" }, StringSplitOptions.None);
+            if (terms.Length > 2 || Term("Stain", terms[0]) is not string first)
+                return raw;
+            if (terms.Length == 1)
+                return CharacterSheetText.Frame(Scope + "StainFormat", "One", ("first", first)) ?? raw;
+            return Term("Stain", terms[1]) is string second
+                ? CharacterSheetText.Frame(Scope + "StainFormat", "Two", ("first", first), ("second", second)) ?? raw : raw;
+        }
+
+        private static void AddSmear(GetDisplayNameEvent display, string raw, int order)
+            => display.AddAdjective(QuestText.IsChinese && !display.ForSort && !string.IsNullOrEmpty(raw)
+                ? NativeParameterReplacers.StripRoundMarks(Smear(raw)) : raw, order);
+
+        private static void AddStain(GetDisplayNameEvent display, string raw, int order)
+            => display.AddAdjective(QuestText.IsChinese && !display.ForSort && !string.IsNullOrEmpty(raw)
+                ? NativeParameterReplacers.StripRoundMarks(Stain(raw)) : raw, order);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+            => instructions.MethodReplacer(AccessTools.DeclaredMethod(typeof(GetDisplayNameEvent), nameof(GetDisplayNameEvent.AddAdjective)),
+                AccessTools.DeclaredMethod(typeof(LiquidSurfaceAdjectivePatch), original.Name == nameof(LiquidVolume.ProcessSmear)
+                    ? nameof(AddSmear) : nameof(AddStain)));
     }
 
     [HarmonyPatch(typeof(AltAdjectiveWhenPurityBelow), nameof(AltAdjectiveWhenPurityBelow.GetAdjective))]

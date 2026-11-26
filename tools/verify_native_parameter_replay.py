@@ -23,7 +23,8 @@ from remaining_notice_catalog import (ASCENSION_CABLE_FAILURES, ASCENSION_PARTY,
                                       CAMPFIRE_MEAL, CLONE_NAME, DISGUISE, EQUIP_DROP_ERROR, GOLEM_COMPLETION_RAW,
                                       GOLEM_DESCRIPTION, GRAFT_DETAILS, IDENTIFICATION, INVENTORY_ABILITY, MUTATION_RULE,
                                       BAETYL_OFFER, CHERUB_DESC, CHERUB_NAME, CLOCKWORK_SCOPE, CONFIGURED_COMBAT_SCOPES, DEVICE_MENU,
-                                      ELECTRICAL_SUPPLY_TITLE, EXPANDED_SLOTS, LOAD_ERROR_SUMMARY, MINER_NAME, STATUE_NAME,
+                                      ELECTRICAL_SUPPLY_TITLE, EXPANDED_SLOTS, LIQUID_SURFACE, LOAD_ERROR_SUMMARY,
+                                      MINER_NAME, STATUE_NAME, STRIDE_EXTRUSION, WALL_SNAPSHOT,
                                       NECTAR_SCOPE, NIGHT_VISION_SCOPE, PART_INTERACTIONS, QUEST_STEP_ERROR,
                                       REACTION_SCOPES, REGENERATION, SAVE_MISSING, UBERNOSTRUM, WATER_RITUAL_CURSE,
                                       SURVIVAL_DISPLAY, TRAINING_BOOK, TRANSMUTATION_FRAMES)
@@ -337,6 +338,8 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update({MINER_NAME, STATUE_NAME, STATUE_NAME + ".SubjectDetail.Unimax"})
     runtime_only.add(CHERUB_NAME)
     runtime_only.update(context for context, _ in fields if context.startswith(CHERUB_DESC))
+    runtime_only.update({LIQUID_SURFACE + "StainFormat", STRIDE_EXTRUSION[0]})
+    runtime_only.update(context for context, _ in fields if context.startswith(WALL_SNAPSHOT + "Description."))
     runtime_only.update({"QudL10n.RightPanelLog.LOC-003450", "QudL10n.RightPanelLog.Scene.Interactable"})
     runtime_only.add("FabricateFromSelf Ability DisplayName")
     runtime_only.update(IDENTIFICATION)

@@ -54,6 +54,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private const string StatueScope = "QudL10n.ItemEquipment.GeneratedName.Statue";
         private const string SourceName = "QudL10n.ItemEquipment.GeneratedName.Blueprint.";
         private const string RevealedTerrain = "QudL10n.ItemEquipment.GeneratedName.RevealedTerrain";
+        private const string WallSnapshot = "QudL10n.ItemEquipment.GeneratedName.WallSnapshot.";
 
         internal static string MinerLabel(string key, string payload, string rank)
             => ClassicInterfaceText.Find(MinerScope + ".Payload", payload) is string name
@@ -67,11 +68,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             bool statueName = raw.Contains(" of ", StringComparison.Ordinal);
             bool terrainName = item.Blueprint == "PondDown";
             bool cherubName = CherubDisplayText.IsCherub(item);
-            if (!(minerName || statueName || terrainName || cherubName) || item.GetIntProperty("Renamed") != 0
+            bool wallName = item.Physics != null && item.IsWall();
+            if (!(minerName || statueName || terrainName || cherubName || wallName) || item.GetIntProperty("Renamed") != 0
                 || item.GetHasProperName(AsIfKnown: true))
                 return null;
             if (cherubName)
                 return CherubDisplayText.Name(item, raw);
+            if (wallName)
+                return ClassicInterfaceText.Find(WallSnapshot + "Name." + item.Blueprint, raw);
             if (minerName && item.GetPart<Miner>() is Miner miner && !string.IsNullOrEmpty(miner.MineName))
             {
                 string rank = Grammar.GetRomanNumeral(miner.Mark);
@@ -97,6 +101,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         internal static string Description(GameObject item, string raw)
         {
+            if (item.Physics != null && item.IsWall()
+                && ClassicInterfaceText.Find(WallSnapshot + "Description." + item.Blueprint, raw) is string wall)
+                return wall;
             if (!raw.Contains(" intricately depicts ", StringComparison.Ordinal) || item.GetPart<RandomStatue>() is not RandomStatue statue)
                 return null;
             string type = StatueType(statue);
