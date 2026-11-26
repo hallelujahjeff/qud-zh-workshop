@@ -903,3 +903,7 @@
 0600A0ED,XRL.World.Parts.OpeningStory.AddAccomplishment,0.243.0,复用原色彩及神话名词抽取,双语运行纪事写入并核对元数据及英文代词。
 06005C4C,XRL.World.FindASpecificItemDynamicQuestTemplate.init,0.243.0,原命名前为蓝图名称应用已有译文,验证原命名调用及自定义名称回退。
 06005C72,XRL.World.DynamicQuestRewardElement_ChoiceFromPopulation.award,0.243.0,共享蓝图译名和奖励组模板,核对原分组调用和单组多件带颜色数量的输出。
+0600960A,XRL.World.Parts.Body.GetMissingLimbsDescription,0.244.0,原缺肢汇总替换列表条目和句式,覆盖空列表、单个、多个、失用部位和原换行。
+0600D51C,XRL.UI.PickTarget.ShowPicker,0.244.0,原选格入口映射已知标题,核对八个标题和空值与自定义回退。
+06009606,XRL.World.Parts.Body.Dismember,0.244.0,原短描述使用断肢来源和液体数据,验证原版与语言包句式及带色名称。
+06003827,XRL.PsychicHunterSystem.CreateSeekerHunters,0.244.0,头衔模板接收原阶名对应译文,验证原灵光分阶调用和七组名称。

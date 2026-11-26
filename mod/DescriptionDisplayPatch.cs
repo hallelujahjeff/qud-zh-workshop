@@ -622,6 +622,35 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         [ThreadStatic]
         internal static Description Inspecting;
 
+        private static string SeveredLimb(GameObject item, string raw)
+        {
+            if (item.GetPart<DismemberedProperties>() is not { BodyPart: { } part } limb
+                || string.IsNullOrEmpty(part.Name) || string.IsNullOrEmpty(limb.SourceBlood)
+                || !ScopedStringLoadPatch.TryGet("QudL10n.CombatDamage.SeveredLimb", "Stock", out string frame))
+                return null;
+            string id = XRL.World.Effects.Bleeding.GetPrimaryLiquidNameForLiquidSpecification(limb.SourceBlood);
+            if (LiquidVolume.GetLiquid(id) is not { } liquid)
+                return null;
+            string liquidName = NativeParameterReplacers.StripRoundMarks(liquid.GetName());
+            string prefix = "Dried " + id + " crusts on the severed " + part.Name + " of ";
+            string suffix = ".";
+            if (!raw.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                prefix = "干涸的 " + id + " 在 ";
+                if (!raw.StartsWith(prefix, StringComparison.Ordinal))
+                    prefix = "干涸的 " + liquidName + " 在 ";
+                suffix = " 断落的 " + part.Name + " 上结成了硬壳。";
+            }
+            if (!raw.StartsWith(prefix, StringComparison.Ordinal) || !raw.EndsWith(suffix, StringComparison.Ordinal)
+                || raw.Length <= prefix.Length + suffix.Length)
+                return null;
+            string owner = NarrativeDisplayPatch.Reference(raw[prefix.Length..^suffix.Length]);
+            return frame.StartReplace()
+                .SetArgument("liquid", liquidName, Silent: true)
+                .SetArgument("owner", QuestText.BlueprintName(limb.SourceBlueprint, owner), Silent: true)
+                .SetArgument("limb", MissingLimbsDisplayPatch.PartName(part), Silent: true).ToString();
+        }
+
         private static string CryptWall(GameObject wall, string raw)
         {
             if (wall.Blueprint?.StartsWith("CryptWall", StringComparison.Ordinal) != true)
@@ -648,6 +677,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (raw == description._Short && description.ParentObject is GameObject parent
                 && (CherubDisplayText.Description(parent, raw) ?? MechanicalDescriptionText.Description(parent, raw)
                     ?? CryptWall(parent, raw) ?? RegionalCreatureDisplayPatch.Inspection(parent, raw)
+                    ?? SeveredLimb(parent, raw)
                     ?? GeneratedObjectText.Description(parent, raw)) is string generated)
                 return generated;
             if (raw == "Ground material splinters and opens onto a void." && description.ParentObject?.HasPart<PitMaterial>() == true

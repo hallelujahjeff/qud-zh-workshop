@@ -68,6 +68,7 @@ internal static partial class QuestPreviewProbe
             WithWorkshopStatusStrings(chinese, workshop, () =>
             {
                 VerifyHostileSpotNotices(chinese, actor, other, core);
+                VerifyCombatDisplayParts(chinese, actor);
                 VerifyTwoHeadedReasons(chinese, actor, other);
                 VerifyCombatNotices(chinese, core, stock, workshop);
                 VerifyIdentificationPopups(chinese, core.Game);
@@ -3467,6 +3468,9 @@ internal static partial class QuestPreviewProbe
         spotHostility = (actor, hostile);
         try
         {
+            string standard = actor.GenerateSpotMessage(hostile, Description: chinese ? "探索" : "exploring", treatAsVisible: true);
+            Check(standard.Contains("岩卫兵") && (chinese ? standard.StartsWith("你看见北边的") && standard.EndsWith("，于是中止了探索。" + StatusMark)
+                : standard.StartsWith("You see ") && standard.EndsWith(" and stop exploring.")), "Wrong visible hostile notice: " + standard);
             foreach (var route in routes)
             {
                 router.Route = route.Part;
@@ -3515,6 +3519,74 @@ internal static partial class QuestPreviewProbe
             router.Route = null;
         }
         System.Console.WriteLine("Hostile spots: 4 stock sensors, pre-action popup, live interruption, hidden name and red visible route.");
+    }
+
+    private static void VerifyCombatDisplayParts(bool chinese, GameObject actor)
+    {
+        var body = new Body { ParentObject = actor };
+        var root = body._Body = new BodyPart("Body", "body", "body", body);
+        var arm = new BodyPart("Arm", "arm", "arm", body);
+        var hand = new BodyPart("Hand", "hand", "hand", body) { Abstract = true };
+        body.DismemberedParts = new List<Body.DismemberedPart>();
+        Check(body.GetMissingLimbsDescription(PrependNewlineIfContent: true) == null, "An empty injury summary added text.");
+        body.DismemberedParts.Add(new Body.DismemberedPart { Part = arm });
+        string uncounted = body.GetMissingLimbsDescription();
+        string armName = MissingLimbsDisplayPatch.PartName(arm);
+        Check(chinese ? HasChinese(armName) && uncounted == "你缺少" + armName + "。" + StatusMark
+            : uncounted.Contains("missing") && uncounted.Contains("arm"), "Missing a single unique limb: " + uncounted);
+        body.DismemberedParts.Add(new Body.DismemberedPart { Part = arm });
+        string counted = body.GetMissingLimbsDescription(PrependNewlineIfContent: true);
+        Check(chinese ? counted == "\n你缺少2条" + armName + "。" + StatusMark : counted.StartsWith("\n") && counted.Contains("two arms"),
+            "Missing two limbs or original newline: " + counted);
+        body.DismemberedParts.Add(new Body.DismemberedPart { Part = hand });
+        string disabled = body.GetMissingLimbsDescription();
+        Check(chinese ? disabled == "你缺少2条" + armName + "，因此无法使用" + MissingLimbsDisplayPatch.PartName(hand) + "。" + StatusMark
+            : disabled.Contains("two arms") && disabled.Contains("not have the use of") && disabled.Contains("hand"), "Wrong disability clause: " + disabled);
+        Check(ReferenceEquals(body._Body, root) && body.DismemberedParts.Select(part => part.Part).SequenceEqual(new[] { arm, arm, hand }),
+            "A display changed the actual missing limbs.");
+
+        var picker = AccessTools.DeclaredMethod(typeof(PickTarget), nameof(PickTarget.ShowPicker));
+        Check(Harmony.GetPatchInfo(picker)?.Prefixes.Any(patch => patch.PatchMethod.DeclaringType == typeof(CombatTargetPickerPatch)) == true,
+            "The picker does not invoke its label projection.");
+        foreach (var (source, translation) in new (string, string)[] { ("Move where?", "移到哪里？"), ("Attack where?", "攻击哪里？"),
+            ("Pick Target", "选择目标"), ("Companion Attack Target", "指定同伴攻击目标"), ("Companion Move To", "指定同伴移动地点"),
+            ("Telekinesis", "念力"), ("Conveyor Start", "传送带起点"), ("Conveyor End", "传送带终点"), (null, null), ("Custom", "Custom") })
+        {
+            string label = source;
+            CombatTargetPickerPatch.Prefix(ref label);
+            Check(label == (chinese && source != translation ? translation + StatusMark : source), "Wrong picker label: " + label);
+        }
+        var seeker = AccessTools.DeclaredMethod(typeof(PsychicHunterSystem), nameof(PsychicHunterSystem.CreateSeekerHunters));
+        var rank = AccessTools.DeclaredMethod(typeof(SeekerRankDisplayPatch), "Rank");
+        Check(PatchProcessor.GetCurrentInstructions(seeker).Count(op => op.Calls(rank)) == 1,
+            "The original seeker title did not bind its selected rank.");
+        foreach (var (source, translation) in new[] { ("Osprey", "鹗"), ("Harrier", "鹞"), ("Owl", "鸮"),
+            ("Condor", "兀鹫"), ("Strix", "夜枭"), ("Eagle", "鹰"), ("Rukh", "大鹏"), ("Custom", "Custom") })
+            Check(SeekerRankDisplayPatch.Rank(source) == (chinese ? translation : source), "Wrong psychic hunter rank: " + source);
+
+        var limb = new GameObject();
+        GC.SuppressFinalize(limb);
+        limb.SetBlueprint(new GameObjectBlueprint { Name = "Fixture severed limb" });
+        limb.AddPart(new DismemberedProperties { ParentObject = limb, BodyPart = arm, SourceBlood = "blood-1000" }, DoRegistration: false);
+        var description = limb.AddPart(new Description { ParentObject = limb }, DoRegistration: false);
+        var liquidTable = AccessTools.DeclaredField(typeof(LiquidVolume), "_Liquids");
+        object savedLiquids = liquidTable.GetValue(null);
+        var blood = new BaseLiquid { ID = "blood", Blueprint = Blank<LiquidBlueprint>() };
+        blood.Blueprint.DisplayName = chinese ? "{{r|血液}}" : "{{r|blood}}";
+        liquidTable.SetValue(null, new StringMap<BaseLiquid> { ["blood"] = blood });
+        try
+        {
+            foreach (string source in new[] { "Dried blood crusts on the severed arm of a {{M|岩卫兵}}.", "干涸的 blood 在 {{M|岩卫兵}} 断落的 arm 上结成了硬壳。", "Custom scar." })
+            {
+                description._Short = source;
+                string shown = description.GetShortDescription(AsIfKnown: true, NoConfusion: true);
+                string expected = chinese && source != "Custom scar."
+                    ? "干涸的" + blood.GetName() + "在{{M|岩卫兵}}断落的" + armName + "上结成了硬壳。" + StatusMark : source;
+                Check(shown == expected && description._Short == source, "Wrong severed limb inspection: " + shown);
+            }
+        }
+        finally { liquidTable.SetValue(null, savedLiquids); }
+        Console.WriteLine("Combat display: missing limbs, severed inspection, eight picker labels and seven seeker ranks.");
     }
 
     private static void VerifyTwoHeadedReasons(bool chinese, GameObject actor, GameObject other)

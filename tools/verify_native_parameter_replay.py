@@ -358,6 +358,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(FUNGAL_LIMB_SCOPES | {BERATE, CRYPT_WALL, OPPORTUNE_ATTACKS, TRAVEL_ENCOUNTER})
     runtime_only.update({EXPLORATION_FEEDBACK, RING_GATE, SHRINE_LIQUID})
     runtime_only.update({"QudL10n.QuestJournal.Reclamation", "QudL10n.QuestJournal.RewardChoice"})
+    runtime_only.update({"QudL10n.CombatDamage.MissingLimbs", "QudL10n.CombatDamage.SeveredLimb"})
     runtime_only.update(context for context, _ in fields if context.startswith(REGIONAL_CREATURE))
     runtime_only.update(context for context, _ in fields if context.startswith(LOOK_PREFIX))
     runtime_only.update({ACTIVE_PART_NAMES, ACTIVE_PART_NAMES + ".ButcheryTool"})

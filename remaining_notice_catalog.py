@@ -40,6 +40,8 @@ JOURNAL_CATEGORIES = {"QudL10n.QuestJournal.JournalCategory", "QudL10n.QuestJour
 RECLAMATION = "QudL10n.QuestJournal.Reclamation"
 QUEST_REWARD = "QudL10n.QuestJournal.RewardChoice"
 OPENING_COLOR = "QudL10n.QuestJournal.OpeningColor"
+COMBAT_DISPLAY = {"QudL10n.CombatDamage.MissingLimbs", "QudL10n.CombatDamage.SeekerRank",
+                  "QudL10n.CombatDamage.SeveredLimb"}
 IDENTIFICATION = (PREFIX + "LOC-000819", PREFIX + "LOC-000820")
 SAVE_MISSING = PREFIX + "LOC-006574"
 PART_INTERACTIONS = {
@@ -595,7 +597,7 @@ def add(catalog, merged, stock_data):
     existing = {(node.get("Context") or "", node.get("ID")): node for node in root.iter("string")}
     inputs = source_index(merged)
     fragments = {LEAD, BAETYL, BAETYL + ".AttributePoints", BAETYL + ".MutationPoints", CLONE_NAME}
-    scoped = RITUAL | REPLICA | fragments | JOURNAL_CATEGORIES | {RECLAMATION, QUEST_REWARD, OPENING_COLOR}
+    scoped = RITUAL | REPLICA | fragments | JOURNAL_CATEGORIES | COMBAT_DISPLAY | {RECLAMATION, QUEST_REWARD, OPENING_COLOR}
     entries = {key: CLEAN.sub("", value(inputs[key])) for key in inputs if key[0] in scoped}
     entries[QUEST_REWARD, "Group"] = entries[QUEST_REWARD, "Group"].replace("=items.join:", "=entries.join:")
     village_dialogue(entries, merged, inputs)

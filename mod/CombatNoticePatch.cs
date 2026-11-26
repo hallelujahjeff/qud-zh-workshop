@@ -14,6 +14,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.Messages;
     using XRL.UI;
     using XRL.World;
+    using XRL.World.Anatomy;
     using XRL.World.Effects;
     using XRL.World.Parts;
     using XRL.World.Parts.Mutation;
@@ -33,6 +34,108 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         internal static string Reference(string text)
             => NativeParameterReplacers.StripRoundMarks(NarrativeDisplayPatch.OwnedReference(text));
+    }
+
+    [HarmonyPatch]
+    internal static class MissingLimbsDisplayPatch
+    {
+        internal const string Scope = "QudL10n.CombatDamage.MissingLimbs";
+        private const string Uncounted = "Body MissingParts summary list item (single, unfound by name)";
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(Body), nameof(Body.GetMissingLimbsDescription), new[] { typeof(TextBuilder), typeof(bool) });
+            yield return AccessTools.DeclaredMethod(typeof(Body), "SummarizeMissingBodyParts");
+        }
+
+        internal static string PartName(BodyPart part)
+            => NativeParameterReplacers.DescribePart(part.Name, concise: true, out string name) ? name : part.Name;
+
+        private static string Part(ReplaceBuilder builder, string original, string context, bool spammy)
+        {
+            if (!QuestText.IsChinese || !ScopedStringLoadPatch.TryGet(Scope, "CountedPart", out string frame))
+                return Strings.InlineLocalizationMatch(builder, original, context, spammy);
+            var arguments = (ReplaceBuilder.Core)builder;
+            var part = (BodyPart)arguments.GetArgument("part");
+            string name = PartName(part);
+            int count = arguments.TryGetArgument("num", out object value) && value is int number ? number : 1;
+            ReplaceBuilder.Return(builder);
+            if (context == Uncounted)
+                return name;
+            string unit = part.Plural ? (name is "双手" or "双脚" ? "" : "组") : (part.VariantType ?? part.Type) switch
+            {
+                "Hand" or "Foot" or "Eye" or "Ear" or "Wing" or "Cheliped" => "只",
+                "Arm" or "Leg" or "Tail" or "Tentacle" => "条",
+                _ => "个",
+            };
+            return NativeParameterReplacers.StripRoundMarks(frame.StartReplace()
+                .SetArgument("count", count == 1 ? "一" : count.ToString(CultureInfo.InvariantCulture), Silent: true)
+                .SetArgument("part", unit + name, Silent: true).ToString());
+        }
+
+        private static string Summary(ReplaceBuilder builder, string original, string context, bool spammy, Body body)
+        {
+            bool disability = context == "Body MissingParts Description";
+            if (!QuestText.IsChinese || !ScopedStringLoadPatch.TryGet(Scope, disability ? "WithDisability" : "Simple", out string frame)
+                || !ScopedStringLoadPatch.TryGet(Scope, "CountedPart", out _))
+                return Strings.InlineLocalizationMatch(builder, original, context, spammy);
+            var arguments = (ReplaceBuilder.Core)builder;
+            var display = frame.StartReplace().SetArgument("subject", CombatNoticeText.Actor(body.ParentObject), Silent: true)
+                .SetArgument("missing", string.Join("、", (List<string>)arguments.GetArgument("mainSummary")), Silent: true);
+            if (disability)
+                display.SetArgument("disabled", string.Join("、", (List<string>)arguments.GetArgument("abstractSummary")), Silent: true);
+            ReplaceBuilder.Return(builder);
+            return display.ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var native = AccessTools.DeclaredMethod(typeof(Strings), nameof(Strings.InlineLocalizationMatch),
+                new[] { typeof(ReplaceBuilder), typeof(string), typeof(string), typeof(bool) });
+            bool summary = original.Name == nameof(Body.GetMissingLimbsDescription);
+            var sites = code.Where(op => op.Calls(native)).ToArray();
+            if (sites.Length == (summary ? 2 : 3))
+                foreach (var site in sites)
+                {
+                    if (summary)
+                        code.Insert(code.IndexOf(site), new CodeInstruction(OpCodes.Ldarg_0));
+                    site.operand = AccessTools.DeclaredMethod(typeof(MissingLimbsDisplayPatch), summary ? nameof(Summary) : nameof(Part));
+                }
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(PickTarget), nameof(PickTarget.ShowPicker))]
+    internal static class CombatTargetPickerPatch
+    {
+        private const string Scope = "QudL10n.CombatDamage.Targeting.PickerLabel";
+
+        internal static void Prefix(ref string Label)
+        {
+            if (QuestText.IsChinese && !string.IsNullOrEmpty(Label) && ScopedStringLoadPatch.TryGet(Scope, Label, out string display))
+                Label = display;
+        }
+    }
+
+    [HarmonyPatch(typeof(PsychicHunterSystem), nameof(PsychicHunterSystem.CreateSeekerHunters))]
+    internal static class SeekerRankDisplayPatch
+    {
+        internal static string Rank(string source)
+            => QuestText.IsChinese && ScopedStringLoadPatch.TryGet("QudL10n.CombatDamage.SeekerRank", source, out string display)
+                ? NativeParameterReplacers.StripRoundMarks(display) : source;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var set = AccessTools.DeclaredMethod(typeof(ReplaceBuilder), nameof(ReplaceBuilder.SetArgument),
+                new[] { typeof(string), typeof(object), typeof(bool) });
+            int rank = code.FindIndex(op => op.LoadsConstant("rank"));
+            if (rank >= 0 && rank + 3 < code.Count && code[rank + 1].IsLdloc() && code[rank + 2].opcode == OpCodes.Ldc_I4_0
+                && code[rank + 3].Calls(set))
+                code.Insert(rank + 2, CodeInstruction.Call(typeof(SeekerRankDisplayPatch), nameof(Rank)));
+            return code;
+        }
     }
 
     [HarmonyPatch]

@@ -35,7 +35,8 @@ LITERALS = {
         "Would you like to walk to the nearest stairway up?", "Would you like to walk to the nearest stairway down?",
         "You cannot examine things while you are enraged.", "You cannot examine things while you are confused.", "Open",
     ),
-    TARGETS: ("Move where?", "Attack where?", "Pick Target"),
+    TARGETS: ("Move where?", "Attack where?", "Pick Target", "Companion Attack Target",
+              "Companion Move To", "Telekinesis", "Conveyor Start", "Conveyor End"),
     ASCENT: ("Select a destination",),
 }
 STOCK_MOVEMENT = (
@@ -70,7 +71,7 @@ def add_player_turn(catalog, merged):
             ET.SubElement(root, "string", Context=scope, ID=key,
                           Value=label + "〔第2轮〕" + text[len(label):], QudL10nScoped="true")
     rows = [f"            [{json.dumps(key)}] = {json.dumps(scope)},"
-            for scope, keys in LITERALS.items() for key in keys]
+            for scope, keys in LITERALS.items() if scope != TARGETS for key in keys]
     code = """namespace HallelujahJeff.QudZhWorkshopProbe
 {
     internal static class PlayerTurnLabels

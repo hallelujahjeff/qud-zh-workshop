@@ -1651,7 +1651,7 @@ internal static partial class QuestPreviewProbe
         var translate = AccessTools.Method(patch, nameof(PlayerTurnDisplayPatch.Label));
         var translated = instructions.Select((op, index) => (op, index)).Where(item => item.op.Calls(translate))
             .Select(item => instructions[item.index - 1].operand as string).ToArray();
-        Check(translated.Length == 45 && translated.Count(label => label == "Open") == 2
+        Check(translated.Length == 42 && translated.Count(label => label == "Open") == 2
             && translated.Count(label => label == "Control Mapping") == 4 && translated.Contains("&KRestore Checkpoint"),
             "One or more stock turn labels bound in the wrong branches: " + string.Join(" / ", translated));
         Check(translated.ToHashSet().SetEquals(PlayerTurnLabels.Scopes.Keys), "One or more staged turn labels have no stock consumer.");
