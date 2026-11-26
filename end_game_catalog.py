@@ -13,6 +13,11 @@ CONFIRM = "EndGame Confirmation Prompt"
 CLASSIC = "QudL10n.Results.LegacySummary"
 ACHIEVEMENT = "QudL10n.Results.Achievement."
 SAVE_RESULT = ("QudL10n.RightPanelLog.LOC-006377", "QudL10n.RightPanelLog.LOC-006378")
+SCOREBOARD = "QudL10n.Results.LegacyScoreboard"
+SAVED_RUN = "QudL10n.Results.SavedRun"
+LEADERBOARD = "QudL10n.Results.Leaderboard"
+MODERN_SCORE = ("HighScoresScreen ", "HighScoreScreen ", "HighScoresRow - ")
+SCORE_TITLE = "=leaderboard|upper= =friendsOnly.if:(friends only)="
 RETIRE_SOURCES = {
     "You ended the game.": "Ended",
     "You crossed into Brightsheol.": "Brightsheol",
@@ -56,6 +61,16 @@ def add(catalog, merged):
                 (CONFIRM, "End game?\n\nType =confirmation= to confirm."),
                 *((scope, "Result") for scope in SAVE_RESULT), *(key for key in inputs if key[0] == CLASSIC))
     entries.update({key: CLEAN.sub("", value(inputs[key])) for key in reviewed})
+    score_keys = {key for key in inputs if key[0] in {SCOREBOARD, SAVED_RUN, LEADERBOARD}
+                  or key[0].startswith(MODERN_SCORE) or key[0] == "Core GameEnd Level"}
+    entries.update({key: CLEAN.sub("", value(inputs[key])) for key in score_keys if key not in existing})
+    for key in score_keys:
+        if key[0] == "HighScoresScreen HandleDelete AreYouSure" and key in entries:
+            entries[key] = entries[key].replace("=highscore=", "=highscore|reviewZhWithoutMark=")
+    if ("", SCORE_TITLE) not in existing:
+        title = CLEAN.sub("", value(inputs["", SCORE_TITLE]))
+        ET.SubElement(root, "string", Context="", ID=SCORE_TITLE, Value=title + MARK,
+                      QudL10nScoped="true", QudNativeContextless="true")
     if sum(scope == CLASSIC for scope, raw in entries) != 5:
         raise ValueError("Expected five reviewed classic summary labels.")
     for (scope, raw), text in sorted(entries.items()):

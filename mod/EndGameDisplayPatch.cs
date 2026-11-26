@@ -7,6 +7,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Reflection;
     using System.Reflection.Emit;
     using System.Runtime.CompilerServices;
+    using System.Text.RegularExpressions;
     using ConsoleLib.Console;
     using HarmonyLib;
     using Qud.API;
@@ -404,6 +405,216 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             foreach (int index in display.OrderByDescending(i => i))
                 code.Insert(index, CodeInstruction.Call(typeof(ClassicSummaryDisplayPatch), nameof(Label)));
             return code;
+        }
+    }
+
+    internal static class ScoreboardText
+    {
+        internal const string Classic = "QudL10n.Results.LegacyScoreboard";
+        private const string SavedRun = "QudL10n.Results.SavedRun";
+        private const string Board = "QudL10n.Results.Leaderboard";
+        private const string Decor = @"(?<decor>\{\{C\|(?:[ΩΦ]|\{\{c\|[ΩΦ]\}\})\}\})";
+        private const string Name = @"(?<name>\{\{W\|.+\}\})";
+        private const string Number = @"\{\{C\|(?<value>[0-9]+)\}\}";
+        private static readonly (string Key, Regex Pattern)[] Headings = {
+            ("Title", new("^" + Decor + " Game summary for " + Name + @" \k<decor>$")),
+            ("Chronology", new("^" + Decor + " Chronology for " + Name + @" \k<decor>$")),
+            ("FinalMessages", new("^" + Decor + " Final Messages for " + Name + @" \k<decor>$")),
+        };
+        private static readonly Regex ChineseTitle = new("^" + Decor + @" (?:游戏总结关于 " + Name + "|" + Name.Replace("?<name>", "?<alt>")
+            + @"\s*的游戏总结) \k<decor>$");
+        private static readonly (string Key, Regex Pattern)[] Fields = {
+            ("Date", new(@"^This game ended on (?<date>.{1,100})\.$")),
+            ("Level", new("^You were level " + Number + @"\.$")),
+            ("Score", new("^You scored " + Number + @" points?\.$")),
+            ("Turns", new("^You survived for " + Number + @" turns?\.$")),
+            ("Lairs", new("^You found " + Number + @" lairs?\.$")),
+            ("Named", new("^You named " + Number + @" items?\.$")),
+            ("Artifacts", new("^You generated " + Number + @" storied items?\.$")),
+            ("Advanced", new(@"^The most advanced artifact in your possession was (?:(?:a|an|the) )?(?<value>.+)\.$")),
+            ("Mode", new(@"^This game was played in (?<mode>.+) mode\.$")),
+        };
+        private static readonly (string Key, Regex Pattern)[] Causes = {
+            ("Killed", new(@"^You were killed by (?:(?:a|an|the) )?(?<value>.+)\.$")),
+            ("Bitten", new(@"^You were bitten to death by (?:(?:a|an|the) )?(?<value>.+)\.$")),
+        };
+
+        private static string Match(string line, (string Key, Regex Pattern)[] candidates, out string key)
+        {
+            key = null;
+            foreach (var candidate in candidates)
+            {
+                var match = candidate.Pattern.Match(line);
+                if (!match.Success || ClassicInterfaceText.Find(SavedRun, candidate.Key) is not string template)
+                    continue;
+                var builder = template.StartReplace();
+                foreach (var field in new[] { "name", "decor", "value", "mode" })
+                    if (match.Groups[field].Success)
+                        builder.SetArgument(field, match.Groups[field].Value, Silent: true);
+                if (match.Groups["date"].Success)
+                {
+                    if (!DateTime.TryParse(match.Groups["date"].Value.Replace(" at ", " "), CultureInfo.InvariantCulture,
+                        DateTimeStyles.AllowWhiteSpaces, out var date))
+                        return line;
+                    builder.SetArgument("date", date.ToString("yyyy年M月d日 HH:mm:ss", CultureInfo.InvariantCulture), Silent: true);
+                }
+                key = candidate.Key;
+                return builder.ToString();
+            }
+            return line;
+        }
+
+        internal static string Details(string original)
+        {
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(original))
+                return original;
+            string[] lines = original.Split('\n');
+            string title = Match(lines[0].TrimEnd('\r'), Headings, out string heading);
+            if (heading != "Title" && !ChineseTitle.IsMatch(NativeParameterReplacers.StripRoundMarks(lines[0].TrimEnd('\r'))))
+                return original;
+            if (heading == "Title")
+                lines[0] = PreserveLineEnding(title, lines[0]);
+            bool summary = true;
+            bool beforeLevel = true;
+            for (int i = 1; i < lines.Length; i++)
+            {
+                string raw = lines[i].TrimEnd('\r');
+                string display = Match(raw, Headings, out string header);
+                if (header is "Chronology" or "FinalMessages" || raw.StartsWith("{{C|", StringComparison.Ordinal)
+                    && (raw.Contains("的冒险年表") || raw.Contains("最后收到的消息")))
+                    summary = false;
+                else if (summary)
+                {
+                    display = Match(raw, Fields, out string field);
+                    if (field == "Level" || raw.StartsWith("你的等级为 ", StringComparison.Ordinal))
+                        beforeLevel = false;
+                    if (beforeLevel && field == null && raw.Length > 0)
+                    {
+                        if (raw == "You annulled the plagues of the Gyre." && i + 2 < lines.Length && lines[i + 1].TrimEnd('\r').Length == 0)
+                        {
+                            string ending = raw + "\n\n" + lines[i + 2].TrimEnd('\r');
+                            string caption = EndingText.Present(ending);
+                            string[] captionLines = caption.Split('\n');
+                            if (caption != ending && captionLines.Length == 3 && captionLines[1].Length == 0)
+                            {
+                                lines[i] = PreserveLineEnding(captionLines[0], lines[i]);
+                                lines[i + 2] = PreserveLineEnding(captionLines[2], lines[i + 2]);
+                                i += 2;
+                                continue;
+                            }
+                        }
+                        display = EndingText.Present(raw);
+                        if (display == raw)
+                            display = Match(raw, Causes, out _);
+                    }
+                }
+                if (display != raw)
+                    lines[i] = PreserveLineEnding(display, lines[i]);
+            }
+            return string.Join("\n", lines);
+        }
+
+        private static string PreserveLineEnding(string display, string original)
+            => original.EndsWith("\r", StringComparison.Ordinal) ? display + "\r" : display;
+
+        internal static string BoardTitle(string id)
+        {
+            if (QuestText.IsChinese && id != null)
+            {
+                string[] parts = id.Split(':');
+                if (parts.Length == 3 && parts[0] is "daily" or "weekly"
+                    && int.TryParse(parts[1], out _) && int.TryParse(parts[2], out _)
+                    && CharacterSheetText.Frame(Board, parts[0], ("year", parts[1]), ("number", parts[2])) is string title)
+                    return NativeParameterReplacers.StripRoundMarks(title);
+            }
+            return LeaderboardManager.GetLeaderboardName(id);
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class ScoreboardDisplayPatch
+    {
+        private const string Delete = "Are you sure you want to delete this?\n\n";
+        private const string Mode = "This game was played in ";
+        private static readonly HashSet<string> ClassicLabels = new(StringComparer.Ordinal) {
+            "&Y>Local Scores", " &yLocal Scores", "&Y>Daily", " &yDaily", "&Y>Daily (friends)", " &yDaily (friends)",
+            "Local Scores", "No high scores!", "This game was played in Classic mode.", "<more...>",
+            "&Y[&WR&y - Revisit Epilogue&Y] &Y[&WD / Del&y - Delete&Y]", "&Y[&WD / Del&y - Delete&Y]",
+            "loading scores...", "<not connected to provider>", "&WDown&y-next page &WUp&y-previous page", "&W7&y-previous board &W9&y-next board",
+        };
+        private static readonly HashSet<string> RetryPrompts = new(StringComparer.Ordinal) {
+            "An error has occurred, would you like to retry?",
+            "An error occurred while posting to the leaderbaord, would you like to try again?",
+        };
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.Method(typeof(Scores), nameof(Scores.Show));
+            yield return AccessTools.Method(AccessTools.Inner(typeof(Scores), "<>c__DisplayClass6_1"), "<Show>b__1");
+            yield return AccessTools.Method(AccessTools.Inner(typeof(XRLCore), "<>c__DisplayClass122_0"), "<BuildScore>b__1");
+            yield return AccessTools.Method(typeof(HighScoresRow), nameof(HighScoresRow.setData));
+            yield return AccessTools.Method(typeof(HighScoresScreen), nameof(HighScoresScreen.Show));
+            yield return AccessTools.AsyncMoveNext(AccessTools.Method(typeof(HighScoresScreen), nameof(HighScoresScreen.SelectedInfo)));
+            yield return AccessTools.AsyncMoveNext(AccessTools.Method(typeof(HighScoresScreen), nameof(HighScoresScreen.HandleDelete)));
+        }
+
+        private static string Label(string raw) => ClassicInterfaceText.Compact(ScoreboardText.Classic, raw);
+        private static string Retry(string raw) => ClassicInterfaceText.Find(ScoreboardText.Classic, raw) ?? raw;
+        private static string Frame(string key, params (string Name, string Value)[] arguments)
+            => QuestText.IsChinese ? CharacterSheetText.Frame(ScoreboardText.Classic, key, arguments) : null;
+        private static string DeletePrompt(string prefix, string entry)
+            => Frame("Delete", ("entry", entry)) ?? prefix + entry;
+        private static string GameMode(string prefix, string mode, string suffix)
+            => Frame("GameMode", ("mode", mode)) is string text
+                ? NativeParameterReplacers.StripRoundMarks(text) : prefix + mode + suffix;
+        private static string NumberPair(string prefix, string first, string middle, string second)
+        {
+            string text = prefix == "Day "
+                ? Frame("DailyDate", ("day", first), ("year", second))
+                : Frame("Page", ("page", first), ("total", second));
+            return text == null ? string.Concat(prefix, first, middle, second) : NativeParameterReplacers.StripRoundMarks(text);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var details = AccessTools.Field(typeof(ScoreEntry2), nameof(ScoreEntry2.Details));
+            var boardName = AccessTools.Method(typeof(LeaderboardManager), nameof(LeaderboardManager.GetLeaderboardName));
+            if (original.DeclaringType == typeof(Scores))
+            {
+                var dynamic = new[] { (Delete, 2, nameof(DeletePrompt)), (Mode, 3, nameof(GameMode)),
+                    ("Day ", 4, nameof(NumberPair)), ("Page ", 4, nameof(NumberPair)) };
+                foreach (var (start, count, replacement) in dynamic)
+                {
+                    var concat = AccessTools.Method(typeof(string), nameof(string.Concat), Enumerable.Repeat(typeof(string), count).ToArray());
+                    for (int i = 0; i < code.Count; i++)
+                    {
+                        if (!code[i].LoadsConstant(start))
+                            continue;
+                        for (int j = i + 1; j < Math.Min(i + 31, code.Count); j++)
+                        {
+                            if (!code[j].Calls(concat))
+                                continue;
+                            code[j].operand = AccessTools.Method(typeof(ScoreboardDisplayPatch), replacement);
+                            break;
+                        }
+                    }
+                }
+            }
+            foreach (var op in code)
+            {
+                if (op.Calls(boardName))
+                    op.operand = AccessTools.Method(typeof(ScoreboardText), nameof(ScoreboardText.BoardTitle));
+                yield return op;
+                if (op.LoadsField(details))
+                    yield return CodeInstruction.Call(typeof(ScoreboardText), nameof(ScoreboardText.Details));
+                if (op.opcode != OpCodes.Ldstr || op.operand is not string literal)
+                    continue;
+                if (RetryPrompts.Contains(literal))
+                    yield return CodeInstruction.Call(typeof(ScoreboardDisplayPatch), nameof(Retry));
+                else if (original.DeclaringType == typeof(Scores) && ClassicLabels.Contains(literal))
+                    yield return CodeInstruction.Call(typeof(ScoreboardDisplayPatch), nameof(Label));
+            }
         }
     }
 

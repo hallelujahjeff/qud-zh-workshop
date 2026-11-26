@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.Serialization;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Xml.Linq;
 using HarmonyLib;
 using Qud.API;
@@ -12,6 +13,7 @@ using Qud.UI;
 using XRL;
 using XRL.Core;
 using XRL.UI;
+using XRL.UI.Framework;
 using XRL.World;
 using XRL.World.Conversations;
 using XRL.World.Conversations.Parts;
@@ -178,6 +180,7 @@ internal static partial class QuestPreviewProbe
             return;
         var present = AccessTools.Method(endings, "Present");
         VerifyClassicSummary(chinese, ns);
+        VerifyScoreboards(chinese, ns);
         var score = AccessTools.Method(typeof(XRLCore), nameof(XRLCore.ConstructScore),
             new[] { typeof(string), typeof(TextBuilder), typeof(string).MakeByRefType() });
         var creditsWindow = AccessTools.Inner(typeof(EndGame), "<>c__DisplayClass48_0");
@@ -385,6 +388,170 @@ internal static partial class QuestPreviewProbe
             string display = (string)formatSave.Invoke(null, new object[] { prefix, path });
             Check(display == (chinese ? output + path + StatusMark : prefix + path), "Classic summary export changed the path.");
         }
+    }
+
+    private static string capturedScoreboard;
+
+    private static bool CaptureScoreDetails(string Message, ref Task __result)
+    {
+        capturedScoreboard = Message;
+        __result = Task.CompletedTask;
+        return false;
+    }
+
+    private static IEnumerable<CodeInstruction> ScoreMenuSlice(IEnumerable<CodeInstruction> instructions)
+    {
+        var code = instructions.ToList();
+        var field = AccessTools.Field(typeof(FrameworkDataElement), nameof(FrameworkDataElement.Description));
+        int nextDay = code.FindIndex(op => op.LoadsConstant("HighScoresScreen MenuOption NextDay"));
+        int stop = code.FindIndex(nextDay, op => op.StoresField(field));
+        Check(code.Take(stop + 1).Count(op => op.StoresField(field)) == 6, "The menu must assign all six descriptors.");
+        return code.Take(stop + 1).Append(new CodeInstruction(OpCodes.Ret).MoveLabelsFrom(code[stop + 1]));
+    }
+
+    private static void VerifyScoreboards(bool chinese, string ns)
+    {
+        var patch = AccessTools.TypeByName(ns + "ScoreboardDisplayPatch");
+        var text = AccessTools.TypeByName(ns + "ScoreboardText");
+        var details = AccessTools.Method(text, "Details");
+        var title = AccessTools.Method(text, "BoardTitle");
+        var classic = AccessTools.Method(typeof(Scores), nameof(Scores.Show));
+        var modern = AccessTools.Method(typeof(HighScoresScreen), nameof(HighScoresScreen.Show));
+        var inspect = AccessTools.Method(typeof(HighScoresScreen), nameof(HighScoresScreen.SelectedInfo));
+        var delete = AccessTools.AsyncMoveNext(AccessTools.Method(typeof(HighScoresScreen), nameof(HighScoresScreen.HandleDelete)));
+        foreach (var (method, helper, count) in new[] {
+            (classic, details, 2), (classic, AccessTools.Method(patch, "Label"), 16),
+            (classic, AccessTools.Method(patch, "DeletePrompt"), 1), (classic, AccessTools.Method(patch, "GameMode"), 1),
+            (classic, AccessTools.Method(patch, "NumberPair"), 3), (modern, title, 1),
+            (AccessTools.Method(typeof(HighScoresRow), nameof(HighScoresRow.setData)), details, 1),
+            (AccessTools.AsyncMoveNext(inspect), details, 1), (delete, details, 1),
+            (AccessTools.Method(AccessTools.Inner(typeof(Scores), "<>c__DisplayClass6_1"), "<Show>b__1"), AccessTools.Method(patch, "Retry"), 1),
+            (AccessTools.Method(AccessTools.Inner(typeof(XRLCore), "<>c__DisplayClass122_0"), "<BuildScore>b__1"), AccessTools.Method(patch, "Retry"), 1),
+        })
+            Check(PatchProcessor.GetCurrentInstructions(method).Count(op => op.Calls(helper)) == count,
+                "Missing scoreboard bridge: " + method + " / " + helper.Name);
+
+        string Run(string method, params object[] args) => (string)AccessTools.Method(patch, method).Invoke(null, args);
+        string Record(params string[] lines) => string.Join("\r\n", lines);
+        string Local(string zh, string en) => chinese ? zh : en;
+        const string heading = "{{C|{{c|Ω}}}} Game summary for {{W|Ione}} {{C|{{c|Ω}}}}";
+        const string translatedHeading = "{{C|{{c|Ω}}}} {{W|Ione}}的游戏总结 {{C|{{c|Ω}}}}";
+        const string untouched = "You scored {{C|45}} points.";
+        string raw = Record(heading, "", "This game ended on Friday, October 30, 2026 at 7:31:23 PM.",
+            "You were bitten to death by a {{R|snapjaw}}.", "You were level {{C|1}}.", "You scored {{C|0}} points.",
+            "You survived for {{C|1}} turn.", "You found {{C|1}} lair.", "You named {{C|2}} items.",
+            "You generated {{C|8}} storied items.", "The most advanced artifact in your possession was an {{Y|opal sword}}.",
+            "This game was played in Roleplay mode.",
+            "{{C|Ω}} Chronology for {{W|Ione}} {{C|Ω}}", untouched,
+            "{{C|Ω}} Final Messages for {{W|Ione}} {{C|Ω}}", untouched, "");
+        string zh = Record(translatedHeading + StatusMark, "", "本局于 2026年10月30日 19:31:23 结束。" + StatusMark,
+            "你被{{R|snapjaw}}咬死了。" + StatusMark, "你的等级为 {{C|1}}。" + StatusMark, "你获得了 {{C|0}} 分。" + StatusMark,
+            "你生存了 {{C|1}} 回合。" + StatusMark, "你发现了 {{C|1}} 处巢穴。" + StatusMark, "你给 {{C|2}} 件物品取了名字。" + StatusMark,
+            "你创造了 {{C|8}} 件传奇物品。" + StatusMark, "你曾拥有的最高级古物是{{Y|opal sword}}。" + StatusMark,
+            "本局使用的模式为「角色扮演模式」。" + StatusMark,
+            "{{C|Ω}} {{W|Ione}}的冒险年表 {{C|Ω}}" + StatusMark, untouched,
+            "{{C|Ω}} {{W|Ione}}最后收到的消息 {{C|Ω}}" + StatusMark, untouched, "");
+        string display = (string)details.Invoke(null, new object[] { raw });
+        Check(display == Local(zh, raw) && (string)details.Invoke(null, new object[] { display }) == display
+            && (string)details.Invoke(null, new object[] { "A custom heading\n" + untouched }) == "A custom heading\n" + untouched,
+            "Score summary escaped its report sections, color, numbers, or original line endings: " + display);
+        string slain = Record(heading, "You were killed by an {{R|opal thing}}.", "You were level {{C|9}}.");
+        Check((string)details.Invoke(null, new object[] { slain }) == Local(
+            Record(translatedHeading + StatusMark, "你被{{R|opal thing}}杀死了。" + StatusMark, "你的等级为 {{C|9}}。" + StatusMark), slain),
+            "Score summary lost an alternate cause or the fixed noun phrase.");
+        const string ending = "You annulled the plagues of the Gyre.\n\nThen you returned to Qud to help garden the burgeoning world.";
+        string endingText = Strings._S("QudL10n.RightPanelLog.EndGame.Cause", ending);
+        string withEnding = Record(heading, ending.Replace("\n", "\r\n"), "You were level {{C|9}}.");
+        Check((string)details.Invoke(null, new object[] { withEnding }) == Local(
+            Record(translatedHeading + StatusMark, endingText.Replace("\n", "\r\n"), "你的等级为 {{C|9}}。" + StatusMark), withEnding),
+            "Score summary lost the complete two-part ending or the following level.");
+        Check(Strings._T("Core GameEnd Level", "You were level {{C|=level=}}.").SetArgument("level", 16).ToString()
+            == Local("你的等级为 {{C|16}}。" + StatusMark, "You were level {{C|16}}."),
+            "A newly generated summary lost its native level frame.");
+        Check(Run("NumberPair", "Day ", "63", " of ", "2026") == Local("2026 年第 63 天", "Day 63 of 2026")
+            && Run("NumberPair", "Page ", "2", " of ", "11") == Local("第 2 页，共 11 页", "Page 2 of 11")
+            && Run("GameMode", "This game was played in ", "Wander", " mode.") == Local("本局使用漫游模式。", "This game was played in Wander mode.")
+            && Run("DeletePrompt", "Are you sure you want to delete this?\n\n", Local(translatedHeading + StatusMark, heading))
+                == Local("确定要删除这条记录吗？\n\n" + translatedHeading + StatusMark, "Are you sure you want to delete this?\n\n" + heading),
+            "Classic leaderboard parameters were lost.");
+        string Board(string id) => (string)title.Invoke(null, new object[] { id });
+        Check(Board("daily:2026:303") == Local("2026 年第 303 天排行", "daily for day 303 of 2026")
+            && Board("weekly:2026:42") == Local("2026 年第 42 周排行", "weekly for week 42 of 2026")
+            && Board("custom") == "unknown custom", "Modern leaderboard range or unknown ID changed.");
+        foreach (bool friends in new[] { false, true })
+        {
+            string label = Strings._T("=leaderboard|upper= =friendsOnly.if:(friends only)=")
+                .SetArgument("leaderboard", Board("daily:2026:303")).SetArgument("friendsOnly", friends).ToString();
+            string expected = chinese ? Board("daily:2026:303") + (friends ? "（仅好友）" : "") + StatusMark
+                : "DAILY FOR DAY 303 OF 2026" + (friends ? " (friends only)" : "");
+            Check(label == expected, "The leaderboard title lost the optional friends filter: " + label);
+        }
+        foreach (var (source, translated) in new[] {
+            ("&Y>Local Scores", "&Y>本地分数"), (" &yLocal Scores", " &y本地分数"), ("&Y>Daily", "&Y>每日"),
+            (" &yDaily", " &y每日"), ("&Y>Daily (friends)", "&Y>每日（好友）"), (" &yDaily (friends)", " &y每日（好友）"),
+            ("Local Scores", "本地分数"), ("No high scores!", "暂无高分记录！"),
+            ("This game was played in Classic mode.", "本局使用经典模式。"), ("<more...>", "<更多……>"),
+            ("&Y[&WR&y - Revisit Epilogue&Y] &Y[&WD / Del&y - Delete&Y]", "&Y[&WR&y - 重访尾声&Y] &Y[&WD / Del&y - 删除&Y]"),
+            ("&Y[&WD / Del&y - Delete&Y]", "&Y[&WD / Del&y - 删除&Y]"), ("loading scores...", "正在加载分数……"),
+            ("<not connected to provider>", "<未连接排行榜服务>"), ("&WDown&y-next page &WUp&y-previous page", "&W↓&y-下一页 &W↑&y-上一页"),
+            ("&W7&y-previous board &W9&y-next board", "&W7&y-上一榜 &W9&y-下一榜"),
+        })
+            Check(Run("Label", source) == Local(translated, source), "Classic scoreboard label lost control codes: " + source);
+        const string retry = "An error has occurred, would you like to retry?";
+        const string upload = "An error occurred while posting to the leaderbaord, would you like to try again?";
+        Check(Run("Retry", retry) == Local("发生错误，要重试吗？" + StatusMark, retry)
+            && Run("Retry", upload) == Local("提交排行榜分数时出错，要重试吗？" + StatusMark, upload),
+            "Leaderboard retry lost the translated failure context.");
+
+        var fixture = new Harmony("hallelujahjeff.qud.zh.scoreboard.fixture");
+        var menus = new[] { HighScoresScreen.ACHIEVEMENTS, HighScoresScreen.LOCAL_SCORES, HighScoresScreen.GLOBAL_DAILY,
+            HighScoresScreen.FRIENDS_DAILY, HighScoresScreen.PREVIOUS_DAY, HighScoresScreen.NEXT_DAY };
+        var before = menus.Select(menu => (menu.Description, menu.Id, menu.InputCommand)).ToArray();
+        bool wasFirst = HighScoresScreen.FirstShow;
+        try
+        {
+            fixture.Patch(modern, transpiler: new HarmonyMethod(EndingFixture(nameof(ScoreMenuSlice))) { priority = Priority.Last });
+            fixture.Patch(AccessTools.Method(typeof(Popup), nameof(Popup.ShowAsync)),
+                prefix: new HarmonyMethod(EndingFixture(nameof(CaptureScoreDetails))));
+            var screen = Blank<HighScoresScreen>();
+            HighScoresScreen.FirstShow = true;
+            screen.Show();
+            string[] expected = chinese
+                ? new[] { "成就", "历次冒险", "每日（全球）", "每日（好友）", "上一天", "下一天" }.Select(item => item + StatusMark).ToArray()
+                : new[] { "Achievements", "Ended Runs", "Daily (global)", "Daily (friends)", "Previous Day", "Next Day" };
+            Check(menus.Select(menu => menu.Description).SequenceEqual(expected) && !HighScoresScreen.FirstShow
+                && menus.Select(menu => (menu.Id, menu.InputCommand)).SequenceEqual(before.Select(menu => (menu.Id, menu.InputCommand))),
+                "The original first-open scoreboard menu lost a label or changed navigation.");
+            var mode = AccessTools.Field(typeof(HighScoresScreen), "currentMode");
+            mode.SetValue(screen, Enum.Parse(mode.FieldType, "Local"));
+            var entry = new ScoreEntry2 { Details = raw, Name = "Ione", Level = 16, GameMode = "Classic" };
+            const string rowFrame = "=score.name= :: Level =score.level= :: =score.gameMode=";
+            Check(Strings._T("HighScoresRow - Top Line", rowFrame).SetArgument("score", entry).ToString()
+                == Local("Ione · 16 级 · 经典模式" + StatusMark, "Ione :: Level 16 :: Classic"),
+                "The score row title lost its name, level, or game mode.");
+            const string deleteFrame = "Are you sure you want to delete this?\n\n=highscore=";
+            Check(Strings._T("HighScoresScreen HandleDelete AreYouSure", deleteFrame)
+                .SetArgument("highscore", display.Split('\n')[0].TrimEnd('\r')).ToString()
+                == Local("确定要删除这条记录吗？\n\n" + translatedHeading + StatusMark, "Are you sure you want to delete this?\n\n" + heading),
+                "Modern deletion failed to use the same selected record title.");
+            const string traceFrame = "{{R|Error: \n=stacktrace=}}";
+            Check(Strings._T("HighScoreScreen FetchLoaderboard ErrorWithStacktrace", traceFrame)
+                .SetArgument("stacktrace", "Fixture.Exception").ToString()
+                == Local("{{R|发生错误\nFixture.Exception}}" + StatusMark, "{{R|Error: \nFixture.Exception}}"),
+                "Modern fetch failure lost its diagnostic or color.");
+            capturedScoreboard = null;
+            screen.SelectedInfo(new HighScoresDataElement { entry = entry });
+            Check(capturedScoreboard == display && entry.Details == raw, "The original score detail popup changed a saved entry or lost text.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            HighScoresScreen.FirstShow = wasFirst;
+            for (int i = 0; i < menus.Length; i++)
+                menus[i].Description = before[i].Description;
+            capturedScoreboard = null;
+        }
+        Console.WriteLine("Leaderboards: classic sites, dynamic titles, original modern menus and detail popup, records and English fallback verified.");
     }
 
     private static readonly List<string> achievementRowText = new List<string>();

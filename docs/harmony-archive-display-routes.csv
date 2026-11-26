@@ -554,3 +554,11 @@
 0600B203,XRL.World.Parts.ModDisguise.HandleEvent,0.190.0,物品伪装名称,实跑带目标、排序和无目标分支。保留原名称附注顺序
 0600B204,XRL.World.Parts.ModDisguise.HandleEvent,0.190.0,物品伪装检视,测试原规则正文生成器、可选展示名、声望模板和英文回退
 0600B20B,XRL.World.Parts.ModDisguise.GetDescription,0.190.0,缺省伪装规则,验证无目标时的原生规则正文
+060045CE,XRL.Core.Scores.Show,0.191.0,经典排行榜与详情,双语核对分页日期和模式。详情列表及弹窗接入同一显示，列宽和删除选择沿用原版
+0600ED50,XRL.Core.Scores.Show callback,0.191.0,获取排行榜失败重试,核对原失败回调的提示出口和英文
+0600ED38,XRL.Core.XRLCore.BuildScore callback,0.191.0,提交分数失败重试,核对原提交回调的提示出口和英文
+060029C2,Qud.UI.HighScoresScreen.Show,0.191.0,现代排行榜和日期,实跑六个原首屏标签，核对日榜、周榜、好友和热键
+060004C4,HighScoresRow.setData,0.191.0,现代记录列表,核对记录正文接入和姓名／等级／模式模板
+0600E5BF,Qud.UI.HighScoresScreen.SelectedInfo,0.191.0,现代记录详情,实跑原弹窗入口，核对文本与原字段
+0600E5BB,Qud.UI.HighScoresScreen.HandleDelete,0.191.0,现代记录删除确认,核对详情标题的显示调用与模板，轮次标记只显示一次
+0600F9BD,XRL.World.Conversations.Parts.EndGame.RunCreditsAsync callback,0.191.0,复验片尾已有覆盖,全量复跑 21 个结局分支及每条写入的结局字段，并对照两种回顾入口

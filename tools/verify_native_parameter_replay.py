@@ -63,7 +63,7 @@ from reward_and_speech_catalog import (
     WATER_RITUAL_FAILURE, WATER_RITUAL_SCOPES, WRAPPER,
 )
 from village_coda_catalog import ENDING, DISCOVERY, STRUCTURES as CODA_STRUCTURES
-from end_game_catalog import CONFIRM, CULT, SAVE_RESULT
+from end_game_catalog import CONFIRM, CULT, LEADERBOARD, SAVE_RESULT, SAVED_RUN, SCORE_TITLE, SCOREBOARD
 from creature_notice_catalog import RUNTIME_FIELDS, TEMPERATURES
 from remaining_notice_catalog import (ADJUNCT, BAETYL_FRAMES, CATEGORY_FRAME, CONK, CONSUMED, DEPLOYMENT_NAME_SCOPES, DISASSEMBLY, DISASSEMBLY_ENTRY, DISCHARGE, DISK_DISPLAY, END_LOOKUPS, FOOD_SCOPE, ITEM_NAMING, POWER_DEVICE, POWER_FAILURE, POWER_SWITCH, PROCESSING, RECHARGE, RECOVERY_BLEED_ACTIONS, RECOVERY_NARRATIVE, RECOVERY_SCOPE, RELIC_NAMES, RITUAL, THROWN_IMPACT, TONIC_TARGET, TONIC_USE,
                                       TINKERING, TRADE_CATEGORY_UI, TRADE_DROP_REFUSAL, TRADE_SETTLEMENT, VENDOR_ACTIONS, VENDOR_RECHARGE,
@@ -354,6 +354,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.add(RELIC_RECOVERY)
     runtime_only.update({CUDGEL_FOLLOWUP, GENOME_OUTCOME})
     runtime_only.update({"QudL10n.QuestJournal.GolemArmament", "ModDisplacer Description", GOLEM_DESCRIPTION, DISGUISE})
+    runtime_only.update({LEADERBOARD, SAVED_RUN, SCOREBOARD})
     runtime_only.update(context for context, _ in fields if context.startswith(OPTION_VALUE_PREFIX))
     runtime_only.add(INCANTATION_MODIFIER)
     runtime_only.update({REPUTATION_CHANGE, REPUTATION_PROMOTION, *REPUTATION_SHRINES})
@@ -376,6 +377,14 @@ def verify(game, merged, review, audit, out, payload):
         if case["context"] in {"ModDisguise Mod DisplayName", "ModDisguise Instance Description Part1",
                                "ModDisguise Instance Description Reputation Lines"}:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
+        if case["context"] in {"Core GameEnd Level", "HighScoresRow - Top Line", "HighScoreScreen FetchLoaderboard ErrorWithStacktrace",
+                               "HighScoresScreen HandleDelete AreYouSure"}:
+            fixtures[index] = case = dict(case, suffix=STATUS_MARK)
+        if (case["context"], case["id"]) == ("", SCORE_TITLE):
+            label, separator, tail = case["expected"].partition("（")
+            label += "排行"
+            fixtures[index] = case = dict(case, arguments=dict(case["arguments"], leaderboard=label),
+                                          expected=label + separator + tail, suffix=STATUS_MARK)
         if case["context"] == RESHEPH_APPOINTMENT:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if case["context"] == "Elec Gen DrinkCharge Unretained":
