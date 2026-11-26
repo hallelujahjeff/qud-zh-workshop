@@ -27,6 +27,8 @@ CONFIGURED_COMBAT_SCOPES = {
     "QudNativeReview LifeSaver Message", "PortableWall default Message",
     "PortableWall default DeployingWhat (used in title bar when picking tiles)",
 }
+NECTAR_SCOPE = PREFIX + "Nectar"
+NIGHT_VISION_SCOPE = PREFIX + "NightVisionInterrupted"
 ASCENSION_STORY = "QudL10n.QuestJournal.Ascension"
 ASCENSION_WAIT = "Do you want to wait until the ascent is done?"
 ASCENSION_PARTY = PREFIX + "LOC-001543"
@@ -482,6 +484,9 @@ def add(catalog, merged, stock_data):
         for token in ("subject", "object"):
             text = text.replace(f"={token}.name=", f"={token}.name|reviewZhWithoutMark=")
         entries[key] = text
+    for name in ("Experience", "AttributePoints", "Stat", "MutationPoints", "WithResult"):
+        entries[NECTAR_SCOPE, name] = CLEAN.sub("", value(inputs[NECTAR_SCOPE, name])).replace("=stat.statDisplayName=", "=attribute=")
+    entries[NIGHT_VISION_SCOPE, "StoppedWorking"] = CLEAN.sub("", value(inputs[NIGHT_VISION_SCOPE, "StoppedWorking"]))
     notice_scopes = {PREFIX + scope for scope in (
         "LOC-002479", "LOC-003003", "LOC-003004", "LOC-003126", "LOC-003150", "LOC-003151",
         "LOC-004130", "LOC-004636", "LOC-005643", "LOC-005880", "DanceRitual",

@@ -8,6 +8,7 @@ from status_notice_catalog import MARK
 
 PREFIX = "QudL10n.RightPanelLog."
 SLUDGE_CHRONICLE = "QudL10n.LOC-002985"
+BELCH = {PREFIX + "LOC-005860", PREFIX + "Narrative.Belcher.BelchVerb", PREFIX + "Narrative.Belcher.BelchPreposition"}
 FIELDS = {PREFIX + name for name in ("Consumer", "LootOnStep", "Nest.SpawnMessage", "Nest.CollapseMessage", "Scene.SpawnVessel", "Scene.FirstSeen",
                                     "Explores", "Fetches", "ChatSource", "ChatLine", "Pet")}
 EITHER_OR_SCOPES = {PREFIX + f"LOC-{loc:06d}" for loc in range(4493, 4506)}
@@ -94,7 +95,7 @@ def add(catalog, merged):
     if {key[0] for key in entries} != FIELDS:
         raise ValueError("Missing reviewed creature message scope.")
     entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items()
-                    if key[0] in {TWIN_INSPECTION, CONSTRUCTION_UNIT}})
+                    if key[0] in {TWIN_INSPECTION, CONSTRUCTION_UNIT} | BELCH})
     entries[TWIN_INSPECTION, "It's refracted you."] = "那是你的折射分身。"
     for context, (key, raw) in CURIO.items():
         text = CLEAN.sub("", value(inputs["QudL10n.ItemEquipment.GeneratedName.SummoningCurio", key]))

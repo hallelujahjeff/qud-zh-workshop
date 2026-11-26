@@ -22,7 +22,8 @@ from classic_interface_catalog import OPTION_VALUE_PREFIX, SCOPES as CLASSIC_INT
 from remaining_notice_catalog import (ASCENSION_CABLE_FAILURES, ASCENSION_PARTY, ASCENSION_STORY,
                                       CAMPFIRE_MEAL, CLONE_NAME, DISGUISE, EQUIP_DROP_ERROR, GOLEM_COMPLETION_RAW,
                                       GOLEM_DESCRIPTION, GRAFT_DETAILS, IDENTIFICATION, INVENTORY_ABILITY, MUTATION_RULE,
-                                      CONFIGURED_COMBAT_SCOPES, PART_INTERACTIONS, REACTION_SCOPES, SAVE_MISSING,
+                                      CONFIGURED_COMBAT_SCOPES, NECTAR_SCOPE, NIGHT_VISION_SCOPE, PART_INTERACTIONS,
+                                      REACTION_SCOPES, SAVE_MISSING,
                                       SURVIVAL_DISPLAY, TRAINING_BOOK, TRANSMUTATION_FRAMES)
 from player_turn_catalog import LITERALS as PLAYER_TURN_SCOPES, MOVEMENT as TURN_MOVEMENT, SEED as TURN_SEED
 from mutation_catalog import MUTATION_WORKFLOW_SCOPES
@@ -72,7 +73,7 @@ from reward_and_speech_catalog import (
 from village_coda_catalog import (CODA_BOOK_SCOPES, ENDING, DISCOVERY, GENERATED_SPEECH, INSCRIPTION_SCOPES, STORY_PROMPTS,
                                   VILLAGE_BOOK_SCOPES, VILLAGE_TATTOO, VILLAGE_TRADE_SPEECH, STRUCTURES as CODA_STRUCTURES)
 from end_game_catalog import CONFIRM, CULT, LEADERBOARD, SAVE_RESULT, SAVED_RUN, SCORE_TITLE, SCOREBOARD
-from creature_notice_catalog import RUNTIME_FIELDS, TEMPERATURES
+from creature_notice_catalog import BELCH, RUNTIME_FIELDS, TEMPERATURES
 from remaining_notice_catalog import (ADJUNCT, BAETYL_FRAMES, CATEGORY_FRAME, CONK, CONSUMED, DEPLOYMENT_NAME_SCOPES, DISASSEMBLY, DISASSEMBLY_ENTRY, DISCHARGE, DISK_DISPLAY, END_LOOKUPS, FOOD_SCOPE, ITEM_NAMING, POWER_DEVICE, POWER_FAILURE, POWER_SWITCH, PROCESSING, RECHARGE, RECOVERY_BLEED_ACTIONS, RECOVERY_NARRATIVE, RECOVERY_SCOPE, RELIC_NAMES, RITUAL, THROWN_IMPACT, TONIC_TARGET, TONIC_USE,
                                       TINKERING, TRADE_CATEGORY_UI, TRADE_DROP_REFUSAL, TRADE_SETTLEMENT, VENDOR_ACTIONS, VENDOR_RECHARGE,
                                       BODY_PRESENTATION, CODA_SHRINE, DEPLOYMENT, DEPLOYMENT_LABEL, FIELD_PICKER,
@@ -328,6 +329,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(scope for scope, _ in LIFE_DRAIN_FEEDBACK)
     runtime_only.update(scope for scope, _ in PART_INTERACTIONS)
     runtime_only.update(CONFIGURED_COMBAT_SCOPES)
+    runtime_only.update(BELCH | {NECTAR_SCOPE, NIGHT_VISION_SCOPE})
     runtime_only.update({"QudL10n.RightPanelLog.LOC-003450", "QudL10n.RightPanelLog.Scene.Interactable"})
     runtime_only.add("FabricateFromSelf Ability DisplayName")
     runtime_only.update(IDENTIFICATION)

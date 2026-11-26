@@ -33,6 +33,109 @@ internal static partial class QuestPreviewProbe
     private static string expectedNestBlueprint;
     private static LiquidVolume eitherOrLiquid;
     private static int eitherOrBooms;
+    private static Queue<GameObject> belchSpawns;
+    private static bool belchHostile;
+    private static int belchEnergy;
+
+    private sealed class FixtureBelcher : Belcher
+    {
+        public override int GetRadius() => 2;
+        public override int GetNumber(int Level) => belchSpawns.Count;
+        public override string GetBelchObject() => "Belch spawn fixture";
+    }
+
+    private static bool CreateBelchSpawn(string Blueprint, ref GameObject __result)
+    {
+        Check(Blueprint == "Belch spawn fixture", "Wrong stock belch blueprint.");
+        __result = belchSpawns.Dequeue();
+        return false;
+    }
+
+    private static bool AllowBelchLineOfSight(ref bool __result) { __result = true; return false; }
+    private static bool FixtureBelchLevel(ref int __result) { __result = 1; return false; }
+    private static bool FixtureBelchHostility(ref bool __result) { __result = belchHostile; return false; }
+    private static bool CaptureBelchEnergy(int Amount, string Type, ref bool __result)
+    {
+        Check(Type == "Physical Mutation Belch Urchin", "Wrong stock belch energy type.");
+        belchEnergy += Amount;
+        __result = true;
+        return false;
+    }
+
+    private static void VerifyBelchNotice(bool chinese, GameObject player, Zone zone)
+    {
+        var cast = AccessTools.DeclaredMethod(typeof(Belcher), nameof(Belcher.Cast));
+        Check(PatchProcessor.GetCurrentInstructions(cast).Count(op => op.Calls(AccessTools.DeclaredMethod(typeof(BelchNoticePatch), "Present"))) == 1,
+            "Wrong stock belch display binding.");
+        var fixture = new Harmony("hallelujahjeff.qud.zh.belch.fixture");
+        void Prefix(MethodBase method, string name) => fixture.Patch(method, prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), name)));
+        GameObject Create(string id, string name, Cell cell = null)
+        {
+            var obj = CookbookObject(id, name);
+            obj.GenderName = "neuter";
+            obj.Physics = new Physics { ParentObject = obj, _CurrentCell = cell };
+            return obj;
+        }
+        var caster = Create("Hostile belcher fixture", chinese ? "{{Y|吐猬鱼}}" : "{{Y|belcher}}", zone.GetCell(8, 8));
+        var urchin = Create("Urchin fixture", chinese ? "{{G|海胆}}〔本轮〕" : "{{G|urchin}}");
+        var otherUrchin = Create("Other urchin fixture", urchin.Render.DisplayName);
+        var horned = Create("Horned urchin fixture", chinese ? "{{R|角海胆}}" : "{{R|horned urchin}}");
+        var priorRnd = Stat.Rnd;
+        var priorVisibility = visibleNarrationFixture;
+        try
+        {
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.Create), new[] { typeof(string) }), nameof(CreateBelchSpawn));
+            Prefix(AccessTools.PropertyGetter(typeof(BaseMutation), nameof(BaseMutation.Level)), nameof(FixtureBelchLevel));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.HasLOSTo), new[] { typeof(Cell), typeof(bool),
+                typeof(bool), typeof(bool), typeof(bool), typeof(Predicate<Cell>) }), nameof(AllowBelchLineOfSight));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.IsHostileTowards)), nameof(FixtureBelchHostility));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.UseEnergy),
+                new[] { typeof(int), typeof(string), typeof(string), typeof(int?), typeof(bool) }), nameof(CaptureBelchEnergy));
+            Prefix(AccessTools.Method(typeof(Cell), nameof(Cell.AddObject), new[] { typeof(GameObject), typeof(bool), typeof(bool),
+                typeof(bool), typeof(bool), typeof(bool), typeof(bool), typeof(bool), typeof(string), typeof(string),
+                typeof(GameObject), typeof(GameObject), typeof(GameObject), typeof(GameObject), typeof(List<GameObject>), typeof(IEvent) }),
+                nameof(PlaceConfiguredGas));
+            Stat.Rnd = new Random(17);
+            var castFixture = new FixtureBelcher { Level = 1, SpawnEvent = null };
+            void Run(GameObject actor, bool hostile, string adverb, params GameObject[] spawns)
+            {
+                belchHostile = hostile;
+                castFixture.ParentObject = visibleNarrationFixture = actor;
+                castFixture.BelchAdverb = adverb;
+                belchSpawns = new Queue<GameObject>(spawns);
+                configuredGasMoves.Clear();
+                stepOutput.Clear();
+                belchEnergy = 0;
+                Check(Belcher.Cast(castFixture, doEffect: false, self: true) && belchSpawns.Count == 0
+                    && configuredGasMoves.SequenceEqual(spawns) && belchEnergy == 1000 && stepOutput.Count == 1,
+                    "Stock belch changed energy, spawn count, spawn order or log count: " + string.Join(" / ", stepOutput));
+            }
+            Run(player, false, null, urchin);
+            string friendly = stepOutput[0].Message;
+            Check(friendly == (chinese ? "你喷出了1只{{G|海胆}}。" + StatusMark : "You  belch forth an {{G|urchin}}."),
+                "Wrong singular belch notice: " + friendly);
+            Run(caster, true, null, urchin, otherUrchin, horned);
+            string hostile = stepOutput[0].Message;
+            Check(chinese ? hostile == "{{Y|吐猬鱼}}喷出了2只{{G|海胆}}、1只{{R|角海胆}}！" + StatusMark
+                : hostile.Contains("belches forth") && hostile.Contains("two") && hostile.Contains("{{R|horned urchin}}") && hostile.EndsWith("!"),
+                "Wrong hostile grouped belch notice: " + hostile);
+            Run(player, false, "noisily", urchin);
+            Check(stepOutput[0].Message.Contains("noisily") && !stepOutput[0].Message.Contains(StatusMark),
+                "A custom adverb no longer falls back to the original sentence.");
+            Check(castFixture.BelchVerb == "belch" && castFixture.BelchPreposition == "forth",
+                "The original belch configuration changed.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            Stat.Rnd = priorRnd;
+            visibleNarrationFixture = priorVisibility;
+            belchSpawns = null;
+            stepOutput.Clear();
+            configuredGasMoves.Clear();
+        }
+        System.Console.WriteLine("Belch notices: original mixed spawn list, quantity, colored names, hostility, energy and English fallback.");
+    }
 
     private static bool EitherOrFixtureLiquid(LiquidVolume __instance, ref string __result)
     {

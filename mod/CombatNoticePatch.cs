@@ -816,6 +816,71 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(Nectar_Tonic_Applicator), nameof(Nectar_Tonic_Applicator.FireEvent))]
+    internal static class NectarNoticePatch
+    {
+        private const string Scope = "QudL10n.RightPanelLog.Nectar";
+        private const string OriginalExperience = "You taste life as it was distilled by the Eaters, Qud's primordial masons.";
+
+        private static string Gain(string original, int amount, string kind, string stat)
+        {
+            if (!QuestText.IsChinese || !Strings.TryGetString(Scope, kind, out string frame))
+                return original;
+            string attribute = stat == null ? null : CharacterSheetText.StatName(stat);
+            if (stat != null && string.IsNullOrEmpty(attribute))
+                return original;
+            return NativeParameterReplacers.StripRoundMarks(frame).StartReplace().SetArgument("amount", amount, Silent: true)
+                .SetArgument("attribute", attribute, Silent: true).ToString();
+        }
+
+        private static string PopupBody(string original, string result)
+        {
+            if (!QuestText.IsChinese || !Strings.TryGetString(Scope, "Experience", out string experience))
+                return original;
+            if (string.IsNullOrEmpty(result))
+                return experience;
+            return Strings.TryGetString(Scope, "WithResult", out string frame)
+                ? frame.StartReplace()
+                    .SetArgument("experience", NativeParameterReplacers.StripRoundMarks(experience), Silent: true)
+                    .SetArgument("result", result, Silent: true).ToString()
+                : original;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase __originalMethod)
+        {
+            var code = instructions.ToList();
+            var things = AccessTools.Method(typeof(XRL.Extensions), nameof(XRL.Extensions.Things),
+                new[] { typeof(int), typeof(string), typeof(string) });
+            var text = Enumerable.Range(2, code.Count - 2).Where(i => code[i].Calls(things)).ToArray();
+            var story = code.FindIndex(i => i.LoadsConstant(OriginalExperience));
+            var popups = code.Where(i => i.operand is MethodInfo method && method.DeclaringType == typeof(Popup)
+                && method.Name == nameof(Popup.Show)).ToArray();
+            if (text.Length != 3 || story < text[^1] + 2 || popups.Length != 1 || code.Count - story <= 11
+                || !code[text[0] - 2].LoadsConstant("attribute point") || !code[text[1] - 2].LoadsConstant("point")
+                || !code[text[2] - 2].LoadsConstant("mutation point") || !code[story + 10].IsLdloc()
+                || !PlaceNameGenerationPatch.Unlabelled(code[story + 11]))
+                return code;
+            var concatenations = text.Select(index => code.FindIndex(index + 1, i => i.operand is MethodInfo method
+                && method.DeclaringType == typeof(string) && method.Name == nameof(string.Concat))).ToArray();
+            if (concatenations.Any(i => i < 0 || i >= story || !code[i + 1].IsStloc()
+                || !PlaceNameGenerationPatch.Unlabelled(code[i + 1])))
+                return code;
+            var variables = __originalMethod.GetMethodBody().LocalVariables;
+            if (variables.Count != 5 || variables[0].LocalType != typeof(int)
+                || variables[2].LocalType != typeof(string) || variables[3].LocalType != typeof(string))
+                return code;
+            code.InsertRange(story + 11, new[] { new CodeInstruction(OpCodes.Ldloc_2), CodeInstruction.Call(typeof(NectarNoticePatch), nameof(PopupBody)) });
+            string[] kinds = { "AttributePoints", "Stat", "MutationPoints" };
+            for (int i = concatenations.Length - 1; i >= 0; i--)
+            {
+                code.InsertRange(concatenations[i] + 1, new[] { new CodeInstruction(OpCodes.Ldloc_0),
+                    new CodeInstruction(OpCodes.Ldstr, kinds[i]), new CodeInstruction(i == 1 ? OpCodes.Ldloc_3 : OpCodes.Ldnull),
+                    CodeInstruction.Call(typeof(NectarNoticePatch), nameof(Gain)) });
+            }
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(IExamineEvent), "ProcessIdentify")]
     internal static class IdentificationPopupPatch
     {

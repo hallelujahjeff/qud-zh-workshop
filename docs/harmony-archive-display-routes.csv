@@ -790,3 +790,7 @@
 0600A7E1,XRL.World.Parts.DestroyOnUnequip.HandleEvent,0.220.0,卸下微光之尘,实跑原卸下弹窗和销毁顺序。
 0600ABD6,XRL.World.Parts.PortableWall.HandleEvent,0.220.0,部署便携泡沫凝土,核对原成功弹窗调用和地块选择标题。
 0600ABD9,XRL.World.Parts.PortableWall.ExamineFailure,0.220.0,鉴定失败时泡沫凝土喷涌,核对原失败弹窗调用并双语渲染盒子及泡沫凝土名称。
+0600CA58,XRL.World.Parts.Mutation.Belcher.Cast,0.221.0,喷吐生物日志,实跑原单种和多种生成、分组数量、颜色、能量和标点。
+060093F9,XRL.World.Parts.Nectar_Tonic_Applicator.FireEvent,0.221.0,神馐注射器结果,实跑属性点与属性提升和变异点，核对非玩家及零剂量静默。
+0600AB76,XRL.World.Parts.NightSightInterpolators.HandleEvent,0.221.0,夜视设备停机中断,实跑设备名字和自动探索中断，保留原始中断原因和充能判断。
+0600AB7C,XRL.World.Parts.NightVision.HandleEvent,0.221.0,夜视设备停机中断,复用同一中断处理与中文模板。

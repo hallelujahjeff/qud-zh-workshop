@@ -410,6 +410,9 @@ internal static partial class QuestPreviewProbe
             VerifyDamageBranches(chinese, actor, hazard);
             VerifyFabricationOutput(chinese, actor);
             VerifyConfiguredCombatNotices(chinese, actor, zone);
+            VerifyBelchNotice(chinese, actor, zone);
+            VerifyNectarNotice(chinese, actor, hazard);
+            VerifyNightDeviceNotices(chinese, core, actor, zone);
             VerifyLiquidDamageProducers(chinese, stock, workshop, actor, hazard);
             VerifyColdDamageProducers(chinese, core, actor, hazard,
                 Fixture(chinese ? "{{Y|冰冻匕首}}〔本轮〕" : "{{Y|freezing dagger}}", 5),
@@ -636,6 +639,144 @@ internal static partial class QuestPreviewProbe
     }
 
     private static string throwPrompt;
+
+    private static bool nectarTrueKin;
+    private static int nectarPermutations;
+    private static bool NectarFixtureGenotype(ref bool __result) { __result = nectarTrueKin; return false; }
+    private static bool CaptureNectarPermutation() { nectarPermutations++; return false; }
+
+    private static void VerifyNectarNotice(bool chinese, GameObject player, GameObject other)
+    {
+        var method = AccessTools.DeclaredMethod(typeof(Nectar_Tonic_Applicator), nameof(Nectar_Tonic_Applicator.FireEvent));
+        var code = PatchProcessor.GetCurrentInstructions(method);
+        var patch = typeof(NectarNoticePatch);
+        Check(code.Count(op => op.Calls(AccessTools.DeclaredMethod(patch, "Gain"))) == 3
+            && code.Count(op => op.Calls(AccessTools.DeclaredMethod(patch, "PopupBody"))) == 1, "Wrong nectar binding.");
+        var fixture = new Harmony("hallelujahjeff.qud.zh.nectar.fixture");
+        void Prefix(MethodBase method, string hook) => fixture.Patch(method,
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), hook)) { priority = Priority.First });
+        var playerStats = player.Statistics;
+        var otherStats = other.Statistics;
+        var priorRnd = Stat.Rnd;
+        var names = new[] { ("Strength", "力量"), ("Intelligence", "智力"), ("Ego", "自我"),
+            ("Agility", "敏捷"), ("Willpower", "意志"), ("Toughness", "坚韧") };
+        const string original = "You taste life as it was distilled by the Eaters, Qud's primordial masons.";
+        const string translated = "你尝到了食者萃取的生命精华。他们是卡德最早的建造者。";
+        var stock = new Nectar_Tonic_Applicator();
+        void Activate(GameObject recipient, int dose, bool kin, int seed = 1)
+        {
+            lastPopup = null;
+            nectarTrueKin = kin;
+            nectarPermutations = 0;
+            Stat.Rnd = new Random(seed);
+            Check(stock.FireEvent(Event.New("ApplyTonic", "Subject", recipient, "Dosage", dose)),
+                "The stock nectar event did not complete.");
+            Check(nectarPermutations == (dose > 0 ? 1 : 0), "Nectar changed its original mutation seed advancement condition.");
+        }
+        void CheckPopup(string zh, string en)
+        {
+            string expected = chinese ? translated + (zh == null ? "" : "\n\n{{C|" + zh + "}}") + StatusMark
+                : original + (en == null ? "" : "\n\n{{C|" + en + "}}");
+            Check(lastPopup == expected, "Wrong nectar result: " + lastPopup + " / " + expected);
+        }
+        try
+        {
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.IsTrueKin)), nameof(NectarFixtureGenotype));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.PermuteRandomMutationBuys)), nameof(CaptureNectarPermutation));
+            Prefix(AccessTools.Method(typeof(Popup), nameof(Popup.Show)), nameof(CaptureConfiguredPopup));
+            player.Statistics = new Dictionary<string, Statistic>();
+            other.Statistics = new Dictionary<string, Statistic>();
+            foreach (var who in new[] { player, other })
+                foreach (string name in names.Select(pair => pair.Item1).Concat(new[] { "AP", "MP" }))
+                    who.Statistics[name] = new Statistic(new StatisticBlueprint { Name = name, Minimum = 0 }) { _Value = 10, Owner = who };
+            Activate(player, 1, true);
+            Check(player.GetStat("AP").BaseValue == 11, "Nectar changed true kin AP.");
+            CheckPopup("你获得了1点属性点！", "You gain 1 attribute point!");
+            int increase = Enumerable.Range(0, 100).First(seed => new Random(seed).Next(1, 101) <= 50);
+            Activate(player, 2, false, increase);
+            var changed = names.Single(pair => player.GetStat(pair.Item1).BaseValue == 12);
+            CheckPopup("你的" + changed.Item2 + "增加了2点！", "You gain 2 points of " + changed.Item1 + "!");
+            int mutation = Enumerable.Range(0, 100).First(seed => new Random(seed).Next(1, 101) > 50);
+            Activate(player, 2, false, mutation);
+            Check(player.GetStat("MP").BaseValue == 12, "Nectar changed mutant MP.");
+            CheckPopup("你获得了2点变异点！", "You gain 2 mutation points!");
+            player.Statistics.Remove("AP");
+            Activate(player, 1, true);
+            CheckPopup(null, null);
+            Activate(other, 1, true);
+            Check(other.GetStat("AP").BaseValue == 11 && lastPopup == null, "Nectar changed NPC growth or original popup visibility.");
+            Activate(player, 0, true);
+            Check(lastPopup == null, "A zero dose emitted a popup.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            player.Statistics = playerStats;
+            other.Statistics = otherStats;
+            Stat.Rnd = priorRnd;
+            lastPopup = null;
+        }
+        System.Console.WriteLine("Nectar: stock AP, stat, MP, experience-only popup and original silent conditions.");
+    }
+
+    private static bool nightDeviceConsumes;
+    private static bool FixtureNightDeviceConsume(ref bool __result) { __result = nightDeviceConsumes; return false; }
+    private static bool FixtureNightDeviceNotReady(ref bool __result) { __result = false; return false; }
+
+    private static void VerifyNightDeviceNotices(bool chinese, XRLCore core, GameObject player, Zone zone)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.night-devices.fixture");
+        void Prefix(string method, string hook) => fixture.Patch(AccessTools.DeclaredMethod(typeof(IActivePart), method),
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), hook)));
+        var previous = (core.PlayerWalking, AutoAct.Action, AutoAct.ResumeSetting, AutoAct.ResumeAction, AutoAct.Attacking,
+            GameObject.AutomoveInterruptBecause, GameObject.AutomoveInterruptTurn);
+        try
+        {
+            Prefix(nameof(IActivePart.ConsumeChargeIfOperational), nameof(FixtureNightDeviceConsume));
+            Prefix(nameof(IActivePart.IsReady), nameof(FixtureNightDeviceNotReady));
+            foreach (IPart part in new IPart[] { new XRL.World.Parts.NightVision(), new NightSightInterpolators() })
+            {
+                var original = AccessTools.DeclaredMethod(part.GetType(), "HandleEvent", new[] { typeof(EarlyBeforeBeginTakeActionEvent) });
+                Check(PatchProcessor.GetCurrentInstructions(original)
+                    .Count(op => op.Calls(AccessTools.DeclaredMethod(typeof(NightVisionNoticePatch), "Interrupt"))) == 1,
+                    "Wrong night vision stock binding: " + part.GetType());
+                bool interpolators = part is NightSightInterpolators;
+                string name = interpolators ? (chinese ? "夜视插补仪" : "night-sight interpolators") : (chinese ? "夜视镜" : "night-vision goggles");
+                var device = CookbookObject("Night device fixture", "{{C|" + name + "}}");
+                device.Physics = new Physics { ParentObject = device, _CurrentCell = zone.GetCell(4, 4), _Equipped = player };
+                device.GenderName = "neuter";
+                part.ParentObject = device;
+                string raw = player.poss(device) + device.GetVerb("have") + " stopped working";
+                foreach (bool consume in new[] { false, true })
+                {
+                    nightDeviceConsumes = consume;
+                    core.PlayerWalking = "?";
+                    AutoAct.Action = AutoAct.ResumeAction = null;
+                    lastThreat = null;
+                    part.HandleEvent(new EarlyBeforeBeginTakeActionEvent());
+                    if (!consume)
+                        Check(core.PlayerWalking == "?" && lastThreat == null, "Night device interrupted outside the stock charge branch.");
+                    else
+                    {
+                        string expected = chinese ? "因为你的" + name + "停止运作了，你停止了探索。" + StatusMark
+                            : "You stop exploring because " + ColorUtility.StripFormatting(raw) + ".";
+                        Check(core.PlayerWalking == "" && GameObject.AutomoveInterruptBecause == raw && lastThreat != null
+                            && ColorUtility.StripFormatting(lastThreat) == expected && lastThreat.Contains("{{C|" + name + "}}")
+                            && lastThreatOptions == ('y', false, false, true),
+                            "Night device changed the original interruption or display: " + lastThreat + " / " + expected);
+                    }
+                }
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            (core.PlayerWalking, AutoAct.Action, AutoAct.ResumeSetting, AutoAct.ResumeAction, AutoAct.Attacking,
+                GameObject.AutomoveInterruptBecause, GameObject.AutomoveInterruptTurn) = previous;
+            lastThreat = null;
+        }
+        System.Console.WriteLine("Night devices: two original equipment interruptions, raw cause, charge gate and colored names.");
+    }
 
     private static GameObject lightTarget;
 

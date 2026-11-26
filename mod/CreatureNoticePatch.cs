@@ -12,6 +12,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.UI;
     using XRL.World;
     using XRL.World.Parts;
+    using XRL.World.Parts.Mutation;
     using XRL.World.Text;
     using XRL.World.Text.Attributes;
     using XRL.World.Text.Delegates;
@@ -32,6 +33,64 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         internal static string ReactionName(GameObject actor)
             => GeneratedBlueprintText.Name(actor.Blueprint, CombatNoticeText.Actor(actor));
+    }
+
+    [HarmonyPatch(typeof(Belcher), nameof(Belcher.Cast))]
+    internal static class BelchNoticePatch
+    {
+        private const string Line = "LOC-005860";
+        private const string Verb = "Narrative.Belcher.BelchVerb";
+        private const string Direction = "Narrative.Belcher.BelchPreposition";
+
+        private static string Present(string original, Belcher mutation, GameObject actor,
+            Dictionary<string, int> counts, Dictionary<string, GameObject> examples)
+        {
+            if (!QuestText.IsChinese || !string.IsNullOrEmpty(mutation.BelchAdverb)
+                || !CreatureNoticeText.TryText(mutation.BelchVerb, Verb, out string verb)
+                || !CreatureNoticeText.TryText(mutation.BelchPreposition, Direction, out string direction)
+                || !CreatureNoticeText.TryText("Quantity", Line, out string quantity)
+                || !CreatureNoticeText.TryText(original.EndsWith("!", StringComparison.Ordinal) ? "Hostile" : "Friendly", Line, out string frame))
+                return original;
+            var names = new List<string>(counts.Count);
+            foreach (var pair in counts)
+            {
+                string name = NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Name(examples[pair.Key]));
+                names.Add(NativeParameterReplacers.StripRoundMarks(quantity).StartReplace()
+                    .SetArgument("count", pair.Value, Silent: true).SetArgument("name", name, Silent: true).ToString());
+            }
+            return frame.StartReplace()
+                .SetArgument("subject", NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(actor)), Silent: true)
+                .SetArgument("action", NativeParameterReplacers.StripRoundMarks(verb + direction), Silent: true)
+                .SetArgument("spawns", names, Silent: true).ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var output = AccessTools.Method(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.AddPlayerMessage),
+                new[] { typeof(string), typeof(string), typeof(bool) });
+            var visible = AccessTools.Method(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.Visible), new[] { typeof(GameObject) });
+            var count = AccessTools.Constructor(typeof(Dictionary<string, int>), new[] { typeof(int) });
+            var example = AccessTools.Constructor(typeof(Dictionary<string, GameObject>), new[] { typeof(int) });
+            int counts = code.FindIndex(op => op.opcode == OpCodes.Newobj && Equals(op.operand, count));
+            int examples = code.FindIndex(op => op.opcode == OpCodes.Newobj && Equals(op.operand, example));
+            int actor = code.FindIndex(op => op.Calls(visible));
+            var sites = Enumerable.Range(3, code.Count - 3).Where(i => code[i].Calls(output) && code[i - 1].opcode == OpCodes.Ldc_I4_1
+                && code[i - 2].opcode == OpCodes.Ldnull && code[i - 3].Calls(AccessTools.Method(typeof(object), nameof(object.ToString))))
+                .ToArray();
+            if (sites.Length != 1 || actor < 2 || counts < actor || examples < counts || sites[0] <= examples + 1
+                || !code[actor - 2].IsLdloc() || code[actor - 1].opcode != OpCodes.Ldfld
+                || code[actor - 1].operand is not FieldInfo field || field.FieldType != typeof(GameObject)
+                || !code[counts + 1].IsStloc() || !code[examples + 1].IsStloc()
+                || !PlaceNameGenerationPatch.Unlabelled(code[sites[0] - 2]))
+                return code;
+            code.InsertRange(sites[0] - 2, new[] { new CodeInstruction(OpCodes.Ldarg_0),
+                new CodeInstruction(code[actor - 2].opcode, code[actor - 2].operand), new CodeInstruction(OpCodes.Ldfld, field),
+                new CodeInstruction(OpCodes.Ldloc, code[counts + 1].operand),
+                new CodeInstruction(OpCodes.Ldloc, code[examples + 1].operand),
+                CodeInstruction.Call(typeof(BelchNoticePatch), nameof(Present)) });
+            return code;
+        }
     }
 
     [HarmonyPatch]

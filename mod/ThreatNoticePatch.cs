@@ -18,6 +18,38 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Parts.Mutation;
     using XRL.World.Text;
 
+    [HarmonyPatch]
+    internal static class NightVisionNoticePatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods()
+            => new[] { typeof(XRL.World.Parts.NightVision), typeof(NightSightInterpolators) }
+                .Select(type => AccessTools.DeclaredMethod(type, "HandleEvent", new[] { typeof(EarlyBeforeBeginTakeActionEvent) }));
+
+        private static void Interrupt(string original, Cell cell, GameObject target, bool threat, IPart part)
+        {
+            string display = QuestText.IsChinese
+                ? CharacterSheetText.Frame("QudL10n.RightPanelLog.NightVisionInterrupted", "StoppedWorking",
+                    ("device", NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Name(part.ParentObject))))
+                : null;
+            MovementNoticePatch.InterruptMarked(original, cell, target, threat, display);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var original = AccessTools.Method(typeof(AutoAct), nameof(AutoAct.Interrupt),
+                new[] { typeof(string), typeof(Cell), typeof(GameObject), typeof(bool) });
+            var sites = Enumerable.Range(5, code.Count - 5).Where(i => code[i].Calls(original)
+                && code[i - 5].LoadsConstant(" stopped working") && PlaceNameGenerationPatch.Unlabelled(code[i])).ToArray();
+            if (sites.Length == 1)
+            {
+                code[sites[0]].operand = AccessTools.DeclaredMethod(typeof(NightVisionNoticePatch), nameof(Interrupt));
+                code.Insert(sites[0], new CodeInstruction(OpCodes.Ldarg_0));
+            }
+            return code;
+        }
+    }
+
     internal static class ThreatNoticeText
     {
         private const string Scope = "HallelujahJeff.QudZh.Threat";
