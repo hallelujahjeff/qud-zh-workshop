@@ -2141,6 +2141,58 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
+    private static void VerifyBerateFailures(bool chinese, GameObject player, GameObject witness)
+    {
+        var fixture = new Harmony("qud.zh.berate-failure-fixture");
+        void Prefix(MethodBase target, string prefix) => fixture.Patch(target,
+            prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), prefix)) { priority = Priority.First });
+        var originalConsole = Look._TextConsole;
+        var originalBuffer = TextConsole.ScrapBuffer;
+        var originalPosition = (player.Physics._CurrentCell, witness.Physics._CurrentCell, player.Physics.Temperature);
+        var originalPlayer = The.Game.Player._Body;
+        var zone = new Zone(20, 10) { ZoneID = "JoppaWorld.3.3.1.1.10" };
+        try
+        {
+            Look._TextConsole = Blank<TextConsole>();
+            TextConsole.ScrapBuffer = ScreenBuffer.create(80, 25);
+            Prefix(AccessTools.Method(typeof(XRLCore), nameof(XRLCore.RenderMapToBuffer)), nameof(SkipConsumedUi));
+            Prefix(AccessTools.Method(typeof(Cell), nameof(Cell.IsVisible), Type.EmptyTypes), nameof(FixtureNoCellVisibility));
+            player.Physics._CurrentCell = zone.GetCell(2, 4);
+            string localName = chinese ? "{{Y|旅伴}}" : "{{Y|Companion}}";
+            foreach (var (missing, frozen, distance, zh, en) in new[] {
+                (true, false, 1, "你没有舌头，无法斥责" + localName + "。", "You cannot berate {0} without a tongue."),
+                (false, true, 1, "冻结时，你无法斥责" + localName + "。", "You cannot berate {0} while frozen."),
+                (false, false, 12, "你无法与" + localName + "建立心灵联系。", "You cannot make telepathic contact with {0}."),
+            })
+            {
+                player.Physics.Temperature = player.Physics.BrittleTemperature + (frozen ? -1 : 10);
+                var dest = zone.GetCell(2 + distance, 4);
+                witness.Physics._CurrentCell = dest;
+                dest.Objects.Clear();
+                dest.Objects.Add(witness);
+                feedback.Popups.Clear();
+                string expected = "{{r|" + (chinese ? zh : string.Format(en, witness.t())) + "}}" + (chinese ? StatusMark : "");
+                Check(Persuasion_Berate.ApplyBerate(player, dest, missing) == 0 && !witness.HasEffect<Shamed>()
+                    && feedback.Popups.SequenceEqual(new[] { expected }) && stepOutput.Count == 0,
+                    "Berate changed a stock rejection, nested name, popup channel or combat result: " + string.Join(" / ", feedback.Popups));
+                feedback.Popups.Clear();
+                The.Game.Player._Body = CookbookObject("Uninvolved spectator", "spectator");
+                Check(Persuasion_Berate.ApplyBerate(player, dest, missing) == 0 && feedback.Popups.Count == 0,
+                    "An NPC berate attempt emitted a player-only failure.");
+                The.Game.Player._Body = originalPlayer;
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            Look._TextConsole = originalConsole;
+            TextConsole.ScrapBuffer = originalBuffer;
+            (player.Physics._CurrentCell, witness.Physics._CurrentCell, player.Physics.Temperature) = originalPosition;
+            The.Game.Player._Body = originalPlayer;
+        }
+        Console.WriteLine("Berate: native tongue, freezing and contact failures retained target color and player-only popups.");
+    }
+
     private static void VerifyDeploymentNotices(bool chinese, GameObject player, GameObject witness)
     {
         var harmony = new Harmony("hallelujahjeff.qud.zh.deployment.verify");
@@ -6224,6 +6276,7 @@ internal static partial class QuestPreviewProbe
             VerifyPreparedMovement(chinese, Start(), Person(false, mobile: true, feet: true));
             VerifyCloneling(chinese, Start(), Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
             VerifyTacticsFailures(chinese, Start(), Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
+            VerifyBerateFailures(chinese, Start(), Person(false, mobile: true, feet: true));
             VerifyDrainAndSubmersion(chinese, Start(), Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
             var recoveryActor = Start();
             VerifySleepStatusLog(chinese, recoveryActor);

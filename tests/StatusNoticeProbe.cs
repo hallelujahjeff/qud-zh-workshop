@@ -2688,6 +2688,25 @@ internal static partial class QuestPreviewProbe
             Status(stepOutput.Single().Message, "你因除颤装置放电受到4点伤害。", "You take 4 damage from the device.");
             Check(realityPopups[1].Contains("{{G|"), "The recovery popup lost its stock green color.");
 
+            var recovering = new CardiacArrest();
+            Check(player.ApplyEffect(recovering), "The cardiac illness fixture did not start.");
+            recovering.Progress = 3;
+            Start(player);
+            lastThreat = null;
+            var stomach = player.AddPart(new Stomach { ParentObject = player }, DoRegistration: false);
+            try
+            {
+                bool removed = player.RemoveEffect(recovering);
+                var illness = player.GetEffect<Ill>();
+                Check(removed && illness?.Duration == 3 * recovering.IllFactor && illness.Message == "You feel shaken and infirm."
+                    && illness.StartMessageUsePopup && realityPopups.Count == 1 && lastThreatOptions.UsePopup && !lastThreatOptions.AlwaysVisible,
+                    $"Stock cardiac recovery changed the illness duration ({illness?.Duration}), stored message ({illness?.Message}) or popup ({lastThreat}).");
+                Status(realityPopups[0], "你的心脏恢复了跳动！", "Your heart restarts!", marked: false);
+                Status(lastThreat, "你感到浑身发抖，虚弱无力。", "You feel shaken and infirm.");
+                player.RemoveEffect<Ill>();
+            }
+            finally { player.RemovePart(stomach); }
+
             Start(ally);
             use = Event.New("DefibrillatorFixture");
             defibTarget = ally;

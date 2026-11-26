@@ -883,3 +883,5 @@
 0600BBFF,XRL.World.Parts.DanceRitualOpponent.FireEvent,0.237.0,舞伴忙于跳舞的拒绝对话,双语实跑普通与静默请求，保持原拒绝结果及弹窗条件。
 060087D4,XRL.World.Effects.FungalSporeInfection.ChooseLimbForInfection,0.238.0,真菌感染的选肢和提示,双语运行原选肢与取消，确认菌名颜色、可用部位顺序、无可用项和返回的原部位名称。
 0600C772,XRL.World.Parts.Mutation.Gigantism.HandleEvent,0.238.0,巨型名称前缀,双语运行原名称事件，验证原专名条件、排序键和词序。
+0600C5E9,XRL.World.Parts.Skill.SingleWeaponFighting_OpportuneAttacks.Refresh,0.239.0,单手作战冷却刷新日志,原技能选择与冷却流程不变，核对无结果、单项、多项和同名分支。
+0600C4AE,XRL.World.Parts.Skill.Persuasion_Berate.ApplyBerate,0.239.0,斥责的三种失败提示,双语实跑缺舌、冻结和心灵联系失败，保留目标颜色、原拒绝结果和玩家弹窗条件。

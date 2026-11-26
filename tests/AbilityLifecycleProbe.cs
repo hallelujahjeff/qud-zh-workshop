@@ -116,6 +116,7 @@ internal static partial class QuestPreviewProbe
             VerifyStanceAndMutationAbilities(chinese, actor, Record);
             VerifyDynamicMutationAbilities(chinese, actor, Record);
             VerifyRegisteredMutationAbilities(chinese, actor, stock, Record);
+            VerifyOpportunisticRefresh(chinese, Record);
             VerifyAbilityRecoilerNames(chinese, actor, core.Game, Record);
             VerifyRecoilAbilityPrompts(chinese, actor, Record);
             if (AccessTools.TypeByName(PatchNamespace + "InventoryAbilityEditDisplayPatch") != null)
@@ -485,6 +486,79 @@ internal static partial class QuestPreviewProbe
         finally
         {
             actor.Abilities.RemoveAbility(quills.QuillFlingActivatedAbilityID);
+        }
+    }
+
+    private static void VerifyOpportunisticRefresh(bool chinese, Action<string, string> record)
+    {
+        var oldRandom = XRL.Rules.Stat.Rnd;
+        var oldPronouns = PronounSet.DefaultPlayer;
+        var oldGenders = Gender.Genders;
+        var oldPlayer = The.Game.Player._Body;
+        bool oldEmit = damageUsesNativeEmit;
+        var expectation = AccessTools.DeclaredField(typeof(XRL.World.Capabilities.Messaging), "NextMessageTest");
+        object oldExpectation = expectation.GetValue(null);
+        var actor = CookbookObject("Refresh actor", chinese ? "{{Y|旅人}}" : "{{Y|Traveler}}");
+        actor.GetBlueprint().Tags = new Dictionary<string, string>();
+        actor.GenderName = "neuter";
+        actor.PronounSetName = "";
+        actor.Abilities = new ActivatedAbilities { _ParentObject = actor };
+        var skill = new SingleWeaponFighting_OpportuneAttacks { ParentObject = actor };
+        var names = new List<string>();
+        var abilities = new List<ActivatedAbilityEntry>();
+        AccessTools.DeclaredField(typeof(SingleWeaponFighting_OpportuneAttacks), "Skills").SetValue(skill, names);
+        AccessTools.DeclaredField(typeof(SingleWeaponFighting_OpportuneAttacks), "Abilities").SetValue(skill, abilities);
+        var first = actor.Abilities.AddAbility("Conk", "CommandConk", "Skills", Silent: true);
+        var second = actor.Abilities.AddAbility("Berate", "CommandPersuasionBerate", "Skills", Silent: true);
+        var duplicate = actor.Abilities.AddAbility("Conk", "FixtureDuplicateConk", "Skills", Silent: true, CommandForDescription: "CommandConk");
+        var entries = new[] { actor.GetActivatedAbility(first), actor.GetActivatedAbility(second), actor.GetActivatedAbility(duplicate) };
+        try
+        {
+            The.Game.Player._Body = actor;
+            damageUsesNativeEmit = true;
+            expectation.SetValue(null, null);
+            PronounSet.DefaultPlayer = new PronounSet(_Subjective: "you", _Objective: "you", _PossessiveAdjective: "your", _Reflexive: "yourself");
+            Gender.Genders = new StringMap<Gender> { ["neuter"] = new Gender("neuter", _Subjective: "it", _Objective: "it", _PossessiveAdjective: "its") };
+            XRL.Rules.Stat.Rnd = new Random(14);
+            var enemy = CookbookObject("Refresh opponent", "opponent");
+            foreach (int[] indexes in new[] { Array.Empty<int>(), new[] { 0 }, new[] { 0, 1 }, new[] { 0, 2 } })
+            {
+                foreach (var entry in entries)
+                    entry.Cooldown = 20;
+                abilities.AddRange(indexes.Select(index => entries[index]));
+                stepOutput.Clear();
+                skill.Refresh(2, enemy);
+                Check(abilities.Count == 0 && entries.Select((entry, index) => entry.Cooldown == (indexes.Contains(index) ? 0 : 20)).All(value => value)
+                    && names.Count == indexes.Select(index => entries[index].DisplayName).Distinct().Count(),
+                    "The stock refresh changed the selected cooldowns, number of names or removal order.");
+                if (names.Count == 0)
+                {
+                    Check(stepOutput.Count == 0, "An empty refresh emitted a combat log.");
+                    continue;
+                }
+                Check(stepOutput.Count == 1 && stepOutput[0].Channel == "log" && stepOutput[0].Message.StartsWith("{{G|")
+                    && stepOutput[0].Message.EndsWith("}}"), "A refresh changed its original log channel, count or color.");
+                string message = stepOutput[0].Message[4..^2];
+                string[] translated = names.Select(name => name.Replace("Conk", "敲头").Replace("Berate", "斥责")).ToArray();
+                Check(chinese
+                    ? message.EndsWith("抓住了对手应招时露出的破绽！" + string.Join("、", translated) + "的冷却已重置。" + StatusMark)
+                    : message.Contains("opponent's reaction") && names.All(message.Contains)
+                        && message.EndsWith(names.Count == 1 ? " is refreshed." : " are refreshed."),
+                    "The stock refresh log lost its names, colors, order or language: " + message);
+                record("single weapon refresh", message);
+            }
+        }
+        finally
+        {
+            foreach (Guid id in new[] { first, second, duplicate })
+                actor.Abilities.RemoveAbility(id);
+            The.Game.Player._Body = oldPlayer;
+            damageUsesNativeEmit = oldEmit;
+            expectation.SetValue(null, oldExpectation);
+            stepOutput.Clear();
+            PronounSet.DefaultPlayer = oldPronouns;
+            Gender.Genders = oldGenders;
+            XRL.Rules.Stat.Rnd = oldRandom;
         }
     }
 

@@ -365,6 +365,88 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(SingleWeaponFighting_OpportuneAttacks), nameof(SingleWeaponFighting_OpportuneAttacks.Refresh))]
+    internal static class OpportunisticRefreshNoticePatch
+    {
+        private const string Scope = "QudL10n.Character.OpportuneAttacks";
+        private const string Source = "=subject.Does:take= advantage of =subject.their= opponent's reaction to =subject.their= attack! =skills.andList|capitalize= =skills.pluralize:is:are= refreshed.";
+
+        private static void Record(ref List<string> display, ActivatedAbilityEntry ability)
+        {
+            if (ClassicInterfaceText.Find(Scope, Source) != null)
+                (display ??= new List<string>(2)).Add("{{W|" + NativeParameterReplacers.StripRoundMarks(AbilityStatusText.AbilityName(ability)) + "}}");
+        }
+
+        private static ReplaceBuilder Frame(string source) => ClassicInterfaceText.Find(Scope, source) is string text
+            ? text.StartReplace() : IComponent<GameObject>._T(source);
+
+        private static List<string> Names(List<string> original, List<string> display) => display ?? original;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
+        {
+            var code = instructions.ToList();
+            var skills = AccessTools.DeclaredField(typeof(SingleWeaponFighting_OpportuneAttacks), "Skills");
+            var displayName = AccessTools.DeclaredField(typeof(ActivatedAbilityEntry), nameof(ActivatedAbilityEntry.DisplayName));
+            var add = AccessTools.DeclaredMethod(typeof(List<string>), nameof(List<string>.Add));
+            var translate = AccessTools.Method(typeof(IComponent<GameObject>), "_T", new[] { typeof(string) });
+            var set = AccessTools.Method(typeof(ReplaceBuilder), nameof(ReplaceBuilder.SetArgument), new[] { typeof(string), typeof(object), typeof(bool) });
+            int record = code.FindIndex(op => op.Calls(add));
+            int frame = code.FindIndex(op => op.LoadsConstant(Source));
+            int argument = code.FindIndex(op => op.LoadsConstant("skills"));
+            if (record < 3 || frame <= record || argument <= frame || argument + 4 >= code.Count
+                || !code[record - 3].LoadsField(skills) || !code[record - 2].IsLdloc() || !code[record - 1].LoadsField(displayName)
+                || !code[frame + 1].Calls(translate) || !code[argument + 2].LoadsField(skills) || !code[argument + 4].Calls(set))
+                return code;
+            var local = generator.DeclareLocal(typeof(List<string>));
+            var host = typeof(OpportunisticRefreshNoticePatch);
+            code.InsertRange(argument + 3, new[] { new CodeInstruction(OpCodes.Ldloc, local), CodeInstruction.Call(host, nameof(Names)) });
+            code[frame + 1].operand = AccessTools.DeclaredMethod(host, nameof(Frame));
+            code.InsertRange(record + 1, new[] { new CodeInstruction(OpCodes.Ldloca, local),
+                CodeInstruction.LoadLocal(code[record - 2].LocalIndex()), CodeInstruction.Call(host, nameof(Record)) });
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(Persuasion_Berate), nameof(Persuasion_Berate.ApplyBerate))]
+    internal static class BerateFailureNoticePatch
+    {
+        private const string Scope = "QudL10n.Character.Berate";
+
+        private static string Format(string original, GameObject target, string key)
+            => ClassicInterfaceText.Find(Scope, key) is string text
+                ? text.StartReplace().SetArgument("target", NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Name(target)), Silent: true).ToString() : original;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var fail = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Fail), new[] { typeof(string) });
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            var sites = new List<(int Index, int Target, string Key)>();
+            for (int i = 26; i < code.Count; i++)
+            {
+                if (!code[i].Calls(fail) || !code[i - 1].Calls(concat) || !PlaceNameGenerationPatch.Unlabelled(code[i])
+                    || code[i - 3].operand is not MethodInfo { Name: "t", DeclaringType: var owner } || owner != typeof(GameObject)
+                    || !code[i - 25].IsLdloc())
+                    continue;
+                string key = (code[i - 26].operand, code[i - 2].operand) switch
+                {
+                    ("{{r|You cannot berate ", " without a tongue.}}") => "Tongue",
+                    ("{{r|You cannot berate ", " while frozen.}}") => "Frozen",
+                    ("{{r|You cannot make telepathic contact with ", ".}}") => "Telepathy",
+                    _ => null,
+                };
+                if (key != null)
+                    sites.Add((i, code[i - 25].LocalIndex(), key));
+            }
+            if (sites.Select(site => site.Key).Distinct().Count() != 3 || sites.Count != 3)
+                return code;
+            foreach (var (index, target, key) in sites.AsEnumerable().Reverse())
+                code.InsertRange(index, new[] { CodeInstruction.LoadLocal(target), new CodeInstruction(OpCodes.Ldstr, key),
+                    CodeInstruction.Call(typeof(BerateFailureNoticePatch), nameof(Format)) });
+            return code;
+        }
+    }
+
     [HarmonyPatch]
     internal static class TacticsFailureDisplayPatch
     {
