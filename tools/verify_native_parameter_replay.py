@@ -58,7 +58,8 @@ from status_notice_catalog import (
 from cookbook_catalog import CLUES as TITLE_CLUES, FOCAL, INCANTATION_MODIFIER, READING as MARKOV_READING, SCOPE as TITLE_SCOPE, SPEECH
 from journal_note_catalog import (CHAVVAH, CLASSIC_DISPLAYS as CLASSIC_JOURNAL_DISPLAYS, PLACE_NAME_RECORDS,
                                   REVEAL as OBSERVATION_REVEAL, SHARE as MAP_SHARE)
-from liquid_notice_catalog import DRINK, DROP, FRENZY, GLITCH, GLITCH_LIQUIDS, LIQUID_DAMAGE, PELLET, SLIP, SOUP, SOURCE_ALIASES, SUNSLAG, SUNSLAG_JOURNAL, TONGUE
+from liquid_notice_catalog import (DRINK, DROP, FLUX_POUR, FLUX_TRAVEL, FLUX_WARNING, FRENZY, GLITCH, GLITCH_LIQUIDS,
+                                   LIQUID_DAMAGE, PELLET, SLIP, SOUP, SOURCE_ALIASES, SUNSLAG, SUNSLAG_JOURNAL, TONGUE)
 from reward_and_speech_catalog import (
     CANNOT_GIVE_ITEM, CONVERSATION_FAILURE, COUNCIL, COUNCIL_MENU, DYNAMIC_QUEST, LIBRARY, MISSING_ITEM,
     PRONOUN_EXCHANGE, PSYCHE, RECEIVE_ITEM, RESHEPH_APPOINTMENT, REWARD, TAKEN_ITEM,
@@ -328,6 +329,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update({CAMPFIRE_MEAL, EQUIP_DROP_ERROR, INVENTORY_ABILITY[0]})
     runtime_only.update({TRAINING_BOOK, "QudL10n.RightPanelLog.LOC-002802"})
     runtime_only.update(ASCENSION_CABLE_FAILURES | {ASCENSION_STORY, ASCENSION_PARTY})
+    runtime_only.update({FLUX_POUR, FLUX_TRAVEL, FLUX_WARNING})
     runtime_only.update({JOPPA_LANDMARK, LANDMARK, *SIGNPOST})
     runtime_only.update(context for context, _ in fields if context.startswith(LANDMARK_DIRECTIONS))
     runtime_only.update({POWER_SWITCH, POWER_DEVICE, POWER_FAILURE, PROCESSING, THROWN_IMPACT, TONIC_TARGET, TONIC_USE})

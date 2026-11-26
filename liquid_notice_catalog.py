@@ -20,6 +20,10 @@ GLITCH_JOURNAL = GLITCH + ".Journal"
 GLITCH_LIQUIDS = {"QudL10n.RightPanelLog.LOC-000505", "QudL10n.RightPanelLog.LOC-000506"}
 PELLET = "QudNativeReview DesalinationPellet Message"
 DROP = "QudL10n.RightPanelLog.LOC-002728"
+FLUX_WARNING = "QudL10n.RightPanelLog.LOC-003888"
+FLUX_TRAVEL = "QudL10n.LOC-003887"
+FLUX_POUR = "QudL10n.ItemEquipment.Device.MagneticContainment"
+FLUX_TRAVEL_SOURCE = "=beepAction= loudly and =flashVerb= a warning glyph. Do you want to stop travelling?"
 CONTACT = {f"QudL10n.RightPanelLog.{part}.Message" for part in (
     "DiseaseOnGoingProne", "PoisonOnGoingProne", "RustOnGoingProne",
 )}
@@ -72,7 +76,7 @@ def add(catalog, merged):
     root = ET.fromstring(catalog)
     existing = {(node.get("Context") or "", node.get("ID")): node for node in root.iter("string")}
     inputs = source_index(merged)
-    complete = CONTACT | SOUP | GLITCH_LIQUIDS | {DRINK, SCALD, SLIP, LIQUID_DAMAGE, SUNSLAG, FRENZY, GLITCH}
+    complete = CONTACT | SOUP | GLITCH_LIQUIDS | {DRINK, SCALD, SLIP, LIQUID_DAMAGE, SUNSLAG, FRENZY, GLITCH, FLUX_WARNING, FLUX_POUR}
     keys = {key for key in inputs if key[0] in complete}
     keys |= {key for key in inputs if key[0] == PELLET and key[1] not in {CONVERT_MESSAGE, CONVERT_ALIAS}}
     aliases = dict(SOURCE_ALIASES)
@@ -113,4 +117,6 @@ def add(catalog, merged):
                 raise ValueError(f"Conflicting liquid notice: {context} / {raw}")
             continue
         ET.SubElement(root, "string", Context=context, ID=raw, Value=text, QudL10nScoped="true")
+    question = CLEAN.sub("", value(inputs[FLUX_TRAVEL, FLUX_TRAVEL_SOURCE])).rpartition("。")[2]
+    ET.SubElement(root, "string", Context=FLUX_TRAVEL, ID="StopTravel", Value="=warning=" + question + MARK, QudL10nScoped="true")
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)

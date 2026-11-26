@@ -593,3 +593,7 @@
 0600755E,XRL.World.Quests.AscensionSystem.BarathrumStartConversation,0.195.0,离队弹窗,实跑带色姓名和原巡航任务交接。
 0600A20A,XRL.World.Parts.AscensionCable.TryAscend,0.195.0,缆索上行提示,实跑两条失败、错误口令、查询拒绝和通知条件。
 0600A20B,XRL.World.Parts.AscensionCable.TryDescend,0.195.0,缆索下行提示,实跑两条失败、原口令比较和返回结局请求。
+0600AB67,XRL.World.Parts.NeutronFluxContainment.HandleEvent(NeutronFluxPourExplodesEvent),0.196.0,中子流倒入和倒出提示,双语实跑七种电源状态、不适配容器的继续和取消、非玩家静默及实际倒入防护。
+0600AB68,XRL.World.Parts.NeutronFluxContainment.HandleEvent(BeginTakeActionEvent),0.196.0,中子流设备警报,步行和旅行共用警报正文。核对原电量倍率、旅行警报抑制与中断顺序。
+06009B82,XRL.World.Parts.Impaler.HandleEvent(InterruptAutowalkEvent),0.196.0,复验现有自动探索警告,原自动探索实跑有方向的停止理由与隐藏陷阱分支。
+06009B84,XRL.World.Parts.Impaler.HandleEvent(ObjectEnteredCellEvent),0.196.0,复验现有穿刺日志和浮字,双语实跑默认与废料币配置。保留颜色、日志先于伤害、不可见静默和原流血请求。

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Reflection.Emit;
 using System.Xml.Linq;
 using ConsoleLib.Console;
 using HarmonyLib;
@@ -385,6 +386,7 @@ internal static partial class QuestPreviewProbe
         var blood = Liquid("blood", chinese ? "{{r|血}}" : "{{r|blood}}");
         var soup = Liquid("soup", chinese ? "原生汤" : "primordial soup");
         var tea = Liquid("tea", chinese ? "茶色咸水" : "brown brine");
+        var flux = Liquid("neutronflux", chinese ? "中子流" : "neutron flux");
         tea.Blueprint.ConversionProducts = new StringMap<int> { ["water"] = 1 };
         registry.SetValue(null, liquids);
         core.Game.ZoneManager = new ZoneManager();
@@ -412,6 +414,8 @@ internal static partial class QuestPreviewProbe
             VerifyLiquidPresentation(chinese, actor, Fixture(chinese ? "水罐" : "jug"), Volume(water, 12));
             VerifyContainerPrompts(chinese, actor, Fixture(chinese ? "{{Y|水罐}}〔本轮〕" : "{{Y|jug}}"),
                 Fixture(chinese ? "{{C|薄片}}〔本轮〕" : "{{C|sliver}}"));
+            VerifyFluxContainment(chinese, actor, Fixture(chinese ? "{{C|磁约束容器}}〔本轮〕" : "{{C|magnetic containment vessel}}"),
+                Fixture(chinese ? "{{Y|水囊}}〔本轮〕" : "{{Y|waterskin}}"), target, Volume(flux, 1));
             VerifyPreservePresentation(chinese, actor, name => Fixture(name));
             VerifyDischargePresentation(chinese, Fixture(chinese ? "{{G|线圈}}〔本轮〕" : "{{G|coil}}", 3, 4),
                 Fixture(chinese ? "{{W|卫兵}}〔本轮〕" : "{{W|guard}}", 4, 4));
@@ -478,6 +482,161 @@ internal static partial class QuestPreviewProbe
             registry.SetValue(null, previousRegistry);
         }
         System.Console.WriteLine("Liquid notices: pure and mixed drinking, stock contact and soup events, pellet volume and conversion, and shared glitch names.");
+    }
+
+    private static readonly List<(string Channel, string Text)> fluxText = new();
+    private static readonly List<int> fluxChargeChecks = new();
+    private static ActivePartStatus fluxPower;
+    private static DialogResult fluxAnswer;
+
+    private static bool FluxPower(IActivePart __instance, bool UseCharge, int MultipleCharge, ref ActivePartStatus __result)
+    {
+        if (__instance is not NeutronFluxContainment)
+            return true;
+        Check(!UseCharge, "A containment preview consumed power.");
+        fluxChargeChecks.Add(MultipleCharge);
+        __result = fluxPower;
+        return false;
+    }
+
+    private static void FluxPopup(string text, string title, string sound, bool copy, bool capitalize, bool dim, bool log,
+        Genkit.Location2D location) => fluxText.Add(("popup", text));
+
+    private static DialogResult FluxQuestion(string text, string sound, bool escape, DialogResult defaultResult, Action<DialogResult> callback)
+    {
+        Check(sound == "Sounds/UI/ui_notification" && escape && defaultResult == DialogResult.Yes && callback == null,
+            "The stock neutron flux confirmation options changed.");
+        fluxText.Add(("question", text));
+        return fluxAnswer;
+    }
+
+    private static bool FluxFailure(GameObject actor, string text)
+    {
+        if (actor.IsPlayer())
+            fluxText.Add(("failure", text));
+        return false;
+    }
+
+    private static void FluxInterrupt(string cause, Cell cell, GameObject obj, bool threat)
+        => fluxText.Add(("interrupt", cause));
+
+    private static IEnumerable<CodeInstruction> CaptureFluxOutputs(IEnumerable<CodeInstruction> instructions)
+    {
+        var sinks = new Dictionary<MethodInfo, MethodInfo> {
+            [AccessTools.Method(typeof(Popup), nameof(Popup.Show))] = EndingFixture(nameof(FluxPopup)),
+            [AccessTools.Method(typeof(Popup), nameof(Popup.ShowYesNo))] = EndingFixture(nameof(FluxQuestion)),
+            [AccessTools.Method(typeof(GameObject), nameof(GameObject.Fail), new[] { typeof(string) })] = EndingFixture(nameof(FluxFailure)),
+            [AccessTools.Method(typeof(AutoAct), nameof(AutoAct.Interrupt), new[] { typeof(string), typeof(Cell), typeof(GameObject), typeof(bool) })]
+                = EndingFixture(nameof(FluxInterrupt)),
+        };
+        foreach (var op in instructions)
+        {
+            if (op.operand is MethodInfo method && sinks.TryGetValue(method, out var replacement))
+            {
+                op.opcode = OpCodes.Call;
+                op.operand = replacement;
+            }
+            yield return op;
+        }
+    }
+
+    private static void VerifyFluxContainment(bool chinese, GameObject player, GameObject container, GameObject destination,
+        GameObject bystander, LiquidVolume liquid)
+    {
+        var fixture = new Harmony("qud.zh.probe.flux.containment");
+        var containerPart = new NeutronFluxContainment { ParentObject = container };
+        try
+        {
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(IActivePart), nameof(IActivePart.GetActivePartStatus)),
+                prefix: new HarmonyMethod(EndingFixture(nameof(FluxPower))));
+            foreach (Type type in new[] { typeof(NeutronFluxPourExplodesEvent), typeof(BeginTakeActionEvent) })
+                fixture.Patch(AccessTools.DeclaredMethod(typeof(NeutronFluxContainment), nameof(NeutronFluxContainment.HandleEvent), new[] { type }),
+                    transpiler: new HarmonyMethod(EndingFixture(nameof(CaptureFluxOutputs))) { priority = Priority.Last });
+            void Reset()
+            {
+                fluxText.Clear();
+                fluxChargeChecks.Clear();
+            }
+            void Text(string channel, string zh, string en)
+                => Check(fluxText.Count == 1 && fluxText[0] == (channel, chinese ? zh + StatusMark : en),
+                    "Unexpected neutron flux display: " + string.Join(" / ", fluxText));
+            NeutronFluxPourExplodesEvent Pour(bool into, GameObject actor, bool prospective = true) =>
+                new NeutronFluxPourExplodesEvent { PouredFrom = into ? destination : container, PouredTo = into ? container : destination,
+                    PouredBy = actor, Prospective = prospective };
+
+            foreach (var (power, zhStatus) in new[] { (ActivePartStatus.EMP, "{{W|因电磁脉冲停机}}"),
+                (ActivePartStatus.Unpowered, "{{K|未供能}}"), (ActivePartStatus.ProcessInputMissing, "{{K|无燃料}}"),
+                (ActivePartStatus.ProcessInputInvalid, "{{g|因燃料受污染停机}}"), (ActivePartStatus.SwitchedOff, "{{K|已关闭}}"),
+                (ActivePartStatus.Booting, "{{b|仍在预热}}"), (ActivePartStatus.Broken, "{{r|无法运作}}") })
+            foreach (bool into in new[] { true, false })
+            {
+                Reset();
+                fluxPower = power;
+                var e = Pour(into, player);
+                Check(!containerPart.HandleEvent(e) && e.Interrupt && fluxChargeChecks.SequenceEqual(new[] { 1, 1 }),
+                    "An inoperative vessel changed the original pour cancellation or power reads.");
+                Text("failure", "{{C|磁约束容器}}" + zhStatus + (into ? "，无法向其中倒入液体。" : "，无法从中倒出液体。"),
+                    container.Does("are") + " " + containerPart.GetStatusPhrase(power) + (into ? " and cannot be poured into." : " and cannot be poured from."));
+            }
+
+            foreach (bool accept in new[] { false, true })
+            {
+                Reset();
+                fluxPower = ActivePartStatus.Operational;
+                fluxAnswer = accept ? DialogResult.Yes : DialogResult.No;
+                var e = Pour(false, player);
+                Check(containerPart.HandleEvent(e) == accept && e.Interrupt != accept && fluxChargeChecks.SequenceEqual(new[] { 1 }),
+                    "Pour confirmation changed the original cancel or continue result.");
+                Text("question", "{{Y|水囊}}内没有磁约束装置。仍要倒入吗？", "There's no magnetic containment inside " + destination.t() + ". Pour anyway?");
+            }
+            Reset();
+            var silentPour = Pour(false, bystander);
+            Check(!containerPart.HandleEvent(silentPour) && !silentPour.Interrupt && fluxText.Count == 0,
+                "The non-player pour emitted the player's confirmation.");
+            Reset();
+            Check(!containerPart.HandleEvent(Pour(true, player, false)) && fluxText.Count == 0,
+                "A powered destination did not retain its actual pour protection.");
+
+            container.LiquidVolume = liquid;
+            liquid.ParentObject = container;
+            container.AddPart(container.Physics, DoRegistration: false);
+            container.Physics.InInventory = player;
+            Check(container.GetObjectContext() == player && liquid.ContainsLiquid("neutronflux"),
+                "The warning fixture is not carrying a vessel containing neutron flux.");
+            fluxPower = ActivePartStatus.Unpowered;
+            containerPart.LastStatus = ActivePartStatus.Operational;
+            string enAlarm = container.Does("beep") + " loudly and " + container.GetVerb("flash") + " a warning glyph.";
+            const string zhAlarm = "{{C|磁约束容器}}发出响亮的警报声，警示符号开始闪烁。";
+            Reset();
+            Check(containerPart.HandleEvent(new BeginTakeActionEvent { Object = player }) && fluxChargeChecks.SequenceEqual(new[] { 2 })
+                && fluxText.Count == 2 && fluxText.Last() == ("interrupt", null),
+                "The normal warning changed its original charge margin, popup order or interruption: "
+                + string.Join(" / ", fluxChargeChecks) + "; " + string.Join(" / ", fluxText));
+            fluxText.RemoveAt(1);
+            Text("popup", zhAlarm, enAlarm);
+            foreach (bool stop in new[] { true, false })
+            {
+                Reset();
+                fluxAnswer = stop ? DialogResult.Yes : DialogResult.No;
+                var travel = new BeginTakeActionEvent { Object = player, Traveling = true };
+                Check(containerPart.HandleEvent(travel) != stop && travel.TravelMessagesSuppressed && fluxChargeChecks.SequenceEqual(new[] { 102 }),
+                    "Travel confirmation changed the original power margin or travel flags.");
+                Text("question", zhAlarm + "你要停止旅行吗？", enAlarm + " Do you want to stop travelling?");
+                Reset();
+                Check(containerPart.HandleEvent(travel) && fluxText.Count == 0, "A suppressed travel warning repeated.");
+            }
+            Reset();
+            containerPart.LastStatus = ActivePartStatus.Unpowered;
+            Check(containerPart.HandleEvent(new BeginTakeActionEvent { Object = player }) && fluxText.Count == 0 && fluxChargeChecks.Count == 0,
+                "A vessel that was already unpowered generated a new warning.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            fluxText.Clear();
+            fluxChargeChecks.Clear();
+        }
+        Console.WriteLine("Neutron flux: stock pour refusals, power labels, unsuitable containers, walk interrupter and world travel confirmation passed.");
     }
 
     private static void VerifyLiquidPresentation(bool chinese, GameObject actor, GameObject container, LiquidVolume volume)

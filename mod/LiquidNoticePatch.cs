@@ -40,6 +40,89 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     }
 
     [HarmonyPatch]
+    internal static class NeutronFluxContainmentNoticePatch
+    {
+        private const string WarningScope = "QudL10n.RightPanelLog.LOC-003888";
+        private const string TravelScope = "QudL10n.LOC-003887";
+        private const string PourScope = "QudL10n.ItemEquipment.Device.MagneticContainment";
+        private const string PowerStatus = "QudL10n.ItemEquipment.Device.PowerFailure";
+        private const string CannotPourInto = " and cannot be poured into.";
+        private const string CannotPourFrom = " and cannot be poured from.";
+        private const string PourAnyway = ". Pour anyway?";
+        private const string StopTravelling = " Do you want to stop travelling?";
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.DeclaredMethod(typeof(NeutronFluxContainment), nameof(NeutronFluxContainment.HandleEvent), new[] { typeof(BeginTakeActionEvent) }),
+            AccessTools.DeclaredMethod(typeof(NeutronFluxContainment), nameof(NeutronFluxContainment.HandleEvent), new[] { typeof(NeutronFluxPourExplodesEvent) }),
+        };
+
+        private static string Warning(string original, NeutronFluxContainment part)
+            => QuestText.IsChinese ? RenderWarning(part) ?? original : original;
+
+        private static string RenderWarning(NeutronFluxContainment part)
+            => CharacterSheetText.Frame(WarningScope, "Warning", ("container", CombatNoticeText.Name(part.ParentObject)));
+
+        private static string TravelWarning(string original, string question, NeutronFluxContainment part)
+        {
+            if (QuestText.IsChinese && RenderWarning(part) is string warning)
+                return CharacterSheetText.Frame(TravelScope, "StopTravel", ("warning", warning)) ?? string.Concat(original, question);
+            return string.Concat(original, question);
+        }
+
+        private static string PourFailure(string description, string separator, string status, string suffix, NeutronFluxContainment part)
+        {
+            if (QuestText.IsChinese)
+            {
+                string key = suffix == CannotPourInto ? "CannotPourInto" : "CannotPourFrom";
+                string label = ClassicInterfaceText.Compact(PowerStatus, status);
+                string result = CharacterSheetText.Frame(PourScope, key,
+                    ("container", CombatNoticeText.Name(part.ParentObject)), ("status", label));
+                if (result != null)
+                    return result;
+            }
+            return string.Concat(description, separator, status, suffix);
+        }
+
+        private static string NoContainment(string original, NeutronFluxPourExplodesEvent e)
+            => QuestText.IsChinese ? CharacterSheetText.Frame(PourScope, "NoContainment",
+                ("destination", CombatNoticeText.Name(e.PouredTo))) ?? original : original;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            bool pour = original.GetParameters()[0].ParameterType == typeof(NeutronFluxPourExplodesEvent);
+            var host = typeof(NeutronFluxContainmentNoticePatch);
+            var warning = AccessTools.DeclaredMethod(typeof(NeutronFluxContainment), "GetWarningMessage");
+            var pair = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+            var triple = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            var four = AccessTools.Method(typeof(string), nameof(string.Concat), Enumerable.Repeat(typeof(string), 4).ToArray());
+            for (int i = 0; i < code.Count; i++)
+            {
+                var op = code[i];
+                string preceding = i > 0 && code[i - 1].opcode == OpCodes.Ldstr ? code[i - 1].operand as string : null;
+                string binding = pour && op.Calls(four) && preceding is CannotPourInto or CannotPourFrom ? nameof(PourFailure)
+                    : !pour && op.Calls(pair) && preceding == StopTravelling ? nameof(TravelWarning) : null;
+                if (binding != null)
+                {
+                    yield return CodeInstruction.LoadArgument(0).MoveLabelsFrom(op);
+                    op.operand = AccessTools.DeclaredMethod(host, binding);
+                }
+                yield return op;
+                if (pour && op.Calls(triple) && preceding == PourAnyway)
+                {
+                    yield return CodeInstruction.LoadArgument(1);
+                    yield return CodeInstruction.Call(host, nameof(NoContainment));
+                }
+                else if (!pour && op.Calls(warning) && i + 1 < code.Count && !code[i + 1].LoadsConstant(StopTravelling))
+                {
+                    yield return CodeInstruction.LoadArgument(0);
+                    yield return CodeInstruction.Call(host, nameof(Warning));
+                }
+            }
+        }
+    }
+
+    [HarmonyPatch]
     internal static class LiquidPartNoticePatch
     {
         private static readonly (Type Owner, string Method, Type[] Arguments, string[] Fields)[] Targets = {

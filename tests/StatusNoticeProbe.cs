@@ -1996,6 +1996,14 @@ internal static partial class QuestPreviewProbe
 
     private static Type thornEffect;
     private static bool thornsPowered;
+    private static readonly List<(string Text, char Color)> thornParticles = new();
+    private const string JunkDollarStrike = "{{R|You hear a crunch, and then =subject.t= =subject.directionIfAny= =verb:explode=!}}";
+
+    private static bool CaptureThornParticle(string Text, char Color)
+    {
+        thornParticles.Add((Text, Color));
+        return false;
+    }
 
     private static bool CaptureThornEffect(Effect E, ref bool __result)
     {
@@ -2023,6 +2031,7 @@ internal static partial class QuestPreviewProbe
             health.Penalty = 0;
             liquidDamageRequest = null;
             thornEffect = null;
+            thornParticles.Clear();
             stepOutput.Clear();
             Stat.Rnd = new Random(40);
         }
@@ -2050,7 +2059,7 @@ internal static partial class QuestPreviewProbe
             Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.ApplyEffect)), nameof(CaptureThornEffect));
             Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.Bloodsplatter), Type.EmptyTypes), nameof(SkipConsumedUi));
             Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.ParticleText),
-                new[] { typeof(string), typeof(char), typeof(bool), typeof(float), typeof(float) }), nameof(SkipConsumedUi));
+                new[] { typeof(string), typeof(char), typeof(bool), typeof(float), typeof(float) }), nameof(CaptureThornParticle));
             Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.IsVisible), Type.EmptyTypes), nameof(FixtureArcVisibility));
             Hook(AccessTools.Method(typeof(Cell), nameof(Cell.IsVisible), Type.EmptyTypes), nameof(FixtureNoCellVisibility));
             Hook(AccessTools.Method(typeof(GameObject), nameof(GameObject.IsHostileTowards)), nameof(HostileThorns));
@@ -2090,6 +2099,32 @@ internal static partial class QuestPreviewProbe
             Start();
             ivory.HandleEvent(entry);
             Check(liquidDamageRequest == null && stepOutput.Count == 0, "Revealed holographic ivory struck twice.");
+
+            foreach (string message in new[] { impaler.Message, JunkDollarStrike })
+            {
+                Start();
+                impaler.Message = message;
+                impaler.DamageMessage = message == JunkDollarStrike ? "from %t shrapnel." : impale;
+                impaler.HandleEvent(entry);
+                string strike = stepOutput.First().Message;
+                Check(stepOutput.Count == 2 && (chinese ? strike.StartsWith("{{R|") && strike.EndsWith(StatusMark)
+                    && strike.Contains(message == JunkDollarStrike ? "炸开了" : "刺中了目标")
+                    : Plain(strike) == Plain(GameText.VariableReplace(message, hazard, player)))
+                    && thornParticles.SequenceEqual(new[] { (chinese ? "*刺穿*" + StatusMark : "*impaled*",
+                        ColorCoding.ConsequentialColorChar(null, player)) })
+                    && liquidDamageRequest.GetStringParameter("Message") == impaler.DamageMessage && thornEffect == typeof(Bleeding),
+                    "The real impaler strike lost its original emitters, damage or bleed request: " + string.Join(" / ", stepOutput));
+            }
+            Start();
+            bool visible = player.Render.Visible;
+            try
+            {
+                player.Render.Visible = false;
+                impaler.HandleEvent(entry);
+                Check(stepOutput.Count == 1 && thornParticles.Count == 0 && liquidDamageRequest != null,
+                    "An invisible victim emitted the trap strike or lost damage.");
+            }
+            finally { player.Render.Visible = visible; }
 
             var reflector = new ReflectDamage { ParentObject = quilled, WorksOnSelf = true, ReflectPercentage = 25 };
             var beforeHit = new BeforeApplyDamageEvent { Object = quilled, Actor = player, Damage = new Damage(8) };
@@ -2138,6 +2173,7 @@ internal static partial class QuestPreviewProbe
             liquidDamageRequest = null;
             thornEffect = null;
             thornsPowered = false;
+            thornParticles.Clear();
             damageUsesNativeEmit = false;
             stepOutput.Clear();
         }
@@ -2167,12 +2203,11 @@ internal static partial class QuestPreviewProbe
         string Render(string raw, bool strip = false) => (string)present.Invoke(null, new object[] { raw, hazard, actor, strip });
         string strike = Render(impaler.Message);
         string particle = Render(impaler.FloatMessage, true);
-        const string explosion = "{{R|You hear a crunch, and then =subject.t= =subject.directionIfAny= =verb:explode=!}}";
-        string exploded = Render(explosion);
+        string exploded = Render(JunkDollarStrike);
         Check(chinese ? strike.StartsWith("{{R|") && strike.Contains("刺中了目标！") && strike.EndsWith(StatusMark)
             && exploded.StartsWith("{{R|你听到一声脆响，随即") && exploded.Contains("炸开了！") && exploded.EndsWith(StatusMark)
             && particle == "*刺穿*" + StatusMark : strike == GameText.VariableReplace(impaler.Message, hazard, actor)
-            && exploded == GameText.VariableReplace(explosion, hazard, actor) && particle == "*impaled*",
+            && exploded == GameText.VariableReplace(JunkDollarStrike, hazard, actor) && particle == "*impaled*",
             "Trap strike or its particle changed: " + strike + " / " + exploded + " / " + particle);
         const string custom = "{{Y|Caught: =object.name=}}";
         Check(Render(custom, true) == GameText.VariableReplace(custom, hazard, actor, true), "Custom trap text was translated as a stock frame.");
