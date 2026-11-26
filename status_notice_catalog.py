@@ -91,6 +91,8 @@ MELEE_INTERRUPT = "QudL10n.RightPanelLog.MeleeInterrupt"
 MELEE_OUTCOME = "QudL10n.RightPanelLog.MeleeOutcome"
 MELEE_GUARD = "QudL10n.RightPanelLog.MeleeGuard"
 MELEE_ABILITY = "QudL10n.RightPanelLog.MeleeAbility"
+CUDGEL_FOLLOWUP = "QudL10n.RightPanelLog.CudgelFollowup"
+GENOME_OUTCOME = "QudL10n.RightPanelLog.GenomeOutcome"
 LONG_BLADES = "QudL10n.RightPanelLog.LongBlades"
 KICKBACK = "QudL10n.RightPanelLog.Kickback"
 STATUS_FEEDBACK = "QudL10n.Character.StatusFeedback"
@@ -695,6 +697,21 @@ def add(catalog, merged, release, audit):
     }.items():
         text = CLEAN.sub("", value(inputs["QudL10n.RightPanelLog.CudgelSlam", source]))
         write(MELEE_ABILITY, key, text + MARK)
+    for scope, loc, key in (
+        (CUDGEL_FOLLOWUP, "LOC-005311", "Backswing"), (CUDGEL_FOLLOWUP, "LOC-005312", "Backswing"),
+        (CUDGEL_FOLLOWUP, "LOC-005370", "Prepare"), (GENOME_OUTCOME, "LOC-002165", "Statement"),
+        (GENOME_OUTCOME, "LOC-002168", "Statement"),
+    ):
+        text = CLEAN.sub("", value(inputs["QudL10n.RightPanelLog." + loc, key]))
+        if loc == "LOC-005370":
+            text = text.replace("你做好了拆砸的准备。", "你做好了发动拆毁的准备。")
+        write(scope, loc, text + MARK)
+    points = {CLEAN.sub("", value(inputs["QudL10n.LOC-002171", "Your genome destabilizes and you gain =count.cardinal= mutation " + suffix]))
+              for suffix in ("point.", "points.")}
+    [point_text] = points
+    write(GENOME_OUTCOME, "LOC-002171", point_text.replace(" =count= 个", "=count=个") + MARK)
+    timer = CLEAN.sub("", value(inputs["QudL10n.LOC-002487", "=remaining= turns remain until you stop demolishing."]))
+    write(CUDGEL_FOLLOWUP, "LOC-002487", timer.replace("还有 =remaining= 回合停止拆毁。", "拆毁状态还会持续=remaining=回合。") + MARK)
     for key in ("AggressiveSwipe", "Blocked", "DefensiveSwipe", "Interrupted", "Through", "En garde!",
                 "There's nothing there to lunge at.", "There's nothing there to lunge away from.",
                 "There's nothing there to swipe at.", "There's nothing there you can lunge at.",

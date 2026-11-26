@@ -62,6 +62,49 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(Mutating), nameof(Mutating.HandleEvent), new[] { typeof(EndTurnEvent) })]
+    internal static class GenomeOutcomeDisplayPatch
+    {
+        private const string Scope = "QudL10n.RightPanelLog.GenomeOutcome";
+        private const string Mutation = "Your genome destabilizes and you gain a new mutation:\n\n{{W|";
+        private const string Defect = "Your genome destabilizes and you gain a new defect:\n\n{{W|";
+        private const string PointPrefix = "Your genome destabilizes and you gain ";
+
+        private static string Outcome(string prefix, string name, string suffix)
+        {
+            string key = prefix == Mutation ? "LOC-002165" : "LOC-002168";
+            return ClassicInterfaceText.Find(Scope, key) is string template
+                ? template.StartReplace().SetArgument("mutation", NativeParameterReplacers.StripRoundMarks(name), Silent: true).ToString()
+                : string.Concat(prefix, name, suffix);
+        }
+
+        private static string Points(string original, int count)
+            => ClassicInterfaceText.Find(Scope, "LOC-002171") is string template
+                ? template.StartReplace().SetArgument("count", count, Silent: true).ToString() : original;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat),
+                new[] { typeof(string), typeof(string), typeof(string) });
+            var name = AccessTools.DeclaredMethod(typeof(MutationEntry), nameof(MutationEntry.GetDisplayName), new[] { typeof(bool) });
+            for (int i = 5; i < code.Count; i++)
+                if (code[i].Calls(concat) && code[i - 1].LoadsConstant("}}") && code[i - 2].Calls(name)
+                    && code[i - 3].LoadsConstant(0) && (code[i - 5].LoadsConstant(Mutation) || code[i - 5].LoadsConstant(Defect)))
+                    code[i].operand = AccessTools.Method(typeof(GenomeOutcomeDisplayPatch), nameof(Outcome));
+            var cardinal = AccessTools.Method(typeof(Grammar), nameof(Grammar.Cardinal), new[] { typeof(int) });
+            int points = code.FindIndex(op => op.LoadsConstant(PointPrefix));
+            int count = points < 0 ? -1 : code.FindIndex(points, op => op.Calls(cardinal));
+            int output = count < 1 ? -1 : code.FindIndex(count + 1, op => op.operand is MethodInfo call
+                && call.DeclaringType == typeof(string) && call.Name == nameof(string.Concat));
+            if (count > points && output > count && output + 1 < code.Count && code[count - 1].IsLdloc()
+                && PlaceNameGenerationPatch.Unlabelled(code[output + 1]))
+                code.InsertRange(output + 1, new[] { CodeInstruction.LoadLocal(code[count - 1].LocalIndex()),
+                    CodeInstruction.Call(typeof(GenomeOutcomeDisplayPatch), nameof(Points)) });
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(RealityStabilized), "InterdictMessage")]
     internal static class RealityInterdictPatch
     {

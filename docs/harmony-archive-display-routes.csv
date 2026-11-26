@@ -524,3 +524,8 @@
 0600FB8A,XRL.World.Parts.LocateRelicQuestManager+LocateRelicQuestManagerSystem.CheckCompleted,0.185.0,找回遗物的三种记录,实跑错误物品、原有双冠词匹配及移除任务。核对纪事、壁画和圣传的角色、遗物颜色和地点
 060027DB,Qud.API.JournalAPI.WishJournalAccomplishments,0.185.0,纪事调试报告,实跑标题和缺少壁画或圣传的颜色提示。原报告仍不写入日志
 060027DC,Qud.API.JournalAPI.WishGospelAccomplishments,0.185.0,圣传调试报告,实跑标题和缺少圣传的颜色提示。原报告仍不写入日志
+0600C3BF,XRL.World.Parts.Skill.Cudgel_Backswing.FireEvent,0.186.0,回挥追击,双语实跑玩家和敌方的两条日志。保留概率、颜色、原追击参数和同段限制
+0600C401,XRL.World.Parts.Skill.Cudgel_SmashUp.FireEvent,0.186.0,拆毁准备日志,实跑成功及两种拒绝。核对原时长、冷却、准备日志与粒子顺序
+06008F98,XRL.World.Effects.Cudgel_SmashingUp.FireEvent,0.186.0,拆毁剩余回合,双语实跑多回合、单回合和归零
+06008B29,XRL.World.Effects.Mutating.HandleEvent,0.186.0,基因失稳结果,实跑变异、缺陷和变异点的弹窗。复核色标、应用顺序和 NPC 静默分支
+060082B9,XRL.World.Effects.Asleep.HandleEvent,0.186.0,核验睡眠日志,实跑定时和不定时睡眠。保留行动限制和去重

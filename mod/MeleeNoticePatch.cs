@@ -8,12 +8,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Runtime.CompilerServices;
     using HarmonyLib;
     using XRL.Language;
+    using XRL.Messages;
     using XRL.UI;
     using XRL.World;
     using XRL.World.Capabilities;
+    using XRL.World.Effects;
     using XRL.World.Parts;
     using XRL.World.Text;
     using Cudgel_Conk = XRL.World.Parts.Skill.Cudgel_Conk;
+    using Cudgel_Backswing = XRL.World.Parts.Skill.Cudgel_Backswing;
+    using Cudgel_SmashUp = XRL.World.Parts.Skill.Cudgel_SmashUp;
 
     [HarmonyPatch(typeof(LongBladesCore), nameof(LongBladesCore.FireEvent))]
     internal static class LongBladeNoticePatch
@@ -103,6 +107,74 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch]
+    internal static class CudgelFollowupDisplayPatch
+    {
+        private const string Scope = "QudL10n.RightPanelLog.CudgelFollowup";
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.DeclaredMethod(typeof(Cudgel_Backswing), nameof(Cudgel_Backswing.FireEvent)),
+            AccessTools.DeclaredMethod(typeof(Cudgel_SmashUp), nameof(Cudgel_SmashUp.FireEvent)),
+            AccessTools.DeclaredMethod(typeof(Cudgel_SmashingUp), nameof(Cudgel_SmashingUp.FireEvent)),
+        };
+
+        private static string Backswing(string original, Event action, bool player)
+        {
+            string template = ClassicInterfaceText.Find(Scope, player ? "LOC-005311" : "LOC-005312");
+            if (template == null)
+                return original;
+            var builder = template.StartReplace().SetArgument("weapon",
+                MeleeNoticeText.Name(action.GetGameObjectParameter("Weapon")), Silent: true);
+            if (!player)
+                builder.SetArgument("actor", MeleeNoticeText.Name(action.GetGameObjectParameter("Attacker")), Silent: true);
+            return builder.ToString();
+        }
+
+        private static string DemolishText(string original) => ClassicInterfaceText.Find(Scope, "LOC-005370") ?? original;
+
+        private static string Countdown(string original, Cudgel_SmashingUp effect)
+            => ClassicInterfaceText.Find(Scope, "LOC-002487") is string template
+                ? template.StartReplace().SetArgument("remaining", effect.Duration, Silent: true).ToString() : original;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            if (original.DeclaringType == typeof(Cudgel_SmashUp))
+            {
+                var concat = AccessTools.Method(typeof(string), nameof(string.Concat),
+                    new[] { typeof(string), typeof(string), typeof(string) });
+                int site = code.FindIndex(op => op.LoadsConstant(" for demolition.}}"));
+                if (site >= 0 && site + 2 < code.Count && code[site + 1].Calls(concat)
+                    && PlaceNameGenerationPatch.Unlabelled(code[site + 2]))
+                    code.Insert(site + 2, CodeInstruction.Call(typeof(CudgelFollowupDisplayPatch), nameof(DemolishText)));
+                return code;
+            }
+            if (original.DeclaringType == typeof(Cudgel_SmashingUp))
+            {
+                var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+                int site = code.FindIndex(op => op.LoadsConstant(" until you stop demolishing."));
+                if (site >= 0 && site + 2 < code.Count && code[site + 1].Calls(concat)
+                    && PlaceNameGenerationPatch.Unlabelled(code[site + 2]))
+                    code.InsertRange(site + 2, new[] { new CodeInstruction(OpCodes.Ldarg_0),
+                        CodeInstruction.Call(typeof(CudgelFollowupDisplayPatch), nameof(Countdown)) });
+                return code;
+            }
+
+            var output = AccessTools.Method(typeof(MessageQueue), nameof(MessageQueue.AddPlayerMessage),
+                new[] { typeof(string), typeof(char), typeof(bool) });
+            int[] sites = Enumerable.Range(0, code.Count - 2)
+                .Where(i => (code[i].LoadsConstant((int)'g') || code[i].LoadsConstant((int)'r'))
+                    && code[i + 1].LoadsConstant(1) && code[i + 2].Calls(output)).ToArray();
+            if (sites.Length != 2 || sites.Any(i => !PlaceNameGenerationPatch.Unlabelled(code[i])))
+                return code;
+            foreach (int i in sites.Reverse())
+                code.InsertRange(i, new[] { new CodeInstruction(OpCodes.Ldarg_1),
+                    new CodeInstruction(code[i].LoadsConstant((int)'g') ? OpCodes.Ldc_I4_1 : OpCodes.Ldc_I4_0),
+                    CodeInstruction.Call(typeof(CudgelFollowupDisplayPatch), nameof(Backswing)) });
+            return code;
+        }
+    }
+
     internal static class MeleeNoticeText
     {
         private const string Scope = "QudL10n.RightPanelLog.Melee";
@@ -120,7 +192,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             internal bool Defending;
         }
 
-        private static string Name(GameObject obj, bool shortName = true)
+        internal static string Name(GameObject obj, bool shortName = true)
             => NativeParameterReplacers.StripRoundMarks(obj.GetDisplayName(WithoutTitles: shortName, Short: shortName,
                 Reference: shortName));
 

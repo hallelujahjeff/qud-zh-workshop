@@ -55,6 +55,9 @@ internal static partial class QuestPreviewProbe
         internal string Title;
         internal string Confirmation;
         internal GameObject Shield;
+        internal GameObject PrimaryCudgel;
+        internal int BackswingChance;
+        internal int Backswings;
         internal int Radials;
     }
 
@@ -62,7 +65,33 @@ internal static partial class QuestPreviewProbe
 
     private static bool MeleePrimary(string Type, ref bool __result)
     {
-        __result = Type == "LongBlades" || Type == "Axe" && meleeAbility.Axe;
+        __result = Type == "LongBlades" || Type == "Axe" && meleeAbility.Axe
+            || Type == "Cudgel" && meleeAbility.PrimaryCudgel != null;
+        return false;
+    }
+
+    private static bool BackswingPrimary(GameObject __instance, ref bool __result)
+    {
+        __result = __instance == meleeAbility.PrimaryCudgel;
+        return false;
+    }
+
+    private static bool BackswingChance(string Type, int Chance, ref int __result)
+    {
+        if (Type != "Skill Backswing")
+            return true;
+        Check(Chance == 25, "Backswing changed its original base probability.");
+        __result = meleeAbility.BackswingChance;
+        return false;
+    }
+
+    private static bool CaptureBackswing(GameObject Attacker, GameObject Defender, GameObject Weapon, string Properties,
+        bool Primary, ref MeleeAttackResult __result)
+    {
+        Check(Attacker == feedback.OtherVisible && Defender == feedback.Actor && Weapon == meleeAbility.PrimaryCudgel
+            && Primary && Properties == null && stepOutput.Count == 1, "Backswing changed the follow-up attack or its order.");
+        meleeAbility.Backswings++;
+        __result = default;
         return false;
     }
 
@@ -680,6 +709,7 @@ internal static partial class QuestPreviewProbe
                 "Berserk changed the order of its original log and particles.");
 
             var cudgel = Weapon(chinese ? "棍棒" : "club", "cudgel");
+            VerifyCudgelFollowup(cudgel);
             foreach (var (attacker, target) in new[] { (player, witness), (witness, player) })
             {
                 Reset(target, attacker);
@@ -753,6 +783,102 @@ internal static partial class QuestPreviewProbe
             meleeAbility = null;
         }
         System.Console.WriteLine("Melee abilities: original stance, berserk, bludgeon, shield resistance and phase-miss routes verified.");
+
+        void VerifyCudgelFollowup(GameObject cudgel)
+        {
+            if (AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.CudgelFollowupDisplayPatch") == null)
+                return;
+            var demolish = new Cudgel_SmashUp { ParentObject = player };
+            player.SetIntProperty("HasAccessAbilities", 3);
+            Reset(player);
+            feedback.PopupLogs = true;
+            Check(demolish.AddSkill(player), "Demolish did not register.");
+            var ability = player.GetActivatedAbility(demolish.ActivatedAbilityID);
+            Check(ability.DisplayName == "Demolish" && ability.Command == "CommandSmashUp"
+                && feedback.Popups.SequenceEqual(new[] { chinese ? "你获得了主动能力{{Y|拆毁}}。" : "You have gained the activated ability {{Y|Demolish}}." }),
+                "Demolish lost its shared ability name.");
+            Reset(player);
+            Check(!demolish.FireEvent(Event.New("CommandSmashUp")) && feedback.Popups.SequenceEqual(new[] {
+                Text("主手必须装备棍棒才能发动拆毁。", "You must have a cudgel equipped in your primary hand to demolish things.", tagged: false) }),
+                "The no-cudgel condition lost its original warning.");
+            Reset(player);
+            meleeAbility.PrimaryCudgel = cudgel;
+            var slam = new Cudgel_Slam { ParentObject = player, ActivatedAbilityID = player.AddActivatedAbility("Slam", "CommandSlam", "Skills", Silent: true) };
+            player.AddPart(slam, DoRegistration: false);
+            player.CooldownActivatedAbility(slam.ActivatedAbilityID, 5);
+            Check(!demolish.FireEvent(Event.New("CommandSmashUp")) && feedback.Popups.SequenceEqual(new[] {
+                Text("猛击冷却结束后才能发动拆毁。", "You can't Demolish until Slam is off cooldown.", tagged: false) }),
+                "The Slam cooldown condition lost the original warning.");
+            player.RemovePart(slam);
+            Reset(player);
+            meleeAbility.PrimaryCudgel = cudgel;
+            Check(demolish.FireEvent(Event.New("CommandSmashUp")) && player.GetEffect<Cudgel_SmashingUp>()?.Duration == Cudgel_SmashUp.DURATION
+                && player.IsActivatedAbilityCoolingDown(demolish.ActivatedAbilityID)
+                && feedback.Particles.Count == 1 && feedback.Particles[0].Text == "&R!!!" && feedback.LogsAtParticle == 1
+                && stepOutput.Single().Message == Text("{{G|你做好了发动拆毁的准备。}}", "{{G|You prepare " + player.itself + " for demolition.}}"),
+                "Demolish changed an effect, cooldown, color, or the order of the message and particle: " + string.Join(" / ", stepOutput));
+            var demolition = player.GetEffect<Cudgel_SmashingUp>();
+            foreach (int turns in new[] { 3, 1, 0 })
+            {
+                stepOutput.Clear();
+                demolition.Duration = turns + 1;
+                Check(demolition.FireEvent(Event.New("BeginTakeAction")) && demolition.Duration == turns,
+                    "Demolish changed when it advances the countdown.");
+                if (turns == 0)
+                    Check(stepOutput.Count == 0, "Expired Demolish emitted another countdown.");
+                else
+                    Check(stepOutput.Single().Message == Text("拆毁状态还会持续" + turns + "回合。",
+                            turns == 1 ? "1 turn remains until you stop demolishing." : turns + " turns remain until you stop demolishing."),
+                        "Demolish lost its remaining turn count: " + string.Join(" / ", stepOutput));
+            }
+            player.RemoveEffect(demolition);
+
+            Prefix(typeof(GameObject), nameof(GameObject.IsEquippedOrDefaultOfPrimary), nameof(BackswingPrimary), typeof(GameObject));
+            Prefix(typeof(GetSpecialEffectChanceEvent), nameof(GetSpecialEffectChanceEvent.GetFor), nameof(BackswingChance));
+            Prefix(typeof(Combat), nameof(Combat.MeleeAttackWithWeapon), nameof(CaptureBackswing));
+            long oldSegment = The.Game.Segments;
+            var hitpoints = new[] { player, witness }.ToDictionary(actor => actor, actor => actor.GetStat("Hitpoints"));
+            try
+            {
+                foreach (var (attacker, target) in new[] { (player, witness), (witness, player) })
+                {
+                    Reset(target, attacker);
+                    target.Statistics["Hitpoints"] = new Statistic(new StatisticBlueprint { Name = "Hitpoints" }) { Owner = target, _Value = 20 };
+                    meleeAbility.PrimaryCudgel = cudgel;
+                    var skill = new Cudgel_Backswing { ParentObject = attacker };
+                    var action = Event.New(attacker == player ? "AttackerAfterAttack" : "AttackerMeleeMiss")
+                        .SetParameter("Attacker", attacker).SetParameter("Defender", target).SetParameter("Weapon", cudgel);
+                    skill.FireEvent(action);
+                    Check(stepOutput.Count == 0 && meleeAbility.Backswings == 0, "A missed Backswing chance emitted an attack.");
+                    The.Game.Segments++;
+                    meleeAbility.BackswingChance = 100;
+                    skill.FireEvent(action);
+                    skill.FireEvent(action);
+                    string line = stepOutput.Single().Message;
+                    string expected = attacker == player
+                        ? Text("你用{{G|棍棒}}回挥追击。", "You backswing with " + attacker.its_(cudgel) + ".")
+                        : Text("{{Y|旅伴}}用{{G|棍棒}}回挥追击。", attacker.The + attacker.ShortDisplayName + attacker.GetVerb("backswing") + " with " + attacker.its_(cudgel) + ".");
+                    Check(line == expected && lastStepLogColor == (attacker == player ? "g" : "r") && meleeAbility.Backswings == 1,
+                        "Backswing lost the original log, source, weapon, color or segment gate: " + line);
+                }
+            }
+            finally
+            {
+                The.Game.Segments = oldSegment;
+                foreach (var (actor, original) in hitpoints)
+                    if (original == null)
+                        actor.Statistics.Remove("Hitpoints");
+                    else
+                        actor.Statistics["Hitpoints"] = original;
+                foreach (var target in new[] {
+                    AccessTools.Method(typeof(GameObject), nameof(GameObject.IsEquippedOrDefaultOfPrimary)),
+                    AccessTools.Method(typeof(GetSpecialEffectChanceEvent), nameof(GetSpecialEffectChanceEvent.GetFor)),
+                    AccessTools.Method(typeof(Combat), nameof(Combat.MeleeAttackWithWeapon)),
+                })
+                    harmony.Unpatch(target, HarmonyPatchType.Prefix, harmony.Id);
+            }
+            Console.WriteLine("Cudgel follow-up: Demolish warnings and effect, both Backswing logs, chance, color and segment limit verified.");
+        }
     }
     private static readonly List<(GameObject Actor, int Adjustment, int Performance)> contestAttempts = new();
     private static string contestPrompt;
@@ -4604,6 +4730,148 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
+    private static (GameObject Actor, string Branch, MutationEntry Entry, int Applied) genomeOutcome;
+    private static int genomePoints;
+
+    private static bool ChooseGenomeOutcome(string PopulationName, ref PopulationResult __result)
+    {
+        Check(PopulationName == "MutatingResults", "The original mutation population changed.");
+        __result = new PopulationResult(genomeOutcome.Branch);
+        return false;
+    }
+
+    private static bool ChooseGenomeEntry(GameObject go, Predicate<MutationEntry> filter, bool allowMultipleDefects, ref MutationEntry __result)
+    {
+        Check(go == genomeOutcome.Actor && filter(genomeOutcome.Entry) && allowMultipleDefects == genomeOutcome.Entry.Defect,
+            "Genome change altered the mutation or defect selection rules.");
+        __result = genomeOutcome.Entry;
+        return false;
+    }
+
+    private static bool RecordGenomeEntry(GameObject go, MutationEntry entry, ref bool __result)
+    {
+        Check(go == genomeOutcome.Actor && entry == genomeOutcome.Entry && feedback.Popups.Count == (go.IsPlayer() ? 1 : 0),
+            "Genome change altered the chosen entry or original popup order.");
+        genomeOutcome.Applied++;
+        __result = true;
+        return false;
+    }
+
+    private static bool GenomeIsMutant(ref bool __result)
+    {
+        __result = true;
+        return false;
+    }
+
+    private static bool RecordGenomePoints(int amount, ref bool __result)
+    {
+        Check(genomePoints == 0 && feedback.Popups.Count == 0, "Points were granted after the genome popup or twice.");
+        genomePoints = amount;
+        __result = true;
+        return false;
+    }
+
+    private static void VerifyGenomeOutcomes(bool chinese, GameObject player, GameObject witness)
+    {
+        var fixture = new Harmony("qud.zh.genome-outcome-fixture");
+        bool previousLogFlag = feedback.PopupLogs;
+        void Bind(Type owner, string method, string prefix) => fixture.Patch(AccessTools.Method(owner, method),
+            prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), prefix)) { priority = Priority.First });
+        try
+        {
+            feedback.PopupLogs = true;
+            Bind(typeof(PopulationManager), nameof(PopulationManager.RollOneFrom), nameof(ChooseGenomeOutcome));
+            Bind(typeof(MutationsAPI), nameof(MutationsAPI.FindRandomMutationFor), nameof(ChooseGenomeEntry));
+            Bind(typeof(MutationsAPI), nameof(MutationsAPI.ApplyMutationTo), nameof(RecordGenomeEntry));
+            Bind(typeof(AchievementInfo), nameof(AchievementInfo.Unlock), nameof(SkipConsumedUi));
+            foreach (var actor in new[] { player, witness })
+            foreach (bool defect in new[] { false, true })
+            {
+                string branch = defect ? "Defect" : "Mutation";
+                string mutationName = defect ? chinese ? "光敏" : "Light Sensitivity" : chinese ? "夜视" : "Night Vision";
+                string color = defect ? "R" : "C";
+                string name = "{{" + color + "|" + mutationName + "}}";
+                var entry = new MutationEntry { Name = branch, Defect = defect,
+                    BaseDisplayName = name + (chinese ? "〔本轮〕" : "") };
+                genomeOutcome = (actor, branch, entry, 0);
+                feedback.Popups.Clear();
+                var effect = new Mutating(1, 0) { Object = actor };
+                var turn = new EndTurnEvent();
+                Check(effect.HandleEvent(turn) && effect.HandleEvent(turn) && effect.Triggered && effect.Duration == 0 && genomeOutcome.Applied == 1,
+                    "The original genome outcome failed to apply exactly once.");
+                if (actor == witness)
+                    continue;
+                string expected = (chinese
+                        ? "你的基因组失稳，" + (defect ? "出现了一项新缺陷。" : "获得了一项新变异。")
+                        : "Your genome destabilizes and you gain a new " + branch.ToLowerInvariant() + ":")
+                    + "\n\n{{W|" + name + "}}" + (chinese ? StatusMark : "");
+                Check(feedback.Popups.SequenceEqual(new[] { expected }) && feedback.PopupLogs,
+                    "Genome outcome lost the localized entry, nested color or original log flag: " + string.Join(" / ", feedback.Popups));
+            }
+            Bind(typeof(GameObject), nameof(GameObject.IsMutant), nameof(GenomeIsMutant));
+            Bind(typeof(GameObject), nameof(GameObject.GainMP), nameof(RecordGenomePoints));
+            foreach (int count in new[] { 1, 3 })
+            {
+                feedback.Popups.Clear();
+                genomePoints = 0;
+                genomeOutcome = (player, "Points:" + count, null, 0);
+                var effect = new Mutating(1, 0) { Object = player };
+                var turn = new EndTurnEvent();
+                Check(effect.HandleEvent(turn) && effect.HandleEvent(turn) && genomePoints == count && effect.Triggered,
+                    "The original genome mutation points were not granted once.");
+                string expected = chinese ? "你的基因组失稳，获得" + count + "个变异点。" + StatusMark
+                    : "Your genome destabilizes and you gain " + Grammar.Cardinal(count) + " mutation " + (count == 1 ? "point." : "points.");
+                Check(feedback.Popups.SequenceEqual(new[] { expected }) && feedback.PopupLogs,
+                    "Genome points lost the original count, wording or log flag: " + string.Join(" / ", feedback.Popups));
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            feedback.PopupLogs = previousLogFlag;
+            feedback.Popups.Clear();
+            genomeOutcome = default;
+        }
+        Console.WriteLine("Genome outcomes: mutation, defect, mutation points and NPC branches verified with original timing, application and colored popups.");
+    }
+
+    private static void AppendSleepStatus(string Message) => The.Game.Player.Messages.Add(Message);
+
+    private static void VerifySleepStatusLog(bool chinese, GameObject actor)
+    {
+        var queue = The.Game.Player.Messages;
+        var random = Stat.Rand;
+        var fixture = new Harmony("qud.zh.sleep-log-fixture");
+        fixture.Patch(AccessTools.Method(typeof(XRL.Messages.MessageQueue), nameof(XRL.Messages.MessageQueue.AddPlayerMessage),
+            new[] { typeof(string), typeof(string), typeof(bool) }),
+            prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), nameof(AppendSleepStatus))) { priority = Priority.First });
+        Stat.Rand = new Random(31);
+        try
+        {
+            string expected = chinese ? "你正在睡觉。" : "You are asleep.";
+            foreach (int duration in new[] { 4, 9999 })
+            {
+                var sleep = new Asleep { Object = actor, Duration = duration };
+                var turn = new BeginTakeActionEvent { Object = actor };
+                The.Game.Player.Messages = new XRL.Messages.MessageQueue();
+                stepOutput.Clear();
+                sleep.HandleEvent(turn);
+                Check(turn.PreventAction && sleep.Duration == (duration == 9999 ? 9999 : duration - 1)
+                    && stepOutput.Single().Message == expected, "A stock sleep duration missed its localized log or action gate.");
+                stepOutput.Clear();
+                sleep.HandleEvent(turn);
+                Check(stepOutput.Count == 0, "A repeated sleep message bypassed the original last-line gate.");
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            The.Game.Player.Messages = queue;
+            Stat.Rand = random;
+        }
+        Console.WriteLine("Sleep status log: both original duration paths and duplicate suppression verified.");
+    }
+
     private static void VerifySleepAndFirefighting(bool chinese, GameObject player, GameObject furniture, GameObject target)
     {
         var bed = new Bed { ParentObject = furniture };
@@ -5422,6 +5690,8 @@ internal static partial class QuestPreviewProbe
             VerifyTacticsFailures(chinese, Start(), Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
             VerifyDrainAndSubmersion(chinese, Start(), Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
             var recoveryActor = Start();
+            VerifySleepStatusLog(chinese, recoveryActor);
+            VerifyGenomeOutcomes(chinese, recoveryActor, Person(false, mobile: true, feet: true));
             VerifySleepAndFirefighting(chinese, recoveryActor, Person(false, mobile: false, feet: false), Person(false, mobile: true, feet: true));
             VerifyRecoveryNotices(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
             VerifyNosebleedNotices(chinese, recoveryActor, Person(false, mobile: true, feet: true));

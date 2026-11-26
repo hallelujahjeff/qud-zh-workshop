@@ -18,6 +18,8 @@ using XRL.UI;
 using XRL.World;
 using XRL.World.Anatomy;
 using XRL.World.Parts;
+using XRL.World.Parts.Mutation;
+using XRL.World.Parts.Skill;
 
 internal static partial class QuestPreviewProbe
 {
@@ -110,6 +112,7 @@ internal static partial class QuestPreviewProbe
             Check(lastPopup == expected && added.Command == "FixtureConk" && added.ID == id
                 && added.DisplayName == "Conk" && added.Class == "Skills", "Wrong acquired ability popup or identity: " + lastPopup);
             Record("acquired popup", lastPopup);
+            VerifyStanceAndMutationAbilities(chinese, actor, Record);
             VerifyAbilityRecoilerNames(chinese, actor, core.Game, Record);
             VerifyRecoilAbilityPrompts(chinese, actor, Record);
             if (AccessTools.TypeByName(PatchNamespace + "InventoryAbilityEditDisplayPatch") != null)
@@ -230,6 +233,52 @@ internal static partial class QuestPreviewProbe
             VerifyAbilityCooldown(chinese, chinese ? workshop : stock, Record);
         File.WriteAllLines(Path.Combine(auditDirectory, "harmony-ability-lifecycle-" + (chinese ? "zh" : "en") + ".csv"), audit);
         System.Console.WriteLine("Ability lifecycle: gained and silent registration, cooldown and disabled branches, modern display, 21 warnings and two self-target prompts passed.");
+    }
+
+    private static void VerifyStanceAndMutationAbilities(bool chinese, GameObject actor, Action<string, string> record)
+    {
+        const string aggressive = "+1/2 to penetration rolls, -2/-3 to hit while wielding a long blade in your primary hand";
+        const string defensive = "+2/3 DV while wielding a long blade in your primary hand";
+        const string spew = "You slurp up nearby liquids and spew them with your bilge sphincter, occasionally knocking enemies prone.";
+        var samples = new (Type Owner, string Producer, string Command, string Raw, string Chinese, string Description, string ChineseDescription)[] {
+            (typeof(LongBladesCore), nameof(LongBladesCore.Initialize), "CommandAggressiveStance", "Aggressive Stance", "进攻架势",
+                aggressive, "主手持长刃时，穿透判定获得 +1/+2 加值，命中获得 -2/-3 减值。"),
+            (typeof(LongBladesCore), nameof(LongBladesCore.Initialize), "CommandDefensiveStance", "Defensive Stance", "防御架势",
+                defensive, "主手持长刃时，闪避值提高 2/3 点。"),
+            (typeof(WillForce), nameof(WillForce.Mutate), "CommandWillForceStrength", "Boost Strength", "强化力量", null, null),
+            (typeof(WillForce), nameof(WillForce.Mutate), "CommandWillForceAgility", "Boost Agility", "强化敏捷", null, null),
+            (typeof(WillForce), nameof(WillForce.Mutate), "CommandWillForceToughness", "Boost Toughness", "强化体质", null, null),
+            (typeof(MultiHorns), nameof(MultiHorns.Mutate), "CommandMassiveCharge", "Wrecking Charge", "破坏性冲锋", null, null),
+            (typeof(SlogGlands), nameof(SlogGlands.Mutate), "CommandSlog", "Spew", "喷吐", spew,
+                "用舱底括约肌吸起并喷出附近的液体，有时会击倒敌人。"),
+            (typeof(BurrowingClaws), nameof(BurrowingClaws.Mutate), "CommandDigUp", "Excavate up", "向上挖掘", null, null),
+            (typeof(BurrowingClaws), nameof(BurrowingClaws.Mutate), "CommandDigDown", "Excavate down", "向下挖掘", null, null),
+            (typeof(BurrowingClaws), nameof(BurrowingClaws.Mutate), "CommandToggleBurrowingClaws", "Burrowing Claws", "掘地爪", null, null),
+        };
+        foreach (var sample in samples)
+        {
+            var producer = AccessTools.DeclaredMethod(sample.Owner, sample.Producer);
+            var body = PatchProcessor.GetOriginalInstructions(producer);
+            int origin = body.FindIndex(op => op.LoadsConstant(sample.Command));
+            Check(origin > 0 && (body[origin - 1].LoadsConstant(sample.Raw)
+                    || sample.Command == "CommandToggleBurrowingClaws" && body[origin - 1].operand is System.Reflection.MethodInfo call
+                        && call.Name == nameof(BaseMutation.GetDisplayName))
+                && body.Skip(origin + 1).Take(32).Any(op => op.operand is System.Reflection.MethodInfo register
+                    && register.Name == nameof(IPart.AddMyActivatedAbility))
+                && (sample.Description == null || body.Skip(origin + 1).Take(5).Any(op => op.LoadsConstant(sample.Description))),
+                "The original ability name, command or description changed: " + sample.Command);
+
+            lastPopup = null;
+            var id = actor.Abilities.AddAbility(sample.Raw, sample.Command, "Fixture", sample.Description);
+            var entry = actor.GetActivatedAbility(id);
+            string expected = chinese ? sample.Chinese : sample.Raw;
+            string expectedDescription = chinese ? sample.ChineseDescription : sample.Description;
+            string frame = lastPopup;
+            Check(entry.DisplayName == sample.Raw && entry.Command == sample.Command && AbilityStatusText.AbilityName(entry) == expected
+                && (sample.Description == null || entry.Description == sample.Description && AbilityStatusText.AbilityDescription(entry) == expectedDescription)
+                && frame?.Contains("{{Y|" + expected + "}}") == true, "A registered ability lost its name, description or color: " + sample.Command + " / " + frame);
+            record(sample.Command, frame);
+        }
     }
 
     private static (bool Color, bool Keep, string Reply, string Prompt, string Default, string Menu, string[] Choices, int Choice) inventoryNaming;
