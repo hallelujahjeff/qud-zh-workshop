@@ -249,21 +249,50 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
-    [HarmonyPatch(typeof(ThinWorld), nameof(ThinWorld.CrossIntoBrightsheol))]
+    [HarmonyPatch]
     internal static class BrightsheolDisplayPatch
     {
-        private static string Translate(string source, string scope) => QuestText.IsChinese ? Strings._S(scope, source) : source;
+        private const string JournalScope = "QudL10n.QuestJournal.ThinWorld";
+        private const string ConsoleScope = "QudL10n.Results.ThinWorldConsole";
+        private static readonly Dictionary<string, string> Records = new Dictionary<string, string>
+        {
+            [nameof(ThinWorld.CrossIntoBrightsheol)] = "You crossed into Brightsheol.",
+            [nameof(ThinWorld.RunThinWorldIntroSequence)] = "You crossed into the Thin World, rarefied, and stood before the gate to Brightsheol.",
+            [nameof(ThinWorld.TransitToThinWorld)] = "You died and were entombed in the burial chamber of Resheph, the Last Sultan.",
+            [nameof(ThinWorld.ReturnToQud)] = "You were reconstituted in the material world with a stronger magnetic charge.",
+        };
 
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        private static IEnumerable<MethodBase> TargetMethods()
+            => Records.Keys.Select(name => AccessTools.DeclaredMethod(typeof(ThinWorld), name));
+
+        private static string Translate(string source, string scope)
+        {
+            if (!QuestText.IsChinese)
+                return source;
+            if (scope == ConsoleScope)
+            {
+                const int addressLength = 10;
+                string operation = source[addressLength..];
+                return source[..addressLength] + Strings._S(scope, operation).PadRight(operation.Length);
+            }
+            return Strings._S(scope, source);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
-            var destinations = new[] {
-                (Text: "Crossing into Brightsheol will retire your character. Are you sure you want to do it? Type 'CROSS' to confirm.",
-                    Offset: 11, Method: AccessTools.Method(typeof(Popup), nameof(Popup.AskString)), Scope: "QudL10n.Results.EndingPrompt"),
-                (Text: "You crossed into Brightsheol.", Offset: 11, Method: AccessTools.Method(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment),
-                    new[] { typeof(string), typeof(string), typeof(string), typeof(string), typeof(string), typeof(MuralCategory), typeof(MuralWeight),
-                        typeof(string), typeof(long), typeof(bool) }), Scope: "QudL10n.QuestJournal.ThinWorld"),
+            var destinations = new List<(string Text, int Offset, MethodInfo Method, string Scope)> {
+                (Records[original.Name], 11, AccessTools.Method(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment)), JournalScope),
             };
+            if (original.Name == nameof(ThinWorld.CrossIntoBrightsheol))
+                destinations.Add(("Crossing into Brightsheol will retire your character. Are you sure you want to do it? Type 'CROSS' to confirm.",
+                    11, AccessTools.Method(typeof(Popup), nameof(Popup.AskString)), "QudL10n.Results.EndingPrompt"));
+            if (original.Name == nameof(ThinWorld.RunThinWorldIntroSequence))
+            {
+                var add = AccessTools.Method(typeof(List<string>), nameof(List<string>.Add));
+                foreach (string command in new[] { " 00000000 CRK SHELL", " 00000010 GET SEED", " 00000020 MOV BSHEOL", " 00000030 PUT SEED", " 00000040 GRW" })
+                    destinations.Add((command, 2, add, ConsoleScope));
+            }
             var sites = new List<(int Index, string Scope)>();
             foreach (var destination in destinations)
             {

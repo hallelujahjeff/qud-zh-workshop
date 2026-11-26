@@ -17,6 +17,8 @@ SCOREBOARD = "QudL10n.Results.LegacyScoreboard"
 SAVED_RUN = "QudL10n.Results.SavedRun"
 LEADERBOARD = "QudL10n.Results.Leaderboard"
 MODERN_SCORE = ("HighScoresScreen ", "HighScoreScreen ", "HighScoresRow - ")
+THIN_WORLD_JOURNAL = "QudL10n.QuestJournal.ThinWorld"
+THIN_WORLD_CONSOLE = "QudL10n.Results.ThinWorldConsole"
 SCORE_TITLE = "=leaderboard|upper= =friendsOnly.if:(friends only)="
 RETIRE_SOURCES = {
     "You ended the game.": "Ended",
@@ -25,7 +27,7 @@ RETIRE_SOURCES = {
 }
 BRIGHTSHEOL = (
     ("QudL10n.Results.EndingPrompt", "Crossing into Brightsheol will retire your character. Are you sure you want to do it? Type 'CROSS' to confirm."),
-    ("QudL10n.QuestJournal.ThinWorld", "You crossed into Brightsheol."),
+    (THIN_WORLD_JOURNAL, "You crossed into Brightsheol."),
 )
 
 
@@ -61,6 +63,9 @@ def add(catalog, merged):
                 (CONFIRM, "End game?\n\nType =confirmation= to confirm."),
                 *((scope, "Result") for scope in SAVE_RESULT), *(key for key in inputs if key[0] == CLASSIC))
     entries.update({key: CLEAN.sub("", value(inputs[key])) for key in reviewed})
+    for (scope, raw), node in inputs.items():
+        if scope in {THIN_WORLD_JOURNAL, THIN_WORLD_CONSOLE, "ThinWorld ZoneFactory DisplayName"}:
+            entries[scope, raw] = CLEAN.sub("", value(node)).replace("瑞舍夫", "雷谢夫").replace("亮界之门", "明暗界之门")
     score_keys = {key for key in inputs if key[0] in {SCOREBOARD, SAVED_RUN, LEADERBOARD}
                   or key[0].startswith(MODERN_SCORE) or key[0] == "Core GameEnd Level"}
     entries.update({key: CLEAN.sub("", value(inputs[key])) for key in score_keys if key not in existing})

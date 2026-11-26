@@ -634,3 +634,6 @@
 060066ED,XRL.World.KithAndKinGameState.initRumorClue,0.203.0,贝拉传闻线索,沿原 72 个取词键接入中文并按固定种子核对两种语言生成的线索与对白。
 060066EE,XRL.World.KithAndKinGameState.initLookClue,0.203.0,贝拉检视线索,沿原角色线索和检视说明应用审校译文。保留线索属性和附加组件。
 060066EF,XRL.World.KithAndKinGameState.initItemClue,0.203.0,贝拉物件线索,沿原物件目标取中文笔记和揭示文本。双语检查原隐藏和交易条件。
+0600C074,XRL.World.Parts.ThinWorld.RunThinWorldIntroSequence,0.204.0,薄界入场文字,原纪事写入和五行控制台文字均已双语核对。保留原地址和输出顺序。
+0600C075,XRL.World.Parts.ThinWorld.TransitToThinWorld,0.204.0,安葬纪事及结算,补齐原安葬纪事。复验同场结算说明和现代字幕的既有中文。
+0600C078,XRL.World.Parts.ThinWorld.ReturnToQud,0.204.0,返回物质世界的纪事,沿原剧情阶段把重获躯体写入日志。保留原调用与成就触发。

@@ -439,6 +439,58 @@ internal static partial class QuestPreviewProbe
         Console.WriteLine("Stock ascent: wait timing, exit and pilot guards, companion handoff, cable prerequisites, typed confirmation and transitions passed.");
     }
 
+    private static void VerifyThinWorldSceneText(bool chinese)
+    {
+        const string journalScope = "QudL10n.QuestJournal.ThinWorld";
+        const string consoleScope = "QudL10n.Results.ThinWorldConsole";
+        var translate = AccessTools.DeclaredMethod(typeof(HallelujahJeff.QudZhWorkshopProbe.BrightsheolDisplayPatch), "Translate");
+        var journal = AccessTools.Method(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment));
+        var addLine = AccessTools.Method(typeof(List<string>), nameof(List<string>.Add));
+        string Read(List<CodeInstruction> code, string raw, string scope, MethodInfo receiver, int offset)
+        {
+            int[] sites = Enumerable.Range(0, code.Count - offset)
+                .Where(i => code[i].LoadsConstant(raw) && code[i + 1].LoadsConstant(scope) && code[i + 2].Calls(translate)
+                    && code[i + offset].Calls(receiver)).ToArray();
+            Check(sites.Length == 1, "Thin World text was not bound to its original receiver: " + raw);
+            return (string)translate.Invoke(null, new object[] { code[sites[0]].operand, code[sites[0] + 1].operand });
+        }
+        var records = new[] {
+            (nameof(ThinWorld.RunThinWorldIntroSequence), "You crossed into the Thin World, rarefied, and stood before the gate to Brightsheol.",
+                "你穿过界限，化作稀薄的形体，来到了薄界，站在通往明暗界的门前。"),
+            (nameof(ThinWorld.TransitToThinWorld), "You died and were entombed in the burial chamber of Resheph, the Last Sultan.",
+                "你死了，被安葬在末代苏丹雷谢夫的墓室里。"),
+            (nameof(ThinWorld.ReturnToQud), "You were reconstituted in the material world with a stronger magnetic charge.",
+                "你在物质世界重新凝聚成形，身上的磁荷也变强了。"),
+        };
+        foreach (var (name, raw, localized) in records)
+        {
+            var method = AccessTools.DeclaredMethod(typeof(ThinWorld), name);
+            var code = PatchProcessor.GetCurrentInstructions(method);
+            Check(Read(code, raw, journalScope, journal, 13) == (chinese ? localized + StatusMark : raw), "Wrong Thin World record: " + name);
+            if (name == nameof(ThinWorld.RunThinWorldIntroSequence))
+                foreach (var (offset, original, zh) in new[] {
+                    ("00", "CRK SHELL", "破开外壳"), ("10", "GET SEED", "取得种子"), ("20", "MOV BSHEOL", "前往明暗界"),
+                    ("30", "PUT SEED", "播下种子"), ("40", "GRW", "生长"),
+                })
+                {
+                    string address = " 000000" + offset + " ";
+                    string rendered = Read(code, address + original, consoleScope, addLine, 4);
+                    Check(rendered.TrimEnd() == address + (chinese ? zh + StatusMark : original)
+                        && rendered.Length >= address.Length + original.Length, "The original console address or command was lost: " + rendered);
+                }
+        }
+        foreach (var (owner, method, context, raw, zh) in new[] {
+            (typeof(XRL.World.ZoneFactories.ThinWorldZoneFactory), "BuildZone", "ThinWorld ZoneFactory DisplayName", "Garden at the Gate to Brightsheol", "明暗界之门前的园圃" + StatusMark),
+            (typeof(RebornOnDeathInThinWorld), nameof(RebornOnDeathInThinWorld.FireEvent), "RebornOnDeathInThinWorld Popup", "Death has no meaning here.", "此地死亡毫无意义。"),
+        })
+        {
+            var code = PatchProcessor.GetCurrentInstructions(AccessTools.DeclaredMethod(owner, method));
+            Check(Enumerable.Range(1, code.Count - 1).Any(i => code[i - 1].LoadsConstant(context) && code[i].LoadsConstant(raw))
+                && Strings._S(context, raw) == (chinese ? zh : raw), "The original Thin World lookup was not translated: " + raw);
+        }
+        Console.WriteLine("Thin World: three native journal writes, five original console rows, garden name and rebirth lookup.");
+    }
+
     private static void VerifyEndingDisplays(bool chinese, XRLCore core, string catalog)
     {
         const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
@@ -494,6 +546,7 @@ internal static partial class QuestPreviewProbe
 
         try
         {
+            VerifyThinWorldSceneText(chinese);
             Slice(credits, nameof(CreditsCaptionSlice));
             Slice(summary, nameof(SummaryCaptionSlice));
             Slice(score, nameof(ScoreCauseSlice));
