@@ -19,6 +19,34 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Parts;
     using XRL.World.Text;
 
+    [HarmonyPatch(typeof(Clockwork), nameof(Clockwork.FireEvent))]
+    internal static class ClockworkBreakageNoticePatch
+    {
+        private static string Present(string original, Clockwork part)
+        {
+            if (!CreatureNoticeText.TryText(part.Description, "ClockworkBreakage", out string component))
+                return original;
+            string owner = NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(part.ParentObject));
+            return CharacterSheetText.Frame("QudL10n.RightPanelLog.LOC-004523", "BreaksApart", ("owner", owner),
+                ("component", NativeParameterReplacers.StripRoundMarks(component))) ?? original;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var log = AccessTools.Method(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.AddPlayerMessage),
+                new[] { typeof(string), typeof(char), typeof(bool) });
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat),
+                new[] { typeof(string), typeof(string), typeof(string), typeof(string) });
+            var sites = Enumerable.Range(5, code.Count - 5).Where(i => code[i].Calls(log) && code[i - 3].Calls(concat)
+                && code[i - 4].LoadsConstant(" tears itself apart!") && PlaceNameGenerationPatch.Unlabelled(code[i - 2])).ToArray();
+            if (sites.Length == 1)
+                code.InsertRange(sites[0] - 2, new[] { new CodeInstruction(OpCodes.Ldarg_0),
+                    CodeInstruction.Call(typeof(ClockworkBreakageNoticePatch), nameof(Present)) });
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(Firefighting), "AttemptFirefightingCore")]
     internal static class FirefightingAlertDisplayPatch
     {

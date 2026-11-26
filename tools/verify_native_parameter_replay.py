@@ -22,7 +22,7 @@ from classic_interface_catalog import OPTION_VALUE_PREFIX, SCOPES as CLASSIC_INT
 from remaining_notice_catalog import (ASCENSION_CABLE_FAILURES, ASCENSION_PARTY, ASCENSION_STORY,
                                       CAMPFIRE_MEAL, CLONE_NAME, DISGUISE, EQUIP_DROP_ERROR, GOLEM_COMPLETION_RAW,
                                       GOLEM_DESCRIPTION, GRAFT_DETAILS, IDENTIFICATION, INVENTORY_ABILITY, MUTATION_RULE,
-                                      CONFIGURED_COMBAT_SCOPES, NECTAR_SCOPE, NIGHT_VISION_SCOPE, PART_INTERACTIONS,
+                                      CLOCKWORK_SCOPE, CONFIGURED_COMBAT_SCOPES, NECTAR_SCOPE, NIGHT_VISION_SCOPE, PART_INTERACTIONS,
                                       REACTION_SCOPES, SAVE_MISSING,
                                       SURVIVAL_DISPLAY, TRAINING_BOOK, TRANSMUTATION_FRAMES)
 from player_turn_catalog import LITERALS as PLAYER_TURN_SCOPES, MOVEMENT as TURN_MOVEMENT, SEED as TURN_SEED
@@ -329,7 +329,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(scope for scope, _ in LIFE_DRAIN_FEEDBACK)
     runtime_only.update(scope for scope, _ in PART_INTERACTIONS)
     runtime_only.update(CONFIGURED_COMBAT_SCOPES)
-    runtime_only.update(BELCH | {NECTAR_SCOPE, NIGHT_VISION_SCOPE})
+    runtime_only.update(BELCH | {NECTAR_SCOPE, NIGHT_VISION_SCOPE, CLOCKWORK_SCOPE})
     runtime_only.update({"QudL10n.RightPanelLog.LOC-003450", "QudL10n.RightPanelLog.Scene.Interactable"})
     runtime_only.add("FabricateFromSelf Ability DisplayName")
     runtime_only.update(IDENTIFICATION)

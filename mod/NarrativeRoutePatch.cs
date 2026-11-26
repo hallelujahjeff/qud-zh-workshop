@@ -1112,12 +1112,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     {
         private static readonly MethodInfo Falls = AccessTools.Method(typeof(FallsApart), nameof(FallsApart.TurnTick));
         private static readonly MethodInfo Travel = AccessTools.Method(typeof(Physics), nameof(Physics.ProcessTargetedMove));
+        private static readonly MethodInfo Entering = AccessTools.DeclaredMethod(typeof(Physics), nameof(Physics.HandleEvent),
+            new[] { typeof(ObjectEnteringCellEvent) });
         private static readonly MethodInfo Waveform = AccessTools.Method(typeof(XRL.World.Parts.Mutation.WaveformWorm), nameof(IPart.FireEvent),
             new[] { typeof(Event) });
         private static readonly MethodInfo Spitter = AccessTools.Method(typeof(XRL.World.Parts.Mutation.LiquidSpitter), nameof(IPart.HandleEvent),
             new[] { typeof(CommandEvent) });
 
-        private static IEnumerable<MethodBase> TargetMethods() => new[] { Falls, Travel, Waveform, Spitter };
+        private static IEnumerable<MethodBase> TargetMethods() => new[] { Falls, Travel, Entering, Waveform, Spitter };
 
         private static string WaveformTitle(string original)
             => AbilityStatusText.Match("AbilityName", "CommandWaveformWorm", original) is string text ? text + CombatNoticeText.Mark : original;
@@ -1134,9 +1136,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
 
         private static string NoTeleport(string original)
-            => QuestText.IsChinese && !string.IsNullOrEmpty(original)
-                && Strings.TryGetString("QudL10n.RightPanelLog.NoTeleport", original, out string value) && !string.IsNullOrEmpty(value)
-                ? value : original;
+            => CreatureNoticeText.Lookup(original, "NoTeleport");
+
+        private static string OverlandBlock(string original) => CreatureNoticeText.Lookup(original, "OverlandBlockMessage");
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
@@ -1161,6 +1163,17 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                         && consumer.DeclaringType == typeof(Popup) && consumer.Name == nameof(Popup.Show))).ToArray();
                 if (sites.Length == 1)
                     code.Insert(sites[0] + 1, CodeInstruction.Call(typeof(NarrativePeripheralPatch), nameof(NoTeleport)));
+            }
+            else if (original == Entering)
+            {
+                var tag = AccessTools.Method(typeof(GameObject), nameof(GameObject.GetTag), new[] { typeof(string), typeof(string) });
+                var log = AccessTools.Method(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.AddPlayerMessage),
+                    new[] { typeof(string), typeof(string), typeof(bool) });
+                var sites = Enumerable.Range(2, code.Count - 5).Where(i => code[i].Calls(tag)
+                    && code[i - 2].LoadsConstant("OverlandBlockMessage") && code[i + 3].Calls(log)
+                    && PlaceNameGenerationPatch.Unlabelled(code[i + 1])).ToArray();
+                if (sites.Length == 1)
+                    code.Insert(sites[0] + 1, CodeInstruction.Call(typeof(NarrativePeripheralPatch), nameof(OverlandBlock)));
             }
             else if (original == Waveform)
             {

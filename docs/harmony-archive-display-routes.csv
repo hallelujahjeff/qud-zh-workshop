@@ -794,3 +794,5 @@
 060093F9,XRL.World.Parts.Nectar_Tonic_Applicator.FireEvent,0.221.0,神馐注射器结果,实跑属性点与属性提升和变异点，核对非玩家及零剂量静默。
 0600AB76,XRL.World.Parts.NightSightInterpolators.HandleEvent,0.221.0,夜视设备停机中断,实跑设备名字和自动探索中断，保留原始中断原因和充能判断。
 0600AB7C,XRL.World.Parts.NightVision.HandleEvent,0.221.0,夜视设备停机中断,复用同一中断处理与中文模板。
+0600B840,XRL.World.Parts.Clockwork.FireEvent,0.222.0,发条机构崩解,双语实跑原电量阈值、可见性、红色日志及爆炸力度和归属。
+06009276,XRL.World.Parts.Physics.HandleEvent(ObjectEnteringCellEvent),0.222.0,月阶世界地图移动阻挡,双语实跑原阻挡逻辑和阻挡方，以及玩家日志和非玩家静默。

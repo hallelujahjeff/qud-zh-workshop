@@ -413,6 +413,9 @@ internal static partial class QuestPreviewProbe
             VerifyBelchNotice(chinese, actor, zone);
             VerifyNectarNotice(chinese, actor, hazard);
             VerifyNightDeviceNotices(chinese, core, actor, zone);
+            VerifyConfiguredTravelNotices(chinese, actor, hazard, zone);
+            VerifyNamedAutowalkCause(chinese, core, actor, hazard);
+            VerifyClockworkBreakage(chinese, actor, zone);
             VerifyLiquidDamageProducers(chinese, stock, workshop, actor, hazard);
             VerifyColdDamageProducers(chinese, core, actor, hazard,
                 Fixture(chinese ? "{{Y|冰冻匕首}}〔本轮〕" : "{{Y|freezing dagger}}", 5),
@@ -639,6 +642,179 @@ internal static partial class QuestPreviewProbe
     }
 
     private static string throwPrompt;
+
+    private static bool AllowConfiguredTeleport(ref bool __result) { __result = true; return false; }
+
+    private static void VerifyConfiguredTravelNotices(bool chinese, GameObject player, GameObject other, Zone surface)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.configured-travel.fixture");
+        void Prefix(MethodBase original, string hook) => fixture.Patch(original,
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), hook)));
+        var handler = AccessTools.DeclaredMethod(typeof(Physics), nameof(Physics.HandleEvent), new[] { typeof(ObjectEnteringCellEvent) });
+        Check(PatchProcessor.GetCurrentInstructions(handler).Count(op => op.Calls(
+            AccessTools.DeclaredMethod(typeof(NarrativePeripheralPatch), "OverlandBlock"))) == 1, "Wrong OverlandBlockMessage binding.");
+        var worldMap = new Zone(6, 6) { ZoneID = "JoppaWorld" };
+        var playerCell = player.CurrentCell;
+        var otherCell = other.CurrentCell;
+        var terrain = CookbookObject("TerrainMoonStair", chinese ? "月阶" : "the Moon Stair");
+        var blueprint = terrain.GetBlueprint();
+        terrain.Physics = new Physics { ParentObject = terrain, _CurrentCell = worldMap.GetCell(2, 3), Solid = true };
+        const string block = "The Moon Stair's geometry is too disorienting to traverse via the world map. You'll have to find your way on the surface.";
+        try
+        {
+            Prefix(AccessTools.DeclaredMethod(typeof(TutorialManager), nameof(TutorialManager.BeforePlayerEnterCell)), nameof(AllowConfiguredTeleport));
+            Prefix(AccessTools.Method(typeof(Popup), nameof(Popup.Show)), nameof(CaptureConfiguredPopup));
+            var target = surface.GetCell(6, 6);
+            foreach (var (key, original, translation) in new[] {
+                ("MotedAir", "You cannot teleport into the vacuum of space.", "你无法传送到太空真空中。"),
+                ("VoidTeleportBlockerHothouse", "You cannot teleport into the vacuum-protected hothouse.", "你无法传送进隔绝真空的温室。"),
+                ("CustomTeleportBlocker", "Custom destination denied.", "Custom destination denied."),
+            })
+            {
+                var blocker = CookbookObject(key, key);
+                blocker.GetBlueprint().Tags["NoTeleport"] = original;
+                blocker.Physics = new Physics { ParentObject = blocker, _CurrentCell = target };
+                target.Objects.Add(blocker);
+                try
+                {
+                    lastPopup = null;
+                    Check(!player.Physics.ProcessTargetedMove(target, "Teleporting", "BeforeTeleport", "AfterTeleport")
+                        && lastPopup == (chinese ? translation : original) && player.CurrentCell == playerCell
+                        && blocker.GetPropertyOrTag("NoTeleport") == original, "Wrong player teleport veto: " + lastPopup);
+                    lastPopup = null;
+                    Check(!other.Physics.ProcessTargetedMove(target, "Teleporting", "BeforeTeleport", "AfterTeleport")
+                        && lastPopup == null && other.CurrentCell == otherCell, "Wrong NPC teleport veto or popup.");
+                }
+                finally
+                {
+                    target.Objects.Remove(blocker);
+                }
+            }
+            player.Physics._CurrentCell = worldMap.GetCell(1, 3);
+            other.Physics._CurrentCell = worldMap.GetCell(1, 3);
+            foreach (var (raw, display) in new[] { (block, "月阶的地形让人难辨方向，无法通过世界地图穿越。你得在地表找路。" + StatusMark),
+                ("Custom terrain is impassable.", "Custom terrain is impassable.") })
+            {
+                blueprint.Tags["OverlandBlockMessage"] = raw;
+                foreach (var subject in new[] { player, other })
+                {
+                    stepOutput.Clear();
+                    var attempt = new ObjectEnteringCellEvent { Object = subject, Cell = terrain.CurrentCell };
+                    Check(!terrain.Physics.HandleEvent(attempt) && attempt.Blocking == terrain && terrain.GetTag("OverlandBlockMessage") == raw,
+                        "The original terrain did not block the move.");
+                    string actual = stepOutput.Count == 1 ? stepOutput[0].Message : string.Join(" / ", stepOutput);
+                    Check(subject == player ? stepOutput.Count == 1 && actual == (chinese ? display : raw) : stepOutput.Count == 0,
+                        "Wrong overland block string or visibility: " + actual);
+                }
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            player.Physics._CurrentCell = playerCell;
+            other.Physics._CurrentCell = otherCell;
+            stepOutput.Clear();
+            lastPopup = null;
+        }
+        System.Console.WriteLine("Configured travel: three teleport vetoes, Moon Stair and custom terrain, original branch and state.");
+    }
+
+    private static void VerifyNamedAutowalkCause(bool chinese, XRLCore core, GameObject actor, GameObject obstacle)
+    {
+        const string scope = "AutoAct interrupt 'because' (clause)";
+        const string source = "of =object.the.name= =subject.to.its.direction#object=";
+        var stop = AccessTools.Method(typeof(AutoAct), nameof(AutoAct.Interrupt),
+            new[] { typeof(string), typeof(Cell), typeof(GameObject), typeof(bool) });
+        foreach (var method in new[] { AccessTools.Method(typeof(GameObject), nameof(GameObject.AutoMove)),
+            AccessTools.Method(typeof(ActionManager), nameof(ActionManager.RunSegment)) })
+        {
+            var code = PatchProcessor.GetCurrentInstructions(method);
+            Check(code.Count(op => op.LoadsConstant(scope)) >= 1 && code.Count(op => op.LoadsConstant(source)) == 1
+                && code.Skip(code.FindIndex(op => op.LoadsConstant(source)) + 1).Take(30).Any(op => op.Calls(stop)),
+                "Named autowalk cause lost the original display route: " + method);
+        }
+
+        var saved = (core.PlayerWalking, AutoAct.Action, AutoAct.ResumeSetting, AutoAct.ResumeAction, AutoAct.Attacking,
+            GameObject.AutomoveInterruptBecause, GameObject.AutomoveInterruptTurn);
+        try
+        {
+            core.PlayerWalking = "?";
+            AutoAct.Action = AutoAct.ResumeAction = null;
+            lastThreat = null;
+            string because = Strings._T(scope, source).SetSubject(actor).SetObject(obstacle).ToString();
+            AutoAct.Interrupt(because);
+            string expected = chinese ? "因为东边的尖刺，你停止了探索。" : "You stop exploring because " + because + ".";
+            Check(core.PlayerWalking == "" && ReferenceEquals(GameObject.AutomoveInterruptBecause, because)
+                && lastThreat != null && ColorUtility.StripFormatting(lastThreat) == ColorUtility.StripFormatting(expected)
+                && lastThreatOptions == ('y', false, false, true), "Wrong named autowalk cause: " + lastThreat + " / " + expected);
+        }
+        finally
+        {
+            (core.PlayerWalking, AutoAct.Action, AutoAct.ResumeSetting, AutoAct.ResumeAction, AutoAct.Attacking,
+                GameObject.AutomoveInterruptBecause, GameObject.AutomoveInterruptTurn) = saved;
+            lastThreat = null;
+        }
+        System.Console.WriteLine("Autowalk named obstacle: both original producer bindings, replacement direction, and stock interruption.");
+    }
+
+    private static (GameObject Object, int Force, GameObject Owner, int PreviousLogs)? clockworkExplosion;
+    private static bool CaptureClockworkExplosion(GameObject __instance, int Force, GameObject Owner, string BonusDamage, float DamageModifier,
+        bool Neutron, bool SuppressDestroy, bool Indirect, int Phase, List<GameObject> Hit, ref bool __result)
+    {
+        Check(BonusDamage == null && DamageModifier == 1f && !Neutron && SuppressDestroy && !Indirect && Phase == 0 && Hit == null,
+            "Clockwork changed the original explosion request.");
+        clockworkExplosion = (__instance, Force, Owner, stepOutput.Count);
+        __result = true;
+        return false;
+    }
+
+    private static void VerifyClockworkBreakage(bool chinese, GameObject player, Zone zone)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.clockwork-breakage.fixture");
+        var original = AccessTools.DeclaredMethod(typeof(Clockwork), nameof(Clockwork.FireEvent));
+        Check(PatchProcessor.GetCurrentInstructions(original).Count(op => op.Calls(
+            AccessTools.DeclaredMethod(typeof(ClockworkBreakageNoticePatch), "Present"))) == 1, "Wrong clockwork log binding.");
+        var device = CookbookObject("Clockwork notice fixture", chinese ? "{{G|发条傀儡}}〔本轮〕" : "{{G|clockwork automaton}}");
+        device.Physics = new Physics { ParentObject = device, _CurrentCell = zone.GetCell(6, 4) };
+        device.GenderName = "neuter";
+        var clockwork = new Clockwork { ParentObject = device, CatastrophicDisable = true };
+        var priorVisibility = visibleNarrationFixture;
+        try
+        {
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Explode)),
+                prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(CaptureClockworkExplosion))));
+            var evt = Event.New("BeforeDeathRemoval").SetParameter("Killer", player);
+            foreach (var (charge, visible, combat, description) in new[] {
+                (999, true, false, "clockwork"), (1000, true, false, "clockwork"),
+                (1211, false, true, "clockwork"), (1020, true, true, "custom gears"),
+            })
+            {
+                clockwork.Charge = charge;
+                clockwork.Description = description;
+                visibleNarrationFixture = visible ? device : null;
+                device.Flags = combat ? device.Flags | 2 : device.Flags & ~2;
+                stepOutput.Clear();
+                clockworkExplosion = null;
+                Check(clockwork.FireEvent(evt) && clockwork.Charge == charge && clockwork.Description == description, "Clockwork changed its event result or configuration.");
+                int logs = charge >= 1000 && visible ? 1 : 0;
+                Check(stepOutput.Count == logs && (charge < 1000 ? clockworkExplosion == null
+                    : clockworkExplosion == (device, charge, combat ? device : player, logs)), "Wrong explosion force, owner, trigger or output order.");
+                if (logs == 0)
+                    continue;
+                string expected = chinese && description == "clockwork" ? "{{G|发条傀儡}}的发条机构自行崩解了！" + StatusMark
+                    : Grammar.MakePossessive(device.The + device.ShortDisplayName) + " " + description + " tears itself apart!";
+                Check(stepOutput[0].Message == expected && lastStepLogColor == "R", "Wrong clockwork breakage: " + stepOutput[0].Message + " / " + expected);
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            visibleNarrationFixture = priorVisibility;
+            stepOutput.Clear();
+            clockworkExplosion = null;
+        }
+        System.Console.WriteLine("Clockwork breakage: stock visibility, charge threshold, original explosion owner and force.");
+    }
 
     private static bool nectarTrueKin;
     private static int nectarPermutations;
