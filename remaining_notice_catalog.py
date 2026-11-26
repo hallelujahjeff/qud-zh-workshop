@@ -7,6 +7,11 @@ from quest_catalog import CLEAN
 from status_notice_catalog import MARK
 
 PREFIX = "QudL10n.RightPanelLog."
+ASCENSION_STORY = "QudL10n.QuestJournal.Ascension"
+ASCENSION_WAIT = "Do you want to wait until the ascent is done?"
+ASCENSION_PARTY = PREFIX + "LOC-001543"
+ASCENSION_CONFIRM = PREFIX + "AscensionCableConfirmation"
+ASCENSION_CABLE_FAILURES = {PREFIX + "LOC-" + loc for loc in ("003400", "003401", "003407", "003408")}
 GOLEM_COMPLETION_RAW = "With the help of Pax Klanq and the Barathrumites, you constructed =golem.a.name= to climb the Spindle."
 GOLEM_DESCRIPTION = "QudL10n.QuestJournal.GolemDescription"
 GOLEM_FEATURES = GOLEM_DESCRIPTION + ".Features"
@@ -455,6 +460,14 @@ def add(catalog, merged, stock_data):
     })
     item_scopes = {TRAINING_BOOK, GRAFT_ADJECTIVES, GRAFT_DETAILS, MUTATION_RULE, PREFIX + "LOC-002802",
                    "QudL10n.LOC-008475"} | TRANSMUTATION_FRAMES
+    ascent_scopes = ASCENSION_CABLE_FAILURES | {ASCENSION_STORY, ASCENSION_PARTY, ASCENSION_CONFIRM}
+    for (context, raw), node in inputs.items():
+        if context in ascent_scopes and (context, raw) not in existing:
+            text = CLEAN.sub("", value(node))
+            if context == ASCENSION_STORY and raw.endswith("\n\n" + ASCENSION_WAIT):
+                question = CLEAN.sub("", value(inputs[ASCENSION_STORY, ASCENSION_WAIT]))
+                text = text.removesuffix(question) + "=wait=" if text.endswith(question) else text
+            entries[context, raw] = text
     for (context, raw), node in inputs.items():
         if context.startswith(MUTATION_SNAPSHOT + "."):
             entries[MUTATION_SNAPSHOT, raw] = CLEAN.sub("", value(node))

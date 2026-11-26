@@ -585,3 +585,11 @@
 060079E5,XRL.World.AI.GoalHandlers.GraftekGraft.AddShortDescription,0.194.0,嫁接改造检视说明,三个句式均核对普通及未鉴定的检视入口。
 06008827,XRL.World.Effects.Disguised.CollectStats,0.194.0,伪装详情,原版效果模板实跑带冠词、带色、缺省及自定义外观。复用蓝图词条。
 06009EF2,XRL.World.Parts.CyberneticsMedassistModule.AppendCurrentLoadout,0.194.0,医疗辅助模块装载清单,原版状态采集实跑无库存、空库存和两支注射器并核对名称、顺序和颜色。
+06007552,XRL.World.Quests.AscensionSystem.HandleEvent,0.195.0,对话结束后的等待弹窗,复用等待句式。双语实跑对话状态、四个部分状态和排除条件。
+06007553,XRL.World.Quests.AscensionSystem.HandleEvent,0.195.0,巴拉瑟姆未登舱确认,双语实跑缺席时取消与接受，以及已登舱时跳过询问。
+06007557,XRL.World.Quests.AscensionSystem.HandleEvent,0.195.0,升空等待弹窗,实跑等待阈值前后、提示消耗及自动等待回合。
+06007550,XRL.World.Quests.AscensionSystem.HandleEvent,0.195.0,升空离舱限制,实跑普通移动失败和系统传送跳过限制。
+06007558,XRL.World.Quests.AscensionSystem.HandleEvent,0.195.0,升空驾驶限制,双语实跑玩家驾驶提示及非玩家路径。
+0600755E,XRL.World.Quests.AscensionSystem.BarathrumStartConversation,0.195.0,离队弹窗,实跑带色姓名和原巡航任务交接。
+0600A20A,XRL.World.Parts.AscensionCable.TryAscend,0.195.0,缆索上行提示,实跑两条失败、错误口令、查询拒绝和通知条件。
+0600A20B,XRL.World.Parts.AscensionCable.TryDescend,0.195.0,缆索下行提示,实跑两条失败、原口令比较和返回结局请求。

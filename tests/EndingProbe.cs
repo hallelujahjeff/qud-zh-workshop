@@ -15,9 +15,11 @@ using XRL.Core;
 using XRL.UI;
 using XRL.UI.Framework;
 using XRL.World;
+using XRL.World.Capabilities;
 using XRL.World.Conversations;
 using XRL.World.Conversations.Parts;
 using XRL.World.Parts;
+using XRL.World.Quests;
 using XRL.World.Text;
 using Strings = XRL.Language.Strings;
 
@@ -170,6 +172,271 @@ internal static partial class QuestPreviewProbe
                 instruction.operand = standIn;
             yield return instruction;
         }
+    }
+
+    private static readonly List<string> ascentMessages = new List<string>();
+    private static DialogResult ascentAnswer;
+    private static DialogResult ascentDefault;
+    private static int ascentTurns;
+    private static int ascentQueries;
+    private static int ascentNotifications;
+    private static bool permitAscent;
+
+    private static DialogResult CaptureAscentQuestion(string text, string sound, bool escape, DialogResult defaultValue,
+        Action<DialogResult> callback)
+    {
+        Check(sound == "Sounds/UI/ui_notification" && escape && callback == null, "The original ascent dialog options changed.");
+        ascentMessages.Add(text);
+        ascentDefault = defaultValue;
+        return ascentAnswer;
+    }
+
+    private static void CaptureAscentMessage(string text, string title, string sound, bool copy, bool capitalize,
+        bool dim, bool log, Genkit.Location2D location) => ascentMessages.Add(text);
+
+    private static bool CaptureAscentFailure(GameObject obj, string text)
+    {
+        if (obj.IsPlayer())
+            ascentMessages.Add(text);
+        return false;
+    }
+
+    private static void CaptureAscentPass(GameObject obj)
+    {
+        Check(obj.IsPlayer(), "The ascent wait passed a turn for a non-player.");
+        ascentTurns++;
+    }
+
+    private static bool CaptureAscentQuery(GameObject obj, string query, GameObject subject, GameObject source, int level, bool result)
+    {
+        Check(query == "AscendQueryGolem" && subject.IsPlayer() && source == null && level == 0 && result,
+            "The original cable query changed its arguments.");
+        ascentQueries++;
+        return permitAscent;
+    }
+
+    private static void CaptureAscentNotify(GameObject obj, string note, GameObject subject, GameObject source, int level)
+    {
+        Check(note == "AscendNotifyGolem" && subject.IsPlayer() && source == null && level == 0,
+            "The original cable notification changed its arguments.");
+        ascentNotifications++;
+    }
+
+    private static bool CaptureAscentConversation(ConversationScript script, bool silent, bool? mental, IEvent parent)
+    {
+        Check(silent && mental == null && parent == null, "Barathrum's conversation changed its launch settings.");
+        return true;
+    }
+
+    private static IEnumerable<CodeInstruction> CaptureAscentOutputs(IEnumerable<CodeInstruction> instructions)
+    {
+        var endpoint = new Dictionary<MethodInfo, MethodInfo> {
+            [AccessTools.Method(typeof(Popup), nameof(Popup.ShowYesNo))] = EndingFixture(nameof(CaptureAscentQuestion)),
+            [AccessTools.Method(typeof(Popup), nameof(Popup.Show))] = EndingFixture(nameof(CaptureAscentMessage)),
+            [AccessTools.Method(typeof(Extensions), nameof(Extensions.ShowFailure))] = EndingFixture(nameof(CaptureAscentFailure)),
+            [AccessTools.Method(typeof(GameObject), nameof(GameObject.PassTurn))] = EndingFixture(nameof(CaptureAscentPass)),
+            [AccessTools.Method(typeof(Popup), nameof(Popup.AskString))] = EndingFixture(nameof(ConfirmEnding)),
+            [AccessTools.Method(typeof(GenericQueryEvent), nameof(GenericQueryEvent.Check))] = EndingFixture(nameof(CaptureAscentQuery)),
+            [AccessTools.Method(typeof(GenericNotifyEvent), nameof(GenericNotifyEvent.Send))] = EndingFixture(nameof(CaptureAscentNotify)),
+            [AccessTools.Method(typeof(EndGame), nameof(EndGame.Start), Type.EmptyTypes)] = EndingFixture(nameof(QueueEnding)),
+            [AccessTools.Method(typeof(ConversationScript), nameof(ConversationScript.AttemptConversation),
+                new[] { typeof(bool), typeof(bool?), typeof(IEvent) })] = EndingFixture(nameof(CaptureAscentConversation)),
+        };
+        foreach (var op in instructions)
+        {
+            if (op.operand is MethodInfo method && endpoint.TryGetValue(method, out var replacement))
+            {
+                op.opcode = OpCodes.Call;
+                op.operand = replacement;
+            }
+            yield return op;
+        }
+    }
+
+    private static void VerifyAscensionDisplays(bool chinese, XRLCore core)
+    {
+        var fixture = new Harmony("qud.zh.probe.ascension");
+        MethodInfo Handler(Type type) => AccessTools.DeclaredMethod(typeof(AscensionSystem), nameof(AscensionSystem.HandleEvent), new[] { type });
+        var targets = new[] { Handler(typeof(AfterConversationEvent)), Handler(typeof(GenericQueryEvent)), Handler(typeof(EndTurnEvent)),
+            Handler(typeof(EnteringZoneEvent)), Handler(typeof(BeforePilotChangeEvent)),
+            AccessTools.Method(typeof(AscensionSystem), nameof(AscensionSystem.BarathrumStartConversation)),
+            AccessTools.Method(typeof(AscensionCable), nameof(AscensionCable.TryAscend)),
+            AccessTools.Method(typeof(AscensionCable), nameof(AscensionCable.TryDescend)) };
+        GameObject Obj(string blueprint, string name)
+        {
+            var obj = new GameObject { GenderName = "neuter", PronounSetName = "", Render = new Render { DisplayName = name } };
+            GC.SuppressFinalize(obj);
+            obj.SetBlueprint(new GameObjectBlueprint { Name = blueprint, Tags = new Dictionary<string, string>() });
+            obj.Physics = new Physics { ParentObject = obj };
+            return obj;
+        }
+        void Message(string zh, string en)
+        {
+            Check(ascentMessages.SequenceEqual(new[] { chinese ? zh + StatusMark : en }),
+                "Unexpected ascension display: " + string.Join(" / ", ascentMessages));
+            ascentMessages.Clear();
+        }
+        void Quiet() => Check(ascentMessages.Count == 0, "An inactive ascension branch showed a message.");
+
+        var game = core.Game;
+        var prior = (game.Player._Body, game.ZoneManager, game.StringGameState, game.IntGameState, game.BooleanGameState,
+            game.Quests, game.FinishedQuests, game.TimeTicks, game.Turns, core.PlayerWalking, AutoAct.Count, AutoAct.Digging);
+        try
+        {
+            foreach (var target in targets)
+                fixture.Patch(target, transpiler: new HarmonyMethod(EndingFixture(nameof(CaptureAscentOutputs))) { priority = Priority.Last });
+            var golem = Obj("golem probe", "fixture golem");
+            golem.GetBlueprint().Tags["Golem"] = "";
+            var zone = new InteriorZone(2, 1);
+            var exterior = new Zone(1, 1);
+            var occupant = Obj("Barathrum", chinese ? "{{W|巴拉瑟姆}}" : "{{W|Barathrum}}");
+            occupant.SetIntProperty("ProperNoun", 1);
+            golem.Physics._CurrentCell = zone.GetCell(0, 0);
+            occupant.Physics._CurrentCell = zone.GetCell(1, 0);
+            var interior = golem.AddPart(new Interior(), DoRegistration: false);
+            AccessTools.Field(typeof(Interior), "_Zone").SetValue(interior, zone);
+            golem.AddPart(new Vehicle { ParentObject = golem }, DoRegistration: false);
+            game.Player._Body = golem;
+            game.ZoneManager = new ZoneManager { ActiveZone = zone };
+            game.StringGameState = new Dictionary<string, string>();
+            game.IntGameState = new Dictionary<string, int>();
+            game.BooleanGameState = new Dictionary<string, bool>();
+            game.Quests = new XRL.Collections.StringMap<Quest>();
+            game.FinishedQuests = new XRL.Collections.StringMap<Quest>();
+            core.PlayerWalking = "";
+            game.TimeTicks = 110;
+            game.Turns = 50;
+            ascentMessages.Clear();
+            ascentTurns = ascentQueries = ascentNotifications = endingQueued = 0;
+            var system = new AscensionSystem { Stage = 2, ArrivalTime = 600 };
+            var talk = new AfterConversationEvent { Conversation = new Conversation() };
+            system.HandleEvent(talk);
+            Quiet();
+            talk.Conversation["WaitArrive"] = true;
+            ascentAnswer = DialogResult.Cancel;
+            system.HandleEvent(talk);
+            const string wait = "Do you want to wait until the ascent is done?";
+            const string zhWait = "要等到魔像升空结束吗？";
+            Message("驾驶舱里渐渐安静下来。\n\n" + zhWait, "The control pit dissolves to silence.\n\n" + wait);
+            Check(ascentDefault == DialogResult.Cancel && core.PlayerWalking == "" && ascentTurns == 0,
+                "Canceling the conversation wait changed the turn or autowait.");
+            talk.Conversation.State.Clear();
+            for (int i = 1; i <= 4; i++)
+                game.BooleanGameState["WaitArrivePartial" + i] = true;
+            system.HandleEvent(talk);
+            Message("驾驶舱里渐渐安静下来。\n\n" + zhWait, "The control pit dissolves to silence.\n\n" + wait);
+            game.BooleanGameState["ReadTornSheet"] = true;
+            system.HandleEvent(talk);
+            Quiet();
+            game.IntGameState["StarfreightAskWait"] = 1;
+            game.TimeTicks--;
+            system.HandleEvent(new EndTurnEvent());
+            Quiet();
+            Check(game.HasIntGameState("StarfreightAskWait"), "The wait was cleared before the time threshold.");
+            game.TimeTicks++;
+            ascentAnswer = DialogResult.Yes;
+            system.HandleEvent(new EndTurnEvent());
+            Message(zhWait, wait);
+            Check(ascentDefault == DialogResult.Cancel && !game.HasIntGameState("StarfreightAskWait")
+                && core.PlayerWalking == ":541" && ascentTurns == 1 && system.Stage == 2, "Accepting the wait changed its stock timing.");
+            system.HandleEvent(new EndTurnEvent());
+            Quiet();
+
+            foreach (var answer in new[] { DialogResult.Cancel, DialogResult.Yes })
+            {
+                var query = new GenericQueryEvent { Query = AscensionCable.ASCEND_QUERY, Subject = golem, Result = true };
+                ascentAnswer = answer;
+                bool accept = answer == DialogResult.Yes;
+                Check(system.HandleEvent(query) == accept && query.Result == accept && ascentDefault == DialogResult.No,
+                    "The missing-companion prompt changed the golem permission.");
+                Message("巴拉瑟姆还没进魔像。仍要升空吗？", "Barathrum is not in the golem. Ascend anyway?");
+            }
+            zone.GetCell(1, 0).Objects.Add(occupant);
+            var present = new GenericQueryEvent { Query = AscensionCable.ASCEND_QUERY, Subject = golem, Result = true };
+            Check(system.HandleEvent(present) && present.Result, "The present companion blocked ascent.");
+            Quiet();
+
+            var exit = new EnteringZoneEvent { Object = golem, Origin = zone.GetCell(0, 0), Cell = exterior.GetCell(0, 0) };
+            Check(!system.HandleEvent(exit), "Leaving was permitted in mid-ascent.");
+            Message("魔像正在升空，你现在无法离开。", "You can't leave the golem while it is ascending.");
+            exit.System = true;
+            Check(system.HandleEvent(exit), "A system transfer was blocked.");
+            Quiet();
+            Check(!system.HandleEvent(new BeforePilotChangeEvent { NewPilot = golem, Vehicle = golem }), "Piloting was permitted mid-ascent.");
+            Message("魔像正在升空，你现在无法接手驾驶。", "You can't pilot the golem while it is ascending.");
+            Check(system.HandleEvent(new BeforePilotChangeEvent { NewPilot = occupant, Vehicle = golem }), "A non-player pilot was blocked.");
+            Quiet();
+
+            occupant.AddPart(new ConversationScript { ParentObject = occupant }, DoRegistration: false);
+            occupant.AddPart(new Brain { ParentObject = occupant }, DoRegistration: false);
+            occupant.AddPart(new PriorityChat { ParentObject = occupant }, DoRegistration: false);
+            var shuttle = occupant.AddPart(new AIBarathrumShuttle { ParentObject = occupant }, DoRegistration: false);
+            string englishParty = occupant.Does("have") + " left your party.";
+            system.BarathrumStartConversation(occupant);
+            Message("{{W|巴拉瑟姆}}离开了你的队伍。", englishParty);
+            Check(shuttle.Stage == 0 && !occupant.HasPart<PriorityChat>() && occupant.Brain.Goals.Count == 1,
+                "The departure popup changed the original shuttle handoff.");
+
+            string cableName = chinese ? "石墨烯带" : "graphene ribbon";
+            var cable = new AscensionCable { ParentObject = Obj("Spindle Ribbon", cableName) };
+            foreach (var (location, command, label) in new[] { ("JoppaWorld", "AscendCable", chinese ? "上行" : "ascend"),
+                ("NorthSheva", "DescendCable", chinese ? "下行" : "descend") })
+            {
+                var site = new Zone(1, 1) { ZoneWorld = location };
+                cable.ParentObject.Physics._CurrentCell = site.GetCell(0, 0);
+                var menu = new GetInventoryActionsEvent { Actor = golem, Object = cable.ParentObject };
+                cable.HandleEvent(menu);
+                var item = menu.Actions[command];
+                Check(item.Command == command && item.Display == label && item.Key == 'a',
+                    "The existing cable action XML lost its label, key or command: " + command);
+            }
+            string englishCable = cable.ParentObject.t(int.MaxValue, null, null, AsIfKnown: false, Single: false,
+                NoConfusion: false, NoColor: false, Stripped: true);
+            golem.GetBlueprint().Tags.Remove("Golem");
+            Check(!cable.TryAscend(golem), "A non-golem could ascend.");
+            Message("你无法沿石墨烯带向上攀爬。", "You don't have the capacity to ascend " + englishCable + ".");
+            Check(!cable.TryDescend(golem), "A non-golem could descend.");
+            Message("你无法沿石墨烯带向下攀爬。", "You don't have the capacity to descend " + englishCable + ".");
+            golem.GetBlueprint().Tags["Golem"] = "";
+            Check(!cable.TryAscend(golem), "The cable skipped the prerequisite quest.");
+            Message("现在沿石墨烯带向上攀爬不安全。", "You can't safely ascend " + englishCable + " right now.");
+            Check(!cable.TryDescend(golem), "The cable skipped the ark prerequisite.");
+            Message("现在沿石墨烯带向下攀爬不安全。", "You can't safely descend " + englishCable + " right now.");
+            game.Quests["We Are Starfreight"] = new Quest { ID = "We Are Starfreight" };
+            game.FinishedQuests["Reclamation"] = new Quest { ID = "Reclamation" };
+            game.StringGameState["EndExtra"] = "OpenArk";
+            foreach (bool descending in new[] { false, true })
+            {
+                string token = descending ? "RETURN" : "ASCEND";
+                string prompt = descending
+                    ? (chinese ? "确定要返回卡德吗？\n\n输入「RETURN」确认。" : "Are you sure you want to return to Qud? \n\nType 'RETURN' to confirm.")
+                    : (chinese ? "确定要攀登纺锤吗？你还不知道如何返回地面。\n\n输入「ASCEND」确认。"
+                        : "Are you sure you want to ascend the Spindle? You know of no means to descend again.\n\nType 'ASCEND' to confirm.");
+                bool Use() => descending ? cable.TryDescend(golem) : cable.TryAscend(golem);
+                typedEndingConfirmation = descending ? "ASCEND" : "RETURN";
+                Check(!Use() && (descending ? endingQueued == 0 : ascentQueries == 0), "A wrong cable keyword was accepted.");
+                Check(endingQuestion == (prompt + (chinese ? StatusMark : ""), token, 6, false) && endingDefault == "",
+                    "The cable changed its keyword, length or escape rules: " + endingQuestion);
+                typedEndingConfirmation = token.ToLowerInvariant();
+                if (!descending)
+                {
+                    permitAscent = false;
+                    Check(!Use() && ascentQueries == 1 && ascentNotifications == 0, "A rejected ascent query triggered the next step.");
+                    permitAscent = true;
+                }
+                Check(Use() && (descending ? endingQueued == 1 && game.GetStringGameState("EndType") == "Return"
+                    : ascentQueries == 2 && ascentNotifications == 1), "The original cable action did not recognize the valid case-insensitive keyword.");
+            }
+            Quiet();
+        }
+        finally
+        {
+            foreach (var target in targets)
+                fixture.Unpatch(target, HarmonyPatchType.Transpiler, fixture.Id);
+            (game.Player._Body, game.ZoneManager, game.StringGameState, game.IntGameState, game.BooleanGameState,
+                game.Quests, game.FinishedQuests, game.TimeTicks, game.Turns, core.PlayerWalking, AutoAct.Count, AutoAct.Digging) = prior;
+        }
+        Console.WriteLine("Stock ascent: wait timing, exit and pilot guards, companion handoff, cable prerequisites, typed confirmation and transitions passed.");
     }
 
     private static void VerifyEndingDisplays(bool chinese, XRLCore core, string catalog)

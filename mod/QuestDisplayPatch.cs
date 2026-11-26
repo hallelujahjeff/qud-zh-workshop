@@ -9,6 +9,8 @@ using XRL.Language;
 using XRL.Messages;
 using XRL.UI;
 using XRL.World;
+using XRL.World.Parts;
+using XRL.World.Quests;
 using XRL.World.Text;
 using XRL.World.Text.Delegates;
 
@@ -98,6 +100,101 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         internal static ReplaceBuilder CarryQuest(ReplaceBuilder builder, Quest quest)
             => IsChinese ? builder.SetArgument(QuestAlias, quest, Silent: true) : builder;
+    }
+
+    [HarmonyPatch]
+    internal static class AscensionDisplayPatch
+    {
+        private const string Story = "QudL10n.QuestJournal.Ascension";
+        private const string Wait = "Do you want to wait until the ascent is done?";
+        private const string QuietWait = "The control pit dissolves to silence.\n\n" + Wait;
+        private const string CableConfirmation = "QudL10n.RightPanelLog.AscensionCableConfirmation";
+        private const string Ascend = "Are you sure you want to ascend the Spindle? You know of no means to descend again.\n\nType 'ASCEND' to confirm.";
+        private const string Descend = "Are you sure you want to return to Qud? \n\nType 'RETURN' to confirm.";
+        private const string LeftParty = " left your party.";
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            foreach (var eventType in new[] { typeof(AfterConversationEvent), typeof(GenericQueryEvent), typeof(EndTurnEvent),
+                typeof(EnteringZoneEvent), typeof(BeforePilotChangeEvent) })
+                yield return AccessTools.DeclaredMethod(typeof(AscensionSystem), nameof(AscensionSystem.HandleEvent), new[] { eventType });
+            yield return AccessTools.DeclaredMethod(typeof(AscensionSystem), nameof(AscensionSystem.BarathrumStartConversation));
+            yield return AccessTools.DeclaredMethod(typeof(AscensionCable), nameof(AscensionCable.TryAscend));
+            yield return AccessTools.DeclaredMethod(typeof(AscensionCable), nameof(AscensionCable.TryDescend));
+        }
+
+        private static string Prompt(string original)
+        {
+            if (!QuestText.IsChinese)
+                return original;
+            if (original == QuietWait)
+            {
+                string question = ClassicInterfaceText.Find(Story, Wait);
+                return question == null ? original : CharacterSheetText.Frame(Story, original, ("wait", question)) ?? original;
+            }
+            return original switch {
+                Ascend => ClassicInterfaceText.Find(CableConfirmation, "ASCEND") ?? original,
+                Descend => ClassicInterfaceText.Find(CableConfirmation, "RETURN") ?? original,
+                _ => ClassicInterfaceText.Find(Story, original) ?? original,
+            };
+        }
+
+        private static string PartyNotice(string original, GameObject actor)
+            => QuestText.IsChinese ? CharacterSheetText.Frame("QudL10n.RightPanelLog.LOC-001543", "Left",
+                ("actor", CombatNoticeText.Actor(actor))) ?? original : original;
+
+        private static string CableFailure(string prefix, string name, string suffix, AscensionCable cable)
+        {
+            if (!QuestText.IsChinese)
+                return string.Concat(prefix, name, suffix);
+            string scope = prefix switch {
+                "You don't have the capacity to ascend " => "QudL10n.RightPanelLog.LOC-003400",
+                "You can't safely ascend " => "QudL10n.RightPanelLog.LOC-003401",
+                "You don't have the capacity to descend " => "QudL10n.RightPanelLog.LOC-003407",
+                "You can't safely descend " => "QudL10n.RightPanelLog.LOC-003408",
+                _ => null,
+            };
+            if (scope != null)
+            {
+                string cableName = cable.ParentObject.GetDisplayName(Stripped: true, WithoutTitles: true, Short: true);
+                string display = CharacterSheetText.Frame(scope, prefix + "=objectName1=" + suffix, ("cable", cableName));
+                if (display != null)
+                    return display;
+            }
+            return string.Concat(prefix, name, suffix);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = new List<CodeInstruction>(instructions);
+            var host = typeof(AscensionDisplayPatch);
+            bool cable = original.DeclaringType == typeof(AscensionCable);
+            bool party = original.Name == nameof(AscensionSystem.BarathrumStartConversation);
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), cable
+                ? new[] { typeof(string), typeof(string), typeof(string) } : new[] { typeof(string), typeof(string) });
+            for (int i = 0; i < code.Count; i++)
+            {
+                var op = code[i];
+                if (cable && i > 0 && op.Calls(concat) && (code[i - 1].LoadsConstant(".") || code[i - 1].LoadsConstant(" right now.")))
+                {
+                    var instance = new CodeInstruction(OpCodes.Ldarg_0);
+                    instance.labels.AddRange(op.labels);
+                    op.labels.Clear();
+                    yield return instance;
+                    op.operand = AccessTools.Method(host, nameof(CableFailure));
+                }
+                yield return op;
+                if (party && i > 0 && op.Calls(concat) && code[i - 1].LoadsConstant(LeftParty))
+                {
+                    yield return new CodeInstruction(OpCodes.Ldarg_1);
+                    yield return CodeInstruction.Call(host, nameof(PartyNotice));
+                }
+                else if (op.opcode == OpCodes.Ldstr && op.operand is string value && value is Wait or QuietWait or Ascend or Descend
+                    or "Barathrum is not in the golem. Ascend anyway?" or "You can't leave the golem while it is ascending."
+                    or "You can't pilot the golem while it is ascending.")
+                    yield return CodeInstruction.Call(host, nameof(Prompt));
+            }
+        }
     }
 
     [HarmonyPatch(typeof(Quest), nameof(Quest.DisplayName), MethodType.Getter)]
