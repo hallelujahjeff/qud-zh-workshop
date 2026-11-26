@@ -6,6 +6,7 @@ using System.Reflection.Emit;
 using System.Runtime.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using HarmonyLib;
 using Overlay.MapEditor;
@@ -19,13 +20,19 @@ using XRL.EditorFormats.Map;
 using XRL.UI;
 using XRL.UI.Framework;
 using XRL.World;
+using XRL.World.Biomes;
 using XRL.World.Capabilities;
 using XRL.World.Conversations;
 using XRL.World.Conversations.Parts;
 using XRL.World.Parts;
 using XRL.World.Quests;
+using XRL.World.Quests.GolemQuest;
 using XRL.World.Text;
+using XRL.World.ZoneBuilders;
 using Strings = XRL.Language.Strings;
+using ConsoleKeys = ConsoleLib.Console.Keys;
+using Keyboard = ConsoleLib.Console.Keyboard;
+using ScreenBuffer = ConsoleLib.Console.ScreenBuffer;
 
 internal static partial class QuestPreviewProbe
 {
@@ -1880,6 +1887,217 @@ internal static partial class QuestPreviewProbe
         Console.WriteLine("Factory and statistics: original XML view, sorted part and event reports, and native stat displays with state changes.");
     }
 
+    private static List<(string Text, string Color, bool Capitalize)> worldMessages;
+    private static List<(int X, int Y, string Text, bool Markup)> worldCells;
+    private static List<string> worldQueries;
+    private static (string Faction, int Level, int Tier) worldEncounter;
+    private static bool worldEncounterResult;
+    private static int worldDraws;
+
+    private sealed class WorldBiomeFixture : IBiome
+    {
+        internal int Evaluations;
+        public override int GetBiomeValue(string zoneId) => ++Evaluations == 1 ? 1 : 0;
+    }
+
+    private sealed class PsychicBiomeFixture : PsychicBiome
+    {
+        public override int GetBiomeValue(string zoneId) => zoneId.EndsWith(".11", StringComparison.Ordinal) ? 513 : 0;
+    }
+
+    private sealed class WorldMutationFixture : MutationEntry
+    {
+        public override string GetDisplayName(bool WithAnnotations = false) => Name == "Test Sight" ? "{{C|试验视力}}〔本轮〕" : "试验心灵";
+    }
+
+    private static void CaptureWorldMessage(string text, string color, bool capitalize) => worldMessages.Add((text, color, capitalize));
+
+    private static ScreenBuffer CaptureWorldCell(ScreenBuffer buffer, int x, int y, string text, bool markup)
+    {
+        worldCells.Add((x, y, text, markup));
+        return buffer;
+    }
+
+    private static ScreenBuffer WorldDraw(ScreenBuffer buffer)
+    {
+        worldDraws++;
+        return buffer;
+    }
+
+    private static ScreenBuffer WorldBuffer(bool current) => null;
+    private static void WorldClear(ScreenBuffer buffer) { }
+
+    private static ConsoleKeys WorldKey(bool directions, bool actions, bool wait)
+        => worldDraws == 1 ? ConsoleKeys.MouseEvent : ConsoleKeys.Escape;
+
+    private static string WorldZoneName(ZoneManager manager, string id, bool indefinite, bool definite, bool stratum, bool mutate)
+    {
+        worldQueries.Add(id);
+        return worldQueries.Count == 1 ? "Test Place" : "Long Mod Place";
+    }
+
+    private static bool WorldEncounter(string faction, Zone zone, int level, int tier)
+    {
+        worldEncounter = (faction, level, tier);
+        return worldEncounterResult;
+    }
+
+    private static IEnumerable<CodeInstruction> CaptureWorldReport(IEnumerable<CodeInstruction> instructions)
+    {
+        foreach (var op in CapturePopulationOutputs(instructions))
+        {
+            if (op.operand is MethodInfo call)
+            {
+                string sink = call.DeclaringType == typeof(ScreenBuffer) ? call.Name switch
+                {
+                    nameof(ScreenBuffer.GetScrapBuffer1) => nameof(WorldBuffer),
+                    nameof(ScreenBuffer.Clear) => nameof(WorldClear),
+                    nameof(ScreenBuffer.WriteAt) => nameof(CaptureWorldCell),
+                    nameof(ScreenBuffer.Draw) => nameof(WorldDraw),
+                    _ => null,
+                } : call.Name switch
+                {
+                    "AddPlayerMessage" => nameof(CaptureWorldMessage),
+                    "getvk" => nameof(WorldKey),
+                    "GetZoneDisplayName" => nameof(WorldZoneName),
+                    "BuildFactionEncounter" => nameof(WorldEncounter),
+                    _ => null,
+                };
+                if (sink != null)
+                {
+                    op.opcode = OpCodes.Call;
+                    op.operand = EndingFixture(sink);
+                }
+            }
+            yield return op;
+        }
+    }
+
+    private static void VerifyWorldReports(bool chinese, XRLGame game)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.world-reports.fixture");
+        var oldManager = game.ZoneManager;
+        var oldPlayer = game.Player._Body;
+        var oldSystems = game.Systems;
+        var initialized = AccessTools.Field(typeof(BiomeManager), "Initialized");
+        var oldInitialized = initialized.GetValue(null);
+        var pool = AccessTools.Field(typeof(PsychicBiome), "Pool");
+        var oldPool = pool.GetValue(null);
+        var mouse = Keyboard.CurrentMouseEvent;
+        var oldMouse = (mouse.Event, mouse.x, mouse.y);
+        const string marker = "〔第2轮〕";
+        const string place = "QudL10n.RightPanel.PresentedPlace.Test Place";
+        initialized.SetValue(null, true);
+        var biomes = BiomeManager.Biomes;
+        bool hadPsychic = biomes.TryGetValue("Psychic", out IBiome oldPsychic);
+        try
+        {
+            foreach (var (type, name) in new[] { (typeof(PsychicBiome), "WishRootBiomes"), (typeof(BiomeManager), "DisplaySurfaceDistribution"),
+                (typeof(FindASiteDynamicQuestManager), "DynamicQuestWhere"), (typeof(FactionEncounters), "HandleFactionEncounterWish"),
+                (typeof(ReclamationSystem), "WishTimer"), (typeof(GolemHamsaSelection), "WishList") })
+                fixture.Patch(AccessTools.DeclaredMethod(type, name),
+                    transpiler: new HarmonyMethod(EndingFixture(nameof(CaptureWorldReport))) { priority = Priority.Last });
+            wishDetails = new();
+            worldMessages = new();
+            worldCells = new();
+            worldQueries = new();
+            populationClipboard = new();
+            worldDraws = 0;
+            var biome = new WorldBiomeFixture();
+            biomes.Add("FixtureBiome258", biome);
+            biomes["Psychic"] = new PsychicBiomeFixture { RootDepth = 3 };
+            var mutations = new List<MutationEntry>
+            {
+                new WorldMutationFixture { Name = "Test Sight" }, new WorldMutationFixture { Name = "Test Mind" },
+            };
+            pool.SetValue(null, mutations);
+            string[] expectedNames = ((PsychicBiome)biomes["Psychic"]).GetMutationsFor(513).Select(m => chinese
+                ? m.GetDisplayName().Replace("〔本轮〕", "") : m.Name).ToArray();
+            PsychicBiome.WishRootBiomes();
+            Check(wishDetails.Single() == (chinese ? "[11]：" + string.Join("、", expectedNames) + marker + "\n[12]：" + marker
+                : "[11]: " + string.Join(", ", expectedNames) + "\n[12]: "), "Psychic biome report changed depth, names or row order: " + wishDetails.Last());
+            wishDetails.Clear();
+            BiomeManager.DisplaySurfaceDistribution("UnknownBiome258");
+            Check(wishDetails.Single() == (chinese ? "未找到名为「UnknownBiome258」的生物群系。" + marker
+                : "No biome by name 'UnknownBiome258' found."), "Missing biome changed its lookup ID.");
+            wishDetails.Clear();
+            game.StringGameState.Add(place, "测试地点");
+            game.ZoneManager = new ZoneManager(game);
+            var zone = new Zone(1, 1) { ZoneWorld = "JoppaWorld" };
+            game.ZoneManager.CachedZones["JoppaWorld"] = zone;
+            (mouse.Event, mouse.x, mouse.y) = ("LeftClick", 0, 0);
+            BiomeManager.DisplaySurfaceDistribution("FixtureBiome258");
+            int total = Definitions.Width * Definitions.Height;
+            int percentage = (int)(2f / total * 100f);
+            Check(worldDraws == 2 && biome.Evaluations == total && worldQueries.Count == total, "Biome map changed the number of evaluations, cell queries or draws.");
+            Check(worldMessages.Single() == (chinese ? $"生物群系 FixtureBiome258 的覆盖量为 2/{total}（{percentage}%）。" + marker
+                : $"FixtureBiome258 biome: 2/{total}, {percentage}%.", "W", true), "Biome coverage changed its counts, color or calculation.");
+            Check(worldCells.SequenceEqual(new[] { (0, 0, "1", true), (0, 0, "1", true),
+                (0, 0, chinese ? "{{W|测试地点：1}}" + marker : "{{W|Test Place: 1}}", true),
+                (0, 1, chinese ? $"{{{{W|Long Mod Place：{total - 1}}}}}" + marker : $"{{{{W|Long Mod Place: {total - 1}}}}}", true) }),
+                "Biome map changed ordering, counts, markup or the clicked cell's name: " + string.Join(" | ", worldCells));
+
+            game.Systems = new List<IGameSystem>();
+            Check(FindASiteDynamicQuestManager.DynamicQuestWhere() && worldMessages.Count == 1, "Absent dynamic quest system emitted a report.");
+            game.Systems.Add(new FindASiteDynamicQuestManager.FindASiteDynamicQuestManagerSystem
+            {
+                quests = new()
+                {
+                    new() { zoneID = "world.1.2.0.0.14", secretID = "secret-15", questID = "=fixture=" },
+                    new() { zoneID = "world.3.2.0.0.10", secretID = null, questID = "quest-16" },
+                },
+            });
+            game.Systems.Add(new ReclamationSystem { Timer = -3 });
+            Check(FindASiteDynamicQuestManager.DynamicQuestWhere(), "Dynamic quest report changed the wish return value.");
+            ReclamationSystem.WishTimer();
+            Check(worldMessages.Skip(1).SequenceEqual((chinese ? new[]
+            {
+                "任务 =fixture= 位于区域 world.1.2.0.0.14，秘密 ID 为 secret-15。" + marker,
+                "任务 quest-16 位于区域 world.3.2.0.0.10，秘密 ID 为 —。" + marker, "距涅斐利姆抵达还有 -3 回合。" + marker,
+            } : new[] { "quest in world.1.2.0.0.14 secret id is secret-15 for quest =fixture=",
+                "quest in world.3.2.0.0.10 secret id is  for quest quest-16", "Turns until nephal arrives: -3" })
+                .Select(message => (message, (string)null, true))), "Quest reports changed raw IDs, report order, default color or signed timer: "
+                + string.Join(" | ", worldMessages));
+
+            var player = new GameObject();
+            AccessTools.Field(typeof(Zone), "_NewTier").SetValue(zone, 4);
+            player.Physics = new Physics { ParentObject = player, _CurrentCell = zone.GetCell(0, 0) };
+            game.Player._Body = player;
+            Match match = Regex.Match("Fixture Faction:2:17", "^([^:]+):(\\d+):(\\d+)$");
+            worldEncounterResult = true;
+            Check(FactionEncounters.HandleFactionEncounterWish(match) && wishDetails.Count == 0, "Successful faction encounter emitted a failure popup.");
+            worldEncounterResult = false;
+            Check(FactionEncounters.HandleFactionEncounterWish(match) && worldEncounter == ("Fixture Faction", 17, 2)
+                && wishDetails.Single() == (chinese ? "未找到派系「Fixture Faction」的成员。" + marker : "No members found for 'Fixture Faction'."),
+                "Faction report changed the original lookup, depth/tier or failure condition.");
+
+            wishDetails.Clear();
+            GolemHamsaSelection.WishList();
+            const string header = "Hamsa without defined effects\n-----";
+            string rawHierarchy = populationClipboard.Single();
+            Check(rawHierarchy.StartsWith(header, StringComparison.Ordinal) && wishDetails.Single() == (chinese
+                ? "未定义效果的哈姆萨\n-----" + rawHierarchy.Substring(header.Length) + marker : rawHierarchy),
+                "Hamsa report changed clipboard contents or the original hierarchy.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            biomes.Remove("FixtureBiome258");
+            if (hadPsychic)
+                biomes["Psychic"] = oldPsychic;
+            else
+                biomes.Remove("Psychic");
+            initialized.SetValue(null, oldInitialized);
+            pool.SetValue(null, oldPool);
+            game.ZoneManager = oldManager;
+            game.Player._Body = oldPlayer;
+            game.Systems = oldSystems;
+            game.StringGameState.Remove(place);
+            (mouse.Event, mouse.x, mouse.y) = oldMouse;
+        }
+        Console.WriteLine("World reports: psychic depth, biome clicks and totals, ordered quest locations, faction failure, timer and Hamsa clipboard.");
+    }
+
     private static void VerifyEndingDisplays(bool chinese, XRLCore core, string catalog)
     {
         const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
@@ -1946,6 +2164,7 @@ internal static partial class QuestPreviewProbe
             VerifyPlayerDisplaySources(chinese, game);
             VerifyAudioDiagnostics(chinese);
             VerifyFactoryAndStatistics(chinese, game);
+            VerifyWorldReports(chinese, game);
             VerifyThinWorldSceneText(chinese);
             Slice(credits, nameof(CreditsCaptionSlice));
             Slice(summary, nameof(SummaryCaptionSlice));

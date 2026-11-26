@@ -981,3 +981,9 @@
 060066D6,XRL.World.Statistic.AddShift,0.257.0,新增属性日志使用原格式参数,双语实跑原加值和诊断开关。
 060066D7,XRL.World.Statistic.RemoveShift,0.257.0,撤销属性日志保留原数额与所有者,双语实跑原减值回退。
 060066D8,XRL.World.Statistic.UpdateShift,0.257.0,更新属性日志保留旧值新值与差值,双语实跑跨越零值。
+0600706D,XRL.World.Biomes.PsychicBiome.WishRootBiomes,0.258.0,原深度与变异列表进入专用行模板,双语实跑空列表与带色变异显示。
+06007075,XRL.World.Biomes.BiomeManager.DisplaySurfaceDistribution,0.258.0,仅格式化缺失提示覆盖率和点击分区文字,双语实跑原计数与顺序及退出。
+060070A7,XRL.World.ZoneBuilders.FindASiteDynamicQuestManager.DynamicQuestWhere,0.258.0,格式化原区域秘密与任务 ID,双语实跑无任务系统和原报告顺序。
+060071AD,XRL.World.ZoneBuilders.FactionEncounters.HandleFactionEncounterWish,0.258.0,只翻译原生成失败分支,双语验证原派系 ID 等级与层级以及成功静默。
+060075A1,XRL.World.Quests.ReclamationSystem.WishTimer,0.258.0,原倒计时值交给模板,双语核对带符号值与日志颜色。
+06007657,XRL.World.Quests.GolemQuest.GolemHamsaSelection.WishList,0.258.0,弹窗翻译树标题并沿用原剪贴板输出,双语实跑树报表与原剪贴板。

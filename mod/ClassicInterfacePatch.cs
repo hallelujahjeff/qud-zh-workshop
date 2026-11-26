@@ -22,11 +22,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.Wish;
     using XRL.World;
     using XRL.World.Anatomy;
+    using XRL.World.Biomes;
     using XRL.World.Capabilities;
     using XRL.World.Parts;
+    using XRL.World.Quests;
     using XRL.World.Quests.GolemQuest;
     using XRL.World.Text;
     using XRL.World.Text.Delegates;
+    using XRL.World.ZoneBuilders;
     using Calendar = XRL.World.Calendar;
     using EndGame = XRL.World.Conversations.Parts.EndGame;
 
@@ -1209,6 +1212,135 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             op.opcode = OpCodes.Call;
             op.operand = AccessTools.DeclaredMethod(typeof(WishToolDisplayPatch), method);
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class WorldReportDisplayPatch
+    {
+        private const string HamsaHeader = "Hamsa without defined effects\n-----";
+        private static readonly MethodInfo ConcatThree = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat),
+            new[] { typeof(string), typeof(string), typeof(string) });
+        private static readonly MethodInfo ConcatArray = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+        private static readonly MethodInfo FormatArray = AccessTools.DeclaredMethod(typeof(string), nameof(string.Format), new[] { typeof(string), typeof(object[]) });
+        private static readonly MethodInfo FormatOne = AccessTools.DeclaredMethod(typeof(string), nameof(string.Format), new[] { typeof(string), typeof(object) });
+
+        private static bool TryFrame(string loc, string key, out string frame)
+            => DebugToolText.TryFind("QudL10n.RightPanelLog.LOC-" + loc, key, out frame);
+
+        private static TextBuilder DepthRow(TextBuilder output, int depth, List<MutationEntry> mutations)
+        {
+            if (!TryFrame("001525", "Depth", out string frame))
+                return output.Compound('[', '\n').Append(depth).Append("]: ").AppendRange(mutations.Select(mutation => mutation.Name), ", ");
+            var names = mutations.Select(mutation => NativeParameterReplacers.StripRoundMarks(mutation.GetDisplayName())).ToList();
+            return output.Compound(frame.StartReplace().SetArgument("depth", depth, Silent: true)
+                .SetArgument("mutations", names, Silent: true).ToString(), '\n');
+        }
+
+        private static string MissingBiome(string prefix, string biome, string suffix)
+            => TryFrame("001526", "Missing", out string frame)
+                ? frame.StartReplace().SetArgument("biome", biome ?? "", Silent: true).ToString()
+                : string.Concat(prefix, biome, suffix);
+
+        private static string Distribution(string format, object[] args)
+            => TryFrame("001527", "Distribution", out string frame)
+                ? frame.StartReplace().SetArgument("biome", args[0] ?? "", Silent: true).SetArgument("covered", args[1], Silent: true)
+                    .SetArgument("total", args[2], Silent: true).SetArgument("percent", args[3], Silent: true).ToString()
+                : string.Format(format, args);
+
+        private static string BiomeCount(string[] args)
+            => DebugToolText.TryFind("QudL10n.DebugTools.BiomeDistribution", "Count", out string frame)
+                ? frame.StartReplace().SetArgument("zone", PlaceText.PresentDecorated(args[1]), Silent: true)
+                    .SetArgument("count", args[3], Silent: true).ToString()
+                : string.Concat(args);
+
+        private static string QuestLocation(string[] args)
+            => TryFrame("001529", "Report", out string frame)
+                ? frame.StartReplace().SetArgument("zone", args[1] ?? "", Silent: true)
+                    .SetArgument("secret", string.IsNullOrEmpty(args[3]) ? "—" : args[3], Silent: true)
+                    .SetArgument("quest", args[5] ?? "", Silent: true).ToString()
+                : string.Concat(args);
+
+        private static string MissingFaction(string prefix, string faction, string suffix)
+            => TryFrame("001530", "Missing", out string frame)
+                ? frame.StartReplace().SetArgument("faction", faction ?? "", Silent: true).ToString()
+                : string.Concat(prefix, faction, suffix);
+
+        private static string ReinforcementTimer(string format, object rounds)
+            => TryFrame("001554", "Timer", out string frame) ? frame.StartReplace().SetArgument("rounds", rounds, Silent: true).ToString()
+                : string.Format(format, rounds);
+
+        private static string HamsaReport(string source)
+            => source.StartsWith(HamsaHeader, StringComparison.Ordinal) && TryFrame("001556", "Hierarchy", out string frame)
+                ? frame.StartReplace().SetArgument("hierarchy", source.Substring(HamsaHeader.Length), Silent: true).ToString()
+                : source;
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(PsychicBiome), nameof(PsychicBiome.WishRootBiomes));
+            yield return AccessTools.DeclaredMethod(typeof(BiomeManager), nameof(BiomeManager.DisplaySurfaceDistribution));
+            yield return AccessTools.DeclaredMethod(typeof(FindASiteDynamicQuestManager), nameof(FindASiteDynamicQuestManager.DynamicQuestWhere));
+            yield return AccessTools.DeclaredMethod(typeof(FactionEncounters), nameof(FactionEncounters.HandleFactionEncounterWish));
+            yield return AccessTools.DeclaredMethod(typeof(ReclamationSystem), nameof(ReclamationSystem.WishTimer));
+            yield return AccessTools.DeclaredMethod(typeof(GolemHamsaSelection), nameof(GolemHamsaSelection.WishList));
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            switch (original.Name)
+            {
+                case nameof(PsychicBiome.WishRootBiomes):
+                    BindDepthRow(code);
+                    break;
+                case nameof(BiomeManager.DisplaySurfaceDistribution):
+                    BindCall(code, "No biome by name '", ConcatThree, nameof(MissingBiome));
+                    BindCall(code, "{0} biome: {1}/{2}, {3}%.", FormatArray, nameof(Distribution));
+                    BindCall(code, "{{W|", ConcatArray, nameof(BiomeCount));
+                    break;
+                case nameof(FindASiteDynamicQuestManager.DynamicQuestWhere):
+                    BindCall(code, "quest in ", ConcatArray, nameof(QuestLocation));
+                    break;
+                case nameof(FactionEncounters.HandleFactionEncounterWish):
+                    BindCall(code, "No members found for '", ConcatThree, nameof(MissingFaction));
+                    break;
+                case nameof(ReclamationSystem.WishTimer):
+                    BindCall(code, "Turns until nephal arrives: {0}", FormatOne, nameof(ReinforcementTimer));
+                    break;
+                case nameof(GolemHamsaSelection.WishList):
+                    var clipboard = AccessTools.DeclaredMethod(typeof(ClipboardHelper), nameof(ClipboardHelper.SetClipboardData), new[] { typeof(string) });
+                    int copy = code.FindIndex(op => op.Calls(clipboard));
+                    if (copy > 0 && code[copy - 1].opcode == OpCodes.Dup)
+                        code.Insert(copy + 1, CodeInstruction.Call(typeof(WorldReportDisplayPatch), nameof(HamsaReport)));
+                    break;
+            }
+            return code;
+        }
+
+        private static void BindCall(List<CodeInstruction> code, string literal, MethodInfo formatter, string adapter)
+        {
+            int anchor = code.FindIndex(op => op.LoadsConstant(literal));
+            int site = anchor < 0 ? -1 : code.FindIndex(anchor + 1, op => op.Calls(formatter));
+            if (site >= 0)
+                code[site].operand = AccessTools.DeclaredMethod(typeof(WorldReportDisplayPatch), adapter);
+        }
+
+        private static void BindDepthRow(List<CodeInstruction> code)
+        {
+            var compound = AccessTools.DeclaredMethod(typeof(TextBuilder), nameof(TextBuilder.Compound), new[] { typeof(char), typeof(char) });
+            var getMutations = AccessTools.DeclaredMethod(typeof(PsychicBiome), nameof(PsychicBiome.GetMutationsFor));
+            var appendRange = AccessTools.DeclaredMethod(typeof(TextBuilder), nameof(TextBuilder.AppendRange),
+                new[] { typeof(IEnumerable<string>), typeof(string) });
+            int sep = code.FindIndex(op => op.LoadsConstant("]: "));
+            if (sep < 8 || !code[sep - 5].Calls(compound) || !code[sep + 6].Calls(getMutations)
+                || !code[sep + 17].LoadsConstant(", ") || !code[sep + 18].Calls(appendRange))
+                return;
+
+            // Keep the original builder, depth and biome lookup. Drop the stock selector with its internal branch.
+            code.RemoveRange(sep + 7, 12);
+            code.Insert(sep + 7, CodeInstruction.Call(typeof(WorldReportDisplayPatch), nameof(DepthRow)));
+            code.RemoveRange(sep - 1, 5);
+            code.RemoveRange(sep - 7, 3);
         }
     }
 
