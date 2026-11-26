@@ -158,8 +158,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal static Description Inspecting;
 
         private static string Project(string raw, Description description, string context)
-            => QuestText.IsChinese && (Inspecting == description || context == "Tinkering")
-                && !string.IsNullOrEmpty(raw) && Strings.TryGetString(Scope, raw, out string text) ? text : raw;
+        {
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(raw))
+                return raw;
+            if (description.ParentObject?.GetStringProperty("EvilTwin") == "true"
+                && ScopedStringLoadPatch.TryGet("QudL10n.CombatDamage.TwinInspection", raw, out string twin))
+                return twin;
+            return (Inspecting == description || context == "Tinkering") && Strings.TryGetString(Scope, raw, out string text)
+                ? text : raw;
+        }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {

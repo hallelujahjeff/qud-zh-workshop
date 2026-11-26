@@ -218,6 +218,7 @@ internal static partial class QuestPreviewProbe
         core.Game.StringGameState = new Dictionary<string, string>();
         try
         {
+            VerifySummoningCurio(chinese);
             var missing = new HistoricEntitySnapshot();
             var literal = new HistoricEntitySnapshot();
             literal.setProperty("name", "unknown");
@@ -241,6 +242,10 @@ internal static partial class QuestPreviewProbe
             fixture.Patch(replica, transpiler: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), nameof(ReplicaNoticeSlice))) {
                 priority = Priority.Last
             });
+            string defect = EvilTwin.DEFECT_MESSAGE;
+            Check(defect == (chinese ? "{{c|你察觉到附近有一股邪恶的气息。}}" : "{{c|You sense a sinister presence nearby.}}")
+                && EvilTwin.CreateEvilTwin(player, EvilTwin.DEFECT_PREFIX, Message: defect, Actor: player) && lastPopup == defect,
+                "The original defect warning missed the native localization or its popup.");
             foreach (var (raw, expected) in new[] {
                 ("{{c|You sense a diminutive presence nearby.}}", "{{c|你察觉到附近有个小小的身影。}}"),
                 ("{{c|You sense a shadowy presence nearby.}}", "{{c|你感觉到附近有一道幽影。}}"),
@@ -285,6 +290,80 @@ internal static partial class QuestPreviewProbe
             fixture.Unpatch(replica, HarmonyPatchType.Transpiler, fixture.Id);
         }
         System.Console.WriteLine("Remaining notices: stock missing location labels, 2 replica popups, baetyl reward types and compound promises verified.");
+    }
+
+    private static GameObject curioSample;
+    private static int curioSamples, curioRetired;
+
+    private static bool MakeCurioSample(string Blueprint, ref GameObject __result)
+    {
+        Check(Blueprint == "Fixture Summon", "Curio changed its original creature blueprint.");
+        curioSamples++;
+        __result = curioSample;
+        return false;
+    }
+
+    private static bool RetireCurioSample(GameObject __instance, ref bool __result)
+    {
+        if (__instance != curioSample)
+            return true;
+        curioRetired++;
+        __result = true;
+        return false;
+    }
+
+    private static void VerifySummoningCurio(bool chinese)
+    {
+        const string popupContext = "SummoningCurio ActivateCurio Popup";
+        const string popup = "You activate the curio and toss it on the ground. It erupts into a throng of tiny polygons, which amalgamate into a fully formed =creature.displayNameOnlyDirect|strip=.";
+        var fixture = new Harmony("qud.zh.curio-fixture");
+        var factory = AccessTools.Field(typeof(GameObjectFactory), "_Factory");
+        object previous = factory.GetValue(null);
+        void Bind(MethodBase method, string prefix) => fixture.Patch(method,
+            prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), prefix)));
+        try
+        {
+            factory.SetValue(null, Blank<GameObjectFactory>());
+            Bind(AccessTools.Method(typeof(GameObjectFactory), nameof(GameObjectFactory.CreateSampleObject),
+                new[] { typeof(string), typeof(Action<GameObject>) }), nameof(MakeCurioSample));
+            Bind(AccessTools.Method(typeof(GameObject), nameof(GameObject.Obliterate)), nameof(RetireCurioSample));
+            var producer = AccessTools.DeclaredMethod(typeof(SummoningCurio), nameof(SummoningCurio.HandleEvent), new[] { typeof(InventoryActionEvent) });
+            var selection = AccessTools.Field(typeof(SummoningCurio), nameof(SummoningCurio.TargetLabelCache));
+            var code = PatchProcessor.GetOriginalInstructions(producer);
+            Check(code.Any(op => op.LoadsField(selection)) && code.Any(op => op.LoadsConstant(popupContext))
+                && code.Any(op => op.LoadsConstant(popup)) && code.Any(op => op.Calls(AccessTools.Method(typeof(Popup), nameof(Popup.Show)))),
+                "The original summoning picker or activation popup stopped using its stock fields.");
+            foreach (var (name, known) in new[] { (chinese ? "咬颚兽" : "snapjaw", true), ("Custom creature", false) })
+            {
+                string raw = "{{G|" + name + "}}" + (known && chinese ? "〔本轮〕" : "");
+                curioSample = new GameObject { Render = new Render { DisplayName = raw } };
+                GC.SuppressFinalize(curioSample);
+                curioSample.SetBlueprint(new GameObjectBlueprint { Name = "Fixture Summon", Tags = new Dictionary<string, string>() });
+                curioRetired = curioSamples = 0;
+                var curio = new SummoningCurio { Creature = "Fixture Summon" };
+                curio.ResolveNames();
+                curio.ResolveNames();
+                string rules = chinese ? "制造出" + name + "，并改造其认知，使其对你抱有好感。" + StatusMark
+                    : "Fabricates one " + name + ", cognitively altered to like you.";
+                string title = chinese ? "制造" + name + StatusMark : "Fabricate " + name;
+                var description = new GetShortDescriptionEvent();
+                curio.HandleEvent(description);
+                Check(curioSamples == 1 && curioRetired == 1 && curio.TargetLabelCache == title && curio.RulesPostfixCache == rules
+                    && description.Postfix.ToString().Contains(rules) && curio.Creature == "Fixture Summon"
+                    && curioSample.Render.DisplayName == raw, "Curio lost its creature display, inspection rule or cached target title.");
+                string announcement = Strings._T(popupContext, popup).SetArgument("creature", curioSample).ToString();
+                string expected = chinese ? "你启动奇物，把它扔到地上。它迸散成无数细小的多边形，聚合成" + name + "的完整形体。" + StatusMark
+                    : popup.Replace("=creature.displayNameOnlyDirect|strip=", name);
+                Check(announcement == expected, "The original summoning popup template lost its name: " + announcement);
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            factory.SetValue(null, previous);
+            curioSample = null;
+        }
+        Console.WriteLine("Summoning curio: original preview cache, inspection rule, target caption and completion template verified.");
     }
 
     private sealed class SharedObservationFixture : JournalObservation

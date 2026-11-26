@@ -53,6 +53,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 pending[(context, id)] = (text, order);
         }
 
+        internal static bool TryGet(string context, string id, out string text)
+            => ContextStrings(context).TryGetValue(id, out text);
+
         private static void Store(string context, string id, string text, int? order)
         {
             ContextStrings(context)[id] = text;

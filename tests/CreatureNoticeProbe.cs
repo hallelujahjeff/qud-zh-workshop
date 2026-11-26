@@ -18,6 +18,7 @@ using XRL.World.Conversations;
 using XRL.World.Conversations.Parts;
 using XRL.World.Effects;
 using XRL.World.Parts;
+using XRL.World.Parts.Mutation;
 using XRL.World.Text;
 
 internal static partial class QuestPreviewProbe
@@ -900,6 +901,11 @@ internal static partial class QuestPreviewProbe
         if (chinese)
             Speak("［舍金纳转向你，双臂张开。］", "舍金纳转向你，双臂张开。" + StatusMark);
         const string clone = "*You make small talk with =player.reflexive=.";
+        var createCopy = AccessTools.DeclaredMethod(typeof(TemporalFugue), nameof(TemporalFugue.CreateFugueCopyOf));
+        var copyCode = PatchProcessor.GetOriginalInstructions(createCopy);
+        Check(Enumerable.Range(1, copyCode.Count - 1).Any(i => copyCode[i - 1].LoadsConstant(clone)
+            && copyCode[i].operand is System.Reflection.ConstructorInfo ctor && ctor.DeclaringType == typeof(Chat)),
+            "Temporal Fugue no longer sends its original copy dialogue to the stock Chat constructor.");
         Speak(clone, chinese ? "你和自己闲聊了几句。" + StatusMark : GameText.VariableReplace(clone[1..], creature));
         chat.ShowInShortDescription = true;
         Speak("招牌内容", chinese ? "{{G|软泥怪}}上写着：{{|「招牌内容」}}" + StatusMark : NameLine("招牌内容"));

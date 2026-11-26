@@ -89,6 +89,31 @@ internal static partial class QuestPreviewProbe
             }
             description._Short = "A player-authored description.";
             Check(description.GetLongDescription() == description._Short, "An unrelated description was changed.");
+            foreach (var (raw, localized) in new[] {
+                ("It's evil you.", "那是邪恶的你。"), ("It's shadow you.", "那是你的影子分身。"),
+                ("It's negative you.", "那是反相的你。"), ("It's miniature you.", "那是缩小版的你。"),
+                ("It's refracted you.", "那是你的折射分身。"),
+                ("A custom description of her twin.", null),
+            })
+            {
+                description._Short = raw;
+                subjectActor.RemoveStringProperty("EvilTwin");
+                string baseline = chinese && XRL.Language.Strings.TryGetString("QudNativeReview Description Short", raw, out string found)
+                    ? found : raw;
+                Check(description.GetLongDescription() == baseline && description.GetShortDescription(AsIfKnown: true, NoConfusion: true) == raw,
+                    "A non-replica reused the new replica translation: " + description.GetLongDescription());
+                subjectActor.SetStringProperty("EvilTwin", "true");
+                string expected = chinese && localized != null ? localized + StatusMark : raw;
+                Check(description.GetShortDescription(AsIfKnown: true, NoConfusion: true) == expected
+                    && description.GetLongDescription() == (localized == null ? baseline : expected) && description._Short == raw,
+                    "The replica inspection lost the original description or its localized display: " + description.GetLongDescription());
+            }
+            subjectActor.RemoveStringProperty("EvilTwin");
+            var construction = new XRL.World.Units.GameObjectCloneUnit();
+            string constructionRule = chinese ? "生成时会在附近格子里出现一个复制体。" + StatusMark
+                : "Spawns with a copy in a nearby cell";
+            Check(construction.GetDescription() == constructionRule && construction.GetDescription(Inscription: true) == constructionRule,
+                "The original construction copy unit lost its rule.");
 
             string Replace(string frame, string value) => frame.StartReplace().SetArgument("text", value).ToString();
             foreach (var (raw, expected) in new[] {

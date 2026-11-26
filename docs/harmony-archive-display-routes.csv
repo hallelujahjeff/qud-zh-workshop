@@ -532,3 +532,9 @@
 0600CBE2,XRL.World.Parts.Mutation.MultiHorns.PerformCharge,0.187.0,破坏性冲锋伤害,核对四种原伤害字符串汇入同一 TakeDamage 入口。双语实跑伤害日志、零伤害和原因片段
 06008A71,XRL.World.Effects.LatchedOnto.WhatSubjectIsHeldBy,0.187.0,钳制来源回退,武器消失后沿用原清除引用。双语实跑移动拦截和成功挣脱的两个出口
 06009A78,XRL.World.Parts.EngulfingClones.FireEvent,0.187.0,核验折射克隆已有覆盖,原调用实跑单个、多个和常态晶格阻断。核对尝试次数、冷却及参与角色
+0600C767,XRL.World.Parts.Mutation.EvilTwin.CreateEvilTwin,0.188.0,分身出现及检视描述,实跑原弹窗键。五类分身在检视时使用专属简述并保留存储正文
+06006DB2,XRL.World.Units.GameObjectCloneUnit.GetDescription,0.188.0,生成复制体规则,双语实跑普通说明及刻文说明
+0600AD66,XRL.World.Parts.SummoningCurio.HandleEvent,0.188.0,召唤奇物文字,核对原生完成模板、检视规则和选点标题。实跑样本创建与复用
+0600CA10,XRL.World.Parts.Mutation.TemporalFugue.Mutate,0.188.0,核验错位能力显示,双语实跑时间和量子错位的原注册与移除。核对命令和显示
+0600CA0C,XRL.World.Parts.Mutation.TemporalFugue.CreateFugueCopyOf,0.188.0,核验分身闲聊,核对实际 Chat 构造参数及其共用显示
+0600BB3E,XRL.World.Parts.Temporary.Expire,0.188.0,核验临时分身退场,实跑原可见、隐蔽与静默条件。保留消失日志与原销毁原因

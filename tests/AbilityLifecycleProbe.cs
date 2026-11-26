@@ -113,6 +113,7 @@ internal static partial class QuestPreviewProbe
                 && added.DisplayName == "Conk" && added.Class == "Skills", "Wrong acquired ability popup or identity: " + lastPopup);
             Record("acquired popup", lastPopup);
             VerifyStanceAndMutationAbilities(chinese, actor, Record);
+            VerifyFugueAbilities(chinese, actor, Record);
             VerifyAbilityRecoilerNames(chinese, actor, core.Game, Record);
             VerifyRecoilAbilityPrompts(chinese, actor, Record);
             if (AccessTools.TypeByName(PatchNamespace + "InventoryAbilityEditDisplayPatch") != null)
@@ -233,6 +234,31 @@ internal static partial class QuestPreviewProbe
             VerifyAbilityCooldown(chinese, chinese ? workshop : stock, Record);
         File.WriteAllLines(Path.Combine(auditDirectory, "harmony-ability-lifecycle-" + (chinese ? "zh" : "en") + ".csv"), audit);
         System.Console.WriteLine("Ability lifecycle: gained and silent registration, cooldown and disabled branches, modern display, 21 warnings and two self-target prompts passed.");
+    }
+
+    private static void VerifyFugueAbilities(bool chinese, GameObject actor, Action<string, string> record)
+    {
+        foreach (var (mutation, command, raw, localized) in new[] {
+            (new TemporalFugue(), "CommandTemporalFugue", "Temporal Fugue", "时间错位"),
+            ((TemporalFugue)new QuantumFugue(), "CommandQuantumFugue", "Quantum Fugue", "量子错位"),
+        })
+        {
+            mutation.ParentObject = actor;
+            mutation.SetDisplayName(raw);
+            var definition = new MutationEntry { Name = raw, Type = "Mental" };
+            AccessTools.Field(typeof(BaseMutation), "_Entry").SetValue(mutation, definition);
+            AccessTools.Field(typeof(MutationEntry), "_Mutation").SetValue(definition, mutation);
+            lastPopup = null;
+            Check(mutation.Mutate(actor, 1), "A stock fugue mutation failed to register.");
+            var entry = actor.GetActivatedAbility(mutation.ActivatedAbilityID);
+            string shown = chinese ? localized : raw;
+            Check(entry != null && entry.Command == command && entry.DisplayName == raw && entry.Class == mutation.AbilityClass
+                && AbilityStatusText.AbilityName(entry) == shown && lastPopup?.Contains("{{Y|" + shown + "}}") == true,
+                "The fugue ability used a different command, raw name or localized display: " + lastPopup);
+            record(command, lastPopup);
+            Check(mutation.Unmutate(actor) && actor.Abilities.GetAbilityByCommand(command) == null,
+                "Fugue unregistration left an extra active ability.");
+        }
     }
 
     private static void VerifyStanceAndMutationAbilities(bool chinese, GameObject actor, Action<string, string> record)

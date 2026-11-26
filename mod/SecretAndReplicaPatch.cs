@@ -14,6 +14,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Parts;
     using XRL.World.Parts.Mutation;
     using XRL.World.Text;
+    using XRL.World.Units;
 
     [HarmonyPatch(typeof(EvilTwin), nameof(EvilTwin.CreateEvilTwin))]
     internal static class ReplicaPresencePatch
@@ -38,6 +39,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 code.Insert(sites[0] + 1, CodeInstruction.Call(typeof(ReplicaPresencePatch), nameof(Message)));
             return code;
         }
+    }
+
+    [HarmonyPatch(typeof(GameObjectCloneUnit), nameof(GameObjectCloneUnit.GetDescription))]
+    internal static class CloneUnitDescriptionPatch
+    {
+        private static void Postfix(ref string __result)
+            => __result = ClassicInterfaceText.Find("QudL10n.QuestJournal.ConstructionUnit", __result) ?? __result;
     }
 
     [HarmonyPatch(typeof(RandomAltarBaetyl), nameof(RandomAltarBaetyl.GetRewardDescription))]

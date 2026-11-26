@@ -3142,6 +3142,74 @@ internal static partial class QuestPreviewProbe
         Console.WriteLine("Refraction: original single and multiple clone outcomes and both sides of the transit veto verified.");
     }
 
+    private static (int Count, string Reason) temporaryRemoval;
+
+    private static bool CaptureTemporaryRemoval(GameObject __instance, string Reason, bool Silent, ref bool __result)
+    {
+        if (__instance != feedback.Actor)
+            return true;
+        Check(Silent, "Temporary expiry changed the original quiet obliteration argument.");
+        temporaryRemoval = (temporaryRemoval.Count + 1, Reason);
+        __result = true;
+        return false;
+    }
+
+    private static void VerifyTemporaryDisplays(bool chinese, GameObject replica)
+    {
+        var fixture = new Harmony("qud.zh.temporary-display-fixture");
+        void Bind(MethodBase target, string prefix) => fixture.Patch(target,
+            prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), prefix)));
+        var expectation = AccessTools.Field(typeof(XRL.World.Capabilities.Messaging), "NextMessageTest");
+        object saved = expectation.GetValue(null);
+        var cell = replica.Physics._CurrentCell;
+        bool priorNativeEmit = damageUsesNativeEmit;
+        try
+        {
+            damageUsesNativeEmit = true;
+            Bind(AccessTools.Method(typeof(GameObject), nameof(GameObject.Obliterate)), nameof(CaptureTemporaryRemoval));
+            Bind(AccessTools.Method(typeof(GameObject), nameof(GameObject.ParticleBlip)), nameof(SkipConsumedUi));
+            foreach (var (stabilized, silent, visible) in new[] { (false, false, true), (false, false, false), (false, true, true), (true, false, true) })
+            {
+                replica.Physics._CurrentCell = cell;
+                feedback = new StatusFeedbackFixture { Actor = replica, Visible = visible };
+                var lifetime = new XRL.World.Parts.Temporary { ParentObject = replica, TurnInto = "*fugue" };
+                stepOutput.Clear();
+                temporaryRemoval = default;
+                expectation.SetValue(null, null);
+                if (stabilized)
+                {
+                    var action = new RealityStabilizeEvent { Effect = new RealityStabilized { Strength = 100 } };
+                    Check(!lifetime.HandleEvent(action) && action.CanDestroy && action.Relevant, "Reality stabilization no longer expires a fugue copy.");
+                }
+                else
+                    lifetime.Expire(silent);
+                string expectedCause = Strings._S("Temporary - Death Reason", "Faded from existence.");
+                Check(temporaryRemoval == (1, expectedCause), "The expire path changed its original death reason.");
+                bool message = visible && !silent;
+                if (!message)
+                    Check(stepOutput.Count == 0, "A hidden or silent temporary copy emitted a disappearance notice.");
+                else
+                {
+                    string line = stepOutput.Count == 1 ? ColorUtility.StripFormatting(stepOutput[0].Message) : "";
+                    Check(stepOutput.Count == 1 && stepOutput[0].Channel == "log"
+                        && (chinese ? line.Contains("旅伴") && line.EndsWith("消失了。", StringComparison.Ordinal)
+                            && (!stabilized || line.Contains("世界线"))
+                            : line.Contains(stabilized ? "worldline through spacetime" : "disappears", StringComparison.OrdinalIgnoreCase)),
+                        "A temporary copy missed its native disappearance message: " + string.Join(" / ", stepOutput));
+                }
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            expectation.SetValue(null, saved);
+            damageUsesNativeEmit = priorNativeEmit;
+            temporaryRemoval = default;
+            stepOutput.Clear();
+        }
+        Console.WriteLine("Temporary copies: original expiry and stabilization, hidden/silent behavior and oblivion reason verified.");
+    }
+
     private static void VerifyEquipmentStates(bool chinese, GameObject player, GameObject other)
     {
         string Text(string zh, string en) => chinese ? zh + StatusMark : en;
@@ -6044,6 +6112,8 @@ internal static partial class QuestPreviewProbe
                     new[] { typeof(GameObject), typeof(string) }), nameof(ContainmentShowFailure));
                 ContainmentPrefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.Fail), new[] { typeof(string) }), nameof(ContainmentFail));
                 VerifyRefractionNotices(chinese, Start(), Person(false, mobile: true, feet: true));
+                Start();
+                VerifyTemporaryDisplays(chinese, Person(false, mobile: true, feet: true));
                 VerifyContainmentActions(chinese, Start(), Person(false, mobile: true, feet: true), Person(false, mobile: false, feet: false));
                 VerifyEnclosureRules(chinese, Person(false, mobile: false, feet: false));
             }

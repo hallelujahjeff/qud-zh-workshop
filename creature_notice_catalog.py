@@ -17,6 +17,13 @@ MAGNETIC_PULSE = PREFIX + "MagneticPulse"
 EXTRADIMENSIONAL_LOOT = PREFIX + "LOC-004604"
 PET_FAILURE = PREFIX + "PetFailure"
 DEMEANOR = "QudL10n.Character.Demeanor"
+TWIN_INSPECTION = "QudL10n.CombatDamage.TwinInspection"
+CONSTRUCTION_UNIT = "QudL10n.QuestJournal.ConstructionUnit"
+CURIO = {
+    "SummoningCurio RulesPostfix ShortDescription": ("Rules", "Fabricates one =creature.displayNameOnlyDirect|strip=, cognitively altered to like you."),
+    "SummoningCurio TargetPicker Label": ("Target", "Fabricate =creature.displayNameOnlyDirect|strip="),
+    "SummoningCurio ActivateCurio Popup": ("Summoned", "You activate the curio and toss it on the ground. It erupts into a throng of tiny polygons, which amalgamate into a fully formed =creature.displayNameOnlyDirect|strip=."),
+}
 GLOAMING = {
     PREFIX + "LOC-004487": ("Statement",),
     PREFIX + "LOC-004488": ("MapNote", "OtherNote"),
@@ -25,7 +32,7 @@ GLOAMING = {
 }
 RUNTIME_FIELDS = (FIELDS - {PREFIX + "Nest.SpawnMessage", PREFIX + "Nest.CollapseMessage"}) | {
     PREFIX + "LOC-002991", "QudL10n.LOC-002985.ordinary", SLUDGE_CHRONICLE, SERMON, SCAVENGING, MAGNETIC_PULSE,
-    PET_FAILURE, DEMEANOR, EXTRADIMENSIONAL_LOOT, *GLOAMING, *EITHER_OR_SCOPES,
+    PET_FAILURE, DEMEANOR, EXTRADIMENSIONAL_LOOT, TWIN_INSPECTION, CONSTRUCTION_UNIT, *CURIO, *GLOAMING, *EITHER_OR_SCOPES,
 }
 SERMON_DEFAULTS = {
     "Say": ("QudL10n.LOC-011806", "=speaker.T= =speaker.verb:say= {{W|'=line='}}"),
@@ -81,11 +88,21 @@ def add_pet_responses(entries, merged):
 
 def add(catalog, merged):
     root = ET.fromstring(catalog)
-    existing = {(node.get("Context") or "", node.get("ID")) for node in root.iter("string")}
+    existing = {(node.get("Context") or "", node.get("ID")): node for node in root.iter("string")}
     inputs = source_index(merged)
     entries = {key: CLEAN.sub("", value(node)) for key, node in inputs.items() if key[0] in FIELDS}
     if {key[0] for key in entries} != FIELDS:
         raise ValueError("Missing reviewed creature message scope.")
+    entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items()
+                    if key[0] in {TWIN_INSPECTION, CONSTRUCTION_UNIT}})
+    entries[TWIN_INSPECTION, "It's refracted you."] = "那是你的折射分身。"
+    for context, (key, raw) in CURIO.items():
+        text = CLEAN.sub("", value(inputs["QudL10n.ItemEquipment.GeneratedName.SummoningCurio", key]))
+        frame = text.replace("=creature=", "=creature.basename:asIfKnown|strip|reviewZhWithoutMark=")
+        if (context, raw) in existing:
+            existing[context, raw].set("Value", frame + MARK)
+        else:
+            entries[context, raw] = frame
     for context, key in ((PREFIX + "LOC-002991", "Catalyzed"),
                          ("QudL10n.LOC-002985.ordinary", "The =liquidName= catalyzes =oldName= into =newReference=.")):
         entries[context, key] = CLEAN.sub("", value(inputs[context, key])).replace("|reviewZhReference|reviewZhWithoutMark", "")
