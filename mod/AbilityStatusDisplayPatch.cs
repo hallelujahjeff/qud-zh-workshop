@@ -102,6 +102,21 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static string DynamicName(ActivatedAbilityEntry ability, string command, string source)
         {
+            if (command == "CommandFlyToggle")
+            {
+                const string scope = "QudL10n.LOC-008571";
+                const string prefix = "Fly (";
+                if (source == "Fly")
+                    return ClassicInterfaceText.Find(scope, source);
+                if (source.StartsWith(prefix, StringComparison.Ordinal) && source.EndsWith(")", StringComparison.Ordinal)
+                    && ClassicInterfaceText.Find(scope, "Fly (=sourceName=)") is string frame)
+                {
+                    string name = source[prefix.Length..^1];
+                    if (ability.Command == "CommandActivateCathedraFlight" && name == "Cathedra")
+                        name = ClassicInterfaceText.Find(scope + ".Source", name) ?? name;
+                    return frame.StartReplace().SetArgument("sourceName", NativeParameterReplacers.StripRoundMarks(name), Silent: true).ToString();
+                }
+            }
             if (command == "CommandQuillFling" || command == "CommandClone")
             {
                 bool quill = command == "CommandQuillFling";

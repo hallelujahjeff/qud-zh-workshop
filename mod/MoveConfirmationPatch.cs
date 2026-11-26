@@ -16,6 +16,56 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using Strings = XRL.Language.Strings;
 
     [HarmonyPatch]
+    internal static class FlightNoticePatch
+    {
+        private const string Underground = "You can't fly underground!";
+        private const string Panel = "QudL10n.RightPanelLog.LOC-";
+        private static readonly (string Method, string Tail, string Loc)[] Routes = {
+            (nameof(Flight.StartFlying), " flying.", "001201"),
+            (nameof(Flight.StopFlying), " to the ground.", "001204"),
+            (nameof(Flight.Land), " to the ground.", "001204"),
+            (nameof(Flight.FailFlying), " to the ground.", "001209"),
+        };
+
+        private static IEnumerable<MethodBase> TargetMethods()
+            => Routes.Select(route => AccessTools.DeclaredMethod(typeof(Flight), route.Method));
+
+        private static string Refusal(string original)
+            => ClassicInterfaceText.Find("QudL10n.RightPanelLog.FlightFailure", original) ?? original;
+
+        private static string Observation(string original, GameObject actor, string loc)
+        {
+            string template = ClassicInterfaceText.Find(Panel + loc, "Statement");
+            return template == null ? original : template.StartReplace()
+                .SetArgument("actor", NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Name(actor)), Silent: true).ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var route = Routes.Single(item => item.Method == original.Name);
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+            var fail = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Fail), new[] { typeof(string) });
+            var host = typeof(FlightNoticePatch);
+            for (int i = 0; i < code.Count; i++)
+            {
+                yield return code[i];
+                if (i + 1 < code.Count && route.Method == nameof(Flight.StartFlying) && code[i].LoadsConstant(Underground)
+                    && code[i + 1].Calls(fail) && PlaceNameGenerationPatch.Unlabelled(code[i + 1]))
+                    yield return CodeInstruction.Call(host, nameof(Refusal));
+                if (i < 2 || i + 1 >= code.Count || !code[i].Calls(concat) || !code[i - 1].LoadsConstant(route.Tail)
+                    || code[i - 2].operand is not MethodInfo verb || verb.DeclaringType != typeof(GameObject) || verb.Name != nameof(GameObject.Does)
+                    || !PlaceNameGenerationPatch.Unlabelled(code[i + 1]) || !code.Skip(i + 1).Take(4).Any(op => op.operand is MethodInfo call
+                        && call.DeclaringType == typeof(MessageQueue) && call.Name == nameof(MessageQueue.AddPlayerMessage)))
+                    continue;
+                yield return CodeInstruction.LoadArgument(route.Method == nameof(Flight.Land) ? 0 : 1);
+                yield return new CodeInstruction(OpCodes.Ldstr, route.Loc);
+                yield return CodeInstruction.Call(host, nameof(Observation));
+            }
+        }
+    }
+
+    [HarmonyPatch]
     internal static class MoveConfirmationPatch
     {
         private const string LiquidScope = "QudL10n.RightPanelLog.LOC-000846";

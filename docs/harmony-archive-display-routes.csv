@@ -650,3 +650,9 @@
 0600C339,XRL.World.Parts.Skill.Axe_Decapitate.Decapitate,0.205.0,核验斩首和致命断肢死因,两条原原因绑定攻击者并回放带颜色的角色名。
 0600CC44,XRL.World.Parts.Mutation.StoneGaze.FireLine,0.205.0,核验石化死因,回放原原因并用带颜色的施术者名称。
 06009D40,XRL.World.Parts.Stomach.HandleEvent,0.205.0,核验缺水死因,原生查表结果经 CheckHP 进入死亡显示。实跑原成就及结算。
+06006F38,XRL.World.Capabilities.Flight.AbilitySetup,0.206.0,在共用能力名称出口呈现飞行来源,实跑原注册、四种来源和移除。保留原命令、名称字段及带色自定义来源。
+06006F41,XRL.World.Capabilities.Flight.StartFlying,0.206.0,地下禁飞与旁观起飞,实跑原弹窗、原可见和不可见分支及既有俯冲名称。
+06006F43,XRL.World.Capabilities.Flight.StopFlying,0.206.0,旁观主动降落日志,双语实跑原可见性、静默和效果移除。
+06006F45,XRL.World.Capabilities.Flight.Land,0.206.0,旁观着陆日志,复用原主动降落译文并验证原调用无重复日志。
+06006F46,XRL.World.Capabilities.Flight.FailFlying,0.206.0,旁观坠地日志,双语实跑飞行失效及原可见条件。
+060090BF,XRL.World.Parts.Description.GetShortDescription,0.206.0,竖井崖沿检查文案,实跑两条原地形刷新路径。共用名称与描述入口保留原地形字段和下落规则。

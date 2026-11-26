@@ -34,6 +34,18 @@ def add_movement_notices(catalog, merged):
     if counts != MOVEMENT_SCOPES:
         raise ValueError(f"Incomplete movement notices: {counts}")
     add(MOVEMENT, "MarkedInterrupt", CLEAN.sub("", value(sources["AutoAct Interrupt Message", "MarkedCause"])).replace("=action=", "=autoActDescription="))
+    for scope, key in (
+        ("QudL10n.RightPanelLog.FlightFailure", "You can't fly underground!"),
+        ("QudL10n.LOC-008571", "Fly"), ("QudL10n.LOC-008571", "Fly (=sourceName=)"),
+        ("QudL10n.LOC-008571.Source", "Cathedra"),
+        *((PANEL + loc, "Statement") for loc in ("001201", "001204", "001209")),
+        *(("QudL10n.WorldExploration.PitInspection", raw) for raw in (
+            "open air", "craggy ledge", "Ground material splinters and opens onto a void.",
+        )),
+    ):
+        add(scope, key, CLEAN.sub("", value(sources[scope, key])))
+    mechanical = ("MechanicalWings FlightSourceDescription", "Mechanical Wings")
+    add(*mechanical, CLEAN.sub("", value(sources[mechanical])), mark=False)
     # The game inserts the directional word into complete sentences.
     upward = ("direction.expanded (U)", "up")
     add(*upward, CLEAN.sub("", value(sources[upward])), mark=False)

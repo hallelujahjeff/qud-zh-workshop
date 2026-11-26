@@ -358,6 +358,8 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(MUTATION_WORKFLOW_SCOPES)
     runtime_only.update(ENCLOSURE_SCOPES)
     runtime_only.update(MOVEMENT_SCOPES)
+    # AbilitySetup supplies the source names to the original registered abilities in the flight probe.
+    runtime_only.add("QudL10n.LOC-008571")
     runtime_only.update(scope for scope, _ in STASIS_DEFLECTION)
     runtime_only.update({SENTIENT_FEELING, SENTIENT_PREFERENCES})
     runtime_only.update({REGEN_TANK, REGEN_STATUS, BANNER_DESCRIPTION, BASILISK_DESCRIPTION})
@@ -568,6 +570,15 @@ def verify(game, merged, review, audit, out, payload):
                 arguments[slot.split(".", 1)[0]] = value
         fixtures.append({"name": "Composite status panel " + key[1], "context": key[0], "id": key[1],
                          "reader": "stock-string-frame", "arguments": arguments, "expected": expected, "suffix": STATUS_MARK})
+        tested.add(key)
+    for loc, predicate in (("001201", "飞了起来。"), ("001204", "落回了地面。"), ("001209", "摔到了地上。")):
+        key = ("QudL10n.RightPanelLog.LOC-" + loc, "Statement")
+        if key not in fields:
+            continue
+        for actor in ("{{R|沙卫}}", "{{Y|双生旅伴}}"):
+            fixtures.append({"name": "Observed flight " + loc + " / " + actor, "context": key[0], "id": key[1],
+                             "reader": "stock-string-frame", "arguments": {"actor": actor},
+                             "expected": actor + predicate, "suffix": STATUS_MARK})
         tested.add(key)
     stain_titles = {(EFFECT_PANEL_SCOPE, "LiquidStained.Title." + form) for form in ("Single", "Mixed")}
     if any(context.startswith(DIMENSION_SCOPE) for context, _ in fields):

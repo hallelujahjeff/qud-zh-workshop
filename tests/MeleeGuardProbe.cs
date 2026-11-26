@@ -4,16 +4,19 @@ using System.Linq;
 using System.Reflection;
 using ConsoleLib.Console;
 using HarmonyLib;
+using HallelujahJeff.QudZhWorkshopProbe;
 using XRL;
 using XRL.Blueprints;
 using XRL.Collections;
 using XRL.Core;
 using XRL.Rules;
+using XRL.UI;
 using XRL.World;
 using XRL.World.Anatomy;
 using XRL.World.Capabilities;
 using XRL.World.Effects;
 using XRL.World.Parts;
+using XRL.World.Parts.Mutation;
 using XRL.World.Parts.Skill;
 using Shield = XRL.World.Parts.Shield;
 
@@ -377,6 +380,10 @@ internal static partial class QuestPreviewProbe
                     && stepOutput[0].Message == expected), "The native swoop gate or text changed: " + string.Join(" / ", stepOutput));
             }
             System.Console.WriteLine("Swoop notices: player, visible opponent, hidden opponent and cancel paths verified through the original method.");
+
+            Prefix(AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.ShowFail)), nameof(CaptureConversationFailure));
+            game.BooleanGameState = new Dictionary<string, bool> { [Flight.SWOOP_ATTACK_COMMAND_NAME] = true };
+            VerifyFlightNotices(chinese, zone, player, Person, guardName);
         }
         finally
         {
@@ -389,5 +396,93 @@ internal static partial class QuestPreviewProbe
             PronounSet.DefaultPlayer = previousPronouns;
             core.Game = previousGame;
         }
+    }
+
+    private static void VerifyFlightNotices(bool chinese, Zone zone, GameObject player,
+        Func<string, int, bool, GameObject> person, string guardName)
+    {
+        void AddBody(GameObject actor)
+        {
+            var body = new Body { ParentObject = actor };
+            body._Body = new BodyPart(body) { Type = "Body" };
+            actor.AddPart(body, DoRegistration: false);
+        }
+        var flight = new Wings { ParentObject = player };
+        player.RequireAbilities();
+        AddBody(player);
+        zone.Z = 11;
+        lastPopup = null;
+        try
+        {
+            Check(!Flight.StartFlying(player, player, flight) && !flight.FlightFlying && !player.HasEffect<Flying>()
+                && lastPopup == (chinese ? "你无法在地下飞行！" + StatusMark : "You can't fly underground!"),
+                "The original underground flight gate or wording changed: " + lastPopup);
+        }
+        finally
+        {
+            zone.Z = 10;
+            lastPopup = null;
+        }
+
+        stepOutput.Clear();
+        Check(Flight.StartFlying(player, player, flight) && flight.FlightFlying && player.HasEffect<Flying>(),
+            "The original takeoff did not apply flight to the player.");
+        Check(stepOutput.Count == 1 && NativeParameterReplacers.StripRoundMarks(stepOutput[0].Message)
+                == (chinese ? "你开始飞行！" : "You begin flying!"),
+            "The original player takeoff or fixed message changed: " + string.Join(" / ", stepOutput));
+        var swoop = player.GetActivatedAbilityByCommand(Flight.SWOOP_ATTACK_COMMAND_NAME);
+        Check(swoop?.DisplayName == "Swoop" && AbilityStatusText.AbilityName(swoop) == (chinese ? "俯冲" : "Swoop"),
+            "The original Swoop registration did not reach the existing ability name display.");
+        Check(Flight.StopFlying(player, player, flight, Silent: true) && !flight.FlightFlying
+            && player.GetActivatedAbilityByCommand(Flight.SWOOP_ATTACK_COMMAND_NAME) == null && stepOutput.Count == 1,
+            "A silent landing changed the Swoop lifecycle or emitted a log.");
+
+        var trainee = person(guardName, 5, true);
+        trainee.RequireAbilities();
+        foreach (var (source, raw, display) in new (IFlightSource Source, string Raw, string Display)[] {
+            (new Wings(), "Fly", "飞行"),
+            (new CyberneticsCathedra(), "Fly (Cathedra)", "飞行（主教座）"),
+            (new MechanicalWings(), chinese ? "Fly (机械翅膀)" : "Fly (Mechanical Wings)", "飞行（机械翅膀）"),
+            (new MechanicalWings { _FlightSourceDescription = "{{C|云翼}}", _FlightEvent = "FixtureFlight" }, "Fly ({{C|云翼}})", "飞行（{{C|云翼}}）"),
+        })
+        {
+            Check(Flight.AbilitySetup(trainee, trainee, source), "The original flight source did not register its ability.");
+            var entry = trainee.GetActivatedAbilityByCommand(source.FlightEvent);
+            Check(entry?.DisplayName == raw && AbilityStatusText.AbilityName(entry) == (chinese ? display + StatusMark : raw)
+                && Flight.AbilityTeardown(trainee, trainee, source) && trainee.GetActivatedAbilityByCommand(source.FlightEvent) == null,
+                "Flight source name, markup or command changed: " + entry?.DisplayName);
+        }
+
+        foreach (bool visible in new[] { true, false })
+        {
+            foreach (string route in new[] { "Stop", "Land", "Fail" })
+            {
+                var observer = person(guardName, 5, true);
+                AddBody(observer);
+                if (route == "Land")
+                    observer.GenderName = "equipment-plural";
+                var wings = observer.AddPart(new Wings { ParentObject = observer }, DoRegistration: false);
+                guardVisible = visible ? observer : null;
+                guardHidden = visible ? null : observer;
+                string takeoff = chinese ? guardName + "飞了起来。" + StatusMark : observer.Does("begin") + " flying.";
+                stepOutput.Clear();
+                Check(Flight.StartFlying(observer, observer, wings) && wings.FlightFlying && observer.HasEffect<Flying>()
+                    && stepOutput.Count == (visible ? 1 : 0) && (!visible || stepOutput[0].Message == takeoff),
+                    "The original observed takeoff or visibility changed: " + string.Join(" / ", stepOutput));
+                string landing = chinese ? guardName + (route == "Fail" ? "摔到了地上。" : "落回了地面。") + StatusMark
+                    : observer.Does(route == "Fail" ? "fall" : "return") + " to the ground.";
+                stepOutput.Clear();
+                switch (route)
+                {
+                    case "Stop": Check(Flight.StopFlying(observer, observer, wings), "Landing refused unexpectedly."); break;
+                    case "Land": Flight.Land(observer); break;
+                    case "Fail": Check(Flight.FailFlying(observer, observer, wings), "The original failure did not stop flight."); break;
+                }
+                Check(!wings.FlightFlying && !observer.HasEffect<Flying>() && stepOutput.Count == (visible ? 1 : 0)
+                    && (!visible || stepOutput[0].Message == landing),
+                    "The original observed " + route + " or visibility changed: " + string.Join(" / ", stepOutput));
+            }
+        }
+        System.Console.WriteLine("Flight notices: underground refusal, Swoop, four flight source labels, visible and hidden takeoff, both landing paths and flight failure.");
     }
 }

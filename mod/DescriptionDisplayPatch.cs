@@ -340,6 +340,19 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(GetDisplayNameEvent), nameof(GetDisplayNameEvent.GetFor))]
+    internal static class PitInspectionNamePatch
+    {
+        internal const string Scope = "QudL10n.WorldExploration.PitInspection";
+
+        private static void Prefix(GameObject Object, ref string Base, bool ForSort)
+        {
+            if (!ForSort && (Base is "open air" or "craggy ledge") && Base == Object?.Render?.DisplayName
+                && Object.HasPart<PitMaterial>() && ClassicInterfaceText.Find(Scope, Base) is string name)
+                Base = name;
+        }
+    }
+
     [HarmonyPatch(typeof(Description), nameof(Description.GetShortDescription))]
     internal static class DescriptionDisplayPatch
     {
@@ -352,6 +365,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (!QuestText.IsChinese || string.IsNullOrEmpty(raw))
                 return raw;
+            if (raw == "Ground material splinters and opens onto a void." && description.ParentObject?.HasPart<PitMaterial>() == true
+                && ClassicInterfaceText.Find(PitInspectionNamePatch.Scope, raw) is string pit)
+                return pit;
             if (description.ParentObject?.GetStringProperty("EvilTwin") == "true"
                 && ScopedStringLoadPatch.TryGet("QudL10n.CombatDamage.TwinInspection", raw, out string twin))
                 return twin;

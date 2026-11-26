@@ -37,6 +37,7 @@ internal static partial class QuestPreviewProbe
 
     private static void VerifyEquipmentDisplayRoutes(bool chinese, XRLGame game)
     {
+        VerifyPitInspection(chinese);
         GameObject Item(string name)
         {
             var item = new GameObject { Render = new Render { DisplayName = name }, GenderName = "neuter", PronounSetName = "" };
@@ -177,6 +178,77 @@ internal static partial class QuestPreviewProbe
         Check(Loadout() == header + string.Concat(injectors.Select(item => "\n · " + item.DisplayName))
             && module.ParentObject.Inventory.Objects.SequenceEqual(injectors), "The full loadout changed injector order, color or identity.");
         Console.WriteLine("Equipment displays: training descriptions and read guard, transmutation thresholds, mutation snapshots, graft descriptions and injector loadout passed.");
+    }
+
+    private static bool NoPitBelow(string Direction, ref Cell __result)
+    {
+        if (Direction != "D")
+            return true;
+        __result = null;
+        return false;
+    }
+
+    private static void VerifyPitInspection(bool chinese)
+    {
+        const string description = "Ground material splinters and opens onto a void.";
+        var zone = new Zone(10, 10) { ZoneID = "JoppaWorld.1.1.1.1.10" };
+        var cell = zone.GetCell(4, 4);
+        GameObject Terrain(string blueprint, Cell location = null)
+        {
+            var obj = new GameObject { Render = new Render { DisplayName = blueprint }, GenderName = "neuter" };
+            obj.SetBlueprint(new GameObjectBlueprint { Name = blueprint, Tags = new Dictionary<string, string>() });
+            obj.Physics = new Physics { ParentObject = obj, _CurrentCell = location ?? cell, Takeable = false };
+            GC.SuppressFinalize(obj);
+            return obj;
+        }
+
+        var pit = Terrain("Pit");
+        var material = pit.AddPart(new PitMaterial { ParentObject = pit }, DoRegistration: false);
+        var detail = pit.AddPart(new Description { ParentObject = pit }, DoRegistration: false);
+        var stairs = pit.AddPart(new StairsDown { ParentObject = pit }, DoRegistration: false);
+        var down = AccessTools.DeclaredMethod(typeof(Cell), nameof(Cell.GetCellFromDirection), new[] { typeof(string), typeof(bool) });
+        var fixture = new Harmony("hallelujahjeff.qud.zh.pit.inspection.fixture");
+        var oldManager = The.Game.ZoneManager;
+        fixture.Patch(down, prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(NoPitBelow))));
+        try
+        {
+            The.Game.ZoneManager = new ZoneManager { ActiveZone = zone };
+            foreach (bool center in new[] { false, true })
+            {
+                if (center)
+                    foreach (string direction in Directions.DirectionList)
+                    {
+                        Cell adjacent = cell.GetCellFromDirection(direction);
+                        adjacent.Objects.Add(Terrain("Pit", adjacent));
+                    }
+                string raw = center ? "open air" : "craggy ledge";
+                string expected = chinese ? (center ? "空中" : "嶙峋的崖沿") + StatusMark : raw;
+                foreach (string command in new[] { "FirmPitEdges", "PaintPitEdges" })
+                {
+                    Check(material.FireEvent(Event.New(command)) && stairs.PullDown == center && pit.Render.DisplayName == raw,
+                        "Pit painting changed its stored name, event result or descent flag.");
+                    string visible = GetDisplayNameEvent.GetFor(pit, raw, NoColor: true, BaseOnly: true);
+                    Check(visible == expected && GetDisplayNameEvent.GetFor(pit, raw, NoColor: true, BaseOnly: true, ForSort: true) == raw,
+                        "The original pit name display or sort name changed: " + visible);
+                    if (!center)
+                    {
+                        string shown = detail.GetShortDescription(AsIfKnown: true, NoConfusion: true);
+                        Check(detail._Short == description && shown == (chinese ? "地面断裂，露出下方的深渊。" + StatusMark : description),
+                            "The pit inspection did not preserve the stored base text: " + shown);
+                    }
+                }
+            }
+            var other = Terrain("OtherTerrain");
+            other.Render.DisplayName = "craggy ledge";
+            Check(GetDisplayNameEvent.GetFor(other, "craggy ledge", NoColor: true, BaseOnly: true) == "craggy ledge",
+                "The pit display scope matched an unrelated object with an identical name.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            The.Game.ZoneManager = oldManager;
+        }
+        System.Console.WriteLine("Pit inspection: both stock repaint routes preserve internal values and descent while localizing visible names and the ledge description.");
     }
 
     private static void VerifyReviewedDescriptions(bool chinese, string catalog, string stock)
