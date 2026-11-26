@@ -7,6 +7,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Reflection.Emit;
     using ConsoleLib.Console;
     using HarmonyLib;
+    using Qud.UI;
     using XRL;
     using XRL.Help;
     using XRL.Language;
@@ -309,6 +310,118 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     && category.DeclaringType?.IsGenericType == true && category.DeclaringType.GetGenericTypeDefinition() == typeof(ConsoleTreeNode<>)
                     && index + 2 < code.Count && code[index + 1].LoadsConstant("}}") && code[index + 2].Calls(concat))
                     yield return CodeInstruction.Call(typeof(ClassicKeyMappingPatch), nameof(Category));
+            }
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class ClassicConfirmationLabelsPatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.ShowYesNo)),
+            AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.ShowYesNoCancel)),
+        };
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var lookup = AccessTools.DeclaredMethod(typeof(Strings), nameof(Strings._S), new[] { typeof(string), typeof(string) });
+            var compact = AccessTools.DeclaredMethod(typeof(NativeParameterReplacers), nameof(NativeParameterReplacers.StripRoundMarks));
+            for (int i = 0; i < code.Count; ++i)
+            {
+                yield return code[i];
+                if (i >= 2 && code[i].Calls(lookup) && code[i - 2].operand is string context
+                    && context.StartsWith("Popup ConsoleUI ShowYesNo", StringComparison.Ordinal)
+                    && (context.EndsWith(" NoFormatting", StringComparison.Ordinal) || context.EndsWith(" WithFormatting", StringComparison.Ordinal)))
+                    yield return new CodeInstruction(OpCodes.Call, compact);
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(PopupMessage), nameof(PopupMessage.CancelHoldButton), MethodType.Getter)]
+    internal static class HoldConfirmationLabelsPatch
+    {
+        private const string Scope = "QudL10n.SystemUI.PopupControls";
+
+        private static string Button(string prefix, string binding, string suffix)
+        {
+            string key = suffix == "}} {{y|Cancel}}" ? "Cancel" : "HoldtoAccept";
+            return ClassicInterfaceText.Find(Scope, key) is string frame
+                ? frame.StartReplace().SetArgument("button", binding).ToString()
+                : string.Concat(prefix, binding, suffix);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            var button = AccessTools.DeclaredMethod(typeof(HoldConfirmationLabelsPatch), nameof(Button));
+            for (int i = 1; i < code.Count; ++i)
+                if (code[i].Calls(concat) && code[i - 1].operand is "}} {{y|Cancel}}" or "}} {{y|Hold to Accept}}")
+                    code[i].operand = button;
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(ModManagerUI), nameof(ModManagerUI.SetBackButtonText))]
+    internal static class ModBackButtonDisplayPatch
+    {
+        private static void Prefix(ref string text)
+            => text = ClassicInterfaceText.Compact("QudL10n.SystemUI.ModMenu", text);
+    }
+
+    [HarmonyPatch(typeof(LeftSideCategory), nameof(LeftSideCategory.setData))]
+    internal static class SideCategoryNamesPatch
+    {
+        private static string Help(HelpDataRow row)
+            => QuestText.IsChinese && !string.IsNullOrEmpty(row.Description) ? row.Description : row.CategoryId;
+
+        private static string Options(OptionsCategoryRow row)
+            => QuestText.IsChinese && !string.IsNullOrEmpty(row.Title) ? row.Title : row.CategoryId;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var help = AccessTools.DeclaredField(typeof(HelpDataRow), nameof(HelpDataRow.CategoryId));
+            var category = AccessTools.DeclaredField(typeof(OptionsDataRow), nameof(OptionsDataRow.CategoryId));
+            foreach (var instruction in instructions)
+            {
+                if (instruction.LoadsField(help) || instruction.LoadsField(category))
+                {
+                    instruction.opcode = OpCodes.Call;
+                    instruction.operand = AccessTools.DeclaredMethod(typeof(SideCategoryNamesPatch),
+                        Equals(instruction.operand, help) ? nameof(Help) : nameof(Options));
+                }
+                yield return instruction;
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(KeybindsScreen), nameof(KeybindsScreen.QueryKeybinds))]
+    internal static class ModernKeybindLabelsPatch
+    {
+        private static string Search(string category, string separator, string command)
+        {
+            string raw = string.Concat(category, separator, command);
+            string localized = string.Concat(ClassicKeyMappingPatch.Category(category), separator, ClassicKeyMappingPatch.Command(command));
+            return localized == raw ? raw : raw + " " + localized;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var category = AccessTools.DeclaredField(typeof(KeybindCategoryRow), nameof(KeybindCategoryRow.CategoryDescription));
+            var command = AccessTools.DeclaredField(typeof(KeybindDataRow), nameof(KeybindDataRow.KeyDescription));
+            var search = AccessTools.DeclaredField(typeof(KeybindDataRow), nameof(KeybindDataRow.SearchWords));
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            for (int i = 0; i < code.Count; i++)
+            {
+                var op = code[i];
+                if (i + 1 < code.Count && op.Calls(concat) && code[i + 1].StoresField(search))
+                    op.operand = AccessTools.DeclaredMethod(typeof(ModernKeybindLabelsPatch), nameof(Search));
+                if (op.StoresField(category) || op.StoresField(command))
+                    yield return CodeInstruction.Call(typeof(ClassicKeyMappingPatch),
+                        Equals(op.operand, category) ? nameof(ClassicKeyMappingPatch.Category) : nameof(ClassicKeyMappingPatch.Command)).MoveLabelsFrom(op);
+                yield return op;
             }
         }
     }

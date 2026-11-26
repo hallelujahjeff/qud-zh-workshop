@@ -37,6 +37,20 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(Progress), nameof(Progress.draw))]
+    internal static class ClassicProgressDisplayPatch
+    {
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var text = AccessTools.DeclaredField(typeof(Progress), "currentProgressText");
+            int[] reads = Enumerable.Range(0, code.Count).Where(i => code[i].LoadsField(text)).ToArray();
+            if (reads.Length == 2)
+                code.Insert(reads[1] + 1, CodeInstruction.Call(typeof(LoadingStatusDisplayPatch), nameof(LoadingStatusDisplayPatch.Text)));
+            return code;
+        }
+    }
+
     [HarmonyPatch]
     internal static class MissingSaveDisplayPatch
     {

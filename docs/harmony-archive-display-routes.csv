@@ -840,3 +840,11 @@
 06009326,XRL.World.Parts.Cookbook.GenerateCookbook,0.231.0,普通食谱名称,双语运行八种书名生成分支并核对同种子调用次数和随机数状态。
 0600A7C4,XRL.World.Parts.DecoyHologramEmitter.CreateHologramOf,0.231.0,诱饵全息投影的来源名称,双语运行原投影生成，核对来源快照、图块和字符、原排序和自定义名称。
 0600BF15,XRL.World.Parts.PluckablePolyp.FinalizeRead,0.231.0,钯礁珊瑚赘生物名称,双语运行原早期存档分支和当前格式分支，复查普通显示名、图块和色彩。
+06002891,Qud.UI.LeftSideCategory.setData,0.232.0,现代手册与设置左侧分类,双语调用原绘制路径并核对显示标题、原分类 ID 和空标题回退。
+06002DEA,Qud.UI.ModManagerUI.SetBackButtonText,0.232.0,模组菜单返回标签,双语运行键盘与手柄路径，保留原命令和绑定。
+06002E6C,Qud.UI.PopupMessage.get_CancelHoldButton,0.232.0,取消和长按确认的标签,双语运行原菜单生成并核对原命令、热键和颜色。
+06003743,XRL.XRLGame.SaveGame,0.232.0,保存状态提示,核对存档的原加载入口，通过双语状态栈探针验证显示和保存提示原值。
+0600D641,XRL.UI.Progress.draw,0.232.0,两套进度初始化文字,双语核对现代状态窗口绑定和旧式缓冲区，并验证常规进度更新保留自定义文字。
+06002A01,Qud.UI.KeybindsScreen.QueryKeybinds,0.232.0,现代键位名称和搜索词,双语运行原行生成并验证命令与分类 ID、绑定、搜索词和自定义命令。
+0600D633,XRL.UI.Popup.ShowYesNo,0.232.0,旧式是否确认按钮,双语检查原查表和实际布局，保留两个鼠标区域与 Y/N 热键。
+0600D637,XRL.UI.Popup.ShowYesNoCancel,0.232.0,旧式是否取消确认按钮,双语检查原查表和实际布局，保留三个鼠标区域与 Y/N/Esc 热键。

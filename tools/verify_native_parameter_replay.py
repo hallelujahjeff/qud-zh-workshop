@@ -18,7 +18,7 @@ from native_template_catalog import (COLLISION_NOTICES, REALITY_FAILURE, SHORT_C
 from upstream_lookup_catalog import TEMPERATURE_REACHED
 from ability_status_catalog import SCOPE as STATUS_SCOPE
 from ability_lifecycle_catalog import SCOPE as ABILITY_SCOPE, TUTORIAL_APPENDIX
-from classic_interface_catalog import OPTION_VALUE_PREFIX, SCOPES as CLASSIC_INTERFACE_SCOPES
+from classic_interface_catalog import OPTION_VALUE_PREFIX, POPUP_CONTROLS, SCOPES as CLASSIC_INTERFACE_SCOPES
 from remaining_notice_catalog import (ASCENSION_CABLE_FAILURES, ASCENSION_PARTY, ASCENSION_STORY,
                                       CAMPFIRE_MEAL, CLONE_NAME, DISGUISE, EQUIP_DROP_ERROR, GOLEM_COMPLETION_RAW,
                                       GOLEM_DESCRIPTION, GRAFT_DETAILS, IDENTIFICATION, INVENTORY_ABILITY, MUTATION_RULE,
@@ -344,6 +344,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.add("FabricateFromSelf Ability DisplayName")
     runtime_only.update(IDENTIFICATION)
     runtime_only.add(SAVE_MISSING)
+    runtime_only.add(POPUP_CONTROLS)
     runtime_only.update({ACTIVE_PART_NAMES, ACTIVE_PART_NAMES + ".ButcheryTool"})
     runtime_only.update({EQUIPMENT_POWER, POWER_CELL_SLAG[0], CELL_SUPPLY_TITLE[0], CHARGE_TAG, POWER_TRANSMISSION, TURRET_CHIRP[0]})
     runtime_only.update({SATELLITE, SAVED_SAP})

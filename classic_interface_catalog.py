@@ -22,6 +22,8 @@ OPTION_CATEGORY = "QudL10n.SystemUI.OptionCategory"
 OPTION_HELP = "QudL10n.SystemUI.OptionHelp"
 OPTION_VALUE_PREFIX = "QudL10n.SystemUI.OptionValue."
 CONTROL_LABELS = "QudL10n.SystemUI.ControlLabels"
+POPUP_CONTROLS = "QudL10n.SystemUI.PopupControls"
+MOD_MENU = "QudL10n.SystemUI.ModMenu"
 MANUAL = "QudL10n.SystemUI.Manual"
 MANUAL_TOPIC = MANUAL + ".Topic"
 MANUAL_XML = "Manual.zh.xml"
@@ -32,7 +34,8 @@ LOADING_LABELS = {
                                "Loading PronounSets.xml", "Initialize liquids"),
     "QudL10n.QuestJournal.Loading": ("Loading Quests.xml",),
     "QudL10n.DialogueFaction.Actions": ("Loading medication names",),
-    "QudL10n.SystemUI.Save": ("File in use, retrying...",),
+    "QudL10n.SystemUI.Save": ("File in use, retrying...", "Saving game"),
+    "QudL10n.SystemUI.Progress": ("initializing...",),
 }
 RESTORE_KEYMAP = "QudL10n.SystemUI.RestoreKeymap"
 CONVERSATION_CLASSIC = "QudL10n.DialogueFaction.Classic"
@@ -113,9 +116,10 @@ def add_loading_labels(catalog, merged):
 def add_classic_interface(catalog, merged):
     root = ET.fromstring(catalog)
     existing = {(row.get("Context"), row.get("ID")) for row in root.iter("string")}
+    inputs = source_index(merged)
     expected = SCOPES | {OPTION_VALUE_PREFIX: 37}
     counts = dict.fromkeys(expected, 0)
-    for (scope, key), resource in source_index(merged).items():
+    for (scope, key), resource in inputs.items():
         group = OPTION_VALUE_PREFIX if scope.startswith(OPTION_VALUE_PREFIX) else scope
         if group not in counts or scope == CONFIRM and key not in CONFIRMATIONS:
             continue
@@ -147,4 +151,15 @@ def add_classic_interface(catalog, merged):
         counts[group] += 1
     if counts != expected:
         raise ValueError(f"Incomplete classic interface resources: {counts}")
+    for context, raw, resource_scope, key in (
+        ("Popup ConsoleUI ShowYesNo NoFormatting", "[Yes] [No]", POPUP_CONTROLS, "ShowYesNoNoFormatting"),
+        ("Popup ConsoleUI ShowYesNo WithFormatting", "[{{W|Y}}es] [{{W|N}}o]", POPUP_CONTROLS, "ShowYesNoWithFormatting"),
+        ("Popup ConsoleUI ShowYesNoCancel NoFormatting", "[Yes] [No] [ESC-Cancel]", POPUP_CONTROLS, "ShowYesNoCancelNoFormatting"),
+        ("Popup ConsoleUI ShowYesNoCancel WithFormatting", "[{{W|Y}}es] [{{W|N}}o] [{{W|ESC}}-Cancel]", POPUP_CONTROLS, "ShowYesNoCancelWithFormatting"),
+        (POPUP_CONTROLS, "Cancel", POPUP_CONTROLS, "Cancel"),
+        (POPUP_CONTROLS, "HoldtoAccept", POPUP_CONTROLS, "HoldtoAccept"),
+        (MOD_MENU, "Back", MOD_MENU, "Back"),
+    ):
+        text = CLEAN.sub("", value(inputs[resource_scope, key]))
+        ET.SubElement(root, "string", Context=context, ID=raw, Value=text + "〔第2轮〕", QudL10nScoped="true")
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)

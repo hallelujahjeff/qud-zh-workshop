@@ -1358,6 +1358,7 @@ internal static partial class QuestPreviewProbe
         {
             VerifyManualAndControlPrompts(chinese, Resources("QudL10n.SystemUI.Manual.Topic"));
             VerifyManualXml(chinese, gameData, Path.GetDirectoryName(catalog));
+            VerifyMenuAndPopupControls(chinese);
             var buffer = ConsoleLib.Console.ScreenBuffer.create(80, 25);
             string CellText(int x, int y, int count)
                 => new string(Enumerable.Range(x, count).Select(column => buffer[column, y].Char).ToArray());
@@ -1377,6 +1378,190 @@ internal static partial class QuestPreviewProbe
         });
         System.Console.WriteLine("Classic interface: " + (chinese ? "zh" : "en")
             + " native sidebar columns, dates, 14 command categories, 201 command labels, and five dynamic key prompts passed.");
+    }
+
+    private static readonly List<(string Id, int X, int Y)> confirmationRegions = new();
+    private static string menuTextCapture;
+
+    private static bool FixtureConfirmationRegion(int x1, int y1, string LeftCommand)
+    {
+        confirmationRegions.Add((LeftCommand, x1, y1 + 1));
+        return false;
+    }
+
+    private static bool FixtureConfirmationColor(string action, ref IMarkupShader __result)
+    {
+        __result = action switch
+        {
+            "W" => new SolidColor("W", 'W', 'k'),
+            "&y^k" => new SolidColor("&y^k", 'y', 'k'),
+            _ => null,
+        };
+        return false;
+    }
+
+    private static bool FixtureMenuText(string text, ref bool __result)
+    {
+        menuTextCapture = text;
+        __result = true;
+        return false;
+    }
+
+    private static bool FixtureMenuBindings(string id, ref string __result)
+    {
+        if (id is not ("Cancel" or "CmdOptions"))
+            return true;
+        __result = id == "Cancel" ? "Pad-B" : "Pad-X";
+        return false;
+    }
+
+    private static bool FixtureMenuCommandKey(XRL.World.Text.Delegates.VariableContext Context, ref string __result)
+    {
+        if (Context.Parameters[0] != "Cancel")
+            return true;
+        __result = ControlManager.getCommandInputDescription("Cancel");
+        return false;
+    }
+
+    private static bool FixtureDesktopPlatform(ref bool __result)
+    {
+        __result = false;
+        return false;
+    }
+
+    private static bool FixtureKeyRowBindings(string cmd, out string bind1, out string bind2, out string bind3, out string bind4)
+    {
+        bind1 = cmd == "ExistingId" ? "Up" : "Mod-A";
+        bind2 = cmd == "ExistingId" ? "Num8" : null;
+        bind3 = bind4 = null;
+        return false;
+    }
+
+    private static void VerifyMenuAndPopupControls(bool chinese)
+    {
+        var fixture = new Harmony("qud.zh.menu-popup-fixture");
+        void Bind(MethodBase method, string prefix)
+            => fixture.Patch(method, prefix: new HarmonyMethod(typeof(QuestPreviewProbe), prefix));
+        var previous = (GameManager.Instance, ControlManager._activeControllerType,
+            CommandBindingManager.CategoriesInOrder, CommandBindingManager.CommandsByCategory);
+        try
+        {
+            GameManager.Instance = Blank<GameManager>();
+            Bind(AccessTools.DeclaredMethod(typeof(GameManager), nameof(GameManager.AddRegion)), nameof(FixtureConfirmationRegion));
+            Bind(AccessTools.DeclaredMethod(typeof(GameManager), nameof(GameManager.ClearRegions)), nameof(SkipConsumedUi));
+            Bind(AccessTools.DeclaredMethod(typeof(MarkupShaders), nameof(MarkupShaders.Find)), nameof(FixtureConfirmationColor));
+            Bind(AccessTools.DeclaredMethod(typeof(ControlManager), nameof(ControlManager.getCommandInputDescription)), nameof(FixtureMenuBindings));
+            Bind(AccessTools.DeclaredMethod(typeof(XRL.World.Text.Delegates.VariableReplacers), "CommandKey"), nameof(FixtureMenuCommandKey));
+            Bind(AccessTools.PropertyGetter(typeof(UnityEngine.Application), nameof(UnityEngine.Application.isConsolePlatform)), nameof(FixtureDesktopPlatform));
+            Bind(AccessTools.DeclaredMethod(typeof(UITextSkin), nameof(UITextSkin.SetText), new[] { typeof(string) }), nameof(FixtureMenuText));
+            Bind(AccessTools.DeclaredMethod(typeof(KeybindsScreen), nameof(KeybindsScreen.FilterItems)), nameof(SkipConsumedUi));
+            var byRef = typeof(string).MakeByRefType();
+            Bind(AccessTools.DeclaredMethod(typeof(CommandBindingManager), nameof(CommandBindingManager.GetCommandBindings),
+                new[] { typeof(string), typeof(ControlManager.InputDeviceType), byRef, byRef, byRef, byRef }), nameof(FixtureKeyRowBindings));
+
+            var strip = AccessTools.DeclaredMethod(typeof(NativeParameterReplacers), nameof(NativeParameterReplacers.StripRoundMarks));
+            foreach (var (name, stock, colored, plainZh, coloredZh, count) in new[] {
+                (nameof(Popup.ShowYesNo), "[Yes] [No]", "[{{W|Y}}es] [{{W|N}}o]", "[Y-是] [N-否]", "[{{W|Y}}-是] [{{W|N}}-否]", 2),
+                (nameof(Popup.ShowYesNoCancel), "[Yes] [No] [ESC-Cancel]", "[{{W|Y}}es] [{{W|N}}o] [{{W|ESC}}-Cancel]",
+                    "[Y-是] [N-否] [Esc-取消]", "[{{W|Y}}-是] [{{W|N}}-否] [{{W|Esc}}-取消]", 3),
+            })
+            {
+                var popup = AccessTools.DeclaredMethod(typeof(Popup), name);
+                var instructions = PatchProcessor.GetCurrentInstructions(popup);
+                var lookups = instructions.Select((op, i) => (op, i)).Where(pair => pair.op.Calls(strip))
+                    .Select(pair => ((string)instructions[pair.i - 3].operand, (string)instructions[pair.i - 2].operand)).ToArray();
+                string[] sources = { stock, colored };
+                Check(lookups.Select(pair => pair.Item2).SequenceEqual(sources)
+                    && instructions.Any(op => op.operand is MethodInfo method && method.Name == nameof(Popup.RenderBlock)),
+                    "The keyboard popup labels did not bind to both original arguments.");
+                string Label(int index) => Strings._S(lookups[index].Item1, sources[index]);
+                Check(Label(0) == (chinese ? plainZh + StatusMark : stock) && Label(1) == (chinese ? coloredZh + StatusMark : colored),
+                    "The stock confirmation keys, markup or language were changed.");
+                string plain = NativeParameterReplacers.StripRoundMarks(Label(0));
+                string marked = NativeParameterReplacers.StripRoundMarks(Label(1));
+                var buffer = ScreenBuffer.create(80, 25);
+                confirmationRegions.Clear();
+                bool markup = Markup.Enabled;
+                try
+                {
+                    Markup.Enabled = true;
+                    Popup.RenderBlock("Native dialog fixture", plain, marked, buffer, 0, BottomLineRegions: true);
+                }
+                finally
+                {
+                    Markup.Enabled = markup;
+                }
+                Check(confirmationRegions.Select(region => region.Id).SequenceEqual(Enumerable.Range(1, count).Select(i => "LeftOption:" + i)),
+                    "The original popup created the wrong number or order of mouse targets.");
+                var origin = confirmationRegions[0];
+                string visible = new(Enumerable.Range(origin.X, plain.Length).Select(x => buffer[x, origin.Y].Char).ToArray());
+                Check(visible == plain, "Formatted popup text did not line up with the native mouse targets: " + visible);
+            }
+
+            var buttons = PopupMessage.CancelHoldButton;
+            Check(buttons.Select(button => button.command).SequenceEqual(new[] { "Cancel", "CmdOptions" })
+                && buttons.Select(button => button.hotkey).SequenceEqual(new[] { "Cancel", "CmdOptions" })
+                && buttons.Select(button => button.text).SequenceEqual(chinese
+                    ? new[] { "{{W|Pad-B}} {{y|取消}}" + StatusMark, "{{W|Pad-X}} {{y|长按确认}}" + StatusMark }
+                    : new[] { "{{W|Pad-B}} {{y|Cancel}}", "{{W|Pad-X}} {{y|Hold to Accept}}" }),
+                "Popup cancellation or hold controls lost their real bindings.");
+
+            var menu = Blank<ModManagerUI>();
+            menu.ms1 = Blank<ModScrollerOne>();
+            menu.ms1.bottomContextOptions = new List<QudMenuItem> { new QudMenuItem { command = "ModBack", hotkey = "Cancel" } };
+            foreach (var device in new[] { ControlManager.InputDeviceType.Keyboard, ControlManager.InputDeviceType.Gamepad })
+            {
+                ControlManager._activeControllerType = device;
+                string button = device == ControlManager.InputDeviceType.Keyboard ? "Esc" : "Pad-B";
+                foreach (string source in new[] { "Back", "A mod owns this label" })
+                {
+                    menu.SetBackButtonText(source);
+                    var entry = menu.ms1.bottomContextOptions.Single();
+                    string label = chinese && source == "Back" ? "返回" : source;
+                    Check(entry.text.Contains(label) && entry.text.Contains(button) && entry.command == "ModBack" && entry.hotkey == "Cancel",
+                        "The mod menu changed a custom label, action or live return binding: " + entry.text);
+                }
+            }
+
+            var skin = Blank<UITextSkin>();
+            var left = Blank<LeftSideCategory>();
+            left.text = skin;
+            left.setData(new HelpDataRow { CategoryId = "Mechanics", Description = chinese ? "游戏机制" : "Mechanics" });
+            Check(menuTextCapture == (chinese ? "{{C|游戏机制}}" : "{{C|Mechanics}}"), "The modern handbook showed the internal topic ID.");
+            left.setData(new OptionsCategoryRow { CategoryId = "Accessibility", Title = chinese ? "无障碍" : "Accessibility" });
+            Check(menuTextCapture == (chinese ? "{{C|无障碍}}" : "{{C|Accessibility}}"), "Modern options showed the internal category ID.");
+            left.setData(new HelpDataRow { CategoryId = "Custom ID", Description = "" });
+            Check(menuTextCapture == "{{C|Custom ID}}", "A missing topic name lost its original fallback.");
+
+            var keys = Blank<KeybindsScreen>();
+            keys.inputTypeText = skin;
+            keys.categoryExpanded = new Dictionary<string, bool>();
+            keys.menuItems = new List<XRL.UI.Framework.FrameworkDataElement>();
+            keys.currentControllerType = ControlManager.InputDeviceType.Keyboard;
+            var command = new GameCommand { Category = "Basic Move / Attack", ID = "ExistingId", DisplayText = "Move north" };
+            var custom = new GameCommand { Category = "Mod category", ID = "ModId", DisplayText = "A mod command" };
+            CommandBindingManager.CategoriesInOrder = new List<string> { command.Category, custom.Category };
+            CommandBindingManager.CommandsByCategory = new Dictionary<string, List<GameCommand>> {
+                [command.Category] = new List<GameCommand> { command }, [custom.Category] = new List<GameCommand> { custom },
+            };
+            keys.QueryKeybinds();
+            var entries = keys.menuItems.OfType<KeybindDataRow>().ToArray();
+            Check(keys.menuItems.OfType<KeybindCategoryRow>().Select(row => row.CategoryDescription).SequenceEqual(
+                    new[] { chinese ? "基本移动与攻击" : command.Category, custom.Category })
+                && entries.Select(row => row.KeyId).SequenceEqual(new[] { command.ID, custom.ID })
+                && entries[0].KeyDescription == (chinese ? "向北移动" : command.DisplayText) && entries[1].KeyDescription == custom.DisplayText
+                && entries[0].CategoryId == command.Category && entries[0].Bind1 == "Up" && entries[0].Bind2 == "Num8"
+                && entries[1].Bind1 == "Mod-A" && entries[1].SearchWords == "Mod category A mod command"
+                && entries[0].SearchWords == "Basic Move / Attack Move north" + (chinese ? " 基本移动与攻击 向北移动" : ""),
+                "The native modern keybinding query changed IDs, order, bindings or search: " + string.Join(" / ", entries.Select(row => row.SearchWords)));
+        }
+        finally
+        {
+            (GameManager.Instance, ControlManager._activeControllerType, CommandBindingManager.CategoriesInOrder,
+                CommandBindingManager.CommandsByCategory) = previous;
+            fixture.UnpatchAll(fixture.Id);
+        }
+        System.Console.WriteLine("Menu labels: classic mouse targets, native hold buttons, both mod-menu bindings, side categories, and modern keybinding rows.");
     }
 
     private static (string Title, string Intro, string Spacing, string[] Options) restoreKeymapChoices;
@@ -2042,6 +2227,8 @@ internal static partial class QuestPreviewProbe
     {
         const string blueprints = "Loading object blueprints";
         const string retry = "File in use, retrying...";
+        const string saving = "Saving game";
+        const string initializing = "initializing...";
         string Label(string raw) => chinese && LoadingLabels.Text.TryGetValue(raw, out string translated) ? translated : raw;
         var module = typeof(GameObject).Module;
         foreach (var (token, raw, count) in new[] {
@@ -2069,7 +2256,7 @@ internal static partial class QuestPreviewProbe
         try
         {
             cached.SetValue(null, null);
-            Check(LoadingLabels.Text.Count == 11 && LoadingLabels.Text.All(row => LoadingStatusDisplayPatch.Text(row.Key) == Label(row.Key))
+            Check(LoadingLabels.Text.Count == 13 && LoadingLabels.Text.All(row => LoadingStatusDisplayPatch.Text(row.Key) == Label(row.Key))
                 && LoadingStatusDisplayPatch.Text("Custom loading label") == "Custom loading label"
                 && LoadingStatusDisplayPatch.Text(null) == null && cached.GetValue(null) == null,
                 "Translation of loading labels touched the cold string cache or changed a custom status.");
@@ -2081,24 +2268,60 @@ internal static partial class QuestPreviewProbe
 
         var fixture = new Harmony("hallelujahjeff.qud.zh.loading.fixture");
         var loading = AccessTools.DeclaredMethod(typeof(Loading), nameof(Loading.SetLoadingStatus));
+        var saveGame = AccessTools.DeclaredMethod(typeof(XRLGame), nameof(XRLGame.SaveGame));
+        Check((string)saveGame.GetParameters()[1].DefaultValue == saving
+            && PatchProcessor.GetCurrentInstructions(saveGame).Any(op => op.operand is MethodInfo method
+                && method.DeclaringType == typeof(Loading) && method.Name == nameof(Loading.StartTask)),
+            "The original save message no longer reaches the loading display.");
+        var progressDraw = AccessTools.DeclaredMethod(typeof(Progress), nameof(Progress.draw));
+        var progressOps = PatchProcessor.GetCurrentInstructions(progressDraw);
+        var progressText = AccessTools.DeclaredField(typeof(Progress), "currentProgressText");
+        Check(progressOps.Select((op, index) => (op, index)).Count(pair => pair.op.LoadsField(progressText)
+                && progressOps[pair.index + 1].Calls(adapter)) == 1
+            && progressOps.Any(op => op.operand is MethodInfo method && method.DeclaringType == typeof(LoadingStatusWindow)
+                && method.Name == nameof(LoadingStatusWindow.SetLoadingTextAsync)),
+            "The two progress renderers did not route their original text through the loading label lookup.");
         fixture.Patch(loading, prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(CaptureLoadingMessage))));
+        fixture.Patch(AccessTools.DeclaredMethod(typeof(ScreenBuffer), nameof(ScreenBuffer.Draw)),
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(SkipConsumedUi))));
+        bool oldModern = Options.ModernUI;
         try
         {
+            Options.ModernUI = false;
+            var progress = new Progress();
+            var buffer = ScreenBuffer.create(80, 25);
+            AccessTools.DeclaredField(typeof(Progress), "buffer").SetValue(progress, buffer);
+            string Displayed(string status) => new(Enumerable.Range(20, status.Length).Select(x => buffer[x, 13].Char).ToArray());
+            progress.draw();
+            Check(Displayed(Label(initializing)) == Label(initializing) && (string)progressText.GetValue(progress) == initializing,
+                "The original console progress buffer missed its initial text or altered state.");
+            const string custom = "Fixture progress text";
+            progress.setCurrentProgressText(custom);
+            progress.setCurrentProgress(37);
+            Check(Displayed(custom) == custom && (string)progressText.GetValue(progress) == custom,
+                "The original progress update changed its custom label.");
             loadingMessages.Clear();
             bool initialized = false;
             Loading.LoadTask(blueprints, () =>
             {
-                using var status = Loading.StartTask(retry);
-                Check(status.Message == retry && status.Description == retry, "The localized status changed the task stack or metrics text.");
+                using (var status = Loading.StartTask(retry))
+                {
+                    Check(status.Message == retry && status.Description == retry, "The localized status changed the task stack or metrics text.");
+                    using var saveStatus = Loading.StartTask(saving);
+                    Check(saveStatus.Message == saving && saveStatus.Description == saving,
+                        "The localized save status changed the original save task or its metrics text.");
+                }
                 initialized = true;
                 Loading.LoadTask("Loading genders", () => { }, showToUser: false);
             });
             Check(initialized && loadingMessages.SequenceEqual(new[] {
-                (blueprints, Label(blueprints)), (retry, Label(retry)), (blueprints, Label(blueprints)), ((string)null, (string)null),
+                (blueprints, Label(blueprints)), (retry, Label(retry)), (saving, Label(saving)), (retry, Label(retry)),
+                (blueprints, Label(blueprints)), ((string)null, (string)null),
             }), "Nested loading changed its callbacks, timing or visibility: " + string.Join(" / ", loadingMessages));
         }
         finally
         {
+            Options.ModernUI = oldModern;
             loadingMessages.Clear();
             fixture.UnpatchAll(fixture.Id);
         }
@@ -2152,7 +2375,7 @@ internal static partial class QuestPreviewProbe
             MainMenu.LeftOptions = left;
             MainMenu.RightOptions = right;
         }
-        System.Console.WriteLine("Loading: 12 stock producers, 10 cache-independent labels, nested task visibility, missing save and original language option.");
+        System.Console.WriteLine("Loading: cache-independent labels, original progress buffer, nested save status, missing save and original language option.");
     }
 
     private static List<string> startupAvailable;
