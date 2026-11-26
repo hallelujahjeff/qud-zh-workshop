@@ -179,6 +179,7 @@ internal static partial class QuestPreviewProbe
             int revealCount = VerifyMapNoticeVariants(raw, translated, chinese, catalogPath);
             VerifyComposedMapSecrets(raw, translated, chinese, catalogPath, displayCache);
             VerifyHistoricJournal(raw, translated, chinese);
+            WithWorkshopStatusStrings(chinese, workshop, () => VerifyQuestJournalDisplays(chinese, game));
             JournalAPI.MapNotes.Clear();
 
             string header = chinese ? "埃列什基伽勒带来了来自薄界的见解：\n\n"
@@ -872,6 +873,10 @@ internal static partial class QuestPreviewProbe
             .Count(instruction => instruction.Calls(remember)) == 1, "Missing modern history group binding.");
         Check(PatchProcessor.GetCurrentInstructions(AccessTools.Method(typeof(JournalLine), nameof(JournalLine.setData)))
             .Count(instruction => instruction.Calls(title)) == 2, "Missing modern history title bindings.");
+        var statues = AccessTools.DeclaredMethod(typeof(JournalStatusScreen), nameof(JournalStatusScreen.UpdateStatues));
+        var statueDisplay = AccessTools.DeclaredMethod(typeof(JournalStatueNameDisplayPatch), "Name");
+        Check(PatchProcessor.GetCurrentInstructions(statues).Count(instruction => instruction.Calls(statueDisplay)) == 1,
+            "Missing statue label binding.");
 
         var previous = placeOutput.ToArray();
         var oldHistory = The.Game.sultanHistory;
@@ -925,6 +930,9 @@ internal static partial class QuestPreviewProbe
                 {
                     ["name"] = raw, ["type"] = "sultan", ["nameRoot"] = root, ["suffix"] = ordinal.ToString(),
                 }, null));
+                var snapshot = entity.GetCurrentSnapshot();
+                Check(JournalStatueNameDisplayPatch.Name(raw, snapshot) == visible && snapshot.GetProperty("name") == raw,
+                    "Statue label replaced the original historic name: " + raw);
                 var learned = new JournalSultanNote { SultanID = entity.id, Text = "Sultan fixture", History = "" };
                 JournalAPI.SultanNotes.Add(learned);
                 JournalAPI.SultanNotes.Add(new JournalSultanNote { SultanID = entity.id, Text = "Unrevealed fixture", History = "" });
@@ -958,11 +966,85 @@ internal static partial class QuestPreviewProbe
         {
             var heading = new JournalLineData { category = true, categoryName = key };
             var first = new JournalLineData { entry = entry };
-            Check(ReferenceEquals(remember.Invoke(null, new object[] { new[] { first }, heading }), first)
+            Check(ReferenceEquals(remember.Invoke(null, new object[] { new[] { first }, heading, key }), first)
                 && (string)title.Invoke(null, new object[] { heading }) == expected && heading.categoryName == key,
                 "Modern history title changed the category key or selected entry: " + key);
             heading.categoryName = "Reused row";
             Check((string)title.Invoke(null, new object[] { heading }) == "Reused row", "A recycled row retained a history title.");
+        }
+    }
+
+    private static void VerifyQuestJournalDisplays(bool chinese, XRLGame game)
+    {
+        var location = AccessTools.DeclaredMethod(typeof(QuestGiverLocationDisplayPatch), "Location");
+        foreach (var method in new[] { AccessTools.DeclaredMethod(typeof(QuestsStatusScreen), nameof(QuestsStatusScreen.UpdateViewFromData)),
+            AccessTools.DeclaredMethod(typeof(QuestsLine), nameof(QuestsLine.setData)) })
+            Check(PatchProcessor.GetCurrentInstructions(method).Count(op => op.Calls(location)) == 1,
+                "Missing displayed quest location binding: " + method);
+        var quest = new Quest { QuestGiverLocationName = "Bey Lah", QuestGiverLocationZoneID = "fixture.quest-location" };
+        const string state = "ZoneNamedByPlayer_fixture.quest-location";
+        Check(QuestGiverLocationDisplayPatch.Location(quest) == (chinese ? "贝拉" : "Bey Lah")
+            && quest.QuestGiverLocationName == "Bey Lah", "Quest location changed a stored name or rendered incorrectly.");
+        game.BooleanGameState[state] = true;
+        try { Check(QuestGiverLocationDisplayPatch.Location(quest) == "Bey Lah", "A player-authored quest location was translated."); }
+        finally { game.BooleanGameState.Remove(state); }
+
+        var screen = Blank<JournalStatusScreen>();
+        screen.categoryInfos = new List<JournalStatusScreen.CategoryInfo> { new JournalStatusScreen.CategoryInfo() };
+        foreach (var (name, translated) in new[] { ("Dimensions", "维度"), ("Named Locations", "已命名地点"),
+            ("Ruins with Becoming Nooks", "有成形龛的遗迹") })
+        {
+            Check(JournalMapNote.Categories.GetDisplayName(name) == (chinese ? translated : name),
+                "Wrong map note category label: " + name);
+            VerifyHeading(JournalScreen.STR_LOCATIONS, name, name, translated + StatusMark, new JournalMapNote { Category = name });
+        }
+        VerifyHeading(JournalScreen.STR_LOCATIONS, "Unknown", "Unknown", "未知" + StatusMark, new JournalMapNote());
+        VerifyHeading(JournalScreen.STR_LOCATIONS, "Unknown", "Unknown", "Unknown", new JournalMapNote { Category = "Unknown" });
+        VerifyHeading(JournalScreen.STR_OBSERVATIONS, "Unknown", "Unknown", "未知" + StatusMark, new JournalObservation());
+        VerifyHeading(JournalScreen.STR_OBSERVATIONS, "Unknown", "Unknown", "Unknown", new JournalObservation { LearnedFrom = "Unknown" });
+        VerifyHeading(JournalScreen.STR_SULTANS, "Unknown", "{{W|HISTORY OF UNKNOWN}}", "{{W|未知苏丹的历史}}" + StatusMark,
+            new JournalSultanNote { SultanID = "harmony-test-no-such-sultan" });
+        var observations = JournalAPI.Observations;
+        var notices = placeOutput.ToArray();
+        var rng = Stat.Rnd;
+        bool hadMark = game.StringGameState.TryGetValue("MarkOfDeath", out string priorMark);
+        try
+        {
+            JournalAPI.Observations = new List<JournalObservation>();
+            Stat.Rnd = new Random(242);
+            XRLCore.Core.CreateMarkOfDeath();
+            var note = JournalAPI.GetObservation("MarkOfDeathSecret");
+            string mark = game.StringGameState["MarkOfDeath"];
+            string notice = chinese ? "你寻回了故去苏丹国的死亡印记。" : "You recover the Mark of Death of the late sultanate.";
+            Check(note != null && note.RevealText == notice && !note.Revealed && mark.Length == 6 && mark.SequenceEqual(mark.Reverse()),
+                "The original Mark of Death did not create the expected secret or reveal text.");
+            placeOutput.Clear();
+            note.Reveal("fixture");
+            note.Reveal("later");
+            Check(note.Revealed && note.LearnedFrom == "fixture" && placeOutput.Count == 1 && placeOutput[0].Text.Contains(notice),
+                "The original Mark of Death notification was untranslated, skipped, or repeated.");
+        }
+        finally
+        {
+            JournalAPI.Observations = observations;
+            Stat.Rnd = rng;
+            if (hadMark)
+                game.StringGameState["MarkOfDeath"] = priorMark;
+            else
+                game.StringGameState.Remove("MarkOfDeath");
+            placeOutput.Clear();
+            placeOutput.AddRange(notices);
+        }
+        System.Console.WriteLine("Quest and journal display: pin and row locations, player names, category keys and missing journal sources.");
+
+        void VerifyHeading(string tab, string key, string raw, string translated, IBaseJournalEntry entry)
+        {
+            screen.categoryInfos[0].Name = tab;
+            var heading = new JournalLineData().set(null, screen, category: true, categoryName: raw);
+            var line = new JournalLineData { entry = entry };
+            Check(ReferenceEquals(ModernHistoricJournal.Remember(new[] { line }, heading, key), line)
+                && heading.categoryName == raw && ModernHistoricJournal.Title(heading) == (chinese ? translated : raw),
+                "Incorrect journal category heading for " + tab + "/" + key + ": " + ModernHistoricJournal.Title(heading));
         }
     }
 

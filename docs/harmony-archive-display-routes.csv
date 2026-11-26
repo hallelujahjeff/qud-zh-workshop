@@ -893,3 +893,8 @@
 0600A3BA,XRL.World.Parts.TeleportGate.HandleEvent(GetDisplayNameEvent),0.241.0,传送环名称,实跑四序词以及原地名根、不同生成格式、排序和自定义名称。
 0600A39E,XRL.World.Parts.Shrine.DesecrateShrine,0.241.0,亵渎神龛的液体选项,运行原挑选并核对颜色、顺序、退出和耗用的液体原 ID。
 0600AC09,XRL.World.Parts.QuickenMind.Activate,0.241.0,部分冷却刷新,原设备入口实跑四种数量和设备自身冷却。
+060004DF,MapScrollerPinItem.SetData,0.242.0,任务图钉和任务行在上游构建时投影地点显示名,核对两个原调用点并运行固定地名和玩家自定名。
+06002BE7,Qud.UI.JournalStatusScreen.UpdateStatues,0.242.0,雕像标签复用历史人名显示,核对原标签出口及三档编号并保留历史原名。
+0600E44E,Qud.API.JournalMapNote+Categories.GetDisplayName,0.242.0,按分类键读取补充资源,双语验证三种地点分类并保留原分组键。
+06002BDC,Qud.UI.JournalLineData.set,0.242.0,日志分组使用独立的显示标签,用原版行数据构造验证缺失来源或分类和字面 Unknown。
+06002BE8,Qud.UI.JournalStatusScreen.UpdateViewFromData,0.242.0,识别原分组的缺失苏丹标题,验证原分组及绘制调用和缺失历史记录的颜色。

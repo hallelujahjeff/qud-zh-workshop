@@ -454,12 +454,22 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static readonly ConditionalWeakTable<JournalLineData, Label> labels
             = new ConditionalWeakTable<JournalLineData, Label>();
 
-        internal static JournalLineData Remember(IEnumerable<JournalLineData> lines, JournalLineData heading)
+        internal static JournalLineData Remember(IEnumerable<JournalLineData> lines, JournalLineData heading, string key)
         {
             var first = lines.FirstOrDefault();
             labels.Remove(heading);
             if (!QuestText.IsChinese || first == null)
                 return first;
+            string tab = heading.screen?.currentInfo?.Name;
+            string original = heading.categoryName;
+            string category = Missing(key, original, tab, lines);
+            if (category == null && (tab == JournalScreen.STR_LOCATIONS || tab == JournalScreen.STR_OBSERVATIONS))
+                category = JournalCategoryDisplayPatch.Heading(key, original);
+            if (category != null && category != original)
+            {
+                labels.Add(heading, new Label(original, category));
+                return first;
+            }
             bool sultan = first.entry is JournalSultanNote;
             string id = first.entry switch
             {
@@ -481,9 +491,46 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return first;
         }
 
+        private static string Missing(string key, string original, string tab, IEnumerable<JournalLineData> lines)
+        {
+            bool sultan = tab == JournalScreen.STR_SULTANS;
+            if (key != "Unknown" || (!sultan && original != key))
+                return null;
+            bool missing = tab switch
+            {
+                var name when name == JournalScreen.STR_LOCATIONS => lines.All(row => (row.entry as JournalMapNote)?.Category == null),
+                var name when name == JournalScreen.STR_OBSERVATIONS => lines.All(row => row.entry?.LearnedFrom == null),
+                var name when name == JournalScreen.STR_SULTANS => lines.All(row => row.entry is not JournalSultanNote note || HistoryAPI.GetEntityName(note.SultanID) == null),
+                var name when name == JournalScreen.STR_VILLAGES => lines.All(row => row.entry is not JournalVillageNote note || HistoryAPI.GetEntityName(note.VillageID) == null),
+                _ => false,
+            };
+            return missing && ScopedStringLoadPatch.TryGet("QudL10n.QuestJournal.MissingCategory", sultan ? "UnknownSultan" : "Unknown", out string label)
+                ? label : null;
+        }
+
         internal static string Title(JournalLineData heading)
             => QuestText.IsChinese && labels.TryGetValue(heading, out var label)
                 && heading.categoryName == label.Source ? label.Display : heading.categoryName;
+    }
+
+    [HarmonyPatch(typeof(JournalMapNote.Categories), nameof(JournalMapNote.Categories.GetDisplayName))]
+    internal static class JournalCategoryDisplayPatch
+    {
+        private static string Supplemental(string category) => QuestText.IsChinese && category != null
+            && ScopedStringLoadPatch.TryGet("QudL10n.QuestJournal.JournalCategory", category, out string display) ? display : null;
+
+        internal static string Heading(string key, string original)
+        {
+            if (key is "General" or "Miscellaneous")
+                return JournalMapNote.Categories.GetDisplayName(key);
+            return Supplemental(key) ?? original;
+        }
+
+        private static void Postfix(string Category, ref string __result)
+        {
+            if (Supplemental(Category) is string display)
+                __result = NativeParameterReplacers.StripRoundMarks(display);
+        }
     }
 
     [HarmonyPatch(typeof(JournalStatusScreen), nameof(JournalStatusScreen.UpdateViewFromData))]
@@ -494,6 +541,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var code = instructions.ToList();
             var add = AccessTools.Method(typeof(List<JournalLineData>), nameof(List<JournalLineData>.Add));
             var fields = AccessTools.Field(typeof(JournalStatusScreen), "rawLineData");
+            var categories = AccessTools.Field(typeof(JournalStatusScreen), "usedCategories");
+            var addKey = AccessTools.DeclaredMethod(typeof(List<string>), nameof(List<string>.Add));
             var matches = Enumerable.Range(5, Math.Max(0, code.Count - 5)).Where(i =>
                 code[i].operand is MethodInfo method && method.DeclaringType == typeof(Enumerable)
                 && method.Name == nameof(Enumerable.FirstOrDefault) && method.ReturnType == typeof(JournalLineData)
@@ -502,13 +551,40 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (matches.Length == 1)
             {
                 int index = matches[0];
+                int key = code.FindLastIndex(index - 1, op => op.LoadsField(categories));
+                if (key < 0 || key + 2 >= index || !code[key + 1].IsLdloc() || !code[key + 2].Calls(addKey))
+                    return code;
                 var original = code[index];
                 var heading = new CodeInstruction(code[index - 3].opcode, code[index - 3].operand);
                 heading.labels.AddRange(original.labels);
                 original.labels.Clear();
                 original.operand = AccessTools.Method(typeof(ModernHistoricJournal), nameof(ModernHistoricJournal.Remember));
-                code.Insert(index, heading);
+                code.InsertRange(index, new[] { heading, CodeInstruction.LoadLocal(code[key + 1].LocalIndex()) });
             }
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(JournalStatusScreen), nameof(JournalStatusScreen.UpdateStatues))]
+    internal static class JournalStatueNameDisplayPatch
+    {
+        internal static string Name(string source, HistoricEntitySnapshot snapshot) => !QuestText.IsChinese ? source
+            : ClassicInterfaceText.Compact("QudL10n Markov fixed world name", HistoricJournalText.SnapshotName(source, snapshot));
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var text = AccessTools.DeclaredField(typeof(JournalSultanStatueLine), nameof(JournalSultanStatueLine.text));
+            var write = AccessTools.Method(typeof(UITextSkin), nameof(UITextSkin.SetText), new[] { typeof(string) });
+            var read = AccessTools.DeclaredMethod(typeof(HistoricEntitySnapshot), nameof(HistoricEntitySnapshot.GetProperty),
+                new[] { typeof(string), typeof(string) });
+            int source = code.FindIndex(op => op.LoadsConstant("<unknown>"));
+            int sink = code.FindIndex(op => op.LoadsField(text));
+            if (source >= 2 && sink > source && sink + 2 < code.Count && code[source - 1].LoadsConstant("name")
+                && code[source - 2].IsLdloc() && code[source + 1].Calls(read) && code[source + 2].IsStloc()
+                && code[sink + 1].IsLdloc() && code[sink + 1].LocalIndex() == code[source + 2].LocalIndex() && code[sink + 2].Calls(write))
+                code.InsertRange(sink + 2, new[] { CodeInstruction.LoadLocal(code[source - 2].LocalIndex()),
+                    CodeInstruction.Call(typeof(JournalStatueNameDisplayPatch), nameof(Name)) });
             return code;
         }
     }

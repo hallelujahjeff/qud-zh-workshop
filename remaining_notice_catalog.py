@@ -36,6 +36,7 @@ REGIONAL_CREATURE = "QudL10n.WorldExploration.RegionalCreature."
 EXPLORATION_FEEDBACK = "QudL10n.WorldExploration.Feedback"
 RING_GATE = "QudL10n.WorldExploration.RingGate"
 SHRINE_LIQUID = "QudL10n.WorldExploration.Desecration"
+JOURNAL_CATEGORIES = {"QudL10n.QuestJournal.JournalCategory", "QudL10n.QuestJournal.MissingCategory"}
 IDENTIFICATION = (PREFIX + "LOC-000819", PREFIX + "LOC-000820")
 SAVE_MISSING = PREFIX + "LOC-006574"
 PART_INTERACTIONS = {
@@ -591,7 +592,7 @@ def add(catalog, merged, stock_data):
     existing = {(node.get("Context") or "", node.get("ID")): node for node in root.iter("string")}
     inputs = source_index(merged)
     fragments = {LEAD, BAETYL, BAETYL + ".AttributePoints", BAETYL + ".MutationPoints", CLONE_NAME}
-    scoped = RITUAL | REPLICA | fragments
+    scoped = RITUAL | REPLICA | fragments | JOURNAL_CATEGORIES
     entries = {key: CLEAN.sub("", value(inputs[key])) for key in inputs if key[0] in scoped}
     village_dialogue(entries, merged, inputs)
     entries[CULT_ROLES, "Member"] = "=cultName=的成员"

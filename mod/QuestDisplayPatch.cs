@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Reflection.Emit;
 using System.Text.RegularExpressions;
 using HarmonyLib;
+using Qud.UI;
 using XRL;
 using XRL.Language;
 using XRL.Messages;
@@ -528,6 +529,47 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 new CodeInstruction(OpCodes.Ldarg_0),
                 new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(QuestText), nameof(QuestText.CarryQuest)))
             });
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class QuestGiverLocationDisplayPatch
+    {
+        private static readonly MethodInfo Pins = AccessTools.DeclaredMethod(typeof(QuestsStatusScreen), nameof(QuestsStatusScreen.UpdateViewFromData));
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[]
+        {
+            Pins, AccessTools.DeclaredMethod(typeof(QuestsLine), nameof(QuestsLine.setData)),
+        };
+
+        internal static string Location(Quest quest)
+        {
+            string name = quest.QuestGiverLocationName;
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(name))
+                return name;
+            var custom = The.Game?.BooleanGameState;
+            if (quest.QuestGiverLocationZoneID is string zone && custom != null
+                && custom.TryGetValue("ZoneNamedByPlayer_" + zone, out bool named) && named)
+                return name;
+            string display = PlaceText.PresentDecorated(name);
+            return NativeParameterReplacers.StripRoundMarks(display == "Bey Lah"
+                ? Strings._S("BeyLah RegionName", display) : display);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var field = AccessTools.DeclaredField(typeof(Quest), nameof(Quest.QuestGiverLocationName));
+            var title = AccessTools.DeclaredField(typeof(MapScrollerController.MapPinData), nameof(MapScrollerController.MapPinData.title));
+            var sites = Enumerable.Range(0, Math.Max(0, code.Count - 3)).Where(i => code[i].LoadsField(field) && (original == Pins
+                ? code[i + 1].LoadsConstant("}}") && code[i + 3].StoresField(title)
+                : code[i + 1].opcode == OpCodes.Dup)).ToArray();
+            if (sites.Length == 1)
+            {
+                code[sites[0]].opcode = OpCodes.Call;
+                code[sites[0]].operand = AccessTools.DeclaredMethod(typeof(QuestGiverLocationDisplayPatch), nameof(Location));
+            }
             return code;
         }
     }

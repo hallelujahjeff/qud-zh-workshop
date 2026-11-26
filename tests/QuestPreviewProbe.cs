@@ -1516,6 +1516,12 @@ internal static partial class QuestPreviewProbe
         Check(flat.Contains(chinese ? ReviewedBody : RawBody) &&
             flat.Contains(chinese ? "取得一具害兽尸体" : "Get a Corpse") &&
             flat.Contains("unmapped fixture") && !flat.Contains("hidden fixture"), "Wrong body, fallback or visibility: " + flat);
+        var questRow = AccessTools.DeclaredMethod(typeof(Qud.UI.QuestsLine), nameof(Qud.UI.QuestsLine.setData));
+        Check(PatchProcessor.GetCurrentInstructions(questRow).Count(op => op.Calls(render)) == 1,
+            "The modern quest row no longer uses the original quest log renderer.");
+        var clipped = QuestLog.GetLinesForQuest(quest, IncludeTitle: false, ClipWidth: 74);
+        Check(clipped.Any(line => line.Contains(chinese ? ReviewedBody : RawBody)) && !clipped.Any(line => line.Contains(Water)),
+            "Wrong modern clipped quest body or extra heading: " + string.Join("\n", clipped));
         redRock.Finished = true;
         flat = string.Join("\n", Lines(quest));
         Check(!flat.Contains(ReviewedBody) && !flat.Contains(RawBody) && redRock.XP == 25 && redRock.Optional &&
