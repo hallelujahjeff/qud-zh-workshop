@@ -31,7 +31,7 @@ from remaining_notice_catalog import (ASCENSION_CABLE_FAILURES, ASCENSION_PARTY,
                                       LOAD_ERROR_SUMMARY, MINE_INTERACTION, MINER_NAME, STATUE_NAME, STRIDE_EXTRUSION, WALL_SNAPSHOT,
                                       NECTAR_SCOPE, NIGHT_VISION_SCOPE, PART_INTERACTIONS, QUEST_STEP_ERROR,
                                       REACTION_SCOPES, REGENERATION, SAVE_MISSING, UBERNOSTRUM, WATER_RITUAL_CURSE,
-                                      SURVIVAL_DISPLAY, TRAINING_BOOK, TRANSMUTATION_FRAMES)
+                                      SURVIVAL_DISPLAY, TRAINING_BOOK, TRANSMUTATION_FRAMES, WISH_DIAGNOSTIC_STATEMENTS)
 from player_turn_catalog import LITERALS as PLAYER_TURN_SCOPES, MOVEMENT as TURN_MOVEMENT, SEED as TURN_SEED
 from mutation_catalog import MUTATION_WORKFLOW_SCOPES
 from chargen_catalog import CHARACTER_SHEET_SCOPES, LEGACY_PRONOUN_SCOPES
@@ -365,6 +365,8 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(context for context, _ in fields if context.startswith("EskhindSonnetBook Verse "))
     runtime_only.update({"QudL10n.Results.CheckpointRetire", "QudL10n.DebugTools.WorkshopUploader"})
     runtime_only.update({"QudL10n.DebugTools.WishDispatch", "QudL10n.RightPanelLog.Wish.Report"})
+    runtime_only.add("QudL10n.RightPanelLog.Wish")
+    runtime_only.update(f"QudL10n.RightPanelLog.LOC-{loc:06d}" for loc in WISH_DIAGNOSTIC_STATEMENTS)
     runtime_only.update({"QudL10n.DebugTools.Touch", "QudL10n.DebugTools.DeferredDisplay"})
     runtime_only.update({"QudL10n.DebugTools.Performance", "QudL10n.DebugTools.Reports"})
     runtime_only.update(context for context, _ in fields if context.startswith(REGIONAL_CREATURE))

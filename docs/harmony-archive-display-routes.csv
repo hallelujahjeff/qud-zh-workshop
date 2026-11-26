@@ -956,3 +956,4 @@
 06000E1D,MetricsManager.LogError,0.251.0,含上下文的错误弹窗标题,双语核对标题及原消息路径。
 06000E20,MetricsManager.LogError,0.251.0,异常对象的错误弹窗标题,双语核对标题及原异常路径。
 06000E2A,MetricsManager.LogException,0.251.0,异常日志弹窗标题,双语核对显示键及原日志条件。
+06006FE2,XRL.World.Capabilities.Wishing.HandleWish,0.252.0,按原输出位置迁移愿望诊断并接通正式议会资源,逐项回放诊断参数并双语运行属性查询与议会演示。

@@ -1202,6 +1202,128 @@ internal static partial class QuestPreviewProbe
         Console.WriteLine("Diagnostics: performance counters, stock reports, reachable map labels, error captions, and native wish prompts.");
     }
 
+    private static IEnumerable<CodeInstruction> CaptureWishDiagnosticCalls(IEnumerable<CodeInstruction> instructions)
+    {
+        foreach (var op in instructions)
+        {
+            if (op.operand is MethodInfo method && method.DeclaringType == typeof(Popup) && method.Name == nameof(Popup.Show))
+                op.operand = EndingFixture(nameof(CaptureWishDetails));
+            yield return op;
+        }
+    }
+
+    private static void VerifyWishDiagnosticFrames(bool chinese, string catalog)
+    {
+        const string scope = "QudL10n.RightPanelLog.Wish";
+        const string council = "QudL10n.DialogueFaction.FirstCouncil";
+        var entries = XDocument.Load(catalog).Descendants("string").ToDictionary(
+            n => ((string)n.Attribute("Context") ?? "", (string)n.Attribute("ID")), n => (string)n.Attribute("Value"));
+        var frame = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.WishDiagnosticFrames");
+        var render = AccessTools.DeclaredMethod(frame, "Render");
+        var rules = (Array)AccessTools.Field(frame, "Rules").GetValue(null);
+        var target = AccessTools.DeclaredMethod(typeof(Wishing), nameof(Wishing.HandleWish));
+        var current = PatchProcessor.GetCurrentInstructions(target);
+        var hooks = new Dictionary<int, int>();
+        for (int i = 1; i < current.Count; i++)
+            if (current[i].operand is MethodInfo method && method.DeclaringType == frame
+                && (method.Name is "Raw" or "Pair" or "Triple" or "Quad" or "ArrayParts"))
+            {
+                int site = (int)current[i - 1].operand;
+                hooks[site] = hooks.TryGetValue(site, out int count) ? count + 1 : 1;
+            }
+        Check(rules.Length == 55 && hooks.Count == rules.Length && current.Count(op => op.Calls(AccessTools.Method(frame, "CouncilLabel"))) == 6,
+            "A native wish output or council demo choice is missing: verified " + hooks.Count + "/" + rules.Length
+                + ", missing " + string.Join(",", Enumerable.Range(0, rules.Length).Where(i => !hooks.ContainsKey(i))));
+        for (int site = 0; site < rules.Length; site++)
+        {
+            var rule = rules.GetValue(site);
+            T Read<T>(string field) => (T)AccessTools.Field(rule.GetType(), field).GetValue(rule);
+            string key = Read<string>("Key");
+            int loc = Read<int>("Loc"), arity = Read<int>("Arity");
+            var parameters = Read<(string, int)[]>("Arguments");
+            Check(hooks[site] == (key == "Part?" ? 2 : 1), "Wrong number of bindings for " + loc);
+            foreach (bool alternate in new[] { false, true })
+            {
+                var args = Enumerable.Range(0, arity == 0 ? 5 : arity).Select(i => i == 0 ? "{{C|样例}}" : "arg" + i).ToArray();
+                string context = scope;
+                string id = key;
+                if (id == "Statement")
+                    context = "QudL10n.RightPanelLog.LOC-" + loc.ToString("D6");
+                else if (id.StartsWith("Report."))
+                {
+                    context += ".Report";
+                    id = id[7..];
+                }
+                else if (id == "Population?")
+                {
+                    id = alternate ? "PopulationWithHint" : "PopulationWithoutHint";
+                    args[3] = alternate ? " hint:{{Y|向导}}:17" : "";
+                }
+                else if (id == "Part?")
+                {
+                    id = alternate ? "PartPresent" : "PartMissing";
+                    args[0] = alternate ? "Player has " : "No ";
+                }
+                else if (id.EndsWith("?"))
+                {
+                    id = id[..^1] + (alternate ? "Yes" : "No");
+                    args[arity - 1] = alternate ? bool.TrueString : bool.FalseString;
+                }
+                if (key == "BooleanState" || key == "ToggleState")
+                    args[2] = key == "BooleanState" ? (alternate ? "True" : "False") : (alternate ? "yes" : "no");
+                string expected = string.Concat(args);
+                if (chinese)
+                {
+                    expected = entries[(context, id)];
+                    foreach (var (name, slot) in parameters)
+                    {
+                        string value = name == "state" ? (alternate ? "是" : "否")
+                            : name == "hint" && alternate ? "{{Y|向导}}:17" : args[slot];
+                        expected = expected.Replace("=" + name + "=", value);
+                    }
+                    Check(expected.EndsWith("〔第2轮〕") && !System.Text.RegularExpressions.Regex.IsMatch(expected, "=[A-Za-z][A-Za-z0-9]*="),
+                        "Unbound placeholder for " + loc);
+                }
+                Check((string)render.Invoke(null, new object[] { site, args }) == expected, "Wish diagnostics changed a parameter or fallback for " + loc);
+            }
+        }
+
+        var fixture = new Harmony("hallelujahjeff.qud.zh.wish-diagnostics.fixture");
+        try
+        {
+            wishDetails = new();
+            wishOptions = new();
+            wishChoices = new();
+            var popup = current.Select(op => op.operand).OfType<MethodInfo>().First(m => m.DeclaringType == typeof(Popup) && m.Name == nameof(Popup.PickOption));
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(XRL.Wish.WishManager), "HandleWish"),
+                prefix: new HarmonyMethod(EndingFixture(nameof(UseBuiltInWish))));
+            fixture.Patch(popup, prefix: new HarmonyMethod(EndingFixture(nameof(CaptureWishOptions))) { priority = Priority.Last });
+            fixture.Patch(target, transpiler: new HarmonyMethod(EndingFixture(nameof(CaptureWishDiagnosticCalls))) { priority = Priority.Last });
+            var who = new GameObject();
+            who.SetStringProperty("fixtureKey", "{{G|fixture-value}}");
+            Wishing.HandleWish(who, "showstringproperty:fixtureKey");
+            Wishing.HandleWish(who, "showstringproperty:absent");
+            Check(wishDetails.SequenceEqual(chinese
+                ? new[] { "字符串属性的值：{{G|fixture-value}}〔第2轮〕", "未找到字符串属性「absent」。〔第2轮〕" }
+                : new[] { "{{G|fixture-value}}", "no string property 'absent' found" }), "The stock property prompt changed an original branch or value.");
+            Wishing.HandleWish(who, "testearl");
+            var demo = wishOptions.Single();
+            const string intro = "The First Council of Omonporch has begun. Choose how to appease Asphodel.";
+            Check(demo.Title == "" && demo.Intro == (chinese ? entries[(council, intro)] : intro) && demo.Spacing == 1
+                && demo.Rows.Length == 5 && demo.Keys.SequenceEqual(new[] { 'a', 'b', 'c', 'd', 'e' })
+                && demo.Rows[2].Contains(chinese ? "{{C|800}}" : "&C800&y")
+                && demo.Rows[3].Contains(chinese ? "{{C|高熵生灵}}" : "&Chighly &Centropic &Cbeings&y")
+                && demo.Rows[4] == (chinese ? entries[(council, "Take time to weigh the options.")] : "Take time to weigh the options.")
+                && (!chinese || demo.Rows.All(row => row.EndsWith("〔第2轮〕"))),
+                "Council demo changed its option order, colors or input layout.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+        }
+        Console.WriteLine("Wish diagnostics: 55 native outputs, both state and optional branches, and the five-choice council demo passed.");
+    }
+
     private static void VerifyEndingDisplays(bool chinese, XRLCore core, string catalog)
     {
         const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
@@ -1263,6 +1385,7 @@ internal static partial class QuestPreviewProbe
             VerifyWishDisplays(chinese, game, catalog);
             VerifyDebugToolDisplays(chinese, game, catalog);
             VerifyPerformanceAndReports(chinese, catalog);
+            VerifyWishDiagnosticFrames(chinese, catalog);
             VerifyThinWorldSceneText(chinese);
             Slice(credits, nameof(CreditsCaptionSlice));
             Slice(summary, nameof(SummaryCaptionSlice));

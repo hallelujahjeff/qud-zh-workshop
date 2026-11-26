@@ -54,6 +54,21 @@ DIALOG_BUTTONS = "QudL10n.DebugTools.CommonDialogButton"
 WISH_DISPATCH = "QudL10n.DebugTools.WishDispatch"
 WISH_OPTION_TEST = WISH_DISPATCH + ".OptionTest"
 WISH_REPORT = "QudL10n.RightPanelLog.Wish.Report"
+WISH_DIAGNOSTICS = PREFIX + "Wish"
+WISH_DIAGNOSTIC_KEYS = {
+    "BlueprintDisplay", "BooleanState", "CalmNo", "CalmYes",
+    "CellLiquid", "CoolmodeNo", "CoolmodeYes", "EmptyState",
+    "ExcludedBlueprint", "FailedBodyRebuild", "GainMutationPointsNo", "GainMutationPointsYes",
+    "GodmodeNo", "GodmodeYes", "IgnorePlayerNo", "IgnorePlayerYes",
+    "InvalidRenderLayer", "ListTags", "MarkOfDeathNo", "MarkOfDeathValue",
+    "MarkOfDeathYes", "MissingBodyPart", "MissingIntegerProperty", "MissingModification",
+    "MissingStringProperty", "PartMissing", "PartPresent", "PlayerBlueprint",
+    "PopulationStart", "PopulationWithHint", "PopulationWithoutHint", "RemovedPart",
+    "RenderLayer", "StatBase", "StatBonus", "StatPenalty",
+    "StringState", "ToggleState", "UnflaggedBlueprint", "ZoneCell",
+}
+WISH_DIAGNOSTIC_REPORTS = {"BodyParts", "Builders", "CP437", "FarmerBlueprints", "ZoneParts"}
+WISH_DIAGNOSTIC_STATEMENTS = {1298, 1304, 1325, 1326, 1327, 1328, 1336, 1359, 1392, 1435, 1446, 1449, 1505, 1506}
 DEBUG_TOOL_DISPLAYS = {"QudL10n.DebugTools.Touch", "QudL10n.DebugTools.GeometryExample",
                        "QudL10n.DebugTools.DeferredDisplay", "QudL10n.DebugTools.DeferredDisplay.WishOptions",
                        "QudL10n.DebugTools.Performance", "QudL10n.DebugTools.WishAndVariables"}
@@ -676,6 +691,11 @@ def add(catalog, merged, stock_data):
         entries[key] = CLEAN.sub("", value(inputs[key]))
     for key in ("Quest", "QuestStep"):
         entries[WISH_REPORT, key] = CLEAN.sub("", value(inputs[WISH_REPORT, key]))
+    wish_frames = {(WISH_DIAGNOSTICS, key) for key in WISH_DIAGNOSTIC_KEYS}
+    wish_frames.update((WISH_REPORT, key) for key in WISH_DIAGNOSTIC_REPORTS)
+    wish_frames.update((f"{PREFIX}LOC-{loc:06d}", "Statement") for loc in WISH_DIAGNOSTIC_STATEMENTS)
+    for key in wish_frames:
+        entries[key] = CLEAN.sub("", value(inputs[key]))
     for key, (source, parameters) in MAP_EDITOR_FORMATS.items():
         template = entries.pop((MAP_EDITOR, key))
         if set(re.findall(r"=([a-z]+)=", template)) != set(parameters) or "{" in template or "}" in template:

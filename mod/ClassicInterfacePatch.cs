@@ -6,6 +6,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Reflection;
     using System.Reflection.Emit;
     using System.Runtime.CompilerServices;
+    using System.Text.RegularExpressions;
     using ConsoleLib.Console;
     using HarmonyLib;
     using Overlay.MapEditor;
@@ -15,6 +16,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.Core;
     using XRL.Help;
     using XRL.Language;
+    using XRL.Messages;
     using XRL.UI;
     using XRL.Wish;
     using XRL.World;
@@ -200,10 +202,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             => TryFind(Scope, "FoundWithoutContext", out string template)
                 ? template.StartReplace().SetArgument("object", item, Silent: true).ToString() : item + suffix;
 
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
             var name = AccessTools.Field(typeof(Quest), nameof(Quest.Name));
+            WishDiagnosticFrames.Apply(code, original);
             var toString = AccessTools.DeclaredMethod(typeof(object), nameof(ToString));
             var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
             var options = AccessTools.DeclaredMethod(typeof(List<string>), nameof(List<string>.ToArray));
@@ -285,6 +288,240 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             code.opcode = OpCodes.Call;
             code.operand = AccessTools.DeclaredMethod(typeof(WishDispatchDisplayPatch), method);
+        }
+    }
+
+    internal static class WishDiagnosticFrames
+    {
+        private const string Scope = "QudL10n.RightPanelLog.Wish";
+        private const string Council = "QudL10n.DialogueFaction.FirstCouncil";
+        private const string CouncilIntro = "The First Council of Omonporch has begun. Choose how to appease Asphodel.";
+
+        private sealed class Rule
+        {
+            internal readonly int Offset;
+            internal readonly int Loc;
+            internal readonly string Key;
+            internal readonly int Arity;
+            internal readonly (string Name, int Slot)[] Arguments;
+
+            internal Rule(int offset, int loc, string key, int arity, params (string, int)[] arguments)
+                => (Offset, Loc, Key, Arity, Arguments) = (offset, loc, key, arity, arguments);
+        }
+
+        // Offsets identify original output calls. Slots identify the native string.Concat operands.
+        // Arity 0 is a string array and arity 1 is an already-produced display value.
+        private static readonly Rule[] Rules =
+        {
+            new(0x0BAE, 1298, "Statement", 1, ("value", 0)),
+            new(0x0BD0, 1299, "MissingStringProperty", 3, ("key", 1)),
+            new(0x0CBC, 1301, "MissingIntegerProperty", 3, ("key", 1)),
+            new(0x1BFF, 1303, "CellLiquid", 3, ("liquid", 1)),
+            new(0x1C29, 1304, "Statement", 1, ("value", 0)),
+            new(0x1FC4, 1310, "BlueprintDisplay", 3, ("blueprint", 0), ("displayName", 2)),
+            new(0x20A1, 1312, "BlueprintDisplay", 3, ("blueprint", 0), ("displayName", 2)),
+            new(0x2772, 1324, "Report.ZoneParts", 1, ("value", 0)),
+            new(0x290C, 1325, "Statement", 1, ("value", 0)),
+            new(0x2939, 1326, "Statement", 1, ("value", 0)),
+            new(0x296B, 1327, "Statement", 1, ("value", 0)),
+            new(0x29B7, 1328, "Statement", 1, ("value", 0)),
+            new(0x348B, 1336, "Statement", 1, ("value", 0)),
+            new(0x351A, 1337, "ZoneCell", 0, ("x", 0), ("y", 2), ("zone", 4)),
+            new(0x3C29, 1339, "FailedBodyRebuild", 2, ("body", 1)),
+            new(0x3C6E, 1340, "Report.BodyParts", 1, ("value", 0)),
+            new(0x4E6A, 1341, "MarkOfDeath?", 2),
+            new(0x50EA, 1342, "MarkOfDeath?", 2),
+            new(0x5EBF, 1351, "Calm?", 2),
+            new(0x6080, 1354, "GainMutationPoints?", 1),
+            new(0x60D7, 1355, "GainMutationPoints?", 1),
+            new(0x6A52, 1359, "Statement", 1, ("value", 0)),
+            new(0x7321, 1360, "Report.Builders", 1, ("value", 0)),
+            new(0x77AB, 1361, "MissingModification", 2, ("spec", 1)),
+            new(0x7CA5, 1364, "PlayerBlueprint", 2, ("blueprint", 1)),
+            new(0x7CFE, 1365, "Coolmode?", 2),
+            new(0x7D93, 1366, "StatBase", 0, ("amount", 1), ("stat", 3)),
+            new(0x7E3C, 1367, "StatBonus", 0, ("amount", 1), ("stat", 3)),
+            new(0x7EF7, 1368, "StatPenalty", 0, ("amount", 1), ("stat", 3)),
+            new(0x8652, 1375, "Report.CP437", 1, ("value", 0)),
+            new(0x8771, 1376, "ExcludedBlueprint", 2, ("blueprint", 0)),
+            new(0x8804, 1377, "UnflaggedBlueprint", 4, ("blueprint", 0), ("displayName", 2)),
+            new(0x88EE, 1378, "InvalidRenderLayer", 2, ("blueprint", 0)),
+            new(0x8920, 1379, "RenderLayer", 3, ("blueprint", 0), ("layer", 2)),
+            new(0x8A4C, 1380, "Report.FarmerBlueprints", 1, ("value", 0)),
+            new(0x8B11, 1381, "MissingBodyPart", 2, ("part", 1)),
+            new(0x92B8, 1391, "ListTags", 3, ("object", 1)),
+            new(0x9317, 1392, "Statement", 3, ("key", 0), ("value", 2)),
+            new(0x94EF, 1393, "RemovedPart", 3, ("part", 1)),
+            new(0x9631, 1394, "MarkOfDeath?", 2),
+            new(0x9669, 1395, "MarkOfDeathValue", 2, ("value", 1)),
+            new(0xA94F, 1415, "IgnorePlayer?", 2),
+            new(0xB25C, 1425, "Godmode?", 2),
+            new(0xC17B, 1435, "Statement", 3, ("key", 0), ("value", 2)),
+            new(0xC6AD, 1442, "PopulationStart", 3, ("population", 1)),
+            new(0xC72B, 1443, "Population?", 4, ("blueprint", 0), ("count", 2), ("hint", 3)),
+            new(0xCD58, 1446, "Statement", 1, ("value", 0)),
+            new(0xD209, 1449, "Statement", 1, ("value", 0)),
+            new(0xD8B3, 1500, "Part?", 3, ("part", 1)),
+            new(0xDB22, 1501, "BooleanState", 4, ("key", 0), ("state", 2)),
+            new(0xDBD4, 1502, "EmptyState", 2, ("key", 0)),
+            new(0xDC02, 1503, "StringState", 4, ("key", 0), ("value", 2)),
+            new(0xDC77, 1504, "ToggleState", 3, ("key", 0), ("state", 2)),
+            new(0xDCAF, 1505, "Statement", 1, ("value", 0)),
+            new(0xDCE8, 1506, "Statement", 1, ("value", 0)),
+        };
+
+        private static string Render(int site, string[] values)
+        {
+            var rule = Rules[site];
+            string key = rule.Key;
+            string scope = Scope;
+            if (key == "Statement")
+                scope = "QudL10n.RightPanelLog.LOC-" + rule.Loc.ToString("D6");
+            else if (key == "Population?")
+                key = string.IsNullOrEmpty(values[3]) ? "PopulationWithoutHint" : "PopulationWithHint";
+            else if (key == "Part?")
+                key = values[0] == "Player has " ? "PartPresent" : "PartMissing";
+            else if (key.StartsWith("Report.", StringComparison.Ordinal))
+            {
+                scope += ".Report";
+                key = key[7..];
+            }
+            else if (key.EndsWith("?", StringComparison.Ordinal))
+                key = key[..^1] + (values[rule.Arity - 1] == bool.TrueString ? "Yes" : "No");
+
+            if (!DebugToolText.TryFind(scope, key, out string template))
+                return rule.Arity == 1 ? values[0] : string.Concat(values);
+            var text = template.StartReplace();
+            foreach (var (name, slot) in rule.Arguments)
+            {
+                string value = values[slot] ?? "";
+                if (name == "state")
+                    value = value == bool.TrueString || value == "yes" ? "是" : "否";
+                else if (name == "hint")
+                {
+                    if (key == "PopulationWithoutHint")
+                        continue;
+                    value = value[" hint:".Length..];
+                }
+                else if (key == "Builders")
+                    value = value.TrimEnd();
+                text.SetArgument(name, value, Silent: true);
+            }
+            return text.ToString();
+        }
+
+        private static string Raw(string value, int site) => QuestText.IsChinese ? Render(site, new[] { value }) : value;
+        private static string Pair(string a, string b, int site) => QuestText.IsChinese ? Render(site, new[] { a, b }) : string.Concat(a, b);
+        private static string Triple(string a, string b, string c, int site)
+            => QuestText.IsChinese ? Render(site, new[] { a, b, c }) : string.Concat(a, b, c);
+        private static string Quad(string a, string b, string c, string d, int site)
+            => QuestText.IsChinese ? Render(site, new[] { a, b, c, d }) : string.Concat(a, b, c, d);
+        private static string ArrayParts(string[] values, int site) => QuestText.IsChinese ? Render(site, values) : string.Concat(values);
+        private static string MissingLiquid(string source) => DebugToolText.TryFind(Scope, "CellLiquid", out _) ? "空" : source;
+
+        private static string CouncilLabel(string source)
+        {
+            if (!QuestText.IsChinese)
+                return source;
+            string key = Regex.Replace(source, @"&C([0-9]+)&y", "{{C|$1}}")
+                .Replace("&Chighly &Centropic &Cbeings&y", "{{C|highly entropic beings}}");
+            return DebugToolText.TryFind(Council, key, out string translated) ? translated : source;
+        }
+
+        private static bool IsOutput(CodeInstruction op)
+            => op.opcode == OpCodes.Call && op.operand is MethodInfo method
+                && (method.DeclaringType == typeof(Popup) && method.Name == nameof(Popup.Show)
+                    || method.DeclaringType == typeof(MessageQueue) && method.Name == nameof(MessageQueue.AddPlayerMessage));
+
+        internal static void Apply(List<CodeInstruction> code, MethodBase original)
+        {
+            var stock = PatchProcessor.GetOriginalInstructions(original);
+            var offsets = FixedNoticePatch.StockOffsets(stock);
+            var oldOutputs = Enumerable.Range(0, stock.Count).Where(i => IsOutput(stock[i])).ToArray();
+            var newOutputs = Enumerable.Range(0, code.Count).Where(i => IsOutput(code[i])).ToArray();
+            if (!oldOutputs.Select(i => stock[i].operand).SequenceEqual(newOutputs.Select(i => code[i].operand)))
+                return;
+
+            var edits = new SortedDictionary<int, CodeInstruction[]>();
+            for (int site = 0; site < Rules.Length; site++)
+            {
+                var rule = Rules[site];
+                int ordinal = Array.FindIndex(oldOutputs, i => offsets[i] == rule.Offset);
+                if (ordinal < 0)
+                    continue;
+                int call = newOutputs[ordinal];
+                int parameters = ((MethodInfo)code[call].operand).GetParameters().Length;
+                int producer = call - parameters;
+                if (producer < 0 || !code.Skip(producer + 1).Take(parameters - 1).All(op =>
+                    op.opcode == OpCodes.Ldstr || op.opcode == OpCodes.Ldnull ||
+                    op.opcode.Value >= OpCodes.Ldc_I4_M1.Value && op.opcode.Value <= OpCodes.Ldc_I4.Value))
+                    continue;
+                if (rule.Arity == 1)
+                {
+                    var native = stock[oldOutputs[ordinal] - parameters];
+                    if (native.opcode == code[producer].opcode && (native.operand is LocalBuilder oldLocal
+                        ? code[producer].operand is LocalBuilder currentLocal && oldLocal.LocalIndex == currentLocal.LocalIndex
+                        : Equals(native.operand, code[producer].operand)) && code[producer + 1].blocks.Count == 0)
+                        InsertSite(code, edits, producer + 1, site, CodeInstruction.Call(typeof(WishDiagnosticFrames), nameof(Raw)));
+                    continue;
+                }
+
+                string adapter = rule.Arity switch { 0 => nameof(ArrayParts), 2 => nameof(Pair), 3 => nameof(Triple), _ => nameof(Quad) };
+                if (!CanReplaceConcat(code[producer], rule.Arity))
+                    continue;
+                if (rule.Key == "Part?")
+                {
+                    int negative = producer - 7;
+                    if (negative < 1 || !CanReplaceConcat(code[negative], 3)
+                        || !code[negative + 1].Branches(out _) || !code[negative - 1].LoadsConstant(" part on player")
+                        || !code[producer - 1].LoadsConstant(" part"))
+                        continue;
+                    ReplaceConcat(code, edits, negative, site, adapter);
+                }
+                if (rule.Key == "CellLiquid")
+                {
+                    if (!code[producer - 2].LoadsConstant("null"))
+                        continue;
+                    edits.Add(producer - 1, new[] { CodeInstruction.Call(typeof(WishDiagnosticFrames), nameof(MissingLiquid)) });
+                }
+                ReplaceConcat(code, edits, producer, site, adapter);
+            }
+
+            int intro = code.FindIndex(op => op.LoadsConstant(CouncilIntro));
+            int demo = intro > 0 ? code.FindLastIndex(intro - 1, op => op.LoadsConstant("testearl")) : -1;
+            if (demo >= 0)
+            {
+                var choices = Enumerable.Range(demo + 1, intro - demo - 1).Where(i => code[i].operand is string source
+                    && (source.StartsWith("Share the burden ", StringComparison.Ordinal) || source.StartsWith("Spare one faction ", StringComparison.Ordinal)
+                        || source.StartsWith("Invoke the Chaos Spiel.", StringComparison.Ordinal) || source == "Take time to weigh the options.")).ToArray();
+                if (choices.Length == 5)
+                    foreach (int i in choices.Append(intro))
+                        edits.Add(i + 1, new[] { CodeInstruction.Call(typeof(WishDiagnosticFrames), nameof(CouncilLabel)) });
+            }
+            foreach (var edit in edits.Reverse())
+                code.InsertRange(edit.Key, edit.Value);
+        }
+
+        private static bool CanReplaceConcat(CodeInstruction call, int arity)
+            => call.opcode == OpCodes.Call && call.blocks.Count == 0 && call.operand is MethodInfo method
+                && method.DeclaringType == typeof(string) && method.Name == nameof(string.Concat)
+                && (arity == 0 ? method.GetParameters().Select(p => p.ParameterType).SequenceEqual(new[] { typeof(string[]) })
+                    : method.GetParameters().Select(p => p.ParameterType).SequenceEqual(Enumerable.Repeat(typeof(string), arity)));
+
+        private static void ReplaceConcat(List<CodeInstruction> code, SortedDictionary<int, CodeInstruction[]> edits,
+            int index, int site, string adapter)
+        {
+            code[index].operand = AccessTools.DeclaredMethod(typeof(WishDiagnosticFrames), adapter);
+            InsertSite(code, edits, index, site);
+        }
+
+        private static void InsertSite(List<CodeInstruction> code, SortedDictionary<int, CodeInstruction[]> edits,
+            int index, int site, CodeInstruction after = null)
+        {
+            var operand = new CodeInstruction(OpCodes.Ldc_I4, site);
+            operand.labels.AddRange(code[index].labels);
+            code[index].labels.Clear();
+            edits.Add(index, after == null ? new[] { operand } : new[] { operand, after });
         }
     }
 
