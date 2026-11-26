@@ -53,6 +53,10 @@ STRIDE_EXTRUSION = ("StrideMason (Step Sowers) Extrude", "=subject.Does:extrude=
 SLUDGE_NAME = "QudL10n SoupSludge complete name"
 MINE_INTERACTION = "QudL10n.ItemEquipment.Crafting.Deployment"
 INFLUENCE_FAILURE = "QudL10n.ItemEquipment.Interaction.Influence"
+INVALID_OBJECT = "QudL10n.ItemEquipment.InvalidObject"
+POLYP_LEGACY_NAME = "QudL10n.ItemEquipment.GeneratedName.Polyp"
+POLYP_CLAUSE = "PluckablePolyp Display With Clause"
+DESCRIPTION_WITH_CLAUSE = "DescriptionBuilder Multiple With Clause"
 CHERUB_NAME = "QudL10n.LOC-011547"
 CHERUB_BASE = "QudNativeReview Cherub Base Name"
 CHERUB_DESC = "QudL10n.ItemEquipment.CherubDescription."
@@ -552,8 +556,14 @@ def add(catalog, merged, stock_data):
             entries[key] = CLEAN.sub("", value(node))
     entries[LIQUID_SURFACE + "Smear", "沾满液体"] = entries[LIQUID_SURFACE + "Smear", "liquid-covered"]
     entries[LIQUID_SURFACE + "Stain", "污渍"] = entries[LIQUID_SURFACE + "Stain", "stained"]
+    entries[POLYP_CLAUSE, "coral growth"] = CLEAN.sub("", value(inputs[POLYP_CLAUSE, "coral growth"]))
+    with_clause = (DESCRIPTION_WITH_CLAUSE, "with =withClauses.andList=")
+    entries[with_clause] = CLEAN.sub("", value(inputs[with_clause])).replace(
+        "withClauses.andList", "withClauses.reviewZhList|reviewZhWithoutMark")
     for key, node in inputs.items():
         context, raw = key
+        if context in {INVALID_OBJECT, POLYP_LEGACY_NAME}:
+            entries[key] = CLEAN.sub("", value(node))
         if context == SLUDGE_NAME:
             entries[context, raw.removeprefix("=prefix=").removesuffix("=suffix=")] = CLEAN.sub("", value(node)).removeprefix("=prefix=").removesuffix("=suffix=")
         if context == INFLUENCE_FAILURE:
@@ -588,7 +598,7 @@ def add(catalog, merged, stock_data):
                 entries.setdefault((context, "Generated"), text)
         if context in {ROBOTICIZED, STORED_ADJECTIVE, SIZE_ADJECTIVE}:
             entries[key] = CLEAN.sub("", value(node))
-    fragments.update({STORED_ADJECTIVE, SIZE_ADJECTIVE})
+    fragments.update({STORED_ADJECTIVE, SIZE_ADJECTIVE, POLYP_LEGACY_NAME, POLYP_CLAUSE})
     entries[QUEST_STEP_ERROR, "Failed"] = CLEAN.sub("", value(inputs[QUEST_STEP_ERROR, "Failed"]))
     summary = CLEAN.sub("", value(inputs[PREFIX + "LoadError", "Summary"]))
     summary = summary.replace("=loadable=", "=loadable|reviewZhLoadable=").replace("=count=", "=errorCount=")

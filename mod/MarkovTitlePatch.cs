@@ -11,6 +11,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Text.RegularExpressions;
     using ConsoleLib.Console;
     using HarmonyLib;
+    using HistoryKit;
+    using Newtonsoft.Json.Linq;
     using XRL;
     using XRL.Language;
     using XRL.Liquids;
@@ -317,6 +319,35 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 binding.opcode = OpCodes.Call;
                 binding.operand = AccessTools.Method(typeof(MarkovTitleCapturePatch), nameof(Bind));
             }
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(Cookbook), nameof(Cookbook.GenerateCookbook))]
+    internal static class GenericCookbookTitlePatch
+    {
+        private const string StockQuery = "spice.cooking.cookbooks.genericName.!random";
+        private const string ReviewQuery = "spice.nativeTemplateReview.cooking.cookbooks.genericName.!random";
+
+        private static string Expand(string[] query)
+        {
+            if (QuestText.IsChinese)
+            {
+                HistoricSpice.CheckInit();
+                if (HistoricSpice.root?["nativeTemplateReview"]?["cooking"]?["cookbooks"]?["genericName"] is JArray { Count: 8 })
+                    return NativeParameterReplacers.StripRoundMarks(HistoricStringExpander.Expand(ReviewQuery)) + CombatNoticeText.Mark;
+            }
+            return HistoricStringExpander.Expand(query);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var expand = AccessTools.DeclaredMethod(typeof(HistoricStringExpander), nameof(HistoricStringExpander.Expand),
+                new[] { typeof(string[]) });
+            var site = code.Where((op, index) => index >= 2 && op.Calls(expand) && code[index - 2].LoadsConstant(StockQuery)).ToArray();
+            if (site.Length == 1)
+                site[0].operand = AccessTools.DeclaredMethod(typeof(GenericCookbookTitlePatch), nameof(Expand));
             return code;
         }
     }

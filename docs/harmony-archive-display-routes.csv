@@ -834,3 +834,9 @@
 0600B363,XRL.World.Parts.ModJewelEncrusted.HandleEvent,0.230.0,镶宝石名称修饰,双语回归原色彩序列生成与缓存并核对位置和自定义值。
 06006298,XRL.World.GameObject.CheckInfluence,0.230.0,影响能力失败提示,运行四条原拒绝模板并核对名字、去色、自定义回退和非玩家静默。
 0600BD30,XRL.World.Parts.Tinkering_Mine.CheckInteraction,0.230.0,地雷操作限制提示,双语运行原飞行、相位和持有分支并核对原检查顺序、身体部位与带色地雷名。
+06006447,XRL.World.GameObjectFactory.CreateObject,0.231.0,无效蓝图的备用物件名称和说明,双语运行长参数对象工厂的原捕获分支，核对蓝图 ID 和异常原文。
+06006448,XRL.World.GameObjectFactory.CreateObject,0.231.0,无效蓝图的回调参数工厂输出,双语运行回调参数重载的原捕获分支并核对备用对象和换行。
+06006BF2,XRL.World.ZoneManager.GetCachedObjects,0.231.0,无效缓存物件名称,双语实跑缺失和空缓存 ID，核对原颜色和返回对象。
+06009326,XRL.World.Parts.Cookbook.GenerateCookbook,0.231.0,普通食谱名称,双语运行八种书名生成分支并核对同种子调用次数和随机数状态。
+0600A7C4,XRL.World.Parts.DecoyHologramEmitter.CreateHologramOf,0.231.0,诱饵全息投影的来源名称,双语运行原投影生成，核对来源快照、图块和字符、原排序和自定义名称。
+0600BF15,XRL.World.Parts.PluckablePolyp.FinalizeRead,0.231.0,钯礁珊瑚赘生物名称,双语运行原早期存档分支和当前格式分支，复查普通显示名、图块和色彩。

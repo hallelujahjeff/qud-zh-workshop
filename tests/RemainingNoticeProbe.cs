@@ -56,12 +56,144 @@ internal static partial class QuestPreviewProbe
     private static bool fixtureFlightMatches;
     private static bool fixturePhaseMatches;
     private static int observedPhaseChecks;
+    private const string DiagnosticBlueprint = "FixtureDiagnostic=unknown=";
+    private const string DiagnosticFailure = "The fixture rejected =unknown=.";
 
     private static bool CaptureImportantPrompt(string Message, ref DialogResult __result)
     {
         importantPrompt = Message;
         __result = importantAnswer;
         return false;
+    }
+
+    private static bool FixtureObjectLookup(string Name)
+    {
+        if (Name == DiagnosticBlueprint)
+            throw new InvalidOperationException(DiagnosticFailure);
+        return true;
+    }
+
+    private static bool FixtureObjectDiagnostic(string Context, Exception x)
+        => Context != "Failed creating:" + DiagnosticBlueprint;
+
+    private static bool FixtureProjectionObject(string ObjectBlueprint, ref GameObject __result)
+    {
+        if (ObjectBlueprint is not ("PhysicalObject" or "Hologram Distraction"))
+            return true;
+        __result = CookbookObject(ObjectBlueprint, "fixture unchanged");
+        __result.GenderName = "neuter";
+        __result.AddPart(new Description { ParentObject = __result, _Short = "fixture unchanged" }, DoRegistration: false);
+        if (ObjectBlueprint == "Hologram Distraction")
+            __result.AddPart(new Distraction { ParentObject = __result }, DoRegistration: false);
+        return false;
+    }
+
+    private static void VerifyProjectionAndInvalidObjects(bool chinese)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.object.projection.fixture");
+        void Prefix(MethodBase target, string name)
+            => fixture.Patch(target, prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), name)));
+        string Shown(GameObject item, bool sort = false) => GetDisplayNameEvent.GetFor(item, item.Render.DisplayName,
+            ForSort: sort, AsIfKnown: true, NoConfusion: true);
+        var factoryField = AccessTools.Field(typeof(GameObjectFactory), "_Factory");
+        object oldFactory = factoryField.GetValue(null);
+        try
+        {
+            var factory = new GameObjectFactory();
+            factoryField.SetValue(null, factory);
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObjectFactory), nameof(GameObjectFactory.GetBlueprint),
+                new[] { typeof(string) }), nameof(FixtureObjectLookup));
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObjectFactory), nameof(GameObjectFactory.CreateObject),
+                new[] { typeof(string) }), nameof(FixtureProjectionObject));
+            Prefix(AccessTools.DeclaredMethod(typeof(MetricsManager), nameof(MetricsManager.LogException),
+                new[] { typeof(string), typeof(Exception), typeof(string) }), nameof(FixtureObjectDiagnostic));
+
+            foreach (var failed in new[] {
+                factory.CreateObject(DiagnosticBlueprint, 0), factory.CreateObject(DiagnosticBlueprint, (Action<GameObject>)null),
+            })
+            {
+                string label = chinese ? "［无效蓝图：" + DiagnosticBlueprint + "］" + StatusMark : "[invalid blueprint:" + DiagnosticBlueprint + "]";
+                string detail = failed.GetPart<Description>()._Short;
+                Check(failed.Blueprint == "PhysicalObject" && failed.Render.DisplayName == label
+                    && detail.StartsWith((chinese ? "构建失败：" : "Failed building: ") + DiagnosticBlueprint + "\n\n", StringComparison.Ordinal)
+                    && detail.Contains("InvalidOperationException: " + DiagnosticFailure)
+                    && detail.EndsWith(StatusMark, StringComparison.Ordinal) == chinese,
+                    "The invalid-object fallback altered identity, title, exception or newlines: " + label + " / " + detail);
+            }
+            var zoneManager = new ZoneManager();
+            foreach (string id in new[] { "fixture-cache", null })
+            {
+                var missed = zoneManager.GetCachedObjects(id);
+                Check(missed.Render.DisplayName == (chinese ? "无效的缓存物件：" + id + StatusMark : "INVALID CACHE OBJECT: " + id)
+                    && missed.Render.ColorString == "&M^W" && missed.Render.DetailColor == "W",
+                    "The invalid cache object altered the ID or original colors: " + missed.Render.DisplayName);
+            }
+
+            const string canonical = "stone crack";
+            var source = CookbookObject("PondDown", canonical);
+            source.GenderName = "neuter";
+            source.Render.Tile = "test-tile";
+            source.Render.RenderString = ">";
+            source.AddPart(new HiddenRender { ParentObject = source, Found = true, DisplayName = canonical }, DoRegistration: false);
+            source.AddPart(new Description { ParentObject = source, _Short = "fixture surface" }, DoRegistration: false);
+            var projected = DecoyHologramEmitter.CreateHologramOf(source);
+            string labelAtCreation = chinese ? "岩石裂隙" + StatusMark : canonical;
+            Check(projected.Render.DisplayName == canonical && projected.Render.Tile == source.Render.Tile
+                && projected.Render.RenderString == ">" && Shown(projected) == labelAtCreation && Shown(projected, sort: true) == canonical,
+                "The generic hologram lost its saved source name, sort name or original graphics: " + Shown(projected));
+            source.Render.DisplayName = "A different source name";
+            Check(Shown(projected) == labelAtCreation, "The previously created hologram followed a later source rename.");
+            projected.SetIntProperty("Renamed", 1);
+            Check(Shown(projected) == canonical, "An explicitly named hologram was translated.");
+            var custom = DecoyHologramEmitter.CreateHologramOf(source);
+            source.SetIntProperty("ProperNoun", 1);
+            var proper = DecoyHologramEmitter.CreateHologramOf(source);
+            Check(Shown(custom) == source.Render.DisplayName && Shown(proper) == source.Render.DisplayName
+                && proper.GetIntProperty("ProperNoun") == 1, "The stock hologram copy lost a custom or proper name.");
+            source.SetIntProperty("ProperNoun", 0);
+            source.Render.DisplayName = canonical;
+            var placed = CookbookObject("Hologram Distraction", canonical);
+            placed.AddPart(new Distraction { ParentObject = placed, Original = source }, DoRegistration: false);
+            Check(Shown(placed) == labelAtCreation, "A placed projection lost its serialized source reference.");
+
+            const string reefLabel = "palladium strut with coral growth";
+            using var reader = new SerializationReader(new XRL.Serialization.FastSerialization.Cache(0));
+            var polyp = new PluckablePolyp { ParentObject = CookbookObject("Palladium fixture", reefLabel) };
+            polyp.ParentObject.Render.Tile = "reef_both_2";
+            polyp.FinalizeRead(reader);
+            Check(polyp.ParentObject.Render.DisplayName == (chinese ? "钯支柱" : "palladium strut")
+                && polyp.ParentObject.Render.Tile == "reef_metal_2" && polyp.ParentObject.Render.ColorString == "&C",
+                "The old polyp migration changed its original graphic or name rule.");
+            polyp.ParentObject.Render.DisplayName = "An unusual brace with coral growth";
+            polyp.FinalizeRead(reader);
+            Check(polyp.ParentObject.Render.DisplayName == "An unusual brace", "The old polyp migration changed an unknown name.");
+            var versions = (Dictionary<Branch, XRL.Version>)AccessTools.Field(
+                typeof(SerializationReader.VersionCollection), "FormatVersions").GetValue(reader.Version);
+            versions[Branch.Sheva] = new XRL.Version(1, (int)Branch.Sheva, 0, 409);
+            polyp.ParentObject.Render.DisplayName = reefLabel;
+            polyp.ParentObject.Render.Tile = "reefs_both_2";
+            polyp.FinalizeRead(reader);
+            Check(polyp.ParentObject.Render.DisplayName == reefLabel && polyp.ParentObject.Render.Tile == "reefs_both_2",
+                "The polyp migration ran on a current format.");
+            var display = new GetDisplayNameEvent { Object = polyp.ParentObject };
+            display.DB.Reset();
+            polyp.HandleEvent(display);
+            Check(display.DB.WithClauses?.SingleOrDefault() == (chinese ? "珊瑚赘生物" : "coral growth"),
+                "The normal polyp display bypassed its original clause: " + display.DB.WithClauses?.SingleOrDefault());
+            display.DB.Resolve();
+            string one = chinese ? "带有珊瑚赘生物" + StatusMark : "with coral growth";
+            Check(display.DB.Keys.Contains(one), "The name builder changed the one-clause suffix: " + string.Join(" / ", display.DB.Keys));
+            string two = Strings._T("DescriptionBuilder Multiple With Clause", "with =withClauses.andList=").SetArgument("withClauses",
+                chinese ? new List<string> { "珊瑚赘生物", "测试附着物" + StatusMark } : new List<string> { "coral growth", "fixture growth" }).ToString();
+            Check(two == (chinese ? "带有珊瑚赘生物与测试附着物" + StatusMark : "with coral growth and fixture growth"),
+                "The name builder left an English conjunction or an inner marker: " + two);
+        }
+        finally
+        {
+            factoryField.SetValue(null, oldFactory);
+            fixture.UnpatchAll(fixture.Id);
+        }
+        System.Console.WriteLine("Object projection and diagnostics: generic source snapshots, custom names, invalid blueprints and cache, and polyp format gates.");
     }
 
     private static bool FaultQuestStepPopup() => throw new InvalidOperationException("Fixture quest-step failure");

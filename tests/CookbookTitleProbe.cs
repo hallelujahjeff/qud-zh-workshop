@@ -148,6 +148,32 @@ internal static partial class QuestPreviewProbe
         try
         {
             WithWorkshopStatusStrings(chinese, workshop, () => VerifyEpitaphs(chinese));
+            var genericPool = HistoricSpice.root["nativeTemplateReview"]?["cooking"]?["cookbooks"] as Newtonsoft.Json.Linq.JObject;
+            var genericBranches = new HashSet<int>();
+            for (int seed = 0; seed < 48; seed++)
+            {
+                var generic = Generate(seed, "Generic");
+                genericBranches.Add(generic.Branch);
+                Check(generic.Draws == (generic.Branch is >= 2 and <= 5 ? 1 : 0)
+                    && (chinese ? HasChinese(generic.Title) && generic.Title.Contains(StatusMark) : !HasChinese(generic.Title)),
+                    "Generic cookbooks missed their reviewed title or used another branch: " + generic.Title);
+                if (!chinese)
+                    continue;
+                var reviewed = genericPool["genericName"];
+                try
+                {
+                    genericPool.Remove("genericName");
+                    var original = Generate(seed, "Generic");
+                    Check(generic.Branch == original.Branch && generic.Draws == original.Draws
+                        && generic.Raw == original.Raw && generic.Rng == original.Rng,
+                        "Generic cookbook display changed the original choice or random state.");
+                }
+                finally
+                {
+                    genericPool["genericName"] = reviewed;
+                }
+            }
+            Check(genericBranches.SetEquals(Enumerable.Range(0, 8)), "The generic cookbook probe missed a branch.");
             var ornaments = new HashSet<string>();
             for (int seed = 0; seed < 192; seed++)
             {
@@ -245,7 +271,7 @@ internal static partial class QuestPreviewProbe
                     : title.EndsWith(": Unabridged") ? "complete" : "");
             }
 
-            (string Title, string Raw, int Draws, int Branch, (int, int, int, int, int, int) Rng) Generate(int seed)
+            (string Title, string Raw, int Draws, int Branch, (int, int, int, int, int, int) Rng) Generate(int seed, string style = "Focal")
             {
                 cookbookSeed = seed + 500;
                 cookbookGenerated = 0;
@@ -254,7 +280,7 @@ internal static partial class QuestPreviewProbe
                 var choices = new CookbookTitleRandom(seed);
                 Stat.Rnd4 = choices;
                 HistoricStringExpander.nullHistory = core.Game.sultanHistory = new History(0, choices);
-                var book = new Cookbook { Style = "Focal", Tier = 0, NumberOfIngredients = "0",
+                var book = new Cookbook { Style = style, Tier = 0, NumberOfIngredients = "0",
                     ParentObject = CookbookObject("FocalCookbook", "") };
                 book.GenerateCookbook();
                 Check(book.recipes.Count == 0 && book.Tier == 0, "Cookbook title generation changed its recipes or gameplay data.");

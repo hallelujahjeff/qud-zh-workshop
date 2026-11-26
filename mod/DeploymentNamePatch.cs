@@ -64,6 +64,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (raw != item.Render?.DisplayName)
                 return null;
+            if (item.Blueprint == HologramCopiedNamePatch.Blueprint)
+                return HologramCopiedNamePatch.Display(item, raw);
             if (SludgeDisplayText.Name(item, raw) is string sludgeName)
                 return sludgeName;
             bool minerName = raw.Contains("miner mk ", StringComparison.Ordinal) || raw.Contains("bomber mk ", StringComparison.Ordinal);
@@ -137,6 +139,110 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string name = CombatNoticeText.Reference(original);
             string translated = ClassicInterfaceText.Find(SourceName + blueprint, name);
             return translated == null ? name : ColorUtility.StripFormatting(translated);
+        }
+    }
+
+    [HarmonyPatch(typeof(DecoyHologramEmitter), nameof(DecoyHologramEmitter.CreateHologramOf))]
+    internal static class HologramCopiedNamePatch
+    {
+        internal const string Blueprint = "Hologram Distraction";
+        private const string CanonicalName = "QudZh.Hologram.SourceName";
+        private const string LocalizedName = "QudZh.Hologram.DisplayName";
+
+        private static string Copy(GameObject source, string raw)
+            => source?.Blueprint != Blueprint && source?.Render?.DisplayName == raw && raw != null
+                ? GeneratedObjectText.Name(source, raw) : null;
+
+        private static void Postfix(GameObject Object, GameObject __result)
+        {
+            if (!QuestText.IsChinese || __result?.Render?.DisplayName is not string raw || Copy(Object, raw) is not string label)
+                return;
+            __result.SetStringProperty(CanonicalName, raw);
+            __result.SetStringProperty(LocalizedName, label);
+        }
+
+        internal static string Display(GameObject hologram, string raw)
+        {
+            if (hologram.GetIntProperty("Renamed") != 0)
+                return null;
+            if (hologram.GetStringProperty(CanonicalName) is string saved)
+                return saved == raw ? hologram.GetStringProperty(LocalizedName) : null;
+            return Copy(hologram.GetPart<Distraction>()?.Original, raw);
+        }
+    }
+
+    [HarmonyPatch(typeof(PluckablePolyp), nameof(PluckablePolyp.FinalizeRead))]
+    internal static class PolypLegacyDisplayPatch
+    {
+        private const string Scope = "QudL10n.ItemEquipment.GeneratedName.Polyp";
+        private const string Growth = " with coral growth";
+
+        private static string RemoveGrowth(string source, string growth, string replacement)
+            => ClassicInterfaceText.Compact(Scope, source) switch
+            {
+                string localized when localized != source => localized,
+                _ => source.Replace(growth, replacement),
+            };
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var replace = AccessTools.DeclaredMethod(typeof(string), nameof(string.Replace), new[] { typeof(string), typeof(string) });
+            var site = code.Where((op, index) => index >= 2 && op.Calls(replace) && code[index - 2].LoadsConstant(Growth)).ToArray();
+            if (site.Length == 1)
+            {
+                site[0].opcode = OpCodes.Call;
+                site[0].operand = AccessTools.DeclaredMethod(typeof(PolypLegacyDisplayPatch), nameof(RemoveGrowth));
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class InvalidObjectDisplayPatch
+    {
+        private const string Scope = "QudL10n.ItemEquipment.InvalidObject";
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(GameObjectFactory), nameof(GameObjectFactory.CreateObject),
+                new[] { typeof(string), typeof(int), typeof(int), typeof(string), typeof(Action<GameObject>),
+                    typeof(Action<GameObject>), typeof(string), typeof(List<GameObject>) });
+            yield return AccessTools.DeclaredMethod(typeof(GameObjectFactory), nameof(GameObjectFactory.CreateObject),
+                new[] { typeof(string), typeof(Action<GameObject>) });
+            yield return AccessTools.DeclaredMethod(typeof(ZoneManager), nameof(ZoneManager.GetCachedObjects), new[] { typeof(string) });
+        }
+
+        private static string Blueprint(string first, string id, string last)
+            => ClassicInterfaceText.Find(Scope, "InvalidBlueprint") is string frame
+                ? frame.StartReplace().SetArgument("id", id).ToString() : string.Concat(first, id, last);
+
+        private static string Cache(string prefix, string id)
+            => ClassicInterfaceText.Find(Scope, "InvalidCache") is string frame
+                ? frame.StartReplace().SetArgument("id", id ?? "").ToString() : string.Concat(prefix, id);
+
+        private static string Failed(string prefix, string id, string separator, string exception)
+            => ClassicInterfaceText.Find(Scope, "BuildFailed") is string frame
+                ? frame.StartReplace().SetArgument("id", id).SetArgument("exception", exception).ToString()
+                : string.Concat(prefix, id, separator, exception);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            foreach (var (literal, arity, adapter) in new[] {
+                ("[invalid blueprint:", 3, nameof(Blueprint)), ("INVALID CACHE OBJECT: ", 2, nameof(Cache)),
+                ("Failed building: ", 4, nameof(Failed)),
+            })
+            {
+                int start = code.FindIndex(op => op.LoadsConstant(literal));
+                if (start < 0)
+                    continue;
+                var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), Enumerable.Repeat(typeof(string), arity).ToArray());
+                int site = code.FindIndex(start + 1, op => op.Calls(concat));
+                if (site > start && site - start <= 12)
+                    code[site].operand = AccessTools.DeclaredMethod(typeof(InvalidObjectDisplayPatch), adapter);
+            }
+            return code;
         }
     }
 
