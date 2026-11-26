@@ -9,6 +9,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Text.RegularExpressions;
     using ConsoleLib.Console;
     using HarmonyLib;
+    using HistoryKit;
     using Overlay.MapEditor;
     using Qud.UI;
     using RedShadow.CommonDialogs;
@@ -319,6 +320,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             new(0x0BAE, 1298, "Statement", 1, ("value", 0)),
             new(0x0BD0, 1299, "MissingStringProperty", 3, ("key", 1)),
             new(0x0CBC, 1301, "MissingIntegerProperty", 3, ("key", 1)),
+            new(0x1B7C, 1302, "Report.GateReport", 1, ("body", 0)),
             new(0x1BFF, 1303, "CellLiquid", 3, ("liquid", 1)),
             new(0x1C29, 1304, "Statement", 1, ("value", 0)),
             new(0x215B, 1314, "Report.GrammarSummary", 1, ("body", 0)),
@@ -412,7 +414,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                         continue;
                     value = value[" hint:".Length..];
                 }
-                else if (key is "Builders" or "GrammarSummary")
+                else if (key is "Builders" or "GrammarSummary" or "GateReport")
                     value = value.TrimEnd();
                 text.SetArgument(name, value, Silent: true);
             }
@@ -551,9 +553,127 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             "Offspring Term: ", "Sibling Term: ", "Parent Term: ", "Indicative Proximal: ", "Indicative Distal: ",
             "Use Bare Indicative: ", "Do Not Replicate As Pronoun Set: ", "From Gender: ",
         };
+        private static readonly Dictionary<string, string> GateLabels = new(StringComparer.Ordinal)
+        {
+            ["2-rings:\n"] = "GateRing2", ["3-rings:\n"] = "GateRing3", ["4-rings:\n"] = "GateRing4",
+            ["No 2-rings found!\n"] = "MissingGateRing2", ["No 3-rings found!\n"] = "MissingGateRing3",
+            ["No 4-rings found!\n"] = "MissingGateRing4", ["Secants:\n"] = "Secants", ["No secants found!\n"] = "NoSecants",
+            ["to "] = "Destination", ["no destination set\n"] = "NoDestination", ["No gate zones found!\n"] = "NoGates",
+        };
 
         private static string GrammarLabel(string source, string key)
             => DebugToolText.TryFind(Report, key, out string value) ? NativeParameterReplacers.StripRoundMarks(value) : source;
+
+        private static string GateLabel(string source)
+            => DebugToolText.TryFind(Report, GateLabels[source], out string value)
+                ? NativeParameterReplacers.StripRoundMarks(value) + (source.EndsWith("\n", StringComparison.Ordinal) ? "\n" : "") : source;
+
+        private static TextBuilder GateCount(TextBuilder output, int count)
+            => DebugToolText.TryFind(Report, "GateCount", out string text)
+                ? output.Compound(NativeParameterReplacers.StripRoundMarks(text.StartReplace().SetArgument("count", count, Silent: true).ToString()), "\n")
+                    .Append("\n\n")
+                : output.Compound(count, "\n").Append(" total gate zones in the above:\n\n");
+
+        private static string YesNo(bool value) => value ? "是" : "否";
+
+        private static TextBuilder ZoneParse(TextBuilder output, string id, bool parsed, string world, int mapX, int mapY,
+            int zoneX, int zoneY, int zoneZ, bool matches)
+            => DebugToolText.TryFind(Report, "ZoneID", out string text)
+                ? output.Append(text.StartReplace().SetArgument("id", id, Silent: true).SetArgument("parsed", YesNo(parsed), Silent: true)
+                    .SetArgument("world", world ?? "", Silent: true).SetArgument("mapX", mapX, Silent: true).SetArgument("mapY", mapY, Silent: true)
+                    .SetArgument("zoneX", zoneX, Silent: true).SetArgument("zoneY", zoneY, Silent: true).SetArgument("zoneZ", zoneZ, Silent: true)
+                    .SetArgument("matches", YesNo(matches), Silent: true).ToString())
+                : output.Append("ZoneID: ").Append(id).Append("\nParse result: ").Append(parsed).Append("\nComponents: ").Append(world)
+                    .Append(' ').Append(mapX).Append(' ').Append(mapY).Append(' ').Append(zoneX).Append(' ').Append(zoneY).Append(' ').Append(zoneZ)
+                    .Append("\nMatch on reassemble: ").Append(matches);
+
+        private static TextBuilder Weather(TextBuilder output, bool weather, string speed, string directions, string duration,
+            int currentSpeed, string currentDirection, long change)
+            => DebugToolText.TryFind(Report, "Weather", out string text)
+                ? output.Append(text.StartReplace().SetArgument("weather", YesNo(weather), Silent: true).SetArgument("speed", speed ?? "", Silent: true)
+                    .SetArgument("directions", directions ?? "", Silent: true).SetArgument("duration", duration ?? "", Silent: true)
+                    .SetArgument("currentSpeed", currentSpeed, Silent: true).SetArgument("currentDirection", currentDirection ?? "", Silent: true)
+                    .SetArgument("change", change, Silent: true).ToString())
+                : output.Append("HasWeather: ").Append(weather).Append("\nWindSpeed: ").Append(speed).Append("\nWindDirections: ").Append(directions)
+                    .Append("\nWindDuration: ").Append(duration).Append("\nCurrentWindSpeed: ").Append(currentSpeed)
+                    .Append("\nCurrentWindDirection: ").Append(currentDirection).Append("\nNextWindChange: +").Append(change).Append('\n');
+
+        private static TextBuilder Recipe(TextBuilder output, string name, string blueprint, string category, string type,
+            int tier, string cost, string ingredient, int lines)
+            => DebugToolText.TryFind(Report, "Recipe", out string text)
+                ? output.Append(text.StartReplace().SetArgument("DisplayName", name, Silent: true).SetArgument("Blueprint", blueprint, Silent: true)
+                    .SetArgument("Category", category, Silent: true).SetArgument("Type", type, Silent: true).SetArgument("Tier", tier, Silent: true)
+                    .SetArgument("Cost", cost ?? "", Silent: true).SetArgument("Ingredient", ingredient, Silent: true)
+                    .SetArgument("DescriptionLineCount", lines, Silent: true).ToString()).Append("\n\n")
+                : output.Append("DisplayName: ").Append(name).Append("\nBlueprint: ").Append(blueprint).Append("\nCategory: ").Append(category)
+                    .Append("\nType: ").Append(type).Append("\nTier: ").Append(tier).Append("\nCost: ").Append(cost)
+                    .Append("\nIngredient: ").Append(ingredient).Append("\nDescriptionLineCount: ").Append(lines).Append("\n\n");
+
+        private static TextBuilder Duplicate(TextBuilder output, string label, int count)
+            => DebugToolText.TryFind(Report, "Duplicate", out string text)
+                ? output.Append(text.StartReplace().SetArgument("label", label, Silent: true).SetArgument("count", count, Silent: true).ToString()).Append('\n')
+                : output.Append(label).Append(" (").Append(count).Append(")\n");
+
+        private static string NoDuplicates(string source)
+            => DebugToolText.TryFind(Report, "NoDuplicates", out string text) ? text : source;
+
+        private static TextBuilder NamingChance(TextBuilder output, int chance, string item)
+            => DebugToolText.TryFind(Report, "NamingChance", out string text)
+                ? output.Append(text.StartReplace().SetArgument("chance", chance, Silent: true)
+                    .SetArgument("item", NativeParameterReplacers.StripRoundMarks(item), Silent: true).ToString()).Append('\n')
+                : output.Append(chance).Append(": ").Append(item).Append("&y\n");
+
+        private static string ModMetadata(string native, ModInfo mod)
+        {
+            if (!DebugToolText.TryFind(Report, "ModInfo", out string text))
+                return native;
+            using var details = TextBuilder.Get();
+            details.Append(string.IsNullOrEmpty(mod.ID) ? "无 ID" : "ID：" + mod.ID).Append('\n')
+                .Append(mod.WorkshopInfo != null && mod.WorkshopInfo.WorkshopId != 0 ? "创意工坊 ID：" + mod.WorkshopInfo.WorkshopId : "无创意工坊 ID")
+                .Append('\n').Append(mod.Path != null ? "路径：" + mod.Path : "无文件路径");
+            if (mod.IsScripting)
+                details.Append("\n包含脚本");
+            return text.StartReplace().SetArgument("details", details.ToString(), Silent: true).ToString();
+        }
+
+        private static string Snapshot(HistoricEntitySnapshot snapshot)
+        {
+            if (!DebugToolText.TryFind(Report, "Snapshot", out string text))
+                return snapshot.ToString();
+            var body = new System.Text.StringBuilder()
+                .AppendLine(GrammarLabel("---snapshot-----", "SnapshotTitle")).AppendLine("|")
+                .AppendLine(GrammarLabel("|--properties---", "SnapshotProperties")).AppendLine("|");
+            foreach (var property in snapshot.properties)
+                body.Append("| ").Append(property.Key).Append(" = ").Append(property.Value);
+            if (snapshot.listProperties.Count > 0)
+            {
+                body.AppendLine("|").AppendLine("|").AppendLine("|").AppendLine(GrammarLabel("|--list properties---", "SnapshotLists"));
+                foreach (var property in snapshot.listProperties)
+                {
+                    body.AppendLine("|").Append("| <").Append(property.Key).Append('>');
+                    foreach (string item in property.Value)
+                        body.Append("| ").Append(item);
+                }
+            }
+            return text.StartReplace().SetArgument("body", body.ToString().TrimEnd(), Silent: true).ToString();
+        }
+
+        private static string CellObjects(string name, string separator, string nativeCell, GameObject item)
+        {
+            if (!DebugToolText.TryFind("QudL10n.RightPanelLog.LOC-001402", "Statement", out string text))
+                return string.Concat(name, separator, nativeCell);
+            var cell = item.CurrentCell;
+            return text.StartReplace().SetArgument("object", NativeParameterReplacers.StripRoundMarks(name), Silent: true)
+                .SetArgument("x", cell.X, Silent: true).SetArgument("y", cell.Y, Silent: true)
+                .SetArgument("contents", string.Join("、", cell.Objects.Select(obj => NativeParameterReplacers.StripRoundMarks(obj.DisplayName))), Silent: true)
+                .ToString();
+        }
+
+        private static string ContainmentMismatch(string[] parts, int loc)
+            => DebugToolText.TryFind("QudL10n.RightPanelLog.LOC-" + loc.ToString("D6"), "Mismatch", out string text)
+                ? text.StartReplace().SetArgument("actual", parts[1], Silent: true)
+                    .SetArgument("expected", parts[3], Silent: true).ToString()
+                : string.Concat(parts);
 
         private static TextBuilder Cooldown(TextBuilder output, int cooldown, int minimum, int percent)
             => DebugToolText.TryFind(Report, "Cooldown", out string text)
@@ -610,11 +730,31 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             yield return AccessTools.DeclaredMethod(typeof(Gender), nameof(Gender.GetSummary), new[] { typeof(TextBuilder) });
             yield return AccessTools.DeclaredMethod(typeof(PronounSet), nameof(PronounSet.GetSummary), new[] { typeof(TextBuilder) });
             yield return AccessTools.DeclaredMethod(typeof(MinEvent), nameof(MinEvent.GetTopPoolCountReport));
+            var callbacks = AccessTools.Inner(typeof(Wishing), "<>c");
+            foreach (int id in new[] { 19, 20, 29 })
+                yield return AccessTools.DeclaredMethod(callbacks, "<HandleWish>b__1_" + id);
         }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
+            if (original.DeclaringType.DeclaringType == typeof(Wishing))
+            {
+                bool cell = original.Name.EndsWith("_29", StringComparison.Ordinal);
+                var shape = cell ? new[] { typeof(string), typeof(string), typeof(string) } : new[] { typeof(string[]) };
+                var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), shape);
+                int call = code.FindIndex(op => op.Calls(concat));
+                if (call >= 0)
+                {
+                    bool positive = original.Name.EndsWith("_19", StringComparison.Ordinal);
+                    Rewrite(code, call, cell ? nameof(CellObjects) : nameof(ContainmentMismatch));
+                    var extra = cell ? new CodeInstruction(OpCodes.Ldarg_1) : new CodeInstruction(OpCodes.Ldc_I4, positive ? 6642 : 6643);
+                    extra.labels.AddRange(code[call].labels);
+                    code[call].labels.Clear();
+                    code.Insert(call, extra);
+                }
+                return code;
+            }
             if (original.DeclaringType == typeof(MinEvent))
             {
                 int separator = code.FindIndex(op => op.LoadsConstant(": "));
@@ -637,6 +777,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         internal static void ApplyWish(List<CodeInstruction> code)
         {
+            ApplyStructuredReports(code);
             int suffix = code.FindIndex(op => op.LoadsConstant("%)\n"));
             if (suffix >= 18 && code[suffix - 1].Calls(AppendInt) && code[suffix + 1].Calls(AppendText)
                 && code[suffix - 18].Calls(AppendInt) && code[suffix - 14].Calls(AppendInt))
@@ -709,6 +850,125 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 code[i].labels.Clear();
                 code.InsertRange(i, arguments);
             }
+        }
+
+        private static void ApplyStructuredReports(List<CodeInstruction> code)
+        {
+            int gateStart = code.FindIndex(op => op.LoadsConstant("2-rings:\n"));
+            int gateEnd = code.FindIndex(op => op.LoadsConstant("No gate zones found!\n"));
+            if (gateStart >= 0 && gateEnd > gateStart)
+            {
+                int count = code.FindIndex(gateStart, op => op.LoadsConstant(" total gate zones in the above:\n\n"));
+                var compound = AccessTools.DeclaredMethod(typeof(TextBuilder), nameof(TextBuilder.Compound), new[] { typeof(int), typeof(string), typeof(bool) });
+                if (count >= 3 && count < gateEnd && code[count - 3].LoadsConstant("\n") && code[count - 2].LoadsConstant(0)
+                    && code[count - 1].Calls(compound) && code[count + 1].Calls(AppendText))
+                    Rewrite(code, count + 1, nameof(GateCount), count - 3, count - 2, count - 1, count);
+                for (int i = gateEnd; i >= gateStart; i--)
+                    if (code[i].opcode == OpCodes.Ldstr && GateLabels.ContainsKey((string)code[i].operand))
+                        code.Insert(i + 1, CodeInstruction.Call(typeof(WishReportDisplayPatch), nameof(GateLabel)));
+            }
+
+            var appendBool = AccessTools.DeclaredMethod(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(bool) });
+            int zoneStart = code.FindIndex(op => op.LoadsConstant("ZoneID: "));
+            int zoneLast = zoneStart < 0 ? -1 : code.FindIndex(zoneStart + 1, op => op.LoadsConstant("Match on reassemble: "));
+            int zoneEnd = zoneLast < 0 ? -1 : code.FindIndex(zoneLast + 1, op => op.Calls(appendBool));
+            CollapseAppends(code, zoneStart, zoneEnd, nameof(ZoneParse), "ZoneID: ", "Parse result: ", "Components: ", "Match on reassemble: ");
+
+            int weatherStart = code.FindIndex(op => op.LoadsConstant("HasWeather: "));
+            int weatherLast = weatherStart < 0 ? -1 : code.FindIndex(weatherStart + 1, op => op.LoadsConstant("NextWindChange: +"));
+            int weatherEnd = weatherLast < 0 ? -1 : code.FindIndex(weatherLast + 1, op => op.Calls(AppendChar));
+            CollapseAppends(code, weatherStart, weatherEnd, nameof(Weather), "HasWeather: ", "WindSpeed: ", "WindDirections: ",
+                "WindDuration: ", "CurrentWindSpeed: ", "CurrentWindDirection: ", "NextWindChange: +");
+
+            foreach (string wish in new[] { "showrecipes", "showmodrecipes" })
+            {
+                int anchor = code.FindIndex(op => op.LoadsConstant(wish));
+                int start = anchor < 0 ? -1 : code.FindIndex(anchor + 1, op => op.LoadsConstant("DisplayName: "));
+                int last = start < 0 ? -1 : code.FindIndex(start + 1, op => op.LoadsConstant("\n\n"));
+                CollapseAppends(code, start, last < 0 ? -1 : last + 1, nameof(Recipe), "DisplayName: ", "\nBlueprint: ",
+                    "\nCategory: ", "\nType: ", "\nTier: ", "\nCost: ", "\nIngredient: ", "\nDescriptionLineCount: ", "\n\n");
+            }
+
+            int noDuplicates = code.FindIndex(op => op.LoadsConstant("no duplicate recipes found"));
+            if (noDuplicates >= 0)
+            {
+                int end = code.FindLastIndex(noDuplicates - 1, Math.Min(noDuplicates, 23), op => op.LoadsConstant(")\n"));
+                int start = end < 0 ? -1 : code.FindLastIndex(end - 1, Math.Min(end, 8), op => op.LoadsConstant(" ("));
+                CollapseAppends(code, start < 1 ? -1 : start - 1, end < 0 ? -1 : end + 1, nameof(Duplicate), " (", ")\n");
+                code.Insert(noDuplicates + 1, CodeInstruction.Call(typeof(WishReportDisplayPatch), nameof(NoDuplicates)));
+            }
+
+            int naming = code.FindIndex(op => op.LoadsConstant("&y\n"));
+            int chance = naming < 0 ? -1 : code.FindLastIndex(naming - 1, Math.Min(naming, 10), op => op.Calls(AppendInt));
+            CollapseAppends(code, chance, naming < 0 ? -1 : naming + 1, nameof(NamingChance), ": ", "&y\n");
+
+            var extra = new List<(int Index, CodeInstruction[] Instructions)>();
+            int modStart = code.FindIndex(op => op.LoadsConstant("Found mod"));
+            int modShow = modStart < 0 ? -1 : code.FindIndex(modStart + 1, op => op.operand is MethodInfo m
+                && m.DeclaringType == typeof(Popup) && m.Name == nameof(Popup.Show));
+            var mod = modStart < 0 || modShow < 8 ? null : code.Skip(modStart).Take(modShow - modStart)
+                .Select(op => op.operand).OfType<LocalBuilder>().FirstOrDefault(local => local.LocalType == typeof(ModInfo));
+            if (mod != null)
+                extra.Add((modShow - 7, new[] { new CodeInstruction(OpCodes.Ldloc, mod),
+                    CodeInstruction.Call(typeof(WishReportDisplayPatch), nameof(ModMetadata)) }));
+
+            var objectToString = AccessTools.DeclaredMethod(typeof(object), nameof(ToString));
+            var getSnapshot = AccessTools.DeclaredMethod(typeof(HistoricEntity), nameof(HistoricEntity.GetCurrentSnapshot));
+            int position = code.FindIndex(op => op.LoadsConstant(" at ") && op.opcode == OpCodes.Ldstr);
+            for (int i = 2; i < code.Count - 3; i++)
+            {
+                if (code[i].Calls(objectToString) && code[i - 1].opcode == OpCodes.Dup && code[i - 2].Calls(getSnapshot)
+                    && code[i + 2].LoadsConstant(1) && code[i + 3].operand is MethodInfo log
+                    && log.DeclaringType == typeof(MessageQueue) && log.Name == nameof(MessageQueue.AddPlayerMessage))
+                    Rewrite(code, i, nameof(Snapshot));
+            }
+
+            while (position >= 0)
+            {
+                int at = position + 6;
+                if (at + 3 < code.Count && code[position + 1].IsLdloc()
+                    && code[position + 1].operand is LocalBuilder item && item.LocalType == typeof(GameObject)
+                    && code[at].operand is MethodInfo concat && concat.DeclaringType == typeof(string) && concat.Name == nameof(string.Concat)
+                    && concat.GetParameters().Length == 3 && code[at + 3].operand is MethodInfo queue && queue.DeclaringType == typeof(MessageQueue)
+                    && queue.Name == nameof(MessageQueue.AddPlayerMessage) && code[at - 1].Calls(objectToString))
+                {
+                    Rewrite(code, at, nameof(CellObjects));
+                    extra.Add((at, new[] { new CodeInstruction(OpCodes.Ldloc, item) }));
+                    break;
+                }
+                position = code.FindIndex(position + 1, op => op.LoadsConstant(" at "));
+            }
+            foreach (var (index, insert) in extra.OrderByDescending(e => e.Index))
+            {
+                insert[0].labels.AddRange(code[index].labels);
+                code[index].labels.Clear();
+                code.InsertRange(index, insert);
+            }
+        }
+
+        private static void CollapseAppends(List<CodeInstruction> code, int start, int end, string adapter, params string[] labels)
+        {
+            if (start < 1 || end < start || code[end].operand is not MethodInfo last || last.DeclaringType != typeof(TextBuilder)
+                || last.Name != nameof(TextBuilder.Append))
+                return;
+            var values = new List<Type>();
+            var removed = new List<int>();
+            for (int i = start; i <= end; i++)
+            {
+                if (code[i].operand is not MethodInfo append || append.DeclaringType != typeof(TextBuilder) || append.Name != nameof(TextBuilder.Append)
+                    || append.GetParameters() is not { Length: 1 } p)
+                    continue;
+                if (p[0].ParameterType == typeof(string) && code[i - 1].operand is string text && labels.Contains(text)
+                    || p[0].ParameterType == typeof(char) && (code[i - 1].LoadsConstant(10) || code[i - 1].LoadsConstant(32)))
+                    removed.Add(i - 1);
+                else
+                    values.Add(p[0].ParameterType);
+                if (i != end)
+                    removed.Add(i);
+            }
+            if (AccessTools.DeclaredMethod(typeof(WishReportDisplayPatch), adapter).GetParameters().Skip(1)
+                .Select(p => p.ParameterType).SequenceEqual(values))
+                Rewrite(code, end, adapter, removed.ToArray());
         }
 
         private static void Rewrite(List<CodeInstruction> code, int call, string adapter, params int[] removed)

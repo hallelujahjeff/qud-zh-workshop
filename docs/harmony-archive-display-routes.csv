@@ -961,3 +961,7 @@
 060064B1,XRL.World.Gender.GetSummary,0.253.0,原摘要字段标签与真假值取译文,实跑并保留原语法数据。
 06006532,XRL.World.PronounSet.GetSummary,0.253.0,原摘要字段标签与真假值取译文,实跑并保留原语法数据。
 06005DAC,XRL.World.MinEvent.GetTopPoolCountReport,0.253.0,沿用原排序与计数后再渲染行,双语运行带并列项的统计并核对前两项限制。
+06006FE2,XRL.World.Capabilities.Wishing.HandleWish,0.254.0,多行愿望报告复用原计算和字段,双语实跑传送门与区域解析及配方分支。
+0600F2D5,XRL.World.Capabilities.Wishing.<>c.<HandleWish>b__1_19,0.254.0,保留原包含检查并翻译失败提示,双语运行通过与失败两条路径。
+0600F2D6,XRL.World.Capabilities.Wishing.<>c.<HandleWish>b__1_20,0.254.0,保留原排除检查并翻译失败提示,双语运行通过与失败两条路径。
+0600F2E7,XRL.World.Capabilities.Wishing.<>c.<HandleWish>b__1_29,0.254.0,重要物件原回调复用格内对象报告,双语回放有色对象列表和原坐标。

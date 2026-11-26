@@ -1231,7 +1231,7 @@ internal static partial class QuestPreviewProbe
                 int site = (int)current[i - 1].operand;
                 hooks[site] = hooks.TryGetValue(site, out int count) ? count + 1 : 1;
             }
-        Check(rules.Length == 59 && hooks.Count == rules.Length && current.Count(op => op.Calls(AccessTools.Method(frame, "CouncilLabel"))) == 6,
+        Check(rules.Length == 60 && hooks.Count == rules.Length && current.Count(op => op.Calls(AccessTools.Method(frame, "CouncilLabel"))) == 6,
             "A native wish output or council demo choice is missing: verified " + hooks.Count + "/" + rules.Length
                 + ", missing " + string.Join(",", Enumerable.Range(0, rules.Length).Where(i => !hooks.ContainsKey(i))));
         for (int site = 0; site < rules.Length; site++)
@@ -1322,12 +1322,13 @@ internal static partial class QuestPreviewProbe
                 && (!chinese || demo.Rows.All(row => row.EndsWith("〔第2轮〕"))),
                 "Council demo changed its option order, colors or input layout.");
             VerifyWishReports(chinese, who, current, wishDetails);
+            VerifyStructuredWishReports(chinese, who, current, wishDetails, fixture);
         }
         finally
         {
             fixture.UnpatchAll(fixture.Id);
         }
-        Console.WriteLine("Wish diagnostics: 59 native outputs, both state and optional branches, and the five-choice council demo passed.");
+        Console.WriteLine("Wish diagnostics: 60 native outputs, both state and optional branches, and the five-choice council demo passed.");
     }
 
     private static void VerifyWishReports(bool chinese, GameObject who, List<CodeInstruction> current, List<string> output)
@@ -1394,6 +1395,132 @@ internal static partial class QuestPreviewProbe
             pools.SetValue(null, saved);
         }
         Console.WriteLine("Wish reports: original numerical and pool reports, anatomy, worship, grammar fields, and follower frames.");
+    }
+
+    private static void VerifyStructuredWishReports(bool chinese, GameObject who, List<CodeInstruction> current, List<string> output, Harmony fixture)
+    {
+        var patch = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.WishReportDisplayPatch");
+        MethodInfo Hook(string name) => AccessTools.DeclaredMethod(patch, name);
+        object Render(string name, params object[] args) => Hook(name).Invoke(null, args);
+        foreach (var (hook, count) in new[] { ("GateLabel", 11), ("GateCount", 1), ("Weather", 1), ("ZoneParse", 1), ("Recipe", 2),
+            ("Duplicate", 1), ("NoDuplicates", 1), ("NamingChance", 1), ("Snapshot", 1), ("CellObjects", 1), ("ModMetadata", 1) })
+            Check(current.Count(op => op.Calls(Hook(hook))) == count, "Missing native structured wish binding: " + hook);
+        var callbacks = AccessTools.Inner(typeof(Wishing), "<>c");
+        var findImportant = AccessTools.DeclaredMethod(callbacks, "<HandleWish>b__1_29");
+        Check(PatchProcessor.GetCurrentInstructions(findImportant).Count(op => op.Calls(Hook("CellObjects"))) == 1,
+            "The wish callback for important objects missed the common position frame.");
+        output.Clear();
+        var dispatcher = AccessTools.Field(callbacks, "<>9").GetValue(null);
+        foreach (var (method, succeeds, fails, expected, native) in new[] {
+            ("<HandleWish>b__1_19", "bc", "xx", "「abcd」缺少预期包含的「xx」。〔第2轮〕", "'abcd' should contain 'xx' but doesn't"),
+            ("<HandleWish>b__1_20", "xx", "bc", "「abcd」包含本应排除的「bc」。〔第2轮〕", "'abcd' shouldn't contain 'bc' but does"),
+        })
+        {
+            var callback = AccessTools.DeclaredMethod(callbacks, method);
+            Check(PatchProcessor.GetCurrentInstructions(callback).Any(op => op.Calls(Hook("ContainmentMismatch"))),
+                "An original string-test callback was missed.");
+            fixture.Patch(callback, transpiler: new HarmonyMethod(EndingFixture(nameof(CaptureWishDiagnosticCalls))) { priority = Priority.Last });
+            int count = output.Count;
+            var input = new System.Text.StringBuilder("abcd");
+            callback.Invoke(dispatcher, new object[] { input, succeeds });
+            Check(output.Count == count, "A successful string test unexpectedly opened a popup.");
+            callback.Invoke(dispatcher, new object[] { input, fails });
+            Check(output.Count == count + 1 && output[count] == (chinese ? expected : native), "String-test values or original condition changed.");
+        }
+
+        var recipes = XRL.World.Tinkering.TinkerData._TinkerRecipes;
+        var gameState = The.Game.ObjectGameState;
+        try
+        {
+            output.Clear();
+            The.Game.ObjectGameState = new Dictionary<string, object>();
+            Wishing.HandleWish(who, "gates");
+            Check(output.Count == 1 && (chinese
+                ? output[0].Contains("未找到 2 点环线。") && output[0].Contains("未找到 3 点环线。") && output[0].Contains("未找到 4 点环线。")
+                    && output[0].Contains("未找到横跨连线。") && output[0].EndsWith("未找到传送门区域。〔第2轮〕")
+                : output[0] == "No 2-rings found!\n\nNo 3-rings found!\n\nNo 4-rings found!\n\nNo secants found!\n\nNo gate zones found!\n"),
+                "The original gate report changed empty sections or final punctuation.");
+
+            output.Clear();
+            var zone = new Zone(4, 5) { ZoneID = "JoppaWorld.10.20.1.0.13" };
+            who.Physics = new Physics { ParentObject = who, _CurrentCell = zone.GetCell(2, 3) };
+            Wishing.HandleWish(who, "testzoneparse");
+            Check(output.Single() == (chinese
+                ? "区域 ID：JoppaWorld.10.20.1.0.13\n解析成功：是\n世界：JoppaWorld\n世界地图横坐标：10\n世界地图纵坐标：20\n区域横坐标：1\n区域纵坐标：0\n区域层位：13\n重组后匹配：是〔第2轮〕"
+                : "ZoneID: JoppaWorld.10.20.1.0.13\nParse result: true\nComponents: JoppaWorld 10 20 1 0 13\nMatch on reassemble: true"),
+                "The zone parse report changed ID coordinates or boolean state: " + output.Single());
+            Check((string)Render("CellObjects", "{{C|物件}}", " at ", "stock cell", who)
+                == (chinese ? "{{C|物件}}位于2,3。格内对象：。〔第2轮〕" : "{{C|物件}} at stock cell"),
+                "The original cell-object log lost the colored name or cell coordinates.");
+            foreach (string name in new[] { "{{Y|样例一}}", "{{G|样例二}}" })
+            {
+                var occupant = new GameObject { GenderName = "neuter", PronounSetName = "", Render = new Render { DisplayName = name } };
+                occupant.Render.ParentObject = occupant;
+                occupant.SetBlueprint(new GameObjectBlueprint { Name = "FixtureOccupant", Tags = new Dictionary<string, string>() });
+                occupant.Physics = new Physics { ParentObject = occupant, _CurrentCell = who.CurrentCell };
+                who.CurrentCell.Objects.Add(occupant);
+            }
+            Check((string)Render("CellObjects", "{{C|物件}}", " at ", "stock cell", who)
+                == (chinese ? "{{C|物件}}位于2,3。格内对象：{{Y|样例一}}、{{G|样例二}}。〔第2轮〕" : "{{C|物件}} at stock cell"),
+                "The cell-object summary changed occupants, colors or order.");
+
+            output.Clear();
+            var build = new XRL.World.Tinkering.TinkerData { Blueprint = "[fixture]", Type = "Build", DisplayName = "{{Y|Build}}", Tier = 3 };
+            var mod = new XRL.World.Tinkering.TinkerData { Blueprint = "[fixture]", Type = "Mod", DisplayName = "{{C|Mod}}",
+                Category = "Test", Cost = "25", Ingredient = "TEST", DescriptionLineCount = 4 };
+            XRL.World.Tinkering.TinkerData._TinkerRecipes = new() { build, mod };
+            Wishing.HandleWish(who, "showrecipes");
+            Wishing.HandleWish(who, "showmodrecipes");
+            Wishing.HandleWish(who, "findduplicaterecipes");
+            XRL.World.Tinkering.TinkerData._TinkerRecipes.Remove(mod);
+            Wishing.HandleWish(who, "findduplicaterecipes");
+            Check(output.Count == 4 && output[0].Contains("{{Y|Build}}") && output[0].Contains("{{C|Mod}}")
+                && output[0].Contains(chinese ? "成本：\n材料：NULL" : "Cost: \nIngredient: NULL")
+                && !output[1].Contains("{{Y|Build}}") && output[1].Contains(chinese ? "描述行数：4〔第2轮〕" : "DescriptionLineCount: 4")
+                && output[1].Contains(chinese ? "成本：25\n材料：TEST" : "Cost: 25\nIngredient: TEST")
+                && output[2] == (chinese ? "[fixture]（2）〔第2轮〕\n" : "[fixture] (2)\n")
+                && output[3] == (chinese ? "未发现重复配方。〔第2轮〕" : "no duplicate recipes found"),
+                "Recipe reports changed filtering, fields, duplicates or English fallback.");
+        }
+        finally
+        {
+            XRL.World.Tinkering.TinkerData._TinkerRecipes = recipes;
+            The.Game.ObjectGameState = gameState;
+        }
+
+        using var line = TextBuilder.Get();
+        Render("GateCount", line, 19);
+        Check(line.ToString() == (chinese ? "以上共有 19 个传送门区域：\n\n" : "19 total gate zones in the above:\n\n"),
+            "The original gate total format changed: " + line);
+        line.Clear();
+        Render("Weather", line, false, "3-9", "N|W", null, 7, "W", -21L);
+        Check(line.ToString() == (chinese
+            ? "有天气：否\n风速：3-9\n风向集合：N|W\n持续时间：\n当前风速：7\n当前风向：W\n下次风况变化：-21〔第2轮〕"
+            : "HasWeather: false\nWindSpeed: 3-9\nWindDirections: N|W\nWindDuration: \nCurrentWindSpeed: 7\nCurrentWindDirection: W\nNextWindChange: +-21\n"),
+            "Weather lost the original wind direction or signed delay.");
+        line.Clear();
+        Render("NamingChance", line, 45, "{{Y|物件}}〔第2轮〕");
+        Check(line.ToString() == (chinese ? "45：{{Y|物件}}&y〔第2轮〕\n" : "45: {{Y|物件}}〔第2轮〕&y\n"), "Naming report lost the color reset.");
+        var modInfo = (ModInfo)FormatterServices.GetUninitializedObject(typeof(ModInfo));
+        modInfo.ID = "Fixture";
+        modInfo.Path = "x:/foo";
+        modInfo.IsScripting = true;
+        Check((string)Render("ModMetadata", "raw mod findings", modInfo) == (chinese
+            ? "找到模组\nID：Fixture\n无创意工坊 ID\n路径：x:/foo\n包含脚本〔第2轮〕" : "raw mod findings"), "The mod details changed its ID or path.");
+        modInfo.WorkshopInfo = new SteamWorkshopInfo { WorkshopId = 4294967297UL };
+        modInfo.Path = null;
+        modInfo.IsScripting = false;
+        Check((string)Render("ModMetadata", "raw mod findings", modInfo) == (chinese
+            ? "找到模组\nID：Fixture\n创意工坊 ID：4294967297\n无文件路径〔第2轮〕" : "raw mod findings"),
+            "The mod report truncated a Workshop ID or omitted its missing path text.");
+        var snapshot = new HistoryKit.HistoricEntitySnapshot();
+        snapshot.properties.Add("name", "{{G|Fixture}}");
+        snapshot.listProperties.Add("history", new List<string> { "one", "two" });
+        string rendered = (string)Render("Snapshot", snapshot);
+        Check(chinese ? rendered.StartsWith("---快照---") && rendered.Contains("列表属性")
+            && rendered.Contains("| name = {{G|Fixture}}") && rendered.Contains("| one| two") && rendered.EndsWith("〔第2轮〕")
+            : rendered == snapshot.ToString(), "Historic snapshot lost native property data or ordering.");
+        Console.WriteLine("Structured wish reports: gates, zone parse, recipes, duplicates, weather, names, mods, snapshot, and coordinates.");
     }
 
     private static void VerifyEndingDisplays(bool chinese, XRLCore core, string catalog)

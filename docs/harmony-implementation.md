@@ -879,6 +879,8 @@ python tests/verify_quest_preview.py
 
 0.253.0 接通愿望的冷却与数词报告、对象搜索、性别与代词概要、崇拜与亵渎记录、区域命名、身体部位提示、伙伴变更和事件池统计。继续使用原生成数值、显示顺序、派系与对象 ID，诊断概要保留被检查的原代词数据。双语运行原冷却、数词和事件池报告，复验排序、数量和换行，同时回放颜色、解剖方位和伙伴名字。调试时可用 `showcooldownminima`、`testcardinal`、`testordinal` 和 `highpools` 复现。逐项记录见 `local/harmony-wish-reports-0.253-coverage.csv`。
 
+0.254.0 接通传送门、区域解析、配方与重复项、物件命名、模组元数据、历史快照、格内对象和天气报告。物件坐标与重要物件回调共用原位置参数的译文。另接通字符串测试的两个错误分支，原通过条件无弹窗。双语离线运行传送门空结果、区域解析、原配方报告及字符串测试，回放 64 位工坊 ID、格内对象顺序、颜色、空成本和带符号的风况延迟。调试时可用 `gates`、`testzoneparse`、`showrecipes` 或 `findduplicaterecipes` 复现。逐项记录见 `local/harmony-wish-structured-reports-0.254-coverage.csv`。
+
 ## 创意工坊验收
 
 0.10.0 已在使用原版 DLL 和独立存档目录的游戏副本通过游戏内置编译和 Harmony 装载。简体中文语言包的游戏内 ID 为 `sebastianwei_qudcn`，加载顺序为语言包、预览包。

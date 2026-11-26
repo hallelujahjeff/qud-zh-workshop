@@ -71,10 +71,13 @@ WISH_DIAGNOSTIC_KEYS = {
 WISH_DIAGNOSTIC_REPORTS = {
     "BodyParts", "Builders", "CP437", "FarmerBlueprints", "ZoneParts", "Cooldown", "EventPool", "FoundObject",
     "GrammarNumber", "GrammarSummary", "GrammarYes", "GrammarNo", "MissingObject", "ZoneName",
+    "Destination", "Duplicate", "GateCount", "GateReport", "GateRing2", "GateRing3", "GateRing4", "MissingGateRing2",
+    "MissingGateRing3", "MissingGateRing4", "ModInfo", "NamingChance", "NoDestination", "NoDuplicates", "NoGates", "NoSecants",
+    "Recipe", "Secants", "Snapshot", "SnapshotLists", "SnapshotProperties", "SnapshotTitle", "Weather", "ZoneID",
     *(f"GrammarField{i}" for i in range(22)),
 }
 WISH_WORSHIP = WISH_DIAGNOSTICS + ".Worship"
-WISH_DIAGNOSTIC_STATEMENTS = {1298, 1304, 1325, 1326, 1327, 1328, 1336, 1359, 1392, 1435, 1446, 1449, 1505, 1506}
+WISH_DIAGNOSTIC_STATEMENTS = {1298, 1304, 1325, 1326, 1327, 1328, 1336, 1359, 1392, 1402, 1435, 1446, 1449, 1505, 1506}
 DEBUG_TOOL_DISPLAYS = {"QudL10n.DebugTools.Touch", "QudL10n.DebugTools.GeometryExample",
                        "QudL10n.DebugTools.DeferredDisplay", "QudL10n.DebugTools.DeferredDisplay.WishOptions",
                        "QudL10n.DebugTools.Performance", "QudL10n.DebugTools.WishAndVariables"}
@@ -701,6 +704,7 @@ def add(catalog, merged, stock_data):
     wish_frames.update((WISH_REPORT, key) for key in WISH_DIAGNOSTIC_REPORTS)
     wish_frames.update((WISH_WORSHIP, key) for key in ("Being", "Record"))
     wish_frames.update((f"{PREFIX}LOC-{loc:06d}", "Statement") for loc in WISH_DIAGNOSTIC_STATEMENTS)
+    wish_frames.update((f"{PREFIX}LOC-{loc:06d}", "Mismatch") for loc in (6642, 6643))
     for key in wish_frames:
         entries[key] = CLEAN.sub("", value(inputs[key]))
     for key, (source, parameters) in MAP_EDITOR_FORMATS.items():
