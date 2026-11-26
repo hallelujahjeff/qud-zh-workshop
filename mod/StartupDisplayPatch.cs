@@ -15,7 +15,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.Language;
     using XRL.UI;
 
-    [HarmonyPatch(typeof(XRLCore), nameof(XRLCore._Start))]
+    [HarmonyPatch]
     internal static class LegacyStartDisplayPatch
     {
         internal const string Scope = "QudL10n.SystemUI.LegacyMainMenu";
@@ -27,12 +27,19 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         internal static string CodePrompt(string raw) => ClassicInterfaceText.Find("QudL10n.SystemUI", raw) ?? raw;
 
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(XRLCore), nameof(XRLCore._Start));
+            yield return AccessTools.AsyncMoveNext(AccessTools.DeclaredMethod(typeof(Qud.UI.MainMenu), "SelectedInfo"));
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             bool drawing = false;
+            bool legacy = original.DeclaringType == typeof(XRLCore);
             foreach (var op in instructions)
             {
-                if (op.LoadsConstant(First) || op.LoadsConstant(FirstWithoutHotkeys))
+                if (legacy && (op.LoadsConstant(First) || op.LoadsConstant(FirstWithoutHotkeys)))
                     drawing = true;
                 if (op.operand is MethodInfo method && method.DeclaringType == typeof(TextConsole) && method.Name == nameof(TextConsole.DrawBuffer))
                     drawing = false;

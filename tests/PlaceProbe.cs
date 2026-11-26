@@ -19,6 +19,7 @@ using XRL;
 using XRL.Annals;
 using XRL.Collections;
 using XRL.Core;
+using XRL.Help;
 using XRL.Names;
 using Strings = XRL.Language.Strings;
 using XRL.Rules;
@@ -179,7 +180,7 @@ internal static partial class QuestPreviewProbe
             ActivateTerminal(observation, header + observation.Text);
             Check(placeOutput[1].Channel == "journal", "Terminal reveal order changed for a regular journal note.");
             VerifyPlayerTurnDisplays(chinese, catalogPath, workshop, game);
-            VerifyClassicInterface(chinese, catalogPath, workshop);
+            VerifyClassicInterface(chinese, catalogPath, workshop, gameData);
             WithWorkshopStatusStrings(chinese, workshop, () => VerifyFactionScreens(chinese, game));
             VerifyOptionsDisplay(chinese, catalogPath, gameData);
             VerifyBelongingsDisplay(chinese, catalogPath, workshop);
@@ -1286,7 +1287,7 @@ internal static partial class QuestPreviewProbe
             + " 45 stock labels, seed popup arguments, movement order and status, tutorial control ID and pocket dimension lookup passed.");
     }
 
-    private static void VerifyClassicInterface(bool chinese, string catalog, string workshop)
+    private static void VerifyClassicInterface(bool chinese, string catalog, string workshop, string gameData)
     {
         const string sidebarScope = "QudL10n.SystemUI.Sidebar";
         const string mappingScope = "QudL10n.SystemUI.KeyMapping";
@@ -1355,6 +1356,8 @@ internal static partial class QuestPreviewProbe
 
         WithWorkshopStatusStrings(chinese, workshop, () =>
         {
+            VerifyManualAndControlPrompts(chinese, Resources("QudL10n.SystemUI.Manual.Topic"));
+            VerifyManualXml(chinese, gameData, Path.GetDirectoryName(catalog));
             var buffer = ConsoleLib.Console.ScreenBuffer.create(80, 25);
             string CellText(int x, int y, int count)
                 => new string(Enumerable.Range(x, count).Select(column => buffer[column, y].Char).ToArray());
@@ -1374,6 +1377,149 @@ internal static partial class QuestPreviewProbe
         });
         System.Console.WriteLine("Classic interface: " + (chinese ? "zh" : "en")
             + " native sidebar columns, dates, 14 command categories, 201 command labels, and five dynamic key prompts passed.");
+    }
+
+    private static (string Title, string Intro, string Spacing, string[] Options) restoreKeymapChoices;
+
+    private static void VerifyManualXml(bool chinese, string gameData, string staged)
+    {
+        string original = Path.Combine(gameData, "Manual.xml");
+        string overlay = Path.Combine(staged, "Manual.zh.xml");
+        var reviewed = XElement.Load(overlay);
+        Check((string)reviewed.Attribute("Lang") == "zh" && reviewed.Name == "help", "The staged manual has the wrong language or root.");
+        var expected = chinese ? reviewed : XElement.Load(original);
+        var topics = expected.Elements("topic").ToArray();
+        var roots = (Dictionary<string, List<DataFile>>)AccessTools.Field(typeof(DataManager), "XMLFilesByRoot").GetValue(null);
+        bool hadManual = roots.TryGetValue("help", out var previous);
+        try
+        {
+            roots["help"] = new List<DataFile> { new DataFile { Path = original } };
+            if (chinese)
+                roots["help"].Add(new DataFile { Path = overlay });
+            var handbook = new XRLManual(null);
+            Check(handbook.Page.Select(page => page.Topic).SequenceEqual(topics.Select(topic => (string)topic.Attribute("name"))),
+                "The original handbook loader changed the order or IDs.");
+            using var input = TextBuilder.Get();
+            using var lines = TextBuilder.Get();
+            foreach (var topic in topics)
+            {
+                string id = (string)topic.Attribute("name");
+                var page = handbook.Pages[id];
+                input.Clear();
+                lines.Clear();
+                topic.Value.Replace("\r", "").StartReplace().AppendTo(input);
+                TextBlock.ParseSpan(input.AsSpan(), lines, 80, 99999);
+                Check(page.DisplayTopic == ((string)topic.Attribute("DisplayName") ?? id) && page.Data == lines.ToString(),
+                    "The handbook loader missed a title or body: " + id + " / " + page.DisplayTopic + " / " + (page.Data == lines.ToString()));
+            }
+        }
+        finally
+        {
+            if (hadManual)
+                roots["help"] = previous;
+            else
+                roots.Remove("help");
+        }
+        System.Console.WriteLine("Handbook data: the original XML loader selected all 12 titles and rendered bodies in stock topic order.");
+    }
+
+    private static bool RestoreKeymapPlatform(ref CapabilityManager.PlatformClassification __result)
+    {
+        __result = CapabilityManager.PlatformClassification.PC;
+        return false;
+    }
+
+    private static bool CaptureRestoreKeymap(string Title, string Intro, string SpacingText,
+        IReadOnlyList<string> Options, ref Task<int> __result)
+    {
+        restoreKeymapChoices = (Title, Intro, SpacingText, Options.ToArray());
+        __result = Task.FromResult(-1);
+        return false;
+    }
+
+    private static bool ManualBinding(string id, bool mapGlyphs, ref string __result)
+    {
+        if (id is not ("Accept" or "Cancel"))
+            return true;
+        Check(!mapGlyphs, "The original help index changed its binding lookup mode.");
+        __result = id == "Accept" ? "Pad-A" : "Pad-B";
+        return false;
+    }
+
+    private static void VerifyManualAndControlPrompts(bool chinese, Dictionary<string, string> topics)
+    {
+        var help = Blank<XRLManual>();
+        var buffer = ScreenBuffer.create(80, 25);
+        var page = AccessTools.DeclaredMethod(typeof(XRLManual), "RenderPage");
+        var index = AccessTools.DeclaredMethod(typeof(XRLManual), "RenderIndex");
+        AccessTools.DeclaredField(typeof(XRLManual), "Buffer").SetValue(help, buffer);
+        help.Pages = topics.Keys.Append("Custom topic").ToDictionary(name => name, name => new XRLManualPage("Fixture body") { Topic = name });
+        string At(int x, int y, int count) => new string(Enumerable.Range(x, count).Select(column => buffer[column, y].Char).ToArray());
+        void Expect(int x, int y, string expected)
+            => Check(At(x, y, expected.Length) == expected, "Wrong manual text at " + x + "," + y + ": " + At(x, y, expected.Length));
+        string Title(string name) => chinese && topics.TryGetValue(name, out string text)
+            ? NativeParameterReplacers.StripRoundMarks(text) : name;
+        var fixture = new Harmony("hallelujahjeff.qud.zh.manual-control.fixture");
+        void Hook(MethodBase method, string name) => fixture.Patch(method,
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), name)));
+        var device = ControlManager._activeControllerType;
+        try
+        {
+            Hook(AccessTools.DeclaredMethod(typeof(ControlManager), nameof(ControlManager.getCommandInputDescription)), nameof(ManualBinding));
+            foreach (var topic in help.Pages.Keys)
+            {
+                buffer.Clear();
+                page.Invoke(help, new object[] { topic, 0 });
+                Expect(2, 0, "[ " + Title(topic) + " ]");
+                Expect(2, 1, "Fixture body");
+                Expect(45, 24, chinese ? " [5 或 Enter] 返回目录 " : " [5 or Enter] Back to Index ");
+            }
+            foreach (var input in new[] { ControlManager.InputDeviceType.Keyboard, ControlManager.InputDeviceType.Gamepad })
+            {
+                buffer.Clear();
+                ControlManager._activeControllerType = input;
+                index.Invoke(help, new object[] { 1 });
+                Expect(2, 0, chinese ? "[ 帮助目录 ]" : "[ Help Index ]");
+                int row = 2;
+                foreach (string name in help.Pages.Keys)
+                    Expect(2, row++, Title(name));
+                bool gamepad = input == ControlManager.InputDeviceType.Gamepad;
+                Expect(45, 24, gamepad ? chinese ? " [Pad-A] 选择主题 " : " [Pad-A] Select Topic "
+                    : chinese ? " [> 或 Enter] 选择主题 " : " [> or Enter] Select Topic ");
+                Expect(15, 24, gamepad ? chinese ? " [Pad-B] 退出帮助 " : " [Pad-B] Exit Help "
+                    : chinese ? " [5] 退出帮助 " : " [5] Exit Help ");
+            }
+
+            Hook(AccessTools.DeclaredMethod(typeof(CapabilityManager), nameof(CapabilityManager.CurrentPlatformClassification)), nameof(RestoreKeymapPlatform));
+            Hook(AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.PickOptionAsync)), nameof(CaptureRestoreKeymap));
+            var map = CommandBindingManager.CurrentMap;
+            CommandBindingManager.RestoreDefaults().GetAwaiter().GetResult();
+            Check(restoreKeymapChoices.Title == (chinese ? "选择默认键位方案" : "Selected Bind Set")
+                && restoreKeymapChoices.Intro == null && restoreKeymapChoices.Spacing == ""
+                && restoreKeymapChoices.Options.SequenceEqual(chinese ? new[] { "标准键位", "HJKL 移动键" } : new[] { "Normal", "HJKL" })
+                && ReferenceEquals(map, CommandBindingManager.CurrentMap), "Restoring defaults changed option order, labels or the cancellation branch.");
+        }
+        finally
+        {
+            ControlManager._activeControllerType = device;
+            fixture.UnpatchAll(fixture.Id);
+        }
+
+        var classic = typeof(ClassicConversationControlsPatch);
+        var more = AccessTools.DeclaredMethod(classic, "More");
+        var trade = AccessTools.DeclaredMethod(classic, "Trade");
+        var conversation = typeof(ConversationUI);
+        Check(PatchProcessor.GetCurrentInstructions(AccessTools.DeclaredMethod(conversation, nameof(ConversationUI.RenderClassic)))
+                .Count(op => op.Calls(more)) == 2
+            && PatchProcessor.GetCurrentInstructions(AccessTools.DeclaredMethod(conversation, nameof(ConversationUI.RenderBox)))
+                .Count(op => op.Calls(trade)) == 1, "The conversation scroll or trade drawing locations changed.");
+        const string moreSource = "{{W|<more...>}}";
+        Check((string)more.Invoke(null, new object[] { moreSource }) == (chinese ? "{{W|〈还有内容〉}}" + StatusMark : moreSource),
+            "Wrong scroll label or white markup.");
+        foreach (string binding in new[] { "Tab", "Ctrl+T" })
+            Check((string)trade.Invoke(null, new object[] { " {{keybind|", binding, "}} - Trade " })
+                == " {{keybind|" + binding + (chinese ? "}} 交易 " : "}} - Trade "), "Wrong rendered conversation trade binding.");
+        System.Console.WriteLine("Help and controls: 12 stock topics, custom title, keyboard/gamepad index, original keymap cancellation, and conversation bindings.");
     }
 
     private static void VerifyFactionScreens(bool chinese, XRLGame game)
@@ -1791,7 +1937,9 @@ internal static partial class QuestPreviewProbe
             && LegacyStartDisplayPatch.Label("{{K|Continue}}") == (chinese ? "{{K|继续}}" : "{{K|Continue}}"),
             "Classic main menu lost the copyright colors or the disabled Continue color.");
         var prompt = Values("QudL10n.SystemUI");
+        var modernStart = AccessTools.AsyncMoveNext(AccessTools.DeclaredMethod(typeof(MainMenu), "SelectedInfo"));
         Check(Literals(start, typeof(LegacyStartDisplayPatch), "CodePrompt").SequenceEqual(new[] { "Redeem a Code" })
+            && Literals(modernStart, typeof(LegacyStartDisplayPatch), "CodePrompt").SequenceEqual(new[] { "Redeem a Code" })
             && LegacyStartDisplayPatch.CodePrompt("Redeem a Code") == (chinese ? prompt["Redeem a Code"] : "Redeem a Code"),
             "The redemption box lost its title.");
         IEnumerable<string> Commands(IEnumerable<CodeInstruction> instructions)

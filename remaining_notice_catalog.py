@@ -8,6 +8,7 @@ from status_notice_catalog import MARK
 
 PREFIX = "QudL10n.RightPanelLog."
 PILGRIM_SCOPE = "QudL10n.DialogueFaction.Pilgrim"
+IDENTIFICATION = (PREFIX + "LOC-000819", PREFIX + "LOC-000820")
 PART_INTERACTIONS = {
     (PREFIX + "LOC-002685", "NoEffect"),
     (PREFIX + "LOC-002909", "Lost"),
@@ -466,6 +467,7 @@ def add(catalog, merged, stock_data):
     entries = {key: CLEAN.sub("", value(inputs[key])) for key in inputs if key[0] in scoped}
     entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items() if key[0] in REACTION_SCOPES})
     entries.update({key: CLEAN.sub("", value(inputs[key])) for key in PART_INTERACTIONS})
+    entries.update({(scope, "Statement"): CLEAN.sub("", value(inputs[scope, "Statement"])) for scope in IDENTIFICATION})
     entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items() if key[0] == PILGRIM_SCOPE})
     entries[PREFIX + "LOC-002685", "NoEffect"] = "=target=上下打量了你一番，体内的{{love|爱露}}已被代谢，毫无效果。"
     entries["QudL10n.LOC-003068", "You melt through the floor and descend with your meal."] = "你熔穿地板，带着猎物下到下一层。"

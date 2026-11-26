@@ -2,7 +2,7 @@
 
 from xml.etree import ElementTree as ET
 
-from native_template_catalog import source_index, value
+from native_template_catalog import merged_xml, source_index, value
 from quest_catalog import CLEAN
 
 
@@ -21,6 +21,12 @@ OPTION_CATEGORY = "QudL10n.SystemUI.OptionCategory"
 OPTION_HELP = "QudL10n.SystemUI.OptionHelp"
 OPTION_VALUE_PREFIX = "QudL10n.SystemUI.OptionValue."
 CONTROL_LABELS = "QudL10n.SystemUI.ControlLabels"
+MANUAL = "QudL10n.SystemUI.Manual"
+MANUAL_TOPIC = MANUAL + ".Topic"
+MANUAL_XML = "Manual.zh.xml"
+RESTORE_KEYMAP = "QudL10n.SystemUI.RestoreKeymap"
+CONVERSATION_CLASSIC = "QudL10n.DialogueFaction.Classic"
+CONVERSATION_ACTIONS = "QudL10n.DialogueFaction.Actions"
 INVENTORY = "QudL10n.ItemEquipment.Inventory"
 EQUIPMENT = "QudL10n.ItemEquipment.Equipment"
 INVENTORY_FILTER = INVENTORY + ".Filter"
@@ -53,7 +59,21 @@ OPTIONS_SCOPES = {OPTIONS: 6, OPTIONS_RESTART: 2, OPTION_TITLE: 4, OPTION_CATEGO
 CONFIRMATIONS = ("Are you sure you want to override your bindings with the default?", "Would you like to save your changes?")
 SCOPES = {SIDEBAR: 17, SIDEBAR_DATE: 1, KEY_MAPPING: 10, COMMAND_CATEGORY: 14, COMMAND: 201,
           REMOVE: 1, ASSIGN: 1, CONFIRM: len(CONFIRMATIONS), LEGACY_REPUTATION: 7
-          } | OPTIONS_SCOPES | BELONGINGS_SCOPES | STARTUP_SCOPES | SKILL_SCOPES | GENERATED_FACTIONS
+          } | OPTIONS_SCOPES | BELONGINGS_SCOPES | STARTUP_SCOPES | SKILL_SCOPES | GENERATED_FACTIONS | {
+              MANUAL: 6, MANUAL_TOPIC: 12, RESTORE_KEYMAP: 3, CONVERSATION_CLASSIC: 1, CONVERSATION_ACTIONS: 1,
+          }
+
+
+def manual_overlay(merged, stock_data):
+    stock = ET.parse(stock_data / "Manual.xml").getroot()
+    reviewed = merged_xml(merged, "Manual.xml", "help")
+    names = [topic.attrib["name"] for topic in stock.findall("topic")]
+    if [topic.attrib["name"] for topic in reviewed.findall("topic")] != names:
+        raise ValueError("Reviewed handbook topic IDs or order differ from the stock handbook.")
+    for topic in reviewed:
+        if topic.tag != "topic" or not topic.get("DisplayName") or not (topic.text or "").strip():
+            raise ValueError(f"Missing reviewed handbook content: {topic.get('name')}")
+    return ET.tostring(reviewed, encoding="utf-8", xml_declaration=True)
 
 
 def add_classic_interface(catalog, merged):
@@ -74,6 +94,8 @@ def add_classic_interface(catalog, merged):
         if scope == SKILL_LOADING and key != "Loading Skills.xml":
             continue
         if scope == RITUAL_SKILL and key != "You don't have enough skill points.":
+            continue
+        if scope == CONVERSATION_ACTIONS and key != "Trade":
             continue
         if (scope, key) == ("QudL10n.DialogueFaction.CodaFaction", "Cult of =player="):
             continue

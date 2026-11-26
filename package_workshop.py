@@ -19,7 +19,7 @@ from numeric_notices import generate as numeric_catalog
 from conversation_catalog import add_conversations
 from place_catalog import add_cybernetics_displays, add_places, add_terminal_displays, add_visit_records
 from missile_catalog import generate as missile_catalog
-from classic_interface_catalog import add_classic_interface
+from classic_interface_catalog import MANUAL_XML, add_classic_interface, manual_overlay
 from player_turn_catalog import add_player_turn
 from mutation_catalog import OVERLAY as MUTATION_XML, add_mutation_workflow, add_variant_names, generate as mutation_catalog
 from chargen_catalog import EMBARK_XML, add_character_sheet, add_legacy_pronouns, generate as chargen_catalog
@@ -319,6 +319,7 @@ def main():
         catalog = add_movement_notices(catalog, args.merged_resources)
         catalog = special_death_catalog(catalog, args.merged_resources)
         native_payload[DAMAGE_TYPES_XML] = damage_message_overlay(args.merged_resources, stock_data)
+        native_payload[MANUAL_XML] = manual_overlay(args.merged_resources, stock_data)
         catalog = add_reviewed_descriptions(catalog, args.merged_resources)
         catalog, native_payload[SPICE_OUTPUT] = cookbook_catalog(
             catalog, native_payload[SPICE_OUTPUT], args.merged_resources, stock_data)
@@ -357,7 +358,7 @@ def main():
         coverage += "、固定与数值提示、射击中断及命中、地点及日志"
     if native_payload:
         coverage += "、变异说明及选择、角色创建、能力与状态"
-    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.211.0",
+    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.212.0",
                     Title="卡德洞窟简体中文 Harmony 预览",
                     Description=f"2.0.212.32 本地测试。汉化{coverage}，需要启用脚本模组及提供 zh 的语言包。")
     package("QudZhHarmonyPreview", {
@@ -365,7 +366,8 @@ def main():
         "QuestDisplayPatch.cs": source,
         "Strings.Quests.zh.xml": catalog,
         **native_payload,
-    }, optional_outputs=(MUTATION_XML, EMBARK_XML, EFFECT_XML, ABILITY_XML, SPICE_OUTPUT, DAMAGE_TYPES_XML), stage_only=args.stage_only)
+    }, optional_outputs=(MUTATION_XML, EMBARK_XML, EFFECT_XML, ABILITY_XML, SPICE_OUTPUT, DAMAGE_TYPES_XML, MANUAL_XML),
+            stage_only=args.stage_only)
     print(f"Selected {count} quest display translations from the verified release.")
     if args.verify_stage:
         print(f"Build and stage: {perf_counter() - started:.1f}s")

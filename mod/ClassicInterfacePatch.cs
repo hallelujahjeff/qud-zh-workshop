@@ -8,6 +8,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using ConsoleLib.Console;
     using HarmonyLib;
     using XRL;
+    using XRL.Help;
     using XRL.Language;
     using XRL.UI;
     using Calendar = XRL.World.Calendar;
@@ -21,6 +22,88 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         // Console fields share columns with the next value or key legend.
         internal static string Compact(string scope, string key)
             => Find(scope, key) is string text ? NativeParameterReplacers.StripRoundMarks(text) : key;
+    }
+
+    [HarmonyPatch]
+    internal static class ClassicManualDisplayPatch
+    {
+        private const string Scope = "QudL10n.SystemUI.Manual";
+        private static readonly HashSet<string> Labels = new(StringComparer.Ordinal)
+        {
+            "[ &WHelp Index&y ]", " [&W5&y or &WEnter&y] Back to Index ",
+            " [&W>&y or &WEnter&y] Select Topic ", " [&W5&y] Exit Help ",
+        };
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[]
+        {
+            AccessTools.DeclaredMethod(typeof(XRLManual), "RenderPage"),
+            AccessTools.DeclaredMethod(typeof(XRLManual), "RenderIndex"),
+        };
+
+        private static string Label(string raw) => ClassicInterfaceText.Compact(Scope, raw);
+        private static string Topic(string raw) => ClassicInterfaceText.Compact(Scope + ".Topic", raw);
+
+        private static string Control(string prefix, string button, string suffix)
+        {
+            string key = suffix == "&y] Select Topic " ? "ChooseTopic" : "ExitHelp";
+            string display = QuestText.IsChinese ? CharacterSheetText.Frame(Scope, key, ("button", button)) : null;
+            return display == null ? string.Concat(prefix, button, suffix) : NativeParameterReplacers.StripRoundMarks(display);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var indexItem = AccessTools.PropertyGetter(typeof(List<string>), "Item");
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            var patch = typeof(ClassicManualDisplayPatch);
+            bool index = original.Name == "RenderIndex";
+            for (int i = 0; i < code.Count; i++)
+            {
+                var op = code[i];
+                if (index && i > 0 && op.Calls(concat)
+                    && (code[i - 1].LoadsConstant("&y] Select Topic ") || code[i - 1].LoadsConstant("&y] Exit Help ")))
+                    op.operand = AccessTools.DeclaredMethod(patch, nameof(Control));
+                yield return op;
+                if (op.opcode == OpCodes.Ldstr && op.operand is string raw && Labels.Contains(raw))
+                    yield return CodeInstruction.Call(patch, nameof(Label));
+                if (index ? op.Calls(indexItem) : i > 0 && op.IsLdarg(1) && code[i - 1].LoadsConstant("[ &W"))
+                    yield return CodeInstruction.Call(patch, nameof(Topic));
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(XRLManual), "HandleTopicNode")]
+    internal static class ManualTopicTitlePatch
+    {
+        private static void Prefix(XmlDataHelper xml, out (string Id, string Title) __state)
+            => __state = QuestText.IsChinese ? (xml.GetAttribute("name"), xml.GetAttribute("DisplayName")) : default;
+
+        private static void Postfix(XRLManual __instance, (string Id, string Title) __state)
+        {
+            // The stock reader has left the topic element when it tries to get DisplayName.
+            if (!string.IsNullOrEmpty(__state.Id) && !string.IsNullOrEmpty(__state.Title)
+                && __instance.Pages.TryGetValue(__state.Id, out var page))
+                page.DisplayTopic = __state.Title;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class RestoreKeymapDisplayPatch
+    {
+        private static MethodBase TargetMethod()
+            => AccessTools.AsyncMoveNext(AccessTools.DeclaredMethod(typeof(CommandBindingManager), nameof(CommandBindingManager.RestoreDefaults)));
+
+        private static string Label(string raw) => ClassicInterfaceText.Compact("QudL10n.SystemUI.RestoreKeymap", raw);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            foreach (var op in instructions)
+            {
+                yield return op;
+                if (op.opcode == OpCodes.Ldstr && op.operand is "Selected Bind Set" or "Normal" or "HJKL")
+                    yield return CodeInstruction.Call(typeof(RestoreKeymapDisplayPatch), nameof(Label));
+            }
+        }
     }
 
     [HarmonyPatch(typeof(FactionsScreen), nameof(FactionsScreen.Show))]

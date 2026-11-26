@@ -70,6 +70,7 @@ internal static partial class QuestPreviewProbe
                 VerifyHostileSpotNotices(chinese, actor, other, core);
                 VerifyTwoHeadedReasons(chinese, actor, other);
                 VerifyCombatNotices(chinese, core, stock, workshop);
+                VerifyIdentificationPopups(chinese, core.Game);
                 VerifyMeleeNotices(chinese, core);
                 VerifyMeleeGuards(chinese, core);
                 VerifyStatusFeedback(chinese, core);
@@ -106,6 +107,73 @@ internal static partial class QuestPreviewProbe
     }
 
     private static readonly List<string> foodFlow = new();
+
+    private static void VerifyIdentificationPopups(bool chinese, XRLGame game)
+    {
+        const string blueprint = "Artifact identification fixture";
+        string name = chinese ? "{{C|光束枪}}" : "{{C|ray gun}}";
+        string disguise = chinese ? "{{Y|奇异器物}}" : "{{Y|strange artifact}}";
+        var item = CookbookObject(blueprint, name);
+        var viewer = CookbookObject("Identification observer", chinese ? "旅人" : "traveler");
+        var sample = CookbookObject("Unidentified artifact sample", disguise);
+        foreach (var obj in new[] { item, viewer, sample })
+        {
+            obj.GenderName = "neuter";
+            obj.Physics = new Physics { ParentObject = obj };
+        }
+        var examine = new Examiner { ParentObject = item, Complexity = 4, EpistemicStatus = 0, KeepTile = true,
+            Unknown = "FixtureUnknownArtifact", Alternate = "FixtureUnknownArtifact" };
+        var samples = AccessTools.DeclaredField(typeof(Examiner), "RandomSamples");
+        object previousSamples = samples.GetValue(null);
+        var previousKnowledge = Examiner.UnderstandingTable;
+        var previousSeen = game.BlueprintsSeen;
+        var process = AccessTools.DeclaredMethod(typeof(IExamineEvent), "ProcessIdentify");
+        var fixture = new Harmony("hallelujahjeff.qud.zh.identification.fixture");
+        try
+        {
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.IsVisible), Type.EmptyTypes),
+                prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(FixtureArcVisibility))));
+            game.BlueprintsSeen = new HashSet<string>();
+            Examiner.ResetGlobals();
+            samples.SetValue(null, new Dictionary<string, GameObject> { [blueprint] = sample });
+            item.AddPart(examine, DoRegistration: false);
+            item.RegisterEvent(examine, PooledEvent<GetDisplayNameEvent>.ID);
+            var live = new ExamineFailureEvent { Actor = viewer, Item = item, Identify = true };
+            bool Identify(IExamineEvent evt) => (bool)process.Invoke(evt, null);
+            lastPopup = null;
+            viewer.Render.Visible = false;
+            Check(!Identify(live) && live.Identify && !item.Understood() && lastPopup == null, "An invisible identifier changed item knowledge.");
+            viewer.Render.Visible = true;
+            string english = chinese ? null : "You realize " + item.does("are", int.MaxValue, null, null, null, AsIfKnown: false, Single: true)
+                + " " + item.an(int.MaxValue, null, null, AsIfKnown: true, Single: true) + "!";
+            Check(Identify(live) && !live.Identify && item.Understood()
+                && lastPopup == (chinese ? "你认出" + disguise + "原来是" + name + "！" + StatusMark : english),
+                "The live item lost its color, old and new names, or identification state: " + lastPopup);
+
+            string prior = "the " + disguise;
+            string known = "a " + name;
+            const string destroyedBlueprint = "Destroyed identification fixture";
+            var destroyed = new AfterExamineCriticalFailureEvent {
+                Actor = viewer, Item = null, IdentifyIfDestroyed = true, Complexity = 4, TinkeringBlueprint = destroyedBlueprint,
+                PriorDesc = prior, KnownDesc = known, PriorPastVerbToBe = " was",
+            };
+            lastPopup = null;
+            Check(Identify(destroyed) && !destroyed.IdentifyIfDestroyed && game.BlueprintsSeen.Contains(destroyedBlueprint)
+                && lastPopup == (chinese ? "你认出刚才的" + disguise + "原来是" + name + "！" + StatusMark
+                    : "You realize " + prior + " was " + known + "!"),
+                "The destroyed item lost its names, blueprint discovery or English fallback: " + lastPopup);
+            lastPopup = null;
+            Check(!Identify(destroyed) && lastPopup == null, "The destroyed description was shown twice.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            game.BlueprintsSeen = previousSeen;
+            Examiner.UnderstandingTable = previousKnowledge;
+            samples.SetValue(null, previousSamples);
+        }
+        System.Console.WriteLine("Identification: live and destroyed items, both names and colors, visibility, and original knowledge flags.");
+    }
     private static string foodFailure;
 
     private static bool FoodFailure(string msg, ref bool __result)

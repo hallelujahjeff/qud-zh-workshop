@@ -681,3 +681,10 @@
 06009ADE,XRL.World.Parts.FugueOnStep.Activate,0.211.0,踏步时间错位日志,双语实跑玩家和非玩家的成功及可见分支。
 06009D52,XRL.World.Parts.SupplyableIntegratedHost.AttemptSupply,0.211.0,装置补给提示,双语实跑无需补给和缺少补给。覆盖已有补给和取消。
 0600A357,XRL.World.Parts.QuantumRippler.HandleEvent,0.211.0,涟漪器内爆日志,双语实跑可见和不可见的原内爆。核对爆炸参数和调用顺序。
+06003AE4,XRL.Help.XRLManual.RenderPage,0.212.0,帮助正文标题和返回目录,双语实跑 12 个原主题及自定义主题。核对键位标记和控制台列。
+06003AE5,XRL.Help.XRLManual.RenderIndex,0.212.0,帮助目录和键鼠手柄操作,双语实跑选中和未选中行及两种设备页脚。保留原主题键。
+0600550E,XRL.World.IExamineEvent.ProcessIdentify,0.212.0,物品仍在及损毁两种鉴定弹窗,双语实跑原可见性、名称颜色与知识状态。
+0600D412,XRL.UI.ConversationUI.RenderClassic,0.212.0,对话上下滚动标签,核对原两处绘制参数及白色标记。双语渲染通过。
+0600D413,XRL.UI.ConversationUI.RenderBox,0.212.0,经典对话交易热键,核对原框线写入位置。双语渲染单键及组合键。
+0600E61E,Qud.UI.MainMenu+<SelectedInfo>d__26.MoveNext,0.212.0,现代兑换代码提示,核对原输入框参数复用经典菜单译文。
+0600FE58,XRL.UI.CommandBindingManager+<RestoreDefaults>d__38.MoveNext,0.212.0,恢复默认键位方案,双语实跑原异步选项顺序及取消保留键位。

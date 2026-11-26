@@ -2,8 +2,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 {
     using System.Collections.Generic;
     using System.Linq;
+    using System.Reflection;
     using HarmonyLib;
     using XRL.Language;
+    using XRL.UI;
     using XRL.World.Conversations;
     using XRL.World.Conversations.Parts;
     using XRL.World.Text;
@@ -23,6 +25,41 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return true;
             Blueprint.Text = Context.Text.Clear().Append(text).Unindent().ToString();
             return false;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class ClassicConversationControlsPatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods() => new[]
+        {
+            AccessTools.DeclaredMethod(typeof(ConversationUI), nameof(ConversationUI.RenderClassic)),
+            AccessTools.DeclaredMethod(typeof(ConversationUI), nameof(ConversationUI.RenderBox)),
+        };
+
+        private static string More(string raw) => ClassicInterfaceText.Find("QudL10n.DialogueFaction.Classic", raw) ?? raw;
+
+        private static string Trade(string prefix, string button, string suffix)
+        {
+            string display = QuestText.IsChinese ? CharacterSheetText.Frame("QudL10n.DialogueFaction.Actions", "Trade", ("button", button)) : null;
+            return display == null ? string.Concat(prefix, button, suffix) : NativeParameterReplacers.StripRoundMarks(display);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            var patch = typeof(ClassicConversationControlsPatch);
+            for (int i = 0; i < code.Count; i++)
+            {
+                var op = code[i];
+                if (original.Name == nameof(ConversationUI.RenderBox) && i > 0
+                    && op.Calls(concat) && code[i - 1].LoadsConstant("}} - Trade "))
+                    op.operand = AccessTools.DeclaredMethod(patch, nameof(Trade));
+                yield return op;
+                if (original.Name == nameof(ConversationUI.RenderClassic) && op.LoadsConstant("{{W|<more...>}}"))
+                    yield return CodeInstruction.Call(patch, nameof(More));
+            }
         }
     }
 

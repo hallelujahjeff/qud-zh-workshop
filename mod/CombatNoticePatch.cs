@@ -564,6 +564,38 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(IExamineEvent), "ProcessIdentify")]
+    internal static class IdentificationPopupPatch
+    {
+        private static string Present(string original, IExamineEvent examination, bool destroyed)
+        {
+            if (!QuestText.IsChinese)
+                return original;
+            string prior = destroyed ? CombatNoticeText.Reference(examination.PriorDesc) : examination.Item.DisplayNameSingle;
+            string known = destroyed ? CombatNoticeText.Reference(examination.KnownDesc)
+                : examination.Item.GetDisplayName(AsIfKnown: true, Single: true);
+            return CharacterSheetText.Frame(destroyed ? "QudL10n.RightPanelLog.LOC-000820" : "QudL10n.RightPanelLog.LOC-000819",
+                "Statement", ("priorName", prior), ("knownName", known)) ?? original;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var popup = AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.Show));
+            int[] messages = Enumerable.Range(8, code.Count - 8)
+                .Where(i => code[i].Calls(popup) && code[i - 8].operand is MethodInfo join
+                    && join.DeclaringType == typeof(string) && join.Name == nameof(string.Concat)
+                    && PlaceNameGenerationPatch.Unlabelled(code[i - 7]))
+                .Select(i => i - 7).ToArray();
+            if (messages.Length != 2 || code.Count(op => op.LoadsConstant("You realize ")) != 2)
+                return code;
+            for (int i = 1; i >= 0; i--)
+                code.InsertRange(messages[i], new[] { CodeInstruction.LoadArgument(0), new CodeInstruction(i == 0 ? OpCodes.Ldc_I4_0 : OpCodes.Ldc_I4_1),
+                    CodeInstruction.Call(typeof(IdentificationPopupPatch), nameof(Present)) });
+            return code;
+        }
+    }
+
     [HarmonyPatch]
     internal static class DamageExamineSourcePatch
     {
