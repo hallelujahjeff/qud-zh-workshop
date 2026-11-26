@@ -1663,6 +1663,110 @@ internal static partial class QuestPreviewProbe
         Console.WriteLine("Player display sources: native ongoing action and the actual Call to Arms warning with the player's name and markup.");
     }
 
+    private static List<string> soundWarnings;
+    private static List<string> soundMessages;
+
+    private static AudioEntrySet MissingDiagnosticClip(string name, bool preload) => null;
+    private static void CaptureSoundWarning(string message) => soundWarnings.Add(message);
+    private static void CaptureSoundMessage(string text, string color, bool capitalize) => soundMessages.Add(text);
+
+    private static IEnumerable<CodeInstruction> CaptureAudioDiagnostics(IEnumerable<CodeInstruction> instructions)
+    {
+        foreach (var op in instructions)
+        {
+            if (op.operand is MethodInfo method)
+            {
+                if (method.DeclaringType == typeof(SoundManager) && method.Name == nameof(SoundManager.GetClipSet))
+                    op.operand = EndingFixture(nameof(MissingDiagnosticClip));
+                else if (method.DeclaringType == typeof(MetricsManager) && method.Name == nameof(MetricsManager.LogWarning))
+                    op.operand = EndingFixture(nameof(CaptureSoundWarning));
+                else if (method.DeclaringType == typeof(XRL.Messages.MessageQueue) && method.Name == "AddPlayerMessage")
+                    op.operand = EndingFixture(nameof(CaptureSoundMessage));
+            }
+            yield return op;
+        }
+    }
+
+    private static void VerifyAudioDiagnostics(bool chinese)
+    {
+        var type = typeof(SoundManager);
+        var adapter = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.AudioDiagnosticsDisplayPatch");
+        MethodInfo Hook(string name) => AccessTools.DeclaredMethod(adapter, name);
+        MethodInfo Async(string name) => AccessTools.AsyncMoveNext(AccessTools.DeclaredMethod(type, name));
+        string Render(string name, params object[] args) => (string)Hook(name).Invoke(null, args);
+        var report = AccessTools.DeclaredMethod(type, nameof(SoundManager.ShowSoundLog), new[] { typeof(string) });
+        var music = Async(nameof(SoundManager.SetChannelTrack));
+        var effects = Async(nameof(SoundManager._PlaySound));
+        var spatial = Async(nameof(SoundManager._PlayWorldSound));
+        foreach (var (method, hook, count) in new[] { (report, "Header", 1), (report, "Report", 1), (report, "Row", 1),
+            (music, "Track", 1), (music, "MissingTrack", 1), (effects, "AssetFailure", 2), (effects, "AssetPlayed", 1),
+            (spatial, "AssetFailure", 2), (spatial, "AssetPlayed", 1) })
+            Check(PatchProcessor.GetCurrentInstructions(method).Count(op => op.Calls(Hook(hook))) == count,
+                "The original audio display did not use its specific adapter: " + method + "/" + hook);
+        Check(Render("Track", "music", ": ", "{{G|Asset: Track}}")
+            == (chinese ? "声道 music 正在播放「{{G|Asset: Track}}」。〔第2轮〕" : "music: {{G|Asset: Track}}")
+            && Render("MissingTrack", "ambient", ": ", "missing-track", " (Wasn't found)")
+            == (chinese ? "声道 ambient 未找到曲目「missing-track」。〔第2轮〕" : "ambient: missing-track (Wasn't found)")
+            && Render("AssetFailure", "{{Y|sample}}", " (invalid)")
+            == (chinese ? "音效资源「{{Y|sample}}」无效。〔第2轮〕" : "{{Y|sample}} (invalid)")
+            && Render("AssetPlayed", "effect/path") == (chinese ? "播放音效「effect/path」。〔第2轮〕" : "effect/path"),
+            "Audio diagnostic formatting lost asset identity, colors or the original fallback.");
+
+        var fixture = new Harmony("hallelujahjeff.qud.zh.audio-diagnostics.fixture");
+        var logs = AccessTools.Field(type, "RequestLogs");
+        var next = AccessTools.Field(type, "RequestLogNextIndex");
+        var old = (logs.GetValue(null), next.GetValue(null), SoundManager.WriteSoundsToLog);
+        try
+        {
+            wishDetails = new();
+            soundWarnings = new();
+            soundMessages = new();
+            fixture.Patch(report, transpiler: new HarmonyMethod(EndingFixture(nameof(CaptureWishDiagnosticCalls))) { priority = Priority.Last });
+            foreach (var method in new[] { effects, spatial })
+                fixture.Patch(method, transpiler: new HarmonyMethod(EndingFixture(nameof(CaptureAudioDiagnostics))) { priority = Priority.Last });
+            var data = Enumerable.Range(0, 5).Select(_ => new SoundRequestLog()).ToArray();
+            var cell = new Genkit.Point2D(2, 3);
+            data[0] = new SoundRequestLog { timePlayed = 7.125f, Type = SoundRequest.SoundRequestType.Spatial, Clip = "{{Y|event: one}}",
+                Channel = "zone", Cell = cell, Crossfade = true, CrossfadeDuration = 9f, Volume = 0.7f, LowPass = 0.75f,
+                Pitch = 1.15f, PitchVariance = 0.2f, Effect = SoundRequest.SoundEffectType.FullPanRightToLeft };
+            data[4] = new SoundRequestLog { timePlayed = 3.5f, Type = SoundRequest.SoundRequestType.Music, Clip = "track: two", Channel = null };
+            logs.SetValue(null, data);
+            next.SetValue(null, 1);
+            Check(SoundManager.ShowSoundLog("3"), "The native soundlog wish stopped reporting success.");
+            var log = wishDetails.Single();
+            string display = $"时间：{data[0].timePlayed:#.###}　资源：{{{{Y|event: one}}}}（空间音效／zone）\n"
+                + $"  音量：{data[0].Volume}　低通：{data[0].LowPass}　音高：{data[0].Pitch}　音高变化：{data[0].PitchVariance}"
+                + $"　淡入淡出：开／9　效果：{data[0].Effect}　位置：{cell}";
+            Check(chinese ? log.StartsWith("最近3条声音请求\n\n" + display + "\n", StringComparison.Ordinal)
+                && log.Contains("资源：track: two（音乐／）") && log.Contains("淡入淡出：关／12") && log.EndsWith("〔第2轮〕")
+                : log == "Log of last 3 sounds:\n\n" + data[0] + "\n" + data[4] + "\n",
+                "Soundlog changed ring order, blank slots, asset color, or audio parameters: " + log);
+            next.SetValue(null, 4);
+            SoundManager.ShowSoundLog("1");
+            Check(wishDetails[1] == (chinese ? "最近1条声音请求\n\n〔第2轮〕" : "Log of last 1 sounds:\n\n"),
+                "An empty soundlog added a row or dropped its request count.");
+
+            SoundManager.WriteSoundsToLog = false;
+            SoundManager._PlaySound("fixture/quiet", 0.4f).GetAwaiter().GetResult();
+            Check(soundMessages.Count == 0 && soundWarnings.Count == 0, "The muted diagnostic flag emitted a missing sound warning.");
+            SoundManager.WriteSoundsToLog = true;
+            SoundManager._PlaySound("fixture: ordinary", 0.4f).GetAwaiter().GetResult();
+            SoundManager._PlayWorldSound("fixture: spatial", 0.3f, 0.8f, 1f, 0.2f, cell).GetAwaiter().GetResult();
+            Check(soundMessages.SequenceEqual(chinese ? new[] { "未找到音效资源「fixture: ordinary」。〔第2轮〕", "未找到音效资源「fixture: spatial」。〔第2轮〕" }
+                : new[] { "fixture: ordinary (missing)", "fixture: spatial (missing)" })
+                && soundWarnings.SequenceEqual(new[] { "Missing sound: fixture: ordinary", "Missing sound: fixture: spatial" }),
+                "Missing sound paths changed their warnings, identifiers or diagnostic condition.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            logs.SetValue(null, old.Item1);
+            next.SetValue(null, old.Item2);
+            SoundManager.WriteSoundsToLog = old.WriteSoundsToLog;
+        }
+        Console.WriteLine("Audio diagnostics: original soundlog in ring order, exact clip and track frames, and native missing sound exits.");
+    }
+
     private static void VerifyEndingDisplays(bool chinese, XRLCore core, string catalog)
     {
         const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
@@ -1727,6 +1831,7 @@ internal static partial class QuestPreviewProbe
             VerifyWishDiagnosticFrames(chinese, catalog);
             VerifyPopulationTools(chinese);
             VerifyPlayerDisplaySources(chinese, game);
+            VerifyAudioDiagnostics(chinese);
             VerifyThinWorldSceneText(chinese);
             Slice(credits, nameof(CreditsCaptionSlice));
             Slice(summary, nameof(SummaryCaptionSlice));

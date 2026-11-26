@@ -1213,6 +1213,127 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     }
 
     [HarmonyPatch]
+    internal static class AudioDiagnosticsDisplayPatch
+    {
+        internal const string Scope = "QudL10n.RightPanelLog.AudioDiagnostics";
+
+        private static bool TryReport(out string frame)
+            => DebugToolText.TryFind(Scope, "Report", out frame) && DebugToolText.TryFind(Scope, "Row", out _);
+
+        private static string Header(string format, object count)
+            => TryReport(out _) ? "" : string.Format(format, count);
+
+        private static string Row(SoundRequestLog request)
+        {
+            if (!DebugToolText.TryFind(Scope, "Report", out _) || !DebugToolText.TryFind(Scope, "Row", out string frame))
+                return request.ToString();
+            string type = request.Type switch
+            {
+                SoundRequest.SoundRequestType.Sound => "声音",
+                SoundRequest.SoundRequestType.Spatial => "空间音效",
+                SoundRequest.SoundRequestType.Music => "音乐",
+                SoundRequest.SoundRequestType.Interface => "界面音效",
+                _ => request.Type.ToString(),
+            };
+            return NativeParameterReplacers.StripRoundMarks(frame.StartReplace()
+                .SetArgument("time", request.timePlayed.ToString("#.###"), Silent: true)
+                .SetArgument("clip", request.Clip ?? "", Silent: true)
+                .SetArgument("type", type, Silent: true).SetArgument("channel", request.Channel ?? "", Silent: true)
+                .SetArgument("volume", request.Volume.ToString(), Silent: true).SetArgument("lowPass", request.LowPass.ToString(), Silent: true)
+                .SetArgument("pitch", request.Pitch.ToString(), Silent: true).SetArgument("variance", request.PitchVariance.ToString(), Silent: true)
+                .SetArgument("crossfade", request.Crossfade ? "开" : "关", Silent: true)
+                .SetArgument("duration", request.CrossfadeDuration.ToString(), Silent: true)
+                .SetArgument("effect", request.Effect.ToString(), Silent: true).SetArgument("position", request.Cell.ToString(), Silent: true).ToString());
+        }
+
+        private static string Report(TextBuilder output, int count)
+        {
+            string native = output.ToString();
+            return TryReport(out string frame)
+                ? frame.StartReplace().SetArgument("count", count, Silent: true)
+                    .SetArgument("rows", native.TrimEnd('\r', '\n'), Silent: true).ToString()
+                : native;
+        }
+
+        private static string AssetFailure(string asset, string suffix)
+            => DebugToolText.TryFind(Scope, suffix == " (missing)" ? "Missing" : "Invalid", out string frame)
+                ? frame.StartReplace().SetArgument("asset", asset ?? "", Silent: true).ToString() : asset + suffix;
+
+        private static string AssetPlayed(string asset)
+            => DebugToolText.TryFind(Scope, "Played", out string frame)
+                ? frame.StartReplace().SetArgument("asset", asset ?? "", Silent: true).ToString() : asset;
+
+        private static string Track(string channel, string delimiter, string track)
+            => TrackText("PlayingTrack", channel, track, string.Concat(channel, delimiter, track));
+
+        private static string MissingTrack(string channel, string delimiter, string track, string suffix)
+            => TrackText("MissingTrack", channel, track, string.Concat(channel, delimiter, track, suffix));
+
+        private static string TrackText(string key, string channel, string track, string native)
+            => DebugToolText.TryFind(Scope, key, out string frame)
+                ? frame.StartReplace().SetArgument("channel", channel ?? "", Silent: true).SetArgument("track", track ?? "", Silent: true).ToString()
+                : native;
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            var sound = typeof(SoundManager);
+            yield return AccessTools.DeclaredMethod(sound, nameof(SoundManager.ShowSoundLog), new[] { typeof(string) });
+            foreach (string name in new[] { nameof(SoundManager.SetChannelTrack), nameof(SoundManager._PlaySound), nameof(SoundManager._PlayWorldSound) })
+                yield return AccessTools.AsyncMoveNext(AccessTools.DeclaredMethod(sound, name));
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            if (original.DeclaringType == typeof(SoundManager))
+            {
+                var format = AccessTools.DeclaredMethod(typeof(string), nameof(string.Format), new[] { typeof(string), typeof(object) });
+                var toString = AccessTools.DeclaredMethod(typeof(object), nameof(ToString));
+                int header = code.FindIndex(op => op.LoadsConstant("Log of last {0} sounds:\n\n"));
+                int row = code.FindIndex(1, op => op.Calls(toString));
+                int popup = code.FindIndex(op => op.operand is MethodInfo method && method.DeclaringType == typeof(Popup) && method.Name == nameof(Popup.Show));
+                int report = popup < 0 ? -1 : popup - ((MethodInfo)code[popup].operand).GetParameters().Length;
+                if (header >= 0 && code[header + 3].Calls(format) && row > header && report > row && code[report].Calls(toString)
+                    && code[row - 1].operand is LocalBuilder local && local.LocalType == typeof(SoundRequestLog))
+                {
+                    Replace(code[header + 3], nameof(Header));
+                    Replace(code[row], nameof(Row));
+                    Replace(code[report], nameof(Report));
+                    code.Insert(report, new CodeInstruction(OpCodes.Ldloc_0));
+                }
+                return code;
+            }
+
+            bool music = original.DeclaringType.Name.StartsWith("<SetChannelTrack>", StringComparison.Ordinal);
+            var concatPair = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+            var concatTrack = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            var concatMissing = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string), typeof(string) });
+            for (int i = code.Count - 1; i >= 4; i--)
+            {
+                if (code[i].operand is not MethodInfo method || method.DeclaringType != typeof(MessageQueue)
+                    || method.Name != nameof(MessageQueue.AddPlayerMessage) || method.GetParameters().Length != 3)
+                    continue;
+                int text = i - 3;
+                if (music && code[text].Calls(concatMissing) && code[text - 1].LoadsConstant(" (Wasn't found)"))
+                    Replace(code[text], nameof(MissingTrack));
+                else if (music && code[text].Calls(concatTrack) && code[text - 3].LoadsConstant(": "))
+                    Replace(code[text], nameof(Track));
+                else if (!music && code[text].Calls(concatPair) && code[text - 1].operand is " (missing)" or " (invalid)")
+                    Replace(code[text], nameof(AssetFailure));
+                else if (!music && code[text].operand is FieldInfo field && field.DeclaringType == original.DeclaringType && field.Name == "Name")
+                    code.Insert(text + 1, CodeInstruction.Call(typeof(AudioDiagnosticsDisplayPatch), nameof(AssetPlayed)));
+            }
+            return code;
+        }
+
+        private static void Replace(CodeInstruction site, string method)
+        {
+            site.opcode = OpCodes.Call;
+            site.operand = AccessTools.DeclaredMethod(typeof(AudioDiagnosticsDisplayPatch), method);
+        }
+    }
+
+    [HarmonyPatch]
     internal static class PopulationToolDisplayPatch
     {
         private const string Generation = "QudL10n.DebugTools.Population";

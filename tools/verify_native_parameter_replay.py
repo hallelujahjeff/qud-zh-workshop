@@ -371,6 +371,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update({"QudL10n.DebugTools.Population", "QudL10n.DebugTools.BlueprintFinder",
                          "QudL10n.RightPanelLog.LOC-000472", "QudL10n.RightPanelLog.LOC-000473",
                          "QudL10n.RightPanelLog.CallToArms.WarningName"})
+    runtime_only.add("QudL10n.RightPanelLog.AudioDiagnostics")
     runtime_only.update({"QudL10n.DebugTools.Touch", "QudL10n.DebugTools.DeferredDisplay"})
     runtime_only.update({"QudL10n.DebugTools.Performance", "QudL10n.DebugTools.Reports"})
     runtime_only.update(context for context, _ in fields if context.startswith(REGIONAL_CREATURE))

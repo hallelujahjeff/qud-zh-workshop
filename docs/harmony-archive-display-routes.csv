@@ -970,3 +970,7 @@
 06003A80,XRL.PopulationManager.RequireSemanticTables,0.255.0,仅语义表原进度文本接入译文,双语回放生成时传入的表 ID。
 06002C2D,Qud.UI.QuestsLine.setData,0.255.0,标题下方发布者按任务身份显示中文,双语回放正式任务与自定义名及带色原名。
 06006E6A,XRL.World.ZoneParts.ScriptCallToArms.ShowWarning,0.255.0,砂砾门第三条警告用原玩家名填充,双语运行实际弹窗参数与嵌套色标。
+06000E49,SoundManager.ShowSoundLog,0.256.0,环形日志只渲染原过滤结果,双语实跑回绕与空记录并检查原数值和标记。
+0600DC73,SoundManager.SetChannelTrack.MoveNext,0.256.0,曲目诊断使用现有声道与轨道参数,双语核对成功与缺失的调用及参数。
+0600DC75,SoundManager._PlaySound.MoveNext,0.256.0,普通音效日志保持条件与播放,双语运行缺失分支和关闭日志并回放其余两种输出。
+0600DC77,SoundManager._PlayWorldSound.MoveNext,0.256.0,空间音效日志保持条件与位置播放,双语运行缺失分支并回放其余两种输出。

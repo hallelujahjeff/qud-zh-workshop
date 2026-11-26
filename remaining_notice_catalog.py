@@ -81,7 +81,7 @@ WISH_DIAGNOSTIC_STATEMENTS = {1298, 1304, 1325, 1326, 1327, 1328, 1336, 1359, 13
 DEBUG_TOOL_DISPLAYS = {"QudL10n.DebugTools.Touch", "QudL10n.DebugTools.GeometryExample",
                        "QudL10n.DebugTools.DeferredDisplay", "QudL10n.DebugTools.DeferredDisplay.WishOptions",
                        "QudL10n.DebugTools.Performance", "QudL10n.DebugTools.WishAndVariables",
-                       "QudL10n.DebugTools.Population", "QudL10n.DebugTools.BlueprintFinder"}
+                       "QudL10n.DebugTools.Population", "QudL10n.DebugTools.BlueprintFinder", PREFIX + "AudioDiagnostics"}
 DEBUG_REPORTS = "QudL10n.DebugTools.Reports"
 DEBUG_REPORT_KEYS = {
     "Hotloading game configuration...", "Ok", "Sonnet Test", "NoConnectionObject", "Reloading strings, please wait...",
