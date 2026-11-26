@@ -3,12 +3,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Collections.Generic;
     using System.Linq;
     using System.Reflection;
+    using System.Reflection.Emit;
     using HarmonyLib;
     using XRL;
     using XRL.Blueprints;
+    using XRL.UI;
     using XRL.World;
+    using XRL.World.Anatomy;
     using XRL.World.Capabilities;
     using XRL.World.Effects;
+    using XRL.World.Parts.Mutation;
     using XRL.World.Text;
     using XRL.World.Text.Delegates;
 
@@ -40,6 +44,63 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (__result == "[effect details]")
                 __result = AbilityStatusText.Text("EffectDetailsFallback") ?? __result;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class FungalLimbDisplayPatch
+    {
+        private static MethodBase TargetMethod() => AccessTools.DeclaredMethod(typeof(FungalSporeInfection),
+            nameof(FungalSporeInfection.ChooseLimbForInfection), new[] {
+                typeof(GameObject), typeof(string), typeof(BodyPart).MakeByRefType(), typeof(string).MakeByRefType(),
+                typeof(bool), typeof(List<BodyPart>),
+            });
+
+        private static string[] Options(string[] original, List<BodyPart> parts)
+        {
+            if (ClassicInterfaceText.Find("QudL10n.Character.FungalInfection", "Limb") is not string template)
+                return original;
+            return parts.Select(part => NativeParameterReplacers.StripRoundMarks(
+                template.StartReplace().SetArgument("limb", part, Silent: true).ToString())).ToArray();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var toList = AccessTools.Method(typeof(Enumerable), nameof(Enumerable.ToList), generics: new[] { typeof(BodyPart) });
+            var toArray = AccessTools.Method(typeof(Enumerable), nameof(Enumerable.ToArray), generics: new[] { typeof(string) });
+            int list = code.FindIndex(op => op.Calls(toList));
+            int array = code.FindIndex(op => op.Calls(toArray));
+            int sound = code.FindIndex(op => op.LoadsConstant("Sounds/UI/ui_notification"));
+            if (list >= 0 && array > list + 3 && sound > array && sound + 2 < code.Count
+                && code[list + 1].opcode == OpCodes.Stfld && code[list + 1].operand is FieldInfo field
+                && field.FieldType == typeof(List<BodyPart>) && code[list + 2].IsLdloc() && code[list + 3].LoadsField(field)
+                && code[array + 1].IsStloc() && code[sound + 1].IsLdloc()
+                && code[sound + 1].LocalIndex() == code[array + 1].LocalIndex())
+                code.InsertRange(sound + 2, new[] { CodeInstruction.LoadLocal(code[list + 2].LocalIndex()),
+                    new CodeInstruction(OpCodes.Ldfld, field),
+                    CodeInstruction.Call(typeof(FungalLimbDisplayPatch), nameof(Options)) });
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(Gigantism), nameof(Gigantism.HandleEvent), new[] { typeof(GetDisplayNameEvent) })]
+    internal static class GigantismAdjectivePatch
+    {
+        private static string Present(string raw, GetDisplayNameEvent display)
+            => display.ForSort ? raw : ClassicInterfaceText.Compact("QudL10n.Character.Gigantism", raw);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            foreach (var op in instructions)
+            {
+                yield return op;
+                if (op.LoadsConstant("gigantic"))
+                {
+                    yield return new CodeInstruction(OpCodes.Ldarg_1);
+                    yield return CodeInstruction.Call(typeof(GigantismAdjectivePatch), nameof(Present));
+                }
+            }
         }
     }
 

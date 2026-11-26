@@ -115,6 +115,7 @@ internal static partial class QuestPreviewProbe
             VerifyArchivedAbilityEntries(chinese, actor, Record);
             VerifyStanceAndMutationAbilities(chinese, actor, Record);
             VerifyDynamicMutationAbilities(chinese, actor, Record);
+            VerifyRegisteredMutationAbilities(chinese, actor, stock, Record);
             VerifyAbilityRecoilerNames(chinese, actor, core.Game, Record);
             VerifyRecoilAbilityPrompts(chinese, actor, Record);
             if (AccessTools.TypeByName(PatchNamespace + "InventoryAbilityEditDisplayPatch") != null)
@@ -349,6 +350,141 @@ internal static partial class QuestPreviewProbe
             record(command, lastPopup);
             Check(mutation.Unmutate(actor) && actor.Abilities.GetAbilityByCommand(command) == null,
                 "Mutation unregistration left an extra active ability.");
+        }
+    }
+
+    private static void VerifyRegisteredMutationAbilities(bool chinese, GameObject actor, string stock, Action<string, string> record)
+    {
+        var breathers = new BreatherBase[] { new FireBreather(), new IceBreather(), new CorrosiveBreather(), new ConfusionBreather(),
+            new NormalityBreather(), new PoisonBreather(), new ShameBreather(), new SleepBreather(), new StunBreather() };
+        GasGeneration[] gases;
+        var factoryField = AccessTools.Field(typeof(GameObjectFactory), "_Factory");
+        var previousFactory = factoryField.GetValue(null);
+        var factory = new GameObjectFactory();
+        var gasIDs = new HashSet<string> { "AcidGas", "ConfusionGas", "DefoliantGas", "FungicideGas", "GlitterGas",
+            "NormalityGas", "Plasma", "PoisonGas", "SleepGas" };
+        var gasData = XElement.Load(Path.Combine(stock, "ObjectBlueprints", "PhysicalPhenomena.xml"));
+        foreach (var item in gasData.Elements("object").Where(item => gasIDs.Contains((string)item.Attribute("Name"))))
+        {
+            string id = (string)item.Attribute("Name");
+            var blueprint = new GameObjectBlueprint { Name = id };
+            blueprint.Tags = item.Elements("tag").ToDictionary(tag => (string)tag.Attribute("Name"), tag => (string)tag.Attribute("Value"));
+            foreach (var part in item.Elements("part").Where(part => (string)part.Attribute("Name") is "Gas" or "Render"))
+            {
+                string name = (string)part.Attribute("Name");
+                blueprint.Parts[name] = new GamePartBlueprint(name) { Parameters = part.Attributes()
+                    .Where(attribute => attribute.Name != "Name").ToDictionary(attribute => attribute.Name.LocalName, attribute => attribute.Value) };
+            }
+            factory.Blueprints.Add(id, blueprint);
+        }
+        try
+        {
+            factoryField.SetValue(null, factory);
+            gases = new GasGeneration[] { new CorrosiveGasGeneration(), new ConfusionGasGeneration(), new DefoliantGeneration(),
+                new FungicideGeneration(), new GlitterDustGeneration(), new NormalityGasGeneration(), new PlasmaGeneration(),
+                new PoisonGasGeneration(), new SleepGasGeneration(), new GasGeneration() };
+        }
+        finally
+        {
+            factoryField.SetValue(null, previousFactory);
+        }
+        foreach (var mutation in breathers.Cast<BaseMutation>().Concat(gases).Concat(new BaseMutation[] { new StoneGaze(), new CrungleGaze() }))
+        {
+            mutation.ParentObject = actor;
+            string mutationName = mutation switch { StoneGaze => "Lithifying Gaze", CrungleGaze => "Crungling Gaze", _ => mutation.GetType().Name };
+            var definition = new MutationEntry { Name = mutationName, Type = "Physical" };
+            AccessTools.Field(typeof(BaseMutation), "_Entry").SetValue(mutation, definition);
+            AccessTools.Field(typeof(MutationEntry), "_Mutation").SetValue(definition, mutation);
+            string command, raw;
+            if (mutation is BreatherBase breather)
+            {
+                breather.CreateObject = false;
+                command = breather.CommandID;
+                raw = breather.GetCommandDisplayName();
+            }
+            else if (mutation is GasGeneration gas)
+            {
+                command = gas.GetReleaseAbilityCommand();
+                raw = gas.GetReleaseAbilityName();
+            }
+            else
+            {
+                var gaze = (IDelayedLineMutation)mutation;
+                command = gaze.Command;
+                raw = gaze.Label;
+            }
+            Check(mutation.Mutate(actor, 1), "The original mutation registration failed: " + command);
+            var entry = actor.Abilities.GetAbilityByCommand(command);
+            string displayed = AbilityStatusText.AbilityName(entry);
+            string detail = AbilityStatusText.AbilityDescription(entry);
+            Check(entry.Command == command && entry.DisplayName == raw && entry.Class == "Physical Mutations"
+                && (chinese ? HasChinese(displayed) : displayed == raw)
+                && (mutation is not BreatherBase || (chinese ? HasChinese(detail) : detail == entry.Description)),
+                "The registered ability did not reach its original display route: " + command + " / " + displayed + " / " + detail);
+            record(command, displayed + (string.IsNullOrEmpty(detail) ? "" : "\n" + detail));
+            Check(mutation.Unmutate(actor) && actor.Abilities.GetAbilityByCommand(command) == null,
+                "An original mutation ability was left registered: " + command);
+        }
+        VerifyQuillAbility(chinese, actor, record);
+        const string rawName = "Prowl", identity = "CommandToggleNocturnalApex";
+        const string rawDetails = "You gain +6 agility and +10 movespeed for 100 turns. Can only be activated at night.";
+        Guid one = actor.AddDynamicCommand(out string first, identity, rawName, "Physical Mutations", rawDetails, Silent: true);
+        Guid two = actor.AddDynamicCommand(out string second, identity, rawName, "Physical Mutations", rawDetails, Silent: true);
+        try
+        {
+            var entries = new[] { actor.GetActivatedAbility(one), actor.GetActivatedAbility(two) };
+            Check(one != two && first != second && entries.Select(entry => entry.Command).SequenceEqual(new[] { first, second }),
+                "Dynamic registration no longer preserves separate instance commands.");
+            foreach (var entry in entries)
+            {
+                string name = AbilityStatusText.AbilityName(entry);
+                string details = AbilityStatusText.AbilityDescription(entry);
+                Check(entry._DescriptionCommand == identity && entry.DisplayName == rawName && entry.Description == rawDetails
+                    && (chinese ? HasChinese(name) && HasChinese(details) : name == rawName && details == rawDetails),
+                    "A generated command lost its source identity or scoped ability presentation: " + entry.Command);
+                record(entry.Command, name + "\n" + details);
+            }
+        }
+        finally
+        {
+            actor.Abilities.RemoveAbility(two);
+            actor.Abilities.RemoveAbility(one);
+        }
+        Console.WriteLine("Native mutation registration: nine breaths, ten gas labels, two gazes, quill counts and repeated dynamic commands.");
+    }
+
+    private static void VerifyQuillAbility(bool chinese, GameObject actor, Action<string, string> record)
+    {
+        var registration = PatchProcessor.GetOriginalInstructions(AccessTools.DeclaredMethod(typeof(Quills), nameof(Quills.Mutate)));
+        int nameSite = registration.FindIndex(instruction => instruction.Calls(AccessTools.PropertyGetter(typeof(Quills), nameof(Quills.AbilityName))));
+        var commandField = AccessTools.Field(typeof(Quills), nameof(Quills.COMMAND_NAME));
+        Check(nameSite >= 0 && registration.Skip(nameSite + 1).Take(4).Any(op => Equals(op.operand, commandField) || op.LoadsConstant(Quills.COMMAND_NAME))
+            && registration.Skip(nameSite + 2).Take(32).Any(op => op.operand is System.Reflection.MethodInfo method
+                && method.Name == nameof(IPart.AddMyActivatedAbility)), "Quill fling no longer registers its original name and command.");
+        var quills = new Quills { ParentObject = actor, nMaxQuills = 2, _nQuills = 2 };
+        AccessTools.Field(typeof(Quills), "_Blueprint").SetValue(quills, new GameObjectBlueprint
+        {
+            Name = "Quills", Tags = new Dictionary<string, string> { ["AbilityName"] = "Quill Fling", ["DisplayNameSingular"] = "quill" },
+        });
+        AccessTools.Field(typeof(Quills), "_ObjectName").SetValue(quills, "quills");
+        quills.QuillFlingActivatedAbilityID = actor.Abilities.AddAbility(quills.AbilityName, Quills.COMMAND_NAME, "Physical Mutations", Silent: true);
+        var entry = actor.GetActivatedAbility(quills.QuillFlingActivatedAbilityID);
+        try
+        {
+            foreach (int count in new[] { 1, 2 })
+            {
+                quills.nQuills = count;
+                string raw = "Quill Fling [" + count + (count == 1 ? " quill left]" : " quills left]");
+                string expected = chinese ? $"飞羽弹射［剩余 {count} 根棘刺］" : raw;
+                string displayed = AbilityStatusText.AbilityName(entry);
+                Check(displayed == expected && entry.Command == Quills.COMMAND_NAME && quills.nQuills == count
+                    && (chinese || entry.DisplayName == raw), "The stock quill count did not reach the native ability list: " + displayed);
+                record(Quills.COMMAND_NAME, displayed);
+            }
+        }
+        finally
+        {
+            actor.Abilities.RemoveAbility(quills.QuillFlingActivatedAbilityID);
         }
     }
 

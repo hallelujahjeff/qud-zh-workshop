@@ -77,6 +77,7 @@ internal static partial class QuestPreviewProbe
         {
             Load(false, true);
             Check(new UnstableGenome().GetDescription() == original, "English fallback changed with the preview alone.");
+            VerifyStingerMutationSummaries(false);
         }
 
         Load(true, false);
@@ -131,9 +132,23 @@ internal static partial class QuestPreviewProbe
         VerifyMutationWorkflow(chinese);
         VerifyRapidAdvancement(chinese);
         VerifyMutationSelectionFallback(chinese);
+        if (chinese)
+            VerifyStingerMutationSummaries(true);
         File.WriteAllLines(auditPath, audit);
         System.Console.WriteLine("Stock mutation XML: 132 stable entries, " + (audit.Count - 1)
             + " audited text templates, native rendering and language filtering passed.");
+    }
+
+    private static void VerifyStingerMutationSummaries(bool chinese)
+    {
+        foreach (var (id, variant) in new[] { ("Stinger (Poisoning Venom)", "Stinger Poison"),
+            ("Stinger (Paralyzing Venom)", "Stinger Paralysis"), ("Stinger (Confusing Venom)", "Stinger Confusion") })
+        {
+            var summary = new QudMutationModuleDataRow { Mutation = id, Variant = variant };
+            Check(summary.Entry?.Class == nameof(Stinger) && summary.Entry.Name == id && summary.Entry.Variant == variant
+                && (chinese ? HasChinese(summary.DisplayName) && !summary.DisplayName.Contains("Stinger") : summary.DisplayName == id),
+                "The chargen summary changed the defined stinger or ignored the active language: " + summary.DisplayName);
+        }
     }
 
     private static bool FixtureMissingMutationImplementation(string Mutation, ref BaseMutation __result)

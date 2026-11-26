@@ -35,6 +35,13 @@ internal static partial class QuestPreviewProbe
         }
     }
 
+    private sealed class StingerMenuFixture : Stinger
+    {
+        public List<string> Choices;
+        public override List<string> GetVariants() => Choices;
+        public override IRenderable GetIcon(string Variant) => RayMenuFixture.Icon;
+    }
+
     private static List<(string Title, string[] Options, int Default, bool AllowEscape)> variantMenus;
     private static Queue<int> variantResults;
     private static int variantUpdates;
@@ -207,6 +214,21 @@ internal static partial class QuestPreviewProbe
                     "Stinger display changed its blueprint or raw name: " + display);
                 audit.Add($"display,{item.Key},{display}");
             }
+            var stingerMenu = new StingerMenuFixture { Choices = stingers.Keys.ToList() };
+            var stingerLabels = stingers.Select(item => (chinese ? item.Value : factory.Blueprints[item.Key].Tags["VariantName"])).ToArray();
+            variantMenus.Clear();
+            variantResults = new Queue<int>(new[] { 2, 0 });
+            Check(stingerMenu.SelectVariant(null) && stingerMenu.Variant == stingerMenu.Choices[2],
+                "The in-game stinger menu lost its original blueprint outcome.");
+            var stingerNode = new QudMutationsModuleWindow.MLNode { Exemplar = stingerMenu };
+            AccessTools.Field(typeof(QudMutationsModuleWindow), "selectedNode").SetValue(window, stingerNode);
+            window.SelectVariant();
+            Check(stingerNode.Variant == stingerMenu.Choices[0] && stingerMenu.Variant == stingerMenu.Choices[2]
+                && variantMenus.Count == 2 && variantMenus.All(menu => menu.Options.SequenceEqual(stingerLabels)),
+                "The stock stinger menus changed the listed variants or selected blueprint: "
+                + string.Join(" / ", variantMenus.SelectMany(menu => menu.Options)));
+            for (int i = 0; i < stingerLabels.Length; i++)
+                audit.Add($"both menus,{stingerMenu.Choices[i]},{stingerLabels[i]}");
             var flame = new FlamingRay();
             foreach (string id in rayIDs.Skip(3))
             {

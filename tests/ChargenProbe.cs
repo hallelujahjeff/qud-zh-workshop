@@ -21,7 +21,9 @@ using XRL.UI;
 using XRL.UI.Framework;
 using XRL.World;
 using XRL.World.Anatomy;
+using XRL.World.Effects;
 using XRL.World.Parts;
+using XRL.World.Parts.Mutation;
 using XRL.World.Text;
 using XRL.World.Units;
 
@@ -146,6 +148,44 @@ internal static partial class QuestPreviewProbe
             Check(JsonConvert.SerializeObject(Rules(row)) == JsonConvert.SerializeObject(Rules(before)), "Starting location rules changed.");
             Display("location", pair.Key, "Name", row.Name, row.Description, before.Name, before.Description);
         }
+        var moduleField = AccessTools.Field(typeof(AbstractBuilderModuleWindowBase), "_module");
+        var locationModule = Get<QudChooseStartingLocationModule>();
+        locationModule.setDataDirect(new QudChooseStartingLocationModuleData("JoppaTutorial"));
+        var locationWindow = Blank<QudChooseStartingLocationModuleWindow>();
+        moduleField.SetValue(locationWindow, locationModule);
+        var pregenModule = Get<QudPregenModule>();
+        var builder = Blank<EmbarkBuilder>();
+        var genotype = new QudGenotypeModule();
+        AccessTools.Field(typeof(EmbarkBuilder), "modules").SetValue(builder, new List<AbstractEmbarkBuilderModule> { genotype });
+        var oldBuilder = pregenModule.builder;
+        var oldColors = ColorUtility.ColorMap;
+        try
+        {
+            ColorUtility.ColorMap = "kKrRgGbBwWyYcCmMoO".Distinct()
+                .ToDictionary(character => character, _ => UnityEngine.Color.white);
+            var breadcrumb = locationWindow.GetBreadcrumb();
+            Check(breadcrumb.Id == "StartingLocation" && breadcrumb.Title == Markup.Strip(locations["JoppaTutorial"].Name.Split('\n')[0])
+                && breadcrumb.IconPath == locations["JoppaTutorial"].grid["21"].Tile
+                && (chinese ? HasChinese(breadcrumb.Title) : breadcrumb.Title == "a sunken caravanserai"),
+                "The starting location breadcrumb lost its original location or localized name: " + breadcrumb.Title);
+            pregenModule.builder = builder;
+            var pregenWindow = Blank<QudPregenModuleWindow>();
+            moduleField.SetValue(pregenWindow, pregenModule);
+            foreach (var group in presets.Values.GroupBy(row => row.Genotype))
+            {
+                genotype.setDataDirect(new QudGenotypeModuleData(group.Key));
+                var selections = pregenWindow.GetSelections().ToArray();
+                Check(selections.Select(row => row.Id).SequenceEqual(group.Select(row => row.Id))
+                    && selections.Select(row => row.Title).SequenceEqual(group.Select(row => row.Name))
+                    && selections.Select(row => row.Description).SequenceEqual(group.Select(row => row.Description)),
+                    "The actual pregen menu changed the genotype filter, order or label.");
+            }
+        }
+        finally
+        {
+            pregenModule.builder = oldBuilder;
+            ColorUtility.ColorMap = oldColors;
+        }
         string daily = GameText.VariableReplace(modes["Daily"].Description);
         DateTime today = DateTime.Now;
         Check(daily.Contains("{{W|" + today.Year + "}}") && daily.Contains("{{W|" + today.DayOfYear + "}}")
@@ -166,6 +206,7 @@ internal static partial class QuestPreviewProbe
         var pronounCache = AccessTools.Field(typeof(PronounSet), "GenericPersonals");
         var oldGender = genderCache.GetValue(null);
         var oldPronoun = pronounCache.GetValue(null);
+        var selection = (Gender.EnableSelection, PronounSet.EnableSelection);
         var male = new Gender("male", _Subjective: "he", _Objective: "him", _PossessiveAdjective: "his",
             _SubstantivePossessive: "his", _Reflexive: "himself", _PersonTerm: "man",
             _OffspringTerm: "son", _SiblingTerm: "brother", _ParentTerm: "father") { ImmaturePersonTerm = "boy" };
@@ -203,6 +244,11 @@ internal static partial class QuestPreviewProbe
             var module = new QudCustomizeCharacterModule();
             module.setDataDirect(data);
             Check(module.genderName == shownMale && module.pronounSetName == shownPronoun, "Current customization labels are wrong.");
+            AccessTools.Field(typeof(AbstractBuilderModuleWindowBase), "_module").SetValue(window, module);
+            (Gender.EnableSelection, PronounSet.EnableSelection) = (true, true);
+            var options = window.GetSelections().ToDictionary(option => option.Id, option => option.Description);
+            Check(options["Gender"] == shownMale && options["PronounSet"] == shownPronoun,
+                "The original customization menu lost its selected labels.");
             data.gender = generated;
             data.pronounSet = authored;
             Check(module.genderName == generated.Name && module.pronounSetName == authored.Name, "A generated label changed.");
@@ -219,6 +265,7 @@ internal static partial class QuestPreviewProbe
             chargenResults = null;
             genderCache.SetValue(null, oldGender);
             pronounCache.SetValue(null, oldPronoun);
+            (Gender.EnableSelection, PronounSet.EnableSelection) = selection;
         }
     }
 
@@ -642,12 +689,74 @@ internal static partial class QuestPreviewProbe
             string marked = (chinese ? "=slot|reviewZhBodySlot=" : "=slot=").StartReplace()
                 .SetArgument("slot", "{{Y|right hand}}").ToString();
             Check(marked == (chinese ? "{{Y|右侧手部}}" : "{{Y|right hand}}"), "Body slot lost its side or color: " + marked);
+            VerifyFungalAndGigantism(chinese);
             System.Console.WriteLine($"Body displays: {(chinese ? "zh" : "en")} five equipment and body slot scenarios.");
         }
         finally
         {
             factoryField.SetValue(null, previousFactory);
             bodyParts.SetValue(null, previousParts);
+        }
+    }
+
+    private static (int Selection, string Prompt, string[] Choices, bool Escape) fungusMenu;
+
+    private static bool CaptureFungusLimb(string Title, string[] Options, bool AllowEscape, ref int __result)
+    {
+        fungusMenu = (fungusMenu.Selection, Title, Options, AllowEscape);
+        __result = fungusMenu.Selection;
+        return false;
+    }
+
+    private static void VerifyFungalAndGigantism(bool chinese)
+    {
+        var fixture = new Harmony("qud.zh.fungal-limb-fixture");
+        fixture.Patch(AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.PickOption)),
+            prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(CaptureFungusLimb)));
+        try
+        {
+            var actor = CookbookObject("Fungal limb fixture", "Fixture creature");
+            actor.GetBlueprint().Tags = new Dictionary<string, string>();
+            var left = new BodyPart { Name = "left arm", Type = "Arm", Category = 1, Contact = true, IgnorePosition = true };
+            var custom = new BodyPart { Name = "opal fin", Type = "Fin", Category = 1, Contact = true, IgnorePosition = true };
+            var skipped = new BodyPart { Name = "right arm", Type = "Arm", Category = 1, Contact = false, IgnorePosition = true };
+            var parts = new List<BodyPart> { left, skipped, custom };
+            const string source = "{{G|试菇}}";
+            string expectedPrompt = chinese ? "要让哪处肢体感染" + source + "？" + StatusMark
+                : "Choose a limb to infect with " + source + ".";
+            fungusMenu = (0, null, null, false);
+            Check(FungalSporeInfection.ChooseLimbForInfection(actor, source, out var chosen, out string originalName, Parts: parts)
+                && chosen == left && originalName == left.GetOrdinalName() && fungusMenu.Escape
+                && fungusMenu.Prompt == expectedPrompt && fungusMenu.Choices.SequenceEqual(new[] {
+                    chinese ? "左手臂" : left.GetOrdinalName(), custom.GetOrdinalName(),
+                }), "Fungal infection lost the selected limb, authored name, original label or filter: "
+                + string.Join(" / ", fungusMenu.Choices ?? Array.Empty<string>()));
+            fungusMenu = (-1, null, null, false);
+            Check(!FungalSporeInfection.ChooseLimbForInfection(actor, source, out chosen, out originalName, Parts: parts)
+                && chosen == null && originalName == null, "Fungal limb cancellation changed its original result.");
+            lastThreat = null;
+            fungusMenu = default;
+            Check(!FungalSporeInfection.ChooseLimbForInfection(actor, source, out chosen, out originalName, Parts: new List<BodyPart> { skipped })
+                && chosen == null && originalName == null && fungusMenu.Choices == null
+                && lastThreatOptions == (' ', false, true, true)
+                && lastThreat == (chinese ? "你没有可供感染的肢体。" + StatusMark : "You have no infectable body parts."),
+                "The original no-infectable-limbs response or popup changed: " + lastThreat);
+            var gigantic = new Gigantism { ParentObject = actor };
+            foreach (bool sorting in new[] { false, true })
+            foreach (bool named in new[] { false, true })
+            {
+                actor.HasProperName = named;
+                var display = new GetDisplayNameEvent { Object = actor, AsIfKnown = true, ForSort = sorting };
+                gigantic.HandleEvent(display);
+                string expected = chinese && !sorting ? "巨型" : "gigantic";
+                Check(display.DB.ContainsKey(expected) == !named && (named || display.DB[expected] == -520),
+                    "The gigantic descriptor lost its original display or naming condition: " + expected);
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            fungusMenu = default;
         }
     }
 

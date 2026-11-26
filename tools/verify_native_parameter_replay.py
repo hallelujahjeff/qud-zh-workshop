@@ -19,7 +19,7 @@ from upstream_lookup_catalog import TEMPERATURE_REACHED
 from ability_status_catalog import SCOPE as STATUS_SCOPE
 from ability_lifecycle_catalog import SCOPE as ABILITY_SCOPE, TUTORIAL_APPENDIX
 from classic_interface_catalog import LOOK_PREFIX, OPTION_VALUE_PREFIX, POPUP_CONTROLS, TUTORIAL, SCOPES as CLASSIC_INTERFACE_SCOPES
-from remaining_notice_catalog import (ASTERISK_NAME, CULT_ROLES, DANCE_CONVERSATION, DIALOGUE_TITLES, GODHED_STYLES, MERCHANT_DIALOGUE,
+from remaining_notice_catalog import (ASTERISK_NAME, CULT_ROLES, DANCE_CONVERSATION, DIALOGUE_TITLES, FUNGAL_LIMB_SCOPES, GODHED_STYLES, MERCHANT_DIALOGUE,
                                       REPUTATION_DESCRIPTION, REPUTATION_REASON_DISPLAY, THAH_COMMENTARY, TOMB_GREETING,
                                       TOMB_PILGRIM_NAME, VILLAGE_INTRODUCTIONS)
 from remaining_notice_catalog import (ASCENSION_CABLE_FAILURES, ASCENSION_PARTY, ASCENSION_STORY,
@@ -354,6 +354,7 @@ def verify(game, merged, review, audit, out, payload):
     runtime_only.update(MERCHANT_DIALOGUE | {ASTERISK_NAME, CULT_ROLES, DIALOGUE_TITLES, REPUTATION_DESCRIPTION,
                                              REPUTATION_REASON_DISPLAY, THAH_COMMENTARY, VILLAGE_INTRODUCTIONS})
     runtime_only.update(GODHED_STYLES | {DANCE_CONVERSATION[0], TOMB_GREETING[0], TOMB_PILGRIM_NAME})
+    runtime_only.update(FUNGAL_LIMB_SCOPES)
     runtime_only.update(context for context, _ in fields if context.startswith(LOOK_PREFIX))
     runtime_only.update({ACTIVE_PART_NAMES, ACTIVE_PART_NAMES + ".ButcheryTool"})
     runtime_only.update({EQUIPMENT_POWER, POWER_CELL_SLAG[0], CELL_SUPPLY_TITLE[0], CHARGE_TAG, POWER_TRANSMISSION, TURRET_CHIRP[0]})

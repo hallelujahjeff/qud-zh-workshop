@@ -881,3 +881,5 @@
 06007023,XRL.World.ObjectBuilders.TrollHero1.Apply,0.237.0,巨魔英雄称号,覆盖四十种原版组合，验证原比较用词、排序及回退。
 0600989A,XRL.World.Parts.TombCultistTemplate.Apply,0.237.0,墓穴朝圣者名称与问候,保留朝圣者存储名称和原抽取的苏丹尊号，双语实跑颜色、排序、自然问候插入和自定义文本。
 0600BBFF,XRL.World.Parts.DanceRitualOpponent.FireEvent,0.237.0,舞伴忙于跳舞的拒绝对话,双语实跑普通与静默请求，保持原拒绝结果及弹窗条件。
+060087D4,XRL.World.Effects.FungalSporeInfection.ChooseLimbForInfection,0.238.0,真菌感染的选肢和提示,双语运行原选肢与取消，确认菌名颜色、可用部位顺序、无可用项和返回的原部位名称。
+0600C772,XRL.World.Parts.Mutation.Gigantism.HandleEvent,0.238.0,巨型名称前缀,双语运行原名称事件，验证原专名条件、排序键和词序。

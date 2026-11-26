@@ -26,6 +26,8 @@ GODHED_STYLES = {
 TOMB_PILGRIM_NAME = "QudL10n.LOC-011632"
 TOMB_GREETING = ("QudL10n.DialogueFaction.Generated", "TombCultistGreeting")
 DANCE_CONVERSATION = ("QudL10n.DialogueFaction.DanceRitual", "BusyDancing")
+FUNGAL_LIMB_SCOPES = {"QudL10n.Character.FungalInfection", "FungalSporeInfection Effect Choose Limb Prompt",
+                      "FungalSporeInfection Effect Choose Limb No Options Player Popup"}
 IDENTIFICATION = (PREFIX + "LOC-000819", PREFIX + "LOC-000820")
 SAVE_MISSING = PREFIX + "LOC-006574"
 PART_INTERACTIONS = {
@@ -596,6 +598,8 @@ def add(catalog, merged, stock_data):
         if context in MERCHANT_DIALOGUE | {DIALOGUE_TITLES, DIALOGUE_TITLES + ".FactionAdjective"}:
             entries[context, raw] = CLEAN.sub("", value(node))
         if context in GODHED_STYLES | {HERO_TITLES} or (context, raw) in {TOMB_GREETING, DANCE_CONVERSATION}:
+            entries[context, raw] = CLEAN.sub("", value(node))
+        if context in FUNGAL_LIMB_SCOPES or (context, raw) == ("QudL10n.Character.Gigantism", "gigantic"):
             entries[context, raw] = CLEAN.sub("", value(node))
     entries[TOMB_PILGRIM_NAME, "=baseName= and death pilgrim of the {{Y|=cultName=}}"] = "=baseName=，{{Y|=cultName=}}的死亡朝圣者"
     entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items() if key[0] in REACTION_SCOPES})

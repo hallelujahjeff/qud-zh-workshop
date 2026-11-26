@@ -69,6 +69,8 @@ internal static partial class QuestPreviewProbe
             ["DV"] = new TextConstants.GlyphData { Name = "DV", Glyph = "d" },
             ["AV"] = new TextConstants.GlyphData { Name = "AV", Glyph = "a" },
             ["Credits"] = new TextConstants.GlyphData { Name = "Credits", Glyph = "¢", Color = "C" },
+            ["Eszett"] = new TextConstants.GlyphData { Name = "Eszett", Glyph = "ß", Color = "y" },
+            ["PhiLower"] = new TextConstants.GlyphData { Name = "PhiLower", Glyph = "Φ", Color = "c" },
         });
     }
 

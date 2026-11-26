@@ -10,13 +10,16 @@ using HallelujahJeff.QudZhWorkshopProbe;
 using HarmonyLib;
 using XRL;
 using XRL.Blueprints;
+using XRL.Formatting;
 using XRL.Language;
+using XRL.Serialization;
 using XRL.Templates;
 using XRL.UI;
 using XRL.World;
 using XRL.World.Capabilities;
 using XRL.World.Effects;
 using XRL.World.Parts;
+using XRL.World.Parts.Mutation;
 
 internal static partial class QuestPreviewProbe
 {
@@ -121,7 +124,7 @@ internal static partial class QuestPreviewProbe
         Load(true);
         Check(TemplateFactory.Repository.Count == 66 && XElement.Load(overlay).Elements("template").Count() == 65,
             "Missing or duplicated native status templates.");
-        VerifyStatisticBoostLabels(chinese, stock, workshop);
+        VerifyStatisticBoostLabels(chinese, stock, workshop, record);
         foreach (var row in fixedTemplates)
         {
             string id = (string)row.Attribute("ID");
@@ -134,6 +137,24 @@ internal static partial class QuestPreviewProbe
         Check(dream.Contains(chinese ? "安然醒来" : "wake pleasantly")
             && dream.Contains(chinese ? "惊醒" : "wake fitfully"), "The original waking dream effect lost a detail branch: " + dream);
         record("original effect detail", "Effect.WakingDream.Details", dream);
+        foreach (var (effect, zh, en) in new (Effect, string, string)[] {
+            (new Hobbled(), "移动速度 -50%", "-50% Move Speed"),
+            (new Lovesick(), "智力 -6\n意志 -6\n移动速度 -5", "-6 Intelligence\n-6 Willpower\n-5 Move Speed"),
+        })
+        {
+            string shown = AbilityStatusText.EffectDetails(effect);
+            Check(shown == (chinese ? zh : en) && shown == effect.GetDetails(),
+                "The status display bypassed its native details: " + effect.GetType().Name + " / " + shown);
+            record("original effect detail", effect.GetType().Name, shown);
+        }
+        var metamorphed = new Metamorphed();
+        Check(AbilityStatusText.EffectName(metamorphed) == (chinese ? "变形中" : "metamorphed")
+            && metamorphed.GetDetails() == (chinese ? "化成了另一种生物的形态。" : "Assuming another creature's form."),
+            "The original metamorphosis constructor or status template lost its visible label: " + metamorphed.GetDetails());
+        VerifyEffectReload(chinese, metamorphed, record);
+        string fallback = AbilityStatusText.EffectDetails(new UnconfiguredEffectFixture());
+        Check(fallback == (chinese ? "［暂无状态详情］" : "[effect details]"), "The native missing-detail branch changed: " + fallback);
+        record("original effect detail", "Unconfigured", fallback);
         foreach (var (source, shown) in new[] {
             ("a {{c|waydroid}}", "{{c|路径机器人}}"), ("{{c|waydroid}}", "{{c|路径机器人}}"),
             ("an unfamiliar fixture", "an unfamiliar fixture"), ((string)null, "另一种生物"),
@@ -200,6 +221,37 @@ internal static partial class QuestPreviewProbe
         Console.WriteLine("Phase and reality status: original details, visibility and strength, ambient name, and two implant commands.");
     }
 
+    private static void VerifyEffectReload(bool chinese, Effect metamorphed, Action<string, string, string> record)
+    {
+        TypeFormat.InitializeRepository();
+        var owner = CookbookObject("Effect serialization fixture", "Fixture creature");
+        metamorphed.ID = Guid.NewGuid();
+        metamorphed.Duration = 7;
+        var authored = new Hobbled { ID = Guid.NewGuid(), DisplayName = "{{C|Fixture injury}}", Duration = 12 };
+        var cache = new FastSerialization.Cache(32);
+        using var writer = new SerializationWriter(cache);
+        writer.Start(XRLGame.SaveVersion);
+        Effect.Save(metamorphed, writer);
+        Effect.Save(authored, writer);
+        writer.FinalizeWrite();
+        cache.MemoryStream.Position = 0;
+        using var reader = new SerializationReader(cache);
+        reader.Start();
+        foreach (var original in new[] { metamorphed, authored })
+        {
+            var loaded = Effect.Load(owner, reader);
+            Check(loaded != null && loaded.GetType() == original.GetType() && loaded.ID == original.ID
+                && loaded.Duration == original.Duration && loaded.Object == owner && loaded.DisplayName == original.DisplayName,
+                "The original effect serializer altered the type, duration, owner, ID or persisted name.");
+            string shown = AbilityStatusText.EffectName(loaded);
+            string expected = loaded is Metamorphed ? (chinese ? "变形中" : "metamorphed") : authored.DisplayName;
+            Check(shown == expected, "The reloaded effect lost its visible name: " + shown);
+            record("effect reload", loaded.GetType().Name, shown);
+        }
+    }
+
+    private sealed class UnconfiguredEffectFixture : Effect { }
+
     private static bool AcceptStockStatDiagnostics(string OldMessage, string NewMessage, string Location, ref string __result)
     {
         bool boostCapitalization = Location == "BoostStatistic Effect DisplayName"
@@ -212,7 +264,7 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
-    private static void VerifyStatisticBoostLabels(bool chinese, string stock, string workshop)
+    private static void VerifyStatisticBoostLabels(bool chinese, string stock, string workshop, Action<string, string, string> record)
     {
         var factory = (Factory)AccessTools.Field(AccessTools.Inner(typeof(StatisticBlueprint), "InternalFactory"), "Instance").GetValue(null);
         var statMap = (XRL.Collections.StringMap<StatisticBlueprint>)AccessTools.Field(typeof(IFactory<StatisticBlueprint>), "Valid").GetValue(null);
@@ -254,6 +306,13 @@ internal static partial class QuestPreviewProbe
                         "A stock statistic boost changed its title, signed detail or original state: " + raw + " / " + title + " / " + details);
                 }
                 VerifyEquipmentStatDescriptions(chinese);
+                var callow = new IrisdualCallow { AVShift = -2, DVShift = -3, MAShift = -4 };
+                string display = AbilityStatusText.EffectDetails(callow);
+                Check(display.Split('\n').Length == 3 && display.Contains("-2") && display.Contains("-3")
+                    && display.Contains("-4") && (chinese ? display.Contains("护甲值") && display.Contains("闪避值")
+                        && display.Contains("精神护甲") : display.Contains("AV") && display.Contains("DV") && display.Contains("MA")),
+                    "Irisdual defenses lost their original signed values, labels or zero-value omission: " + display);
+                record("original effect detail", nameof(IrisdualCallow), display);
             }
         }
         finally
