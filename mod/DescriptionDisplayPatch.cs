@@ -651,6 +651,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 "Cyclopean Prism" => "Prism",
                 "Di-Thermo Beam" => "ThermalBeam",
                 "Molting Basilisk" or "Molting Basilisk Husk" => "Basilisk",
+                "ForceKnife" => "Blueprint.ForceKnife",
                 "Gaslight Chisel" or "Gaslight Dagger" or "Gaslight Sword" => "Gaslight." + item.Blueprint,
                 _ => null,
             };

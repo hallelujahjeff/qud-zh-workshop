@@ -38,7 +38,7 @@
 06008BC8,XRL.World.Effects.Poisoned.HandleEvent(GetCompanionStatusEvent),0.74.0,共用显示出口,保留原优先级 30 以及和心脏骤停的原顺序
 06008DC3,XRL.World.Effects.Stasis.HandleEvent(GetCompanionStatusEvent),0.74.0,共用显示出口,保留原优先级 200 并在共用列表显示处于停滞中
 06008DEF,XRL.World.Effects.Stuck.HandleEvent(GetCompanionStatusEvent),0.74.0,共用显示出口,保留原优先级 60 并在共用列表显示受困
-06009F8A,XRL.World.Parts.CyberneticsPrecisionForceLathe.ActivatePrecisionForceLathe,0.86.0,Harmony 直接挂钩,原版七种设备状态的故障弹窗和颜色通过双语离线回放
+06009F8A,XRL.World.Parts.CyberneticsPrecisionForceLathe.ActivatePrecisionForceLathe,0.208.0,车床故障与拒绝提示,原设备状态和成形逻辑已有覆盖。双语实跑无空位、入包失败和装备失败及其清理调用。
 06009FEC,XRL.World.Parts.CyberneticsStasisEntangler.ActivateStasisEntangler,0.86.0,Harmony 直接挂钩,原版七种设备状态的故障弹窗和颜色通过双语离线回放
 0600A027,XRL.World.Parts.CyberneticsTerminal2.AttemptInterface,0.86.0,Harmony 直接挂钩,原版七种设备状态通过，另核对非玩家静默
 0600A6DF,XRL.World.Parts.AutomatedExternalDefibrillator.AttemptDefibrillate,0.86.0,Harmony 直接挂钩,设备故障消息的原版 IL 已核对，原版蓝图没有常规入口
@@ -660,3 +660,6 @@
 06009EC5,XRL.World.Parts.CyberneticsHolographicVisage.HandleEvent,0.207.0,全息面容检查声望规则,沿原检查出口渲染带颜色的派系名与有符号的原声望值。未选择时无规则。
 0600BDAE,XRL.World.Parts.StairsDown.HandleEvent,0.207.0,竖井跳下警告,双语实跑两种原提示和自定义回退。强制进入保持原跳过条件。
 0600BDB8,XRL.World.Parts.StairsDown.CheckPullDown,0.207.0,竖井短距离坠落日志,确认原 PullMessage 分支挂钩及既有长距离查表。双语回放短距离配置和自定义回退。
+0600C8F3,XRL.World.Parts.Mutation.LightManipulation.HandleEvent,0.208.0,照明冷却的日志和弹窗,实跑原消息选项、1 和 12 回合计数及失败返回。复验黑暗吞噬原生键。
+0600C8FD,XRL.World.Parts.Mutation.LightManipulation.Lase,0.208.0,激光未穿透护甲日志,实跑原零穿透和三种视角。保留红绿日志、角色配色和生命值。
+06009F85,XRL.World.Parts.CyberneticsPrecisionForceLathe.HandleEvent,0.208.0,核验既有制造力场刀能力名,实跑原能力注册和移除。原名称字段、命令 ID 及已有中文名一致。

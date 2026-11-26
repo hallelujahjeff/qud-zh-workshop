@@ -1026,6 +1026,45 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(CyberneticsPrecisionForceLathe), nameof(CyberneticsPrecisionForceLathe.ActivatePrecisionForceLathe))]
+    internal static class ForceLatheFailurePatch
+    {
+        private const string Scope = "QudL10n.ItemEquipment.Interaction.Lathe";
+
+        private static string NoRoom(string original, GameObject product)
+        {
+            string template = ClassicInterfaceText.Find(Scope, product == null ? "NoRoom" : "NoRoomForProduct");
+            return template == null || product == null ? template ?? original : template.StartReplace()
+                .SetArgument("product", NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Name(product)), Silent: true).ToString();
+        }
+
+        private static string Failure(string original) => ClassicInterfaceText.Find(Scope, original) ?? original;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var host = typeof(ForceLatheFailurePatch);
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            var generate = AccessTools.DeclaredMethod(typeof(CyberneticsPrecisionForceLathe), "GenerateObject");
+            var fail = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Fail), new[] { typeof(string) });
+            int producer = code.FindIndex(op => op.Calls(generate));
+            for (int i = 0; i < code.Count; i++)
+            {
+                yield return code[i];
+                if (i + 1 >= code.Count || !PlaceNameGenerationPatch.Unlabelled(code[i + 1]))
+                    continue;
+                if (producer >= 0 && i > producer + 2 && code[producer + 1].opcode == OpCodes.Stloc_1
+                    && code[i].Calls(concat) && code[i - 1].LoadsConstant(".") && code[i - 2].LoadsConstant("the result"))
+                {
+                    yield return CodeInstruction.LoadLocal(1);
+                    yield return CodeInstruction.Call(host, nameof(NoRoom));
+                }
+                else if (code[i].LoadsConstant("Something went wrong.") && code[i + 1].Calls(fail))
+                    yield return CodeInstruction.Call(host, nameof(Failure));
+            }
+        }
+    }
+
     [HarmonyPatch]
     internal static class PoweredDeviceNoticePatch
     {

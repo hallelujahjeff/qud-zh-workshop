@@ -4188,6 +4188,124 @@ internal static partial class QuestPreviewProbe
         Console.WriteLine("Stasis deflection: original player and observer branches, hidden and environmental attacks, colors and damage cancellation passed.");
     }
 
+    private static GameObject latheProduct;
+    private static BodyPart latheDestination;
+    private static bool latheReceive;
+    private static readonly List<string> latheTrace = new();
+
+    private static bool GenerateLatheFixture(ref GameObject __result)
+    {
+        latheTrace.Add("generate");
+        __result = latheProduct;
+        return false;
+    }
+
+    private static bool ChooseLatheFixtureSlot(ref BodyPart __result)
+    {
+        __result = latheDestination;
+        return false;
+    }
+
+    private static bool AllowLatheReality(ref bool __result)
+    {
+        latheTrace.Add("reality");
+        __result = true;
+        return false;
+    }
+
+    private static bool ReceiveLatheFixture(GameObject __instance, GameObject Object, ref bool __result)
+    {
+        if (Object != latheProduct)
+            return true;
+        latheTrace.Add("inventory");
+        if (latheReceive)
+            Object.Physics._InInventory = __instance;
+        __result = latheReceive;
+        return false;
+    }
+
+    private static bool RefuseLatheEquip(Event E, ref bool __result)
+    {
+        if (E.ID != "CommandEquipObject" || E.GetGameObjectParameter("Object") != latheProduct)
+            return true;
+        Check(E.GetParameter("BodyPart") == latheDestination && E.IsSilent(), "The original lathe equip request changed its slot or silence.");
+        latheTrace.Add("equip");
+        __result = false;
+        return false;
+    }
+
+    private static bool DiscardLatheFixture(GameObject __instance, ref bool __result)
+    {
+        if (__instance != latheProduct)
+            return true;
+        latheTrace.Add("discard");
+        __result = true;
+        return false;
+    }
+
+    private static void VerifyLatheFailures(bool chinese, CyberneticsPrecisionForceLathe lathe, GameObject player, GameObject remote)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.lathe.fixture");
+        void Hook(MethodBase method, string name) => fixture.Patch(method,
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), name)));
+        var stock = typeof(CyberneticsPrecisionForceLathe);
+        string sourceName = chinese ? "{{C|力}}刀" : "{{C|force}} knife";
+        var product = new GameObject { Render = new Render { DisplayName = sourceName }, GenderName = "neuter" };
+        product.SetBlueprint(new GameObjectBlueprint { Name = "ForceKnife" });
+        product.Physics = new Physics { ParentObject = product };
+        GC.SuppressFinalize(product);
+        try
+        {
+            Hook(AccessTools.DeclaredMethod(stock, "GenerateObject"), nameof(GenerateLatheFixture));
+            Hook(AccessTools.DeclaredMethod(stock, nameof(CyberneticsPrecisionForceLathe.GetTargetBodyPart), new[] { typeof(GameObject) }), nameof(ChooseLatheFixtureSlot));
+            Hook(AccessTools.DeclaredMethod(stock, "CheckRealityDistortion"), nameof(AllowLatheReality));
+            Hook(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.ReceiveObject), new[] { typeof(GameObject), typeof(bool), typeof(string) }), nameof(ReceiveLatheFixture));
+            Hook(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.FireEvent), new[] { typeof(Event) }), nameof(RefuseLatheEquip));
+            Hook(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Obliterate)), nameof(DiscardLatheFixture));
+            poweredFixture = lathe;
+            poweredStatus = ActivePartStatus.Operational;
+            var body = new Body { ParentObject = player };
+            var hand = new BodyPart(body) { Type = "Hand" };
+            foreach (var (blade, slot, receive, zh, en, trace) in new[] {
+                (product, (BodyPart)null, false, "没有空位可放置{{C|力场}}刀。", "You have no place available to hold " + product.an() + ".", "generate,discard"),
+                ((GameObject)null, (BodyPart)null, false, "没有空位可放置制成品。", "You have no place available to hold the result.", "generate"),
+                (product, hand, false, "操作出了点问题。", "Something went wrong.", "generate,reality,inventory,discard"),
+                (product, hand, true, "操作出了点问题。", "Something went wrong.", "generate,reality,inventory,equip,discard"),
+            })
+            {
+                product.Physics._InInventory = null;
+                latheProduct = blade;
+                latheDestination = slot;
+                latheReceive = receive;
+                latheTrace.Clear();
+                feedback.Popups.Clear();
+                Check(!lathe.ActivatePrecisionForceLathe(player) && feedback.Popups.SequenceEqual(new[] { chinese ? zh + StatusMark : en })
+                    && string.Join(",", latheTrace) == trace,
+                    "The original lathe failure changed its wording or failure sequence: " + string.Join(" / ", feedback.Popups) + " / " + string.Join(",", latheTrace));
+            }
+
+            remote.RequireAbilities();
+            var registration = new CyberneticsPrecisionForceLathe { ParentObject = lathe.ParentObject };
+            registration.HandleEvent(new ImplantedEvent { Implantee = remote });
+            var entry = remote.GetActivatedAbility(registration.ActivatedAbilityID);
+            Check(entry?.DisplayName == "Fabricate Force Knife" && entry.Command == registration.CommandID
+                && AbilityStatusText.AbilityName(entry) == (chinese ? "制造力场刀" : "Fabricate Force Knife"),
+                "The original force-knife command or its existing ability name changed.");
+            Check(product.Render.DisplayName == sourceName && (!chinese || ColorUtility.StripFormatting(product.GetDisplayName()).Contains("力场刀")),
+                "The generated force knife did not keep its stored name and use the reviewed visible term.");
+            registration.HandleEvent(new UnimplantedEvent { Implantee = remote });
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            latheProduct = null;
+            latheDestination = null;
+            latheTrace.Clear();
+            feedback.Popups.Clear();
+        }
+        Console.WriteLine("Force lathe: original no-slot, null product, inventory and equip failures, cleanup order and ability registration.");
+    }
+
     private static void VerifyPoweredDevices(bool chinese, GameObject player, GameObject device, GameObject remote)
     {
         const string mark = "〔第2轮〕";
@@ -4274,6 +4392,7 @@ internal static partial class QuestPreviewProbe
                 foreach (var (status, zh, en, color) in statuses)
                     Failure(run, status, zh, en, color);
             }
+            VerifyLatheFailures(chinese, lathe, player, remote);
             poweredFixture = null;
             implant.ImplantedOn = null;
 

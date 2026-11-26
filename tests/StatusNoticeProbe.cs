@@ -353,6 +353,7 @@ internal static partial class QuestPreviewProbe
             VerifyDefibrillatorNotices(chinese, actor, Fixture(chinese ? "{{Y|除颤器}}〔本轮〕" : "{{Y|defibrillator}}", 4),
                 Fixture(chinese ? "{{W|护甲}}〔本轮〕" : "{{W|armor}}", 4),
                 Fixture(chinese ? "{{C|旅伴}}〔本轮〕" : "{{C|companion}}", 5));
+            VerifyLightNotices(chinese, actor, Fixture(chinese ? "{{M|裂颚}}〔本轮〕" : "{{M|Splitjaw}}", 5));
             VerifyImpactDamage(chinese, actor, Fixture(chinese ? "{{W|岩块}}〔本轮〕" : "{{W|boulder}}", 5),
                 Fixture(chinese ? "{{C|爆炸物}}〔本轮〕" : "{{C|charge}}", 6), hazard);
             VerifyThornDamage(chinese, actor, hazard, Fixture(chinese ? "{{C|带刺旅人}}〔本轮〕" : "{{C|quilled wanderer}}", 5));
@@ -369,6 +370,104 @@ internal static partial class QuestPreviewProbe
     }
 
     private static string throwPrompt;
+
+    private static GameObject lightTarget;
+
+    private static bool LightCombatTarget(ref GameObject __result)
+    {
+        __result = lightTarget;
+        return false;
+    }
+
+    private static bool LightMissPenetration(ref int __result)
+    {
+        __result = 0;
+        return false;
+    }
+
+    private static bool LightGlyph(ref string __result)
+    {
+        __result = "*";
+        return false;
+    }
+
+    private static void VerifyLightNotices(bool chinese, GameObject player, GameObject opponent)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.light.fixture");
+        void Hook(MethodBase method, string name) => fixture.Patch(method,
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), name)));
+        var oldOptions = Options.AbilityCooldownWarningAsMessage;
+        var oldBuffer = TextConsole.ScrapBuffer;
+        var projectile = AccessTools.DeclaredField(typeof(LightManipulation), "_Projectile");
+        object oldProjectile = projectile.GetValue(null);
+        var oldRandom = Stat.Rnd;
+        try
+        {
+            Hook(AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.ShowFail)), nameof(CaptureConversationFailure));
+            Hook(AccessTools.DeclaredMethod(typeof(Cell), nameof(Cell.GetCombatTarget)), nameof(LightCombatTarget));
+            Hook(AccessTools.DeclaredMethod(typeof(Stat), nameof(Stat.RollDamagePenetrations), new[] { typeof(int), typeof(int), typeof(int) }), nameof(LightMissPenetration));
+            Hook(AccessTools.DeclaredMethod(typeof(XRLCore), nameof(XRLCore.RenderMapToBuffer)), nameof(SkipConsumedUi));
+            Hook(AccessTools.DeclaredMethod(typeof(ScreenBuffer), nameof(ScreenBuffer.Draw)), nameof(SkipConsumedUi));
+            Hook(AccessTools.PropertyGetter(typeof(XRL.Language.TextConstants), "SOLAR"), nameof(LightGlyph));
+            TextConsole.ScrapBuffer = ScreenBuffer.create(80, 25);
+            projectile.SetValue(null, opponent);
+            player.RequireAbilities();
+            var light = new LightManipulation { ParentObject = player };
+            const string blackout = "The darkness absorbs the laser beam.";
+            var command = AccessTools.DeclaredMethod(typeof(LightManipulation), nameof(LightManipulation.HandleEvent), new[] { typeof(CommandEvent) });
+            Check(PatchProcessor.GetOriginalInstructions(command).Count(op => op.LoadsConstant("LightManip Lase Fail blackout")) == 1
+                && XRL.Language.Strings._S("LightManip Lase Fail blackout", blackout) == (chinese ? "黑暗吸收了激光束。" : blackout),
+                "The original blackout notice did not resolve through the language pack.");
+            light.LaseActivatedAbilityID = player.AddActivatedAbility("Lase", "CommandLase", "Mutation", Silent: true);
+            light.LightActivatedAbilityID = player.AddActivatedAbility("Ambient Light", "CommandAmbientLight", "Mutation", Toggleable: true, Silent: true);
+            var attack = player.GetActivatedAbilityByCommand("CommandLase");
+            foreach (int count in new[] { 1, 12 })
+            foreach (bool asMessage in new[] { true, false })
+            {
+                attack.Cooldown = count * 10;
+                Options.AbilityCooldownWarningAsMessage = asMessage;
+                stepOutput.Clear();
+                lastPopup = null;
+                string expected = chinese ? "你还需等{{C|" + count + "}}回合，才能开启照明。" + StatusMark
+                    : "You must wait {{C|" + player.GetActivatedAbilityCooldownDescription(light.LaseActivatedAbilityID) + "}} before you can enable ambient light.";
+                Check(!light.HandleEvent(new CommandEvent { Command = "CommandAmbientLight", Actor = player })
+                    && attack.Cooldown == count * 10 && !player.GetActivatedAbilityByCommand("CommandAmbientLight").ToggleState
+                    && (asMessage ? lastPopup == null && stepOutput.SequenceEqual(new[] { ("log", expected, true) })
+                        : lastPopup == expected && stepOutput.Count == 0),
+                    "The ambient-light cooldown changed its semantics or channel: " + lastPopup + " / " + string.Join(", ", stepOutput));
+            }
+
+            Stat.Rnd = new Random(13);
+            opponent.SetIntProperty("ProperNoun", 1);
+            int playerHp = player.hitpoints, opponentHp = opponent.hitpoints;
+            foreach (var (source, target, color) in new[] { (player, opponent, "r"), (opponent, player, "g"), (opponent, opponent, (string)null) })
+            {
+                light.ParentObject = source;
+                lightTarget = target;
+                stepOutput.Clear();
+                string expected = color == "r" ? (chinese ? "你的激光没能穿透{{M|裂颚}}的护甲。" + StatusMark
+                    : "Your laser beam doesn't penetrate " + target.poss("armor") + ".")
+                    : (chinese ? "{{M|裂颚}}的激光没能穿透你的护甲。" + StatusMark : source.Poss("laser beam") + " doesn't penetrate your armor.");
+                Check(light.Lase(target.CurrentCell, 100) && player.hitpoints == playerHp && opponent.hitpoints == opponentHp
+                    && (color == null ? stepOutput.Count == 0 : stepOutput.SequenceEqual(new[] { ("log", expected, true) }) && lastStepLogColor == color),
+                    "Laser miss changed original colors, visibility or damage: " + string.Join(", ", stepOutput) + " / " + lastStepLogColor);
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            player.Abilities?.RemoveAbilityByCommand("CommandAmbientLight");
+            player.Abilities?.RemoveAbilityByCommand("CommandLase");
+            projectile.SetValue(null, oldProjectile);
+            TextConsole.ScrapBuffer = oldBuffer;
+            Options.AbilityCooldownWarningAsMessage = oldOptions;
+            Stat.Rnd = oldRandom;
+            lightTarget = null;
+            lastPopup = null;
+            stepOutput.Clear();
+        }
+        System.Console.WriteLine("Light manipulation: original cooldown channels, singular and plural rounds, red and green misses, and no non-player miss log.");
+    }
     private static bool CancelThrowTarget(string Message, ref DialogResult __result)
     {
         throwPrompt = Message;

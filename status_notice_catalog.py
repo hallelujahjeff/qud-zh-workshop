@@ -446,6 +446,12 @@ def add(catalog, merged, release, audit):
         for key in keys:
             write(scope, key, CLEAN.sub("", value(inputs[scope, key])) + MARK)
     for scope, keys in {
+        "QudL10n.RightPanelLog.LightManipulation": ("Waiting", "PlayerBeam", "HostileBeam"),
+        "QudL10n.ItemEquipment.Interaction.Lathe": ("NoRoom", "NoRoomForProduct", "Something went wrong."),
+    }.items():
+        for key in keys:
+            write(scope, key, CLEAN.sub("", value(inputs[scope, key])) + MARK)
+    for scope, keys in {
         DEVICE_FEEDBACK: ("The sprayer head won't move.", "There's nothing viable to animate here.",
                           "Choose a piece of furniture or other viable object to animate.",
                           "You can't animate an object that already has a brain.", "You can't repair that.",
@@ -489,7 +495,10 @@ def add(catalog, merged, release, audit):
         write("QudL10n.Character.NamedTitle", title, CLEAN.sub("", value(inputs[BLUEPRINT_NAME + blueprint, title])) + MARK)
     for (scope, key), node in sorted(inputs.items()):
         if scope.startswith(BLUEPRINT_NAME):
-            write(LOADOUT_NAME + scope.removeprefix(BLUEPRINT_NAME), key, CLEAN.sub("", value(node)) + MARK)
+            text = CLEAN.sub("", value(node))
+            if scope == BLUEPRINT_NAME + "ForceKnife":
+                text = text.replace("{{C|力}}刀", "{{C|力场}}刀")
+            write(LOADOUT_NAME + scope.removeprefix(BLUEPRINT_NAME), key, text + MARK)
         elif (scope.startswith(("EquipmentLoadoutSystem ", "EquipmentLoadoutManager ")) or scope == "Manage Equipment Set Header") \
                 and (scope, key) not in current and value(node) != key:
             text = CLEAN.sub("", value(node)).replace("装备配置", "装备方案").replace("装备套装", "装备方案").replace("装备组", "装备方案")

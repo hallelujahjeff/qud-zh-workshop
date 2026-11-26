@@ -646,7 +646,11 @@ def add(catalog, merged, stock_data):
         fragments.add(key[0])
     for key, node in inputs.items():
         if key[0].startswith(GENERATED_BLUEPRINT_NAME) and key not in existing:
-            entries[key] = CLEAN.sub("", value(node))
+            text = CLEAN.sub("", value(node))
+            if key[0] == GENERATED_BLUEPRINT_NAME + "ForceKnife":
+                text = text.replace("{{C|力}}刀", "{{C|力场}}刀") + MARK
+                entries[key[0], "{{C|力}}刀"] = text
+            entries[key] = text
             fragments.add(key[0])
     narrative = "HallelujahJeff.QudZh.Narrative"
     for blueprint, raw in (("Web", "web"), ("PhaseWeb", "phase web")):

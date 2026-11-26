@@ -116,8 +116,11 @@ def generate(release, catalog, stock_data):
                     raise ValueError(f"Missing ability or effect identity: {context}")
                 stasis_name = STASIS_NAMES.get((identity, raw)) if group == "AbilityName:" else None
                 stat_boost = STAT_TERMS.get(identity) if group == "StatBoostName:" else None
+                force_knife = group == "AbilityDescription:" and identity == "CommandFabricateForceKnife" and "力场匕首" in value
+                if force_knife:
+                    value = value.replace("力场匕首", "力场刀")
                 add(group[:-1], group + part(identity) + raw, stasis_name or (stat_boost + "强化" if stat_boost else value),
-                    revised=stasis_name is not None or stat_boost is not None)
+                    revised=stasis_name is not None or stat_boost is not None or force_knife)
                 break
 
     for identity, raw, localized in (

@@ -531,6 +531,17 @@ internal static partial class QuestPreviewProbe
                 Record(row.Loc, row.Name, "verified", output.Text);
             }
 
+            foreach (var (who, wearer, expected) in new[] {
+                (witness, player, "{{G|旅人}}闪着微光，在你的手中成形。"),
+                (player, witness, "你闪着微光，在{{G|旅人}}的手中成形。"),
+            })
+            {
+                var src = Render(Args(who, "shimmer", "into existence in", "grasp", visible: true, objectOverride: wearer));
+                var localized = Render(Args(who, "shimmer", "into existence in", "grasp", "LOC-003304", visible: true, objectOverride: wearer));
+                Check(localized.Text == (chinese ? expected : src.Text) && localized.Source == src.Source,
+                    "The thrown-weapon slot lost its owner, hand phrase or English fallback: " + localized.Text);
+            }
+
             string expectedThorns = chinese ? "你用神经棘刺刺了{{r|裂角}}一下。" : "You prick a {{r|裂角}} with your neuronal thorns.";
             var playerThorns = Render(Args(player, "prick", extra: "with your neuronal thorns", site: "LOC-002875"));
             Check(playerThorns.Text == expectedThorns, "Wrong player thorn message: " + playerThorns.Text);

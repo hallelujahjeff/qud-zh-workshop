@@ -16,6 +16,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World;
     using XRL.World.Effects;
     using XRL.World.Parts;
+    using XRL.World.Parts.Mutation;
     using XRL.World.Parts.Skill;
     using XRL.World.Text;
     using XRL.World.Text.Attributes;
@@ -32,6 +33,65 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         internal static string Reference(string text)
             => NativeParameterReplacers.StripRoundMarks(NarrativeDisplayPatch.OwnedReference(text));
+    }
+
+    [HarmonyPatch]
+    internal static class LightManipulationNoticePatch
+    {
+        private const string Scope = "QudL10n.RightPanelLog.LightManipulation";
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.DeclaredMethod(typeof(LightManipulation), nameof(LightManipulation.HandleEvent), new[] { typeof(CommandEvent) }),
+            AccessTools.DeclaredMethod(typeof(LightManipulation), nameof(LightManipulation.Lase)),
+        };
+
+        private static string Waiting(string original, LightManipulation mutation)
+        {
+            string template = ClassicInterfaceText.Find(Scope, "Waiting");
+            return template == null ? original : template.StartReplace()
+                .SetArgument("rounds", mutation.ParentObject.GetActivatedAbilityCooldownRounds(mutation.LaseActivatedAbilityID), Silent: true).ToString();
+        }
+
+        private static string Miss(string original, GameObject target, string key)
+        {
+            string template = ClassicInterfaceText.Find(Scope, key);
+            return template == null ? original : template.StartReplace()
+                .SetArgument("target", NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(target)), Silent: true).ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var host = typeof(LightManipulationNoticePatch);
+            var concat3 = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), Enumerable.Repeat(typeof(string), 3).ToArray());
+            if (original.Name == nameof(LightManipulation.HandleEvent))
+            {
+                int[] joins = Enumerable.Range(1, code.Count - 2).Where(i => code[i].Calls(concat3)
+                    && code[i - 1].LoadsConstant("}} before you can enable ambient light.") && PlaceNameGenerationPatch.Unlabelled(code[i + 1])).ToArray();
+                if (joins.Length == 2)
+                    foreach (int i in joins.Reverse())
+                        code.InsertRange(i + 1, new[] { CodeInstruction.LoadArgument(0), CodeInstruction.Call(host, nameof(Waiting)) });
+                return code;
+            }
+
+            var concat2 = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+            var log = AccessTools.DeclaredMethod(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.AddPlayerMessage),
+                new[] { typeof(string), typeof(char), typeof(bool) });
+            var parent = AccessTools.PropertyGetter(typeof(IPart), nameof(IPart.ParentObject));
+            for (int i = code.Count - 4; i >= 6; i--)
+            {
+                if (!code[i + 3].Calls(log) || !PlaceNameGenerationPatch.Unlabelled(code[i + 1]))
+                    continue;
+                if (code[i].Calls(concat3) && code[i - 6].LoadsConstant("Your laser beam doesn't penetrate ")
+                    && code[i - 4].LoadsConstant("armor") && code[i - 5].IsLdloc())
+                    code.InsertRange(i + 1, new[] { new CodeInstruction(code[i - 5].opcode, code[i - 5].operand),
+                        new CodeInstruction(OpCodes.Ldstr, "PlayerBeam"), CodeInstruction.Call(host, nameof(Miss)) });
+                else if (code[i].Calls(concat2) && code[i - 1].LoadsConstant(" doesn't penetrate your armor."))
+                    code.InsertRange(i + 1, new[] { CodeInstruction.LoadArgument(0), new CodeInstruction(OpCodes.Callvirt, parent),
+                        new CodeInstruction(OpCodes.Ldstr, "HostileBeam"), CodeInstruction.Call(host, nameof(Miss)) });
+            }
+            return code;
+        }
     }
 
     [HarmonyPatch]
