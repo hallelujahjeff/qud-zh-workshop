@@ -31,6 +31,7 @@ using XRL.World.WorldBuilders;
 using Grammar = XRL.Language.Grammar;
 using Strings = XRL.Language.Strings;
 using TextConstants = XRL.Language.TextConstants;
+using RoboticizedBuilder = XRL.World.ObjectBuilders.Roboticized;
 
 internal static partial class QuestPreviewProbe
 {
@@ -38,6 +39,8 @@ internal static partial class QuestPreviewProbe
     private static DialogResult importantAnswer;
     private static bool expectStockRevivalWarning;
     private static GameObject generatedObjectSample;
+    private static GameObject hexacherubSample;
+    private static readonly List<(string Name, int Level)> cherubFixtureMutations = new();
     private static Exception questStepDiagnostic;
     private static string[] savedDiagnosticMods;
     private static List<GameObject> offeringInventory;
@@ -284,6 +287,189 @@ internal static partial class QuestPreviewProbe
             return true;
         __result = Scanning.Scan.Tech;
         return false;
+    }
+
+    private static bool CaptureCherubMutation(BaseMutation NewMutation, int Level, ref int __result)
+    {
+        cherubFixtureMutations.Add((NewMutation.GetType().Name, Level));
+        __result = Level;
+        return false;
+    }
+
+    private static bool ReturnHexacherubFixture(string Blueprint, ref GameObject __result)
+    {
+        if (hexacherubSample == null || !Blueprint.EndsWith(" Cherub", StringComparison.Ordinal))
+            return true;
+        __result = hexacherubSample;
+        return false;
+    }
+
+    private static bool SeedHexacherubFixture(string Seed, ref Random __result)
+    {
+        if (Seed != "SheshCherubim")
+            return true;
+        __result = new Random(43);
+        return false;
+    }
+
+    private static void VerifyCherubAndMechanicalDisplay(bool chinese)
+    {
+        const string robotHum = "There is a low, persistent hum emanating outward.";
+        const string robotTicking = "There is sharp, persistent ticking emanating outward.";
+        GameObject Fixture(string blueprint, string name)
+        {
+            var item = CookbookObject(blueprint, name);
+            item.GenderName = "neuter";
+            item.Property = new Dictionary<string, string>();
+            foreach (string stat in new[] { "Ego", "Willpower", "Intelligence", "Strength", "Speed", "Hitpoints", "Level",
+                "ColdResistance", "HeatResistance", "ElectricResistance" })
+                item.Statistics[stat] = new Statistic(new StatisticBlueprint { Name = stat, Minimum = -1000, Maximum = 3000 }) {
+                    _Value = 10, Owner = item,
+                };
+            item.AddPart(new Description { ParentObject = item, _Short = chinese ? "身覆毛皮。" : "It has fur." }, DoRegistration: false);
+            return item;
+        }
+        string Name(GameObject item, bool sort = false) => GetDisplayNameEvent.GetFor(item, item.Render.DisplayName,
+            ForSort: sort, AsIfKnown: true);
+        var builder = new RoboticizedBuilder();
+        builder.Initialize();
+        Check(builder.NamePrefix == (chinese ? "{{c|机械}}" : "{{c|mechanical}}")
+            && builder.DescriptionPostfix == (chinese ? "一阵低沉而持续不断的嗡鸣向外扩散。" : robotHum),
+            "The existing robotics configuration no longer reads its original localized defaults.");
+        foreach (var (footer, translation, verse) in new[] {
+            (robotHum, "低沉的嗡鸣持续向外传出。", false), (robotHum, "低沉的嗡鸣持续向外传出。", true),
+            (robotTicking, "不断传出清脆的滴答声。", false), ("A custom motor note.", "A custom motor note.", true),
+        })
+        {
+            var item = Fixture("Fixture Mechanical Creature", chinese ? "毛兽" : "animal");
+            if (verse)
+                item.GetBlueprint().Tags["VerseDescription"] = "";
+            item.AddPart(new DarkVision { ParentObject = item }, DoRegistration: false);
+            item.AddPart(new Stomach { ParentObject = item }, DoRegistration: false);
+            var description = item.GetPart<Description>();
+            string body = description._Short;
+            RoboticizedBuilder.Roboticize(item, "{{c|mechanical}}", footer);
+            string separator = verse ? "\n\n" : " ";
+            string stored = body + separator + footer;
+            string actual = description.GetShortDescription(AsIfKnown: true);
+            Check(item.HasPart<Robot>() && !item.HasPart<Stomach>() && item.GetStat("ElectricResistance").BaseValue == -50
+                && item.GetStat("HeatResistance").BaseValue == 25 && item.GetStringProperty("BleedLiquid") == "oil-1000"
+                && description._Short == stored && actual.Contains(chinese && footer != translation ? body + separator + translation + StatusMark : stored)
+                && Name(item).Contains(chinese ? "{{c|机械}}" : "{{c|mechanical}}")
+                && Name(item, sort: true).Contains("mechanical"),
+                "The original mechanical conversion lost its gameplay, adjective, body or footer: " + Name(item) + " / " + actual);
+        }
+
+        var named = Fixture("Fixture Adjective", chinese ? "器物" : "object");
+        var adjectives = named.AddPart(new DisplayNameAdjectives { ParentObject = named }, DoRegistration: false);
+        adjectives.AddAdjective("burrowing", -10);
+        adjectives.AddAdjective("fixture-owned", 5);
+        var size = named.AddPart(new SizeAdjective { ParentObject = named, Adjective = "gigantic", DescriptionPriority = 21, OrderAdjust = -20 },
+            DoRegistration: false);
+        string display = Name(named);
+        Check(display.Contains(chinese ? "穴居" : "burrowing") && display.Contains(chinese ? "巨型" : "gigantic")
+            && display.Contains("fixture-owned") && Name(named, sort: true).Contains("burrowing") && Name(named, sort: true).Contains("gigantic")
+            && adjectives.AdjectiveDict["burrowing"] == -10 && size.Adjective == "gigantic" && size.DescriptionPriority == 21,
+            "Stored or size adjectives changed their original identity, order or name display: " + display);
+
+        var harmony = new Harmony("hallelujahjeff.qud.zh.cherub.fixture");
+        void Prefix(MethodBase original, string name)
+            => harmony.Patch(original, prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), name)));
+        GameObject Cherub(string blueprint, string raw, bool nativeChinese)
+        {
+            var item = Fixture(blueprint, raw);
+            item.Brain = new Brain { ParentObject = item, Wanders = true, WandersRandomly = true };
+            item.GetBlueprint().xTags = new Dictionary<string, Dictionary<string, string>> {
+                ["TextFragments"] = new Dictionary<string, string> {
+                    ["Skin"] = nativeChinese ? "毛皮" : "fur",
+                    ["PoeticFeatures"] = nativeChinese ? "宽阔的肩膀,温和的面容,沉思的双眼" : "vast shoulders,gentle countenance,musing eyes",
+                }
+            };
+            return item;
+        }
+        try
+        {
+            Prefix(AccessTools.DeclaredMethod(typeof(Mutations), nameof(Mutations.AddMutation),
+                new[] { typeof(BaseMutation), typeof(int), typeof(bool) }), nameof(CaptureCherubMutation));
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Create), new[] { typeof(string) }), nameof(ReturnHexacherubFixture));
+            Prefix(AccessTools.DeclaredMethod(typeof(Stat), nameof(Stat.GetSeededRandomGenerator), new[] { typeof(string) }), nameof(SeedHexacherubFixture));
+            foreach (bool mechanical in new[] { false, true })
+            {
+                string nativeName = mechanical ? "机械猿猴小天使" : "猿猴小天使";
+                var item = Cherub(mechanical ? "Mechanical Apes Cherub" : "Apes Cherub", chinese ? nativeName : "ape cherub", chinese);
+                string[] traits = item.GetxTag("TextFragments", "PoeticFeatures").Split(',');
+                string features = mechanical ? Grammar.InitCap(Grammar.MakeAndList(traits.ToList())) : "the " + string.Join(", the ", traits);
+                string template = mechanical ? CherubimSpawner.BaseMechanicalDescription : CherubimSpawner.BaseDescription;
+                CherubimSpawner.ReplaceDescription(item, template, features);
+                var description = item.GetPart<Description>();
+                string raw = description._Short;
+                string seen = description.GetShortDescription(AsIfKnown: true);
+                Check(raw.Contains(features) && raw.Contains(chinese ? nativeName : "ape")
+                    && seen.StartsWith(chinese ? mechanical ? "表盘" : "镓质" : mechanical ? "Dials" : "Gallium", StringComparison.Ordinal)
+                    && (chinese ? seen.Contains("猿猴") && seen.Contains("沉思的双眼") && seen.Contains(StatusMark) && !seen.Contains("=pronouns.")
+                        : seen.Contains("the") && !seen.Contains(StatusMark)),
+                    "The actual cherub generator lost feature or pronoun substitutions: " + seen + " / " + raw);
+                description._Short = "Custom cherub description.";
+                Check(description.GetShortDescription(AsIfKnown: true) == "Custom cherub description.", "An authored cherub description was replaced.");
+                if (mechanical)
+                {
+                    string rawElement = "mechanical salt " + (chinese ? nativeName : "ape cherub");
+                    item.Render.DisplayName = rawElement;
+                    Check(Name(item) == (chinese ? "机械盐晶猿猴智天使" + StatusMark : rawElement) && Name(item, sort: true) == rawElement,
+                        "The originally assembled mechanical caste name did not retain its type or order.");
+                }
+            }
+
+            foreach (var (element, prefix, label, color) in new[] {
+                ("glass", "glass", "玻璃", "&K"), ("jewels", "jeweled", "镶宝石的", "&M"), ("stars", "star", "星辰", "&Y"),
+                ("time", "time", "时光", "&b"), ("salt", "salt", "盐晶", "&y"), ("ice", "ice", "寒冰", "&C"),
+                ("scholarship", "learned", "博学的", "&B"), ("might", "mighty", "强悍的", "&r"),
+                ("chance", "chaotic", "混沌", "&m"), ("circuitry", "electric", "电能", "&W"), ("travel", "quickened", "迅捷的", "&g"),
+            })
+            {
+                string nativeBase = chinese ? "猿猴小天使" : "ape cherub";
+                var item = Cherub("Apes Cherub", nativeBase, nativeChinese: chinese);
+                cherubFixtureMutations.Clear();
+                CherubimSpawner.BestowElement(item, element);
+                var rules = item.GetPart<RulesDescription>();
+                var look = new GetShortDescriptionEvent();
+                rules.HandleEvent(look);
+                string raw = prefix + " " + nativeBase;
+                string shown = Name(item);
+                string prose = look.Postfix.ToString();
+                Check(item.Render.DisplayName == raw && item.Render.ColorString == color
+                    && Name(item, sort: true).StartsWith(raw, StringComparison.Ordinal)
+                    && shown.StartsWith(chinese ? label + "猿猴智天使" + StatusMark : raw, StringComparison.Ordinal)
+                    && (element != "scholarship" || shown.Contains(chinese ? "无电池" : "no cell"))
+                    && rules.Text.Contains("caste of " + prefix + " cherubim")
+                    && (chinese ? prose.Contains("智天使") && prose.Contains("•") && prose.Contains(StatusMark) && !prose.Contains("caste")
+                        : prose.Contains(rules.Text) && !prose.Contains(StatusMark))
+                    && cherubFixtureMutations.All(entry => entry.Level == 10),
+                    "Element generation lost a stock rule, display, color or mutation level: " + shown + " / " + prose);
+                item.SetIntProperty("Renamed", 1);
+                Check(Name(item).StartsWith(raw, StringComparison.Ordinal), "An authored cherub name was overridden.");
+            }
+
+            hexacherubSample = Cherub("Apes Cherub", chinese ? "猿猴小天使" : "ape cherub", nativeChinese: chinese);
+            var ambient = new BeforeObjectCreatedEvent();
+            new HexacherubimSpawner().HandleEvent(ambient);
+            string hexRaw = chinese ? "猿猴小天使" : "ape hexacherub";
+            Check(ambient.ReplacementObject == hexacherubSample && hexacherubSample.GetStat("Level").BaseValue == 50
+                && hexacherubSample.Statistics["Hitpoints"].BaseValue >= 2000 && hexacherubSample.GetIntProperty("CherubimLock") == 1
+                && hexacherubSample.Brain.Allegiance["Cherubim"] == 100 && !hexacherubSample.Brain.Wanders
+                && hexacherubSample.Render.DisplayName == hexRaw
+                && Name(hexacherubSample, sort: true).StartsWith(hexRaw, StringComparison.Ordinal)
+                && Name(hexacherubSample).StartsWith(chinese ? "猿猴六相智天使" + StatusMark : hexRaw, StringComparison.Ordinal)
+                && hexacherubSample.GetPartsDescendedFrom<RulesDescription>().Count == 6,
+                "Sixfold cherub generation changed its name, six rules, faction or UI projection: " + Name(hexacherubSample));
+        }
+        finally
+        {
+            harmony.UnpatchAll(harmony.Id);
+            hexacherubSample = null;
+            cherubFixtureMutations.Clear();
+        }
+        System.Console.WriteLine("Cherub and mechanical displays: eleven castes, sixfold generation, two description generators, robotics, and ordered adjectives.");
     }
 
     private static void VerifyGeneratedObjectDisplays(bool chinese, GameObject player, string stock, string workshop)

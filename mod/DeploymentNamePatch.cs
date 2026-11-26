@@ -66,8 +66,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             bool minerName = raw.Contains("miner mk ", StringComparison.Ordinal) || raw.Contains("bomber mk ", StringComparison.Ordinal);
             bool statueName = raw.Contains(" of ", StringComparison.Ordinal);
             bool terrainName = item.Blueprint == "PondDown";
-            if (!(minerName || statueName || terrainName) || item.GetIntProperty("Renamed") != 0 || item.GetHasProperName(AsIfKnown: true))
+            bool cherubName = CherubDisplayText.IsCherub(item);
+            if (!(minerName || statueName || terrainName || cherubName) || item.GetIntProperty("Renamed") != 0
+                || item.GetHasProperName(AsIfKnown: true))
                 return null;
+            if (cherubName)
+                return CherubDisplayText.Name(item, raw);
             if (minerName && item.GetPart<Miner>() is Miner miner && !string.IsNullOrEmpty(miner.MineName))
             {
                 string rank = Grammar.GetRomanNumeral(miner.Mark);

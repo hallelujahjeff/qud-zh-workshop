@@ -5,6 +5,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Linq;
     using System.Reflection;
     using System.Reflection.Emit;
+    using System.Text.RegularExpressions;
     using Cysharp.Text;
     using HarmonyLib;
     using XRL;
@@ -15,6 +16,157 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Skills;
     using XRL.World.Text;
     using XRL.World.Text.Attributes;
+
+    internal static class CherubDisplayText
+    {
+        private const string Prefix = "QudL10n.ItemEquipment.";
+        private const string BaseName = "QudNativeReview Cherub Base Name";
+        private const string NameFrame = "QudL10n.LOC-011547";
+        private static readonly Regex OrganicDescription = DescriptionPattern(CherubimSpawner.BaseDescription);
+        private static readonly Regex MechanicalDescription = DescriptionPattern(CherubimSpawner.BaseMechanicalDescription);
+
+        private static Regex DescriptionPattern(string template)
+        {
+            string pattern = Regex.Escape(template);
+            foreach (string slot in new[] { "*skin*", "*creatureType*", "*features*" })
+                pattern = pattern.Replace(Regex.Escape(slot), @"[^\r\n]+");
+            return new Regex(@"\A" + pattern + @"\z", RegexOptions.CultureInvariant);
+        }
+
+        internal static bool IsCherub(GameObject item) => item.Blueprint?.EndsWith(" Cherub", StringComparison.Ordinal) == true;
+
+        internal static string Name(GameObject item, string raw)
+        {
+            if (item.GetIntProperty("CherubimLock") == 1 && item.GetStringProperty("SpawnedFrom") == null
+                && item.HasPart<HeatSelfOnFreeze>() && item.HasPart<ReflectProjectiles>()
+                && ClassicInterfaceText.Find(Prefix + "GeneratedName.Hexacherub." + item.Blueprint, raw) is string hex)
+                return hex;
+
+            string prefix = raw.StartsWith("mechanical ", StringComparison.Ordinal) ? "mechanical " : "";
+            string rest = raw[prefix.Length..];
+            string species = ClassicInterfaceText.Find(BaseName, rest);
+            if (species == null)
+            {
+                int split = rest.IndexOf(' ');
+                if (split < 0 || ClassicInterfaceText.Find(BaseName, rest[(split + 1)..]) is not string type)
+                    return null;
+                prefix += rest[..(split + 1)];
+                species = type;
+            }
+            return prefix.Length == 0 ? species : CharacterSheetText.Frame(NameFrame, prefix + "=baseName=", ("baseName", species));
+        }
+
+        internal static string Description(GameObject item, string raw)
+        {
+            if (!IsCherub(item))
+                return null;
+            string scope = Prefix + "CherubDescription." + item.Blueprint;
+            string exact = ClassicInterfaceText.Find(scope, raw);
+            if (exact != null || !raw.Any(character => character is >= '\u3400' and <= '\u9fff'))
+                return exact;
+            // The Workshop language pack supplies translated skin and feature fragments before the English frame is assembled.
+            var pattern = item.Blueprint.StartsWith("Mechanical ", StringComparison.Ordinal) ? MechanicalDescription : OrganicDescription;
+            return pattern.IsMatch(raw) ? ClassicInterfaceText.Find(scope, "Generated") : null;
+        }
+
+        internal static string Rules(string raw)
+            => raw.StartsWith("\nThis creature belongs to the caste of ", StringComparison.Ordinal)
+                ? ClassicInterfaceText.Find(Prefix + "CherubRules", raw) ?? raw : raw;
+    }
+
+    [HarmonyPatch(typeof(CherubimSpawner), nameof(CherubimSpawner.ReplaceDescription))]
+    internal static class CherubDescriptionTypePatch
+    {
+        private static string TypeName(string name, int start, int length)
+            => length < 0 && QuestText.IsChinese ? name : name.Substring(start, length);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+            => instructions.MethodReplacer(AccessTools.DeclaredMethod(typeof(string), nameof(string.Substring),
+                new[] { typeof(int), typeof(int) }), AccessTools.DeclaredMethod(typeof(CherubDescriptionTypePatch), nameof(TypeName)));
+    }
+
+    [HarmonyPatch(typeof(RulesDescription), nameof(RulesDescription.HandleEvent), new[] { typeof(GetShortDescriptionEvent) })]
+    internal static class CherubRulesDisplayPatch
+    {
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var append = AccessTools.DeclaredMethod(typeof(Extensions), nameof(Extensions.AppendRules),
+                new[] { typeof(TextBuilder), typeof(string) });
+            int site = code.FindIndex(op => op.Calls(append));
+            if (site >= 0 && PlaceNameGenerationPatch.Unlabelled(code[site]))
+                code.Insert(site, CodeInstruction.Call(typeof(CherubDisplayText), nameof(CherubDisplayText.Rules)));
+            return code;
+        }
+    }
+
+    internal static class MechanicalDescriptionText
+    {
+        internal const string Scope = "QudL10n.ItemEquipment.GeneratedName.Roboticized";
+        private const string Hum = "There is a low, persistent hum emanating outward.";
+        private const string Ticking = "There is sharp, persistent ticking emanating outward.";
+
+        internal static string Description(GameObject item, string raw)
+        {
+            if (!item.HasPart<Robot>())
+                return null;
+            const string native = "Roboticized ObjectBuilder - Postfix Description default";
+            string defaultNotice = ClassicInterfaceText.Find(native, Hum) ?? Hum;
+            string footer = raw.EndsWith(Ticking, StringComparison.Ordinal) ? Ticking
+                : raw.EndsWith(Hum, StringComparison.Ordinal) ? Hum
+                : raw.EndsWith(defaultNotice, StringComparison.Ordinal) ? defaultNotice : null;
+            if (footer == null)
+                return null;
+            string separator = item.HasTag("VerseDescription") ? "\n\n" : " ";
+            if (!raw.EndsWith(separator + footer, StringComparison.Ordinal)
+                || ClassicInterfaceText.Find(Scope, footer == Ticking ? Ticking : Hum) is not string translated)
+                return null;
+            string body = raw[..^(separator.Length + footer.Length)];
+            if (body.Length == 0)
+                return translated;
+            body = ClassicInterfaceText.Compact(DescriptionDisplayPatch.Scope, body);
+            return body + separator + translated;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class EquipmentAdjectiveDisplayPatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(DisplayNameAdjectives), nameof(DisplayNameAdjectives.HandleEvent),
+                new[] { typeof(GetDisplayNameEvent) });
+            yield return AccessTools.DeclaredMethod(typeof(SizeAdjective), nameof(SizeAdjective.HandleEvent),
+                new[] { typeof(GetDisplayNameEvent) });
+        }
+
+        private static void Add(GetDisplayNameEvent display, string adjective, int order)
+        {
+            if (!display.ForSort && QuestText.IsChinese)
+            {
+                const string scope = "QudL10n.ItemEquipment.GeneratedName.StoredAdjective";
+                if (adjective == "{{c|mechanical}}" && display.Object?.HasPart<Robot>() == true)
+                    adjective = ClassicInterfaceText.Compact(MechanicalDescriptionText.Scope, adjective);
+                adjective = ClassicInterfaceText.Compact(scope, adjective);
+            }
+            display.AddAdjective(adjective, order);
+        }
+
+        private static void Size(GetDisplayNameEvent display, string adjective, int priority, int order)
+        {
+            if (!display.ForSort)
+                adjective = ClassicInterfaceText.Compact("QudL10n.ItemEquipment.SizeAdjective", adjective);
+            display.ApplySizeAdjective(adjective, priority, order);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            bool size = original.DeclaringType == typeof(SizeAdjective);
+            string method = size ? nameof(GetDisplayNameEvent.ApplySizeAdjective) : nameof(GetDisplayNameEvent.AddAdjective);
+            return instructions.MethodReplacer(AccessTools.DeclaredMethod(typeof(GetDisplayNameEvent), method),
+                AccessTools.DeclaredMethod(typeof(EquipmentAdjectiveDisplayPatch), size ? nameof(Size) : nameof(Add)));
+        }
+    }
 
     [HarmonyPatch(typeof(NoteExpandedSlots), nameof(NoteExpandedSlots.HandleEvent), new[] { typeof(GetShortDescriptionEvent) })]
     internal static class ExpandedEquipmentSlotsPatch
@@ -393,7 +545,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (!QuestText.IsChinese || string.IsNullOrEmpty(raw))
                 return raw;
             if (raw == description._Short && description.ParentObject is GameObject parent
-                && GeneratedObjectText.Description(parent, raw) is string generated)
+                && (CherubDisplayText.Description(parent, raw) ?? MechanicalDescriptionText.Description(parent, raw)
+                    ?? GeneratedObjectText.Description(parent, raw)) is string generated)
                 return generated;
             if (raw == "Ground material splinters and opens onto a void." && description.ParentObject?.HasPart<PitMaterial>() == true
                 && ClassicInterfaceText.Find(PitInspectionNamePatch.Scope, raw) is string pit)

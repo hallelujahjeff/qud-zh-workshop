@@ -47,6 +47,14 @@ DEVICE_MENU = "QudL10n.ItemEquipment.StockDeviceAction"
 STATUE_NAME = "QudL10n.ItemEquipment.GeneratedName.Statue"
 MINER_NAME = "QudL10n.ItemEquipment.GeneratedName.Miner"
 REVEALED_TERRAIN = "QudL10n.ItemEquipment.GeneratedName.RevealedTerrain"
+CHERUB_NAME = "QudL10n.LOC-011547"
+CHERUB_BASE = "QudNativeReview Cherub Base Name"
+CHERUB_DESC = "QudL10n.ItemEquipment.CherubDescription."
+HEXACHERUB = "QudL10n.ItemEquipment.GeneratedName.Hexacherub."
+CHERUB_RULES = "QudL10n.ItemEquipment.CherubRules"
+ROBOTICIZED = "QudL10n.ItemEquipment.GeneratedName.Roboticized"
+STORED_ADJECTIVE = "QudL10n.ItemEquipment.GeneratedName.StoredAdjective"
+SIZE_ADJECTIVE = "QudL10n.ItemEquipment.SizeAdjective"
 ELECTRICAL_SUPPLY_TITLE = (
     "ElectricalDischargeLoader SupplyWithCell PickOption",
     "Select =already.sign:one:another= of your cells to supply =object.the.name= with, if desired.",
@@ -541,6 +549,22 @@ def add(catalog, merged, stock_data):
             entries[key] = ("白雨般的马鬃披在独马健美的身躯上，仿佛雨落苍海。它又有一绺绺品红长鬃，翻卷着抽打身躯。"
                             "长鬃与尾巴飘扬，宛如那个「失落且永不」的王国的旗帜。额顶仿佛许诺着一场梦，"
                             "骨质向虚无的一点延伸，外面裹着时间以吐息凝成的闪亮角质。")
+    for key, node in inputs.items():
+        context, raw = key
+        if context in {CHERUB_NAME, CHERUB_BASE} or context.startswith((CHERUB_DESC, HEXACHERUB, "QudL10n Cherub Rules ")):
+            original = CLEAN.sub("", value(node))
+            text = original.replace("小天使", "智天使").replace("基路伯", "智天使")
+            if context.startswith("QudL10n Cherub Rules "):
+                entries[CHERUB_RULES, raw] = text.replace("光线操纵", "光之操控").replace("冰息 10 级", "冷冻吐息 10 级")
+            else:
+                entries[key] = text
+            if context == CHERUB_BASE:
+                entries[context, original] = text
+            if context.startswith(CHERUB_DESC):
+                entries.setdefault((context, "Generated"), text)
+        if context in {ROBOTICIZED, STORED_ADJECTIVE, SIZE_ADJECTIVE}:
+            entries[key] = CLEAN.sub("", value(node))
+    fragments.update({STORED_ADJECTIVE, SIZE_ADJECTIVE})
     entries[QUEST_STEP_ERROR, "Failed"] = CLEAN.sub("", value(inputs[QUEST_STEP_ERROR, "Failed"]))
     summary = CLEAN.sub("", value(inputs[PREFIX + "LoadError", "Summary"]))
     summary = summary.replace("=loadable=", "=loadable|reviewZhLoadable=").replace("=count=", "=errorCount=")
@@ -989,7 +1013,7 @@ def add(catalog, merged, stock_data):
         if (context, raw) in existing:
             raise ValueError(f"Duplicate remaining notice: {context} / {raw}")
         ET.SubElement(root, "string", Context=context, ID=raw,
-                      Value=text if context in fragments or (context, raw) == (TINKERING, "EmptyBits") else text + MARK,
+                      Value=text if context in fragments or (context, raw) in {(TINKERING, "EmptyBits"), (ROBOTICIZED, "{{c|mechanical}}")} else text + MARK,
                       QudL10nScoped="true")
     for context, raw in BAETYL_FRAMES.items():
         node = existing.get((context, raw))
