@@ -876,6 +876,47 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
+    private static void VerifyVillageContextText(bool chinese)
+    {
+        const string raw = "Reedmere fixture";
+        const string zh = "青苇村";
+        const string rawRevered = "a guardian of the reeds";
+        const string zhRevered = "{{Y|苇泽守护者}}";
+        const string slug = Worships.SLUG_SACRED;
+        var snapshot = new HistoricEntitySnapshot();
+        var context = new VillageDynamicQuestContext { villageSnapshot = snapshot };
+        snapshot.properties["name"] = raw;
+        snapshot.properties["zoneID"] = "JoppaWorld.10.12.1.1.10";
+        HallelujahJeff.QudZhWorkshopProbe.PlaceText.Remember(raw, zh);
+        HallelujahJeff.QudZhWorkshopProbe.PlaceText.Remember(rawRevered, zhRevered);
+        var choices = new List<string> { slug, rawRevered, "晨星〔本轮〕", slug };
+        snapshot.listProperties["sacredThings"] = choices;
+        snapshot.properties["worships_creature"] = rawRevered;
+        string name = context.getQuestOriginZone();
+        string returnStep = Strings._T("InteractWithAnObjectDynamicQuestTemplate return step name", "Return to =originZoneName=")
+            .SetArgument("originZoneName", name).ToString();
+        Check(name == (chinese ? zh : raw) && returnStep.Contains(name) && snapshot.GetProperty("name") == raw
+            && context.originZoneId() == "JoppaWorld.10.12.1.1.10", "Wrong village quest place name or raw zone: " + name + " / " + returnStep);
+        var before = choices.ToArray();
+        var translated = context.getSacredThings();
+        Check(!ReferenceEquals(translated, choices)
+            && translated.SequenceEqual(chinese ? new[] { zhRevered, zhRevered, "晨星", zhRevered } : before)
+            && choices.SequenceEqual(before), "Wrong resolved sacred list or original choices: " + string.Join(" / ", translated));
+        snapshot.properties["worships_creature"] = "%Worships.LegendaryCreature";
+        Check(context.getSacredThings()[0] == (chinese ? "村中崇拜的生灵" : slug), "The unresolved worship sentinel reached the player.");
+        snapshot.listProperties.Remove("sacredThings");
+        string originalFallback = snapshot.GetProperty("defaultSacredThing");
+        Check(context.getSacredThings().Single() == (chinese ? "村中所崇敬之物" : originalFallback),
+            "Wrong missing sacred object default.");
+        snapshot.properties["defaultSacredThing"] = "unknown";
+        Check(context.getSacredThings().Single() == "unknown", "A literal authored default was replaced.");
+        snapshot.properties["defaultSacredThing"] = "晨星〔本轮〕";
+        Check(context.getSacredThings().Single() == (chinese ? "晨星" : "晨星〔本轮〕")
+            && snapshot.GetProperty("defaultSacredThing") == "晨星〔本轮〕", "The default sacred thing changed its original field or marker handling.");
+        string token = "=quest.sacredThing=".StartReplace().SetArgument("quest", context).ToString();
+        Check(token == context.getSacredThings().Single(), "The native quest placeholder did not use the original sacred reader: " + token);
+    }
+
     private static void VerifyVillageQuestDisplays(bool chinese, string gameData, string workshop, string auditDirectory)
     {
         const string scope = "HallelujahJeff.QudZh.VillageQuest";
@@ -936,6 +977,7 @@ internal static partial class QuestPreviewProbe
         try
         {
             XRLCore.Core = core;
+            VerifyVillageContextText(chinese);
             Gender.Genders = new StringMap<Gender> { ["neuter"] = new Gender("neuter", _Subjective: "it", _Objective: "it", _PossessiveAdjective: "its") };
             game.Player._Body = Object(chinese ? "旅人" : "Traveler");
             var item = villageQuestFixtureItem = Object(chinese ? "{{Y|祭坛}}〔本轮〕" : "{{Y|altar}}");

@@ -43,6 +43,43 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(VillageDynamicQuestContext), nameof(VillageDynamicQuestContext.getQuestOriginZone))]
+    internal static class VillageQuestOriginPatch
+    {
+        private static void Postfix(ref string __result) => __result = PlaceText.PresentDecorated(__result);
+    }
+
+    [HarmonyPatch(typeof(VillageDynamicQuestContext), nameof(VillageDynamicQuestContext.getSacredThings))]
+    internal static class VillageSacredThingsPatch
+    {
+        private const string Scope = "VillageSacredThing";
+        private const string UncreatedCreature = "%Worships.LegendaryCreature";
+
+        private static void Postfix(VillageDynamicQuestContext __instance, List<string> __result)
+        {
+            if (!QuestText.IsChinese)
+                return;
+            var snapshot = __instance.villageSnapshot;
+            bool usesDefault = snapshot.GetList("sacredThings").Count == 0;
+            for (int i = 0; i < __result.Count; i++)
+            {
+                string value = __result[i];
+                if (value is Worships.SLUG_SACRED or UncreatedCreature)
+                {
+                    if (snapshot.TryGetProperty("worships_creature", out string name) && !string.IsNullOrEmpty(name)
+                        && name is not (UncreatedCreature or Worships.SLUG_SACRED))
+                        value = name;
+                    else if (CreatureNoticeText.TryText("UnresolvedCreature", Scope, out string creature))
+                        value = creature;
+                }
+                else if (usesDefault && !snapshot.hasProperty("defaultSacredThing")
+                    && CreatureNoticeText.TryText("Unknown", Scope, out string unknown))
+                    value = unknown;
+                __result[i] = value == null ? null : NativeParameterReplacers.StripRoundMarks(PlaceText.PresentDecorated(value));
+            }
+        }
+    }
+
     [HarmonyPatch]
     internal static class VillageQuestDisplayPatch
     {

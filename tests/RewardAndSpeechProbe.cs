@@ -7,6 +7,7 @@ using System.Xml.Linq;
 using HallelujahJeff.QudZhWorkshopProbe;
 using HarmonyLib;
 using HistoryKit;
+using Newtonsoft.Json.Linq;
 using Qud.API;
 using XRL;
 using XRL.Annals;
@@ -46,6 +47,109 @@ internal static partial class QuestPreviewProbe
     private static readonly List<GameObject> transferReceivers = new();
     private static GameObject speechSource;
     private static bool speechAudible;
+    private static int curseAchievement, curseJournal;
+
+    private static bool CaptureWaterCurseAchievement(AchievementInfo __instance)
+    {
+        Check(__instance == Achievement.VIOLATE_WATER_RITUAL, "The curse unlocked a different achievement.");
+        curseAchievement++;
+        return false;
+    }
+
+    private static bool CaptureWaterCurseJournal(MuralCategory muralCategory, MuralWeight muralWeight)
+    {
+        Check(muralCategory == MuralCategory.Slays && muralWeight == MuralWeight.High, "The water curse changed the original journal record.");
+        curseJournal++;
+        return false;
+    }
+
+    private static void VerifyWaterRitualCurse(bool chinese, GameObject player, string catalog)
+    {
+        var original = AccessTools.DeclaredMethod(typeof(GivesRep), nameof(GivesRep.HandleEvent), new[] { typeof(BeforeDeathRemovalEvent) });
+        var code = PatchProcessor.GetCurrentInstructions(original);
+        foreach (string method in new[] { "Header", "Body" })
+            Check(code.Count(op => op.Calls(AccessTools.DeclaredMethod(typeof(WaterRitualCursePopupPatch), method))) == 1,
+                "Wrong water ritual curse binding: " + method);
+        var fixture = new Harmony("hallelujahjeff.qud.zh.water-curse.fixture");
+        void Prefix(MethodBase target, string method) => fixture.Patch(target,
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), method)));
+        var table = AccessTools.Field(typeof(Factions), "FactionTable");
+        var list = AccessTools.Field(typeof(Factions), "FactionList");
+        var oldTable = table.GetValue(null);
+        var oldList = list.GetValue(null);
+        var oldRep = The.Game.PlayerReputation;
+        var oldRandom = Stat.Rnd;
+        var oldSpice = HistoricSpice.root["nativeTemplateReview"]?.DeepClone();
+        var factions = new[] {
+            new Faction { Name = "WaterCurseFixtureFirst", DisplayName = chinese ? "青苇守卫" : "the reed guards", Plural = true },
+            new Faction { Name = "WaterCurseFixtureSecond", DisplayName = chinese ? "苇泽行商" : "the marsh traders", Plural = true },
+            new Faction { Name = "WaterCurseFixtureHidden", DisplayName = "hidden faction", Visible = false },
+            new Faction { Name = "WaterCurseFixtureHostile", DisplayName = "hostile faction", HatesPlayer = true },
+        };
+        var kith = CookbookObject("Curse victim fixture", chinese ? "{{Y|结契的水亲}}" : "{{Y|water-sib}}");
+        kith.GenderName = "neuter";
+        kith.Brain = new Brain { ParentObject = kith };
+        try
+        {
+            table.SetValue(null, factions.ToDictionary(faction => faction.Name));
+            list.SetValue(null, factions.ToList());
+            if (chinese)
+            {
+                var overlay = JObject.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(catalog), "historyspice.qudzh.json")));
+                HistoricSpice.root["nativeTemplateReview"] = overlay["spice"]["nativeTemplateReview"].DeepClone();
+            }
+            The.Game.PlayerReputation = new Reputation();
+            foreach (var faction in factions)
+                The.Game.PlayerReputation.ReputationValues[faction.Name] = 0;
+            Prefix(AccessTools.DeclaredMethod(typeof(AchievementInfo), nameof(AchievementInfo.Unlock)), nameof(CaptureWaterCurseAchievement));
+            Prefix(AccessTools.Method(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment)), nameof(CaptureWaterCurseJournal));
+            Prefix(AccessTools.Method(typeof(Popup), nameof(Popup.Show)), nameof(CaptureConfiguredPopup));
+            var part = new GivesRep { ParentObject = kith, wasParleyed = true };
+            Stat.Rnd = new Random(113);
+            int[] expectedLosses = { -GivesRep.VaryRep(-100), -GivesRep.VaryRep(-100) };
+            Stat.Rnd = new Random(113);
+            curseAchievement = curseJournal = 0;
+            lastPopup = null;
+            var evt = new BeforeDeathRemovalEvent { Killer = player };
+            Check(part.HandleEvent(evt) && curseAchievement == 1 && curseJournal == 1 && lastPopup != null,
+                "The original curse event did not show one popup, achievement and journal record.");
+            string header = chinese ? "你杀死了结契的水亲，背弃了水礼的盟约，就此受到诅咒。"
+                : "You violated the covenant of the water ritual and killed your bonded kith. You are cursed.";
+            Check(lastPopup.StartsWith(header + "\n\n") && !lastPopup.Contains(factions[2].DisplayName)
+                && !lastPopup.Contains(factions[3].DisplayName), "Wrong curse text or hidden faction visibility: " + lastPopup);
+            for (int i = 0; i < expectedLosses.Length; i++)
+            {
+                int loss = expectedLosses[i];
+                string faction = "{{C|" + factions[i].GetFormattedName() + "}}";
+                string expected = chinese ? "你在" + faction + "的声望下降了{{R|" + loss + "}}点"
+                    : "Your reputation with " + faction + " decreased by {{R|" + loss + "}}";
+                Check(lastPopup.Contains(expected) && The.Game.PlayerReputation.Get(factions[i]) == -loss,
+                    "Wrong curse reputation change: " + lastPopup + " / " + expected);
+            }
+            Check(lastPopup.IndexOf(factions[0].GetFormattedName(), StringComparison.Ordinal)
+                < lastPopup.IndexOf(factions[1].GetFormattedName(), StringComparison.Ordinal)
+                && The.Game.PlayerReputation.Get(factions[2]) == 0 && The.Game.PlayerReputation.Get(factions[3]) == 0
+                && (chinese ? lastPopup.EndsWith(StatusMark) && lastPopup.IndexOf(StatusMark, StringComparison.Ordinal) == lastPopup.LastIndexOf(StatusMark, StringComparison.Ordinal)
+                    : !lastPopup.Contains(StatusMark)), "Wrong curse faction order, standing, or marker.");
+            lastPopup = null;
+            Check(part.HandleEvent(evt) && lastPopup == null && curseAchievement == 1 && curseJournal == 1,
+                "The same death re-emitted a curse.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            table.SetValue(null, oldTable);
+            list.SetValue(null, oldList);
+            The.Game.PlayerReputation = oldRep;
+            if (chinese && oldSpice == null)
+                HistoricSpice.root.Remove("nativeTemplateReview");
+            else if (chinese)
+                HistoricSpice.root["nativeTemplateReview"] = oldSpice;
+            Stat.Rnd = oldRandom;
+            lastPopup = null;
+        }
+        System.Console.WriteLine("Water ritual curse: original faction penalties, popup order, achievement, and journal record.");
+    }
     private static readonly List<(string Text, bool IgnoreVisibility)> speechParticles = new List<(string, bool)>();
     private static Queue<int> councilSelection;
     private static readonly List<(string Title, string[] Options, char[] Keys)> councilMenus = new();
@@ -269,10 +373,11 @@ internal static partial class QuestPreviewProbe
         }
     }
 
-    private static void VerifyRewardAndSpeech(bool chinese, GameObject player, GameObject zealotObject, string workshop)
+    private static void VerifyRewardAndSpeech(bool chinese, GameObject player, GameObject zealotObject, string workshop, string catalog)
     {
         if (AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.KithAndKinRewardPatch") == null)
             return;
+        VerifyWaterRitualCurse(chinese, player, catalog);
 
         var finale = new KithAndKinFinale();
         const string dagger = "{{C|fixture dagger}}";

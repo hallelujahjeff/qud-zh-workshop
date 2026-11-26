@@ -16,6 +16,39 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Text;
     using XRL.World.Tinkering;
 
+    [HarmonyPatch(typeof(GivesRep), nameof(GivesRep.HandleEvent), new[] { typeof(BeforeDeathRemovalEvent) })]
+    internal static class WaterRitualCursePopupPatch
+    {
+        private const string Scope = "LOC-003107";
+        private const string StockHeader = "GivesRep Death Curse (fragment, appends PlayerReputation Modify Fragments)";
+
+        private static string Header(string original)
+            => CreatureNoticeText.TryText("Header", Scope, out string translated)
+                ? NativeParameterReplacers.StripRoundMarks(translated) + "\n\n" : original;
+
+        private static string Body(string original)
+            => CreatureNoticeText.TryText("Body", Scope, out string frame)
+                ? frame.StartReplace().SetArgument("body", NativeParameterReplacers.StripRoundMarks(original).TrimEnd(), Silent: true).ToString()
+                : original;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var lookup = AccessTools.Method(typeof(IComponent<GameObject>), "_S", new[] { typeof(string), typeof(string) });
+            var append = AccessTools.Method(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(string) });
+            int header = code.FindIndex(op => op.LoadsConstant(StockHeader));
+            int popup = code.FindIndex(op => op.operand is MethodInfo method && method.DeclaringType == typeof(Popup) && method.Name == nameof(Popup.Show));
+            if (header >= 0 && popup >= header + 12 && code[header + 2].Calls(lookup) && code[header + 3].Calls(append)
+                && code[popup - 8].Calls(AccessTools.Method(typeof(object), nameof(object.ToString)))
+                && PlaceNameGenerationPatch.Unlabelled(code[header + 3]) && PlaceNameGenerationPatch.Unlabelled(code[popup - 7]))
+            {
+                code.Insert(popup - 7, CodeInstruction.Call(typeof(WaterRitualCursePopupPatch), nameof(Body)));
+                code.Insert(header + 3, CodeInstruction.Call(typeof(WaterRitualCursePopupPatch), nameof(Header)));
+            }
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(SpindleNegotiation), nameof(SpindleNegotiation.FireEvent), new[] { typeof(Event) })]
     internal static class SpindleCouncilDisplayPatch
     {

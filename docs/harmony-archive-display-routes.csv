@@ -796,3 +796,6 @@
 0600AB7C,XRL.World.Parts.NightVision.HandleEvent,0.221.0,夜视设备停机中断,复用同一中断处理与中文模板。
 0600B840,XRL.World.Parts.Clockwork.FireEvent,0.222.0,发条机构崩解,双语实跑原电量阈值、可见性、红色日志及爆炸力度和归属。
 06009276,XRL.World.Parts.Physics.HandleEvent(ObjectEnteringCellEvent),0.222.0,月阶世界地图移动阻挡,双语实跑原阻挡逻辑和阻挡方，以及玩家日志和非玩家静默。
+06009B13,XRL.World.Parts.GivesRep.HandleEvent(BeforeDeathRemovalEvent),0.223.0,水礼破誓弹窗,双语实跑实际扣分、原派系顺序、声望色、成就及纪事，重复调用静默。
+06005CA3,XRL.World.VillageDynamicQuestContext.getQuestOriginZone,0.223.0,随机村庄任务返程地名,核对原地点标识及共享名称生成。
+06005CAA,XRL.World.VillageDynamicQuestContext.getSacredThings,0.223.0,随机村庄任务崇敬对象,双语实跑真实名单、未生成生灵和缺失默认值，保留原村史和值序。
