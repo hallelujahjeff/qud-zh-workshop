@@ -339,7 +339,10 @@ internal static partial class QuestPreviewProbe
         JournalAPI.InitializeObservations();
         var salum = JournalAPI.GetObservation("QudSalum");
         var reef = JournalAPI.GetObservation("MaqqomYd");
-        Check(JournalAPI.Observations.Count == 3 && JournalAPI.GetObservation("BrightsheolDream") != null
+        var dream = JournalAPI.GetObservation("BrightsheolDream");
+        string dreamText = chinese ? "守望者雷恩沃特声称，明暗界是一位住在纺锤顶端的炽天使的梦境。" + StatusMark
+            : "The shomer Rainwater claims that Brightsheol is the dream of a seraph who lives atop the Spindle.";
+        Check(JournalAPI.Observations.Count == 3 && dream.Text == dreamText && dream.Attributes.SequenceEqual(new[] { "gossip", "old" })
             && salum.Text == (chinese ? "卡德曾被称为萨卢姆。" : "Qud was once called Salum.")
             && salum.Rumor && !salum.Revealed && reef.Text == MaqqomSource && !reef.Revealed
             && reef.Tradable && reef.Time == now && reef.Category == "general" && reef.Attributes.SequenceEqual(new[] { "old" }),

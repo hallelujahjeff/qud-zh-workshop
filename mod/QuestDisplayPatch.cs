@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
@@ -12,6 +13,7 @@ using XRL.World;
 using XRL.World.Parts;
 using XRL.World.Quests;
 using XRL.World.Text;
+using XRL.World.Text.Attributes;
 using XRL.World.Text.Delegates;
 
 namespace HallelujahJeff.QudZhWorkshopProbe
@@ -100,6 +102,49 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         internal static ReplaceBuilder CarryQuest(ReplaceBuilder builder, Quest quest)
             => IsChinese ? builder.SetArgument(QuestAlias, quest, Silent: true) : builder;
+    }
+
+    [HasVariableReplacer(Lang = "zh")]
+    public static class QuestNarrativeReplacers
+    {
+        [VariableReplacer(new[] { "reviewZhQuestElement" })]
+        public static string Element(VariableContext context, SpiceContext spice)
+        {
+            string pool = context.GetParameter(0);
+            // A new player history exposes "elements" but may not have the legacy "@elements" list.
+            if (spice.Entity?.GetList("@elements").Count > 0)
+                return SpiceContextDelegates.ToString(context, spice, "nativeTemplateReview.elements.entity@elements[random]." + pool + ".!random");
+            return Strings._S("QudL10n.QuestJournal.Narrative Element Fallback", pool);
+        }
+    }
+
+    [HarmonyPatch(typeof(XRLGame), nameof(XRLGame.FinishQuest), new[] { typeof(Quest) })]
+    internal static class QuestNarrativePatch
+    {
+        private static string Narrative(string original, Quest quest, string field)
+            => quest.ID == null ? original : ClassicInterfaceText.Find("QudNativeReview Quest " + field + " " + quest.ID, original) ?? original;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var fields = new[] { AccessTools.Field(typeof(Quest), nameof(Quest.Accomplishment)),
+                AccessTools.Field(typeof(Quest), nameof(Quest.Hagiograph)), AccessTools.Field(typeof(Quest), nameof(Quest.Gospel)) };
+            var journal = AccessTools.Method(typeof(Qud.API.JournalAPI), nameof(Qud.API.JournalAPI.AddAccomplishment));
+            int first = code.FindIndex(op => op.LoadsField(fields[0]));
+            int last = code.FindLastIndex(op => op.Calls(journal));
+            if (first < 0 || last <= first)
+                return code;
+            var reads = Enumerable.Range(first, last - first).Where(i => fields.Any(field => code[i].LoadsField(field))
+                && !(code[i + 1].operand is MethodInfo method && method.Name == "IsNullOrEmpty")).ToArray();
+            if (reads.Length != 6)
+                return code;
+            foreach (int i in reads.Reverse())
+                code.InsertRange(i + 1, new[] {
+                    new CodeInstruction(OpCodes.Ldarg_1), new CodeInstruction(OpCodes.Ldstr, ((FieldInfo)code[i].operand).Name),
+                    CodeInstruction.Call(typeof(QuestNarrativePatch), nameof(Narrative)),
+                });
+            return code;
+        }
     }
 
     [HarmonyPatch]

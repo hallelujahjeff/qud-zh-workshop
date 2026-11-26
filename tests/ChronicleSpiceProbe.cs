@@ -27,6 +27,134 @@ using Strings = XRL.Language.Strings;
 
 internal static partial class QuestPreviewProbe
 {
+    private static void VerifyQuestNarrativeOutputs(bool chinese, string catalog, string gameData, string workshop)
+    {
+        const string prefix = "QudNativeReview Quest ";
+        var entries = XElement.Load(catalog).Elements("string")
+            .Where(node => ((string)node.Attribute("Context") ?? "").StartsWith(prefix, StringComparison.Ordinal))
+            .ToDictionary(node => ((string)node.Attribute("Context"), (string)node.Attribute("ID")), node => (string)node.Attribute("Value"));
+        if (entries.Count == 0)
+            return;
+        var bind = AccessTools.DeclaredMethod(typeof(HallelujahJeff.QudZhWorkshopProbe.QuestNarrativePatch), "Narrative");
+        var finish = AccessTools.DeclaredMethod(typeof(XRLGame), nameof(XRLGame.FinishQuest), new[] { typeof(Quest) });
+        var instructions = PatchProcessor.GetCurrentInstructions(finish);
+        Check(instructions.Count(op => op.Calls(bind)) == 6
+            && instructions.Count(op => op.Calls(AccessTools.Method(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment)))) == 2,
+            "Quest completion did not retain both original journal writes and six narrative arguments.");
+
+        var formerCore = XRLCore.Core;
+        var formerGender = Gender.Genders;
+        var formerPlayerPronouns = PronounSet.DefaultPlayer;
+        var formerNotes = JournalAPI.Accomplishments;
+        var formerRandom = (Stat.Rnd, Stat.Rand, Stat.Rnd4);
+        var core = Blank<XRLCore>();
+        var game = core.Game = Blank<XRLGame>();
+        game.sultanHistory = new History(0L);
+        game.StringGameState = new Dictionary<string, string>();
+        game.IntGameState = new Dictionary<string, int>();
+        game.RegisteredEvents = EventRegistry.Get();
+        game.PlayerName = "岚";
+        var body = new GameObject { Render = new Render { DisplayName = "岚" }, GenderName = "male", PronounSetName = "" };
+        GC.SuppressFinalize(body);
+        body.SetBlueprint(new GameObjectBlueprint { Name = "quest narrator fixture" });
+        game.Player = new GamePlayer { _Body = body };
+        Gender.Genders = new StringMap<Gender> { ["male"] = new Gender("male", _Subjective: "he", _Objective: "him", _PossessiveAdjective: "his") };
+        PronounSet.DefaultPlayer = new PronounSet(_Subjective: "you", _Objective: "you", _PossessiveAdjective: "your");
+        XRLCore.Core = core;
+        JournalAPI.Accomplishments = new List<JournalAccomplishment>();
+
+        string Select(Quest quest, string field, string raw) => (string)bind.Invoke(null, new object[] { raw, quest, field });
+        (JournalAccomplishment Note, int World, int Choice, int History) Write(string accomplishment, string mural, string gospel,
+            MuralWeight weight)
+        {
+            JournalAPI.Accomplishments.Clear();
+            Stat.Rnd = new Random(11);
+            Stat.Rand = new Random(13);
+            Stat.Rnd4 = new Random(17);
+            JournalAPI.AddAccomplishment(accomplishment, mural, gospel, muralWeight: weight, revealed: false);
+            return (JournalAPI.Accomplishments.Single(), Stat.Rnd.Next(), Stat.Rand.Next(), Stat.Rnd4.Next());
+        }
+
+        try
+        {
+            var fields = new[] { "Accomplishment", "Hagiograph", "Gospel" };
+            int checkedFields = 0;
+            foreach (string file in new[] { Path.Combine(gameData, "Quests.xml"), Path.Combine(workshop, "Quests.xml") })
+            foreach (var row in XElement.Load(file).Elements("quest"))
+            {
+                string id = (string)row.Attribute("ID") ?? (string)row.Attribute("Name");
+                string[] raw = fields.Select(field => (string)row.Attribute(field)).ToArray();
+                if (raw.All(string.IsNullOrEmpty))
+                    continue;
+                var quest = new Quest { ID = id, Accomplishment = raw[0], Hagiograph = raw[1], Gospel = raw[2] };
+                string[] selected = fields.Select((field, index) => Select(quest, field, raw[index])).ToArray();
+                for (int i = 0; i < fields.Length; ++i)
+                {
+                    if (string.IsNullOrEmpty(raw[i]))
+                    {
+                        Check(selected[i] == raw[i], "Quest narrative added an absent field: " + id + " / " + fields[i]);
+                        continue;
+                    }
+                    Check(entries.TryGetValue((prefix + fields[i] + " " + id, raw[i]), out string reviewed)
+                        && selected[i] == (chinese ? reviewed : raw[i]), "The original quest XML field did not match its output: " + id + " / " + fields[i]);
+                    checkedFields++;
+                }
+                if (string.IsNullOrEmpty(raw[0]) || (!chinese && file != Path.Combine(gameData, "Quests.xml")))
+                    continue;
+                string Mural(string template) => template.StartReplace().SetArgument("them", "him", Silent: true)
+                    .SetArgument("their", "his", Silent: true).ToString();
+                expectStockQuestGospelDiagnostic = id == "Petals on the Wind";
+                var weight = string.IsNullOrEmpty(raw[1]) ? MuralWeight.Nil : MuralWeight.High;
+                var baseline = Write(raw[0], Mural(raw[1] ?? raw[0]), raw[2], weight);
+                var display = Write(selected[0], Mural(selected[1] ?? selected[0]), selected[2], weight);
+                expectStockQuestGospelDiagnostic = false;
+                Check((baseline.World, baseline.Choice, baseline.History) == (display.World, display.Choice, display.History)
+                    && display.Note.MuralWeight == weight && !display.Note.Revealed
+                    && (quest.Accomplishment, quest.Hagiograph, quest.Gospel) == (raw[0], raw[1], raw[2]),
+                    "Quest narrative changed the original draw, metadata or stored quest: " + id);
+                if (chinese)
+                {
+                    string[] text = { display.Note.Text, display.Note.MuralText, display.Note.GospelText };
+                    Check(string.IsNullOrEmpty(raw[2]) == string.IsNullOrEmpty(display.Note.GospelText)
+                        && text.Where(value => !string.IsNullOrEmpty(value)).All(value => value.EndsWith(StatusMark, StringComparison.Ordinal) && HasChinese(value)
+                        && !value.Contains("=spice:") && !value.Contains("<undefined")
+                        && !Regex.IsMatch(value, @"\b(his|hers|him|her|its|either|it)\b", RegexOptions.IgnoreCase)),
+                        "A Chinese quest record has unresolved text: " + id + " / " + string.Join(" / ", text));
+                }
+                else
+                    Check((baseline.Note.Text, baseline.Note.MuralText, baseline.Note.GospelText)
+                        == (display.Note.Text, display.Note.MuralText, display.Note.GospelText), "English quest narrative changed: " + id);
+                if (chinese && selected[2]?.Contains("reviewZhQuestElement") == true)
+                {
+                    var playerHistory = game.sultanHistory.GetEntity("Player").events[0].addedListProperties;
+                    playerHistory["@elements"] = new List<string> { "glass" };
+                    var originalHistory = Write(raw[0], Mural(raw[1]), raw[2], weight);
+                    var reviewedHistory = Write(selected[0], Mural(selected[1]), selected[2], weight);
+                    playerHistory.Remove("@elements");
+                    Check(originalHistory.History == reviewedHistory.History && reviewedHistory.Note.GospelText.Contains(StatusMark)
+                        && !reviewedHistory.Note.GospelText.Contains("<undefined") && !reviewedHistory.Note.GospelText.Contains("reviewZhQuestElement"),
+                        "The stock history element draw was not preserved: " + id);
+                }
+            }
+            Check(checkedFields == entries.Count, "Quest narrative coverage differs from the two XML inputs: " + checkedFields);
+            var unknown = new Quest { ID = "Kith and Kin", Gospel = "custom journal text" };
+            Check(Select(unknown, "Gospel", unknown.Gospel) == unknown.Gospel, "A custom quest narrative was overwritten.");
+            var capitalize = AccessTools.DeclaredMethod(typeof(JournalAPI), "FinalizeEntryText");
+            string finalized = (string)capitalize.Invoke(null, new object[] { chinese ? "q型机密见闻" : "a rumor" });
+            Check(finalized == (chinese ? "q型机密见闻" : "A rumor"), "The rumor finalization changed its language-specific casing.");
+        }
+        finally
+        {
+            expectStockQuestGospelDiagnostic = false;
+            JournalAPI.Accomplishments = formerNotes;
+            Gender.Genders = formerGender;
+            PronounSet.DefaultPlayer = formerPlayerPronouns;
+            (Stat.Rnd, Stat.Rand, Stat.Rnd4) = formerRandom;
+            XRLCore.Core = formerCore;
+        }
+        Console.WriteLine("Quest narrative: 114 stock and language-pack fields, three journal outputs, original random draws and rumor finalization.");
+    }
+
     private static void VerifyEpitaphs(bool chinese)
     {
         const string family = "Epitaph Fixture";

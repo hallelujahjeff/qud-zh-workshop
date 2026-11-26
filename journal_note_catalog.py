@@ -1,6 +1,7 @@
 """Stage the reviewed observation and map-marker display strings."""
 
 from xml.etree import ElementTree as ET
+import re
 
 from native_template_catalog import source_index, value
 from quest_catalog import CLEAN
@@ -17,10 +18,14 @@ TAB = "QudL10n Journal Tab"
 RUMOR = "Gossip and Lore"
 CARAVAN_TEXT = "A {{w|dromad}} caravan"
 MAQQOM_TEXT = "The Palladium Reef was once called Maqqom Yd, the Place outside Itself."
+BRIGHTSHEOL_DREAM = "The shomer Rainwater claims that Brightsheol is the dream of a seraph who lives atop the Spindle."
 CLASSIC = "QudL10n.QuestJournal.Journal"
 PLACE_RENAMED = "QudL10n.RightPanelLog.LOC-006303"
 PLACE_NAMED = "QudL10n.RightPanelLog.LOC-006310"
 PLACE_NAME_RECORDS = "QudL10n.LOC-006305"
+QUEST_NARRATIVE = "QudNativeReview Quest "
+QUEST_NARRATIVE_ELEMENTS = "QudL10n.QuestJournal.Narrative Element Fallback"
+FINALIZE_ENTRY = "Journal - Finalize entry text"
 CLASSIC_DISPLAYS = {
     CLASSIC: ("[ {{W|Journal}} ]", "Exit", "Tabs", "Delete", " {{W|del}} - Delete ", "AddDelete", "RenameAction",
               "RenamePlace", "Enter a name for this location.", "Entry text", "Are you sure you want to delete this entry?"),
@@ -58,6 +63,19 @@ def add(catalog, merged):
     spotted = "You spot a {{w|dromad}} caravan."
     write(SPOTTED, spotted, reviewed(SPOTTED, spotted).replace("单峰商旅", reviewed_species) + MARK)
     write(OBSERVATION, MAQQOM_TEXT, reviewed(OBSERVATION, MAQQOM_TEXT))
+    write("Journal - Observations", BRIGHTSHEOL_DREAM, reviewed("QudL10n.QuestJournal.SavedObservation", BRIGHTSHEOL_DREAM) + MARK)
+    write(FINALIZE_ENTRY, "=text|capitalize=", reviewed(FINALIZE_ENTRY, "=text|capitalize="))
+    for key, text in (("weddingConditions", "在众人的祝福中"), ("adjectives", "过人"), ("practices", "举行仪式")):
+        write(QUEST_NARRATIVE_ELEMENTS, key, text)
+    for scope, key in source:
+        if scope.startswith(QUEST_NARRATIVE):
+            text = reviewed(scope, key).replace("贝拉赫", "贝拉")
+            if scope == QUEST_NARRATIVE + "Gospel Kith and Kin":
+                text = text.replace("=historyName=", "=name=").replace(
+                    "=quality=", "=spice:nativeTemplateReview.elements.entity@elements[random].adjectives.!random=")
+            text = re.sub(r"=spice:nativeTemplateReview\.elements\.entity@elements\[random\]\.([a-zA-Z]+)\.!random=",
+                          r"=spice.reviewZhQuestElement:\1=", text)
+            write(scope, key, text + MARK)
     for label in ("Locations", RUMOR, "Chronology", "General Notes", "Recipes"):
         write(TAB, label, reviewed(TAB, label))
     for scope, raw in ((REVEAL, "Observation"), (CHAVVAH, "You discover =note.text|initLowerIfArticle=!"),

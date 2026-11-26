@@ -617,6 +617,8 @@ internal static partial class QuestPreviewProbe
         }
     }
 
+    private static bool expectStockQuestGospelDiagnostic;
+
     private sealed class ProbeLogHandler : UnityEngine.ILogHandler
     {
         public void LogFormat(UnityEngine.LogType level, UnityEngine.Object context, string format, params object[] args)
@@ -624,6 +626,8 @@ internal static partial class QuestPreviewProbe
             if (level == UnityEngine.LogType.Error || level == UnityEngine.LogType.Exception)
             {
                 string diagnostic = string.Format(format, args);
+                if (expectStockQuestGospelDiagnostic && diagnostic.Contains("in spice.commonPhrases.strange.!random.article wasn't a node"))
+                    return;
                 if (expectStockRevivalWarning && diagnostic.Contains("Message Expect RestoreOnDeath, AppendEffect v2"))
                     return;
                 if (expectStockLovesickWarning && diagnostic.Contains("No post processor by key '*sob*}}' found."))
@@ -953,6 +957,7 @@ internal static partial class QuestPreviewProbe
                 VerifyGossipSharing(chinese, Path.GetDirectoryName(auditPath));
                 VerifyPsycheRewards(chinese);
                 VerifyJoppaLandmarks(chinese, gameData, workshop);
+                VerifyQuestNarrativeOutputs(chinese, catalog, gameData, workshop);
             });
             string cookbookTitle = VerifyCookbookTitles(chinese, gameData, workshop, catalog, markovDialogueFrames);
             VerifyCampfireIngredients(chinese, gameData, workshop, cookbookTitle);

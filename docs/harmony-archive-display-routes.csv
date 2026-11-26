@@ -625,3 +625,7 @@
 0600A7E9,XRL.World.Parts.DiThermoBeam.FlipBeam,0.201.0,双温光束名称,保留翻转条件下的原名称及冷热配色。
 0600997B,XRL.World.Parts.MoltingBasilisk.SyncState,0.201.0,蜕皮蛇怪检视,运行躯壳和生物状态。仅在玩家检视与名称显示时投射审校译文。
 0600A93A,XRL.World.Parts.Gaslight..ctor,0.201.0,气灯武器充能名称,双语验证原版三种气灯武器的充能及耗尽名称。兼容语言包里的已本地化字段。
+060036F2,XRL.XRLGame.FinishQuest,0.202.0,完成任务的纪事与尾声记述,在两条原日志写入路径接入三种正文。核对原版及语言包字段、缺省字段、随机流和自定义回退。
+0600279D,Qud.API.JournalAPI.FinalizeEntryText,0.202.0,传闻正文大小写,中文正文以原大小写入库。双语运行原模板出口确认。
+0600279F,Qud.API.JournalAPI.InitializeObservations,0.202.0,固定见闻初始化,原版三条见闻的标识和数量经双语验证。明暗界用词及钯礁的显示和揭示已核对。
+060065C2,XRL.World.Quest.ShowFinishStepPopup,0.202.0,已有步骤完成显示,复验零经验和有经验两条原分支。核对弹窗与日志顺序、任务和步骤颜色及数值。
