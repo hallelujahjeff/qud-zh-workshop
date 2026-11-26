@@ -20,6 +20,7 @@ using XRL.Liquids;
 using XRL.Rules;
 using XRL.UI;
 using XRL.World;
+using XRL.World.Anatomy;
 using XRL.World.Capabilities;
 using XRL.World.Conversations;
 using XRL.World.Conversations.Parts;
@@ -45,6 +46,16 @@ internal static partial class QuestPreviewProbe
     private static string[] savedDiagnosticMods;
     private static List<GameObject> offeringInventory;
     private static int offeringJournalUpdates;
+    private static GameObject adjectiveImplantActor;
+    private static bool adjectiveHasImplant;
+    private static GameObject interactionActor;
+    private static GameObject influenceTarget;
+    private static string interactionFailure;
+    private static string influenceRefusal;
+    private static BodyPart interactionHands;
+    private static bool fixtureFlightMatches;
+    private static bool fixturePhaseMatches;
+    private static int observedPhaseChecks;
 
     private static bool CaptureImportantPrompt(string Message, ref DialogResult __result)
     {
@@ -710,6 +721,191 @@ internal static partial class QuestPreviewProbe
             poweredFixture = null;
         }
         System.Console.WriteLine("Step sower: native acquisition and copied wall fields, name, description, original look template and custom fallback.");
+    }
+
+    private static bool NameFixtureHasImplant(GameObject __instance, ref bool __result)
+    {
+        if (__instance != adjectiveImplantActor)
+            return true;
+        __result = adjectiveHasImplant;
+        return false;
+    }
+
+    private static void VerifyEquipmentNameSuffixes(bool chinese)
+    {
+        var item = CookbookObject("Adjective source fixture", chinese ? "饰品" : "ornament");
+        item.GenderName = "neuter";
+        var fixture = new Harmony("hallelujahjeff.qud.zh.equipment.adjective.fixture");
+        GetDisplayNameEvent Render(IPart part, bool sort = false)
+        {
+            var display = new GetDisplayNameEvent { Object = item, Visible = true, ForSort = sort, AsIfKnown = true };
+            display.DB.Reset();
+            part.HandleEvent(display);
+            return display;
+        }
+        try
+        {
+            fixture.Patch(AccessTools.Method(typeof(GameObject), nameof(GameObject.AnyInstalledCybernetics), Type.EmptyTypes),
+                prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(NameFixtureHasImplant))));
+            adjectiveImplantActor = item;
+            const string rawImplant = "{{implanted|implanted}}";
+            const string zhImplant = "{{implanted|已植入}}";
+            var implants = new CyberneticsHasRandomImplants { ParentObject = item };
+            Check(implants.Adjective == (chinese ? zhImplant : rawImplant), "The existing default implant string was not loaded.");
+            implants.AdjectiveOrder = 76;
+            foreach (bool installed in new[] { false, true })
+            {
+                adjectiveHasImplant = installed;
+                foreach (string key in new[] { rawImplant, "Custom implant label" })
+                {
+                    implants.Adjective = key;
+                    string expected = chinese && key == rawImplant ? zhImplant : key;
+                    var shown = Render(implants);
+                    var sorted = Render(implants, sort: true);
+                    Check(installed ? shown.DB[expected] == -424 && sorted.DB[key] == -424 && implants.Adjective == key
+                        : shown.DB.Count == 0 && sorted.DB.Count == 0, "The implant display changed the original gate, value or order.");
+                }
+            }
+            const string pattern = "{{r-b-W-y sequence|";
+            var jewel = new ModJewelEncrusted { ParentObject = item, bNamed = true };
+            foreach (string adjective in new[] { "jewel-encrusted", "Authored sparkle" })
+            {
+                string key = pattern + adjective + "}}";
+                jewel.adjColored = key;
+                string expected = chinese && adjective == "jewel-encrusted" ? pattern + "镶宝石的}}" : key;
+                Check(Render(jewel).DB[expected] == -520 && Render(jewel, sort: true).DB[key] == -520 && jewel.adjColored == key,
+                    "The jeweled modifier changed its cached label, color sequence or original order.");
+            }
+            jewel.bNamed = false;
+            string colored = Render(jewel).DB.Keys.Single();
+            Check(jewel.bNamed && jewel.adjColored == colored && colored.EndsWith(chinese ? " sequence|镶宝石的}}" : " sequence|jewel-encrusted}}")
+                && Render(jewel).DB.Keys.Single() == colored, "The original jewel sequence did not stay stable after display.");
+        }
+        finally
+        {
+            adjectiveImplantActor = null;
+            fixture.UnpatchAll(fixture.Id);
+        }
+
+        var description = new Description { _Short = "Previous pooled text." };
+        description.Reset();
+        description.ParentObject = item;
+        Check(description._Short == "A really ugly specimen." && description.GetShortDescription(AsIfKnown: true)
+            == (chinese ? "一个相当难看的标本。" : "A really ugly specimen."), "The reset short description bypassed its native translation.");
+        System.Console.WriteLine("Equipment names: original default and cached cybernetics and jewel text, colors, order, and description reset.");
+    }
+
+    private static bool CaptureInteractionFailure(GameObject __instance, string msg, ref bool __result)
+    {
+        if (__instance != interactionActor)
+            return true;
+        interactionFailure = msg;
+        __result = false;
+        return false;
+    }
+
+    private static bool FixtureFlightMatches(GameObject __instance, ref bool __result)
+    {
+        if (__instance != interactionActor)
+            return true;
+        __result = fixtureFlightMatches;
+        return false;
+    }
+
+    private static bool FixturePhaseMatches(GameObject __instance, ref bool __result)
+    {
+        if (__instance != interactionActor)
+            return true;
+        observedPhaseChecks++;
+        __result = fixturePhaseMatches;
+        return false;
+    }
+
+    private static bool FixtureInteractionHands(GameObject __instance, string Type, ref BodyPart __result)
+    {
+        if (__instance != interactionActor || Type != "Hands")
+            return true;
+        __result = interactionHands;
+        return false;
+    }
+
+    private static bool FixtureInfluenceRefusal(GameObject __instance, ref string FailureMessage, ref bool __result)
+    {
+        if (__instance != influenceTarget)
+            return true;
+        FailureMessage = influenceRefusal;
+        __result = false;
+        return false;
+    }
+
+    private static void VerifyInteractionGuards(bool chinese, GameObject player)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.interaction.guards.fixture");
+        void Prefix(MethodBase target, string name)
+            => fixture.Patch(target, prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), name)));
+        try
+        {
+            interactionActor = player;
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.Fail), new[] { typeof(string) }), nameof(CaptureInteractionFailure));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.FlightMatches), new[] { typeof(GameObject) }), nameof(FixtureFlightMatches));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.PhaseMatches), new[] { typeof(GameObject) }), nameof(FixturePhaseMatches));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.GetFirstBodyPart), new[] { typeof(string) }), nameof(FixtureInteractionHands));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.CheckInfluence),
+                new[] { typeof(string).MakeByRefType(), typeof(string), typeof(GameObject), typeof(bool) }), nameof(FixtureInfluenceRefusal));
+            var item = CookbookObject("Armed mine fixture", chinese ? "{{R|地雷}}" : "{{R|mine}}");
+            item.GenderName = "neuter";
+            item.Physics = new Physics { ParentObject = item };
+            var mine = new Tinkering_Mine { ParentObject = item };
+            var guard = AccessTools.DeclaredMethod(typeof(Tinkering_Mine), "CheckInteraction");
+            bool Interact() => (bool)guard.Invoke(mine, new object[] { player });
+            interactionFailure = null;
+            observedPhaseChecks = 0;
+            fixtureFlightMatches = fixturePhaseMatches = false;
+            string mineName = item.t();
+            Check(!Interact() && observedPhaseChecks == 0 && interactionFailure == (chinese ? "你够不到{{R|地雷}}。" + StatusMark
+                : "You cannot reach " + mineName + "."), "Flight refusal lost its original priority or target: " + interactionFailure);
+            fixtureFlightMatches = true;
+            foreach (var (hand, raw, text) in new[] {
+                ((BodyPart)null, "appendages", "肢体"), (new BodyPart { Name = "left hand", IgnorePosition = true, Abstract = true }, "left hand", "左侧手部"),
+            })
+            {
+                interactionHands = hand;
+                interactionFailure = null;
+                Check(!Interact() && interactionFailure == (chinese ? "你的" + text + "径直穿过了{{R|地雷}}。" + StatusMark
+                    : "Your " + raw + " pass through " + mineName + "."), "Phase refusal lost the original body part or target: " + interactionFailure);
+            }
+            interactionFailure = null;
+            item.Physics._InInventory = player;
+            Check(Interact() && interactionFailure == null && observedPhaseChecks == 2, "Carrying a mine changed the stock bypass.");
+
+            influenceTarget = CookbookObject("Influence fixture", chinese ? "{{C|岗哨}}" : "{{C|watchman}}");
+            influenceTarget.GenderName = "neuter";
+            foreach (var (source, translated) in new[] {
+                ("=subject.T's= commitment to =pronouns.possessive= cause is unwavering.", "岗哨对自己所信奉的事业毫不动摇。"),
+                ("=subject.T= =verb:are= insensible to your blandishments.", "岗哨对你的甜言蜜语无动于衷。"),
+                ("The place where a mind should be is blank and smooth in =subject.t=.", "岗哨本该有心智的地方光滑空白，什么也没有。"),
+                ("The tonic has no effect on =subject.t=.", "药剂对岗哨不起作用。"),
+                ("Custom refusal.", "Custom refusal."),
+            })
+            {
+                influenceRefusal = source;
+                interactionFailure = null;
+                string expected = chinese && translated != source ? translated + StatusMark
+                    : GameText.VariableReplace(source, influenceTarget, (GameObject)null, StripColors: true);
+                Check(!influenceTarget.CheckInfluence("Fixture", player) && interactionFailure == expected,
+                    "The original influence failure lost its text or fallback: " + interactionFailure);
+            }
+            interactionFailure = null;
+            Check(!influenceTarget.CheckInfluence("Fixture", item) && interactionFailure == null, "A non-player influence attempt displayed a failure.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            interactionActor = null;
+            interactionHands = null;
+            influenceTarget = null;
+        }
+        System.Console.WriteLine("Interaction guards: original flight, phase, holder and four influence templates with custom and NPC fallback.");
     }
 
     private static void VerifyEquipmentCaptions(bool chinese)

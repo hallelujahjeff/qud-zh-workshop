@@ -5,6 +5,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Linq;
     using System.Reflection;
     using System.Reflection.Emit;
+    using System.Runtime.CompilerServices;
     using System.Text.RegularExpressions;
     using ConsoleLib.Console;
     using HarmonyLib;
@@ -38,6 +39,81 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal static string Lookup(string original, string scope)
             => QuestText.IsChinese && !string.IsNullOrEmpty(original) && Strings.TryGetString(scope, original, out string text)
                 ? text : original;
+    }
+
+    internal static class SludgeDisplayText
+    {
+        private const string Scope = "QudL10n SoupSludge complete name";
+        private static readonly ConditionalWeakTable<SoupSludge, Dictionary<string, string>> Captures = new();
+
+        internal static string Species(string raw) => ClassicInterfaceText.Find(Scope, raw);
+
+        internal static string Resolve(SoupSludge sludge, string raw)
+            => Captures.TryGetValue(sludge, out var captured) && captured.TryGetValue(raw, out string localized) ? localized : null;
+
+        internal static void Remember(SoupSludge sludge, string raw, string localized)
+            => Captures.GetOrCreateValue(sludge)[raw] = localized;
+
+        internal static string Name(GameObject item, string raw)
+        {
+            if (raw.IndexOf("sludge", StringComparison.OrdinalIgnoreCase) < 0 || item.GetPart<SoupSludge>() is not SoupSludge sludge
+                || sludge.ComponentLiquids.Count == 0)
+                return null;
+            if (Resolve(sludge, raw) is string name)
+                return name;
+            string common = SoupSludge.GetPrefix(sludge.ComponentLiquids.Count) + "sludge";
+            return !item.HasProperName && string.Equals(raw, common, StringComparison.OrdinalIgnoreCase) ? Species(raw) : null;
+        }
+    }
+
+    [HarmonyPatch(typeof(SoupSludge), nameof(SoupSludge.CatalyzeName))]
+    internal static class SludgeCatalysisNamePatch
+    {
+        private static string Record(string source, string previous, string next, StringComparison comparison, bool titleCase, SoupSludge sludge)
+        {
+            string result = global::Extensions.Replace(source, previous, next, comparison, titleCase);
+            if (QuestText.IsChinese && source.IndexOf(previous, comparison) >= 0 && SludgeDisplayText.Species(next) is string species)
+            {
+                string localized = global::Extensions.Replace(source, previous, NativeParameterReplacers.StripRoundMarks(species),
+                    comparison, RespectTitleCase: false);
+                SludgeDisplayText.Remember(sludge, result, NativeParameterReplacers.StripRoundMarks(localized) + CombatNoticeText.Mark);
+            }
+            return result;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var replace = AccessTools.DeclaredMethod(typeof(global::Extensions), nameof(global::Extensions.Replace),
+                new[] { typeof(string), typeof(string), typeof(string), typeof(StringComparison), typeof(bool) });
+            for (int index = code.Count - 1; index >= 0; index--)
+            {
+                if (!code[index].Calls(replace) || !PlaceNameGenerationPatch.Unlabelled(code[index]))
+                    continue;
+                code[index] = CodeInstruction.Call(typeof(SludgeCatalysisNamePatch), nameof(Record));
+                code.Insert(index, new CodeInstruction(OpCodes.Ldarg_0));
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(SocialRoles), nameof(SocialRoles.HandleEvent), new[] { typeof(GetDisplayNameEvent) })]
+    internal static class SludgeRoleDisplayPatch
+    {
+        private static string Present(string raw, SocialRoles roles, GetDisplayNameEvent display)
+            => QuestText.IsChinese && !display.ForSort && roles.ParentObject.GetPart<SoupSludge>() is SoupSludge sludge
+                ? SludgeDisplayText.Resolve(sludge, raw) ?? raw : raw;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var item = AccessTools.PropertyGetter(typeof(List<string>), "Item");
+            int index = code.FindIndex(op => op.Calls(item)) + 1;
+            if (index > 0 && index < code.Count && PlaceNameGenerationPatch.Unlabelled(code[index]))
+                code.InsertRange(index, new[] { new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldarg_1),
+                    CodeInstruction.Call(typeof(SludgeRoleDisplayPatch), nameof(Present)) });
+            return code;
+        }
     }
 
     [HarmonyPatch]

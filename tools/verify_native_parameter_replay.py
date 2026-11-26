@@ -23,8 +23,8 @@ from remaining_notice_catalog import (ASCENSION_CABLE_FAILURES, ASCENSION_PARTY,
                                       CAMPFIRE_MEAL, CLONE_NAME, DISGUISE, EQUIP_DROP_ERROR, GOLEM_COMPLETION_RAW,
                                       GOLEM_DESCRIPTION, GRAFT_DETAILS, IDENTIFICATION, INVENTORY_ABILITY, MUTATION_RULE,
                                       BAETYL_OFFER, CHERUB_DESC, CHERUB_NAME, CLOCKWORK_SCOPE, CONFIGURED_COMBAT_SCOPES, DEVICE_MENU,
-                                      ELECTRICAL_SUPPLY_TITLE, EXPANDED_SLOTS, LIQUID_SURFACE, LOAD_ERROR_SUMMARY,
-                                      MINER_NAME, STATUE_NAME, STRIDE_EXTRUSION, WALL_SNAPSHOT,
+                                      ELECTRICAL_SUPPLY_TITLE, EXPANDED_SLOTS, INFLUENCE_FAILURE, LIQUID_SURFACE,
+                                      LOAD_ERROR_SUMMARY, MINE_INTERACTION, MINER_NAME, STATUE_NAME, STRIDE_EXTRUSION, WALL_SNAPSHOT,
                                       NECTAR_SCOPE, NIGHT_VISION_SCOPE, PART_INTERACTIONS, QUEST_STEP_ERROR,
                                       REACTION_SCOPES, REGENERATION, SAVE_MISSING, UBERNOSTRUM, WATER_RITUAL_CURSE,
                                       SURVIVAL_DISPLAY, TRAINING_BOOK, TRANSMUTATION_FRAMES)
@@ -417,6 +417,8 @@ def verify(game, merged, review, audit, out, payload):
                          or key[0] == "Manage Equipment Set Header")
                      and (text.endswith(STATUS_MARK) or key[0].endswith(" default name"))}
     typed_runtime.update((DEVICE_MENU, key) for key in ("DeployInfrastructure", "RecallVehicle", "RepairVehicle"))
+    typed_runtime.update((MINE_INTERACTION, key) for key in ("ReachInteraction", "PhaseInteraction"))
+    runtime_only.add(INFLUENCE_FAILURE)
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
                 and case["context"] not in runtime_only and (case["context"], case["id"]) not in typed_runtime]
     for index, case in enumerate(fixtures):

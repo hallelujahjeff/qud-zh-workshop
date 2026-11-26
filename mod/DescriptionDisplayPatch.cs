@@ -138,6 +138,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 new[] { typeof(GetDisplayNameEvent) });
             yield return AccessTools.DeclaredMethod(typeof(SizeAdjective), nameof(SizeAdjective.HandleEvent),
                 new[] { typeof(GetDisplayNameEvent) });
+            yield return AccessTools.DeclaredMethod(typeof(CyberneticsHasRandomImplants), nameof(CyberneticsHasRandomImplants.HandleEvent),
+                new[] { typeof(GetDisplayNameEvent) });
+            yield return AccessTools.DeclaredMethod(typeof(ModJewelEncrusted), nameof(ModJewelEncrusted.HandleEvent),
+                new[] { typeof(GetDisplayNameEvent) });
         }
 
         private static void Add(GetDisplayNameEvent display, string adjective, int order)
@@ -159,12 +163,31 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             display.ApplySizeAdjective(adjective, priority, order);
         }
 
+        private static void Implant(GetDisplayNameEvent display, string adjective, int order)
+            => display.AddAdjective(display.ForSort ? adjective : ClassicInterfaceText.Compact("Cybernetics RandomCyberImplant", adjective), order);
+
+        private static void Jewel(GetDisplayNameEvent display, string adjective, int order)
+        {
+            const string source = "jewel-encrusted";
+            if (!display.ForSort && adjective?.StartsWith("{{", StringComparison.Ordinal) == true
+                && adjective.EndsWith(" sequence|" + source + "}}", StringComparison.Ordinal)
+                && ClassicInterfaceText.Find("ModJewelEncrusted Display Adjective", source) is string localized)
+                adjective = adjective[..^(source.Length + 2)] + NativeParameterReplacers.StripRoundMarks(localized) + "}}";
+            display.AddAdjective(adjective, order);
+        }
+
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             bool size = original.DeclaringType == typeof(SizeAdjective);
             string method = size ? nameof(GetDisplayNameEvent.ApplySizeAdjective) : nameof(GetDisplayNameEvent.AddAdjective);
             return instructions.MethodReplacer(AccessTools.DeclaredMethod(typeof(GetDisplayNameEvent), method),
-                AccessTools.DeclaredMethod(typeof(EquipmentAdjectiveDisplayPatch), size ? nameof(Size) : nameof(Add)));
+                AccessTools.DeclaredMethod(typeof(EquipmentAdjectiveDisplayPatch), original.DeclaringType.Name switch
+                {
+                    nameof(SizeAdjective) => nameof(Size),
+                    nameof(CyberneticsHasRandomImplants) => nameof(Implant),
+                    nameof(ModJewelEncrusted) => nameof(Jewel),
+                    _ => nameof(Add),
+                }));
         }
     }
 
@@ -544,6 +567,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (!QuestText.IsChinese || string.IsNullOrEmpty(raw))
                 return raw;
+            if (raw == "A really ugly specimen." && ClassicInterfaceText.Find("Description Default Text", raw) is string defaultText)
+                return defaultText;
             if (raw == description._Short && description.ParentObject is GameObject parent
                 && (CherubDisplayText.Description(parent, raw) ?? MechanicalDescriptionText.Description(parent, raw)
                     ?? GeneratedObjectText.Description(parent, raw)) is string generated)

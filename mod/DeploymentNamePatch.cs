@@ -64,6 +64,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (raw != item.Render?.DisplayName)
                 return null;
+            if (SludgeDisplayText.Name(item, raw) is string sludgeName)
+                return sludgeName;
             bool minerName = raw.Contains("miner mk ", StringComparison.Ordinal) || raw.Contains("bomber mk ", StringComparison.Ordinal);
             bool statueName = raw.Contains(" of ", StringComparison.Ordinal);
             bool terrainName = item.Blueprint == "PondDown";
@@ -136,6 +138,54 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string translated = ClassicInterfaceText.Find(SourceName + blueprint, name);
             return translated == null ? name : ColorUtility.StripFormatting(translated);
         }
+    }
+
+    [HarmonyPatch(typeof(Tinkering_Mine), "CheckInteraction")]
+    internal static class MineInteractionDisplayPatch
+    {
+        private const string Scope = "QudL10n.ItemEquipment.Crafting.Deployment";
+
+        private static string Reach(string prefix, string name, string suffix)
+            => (QuestText.IsChinese ? CharacterSheetText.Frame(Scope, "ReachInteraction", ("mine", CombatNoticeText.Reference(name))) : null)
+                ?? string.Concat(prefix, name, suffix);
+
+        private static string Phase(string[] parts)
+            => (QuestText.IsChinese ? CharacterSheetText.Frame(Scope, "PhaseInteraction",
+                ("hand", parts[1] == "appendages" ? "肢体" : parts[1]), ("mine", CombatNoticeText.Reference(parts[3]))) : null)
+                ?? string.Concat(parts);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var fail = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Fail), new[] { typeof(string) });
+            foreach (var (literal, signature, adapter) in new[] {
+                ("You cannot reach ", new[] { typeof(string), typeof(string), typeof(string) }, nameof(Reach)),
+                (" pass through ", new[] { typeof(string[]) }, nameof(Phase)),
+            })
+            {
+                int start = code.FindIndex(op => op.LoadsConstant(literal));
+                if (start < 0)
+                    continue;
+                var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), signature);
+                int index = code.FindIndex(start + 1, op => op.Calls(concat));
+                if (index > start && index + 1 < code.Count && code[index + 1].Calls(fail))
+                    code[index].operand = AccessTools.DeclaredMethod(typeof(MineInteractionDisplayPatch), adapter);
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(GameObject), nameof(GameObject.CheckInfluence), new[] { typeof(string), typeof(GameObject), typeof(bool) })]
+    internal static class InfluenceFailureDisplayPatch
+    {
+        private static string Display(string source, GameObject subject, GameObject target, bool stripColors)
+            => GameText.VariableReplace(ClassicInterfaceText.Find("QudL10n.ItemEquipment.Interaction.Influence", source) ?? source,
+                subject, target, stripColors);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+            => instructions.MethodReplacer(AccessTools.DeclaredMethod(typeof(GameText), nameof(GameText.VariableReplace),
+                new[] { typeof(string), typeof(GameObject), typeof(GameObject), typeof(bool) }),
+                AccessTools.DeclaredMethod(typeof(InfluenceFailureDisplayPatch), nameof(Display)));
     }
 
     [HarmonyPatch]

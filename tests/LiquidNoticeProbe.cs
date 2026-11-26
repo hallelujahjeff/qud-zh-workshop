@@ -27,6 +27,68 @@ using LiquidSoupSpawner = XRL.Liquids.Parts.SoupSludgeSpawner;
 
 internal static partial class QuestPreviewProbe
 {
+    private static void VerifySludgeCatalysisDisplay(bool chinese)
+    {
+        GameObject Body(string name, out SoupSludge sludge)
+        {
+            var item = CookbookObject("Fixture Soup Sludge", name);
+            item.GenderName = "neuter";
+            sludge = new SoupSludge { ParentObject = item, MaxAdjectives = 0 };
+            item.AddPart(sludge, DoRegistration: false);
+            return item;
+        }
+        string Name(GameObject item, bool sort = false)
+            => GetDisplayNameEvent.GetFor(item, item.Render.DisplayName, AsIfKnown: true, ForSort: sort, WithoutTitles: true);
+        var ordinary = Body("uncatalyzed", out var part);
+        part.CatalyzeName();
+        Check(Name(ordinary) == "uncatalyzed", "An empty catalyst changed the original name.");
+        foreach (var (count, display) in new[] {
+            (1, "一相软泥"), (2, "二相软泥"), (6, "六相软泥"), (20, "二十相软泥"), (21, "多相软泥"),
+        })
+        {
+            part.ComponentLiquids = Enumerable.Range(0, count).Select(i => "liquid" + i).ToList();
+            part.CatalyzeName();
+            string raw = SoupSludge.GetPrefix(count) + "sludge";
+            Check(ordinary.Render.DisplayName == raw && Name(ordinary, sort: true) == raw
+                && Name(ordinary) == (chinese ? display + StatusMark : raw),
+                "The common sludge name changed its component count, storage or fallback: " + Name(ordinary));
+        }
+
+        var named = Body("{{Y|Monosludge}} Keeper", out var namedSludge);
+        named.SetIntProperty("ProperNoun", 1);
+        var roles = new SocialRoles { ParentObject = named };
+        roles.AddRole("Warden of Monosludge");
+        roles.AddRole("Monosludge grows in =pronouns.possessive= pool");
+        roles.AddRole("Custom river keeper");
+        named.AddPart(roles, DoRegistration: false);
+        foreach (var (count, stock, display) in new[] { (2, "Disludge", "二相软泥"), (3, "Trisludge", "三相软泥") })
+        {
+            namedSludge.ComponentLiquids = Enumerable.Range(0, count).Select(i => "liquid" + i).ToList();
+            namedSludge.CatalyzeName();
+            string raw = "{{Y|" + stock + "}} Keeper";
+            string localized = "{{Y|" + display + "}} Keeper" + StatusMark;
+            string roleTemplate = stock + " grows in =pronouns.possessive= pool";
+            Check(named.Render.DisplayName == raw && Name(named, sort: true) == raw
+                && Name(named) == (chinese ? localized : raw)
+                && roles.RoleList.SequenceEqual(new[] { "Custom river keeper", roleTemplate, "Warden of " + stock }),
+                "The original catalysis lost the retained proper name, roles or colors: " + Name(named));
+            foreach (bool sort in new[] { false, true })
+            {
+                var show = new GetDisplayNameEvent { Object = named, Visible = true, ForSort = sort, NoColor = sort };
+                show.DB.Reset();
+                roles.HandleEvent(show);
+                bool projected = chinese && !sort;
+                string role1 = "Warden of " + (projected ? display + StatusMark : stock);
+                string role2 = GameText.VariableReplace(projected ? display + " grows in =pronouns.possessive= pool" + StatusMark
+                    : roleTemplate, named, (GameObject)null, sort);
+                Check(show.DB.Titles.SequenceEqual(new[] { "Custom river keeper", role2, role1 }),
+                    "A catalyzed role used the wrong span, pronoun order or sort value: " + string.Join(" / ", show.DB.Titles));
+            }
+        }
+        named.Render.DisplayName = "Named by player after catalysis";
+        Check(Name(named) == "Named by player after catalysis", "The catalysis display overwrote a subsequent rename.");
+        Console.WriteLine("Catalyzed names: original empty, common and successive proper-name branches, roles, pronouns and sort values.");
+    }
     private static void VerifyLiquidSurfaceAdjectives(bool chinese)
     {
         var registry = AccessTools.Field(typeof(LiquidVolume), "_Liquids");

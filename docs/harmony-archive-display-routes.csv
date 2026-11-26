@@ -828,3 +828,9 @@
 0600AD48,XRL.World.Parts.StrideMason.ApplyRenderable,0.229.0,步匠复制的墙体显示,双语实跑原复制并核对中文显示、原图块和颜色、持久化标记、原排序和自定义墙体。
 06009109,XRL.World.Parts.LiquidVolume.ProcessSmear,0.229.0,液体附着名称修饰,双语实跑空成分至三种成分，核对原字段、显示标记、指代和排序。
 0600910D,XRL.World.Parts.LiquidVolume.ProcessStain,0.229.0,液体污渍名称修饰,双语实跑空成分、单污渍和双污渍，保留颜色与位置并覆盖含空格的原成分名。
+060099B5,XRL.World.Parts.SoupSludge.CatalyzeName,0.230.0,催化后的软泥名称和头衔,双语运行原催化和名称显示并验证多次催化、色彩、排序和词段的替换顺序。
+060090B9,XRL.World.Parts.Description.Reset,0.230.0,重置后的默认短描述,调用原重置和短描述显示并核对原字段与中英回退。
+06009EAD,XRL.World.Parts.CyberneticsHasRandomImplants.HandleEvent,0.230.0,有义体的名称修饰,双语运行原显示事件并核对义体条件、颜色、排序和自定义值。
+0600B363,XRL.World.Parts.ModJewelEncrusted.HandleEvent,0.230.0,镶宝石名称修饰,双语回归原色彩序列生成与缓存并核对位置和自定义值。
+06006298,XRL.World.GameObject.CheckInfluence,0.230.0,影响能力失败提示,运行四条原拒绝模板并核对名字、去色、自定义回退和非玩家静默。
+0600BD30,XRL.World.Parts.Tinkering_Mine.CheckInteraction,0.230.0,地雷操作限制提示,双语运行原飞行、相位和持有分支并核对原检查顺序、身体部位与带色地雷名。

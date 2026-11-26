@@ -50,6 +50,9 @@ REVEALED_TERRAIN = "QudL10n.ItemEquipment.GeneratedName.RevealedTerrain"
 WALL_SNAPSHOT = "QudL10n.ItemEquipment.GeneratedName.WallSnapshot."
 LIQUID_SURFACE = "QudL10n.ItemEquipment.Device.LiquidAdjective."
 STRIDE_EXTRUSION = ("StrideMason (Step Sowers) Extrude", "=subject.Does:extrude= =object.a.name=!")
+SLUDGE_NAME = "QudL10n SoupSludge complete name"
+MINE_INTERACTION = "QudL10n.ItemEquipment.Crafting.Deployment"
+INFLUENCE_FAILURE = "QudL10n.ItemEquipment.Interaction.Influence"
 CHERUB_NAME = "QudL10n.LOC-011547"
 CHERUB_BASE = "QudNativeReview Cherub Base Name"
 CHERUB_DESC = "QudL10n.ItemEquipment.CherubDescription."
@@ -549,6 +552,15 @@ def add(catalog, merged, stock_data):
             entries[key] = CLEAN.sub("", value(node))
     entries[LIQUID_SURFACE + "Smear", "沾满液体"] = entries[LIQUID_SURFACE + "Smear", "liquid-covered"]
     entries[LIQUID_SURFACE + "Stain", "污渍"] = entries[LIQUID_SURFACE + "Stain", "stained"]
+    for key, node in inputs.items():
+        context, raw = key
+        if context == SLUDGE_NAME:
+            entries[context, raw.removeprefix("=prefix=").removesuffix("=suffix=")] = CLEAN.sub("", value(node)).removeprefix("=prefix=").removesuffix("=suffix=")
+        if context == INFLUENCE_FAILURE:
+            entries[key] = CLEAN.sub("", value(node)).replace("=subject.name=", "=subject.name|reviewZhWithoutMark=")
+    entries[MINE_INTERACTION, "ReachInteraction"] = "你够不到=mine=。"
+    entries[MINE_INTERACTION, "PhaseInteraction"] = CLEAN.sub("", value(inputs[MINE_INTERACTION, "PhaseInteraction"])).replace(
+        "=hand=", "=hand|reviewZhBodySlot=")
     extrusion = CLEAN.sub("", value(existing[STRIDE_EXTRUSION]))
     existing[STRIDE_EXTRUSION].set("Value",
         extrusion.replace("=subject.name=", "=subject.name|reviewZhWithoutMark=")
