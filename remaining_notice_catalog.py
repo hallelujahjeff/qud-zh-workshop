@@ -32,6 +32,10 @@ BERATE = "QudL10n.Character.Berate"
 OPPORTUNE_ATTACKS = "QudL10n.Character.OpportuneAttacks"
 CRYPT_WALL = "QudL10n.WorldExploration.CryptWall"
 TRAVEL_ENCOUNTER = "QudL10n.WorldExploration.TravelEncounter"
+REGIONAL_CREATURE = "QudL10n.WorldExploration.RegionalCreature."
+EXPLORATION_FEEDBACK = "QudL10n.WorldExploration.Feedback"
+RING_GATE = "QudL10n.WorldExploration.RingGate"
+SHRINE_LIQUID = "QudL10n.WorldExploration.Desecration"
 IDENTIFICATION = (PREFIX + "LOC-000819", PREFIX + "LOC-000820")
 SAVE_MISSING = PREFIX + "LOC-006574"
 PART_INTERACTIONS = {
@@ -611,6 +615,10 @@ def add(catalog, merged, stock_data):
             entries[context, raw] = CLEAN.sub("", value(node))
         if context.startswith("Crypt of Warriors - wall description ") and (CRYPT_WALL, raw) in inputs:
             entries[CRYPT_WALL, value(node)] = CLEAN.sub("", value(inputs[CRYPT_WALL, raw]))
+        if context.startswith(REGIONAL_CREATURE) or context in {RING_GATE, SHRINE_LIQUID}:
+            entries[context, raw] = CLEAN.sub("", value(node))
+        if (context, raw) == (EXPLORATION_FEEDBACK, "RefreshedAbilities"):
+            entries[context, raw] = CLEAN.sub("", value(node)).replace("=abilities=", "=cooldowns.join:、=")
     entries[BERATE, "Tongue"] = "{{r|你没有舌头，无法斥责=target=。}}"
     entries[TOMB_PILGRIM_NAME, "=baseName= and death pilgrim of the {{Y|=cultName=}}"] = "=baseName=，{{Y|=cultName=}}的死亡朝圣者"
     entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items() if key[0] in REACTION_SCOPES})

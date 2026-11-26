@@ -19,8 +19,9 @@ from upstream_lookup_catalog import TEMPERATURE_REACHED
 from ability_status_catalog import SCOPE as STATUS_SCOPE
 from ability_lifecycle_catalog import SCOPE as ABILITY_SCOPE, TUTORIAL_APPENDIX
 from classic_interface_catalog import LOOK_PREFIX, OPTION_VALUE_PREFIX, POPUP_CONTROLS, TUTORIAL, SCOPES as CLASSIC_INTERFACE_SCOPES
-from remaining_notice_catalog import (ASTERISK_NAME, BERATE, CRYPT_WALL, CULT_ROLES, DANCE_CONVERSATION, DIALOGUE_TITLES, FUNGAL_LIMB_SCOPES, GODHED_STYLES, MERCHANT_DIALOGUE, OPPORTUNE_ATTACKS,
-                                      REPUTATION_DESCRIPTION, REPUTATION_REASON_DISPLAY, THAH_COMMENTARY, TOMB_GREETING,
+from remaining_notice_catalog import (ASTERISK_NAME, BERATE, CRYPT_WALL, CULT_ROLES, DANCE_CONVERSATION, DIALOGUE_TITLES, EXPLORATION_FEEDBACK,
+                                      FUNGAL_LIMB_SCOPES, GODHED_STYLES, MERCHANT_DIALOGUE, OPPORTUNE_ATTACKS, REGIONAL_CREATURE,
+                                      REPUTATION_DESCRIPTION, REPUTATION_REASON_DISPLAY, RING_GATE, SHRINE_LIQUID, THAH_COMMENTARY, TOMB_GREETING,
                                       TOMB_PILGRIM_NAME, TRAVEL_ENCOUNTER, VILLAGE_INTRODUCTIONS)
 from remaining_notice_catalog import (ASCENSION_CABLE_FAILURES, ASCENSION_PARTY, ASCENSION_STORY,
                                       CAMPFIRE_MEAL, CLONE_NAME, DISGUISE, EQUIP_DROP_ERROR, GOLEM_COMPLETION_RAW,
@@ -355,6 +356,8 @@ def verify(game, merged, review, audit, out, payload):
                                              REPUTATION_REASON_DISPLAY, THAH_COMMENTARY, VILLAGE_INTRODUCTIONS})
     runtime_only.update(GODHED_STYLES | {DANCE_CONVERSATION[0], TOMB_GREETING[0], TOMB_PILGRIM_NAME})
     runtime_only.update(FUNGAL_LIMB_SCOPES | {BERATE, CRYPT_WALL, OPPORTUNE_ATTACKS, TRAVEL_ENCOUNTER})
+    runtime_only.update({EXPLORATION_FEEDBACK, RING_GATE, SHRINE_LIQUID})
+    runtime_only.update(context for context, _ in fields if context.startswith(REGIONAL_CREATURE))
     runtime_only.update(context for context, _ in fields if context.startswith(LOOK_PREFIX))
     runtime_only.update({ACTIVE_PART_NAMES, ACTIVE_PART_NAMES + ".ButcheryTool"})
     runtime_only.update({EQUIPMENT_POWER, POWER_CELL_SLAG[0], CELL_SUPPLY_TITLE[0], CHARGE_TAG, POWER_TRANSMISSION, TURRET_CHIRP[0]})

@@ -64,6 +64,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (raw != item.Render?.DisplayName)
                 return null;
+            if (RegionalCreatureDisplayPatch.Name(item, raw) is string regional)
+                return regional;
             if (item.Blueprint == HologramCopiedNamePatch.Blueprint)
                 return HologramCopiedNamePatch.Display(item, raw);
             if (SludgeDisplayText.Name(item, raw) is string sludgeName)

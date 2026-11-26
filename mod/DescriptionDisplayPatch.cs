@@ -12,6 +12,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.Language;
     using XRL.World.AI.GoalHandlers;
     using XRL.World;
+    using XRL.World.ObjectBuilders;
     using XRL.World.Parts;
     using XRL.World.Skills;
     using XRL.World.Text;
@@ -555,6 +556,64 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(CreatureRegionSpice), nameof(CreatureRegionSpice.Apply))]
+    internal static class RegionalCreatureDisplayPatch
+    {
+        private const string Prefix = "QudL10n.WorldExploration.RegionalCreature.";
+        private const string StoredSource = "QudZh.RegionalCreature.Source";
+        private const string StoredDisplay = "QudZh.RegionalCreature.Display";
+
+        private static bool IsRegional(GameObject creature)
+            => creature.Blueprint?.StartsWith("Chiliad Creature ", StringComparison.Ordinal) == true;
+
+        internal static string Name(GameObject creature, string raw) => IsRegional(creature)
+            && ClassicInterfaceText.Find(Prefix + "Name." + creature.Blueprint, raw) is string display
+                ? NativeParameterReplacers.StripRoundMarks(display) : null;
+
+        internal static string Inspection(GameObject creature, string raw) => IsRegional(creature) && creature.GetStringProperty(StoredSource) == raw
+            ? creature.GetStringProperty(StoredDisplay) : null;
+
+        private static void Record(GameObject creature, Description description, string seed, string adjective, string noun,
+            string locale, string cast, string[] features)
+        {
+            if (!QuestText.IsChinese || !IsRegional(creature) || string.IsNullOrEmpty(seed)
+                || ClassicInterfaceText.Find(Prefix + "Description", "Description") is not string frame)
+                return;
+            string Text(string key, string value) => ClassicInterfaceText.Compact(Prefix + key, value);
+            string body = Text("Base." + creature.Blueprint, seed).StartReplace().SetSubject(creature)
+                .SetArgument("creatureRegionAdjective", Text("Adjective", adjective), Silent: true)
+                .SetArgument("creatureRegionNoun", Text("Noun", noun), Silent: true).ToString();
+            string detail = frame.StartReplace().SetArgument("locale", Text("Locale", locale), Silent: true)
+                .SetArgument("cast", Text("Cast", cast), Silent: true)
+                .SetArgument("features", string.Join("、", features.Select(feature => Text("Feature." + creature.Blueprint, feature))), Silent: true).ToString();
+            creature.SetStringProperty(StoredSource, description._Short);
+            creature.SetStringProperty(StoredDisplay, body + detail);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
+        {
+            var code = instructions.ToList();
+            var description = AccessTools.DeclaredField(typeof(Description), nameof(Description._Short));
+            var set = AccessTools.Method(typeof(ReplaceBuilder), nameof(ReplaceBuilder.SetArgument), new[] { typeof(string), typeof(object), typeof(bool) });
+            int seed = code.FindIndex(op => op.LoadsField(description));
+            int save = code.FindIndex(op => op.StoresField(description));
+            if (seed <= 0 || save <= seed || !code[seed - 1].IsLdloc() || !PlaceNameGenerationPatch.Unlabelled(code[seed + 1]))
+                return code;
+            var variables = new[] { "creatureRegionAdjective", "creatureRegionNoun", "locale", "cast", "fragments" };
+            var locals = variables.Select(name => code.FindLastIndex(save - 3, op => op.LoadsConstant(name))).ToArray();
+            if (locals.Any(i => i <= seed || !code[i + 1].IsLdloc() || !code[i + 3].Calls(set)))
+                return code;
+            var original = generator.DeclareLocal(typeof(string));
+            var prepare = new List<CodeInstruction> { CodeInstruction.LoadArgument(1), CodeInstruction.LoadLocal(code[seed - 1].LocalIndex()),
+                new CodeInstruction(OpCodes.Ldloc, original) };
+            prepare.AddRange(locals.Select(i => CodeInstruction.LoadLocal(code[i + 1].LocalIndex())));
+            prepare.Add(CodeInstruction.Call(typeof(RegionalCreatureDisplayPatch), nameof(Record)));
+            code.InsertRange(save + 1, prepare);
+            code.InsertRange(seed + 1, new[] { new CodeInstruction(OpCodes.Dup), new CodeInstruction(OpCodes.Stloc, original) });
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(Description), nameof(Description.GetShortDescription))]
     internal static class DescriptionDisplayPatch
     {
@@ -588,7 +647,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return defaultText;
             if (raw == description._Short && description.ParentObject is GameObject parent
                 && (CherubDisplayText.Description(parent, raw) ?? MechanicalDescriptionText.Description(parent, raw)
-                    ?? CryptWall(parent, raw) ?? GeneratedObjectText.Description(parent, raw)) is string generated)
+                    ?? CryptWall(parent, raw) ?? RegionalCreatureDisplayPatch.Inspection(parent, raw)
+                    ?? GeneratedObjectText.Description(parent, raw)) is string generated)
                 return generated;
             if (raw == "Ground material splinters and opens onto a void." && description.ParentObject?.HasPart<PitMaterial>() == true
                 && ClassicInterfaceText.Find(PitInspectionNamePatch.Scope, raw) is string pit)

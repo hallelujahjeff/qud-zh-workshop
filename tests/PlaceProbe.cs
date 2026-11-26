@@ -17,9 +17,11 @@ using Qud.API;
 using Qud.UI;
 using XRL;
 using XRL.Annals;
+using XRL.Blueprints;
 using XRL.Collections;
 using XRL.Core;
 using XRL.Help;
+using XRL.Liquids;
 using XRL.Names;
 using Strings = XRL.Language.Strings;
 using XRL.Rules;
@@ -27,6 +29,7 @@ using XRL.Serialization;
 using XRL.UI;
 using XRL.World;
 using XRL.World.Anatomy;
+using XRL.World.ObjectBuilders;
 using XRL.World.Effects;
 using XRL.World.Parts;
 using XRL.World.Text;
@@ -146,6 +149,9 @@ internal static partial class QuestPreviewProbe
                 VerifyNamedZoneAndTerrainNotes(chinese, raw, translated);
                 VerifyCryptWallDescriptions(chinese, catalogPath);
                 VerifyTravelEncounterPrompts(chinese, catalogPath);
+                VerifyRingGateNames(chinese, raw, translated);
+                VerifyShrineLiquids(chinese, gameData, workshop);
+                VerifyCrypticAdjective(chinese);
             });
 
             var note = new JournalMapNote { Category = "Historic Sites", Text = raw, ID = "harmony-generated-place" };
@@ -1278,6 +1284,230 @@ internal static partial class QuestPreviewProbe
             travelEncounterPrompt = null;
         }
         Console.WriteLine("Travel encounters: thirteen stock prompts and one authored fallback after original construction and serialization.");
+    }
+
+    private static void VerifyRegionalCreatures(bool chinese, string catalog, string stock, JObject spice)
+    {
+        const string scope = "QudL10n.WorldExploration.RegionalCreature.";
+        var rows = XElement.Load(catalog).Elements("string").Where(node => ((string)node.Attribute("Context") ?? "").StartsWith(scope, StringComparison.Ordinal))
+            .ToDictionary(node => (((string)node.Attribute("Context"))[scope.Length..], (string)node.Attribute("ID")), node => (string)node.Attribute("Value"));
+        Check(rows.Keys.Count(key => key.Item1.StartsWith("Name.", StringComparison.Ordinal)) == 2004, "Missing regional creature labels.");
+        var stockObjects = XElement.Load(Path.Combine(stock, "ObjectBlueprints", "HiddenObjects.xml"));
+        var samples = new[] { "Antelopes", "Baboons", "Baetyls", "Worms" }.Select(type => "Chiliad Creature " + type).ToArray();
+        var regions = ((JObject)spice["history"]["regions"]["terrain"]).Properties().Where(region => region.Value["creatureAlteredLocale"] is JArray array && array.Count > 0).ToArray();
+        Check(regions.Length >= 3, "The original regional vocabulary was not loaded.");
+        var previous = (XRLCore.Core, ZoneManager.ZoneGenerationContext, Gender.Genders);
+        var core = Blank<XRLCore>();
+        core.Game = Blank<XRLGame>();
+        core.Game.Player = new GamePlayer();
+        core.Game.ZoneManager = new ZoneManager(core.Game);
+        core.Game.IntGameState = new Dictionary<string, int> { ["WorldSeed"] = 20219 };
+        core.Game.StringGameState = new Dictionary<string, string>();
+        core.Game.BooleanGameState = new Dictionary<string, bool>();
+        XRLCore.Core = core;
+        Gender.Genders = new StringMap<Gender> { ["neuter"] = new Gender("neuter", _Subjective: "it", _Objective: "it", _PossessiveAdjective: "its") };
+        var zone = new Zone(2, 2) { ZoneID = "JoppaWorld.0.0.1.1.10" };
+        ZoneManager.ZoneGenerationContext = zone;
+        try
+        {
+            foreach (var region in regions)
+            foreach (string blueprint in samples)
+            {
+                zone.SetZoneProperty("Region", region.Name);
+                var data = stockObjects.Elements("object").Single(row => (string)row.Attribute("Name") == blueprint);
+                XElement Part(string name) => data.Elements("part").Single(row => (string)row.Attribute("Name") == name);
+                string nameTemplate = (string)Part("Render").Attribute("DisplayName");
+                string seed = (string)Part("Description").Attribute("Short");
+                var creature = CookbookObject(blueprint, nameTemplate);
+                creature.GenderName = "neuter";
+                creature.PronounSetName = "";
+                creature.GetBlueprint().Tags = new Dictionary<string, string>();
+                string[] features = rows.Keys.Where(key => key.Item1 == "Feature." + blueprint).Select(key => key.Item2).ToArray();
+                creature.GetBlueprint().xTags = new Dictionary<string, Dictionary<string, string>> {
+                    ["TextFragments"] = new Dictionary<string, string> { ["PoeticFeatures"] = string.Join(",", features) },
+                };
+                var description = creature.AddPart(new Description { ParentObject = creature, _Short = seed }, DoRegistration: false);
+                var random = Stat.GetSeededRandomGenerator(blueprint);
+                string Pick(string field)
+                {
+                    var pool = (JArray)region.Value[field];
+                    return (string)pool[random.Next(pool.Count)];
+                }
+                string adjective = Pick("creatureRegionAdjective"), noun = Pick("creatureRegionNoun");
+                string locale = Pick("creatureAlteredLocale"), cast = Pick("creatureAlteredCast");
+                string color = "&" + Pick("baseColor");
+                string rawName = nameTemplate.Replace("=creatureRegionAdjective=", adjective).Replace("=creatureRegionNoun=", noun);
+                new CreatureRegionSpice().Apply(creature, null);
+                string stored = description._Short;
+                string shown = description.GetShortDescription(AsIfKnown: true, NoConfusion: true);
+                string name = creature.GetDisplayName(AsIfKnown: true);
+                string Translate(string part, string raw) => NativeParameterReplacers.StripRoundMarks(rows[(part, raw)]);
+                Check(creature.Render.DisplayName == rawName && creature.Render.ColorString == color && description._Short == stored,
+                    "Regional presentation altered native name selection, appearance or data: " + blueprint);
+                Check(chinese ? ColorUtility.StripFormatting(name) == Translate("Name." + blueprint, rawName)
+                    && shown.Contains(Translate("Locale", locale)) && shown.Contains(Translate("Cast", cast))
+                    && features.All(feature => shown.Contains(Translate("Feature." + blueprint, feature))) && shown.EndsWith(StatusMark)
+                    : ColorUtility.StripFormatting(name) == rawName && shown == stored && !creature.HasProperty("QudZh.RegionalCreature.Display"),
+                    "Regional name or description did not reach the native inspection: " + blueprint + " / " + name + " / " + shown);
+                description._Short = "Authored detail fixture.";
+                Check(description.GetShortDescription(AsIfKnown: true, NoConfusion: true) == description._Short,
+                    "A regional description overwrote unrelated authored text.");
+            }
+        }
+        finally { (XRLCore.Core, ZoneManager.ZoneGenerationContext, Gender.Genders) = previous; }
+        Console.WriteLine("Regional creatures: native seed draws, names, colors and assembled descriptions in all region pools.");
+    }
+
+    private static void VerifyRingGateNames(bool chinese, string raw, string localized)
+    {
+        var game = The.Game;
+        var previous = game.ZoneManager;
+        game.ZoneManager = new ZoneManager(game);
+        var zone = new Zone(2, 2) { ZoneID = "JoppaWorld.0.0.1.1.10" };
+        var device = CookbookObject("Gate fixture", "fixture gate");
+        device.GetBlueprint().Tags = new Dictionary<string, string>();
+        device.Physics = new Physics { ParentObject = device, _CurrentCell = zone.GetCell(0, 0) };
+        var gate = new TeleportGate { ParentObject = device };
+        try
+        {
+            foreach (string root in new[] { raw, "Aleph-" + raw, "阿列夫-" + raw, "Private-" + raw })
+            foreach (var (order, zh) in new[] { ("moon", "月亮"), ("sun", "太阳"), ("fool", "愚者"), ("milk", "奶"), ("unknown", (string)null) })
+            foreach (string suffix in (chinese && zh != null ? new[] { " " + order + " gate", "·" + zh + "门", " " + zh + " 门" } : new[] { " " + order + " gate" }))
+            {
+                string name = root + suffix;
+                zone.SetZoneProperty("TeleportGateNameRoot", root);
+                zone.SetZoneProperty("TeleportGateName", name);
+                foreach (bool sorting in new[] { false, true })
+                {
+                    var display = new GetDisplayNameEvent { Object = device, AsIfKnown = true, ForSort = sorting };
+                    display.AddBase("fixture gate");
+                    gate.HandleEvent(display);
+                    string shownRoot = root == raw ? localized : root.StartsWith("Private-") ? root : "阿列夫-" + localized;
+                    string expected = chinese && !sorting && zh != null ? shownRoot + "·" + zh + "门" + StatusMark : name;
+                    Check(display.DB.PrimaryBase == expected && zone.GetZoneProperty("TeleportGateName") == name
+                        && zone.GetZoneProperty("TeleportGateNameRoot") == root,
+                        "Ring gate display altered the persistent identity, sorting or title: " + display.DB.PrimaryBase + " / " + expected);
+                }
+            }
+        }
+        finally { game.ZoneManager = previous; }
+        Console.WriteLine("Ring gates: four order words, generated roots, imported Chinese forms, sorting and authored fallback.");
+    }
+
+    private static void VerifyCrypticAdjective(bool chinese)
+    {
+        var producer = AccessTools.DeclaredMethod(typeof(QasQonLair), nameof(QasQonLair.MutateObject));
+        Check(PatchProcessor.GetOriginalInstructions(producer).Any(op => op.LoadsConstant("cryptic")), "Unknown original cryptic descriptor.");
+        var creature = CookbookObject("Cultist fixture", "cultist");
+        creature.GetBlueprint().Tags = new Dictionary<string, string>();
+        var adjectives = creature.AddPart(new DisplayNameAdjectives { ParentObject = creature }, DoRegistration: false);
+        adjectives.RequireAdjective("cryptic");
+        foreach (bool tagged in new[] { false, true })
+        {
+            if (tagged)
+                creature.AddPart(new NephilimCultistIconColor("&b"), DoRegistration: false);
+            foreach (bool sorting in new[] { false, true })
+            {
+                var display = new GetDisplayNameEvent { AsIfKnown = true, Object = creature, ForSort = sorting };
+                adjectives.HandleEvent(display);
+                string expected = chinese && !sorting ? "晦秘的" : "cryptic";
+                Check(display.DB.ContainsKey(expected),
+                    "The source, visibility or sorting of a cryptic adjective changed.");
+            }
+        }
+    }
+
+    private static (int Choice, string[] Rows, string Used, int Dose, int Performed) shrineLiquid;
+
+    private static bool PickShrineLiquid(string Title, string[] Options, bool AllowEscape, ref int __result)
+    {
+        Check(AllowEscape && !string.IsNullOrEmpty(Title), "The original desecration option picker changed.");
+        shrineLiquid.Rows = Options;
+        __result = shrineLiquid.Choice;
+        return false;
+    }
+
+    private static bool FixtureShrineStock(string liquidType, ref int __result)
+    {
+        __result = liquidType is "blood" or "putrid" ? 1 : 0;
+        return false;
+    }
+
+    private static bool FixtureShrineUse(string liquidType, int drams, ref bool __result)
+    {
+        (shrineLiquid.Used, shrineLiquid.Dose) = (liquidType, drams);
+        __result = true;
+        return false;
+    }
+
+    private static bool FixtureShrinePerform()
+    {
+        shrineLiquid.Performed++;
+        return false;
+    }
+
+    private static void VerifyShrineLiquids(bool chinese, string stock, string workshop)
+    {
+        var fixture = new Harmony("qud.zh.shrine-liquids-fixture");
+        void Hook(MethodBase target, string prefix) => fixture.Patch(target,
+            prefix: new HarmonyMethod(typeof(QuestPreviewProbe), prefix) { priority = Priority.First });
+        var previous = The.Game.Player._Body;
+        var registry = AccessTools.DeclaredField(typeof(LiquidVolume), "_Liquids");
+        object previousLiquids = registry.GetValue(null);
+        var actor = CookbookObject("Shrine player", "traveler");
+        actor.Physics = new Physics { ParentObject = actor };
+        var shrine = new Shrine { ParentObject = CookbookObject("Shrine fixture", "shrine") };
+        try
+        {
+            The.Game.Player._Body = actor;
+            var original = XElement.Load(Path.Combine(stock, "Liquids.xml"));
+            var translated = XElement.Load(Path.Combine(workshop, "Liquids.xml"));
+            var liquids = new StringMap<BaseLiquid>();
+            foreach (var node in original.Elements("liquid").Where(item => item.Elements("tag").Any(tag => (string)tag.Attribute("Name") == "Desecrates")))
+            {
+                string id = (string)node.Element("slug");
+                var overlay = translated.Elements("liquid").FirstOrDefault(item => (string)item.Attribute("Name") == (string)node.Attribute("Name"));
+                var blueprint = Blank<LiquidBlueprint>();
+                var stockName = node.Element("displayName");
+                blueprint.DisplayName = (string)(chinese ? overlay?.Element("displayName") ?? stockName : stockName);
+                blueprint.Colors = (string)node.Element("colors");
+                blueprint.Properties = new Properties();
+                blueprint.Properties.Set("Desecrates", true);
+                liquids[id] = new BaseLiquid { ID = id, Blueprint = blueprint };
+            }
+            registry.SetValue(null, liquids);
+            Hook(AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.PickOption)), nameof(PickShrineLiquid));
+            Hook(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.GetFreeDrams)), nameof(FixtureShrineStock));
+            Hook(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.UseDrams)), nameof(FixtureShrineUse));
+            Hook(AccessTools.DeclaredMethod(typeof(Shrine), nameof(Shrine.PerformDesecration)), nameof(FixtureShrinePerform));
+            Hook(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.UseEnergy),
+                new[] { typeof(int), typeof(string), typeof(string), typeof(int?), typeof(bool) }), nameof(SkipConsumedUi));
+            var ids = new List<string>();
+            LiquidVolume.AddLiquidsWithProperty(ids, "Desecrates");
+            var allowed = ids.Where(id => id is "blood" or "putrid").ToArray();
+            Check(allowed.ToHashSet().SetEquals(new[] { "blood", "putrid" }), "The two original desecration liquids were absent.");
+            foreach (int choice in new[] { -1, 0, 1 })
+            {
+                shrineLiquid = (choice, null, null, 0, 0);
+                lastPopup = null;
+                bool accepted = shrine.DesecrateShrine(actor);
+                var expected = allowed.Select(id => chinese ? NativeParameterReplacers.StripRoundMarks(LiquidVolume.GetLiquid(id).GetName()) + StatusMark
+                    : Strings._T("Shrine choose liquid choice", "=liquid.name=").SetArgument("liquid", id).ToString()).ToArray();
+                Check(shrineLiquid.Rows != null && shrineLiquid.Rows.SequenceEqual(expected) && accepted == (choice >= 0)
+                    && shrineLiquid.Dose == (accepted ? 1 : 0) && shrineLiquid.Used == (accepted ? allowed[choice] : null)
+                    && shrineLiquid.Performed == (accepted ? 1 : 0), "The native desecration menu changed its labels or selected liquid ID: "
+                    + $"{choice} / {accepted} / {shrineLiquid.Used} / {shrineLiquid.Dose} / {shrineLiquid.Performed} / {lastPopup} / "
+                    + string.Join(" | ", shrineLiquid.Rows ?? Array.Empty<string>()) + " expected " + string.Join(" | ", expected));
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            The.Game.Player._Body = previous;
+            registry.SetValue(null, previousLiquids);
+            shrineLiquid = default;
+        }
+        Console.WriteLine("Shrine liquids: original color, order, cancel, choice and one-dram consumption.");
     }
 
     private static void ActivateTerminal(IBaseJournalEntry entry, string expected)

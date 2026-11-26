@@ -993,6 +993,7 @@ internal static partial class QuestPreviewProbe
             VerifyHeroTitles(chinese, catalog, gameData, workshop);
             VerifyZoneVisitRecords(chinese, Path.GetDirectoryName(auditPath));
             VerifyBundledVillageTerms(chinese, catalog, loaded);
+            VerifyRegionalCreatures(chinese, catalog, gameData, loaded);
             VerifyRelicNames(chinese, catalog);
             VerifyItemNaming(chinese, catalog);
             VerifyVillageQuestDisplays(chinese, gameData, workshop, Path.GetDirectoryName(auditPath));

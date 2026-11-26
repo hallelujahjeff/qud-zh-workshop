@@ -357,6 +357,84 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(TeleportGate), nameof(TeleportGate.HandleEvent), new[] { typeof(GetDisplayNameEvent) })]
+    internal static class RingGateDisplayPatch
+    {
+        private const string Scope = "QudL10n.WorldExploration.RingGate";
+        private static readonly string[] Orders = { "moon", "sun", "fool", "milk" };
+        private static readonly string[] Prefixes = { "Aleph-", "Bet-", "Gimel-", "Daled-", "He-" };
+
+        private static string Name(string raw, Zone zone)
+        {
+            string template = ClassicInterfaceText.Find(Scope, "Name");
+            if (template == null || The.ZoneManager.GetZoneProperty(zone.ZoneID, "TeleportGateNameRoot") is not string root
+                || root.Length == 0 || !raw.StartsWith(root, StringComparison.Ordinal))
+                return raw;
+            string suffix = raw[root.Length..];
+            for (int i = 0; i < Orders.Length; i++)
+            {
+                string stock = Orders[i];
+                string order = Strings._S("RingGateBuilder GateName OrderWord " + (i == 3 ? "3+" : i.ToString()), stock);
+                if (suffix != " " + stock + " gate" && suffix != "·" + order + "门" && suffix != " " + order + " 门")
+                    continue;
+                string prefix = "";
+                for (int index = 0; index < Prefixes.Length; index++)
+                {
+                    string original = Prefixes[index];
+                    string localized = Strings._S("RingGateBuilder GateName PrefixRoot " + (index == 4 ? "4+" : index.ToString()), original);
+                    if (root.StartsWith(original, StringComparison.Ordinal))
+                        root = root[original.Length..];
+                    else if (root.StartsWith(localized, StringComparison.Ordinal))
+                        root = root[localized.Length..];
+                    else
+                        continue;
+                    prefix = localized;
+                    break;
+                }
+                return root.Length == 0 ? raw : template.StartReplace()
+                    .SetArgument("root", prefix + NativeParameterReplacers.StripRoundMarks(PlaceText.PresentDecorated(root)), Silent: true)
+                    .SetArgument("order", order, Silent: true).ToString();
+            }
+            return raw;
+        }
+
+        private static void Replace(GetDisplayNameEvent display, string raw, int order, Zone zone)
+            => display.ReplacePrimaryBase(display.ForSort ? raw : Name(raw, zone), order);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var primary = AccessTools.DeclaredMethod(typeof(GetDisplayNameEvent), nameof(GetDisplayNameEvent.ReplacePrimaryBase));
+            var zoneId = AccessTools.PropertyGetter(typeof(Zone), nameof(Zone.ZoneID));
+            int property = code.FindIndex(op => op.LoadsConstant("TeleportGateName"));
+            int display = code.FindIndex(op => op.Calls(primary));
+            if (property > 1 && display > property && code[property - 1].Calls(zoneId) && code[property - 2].IsLdloc())
+            {
+                code.Insert(display, CodeInstruction.LoadLocal(code[property - 2].LocalIndex()).MoveLabelsFrom(code[display]));
+                code[display + 1].opcode = OpCodes.Call;
+                code[display + 1].operand = AccessTools.DeclaredMethod(typeof(RingGateDisplayPatch), nameof(Replace));
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class ShrineDesecrationLiquidPatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods()
+            => PatchProcessor.GetOriginalInstructions(AccessTools.DeclaredMethod(typeof(Shrine), nameof(Shrine.DesecrateShrine)))
+                .Where(op => op.opcode == OpCodes.Ldftn).Select(op => op.operand).OfType<MethodInfo>()
+                .Where(method => method.DeclaringType?.DeclaringType == typeof(Shrine) && method.ReturnType == typeof(string)
+                    && PatchProcessor.GetOriginalInstructions(method).Any(op => op.LoadsConstant("Shrine choose liquid choice")));
+
+        private static void Postfix(string __0, ref string __result)
+        {
+            if (__0 is "blood" or "putrid" && ClassicInterfaceText.Find("QudL10n.WorldExploration.Desecration", "Liquid") is string template
+                && LiquidVolume.GetLiquid(__0) is { } liquid)
+                __result = template.StartReplace().SetArgument("name", NativeParameterReplacers.StripRoundMarks(liquid.GetName()), Silent: true).ToString();
+        }
+    }
+
     [HarmonyPatch]
     internal static class HistoricMissingLocationPatch
     {

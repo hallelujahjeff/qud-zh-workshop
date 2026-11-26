@@ -889,3 +889,7 @@
 06009394,XRL.World.Parts.TerrainNotes.HandleEvent(GetShortDescriptionEvent),0.240.0,地形备注,实跑世界过滤、顺序、原备注和语言切换。
 060073B8,XRL.World.ZoneBuilders.CryptOfWarriors.BuildZone,0.240.0,武士墓穴墙饰,四种原片段均到达墙的原检查方法，保留原描述和建造数据。
 06009332,XRL.World.Parts.EncounterEntry.Read,0.240.0,可选旅途遭遇,从原构造和序列化读回后调用原遭遇弹窗，验证十三条及自定义文本。
+06007028,XRL.World.ObjectBuilders.CreatureRegionSpice.Apply,0.241.0,区域生物名称与描述,运行原蓝图生成与检查，保留原抽词、色彩和存储文本。
+0600A3BA,XRL.World.Parts.TeleportGate.HandleEvent(GetDisplayNameEvent),0.241.0,传送环名称,实跑四序词以及原地名根、不同生成格式、排序和自定义名称。
+0600A39E,XRL.World.Parts.Shrine.DesecrateShrine,0.241.0,亵渎神龛的液体选项,运行原挑选并核对颜色、顺序、退出和耗用的液体原 ID。
+0600AC09,XRL.World.Parts.QuickenMind.Activate,0.241.0,部分冷却刷新,原设备入口实跑四种数量和设备自身冷却。

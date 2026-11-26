@@ -22,6 +22,35 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Text;
     using XRL.World.Text.Delegates;
 
+    [HarmonyPatch(typeof(QuickenMind), nameof(QuickenMind.Activate))]
+    internal static class QuickenMindRefreshDisplayPatch
+    {
+        private const string Scope = "QudL10n.WorldExploration.Feedback";
+        private const string Key = "RefreshedAbilities";
+
+        private static string Name(ActivatedAbilityEntry ability) => ClassicInterfaceText.Find(Scope, Key) == null
+            ? ability.DisplayName : NativeParameterReplacers.StripRoundMarks(AbilityStatusText.AbilityName(ability));
+
+        private static ReplaceBuilder Frame(string context, string source) => ClassicInterfaceText.Find(Scope, Key) is string text
+            ? text.StartReplace() : IComponent<GameObject>._T(context, source);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var field = AccessTools.DeclaredField(typeof(ActivatedAbilityEntry), nameof(ActivatedAbilityEntry.DisplayName));
+            var replace = AccessTools.Method(typeof(IComponent<GameObject>), "_T", new[] { typeof(string), typeof(string) });
+            int name = code.FindIndex(op => op.LoadsField(field));
+            int frame = code.FindIndex(op => op.LoadsConstant("QuickenMind SomeCooldowns Success"));
+            if (name < 1 || frame <= name || !code[name - 1].IsLdloc() || !code[frame + 2].Calls(replace))
+                return code;
+            var host = typeof(QuickenMindRefreshDisplayPatch);
+            code[name].opcode = OpCodes.Call;
+            code[name].operand = AccessTools.DeclaredMethod(host, nameof(Name));
+            code[frame + 2].operand = AccessTools.DeclaredMethod(host, nameof(Frame));
+            return code;
+        }
+    }
+
     internal static partial class AbilityStatusText
     {
         private const string StuckStateScope = "QudL10n.LOC-007688";

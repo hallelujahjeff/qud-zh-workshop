@@ -117,6 +117,7 @@ internal static partial class QuestPreviewProbe
             VerifyDynamicMutationAbilities(chinese, actor, Record);
             VerifyRegisteredMutationAbilities(chinese, actor, stock, Record);
             VerifyOpportunisticRefresh(chinese, Record);
+            WithWorkshopStatusStrings(chinese, workshop, () => VerifyQuickenMindRefresh(chinese, Record));
             VerifyAbilityRecoilerNames(chinese, actor, core.Game, Record);
             VerifyRecoilAbilityPrompts(chinese, actor, Record);
             if (AccessTools.TypeByName(PatchNamespace + "InventoryAbilityEditDisplayPatch") != null)
@@ -560,6 +561,71 @@ internal static partial class QuestPreviewProbe
             Gender.Genders = oldGenders;
             XRL.Rules.Stat.Rnd = oldRandom;
         }
+    }
+
+    private static bool QuickenMindOperational(ref ActivePartStatus __result)
+    {
+        __result = ActivePartStatus.Operational;
+        return false;
+    }
+
+    private static void VerifyQuickenMindRefresh(bool chinese, Action<string, string> record)
+    {
+        var previousPlayer = The.Game.Player._Body;
+        var previousRandom = XRL.Rules.Stat.Rnd;
+        var actor = CookbookObject("Quicken Mind fixture", "traveler");
+        actor.GetBlueprint().Tags = new Dictionary<string, string>();
+        actor.Physics = new Physics { ParentObject = actor };
+        actor.Abilities = new ActivatedAbilities { _ParentObject = actor };
+        var part = new QuickenMind { ParentObject = actor, WorksOnSelf = true, WorksOnEquipper = false };
+        var fixture = new Harmony("qud.zh.quicken-mind-fixture");
+        try
+        {
+            The.Game.Player._Body = actor;
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(IActivePart), nameof(IActivePart.GetActivePartStatus)),
+                prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(QuickenMindOperational)));
+            part.AbilityID = actor.Abilities.AddAbility("Quicken Mind", "CommandQuickenMind", "Items", Silent: true);
+            var used = actor.GetActivatedAbility(part.AbilityID);
+            var first = actor.GetActivatedAbility(actor.Abilities.AddAbility("Conk", "CommandConk", "Skills", Silent: true));
+            var second = actor.GetActivatedAbility(actor.Abilities.AddAbility("Berate", "CommandPersuasionBerate", "Skills", Silent: true));
+            foreach (var (amount, count) in new[] { ("1", 1), ("2", 2), ("*", 2) })
+            {
+                part.AbilityAmount = amount;
+                first.Cooldown = 20;
+                second.Cooldown = 20;
+                used.Cooldown = 0;
+                XRL.Rules.Stat.Rnd = new Random(189);
+                lastPopup = null;
+                Check(part.Activate(actor) && used.Cooldown > 0 && new[] { first, second }.Count(entry => entry.Cooldown == 0) == count
+                    && lastPopup != null, "The native quickening lost its activation, result or actual refresh count.");
+                if (amount != "*")
+                {
+                    var selected = new[] { first, second }.Where(entry => entry.Cooldown == 0).ToArray();
+                    string Term(ActivatedAbilityEntry entry) => entry.Command == "CommandConk" ? "敲头" : "斥责";
+                    Check(chinese ? selected.All(entry => lastPopup.Contains("{{W|" + Term(entry) + "}}"))
+                        && lastPopup.StartsWith("创造之力唤醒了你的思绪！") && lastPopup.EndsWith("的冷却已重置。" + StatusMark)
+                        : selected.All(entry => lastPopup.Contains("{{W|" + entry.DisplayName + "}}"))
+                            && lastPopup.EndsWith(count == 1 ? " is refreshed." : " ises refreshed."),
+                        "The native quickening popup lost its chosen abilities, count or color: " + lastPopup);
+                }
+                else
+                    Check(lastPopup == Strings._T("QuickenMind AllCooldowns Success", "You are quickened with creative energy! All cooldowns are refreshed.")
+                        .SetSubject(actor).ToString(), "The original all-cooldowns branch changed.");
+                Check(first.DisplayName == "Conk" && second.DisplayName == "Berate", "Refreshing changed the ability's stored name.");
+                record("quicken mind refresh", lastPopup);
+            }
+            used.Cooldown = 0;
+            lastPopup = null;
+            Check(!part.Activate(actor) && used.Cooldown == 0 && lastPopup == Strings._T("QuickenMind NothingToDo Fail", "None of your abilities need refreshing.").SetSubject(actor).ToString(),
+                "The original no-cooldowns branch changed.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            The.Game.Player._Body = previousPlayer;
+            XRL.Rules.Stat.Rnd = previousRandom;
+        }
+        Console.WriteLine("Quicken Mind: real single, multiple, all and no cooldown branches, with preserved names.");
     }
 
     private static void VerifyStanceAndMutationAbilities(bool chinese, GameObject actor, Action<string, string> record)
