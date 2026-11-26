@@ -1,5 +1,6 @@
 """Stage the remaining reviewed replica, ritual and reward resources."""
 
+from copy import deepcopy
 from xml.etree import ElementTree as ET
 
 from native_template_catalog import merged_xml, source_index, value
@@ -18,6 +19,13 @@ REPUTATION_REASONS = "QudNativeReview GivesRep Message"
 REPUTATION_REASON_DISPLAY = "QudL10n.DialogueFaction.ReputationReason"
 MERCHANT_DIALOGUE = {"Village merchant conversation intro", "Village merchant conversation prompt",
                      "VillageBase AddVillagerConversation default response"}
+HERO_TITLES = "QudL10n.DialogueFaction.SavedHeroTitle"
+GODHED_STYLES = {
+    "QudNativeReview Name Style Godhed Hero " + part for part in ("Title", "Epithet", "Honorific")
+}
+TOMB_PILGRIM_NAME = "QudL10n.LOC-011632"
+TOMB_GREETING = ("QudL10n.DialogueFaction.Generated", "TombCultistGreeting")
+DANCE_CONVERSATION = ("QudL10n.DialogueFaction.DanceRitual", "BusyDancing")
 IDENTIFICATION = (PREFIX + "LOC-000819", PREFIX + "LOC-000820")
 SAVE_MISSING = PREFIX + "LOC-006574"
 PART_INTERACTIONS = {
@@ -546,6 +554,28 @@ def village_dialogue(entries, merged, inputs):
         entries[VILLAGE_INTRODUCTIONS + ".Sanctity", key] = text
 
 
+def hero_naming_overlay(stock_data):
+    """Restore the native pools used by the original hero builder checks."""
+    styles = {"Baboon Hero Title", "Crab Hero Title", "Goatfolk Hero Epithet", "Goatfolk Hero Title",
+              "Snapjaw Hero Title", "Troll Hero Title"}
+    original = ET.parse(stock_data / "Naming.xml")
+    root = ET.Element("naming", Lang="zh", Encoding="utf-8", Load="Merge")
+    names = ET.SubElement(root, "namestyles")
+    found = set()
+    for source in original.iter("namestyle"):
+        name = source.get("Name")
+        if name in styles:
+            target = ET.SubElement(names, "namestyle", Name=name)
+            pool = deepcopy(source.find("templatevars"))
+            pool.set("Load", "Replace")
+            target.append(pool)
+            found.add(name)
+    if found != styles:
+        raise ValueError(f"Missing native hero naming pools: {styles - found}")
+    ET.indent(root, space="  ")
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+
+
 def add(catalog, merged, stock_data):
     root = ET.fromstring(catalog)
     existing = {(node.get("Context") or "", node.get("ID")): node for node in root.iter("string")}
@@ -565,6 +595,9 @@ def add(catalog, merged, stock_data):
             entries[REPUTATION_REASON_DISPLAY, raw] = CLEAN.sub("", value(node))
         if context in MERCHANT_DIALOGUE | {DIALOGUE_TITLES, DIALOGUE_TITLES + ".FactionAdjective"}:
             entries[context, raw] = CLEAN.sub("", value(node))
+        if context in GODHED_STYLES | {HERO_TITLES} or (context, raw) in {TOMB_GREETING, DANCE_CONVERSATION}:
+            entries[context, raw] = CLEAN.sub("", value(node))
+    entries[TOMB_PILGRIM_NAME, "=baseName= and death pilgrim of the {{Y|=cultName=}}"] = "=baseName=，{{Y|=cultName=}}的死亡朝圣者"
     entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items() if key[0] in REACTION_SCOPES})
     entries.update({key: CLEAN.sub("", value(inputs[key])) for key in PART_INTERACTIONS})
     for key, node in inputs.items():

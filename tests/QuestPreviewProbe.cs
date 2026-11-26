@@ -988,6 +988,7 @@ internal static partial class QuestPreviewProbe
             if (chinese)
                 VerifyRecipeVocabulary(Path.GetDirectoryName(auditPath));
             VerifyChronicleSpice(chinese, catalog, Path.GetDirectoryName(auditPath));
+            VerifyHeroTitles(chinese, catalog, gameData, workshop);
             VerifyZoneVisitRecords(chinese, Path.GetDirectoryName(auditPath));
             VerifyBundledVillageTerms(chinese, catalog, loaded);
             VerifyRelicNames(chinese, catalog);

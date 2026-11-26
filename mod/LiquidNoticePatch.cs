@@ -108,7 +108,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal static string Title(string raw)
             => ClassicInterfaceText.Find(TitleScope, raw)
                 ?? ClassicInterfaceText.Find("QudL10n.Character.NamedTitle", raw)
-                ?? ClassicInterfaceText.Find("QudL10n.DialogueFaction.SavedHeroTitle", raw) ?? raw;
+                ?? HeroTitleText.Find(raw) ?? raw;
 
         private static string Present(string raw, SocialRoles roles, GetDisplayNameEvent display)
         {

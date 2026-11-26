@@ -774,7 +774,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return null;
         }
 
-        private static string SultanCult(string raw, HistoryKit.HistoricEntitySnapshot sultan)
+        internal static string SultanCult(string raw, HistoryKit.HistoricEntitySnapshot sultan)
         {
             if (sultan == null || sultan.GetProperty("cultName") != raw)
                 return null;

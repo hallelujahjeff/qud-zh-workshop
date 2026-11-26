@@ -511,27 +511,94 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
-    [HarmonyPatch(typeof(Titles), nameof(Titles.HandleEvent), new[] { typeof(GetDisplayNameEvent) })]
-    internal static class NamedTitleDisplayPatch
+    internal static class HeroTitleText
     {
-        private static void AddTitle(GetDisplayNameEvent display, string title, int order)
+        internal const string Saved = "QudL10n.DialogueFaction.SavedHeroTitle";
+        private const string Recorded = "QudL10n.DialogueFaction.GeneratedTitle.";
+
+        internal static bool IsGodhed(string style) => style is "Godhed Hero Title" or "Godhed Hero Epithet" or "Godhed Hero Honorific";
+
+        internal static string Find(string raw)
         {
-            string translated = display.ForSort ? null : ClassicInterfaceText.Find("QudL10n.Character.NamedTitle", title);
-            display.AddTitle(translated ?? title, order);
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(raw))
+                return null;
+            return XRL.The.Game?.StringGameState?.TryGetValue(Recorded + raw, out var shown) == true
+                ? shown : ClassicInterfaceText.Find(Saved, raw);
         }
+
+        internal static void Record(XRL.Names.NameStyle style, string original, string template,
+            Dictionary<string, string> arguments, Dictionary<string, string> words)
+        {
+            if (string.IsNullOrEmpty(original) || template == null || arguments == null || words.Count == 0
+                || ClassicInterfaceText.Find("QudNativeReview Name Style " + style.Name, "Template " + template) is not string frame)
+                return;
+            var builder = frame.StartReplace();
+            foreach (var (key, raw) in arguments)
+            {
+                if (!frame.Contains("=" + key + "=", StringComparison.Ordinal))
+                    continue;
+                if (raw == null || !words.TryGetValue(raw, out string shown))
+                    return;
+                builder.SetArgument(key, NativeParameterReplacers.StripRoundMarks(shown), Silent: true);
+            }
+            string rendered = style.ApplyFormats(builder.ToString()).Trim();
+            if (!string.IsNullOrEmpty(rendered) && !rendered.Contains('='))
+                XRL.The.Game?.StringGameState?.TryAdd(Recorded + original, rendered);
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class HeroTraitComparisonPatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.DeclaredMethod(typeof(XRL.World.ObjectBuilders.BaboonHero1), "Apply"),
+            AccessTools.DeclaredMethod(typeof(XRL.World.ObjectBuilders.EyelessKingCrabHero1), "Apply"),
+            AccessTools.DeclaredMethod(typeof(XRL.World.ObjectBuilders.GoatfolkHero1), "Apply"),
+            AccessTools.DeclaredMethod(typeof(XRL.World.ObjectBuilders.TrollHero1), "Apply"),
+            AccessTools.DeclaredMethod(typeof(XRL.World.ObjectBuilders.SnapjawHero), "ApplySnapjawTraits"),
+        };
+
+        private static string Trait(string context, string raw) => QuestText.IsChinese && context is
+            "Baboon Hero Naming.xml Context" or "Eyeless King Crab Naming.xml Context" or "Goatfolk Hero Naming.xml Context"
+            or "Troll Hero Naming.xml Context" or "Snapjaw Hero Naming.xml Context" ? raw : Strings._S(context, raw);
+
+        private static ReplaceBuilder Rings(string context, string raw) => QuestText.IsChinese && context == "Baboon Hero Naming.xml Context"
+            && raw == "=rings.toString=-ringed" ? raw.StartReplace() : Strings._T(context, raw);
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
-            var add = AccessTools.Method(typeof(GetDisplayNameEvent), nameof(GetDisplayNameEvent.AddTitle));
-            foreach (var op in instructions)
-            {
-                if (op.Calls(add))
-                {
-                    op.opcode = OpCodes.Call;
-                    op.operand = AccessTools.Method(typeof(NamedTitleDisplayPatch), nameof(AddTitle));
-                }
-                yield return op;
-            }
+            var types = new[] { typeof(string), typeof(string) };
+            return instructions.MethodReplacer(AccessTools.DeclaredMethod(typeof(Strings), nameof(Strings._S), types),
+                AccessTools.DeclaredMethod(typeof(HeroTraitComparisonPatch), nameof(Trait)))
+                .MethodReplacer(AccessTools.DeclaredMethod(typeof(Strings), nameof(Strings._T), types),
+                    AccessTools.DeclaredMethod(typeof(HeroTraitComparisonPatch), nameof(Rings)));
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class NamedTitleDisplayPatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods() => new[] { typeof(Titles), typeof(Epithets), typeof(Honorifics) }
+            .Select(type => AccessTools.DeclaredMethod(type, nameof(Titles.HandleEvent), new[] { typeof(GetDisplayNameEvent) }));
+
+        private static string Present(GetDisplayNameEvent display, string title)
+            => display.ForSort ? title : SocialRoleDisplayPatch.Title(title);
+
+        private static void AddTitle(GetDisplayNameEvent display, string title, int order)
+            => display.AddTitle(Present(display, title), order);
+
+        private static void AddEpithet(GetDisplayNameEvent display, string title, int order)
+            => display.AddEpithet(Present(display, title), order);
+
+        private static void AddHonorific(GetDisplayNameEvent display, string title, int order)
+            => display.AddHonorific(Present(display, title), order);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            string add = original.DeclaringType == typeof(Titles) ? nameof(AddTitle)
+                : original.DeclaringType == typeof(Epithets) ? nameof(AddEpithet) : nameof(AddHonorific);
+            return instructions.MethodReplacer(AccessTools.DeclaredMethod(typeof(GetDisplayNameEvent), add),
+                AccessTools.DeclaredMethod(typeof(NamedTitleDisplayPatch), add));
         }
     }
 

@@ -6,6 +6,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Reflection;
     using System.Reflection.Emit;
     using HarmonyLib;
+    using HistoryKit;
     using Qud.API;
     using XRL;
     using XRL.Language;
@@ -18,6 +19,97 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Tinkering;
     using XRL.World.ZoneBuilders;
     using XRL.World.ZoneParts;
+
+    [HarmonyPatch(typeof(TombCultistTemplate), nameof(TombCultistTemplate.Apply))]
+    internal static class TombPilgrimRecordPatch
+    {
+        internal const string Source = "QudL10nTombPilgrimBase";
+        internal const string Cult = "QudL10nTombPilgrimCult";
+        internal const string HistoryId = "QudL10nTombPilgrimHistoryID";
+        internal const string Join = " and death pilgrim of the {{Y|";
+
+        private static void Prefix(GameObject GO, out string __state) => __state = GO.Render?.DisplayName;
+
+        private static void Postfix(GameObject GO, HistoricEntitySnapshot SultanSnapshot, string __state)
+        {
+            if (__state == null)
+                return;
+            string cult = SultanSnapshot.GetProperty("cultName");
+            if (GO.Render?.DisplayName != __state + Join + cult + "}}")
+                return;
+            GO.SetStringProperty(Source, __state);
+            GO.SetStringProperty(Cult, cult);
+            GO.SetStringProperty(HistoryId, SultanSnapshot.entity?.id ?? "");
+        }
+    }
+
+    [HarmonyPatch(typeof(GetDisplayNameEvent), nameof(GetDisplayNameEvent.GetFor))]
+    internal static class TombPilgrimNamePatch
+    {
+        private static void Prefix(GameObject Object, ref string Base, bool ForSort)
+        {
+            if (!QuestText.IsChinese || ForSort || Base == null || Base != Object?.Render?.DisplayName
+                || !Base.Contains(TombPilgrimRecordPatch.Join, StringComparison.Ordinal)
+                || Object.GetStringProperty(TombPilgrimRecordPatch.Source) is not string name
+                || Object.GetStringProperty(TombPilgrimRecordPatch.Cult) is not string cult
+                || Base != name + TombPilgrimRecordPatch.Join + cult + "}}")
+                return;
+            string id = Object.GetStringProperty(TombPilgrimRecordPatch.HistoryId);
+            string cultDisplay = string.IsNullOrEmpty(id) ? cult
+                : GeneratedFactionNamePatch.SultanCult(cult, HistoryAPI.GetEntityCurrentSnapshot(id)) ?? cult;
+            Base = CharacterSheetText.Frame("QudL10n.LOC-011632", "=baseName= and death pilgrim of the {{Y|=cultName=}}",
+                ("baseName", GeneratedBlueprintText.Name(Object.Blueprint, PlaceText.PresentDecorated(name))),
+                ("cultName", cultDisplay)) ?? Base;
+        }
+    }
+
+    [HarmonyPatch(typeof(ConversationScript), nameof(ConversationScript.HandleEvent), new[] { typeof(BeginConversationEvent) })]
+    internal static class TombPilgrimGreetingPatch
+    {
+        private const string PrefixText = "\n\nTread in peace at the tomb of ";
+
+        private static string Present(string raw)
+        {
+            if (!QuestText.IsChinese || raw == null || raw.Length <= PrefixText.Length + 1
+                || !raw.StartsWith(PrefixText, StringComparison.Ordinal) || !raw.EndsWith(".", StringComparison.Ordinal))
+                return raw;
+            string cognomen = PlaceText.PresentDecorated(raw[PrefixText.Length..^1]);
+            return CharacterSheetText.Frame("QudL10n.DialogueFaction.Generated", "TombCultistGreeting", ("cognomen", cognomen)) ?? raw;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var append = AccessTools.DeclaredField(typeof(ConversationScript), nameof(ConversationScript.Append));
+            var text = AccessTools.DeclaredField(typeof(TextInsert), nameof(TextInsert.Text));
+            var code = instructions.ToList();
+            int target = code.FindIndex(op => op.StoresField(text));
+            if (target > 0 && code[target - 1].LoadsField(append))
+                code.Insert(target, CodeInstruction.Call(typeof(TombPilgrimGreetingPatch), nameof(Present)));
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(DanceRitualOpponent), nameof(DanceRitualOpponent.FireEvent))]
+    internal static class DanceConversationFailurePatch
+    {
+        private static string Present(string raw, DanceRitualOpponent dancer)
+            => QuestText.IsChinese ? CharacterSheetText.Frame("QudL10n.DialogueFaction.DanceRitual", "BusyDancing",
+                ("actor", dancer.ParentObject.ShortDisplayName)) ?? raw : raw;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var popup = AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.ShowFail));
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat),
+                new[] { typeof(string), typeof(string), typeof(string), typeof(string) });
+            int call = code.FindIndex(op => op.Calls(popup));
+            if (call >= 5 && code[call - 4].Calls(concat) && code[call - 5].LoadsConstant(" busy dancing!"))
+                code.InsertRange(call - 3, new[] {
+                    new CodeInstruction(OpCodes.Ldarg_0), CodeInstruction.Call(typeof(DanceConversationFailurePatch), nameof(Present)),
+                });
+            return code;
+        }
+    }
 
     [HarmonyPatch(typeof(GivesRep), nameof(GivesRep.HandleEvent), new[] { typeof(BeforeDeathRemovalEvent) })]
     internal static class WaterRitualCursePopupPatch

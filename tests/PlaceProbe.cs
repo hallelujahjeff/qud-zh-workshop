@@ -1968,6 +1968,7 @@ internal static partial class QuestPreviewProbe
             factions.Add(cult.Name, cult);
             orderedFactions.Add(cult);
             VerifyDialogueFactionRoles(chinese, cult, main, hidden);
+            VerifyTombPilgrim(chinese, game, sultan.GetCurrentSnapshot());
             string adherent = XRL.Language.Grammar.GetWordRoot("伊沙尔") + "ian";
             foreach (var (source, suffix, translated) in new[] {
                 ("Church of the 守誓者", "0", "尊奉守誓者的教会"),
@@ -2044,6 +2045,56 @@ internal static partial class QuestPreviewProbe
             journalControls = null;
         }
         Console.WriteLine("Factions: native classic keyboard/controller, modern row and sort labels, dream warning, history-backed names and language cache.");
+    }
+
+    private static void VerifyTombPilgrim(bool chinese, XRLGame game, HistoricEntitySnapshot snapshot)
+    {
+        const string plain = "{{G|青衣守卫}}";
+        const string rewrite = "An independently renamed pilgrim";
+        const string greetingStart = "\n\nTread in peace at the tomb of ";
+        var pilgrim = CookbookObject("Tomb pilgrim fixture", plain);
+        var script = pilgrim.RequirePart<ConversationScript>();
+        var old = (ConversationUI.CurrentConversation, Stat.Rand, Stat.Rnd, Stat.Rnd4, PronounSet.EnableConversationalExchange);
+        try
+        {
+            snapshot.listProperties["cognomen"] = new List<string> { "{{Y|守誓者}}", "{{Y|护碑者}}" };
+            Stat.Rand = new Random(246);
+            Stat.Rnd = new Random(357);
+            Stat.Rnd4 = new Random(468);
+            string chosen = QudHistoryHelpers.GetRandomCognomen(snapshot);
+            var next = (Stat.Rand.Next(), Stat.Rnd.Next(), Stat.Rnd4.Next());
+            Stat.Rand = new Random(246);
+            Stat.Rnd = new Random(357);
+            Stat.Rnd4 = new Random(468);
+            TombCultistTemplate.Apply(pilgrim, snapshot);
+            string raw = plain + " and death pilgrim of the {{Y|Cult of 伊沙尔}}";
+            Check(pilgrim.Render.DisplayName == raw && script.Append == greetingStart + chosen + "."
+                && next == (Stat.Rand.Next(), Stat.Rnd.Next(), Stat.Rnd4.Next()),
+                "The tomb generator changed its template, chosen cognomen or RNG sequence.");
+            string alleged = GetDisplayNameEvent.GetFor(pilgrim, raw, AsIfKnown: true, NoConfusion: true);
+            string sort = GetDisplayNameEvent.GetFor(pilgrim, raw, AsIfKnown: true, NoConfusion: true, ForSort: true);
+            Check(alleged == (chinese ? plain + "，{{Y|伊沙尔教团}}的死亡朝圣者" + StatusMark : raw) && sort == raw,
+                "The tomb pilgrim name lost its original identity, color or cult name: " + alleged + " / " + sort);
+            pilgrim.DisplayName = rewrite;
+            Check(GetDisplayNameEvent.GetFor(pilgrim, rewrite, AsIfKnown: true, NoConfusion: true) == rewrite,
+                "A later author-supplied pilgrim name was projected.");
+            PronounSet.EnableConversationalExchange = false;
+            foreach (string text in new[] { script.Append, "\n\nAuthored greeting." })
+            {
+                script.Append = text;
+                ConversationUI.CurrentConversation = new Conversation();
+                script.HandleEvent(new BeginConversationEvent { Actor = game.Player._Body, SpeakingWith = pilgrim });
+                string displayed = ConversationUI.CurrentConversation.Parts.OfType<XRL.World.Conversations.Parts.TextInsert>().Single().Text;
+                Check(displayed == (chinese && text.StartsWith(greetingStart, StringComparison.Ordinal)
+                    ? "\n\n请安然造访" + chosen + "的陵墓。" + StatusMark : text) && script.Append == text,
+                    "The tomb greeting lost the chosen name, color, paragraph break or authored fallback: " + displayed);
+            }
+            Console.WriteLine("Tomb pilgrims: native name and conversation insertion, chosen cognomen, color, sort and RNG.");
+        }
+        finally
+        {
+            (ConversationUI.CurrentConversation, Stat.Rand, Stat.Rnd, Stat.Rnd4, PronounSet.EnableConversationalExchange) = old;
+        }
     }
 
     private static void VerifyDialogueFactionRoles(bool chinese, Faction cult, Faction visible, Faction hidden)

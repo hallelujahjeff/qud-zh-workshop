@@ -385,6 +385,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             internal bool Valid = true;
             internal string Template;
             internal Dictionary<string, string> Arguments;
+            internal Dictionary<string, string> GodhedWords;
 
             internal Draw(string style) => Style = style;
         }
@@ -393,12 +394,21 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static readonly MethodInfo Clear = AccessTools.Method(typeof(StringBuilder), nameof(StringBuilder.Clear));
         private static readonly MethodInfo AppendString = AccessTools.Method(typeof(StringBuilder), nameof(StringBuilder.Append), new[] { typeof(string) });
         private static readonly MethodInfo ApplyFormats = AccessTools.Method(typeof(NameStyle), nameof(NameStyle.ApplyFormats), new[] { typeof(string) });
+        private static readonly MethodInfo ExpandSpice = AccessTools.DeclaredMethod(typeof(NameStyle), "ExpandSpice");
+        private delegate string SpiceExpansion(NameStyle style, string query, GameObject entity);
+        private static readonly SpiceExpansion ReadSpice = AccessTools.MethodDelegate<SpiceExpansion>(ExpandSpice);
 
         private static Draw Begin(NameStyle style, GameObject entity)
-            => entity == null && QuestText.IsChinese && (IsConfusion(style.Name) ||
+        {
+            if (!QuestText.IsChinese)
+                return null;
+            if (HeroTitleText.IsGodhed(style.Name))
+                return new Draw(style.Name) { GodhedWords = new Dictionary<string, string>(StringComparer.Ordinal) };
+            return entity == null && (IsConfusion(style.Name) ||
                 style.Format == "TitleCase" && The.Game?.StringGameState != null
                 && (style.Name is "Chiliad Qudish Site" or "Eater" or "Qudish" or "Qudish Site" || IsSettlement(style.Name)))
                 ? new Draw(style.Name) : null;
+        }
 
         private static bool IsConfusion(string style) => style is "Confused" or "FuriousConfused";
 
@@ -406,12 +416,33 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static string CaptureTemplate(string template, Dictionary<string, string> arguments, Draw draw)
         {
-            if (draw != null && IsSettlement(draw.Style))
+            if (draw != null && (IsSettlement(draw.Style) || draw.GodhedWords != null))
             {
                 draw.Template = template;
                 draw.Arguments = arguments;
             }
             return template;
+        }
+
+        private static string ExpandHeroSpice(NameStyle style, string query, GameObject entity, Draw draw)
+        {
+            if (draw?.GodhedWords == null || query is not ("spice.nouns.!random" or "spice.adjectives.!random")
+                || HistoricSpice.root?["nativeTemplateReview"] == null)
+                return ReadSpice(style, query, entity);
+            var previous = ScopedSpiceDrawPatch.Annal;
+            var choices = new SpiceDraws();
+            ScopedSpiceDrawPatch.Annal = choices;
+            try
+            {
+                string raw = ReadSpice(style, query, entity);
+                choices.BeginReplay();
+                string localized = ReadSpice(style, "spice.nativeTemplateReview." + query["spice.".Length..], entity);
+                if (choices.ReplayedExactly && !string.IsNullOrEmpty(localized) && localized.Any(character => character is >= '\u3400' and <= '\u9fff')
+                    && !localized.Contains("<undefined") && !localized.Contains('='))
+                    draw.GodhedWords[raw] = localized;
+                return raw;
+            }
+            finally { ScopedSpiceDrawPatch.Annal = previous; }
         }
 
         private static string SettlementPart(Draw draw, string key, string value)
@@ -467,7 +498,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static string Finish(NameStyle style, string name, Draw draw, string root, GameObject entity)
         {
             string original = style.ApplyFormats(name);
-            if (draw != null && IsSettlement(draw.Style))
+            if (draw?.GodhedWords != null)
+                HeroTitleText.Record(style, original, draw.Template, draw.Arguments, draw.GodhedWords);
+            else if (draw != null && IsSettlement(draw.Style))
                 PlaceText.Remember(original, SettlementName(draw, name));
             else if (draw != null && draw.Valid && string.Equals(draw.Raw.ToString().Trim(), name, StringComparison.Ordinal))
             {
@@ -565,6 +598,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 CodeInstruction.Call(typeof(PlaceNameGenerationPatch), nameof(Begin)),
                 new CodeInstruction(OpCodes.Stloc, local),
             });
+            for (int i = code.Count - 1; i >= 0; i--)
+                if (code[i].Calls(ExpandSpice))
+                {
+                    code[i].opcode = OpCodes.Call;
+                    code[i].operand = AccessTools.DeclaredMethod(typeof(PlaceNameGenerationPatch), nameof(ExpandHeroSpice));
+                    code.Insert(i, new CodeInstruction(OpCodes.Ldloc, local).MoveLabelsFrom(code[i]));
+                }
             return code;
         }
 

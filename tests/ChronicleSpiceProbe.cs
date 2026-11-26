@@ -23,6 +23,7 @@ using XRL.World;
 using XRL.World.Capabilities;
 using XRL.World.Conversations;
 using XRL.World.Conversations.Parts;
+using XRL.World.ObjectBuilders;
 using XRL.World.Parts;
 using XRL.World.QuestManagers;
 using XRL.World.Text;
@@ -1174,6 +1175,219 @@ internal static partial class QuestPreviewProbe
             Stat.Rnd4 = historyRandom;
         }
         Console.WriteLine("Village introductions: native site and item quest nodes, map conditions, reviewed warden speech and unchanged random state.");
+    }
+
+    private static void VerifyHeroTitles(bool chinese, string catalog, string gameData, string workshop)
+    {
+        var fields = new[] { "_NameStyleTable", "_NameStyleList", "_DefaultTemplateVars" }
+            .Select(name => AccessTools.DeclaredField(typeof(NameStyles), name)).ToArray();
+        var cache = fields.Select(field => field.GetValue(null)).ToArray();
+        var roots = (Dictionary<string, List<DataFile>>)AccessTools.DeclaredField(typeof(DataManager), "XMLFilesByRoot").GetValue(null);
+        roots.TryGetValue("naming", out var previous);
+        var oldCore = XRLCore.Core;
+        var core = Blank<XRLCore>();
+        var game = Blank<XRLGame>();
+        core.Game = game;
+        game.StringGameState = new Dictionary<string, string>();
+        game.IntGameState = new Dictionary<string, int>();
+        game.sultanHistory = new History(0);
+        var oldRandom = (Stat.Rand, Stat.Rnd, Stat.Rnd4);
+        string[] styles = { "Baboon Hero Title", "Crab Hero Title", "Goatfolk Hero Epithet", "Goatfolk Hero Title",
+                            "Snapjaw Hero Title", "Troll Hero Title" };
+        var init = AccessTools.DeclaredMethod(typeof(NameStyles), "Init");
+        void Seed(int seed) => (Stat.Rand, Stat.Rnd, Stat.Rnd4) = (new Random(seed), new Random(2 * seed), new Random(3 * seed));
+        (int, int, int) Next() => (Stat.Rand.Next(), Stat.Rnd.Next(), Stat.Rnd4.Next());
+        string[] Pools(NameStyle style) => style.TemplateVars.SelectMany(entry => entry.Value.Select(
+            item => $"{entry.Key}/{item.Name}/{item.Weight}")).ToArray();
+        GetDisplayNameEvent Display(GameObject owner, bool sort = false) => new GetDisplayNameEvent { Object = owner, ForSort = sort };
+        try
+        {
+            XRLCore.Core = core;
+            roots["naming"] = new List<DataFile> { new DataFile { Path = Path.Combine(gameData, "Naming.xml") } };
+            init.Invoke(null, null);
+            var stock = styles.ToDictionary(name => name, name => Pools(NameStyles.NameStyleTable[name]));
+            if (chinese)
+            {
+                roots["naming"].Add(new DataFile { Path = Path.Combine(workshop, "Naming.xml"), Mod = Blank<ModInfo>() });
+                string path = Path.Combine(Path.GetDirectoryName(catalog), "Naming.QudZhHeroTitles.zh.xml");
+                roots["naming"].Add(new DataFile { Path = path, Mod = Blank<ModInfo>() });
+                init.Invoke(null, null);
+                Check(styles.All(name => Pools(NameStyles.NameStyleTable[name]).SequenceEqual(stock[name])),
+                    "The preview and Workshop XML changed the original title pools or weights.");
+            }
+            var hero = CookbookObject("Hero title fixture", "Fixture hero");
+            var table = NameStyles.NameStyleTable;
+            var sampleCount = 0;
+            foreach (string name in styles)
+            {
+                var style = table[name];
+                var args = new Dictionary<string, string> { ["creatureTypeCap"] = "Eyeless King Crab" };
+                void VerifyTerms(int index)
+                {
+                    if (index < style.TemplateVars.Count)
+                    {
+                        var pool = style.TemplateVars.ElementAt(index);
+                        IEnumerable<string> values = pool.Key == "rings" ? Enumerable.Range(3, 10).Select(i => i + "-ringed")
+                            : pool.Value.Select(word => word.Name);
+                        foreach (string value in values)
+                        {
+                            args[pool.Key] = value;
+                            VerifyTerms(index + 1);
+                        }
+                        return;
+                    }
+                    Seed(sampleCount++);
+                    string raw = style.Generate(For: hero, Special: "Hero", Type: name.EndsWith("Epithet") ? "Epithet" : "Title", NamingContext: args);
+                    var display = Display(hero);
+                    if (name.EndsWith("Epithet"))
+                    {
+                        var part = new Epithets { ParentObject = hero };
+                        part.AddEpithet(raw, -40);
+                        part.HandleEvent(display);
+                        Check(display.DB.EpithetOrder[display.DB.Epithets.Single()] == -40
+                            && (chinese ? HasChinese(display.DB.Epithets.Single()) : display.DB.Epithets.Single() == raw),
+                            "An original hero epithet was not displayed: " + raw);
+                        return;
+                    }
+                    var titles = new Titles { ParentObject = hero };
+                    titles.AddTitle(raw, -40);
+                    titles.HandleEvent(display);
+                    string shown = display.DB.Titles.Single();
+                    var sort = Display(hero, sort: true);
+                    titles.HandleEvent(sort);
+                    Check(titles.TitleList == raw && sort.DB.Titles.Single() == raw && display.DB.TitleOrder[shown] == -40
+                        && (chinese ? HasChinese(shown) && shown.EndsWith(StatusMark) && !Regex.IsMatch(Markup.Strip(shown), "[A-Za-z]") : shown == raw),
+                        "An original hero title or sort identity was lost: " + name + " / " + raw + " / " + shown);
+                }
+                VerifyTerms(0);
+            }
+
+            var trait = AccessTools.DeclaredMethod(typeof(HallelujahJeff.QudZhWorkshopProbe.HeroTraitComparisonPatch), "Trait");
+            foreach (var (method, scope, term) in new[] {
+                (AccessTools.DeclaredMethod(typeof(BaboonHero1), "Apply"), "Baboon Hero Naming.xml Context", "King"),
+                (AccessTools.DeclaredMethod(typeof(EyelessKingCrabHero1), "Apply"), "Eyeless King Crab Naming.xml Context", "many-legged"),
+                (AccessTools.DeclaredMethod(typeof(GoatfolkHero1), "Apply"), "Goatfolk Hero Naming.xml Context", "Clan Hotur"),
+                (AccessTools.DeclaredMethod(typeof(SnapjawHero), "ApplySnapjawTraits"), "Snapjaw Hero Naming.xml Context", "fleet-footed"),
+                (AccessTools.DeclaredMethod(typeof(TrollHero1), "Apply"), "Troll Hero Naming.xml Context", "twisted"),
+            })
+                Check(PatchProcessor.GetCurrentInstructions(method).Any(op => op.Calls(trait))
+                    && (string)trait.Invoke(null, new object[] { scope, term }) == term,
+                    "An original hero attribute check changed: " + scope);
+
+            var godhed = new[] { "Title", "Epithet", "Honorific" }.Select(part => table["Godhed Hero " + part]).ToArray();
+            var outputs = 0;
+            string sampleTitle = null;
+            var unread = new List<string>();
+            foreach (var style in godhed)
+            for (int seed = 0; seed < 32; seed++)
+            {
+                Seed(seed);
+                string raw = style.Generate(For: hero, Special: "Hero", Type: style.Name.Split(' ').Last());
+                var after = Next();
+                string shown = HallelujahJeff.QudZhWorkshopProbe.HeroTitleText.Find(raw);
+                if (chinese && shown != null)
+                {
+                    outputs++;
+                    Check(HasChinese(shown) && shown.EndsWith(StatusMark) && !shown.Contains("<undefined")
+                        && !Regex.IsMatch(Markup.Strip(shown), "[A-Za-z]"),
+                        "A Godhed title lost the drawn word or marker: " + raw + " / " + shown);
+                }
+                if (chinese && shown == null)
+                    unread.Add(raw);
+                if (style == godhed[0] && (!chinese || shown != null))
+                    sampleTitle = raw;
+                Seed(seed);
+                string active = LanguageLoader.ActiveLanguage;
+                try
+                {
+                    Options.Bag.SetValue("Language", "en", false);
+                    Check(style.Generate(For: hero, Special: "Hero", Type: style.Name.Split(' ').Last()) == raw && Next() == after,
+                        "A Godhed title or its three original random streams changed: " + raw);
+                }
+                finally { Options.Bag.SetValue("Language", active, false); }
+            }
+            Check(sampleCount == 200 && (!chinese || outputs == 96), "Hero title fixtures missed a stock word or a dynamic form: "
+                + sampleCount + " fixed / " + outputs + " dynamic. " + string.Join(" / ", unread.Take(10)));
+            VerifyHeroTraits(chinese, game, sampleTitle);
+            Console.WriteLine($"Hero titles: {sampleCount} original combinations, six stock pools, 96 Godhed draws, {outputs} projected.");
+        }
+        finally
+        {
+            for (int i = 0; i < fields.Length; i++)
+                fields[i].SetValue(null, cache[i]);
+            if (previous == null)
+                roots.Remove("naming");
+            else
+                roots["naming"] = previous;
+            (Stat.Rand, Stat.Rnd, Stat.Rnd4) = oldRandom;
+            XRLCore.Core = oldCore;
+        }
+    }
+
+    private static string heroFixtureTitle;
+
+    private static bool FixtureHeroTitle(ref string __result)
+    {
+        __result = heroFixtureTitle;
+        return false;
+    }
+
+    private static bool FixtureHeroLoot(ref bool __result)
+    {
+        __result = true;
+        return false;
+    }
+
+    private static void VerifyHeroTraits(bool chinese, XRLGame game, string title)
+    {
+        var fixture = new Harmony("qud.zh.hero-traits-fixture");
+        void Bind(MethodBase method, string prefix) => fixture.Patch(method, prefix: new HarmonyMethod(typeof(QuestPreviewProbe), prefix));
+        Bind(AccessTools.DeclaredMethod(typeof(NameMaker), nameof(NameMaker.MakeTitle)), nameof(FixtureHeroTitle));
+        Bind(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.ReceiveObjectFromPopulation)), nameof(FixtureHeroLoot));
+        GameObject Actor(string name)
+        {
+            var owner = CookbookObject(name, name);
+            owner.HasProperName = true;
+            foreach (var (key, value) in new[] { ("Hitpoints", 20), ("MoveSpeed", 100), ("DV", 0) })
+                owner.Statistics[key] = new Statistic { Name = key, _Value = value,
+                    Blueprint = new StatisticBlueprint { Minimum = -10000, Maximum = 10000 } };
+            return owner;
+        }
+        try
+        {
+            heroFixtureTitle = title;
+            var statue = Actor("Chrome idol fixture");
+            Stat.Rnd = new Random(709);
+            var reference = new Random(709);
+            int maximum = Math.Max(reference.Next(1, 21), reference.Next(1, 6));
+            int power = reference.Next(1, maximum + 1);
+            new ChromeIdolHero1().Apply(statue, "Fixture");
+            string worship = title[(title.IndexOf(" of ", StringComparison.Ordinal) + 4)..];
+            string key = "NaphtaaliDeityMaxWorshipPower" + worship;
+            Check(statue.GetStringProperty("WorshippedAs") == worship && statue.GetIntProperty("WorshipPower") == power
+                && statue.HasPart<Shrine>() && game.IntGameState[key] == maximum && Stat.Rnd.Next() == reference.Next()
+                && statue.GetStat("Hitpoints").BaseValue == 40 && statue.GetPart<Titles>().TitleList == title,
+                "Chrome idol displays altered the original worship key, power, state or title.");
+            foreach (IObjectBuilder build in new IObjectBuilder[] { new SnapjawHero0(), new SnapjawHero1() })
+            {
+                heroFixtureTitle = "the fleet-footed Snapjaw Bear-baiter";
+                var snapjaw = Actor("Snapjaw fixture");
+                Stat.Rnd = new Random(710);
+                reference = new Random(710);
+                int speed = 100 - reference.Next(25, 51);
+                build.Apply(snapjaw, "Fixture");
+                string raw = snapjaw.GetPart<Titles>().TitleList;
+                Check(snapjaw.GetStat("MoveSpeed").BaseValue == speed && snapjaw.GetStat("DV").BaseValue == 1
+                    && snapjaw.GetStat("Hitpoints").BaseValue == 40 && raw == heroFixtureTitle
+                    && (!chinese || HallelujahJeff.QudZhWorkshopProbe.HeroTitleText.Find(raw)?.Contains("咬颚兽") == true),
+                    "The original Snapjaw builder lost a trait, title or variant.");
+            }
+        }
+        finally
+        {
+            heroFixtureTitle = null;
+            fixture.UnpatchAll(fixture.Id);
+        }
     }
 
     private static (GameObject Actor, string Intro, string Reply) merchantGreeting;

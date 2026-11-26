@@ -872,3 +872,12 @@
 06009C6D,XRL.World.Parts.Pariah.MakePariah,0.236.0,离群者称呼,双语实跑具名和未具名离群者，保留原势力以及具名角色的种类。
 0600A068,XRL.World.Parts.DisplayNameFactionAdjective.HandleEvent,0.236.0,派系内外形容词,双语运行成员和非成员分支，核对原排序及词条位置。
 0600A0C7,XRL.World.Parts.SocialRoles.HandleEvent,0.236.0,教团称号共用显示,复用现有派系名和称号词表，通过首领色标、成员称号和排序回归。
+06007000,XRL.World.ObjectBuilders.BaboonHero1.Apply,0.237.0,狒狒英雄称号,核对七种称号与十种环数的原模板、原判定词和排序值。
+06007002,XRL.World.ObjectBuilders.ChromeIdolHero1.Apply,0.237.0,铬偶神首称号,使用原历史词池的同一批抽取呈现译文，实跑原生成器并核对崇拜键、力量和随机状态。
+06007004,XRL.World.ObjectBuilders.EyelessKingCrabHero1.Apply,0.237.0,无眼帝王蟹英雄称号,核对原形容词和身份组合、原特性比较用词与角色顺序。
+06007018,XRL.World.ObjectBuilders.GoatfolkHero1.Apply,0.237.0,羊人氏族称号与绰号,验证六个氏族与六种绰号及原属性判定入口。
+0600701F,XRL.World.ObjectBuilders.SnapjawHero1.Apply,0.237.0,咬颚兽高阶英雄称号,核对原词池组合并实跑属性和存储称号。
+06007021,XRL.World.ObjectBuilders.SnapjawHero0.Apply,0.237.0,咬颚兽普通英雄称号,共用原特性入口，验证属性变化和原显示顺序。
+06007023,XRL.World.ObjectBuilders.TrollHero1.Apply,0.237.0,巨魔英雄称号,覆盖四十种原版组合，验证原比较用词、排序及回退。
+0600989A,XRL.World.Parts.TombCultistTemplate.Apply,0.237.0,墓穴朝圣者名称与问候,保留朝圣者存储名称和原抽取的苏丹尊号，双语实跑颜色、排序、自然问候插入和自定义文本。
+0600BBFF,XRL.World.Parts.DanceRitualOpponent.FireEvent,0.237.0,舞伴忙于跳舞的拒绝对话,双语实跑普通与静默请求，保持原拒绝结果及弹窗条件。

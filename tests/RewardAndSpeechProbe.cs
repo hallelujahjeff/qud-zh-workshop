@@ -755,6 +755,12 @@ internal static partial class QuestPreviewProbe
 
             void Refused(bool accepted, string expected) =>
                 Check(!accepted && lastPopup == expected, "Wrong original conversation failure: " + lastPopup + " / " + expected);
+            var dancer = new DanceRitualOpponent { ParentObject = speaker };
+            lastPopup = null;
+            Refused(dancer.FireEvent(Event.New("CanHaveConversation")),
+                chinese ? Frame(name + "正忙着跳舞！") : speaker.The + speaker.ShortDisplayName + speaker.Is + " busy dancing!");
+            lastPopup = null;
+            Refused(dancer.FireEvent(Event.New("CanHaveConversation").SetFlag("IsSilent", true)), null);
             foreach (var (effect, zh, en) in new (Effect, string, string)[] {
                 (new Stun(), "你现在的状态没法开始交谈。", "You are in no shape to start a conversation."),
                 (new Exhausted(), "你现在的状态没法开始交谈。", "You are in no shape to start a conversation."),

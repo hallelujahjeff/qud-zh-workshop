@@ -40,7 +40,7 @@ from reward_and_speech_catalog import add as reward_and_speech_catalog
 from village_coda_catalog import add as village_coda_catalog
 from end_game_catalog import add as end_game_catalog
 from creature_notice_catalog import add as creature_notice_catalog
-from remaining_notice_catalog import add as remaining_notice_catalog
+from remaining_notice_catalog import add as remaining_notice_catalog, hero_naming_overlay
 from movement_notice_catalog import add_movement_notices
 from enclosure_catalog import add_enclosure
 from damage_death_catalog import add as damage_death_catalog
@@ -315,6 +315,7 @@ def main():
         catalog = end_game_catalog(catalog, args.merged_resources)
         catalog = creature_notice_catalog(catalog, args.merged_resources)
         catalog = remaining_notice_catalog(catalog, args.merged_resources, stock_data)
+        native_payload["Naming.QudZhHeroTitles.zh.xml"] = hero_naming_overlay(stock_data)
         catalog = damage_death_catalog(catalog, args.merged_resources)
         catalog = add_enclosure(catalog, args.merged_resources)
         catalog = add_movement_notices(catalog, args.merged_resources)
@@ -359,7 +360,7 @@ def main():
         coverage += "、固定与数值提示、射击中断及命中、地点及日志"
     if native_payload:
         coverage += "、变异说明及选择、角色创建、能力与状态"
-    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.236.0",
+    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.237.0",
                     Title="卡德洞窟简体中文 Harmony 预览",
                     Description=f"2.0.212.32 本地测试。汉化{coverage}，需要启用脚本模组及提供 zh 的语言包。")
     package("QudZhHarmonyPreview", {
@@ -367,7 +368,8 @@ def main():
         "QuestDisplayPatch.cs": source,
         "Strings.Quests.zh.xml": catalog,
         **native_payload,
-    }, optional_outputs=(MUTATION_XML, EMBARK_XML, EFFECT_XML, ABILITY_XML, SPICE_OUTPUT, DAMAGE_TYPES_XML, MANUAL_XML),
+    }, optional_outputs=(MUTATION_XML, EMBARK_XML, EFFECT_XML, ABILITY_XML, SPICE_OUTPUT, DAMAGE_TYPES_XML, MANUAL_XML,
+                         "Naming.QudZhHeroTitles.zh.xml"),
             stage_only=args.stage_only)
     print(f"Selected {count} quest display translations from the verified release.")
     if args.verify_stage:
