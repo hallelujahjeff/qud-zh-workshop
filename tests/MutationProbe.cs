@@ -10,6 +10,7 @@ using Qud.API;
 using XRL;
 using XRL.Core;
 using XRL.Blueprints;
+using XRL.CharacterBuilds.Qud;
 using XRL.Templates;
 using XRL.UI;
 using XRL.World;
@@ -129,9 +130,45 @@ internal static partial class QuestPreviewProbe
         }
         VerifyMutationWorkflow(chinese);
         VerifyRapidAdvancement(chinese);
+        VerifyMutationSelectionFallback(chinese);
         File.WriteAllLines(auditPath, audit);
         System.Console.WriteLine("Stock mutation XML: 132 stable entries, " + (audit.Count - 1)
             + " audited text templates, native rendering and language filtering passed.");
+    }
+
+    private static bool FixtureMissingMutationImplementation(string Mutation, ref BaseMutation __result)
+    {
+        if (Mutation != "QudZhFixtureMissingImplementation")
+            return true;
+        __result = null;
+        return false;
+    }
+
+    private static void VerifyMutationSelectionFallback(bool chinese)
+    {
+        var fixture = new Harmony("qud.zh.selection-mutation-fallback");
+        var factory = (Dictionary<string, MutationEntry>)AccessTools.DeclaredField(typeof(MutationFactory), "_MutationsByName").GetValue(null);
+        const string id = "Fixture stable mutation identity";
+        var entry = new MutationEntry { Name = id, Class = "QudZhFixtureMissingImplementation", BaseDisplayName = "测试变异名称" };
+        var row = new QudMutationModuleDataRow { Mutation = id, Variant = "saved variant", Count = 2 };
+        factory.Add(id, entry);
+        fixture.Patch(AccessTools.DeclaredMethod(typeof(Mutations), nameof(Mutations.GetGenericMutation)),
+            prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(FixtureMissingMutationImplementation)));
+        try
+        {
+            Check(row.DisplayName == (chinese ? entry.BaseDisplayName : id) && row.Mutation == id && row.Variant == "saved variant"
+                && row.Count == 2 && ReferenceEquals(row.Entry, entry), "The mutation selector fallback changed its saved identity or ignored its localized label.");
+            if (chinese)
+            {
+                row.Mutation = "An unavailable mod mutation";
+                Check(row.Entry == null && row.DisplayName == row.Mutation, "A missing mutation entry discarded its saved identity.");
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            factory.Remove(id);
+        }
     }
 
     private static (string Title, string[] Options) rapidChoice;

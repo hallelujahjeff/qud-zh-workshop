@@ -12,6 +12,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.Language;
     using XRL.UI;
     using XRL.World;
+    using XRL.World.Parts;
+    using XRL.World.Parts.Mutation;
     using XRL.World.Text;
 
     internal static class ChargenDisplayText
@@ -25,6 +27,31 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal static string Choice(BasePronounProvider row, string source)
             => row == null || row.Generated || string.IsNullOrEmpty(source)
                 ? source : Show(row is Gender ? "Gender:" : "Pronoun:", source);
+    }
+
+    [HarmonyPatch(typeof(QudMutationModuleDataRow), nameof(QudMutationModuleDataRow.DisplayName), MethodType.Getter)]
+    internal static class MutationSelectionFallbackDisplayPatch
+    {
+        private static BaseMutation Generic(string mutation, string variant, GameObject actor)
+            => QuestText.IsChinese && mutation == null ? null : Mutations.GetGenericMutation(mutation, variant, actor);
+
+        private static string Name(MutationEntry entry) => QuestText.IsChinese ? entry.GetDisplayName() : entry.Name;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var generic = AccessTools.DeclaredMethod(typeof(Mutations), nameof(Mutations.GetGenericMutation));
+            var name = AccessTools.Field(typeof(MutationEntry), nameof(MutationEntry.Name));
+            foreach (var op in instructions)
+            {
+                if (op.LoadsField(name) || op.Calls(generic))
+                {
+                    op.opcode = OpCodes.Call;
+                    op.operand = AccessTools.DeclaredMethod(typeof(MutationSelectionFallbackDisplayPatch),
+                        Equals(op.operand, name) ? nameof(Name) : nameof(Generic));
+                }
+                yield return op;
+            }
+        }
     }
 
     internal static class LegacyPronounText

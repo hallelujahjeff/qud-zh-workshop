@@ -24,6 +24,9 @@ OPTION_VALUE_PREFIX = "QudL10n.SystemUI.OptionValue."
 CONTROL_LABELS = "QudL10n.SystemUI.ControlLabels"
 POPUP_CONTROLS = "QudL10n.SystemUI.PopupControls"
 MOD_MENU = "QudL10n.SystemUI.ModMenu"
+MOD_HEADINGS = "QudL10n.SystemUI.ModInfoHeading"
+TUTORIAL = "QudL10n.SystemUI.Tutorial"
+LOOK_PREFIX = "Look ShowLooker "
 MANUAL = "QudL10n.SystemUI.Manual"
 MANUAL_TOPIC = MANUAL + ".Topic"
 MANUAL_XML = "Manual.zh.xml"
@@ -162,4 +165,23 @@ def add_classic_interface(catalog, merged):
     ):
         text = CLEAN.sub("", value(inputs[resource_scope, key]))
         ET.SubElement(root, "string", Context=context, ID=raw, Value=text + "〔第2轮〕", QudL10nScoped="true")
+    add_view_and_mod_labels(root, inputs)
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+
+
+def add_view_and_mod_labels(root, inputs):
+    for (context, key), resource in inputs.items():
+        if (context.startswith(LOOK_PREFIX) or context == MOD_HEADINGS or (context, key) in {
+            (MOD_MENU, "Do you want to download it?"),
+            (TUTORIAL, "Unbound"),
+        }):
+            text = CLEAN.sub("", value(resource))
+            ET.SubElement(root, "string", Context=context, ID=key, Value=text + "〔第2轮〕", QudL10nScoped="true")
+    for context, raw, key in (
+        ("ModDependencies DependencyMissing", "Missing", "Missing"),
+        ("ModDependencies DependencyVersionMismatch", "Version mismatch", "VersionMismatch"),
+    ):
+        text = CLEAN.sub("", value(inputs["QudL10n.SystemUI.ModDependencies", key]))
+        ET.SubElement(root, "string", Context=context, ID=raw, Value=text + "〔第2轮〕", QudL10nScoped="true")
+    ET.SubElement(root, "string", Context="ModDependencies DependencyIsOK", ID="OK",
+                  Value="正常〔第2轮〕", QudL10nScoped="true")

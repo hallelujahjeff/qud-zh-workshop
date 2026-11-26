@@ -396,6 +396,141 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch]
+    internal static class UnboundShortcutDisplayPatch
+    {
+        private const string Scope = "QudL10n.SystemUI.Tutorial";
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.DeclaredMethod(typeof(TutorialManager), nameof(TutorialManager.hotkeyReplace)),
+            AccessTools.DeclaredMethod(typeof(HelpRow), nameof(HelpRow.setData)),
+        };
+
+        private static string Format(string prefix, string command, string suffix)
+            => ClassicInterfaceText.Find(Scope, "Unbound") is string frame
+                ? NativeParameterReplacers.StripRoundMarks(frame).StartReplace().SetArgument("command", command).ToString()
+                : string.Concat(prefix, command, suffix);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            var desc = AccessTools.DeclaredField(typeof(GameCommand), nameof(GameCommand.DisplayText));
+            var format = AccessTools.DeclaredMethod(typeof(UnboundShortcutDisplayPatch), nameof(Format));
+            for (int i = 0; i < code.Count; ++i)
+            {
+                if (i >= 1 && code[i].Calls(concat) && code[i - 1].LoadsConstant(" [Unbound]}}"))
+                    code[i].operand = format;
+                yield return code[i];
+                if (i + 2 < code.Count && code[i].LoadsField(desc) && code[i + 1].LoadsConstant(" [Unbound]}}") && code[i + 2].Calls(concat))
+                    yield return CodeInstruction.Call(typeof(ClassicKeyMappingPatch), nameof(ClassicKeyMappingPatch.Command));
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(Look), nameof(Look.ShowLooker))]
+    internal static class LookControlLabelsPatch
+    {
+        private static string Label(string context, string key)
+            => QuestText.IsChinese ? NativeParameterReplacers.StripRoundMarks(Strings._S(context, key)) : Strings._S(context, key);
+
+        private static ReplaceBuilder Frame(string context, string key)
+            => QuestText.IsChinese && !Strings.DebugEnabled ? Label(context, key).StartReplace() : Strings._T(context, key);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var parameters = new[] { typeof(string), typeof(string) };
+            var label = AccessTools.DeclaredMethod(typeof(Strings), nameof(Strings._S), parameters);
+            var frame = AccessTools.DeclaredMethod(typeof(Strings), nameof(Strings._T), parameters);
+            for (int i = 2; i < code.Count; ++i)
+            {
+                if (code[i - 2].operand is not string context || !context.StartsWith("Look ShowLooker ", StringComparison.Ordinal))
+                    continue;
+                var op = code[i];
+                if (op.Calls(label) || op.Calls(frame))
+                    op.operand = AccessTools.DeclaredMethod(typeof(LookControlLabelsPatch), op.Calls(frame) ? nameof(Frame) : nameof(Label));
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(ModInfo), nameof(ModInfo.AppendDependencyConfirmation))]
+    internal static class ModDependencyStatusPatch
+    {
+        private static string Status(string reviewed)
+            => QuestText.IsChinese && reviewed is not ("Missing" or "Version mismatch")
+                ? NativeParameterReplacers.StripRoundMarks(reviewed) : "";
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var lookup = AccessTools.DeclaredMethod(typeof(Strings), nameof(Strings._S), new[] { typeof(string), typeof(string) });
+            if (!code[0].LoadsConstant("") || !code[1].IsStloc())
+                return code;
+            int[] sites = Enumerable.Range(2, code.Count - 3).Where(i => code[i].Calls(lookup)
+                && code[i - 2].operand is "ModDependencies DependencyMissing" or "ModDependencies DependencyVersionMismatch"
+                && code[i + 1].opcode == OpCodes.Pop).ToArray();
+            if (sites.Length != 2)
+                return code;
+            foreach (int site in sites.Reverse())
+            {
+                code[site + 1].opcode = code[1].opcode;
+                code[site + 1].operand = code[1].operand;
+                code.Insert(site + 1, CodeInstruction.Call(typeof(ModDependencyStatusPatch), nameof(Status)));
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(ModInfo), nameof(ModInfo.ModNewVersion))]
+    internal static class ModUpdateQuestionPatch
+    {
+        private const string Download = "Do you want to download it?";
+
+        private static string Question(string raw) => ClassicInterfaceText.Find("QudL10n.SystemUI.ModMenu", raw) ?? raw;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            foreach (var instruction in instructions)
+            {
+                yield return instruction;
+                if (instruction.LoadsConstant(Download))
+                    yield return CodeInstruction.Call(typeof(ModUpdateQuestionPatch), nameof(Question));
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(InfoChip), "Update")]
+    internal static class ModInfoChipHeadingPatch
+    {
+        private static string Heading(string title, string suffix, InfoChip chip)
+        {
+            string raw = string.Concat(title, suffix);
+            string localized = ClassicInterfaceText.Find("QudL10n.SystemUI.ModInfoHeading", raw);
+            return localized != null && OwnsHeading(chip.GetComponentInParent<ModMenuLine>(), chip) ? localized : raw;
+        }
+
+        internal static bool OwnsHeading(ModMenuLine owner, InfoChip chip)
+            => owner is not null && (ReferenceEquals(owner.version, chip) || ReferenceEquals(owner.size, chip)
+                || ReferenceEquals(owner.tags, chip) || ReferenceEquals(owner.location, chip));
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var text = AccessTools.DeclaredField(typeof(InfoChip), nameof(InfoChip.title));
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+            int site = code.FindIndex(op => op.Calls(concat));
+            if (site >= 2 && code[site - 1].LoadsConstant(":") && code[site - 2].LoadsField(text)
+                && PlaceNameGenerationPatch.Unlabelled(code[site]))
+            {
+                code[site].operand = AccessTools.DeclaredMethod(typeof(ModInfoChipHeadingPatch), nameof(Heading));
+                code.Insert(site, new CodeInstruction(OpCodes.Ldarg_0));
+            }
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(KeybindsScreen), nameof(KeybindsScreen.QueryKeybinds))]
     internal static class ModernKeybindLabelsPatch
     {

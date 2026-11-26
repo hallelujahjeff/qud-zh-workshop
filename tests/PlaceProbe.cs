@@ -1359,6 +1359,7 @@ internal static partial class QuestPreviewProbe
             VerifyManualAndControlPrompts(chinese, Resources("QudL10n.SystemUI.Manual.Topic"));
             VerifyManualXml(chinese, gameData, Path.GetDirectoryName(catalog));
             VerifyMenuAndPopupControls(chinese);
+            VerifyReviewHintsAndModNotices(chinese);
             var buffer = ConsoleLib.Console.ScreenBuffer.create(80, 25);
             string CellText(int x, int y, int count)
                 => new string(Enumerable.Range(x, count).Select(column => buffer[column, y].Char).ToArray());
@@ -1562,6 +1563,163 @@ internal static partial class QuestPreviewProbe
             fixture.UnpatchAll(fixture.Id);
         }
         System.Console.WriteLine("Menu labels: classic mouse targets, native hold buttons, both mod-menu bindings, side categories, and modern keybinding rows.");
+    }
+
+    private static (string Title, string Message, List<QudMenuItem> Buttons, Action<QudMenuItem> Callback) capturedModNotice;
+
+    private static bool FixtureModNotice(string title, string message, List<QudMenuItem> buttons, Action<QudMenuItem> callback)
+    {
+        capturedModNotice = (title, message, buttons, callback);
+        return false;
+    }
+
+    private static bool FixtureTutorialFormatted(string id, bool allBinds, ref string __result)
+    {
+        __result = id == "FixtureBound" ? (allBinds ? "{{hotkey|F4 / F5}}" : "{{hotkey|F4}}") : "";
+        return false;
+    }
+
+    private static bool FixtureViewCommandKey(XRL.World.Text.Delegates.VariableContext Context, ref string __result)
+    {
+        __result = Context.Parameters[0] switch
+        {
+            "Cancel" => "{{keybind|Esc}}", "CmdLockUnlock" => "{{keybind|L}}", "V Positive" => "{{keybind|PgDown}}",
+            "V Negative" => "{{keybind|PgUp}}", "Accept" => "{{keybind|Enter}}", "CmdWalk" => "{{keybind|W}}",
+            _ => "{{keybind|Mod key}}",
+        };
+        return false;
+    }
+
+    private static void VerifyReviewHintsAndModNotices(bool chinese)
+    {
+        var fixture = new Harmony("qud.zh.tutorial-look-and-mod-notices");
+        void Bind(MethodBase method, string prefix)
+            => fixture.Patch(method, prefix: new HarmonyMethod(typeof(QuestPreviewProbe), prefix));
+        var oldCommands = CommandBindingManager.CommandsByID;
+        var oldModMap = ModManager.ModMap;
+        try
+        {
+            Bind(AccessTools.DeclaredMethod(typeof(ControlManager), nameof(ControlManager.getCommandInputFormatted)), nameof(FixtureTutorialFormatted));
+            Bind(AccessTools.DeclaredMethod(typeof(XRL.World.Text.Delegates.VariableReplacers), "CommandKey"), nameof(FixtureViewCommandKey));
+            Bind(AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.WaitNewPopupMessage)), nameof(FixtureModNotice));
+            var tutorial = Blank<TutorialManager>();
+            AccessTools.DeclaredField(typeof(TutorialManager), "keysByLength").SetValue(tutorial,
+                new List<string> { "FixtureLongUnknown", "FixtureBound", "FixtureMove" });
+            CommandBindingManager.CommandsByID = new Dictionary<string, GameCommand> {
+                ["FixtureMove"] = new GameCommand { ID = "FixtureMove", DisplayText = "Move north" },
+            };
+            string missing = chinese ? "{{hotkey|向北移动 ［未绑定］}}" : "{{hotkey|Move north [Unbound]}}";
+            string unknown = chinese ? "{{hotkey|FixtureLongUnknown ［未绑定］}}" : "{{hotkey|FixtureLongUnknown [Unbound]}}";
+            Check(tutorial.hotkeyReplace("~FixtureMove | ~FixtureLongUnknown | ~FixtureBound")
+                    == missing + " | " + unknown + " | {{hotkey|F4}}"
+                && tutorial.hotkeyReplace("%FixtureBound") == "{{hotkey|F4 / F5}}"
+                && tutorial.hotkeyReplace("custom ~other") == "custom ~other" && tutorial.hotkeyReplace(null) == null,
+                "Tutorial shortcuts changed the native binding selection or fallback: " + tutorial.hotkeyReplace("~FixtureMove"));
+            var help = PatchProcessor.GetCurrentInstructions(AccessTools.DeclaredMethod(typeof(HelpRow), nameof(HelpRow.setData)));
+            var shared = AccessTools.DeclaredMethod(typeof(UnboundShortcutDisplayPatch), "Format");
+            Check(help.Count(op => op.Calls(shared)) == 2 && help.Count(op => op.Calls(
+                    AccessTools.DeclaredMethod(typeof(ClassicKeyMappingPatch), nameof(ClassicKeyMappingPatch.Command)))) == 1,
+                "The handbook missed the shared fallback for known and unknown shortcuts.");
+
+            var look = PatchProcessor.GetCurrentInstructions(AccessTools.DeclaredMethod(typeof(Look), nameof(Look.ShowLooker)));
+            var label = AccessTools.DeclaredMethod(typeof(LookControlLabelsPatch), "Label");
+            var frame = AccessTools.DeclaredMethod(typeof(LookControlLabelsPatch), "Frame");
+            var hints = look.Select((op, i) => (op, i)).Where(pair => pair.op.Calls(label) || pair.op.Calls(frame))
+                .ToDictionary(pair => ((string)look[pair.i - 2].operand)["Look ShowLooker ".Length..],
+                    pair => (Call: (MethodInfo)pair.op.operand, Context: (string)look[pair.i - 2].operand, Key: (string)look[pair.i - 1].operand));
+            var samples = new[] {
+                ("LookNum", "Look [{{C|2}}/{{C|7}}] |", "观察 [{{C|2}}／{{C|7}}] |"),
+                ("Look1", "Look |", "查看 |"),
+                ("Unlock", "{{keybind|Esc}} | ({{keybind|L}}) {{W|U}}nlock", "{{keybind|Esc}} | ({{keybind|L}}) {{W|解除锁定}}"),
+                ("Lock", "{{keybind|Esc}} | ({{keybind|L}}) {{W|L}}ock", "{{keybind|Esc}} | ({{keybind|L}}) {{W|锁定}}"),
+                ("ChangeSelection", "| {{keybind|PgDown}}/{{keybind|PgUp}} Change Selection",
+                    "| {{keybind|PgDown}}／{{keybind|PgUp}} 切换目标"),
+                ("Interact", "| {{keybind|Enter}} Interact", "| {{keybind|Enter}} 互动"),
+                ("Walk", "| {{keybind|W}} Walk", "| {{keybind|W}} 走过去"),
+                ("ShowNavWeight(Debug)", "| {{hotkey|n}} Show NavWeight", "| {{hotkey|n}} 显示寻路权重"),
+                ("ConsoleUI MoreScrollUp", "<MORE - use {{W|PgUp}} to scroll up>", "<按 {{W|PgUp}} 向上查看更多>"),
+                ("ConsoleUI MoreScrollDown", "<MORE - use {{W|PgDown}} to scroll down>", "<按 {{W|PgDown}} 向下查看更多>"),
+            };
+            Check(hints.Count == samples.Length, "The original look interface lost a label or template.");
+            foreach (var (cue, english, translated) in samples)
+            {
+                var data = hints[cue];
+                object found = data.Call.Invoke(null, new object[] { data.Context, data.Key });
+                string shown = found is ReplaceBuilder builder ? (cue == "LookNum" ? builder.SetArgument("num", 2)
+                    .SetArgument("count", 7).ToString() : builder.ToString()) : (string)found;
+                Check(shown == (chinese ? translated : english), "A look cue lost its key, count or color: " + cue + " / " + shown);
+            }
+
+            var owner = Blank<ModMenuLine>();
+            owner.version = Blank<InfoChip>();
+            owner.location = Blank<InfoChip>();
+            owner.size = Blank<InfoChip>();
+            owner.tags = Blank<InfoChip>();
+            var chip = PatchProcessor.GetCurrentInstructions(AccessTools.DeclaredMethod(typeof(InfoChip), "Update"));
+            Check(chip.Count(op => op.Calls(AccessTools.DeclaredMethod(typeof(ModInfoChipHeadingPatch), "Heading"))) == 1
+                && new[] { owner.version, owner.location, owner.size, owner.tags }.All(item => ModInfoChipHeadingPatch.OwnsHeading(owner, item))
+                && !ModInfoChipHeadingPatch.OwnsHeading(owner, Blank<InfoChip>()), "The projected mod headings were not confined to the four original fields.");
+            foreach (var (stock, translated) in new[] { ("Location:", "位置："), ("Size:", "大小："), ("Tags:", "标签："), ("Version:", "版本：") })
+                Check((ClassicInterfaceText.Find("QudL10n.SystemUI.ModInfoHeading", stock) ?? stock) == (chinese ? translated + StatusMark : stock),
+                    "The mod information heading lost its archived punctuation: " + stock);
+
+            var selected = Blank<ModInfo>();
+            selected.ID = "FixtureMod";
+            selected.Manifest = new ModManifest {
+                Title = "{{Y|Fixture Mod}}", Dependencies = new Dictionary<string, string> { ["MissingFixture"] = "1.0", ["WrongFixture"] = "1.0" },
+                Directories = new[] { new ModDirectory { Dependencies = new Dictionary<string, string> { ["WorkingFixture"] = "1.0", ["InactiveFixture"] = "1.0" } } },
+            };
+            ModMap("WrongFixture", new XRL.Version(2, 0, 0, 0), true);
+            ModMap("WorkingFixture", new XRL.Version(1, 0, 0, 0), true);
+            ModMap("InactiveFixture", new XRL.Version(1, 0, 0, 0), false);
+            selected.ConfirmDependencies();
+            var message = capturedModNotice.Message;
+            Check(capturedModNotice.Title == (chinese ? "{{W|依赖项}}" : "{{W|Dependencies}}")
+                && capturedModNotice.Buttons == null && message.Contains(selected.DisplayTitle)
+                && message.IndexOf("MissingFixture", StringComparison.Ordinal) < message.IndexOf("WrongFixture", StringComparison.Ordinal)
+                && message.IndexOf("WorkingFixture", StringComparison.Ordinal) < message.IndexOf("InactiveFixture", StringComparison.Ordinal)
+                && new[] { ("R", "MissingFixture", "缺失", ""), ("W", "WrongFixture", "版本不匹配", ""),
+                    ("g", "WorkingFixture", "正常" + StatusMark, "OK"), ("R", "InactiveFixture", "无效", "Invalid") }
+                    .All(row => message.Split('\n').Any(line => line.StartsWith("{{" + row.Item1 + "|" + row.Item2, StringComparison.Ordinal)
+                        && line.Contains("1.0") && line.EndsWith((chinese ? row.Item3 : row.Item4) + "}}", StringComparison.Ordinal))),
+                "Mod dependencies lost the title, color, versions or branch order: " + message);
+            foreach (var source in new[] { ModSource.Unknown, ModSource.Steam })
+            {
+                capturedModNotice = default;
+                selected.RemoteVersion = XRL.Version.Zero;
+                selected.Source = source;
+                selected.ConfirmUpdate();
+                Check(capturedModNotice.Title == null, "A mod without a remote update showed a notice.");
+                selected.RemoteVersion = new XRL.Version(2, 0, 7, 0);
+                selected.ConfirmUpdate();
+                bool store = source == ModSource.Steam;
+                string ask = chinese ? "要下载新版本吗？" + StatusMark : "Do you want to download it?";
+                Check(capturedModNotice.Title == (chinese ? "{{W|有可用更新}}" : "{{W|Update Available}}")
+                    && capturedModNotice.Message.Contains(selected.DisplayTitle) && capturedModNotice.Message.Contains(selected.RemoteVersion.ToString())
+                    && capturedModNotice.Message.EndsWith(ask, StringComparison.Ordinal) == store
+                    && (capturedModNotice.Buttons?.Count >= 2) == store, "The native mod update lost its original source gate or version: "
+                    + capturedModNotice.Message);
+            }
+        }
+        finally
+        {
+            CommandBindingManager.CommandsByID = oldCommands;
+            ModManager.ModMap = oldModMap;
+            capturedModNotice = default;
+            fixture.UnpatchAll(fixture.Id);
+        }
+        System.Console.WriteLine("Tutorial, look and mod notices: original shortcut fallbacks, ten look cues, four dependency states and update gates.");
+
+        void ModMap(string id, XRL.Version version, bool active)
+        {
+            if (ReferenceEquals(ModManager.ModMap, oldModMap))
+                ModManager.ModMap = new Dictionary<string, ModInfo>();
+            var mod = Blank<ModInfo>();
+            mod.ID = id;
+            mod.Active = active;
+            mod.Manifest = new ModManifest { Version = version };
+            ModManager.ModMap.Add(id, mod);
+        }
     }
 
     private static (string Title, string Intro, string Spacing, string[] Options) restoreKeymapChoices;

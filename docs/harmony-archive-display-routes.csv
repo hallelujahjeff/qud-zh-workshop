@@ -848,3 +848,10 @@
 06002A01,Qud.UI.KeybindsScreen.QueryKeybinds,0.232.0,现代键位名称和搜索词,双语运行原行生成并验证命令与分类 ID、绑定、搜索词和自定义命令。
 0600D633,XRL.UI.Popup.ShowYesNo,0.232.0,旧式是否确认按钮,双语检查原查表和实际布局，保留两个鼠标区域与 Y/N 热键。
 0600D637,XRL.UI.Popup.ShowYesNoCancel,0.232.0,旧式是否取消确认按钮,双语检查原查表和实际布局，保留三个鼠标区域与 Y/N/Esc 热键。
+06000480,TutorialManager.hotkeyReplace,0.233.0,教程未绑定热键,双语运行原命令替换并核对绑定状态、显示名与未知命令 ID。
+0600299E,Qud.UI.HelpRow.setData,0.233.0,手册未绑定热键,核对共享适配器接在已知与未知命令出口，命令字段保留原色标。
+0600D509,XRL.UI.Look.ShowLooker,0.233.0,查看界面控制提示,沿原绑定双语渲染十个模板并核对数字、快键、颜色与滚屏。
+060004AA,InfoChip.Update,0.233.0,模组信息四种标题,核对原写入指令和四个原模组字段，其他信息栏保留自定义标题。
+0600392C,XRL.ModInfo.ConfirmDependencies,0.233.0,模组依赖对话框,双语捕获原弹窗与四种状态，核对依赖 ID、版本、顺序和颜色。
+0600392D,XRL.ModInfo.ConfirmUpdate,0.233.0,模组更新对话框,双语运行原更新检查并核对标题、版本和 Steam 下载确认分支。
+06003F2A,XRL.CharacterBuilds.Qud.QudMutationModuleDataRow.get_DisplayName,0.233.0,创建角色变异名称回退,双语运行原无实现回退并验证显示名与原条目存储身份。
