@@ -917,3 +917,4 @@
 060037E6,XRL.CheckpointingSystem.ShowDeathMessage,0.246.0,退役确认提示取原口令,双语运行键盘和主机选择与确认分支并核对错误重试。
 06002916,Qud.UI.AchievementView.UpdateMenuBars,0.246.0,导航命令保留原值并读取共用说明,双语核对导航命令和成就页说明绑定。
 060005AA,SteamWorkshopUploaderView.SetModInfo,0.246.0,管理标题按选中的原模组 ID 渲染,双语核对原控件入口与原 ID。
+060005B5,SteamWorkshopUploaderView.OnCommand,0.247.0,使用已审定的文件选择标题并保留原动作,双语核对文件选择入口和文本。同版复用工坊进度及弹窗出口并实跑原创建和提交回调。

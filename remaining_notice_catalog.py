@@ -47,7 +47,7 @@ SULTAN_OBJECTS = {"QudL10n.HistoricalText.SultanSurface", "QudL10n.LOC-011637"}
 SONNET = "QudL10n.HistoricalText.EskhindSonnet"
 SONNET_INPUT = "EskhindSonnetBook "
 CHECKPOINT_RETIRE = ("QudL10n.Results.CheckpointRetire", "Retire")
-WORKSHOP_MANAGING = ("QudL10n.DebugTools.WorkshopUploader", "Managing")
+WORKSHOP_UPLOADER = "QudL10n.DebugTools.WorkshopUploader"
 HISTORIC_OBJECT_GENERATION = {"HistoricEvent NewGovernment founderName",
                               "HistoricEntity BecomesKnownFor historic item name",
                               "HistoricEntity BecomesKnownFor item refname for spice"}
@@ -641,9 +641,9 @@ def add(catalog, merged, stock_data):
     existing = {(node.get("Context") or "", node.get("ID")): node for node in root.iter("string")}
     inputs = source_index(merged)
     fragments = {LEAD, BAETYL, BAETYL + ".AttributePoints", BAETYL + ".MutationPoints", CLONE_NAME}
-    scoped = RITUAL | REPLICA | fragments | JOURNAL_CATEGORIES | COMBAT_DISPLAY | SULTAN_OBJECTS | {RECLAMATION, QUEST_REWARD, OPENING_COLOR, SONNET}
+    scoped = RITUAL | REPLICA | fragments | JOURNAL_CATEGORIES | COMBAT_DISPLAY | SULTAN_OBJECTS | {RECLAMATION, QUEST_REWARD, OPENING_COLOR, SONNET, WORKSHOP_UPLOADER}
     entries = {key: CLEAN.sub("", value(inputs[key])) for key in inputs if key[0] in scoped}
-    entries.update({key: CLEAN.sub("", value(inputs[key])) for key in (CHECKPOINT_RETIRE, WORKSHOP_MANAGING)})
+    entries[CHECKPOINT_RETIRE] = CLEAN.sub("", value(inputs[CHECKPOINT_RETIRE]))
     entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items()
                     if key[0] == "CheckpointingSystem RetireDisappointmentWarning"})
     for (scope, raw), node in inputs.items():

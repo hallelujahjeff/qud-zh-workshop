@@ -25,14 +25,24 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             => Find(scope, key) is string text ? NativeParameterReplacers.StripRoundMarks(text) : key;
     }
 
-    [HarmonyPatch(typeof(SteamWorkshopUploaderView), nameof(SteamWorkshopUploaderView.SetModInfo))]
-    internal static class WorkshopManagingLabelPatch
+    internal static class WorkshopUploaderText
     {
         internal const string Scope = "QudL10n.DebugTools.WorkshopUploader";
 
+        internal static string Literal(string source)
+            => QuestText.IsChinese && source != null && ScopedStringLoadPatch.TryGet(Scope, source, out string translated)
+                ? translated : source;
+
+        internal static string Frame(string key, string argument, string value, string fallback)
+            => QuestText.IsChinese && ScopedStringLoadPatch.TryGet(Scope, key, out string template)
+                ? template.StartReplace().SetArgument(argument, value, Silent: true).ToString() : fallback;
+    }
+
+    [HarmonyPatch(typeof(SteamWorkshopUploaderView), nameof(SteamWorkshopUploaderView.SetModInfo))]
+    internal static class WorkshopManagingLabelPatch
+    {
         internal static string Label(string prefix, string id)
-            => QuestText.IsChinese && ScopedStringLoadPatch.TryGet(Scope, "Managing", out string template)
-                ? template.StartReplace().SetArgument("mod", id ?? "", Silent: true).ToString() : string.Concat(prefix, id);
+            => WorkshopUploaderText.Frame("Managing", "mod", id ?? "", string.Concat(prefix, id));
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
@@ -41,6 +51,51 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             int label = code.FindIndex(op => op.LoadsConstant("Managing - "));
             if (label >= 0 && label + 3 < code.Count && code[label + 3].Calls(concat))
                 code[label + 3].operand = AccessTools.DeclaredMethod(typeof(WorkshopManagingLabelPatch), nameof(Label));
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(SteamWorkshopUploaderView), nameof(SteamWorkshopUploaderView.Popup))]
+    internal static class WorkshopUploaderPopupPatch
+    {
+        private const string Published = "Item creation successful! Published Item ID: ";
+        private const string Unknown = "Unknown result: ";
+
+        private static void Prefix(ref string text)
+        {
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(text))
+                return;
+            if (text.StartsWith(Published, StringComparison.Ordinal) && text.Length > Published.Length)
+                text = WorkshopUploaderText.Frame("Published", "id", text[Published.Length..], text);
+            else if (text.StartsWith(Unknown, StringComparison.Ordinal) && text.Length > Unknown.Length)
+                text = WorkshopUploaderText.Frame("UnknownResult", "result", text[Unknown.Length..], text);
+            else
+                text = WorkshopUploaderText.Literal(text);
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class WorkshopUploaderProgressPatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(SteamWorkshopUploaderView), nameof(SteamWorkshopUploaderView.ShowProgress));
+            yield return AccessTools.DeclaredMethod(typeof(SteamWorkshopUploaderView), nameof(SteamWorkshopUploaderView.SetProgress));
+        }
+
+        private static void Prefix(ref string Text) => Text = WorkshopUploaderText.Literal(Text);
+    }
+
+    [HarmonyPatch(typeof(SteamWorkshopUploaderView), nameof(SteamWorkshopUploaderView.OnCommand))]
+    internal static class WorkshopImagePickerTitlePatch
+    {
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            int title = code.FindIndex(op => op.LoadsConstant("Select Workshop Image"));
+            if (title >= 0 && code.Skip(title + 1).Take(14)
+                .Any(op => op.operand is MethodInfo method && method.Name == "OpenFilePanelAsync"))
+                code.Insert(title + 1, CodeInstruction.Call(typeof(WorkshopUploaderText), nameof(WorkshopUploaderText.Literal)));
             return code;
         }
     }

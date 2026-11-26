@@ -10,6 +10,7 @@ using System.Xml.Linq;
 using HarmonyLib;
 using Qud.API;
 using Qud.UI;
+using Steamworks;
 using XRL;
 using XRL.Core;
 using XRL.UI;
@@ -198,6 +199,139 @@ internal static partial class QuestPreviewProbe
                 && Strings._S(menuContext, row.Item1) == (chinese ? row.Item2 : row.Item1)),
             "A stock mod toolkit menu label is missing its translation.");
         System.Console.WriteLine("Retirement, achievements, and Workshop labels: original token and retry, menu ID, preserved mod ID, and nine stock toolkit labels.");
+    }
+
+    private static readonly List<(string Kind, string Text, float Progress)> workshopNotices = new();
+
+    private static bool CaptureWorkshopPopup(string text)
+    {
+        workshopNotices.Add(("popup", text, 0));
+        return false;
+    }
+
+    private static bool CaptureWorkshopProgress(string Text, float Progress)
+    {
+        workshopNotices.Add(("progress", Text, Progress));
+        return false;
+    }
+
+    private static bool CaptureWorkshopShowProgress(string Text) => CaptureWorkshopProgress(Text, 0);
+
+    private static bool CaptureWorkshopClear()
+    {
+        workshopNotices.Add(("clear", "", 0));
+        return false;
+    }
+
+    private static bool CaptureWorkshopSave(ModInfo __instance)
+    {
+        workshopNotices.Add(("saved", __instance.WorkshopInfo.WorkshopId.ToString(), 0));
+        return false;
+    }
+
+    private static bool CaptureSelectedWorkshopMod(ModInfo info)
+    {
+        workshopNotices.Add(("selected", info.ID, 0));
+        return false;
+    }
+
+    private static void VerifyWorkshopUploaderDisplays(bool chinese, string catalog)
+    {
+        var text = typeof(HallelujahJeff.QudZhWorkshopProbe.WorkshopUploaderText);
+        var rows = XElement.Load(catalog).Elements("string").Where(node => (string)node.Attribute("Context")
+                == HallelujahJeff.QudZhWorkshopProbe.WorkshopUploaderText.Scope)
+            .ToDictionary(node => (string)node.Attribute("ID"), node => (string)node.Attribute("Value"));
+        Check(rows.Count == 21 && rows.Values.All(value => value.EndsWith(StatusMark, StringComparison.Ordinal)),
+            "Incomplete Workshop uploader strings.");
+        string Expected(string key) => chinese ? rows[key] : key;
+        string Frame(string key, string arg, string value, string raw) => chinese ? rows[key].Replace("=" + arg + "=", value) : raw + value;
+        void CheckNotices(params (string Kind, string Text, float Progress)[] expected)
+        {
+            Check(workshopNotices.SequenceEqual(expected), "Unexpected Workshop display order, text or data: " + string.Join(" / ", workshopNotices));
+            workshopNotices.Clear();
+        }
+        var uploader = typeof(SteamWorkshopUploaderView);
+        var created = AccessTools.DeclaredMethod(uploader, "OnItemCreated");
+        var submitted = AccessTools.DeclaredMethod(uploader, "OnItemSubmitted");
+        var fixture = new Harmony("qud.zh.probe.workshop.display");
+        void Hook(Type owner, string method, string handler)
+            => fixture.Patch(AccessTools.DeclaredMethod(owner, method),
+                prefix: new HarmonyMethod(EndingFixture(handler)) { priority = Priority.Last });
+        try
+        {
+            Hook(uploader, nameof(SteamWorkshopUploaderView.Popup), nameof(CaptureWorkshopPopup));
+            Hook(uploader, nameof(SteamWorkshopUploaderView.ShowProgress), nameof(CaptureWorkshopShowProgress));
+            Hook(uploader, nameof(SteamWorkshopUploaderView.SetProgress), nameof(CaptureWorkshopProgress));
+            Hook(uploader, nameof(SteamWorkshopUploaderView.ClearProgress), nameof(CaptureWorkshopClear));
+            Hook(uploader, nameof(SteamWorkshopUploaderView.SetModInfo), nameof(CaptureSelectedWorkshopMod));
+            Hook(typeof(ModInfo), nameof(ModInfo.SaveWorkshopInfo), nameof(CaptureWorkshopSave));
+            var view = Blank<SteamWorkshopUploaderView>();
+            var mod = Blank<ModInfo>();
+            mod.ID = "qud.zh.preview.fixture";
+            AccessTools.DeclaredField(uploader, "currentMod").SetValue(view, mod);
+            const ulong id = 9_876_543_210_987_654_321;
+            void Create(EResult result, bool ioFailure = false) => created.Invoke(view, new object[] {
+                new CreateItemResult_t { m_eResult = result, m_nPublishedFileId = new PublishedFileId_t(id) }, ioFailure });
+            void Submit(EResult result, bool ioFailure = false) => submitted.Invoke(view, new object[] {
+                new SubmitItemUpdateResult_t { m_eResult = result }, ioFailure });
+
+            var clear = ("clear", "", 0f);
+            Create(EResult.k_EResultOK, ioFailure: true);
+            CheckNotices(clear, ("popup", Expected("Error: I/O Failure!"), 0));
+            foreach (var (result, message) in new[] {
+                (EResult.k_EResultInsufficientPrivilege, "Error: Unfortunately, you're banned by the community from uploading to the workshop! Bummer."),
+                (EResult.k_EResultTimeout, "Error: Timeout"), (EResult.k_EResultNotLoggedOn, "Error: You're not logged into Steam!"),
+            })
+            {
+                Create(result);
+                CheckNotices(clear, ("progress", Expected("Upload failed"), 100), ("popup", Expected(message), 0));
+                Check(mod.WorkshopInfo == null, "A failed Workshop result initialized publication metadata.");
+            }
+            Create(EResult.k_EResultOK);
+            CheckNotices(clear, ("progress", Expected("Upload complete!"), 100),
+                ("popup", Frame("Published", "id", id.ToString(), "Item creation successful! Published Item ID: "), 0),
+                ("saved", id.ToString(), 0), ("selected", mod.ID, 0));
+            Check(mod.WorkshopInfo.WorkshopId == id, "Workshop publication changed the original 64-bit file ID.");
+            Submit(EResult.k_EResultOK, ioFailure: true);
+            CheckNotices(("popup", Expected("Error: I/O Failure! :("), 0));
+            Submit(EResult.k_EResultOK);
+            CheckNotices(("popup", Expected("SUCCESS! Item submitted!"), 0), clear);
+            foreach (var result in new[] { EResult.k_EResultFail, (EResult)97531 })
+            {
+                Submit(result);
+                CheckNotices(("popup", Frame("UnknownResult", "result", result.ToString(), "Unknown result: "), 0));
+            }
+            view.Popup("Unmapped exception fixture");
+            CheckNotices(("popup", "Unmapped exception fixture", 0));
+
+            var update = PatchProcessor.GetCurrentInstructions(AccessTools.DeclaredMethod(uploader, nameof(SteamWorkshopUploaderView.Update)));
+            var progress = AccessTools.DeclaredMethod(uploader, nameof(SteamWorkshopUploaderView.SetProgress));
+            Check(update.Count(op => op.Calls(progress)) == 6, "The stock Workshop progress branches changed.");
+            foreach (string key in new[] { "Committing changes...", "Item invalid ... dunno why! :(", "Uploading preview image...",
+                "Uploading content...", "Preparing configuration...", "Preparing content..." })
+            {
+                Check(update.Any(op => op.LoadsConstant(key)), "Missing stock Workshop progress branch: " + key);
+                view.SetProgress(key, 0.375f);
+                CheckNotices(("progress", Expected(key), 0.375f));
+            }
+            foreach (string key in new[] { "Submitting update... Please wait.", "Copying files for deployment...",
+                "Requesting a new Steam Workshop item... Please wait." })
+            {
+                view.ShowProgress(key);
+                CheckNotices(("progress", Expected(key), 0));
+            }
+            var command = PatchProcessor.GetCurrentInstructions(AccessTools.DeclaredMethod(uploader, nameof(SteamWorkshopUploaderView.OnCommand)));
+            int title = command.FindIndex(op => op.LoadsConstant("Select Workshop Image"));
+            Check(title >= 0 && command[title + 1].Calls(AccessTools.DeclaredMethod(text, "Literal"))
+                && HallelujahJeff.QudZhWorkshopProbe.WorkshopUploaderText.Literal("Select Workshop Image") == Expected("Select Workshop Image"),
+                "The localized image-picker title did not bind its original entry.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            workshopNotices.Clear();
+        }
+        System.Console.WriteLine("Workshop uploader: native create and submit callbacks, 64-bit ID, error order, nine progress labels and file picker title.");
     }
 
     private static IEnumerable<CodeInstruction> StartEndingWithoutUi(IEnumerable<CodeInstruction> instructions)
@@ -640,6 +774,7 @@ internal static partial class QuestPreviewProbe
         try
         {
             VerifyRetirementAndMenuLabels(chinese, game);
+            VerifyWorkshopUploaderDisplays(chinese, catalog);
             VerifyThinWorldSceneText(chinese);
             Slice(credits, nameof(CreditsCaptionSlice));
             Slice(summary, nameof(SummaryCaptionSlice));
