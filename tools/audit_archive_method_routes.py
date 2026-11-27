@@ -27,10 +27,10 @@ from reconcile_archived_existing import (
     mutation_details_evidence, mutation_text_evidence, native_mutation_argument_evidence, replace,
 )
 from reconcile_harmony_coverage import AUDIT, DEFAULT_RELEASE, ROOT, caller_name, csv_bytes, csv_rows
-from liquid_notice_catalog import TONGUE, TONGUE_MESSAGE
-from remaining_notice_catalog import POWER_STATES, POWER_STATUS
-from special_death_catalog import ARCHIVED_DAMAGE_CAUSES, BLUEPRINT_DAMAGE
-from status_notice_catalog import ACTIVE_PART_NAMES, ACTIVE_PART_TERM_REVISIONS, ARCHIVED_ACTIVE_PART_PREFIX
+from catalogs.liquid_notice_catalog import TONGUE, TONGUE_MESSAGE
+from catalogs.remaining_notice_catalog import POWER_STATES, POWER_STATUS
+from catalogs.special_death_catalog import ARCHIVED_DAMAGE_CAUSES, BLUEPRINT_DAMAGE
+from catalogs.status_notice_catalog import ACTIVE_PART_NAMES, ACTIVE_PART_TERM_REVISIONS, ARCHIVED_ACTIVE_PART_PREFIX
 
 SITE_TOKEN = re.compile(r"^PANEL-([0-9A-F]{8})-[0-9A-F]+$")
 SEMANTIC_TOKEN = re.compile(r"(?:^|[/\\])SemanticSources[/\\]([0-9A-F]{8})\.cs(?::|$)")

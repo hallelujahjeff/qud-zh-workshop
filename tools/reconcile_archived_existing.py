@@ -12,19 +12,19 @@ from tempfile import NamedTemporaryFile
 from xml.etree import ElementTree as ET
 
 from reconcile_harmony_coverage import AUDIT, DEFAULT_RELEASE, MARKUP, ROOT, caller_name, complete_chinese, csv_bytes, csv_rows, reconcile
-from ability_lifecycle_catalog import SCOPE as ABILITY_SCOPE, TUTORIAL_APPENDIX
-from chronicle_spice_catalog import MEAL_SITES
-from journal_note_catalog import ABANDON_HOPE_ENTRY, BUDDED_CLONE_ENTRY, BUDDED_CLONE_GOSPEL
-from liquid_notice_catalog import TONGUE, TONGUE_MESSAGE
-from map_secret_catalog import MAP_SECRET_REVISIONS
-from native_template_catalog import value
-from place_catalog import SCOPE as PLACE_SCOPE
-from quest_catalog import CLEAN, part
-from remaining_notice_catalog import FOOD_BLUEPRINT_FLAVOR
-from special_death_catalog import ARCHIVED_DAMAGE_VARIANTS, DAMAGE, DAMAGE_FIELDS, DAMAGE_TYPES_XML, GAS_TYPES
-from standalone_resources import CODA_ITEM_GOSPELS, PROJECTILE_MESSAGES, PROJECTILE_STOCK_MESSAGES
-from status_notice_catalog import ARCHIVED_EFFECT_TITLE_GAPS, ARCHIVED_EFFECT_TITLE_TERMS, MARK, SCOPE as STATUS_SCOPE, TWO_HEADED, TWO_HEADED_FORM
-from upstream_lookup_catalog import DIMENSION_SCOPE, FAKED_DEATH_PACT
+from catalogs.ability_lifecycle_catalog import SCOPE as ABILITY_SCOPE, TUTORIAL_APPENDIX
+from catalogs.chronicle_spice_catalog import MEAL_SITES
+from catalogs.journal_note_catalog import ABANDON_HOPE_ENTRY, BUDDED_CLONE_ENTRY, BUDDED_CLONE_GOSPEL
+from catalogs.liquid_notice_catalog import TONGUE, TONGUE_MESSAGE
+from catalogs.map_secret_catalog import MAP_SECRET_REVISIONS
+from catalogs.native_template_catalog import value
+from catalogs.place_catalog import SCOPE as PLACE_SCOPE
+from catalogs.quest_catalog import CLEAN, part
+from catalogs.remaining_notice_catalog import FOOD_BLUEPRINT_FLAVOR
+from catalogs.special_death_catalog import ARCHIVED_DAMAGE_VARIANTS, DAMAGE, DAMAGE_FIELDS, DAMAGE_TYPES_XML, GAS_TYPES
+from catalogs.standalone_resources import CODA_ITEM_GOSPELS, PROJECTILE_MESSAGES, PROJECTILE_STOCK_MESSAGES
+from catalogs.status_notice_catalog import ARCHIVED_EFFECT_TITLE_GAPS, ARCHIVED_EFFECT_TITLE_TERMS, MARK, SCOPE as STATUS_SCOPE, TWO_HEADED, TWO_HEADED_FORM
+from catalogs.upstream_lookup_catalog import DIMENSION_SCOPE, FAKED_DEATH_PACT
 
 COHORT = "已有覆盖，第2轮证实"
 PENDING = "待核对"

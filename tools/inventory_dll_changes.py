@@ -7,11 +7,9 @@ import json
 from pathlib import Path
 from shutil import copyfile
 import subprocess
-import sys
 
 
 REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO))
 from install_dll import digest, read_json
 
 

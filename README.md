@@ -6,12 +6,19 @@
 
 适用验收版本为 Caves of Qud 2.0.212.32，Steam App ID 为 333640。本仓库提供装备栏技术样本、Harmony 本地预览和 DLL 替换版的分发说明。
 
+## 仓库目录
+
+- [release](release/) 保存可安装的发行版及发布资料。
+- [mod](mod/) 存放 Harmony 补丁源码，[archive](archive/) 存放 LOC 表和术语。
+- [tools](tools/) 存放打包、安装与离线核验脚本。[tools/catalogs](tools/catalogs/) 存放构建用的中文模板和 CSV 索引。
+- [tests](tests/) 存放离线测试，[docs](docs/) 存放验收和发布说明。
+
 ## 本地打包
 
 使用 Python 3.9 或更新版本，在仓库根目录运行：
 
 ```powershell
-python package_workshop.py
+python tools/package_workshop.py
 ```
 
 输出目录为 `dist/QudZhWorkshopProbe`，同时生成 `dist/QudZhWorkshopProbe.zip`。用输出目录在隔离的游戏环境验收。ZIP 便于传递同一批文件。发布工具读取模组目录。
@@ -28,7 +35,7 @@ python package_workshop.py
 将已经通过中文自动核验的 DLL 归档目录传给打包工具。中文 XML 和 ZIP 位于本地 `dist`，任务及对话译文来自所选归档。
 
 ```powershell
-python package_workshop.py --quest-release "<已验证的 DLL 发布归档目录>"
+python tools/package_workshop.py --quest-release "<已验证的 DLL 发布归档目录>"
 python tests/verify_quest_preview.py --game "<游戏工作区>"
 ```
 
@@ -45,8 +52,8 @@ python tests/verify_quest_preview.py --game "<游戏工作区>"
 按替换版的玩家可见输出迁移已有译文，同批可补齐已确认的漏译。共用钩子按实际承接的输出对账。验证重点是本批修改的显示边界、可能受影响的游戏行为，以及新模板的参数与英文回退。已经通过的入口复用原验收记录。工作区有上一节对应的归档和审计材料时，可用一条命令暂存并验证。
 
 ```powershell
-python -X utf8 package_workshop.py --verify-stage zh
-python -X utf8 package_workshop.py --verify-stage both
+python -X utf8 tools/package_workshop.py --verify-stage zh
+python -X utf8 tools/package_workshop.py --verify-stage both
 ```
 
 `zh` 用于快速排查正在修改的译文。把共用钩子、模板和英文回退用例放进同一批，批末运行一次 `both`。改动已齐时可直接运行 `both`，让中文回归、英文回归和全量模板回放并行读取同一份暂存产物。若只改了测试夹具，可运行 `python -X utf8 tests/verify_quest_preview.py --preview "local/workshop-stage/QudZhHarmonyPreview" --language zh` 复用当前批次的暂存产物。修改补丁或资源后重新暂存。脚本会记录构建暂存、编译、各语言回归和模板回放耗时，日志位于 `local/workshop-stage`。可以用本页所列构建参数覆盖默认归档和审计路径。单独重建暂存时，仍可在完整构建命令后加 `--stage-only`。
@@ -142,4 +149,4 @@ Windows 2.0.212.32 私有预发布包通过 GitHub Releases 分发。[安装、�
 - [发布流程与验收门槛](docs/workshop-release.md)
 - [正式发布简介草稿](docs/steam-description.bbcode)
 - [最小模组清单](mod/manifest.json)
-- [打包工具](package_workshop.py)
+- [打包工具](tools/package_workshop.py)

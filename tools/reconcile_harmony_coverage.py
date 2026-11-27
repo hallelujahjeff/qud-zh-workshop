@@ -7,16 +7,14 @@ import io
 import json
 from pathlib import Path
 import re
-import sys
 from tempfile import NamedTemporaryFile
 from xml.etree import ElementTree as ET
 
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-from narrative_catalog import SCOPE as NARRATIVE
-from numeric_notices import SCOPE as NUMERIC, generate as generate_numeric
-from upstream_lookup_catalog import TEMPLATE
+from catalogs.narrative_catalog import SCOPE as NARRATIVE
+from catalogs.numeric_notices import SCOPE as NUMERIC, generate as generate_numeric
+from catalogs.upstream_lookup_catalog import TEMPLATE
 
 RESEARCH = ROOT.parent / "LocalizationResearch/LocalizationResearch"
 DEFAULT_RELEASE = RESEARCH / "TemplateGeneration/RightPanelPatch-2.0.212.32/final-chinese-mutation-loader-2.0.212.32"

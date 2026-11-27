@@ -18,9 +18,8 @@ def contextual_values(root):
 
 
 def verify(merged, preview, dll_package=None):
-    sys.path.insert(0, str(ROOT))
     sys.path.insert(0, str(merged))
-    from standalone_resources import overlay_xml
+    from catalogs.standalone_resources import overlay_xml
     from verify_merge import BASE, STOCK, build, groups
 
     archive = Path(json.loads((merged / "merge-manifest.json").read_text(encoding="utf-8"))["reference_release"])
