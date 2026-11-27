@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Xml.Linq;
 using HallelujahJeff.QudZhWorkshopProbe;
 using HarmonyLib;
 using HistoryKit;
@@ -23,6 +24,7 @@ using XRL.World.Conversations.Parts;
 using XRL.World.Effects;
 using XRL.World.Parts;
 using XRL.World.Parts.Mutation;
+using XRL.World.Skills;
 using XRL.World.Text;
 using XRL.World.Tinkering;
 using XRL.World.ZoneParts;
@@ -424,7 +426,7 @@ internal static partial class QuestPreviewProbe
             () =>
             {
                 VerifyWaterRitualCurse(chinese, player, catalog, auditDirectory);
-                VerifyArchivedWaterRitualTags(chinese, player, auditDirectory);
+                VerifyArchivedWaterRitualTags(chinese, player, catalog, auditDirectory);
                 VerifyKithAndKinFinaleInfluence(chinese);
             }, locale, standaloneOnly: true);
 
@@ -1016,7 +1018,7 @@ internal static partial class QuestPreviewProbe
 
     private sealed class RitualBeginTagProbe : WaterRitualBegin { public override bool Available => true; }
 
-    private static void VerifyArchivedWaterRitualTags(bool chinese, GameObject player, string directory)
+    private static void VerifyArchivedWaterRitualTags(bool chinese, GameObject player, string catalog, string directory)
     {
         using var file = new StreamWriter(Path.Combine(directory, "harmony-archived-water-ritual-tags-" + (chinese ? "zh" : "en") + ".jsonl"));
         var fields = new[] { "_Liquid", "_Record", "_RecordFaction" }.Select(name => AccessTools.DeclaredField(typeof(WaterRitual), name)).ToArray();
@@ -1102,6 +1104,39 @@ internal static partial class QuestPreviewProbe
                 Verify("LOC-010943", mode + "-" + sp, lesson, Tag(lesson.Lowlight, nameEn + rep + " reputation" + optionalEn),
                     Tag(lesson.Lowlight, nameZh + rep + " 声望" + optionalZh));
             }
+            var skills = XElement.Load(Path.Combine(Path.GetDirectoryName(catalog), "QudZhBase.Skills.xml"));
+            var cooking = skills.Elements("skill").Single(x => (string)x.Attribute("Name") == "Cooking and Gathering");
+            var harvest = cooking.Elements("power").Single(x => (string)x.Attribute("Name") == "Harvestry");
+            var cookingEntry = new SkillEntry
+            {
+                Class = "CookingAndGathering", Name = (string)cooking.Attribute("Name"),
+                BaseDisplayName = (string)cooking.Attribute("DisplayName"),
+            };
+            var harvestEntry = new PowerEntry
+            {
+                Class = "CookingAndGathering_Harvestry", Name = (string)harvest.Attribute("Name"),
+                BaseDisplayName = (string)harvest.Attribute("DisplayName"), ParentSkill = cookingEntry,
+            };
+            Check(harvestEntry.GetDisplayName() == "采收" && HasChinese(cookingEntry.GetDisplayName()),
+                "The candidate lost the localized Harvestry or parent skill.");
+            var actualLesson = new WaterRitualLearnSkill
+            {
+                Entry = harvestEntry, DisplayName = harvestEntry.Name, ParentSkill = cookingEntry, Reputation = 50,
+            };
+            string harvestPrice = Colored(actualLesson.Numeric, actualLesson.GetReputationCost());
+            Verify("LOC-010943", "joppa-harvestry", actualLesson,
+                Tag(actualLesson.Lowlight, "learn {{W|Harvestry}}: " + harvestPrice + " reputation"),
+                Tag(actualLesson.Lowlight, "学习 {{W|采收}}，消耗 " + harvestPrice + " 声望"));
+            actualLesson.Disambiguate = true;
+            string gap = TextBuilder.CompoundWithDefault;
+            Verify("LOC-010943", "joppa-harvestry-disambiguate", actualLesson,
+                Tag(actualLesson.Lowlight, "learn {{W|Harvestry" + gap + "(Cooking and Gathering)}}: " + harvestPrice + " reputation"),
+                Tag(actualLesson.Lowlight, "学习 {{W|采收" + gap + "（" + cookingEntry.BaseDisplayName + "）}}，消耗 " + harvestPrice + " 声望"));
+            actualLesson.Disambiguate = false;
+            actualLesson.DisplayName = "{{M|Named lesson}}";
+            Verify("LOC-010943", "authored-lesson-name", actualLesson,
+                Tag(actualLesson.Lowlight, "learn {{W|{{M|Named lesson}}}}: " + harvestPrice + " reputation"),
+                Tag(actualLesson.Lowlight, "学习 {{W|{{M|Named lesson}}}}，消耗 " + harvestPrice + " 声望"));
             foreach (var (sample, bonus, available) in new[] { ("base", 0, 40), ("positive", 3, 40), ("negative", -2, 40), ("exhausted", 4, 0) })
             {
                 record.totalFactionAvailable = available;

@@ -1,6 +1,6 @@
 # 卡德洞窟简体中文工坊发布准备
 
-最新可安装的工坊候选为 [Harmony 0.262.3 中文校订版](release/0.262.3/)。
+最新可安装的工坊候选为 [CoQ_zh_ehekatl 0.262.4](release/0.262.4/)。
 
 当前收尾归档是 [Harmony 0.262.2 模组本体](release/0.262.2/)、[LOC 与术语表](archive/)和 [Wish 实机验收手册](docs/wish-localization-qa.md)。上传工坊的文件和流程见[发布说明](docs/workshop-release.md)。
 

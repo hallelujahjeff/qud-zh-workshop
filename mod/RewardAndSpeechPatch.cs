@@ -232,10 +232,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             const string cost = "{{=numeric=|=cost=}} reputation";
             string name = !lesson.TagName ? "" : lesson.Disambiguate ? "learn {{W|=skillName==separator=(=parentName=)}}: " : "learn {{W|=skillName=}}: ";
             string points = groups["points"].Success ? ", {{C|-=points=}} SP" : "";
+            string skillName = lesson.DisplayName;
+            if (lesson.Entry is { } entry && skillName == entry.Name)
+                skillName = entry.GetDisplayName();
             return Frame("010943", "{{=lowlight=|[" + name + cost + points + "]}}",
                 ("lowlight", groups["lowlight"].Value), ("numeric", groups["numeric"].Value), ("cost", groups["cost"].Value),
-                ("skillName", lesson.DisplayName ?? ""), ("separator", TextBuilder.CompoundWithDefault),
-                ("parentName", lesson.ParentSkill?.Name ?? ""), ("points", groups["points"].Value)) ?? original;
+                ("skillName", skillName ?? ""), ("separator", TextBuilder.CompoundWithDefault),
+                ("parentName", lesson.ParentSkill?.GetDisplayName() ?? ""), ("points", groups["points"].Value)) ?? original;
         }
 
         private static string RenderReward(string original)
