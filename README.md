@@ -1,5 +1,7 @@
 # 卡德洞窟简体中文工坊发布准备
 
+最新可安装的工坊候选为 [Harmony 0.262.3 中文校订版](release/0.262.3/)。
+
 当前收尾归档是 [Harmony 0.262.2 模组本体](release/0.262.2/)、[LOC 与术语表](archive/)和 [Wish 实机验收手册](docs/wish-localization-qa.md)。上传工坊的文件和流程见[发布说明](docs/workshop-release.md)。
 
 适用验收版本为 Caves of Qud 2.0.212.32，Steam App ID 为 333640。本仓库提供装备栏技术样本、Harmony 本地预览和 DLL 替换版的分发说明。
