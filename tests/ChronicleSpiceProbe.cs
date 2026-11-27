@@ -6,8 +6,11 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using ConsoleLib.Console;
+using Genkit;
+using HallelujahJeff.QudZhWorkshopProbe;
 using HarmonyLib;
 using HistoryKit;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Qud.API;
 using XRL;
@@ -20,14 +23,19 @@ using XRL.Names;
 using XRL.Rules;
 using XRL.UI;
 using XRL.World;
+using XRL.World.Anatomy;
 using XRL.World.Capabilities;
 using XRL.World.Conversations;
 using XRL.World.Conversations.Parts;
 using XRL.World.ObjectBuilders;
 using XRL.World.Parts;
 using XRL.World.QuestManagers;
+using XRL.World.Skills.Cooking;
 using XRL.World.Text;
+using XRL.World.Text.Delegates;
+using XRL.World.WorldBuilders;
 using XRL.World.ZoneBuilders;
+using SpiceContext = XRL.World.Text.Delegates.SpiceContext;
 using Strings = XRL.Language.Strings;
 
 internal static partial class QuestPreviewProbe
@@ -41,7 +49,105 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
-    private static void VerifySpreadPaxDisplays(bool chinese)
+    private static bool SpreadPaxFactionMembers(string Faction, ref bool __result)
+    {
+        __result = Faction == "fixture";
+        return false;
+    }
+
+    private static bool SpreadPaxItemSample(string Blueprint, ref GameObject __result)
+    {
+        Check(Blueprint == "quest-spread-widget", "The native item draw selected the wrong fixture blueprint.");
+        __result = CookbookObject(Blueprint, "horn");
+        __result.GenderName = "neuter";
+        return false;
+    }
+
+    private static void ReplayGeneratedSpreadPax(bool chinese, string directory, XRLGame game, Harmony fixture,
+        List<(string Target, string Title, string Body, string ZhTitle, string ZhBody)> targets)
+    {
+        var members = AccessTools.DeclaredMethod(typeof(GameObjectFactory), nameof(GameObjectFactory.AnyFactionMembers));
+        var sample = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.CreateSample), new[] { typeof(string) });
+        var oldStats = (Stat.Rand, Stat.Rnd, Stat.Rnd2, Stat.Rnd4, Stat.Rnd5, Calc.R);
+        var oldGenders = (Gender.Genders, Gender.DefaultNeuter);
+        try
+        {
+            Gender.Genders = new StringMap<Gender> { ["neuter"] = Gender.DefaultNeuter = new Gender("neuter") };
+            fixture.Patch(members, prefix: new HarmonyMethod(EndingFixture(nameof(SpreadPaxFactionMembers))));
+            fixture.Patch(sample, prefix: new HarmonyMethod(EndingFixture(nameof(SpreadPaxItemSample))));
+            var expected = targets.Where(step => step.Target.StartsWith("Underground:") || step.Target.StartsWith("Place:"))
+                .ToDictionary(step => step.Target);
+            using var receipt = new StreamWriter(Path.Combine(directory, "harmony-spread-pax-generated-" + (chinese ? "zh" : "en") + ".jsonl"));
+            foreach (string embark in new[] { "Joppa", "Nomad" })
+            {
+                var covered = new HashSet<string>(StringComparer.Ordinal);
+                for (int seed = 0; seed < 64; seed++)
+                {
+                    game.IntGameState["WorldSeed"] = seed;
+                    game.StringGameState["embark"] = embark;
+                    var system = new SpreadPax();
+                    game.Systems = new List<IGameSystem> { system };
+                    system.Init();
+                    var generated = system.Steps.Select(step => (step.Target, step.Name, step.Text)).ToArray();
+                    var next = new[] { Stat.Rand.Next(), Stat.Rnd.Next(), Stat.Rnd2.Next(), Stat.Rnd4.Next(), Stat.Rnd5.Next(), Calc.R.Next() };
+                    Check(generated.Length == 6 && generated.Select(step => step.Name).Distinct().Count() == 6
+                        && (embark == "Joppa" || generated.All(step => step.Target != "Place:Joppa")),
+                        "Original SpreadPax did not generate six unique steps or honor the starting village.");
+                    capturedSpreadQuest = null;
+                    Check(SpreadPax.StartQuest() && capturedSpreadQuest is Quest, "The original SpreadPax start lost generated steps.");
+                    var quest = capturedSpreadQuest;
+                    system.Quest = quest;
+                    Check(quest.StepsByID.Count == 6 && quest.ID == system.MyQuestID && Guid.TryParse(quest.ID, out _),
+                        "The original SpreadPax start changed the generated quest identity.");
+                    var log = string.Join("\n", QuestLog.GetLinesForQuest(quest, Clip: false));
+                    var displayed = new List<object>();
+                    for (int i = 0; i < generated.Length; i++)
+                    {
+                        var (target, name, text) = generated[i];
+                        string id = system.Steps[i].Name;
+                        var step = quest.StepsByID[id];
+                        Check(Guid.TryParse(id, out _) && id == step.ID && step.Name == name && step.Text == text
+                            && system.Steps[i].Target == target && step.XP == 1500 && !step.Finished && !system.Steps[i].Finished,
+                            "A generated objective lost its original data or GUID: " + target);
+                        if (!expected.TryGetValue(target, out var label))
+                            continue;
+                        covered.Add(target);
+                        string shownTitle = chinese ? label.ZhTitle + StatusMark : label.Title;
+                        string shownBody = chinese ? label.ZhBody + StatusMark : label.Body;
+                        Check(name == label.Title && text == label.Body && log.Contains(shownTitle) && log.Contains(shownBody),
+                            "A stock-generated objective missed its quest log translation: " + target + " / " + log);
+                        bool known = step.Finished;
+                        stepOutput.Clear();
+                        game.PopupFinishQuestStep(quest, step);
+                        string message = chinese ? "你完成了任务「" + quest.DisplayName + "」的步骤「{{G|" + shownTitle + "}}」。"
+                            : "You have finished the step, {{G|" + shownTitle + "}}, of the quest " + quest.DisplayName + "!";
+                        string xp = chinese ? "\n你获得了 {{C|1500}} 点经验！" : "\nYou gain {{C|1500}} XP!";
+                        Check(stepOutput.SequenceEqual(new[] { ("popup", message + xp, false), ("log", message, true) })
+                            && step.Finished == known && step.XP == 1500,
+                            "The stock generated-step completion popup or log lost its title, order or XP: " + target + " / " + string.Join(" / ", stepOutput));
+                        displayed.Add(new { target, name, text, title = shownTitle, body = shownBody, completion = message });
+                    }
+                    receipt.WriteLine(JsonConvert.SerializeObject(new
+                    {
+                        embark, seed, targets = generated.Select(step => step.Target), next, displayed,
+                    }));
+                }
+                Check(covered.SetEquals(expected.Keys.Where(target => embark == "Joppa" || target != "Place:Joppa")),
+                    "The native SpreadPax seeds did not reach every available depth and place objective: " + embark);
+            }
+        }
+        finally
+        {
+            fixture.Unpatch(members, HarmonyPatchType.Prefix, fixture.Id);
+            fixture.Unpatch(sample, HarmonyPatchType.Prefix, fixture.Id);
+            (Stat.Rand, Stat.Rnd, Stat.Rnd2, Stat.Rnd4, Stat.Rnd5, Calc.R) = oldStats;
+            (Gender.Genders, Gender.DefaultNeuter) = oldGenders;
+            stepOutput.Clear();
+        }
+        Console.WriteLine("Spread Klanq generation: 128 stock seeds, both starts, every depth and place title in the log and completion.");
+    }
+
+    private static void VerifySpreadPaxDisplays(bool chinese, string directory, string bundle)
     {
         var former = XRLCore.Core;
         var factoryField = AccessTools.Field(typeof(GameObjectFactory), "_Factory");
@@ -51,6 +157,7 @@ internal static partial class QuestPreviewProbe
         var game = Blank<XRLGame>();
         game.IntGameState = new Dictionary<string, int>();
         game.StringGameState = new Dictionary<string, string>();
+        game.Player = new GamePlayer();
         var core = Blank<XRLCore>();
         core.Game = game;
         XRLCore.Core = core;
@@ -76,11 +183,14 @@ internal static partial class QuestPreviewProbe
             }
             var system = new SpreadPax { Steps = targets.Select(x => new PaxQuestStep { Name = x.Title, Text = x.Body, Target = x.Target }).ToList() };
             game.Systems = new List<IGameSystem> { system };
-            factions.SetValue(null, new Dictionary<string, Faction> { ["fixture"] = new Faction { Name = "fixture", DisplayName = "{{G|青蛙议会}}" } });
+            factions.SetValue(null, new Dictionary<string, Faction> {
+                ["fixture"] = new Faction { Name = "fixture", DisplayName = "{{G|青蛙议会}}", Visible = true },
+            });
             var factory = new GameObjectFactory();
             var blueprint = new GameObjectBlueprint { Name = "quest-spread-widget" };
             blueprint.Parts["Render"] = new GamePartBlueprint("Render") { Parameters = new Dictionary<string, string> { ["DisplayName"] = "{{C|号角}}" } };
             factory.Blueprints[blueprint.Name] = blueprint;
+            factory.BlueprintList.Add(blueprint);
             factoryField.SetValue(null, factory);
             Check(SpreadPax.StartQuest() && capturedSpreadQuest is Quest, "The original SpreadPax start did not create a quest.");
             var quest = capturedSpreadQuest;
@@ -113,6 +223,11 @@ internal static partial class QuestPreviewProbe
                 Check(chinese ? mural.Contains("月" + number + "日") && Regex.Matches(mural, "=name=").Count == 2
                     && mural.EndsWith(StatusMark) && !mural.Contains("Ubu Ut") : mural == raw, "Wrong quest mural date or history placeholder: " + mural);
             }
+            VerifyPaxLimbOutcomes(chinese, game, system);
+            var mod = Blank<ModInfo>();
+            mod.ID = "hallelujahjeff_qud_zh_harmony_preview";
+            WithProbeStringLayer(chinese, () => new[] { Path.Combine(bundle, "QudZhBase.Strings.zh.xml") },
+                () => ReplayGeneratedSpreadPax(chinese, directory, game, fixture, targets), mod, standaloneOnly: true);
         }
         finally
         {
@@ -123,6 +238,172 @@ internal static partial class QuestPreviewProbe
             XRLCore.Core = former;
         }
         Console.WriteLine("Spread Klanq: stock start, 14 log objectives, original targets and IDs, plus three mural date formats.");
+    }
+
+    private static BodyPart paxLimb;
+    private static GameObject paxInfection;
+    private static bool paxAllowEquip;
+    private static string paxTerrain;
+    private static int paxDomainReads;
+    private static readonly List<(string Text, string Mural, string Gospel, string BeforePopup)> paxJournal = new();
+
+    private static bool MakePaxInfection(string ObjectBlueprint, ref GameObject __result)
+    {
+        Check(ObjectBlueprint == "PaxInfection", "The stock infection changed its blueprint.");
+        __result = paxInfection;
+        return false;
+    }
+
+    private static bool EquipPaxInfection(BodyPart __instance, GameObject Item, int? EnergyCost, bool Silent, bool ForDeepCopy,
+        bool Forced, bool SemiForced, ref bool __result)
+    {
+        Check(__instance == paxLimb && Item == paxInfection && EnergyCost == 0 && Silent && SemiForced && !ForDeepCopy && !Forced,
+            "The stock infection changed the equipment request.");
+        if (paxAllowEquip)
+            __instance._Equipped = Item;
+        __result = paxAllowEquip;
+        return false;
+    }
+
+    private static bool DestroyPaxInfection(GameObject __instance, bool Silent, ref bool __result)
+    {
+        Check(__instance == paxInfection && Silent == (paxLimb.Equipped == paxInfection),
+            "The stock cure or failed infection changed its destruction request.");
+        paxLimb._Equipped = null;
+        __result = true;
+        return false;
+    }
+
+    private static bool PaxTerrainFixture(ref string __result)
+    {
+        __result = paxTerrain;
+        return false;
+    }
+
+    private static bool PaxLandmarkFixture(ref JournalMapNote __result)
+    {
+        __result = new JournalMapNote { Text = paxTerrain == "盐沼" ? "{{C|故地}}〔本轮〕" : "{{C|Old Place}}" };
+        return false;
+    }
+
+    private static bool PaxDomainFixture(int Range, Random Random, ref string __result)
+    {
+        Check(Range == 5 && Random == null, "The original Pax gospel changed its mythic-domain request.");
+        paxDomainReads++;
+        __result = "glass";
+        return false;
+    }
+
+    private static bool CapturePaxJournal(string text, string muralText, string gospelText, string aggregateWith, string category,
+        MuralCategory muralCategory, MuralWeight muralWeight, string secretId, long time, bool revealed)
+    {
+        Check(aggregateWith == null && category == "general" && muralCategory == MuralCategory.BodyExperienceNeutral
+            && muralWeight == MuralWeight.Medium && secretId == null && time == -1L && revealed,
+            "Pax limb text changed the original journal parameters.");
+        paxJournal.Add((text, muralText, gospelText, lastPopup));
+        return false;
+    }
+
+    private static void VerifyPaxLimbOutcomes(bool chinese, XRLGame game, SpreadPax system)
+    {
+        var fixture = new Harmony("qud.zh.probe.pax-limb");
+        var priorPlayer = game.Player;
+        string priorPlayerName = game.PlayerName;
+        var priorGender = Gender.Genders;
+        var priorPronouns = PronounSet.DefaultPlayer;
+        long priorTime = game.TimeTicks;
+        void Prefix(MethodBase method, string handler) =>
+            fixture.Patch(method, prefix: new HarmonyMethod(EndingFixture(handler)));
+        try
+        {
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObjectFactory), nameof(GameObjectFactory.CreateObject), new[] { typeof(string) }),
+                nameof(MakePaxInfection));
+            Prefix(AccessTools.DeclaredMethod(typeof(BodyPart), nameof(BodyPart.Equip)), nameof(EquipPaxInfection));
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Destroy)), nameof(DestroyPaxInfection));
+            Prefix(AccessTools.DeclaredMethod(typeof(Zone), nameof(Zone.GetTerrainDisplayName), Type.EmptyTypes), nameof(PaxTerrainFixture));
+            Prefix(AccessTools.DeclaredMethod(typeof(JournalAPI), nameof(JournalAPI.GetLandmarkNearestPlayer)), nameof(PaxLandmarkFixture));
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.GetMythicDomain)), nameof(PaxDomainFixture));
+            Prefix(AccessTools.DeclaredMethod(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment)), nameof(CapturePaxJournal));
+            Gender.Genders = new StringMap<Gender> { ["neuter"] = new Gender("neuter") };
+            PronounSet.DefaultPlayer = new PronounSet(_Subjective: "you", _Objective: "you", _PossessiveAdjective: "your", _Reflexive: "yourself");
+            game.TimeTicks = Calendar.TurnsPerDay * 16L;
+            var actor = CookbookObject("Pax limb fixture", "traveler");
+            actor.GenderName = "neuter";
+            game.Player = new GamePlayer { _Body = actor };
+            game.PlayerName = chinese ? "旅人" : "Traveler";
+            var zone = new Zone(4, 4) { ZoneID = "JoppaWorld.3.3.1.1.10" };
+            actor.Physics = new Physics { ParentObject = actor, _CurrentCell = zone.GetCell(1, 1) };
+            actor.Body = new Body { ParentObject = actor };
+            paxLimb = new BodyPart(actor.Body) { Type = "Face", Name = "Face", IgnorePosition = true, Abstract = true };
+            actor.Body._Body = paxLimb;
+            string infectionName = chinese ? "{{G|克兰克菌斑}}〔本轮〕" : "{{G|Klanq infection}}";
+            paxInfection = CookbookObject("PaxInfection", infectionName);
+            paxInfection.AddPart(new Armor { ParentObject = paxInfection }, DoRegistration: false);
+            paxTerrain = chinese ? "盐沼" : "the Salt Marsh";
+            paxDomainReads = 0;
+            lastPopup = null;
+            paxJournal.Clear();
+
+            paxAllowEquip = false;
+            Check(!PaxInfectLimb.InfectLimb(actor, paxLimb, "Face") && paxLimb.Equipped == null
+                && paxJournal.Count == 0 && lastPopup == null, "The failed infection acquired a new output.");
+            paxAllowEquip = true;
+            Check(PaxInfectLimb.InfectLimb(actor, paxLimb, "Face") && paxLimb.Equipped == paxInfection
+                && paxInfection.GetPart<Armor>().AV == 1 && paxJournal.Count == 1, "The successful infection changed its original branch.");
+            var infection = paxJournal.Single();
+            string term = paxInfection.DisplayNameOnly;
+            Check(lastPopup == (chinese ? "你的面部感染了{{G|克兰克菌斑}}。" + StatusMark : "You've contracted " + term + " on your Face.")
+                && lastPopupLogged && infection.BeforePopup == null
+                && (chinese ? infection.Text.StartsWith("你的面部感染了{{G|克兰克菌斑}}") && infection.Text.EndsWith(StatusMark)
+                    && infection.Mural.Contains("=name=") && infection.Mural.Contains("面部")
+                    && infection.Gospel.Contains("盐沼") && infection.Gospel.Contains("{{C|故地}}") && infection.Gospel.Contains("=name=")
+                    : infection.Text == "You contracted " + term + " on your Face, endearing " + actor.itself + " to fungi across Qud."
+                    && infection.Mural.Contains("on your Face.") && infection.Gospel.Contains("the Salt Marsh, =name= discovered {{C|Old Place}}")),
+                "Pax infection lost a name, landmark, history placeholder or journal-before-popup order: " + infection + " / " + lastPopup);
+
+            lastPopup = null;
+            paxJournal.Clear();
+            system.Finish();
+            var cured = paxJournal.Single();
+            Check(paxLimb.Equipped == null && paxDomainReads == 1
+                && lastPopup == (chinese ? "你面部上受感染的硬皮松动脱落。" + StatusMark : "The infected crust of skin on your Face loosens and breaks away.")
+                && cured.BeforePopup == lastPopup && lastPopupLogged
+                && (chinese ? cured.Text.Contains("治好了面部上的帕克斯·克兰克感染") && cured.Mural.Contains("=name=")
+                    && cured.Mural.Contains("月16日") && cured.Gospel.Contains("<spice.nativeTemplateReview.elements.glass.quality.!random>")
+                    && cured.Gospel.Contains("=name=") && cured.Gospel.EndsWith(StatusMark)
+                    : cured.Text == "To the dismay of fungi everywhere, you cured the Pax Klanq infection on your Face."
+                    && cured.Mural.StartsWith("Bless the " + Calendar.GetDay() + " of " + Calendar.GetMonth())
+                    && cured.Gospel.Contains("<spice.elements.glass.quality.!random>")),
+                "Pax cure lost its target, original domain, date or popup-before-journal order: " + cured + " / " + lastPopup);
+            var history = new History(0, new Random(93));
+            var snapshot = history.GetNewEntity(0).GetCurrentSnapshot();
+            snapshot.properties["name"] = game.PlayerName;
+            for (int seed = 0; seed < 12; seed++)
+            {
+                string gospel = HistoricStringExpander.ExpandString(cured.Gospel, snapshot, history, Random: new Random(seed))
+                    .StartReplace().ForceThirdPerson().ToString();
+                Check(gospel.Contains(game.PlayerName) && !gospel.Contains("<spice") && !gospel.Contains("<undefined")
+                    && (!chinese || gospel.Contains("面部") && !Regex.IsMatch(Markup.Strip(gospel), "[A-Za-z]")),
+                    "The archived Pax gospel lost the native domain expansion or entity name: " + gospel);
+            }
+            lastPopup = null;
+            system.Finish();
+            Check(lastPopup == null && paxJournal.Count == 1 && paxDomainReads == 1, "The original cure repeated with no equipped infection.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            game.Player = priorPlayer;
+            game.PlayerName = priorPlayerName;
+            game.TimeTicks = priorTime;
+            Gender.Genders = priorGender;
+            PronounSet.DefaultPlayer = priorPronouns;
+            paxJournal.Clear();
+            paxInfection = null;
+            paxLimb = null;
+            lastPopup = null;
+        }
+        Console.WriteLine("Pax limb infection: original infection, failed equip, cure and repeated cure with eight bilingual outputs and stock journal ordering.");
     }
 
     private static void VerifyInvestigationClues(bool chinese, string catalog)
@@ -181,6 +462,8 @@ internal static partial class QuestPreviewProbe
                 }
             }
             Check(covered.Count >= 70, "The sampled investigation missed some authored clues.");
+            VerifyInvestigationLookDescriptions(chinese);
+            VerifyInvestigationCircumstanceChoices(chinese, core.Game, rows);
             VerifyNativeRumorDisplay(core.Game, rows, chinese);
         }
         finally
@@ -191,6 +474,115 @@ internal static partial class QuestPreviewProbe
             XRLCore.Core = former;
         }
         Console.WriteLine("Bey Lah clues: 72 original XML keys, 64 seeded investigations, physical inspection and hidden journal identities.");
+    }
+
+    private static void VerifyInvestigationLookDescriptions(bool chinese)
+    {
+        if (AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.DescriptionDisplayPatch") == null)
+            return;
+        const string body = "Here lies a waydroid in unknowing slumber. Might a willing tinker give it life again?";
+        string shownBody = Strings._S("QudNativeReview Description Short", body);
+        Check(!chinese || shownBody != body, "The investigation look fixture lost its reviewed base description.");
+
+        void CheckLook(string blueprint, string suffix, string translation, bool clue = true)
+        {
+            var actor = CookbookObject(blueprint, blueprint);
+            var description = actor.AddPart(new Description { _Short = body + " " + suffix });
+            if (clue)
+                actor.AddPart(new HindrenClueItem());
+            string raw = description._Short;
+            string expected = chinese && translation != null ? shownBody + " " + translation : raw;
+            string actual = description.GetShortDescription(AsIfKnown: true, NoConfusion: true);
+            Check(actual == GameText.VariableReplace(expected, actor) && description._Short == raw,
+                "An investigation look lost its clue, base description, or raw data: " + actual);
+        }
+
+        const string esk = "埃斯欣德在护着一条腿。";
+        CheckLook("Eskhind", "Eskhind is favoring a leg.", esk);
+        CheckLook("Eskhind", esk, esk);
+        const string kese = "凯塞欣德的盔甲上有他没擦掉的血迹。";
+        const string bloodstains = "Kesehind's armor has bloodstains that he failed to remove.";
+        CheckLook("Kesehind", bloodstains + " ", kese);
+        CheckLook("Kesehind", bloodstains, kese);
+        CheckLook("Kesehind", "凯塞金德的盔甲上有他没擦掉的血迹。", kese);
+        CheckLook("Kesehind", kese + StatusMark, kese);
+        CheckLook("Kesehind", bloodstains, null, clue: false);
+        CheckLook("Authored actor", bloodstains, null);
+        Console.WriteLine("Bey Lah inspection suffixes: native known description, both suspects, alternate clues and unchanged stored text.");
+    }
+
+    private static void VerifyInvestigationCircumstanceChoices(bool chinese, XRLGame game,
+        Dictionary<(string, string), string> rows)
+    {
+        var old = (game.ObjectGameState, ConversationUI.CurrentConversation, ConversationUI.LastChoice, JournalAPI.Observations);
+        try
+        {
+            game.ObjectGameState = new Dictionary<string, object> { ["KithAndKinGameState"] = new KithAndKinGameState() };
+            var conversation = ConversationUI.CurrentConversation = new Conversation { ID = "Neelahind" };
+            var known = rows.Where(row => Regex.IsMatch(row.Key.Item1, @"^KithAndKinGameState (?:ItemClue|RumorClue) \d+$")).ToArray();
+            Check(known.Length == 19, "The investigation circumstance fixtures differ from the original free clue types.");
+
+            JournalObservation Record(string id, string text, bool seen = true, string kind = "free")
+                => new JournalObservation { ID = id, Text = text, Revealed = seen, Attributes = new List<string> { "hindrenclue", kind } };
+            var hidden = Record("unseen-circumstance", known[0].Key.Item2, seen: false);
+            var motive = Record("motive-circumstance", known[1].Key.Item2, kind: "motive:esk");
+            JournalAPI.Observations = new List<JournalObservation> { hidden, motive };
+            var node = new Node { ID = "KithAndKinCircumstance" };
+            var blueprint = new ConversationXMLBlueprint { Name = "Choice", ID = "fallback-circumstance", Text = "Original fallback" };
+            blueprint["GotoID"] = "KithAndKinMotive";
+            var part = new KithAndKinCircumstance { ParentElement = node, Blueprint = blueprint };
+            part.Awake();
+            Check((node.Elements?.Count ?? 0) == 0 && blueprint.Text == "Original fallback",
+                "An unrevealed or motive-only clue opened a circumstance choice.");
+
+            var expected = known.Select((row, index) =>
+                (Note: Record("Clue_Fixture_" + index, row.Key.Item2), Raw: row.Key.Item2, Display: chinese ? row.Value : row.Key.Item2)).ToList();
+            const string legacy = "贝拉赫的一名斥候在水藤田里听到了打斗，说明近期有暴力事件。";
+            const string scout = "One of Bey Lah's scouts heard a fight in the watervine paddies, indicating recent violence.";
+            expected.Add((Record("Clue_Fixture_Legacy", legacy), legacy, chinese ? known.Single(row => row.Key.Item2 == scout).Value : legacy));
+            const string custom = "{{G|A player-authored clue.}}";
+            expected.Add((Record("Clue_Fixture_Custom", custom), custom, custom));
+            JournalAPI.Observations.AddRange(expected.Select(row => row.Note));
+            part.Awake();
+            Check(node.Elements.Select(choice => choice.ID).SequenceEqual(expected.Select(row => row.Note.ID)),
+                "The original circumstance choices changed their order or journal IDs.");
+            foreach (var row in expected)
+                Check(node.GetElementByID(row.Note.ID)?.Text == row.Display && row.Note.Text == row.Raw && row.Note.Revealed,
+                    "A circumstance changed the stored clue or lost the reviewed display: " + row.Note.ID);
+            ConversationUI.LastChoice = (Choice)node.GetElementByID(expected[1].Note.ID);
+            part.HandleEvent(new LeftElementEvent());
+            Check(ReferenceEquals(conversation.State["Circumstance"], expected[1].Note),
+                "The original circumstance choice selected a different journal observation.");
+            VerifyInvestigationMotiveInfluence(chinese, conversation);
+        }
+        finally
+        {
+            (game.ObjectGameState, ConversationUI.CurrentConversation, ConversationUI.LastChoice, JournalAPI.Observations) = old;
+        }
+        Console.WriteLine("Bey Lah circumstances: 19 stock choices, saved and authored text, visibility, order and original journal selection.");
+    }
+
+    private static void VerifyInvestigationMotiveInfluence(bool chinese, Conversation conversation)
+    {
+        var part = new KithAndKinMotive { ParentElement = new Node { ID = "KithAndKinMotive" } };
+        foreach (var (key, expectedKey, localized) in new[] {
+            ("trade", "trade", "交易"), ("craft", "craft", "工艺"),
+            ("illness", "illness", "疾病"), ("violence", "violence", "暴力"),
+            ("authored influence", "authored influence", "authored influence"), (null, "trade", "交易"),
+        })
+        {
+            var observation = new JournalObservation { ID = "fixture-influence", Text = "Original evidence" };
+            if (key != null)
+                observation.Attributes.Add("influence:" + key);
+            conversation.State["Circumstance"] = observation;
+            using var text = TextBuilder.Get("{{Y|=circumstance.influence=}} =other=");
+            part.HandleEvent(new PrepareTextEvent { Text = text });
+            Check(text.ToString() == "{{Y|" + (chinese ? localized : expectedKey) + "}} =other="
+                && ReferenceEquals(conversation.State["Circumstance"], observation) && observation.Text == "Original evidence"
+                && (key == null ? observation.Attributes.Count == 0 : observation.Attributes.SequenceEqual(new[] { "influence:" + key })),
+                "The investigation motive lost the native influence, markup, or stored evidence: " + text);
+        }
+        Console.WriteLine("Bey Lah motive influence: four original words, native default, authored fallback and unchanged journal state.");
     }
 
     private static void VerifyNativeRumorDisplay(XRLGame game, Dictionary<(string, string), string> rows, bool chinese)
@@ -208,28 +600,35 @@ internal static partial class QuestPreviewProbe
             })
             {
                 var authored = pool[index++];
-                string text = chinese ? authored.Value : authored.Key.Item2;
-                var rumor = new HindrenClueRumor { villagerCategory = category, text = text, secret = "fixture-undiscovered" };
-                var untouched = new HindrenClueRumor { villagerCategory = "*custom", text = "custom rumor" };
-                state.rumors.Clear();
-                state.rumors.AddRange(new[] { rumor, untouched });
-                ConversationUI.CurrentConversation = new Conversation { ID = conversation };
-                var node = new Node { ID = "AskRumor" };
-                var line = new ConversationXMLBlueprint { Name = "Text", ID = "Rumor", Text = "Original fallback" };
-                var part = new XRL.World.Conversations.Parts.KithAndKinRumor { ParentElement = node, Blueprint = line };
-                part.Awake();
-                Check(ReferenceEquals(part.Rumor, rumor) && rumor.text == text && rumor.secret == "fixture-undiscovered"
-                    && state.rumors.SequenceEqual(new[] { untouched }) && line.Text == text
-                    && node.GetElementByID("Rumor")?.Text == text, "An investigation rumor changed its native choice, identity or delivered text.");
+                foreach (var (text, shown) in new[] {
+                    (authored.Key.Item2, chinese ? authored.Value : authored.Key.Item2),
+                    (authored.Value, authored.Value),
+                    ("{{C|An authored rumor.}}", "{{C|An authored rumor.}}"),
+                })
+                {
+                    var rumor = new HindrenClueRumor { villagerCategory = category, text = text, secret = "fixture-undiscovered" };
+                    var untouched = new HindrenClueRumor { villagerCategory = "*custom", text = "custom rumor" };
+                    state.rumors.Clear();
+                    state.rumors.AddRange(new[] { rumor, untouched });
+                    ConversationUI.CurrentConversation = new Conversation { ID = conversation };
+                    var node = new Node { ID = "AskRumor" };
+                    var line = new ConversationXMLBlueprint { Name = "Text", ID = "Rumor", Text = "Original fallback" };
+                    var part = new XRL.World.Conversations.Parts.KithAndKinRumor { ParentElement = node, Blueprint = line };
+                    part.Awake();
+                    Check(ReferenceEquals(part.Rumor, rumor) && rumor.text == text && rumor.secret == "fixture-undiscovered"
+                        && state.rumors.SequenceEqual(new[] { untouched }) && line.Text == shown
+                        && node.GetElementByID("Rumor")?.Text == shown, "An investigation rumor changed its native choice, identity or delivered text.");
+                }
             }
         }
         finally
         {
             (game.ObjectGameState, ConversationUI.CurrentConversation) = old;
         }
+        Console.WriteLine("Bey Lah rumor archive: original three speaker routes, raw rumor identity, saved and authored display.");
     }
 
-    private static void VerifyQuestNarrativeOutputs(bool chinese, string catalog, string gameData, string workshop)
+    private static void VerifyQuestNarrativeOutputs(bool chinese, string catalog, string gameData, string workshop, ModInfo mod)
     {
         const string prefix = "QudNativeReview Quest ";
         var entries = XElement.Load(catalog).Elements("string")
@@ -318,7 +717,10 @@ internal static partial class QuestPreviewProbe
                 {
                     string[] text = { display.Note.Text, display.Note.MuralText, display.Note.GospelText };
                     Check(string.IsNullOrEmpty(raw[2]) == string.IsNullOrEmpty(display.Note.GospelText)
-                        && text.Where(value => !string.IsNullOrEmpty(value)).All(value => value.EndsWith(StatusMark, StringComparison.Ordinal) && HasChinese(value)
+                        && display.Note.Text.EndsWith(StatusMark, StringComparison.Ordinal)
+                        && (display.Note.MuralText == null || NativeParameterReplacers.StripRoundMarks(display.Note.MuralText) == display.Note.MuralText)
+                        && (display.Note.GospelText == null || NativeParameterReplacers.StripRoundMarks(display.Note.GospelText) == display.Note.GospelText)
+                        && text.Where(value => !string.IsNullOrEmpty(value)).All(value => HasChinese(value)
                         && !value.Contains("=spice:") && !value.Contains("<undefined")
                         && !Regex.IsMatch(value, @"\b(his|hers|him|her|its|either|it)\b", RegexOptions.IgnoreCase)),
                         "A Chinese quest record has unresolved text: " + id + " / " + string.Join(" / ", text));
@@ -333,7 +735,8 @@ internal static partial class QuestPreviewProbe
                     var originalHistory = Write(raw[0], Mural(raw[1]), raw[2], weight);
                     var reviewedHistory = Write(selected[0], Mural(selected[1]), selected[2], weight);
                     playerHistory.Remove("@elements");
-                    Check(originalHistory.History == reviewedHistory.History && reviewedHistory.Note.GospelText.Contains(StatusMark)
+                    Check(originalHistory.History == reviewedHistory.History
+                        && NativeParameterReplacers.StripRoundMarks(reviewedHistory.Note.GospelText) == reviewedHistory.Note.GospelText
                         && !reviewedHistory.Note.GospelText.Contains("<undefined") && !reviewedHistory.Note.GospelText.Contains("reviewZhQuestElement"),
                         "The stock history element draw was not preserved: " + id);
                 }
@@ -362,6 +765,9 @@ internal static partial class QuestPreviewProbe
             var capitalize = AccessTools.DeclaredMethod(typeof(JournalAPI), "FinalizeEntryText");
             string finalized = (string)capitalize.Invoke(null, new object[] { chinese ? "q型机密见闻" : "a rumor" });
             Check(finalized == (chinese ? "q型机密见闻" : "A rumor"), "The rumor finalization changed its language-specific casing.");
+            WithProbeStringLayer(chinese,
+                () => new[] { Path.Combine(Path.GetDirectoryName(catalog), "QudZhBase.Strings.zh.xml") },
+                () => VerifyReadingAndEatingRecords(chinese, body), mod, standaloneOnly: true);
         }
         finally
         {
@@ -373,6 +779,116 @@ internal static partial class QuestPreviewProbe
             XRLCore.Core = formerCore;
         }
         Console.WriteLine("Quest narrative: 114 stock and language-pack fields, three journal outputs, original random draws and rumor finalization.");
+    }
+
+    private static readonly List<string> recordProbeOrder = new();
+    private static JournalMapNote recordProbeLandmark;
+
+    private static bool RecordProbeBookView(string BookID)
+    {
+        Check(BookID == "QudZhReadingFixture", "The first reading targeted a different original book ID.");
+        recordProbeOrder.Add("view");
+        return false;
+    }
+
+    private static bool RecordProbeAfterRead(GameObject Actor, GameObject Object, object Source, IEvent ParentEvent)
+    {
+        Check(Actor == The.Player && Source is Book book && book.ParentObject == Object && ParentEvent is InventoryActionEvent,
+            "Reading changed the original AfterReadBook event parameters.");
+        recordProbeOrder.Add("event");
+        return false;
+    }
+
+    private static bool RecordProbeLandmark(ref JournalMapNote __result)
+    {
+        __result = recordProbeLandmark;
+        recordProbeOrder.Add("landmark");
+        return false;
+    }
+
+    private static void VerifyReadingAndEatingRecords(bool chinese, GameObject player)
+    {
+        var fixture = new Harmony("qudzh.verify.reading-and-eating");
+        void Prefix(Type type, string method, string probe) => fixture.Patch(AccessTools.DeclaredMethod(type, method),
+            prefix: new HarmonyMethod(typeof(QuestPreviewProbe), probe));
+        string Plain(string value) => ColorUtility.StripFormatting(value);
+        string Marked(string value) => value + StatusMark;
+        var priorPhysics = player.Physics;
+        var priorStats = player.Statistics;
+        var zone = new Zone(10, 10) { ZoneID = "JoppaWorld.2.3.1.1.11" };
+        var bookObject = CookbookObject("QudZhReadingFixture", chinese ? "{{Y|地层志}}" : "{{Y|Strata}}");
+        var bookPart = new Book { ID = "QudZhReadingFixture", ParentObject = bookObject };
+        var food = CookbookObject("QudZhEatingFixture", chinese ? "{{Y|甜块}}" : "{{Y|sweet bar}}");
+        food.GenderName = "male";
+        food.PronounSetName = "";
+        try
+        {
+            Prefix(typeof(BookUI), nameof(BookUI.ShowBookByID), nameof(RecordProbeBookView));
+            Prefix(typeof(AfterReadBookEvent), nameof(AfterReadBookEvent.Send), nameof(RecordProbeAfterRead));
+            Prefix(typeof(JournalAPI), nameof(JournalAPI.GetLandmarkNearestPlayer), nameof(RecordProbeLandmark));
+            var before = JournalAPI.Accomplishments.Count;
+            recordProbeOrder.Clear();
+            recordProbeLandmark = new JournalMapNote { Text = chinese ? "{{C|故地}}" : "{{C|Old Place}}" };
+            var read = new InventoryActionEvent { Actor = player, Command = "Read" };
+            bookPart.HandleEvent(read);
+            var book = JournalAPI.Accomplishments.Last();
+            string month = Calendar.GetMonth();
+            int year = Calendar.GetYear();
+            string name = The.Game.PlayerName;
+            string originalTitle = Plain(bookObject.GetReferenceDisplayName());
+            Check(JournalAPI.Accomplishments.Count == before + 1 && bookPart.GetHasBeenRead() && book.Revealed
+                && book.MuralCategory == MuralCategory.CreatesSomething && book.MuralWeight == MuralWeight.VeryLow
+                && book.Category == "general" && recordProbeOrder.SequenceEqual(new[] { "view", "event", "landmark" }),
+                "The book changed its opening, after-read order or journal metadata.");
+            Check(Plain(book.Text) == (chinese ? Marked("你读了《地层志》。") : "You read " + originalTitle + ".")
+                && Plain(book.MuralText) == (chinese ? $"{year}年{month}月，{name}写下了影响深远的《地层志》。"
+                    : $"In the month of {month} of {year}, {name} penned the influential book, {originalTitle}.")
+                && Plain(book.GospelText) == (chinese ? $"{name}在故地附近一座偏僻的图书馆遇到一群盲人抄写员，并与他们合著了备受喜爱的典籍《地层志》。"
+                    : $"At a remote library near Old Place, {name} met with a group of blind scribes and together they penned the beloved codex {originalTitle}."),
+                "The book's journal record, mural or gospel lost a title, date or location: "
+                    + string.Join(" / ", book.Text, book.MuralText, book.GospelText));
+            recordProbeOrder.Clear();
+            bookPart.HandleEvent(read);
+            Check(JournalAPI.Accomplishments.Count == before + 1 && recordProbeOrder.SequenceEqual(new[] { "view", "event" }),
+                "Rereading wrote another journal record or lost the original read event.");
+
+            player.Physics = new Physics { ParentObject = player, _CurrentCell = zone.GetCell(4, 4) };
+            var stat = new Statistic(new StatisticBlueprint { Name = "Strength", Minimum = 1 }) { Owner = player, _Value = 12 };
+            player.Statistics = new Dictionary<string, Statistic> { ["Strength"] = stat };
+            var mealPart = new StatOnEat { ParentObject = food, Stats = "Strength:2;AbsentStat:1", LogInChronology = true };
+            var mealEvent = Event.New("OnEat", "Eater", player);
+            recordProbeOrder.Clear();
+            mealPart.FireEvent(mealEvent);
+            var meal = JournalAPI.Accomplishments.Last();
+            string terrain = zone.GetTerrainDisplayName();
+            string originalFood = Plain(food.an());
+            Check(JournalAPI.Accomplishments.Count == before + 2 && stat.BaseValue == 14 && meal.Category == "general" && meal.Revealed
+                && meal.MuralCategory == MuralCategory.BodyExperienceNeutral && meal.MuralWeight == MuralWeight.Medium
+                && recordProbeOrder.SequenceEqual(new[] { "landmark" }), "The eating record changed the original stats, order or journal metadata.");
+            Check(Plain(meal.Text) == (chinese ? Marked("你吃了甜块。") : "You ate " + originalFood + ".")
+                && Plain(meal.MuralText) == (chinese ? name + "吃了甜块。从中可以推断出什么？"
+                    : $"{name} ate {originalFood}. What can we infer from this?")
+                && Plain(meal.GospelText) == (chinese ? $"穿过{terrain}时，{name}在故地附近的酒馆歇脚。{name}在那里吃了甜块。离开酒馆时，{name}已用全新的眼光看待世界。"
+                    : $"While traveling through {terrain}, {name} stopped at a tavern near Old Place. There {name} ate {originalFood} and left the tavern with {player.its} perspective dramatically altered."),
+                "The meal's journal record, mural or gospel lost a name, location or possessive: "
+                    + string.Join(" / ", meal.Text, meal.MuralText, meal.GospelText));
+            Check(book.Text.Contains("{{Y|") && book.GospelText.Contains("{{C|") && meal.GospelText.Contains("{{C|"),
+                "The reading or eating record lost the original title or landmark color.");
+            mealPart.LogInChronology = false;
+            recordProbeOrder.Clear();
+            mealPart.FireEvent(mealEvent);
+            Check(stat.BaseValue == 16 && JournalAPI.Accomplishments.Count == before + 2 && recordProbeOrder.Count == 0,
+                "Chronology suppression affected the meal's stat change or wrote a record.");
+        }
+        finally
+        {
+            player.Physics = priorPhysics;
+            player.Statistics = priorStats;
+            fixture.UnpatchAll(fixture.Id);
+            recordProbeOrder.Clear();
+            recordProbeLandmark = null;
+        }
+        Console.WriteLine("Reading and eating records: stock first read, stat gain, journal and mural and gospel, order, color and guards.");
     }
 
     private static void VerifyEpitaphs(bool chinese)
@@ -564,6 +1080,7 @@ internal static partial class QuestPreviewProbe
         var types = ((JObject)HistoricSpice.root["itemTypes"]).Properties().Select(property => property.Name).ToArray();
         try
         {
+            VerifyRelicElementBestowal(chinese);
             foreach (string key in keys)
             for (int seed = 0; seed < 64; seed++)
             {
@@ -656,6 +1173,50 @@ internal static partial class QuestPreviewProbe
         System.Console.WriteLine("Relic names: six original builders, 384 seeded samples and 12 real regional relics with original articles, colors and RNG.");
     }
 
+    private static void VerifyRelicElementBestowal(bool chinese)
+    {
+        const string stock = "spice.elements";
+        const string reviewed = "spice.nativeTemplateReview.elements";
+        const string tail = "nounsPlural.!random";
+        var caller = AccessTools.DeclaredMethod(typeof(RelicGenerator), nameof(RelicGenerator.GenerateRelic),
+            new[] { typeof(string), typeof(int), typeof(HistoricEntitySnapshot), typeof(List<string>),
+                typeof(Dictionary<string, List<string>>), typeof(string), typeof(string), typeof(string) });
+        var expand = AccessTools.DeclaredMethod(typeof(RelicElementBestowalArchivePatch), nameof(RelicElementBestowalArchivePatch.Expand));
+        Check(PatchProcessor.GetCurrentInstructions(caller).Count(op => op.Calls(expand)) == 1,
+            "The original relic generator did not bind the one element description draw.");
+        var reviewElements = HistoricSpice.root["nativeTemplateReview"]?["elements"] as JObject;
+        var reviewGlass = reviewElements?["glass"] as JObject;
+        Check(!chinese || reviewGlass?["nounsPlural"] is JArray { Count: > 0 }, "The reviewed glass element vocabulary is missing.");
+        var pool = reviewGlass?["nounsPlural"];
+        string[] query = { stock, "glass", tail };
+        try
+        {
+            for (int seed = 0; seed < 8; seed++)
+            {
+                int value = 73 + seed * 11;
+                Stat.ReseedFrom(value);
+                string expected = HistoricStringExpander.Expand(chinese ? reviewed : stock, "glass", tail);
+                int next = Stat.Rand.Next();
+                Stat.ReseedFrom(value);
+                string actual = RelicElementBestowalArchivePatch.Expand(query);
+                Check(actual == expected && query[0] == stock && Stat.Rand.Next() == next,
+                    "The relic element display changed its source argument or draw order.");
+            }
+            if (reviewGlass != null)
+                reviewGlass.Remove("nounsPlural");
+            Stat.ReseedFrom(73);
+            string fallback = HistoricStringExpander.Expand(query);
+            Stat.ReseedFrom(73);
+            Check(RelicElementBestowalArchivePatch.Expand(query) == fallback, "Missing Chinese relic vocabulary changed the native fallback.");
+        }
+        finally
+        {
+            if (pool != null)
+                reviewGlass["nounsPlural"] = pool;
+        }
+        Console.WriteLine("Relic bestowal archive: original producer, reviewed plural noun draw and missing pool fallback.");
+    }
+
     private static string legacyNamingZone;
     private static bool expectStockLegacyNamingWarning;
     private static int stockLegacyNamingWarnings;
@@ -744,7 +1305,7 @@ internal static partial class QuestPreviewProbe
         Bound(commit, "Mural", 1);
         Bound(commit, "Gospel", 1);
         Bound(AccessTools.DeclaredMethod(typeof(ItemNaming), nameof(ItemNaming.Opportunity)), "Menu", 4);
-        Bound(AccessTools.DeclaredMethod(typeof(ItemNaming), "CheckBestowals"), "Menu", 1);
+        Bound(AccessTools.DeclaredMethod(typeof(ItemNaming), "CheckBestowals"), "BestowedQualities", 1);
 
         string Invoke(string method, params object[] arguments) =>
             (string)AccessTools.DeclaredMethod(patch, method).Invoke(null, arguments);
@@ -763,7 +1324,6 @@ internal static partial class QuestPreviewProbe
             ("What would you like to name?", "What would you like to name?", "你想给哪件物品命名？"),
             ("nothing", "nothing", "暂不命名"),
             ("NameOnlyItem", "You swell with the inspiration to name your " + item + ". Do you wish to?", "你忽然很想给你的{{Y|短剑}}起个名字。要现在命名吗？"),
-            ("NewQualities", "The " + item + " seems to have taken on new qualities.", "{{Y|短剑}}似乎有了新的特性。"),
         })
             Check(Invoke("Menu", stock, key) == (chinese ? translation + StatusMark : stock),
                 "Item naming menu rendered incorrectly: " + key + " / " + Invoke("Menu", stock, key));
@@ -864,6 +1424,9 @@ internal static partial class QuestPreviewProbe
             AccessTools.Field(typeof(GameObjectBlueprint), "_Proper").SetValue(swordBlueprint, false);
             sword.SetBlueprint(swordBlueprint);
             core.Game.Player._Body = owner;
+            string bestowal = sword.Does("seem") + " to have taken on new qualities.";
+            Check(Invoke("BestowedQualities", bestowal, sword) == (chinese ? "{{Y|短剑}}似乎有了新的特性。" + StatusMark : bestowal),
+                "The bestowal popup did not render the actual item's marked name.");
             legacyNamingZone = chinese ? "东塔" : "East Tower";
             foreach (int choice in new[] { -1, 0, 1 })
             {
@@ -902,7 +1465,8 @@ internal static partial class QuestPreviewProbe
 
     private sealed class VillageQuestContextFixture : VillageDynamicQuestContext
     {
-        public override string getQuestOriginZone() => "青苇村";
+        public string OriginZone = "青苇村";
+        public override string getQuestOriginZone() => OriginZone;
         public override DynamicQuestReward getQuestReward() => null;
         public List<string> SacredNames;
         public override List<string> getSacredThings() => SacredNames ?? new List<string> { "晨星" };
@@ -975,6 +1539,20 @@ internal static partial class QuestPreviewProbe
             && snapshot.GetProperty("defaultSacredThing") == "晨星〔本轮〕", "The default sacred thing changed its original field or marker handling.");
         string token = "=quest.sacredThing=".StartReplace().SetArgument("quest", context).ToString();
         Check(token == context.getSacredThings().Single(), "The native quest placeholder did not use the original sacred reader: " + token);
+        const string query = "spice.commonPhrases.sacred.!random";
+        var mutation = AccessTools.DeclaredMethod(typeof(VillageDynamicQuestContext), nameof(VillageDynamicQuestContext.getQuestItemNameMutation));
+        var adapter = AccessTools.DeclaredMethod(typeof(VillageQuestSacredAdjectivePatch), nameof(VillageQuestSacredAdjectivePatch.Query));
+        var mutationCode = PatchProcessor.GetCurrentInstructions(mutation);
+        Check(mutationCode.Count(op => op.Calls(adapter)) == 1
+            && VillageQuestSacredAdjectivePatch.Query(query) == (chinese ? "spice.nativeTemplateReview.commonPhrases.sacred.!random" : query),
+            "The fallback quest item name no longer uses its original or reviewed spice query.");
+        var phrases = chinese ? HistoricSpice.root["nativeTemplateReview"]["commonPhrases"] : HistoricSpice.root["commonPhrases"];
+        var sacred = (JArray)phrases["sacred"];
+        string renamed = context.getQuestItemNameMutation("{{Y|opal}}");
+        Check(renamed.Contains("{{Y|", StringComparison.Ordinal)
+            && sacred.Values<string>().Any(term => renamed.Contains(term, StringComparison.OrdinalIgnoreCase)),
+            "A native quest item lost its sacred descriptor or color: " + renamed);
+        Console.WriteLine("Village quest sacred name archive: original fallback draw, reviewed adjective and item color.");
     }
 
     private static HistoricEntitySnapshot thahSnapshot;
@@ -1065,10 +1643,26 @@ internal static partial class QuestPreviewProbe
                 display.DB.Reset();
                 titles.HandleEvent(display);
                 string selected = chinese && !sort ? "无目之道学徒" + StatusMark : novice;
-                Check(display.DB.Titles.SequenceEqual(new[] { selected, custom }) && titles.TitleList.Contains(novice)
-                    && (order == 0 || display.DB.TitleOrder[selected] == order), "The title display changed authoring, sorting or order.");
+                Check(display.DB.Titles.SequenceEqual(new[] { novice, custom }) && titles.TitleList.Contains(novice)
+                    && (order == 0 || display.DB.TitleOrder[novice] == order), "The title display changed its raw authoring or order.");
+                display.DB.AddBase(owner.DisplayNameBase);
+                display.DB.Resolve();
+                string shown = display.DB.ToString();
+                Check(shown.Contains(selected, StringComparison.Ordinal) && shown.Contains(custom, StringComparison.Ordinal),
+                    "The final title display did not project the stock title or preserve the custom one: " + shown);
             }
         }
+        var librarian = new Titles { ParentObject = owner };
+        const string librarianTitle = "librarian of the Stilt";
+        librarian.AddTitle(librarianTitle);
+        var librarianDisplay = new GetDisplayNameEvent { Object = owner, AsIfKnown = true };
+        librarianDisplay.DB.Reset();
+        librarian.HandleEvent(librarianDisplay);
+        Check(librarianDisplay.DB.Titles.Single() == librarianTitle, "The librarian changed the stored title.");
+        librarianDisplay.DB.AddBase(owner.DisplayNameBase);
+        librarianDisplay.DB.Resolve();
+        Check(librarianDisplay.DB.ToString().Contains(chinese ? "六日高跷图书管理员" : librarianTitle, StringComparison.Ordinal),
+            "The stored librarian title did not reach the final description.");
         Console.WriteLine("Village commentary: native candidate loop, bindings, repeat gate, and ordered and unordered title rendering.");
     }
 
@@ -1143,6 +1737,7 @@ internal static partial class QuestPreviewProbe
         void SetSite(FindASpecificSiteDynamicQuestTemplate_FabricateQuestGiver generator, string field, object value)
             => AccessTools.DeclaredField(generator.GetType(), field).SetValue(generator, value);
         foreach (var story in new[] { QuestStoryType_FindASite.Travelers, QuestStoryType_FindASite.Records })
+        foreach (var (path, localizedPath) in new[] { ("road", "道路"), ("river", "河流") })
         {
             var generator = new FindASpecificSiteDynamicQuestTemplate_FabricateQuestGiver {
                 QST = story, questContext = new VillageQuestContextFixture { SacredNames = new List<string> { "晨星", "河灵" } },
@@ -1151,11 +1746,30 @@ internal static partial class QuestPreviewProbe
             SetSite(generator, "landmarkLocation", landmark);
             SetSite(generator, "typeOfDirections", "path");
             SetSite(generator, "direction", "N");
-            SetSite(generator, "path", "river");
+            SetSite(generator, "path", path);
             string shown = CheckPaired(generator.addQuestConversationToGiver, landmark.ID);
-            Check(shown.Contains(landmark.Text) && shown.Contains(destination.Text) && (!chinese || shown.Contains("河流")),
+            Check(shown.Contains(landmark.Text) && shown.Contains(destination.Text)
+                && shown.Contains(chinese ? localizedPath : path),
                 "The site introduction lost its village, landmarks, path or destination: " + shown);
+            if (chinese)
+            {
+                var siteFrames = reviewed.Where(pair => VillageIntroductionDisplayPatch.IsSiteIntro(pair.Key)).ToArray();
+                try
+                {
+                    foreach (var (source, _) in siteFrames)
+                        frames[source] = "=path=/=pathId=" + StatusMark;
+                    var aliases = Run(generator.addQuestConversationToGiver, landmark.ID);
+                    Check(aliases.Display == localizedPath + "/" + path + StatusMark,
+                        "The reviewed site introduction changed a path ID or read the raw path as display text: " + aliases.Display);
+                }
+                finally
+                {
+                    foreach (var (source, frame) in siteFrames)
+                        frames[source] = frame;
+                }
+            }
         }
+        Console.WriteLine("Archived site introduction paths: original road and river IDs, reviewed labels and native quest gates.");
         var zone = new Zone(8, 8);
         var resident = make(chinese ? "花枝" : "Blossom");
         resident.Physics = new Physics { ParentObject = resident, _CurrentCell = zone.GetCell(1, 2) };
@@ -1196,6 +1810,15 @@ internal static partial class QuestPreviewProbe
     }
 
     private static void VerifyHeroTitles(bool chinese, string catalog, string gameData, string workshop)
+    {
+        string standalone = Path.Combine(Path.GetDirectoryName(catalog), "QudZhBase.Strings.zh.xml");
+        var locale = Blank<ModInfo>();
+        locale.ID = ScopedStringLoadPatch.ModId;
+        WithProbeStringLayer(chinese, () => new[] { standalone },
+            () => VerifyLoadedHeroTitles(chinese, catalog, gameData, workshop), locale, standaloneOnly: true);
+    }
+
+    private static void VerifyLoadedHeroTitles(bool chinese, string catalog, string gameData, string workshop)
     {
         var fields = new[] { "_NameStyleTable", "_NameStyleList", "_DefaultTemplateVars" }
             .Select(name => AccessTools.DeclaredField(typeof(NameStyles), name)).ToArray();
@@ -1270,11 +1893,16 @@ internal static partial class QuestPreviewProbe
                     var titles = new Titles { ParentObject = hero };
                     titles.AddTitle(raw, -40);
                     titles.HandleEvent(display);
-                    string shown = display.DB.Titles.Single();
                     var sort = Display(hero, sort: true);
                     titles.HandleEvent(sort);
-                    Check(titles.TitleList == raw && sort.DB.Titles.Single() == raw && display.DB.TitleOrder[shown] == -40
-                        && (chinese ? HasChinese(shown) && shown.EndsWith(StatusMark) && !Regex.IsMatch(Markup.Strip(shown), "[A-Za-z]") : shown == raw),
+                    Check(titles.TitleList == raw && sort.DB.Titles.Single() == raw && display.DB.Titles.Single() == raw
+                        && display.DB.TitleOrder[raw] == -40, "An original hero title changed its raw identity or order: " + raw);
+                    display.DB.Resolve();
+                    string clause = display.DB.Keys.Single();
+                    string shown = ArchiveNameProjection.Title(display.DB, clause);
+                    Check(chinese ? shown.StartsWith("，", StringComparison.Ordinal) && HasChinese(shown)
+                            && shown.EndsWith(StatusMark, StringComparison.Ordinal) && !Regex.IsMatch(Markup.Strip(shown), "[A-Za-z]")
+                            : shown == "and " + raw,
                         "An original hero title or sort identity was lost: " + name + " / " + raw + " / " + shown);
                 }
                 VerifyTerms(0);
@@ -1327,6 +1955,26 @@ internal static partial class QuestPreviewProbe
             Check(sampleCount == 200 && (!chinese || outputs == 96), "Hero title fixtures missed a stock word or a dynamic form: "
                 + sampleCount + " fixed / " + outputs + " dynamic. " + string.Join(" / ", unread.Take(10)));
             VerifyHeroTraits(chinese, game, sampleTitle);
+            const string rank = "Warden";
+            const string authored = "Author's own honorific";
+            foreach (bool ordered in new[] { false, true })
+            foreach (bool sort in new[] { false, true })
+            foreach (bool withoutTitles in new[] { false, true })
+            {
+                var honorific = new Honorifics {
+                    ParentObject = hero,
+                    HonorificList = rank + ";;" + authored,
+                    HonorificOrder = ordered ? rank + "::40" : null,
+                };
+                var display = new GetDisplayNameEvent { Object = hero, AsIfKnown = true, ForSort = sort, WithoutTitles = withoutTitles };
+                honorific.HandleEvent(display);
+                string displayed = chinese && !sort ? "守护者" + StatusMark : rank;
+                Check(display.DB.ContainsKey(displayed) == (!withoutTitles || ordered)
+                    && display.DB.ContainsKey(authored) == !withoutTitles
+                    && honorific.HonorificList == rank + ";;" + authored && honorific.HonorificOrder == (ordered ? rank + "::40" : null),
+                    "An original honorific branch changed its scope, authored word, sort key or visibility.");
+            }
+            Console.WriteLine("Archived honorifics: unordered and ordered display, original visibility and sorting, authored fallback.");
             Console.WriteLine($"Hero titles: {sampleCount} original combinations, six stock pools, 96 Godhed draws, {outputs} projected.");
         }
         finally
@@ -1422,6 +2070,118 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
+    private static bool UseCodaMayorFixtureHero(GameObject BaseCreature, ref GameObject __result)
+    {
+        __result = BaseCreature;
+        return false;
+    }
+
+    private static bool UseCodaMayorFixtureGreeting(string input, ref string __result)
+    {
+        if (input != "<spice.villages.mayor.introDialog.!random>")
+            return true;
+        __result = "*villageName*|*sacredThing*|*profaneThing*";
+        return false;
+    }
+
+    private static void VerifyCodaMayorGreeting(bool chinese, XRLGame game, Func<string, GameObject> make, Harmony fixture)
+    {
+        if (AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.CodaMayorProfaneArchivePatch") == null)
+            return;
+        void Bind(MethodBase method, string prefix) => fixture.Patch(method, prefix: new HarmonyMethod(typeof(QuestPreviewProbe), prefix));
+        Bind(AccessTools.DeclaredMethod(typeof(HeroMaker), nameof(HeroMaker.MakeHero),
+            new[] { typeof(GameObject), typeof(string), typeof(int), typeof(string) }), nameof(UseCodaMayorFixtureHero));
+        Bind(AccessTools.DeclaredMethod(typeof(HistoricStringExpander), nameof(HistoricStringExpander.ExpandString),
+            new[] { typeof(string), typeof(Random) }), nameof(UseCodaMayorFixtureGreeting));
+        Bind(AccessTools.DeclaredMethod(typeof(XRL.World.Quests.LandingPadsSystem),
+            nameof(XRL.World.Quests.LandingPadsSystem.AddDynamicVillageConversation)), nameof(SkipConsumedUi));
+        const string name = "Mayor Village Fixture";
+        const string nameState = "QudL10n.RightPanel.PresentedPlace." + name;
+        const string sultan = "{{R|Fixture Sultan}}";
+        const string sacred = "{{Y|Fixture Sun}}";
+        const string profane = "profanity toward " + sultan;
+        var oldRandom = (Stat.Rand, Stat.Rnd, Stat.Rnd4);
+        try
+        {
+            game.StringGameState[nameState] = "村长测试村";
+            (int Choice, int World, int History) Draw(string selected)
+            {
+                (Stat.Rand, Stat.Rnd, Stat.Rnd4) = (new Random(23), new Random(31), new Random(45));
+                var history = new History(0);
+                var record = history.CreateEntity("fixture-coda-mayor", 0);
+                record.ApplyEvent(new SetEntityProperties(new Dictionary<string, string>
+                {
+                    ["name"] = name, ["QudL10nCodaProfaneRaw"] = profane,
+                    ["QudL10nCodaProfanePrefix"] = "profanity toward ", ["QudL10nCodaProfaneSultan"] = sultan,
+                }, new Dictionary<string, string> { ["sacredThings"] = sacred, ["profaneThings"] = selected }));
+                var builder = new VillageCoda { villageName = name, villageFaction = "FixtureVillage", villageSnapshot = record.GetCurrentSnapshot() };
+                var recipe = new XRL.World.Skills.Cooking.CookingRecipe();
+                AccessTools.Field(typeof(VillageCodaBase), "signatureDish").SetValue(builder, recipe);
+                AccessTools.Field(typeof(VillageCodaBase), "signatureSkill").SetValue(builder, "FixtureSkill");
+                var actor = make("Fixture Coda Mayor");
+                merchantGreeting = default;
+                Check(builder.generateMayor(actor, GivesRep: false) == actor && merchantGreeting.Actor == actor
+                    && actor.GetStringProperty("Mayor") == builder.villageFaction && actor.GetIntProperty("VillageMayor") == 1,
+                    "The native mayor lost its generated conversation or role.");
+                string displayed = chinese && selected == profane ? "对" + sultan + "的亵渎" + StatusMark : selected;
+                Check(merchantGreeting.Intro == name + "|" + sacred + "|" + displayed
+                    && builder.villageSnapshot.GetList("profaneThings").Single() == selected,
+                    "The original mayor's profane argument lost its paired projection or raw value: " + merchantGreeting.Intro);
+
+                var dish = actor.GetPart<TeachesDish>();
+                string offer = "What a savory smell! Teach me to cook the favorite dish of " + name + ".\n";
+                using var text = TextBuilder.Get();
+                var ritual = new WaterRitualCookingRecipe();
+                var recordField = AccessTools.DeclaredField(typeof(WaterRitual), "_Record");
+                var previous = (ConversationUI.Speaker, game.Player, JournalAPI.RecipeNotes, Record: recordField.GetValue(null));
+                try
+                {
+                    ConversationUI.Speaker = actor;
+                    game.Player = new GamePlayer { _Body = make("Fixture Ritual Player") };
+                    JournalAPI.RecipeNotes = new List<JournalRecipeNote>();
+                    ritual.Awake();
+                    Check(ritual.Visible && ritual.Reputation == 50 && ritual.Recipe == recipe && ritual.Text == offer,
+                        "The original ritual lost its selected dish or reputation price.");
+                    JournalAPI.RecipeNotes.Add(new JournalRecipeNote { Recipe = recipe, Revealed = true });
+                    var known = new WaterRitualCookingRecipe();
+                    known.Awake();
+                    Check(!known.Visible && known.Recipe == recipe && known.Text == offer,
+                        "The original ritual offered a recipe that was already known.");
+                    ritual.HandleEvent(new PrepareTextEvent { Text = text });
+
+                    const int seed = 37;
+                    var chef = actor.AddPart(new Chef(), DoRegistration: false);
+                    chef.signatureDishes.Add(new CookingRecipe { OriginalName = "Fixture first dish" });
+                    chef.signatureDishes.Add(new CookingRecipe { OriginalName = "Fixture second dish" });
+                    recordField.SetValue(null, new WaterRitualRecord { mySeed = seed });
+                    var chefChoice = new WaterRitualCookingRecipe { Chef = true };
+                    chefChoice.Awake();
+                    Check(chefChoice.Visible && chefChoice.Reputation == 50 && chefChoice.Text == null
+                        && chefChoice.Recipe == chef.signatureDishes[new Random(seed).Next(chef.signatureDishes.Count)],
+                        "The original chef ritual changed its seeded choice or invented offer text.");
+                }
+                finally
+                {
+                    (ConversationUI.Speaker, game.Player, JournalAPI.RecipeNotes) = (previous.Item1, previous.Item2, previous.Item3);
+                    recordField.SetValue(null, previous.Record);
+                }
+                Check(ReferenceEquals(dish.Recipe, recipe) && dish.Text == offer
+                    && text.ToString() == (chinese ? "闻着真香！教我做村长测试村最受欢迎的菜吧。" + StatusMark + "\n" : offer),
+                    "The generated mayor's signature dish lost its recipe, raw text, or displayed village name: " + text);
+                return (Stat.Rand.Next(), Stat.Rnd.Next(), Stat.Rnd4.Next());
+            }
+            Check(Draw(profane) == Draw("Custom mayor omen"), "The mayor's display consumed an extra random draw.");
+            Console.WriteLine("Coda mayor archive: native profane greeting and raw fallback, signature dish and unchanged selections.");
+            Console.WriteLine("Coda recipe awake: original discovery, known recipe visibility, reputation price and prepared dish.");
+            Console.WriteLine("Chef recipe awake: original seeded choice, reputation price and unchanged offer text.");
+        }
+        finally
+        {
+            game.StringGameState.Remove(nameState);
+            (Stat.Rand, Stat.Rnd, Stat.Rnd4) = oldRandom;
+        }
+    }
+
     private static void VerifyVillageMerchantGreetings(bool chinese, XRLGame game, Func<string, GameObject> make)
     {
         var fixture = new Harmony("qud.zh.village-merchant-fixture");
@@ -1466,6 +2226,7 @@ internal static partial class QuestPreviewProbe
                 Check(!rendered.Contains("=player.") && (chinese ? HasChinese(rendered) : !HasChinese(rendered)),
                     "The actual merchant template did not render its player argument: " + rendered);
             }
+            VerifyCodaMayorGreeting(chinese, game, make, fixture);
         }
         finally
         {
@@ -1477,7 +2238,237 @@ internal static partial class QuestPreviewProbe
         Console.WriteLine("Village merchants: ordinary and Coda generators, Dromad and other greetings, farewell, title and merchant role.");
     }
 
-    private static void VerifyVillageQuestDisplays(bool chinese, string gameData, string workshop, string auditDirectory)
+    private static (string Path, string Raw)[] itemQuestPicks;
+
+    private static void CaptureSpecificItemQuestPicks() => itemQuestPicks = campfireSpicePicks.ToArray();
+
+    private static void VerifySpecificItemFabrication(bool chinese, XRLGame game, Func<string, GameObject> make,
+        Func<ConversationXMLBlueprint, IEnumerable<ConversationXMLBlueprint>> nodes, string directory)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.specific-item-fixture");
+        var expander = AccessTools.DeclaredMethod(typeof(HistoricStringExpander), "InternalExpandQuery");
+        var conversation = AccessTools.DeclaredMethod(typeof(FindASpecificItemDynamicQuestTemplate_FabricateQuestGiver),
+            nameof(FindASpecificItemDynamicQuestTemplate_FabricateQuestGiver.addQuestConversationToGiver));
+        fixture.Patch(expander, transpiler: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(TraceCampfireSpiceChoices)));
+        fixture.Patch(conversation, prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(CaptureSpecificItemQuestPicks)));
+        var previous = villageQuestFixtureItem;
+        try
+        {
+            string itemName = chinese ? "石筹" : "stone token";
+            string giverName = chinese ? "守村人" : "keeper";
+            string goal = chinese ? "岚湾" : "Mist Bay";
+            var item = villageQuestFixtureItem = make("{{Y|" + itemName + "}}");
+            var zone = new Zone(8, 8);
+            var resident = make(chinese ? "花枝" : "Blossom");
+            resident.Physics = new Physics { ParentObject = resident, _CurrentCell = zone.GetCell(1, 2) };
+            zone.GetCell(1, 2).Objects.Add(resident);
+            using var output = new StreamWriter(Path.Combine(directory, "harmony-specific-item-quests-" + (chinese ? "zh" : "en") + ".jsonl"));
+            var stories = Enum.GetValues(typeof(QuestStoryType_FindASpecificItem)).Cast<QuestStoryType_FindASpecificItem>().ToArray();
+            Check(stories.SequenceEqual(new[] { QuestStoryType_FindASpecificItem.SacredItem, QuestStoryType_FindASpecificItem.PersonalFavor }),
+                "The stock quest now generates a different set of stories.");
+            foreach (var story in stories.Append((QuestStoryType_FindASpecificItem)(-1)))
+                for (int seed = 0; seed < (Enum.IsDefined(typeof(QuestStoryType_FindASpecificItem), story) ? 64 : 1); seed++)
+                {
+                    bool fallback = !Enum.IsDefined(typeof(QuestStoryType_FindASpecificItem), story);
+                    HistoricStringExpander.nullHistory = new History(0, new Random(seed + 61));
+                    game.sultanHistory = HistoricStringExpander.nullHistory;
+                    Stat.Rand = new Random(seed + 72);
+                    Stat.Rnd = new Random(seed + 73);
+                    Stat.Rnd4 = new Random(seed + 74);
+                    var giver = make(giverName);
+                    giver.GetBlueprint().xTags = new Dictionary<string, Dictionary<string, string>> {
+                        ["TextFragments"] = new Dictionary<string, string> { ["GuestActivity"] = chinese ? "喝茶,修理水井" : "drinking tea,repairing wells" },
+                    };
+                    giver.Brain = new Brain { ParentObject = giver, Wanders = true, WandersRandomly = true };
+                    var blueprint = new ConversationXMLBlueprint { Name = "Conversation" };
+                    ConversationsAPI.AddStart(blueprint, "Begin.");
+                    giver.AddPart(new ConversationScript { ParentObject = giver, Blueprint = blueprint }, DoRegistration: false);
+                    var source = new FindASpecificItemDynamicQuestTemplate_FabricateQuestGiver {
+                        QST = story, questContext = new VillageQuestContextFixture {
+                            SacredNames = chinese ? new List<string> { "晨星", "河灵" } : new List<string> { "the Morning Star", "the River Spirit" },
+                        },
+                        deliveryTarget = new DynamicQuestDeliveryTarget { displayName = goal, secretId = "fixture-item-map" },
+                        deliveryItemID = "fixture-shrine",
+                    };
+                    AccessTools.Field(typeof(ZoneBuilderSandbox), "zone").SetValue(source, zone);
+                    campfireSpicePicks.Clear();
+                    itemQuestPicks = null;
+                    var result = source.fabricateFindASpecificItemQuest(giver, "fixture-shrine");
+                    Check(itemQuestPicks != null && DynamicQuestsGameState.Instance.Quests[result.ID] == result
+                        && giver.GetStringProperty("GivesDynamicQuest") == result.ID
+                        && result.StepsByID.Keys.SequenceEqual(new[] { "a_locate", "b_return" })
+                        && result.StepsByID.Values.All(step => step.XP == 100 && !step.Finished),
+                        "The original specific-item quest changed its registration, steps or XP.");
+                    var records = nodes(blueprint).ToArray();
+                    var intro = records.First(node => node.Name == "Node").GetChild("Text").Text;
+                    var locate = result.StepsByID["a_locate"];
+                    var bring = result.StepsByID["b_return"];
+                    Check(records.Any(node => node["RevealMapNote"] == "fixture-item-map")
+                        && records.Any(node => node["IfHaveItemWithID"] == "fixture-shrine")
+                        && records.Any(node => node["IfHaveItemWithID"] == "!fixture-shrine")
+                        && (fallback ? intro == "ERROR: Unknown quest story type" : intro.Contains(itemName) && intro.Contains(goal))
+                        && locate.Text.Contains(goal) && bring.Text.Contains(giverName)
+                        && locate.Name.Contains(itemName, StringComparison.OrdinalIgnoreCase),
+                        "The original specific-item quest missed its place, item, giver or inventory conditions.");
+                    output.WriteLine(JsonConvert.SerializeObject(new {
+                        story = fallback ? "default-fallback" : story.ToString(), seed, title = result.Name, sanctity = source.sanctityOfSacredThing,
+                        locateName = locate.Name, locateText = locate.Text, returnName = bring.Name, returnText = bring.Text, intro,
+                        world = Stat.Rnd.Next(), choice = Stat.Rand.Next(), domain = Stat.Rnd4.Next(),
+                        history = HistoricStringExpander.nullHistory.r.Next(),
+                        picks = itemQuestPicks.Select(pick => new { path = pick.Path, raw = pick.Raw }),
+                    }));
+                }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            campfireSpicePicks.Clear();
+            itemQuestPicks = null;
+            villageQuestFixtureItem = previous;
+        }
+        Console.WriteLine("Village specific-item quests: 128 original quest builds with native titles, steps, inventory gates and narrative receipts.");
+    }
+
+    private static (GameObject Giver, JournalMapNote Target, JournalMapNote Landmark, string Path) siteQuestFixture;
+
+    private static bool SupplySiteTarget(Zone z, int min, int max, Predicate<Location2D> isValid, ref List<JournalMapNote> __result)
+    {
+        Check(z == siteQuestFixture.Giver.CurrentZone && min == 12 && max == 18 && isValid != null,
+            "The original site generator changed its initial map-note search.");
+        __result = new List<JournalMapNote> { siteQuestFixture.Target };
+        return false;
+    }
+
+    private static bool SupplySitePath(Location2D landmarkLocation, out string pathType, out string directionToDestination,
+        out string directionFromLandmark, Predicate<Location2D> isValid, ref GeneratedLocationInfo __result)
+    {
+        Check(landmarkLocation == siteQuestFixture.Target.ResolvedLocation && isValid != null,
+            "The original path search changed its location or gate.");
+        pathType = siteQuestFixture.Path;
+        directionToDestination = "s";
+        directionFromLandmark = "n";
+        __result = new GeneratedLocationInfo { secretID = siteQuestFixture.Landmark.ID };
+        return false;
+    }
+
+    private static bool SupplySiteLandmark(string secretId, ref JournalMapNote __result)
+    {
+        Check(secretId == siteQuestFixture.Landmark.ID, "The original path retrieved a different landmark.");
+        __result = siteQuestFixture.Landmark;
+        return false;
+    }
+
+    private static void VerifySpecificSiteFabrication(bool chinese, XRLGame game, Func<string, GameObject> make,
+        Func<ConversationXMLBlueprint, IEnumerable<ConversationXMLBlueprint>> nodes, string directory)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.find-site-fixture");
+        void Hook(Type host, string original, string prefix, params Type[] parameters)
+            => fixture.Patch(AccessTools.DeclaredMethod(host, original, parameters),
+                prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), prefix)));
+        var priorLog = stepOutput.ToArray();
+        var priorPopup = lastPopup;
+        bool hadWorld = game.ObjectGameState.TryGetValue("JoppaWorldInfo", out var priorWorld);
+        try
+        {
+            game.ObjectGameState["JoppaWorldInfo"] = Blank<WorldInfo>();
+            Hook(typeof(JournalAPI), nameof(JournalAPI.GetUnrevealedMapNotesWithinZoneRadiusN), nameof(SupplySiteTarget),
+                typeof(Zone), typeof(int), typeof(int), typeof(Predicate<Location2D>));
+            var byRefString = typeof(string).MakeByRefType();
+            Hook(typeof(WorldInfo), nameof(WorldInfo.FindLocationAlongPathFromLandmark), nameof(SupplySitePath),
+                typeof(Location2D), byRefString, byRefString, byRefString, typeof(Predicate<Location2D>));
+            Hook(typeof(JournalAPI), nameof(JournalAPI.GetMapNote), nameof(SupplySiteLandmark), typeof(string));
+            var zone = new Zone(8, 8) { ZoneID = "JoppaWorld.11.12.1.1.10" };
+            string targetName = chinese ? "雾湾" : "Mist Bay";
+            string landmarkName = chinese ? "石堤" : "Stone Causeway";
+            string villageName = chinese ? "青苇村" : "Reedmere";
+            using var output = new StreamWriter(Path.Combine(directory, "harmony-find-site-" + (chinese ? "zh" : "en") + ".jsonl"));
+            foreach (var story in new[] { QuestStoryType_FindASite.Travelers, QuestStoryType_FindASite.Records })
+                foreach (string path in new[] { "road", "river" })
+                {
+                    HistoricStringExpander.nullHistory = new History(0, new Random(619));
+                    game.sultanHistory = new History(0, new Random(621));
+                    Stat.Rnd = new Random(622);
+                    Stat.Rand = new Random(623);
+                    Stat.Rnd4 = new Random(624);
+                    var giver = make(chinese ? "守村人" : "keeper");
+                    giver.GetBlueprint().xTags = new Dictionary<string, Dictionary<string, string>> {
+                        ["TextFragments"] = new Dictionary<string, string> {
+                            ["GuestActivity"] = chinese ? "喝茶,修理水井" : "drinking tea,repairing wells",
+                        },
+                    };
+                    giver.Physics = new Physics { ParentObject = giver, _CurrentCell = zone.GetCell(1, 1) };
+                    var conversation = new ConversationXMLBlueprint { Name = "Conversation" };
+                    ConversationsAPI.AddStart(conversation, "Begin.");
+                    giver.AddPart(new ConversationScript { ParentObject = giver, Blueprint = conversation }, DoRegistration: false);
+                    var target = new JournalMapNote { ID = "find-site-target", ZoneID = "JoppaWorld.17.12.1.1.10", Text = "{{Y|" + targetName + "}}" };
+                    var landmark = new JournalMapNote { ID = "find-site-landmark", ZoneID = "JoppaWorld.17.16.1.1.10", Text = "{{G|" + landmarkName + "}}" };
+                    siteQuestFixture = (giver, target, landmark, path);
+                    var source = new FindASpecificSiteDynamicQuestTemplate_FabricateQuestGiver {
+                        QST = story, questContext = new VillageQuestContextFixture {
+                            OriginZone = villageName,
+                            SacredNames = new List<string> { chinese ? "晨星" : "the Morning Star" },
+                        },
+                    };
+                    AccessTools.Field(typeof(ZoneBuilderSandbox), "zone").SetValue(source, zone);
+                    var quest = source.fabricateFindASpecificSiteQuest(giver);
+                    var locate = quest.StepsByID["a_locate"];
+                    var back = quest.StepsByID["b_return"];
+                    var records = nodes(conversation).ToArray();
+                    Check(quest.Manager is FindASiteDynamicQuestManager && DynamicQuestsGameState.Instance.Quests[quest.ID] == quest
+                        && giver.GetStringProperty("GivesDynamicQuest") == quest.ID && records.Any(node => node["RevealMapNote"] == landmark.ID)
+                        && records.Any(node => node["IfNotHaveMapNote"] == target.ID) && records.Any(node => node["IfHaveMapNote"] == target.ID)
+                        && quest.StepsByID.Keys.SequenceEqual(new[] { "a_locate", "b_return" })
+                        && quest.StepsByID.Values.All(step => step.XP == 100 && !step.Finished),
+                        "Stock find-site quest identity, notes, state or XP changed.");
+                    string route = chinese ? path == "road" ? "道路" : "河流" : path;
+                    Check(quest.Name == targetName && locate.Name == (chinese ? "寻找" : "Find ") + targetName
+                        && back.Name == (chinese ? "返回" : "Return to ") + villageName
+                        && locate.Text.Contains(route) && locate.Text.Contains(targetName) && locate.Text.Contains(landmarkName)
+                        && back.Text.Contains(villageName) && back.Text.Contains(giver.Render.DisplayName),
+                        "The original site generator lost its title, step labels or route: " + quest.Name + " / " + locate.Text);
+                    var notices = new Dictionary<string, string>();
+                    void Popup(string key, Action show, string label, bool log = false)
+                    {
+                        lastPopup = null;
+                        stepOutput.Clear();
+                        show();
+                        string text = log ? stepOutput.Single(row => row.Channel == "log").Message : lastPopup;
+                        Check(text != null && text.Contains(quest.Name) && text.Contains(label),
+                            "The native quest notification did not consume the generated title and step: " + key);
+                        notices.Add(key, text);
+                    }
+                    Popup("start", () => game.PopupStartQuest(quest), quest.Name);
+                    Popup("finish", () => game.PopupFinishQuest(quest), quest.Name);
+                    Popup("fail", () => game.PopupFailQuest(quest), quest.Name);
+                    foreach (var step in new[] { locate, back })
+                    {
+                        Popup(step.ID + "-finish", () => game.PopupFinishQuestStep(quest, step), step.Name, log: true);
+                        Popup(step.ID + "-fail", () => game.PopupFailQuestStep(quest, step), step.Name);
+                    }
+                    output.WriteLine(JsonConvert.SerializeObject(new {
+                        story = story.ToString(), path, title = quest.Name, locate = locate.Name, back = back.Name,
+                        instructions = locate.Text, returnText = back.Text, target = target.ZoneID, landmark = landmark.ZoneID,
+                        world = Stat.Rnd.Next(), choice = Stat.Rand.Next(), spice = HistoricStringExpander.nullHistory.r.Next(),
+                        notices,
+                    }));
+                }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            if (hadWorld)
+                game.ObjectGameState["JoppaWorldInfo"] = priorWorld;
+            else
+                game.ObjectGameState.Remove("JoppaWorldInfo");
+            siteQuestFixture = default;
+            stepOutput.Clear();
+            stepOutput.AddRange(priorLog);
+            lastPopup = priorPopup;
+        }
+        Console.WriteLine("Village find-site quests: original generator, both paths, map-note gates, names and seven native quest notices.");
+    }
+
+    private static void VerifyVillageQuestDisplays(bool chinese, string gameData, string workshop, string auditDirectory, string bundle)
     {
         const string scope = "HallelujahJeff.QudZh.VillageQuest";
         const string context = "InteractWithAnObjectDynamicQuestTemplate ";
@@ -1540,9 +2531,17 @@ internal static partial class QuestPreviewProbe
             VerifyVillageContextText(chinese);
             Gender.Genders = new StringMap<Gender> { ["neuter"] = new Gender("neuter", _Subjective: "it", _Objective: "it", _PossessiveAdjective: "its") };
             game.Player._Body = Object(chinese ? "旅人" : "Traveler");
-            VerifySiteAndItemIntroductions(chinese, game, Object, Nodes);
+            var standalone = Blank<ModInfo>();
+            standalone.ID = "hallelujahjeff_qud_zh_harmony_preview";
+            WithProbeStringLayer(chinese, () => new[] { Path.Combine(bundle, "QudZhBase.Strings.zh.xml") },
+                () =>
+                {
+                    VerifySiteAndItemIntroductions(chinese, game, Object, Nodes);
+                    VerifySpecificItemFabrication(chinese, game, Object, Nodes, auditDirectory);
+                    VerifySpecificSiteFabrication(chinese, game, Object, Nodes, auditDirectory);
+                    VerifyVillageMerchantGreetings(chinese, game, Object);
+                }, standalone, standaloneOnly: true);
             VerifyThahCommentaryAndTitles(chinese, game);
-            VerifyVillageMerchantGreetings(chinese, game, Object);
             var item = villageQuestFixtureItem = Object(chinese ? "{{Y|祭坛}}〔本轮〕" : "{{Y|altar}}");
             foreach (var (verb, rendered) in new[] {
                 ("pray at", "在祭坛前祈祷"), ("desecrate", "亵渎祭坛"), ("cook at", "在祭坛处做饭"),
@@ -1648,7 +2647,8 @@ internal static partial class QuestPreviewProbe
             Check(titleForms.SetEquals(new[] { "Plan", "Action", "Item" }), "Not all three original quest title branches ran.");
             var furniture = XElement.Load(Path.Combine(gameData, "ObjectBlueprints", "Furniture.xml")).Elements("object")
                 .ToDictionary(node => (string)node.Attribute("Name"));
-            var overlay = XElement.Load(Path.Combine(workshop, "Furniture.xml")).Elements("object")
+            string objectsPath = Path.Combine(bundle, "QudZhBase.Objects.xml");
+            var overlay = XElement.Load(objectsPath).Elements("object")
                 .ToDictionary(node => (string)node.Attribute("Name"));
             string Tag(Dictionary<string, XElement> source, string name, string key)
             {
@@ -1667,7 +2667,7 @@ internal static partial class QuestPreviewProbe
                 Check(Strings.TryGetString(completed ? actionScope + ".Completed" : actionScope, stock, out string frame), "Missing native action: " + stock);
                 return frame.Replace("=target=", label);
             }
-            void VerifyAction(string site, string stock, string verb, string eventID, string label)
+            (string Step, string Completed) VerifyAction(string site, string stock, string verb, string eventID, string label, bool legacy = true)
             {
                 var story = site.StartsWith("PANEL-VILLAGE-VERB-", StringComparison.Ordinal)
                     ? QuestStoryType_InteractWithAnObject.StrangePlan : QuestStoryType_InteractWithAnObject.HolyItem;
@@ -1692,37 +2692,58 @@ internal static partial class QuestPreviewProbe
                         && result.Dialog.Contains(completed), "Wrong stock English quest rendering: " + site);
                 }
                 string Csv(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
-                audit.Add(string.Join(",", new[] { site, stock, verb, eventID, step.Name, completed }.Select(Csv)));
+                if (legacy)
+                    audit.Add(string.Join(",", new[] { site, stock, verb, eventID, step.Name, completed }.Select(Csv)));
+                return (step.Name, completed);
             }
             var contextFixture = new VillageQuestContextFixture { villageSnapshot = new HistoricEntitySnapshot() };
             contextFixture.villageSnapshot.setProperty("techTier", "8");
-            foreach (var (blueprint, node) in furniture)
+            var furnitureSources = furniture.Where(pair => pair.Value.Elements("tag")
+                .Any(tag => (string)tag.Attribute("Name") == "QuestableVerb")).Select(pair => pair.Key).ToHashSet();
+            var loaded = LoadConfiguredNotices(chinese, gameData, objectsPath, furnitureSources);
+            using var verbReceipts = new StreamWriter(Path.Combine(auditDirectory, "harmony-village-verb-sources-" + (chinese ? "zh" : "en") + ".jsonl"));
+            foreach (string blueprint in furnitureSources)
             {
-                if (!node.Elements("tag").Any(tag => (string)tag.Attribute("Name") == "QuestableVerb"))
-                    continue;
                 var stock = Tag(furniture, blueprint, "QuestableVerb").Split(',');
                 var events = Tag(furniture, blueprint, "QuestableEvent").Split(',');
-                var shown = (chinese ? Tag(overlay, blueprint, "QuestableVerb") ?? string.Join(",", stock) : string.Join(",", stock)).Split(',');
-                Check(stock.Length == events.Length && stock.Length == shown.Length, "Mismatched furniture verb and event slots: " + blueprint);
+                var tags = loaded[blueprint].NamedNodes("tag").ToDictionary(row => row.Key, row => row.Value.GetAttribute("Value") ?? "");
+                var shown = tags["QuestableVerb"].Split(',');
+                Check(stock.Length == events.Length && stock.Length == shown.Length && tags["QuestableEvent"] == string.Join(",", events)
+                    && tags["QuestableVerb"] == (chinese ? Tag(overlay, blueprint, "QuestableVerb") : string.Join(",", stock)),
+                    "Mismatched native furniture verb and event slots: " + blueprint);
                 string actual = blueprint switch { "BaseBed" => "Bed", "BaseChair" => "Chair", "Vessel" => "Vase", _ => blueprint };
                 string label = Display(chinese ? overlay : furniture, actual);
-                item = villageQuestFixtureItem = Object("{{Y|" + label + "}}");
-                item.GetBlueprint().Tags["QuestableVerb"] = string.Join(",", shown);
-                item.GetBlueprint().Tags["QuestableEvent"] = string.Join(",", events);
-                var seen = new HashSet<int>();
-                for (int seed = 0; seed < 24 && seen.Count < stock.Length; seed++)
+                foreach (bool generic in new[] { true, false })
                 {
-                    Stat.Rand = new Random(17 + seed);
-                    Stat.Rnd = new Random(13 + seed);
-                    Check(contextFixture.getQuestGenericRemoteInteractable() == item, "Original village selection rejected " + blueprint);
-                    string verb = item.GetStringProperty("QuestVerb");
-                    string eventID = item.GetStringProperty("QuestEvent");
-                    int index = Array.IndexOf(shown, verb);
-                    Check(index >= 0 && eventID == events[index], "The original furniture event pair changed: " + blueprint);
-                    if (seen.Add(index))
-                        VerifyAction("PANEL-VILLAGE-VERB-Furniture.xml:" + blueprint + ":" + index, stock[index], verb, eventID, label);
+                    var seen = new HashSet<int>();
+                    for (int seed = 0; seed < 24 && seen.Count < stock.Length; seed++)
+                    {
+                        item = villageQuestFixtureItem = Object("{{Y|" + label + "}}");
+                        item.GetBlueprint().Tags = tags;
+                        Stat.Rand = new Random(17 + seed);
+                        Stat.Rnd = new Random(13 + seed);
+                        var selected = generic ? contextFixture.getQuestGenericRemoteInteractable() : contextFixture.getQuestRemoteInteractable();
+                        bool neverStack = item.GetStringProperty("NeverStack") == "1";
+                        bool questItem = item.GetIntProperty("QuestItem") == 1;
+                        Check(selected == item && item.GetIntProperty("norestock") == 1 && neverStack != generic && questItem == generic,
+                            "Original village selection changed its item or flags: " + blueprint);
+                        string verb = item.GetStringProperty("QuestVerb");
+                        string eventID = item.GetStringProperty("QuestEvent");
+                        int index = Array.IndexOf(shown, verb);
+                        Check(index >= 0 && eventID == events[index], "The original furniture event pair changed: " + blueprint);
+                        int rng = Stat.Rnd.Next();
+                        int choice = Stat.Rand.Next();
+                        if (seen.Add(index))
+                        {
+                            var (step, completed) = VerifyAction("PANEL-VILLAGE-VERB-Furniture.xml:" + blueprint + ":" + index,
+                                stock[index], verb, eventID, label, legacy: generic);
+                            verbReceipts.WriteLine(JsonConvert.SerializeObject(new {
+                                generic, blueprint, index, seed, raw = stock[index], verb, eventID, label, step, completed, neverStack, questItem, rng, choice,
+                            }));
+                        }
+                    }
+                    Check(seen.Count == stock.Length, "Not every native furniture slot was drawn: " + blueprint);
                 }
-                Check(seen.Count == stock.Length, "Not every furniture slot was drawn: " + blueprint);
             }
             Check(audit.Count == 27, "Expected 26 real furniture source slots.");
             const string shrineScope = "VillageDynamicQuestContext QuestVerb";
@@ -1750,6 +2771,7 @@ internal static partial class QuestPreviewProbe
             Check(audit.Count == 36, "Expected 26 furniture slots and 9 shrine action sources.");
             File.WriteAllLines(Path.Combine(auditDirectory, "harmony-village-actions-" + (chinese ? "zh" : "en") + ".csv"), audit);
             System.Console.WriteLine("Village quest sources: 26 furniture slots and 9 shrine action sources rendered with their stock events.");
+            System.Console.WriteLine("Village furniture sources: standalone native data, both original selectors and all 26 action slots.");
             var plan = AccessTools.Method(patch, "Plan");
             foreach (var (raw, translated) in new[] {
                 ("plan", "方案"), ("scheme", "图谋"), ("idea", "想法"), ("stratagem", "计策"),
@@ -1783,7 +2805,274 @@ internal static partial class QuestPreviewProbe
         }
     }
 
-    private static void VerifyChronicleSpice(bool chinese, string catalog, string directory)
+    private const string VillageFounderOriginal = "Founder Name Fixture";
+    private const string VillageFounderDisplay = "创村人";
+
+    private static bool UseVillageFounderName(ref string __result)
+    {
+        __result = VillageFounderOriginal;
+        return false;
+    }
+
+    private static bool UseVillageFounderItem(ref GameObject __result)
+    {
+        __result = CookbookObject("Village founder item fixture", "horn");
+        __result.GenderName = "neuter";
+        return false;
+    }
+
+    private static void VerifyEaterUrnNameBinding(bool chinese, XRLGame game)
+    {
+        const string raw = "Ember Fold";
+        string stateKey = "QudL10n.RightPanel.PresentedPlace." + raw;
+        bool hadName = game.StringGameState.TryGetValue(stateKey, out string previousName);
+        var bind = AccessTools.DeclaredMethod(typeof(EaterUrn), "WithVariables", new[] { typeof(ReplaceBuilder) });
+        var factionTable = AccessTools.DeclaredField(typeof(Factions), "FactionTable");
+        object previousFactions = factionTable.GetValue(null);
+        var faction = new Faction { Name = "UrnFixtureFaction", DisplayName = "{{C|urn makers}}", Visible = true };
+        var urn = new EaterUrn { MemorializedName = raw, Faction = faction.Name };
+        string Render(string frame) => (string)bind.Invoke(urn, new object[] { frame.StartReplace() });
+        try
+        {
+            game.StringGameState[stateKey] = "{{Y|火褶}}" + StatusMark;
+            factionTable.SetValue(null, new Dictionary<string, Faction> { [faction.Name] = faction });
+            string rendered = Render("=name= / =faction.FormattedName=");
+            Check(rendered == (chinese ? "{{Y|火褶}}" : raw) + " / {{C|Urn makers}}"
+                && urn.MemorializedName == raw && urn.Faction == faction.Name,
+                "The urn changed its stored name or lost the original faction argument: " + rendered);
+            urn.MemorializedName = "An authored memorial";
+            urn.Faction = null;
+            Check(Render("=name=") == urn.MemorializedName && urn.Faction == null,
+                "The urn replaced an authored name or an absent faction.");
+        }
+        finally
+        {
+            factionTable.SetValue(null, previousFactions);
+            if (hadName)
+                game.StringGameState[stateKey] = previousName;
+            else
+                game.StringGameState.Remove(stateKey);
+        }
+        Console.WriteLine("Eater urn variables: displayed memorial name, unchanged stored name, faction binding and English fallback.");
+    }
+
+    private static void VerifyVillageFounderName(bool chinese, XRLGame game)
+    {
+        if (AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.VillageFounderNamePatch") == null)
+            return;
+
+        const string key = "QudL10n.RightPanel.PresentedPlace." + VillageFounderOriginal;
+        const string village = "Founder Village Fixture";
+        var fixture = new Harmony("qud.zh.village-founder.fixture");
+        var oldState = (game.sultanHistory, HistoricStringExpander.nullHistory, Stat.Rnd4, Stat.Rnd, Stat.Rand);
+        var oldDisplayState = (game.Player, Gender.Genders, Gender.DefaultNeuter);
+        bool hadMapping = game.StringGameState.TryGetValue(key, out string oldMapping);
+        try
+        {
+            game.Player = new GamePlayer { _Body = CookbookObject("Village founder player fixture", "traveler") };
+            Gender.Genders = new StringMap<Gender> { ["neuter"] = Gender.DefaultNeuter = new Gender("neuter") };
+            game.StringGameState.Remove(key);
+            fixture.Patch(AccessTools.Method(typeof(MutantNameMaker), nameof(MutantNameMaker.MakeMutantName)),
+                prefix: new HarmonyMethod(EndingFixture(nameof(UseVillageFounderName))));
+            fixture.Patch(AccessTools.Method(typeof(EncountersAPI), nameof(EncountersAPI.GetAnItem)),
+                prefix: new HarmonyMethod(EndingFixture(nameof(UseVillageFounderItem))));
+            (int History, int World, int Choice) Draw(bool mapped)
+            {
+                Stat.Rnd4 = new Random(1);
+                Stat.Rnd = new Random(73);
+                Stat.Rand = new Random(62);
+                var history = new History(0);
+                game.sultanHistory = HistoricStringExpander.nullHistory = history;
+                if (mapped)
+                    game.StringGameState[key] = VillageFounderDisplay + StatusMark;
+                var subject = history.CreateEntity("fixture-village", 0);
+                subject.ApplyEvent(new SetEntityProperties(new Dictionary<string, string>
+                {
+                    ["type"] = "village", ["name"] = village, ["tier"] = "1",
+                }, null));
+                var entry = new BecomesKnownFor();
+                subject.ApplyEvent(entry);
+                var snapshot = subject.GetSnapshotAtYear(subject.lastYear);
+                var placeholder = history.entities.Single(entity => entity != subject).GetCurrentSnapshot();
+                string expected = mapped && chinese ? VillageFounderDisplay : VillageFounderOriginal;
+                string gospel = snapshot.GetList("Gospels").Single();
+                Check(gospel.Contains(expected) && placeholder.Name.Contains(expected)
+                    && (!mapped || !chinese || !gospel.Contains(VillageFounderOriginal))
+                    && !placeholder.Name.Contains(StatusMark) && entry.duration == 1
+                    && snapshot.Name == village && snapshot.GetProperty("signatureItem") == "Village founder item fixture",
+                    "The native founder arguments, village identity or item changed: " + placeholder.Name + " / " + gospel);
+                return (Stat.Rnd4.Next(), Stat.Rnd.Next(), Stat.Rand.Next());
+            }
+
+            Check(Draw(false) == Draw(true), "The founder display changed a native random draw.");
+            Console.WriteLine("Village founder name: native signature-item gospel and possessive placeholder, raw fallback, village identity and RNG.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            if (hadMapping)
+                game.StringGameState[key] = oldMapping;
+            else
+                game.StringGameState.Remove(key);
+            (game.Player, Gender.Genders, Gender.DefaultNeuter) = oldDisplayState;
+            (game.sultanHistory, HistoricStringExpander.nullHistory, Stat.Rnd4, Stat.Rnd, Stat.Rand) = oldState;
+        }
+    }
+
+    private static void VerifyReviewedSpiceFallback(bool chinese)
+    {
+        const int seed = 8741;
+        const string urnIntro = "tombstones.urnIntroByFaction.$faction";
+        var snapshot = new HistoricEntitySnapshot();
+        snapshot.properties["@siteTopology1"] = "FixtureTopology";
+        snapshot.properties["@siteTopology2"] = "FixtureTopology";
+        var history = new History(0, new Random(seed));
+        var context = new SpiceContext { Entity = snapshot, History = history };
+        context.SetVariable("$domain", "FixtureRelic");
+        context.SetVariable("$category", "FixtureItem");
+        context.SetVariable("$spiceKey", "FixtureReputation");
+        context.SetVariable("$caste", "FixtureCaste");
+        context.SetVariable("$faction", "FixtureFaction");
+
+        (string Text, int Next) Render(string path, bool review)
+        {
+            var random = new Random(seed);
+            // With an active game, History.r always reads Stat.Rnd4 instead of its instance value.
+            history.r = Stat.Rnd4 = random;
+            string expression = "=spice:" + (review ? "nativeTemplateReview." : "") + path + "=";
+            string value = expression.StartReplace().SetArgument("spice", context, Silent: true).ToString();
+            return (value, random.Next());
+        }
+
+        var rootField = AccessTools.Field(typeof(HistoricSpice), "_root");
+        var savedRoot = HistoricSpice.root;
+        var savedRandom = Stat.Rnd4;
+        var fixture = JObject.Parse(@"{
+            'cooking': { 'ingredient': ['stock ingredient A', 'stock ingredient B'] },
+            'elements': { 'FixtureRelic': { 'materials': ['stock relic A', 'stock relic B'] } },
+            'itemTypes': { 'FixtureItem': { 'titles': ['stock item A', 'stock item B'] } },
+            'friendOrFoe': { 'FixtureReputation': { 'reasons': ['stock reputation A', 'stock reputation B'] } },
+            'tombstones': {
+                'cryptPlaque': { 'FixtureCaste': { 'familyWords': ['stock plaque A', 'stock plaque B'] } },
+                'fixtureUrnIntro': ['stock urn A', 'stock urn B'],
+                'urnIntroByFaction': {
+                    'FixtureFaction': '=spice:tombstones.fixtureUrnIntro.!random=',
+                    'ReviewedFaction': '=spice:tombstones.fixtureUrnIntro.!random='
+                }
+            },
+            'FixtureTopology': ['stock topology A', 'stock topology B'],
+            'nativeTemplateReview': {
+                'cooking': {
+                    'ingredient': ['中文食材甲', '中文食材乙'],
+                    'terrain': { 'ReviewedTerrain': {} }
+                },
+                'tombstones': {
+                    'fixtureUrnIntro': ['中文瓮铭甲', '中文瓮铭乙'],
+                    'urnIntroByFaction': {
+                        'ReviewedFaction': '=spice:nativeTemplateReview.tombstones.fixtureUrnIntro.!random='
+                    }
+                }
+            }
+        }");
+        try
+        {
+            rootField.SetValue(null, fixture);
+            context.SetVariable("$terrain", "UnknownTerrain");
+            var stockRandom = new Random(seed);
+            int stockIndex = stockRandom.Next(0, 2);
+            int stockNext = stockRandom.Next();
+            foreach (var (path, label) in new[] {
+                ("cooking.ingredient.!random", "stock ingredient"),
+                ("elements.$domain.materials.!random", "stock relic"),
+                ("itemTypes.$category.titles.!random", "stock item"),
+                ("friendOrFoe.$spiceKey.reasons.!random", "stock reputation"),
+                ("tombstones.cryptPlaque.$caste.familyWords.!random", "stock plaque"),
+                (urnIntro, "stock urn"),
+                ("entity@siteTopology1.!random", "stock topology"),
+                ("entity@siteTopology2.!random", "stock topology"),
+            })
+            {
+                var original = Render(path, review: false);
+                Check(original == (label + (stockIndex == 0 ? " A" : " B"), stockNext)
+                    && Render(path, review: chinese) == original,
+                    "A reviewed spice path lost its native fallback value or RNG draw: " + path);
+            }
+            context.SetVariable("$faction", "ReviewedFaction");
+            string urnText = chinese ? (stockIndex == 0 ? "中文瓮铭甲" : "中文瓮铭乙")
+                : "stock urn" + (stockIndex == 0 ? " A" : " B");
+            Check(Render(urnIntro, review: chinese) == (urnText, stockNext),
+                "A reviewed urn faction lost its native indirect pool or original random draw.");
+            context.SetVariable("$terrain", "ReviewedTerrain");
+            const string ingredient = "cooking.ingredient.!random";
+            var random = new Random(seed);
+            int index = random.Next(0, 2);
+            var expected = (chinese ? new[] { "中文食材甲", "中文食材乙" }[index] : new[] { "stock ingredient A", "stock ingredient B" }[index],
+                random.Next());
+            Check(Render(ingredient, review: chinese) == expected, "A known terrain did not use the active ingredient pool at the original index.");
+            fixture.Remove("nativeTemplateReview");
+            Check(Render(ingredient, review: chinese) == Render(ingredient, review: false),
+                "A missing reviewed tree lost its original fallback.");
+        }
+        finally
+        {
+            rootField.SetValue(null, savedRoot);
+            Stat.Rnd4 = savedRandom;
+        }
+        Console.WriteLine("Reviewed spice fallback: six original scopes, retained terrain translation and unchanged selection draws.");
+    }
+
+    private static void VerifySpiceEntityPronouns(bool chinese)
+    {
+        const int seed = 6813;
+        var random = new Random(seed);
+        var history = new History(0, random);
+        var previousRandom = Stat.Rnd4;
+        try
+        {
+            Stat.Rnd4 = random;
+            var snapshot = new HistoricEntitySnapshot();
+            var context = new SpiceContext { Entity = snapshot, History = history };
+            string Render(string expressions)
+                => expressions.StartReplace().SetArgument("spice", context, Silent: true).ToString();
+            foreach (var (subject, objective, possessive, reflexive, zh) in new[] {
+                ("He", "him", "his", "himself", "他/他/他的/自己"),
+                ("she", "her", "her", "herself", "她/她/她的/自己"),
+                ("they", "them", "their", "themselves", "此人/此人/其/自己"),
+                ("ey", "em", "eir", "emself", "此人/此人/其/自己"),
+                ("it", "it", "its", "itself", "它/它/它的/自己"),
+                ("xe", "xem", "xyr", "xemself", "xe/xem/xyr/xemself"),
+            })
+            {
+                snapshot.properties["subjectPronoun"] = subject;
+                snapshot.properties["objectPronoun"] = objective;
+                snapshot.properties["possessivePronoun"] = possessive;
+                snapshot.properties["reflexivePronoun"] = reflexive;
+                snapshot.properties["name"] = "he";
+                string raw = string.Join("/", new[] { subject, objective, possessive, reflexive });
+                string display = Render("=spice.entity:subjectPronoun=/=spice.entity:objectPronoun=/=spice.entity:possessivePronoun=/=spice.entity:reflexivePronoun=");
+                Check(display == (chinese ? zh : raw) && Render("=spice.entity:name=") == "he"
+                    && snapshot.properties["subjectPronoun"] == subject && snapshot.properties["possessivePronoun"] == possessive,
+                    "The original entity variable changed an unrelated field, stored pronoun, or authored term: " + display);
+            }
+            snapshot.properties["subjectPronoun"] = "they";
+            snapshot.properties["possessivePronoun"] = "their";
+            string frame = chinese
+                ? "=spice.entity:subjectPronoun|reviewZhChroniclePronoun=/=spice.entity:possessivePronoun|reviewZhChroniclePronoun:possessive=/=spice.entity:name="
+                : "=spice.entity:subjectPronoun=/=spice.entity:possessivePronoun=/=spice.entity:name=";
+            Check(Render(frame)
+                == (chinese ? "他们/他们的/he" : "they/their/he"), "A reviewed chronicle filter lost its original input or leaked into the next entity property.");
+            context.Entity = null;
+            Check(Render("=spice.entity:objectPronoun:HER=") == (chinese ? "她" : "HER")
+                && random.Next() == new Random(seed).Next(), "The original entity fallback or history RNG changed.");
+        }
+        finally
+        {
+            Stat.Rnd4 = previousRandom;
+        }
+        Console.WriteLine("Historical entity pronouns: native raw and reviewed variables, four grammatical roles, empty entity and unchanged snapshot and RNG.");
+    }
+
+    private static void VerifyChronicleSpice(bool chinese, string catalog, string stock, string directory)
     {
         const string mealQuery = "spice.cooking.ate.!random";
         const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
@@ -1799,9 +3088,10 @@ internal static partial class QuestPreviewProbe
             return (Method: Value<int>("Method"), Destination: Value<int>("Destination"), Offset: Value<int>("Offset"),
                 Site: Value<string>("Site"), Loc: Value<string>("Location"), Query: Value<string>("Query"), Meal: Value<bool>("Meal"));
         }).ToArray();
-        Check(bindings.Count(item => item.Meal) == 9 && bindings.Count(item => !item.Meal) == 8,
+        Check(bindings.Count(item => item.Meal) == 9 && bindings.Count(item => !item.Meal) == 7,
             "Wrong number of bindings for annal and meal paths.");
         var stockOffsets = AccessTools.Method(AccessTools.TypeByName(ns + "FixedNoticePatch"), "StockOffsets");
+        var popup = AccessTools.Method(typeof(Popup), nameof(Popup.Show));
         foreach (var group in bindings.GroupBy(row => row.Method))
         {
             var original = typeof(HistoricEvent).Module.ResolveMethod(group.Key);
@@ -1817,10 +3107,27 @@ internal static partial class QuestPreviewProbe
             Check(after.Count(code => code.Calls(group.First().Meal ? meal : annal)) == group.Count()
                 && group.Where(rule => !rule.Meal).All(rule => after.Any(code => code.LoadsConstant(rule.Loc))),
                 "Spice expansions did not remain bound at the original call sites: " + original);
+            if (group.First().Meal)
+            {
+                var actual = Enumerable.Range(0, after.Count).Where(i => after[i].Calls(meal)).ToArray();
+                foreach (var (rule, ordinal) in group.OrderBy(rule => rule.Offset).Select((rule, i) => (rule, i)))
+                {
+                    int originalCall = Array.IndexOf(offsets, rule.Offset);
+                    int next = originalCall + 8;
+                    int current = actual[ordinal];
+                    Check(offsets[next] == rule.Offset + 0x10 && before[next].Calls(popup)
+                        && before.Skip(originalCall + 1).Take(8).Zip(after.Skip(current + 1).Take(8),
+                            (left, right) => left.opcode == right.opcode && Equals(left.operand, right.operand)).Count(same => same) == 8,
+                        "A campfire output lost its original Popup.Show or defaults: " + rule.Site);
+                }
+            }
         }
         var regionalize = AccessTools.Method(typeof(Regionalize), nameof(Regionalize.Generate));
         var regionalCode = PatchProcessor.GetCurrentInstructions(regionalize);
         var expand = AccessTools.Method(typeof(HistoricEvent), nameof(HistoricEvent.Expand), new[] { typeof(string[]) });
+        var birthCode = PatchProcessor.GetCurrentInstructions(AccessTools.Method(typeof(BornAsHeir), nameof(BornAsHeir.Generate)));
+        Check(birthCode.Count(instruction => instruction.Calls(expand)) == 1 && !birthCode.Any(instruction => instruction.Calls(annal)),
+            "The original heir noun was rewritten before its native word selection.");
         foreach (string query in new[] { "spice.@siteModifiers1.!random", "spice.@siteModifiers2.!random" })
         {
             Check(regionalCode.Where((instruction, index) => index > 1 && instruction.Calls(expand)
@@ -1864,6 +3171,8 @@ internal static partial class QuestPreviewProbe
 
         try
         {
+            VerifyReviewedSpiceFallback(chinese);
+            VerifySpiceEntityPronouns(chinese);
             var entries = new[]
             {
                 NewEntity("glass-spice", "[glass,jewels]", "glassblower"),
@@ -1933,8 +3242,17 @@ internal static partial class QuestPreviewProbe
                 return entry;
             });
             VerifyAnnalWordDisplays(chinese, catalog, entries[0], directory);
+            var mod = Blank<ModInfo>();
+            mod.ID = "hallelujahjeff_qud_zh_harmony_preview";
+            WithProbeStringLayer(chinese, () => new[] { Path.Combine(Path.GetDirectoryName(catalog), "QudZhBase.Strings.zh.xml") }, () =>
+            {
+                VerifyEaterUrnNameBinding(chinese, core.Game);
+                VerifyVillageFounderName(chinese, core.Game);
+                ReplayNativeAnnalSpice(chinese, core.Game, stock, Path.GetDirectoryName(catalog), directory);
+            }, mod, standaloneOnly: true);
             File.WriteAllLines(Path.Combine(directory, "harmony-chronicle-spice-" + (chinese ? "zh" : "en") + ".csv"), samples);
-            System.Console.WriteLine("Annal and meal spice: 17 original call sites, 384 annal samples, 48 meals and both abdication branches.");
+            System.Console.WriteLine("Annal and meal spice: 16 original call sites, 336 annal samples, 48 meals and both abdication branches.");
+            System.Console.WriteLine("Campfire completion: all nine audited expansion-to-popup pairs preserved their native arguments.");
         }
         finally
         {
@@ -1943,6 +3261,728 @@ internal static partial class QuestPreviewProbe
             Stat.Rnd4 = oldHistory;
             XRLCore.Core = oldCore;
         }
+    }
+
+    private static readonly List<(string Path, string Raw)> annalFixedSpice = new();
+    private static readonly List<(string Source, string Display)> forgeItemProjection = new();
+    private static string chariotRankProjection;
+
+    private static void TraceAnnalWord(VariableContext context, string __result)
+    {
+        var invocation = context.Invocation;
+        string source = context.Value.ToString();
+        if (invocation.Aliases == null)
+            return;
+        if (invocation.Aliases.TryGetValue("item", out int index) && invocation.Arguments[index] is string item && source == item)
+            forgeItemProjection.Add((source, __result));
+        if (invocation.Aliases.TryGetValue("professionRank", out index)
+            && invocation.Arguments[index] is string rank && source == rank)
+            chariotRankProjection = __result;
+    }
+
+    private static string ReadAnnalSpiceLeaf(JToken value)
+    {
+        string text = (string)value;
+        if (value is JValue && text != null && value.Path.StartsWith("spice.", StringComparison.Ordinal))
+            annalFixedSpice.Add((value.Path, text));
+        return text;
+    }
+
+    private static IEnumerable<CodeInstruction> TraceAnnalSpiceChoices(IEnumerable<CodeInstruction> instructions)
+    {
+        var code = TraceCampfireSpiceChoices(instructions).ToList();
+        var read = typeof(JToken).GetMethods(BindingFlags.Public | BindingFlags.Static).Single(method =>
+            method.Name == "op_Explicit" && method.ReturnType == typeof(string)
+            && method.GetParameters().Select(parameter => parameter.ParameterType).SequenceEqual(new[] { typeof(JToken) }));
+        var leaves = code.Where(op => op.Calls(read)).ToArray();
+        Check(leaves.Length == 2, "The original explicit spice leaf reads changed.");
+        foreach (var leaf in leaves)
+            leaf.operand = AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(ReadAnnalSpiceLeaf));
+        return code;
+    }
+
+    private static (string Name, string Article, string Output) annalColorInput;
+
+    private static void TraceAnnalColor(string Name, string Article, string __result) => annalColorInput = (Name, Article, __result);
+
+    private const string WeddingResident = "annal wedding resident fixture";
+    private static (string Name, bool FactionMember) weddingSpouse;
+    private static bool observeWeddingSpouse;
+
+    private static void TraceWeddingSpouse(GameObject For, string __result)
+    {
+        if (observeWeddingSpouse)
+            weddingSpouse = (__result, For != null);
+    }
+
+    private static bool CreateWeddingResident(string Blueprint, ref GameObject __result)
+    {
+        if (Blueprint != WeddingResident)
+            return true;
+        __result = new GameObject();
+        GC.SuppressFinalize(__result);
+        __result.SetBlueprint(GameObjectFactory.Factory.BlueprintList.Single());
+        __result.SetStringProperty("Culture", "Qudish");
+        __result.SetStringProperty("Species", "human");
+        __result.SetStringProperty("Gender", "male");
+        return false;
+    }
+
+    private static bool DisposeWeddingResident(GameObject __instance) => __instance.Blueprint != WeddingResident;
+
+    private static void ReplayNativeAnnalSpice(bool chinese, XRLGame game, string stock, string bundle, string directory)
+    {
+        var chooser = AccessTools.DeclaredMethod(typeof(HistoricStringExpander), "InternalExpandQuery");
+        var fixture = new Harmony("qud.zh.annals.spice.probe");
+        var prior = game.sultanHistory;
+        var priorNameState = game.StringGameState;
+        var factory = AccessTools.Field(typeof(GameObjectFactory), "_Factory");
+        var priorFactory = factory.GetValue(null);
+        var weddingFactory = new GameObjectFactory();
+        var resident = new GameObjectBlueprint { Name = WeddingResident, Tags = new Dictionary<string, string>() };
+        var priorColors = MarkupShaders.PickerColors;
+        var priorGender = Gender.Genders;
+        var factions = AccessTools.Field(typeof(Factions), "FactionTable");
+        var priorFactions = factions.GetValue(null);
+        var roots = (Dictionary<string, List<DataFile>>)AccessTools.Field(typeof(DataManager), "XMLFilesByRoot").GetValue(null);
+        bool hadNaming = roots.TryGetValue("naming", out var priorNaming);
+        var styles = new[] { "_NameStyleTable", "_NameStyleList", "_DefaultTemplateVars" }
+            .Select(name => AccessTools.Field(typeof(NameStyles), name)).ToArray();
+        var priorStyles = styles.Select(field => field.GetValue(null)).ToArray();
+        var elements = ((JObject)HistoricSpice.root["elements"]).Properties().Select(element => element.Name)
+            .OrderBy(name => name, StringComparer.Ordinal).ToArray();
+        try
+        {
+            fixture.Patch(chooser, transpiler: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(TraceAnnalSpiceChoices)));
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(UpstreamLookupReplacers), nameof(UpstreamLookupReplacers.ChronicleWord)),
+                postfix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(TraceAnnalWord)));
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(MarkupShaders), nameof(MarkupShaders.CheckInit)),
+                prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(SkipConsumedUi)));
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(QudHistoryHelpers), nameof(QudHistoryHelpers.Ansify)),
+                postfix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(TraceAnnalColor)));
+            fixture.Patch(typeof(NameMaker).GetMethods().Single(method => method.Name == nameof(NameMaker.MakeName)
+                && method.ReturnType == typeof(string)), postfix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(TraceWeddingSpouse)));
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Create), new[] { typeof(string) }),
+                prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(CreateWeddingResident)));
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Dispose)),
+                prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(DisposeWeddingResident)));
+            MarkupShaders.PickerColors = new List<SolidColor> { new("green", 'g', 'k', 'G', 'g'),
+                new("red", 'r', 'k', 'R', 'r'), new("cyan", 'c', 'k', 'C', 'c') };
+            using var output = new StreamWriter(Path.Combine(directory, "harmony-annal-spice-" + (chinese ? "zh" : "en") + ".jsonl"));
+            var weddingChoices = new Random(114079);
+            var weddingChoiceSeeds = Enumerable.Range(0, 640).Select(_ => weddingChoices.Next()).ToArray();
+            void Run(string producer, HistoricEvent entry, string domain, string profession, int seed)
+            {
+                bool marry = entry is Marry;
+                int randomSeed = marry || entry is ChallengeSultan && seed >= 128 ? unchecked(seed * 16777619) : seed;
+                Stat.Rnd = new Random(randomSeed + 500);
+                Stat.Rand = new Random(marry ? weddingChoiceSeeds[seed] : seed + 1000);
+                int historySeed = entry is ChariotDrivesOffCliff && seed >= 512 ? unchecked(seed * 16777619 + 2000) : seed;
+                Stat.Rnd4 = new Random(historySeed);
+                var history = new History(0, new Random(seed + 2000));
+                game.sultanHistory = history;
+                const string region = "盐丘";
+                const string former = "旧石村";
+                const string next = "苇村";
+                bool birth = entry is BornAsHeir or FoundAsBabe;
+                bool roads = entry is ChariotDrivesOffCliff or FoundGuild;
+                bool war = entry is BattleItem or RampageRegion;
+                bool tavern = entry is LoseItemAtTavern;
+                bool abdication = entry is Abdicate;
+                bool bloody = entry is BloodyBattle;
+                bool challenge = entry is ChallengeSultan;
+                bool liberate = entry is LiberateCity;
+                bool fakeDeath = entry is FakedDeath;
+                bool corrupt = entry is CorruptAdministrator;
+                bool inspiration = entry is InspiringExperience;
+                bool sky = entry is UnderWeirdSky;
+                if (marry)
+                {
+                    game.StringGameState = new Dictionary<string, string>();
+                    weddingFactory.BlueprintList.Clear();
+                    if ((seed & 8) != 0)
+                        weddingFactory.BlueprintList.Add(resident);
+                }
+                bool reigning = (abdication || challenge || liberate || corrupt) && (seed & 2) != 0;
+                bool female = (birth || roads || war || tavern || abdication || bloody || challenge || liberate || marry
+                    || fakeDeath || corrupt || inspiration || sky || entry is SecretRitual or CapturedByBandits)
+                    && (seed & 1) != 0;
+                HistoricEntity Add(string id, string type, string name, string parentRegion = region)
+                {
+                    var entity = history.CreateEntity(id, 0);
+                    var properties = new Dictionary<string, string>
+                    {
+                        ["type"] = type, ["name"] = name, ["newName"] = name, ["region"] = parentRegion, ["location"] = former,
+                        ["@profession"] = profession,
+                        ["@era"] = (roads || war || tavern || abdication || bloody || challenge || liberate || marry || fakeDeath || corrupt || inspiration
+                            || entry is ForgeItem or SecretRitual) && (seed & 1) == 1
+                            ? "LateSultanate" : "EarlySultanate",
+                        ["period"] = birth ? (seed % 6 + 1).ToString()
+                            : abdication || liberate ? (seed / 4 % 6 + 1).ToString() : "1",
+                        ["subjectPronoun"] = female ? "she" : "he",
+                        ["objectPronoun"] = female ? "her" : "him",
+                        ["possessivePronoun"] = female ? "her" : "his",
+                        ["reflexivePronoun"] = female ? "herself" : "himself",
+                    };
+                    if (marry)
+                        properties["@gender"] = female ? "female" : "male";
+                    if (war)
+                    {
+                        properties["nameRoot"] = name;
+                        properties["isSultan"] = (seed & 8) == 0 ? "true" : "false";
+                    }
+                    if ((abdication || challenge || liberate || corrupt) && type == "sultan")
+                        properties["isSultan"] = reigning ? "true" : "false";
+                    if (fakeDeath && type == "sultan")
+                        properties["isAlive"] = "false";
+                    entity.ApplyEvent(new SetEntityProperties(properties,
+                        type == "sultan" ? new Dictionary<string, string> { ["@elements"] = domain } : null));
+                    return entity;
+                }
+                var homeRegion = Add("region", "region", region);
+                HistoricEntity otherRegion = null;
+                if (entry is SecretRitual or RampageRegion || roads || tavern || bloody || corrupt)
+                    otherRegion = Add("region-other", "region", "苇原");
+                Add("location-before", "location", former);
+                var destination = Add("location-after", "location", next);
+                var subject = Add("sultan", "sultan", "霜叶");
+                const string heirloom = "{{Y|旅人旧徽记}}";
+                bool existing = tavern && (seed & 2) != 0;
+                if (tavern || bloody)
+                {
+                    otherRegion.ApplyEvent(new SetEntityProperties(null, new Dictionary<string, string> { ["locations"] = "芦滩" }));
+                    Add("tavern-market", "location", "芦滩", "苇原");
+                    Add("tavern-next", "location", "苇港", "苇原");
+                    if (bloody)
+                    {
+                        homeRegion.ApplyEvent(new SetEntityProperties(null, new Dictionary<string, string> { ["locations"] = next }));
+                        otherRegion.ApplyEvent(new SetEntityProperties(null, new Dictionary<string, string> { ["locations"] = "苇港" }));
+                    }
+                    if (existing || (bloody && (seed & 2) != 0))
+                        subject.ApplyEvent(new SetEntityProperties(null, new Dictionary<string, string> { ["items"] = heirloom }));
+                }
+                if (entry is BattleItem && domain == "chance" && seed == 1)
+                    Add("existing-item-root", "item", "lucky");
+                if (entry is BattleItem && (seed & 2) != 0)
+                    subject.ApplyEvent(new SetEntityProperties(null, new Dictionary<string, string> {
+                        ["likedFactions"] = seed >= 80 ? "Seekers" : "salt",
+                        ["hatedFactions"] = seed >= 80 ? "Entropic" : "reed",
+                    }));
+                if (entry is RampageRegion)
+                {
+                    if ((seed & 2) != 0)
+                        subject.ApplyEvent(new SetEntityProperties(null, new Dictionary<string, string> { ["colors"] = "crimson" }));
+                    if ((seed & 4) != 0)
+                        subject.ApplyEvent(new SetEntityProperties(null, new Dictionary<string, string> { ["cognomen"] = "绛影" }));
+                }
+                if (corrupt)
+                {
+                    homeRegion.ApplyEvent(new SetEntityProperties(null, new Dictionary<string, string> { ["locations"] = next }));
+                    otherRegion.ApplyEvent(new SetEntityProperties(null, new Dictionary<string, string> { ["locations"] = "芦滩" }));
+                    Add("regional-haven", "location", "芦滩", "苇原");
+                    if ((seed & 8) != 0)
+                        subject.ApplyEvent(new SetEntityProperties(null, new Dictionary<string, string> { ["likedFactions"] = "Seekers" }));
+                }
+                if (fakeDeath && (seed & 2) != 0)
+                    subject.ApplyEvent(new SetEntityProperties(null, new Dictionary<string, string> { ["colors"] = "crimson" }));
+                if (challenge || liberate)
+                {
+                    if ((seed & 8) != 0)
+                        subject.ApplyEvent(new SetEntityProperties(null, new Dictionary<string, string> {
+                            ["likedFactions"] = "Seekers", ["hatedFactions"] = "Entropic",
+                        }));
+                    if (challenge && profession != "unknown")
+                        subject.ApplyEvent(new SetEntityProperties(null, new Dictionary<string, string> { ["hatedProfessions"] = profession }));
+                    if (liberate)
+                    {
+                        homeRegion.ApplyEvent(new SetEntityProperties(null, new Dictionary<string, string> { ["locations"] = next }));
+                        if ((seed & 16) != 0)
+                            subject.ApplyEvent(new SetEntityProperties(null, new Dictionary<string, string> { ["colors"] = "crimson" }));
+                    }
+                }
+                entry.year = entry is ChariotDrivesOffCliff ? seed % 44 + 18 : challenge || corrupt || fakeDeath ? 37 : 0;
+                if (challenge)
+                    history.currentYear = entry.year;
+                entry.SetEntityHistory(subject, history);
+                campfireSpicePicks.Clear();
+                annalFixedSpice.Clear();
+                forgeItemProjection.Clear();
+                chariotRankProjection = null;
+                annalSpiceProjection = entry is BornAsHeir or BattleItem or ForgeItem or LoseItemAtTavern or Abdicate or ChallengeSultan or Marry
+                    or CorruptAdministrator
+                    ? new List<(string Path, string Raw)>() : null;
+                annalColorInput = default;
+                weddingSpouse = default;
+                observeWeddingSpouse = marry;
+                entry.Generate();
+                observeWeddingSpouse = false;
+                string display = entry.GetEventProperty("gospel");
+                string tomb = entry.GetEventProperty("tombInscription");
+                string forgedItem = null;
+                string forgedAdjective = null;
+                string forgedNoun = null;
+                string forgedName = null;
+                if (producer == nameof(ForgeItem))
+                {
+                    var relic = history.GetEntitiesBySnapDelegate(snapshot => snapshot.properties.ContainsKey("itemType"))
+                        .Single().GetCurrentSnapshot();
+                    forgedItem = relic.GetProperty("itemType");
+                    forgedAdjective = relic.GetProperty("descriptionAdj");
+                    forgedNoun = relic.GetProperty("descriptionNoun");
+                    forgedName = relic.GetProperty("name");
+                    string baseName = relic.GetProperty("baseName");
+                    Check(display.Contains(baseName) && tomb.Contains(baseName) && forgedName.Contains(baseName)
+                        && entry.addedListProperties["items"].SequenceEqual(new[] { forgedName }),
+                        "The forged artifact no longer uses its recorded name in both chronicle displays.");
+                    Check(chinese
+                        ? forgeItemProjection.Count == 2 && forgeItemProjection.All(pick => pick.Source == forgedItem && HasChinese(pick.Display))
+                            && forgeItemProjection[0].Display == forgeItemProjection[1].Display
+                            && display.Contains(forgeItemProjection[0].Display) && tomb.Contains(forgeItemProjection[1].Display)
+                        : forgeItemProjection.Count == 0 && display.Contains(forgedItem) && tomb.Contains(forgedItem),
+                        "The original forge narration did not render the stored item: " + forgedItem);
+                    foreach (string text in new[] { display, tomb })
+                        Check(chinese ? HasChinese(text) && text.EndsWith(StatusMark, StringComparison.Ordinal)
+                            && text.Contains("他为它取名「") && !Regex.IsMatch(Markup.Strip(text), @"[A-Za-z]|<undefined|=spice")
+                            : text.Contains("He named it ") && !text.Contains(StatusMark),
+                            $"ForgeItem {domain}/{profession}/{seed} lost its inscription or item name: {text}");
+                }
+                if (entry is BornAsHeir)
+                {
+                    Check(chinese ? display.EndsWith(StatusMark, StringComparison.Ordinal)
+                        && tomb.EndsWith(StatusMark, StringComparison.Ordinal)
+                        && tomb.Contains(female ? "女继承人降生" : "男继承人降生")
+                        && !tomb.Contains("一位著名的") && !Regex.IsMatch(Markup.Strip(display + tomb), @"[A-Za-z]|<undefined|=spice")
+                        : tomb.Contains(female ? "the heiress was born" : "the heir was born")
+                            && !display.Contains(StatusMark) && !tomb.Contains(StatusMark),
+                        $"BornAsHeir {domain}/{seed} lost a noun, name or original birth clause: {display} / {tomb}");
+                }
+                if (entry is SecretRitual ritual)
+                    Check(ritual.duration == 1 && ritual.GetEventProperty("revealsRegion") == (ritual.regionToReveal ?? region)
+                        && ritual.GetEventProperty("tombInscriptionCategory") == "LearnsSecret" && !string.IsNullOrEmpty(display)
+                        && !string.IsNullOrEmpty(tomb)
+                        && (!chinese || tomb.EndsWith(StatusMark, StringComparison.Ordinal)
+                            && tomb.Contains(female ? "她" : "他")
+                            && !Regex.IsMatch(Markup.Strip(display + tomb), @"[A-Za-z]|<undefined|=spice")),
+                        "Original SecretRitual lost a reveal, category, pronoun or narrative: " + tomb);
+                string category = entry.GetEventProperty("tombInscriptionCategory");
+                string attitude = entry.entityProperties?.GetValueOrDefault("highlyEntropicBeingWorshipAttitude");
+                string location = entry.entityProperties?.GetValueOrDefault("location");
+                if (sky)
+                {
+                    string pronoun = chinese ? (female ? "她" : "他") + "曾到过" : female ? "after she came" : "after he came";
+                    Check(category == "DoesSomethingRad" && entry.duration == 1 && location == next
+                        && destination.GetCurrentSnapshot().GetList("monuments").SequenceEqual(new[] { "霜叶" })
+                        && display == tomb && display.Contains(pronoun),
+                        "The original sky event changed its monument, destination, tomb or pronoun: " + display);
+                }
+                string professionRank = entry.entityProperties?.GetValueOrDefault("professionRank");
+                string professionKey = entry.entityProperties?.GetValueOrDefault("@profession");
+                string guild = null;
+                string reveal = null;
+                string warItem = null;
+                string recordedName = null;
+                string warFaction = null;
+                string revealedItemLocation = null;
+                string crowned = null;
+                string renamedLocation = null;
+                bool lostInBattle = bloody && (seed & 2) != 0;
+                if (entry is BloodyBattle conflict)
+                {
+                    reveal = entry.GetEventProperty("revealsRegion");
+                    recordedName = entry.GetEventProperty("revealsItem");
+                    revealedItemLocation = entry.GetEventProperty("revealsItemLocation");
+                    renamedLocation = location;
+                    var battlefield = history.GetEntitiesWherePropertyEquals("name", renamedLocation).Single().GetCurrentSnapshot();
+                    var witness = (conflict.regionToReveal == null ? homeRegion : otherRegion).GetCurrentSnapshot();
+                    Check(category == "DoesSomethingDestructive" && entry.duration == 1 && reveal == (conflict.regionToReveal ?? region)
+                        && battlefield.GetProperty("region") == reveal && witness.GetList("locations").Contains(renamedLocation)
+                        && battlefield.GetList("battles").SequenceEqual(new[] { domain })
+                        && witness.GetList("battles").SequenceEqual(new[] { domain })
+                        && display.Contains(renamedLocation) && tomb.Contains(renamedLocation),
+                        "The bloody battle lost its renamed site, history marker or regional reveal.");
+                    Check(lostInBattle
+                        ? recordedName == heirloom && revealedItemLocation == renamedLocation
+                            && entry.GetEventProperty("revealsItemRegion") == reveal && display.Contains(heirloom)
+                            && entry.removedListProperties["items"].SequenceEqual(new[] { heirloom })
+                            && battlefield.GetList("items").SequenceEqual(new[] { heirloom })
+                        : recordedName == null && revealedItemLocation == null && battlefield.GetList("items").Count == 0,
+                        "The bloody battle changed which relic was lost and revealed.");
+                    display = QudHistoryHelpers.ConvertGospelToSultanateCalendarEra(display, 100);
+                }
+                if (abdication)
+                {
+                    crowned = entry.entityProperties?.GetValueOrDefault("isSultan");
+                    display = QudHistoryHelpers.ConvertGospelToSultanateCalendarEra(display, 100);
+                    Check(entry.duration == 0 && category == (reigning ? "MeetsWithCounselors" : "CrownedSultan")
+                        && crowned == (reigning ? null : "true") && !display.Contains("%"),
+                        "The abdication sequence changed accession, the current ruler or stored date.");
+                }
+                string alive = entry.entityProperties?.GetValueOrDefault("isAlive");
+                string weddingName = null;
+                string nextRegion = null;
+                string inspiredElement = null;
+                if (entry is CorruptAdministrator official)
+                {
+                    reveal = entry.GetEventProperty("revealsRegion");
+                    nextRegion = entry.entityProperties?.GetValueOrDefault("region");
+                    Check(entry.duration == 1 && reveal == (official.regionToReveal ?? region)
+                        && category == (reigning ? "DoesBureaucracy" : "EnduresHardship")
+                        && (reigning ? location == null && nextRegion == official.regionToReveal
+                            : nextRegion == (official.regionToReveal == null ? "苇原" : region)
+                                && location == (official.regionToReveal == null ? "芦滩" : next)),
+                        "The original administrator event changed its region, exile or authority state.");
+                    display = QudHistoryHelpers.ConvertGospelToSultanateCalendarEra(display, 100);
+                }
+                if (fakeDeath)
+                {
+                    recordedName = entry.addedListProperties["cognomen"].Single();
+                    Check(alive == "true" && entry.duration == 1 && category == "DoesSomethingRad"
+                        && display.Contains(recordedName) && tomb.Contains(recordedName),
+                        "The original faked death lost its survival state or recorded title.");
+                    display = QudHistoryHelpers.ConvertGospelToSultanateCalendarEra(display, 100);
+                }
+                if (inspiration)
+                {
+                    reveal = entry.GetEventProperty("revealsRegion");
+                    inspiredElement = entry.addedListProperties["@elements"].Single();
+                    Check(entry.duration == 1 && reveal is null or region && display == tomb
+                        && category == "HasInspiringExperience" && inspiredElement != domain && elements.Contains(inspiredElement),
+                        "The original inspiration event changed its discovery, duplicate gate or shared narrative.");
+                }
+                if (marry)
+                {
+                    warFaction = entry.addedListProperties.GetValueOrDefault("likedFactions")?.Single();
+                    var gifts = history.GetEntitiesBySnapDelegate(snapshot => snapshot.properties.ContainsKey("itemType"));
+                    if (gifts.Count > 0)
+                    {
+                        var gift = gifts.Single().GetCurrentSnapshot();
+                        warItem = gift.GetProperty("itemType");
+                        recordedName = gift.GetProperty("name");
+                        weddingName = gift.GetProperty("baseName");
+                        Check(gift.GetList("lovedFactions").SequenceEqual(new[] { warFaction })
+                            && gift.GetList("@elements").SequenceEqual(new[] { "none" })
+                            && entry.addedListProperties["items"].SequenceEqual(new[] { recordedName })
+                            && display.Contains(recordedName),
+                            $"The original wedding gift did not retain its registered faction, name or display: {seed} / {display}");
+                    }
+                    string spouse = chinese ? PlaceText.Present(weddingSpouse.Name) : weddingSpouse.Name;
+                    Check(!string.IsNullOrEmpty(spouse) && display.Contains(spouse) && tomb.Contains(spouse)
+                        && entry.addedListProperties["cognomen"].Single().Contains(spouse)
+                        && weddingSpouse.FactionMember == (warFaction != null && (seed & 8) != 0),
+                        $"The original wedding did not display its generated spouse: {seed} / {spouse} / {display}");
+                    Check(category == "Trysts" && entry.duration == 0 && (warFaction != null) == (professionKey == null)
+                        && (professionKey == null) == (professionRank == null) && entry.addedListProperties["cognomen"].Count == 1,
+                        "The original wedding omitted its faction, profession or title.");
+                }
+                if (challenge)
+                {
+                    reveal = entry.GetEventProperty("revealsRegion");
+                    crowned = entry.entityProperties?.GetValueOrDefault("isSultan");
+                    Check(entry.duration == 0 && reveal is null or region && (reigning ? category is "Slays" or "Dies" : category == "CrownedSultan")
+                        && crowned == (reigning ? null : "true") && alive == (category == "Dies" ? "false" : null),
+                        "The challenge campaign changed the sultan's reign, survival or regional reveal.");
+                    display = QudHistoryHelpers.ConvertGospelToSultanateCalendarEra(display, 100);
+                }
+                if (liberate)
+                {
+                    crowned = entry.entityProperties?.GetValueOrDefault("isSultan");
+                    renamedLocation = location;
+                    var town = history.GetEntity("location-after").GetCurrentSnapshot();
+                    Check(entry.duration == 1 && category is "Resists" or "CrownedSultan"
+                        && crowned == (category == "CrownedSultan" ? "true" : null)
+                        && (!reigning || crowned == null) && town.GetProperty("name") == renamedLocation
+                        && town.GetList("monuments").SequenceEqual(new[] { "霜叶" })
+                        && homeRegion.GetCurrentSnapshot().GetList("locations").SequenceEqual(new[] { renamedLocation })
+                        && display.Contains(renamedLocation) && tomb.Contains(renamedLocation),
+                        "The liberation changed its city registration, monument or sultanate.");
+                }
+                if (tavern)
+                {
+                    reveal = entry.GetEventProperty("revealsRegion");
+                    recordedName = entry.GetEventProperty("revealsItem");
+                    revealedItemLocation = entry.GetEventProperty("revealsItemLocation");
+                    var relics = history.GetEntitiesBySnapDelegate(snapshot => snapshot.properties.ContainsKey("itemType"));
+                    var market = history.GetEntity("tavern-market").GetCurrentSnapshot();
+                    Check(category == "CommitsFolly" && location == "苇港" && reveal == "苇原"
+                        && revealedItemLocation == "芦滩" && entry.GetEventProperty("revealsItemRegion") == reveal
+                        && market.GetList("parameters").SequenceEqual(new[] { "tavern" })
+                        && market.GetList("items").SequenceEqual(new[] { recordedName })
+                        && otherRegion.GetCurrentSnapshot().GetList("items").SequenceEqual(new[] { recordedName })
+                        && display.Contains(recordedName), "The tavern event lost the registered item, reveal or location.");
+                    if (existing)
+                        Check(relics.Count == 0 && recordedName == heirloom && annalColorInput.Name == null
+                            && entry.removedListProperties["items"].SequenceEqual(new[] { heirloom }),
+                            "The original owned relic was renamed, recolored or not removed.");
+                    else
+                    {
+                        var relic = relics.Single().GetCurrentSnapshot();
+                        warItem = relic.GetProperty("itemType");
+                        Check(relic.GetProperty("name") == recordedName && relic.GetProperty("location") == revealedItemLocation,
+                            "The newly purchased relic was not saved under its displayed name.");
+                    }
+                }
+                if (entry is BattleItem)
+                {
+                    var relic = history.GetEntitiesBySnapDelegate(snapshot => snapshot.properties.ContainsKey("itemType"))
+                        .Single().GetCurrentSnapshot();
+                    warItem = relic.GetProperty("itemType");
+                    recordedName = relic.GetProperty("name");
+                    warFaction = relic.GetList("likedFactions").Concat(relic.GetList("hatedFactions")).Single();
+                    var battlefield = history.GetEntitiesWherePropertyEquals("name", next).Single().GetCurrentSnapshot();
+                    string baseName = relic.GetProperty("baseName");
+                    Check(category == "WieldsItemInBattle" && location == next && entry.duration == 0
+                        && battlefield.GetList("battles").SequenceEqual(new[] { "generic" })
+                        && entry.addedListProperties["items"].SequenceEqual(new[] { recordedName })
+                        && display.Contains(baseName) && recordedName.Contains(baseName)
+                        && (!chinese || (!Regex.IsMatch(Markup.Strip(display + tomb + recordedName), @"[A-Za-z]|<undefined|=spice")
+                            && display.EndsWith(StatusMark, StringComparison.Ordinal))),
+                        "The battle event lost the item identity, historical location or battle registration.");
+                    if (domain == "chance" && seed == 1)
+                        Check(!annalColorInput.Name.StartsWith("Lucky 苇民会", StringComparison.Ordinal),
+                            "The original battle name collision did not retry.");
+                }
+                if (entry is RampageRegion)
+                {
+                    reveal = entry.GetEventProperty("revealsRegion");
+                    recordedName = entry.addedListProperties["cognomen"].Single();
+                    Check(entry.duration == 1 && category == "DoesSomethingDestructive" && reveal == "苇原"
+                        && entry.entityProperties.GetValueOrDefault("region") == "苇原"
+                        && entry.addedListProperties["hatedFactions"].Distinct().Count() == 2
+                        && display.Contains(recordedName),
+                        "The regional rampage changed its reveal, factions or recorded title.");
+                    display = QudHistoryHelpers.ConvertGospelToSultanateCalendarEra(display, 100);
+                    Check(!display.Contains("%") && (!chinese || (tomb.EndsWith(StatusMark, StringComparison.Ordinal)
+                        && !Regex.IsMatch(Markup.Strip(display + tomb), @"[A-Za-z]|<undefined|=spice"))),
+                        "The regional rampage left a date, color or remembrance phrase unresolved: " + display + " / " + tomb);
+                }
+                if (entry is ChariotDrivesOffCliff chariot)
+                {
+                    Check(category is "BodyExperienceBad" or "DoesSomethingHumble" && entry.duration == 1
+                        && entry.GetEventProperty("revealsRegion") == (chariot.regionToReveal ?? region)
+                        && entry.entityProperties?.GetValueOrDefault("isAlive") == (category == "BodyExperienceBad" ? "false" : null)
+                        && (professionRank == null) == (professionKey == null),
+                        "The original chariot event changed its registry, survival or apprenticeship outcome.");
+                    if (professionRank != null)
+                        Check(chinese ? HasChinese(chariotRankProjection) && display.Contains(chariotRankProjection)
+                            : chariotRankProjection == null && display.Contains(professionRank),
+                            "The chariot apprenticeship did not show the original stored rank: " + display);
+                }
+                if (entry is FoundGuild)
+                {
+                    var hall = history.GetEntitiesBySnapDelegate(snapshot => snapshot.GetProperty("type") == "location"
+                        && snapshot.GetProperty("region") == "苇原").Single().GetCurrentSnapshot();
+                    var registered = history.GetEntitiesWherePropertyEquals("name", "苇原").Single().GetCurrentSnapshot();
+                    guild = hall.GetProperty("name");
+                    Check(entry.duration == 1 && entry.entityProperties?.GetValueOrDefault("region") == "苇原"
+                        && category == "CreatesSomething" && registered.GetList("locations").SequenceEqual(new[] { guild })
+                        && display.Contains(guild) && tomb.Contains(guild)
+                        && (!chinese || tomb.EndsWith(StatusMark, StringComparison.Ordinal)
+                            && !Regex.IsMatch(Markup.Strip(display + tomb), @"[A-Za-z]|<undefined|=spice")),
+                        "The original guild event lost its location, registration or localized narrative: " + display + " / " + tomb);
+                }
+                if (entry is CapturedByBandits)
+                {
+                    bool slays = category == "Slays";
+                    string expectedAttitude = slays && display.Contains(chinese ? "以「让熵吞噬" : "entropy") ? "-50" : null;
+                    Check(entry.duration is >= 2 and <= 8 && (slays && location == null
+                        || category == "EnduresHardship" && location == next) && attitude == expectedAttitude,
+                        "Original CapturedByBandits changed its result, escape destination or entropy state: " + display);
+                    if (chinese)
+                        Check(display.EndsWith(StatusMark, StringComparison.Ordinal) && tomb.EndsWith(StatusMark, StringComparison.Ordinal)
+                            && !tomb[..^StatusMark.Length].Contains(StatusMark)
+                            && !Regex.IsMatch(Markup.Strip(display + tomb), @"[A-Za-z]|<undefined|=spice"),
+                            "CapturedByBandits did not produce a complete localized gospel and tomb: " + display + " / " + tomb);
+                }
+                output.WriteLine(JsonConvert.SerializeObject(new
+                {
+                    producer,
+                    domain,
+                    profession,
+                    seed,
+                    world = Stat.Rnd.Next(),
+                    choice = Stat.Rand.Next(),
+                    history = Stat.Rnd4.Next(),
+                    eventRandom = history.r.Next(),
+                    display,
+                    tomb,
+                    category,
+                    skyPronoun = sky ? (female ? "she" : "he") : null,
+                    duration = entry.duration,
+                    attitude,
+                    location,
+                    professionRank,
+                    professionKey,
+                    rankProjection = chariotRankProjection,
+                    guild,
+                    reveal,
+                    warItem,
+                    recordedName,
+                    warFaction,
+                    revealedItemLocation,
+                    renamedLocation,
+                    lostInBattle,
+                    existingTavernItem = existing,
+                    reigning,
+                    crowned,
+                    alive,
+                    weddingName,
+                    nextRegion,
+                    inspiredElement,
+                    weddingSpouse = weddingSpouse.Name,
+                    weddingFactionMember = weddingSpouse.FactionMember,
+                    colorName = war || tavern || marry || entry is ForgeItem ? annalColorInput.Name : null,
+                    colorArticle = war || tavern || marry || entry is ForgeItem ? annalColorInput.Article : null,
+                    colorOutput = war || tavern || marry || entry is ForgeItem ? annalColorInput.Output : null,
+                    relations = entry.addedListProperties,
+                    forgedItem,
+                    forgedAdjective,
+                    forgedNoun,
+                    forgedName,
+                    itemProjection = forgeItemProjection.FirstOrDefault().Display,
+                    picks = campfireSpicePicks.Select(pick => new { path = pick.Path, raw = pick.Raw }),
+                    fixedReads = annalFixedSpice.Select(pick => new { path = pick.Path, raw = pick.Raw }),
+                    projection = annalSpiceProjection?.Select(pick => new { path = pick.Path, raw = pick.Raw }),
+                }));
+                annalSpiceProjection = null;
+            }
+            foreach (string domain in elements)
+                for (int seed = 0; seed < 88; seed++)
+                    Run(nameof(InspiringExperience), new InspiringExperience(), domain, "glassblower", seed);
+            foreach (string domain in elements)
+                for (int seed = 0; seed < 128; seed++)
+                    Run(nameof(UnderWeirdSky), new UnderWeirdSky(), domain, "glassblower", seed);
+            var professions = ((JObject)HistoricSpice.root["professions"]).Properties().Select(profession => profession.Name)
+                .Append("unknown").Distinct(StringComparer.Ordinal).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+            for (int seed = 0; seed < 1536; seed++)
+                Run(nameof(ForgeItem), new ForgeItem(), elements[seed % elements.Length], professions[seed % professions.Length], seed);
+            roots["naming"] = new List<DataFile> { new DataFile { Path = Path.Combine(stock, "Naming.xml") } };
+            AccessTools.Method(typeof(NameStyles), "Init").Invoke(null, null);
+            Gender.Genders = new StringMap<Gender> {
+                ["male"] = new Gender("male", _Subjective: "he", _Objective: "him", _PossessiveAdjective: "his"),
+                ["female"] = new Gender("female", _Subjective: "she", _Objective: "her", _PossessiveAdjective: "her"),
+                ["neuter"] = new Gender("neuter", _Subjective: "it", _Objective: "it", _PossessiveAdjective: "its"),
+            };
+            factions.SetValue(null, new Dictionary<string, Faction> {
+                ["fixture"] = new Faction("fixture") { Visible = true, Old = true, DisplayName = "盐商会" },
+            });
+            foreach (string domain in elements)
+                for (int seed = 0; seed < 72; seed++)
+                {
+                    Run(nameof(BornAsHeir), new BornAsHeir(), domain, "glassblower", seed);
+                    Run(nameof(FoundAsBabe), new FoundAsBabe(), domain, "glassblower", seed);
+                    Run(nameof(SecretRitual), new SecretRitual((seed & 2) == 0 ? null : "苇原"), domain, "glassblower", seed);
+                    Run(nameof(CapturedByBandits), new CapturedByBandits(), domain, "glassblower", seed);
+                }
+            Console.WriteLine("Annal births: 1,584 original birth and foundling events, with paired draw and display receipts.");
+            Console.WriteLine("Annal ritual: 792 original events and native fixed spice field reads.");
+            Console.WriteLine("Annal bandits: 792 original capture events with the native result and entropy-state receipts.");
+            Console.WriteLine("Annal forge items: both surfaces consume the same recorded original item.");
+            Console.WriteLine("Forge item naming: 1,536 stock forge events with both profession paths and paired color inputs.");
+            factions.SetValue(null, new Dictionary<string, Faction> {
+                ["salt"] = new Faction("salt") { Visible = true, Old = true, DisplayName = "盐商会" },
+                ["reed"] = new Faction("reed") { Visible = true, Old = true, DisplayName = "苇民会" },
+            });
+            foreach (string domain in elements)
+                for (int seed = 0; seed < 96; seed++)
+                {
+                    Run(nameof(ChariotDrivesOffCliff), new ChariotDrivesOffCliff((seed & 2) == 0 ? null : "苇原"), domain, "glassblower", seed);
+                    Run(nameof(FoundGuild), new FoundGuild(), domain, professions[seed % professions.Length], seed);
+                }
+            for (int seed = 96; seed < 608; seed++)
+                Run(nameof(ChariotDrivesOffCliff), new ChariotDrivesOffCliff((seed & 2) == 0 ? null : "苇原"), elements[0], "glassblower", seed);
+            Console.WriteLine("Annal chariot and guild: 2,624 original events with fate, profession and location receipts.");
+            foreach (string domain in elements)
+                for (int seed = 0; seed < 80; seed++)
+                {
+                    Run(nameof(BattleItem), new BattleItem(), domain, "glassblower", seed);
+                    Run(nameof(RampageRegion), new RampageRegion((seed & 8) == 0 ? null : "苇原"), domain, "glassblower", seed);
+                }
+            Console.WriteLine("Annal battle and rampage: 1,760 original events with item, faction, location and title receipts.");
+            string factionPath = chinese ? Path.Combine(bundle, "QudZhBase.Factions.xml") : Path.Combine(stock, "Factions.xml");
+            var native = XElement.Load(factionPath).Elements("faction")
+                .Where(row => (string)row.Attribute("Name") is "Seekers" or "Entropic" or "Water").ToDictionary(
+                    row => (string)row.Attribute("Name"),
+                    row => new Faction((string)row.Attribute("Name"), DisplayName: (string)row.Attribute("DisplayName")) {
+                        FormatWithArticle = (bool?)row.Attribute("FormatWithArticle") == true,
+                    });
+            Check(native.Count == 3, "Missing stock faction names for battle item coloring.");
+            factions.SetValue(null, native);
+            foreach (string domain in elements)
+                for (int seed = 80; seed < 92; seed++)
+                    Run(nameof(BattleItem), new BattleItem(), domain, "glassblower", seed);
+            Console.WriteLine("Battle item naming: 1,012 stock battles with preserved item registration, paired color inputs and faction articles.");
+            foreach (string domain in elements)
+                for (int seed = 0; seed < 64; seed++)
+                    Run(nameof(LoseItemAtTavern), new LoseItemAtTavern((seed & 8) == 0 ? null : "苇原"), domain, "glassblower", seed);
+            Console.WriteLine("Tavern relics: 704 original events covering purchased and already owned items.");
+            foreach (string domain in elements)
+                for (int seed = 0; seed < 80; seed++)
+                    Run(nameof(Abdicate), new Abdicate(), domain, "glassblower", seed);
+            Console.WriteLine("Annal abdication: 880 original events covering accession and a reigning sultan's refusal.");
+            foreach (string domain in elements)
+                for (int seed = 0; seed < 80; seed++)
+                    Run(nameof(BloodyBattle), new BloodyBattle((seed & 8) == 0 ? null : "苇原"), domain, "glassblower", seed);
+            Console.WriteLine("Bloody battle: 880 original events with regional records, renamed locations and lost-item production.");
+            foreach (string domain in elements)
+                for (int seed = 0; seed < 128; seed++)
+                {
+                    string profession = (seed & 4) == 0 ? "unknown" : "glassblower";
+                    Run(nameof(ChallengeSultan), new ChallengeSultan(), domain, profession, seed);
+                    Run(nameof(LiberateCity), new LiberateCity(), domain, profession, seed);
+                }
+            for (int seed = 128; seed < 640; seed++)
+                Run(nameof(ChallengeSultan), new ChallengeSultan(), "chance", (seed & 4) == 0 ? "unknown" : "glassblower", seed);
+            Console.WriteLine("Sultan challenges and liberation: 3,328 original events with two narratives, survival and city records.");
+            foreach (string domain in elements)
+                for (int seed = 0; seed < 88; seed++)
+                {
+                    Run(nameof(FakedDeath), new FakedDeath(), domain, "glassblower", seed);
+                    Run(nameof(CorruptAdministrator), new CorruptAdministrator((seed & 4) == 0 ? null : "苇原"), domain, "glassblower", seed);
+                }
+            Console.WriteLine("Historical discovery: 2,904 original inspiration, false death and administrator events.");
+            factory.SetValue(null, weddingFactory);
+            var factionsByName = XElement.Load(factionPath).Elements("faction").ToDictionary(row => (string)row.Attribute("Name"));
+            var eligible = XElement.Load(Path.Combine(stock, "Factions.xml")).Elements("faction")
+                .Where(row => (bool?)row.Attribute("Old") != false && (bool?)row.Attribute("Visible") != false)
+                .Select(row => (string)row.Attribute("Name")).ToArray();
+            var weddingFactions = eligible.ToDictionary(name => name, name => new Faction(name,
+                DisplayName: (string)factionsByName[name].Attribute("DisplayName")) {
+                    FormatWithArticle = (bool?)factionsByName[name].Attribute("FormatWithArticle") == true,
+                });
+            factions.SetValue(null, weddingFactions);
+            resident.Tags["AssociatedFactions"] = string.Join(",", eligible);
+            foreach (string domain in elements)
+                for (int seed = 0; seed < 128; seed++)
+                    Run(nameof(Marry), new Marry(), domain, "glassblower", seed);
+            for (int seed = 128; seed < 640; seed++)
+                Run(nameof(Marry), new Marry(), elements[seed % elements.Length], "glassblower", seed);
+            Console.WriteLine("Marriage alliances: 1,920 original weddings with faction gifts, professions and bilingual display receipts.");
+            Console.WriteLine($"Marriage factions available: {weddingFactions.Count}.");
+        }
+        finally
+        {
+            game.sultanHistory = prior;
+            game.StringGameState = priorNameState;
+            factory.SetValue(null, priorFactory);
+            observeWeddingSpouse = false;
+            weddingSpouse = default;
+            MarkupShaders.PickerColors = priorColors;
+            Gender.Genders = priorGender;
+            factions.SetValue(null, priorFactions);
+            if (hadNaming)
+                roots["naming"] = priorNaming;
+            else
+                roots.Remove("naming");
+            for (int i = 0; i < styles.Length; i++)
+                styles[i].SetValue(null, priorStyles[i]);
+            campfireSpicePicks.Clear();
+            annalFixedSpice.Clear();
+            forgeItemProjection.Clear();
+            chariotRankProjection = null;
+            annalSpiceProjection = null;
+            fixture.UnpatchAll(fixture.Id);
+        }
+        Console.WriteLine("Annal spice pool audit: actual inspiration, sky and forge generators captured incoming pools, final narratives and random streams.");
     }
 
     private static bool HasChinese(string text) => text?.Any(c => c >= '\u3400' && c <= '\u9fff') == true;
@@ -1983,6 +4023,286 @@ internal static partial class QuestPreviewProbe
     private static List<string> regionDiscoveryActions;
     private static string relicRecoveryQuestId;
     private static JournalMapNote relicRecoveryLandmark;
+
+    private static List<string> openingStoryActions;
+    private static string openingStoryPlace;
+
+    private static bool HideOpeningProgress()
+    {
+        openingStoryActions.Add("hide");
+        return false;
+    }
+
+    private static void ObserveOpeningPopup(string Message, bool LogMessage)
+    {
+        Check(!string.IsNullOrEmpty(Message) && LogMessage, "The original opening popup lost its text or logging.");
+        openingStoryActions.Add("popup");
+    }
+
+    private static bool ObserveOpeningTutorial(string trigger)
+    {
+        Check(trigger == "OpeningStoryClosed", "The opening story changed its tutorial trigger.");
+        openingStoryActions.Add("tutorial");
+        return false;
+    }
+
+    private static bool ObserveOpeningAccomplishment(string VillageName)
+    {
+        openingStoryActions.Add("journal");
+        openingStoryPlace = VillageName;
+        return false;
+    }
+
+    private static void VerifyOpeningStoryPopup(bool chinese, string directory)
+    {
+        const string rawPlace = "Reedmere opening";
+        const string localized = "青苇村";
+        const string tutorialKey = "On the =day= of =month=, you scuttle down a dark shaft at the edge of a sunken trade path and arrive at a caravanserai. It's powdered in salt and dust from across the ribbon of time.";
+        var core = Blank<XRLCore>();
+        var game = Blank<XRLGame>();
+        core.Game = game;
+        game.TimeTicks = Calendar.TurnsPerDay * 15L;
+        game.ZoneManager = new ZoneManager();
+        game.RegisteredEvents = EventRegistry.Get();
+        var prior = (XRLCore.Core, lastPopup);
+        var fixture = new Harmony("hallelujahjeff.qud.zh.opening-popup.fixture");
+        void Prefix(Type type, string name, string call) => fixture.Patch(AccessTools.DeclaredMethod(type, name),
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), call)) { priority = Priority.First });
+        try
+        {
+            XRLCore.Core = core;
+            Prefix(typeof(Qud.UI.WorldGenerationScreen), nameof(Qud.UI.WorldGenerationScreen.HideWorldGenerationScreen), nameof(HideOpeningProgress));
+            Prefix(typeof(Popup), nameof(Popup.Show), nameof(ObserveOpeningPopup));
+            Prefix(typeof(TutorialManager), nameof(TutorialManager.OnTrigger), nameof(ObserveOpeningTutorial));
+            Prefix(typeof(OpeningStory), nameof(OpeningStory.AddAccomplishment), nameof(ObserveOpeningAccomplishment));
+            var entry = AccessTools.DeclaredMethod(typeof(OpeningStory), nameof(OpeningStory.HandleEvent), new[] { typeof(BeforeTakeActionEvent) });
+            var caption = AccessTools.DeclaredMethod(typeof(OpeningStoryCaptionPatch), "Record");
+            Check(PatchProcessor.GetCurrentInstructions(entry).Count(op => op.Calls(caption)) == 1,
+                "Opening location did not bind to its single stock journal call.");
+            using var receipt = new StreamWriter(Path.Combine(directory, "harmony-opening-popup-" + (chinese ? "zh" : "en") + ".jsonl"));
+            foreach (string route in new[] { "joppa", "alternate", "tutorial", "legacy", "explicit", "custom-name" })
+            {
+                bool joppa = route == "joppa";
+                bool custom = route == "custom-name";
+                var zone = new Zone(2, 2) { ZoneID = "JoppaWorld.4.5.1.1.10" };
+                string raw = joppa ? "Joppa" : rawPlace;
+                AccessTools.DeclaredField(typeof(Zone), "_DisplayName").SetValue(zone, raw);
+                game.BooleanGameState = new Dictionary<string, bool> { ["ZoneNamedByPlayer_" + zone.ZoneID] = custom };
+                game.StringGameState = new Dictionary<string, string>();
+                PlaceText.Remember(rawPlace, localized);
+                string text = route switch
+                {
+                    "tutorial" => Strings._S("IntroTutorial embarkIntroText", tutorialKey),
+                    "explicit" => chinese ? "指定正文 =day=。" : "Explicit text =day=.",
+                    _ => null,
+                };
+                if (!joppa)
+                    game.SetStringGameState("embark", "Other");
+                if (route is "legacy" or "explicit")
+                    game.SetStringGameState("embarkIntroTextID", chinese ? "旧正文 $village" : "Legacy text $village");
+                if (text != null)
+                    game.SetStringGameState("embarkIntroText", text);
+                var actor = CookbookObject("Opening fixture traveler", chinese ? "旅人" : "Traveler");
+                actor.Physics = new Physics { ParentObject = actor, _CurrentCell = zone.GetCell(0, 0) };
+                game.Player = new GamePlayer { _Body = actor };
+                var opening = actor.AddPart(new OpeningStory { ParentObject = actor }, DoRegistration: false);
+                openingStoryActions = new List<string>();
+                openingStoryPlace = null;
+                lastPopup = null;
+                Check(opening.HandleEvent(new BeforeTakeActionEvent()) && opening.Triggered && !actor.HasPart<OpeningStory>(),
+                    "The original one-time opening handler did not remove the part.");
+                string shown = lastPopup;
+                string place = chinese && !custom ? (joppa ? "乔帕" : localized) : raw;
+                Check(openingStoryActions.SequenceEqual(new[] { "hide", "popup", "tutorial", "journal" })
+                    && game.GetStringGameState("villageZeroName", null) == (joppa ? null : raw) && openingStoryPlace == place,
+                    "The original opening order, stored village name or journal caption changed: " + route + " / " + openingStoryPlace);
+                string expected = route switch
+                {
+                    "joppa" => chinese ? "{{green|乔帕}}" : "{{green|Joppa}}",
+                    "alternate" or "custom-name" => "{{g|" + place + "}}",
+                    "tutorial" => chinese ? "商队驿站" : "caravanserai",
+                    "legacy" => (chinese ? "旧正文 " : "Legacy text ") + raw,
+                    _ => chinese ? "指定正文" : "Explicit text",
+                };
+                Check(shown.Contains(expected) && !shown.Contains('=') && !shown.Contains('$')
+                    && (!custom || !shown.Contains("{{g|" + localized + "}}", StringComparison.Ordinal))
+                    && (route != "explicit" || !shown.Contains("Legacy", StringComparison.Ordinal)),
+                    "The original opening selected the wrong prose, name or date: " + route + " / " + shown);
+                lastPopup = null;
+                Check(opening.HandleEvent(new BeforeTakeActionEvent()) && lastPopup == null && openingStoryActions.Count == 4,
+                    "The original opening popup repeated after removal.");
+                receipt.WriteLine(JsonConvert.SerializeObject(new {
+                    route, raw, text = shown, place = openingStoryPlace, state = game.GetStringGameState("villageZeroName", null),
+                    actions = openingStoryActions, removed = !actor.HasPart<OpeningStory>(), repeated = lastPopup,
+                }));
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            (XRLCore.Core, lastPopup) = prior;
+            openingStoryPlace = null;
+            openingStoryActions = null;
+        }
+        Console.WriteLine("Opening popup: native Joppa, alternate, tutorial, legacy and explicit text, localized journal caption and one-time order.");
+    }
+
+    private sealed class RegionSurfaceZone(GameObject terrain) : Zone(5, 5)
+    {
+        public override GameObject GetWorldTerrainObject() => terrain;
+    }
+
+    private static JournalMapNote surfaceSecret;
+    private static bool allowSurfaceReveal;
+    private static string surfaceQuest;
+    private static int surfaceXp;
+    private static bool expectStockSurfaceMural;
+    private static int stockSurfaceWarnings;
+
+    private static bool SurfaceRevealEvent(Cell __instance, string ID, ref bool __result)
+    {
+        Check(__instance == regionDiscoveryWorld.GetCell(2, 3) && ID == "SultanReveal", "The surface triggered a different map event.");
+        regionDiscoveryActions.Add("cell");
+        __result = allowSurfaceReveal;
+        return false;
+    }
+
+    private static bool SurfaceMapNote(string secretId, ref JournalMapNote __result)
+    {
+        Check(secretId == surfaceSecret.ID, "The surface looked up a different secret.");
+        __result = surfaceSecret;
+        return false;
+    }
+
+    private static bool SurfaceRevealSecret(JournalMapNote note, bool silent, string LearnedFrom)
+    {
+        Check(note == surfaceSecret && !note.Revealed && !silent && LearnedFrom == null, "The surface changed its original secret reveal.");
+        regionDiscoveryActions.Add(lastPopup == null ? "secret" : "secret-after-popup");
+        note.Revealed = true;
+        return false;
+    }
+
+    private static bool SurfaceQuestCompletion(string questID)
+    {
+        surfaceQuest = questID;
+        regionDiscoveryActions.Add("quest");
+        return false;
+    }
+
+    private static bool SurfaceExperience(int Amount, ref int __result)
+    {
+        surfaceXp = Amount;
+        regionDiscoveryActions.Add("xp");
+        __result = Amount;
+        return false;
+    }
+
+    private static bool SurfaceFaction(ref Faction __result)
+    {
+        __result = new Faction { Name = "Pariahs", DisplayName = QuestText.IsChinese ? "贱民" : "pariahs", Plural = true };
+        return false;
+    }
+
+    private static void VerifySultanSurface(bool chinese, XRLGame game, string directory)
+    {
+        const string raw = "{{Y|Salt Hills}}";
+        const string regionKey = "sultanRegionReveal_" + raw;
+        string view = chinese ? "{{Y|盐丘}}" : raw;
+        var fixture = new Harmony("hallelujahjeff.qud.zh.sultan-surface.fixture");
+        void Prefix(MethodInfo original, string call) => fixture.Patch(original,
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), call)) { priority = Priority.First });
+        var priorQuests = (game.Quests, game.FinishedQuests, game.PlayerName);
+        var oldInt = game.IntGameState;
+        var prior = (regionDiscoveryWorld, regionDiscoveryActions, lastPopup);
+        try
+        {
+            PlaceText.Remember(raw, "{{Y|盐丘}}" + StatusMark);
+            regionDiscoveryWorld = new Zone(5, 5) { ZoneID = "JoppaWorld" };
+            regionDiscoveryActions = new List<string>();
+            game.FinishedQuests = new StringMap<Quest>();
+            game.PlayerName = chinese ? "苇旅者" : "Wayfarer";
+            Prefix(AccessTools.DeclaredMethod(typeof(ZoneManager), nameof(ZoneManager.GetZone), new[] { typeof(string) }), nameof(DiscoveryWorld));
+            Prefix(AccessTools.DeclaredMethod(typeof(Cell), nameof(Cell.FireEvent), new[] { typeof(string) }), nameof(SurfaceRevealEvent));
+            Prefix(AccessTools.DeclaredMethod(typeof(JournalAPI), nameof(JournalAPI.GetMapNote)), nameof(SurfaceMapNote));
+            Prefix(AccessTools.DeclaredMethod(typeof(JournalAPI), nameof(JournalAPI.RevealMapNote)), nameof(SurfaceRevealSecret));
+            Prefix(AccessTools.DeclaredMethod(typeof(XRLGame), nameof(XRLGame.CompleteQuest), new[] { typeof(string) }), nameof(SurfaceQuestCompletion));
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.AwardXP)), nameof(SurfaceExperience));
+            Prefix(AccessTools.DeclaredMethod(typeof(Factions), nameof(Factions.GetMostHated)), nameof(SurfaceFaction));
+            var surfaceMethod = AccessTools.DeclaredMethod(typeof(SultanRegionSurface), nameof(SultanRegionSurface.FireEvent));
+            var bind = AccessTools.DeclaredMethod(typeof(SultanSurfaceMuralPatch), "Bind");
+            Check(PatchProcessor.GetCurrentInstructions(surfaceMethod).Count(op => op.Calls(bind)) == 1,
+                "The original XP mural did not bind to its missing-place argument adapter.");
+            using var rows = new StreamWriter(Path.Combine(directory, "harmony-sultan-surface-" + (chinese ? "zh" : "en") + ".jsonl"));
+            foreach (string route in new[] { "quest", "xp", "veto", "no-text" })
+            {
+                var terrain = CookbookObject("Surface terrain fixture", "terrain");
+                var zone = new RegionSurfaceZone(terrain) { ZoneID = "JoppaWorld.2.3.1.1.10" };
+                AccessTools.Field(typeof(Zone), "_NewTier").SetValue(zone, 3);
+                var owner = CookbookObject("Sultan surface fixture", "surface");
+                owner.Physics = new Physics { ParentObject = owner, _CurrentCell = zone.GetCell(0, 0) };
+                surfaceSecret = new JournalMapNote { ID = "sultan-surface-note", Text = raw, ZoneID = zone.ZoneID };
+                string reveal = Strings._T("You discover =regionName=.").SetArgument("regionName", view).ToString();
+                var surface = new SultanRegionSurface {
+                    ParentObject = owner, RegionName = raw, RevealLocation = new Vector2i(2, 3), RevealKey = regionKey,
+                    RevealSecret = surfaceSecret.ID, RevealString = route == "no-text" ? null : reveal,
+                };
+                game.Quests = new StringMap<Quest>();
+                bool quest = route == "quest";
+                if (quest)
+                    game.Quests["Visit " + raw] = new Quest { Name = "Visit " + raw };
+                game.IntGameState = new Dictionary<string, int>();
+                allowSurfaceReveal = route != "veto";
+                surfaceQuest = null;
+                surfaceXp = 0;
+                lastPopup = null;
+                visitRecords.Clear();
+                regionDiscoveryActions.Clear();
+                Stat.Rnd = new Random(418);
+                Stat.Rand = new Random(419);
+                Stat.Rnd4 = new Random(420);
+                expectStockSurfaceMural = !chinese && !quest;
+                stockSurfaceWarnings = 0;
+                Check(surface.FireEvent(Event.New("EnteredCell")) && visitRecords.Count == 1, "The original surface did not record its visit.");
+                Check(stockSurfaceWarnings == (expectStockSurfaceMural ? 1 : 0), "The original English XP mural diagnostic changed.");
+                expectStockSurfaceMural = false;
+                var record = visitRecords[0];
+                string shown = lastPopup;
+                bool popup = route is "quest" or "xp";
+                var actions = regionDiscoveryActions.ToArray();
+                Check(shown == (popup ? reveal : null) && (!popup || lastPopupLogged) && surfaceSecret.Revealed
+                    && terrain.GetStringProperty("MinimapColor") == "g"
+                    && actions.SequenceEqual(new[] { quest ? "quest" : "xp", "cell", popup ? "secret-after-popup" : "secret" })
+                    && surfaceQuest == (quest ? "Visit " + raw : null) && surfaceXp == (quest ? 0 : 750)
+                    && game.GetIntGameState("Visited_" + raw) == 1 && game.GetIntGameState(regionKey) == 1
+                    && surface.RegionName == raw && surfaceSecret.Text == raw,
+                    "The original surface changed its popup gate, XP, map identity, secret or color: " + route + " / " + shown);
+                Check(new[] { record.Text, record.Gospel }.All(text => text.Contains(view)) && (chinese || quest ? record.Mural.Contains(view) : stockSurfaceWarnings == 1)
+                    && (!chinese || new[] { record.Text, record.Mural, record.Gospel }.All(text => !text.Contains(raw) && text.EndsWith(StatusMark))),
+                    "A Sultan visit kept an unlocalized title or lost the review mark: " + record);
+                lastPopup = null;
+                regionDiscoveryActions.Clear();
+                surface.FireEvent(Event.New("EnteredCell"));
+                Check(lastPopup == null && visitRecords.Count == 1 && regionDiscoveryActions.SequenceEqual(quest ? new[] { "quest" } : Array.Empty<string>()),
+                    "The original one-time surface finding repeated its journal, popup or reveal event.");
+                rows.WriteLine(JsonConvert.SerializeObject(new {
+                    route, raw, shown, actions, record.Text, record.Mural, record.Gospel, xp = surfaceXp,
+                    quest = surfaceQuest, reveal = surfaceSecret.Revealed, color = terrain.GetStringProperty("MinimapColor"), warnings = stockSurfaceWarnings,
+                    world = Stat.Rnd.Next(), choice = Stat.Rand.Next(),
+                }));
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            (game.Quests, game.FinishedQuests, game.PlayerName) = priorQuests;
+            game.IntGameState = oldInt;
+            (regionDiscoveryWorld, regionDiscoveryActions, lastPopup) = prior;
+            surfaceSecret = null;
+            surfaceQuest = null;
+            expectStockSurfaceMural = false;
+        }
+        Console.WriteLine("Sultan surface: stock enter, quest and XP paths, localized visit labels, conditional popup and secret order.");
+    }
 
     private static bool RecoveryLandmark(ref JournalMapNote __result)
     {
@@ -2028,7 +4348,7 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
-    private static void VerifyZoneVisitRecords(bool chinese, string directory)
+    private static void VerifyZoneVisitRecords(bool chinese, string directory, string bundle)
     {
         var harmony = new Harmony("hallelujahjeff.qud.zh.zone-visit.fixture");
         void Prefix(MethodBase target, string adapter) => harmony.Patch(target,
@@ -2157,6 +4477,10 @@ internal static partial class QuestPreviewProbe
                 Check(visitRecords.Count == 0, "A repeat location visit bypassed its original gate: " + landmark.Zone);
             }
             VerifyEntryLog();
+            var locale = Blank<ModInfo>();
+            locale.ID = ScopedStringLoadPatch.ModId;
+            WithProbeStringLayer(chinese, () => new[] { Path.Combine(bundle, "QudZhBase.Strings.zh.xml") },
+                () => VerifySultanSurface(chinese, game, directory), locale, standaloneOnly: true);
             VerifyRegionDiscovery();
             VerifyRelicQuest();
             File.WriteAllLines(Path.Combine(directory, "harmony-zone-visits-" + (chinese ? "zh" : "en") + ".csv"), results);

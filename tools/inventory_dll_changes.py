@@ -41,7 +41,11 @@ def main():
                         help="Reuse a verified inventory directory for the same DLLs and catalog.")
     parser.add_argument("--output-directory", type=Path, default=REPO / "local/dll-inventory",
                         help="Keep inventories for successive checked DLL releases in separate directories.")
+    parser.add_argument("--method-operands", action="store_true",
+                        help="Export changed string operands and calls from both method bodies.")
     args = parser.parse_args()
+    if args.reuse_inventory and args.method_operands:
+        parser.error("--method-operands requires a fresh binary scan")
     research = args.game.resolve() / "LocalizationResearch/LocalizationResearch"
     release = args.release.resolve()
     template = research / "TemplateGeneration/TemplatePatch-2.0.212.32"
@@ -60,6 +64,9 @@ def main():
     report_dir = args.output_directory.resolve()
     report_dir.mkdir(parents=True, exist_ok=True)
     table = report_dir / "DLL代码变更清单.csv"
+    operands = report_dir / "方法IL调用与文本差异.csv"
+    literal_insertions = report_dir / "归档固定查表原始调用.csv"
+    effect_display = report_dir / "归档效果标题固定分支.csv"
     if args.reuse_inventory:
         prior = args.reuse_inventory.resolve()
         cached = prior / table.name
@@ -85,7 +92,10 @@ def main():
         subprocess.run([dotnet, csc, "/nologo", "/nostdlib+", "/utf8output", f"/out:{program}",
                         *(f"/reference:{file}" for file in sorted(framework.glob("*.dll"))),
                         f"/reference:{build_dir / 'Mono.Cecil.dll'}", Path(__file__).with_name("DllChangeInventory.cs")], check=True)
-        subprocess.run([dotnet, program, stock, patched, build_dir / "PatchBuilder.dll", table], check=True)
+        command = [dotnet, program, stock, patched, build_dir / "PatchBuilder.dll", table]
+        if args.method_operands:
+            command.extend((operands, literal_insertions, effect_display))
+        subprocess.run(command, check=True)
 
     with table.open(encoding="utf-8", newline="") as source:
         rows = list(csv.DictReader(source))
@@ -102,6 +112,10 @@ def main():
               "catalog_sha256": build["xml_sha256"], "inventory_sha256": digest(table),
               "changes": [{"kind": kind, "change": change, "count": count}
                           for (kind, change), count in sorted(totals.items())]}
+    if args.method_operands:
+        report["method_operands_sha256"] = digest(operands)
+        report["literal_insertions_sha256"] = digest(literal_insertions)
+        report["effect_display_literals_sha256"] = digest(effect_display)
     (report_dir / "inventory.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(table)
     if args.harmony_targets:

@@ -6,6 +6,8 @@ using System.Reflection;
 using System.Xml;
 using System.Xml.Linq;
 using HarmonyLib;
+using ClassicInterfaceText = HallelujahJeff.QudZhWorkshopProbe.ClassicInterfaceText;
+using NarrativeRoutePatch = HallelujahJeff.QudZhWorkshopProbe.NarrativeRoutePatch;
 using XRL;
 using XRL.Blueprints;
 using XRL.Collections;
@@ -17,7 +19,9 @@ using XRL.World;
 using XRL.World.Anatomy;
 using XRL.World.Capabilities;
 using XRL.World.Effects;
+using XRL.World.Loaders;
 using XRL.World.Parts;
+using XRL.World.Parts.Skill;
 using XRL.World.Text;
 using XRL.World.Units;
 using Cudgel_Conk = XRL.World.Parts.Skill.Cudgel_Conk;
@@ -82,23 +86,34 @@ internal static partial class QuestPreviewProbe
             Prefix(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.PerformMentalAttack), nameof(CountStareAttack));
             target.Brain = new Brain { ParentObject = target };
             other.Brain = new Brain { ParentObject = other };
+            string targetName = narrativeNames[target];
+            string otherName = narrativeNames[other];
             var cell = new Cell();
             cell.Objects.Add(target);
             foreach (bool multi in new[] { false, true })
             {
                 if (multi)
+                {
                     cell.Objects.Add(other);
+                    if (chinese)
+                    {
+                        narrativeNames[target] = "{{r|裂角首领〔本轮〕}}";
+                        narrativeNames[other] = "{{Y|玻璃人〔第3轮〕}}";
+                    }
+                }
                 narrativeOutput.Clear();
                 stareAttacks = new List<GameObject>();
                 int affected = Persuasion_MenacingStare.ApplyStare(player, cell, "1d8", 0);
                 var output = narrativeOutput.Single();
                 string expected = chinese
-                    ? (multi ? "你恶狠狠地盯着{{r|裂角}}、{{Y|玻璃}}。" : "你恶狠狠地盯着{{r|裂角}}。")
+                    ? (multi ? "你恶狠狠地盯着{{r|裂角首领}}、{{Y|玻璃人}}。" : "你恶狠狠地盯着{{r|裂角}}。")
                     : "You stare at " + Grammar.MakeAndList(cell.Objects, DefiniteArticles: true, Serial: true, Reflexive: true) + " menacingly.";
                 Check(output.Text == expected && affected == 1 && stareAttacks.SequenceEqual(cell.Objects),
                     "Menacing Stare changed the display, target order, or result count: " + output.Text + " / " + expected);
                 record(multi ? "LOC-005418" : "LOC-005420", "Persuasion_MenacingStare.ApplyStare", "original target selection", output.Text);
             }
+            narrativeNames[target] = targetName;
+            narrativeNames[other] = otherName;
             narrativeOutput.Clear();
             stareAttacks.Clear();
             Check(Persuasion_MenacingStare.ApplyStare(player, new Cell(), "1d8", 0) == 0
@@ -439,7 +454,7 @@ internal static partial class QuestPreviewProbe
                 }
                 if (site == "LOC-003055")
                     return (string)encodeCount.Invoke(null, new[] { site, payload });
-                if (site == "LOC-003452" || site == "LOC-004355" || site == "LOC-004360" || site == "LOC-005418" || site == "LOC-005477")
+                if (site is "LOC-003452" or "LOC-004125" or "LOC-004355" or "LOC-004360" or "LOC-004477" or "LOC-005418" or "LOC-005477")
                     return (string)encodeName.Invoke(null, new[] { site, payload });
                 return (string)encode.Invoke(null, new object[] { site });
             }
@@ -504,11 +519,18 @@ internal static partial class QuestPreviewProbe
                     "LOC-003304" => "left hand",
                     "LOC-003452" => "into",
                     "LOC-004560" or "LOC-004568" or "LOC-004576" or "LOC-004584" => null,
-                    "LOC-005320" => "on the head", "LOC-006073" => "but don't seem to retain any of it", _ => "{{Y|藻类炖菜}}",
+                    "LOC-004471" => "{{Y|藻类炖菜}}〔本轮〕", "LOC-005320" => "on the head",
+                    "LOC-006073" => "but don't seem to retain any of it", _ => "{{Y|藻类炖菜}}",
                 };
                 var original = Render(Args(subject, verb, prep, extra, visible: true, objectOverride: targetOverride, popup: true));
+                var namesBeforeRepair = (narrativeNames[witness], narrativeNames[target]);
+                if (chinese && row.Loc is ("LOC-003467" or "LOC-004471" or "LOC-005331" or "LOC-005343" or "LOC-005354"
+                    or "LOC-005523" or "LOC-005534" or "LOC-005540" or "LOC-005546" or "LOC-005556"
+                    or "LOC-005950" or "LOC-005956" or "LOC-005962" or "LOC-005968" or "LOC-006073"))
+                    (narrativeNames[witness], narrativeNames[target]) = ("{{G|旅人}}", "{{r|裂角}}");
                 var output = Render(Args(subject, verb, prep, extra, row.Loc, visible: true,
                     objectOverride: targetOverride, popup: true, payload: payload));
+                (narrativeNames[witness], narrativeNames[target]) = namesBeforeRepair;
                 string key = row.Loc + (row.Loc switch
                 {
                     "LOC-005320" => ":single", "LOC-004280" => ":reflect", "LOC-005556" => ":Dive",
@@ -519,7 +541,8 @@ internal static partial class QuestPreviewProbe
                     "LOC-001172" or "LOC-003304" => "左手", "LOC-002884" => "{{B|克隆液}}", _ => "",
                 };
                 string expected = rows[key].Replace("=actor=", subject == player ? "你" : "{{G|旅人}}")
-                    .Replace("=target=", subject == targetOverride ? "自己" : "{{r|裂角}}")
+                    .Replace("=target=", row.Loc == "LOC-006073" ? subject == targetOverride ? "自己身上" : "{{r|裂角}}中"
+                        : subject == targetOverride ? "自己" : "{{r|裂角}}")
                     .Replace("=direction=", row.Loc == "LOC-005562" ? "向南" : "")
                     .Replace("=amount=", "27").Replace("=recipe=", "{{Y|藻类炖菜}}")
                     .Replace("=count=", "3").Replace("=shieldName=", "自己的{{G|盾牌}}")
@@ -531,6 +554,66 @@ internal static partial class QuestPreviewProbe
                 Record(row.Loc, row.Name, "verified", output.Text);
             }
 
+            var (previousWitness, previousWater) = (narrativeNames[witness], narrativeNames[target]);
+            const string unretainedCharge = "LOC-006073";
+            const string chargeTail = "but don't seem to retain any of it";
+            narrativeNames[witness] = "{{G|旅人}}";
+            narrativeNames[target] = "{{r|充电瓶〔本轮〕}}";
+            foreach (var (origin, source) in new[] { (witness, "自己身上"), (player, "你身上"), (target, "{{r|充电瓶}}中") })
+            {
+                var rawCharge = Render(Args(witness, "drink", "the juice from", chargeTail, visible: true, objectOverride: origin));
+                var shownCharge = Render(Args(witness, "drink", "the juice from", chargeTail, unretainedCharge, visible: true, objectOverride: origin));
+                string expectedCharge = rows[unretainedCharge].Replace("=actor=", "{{G|旅人}}").Replace("=target=", source);
+                Check(shownCharge.Text == (chinese ? expectedCharge : rawCharge.Text),
+                    "Electrical charge lost the original source category, color or fallback: " + shownCharge.Text);
+            }
+            (narrativeNames[witness], narrativeNames[target]) = (previousWitness, previousWater);
+            Console.WriteLine("Archived unretained charge: self, player and actual item slots, color and English fallback.");
+
+            narrativeNames[witness] = "{{G|旅人}}'s {{C|旅伴〔本轮〕}}";
+            narrativeNames[target] = "the {{b|水池〔本轮〕}}";
+            var carriedEmerge = Render(Args(witness, "emerge", "from", visible: true));
+            var projectedEmerge = Render(Args(witness, "emerge", "from", site: "LOC-002417", visible: true));
+            (narrativeNames[witness], narrativeNames[target]) = (previousWitness, previousWater);
+            Check(carriedEmerge.Text.Contains("'s")
+                && projectedEmerge.Text == (chinese ? "{{G|旅人}}的{{C|旅伴}}从{{b|水池}}中浮了出来。" + StatusMark : carriedEmerge.Text),
+                "The archived submersion outlet lost its colored owner, named water or English fallback: " + projectedEmerge.Text);
+            Console.WriteLine("Archived submersion emergence: original narration outlet, colored possessive actor, named water and English fallback.");
+
+            narrativeNames[witness] = "{{G|旅人}}'s {{C|旅伴〔本轮〕}}";
+            const string refill = "with {{B|克隆液〔本轮〕}}";
+            var originalRefill = Render(Args(witness, "resupply", extra: refill, visible: true));
+            var translatedRefill = Render(Args(witness, "resupply", extra: refill, site: "LOC-002884", visible: true));
+            narrativeNames[witness] = previousWitness;
+            string expectedRefill = rows["LOC-002884"].Replace("=actor=", "{{G|旅人}}的{{C|旅伴}}")
+                .Replace("=target=", "{{r|裂角}}").Replace("=detail=", "{{B|克隆液}}");
+            Check(translatedRefill.Text == (chinese ? expectedRefill : originalRefill.Text),
+                "The archived cloneling refill lost its colored possessive or retained an embedded review mark: " + translatedRefill.Text);
+            Console.WriteLine("Archived cloneling resupply: original narration outlet, colored holder and liquid, trimmed review marks and English.");
+
+            narrativeNames[target] = "the {{G|主人}}'s {{r|吞没者〔本轮〕}}";
+            var originalEngulf = Render(Args(witness, "are", "engulfed by", visible: true));
+            var translatedEngulf = Render(Args(witness, "are", "engulfed by", site: "LOC-003049", visible: true));
+            narrativeNames[target] = previousWater;
+            string expectedEngulf = rows["LOC-003049"].Replace("=actor=", "{{G|旅人}}")
+                .Replace("=target=", "{{G|主人}}的{{r|吞没者}}").Replace("=direction=", "");
+            Check(translatedEngulf.Text == (chinese ? expectedEngulf : originalEngulf.Text),
+                "The original engulfment outcome retained an English possessive or lost its target colors: " + translatedEngulf.Text);
+            Console.WriteLine("Archived engulfment success: native two-object narration, colored owned engulfer and English fallback.");
+
+            narrativeNames[witness] = "{{G|林客}}'s {{C|伙伴〔本轮〕}}";
+            foreach (var (site, verb, preposition) in new[] { ("LOC-003152", "absorb", "a chord of"), ("LOC-003171", "pet", (string)null) })
+            {
+                var stockAction = Render(Args(witness, verb, preposition, visible: true));
+                var localizedAction = Render(Args(witness, verb, preposition, site: site, visible: true));
+                string expectedAction = rows[site].Replace("=actor=", "{{G|林客}}的{{C|伙伴}}")
+                    .Replace("=target=", "{{r|裂角}}").Replace("=direction=", "");
+                Check(localizedAction.Text == (chinese ? expectedAction : stockAction.Text),
+                    "The original action omitted its colored holder or left an English possessive: " + site + " / " + localizedAction.Text);
+            }
+            narrativeNames[witness] = previousWitness;
+            Console.WriteLine("Archived pet and Nephal chord actions: original narration outlets, colored holders and English fallback.");
+
             foreach (var (who, wearer, expected) in new[] {
                 (witness, player, "{{G|旅人}}闪着微光，在你的手中成形。"),
                 (player, witness, "你闪着微光，在{{G|旅人}}的手中成形。"),
@@ -541,6 +624,8 @@ internal static partial class QuestPreviewProbe
                 Check(localized.Text == (chinese ? expected : src.Text) && localized.Source == src.Source,
                     "The thrown-weapon slot lost its owner, hand phrase or English fallback: " + localized.Text);
             }
+
+            VerifySelfWarming(chinese, auditDirectory, Object(), Object(), Object());
 
             string expectedThorns = chinese ? "你用神经棘刺刺了{{r|裂角}}一下。" : "You prick a {{r|裂角}} with your neuronal thorns.";
             var playerThorns = Render(Args(player, "prick", extra: "with your neuronal thorns", site: "LOC-002875"));
@@ -597,12 +682,40 @@ internal static partial class QuestPreviewProbe
             Check(unsupported.Text == Render(Args(witness, "custom spawn", visible: true)).Text, "A custom spawn verb lost its fallback.");
             var unknown = Render(Args(player, "test", site: "LOC-unknown"));
             Check(unknown.Text == "You test a {{r|裂角}}.", "Missing key did not return the original builder.");
+            string jumpTargetName = narrativeNames[target];
+            if (chinese)
+                narrativeNames[target] = "{{r|裂角〔本轮〕}}";
             var away = Render(Args(player, "rocket jump", "at", site: "LOC-005556"));
+            var archivedJump = Render(Args(player, "火箭跳", "at", site: "LOC-005556"));
+            narrativeNames[target] = jumpTargetName;
             var set = Render(Args(player, "lay", site: "LOC-004926"));
             var reflect = Render(Args(player, "reflect", site: "LOC-005900"));
             if (chinese)
-                Check(away.Text == "你借助火箭助推跃向{{r|裂角}}！" && set.Text == "你布设了{{r|裂角}}。" + StatusMark
+                Check(away.Text == "你借助火箭助推跃向{{r|裂角}}！" && archivedJump == away && set.Text == "你布设了{{r|裂角}}。" + StatusMark
                     && reflect.Text == "你反射了{{r|裂角}}！" + StatusMark, "A dynamic explicit target did not select its stock verb.");
+            Console.WriteLine("Archived jump action: both rocket jump inputs and unmarked visible target.");
+
+            var beforeChargeNames = (narrativeNames[witness], narrativeNames[target]);
+            var beforeChargeHolder = witness.Physics.InInventory;
+            try
+            {
+                (narrativeNames[witness], narrativeNames[target]) = ("{{G|大角〔本轮〕}}", "{{r|拦路者〔第2轮〕}}");
+                witness.Physics.InInventory = player;
+                foreach (string site in new[] { "LOC-005950", "LOC-005956", "LOC-005962", "LOC-005968" })
+                {
+                    var stock = Render(Args(witness, "be", "blocked by", visible: true));
+                    var blocked = Render(Args(witness, "be", "blocked by", site: site, visible: true));
+                    string expected = rows[site].Replace("=actor=", "你的{{G|大角}}").Replace("=target=", "{{r|拦路者}}");
+                    Check(blocked.Text == (chinese ? expected : stock.Text) && blocked.Good == stock.Good && blocked.Bad == stock.Bad,
+                        "The archived blocked charge changed its actual owner, target, or call options.");
+                }
+            }
+            finally
+            {
+                (narrativeNames[witness], narrativeNames[target]) = beforeChargeNames;
+                witness.Physics.InInventory = beforeChargeHolder;
+            }
+            Console.WriteLine("Archived blocked charge: four original routes, actual holder and blocker names, and English fallback.");
 
             string targetBlueprint = target.Blueprint;
             var targetRender = target.Render;
@@ -700,15 +813,73 @@ internal static partial class QuestPreviewProbe
 
             foreach (var row in actorRules)
                 VerifyRoute(row, row.Loc == "LOC-003093" ? encodeRank
-                    : row.Loc == "LOC-004355" || row.Loc == "LOC-004360" || row.Loc == "LOC-005418" ? encodeName : encode);
+                    : row.Loc == "LOC-004125" ? AccessTools.DeclaredMethod(router, "EncodePricked")
+                    : row.Loc == "LOC-004477" ? AccessTools.DeclaredMethod(router, "EncodeTaunt")
+                    : row.Loc == "LOC-005418" ? AccessTools.DeclaredMethod(router, "EncodeStare")
+                    : row.Loc == "LOC-005313" ? AccessTools.DeclaredMethod(router, "EncodeBludgeon")
+                    : row.Loc == "LOC-005974" ? AccessTools.DeclaredMethod(router, "EncodeChargeShove")
+                    : row.Loc == "LOC-004355" || row.Loc == "LOC-004360" ? encodeName : encode);
             VerifyActorNarration(chinese, auditDirectory, rows, actorRules, player, witness, target, EncodeSite, router, productsPatch);
-            VerifyPeripheralNarration(chinese, target, Record);
+            var configuredBlueprints = LoadConfiguredNotices(chinese, gameData,
+                Path.Combine(Path.GetDirectoryName(catalog), "QudZhBase.Objects.xml"),
+                new HashSet<string> { "Gorged Growth", "Mirrorshades" });
+            VerifyPeripheralNarration(chinese, target, configuredBlueprints["Gorged Growth"], Record);
+            var reflectFixture = new Harmony("qud.zh.mirrorshades.reflection");
+            var priorRandom = (Stat.Rand, Stat.Rnd);
+            var mirror = Object();
+            mirror.SetBlueprint(new GameObjectBlueprint { Name = "Mirrorshades" });
+            string mirrorName = chinese ? "{{mirrorshades|镜面墨镜}}" : "{{mirrorshades|mirrorshades}}";
+            mirror.Render = new Render { DisplayName = mirrorName };
+            narrativeNames[mirror] = "the " + mirrorName;
+            try
+            {
+                reflectFixture.Patch(AccessTools.DeclaredMethod(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.PlayWorldSound)),
+                    prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(SkipConsumedUi)));
+                var reflection = InitializeConfiguredPart(configuredBlueprints["Mirrorshades"], new RefractLight { ParentObject = mirror });
+                Check(reflection.Chance == 1 && reflection.RetroVariance == "1d121-61"
+                    && reflection.Verb == (chinese ? "反射" : "reflect"), "The mirror blueprint changed its optical settings.");
+                Event hit = null;
+                int seed = 0;
+                for (; seed < 1024; seed++)
+                {
+                    Stat.Rand = new Random(seed);
+                    Stat.Rnd = new Random(seed);
+                    var attempt = Event.New("RefractLight", "Angle", 20f);
+                    if (!reflection.FireEvent(attempt))
+                    {
+                        hit = attempt;
+                        break;
+                    }
+                    Check(attempt.GetGameObjectParameter("By") == null && attempt.GetStringParameter("Verb") == null,
+                        "A failed stock reflection modified the projectile event.");
+                }
+                Check(hit != null && hit.GetGameObjectParameter("By") == mirror && hit.GetStringParameter("Verb") == reflection.Verb
+                    && hit.GetIntParameter("Direction") is >= 140 and <= 260,
+                    "The stock reflection did not keep its source, direction or configured verb.");
+                string verb = hit.GetStringParameter("Verb");
+                var normal = Render(Args(mirror, verb, visible: true));
+                var localized = Render(Args(mirror, verb, site: "LOC-004280", visible: true));
+                Check(localized.Text == (chinese ? mirrorName + "反射了{{r|裂角}}！" + StatusMark : normal.Text)
+                    && (localized.Source, localized.Color, localized.Popup) == (normal.Source, normal.Color, normal.Popup),
+                    "The loaded reflection verb did not reach the original missile display: " + localized.Text);
+                Record("LOC-015530", "Mirrorshades.RefractLight", "verified configured", localized.Text);
+                File.WriteAllText(Path.Combine(auditDirectory, "harmony-mirrorshades-" + (chinese ? "zh" : "en") + ".jsonl"),
+                    Newtonsoft.Json.JsonConvert.SerializeObject(new { seed, angle = hit.GetIntParameter("Direction"), verb, display = localized.Text }) + "\n");
+            }
+            finally
+            {
+                reflectFixture.UnpatchAll(reflectFixture.Id);
+                (Stat.Rand, Stat.Rnd) = priorRandom;
+                narrativeNames.Remove(mirror);
+            }
+            Console.WriteLine("Configured growth and mirrorshades: baked blueprint fields, original expiration and seeded reflection.");
             foreach (var row in dualRules)
                 VerifyRoute(row, encode);
             var releases = ((int Caller, int Destination, int Offset, string Name, string Loc)[])
                 AccessTools.Field(rulesType, "ReleaseRules").GetValue(null);
             VerifyDualNarration(chinese, rows, dualRules, releases, player, witness, target, other, EncodeSite, Record);
             VerifyContainerStorage(chinese, player, target, other, Record);
+            VerifyRepairBayNotice(chinese, Object, Record);
             VerifyItemConversions(chinese, gameData, Object, Record);
             VerifyRewardAndStareRoutes(chinese, player, target, other, Record);
         }
@@ -723,6 +894,199 @@ internal static partial class QuestPreviewProbe
         }
         File.WriteAllLines(Path.Combine(auditDirectory, "harmony-didxtoy-" + (chinese ? "zh" : "en") + ".csv"), audit);
         Console.WriteLine($"DidXToY: {rules.Length - actorRules.Length - dualRules.Length} original call sites and rendered outputs; visibility, color and fallback passed.");
+    }
+
+    private static void VerifySelfWarming(bool chinese, string directory, GameObject player, GameObject witness, GameObject hidden)
+    {
+        var oldVisibility = visibleNarrationFixture;
+        var oldPlayer = The.Game.Player._Body;
+        using var receipt = new StreamWriter(Path.Combine(directory, "harmony-self-warming-" + (chinese ? "zh" : "en") + ".jsonl"));
+        try
+        {
+            The.Game.Player._Body = player;
+            visibleNarrationFixture = witness;
+            narrativeNames[witness] = chinese ? "The {{G|旅人}}" : "The {{G|traveler}}";
+            foreach (var (route, actor, initial, cooldown, percent, expectedHeat, expectedCooldown, display) in new[]
+            {
+                ("player", player, -150, 0, true, -120, 1, chinese ? "你振动身体给自己取暖！" : "You vibrate to warm yourself!"),
+                ("witness", witness, -150, 0, false, -90, 1, chinese ? "{{G|旅人}}振动身体给自己取暖！" : "The {{G|traveler}} vibrates to warm itself!"),
+                ("hidden", hidden, -150, 1, true, -120, 1, (string)null),
+                ("cooldown", player, -150, 2, true, -150, 1, (string)null),
+                ("already-warm", player, -70, 0, true, -70, 0, (string)null),
+                ("configured", player, -150, 0, true, -120, 1, "You hum to warm yourself!"),
+            })
+            {
+                var part = new HeatSelfOnFreeze { ParentObject = actor, HeatCooldown = cooldown, AmountIsPercentage = percent };
+                if (route == "configured")
+                    part.HeatVerb = "hum";
+                var physics = actor.Physics;
+                actor.GenderName = "neuter";
+                physics.IsReal = true;
+                physics.SpecificHeat = 1;
+                physics.BrittleTemperature = -100;
+                physics.FreezeTemperature = -1000;
+                physics.FlameTemperature = 200;
+                physics.VaporTemperature = 400;
+                physics.Temperature = initial;
+                physics.WasFrozen = initial <= physics.BrittleTemperature;
+                narrativeOutput.Clear();
+                bool continued = part.FireEvent(Event.New("BeginTakeAction"));
+                Check(continued && part.HeatVerb == (route == "configured" ? "hum" : "vibrate")
+                    && part.HeatCooldown == expectedCooldown && physics.Temperature == expectedHeat,
+                    $"The original self-warming event changed temperature or cooldown: {route} / {continued}, {part.HeatCooldown}, {physics.Temperature}");
+                string message = null;
+                if (display == null)
+                    Check(narrativeOutput.Count == 0, "A silent self-warming route emitted a message: " + route);
+                else
+                {
+                    var notice = narrativeOutput.Single();
+                    message = notice.Text;
+                    Check((notice.Source, notice.Good, notice.Bad, notice.Color, notice.Popup, notice.Dialog, notice.Expectation)
+                        == (actor, actor, null, ' ', false, false, null) && message == display,
+                        "The original self-warming use lost its subject, reflexive or log options: " + route + " / " + message);
+                }
+                receipt.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                {
+                    route, initial, cooldown, percent, continued, verb = part.HeatVerb,
+                    heat = physics.Temperature, next = part.HeatCooldown, message,
+                }));
+            }
+        }
+        finally
+        {
+            The.Game.Player._Body = oldPlayer;
+            visibleNarrationFixture = oldVisibility;
+            narrativeNames.Remove(witness);
+            narrativeOutput.Clear();
+        }
+        Console.WriteLine("Self-warming: original default verb, player and witness logs, visibility, thawing and cooldown.");
+    }
+
+    private const string HarvestProduct = "Probe Harvest Product";
+    private static string harvestProductName;
+    private static int harvestEnergy;
+    private static List<(GameObject Source, string Text, char Color, bool Dialog, bool Popup, GameObject Good, string Legacy)> harvestMessages;
+
+    private static bool PickHarvestProduct(string PopulationName, ref PopulationResult __result)
+    {
+        if (PopulationName != "ProbeHarvestTable")
+            return true;
+        __result = new PopulationResult(HarvestProduct);
+        return false;
+    }
+
+    private static bool CreateHarvestProduct(string Blueprint, Action<GameObject> BeforeObjectCreated,
+        Action<GameObject> AfterObjectCreated, ref GameObject __result)
+    {
+        if (Blueprint != HarvestProduct)
+            return true;
+        __result = CookbookObject(HarvestProduct, harvestProductName);
+        __result.GenderName = "neuter";
+        BeforeObjectCreated?.Invoke(__result);
+        AfterObjectCreated?.Invoke(__result);
+        return false;
+    }
+
+    private static bool CaptureHarvestMessage(GameObject Source, string Msg, char Color, bool FromDialog, bool UsePopup,
+        GameObject ColorAsGoodFor, string ExpectMessage)
+    {
+        harvestMessages.Add((Source, Msg, Color, FromDialog, UsePopup, ColorAsGoodFor, ExpectMessage));
+        return false;
+    }
+
+    private static bool CaptureHarvestEnergy(int Amount, string Type, ref bool __result)
+    {
+        Check(Type == "Skill" && Amount == 1000, "The native harvest requested different energy parameters.");
+        harvestEnergy += Amount;
+        __result = true;
+        return false;
+    }
+
+    private static void VerifyHarvestNotices(bool chinese, XRLCore core, string directory)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.harvest-native");
+        var previousPlayer = core.Game.Player;
+        var previousRegistry = core.Game.RegisteredEvents;
+        var previousLifecycle = nativeStatusLifecycle;
+        var producer = AccessTools.DeclaredMethod(typeof(Harvestable), nameof(Harvestable.AttemptHarvest));
+        var code = PatchProcessor.GetOriginalInstructions(producer);
+        var calls = code.Select(op => op.operand).OfType<MethodInfo>().Distinct().ToArray();
+        Check(code.Count(op => op.LoadsConstant("verb")) == 4 && code.Count(op => op.LoadsConstant("Harvestable Player NothingLeft")) == 1,
+            "The stock harvest no longer has its four action bindings and empty return template.");
+        void Hook(MethodInfo target, string handler)
+            => fixture.Patch(target, prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), handler)));
+        try
+        {
+            nativeStatusLifecycle = true;
+            core.Game.RegisteredEvents = EventRegistry.Get();
+            harvestProductName = chinese ? "{{Y|果实}}" : "{{Y|fruit}}";
+            harvestMessages = new();
+            Hook(calls.Single(method => method.Name == nameof(GameObject.Create)), nameof(CreateHarvestProduct));
+            Hook(calls.Single(method => method.Name == nameof(GameObject.PlayWorldSound)), nameof(SkipConsumedUi));
+            Hook(calls.Single(method => method.Name == nameof(PopulationManager.RollOneFrom)), nameof(PickHarvestProduct));
+            Hook(calls.Single(method => method.Name == nameof(GameObject.UseEnergy)), nameof(CaptureHarvestEnergy));
+            Hook(AccessTools.DeclaredMethod(typeof(Messaging), "HandleMessage", new[] { typeof(GameObject), typeof(string),
+                typeof(char), typeof(bool), typeof(bool), typeof(GameObject), typeof(GameObject), typeof(string), typeof(string) }),
+                nameof(CaptureHarvestMessage));
+            var zone = new Zone(6, 6) { ZoneID = "JoppaWorld.3.3.1.1.10" };
+            var actor = CookbookObject("Harvest actor fixture", chinese ? "旅人" : "traveler");
+            var source = CookbookObject("Harvest source fixture", chinese ? "{{G|枝条}}" : "{{G|branch}}");
+            source.Render.Visible = true;
+            var origin = zone.GetCell(2, 2);
+            actor.Physics = new Physics { ParentObject = actor, _CurrentCell = origin };
+            actor.GenderName = source.GenderName = "neuter";
+            actor.AddPart(new Inventory { ParentObject = actor }, DoRegistration: false);
+            actor.AddPart(new CookingAndGathering_Harvestry { ParentObject = actor }, DoRegistration: false);
+            source.Physics = new Physics { ParentObject = source, _CurrentCell = origin };
+            source.SetIntProperty("StoredByPlayer", 1);
+            core.Game.Player = new GamePlayer { _Body = actor };
+            using var rows = new StreamWriter(Path.Combine(directory, "harmony-native-harvest-" + (chinese ? "zh" : "en") + ".jsonl"));
+            foreach (var (route, table, show, count, fromEast, action, verb) in new[]
+            {
+                ("table", true, false, 1, false, (string)null, (string)null),
+                ("table-source", true, true, 1, true, (string)null, (string)null),
+                ("direct", false, false, 2, true, (string)null, (string)null),
+                ("direct-source", false, true, 1, false, chinese ? "故障" : "break down", (string)null),
+                ("direct-source-many", false, true, 2, true, chinese ? "故障" : "break down", (string)null),
+                ("caller-override", false, true, 1, false, chinese ? "故障" : "break down", "harvest"),
+                ("empty", false, false, 0, false, (string)null, (string)null),
+            })
+            {
+                var part = new Harvestable { ParentObject = source, Ripe = true, ShowSource = show, HarvestVerb = action,
+                    OnSuccess = table ? "@ProbeHarvestTable" : HarvestProduct, OnSuccessAmount = count.ToString() };
+                source.Physics._CurrentCell = fromEast ? zone.GetCell(3, 2) : origin;
+                var tracking = new List<GameObject>();
+                harvestMessages.Clear();
+                harvestEnergy = 0;
+                bool success = part.AttemptHarvest(actor, Verb: verb, FromCell: origin, Tracking: tracking);
+                int energy = harvestEnergy;
+                Check(success == (count > 0) && tracking.Count == count && part.Ripe == !success
+                    && energy == (success ? 1000 : 0)
+                    && tracking.All(item => item.Blueprint == HarvestProduct && item.GetIntProperty("FromStoredByPlayer") == 1),
+                    $"The original harvest changed success or its transferred products: {route} / {success} / {tracking.Count} / {energy}");
+                var displayed = harvestMessages.Single(row => row.Legacy == null);
+                var comparison = harvestMessages.Where(row => row.Legacy != null).ToArray();
+                Check(comparison.Length == (route is "direct" or "direct-source-many" ? 1 : 0) && harvestMessages.Last() == displayed
+                    && (displayed.Source, displayed.Color, displayed.Dialog, displayed.Popup)
+                        == (actor, ' ', route is not ("table" or "direct-source-many"), false),
+                    "The harvest output was duplicated or changed its original channel: " + route + " / "
+                    + string.Join(" / ", harvestMessages.Select(row => (row.Source == actor, row.Text, row.Color, row.Dialog, row.Popup, row.Legacy))));
+                rows.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                {
+                    route, success, part.Ripe, count = tracking.Count, energy,
+                    displayed.Dialog, displayed.Popup, comparison = comparison.SingleOrDefault().Legacy, text = displayed.Text,
+                }));
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            (core.Game.Player, core.Game.RegisteredEvents, nativeStatusLifecycle) = (previousPlayer, previousRegistry, previousLifecycle);
+            harvestMessages = null;
+            harvestProductName = null;
+            harvestEnergy = 0;
+        }
+        Console.WriteLine("Native harvest notices: four original templates, default and configured actions, override, quantity and empty return.");
     }
 
     private static void VerifyActorNarration(bool chinese, string auditDirectory, Dictionary<string, string> rows,
@@ -777,9 +1141,9 @@ internal static partial class QuestPreviewProbe
                 "LOC-001125" => reward, "LOC-003093" => "promoted to the rank of apprentice",
                 "LOC-004355" => originalProjectiles, "LOC-004360" => mixed,
                 "LOC-004125" => "yourself with a {{G|药剂}}",
-                "LOC-004458" => "the mutation {{C|双头}}",
+                "LOC-004458" => "the mutation {{C|双头〔本轮〕}}",
                 "LOC-004477" => "a terrible double entendre about the Spindle",
-                "LOC-004916" => "the skill {{W|敲头}}",
+                "LOC-004916" => "the skill {{W|敲头〔本轮〕}}",
                 "LOC-005313" => "from the force of the {{G|旅人}}'s bludgeoning",
                 "LOC-005862" or "LOC-005867" => "a cone of ice",
                 "LOC-005974" => "shoved by your charge!",
@@ -818,11 +1182,18 @@ internal static partial class QuestPreviewProbe
             object payload = rule.Loc switch
             {
                 "LOC-003093" => (faction, "apprentice"), "LOC-004355" => projectileArgs[3],
-                "LOC-004360" => listArgs[2], "LOC-005418" => detail, _ => null,
+                "LOC-004360" => listArgs[2], "LOC-005418" => detail,
+                "LOC-004125" => "{{G|药剂}}", "LOC-004477" => "terrible\0double entendre\0纺锤", _ => null,
             };
             string template = rows[rule.Loc + suffix];
             var original = Render(Args(witness, verb, extra, "m", true, null, popup: true));
+            string previousActorName = narrativeNames[witness];
+            if (chinese && rule.Loc is ("LOC-003274" or "LOC-004125" or "LOC-004469" or "LOC-004477" or "LOC-004482" or "LOC-004491"
+                    or "LOC-004492" or "LOC-004506" or "LOC-004513" or "LOC-004610" or "LOC-004615"
+                    or "LOC-005247" or "LOC-005418" or "LOC-005551"))
+                narrativeNames[witness] = "{{G|旅人}}";
             var actual = Render(Args(witness, verb, extra, "m", true, rule.Loc, payload, popup: true));
+            narrativeNames[witness] = previousActorName;
             string expected = "{{m|" + template.Replace("=actor=", "{{G|旅人}}").Replace("=detail=", detail)
                 .Replace("=detail2=", detail2).Replace("=direction=", rule.Loc == "LOC-005568" ? "向东北" : "") + "}}";
             Check(actual == (original.Source, chinese ? expected : original.Text, original.Color, original.Dialog,
@@ -830,6 +1201,205 @@ internal static partial class QuestPreviewProbe
                 "Wrong DidX output or flags " + rule.Loc + ": " + actual.Text);
             Record(rule.Loc, rule.Name, "verified", actual.Text);
         }
+        string previousPromotionName = narrativeNames[witness];
+        narrativeNames[witness] = "{{G|旅人}}'s {{C|同伴〔本轮〕}}";
+        var originalPromotion = Render(Args(witness, "are", "promoted to the rank of apprentice", "m", true, null));
+        var localizedPromotion = Render(Args(witness, "are", "promoted to the rank of apprentice", "m", true, "LOC-003093", (faction, "apprentice")));
+        narrativeNames[witness] = previousPromotionName;
+        string promotion = rows["LOC-003093"].Replace("=actor=", "{{G|旅人}}的{{C|同伴}}")
+            .Replace("=detail=", "学徒").Replace("=detail2=", "{{G|铸炉工会}}");
+        Check(localizedPromotion.Text == (chinese ? "{{m|" + promotion + "}}" : originalPromotion.Text),
+            "Promotion narration clipped its colored rank, faction or actor's holder: " + localizedPromotion.Text);
+        Console.WriteLine("Archived faction promotion: original narration outlet, colored holder and faction, rank, and English fallback.");
+        string previousProjector = narrativeNames[witness];
+        narrativeNames[witness] = "{{G|旅人}}'s {{C|同伴〔本轮〕}}";
+        foreach (string site in new[] { "LOC-003317", "LOC-003322" })
+        {
+            var originalProjection = Render(Args(witness, "project", "a stasis field", "m", true, null));
+            var localizedProjection = Render(Args(witness, "project", "a stasis field", "m", true, site));
+            string projection = rows[site].Replace("=actor=", "{{G|旅人}}的{{C|同伴}}").Replace("=direction=", "").Replace("=location=", "");
+            Check(localizedProjection.Text == (chinese ? "{{m|" + projection + "}}" : originalProjection.Text),
+                "Stasis projection lost its colored holder or retained an embedded review mark: " + localizedProjection.Text);
+        }
+        narrativeNames[witness] = previousProjector;
+        Console.WriteLine("Archived stasis projection narration: both stock sites, colored holder, unmarked names and English.");
+        const string bludgeonSite = "LOC-005313";
+        var bludgeon = new XRL.World.Parts.Skill.Cudgel_Bludgeon { ParentObject = witness };
+        var encodeBludgeon = AccessTools.DeclaredMethod(typeof(NarrativeRoutePatch), "EncodeBludgeon");
+        string originalBludgeonName = narrativeNames[witness];
+        try
+        {
+            narrativeNames[witness] = "{{G|锤手〔本轮〕}}";
+            const string extraBludgeon = "from the force of the attacker’s bludgeoning";
+            foreach (var (target, expected) in new[] { (player, "你被{{G|锤手}}的钝击震得踉跄。"), (witness, "{{G|锤手}}被自己的钝击震得踉跄。") })
+            {
+                var stock = Render(Args(target, "reel", extraBludgeon, null, true, null));
+                string route = (string)encodeBludgeon.Invoke(null, new object[] { bludgeonSite, bludgeon, target });
+                var localized = Render(Args(target, "reel", extraBludgeon, null, true, null, expectation: route));
+                Check(localized == (stock.Source, chinese ? expected + StatusMark : stock.Text, stock.Color,
+                    stock.Dialog, stock.Popup, stock.Good, stock.Bad, stock.Expectation), "Wrong bludgeoning source, target, or original output options.");
+            }
+        }
+        finally
+        {
+            narrativeNames[witness] = originalBludgeonName;
+        }
+        Console.WriteLine("Archived bludgeoning: actual colored attacker and target, reflexive name, and original fallback.");
+        const string shoveSite = "LOC-005974";
+        var horns = new XRL.World.Parts.Mutation.MultiHorns { ParentObject = effectSource };
+        var encodeShove = AccessTools.DeclaredMethod(typeof(NarrativeRoutePatch), "EncodeChargeShove");
+        var beforeShoveNames = (narrativeNames[witness], narrativeNames[effectSource]);
+        try
+        {
+            (narrativeNames[witness], narrativeNames[effectSource]) = ("{{G|旅伴〔本轮〕}}", "{{R|兽角〔第2轮〕}}");
+            const string stockShove = "shoved by the horned adversary's charge!";
+            var stock = Render(Args(witness, "be", stockShove, null, true, null, popup: true));
+            string route = (string)encodeShove.Invoke(null, new object[] { shoveSite, horns });
+            var shoved = Render(Args(witness, "be", stockShove, null, true, null, popup: true, expectation: route));
+            string expected = rows[shoveSite].Replace("=actor=", "{{G|旅伴}}").Replace("=detail=", "{{R|兽角}}");
+            Check(shoved == (stock.Source, chinese ? expected : stock.Text, stock.Color, stock.Dialog, stock.Popup, stock.Good, stock.Bad, stock.Expectation),
+                "A charge shove lost the real charger, color, or output options.");
+        }
+        finally
+        {
+            (narrativeNames[witness], narrativeNames[effectSource]) = beforeShoveNames;
+        }
+        Console.WriteLine("Archived charge shove: actual colored charger, original receiver and unchanged options.");
+        const string teleporter = "LOC-003274";
+        string previousTeleporter = narrativeNames[witness];
+        string previousTeleportOwner = narrativeNames[effectSource];
+        string previousDirection = narrativeDirection;
+        var previousHolder = witness.Physics.InInventory;
+        var previousPositions = (player.Physics._CurrentCell, witness.Physics._CurrentCell, effectSource.Physics._CurrentCell);
+        var directionZone = new Zone(9, 9) { ZoneID = "JoppaWorld.10.10.1.1.10" };
+        try
+        {
+            narrativeNames[witness] = "{{C|传送装置〔本轮〕}}";
+            narrativeNames[effectSource] = "{{G|传送技师〔本轮〕}}";
+            witness.Physics.InInventory = effectSource;
+            narrativeDirection = "to the east";
+            player.Physics._CurrentCell = directionZone.GetCell(4, 4);
+            witness.Physics._CurrentCell = effectSource.Physics._CurrentCell = directionZone.GetCell(5, 4);
+            var originalTeleport = Render(Args(witness, "teleport", null, null, true, null, direction: true));
+            var localizedTeleport = Render(Args(witness, "teleport", null, null, true, teleporter, direction: true));
+            string teleport = rows[teleporter].Replace("=actor=", "{{G|传送技师}}的{{C|传送装置}}")
+                .Replace("=direction=", "在东边");
+            Check(localizedTeleport == (originalTeleport.Source, chinese ? teleport : originalTeleport.Text, originalTeleport.Color,
+                originalTeleport.Dialog, originalTeleport.Popup, originalTeleport.Good, originalTeleport.Bad, originalTeleport.Expectation),
+                "Precise teleport lost its actual holder, stationary direction, or original output flags: " + localizedTeleport.Text);
+            var personalTeleport = Render(Args(player, "teleport", null, null, false, teleporter));
+            Check(personalTeleport.Text == (chinese ? ClassicInterfaceText.Find("QudL10n.LOC-003274", "You teleport.") : "You teleport."),
+                "The player's teleport line did not use the original separate player text: " + personalTeleport.Text);
+        }
+        finally
+        {
+            (player.Physics._CurrentCell, witness.Physics._CurrentCell, effectSource.Physics._CurrentCell) = previousPositions;
+            witness.Physics.InInventory = previousHolder;
+            narrativeNames[witness] = previousTeleporter;
+            narrativeNames[effectSource] = previousTeleportOwner;
+            narrativeDirection = previousDirection;
+        }
+        Console.WriteLine("Archived precise teleport: original narration, actual holder and direction, separate player receipt and English fallback.");
+        const string hiding = "LOC-004615";
+        try
+        {
+            player.Physics._CurrentCell = directionZone.GetCell(4, 4);
+            witness.Physics.InInventory = effectSource;
+            narrativeNames[witness] = "{{C|隐蔽装置〔本轮〕}}";
+            narrativeNames[effectSource] = "{{G|持有者〔本轮〕}}";
+            narrativeDirection = "somewhere nearby";
+            foreach (var (where, expected) in new[] { (directionZone.GetCell(4, 4), "在这里"), (directionZone.GetCell(5, 4), "在东边") })
+            {
+                witness.Physics._CurrentCell = effectSource.Physics._CurrentCell = where;
+                var originalHide = Render(Args(witness, "disappear", null, null, true, null, direction: true));
+                var localizedHide = Render(Args(witness, "disappear", null, null, true, hiding, direction: true));
+                Check(localizedHide.Text == (chinese ? "{{G|持有者}}的{{C|隐蔽装置}}" + expected + "消失了。" : originalHide.Text)
+                    && localizedHide.Source == originalHide.Source && localizedHide.Color == originalHide.Color
+                    && localizedHide.Popup == originalHide.Popup,
+                    "Hidden narration changed the original perspective, position, color or recipient: " + localizedHide.Text);
+            }
+        }
+        finally
+        {
+            (player.Physics._CurrentCell, witness.Physics._CurrentCell, effectSource.Physics._CurrentCell) = previousPositions;
+            witness.Physics.InInventory = previousHolder;
+            narrativeNames[witness] = previousTeleporter;
+            narrativeNames[effectSource] = previousTeleportOwner;
+            narrativeDirection = previousDirection;
+        }
+        Console.WriteLine("Archived hiding narration: actual holder, same cell and east location, color and English fallback.");
+        var encodeTaunt = AccessTools.DeclaredMethod(router, "EncodeTaunt");
+        const string tauntSite = "LOC-004477";
+        const string revealSite = "LOC-004610";
+        string beforeRevealed = narrativeNames[witness];
+        string beforeTauntTopic = narrativeNames[effectSource];
+        try
+        {
+            narrativeNames[witness] = "{{C|小丑〔本轮〕}}";
+            narrativeNames[effectSource] = "{{Y|木偶〔本轮〕}}";
+            witness.Physics.InInventory = effectSource;
+            narrativeDirection = "to the east";
+            player.Physics._CurrentCell = directionZone.GetCell(4, 4);
+            witness.Physics._CurrentCell = effectSource.Physics._CurrentCell = directionZone.GetCell(5, 4);
+            foreach (var (roll, rawTopic, localizedTopic) in new[] {
+                (45, "a puppet", "{{Y|木偶}}"), (70, "{{G|工匠会〔本轮〕}}", "{{G|工匠会}}"), (95, "the Spindle", "纺锤"),
+            })
+            {
+                string route = (string)encodeTaunt.Invoke(null,
+                    new object[] { tauntSite, "terrible", "double entendre", rawTopic, roll, effectSource });
+                string extra = "a terrible double entendre about " + rawTopic;
+                var stockTaunt = Render(Args(witness, "yell", extra, null, true, null));
+                var translated = Render(Args(witness, "yell", extra, null, true, null, expectation: route));
+                string expected = rows[tauntSite].Replace("=actor=", "{{Y|木偶}}的{{C|小丑}}")
+                    .Replace("=detail=", "甩了句糟糕的一语双关").Replace("=detail2=", localizedTopic);
+                Check(translated.Text == (chinese ? expected : stockTaunt.Text),
+                    "Taunt lost its exact sampled object, authored topic, or owner: " + translated.Text);
+            }
+            var stockReveal = Render(Args(witness, "are", "revealed", null, true, null, direction: true));
+            var revealed = Render(Args(witness, "are", "revealed", null, true, revealSite, direction: true));
+            string expectedReveal = rows[revealSite].Replace("=actor=", "{{Y|木偶}}的{{C|小丑}}")
+                .Replace("=direction=", "在东边");
+            Check(revealed.Text == (chinese ? expectedReveal : stockReveal.Text),
+                "Revealing a hidden object lost its holder or direction: " + revealed.Text);
+            var selfReveal = Render(Args(player, "are", "revealed", null, false, revealSite));
+            Check(selfReveal.Text == (chinese ? ClassicInterfaceText.Find("QudL10n.LOC-004610", "You are revealed!") : "You are revealed."),
+                "The reveal lost its separate player receipt: " + selfReveal.Text);
+        }
+        finally
+        {
+            (player.Physics._CurrentCell, witness.Physics._CurrentCell, effectSource.Physics._CurrentCell) = previousPositions;
+            witness.Physics.InInventory = previousHolder;
+            narrativeNames[witness] = beforeRevealed;
+            narrativeNames[effectSource] = beforeTauntTopic;
+            narrativeDirection = previousDirection;
+        }
+        Console.WriteLine("Archived taunt and reveal: sampled topic, authored topic, colored holders, stationary direction, and English fallback.");
+        var powerNames = (narrativeNames[witness], narrativeNames[effectSource]);
+        var powerHolder = witness.Physics.InInventory;
+        try
+        {
+            narrativeNames[witness] = "{{C|动力设备〔本轮〕}}";
+            narrativeNames[effectSource] = "{{G|机师〔第3轮〕}}";
+            witness.Physics.InInventory = effectSource;
+            foreach (var (site, action, ending) in new[] {
+                ("LOC-004469", "crackle", "开始噼啪作响。"), ("LOC-004491", "dim", "变暗了。"),
+                ("LOC-004492", "brighten", "变亮了。"), ("LOC-004506", "reconnect", "重新接入了环境无线供电网。"),
+                ("LOC-004513", "disconnect", "已断开环境无线供电网，正切换到备用电源。"),
+            })
+            {
+                var baseline = Render(Args(witness, action, null, "m", true, null));
+                var actual = Render(Args(witness, action, null, "m", true, site));
+                string expected = "{{m|{{G|机师}}的{{C|动力设备}}" + ending + "}}";
+                Check(actual == (baseline.Source, chinese ? expected : baseline.Text, baseline.Color, baseline.Dialog, baseline.Popup,
+                    baseline.Good, baseline.Bad, baseline.Expectation), "The native device narration lost its holder or output flags: " + actual.Text);
+            }
+        }
+        finally
+        {
+            witness.Physics.InInventory = powerHolder;
+            (narrativeNames[witness], narrativeNames[effectSource]) = powerNames;
+        }
+        Console.WriteLine("Archived device statements: actual holder, unmarked colored names and five original outlets.");
         var attack = Render(Args(player, "switch", "to aggressive stance", null, false, "LOC-004853", popup: true));
         Check(attack.Text == (chinese ? "你切换到进攻架势。" : "You switch to aggressive stance.")
             && attack.Source == player && attack.Popup && attack.Good == player && attack.Bad == effectSource,
@@ -837,6 +1407,22 @@ internal static partial class QuestPreviewProbe
         var think = Render(Args(player, "enable", "thinking out loud", null, false, "LOC-002499"));
         Check(think.Text == (chinese ? "你开启了自言自语。" : "You enable thinking out loud."),
             "Wrong original thinking-out-loud branch: " + think.Text);
+        string originalDiver = narrativeNames[witness];
+        try
+        {
+            narrativeNames[witness] = "the {{G|旅人}}'s {{B|潜水装置}}〔本轮〕";
+            narrativeDirection = "to the east";
+            var originalDive = Render(Args(witness, "submerge", null, null, true, null, direction: true));
+            var observedDive = Render(Args(witness, "submerge", null, null, true, "LOC-002412", direction: true));
+            Check(observedDive.Text == (chinese ? "{{G|旅人}}的{{B|潜水装置}}在东边潜入水下。" + StatusMark : originalDive.Text)
+                && observedDive.Source == originalDive.Source && observedDive.Popup == originalDive.Popup,
+                "The original submersion output lost ownership, direction, color or English fallback: " + observedDive.Text);
+        }
+        finally
+        {
+            narrativeNames[witness] = originalDiver;
+            narrativeDirection = null;
+        }
         var stuck = Render(Args(player, "are", "stuck in a {{w|蛛网}}", null, false, "LOC-002380"));
         if (chinese)
             Check(stuck.Text == "你动不了了（困在{{w|蛛网}}里）！", "Wrong named restraint: " + stuck.Text);
@@ -909,7 +1495,8 @@ internal static partial class QuestPreviewProbe
         Console.WriteLine($"DidX: {rules.Length} stock sites and rendered outputs.");
     }
 
-    private static void VerifyPeripheralNarration(bool chinese, GameObject target, Action<string, string, string, string> record)
+    private static void VerifyPeripheralNarration(bool chinese, GameObject target,
+        ObjectBlueprintLoader.ObjectBlueprintXMLData growth, Action<string, string, string, string> record)
     {
         const string FallsContext = "QudNativeReview FallsApart Message";
         var type = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.NarrativePeripheralPatch");
@@ -945,14 +1532,20 @@ internal static partial class QuestPreviewProbe
         narrativeDeaths = new List<(GameObject, string, string)>();
         try
         {
+            var growthPart = InitializeConfiguredPart(growth, new FallsApart { ParentObject = target });
+            const string growthMessage = "=subject.T= =verb:dehydrate= and =verb:crumble= apart.";
+            Check(growthPart.Message == growthMessage && growthPart.Duration == "160-200",
+                "The native growth blueprint changed its lifespan or source message.");
             foreach (var sample in new[]
             {
                 ("=subject.T= =verb:fall= apart.", "{{r|裂角}}散架了。"),
-                ("=subject.T= =verb:dehydrate= and =verb:crumble= apart.", "{{r|裂角}}脱水干枯，碎裂开来。"),
+                (growthPart.Message, "{{r|裂角}}脱水干枯，碎裂开来。"),
                 ("Custom part broke.", "Custom part broke."), ("", ""), (null, null),
             })
             {
-                var part = new FallsApart { _ParentObject = target, TurnsLeft = 2, Duration = "1", Message = sample.Item1 };
+                bool configured = sample.Item1 == growthPart.Message;
+                var part = configured ? growthPart : new FallsApart { _ParentObject = target, Duration = "1", Message = sample.Item1 };
+                part.TurnsLeft = 2;
                 narrativeDeaths.Clear();
                 part.TurnTick(0, 1);
                 Check(narrativeDeaths.Count == 0 && part.TurnsLeft == 1, "The original expiration timing changed.");
@@ -962,6 +1555,8 @@ internal static partial class QuestPreviewProbe
                 Check(narrativeDeaths.SequenceEqual(new[] { (target, expected, (string)null) }) && part.Message == sample.Item1,
                     "Wrong expiration text, actor, or preserved configuration: " + narrativeDeaths.FirstOrDefault().Message);
                 record("LOC-013305", "XRL.World.Parts.FallsApart::TurnTick", "verified", expected ?? "");
+                if (configured)
+                    record("LOC-015578", "Gorged Growth.FallsApart", "verified configured", expected);
                 if (sample.Item1 != null && sample.Item1.StartsWith("=subject.", StringComparison.Ordinal))
                     record("LOC-014435", "XRL.World.GameObject::Die", "existing downstream", expected);
             }
@@ -1017,6 +1612,135 @@ internal static partial class QuestPreviewProbe
             furniture.RemovePart(inventory);
             furniture.RemovePart(container);
         }
+    }
+
+    private static (GameObject Machine, GameObject Target, bool Repairable, List<string> Order) repairBayNoticeFixture;
+
+    private static bool RepairBayCanRepair(GameObject Actor, GameObject Subject, GameObject Tool, ref bool __result)
+    {
+        Check(Actor == repairBayNoticeFixture.Machine && Subject == repairBayNoticeFixture.Target && Tool == Actor,
+            "The repair bay changed the original actor, tool or item before checking repairability.");
+        repairBayNoticeFixture.Order.Add("repairability");
+        __result = repairBayNoticeFixture.Repairable;
+        return false;
+    }
+
+    private static bool RepairBayCanRepairBy(GameObject obj, GameObject actor, ref bool __result)
+    {
+        Check(actor == repairBayNoticeFixture.Machine && obj == repairBayNoticeFixture.Target,
+            "The repair bay changed the original item or skill subject.");
+        repairBayNoticeFixture.Order.Add("skill");
+        __result = true;
+        return false;
+    }
+
+    private static bool RepairBaySplit(GameObject __instance, ref GameObject __result)
+    {
+        Check(__instance == repairBayNoticeFixture.Target, "The repair bay split a different object.");
+        repairBayNoticeFixture.Order.Add("split");
+        __result = __instance;
+        return false;
+    }
+
+    private static bool RepairBaySound(GameObject __instance)
+    {
+        Check(__instance == repairBayNoticeFixture.Target, "The repair sound used a different object.");
+        repairBayNoticeFixture.Order.Add("sound:" + narrativeOutput.Count);
+        return false;
+    }
+
+    private static bool RepairBayRepaired(GameObject Actor, GameObject Subject)
+    {
+        Check(Actor == repairBayNoticeFixture.Machine && Subject == repairBayNoticeFixture.Target,
+            "The repaired event changed the original machine or item.");
+        repairBayNoticeFixture.Order.Add("repair");
+        return false;
+    }
+
+    private static bool RepairBayStack(GameObject __instance, ref bool __result)
+    {
+        Check(__instance == repairBayNoticeFixture.Target, "The repair bay restacked a different object.");
+        repairBayNoticeFixture.Order.Add("stack");
+        __result = false;
+        return false;
+    }
+
+    private static void VerifyRepairBayNotice(bool chinese, Func<GameObject> create, Action<string, string, string, string> record)
+    {
+        var fixture = new Harmony("qud.zh.probe.repairBay");
+        var process = typeof(GameObject).Module.ResolveMethod(0x0600A38D);
+        var machine = create();
+        var holder = create();
+        var item = create();
+        var part = new RepairBay { ParentObject = machine };
+        var priorVisible = visibleNarrationFixture;
+        void Bind(Type type, string method, string hook, params Type[] signature)
+        {
+            var original = AccessTools.DeclaredMethod(type, method, signature);
+            fixture.Patch(original, prefix: new HarmonyMethod(typeof(QuestPreviewProbe), hook));
+        }
+        string bay = chinese ? "{{C|修理湾}}" : "{{C|repair bay}}";
+        string owner = chinese ? "{{G|旅人}}" : "{{G|traveler}}";
+        string target = chinese ? "{{Y|铜箱}}" : "{{Y|copper box}}";
+        narrativeNames[machine] = bay + (chinese ? "〔本轮〕" : "");
+        narrativeNames[holder] = owner + (chinese ? StatusMark : "");
+        narrativeNames[item] = target + (chinese ? "〔第3轮〕" : "");
+        try
+        {
+            Bind(typeof(IsRepairableEvent), nameof(IsRepairableEvent.Check), nameof(RepairBayCanRepair),
+                typeof(GameObject), typeof(GameObject), typeof(GameObject), typeof(BaseSkill), typeof(int?));
+            Bind(typeof(Tinkering_Repair), nameof(Tinkering_Repair.IsRepairableBy), nameof(RepairBayCanRepairBy),
+                typeof(GameObject), typeof(GameObject), typeof(XRL.World.Tinkering.BitCost), typeof(Tinkering_Repair), typeof(int?));
+            Bind(typeof(GameObject), nameof(GameObject.SplitFromStack), nameof(RepairBaySplit));
+            Bind(typeof(GameObject), nameof(GameObject.PlayWorldOrUISound), nameof(RepairBaySound), typeof(string), typeof(float?));
+            Bind(typeof(RepairedEvent), nameof(RepairedEvent.Send), nameof(RepairBayRepaired),
+                typeof(GameObject), typeof(GameObject), typeof(GameObject), typeof(BaseSkill), typeof(int));
+            Bind(typeof(GameObject), nameof(GameObject.CheckStack), nameof(RepairBayStack));
+            foreach (var (held, visible, self, allowed, verb) in new[] {
+                (false, true, false, true, "repair"), (true, true, false, true, "repair"),
+                (false, true, true, true, "repair"), (false, false, false, true, "repair"),
+                (false, true, false, false, "repair"), (false, true, false, true, ""),
+                (false, true, false, true, "service"),
+            })
+            {
+                part.Verb = verb;
+                machine.Physics._InInventory = held ? holder : null;
+                Check(machine.Holder == (held ? holder : null), "The repair bay holder fixture did not use the original inventory field.");
+                visibleNarrationFixture = visible ? machine : null;
+                var repaired = self ? machine : item;
+                var order = new List<string>();
+                repairBayNoticeFixture = (machine, repaired, allowed, order);
+                narrativeOutput.Clear();
+                bool logged = allowed && visible && verb.Length != 0;
+                Check((bool)process.Invoke(part, new object[] { repaired }) == !allowed
+                    && order.SequenceEqual(!allowed ? new[] { "repairability" }
+                        : new[] { "repairability", "skill", "split", "sound:" + (logged ? 1 : 0), "repair", "stack" })
+                    && narrativeOutput.Count == (logged ? 1 : 0),
+                    "The repair bay changed the original return, silence or event order: " + string.Join(", ", order));
+                if (!logged)
+                    continue;
+                var output = narrativeOutput.Single();
+                string expected = (held ? owner + "的" : "") + bay + "修好了" + (self ? "自己" : target) + "。";
+                Check(output.Source == machine && !output.Popup && !output.Dialog && output.Color == ' '
+                    && (chinese && verb == "repair" ? output.Text == expected
+                        : output.Text.Contains(bay, StringComparison.Ordinal)
+                            && output.Text.Contains(verb + "s", StringComparison.Ordinal)
+                            && (self || output.Text.Contains(target, StringComparison.Ordinal))),
+                    "Wrong repair bay subject, target, channel, color or fallback: " + output.Text);
+                record("LOC-003467", "RepairBay.ProcessItem", held ? "original held machine" : self ? "original self repair" : "original repair", output.Text);
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            visibleNarrationFixture = priorVisible;
+            repairBayNoticeFixture = default;
+            narrativeNames.Remove(machine);
+            narrativeNames.Remove(holder);
+            narrativeNames.Remove(item);
+            narrativeOutput.Clear();
+        }
+        Console.WriteLine("Archived repair bay: original repair events, holder, reflexive target, visibility and English fallback.");
     }
 
     private static bool CreateConversionProduct(string Blueprint, ref GameObject __result)
@@ -1206,7 +1930,11 @@ internal static partial class QuestPreviewProbe
             {
                 string name = actor == player ? "你" : "{{G|旅人}}";
                 var baseline = Render(Args(actor, sample.Verb, sample.Prep, extra: sample.Extra));
+                var namesBeforeConversion = (narrativeNames[witness], narrativeNames[first], narrativeNames[second]);
+                if (chinese && rule.Loc is ("LOC-003876" or "LOC-005483" or "LOC-005493"))
+                    (narrativeNames[witness], narrativeNames[first], narrativeNames[second]) = ("{{G|旅人}}", "{{r|裂角}}", "{{Y|玻璃}}");
                 var result = Render(Args(actor, sample.Verb, sample.Prep, rule.Loc, extra: sample.Extra));
+                (narrativeNames[witness], narrativeNames[first], narrativeNames[second]) = namesBeforeConversion;
                 string expected = rows[rule.Loc + sample.Suffix].Replace("=actor=", name).Replace("=direct=", "{{r|裂角}}")
                     .Replace("=indirect=", "{{Y|玻璃}}").Replace("=direction=", sample.Extra == null ? "" : "（在西边）")
                     .Replace("=conversion=", "磨成了");
@@ -1233,6 +1961,30 @@ internal static partial class QuestPreviewProbe
         Check(apply.Dialog && apply.Popup, "Original dialog-to-popup behavior changed.");
         var unknown = Render(Args(player, "vitrify", "into", "LOC-003876"));
         Check(unknown.Text == Render(Args(player, "vitrify", "into")).Text, "A custom conversion lost its original fallback.");
+        var conversionNames = (narrativeNames[witness], narrativeNames[first], narrativeNames[second]);
+        var conversionHolder = witness.Physics.InInventory;
+        try
+        {
+            narrativeNames[witness] = "{{C|研磨机〔本轮〕}}";
+            narrativeNames[first] = "{{r|矿石〔第2轮〕}}";
+            narrativeNames[second] = "{{G|机师〔第3轮〕}}";
+            witness.Physics.InInventory = second;
+            foreach (bool same in new[] { false, true })
+            {
+                var output = same ? first : second;
+                var baseline = Render(Args(witness, "grind", "into", indirect: output));
+                var actual = Render(Args(witness, "grind", "into", "LOC-003876", indirect: output));
+                string expected = "{{G|机师}}的{{C|研磨机}}把{{r|矿石}}磨成了" + (same ? "{{r|矿石}}" : "{{G|机师}}") + "。";
+                Check(actual == (baseline.Source, chinese ? expected : baseline.Text, baseline.Color, baseline.Dialog, baseline.Popup,
+                    baseline.Good, baseline.Bad, baseline.Expectation), "The inventory converter lost a holder, object name or original output flags: " + actual.Text);
+            }
+        }
+        finally
+        {
+            witness.Physics.InInventory = conversionHolder;
+            (narrativeNames[witness], narrativeNames[first], narrativeNames[second]) = conversionNames;
+        }
+        Console.WriteLine("Archived inventory conversion: actual holder, both item names, their identity and English fallback.");
         Check(Render(Args(player, "use", "on", expectation: "external test")).Expectation == "external test",
             "An unrelated original expectation was consumed.");
         narrativeOutput.Clear();

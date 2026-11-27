@@ -29,6 +29,35 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 ? source : Show(row is Gender ? "Gender:" : "Pronoun:", source);
     }
 
+    [HarmonyPatch(typeof(AttributeSelectionControl), nameof(AttributeSelectionControl.Updated))]
+    internal static class ChargenAttributeShortLabelPatch
+    {
+        private static string Label(string attribute, int start, int length)
+        {
+            string original = attribute.Substring(start, length).ToUpper();
+            return QuestText.IsChinese && attribute is "Strength" or "Agility" or "Toughness" or "Intelligence" or "Willpower" or "Ego"
+                ? Strings._S("QudL10n Chargen Attribute Short " + attribute, original) : original;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var attribute = AccessTools.DeclaredField(typeof(AttributeDataElement), nameof(AttributeDataElement.Attribute));
+            var substring = AccessTools.DeclaredMethod(typeof(string), nameof(string.Substring), new[] { typeof(int), typeof(int) });
+            var upper = AccessTools.DeclaredMethod(typeof(string), nameof(string.ToUpper), Type.EmptyTypes);
+            int site = code.FindIndex(op => op.LoadsField(attribute));
+            if (site >= 0 && site + 4 < code.Count && code[site + 1].LoadsConstant(0) && code[site + 2].LoadsConstant(3)
+                && code[site + 3].Calls(substring) && code[site + 4].Calls(upper) && PlaceNameGenerationPatch.Unlabelled(code[site + 4]))
+            {
+                code[site + 3].opcode = OpCodes.Call;
+                code[site + 3].operand = AccessTools.DeclaredMethod(typeof(ChargenAttributeShortLabelPatch), nameof(Label));
+                code[site + 4].opcode = OpCodes.Nop;
+                code[site + 4].operand = null;
+            }
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(QudMutationModuleDataRow), nameof(QudMutationModuleDataRow.DisplayName), MethodType.Getter)]
     internal static class MutationSelectionFallbackDisplayPatch
     {

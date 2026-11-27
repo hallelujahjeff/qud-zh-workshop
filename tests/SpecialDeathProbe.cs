@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Xml.Linq;
@@ -22,6 +23,101 @@ using TemporaryPart = XRL.World.Parts.Temporary;
 internal static partial class QuestPreviewProbe
 {
     private const string PsycheSound = "Sounds/UI/ui_notification";
+    private static GameObject configuredDeathDestroyed;
+
+    private static bool CaptureConfiguredDeathDestroy(GameObject __instance, ref bool __result)
+    {
+        configuredDeathDestroyed = __instance;
+        __result = true;
+        return false;
+    }
+
+    private static void VerifyConfiguredDeathMessage(bool chinese, XRLCore core, string stock, string catalog, string directory)
+    {
+        const string source = "{{W|=subject.T= =verb:dissipate= into a cloud of reproductive spores.}}";
+        const string unknown = "{{W|=subject.name:withTitles= left an unregistered notice.}}";
+        const string explicitMessage = "An explicit death notice.";
+        var render = AccessTools.DeclaredMethod(typeof(HallelujahJeff.QudZhWorkshopProbe.ConfiguredDeathMessagePatch), "Render");
+        var die = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Die));
+        var dying = AccessTools.DeclaredField(typeof(GameObject), "Dying");
+        Check(PatchProcessor.GetCurrentInstructions(die).Count(op => op.Calls(render)) == 1,
+            "The configured death lookup did not bind exactly once to the original render site.");
+        string overlay = Path.Combine(Path.GetDirectoryName(catalog), "QudZhBase.Objects.xml");
+        var ids = new[] { "BasePaxKlanq", "PaxKlanq", "PaxKlanq2" };
+        var loaded = LoadConfiguredNotices(chinese, stock, overlay, ids.ToHashSet());
+        var previous = core.Game;
+        var priorSteps = stepOutput.ToArray();
+        var genders = Gender.Genders;
+        bool hadNonspecific = genders.TryGetValue("nonspecific", out var priorNonspecific);
+        var gender = XElement.Load(Path.Combine(stock, "Genders.xml")).Elements("gender")
+            .Single(row => (string)row.Attribute("Name") == "nonspecific");
+        var player = CookbookObject("Pax viewer fixture", "Traveler");
+        core.Game = new XRLGame { Player = new GamePlayer { _Body = player }, RegisteredEvents = EventRegistry.Get() };
+        var zone = new Zone(10, 10) { ZoneID = "JoppaWorld" };
+        var cell = zone.GetCell(3, 3);
+        var fixture = new Harmony("hallelujahjeff.qud.zh.configured-death.fixture");
+        fixture.Patch(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Destroy)),
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(CaptureConfiguredDeathDestroy))));
+        try
+        {
+            genders["nonspecific"] = new Gender("nonspecific", _PseudoPlural: (bool)gender.Attribute("PseudoPlural"),
+                _Subjective: (string)gender.Attribute("Subjective"), _Objective: (string)gender.Attribute("Objective"),
+                _PossessiveAdjective: (string)gender.Attribute("PossessiveAdjective"));
+            using var rows = new StreamWriter(Path.Combine(directory, "harmony-configured-death-" + (chinese ? "zh" : "en") + ".jsonl"));
+            foreach (string id in ids)
+                foreach (string route in new[] { "visible", "hidden", "explicit", "unregistered", "empty", "suppressed" })
+                {
+                    var blueprint = loaded[id];
+                    var tags = blueprint.NamedNodes("tag").ToDictionary(row => row.Key, row => row.Value.GetAttribute("Value") ?? "");
+                    Check(tags["CustomDeathMessage"] == source, "The original raw Klanq tag changed in " + id);
+                    var subject = CookbookObject(id, "fixture");
+                    subject.SetBlueprint(new GameObjectBlueprint { Name = id, Tags = tags });
+                    subject.SetIntProperty("ProperNoun", 1);
+                    subject.Physics = new Physics { ParentObject = subject, _CurrentCell = cell };
+                    subject.Render = InitializeConfiguredPart(blueprint, new Render { ParentObject = subject });
+                    subject.Render.Visible = route != "hidden";
+                    string name = chinese ? "帕克斯·克兰克" : "Pax Klanq";
+                    Check(subject.Render.DisplayName == name, "The bundled blueprint loaded the wrong Klanq name: " + subject.Render.DisplayName);
+                    if (route is "unregistered" or "empty")
+                        subject.SetStringProperty("CustomDeathMessage", route == "empty" ? "" : unknown);
+                    if (route == "suppressed")
+                        subject.SetIntProperty("NoDeathVerb", 1);
+                    string expected = route switch
+                    {
+                        "hidden" or "empty" or "suppressed" => null,
+                        "explicit" => explicitMessage,
+                        "unregistered" => "{{W|" + name + " left an unregistered notice.}}",
+                        _ => chinese ? "{{W|" + name + "散作一团繁殖孢子。}}〔第2轮〕"
+                            : "{{W|" + name + " dissipates into a cloud of reproductive spores.}}",
+                    };
+                    configuredDeathDestroyed = null;
+                    stepOutput.Clear();
+                    Check(subject.Die(Message: route == "explicit" ? explicitMessage : null)
+                        && configuredDeathDestroyed == subject && !(bool)dying.GetValue(subject), "The original NPC death did not complete: " + id + " / " + route);
+                    string text = stepOutput.Count == 0 ? null : stepOutput.Single().Message;
+                    Check(text == expected && (stepOutput.Count == 0 || stepOutput[0].Channel == "log"),
+                        "The original Klanq death used the wrong text or outlet: " + id + " / " + route + " / " + text);
+                    rows.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                    {
+                        id, route, name, source = tags["CustomDeathMessage"], text, outlet = stepOutput.Count == 0 ? null : stepOutput[0].Channel,
+                        destroyed = configuredDeathDestroyed == subject,
+                    }));
+                }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            core.Game = previous;
+            if (hadNonspecific)
+                genders["nonspecific"] = priorNonspecific;
+            else
+                genders.Remove("nonspecific");
+            stepOutput.Clear();
+            stepOutput.AddRange(priorSteps);
+            configuredDeathDestroyed = null;
+        }
+        System.Console.WriteLine("Configured death: native Klanq blueprint inheritance, visible NPC death log, precedence and stock silence.");
+    }
     private static (GameObject Player, DialogResult Answer, string Faction, List<(string Kind, string Text, int Ego)> Trace) psycheReward;
 
     private static void TracePsyche(string kind, string text)
@@ -215,9 +311,11 @@ internal static partial class QuestPreviewProbe
                             && journal.GospelText.StartsWith($"{Calendar.GetYear()}年{Calendar.GetMonth()}月，一名{terms[pretender]}向旅人", StringComparison.Ordinal)
                             && journal.GospelText.Contains(faction), "Psyche journal name, date, colored faction or random title was wrong: "
                                 + journal.Text + " / " + journal.MuralText + " / " + journal.GospelText);
+                        Check(journal.Text.EndsWith(mark, StringComparison.Ordinal)
+                            && !journal.MuralText.Contains(mark) && !journal.GospelText.Contains(mark),
+                            "The psyche entry lost its visible mark or stored it in one of the archived unmarked narrative fields.");
                         foreach (string text in new[] { journal.Text, journal.MuralText, journal.GospelText })
-                            Check(text.EndsWith(mark, StringComparison.Ordinal)
-                                && !System.Text.RegularExpressions.Regex.IsMatch(text, @"<|=|\b(?:the|a|an|it|his|her|either|own)\b",
+                            Check(!System.Text.RegularExpressions.Regex.IsMatch(text, @"<|=|\b(?:the|a|an|it|his|her|either|own)\b",
                                     System.Text.RegularExpressions.RegexOptions.IgnoreCase), "Psyche journal contains an unrendered placeholder or English grammar: " + text);
                         Check(journal.GospelText.Contains(accepted ? "吸收进自己的心灵" : offered ? "任其消散于虚无" : "没有将对方的心灵打散"),
                             "Psyche journal used the wrong outcome sentence.");
@@ -269,7 +367,7 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
-    private static void VerifySpecialDeaths(bool chinese, XRLCore core, string catalog)
+    private static void VerifySpecialDeaths(bool chinese, XRLCore core, string catalog, string directory)
     {
         const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
         const string scope = "QudL10n.RightPanelLog.DeathReason.Special";
@@ -508,6 +606,12 @@ internal static partial class QuestPreviewProbe
             }
             System.Console.WriteLine("Fall-apart deaths: original player and companion expiry, including the optional log-only notification.");
 
+            const string dissipated = "You dissipated.";
+            var dissipating = Start();
+            new Gas { ParentObject = dissipating }.Dissipate();
+            Finished(dissipated, chinese ? Render(dissipated) : dissipated, dated: true);
+            Console.WriteLine("Gas dissipation archive: original player producer, stored cause, popup and dated death record.");
+
             var hit = Start();
             var physics = hit.Physics;
             var damage = new Damage(1);
@@ -626,11 +730,52 @@ internal static partial class QuestPreviewProbe
             Finished(fadedRaw, chinese ? Render(faded) : fadedRaw, dated: false,
                 popupMessage: chinese ? Render(faded) : "You die! (good job)");
 
-            var container = Start();
-            string brokeApart = DoubleContainer.BrokeApartMessage();
-            container.Destroy(brokeApart);
-            Finished(brokeApart, chinese ? Render("You broke apart.") : brokeApart, dated: false,
-                popupMessage: chinese ? Render("You broke apart.") : "You die! (good job)");
+            var locale = Blank<ModInfo>();
+            locale.ID = HallelujahJeff.QudZhWorkshopProbe.ScopedStringLoadPatch.ModId;
+            WithProbeStringLayer(chinese, () => new[] { Path.Combine(Path.GetDirectoryName(catalog), "QudZhBase.Strings.zh.xml") }, () =>
+            {
+                var abandon = AccessTools.DeclaredMethod(typeof(XRLCore), "AbandonHope");
+                using (var exitReceipt = new StreamWriter(Path.Combine(directory, "harmony-abandon-hope-" + (chinese ? "zh" : "en") + ".jsonl")))
+                foreach (int day in new[] { 1, 15, 16 })
+                {
+                    Start();
+                    core.Game.TimeTicks = Calendar.TurnsPerDay * (long)day;
+                    abandon.Invoke(core, null);
+                    string reason = chinese ? "你放弃了所有希望。" : "You abandoned all hope.";
+                    string date = day == 15 ? "的" + Strings._S("Calendar Day 15", "Ides") : day + "日";
+                    string journal = chinese ? Calendar.GetMonth() + "月" + date + "，" + reason + StatusMark : EnglishDate(reason);
+                    using var end = TextBuilder.Get();
+                    core.ConstructScore(null, end, out string cause);
+                    Check(core.Game.Running && core.Game.DeathCategory == "exit" && core.Game.DeathReason == reason
+                        && cause == reason && end.ToString() == reason + "\n" && consumedPopup == default && consumedJournal == journal,
+                        "The original abandonment changed its stored exit cause, score or dated journal: " + consumedJournal);
+                    exitReceipt.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                    {
+                        day, reason = cause, category = core.Game.DeathCategory, running = core.Game.Running,
+                        journal = consumedJournal, score = end.ToString(),
+                    }));
+                }
+                Console.WriteLine("Abandon hope: original exit reason, final score text, native dated journal and unchanged running state.");
+                string brokeApart = DoubleContainer.BrokeApartMessage();
+                Check(brokeApart == (chinese ? "你四分五裂了。" : "You broke apart."), "The configured cause did not use its exact language key: " + brokeApart);
+                using var receipt = new StreamWriter(Path.Combine(directory, "harmony-paired-container-cause-" + (chinese ? "zh" : "en") + ".jsonl"));
+                foreach (bool directDeath in new[] { false, true })
+                {
+                    var container = Start();
+                    if (directDeath)
+                        container.Die(Reason: brokeApart);
+                    else
+                        container.Destroy(brokeApart);
+                    string expected = chinese ? Render("You broke apart.") : brokeApart;
+                    Finished(brokeApart, expected, dated: directDeath,
+                        popupMessage: chinese || directDeath ? expected : "You die! (good job)");
+                    receipt.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                    {
+                        route = directDeath ? "die" : "destroy", raw = core.Game.DeathReason,
+                        popup = consumedPopup.Message, journal = consumedJournal, running = core.Game.Running,
+                    }));
+                }
+            }, locale, standaloneOnly: true);
             var breakReason = AccessTools.DeclaredMethod(typeof(DoubleContainer), nameof(DoubleContainer.BrokeApartMessage));
             var entered = AccessTools.DeclaredMethod(typeof(DoubleContainer), nameof(DoubleContainer.HandleEvent),
                 new[] { typeof(EnteredCellEvent) });
@@ -642,8 +787,6 @@ internal static partial class QuestPreviewProbe
             Check(enteredOps.Count(op => op.Calls(breakReason)) == 2 && enteredOps.Count(op => op.Calls(die)) == 1
                 && enteredOps.Count(op => op.Calls(destroy)) == 1 && cleanupOps.Count(op => op.Calls(breakReason)) == 1
                 && cleanupOps.Count(op => op.Calls(destroy)) == 1, "A paired container stopped using its common cause at a stock output.");
-            Start().Die(Reason: brokeApart);
-            Finished(brokeApart, chinese ? Render("You broke apart.") : brokeApart, dated: true);
             System.Console.WriteLine("Paired containers: all three stock reason arguments use the shared cause, with Die and Destroy displays verified.");
 
             const string trampled = "You were stepped on.";

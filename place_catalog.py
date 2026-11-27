@@ -22,6 +22,7 @@ RELIC_RECOVERY = "QudL10n.QuestJournal.HistoricRelic"
 JOURNAL_REPORTS = "QudL10n.DebugTools.Reports"
 LANDMARK = "QudL10n.RightPanelLog.Landmark"
 JOPPA_LANDMARK = "QudL10n.RightPanelLog.JoppaLandmark"
+JOURNAL_LANDMARK_DIRECTIONS = "QudL10n.WorldExploration.JournalLandmarkDirections"
 LANDMARK_MISSING = "You are nut currently in a landmark location."
 LANDMARK_DIRECTIONS = "Text Replacer listDirectionsTo "
 SIGNPOST = ("DynamicQuestSignpostConversation", "DynamicQuestSignpostConversation Dialog")
@@ -242,8 +243,18 @@ def add_landmark_displays(root, sources):
     if len(frames) != 21:
         raise ValueError(f"Expected 21 reviewed landmark and signpost frames, found {len(frames)}.")
     frames[LANDMARK, LANDMARK_MISSING] = CLEAN.sub("", value(sources["QudL10n.DebugTools.Reports", LANDMARK_MISSING]))
+    frames.update({(JOURNAL_LANDMARK_DIRECTIONS, key): text for key, text in (
+        ("Near", "=landmark=附近=depth="),
+        ("Single", "=landmark==first==depth="),
+        ("Both", "=landmark==first=、=second==depth="),
+        ("West", "以西 =distance= 帕拉桑"),
+        ("East", "以东 =distance= 帕拉桑"),
+        ("North", "以北 =distance= 帕拉桑"),
+        ("South", "以南 =distance= 帕拉桑"),
+        ("Depth", "，地下 =distance= 层"),
+    )})
     for (scope, key), text in sorted(frames.items()):
-        if scope in SIGNPOST or (scope == LANDMARK and key in {"Wish", LANDMARK_MISSING}):
+        if scope in (*SIGNPOST, JOURNAL_LANDMARK_DIRECTIONS) or (scope == LANDMARK and key in {"Wish", LANDMARK_MISSING}):
             text += MARK
         if (scope, key) in existing:
             existing[scope, key].set("Value", text)

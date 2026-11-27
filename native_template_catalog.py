@@ -9,6 +9,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 from quest_catalog import CLEAN
+from standalone_resources import STASIS_APPEARANCE, stasis_appearance_caption
 
 
 LAYOUT = Path(__file__).with_name("native_template_layout.csv")
@@ -73,6 +74,8 @@ def add_body_slots(root, native_review):
 
 def adapt(context, text):
     text = CLEAN.sub("", text)
+    if context == STASIS_APPEARANCE:
+        return stasis_appearance_caption(text)
     if context in SUBSTITUTIONS:
         original, replacement = SUBSTITUTIONS[context]
         if text.count(original) != 1:
@@ -195,8 +198,10 @@ def add_inspection_entries(root, inputs):
         context = kind + " Postfix"
         original = (f"{kind}: This item is {kind.lower()} with a scene from the life of the ancient "
                     "=sultanTerm= {{magenta|=sultan=}}:\n\n=" + arg + "=")
+        name = "=sultan|reviewZhFactionTerm|reviewZhGeneratedName|reviewZhWithoutMark=" if kind == "Painted" else (
+            "=sultan|reviewZhFactionTerm|reviewZhWithoutMark=")
         templates[context, original] = (f"{label}：这件物品上{verb}古代=sultanTerm|reviewZhFactionTerm="
-                                        "{{magenta|=sultan|reviewZhFactionTerm|reviewZhWithoutMark=}}生平中的一幕：\n\n"
+                                        "{{magenta|" + name + "}}生平中的一幕：\n\n"
                                         f"={arg}|reviewZhWithoutMark=" + marker)
         templates[f"Mod{kind} Story Marred", "<marred and unreadable>"] = "〈因磨损已无法辨认〉" + marker
 
@@ -266,6 +271,8 @@ def add_equipment_inspection(root, inputs):
     for feeling in FEELINGS:
         key = "\n{{R|=name==is= sentient and =pronoun= " + feeling + ".}}"
         resources[SENTIENT_FEELING, feeling] = CLEAN.sub("", value(inputs[SENTIENT_FEELING, key]))
+    fallback = "\n{{R|=name==is= sentient and =pronoun= =feeling=.}}"
+    resources[SENTIENT_FEELING, "Other"] = CLEAN.sub("", value(inputs[SENTIENT_FEELING, fallback]))
     counts = (
         sum(scope == ARMOR_RULES for scope, _ in resources),
         sum(scope.startswith(ARMOR_BONUS_LABEL) for scope, _ in resources),

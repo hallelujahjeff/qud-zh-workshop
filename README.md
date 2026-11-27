@@ -1,5 +1,7 @@
 # 卡德洞窟简体中文工坊发布准备
 
+当前收尾归档是 [Harmony 0.262.2 模组本体](release/0.262.2/)、[LOC 与术语表](archive/)和 [Wish 实机验收手册](docs/wish-localization-qa.md)。上传工坊的文件和流程见[发布说明](docs/workshop-release.md)。
+
 适用验收版本为 Caves of Qud 2.0.212.32，Steam App ID 为 333640。本仓库提供装备栏技术样本、Harmony 本地预览和 DLL 替换版的分发说明。
 
 ## 本地打包
@@ -48,6 +50,10 @@ python -X utf8 package_workshop.py --verify-stage both
 `zh` 用于快速排查正在修改的译文。把共用钩子、模板和英文回退用例放进同一批，批末运行一次 `both`。改动已齐时可直接运行 `both`，让中文回归、英文回归和全量模板回放并行读取同一份暂存产物。若只改了测试夹具，可运行 `python -X utf8 tests/verify_quest_preview.py --preview "local/workshop-stage/QudZhHarmonyPreview" --language zh` 复用当前批次的暂存产物。修改补丁或资源后重新暂存。脚本会记录构建暂存、编译、各语言回归和模板回放耗时，日志位于 `local/workshop-stage`。可以用本页所列构建参数覆盖默认归档和审计路径。单独重建暂存时，仍可在完整构建命令后加 `--stage-only`。
 
 核验通过后记录每批 LOC 的结果，在模块收尾集中回写 LOC CSV 和直接挂钩对账。资源加载、作用域规则或合并输入变化时，再运行 `tools/verify_native_resource_load.py`。需要交付核验的发布候选才用正常构建命令生成 ZIP，并对最终目录做完整验证。迁移完成后集中安装一次候选版并启动游戏，按各批次记录验证编译、加载和新档场景。
+
+Harmony 打包及 `--verify-stage` 都会用游戏自带的 Roslyn 编译整个模组目录。也可对解压后的预览包运行 `python -X utf8 tools/verify_game_compiler.py --preview "<模组目录>"`。编译错误会阻止生成 ZIP，警告数会保留在验收输出中。此检查无需启动游戏。
+
+0.261.0 完整 Harmony 包将审校合并 XML 一并放入模组，自己注册简体中文和加载历史词库。使用完整构建命令时保留 `--native-review`。本地安装只需把完整的 `QudZhHarmonyPreview` 目录放入游戏 Mods，启用它和脚本模组，然后选简体中文。为避免与同语言数据重叠，使用时关闭原工坊语言包。原版 DLL 和替换版 DLL 分别配套使用，DLL 独立版的安装与回滚见 [DLL 安装说明](docs/dll-preview.md)。
 
 原版和归档 DLL 沿用同一版本时，DLL 对账可加 `--reuse-inventory "<上次通过验证的库存目录>"`。命令校验两份 DLL、归档资源和差异 CSV 的指纹，再把既有差异与本次双语探针输出的目标表对账。输入变更后运行完整对账。
 

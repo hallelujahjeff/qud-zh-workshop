@@ -23,6 +23,260 @@ using XRL.World.Parts.Skill;
 
 internal static partial class QuestPreviewProbe
 {
+    private static string acquiredAbilityKey;
+    private static int acquiredAbilityKeyLookups;
+
+    private static (Cell Cell, string Picker, string Failure, int Energy) turretTextFixture;
+
+    private static bool CaptureTurretPicker(string Label, ref Cell __result)
+    {
+        turretTextFixture.Picker = Label;
+        __result = turretTextFixture.Cell;
+        return false;
+    }
+
+    private static bool CaptureTurretFailure(string Message, ref bool __result)
+    {
+        turretTextFixture.Failure = Message;
+        __result = false;
+        return false;
+    }
+
+    private static bool CaptureTurretEnergy(int Amount, string Type, ref bool __result)
+    {
+        Check(Type == "Tinker Deploy Turret" && Amount == 1000, "The original turret deployment changed its energy cost.");
+        turretTextFixture.Energy += Amount;
+        __result = true;
+        return false;
+    }
+
+    private static IEnumerable<CodeInstruction> OmitTurretSpawnInProbe(IEnumerable<CodeInstruction> instructions)
+    {
+        var code = instructions.ToList();
+        var count = AccessTools.DeclaredField(typeof(TurretTinker), nameof(TurretTinker.MaxTurretsPlaced));
+        int afterCount = code.FindIndex(op => op.StoresField(count)) + 1;
+        int energy = code.FindIndex(op => op.LoadsConstant("Tinker Deploy Turret"));
+        int beforeEnergy = energy - 3;
+        Check(afterCount > 0 && beforeEnergy > afterCount && code[beforeEnergy].IsLdarg(0) && code[energy - 1].LoadsConstant(1000)
+            && code.Skip(afterCount).Take(beforeEnergy - afterCount)
+            .All(op => !op.labels.Any() && !op.blocks.Any()), "The turret fixture cannot isolate object creation from the native state changes.");
+        for (int i = afterCount; i < beforeEnergy; i++)
+            code[i] = new CodeInstruction(OpCodes.Nop);
+        return code;
+    }
+
+    private static void VerifyArchivedTurretTinker(bool chinese, string directory, XRLGame game)
+    {
+        var entry = AccessTools.DeclaredMethod(typeof(TurretTinker), nameof(TurretTinker.FireEvent));
+        var calls = PatchProcessor.GetCurrentInstructions(entry);
+        Check(calls.Count(op => op.Calls(AccessTools.DeclaredMethod(typeof(TurretTinkerDisplayPatch), "DisplayName"))) == 2
+            && calls.Count(op => op.Calls(AccessTools.DeclaredMethod(typeof(TurretTinkerDisplayPatch), "Label"))) == 2,
+            "Not every original turret output is bound to its archived template.");
+        var fixture = new Harmony("qudzh.verify.turret.tinker.display");
+        var prior = game.Player._Body;
+        var actor = CookbookObject("Turret maker fixture", "turret maker");
+        actor.AddPart(new ActivatedAbilities { _ParentObject = actor }, DoRegistration: false);
+        actor.SetIntProperty("HasAccessAbilities", 3);
+        var part = new TurretTinker { ParentObject = actor, TurretType = "Fixture weapon", Cooldown = "5" };
+        using var output = new StreamWriter(Path.Combine(directory, "harmony-archived-turret-tinker-" + (chinese ? "zh" : "en") + ".jsonl"));
+        void Record(string test, string shown) => output.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { test, shown }));
+        string Name(int count) => chinese ? "工匠炮塔 [剩余 " + count + " 座]" : "Tinker Turret  [" + count + " remaining]";
+        try
+        {
+            game.Player._Body = actor;
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.PickDirection),
+                new[] { typeof(string), typeof(GameObject) }), prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(CaptureTurretPicker)));
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(global::Extensions), nameof(global::Extensions.ShowFailure), new[] { typeof(GameObject), typeof(string) }),
+                prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(CaptureTurretFailure)));
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.UseEnergy),
+                new[] { typeof(int), typeof(string), typeof(string), typeof(int?), typeof(bool) }),
+                prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(CaptureTurretEnergy)));
+            fixture.Patch(entry, transpiler: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(OmitTurretSpawnInProbe)) { priority = Priority.Last });
+            bool Trigger(string id) => part.FireEvent(Event.New(id));
+
+            part.MaxTurretsPlaced = 12;
+            Trigger("EnteredCell");
+            var ability = actor.GetActivatedAbility(part.ActivatedAbilityID);
+            Check(ability?.DisplayName == Name(12) && ability.Command == "CommandTinkerTurret", "Wrong original turret registration or command.");
+            Record("registered", ability.DisplayName);
+            string oldTurretType = part.TurretType;
+            foreach (var (turretType, raw, localized) in new[] {
+                (null, "turret", "炮塔"), ("*fixture", "random turret", "随机型号炮塔"), ("@fixture", "dynamic turret", "按环境选型的炮塔"),
+            })
+            {
+                part.TurretType = turretType;
+                var stats = new StatCollector { mode = "ability CommandTinkerTurret" };
+                part.CollectStats(stats);
+                var text = new XRL.World.Text.Delegates.VariableContext();
+                XRL.World.Text.Delegates.XMLTemplateReplacers.Value(text, stats, "TurretName", "", false);
+                Check(stats.Get("TurretName") == raw && text.Value.ToString() == (chinese ? localized : raw),
+                    "The original turret producer changed its saved key or skipped the name display: " + text.Value);
+            }
+            part.TurretType = oldTurretType;
+            Console.WriteLine("Turret stats: original collection, three generic names and raw English keys.");
+
+            part.MaxTurretsPlaced = 1;
+            turretTextFixture = default;
+            Trigger("CommandTinkerTurret");
+            string prompt = chinese ? "工匠炮塔" : "Tinker Turret";
+            Check(turretTextFixture.Picker == prompt && turretTextFixture.Failure == null && turretTextFixture.Energy == 0 && part.MaxTurretsPlaced == 1
+                && actor.GetActivatedAbility(part.ActivatedAbilityID) == ability && ability.DisplayName == Name(12),
+                "Canceling placement changed its prompt, charge or ability.");
+            Record("picker", turretTextFixture.Picker);
+
+            turretTextFixture.Cell = new Zone(8, 8).GetCell(3, 3);
+            Trigger("CommandTinkerTurret");
+            Check(part.MaxTurretsPlaced == 0 && actor.GetActivatedAbility(part.ActivatedAbilityID) == ability && ability.DisplayName == Name(0)
+                && part.GetMyActivatedAbilityCooldownTurns(part.ActivatedAbilityID) == 5 && turretTextFixture.Energy == 1000,
+                "Deploying a turret did not preserve the display name, identity or exact cooldown: " + ability.DisplayName);
+            Record("updated", ability.DisplayName);
+            Check(turretTextFixture.Failure == (chinese ? "你没有可放置的炮塔了。" : "You are out of turrets to place."),
+                "Wrong original turret depletion notice: " + turretTextFixture.Failure);
+            Record("empty", turretTextFixture.Failure);
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            game.Player._Body = prior;
+            turretTextFixture = default;
+        }
+        Console.WriteLine("Archived turret tinker: ability registration and refresh, original direction picker, cancellation and depletion.");
+    }
+
+    private static bool FixtureAbilityMenuCommandKey(XRL.World.Text.Delegates.VariableContext Context, ref string __result)
+    {
+        Check(Context.Parameters.Count == 1 && Context.Parameters[0] == "CmdAbilities", "The tutorial looked up a different game command.");
+        acquiredAbilityKeyLookups++;
+        __result = acquiredAbilityKey;
+        return false;
+    }
+
+    private static void VerifyNativeAbilityAcquisition(bool chinese, string directory)
+    {
+        var old = XRLCore.Core;
+        var core = Blank<XRLCore>();
+        core.Game = Blank<XRLGame>();
+        core.Game.Player = new GamePlayer();
+        GameObject Actor()
+        {
+            var actor = Blank<GameObject>();
+            GC.SuppressFinalize(actor);
+            actor.PartsList = new PartRack(8);
+            actor.IntProperty = new Dictionary<string, int>();
+            actor.Abilities = new ActivatedAbilities { _ParentObject = actor };
+            return actor;
+        }
+        var player = Actor();
+        var npc = Actor();
+        core.Game.Player._Body = player;
+        var fixture = new Harmony("qudzh.verify.acquired-ability");
+        try
+        {
+            XRLCore.Core = core;
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(XRL.World.Text.Delegates.VariableReplacers), "CommandKey"),
+                prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(FixtureAbilityMenuCommandKey))));
+            using var rows = new StreamWriter(Path.Combine(directory, "harmony-ability-acquisition-" + (chinese ? "zh" : "en") + ".jsonl"));
+            foreach (var (route, subject, accessible, silent, partSilent, binding) in new[] {
+                ("rookie-single-key", player, 0, false, false, "{{keybind|F4}}"),
+                ("rookie-modifier-key", player, 2, false, false, "{{keybind|Ctrl+K}}"),
+                ("rookie-unbound", player, 2, false, false, "{{K|~CmdAbilities}}"),
+                ("experienced", player, 3, false, false, "{{keybind|F4}}"),
+                ("silent-call", player, 0, true, false, "{{keybind|F4}}"),
+                ("silent-part", player, 0, false, true, "{{keybind|F4}}"),
+                ("npc", npc, 0, false, false, "{{keybind|F4}}"),
+            })
+            {
+                subject.SetIntProperty("HasAccessAbilities", accessible);
+                subject.Abilities.Silent = partSilent;
+                acquiredAbilityKey = binding;
+                acquiredAbilityKeyLookups = 0;
+                lastPopup = null;
+                lastPopupLogged = false;
+                stepOutput.Clear();
+                string command = "FixtureAbilityAcquisition-" + route;
+                var id = subject.Abilities.AddAbility("Conk", command, "Skills", Description: "Fixture ability description",
+                    Silent: silent, CommandForDescription: "CommandConk");
+                var ability = subject.GetActivatedAbility(id);
+                bool shown = subject == player && !silent && !partSilent;
+                bool tutorial = shown && accessible < 3;
+                string expected = shown ? (chinese ? "你获得了主动能力{{Y|敲头}}。" : "You have gained the activated ability {{Y|Conk}}.") : null;
+                if (tutorial)
+                    expected += "\n" + (chinese ? (route == "rookie-unbound" ? "（主动能力菜单{{K|尚未绑定快捷键}}）"
+                        : "（按 " + binding + " 使用主动能力）") : "(press " + binding + " to use activated abilities)");
+                Check(ability != null && ability.ID == id && ability.Command == command && ability.Class == "Skills" && ability.DisplayName == "Conk"
+                    && ability.Description == "Fixture ability description" && subject.GetIntProperty("HasAccessAbilities") == accessible
+                    && acquiredAbilityKeyLookups == (tutorial ? 1 : 0) && lastPopup == expected && lastPopupLogged == shown && stepOutput.Count == 0,
+                    "The native acquisition changed its stored identity, tutorial gate, command key or popup: " + route + " / " + lastPopup);
+                rows.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { route, text = lastPopup, logged = lastPopupLogged,
+                    keyLookups = acquiredAbilityKeyLookups, binding, command = ability.Command, name = ability.DisplayName, access = accessible }));
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            XRLCore.Core = old;
+            acquiredAbilityKey = null;
+            acquiredAbilityKeyLookups = 0;
+            lastPopup = null;
+            lastPopupLogged = false;
+            stepOutput.Clear();
+            AbilityManager.RefreshPlayerAbilities();
+        }
+        Console.WriteLine("Native ability acquisition: original popup, first-use tutorial and binding states, unchanged ability identity, and silent branches.");
+    }
+
+    private static IEnumerable<CodeInstruction> StopAbilityCategoryAfterText(IEnumerable<CodeInstruction> instructions)
+    {
+        var code = instructions.ToList();
+        var sink = AccessTools.DeclaredMethod(typeof(XRL.World.Text.ReplaceBuilder), "SetUITextSkin", new[] { typeof(UITextSkin) });
+        int site = code.FindIndex(op => op.Calls(sink));
+        Check(site >= 0 && code[site + 1].opcode == OpCodes.Pop, "The original category text no longer precedes its Unity icon update.");
+        code.Insert(site + 2, new CodeInstruction(OpCodes.Ret));
+        return code;
+    }
+
+    private static void VerifyAbilityCategoryRows(bool chinese)
+    {
+        const string scope = "AbilityManagerLine Category and Collapse";
+        const string template = "=collapsed.collapsed= =category=";
+        var nativeRow = Blank<AbilityManagerLine>();
+        nativeRow.text = Blank<UITextSkin>();
+        var context = new AbilityManagerLine.Context();
+        AccessTools.DeclaredField(typeof(AbilityManagerLine), "context").SetValue(nativeRow, context);
+        var fixture = new Harmony("qud.zh.probe.ability.category.rows");
+        var prior = capturedSkins;
+        try
+        {
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(AbilityManagerLine), nameof(AbilityManagerLine.setData)),
+                transpiler: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(StopAbilityCategoryAfterText)) { priority = Priority.Last });
+            capturedSkins = new List<(UITextSkin, string)>();
+            foreach (var (raw, localized) in new[] {
+                ("Abilities", "能力"), ("Cybernetics", "义体"), ("Items", "物品"), ("Maneuvers", "战术动作"),
+                ("Mental Mutations", "精神变异"), ("Onboard Systems", "机载系统"), ("Physical Mutations", "肉体变异"),
+                ("Skills", "技能"), ("Stances", "姿态"), ("Tinkering", "工匠"), ("Tonics", "药剂"), ("Vehicle", "载具"),
+                ("Custom category", "Custom category"),
+            })
+            foreach (bool collapsed in new[] { false, true })
+            {
+                string expected = Strings._T(scope, template).SetArgument("collapsed", collapsed)
+                    .SetArgument("category", chinese ? localized : raw).ToString();
+                var data = new AbilityManagerLineData { category = raw, collapsed = collapsed, Id = "Category " + raw };
+                capturedSkins.Clear();
+                nativeRow.setData(data);
+                Check(ReferenceEquals(context.data, data) && data.category == raw && data.collapsed == collapsed
+                    && data.Id == "Category " + raw && capturedSkins.Count == 1
+                    && ReferenceEquals(capturedSkins[0].Target, nativeRow.text) && capturedSkins[0].Text == expected,
+                    "The original ability row changed its category identity, collapse state or label: " + raw);
+            }
+        }
+        finally
+        {
+            capturedSkins = prior;
+            fixture.UnpatchAll(fixture.Id);
+        }
+        Console.WriteLine("Ability category rows: twelve stock categories, custom fallback, original collapse state and stable IDs.");
+    }
+
     private static void VerifyAbilityLifecycle(bool chinese, string auditDirectory, string stock, string workshop)
     {
         const string Scope = "HallelujahJeff.QudZh.AbilityStatus";
@@ -223,11 +477,34 @@ internal static partial class QuestPreviewProbe
         Check(PatchProcessor.GetCurrentInstructions(line).Count(i => i.Calls(categoryText)) == 1
             && (string)categoryText.Invoke(null, new object[] { "Custom category" }) == "Custom category",
             "The modern category row did not preserve custom keys.");
+        VerifyAbilityCategoryRows(chinese);
         var rebind = AccessTools.AsyncMoveNext(AccessTools.Method(typeof(AbilityManagerScreen), nameof(AbilityManagerScreen.HandleRebindAsync)));
         var rebindCode = PatchProcessor.GetCurrentInstructions(rebind);
         var conflict = AccessTools.Method(typeof(KeybindsScreen), nameof(KeybindsScreen.ConfirmDynamicConflictBind));
+        var inlineName = AccessTools.DeclaredMethod(typeof(AbilityBindingConflictPatch), nameof(AbilityBindingConflictPatch.InlineName));
         Check(Enumerable.Range(1, rebindCode.Count - 1).Count(i => rebindCode[i].Calls(conflict)
-            && rebindCode[i - 1].Calls(AccessTools.Method(text, "AbilityName"))) == 1, "The conflict dialog did not receive the scoped ability name.");
+            && rebindCode[i - 1].Calls(inlineName)) == 1, "The conflict dialog did not receive the inline ability name.");
+        var stasis = new ActivatedAbilityEntry { Command = "CommandStasisEntangler", DisplayName = "Stasis Entangler" };
+        var custom = new ActivatedAbilityEntry { Command = "QudZhFixtureBinding", DisplayName = "Custom ability〔第2轮〕" };
+        Check(AbilityStatusText.AbilityName(stasis) == (chinese ? "停滞缠结器〔第2轮〕" : stasis.DisplayName)
+            && AbilityBindingConflictPatch.InlineName(stasis) == (chinese ? "停滞缠结器" : stasis.DisplayName)
+            && AbilityBindingConflictPatch.InlineName(custom) == custom.DisplayName
+            && stasis.DisplayName == "Stasis Entangler",
+            "The ability binding conflict lost the original display identity or embedded a review marker.");
+        Console.WriteLine("Archived ability key conflict: original async consumer, unmarked translated insertion and English raw fallback.");
+        var keyRebind = AccessTools.AsyncMoveNext(AccessTools.DeclaredMethod(typeof(KeybindsScreen), nameof(KeybindsScreen.HandleRebindAsync),
+            new[] { typeof(GameCommand), typeof(int), typeof(ControlManager.InputDeviceType) }));
+        var keyRebindCode = PatchProcessor.GetCurrentInstructions(keyRebind);
+        var commandText = AccessTools.DeclaredMethod(typeof(ClassicKeyMappingPatch), nameof(ClassicKeyMappingPatch.Command));
+        var rawDisplay = AccessTools.DeclaredField(typeof(GameCommand), nameof(GameCommand.DisplayText));
+        var consumers = Enumerable.Range(1, keyRebindCode.Count - 2)
+            .Where(i => keyRebindCode[i - 1].LoadsField(rawDisplay) && keyRebindCode[i].Calls(commandText))
+            .Select(i => ((System.Reflection.MethodInfo)keyRebindCode[i + 1].operand).Name).ToArray();
+        Check(consumers.SequenceEqual(new[] { "RequiredConflictBind", "ConfirmConflictBind" })
+            && ClassicKeyMappingPatch.Command("Accept") == (chinese ? "确认" : "Accept")
+            && ClassicKeyMappingPatch.Command("Fixture unlisted command") == "Fixture unlisted command",
+            "Modern keyboard rebinding lost a conflict label or changed its custom fallback.");
+        Console.WriteLine("Modern rebind archive: both original conflict prompt arguments, shared command labels and stock fallback.");
         var emptyText = AccessTools.Method(text, "HudEmptyAbility");
         var hud = AccessTools.Method(typeof(GameManager), "UpdateSelectedAbility");
         string empty = (string)emptyText.Invoke(null, new object[] { " <none>" });
@@ -355,13 +632,8 @@ internal static partial class QuestPreviewProbe
         }
     }
 
-    private static void VerifyRegisteredMutationAbilities(bool chinese, GameObject actor, string stock, Action<string, string> record)
+    private static GameObjectFactory CreateGasBlueprintFixture(string stock)
     {
-        var breathers = new BreatherBase[] { new FireBreather(), new IceBreather(), new CorrosiveBreather(), new ConfusionBreather(),
-            new NormalityBreather(), new PoisonBreather(), new ShameBreather(), new SleepBreather(), new StunBreather() };
-        GasGeneration[] gases;
-        var factoryField = AccessTools.Field(typeof(GameObjectFactory), "_Factory");
-        var previousFactory = factoryField.GetValue(null);
         var factory = new GameObjectFactory();
         var gasIDs = new HashSet<string> { "AcidGas", "ConfusionGas", "DefoliantGas", "FungicideGas", "GlitterGas",
             "NormalityGas", "Plasma", "PoisonGas", "SleepGas" };
@@ -379,6 +651,17 @@ internal static partial class QuestPreviewProbe
             }
             factory.Blueprints.Add(id, blueprint);
         }
+        return factory;
+    }
+
+    private static void VerifyRegisteredMutationAbilities(bool chinese, GameObject actor, string stock, Action<string, string> record)
+    {
+        var breathers = new BreatherBase[] { new FireBreather(), new IceBreather(), new CorrosiveBreather(), new ConfusionBreather(),
+            new NormalityBreather(), new PoisonBreather(), new ShameBreather(), new SleepBreather(), new StunBreather() };
+        GasGeneration[] gases;
+        var factoryField = AccessTools.Field(typeof(GameObjectFactory), "_Factory");
+        var previousFactory = factoryField.GetValue(null);
+        var factory = CreateGasBlueprintFixture(stock);
         try
         {
             factoryField.SetValue(null, factory);
@@ -706,6 +989,33 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
+    private static void VerifyNativeMissingInventoryAbility(bool chinese, string directory)
+    {
+        var original = AccessTools.DeclaredMethod(typeof(InventoryAbilitySystem), nameof(InventoryAbilitySystem.HandleEvent),
+            new[] { typeof(CommandEvent) });
+        var system = new InventoryAbilitySystem();
+        Check(PatchProcessor.GetPatchInfo(original)?.Owners.Count is null or 0, "The native item ability failure was patched at its caller.");
+        string shown;
+        stepOutput.Clear();
+        try
+        {
+            Check(system.HandleEvent(new CommandEvent { Command = "CmdInventoryAbility_missing-fixture" }),
+                "A missing inventory ability changed the original command return value.");
+            var notice = stepOutput.Single();
+            shown = notice.Message;
+            Check(notice.Channel == "log" && notice.Flag && shown == (chinese
+                ? "{{R|[物品栏技能] 找不到该物品对应的技能！}}"
+                : "{{R|[Inventory Abilities] - Can't find ability for item!}}"), "Wrong original item ability failure: " + shown);
+            stepOutput.Clear();
+            Check(system.HandleEvent(new CommandEvent { Command = "OtherFixtureCommand" }) && stepOutput.Count == 0
+                && system.InventoryAbilitiesByObjectKey.Count == 0, "An unrelated command emitted a failure or changed stored abilities.");
+        }
+        finally { stepOutput.Clear(); }
+        File.WriteAllText(Path.Combine(directory, "harmony-native-missing-inventory-ability-" + (chinese ? "zh" : "en") + ".jsonl"),
+            Newtonsoft.Json.JsonConvert.SerializeObject(new { test = "missing-command", shown }) + "\n");
+        Console.WriteLine("Native inventory ability failure: original command, native XML, log color and unrelated command silence.");
+    }
+
     private static void VerifyInventoryAbilityNames(bool chinese, XRLGame game, Action<string, string> record)
     {
         var prior = game.Player._Body;
@@ -768,6 +1078,23 @@ internal static partial class QuestPreviewProbe
             Check(inventoryNaming.Default == ColorUtility.StripFormatting(chinese ? localized : legacy)
                 && ability.AbilityName == legacy && shown.DisplayName == legacy,
                 "Confirming the localized default changed the stored item ability.");
+            string originalItemLabel = item.Render.DisplayName;
+            string originalMatch = InventoryAbilitySystem.ObjectKey(item);
+            const string updated = "{{Y|已校准的回溯器}}";
+            item.Render.DisplayName = chinese ? updated : "{{Y|calibrated recoiler}}";
+            inventoryNaming.Color = true;
+            Check(InventoryAbilitySystem.ObjectKey(item) == originalMatch, "Renaming the fixture changed its backing item identity.");
+            system.EditAbilityName(ability);
+            Check(inventoryNaming.Default == (chinese ? "取用你的" + updated : legacy)
+                && ability.AbilityName == legacy && shown.DisplayName == legacy,
+                "The archived rename prompt used a cached item label or overwrote the stored default.");
+            player.Inventory.Objects.Clear();
+            system.EditAbilityName(ability);
+            Check(inventoryNaming.Default == (chinese ? localized : legacy) && ability.AbilityName == legacy,
+                "The item rename prompt lost its saved fallback after the original match was absent.");
+            player.Inventory.Objects.Add(item);
+            item.Render.DisplayName = originalItemLabel;
+            Console.WriteLine("Archived item ability name editor: current item, stored fallback, original ability and English.");
             system.EditInventoryAbility(ability);
             Check(inventoryNaming.Menu.Contains(chinese ? localized : legacy) && !inventoryNaming.Menu.Contains(StatusMark)
                 && inventoryNaming.Choices.SequenceEqual(chinese ? new[] { "重命名自定义能力", "移除自定义能力" }
@@ -969,11 +1296,24 @@ internal static partial class QuestPreviewProbe
             var onboardStats = new StatCollector { mode = "ability CommandActivateOnboardRecoilerTeleporter" };
             teleporter.CollectStats(onboardStats);
             Check(onboardStats.Get("Location") == (chinese ? "{{Y|盐漠}}" : "a {{Y|salt desert}}"), "Wrong onboard detail destination.");
+            var imprintingStats = new StatCollector { mode = "ability CommandActivateOnboardRecoilerImprinting" };
+            imprinting.CollectStats(imprintingStats);
+            Check(imprintingStats.Get("Location") == onboardStats.Get("Location"), "The original imprinting detail lost its destination.");
+            game.ZoneManager.SetZoneNamedByPlayer(destination, true);
+            abilityRecoilerFixtureRaw = "{{Y|My base}}";
+            imprintingStats.Clear();
+            imprinting.CollectStats(imprintingStats);
+            Check(imprintingStats.Get("Location") == "{{Y|My base}}", "The imprinting detail rewrote the player's place name.");
+            game.ZoneManager.SetZoneNamedByPlayer(destination, false);
             abilityRecoilerFixtureRaw = null;
             teleporter.DestinationZone = "";
             var emptyOnboard = new StatCollector { mode = "ability CommandActivateOnboardRecoilerTeleporter" };
             teleporter.CollectStats(emptyOnboard);
             Check(emptyOnboard.Get("Location") == (chinese ? "未记录" + StatusMark : "none"), "Wrong onboard empty location.");
+            imprintingStats.Clear();
+            imprinting.CollectStats(imprintingStats);
+            Check(imprintingStats.Get("Location") == emptyOnboard.Get("Location"), "The original imprinting detail lost its empty destination.");
+            Console.WriteLine("Onboard recoiler imprinting: original stat collector, configured and empty destinations, and English fallback.");
             record("onboard recoiler unset destination", emptyOnboard.Get("Location"));
 
             foreach (IPart part in new IPart[] { new ProgrammableRecoiler(), new RandomRuinRecoiler() })
@@ -998,9 +1338,11 @@ internal static partial class QuestPreviewProbe
                 game.ZoneManager.SetZoneNamedByPlayer(destination, false);
                 abilityRecoilerFixtureRaw = "{{Y|Joppa}}";
                 string name = Show();
-                Check(name == (chinese ? "{{Y|乔帕}}回溯器" + StatusMark : "{{Y|Joppa}} recoiler")
-                    && (string)cache.GetValue(part) == "{{Y|Joppa}}" && Show(sort: true) == "{{Y|Joppa}} recoiler",
-                    "The portable recoiler changed its name cache, color or sort key: " + name);
+                string cached = (string)cache.GetValue(part);
+                string sorted = Show(sort: true);
+                Check(name == (chinese ? "{{Y|乔帕}}回溯器" + StatusMark : "{{Y|Joppa}} recoiler") && cached == "{{Y|Joppa}}"
+                    && sorted == (chinese ? "{{Y|Joppa}}回溯器" : "{{Y|Joppa}} recoiler"),
+                    $"The portable recoiler changed its name cache, color or sort key: {name} / {cached} / {sorted}");
                 game.ZoneManager.SetZoneNamedByPlayer(destination, true);
                 name = Show();
                 Check(name == (chinese ? "{{Y|Joppa}}回溯器" + StatusMark : "{{Y|Joppa}} recoiler"),
@@ -1208,6 +1550,15 @@ internal static partial class QuestPreviewProbe
                 && rangeMinimum.postfix.EndsWith(limit, StringComparison.Ordinal), "Wrong cooldown minimum: " + minimum.postfix + rangeMinimum.postfix);
             record("fixed cooldown minimum", minimum.postfix);
             record("ranged cooldown minimum", rangeMinimum.postfix);
+
+            const string reviewed = "{{C|蓝纹长袍〔第2轮〕}}";
+            cooldownFixture = new[] { (20, 0, reviewed) };
+            var reviewedReason = new StatCollector { mode = "ability fixture", postfix = "base" };
+            reviewedReason.CollectCooldownTurns(ability, 30);
+            Check(reviewedReason.postfix == (chinese ? $"base\n受{Tagged}影响，冷却时间缩短 6 回合。"
+                    : $"base\nCooldown reduced by 6 due to {reviewed}.") && reviewedReason.Get("Cooldown") == "24",
+                "The original cooldown reason lost its color, kept an embedded mark, or changed the turn count: " + reviewedReason.postfix);
+            System.Console.WriteLine("Archived fixed cooldown reason: original calculation and color, embedded mark removed only in Chinese.");
         }
         finally
         {

@@ -13,7 +13,7 @@ SCOPE = "HallelujahJeff.QudZh.AnnalSpice"
 MEAL_ORIGINAL = "You eat the meal."
 MEAL_QUERY = "spice.cooking.ate.!random"
 STORY_SITES = {
-    "LOC-017076", "LOC-017077", "LOC-017078", "LOC-017939", "LOC-017940",
+    "LOC-017076", "LOC-017077", "LOC-017078", "LOC-017940",
     "LOC-017942", "LOC-017949", "LOC-017950",
 }
 MEAL_SITES = {f"LOC-{number:06d}" for number in range(19644, 19653)}

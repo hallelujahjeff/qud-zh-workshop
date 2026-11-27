@@ -7,7 +7,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 from effect_template_catalog import parameters
-from mutation_catalog import template_content, verified_xml
+from mutation_catalog import localize_default_stat, reviewed_mutation_argument, template_content, verified_xml
 from quest_catalog import CLEAN, read_catalogs
 
 
@@ -66,10 +66,10 @@ def build_missing_descriptions(panel, stock, reviewed):
         yield command, result
 
 
-def generate(release, native_review, stock_data):
+def generate(release, native_review, stock_data, language_fixture=None):
     inventory = json.loads((native_review / "inventory-summary.json").read_text(encoding="utf-8-sig"))
     receipt = json.loads((native_review / "installed-data.json").read_text(encoding="utf-8-sig"))
-    workshop = Path(inventory["translation_mod"]) / SOURCE
+    workshop = (language_fixture or Path(inventory["translation_mod"])) / SOURCE
     baseline = descriptions(verified_xml(workshop, inventory["translation_input_sha256"][SOURCE], ROOT_TAG))
     reviewed = descriptions(verified_xml(native_review / "reviewed-data" / SOURCE,
                                          receipt[SOURCE + ".review"], ROOT_TAG))
@@ -83,6 +83,9 @@ def generate(release, native_review, stock_data):
                 or Counter(VARIABLE.findall("".join(node.itertext()))) != Counter(VARIABLE.findall("".join(original.itertext())))):
             raise ValueError(f"Ability inputs or control branches changed: {command}")
         previous = baseline.get(command)
+        if command == "CommandSunderMind":
+            localize_default_stat(node, "statline", "Range", "sight",
+                                  reviewed_mutation_argument(native_review, "SunderMind Range", "sight"))
         if command in STASIS_DESCRIPTIONS:
             for paragraph in node.findall("p"):
                 changed = False

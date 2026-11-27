@@ -212,6 +212,35 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(GameObject), nameof(GameObject.Die))]
+    internal static class ConfiguredDeathMessagePatch
+    {
+        private static string Render(string source, GameObject subject, GameObject killer, bool usePopup)
+            => GameText.VariableReplace(QuestText.IsChinese
+                && ScopedStringLoadPatch.TryGet("QudNativeReview CustomDeathMessage Value", source, out string localized)
+                ? localized : source, subject, killer, usePopup);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var getTag = AccessTools.Method(typeof(GameObject), nameof(GameObject.GetTagOrStringProperty));
+            var replace = AccessTools.Method(typeof(GameText), nameof(GameText.VariableReplace),
+                new[] { typeof(string), typeof(GameObject), typeof(GameObject), typeof(bool) });
+            var emit = AccessTools.Method(typeof(GameObject), nameof(GameObject.EmitMessage));
+            int[] sites = Enumerable.Range(2, code.Count - 2)
+                .Where(i => code[i].Calls(getTag) && code[i - 2].LoadsConstant("CustomDeathMessage")).ToArray();
+            if (sites.Length != 1)
+                return code;
+            int render = code.FindIndex(sites[0] + 1, op => op.Calls(replace) || op.Calls(emit));
+            if (render < 0 || !code[render].Calls(replace))
+                return code;
+            int output = code.FindIndex(render + 1, op => op.Calls(replace) || op.Calls(emit));
+            if (output > render && code[output].Calls(emit))
+                code[render].operand = AccessTools.DeclaredMethod(typeof(ConfiguredDeathMessagePatch), nameof(Render));
+            return code;
+        }
+    }
+
     [HarmonyPatch]
     internal static class DebugDeathConfirmationPatch
     {

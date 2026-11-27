@@ -5,6 +5,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Linq;
     using System.Reflection;
     using System.Reflection.Emit;
+    using System.Text.RegularExpressions;
     using HarmonyLib;
     using HistoryKit;
     using Qud.API;
@@ -19,6 +20,267 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Tinkering;
     using XRL.World.ZoneBuilders;
     using XRL.World.ZoneParts;
+
+    [HarmonyPatch(typeof(IKithAndKinPart), "ThiefName", MethodType.Getter)]
+    internal static class KithAndKinSuspectNamePatch
+    {
+        private static void Postfix(ref string __result)
+            => __result = ClassicInterfaceText.Find("Kith and Kin Suspect Display Name", __result) ?? __result;
+    }
+
+    [HarmonyPatch(typeof(KithAndKinCircumstance), nameof(KithAndKinCircumstance.Awake))]
+    internal static class KithAndKinCircumstanceDisplayPatch
+    {
+        internal const string Scope = "QudL10n.DialogueFaction.InvestigationEvidence";
+
+        internal static string PresentText(string source)
+            => QuestText.IsChinese && !string.IsNullOrEmpty(source) && ScopedStringLoadPatch.TryGet(Scope, source, out string text)
+                ? text : source;
+
+        private static string Present(JournalObservation observation)
+            => QuestText.IsChinese ? PresentText(observation.GetShortText()) : observation.Text;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var text = AccessTools.DeclaredField(typeof(IBaseJournalEntry), nameof(IBaseJournalEntry.Text));
+            var replace = AccessTools.DeclaredMethod(typeof(ConversationXMLBlueprint), nameof(ConversationXMLBlueprint.ReplaceText));
+            int[] sites = Enumerable.Range(0, code.Count - 1).Where(i => code[i].LoadsField(text) && code[i + 1].Calls(replace)).ToArray();
+            if (sites.Length == 1)
+            {
+                code[sites[0]].opcode = OpCodes.Call;
+                code[sites[0]].operand = AccessTools.DeclaredMethod(typeof(KithAndKinCircumstanceDisplayPatch), nameof(Present));
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(KithAndKinRumor), nameof(KithAndKinRumor.Awake))]
+    internal static class KithAndKinRumorArchivePatch
+    {
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var source = AccessTools.DeclaredField(typeof(HindrenClueRumor), nameof(HindrenClueRumor.text));
+            var target = AccessTools.DeclaredField(typeof(ConversationXMLBlueprint), nameof(ConversationXMLBlueprint.Text));
+            int[] sites = Enumerable.Range(0, code.Count - 1).Where(i => code[i].LoadsField(source)
+                && code[i + 1].StoresField(target) && PlaceNameGenerationPatch.Unlabelled(code[i + 1])).ToArray();
+            if (sites.Length == 1)
+                code.Insert(sites[0] + 1, CodeInstruction.Call(typeof(KithAndKinCircumstanceDisplayPatch),
+                    nameof(KithAndKinCircumstanceDisplayPatch.PresentText)));
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(KithAndKinFinale), nameof(KithAndKinFinale.HandleEvent), typeof(PrepareTextEvent))]
+    internal static class KithAndKinFinaleInfluenceArchivePatch
+    {
+        private static string Pair(string first, string conjunction, string second)
+            => QuestText.IsChinese ? InvestigationInfluenceText.Pair(first, second) : string.Concat(first, conjunction, second);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            var argument = AccessTools.DeclaredMethod(typeof(ReplaceBuilder), nameof(ReplaceBuilder.SetArgument),
+                new[] { typeof(string), typeof(object), typeof(bool) });
+            int[] pair = Enumerable.Range(0, code.Count - 6).Where(i => code[i].LoadsConstant(" and ")
+                && code[i + 1].opcode == OpCodes.Ldloc_1 && code[i + 2].Calls(concat) && code[i + 4].opcode == OpCodes.Ldloc_0
+                && code[i + 5].opcode == OpCodes.Stloc_2).ToArray();
+            int[] motive = Enumerable.Range(0, code.Count - 3).Where(i => code[i].LoadsConstant("motive.influence")
+                && code[i + 1].opcode == OpCodes.Ldloc_1 && code[i + 3].Calls(argument)
+                && PlaceNameGenerationPatch.Unlabelled(code[i + 2])).ToArray();
+            if (pair.Length == 1 && motive.Length == 1 && pair[0] < motive[0])
+            {
+                var display = AccessTools.DeclaredMethod(typeof(InvestigationInfluenceText), nameof(InvestigationInfluenceText.Display));
+                code.Insert(motive[0] + 2, new CodeInstruction(OpCodes.Call, display));
+                code.Insert(pair[0] + 5, new CodeInstruction(OpCodes.Call, display));
+                code[pair[0] + 2].operand = AccessTools.DeclaredMethod(typeof(KithAndKinFinaleInfluenceArchivePatch), nameof(Pair));
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(KithAndKinMotive), nameof(KithAndKinMotive.HandleEvent), typeof(PrepareTextEvent))]
+    internal static class InvestigationMotiveInfluenceDisplayPatch
+    {
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var influence = AccessTools.DeclaredPropertyGetter(typeof(IKithAndKinPart), "CircumstanceInfluence");
+            var asSpan = AccessTools.DeclaredMethod(typeof(string), "op_Implicit", new[] { typeof(string) });
+            var replace = AccessTools.DeclaredMethod(typeof(TextBuilder), nameof(TextBuilder.Replace),
+                new[] { typeof(ReadOnlySpan<char>), typeof(ReadOnlySpan<char>) });
+            int[] sites = Enumerable.Range(0, Math.Max(0, code.Count - 5))
+                .Where(i => code[i].LoadsConstant("=circumstance.influence=") && code[i + 1].Calls(asSpan)
+                    && code[i + 2].IsLdarg(0) && code[i + 3].Calls(influence) && code[i + 4].Calls(asSpan)
+                    && code[i + 5].Calls(replace) && PlaceNameGenerationPatch.Unlabelled(code[i + 4])).ToArray();
+            if (sites.Length == 1)
+                code.Insert(sites[0] + 4, CodeInstruction.Call(typeof(InvestigationInfluenceText), nameof(InvestigationInfluenceText.Display)));
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(RequireReputation), nameof(RequireReputation.HandleEvent), typeof(GetChoiceTagEvent))]
+    internal static class ConversationReputationTagPatch
+    {
+        private static string Tag(string[] parts)
+        {
+            string key = "{{=color=|[" + parts[3] + "=faction.factionName=]}}";
+            string template = ClassicInterfaceText.Find("QudL10n.LOC-010908", key);
+            return template == null ? string.Concat(parts)
+                : template.Replace("=faction.factionName=", "=faction=", StringComparison.Ordinal).StartReplace()
+                    .SetArgument("color", parts[1]).SetArgument("faction", parts[4]).ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            var tag = AccessTools.DeclaredField(typeof(GetChoiceTagEvent), nameof(GetChoiceTagEvent.Tag));
+            int[] sites = Enumerable.Range(2, code.Count - 3).Where(i => code[i].Calls(concat) && code[i + 1].StoresField(tag)
+                && code[i - 2].LoadsConstant("]}}") && code.Take(i).Any(op => op.LoadsConstant("Indifferent to "))).ToArray();
+            if (sites.Length == 1)
+                code[sites[0]].operand = AccessTools.DeclaredMethod(typeof(ConversationReputationTagPatch), nameof(Tag));
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(WaterRitualSellSecret), nameof(WaterRitualSellSecret.Share))]
+    internal static class WaterRitualSharePromptPatch
+    {
+        private static string Prompt(string source) => ClassicInterfaceText.Find("WaterRitual Sell Secret Prompt", source) ?? source;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var pick = AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.PickOption));
+            if (code.Count(op => op.Calls(pick)) != 1 || code.Count(op => op.LoadsConstant("Choose a secret to share:")
+                || op.LoadsConstant("Choose some gossip to share:")) != 2)
+                return code;
+            for (int i = code.Count - 1; i >= 0; i--)
+                if (code[i].LoadsConstant("Choose a secret to share:") || code[i].LoadsConstant("Choose some gossip to share:"))
+                    code.Insert(i + 1, CodeInstruction.Call(typeof(WaterRitualSharePromptPatch), nameof(Prompt)));
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class ArchivedWaterRitualTagPatch
+    {
+        private const string Cost = "}} reputation]}}";
+        private const string CostKey = "{{=lowlight=|[{{=numeric=|=cost=}} reputation]}}";
+        private const string GainKey = "{{=lowlight=|[gain {{M|=mutationName=}}: {{=numeric=|=cost=}} reputation]}}";
+        private const string SkillPoints = "}} {{W|skill points}}: {{";
+        private static readonly (Type Owner, string Anchor, int Count)[] Parts = {
+            (typeof(WaterRitualBegin), "|1}} dram of ", 7),
+            (typeof(WaterRitualBuyItem), Cost, 7),
+            (typeof(WaterRitualFungusColonize), "|[become infected with ", 9),
+            (typeof(WaterRitualGainMutation), "|[gain {{M|", 9),
+            (typeof(WaterRitualRandomMutation), "|[gain {{M|", 9),
+            (typeof(WaterRitualHermitOath), "|+", 7),
+            (typeof(WaterRitualSkillPoint), SkillPoints, 11),
+        };
+        private static readonly Regex Lesson = new(@"\A\{\{(?<lowlight>[^{}|]*)\|\[(?:learn \{\{W\|.*\}\}: )?\{\{(?<numeric>[^{}|]*)\|(?<cost>[^{}]+)\}\} reputation(?:, \{\{C\|-(?<points>[^{}]+)\}\} SP)?\]\}\}\z",
+            RegexOptions.Singleline | RegexOptions.CultureInvariant);
+        private static readonly Regex Reward = new(@"\A\{\{(?<lowlight>[^{}|]*)\|\[\{\{(?<numeric>[^{}|]*)\|\+(?<award>[+-]?\d+)(?<bonus>(?:\{\{c\|[+-]+\d+\}\}|[+-]+\d+)?)\}\} reputation\]\}\}\z",
+            RegexOptions.CultureInvariant);
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            foreach (Type owner in Parts.Select(site => site.Owner).Concat(new[] { typeof(WaterRitualLearnSkill), typeof(WaterRitualSellSecret) }))
+                yield return AccessTools.DeclaredMethod(owner, nameof(IConversationPart.HandleEvent), new[] { typeof(GetChoiceTagEvent) });
+        }
+
+        private static string Frame(string loc, string key, params (string Name, string Value)[] arguments)
+            => CharacterSheetText.Frame("QudL10n.LOC-" + loc, key, arguments);
+
+        private static string RenderParts(string[] parts, IWaterRitualPart owner, int count)
+        {
+            if (!QuestText.IsChinese || parts.Length != count)
+                return string.Concat(parts);
+            string lowlight = parts[1];
+            string rendered = owner switch
+            {
+                WaterRitualBegin => Frame("010929", "{{=lowlight=|[begin water ritual; {{=numeric=|1}} dram of =liquidName=]}}",
+                    ("lowlight", lowlight), ("numeric", parts[3]), ("liquidName", parts[5])),
+                WaterRitualBuyItem => Frame("010930", CostKey, ("lowlight", lowlight), ("numeric", parts[3]), ("cost", parts[5])),
+                WaterRitualFungusColonize => Frame("010934", "{{=lowlight=|[become infected with =fungusName=: {{=numeric=|=cost=}} reputation]}}",
+                    ("lowlight", lowlight), ("fungusName", ClassicInterfaceText.Find("QudL10n Water Ritual Fungus Default Name", parts[3]) ?? parts[3]),
+                    ("numeric", parts[5]), ("cost", parts[7])),
+                WaterRitualGainMutation => Frame("010935", GainKey,
+                    ("lowlight", lowlight), ("mutationName", parts[3]), ("numeric", parts[5]), ("cost", parts[7])),
+                WaterRitualRandomMutation random => Frame("010945", GainKey,
+                    ("lowlight", lowlight), ("mutationName", random.Entry?.GetDisplayName(false) ?? parts[3]), ("numeric", parts[5]), ("cost", parts[7])),
+                WaterRitualHermitOath => Frame("010938", "{{=lowlight=|[{{=numeric=|+=award=}} reputation]}}",
+                    ("lowlight", lowlight), ("numeric", parts[3]), ("award", parts[5])),
+                WaterRitualSkillPoint => Frame("010948", "{{=lowlight=|[gain {{=pointsColor=|=points=}} {{W|skill points}}: {{=costColor=|=cost=}} reputation]}}",
+                    ("lowlight", lowlight), ("pointsColor", parts[3]), ("points", parts[5]), ("costColor", parts[7]), ("cost", parts[9])),
+                _ => null,
+            };
+            return rendered ?? string.Concat(parts);
+        }
+
+        private static string RenderLesson(string original, WaterRitualLearnSkill lesson)
+        {
+            if (!QuestText.IsChinese)
+                return original;
+            var match = Lesson.Match(original);
+            if (!match.Success)
+                return original;
+            var groups = match.Groups;
+            const string cost = "{{=numeric=|=cost=}} reputation";
+            string name = !lesson.TagName ? "" : lesson.Disambiguate ? "learn {{W|=skillName==separator=(=parentName=)}}: " : "learn {{W|=skillName=}}: ";
+            string points = groups["points"].Success ? ", {{C|-=points=}} SP" : "";
+            return Frame("010943", "{{=lowlight=|[" + name + cost + points + "]}}",
+                ("lowlight", groups["lowlight"].Value), ("numeric", groups["numeric"].Value), ("cost", groups["cost"].Value),
+                ("skillName", lesson.DisplayName ?? ""), ("separator", TextBuilder.CompoundWithDefault),
+                ("parentName", lesson.ParentSkill?.Name ?? ""), ("points", groups["points"].Value)) ?? original;
+        }
+
+        private static string RenderReward(string original)
+        {
+            if (!QuestText.IsChinese)
+                return original;
+            var match = Reward.Match(original);
+            if (!match.Success)
+                return original;
+            var groups = match.Groups;
+            return Frame("010947", "{{=lowlight=|[{{=numeric=|+=award==bonus=}} reputation]}}", ("lowlight", groups["lowlight"].Value),
+                ("numeric", groups["numeric"].Value), ("award", groups["award"].Value), ("bonus", groups["bonus"].Value)) ?? original;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var tag = AccessTools.DeclaredField(typeof(GetChoiceTagEvent), nameof(GetChoiceTagEvent.Tag));
+            int[] sites = Enumerable.Range(1, code.Count - 1).Where(i => code[i].StoresField(tag)).ToArray();
+            if (sites.Length != 1)
+                return code;
+            int write = sites[0];
+            var host = typeof(ArchivedWaterRitualTagPatch);
+            var site = Parts.FirstOrDefault(row => row.Owner == original.DeclaringType);
+            if (site.Owner != null)
+            {
+                var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+                if (!code[write - 1].Calls(concat) || code.Count(op => op.LoadsConstant(site.Anchor)) != 1)
+                    return code;
+                code[write - 1].operand = AccessTools.DeclaredMethod(host, nameof(RenderParts));
+                code.InsertRange(write - 1, new[] { new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(code[write - 1]),
+                    new CodeInstruction(OpCodes.Ldc_I4, site.Count) });
+            }
+            else if (code[write - 1].Calls(AccessTools.Method(typeof(object), nameof(ToString)))
+                && code.Any(op => op.LoadsConstant(original.DeclaringType == typeof(WaterRitualLearnSkill) ? "}} reputation" : Cost)))
+            {
+                if (original.DeclaringType == typeof(WaterRitualLearnSkill))
+                    code.InsertRange(write, new[] { new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(code[write]),
+                        CodeInstruction.Call(host, nameof(RenderLesson)) });
+                else
+                    code.Insert(write, CodeInstruction.Call(host, nameof(RenderReward)).MoveLabelsFrom(code[write]));
+            }
+            return code;
+        }
+    }
 
     [HarmonyPatch(typeof(TombCultistTemplate), nameof(TombCultistTemplate.Apply))]
     internal static class TombPilgrimRecordPatch
@@ -92,9 +354,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch(typeof(DanceRitualOpponent), nameof(DanceRitualOpponent.FireEvent))]
     internal static class DanceConversationFailurePatch
     {
+        private const string TickPrefix = "&KDebug: Dance party opponent turn tick ";
+
         private static string Present(string raw, DanceRitualOpponent dancer)
             => QuestText.IsChinese ? CharacterSheetText.Frame("QudL10n.DialogueFaction.DanceRitual", "BusyDancing",
-                ("actor", dancer.ParentObject.ShortDisplayName)) ?? raw : raw;
+                ("actor", CreatureNoticeText.VisibleActor(dancer.ParentObject))) ?? raw : raw;
+
+        private static string Tick(string prefix, string count)
+            => (QuestText.IsChinese ? CharacterSheetText.Frame("QudL10n.RightPanelLog.LOC-004647",
+                TickPrefix + "=number1=", ("number1", count)) : null)
+                ?? string.Concat(prefix, count);
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
@@ -102,6 +371,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var popup = AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.ShowFail));
             var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat),
                 new[] { typeof(string), typeof(string), typeof(string), typeof(string) });
+            var pair = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+            int tick = code.FindIndex(op => op.LoadsConstant(TickPrefix));
+            if (tick >= 0 && tick + 7 < code.Count && code[tick + 4].Calls(pair)
+                && code[tick + 7].operand is MethodInfo { Name: "AddPlayerMessage", DeclaringType: var owner }
+                && owner == typeof(XRL.Messages.MessageQueue))
+                code[tick + 4].operand = AccessTools.DeclaredMethod(typeof(DanceConversationFailurePatch), nameof(Tick));
             int call = code.FindIndex(op => op.Calls(popup));
             if (call >= 5 && code[call - 4].Calls(concat) && code[call - 5].LoadsConstant(" busy dancing!"))
                 code.InsertRange(call - 3, new[] {
@@ -223,7 +498,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             => display.AddHonorific(display.ForSort ? raw : SocialRoleDisplayPatch.Title(raw), order);
 
         private static void AddTitle(GetDisplayNameEvent display, string raw, int order)
-            => display.AddTitle(display.ForSort ? raw : SocialRoleDisplayPatch.Title(raw), order);
+        {
+            ArchiveNameProjection.RememberTitle(display, raw, display.ForSort ? raw : SocialRoleDisplayPatch.Title(raw));
+            display.AddTitle(raw, order);
+        }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
             => instructions.MethodReplacer(AccessTools.DeclaredMethod(typeof(GetDisplayNameEvent), nameof(GetDisplayNameEvent.AddHonorific)),
@@ -385,7 +663,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             (typeof(WaterRitualRandomMutation), typeof(EnteredElementEvent), 0x37, nameof(Incompatible)),
             (typeof(WaterRitualSkillPoint), typeof(EnteredElementEvent), 0x43, nameof(SkillStory)),
             (typeof(WaterRitualTinkeringRecipe), typeof(EnteredElementEvent), 0xA6, nameof(CraftMod)),
-            (typeof(WaterRitualTinkeringRecipe), typeof(EnteredElementEvent), 0x133, nameof(CraftItem)),
             (typeof(WaterRitualTinkeringRecipe), typeof(PrepareTextEvent), 0x3C, nameof(ModOffer)),
             (typeof(WaterRitualRecord), typeof(BeginConversationEvent), 0x5E, nameof(Hermit)),
         };
@@ -446,8 +723,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return CharacterSheetText.Frame(scope, key, arguments.Prepend(speaker).ToArray());
         }
 
-        private static string Gift(string actor, string infix, string item, string suffix)
-            => SpeakerNotice(Narration + ".Gift", "Gift", ("item", CombatNoticeText.Reference(item))) ?? string.Concat(actor, infix, item, suffix);
+        private static string Gift(string actor, string infix, string item, string suffix, WaterRitualBuyItem ritual)
+            => QuestText.IsChinese && ritual.Item != null
+                ? SpeakerNotice(Narration + ".Gift", "Gift", ("item", ritual.Item.GetDisplayName())) ?? string.Concat(actor, infix, item, suffix)
+                : string.Concat(actor, infix, item, suffix);
 
         private static string NoSecrets(string actor, string suffix)
             => SpeakerNotice(Scope, "NoSecrets") ?? string.Concat(actor, suffix);
@@ -458,12 +737,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static string Joined(string actor, string suffix)
             => SpeakerNotice(Narration + ".Joined", "Joined") ?? string.Concat(actor, suffix);
 
-        private static string Circle(string prefix, string item, string suffix)
-            => CharacterSheetText.Frame(Narration + ".Circle", "Received", ("item", CombatNoticeText.Reference(item))) ?? string.Concat(prefix, item, suffix);
+        private static string Circle(string prefix, string item, string suffix, GameObject circle)
+            => QuestText.IsChinese && circle != null
+                ? CharacterSheetText.Frame(Narration + ".Circle", "Received", ("item", circle.GetDisplayName())) ?? string.Concat(prefix, item, suffix)
+                : string.Concat(prefix, item, suffix);
 
-        private static string Hermit(string prefix, string hermit, string suffix)
-            => CharacterSheetText.Frame(Narration + ".Hermit", "Bothered", ("objectName1", CombatNoticeText.Reference(hermit)))
-                ?? string.Concat(prefix, hermit, suffix);
+        private static string Hermit(string prefix, string hermit, string suffix, WaterRitualRecord record)
+            => QuestText.IsChinese
+                ? CharacterSheetText.Frame(Narration + ".Hermit", "Bothered", ("objectName1", CreatureNoticeText.VisibleName(record.ParentObject)))
+                    ?? string.Concat(prefix, hermit, suffix)
+                : string.Concat(prefix, hermit, suffix);
 
         private static string MutationLesson(string[] parts)
             => SpeakerNotice(Narration + ".MutationLesson", "Mutation", ("mutation", parts[3])) ?? string.Concat(parts);
@@ -475,7 +758,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static string CannotMutate(string raw) => ClassicInterfaceText.Find(Scope, raw) ?? raw;
         private static string MentalNarration(string raw) => ClassicInterfaceText.Find(MentalMessage, raw) ?? raw;
-        private static string MutationName(MutationEntry entry) => QuestText.IsChinese ? entry.GetDisplayName(false) : entry.Name;
+        private static string MutationName(MutationEntry entry, WaterRitualRandomMutation ritual)
+            => ClassicInterfaceText.Find(MentalMessage, ritual.Message) != null
+                ? NativeParameterReplacers.StripRoundMarks(entry.GetDisplayName(false)) : entry.Name;
         private static string CookingOffer(string raw)
         {
             if (ClassicInterfaceText.Find(Cooking, raw) is string translated)
@@ -500,12 +785,30 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             => SpeakerNotice(Narration + ".Craft", "Mod", ("mod", TinkeringSchematicDisplayPatch.SchematicName(ritual.Data)))
                 ?? string.Concat(actor, infix, mod, suffix);
 
-        private static string CraftItem(string actor, string infix, string item, string suffix)
-            => SpeakerNotice(Narration + ".Craft", "Item", ("item", CombatNoticeText.Reference(item))) ?? string.Concat(actor, infix, item, suffix);
+        private static string CraftItem(string actor, string infix, string item, string suffix, GameObject sample)
+        {
+            if (QuestText.IsChinese && sample != null)
+            {
+                string name = sample.GetDisplayName(Visible: true, IncludeImplantPrefix: true);
+                name = QuestText.BlueprintName(sample.Blueprint, name);
+                string localized = SpeakerNotice(Narration + ".Craft", "Item", ("item", name));
+                if (localized != null)
+                    return localized;
+            }
+            return string.Concat(actor, infix, item, suffix);
+        }
 
         private static string PluralItem(string item)
             => QuestText.IsChinese && !string.IsNullOrEmpty(item) && item.Any(c => c >= '\u3400' && c <= '\u9fff')
                 ? item : Grammar.Pluralize(item);
+
+        private static string BuildOffer(GameObject sample)
+        {
+            bool plural = sample.IsPluralIfKnown;
+            string original = sample.DisplayNameOnlyDirect;
+            string display = QuestText.BlueprintName(sample.Blueprint, original);
+            return plural || display != original ? display : PluralItem(original);
+        }
 
         [HarmonyPriority(Priority.First)]
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original, ILGenerator generator)
@@ -518,16 +821,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var edits = new List<(int Index, CodeInstruction Instruction)>();
 
             int At(int offset) => Array.IndexOf(offsets, offset);
-            void Bind(int offset, string hook, bool instance = false)
+            void Bind(int offset, string hook, CodeInstruction argument = null)
             {
                 int at = At(offset);
                 var method = AccessTools.DeclaredMethod(host, hook);
                 if (at < 0 || code[at].operand is not MethodInfo prior || prior.DeclaringType != typeof(string)
                     || prior.Name != nameof(string.Concat) || !prior.GetParameters().Select(p => p.ParameterType)
-                        .SequenceEqual(method.GetParameters().Take(method.GetParameters().Length - (instance ? 1 : 0)).Select(p => p.ParameterType)))
+                        .SequenceEqual(method.GetParameters().Take(method.GetParameters().Length - (argument != null ? 1 : 0)).Select(p => p.ParameterType)))
                     return;
-                if (instance)
-                    edits.Add((at, CodeInstruction.LoadArgument(0).MoveLabelsFrom(code[at])));
+                if (argument != null)
+                    edits.Add((at, argument.MoveLabelsFrom(code[at])));
                 code[at].operand = method;
             }
 
@@ -557,14 +860,43 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 }
             }
             if (owner == typeof(WaterRitualNephilimPacify) && ev == null)
-                Bind(0x65, nameof(Circle));
+            {
+                int[] creators = Enumerable.Range(0, code.Count - 1).Where(i => code[i].operand is MethodInfo call
+                    && call.DeclaringType == typeof(GameObject) && call.Name == nameof(GameObject.Create)
+                    && call.ReturnType == typeof(GameObject) && code[i + 1].IsStloc()).ToArray();
+                if (creators.Length == 1 && creators[0] + 1 < At(0x65))
+                    Bind(0x65, nameof(Circle), CodeInstruction.LoadLocal(code[creators[0] + 1].LocalIndex()));
+            }
             if (ev == typeof(GetChoiceTagEvent))
                 Bind(0x4F, nameof(Cost));
             foreach (var site in Sites)
                 if (site.Owner == owner && site.Event == ev)
-                    Bind(site.Offset, site.Hook, site.Hook is nameof(CraftMod) or nameof(ModOffer));
-            if (owner == typeof(WaterRitualTinkeringRecipe) && ev != typeof(GetChoiceTagEvent))
+                    Bind(site.Offset, site.Hook,
+                        site.Hook is nameof(CraftMod) or nameof(ModOffer) or nameof(Gift) or nameof(Hermit)
+                            ? CodeInstruction.LoadArgument(0) : null);
+            if (owner == typeof(WaterRitualTinkeringRecipe) && ev == typeof(PrepareTextEvent))
             {
+                int start = At(0x70), end = At(0x8A);
+                var plural = AccessTools.PropertyGetter(typeof(GameObject), nameof(GameObject.IsPluralIfKnown));
+                var name = AccessTools.PropertyGetter(typeof(GameObject), nameof(GameObject.DisplayNameOnlyDirect));
+                if (start > 0 && end == start + 8 && code[start - 1].IsLdloc() && code[start].Calls(plural)
+                    && code[start + 3].Calls(name) && code[end - 1].Calls(name)
+                    && code.Skip(start).Take(end - start).All(op => op.blocks.Count == 0))
+                {
+                    code[start] = CodeInstruction.Call(host, nameof(BuildOffer)).MoveLabelsFrom(code[start]);
+                    code.RemoveRange(start + 1, end - start - 1);
+                }
+            }
+            else if (owner == typeof(WaterRitualTinkeringRecipe) && ev == typeof(EnteredElementEvent))
+            {
+                var sampleFactory = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.CreateSample), new[] { typeof(string) });
+                int created = At(0xCB);
+                if (created >= 0 && created + 1 < code.Count && code[created].Calls(sampleFactory) && code[created + 1].IsStloc())
+                {
+                    int sample = code[created + 1].LocalIndex();
+                    if (original.GetMethodBody().LocalVariables[sample].LocalType == typeof(GameObject))
+                        Bind(0x133, nameof(CraftItem), CodeInstruction.LoadLocal(sample));
+                }
                 var pluralize = AccessTools.Method(typeof(Grammar), nameof(Grammar.Pluralize), new[] { typeof(string) });
                 foreach (var op in code.Where(op => op.Calls(pluralize)))
                     op.operand = AccessTools.DeclaredMethod(host, nameof(PluralItem));
@@ -577,6 +909,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 int name = At(0x8C);
                 if (name >= 0 && code[name].LoadsField(AccessTools.Field(typeof(IPartEntry), nameof(IPartEntry.Name))))
                 {
+                    edits.Add((name, CodeInstruction.LoadArgument(0).MoveLabelsFrom(code[name])));
                     code[name].opcode = OpCodes.Call;
                     code[name].operand = AccessTools.DeclaredMethod(host, nameof(MutationName));
                 }

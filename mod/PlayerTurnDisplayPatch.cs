@@ -16,18 +16,112 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.UI;
     using XRL.World;
     using XRL.World.Effects;
+    using XRL.World.Parts;
+    using XRL.World.Parts.Mutation;
+    using XRL.World.Parts.Skill;
+
+    internal static class MovementMenuProjection
+    {
+        private const string Scope = "QudL10n.WorldExploration.MovementMenu";
+        private const string Mark = "〔第2轮〕";
+        private static readonly ConditionalWeakTable<GetMovementCapabilitiesEvent, Dictionary<(string Command, string Name), string>>
+            Rows = new();
+
+        private static string Local(string value) => ClassicInterfaceText.Find(Scope, value) ?? value;
+
+        internal static void Record(GetMovementCapabilitiesEvent movement, string name, string command,
+            ActivatedAbilityEntry ability, bool attack, bool stock)
+        {
+            if (!QuestText.IsChinese || (attack && !movement.IncludeAttacks))
+                return;
+            bool unavailable = ability != null && !ability.IsUsable;
+            string attackLabel = !attack ? "" : unavailable ? " [attack]" : " {{W|[attack]}}";
+            string toggleLabel = ability?.Toggleable != true ? "" : !ability.ToggleState ? " [toggled off]"
+                : unavailable ? " [toggled on]" : " {{g|[toggled on]}}";
+            string original = name + attackLabel + toggleLabel;
+            string displayName = stock ? Local(name)
+                : ability != null && ability.DisplayName == name ? AbilityStatusText.AbilityName(ability) : name;
+            string translated = displayName + Local(attackLabel) + Local(toggleLabel);
+            string key = unavailable ? original.Color("K") : original;
+            var rows = Rows.GetValue(movement, _ => new Dictionary<(string, string), string>());
+            if (translated == original)
+                rows.Remove((command, key));
+            else
+            {
+                translated = NativeParameterReplacers.StripRoundMarks(translated) + Mark;
+                rows[(command, key)] = unavailable ? translated.Color("K") : translated;
+            }
+        }
+
+        internal static string[] Present(GetMovementCapabilitiesEvent movement)
+        {
+            var output = movement.Descriptions.ToArray();
+            if (QuestText.IsChinese && Rows.TryGetValue(movement, out var rows))
+                for (int i = 0; i < output.Length && i < movement.Commands.Count; i++)
+                    if (rows.TryGetValue((movement.Commands[i], output[i]), out string translated))
+                        output[i] = translated;
+            return output;
+        }
+
+        internal static void Clear(GetMovementCapabilitiesEvent movement) => Rows.Remove(movement);
+    }
+
+    [HarmonyPatch(typeof(GetMovementCapabilitiesEvent), nameof(GetMovementCapabilitiesEvent.Add))]
+    internal static class MovementMenuEntryArchivePatch
+    {
+        private static void Prefix(string Description, out string __state) => __state = Description;
+
+        private static void Postfix(GetMovementCapabilitiesEvent __instance, string Command,
+            ActivatedAbilityEntry Ability, bool IsAttack, string __state)
+            => MovementMenuProjection.Record(__instance, __state, Command, Ability, IsAttack, stock: false);
+    }
+
+    [HarmonyPatch(typeof(GetMovementCapabilitiesEvent), nameof(GetMovementCapabilitiesEvent.Reset))]
+    internal static class MovementMenuResetArchivePatch
+    {
+        private static void Postfix(GetMovementCapabilitiesEvent __instance) => MovementMenuProjection.Clear(__instance);
+    }
+
+    [HarmonyPatch]
+    internal static class StockMovementMenuArchivePatch
+    {
+        internal static readonly Type[] Producers = {
+            typeof(GameObject), typeof(CyberneticsHighFidelityMatterRecompositer), typeof(CyberneticsMatterRecompositer),
+            typeof(LeyShifting), typeof(RecoilAbility), typeof(Tactics_Charge), typeof(Tactics_Juke), typeof(Tactics_DeathFromAbove),
+        };
+
+        private static IEnumerable<MethodBase> TargetMethods()
+            => Producers.Select(type => AccessTools.DeclaredMethod(type, nameof(GameObject.HandleEvent),
+                new[] { typeof(GetMovementCapabilitiesEvent) }));
+
+        internal static void AddStock(GetMovementCapabilitiesEvent movement, string name, string command, int order,
+            ActivatedAbilityEntry ability = null, bool attack = false)
+        {
+            movement.Add(name, command, order, ability, attack);
+            MovementMenuProjection.Record(movement, name, command, ability, attack, stock: true);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var add = AccessTools.DeclaredMethod(typeof(GetMovementCapabilitiesEvent), nameof(GetMovementCapabilitiesEvent.Add));
+            var sites = code.Where(op => op.Calls(add)).ToArray();
+            if (sites.Length == (original.DeclaringType == typeof(GameObject) ? 6 : 1))
+                foreach (var site in sites)
+                {
+                    site.opcode = OpCodes.Call;
+                    site.operand = AccessTools.DeclaredMethod(typeof(StockMovementMenuArchivePatch), nameof(AddStock));
+                }
+            return code;
+        }
+    }
 
     [HarmonyPatch(typeof(XRLCore), nameof(XRLCore.PlayerTurn))]
     internal static class PlayerTurnDisplayPatch
     {
-        private const string Movement = "QudL10n.WorldExploration.MovementMenu";
         private const string Seed = "QudL10n.RightPanelLog.LOC-000615";
-        private const string Mark = "〔第2轮〕";
         private const string SeedControls = " {{W|C}} - Copy seed  {{W|ESC}} - Exit ";
         private static readonly Regex SeedReport = new(@"\A\n\n           (?<mode>.*?) mode\.\n\n           Turn (?<turn>[^\n]+)\n\n          World seed: (?<seed>.*?)     \n\n\n   \z");
-        private static readonly string[] MovementSuffixes = {
-            " [attack]", " {{W|[attack]}}", " [toggled off]", " [toggled on]", " {{g|[toggled on]}}",
-        };
 
         private static string Text(string scope, string key)
             => Strings.TryGetString(scope, key, out string value) && !string.IsNullOrEmpty(value) ? value : null;
@@ -56,40 +150,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static Keys ShowSeed(string message, string prompt, string title, string payload, bool log, string copyMessage)
             => Popup.ShowBlockWithCopy(FormatSeedReport(message), FormatSeedControls(prompt), title, payload, log, copyMessage);
 
-        internal static string[] MovementRows(GetMovementCapabilitiesEvent movement)
-        {
-            var labels = movement.Descriptions.ToArray();
-            if (!QuestText.IsChinese || labels.Length != movement.Abilities.Count)
-                return labels;
-            for (int index = 0; index < labels.Length; index++)
-            {
-                string raw = labels[index];
-                var ability = movement.Abilities[index];
-                bool grey = ability != null && !ability.IsUsable && raw.StartsWith("{{K|", StringComparison.Ordinal) && raw.EndsWith("}}", StringComparison.Ordinal);
-                string original = grey ? raw[4..^2] : raw;
-                string label = original;
-                string suffix = "";
-                bool translatedSuffix = false;
-                // The original appends the attack label before the toggle label.
-                for (int suffixIndex = MovementSuffixes.Length - 1; suffixIndex >= 0; suffixIndex--)
-                {
-                    string key = MovementSuffixes[suffixIndex];
-                    if (!label.EndsWith(key, StringComparison.Ordinal))
-                        continue;
-                    label = label[..^key.Length];
-                    string text = Text(Movement, key);
-                    suffix = (text == null ? key : NativeParameterReplacers.StripRoundMarks(text)) + suffix;
-                    translatedSuffix |= text != null;
-                }
-                string localized = Text(Movement, label) ?? (ability != null && ability.DisplayName == label
-                    ? AbilityStatusText.AbilityName(ability) : label);
-                if (label == localized && !translatedSuffix)
-                    continue;
-                string rendered = NativeParameterReplacers.StripRoundMarks(localized) + suffix + Mark;
-                labels[index] = grey ? rendered.Color("K") : rendered;
-            }
-            return labels;
-        }
+        internal static string[] MovementRows(GetMovementCapabilitiesEvent movement) => MovementMenuProjection.Present(movement);
 
         [HarmonyPriority(Priority.Last)]
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
@@ -164,15 +225,19 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static string Here(string stock) =>
             NativeParameterReplacers.StripRoundMarks(ClassicInterfaceText.Find(LabelScope, stock) ?? stock);
 
-        private static string Annotations(string name, string open, string joined, string close, List<string> items)
+        private static string Annotations(string name, string open, string joined, string close, List<string> items, PointOfInterest point)
         {
             if (QuestText.IsChinese)
             {
+                string first = items.Count > 0 ? items[0] : null;
+                if (first == "nearest" && point.Explanation == first && (point.Key?.StartsWith("Shrine ", StringComparison.Ordinal) == true
+                    || point.Key?.StartsWith("Sultan Shrine ", StringComparison.Ordinal) == true))
+                    first = ClassicInterfaceText.Find("QudL10n.WorldExploration.PointOfInterest", first) ?? first;
                 string display = items.Count switch
                 {
-                    1 => CharacterSheetText.Frame(LabelScope, "=name= [=annotation=]", ("name", name), ("annotation", items[0])),
+                    1 => CharacterSheetText.Frame(LabelScope, "=name= [=annotation=]", ("name", name), ("annotation", first)),
                     2 => CharacterSheetText.Frame(LabelScope, "=name= [=explanation=, =direction=]",
-                        ("name", name), ("explanation", items[0]), ("direction", items[1])),
+                        ("name", name), ("explanation", first), ("direction", items[1])),
                     _ => null,
                 };
                 if (display != null)
@@ -206,6 +271,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                         && PlaceNameGenerationPatch.Unlabelled(op))
                     {
                         yield return new CodeInstruction(OpCodes.Ldsfld, items);
+                        yield return CodeInstruction.LoadArgument(0);
                         op.operand = AccessTools.DeclaredMethod(patch, nameof(Annotations));
                     }
                     yield return op;
@@ -251,7 +317,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static string Located(string stock) => QuestText.IsChinese
             ? CharacterSheetText.Frame("QudL10n.RightPanelLog.LOC-006220", "Located",
-                ("speaker", CombatNoticeText.Actor(ConversationUI.Speaker))) ?? stock
+                ("speaker", CreatureNoticeText.VisibleActor(ConversationUI.Speaker))) ?? stock
             : stock;
 
         private static string LostAdjective(string stock) => NativeParameterReplacers.StripRoundMarks(

@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using ConsoleLib.Console;
 using Genkit;
+using HallelujahJeff.QudZhWorkshopProbe;
 using HarmonyLib;
 using HistoryKit;
 using Qud.API;
@@ -166,6 +168,16 @@ internal static partial class QuestPreviewProbe
             display.ForSort = true;
             disguise.HandleEvent(display);
             Check(display.DB.ContainsKey("and snapjaw disguise"), "Disguise sort used a translated clause.");
+            disguise.DisguiseBlueprint = custom.Name;
+            if (chinese)
+                ScopedStringLoadPatch.Add("QudNativeReview Item Name " + custom.Name, "{{W|opal cat}}", "{{W|蛋白石猫〔本轮〕}}", null);
+            display.DB = DescriptionBuilder.Create();
+            display.DB.Object = armor;
+            display.ForSort = false;
+            disguise.HandleEvent(display);
+            Check(display.DB.TryGetValue(Local("、{{W|蛋白石猫}}伪装", "and {{W|opal cat}} disguise"), out order) && order == 580,
+                "The native review fallback lost the disguise clause order, English or its unmarked color.");
+            Console.WriteLine("Archived disguise clause: native reviewed blueprint fallback, unmarked color, raw sort and English.");
             disguise.DisguiseBlueprint = null;
             Check(disguise.GetModificationDisplayName() == Local("伪装", "a disguise")
                 && disguise.GetInstanceDescription() == Local("伪装：此物品会改变穿戴者的外观，并提升其与被模仿生物所属派系的声望。",
@@ -191,7 +203,7 @@ internal static partial class QuestPreviewProbe
         Console.WriteLine("Finished golem and disguise: stock material names, mark and colors; picker ordering, stored IDs, clauses and English fallback verified.");
     }
 
-    private static void VerifyGolemConstruction(bool chinese)
+    private static void VerifyGolemConstruction(bool chinese, string catalog)
     {
         const string chassisRaw = "antelope chassis";
         const string completion = "With the help of Pax Klanq and the Barathrumites, you constructed =golem.a.name= to climb the Spindle.";
@@ -213,11 +225,27 @@ internal static partial class QuestPreviewProbe
         string gel = chinese ? "所有抗性 +50" + StatusMark : raw;
         using var description = XRL.World.Text.TextBuilder.Get();
         catalyst.AppendEffectsOf("gel", description);
-        Check(unit.Description == raw && unit.GetDescription(Inscription: true) == gel && description.ToString().Contains(gel)
+        Check(unit.Description == raw && unit.GetDescription(Inscription: true) == gel
+            && NativeParameterReplacers.StripRoundMarks(description.ToString()).Contains(NativeParameterReplacers.StripRoundMarks(gel))
             && unit.Units.Count == 4 && unit.Units.OfType<GameObjectAttributeUnit>().Count(attribute => attribute.Value == 50) == 4
             && combined.Units.OfType<GameObjectAttributeUnit>().Single().Value == 3,
             "The actual gel choice or inscription changed its rules or numeric effect.");
         Check(new GameObjectUnitAggregate("Custom effect").GetDescription() == "Custom effect", "An unrelated aggregate was translated.");
+        const string cloningRaw = "Two golems, each with one-third HP";
+        string cloningDisplay = chinese ? "两个魔像，各有三分之一的生命值" + StatusMark : cloningRaw;
+        var cloning = (GameObjectUnitAggregate)catalyst.YieldEffectsOf("cloning").Single();
+        var cloningHp = (GameObjectAttributeUnit)cloning.Units[0];
+        using var cloningDescription = XRL.World.Text.TextBuilder.Get();
+        catalyst.AppendEffectsOf("cloning", cloningDescription);
+        Check(cloning.GetDescription() == cloningDisplay && cloning.GetDescription(Inscription: true) == cloningDisplay
+            && NativeParameterReplacers.StripRoundMarks(cloningDescription.ToString()).Contains(NativeParameterReplacers.StripRoundMarks(cloningDisplay))
+            && cloning.Description == cloningRaw && cloning.Units.Count == 2
+            && cloningHp.Attribute == "Hitpoints" && cloningHp.Value == -66 && cloningHp.Percent
+            && cloning.Units[1].GetType() == typeof(GameObjectCloneUnit),
+            "The original cloning choice or inscription changed its shown result or effect.");
+        Check(new GameObjectUnitAggregate(cloningRaw, new GameObjectCloneUnit()).GetDescription() == cloningRaw,
+            "An authored aggregate with a different effect was mistaken for the original cloning choice.");
+        Console.WriteLine("Golem cloning aggregate archive: original effect choices and inscriptions, exact HP reduction, duplicate and authored fallback.");
 
         var factoryRecord = AccessTools.Field(typeof(GameObjectFactory), "_Factory");
         var oldFactory = factoryRecord.GetValue(null);
@@ -233,6 +261,33 @@ internal static partial class QuestPreviewProbe
                 string expected = chinese ? "[武装生成失败：找不到蓝图「" + key + "」]" + StatusMark
                     : "[GameObjectMetachromeUnit Error: Unknown blueprint '" + key + "']";
                 Check(armament.GetDescription() == expected && armament.Skill == skill, "The armament diagnostic lost the original blueprint ID.");
+            }
+            string standalone = Path.Combine(Path.GetDirectoryName(catalog), "QudZhBase.Strings.zh.xml");
+            if (File.Exists(standalone))
+            {
+                var mod = Blank<ModInfo>();
+                mod.ID = ScopedStringLoadPatch.ModId;
+                WithProbeStringLayer(chinese, () => new[] { standalone }, () =>
+                {
+                    foreach (var (skill, rawName, shownName) in new[] {
+                        ("LongBlades", "{{metachrome|metachrome}} long blade", "{{metachrome|幻彩金属}}长刃"),
+                        ("mod.weapon_42", "{{W|clockwork cutter}}", "{{W|clockwork cutter}}"),
+                    })
+                    {
+                        string key = "Metachrome " + skill;
+                        var blueprint = new GameObjectBlueprint { Name = key };
+                        blueprint.Parts["Render"] = new GamePartBlueprint("Render") {
+                            Parameters = new Dictionary<string, string> { ["DisplayName"] = rawName },
+                        };
+                        factory.Blueprints[key] = blueprint;
+                        var armament = new GameObjectMetachromeUnit { Skill = skill };
+                        string expected = chinese ? "装备了" + shownName : "Equipped with " + Grammar.Pluralize(rawName);
+                        Check(armament.GetDescription() == expected && armament.GetDescription(Inscription: true) == expected
+                            && armament.Skill == skill && ReferenceEquals(factory.Blueprints[key], blueprint) && blueprint.DisplayName() == rawName,
+                            "The armament text changed its equipped blueprint, original name or native color: " + armament.GetDescription());
+                    }
+                }, mod, standaloneOnly: true);
+                Console.WriteLine("Golem armament equipped: original blueprint, native display name and colors, authored item, and English plural.");
             }
         }
         finally
@@ -396,7 +451,8 @@ internal static partial class QuestPreviewProbe
         System.Console.WriteLine("Golem incantations: " + (chinese ? "zh" : "en") + $" {cases} stock entries across four conditions.");
     }
 
-    private static void VerifyMarkovSpeech(bool chinese, IReadOnlyDictionary<string, (string Source, string Text)> markovDialogueFrames)
+    private static void VerifyMarkovSpeech(bool chinese, IReadOnlyDictionary<string, (string Source, string Text)> markovDialogueFrames,
+        string gameData)
     {
         if (markovDialogueFrames.Count == 0)
             return;
@@ -454,6 +510,9 @@ internal static partial class QuestPreviewProbe
             }
             Check(!chinese || covered.SetEquals(new[] { "Birds.Start.Text", "WaterBirds.Start.Text" }),
                 "The dialogue probe missed a voice insertion route.");
+            VerifyNativeMarkovParameters(chinese);
+            VerifyNativeGraffitiObfuscation(chinese, gameData);
+            VerifyNativeFrogVoiceArchive(chinese);
             if (chinese)
             {
                 var scope = (StringMap<string>)AccessTools.Method(typeof(StringsLoader), "ContextStrings")
@@ -616,13 +675,17 @@ internal static partial class QuestPreviewProbe
             Check(markovReading.Count == 1 && new[] { markovReading[0].Text, markovReading[0].Mural, markovReading[0].Gospel }
                 .All(line => line.Contains(title) && line.EndsWith(chinese ? StatusMark : ".")),
                 "The stock read event lost the title of its first accomplishment or historical texts.");
+            Check(markovReading[0].Text.StartsWith(chinese ? "你读了《" : "You read ", StringComparison.Ordinal)
+                && markovReading[0].Mural.Contains(chinese ? "影响深远的著作" : "penned the influential book", StringComparison.Ordinal)
+                && markovReading[0].Gospel.Contains(chinese ? "失明的抄写员" : "blind scribes", StringComparison.Ordinal),
+                "An original Markov book record missed its native text, mural or gospel frame.");
             lastPopup = null;
             book.HandleEvent(e);
             Check(book.Sentence == rawSentence && lastPopup == excerpt && markovReading.Count == 1,
                 "Reading from the original excerpt cache changed its text or duplicated the journal entry.");
             if (chinese)
             {
-                var decorated = Enumerable.Range(0, 128).Select(Create).First(candidate => candidate.Title.Contains(", Vol. "));
+                var decorated = Enumerable.Range(0, 128).Select(Create).First(candidate => MarkovTitleDecoration(candidate.Title) == "volume");
                 string label = (string)AccessTools.Method(reader, "Citation").Invoke(null, new object[] { decorated });
                 Check(label.Contains("卷）") && !label.Contains("《") && HasChinese(label),
                     "A volume number lost its name or nested the same title punctuation.");
@@ -668,6 +731,73 @@ internal static partial class QuestPreviewProbe
                     Check(!firstPage.Contains(rawNote), "A raw sentence remained in the localized book note.");
             }
             Check(notes.Count == 2, "The original page generation missed an author or editor note.");
+
+            book = Create(281);
+            string manualTitle = book.Title;
+            book.GeneratePages();
+            int pageCount = book.Pages.Count;
+            var manualRng = Rng();
+            string manualBody = string.Concat(book.Pages.Select(page => page.FullText));
+            Check(pageCount is >= 6 and <= 9 && book.BookSeed == 281 && book.Title == manualTitle
+                && book.Pages.All(page => page.Format == "Manual" && page.TopMargin == 2 && page.LeftMargin == 2 && page.RightMargin == 2)
+                && (chinese ? HasChinese(manualBody) && manualBody.Contains(StatusMark) && book.Pages.All(page => HasChinese(page.Title))
+                    : !manualBody.Contains(StatusMark) && book.Pages.All(page => page.Title == manualTitle)),
+                "The stock manual page generator changed size, margins, identity or the selected language.");
+            if (chinese)
+            {
+                scope[digest] = "unsupported fixture";
+                book.GeneratePages();
+                Check(book.Pages.Count == pageCount && Rng() == manualRng && book.Pages.All(page => page.Title == manualTitle)
+                    && !string.Concat(book.Pages.Select(page => page.FullText)).Contains(StatusMark),
+                    "The manual page generator changed the original acceptance loop or random state.");
+                scope[digest] = originalDigest;
+            }
+            System.Console.WriteLine("Markov manual pages: original paragraph acceptance, page margins, title and English fallback.");
+
+            const string originalName = "Ember Fold";
+            const string place = "QudL10n.RightPanel.PresentedPlace." + originalName;
+            var factionTable = AccessTools.Field(typeof(Factions), "FactionTable");
+            object oldFactions = factionTable.GetValue(null);
+            var oldHistory = HistoricStringExpander.nullHistory;
+            try
+            {
+                factionTable.SetValue(null, new Dictionary<string, Faction> { ["Eater"] = new Faction { Name = "Eater" } });
+                core.Game.StringGameState[place] = "火褶";
+                (string Raw, string Display, int Rng, int SpiceRng) ReadUrn()
+                {
+                    Stat.ReseedFrom(9673);
+                    HistoricStringExpander.nullHistory = new History(17);
+                    var urn = new EaterUrn { ParentObject = CookbookObject("FixtureEaterUrn", "urn"), MemorializedName = originalName };
+                    var look = new GetShortDescriptionEvent { Object = urn.ParentObject };
+                    urn.HandleEvent(look);
+                    Check(urn.MemorializedName == originalName && !urn.NeedsGeneration && urn.Inscription.Contains(originalName),
+                        "Generating a new urn changed memorial identity or failed to store the original engraving.");
+                    return (urn.Inscription, look.Base.ToString(), Stat.Rnd.Next(), HistoricStringExpander.nullHistory.r.Next());
+                }
+
+                var engraved = ReadUrn();
+                if (chinese)
+                {
+                    scope[digest] = "unsupported fixture";
+                    core.Game.StringGameState.Remove(place);
+                    var raw = ReadUrn();
+                    Check(engraved.Raw == raw.Raw && raw.Raw == raw.Display && engraved.Rng == raw.Rng && engraved.SpiceRng == raw.SpiceRng
+                        && engraved.Display.Contains("火褶") && engraved.Display.Contains(StatusMark)
+                        && !engraved.Display.Contains(originalName),
+                        "The original urn did not project its caption or changed the native random draws: " + engraved.Display);
+                    scope[digest] = originalDigest;
+                }
+                else
+                    Check(engraved.Raw == engraved.Display && !engraved.Display.Contains(StatusMark),
+                        "The English urn did not display its original inscription.");
+            }
+            finally
+            {
+                core.Game.StringGameState.Remove(place);
+                factionTable.SetValue(null, oldFactions);
+                HistoricStringExpander.nullHistory = oldHistory;
+            }
+            System.Console.WriteLine("Eater urn generation: original short sentence, memorial name, formatted display and unchanged random draws.");
 
             const string clue = "I heard of the Ruin of House Isner, said to be stored somewhere 7 parasangs north of Red Rock. ";
             string projectedClue = (string)AccessTools.Method(sentence, "Present").Invoke(null, new object[] { corpus, clue });

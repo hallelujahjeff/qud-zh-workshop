@@ -5,6 +5,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Linq;
     using System.Reflection;
     using System.Reflection.Emit;
+    using System.Runtime.CompilerServices;
     using System.Text.RegularExpressions;
     using Cysharp.Text;
     using HarmonyLib;
@@ -12,11 +13,368 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.Language;
     using XRL.World.AI.GoalHandlers;
     using XRL.World;
+    using XRL.World.Anatomy;
     using XRL.World.ObjectBuilders;
     using XRL.World.Parts;
     using XRL.World.Skills;
     using XRL.World.Text;
     using XRL.World.Text.Attributes;
+
+    [HarmonyPatch(typeof(AgolgotChord), nameof(AgolgotChord.AppendRules))]
+    internal static class AgolgotChordRuleArchivePatch
+    {
+        private const string Scope = "QudL10n.LOC-008513";
+        private const string Open = "\n• +";
+        private const string Link = " arms with ";
+        private const string Template = Open + "=armCountText=" + Link + "=behaviorName=";
+        private static readonly ConditionalWeakTable<AgolgotChord, GameObjectBlueprint> Behaviors = new();
+
+        private static string Remember(GameObjectBlueprint blueprint, AgolgotChord chord)
+        {
+            string raw = blueprint.CachedDisplayNameStripped;
+            Behaviors.Remove(chord);
+            Behaviors.Add(chord, blueprint);
+            return raw;
+        }
+
+        private static void Append(TextBuilder target, AgolgotChord chord, string raw)
+        {
+            int count = chord.ArmPairs * 2;
+            string template = ClassicInterfaceText.Find(Scope, Template);
+            if (template == null)
+            {
+                target.Append(Open).Append(count).Append(Link).Append(raw);
+                return;
+            }
+            Behaviors.TryGetValue(chord, out var blueprint);
+            using var countText = TextBuilder.Get();
+            target.Append(template.StartReplace()
+                .SetArgument("armCountText", countText.Append(count).ToString())
+                .SetArgument("behaviorName", blueprint?.CachedDisplayNameStripped ?? raw ?? "")
+                .SetArgument("armCount", count)
+                .SetArgument("behavior", blueprint)
+                .ToString());
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var displayName = AccessTools.PropertyGetter(typeof(GameObjectBlueprint), nameof(GameObjectBlueprint.CachedDisplayNameStripped));
+            var cache = AccessTools.DeclaredField(typeof(AgolgotChord), "DefaultBehaviorDesc");
+            var appendText = AccessTools.DeclaredMethod(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(string) });
+            var appendCount = AccessTools.DeclaredMethod(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(int) });
+            var armPairs = AccessTools.PropertyGetter(typeof(AgolgotChord), nameof(AgolgotChord.ArmPairs));
+            int nameAt = code.FindIndex(op => op.Calls(displayName));
+            int tail = code.FindIndex(op => op.LoadsConstant(Open));
+            if (nameAt < 0 || !PlaceNameGenerationPatch.Unlabelled(code[nameAt]) || tail < 1 || tail + 12 >= code.Count
+                || code[tail - 1].opcode != OpCodes.Ldarg_1 || !code[tail + 1].Calls(appendText)
+                || code[tail + 2].opcode != OpCodes.Ldarg_0 || !code[tail + 3].Calls(armPairs)
+                || !code[tail + 4].LoadsConstant(2) || code[tail + 5].opcode != OpCodes.Mul || !code[tail + 6].Calls(appendCount)
+                || !code[tail + 7].LoadsConstant(Link) || !code[tail + 8].Calls(appendText)
+                || code[tail + 9].opcode != OpCodes.Ldarg_0 || !code[tail + 10].LoadsField(cache)
+                || !code[tail + 11].Calls(appendText) || code[tail + 12].opcode != OpCodes.Pop
+                || !code.Skip(tail).Take(13).All(PlaceNameGenerationPatch.Unlabelled))
+                return code;
+            code.RemoveRange(tail, 13);
+            code.InsertRange(tail, new[] {
+                CodeInstruction.LoadArgument(0), CodeInstruction.LoadArgument(0), new CodeInstruction(OpCodes.Ldfld, cache),
+                CodeInstruction.Call(typeof(AgolgotChordRuleArchivePatch), nameof(Append)),
+            });
+            code[nameAt] = CodeInstruction.Call(typeof(AgolgotChordRuleArchivePatch), nameof(Remember));
+            code.Insert(nameAt, CodeInstruction.LoadArgument(0));
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(EquipCharge), nameof(EquipCharge.HandleEvent), typeof(GetShortDescriptionEvent))]
+    internal static class EquipChargeRuleDisplayPatch
+    {
+        private const string Open = "\n{{rules|Regains charge when ";
+        private const string End = ".}}";
+        private const string PropertyScope = "QudL10n.ItemEquipment.ChargeCondition";
+        private static readonly string[] CombatSuffixes = {
+            ", much more quickly while in combat", ", more quickly while in combat", ", much less quickly while in combat",
+            ", less quickly while in combat", " not in combat", " in combat", "",
+        };
+
+        private static void Rule(TextBuilder text, int start, List<string> conditions, EquipCharge part)
+        {
+            if (!QuestText.IsChinese || start < 0 || start >= text.Length)
+                return;
+            string stock = text.ToString(start, text.Length - start);
+            if (!stock.StartsWith(Open, StringComparison.Ordinal))
+                return;
+            string property = part.EquipperProperty;
+            string description = part.PropertyConditionDescription;
+            string clause = property == null ? "" : description != null ? " " + description : " by someone " + property;
+            string suffix = CombatSuffixes.FirstOrDefault(value => stock.EndsWith(clause + value + End, StringComparison.Ordinal));
+            if (suffix == null)
+                return;
+            string propertyKey = property == null ? "" : description != null ? " =conditionText=" : " by someone =conditionText=";
+            string template = ClassicInterfaceText.Find("QudL10n.LOC-008424", Open + "=conditions=" + propertyKey + suffix + End);
+            if (template == null)
+                return;
+            var labels = (conditions.Count == 0 ? new[] { "used in some indeterminate fashion" } : conditions.ToArray())
+                .Select(label => ClassicInterfaceText.Compact("QudL10n EquipCharge Condition", label)).ToArray();
+            string condition = labels.Length == 1 ? labels[0] : string.Join("、", labels.Take(labels.Length - 1)) + "或" + labels[^1];
+            var builder = template.StartReplace().SetArgument("conditions", condition);
+            string propertyText = "";
+            if (property != null)
+            {
+                propertyText = description ?? ClassicInterfaceText.Find(PropertyScope, property)
+                    ?? ClassicInterfaceText.Find(PropertyScope, "Other") ?? property;
+                builder.SetArgument("conditionText", NativeParameterReplacers.StripRoundMarks(propertyText));
+            }
+            string rendered = builder.ToString();
+            if (propertyText.EndsWith(CombatNoticeText.Mark, StringComparison.Ordinal))
+                rendered += CombatNoticeText.Mark;
+            text.Remove(start, stock.Length).Append(rendered);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
+        {
+            var code = instructions.ToList();
+            var append = AccessTools.DeclaredMethod(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(string) });
+            int first = code.FindIndex(op => op.LoadsConstant(Open));
+            int last = code.FindIndex(op => op.LoadsConstant(End));
+            if (first < 1 || last <= first || last + 2 >= code.Count || code[first - 1].opcode != OpCodes.Ldloc_0
+                || !code[first + 1].Calls(append) || !code[last + 1].Calls(append) || code[last + 2].opcode != OpCodes.Pop)
+                return code;
+            var list = AccessTools.Constructor(typeof(List<string>), Type.EmptyTypes);
+            if (!code.Skip(first + 1).Take(last - first).Select((op, i) => (op, at: first + i + 1))
+                .Any(row => row.op.opcode == OpCodes.Newobj && Equals(row.op.operand, list) && code[row.at + 1].opcode == OpCodes.Stloc_1))
+                return code;
+            var start = generator.DeclareLocal(typeof(int));
+            code.InsertRange(last + 2, new[] { new CodeInstruction(OpCodes.Dup).MoveLabelsFrom(code[last + 2]),
+                new CodeInstruction(OpCodes.Ldloc, start), new CodeInstruction(OpCodes.Ldloc_1), new CodeInstruction(OpCodes.Ldarg_0),
+                CodeInstruction.Call(typeof(EquipChargeRuleDisplayPatch), nameof(Rule)) });
+            code.InsertRange(first, new[] { new CodeInstruction(OpCodes.Dup).MoveLabelsFrom(code[first]),
+                new CodeInstruction(OpCodes.Ldfld, AccessTools.DeclaredField(typeof(TextBuilder), nameof(TextBuilder.Length))),
+                new CodeInstruction(OpCodes.Stloc, start) });
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(HornsProperties), nameof(HornsProperties.HandleEvent), typeof(GetShortDescriptionEvent))]
+    internal static class HornsRuleDisplayPatch
+    {
+        private const string Bleeding = "On penetration, this weapon causes bleeding: ";
+        private const string Key = "+=toHit= to hit\n" + Bleeding + "=damage= damage per round; save difficulty =saveTarget=.";
+
+        private static string Rule(string original, string damage, int saveTarget, int toHit)
+            => ClassicInterfaceText.Find("QudL10n.LOC-008120", Key) is string template
+                ? template.StartReplace().SetArgument("toHit", toHit).SetArgument("damage", damage ?? "")
+                    .SetArgument("saveTarget", saveTarget).ToString() : original;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var append = AccessTools.DeclaredMethod(typeof(XRL.Extensions), nameof(XRL.Extensions.AppendRules), new[] { typeof(TextBuilder), typeof(string) });
+            var attack = AccessTools.DeclaredMethod(typeof(HornsProperties), nameof(HornsProperties.GetToHitBonus), Type.EmptyTypes);
+            var performance = AccessTools.DeclaredMethod(typeof(HornsProperties), "GetBleedingPerformance");
+            int site = code.FindIndex(op => op.Calls(append));
+            int bonus = code.FindIndex(op => op.Calls(attack));
+            if (site > 0 && bonus >= 0 && code[bonus + 1].opcode == OpCodes.Stloc_3 && code.Any(op => op.Calls(performance))
+                && code.Count(op => op.LoadsConstant(Bleeding)) == 1)
+                code.InsertRange(site, new[] { new CodeInstruction(OpCodes.Ldloc_0).MoveLabelsFrom(code[site]),
+                    new CodeInstruction(OpCodes.Ldloc_1), new CodeInstruction(OpCodes.Ldloc_3),
+                    CodeInstruction.Call(typeof(HornsRuleDisplayPatch), nameof(Rule)) });
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(MissileWeapon), nameof(MissileWeapon.GetDetailedStats))]
+    internal static class MissileWeaponRuleDisplayPatch
+    {
+        private const string Scope = "QudL10n.LOC-007953";
+        private const string WeaponClass = "Weapon Class: ";
+        private const string Penetration = "Projectiles fired with this weapon receive bonus penetration based on the wielder's ";
+        private const string Ammo = "Multiple ammo used per shot: ";
+        private const string Shots = "Multiple projectiles per shot: ";
+
+        private static string Row(string raw)
+        {
+            string key = "\n" + raw;
+            if (ClassicInterfaceText.Find(Scope, key) is string fixedText)
+                return fixedText.StartsWith("\n", StringComparison.Ordinal) ? fixedText[1..] : fixedText;
+            string text = null;
+            if (raw.StartsWith(WeaponClass, StringComparison.Ordinal))
+                text = CharacterSheetText.Frame(Scope, "\n" + WeaponClass + "=skill=", ("skill", raw[WeaponClass.Length..]));
+            else if (raw.StartsWith(Penetration, StringComparison.Ordinal) && raw.EndsWith(".", StringComparison.Ordinal))
+            {
+                string stat = raw[Penetration.Length..^1];
+                if (ClassicInterfaceText.Find(Scope, "\n" + Penetration + "=stat.exactStatKeyDisplay=.") is string frame)
+                    text = frame.Replace("=stat.exactStatKeyDisplay", "=stat", StringComparison.Ordinal).StartReplace()
+                        .SetArgument("stat", CharacterSheetText.StatName(stat) ?? stat).ToString();
+            }
+            else
+            {
+                string prefix = raw.StartsWith(Ammo, StringComparison.Ordinal) ? Ammo : raw.StartsWith(Shots, StringComparison.Ordinal) ? Shots : null;
+                if (prefix != null)
+                    text = CharacterSheetText.Frame(Scope, "\n" + prefix + "=countText=", ("countText", raw[prefix.Length..]), ("count", raw[prefix.Length..]));
+            }
+            return text != null && text.StartsWith("\n", StringComparison.Ordinal) ? text[1..] : raw;
+        }
+
+        private static void Postfix(ref string __result)
+        {
+            const string start = "{{rules|\n";
+            if (!QuestText.IsChinese || __result == null || !__result.StartsWith(start, StringComparison.Ordinal)
+                || !__result.EndsWith("}}", StringComparison.Ordinal))
+                return;
+            __result = start + string.Join("\n", __result[start.Length..^2].Split('\n').Select(Row)) + "}}";
+        }
+    }
+
+    [HarmonyPatch(typeof(NavigationBonus), nameof(NavigationBonus.HandleEvent), typeof(GetShortDescriptionEvent))]
+    internal static class NavigationRuleDisplayPatch
+    {
+        private const string Scope = "QudL10n.LOC-007873";
+        private const string Open = "\n{{rules|";
+        private static readonly string[] Headings = {
+            "Chance of becoming lost ", "Chance of interesting encounters while traveling ",
+            "Chance of encountering ", "Speed while traveling on the world map ",
+        };
+        private const string WorldMap = " on the world map ";
+        private static readonly Regex Percentages = new(@"\A(?<title>.*)(?<verb> increased by | reduced by | adjusted by |increased by |reduced by )(?<first>[-+\d]+)%(?: to (?<last>[-+\d]+)%)?\.\z",
+            RegexOptions.CultureInvariant);
+
+        private static void Summarize(NavigationBonus navigation, TextBuilder text, int start, int rule)
+        {
+            if (QuestText.IsChinese && start >= 0 && start + Open.Length < text.Length)
+            {
+                string original = text.ToString(start + Open.Length, text.Length - start - Open.Length);
+                var match = Percentages.Match(original);
+                if (match.Success)
+                {
+                    var groups = match.Groups;
+                    // Keep the original spacing and preserve both endpoints as the game calculated them.
+                    string title = original[..groups["first"].Index];
+                    string amountKey = groups["last"].Success ? "=first=% to =last=%." : "=amount=%.";
+                    string terrain = "", encounter = "";
+                    string terrainStart = rule switch { 0 or 3 => Headings[rule] + "in ", 1 => Headings[rule] + "through ", _ => "" };
+                    if (terrainStart.Length > 0 && title.StartsWith(terrainStart, StringComparison.Ordinal))
+                    {
+                        int direction = groups["verb"].Index;
+                        int end = rule == 1 ? title.LastIndexOf(WorldMap, StringComparison.Ordinal) : direction;
+                        while (end > terrainStart.Length && title[end - 1] == ' ')
+                            --end;
+                        if (end > terrainStart.Length)
+                        {
+                            terrain = title[terrainStart.Length..end];
+                            if (terrain != "certain terrain")
+                                title = title[..terrainStart.Length] + "=terrainName=" + title[end..];
+                        }
+                    }
+                    else if (rule == 2 && !string.IsNullOrEmpty(navigation.EncounterType)
+                        && title.StartsWith(Headings[rule] + navigation.EncounterType + " while traveling ", StringComparison.Ordinal))
+                    {
+                        encounter = ClassicInterfaceText.Compact("QudL10n Navigation Encounter Type", navigation.EncounterType);
+                        title = Headings[rule] + "=encounterName=" + title[(Headings[rule].Length + navigation.EncounterType.Length)..];
+                    }
+                    if (CharacterSheetText.Frame(Scope, title + amountKey, ("terrainName", terrain), ("encounterName", encounter),
+                        ("amount", groups["first"].Value), ("first", groups["first"].Value), ("last", groups["last"].Value)) is string display)
+                        text.Remove(start + Open.Length, original.Length).Append(display);
+                }
+            }
+            navigation.AddStatusSummary(text);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
+        {
+            var code = instructions.ToList();
+            var summary = AccessTools.DeclaredMethod(typeof(IActivePart), nameof(IActivePart.AddStatusSummary), new[] { typeof(TextBuilder) });
+            var append = AccessTools.DeclaredMethod(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(string) });
+            int[] headers = Enumerable.Range(0, code.Count - 1).Where(i => Headings.Any(heading => code[i].LoadsConstant(Open + heading))
+                && code[i + 1].Calls(append)).ToArray();
+            int[] summaries = Enumerable.Range(0, code.Count).Where(i => code[i].Calls(summary)).ToArray();
+            if (headers.Length != Headings.Length || summaries.Length != headers.Length || Enumerable.Range(0, headers.Length)
+                .Any(i => !code[headers[i]].LoadsConstant(Open + Headings[i]) || headers[i] >= summaries[i] || i > 0 && summaries[i - 1] >= headers[i]))
+                return code;
+            var length = generator.DeclareLocal(typeof(int));
+            var field = AccessTools.DeclaredField(typeof(TextBuilder), nameof(TextBuilder.Length));
+            var render = AccessTools.DeclaredMethod(typeof(NavigationRuleDisplayPatch), nameof(Summarize));
+            for (int rule = headers.Length - 1; rule >= 0; --rule)
+            {
+                int write = summaries[rule];
+                code[write].opcode = OpCodes.Call;
+                code[write].operand = render;
+                code.InsertRange(write, new[] { new CodeInstruction(OpCodes.Ldloc, length).MoveLabelsFrom(code[write]), new CodeInstruction(OpCodes.Ldc_I4, rule) });
+                int read = headers[rule];
+                code.InsertRange(read, new[] { new CodeInstruction(OpCodes.Dup).MoveLabelsFrom(code[read]), new CodeInstruction(OpCodes.Ldfld, field),
+                    new CodeInstruction(OpCodes.Stloc, length) });
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(ElementalDamage), nameof(ElementalDamage.HandleEvent), typeof(GetShortDescriptionEvent))]
+    internal static class ElementalWeaponDescriptionPatch
+    {
+        private const string Scope = "QudL10n.LOC-007949";
+
+        private static string DamageType(ElementalDamage part)
+        {
+            string attributes = part.Attributes;
+            if (attributes == null)
+            {
+                string blueprint = part.DamageBlueprint;
+                string configured = null;
+                if (string.IsNullOrEmpty(blueprint)
+                    && part.ParentObject?.GetBlueprint()?.TryGetPartParameter<string>("ElementalDamage", "DamageBlueprint", out configured) == true)
+                    blueprint = configured;
+                if (!string.IsNullOrEmpty(blueprint) && XRL.Blueprints.DamageBlueprint.TryGet(blueprint, out var definition))
+                    attributes = definition.AttributesString;
+            }
+            return attributes?.ToLower();
+        }
+
+        private static string Rule(string[] parts, int chance)
+        {
+            string damageType = parts[3];
+            string fallback = damageType == null
+                ? string.Concat(parts[0], parts[1], parts[4], parts[5], parts[6]) : string.Concat(parts);
+            if (!QuestText.IsChinese)
+                return fallback;
+            string key = "This weapon deals =damage=" + (damageType == null ? "" : " =damageType=")
+                + " damage on hit" + (chance < 100 ? " =chance=% of the time." : ".");
+            if (ClassicInterfaceText.Find(Scope, key) is not string template)
+                return fallback;
+            var builder = template.StartReplace().SetArgument("damage", parts[1] ?? "");
+            if (damageType != null)
+                builder.SetArgument("damageType", ClassicInterfaceText.Find("QudL10n Elemental Damage Type", damageType) ?? damageType);
+            if (chance < 100)
+                builder.SetArgument("chance", chance);
+            return builder.ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var append = AccessTools.DeclaredMethod(typeof(XRL.Extensions), nameof(XRL.Extensions.AppendRules), new[] { typeof(TextBuilder), typeof(string) });
+            var attributes = AccessTools.DeclaredField(typeof(ElementalDamage), nameof(ElementalDamage.Attributes));
+            var lower = AccessTools.Method(typeof(string), nameof(string.ToLower), Type.EmptyTypes);
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            var chance = AccessTools.DeclaredMethod(typeof(ElementalDamage), "GetEffectiveChance");
+            int start = code.FindIndex(op => op.LoadsConstant("This weapon deals "));
+            if (start < 1)
+                return code;
+            int type = code.FindIndex(start + 1, op => op.LoadsField(attributes));
+            int site = code.FindIndex(start + 1, op => op.Calls(concat));
+            int chanceCall = code.FindIndex(op => op.Calls(chance));
+            if (chanceCall < 0 || chanceCall + 1 >= start || code[chanceCall + 1].opcode != OpCodes.Stloc_2
+                || type <= start || type + 1 >= site || site + 1 >= code.Count || !code[site + 1].Calls(append)
+                || code[type - 1].opcode != OpCodes.Ldarg_0 || !code[type + 1].Calls(lower))
+                return code;
+            code[type].opcode = OpCodes.Nop;
+            code[type].operand = null;
+            code[type + 1].opcode = OpCodes.Call;
+            code[type + 1].operand = AccessTools.DeclaredMethod(typeof(ElementalWeaponDescriptionPatch), nameof(DamageType));
+            code[site].operand = AccessTools.DeclaredMethod(typeof(ElementalWeaponDescriptionPatch), nameof(Rule));
+            code.Insert(site, new CodeInstruction(OpCodes.Ldloc_2).MoveLabelsFrom(code[site]));
+            return code;
+        }
+    }
 
     internal static class CherubDisplayText
     {
@@ -89,6 +447,39 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch(typeof(RulesDescription), nameof(RulesDescription.HandleEvent), new[] { typeof(GetShortDescriptionEvent) })]
     internal static class CherubRulesDisplayPatch
     {
+        private static readonly Dictionary<string, string> GolemRules = new(StringComparer.Ordinal)
+        {
+            ["+50 to all resists"] = "QudL10n.QuestJournal.GolemRules",
+            ["Two golems, each with one-third HP"] = "QudL10n.TMP-G300-007-CLONING-AGGREGATE",
+            ["Immune to confusion"] = "QudL10n.TMP-F300-160-WINE",
+            ["Melee attacks cause 2-4 equipped enemy items to rust, starting with held items"] = "QudL10n.TMP-F300-160-SLUDGE",
+            ["Immune to poison"] = "QudL10n.TMP-G300-023-POISON",
+            ["Melee attacks drain 1 Toughness"] = "QudL10n.TMP-G300-023-TOUGHNESS",
+            ["Melee attacks cause enemies to get stuck"] = "QudL10n.LOC-008160",
+            ["3 random body parts"] = "Golem Incantation Unit Body Parts",
+            ["+75 to all resists"] = "Golem Incantation Unit Resist",
+            ["+5 quickness, +20% HP, and +3 to all attributes for nearby followers"] = "Golem Incantation Unit Motivating Aura",
+            ["Share effects of worn sultan mask"] = "Golem Incantation Unit Sultan",
+        };
+
+        private static string Present(string text, RulesDescription part)
+        {
+            if (QuestText.IsChinese && part.ParentObject?.HasTag("Golem") == true)
+            {
+                string[] lines = text.Split('\n');
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    string line = lines[i];
+                    bool carriageReturn = line.EndsWith("\r", StringComparison.Ordinal);
+                    string key = carriageReturn ? line[..^1] : line;
+                    if (GolemRules.TryGetValue(key, out string context) && ClassicInterfaceText.Find(context, key) is string localized)
+                        lines[i] = carriageReturn ? localized + "\r" : localized;
+                }
+                text = string.Join("\n", lines);
+            }
+            return CherubDisplayText.Rules(text);
+        }
+
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
             var code = instructions.ToList();
@@ -96,7 +487,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 new[] { typeof(TextBuilder), typeof(string) });
             int site = code.FindIndex(op => op.Calls(append));
             if (site >= 0 && PlaceNameGenerationPatch.Unlabelled(code[site]))
-                code.Insert(site, CodeInstruction.Call(typeof(CherubDisplayText), nameof(CherubDisplayText.Rules)));
+                code.InsertRange(site, new[] { CodeInstruction.LoadArgument(0), CodeInstruction.Call(typeof(CherubRulesDisplayPatch), nameof(Present)) });
             return code;
         }
     }
@@ -147,11 +538,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static void Add(GetDisplayNameEvent display, string adjective, int order)
         {
-            if (!display.ForSort && QuestText.IsChinese)
+            if (!display.ForSort && QuestText.IsChinese && !WorldgenArchiveAdjectivePatch.HasArchivedText(display.Object, adjective))
             {
                 const string scope = "QudL10n.ItemEquipment.GeneratedName.StoredAdjective";
                 if (adjective == "{{c|mechanical}}" && display.Object?.HasPart<Robot>() == true)
                     adjective = ClassicInterfaceText.Compact(MechanicalDescriptionText.Scope, adjective);
+                if (adjective == "cryptic" && display.Object?.HasPart<NephilimCultistIconColor>() == true)
+                    adjective = ClassicInterfaceText.Compact("QudL10n.WorldExploration.Feedback", adjective);
                 adjective = ClassicInterfaceText.Compact(scope, adjective);
             }
             display.AddAdjective(adjective, order);
@@ -192,6 +585,63 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch]
+    internal static class ArchivedEquipmentRulePatch
+    {
+        private const string Have = "=item.exactProximal= =item.exactDescriptiveCategory==item.exactSpacedVerb:have= =note.signedNoteAmount= to =item.its= ";
+        private const string Visage = "=amount.signed= reputation with =faction.factionName=";
+        private static readonly (Type Owner, string Scope, string Key, string Anchor)[] Notes = {
+            (typeof(NoteImprovedArmorValue), "QudL10n.LOC-007933", Have + "armor value.", " armor value."),
+            (typeof(NoteImprovedDodgeValue), "QudL10n.LOC-007934", Have + "dodge value.", " dodge value."),
+            (typeof(NoteImprovedSpeedPenalty), "QudL10n.LOC-007935", Have + "speed penalty.", " speed penalty."),
+            (typeof(NoteReducedWeight), "QudL10n.LOC-007936", "=item.exactProximal= =item.exactDescriptiveCategory==item.exactSpacedVerb:weigh= =note.cardinalNoteAmount= =note.noteWeightUnit= less than usual.", " less than usual."),
+            (typeof(NoteReducedLicensePoints), "QudL10n.LOC-007792", "=item.exactProximal= =item.exactDescriptiveCategory==item.exactSpacedVerb:cost= =note.cardinalNoteAmount= fewer license =note.noteLicensePointUnit= than usual to install.", " than usual to install."),
+        };
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            foreach (Type owner in Notes.Select(note => note.Owner).Append(typeof(CyberneticsCustomVisage)))
+                yield return AccessTools.DeclaredMethod(owner, nameof(IPart.HandleEvent), new[] { typeof(GetShortDescriptionEvent) });
+        }
+
+        private static string Rule(string original, IPart note, string scope, string key)
+            => ClassicInterfaceText.Find(scope, key) is string template
+                ? template.StartReplace().SetArgument("item", note.ParentObject).SetArgument("note", note).ToString() : original;
+
+        private static string Reputation(string amount, string middle, string faction)
+        {
+            string template = ClassicInterfaceText.Find("QudL10n.LOC-007783", Visage);
+            return template == null ? string.Concat(amount, middle, faction)
+                : template.Replace("=amount.signed=", "=amount=", StringComparison.Ordinal)
+                    .Replace("=faction.factionName=", "=faction=", StringComparison.Ordinal).StartReplace()
+                    .SetArgument("amount", amount).SetArgument("faction", faction).ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var append = AccessTools.DeclaredMethod(typeof(XRL.Extensions), nameof(XRL.Extensions.AppendRules), new[] { typeof(TextBuilder), typeof(string) });
+            int[] sites = Enumerable.Range(1, code.Count - 1).Where(i => code[i].Calls(append)).ToArray();
+            if (sites.Length != 1)
+                return code;
+            int index = sites[0];
+            var host = typeof(ArchivedEquipmentRulePatch);
+            if (original.DeclaringType == typeof(CyberneticsCustomVisage))
+            {
+                var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+                if (code[index - 1].Calls(concat) && code.Take(index).Count(op => op.LoadsConstant(" reputation with ")) == 1)
+                    code[index - 1].operand = AccessTools.DeclaredMethod(host, nameof(Reputation));
+                return code;
+            }
+            var note = Notes.Single(row => row.Owner == original.DeclaringType);
+            var join = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            if (index > 3 && code[index - 1].Calls(join) && code[index - 3].LoadsConstant(note.Anchor))
+                code.InsertRange(index, new[] { new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(code[index]),
+                    new CodeInstruction(OpCodes.Ldstr, note.Scope), new CodeInstruction(OpCodes.Ldstr, note.Key), CodeInstruction.Call(host, nameof(Rule)) });
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(NoteExpandedSlots), nameof(NoteExpandedSlots.HandleEvent), new[] { typeof(GetShortDescriptionEvent) })]
     internal static class ExpandedEquipmentSlotsPatch
     {
@@ -222,6 +672,24 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HasVariableReplacer]
     public static class EquipmentDescriptionReplacers
     {
+        [VariableReplacer(new[] { "signedNoteAmount" })]
+        public static string SignedNote(VariableContext context, NoteImprovedArmorValue note) => note.Amount.Signed();
+
+        [VariableReplacer(new[] { "signedNoteAmount" })]
+        public static string SignedNote(VariableContext context, NoteImprovedDodgeValue note) => note.Amount.Signed();
+
+        [VariableReplacer(new[] { "signedNoteAmount" })]
+        public static string SignedNote(VariableContext context, NoteImprovedSpeedPenalty note) => note.Amount.Signed();
+
+        [VariableReplacer(new[] { "cardinalNoteAmount" })]
+        public static string CardinalNote(VariableContext context, NoteReducedWeight note) => Cardinal(context, note.Amount);
+
+        [VariableReplacer(new[] { "cardinalNoteAmount" })]
+        public static string CardinalNote(VariableContext context, NoteReducedLicensePoints note) => Cardinal(context, note.Amount);
+
+        private static string Cardinal(VariableContext context, int amount) => context.HasParameter("reviewZh")
+            ? amount.ToString(System.Globalization.CultureInfo.InvariantCulture) : Translator.Cardinal(amount);
+
         [VariablePostProcessor(new[] { "reviewZhTransmutationTerm" })]
         public static string TransmutationTerm(VariableContext context)
             => ClassicInterfaceText.Compact("QudL10n.ItemEquipment.TransmutationTerm",
@@ -430,16 +898,44 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class ArmorBonusDisplayPatch
     {
         private const string Scope = "QudL10n Armor Bonus Label ";
+        private const string Frames = "QudL10n.LOC-008168";
         private static string Label(string raw) => ClassicInterfaceText.Find(Scope + raw, raw) ?? raw;
 
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        private static bool Render(TextBuilder target, int amount, string what, char positive, char negative, bool percent)
+        {
+            if (!QuestText.IsChinese)
+                return false;
+            string key = percent ? "\n{{=color=|=sign==amount=% =statName=}}" : "\n{{=color=|=sign==amount= =statName=}}";
+            string text = CharacterSheetText.Frame(Frames, key, ("color", (amount > 0 ? positive : negative).ToString()),
+                ("sign", amount > 0 ? "+" : ""), ("amount", amount.ToString()), ("statName", Label(what)));
+            if (text == null)
+                return false;
+            target.Append(text);
+            return true;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
         {
             var code = instructions.ToList();
+            var host = typeof(ArmorBonusDisplayPatch);
             var append = AccessTools.Method(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(string) });
+            var visible = AccessTools.DeclaredMethod(typeof(ShouldDescribeStatBonusEvent), nameof(ShouldDescribeStatBonusEvent.Check));
+            int start = code.FindIndex(op => op.LoadsConstant("\n{{")) - 1;
+            int end = code.FindLastIndex(op => op.opcode == OpCodes.Ret);
+            if (start < 2 || end != code.Count - 1 || !code[start].IsLdarg(1) || !code[start - 2].Calls(visible)
+                || !code[start + 2].Calls(append) || !PlaceNameGenerationPatch.Unlabelled(code[start]))
+                return code;
             int index = Enumerable.Range(1, code.Count - 1)
                 .FirstOrDefault(i => code[i - 1].IsLdarg(3) && code[i].Calls(append));
             if (index > 0)
-                code.Insert(index, CodeInstruction.Call(typeof(ArmorBonusDisplayPatch), nameof(Label)).MoveLabelsFrom(code[index]));
+                code.Insert(index, CodeInstruction.Call(host, nameof(Label)).MoveLabelsFrom(code[index]));
+            for (int i = 0; i < start; i++)
+                if (code[i].opcode == OpCodes.Brfalse_S)
+                    code[i].opcode = OpCodes.Brfalse;
+            var done = generator.DefineLabel();
+            code[^1].labels.Add(done);
+            code.InsertRange(start, Enumerable.Range(1, 6).Select(argument => CodeInstruction.LoadArgument(argument))
+                .Append(CodeInstruction.Call(host, nameof(Render))).Append(new CodeInstruction(OpCodes.Brtrue, done)));
             return code;
         }
     }
@@ -467,12 +963,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch(typeof(SmartItem), nameof(SmartItem.HandleEvent), new[] { typeof(GetShortDescriptionEvent) })]
     internal static class SentientItemDescriptionPatch
     {
+        internal static string FeelingText(string name, string feeling)
+            => CharacterSheetText.Frame(SentientItemText.Feeling, feeling, ("name", name))
+                ?? CharacterSheetText.Frame(SentientItemText.Feeling, "Other", ("name", name), ("feeling", feeling));
+
         private static bool AppendFeeling(SmartItem item, GetShortDescriptionEvent e)
         {
             if (!QuestText.IsChinese)
                 return false;
-            string text = CharacterSheetText.Frame(SentientItemText.Feeling, item.GetFeelingDescription(),
-                ("name", item.Name ?? ""));
+            string text = FeelingText(item.Name ?? "", item.GetFeelingDescription() ?? "");
             if (text == null)
                 return false;
             e.Postfix.Append(text);
@@ -618,9 +1117,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class DescriptionDisplayPatch
     {
         internal const string Scope = "QudNativeReview Description Short";
-
-        [ThreadStatic]
-        internal static Description Inspecting;
+        private static readonly string[] EskhindClueEndings = {
+            " Eskhind is favoring a leg.",
+            " 埃斯欣德在护着一条腿。",
+        };
+        private static readonly string[] KesehindClueEndings = {
+            " Kesehind's armor has bloodstains that he failed to remove. ",
+            " Kesehind's armor has bloodstains that he failed to remove.",
+            " 凯塞金德的盔甲上有他没擦掉的血迹。",
+        };
 
         private static string SeveredLimb(GameObject item, string raw)
         {
@@ -668,7 +1173,36 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return frame.StartReplace().SetArgument("wall", NativeParameterReplacers.StripRoundMarks(shown), Silent: true).ToString();
         }
 
-        private static string Project(string raw, Description description, string context)
+        private static string HindrenClue(GameObject item, string raw)
+        {
+            (string[] endings, string scope) = item.Blueprint switch {
+                "Eskhind" => (EskhindClueEndings, "KithAndKinGameState MotiveEvidence Esk LookText 1"),
+                "Kesehind" => (KesehindClueEndings, "KithAndKinGameState MotiveEvidence Kese LookText 1"),
+                _ => (null, null),
+            };
+            if (endings == null || !item.HasPart<HindrenClueItem>())
+                return null;
+
+            string key = endings[0].Substring(1);
+            string native = ClassicInterfaceText.Find(scope, key);
+            string clue = ScopedStringLoadPatch.TryGet("QudL10n.QuestJournal.InvestigationClue", key, out string reviewed)
+                && !string.IsNullOrEmpty(reviewed) ? reviewed : native;
+            if (clue == null)
+                return null;
+            string plain = NativeParameterReplacers.StripRoundMarks(clue);
+            string ending = endings.FirstOrDefault(value => raw.EndsWith(value, StringComparison.Ordinal));
+            if (ending == null)
+            {
+                ending = new[] { native, clue, plain }.Where(value => value != null)
+                    .Select(value => " " + value).FirstOrDefault(value => raw.EndsWith(value, StringComparison.Ordinal));
+                if (ending == null)
+                    return null;
+            }
+            string body = raw.Substring(0, raw.Length - ending.Length);
+            return (ScopedStringLoadPatch.TryGet(Scope, body, out string description) ? description : body) + " " + plain;
+        }
+
+        private static string Project(string raw, Description description, bool known)
         {
             if (!QuestText.IsChinese || string.IsNullOrEmpty(raw))
                 return raw;
@@ -676,7 +1210,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return defaultText;
             if (raw == description._Short && description.ParentObject is GameObject parent
                 && (CherubDisplayText.Description(parent, raw) ?? MechanicalDescriptionText.Description(parent, raw)
+                    ?? (known ? CodaStructurePatch.StoredWallDescription(parent, raw) : null)
                     ?? CryptWall(parent, raw) ?? RegionalCreatureDisplayPatch.Inspection(parent, raw)
+                    ?? (known ? HindrenClue(parent, raw) : null)
                     ?? SeveredLimb(parent, raw)
                     ?? GeneratedObjectText.Description(parent, raw)) is string generated)
                 return generated;
@@ -689,8 +1225,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (description.ParentObject?.Blueprint is "Molting Basilisk" or "Molting Basilisk Husk"
                 && ClassicInterfaceText.Find("QudL10n.LOC-011712", raw) is string basilisk)
                 return basilisk;
-            return (Inspecting == description || context == "Tinkering") && Strings.TryGetString(Scope, raw, out string text)
-                ? text : raw;
+            return ClassicInterfaceText.Find(Scope, raw) ?? raw;
         }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
@@ -711,28 +1246,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 loadDescription.labels.AddRange(code[i - 2].labels);
                 code[i - 2].labels.Clear();
                 code.InsertRange(i - 2, new[] {
-                    loadDescription, new CodeInstruction(OpCodes.Ldarg_3),
+                    loadDescription,
+                    new CodeInstruction(code[i].Calls(known) ? OpCodes.Ldc_I4_1 : OpCodes.Ldc_I4_0),
                     CodeInstruction.Call(typeof(DescriptionDisplayPatch), nameof(Project)),
                 });
             }
             return code;
-        }
-    }
-
-    [HarmonyPatch(typeof(Description), nameof(Description.GetLongDescription), new[] { typeof(TextBuilder) })]
-    internal static class InspectDescriptionPatch
-    {
-        private static void Prefix(Description __instance, out Description __state)
-        {
-            __state = DescriptionDisplayPatch.Inspecting;
-            if (QuestText.IsChinese)
-                DescriptionDisplayPatch.Inspecting = __instance;
-        }
-
-        private static Exception Finalizer(Description __state, Exception __exception)
-        {
-            DescriptionDisplayPatch.Inspecting = __state;
-            return __exception;
         }
     }
 
@@ -893,6 +1412,55 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(Body), nameof(Body.Dismember))]
+    internal static class SeveredLimbNamePatch
+    {
+        private const string Original = "QudL10nSeveredRaw";
+        private const string Owner = "QudL10nSeveredOwnerName";
+        private const string Open = "QudL10nSeveredColorOpen";
+        private const string Close = "QudL10nSeveredColorClose";
+
+        private static void Store(Render render, string raw, GameObject item, string owner, string color)
+        {
+            render.DisplayName = raw;
+            item.SetStringProperty(Original, raw);
+            item.SetStringProperty(Owner, owner);
+            item.SetStringProperty(Open, color == null ? "" : "{{" + color + "|");
+            item.SetStringProperty(Close, color == null ? "" : "}}");
+        }
+
+        internal static string Project(GameObject item, string raw)
+        {
+            if (raw == null || raw != item.Render?.DisplayName || item.Property == null || raw != item.GetStringProperty(Original)
+                || item.GetPart<DismemberedProperties>() is not { BodyPart: { } part }
+                || item.GetStringProperty(Owner) is not string owner || item.GetStringProperty(Open) is not string open
+                || item.GetStringProperty(Close) is not string close
+                || !ScopedStringLoadPatch.TryGet("QudL10n.LOC-011545", "=ownerName|possessive= =colorOpen==partName==colorClose=", out string frame))
+                return raw;
+            return frame.StartReplace().SetArgument("ownerName", NativeParameterReplacers.StripRoundMarks(owner))
+                .SetArgument("partName", MissingLimbsDisplayPatch.PartName(part))
+                .SetArgument("colorOpen", open).SetArgument("colorClose", close).SetArgument("part", part).ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var locals = original.GetMethodBody().LocalVariables;
+            var name = AccessTools.DeclaredField(typeof(Render), nameof(Render.DisplayName));
+            var stringify = AccessTools.DeclaredMethod(typeof(object), nameof(ToString), Type.EmptyTypes);
+            int store = code.FindIndex(op => op.StoresField(name));
+            if (store < 1 || code.Count(op => op.StoresField(name)) != 1 || !code[store - 1].Calls(stringify)
+                || !PlaceNameGenerationPatch.Unlabelled(code[store]) || locals.Count <= 9
+                || locals[0].LocalType != typeof(GameObject) || locals[5].LocalType != typeof(string) || locals[9].LocalType != typeof(string))
+                return code;
+            code[store].opcode = OpCodes.Call;
+            code[store].operand = AccessTools.DeclaredMethod(typeof(SeveredLimbNamePatch), nameof(Store));
+            code.InsertRange(store, new[] { new CodeInstruction(OpCodes.Ldloc_0), new CodeInstruction(OpCodes.Ldloc_S, (byte)5),
+                new CodeInstruction(OpCodes.Ldloc_S, (byte)9) });
+            return code;
+        }
+    }
+
     [HarmonyPatch]
     internal static class ImplantSoftwareNamePatch
     {
@@ -911,14 +1479,37 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static string Project(string raw, DescriptionBuilder builder)
         {
-            if (!QuestText.IsChinese || raw == null || raw != builder.PrimaryBase || builder.Object is not GameObject item)
+            string specialized = ProjectSpecialized(raw, builder);
+            return specialized == raw ? ArchiveStockItemNameProjection.Present(builder, raw) : specialized;
+        }
+
+        private static string ProjectSpecialized(string raw, DescriptionBuilder builder)
+        {
+            if (!QuestText.IsChinese || raw == null)
                 return raw;
+            if (raw != builder.PrimaryBase)
+                return ArchiveNameProjection.Title(builder, raw);
+            if (CodaMechanicalGolemArchivePatch.Present(builder, raw) is string mechanicalGolem)
+                return mechanicalGolem;
+            var replacement = ArchiveNameProjection.Replacement(builder);
+            var item = replacement ?? builder.Object;
+            if (item == null)
+                return raw;
+            if (replacement != null && GeneratedObjectText.Name(replacement, raw) is string generated)
+                return generated;
+            if (GeneratedFigurineName(item, raw) is string figurine)
+                return figurine;
             string cloneName = ClonelingDisplayName.Project(item, raw);
             if (cloneName != raw)
                 return cloneName;
+            string severedName = SeveredLimbNamePatch.Project(item, raw);
+            if (severedName != raw)
+                return severedName;
             string deployment = DeploymentNamePatch.Project(item, raw);
             if (deployment == raw)
                 deployment = GeneratedItemName(item, raw);
+            if (deployment == raw && replacement != null && raw == replacement.DisplayNameBase)
+                deployment = ClassicInterfaceText.Find("QudNativeReview Item Name " + replacement.Blueprint, raw) ?? raw;
             if (deployment != raw || !raw.StartsWith("{{Y|", StringComparison.Ordinal))
                 return deployment;
             string scope = item.Blueprint switch {
@@ -959,6 +1550,36 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return template.StartReplace().SetArgument("skillName", ImplantSoftwareText.SkillLabel(entry), Silent: true).ToString();
         }
 
+        private static string GeneratedFigurineName(GameObject item, string raw)
+        {
+            const string scope = "QudL10n.ItemEquipment.GeneratedName.Figurine";
+            const string suffix = " figurine";
+            if (raw != item.Render?.DisplayName || item.GetIntProperty("Renamed") != 0
+                || !raw.StartsWith("{{", StringComparison.Ordinal) || !raw.EndsWith(suffix, StringComparison.Ordinal)
+                || item.GetPart<RandomFigurine>() is not RandomFigurine part
+                || ClassicInterfaceText.Find(scope, "Name") is not string frame)
+                return null;
+            int materialEnd = raw.IndexOf("}} ", StringComparison.Ordinal);
+            int start = materialEnd + 3;
+            int length = raw.Length - start - suffix.Length;
+            if (materialEnd < 0 || length <= 0
+                || ClassicInterfaceText.Find(scope + ".MaterialMarkup." + part.Material, raw[..(materialEnd + 2)]) is not string material)
+                return null;
+            string subject = raw.Substring(start, length);
+            bool wrapped = subject.StartsWith("{{|", StringComparison.Ordinal) && subject.EndsWith("}}", StringComparison.Ordinal);
+            string name = wrapped ? subject[3..^2] : subject;
+            string key = name.StartsWith("a ", StringComparison.Ordinal) ? name[2..]
+                : name.StartsWith("an ", StringComparison.Ordinal) ? name[3..] : name;
+            if (ClassicInterfaceText.Find("QudL10n.ItemEquipment.GeneratedName.Blueprint." + part.Creature, key) is string reviewed)
+            {
+                name = NativeParameterReplacers.StripRoundMarks(ConsoleLib.Console.ColorUtility.StripFormatting(reviewed));
+                subject = wrapped ? "{{|" + name + "}}" : name;
+            }
+            return NativeParameterReplacers.StripRoundMarks(frame.StartReplace()
+                .SetArgument("material", NativeParameterReplacers.StripRoundMarks(material), Silent: true)
+                .SetArgument("creature", subject, Silent: true).ToString());
+        }
+
         private static string GeneratedItemName(GameObject item, string raw)
         {
             string scope = item.Blueprint switch {
@@ -977,6 +1598,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return raw;
             return ClassicInterfaceText.Find("QudL10n.ItemEquipment.GeneratedName." + scope, raw) ?? raw;
         }
+
+        private static void AppendFragment(ref Utf16ValueStringBuilder text, string raw, DescriptionBuilder builder)
+            => WorldgenArchiveAdjectivePatch.AppendFragment(ref text, raw, Project(raw, builder), builder);
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
@@ -999,8 +1623,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 int fragment = code[checks[0] - 1].LocalIndex();
                 exits = Enumerable.Range(checks[0] + 1, code.Count - checks[0] - 1)
                     .Where(i => code[i].Calls(append) && code[i - 1].IsLdloc() && code[i - 1].LocalIndex() == fragment).ToArray();
-                if (exits.Length != 1)
+                if (exits.Length != 1 || !PlaceNameGenerationPatch.Unlabelled(code[exits[0]]))
                     return code;
+                int appendSite = exits[0];
+                code[appendSite].operand = AccessTools.DeclaredMethod(typeof(ImplantSoftwareNamePatch), nameof(AppendFragment));
+                code.Insert(appendSite, new CodeInstruction(OpCodes.Ldarg_0));
+                return code;
             }
 
             if (exits.Any(i => !PlaceNameGenerationPatch.Unlabelled(code[i])))

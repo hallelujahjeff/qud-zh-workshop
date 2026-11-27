@@ -2,19 +2,25 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.Serialization;
 using System.Xml.Linq;
+using ConsoleLib.Console;
 using HallelujahJeff.QudZhWorkshopProbe;
 using HarmonyLib;
 using XRL;
 using XRL.Blueprints;
+using XRL.Collections;
 using XRL.Core;
+using XRL.World.Text;
 using XRL.Templates;
 using XRL.UI;
 using XRL.World;
 using XRL.World.Conversations;
 using XRL.World.Conversations.Parts;
 using XRL.World.Parts;
+using XRL.World.Parts.Mutation;
+using XRL.World.Parts.Skill;
 using XRL.World.Skills;
 using XRL.World.Text.Delegates;
 
@@ -116,6 +122,29 @@ internal static partial class QuestPreviewProbe
         var actor = Blank<GameObject>();
         GC.SuppressFinalize(actor);
         actor.Abilities = new ActivatedAbilities { _ParentObject = actor };
+        var stingerProperties = AccessTools.DeclaredField(typeof(Stinger), "_StingerProperties");
+        foreach (var (properties, key, adjective, abilityZh, abilityEn) in new (IStingerProperties, string, string, string, string)[]
+        {
+            (new StingerPoisonProperties(), "poisonous", "有毒", "毒液使对手中毒", "Venom poisons opponents"),
+            (new StingerParalysisProperties(), "paralyzing", "麻痹", "毒液使对手麻痹", "Venom paralyzes opponents"),
+            (new StingerConfusionProperties(), "confusing", "致幻", "毒液使对手陷入混乱", "Venom confuses opponents"),
+        })
+        {
+            var stinger = new Stinger { ParentObject = actor };
+            stingerProperties.SetValue(stinger, properties);
+            var stats = new StatCollector { mode = "ability CommandSting" };
+            stinger.CollectStats(stats, 3);
+            string description = Template.Get("ActivatedAbility", "CommandSting").Build(stats);
+            var display = new VariableContext();
+            XMLTemplateReplacers.Value(display, stats, "VenomType", "", false);
+            Check(stats.Get("VenomType") == key && display.Value.ToString() == (chinese ? adjective : key)
+                && description.Contains(chinese ? abilityZh : abilityEn, StringComparison.Ordinal)
+                && (!chinese || description.Contains("回合", StringComparison.Ordinal)
+                    && !description.Contains("回合s", StringComparison.Ordinal)),
+                "The archived stinger description lost the stock branch key, display word, or matching effect: " + description);
+            Record("stinger archived stat", key, description);
+        }
+        Console.WriteLine("Archived stinger venom values: original three case keys, separate Chinese presentation and native effect text.");
         Guid telepathy = actor.Abilities.AddAbility("Fixture Telepathy", "FixtureTelepathy", "Skills",
             CommandForDescription: "CommandTelepathy", Silent: true);
         var newAbility = actor.GetActivatedAbility(telepathy);
@@ -146,14 +175,39 @@ internal static partial class QuestPreviewProbe
         Record("original producer", "CommandRunOver", charge);
         Check(actor.DescribeActivatedAbility(runId, collected) && ability.Description == charge,
             "Refreshing from the collected stats changed the original template and format.");
+        System.Console.WriteLine("Run Over stats: original ability creation and refresh, both translated saves and native damage range.");
         string running = Template.Get("ActivatedAbility", "CommandToggleRunning").Build(RunningTemplateValues(), "ability CommandToggleRunning");
         Check(chinese ? running.Contains("150") && !running.Contains("Multiplier") : running == beforeRunning,
             "The movement multiplier lost its non-default branch: " + running);
         Record("movement branch", "CommandToggleRunning", running);
         VerifyAbilityTemplateBindings(chinese, Record);
+        string bundled = Path.Combine(Path.GetDirectoryName(overlay), "QudZhBase.Strings.zh.xml");
+        if (File.Exists(bundled))
+            WithProbeStringLayer(chinese, () => new[] { bundled },
+                () => VerifySunderAbilityRange(chinese, actor, Path.GetDirectoryName(auditPath)), preview, standaloneOnly: true);
         File.WriteAllLines(auditPath, audit);
         System.Console.WriteLine($"Native abilities: {rows.Length} changed descriptions, {fixedRows.Length} fixed renders, "
             + "188 stable commands, registered and refreshed descriptions, numeric and optional bindings passed.");
+    }
+
+    private static void VerifySunderAbilityRange(bool chinese, GameObject actor, string directory)
+    {
+        var mutation = new SunderMind { ParentObject = actor, BaseLevel = 3 };
+        const string command = "CommandSunderMind";
+        var template = Template.Get("ActivatedAbility", command);
+        var collector = new StatCollector { mode = "ability " + command };
+        mutation.CollectStats(collector, 3);
+        string raw = collector.Get("Range");
+        string shown = template.Build(collector);
+        collector.Set("Range", "{{G|fixture range}}");
+        string custom = template.Build(collector);
+        Check(raw == "sight" && shown.Contains(chinese ? "范围：视野内" : "Range: sight")
+            && shown.Contains(collector.Get("DamageIncrement")) && custom.Contains("{{G|fixture range}}"),
+            "The original Sunder Mind ability producer did not reach its native range text: " + shown);
+        File.WriteAllText(Path.Combine(directory, "harmony-sunder-ability-range-" + (chinese ? "zh" : "en") + ".jsonl"),
+            Newtonsoft.Json.JsonConvert.SerializeObject(new { raw, shown, custom, dice = collector.Get("DamageIncrement"),
+                cooldown = collector.Get("Cooldown") }) + Environment.NewLine);
+        Console.WriteLine("Sunder Mind ability: native collected range reached the original ability template, preserving the custom fallback.");
     }
 
     private static void VerifySkillDescriptions(bool chinese, string stock, string workshop, string previewDirectory,
@@ -170,12 +224,14 @@ internal static partial class QuestPreviewProbe
         var sort = AccessTools.Method(typeof(DataManager), "SortXMLRoots");
         var load = AccessTools.Method(typeof(SkillFactory), "LoadSkills");
 
-        SkillFactory Load(bool applyWorkshop, bool applyPreview)
+        SkillFactory Load(bool applyWorkshop, bool applyPreview, bool applyBundle = false)
         {
             roots.Remove("skills");
             cache.Invoke(null, new object[] { Path.Combine(stock, "Skills.xml"), null });
             if (chinese && applyWorkshop)
                 cache.Invoke(null, new object[] { Path.Combine(workshop, "Skills.xml"), languagePack });
+            if (applyBundle)
+                cache.Invoke(null, new object[] { Path.Combine(previewDirectory, "QudZhBase.Skills.xml"), preview });
             if (applyPreview)
                 cache.Invoke(null, new object[] { overlay, preview });
             sort.Invoke(null, null);
@@ -241,6 +297,11 @@ internal static partial class QuestPreviewProbe
             File.WriteAllLines(Path.Combine(Path.GetDirectoryName(auditPath), "harmony-skill-descriptions-" + language + ".csv"), audit);
             System.Console.WriteLine("Native skill descriptions: 11 rendered powers, unchanged cost, prerequisites and ordering in " + language + ".");
             VerifyClassicSkillDisplay(chinese, workshop);
+            var standalone = Load(applyWorkshop: false, applyPreview: true, applyBundle: true);
+            VerifyArchiveSkillInstanceNames(chinese, standalone);
+            WithProbeStringLayer(chinese, () => new[] { Path.Combine(previewDirectory, "QudZhBase.Strings.zh.xml") },
+                () => VerifyClassicSkillMenu(chinese, standalone, original, rows[("Axe", "Cleave")], stock, previewDirectory,
+                    Path.GetDirectoryName(auditPath)), preview);
         }
         finally
         {
@@ -249,6 +310,61 @@ internal static partial class QuestPreviewProbe
             else
                 roots["skills"] = previous;
         }
+    }
+
+    private sealed class ArchiveSkill_WithoutEntry : BaseSkill { }
+
+    private static void VerifyArchiveSkillInstanceNames(bool chinese, SkillFactory selected)
+    {
+        var factory = AccessTools.DeclaredField(typeof(SkillFactory), "_Factory");
+        object previous = factory.GetValue(null);
+        var entry = AccessTools.DeclaredField(typeof(BaseSkill), "_Entry");
+        try
+        {
+            factory.SetValue(null, selected);
+            foreach (BaseSkill instance in new BaseSkill[] { new Axe(), new Axe_Cleave() })
+            {
+                IBaseSkillEntry registered = selected.GetFirstEntry(instance.Name);
+                Check(registered != null, "The native factory did not index the fixture skill " + instance.Name);
+                string display = ChineseName(registered);
+                Check((!chinese || display != registered.Name)
+                    && instance.DisplayName == display && SkillReplacers.SkillName(null, instance) == display
+                    && SkillDisplayNameArchivePatch.Raw(instance) == registered.Name && ReferenceEquals(instance.Entry, registered),
+                    "The native skill instance or replacement changed its canonical entry.");
+            }
+            var custom = new ArchiveSkill_WithoutEntry();
+            Check(custom.Entry == null && custom.DisplayName == "WithoutEntry" && SkillDisplayNameArchivePatch.Raw(custom) == "WithoutEntry",
+                "The unregistered skill lost its original suffix fallback.");
+            var optional = new PowerEntry { Name = "Raw authored skill", BaseDisplayName = "{{Y|Custom visible label}}" };
+            entry.SetValue(custom, optional);
+            Check(custom.DisplayName == ChineseName(optional) && SkillDisplayNameArchivePatch.Raw(custom) == optional.Name,
+                "The skill did not preserve the authored label and canonical key.");
+            optional.Name = null;
+            Check(custom.DisplayName == "WithoutEntry", "A display label masked the missing canonical entry name.");
+            var actor = new GameObject();
+            GC.SuppressFinalize(actor);
+            var requirement = selected.GetFirstEntry("Axe");
+            var power = new PowerEntry { Class = "Axe_Cleave", Name = "Requirement fixture",
+                ParentSkill = selected.SkillByClass["Axe"], Requires = "Axe", Cost = 25 };
+            var node = new SPNode(null, power, false, null);
+            string label = ChineseName(requirement);
+            string needs = node.ModernUIText(actor);
+            Check(needs.Contains("{{R|" + label + "}}") && power.Requires == "Axe" && power.Cost == 25
+                && requirement.Name == "Axe" && !actor.HasSkill("Axe"),
+                "The modern skill row did not display the original unmet requirement in its active locale: " + needs);
+            actor.AddPart(new Axe { ParentObject = actor }, DoRegistration: false);
+            string ready = node.ModernUIText(actor);
+            Check(ready.Contains("{{G|" + label + "}}") && power.Requires == "Axe" && actor.HasSkill("Axe"),
+                "The modern skill row changed how it recognizes the owned requirement: " + ready);
+            Console.WriteLine("Modern skill requirements archive: native prerequisite ID, both availability colors, reviewed name and English.");
+        }
+        finally
+        {
+            factory.SetValue(null, previous);
+        }
+
+        string ChineseName(IBaseSkillEntry value) => chinese ? value.GetDisplayName() ?? value.Name : value.Name;
+        Console.WriteLine("Skill instance display name: standalone original entries, typed replacements, canonical name and underscore fallback.");
     }
 
     private static string skillPurchaseQuestion;
@@ -334,6 +450,215 @@ internal static partial class QuestPreviewProbe
             + (chinese ? "zh" : "en") + ".");
     }
 
+    private static readonly List<(string Text, bool Logged)> classicSkillPopups = new();
+    private static readonly List<string> classicSkillPurchases = new();
+    private static string classicSkillOffer;
+
+    private static bool CaptureClassicSkillPopup(string Message, string Title, string Sound, bool CopyScrap, bool Capitalize,
+        bool DimBackground, bool LogMessage, Genkit.Location2D PopupLocation)
+    {
+        Check(Title == null && Sound == "Sounds/UI/ui_notification" && CopyScrap && Capitalize && DimBackground && PopupLocation == null,
+            "The stock skill popup changed its original options.");
+        classicSkillPopups.Add((Message, LogMessage));
+        return false;
+    }
+
+    private static bool AcceptClassicSkillOffer(string Message, ref DialogResult __result)
+    {
+        Check(classicSkillOffer == null, "The original skill purchase prompted more than once.");
+        classicSkillOffer = Message;
+        __result = DialogResult.Yes;
+        return false;
+    }
+
+    private static bool CaptureClassicSkillMetric(string EventName)
+    {
+        classicSkillPurchases.Add(EventName);
+        return false;
+    }
+
+    private static void VerifyClassicSkillMenu(bool chinese, SkillFactory factory, SkillFactory stock, string translatedPower,
+        string gameData, string bundle, string directory)
+    {
+        var factoryField = AccessTools.Field(typeof(SkillFactory), "_Factory");
+        var priorFactory = factoryField.GetValue(null);
+        var stats = (StringMap<StatisticBlueprint>)AccessTools.Field(typeof(IFactory<StatisticBlueprint>), "Valid").GetValue(null);
+        var priorStats = stats.ToArray();
+        var old = (XRLCore.Core, GameManager.Instance, Popup._TextConsole, TextConsole.ScrapBuffer, SkillsAndPowersScreen.Nodes, modernSize);
+        var fixture = new Harmony("qudzh.verify.classic-skill-menu");
+        void Bind(MethodBase method, string prefix) => fixture.Patch(method,
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), prefix)) { priority = Priority.First });
+        var core = Blank<XRLCore>();
+        core.Game = Blank<XRLGame>();
+        core.Game.BooleanGameState = new Dictionary<string, bool>();
+        core.Game.RegisteredEvents = EventRegistry.Get();
+        var actor = new GameObject();
+        GC.SuppressFinalize(actor);
+        foreach (string key in new[] { "SP", "Strength", "Agility", "Toughness", "Intelligence", "Willpower", "Ego" })
+            actor.Statistics[key] = new Statistic(new StatisticBlueprint { Name = key, Minimum = 0, Maximum = 1000 })
+                { Name = key, Owner = actor, _Value = key == "SP" ? 300 : 35 };
+        var points = actor.GetStat("SP");
+        var skills = actor.AddPart(new Skills { ParentObject = actor }, DoRegistration: false);
+        core.Game.Player = new GamePlayer { _Body = actor };
+        try
+        {
+            XRLCore.Core = core;
+            factoryField.SetValue(null, factory);
+            ReadNativeStatistics(Path.Combine(gameData, "Statistics.xml"));
+            if (chinese)
+                ReadNativeStatistics(Path.Combine(bundle, "QudZhBase.Statistics.xml"));
+            GameManager.Instance = Blank<GameManager>();
+            Popup._TextConsole = Blank<TextConsole>();
+            TextConsole.ScrapBuffer = ScreenBuffer.create(80, 25);
+            Bind(AccessTools.DeclaredMethod(typeof(GameManager), nameof(GameManager.PushGameView)), nameof(JournalControlsPush));
+            Bind(AccessTools.DeclaredMethod(typeof(GameManager), nameof(GameManager.PopGameView)), nameof(JournalControlsPop));
+            Bind(AccessTools.DeclaredMethod(typeof(Keyboard), nameof(Keyboard.getvk)), nameof(JournalControlsInput));
+            Bind(AccessTools.PropertyGetter(typeof(ControlManager), nameof(ControlManager.activeControllerType)), nameof(JournalControlsDevice));
+            Bind(AccessTools.DeclaredMethod(typeof(ControlManager), nameof(ControlManager.getCommandInputDescription)), nameof(JournalControlsBinding));
+            Bind(AccessTools.DeclaredMethod(typeof(VariableReplacers), nameof(VariableReplacers.CommandKey)), nameof(FixtureViewCommandKey));
+            Bind(AccessTools.DeclaredMethod(typeof(VariableReplacers), nameof(VariableReplacers.CommandKeyShort)), nameof(FixtureViewCommandKey));
+            modernSize = Media.SizeClass.Small;
+            Bind(AccessTools.PropertyGetter(typeof(Media), nameof(Media.sizeClass)), nameof(FixtureAttributeSize));
+            Bind(AccessTools.DeclaredMethod(typeof(TextConsole), nameof(TextConsole.DrawBuffer)), nameof(SkipConsumedUi));
+            Bind(AccessTools.DeclaredMethod(typeof(ScreenBuffer), nameof(ScreenBuffer.Write),
+                new[] { typeof(string), typeof(bool), typeof(bool), typeof(bool), typeof(List<string>), typeof(int) }), nameof(JournalControlsWrite));
+            Bind(AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.Show)), nameof(CaptureClassicSkillPopup));
+            Bind(AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.ShowYesNo)), nameof(AcceptClassicSkillOffer));
+            Bind(AccessTools.DeclaredMethod(typeof(MetricsManager), nameof(MetricsManager.LogEvent), new[] { typeof(string) }), nameof(CaptureClassicSkillMetric));
+            var axe = factory.GetSkill("Axe");
+            var cleave = axe.Powers["Cleave"];
+            var groupNode = new SPNode(axe, null, false, null);
+            var powerNode = new SPNode(null, cleave, false, groupNode);
+            using var output = new StreamWriter(Path.Combine(directory, "harmony-classic-skill-menu-" + (chinese ? "zh" : "en") + ".jsonl"));
+            void Record(string route, string text, int prior, bool logged, bool expanded)
+                => output.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { route, text, prior, remaining = actor.Stat("SP"), logged,
+                    expanded, axe = actor.HasSkill(axe.Class), power = actor.HasSkill(cleave.Class), skillClass = axe.Class, powerClass = cleave.Class }));
+            void Purchase(SPNode node, string id, string english, string zh, int cost)
+            {
+                int prior = actor.Stat("SP");
+                classicSkillOffer = null;
+                classicSkillPopups.Clear();
+                classicSkillPurchases.Clear();
+                SkillsAndPowersScreen.SelectNode(node, actor);
+                Check(classicSkillOffer == (chinese ? $"要花费 {{{{C|{cost}}}}} 点技能点学习「{zh}」吗？" + StatusMark
+                        : $"Are you sure you want to buy {english} for {{{{C|{cost}}}}} sp?") && actor.Stat("SP") == prior - cost
+                    && actor.HasSkill(id) && classicSkillPopups.Count == 0
+                    && classicSkillPurchases.SequenceEqual(new[] { "Gameplay:Skill:Purchase:" + english }),
+                    "Original skill confirmation changed its cost, name, acquisition or event: " + classicSkillOffer);
+                Record("purchase-" + id, classicSkillOffer, prior, false, groupNode.Expand);
+            }
+            Purchase(groupNode, axe.Class, "Axe", "斧", axe.Cost);
+            Check(groupNode.Expand && skills.SkillList.Any(skill => skill.Name == axe.Class), "Original skill purchase did not expand the skill group.");
+            Purchase(powerNode, cleave.Class, "Cleave", "劈裂", cleave.Cost);
+            Check(skills.SkillList.Any(skill => skill.Name == cleave.Class), "Original power purchase did not register its actual skill.");
+
+            SkillsAndPowersScreen.BuildNodes(actor, Rebuild: true);
+            var visible = SkillsAndPowersScreen.Nodes.Where(node => node.Visible).ToList();
+            int axis = visible.FindIndex(node => node.Skill == axe), target = visible.FindIndex(node => node.Power == cleave);
+            Check(axis == 0 && target > axis, "The original skill screen changed its active parent and power order.");
+            journalControls = new JournalControlsFixture { View = "SkillsAndPowers", Device = ControlManager.InputDeviceType.Keyboard };
+            journalControls.Keys.Enqueue(Keys.OemQuestion);
+            for (int i = axis; i < target; i++)
+                journalControls.Keys.Enqueue(Keys.NumPad2);
+            journalControls.Keys.Enqueue(Keys.OemQuestion);
+            journalControls.Keys.Enqueue(Keys.Escape);
+            classicSkillPopups.Clear();
+            int balance = actor.Stat("SP");
+            Check(new SkillsAndPowersScreen().Show(actor) == ScreenReturn.Exit && journalControls.Keys.Count == 0
+                && journalControls.Pushes == 1 && journalControls.Pops == 1 && actor.Stat("SP") == balance,
+                "The original skill descriptions changed navigation, the view stack or skill points.");
+            var requirements = journalControls.Writes.Where(line => line.Contains(chinese ? "至少 {{C|" : "}} {{G|Str}}")).ToArray();
+            Check(requirements.Length > 0 && (!chinese || (requirements.Any(line => line.Contains("{{G|力量}}至少"))
+                && requirements.All(line => !line.Contains("|Str}}") && !line.Contains("|Agi}}")))),
+                "The compact skill rows lost the translated attribute title or its requirement color: " + string.Join(" / ", requirements));
+            VerifySkillAttributeTitles(chinese, actor, requirements, directory);
+            var baseAxe = stock.GetSkill("Axe");
+            string skillText = classicSkillPopups.ElementAtOrDefault(0).Text;
+            Check(classicSkillPopups.Count == 2 && actor.HasSkill(axe.Class) && actor.HasSkill(cleave.Class)
+                && skillText == axe.GetFormattedDescription() && classicSkillPopups.All(row => row.Logged)
+                && (chinese ? skillText.Contains("你擅长使用斧。") : skillText == baseAxe.GetFormattedDescription())
+                && classicSkillPopups[1].Text == (chinese ? translatedPower : baseAxe.Powers["Cleave"].GetFormattedDescription()),
+                "The original skill and power info keys did not show the native descriptions: " + string.Join(" / ", classicSkillPopups));
+            Record("skill-description", skillText, balance, true, groupNode.Expand);
+            Record("power-description", classicSkillPopups[1].Text, balance, true, groupNode.Expand);
+
+            classicSkillPopups.Clear();
+            classicSkillOffer = null;
+            SkillsAndPowersScreen.SelectNode(groupNode, actor);
+            Check(classicSkillPopups.Count == 1 && classicSkillPopups[0].Text == (chinese ? "你已经习得这项技能了。" : "You already have that skill.")
+                && classicSkillPopups[0].Logged && actor.Stat("SP") == balance && classicSkillOffer == null,
+                "The duplicate acquisition changed the original refusal or charged points.");
+            Record("already-owned", classicSkillPopups[0].Text, balance, classicSkillPopups[0].Logged, groupNode.Expand);
+
+            classicSkillPopups.Clear();
+            SkillsAndPowersScreen.SelectNode(new SPNode(null, axe.Powers["Berserk!"], false, groupNode), actor);
+            Check(classicSkillPopups.Count == 1 && classicSkillPopups[0].Text == (chinese ? "你的技能点不够，无法学习这项能力。" : "You don't have enough skill points to buy that power!")
+                && classicSkillPopups[0].Logged && actor.Stat("SP") == balance && classicSkillOffer == null && !actor.HasSkill("Axe_Berserk"),
+                "The insufficient-points branch learned a power, charged points or reached confirmation.");
+            Record("insufficient", classicSkillPopups[0].Text, balance, classicSkillPopups[0].Logged, groupNode.Expand);
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            factoryField.SetValue(null, priorFactory);
+            stats.Clear();
+            foreach (var item in priorStats)
+                stats.Add(item.Key, item.Value);
+            (XRLCore.Core, GameManager.Instance, Popup._TextConsole, TextConsole.ScrapBuffer, SkillsAndPowersScreen.Nodes, modernSize) = old;
+            journalControls = null;
+            classicSkillPopups.Clear();
+            classicSkillPurchases.Clear();
+            classicSkillOffer = null;
+        }
+        System.Console.WriteLine("Native classic skill menu: original skill and power detail popups, accepted purchases and exact point deductions, and both refusals.");
+    }
+
+    private static void VerifySkillAttributeTitles(bool chinese, GameObject actor, string[] requirements, string directory)
+    {
+        using var rows = new StreamWriter(Path.Combine(directory, "harmony-skill-attribute-title-" + (chinese ? "zh" : "en") + ".jsonl"));
+        foreach (var (id, label) in new[] {
+            ("Strength", "力量"), ("Agility", "敏捷"), ("Toughness", "坚韧"), ("Intelligence", "智力"), ("Willpower", "意志力"), ("Ego", "自我"),
+        })
+        {
+            var blueprint = StatisticBlueprint.Get(id);
+            string normal = "=stat.statCapDisplayName=".StartReplace().SetArgument("stat", id).ToString();
+            Check(normal == (chinese ? label : blueprint.DisplayTitle) && normal == blueprint.DisplayTitle,
+                "The skill title fix changed plain stat formatting: " + id + " / " + normal);
+            string reviewed = null;
+            if (chinese)
+            {
+                foreach (string input in new[] { id, blueprint.ShortTitle, blueprint.ShortName })
+                {
+                    reviewed = "=stat.statCapDisplayName:reviewZh=".StartReplace().SetArgument("stat", input).ToString();
+                    Check(reviewed == normal, "A reviewed compact attribute title did not reach its active blueprint: " + input + " / " + reviewed);
+                }
+            }
+            var renderer = new PowerEntryRequirement(null) { Attributes = { id }, Minimums = { 20 } };
+            var attribute = actor.GetStat(id);
+            int old = attribute._Value;
+            var requirementText = new List<string>();
+            foreach (int value in new[] { 35, 10 })
+            {
+                attribute._Value = value;
+                var buffer = new System.Text.StringBuilder();
+                renderer.Render(actor, buffer);
+                string color = value >= 20 ? "G" : "R";
+                string expected = chinese ? "{{" + color + "|" + label + "}}至少 {{C|20}}" : "{{C|20}} {{" + color + "|" + blueprint.ShortTitle + "}}";
+                Check(buffer.ToString() == expected, "The native compact skill requirement lost its wording, amount or eligibility color: " + buffer);
+                requirementText.Add(buffer.ToString());
+            }
+            attribute._Value = old;
+            rows.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { id, normal, reviewed, title = blueprint.ShortTitle,
+                shortName = blueprint.ShortName, requirement = id == "Strength" ? requirements[0] : null, requirementText }));
+        }
+        if (chinese)
+        {
+            const string unknown = "Community Stat";
+            Check("=stat.statCapDisplayName:reviewZh=".StartReplace().SetArgument("stat", unknown).ToString() == unknown,
+                "The reviewed stat title must preserve an unknown mod name.");
+        }
+    }
+
     private static Action<StatCollector> RunningTemplateValues() => stats =>
     {
         stats.Set("PowerSkate", false);
@@ -372,8 +697,35 @@ internal static partial class QuestPreviewProbe
         if (chinese)
             Render("ability CommandToggleNocturnalApex", "Cooldown", "once per night", "回合", "每晚一次");
         Render("effect details", "Duration", "7-9 rounds", "", chinese ? "7–9 回合" : "7-9 rounds");
+        var shadeOil = new StatCollector { mode = "effect details" };
+        new XRL.World.Effects.ShadeOil_Tonic().GetStats(shadeOil);
+        var shadeOilDuration = new VariableContext();
+        XMLTemplateReplacers.Value(shadeOilDuration, shadeOil, "Duration", "", false);
+        Check(shadeOil.Get("Duration") == "7-9 rounds" && shadeOilDuration.Value.ToString() == (chinese ? "7–9 回合" : "7-9 rounds"),
+            "The original shade oil effect lost its duration or display template.");
+        Console.WriteLine("Shade oil stat archive: original effect collection, unchanged duration, and native rendered value.");
         Render("mutation leveltext", "KnockdownChance", "Strength / Agility vs. character level", "",
             chinese ? "目标用力量或敏捷中较高的一项进行豁免，难度等于你的等级" : "Strength / Agility vs. character level");
+
+        var reused = new StatCollector { mode = "ability CommandTinkerTurret" };
+        const string key = "TurretName";
+        string Current()
+        {
+            var context = new VariableContext();
+            XMLTemplateReplacers.Value(context, reused, key, "", false);
+            return context.Value.ToString();
+        }
+        reused.Set(key, "random turret");
+        Check(Current() == (chinese ? "随机型号炮塔" : "random turret") && reused.Get(key) == "random turret",
+            "A displayed stat changed its underlying value.");
+        reused.Set(key, true);
+        Check(reused.Get(key) == "true" && Current() == "true", "A boolean overwrite kept the previous localized stat.");
+        reused.Set(key, "random turret");
+        Check(ReferenceEquals(reused.Clear(), reused) && reused.Get(key) == null,
+            "Clearing the original collector did not reset its source value.");
+        reused.Set(key, 17);
+        Check(reused.Get(key) == "17" && Current() == "17", "A reused collector kept the previous localized stat.");
+        Console.WriteLine("Ability collector archive: raw value, boolean and numeric overwrites, and clear keep the current display.");
 
         var values = new StatCollector { postfix = "prefix" };
         Check(values.AddChangePostfix("Damage", 1, 2, "high strength") == 1
@@ -385,5 +737,44 @@ internal static partial class QuestPreviewProbe
             : "prefix\nDamage increased by 1-2 due to high strength.\nCooldown reduced by 15% due to {{C|装置}}.\nKnockdown save increased by 6 due to .";
         Check(values.postfix == expected, "A stat explanation changed its reason, range, percentage or order: " + values.postfix);
         record("stat change explanation", "Damage/Cooldown/Knockdown", values.postfix);
+
+        var percentages = new StatCollector { postfix = "prefix" };
+        const string percentageReason = "{{C|装置〔第2轮〕}}";
+        percentages.AddPercentageBonusModifier("Duration", -25, "");
+        percentages.AddPercentageBonusModifier("Duration", 20, percentageReason);
+        Check(percentages.CollectBonusModifiers("Duration", 100) == 90 && percentages.Get("Duration") == "90"
+            && percentages.AddPercentChangePostfix("Duration", 0, "zero effect") == 0
+            && percentages.postfix == (chinese
+                ? "prefix\n受{{C|装置}}影响，持续时间提高 20%。\n持续时间降低 25%。"
+                : $"prefix\nDuration increased by 20% due to {percentageReason}.\nDuration reduced by 25% due to ."),
+            "The native stat collector changed a percent, its numeric value, order, or reason markup: " + percentages.postfix);
+        Console.WriteLine("Ability percent changes: native modifier order and value, both signs, optional reason and zero.");
+
+        var range = new StatCollector { postfix = "prefix" };
+        int lower = range.AddChangePostfix("Damage", -9, -4, "high strength");
+        int custom = range.AddChangePostfix("{{Y|自定属性}}", 3, 7, "{{C|装置}}");
+        Check(lower == -1 && custom == 1 && range.postfix == (chinese
+                ? "prefix\n受力量较高影响，伤害降低 4-9。\n受{{C|装置}}影响，{{Y|自定属性}}提高 3-7。"
+                : "prefix\nDamage reduced by 4-9 due to high strength.\n{{Y|自定属性}} increased by 3-7 due to {{C|装置}}."),
+            "A ranged stat explanation lost its original range or the authored colored terms: " + range.postfix);
+        Console.WriteLine("Ranged ability stat archive: increase, decrease, equal and custom named stat using original values.");
+
+        var tagged = new StatCollector { postfix = "prefix" };
+        const string namedStat = "{{Y|自定属性〔本轮〕}}";
+        const string namedReason = "{{C|装置〔第2轮〕}}";
+        Check(tagged.AddChangePostfix(namedStat, 3, namedReason) == 1
+            && tagged.AddChangePostfix(namedStat, -2, namedReason) == -1
+            && tagged.postfix == (chinese
+                ? "prefix\n受{{C|装置}}影响，{{Y|自定属性}}提高 3。\n受{{C|装置}}影响，{{Y|自定属性}}降低 2。"
+                : $"prefix\n{namedStat} increased by 3 due to {namedReason}.\n{namedStat} reduced by 2 due to {namedReason}."),
+            "A single-value stat change did not preserve its return values, authored terms or Chinese markup: " + tagged.postfix);
+        Console.WriteLine("Archived single stat change: positive and negative values, original color and English, and cleaned bindings.");
+        const string rawTrait = "your horrifying presence";
+        var trait = new StatCollector { postfix = "" };
+        Check(trait.AddChangePostfix("Cooldown", -10, rawTrait) == -1
+            && trait.postfix == (chinese ? "\n受你的恐惧威压影响，冷却时间降低 10。"
+                : "\nCooldown reduced by 10 due to " + rawTrait + "."),
+            "The native intimidation cooldown lost the reviewed trait or original modifier.");
+        Console.WriteLine("Berate cooldown archive: original modifier, authored trait binding and English fallback.");
     }
 }

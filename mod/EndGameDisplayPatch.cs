@@ -10,6 +10,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Text.RegularExpressions;
     using ConsoleLib.Console;
     using HarmonyLib;
+    using HistoryKit;
     using Qud.API;
     using Qud.UI;
     using XRL;
@@ -24,18 +25,89 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Text;
     using XRL.World.Text.Delegates;
 
+    [HarmonyPatch(typeof(EndGame), nameof(EndGame.CreatePlayer))]
+    internal static class CodaPlayerShortDescriptionArchivePatch
+    {
+        internal static string Present(string original)
+            => ClassicInterfaceText.Find("Chargen GameBoot Player Short Description", original) ?? original;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var setter = AccessTools.PropertySetter(typeof(Description), nameof(Description.Short));
+            int[] sites = Enumerable.Range(0, code.Count - 1).Where(i => code[i].LoadsConstant("It's you.")
+                && code[i + 1].Calls(setter) && PlaceNameGenerationPatch.Unlabelled(code[i + 1])).ToArray();
+            if (sites.Length == 1)
+                code.Insert(sites[0] + 1, CodeInstruction.Call(typeof(CodaPlayerShortDescriptionArchivePatch), nameof(Present)));
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(Faction), nameof(Faction.GetDisplayRank))]
+    internal static class FactionDisplayRankPatch
+    {
+        private static void Postfix(Faction __instance, string RankTerm, ref string __result)
+        {
+            if (QuestText.IsChinese && RankTerm != null && __instance.Name == "Barathrumites"
+                && Strings.TryGetString("QudL10n.DialogueFaction.Rank.Barathrumites", RankTerm + "\n" + __result, out string localized))
+                __result = NativeParameterReplacers.StripRoundMarks(localized);
+        }
+    }
+
+    [HarmonyPatch(typeof(FactionReplacers), nameof(FactionReplacers.FactionAddress))]
+    internal static class FactionAddressArchivePatch
+    {
+        private static string Present(string address, string factionName, string rank)
+        {
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(address))
+                return null;
+            if (factionName == "Barathrumites" && !string.IsNullOrEmpty(rank) && Factions.GetIfExists(factionName) is Faction faction)
+            {
+                string displayRank = faction.GetDisplayRank(rank);
+                if (!string.IsNullOrEmpty(displayRank) && displayRank != rank)
+                    return displayRank;
+            }
+            return ClassicInterfaceText.Find("QudNativeReview Faction Address " + factionName, address.ToLowerInvariant()) ?? address;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
+        {
+            var code = instructions.ToList();
+            var rankFromReputation = AccessTools.DeclaredMethod(typeof(Reputation), nameof(Reputation.GetFactionRank), new[] { typeof(string) });
+            var player = AccessTools.DeclaredPropertyGetter(typeof(The), nameof(The.Player));
+            var isPlural = AccessTools.DeclaredPropertyGetter(typeof(GameObject), nameof(GameObject.IsPlural));
+            int rankAt = code.FindIndex(op => op.Calls(rankFromReputation)) + 1;
+            int pluralAt = code.FindIndex(op => op.Calls(isPlural)) - 3;
+            if (rankAt <= 0 || rankAt >= pluralAt || code[rankAt].opcode != OpCodes.Stloc_0
+                || code[pluralAt].opcode != OpCodes.Ldloc_2 || code[pluralAt + 1].opcode != OpCodes.Brtrue_S
+                || !code[pluralAt + 2].Calls(player) || code[pluralAt].blocks.Count != 0)
+                return code;
+
+            var rank = generator.DeclareLocal(typeof(string));
+            var native = generator.DefineLabel();
+            var discard = new CodeInstruction(OpCodes.Pop);
+            discard.labels.Add(native);
+            code.InsertRange(pluralAt, new[] {
+                CodeInstruction.LoadLocal(0).MoveLabelsFrom(code[pluralAt]),
+                CodeInstruction.LoadLocal(1),
+                new CodeInstruction(OpCodes.Ldloc, rank),
+                CodeInstruction.Call(typeof(FactionAddressArchivePatch), nameof(Present)),
+                new CodeInstruction(OpCodes.Dup),
+                new CodeInstruction(OpCodes.Brfalse_S, native),
+                new CodeInstruction(OpCodes.Ret),
+                discard,
+            });
+            code.InsertRange(rankAt + 1, new[] { CodeInstruction.LoadLocal(0), new CodeInstruction(OpCodes.Stloc, rank) });
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(Faction), nameof(Faction.GetRankText))]
     internal static class FactionRankTextPatch
     {
         internal static string DisplayRank(string rank, Faction faction)
         {
-            if (!QuestText.IsChinese)
-                return rank;
-            string display = faction.GetDisplayRank(rank);
-            if (faction.Name == "Barathrumites" && Strings.TryGetString("QudL10n.DialogueFaction.Rank.Barathrumites",
-                rank + "\n" + display, out string localized))
-                display = localized;
-            return NativeParameterReplacers.StripRoundMarks(display);
+            return QuestText.IsChinese ? NativeParameterReplacers.StripRoundMarks(faction.GetDisplayRank(rank)) : rank;
         }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
@@ -61,6 +133,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private const string Promotion = "QudL10n.RightPanelLog.ReputationRank";
         private const string Worship = "QudL10n.RightPanelLog.LOC-000831";
         private const string Blasphemy = "QudL10n.RightPanelLog.LOC-000832";
+        private const string Loved = "QudL10n.LOC-000825";
+        private const string LovedStart = "You became loved among ";
+        private const string MuralStart = "While wandering around ";
+        private const string GospelStart = "Deep in the wilds of ";
+        private const string QualityStart = "<spice.elements.";
+        private const string QualityEnd = ".quality.!random>";
+        private const string LovedStory = "=place=, =historyName= stumbled upon a clan of =factionName= performing a secret ritual. Because of =possessive= =quality=, they accepted =acceptedObjective= into their fold and taught =taughtObjective= their secrets.";
 
         private static IEnumerable<MethodBase> TargetMethods()
         {
@@ -124,6 +203,73 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return NativeParameterReplacers.StripRoundMarks(because.Capitalize()).TrimEnd(',', '，');
         }
 
+        private static ReplaceBuilder LovedFrame(string key, string factionName, Faction faction)
+        {
+            if (ClassicInterfaceText.Find(Loved, key) is not string frame)
+                return null;
+            var player = The.Player;
+            return frame.StartReplace().SetArgument("factionName", factionName ?? "", Silent: true)
+                .SetArgument("faction", faction, Silent: true).SetArgument("player", player, Silent: true)
+                .SetArgument("zone", player?.CurrentZone, Silent: true);
+        }
+
+        private static string LovedNotice(string prefix, string factionName, string suffix, Faction faction)
+            => LovedFrame(prefix + "=factionName=" + suffix, factionName, faction)?.ToString() ?? string.Concat(prefix, factionName, suffix);
+
+        private static string LovedHistory(string[] pieces, Faction faction)
+        {
+            if (pieces.Length != 13)
+                return string.Concat(pieces);
+            bool mural = pieces[0] == MuralStart;
+            var frame = LovedFrame(pieces[0] + LovedStory, pieces[3], faction);
+            if (frame == null)
+                return string.Concat(pieces);
+            string quality = mural ? pieces[7] : QualityQuery(QualityStart + pieces[7] + QualityEnd);
+            return frame.SetArgument("place", pieces[1], Silent: true)
+                .SetArgument("historyName", "=name=", Silent: true)
+                .SetArgument("possessive", pieces[5], Silent: true).SetArgument("quality", quality, Silent: true)
+                .SetArgument("acceptedObjective", pieces[9], Silent: true).SetArgument("taughtObjective", pieces[11], Silent: true).ToString();
+        }
+
+        private static string QualityQuery(string query)
+        {
+            if (!QuestText.IsChinese || !query.StartsWith(QualityStart, StringComparison.Ordinal)
+                || !query.EndsWith(QualityEnd, StringComparison.Ordinal) || query.Length <= QualityStart.Length + QualityEnd.Length)
+                return query;
+            string domain = query[QualityStart.Length..^QualityEnd.Length];
+            return HistoricSpice.root?["nativeTemplateReview"]?["elements"]?[domain]?["quality"] is { HasValues: true }
+                ? query.Insert("<spice.".Length, "nativeTemplateReview.") : query;
+        }
+
+        private static string LovedQuality(string source, Random random) => HistoricStringExpander.ExpandString(QualityQuery(source), random);
+
+        private static void PatchLovedHistory(List<CodeInstruction> code)
+        {
+            var strings = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            var array = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            var add = AccessTools.DeclaredMethod(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment));
+            var expand = AccessTools.DeclaredMethod(typeof(HistoricStringExpander), nameof(HistoricStringExpander.ExpandString), new[] { typeof(string), typeof(Random) });
+            int end = code.FindIndex(op => op.Calls(add));
+            int known = code.FindIndex(op => op.LoadsConstant(LovedStart));
+            int mural = code.FindIndex(op => op.LoadsConstant(MuralStart));
+            int gospel = code.FindIndex(op => op.LoadsConstant(GospelStart));
+            if (known < 0 || mural <= known || gospel <= mural || end <= gospel)
+                return;
+            int notice = code.FindIndex(known + 1, mural - known - 1, op => op.Calls(strings));
+            int first = code.FindIndex(mural + 1, gospel - mural - 1, op => op.Calls(array));
+            int second = code.FindIndex(gospel + 1, end - gospel - 1, op => op.Calls(array));
+            int quality = code.FindIndex(mural + 1, gospel - mural - 1, op => op.Calls(expand));
+            if (notice < 0 || first < 0 || second < 0 || !code[notice - 1].LoadsConstant(" and were treated as one of their own.")
+                || quality < 0 || quality >= first || !code[first - 2].LoadsConstant(" their secrets.") || !code[second - 2].LoadsConstant(" their secrets."))
+                return;
+            code[quality].operand = AccessTools.DeclaredMethod(typeof(ReputationNoticePatch), nameof(LovedQuality));
+            foreach (int site in new[] { second, first, notice })
+            {
+                code[site].operand = AccessTools.DeclaredMethod(typeof(ReputationNoticePatch), site == notice ? nameof(LovedNotice) : nameof(LovedHistory));
+                code.Insert(site, CodeInstruction.LoadArgument(1).MoveLabelsFrom(code[site]));
+            }
+        }
+
         private static TextBuilder ShrineSummary(TextBuilder output, string end, string name, bool blasphemy)
         {
             if (!QuestText.IsChinese)
@@ -180,6 +326,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                         CodeInstruction.LoadArgument(5), CodeInstruction.LoadArgument(8),
                         CodeInstruction.Call(typeof(ReputationNoticePatch), nameof(ReputationChange)),
                     });
+                PatchLovedHistory(code);
             }
             else
             {
@@ -442,7 +589,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     {
         internal const string Classic = "QudL10n.Results.LegacyScoreboard";
         private const string SavedRun = "QudL10n.Results.SavedRun";
-        private const string Board = "QudL10n.Results.Leaderboard";
+        internal const string Board = "QudL10n.Results.Leaderboard";
         private const string Decor = @"(?<decor>\{\{C\|(?:[ΩΦ]|\{\{c\|[ΩΦ]\}\})\}\})";
         private const string Name = @"(?<name>\{\{W\|.+\}\})";
         private const string Number = @"\{\{C\|(?<value>[0-9]+)\}\}";
@@ -557,7 +704,24 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     && CharacterSheetText.Frame(Board, parts[0], ("year", parts[1]), ("number", parts[2])) is string title)
                     return NativeParameterReplacers.StripRoundMarks(title);
             }
-            return LeaderboardManager.GetLeaderboardName(id);
+            string fallback = LeaderboardManager.GetLeaderboardName(id);
+            return QuestText.IsChinese ? NativeParameterReplacers.StripRoundMarks(fallback) : fallback;
+        }
+    }
+
+    [HarmonyPatch(typeof(LeaderboardManager), nameof(LeaderboardManager.GetLeaderboardName))]
+    internal static class LeaderboardNameArchivePatch
+    {
+        private static void Postfix(string id, ref string __result)
+        {
+            if (!QuestText.IsChinese)
+                return;
+            string[] parts = id.Split(':');
+            string display = parts[0] is "daily" or "weekly"
+                ? CharacterSheetText.Frame(ScoreboardText.Board, parts[0] + ".Period",
+                    ("year", parts[1]), ("number", parts[2]))
+                : CharacterSheetText.Frame(ScoreboardText.Board, "Unknown", ("id", id));
+            __result = display ?? __result;
         }
     }
 

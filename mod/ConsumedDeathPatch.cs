@@ -114,13 +114,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return __exception;
         }
 
-        private static string Dated(string original, GameObject victim)
+        private static string Dated(string original, GameObject victim, string reason)
         {
             var scope = ConsumedDeathContext.Current;
             string raw = The.Game?.DeathReason;
             return scope?.Victim == victim && scope.PlayerVictim && ConsumedDeathContext.IsRawReason(scope.Game.DeathReason)
                 ? ConsumedDeathContext.Render("Dated", scope) ?? original
-                : DamageDeathText.DateBody(SpecialDeathText.AtDeath(victim, raw)) ?? DamageDeathText.Dated(victim, raw) ?? original;
+                : DamageDeathText.DateBody(SpecialDeathText.AtDeath(victim, raw)) ?? DamageDeathText.Dated(victim, raw)
+                    ?? InitialDeathJournalPatch.Render(victim, reason) ?? original;
         }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
@@ -134,8 +135,37 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 && PlaceNameGenerationPatch.Unlabelled(code[i + 1])).ToArray();
             if (phrase >= 0 && sites.Length == 1)
                 code.InsertRange(sites[0] + 1, new[] { new CodeInstruction(OpCodes.Ldarg_0),
+                    CodeInstruction.LoadArgument(3),
                     CodeInstruction.Call(typeof(PlayerDeathJournalPatch), nameof(Dated)) });
             return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(XRLGame), nameof(XRLGame.CreateNewGame))]
+    internal static class InitialDeathJournalPatch
+    {
+        private const string Scope = "QudL10n T300-058 DeathJournal initial-quit";
+        private const string Key = "On the =day= of =month=, you quit.";
+
+        private sealed class InitialReason
+        {
+            internal string Value;
+        }
+
+        private static readonly ConditionalWeakTable<XRLGame, InitialReason> Reasons = new();
+
+        private static void Postfix(XRLGame __instance)
+            => Reasons.GetValue(__instance, _ => new InitialReason()).Value = __instance.DeathReason;
+
+        internal static string Render(GameObject victim, string reason)
+        {
+            var game = The.Game;
+            if (!QuestText.IsChinese || reason != null || !ReferenceEquals(The.Player, victim)
+                || game?.DeathReason == null || !Reasons.TryGetValue(game, out var initial)
+                || !ReferenceEquals(game.DeathReason, initial.Value)
+                || !ScopedStringLoadPatch.TryGet(Scope, Key, out string frame))
+                return null;
+            return frame.StartReplace().SetArgument("day", Calendar.GetDay()).SetArgument("month", Calendar.GetMonth()).ToString();
         }
     }
 

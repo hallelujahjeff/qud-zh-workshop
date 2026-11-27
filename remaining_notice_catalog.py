@@ -6,6 +6,7 @@ from xml.etree import ElementTree as ET
 
 from native_template_catalog import merged_xml, source_index, value
 from quest_catalog import CLEAN
+from standalone_resources import PROJECTILE_MESSAGES, PROJECTILE_STOCK_MESSAGES
 from status_notice_catalog import MARK
 
 PREFIX = "QudL10n.RightPanelLog."
@@ -37,6 +38,7 @@ REGIONAL_CREATURE = "QudL10n.WorldExploration.RegionalCreature."
 EXPLORATION_FEEDBACK = "QudL10n.WorldExploration.Feedback"
 RING_GATE = "QudL10n.WorldExploration.RingGate"
 SHRINE_LIQUID = "QudL10n.WorldExploration.Desecration"
+SHRINE_LIQUID_NEEDS = ("Shrine Desecrate needs liquids", "You need a dram of =liquids.either.or= to desecrate a shrine.")
 JOURNAL_CATEGORIES = {"QudL10n.QuestJournal.JournalCategory", "QudL10n.QuestJournal.MissingCategory"}
 RECLAMATION = "QudL10n.QuestJournal.Reclamation"
 QUEST_REWARD = "QudL10n.QuestJournal.RewardChoice"
@@ -127,8 +129,19 @@ PART_INTERACTIONS = {
 CONFIGURED_COMBAT_SCOPES = {
     PREFIX + "BlowAwayGas", PREFIX + "TimeCubeProtection", PREFIX + "LOC-003937",
     "DestroyOnUnequip Default Message", "DestroyOnUnEquipMessage Popup Message",
-    "QudNativeReview LifeSaver Message", "PortableWall default Message",
+    "QudNativeReview LifeSaver Message", "QudNativeReview NephalProperties PhaseMessage", "QudNativeReview SplitOnDeath Message",
+    "PortableWall default Message",
     "PortableWall default DeployingWhat (used in title bar when picking tiles)",
+}
+BLACK_MOTE_MESSAGES = {
+    "CancelRangedAttacks": (
+        "=subject.T= =verb:swallow= =object.t=!", "=subject.T= =verb:吞下= =object.t=！",
+        "=subject.name|reviewZhWithoutMark=吞没了=object.name|reviewZhWithoutMark=！",
+    ),
+    "RandomLongRangeTeleportOnDamage": (
+        "=subject.T= =verb:stumble= into =object.t=!", "=subject.T= =verb:踉跄= 撞上了 =object.t=！",
+        "=subject.name|reviewZhWithoutMark=踉跄着撞进了=object.name|reviewZhWithoutMark=！",
+    ),
 }
 NECTAR_SCOPE = PREFIX + "Nectar"
 NIGHT_VISION_SCOPE = PREFIX + "NightVisionInterrupted"
@@ -507,6 +520,9 @@ TRADE_CATEGORY_UI = {
         "=collapsed.collapsed= =category|reviewZhTradeCategory=",
     ("TradeScreen sort name a-z", "A-Z"): "按名称",
     ("PickGameObjectScreen SortMode az", "A-Z"): "按名称",
+    ("InventoryAndEquipmentStatusScreen A-Z sort mode name", "A-Z"): "按名称",
+    ("PickGameObjectLine CategoryExpanderAndName", "=expand.expanded= =category|color:K="):
+        "=expand.expanded= =category|reviewZhTradeCategory|color:K=",
     ("PickItem Category Name and Expander", "=start==keychar=) =expand.expanded= {{K|[{{|=category=}}]}}"):
         "=start==keychar=) =expand.expanded= {{K|[{{|=category|reviewZhTradeCategory=}}]}}",
     ("QudL10n.Trade.Filter", "*All"): "全部物品",
@@ -619,8 +635,7 @@ def village_dialogue(entries, merged, inputs):
         if context.startswith(introductions) and raw.startswith("=spice:"):
             translated = CLEAN.sub("", value(inputs[context, raw]))
             for key in (raw, CLEAN.sub("", value(node))):
-                if not key.startswith("=spice:nativeTemplateReview."):
-                    entries[VILLAGE_INTRODUCTIONS, key] = translated
+                entries[VILLAGE_INTRODUCTIONS, key] = translated
         if context in {thah, thah + ".Dynamic.Text"}:
             translated = CLEAN.sub("", value(inputs[context, raw]))
             for slot in ("name", "sacred", "profane", "activity"):
@@ -770,6 +785,7 @@ def add(catalog, merged, stock_data):
             entries[context, raw] = CLEAN.sub("", value(node))
         if (context, raw) == (EXPLORATION_FEEDBACK, "RefreshedAbilities"):
             entries[context, raw] = CLEAN.sub("", value(node)).replace("=abilities=", "=cooldowns.join:、=")
+    entries[SHRINE_LIQUID_NEEDS] = CLEAN.sub("", value(inputs[SHRINE_LIQUID_NEEDS]))
     entries[BERATE, "Tongue"] = "{{r|你没有舌头，无法斥责=target=。}}"
     entries[TOMB_PILGRIM_NAME, "=baseName= and death pilgrim of the {{Y|=cultName=}}"] = "=baseName=，{{Y|=cultName=}}的死亡朝圣者"
     entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items() if key[0] in REACTION_SCOPES})
@@ -780,8 +796,17 @@ def add(catalog, merged, stock_data):
             continue
         text = CLEAN.sub("", value(node))
         for token in ("subject", "object"):
-            text = text.replace(f"={token}.name=", f"={token}.name|reviewZhWithoutMark=")
+            for parameter in ("", ":withTitles"):
+                name = f"={token}.name{parameter}"
+                text = text.replace(name + "=", name + "|reviewZhWithoutMark=")
         entries[key] = text
+    for raw, text in (PROJECTILE_STOCK_MESSAGES | PROJECTILE_MESSAGES).items():
+        entries["QudNativeReview TreatAsSolid Message", raw] = text.removesuffix(MARK).replace(
+            "=subject.name=", "=subject.name|reviewZhWithoutMark=")
+    for part, (stock_message, configured_message, translation) in BLACK_MOTE_MESSAGES.items():
+        scope = f"QudNativeReview {part} Message"
+        for source in (stock_message, configured_message):
+            entries[scope, source] = translation
     for name in ("Experience", "AttributePoints", "Stat", "MutationPoints", "WithResult"):
         entries[NECTAR_SCOPE, name] = CLEAN.sub("", value(inputs[NECTAR_SCOPE, name])).replace("=stat.statDisplayName=", "=attribute=")
     entries[NIGHT_VISION_SCOPE, "StoppedWorking"] = CLEAN.sub("", value(inputs[NIGHT_VISION_SCOPE, "StoppedWorking"]))
@@ -889,7 +914,7 @@ def add(catalog, merged, stock_data):
         entries[scope, raw] = CLEAN.sub("", value(inputs[scope, raw]))
     entries[PREFIX + "LOC-003004", "UnknownAdaptation"] = "白板族适应了一种新的伤害。"
     interaction_scopes = {
-        "QudL10n.LOC-003478", "QudL10n.LOC-008074", "QudL10n.LOC-013704",
+        "QudL10n.LOC-003478", "QudL10n.LOC-008074", "QudL10n.LOC-013704", "QudL10n.LOC-013851",
         "QudL10n.ItemEquipment.Interaction.RelicRules", "QudL10n.ItemEquipment.Interaction.Robot",
         "QudL10n.QuestJournal.BeyLah", "QudL10n.QuestJournal.DeepDream",
         PREFIX + "LOC-000471", PREFIX + "LOC-001123", PREFIX + "LOC-002684",
@@ -955,6 +980,8 @@ def add(catalog, merged, stock_data):
         "QudL10n.ItemEquipment.Crafting.MakerMark", "QudL10n.ItemEquipment.Crafting.Loading",
         "QudL10n.QuestJournal.GolemArmament", "QudL10n.QuestJournal.GolemRules",
         "QudL10n.QuestJournal.GolemChassis", "QudL10n.QuestJournal.GolemMound",
+        "QudL10n.TMP-G300-007-CLONING-AGGREGATE",
+        "QudL10n.LOC-008168",
     }
     entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items() if key[0] in construction_scopes})
     raw = GOLEM_COMPLETION_RAW
@@ -1052,7 +1079,9 @@ def add(catalog, merged, stock_data):
     for raw in POWER_STATES:
         entries[POWER_FAILURE, raw] = CLEAN.sub("", value(inputs[POWER_STATUS, raw]))
     for (context, raw), node in inputs.items():
-        if context == POWER_DEVICE or (context == POWER_SWITCH and raw not in {"EquipInactive", "UnequipInactive"}):
+        if context == POWER_SWITCH and raw not in {"EquipInactive", "UnequipInactive"}:
+            entries[context, raw] = CLEAN.sub("", value(node))
+        elif context == POWER_DEVICE:
             text = CLEAN.sub("", value(node))
             for name in ("device", "operator"):
                 text = text.replace(f"={name}=", f"={name}.exactLegacyMessageSubject:reviewZh=")
@@ -1279,6 +1308,11 @@ def add(catalog, merged, stock_data):
     entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items() if key[0] == TRADE_MOD_FILTER})
     entries.update(VENDOR_RECHARGE)
     entries.update(VENDOR_REPAIR_IDENTIFY)
+    entries["QudL10n.ItemEquipment.VehiclePowerCell", "energy cell"] = "电池"
+    entries["QudL10n.ItemEquipment.VehiclePowerCell", "power core"] = "动力核心"
+    entries["QudL10n.ItemEquipment.ChargeCondition", "BlastCannonRecharge"] = "能为爆破炮供能"
+    entries["QudL10n.ItemEquipment.ChargeCondition", "LightRondureRecharge"] = "能为光轮供能"
+    entries["QudL10n.ItemEquipment.ChargeCondition", "Other"] = "具备供能能力"
     entries.update(TRADE_SETTLEMENT)
     if TRADE_DROP_REFUSAL in existing:
         existing[TRADE_DROP_REFUSAL].set("Value", TRADE_DROP_REFUSAL_TEXT + MARK)

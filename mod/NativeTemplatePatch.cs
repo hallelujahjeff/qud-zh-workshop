@@ -103,18 +103,38 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     {
         [VariableReplacer(new[] { "name" }, Default = "thing", Capitalization = true, Override = true)]
         public static string Name(VariableContext context, GameObject item)
-            => item.IsPlayer() && Grammar.AllowSecondPerson
+            => item == The.Player && Grammar.AllowSecondPerson
                 ? item.GetPronounProvider().Plural ? "你们" : "你"
                 : GameObjectReplacers.TargetName(context, item);
+
+        [VariablePostProcessor(new[] { "reviewZhHornsName" })]
+        public static string HornsName(VariableContext context)
+        {
+            string raw = context.Value.ToString();
+            return (raw == "Horns" || raw == "horns")
+                && ScopedStringLoadPatch.TryGet("QudNativeReview Mutation Horns Name", "Horns", out string name) ? name : raw;
+        }
+
+        [VariableReplacer(new[] { "reviewZhDamageItem" })]
+        public static string DamageItem(VariableContext context, GameObject origin)
+        {
+            var invocation = context.Invocation;
+            string originName = NativeParameterReplacers.StripRoundMarks(Name(context, origin));
+            if (invocation.Aliases == null || !invocation.Aliases.TryGetValue("source", out int index)
+                || invocation.Arguments[index] is not GameObject source || source == origin)
+                return originName + "的攻击";
+            string item = NativeParameterReplacers.StripRoundMarks(source.GetDisplayName(WithoutTitles: true, Short: true));
+            return source.HasProperName ? item : originName + "的" + item;
+        }
 
         [VariableReplacer(new[] { "reviewZhMessageSubject" })]
         public static string MessageSubject(VariableContext context, GameObject item)
         {
-            if (item.IsPlayer() && Grammar.AllowSecondPerson)
+            if (item == The.Player && Grammar.AllowSecondPerson)
                 return Name(context, item);
             string name = item.GetDisplayName(WithoutTitles: true, Short: true, IndicateHidden: true, SecondPerson: true);
             var holder = item.Holder;
-            return holder == null || holder == item ? name : (holder.IsPlayer() && Grammar.AllowSecondPerson
+            return holder == null || holder == item ? name : (holder == The.Player && Grammar.AllowSecondPerson
                 ? Name(context, holder)
                 : holder.GetDisplayName(WithoutTitles: true, Short: true, IndicateHidden: true)) + "的" + name;
         }

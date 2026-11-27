@@ -72,9 +72,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             (0x056E, "Pushed"), (0x05C2, "Pushed"), (0x0652, "Pushed"),
         };
 
-        private static string Actor(GameObject actor)
-            => NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(actor));
-
         private static void Emit(string original, string color, bool capitalize, string key, BeforeFireMissileWeaponsEvent e)
         {
             if (QuestText.IsChinese)
@@ -83,14 +80,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     key = "HeldGround";
                 if (Strings.TryGetString(Scope, key, out string frame) && !string.IsNullOrEmpty(frame))
                 {
-                    string subject = Actor(e.Actor);
-                    if (!e.Actor.IsPlayer() && e.Actor.Holder is GameObject holder)
-                        subject = Actor(holder) + "的" + subject;
-                    var message = frame.StartReplace().SetArgument("actor", subject);
+                    var message = frame.StartReplace().SetArgument("actor", NarrativeDisplayPatch.ArchiveActionActor(e.Actor));
                     if (key != "HeldGround")
-                        message.SetArgument("target", Actor(e.ApparentTarget), Silent: true);
+                        message.SetArgument("target", CreatureNoticeText.VisibleActor(e.ApparentTarget), Silent: true);
                     original = message.ToString();
                 }
+                else if (key == "Pushed" && e.Actor.IsPlayer())
+                    original = CharacterSheetText.Frame("QudL10n.RightPanelLog.LOC-005579", "You kick =objectName1= backwards.",
+                        ("objectName1", CreatureNoticeText.VisibleName(e.ApparentTarget))) ?? original;
             }
             IComponent<GameObject>.AddPlayerMessage(original, color, capitalize);
         }
@@ -371,7 +368,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
 
         private static string Actor(GameObject actor)
-            => actor.IsPlayer() ? "你" : actor.GetDisplayName(WithoutTitles: true, Short: true, Reference: true);
+            => CreatureNoticeText.VisibleActor(actor);
 
         private static string Origin(GameObject origin)
         {
@@ -383,7 +380,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
 
         private static string ProjectileName(GameObject projectile, bool shortName = false)
-            => projectile.GetDisplayName(WithoutTitles: shortName, Short: shortName);
+            => CreatureNoticeText.VisibleName(projectile, shortName);
 
         private static string Place(string direction)
         {

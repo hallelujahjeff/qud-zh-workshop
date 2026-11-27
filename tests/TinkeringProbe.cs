@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using HarmonyLib;
+using CreatureNoticeText = HallelujahJeff.QudZhWorkshopProbe.CreatureNoticeText;
 using XRL.Core;
 using XRL.Language;
 using XRL.Messages;
@@ -339,9 +340,14 @@ internal static partial class QuestPreviewProbe
             }
             Tinkering_Disassemble.SetScrapToggle(item, false);
             bool Entry(string command) => actionPart.HandleEvent(new InventoryActionEvent { Actor = player, Item = item, Command = command });
+            var visibleItem = new VisiblePartNameFixture { ParentObject = item, Display = "{{Y|精细线路板〔本轮〕}}" };
+            if (chinese)
+                item.AddPart(visibleItem, DoRegistration: false);
+            string visibleName = CreatureNoticeText.VisibleName(item);
+            Check(!chinese || visibleName.Contains("精细线路板"), "The disassembly fixture did not supply a visible item name.");
             Start();
             item.Physics._CurrentCell = cell.ParentZone.GetCell(8, 8);
-            Check(!Entry("Disassemble") && lastPopup == Text($"你得靠近{name}才能拆解。",
+            Check(!Entry("Disassemble") && lastPopup == Text($"你得靠近{visibleName}才能拆解。",
                 "You need be near " + item.t() + " in order to disassemble " + item.them + "."),
                 "Wrong disassembly reach popup: " + lastPopup);
             item.Physics._CurrentCell = cell;
@@ -351,8 +357,11 @@ internal static partial class QuestPreviewProbe
             Check(!Entry("DisassembleAll") && lastPopup == Text("附近有敌人，无法全部拆解。", "You cannot use disassemble all with hostiles nearby."),
                 "Wrong disassembly hostile popup: " + lastPopup);
             Start("stasis");
-            Check(!Entry("Disassemble") && lastPopup == Text($"你似乎无法对{name}产生任何影响。",
+            visibleName = CreatureNoticeText.VisibleName(item);
+            Check(!Entry("Disassemble") && lastPopup == Text($"你似乎无法对{visibleName}产生任何影响。",
                 "You cannot seem to affect " + item.t() + " in any way."), "Wrong disassembly stasis popup: " + lastPopup);
+            if (chinese)
+                item.RemovePart(visibleItem);
             foreach (bool stack in new[] { false, true })
             {
                 string command = stack ? "DisassembleAll" : "Disassemble";
@@ -377,13 +386,17 @@ internal static partial class QuestPreviewProbe
                 var box = create(boxName, false);
                 box.Physics.Owner = "WorkshopFixtureOwner";
                 item.Physics.InInventory = box;
+                if (chinese)
+                    box.AddPart(new VisiblePartNameFixture { ParentObject = box, Display = "{{G|杉木箱〔本轮〕}}" }, DoRegistration: false);
+                string displayedBox = chinese ? "{{G|杉木箱}}" : boxName;
                 string inBoxEn = box.Does("are") + " not owned by you. Are you sure you want to disassemble "
                     + (stack ? "items" : item.an()) + " inside " + box.them + "?";
-                Check(!Entry(command) && repair.Prompt == Text(stack ? $"{boxName}不属于你。确定要拆解里面的这些物品吗？" : $"{boxName}不属于你。确定要拆解里面的{name}吗？", inBoxEn),
+                Check(!Entry(command) && repair.Prompt == Text(stack ? $"{displayedBox}不属于你。确定要拆解里面的这些物品吗？" : $"{displayedBox}不属于你。确定要拆解里面的{CreatureNoticeText.VisibleName(item)}吗？", inBoxEn),
                     "Wrong container disassembly confirmation: " + (repair.Prompt ?? lastPopup));
                 item.Physics.InInventory = null;
                 item.Physics._CurrentCell = cell;
             }
+            Console.WriteLine("Archived disassembly names: original reach, stasis, and owned container captions use visible names.");
 
             string glyphs = "{{|" + BitType.GetString("RR") + "}}";
             locker.BitStorage.Clear();
@@ -457,7 +470,7 @@ internal static partial class QuestPreviewProbe
                 int count = locker.GetBitCount('R');
                 result.End();
                 string basis = chinese ? "你拆解了" + name + "。" : "You disassemble " + name + ".";
-                string bitsGift = reward ? (chinese ? "你获得了工匠元件 <" + glyphs + ">。" : " You receive tinkering bits <" + glyphs + ">.") : "";
+                string bitsGift = reward ? (chinese ? "你得到了工匠元件 <" + glyphs + ">。" : " You receive tinkering bits <" + glyphs + ">.") : "";
                 string gap = learned.Contains('\n') ? "\n\n" : chinese ? "" : " ";
                 if (learned.Length != 0)
                 {
@@ -476,7 +489,7 @@ internal static partial class QuestPreviewProbe
             }
             Start();
             new Disassembly(item) { TotalNumberDone = 1, NumberDone = 1, DisassemblingWhat = name, WasTemporary = true }.End();
-            Check(lastPopup == Text($"你拆解了{name}。零件化为尘埃。", $"You disassemble {name}. The parts crumble into dust."),
+            Check(lastPopup == Text($"你拆解了{name}。零件碎成了粉末。", $"You disassemble {name}. The parts crumble into dust."),
                 "Wrong temporary disassembly report: " + lastPopup);
         }
         finally
@@ -647,6 +660,7 @@ internal static partial class QuestPreviewProbe
             (show, patch, "NavigationKeys", 1),
             (AccessTools.Method(typeof(TinkeringScreen), nameof(TinkeringScreen.PerformUITinkerMod)), names, "SchematicName", 1),
             (AccessTools.DeclaredMethod(typeof(Qud.UI.TinkeringLine), nameof(Qud.UI.TinkeringLine.setData)), names, "SchematicName", 1),
+            (AccessTools.DeclaredMethod(typeof(Qud.UI.TinkeringLine), nameof(Qud.UI.TinkeringLine.setData)), names, "SchematicCategory", 2),
             (AccessTools.DeclaredMethod(typeof(Qud.UI.TinkeringDetailsLine), nameof(Qud.UI.TinkeringDetailsLine.setData)), names, "SchematicName", 1),
         })
         {
@@ -667,6 +681,39 @@ internal static partial class QuestPreviewProbe
         Check((string)visible.Invoke(null, new object[] { build }) == Text("{{Y|三维鞋匠}}", build.DisplayName)
             && (string)visible.Invoke(null, new object[] { mod }) == Text("{{G|加固}}", mod.DisplayName)
             && (string)visible.Invoke(null, new object[] { unknown }) == unknown.DisplayName, "Wrong rendered schematic row or fallback.");
+        var schematicLine = Blank<Qud.UI.TinkeringLine>();
+        var schematicContext = new Qud.UI.TinkeringLine.Context();
+        AccessTools.DeclaredField(typeof(Qud.UI.TinkeringLine), "context").SetValue(schematicLine, schematicContext);
+        schematicLine.lineObjects = Array.Empty<UnityEngine.GameObject>();
+        schematicLine.categoryObjects = Array.Empty<UnityEngine.GameObject>();
+        schematicLine.categoryText = Blank<UITextSkin>();
+        var previousSkins = capturedSkins;
+        capturedSkins = new List<(UITextSkin, string)>();
+        try
+        {
+            var row = new Qud.UI.TinkeringLineData { category = true, categoryName = "Armor", categoryCount = 3 };
+            string stockCategory = Physics.Categories.GetDisplayName(row.categoryName);
+            foreach (var (mode, recipe, expanded, expected) in new[] {
+                (1, mod, true, chinese ? "{{G|加固}}" : stockCategory),
+                (0, mod, false, stockCategory),
+                (1, (TinkerData)null, false, stockCategory),
+                (1, unknown, false, chinese ? unknown.DisplayName : stockCategory),
+            })
+            {
+                capturedSkins.Clear();
+                (row.mode, row.data, row.categoryExpanded) = (mode, recipe, expanded);
+                schematicLine.setData(row);
+                string shown = capturedSkins.Single(item => ReferenceEquals(item.Target, schematicLine.categoryText)).Text;
+                Check(shown.Contains(expected) && shown.Contains("[3]") && ReferenceEquals(schematicContext.data, row)
+                    && row.categoryName == "Armor" && row.categoryExpanded == expanded && row.data == recipe,
+                    "The original tinkering category changed its state, fallback or displayed count: " + shown);
+            }
+        }
+        finally
+        {
+            capturedSkins = previousSkins;
+        }
+        Console.WriteLine("Modern tinkering categories archive: two original schematic sites, count, expansion and native fallback.");
         string modLabel = chinese ? "{{G|加固}}" : mod.DisplayName;
         string modRow = Strings._T("Tinkering ConsoleUI Mod and Cost", "=modname= <=cost=>")
             .SetArgument("modname", modLabel).SetArgument("cost", "{{R|R}}").ToString();

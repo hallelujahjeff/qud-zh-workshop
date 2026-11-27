@@ -172,9 +172,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     return template.StartReplace().SetArgument("item", original["Enter a new name for ".Length..^1]).ToString();
                 case "NameOnlyItem":
                     return template.StartReplace().SetArgument("item", original[SingleItemPrefix.Length..^SingleItemSuffix.Length]).ToString();
-                case "NewQualities":
-                    int verb = original.LastIndexOf(" seem", StringComparison.Ordinal);
-                    return verb > 0 ? template.StartReplace().SetArgument("item", original[..verb].TrimEnd(',')).ToString() : original;
                 case "NameFromKillCulture":
                 case "NameFromInfluenceCulture":
                     const string culture = " culture.";
@@ -185,6 +182,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     return template;
             }
         }
+
+        private static string BestowedQualities(string original, GameObject item)
+            => TryFrame("NewQualities", out string template)
+                ? template.StartReplace().SetArgument("item", item.GetDisplayName()).ToString()
+                : original;
 
         private static string ColorPrompt(string original, string name, string translated)
         {
@@ -375,9 +377,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return PatchOpportunity(code);
             int literal = code.FindIndex(op => op.LoadsConstant(BestowalSuffix));
             int outlet = literal < 0 ? 0 : AfterConcat(code, literal);
-            if (outlet > 0)
-                Insert(code, outlet, new CodeInstruction(OpCodes.Ldstr, "NewQualities"),
-                    CodeInstruction.Call(typeof(ItemNamingDisplayPatch), nameof(Menu)));
+            if (outlet > 0 && outlet < code.Count)
+                Insert(code, outlet, CodeInstruction.LoadArgument(0),
+                    CodeInstruction.Call(typeof(ItemNamingDisplayPatch), nameof(BestowedQualities)));
             return code;
         }
     }

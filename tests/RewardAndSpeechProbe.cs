@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Xml.Linq;
 using HallelujahJeff.QudZhWorkshopProbe;
 using HarmonyLib;
 using HistoryKit;
@@ -65,7 +64,13 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
-    private static void VerifyWaterRitualCurse(bool chinese, GameObject player, string catalog)
+    private static void ObserveWaterCursePopup(string Message, bool LogMessage)
+    {
+        Check(LogMessage && lastPopup == null, "The original curse did not emit exactly one logged popup.");
+        lastPopup = Message;
+    }
+
+    private static void VerifyWaterRitualCurse(bool chinese, GameObject player, string catalog, string directory)
     {
         var original = AccessTools.DeclaredMethod(typeof(GivesRep), nameof(GivesRep.HandleEvent), new[] { typeof(BeforeDeathRemovalEvent) });
         var code = PatchProcessor.GetCurrentInstructions(original);
@@ -81,6 +86,11 @@ internal static partial class QuestPreviewProbe
         var oldList = list.GetValue(null);
         var oldRep = The.Game.PlayerReputation;
         var oldRandom = Stat.Rnd;
+        var priorLog = stepOutput.ToArray();
+        bool oldSuppress = Popup.Suppress;
+        var show = AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.Show));
+        var popupProbe = AccessTools.DeclaredMethod(typeof(PopupProbe), "Prefix");
+        var intercept = Harmony.GetPatchInfo(show).Prefixes.Single(prefix => prefix.PatchMethod == popupProbe);
         var oldSpice = HistoricSpice.root["nativeTemplateReview"]?.DeepClone();
         var factions = new[] {
             new Faction { Name = "WaterCurseFixtureFirst", DisplayName = chinese ? "青苇守卫" : "the reed guards", Plural = true },
@@ -105,16 +115,22 @@ internal static partial class QuestPreviewProbe
                 The.Game.PlayerReputation.ReputationValues[faction.Name] = 0;
             Prefix(AccessTools.DeclaredMethod(typeof(AchievementInfo), nameof(AchievementInfo.Unlock)), nameof(CaptureWaterCurseAchievement));
             Prefix(AccessTools.Method(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment)), nameof(CaptureWaterCurseJournal));
-            Prefix(AccessTools.Method(typeof(Popup), nameof(Popup.Show)), nameof(CaptureConfiguredPopup));
+            fixture.Unpatch(show, popupProbe);
+            Popup.Suppress = true;
+            Prefix(show, nameof(ObserveWaterCursePopup));
             var part = new GivesRep { ParentObject = kith, wasParleyed = true };
             Stat.Rnd = new Random(113);
             int[] expectedLosses = { -GivesRep.VaryRep(-100), -GivesRep.VaryRep(-100) };
             Stat.Rnd = new Random(113);
             curseAchievement = curseJournal = 0;
             lastPopup = null;
+            stepOutput.Clear();
             var evt = new BeforeDeathRemovalEvent { Killer = player };
             Check(part.HandleEvent(evt) && curseAchievement == 1 && curseJournal == 1 && lastPopup != null,
                 "The original curse event did not show one popup, achievement and journal record.");
+            string text = lastPopup;
+            Check(stepOutput.Count == 1 && stepOutput[0].Channel == "log" && stepOutput[0].Message == text,
+                "The original popup did not put the complete curse into its native log.");
             string header = chinese ? "你杀死了结契的水亲，背弃了水礼的盟约，就此受到诅咒。"
                 : "You violated the covenant of the water ritual and killed your bonded kith. You are cursed.";
             Check(lastPopup.StartsWith(header + "\n\n") && !lastPopup.Contains(factions[2].DisplayName)
@@ -134,12 +150,26 @@ internal static partial class QuestPreviewProbe
                 && (chinese ? lastPopup.EndsWith(StatusMark) && lastPopup.IndexOf(StatusMark, StringComparison.Ordinal) == lastPopup.LastIndexOf(StatusMark, StringComparison.Ordinal)
                     : !lastPopup.Contains(StatusMark)), "Wrong curse faction order, standing, or marker.");
             lastPopup = null;
-            Check(part.HandleEvent(evt) && lastPopup == null && curseAchievement == 1 && curseJournal == 1,
+            Check(part.HandleEvent(evt) && lastPopup == null && stepOutput.Count == 1 && curseAchievement == 1 && curseJournal == 1,
                 "The same death re-emitted a curse.");
+            using var receipt = new StreamWriter(Path.Combine(directory, "harmony-water-curse-" + (chinese ? "zh" : "en") + ".jsonl"));
+            receipt.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+            {
+                route = "bonded-kill", text, log = stepOutput.Single().Message, header,
+                factions = factions.Select(faction => faction.GetFormattedName()).ToArray(),
+                reputation = factions.Select(faction => The.Game.PlayerReputation.Get(faction)).ToArray(),
+                achievement = curseAchievement, journal = curseJournal, duplicate = lastPopup,
+            }));
         }
         finally
         {
             fixture.UnpatchAll(fixture.Id);
+            if (Harmony.GetPatchInfo(show)?.Prefixes.Any(prefix => prefix.PatchMethod == popupProbe) != true)
+                new Harmony(intercept.owner).Patch(show, prefix: new HarmonyMethod(popupProbe)
+                { priority = intercept.priority, before = intercept.before, after = intercept.after });
+            Popup.Suppress = oldSuppress;
+            stepOutput.Clear();
+            stepOutput.AddRange(priorLog);
             table.SetValue(null, oldTable);
             list.SetValue(null, oldList);
             The.Game.PlayerReputation = oldRep;
@@ -151,6 +181,14 @@ internal static partial class QuestPreviewProbe
             lastPopup = null;
         }
         System.Console.WriteLine("Water ritual curse: original faction penalties, popup order, achievement, and journal record.");
+        System.Console.WriteLine("Water curse log: standalone localized header and faction rows through native Popup.Show.");
+    }
+
+    private static bool SupplyFinaleRewardDisk(string blueprint, ref GameObject __result)
+    {
+        Check(blueprint == "Dagger3", "The original reward requested a disk for a different item.");
+        __result = receiptObjects["DataDisk"];
+        return false;
     }
     private static readonly List<(string Text, bool IgnoreVisibility)> speechParticles = new List<(string, bool)>();
     private static Queue<int> councilSelection;
@@ -375,40 +413,63 @@ internal static partial class QuestPreviewProbe
         }
     }
 
-    private static void VerifyRewardAndSpeech(bool chinese, GameObject player, GameObject zealotObject, string workshop, string catalog)
+    private static void VerifyRewardAndSpeech(bool chinese, GameObject player, GameObject zealotObject,
+        string catalog, string stock, string auditDirectory)
     {
         if (AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.KithAndKinRewardPatch") == null)
             return;
-        VerifyWaterRitualCurse(chinese, player, catalog);
+        var locale = Blank<ModInfo>();
+        locale.ID = ScopedStringLoadPatch.ModId;
+        WithProbeStringLayer(chinese, () => new[] { Path.Combine(Path.GetDirectoryName(catalog), "QudZhBase.Strings.zh.xml") },
+            () =>
+            {
+                VerifyWaterRitualCurse(chinese, player, catalog, auditDirectory);
+                VerifyArchivedWaterRitualTags(chinese, player, auditDirectory);
+                VerifyKithAndKinFinaleInfluence(chinese);
+            }, locale, standaloneOnly: true);
 
         var finale = new KithAndKinFinale();
-        const string dagger = "{{C|fixture dagger}}";
-        rewardItem = Blank<GameObject>();
-        GC.SuppressFinalize(rewardItem);
-        rewardItem.PartsList = new PartRack(4);
-        rewardItem.Render = new Render { DisplayName = dagger };
+        string dagger = chinese ? "{{C|匕首}}" : "{{C|fixture dagger}}";
+        rewardItem = CookbookObject("Dagger3", dagger);
         rewardRecipient = player;
         rewardFactory = Blank<GameObjectFactory>();
         var outcome = new HindrenQuestOutcome { thief = "keh", motive = "violence", circumstance = "craft" };
         AccessTools.Field(typeof(KithAndKinFinale), "Outcome").SetValue(finale, outcome);
+        var rewardFixture = new Harmony("hallelujahjeff.qud.zh.finale-grants.fixture");
+        var priorReceipts = receiptObjects;
         try
         {
+            string diskName = chinese ? "{{G|匕首数据盘}}" : "{{G|dagger data disk}}";
+            receiptObjects = new Dictionary<string, GameObject> { ["DataDisk"] = CookbookObject("DataDisk", diskName) };
+            rewardFixture.Patch(AccessTools.DeclaredMethod(typeof(TinkerData), nameof(TinkerData.createDataDisk), new[] { typeof(string) }),
+                prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(SupplyFinaleRewardDisk))));
+            using var receipt = new StreamWriter(Path.Combine(auditDirectory, "harmony-finale-reward-" + (chinese ? "zh" : "en") + ".jsonl"));
             string heading = chinese ? "感谢你的帮助，你获得了以下奖励：" : "In return for your service, you receive:";
             string[] rows = chinese
                 ? new[] { "失灵的能量继电器 ×1", "烧坏的处理核心 ×1", "破裂的机器人外壳 ×2" + StatusMark }
                 : new[] { "failed energy relay x1", "fried processing core x1", "cracked robotics housing x2" };
-            foreach (string circumstance in new[] { "craft", "neutral" })
+            foreach (string route in new[] { "craft-scrap", "neutral", "craft-disk" })
             {
-                outcome.circumstance = circumstance;
+                bool disk = route == "craft-disk";
+                bool scrap = route == "craft-scrap";
+                outcome.circumstance = route == "neutral" ? "neutral" : "craft";
+                if (disk)
+                    rewardItem.PartsList.Add(new TinkerItem { ParentObject = rewardItem, CanBuild = true });
                 rewardGrants.Clear();
                 lastPopup = null;
                 finale.Reward();
-                bool scrap = circumstance == "craft";
-                string expected = heading + "\n\n" + dagger + (scrap ? "\n" + string.Join("\n", rows) : chinese ? StatusMark : "") + "\n";
+                string expected = heading + "\n\n" + dagger + (disk ? "\n" + diskName : scrap ? "\n" + string.Join("\n", rows) : "")
+                    + (chinese && !scrap ? StatusMark : "") + "\n";
                 Check(lastPopup == expected, "Wrong original reward popup: " + lastPopup);
                 Check(rewardGrants.SequenceEqual(scrap ? new[] { dagger, "Scrap 1", "Scrap 2", "Scrap 2", "Scrap 2" }
-                    : new[] { dagger }), "Quest reward amounts or grant order changed: " + string.Join(", ", rewardGrants));
+                    : disk ? new[] { dagger, diskName } : new[] { dagger }), "Quest reward amounts or grant order changed: " + string.Join(", ", rewardGrants));
+                receipt.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                {
+                    route, text = lastPopup, heading, item = dagger, disk = disk ? diskName : null, grants = rewardGrants.ToArray(),
+                }));
             }
+            System.Console.WriteLine("Finale reward: original grant and popup with ordinary items, three scrap rows and an appended disk.");
+            receiptObjects = priorReceipts;
             foreach (bool allowEscape in new[] { false, true })
             {
                 rewardMenuSelection = allowEscape ? -1 : 0;
@@ -421,6 +482,8 @@ internal static partial class QuestPreviewProbe
         }
         finally
         {
+            rewardFixture.UnpatchAll(rewardFixture.Id);
+            receiptObjects = priorReceipts;
             rewardRecipient = rewardItem = null;
             rewardFactory = null;
             rewardGrants.Clear();
@@ -487,7 +550,7 @@ internal static partial class QuestPreviewProbe
                     && lastPopup == null && speechParticles.Count == 0 && Stat.Rnd.Next() == new Random(71).Next(),
                     "The inaudible or frozen branch changed: " + stepOutput.FirstOrDefault().Message);
             }
-            VerifyPreacherSermons(chinese, player, zealotObject, workshop);
+            VerifyPreacherSermons(chinese, player, zealotObject, catalog, stock, auditDirectory);
             VerifyJoppaZealot(chinese, zealotObject);
         }
         finally
@@ -503,10 +566,44 @@ internal static partial class QuestPreviewProbe
         VerifyCallToArmsReport(chinese);
         VerifyConversationItemTransfer(chinese);
         VerifyConversationQuestTags(chinese);
-        VerifyReshephSecretChoices(chinese);
+        VerifyReshephSecretChoices(chinese, catalog);
         VerifySpindleCouncil(chinese);
         VerifyConversationFailures(chinese);
         VerifyLibraryDonation(chinese);
+    }
+
+    private static void VerifyKithAndKinFinaleInfluence(bool chinese)
+    {
+        var prior = ConversationUI.CurrentConversation;
+        try
+        {
+            var conversation = new Conversation { ID = "FixtureKithAndKinFinale" };
+            ConversationUI.CurrentConversation = conversation;
+            var finale = new KithAndKinFinale();
+            using var text = TextBuilder.Get();
+            foreach (var (first, second, en, zh) in new[] {
+                ("trade", "craft", "trade and craft / craft", "交易与工艺 / 工艺"),
+                ("violence", "violence", "violence / violence", "暴力 / 暴力"),
+                ("illness", "{{C|authored}}", "illness and {{C|authored}} / {{C|authored}}", "疾病与{{C|authored}} / {{C|authored}}"),
+            })
+            {
+                var circumstance = new JournalObservation { Attributes = new List<string> { "influence:" + first } };
+                var motive = new JournalObservation { Attributes = new List<string> { "influence:" + second } };
+                conversation.State["Circumstance"] = circumstance;
+                conversation.State["Motive"] = motive;
+                finale.HandleEvent(new PrepareTextEvent { Text = text.Clear().Append("=all.influence= / =motive.influence=") });
+                Check(NativeParameterReplacers.StripRoundMarks(text.ToString()) == (chinese ? zh : en)
+                    && ReferenceEquals(conversation.State["Circumstance"], circumstance)
+                    && ReferenceEquals(conversation.State["Motive"], motive)
+                    && circumstance.Attributes[0] == "influence:" + first && motive.Attributes[0] == "influence:" + second,
+                    "The finale changed its influence order, same-cause collapse, authored word or native evidence.");
+            }
+        }
+        finally
+        {
+            ConversationUI.CurrentConversation = prior;
+        }
+        Console.WriteLine("Bey Lah finale archive: native paired, equal and authored influences with original evidence.");
     }
 
     private static bool LibraryHotkeys(ref HotkeySpread __result)
@@ -756,11 +853,17 @@ internal static partial class QuestPreviewProbe
             void Refused(bool accepted, string expected) =>
                 Check(!accepted && lastPopup == expected, "Wrong original conversation failure: " + lastPopup + " / " + expected);
             var dancer = new DanceRitualOpponent { ParentObject = speaker };
+            var danceCaption = new VisiblePartNameFixture { ParentObject = speaker, ReferenceName = true, Display = "{{Y|舞会巡守者〔本轮〕}}" };
+            if (chinese)
+                speaker.AddPart(danceCaption, DoRegistration: false);
             lastPopup = null;
             Refused(dancer.FireEvent(Event.New("CanHaveConversation")),
-                chinese ? Frame(name + "正忙着跳舞！") : speaker.The + speaker.ShortDisplayName + speaker.Is + " busy dancing!");
+                chinese ? Frame("{{Y|舞会巡守者}}正忙着跳舞！") : speaker.The + speaker.ShortDisplayName + speaker.Is + " busy dancing!");
             lastPopup = null;
             Refused(dancer.FireEvent(Event.New("CanHaveConversation").SetFlag("IsSilent", true)), null);
+            if (chinese)
+                speaker.RemovePart(danceCaption);
+            Console.WriteLine("Archived busy dancer: real visible speaker, silent refusal and English fallback.");
             foreach (var (effect, zh, en) in new (Effect, string, string)[] {
                 (new Stun(), "你现在的状态没法开始交谈。", "You are in no shape to start a conversation."),
                 (new Exhausted(), "你现在的状态没法开始交谈。", "You are in no shape to start a conversation."),
@@ -911,6 +1014,116 @@ internal static partial class QuestPreviewProbe
     private sealed class WaterRitualBuyProbe : WaterRitualBuySecret { public override void Awake() { } }
     private sealed class WaterRitualSellProbe : WaterRitualSellSecret { public override void Awake() { } }
 
+    private sealed class RitualBeginTagProbe : WaterRitualBegin { public override bool Available => true; }
+
+    private static void VerifyArchivedWaterRitualTags(bool chinese, GameObject player, string directory)
+    {
+        using var file = new StreamWriter(Path.Combine(directory, "harmony-archived-water-ritual-tags-" + (chinese ? "zh" : "en") + ".jsonl"));
+        var fields = new[] { "_Liquid", "_Record", "_RecordFaction" }.Select(name => AccessTools.DeclaredField(typeof(WaterRitual), name)).ToArray();
+        object[] previous = fields.Select(field => field.GetValue(null)).ToArray();
+        var factionTable = AccessTools.DeclaredField(typeof(Factions), "FactionTable");
+        object oldFactions = factionTable.GetValue(null);
+        var game = The.Game;
+        var oldReputation = game.PlayerReputation;
+        var oldStats = player.Statistics;
+        string Tag(string label, string body) => "{{" + label + "|[" + body + "]}}";
+        string Colored(string code, object value) => "{{" + code + "|" + value + "}}";
+        void Verify(string loc, string sample, IWaterRitualPart part, string en, string zh, bool result = false)
+        {
+            var e = new GetChoiceTagEvent();
+            int reputation = part.Reputation;
+            Check(part.HandleEvent(e) == result && e.Tag == (chinese ? zh : en) && part.Reputation == reputation,
+                "The original water ritual tag changed its format, price or return: " + loc + " / " + sample
+                    + " / " + e.Tag + " expected " + (chinese ? zh : en));
+            file.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { loc, test = sample, shown = e.Tag }));
+        }
+
+        try
+        {
+            var faction = new Faction("archive-tag-fixture");
+            factionTable.SetValue(null, new Dictionary<string, Faction> { [faction.Name] = faction });
+            var record = new WaterRitualRecord { faction = faction.Name, totalFactionAvailable = 40 };
+            var liquid = Blank<LiquidBlueprint>();
+            liquid.DisplayName = chinese ? "{{C|淡水}}" : "{{C|water}}";
+            fields[0].SetValue(null, new BaseLiquid { Blueprint = liquid });
+            fields[1].SetValue(null, record);
+            fields[2].SetValue(null, faction);
+            game.PlayerReputation = new Reputation();
+            game.PlayerReputation.ReputationValues[faction.Name] = 140;
+            player.Statistics = new Dictionary<string, Statistic> {
+                ["SP"] = new Statistic(new StatisticBlueprint { Name = "SP", Minimum = 0, Maximum = 100 }) { Owner = player, _Value = 12 },
+            };
+
+            foreach (int drams in new[] { 0, 1 })
+            {
+                var begin = new RitualBeginTagProbe { Drams = drams };
+                string name = begin.Affordable ? WaterRitual.LiquidName : WaterRitual.LiquidNameStripped;
+                string one = Colored(begin.Numeric, 1);
+                Verify("LOC-010929", drams == 0 ? "dry" : "enough", begin,
+                    Tag(begin.Lowlight, "begin water ritual; " + one + " dram of " + name),
+                    Tag(begin.Lowlight, "开始水仪式，需" + one + "特拉姆" + name), result: true);
+            }
+            var mutation = new MutationEntry { Name = "fixture mutation", BaseDisplayName = chinese ? "放电" : null };
+            var parts = new (string Loc, string Sample, IWaterRitualPart Part, string En, string Zh)[] {
+                ("LOC-010930", "purchase", new WaterRitualBuyItem(), "", ""),
+                ("LOC-010934", "default", new WaterRitualFungusColonize(), "become infected with a fungus: ", "感染 一种真菌，消耗 "),
+                ("LOC-010934", "named", new WaterRitualFungusColonize { DisplayName = chinese ? "{{M|萤菌}}" : "{{M|glow mold}}" },
+                    "become infected with {{M|glow mold}}: ", "感染 {{M|萤菌}}，消耗 "),
+                ("LOC-010935", "learn", new WaterRitualGainMutation { Entry = mutation }, "gain {{M|fixture mutation}}: ", "获得 {{M|放电}}，消耗 "),
+                ("LOC-010945", "learn", new WaterRitualRandomMutation { Entry = mutation, Mutant = true }, "gain {{M|fixture mutation}}: ", "获得 {{M|放电}}，消耗 "),
+            };
+            foreach (var (loc, sample, part, en, zh) in parts)
+            {
+                part.Reputation = 50;
+                string price = Colored(part.Numeric, part.GetReputationCost());
+                Verify(loc, sample, part, Tag(part.Lowlight, en + price + " reputation"), Tag(part.Lowlight, zh + price + " 声望"));
+            }
+            var oath = new WaterRitualHermitOath { Reputation = 26 };
+            string award = Colored(oath.Numeric, "+" + oath.GetReputationAward("WaterRitualHermitOath"));
+            Verify("LOC-010938", "oath", oath, Tag(oath.Lowlight, award + " reputation"), Tag(oath.Lowlight, "声望 " + award));
+            var point = new WaterRitualSkillPoint { Reputation = 65, Points = 32 };
+            string points = Colored(point.Numeric, point.Points), pointPrice = Colored(point.Numeric, point.GetReputationCost());
+            Verify("LOC-010948", "grant", point, Tag(point.Lowlight, "gain " + points + " {{W|skill points}}: " + pointPrice + " reputation"),
+                Tag(point.Lowlight, "获得 " + points + " {{W|技能点}}，消耗 " + pointPrice + " 声望"));
+
+            foreach (string mode in new[] { "unnamed", "named", "parent" })
+            foreach (int sp in new[] { 0, 5 })
+            {
+                var lesson = new WaterRitualLearnSkill { TagName = mode != "unnamed", Disambiguate = mode == "parent", Points = sp,
+                    Reputation = 35, DisplayName = chinese ? "{{G|穿刺}}" : "{{G|Puncture}}",
+                    ParentSkill = new XRL.World.Skills.SkillEntry { Class = "RitualFixture", Name = chinese ? "短刃" : "Short Blade" } };
+                string separator = lesson.Disambiguate ? TextBuilder.CompoundWithDefault : "";
+                string parent = lesson.ParentSkill.Name;
+                string nameEn = lesson.TagName ? "learn {{W|" + lesson.DisplayName + (lesson.Disambiguate ? separator + "(" + parent + ")" : "") + "}}: " : "";
+                string nameZh = lesson.TagName ? "学习 {{W|" + lesson.DisplayName + (lesson.Disambiguate ? separator + "（" + parent + "）" : "") + "}}，消耗 " : "";
+                string rep = Colored(lesson.Numeric, lesson.GetReputationCost());
+                string optionalEn = sp > 0 ? ", {{C|-" + sp + "}} SP" : "";
+                string optionalZh = sp > 0 ? (lesson.TagName ? "及 " : "，") + "{{C|-" + sp + "}} 技能点" : "";
+                Verify("LOC-010943", mode + "-" + sp, lesson, Tag(lesson.Lowlight, nameEn + rep + " reputation" + optionalEn),
+                    Tag(lesson.Lowlight, nameZh + rep + " 声望" + optionalZh));
+            }
+            foreach (var (sample, bonus, available) in new[] { ("base", 0, 40), ("positive", 3, 40), ("negative", -2, 40), ("exhausted", 4, 0) })
+            {
+                record.totalFactionAvailable = available;
+                var sale = new WaterRitualSellSecret { Reputation = 12, Bonus = bonus };
+                string extra = bonus == 0 ? "" : (bonus > 0 ? "+" : "-") + bonus;
+                if (bonus != 0 && sale.Affordable)
+                    extra = Colored("c", extra);
+                string shown = Colored(sale.Numeric, "+" + sale.GetReputationAward() + extra);
+                Verify("LOC-010947", sample, sale, Tag(sale.Lowlight, shown + " reputation"), Tag(sale.Lowlight, "声望 " + shown));
+                Check(record.totalFactionAvailable == available, "Previewing a secret award spent reputation.");
+            }
+        }
+        finally
+        {
+            for (int i = 0; i < fields.Length; i++) fields[i].SetValue(null, previous[i]);
+            factionTable.SetValue(null, oldFactions);
+            player.Statistics = oldStats;
+            game.PlayerReputation = oldReputation;
+        }
+        Console.WriteLine("Archive water ritual tags: both liquid branches, item and mutation costs, oath, all six skill lessons, four secret bonuses and skill points.");
+    }
+
     private static bool CaptureWaterRitualJournal(string text, string muralText, string gospelText,
         string aggregateWith, string category, MuralCategory muralCategory, long time, bool revealed)
     {
@@ -1048,15 +1261,21 @@ internal static partial class QuestPreviewProbe
             }
 
             record.ParentObject = speaker;
+            var hermitCaption = new VisiblePartNameFixture { ParentObject = speaker, Display = "{{Y|披袍的隐士〔本轮〕}}" };
+            if (chinese)
+                speaker.AddPart(hermitCaption, DoRegistration: false);
             record.hermitChatPenalty = 15;
             var reopened = new BeginConversationEvent { Actor = The.Player, SpeakingWith = speaker };
             record.HandleEvent(reopened);
-            Check(lastPopup == (chinese ? "你又打扰了" + name + "。" + StatusMark : "You bothered " + speaker.t() + " again.")
+            Check(lastPopup == (chinese ? "你又打扰了{{Y|披袍的隐士}}。" + StatusMark : "You bothered " + speaker.t() + " again.")
                 && record.hermitChatPenalty == 0 && faction.CurrentReputation == -51,
                 "Ritual hermit penalty changed text, order or reset: " + lastPopup);
             lastPopup = null;
             record.HandleEvent(reopened);
             Check(lastPopup == null && faction.CurrentReputation == -51, "The one-off hermit penalty repeated.");
+            if (chinese)
+                speaker.RemovePart(hermitCaption);
+            Console.WriteLine("Archived hermit reminder: full visible speaker, original reputation penalty, and one-off notification.");
 
             const string dish = "Would you share the favorite dish of Ezra's villagers?";
             var cooking = new WaterRitualCookingRecipe { Text = dish };
@@ -1075,12 +1294,18 @@ internal static partial class QuestPreviewProbe
             schematic.HandleEvent(new PrepareTextEvent { Text = display.Clear().Append("=recipe=") });
             Check(display.ToString() == (chinese ? "[{{W|物品改装}}] - {{C|{{G|强化}}}}" + StatusMark
                 : "[{{W|Item mod}}] - {{C|{{G|强化}}}}"), "Ritual crafting choice lost the mod's markup: " + display);
+            VerifyWaterRitualBuildOffer(chinese, name);
 
+            var giftItem = new GameObject { Render = new Render { DisplayName = "{{W|手杖}}〔本轮〕" } };
+            var circle = new GameObject { Render = new Render { DisplayName = "{{Y|圣环}}〔本轮〕" } };
+            GC.SuppressFinalize(giftItem);
+            GC.SuppressFinalize(circle);
+            giftItem.SetBlueprint(new GameObjectBlueprint { Name = "Ritual gift fixture" });
+            circle.SetBlueprint(new GameObjectBlueprint { Name = "Ritual circle fixture" });
             foreach (var (hook, args, zh, en) in new (string, object[], string, string)[] {
-                ("Gift", new object[] { "They gift", " you ", "the {{W|手杖}}", "!" }, name + "送给你{{W|手杖}}！", "They gift you the {{W|手杖}}!"),
+                ("Gift", new object[] { "They gift", " you ", "the staff", "!", new WaterRitualBuyItem { Item = giftItem } }, name + "送给你{{W|手杖}}！", "They gift you the staff!"),
                 ("Joined", new object[] { "They join", " you!" }, name + "加入了你的队伍！", "They join you!"),
-                ("Circle", new object[] { "You receive ", "an {{Y|圣环}}", "!" }, "你收到了{{Y|圣环}}！", "You receive an {{Y|圣环}}!"),
-                ("CraftItem", new object[] { "They teach", " you to craft ", "{{W|手杖}}", "." }, name + "教会了你如何制作{{W|手杖}}。", "They teach you to craft {{W|手杖}}."),
+                ("Circle", new object[] { "You receive ", "a circle", "!", circle }, "你收到了{{Y|圣环}}！", "You receive a circle!"),
                 ("CraftMod", new object[] { "They teach", " you to craft the item modification {{W|", "{{G|强化}}", "}}.", schematic }, name + "教会了你如何制作物品改装{{W|{{G|强化}}}}。", "They teach you to craft the item modification {{W|{{G|强化}}}}."),
                 ("MutationLesson", new object[] { new[] { "Despite your genetic limitations, ", "they teach", " you to improvise {{M|", "心灵感应", "}}!" } }, "尽管你的基因有所限制，" + name + "还是教会了你如何施展{{M|心灵感应}}！", "Despite your genetic limitations, they teach you to improvise {{M|心灵感应}}!"),
                 ("SkillStory", new object[] { "Talking to ", "the Watcher", " rouses in you an inert truth." },
@@ -1090,9 +1315,21 @@ internal static partial class QuestPreviewProbe
                 Check(Call(hook, args) == (chinese ? zh + StatusMark : en), "Water ritual reward binding diverged for " + hook + ": " + Call(hook, args));
             const string mental = "=subject.T= =verb:grab= your hand and you close your eyes. You find =player.reflexive= in a darkling thicket. =subject.T= =verb:tug= you over roots of braided nether, until finally you stumble into a glade. Others are here. You take their hands as =subject.t= took yours.\n\nAfter a moment or an eon, you awaken knowing =mutation.name=.";
             string narration = Call("MentalNarration", mental);
-            string rendered = narration.StartReplace().SetSubject(speaker).SetArgument("mutation.name", "{{M|心灵感应}}").StripColors().ToString();
-            Check(chinese ? rendered.StartsWith(bareName + "握住你的手。") && rendered.Contains("领悟了心灵感应。")
-                && rendered.EndsWith(StatusMark) : narration == mental, "Random mental mutation lost the speaker, mutation or native wording: " + rendered);
+            var mutation = new MutationEntry { Name = "ArchiveTelepathyFixture", BaseDisplayName = "心灵感应〔本轮〕" };
+            var mentalRitual = new WaterRitualRandomMutation { Message = mental, Entry = mutation };
+            string mutationName = Call("MutationName", mutation, mentalRitual);
+            string rendered = narration.StartReplace().SetSubject(speaker)
+                .SetArgument("mutation.name", "{{M|" + mutationName + "}}").StripColors().ToString();
+            Check(chinese ? mutationName == "心灵感应" && rendered.StartsWith(bareName + "握住你的手。")
+                && rendered.Contains("领悟了心灵感应。") && rendered.EndsWith(StatusMark)
+                : narration == mental && mutationName == mutation.Name,
+                "Random mental mutation lost the speaker, mutation or native wording: " + rendered);
+            const string authoredMental = "An authored lesson in =mutation.name=.";
+            mentalRitual.Message = authoredMental;
+            Check(Call("MentalNarration", authoredMental) == authoredMental
+                && Call("MutationName", mutation, mentalRitual) == mutation.Name,
+                "The original mutation key did not survive an authored message with no localization entry.");
+            Console.WriteLine("Archived water ritual mutation narration: reviewed template, unmarked display name, and authored original key.");
         }
         finally
         {
@@ -1113,6 +1350,105 @@ internal static partial class QuestPreviewProbe
             ritualRecordText = default;
         }
         Console.WriteLine("Water ritual: native opening, journal, both faction summaries, four price tags, refusal routes, recipe text, and reward bindings passed.");
+    }
+
+    private static GameObject ritualBuildSample;
+    private static int ritualBuildDiscards;
+
+    private static bool CaptureRitualBuildSample(string Blueprint, ref GameObject __result)
+    {
+        if (ritualBuildSample?.Blueprint != Blueprint)
+            return true;
+        __result = ritualBuildSample;
+        return false;
+    }
+
+    private static bool DiscardRitualBuildSample(GameObject __instance, ref bool __result)
+    {
+        if (!ReferenceEquals(__instance, ritualBuildSample))
+            return true;
+        ritualBuildDiscards++;
+        __result = true;
+        return false;
+    }
+
+    private static void VerifyWaterRitualBuildOffer(bool chinese, string speaker)
+    {
+        var fixture = new Harmony("qud.zh.fixture.ritual-build-schematic");
+        var sample = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.CreateSample), new[] { typeof(string) });
+        var discard = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Obliterate));
+        fixture.Patch(sample, prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(CaptureRitualBuildSample)));
+        fixture.Patch(discard, prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(DiscardRitualBuildSample)));
+        fixture.Patch(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.PlayWorldOrUISound)),
+            prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(SkipConsumedUi)));
+        ritualBuildSample = CookbookObject("Torch", "torch");
+        ritualBuildSample.Render.ParentObject = ritualBuildSample;
+        ritualBuildSample.PronounSetName = "";
+        ritualBuildDiscards = 0;
+        var recipeList = TinkerData.KnownRecipes;
+        var record = WaterRitual.Record;
+        string faction = WaterRitual.RecordFaction.Name;
+        float reputation = The.Game.PlayerReputation.ReputationValues[faction];
+        int blueprints = record.numBlueprints;
+        const string pluralGender = "fixture-ritual-blueprint-plural";
+        bool hadGender = Gender.Genders.TryGetValue(pluralGender, out var priorGender);
+        var priorListener = ConversationUI.Listener;
+        try
+        {
+            ConversationUI.Listener = The.Player;
+            var recipe = new WaterRitualTinkeringRecipe { Data = new TinkerData { Type = "Build", Blueprint = "Torch" } };
+            using var text = TextBuilder.Get();
+            foreach (var (source, expected) in new[] { ("torch", chinese ? "火炬" : "torches"), ("fixture tool", "fixture tools") })
+            {
+                ritualBuildSample.Render.DisplayName = source;
+                recipe.HandleEvent(new PrepareTextEvent { Text = text.Clear().Append("Learn =recipe=.") });
+                Check(text.ToString() == "Learn " + expected + "." && ritualBuildSample.Render.DisplayName == source
+                    && recipe.Data.Blueprint == "Torch", "The ritual build choice lost its sample label, plural or source identity: " + text);
+            }
+            Check(ritualBuildDiscards == 2, "The original water ritual sample cleanup did not run exactly once per preview.");
+            Console.WriteLine("Ritual build schematic archive: native sample, reviewed blueprint name, authored plural and cleanup.");
+
+            const string oldRecipeName = "raw recipe torches";
+            recipe.Reputation = 4;
+            recipe.Data.DisplayName = oldRecipeName;
+            Gender.Genders[pluralGender] = new Gender(pluralGender, _Plural: true);
+            TinkerData.KnownRecipes = new List<TinkerData>();
+            The.Game.PlayerReputation.ReputationValues[faction] = 40;
+            foreach (bool plural in new[] { false, true })
+            {
+                record.numBlueprints = 1;
+                ritualBuildSample.GenderName = plural ? pluralGender : "neuter";
+                ritualBuildSample.Render.DisplayName = plural ? "{{G|标本火炬}}〔本轮〕" : "torch";
+                Check(ritualBuildSample.IsPlural == plural, "The ritual sample did not reach its original plurality branch.");
+                lastPopup = null;
+                recipe.HandleEvent(new EnteredElementEvent());
+                string expectedItem = plural ? "{{G|标本火炬}}" : "火炬";
+                string originalItem = plural ? oldRecipeName : "torches";
+                Check(chinese ? lastPopup == speaker + "教会了你如何制作" + expectedItem + "。" + StatusMark
+                    : lastPopup?.EndsWith(" you to craft " + originalItem + ".", StringComparison.Ordinal) == true,
+                    "The ritual crafting confirmation lost the sample name or original English: " + lastPopup);
+                Check(record.numBlueprints == 0 && recipe.Data.DisplayName == oldRecipeName
+                    && TinkerData.KnownRecipes.All(x => ReferenceEquals(x, recipe.Data)),
+                    "The ritual crafting confirmation changed the recipe or available blueprint count.");
+            }
+            Check(TinkerData.KnownRecipes.Count == 2 && ritualBuildDiscards == 4
+                && The.Game.PlayerReputation.ReputationValues[faction] == 32,
+                "The ritual crafting confirmation changed registration order, sample cleanup, or reputation cost.");
+            Console.WriteLine("Ritual crafting lesson archive: original sample, two plurality paths, item markup, reputation cost and cleanup.");
+        }
+        finally
+        {
+            if (hadGender)
+                Gender.Genders[pluralGender] = priorGender;
+            else
+                Gender.Genders.Remove(pluralGender);
+            record.numBlueprints = blueprints;
+            The.Game.PlayerReputation.ReputationValues[faction] = reputation;
+            TinkerData.KnownRecipes = recipeList;
+            ritualBuildSample = null;
+            ConversationUI.Listener = priorListener;
+            fixture.UnpatchAll(fixture.Id);
+        }
     }
 
     private static void VerifySpindleCouncil(bool chinese)
@@ -1374,42 +1710,12 @@ internal static partial class QuestPreviewProbe
         System.Console.WriteLine("Battle report: original conversation insertion, zero, one and multiple casualties, native counts and colors.");
     }
 
-    private static void VerifyPreacherSermons(bool chinese, GameObject player, GameObject speaker, string workshop)
+    private static void VerifyPreacherSermons(bool chinese, GameObject player, GameObject speaker,
+        string catalog, string stock, string auditDirectory)
     {
-        var creatures = XDocument.Load(Path.Combine(workshop, "Creatures.xml"));
-        var books = XDocument.Load(Path.Combine(workshop, "Books.xml"));
-        const string englishPrefix = "The preacher says, {{W|'";
         speaker.Physics._Temperature = 25;
         speechAudible = true;
-        foreach (string book in new[] { "Preacher1", "Preacher2", "Preacher3", "Preacher4", "HighSermon" })
-        {
-            string asset = book == "HighSermon" ? "High Priest Eschelstadt" : "Mechanimist Preacher " + book[^1];
-            var overlay = creatures.Descendants("object").Single(n => (string)n.Attribute("Name") == asset)
-                .Elements("part").Single(n => (string)n.Attribute("Name") == "Preacher");
-            string[] lines = chinese ? books.Descendants("book").Single(n => (string)n.Attribute("ID") == book)
-                .Elements("page").Take(2).Select(n => n.Value.Trim()).ToArray() : new[] { "First line.", "Second line..." };
-            var sermon = new Preacher {
-                ParentObject = speaker, Book = book, inOrder = true, Lines = lines,
-                Prefix = chinese ? (string)overlay.Attribute("Prefix") : englishPrefix,
-            };
-            int seed = Enumerable.Range(0, 10).First(i => new Random(i).Next(0, 2) == 0);
-            Stat.Rnd = new Random(seed);
-            foreach (bool dialog in new[] { false, true })
-            {
-                string line = lines[dialog ? 1 : 0];
-                lastPopup = null;
-                stepOutput.Clear();
-                speechParticles.Clear();
-                sermon.PreacherHomily(dialog ? player : null, dialog);
-                string expected = chinese ? "布道者说道：{{W|「" + line + "」}}" + StatusMark : englishPrefix + line + "'}}";
-                string particleLine = line.EndsWith(".") && !line.EndsWith("...") ? line[..^1] : line;
-                string particle = chinese ? "{{W|「" + particleLine + "」}}" + StatusMark : "{{W|'" + particleLine + "'}}";
-                Check(dialog ? lastPopup == expected && stepOutput.Count == 0 && speechParticles.Count == 0
-                    : lastPopup == null && stepOutput.Count == 1 && stepOutput[0].Message == expected
-                        && speechParticles.SequenceEqual(new[] { (particle, true) }),
-                    "Wrong preacher line, order or display channel: " + (lastPopup ?? stepOutput.FirstOrDefault().Message));
-            }
-        }
+        VerifyNativePreacherBooks(chinese, player, speaker, catalog, stock, auditDirectory);
         foreach (var (verb, zh) in new[] { ("yell", "高喊"), ("say", "说道") })
         {
             var generic = new Preacher { ParentObject = speaker, Lines = new[] { "A line." }, Prefix = "=subject.T= =verb:" + verb + "= {{W|'" };
@@ -1431,7 +1737,137 @@ internal static partial class QuestPreviewProbe
         Check(lastPopup == null && speechParticles.Count == 0 && stepOutput.Count == 1
             && stepOutput[0].Message == (chinese ? "你听见有人低声嘟囔，听不清在说什么。" + StatusMark : "You hear inaudible mumbling."),
             "Wrong frozen preacher fallback: " + stepOutput.FirstOrDefault().Message);
-        Console.WriteLine("Preacher: five Workshop book and creature wrappers, original dialogue, log and particle routes, and custom/frozen fallback passed.");
+        Console.WriteLine("Preacher wrappers: default shout, custom say, unrecognized wrapper and default frozen message.");
+    }
+
+    private static void VerifyNativePreacherBooks(bool chinese, GameObject player, GameObject speaker,
+        string catalog, string stock, string auditDirectory)
+    {
+        string directory = Path.GetDirectoryName(catalog);
+        string overlay = Path.Combine(directory, "QudZhBase.Books.xml");
+        if (!File.Exists(overlay))
+            return;
+        var assets = new[] { ("Preacher1", "Mechanimist Preacher 1"), ("Preacher2", "Mechanimist Preacher 2"),
+            ("Preacher3", "Mechanimist Preacher 3"), ("Preacher4", "Mechanimist Preacher 4"),
+            ("HighSermon", "High Priest Eschelstadt"), ("Quotes", (string)null) };
+        var configured = LoadConfiguredNotices(chinese, stock, Path.Combine(directory, "QudZhBase.Objects.xml"),
+            assets.Where(row => row.Item2 != null).Select(row => row.Item2).ToHashSet());
+        var roots = (Dictionary<string, List<DataFile>>)AccessTools.Field(typeof(DataManager), "XMLFilesByRoot").GetValue(null);
+        var cache = AccessTools.Method(typeof(DataManager), "CacheFile");
+        var mod = Blank<ModInfo>();
+        mod.ID = "hallelujahjeff_qud_zh_harmony_preview";
+        mod.Manifest = new ModManifest();
+        bool hadBooks = roots.Remove("books", out var previous);
+        var oldBooks = BookUI.Books;
+        var corpusField = AccessTools.Field(typeof(BookUI), "IncludeCorpusData");
+        object oldCorpus = corpusField.GetValue(null);
+        var lineIndex = AccessTools.Field(typeof(Preacher), "Line");
+        void Reset()
+        {
+            lastPopup = null;
+            stepOutput.Clear();
+            speechParticles.Clear();
+        }
+        try
+        {
+            string original = Path.Combine(stock, "Books.xml");
+            cache.Invoke(null, new object[] { original, null });
+            cache.Invoke(null, new object[] { overlay, mod });
+            var indexed = DataManager.GetXMLFilesWithRoot("books");
+            indexed.Sort();
+            Check(indexed.Count == (chinese ? 2 : 1) && indexed[0].Path == original
+                && (!chinese || indexed[1].Path == overlay), "Native Books.xml did not select its language or precedence.");
+            BookUI.Books = new Dictionary<string, BookInfo>();
+            BookUI.InitBooks();
+            using var receipt = new StreamWriter(Path.Combine(auditDirectory, "harmony-preacher-books-" + (chinese ? "zh" : "en") + ".jsonl"));
+            int total = 0;
+            foreach (var (book, asset) in assets)
+            {
+                Preacher Native() => asset == null ? new Preacher { ParentObject = speaker }
+                    : InitializeConfiguredPart(configured[asset], new Preacher { ParentObject = speaker });
+                var sermon = Native();
+                var reader = Native();
+                var pages = BookUI.Books[book];
+                int count = pages.Texts.Count;
+                total += count;
+                Check(sermon.Book == book && sermon.inOrder == (asset != null) && sermon.Lines == null
+                    && sermon.GetCount() == count, "The original preacher did not read each page of " + book);
+                var outputs = new (string Line, string Log, string Popup, string Particle)[count];
+                string subject = "=subject.name=".StartReplace().SetSubject(speaker).ToString();
+                string englishPrefix = sermon.Prefix.StartReplace().SetSubject(speaker).ToString();
+                string chinesePrefix = asset == null ? subject + "高喊：" : "布道者说道：";
+                foreach (bool dialog in new[] { false, true })
+                {
+                    lineIndex.SetValue(sermon, -1);
+                    for (int i = 0; i < count; i++)
+                    {
+                        lineIndex.SetValue(reader, i);
+                        string read = reader.GetLineText();
+                        string line = read.StartReplace().SetSubject(speaker).ToString();
+                        int seed = Enumerable.Range(0, 512).First(s => new Random(s).Next(0, count) == i);
+                        Stat.Rnd = new Random(seed);
+                        var reference = new Random(seed);
+                        if (!sermon.inOrder || i == 0)
+                            Check(reference.Next(0, count) == i, "Wrong native preacher seed.");
+                        Reset();
+                        sermon.PreacherHomily(dialog ? player : null, dialog);
+                        string expected = chinese ? chinesePrefix + "{{W|「" + line + "」}}" + StatusMark : englishPrefix + line + "'}}";
+                        string particleLine = line.EndsWith(".") && !line.EndsWith("...") ? line[..^1] : line;
+                        string expectedParticle = chinese ? "{{W|「" + particleLine + "」}}" + StatusMark : "{{W|'" + particleLine + "'}}";
+                        Check(dialog ? lastPopup == expected && stepOutput.Count == 0 && speechParticles.Count == 0
+                            : lastPopup == null && stepOutput.Count == 1 && stepOutput[0].Message == expected
+                                && speechParticles.SequenceEqual(new[] { (expectedParticle, true) }),
+                            "Wrong native page, order or display channel: " + book + "/" + i + " / " + (lastPopup ?? stepOutput.FirstOrDefault().Message));
+                        Check((int)lineIndex.GetValue(sermon) == (sermon.inOrder ? (i + 1) % count : i)
+                            && Stat.Rnd.Next() == reference.Next(), "The native preacher draw count or wrap changed.");
+                        if (dialog)
+                            outputs[i].Popup = lastPopup;
+                        else
+                            outputs[i] = (read, stepOutput[0].Message, null, speechParticles[0].Text);
+                    }
+                }
+                for (int i = 0; i < count; i++)
+                {
+                    var (line, log, popup, particle) = outputs[i];
+                    receipt.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                    {
+                        book, index = i + 1, raw = pages.Texts[i], line, log, popup, particle,
+                    }));
+                }
+
+                speechAudible = false;
+                speaker.Physics._Temperature = speaker.Physics.BrittleTemperature;
+                Reset();
+                sermon.PreacherHomily(null, false);
+                Check(lastPopup == null && stepOutput.Count == 0 && speechParticles.Count == 0,
+                    "An inaudible frozen preacher exposed a line: " + book);
+                speechAudible = true;
+                sermon.PreacherHomily(null, false);
+                string frozen = asset == null && chinese ? "你听见有人低声嘟囔，听不清在说什么。" + StatusMark : sermon.Frozen;
+                Check(lastPopup == null && speechParticles.Count == 0 && stepOutput.Count == 1
+                    && stepOutput[0].Message == frozen, "The original frozen log did not use the configured text: " + book);
+                Reset();
+                sermon.PreacherHomily(player, true);
+                Check(lastPopup == null && speechParticles.Count == 0 && stepOutput.Count == 1
+                    && stepOutput[0].Message == frozen, "A frozen NPC interaction did not retain the original log route: " + book);
+                receipt.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                {
+                    book, blueprint = asset, raw = sermon.Frozen, output = frozen,
+                }));
+                speaker.Physics._Temperature = 25;
+            }
+            Check(total == 102, "The original sermon and quotation inventory changed.");
+        }
+        finally
+        {
+            BookUI.Books = oldBooks;
+            corpusField.SetValue(null, oldCorpus);
+            roots.Remove("books");
+            if (hadBooks)
+                roots.Add("books", previous);
+            speaker.Physics._Temperature = 25;
+        }
+        Console.WriteLine("Preacher: 102 native book pages and six frozen branches through original dialogue, log and particle routes.");
     }
 
     private static void VerifyConversationItemReceipt(bool chinese, GameObject player)
@@ -1651,17 +2087,33 @@ internal static partial class QuestPreviewProbe
         System.Console.WriteLine("Conversation quest tags: all five original branches, white markup and authored overrides verified.");
     }
 
-    private static bool CancelReshephSecretChoices(IReadOnlyList<string> Options, bool AllowEscape, ref List<(int, int)> __result)
+    private static bool PickReshephSecretChoices(IReadOnlyList<string> Options, bool AllowEscape, ref List<(int, int)> __result)
     {
         Check(AllowEscape, "Sharing a secret no longer allows cancellation.");
         lastReshephSecretOptions = Options.ToArray();
-        __result = null;
+        __result = reshephSelection;
         return false;
     }
 
     private static string[] lastReshephSecretOptions;
+    private static List<(int, int)> reshephSelection;
+    private static readonly List<(string Stage, string Text, bool Logged, int Amount)> ReshephFeedback = new();
 
-    private static void VerifyReshephSecretChoices(bool chinese)
+    private static bool CaptureReshephPopup(string Message, bool LogMessage)
+    {
+        ReshephFeedback.Add(("popup", Message, LogMessage, 0));
+        return false;
+    }
+
+    private static bool CaptureReshephXP(GameObject __instance, GameObject InfluencedBy, int Amount, ref int __result)
+    {
+        Check(__instance == The.Player && InfluencedBy == The.Speaker, "Sharing a secret changed the experience recipient or attribution.");
+        ReshephFeedback.Add(("xp", null, false, Amount));
+        __result = Amount;
+        return false;
+    }
+
+    private static void VerifyReshephSecretChoices(bool chinese, string catalog)
     {
         var priorCore = XRLCore.Core;
         var priorNotes = JournalAPI.SultanNotes;
@@ -1698,7 +2150,7 @@ internal static partial class QuestPreviewProbe
             core.Game.StringGameState["soldcultist_" + gospels[0].id] = "1";
             JournalAPI.SultanNotes[1].Revealed = false;
             hooks.Patch(AccessTools.Method(typeof(Popup), nameof(Popup.PickSeveral)),
-                prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), nameof(CancelReshephSecretChoices))));
+                prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), nameof(PickReshephSecretChoices))));
             Check(!new GiveReshephSecret().HandleEvent(new EnterElementEvent()), "Cancelling secret sharing changed the stock event result.");
             Check(lastReshephSecretOptions.SequenceEqual(JournalAPI.SultanNotes.Skip(2).Select(n => n.Text))
                 && core.Game.StringGameState.Keys.Count(k => k.StartsWith("soldcultist_", StringComparison.Ordinal)) == 1,
@@ -1714,6 +2166,15 @@ internal static partial class QuestPreviewProbe
             Check(JournalAPI.SultanNotes.Single(n => n.EventID == appointment.id).Text == expected
                 && appointment.GetEventProperty("region") == originalRegion,
                 "The generated appointment secret changed its year, prose or region identity: " + appointment.GetEventProperty("gospel"));
+            string standalone = Path.Combine(Path.GetDirectoryName(catalog), "QudZhBase.Strings.zh.xml");
+            if (File.Exists(standalone))
+            {
+                var mod = Blank<ModInfo>();
+                mod.ID = ScopedStringLoadPatch.ModId;
+                WithProbeStringLayer(chinese, () => new[] { standalone },
+                    () => VerifyReshephSecretFeedback(chinese, hooks), mod, standaloneOnly: true);
+                System.Console.WriteLine("Resheph feedback archive: stock refusal, singular and plural success, color, shared flags, and XP order.");
+            }
         }
         finally
         {
@@ -1724,5 +2185,73 @@ internal static partial class QuestPreviewProbe
             lastReshephSecretOptions = null;
         }
         System.Console.WriteLine("Resheph secret choices: 16 stock-generated gospels, year and region rendering, hidden and shared notes, order and cancellation verified.");
+    }
+
+    private static void VerifyReshephSecretFeedback(bool chinese, Harmony hooks)
+    {
+        var priorNotes = JournalAPI.SultanNotes;
+        var priorGenders = Gender.Genders;
+        var priorPronouns = PronounSet.DefaultPlayer;
+        var priorSpeaker = ConversationUI.Speaker;
+
+        GameObject Person(string name)
+        {
+            var obj = CookbookObject(name, name);
+            obj.GenderName = "neuter";
+            obj.PronounSetName = "";
+            obj.Physics = new Physics { ParentObject = obj };
+            obj.SetIntProperty("ProperNoun", 1);
+            return obj;
+        }
+
+        void Hook(Type owner, string target, string prefix)
+            => hooks.Patch(AccessTools.Method(owner, target),
+                prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), prefix)) { priority = Priority.First });
+        try
+        {
+            Gender.Genders = new StringMap<Gender> { ["neuter"] = new Gender("neuter") };
+            PronounSet.DefaultPlayer = new PronounSet(_PossessiveAdjective: "your");
+            string guide = chinese ? "导游" : "Guide";
+            The.Game.Player = new GamePlayer { _Body = Person(chinese ? "旅人" : "Traveler") };
+            ConversationUI.Speaker = Person("{{G|" + guide + "}}");
+            Hook(typeof(Popup), nameof(Popup.Show), nameof(CaptureReshephPopup));
+            Hook(typeof(GameObject), nameof(GameObject.AwardXP), nameof(CaptureReshephXP));
+
+            var share = new GiveReshephSecret();
+            lastReshephSecretOptions = null;
+            JournalAPI.SultanNotes = new List<JournalSultanNote>();
+            string refusal = chinese ? "你没有关于雷谢夫生平的未分享秘密。"
+                : "You do not have any unshared secrets about the life of Resheph.";
+            Check(!share.HandleEvent(new EnterElementEvent())
+                && ReshephFeedback.SequenceEqual(new[] { ("popup", refusal, true, 0) }) && lastReshephSecretOptions == null,
+                "Refusing an empty list changed the stock popup or opened a selection: " + string.Join(" / ", ReshephFeedback));
+            JournalAPI.SultanNotes = priorNotes;
+
+            foreach (int count in new[] { 1, 2 })
+            {
+                ReshephFeedback.Clear();
+                reshephSelection = Enumerable.Range(0, count).Select(index => (index, 1)).ToList();
+                var candidates = JournalAPI.GetKnownNotesForResheph(note => !GiveReshephSecret.IsShared(note));
+                int start = JournalAPI.GetKnownNotesForResheph(GiveReshephSecret.IsShared).Count + 1;
+                int xp = Enumerable.Range(start, count).Sum(QudHistoryHelpers.GetReshephGospelXP);
+                string success = chinese ? $"你和{guide}一同琢磨了这 {count} 桩秘闻，颇有收获。"
+                    : "You muse over the " + (count == 1 ? "secret" : "secrets") + " with " + guide + " and gain some insight.";
+                string experience = chinese ? "你获得了 {{C|" + xp + "}} 点经验。" : "You gain {{C|" + xp + "}} XP.";
+                Check(share.HandleEvent(new EnterElementEvent())
+                    && ReshephFeedback.SequenceEqual(new[] { ("popup", success, true, 0), ("popup", experience, false, 0), ("xp", (string)null, false, xp) })
+                    && candidates.Take(count).All(GiveReshephSecret.IsShared)
+                    && candidates.Skip(count).All(note => !GiveReshephSecret.IsShared(note)),
+                    "The stock secret selection changed the text, experience order or flags: " + string.Join(" / ", ReshephFeedback));
+            }
+        }
+        finally
+        {
+            ConversationUI.Speaker = priorSpeaker;
+            JournalAPI.SultanNotes = priorNotes;
+            Gender.Genders = priorGenders;
+            PronounSet.DefaultPlayer = priorPronouns;
+            ReshephFeedback.Clear();
+            reshephSelection = null;
+        }
     }
 }

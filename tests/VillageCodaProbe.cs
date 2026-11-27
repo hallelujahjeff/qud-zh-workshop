@@ -1,26 +1,164 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using HallelujahJeff.QudZhWorkshopProbe;
 using HarmonyLib;
 using HistoryKit;
 using Qud.API;
 using XRL;
+using XRL.Annals;
 using XRL.Collections;
 using XRL.Core;
 using XRL.Language;
 using XRL.Rules;
 using XRL.UI;
 using XRL.World;
+using XRL.World.Anatomy;
 using XRL.World.Conversations;
 using XRL.World.Parts;
 using XRL.World.ZoneBuilders;
+using EndGame = XRL.World.Conversations.Parts.EndGame;
 using Strings = XRL.Language.Strings;
 
 internal static partial class QuestPreviewProbe
 {
+    private static readonly List<string> codaWorshipSpice = new();
+
+    private static bool DrawCodaWorshipSpice(HistoricEvent __instance, string s, ref string __result)
+    {
+        if (__instance is not CodaWorships)
+            return true;
+        codaWorshipSpice.Add(s);
+        __result = s == "<spice.commonPhrases.profanity.!random> toward " ? "profanity toward " : "wisdom";
+        return false;
+    }
+
+    private static void VerifyCodaWorshipsArchive(bool chinese, string catalog)
+    {
+        string standalone = Path.Combine(Path.GetDirectoryName(catalog), "QudZhBase.Strings.zh.xml");
+        if (!File.Exists(standalone))
+            return;
+        var locale = Blank<ModInfo>();
+        locale.ID = ScopedStringLoadPatch.ModId;
+        var fixture = new Harmony("qudzh.verify.coda-worship-spice");
+        var prior = (Stat.Rnd, Stat.Rnd4);
+        try
+        {
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(HistoricEvent), nameof(HistoricEvent.ExpandString), new[] { typeof(string) }),
+                prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(DrawCodaWorshipSpice)));
+            WithProbeStringLayer(chinese, () => new[] { standalone, catalog }, () =>
+            {
+                Stat.Rnd = new Random(21);
+                Stat.Rnd4 = new Random(34);
+                var history = new History(0, new Random(55));
+                string sultanName = chinese ? "{{R|苏丹}}" : "{{R|Sultan}}";
+                string villageName = chinese ? "{{C|麦田村}}" : "{{C|Wheat Village}}";
+                string objectName = chinese ? "{{Y|太阳}}" : "{{Y|Sun}}";
+                var sultan = history.CreateEntity("CodaSultan", 0);
+                sultan.ApplyEvent(new SetEntityProperties(new Dictionary<string, string> { ["name"] = sultanName },
+                    new Dictionary<string, string>()));
+                var village = history.CreateEntity("fixture-coda-worship", 0);
+                village.ApplyEvent(new SetEntityProperties(new Dictionary<string, string> { ["name"] = villageName,
+                    ["defaultSacredThing"] = objectName }, new Dictionary<string, string>()));
+                var record = new CodaWorships();
+                codaWorshipSpice.Clear();
+                village.ApplyEvent(record, 0);
+                string expected = chinese
+                    ? villageName + "的居民透过" + objectName + "，体会到" + sultanName + "的智慧。" + StatusMark
+                    : "The wisdom of " + sultanName + " was revealed to the people of " + villageName + " through " + objectName + ".";
+                string raw = "profanity toward " + sultanName;
+                var consumer = AccessTools.DeclaredMethod(typeof(VillageCoda), nameof(VillageCoda.GenerateVillageEntity));
+                var resolver = AccessTools.DeclaredMethod(typeof(CodaProverbArchivePatch), nameof(CodaProverbArchivePatch.Profane));
+                Check(codaWorshipSpice.SequenceEqual(new[] { "<spice.commonPhrases.profanity.!random> toward ",
+                    "<spice.instancesOf.divineFeeling.!random>" }) && record.GetListProperties("sacredThings").Single() == sultanName
+                    && record.GetListProperties("profaneThings").Single() == raw
+                    && record.GetListProperties("Gospels").Single() == expected + "|" + record.id
+                    && CodaProverbArchivePatch.Profane(raw, record) == (chinese ? "对" + sultanName + "的亵渎" + StatusMark : raw)
+                    && CodaProverbArchivePatch.Profane("different custom entry", record) == "different custom entry"
+                    && PatchProcessor.GetCurrentInstructions(consumer).Count(op => op.Calls(resolver)) == 1,
+                    "The Coda worship event lost the original draws, history ID, raw sacred/profane values or their display.");
+            }, locale, standaloneOnly: true);
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            (Stat.Rnd, Stat.Rnd4) = prior;
+            codaWorshipSpice.Clear();
+        }
+        Console.WriteLine("Coda worship archive: original gospel and proverb slots, random draws, event ID, markup and fallback.");
+    }
+
+    private static void VerifyCodaMechanicalGolemArchive(bool chinese, string catalog)
+    {
+        string standalone = Path.Combine(Path.GetDirectoryName(catalog), "QudZhBase.Strings.zh.xml");
+        if (!File.Exists(standalone))
+            return;
+        var locale = Blank<ModInfo>();
+        locale.ID = ScopedStringLoadPatch.ModId;
+        var generator = AccessTools.DeclaredMethod(typeof(VillageCoda), nameof(VillageCoda.GenerateMechanicalGolem));
+        var remember = AccessTools.DeclaredMethod(typeof(CodaMechanicalGolemArchivePatch), nameof(CodaMechanicalGolemArchivePatch.Remember));
+        Check(PatchProcessor.GetCurrentInstructions(generator).Count(op => op.Calls(remember)) == 1,
+            "The original mechanical golem generator did not preserve its selected body blueprint.");
+        var factoryField = AccessTools.Field(typeof(GameObjectFactory), "_Factory");
+        object previous = factoryField.GetValue(null);
+        var factory = Blank<GameObjectFactory>();
+        var body = new GameObjectBlueprint { Name = "Baboon Hero 1" };
+        factory.Blueprints = new Dictionary<string, GameObjectBlueprint> { [body.Name] = body };
+        try
+        {
+            factoryField.SetValue(null, factory);
+            WithProbeStringLayer(chinese, () => new[] { standalone, catalog }, () =>
+            {
+                var create = AccessTools.DeclaredMethod(typeof(EndGame), nameof(EndGame.CreatePlayer));
+                var show = AccessTools.DeclaredMethod(typeof(CodaPlayerShortDescriptionArchivePatch), nameof(CodaPlayerShortDescriptionArchivePatch.Present));
+                Check(PatchProcessor.GetCurrentInstructions(create).Count(op => op.Calls(show)) == 1,
+                    "The original non-ruined Coda player did not bind its native short description.");
+                const string playerRaw = "It's you.";
+                string shortDescription = CodaPlayerShortDescriptionArchivePatch.Present(playerRaw);
+                Check((chinese ? shortDescription == Strings._S("Chargen GameBoot Player Short Description", playerRaw)
+                        && shortDescription.Contains("你") : shortDescription == playerRaw)
+                    && CodaPlayerShortDescriptionArchivePatch.Present("An authored description.") == "An authored description.",
+                    "The Coda player description lost its native translation or authored fallback.");
+                Console.WriteLine("Coda player archive: original non-ruined description, native translation and English fallback.");
+                const string raw = "mechanical baboon hero";
+                var golem = CookbookObject("Mechanical Golem", raw);
+                golem.Render.Tile = "native tile";
+                CodaMechanicalGolemArchivePatch.Remember(golem, body);
+                var display = new GetDisplayNameEvent { Object = golem, Visible = true, AsIfKnown = true };
+                var builder = display.DB;
+                builder.Object = golem;
+                builder.AddBase(raw);
+                string shown = display.ProcessFor(golem);
+                Check((chinese ? NativeParameterReplacers.StripRoundMarks(shown) == "机械狒狒英雄" : shown == raw)
+                    && golem.Render.DisplayName == raw && golem.Render.Tile == "native tile"
+                    && golem.GetStringProperty("QudL10nCodaGolemBlueprint") == body.Name,
+                    "The golem display lost the selected body, raw name, or native tile.");
+                display.ForSort = true;
+                Check(display.ProcessFor(golem) == raw && builder.ToString() == raw,
+                    "The localized golem display changed the original sort name or undecorated builder output.");
+                display.ForSort = false;
+                factory.Blueprints.Remove(body.Name);
+                Check(display.ProcessFor(golem) == raw, "A missing golem body blueprint acquired a translated name.");
+                factory.Blueprints.Add(body.Name, body);
+
+                const string custom = "{{C|custom golem name}}";
+                golem.Render.DisplayName = custom;
+                builder.Clear();
+                builder.AddBase(custom);
+                Check(display.ProcessFor(golem) == custom, "A custom golem name was replaced.");
+            }, locale, standaloneOnly: true);
+        }
+        finally
+        {
+            factoryField.SetValue(null, previous);
+        }
+        Console.WriteLine("Coda mechanical golem archive: original producer, selected blueprint, raw name, tile and authored fallback.");
+    }
+
     private static (string Title, string Text, bool PreviouslyRevealed) villageBookView;
     private static (string Text, string Color, string Detail) villageTattooView;
     private static readonly List<string> villageNoticeViews = new();
@@ -158,16 +296,41 @@ internal static partial class QuestPreviewProbe
             foreach (var (title, translated) in new[] { ("History of Old Branch, Vol. XII", "《故枝村史》卷 XII" + StatusMark),
                 ("History of Old Branch", "《故枝村史》" + StatusMark), ("Personal journal", "Personal journal") })
             {
+                bool originalPreface = title != "Personal journal";
                 var bookItem = CookbookObject("Book", title);
-                const string body = "{{w|This book recounts a tale from the history of the village Old Branch.}}\n\nAn earlier chronicle.";
+                const string story = "An earlier chronicle.";
+                string body = originalPreface
+                    ? "{{w|This book recounts a tale from the history of the village Old Branch.}}\n\n" + story
+                    : "{{w|My own account.}}\n\n" + story;
                 var book = bookItem.AddPart(new VillageHistoryBook(title, body, firstNote.ID) { ParentObject = bookItem }, DoRegistration: false);
                 firstNote.Revealed = secondNote.Revealed = false;
                 book.HandleEvent(new InventoryActionEvent { Actor = game.Player.Body, Item = bookItem, Command = "Read" });
                 string shown = chinese ? translated : title;
-                Check(villageBookView == (shown, body, false) && firstNote.Revealed && !secondNote.Revealed
-                    && book.Title == title && bookItem.GetDisplayName(AsIfKnown: true, BaseOnly: true) == shown,
+                string shownBody = chinese && originalPreface
+                    ? "{{w|书里记着故枝村的一桩往事。}}\n\n" + story + StatusMark : body;
+                Check(villageBookView == (shown, shownBody, false) && firstNote.Revealed && !secondNote.Revealed
+                    && book.Title == title && book.Text == body && bookItem.GetDisplayName(AsIfKnown: true, BaseOnly: true) == shown,
                     "A cached original book changed its title identity, body, or read order: " + title + " / " + villageBookView);
             }
+            const string oldNoteText = "In the mystic air of Jeweled Dusk, a circle of farmers clasped hands and sheathed a vinereaper in the moistened soil. From then on, the villagers of Joppa were known as the people of the vine.";
+            var joppaNote = new JournalVillageNote { ID = "JoppaSecret1", VillageID = entity.id,
+                Text = oldNoteText + "|987", EventID = historic.id, History = "" };
+            JournalAPI.VillageNotes.Add(joppaNote);
+            firstNote.Revealed = secondNote.Revealed = false;
+            var cachedItem = CookbookObject("Book", "History of Old Branch");
+            string cachedBody = "{{w|This book recounts a tale from the history of the village Old Branch.}}\n\n" + oldNoteText;
+            var cached = cachedItem.AddPart(new VillageHistoryBook(cachedItem.Render.DisplayName, cachedBody, joppaNote.ID)
+                { ParentObject = cachedItem }, DoRegistration: false);
+            cached.HandleEvent(new InventoryActionEvent { Actor = game.Player.Body, Item = cachedItem, Command = "Read" });
+            string shownNote = NativeParameterReplacers.StripRoundMarks(joppaNote.GetShortText());
+            Check(cached.Text == cachedBody && joppaNote.Text == oldNoteText + "|987"
+                && joppaNote.Revealed && !firstNote.Revealed && !secondNote.Revealed
+                && !villageBookView.PreviouslyRevealed
+                && villageBookView.Text == (chinese ? "{{w|书里记着故枝村的一桩往事。}}\n\n" + shownNote + StatusMark : cachedBody)
+                && (!chinese || shownNote.Contains("藤蔓之民", StringComparison.Ordinal)),
+                "The archived book body lost its linked note, stored text, or reveal order.");
+            JournalAPI.VillageNotes.Remove(joppaNote);
+            Console.WriteLine("Archived village book bodies: linked notes, native preface, authored text, read order and stored English.");
 
             var route = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.VillageStoryDisplayPatch");
             var findClosure = AccessTools.DeclaredMethod(route, "StoryDecorator");
@@ -184,9 +347,13 @@ internal static partial class QuestPreviewProbe
                 villageTattooView = default;
                 callback.Invoke(closure, new[] { subject });
                 var reveal = subject.GetPart<VillageStoryReveal>();
-                Check(villageTattooView == (chinese ? "{{M|故枝}}村往事中的一幕{{C|：" + first + "}}" + StatusMark
-                    : "a scene from the history of the village {{M|Old Branch}}{{C|: " + first + "}}", "&G", "Y")
+                string rawTattoo = CodaTattooArchivePatch.Raw(villageName, firstNote.Text.Split('|')[0]);
+                string expectedTattoo = chinese && builder is VillageBase
+                    ? "{{M|故枝}}村往事中的一幕{{C|：" + first + "}}" + StatusMark : rawTattoo;
+                Check(villageTattooView == (expectedTattoo, "&G", "Y")
                     && reveal.secretId == firstNote.ID && reveal.eventText == first && reveal.style == "tattoo", "The tattoo lost its body, colors or reveal ID: " + villageTattooView);
+                if (builder is VillageCodaBase)
+                    VerifyCodaTattooDescription(chinese, subject, rawTattoo, villageName, first, firstNote);
                 villageTattooView = default;
                 callback.Invoke(closure, new[] { subject });
                 Check(villageTattooView == default && subject.GetPart<VillageStoryReveal>() == reveal, "Existing tattoos received a duplicate story.");
@@ -209,7 +376,7 @@ internal static partial class QuestPreviewProbe
                     var name = new GetDisplayNameEvent();
                     reveal.HandleEvent(name);
                     string adjective = style == "painting" ? (chinese ? "{{painted|彩绘的}}" : "{{painted|painted}}")
-                        : chinese ? "{{engraved|雕饰的}}" : "{{engraved|engraved}}";
+                        : chinese ? "{{engraved|镌刻过的}}" : "{{engraved|engraved}}";
                     Check(name.DB.ContainsKey(adjective), "The original display name did not use its existing style XML: " + adjective);
                 }
             }
@@ -231,6 +398,43 @@ internal static partial class QuestPreviewProbe
             villageNoticeViews.Clear();
         }
         Console.WriteLine("Village books and inscriptions: stock volumes and collections, read order, both tattoo closures and all look styles passed.");
+    }
+
+    private static void VerifyCodaTattooDescription(bool chinese, GameObject subject, string raw, string villageName,
+        string story, JournalVillageNote note)
+    {
+        Check(subject.GetStringProperty(CodaTattooArchivePatch.VillageKey + raw) == villageName
+            && subject.GetStringProperty(CodaTattooArchivePatch.StoryKey + raw) == note.Text.Split('|')[0]
+            && subject.GetStringProperty(CodaTattooArchivePatch.VillageIdKey + raw) == note.VillageID,
+            "Coda's successful tattoo did not retain its native village, story, and provenance.");
+        subject.GenderName = "neuter";
+        subject.PronounSetName = "";
+        subject.Render.ParentObject = subject;
+        var body = subject.AddPart(new Body { ParentObject = subject }, DoRegistration: false);
+        var limb = body._Body = new BodyPart("Arm", "arm", "arm", body) { _ID = 118 };
+        var tattoos = subject.AddPart(new Tattoos { ParentObject = subject }, DoRegistration: false);
+        const string custom = "{{R|authored ivy}}";
+        Check(tattoos.AddTattoo(limb, raw) && tattoos.AddTattoo(limb, custom), "The native tattoo fixture could not save both descriptions.");
+        var stored = tattoos.Descriptions[limb.ID];
+        List<string> presented = CodaTattooArchivePatch.Present(stored, tattoos);
+        string projected = chinese ? "村庄{{M|故枝}}的一段历史{{C|：" + story + "}}" : raw;
+        string shown = tattoos.GetTattoosDescription();
+        Check(presented.SequenceEqual(new[] { projected, custom }) && stored.SequenceEqual(new[] { raw, custom })
+            && shown.Contains(chinese ? "村庄{{M|故枝}}的一段历史" : raw)
+            && shown.Contains(custom) && note.Text == story + "|751",
+            "The native tattoo display lost its story, color, stored text or authored neighbour: " + shown);
+        string language = LanguageLoader.ActiveLanguage;
+        try
+        {
+            Options.Bag.SetValue("Language", "en", false);
+            Check(ReferenceEquals(stored, CodaTattooArchivePatch.Present(stored, tattoos)),
+                "Switching to English used the Chinese tattoo projection.");
+        }
+        finally
+        {
+            Options.Bag.SetValue("Language", language, false);
+        }
+        Console.WriteLine("Coda village tattoos: raw saved story and village identity, native localized display, markup and English fallback.");
     }
 
     private static void VerifyEskhindSonnet(bool chinese, XRLGame game, string catalog)
@@ -256,7 +460,12 @@ internal static partial class QuestPreviewProbe
             Check(sonnet.GetContents().Single().Text == first.Text && game.IntGameState[seed] == advancedSeed,
                 "Reading the same sonnet drew another poem.");
             if (!chinese)
+            {
+                stored.Text = "A custom poem.";
+                Check(ReferenceEquals(sonnet.GetContents().Single(), stored), "An English custom poem was rewritten.");
+                Console.WriteLine("Eskhind sonnet [en]: native seeded poem, original cached rhyme pairs, title and custom fallback.");
                 return;
+            }
             var entries = XElement.Load(catalog).Elements("string").Where(row => ((string)row.Attribute("Context"))?.StartsWith(scope) == true)
                 .GroupBy(row => (string)row.Attribute("Context")).ToDictionary(g => g.Key, g => g.ToList());
             var slots = new[] { (0, 2), (1, 3), (5, 7), (6, 8), (10, 12), (11, 13), (15, 16) };
@@ -279,7 +488,7 @@ internal static partial class QuestPreviewProbe
                 "The saved poem chose different rhymes or changed game state.");
             stored.Text = "A custom poem.";
             Check(ReferenceEquals(sonnet.GetContents().Single(), stored), "A custom poem was rewritten.");
-            Console.WriteLine("Eskhind sonnet: native seeded poem, same cached rhyme pairs, independent title and custom fallback.");
+            Console.WriteLine("Eskhind sonnet [zh]: native seeded poem, same cached rhyme pairs, independent title and custom fallback.");
         }
         finally { (game.ObjectGameState, game.IntGameState) = (priorState, priorSeeds); }
     }
@@ -306,6 +515,7 @@ internal static partial class QuestPreviewProbe
                 && code.Count(op => op.Calls(AccessTools.DeclaredMethod(typeof(ConversationsAPI), nameof(ConversationsAPI.addSimpleRootInformationOption)))) == 2,
                 "Both stock story speakers must use the journal projection: " + village.Name);
         }
+        VerifyVillageStoryReturnChoice(chinese, catalog);
 
         var previousSpeaker = ConversationUI.Speaker;
         var previousRandom = Stat.Rand;
@@ -349,6 +559,40 @@ internal static partial class QuestPreviewProbe
                     seen.Add(draw);
                 }
                 Check(seen.Count == count && loaded.Split('~').Length == count, "Not all original apothecary variants were reached.");
+            }
+            string standalone = Path.Combine(Path.GetDirectoryName(catalog), "QudZhBase.Strings.zh.xml");
+            if (File.Exists(standalone))
+            {
+                const string pool = "{{emote|*beep boop*}}~{{emote|*boop beep*}}~{{emote|*beep boop beep*}}~{{emote|*boop beep boop*}}";
+                const string context = "QudL10n.DialogueFaction.SavedSimpleGreeting";
+                var locale = Blank<ModInfo>();
+                locale.ID = ScopedStringLoadPatch.ModId;
+                WithProbeStringLayer(chinese, () => new[] { standalone, catalog }, () =>
+                {
+                    var seen = new HashSet<string>();
+                    for (int seed = 0; seed < 256 && seen.Count < 4; seed++)
+                    {
+                        Stat.Rand = new Random(seed);
+                        string selected = pool.GetRandomSubstring('~', Trim: true);
+                        int next = Stat.Rand.Next();
+                        string expected = selected;
+                        if (chinese)
+                        {
+                            Check(ScopedStringLoadPatch.TryGet(context, pool + "\n" + selected, out string translated),
+                                "A stock robot greeting was absent from the standalone source.");
+                            expected = NativeParameterReplacers.StripRoundMarks(translated);
+                        }
+                        Check(Prepare(new Node(), pool, seed) == expected && Stat.Rand.Next() == next,
+                            "The stored greeting changed its chosen slot, color or original random draw.");
+                        seen.Add(selected);
+                    }
+                    const string fragment = "{{emote|*beep boop*}}";
+                    const string authored = "{{emote|*fixture cadence*}}";
+                    Check(seen.Count == 4 && GeneratedVillageSpeechPatch.SavedGreeting(fragment, fragment) == fragment
+                        && Prepare(new Node(), authored) == authored,
+                        "An unknown greeting pool used a known fragment's translation.");
+                }, locale, standaloneOnly: true);
+                Console.WriteLine("Archived prepared greetings: full native pool identity, four selected robot emotes and unchanged draw order.");
             }
             foreach (var (raw, choice) in new[] { ("Live and drink.", true), ("Live and drink, tinker.", true),
                 ("*does not react*", false), ("I know a lot about the town!", false) })
@@ -426,6 +670,39 @@ internal static partial class QuestPreviewProbe
             Stat.Rand = previousRandom;
         }
         Console.WriteLine("Village speech: all apothecary draws, warden and tinker greetings, crier and robot colors, six fixed journal stories and raw identity passed.");
+    }
+
+    private static void VerifyVillageStoryReturnChoice(bool chinese, string catalog)
+    {
+        string standalone = Path.Combine(Path.GetDirectoryName(catalog), "QudZhBase.Strings.zh.xml");
+        if (!File.Exists(standalone))
+            return;
+        const string raw = "I have more to ask.";
+        const string question = "Fixture {{W|question}}";
+        const string answer = "Fixture {{C|answer}}";
+        var mod = Blank<ModInfo>();
+        mod.ID = ScopedStringLoadPatch.ModId;
+        WithProbeStringLayer(chinese, () => new[] { standalone }, () =>
+        {
+            var speaker = CookbookObject("Fixture village story speaker", "storyteller");
+            var conversation = new ConversationXMLBlueprint { Name = "Conversation", ID = "FixtureVillageStory" };
+            var start = ConversationsAPI.AddStart(conversation, "Fixture greeting");
+            speaker.AddPart(new ConversationScript { ParentObject = speaker, Blueprint = conversation }, DoRegistration: false);
+            var result = ConversationsAPI.addSimpleRootInformationOption(speaker, question, answer);
+            var inquiry = start.Children.Single(node => node.Name == "Choice");
+            var reply = conversation.Children.Single(node => node.Name == "Node");
+            var back = reply.Children.Single(node => node.Name == "Choice");
+            string TextOf(ConversationXMLBlueprint node) => node.Children.Single(child => child.Name == "Text").Text;
+            string expected = raw;
+            if (chinese)
+                Check(ScopedStringLoadPatch.TryGet("QudL10n.DialogueFaction.Actions", raw, out expected)
+                    && NativeParameterReplacers.StripRoundMarks(expected) == "我还有问题想请教。",
+                    "The standalone resource did not contain the reviewed question choice.");
+            Check(ReferenceEquals(result, conversation) && TextOf(inquiry) == question && inquiry["Target"] == reply.CardinalID
+                && TextOf(reply) == answer && back["Target"] == "Start" && TextOf(back) == expected,
+                "The village information option changed the original question, answer, return target or label: " + TextOf(back));
+        }, mod, standaloneOnly: true);
+        Console.WriteLine("Village information choice: original question and reply graph, Start return target, and bilingual choice label.");
     }
 
     private static void VerifyCodaEndings(bool chinese)

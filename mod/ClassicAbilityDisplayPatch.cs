@@ -41,7 +41,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (template == null)
                 return original;
             string reason = original.Substring(ReasonPrefix.Length, original.Length - ReasonPrefix.Length - ReasonSuffix.Length);
-            return template.StartReplace().SetArgument("reason", reason, Silent: true).ToString();
+            return template.StartReplace()
+                .SetArgument("reason", NativeParameterReplacers.StripRoundMarks(reason), Silent: true).ToString();
         }
 
         internal static void Rewrite(List<CodeInstruction> code)

@@ -57,16 +57,49 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch(typeof(GameObjectUnitAggregate), nameof(GameObjectUnitAggregate.GetDescription))]
     internal static class GolemAggregateRulePatch
     {
-        private static void Postfix(ref string __result)
+        private const string Cloning = "Two golems, each with one-third HP";
+
+        private static void Postfix(GameObjectUnitAggregate __instance, ref string __result)
         {
             if (__result == "+50 to all resists")
                 __result = ClassicInterfaceText.Find("QudL10n.QuestJournal.GolemRules", __result) ?? __result;
+            else if (QuestText.IsChinese && __result == Cloning && __instance.Units?.Count == 2
+                && __instance.Units[0] is GameObjectAttributeUnit { Attribute: "Hitpoints", Value: -66, Percent: true } hp
+                && hp.GetType() == typeof(GameObjectAttributeUnit) && __instance.Units[1]?.GetType() == typeof(GameObjectCloneUnit))
+                __result = ClassicInterfaceText.Find("QudL10n.TMP-G300-007-CLONING-AGGREGATE", Cloning) ?? __result;
         }
     }
 
     [HarmonyPatch(typeof(GameObjectMetachromeUnit), nameof(GameObjectMetachromeUnit.GetDescription))]
     internal static class GolemArmamentDescriptionPatch
     {
+        internal const string EquippedScope = "QudL10n.LOC-006749";
+        internal const string EquippedFrame = "Equipped with =equipment.exactPluralDisplayName=";
+
+        private static string Equipped(string prefix, GameObjectBlueprint equipment)
+            => QuestText.IsChinese && ScopedStringLoadPatch.TryGet(EquippedScope, EquippedFrame, out string frame)
+                ? frame.StartReplace().SetArgument("equipment", equipment).ToString()
+                : prefix + Grammar.Pluralize(equipment.DisplayName());
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var display = AccessTools.DeclaredMethod(typeof(GameObjectBlueprint), nameof(GameObjectBlueprint.DisplayName), Type.EmptyTypes);
+            var plural = AccessTools.DeclaredMethod(typeof(Grammar), nameof(Grammar.Pluralize), new[] { typeof(string) });
+            var join = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+            var sites = Enumerable.Range(0, code.Count - 4).Where(i => code[i].LoadsConstant("Equipped with ")
+                && code[i + 1].IsLdloc() && code[i + 2].Calls(display) && code[i + 3].Calls(plural)
+                && code[i + 4].Calls(join) && PlaceNameGenerationPatch.Unlabelled(code[i + 2])
+                && PlaceNameGenerationPatch.Unlabelled(code[i + 3]) && PlaceNameGenerationPatch.Unlabelled(code[i + 4])).ToArray();
+            if (sites.Length == 1)
+            {
+                int call = sites[0] + 2;
+                code[call] = CodeInstruction.Call(typeof(GolemArmamentDescriptionPatch), nameof(Equipped));
+                code.RemoveRange(call + 1, 2);
+            }
+            return code;
+        }
+
         private static void Postfix(ref string __result)
         {
             const string start = "[GameObjectMetachromeUnit Error: Unknown blueprint '";
@@ -215,13 +248,26 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             yield return AccessTools.Method(typeof(ModDisguise), nameof(ModDisguise.BeingAppliedBy));
         }
 
-        private static string Choice(string raw, string blueprint) => GeneratedBlueprintText.Name(blueprint, raw);
+        private static string Choice(string raw, string blueprint)
+        {
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(raw))
+                return raw;
+            if (raw == "creature")
+                return ScopedStringLoadPatch.TryGet(Scope, raw, out string fallback)
+                    ? NativeParameterReplacers.StripRoundMarks(fallback) : raw;
+            if (string.IsNullOrEmpty(blueprint))
+                return raw;
+            if (ScopedStringLoadPatch.TryGet("QudL10n.ItemEquipment.GeneratedName.Blueprint." + blueprint, raw, out string reviewed))
+                return NativeParameterReplacers.StripRoundMarks(reviewed);
+            return ScopedStringLoadPatch.TryGet("QudNativeReview Item Name " + blueprint, raw, out string native)
+                ? native : raw;
+        }
 
         private static string Appearance(ModDisguise disguise)
         {
             if (QuestText.IsChinese && !string.IsNullOrEmpty(disguise.DisguiseBlueprint)
                 && GameObjectFactory.Factory.Blueprints.TryGetValue(disguise.DisguiseBlueprint, out var blueprint))
-                return Choice(blueprint.GetPartParameter("Render", "DisplayName", Disguised.DefaultDisguiseName), blueprint.Name);
+                return GeneratedBlueprintText.Name(blueprint.Name, blueprint.GetPartParameter("Render", "DisplayName", Disguised.DefaultDisguiseName));
             return disguise.GetDisguiseAppearanceDescription();
         }
 
@@ -232,8 +278,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (QuestText.IsChinese && GameObjectFactory.Factory.Blueprints.TryGetValue(disguise.DisguiseBlueprint, out var blueprint))
             {
                 string raw = blueprint.GetPartParameter("Render", "DisplayName", "creature");
-                string name = raw == "creature" ? ClassicInterfaceText.Compact(Scope, raw) : Choice(raw, blueprint.Name);
-                return CharacterSheetText.Frame(Scope, "TargetClause", ("appearance", name)) ?? native;
+                string name = Choice(raw, blueprint.Name);
+                return CharacterSheetText.Frame(Scope, "TargetClause", ("appearance", NativeParameterReplacers.StripRoundMarks(name))) ?? native;
             }
             return Strings.AssertLocalizationMatch(original, native, context, spammy);
         }

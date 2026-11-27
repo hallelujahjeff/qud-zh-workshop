@@ -261,10 +261,22 @@ internal static partial class QuestPreviewProbe
             stinger.SetVariant("Fixture Stinger");
             Check(stinger.GetDisplayName() == "Fixture venom", "An unknown modded variant label changed.");
             var horns = new MultiHorns();
-            horns.SetDisplayName("Triple Horn");
-            Check(horns.GetDisplayName() == (chinese ? "三支角" : "Triple Horn"), "Triple Horn display did not translate.");
-            horns.SetDisplayName("Custom Horn");
-            Check(horns.GetDisplayName() == "Custom Horn", "A custom horn display name changed.");
+            var originalName = AccessTools.DeclaredField(typeof(BaseMutation), "_DisplayName");
+            foreach (var (raw, presented) in new[] {
+                ("Triple Horn", "三支角"), ("Horns", "犄角"), ("Antlers", "鹿角"), ("Horn", "独角"),
+                ("Custom Horn", "Custom Horn"),
+            })
+            {
+                horns.SetDisplayName(raw);
+                var expected = chinese ? presented : raw;
+                Check(horns.GetDisplayName() == expected && horns.GetDisplayName(true) == expected
+                    && (string)originalName.GetValue(horns) == raw,
+                    "The stock MultiHorns title changed its stored name or missed the display route: " + raw);
+            }
+            var otherHorns = new Horns();
+            otherHorns.SetDisplayName("Horns");
+            Check(otherHorns.GetDisplayName() == "Horns", "A different mutation used the MultiHorns title lookup.");
+            Console.WriteLine("MultiHorns titles: all four stored names, base-name requests, custom and other mutation names.");
             var broken = MutationFactory.GetMutationEntryByName("Unstable Genome");
             string previousClass = broken.Class;
             try

@@ -33,10 +33,10 @@ def templates(root):
     return result
 
 
-def generate(release, native_review, stock_data):
+def generate(release, native_review, stock_data, language_fixture=None):
     inventory = json.loads((native_review / "inventory-summary.json").read_text(encoding="utf-8-sig"))
     receipt = json.loads((native_review / "installed-data.json").read_text(encoding="utf-8-sig"))
-    workshop = Path(inventory["translation_mod"]) / SOURCE
+    workshop = (language_fixture or Path(inventory["translation_mod"])) / SOURCE
     baseline = templates(verified_xml(workshop, inventory["translation_input_sha256"][SOURCE], "templates"))
     reviewed = templates(verified_xml(native_review / "reviewed-data" / SOURCE,
                                       receipt[SOURCE + ".review"], "templates"))

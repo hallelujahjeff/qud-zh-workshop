@@ -11,6 +11,7 @@ using HarmonyLib;
 using Qud.UI;
 using XRL;
 using XRL.Blueprints;
+using XRL.Core;
 using XRL.UI;
 using XRL.World;
 using XRL.World.Effects;
@@ -121,6 +122,94 @@ internal static partial class QuestPreviewProbe
 
     private static T Blank<T>() => (T)FormatterServices.GetUninitializedObject(typeof(T));
 
+    private sealed class HighlightFixtureMutation : BaseMutation
+    {
+        public bool ShowRank = true;
+
+        public override bool ShouldShowLevel() => ShowRank;
+        public override int GetMaxLevel() => 10;
+        public override string GetMutationType() => "Physical";
+        public override IRenderable GetIcon() => null;
+        public override string GetDescription() => "{{W|Fixture description.}}";
+        public override string GetLevelText(int level) => "{{C|Fixture rank " + level + ".}}";
+    }
+
+    private static readonly List<bool> mutationDetailVisibility = new List<bool>();
+
+    private static void CaptureMutationDetailVisibility(UnityEngine.GameObject target, bool value)
+        => mutationDetailVisibility.Add(value);
+
+    private static IEnumerable<CodeInstruction> MutationHighlightHeadless(IEnumerable<CodeInstruction> instructions)
+    {
+        var setActive = AccessTools.DeclaredMethod(typeof(UnityEngine.GameObject), nameof(UnityEngine.GameObject.SetActive));
+        var capture = AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(CaptureMutationDetailVisibility));
+        return instructions.Select(op => op.Calls(setActive) ? new CodeInstruction(OpCodes.Call, capture)
+            .MoveLabelsFrom(op).MoveBlocksFrom(op) : op);
+    }
+
+    private static void VerifyArchivedMutationHighlight(bool chinese, string directory, string preview)
+    {
+        var screen = Blank<CharacterStatusScreen>();
+        screen.mutationIcon = Blank<UIThreeColorProperties>();
+        screen.mutationNameText = Blank<UITextSkin>();
+        screen.mutationRankText = Blank<UITextSkin>();
+        screen.mutationTypeText = Blank<UITextSkin>();
+        screen.mutationsDetails = Blank<UITextSkin>();
+        var actor = new GameObject();
+        GC.SuppressFinalize(actor);
+        actor.SetBlueprint(new GameObjectBlueprint { Name = "Mutation highlight fixture" });
+        actor.Statistics["MP"] = new Statistic(new StatisticBlueprint { Name = "MP", Minimum = 0 }) { Owner = actor, _Value = 3 };
+        AccessTools.DeclaredField(typeof(CharacterStatusScreen), "GO").SetValue(screen, actor);
+        var mutation = new HighlightFixtureMutation { BaseLevel = 4 };
+        string quills = chinese ? (string)XDocument.Load(Path.Combine(preview, "QudZhBase.Mutations.xml"))
+            .Descendants("mutation").Single(node => (string)node.Attribute("Name") == "Quills").Attribute("DisplayName") : "Quills";
+        var entry = new MutationEntry { Name = "Quills", BaseDisplayName = quills };
+        AccessTools.DeclaredField(typeof(MutationEntry), "_Mutation").SetValue(entry, mutation);
+        AccessTools.DeclaredField(typeof(BaseMutation), "_Entry").SetValue(mutation, entry);
+        var row = new CharacterMutationLineData { mutation = mutation };
+        var fixture = new Harmony("qudzh.verify.mutation.highlight");
+        var target = AccessTools.DeclaredMethod(typeof(CharacterStatusScreen), nameof(CharacterStatusScreen.HandleHighlightMutation));
+        fixture.Patch(target, transpiler: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(MutationHighlightHeadless)))
+            { priority = Priority.Last });
+        string Read(UITextSkin skin) => capturedSkins.Last(text => ReferenceEquals(text.Target, skin)).Text;
+        using var output = new StreamWriter(Path.Combine(directory, "harmony-archived-mutation-highlight-" + (chinese ? "zh" : "en") + ".jsonl"));
+        try
+        {
+            capturedSkins = new List<(UITextSkin, string)>();
+            mutationDetailVisibility.Clear();
+            screen.HandleHighlightMutation(row);
+            string name = Read(screen.mutationNameText), rank = Read(screen.mutationRankText), details = Read(screen.mutationsDetails);
+            string current = chinese ? "{{w|当前等级}}：\n" : "{{w|This rank}}:\n";
+            string next = chinese ? "{{w|下一级}}：\n" : "{{w|Next rank}}:\n";
+            Check(name == "{{B|" + quills + "}}" && rank == (chinese ? "{{G|等级 4/10}}" : "{{G|RANK 4/10}}") && details ==
+                "{{W|Fixture description.}}\n\n" + current + "{{C|Fixture rank 4.}}\n\n" + next + "{{C|Fixture rank 5.}}",
+                "The final mutation rank or detail headings are incorrect: " + rank + " / " + details);
+            output.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { test = "levelable", name, rank, details }));
+            mutation.BaseLevel = 10;
+            screen.HandleHighlightMutation(row);
+            rank = Read(screen.mutationRankText);
+            details = Read(screen.mutationsDetails);
+            Check(rank == (chinese ? "{{G|等级 10/10}}" : "{{G|RANK 10/10}}") && details.Contains("{{C|Fixture rank 10.}}")
+                && !details.Contains(current) && !details.Contains(next), "A capped mutation displayed rank comparisons: " + details);
+            output.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { test = "capped", rank, details }));
+            mutation.ShowRank = false;
+            screen.HandleHighlightMutation(row);
+            Check(Read(screen.mutationRankText) == "", "A hidden rank was shown.");
+            output.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { test = "hidden-rank", rank = "" }));
+            screen.HandleHighlightMutation(null);
+            Check(Read(screen.mutationsDetails) == "" && mutationDetailVisibility.SequenceEqual(new[] { true, true, true, false }),
+                "The original mutation card visibility changed.");
+            output.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { test = "cleared", details = "" }));
+        }
+        finally
+        {
+            capturedSkins = null;
+            mutationDetailVisibility.Clear();
+            fixture.UnpatchAll(fixture.Id);
+        }
+        Console.WriteLine("Archived mutation highlight: final rank and both native detail headings, capped and hidden states, and cleared selection.");
+    }
+
     private static (string Name, string Details, string Book) ReadStockEffectPanel(GameObject owner, Effect effect)
     {
         var previousSkins = capturedSkins;
@@ -225,6 +314,11 @@ internal static partial class QuestPreviewProbe
                     continue;
                 var effect = (Effect)FormatterServices.GetUninitializedObject(typeof(Effect).Assembly.GetType(identity, true));
                 effect.DisplayName = source;
+                if (effect is EnergyCellChargeLevelEffect charge)
+                {
+                    charge.Level = 1;
+                    charge.Details = "Nearly drained of core power.";
+                }
                 shown = Invoke(group, effect);
                 Check(effect.DisplayName == source, "Effect lookup rewrote a saved name.");
                 var constructor = AccessTools.DeclaredConstructor(effect.GetType(), Type.EmptyTypes);
@@ -569,15 +663,26 @@ internal static partial class QuestPreviewProbe
             }
             actor.Effects.Add(new Cripple { DisplayName = "<invisible-effect>" });
             actor.ShowActiveEffects();
+            var oldCore = XRLCore.Core;
+            var fixtureCore = Blank<XRLCore>();
+            fixtureCore.Game = Blank<XRLGame>();
+            fixtureCore.Game.Player = new GamePlayer { _Body = actor };
+            try
+            {
+                XRLCore.Core = fixtureCore;
+                actor.ShowActiveEffects();
+            }
+            finally { XRLCore.Core = oldCore; }
             actor.Effects.Add(cripple);
             actor.ShowActiveEffects();
             string title = chinese ? "&W生效中的状态&Y - {{G|旅人}}" : "&WActive Effects&Y - {{G|traveler}}";
-            Check(capturedBooks.Count == 2 && capturedBooks.All(book => book.Title == title)
-                && capturedBooks[0].Page == (chinese ? "没有生效中的状态。" : "No active effects.")
-                && capturedBooks[1].Page.Contains(chinese ? "{{R|行动受损}}" : "{{R|crippled}}")
-                && capturedBooks[1].Page.Contains(chinese ? "迅捷 -50" : "-50 Quickness")
-                && !capturedBooks[1].Page.Contains("invisible-effect"), "Legacy status book changed title, visibility, or details.");
+            Check(capturedBooks.Count == 3 && capturedBooks.All(book => book.Title == title)
+                && capturedBooks.Take(2).All(book => book.Page == (chinese ? "没有生效中的状态。" : "No active effects."))
+                && capturedBooks[2].Page.Contains(chinese ? "{{R|行动受损}}" : "{{R|crippled}}")
+                && capturedBooks[2].Page.Contains(chinese ? "迅捷 -50" : "-50 Quickness")
+                && !capturedBooks[2].Page.Contains("invisible-effect"), "Legacy status book changed title, visibility, or details.");
             record("effect book", "Title", title);
+            Console.WriteLine("Legacy effect book: both empty branches and a visible colored effect reached the original title and page.");
 
             const string mark = "〔第2轮〕";
             string PanelText(string zh, string en) => chinese ? zh + mark : en;
@@ -656,10 +761,10 @@ internal static partial class QuestPreviewProbe
             Check(capturedSkins.Last().Text.TrimEnd() == guardDetail, "En garde details use the wrong skill names.");
             System.Console.WriteLine("Long blade status: four stock names, original sleep visibility, color, and En garde details passed.");
 
-            void CheckDetails(Effect effect, string raw, string expected)
+            void CheckDetails(Effect effect, string raw, string expected, string direct = null)
             {
                 effect.Object = actor;
-                Check(effect.GetDetails() == raw, "Unexpected original status detail for " + effect.GetType().Name);
+                Check(effect.GetDetails() == (direct ?? raw), "Unexpected direct status detail for " + effect.GetType().Name);
                 actor.Effects.Clear();
                 actor.Effects.Add(effect);
                 Check(effect.GetDescription() != null, "Fixture could not show stock status " + effect.GetType().Name);
@@ -719,6 +824,7 @@ internal static partial class QuestPreviewProbe
             {
                 (new EnergyCellChargeLevelEffect { Level = 1, DisplayName = "{{r|low power}}", Details = "Nearly drained of core power." }, "核心电量即将耗尽。"),
                 (new LifeDrain { Damage = "1d4+2" }, "每回合被汲取1d4+2点生命。"),
+                (new LifeDrain { Damage = "15-20" }, "每回合被汲取15-20点生命。"),
                 (new HolographicBleeding { Damage = "3" }, "每回合受到3点伤害。"),
                 (new Nosebleed { Damage = "1" }, "每回合受到1点伤害。内出血。"),
                 (new Meditating(), "以平时三倍的速度恢复生命。\n负面状态的消退速度为平时的三倍。\n执行其他动作或在同一轮内受到12点伤害时，冥想结束。"),
@@ -727,7 +833,9 @@ internal static partial class QuestPreviewProbe
                 (new Paralyzed { DVPenalty = -7 }, "无法移动或攻击。\n闪避值 -7"),
                 (new Paralyzed { DVPenalty = 0 }, "无法移动或攻击。\n闪避值设为 0。"),
                 (new PhasePoisoned { DamageIncrement = "2d4" }, "处于相位状态。\n每回合受到（2d4）÷2点伤害。" + poisonTail),
+                (new PhasePoisoned { DamageIncrement = "(1d2+2)d2" }, "处于相位状态。\n每回合受到（(1d2+2)d2）÷2点伤害。" + poisonTail),
                 (new Poisoned { DamageIncrement = "1d6-1" }, "每回合受到（1d6-1）÷2点伤害。" + poisonTail),
+                (new Poisoned { DamageIncrement = "(1d2+2)d2" }, "每回合受到（(1d2+2)d2）÷2点伤害。" + poisonTail),
                 (new StingerPoisoned { DamageIncrement = "1d3" }, "每回合受到（1d3）÷2点伤害。" + poisonTail),
                 (new PoisonGasPoison { Damage = 7 }, "每回合受到7点伤害。"),
                 (new Shaken { Level = 5 }, "闪避值 -5"),
@@ -758,6 +866,7 @@ internal static partial class QuestPreviewProbe
                 string raw = effect.GetDetails();
                 CheckDetails(effect, raw, PanelText(text, raw));
             }
+            Console.WriteLine("Archived effect dice formulas: native life drain range and nested poison dice in modern and classic panels.");
             foreach (bool creature in new[] { false, true })
             {
                 var tags = actor.GetBlueprint().Tags;
@@ -787,11 +896,15 @@ internal static partial class QuestPreviewProbe
             }
             var power = new EnergyCellChargeLevelEffect { Level = 0, DisplayName = "Custom cell", Details = "Nearly drained of core power." };
             CheckDetails(power, power.Details, power.Details);
-            var reflection = new ProjectileReflectionShield { Chance = 45, Details = "Reflects incoming projectiles and thrown objects at a 45% chance." };
-            CheckDetails(reflection, reflection.Details, chinese ? "有 45% 的概率反弹飞来的投射物和投掷物。" : reflection.Details);
+            const string rawReflection = "Reflects incoming projectiles and thrown objects at a 45% chance.";
+            var reflection = new ProjectileReflectionShield { Chance = 45, Details = rawReflection };
+            string shownReflection = chinese ? "有 45% 的概率反弹飞来的投射物和投掷物。" : rawReflection;
+            CheckDetails(reflection, rawReflection, shownReflection, direct: shownReflection);
+            Check(reflection.Details == rawReflection && reflection.Chance == 45, "Reflection changed its stored description or chance.");
             var customBleeding = new Bleeding { Damage = "Custom damage" };
             string custom = customBleeding.GetDetails();
-            CheckDetails(customBleeding, custom, custom);
+            CheckDetails(customBleeding, custom, PanelText("每回合受到 Custom damage 点伤害。", custom));
+            Check(customBleeding.Damage == "Custom damage", "Bleeding rewrote the authored damage operand.");
             actor.Statistics["MA"] = new Statistic(new StatisticBlueprint { Name = "MA", Minimum = 0 }) { Owner = actor, _Value = 8 };
             var food = new CookingDomainFear_UnitBonusMA();
             food.Init(actor);

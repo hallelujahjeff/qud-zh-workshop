@@ -38,54 +38,59 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             => Read("GuardRemaining", out string frame)
                 ? frame.StartReplace().SetArgument("turns", part.Ultmode).ToString() : string.Concat(count, suffix);
 
-        private static string PlayerTarget(string start, string article, string target, string end, string key)
+        private static string PlayerTarget(string start, string article, string name, string end, LongBladesCore part,
+            GameObject target, string key)
             => Read(key, out string frame) ? frame.StartReplace().SetArgument("actor", "你", Silent: true)
-                .SetArgument("target", CombatNoticeText.Reference(target)).ToString() : string.Concat(start, article, target, end);
+                .SetArgument("target", part.ParentObject == target ? "自己" : CreatureNoticeText.VisibleActor(target)).ToString()
+                : string.Concat(start, article, name, end);
 
         private static string Interrupted(string subject, string end, LongBladesCore part)
             => Read("Interrupted", out string frame)
                 ? frame.StartReplace().SetArgument("actor", Actor(part)).ToString() : string.Concat(subject, end);
 
         private static string Actor(LongBladesCore part)
-            => NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(part.ParentObject));
+            => NarrativeDisplayPatch.ArchiveActionActor(part.ParentObject);
 
-        private static string Observed(string[] parts, LongBladesCore part, string key)
+        private static string Observed(string[] parts, LongBladesCore part, GameObject target, string key)
         {
             if (!Read(key, out string frame))
                 return string.Concat(parts);
             var result = frame.StartReplace().SetArgument("actor", Actor(part));
-            if (key == "Through")
-                result.SetArgument("target", CombatNoticeText.Reference(parts[3]));
+            if (target != null)
+                result.SetArgument("target", target == part.ParentObject ? "自己" : CreatureNoticeText.VisibleActor(target));
             return result.ToString();
         }
 
         [HarmonyPriority(Priority.First)]
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
             var offsets = FixedNoticePatch.StockOffsets(code);
             var labels = Labels.Select(offset => Array.IndexOf(offsets, offset)).ToHashSet();
-            var routes = new (int Offset, string Handler, bool UsesPart, string Key, int Arity)[] {
-                (0x0070, nameof(Guard), true, null, 2),
-                (0x0384, nameof(PlayerTarget), false, "Blocked", 4),
-                (0x04C8, nameof(Interrupted), true, null, 2),
-                (0x0569, nameof(PlayerTarget), false, "Through", 4),
-                (0x05D5, nameof(Observed), true, "Through", 1),
-                (0x098A, nameof(PlayerTarget), false, "Through", 4),
-                (0x09F6, nameof(Observed), true, "Through", 1),
-                (0x0BB9, nameof(Observed), true, "AggressiveSwipe", 1),
-                (0x0D7C, nameof(Observed), true, "DefensiveSwipe", 1),
+            var routes = new (int Offset, string Handler, int TargetLocal, string Key, int Arity)[] {
+                (0x0070, nameof(Guard), -1, null, 2),
+                (0x0384, nameof(PlayerTarget), 7, "Blocked", 4),
+                (0x04C8, nameof(Interrupted), -1, null, 2),
+                (0x0569, nameof(PlayerTarget), 8, "Through", 4),
+                (0x05D5, nameof(Observed), 8, "Through", 1),
+                (0x098A, nameof(PlayerTarget), 20, "Through", 4),
+                (0x09F6, nameof(Observed), 20, "Through", 1),
+                (0x0BB9, nameof(Observed), -1, "AggressiveSwipe", 1),
+                (0x0D7C, nameof(Observed), -1, "DefensiveSwipe", 1),
             }.Select(route => (Index: Array.IndexOf(offsets, route.Offset), Route: route)).ToArray();
+            var locals = original.GetMethodBody().LocalVariables;
             bool Concat(CodeInstruction op, int count)
                 => op.operand is MethodInfo method && method.DeclaringType == typeof(string) && method.Name == nameof(string.Concat)
                     && method.GetParameters().Select(p => p.ParameterType).SequenceEqual(
                         count == 1 ? new[] { typeof(string[]) } : Enumerable.Repeat(typeof(string), count));
             if (labels.Any(i => i < 0 || code[i].opcode != OpCodes.Ldstr)
                 || routes.Any(route => route.Index < 0 || !Concat(code[route.Index], route.Route.Arity)
+                    || (route.Route.TargetLocal >= 0 && (route.Route.TargetLocal >= locals.Count
+                        || locals[route.Route.TargetLocal].LocalType != typeof(GameObject)))
                     || !PlaceNameGenerationPatch.Unlabelled(code[route.Index])))
             {
-                foreach (var original in code)
-                    yield return original;
+                foreach (var op in code)
+                    yield return op;
                 yield break;
             }
             var byIndex = routes.ToDictionary(route => route.Index, route => route.Route);
@@ -94,10 +99,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 var instruction = code[i];
                 if (byIndex.TryGetValue(i, out var route))
                 {
-                    if (route.UsesPart)
-                        yield return new CodeInstruction(OpCodes.Ldarg_0);
+                    yield return CodeInstruction.LoadArgument(0);
                     if (route.Key != null)
+                    {
+                        yield return route.TargetLocal < 0 ? new CodeInstruction(OpCodes.Ldnull) : CodeInstruction.LoadLocal(route.TargetLocal);
                         yield return new CodeInstruction(OpCodes.Ldstr, route.Key);
+                    }
                     instruction.operand = AccessTools.Method(typeof(LongBladeNoticePatch), route.Handler);
                 }
                 yield return instruction;
@@ -124,9 +131,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (template == null)
                 return original;
             var builder = template.StartReplace().SetArgument("weapon",
-                MeleeNoticeText.Name(action.GetGameObjectParameter("Weapon")), Silent: true);
+                CreatureNoticeText.VisibleName(action.GetGameObjectParameter("Weapon")), Silent: true);
             if (!player)
-                builder.SetArgument("actor", MeleeNoticeText.Name(action.GetGameObjectParameter("Attacker")), Silent: true);
+                builder.SetArgument("actor", CreatureNoticeText.VisibleActor(action.GetGameObjectParameter("Attacker")), Silent: true);
             return builder.ToString();
         }
 
@@ -206,7 +213,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         internal static string ShieldBlock(string original, GameObject shield, int armor)
             => QuestText.IsChinese && Read("Guard", "LOC-002852", out string frame)
-                ? frame.StartReplace().SetArgument("shield", Name(shield)).SetArgument("armor", armor.Signed()).ToString()
+                ? frame.StartReplace().SetArgument("shield", CreatureNoticeText.VisibleName(shield, shortName: true))
+                    .SetArgument("armor", armor.Signed()).ToString()
                 : original;
 
         internal static string ShieldParticle(string prefix, string armor, string suffix)
@@ -299,7 +307,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string place = compass switch {
                 "北" or "东北" or "东" or "东南" or "南" or "西南" or "西" or "西北" => "在" + compass + "边",
                 "here" => "在近处", "somewhere" => "在某处",
-                _ => NarrativeDisplayPatch.Direction(direction, moving: false),
+                _ => NarrativeDisplayPatch.StationaryDirection(direction),
             };
             return RenderCause(key, raw.Substring(start, split - start), place);
         }

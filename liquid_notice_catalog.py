@@ -17,6 +17,7 @@ FRENZY = "QudL10n.RightPanelLog.LiquidProximityFrenzy"
 TONGUE = "QudL10n.LOC-014510"
 GLITCH = "QudL10n.RightPanelLog.WarmStatic"
 GLITCH_JOURNAL = GLITCH + ".Journal"
+GLITCH_BODY = {"QudL10n.LOC-014402", "QudL10n.LOC-014404"}
 GLITCH_LIQUIDS = {"QudL10n.RightPanelLog.LOC-000505", "QudL10n.RightPanelLog.LOC-000506"}
 PELLET = "QudNativeReview DesalinationPellet Message"
 DROP = "QudL10n.RightPanelLog.LOC-002728"
@@ -77,7 +78,7 @@ def add(catalog, merged):
     root = ET.fromstring(catalog)
     existing = {(node.get("Context") or "", node.get("ID")): node for node in root.iter("string")}
     inputs = source_index(merged)
-    complete = CONTACT | SOUP | GLITCH_LIQUIDS | {DRINK, SCALD, SLIP, LIQUID_DAMAGE, SUNSLAG, FRENZY, GLITCH, FLUX_WARNING, FLUX_POUR, SALT_ADJECTIVE}
+    complete = CONTACT | SOUP | GLITCH_LIQUIDS | GLITCH_BODY | {DRINK, SCALD, SLIP, LIQUID_DAMAGE, SUNSLAG, FRENZY, GLITCH, FLUX_WARNING, FLUX_POUR, SALT_ADJECTIVE}
     keys = {key for key in inputs if key[0] in complete}
     keys |= {key for key in inputs if key[0] == PELLET and key[1] not in {CONVERT_MESSAGE, CONVERT_ALIAS}}
     aliases = dict(SOURCE_ALIASES)
@@ -111,6 +112,8 @@ def add(catalog, merged):
                     .replace("=container.name=", "=container.name|reviewZhWithoutMark="))
         if context in {DRINK, SLIP}:
             text = text.replace("=subject.name=", "=subject.name|reviewZhWithoutMark=")
+        if context == TONGUE:
+            text = "=subject.name|reviewZhWithoutMark=的=bodypart:Face|reviewZhSlot=长出了三条舌头！"
         if key != PRESERVE_MEASURE:
             text += MARK
         if (context, raw) in existing:

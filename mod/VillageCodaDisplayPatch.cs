@@ -11,6 +11,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using Newtonsoft.Json.Linq;
     using Qud.API;
     using XRL;
+    using XRL.Annals;
     using XRL.Language;
     using XRL.UI;
     using XRL.World;
@@ -21,14 +22,98 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.ZoneBuilders;
     using ColorUtility = ConsoleLib.Console.ColorUtility;
 
+    [HarmonyPatch(typeof(VillageCoda), nameof(VillageCoda.GenerateMechanicalGolem))]
+    internal static class CodaMechanicalGolemArchivePatch
+    {
+        private const string Prefix = "mechanical ";
+        private const string OriginalName = "QudL10nCodaGolemRaw";
+        private const string BodyName = "QudL10nCodaGolemBodyName";
+        private const string BodyBlueprint = "QudL10nCodaGolemBlueprint";
+        [ThreadStatic] private static DescriptionBuilder renderedGolem;
+
+        internal static void Remember(GameObject golem, GameObjectBlueprint blueprint)
+        {
+            if (golem.Render?.DisplayName is not string name || !name.StartsWith(Prefix, StringComparison.Ordinal)
+                || blueprint?.Name == null)
+                return;
+            golem.SetStringProperty(OriginalName, name);
+            golem.SetStringProperty(BodyName, name[Prefix.Length..]);
+            golem.SetStringProperty(BodyBlueprint, blueprint.Name);
+        }
+
+        internal static string Render(DescriptionBuilder builder, GetDisplayNameEvent display)
+        {
+            if (display.ForSort || !QuestText.IsChinese || builder.Object?.Blueprint != "Mechanical Golem")
+                return ArchiveStockItemNameProjection.Render(builder, display);
+            var previous = renderedGolem;
+            renderedGolem = builder;
+            try { return ArchiveStockItemNameProjection.Render(builder, display); }
+            finally { renderedGolem = previous; }
+        }
+
+        internal static string Present(DescriptionBuilder builder, string raw)
+        {
+            if (!ReferenceEquals(renderedGolem, builder))
+                return null;
+            var golem = builder.Object;
+            if (golem?.Render?.DisplayName != raw
+                || golem.GetStringProperty(OriginalName) != raw
+                || golem.GetStringProperty(BodyName) is not string name
+                || golem.GetStringProperty(BodyBlueprint) is not string blueprintId
+                || ClassicInterfaceText.Find("QudL10n.LOC-011533", "mechanical =bodyName=") is not string frame)
+                return null;
+            var blueprint = GameObjectFactory.Factory.GetBlueprintIfExists(blueprintId);
+            if (blueprint == null)
+                return null;
+            name = ClassicInterfaceText.Find("QudL10n.ItemEquipment.GeneratedName.Blueprint." + blueprintId, name) ?? name;
+            return frame.StartReplace().SetArgument("bodyName", name).SetArgument("blueprint", blueprint)
+                .SetArgument("object", golem).SetArgument("blueprintId", blueprintId).ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
+        {
+            var code = instructions.ToList();
+            var getBlueprint = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.GetBlueprint), new[] { typeof(bool) });
+            var displayName = AccessTools.DeclaredMethod(typeof(GameObjectBlueprint), nameof(GameObjectBlueprint.DisplayName));
+            var render = AccessTools.DeclaredField(typeof(GameObject), nameof(GameObject.Render));
+            var name = AccessTools.DeclaredField(typeof(XRL.World.Parts.Render), nameof(XRL.World.Parts.Render.DisplayName));
+            var concatenate = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+            int[] sites = Enumerable.Range(2, code.Count - 9).Where(i => code[i].LoadsConstant(Prefix)
+                && code[i - 2].opcode == OpCodes.Dup && code[i - 1].LoadsField(render)
+                && code[i + 3].Calls(getBlueprint) && code[i + 4].Calls(displayName) && code[i + 5].Calls(concatenate)
+                && code[i + 6].StoresField(name) && PlaceNameGenerationPatch.Unlabelled(code[i + 4])
+                && PlaceNameGenerationPatch.Unlabelled(code[i + 7])).ToArray();
+            if (sites.Length == 1)
+            {
+                int site = sites[0];
+                var blueprint = generator.DeclareLocal(typeof(GameObjectBlueprint));
+                code.InsertRange(site + 7, new[] { new CodeInstruction(OpCodes.Dup), new CodeInstruction(OpCodes.Ldloc, blueprint),
+                    CodeInstruction.Call(typeof(CodaMechanicalGolemArchivePatch), nameof(Remember)) });
+                code.InsertRange(site + 4, new[] { new CodeInstruction(OpCodes.Dup), new CodeInstruction(OpCodes.Stloc, blueprint) });
+            }
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(IConversationElement), nameof(IConversationElement.Prepare))]
     internal static class GeneratedVillageSpeechPatch
     {
         private const string Scope = "QudL10n.DialogueFaction.Generated";
+        private const string SavedGreetingScope = "QudL10n.DialogueFaction.SavedSimpleGreeting";
         private const string StoryScope = "QudL10n.LOC-011023";
         private const string StoryPrompt = "Tell me about {{=color=|=snippet=}}...";
         private const string StoryPrefix = "Tell me about {{";
         private const string StorySuffix = "}}...";
+
+        internal static string SavedGreeting(string pool, string selected)
+            => QuestText.IsChinese && ScopedStringLoadPatch.TryGet(SavedGreetingScope, pool + "\n" + selected, out string text)
+                ? NativeParameterReplacers.StripRoundMarks(text) : selected;
+
+        private static string Choose(string pool, char separator, bool trim, Random random, IConversationElement element)
+        {
+            string selected = pool.GetRandomSubstring(separator, trim, random);
+            return Present(SavedGreeting(pool, selected), element);
+        }
 
         private static string Present(string raw, IConversationElement element)
         {
@@ -63,12 +148,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 new[] { typeof(string), typeof(char), typeof(bool), typeof(Random) });
             foreach (var op in instructions)
             {
-                yield return op;
                 if (op.Calls(draw))
                 {
-                    yield return CodeInstruction.LoadArgument(0);
-                    yield return CodeInstruction.Call(typeof(GeneratedVillageSpeechPatch), nameof(Present));
+                    yield return CodeInstruction.LoadArgument(0).MoveLabelsFrom(op);
+                    op.opcode = OpCodes.Call;
+                    op.operand = AccessTools.DeclaredMethod(typeof(GeneratedVillageSpeechPatch), nameof(Choose));
                 }
+                yield return op;
             }
         }
     }
@@ -80,19 +166,32 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private const string Preface = "{{w|This book recounts a tale from the history of the village ";
         private const string PrefaceEnd = ".}}\n\n";
         private const string Volume = ", Vol. ";
+        private const string BodyScope = "VillageBase generateHistoryBooks book content";
+        private const string BodyKey = Preface + "=villageName=" + PrefaceEnd + "=story=";
+
+        private static string PrefaceVillage(string text, out int storyOffset)
+        {
+            storyOffset = 0;
+            if (text?.StartsWith(Preface, StringComparison.Ordinal) != true)
+                return null;
+            int end = text.IndexOf(PrefaceEnd, Preface.Length, StringComparison.Ordinal);
+            if (end <= Preface.Length)
+                return null;
+            storyOffset = end + PrefaceEnd.Length;
+            return text[Preface.Length..end];
+        }
+
+        private static string PresentVillage(string village)
+            => ClassicInterfaceText.Compact("QudL10n.SystemUI.SavedLocation", PlaceText.PresentDecorated(village));
 
         internal static string Title(VillageHistoryBook book)
         {
             string original = book.Title;
             if (!QuestText.IsChinese || original == null || !original.StartsWith(TitlePrefix, StringComparison.Ordinal)
-                || book.Text?.StartsWith(Preface, StringComparison.Ordinal) != true || string.IsNullOrEmpty(book.Events))
+                || string.IsNullOrEmpty(book.Events) || PrefaceVillage(book.Text, out _) is not string village)
                 return original;
-            int end = book.Text.IndexOf(PrefaceEnd, Preface.Length, StringComparison.Ordinal);
-            if (end <= Preface.Length)
-                return original;
-            string village = book.Text[Preface.Length..end];
             string prefix = TitlePrefix + village;
-            string display = ClassicInterfaceText.Compact("QudL10n.SystemUI.SavedLocation", PlaceText.PresentDecorated(village));
+            string display = PresentVillage(village);
             if (original == prefix)
                 return CharacterSheetText.Frame("QudL10n.LOC-011536", "History of =villageName=", ("villageName", display)) ?? original;
             if (!original.StartsWith(prefix + Volume, StringComparison.Ordinal))
@@ -103,18 +202,42 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     ("villageName", display), ("volumeRoman", roman)) ?? original : original;
         }
 
+        private static string Body(VillageHistoryBook book)
+        {
+            string text = book.Text;
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(text) || string.IsNullOrEmpty(book.Events))
+                return text;
+            string village = PrefaceVillage(text, out int storyOffset);
+            string story = text[storyOffset..];
+            foreach (var id in book.Events.Split(','))
+            {
+                var note = JournalAPI.VillageNotes?.Find(candidate => candidate?.ID == id);
+                if (string.IsNullOrEmpty(note?.Text) || note.Text.Contains("{{", StringComparison.Ordinal))
+                    continue;
+                int split = note.Text.IndexOf('|');
+                string original = split < 0 ? note.Text : note.Text[..split];
+                if (!string.IsNullOrEmpty(original) && note.GetShortText() is string display && original != display)
+                    story = story.Replace(original, display);
+            }
+            return village == null ? story : CharacterSheetText.Frame(BodyScope, BodyKey,
+                ("villageName", PresentVillage(village)), ("story", story)) ?? text[..storyOffset] + story;
+        }
+
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
             var code = instructions.ToList();
             var title = AccessTools.DeclaredField(typeof(VillageHistoryBook), nameof(VillageHistoryBook.Title));
+            var body = AccessTools.DeclaredField(typeof(VillageHistoryBook), nameof(VillageHistoryBook.Text));
             var show = AccessTools.DeclaredMethod(typeof(BookUI), nameof(BookUI.ShowBook),
                 new[] { typeof(string), typeof(string), typeof(string), typeof(Action<int>), typeof(Action<int>) });
             int window = code.FindIndex(op => op.Calls(show));
             int index = code.FindIndex(op => op.LoadsField(title));
-            if (index >= 0 && window == index + 4)
+            if (index >= 2 && window == index + 4 && code[index - 2].LoadsField(body))
             {
                 code[index].opcode = OpCodes.Call;
                 code[index].operand = AccessTools.DeclaredMethod(typeof(VillageBookReadingPatch), nameof(Title));
+                code[index - 2].opcode = OpCodes.Call;
+                code[index - 2].operand = AccessTools.DeclaredMethod(typeof(VillageBookReadingPatch), nameof(Body));
             }
             return code;
         }
@@ -132,7 +255,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 yield return AccessTools.DeclaredMethod(owner, nameof(VillageBase.placeStories));
                 yield return AccessTools.DeclaredMethod(owner, nameof(VillageBase.generateHistoryBooks));
                 yield return AccessTools.DeclaredMethod(owner, nameof(VillageBase.generatePreacherBook));
-                yield return StoryDecorator(owner);
+                if (owner == typeof(VillageBase))
+                    yield return StoryDecorator(owner);
             }
             yield return AccessTools.DeclaredConstructor(typeof(VillageStoryReveal), new[] { typeof(JournalVillageNote), typeof(string) });
         }
@@ -141,21 +265,23 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             => owner.GetNestedTypes(BindingFlags.NonPublic).SelectMany(AccessTools.GetDeclaredMethods)
                 .Single(method => method.Name == "<placeStories>b__0");
 
-        internal static string Body(JournalVillageNote note)
+        internal static string Body(JournalVillageNote note) => Body(note.Text, note.ID);
+
+        internal static string Body(string raw, string id)
         {
-            string raw = note.Text;
             if (string.IsNullOrEmpty(raw))
                 return raw;
             int suffix = raw.LastIndexOf('|');
             if (suffix >= 0 && long.TryParse(raw.Substring(suffix + 1), out _))
                 raw = raw.Substring(0, suffix);
-            string scope = note.ID switch {
+            string scope = id switch {
                 "JoppaSecret1" or "JoppaSecret2" => "Journal - Village Notes, Joppa",
                 "KyakukyaSecret1" or "KyakukyaSecret2" => "Journal - Village Notes, Kyakukya",
                 "YdFreeholdSecret1" or "YdFreeholdSecret2" => "Journal - Village Notes, Yd",
                 _ => null,
             };
-            return scope == null ? raw : ClassicInterfaceText.Find(scope, raw) ?? raw;
+            return QuestText.IsChinese && scope != null && ScopedStringLoadPatch.TryGet(scope, raw, out string translated)
+                ? translated : raw;
         }
 
         private static string StoryOptionBody(JournalVillageNote note) => QuestText.IsChinese ? Body(note) : note.Text.Split('|')[0];
@@ -220,13 +346,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class CodaBookAndTattooDisplayPatch
     {
         private const string BookScope = "VillageBase generateHistoryBooks book content";
-        private const string TattooScope = "VillageBase placeStories tattoo";
-        private const string TattooText = "a scene from the history of the village {{M|=villageName=}}{{C|: =story=}}";
 
         private static IEnumerable<MethodBase> TargetMethods() => new MethodBase[] {
             AccessTools.DeclaredMethod(typeof(VillageCodaBase), nameof(VillageCodaBase.generateHistoryBooks)),
             AccessTools.DeclaredMethod(typeof(VillageCodaBase), nameof(VillageCodaBase.generatePreacherBook)),
-            VillageStoryDisplayPatch.StoryDecorator(typeof(VillageCodaBase)),
         };
 
         private static string Volume(string prefix, string village, string separator, string roman)
@@ -242,11 +365,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             => QuestText.IsChinese ? CharacterSheetText.Frame(BookScope, collection ? "CodaCollectionPreface" : "CodaVolumePreface",
                 ("villageName", village)) ?? string.Concat(prefix, village, suffix) : string.Concat(prefix, village, suffix);
 
-        private static string Tattoo(string[] parts)
-            => QuestText.IsChinese && parts.Length == 5 && parts[0] == "a scene from the history of the village {{M|"
-                ? CharacterSheetText.Frame(TattooScope, TattooText,
-                    ("villageName", parts[1]), ("story", parts[3])) ?? string.Concat(parts) : string.Concat(parts);
-
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
@@ -254,7 +372,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var two = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
             var three = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
             var four = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), Enumerable.Repeat(typeof(string), 4).ToArray());
-            var pack = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
             var roman = AccessTools.DeclaredMethod(typeof(Grammar), nameof(Grammar.GetRomanNumeral), new[] { typeof(int) });
             bool collection = original.Name == nameof(VillageBase.generatePreacherBook);
             for (int i = 0; i < code.Count; i++)
@@ -269,10 +386,113 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     yield return new CodeInstruction(collection ? OpCodes.Ldc_I4_1 : OpCodes.Ldc_I4_0).MoveLabelsFrom(op);
                     op.operand = AccessTools.DeclaredMethod(host, nameof(Preface));
                 }
-                else if (i >= 2 && op.Calls(pack) && code[i - 2].LoadsConstant("}}"))
-                    op.operand = AccessTools.DeclaredMethod(host, nameof(Tattoo));
                 yield return op;
             }
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class CodaTattooArchivePatch
+    {
+        internal const string VillageKey = "QudL10nCodaTattooVillage:";
+        internal const string StoryKey = "QudL10nCodaTattooStory:";
+        internal const string VillageIdKey = "QudL10nCodaTattooVillageID:";
+        private const string SourceStoryKey = "QudL10nCodaTattooSourceStory:";
+
+        private static MethodBase TargetMethod() => VillageStoryDisplayPatch.StoryDecorator(typeof(VillageCodaBase));
+
+        internal static string Raw(string village, string story)
+            => "a scene from the history of the village {{M|" + village + "}}{{C|: " + story + "}}";
+
+        private static void Remember(GameObject subject, string raw, VillageCodaBase village, JournalVillageNote story)
+        {
+            string villageId = village.villageEntity?.id;
+            string villageName = village.villageName ?? "";
+            string storyHead = story.Text.Split('|')[0];
+            if (villageId == null || raw != Raw(villageName, storyHead))
+                return;
+            subject.SetStringProperty(VillageKey + raw, villageName);
+            subject.SetStringProperty(StoryKey + raw, storyHead);
+            subject.SetStringProperty(VillageIdKey + raw, villageId);
+            if (VillageStoryDisplayPatch.Body(story.Text, null) != storyHead)
+                subject.SetStringProperty(SourceStoryKey + raw, story.Text);
+        }
+
+        internal static List<string> Present(List<string> descriptions, Tattoos part)
+        {
+            const string scope = "QudL10n.N300-181";
+            const string key = "a scene from the history of the village {{M|=villageName=}}{{C|: =storyText=}}";
+            if (!QuestText.IsChinese || !ScopedStringLoadPatch.TryGet(scope, key, out string template))
+                return descriptions;
+            var subject = part.ParentObject;
+            List<string> shown = null;
+            for (int i = 0; i < descriptions.Count; i++)
+            {
+                string raw = descriptions[i];
+                if (raw == null || subject.GetStringProperty(VillageKey + raw) is not string village
+                    || subject.GetStringProperty(StoryKey + raw) is not string story
+                    || subject.GetStringProperty(VillageIdKey + raw) is not string villageId || raw != Raw(village, story))
+                    continue;
+                var reveal = subject.GetPart<VillageStoryReveal>();
+                string source = subject.GetStringProperty(SourceStoryKey + raw) ?? story;
+                string body = VillageStoryDisplayPatch.Body(source, reveal?.villageId == villageId ? reveal.secretId : null);
+                string label = template.StartReplace().SetSubject(subject).SetArgument("villageName", PlaceText.Present(village), Silent: true)
+                    .SetArgument("storyText", body, Silent: true).SetArgument("villageId", villageId, Silent: true).ToString();
+                if (label != raw)
+                {
+                    shown ??= new List<string>(descriptions);
+                    shown[i] = label;
+                }
+            }
+            return shown ?? descriptions;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var apply = AccessTools.DeclaredMethod(typeof(Tattoos), nameof(Tattoos.ApplyTattoo),
+                new[] { typeof(GameObject), typeof(bool), typeof(bool), typeof(string), typeof(string), typeof(string) });
+            var success = AccessTools.DeclaredMethod(typeof(Tattoos), nameof(Tattoos.IsSuccess));
+            var reveal = AccessTools.DeclaredConstructor(typeof(VillageStoryReveal), new[] { typeof(JournalVillageNote), typeof(string) });
+            var owner = AccessTools.DeclaredField(original.DeclaringType, "<>4__this");
+            var story = AccessTools.DeclaredField(original.DeclaringType, "story");
+            int site = code.FindIndex(op => op.Calls(apply));
+            if (site < 8 || site + 13 >= code.Count || !code[site - 5].IsLdloc() || !code[site + 1].Calls(success)
+                || !code[site + 5].LoadsField(story) || code[site + 8].opcode != OpCodes.Newobj
+                || !Equals(code[site + 8].operand, reveal)
+                || code[site + 11].operand is not MethodInfo add || add.Name != nameof(GameObject.AddPart)
+                || code[site + 12].opcode != OpCodes.Pop)
+                return code;
+            var raw = code[site - 5];
+            code.InsertRange(site + 13, new[]
+            {
+                new CodeInstruction(OpCodes.Ldarg_1),
+                new CodeInstruction(raw.opcode, raw.operand),
+                new CodeInstruction(OpCodes.Ldarg_0),
+                new CodeInstruction(OpCodes.Ldfld, owner),
+                new CodeInstruction(OpCodes.Ldarg_0),
+                new CodeInstruction(OpCodes.Ldfld, story),
+                CodeInstruction.Call(typeof(CodaTattooArchivePatch), nameof(Remember)),
+            });
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(Tattoos), nameof(Tattoos.GetTattoosDescription))]
+    internal static class CodaTattooDescriptionArchivePatch
+    {
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var bind = AccessTools.DeclaredMethod(typeof(ReplaceBuilder), nameof(ReplaceBuilder.SetArgument),
+                new[] { typeof(string), typeof(object), typeof(bool) });
+            int[] sites = Enumerable.Range(0, code.Count - 3).Where(i => code[i].LoadsConstant("descriptions")
+                && code[i + 1].IsLdloc() && code[i + 2].LoadsConstant(0) && code[i + 3].Calls(bind)).ToArray();
+            if (sites.Length == 2)
+                foreach (int i in sites.Reverse())
+                    code.InsertRange(i + 2, new[] { new CodeInstruction(OpCodes.Ldarg_0),
+                        CodeInstruction.Call(typeof(CodaTattooArchivePatch), nameof(CodaTattooArchivePatch.Present)) });
+            return code;
         }
     }
 
@@ -303,6 +523,122 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     && code[i + 6].Calls(subject) && PlaceNameGenerationPatch.Unlabelled(code[i + 1])).ToArray();
             if (sites.Length == 1)
                 code.Insert(sites[0] + 1, CodeInstruction.Call(typeof(CodaEndingPatch), nameof(Translate)));
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(CodaWorships), nameof(CodaWorships.Generate))]
+    internal static class CodaWorshipsArchivePatch
+    {
+        private const string Scope = "QudL10n.LOC-010914";
+        private const string Toward = " toward ";
+        private const string OriginalGospel = "The {0} of {1} was revealed to the people of {2} through {3}.|{4}";
+        private const string GospelKey = "The =feeling= of =sultanName= was revealed to the people of =villageName= through =sacredThing=.";
+        internal const string RawKey = "QudL10nCodaProfaneRaw";
+        internal const string PrefixKey = "QudL10nCodaProfanePrefix";
+        internal const string SultanKey = "QudL10nCodaProfaneSultan";
+
+        private static string RememberProfane(string prefix, string sultan, CodaWorships record)
+        {
+            string raw = string.Concat(prefix, sultan);
+            if (QuestText.IsChinese && prefix?.EndsWith(Toward, StringComparison.Ordinal) == true)
+            {
+                record.SetEntityProperty(RawKey, raw);
+                record.SetEntityProperty(PrefixKey, prefix);
+                record.SetEntityProperty(SultanKey, sultan);
+            }
+            return raw;
+        }
+
+        internal static string Profane(string raw, string recorded, string prefix, string sultan)
+        {
+            if (!QuestText.IsChinese || recorded == null || recorded != raw || prefix?.EndsWith(Toward, StringComparison.Ordinal) != true
+                || raw != prefix + sultan)
+                return raw;
+            return CharacterSheetText.Frame(Scope, "=profanity= toward =sultanName=",
+                ("profanity", prefix.Substring(0, prefix.Length - Toward.Length)), ("sultanName", sultan)) ?? raw;
+        }
+
+        private static string Gospel(string original, object[] values)
+        {
+            if (!QuestText.IsChinese || original != OriginalGospel || values.Length != 5
+                || ArchiveJournalDisplayPatch.History(Scope, GospelKey, ("feeling", values[0]?.ToString()),
+                    ("sultanName", values[1]?.ToString()), ("villageName", values[2]?.ToString()),
+                    ("sacredThing", values[3]?.ToString())) is not string body)
+                return string.Format(original, values);
+            return body + string.Format("|{0}", values[4]);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var expand = AccessTools.DeclaredMethod(typeof(HistoricEvent), nameof(HistoricEvent.ExpandString), new[] { typeof(string) });
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+            var format = AccessTools.DeclaredMethod(typeof(string), nameof(string.Format), new[] { typeof(string), typeof(object[]) });
+            var add = AccessTools.DeclaredMethod(typeof(HistoricEvent), nameof(HistoricEvent.AddEntityListItem));
+            int profane = code.FindIndex(op => op.LoadsConstant("<spice.commonPhrases.profanity.!random> toward "));
+            int gospel = code.FindIndex(op => op.LoadsConstant(OriginalGospel));
+            int render = gospel < 0 ? -1 : code.FindIndex(gospel + 1, op => op.Calls(format));
+            if (profane < 0 || gospel <= profane + 5 || render < 0 || render + 6 >= code.Count
+                || !code[profane + 1].Calls(expand) || !code[profane + 3].Calls(concat) || !code[profane + 5].Calls(add)
+                || !code[render + 3].LoadsConstant("Gospels") || !code[render + 6].Calls(add))
+                return code;
+            code[render].operand = AccessTools.DeclaredMethod(typeof(CodaWorshipsArchivePatch), nameof(Gospel));
+            code[profane + 3].operand = AccessTools.DeclaredMethod(typeof(CodaWorshipsArchivePatch), nameof(RememberProfane));
+            code.Insert(profane + 3, CodeInstruction.LoadArgument(0).MoveLabelsFrom(code[profane + 3]));
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(VillageCoda), nameof(VillageCoda.GenerateVillageEntity))]
+    internal static class CodaProverbArchivePatch
+    {
+        internal static string Profane(string raw, HistoricEvent record)
+            => QuestText.IsChinese && record != null ? CodaWorshipsArchivePatch.Profane(raw,
+                record.GetEntityProperty(CodaWorshipsArchivePatch.RawKey), record.GetEntityProperty(CodaWorshipsArchivePatch.PrefixKey),
+                record.GetEntityProperty(CodaWorshipsArchivePatch.SultanKey)) : raw;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var list = AccessTools.DeclaredMethod(typeof(HistoricEvent), nameof(HistoricEvent.GetListProperties));
+            var construct = AccessTools.Constructor(typeof(VillageProverb), new[] { typeof(string), typeof(string), typeof(string), typeof(int) });
+            int item = code.FindIndex(op => op.LoadsConstant("profaneThings"));
+            int create = item < 0 ? -1 : code.FindIndex(item + 1, op => op.opcode == OpCodes.Newobj && Equals(op.operand, construct));
+            if (item < 1 || create != item + 10 || !code[item - 1].IsLdloc() || !code[item + 1].Calls(list)
+                || code[create - 2].operand is not MethodInfo draw || draw.Name != "GetRandomElement"
+                || !code[create - 1].LoadsConstant(100) || code[create - 1].blocks.Count != 0)
+                return code;
+            var record = new CodeInstruction(code[item - 1].opcode, code[item - 1].operand).MoveLabelsFrom(code[create - 1]);
+            code.InsertRange(create - 1, new[] { record, CodeInstruction.Call(typeof(CodaProverbArchivePatch), nameof(Profane)) });
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(VillageCoda), nameof(VillageCoda.generateMayor))]
+    internal static class CodaMayorProfaneArchivePatch
+    {
+        private static string Profane(string raw, VillageCoda village)
+        {
+            if (!QuestText.IsChinese)
+                return raw;
+            var snapshot = village.villageSnapshot;
+            return CodaWorshipsArchivePatch.Profane(raw, snapshot.GetProperty(CodaWorshipsArchivePatch.RawKey, null),
+                snapshot.GetProperty(CodaWorshipsArchivePatch.PrefixKey, null), snapshot.GetProperty(CodaWorshipsArchivePatch.SultanKey, null));
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var replace = AccessTools.DeclaredMethod(typeof(string), nameof(string.Replace), new[] { typeof(string), typeof(string) });
+            int profane = code.FindIndex(op => op.LoadsConstant("*profaneThing*"));
+            if (profane >= 3 && profane + 2 < code.Count && code[profane - 3].LoadsConstant("*sacredThing*")
+                && code[profane - 1].Calls(replace) && code[profane + 1].IsLdloc() && code[profane + 2].Calls(replace)
+                && PlaceNameGenerationPatch.Unlabelled(code[profane + 2]))
+                code.InsertRange(profane + 2, new[] {
+                    CodeInstruction.LoadArgument(0),
+                    CodeInstruction.Call(typeof(CodaMayorProfaneArchivePatch), nameof(Profane)),
+                });
             return code;
         }
     }
@@ -374,8 +710,65 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class CodaStructurePatch
     {
         private const string Scope = "HallelujahJeff.QudZh.CodaStructure";
+        private const string WallWords = "QudL10n.WorldExploration.VillageWall.Word";
+        private const string PlanksFormat = "{0} of {1} have been cut in a {2} style and bound together with {3} and ";
+        private const string BonesFormat = "Crack-stuck {0} binds together the stiff and {1} {2} of ";
+        private const string WoodPrefix = @"\A(planks?|boards?) of ([^\r\n]+?) have been cut in (?:a|an) (strong|sturdy|tight|flimsy|quality|massive) style and bound together with (tar|asphalt|goop|resin|glue) and ";
+        private const string BonePrefix = @"\ACrack-stuck (tar|asphalt|goop|resin|glue) binds together the stiff and (strong|sturdy|tight|flimsy|quality|massive) (bones?|shells?|scales?|carapaces?|spines|chitin) of ";
+        private const string Hide = "(skin|scales?|shell|fur|hide|chitin|feathers|carapace)";
         private const string CanvasFrame = "A leather wrought from the peeled and tanned {0} of {1} was hung in a fashion inspired by {2}.";
         private const string NounQuery = "<spice.nouns.!random>";
+
+        private static readonly (string Key, string Format, Regex Pattern, int Arguments)[] StoredWalls = {
+            ("PlanksRope", PlanksFormat + "rope.", WallPattern(WoodPrefix + "rope"), 4),
+            ("PlanksFiber", PlanksFormat + "{4} of {5} {6}.",
+                WallPattern(WoodPrefix + @"(strips?|fibers?|threads?|strands?) of ([^\r\n]+?) (bark|fiber|wood|stems?)"), 7),
+            ("PlanksNamedHide", PlanksFormat + "the {4} of {5}.", WallPattern(WoodPrefix + "the " + Hide + @" of ([^\r\n]+?)"), 6),
+            ("PlanksHide", PlanksFormat + "{4} {5}.", WallPattern(WoodPrefix + @"([^\r\n]+?) " + Hide), 6),
+            ("Bones", BonesFormat + "several slaughtered {3}.", WallPattern(BonePrefix + @"several slaughtered ([^\r\n]+?)"), 4),
+            ("NamedBones", BonesFormat + "{3}.", WallPattern(BonePrefix + @"([^\r\n]+?)"), 4),
+        };
+
+        private static Regex WallPattern(string pattern)
+            => new Regex(pattern + @"\.\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        internal static string StoredWallDescription(GameObject wall, string raw)
+        {
+            const string property = "QudL10nVillageWallDescription";
+            string key = wall.GetStringProperty(property + "Key");
+            string name = wall.Render?.DisplayName;
+            bool planks = wall.Blueprint == "BrinestalkWall" && name?.EndsWith(" hedge", StringComparison.Ordinal) == true;
+            bool bone = wall.Blueprint == "BaseSedimentaryRock" && name?.StartsWith("compacted ", StringComparison.Ordinal) == true;
+            if (key == null ? !planks && !bone : raw != wall.GetStringProperty(property + "Raw"))
+                return null;
+            foreach (var row in StoredWalls)
+            {
+                if (key != null ? row.Key != key : planks != row.Key.StartsWith("Planks", StringComparison.Ordinal))
+                    continue;
+                var match = key == null ? row.Pattern.Match(raw) : null;
+                if (match != null && !match.Success)
+                    continue;
+                if (!Frame(row.Format, out _))
+                    return null;
+                var words = new object[row.Arguments];
+                for (int i = 0; i < words.Length; i++)
+                {
+                    string word = match == null ? wall.GetStringProperty(property + "Word" + i) : match.Groups[i + 1].Value;
+                    if (word == null)
+                        return null;
+                    words[i] = word;
+                }
+                int firstWord = row.Key is "Bones" or "NamedBones" ? 0 : 2;
+                for (int i = firstWord; i < firstWord + 2; i++)
+                {
+                    string word = (string)words[i];
+                    if (ClassicInterfaceText.Find(WallWords, word.ToLowerInvariant()) is string reviewed)
+                        words[i] = NativeParameterReplacers.StripRoundMarks(reviewed);
+                }
+                return FormatWallDescription(row.Format, words, stored: true);
+            }
+            return null;
+        }
 
         private static IEnumerable<MethodBase> TargetMethods() => new[] {
             AccessTools.Method(typeof(VillageCodaBase), nameof(VillageCodaBase.getAVillageWall)),
@@ -438,7 +831,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return frame.StartReplace().SetArgument("word", Reference(word ?? source), Silent: true).ToString();
         }
 
-        private static string WallDescription(string format, object[] args)
+        private static string WallDescription(string format, object[] args) => FormatWallDescription(format, args, stored: false);
+
+        private static string FormatWallDescription(string format, object[] args, bool stored)
         {
             if (!Frame(format, out string frame))
                 return string.Format(format, args);
@@ -446,20 +841,28 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var stock = HistoricSpice.root as JObject;
             var reviewed = stock?["nativeTemplateReview"] as JObject;
             string tar = (string)args[bone ? 0 : 3];
-            string material = Grammar.SingularFromPlural(bone ? (string)args[2] : ((string)args[0]).ToLowerInvariant());
-            if (!bone && material == "staff" && ((string)args[0]).Equals("staves", StringComparison.OrdinalIgnoreCase))
+            string rawMaterial = bone ? (string)args[2] : ((string)args[0]).ToLowerInvariant();
+            string material = Grammar.SingularFromPlural(rawMaterial);
+            if (!bone && material == "staff" && rawMaterial == "staves")
                 material = "stave";
+            string Material(string source, string singular, string kind)
+            {
+                string translated = NativeParameterReplacers.Material(singular, kind);
+                return stored && translated == singular
+                    ? ClassicInterfaceText.Find(WallWords, source.ToLowerInvariant()) ?? translated
+                    : translated;
+            }
             var builder = frame.StartReplace()
                 .SetArgument("tar", PoolWord(stock?["instancesOf"]?["tar"], reviewed?["instancesOf"]?["tar"], tar) ?? tar, Silent: true)
                 .SetArgument("style", Style(stock, reviewed, (string)args[bone ? 1 : 2]), Silent: true)
-                .SetArgument("material", NativeParameterReplacers.Material(material, bone ? "hard-material" : "building-material"), Silent: true);
+                .SetArgument("material", Material(rawMaterial, material, bone ? "hard-material" : "building-material"), Silent: true);
             if (bone)
                 return builder.SetArgument("creatureName", Reference(Grammar.SingularFromPlural((string)args[3])), Silent: true).ToString();
             builder.SetArgument("plant", Reference((string)args[1]), Silent: true);
             if (args.Length == 7)
                 builder.SetArgument("other", Reference((string)args[5]), Silent: true)
-                    .SetArgument("fiber", NativeParameterReplacers.Material(Grammar.SingularFromPlural((string)args[4]), "building-material"), Silent: true)
-                    .SetArgument("fiberMaterial", NativeParameterReplacers.Material((string)args[6], "building-material"), Silent: true);
+                    .SetArgument("fiber", Material((string)args[4], Grammar.SingularFromPlural((string)args[4]), "building-material"), Silent: true)
+                    .SetArgument("fiberMaterial", Material((string)args[6], (string)args[6], "building-material"), Silent: true);
             if (args.Length == 6)
             {
                 bool named = format.EndsWith("the {4} of {5}.", StringComparison.Ordinal);

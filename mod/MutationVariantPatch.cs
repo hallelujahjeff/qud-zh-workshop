@@ -100,10 +100,28 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         new[] { typeof(bool), typeof(bool), typeof(bool), typeof(VariantDisplay) })]
     internal static class MutationHornsDisplayPatch
     {
-        private static void Postfix(BaseMutation __instance, ref string __result)
+        private static string Title(BaseMutation mutation, string raw)
         {
-            if (__instance is MultiHorns && __result == "Triple Horn")
-                __result = MutationVariantText.Show("Triple Horn", __result);
+            if (!QuestText.IsChinese || mutation.GetType() != typeof(MultiHorns))
+                return raw;
+            if (raw == "Triple Horn")
+                return MutationVariantText.Show(raw, raw);
+            return raw is "Horns" or "Antlers" or "Horn" ? Strings._S("QudL10n.LOC-000261", raw) : raw;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var field = AccessTools.DeclaredField(typeof(BaseMutation), "_DisplayName");
+            var site = Enumerable.Range(1, code.Count - 2).Where(i => code[i - 1].IsLdarg(0)
+                && code[i].LoadsField(field) && code[i + 1].opcode == OpCodes.Ret).ToArray();
+            if (site.Length == 1)
+            {
+                int load = site[0];
+                code.Insert(load, CodeInstruction.LoadArgument(0).MoveLabelsFrom(code[load]));
+                code.Insert(load + 2, CodeInstruction.Call(typeof(MutationHornsDisplayPatch), nameof(Title)));
+            }
+            return code;
         }
     }
 

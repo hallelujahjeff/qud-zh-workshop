@@ -75,10 +75,33 @@ def template_content(node):
     return (node.tag, node.attrib, node.text, [(template_content(child), child.tail) for child in node])
 
 
-def generate(native_review, stock_data):
+def reviewed_mutation_argument(native_review, scope, raw):
+    strings = ET.parse(native_review / "Strings.NativeTemplateReview.zh.xml")
+    [node] = [item for item in strings.iter("string")
+              if (item.get("Context"), item.get("ID")) == ("QudNativeReview Mutation " + scope, raw)]
+    return node.get("Value") or node.text
+
+
+def localize_default_stat(template, tag, name, raw, localized):
+    [(parent, stat)] = [(parent, child) for parent in template.iter() for child in parent
+                        if child.tag == tag and child.get("Name") == name]
+    condition = ET.Element("switch", Name=name)
+    case = ET.SubElement(condition, "case", Value=raw)
+    if tag == "statline":
+        ET.SubElement(case, "p").text = stat.get("DisplayName", name) + "：" + localized
+    else:
+        case.text = localized
+    condition.tail, stat.tail = stat.tail, None
+    index = list(parent).index(stat)
+    parent.remove(stat)
+    ET.SubElement(condition, "default").append(stat)
+    parent.insert(index, condition)
+
+
+def generate(native_review, stock_data, language_fixture=None):
     snapshot = json.loads((native_review / "inventory-summary.json").read_text(encoding="utf-8-sig"))
     receipt = json.loads((native_review / "installed-data.json").read_text(encoding="utf-8-sig"))
-    workshop = Path(snapshot["translation_mod"])
+    workshop = language_fixture or Path(snapshot["translation_mod"])
     overlay = ET.Element("mutations", Lang="zh", Encoding="utf-8")
     counts = {"description": 0, "leveltext": 0, "mutation": 0, "category": 0}
     output_categories = {}
@@ -106,6 +129,16 @@ def generate(native_review, stock_data):
                 templates = keyed(entry, None, None)
                 if templates.keys() - TEMPLATES or old_templates.keys() - templates.keys():
                     raise ValueError(f"Unexpected mutation template structure: {mutation}")
+                if mutation == "Beak":
+                    localize_default_stat(templates["description"], "stat", "BeakName", "beak",
+                                          reviewed_mutation_argument(native_review, "Beak BeakName", "beak"))
+                elif mutation == "Sunder Mind":
+                    localize_default_stat(templates["leveltext"], "statline", "Range", "sight",
+                                          reviewed_mutation_argument(native_review, "SunderMind Range", "sight"))
+                elif mutation == "Horns":
+                    for tag, variable in (("description", "=horns.name="), ("leveltext", "=horns.Name=")):
+                        [node] = [item for item in templates[tag].iter("gametext") if variable in (item.text or "")]
+                        node.text = node.text.replace(variable, variable[:-1] + "|reviewZhHornsName=")
                 changed = [child for tag, child in templates.items() if tag not in old_templates
                            or template_content(child) != template_content(old_templates[tag])]
                 if edits or changed:
@@ -151,6 +184,9 @@ def add_mutation_workflow(catalog, merged):
         text = CLEAN.sub("", resource.get("Value") or resource.text or "")
         if scope == MUTATION_JOURNAL and key.startswith("Your genome "):
             text = "你的基因组失稳，获得了「=mutationName=」这项=mutationTerm=。"
+        if scope == MUTATION_GOSPEL and key.startswith("While wandering "):
+            text = ("=placeZh=时，=historyName=撞见一个由=bearers=组成的部族。"
+                    "族人看重其=quality|reviewZhDeferredHistory=，便接纳其为同族，还传授了族中的秘密。")
         if scope == MUTATION_RANK and key.startswith("Category"):
             text = text.replace("=category=等级", "=category=的等级")
         label = text.rstrip()

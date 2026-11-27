@@ -22,11 +22,30 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Text.Delegates;
     using XRL.World.WorldBuilders;
 
+    [HarmonyPatch(typeof(Zone), nameof(Zone.SpecialUpMessage))]
+    internal static class PocketDimensionUpMessagePatch
+    {
+        private static void Postfix(ref string __result)
+        {
+            if (!string.IsNullOrEmpty(__result)
+                && ClassicInterfaceText.Find("Tzimtzlum WorldZoneFactory SpecialUpMessage", __result) is string translated)
+                __result = translated;
+        }
+    }
+
     [HarmonyPatch(typeof(IZoneLandmark), nameof(IZoneLandmark.Append))]
     internal static class LandmarkDisplayPatch
     {
         internal const string Scope = "QudL10n.RightPanelLog.Landmark";
         private const string Joppa = "QudL10n.RightPanelLog.JoppaLandmark";
+
+        internal static string PresentedName(IZoneLandmark landmark, string raw)
+        {
+            if (raw == null || landmark.ParentObject is not GameObject widget)
+                return raw;
+            string localized = ClassicInterfaceText.Find("QudL10n.WorldExploration.LandmarkNames", widget.Blueprint + "/" + raw);
+            return localized == null ? raw : NativeParameterReplacers.StripRoundMarks(localized);
+        }
 
         internal static string Phrase(IZoneLandmark landmark, GameObject observer)
         {
@@ -47,7 +66,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             {
                 if (observer != null && (landmark.OwnerBlueprint == observer.Blueprint
                     || (observer.HasID && landmark.OwnerID == observer.BaseID)))
-                    owner = "自己的";
+                    owner = observer.IsPlayer() ? "你的" : "自己的";
                 else if (parent.CurrentZone is Zone zone)
                 {
                     GameObject resident = landmark.OwnerID != 0 ? zone.FindObjectByID(landmark.OwnerID) : null;
@@ -70,6 +89,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             Builder.Append(text);
             return false;
         }
+    }
+
+    [HarmonyPatch(typeof(ZoneLandmarkBox), nameof(ZoneLandmarkBox.GetDisplayName))]
+    internal static class LandmarkBoxNameArchivePatch
+    {
+        private static void Postfix(ZoneLandmarkBox __instance, ref string __result)
+            => __result = LandmarkDisplayPatch.PresentedName(__instance, __result);
     }
 
     [HarmonyPatch(typeof(ListReplacers), nameof(ListReplacers.ListDirectionsTo))]
@@ -156,7 +182,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static readonly (string Suffix, string Template)[] CompoundNames =
         {
             (", goatfolk village", "GoatfolkVillage"), (" ，羊民村落", "GoatfolkVillage"),
+            ("（羊民村落）", "GoatfolkVillage"),
             (", goatfolk haunt", "GoatfolkHaunt"), (" ，羊民出没地", "GoatfolkHaunt"),
+            ("（羊民出没地）", "GoatfolkHaunt"),
         };
 
         private static string ComposedPlace(string source, Dictionary<string, string> state)

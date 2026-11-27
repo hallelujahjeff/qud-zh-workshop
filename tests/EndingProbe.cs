@@ -10,12 +10,14 @@ using System.Threading.Tasks;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using HarmonyLib;
+using NativeParameterReplacers = HallelujahJeff.QudZhWorkshopProbe.NativeParameterReplacers;
 using Overlay.MapEditor;
 using Qud.API;
 using Qud.UI;
 using RedShadow.CommonDialogs;
 using Steamworks;
 using XRL;
+using XRL.Blueprints;
 using XRL.Core;
 using XRL.EditorFormats.Map;
 using XRL.UI;
@@ -121,6 +123,104 @@ internal static partial class QuestPreviewProbe
     private static void QueueEnding() => endingQueued++;
 
     private static int retirementSelections;
+
+    private static (string Message, string Title, string Sound, bool Icon, bool Log, bool Frame, string Id) deathHeadingPopup;
+    private static (string Intro, string[] Labels) deathHeadingMenu;
+    private static int deathHeadingRestores;
+
+    private static void ObserveDeathHeading(string Message, string Title, string Sound, ConsoleLib.Console.Renderable AfterRender,
+        bool LogMessage, bool ShowContextFrame, string PopupID)
+    {
+        deathHeadingPopup = (Message, Title, Sound, AfterRender != null, LogMessage, ShowContextFrame, PopupID);
+    }
+
+    private static bool ChooseDeathHeadingReload(string Intro, IReadOnlyList<string> Options, ref int __result)
+    {
+        deathHeadingMenu = (Intro, Options.ToArray());
+        __result = Array.IndexOf(deathHeadingMenu.Labels, Strings._S("CheckpointSystem ReloadFromCheckpoint", "Reload from checkpoint"));
+        Check(__result is 0 or 1, "The original restore choice was lost.");
+        return false;
+    }
+
+    private static bool ObserveDeathHeadingRestore()
+    {
+        deathHeadingRestores++;
+        return false;
+    }
+
+    private static void VerifyDeathPopupHeading(bool chinese, XRLGame game, string directory)
+    {
+        const string cause = "Controlled death body.";
+        const string sound = "Sounds/UI/ui_notification_death";
+        string heading = chinese ? "你死了。" : "You died.";
+        var fixture = new Harmony("qud.zh.probe.checkpoint-heading");
+        var prior = (game.StringGameState, Options.Bag, Options.AllowReallydie, Popup.Suppress, lastStepLogColor);
+        var priorLog = stepOutput.ToArray();
+        void Hook(Type host, string method, string prefix)
+            => fixture.Patch(AccessTools.DeclaredMethod(host, method), prefix: new HarmonyMethod(EndingFixture(prefix)));
+        try
+        {
+            Hook(typeof(Popup), nameof(Popup.ShowSpace), nameof(ObserveDeathHeading));
+            Hook(typeof(Popup), nameof(Popup.PickOption), nameof(ChooseDeathHeadingReload));
+            Hook(typeof(CheckpointingSystem), nameof(CheckpointingSystem.QueueRestore), nameof(ObserveDeathHeadingRestore));
+            Options.Bag = new NameValueBag(null);
+            Options.Bag.SetValue("Language", chinese ? "zh" : "en", false);
+            Options.AllowReallydie = false;
+            game.StringGameState = new Dictionary<string, string>();
+            Popup.Suppress = true;
+            using var rows = new StreamWriter(Path.Combine(directory, "harmony-checkpoint-heading-" + (chinese ? "zh" : "en") + ".jsonl"));
+            foreach (string route in new[] { "classic", "classic-illustrated", "checkpoint", "checkpoint-messages-first" })
+            {
+                bool checkpoint = route.StartsWith("checkpoint", StringComparison.Ordinal);
+                bool illustrated = route == "classic-illustrated";
+                bool messagesFirst = route == "checkpoint-messages-first";
+                game.StringGameState["GameMode"] = checkpoint ? "Roleplay" : "Classic";
+                Options.Bag.SetValue("OptionDefaultDeathToViewFinalMessages", messagesFirst ? "Yes" : "No", false);
+                foreach (bool showHeading in new[] { true, false })
+                {
+                    deathHeadingPopup = default;
+                    deathHeadingMenu = default;
+                    deathHeadingRestores = 0;
+                    stepOutput.Clear();
+                    string title = illustrated ? (showHeading ? heading : "") : null;
+                    string expected = (showHeading && !illustrated ? heading + "\n\n" : "") + cause;
+                    bool restores = CheckpointingSystem.ShowDeathMessage(cause, illustrated ? "lased to death" : null, showHeading);
+                    string log = stepOutput.Count == 0 ? null : stepOutput.Single().Message;
+                    if (checkpoint)
+                    {
+                        string reload = Strings._S("CheckpointSystem ReloadFromCheckpoint", "Reload from checkpoint");
+                        string messages = Strings._S("CheckpointSystem ViewFinalMessages", "View final messages");
+                        Check(restores && deathHeadingRestores == 1 && deathHeadingPopup == default && log == null
+                            && deathHeadingMenu.Intro == expected + "\n" && deathHeadingMenu.Labels.SequenceEqual(new[] {
+                                messagesFirst ? messages : reload, messagesFirst ? reload : messages,
+                                Strings._S("CheckpointSystem RetireCharacter", "Retire character"),
+                                Strings._S("CheckpointSystem QuitToMainMenu", "Quit to main menu"),
+                            }), "The original checkpoint heading or option order changed: " + deathHeadingMenu.Intro);
+                    }
+                    else
+                        Check(!restores && deathHeadingRestores == 0 && deathHeadingMenu == default && log == expected
+                            && deathHeadingPopup == (expected, title, sound, illustrated, true, !illustrated, "DeathMessage"),
+                            "The original death heading did not reach the correct popup title or message log: " + deathHeadingPopup);
+                    rows.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                    {
+                        route, showHeading, restores, log, deathHeadingPopup.Title, deathHeadingPopup.Message, deathHeadingPopup.Sound,
+                        deathHeadingPopup.Icon, frame = deathHeadingPopup.Frame, intro = deathHeadingMenu.Intro, menu = deathHeadingMenu.Labels,
+                    }));
+                }
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            (game.StringGameState, Options.Bag, Options.AllowReallydie, Popup.Suppress, lastStepLogColor) = prior;
+            stepOutput.Clear();
+            stepOutput.AddRange(priorLog);
+            deathHeadingPopup = default;
+            deathHeadingMenu = default;
+            deathHeadingRestores = 0;
+        }
+        System.Console.WriteLine("Death heading: standalone original popup, illustrated title, native log and checkpoint choice order.");
+    }
 
     private static bool SelectRetirement(IReadOnlyList<string> Options, ref int __result)
     {
@@ -326,12 +426,18 @@ internal static partial class QuestPreviewProbe
                 view.SetProgress(key, 0.375f);
                 CheckNotices(("progress", Expected(key), 0.375f));
             }
+            var submitCurrent = PatchProcessor.GetCurrentInstructions(AccessTools.DeclaredMethod(uploader, "SubmitCurrentMod"));
+            var showProgress = AccessTools.DeclaredMethod(uploader, nameof(SteamWorkshopUploaderView.ShowProgress));
             foreach (string key in new[] { "Submitting update... Please wait.", "Copying files for deployment...",
                 "Requesting a new Steam Workshop item... Please wait." })
             {
                 view.ShowProgress(key);
                 CheckNotices(("progress", Expected(key), 0));
             }
+            foreach (string key in new[] { "Submitting update... Please wait.", "Copying files for deployment..." })
+                Check(Enumerable.Range(0, submitCurrent.Count - 1).Count(i => submitCurrent[i].LoadsConstant(key)
+                    && submitCurrent[i + 1].Calls(showProgress)) == 1, "Missing original submit progress binding: " + key);
+            Console.WriteLine("Workshop submission archive: both original branches reach shared progress translation.");
             var command = PatchProcessor.GetCurrentInstructions(AccessTools.DeclaredMethod(uploader, nameof(SteamWorkshopUploaderView.OnCommand)));
             int title = command.FindIndex(op => op.LoadsConstant("Select Workshop Image"));
             Check(title >= 0 && command[title + 1].Calls(AccessTools.DeclaredMethod(text, "Literal"))
@@ -438,6 +544,35 @@ internal static partial class QuestPreviewProbe
             Check(site >= 0 && code[site + 1].Calls(getLabel) && Fixed(key) == Expected(key, expected),
                 "Map editor did not bind the original caption: " + key);
         }
+        foreach (var (method, key, expected, sink) in new[] {
+            (nameof(MapEditorView.NewButton), "Create a new map?", "要新建地图吗？", "show"),
+            (nameof(MapEditorView.SaveCallback), "Map saved!", "地图已保存。", "notify"),
+            (nameof(MapEditorView.SetPartForContext), "New part:", "新部件", "getString"),
+            (nameof(MapEditorView.RemovePropertyForContext), "No properties defined.", "尚未定义任何属性。", "info"),
+            (nameof(MapEditorView.RemovePropertyForContext), "Choose a property to remove", "选择要移除的属性", "getChoice"),
+        })
+        {
+            var code = PatchProcessor.GetCurrentInstructions(AccessTools.DeclaredMethod(view, method));
+            int site = code.FindIndex(op => op.LoadsConstant(key));
+            Check(site >= 0 && code[site + 1].Calls(getLabel) && Fixed(key) == Expected(key, expected)
+                && code.Skip(site + 2).Take(30).Any(op => op.operand is MethodInfo call && call.Name == sink),
+                "The map editor archive caption did not reach its original dialog: " + key);
+        }
+        System.Console.WriteLine("Map editor archived dialogs: five original confirmation, notification and input captions.");
+        foreach (var (method, key, expected, sink) in new[] {
+            (nameof(MapEditorView.Exit), "Are you sure you want to go back and lose any unsaved changes?", "要返回并放弃未保存的更改吗？", "show"),
+            ("LoadCallback", "Map loaded!", "地图已加载。", "notify"),
+            (nameof(MapEditorView.AddPropertyForContext), "Define property name and value", "设置属性名和值", "getPair"),
+            (nameof(MapEditorView.SetOwnerInRegion), "New owner:", "新所有者", "getString"),
+        })
+        {
+            var code = PatchProcessor.GetCurrentInstructions(AccessTools.DeclaredMethod(view, method));
+            int site = code.FindIndex(op => op.LoadsConstant(key));
+            Check(site >= 0 && code[site + 1].Calls(getLabel) && Fixed(key) == Expected(key, expected)
+                && code.Skip(site + 2).Take(30).Any(op => op.operand is MethodInfo call && call.Name == sink),
+                "The map editor caption lost its original exit, load or input dialog: " + key);
+        }
+        System.Console.WriteLine("Map editor archived captions: exit confirmation, load notice, property pair and region owner.");
         var dialog = AccessTools.DeclaredMethod(typeof(MessageDialog), nameof(MessageDialog.show));
         var buttonLabel = AccessTools.DeclaredMethod(label, "Button");
         var add = AccessTools.DeclaredMethod(typeof(MessageDialog), nameof(MessageDialog.addButton));
@@ -467,6 +602,31 @@ internal static partial class QuestPreviewProbe
                 == (string)row.Attribute(chinese ? "Value" : "ID")),
             "A map editor menu caption is missing.");
         System.Console.WriteLine("Map editor: original brushes, coordinate and selection cases, title, reload statuses, 25 menu labels and seven default dialog buttons.");
+
+        foreach (var (method, key, expected, sink, defaults) in new[] {
+            (nameof(MapEditorView.SaveAs), "Save Map As", "地图另存为", "show", new[] { "*.rpm" }),
+            (nameof(MapEditorView.SetMapID), "Define map ID", "设置地图 ID", "getString", Array.Empty<string>()),
+            (nameof(MapEditorView.AddIntPropertyForContext), "Define property name and value", "设置属性名和值", "getPair", new[] { "[Name]", "1" }),
+        })
+        {
+            var source = AccessTools.DeclaredMethod(view, method);
+            var original = PatchProcessor.GetOriginalInstructions(source);
+            var code = PatchProcessor.GetCurrentInstructions(source);
+            int site = code.FindIndex(op => op.LoadsConstant(key));
+            Check(site >= 0 && code[site + 1].Calls(getLabel) && Fixed(key) == Expected(key, expected),
+                "The map editor input lost its original caption or original language fallback: " + key);
+
+            int originalStart = original.FindIndex(op => op.LoadsConstant(key)) + 1;
+            int originalEnd = original.FindIndex(op => op.operand is MethodInfo call && call.Name == sink);
+            int count = originalEnd - originalStart + 1;
+            var nativeArgs = original.Skip(originalStart).Take(count);
+            var currentArgs = code.Skip(site + 2).Take(count);
+            Check(count > 0 && defaults.All(value => nativeArgs.Any(op => op.LoadsConstant(value)))
+                && nativeArgs.Zip(currentArgs, (left, right) => left.opcode == right.opcode && Equals(left.operand, right.operand))
+                    .Count(same => same) == count,
+                "A map editor input changed the original dialog arguments: " + key);
+        }
+        System.Console.WriteLine("Map editor inputs: original save mask, map ID and integer property prompts with unchanged dialog arguments.");
     }
 
     private static IEnumerable<CodeInstruction> StartEndingWithoutUi(IEnumerable<CodeInstruction> instructions)
@@ -752,18 +912,22 @@ internal static partial class QuestPreviewProbe
                 Check(item.Command == command && item.Display == label && item.Key == 'a',
                     "The existing cable action XML lost its label, key or command: " + command);
             }
+            var cableCaption = new VisiblePartNameFixture { ParentObject = cable.ParentObject, Display = "改装石墨烯带〔本轮〕" };
+            cable.ParentObject.AddPart(cableCaption, DoRegistration: false);
             string englishCable = cable.ParentObject.t(int.MaxValue, null, null, AsIfKnown: false, Single: false,
                 NoConfusion: false, NoColor: false, Stripped: true);
             golem.GetBlueprint().Tags.Remove("Golem");
             Check(!cable.TryAscend(golem), "A non-golem could ascend.");
-            Message("你无法沿石墨烯带向上攀爬。", "You don't have the capacity to ascend " + englishCable + ".");
+            Message("你无法沿改装石墨烯带向上攀爬。", "You don't have the capacity to ascend " + englishCable + ".");
             Check(!cable.TryDescend(golem), "A non-golem could descend.");
-            Message("你无法沿石墨烯带向下攀爬。", "You don't have the capacity to descend " + englishCable + ".");
+            Message("你无法沿改装石墨烯带向下攀爬。", "You don't have the capacity to descend " + englishCable + ".");
             golem.GetBlueprint().Tags["Golem"] = "";
             Check(!cable.TryAscend(golem), "The cable skipped the prerequisite quest.");
-            Message("现在沿石墨烯带向上攀爬不安全。", "You can't safely ascend " + englishCable + " right now.");
+            Message("现在沿改装石墨烯带向上攀爬不安全。", "You can't safely ascend " + englishCable + " right now.");
             Check(!cable.TryDescend(golem), "The cable skipped the ark prerequisite.");
-            Message("现在沿石墨烯带向下攀爬不安全。", "You can't safely descend " + englishCable + " right now.");
+            Message("现在沿改装石墨烯带向下攀爬不安全。", "You can't safely descend " + englishCable + " right now.");
+            cable.ParentObject.RemovePart(cableCaption);
+            Console.WriteLine("Archived cable failures: four stock checks, visible unmarked cable and English fallback.");
             game.Quests["We Are Starfreight"] = new Quest { ID = "We Are Starfreight" };
             game.FinishedQuests["Reclamation"] = new Quest { ID = "Reclamation" };
             game.StringGameState["EndExtra"] = "OpenArk";
@@ -1152,7 +1316,16 @@ internal static partial class QuestPreviewProbe
 
         const string status = "DebugStatusDisplayPatch";
         Count(AccessTools.DeclaredMethod(typeof(MarkovCorpusGeneratorView), "OnCommand"), status, "Report", 1);
-        Count(AccessTools.AsyncMoveNext(AccessTools.DeclaredMethod(typeof(HistoryTestView), "OnCommand")), status, "Report", 5);
+        var historyCommand = AccessTools.AsyncMoveNext(AccessTools.DeclaredMethod(typeof(HistoryTestView), "OnCommand"));
+        Count(historyCommand, status, "Report", 5);
+        var historyCode = PatchProcessor.GetCurrentInstructions(historyCommand);
+        foreach (string key in new[] { "Reloading strings, please wait...", "Reload complete!",
+            "Testing all replacers... please wait, this will take a second...",
+            "Testing lang replacers... please wait, this will take a second...", "Temporarily Disabled" })
+            Check(Enumerable.Range(0, historyCode.Count - 1).Count(i => historyCode[i].LoadsConstant(key)
+                && historyCode[i + 1].Calls(Adapter(status, "Report"))) == 1
+                && Render(status, "Report", key) == Text(reports, key, key), "Missing native history report: " + key);
+        Console.WriteLine("History test archive: five original async reports and English fallback.");
         Count(AccessTools.DeclaredMethod(typeof(EskhindSonnetBook), "TestSonnet"), status, "Report", 2);
         Count(AccessTools.DeclaredMethod(typeof(XRL.World.Text.Delegates.VariableReplacers), "WishTest", new[] { typeof(bool) }), status, "Wish", 1);
         Count(AccessTools.DeclaredMethod(typeof(ZoneManager), nameof(ZoneManager.GenerateZone)), status, "Connection", 1);
@@ -1638,38 +1811,640 @@ internal static partial class QuestPreviewProbe
         Console.WriteLine("Population and blueprint tools: original reports, errors, progress, two clipboard copies, and loading callbacks.");
     }
 
-    private static IEnumerable<CodeInstruction> CaptureCallToArmsWarning(IEnumerable<CodeInstruction> instructions)
+    private static readonly List<(string Text, string Walking, int Power)> callToArmsWarningPopups = new();
+    private static int callToArmsShakes;
+
+    private static ScreenBuffer CallToArmsScreen(bool loadFromCurrent)
     {
-        var code = instructions.ToList();
-        var popup = code.Select((op, index) => (op, index)).Where(x => x.op.operand is MethodInfo method
-            && method.DeclaringType == typeof(Popup) && method.Name == nameof(Popup.Show)).Select(x => x.index).ToArray();
-        var warning = code.Skip(popup[1] + 1).Take(popup[2] - popup[1]).ToList();
-        warning.Last().operand = EndingFixture(nameof(CaptureWishDetails));
-        warning.Add(new CodeInstruction(OpCodes.Ret));
-        return warning;
+        Check(loadFromCurrent, "The stock warning shake stopped using the current screen.");
+        return Blank<ScreenBuffer>();
     }
 
-    private static void VerifyPlayerDisplaySources(bool chinese, XRLGame game)
+    private sealed class RitualShareFixture : WaterRitualSellSecret
     {
-        Check(new ReportAction().GetDescription() == (chinese ? "行动" : "acting"), "The default action description missed its staged resource.");
-        var target = AccessTools.DeclaredMethod(typeof(XRL.World.ZoneParts.ScriptCallToArms), "ShowWarning");
-        var fixture = new Harmony("hallelujahjeff.qud.zh.warning.fixture");
-        string playerName = game.PlayerName;
+        internal List<IBaseJournalEntry> Options;
+        internal IBaseJournalEntry Sold;
+
+        public override List<IBaseJournalEntry> GetDistinctNotes(int Amount = 3) => Options;
+        public override void SellEntry(IBaseJournalEntry Entry) => Sold = Entry;
+    }
+
+    private static (string Title, string[] Options) archivedRitualPicker;
+    private static int archivedRitualChoice;
+    private static string archivedEngulfDirection;
+
+    private static bool ArchivedRitualPicker(string Title, IReadOnlyList<string> Options, bool AllowEscape, bool RespectOptionNewlines,
+        int MaxWidth, int DefaultSelected, ref int __result)
+    {
+        Check(AllowEscape && RespectOptionNewlines && MaxWidth == 60 && DefaultSelected == 0,
+            "The stock ritual prompt changed its original menu settings.");
+        archivedRitualPicker = (Title, Options.ToArray());
+        __result = archivedRitualChoice;
+        return false;
+    }
+
+    private static bool ArchivedEngulfPicker(string Label, GameObject POV, ref Cell __result)
+    {
+        Check(POV == null && archivedEngulfDirection == null, "The original engulf direction picker changed its inputs or repeated.");
+        archivedEngulfDirection = Label;
+        __result = null;
+        return false;
+    }
+
+    private static void VerifyArchivedFixedOutlets(bool chinese, string directory)
+    {
+        using var output = new StreamWriter(Path.Combine(directory, "harmony-archived-fixed-outlets-" + (chinese ? "zh" : "en") + ".jsonl"));
+        var zone = new Zone(10, 10) { ZoneID = "JoppaWorld.3.3.1.1.10" };
+        GameObject At(string id, string label, int x)
+        {
+            var obj = CookbookObject(id, label);
+            var cell = zone.GetCell(x, 4);
+            cell.SetExplored();
+            obj.Physics = new Physics { ParentObject = obj, _CurrentCell = cell };
+            cell.Objects.Add(obj);
+            return obj;
+        }
+        var watcher = At("Point of interest witness", "witness", 3);
+        foreach (bool sultan in new[] { false, true })
+        {
+            string label = chinese ? sultan ? "苏丹神龛" : "神龛" : sultan ? "sultan shrine" : "shrine";
+            IPart far = sultan ? new SultanShrine() : new Shrine();
+            IPart near = sultan ? new SultanShrine() : new Shrine();
+            far.ParentObject = At("Far shrine", label, 7);
+            near.ParentObject = At("Near shrine", label, 4);
+            bool Collect(IPart part, GetPointsOfInterestEvent points) => sultan
+                ? ((SultanShrine)part).HandleEvent(points) : ((Shrine)part).HandleEvent(points);
+            foreach (bool nearestFirst in new[] { false, true })
+            {
+                var points = new GetPointsOfInterestEvent { Actor = watcher, Zone = zone };
+                Check(Collect(nearestFirst ? near : far, points) && points.List.Count == 1, "The first shrine did not register one point.");
+                var first = points.List.Single();
+                string alone = first.GetDisplayName(null);
+                Check(first.Explanation == null && alone == label, "A lone shrine acquired a nearest annotation.");
+                Check(Collect(nearestFirst ? far : near, points), "A competing shrine did not return normally.");
+                var selected = points.List.Single();
+                string shown = selected.GetDisplayName(null), here = selected.GetDisplayName(watcher);
+                Check(selected.Object == near.ParentObject && selected.Explanation == "nearest"
+                    && (selected == first) == nearestFirst && selected.Radius == 1 && selected.Key.StartsWith(sultan ? "Sultan Shrine " : "Shrine ")
+                    && shown.Contains(chinese ? "最近" : "[nearest]") && here.Contains(chinese ? "最近" : "[nearest, here]"),
+                    "The shrine choice, annotation or direction changed: " + shown + " / " + here);
+                output.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { route = sultan ? "sultan" : "shrine", nearestFirst,
+                    raw = selected.Explanation, alone, shown, here, distance = selected.GetDistanceTo(watcher), radius = selected.Radius }));
+            }
+        }
+
+        var previous = ConversationUI.CurrentConversation;
+        var ritualField = AccessTools.DeclaredField(typeof(WaterRitual), "_Record");
+        var previousRitual = ritualField.GetValue(null);
+        var fixture = new Harmony("hallelujahjeff.qud.zh.archive.fixed-outlets.fixture");
         try
         {
-            game.PlayerName = "{{C|Fixture}}";
-            wishDetails = new();
-            fixture.Patch(target, transpiler: new HarmonyMethod(EndingFixture(nameof(CaptureCallToArmsWarning))) { priority = Priority.Last });
-            new XRL.World.ZoneParts.ScriptCallToArms().ShowWarning();
-            Check(wishDetails.Single() == (chinese ? "奥索喊道：「{{W|{{C|Fixture}}！快回来！}}」〔第2轮〕" : "Otho yells, '{{W|{{C|Fixture}}! Come back here!}}'"),
-                "The actual Call to Arms warning lost the player name or color: " + string.Join(" | ", wishDetails));
+            ConversationUI.CurrentConversation = new Conversation();
+            foreach (var (suspect, en, zh) in new[] { ("kendren", "a kendren", "一名肯德伦"), ("esk", "Eskhind", "埃斯金德"),
+                ("kese", "Kesehind", "凯瑟欣德"), ("keh", "Keh", "凯赫"), ("unknown", "Keh", "凯赫") })
+            {
+                var motive = new JournalObservation { Attributes = new List<string> { "motive:" + suspect } };
+                ConversationUI.CurrentConversation.State["Motive"] = motive;
+                using var text = TextBuilder.Get(chinese ? "嫌疑人为=thief.name=。" : "Suspect: =thief.name=.");
+                var e = new PrepareTextEvent { Text = text };
+                new KithAndKinExclusion().HandleEvent(e);
+                string shown = text.ToString();
+                Check(shown == (chinese ? "嫌疑人为" + zh + "。" : "Suspect: " + en + ".")
+                    && motive.Attributes.SequenceEqual(new[] { "motive:" + suspect }), "The native exclusion text lost its suspect or source state: " + shown);
+                output.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { route = "suspect", suspect, shown }));
+            }
+
+            ritualField.SetValue(null, new WaterRitualRecord());
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.PickOption)), prefix: new HarmonyMethod(EndingFixture(nameof(ArchivedRitualPicker))));
+            var notes = new List<IBaseJournalEntry> { new JournalObservation { Text = "{{Y|first}}" }, new JournalObservation { Text = "{{G|second}}" } };
+            foreach (bool secret in new[] { false, true })
+            foreach (int choice in new[] { -1, 1 })
+            {
+                archivedRitualChoice = choice;
+                archivedRitualPicker = default;
+                var part = new RitualShareFixture { Secret = secret, Options = notes };
+                part.Share();
+                string expected = chinese ? secret ? "选择要分享的秘密：" : "选择要分享的传闻："
+                    : secret ? "Choose a secret to share:" : "Choose some gossip to share:";
+                Check(archivedRitualPicker.Title == expected && archivedRitualPicker.Options.SequenceEqual(notes.Select(note => note.GetShareText()))
+                    && part.Sold == (choice < 0 ? null : notes[choice]), "The original water ritual changed its prompt, order or selection: " + archivedRitualPicker.Title);
+                output.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { route = "ritual", secret, choice,
+                    shown = archivedRitualPicker.Title, options = archivedRitualPicker.Options, sold = part.Sold != null }));
+            }
+
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(IComponent<GameObject>), "PickDirection", new[] { typeof(string), typeof(GameObject) }),
+                prefix: new HarmonyMethod(EndingFixture(nameof(ArchivedEngulfPicker))));
+            var engulf = new Engulfing { ParentObject = watcher };
+            foreach (bool command in new[] { false, true })
+            {
+                archivedEngulfDirection = null;
+                bool result = engulf.HandleEvent(new CommandEvent { Command = command ? Engulfing.COMMAND_NAME : "FixtureOtherCommand" });
+                Check(archivedEngulfDirection == (command ? chinese ? "吞覆" : "Engulf" : null) && result != command && engulf.Engulfed == null,
+                    "The original engulf prompt changed its title or cancellation flow: " + archivedEngulfDirection);
+                output.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { route = "engulf", command, shown = archivedEngulfDirection, result }));
+            }
         }
         finally
         {
             fixture.UnpatchAll(fixture.Id);
-            game.PlayerName = playerName;
+            ConversationUI.CurrentConversation = previous;
+            ritualField.SetValue(null, previousRitual);
+            archivedRitualPicker = default;
+            archivedEngulfDirection = null;
         }
-        Console.WriteLine("Player display sources: native ongoing action and the actual Call to Arms warning with the player's name and markup.");
+        Console.WriteLine("Archive fixed outlets: both shrine tie branches, four suspect names, secret and gossip selection, and the engulf direction prompt.");
+    }
+
+    private static Cell archiveSkillTarget;
+    private static readonly List<string> archiveSkillFailures = new();
+
+    private static bool PickArchiveSkillTarget(ref Cell __result)
+    {
+        __result = archiveSkillTarget;
+        return false;
+    }
+
+    private static bool CaptureArchiveSkillFailure(string __0, ref bool __result)
+    {
+        archiveSkillFailures.Add(__0);
+        __result = false;
+        return false;
+    }
+
+    private static void VerifyArchivedSkillAndItemOutlets(bool chinese, string directory)
+    {
+        using var output = new StreamWriter(Path.Combine(directory, "harmony-archived-skill-item-" + (chinese ? "zh" : "en") + ".jsonl"));
+        void Record(string loc, string test, string shown) => output.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { loc, test, shown }));
+        var fixture = new Harmony("hallelujahjeff.qud.zh.archive.skill-item.fixture");
+        var zone = new Zone(10, 10) { ZoneID = "JoppaWorld.3.3.1.1.10" };
+        GameObject At(string id, string label, int x)
+        {
+            var obj = CookbookObject(id, label);
+            obj.Physics = new Physics { ParentObject = obj, _CurrentCell = zone.GetCell(x, 2) };
+            obj.Physics._CurrentCell.Objects.Add(obj);
+            return obj;
+        }
+        var actor = At("archive test actor", "actor", 1);
+        var target = At("archive test target", chinese ? "{{r|裂角}}" : "{{r|horn}}", 8);
+        try
+        {
+            var component = typeof(IComponent<GameObject>);
+            fixture.Patch(AccessTools.DeclaredMethod(component, "PickDestinationCell", new[] { typeof(int), typeof(AllowVis), typeof(bool),
+                typeof(bool), typeof(bool), typeof(bool), typeof(PickTarget.PickStyle), typeof(string), typeof(bool), typeof(Predicate<GameObject>) }),
+                prefix: new HarmonyMethod(EndingFixture(nameof(PickArchiveSkillTarget))));
+            fixture.Patch(AccessTools.DeclaredMethod(component, "PickDirection", new[] { typeof(string), typeof(GameObject) }),
+                prefix: new HarmonyMethod(EndingFixture(nameof(PickArchiveSkillTarget))));
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Fail), new[] { typeof(string) }),
+                prefix: new HarmonyMethod(EndingFixture(nameof(CaptureArchiveSkillFailure))));
+            foreach (int range in new[] { 1, 3, 0 })
+            {
+                archiveSkillTarget = range == 0 ? null : target.CurrentCell;
+                archiveSkillFailures.Clear();
+                bool result = XRL.World.Parts.Skill.Persuasion_MenacingStare.PickStare(actor, "1d8", 0, range, null);
+                string expected = range == 0 ? null : chinese ? $"目标太远了！（最远可达 {range} 格）"
+                    : $"That is out of range! ({range} {(range == 1 ? "square" : "squares")})";
+                Check(!result && archiveSkillFailures.SequenceEqual(expected == null ? Array.Empty<string>() : new[] { expected }),
+                    "The original Menacing Stare picker changed its failure or cancellation: " + string.Join(" / ", archiveSkillFailures));
+                Record("LOC-014750", range == 0 ? "cancel" : range.ToString(), archiveSkillFailures.SingleOrDefault());
+            }
+
+            target.Brain = new Brain { ParentObject = target };
+            target.Flags |= 2; // A combat object for the native target predicate.
+            target.Statistics = new Dictionary<string, Statistic>();
+            foreach (string stat in new[] { "MA", "Level", "Hitpoints" })
+                target.Statistics[stat] = new Statistic(new StatisticBlueprint { Name = stat, Minimum = 0, Maximum = 100 }) { Owner = target, _Value = 10 };
+            target.Effects.Add(new XRL.World.Effects.Proselytized(actor));
+            var proselytize = new XRL.World.Parts.Skill.Persuasion_Proselytize { ParentObject = actor };
+            foreach (bool cancel in new[] { false, true })
+            {
+                archiveSkillTarget = cancel ? null : target.CurrentCell;
+                archiveSkillFailures.Clear();
+                string expected = cancel ? null : chinese ? "你已经劝化过{{r|裂角}}。" : "You have already proselytized " + target.t() + ".";
+                Check(!proselytize.AttemptProselytization()
+                    && archiveSkillFailures.SequenceEqual(expected == null ? Array.Empty<string>() : new[] { expected }),
+                    "The original Proselytize picker changed its duplicate failure or cancellation: " + string.Join(" / ", archiveSkillFailures));
+                Record("LOC-014751", cancel ? "cancel" : "repeat", archiveSkillFailures.SingleOrDefault());
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            archiveSkillTarget = null;
+            archiveSkillFailures.Clear();
+        }
+
+        foreach (int chance in new[] { 100, 50, 80 })
+        {
+            var item = new RefreshAllCooldownsOnEat { ParentObject = actor, ChancePerAbility = chance };
+            var examine = new GetShortDescriptionEvent { Object = actor };
+            bool result = item.HandleEvent(examine);
+            string expected = chance >= 100
+                ? chinese ? "食用后会重置各项主动能力的冷却。" : "When eaten, each activated ability's cooldown is refreshed."
+                : chinese ? $"食用后，各项主动能力都有 {chance}% 的概率重置冷却。"
+                    : "When eaten, there's " + XRL.Language.Grammar.A(chance) + "% chance that each activated ability's cooldown is refreshed.";
+            string shown = examine.Postfix.ToString();
+            Check(result && shown.Contains("{{rules|" + expected + "}}"), "The original food inspection did not render its rules text: " + shown);
+            Record("LOC-007803", chance.ToString(), shown);
+        }
+        foreach (var (type, zh, chance) in new[] { ("Electric", "电击", 100), ("Heat", "高温", 35),
+            ((string)null, (string)null, 100), (null, null, 35), ("Modded", "modded", 50) })
+        {
+            var item = new ElementalDamage { ParentObject = actor, Attributes = type, Damage = "1d4", Chance = chance };
+            var examine = new GetShortDescriptionEvent { Object = actor };
+            bool result = item.HandleEvent(examine);
+            string englishType = type == null ? "" : " " + type.ToLowerInvariant();
+            string chineseType = zh == null ? "" : " " + zh + " ";
+            string expected = chinese ? "此武器命中时" + (chance < 100 ? $"有 {chance}% 的概率" : "") + "造成 1d4 点" + chineseType + "伤害。"
+                : "This weapon deals 1d4" + englishType + " damage on hit" + (chance < 100 ? $" {chance}% of the time." : ".");
+            string shown = examine.Postfix.ToString();
+            Check(result && shown.Contains("{{rules|" + expected + "}}") && item.Attributes == type && item.Damage == "1d4" && item.Chance == chance,
+                "The original elemental inspection did not render its rules text or changed weapon state: " + shown);
+            Record("LOC-007949", (type ?? "none") + "-" + chance, shown);
+        }
+        Console.WriteLine("Archive skill and item outlets: skill range and duplicate failures, both cancellations, food articles, and elemental rules.");
+    }
+
+    private static string archivedTonicQuestion;
+    private static bool acceptArchivedTonic;
+    private static int archivedTonicPhaseCalls;
+
+    private static bool ArchiveTonicTrueKin(ref bool __result) { __result = true; return false; }
+
+    private static bool CaptureArchivedTonicQuestion(string __0, string __1, bool __2, ref DialogResult __result)
+    {
+        Check(__1 == "Sounds/UI/ui_notification" && !__2, "The stock Shade Oil popup changed its sound or escape behavior.");
+        Check(archivedTonicQuestion == null, "The stock Shade Oil popup repeated.");
+        archivedTonicQuestion = __0;
+        __result = acceptArchivedTonic ? DialogResult.Yes : DialogResult.No;
+        return false;
+    }
+
+    private static bool ObserveArchivedTonicPhase(ref bool __result)
+    {
+        archivedTonicPhaseCalls++;
+        __result = true;
+        return false;
+    }
+
+    private static void VerifyArchivedTonicAndReputation(bool chinese, string directory, XRLGame game)
+    {
+        using var output = new StreamWriter(Path.Combine(directory, "harmony-archived-tonic-reputation-" + (chinese ? "zh" : "en") + ".jsonl"));
+        void Record(string loc, string test, string shown) => output.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { loc, test, shown }));
+        var fixture = new Harmony("hallelujahjeff.qud.zh.archive.tonic-reputation.fixture");
+        void Bind(MethodBase method, string prefix) => fixture.Patch(method, prefix: new HarmonyMethod(EndingFixture(prefix)));
+        var factionTable = AccessTools.DeclaredField(typeof(Factions), "FactionTable");
+        var previousFactions = factionTable.GetValue(null);
+        var previousReputation = game.PlayerReputation;
+        var previousQuests = game.Quests;
+        var previousGenders = Gender.Genders;
+        string questId = LandingPadsSystem.QUEST_NAME;
+        try
+        {
+            Bind(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.IsTrueKin)), nameof(ArchiveTonicTrueKin));
+            Bind(AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.ShowYesNo)), nameof(CaptureArchivedTonicQuestion));
+            Bind(AccessTools.DeclaredMethod(typeof(ActivatedAbilities), nameof(ActivatedAbilities.TestWorldMapFailure)), nameof(ObserveArchivedTonicPhase));
+            Gender.Genders = new XRL.Collections.StringMap<Gender> { ["neuter"] = new Gender("neuter", _PossessiveAdjective: "its") };
+            var actor = CookbookObject("tonic-actor", "tonic actor");
+            actor.AddPart(new Physics { ParentObject = actor });
+            var proper = CookbookObject("tonic-maker", chinese ? "{{C|阿岚}}" : "{{C|Aran}}");
+            proper.HasProperName = true;
+            var held = CookbookObject("tonic-injector", chinese ? "{{g|注射器}}" : "{{g|injector}}");
+            held.AddPart(new Physics { ParentObject = held })._InInventory = actor;
+            Check(held.GetObjectContext() == actor, "The Shade Oil fixture did not register its carried injector.");
+            var remote = CookbookObject("tonic-assistant", chinese ? "{{W|助手}}" : "{{W|assistant}}");
+            foreach (var obj in new[] { actor, proper, held, remote })
+            {
+                obj.GenderName = "neuter";
+                obj.PronounSetName = "";
+            }
+            var tonic = new XRL.World.Effects.ShadeOil_Tonic { Duration = 5, Object = actor };
+            string tonicName = ConsoleLib.Console.ColorUtility.CapitalizeExceptFormatting(tonic.GetDescription());
+            foreach (var (label, source, prefix, accept) in new[] { ("none", (GameObject)null, "", true),
+                ("proper", proper, "", false), ("held", held, "your ", false), ("remote", remote, remote.a, false) })
+            {
+                archivedTonicQuestion = null;
+                archivedTonicPhaseCalls = 0;
+                acceptArchivedTonic = accept;
+                tonic.FireEvent(XRL.World.Event.New("TonicAutoApplied").SetParameter("By", source));
+                string expected = !chinese ? tonicName + " has been applied" + (source == null ? "" : " by " + prefix + source.ShortDisplayName)
+                    + ". Do you wish to phase out immediately?" : (source == null ? "已施用" : (label == "held" ? "你的" : "")
+                        + source.ShortDisplayName + "已为你施用") + "{{shade|影油}}药剂。要立即脱离相位吗？";
+                Check(archivedTonicQuestion == expected && archivedTonicPhaseCalls == (accept ? 1 : 0) && tonic.Duration == 5,
+                    "The Shade Oil application lost its source phrase, phase dispatch or duration: " + archivedTonicQuestion + " / " + expected);
+                Record("LOC-002328", label, archivedTonicQuestion);
+            }
+            archivedTonicQuestion = null;
+            archivedTonicPhaseCalls = 0;
+            tonic.Duration = 0;
+            tonic.FireEvent(XRL.World.Event.New("TonicAutoApplied"));
+            Check(archivedTonicQuestion == null && archivedTonicPhaseCalls == 0, "Expired Shade Oil offered to phase.");
+            Record("LOC-002328", "expired", null);
+
+            var frogs = new Faction { Name = "fixture-frogs", DisplayName = chinese ? "{{G|青蛙议会}}" : "{{G|frog council}}", Visible = true };
+            var merchants = new Faction { Name = "fixture-merchants", DisplayName = chinese ? "{{Y|行商}}" : "{{Y|merchants}}", Visible = true };
+            factionTable.SetValue(null, new Dictionary<string, Faction> { [frogs.Name] = frogs, [merchants.Name] = merchants });
+            string frogName = frogs.GetFormattedName(), merchantName = merchants.GetFormattedName();
+            foreach (var (level, prefix, label) in new[] { (2, "Loved by ", "深受 {0} 爱戴"), (1, "Liked by ", "受到 {0} 欢迎"),
+                (0, "Indifferent to ", "{0} 对你无感"), (-1, "Disliked by ", "不受 {0} 欢迎"), (-2, "Hated by ", "受到 {0} 憎恨") })
+            foreach (bool met in new[] { false, true })
+            {
+                var requirement = new RequireReputation { Faction = frogs.Name, Value = level, Fulfilled = met };
+                var choice = new GetChoiceTagEvent();
+                string expected = "{{" + (met ? 'C' : 'r') + "|[" + (chinese ? string.Format(label, frogName) : prefix + frogName) + "]}}";
+                Check(!requirement.HandleEvent(choice) && choice.Tag == expected && requirement.HandleEvent(new EnterElementEvent()) == met,
+                    "The stock conversation reputation condition lost its tag, color or eligibility: " + choice.Tag);
+                Record("LOC-010908", level + (met ? "-met" : "-unmet"), choice.Tag);
+            }
+
+            game.PlayerReputation = new Reputation();
+            game.PlayerReputation.Set(frogs, 10000);
+            game.PlayerReputation.Set(merchants, 0);
+            var step = new QuestStep { ID = "Sanctuary Candidates" };
+            var consult = new QuestStep { ID = "Consult Settlements", XP = 7, Finished = true };
+            game.Quests = new XRL.Collections.StringMap<Quest> {
+                [questId] = new Quest { ID = questId, StepsByID = new Dictionary<string, QuestStep> { [step.ID] = step, [consult.ID] = consult } }
+            };
+            var landing = new LandingPadsSystem();
+            string header = chinese ? "下列派系同意庇护斯林斯族。\n" : "The following factions have agreed to provide sanctuary for the slynth.\n";
+            landing.updateQuestStatus();
+            Check(step.Text == header && !consult.Finished && consult.XP == 0, "The empty sanctuary list lost its heading or original quest reset.");
+            Record("LOC-012357", "empty", step.Text);
+            landing.candidateFactions.AddRange(new[] { merchants.Name, frogs.Name });
+            landing.updateQuestStatus();
+            string good = XRL.Language.TextConstants.GetGlyph("Check")?.ToString() + " {{white|" + frogName + "}}";
+            string bad = XRL.Language.TextConstants.GetGlyph("Cross")?.ToString() + " {{K|" + merchantName + (chinese ? " [声望过低]}}" : " [reputation too low]}}");
+            string candidates = header + "\n\n" + bad + "\n" + good;
+            Check(step.Text == candidates && landing.candidateFactionsCount() == 1 && !consult.Finished,
+                "The original sanctuary candidate order, glyph or thresholds changed: " + step.Text);
+            Record("LOC-012357", "mixed", step.Text);
+            landing.stage = 1;
+            landing.candidateFactions.Clear();
+            landing.updateQuestStatus();
+            Check(step.Text == candidates, "Sanctuary list changed after the candidate stage.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            factionTable.SetValue(null, previousFactions);
+            game.PlayerReputation = previousReputation;
+            game.Quests = previousQuests;
+            Gender.Genders = previousGenders;
+        }
+        Console.WriteLine("Archive tonic and reputation: four sources, phase answer and expiry, five reputation levels and both sanctuary candidate rows.");
+    }
+
+    private static void CallToArmsShake(ScreenBuffer buffer, int milliseconds, int frame, ConsoleLib.Console.TextConsole console)
+    {
+        Check(buffer != null && milliseconds == 1500 && frame == 25 && callToArmsWarningPopups.Count == 0,
+            "The original screen shake changed its timing or order.");
+        callToArmsShakes++;
+    }
+
+    private static void CallToArmsPopup(string message, string title, string sound, bool copyScrap, bool capitalize, bool dimBackground,
+        bool logMessage, Genkit.Location2D popupLocation)
+    {
+        Check(title == null && sound == "Sounds/UI/ui_notification" && copyScrap && capitalize && dimBackground && logMessage
+            && popupLocation == null && callToArmsShakes == 1, "The original attack warning changed its popup options.");
+        callToArmsWarningPopups.Add((message, AutoAct.Setting, The.Game.GetIntGameState("GritGatePower")));
+    }
+
+    private static IEnumerable<CodeInstruction> CaptureCallToArmsWarning(IEnumerable<CodeInstruction> instructions)
+    {
+        var screen = AccessTools.DeclaredMethod(typeof(ScreenBuffer), nameof(ScreenBuffer.GetScrapBuffer1));
+        var shake = AccessTools.DeclaredMethod(typeof(ScreenBuffer), nameof(ScreenBuffer.Shake));
+        var popup = AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.Show));
+        foreach (var instruction in instructions)
+        {
+            if (instruction.Calls(screen))
+                instruction.operand = EndingFixture(nameof(CallToArmsScreen));
+            else if (instruction.Calls(shake))
+            {
+                instruction.opcode = OpCodes.Call;
+                instruction.operand = EndingFixture(nameof(CallToArmsShake));
+            }
+            else if (instruction.Calls(popup))
+                instruction.operand = EndingFixture(nameof(CallToArmsPopup));
+            yield return instruction;
+        }
+    }
+
+    private static void VerifyCallToArmsWarnings(bool chinese, string directory)
+    {
+        var oldCore = XRLCore.Core;
+        var oldAutoAct = (AutoAct._Action, AutoAct.ResumeSetting, AutoAct._ResumeAction, AutoAct.Attacking, AutoAct.Count, AutoAct.Digging,
+            GameObject.AutomoveInterruptBecause, GameObject.AutomoveInterruptTurn);
+        var core = Blank<XRLCore>();
+        core._PlayerWalking = "";
+        core.PlayerAvoid = new();
+        core.Game = Blank<XRLGame>();
+        core.Game.Player = new GamePlayer { _Body = CookbookObject("Grit Gate witness", "Grit Gate witness") };
+        core.Game.IntGameState = new Dictionary<string, int>();
+        core.Game.Turns = 71;
+        var zone = new Zone(8, 8);
+        var ally = CookbookObject("Grit Gate member", "Grit Gate member");
+        var bystander = CookbookObject("Grit Gate visitor", "Grit Gate visitor");
+        foreach (var (actor, faction, x) in new[] { (ally, "Barathrumites", 1), (bystander, "Beasts", 2) })
+        {
+            actor.Brain = new Brain { ParentObject = actor };
+            actor.Brain.Allegiance[faction] = 100;
+            actor.Physics = new Physics { ParentObject = actor, _CurrentCell = zone.GetCell(x, 1) };
+            actor.CurrentCell.Objects.Add(actor);
+        }
+        var warning = new XRL.World.ZoneParts.ScriptCallToArms { ParentZone = zone };
+        var fixture = new Harmony("hallelujahjeff.qud.zh.warning.fixture");
+        try
+        {
+            XRLCore.Core = core;
+            AutoAct._Action = AutoAct._ResumeAction = null;
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(XRL.World.ZoneParts.ScriptCallToArms), nameof(warning.ShowWarning)),
+                transpiler: new HarmonyMethod(EndingFixture(nameof(CaptureCallToArmsWarning))) { priority = Priority.Last });
+            using var receipts = new StreamWriter(Path.Combine(directory, "harmony-call-to-arms-warnings-" + (chinese ? "zh" : "en") + ".jsonl"));
+            foreach (string name in new[] { "{{C|Fixture}}", "Yana" })
+            {
+                core.Game.PlayerName = name;
+                core.Game.SetIntGameState("GritGatePower", 14);
+                ally.Brain.Goals.Clear();
+                bystander.Brain.Goals.Clear();
+                foreach (var actor in new[] { ally, bystander })
+                {
+                    actor.SetIntProperty("PreventIdleBehavior", 0);
+                    actor.Brain.Goals.Push(new XRL.World.AI.GoalHandlers.Wait(5));
+                }
+                AutoAct.Setting = ".";
+                AutoAct.ResumeSetting = "x";
+                AutoAct.Attacking = true;
+                callToArmsWarningPopups.Clear();
+                callToArmsShakes = 0;
+                warning.ShowWarning();
+                string[] expected = chinese ? new[] {
+                    "整座宅院在你四周隆隆震颤。", "墙壁吱嘎作响，松动的东西四处滑撞，尘土扬起如七彩的云。",
+                    "奥索喊道：「{{W|" + name + "！快回来！}}」" + StatusMark,
+                } : new[] {
+                    "The whole compound rumbles around you.", "The walls creak, loose objects skid about, and dust is stirred up in iridescent clouds.",
+                    "Otho yells, '{{W|" + name + "! Come back here!}}'",
+                };
+                Check(callToArmsWarningPopups.Select(row => row.Text).SequenceEqual(expected)
+                    && callToArmsWarningPopups.All(row => row.Walking == "." && row.Power == 14),
+                    "The actual attack warning lost a popup, its order or player name and colors: " + string.Join(" | ", callToArmsWarningPopups));
+                int power = core.Game.GetIntGameState("GritGatePower");
+                int alliedGoals = ally.Brain.Goals.Count, visitorGoals = bystander.Brain.Goals.Count;
+                int allyIdle = ally.GetIntProperty("PreventIdleBehavior"), visitorIdle = bystander.GetIntProperty("PreventIdleBehavior");
+                Check(!AutoAct.IsActive() && !AutoAct.Attacking && AutoAct.ResumeSetting == "" && GameObject.AutomoveInterruptTurn == core.Game.Turns
+                    && power == 1000 && alliedGoals == 0 && visitorGoals == 1 && allyIdle == 1 && visitorIdle == 0,
+                    "The stock attack warning changed the interruption, faction-specific goals or power state.");
+                foreach (var (row, index) in callToArmsWarningPopups.Select((row, index) => (row, index)))
+                    receipts.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { name, number = index + 1, text = row.Text,
+                        row.Walking, priorPower = row.Power, power, alliedGoals, visitorGoals, allyIdle, visitorIdle }));
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            XRLCore.Core = oldCore;
+            (AutoAct._Action, AutoAct.ResumeSetting, AutoAct._ResumeAction, AutoAct.Attacking, AutoAct.Count, AutoAct.Digging,
+                GameObject.AutomoveInterruptBecause, GameObject.AutomoveInterruptTurn) = oldAutoAct;
+            callToArmsWarningPopups.Clear();
+            callToArmsShakes = 0;
+        }
+        Console.WriteLine("Call to Arms warnings: all three native popups, player markup and order before stock interruption, faction goals and power.");
+    }
+
+    private static Zone callToArmsUpperZone;
+    private static readonly List<string> callToArmsBreachOrder = new();
+    private static string callToArmsBreachText;
+
+    private static List<PopulationResult> CallToArmsBreachParty(string name, string variable1, string value1,
+        string variable2, string value2, string hint)
+    {
+        Check(name == "Templar War Party Major", "The stock script selected an unexpected party.");
+        return new List<PopulationResult>();
+    }
+
+    private static PopulationResult CallToArmsBreachDebris(string name, Dictionary<string, string> vars, string defaultIfNull)
+    {
+        Check(name == "Rocky Debris", "The stock cave-in selected an unexpected debris table.");
+        return new PopulationResult("Breach fixture debris", 1, null, null);
+    }
+
+    private static Zone CallToArmsBreachZone(Zone zone, string direction)
+    {
+        Check(direction == "U", "The stock cave-in did not open the zone above it.");
+        return callToArmsUpperZone;
+    }
+
+    private static GameObject CallToArmsBreachObject(Cell cell, string blueprint, string context,
+        List<GameObject> tracking, Action<GameObject> before, Action<GameObject> after)
+    {
+        if (blueprint == "OpenShaft")
+        {
+            Check(cell == callToArmsUpperZone.GetCell(4, 4), "The original shaft location changed.");
+            callToArmsBreachOrder.Add("shaft");
+        }
+        else
+            Check(blueprint == "Breach fixture debris", "An unexpected object reached the cave-in cell.");
+        return null;
+    }
+
+    private static bool CallToArmsBreachConnections(ForceConnectionsPlus builder, Zone zone)
+    {
+        Check(zone == callToArmsUpperZone, "The cave-in rebuilt connections in the wrong zone.");
+        callToArmsBreachOrder.Add("connections");
+        return true;
+    }
+
+    private static void CallToArmsBreachShake(ScreenBuffer buffer, int milliseconds, int frame, ConsoleLib.Console.TextConsole console)
+    {
+        Check(buffer != null && milliseconds == 1500 && frame == 25, "The stock cave-in shake changed.");
+        callToArmsBreachOrder.Add("shake");
+    }
+
+    private static void CallToArmsBreachPopup(string message, string title, string sound, bool copyScrap, bool capitalize,
+        bool dimBackground, bool logMessage, Genkit.Location2D popupLocation)
+    {
+        Check(callToArmsBreachText == null && title == null && sound == "Sounds/UI/ui_notification" && copyScrap && capitalize
+            && dimBackground && logMessage && popupLocation == null, "The original cave-in changed its popup options or repeated.");
+        callToArmsBreachText = message;
+        callToArmsBreachOrder.Add("popup");
+    }
+
+    private static IEnumerable<CodeInstruction> CaptureCallToArmsBreach(IEnumerable<CodeInstruction> instructions)
+    {
+        var code = instructions.ToList();
+        var replacements = new Dictionary<MethodInfo, string>
+        {
+            [AccessTools.DeclaredMethod(typeof(PopulationManager), nameof(PopulationManager.Generate), Enumerable.Repeat(typeof(string), 6).ToArray())]
+                = nameof(CallToArmsBreachParty),
+            [AccessTools.DeclaredMethod(typeof(PopulationManager), nameof(PopulationManager.RollOneFrom))] = nameof(CallToArmsBreachDebris),
+            [AccessTools.DeclaredMethod(typeof(Zone), nameof(Zone.GetZoneFromDirection), new[] { typeof(string) })] = nameof(CallToArmsBreachZone),
+            [AccessTools.DeclaredMethod(typeof(Cell), nameof(Cell.AddObject), new[] { typeof(string), typeof(string), typeof(List<GameObject>),
+                typeof(Action<GameObject>), typeof(Action<GameObject>) })] = nameof(CallToArmsBreachObject),
+            [AccessTools.DeclaredMethod(typeof(ForceConnectionsPlus), nameof(ForceConnectionsPlus.BuildZone))] = nameof(CallToArmsBreachConnections),
+            [AccessTools.DeclaredMethod(typeof(ScreenBuffer), nameof(ScreenBuffer.GetScrapBuffer1))] = nameof(CallToArmsScreen),
+            [AccessTools.DeclaredMethod(typeof(ScreenBuffer), nameof(ScreenBuffer.Shake))] = nameof(CallToArmsBreachShake),
+            [AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.Show))] = nameof(CallToArmsBreachPopup),
+        };
+        Check(replacements.Keys.All(target => code.Any(op => op.Calls(target))), "A stock cave-in fixture call was not found.");
+        foreach (var op in code)
+            if (op.operand is MethodInfo method && replacements.TryGetValue(method, out string sink))
+            {
+                op.opcode = OpCodes.Call;
+                op.operand = EndingFixture(sink);
+            }
+        return code;
+    }
+
+    private static void VerifyCallToArmsBreach(bool chinese, string directory)
+    {
+        var oldCore = XRLCore.Core;
+        var oldAutoAct = (AutoAct._Action, AutoAct.ResumeSetting, AutoAct._ResumeAction, AutoAct.Attacking, AutoAct.Count, AutoAct.Digging,
+            GameObject.AutomoveInterruptBecause, GameObject.AutomoveInterruptTurn);
+        var priorRandom = XRL.Rules.Stat.Rnd;
+        var core = Blank<XRLCore>();
+        core._PlayerWalking = "";
+        core.PlayerAvoid = new();
+        core.Game = Blank<XRLGame>();
+        core.Game.Player = new GamePlayer { _Body = CookbookObject("Grit Gate witness", "Grit Gate witness") };
+        core.Game.Quests = new XRL.Collections.StringMap<Quest> { ["A Call to Arms"] = new Quest() };
+        core.Game.Turns = 71;
+        var script = new XRL.World.ZoneParts.ScriptCallToArms { ParentZone = new Zone(9, 9) };
+        script.partyLocations.Add(Genkit.Location2D.Get(4, 4));
+        script.partyTypes.AddRange(new[] { "*", "F" });
+        callToArmsUpperZone = new Zone(9, 9);
+        var fixture = new Harmony("hallelujahjeff.qud.zh.breach.fixture");
+        try
+        {
+            XRLCore.Core = core;
+            AutoAct._Action = AutoAct._ResumeAction = null;
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(XRL.World.ZoneParts.ScriptCallToArms), nameof(script.spawnParties)),
+                transpiler: new HarmonyMethod(EndingFixture(nameof(CaptureCallToArmsBreach))) { priority = Priority.Last });
+            using var receipt = new StreamWriter(Path.Combine(directory, "harmony-call-to-arms-breach-" + (chinese ? "zh" : "en") + ".jsonl"));
+            foreach (bool breach in new[] { true, false })
+            {
+                XRL.Rules.Stat.Rnd = new Random(19);
+                AutoAct.Setting = ".";
+                callToArmsBreachOrder.Clear();
+                callToArmsBreachText = null;
+                script.partyTypes[0] = breach ? "*" : "fixture ordinary arrival";
+                script.spawnParties(0);
+                string expected = chinese ? "{{r|天花板轰然坍塌，岩石倾泻而入！}}" : "{{r|The ceiling collapses and rocks come pouring in!}}";
+                Check(callToArmsBreachText == (breach ? expected : null) && !AutoAct.IsActive()
+                    && callToArmsBreachOrder.SequenceEqual(breach ? new[] { "popup", "shaft", "connections", "shake" } : new[] { "shake" }),
+                    "The original party arrival lost its native collapse popup, trigger or event order: " + callToArmsBreachText);
+                receipt.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { breach, text = callToArmsBreachText, order = callToArmsBreachOrder }));
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            XRLCore.Core = oldCore;
+            XRL.Rules.Stat.Rnd = priorRandom;
+            (AutoAct._Action, AutoAct.ResumeSetting, AutoAct._ResumeAction, AutoAct.Attacking, AutoAct.Count, AutoAct.Digging,
+                GameObject.AutomoveInterruptBecause, GameObject.AutomoveInterruptTurn) = oldAutoAct;
+            callToArmsUpperZone = null;
+            callToArmsBreachOrder.Clear();
+            callToArmsBreachText = null;
+        }
+        Console.WriteLine("Call to Arms breach: the original spawn branch used the native collapse popup before the shaft and shake, and normal arrival stayed silent.");
     }
 
     private static List<string> soundWarnings;
@@ -2366,10 +3141,25 @@ internal static partial class QuestPreviewProbe
                 AccessTools.Field(typeof(PlayerDanceRitual), "_Rituals").SetValue(dance, new List<RitualTypeEntry> { new(ritual, "r") });
                 worldMessages.Clear();
                 dancer.HandleEvent(new BeforeAITakingActionEvent());
-                Check(worldMessages[1] == (chinese ? "&K调试：安戈尔选择了「" + shown + "」舞式。" + mark : "&KDebug: Angor chooses " + ritual, null, true)
+                Check(NativeParameterReplacers.StripRoundMarks(worldMessages[0].Text)
+                        == (chinese ? "&K调试：安戈尔正在行动……" : "&KDebug: Angor taking a turn...")
+                    && worldMessages[0].Color == null && worldMessages[0].Capitalize
+                    && worldMessages[1] == (chinese ? "&K调试：安戈尔选择了「" + shown + "」舞式。" + mark : "&KDebug: Angor chooses " + ritual, null, true)
                     && dance.CurrentState == ritual && dance.TurnsLeft == 5 && opponent.Render.ColorString == "&r"
                     && dance.PlayerMovementLog.Count == 0 && dance.OpponentMovementLog.Count == 0, "Dance choice changed the selected move, color or original reset.");
             }
+            worldMessages.Clear();
+            dance.CurrentState = "Attack";
+            dance.TurnsLeft = 1;
+            dance.StepsPassed = 6;
+            dance.StepsFailed = 3;
+            dancer.HandleEvent(new BeforeAITakingActionEvent());
+            Check(worldMessages.Count == 2 && NativeParameterReplacers.StripRoundMarks(worldMessages[1].Text) == (chinese
+                    ? "&K调试：舞蹈阶段结束，成功6步，失败3步" : "&KDebug: Dance Phase Ends Positive:6 Negative:3")
+                && worldMessages[1].Color == null && worldMessages[1].Capitalize
+                && dance.CurrentState == "FreeTurn" && dance.TurnsLeft == 2 && dance.StepsPassed == 0 && dance.StepsFailed == 0,
+                "Dance phase lost the original counters, reset order or English text.");
+            Console.WriteLine("Archived dance opponent: turn, three selected moves, phase counters, and English fallback.");
 
             worldMessages.Clear();
             wishUnlocks = 0;
@@ -2404,7 +3194,7 @@ internal static partial class QuestPreviewProbe
         Console.WriteLine("Last wishes: 12 corpus progress outputs, named objects and rewards, Sultan sample, mutation failures, dance, achievements and autoexplore reset.");
     }
 
-    private static void VerifyEndingDisplays(bool chinese, XRLCore core, string catalog)
+    private static void VerifyEndingDisplays(bool chinese, XRLCore core, string catalog, string auditDirectory)
     {
         const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
         var endings = AccessTools.TypeByName(ns + "EndingText");
@@ -2460,6 +3250,12 @@ internal static partial class QuestPreviewProbe
         try
         {
             VerifyRetirementAndMenuLabels(chinese, game);
+            var locale = Blank<ModInfo>();
+            locale.ID = "hallelujahjeff_qud_zh_harmony_preview";
+            string directory = Path.GetDirectoryName(catalog);
+            WithProbeStringLayer(chinese, () => new[] { Path.Combine(directory, "QudZhBase.Strings.zh.xml") },
+                () => VerifyDeathPopupHeading(chinese, game, auditDirectory),
+                locale, standaloneOnly: true);
             VerifyWorkshopUploaderDisplays(chinese, catalog);
             VerifyMapEditorDisplays(chinese, catalog);
             VerifyWishDisplays(chinese, game, catalog);
@@ -2467,7 +3263,8 @@ internal static partial class QuestPreviewProbe
             VerifyPerformanceAndReports(chinese, catalog);
             VerifyWishDiagnosticFrames(chinese, catalog);
             VerifyPopulationTools(chinese);
-            VerifyPlayerDisplaySources(chinese, game);
+            Check(new ReportAction().GetDescription() == (chinese ? "行动" : "acting"),
+                "The default action description missed its staged resource.");
             VerifyAudioDiagnostics(chinese);
             VerifyFactoryAndStatistics(chinese, game);
             VerifyWorldReports(chinese, game);
@@ -2522,7 +3319,7 @@ internal static partial class QuestPreviewProbe
             Summary("A custom cause.", "A custom cause.");
 
             string keyword = chinese ? "终局" : "END GAME";
-            string question = chinese ? "离开村庄将结束游戏。\n\n输入 终局 以确认。"
+            string question = chinese ? "离开村庄就会结束游戏。\n\n请输入「终局」确认。"
                 : "Leaving the village will end the game.\n\nType END GAME to confirm.";
             foreach (var (typed, replay, reason, effects) in new[] {
                 ("wrong", false, "original reason", Array.Empty<string>()),
@@ -2540,7 +3337,8 @@ internal static partial class QuestPreviewProbe
                 Check(endingQuestion == (question, keyword, keyword.Length, false) && game.DeathReason == reason
                     && game.Running == (typed != keyword) && (!replay || game.DeathCategory == "exit")
                     && endingDefault == "" && exitingEffects.SequenceEqual(effects),
-                    "Stock exit prompt, wait sequence, raw state or replay exit changed.");
+                    $"Stock exit prompt, wait sequence, raw state or replay exit changed: {typed} / {endingQuestion} / "
+                    + $"{game.DeathReason} / {game.Running} / {game.DeathCategory} / {endingDefault} / {string.Join(", ", exitingEffects)}");
             }
             string exitText = chinese ? "你结束了游戏。" + StatusMark : ended;
             Summary(ended, exitText);
@@ -2724,7 +3522,15 @@ internal static partial class QuestPreviewProbe
         string Board(string id) => (string)title.Invoke(null, new object[] { id });
         Check(Board("daily:2026:303") == Local("2026 年第 303 天排行", "daily for day 303 of 2026")
             && Board("weekly:2026:42") == Local("2026 年第 42 周排行", "weekly for week 42 of 2026")
-            && Board("custom") == "unknown custom", "Modern leaderboard range or unknown ID changed.");
+            && Board("custom:region") == Local("未知榜单 custom:region", "unknown custom:region"), "Modern leaderboard range or unknown ID changed.");
+        foreach (var (id, localizedTitle, en) in new[]
+        {
+            ("daily:2026:303", "2026 年第 303 天", "daily for day 303 of 2026"),
+            ("weekly:2026:42", "2026 年第 42 周", "weekly for week 42 of 2026"),
+            ("custom:region", "未知榜单 custom:region", "unknown custom:region"),
+        })
+            Check(LeaderboardManager.GetLeaderboardName(id) == Local(localizedTitle + StatusMark, en),
+                "The original leaderboard caption changed its key format or date values: " + id);
         foreach (bool friends in new[] { false, true })
         {
             string label = Strings._T("=leaderboard|upper= =friendsOnly.if:(friends only)=")

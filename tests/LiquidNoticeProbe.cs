@@ -4,8 +4,10 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Text;
 using System.Xml.Linq;
 using ConsoleLib.Console;
+using HallelujahJeff.QudZhWorkshopProbe;
 using HarmonyLib;
 using HistoryKit;
 using Qud.API;
@@ -17,16 +19,192 @@ using XRL.Liquids;
 using XRL.Liquids.Parts;
 using XRL.Language;
 using XRL.Rules;
+using Strings = XRL.Language.Strings;
 using XRL.UI;
 using XRL.World;
+using XRL.World.Anatomy;
 using XRL.World.Capabilities;
+using XRL.World.Conversations;
 using XRL.World.Effects;
 using XRL.World.Parts;
+using XRL.World.Quests.GolemQuest;
 using XRL.World.Text;
 using LiquidSoupSpawner = XRL.Liquids.Parts.SoupSludgeSpawner;
 
 internal static partial class QuestPreviewProbe
 {
+    private static void VerifyNativeLiquidVocabulary(bool chinese, string stock, string catalog, string auditDirectory)
+    {
+        string stockPath = Path.Combine(stock, "Liquids.xml");
+        string overlayPath = Path.Combine(Path.GetDirectoryName(catalog), "QudZhBase.Liquids.xml");
+        WithNativeLiquidBlueprints(chinese, stock, overlayPath, () =>
+        {
+            var baseline = XElement.Load(stockPath).Elements("liquid").ToArray();
+            var selected = XElement.Load(chinese ? overlayPath : stockPath).Elements("liquid")
+                .ToDictionary(node => (string)node.Attribute("Name"));
+            Check(baseline.Length == 27 && selected.Count == 27 && BlueprintFactory<LiquidBlueprint>.Values.Count == 27,
+                "The original liquid loader changed the list of available liquids.");
+            using var output = new StreamWriter(Path.Combine(auditDirectory, "harmony-liquid-vocabulary-" + (chinese ? "zh" : "en") + ".jsonl"));
+            var registeredLiquids = new StringMap<BaseLiquid>();
+            foreach (var definition in baseline)
+            {
+                string id = (string)definition.Attribute("Name");
+                var blueprint = LiquidBlueprint.Get(id);
+                var liquid = (BaseLiquid)Activator.CreateInstance(blueprint.Type);
+                liquid.Initialize(blueprint.Slug);
+                registeredLiquids.Add(liquid.ID, liquid);
+                string name = liquid.GetName(null);
+                string adjective = liquid.GetAdjective(null);
+                Check(ReferenceEquals(liquid.Blueprint, blueprint) && name == (string)selected[id].Element("displayName")
+                    && adjective == (string)selected[id].Element("adjective"),
+                    $"The native liquid getter did not use its indexed definition for {id}: {name}/{adjective}");
+                output.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                {
+                    id, name, adjective, slug = liquid.ID, type = liquid.GetType().FullName,
+                    properties = new { blueprint.FlameTemperature, blueprint.VaporTemperature, blueprint.FreezeTemperature,
+                        blueprint.ValuePerDram, blueprint.Combustibility, blueprint.ThermalConductivity, blueprint.ConsiderDangerousToContact,
+                        blueprint.ConsiderDangerousToDrink, blueprint.Colors, blueprint.PreparedCookingIngredient },
+                }));
+            }
+            VerifySludgeLiquidAdjectives(registeredLiquids);
+            VerifyPureWaterNames(chinese, registeredLiquids, auditDirectory);
+        });
+        Console.WriteLine("Liquid vocabulary: native language index and blueprint merge, 27 liquids, exact names, adjectives and physical fields.");
+    }
+
+    private static void VerifySludgeLiquidAdjectives(StringMap<BaseLiquid> liquids)
+    {
+        var registry = AccessTools.DeclaredField(typeof(LiquidVolume), "_Liquids");
+        object previous = registry.GetValue(null);
+        var body = CookbookObject("Sludge adjective fixture", "sludge fixture");
+        var sludge = new SoupSludge { ParentObject = body, ComponentLiquids = { "acid", "blood", "cider" } };
+        try
+        {
+            registry.SetValue(null, liquids);
+            string[] adjectives = sludge.ComponentLiquids.Select(id => liquids[id].GetAdjective(null)).ToArray();
+            var all = new GetDisplayNameEvent { Object = body };
+            Check(sludge.HandleEvent(all) && adjectives.All(word => all.DB.TryGetValue(word, out _)),
+                "The uncapped sludge name did not use all native liquid adjectives.");
+            var capped = new GetDisplayNameEvent { Object = body };
+            sludge.MaxAdjectives = 1;
+            var random = new Random((The.Game?.Turns ?? 0).GetHashCode());
+            string expected = adjectives[random.Next(0, adjectives.Length)];
+            Check(sludge.HandleEvent(capped) && capped.DB.TryGetValue(expected, out _)
+                && adjectives.Count(word => capped.DB.TryGetValue(word, out _)) == 1,
+                "The capped sludge name changed the native selection or the indexed adjective.");
+        }
+        finally
+        {
+            registry.SetValue(null, previous);
+        }
+        Console.WriteLine("Sludge liquid adjectives: native capped random choice and uncapped indexed terms.");
+    }
+
+    private static bool FixtureKeepEmptyPrimary(LiquidVolume __instance, ref bool __result)
+    {
+        Check(__instance.Primary == null && __instance.ComponentLiquids.Count == 1 && __instance.ComponentLiquids.ContainsKey("water"),
+            "The defensive primary fixture received an unexpected volume.");
+        __result = false;
+        return false;
+    }
+
+    private static void VerifyPureWaterNames(bool chinese, StringMap<BaseLiquid> liquids, string directory)
+    {
+        var registry = AccessTools.Field(typeof(LiquidVolume), "_Liquids");
+        var prior = registry.GetValue(null);
+        var fixture = new Harmony("qudzh.verify.liquid-names.primary-guard");
+        try
+        {
+            registry.SetValue(null, liquids);
+            using var rows = new StreamWriter(Path.Combine(directory, "harmony-liquid-water-names-" + (chinese ? "zh" : "en") + ".jsonl"));
+            string pure = chinese ? "{{B|淡水}}" : "{{B|fresh water}}";
+            string regular = chinese ? "{{B|水}}" : "{{B|water}}";
+            var water = liquids["water"];
+            Check(water.Parts.OfType<AltNameWhenPure>().Single().Alt == pure && water.GetName(null) == regular,
+                "The indexed Water blueprint did not load its separate pure and generic names.");
+            foreach (bool mixed in new[] { false, true })
+            {
+                var volume = new LiquidVolume { Volume = 10, ComponentLiquids = { ["water"] = mixed ? 900 : 1000 } };
+                if (mixed)
+                    volume.ComponentLiquids["salt"] = 100;
+                string rendered = "=volume.liquid.name=".StartReplace().SetArgument("volume", volume).ToString();
+                string direct = water.GetName(volume);
+                Check(direct == (mixed ? regular : pure) && volume.Primary == "water" && volume.IsPureLiquid() != mixed
+                    && (mixed ? rendered.Contains(regular) && !rendered.Contains(pure) : rendered == pure),
+                    "The stock liquid-name replacer leaked the pure water name to a mixture: " + rendered);
+                rows.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { route = mixed ? "mixed" : "pure", direct, rendered,
+                    primary = volume.Primary, components = volume.ComponentLiquids.Count }));
+            }
+            // The stock recalculation normally guarantees a primary for one component. Force an empty cache to exercise its defensive branch.
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(LiquidVolume), nameof(LiquidVolume.RecalculatePrimary)),
+                prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(FixtureKeepEmptyPrimary))));
+            var guard = new LiquidVolume { Volume = 10, ComponentLiquids = { ["water"] = 1000 } };
+            string fallback = "=volume.liquid.name=".StartReplace().SetArgument("volume", guard).ToString();
+            Check(guard.Primary == null && fallback == pure,
+                "The native defensive naming branch did not use the same registered pure-water name: " + fallback);
+            rows.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { route = "defensive", direct = pure, rendered = fallback,
+                primary = guard.Primary, components = guard.ComponentLiquids.Count }));
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            registry.SetValue(null, prior);
+        }
+        Console.WriteLine("Pure water name: native pure and mixed names, original primary recalculation, and isolated defensive naming branch.");
+    }
+
+    private static void WithNativeLiquidBlueprints(bool chinese, string stock, string overlayPath, Action verify)
+    {
+        const string root = "liquids";
+        string stockPath = Path.Combine(stock, "Liquids.xml");
+        var roots = (Dictionary<string, List<DataFile>>)AccessTools.Field(typeof(DataManager), "XMLFilesByRoot").GetValue(null);
+        var cache = AccessTools.Method(typeof(DataManager), "CacheFile");
+        var mod = Blank<ModInfo>();
+        mod.ID = "hallelujahjeff_qud_zh_harmony_preview";
+        mod.Manifest = new ModManifest();
+        bool hadRoot = roots.Remove(root, out var prior);
+        bool hadConstants = roots.Remove("textconstants", out var priorConstants);
+        var constants = new[] { "_WeirdReverse", "_WeirdSets", "_WordLists", "_Glyphs" }
+            .Select(name => AccessTools.Field(typeof(TextConstants), name)).ToArray();
+        var constantValues = constants.Select(field => field.GetValue(null)).ToArray();
+        var palette = AccessTools.Field(typeof(ColorUtility), "CharToColorStringCache");
+        var priorPalette = palette.GetValue(null);
+        try
+        {
+            cache.Invoke(null, new object[] { stockPath, null });
+            cache.Invoke(null, new object[] { overlayPath, mod });
+            cache.Invoke(null, new object[] { Path.Combine(stock, "TextConstants.xml"), null });
+            constants[0].SetValue(null, null);
+            TextConstants.LoadTextConstants();
+            palette.SetValue(null, XElement.Load(Path.Combine(stock, "Colors.xml")).Descendants("solidcolor")
+                .Select(node => (string)node.Attribute("Color")).Where(value => value?.Length == 1)
+                .Select(value => value[0]).Concat("kKrRgGbBwWyYcCmMoO").Distinct()
+                .ToDictionary(value => value, value => "&" + value));
+            var indexed = DataManager.GetXMLFilesWithRoot(root);
+            indexed.Sort();
+            Check(indexed.Count == (chinese ? 2 : 1)
+                && indexed[0].Path == stockPath && (!chinese || indexed[1].Path == overlayPath),
+                "The original liquid resource index selected the wrong language or order.");
+            var type = typeof(LiquidBlueprint).GetNestedType("InternalFactory", BindingFlags.NonPublic);
+            var factory = (Factory)AccessTools.Field(type, "Instance").GetValue(null);
+            foreach (string step in new[] { "InvokeReset", "InvokeLoad", "InvokeFinish" })
+                AccessTools.DeclaredMethod(typeof(Factory), step).Invoke(factory, null);
+            verify();
+        }
+        finally
+        {
+            roots.Remove(root);
+            if (hadRoot)
+                roots.Add(root, prior);
+            roots.Remove("textconstants");
+            if (hadConstants)
+                roots.Add("textconstants", priorConstants);
+            for (int i = 0; i < constants.Length; i++)
+                constants[i].SetValue(null, constantValues[i]);
+            palette.SetValue(null, priorPalette);
+        }
+    }
+
     private static void VerifySludgeCatalysisDisplay(bool chinese)
     {
         GameObject Body(string name, out SoupSludge sludge)
@@ -52,6 +230,13 @@ internal static partial class QuestPreviewProbe
             Check(ordinary.Render.DisplayName == raw && Name(ordinary, sort: true) == raw
                 && Name(ordinary) == (chinese ? display + StatusMark : raw),
                 "The common sludge name changed its component count, storage or fallback: " + Name(ordinary));
+            string upper = raw.ToUpperInvariant();
+            string authored = "SOMETHING ELSE";
+            string RenderExplicit(string source, bool sort = false)
+                => GetDisplayNameEvent.GetFor(ordinary, source, AsIfKnown: true, ForSort: sort, NoColor: true, WithoutTitles: true);
+            Check(RenderExplicit(upper) == (chinese ? display + StatusMark : upper) && RenderExplicit(upper, sort: true) == upper
+                && RenderExplicit(authored) == authored && ordinary.Render.DisplayName == raw,
+                "The sludge's native explicit base case folding changed an authored or sorting name.");
         }
 
         var named = Body("{{Y|Monosludge}} Keeper", out var namedSludge);
@@ -78,15 +263,40 @@ internal static partial class QuestPreviewProbe
                 show.DB.Reset();
                 roles.HandleEvent(show);
                 bool projected = chinese && !sort;
-                string role1 = "Warden of " + (projected ? display + StatusMark : stock);
-                string role2 = GameText.VariableReplace(projected ? display + " grows in =pronouns.possessive= pool" + StatusMark
-                    : roleTemplate, named, (GameObject)null, sort);
-                Check(show.DB.Titles.SequenceEqual(new[] { "Custom river keeper", role2, role1 }),
-                    "A catalyzed role used the wrong span, pronoun order or sort value: " + string.Join(" / ", show.DB.Titles));
+                string rawRole = GameText.VariableReplace(roleTemplate, named, (GameObject)null, sort);
+                string displayRole = GameText.VariableReplace(display + " grows in =pronouns.possessive= pool" + StatusMark,
+                    named, (GameObject)null, sort);
+                var group = ArchiveNameProjection.CaptureGroup(show.DB);
+                Check(show.DB.Titles.SequenceEqual(new[] { "Custom river keeper", rawRole, "Warden of " + stock })
+                    && (projected ? group?.Names.SequenceEqual(new[] { "Custom river keeper", displayRole, "Warden of " + display + StatusMark }) == true
+                        : group == null),
+                    "A catalyzed role used the wrong span, pronoun order or original title value: " + string.Join(" / ", show.DB.Titles));
             }
         }
+        var aliases = new SocialRoles { ParentObject = named };
+        aliases.AddRole("the village merchant");
+        aliases.AddRole("village merchant");
+        foreach (bool sort in new[] { false, true })
+        {
+            var show = new GetDisplayNameEvent { Object = named, Visible = true, ForSort = sort };
+            show.DB.Reset();
+            show.DB.AddBase("fixture trader");
+            aliases.HandleEvent(show);
+            Check(show.DB.Titles.SequenceEqual(new[] { "the village merchant", "village merchant" }),
+                "Two original roles were merged because they share a translation.");
+            AccessTools.DeclaredMethod(typeof(DescriptionBuilder), "ResolveTitles").Invoke(show.DB, null);
+            string key = show.DB.Keys.Single(name => name != "fixture trader");
+            string rendered = ArchiveNameProjection.Title(show.DB, key);
+            string expected = Strings._T("DescriptionBuilder Multiple Titles Clause", ", =titles.andList:noSerial=")
+                .SetArgument("titles", chinese && !sort ? new List<string> { "村庄商人" + StatusMark, "村庄商人" + StatusMark }
+                    : new List<string> { "the village merchant", "village merchant" }).ToString();
+            Check(rendered == expected && show.DB.ToString().Contains(expected, StringComparison.Ordinal),
+                "The shared title resolver changed the original order or localized aliases: " + rendered);
+        }
+        Console.WriteLine("Archived social roles: raw title identities, duplicate translations, name builder, and English fallback.");
         named.Render.DisplayName = "Named by player after catalysis";
         Check(Name(named) == "Named by player after catalysis", "The catalysis display overwrote a subsequent rename.");
+        Console.WriteLine("Sludge display-name event: canonical species matching on explicit bases, authored names, no color and sort guards.");
         Console.WriteLine("Catalyzed names: original empty, common and successive proper-name branches, roles, pronouns and sort values.");
     }
     private static void VerifyLiquidSurfaceAdjectives(bool chinese)
@@ -172,7 +382,9 @@ internal static partial class QuestPreviewProbe
     private static bool acceptDrinkEffect;
     private static List<string> drinkEffects;
     private static List<(int Damage, string Attributes)> dischargeDamage;
-    private static List<string> dischargeText;
+    private static List<(string Text, bool Popup)> dischargeText;
+    private static (GameObject Equipment, GameObject Owner) arcEquipmentContext;
+    private static (GameObject First, GameObject Next, List<GameObject> Hits) arcChain;
     private const string PreserveResult = "FixturePreservedIngredient";
     private static GameObject preserveSample;
     private static (string Blueprint, int Count, bool Silent) preserveTaken;
@@ -342,14 +554,39 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
-    private static bool CaptureArcDamage(int Amount, string Attributes, ref bool __result)
+    private static bool CaptureArcDamage(GameObject __instance, int Amount, string Attributes, ref bool __result)
     {
         dischargeDamage.Add((Amount, Attributes));
+        if (arcChain.Hits != null)
+        {
+            arcChain.Hits.Add(__instance);
+            if (__instance == arcChain.First)
+                __instance.Physics = null;
+        }
         __result = false;
         return false;
     }
 
-    private static void CaptureArcDisplay(string __result) => dischargeText.Add(__result);
+    private static bool FixtureArcConductivity(GameObject __instance, ref GameObject ReductionObject,
+        ref string ReductionReason, ref int __result)
+    {
+        if (__instance != arcChain.Next)
+            return true;
+        ReductionObject = null;
+        ReductionReason = null;
+        __result = 10;
+        return false;
+    }
+
+    private static void CaptureArcDisplay(string __result, bool UsePopup) => dischargeText.Add((__result, UsePopup));
+
+    private static bool FixtureArcEquipmentOwner(GameObject __instance, ref GameObject __result)
+    {
+        if (__instance != arcEquipmentContext.Equipment)
+            return true;
+        __result = arcEquipmentContext.Owner;
+        return false;
+    }
 
     private static bool FixturePreserveSample(string Blueprint, ref GameObject __result)
     {
@@ -440,7 +677,7 @@ internal static partial class QuestPreviewProbe
         }
     }
 
-    private static void VerifyLiquidNotices(bool chinese, XRLCore core, string stock, string workshop)
+    private static void VerifyLiquidNotices(bool chinese, XRLCore core, string stock, string workshop, string catalog, string auditDirectory)
     {
         const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
         var text = AccessTools.TypeByName(ns + "LiquidNoticeText");
@@ -471,6 +708,7 @@ internal static partial class QuestPreviewProbe
         Bound(purify, convert, 1);
         Bound(AccessTools.Method(typeof(DesalinationPellet), nameof(DesalinationPellet.HandleEvent), new[] { typeof(InventoryActionEvent) }), drop, 1);
         Bound(AccessTools.Method(typeof(Transmutation), nameof(Transmutation.TransmuteObject)), glitch, 1);
+        VerifyGlitchBodyNotices(chinese, core);
         var warmZone = Method("WarmStaticZoneNoticePatch", "Present");
         var warmJournal = Method("WarmStaticZoneNoticePatch", "Accomplishment");
         var pour = AccessTools.Method(typeof(GlitchOnPour), nameof(GlitchOnPour.PourIntoCell));
@@ -557,12 +795,15 @@ internal static partial class QuestPreviewProbe
                 Fixture(chinese ? "{{Y|水囊}}〔本轮〕" : "{{Y|waterskin}}"), target, Volume(flux, 1));
             VerifyPreservePresentation(chinese, actor, name => Fixture(name));
             VerifyDischargePresentation(chinese, Fixture(chinese ? "{{G|线圈}}〔本轮〕" : "{{G|coil}}", 3, 4),
-                Fixture(chinese ? "{{W|卫兵}}〔本轮〕" : "{{W|guard}}", 4, 4));
+                Fixture(chinese ? "{{W|卫兵}}〔本轮〕" : "{{W|guard}}", 4, 4),
+                Fixture(chinese ? "{{C|旅伴}}〔本轮〕" : "{{C|companion}}", 5, 4),
+                Fixture(chinese ? "{{Y|绝缘靴}}〔本轮〕" : "{{Y|insulated boots}}", 5, 4),
+                Fixture(chinese ? "{{M|屏障}}〔本轮〕" : "{{M|barrier}}", 5, 4));
             var mixedStain = Volume(blood, 3);
             mixedStain.Secondary = water.ID;
             mixedStain.ComponentLiquids[blood.ID] = 700;
             mixedStain.ComponentLiquids[water.ID] = 300;
-            VerifyLiquidEffectPanels(chinese, Fixture(chinese ? "布袍" : "robe"), Volume(water, 1), Volume(blood, 3), mixedStain);
+            VerifyLiquidEffectPanels(chinese, Fixture(chinese ? "布袍" : "robe"), Volume(water, 1), Volume(blood, 3), mixedStain, auditDirectory);
             VerifyLiquidContact(chinese, actor, Volume(blood, 250, -1), blood);
             VerifyLiquidMovement(chinese, stock, workshop, actor, target, Fixture(chinese ? "浅滩" : "puddle"), liquids);
             VerifyLiquidFreeze(chinese, stock, workshop, Fixture(chinese ? "{{G|液滴}}〔本轮〕" : "{{G|puddle}}"), liquids);
@@ -570,7 +811,7 @@ internal static partial class QuestPreviewProbe
             VerifySoupNotices(chinese, core, zone, container, target, soup, blood, Volume(soup, 600, -1), lookup);
             VerifySludgeReaction(chinese, target, water, Volume(water, 600, -1));
             VerifyPelletNotices(chinese, actor, Fixture(chinese ? "淡化丸" : "pellet"), container,
-                Volume(liquids["salt"], 12), Volume(liquids["salt"], 2), Volume(tea, 12), drop);
+                Volume(liquids["salt"], 12), Volume(liquids["salt"], 2), Volume(tea, 12), drop, Path.GetDirectoryName(catalog), auditDirectory);
             VerifyWarmEffectWishes(chinese, actor, target);
             foreach (var (raw, localized) in new[] {
                 ("=subject.T= =verb:glitch= into =object.an=.", "一阵闪烁，变成了"),
@@ -622,6 +863,111 @@ internal static partial class QuestPreviewProbe
             registry.SetValue(null, previousRegistry);
         }
         System.Console.WriteLine("Liquid notices: pure and mixed drinking, stock contact and soup events, pellet volume and conversion, and shared glitch names.");
+    }
+
+    private static readonly List<(string Text, bool Popup)> glitchMutationOutput = new();
+
+    private static bool CaptureGlitchMutationOutput(string Message, bool UsePopup)
+    {
+        glitchMutationOutput.Add((Message, UsePopup));
+        return false;
+    }
+
+    private static bool NoGlitchMutationEntry(out MutationEntry Entry, ref bool __result)
+    {
+        Entry = null;
+        __result = false;
+        return false;
+    }
+
+    private static void VerifyGlitchBodyNotices(bool chinese, XRLCore core)
+    {
+        var patch = typeof(GlitchBodyNoticePatch);
+        var skill = AccessTools.DeclaredMethod(typeof(BaseGlitchPart), "GlitchSkills");
+        var mutation = AccessTools.DeclaredMethod(typeof(BaseGlitchPart), "GlitchMutations");
+        MethodInfo Bind(MethodBase original, string name)
+        {
+            var method = AccessTools.DeclaredMethod(patch, name);
+            Check(PatchProcessor.GetCurrentInstructions(original).Count(op => op.Calls(method)) == 1,
+                "Warm static lost a native display anchor: " + original.Name + " / " + name);
+            return method;
+        }
+        var skillRow = Bind(skill, "AppendSkill");
+        var mutationRow = Bind(mutation, "AppendMutation");
+        var genome = Bind(mutation, "AppendGenome");
+        var journal = Bind(skill, "Journal");
+        Bind(mutation, "Journal");
+        var originalLookup = AccessTools.DeclaredMethod(typeof(XRL.Language.Strings), "_T", new[] { typeof(string), typeof(string) });
+        Check(PatchProcessor.GetCurrentInstructions(skill).Count(op => op.Calls(originalLookup))
+            == PatchProcessor.GetOriginalInstructions(skill).Count(op => op.Calls(originalLookup)),
+            "The stock introductory skill template changed.");
+
+        const string mark = "〔第2轮〕";
+        foreach (var (possessive, chinesePossessive) in new[] { ("Your ", "你的"), ("His ", "他的") })
+        {
+            string oldName = chinese ? "{{G|夜视}}〔本轮〕" : "{{G|Night Vision}}";
+            string newName = chinese ? "{{C|心灵感应}}" : "{{C|Telepathy}}";
+            string expectedSkill = chinese ? chinesePossessive + "对{{rules|{{G|夜视}}}}的掌握扭曲成了对{{rules|{{C|心灵感应}}}}的掌握。" + mark
+                : possessive + GlitchBodyNoticePatch.SkillPrefix + oldName + GlitchBodyNoticePatch.SkillLink + newName + "}}.";
+            string expectedMutation = chinese ? chinesePossessive + "变异{{rules|{{G|夜视}}}}转变成了{{rules|{{C|心灵感应}}}}。" + mark
+                : possessive + GlitchBodyNoticePatch.MutationPrefix + oldName + GlitchBodyNoticePatch.MutationLink + newName + "}}.";
+            using var text = TextBuilder.Get("prior");
+            var builder = new StringBuilder("prior");
+            Check(ReferenceEquals(skillRow.Invoke(null, new object[] { text, possessive + GlitchBodyNoticePatch.SkillPrefix,
+                '\n', oldName, GlitchBodyNoticePatch.SkillLink, newName, "}}." }), text) && text.ToString() == "prior\n" + expectedSkill,
+                "The warm static skill sentence lost its names, possessive or separator: " + text);
+            Check(ReferenceEquals(mutationRow.Invoke(null, new object[] { builder, possessive + GlitchBodyNoticePatch.MutationPrefix,
+                '\n', oldName, GlitchBodyNoticePatch.MutationLink, newName, "}}." }), builder) && builder.ToString() == "prior\n" + expectedMutation,
+                "The warm static mutation sentence lost its names, possessive or separator: " + builder);
+            builder.Clear().Append("{{W|");
+            genome.Invoke(null, new object[] { builder, possessive + GlitchBodyNoticePatch.Genome, "}}" });
+            string expectedGenome = chinese ? "{{W|" + chinesePossessive + "基因组发生波动，基因开始随机启停。}}" + mark
+                : "{{W|" + possessive + GlitchBodyNoticePatch.Genome + "}}";
+            Check(builder.ToString() == expectedGenome, "The original genome notice lost its color or possessive: " + builder);
+        }
+        foreach (var (raw, localized) in new[] {
+            (GlitchBodyNoticePatch.SkillJournal, "你喝下了宇宙的原初熵，心智在清醒与混乱之间摇摆。"),
+            (GlitchBodyNoticePatch.MutationJournal, "你喝下了宇宙的原初熵，基因组时而稳定，时而错乱。"),
+        })
+            Check((string)journal.Invoke(null, new object[] { raw }) == (chinese ? localized + mark : raw), "Wrong warm static journal display.");
+        var fixture = new Harmony("hallelujahjeff.qud.zh.glitch-mutation-fixture");
+        var oldPlayer = core.Game.Player._Body;
+        void Prefix(MethodBase target, string name) => fixture.Patch(target,
+            prefix: new HarmonyMethod(typeof(QuestPreviewProbe), name) { priority = Priority.Last });
+        try
+        {
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.EmitMessage),
+                new[] { typeof(string), typeof(GameObject), typeof(string), typeof(bool) }), nameof(CaptureGlitchMutationOutput));
+            Prefix(AccessTools.DeclaredMethod(typeof(MutationFactory), nameof(MutationFactory.TryGetMutationEntry),
+                new[] { typeof(XRL.World.Parts.Mutation.BaseMutation), typeof(MutationEntry).MakeByRefType() }), nameof(NoGlitchMutationEntry));
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.SyncMutationLevelAndGlimmer)), nameof(SkipConsumedUi));
+            Prefix(AccessTools.DeclaredMethod(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment)), nameof(CaptureConsumedJournal));
+            var actor = CookbookObject("Warm Static Mutation fixture", "traveler");
+            core.Game.Player._Body = actor;
+            var mutations = new Mutations { ParentObject = actor };
+            actor.AddPart(mutations, DoRegistration: false);
+            glitchMutationOutput.Clear();
+            consumedJournal = null;
+            Check(!(bool)mutation.Invoke(null, new object[] { actor }) && glitchMutationOutput.Count == 0 && consumedJournal == null,
+                "The original warm static method lost its no-mutations early return.");
+            var known = new XRL.World.Parts.Mutation.NightVision { BaseLevel = 1, ParentObject = actor };
+            mutations.MutationList.Add(known);
+            string heading = chinese ? "{{W|你的基因组发生波动，基因开始随机启停。}}" + mark
+                : "{{W|" + actor.Poss(GlitchBodyNoticePatch.Genome) + "}}";
+            Check((bool)mutation.Invoke(null, new object[] { actor })
+                && glitchMutationOutput.SequenceEqual(new[] { (heading, true), ("", true) })
+                && mutations.MutationList.SequenceEqual(new[] { known })
+                && consumedJournal == (chinese ? "你喝下了宇宙的原初熵，基因组时而稳定，时而错乱。" + mark : GlitchBodyNoticePatch.MutationJournal),
+                "The original mutation method did not keep its heading, no-change result or journal.");
+        }
+        finally
+        {
+            core.Game.Player._Body = oldPlayer;
+            fixture.UnpatchAll(fixture.Id);
+            glitchMutationOutput.Clear();
+            consumedJournal = null;
+        }
+        Console.WriteLine("Warm static skill and mutation text: five stock anchors and bilingual builder, markup, and journal replays verified.");
     }
 
     private sealed class WarmFixtureEffect : Effect, ITierInitialized
@@ -803,6 +1149,13 @@ internal static partial class QuestPreviewProbe
             NeutronFluxPourExplodesEvent Pour(bool into, GameObject actor, bool prospective = true) =>
                 new NeutronFluxPourExplodesEvent { PouredFrom = into ? destination : container, PouredTo = into ? container : destination,
                     PouredBy = actor, Prospective = prospective };
+            if (chinese)
+            {
+                container.AddPart(new VisiblePartNameFixture { ParentObject = container,
+                    Display = "{{C|带标磁约束容器〔本轮〕}}" }, DoRegistration: false);
+                destination.AddPart(new VisiblePartNameFixture { ParentObject = destination,
+                    Display = "{{Y|带标水囊〔本轮〕}}" }, DoRegistration: false);
+            }
 
             foreach (var (power, zhStatus) in new[] { (ActivePartStatus.EMP, "{{W|因电磁脉冲停机}}"),
                 (ActivePartStatus.Unpowered, "{{K|未供能}}"), (ActivePartStatus.ProcessInputMissing, "{{K|无燃料}}"),
@@ -815,7 +1168,7 @@ internal static partial class QuestPreviewProbe
                 var e = Pour(into, player);
                 Check(!containerPart.HandleEvent(e) && e.Interrupt && fluxChargeChecks.SequenceEqual(new[] { 1, 1 }),
                     "An inoperative vessel changed the original pour cancellation or power reads.");
-                Text("failure", "{{C|磁约束容器}}" + zhStatus + (into ? "，无法向其中倒入液体。" : "，无法从中倒出液体。"),
+                Text("failure", "{{C|带标磁约束容器}}" + zhStatus + (into ? "，无法向其中倒入液体。" : "，无法从中倒出液体。"),
                     container.Does("are") + " " + containerPart.GetStatusPhrase(power) + (into ? " and cannot be poured into." : " and cannot be poured from."));
             }
 
@@ -827,7 +1180,7 @@ internal static partial class QuestPreviewProbe
                 var e = Pour(false, player);
                 Check(containerPart.HandleEvent(e) == accept && e.Interrupt != accept && fluxChargeChecks.SequenceEqual(new[] { 1 }),
                     "Pour confirmation changed the original cancel or continue result.");
-                Text("question", "{{Y|水囊}}内没有磁约束装置。仍要倒入吗？", "There's no magnetic containment inside " + destination.t() + ". Pour anyway?");
+                Text("question", "{{Y|带标水囊}}内没有磁约束装置。仍要倒入吗？", "There's no magnetic containment inside " + destination.t() + ". Pour anyway?");
             }
             Reset();
             var silentPour = Pour(false, bystander);
@@ -846,7 +1199,7 @@ internal static partial class QuestPreviewProbe
             fluxPower = ActivePartStatus.Unpowered;
             containerPart.LastStatus = ActivePartStatus.Operational;
             string enAlarm = container.Does("beep") + " loudly and " + container.GetVerb("flash") + " a warning glyph.";
-            const string zhAlarm = "{{C|磁约束容器}}发出响亮的警报声，警示符号开始闪烁。";
+            const string zhAlarm = "{{C|带标磁约束容器}}发出响亮的警报声，警示符号开始闪烁。";
             Reset();
             Check(containerPart.HandleEvent(new BeginTakeActionEvent { Object = player }) && fluxChargeChecks.SequenceEqual(new[] { 2 })
                 && fluxText.Count == 2 && fluxText.Last() == ("interrupt", null),
@@ -1036,7 +1389,8 @@ internal static partial class QuestPreviewProbe
         Console.WriteLine("Container prompts: stock opening, examining, ownership denials, and unchanged inventory on decline.");
     }
 
-    private static void VerifyDischargePresentation(bool chinese, GameObject source, GameObject target)
+    private static void VerifyDischargePresentation(bool chinese, GameObject source, GameObject target,
+        GameObject alternate, GameObject equipment, GameObject obstacle)
     {
         var harmony = new Harmony("hallelujahjeff.qud.zh.discharge.fixture");
         var take = typeof(GameObject).GetMethods().Single(method => method.Name == nameof(GameObject.TakeDamage)
@@ -1048,6 +1402,9 @@ internal static partial class QuestPreviewProbe
         var hooks = new[] {
             (AccessTools.Method(typeof(GameObject), nameof(GameObject.IsVisible)), nameof(FixtureArcVisibility)),
             (AccessTools.Method(typeof(Cell), "IsVisible", Type.EmptyTypes), nameof(FixtureNoCellVisibility)),
+            (AccessTools.Method(typeof(GameObject), nameof(GameObject.GetObjectContext), Type.EmptyTypes), nameof(FixtureArcEquipmentOwner)),
+            (AccessTools.Method(typeof(GameObject), nameof(GameObject.GetElectricalConductivity), new[] { typeof(GameObject).MakeByRefType(),
+                typeof(string).MakeByRefType(), typeof(GameObject), typeof(int) }), nameof(FixtureArcConductivity)),
             (take, nameof(CaptureArcDamage)),
         };
         foreach (var (method, probe) in hooks)
@@ -1069,7 +1426,7 @@ internal static partial class QuestPreviewProbe
                 source.Render.Visible = fromVisible;
                 target.Render.Visible = toVisible;
                 dischargeDamage = new List<(int, string)>();
-                dischargeText = new List<string>();
+                dischargeText = new List<(string, bool)>();
                 int shown = initial;
                 int result = source.Physics.ApplyDischarge(source.CurrentCell, target.CurrentCell, 1, ref shown, 5,
                     Target: target, Source: live ? source : null, SourceVisible: fromVisible,
@@ -1081,7 +1438,8 @@ internal static partial class QuestPreviewProbe
                     + $"expected outputs={outputCount}, damage={string.Join(",", dischargeDamage)}. " + string.Join(" / ", dischargeText));
                 if (outputCount == 0)
                     continue;
-                string line = dischargeText.Single();
+                var (line, popup) = dischargeText.Single();
+                Check(!popup, "An ordinary arc changed its receiver to a popup.");
                 Check(chinese ? line.Contains("{{electrical|电弧}}") && line.EndsWith(StatusMark)
                     && !line.Contains("〔本轮〕") && !line.Contains("to the")
                     && (snapshot ? line.Contains("（朝东边）") : !line.Contains("（朝东边）"))
@@ -1090,10 +1448,113 @@ internal static partial class QuestPreviewProbe
                     "Wrong original arc message text, visibility, or snapshot direction: " + line);
             }
             System.Console.WriteLine($"Electrical arcs: {(chinese ? "zh" : "en")} 12 stock visibility, direction and damage request scenarios.");
+
+            equipment.Physics._CurrentCell = null;
+            equipment.Physics.InInventory = alternate;
+            arcEquipmentContext = (equipment, alternate);
+            foreach (bool live in new[] { true, false })
+            foreach (var (reasonObject, reason, visible, usePopup) in new[] {
+                (equipment, (string)null, true, true), (obstacle, (string)null, true, false),
+                ((GameObject)null, chinese ? "{{R|自定义阻隔}}" : "{{R|custom obstruction}}", true, false),
+                ((GameObject)null, (string)null, true, true), (equipment, (string)null, false, false),
+            })
+            {
+                source.Render.Visible = live;
+                target.Render.Visible = true;
+                alternate.Render.Visible = visible;
+                dischargeText.Clear();
+                dischargeDamage.Clear();
+                var used = new List<Cell>();
+                int shown = 0;
+                int result = source.Physics.ApplyDischarge(source.CurrentCell, target.CurrentCell, 1, ref shown, 5,
+                    Target: target, UsedCells: used, Source: source, Phase: target.GetPhase(), Alternate: alternate,
+                    AlternateAvoidedBecauseObject: reasonObject, AlternateAvoidedBecauseReason: reason ?? "", UsePopups: usePopup);
+                Check(shown == 1 && result == shown && used.SequenceEqual(new[] { source.CurrentCell, target.CurrentCell })
+                    && dischargeDamage.SequenceEqual(new[] { (5, "Electric Shock") }) && dischargeText.Count == (visible ? 2 : 1)
+                    && dischargeText.All(row => row.Popup == usePopup)
+                    && dischargeText[0].Text.Contains(chinese ? "{{electrical|电弧}}" : "{{electrical|electrical arc}}"),
+                    "The avoided arc changed the stock path, damage, order, visibility or popup flag: " + string.Join(" / ", dischargeText));
+                if (!visible)
+                    continue;
+                string avoided = dischargeText[1].Text;
+                if (chinese)
+                {
+                    string who = (live ? "东边的" : "") + "{{C|旅伴}}";
+                    string expected = reasonObject == equipment ? who + "携带的{{Y|绝缘靴}}使电弧绕开了。"
+                        : (reasonObject == obstacle ? "由于{{M|屏障}}，" : reason != null ? "由于" + reason + "，" : "")
+                            + "电弧绕过了" + who + "。";
+                    Check(avoided == expected + StatusMark,
+                        "An avoided arc lost a Chinese direction, colored name, item owner or optional reason: " + avoided);
+                }
+                else
+                {
+                    string plain = ColorUtility.StripFormatting(avoided);
+                    Check(plain.StartsWith("The arc avoided ", StringComparison.Ordinal) && plain.Contains("companion")
+                        && plain.Contains("east") == live && plain.Contains(" because of ") == (reasonObject != null || reason != null)
+                        && (reasonObject != equipment || plain.Contains("insulated boots"))
+                        && (reasonObject != obstacle || plain.Contains("barrier"))
+                        && (reason == null || plain.Contains("custom obstruction")) && !avoided.Contains(StatusMark),
+                        "An avoided arc's original English display changed: " + avoided);
+                }
+            }
+            Console.WriteLine("Electrical arc avoidance: original eight reason and direction branches, hidden alternatives, order, color and popup flags.");
+
+            var firstCell = target.CurrentCell;
+            var secondCell = alternate.CurrentCell;
+            var firstPhysics = target.Physics;
+            var secondPhysics = alternate.Physics;
+            alternate.PartsList.Add(secondPhysics);
+            secondCell.Objects.Add(alternate);
+            try
+            {
+                foreach (bool visible in new[] { true, false })
+                {
+                    target.Physics = firstPhysics;
+                    source.Render.Visible = target.Render.Visible = true;
+                    alternate.Render.Visible = visible;
+                    dischargeText.Clear();
+                    dischargeDamage.Clear();
+                    arcChain = (target, alternate, new List<GameObject>());
+                    string originalDirection = target.DescribeRelativeDirectionToward(alternate);
+                    var used = new List<Cell>();
+                    int shown = 0;
+                    int result = source.Physics.ApplyDischarge(source.CurrentCell, firstCell, 2, ref shown, 5,
+                        Target: target, UsedCells: used, Source: source, Phase: target.GetPhase());
+                    Check(target.Physics == null && shown == 2 && result == shown
+                        && used.SequenceEqual(new[] { source.CurrentCell, firstCell, secondCell })
+                        && arcChain.Hits.SequenceEqual(new[] { target, alternate })
+                        && dischargeDamage.SequenceEqual(new[] { (5, "Electric Shock"), (4, "Electric Shock") })
+                        && dischargeText.Count == 2 && !dischargeText.Any(row => row.Popup),
+                        "The original arc did not recurse with the same path, displayed order and reduced damage: " + string.Join(" / ", dischargeText));
+                    string next = dischargeText[1].Text;
+                    if (chinese)
+                    {
+                        string expected = visible ? "那道{{electrical|电弧}}跃向{{C|旅伴}}（朝东边）！"
+                            : "那道{{electrical|电弧}}从{{W|卫兵}}跃向某个东西（朝东边）！";
+                        Check(next == expected + StatusMark, "An actual chained arc lost its pre-hit name or direction: " + next);
+                    }
+                    else
+                    {
+                        string plain = ColorUtility.StripFormatting(next);
+                        Check(plain.StartsWith(visible ? "The electrical arc leaps toward " : "The electrical arc leaps from ", StringComparison.Ordinal)
+                            && plain.Contains(visible ? "companion" : "guard") && plain.EndsWith(" " + originalDirection + "!", StringComparison.Ordinal)
+                            && !next.Contains(StatusMark), "The original English chained arc lost its snapshot: " + next);
+                    }
+                }
+            }
+            finally
+            {
+                arcChain = default;
+                target.Physics = firstPhysics;
+                secondCell.Objects.Remove(alternate);
+                alternate.PartsList.Remove(secondPhysics);
+            }
+            Console.WriteLine("Chained electrical arcs: two native next hops after invalidation, name, direction, path and damage falloff.");
         }
         finally
         {
             Options.DrawArcs = prior;
+            arcEquipmentContext = default;
             dischargeText = null;
             dischargeDamage = null;
             foreach (var (method, probe) in hooks)
@@ -1369,7 +1830,901 @@ internal static partial class QuestPreviewProbe
         }
     }
 
-    private static void VerifyLiquidEffectPanels(bool chinese, GameObject owner, LiquidVolume water, LiquidVolume blood, LiquidVolume mixed)
+    private static readonly List<(string Text, bool Dialog)> waterAndCleaningOutput = new();
+    private static (string Liquid, int Drams) vomitCover;
+    private static int cleaningDrams;
+    private static bool cleaningUsesNativeEmit;
+    private static int lastCleaningFlow;
+
+    private static bool CaptureCleaningFlow(int Amount, ref bool __result)
+    {
+        lastCleaningFlow = Amount;
+        if (Amount > 0)
+            cleaningDrams += Amount;
+        __result = true;
+        return false;
+    }
+
+    private static bool CaptureWaterAndCleaning(string Msg, bool FromDialog)
+    {
+        if (cleaningUsesNativeEmit)
+            return true;
+        waterAndCleaningOutput.Add((Msg, FromDialog));
+        return false;
+    }
+
+    private static bool CaptureWaterLoss(string Message)
+    {
+        waterAndCleaningOutput.Add((Message, false));
+        return false;
+    }
+
+    private static bool CaptureVomitCover(Effect E, ref bool __result)
+    {
+        if (E is not LiquidCovered covering)
+            return true;
+        vomitCover = (covering.Liquid.Primary, covering.Liquid.Volume);
+        __result = true;
+        return false;
+    }
+
+    private static void VerifyConversationTakeLiquid(bool chinese, string directory)
+    {
+        var blueprints = (Dictionary<string, ConversationXMLBlueprint>)AccessTools.Field(typeof(Conversation), "_Blueprints").GetValue(null);
+        var klanq = blueprints["PaxKlanq2"];
+        var node = klanq.Children.Single(child => child.ID == "BuildGolem").Children
+            .Single(child => child.ID == "GolemThreeDaysChoice").Children.Single(child => child.ID == "TakeLiquid");
+        const string source = "You don't have enough primordial soup.";
+        Check(node.Text == (chinese ? "你的原生汤不够。" : source),
+            "The original take-liquid node did not load its bundled text: " + node.Text);
+        var take = new XRL.World.Conversations.Parts.TakeLiquid();
+        Check(take.Load(node) && take.Liquids == "proteangunk" && take.Amount == "20" && take.Destroy && take.Require
+            && take.Priority == 10 && take.WantEvent(EnterElementEvent.ID, 0) && take.WantEvent(EnteredElementEvent.ID, 0),
+            "The original Klanq requirement or event registration changed.");
+        var priorCore = XRLCore.Core;
+        var registry = AccessTools.Field(typeof(LiquidVolume), "_Liquids");
+        var priorLiquids = registry.GetValue(null);
+        var core = Blank<XRLCore>();
+        core.Game = Blank<XRLGame>();
+        core.Game.RegisteredEvents = EventRegistry.Get();
+        GameObject Object(string name)
+        {
+            var item = CookbookObject(name, name);
+            item.Physics = new Physics { ParentObject = item };
+            return item;
+        }
+        var player = Object("liquid donor");
+        player.AddPart(new Inventory { ParentObject = player }, DoRegistration: false);
+        var container = Object("sealed flask fixture");
+        var volume = new LiquidVolume { ParentObject = container, Primary = take.Liquids, Volume = 19, MaxVolume = 40,
+            ComponentLiquids = { [take.Liquids] = 1000 } };
+        container.AddPart(volume, DoRegistration: false);
+        player.Inventory.Objects.Add(container);
+        container.Physics.InInventory = player;
+        core.Game.Player = new GamePlayer { _Body = player };
+        var blueprint = Blank<LiquidBlueprint>();
+        blueprint.DisplayName = chinese ? "原生汤" : "primordial soup";
+        blueprint.Colors = "gG";
+        try
+        {
+            XRLCore.Core = core;
+            registry.SetValue(null, new StringMap<BaseLiquid> { [take.Liquids] = new BaseLiquid { ID = take.Liquids, Blueprint = blueprint } });
+            using var rows = new StreamWriter(Path.Combine(directory, "harmony-take-liquid-" + (chinese ? "zh" : "en") + ".jsonl"));
+            foreach (int before in new[] { 19, 21 })
+            {
+                volume.Volume = before;
+                lastPopup = null;
+                bool enter = take.HandleEvent(new EnterElementEvent());
+                string text = lastPopup;
+                Check(volume.Volume == before && player.GetFreeDrams(take.Liquids) == before && enter == (before >= 20)
+                    && text == (enter ? null : chinese ? "你的原生汤不够。" : source),
+                    "The original take-liquid check changed its amount or text: " + before + " / " + text);
+                if (enter)
+                    Check(take.HandleEvent(new EnteredElementEvent()), "The original confirmed Klanq action stopped entering the node.");
+                int after = volume.Volume;
+                Check(after == (enter ? before - 20 : before), "Primordial soup was consumed at the wrong point or in the wrong amount.");
+                rows.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { route = enter ? "enough" : "short", text, enter, before, after }));
+            }
+        }
+        finally
+        {
+            registry.SetValue(null, priorLiquids);
+            XRLCore.Core = priorCore;
+            lastPopup = null;
+        }
+        Console.WriteLine("Take liquid: original Klanq conversation XML, refusal popup and confirmed twenty-dram consumption.");
+    }
+
+    private static (GolemQuestMound Mound, GameObject Actor, int Ticks) golemBuildRequest;
+
+    private static bool CaptureGolemBuild(GolemQuestMound __instance, GameObject Actor, int DurationTicks)
+    {
+        golemBuildRequest = (__instance, Actor, DurationTicks);
+        return false;
+    }
+
+    private static void VerifyConversationBuildGolem(bool chinese, string directory)
+    {
+        var blueprints = (Dictionary<string, ConversationXMLBlueprint>)AccessTools.Field(typeof(Conversation), "_Blueprints").GetValue(null);
+        var node = blueprints["PaxKlanq2"].Children.Single(child => child.ID == "BuildGolem").Children
+            .Single(child => child.ID == "GolemThreeDaysChoice").Children.Single(child => child.ID == "BuildGolem");
+        var part = new XRL.World.Conversations.Parts.BuildGolem();
+        string expected = chinese ? "你还没把这土丘所需的材料备齐。"
+            : "You haven't provided the mound with all the necessary materials.";
+        Check(part.Load(node) && part.Message == expected && part.TimeDays == 3
+            && part.WantEvent(EnterElementEvent.ID, 0) && part.WantEvent(EnteredElementEvent.ID, 0),
+            "The native Klanq part did not load the localized material refusal or the original wait: " + part.Message);
+        var priorCore = XRLCore.Core;
+        var priorSpeaker = ConversationUI.Speaker;
+        string priorPopup = lastPopup;
+        var core = Blank<XRLCore>();
+        core.Game = new XRLGame { TimeTicks = 12000, RegisteredEvents = EventRegistry.Get() };
+        var zone = new Zone(10, 10) { ZoneID = "JoppaWorld.0.0.1.1.10" };
+        var cell = zone.GetCell(3, 3);
+        var speaker = CookbookObject("PaxKlanq2", "Klanq");
+        speaker.Physics = new Physics { ParentObject = speaker, _CurrentCell = cell };
+        var moundObject = CookbookObject("GolemQuestMound", "mound");
+        moundObject.Physics = new Physics { ParentObject = moundObject, _CurrentCell = cell };
+        var mound = new GolemQuestMound { ParentObject = moundObject };
+        moundObject.AddPart(mound, DoRegistration: false);
+        cell.Objects.Add(moundObject);
+        var player = CookbookObject("Golem builder fixture", "Golem builder");
+        core.Game.Player = new GamePlayer { _Body = player };
+        var system = new GolemQuestSystem();
+        var fixture = new Harmony("hallelujahjeff.qud.zh.build-golem.fixture");
+        fixture.Patch(AccessTools.DeclaredMethod(typeof(GolemQuestMound), nameof(GolemQuestMound.Build)),
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(CaptureGolemBuild))));
+        try
+        {
+            XRLCore.Core = core;
+            ConversationUI.Speaker = speaker;
+            using var rows = new StreamWriter(Path.Combine(directory, "harmony-golem-materials-" + (chinese ? "zh" : "en") + ".jsonl"));
+            foreach (string route in new[] { "no-system", "materials-missing", "ready" })
+            {
+                bool ready = route == "ready";
+                if (route == "materials-missing")
+                    core.Game.Systems.Add(system);
+                if (ready)
+                    system.Selections.Clear();
+                golemBuildRequest = default;
+                lastPopup = null;
+                part.Awake();
+                Check(ReferenceEquals(system.Mound, route == "no-system" ? null : mound),
+                    "The dialogue did not find the original mound through the speaker's zone.");
+                bool enter = part.HandleEvent(new EnterElementEvent());
+                Check(enter == ready && lastPopup == (ready ? null : expected) && golemBuildRequest == default,
+                    "The native material check changed its action or popup: " + route + " / " + lastPopup);
+                if (enter)
+                    Check(part.HandleEvent(new EnteredElementEvent()) && golemBuildRequest == (mound, player, 3600),
+                        "The original three-day build did not start after confirmation.");
+                part.Dispose();
+                Check(system.Mound == null && core.Game.TimeTicks == 12000, "The prompt changed the original clock or mound cleanup.");
+                rows.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                {
+                    route, text = lastPopup, enter, requestedTicks = golemBuildRequest.Ticks, clock = core.Game.TimeTicks,
+                }));
+            }
+        }
+        finally
+        {
+            part.Dispose();
+            fixture.UnpatchAll(fixture.Id);
+            XRLCore.Core = priorCore;
+            ConversationUI.Speaker = priorSpeaker;
+            lastPopup = priorPopup;
+            golemBuildRequest = default;
+        }
+        Console.WriteLine("Golem materials: standalone Klanq dialogue refusal, original mound lookup and three-day build dispatch.");
+    }
+
+    private static void ReadNativeStatistics(string path)
+    {
+        var factory = (Factory)AccessTools.Field(AccessTools.Inner(typeof(StatisticBlueprint), "InternalFactory"), "Instance").GetValue(null);
+        using var stream = File.OpenRead(path);
+        using var reader = new BlueprintReader(stream, factory);
+        reader.MoveToContent();
+        reader.ReadBlueprint(factory);
+        factory.Finish();
+    }
+
+    private static void VerifyWarmStaticDrinkPoints(bool chinese, string stock, string bundle, string directory)
+    {
+        var stats = (StringMap<StatisticBlueprint>)AccessTools.Field(typeof(IFactory<StatisticBlueprint>), "Valid").GetValue(null);
+        var priorStats = stats.ToArray();
+        var old = (XRLCore.Core, GameManager.Instance, Stat.Rnd, Options.Sound, Gender.Genders, PronounSet.DefaultPlayer);
+        var core = Blank<XRLCore>();
+        core.Game = Blank<XRLGame>();
+        core.Game.RegisteredEvents = EventRegistry.Get();
+        core.Game.Player = new GamePlayer();
+        var effecting = AccessTools.Field(typeof(GameManager), "_StaticEffecting");
+        try
+        {
+            ReadNativeStatistics(Path.Combine(stock, "Statistics.xml"));
+            if (chinese)
+                ReadNativeStatistics(Path.Combine(bundle, "QudZhBase.Statistics.xml"));
+            XRLCore.Core = core;
+            Options.Sound = false;
+            Gender.Genders = new StringMap<Gender> { ["neuter"] = new Gender("neuter") };
+            PronounSet.DefaultPlayer = new PronounSet(_Subjective: "you", _Objective: "you", _PossessiveAdjective: "your");
+            using var rows = new StreamWriter(Path.Combine(directory, "harmony-warm-static-points-" + (chinese ? "zh" : "en") + ".jsonl"));
+            var liquid = new LiquidVolume { Primary = "warmstatic", Volume = 3, ComponentLiquids = { ["warmstatic"] = 1000 } };
+            var part = new GlitchOnDrink();
+            foreach (var (route, isPlayer, isMutant, seed) in new[] {
+                ("mutation-points", true, true, 1), ("mutant-skill-points", true, true, 0),
+                ("skill-points", true, false, 1), ("npc-silent", false, false, 1),
+            })
+            {
+                var actor = CookbookObject("warm-static " + route, "warm-static drinker");
+                actor.GenderName = "neuter";
+                if (isMutant)
+                    actor.SetIntProperty("Creature", 1);
+                actor.Statistics = new Dictionary<string, Statistic> {
+                    ["MP"] = new Statistic(StatisticBlueprint.Get("MP")), ["SP"] = new Statistic(StatisticBlueprint.Get("SP")),
+                };
+                actor.Statistics["MP"].BaseValue = 2;
+                actor.Statistics["SP"].BaseValue = 7;
+                core.Game.Player._Body = isPlayer ? actor : null;
+                GameManager.Instance = Blank<GameManager>();
+                Check(actor.IsMutant() == isMutant, "Unexpected original mutant eligibility.");
+                var expectedRandom = new Random(seed);
+                bool mp = isMutant && expectedRandom.Next(1, 101) <= 50;
+                Check(mp == (route == "mutation-points"), "The fixture did not select the intended reward branch.");
+                int amount = mp ? expectedRandom.Next(4, 13) : expectedRandom.Next(400, 1201);
+                int next = expectedRandom.Next();
+                Stat.Rnd = new Random(seed);
+                lastPopup = null;
+                lastPopupLogged = false;
+                stepOutput.Clear();
+                using var holder = TextBuilder.Get();
+                var drink = new BaseLiquidPart.DrankEvent { Target = actor, Volume = liquid, Amount = 1, Message = holder };
+                bool result = part.Drank(ref drink);
+                string stat = mp ? "MP" : "SP";
+                string label = chinese ? (mp ? "变异点" : "技能点") : (mp ? "mutation points" : "skill points");
+                string expected = chinese ? $"你的{label}增加了 {{{{rules|{amount}}}}} 点！" : $"You gain {{{{rules|{amount}}}}} {label}!";
+                int mutationPoints = actor.Statistics["MP"].BaseValue, skillPoints = actor.Statistics["SP"].BaseValue;
+                int visual = (int)effecting.GetValue(GameManager.Instance);
+                Check(result && actor.Statistics[stat].Blueprint.DisplayName == label
+                    && mutationPoints == 2 + (mp ? amount : 0) && skillPoints == 7 + (mp ? 0 : amount)
+                    && Stat.Rnd.Next() == next && holder.Length == 0 && !drink.ExitInterface && stepOutput.Count == 0
+                    && visual == (isPlayer ? 2 : 0) && lastPopupLogged == isPlayer && lastPopup == (isPlayer ? expected : null),
+                    "The original warm static drink changed the points, popup or silent branch: " + route + " / " + lastPopup + " / " + expected);
+                rows.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { route, stat, label, amount, next, mutationPoints, skillPoints,
+                    visual, logged = lastPopupLogged, text = lastPopup }));
+            }
+        }
+        finally
+        {
+            stats.Clear();
+            foreach (var row in priorStats)
+                stats.Add(row.Key, row.Value);
+            (XRLCore.Core, GameManager.Instance, Stat.Rnd, Options.Sound, Gender.Genders, PronounSet.DefaultPlayer) = old;
+            lastPopup = null;
+            stepOutput.Clear();
+        }
+        Console.WriteLine("Warm static drink: native MP and SP tables reach the original success popup, with paired random, player visual and NPC silence.");
+    }
+
+    private static void VerifyWaterAndCleaning(bool chinese, string stock, string preview, string directory)
+    {
+        var old = XRLCore.Core;
+        var core = Blank<XRLCore>();
+        core.Game = Blank<XRLGame>();
+        core.Game.Player = new GamePlayer();
+        core.Game.Turns = 125;
+        core.Game.TimeTicks = 125;
+        core.Game.RegisteredEvents = EventRegistry.Get();
+        core.Game.StringGameState = new Dictionary<string, string>();
+        var fixture = new Harmony("hallelujahjeff.qud.zh.water-cleaning.fixture");
+        var registry = AccessTools.Field(typeof(LiquidVolume), "_Liquids");
+        var priorLiquids = registry.GetValue(null);
+        var priorRandom = Stat.Rnd;
+        var priorGenders = Gender.Genders;
+        var priorNeuter = Gender.DefaultNeuter;
+        var priorPlayerPronouns = PronounSet.DefaultPlayer;
+        var originalWaterEvent = AccessTools.DeclaredMethod(typeof(Stomach), nameof(Stomach.FireEvent), new[] { typeof(Event) });
+        var originalVomit = AccessTools.DeclaredMethod(typeof(Stomach), nameof(Stomach.HandleEvent), new[] { typeof(InduceVomitingEvent) });
+        MethodInfo Call(MethodBase original, string name) => PatchProcessor.GetOriginalInstructions(original)
+            .Select(op => op.operand).OfType<MethodInfo>().Distinct().Single(method => method.Name == name);
+        void Hook(MethodBase original, string prefix) => fixture.Patch(original,
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), prefix)));
+        GameObject Make(string label)
+        {
+            var obj = CookbookObject(label, label);
+            AccessTools.Field(typeof(GameObjectBlueprint), "_Proper").SetValue(obj.GetBlueprint(), false);
+            obj.Physics = new Physics { ParentObject = obj };
+            obj.GenderName = "neuter";
+            return obj;
+        }
+        try
+        {
+            XRLCore.Core = core;
+            Gender.Genders = new StringMap<Gender> { ["neuter"] = Gender.DefaultNeuter = new Gender("neuter") };
+            PronounSet.DefaultPlayer = new PronounSet(_Subjective: "you", _Objective: "you", _PossessiveAdjective: "your", _Reflexive: "yourself");
+            var player = Make(chinese ? "旅人" : "traveler");
+            core.Game.Player._Body = player;
+            var robe = Make(chinese ? "{{C|布袍}}" : "{{C|robe}}");
+            var liquids = new StringMap<BaseLiquid>();
+            foreach (var (id, zh, en) in new[] {
+                ("blood", "{{r|血}}", "{{r|blood}}"), ("oil", "{{w|油}}", "{{w|oil}}"),
+                ("slime", "{{G|黏液}}", "{{G|slime}}"), ("putrid", "腐液", "putrid liquid"),
+                ("water", "{{B|淡水}}", "{{B|water}}"),
+            })
+            {
+                var blueprint = Blank<LiquidBlueprint>();
+                blueprint.DisplayName = chinese ? zh : en;
+                blueprint.Adjective = blueprint.DisplayName;
+                blueprint.Colors = "rR";
+                liquids[id] = new BaseLiquid { ID = id, Blueprint = blueprint };
+            }
+            registry.SetValue(null, liquids);
+            Hook(AccessTools.DeclaredMethod(typeof(Messaging), nameof(Messaging.EmitMessage),
+                new[] { typeof(GameObject), typeof(string), typeof(char), typeof(bool), typeof(bool), typeof(bool),
+                    typeof(GameObject), typeof(GameObject), typeof(string), typeof(string) }), nameof(CaptureWaterAndCleaning));
+            Hook(Call(originalWaterEvent, "AddPlayerMessage"), nameof(CaptureWaterLoss));
+            Hook(Call(originalVomit, nameof(GameObject.ApplyEffect)), nameof(CaptureVomitCover));
+            Hook(Call(originalVomit, nameof(GameObject.UseEnergy)), nameof(SkipConsumedUi));
+            Hook(AccessTools.DeclaredMethod(typeof(LiquidVolume), nameof(LiquidVolume.FlowIntoCell)), nameof(CaptureCleaningFlow));
+
+            using var rows = new StreamWriter(Path.Combine(directory, "harmony-water-cleaning-" + (chinese ? "zh" : "en") + ".jsonl"));
+            void Record(string route, string text, int water = 0, bool gate = false, string[] types = null)
+                => rows.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { route, text, water, gate, types }));
+            foreach (bool known in new[] { false, true })
+            {
+                var liquid = known ? new LiquidVolume { Primary = "blood", Secondary = "oil", Volume = 6,
+                    ComponentLiquids = { ["blood"] = 600, ["oil"] = 300, ["slime"] = 100 } } : null;
+                if (liquid != null)
+                    liquid.MaxVolume = 10;
+                var cover = new LiquidCovered { Object = robe, Liquid = liquid };
+                robe.Effects.Add(cover);
+                Check(CleanItemsEvent.PerformFor(player, robe, null, out var objects, out var types) && objects.SequenceEqual(new[] { robe })
+                    && !robe.HasEffect<LiquidCovered>(), "The original cleaning event did not register and remove the covering.");
+                string[] expected = known ? new[] { "blood", "oil", "slime" }.Select(id => liquids[id].GetName(liquid)).ToArray()
+                    : new[] { chinese ? "液体" : "liquids" };
+                Check(types.SequenceEqual(expected), "The original cleaning types changed order: " + string.Join(" / ", types));
+                waterAndCleaningOutput.Clear();
+                var source = Make(chinese ? "水囊" : "waterskin");
+                var water = new LiquidVolume { ParentObject = source, Primary = "water", Volume = 4, MaxVolume = 10,
+                    ComponentLiquids = { ["water"] = 1000 } };
+                source.LiquidVolume = water;
+                stepOutput.Clear();
+                cleaningDrams = 0;
+                cleaningUsesNativeEmit = true;
+                LiquidVolume.CleaningMessage(player, objects, types, source, water, UseDram: true);
+                cleaningUsesNativeEmit = false;
+                string notice = stepOutput.Single().Message;
+                Check(cleaningDrams == 1, "The original cleaning did not request exactly one dram.");
+                Check(expected.All(term => notice.Contains(Markup.Strip(term))) && notice.Contains(chinese ? "布袍" : "robe"),
+                    "The registered types did not reach the original cleaning notice: " + notice);
+                Record(known ? "clean-mixture" : "clean-unknown", notice, cleaningDrams, gate: robe.HasEffect<LiquidCovered>(), types: types.ToArray());
+            }
+            var stain = new LiquidStained { Object = robe, Liquid = new LiquidVolume { Primary = "blood", Volume = 6,
+                ComponentLiquids = { ["blood"] = 1000 } } };
+            robe.Effects.Add(stain);
+            cleaningDrams = 0;
+            lastCleaningFlow = 0;
+            Check(CleanItemsEvent.PerformFor(player, robe, null, out var stainedObjects, out var stains)
+                && stainedObjects.SequenceEqual(new[] { robe }) && !robe.HasEffect<LiquidStained>()
+                && stains.SequenceEqual(new[] { chinese ? "污渍" : "stains" }) && stain.Liquid.Volume == 1 && cleaningDrams == 0 && lastCleaningFlow == -1,
+                "The stain cleaning action did not use its native label, register the item or remove its stain.");
+            var rag = Make(chinese ? "抹布" : "rag");
+            var cleaningName = AccessTools.DeclaredMethod(typeof(LiquidVolume), "GetNameForCleaningMessage");
+            string NameFor(GameObject item) => (string)cleaningName.Invoke(null, new object[] { player, item });
+            string StockNameFor(GameObject item) => XRL.Language.Strings._T("Liquid Volume - Cleaning message, cleaned item",
+                "=object.a.name:asPossessed:secondPerson=").SetSubject(player).SetObject(item).ToString();
+            Check(NameFor(player) == (chinese ? "自己" : StockNameFor(player)) && NameFor(robe) == StockNameFor(robe),
+                "The original cleaning helper did not distinguish cleaning oneself from cleaning an item.");
+            stepOutput.Clear();
+            cleaningUsesNativeEmit = true;
+            LiquidVolume.CleaningMessage(player, new List<GameObject> { player, robe }, stains, rag);
+            cleaningUsesNativeEmit = false;
+            Check(stepOutput.Single().Message.Contains(NameFor(player), StringComparison.Ordinal)
+                && stepOutput.Single().Message.Contains(NameFor(robe), StringComparison.Ordinal),
+                "The native cleaning log dropped the actor or equipment name.");
+            Console.WriteLine("Cleaning oneself: original object list, reflexive subject and English fallback.");
+            stepOutput.Clear();
+            cleaningUsesNativeEmit = true;
+            LiquidVolume.CleaningMessage(player, stainedObjects, stains, rag);
+            cleaningUsesNativeEmit = false;
+            string stainNotice = stepOutput.Single().Message;
+            Check(stainNotice.Contains(stains[0]) && stainNotice.Contains(Markup.Strip(robe.Render.DisplayName)) && stainNotice.Contains(rag.Render.DisplayName),
+                "The original cleaning log did not use the stain, item and source names: " + stainNotice);
+            Record("clean-stain", stainNotice, cleaningDrams, gate: robe.HasEffect<LiquidStained>(), types: stains.ToArray());
+            foreach (string route in new[] { "mess-volume", "mess-object", "mess-no-source" })
+            {
+                var source = route == "mess-no-source" ? null : Make(route == "mess-volume"
+                    ? (chinese ? "水囊" : "waterskin") : (chinese ? "抹布" : "rag"));
+                if (route == "mess-volume")
+                    source.LiquidVolume = new LiquidVolume { ParentObject = source, Primary = "water", Volume = 4, MaxVolume = 10,
+                        ComponentLiquids = { ["water"] = 1000 } };
+                var types = new List<string>();
+                stepOutput.Clear();
+                cleaningDrams = 0;
+                cleaningUsesNativeEmit = true;
+                expectStockCleaningNullSource = source == null;
+                LiquidVolume.CleaningMessage(player, new List<GameObject> { robe }, types, source, UseDram: route == "mess-volume");
+                expectStockCleaningNullSource = false;
+                cleaningUsesNativeEmit = false;
+                string notice = stepOutput.Single().Message;
+                string word = chinese ? "污物" : "mess";
+                Check(types.SequenceEqual(new[] { word }) && notice.Contains(word) && notice.Contains(chinese ? "布袍" : "robe")
+                    && (route != "mess-volume" || notice.Contains(chinese ? "一特拉姆" : "a dram"))
+                    && (route != "mess-object" || notice.Contains(chinese ? "抹布" : "rag"))
+                    && cleaningDrams == (route == "mess-volume" ? 1 : 0),
+                    "The stock empty mess list did not enter its original source branch: " + route + " / " + notice);
+                Record(route, notice, cleaningDrams, types: types.ToArray());
+            }
+            var stomach = player.AddPart(new Stomach { ParentObject = player }, DoRegistration: false);
+            player.RegisterEvent(stomach, PooledEvent<InduceVomitingEvent>.ID);
+            foreach (bool amphibious in new[] { false, true })
+            {
+                var trait = amphibious ? player.AddPart(new XRL.World.Parts.Mutation.Amphibious { ParentObject = player },
+                    DoRegistration: false) : null;
+                waterAndCleaningOutput.Clear();
+                stomach.Water = 5000;
+                Check(stomach.FireEvent(Event.New("AddWater", "Amount", -100))
+                    && stomach.Water == (amphibious ? 4990 : 4900) && waterAndCleaningOutput.Count == 1,
+                    "The original water loss changed its amount or notice.");
+                Record(amphibious ? "loss-body" : "loss-throat", waterAndCleaningOutput[0].Text, stomach.Water);
+                if (trait != null)
+                    player.RemovePart(trait);
+            }
+            foreach (bool provided in new[] { false, true })
+            {
+                stomach.Water = RuleSettings.WATER_MAXIMUM;
+                player.SetLongProperty("VomitedOnTurn", 0);
+                waterAndCleaningOutput.Clear();
+                vomitCover = default;
+                Stat.Rnd = new Random(4251);
+                int expected = new Random(4251).Next(RuleSettings.WATER_MAXIMUM * 2 / 5, RuleSettings.WATER_MAXIMUM * 3 / 5 + 1);
+                using var holder = TextBuilder.Get();
+                var add = Event.New("AddWater", "Amount", 1000);
+                add.SetFlag("Forced", true);
+                if (provided)
+                    add.SetParameter("MessageHolder", holder);
+                bool result = stomach.FireEvent(add);
+                string text = provided ? holder.ToString() : waterAndCleaningOutput.Single().Text;
+                Check(!result && stomach.Water == expected && player.GetLongProperty("VomitedOnTurn") == core.Game.Turns
+                    && vomitCover == ("putrid", 2) && (provided ? waterAndCleaningOutput.Count == 0 : waterAndCleaningOutput.Single().Dialog)
+                    && text.IndexOf(chinese ? "太多" : "way too much", StringComparison.Ordinal) >= 0
+                    && text.EndsWith(chinese ? "你呕吐了！" : "You vomit!", StringComparison.Ordinal),
+                    "The original forced drink changed its spill, cooldown, water or combined text: " + text);
+                Record(provided ? "vomit-holder" : "vomit-notice", text, stomach.Water, gate: result);
+            }
+            WithNativeLiquidBlueprints(chinese, stock, Path.Combine(preview, "QudZhBase.Liquids.xml"),
+                () => VerifyHitVomitVolume(chinese, player, Make("hit-vomit attacker"), directory));
+            VerifyThirstNotices(chinese, core.Game, player, stomach, Make, Hook, directory);
+            VerifyStockLiquidActions(chinese, player, stomach, Make, liquids, directory);
+            VerifyTongueOnEat(chinese, player, Make, directory);
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            registry.SetValue(null, priorLiquids);
+            Stat.Rnd = priorRandom;
+            Gender.Genders = priorGenders;
+            Gender.DefaultNeuter = priorNeuter;
+            PronounSet.DefaultPlayer = priorPlayerPronouns;
+            XRLCore.Core = old;
+            stepOutput.Clear();
+            waterAndCleaningOutput.Clear();
+            vomitCover = default;
+            cleaningUsesNativeEmit = false;
+            expectStockCleaningNullSource = false;
+        }
+        Console.WriteLine("Water and cleaning: ten original routes with registered liquids, stains, empty-type fallback, hydration, vomit and channel receipts.");
+    }
+
+    private static void VerifyHitVomitVolume(bool chinese, GameObject defender, GameObject attacker, string directory)
+    {
+        var blueprint = LiquidBlueprint.Get("Putrescence");
+        var putrescence = (BaseLiquid)Activator.CreateInstance(blueprint.Type);
+        putrescence.Initialize(blueprint.Slug);
+        var drink = putrescence.Parts.OfType<VomitOnDrink>().Single();
+        Check(ReferenceEquals(putrescence.Blueprint, blueprint) && putrescence.ID == "putrid"
+            && drink.Message == (chinese ? "太难吃了！" : "It's disgusting!"), "The native putrid drink component or its message changed.");
+        var liquids = LiquidVolume.Liquids;
+        var prior = liquids["putrid"];
+        try
+        {
+            liquids["putrid"] = putrescence;
+            var producer = new VomitOnHit { ParentObject = attacker, Hurls = 1 };
+            using var receipt = new StreamWriter(Path.Combine(directory, "harmony-hit-vomit-volume-" + (chinese ? "zh" : "en") + ".jsonl"));
+            foreach (var id in new[] { "WeaponHit", "AttackerAfterDamage", "DealingMissileDamage", "WeaponMissileWeaponHit" })
+            foreach (int chance in new[] { 0, 100 })
+            {
+                producer.Chance = chance;
+                stepOutput.Clear();
+                waterAndCleaningOutput.Clear();
+                string error = null;
+                try
+                {
+                    var hit = Event.New(id).SetParameter("Attacker", attacker).SetParameter("Defender", defender).SetParameter("Weapon", attacker);
+                    Check(producer.FireEvent(hit),
+                        "The stock hit producer interrupted the gameplay event.");
+                }
+                catch (NullReferenceException ex) when (ex.StackTrace?.Contains("MessageOnDrink.BuildMessage") == true)
+                {
+                    error = nameof(NullReferenceException);
+                }
+                Check(error == (chance == 100 ? nameof(NullReferenceException) : null)
+                    && stepOutput.Count == 0 && waterAndCleaningOutput.Count == 0,
+                    "The stock no-volume drink producer changed its original exception or emitted a message: " + id);
+                receipt.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { route = id, chance, error, logs = stepOutput.Count,
+                    blueprint = blueprint.Name, slug = putrescence.ID, component = drink.GetType().FullName, message = drink.Message }));
+            }
+        }
+        finally
+        {
+            liquids["putrid"] = prior;
+        }
+        Console.WriteLine("Hit-induced vomit volume: stock putrid XML and native drink components reached the no-volume builder before logging.");
+    }
+
+    private static bool AcceptThirstTravelStop(string Message, ref DialogResult __result)
+    {
+        lastPopup = Message;
+        __result = DialogResult.Yes;
+        return false;
+    }
+
+    private sealed class StockDrinkFixturePart : BaseLiquidPart
+    {
+        internal bool Reject;
+        internal int Calls;
+
+        public override bool Drank(ref DrankEvent E)
+        {
+            Check(E.Amount == 1 && E.Volume != null && E.Target != null, "The original drink changed its component arguments.");
+            Calls++;
+            if (Reject)
+            {
+                E.ExitInterface = true;
+                return false;
+            }
+            E.Target.GetPart<Stomach>().HungerLevel = 0;
+            return true;
+        }
+    }
+
+    private static void VerifyTongueOnEat(bool chinese, GameObject player, Func<string, GameObject> make, string directory)
+    {
+        const string source = "A trio of tongues vegetate from =subject.t's= =bodypart:Face=!";
+        var fixture = new Harmony("qudzh.verify.tongue-on-eat");
+        var witness = make(chinese ? "{{Y|旅者}}" : "{{Y|Guide}}");
+        witness.SetIntProperty("ProperNoun", 1);
+        var food = new TongueOnEat();
+        var priorRandom = (Stat.Rnd, Genkit.Calc.R);
+        try
+        {
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.IsVisible)),
+                prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(FixtureArcVisibility))));
+            using var rows = new StreamWriter(Path.Combine(directory, "harmony-tongue-on-eat-" + (chinese ? "zh" : "en") + ".jsonl"));
+            foreach (var (route, actor, faces, visible, eat) in new[] {
+                ("player", player, 1, true, true), ("witness-no-face", witness, 0, true, true),
+                ("witness-two-faces", witness, 2, true, true), ("witness-hidden", witness, 2, false, true),
+                ("unrelated", player, 2, true, false),
+            })
+            {
+                actor.Render.Visible = visible;
+                var body = actor.AddPart(new Body { ParentObject = actor }, DoRegistration: false);
+                body._Body = new BodyPart(body) { Name = "body", Type = "Body", IgnorePosition = true,
+                    Parts = Enumerable.Range(0, faces).Select(index => new BodyPart(body) {
+                        Name = faces == 1 ? "face" : index == 0 ? "left face" : "right face", Type = "Face", VariantType = "Face",
+                    }).ToList() };
+                int runs = route == "witness-two-faces" ? 16 : 1;
+                var parts = new HashSet<string>();
+                for (int seed = 0; seed < runs; seed++)
+                {
+                    const string slot = "=bodypart:Face=";
+                    (Stat.Rnd, Genkit.Calc.R) = (new Random(seed), new Random(seed));
+                    string stock = visible && eat ? GameText.VariableReplace(source, actor) : null;
+                    int expectedNext = Stat.Rnd.Next(), partNext = Genkit.Calc.R.Next();
+                    (Stat.Rnd, Genkit.Calc.R) = (new Random(seed), new Random(seed));
+                    string part = visible && eat ? GameText.VariableReplace(slot, actor) : null;
+                    Check(Stat.Rnd.Next() == expectedNext && Genkit.Calc.R.Next() == partNext,
+                        "The original body-part replacer and complete stock line used different random streams.");
+                    string expected = stock;
+                    if (chinese && stock != null)
+                    {
+                        string localizedPart = Markup.Strip(part) switch
+                        {
+                            "body" => "躯干", "face" => "面部", "left face" => "左侧面部", "right face" => "右侧面部",
+                            _ => throw new InvalidOperationException("Unexpected original body slot: " + part),
+                        };
+                        expected = (actor == player ? "你" : witness.Render.DisplayName) + "的"
+                            + part.Replace(Markup.Strip(part), localizedPart) + "长出了三条舌头！" + StatusMark;
+                        parts.Add(localizedPart);
+                    }
+                    else if (part != null)
+                        parts.Add(Markup.Strip(part));
+                    (Stat.Rnd, Genkit.Calc.R) = (new Random(seed), new Random(seed));
+                    stepOutput.Clear();
+                    food.Message = "prior";
+                    var action = Event.New(eat ? "OnEat" : "Other", "Eater", actor);
+                    Check(food.FireEvent(action) && food.Message == (eat ? source : "prior")
+                        && action.InterfaceExitRequested() == (eat && actor == player)
+                        && stepOutput.Count == (expected == null ? 0 : 1) && stepOutput.SingleOrDefault().Message == expected
+                        && Stat.Rnd.Next() == expectedNext && Genkit.Calc.R.Next() == partNext,
+                        "The original eating log changed its body slot, visibility, exit or random stream: " + route + " / "
+                            + stepOutput.SingleOrDefault().Message + " / expected " + expected);
+                    rows.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { route, seed, part, text = expected, visible, eat,
+                        exit = action.InterfaceExitRequested(), stored = food.Message, next = expectedNext, partNext }));
+                }
+                if (runs > 1)
+                    Check(parts.Count == 2, "Both faces must occur in the original tongue output.");
+                actor.RemovePart(body);
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            (Stat.Rnd, Genkit.Calc.R) = priorRandom;
+            stepOutput.Clear();
+        }
+        Console.WriteLine("Tongue on eat: original stored template, native colored body slot and random selection, visibility and exit.");
+    }
+
+    private static int liquidActionContact;
+
+    private static bool CaptureStockPourContact(GameObject obj, bool Initial, bool Prone, bool Poured, GameObject PouredBy,
+        bool FromCell, int ContactVolume, ref int __result)
+    {
+        Check(Initial && !Prone && Poured && obj == PouredBy && !FromCell && ContactVolume > 0,
+            "The original douse changed its contact source or amount.");
+        liquidActionContact = ContactVolume;
+        __result = ContactVolume;
+        return false;
+    }
+
+    private static void VerifyStockLiquidActions(bool chinese, GameObject player, Stomach stomach, Func<string, GameObject> make,
+        StringMap<BaseLiquid> liquids, string directory)
+    {
+        string name = chinese ? "{{Y|旅者}}" : "{{Y|Guide}}";
+        var npc = make(name);
+        npc.SetIntProperty("ProperNoun", 1);
+        var npcStomach = npc.AddPart(new Stomach { ParentObject = npc }, DoRegistration: false);
+        foreach (var (actor, part) in new[] { (player, stomach), (npc, npcStomach) })
+        {
+            actor.RegisterEvent(part, PooledEvent<CanDrinkEvent>.ID);
+            actor.RegisterPartEvent(part, "AddWater");
+        }
+        var water = liquids["water"];
+        var hydration = new WaterHydration { Liquid = water };
+        water.Parts.Add(hydration);
+        var flavor = new MessageOnDrink { Liquid = liquids["blood"], Message = "It has a metallic taste." };
+        liquids["blood"].Parts.Add(flavor);
+        var stop = new StockDrinkFixturePart { Liquid = liquids["oil"], Reject = true };
+        liquids["oil"].Parts.Add(stop);
+        var meal = new StockDrinkFixturePart { Liquid = liquids["slime"] };
+        liquids["slime"].Parts.Add(meal);
+        string taste = chinese ? "尝起来有一股金属味。" + StatusMark : flavor.Message;
+        string fresh = chinese ? "啊，清爽！" + StatusMark : hydration.FreshMessage;
+        var fixture = new Harmony("hallelujahjeff.qud.zh.stock-liquid-actions.fixture");
+        void Prefix(MethodBase method, string patch) => fixture.Patch(method,
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), patch)));
+        LiquidVolume Vessel(params string[] contents)
+        {
+            var obj = make(chinese ? "水囊" : "waterskin");
+            var volume = new LiquidVolume { ParentObject = obj, Primary = contents[0], MaxVolume = 15, Volume = 4 };
+            foreach (string id in contents)
+                volume.ComponentLiquids[id] = 1000 / contents.Length;
+            obj.LiquidVolume = volume;
+            return volume;
+        }
+        try
+        {
+            Prefix(AccessTools.DeclaredMethod(typeof(LiquidVolume), nameof(LiquidVolume.ProcessContact)), nameof(CaptureStockPourContact));
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.IsVisible)), nameof(FixtureArcVisibility));
+            using var rows = new StreamWriter(Path.Combine(directory, "harmony-stock-liquid-actions-" + (chinese ? "zh" : "en") + ".jsonl"));
+            void Record(string route, string text, string channel, bool result, bool exit, int amount, int water = 0, int hunger = 0, int calls = 0)
+                => rows.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { route, text, channel, result, exit, amount, water, hunger, calls }));
+            (bool Ok, bool Exit, string Text, string Channel) Drink(GameObject actor, LiquidVolume volume)
+            {
+                stepOutput.Clear();
+                waterAndCleaningOutput.Clear();
+                var action = new InventoryActionEvent { Actor = actor, Item = volume.ParentObject, Command = "Drink" };
+                bool result = volume.HandleEvent(action);
+                Check(stepOutput.Count + waterAndCleaningOutput.Count <= 1 && stepOutput.All(row => row.Channel != "popup" || row.Flag),
+                    "The drink produced extra notices or lost its block log flag.");
+                if (waterAndCleaningOutput.Count == 1)
+                    return (result, action.InterfaceExitRequested(), waterAndCleaningOutput.Single().Text, "log");
+                return (result, action.InterfaceExitRequested(), stepOutput.SingleOrDefault().Message, stepOutput.SingleOrDefault().Channel);
+            }
+            foreach (bool showTaste in new[] { false, true })
+            {
+                var volume = showTaste ? Vessel("blood", "oil", "slime") : Vessel("oil", "slime");
+                stomach.Water = 5000;
+                stomach.HungerLevel = 1;
+                int priorStops = stop.Calls;
+                var (ok, exit, text, channel) = Drink(player, volume);
+                Check(!ok && exit && text == (showTaste ? taste : null) && channel == (showTaste ? "popup" : null)
+                    && volume.Volume == 4 && stomach.Water == 5000 && stomach.HungerLevel == 1 && stop.Calls == priorStops + 1 && meal.Calls == 0,
+                    "The first rejected component changed order, accumulated output, interface or volume: " + text);
+                Record(showTaste ? "early-text" : "early-empty", text, channel, ok, exit, volume.Volume, stomach.Water, stomach.HungerLevel, stop.Calls);
+            }
+            foreach (var (route, actor, belly, types) in new[] {
+                ("water", player, stomach, new[] { "water" }), ("hunger", player, stomach, new[] { "slime" }),
+                ("both", player, stomach, new[] { "water", "slime" }), ("npc", npc, npcStomach, new[] { "water", "slime" }),
+                ("unchanged", player, stomach, new[] { "blood" }),
+            })
+            {
+                var volume = Vessel(types);
+                belly.Water = 5000;
+                belly.HungerLevel = 1;
+                int priorMeals = meal.Calls;
+                var (ok, exit, text, channel) = Drink(actor, volume);
+                var updates = new List<string>();
+                if (route is "water" or "both" or "npc")
+                    updates.Add(belly.WaterStatus());
+                if (route is "hunger" or "both" or "npc")
+                    updates.Add(belly.FoodStatus());
+                string status = chinese ? "你现在的状态：" + string.Join("、", updates) + "。"
+                    : "You are now " + string.Join(" and ", updates) + ".";
+                string expected = route switch { "water" => fresh + " " + status, "unchanged" => taste, "npc" => null, _ => status };
+                Check(ok && exit && volume.Volume == 3 && text == expected && channel == (expected == null ? null : "popup")
+                    && belly.Water == (types.Contains("water") ? 5000 + 10000 / types.Length : 5000)
+                    && belly.HungerLevel == (types.Contains("slime") ? 0 : 1) && meal.Calls - priorMeals == (types.Contains("slime") ? 1 : 0),
+                    "The original drinking result changed its status order, state or popup: " + route + " / " + text + " expected " + expected);
+                Record(route, text, channel, ok, exit, volume.Volume, belly.Water, belly.HungerLevel, meal.Calls);
+            }
+            var bubbly = Vessel("water");
+            bubbly.ParentObject.Flags |= 8;
+            var fizz = Drink(player, bubbly);
+            Check(!fizz.Ok && !fizz.Exit && bubbly.Volume == 0 && fizz.Channel == "log"
+                && (chinese ? !string.IsNullOrEmpty(fizz.Text) && !fizz.Text.Contains("fizzy") : fizz.Text == "It's fizzy."),
+                "The original temporary liquid lost its short notice or emptying route: " + fizz.Text);
+            Record("fizz", fizz.Text, fizz.Channel, fizz.Ok, fizz.Exit, bubbly.Volume);
+
+            var amphibious = player.AddPart(new XRL.World.Parts.Mutation.Amphibious { ParentObject = player }, DoRegistration: false);
+            try
+            {
+                stomach.Water = 5000;
+                var volume = Vessel("water");
+                var drinking = Drink(player, volume);
+                string action = chinese ? "你把水浇在自己身上！" + StatusMark : GameText.VariableReplace(hydration.AmphibiousMessage, player);
+                Check(drinking.Ok && drinking.Exit && volume.Volume == 3 && stomach.Water == 6000
+                    && drinking.Text.StartsWith(action + " " + fresh + " ", StringComparison.Ordinal)
+                    && drinking.Text.Contains(stomach.WaterStatus()), "Constructor water notices lost the original order, hydration or reflexive: " + drinking.Text);
+                Record("amphibious", drinking.Text, drinking.Channel, drinking.Ok, drinking.Exit, volume.Volume, stomach.Water);
+            }
+            finally { player.RemovePart(amphibious); }
+
+            foreach (int amount in new[] { 1, 3 })
+            foreach (var (kind, actor, visible) in new[] { ("self", player, true), ("seen", npc, true), ("hidden", npc, false) })
+            {
+                actor.Render.Visible = visible;
+                var volume = Vessel("water");
+                lastPopup = null;
+                stepOutput.Clear();
+                waterAndCleaningOutput.Clear();
+                liquidActionContact = 0;
+                bool exit = false;
+                bool result = volume.Pour(ref exit, actor, Forced: true, Douse: true, PourAmount: amount);
+                int logs = stepOutput.Count + waterAndCleaningOutput.Count;
+                string text = kind == "self" ? lastPopup : waterAndCleaningOutput.SingleOrDefault().Text ?? stepOutput.SingleOrDefault().Message;
+                Check(result && !exit && liquidActionContact == amount
+                    && (kind == "self" ? logs == 0 && lastPopupLogged : lastPopup == null && logs == (visible ? 1 : 0))
+                    && (visible ? !string.IsNullOrEmpty(text) && text.Contains(chinese ? "{{B|淡水}}" : "{{B|water}}") : text == null),
+                    "The original self or observer douse changed visibility, amount, color or channel: " + kind + " / " + text);
+                if (visible)
+                {
+                    string expected = chinese ? amount + " 特拉姆{{B|淡水}}" + (kind == "self" ? "泼了你一身！" : "全泼在了" + name + "身上！")
+                        : amount + (amount == 1 ? " dram" : " drams") + " of {{B|water}} pours out all over " + (kind == "self" ? "you" : actor.t()) + "!";
+                    Check(text == expected, "Native douse produced the wrong name, number or pronoun: " + text + " expected " + expected);
+                }
+                Record("pour-" + kind + "-" + amount, text, kind == "self" ? "popup" : logs == 1 ? "log" : null, result, exit, amount);
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            liquidActionContact = 0;
+            stepOutput.Clear();
+        }
+        Console.WriteLine("Stock liquid actions: original block outputs, stopping and temporary liquids, both constructor phrases, and visible or silent dousing.");
+    }
+
+    private static void VerifyThirstNotices(bool chinese, XRLGame game, GameObject player, Stomach stomach,
+        Func<string, GameObject> make, Action<MethodBase, string> hook, string directory)
+    {
+        var previous = Options.AutoSip;
+        using var output = new StreamWriter(Path.Combine(directory, "harmony-thirst-notices-" + (chinese ? "zh" : "en") + ".jsonl"));
+        var action = AccessTools.DeclaredMethod(typeof(Stomach), nameof(Stomach.HandleEvent), new[] { typeof(BeginTakeActionEvent) });
+        var question = PatchProcessor.GetOriginalInstructions(action).Select(op => op.operand).OfType<MethodInfo>()
+            .Distinct().Single(method => method.DeclaringType == typeof(Popup) && method.Name == nameof(Popup.ShowYesNo));
+        hook(question, nameof(AcceptThirstTravelStop));
+        hook(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.IsVisible), Type.EmptyTypes), nameof(FixtureArcVisibility));
+
+        Statistic StatValue(GameObject owner, string name, int points) =>
+            new Statistic(new StatisticBlueprint { Name = name, Minimum = 0 }) { Owner = owner, _Value = points };
+        player.Statistics["Hitpoints"] = StatValue(player, "Hitpoints", 100);
+        player.Statistics["Toughness"] = StatValue(player, "Toughness", 1);
+        player.Statistics["Willpower"] = StatValue(player, "Willpower", 16);
+        try
+        {
+            Options.AutoSip = false;
+            foreach (bool amphibious in new[] { false, true })
+            {
+                var trait = amphibious ? player.AddPart(new XRL.World.Parts.Mutation.Amphibious { ParentObject = player },
+                    DoRegistration: false) : null;
+                foreach (string mode in new[] { "local", "travel", "suppressed", "hydrated" })
+                {
+                    lastPopup = null;
+                    stomach.Water = mode == "hydrated" ? 38000 : 0;
+                    stomach.RegenCounter = mode == "hydrated" ? 0 : 150;
+                    stomach.HitCounter = 0;
+                    var hp = player.GetStat("Hitpoints");
+                    hp.Penalty = 0;
+                    player.Physics.LastDeathReason = null;
+                    player.Physics.LastDamagedByType = null;
+                    game.DeathReason = game.DeathCategory = null;
+                    var input = new BeginTakeActionEvent { Object = player, Traveling = mode is "travel" or "suppressed",
+                        TravelMessagesSuppressed = mode == "suppressed" };
+                    bool result = stomach.HandleEvent(input);
+                    bool harm = mode is "local" or "suppressed";
+                    string warning = amphibious ? (chinese ? "你正在脱水！" : "You are drying out!")
+                        : (chinese ? "你快要渴死了！" : "You are dying of thirst!");
+                    string expected = mode == "local" ? warning : mode == "travel"
+                        ? warning + (chinese ? "你想停止旅行吗？" : " Do you want to stop travelling?") : null;
+                    Check(lastPopup == expected && result == (mode != "travel") && hp.Penalty == (harm ? 2 : 0)
+                        && input.TravelMessagesSuppressed == (mode is "travel" or "suppressed")
+                        && game.DeathCategory == (harm ? "thirst" : null) && player.Physics.LastDamagedByType == (harm ? "Dessicated" : null)
+                        && player.Physics.LastDeathReason == (harm ? chinese ? "你渴死了。" : "You died of thirst." : null)
+                        && game.DeathReason == player.Physics.LastDeathReason,
+                        $"The original thirst warning changed its cancellation, health or cause: {mode}/{amphibious}/{lastPopup}");
+                    output.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { route = mode, amphibious, message = lastPopup, result,
+                        penalty = hp.Penalty, category = game.DeathCategory, reason = game.DeathReason, water = stomach.Water,
+                        suppressed = input.TravelMessagesSuppressed, notified = 0L }));
+                }
+                if (trait != null)
+                    player.RemovePart(trait);
+            }
+
+            foreach (bool amphibious in new[] { false, true })
+            {
+                var companion = make(chinese ? "{{Y|绒尾}}" : "{{Y|Fuzz Tail}}");
+                companion.Brain = new Brain { ParentObject = companion };
+                ((GameObjectReference)AccessTools.Field(typeof(Brain), "LeaderReference").GetValue(companion.Brain)).Object = player;
+                var thirsty = companion.AddPart(new Stomach { ParentObject = companion, Water = 0 }, DoRegistration: false);
+                if (amphibious)
+                    companion.AddPart(new XRL.World.Parts.Mutation.Amphibious { ParentObject = companion }, DoRegistration: false);
+                foreach (bool popup in new[] { false, true })
+                {
+                    waterAndCleaningOutput.Clear();
+                    lastPopup = null;
+                    game.Turns += 100;
+                    companion.Render.Visible = false;
+                    thirsty.CheckCompanionThirstNotify(popup);
+                    Check(lastPopup == null && waterAndCleaningOutput.Count == 0
+                        && companion.GetLongProperty("LastCompanionThirstNotify") < game.Turns,
+                        "An unseen companion emitted or recorded the thirst warning.");
+                    companion.Render.Visible = true;
+                    thirsty.CheckCompanionThirstNotify(popup);
+                    string message = popup ? lastPopup : waterAndCleaningOutput.Single().Text;
+                    long notified = companion.GetLongProperty("LastCompanionThirstNotify");
+                    Check(notified == game.Turns && message.StartsWith("{{R|") && message.EndsWith("}}")
+                        && message.Contains(chinese ? "绒尾" : "Fuzz Tail")
+                        && message.Contains(amphibious ? chinese ? "浇水" : "douse" : chinese ? "喝水" : "to drink")
+                        && (popup ? waterAndCleaningOutput.Count == 0 : lastPopup == null),
+                        "The original companion warning changed its name, care action, red color, channel or timing: " + message);
+                    lastPopup = null;
+                    waterAndCleaningOutput.Clear();
+                    thirsty.CheckCompanionThirstNotify(popup);
+                    Check(lastPopup == null && waterAndCleaningOutput.Count == 0, "The same companion warning repeated on the same turn.");
+                    output.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { route = popup ? "companion-popup" : "companion-log",
+                        amphibious, message, result = true, penalty = 0, category = (string)null, reason = (string)null,
+                        water = thirsty.Water, suppressed = false, notified }));
+                }
+            }
+        }
+        finally
+        {
+            Options.AutoSip = previous;
+        }
+        Console.WriteLine("Thirst: actual local and travel warnings, original health and death state, and red companion notices.");
+    }
+
+    private static void VerifyLiquidEffectPanels(bool chinese, GameObject owner, LiquidVolume water, LiquidVolume blood, LiquidVolume mixed, string directory)
     {
         const string mark = "〔第2轮〕";
         string Text(string zh, string en) => chinese ? zh + mark : en;
@@ -1382,13 +2737,25 @@ internal static partial class QuestPreviewProbe
                 owner.Effects.Add(effect);
             }
         }
-        foreach (var liquid in new[] { null, new LiquidVolume(), water, mixed })
+        var threeLiquids = new LiquidVolume(new Dictionary<string, int> { ["blood"] = 7, ["water"] = 3, ["salt"] = 2 });
+        string ExpectedMixture(LiquidVolume liquid)
+        {
+            if (liquid == null || liquid.ComponentLiquids.Count == 0)
+                return "";
+            if (liquid.ComponentLiquids.Count == 1)
+                return NativeParameterReplacers.StripRoundMarks(liquid.GetLiquidName());
+            var keys = liquid.GetSortedComponentLiquidKeys();
+            string adjectives = string.Join("、", keys.Skip(1).Select(id => LiquidVolume.Liquids[id].GetAdjective(liquid))
+                .Where(word => !string.IsNullOrEmpty(word)));
+            return NativeParameterReplacers.StripRoundMarks(adjectives + LiquidVolume.Liquids[keys[0]].GetName(liquid));
+        }
+        foreach (var liquid in new[] { null, new LiquidVolume(), water, mixed, threeLiquids })
         {
             var effect = new LiquidCovered { Liquid = liquid };
             Use(effect);
             string expectedName = Text("浑身沾有液体", "covered in liquid");
             string local = liquid == null || liquid.ComponentLiquids.Count == 0 ? "浑身沾有液体。"
-                : "浑身沾有" + liquid.Volume + "特拉姆" + liquid.GetLiquidName() + "。";
+                : "浑身沾有" + liquid.Volume + "特拉姆" + ExpectedMixture(liquid) + "。";
             var panel = ReadStockEffectPanel(owner, effect);
             Check(panel.Name == expectedName && panel.Details == Text(local, effect.GetDetails()) && panel.Book.Contains(panel.Details),
                 "Wrong original liquid covering amount or name: " + panel);
@@ -1396,14 +2763,17 @@ internal static partial class QuestPreviewProbe
                 "The liquid covering status book changed its original name route.");
             Check(effect.Liquid == liquid, "Liquid effect presentation changed its identity.");
         }
+        Console.WriteLine("Liquid covering details: unknown, single and three-liquid displays preserve the original volume and name order.");
 
-        foreach (var liquid in new[] { null, new LiquidVolume(), blood, mixed })
+        using var receipt = new StreamWriter(Path.Combine(directory, "harmony-stain-headline-" + (chinese ? "zh" : "en") + ".jsonl"));
+        foreach (var liquid in new[] { null, new LiquidVolume(), blood, mixed, threeLiquids })
         {
             var effect = new LiquidStained { Liquid = liquid };
             Use(effect);
             string original = effect.GetDescription();
+            string rawDetails = effect.GetDetails();
             string details = liquid == null || liquid.ComponentLiquids.Count == 0 ? "被液体染污。"
-                : "沾染了" + liquid.GetLiquidName() + "。";
+                : "沾染了" + ExpectedMixture(liquid) + "。";
             string title;
             if (liquid == null)
                 title = chinese ? "沾有液渍" : original;
@@ -1417,8 +2787,11 @@ internal static partial class QuestPreviewProbe
                 title = Text(("沾有" + name + "污渍").Color(liquid.StainedColor), original);
             }
             var panel = ReadStockEffectPanel(owner, effect);
-            Check(panel.Details == Text(details, effect.GetDetails()) && panel.Book.Contains(title) && panel.Book.Contains(panel.Details)
-                && effect.GetDescription() == original, "Wrong liquid stain, color or native residue: " + panel);
+            Check(panel.Details == Text(details, rawDetails) && panel.Book.Contains(title) && panel.Book.Contains(panel.Details)
+                && effect.GetDescription() == original && effect.GetDetails() == rawDetails && effect.Liquid == liquid,
+                "Wrong liquid stain, color, sorted mixture or native residue: " + panel);
+            if (liquid == null)
+                receipt.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { original, title, book = panel.Book }));
         }
         var stained = new LiquidStained { Liquid = blood };
         var covered = new LiquidCovered { Liquid = mixed };
@@ -1428,6 +2801,7 @@ internal static partial class QuestPreviewProbe
             && !hidden.Book.Contains(chinese ? "沾染了" : "Stained by"), "A covered liquid stain leaked through the original status visibility.");
         owner.Effects.Clear();
         System.Console.WriteLine("Liquid effect panels: unknown, single and mixed volumes, original stain color and concealment passed.");
+        System.Console.WriteLine("Liquid stain details: unknown, single and three-liquid forms, native color, source and covering visibility.");
     }
 
     private static void VerifyLiquidDrinking(bool chinese, GameObject drinker, LiquidVolume pure, LiquidVolume mixed)
@@ -1492,6 +2866,7 @@ internal static partial class QuestPreviewProbe
             ReplaceBuilder.Return(mural);
             ReplaceBuilder.Return(gospel);
         }
+        Console.WriteLine("Sun slag chronicle archive: actual drink argument builder retains deferred terrain, player and landmark.");
     }
 
     private static bool FixtureDrinkEffect(Effect E, ref bool __result)
@@ -2200,28 +3575,38 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
+    private static readonly List<string> pelletMessages = new();
+
     private static bool CapturePelletPlacement(string Msg, bool FromDialog)
     {
         Check(FromDialog, "Desalination changed its original dialog message flag.");
         liquidPelletPlacement = Msg;
+        pelletMessages.Add(Msg);
         return false;
     }
 
     private static void VerifyPelletNotices(bool chinese, GameObject actor, GameObject pellet, GameObject vessel, LiquidVolume retained,
-        LiquidVolume removed, LiquidVolume converted, MethodInfo drop)
+        LiquidVolume removed, LiquidVolume converted, MethodInfo drop, string bundle, string auditDirectory)
     {
         liquidPellet = pellet;
         liquidPelletsUsed = 0;
         var part = new DesalinationPellet { ParentObject = pellet, RemoveLiquidAmount = "4" };
-        string originalConvert = part.ConvertMessage;
+        string originalConvert = part.ConvertMessage, originalFizzle = part.Message, originalDestroy = part.DestroyMessage;
         var originalVolume = new LiquidVolume { Primary = converted.Primary, Volume = converted.Volume, MaxVolume = converted.MaxVolume };
         foreach (var constituent in converted.ComponentLiquids)
             originalVolume.ComponentLiquids[constituent.Key] = constituent.Value;
         if (chinese)
         {
-            part.DestroyMessage = "=subject.T= =verb:嘶嘶作响= 了数秒，随后 =verb:蒸发=。";
-            part.ConvertMessage = "=object.T= 与 =subject.t= 发生了奇怪的 =object.verb:反应=，并将 =pronouns.objective= =object.verb:转化= 为 =volume.drams.of.liquid|strip=。";
+            var configured = XElement.Load(Path.Combine(bundle, "QudZhBase.Objects.xml")).Elements("object")
+                .Single(obj => (string)obj.Attribute("Name") == "Desalination Pellet").Elements("part")
+                .Single(row => (string)row.Attribute("Name") == "DesalinationPellet");
+            part.Message = (string)configured.Attribute(nameof(part.Message));
+            part.DestroyMessage = (string)configured.Attribute(nameof(part.DestroyMessage));
+            part.ConvertMessage = (string)configured.Attribute(nameof(part.ConvertMessage));
         }
+        LiquidVolume Restore(LiquidVolume liquid, int volume) => new LiquidVolume {
+            Primary = "salt", Volume = volume, MaxVolume = liquid.MaxVolume, ComponentLiquids = { ["salt"] = 1000 },
+        };
         string Purify(LiquidVolume liquid)
         {
             vessel.LiquidVolume = liquid;
@@ -2230,18 +3615,28 @@ internal static partial class QuestPreviewProbe
         }
         string hiss = Purify(retained);
         string evaporated = Purify(removed);
+        if (chinese)
+            pellet.AddPart(new VisiblePartNameFixture { ParentObject = pellet, Display = "{{C|备用淡化丸〔本轮〕}}" }, DoRegistration: false);
         string reaction = Purify(converted);
         Check(retained.Volume == 8 && removed.Volume == 0 && converted.Volume == 12 && converted.ContainsLiquid("water")
             && !converted.ContainsLiquid("tea") && converted.MaxVolume == 600 && liquidPelletsUsed == 3,
             "Purification changed volume, conversion product, capacity or pellet use.");
         Check(chinese ? hiss == "盐水嘶嘶响了几秒。" + StatusMark && evaporated == "盐水嘶嘶响了几秒，随后蒸发了。" + StatusMark
-            && reaction == "淡化丸与茶色咸水发生了奇异的反应，生成了12特拉姆淡水。" + StatusMark
+            && reaction == "备用淡化丸与茶色咸水发生了奇异的反应，生成了12特拉姆淡水。" + StatusMark
             : hiss.EndsWith("for several seconds.") && evaporated.Contains("evaporates") && reaction.Contains("strangely"),
             "Unexpected preserved, evaporated or converted result: " + hiss + " / " + evaporated + " / " + reaction);
         string[] parts = { "You drop ", "{{C|淡化丸}}", " into ", "{{W|水囊}}", ".\n\n", reaction };
         string combined = (string)drop.Invoke(null, new object[] { parts });
         Check(chinese ? combined == "你把{{C|淡化丸}}投入{{W|水囊}}。\n\n" + reaction : combined == string.Concat(parts),
             "The placement frame changed the result, color or marker count: " + combined);
+
+        string fizzleFrame = part.Message, destroyFrame = part.DestroyMessage;
+        part.Message = originalFizzle;
+        part.DestroyMessage = originalDestroy;
+        string defaultFizzle = Purify(Restore(retained, 12));
+        string defaultDestroy = Purify(Restore(removed, 2));
+        Check(hiss == defaultFizzle && evaporated == defaultDestroy && liquidPelletsUsed == 5,
+            "An authored desalination template differs from the original constructor route.");
 
         var priorInventory = actor.Inventory;
         actor.Inventory = new Inventory { ParentObject = actor, Objects = { pellet, vessel } };
@@ -2260,15 +3655,49 @@ internal static partial class QuestPreviewProbe
                 typeof(GameObject), typeof(string), typeof(char), typeof(bool), typeof(bool), typeof(bool), typeof(GameObject),
                 typeof(GameObject), typeof(string),
             }), nameof(CapturePelletPlacement));
+            string pelletName = NativeParameterReplacers.StripRoundMarks(pellet.GetDisplayName(Single: true, Short: true));
+            string vesselName = NativeParameterReplacers.StripRoundMarks(vessel.GetDisplayName(Single: true, Short: true, WithoutTitles: true));
+            string expectedPlacement = "你把" + pelletName + "投入" + vesselName + "。";
             Check(part.HandleEvent(new InventoryActionEvent { Actor = actor, Item = pellet, Command = "Apply" })
                 && originalVolume.Volume == 12 && originalVolume.ContainsLiquid("water") && !originalVolume.ContainsLiquid("tea")
-                && liquidPelletsUsed == 4, "Applying a default desalination pellet changed the original conversion.");
-            Check(liquidPelletPlacement != null && (chinese ? liquidPelletPlacement.StartsWith("你把", StringComparison.Ordinal)
+                && liquidPelletsUsed == 6, "Applying a default desalination pellet changed the original conversion.");
+            Check(liquidPelletPlacement != null && (chinese ? liquidPelletPlacement.StartsWith(expectedPlacement, StringComparison.Ordinal)
                     && liquidPelletPlacement.EndsWith(reaction, StringComparison.Ordinal)
                     && liquidPelletPlacement.Split(StatusMark, StringSplitOptions.None).Length == 2
                 : liquidPelletPlacement.StartsWith("You drop ", StringComparison.Ordinal) && liquidPelletPlacement.Contains("strangely")),
                 "The original applied pellet changed its placement or default conversion text: " + liquidPelletPlacement);
-            Console.WriteLine("Desalination: configured and constructor templates, actual inventory application, all three results and original liquid quantities passed.");
+            var game = The.Game;
+            var oldKnowledge = Examiner.UnderstandingTable;
+            var oldSeen = game.BlueprintsSeen;
+            var examination = pellet.AddPart(new Examiner {
+                ParentObject = pellet, Complexity = 2, EpistemicStatus = 0, KeepTile = true,
+            }, DoRegistration: false);
+            try
+            {
+                Examiner.ResetGlobals();
+                game.BlueprintsSeen = new HashSet<string>();
+                vessel.LiquidVolume = Restore(retained, 12);
+                pelletMessages.Clear();
+                string text = part.PurifyLiquid(vessel, actor, ShowMessage: true, MakeUnderstood: true);
+                Check(text == defaultFizzle && pelletMessages.Count == 2 && pelletMessages[0] == text
+                    && pelletMessages[1].Contains(chinese ? "淡化丸" : "pellet")
+                    && examination.Understanding == examination.Complexity && vessel.LiquidVolume.Volume == 8
+                    && liquidPelletsUsed == 7,
+                    "The original purification did not emit its identification after the result: " + string.Join(" / ", pelletMessages));
+                File.WriteAllText(Path.Combine(auditDirectory, "harmony-pellet-templates-" + (chinese ? "zh" : "en") + ".json"),
+                    Newtonsoft.Json.JsonConvert.SerializeObject(new {
+                        fizzleFrame, destroyFrame, defaultFizzle, defaultDestroy, hiss, evaporated, reaction,
+                        output = pelletMessages.ToArray(), understanding = examination.Understanding, volume = vessel.LiquidVolume.Volume,
+                        consumed = liquidPelletsUsed,
+                    }));
+            }
+            finally
+            {
+                Examiner.UnderstandingTable = oldKnowledge;
+                game.BlueprintsSeen = oldSeen;
+                pellet.RemovePart(examination);
+            }
+            Console.WriteLine("Desalination: authored and constructor templates, actual identification and application, and original liquid quantities passed.");
         }
         finally
         {
@@ -2276,6 +3705,7 @@ internal static partial class QuestPreviewProbe
             actor.Inventory = priorInventory;
             liquidPelletTarget = null;
             liquidPelletPlacement = null;
+            pelletMessages.Clear();
             liquidPellet = null;
         }
     }

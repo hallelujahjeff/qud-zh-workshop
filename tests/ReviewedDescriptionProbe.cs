@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using HallelujahJeff.QudZhWorkshopProbe;
 using HarmonyLib;
 using HistoryKit;
 using XRL;
@@ -14,6 +15,7 @@ using XRL.Collections;
 using XRL.Core;
 using XRL.Liquids;
 using XRL.Rules;
+using Strings = XRL.Language.Strings;
 using XRL.Templates;
 using XRL.UI;
 using XRL.World;
@@ -38,10 +40,426 @@ internal static partial class QuestPreviewProbe
         => instructions.MethodReplacer(AccessTools.Method(typeof(Popup), nameof(Popup.Show)),
             AccessTools.Method(typeof(QuestPreviewProbe), nameof(CaptureTrainingBookPopup)));
 
+    private sealed class ArchiveArmChordFixture : AgolgotChord
+    {
+        internal int Pairs = 2;
+        internal int BehaviorReads;
+        public override int ArmPairs => Pairs;
+        public override string DefaultBehavior
+        {
+            get
+            {
+                BehaviorReads++;
+                return base.DefaultBehavior;
+            }
+        }
+    }
+
+    private static void VerifyAgolgotChordRules(bool chinese)
+    {
+        var factoryField = AccessTools.DeclaredField(typeof(GameObjectFactory), "_Factory");
+        var originalFactory = factoryField.GetValue(null);
+        var factory = new GameObjectFactory();
+        var chord = new ArchiveArmChordFixture();
+        const string previous = "Existing chord rules.";
+        var blueprint = new GameObjectBlueprint { Name = "Nephal_Claw_Chord" };
+        blueprint.Parts["Render"] = new GamePartBlueprint("Render")
+        {
+            Parameters = new Dictionary<string, string> { ["DisplayName"] = chinese ? "{{Y|斑纹爪}}" : "{{Y|spotted claw}}" },
+        };
+        factory.Blueprints.Add(blueprint.Name, blueprint);
+        try
+        {
+            factoryField.SetValue(null, factory);
+            foreach (int pairs in new[] { 2, 3 })
+            {
+                chord.Pairs = pairs;
+                using var text = TextBuilder.Get().Append(previous);
+                chord.AppendRules(text);
+                string expected = chinese ? $"\n• 增加 {pairs * 2} 条带有斑纹爪的手臂" : $"\n• +{pairs * 2} arms with spotted claws";
+                Check(text.ToString() == previous + expected && chord.BehaviorReads == 1,
+                    "The chord changed the original count, behavior cache, preceding text or language fallback: " + text);
+                factory.Blueprints.Remove(blueprint.Name);
+            }
+        }
+        finally
+        {
+            factoryField.SetValue(null, originalFactory);
+        }
+        Console.WriteLine("Agolgot chord rules: native arm counts, localized behavior name, existing builder and raw fallback.");
+    }
+
+    private static void VerifyArchivedEquipmentRules(bool chinese, string directory)
+    {
+        using var output = new StreamWriter(Path.Combine(directory, "harmony-archived-equipment-rules-" + (chinese ? "zh" : "en") + ".jsonl"));
+        var oldGenders = Gender.Genders;
+        var factionTable = AccessTools.DeclaredField(typeof(Factions), "FactionTable");
+        var oldFactions = factionTable.GetValue(null);
+        var item = CookbookObject("archived-rules-fixture", chinese ? "{{g|行者甲}}" : "{{g|traveler armor}}");
+        item.PronounSetName = "";
+        void Verify(string loc, string test, IPart part, string en, string zh)
+        {
+            part.ParentObject = item;
+            var e = new GetShortDescriptionEvent { Object = item };
+            e.Postfix.Append("Existing fixture rule.");
+            Check(part.HandleEvent(e), "A description changed its original event return: " + loc);
+            using var expected = TextBuilder.Get();
+            expected.Append("Existing fixture rule.");
+            if (en != null)
+                expected.AppendRules(chinese ? zh : en);
+            string shown = e.Postfix.ToString();
+            Check(shown == expected.ToString(), "The original equipment rule changed: " + loc + " / " + test + " / " + shown + " expected " + expected);
+            output.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { loc, test, shown = en == null ? null : shown }));
+        }
+
+        try
+        {
+            Gender.Genders = new StringMap<Gender> { ["neuter"] = new Gender("neuter", _PossessiveAdjective: "its"),
+                ["plural"] = new Gender("plural", _Plural: true, _PossessiveAdjective: "their") };
+            foreach (bool plural in new[] { false, true })
+            {
+                item.GenderName = plural ? "plural" : "neuter";
+                Check(item.IsPlural == plural, "The fixture did not enter the original plurality branch.");
+                string category = item.GetDescriptiveCategory();
+                string subject = item.IndicativeProximal + " " + (plural ? XRL.Language.Grammar.Pluralize(category) : category);
+                string name = "=item.name=".StartReplace().SetArgument("item", item).ToString();
+                Check(name.Contains(chinese ? "行者甲" : "traveler armor"), "The equipment fixture did not use the original name resolver.");
+                int signed = plural ? -2 : 3, reduced = plural ? 4 : 1;
+                string sign = signed.Signed(), cardinal = XRL.Language.Translator.Cardinal(reduced), test = plural ? "plural" : "singular";
+                foreach (var (loc, part, en, zh) in new (string, IPart, string, string)[] {
+                    ("LOC-007933", new NoteImprovedArmorValue { Amount = signed }, "armor value.", "护甲值修正为"),
+                    ("LOC-007934", new NoteImprovedDodgeValue { Amount = signed }, "dodge value.", "闪避值修正为"),
+                    ("LOC-007935", new NoteImprovedSpeedPenalty { Amount = signed }, "speed penalty.", "速度惩罚修正为"),
+                })
+                    Verify(loc, test, part, subject + item.GetVerb("have") + " " + sign + " to " + item.its + " " + en,
+                        name + "的" + zh + sign + "。");
+                Verify("LOC-007936", test, new NoteReducedWeight { Amount = reduced },
+                    subject + item.GetVerb("weigh") + " " + cardinal + (reduced == 1 ? " pound" : " pounds") + " less than usual.",
+                    name + "比通常轻" + reduced + "磅。");
+                Verify("LOC-007792", test, new NoteReducedLicensePoints { Amount = reduced },
+                    subject + item.GetVerb("cost") + " " + cardinal + (reduced == 1 ? " fewer license point" : " fewer license points") + " than usual to install.",
+                    name + "植入时少占用" + reduced + "点许可。");
+            }
+            var faction = new Faction { Name = "visage-fixture", DisplayName = chinese ? "{{Y|行商}}" : "{{Y|merchants}}", Visible = true };
+            factionTable.SetValue(null, new Dictionary<string, Faction> { [faction.Name] = faction });
+            string factionName = faction.GetFormattedName();
+            string amount = ((int)AccessTools.DeclaredField(typeof(CyberneticsCustomVisage), "AMOUNT").GetValue(null)).Signed();
+            Verify("LOC-007783", "faction", new CyberneticsCustomVisage { Faction = faction.Name },
+                amount + " reputation with " + factionName, "与 " + factionName + " 的声望 " + amount);
+            Verify("LOC-007783", "none", new CyberneticsCustomVisage(), null, null);
+        }
+        finally
+        {
+            Gender.Genders = oldGenders;
+            factionTable.SetValue(null, oldFactions);
+        }
+        VerifyAgolgotChordRules(chinese);
+        VerifyArchiveEnergyCostAndTonic(chinese);
+        VerifyRefractLightArchiveRules(chinese);
+        Console.WriteLine("Archive equipment rules: five native modifiers in singular and plural, plus the installed visage and its silent branch.");
+    }
+
+    private static void VerifyRefractLightArchiveRules(bool chinese)
+    {
+        var item = CookbookObject("Archive optical fixture", "optical fixture");
+        var part = new RefractLight { ParentObject = item, ShowInShortDescription = true };
+        foreach (var (verb, en, zh) in new[] {
+            ("refract", "Refracts", "折射"), ("reflect", "Reflects", "反射"), ("", "Refracts", "折射"),
+            ("redirect", "Redirects", "redirect"),
+        })
+        {
+            part.Verb = verb;
+            foreach (int chance in new[] { 25, 100 })
+            {
+                part.Chance = chance;
+                var description = new GetShortDescriptionEvent { Object = item };
+                string expected = chinese ? (chance < 100 ? "有 25% 的概率" : "") + zh + "以光为媒介的攻击。"
+                    : chance < 100 ? "Has a 25% chance to " + en[..^1].ToLowerInvariant() + " light-based attacks."
+                    : en + " light-based attacks.";
+                using var line = TextBuilder.Get().AppendRules(expected);
+                Check(part.HandleEvent(description) && description.Postfix.ToString() == line.ToString()
+                    && part.Chance == chance && part.Verb == verb, "The stock optical description changed its chance, custom verb or markup: " + description.Postfix);
+            }
+        }
+        part.ShowInShortDescription = false;
+        var hidden = new GetShortDescriptionEvent { Object = item };
+        Check(part.HandleEvent(hidden) && hidden.Postfix.Length == 0, "Hidden light reflection added a rule.");
+        Console.WriteLine("Light refraction rules: native guaranteed and percentage cases, each stock verb, default and authored fallback.");
+    }
+
+    private static void VerifyArchiveEnergyCostAndTonic(bool chinese)
+    {
+        var item = CookbookObject("Energy cost archive fixture", "equipment fixture");
+        const string previous = "Existing equipment rule.";
+        string Inspect(IPart part)
+        {
+            part.ParentObject = item;
+            var description = new GetShortDescriptionEvent { Object = item };
+            description.Postfix.Append(previous);
+            Check(part.HandleEvent(description), "A rule changed its original inspection return value.");
+            return description.Postfix.ToString();
+        }
+
+        var part = new ReduceEnergyCosts
+        {
+            PercentageReduction = "10-20", ChargeUse = 1, UsesChargePerEffect = true,
+            IncludeTypes = "Medication,fixture attack", ExcludeTypes = "fixture defense,Medication",
+        };
+        const string includedScope = "ReduceEnergyCosts RulesPostfix Powered PercentageReduction IncludedAndExcluded";
+        const string includedFrame = "When powered, provides =min.range#max=% reduction in the action costs of =included.andList= actions, except for =excluded.andList= ones.";
+        string medication = chinese ? "用药" : "Medication";
+        string expected = Strings._T(includedScope, includedFrame).SetArgument("min", 10).SetArgument("max", 20)
+            .SetArgument("included", new[] { medication, "fixture attack" })
+            .SetArgument("excluded", new[] { "fixture defense", medication }).ToString();
+        string actual = Inspect(part);
+        Check(actual == previous + "\n" + expected && (!chinese || actual.Count(c => c == '药') == 2)
+            && part.IncludeTypes == "Medication,fixture attack" && part.ExcludeTypes == "fixture defense,Medication"
+            && part.PercentageReduction == "10-20", "The powered action cost lists changed their parsed values, order or range: " + actual);
+
+        part.PercentageReduction = null;
+        part.LinearReduction = "-4";
+        part.UsesChargePerEffect = false;
+        const string explicitScope = "ReduceEnergyCosts RulesPostfix LinearIncrease ExplicitScope";
+        const string explicitFrame = "Causes =min.range#max= =number.ifPlural:points:point= of increase =scopedescription=.";
+        foreach (var (source, reviewed) in new[] {
+            ("in the energy cost to apply an injector", "使用注射器的行动能量消耗"),
+            ("注射器的能量消耗", "使用注射器的行动能量消耗"),
+            ("{{C|for an authored action}}", "{{C|for an authored action}}"),
+        })
+        {
+            part.ScopeDescription = source;
+            expected = Strings._T(explicitScope, explicitFrame).SetArgument("min", 4).SetArgument("max", 4).SetArgument("number", 4)
+                .SetArgument("scopedescription", chinese ? reviewed : source).ToString();
+            actual = Inspect(part);
+            Check(actual == previous + "\n" + expected && part.ScopeDescription == source && part.LinearReduction == "-4",
+                "The explicit action scope changed original data or the signed energy amount: " + actual);
+        }
+        part.GenerateShortDescription = false;
+        Check(Inspect(part) == previous, "A hidden energy rule became visible.");
+        Console.WriteLine("Energy cost rules: native powered lists, explicit injector scope, raw codes, ranges and authored fallback.");
+
+        var tonic = new Tonic();
+        const string stock = "This item is a tonic. Applying one tonic while under the effects of another may produce undesired results.";
+        const string translated = "这是药剂。另一种药剂仍在起效时使用它，可能产生不良后果。";
+        foreach (string source in new[] { stock, stock + " {{Y|Additional direction.}}", "{{C|An authored rule.}}", "" })
+        {
+            tonic.BehaviorDescription = source;
+            using var builder = TextBuilder.Get().Append(previous).AppendRules(chinese && source == stock ? translated : source);
+            Check(Inspect(tonic) == builder.ToString() && tonic.BehaviorDescription == source && tonic.CausesOverdose && !tonic.Eat,
+                "The tonic warning changed data or rendered a custom phrase as stock.");
+        }
+        Console.WriteLine("Tonic description: the exact stock warning, custom and empty rules, original data and English fallback.");
+    }
+
+    private static void VerifyArchivedNavigationAndWeaponRules(bool chinese, string directory)
+    {
+        using var output = new StreamWriter(Path.Combine(directory, "harmony-archived-navigation-weapons-" + (chinese ? "zh" : "en") + ".jsonl"));
+        var item = CookbookObject("archive-navigation-weapon", "equipment");
+        item.Physics = new Physics { ParentObject = item };
+        void Rule(string loc, string test, IPart part, string expected)
+        {
+            part.ParentObject = item;
+            var look = new GetShortDescriptionEvent { Object = item };
+            look.Postfix.Append("Earlier rule.");
+            bool result = part.HandleEvent(look);
+            string shown = look.Postfix.ToString();
+            Check(result && shown == expected, "The original inspection rule changed: " + loc + " / " + test + " / " + shown + " expected " + expected);
+            output.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { loc, test, shown }));
+        }
+
+        foreach (int level in new[] { 0, 5, 12 })
+        {
+            var horns = new HornsProperties { HornLevel = level };
+            horns.GetBleedingPerformance(out string damage, out int target);
+            int hit = horns.GetToHitBonus();
+            string body = chinese ? $"命中 +{hit}\n击穿时使目标流血，每轮造成 {damage} 点伤害，豁免难度 {target}。"
+                : $"+{hit} to hit\nOn penetration, this weapon causes bleeding: {damage} damage per round; save difficulty {target}.";
+            using var expected = TextBuilder.Get("Earlier rule.");
+            expected.AppendRules(body);
+            Rule("LOC-008120", level.ToString(), horns, expected.ToString());
+            Check(horns.HornLevel == level, "Inspection changed horn level.");
+        }
+
+        foreach (var (test, skill, accuracy, enType, zhType, enAccuracy, zhAccuracy) in new[] {
+            ("pistol", "Pistol", 0, "Pistol", "手枪", "Very High", "极高"),
+            ("rifle", "Rifle", 1, "Bows && Rifles", "弓 && 步枪", "High", "高"),
+            ("heavy", "HeavyWeapons", 5, "Heavy Weapon", "重型武器", "Medium", "中"),
+            ("custom", "Custom", 10, "Custom", "Custom", "Low", "低"),
+            ("empty", "", 25, "", "", "Very Low", "极低"),
+        })
+        {
+            var weapon = new MissileWeapon { Skill = skill, WeaponAccuracy = accuracy, AmmoPerAction = test == "pistol" ? 2 : 1,
+                ShotsPerAction = test is "pistol" or "rifle" ? 3 : 1, ShowShotsPerAction = test != "rifle",
+                NoWildfire = test == "pistol", ProjectilePenetrationStat = test == "pistol" ? "Strength" : test == "custom" ? "CustomStat" : null };
+            string classLine = string.IsNullOrEmpty(skill) ? "" : chinese ? "\n武器类别：" + zhType : "\nWeapon Class: " + enType;
+            string stats = classLine + (chinese ? "\n精度：" + zhAccuracy : "\nAccuracy: " + enAccuracy);
+            if (test == "pistol")
+                stats += chinese ? "\n每次射击消耗弹药：2\n每次射击发射弹丸：3\n扫射：即使紧挨多个敌人开火，也不会打偏。"
+                    : "\nMultiple ammo used per shot: 2\nMultiple projectiles per shot: 3\nSpray fire: This item can be fired while adjacent to multiple enemies without risk of the shot going wild.";
+            if (test == "heavy") stats += chinese ? "\n移动速度 -25" : "\n-25 move speed";
+            if (weapon.ProjectilePenetrationStat != null)
+                stats += chinese ? "\n此武器射出的弹丸会根据使用者的" + (test == "pistol" ? "力量" : "CustomStat") + "获得额外穿透。"
+                    : "\nProjectiles fired with this weapon receive bonus penetration based on the wielder's " + weapon.ProjectilePenetrationStat + ".";
+            Rule("LOC-007953", test, weapon, "Earlier rule.{{rules|" + stats + "}}");
+            Check(weapon.Skill == skill && weapon.WeaponAccuracy == accuracy, "Inspection changed the weapon skill or precision.");
+        }
+
+        string desert = new XRL.World.Parts.Skill.Survival_DesertCanyonSurvival().GetTerrainName();
+        Check(chinese ? desert != "desert canyons" : desert == "desert canyons", "The native terrain name did not use the loaded language.");
+        foreach (int terrain in new[] { 0, 1, 2 })
+        foreach (var (direction, amount) in new[] { ("up", "17"), ("down", "-20"), ("mixed", "1d7-4") })
+        {
+            string travel = terrain == 0 ? null : terrain == 1 ? "FixtureUnknownTerrainSkill" : "Survival_DesertCanyonSurvival";
+            var navigation = new NavigationBonus { ParentObject = item, TravelClass = travel, PercentBonus = amount, SpeedPercentBonus = amount,
+                EncounterPercentBonus = amount, EncounterType = "ruins", EncounterTypePercentBonus = amount };
+            string lost = terrain == 0 ? "" : "in " + (terrain == 1 ? "certain terrain" : desert) + " ";
+            string encounter = terrain == 0 ? "" : terrain == 1 ? "through certain terrain on the world map" : "through " + desert + " on the world map ";
+            string specific = terrain == 0 ? "on the world map " : "through other terrain on the world map ";
+            string[] en = { "Chance of becoming lost " + lost, "Chance of interesting encounters while traveling " + encounter,
+                "Chance of encountering ruins while traveling " + specific, "Speed while traveling on the world map " + lost };
+            string area = terrain == 1 ? "某些地形" : desert;
+            string[] zh = { terrain == 0 ? "迷路概率" : "在" + area + "迷路的概率", (terrain == 0 ? "旅行时" : terrain == 1
+                    ? "在世界地图的某些地形旅行时，" : "在世界地图上穿越" + desert + "时，") + "发现有趣遭遇的概率",
+                (terrain == 0 ? "在世界地图旅行时，" : "在世界地图的其他地形旅行时，") + "遇到遗迹的概率",
+                terrain == 0 ? "世界地图旅行速度" : terrain == 1 ? "在世界地图的某些地形旅行时，速度" : "在世界地图上穿越" + desert + "时，速度" };
+            using var expected = TextBuilder.Get("Earlier rule.");
+            for (int i = 0; i < en.Length; ++i)
+            {
+                expected.Append("\n{{rules|");
+                bool increase = (direction == "up") != (i == 0);
+                if (chinese)
+                {
+                    string adjust = (i is 0 or 3) && terrain == 0 ? "的调整幅度为" : "调整幅度为";
+                    expected.Append(zh[i]).Append(direction == "mixed" ? $"{adjust} -3% 至 +3%。"
+                        : (increase ? "提高 " : "降低 ") + amount.TrimStart('-') + "%。");
+                }
+                else
+                    expected.Append(en[i]).Append(direction == "mixed" ? " adjusted by -3% to +3%."
+                        : (increase ? "increased" : "reduced") + " by " + amount.TrimStart('-') + "%.");
+                navigation.AddStatusSummary(expected);
+                expected.Append("}}");
+            }
+            Rule("LOC-007873", terrain + "-" + direction, navigation, expected.ToString());
+            Check(navigation.TravelClass == travel && navigation.PercentBonus == amount, "Inspection changed a navigation probability or terrain condition.");
+        }
+        Rule("LOC-007873", "hidden", new NavigationBonus { ShowInShortDescription = false }, "Earlier rule.");
+        Rule("LOC-007873", "zero", new NavigationBonus { PercentBonus = "0", SpeedPercentBonus = "0" }, "Earlier rule.");
+        var precinct = new NavigationBonus { ParentObject = item, PercentBonus = "50", EncounterPercentBonus = "100", EncounterType = "ruins",
+            EncounterTypePercentBonus = "100", TravelClass = "Survival_RuinsSurvival", ComputePowerFactor = 1.5f, ChargeUse = 1 };
+        string ruins = new XRL.World.Parts.Skill.Survival_RuinsSurvival().GetTerrainName();
+        using var precinctExpected = TextBuilder.Get("Earlier rule.");
+        foreach (string row in chinese ? new[] { "在" + ruins + "迷路的概率降低 50%。", "在世界地图上穿越" + ruins + "时，发现有趣遭遇的概率提高 100%。",
+            "在世界地图的其他地形旅行时，遇到遗迹的概率提高 100%。" } : new[] { "Chance of becoming lost in ruins reduced by 50%.",
+            "Chance of interesting encounters while traveling through ruins on the world map increased by 100%.",
+            "Chance of encountering ruins while traveling through other terrain on the world map increased by 100%." })
+        {
+            precinctExpected.Append("\n{{rules|").Append(row);
+            precinct.AddStatusSummary(precinctExpected);
+            precinctExpected.Append("}}");
+        }
+        ComputePower.CompoundComputePowerRulesLine(precinctExpected, item, precinct.ComputePowerFactor);
+        Rule("LOC-007873", "precinct", precinct, precinctExpected.ToString());
+        Console.WriteLine("Archive navigation and weapons: 33 navigation templates, hidden and zero rules, five precision tiers and three horn damage levels.");
+    }
+
+    private static void VerifyArchivedEquipChargeRules(bool chinese, string directory)
+    {
+        using var output = new StreamWriter(Path.Combine(directory, "harmony-archived-equip-charge-" + (chinese ? "zh" : "en") + ".jsonl"));
+        void Verify(string test, EquipCharge charge, string expected)
+        {
+            var e = new GetShortDescriptionEvent();
+            e.Postfix.Append("Existing rule.");
+            var state = (charge.Describe, charge.EquipperProperty, charge.PropertyConditionDescription, charge.ChargeRate, charge.CombatChargeRate);
+            string shown = charge.HandleEvent(e) ? e.Postfix.ToString() : null;
+            Check(shown == "Existing rule." + expected
+                && state == (charge.Describe, charge.EquipperProperty, charge.PropertyConditionDescription, charge.ChargeRate, charge.CombatChargeRate),
+                "The original charge inspection changed a condition or rule: " + test + " / " + shown + " expected " + expected);
+            output.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { loc = "LOC-008424", test, shown }));
+        }
+        var modifiers = new[] {
+            ("none", (string)null, (string)null, ""),
+            ("description", "FixtureDescribed", chinese ? "且正在移动" : "while moving", ""),
+            ("property", "BlastCannonRecharge", (string)null, "能为爆破炮供能"),
+        };
+        foreach (var (propertyCase, property, description, term) in modifiers)
+        foreach (var (caseName, normal, combat, enSuffix, zhPrefix, zhSuffix) in new[] {
+            ("equal", 5, 5, "", "", ""),
+            ("combat-only", 0, 5, " in combat", "仅在战斗中，", ""),
+            ("out-of-combat", 5, 0, " not in combat", "仅在非战斗时，", ""),
+            ("much-faster", 2, 20, ", much more quickly while in combat", "", "，战斗中充电快得多"),
+            ("faster", 5, 8, ", more quickly while in combat", "", "，战斗中充电较快"),
+            ("much-slower", 20, 2, ", much less quickly while in combat", "", "，战斗中充电慢得多"),
+            ("slower", 8, 5, ", less quickly while in combat", "", "，战斗中充电较慢"),
+        })
+        {
+            var charge = new EquipCharge { Describe = true, WorksOnWearer = true, WorksOnHolder = true, EquipperProperty = property,
+                PropertyConditionDescription = description, ChargeRate = normal, CombatChargeRate = combat, AlternateChargeRateInCombat = true };
+            string enProperty = property == null ? "" : description != null ? " " + description : " by someone " + property;
+            string en = "\n{{rules|Regains charge when worn or held in hand" + enProperty + enSuffix + ".}}";
+            string condition = term.Length > 0 ? "使用者" + term + "，且此物被穿戴或被握在手中" : "被穿戴或被握在手中" + (description ?? "");
+            string zh = "\n{{rules|" + zhPrefix + condition + "时恢复电量" + zhSuffix + "。}}" + (term.Length > 0 ? StatusMark : "");
+            Verify(propertyCase + "-" + caseName, charge, chinese ? zh : en);
+        }
+        var all = new EquipCharge { Describe = true, WorksOnWearer = true, WorksOnHolder = true, WorksOnCarrier = true, WorksOnImplantee = true,
+            WorksOnCellContents = true, WorksOnAdjacentCellContents = true, WorksOnEnclosed = true, WorksOnInventory = true, WorksOnSelf = true };
+        string enConditions = XRL.Language.Grammar.MakeOrList(new List<string> { "worn", "held in hand", "carried", "implanted", "objects are nearby",
+            "enclosing something", "containing inventory", "existing" });
+        Verify("all", all, chinese ? "\n{{rules|被穿戴、被握在手中、被携带、被植入、附近有物体、包裹某物、内部装有物品或存在时恢复电量。}}"
+            : "\n{{rules|Regains charge when " + enConditions + ".}}");
+        var empty = new EquipCharge { Describe = true, WorksOnWearer = false, WorksOnHolder = false, WorksOnCarrier = false, WorksOnImplantee = false,
+            WorksOnCellContents = false, WorksOnAdjacentCellContents = false, WorksOnEnclosed = false, WorksOnInventory = false, WorksOnSelf = false };
+        Verify("indeterminate", empty, chinese ? "\n{{rules|以某种不明方式使用时恢复电量。}}" : "\n{{rules|Regains charge when used in some indeterminate fashion.}}");
+        foreach (var (test, property, term) in new[] { ("light", "LightRondureRecharge", "能为光轮供能"), ("other", "CustomRecharge", "具备供能能力") })
+        {
+            var charge = new EquipCharge { Describe = true, WorksOnWearer = true, WorksOnHolder = false, EquipperProperty = property };
+            Verify(test, charge, chinese ? "\n{{rules|使用者" + term + "，且此物被穿戴时恢复电量。}}" + StatusMark
+                : "\n{{rules|Regains charge when worn by someone " + property + ".}}");
+        }
+        Verify("hidden", new EquipCharge { Describe = false, WorksOnWearer = true }, "");
+        Console.WriteLine("Archive equip charge: 21 native templates, all ordered conditions, both stock charge properties, unknown property, and hidden rule.");
+    }
+
+    private static void VerifyNativeMultiNavigationRanges(bool chinese, string directory)
+    {
+        using var output = new StreamWriter(Path.Combine(directory, "harmony-native-multi-navigation-" + (chinese ? "zh" : "en") + ".jsonl"));
+        var item = CookbookObject("archive-multi-navigation", "multi-terrain fixture");
+        item.Physics = new Physics { ParentObject = item };
+        var entry = typeof(MultiNavigationBonus).GetMethod(nameof(MultiNavigationBonus.HandleEvent), new[] { typeof(GetShortDescriptionEvent) });
+        Check(PatchProcessor.GetPatchInfo(entry)?.Owners.Count is null or 0, "The existing navigation template was patched at its caller.");
+        string ruins = new XRL.World.Parts.Skill.Survival_RuinsSurvival().GetTerrainName();
+        foreach (var (terrain, configurationPrefix, enTerrain, zhPrefix) in new[] {
+            ("all", "*:", "", ""), ("other", "UnknownFixtureTerrain:0,*:", " in other terrain", "在其他地形中，"),
+            ("certain", "UnknownFixtureTerrain:", " in certain terrain", "在特定地形中，"),
+            ("specific", "Survival_RuinsSurvival:", " in ruins", "在" + ruins + "中，"),
+        })
+        foreach (var (sample, dice, enRange, zhRange, revised) in new[] {
+            ("reduced", "1d4+1", "reduced by 2-5%", "降低 2～5%", false),
+            ("increased", "1d4-8", "increased by 7-4%", "提高 4～7%", true),
+            ("zero-max", "1d4-4", "adjusted by -3 to 0%", "提高 0～3%", true),
+            ("cross-zero", "1d8-3", "increased by 2--5%", "的相对变动为 -5～2%", true),
+        })
+        {
+            string configuration = configurationPrefix + dice;
+            var navigation = new MultiNavigationBonus { ParentObject = item, Bonuses = configuration };
+            var look = new GetShortDescriptionEvent { Object = item };
+            look.Postfix.Append("Earlier rule.");
+            Check(navigation.HandleEvent(look), "The original multi-terrain description event changed its return.");
+            string shown = look.Postfix.ToString();
+            string expected = chinese ? zhPrefix + "迷路几率" + zhRange + "。" + (revised ? StatusMark : "")
+                : "Chance of becoming lost" + enTerrain + " " + enRange + ".";
+            Check(shown.StartsWith("Earlier rule.\n{{rules|" + expected, StringComparison.Ordinal)
+                && shown.IndexOf("{{rules|", StringComparison.Ordinal) == shown.LastIndexOf("{{rules|", StringComparison.Ordinal)
+                && navigation.Bonuses == configuration, "The native terrain range is wrong: " + terrain + " / " + sample + " / " + shown + " expected " + expected);
+            output.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { terrain, test = sample, shown }));
+        }
+        Console.WriteLine("Native multi-navigation: four original terrain selectors, signed ranges and zero endpoint, data-only Chinese rendering and stock English.");
+    }
+
     private static void VerifyEquipmentDisplayRoutes(bool chinese, XRLGame game)
     {
         VerifyPitInspection(chinese);
         VerifyHolographicVisage(chinese, game);
+        VerifyArchivedItemAndCombatDisplays(chinese, game);
         GameObject Item(string name)
         {
             var item = new GameObject { Render = new Render { DisplayName = name }, GenderName = "neuter", PronounSetName = "" };
@@ -306,6 +724,7 @@ internal static partial class QuestPreviewProbe
         var oldPlayer = game.Player._Body;
         var oldRandom = Stat.Rnd;
         var oldHistory = game.sultanHistory;
+        var oldReputation = game.PlayerReputation;
         var oldStrings = game.StringGameState;
         var fixture = new Harmony("hallelujahjeff.qud.zh.visage.fixture");
         void Hook(MethodBase method, string hook)
@@ -384,6 +803,26 @@ internal static partial class QuestPreviewProbe
                 Check(visageMenu == default && (visible ? visageNotice == (actor, Notice(actor, selection), ' ', true, false) : visageNotice == default),
                     "The original NPC visibility or random choice path changed: " + visageNotice);
             }
+            game.PlayerReputation = null;
+            int remaining = 0;
+            var apply = AccessTools.DeclaredMethod(typeof(CyberneticsCustomVisage), "ApplyVisage");
+            foreach (int answer in new[] { 1, -1 })
+            {
+                Stat.Rnd = new Random(36);
+                var reference = new Random(36);
+                var model = new CyberneticsCustomVisage { ParentObject = Subject("custom visage") };
+                visageAnswer = answer;
+                visageMenu = default;
+                var expected = ordered[answer < 0 ? reference.Next(0, ordered.Length) : answer];
+                apply.Invoke(model, new object[] { player });
+                Check(visageMenu.Title == (chinese ? "选择面部重塑要仿照的派系。" + StatusMark
+                        : "Choose a model faction for your facial reconstruction.")
+                    && visageMenu.Options.SequenceEqual(ordered.Select(faction => faction.DisplayName))
+                    && model.Faction == expected.Name && Stat.Rnd.Next() == reference.Next(),
+                    "The original facial reconstruction lost its faction order, choice or cancel RNG: " + visageMenu.Title);
+                remaining++;
+            }
+            Console.WriteLine($"Custom visage: {remaining} native faction selector paths preserved option order and cancel RNG.");
         }
         finally
         {
@@ -393,11 +832,96 @@ internal static partial class QuestPreviewProbe
             game.Player._Body = oldPlayer;
             Stat.Rnd = oldRandom;
             game.sultanHistory = oldHistory;
+            game.PlayerReputation = oldReputation;
             game.StringGameState = oldStrings;
             visageNotice = default;
             visageMenu = default;
         }
         System.Console.WriteLine("Holographic visage: original option order, none, cancel RNG, visible and hidden NPCs, colored names and inspection reputation.");
+    }
+
+    private static void VerifyArchivedItemAndCombatDisplays(bool chinese, XRLGame game)
+    {
+        foreach (bool reference in new[] { false, true })
+        {
+            var name = new GetDisplayNameEvent { Reference = reference };
+            name.DB.AddBase("fixture");
+            Check(new QuantumStabilized().HandleEvent(name), "Quantum stabilization rejected its name query.");
+            string adjective = chinese ? "稳定" : "stable";
+            Check(name.DB.ToString().Contains(adjective, StringComparison.Ordinal) != reference,
+                "Quantum stabilization changed its original reference condition or adjective: " + name.DB);
+        }
+        var rack = CookbookObject("Energy rack display fixture", "fixture");
+        rack.Inventory = new Inventory { ParentObject = rack };
+        var part = new EnergyCellRack { ParentObject = rack };
+        foreach (int count in new[] { 0, 1, 2, 3 })
+        {
+            foreach (bool tinker in new[] { false, true })
+            {
+                var name = new GetDisplayNameEvent { Object = rack, AsIfKnown = true, Context = tinker ? "Tinkering" : "" };
+                name.DB.AddBase("fixture");
+                part.HandleEvent(name);
+                string tag = count switch
+                {
+                    0 => chinese ? "{{y|[{{K|无电池}}]}}" : "{{y|[{{K|no cells}}]}}",
+                    1 => chinese ? "{{y|[1枚电池]}}" : "{{y|[1 cell]}}",
+                    _ => chinese ? $"{{{{y|[{count}枚电池]}}}}" : $"{{{{y|[{count} cells]}}}}",
+                };
+                Check(name.DB.ToString().Contains(tag + (chinese ? StatusMark : ""), StringComparison.Ordinal) != tinker,
+                    "The stock energy rack lost its count, colors or crafting context: " + name.DB);
+            }
+            var cell = CookbookObject("Energy cell display fixture", "fixture");
+            cell.AddPart(new EnergyCell { ParentObject = cell }, DoRegistration: false);
+            rack.Inventory.Objects.Add(cell);
+        }
+
+        var fixture = new Harmony("hallelujahjeff.qud.zh.archived-combat-failures.fixture");
+        var prior = game.Player._Body;
+        try
+        {
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.ShowFail)),
+                prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(CaptureConfiguredPopup)));
+            var actor = CookbookObject("Archived combat display fixture", "traveler");
+            actor.AddPart(new Combat { ParentObject = actor }, DoRegistration: false);
+            game.Player._Body = actor;
+            foreach (var (skill, zh, en) in new[] {
+                ((string)null, "你没有装备远程武器！", "You do not have a missile weapon equipped!"),
+                ("Rifle", "你没有装备合适的远程武器！", "You do not have an appropriate missile weapon equipped!"),
+            })
+            {
+                lastPopup = null;
+                Check(!Combat.FireMissileWeapon(actor, Skill: skill) && lastPopup == (chinese ? zh + StatusMark : en),
+                    "The original missile attempt did not select the expected no-weapon failure: " + lastPopup);
+            }
+            var prey = CookbookObject("Engulfing display fixture", chinese ? "{{R|网蛛}}〔本轮〕" : "{{R|web spider}}");
+            var zone = new Zone(4, 4) { ZoneID = "JoppaWorld.3.3.1.1.10" };
+            var cell = zone.GetCell(1, 1);
+            actor.Physics = new Physics { ParentObject = actor, _CurrentCell = cell };
+            prey.Physics = new Physics { ParentObject = prey, _CurrentCell = cell };
+            prey.Effects.Add(new Engulfed { Object = prey, EngulfedBy = actor, Duration = 1 });
+            var gulp = new Engulfing { ParentObject = actor, Engulfed = prey };
+            Check(GameObject.Validate(prey) && prey.HasEffect(typeof(Engulfed), gulp.IsOurEffect) && gulp.CheckEngulfed(),
+                "The native engulfing fixture did not retain the active target.");
+            foreach (bool show in new[] { true, false })
+            {
+                lastPopup = null;
+                var e = new CanChangeMovementModeEvent { Object = actor, To = "Flying", ShowMessage = show };
+                string text = chinese ? "吞裹住" + NativeParameterReplacers.StripRoundMarks(
+                    NarrativeDisplayPatch.Reference(prey.t())) + "时无法飞行。" + StatusMark
+                    : "You cannot fly while engulfing " + prey.t() + ".";
+                bool result = gulp.HandleEvent(e);
+                Check(!result && lastPopup == (show ? text : null) && gulp.Engulfed == prey
+                    && (!chinese || !show || lastPopup.Contains("{{R|网蛛}}") && !lastPopup.Contains("engulfed by")),
+                    $"The original engulfing flight gate changed. show={show}, result={result}, target={gulp.Engulfed == prey}, popup={lastPopup}");
+            }
+        }
+        finally
+        {
+            game.Player._Body = prior;
+            fixture.UnpatchAll(fixture.Id);
+            lastPopup = null;
+        }
+        Console.WriteLine("Archived item and combat displays: quantum adjective, energy rack counts, both missile failures and the engulfed flight gate.");
     }
 
     private static void VerifyPitInspection(bool chinese)
@@ -525,8 +1049,8 @@ internal static partial class QuestPreviewProbe
                         "A reviewed description retained an English pronoun or an unresolved placeholder: " + preview);
                 }
                 Check(description.GetLongDescription() == expected
-                    && description.GetShortDescription() == GameText.VariableReplace(raw, subjectActor),
-                    "Inspect did not follow its display scope or changed an unscoped read.");
+                    && description.GetShortDescription() == expected && description._Short == raw,
+                    "An original look or direct description read lost its reviewed text or changed storage.");
             }
             description._Short = "A player-authored description.";
             Check(description.GetLongDescription() == description._Short, "An unrelated description was changed.");
@@ -541,11 +1065,11 @@ internal static partial class QuestPreviewProbe
                 subjectActor.RemoveStringProperty("EvilTwin");
                 string baseline = chinese && XRL.Language.Strings.TryGetString("QudNativeReview Description Short", raw, out string found)
                     ? found : raw;
-                Check(description.GetLongDescription() == baseline && description.GetShortDescription(AsIfKnown: true, NoConfusion: true) == raw,
+                Check(description.GetLongDescription() == baseline && description.GetShortDescription(AsIfKnown: true, NoConfusion: true) == baseline,
                     "A non-replica reused the new replica translation: " + description.GetLongDescription());
                 subjectActor.SetStringProperty("EvilTwin", "true");
                 string expected = chinese && localized != null ? localized + StatusMark : raw;
-                Check(description.GetShortDescription(AsIfKnown: true, NoConfusion: true) == expected
+                Check(description.GetShortDescription(AsIfKnown: true, NoConfusion: true) == (localized == null ? baseline : expected)
                     && description.GetLongDescription() == (localized == null ? baseline : expected) && description._Short == raw,
                     "The replica inspection lost the original description or its localized display: " + description.GetLongDescription());
             }
@@ -582,6 +1106,7 @@ internal static partial class QuestPreviewProbe
             VerifyInspectionEntries(chinese, catalog, stock, Actor);
             VerifyEquipmentInspection(chinese, Actor("fixture gear", "neuter"));
             VerifyDeviceDetails(chinese, Actor);
+            Console.WriteLine("Short description archive: direct, full, and crafting displays use the same exact resource without rewriting source.");
             System.Console.WriteLine($"Reviewed descriptions: {rows.Count} original craft previews and inspections, five pronoun sets and ownership forms.");
         }
         finally
@@ -855,8 +1380,8 @@ internal static partial class QuestPreviewProbe
             ("C", "+1", "体质", "Toughness"), ("C", "+1", "智力", "Intelligence"),
             ("C", "+1", "意志", "Willpower"), ("C", "+1", "自我", "Ego"), ("C", "+2", "行动速度", "Quickness"),
             ("R", "-17%", "负重上限", "carry capacity"), ("C", "+1", "近战命中", "to hit in melee"),
-        }.Select(entry => "\n{{" + entry.Item1 + "|" + entry.Item2 + " "
-            + (chinese ? entry.Item3 + StatusMark : entry.Item4) + "}}"));
+        }.Select(entry => "\n{{" + entry.Item1 + "|" + (chinese ? entry.Item3 + " " + entry.Item2 : entry.Item2 + " " + entry.Item4)
+            + "}}" + (chinese ? StatusMark : "")));
         Check(Describe(armor) == armorText, "Armor bonuses lost a signed value, percentage, label, color or order: " + Describe(armor));
         var shield = new XRL.World.Parts.Shield { ParentObject = gear };
         Check(Describe(shield) == "prior\n{{rules|" + (chinese ? "盾牌只在你成功格挡攻击时提供护甲值。"
@@ -896,6 +1421,10 @@ internal static partial class QuestPreviewProbe
                 Check(Describe(smart) == "prior" + first + both,
                     "Sentient gear changed the original attitude, names, colors or order: " + Describe(smart));
             }
+            const string customFeeling = "{{Y|敬而远之}}";
+            string generic = SentientItemDescriptionPatch.FeelingText(gearName, customFeeling);
+            Check(generic == (chinese ? "\n{{R|" + gearName + "具有自我意识，对你的态度是「" + customFeeling + "」。}}" + StatusMark : null),
+                "The archived fallback lost the authored feeling or nested color: " + generic);
             foreach (var (like, dislike) in new[] { (true, false), (false, true), (false, false) })
             {
                 smart.Likes.Clear();
@@ -1079,6 +1608,17 @@ internal static partial class QuestPreviewProbe
                     && text.Contains("\n\n" + scene + (chinese ? StatusMark : "") + "}}") && !text.Contains("〔本轮〕"),
                     "A known or unknown decoration lost its historic term, credited name, story or color: " + text);
             }
+            const string sultan = "Fixture sultan name";
+            const string picture = "{{Y|a scene with an authored title}}";
+            game.StringGameState["SultanTerm"] = "sultan";
+            PlaceText.Remember(sultan, "苏丹试样" + StatusMark);
+            var painting = new ModPainted { ParentObject = different, Sultan = sultan, Painting = picture };
+            var paintedLook = new GetShortDescriptionEvent { Object = different };
+            painting.HandleEvent(paintedLook);
+            Check(paintedLook.Postfix.ToString().Contains(chinese ? "{{magenta|苏丹试样}}" : "{{magenta|" + sultan + "}}")
+                && paintedLook.Postfix.ToString().Contains(picture) && painting.Sultan == sultan && painting.Painting == picture,
+                "The original painting lost its generated name, color, or authored scene.");
+            System.Console.WriteLine("Painted archive: generated sultan name, original color, authored picture and English fallback.");
         }
         finally
         {
@@ -1187,9 +1727,27 @@ internal static partial class QuestPreviewProbe
             foreach (var (key, _) in statTerms)
             {
                 var node = statsXml[key];
-                statMap[key] = new StatisticBlueprint { Name = key, DisplayTitle = (string)node.Element("displayTitle") ?? key,
+                statMap[key] = new StatisticBlueprint { Name = key, DisplayName = (string)node.Element("displayName") ?? key,
+                    DisplayTitle = (string)node.Element("displayTitle") ?? key,
                     Inverse = (bool?)node.Element("inverse") ?? false };
             }
+            var strength = statMap["Strength"];
+            string stockStrength = strength.DisplayName;
+            string stockTitle = strength.DisplayTitle;
+            string RenderName() => "=stat.name=".StartReplace().SetArgument("stat", strength).ToString();
+            string RenderTitle() => "=stat.title=".StartReplace().SetArgument("stat", strength).ToString();
+            Check(RenderName() == (chinese ? "力量" : stockStrength) && strength.DisplayName == stockStrength,
+                "The native stat name variable changed its underlying name.");
+            Check(RenderTitle() == (chinese ? "力量" : stockTitle) && strength.DisplayTitle == stockTitle,
+                "The native stat title variable changed its original blueprint field.");
+            strength.DisplayName = "Fixture authored strength";
+            strength.DisplayTitle = "Fixture authored strength title";
+            Check(RenderName() == strength.DisplayName, "The native stat name variable overwrote an authored name.");
+            Check(RenderTitle() == strength.DisplayTitle, "The native stat title variable overwrote an authored title.");
+            strength.DisplayName = stockStrength;
+            strength.DisplayTitle = stockTitle;
+            Console.WriteLine("Statistic name archive: exact blueprint name variable, original display field and authored fallback.");
+            Console.WriteLine("Statistic title archive: native blueprint title variable and authored fallback.");
             string settings = string.Join(";", statTerms.Select(term => term.Item1 + (term.Item1 == "MoveSpeed" ? ":-10" : ":2"))) + ";malformed";
             foreach (bool append in new[] { false, true })
             {
@@ -1341,17 +1899,25 @@ internal static partial class QuestPreviewProbe
                 "The original short description did not render the disarmed suffix: " + shortEvent.Base);
             part.Armed = true;
             part.Timer = 0;
+            bool archivedSnapshot = chinese && Strings.TryGetString("QudL10n.CombatDamage.DetonatedMine", "Name", out _);
+            var snapshotCaption = new VisiblePartNameFixture { ParentObject = shell, Display = "{{C|定制爆破装药〔本轮〕}}" };
+            if (archivedSnapshot)
+                shell.AddPart(snapshotCaption, DoRegistration: false);
             var snapshot = Call("Snapshot", part);
+            if (archivedSnapshot)
+                shell.RemovePart(snapshotCaption);
             part.Explosive = null;
             eventName = GetDisplayNameEvent.GetFor(shell, raw, AsIfKnown: true, NoConfusion: true);
             Check(eventName == (chinese ? "空" + StatusMark : "empty") + " " + expected, "Wrong empty shell output: " + eventName);
             Call("Transfer", payload.Render, raw, payload, snapshot);
-            Check(Display(payload, raw) == expected && shell.DisplayNameBase == raw && payload.DisplayNameBase == raw,
+            Check(Display(payload, raw) == (archivedSnapshot ? "{{C|定制爆破装药}}" : expected)
+                && shell.DisplayNameBase == raw && payload.DisplayNameBase == raw,
                 "Detonation lost the shell name or changed the stock name transfer.");
             payload.Render.DisplayName = "Player Authored";
             Check(Display(payload, payload.DisplayNameBase) == "Player Authored", "A stale explosive snapshot overrode a renamed object.");
             variants++;
         }
+        Console.WriteLine("Archived detonated mine: both native name sites, visible snapshot before detachment and unchanged raw transfer.");
 
         var weapon = Item("Laser Rifle", "laser rifle");
         var turret = Item("TinkerTurret", "unconfigured turret");
@@ -1414,10 +1980,9 @@ internal static partial class QuestPreviewProbe
         if (!XDocument.Load(catalog).Descendants("string").Any(node => (string)node.Attribute("Context") == "QudL10n.LOC-011575"))
             return;
         var type = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.ImplantSoftwareNamePatch");
-        var project = AccessTools.Method(type, "Project");
-        foreach (var (method, count) in new[] { ("ToStringCount1", 2), ("ToStringCountMany", 1) })
+        foreach (var (method, adapter, count) in new[] { ("ToStringCount1", "Project", 2), ("ToStringCountMany", "AppendFragment", 1) })
             Check(PatchProcessor.GetCurrentInstructions(AccessTools.Method(typeof(DescriptionBuilder), method))
-                .Count(op => op.Calls(project)) == count, "Generated software names did not bind to " + method);
+                .Count(op => op.Calls(AccessTools.Method(type, adapter))) == count, "Generated software names did not bind to " + method);
 
         GameObject Item(string blueprint, string raw, IPart producer)
         {

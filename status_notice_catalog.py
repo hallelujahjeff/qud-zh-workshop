@@ -6,7 +6,7 @@ from xml.etree import ElementTree as ET
 
 from ability_status_catalog import SCOPE as EFFECTS, STAT_TERMS, part
 from native_template_catalog import source_index, value
-from quest_catalog import CLEAN
+from quest_catalog import CLEAN, read_catalogs
 
 
 SCOPE = "HallelujahJeff.QudZh.StatusNotices"
@@ -37,6 +37,72 @@ LIFE_DRAIN_FEEDBACK = {
 }
 SUBMERGED_DENIAL = ("QudL10n.RightPanelLog.Submerged", "You cannot do that while submerged.")
 ACTIVE_PART_NAMES = "QudL10n.ItemEquipment.Device.StatusName"
+ARCHIVED_ACTIVE_PART_PREFIX = "Active Part Status Name "
+ARCHIVED_ACTIVE_PART_NAMES = {
+    "BecomingNookInterface", "ChargingSystem", "DeploymentExpertSystem", "DischargeGenerator", "FoodProcessing",
+    "GeospatialCore", "GritGateMainframeTerminalInterface", "MatterRecompositionSystem", "PhaseAdaptiveScope",
+    "PhasedRadarArray", "ServoMechanisms", "StasisEntangler", "StasisProjector",
+}
+ACTIVE_PART_TERM_REVISIONS = {"GritGateMainframeTerminalInterface": "砂砾门主机终端接口", "StasisEntangler": "停滞缠结器"}
+# Fixed type and source pairs extracted from the verified archive effect dispatcher.
+ARCHIVED_EFFECT_TITLE_GAPS = (
+    ("Immobilized", "Immobilized Effect Status", "immobilized"),
+    ("Ubernostrum_Tonic", "QudL10n.LOC-007126", "{{ubernostrum|ubernostrum}} tonic"),
+    ("Hoarshroom_Tonic", "QudL10n.LOC-006993", "{{C|illuminated}}"),
+    ("HulkHoney_Tonic_Allergy", "QudL10n.LOC-006995", "{{R|enraged}}"),
+    ("HulkHoney_Tonic", "QudL10n.LOC-006997", "{{G|hulk}} {{w|honey}} tonic"),
+    ("LoveTonic", "QudL10n.LOC-007025", "{{amorous|love}} tonic"),
+    ("Luminous", "QudL10n.LOC-007028", "{{m|phosphorescent}}"),
+    ("PhasePoisoned", "QudL10n.LOC-007040", "{{g|phase spider venom}}"),
+    ("Proselytized", "QudL10n.LOC-007051", "{{Y|proselytized}}"),
+    ("Rubbergum_Tonic_Allergy", "QudL10n.LOC-007061", "{{W|floppy}}"),
+    ("Salve_Tonic", "QudL10n.LOC-007069", "{{Y|salve}} tonic"),
+    ("Scintillating", "QudL10n.LOC-007072", "{{rainbow|scintillating}}"),
+    ("ShadeOil_Tonic", "QudL10n.LOC-007074", "{{shade|shade oil}} tonic"),
+    ("ShieldWall", "QudL10n.LOC-007085", "{{g|shield wall}}"),
+    ("Skulk_Tonic", "QudL10n.LOC-007092", "{{skulk|skulk}} tonic"),
+    ("SphynxSalt_Tonic", "QudL10n.LOC-007097", "{{sphynx|sphynx}} {{Y|salt}} tonic"),
+    ("Springing", "QudL10n.LOC-007101", "springing"),
+    ("Stasis", "QudL10n.LOC-007103", "{{M|in stasis}}"),
+    ("StunGasStun", "QudL10n.LOC-007110", "{{C|stunned by gas}}"),
+    ("Swimming", "Swimming Effect DisplayName", "{{B|swimming}}"),
+    ("DeepDream", "QudL10n.LOC-007585", "{{b|deep dreaming}}"),
+    ("Frenzied", "QudL10n.LOC-007611", "{{B|frenzied}}"),
+    ("Hampered", "Hampered Effect DisplayName", "{{w|hampered}}"),
+    ("Lost", "QudL10n.LOC-007638", "lost"),
+    ("Meditating", "QudL10n.LOC-007641", "meditating"),
+    ("MobilityImpaired", "QudL10n.LOC-007642", "{{B|mobility impaired}}"),
+    ("Mutating", "QudL10n.LOC-007643", "{{M|mutating}}"),
+    ("NocturnalApexed", "QudL10n.LOC-007644", "{{r|prowling}}"),
+    ("Nullphased", "QudL10n.LOC-007648", "{{g|nullphased}}"),
+    ("Omniphase", "QudL10n.LOC-007649", "{{Y|omniphase}}"),
+    ("Overburdened", "QudL10n.LOC-007650", "{{K|overburdened}}"),
+    ("PoisonGasPoison", "QudL10n.LOC-007656", "{{G|poisoned by gas}}"),
+    ("Poisoned", "QudL10n.LOC-007657", "{{G|poisoned}}"),
+    ("QuantumStabilized", "QudL10n.LOC-007663", "{{m|quantum-locked}}"),
+    ("Refresh", "QudL10n.LOC-007666", "{{G|refreshed}}"),
+    ("LatchedOnto", "LatchedOnto Effect DisplayName", "{{r|latched onto}}"),
+    ("ShieldWall", "ShieldWall Effect DisplayName", "shield wall"),
+    ("SporeCloudPoison", "SporeCloudPoison Effect DisplayName", "{{W|covered in spores}}"),
+    ("Stasis", "Stasis Effect DisplayName", "{{M|stasis}}"),
+    ("Suppressed", "Suppressed Effect DisplayName", "suppressed"),
+    ("ITimeDilated", "ITimeDilated Effect DisplayName", "time-dilated"),
+    ("ToughnessBoosted", "ToughnessBoosted Effect DisplayName", "{{g|vitalized}}"),
+    ("Spectacles", "Spectacles Effect DisplayName", "corrected vision"),
+    ("ToughnessDrained", "ToughnessDrained Effect DisplayName", "{{r|drained}}"),
+    ("Wading", "Wading Effect DisplayName", "{{B|wading}}"),
+    ("Wakeful", "Wakeful Effect DisplayName", "{{W|wakeful}}"),
+    ("MutationInfection", "QudL10n.LOC-007711", "&minhabited"),
+    ("Cudgel_SmashingUp", "Cudgel_SmashingUp Effect DisplayName", "demolishing"),
+    ("WarTrance", "WarTrance Effect DisplayName", "{{r|war trance}}"),
+    ("Sitting", "QudL10n.LOC-007680", "{{C|sitting}}"),
+    ("Unpiloted", "Unpiloted Effect DisplayName", "{{C|unpiloted}}"),
+    ("VehicleUnpowered", "VehicleUnpowered Effect DisplayName", "{{K|unpowered}}"),
+    ("WakingDream", "WakingDream Effect DisplayName", "waking dream"),
+    ("IrisdualMolting", "IrisdualMolting Effect DisplayName", "{{rainbow|irisdual molting}}"),
+    ("Wakeful", "QudL10n.LOC-007135", "{{W|safe mode}}"),
+)
+ARCHIVED_EFFECT_TITLE_TERMS = {"LoveTonic": "{{amorous|爱露}}药剂", "WarTrance": "{{r|战斗狂热}}"}
 EQUIPMENT_POWER = "QudL10n.ItemEquipment.DeviceFeedback"
 CHARGE_TAG = "QudL10n.ItemEquipment.Device.ChargeTag"
 CHARGE_STATUS_PREFIX = "Energy Charge Status "
@@ -46,6 +112,7 @@ SAVED_DEVICE_RULES = "QudL10n.ItemEquipment.Device.SavedRules."
 SATELLITE = "QudL10n.ItemEquipment.Device.Satellite"
 SAVED_SAP = "QudL10n.RightPanelLog.SapCharge"
 RAPID_ADVANCEMENT = "QudL10n.Character.RapidAdvancement"
+RAPID_ADVANCEMENT_EMPTY = "QudL10n.RightPanelLog.LOC-003147"
 MODERN_ATTRIBUTE = "QudL10n.Character.Attribute."
 MODERN_BASE_VALUE = "CharacterStatusScreen Statistic HelpText BaseValue"
 MODERN_COMPUTE = "CharacterStatusScreen highlight cp"
@@ -94,6 +161,7 @@ MELEE_GUARD = "QudL10n.RightPanelLog.MeleeGuard"
 MELEE_ABILITY = "QudL10n.RightPanelLog.MeleeAbility"
 CUDGEL_FOLLOWUP = "QudL10n.RightPanelLog.CudgelFollowup"
 GENOME_OUTCOME = "QudL10n.RightPanelLog.GenomeOutcome"
+FLYWHEEL_BREAKAGE = "QudL10n.LOC-004548"
 LONG_BLADES = "QudL10n.RightPanelLog.LongBlades"
 KICKBACK = "QudL10n.RightPanelLog.Kickback"
 STATUS_FEEDBACK = "QudL10n.Character.StatusFeedback"
@@ -143,6 +211,7 @@ EQUIPMENT_STAT = "Statistic - Stat Adjust Description Line"
 EQUIPMENT_STAT_KEY = "=adjust.signed==percent.if:%= =stat.title="
 EQUIPMENT_EXAMINE = {
     "QudL10n.RightPanelLog.LOC-003750": "Malfunction",
+    "QudL10n.RightPanelLog.LOC-003841": "Battered",
     "QudL10n.LOC-003841": "Two tubular sections of =deviceName= flail around and batter =victimName=!",
 }
 RENAME = "QudL10n.ItemEquipment.Rename"
@@ -449,6 +518,9 @@ def add(catalog, merged, release, audit):
         "QudL10n.RightPanelLog.LightManipulation": ("Waiting", "PlayerBeam", "HostileBeam"),
         "QudL10n.ItemEquipment.Interaction.Lathe": ("NoRoom", "NoRoomForProduct", "Something went wrong."),
         "QudL10n.RightPanelLog.LOC-002157": ("GlowEnded",),
+        "QudL10n.RightPanelLog.CudgelBludgeon": ("Reel",),
+        "QudL10n.XRL.World.Parts.Mutation.Decarbonizer.AlertBeamCells.Because.LOC-014354": (
+            "you are in the path of a decarbonizer's molecular cannon",),
     }.items():
         for key in keys:
             write(scope, key, CLEAN.sub("", value(inputs[scope, key])) + MARK)
@@ -548,11 +620,26 @@ def add(catalog, merged, release, audit):
         write(RAPID_ADVANCEMENT, key, CLEAN.sub("", value(inputs[RAPID_ADVANCEMENT, key])) + MARK)
     write(RAPID_ADVANCEMENT, "Advanced", "「=mutation=」快速提升了 =amount= 级，达到 {{C|=rank=}} 级！" + MARK)
     write(RAPID_ADVANCEMENT, "None", "你没有可以快速提升的身体=term=！" + MARK)
+    for key in ("Mutation", "Module", "Other"):
+        write(RAPID_ADVANCEMENT_EMPTY, key, CLEAN.sub("", value(inputs[RAPID_ADVANCEMENT_EMPTY, key])) + MARK)
     write(*EXPERIENCE_MEAL, CLEAN.sub("", value(inputs[EXPERIENCE_MEAL])) + MARK)
     write(*TURRET_CHIRP, CLEAN.sub("", value(inputs[TURRET_CHIRP])) + MARK)
     for (scope, key), node in inputs.items():
         if scope in (ACTIVE_PART_NAMES, ACTIVE_PART_NAMES + ".ButcheryTool"):
             write(scope, key, CLEAN.sub("", value(node)))
+        if (scope, key) not in current and scope != "Active Part Local Failure RegenTank" and (scope == ARCHIVED_ACTIVE_PART_PREFIX + "SolarArray"
+                or scope.startswith(("QudL10n.ItemEquipment.Device.ConfiguredStatus.", "Active Part Local Failure ",
+                                     "SlottedCellCharger Status "))):
+            write(scope, key, CLEAN.sub("", value(node)) + MARK)
+    _, archived = read_catalogs(release)
+    archived_names = {node.get("ID"): value(node) for node in archived.iter("string")
+                      if node.get("Context") == ARCHIVED_ACTIVE_PART_PREFIX + node.get("ID", "")}
+    for key in sorted(ARCHIVED_ACTIVE_PART_NAMES):
+        text = ACTIVE_PART_TERM_REVISIONS.get(key, CLEAN.sub("", archived_names[key]))
+        write(ACTIVE_PART_NAMES, key, text + MARK)
+    for kind, lookup, raw in ARCHIVED_EFFECT_TITLE_GAPS:
+        text = ARCHIVED_EFFECT_TITLE_TERMS.get(kind, CLEAN.sub("", value(inputs[lookup, raw])))
+        write(EFFECTS, EFFECTS + ":ArchivedEffectName:" + part("XRL.World.Effects." + kind) + raw, text + MARK)
     for key, text in FORCED_PHASE_DAMAGE.items():
         write("QudL10n.RightPanelLog.LegacyDamage", key, text + MARK)
 
@@ -565,6 +652,8 @@ def add(catalog, merged, release, audit):
         ("Submerged", "Submerged Effect DisplayName", "{{B|submerged}}"),
     ):
         state("XRL.World.Effects." + kind, raw, CLEAN.sub("", value(inputs[scope, raw])) + MARK)
+    state("XRL.World.Effects.Rubbergum_Tonic", "{{rubbergum|rubbergum}} tonic", "{{rubbergum|胶齿}}药剂" + MARK)
+    write("Run Duration Left", "=duration= =duration.pluralize:round= left.", "还剩 =duration= 回合。" + MARK)
 
     for key in ("TagProne", "[{{B|prone}}]"):
         write(STATUS_FEEDBACK, key, CLEAN.sub("", value(inputs[STATUS_FEEDBACK, key])) + MARK)
@@ -596,6 +685,7 @@ def add(catalog, merged, release, audit):
         write(BLEEDING_DISPLAY, "Term.nasal-" + key, text)
     write(BLEEDING_DISPLAY, "State.Nasal", "鼻部=loss=" + MARK)
     write(BLEEDING_DISPLAY, "State.Cerebral", "脑部=loss=" + MARK)
+    write("QudL10n.LOC-007646", "nose=lossNoun=", CLEAN.sub("", value(inputs["QudL10n.LOC-007646", "nose=lossNoun="])) + MARK)
     for action in ("Start", "Stop"):
         for count in ("nose", "noses"):
             for wound in (0, 1):
@@ -698,7 +788,7 @@ def add(catalog, merged, release, audit):
     for key, text in {
         "Resisted": "*抵住了*",
         "ResistTarget": "=target=抵住了你的盾击。",
-        "ResistPlayer": "你抵住了=target=盾击。",
+        "ResistPlayer": "你抵住了=target=的盾击。",
         "NeedsShield": "必须装备盾牌才能使用盾击。",
         "ShieldTitle": "盾击",
         "ShieldReach": "你够不到=target=，无法发动盾击。",
@@ -726,7 +816,13 @@ def add(catalog, merged, release, audit):
     points = {CLEAN.sub("", value(inputs["QudL10n.LOC-002171", "Your genome destabilizes and you gain =count.cardinal= mutation " + suffix]))
               for suffix in ("point.", "points.")}
     [point_text] = points
+    food_points = {CLEAN.sub("", value(inputs["QudL10n.LOC-003384", "Your genome destabilizes and you gain =count.cardinal= mutation " + suffix]))
+                   for suffix in ("point.", "points.")}
+    if food_points != points:
+        raise ValueError("The two original mutation point displays no longer share the same translation.")
     write(GENOME_OUTCOME, "LOC-002171", point_text.replace(" =count= 个", "=count=个") + MARK)
+    for key in ("=devicePossessive= flywheel tears itself apart!", "=devicePossessive= =componentDescription= tears itself apart!"):
+        write(FLYWHEEL_BREAKAGE, key, CLEAN.sub("", value(inputs[FLYWHEEL_BREAKAGE, key])) + MARK)
     timer = CLEAN.sub("", value(inputs["QudL10n.LOC-002487", "=remaining= turns remain until you stop demolishing."]))
     write(CUDGEL_FOLLOWUP, "LOC-002487", timer.replace("还有 =remaining= 回合停止拆毁。", "拆毁状态还会持续=remaining=回合。") + MARK)
     for key in ("AggressiveSwipe", "Blocked", "DefensiveSwipe", "Interrupted", "Through", "En garde!",
@@ -857,6 +953,7 @@ def add(catalog, merged, release, audit):
         raise ValueError("The original AutoAct cause placeholder was not found.")
     frame.set("Value", previous.replace("=because=", "=because|reviewZhExploreReason=")
               + "=because|reviewZhExploreStamp=")
+    frame.set("QudL10nScoped", "true")
     for loc in sorted(GUARD):
         _, raw, text = reviewed[loc]
         write(SCOPE, SCOPE + ":Explore:" + raw, text)

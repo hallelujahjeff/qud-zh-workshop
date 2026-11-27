@@ -36,6 +36,17 @@ internal static partial class QuestPreviewProbe
     private static Queue<GameObject> belchSpawns;
     private static bool belchHostile;
     private static int belchEnergy;
+    private static List<Cell> belchSelection;
+    private static string belchPickerTitle;
+    private static bool latchTargetResists;
+
+    private static bool CaptureInitialLatchSave(string Vs, ref bool __result)
+    {
+        if (Vs != "LatchOn Initial Grab Restraint")
+            return true;
+        __result = latchTargetResists;
+        return false;
+    }
 
     private sealed class FixtureBelcher : Belcher
     {
@@ -54,6 +65,12 @@ internal static partial class QuestPreviewProbe
     private static bool AllowBelchLineOfSight(ref bool __result) { __result = true; return false; }
     private static bool FixtureBelchLevel(ref int __result) { __result = 1; return false; }
     private static bool FixtureBelchHostility(ref bool __result) { __result = belchHostile; return false; }
+    private static bool FixtureBelchPicker(string __4, ref List<Cell> __result)
+    {
+        belchPickerTitle = __4;
+        __result = belchSelection;
+        return false;
+    }
     private static bool CaptureBelchEnergy(int Amount, string Type, ref bool __result)
     {
         Check(Type == "Physical Mutation Belch Urchin", "Wrong stock belch energy type.");
@@ -65,8 +82,15 @@ internal static partial class QuestPreviewProbe
     private static void VerifyBelchNotice(bool chinese, GameObject player, Zone zone)
     {
         var cast = AccessTools.DeclaredMethod(typeof(Belcher), nameof(Belcher.Cast));
-        Check(PatchProcessor.GetCurrentInstructions(cast).Count(op => op.Calls(AccessTools.DeclaredMethod(typeof(BelchNoticePatch), "Present"))) == 1,
-            "Wrong stock belch display binding.");
+        var calls = PatchProcessor.GetCurrentInstructions(cast);
+        foreach (string adapter in new[] { "Present", "Picker" })
+            Check(calls.Count(op => op.Calls(AccessTools.DeclaredMethod(typeof(BelchNoticePatch), adapter))) == 1,
+                "Wrong stock belch display binding: " + adapter);
+        const string rangeSite = "PANEL-0600CA58-010B";
+        var numericRange = NumericNoticePatch.VerifiedRules.Single(rule => rule.Site == rangeSite);
+        Check(calls.Where((op, index) => op.LoadsConstant(rangeSite) && index + 1 < calls.Count
+            && calls[index + 1].Calls(NumericNoticePatch.Adapter(numericRange))).Count() == 1,
+            "The stock belch range message lost its verified numeric binding.");
         var fixture = new Harmony("hallelujahjeff.qud.zh.belch.fixture");
         void Prefix(MethodBase method, string name) => fixture.Patch(method, prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), name)));
         GameObject Create(string id, string name, Cell cell = null)
@@ -89,6 +113,8 @@ internal static partial class QuestPreviewProbe
             Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.HasLOSTo), new[] { typeof(Cell), typeof(bool),
                 typeof(bool), typeof(bool), typeof(bool), typeof(Predicate<Cell>) }), nameof(AllowBelchLineOfSight));
             Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.IsHostileTowards)), nameof(FixtureBelchHostility));
+            Prefix(AccessTools.DeclaredMethod(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.PickBurst),
+                new[] { typeof(int), typeof(int), typeof(bool), typeof(AllowVis), typeof(string) }), nameof(FixtureBelchPicker));
             Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.UseEnergy),
                 new[] { typeof(int), typeof(string), typeof(string), typeof(int?), typeof(bool) }), nameof(CaptureBelchEnergy));
             Prefix(AccessTools.Method(typeof(Cell), nameof(Cell.AddObject), new[] { typeof(GameObject), typeof(bool), typeof(bool),
@@ -124,6 +150,17 @@ internal static partial class QuestPreviewProbe
                 "A custom adverb no longer falls back to the original sentence.");
             Check(castFixture.BelchVerb == "belch" && castFixture.BelchPreposition == "forth",
                 "The original belch configuration changed.");
+            castFixture.EventKey = "CommandBelchUrchins";
+            castFixture.CommandName = "Belch Urchins";
+            belchEnergy = 0;
+            belchSelection = new List<Cell> { zone.GetCell(79, 24) };
+            lastPopup = null;
+            int range = castFixture.GetRange(castFixture.Level);
+            Check(!Belcher.Cast(castFixture, doEffect: false) && belchEnergy == 0
+                && belchPickerTitle == (chinese ? "吐出海胆" : "Belch Urchins")
+                && lastPopup == (chinese ? $"目标太远了！（最远可达{range}格）" : $"That is out of range! ({range} squares)"),
+                "The stock belch picker or range rejection lost its localized text or consumed energy.");
+            Console.WriteLine("Archived belch targeting: original picker caption and range failure with English fallback.");
         }
         finally
         {
@@ -131,6 +168,8 @@ internal static partial class QuestPreviewProbe
             Stat.Rnd = priorRnd;
             visibleNarrationFixture = priorVisibility;
             belchSpawns = null;
+            belchSelection = null;
+            belchPickerTitle = null;
             stepOutput.Clear();
             configuredGasMoves.Clear();
         }
@@ -240,7 +279,7 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
-    private static void VerifyPetFailures(bool chinese, GameObject player, GameObject creature)
+    private static void VerifyPetFailures(bool chinese, GameObject player, GameObject creature, string directory)
     {
         var fixture = new Harmony("hallelujahjeff.qud.zh.pet.failure.fixture");
         void Prefix(MethodBase target, string name)
@@ -256,23 +295,30 @@ internal static partial class QuestPreviewProbe
             Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.Fail)), nameof(ContainmentFail));
             Prefix(AccessTools.Method(AccessTools.TypeByName("Extensions"), "ShowFailure", new[] { typeof(GameObject), typeof(string) }), nameof(ContainmentShowFailure));
             player.Brain = new Brain { ParentObject = player };
-            void Failure(string zh, string en)
+            using var receipt = new StreamWriter(Path.Combine(directory, "harmony-petting-failures-" + (chinese ? "zh" : "en") + ".jsonl"));
+            void Failure(string route, string zh, string en)
             {
                 feedback.Failures.Clear();
                 int logs = stepOutput.Count;
                 Check(!pet.Pet(player) && stepOutput.Count == logs, "A rejected petting action continued to the success path.");
                 Check(feedback.Failures.SequenceEqual(new[] { chinese ? zh + StatusMark : en }),
                     "Wrong pet restriction message: " + string.Join(" / ", feedback.Failures));
+                receipt.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { route, message = feedback.Failures.Single() }));
             }
+            Check(Pettable.CanPet(player, out string reason) && reason == null, "The unblocked stock petting gate changed.");
             player.SetIntProperty("NoPetting", 1);
-            Failure("你现在无法抚摸它。", "You cannot do that.");
+            Failure("forbidden", "你现在无法抚摸它。", "You cannot do that.");
             player.RemoveIntProperty("NoPetting");
+            var brain = player.Brain;
+            player.Brain = null;
+            Failure("no-brain", "你现在无法抚摸它。", "You cannot do that.");
+            player.Brain = brain;
             fixtureHasPetLimbs = false;
-            Failure("你没法抚摸对方。", "You lack the means to do that.");
+            Failure("no-limb", "你没法抚摸对方。", "You lack the means to do that.");
             fixtureHasPetLimbs = true;
             pet.OnlyAllowIfLiked = true;
             creature.Brain = null;
-            Failure("{{G|软泥怪}}躲开了你。", creature.Does("shy") + " away from you.");
+            Failure("unwilling", "{{G|软泥怪}}躲开了你。", creature.Does("shy") + " away from you.");
             Console.WriteLine("Pet restrictions: original prohibition, missing limb and unwilling creature passed.");
         }
         finally
@@ -405,7 +451,8 @@ internal static partial class QuestPreviewProbe
             {
                 NewZone(map ? 3 : 4);
                 gloamingFixtureNote = map ? new GloamingMapNote() : new GloamingObservation();
-                gloamingFixtureNote.Text = chinese ? "一座旧门" : "A broken gate";
+                string noteText = chinese ? "一座旧门〔本轮〕" : "A broken gate";
+                gloamingFixtureNote.Text = noteText;
                 lastPopup = null;
                 Check(gloaming.FireEvent(entered) && gloamingFixtureNote.Revealed && gloamingFixtureNote.LearnedFrom == creature.DisplayName,
                     "A Gloaming secret no longer recorded its original source or reveal.");
@@ -415,7 +462,7 @@ internal static partial class QuestPreviewProbe
                     : creature.Does("beat") + " " + creature.its
                         + " wings, and the shattered voices of a trillion worlds ride the current of air and harmonize into one, revealing the following wisdom:\n\n"
                         + (map ? "The location of " + XRL.Language.Grammar.InitLowerIfArticle(gloamingFixtureNote.Text) : gloamingFixtureNote.Text);
-                Check(lastPopup == expected && gloamingFixtureNote.Text == (chinese ? "一座旧门" : "A broken gate"),
+                Check(lastPopup == expected && gloamingFixtureNote.Text == noteText,
                     "The Gloaming note changed its branch, visible text or stored content: " + lastPopup);
             }
             gloaming.Gloaming = 1;
@@ -437,7 +484,11 @@ internal static partial class QuestPreviewProbe
             var titles = creature.GetPart<Titles>();
             var builder = DescriptionBuilder.Create();
             titles.HandleEvent(new GetDisplayNameEvent { Object = creature, DB = builder, AsIfKnown = true });
-            Check(titles.TitleList == "protector of the Stilt" && builder.Titles.SequenceEqual(new[] { Text("高跷守护者", "protector of the Stilt") }),
+            Check(titles.TitleList == "protector of the Stilt" && builder.Titles.SequenceEqual(new[] { titles.TitleList }),
+                "The dialogue title lost its stored identity.");
+            builder.AddBase("Probe Name");
+            AccessTools.DeclaredMethod(typeof(DescriptionBuilder), "ResolveTitles").Invoke(builder, null);
+            Check(builder.ToString().Contains(Text("高跷守护者", "protector of the Stilt")),
                 "The dialogue title did not reach the shared display with its original identity.");
             Console.WriteLine("Companion displays: demeanor, target, Gloaming effects, two secret types, materialization and AskName title passed.");
         }
@@ -459,7 +510,8 @@ internal static partial class QuestPreviewProbe
         }
     }
 
-    private static void VerifyCreatureNotices(bool chinese, XRLCore core, GameObject player, GameObject creature, string workshop)
+    private static void VerifyCreatureNotices(bool chinese, XRLCore core, GameObject player, GameObject creature,
+        string workshop, string catalog, string stock, string auditDirectory)
     {
         const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
         var text = AccessTools.TypeByName(ns + "CreatureNoticeText");
@@ -484,6 +536,19 @@ internal static partial class QuestPreviewProbe
         Binding(AccessTools.Method(typeof(Nest), nameof(Nest.TurnTick)), lookup, 2);
         Binding(AccessTools.Method(typeof(SpawnVessel), nameof(SpawnVessel.Spawn)), lookup, 1);
         Binding(AccessTools.Method(typeof(Explores), nameof(Explores.Explore)), lookup, 1);
+        foreach (var (type, raw) in new (Type, string)[] {
+            (typeof(HealMedication), "The tube hisses against your skin, and a warm feeling washes over your body."),
+            (typeof(RegenMedication), "The tube hisses against your skin, and a hot tingling infuses your whole body."),
+            (typeof(StatBoostMedication), "The tube hisses against your skin, and your blood burns!"),
+        })
+        {
+            var apply = AccessTools.DeclaredMethod(type, nameof(IPart.HandleEvent), new[] { typeof(InventoryActionEvent) });
+            Binding(apply, lookup, 1);
+            string localized = LiquidNoticeText.Lookup(raw, type.Name + " Default Message");
+            Check(chinese ? localized != raw && localized.Any(ch => ch is >= '\u3400' and <= '\u9fff') : localized == raw,
+                "The original medication field lost its default translation or English fallback: " + type.Name);
+        }
+        Console.WriteLine("Medication fields: three original inventory uses, stock Chinese defaults and English fallback.");
         Binding(fetchMethod, lookup, 1);
         Binding(fetchMethod, AccessTools.Method(fetchPatch, "Render"), 1);
         Binding(petMethod, AccessTools.Method(petPatch, "Response"), 1);
@@ -531,9 +596,10 @@ internal static partial class QuestPreviewProbe
                 typeof(GameObject), typeof(GameObject), typeof(GameObject), typeof(GameObject), typeof(List<GameObject>), typeof(IEvent) }), nameof(PlaceCreatureFixture));
             foreach (Type part in new[] { typeof(CryoZone), typeof(PyroZone) })
                 Prefix(AccessTools.Method(part, "GetDescriptionReference"), nameof(TemperatureReference));
-            VerifyPetFailures(chinese, player, creature);
+            VerifyPetFailures(chinese, player, creature, auditDirectory);
             VerifyCreatureCompanionDisplays(chinese, player, creature, loot);
             VerifyCreatureReactions(chinese, core, player, creature, loot, zone);
+            VerifyInitialWeaponLatch(chinese, player, creature);
             fixture.Patch(petMethod, transpiler: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), nameof(PetResponseSlice))) {
                 priority = Priority.Last
             });
@@ -825,8 +891,46 @@ internal static partial class QuestPreviewProbe
                 }
             }
             creature.SetStringProperty("PetResponse", null, RemoveIfNull: true);
+            string overlay = Path.Combine(Path.GetDirectoryName(catalog), "QudZhBase.Objects.xml");
+            if (File.Exists(overlay))
+            {
+                var names = XElement.Load(overlay).Elements("object")
+                    .Where(obj => obj.Elements("tag").Any(tag => (string)tag.Attribute("Name") == "PetResponse"))
+                    .Select(obj => (string)obj.Attribute("Name")).ToHashSet();
+                Check(names.Count == 23, "The archived pet-response configuration changed.");
+                var responses = LoadConfiguredNotices(chinese, stock, overlay, names);
+                var tags = creature.GetBlueprint().Tags;
+                bool hadPetTag = tags.TryGetValue("PetResponse", out string priorPetTag);
+                try
+                {
+                    using var receipt = new StreamWriter(Path.Combine(auditDirectory,
+                        "harmony-configured-pet-" + (chinese ? "zh" : "en") + ".jsonl"));
+                    foreach (string blueprint in names.OrderBy(name => name, StringComparer.Ordinal))
+                    {
+                        string raw = responses[blueprint].NamedNodes("tag").Single(tag => tag.Key == "PetResponse").Value.GetAttribute("Value");
+                        tags["PetResponse"] = raw;
+                        Reset();
+                        Check(pet.Pet(player), "Native pet response did not finish for " + blueprint);
+                        string display = lastPopup ?? stepOutput.Single().Message;
+                        Check(chinese
+                            ? display.Contains("软泥怪") && !display.Any(c => c is >= 'A' and <= 'Z' or >= 'a' and <= 'z')
+                            : display == GameText.VariableReplace(raw.StartsWith("{{emote|", StringComparison.Ordinal)
+                                ? "=subject.T= " + raw + "." : raw, creature, player, StripColors: true),
+                            "Wrong native blueprint pet response for " + blueprint + ": " + display);
+                        receipt.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { blueprint, raw, display }));
+                    }
+                    Console.WriteLine("Pet blueprint responses: 23 native tags entered Pettable.Pet and emitted language-specific text.");
+                }
+                finally
+                {
+                    if (hadPetTag)
+                        tags["PetResponse"] = priorPetTag;
+                    else
+                        tags.Remove("PetResponse");
+                }
+            }
 
-            VerifyCreatureChat(chinese, player, creature, workshop);
+            VerifyCreatureChat(chinese, player, creature, catalog, stock, auditDirectory);
             var fuss = new MakeFussOnTaken { ParentObject = loot };
             Check(fuss.Action == (chinese ? "已发现" : "found"), "Existing discovery verb was not loaded.");
             Reset();
@@ -881,6 +985,56 @@ internal static partial class QuestPreviewProbe
             stepOutput.Clear();
         }
         System.Console.WriteLine("Creature notices: consume, both step results, nest spawn and collapse, explores and fetch, pet, chat, pickup and four temperatures verified.");
+    }
+
+    private static void VerifyInitialWeaponLatch(bool chinese, GameObject attacker, GameObject defender)
+    {
+        const string raw = "=subject.Does:latch= onto =object.the.name=!";
+        var fixture = new Harmony("qud.zh.initial.weapon.latch.fixture");
+        var weapon = CookbookObject("Fixture latching hook", "{{R|抓钩}}");
+        weapon.Physics = new Physics { ParentObject = weapon, _Equipped = attacker, _CurrentCell = attacker.CurrentCell };
+        var latch = new LatchesOn { ParentObject = weapon, Duration = "4", BloodSpatterOnLatch = false };
+        var saved = (Part: poweredFixture, Status: poweredStatus, Flags: defender.Flags, Output: lastThreat, Options: lastThreatOptions);
+        narrativeNames[weapon] = "{{R|抓钩}}";
+        try
+        {
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(IActivePart), nameof(IActivePart.GetActivePartStatus)),
+                prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(PoweredFixtureStatus)) { priority = Priority.First });
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.MakeSave), new[] {
+                typeof(string), typeof(int), typeof(GameObject), typeof(string), typeof(string), typeof(bool),
+                typeof(bool), typeof(bool), typeof(bool), typeof(GameObject),
+            }), prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(CaptureInitialLatchSave)));
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.PlayWorldSound), new[] {
+                typeof(string), typeof(float), typeof(int), typeof(bool), typeof(float), typeof(float), typeof(float), typeof(int),
+            }),
+                prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(SkipConsumedUi)));
+            poweredFixture = latch;
+            poweredStatus = ActivePartStatus.Operational;
+            defender.Flags |= 2;
+            foreach (bool resisted in new[] { true, false })
+            {
+                latchTargetResists = resisted;
+                lastThreat = null;
+                var hit = Event.New("WeaponHit", "Attacker", attacker).SetParameter("Defender", defender);
+                Check(latch.FireEvent(hit), "The original weapon latch interrupted the hit.");
+                string expected = chinese ? "{{R|抓钩}}牢牢扣住了{{G|软泥怪}}！" + StatusMark
+                    : GameText.VariableReplace(raw, weapon, defender);
+                Check(resisted ? lastThreat == null && latch.LatchedOnto == null
+                    : lastThreat == expected && lastThreatOptions == (' ', false, false, false)
+                        && latch.LatchedOnto == defender && latch.FirstTurn
+                        && defender.GetEffect<LatchedOnto>()?.LatchedOnWeapon == weapon,
+                    "The original weapon grab changed its saved state, log, colors or resisted silence: " + lastThreat);
+            }
+        }
+        finally
+        {
+            if (defender.GetEffect<LatchedOnto>() is LatchedOnto effect && effect.LatchedOnWeapon == weapon)
+                defender.RemoveEffect(effect);
+            fixture.UnpatchAll(fixture.Id);
+            narrativeNames.Remove(weapon);
+            (poweredFixture, poweredStatus, defender.Flags, lastThreat, lastThreatOptions) = saved;
+        }
+        Console.WriteLine("Initial weapon latch: native contact event, resisted silence, named weapon and target, and original log flags.");
     }
 
     private static void VerifyCreatureReactions(bool chinese, XRLCore core, GameObject player, GameObject creature, GameObject item, Zone zone)
@@ -989,11 +1143,21 @@ internal static partial class QuestPreviewProbe
             Check((string)attempt.Invoke(null, new object[] { "stock attempt", thief, phased }) == Text(
                 phased ? creatureName + "的钳子穿过了你，没伤到你。" : "你避开了" + creatureName + "的钳子。", "stock attempt"),
                 "The stock thief attempt lost its actor or distinct outcome.");
-        Check((string)stolen.Invoke(null, new object[] { "stock stolen", thief, player, item }) == Text(
-            creatureName + "抢走了你的" + itemName + "！", "stock stolen"), "Thief lost the item color or second-person owner.");
-        thief.ParentObject = player;
-        Check((string)stolen.Invoke(null, new object[] { "stock stolen", thief, creature, item }) == Text(
-            "你抢走了" + creatureName + "的" + itemName + "！", "stock stolen"), "Player thief lost the owner reference.");
+        string originalItemName = item.Render.DisplayName;
+        try
+        {
+            item.Render.DisplayName = "{{Y|怀表}}, {{G|旅人的遗物}}〔本轮〕";
+            string stolenName = NativeParameterReplacers.StripRoundMarks(item.GetDisplayName());
+            Check((string)stolen.Invoke(null, new object[] { "stock stolen", thief, player, item }) == Text(
+                creatureName + "抢走了你的" + stolenName + "！", "stock stolen"), "Thief lost the full item name or second-person owner.");
+            thief.ParentObject = player;
+            Check((string)stolen.Invoke(null, new object[] { "stock stolen", thief, creature, item }) == Text(
+                "你抢走了" + creatureName + "的" + stolenName + "！", "stock stolen"), "Player thief lost the owner reference.");
+        }
+        finally
+        {
+            item.Render.DisplayName = originalItemName;
+        }
 
         var load = Helper("MedassistNoticePatch", "Load");
         var eject = Helper("MedassistNoticePatch", "Eject");
@@ -1007,9 +1171,17 @@ internal static partial class QuestPreviewProbe
             (load, new object[] { "stock log", module, item }, "你把" + itemName + "装入了" + creatureName + "。"),
             (eject, new object[] { "stock log", module, item, 1 }, "你从" + creatureName + "取出了" + itemName + "。"),
             (eject, new object[] { "stock log", module, null, 3 }, "你从" + creatureName + "取出了多支注射器。"),
-            (inject, new object[] { "stock log", module, item }, creatureName + "给你注射了" + itemName + "。"),
         })
             Check((string)helper.Invoke(null, args) == Text(expected, "stock log"), "Medassist output lost the module, injector, or plural variant.");
+        var injectionModule = new CyberneticsMedassistModule
+        {
+            ParentObject = CookbookObject("Fixture medical module", "{{C|检修模块〔本轮〕}}"),
+        };
+        var injector = CookbookObject("Fixture medical injector", "{{G|医用注射器〔本轮〕}}");
+        string injectorName = NativeParameterReplacers.StripRoundMarks(injector.DisplayNameSingle);
+        string injection = (string)inject.Invoke(null, new object[] { "stock log", injectionModule, injector });
+        Check(injection == Text("{{C|检修模块}}给你注射了" + injectorName + "。", "stock log"),
+            "Medassist injection lost the original full module or single injector name: " + injection);
         var implanted = AccessTools.Method(typeof(CyberneticsMedassistModule), nameof(CyberneticsMedassistModule.HandleEvent), new[] { typeof(ImplantedEvent) });
         var producer = PatchProcessor.GetOriginalInstructions(implanted);
         int nameSite = producer.FindIndex(op => op.LoadsConstant("Medassist Module"));
@@ -1020,6 +1192,54 @@ internal static partial class QuestPreviewProbe
             }) == (chinese ? "医疗辅助模块" : "Medassist Module"),
             "The original medassist activation command did not match its existing localized display.");
         Console.WriteLine("Equipment reactions: original mental protection and troll state branches; theft and medassist call sites and bilingual templates verified.");
+    }
+
+    private static readonly List<string> medassistFailures = new();
+
+    private static bool CaptureMedassistFailure(string msg, ref bool __result)
+    {
+        medassistFailures.Add(msg);
+        __result = false;
+        return false;
+    }
+
+    private static void VerifyMedassistCapacity(bool chinese, GameObject actor)
+    {
+        var fixture = new Harmony("qud.zh.medassist-capacity");
+        var previous = actor.Inventory;
+        var implant = CookbookObject("Medassist capacity fixture", chinese ? "{{C|医疗模块}}〔本轮〕" : "{{C|medassist module}}");
+        var tonic = CookbookObject("Medassist load fixture", chinese ? "药剂" : "injector");
+        implant.GetBlueprint().Tags = new Dictionary<string, string>();
+        implant.GenderName = "neuter";
+        implant.Inventory = new Inventory { ParentObject = implant };
+        tonic.AddPart(new Tonic { ParentObject = tonic }, DoRegistration: false);
+        actor.Inventory = new Inventory { ParentObject = actor };
+        var module = new CyberneticsMedassistModule { ParentObject = implant, TonicCapacity = 0 };
+        try
+        {
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Fail), new[] { typeof(string) }),
+                prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(CaptureMedassistFailure)) { priority = Priority.First });
+            medassistFailures.Clear();
+            module.HandleEvent(new InventoryActionEvent { Actor = actor, Item = tonic, Command = "LoadTonic" });
+            module.HandleEvent(new InventoryActionEvent { Actor = actor, Item = implant, Command = "LoadTonics" });
+            module.HandleEvent(new InventoryActionEvent { Actor = actor, Item = implant, Command = "EjectTonics" });
+            module.TonicCapacity = 8;
+            module.HandleEvent(new InventoryActionEvent { Actor = actor, Item = implant, Command = "LoadTonics" });
+            string originalCapacity = actor.Poss(implant) + implant.Is;
+            string expectedFull = chinese ? "你的{{C|医疗模块}}已装满。" + StatusMark : originalCapacity + " full.";
+            string expectedEmpty = chinese ? "你的{{C|医疗模块}}里没有注射器。" + StatusMark : originalCapacity + " empty.";
+            string noTonics = chinese ? "你没有可装填的药剂。" + StatusMark : "You have no tonics to load.";
+            Check(medassistFailures.SequenceEqual(new[] { expectedFull, expectedFull, expectedEmpty, noTonics })
+                && implant.Inventory.Objects.Count == 0 && actor.Inventory.Objects.Count == 0,
+                "Medassist capacity messages or item counts changed: " + string.Join(" / ", medassistFailures));
+            Console.WriteLine("Medassist archive: original full loading, empty ejection, and no eligible tonics reach the bilingual failure output.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            actor.Inventory = previous;
+            medassistFailures.Clear();
+        }
     }
 
     private static void VerifyGroundItemNotices(bool chinese, GameObject creature, GameObject item)
@@ -1117,7 +1337,7 @@ internal static partial class QuestPreviewProbe
             (Message(player, location, npc, null, "Found"), "你翻找了{{Y|石筹}}，找到了{{G|软泥怪}}。" + StatusMark),
             (Message(player, location, null, null, "Empty"), "{{K|你翻找了{{Y|石筹}}，什么也没找到。}}" + StatusMark),
             (Message(npc, from, null, null, "Seen"), "{{G|软泥怪}}翻找了自己东北边的{{Y|石筹}}。" + StatusMark),
-            (Message(npc, from, null, null, "Unseen"), "有人翻找了东北边的{{Y|石筹}}。" + StatusMark),
+            (Message(npc, from, null, null, "Unseen"), "有人翻找了自己东北边的{{Y|石筹}}。" + StatusMark),
             (Message(player, location, null, map, "Note"), "你翻找了{{Y|石筹}}，从零碎的线索中找到了这处地点。" + StatusMark + "\n\n{{W|地点}}"),
             (Message(npc, from, null, clue, "Note"), "{{G|软泥怪}}翻找了自己东北边的{{Y|石筹}}，从零碎的线索中得出了以下结论。" + StatusMark + "\n\n{{W|线索}}"),
         })
@@ -1125,7 +1345,8 @@ internal static partial class QuestPreviewProbe
         Console.WriteLine("Scavenging: six native display sites and found, empty, visible, hidden, directional and journal note rendering passed.");
     }
 
-    private static void VerifyCreatureChat(bool chinese, GameObject player, GameObject creature, string workshop)
+    private static void VerifyCreatureChat(bool chinese, GameObject player, GameObject creature,
+        string catalog, string stock, string auditDirectory)
     {
         var chat = new Chat { ParentObject = creature };
         string NameLine(string line) => chinese ? "{{G|软泥怪}}说道：{{|「" + line + "」}}" + StatusMark
@@ -1169,34 +1390,62 @@ internal static partial class QuestPreviewProbe
                 "Chat description picked or rendered a different line: " + displayed);
             Check(next == (Stat.Rand.Next(), Stat.Rnd.Next()), "Chat description changed the original random draw.");
         }
+        foreach (string raw in new[] { "［{{Y|点了点头}}］", "@［{{Y|点了点头}}］" })
+        {
+            var description = new GetShortDescriptionEvent();
+            chat.Says = raw;
+            chat.HandleEvent(description);
+            string shown = description.Infix.ToString();
+            Check(chat.Says == raw && (chinese
+                ? shown == "\n{{Y|点了点头}}" + (raw[0] == '@' ? "" : "\n")
+                : shown.Contains("'［{{Y|点了点头}}］'", StringComparison.Ordinal)),
+                "Full-width inspection direction was treated as a Chinese inscription or lost its brackets in English: " + shown);
+        }
+        Console.WriteLine("Chat inspection directions: original sequence and single line, full-width brackets, color and English parity.");
         chat.ShowInShortDescription = false;
         lastPopup = null;
         chat.Says = "Hi!";
         chat.PerformChat(player, true);
         Check(lastPopup == NameLine(chinese ? "你好！" : "Hi!"), "Chat popup did not reuse the log translation: " + lastPopup);
-        if (chinese)
+        var overlay = XDocument.Load(Path.Combine(Path.GetDirectoryName(catalog), "QudZhBase.Objects.xml"));
+        var localized = overlay.Descendants("object")
+            .SelectMany(obj => obj.Elements("part").Where(part => (string)part.Attribute("Name") == "Chat"
+                && part.Attribute("Says") != null).Select(part => ((string)obj.Attribute("Name"), part)))
+            .ToDictionary(entry => entry.Item1, entry => entry.part, StringComparer.Ordinal);
+        Check((string)overlay.Root.Attribute("Lang") == "zh" && localized.Count == 85,
+            "The staged Chinese object chat inventory changed.");
+        var rows = new List<string> { "Blueprint,Says,Log,Inspection" };
+        static string Csv(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
+        foreach (string file in new[] { "Furniture.xml", "HiddenObjects.xml", "Walls.xml" })
         {
-            var assets = new[] { "Furniture.xml", "HiddenObjects.xml", "Walls.xml" }.SelectMany(name =>
-                XDocument.Load(Path.Combine(workshop, name)).Descendants("part")
-                    .Where(node => (string)node.Attribute("Name") == "Chat" && node.Attribute("Says") != null)).ToArray();
-            Check(assets.Length == 85, "The Workshop object chat inventory changed.");
-            foreach (var asset in assets)
+            foreach (var obj in XDocument.Load(Path.Combine(stock, "ObjectBlueprints", file)).Descendants("object"))
             {
+                string blueprint = (string)obj.Attribute("Name");
+                if (!localized.TryGetValue(blueprint, out var translated))
+                    continue;
+                var original = obj.Elements("part").Single(part => (string)part.Attribute("Name") == "Chat");
+                var asset = chinese ? translated : original;
                 chat.Says = (string)asset.Attribute("Says");
-                chat.ShowInShortDescription = (bool?)asset.Attribute("ShowInShortDescription") == true;
+                chat.ShowInShortDescription = (bool?)(translated.Attribute("ShowInShortDescription") is XAttribute option && chinese
+                    ? option : original.Attribute("ShowInShortDescription")) == true;
                 stepOutput.Clear();
                 chat.PerformChat(creature, false);
-                Check(stepOutput.Count > 0 && stepOutput.All(line => !line.Message.Contains(" says, ") && !line.Message.Contains(" reads, ")),
-                    "Workshop object text kept an English wrapper: " + chat.Says);
+                Check(stepOutput.Count > 0 && (!chinese || stepOutput.All(line => !line.Message.Contains(" says, ") && !line.Message.Contains(" reads, "))),
+                    "Staged object chat failed to display: " + blueprint);
+                string inspection = "";
                 if (chat.ShowInShortDescription)
                 {
                     var description = new GetShortDescriptionEvent();
                     chat.HandleEvent(description);
-                    var display = description.Infix.ToString();
-                    Check(display.Length > 0 && !display.Contains("It reads") && !display.Contains("It bears"),
-                        "Workshop object inspection kept an English wrapper: " + display);
+                    inspection = description.Infix.ToString();
+                    Check(inspection.Length > 0 && (!chinese || !inspection.Contains("It reads") && !inspection.Contains("It bears")),
+                        "Staged object inspection failed to display: " + blueprint);
                 }
+                rows.Add(string.Join(",", Csv(blueprint), Csv(chat.Says),
+                    Csv(string.Join("\n", stepOutput.Select(line => line.Message))), Csv(inspection)));
             }
         }
+        Check(rows.Count == localized.Count + 1, "Some staged object chats have no matching original blueprint.");
+        File.WriteAllLines(Path.Combine(auditDirectory, "harmony-object-chat-" + (chinese ? "zh" : "en") + ".csv"), rows);
     }
 }

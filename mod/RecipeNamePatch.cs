@@ -5,6 +5,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Linq;
     using System.Reflection;
     using System.Reflection.Emit;
+    using System.Text.RegularExpressions;
     using ConsoleLib.Console;
     using HistoryKit;
     using HarmonyLib;
@@ -17,14 +18,43 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Conversations.Parts;
     using XRL.World.Effects;
     using XRL.World.Parts;
+    using XRL.World.Parts.Skill;
+    using XRL.World.Skills;
     using XRL.World.Skills.Cooking;
     using XRL.World.Text;
     using XRL.World.Text.Delegates;
+
+    [HarmonyPatch]
+    internal static class CookingFearSkillDisplayArchivePatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.DeclaredMethod(typeof(CookingDomainFear_UnitIntimidate), nameof(CookingDomainFear_UnitIntimidate.GetDescription)),
+            AccessTools.DeclaredMethod(typeof(CookingDomainFear_UnitIntimidate), nameof(CookingDomainFear_UnitIntimidate.GetTemplatedDescription)),
+        };
+
+        private static string Display(string source)
+            => QuestText.IsChinese && SkillFactory.Factory.PowersByClass.TryGetValue(nameof(Persuasion_Intimidate), out var entry)
+                && source == entry.Name ? entry.GetDisplayName() : source;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var getName = AccessTools.DeclaredPropertyGetter(typeof(ProceduralCookingEffectUnitSkill<Persuasion_Intimidate>), "SkillDisplayName");
+            int[] sites = Enumerable.Range(0, code.Count - 1).Where(i => code[i].Calls(getName)).ToArray();
+            int expected = original.Name == nameof(CookingDomainFear_UnitIntimidate.GetDescription) ? 1 : 2;
+            if (sites.Length == expected && sites.All(i => PlaceNameGenerationPatch.Unlabelled(code[i + 1])))
+                foreach (int i in sites.Reverse())
+                    code.Insert(i + 1, CodeInstruction.Call(typeof(CookingFearSkillDisplayArchivePatch), nameof(Display)));
+            return code;
+        }
+    }
 
     internal static class RecipeNames
     {
         internal const string Scope = "HallelujahJeff.QudZh.Recipes";
         internal const string Original = "=spice:cooking.recipeNames.$ingredientCount.!random|title=";
+        internal const string Reviewed = "=spice:nativeTemplateReview.cooking.recipeNames.$ingredientCount.!random=";
+        internal const string NativeScope = "CookingRecipe Name Generator";
         internal const string CategoryPool = "spice.cooking.recipeNames.categorizedFoods";
         private const string Review = "nativeTemplateReview.cooking.recipeNames.";
         private const string StatePrefix = "QudL10n.Recipe.Display.";
@@ -103,7 +133,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         internal static NameDraws Begin()
             => QuestText.IsChinese && The.Game?.StringGameState != null
-                && Strings.TryGetString(Scope, Original, out string template) && !string.IsNullOrEmpty(template)
+                && (!Strings.TryGetString(NativeScope, Original, out string configured)
+                    || configured == Original || configured == Reviewed)
+                && ScopedStringLoadPatch.TryGet(Scope, Original, out string template) && !string.IsNullOrEmpty(template)
                 ? new NameDraws(template) : null;
 
         private static string Key(CookingRecipe recipe, string raw)
@@ -159,6 +191,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return HistoricStringExpander.Expand(query);
         }
 
+        private static ReplaceBuilder ReadOriginalTemplate(string context, string source)
+            => QuestText.IsChinese && Strings.TryGetString(context, source, out string configured)
+                && configured == RecipeNames.Reviewed ? source.StartReplace() : Strings._T(context, source);
+
         private static void Postfix(string __result, List<string> liquids)
         {
             if (RecipeNames.Active is RecipeNames.NameDraws meal && meal.Reading)
@@ -173,6 +209,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 && code[i - 1].opcode == OpCodes.Stelem_Ref && code[i - 2].LoadsConstant("!random")).ToArray();
             if (calls.Length == 1)
                 calls[0].operand = AccessTools.Method(typeof(RecipeGenerationPatch), nameof(ExpandCategory));
+
+            var lookup = AccessTools.DeclaredMethod(typeof(Strings), nameof(Strings._T), new[] { typeof(string), typeof(string) });
+            int template = code.FindIndex(op => op.LoadsConstant(RecipeNames.NativeScope));
+            if (template >= 0 && template + 2 < code.Count
+                && code[template + 1].LoadsConstant(RecipeNames.Original) && code[template + 2].Calls(lookup))
+                code[template + 2].operand = AccessTools.DeclaredMethod(typeof(RecipeGenerationPatch), nameof(ReadOriginalTemplate));
             return code;
         }
     }
@@ -224,13 +266,24 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             }
 
             if (description != "Adds " + Grammar.MakeOrList(source) + " effects to cooked meals."
-                && description != Strings._T(OriginalContext, OriginalFrame).SetArgument("ingredientTypes", reviewed).ToString())
+                && !MatchesBundledFrame(description, source, reviewed))
                 return description;
             if (reviewed.Count == 0)
                 return Strings.TryGetString(Scope, "EmptyEffects", out string empty) ? empty : description;
             if (!Strings.TryGetString(Scope, "SavedEffects", out string template))
                 return description;
             return template.StartReplace().SetArgument("effects", NativeParameterReplacers.EitherList(null, reviewed)).ToString();
+        }
+
+        private static bool MatchesBundledFrame(string description, List<string> source, List<string> reviewed)
+        {
+            if (!Strings.TryGetString(OriginalContext, OriginalFrame, out string frame)
+                || frame is not ("为烹饪的饭菜添加 =ingredientTypes.orList= 效果。"
+                    or "用于烹饪时，可为食物附加=ingredientTypes.orList=类效果。"))
+                return false;
+
+            string Format(List<string> terms) => frame.StartReplace().SetArgument("ingredientTypes", terms).ToString();
+            return description == Format(source) || description == Format(reviewed);
         }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
@@ -248,6 +301,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     {
         private const string Names = "QudL10n.RightPanelLog.FixedRecipe";
         private const string Descriptions = "QudL10n.RightPanelLog.RecipeDescription";
+        private const string LiquidName = "QudL10n.RightPanelLog.RecipeLiquid";
         internal const string Lessons = "QudL10n.RightPanelLog.RecipeLesson";
         internal const string Mark = "〔第2轮〕";
 
@@ -262,15 +316,47 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             string original = recipe.GetDisplayName();
             string name = Name(recipe, original);
-            return name == original ? original : name + Mark;
+            return name == original ? PresentArchivedLiquids(recipe, original) : name + Mark;
+        }
+
+        internal static string PresentArchivedLiquids(CookingRecipe recipe, string output)
+        {
+            string stored = recipe.DisplayName;
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(stored) || (recipe.OriginalName != null && recipe.OriginalName != stored)
+                || recipe.Components == null || string.IsNullOrEmpty(output) || !stored.Contains('（'))
+                return output;
+
+            int start = output.LastIndexOf(stored, StringComparison.Ordinal);
+            if (start < 0 || !ScopedStringLoadPatch.TryGet(LiquidName, "Name", out string frame))
+                return output;
+
+            string display = stored;
+            foreach (var component in recipe.Components.OfType<PreparedCookingRecipieComponentLiquid>())
+            {
+                string liquid = component.liquid;
+                if (string.IsNullOrEmpty(liquid) || !display.Contains(liquid + "（"))
+                    continue;
+                string liquidName = LiquidVolume.GetLiquid(liquid)?.Blueprint?.DisplayName;
+                if (string.IsNullOrEmpty(liquidName))
+                    continue;
+                string label = NativeParameterReplacers.StripRoundMarks(frame.StartReplace().SetArgument("name", liquidName)
+                    .StripColors(true).ToString());
+                if (string.IsNullOrEmpty(label))
+                    continue;
+                string pattern = "(?<![a-zA-Z0-9_])" + Regex.Escape(liquid) + "(?:（" + Regex.Escape(label) + "）|(?=（))";
+                display = Regex.Replace(display, pattern, _ => label);
+            }
+            return display != stored ? output[..start] + display + output[(start + stored.Length)..] : output;
         }
 
         internal static string Description(CookingRecipe recipe)
         {
             string original = recipe.GetDescription();
-            return IsStockSpecialty(recipe) && Strings.TryGetString(Descriptions, original, out string text)
-                ? text + Mark : original;
+            return IsStockSpecialty(recipe) ? TranslateDescription(original) : original;
         }
+
+        internal static string TranslateDescription(string original)
+            => ClassicInterfaceText.Find(Descriptions, original) is string text ? text + Mark : original;
 
         internal static string CampfireDetails(CookingRecipe recipe) => Block(recipe, recipe.GetCampfireDescription());
 
@@ -302,6 +388,21 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     text = text[..(at + 2)] + description + Mark + text[end..];
             }
             return text[..nameAt] + ColorUtility.StripFormatting(name) + Mark + text[(nameAt + plain.Length)..];
+        }
+    }
+
+    [HarmonyPatch(typeof(CookingRecipe), nameof(CookingRecipe.GetCampfireDescription))]
+    internal static class CampfireRecipeDescriptionArchivePatch
+    {
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var describe = AccessTools.DeclaredMethod(typeof(CookingRecipe), nameof(CookingRecipe.GetDescription));
+            int site = code.FindIndex(op => op.Calls(describe));
+            if (site >= 0 && site + 1 < code.Count && code.Count(op => op.Calls(describe)) == 1
+                && PlaceNameGenerationPatch.Unlabelled(code[site + 1]))
+                code.Insert(site + 1, CodeInstruction.Call(typeof(FixedRecipeText), nameof(FixedRecipeText.TranslateDescription)));
+            return code;
         }
     }
 
@@ -393,9 +494,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             yield return AccessTools.Method(typeof(WaterRitualCookingRecipe), "HandleEvent", new[] { typeof(EnteredElementEvent) });
         }
 
+        private static string DisplayedName(CookingRecipe recipe, string name)
+            => NativeParameterReplacers.StripRoundMarks(FixedRecipeText.PresentArchivedLiquids(recipe, FixedRecipeText.Name(recipe, name)));
+
         private static string Learned(string prefix, string name, string suffix, JournalRecipeNote note)
             => QuestText.IsChinese && Strings.TryGetString(FixedRecipeText.Lessons, "Learned", out string frame)
-                ? frame.StartReplace().SetArgument("recipe", FixedRecipeText.Name(note.Recipe, name)).ToString()
+                ? frame.StartReplace().SetArgument("recipe", DisplayedName(note.Recipe, name)).ToString()
                 : string.Concat(prefix, name, suffix);
 
         private static string Forget(string prefix, string name, string suffix, IBaseJournalEntry entry)
@@ -405,8 +509,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static string Shared(string actorAndVerb, string infix, string name, string suffix, WaterRitualCookingRecipe ritual)
             => QuestText.IsChinese && Strings.TryGetString(FixedRecipeText.Lessons, "Shared", out string frame)
-                ? frame.StartReplace().SetArgument("speaker", The.Speaker.ShortDisplayName)
-                    .SetArgument("recipe", FixedRecipeText.Name(ritual.Recipe, name)).ToString()
+                ? frame.StartReplace().SetArgument("speaker",
+                    NativeParameterReplacers.StripRoundMarks(The.Speaker.GetDisplayName(WithoutTitles: true, Short: true)))
+                    .SetArgument("recipe", DisplayedName(ritual.Recipe, name)).ToString()
                 : string.Concat(actorAndVerb, infix, name, suffix);
 
         private static string Offer(string[] parts, WaterRitualCookingRecipe ritual)
@@ -416,7 +521,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 || !Strings.TryGetString("QudL10n.LOC-010933", OfferKey, out string frame))
                 return string.Concat(parts);
             return frame.StartReplace().SetArgument("lowlight", parts[1])
-                .SetArgument("recipeName", FixedRecipeText.Name(ritual.Recipe, parts[3]))
+                .SetArgument("recipeName", DisplayedName(ritual.Recipe, parts[3]))
                 .SetArgument("numeric", parts[5]).SetArgument("cost", parts[7]).ToString();
         }
 

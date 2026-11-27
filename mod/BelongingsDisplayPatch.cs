@@ -16,6 +16,83 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Text;
 
     [HarmonyPatch]
+    internal static class MotorizedTreadsCardinalDescriptionPatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(BodyPart), nameof(BodyPart.GetCardinalDescription));
+            yield return AccessTools.DeclaredMethod(typeof(BodyPart), nameof(BodyPart.GetOrdinalDescription));
+        }
+
+        internal static string DisplayDescription(BodyPart part)
+        {
+            string raw = part.Description;
+            if (QuestText.IsChinese && raw == "Lower Body"
+                && part.Cybernetics?.GetPart<CyberneticsMotorizedTreads>() is { } treads && part.Manager == treads.ChangesManagerID)
+                return Strings._S("BodyPart Motorized Treads Lower Body Description", raw);
+            return raw;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var description = AccessTools.DeclaredField(typeof(BodyPart), nameof(BodyPart.Description));
+            var append = AccessTools.DeclaredMethod(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(string) });
+            int[] sites = Enumerable.Range(0, code.Count - 1)
+                .Where(i => code[i].LoadsField(description) && code[i + 1].Calls(append)).ToArray();
+            if (sites.Length == 1)
+            {
+                code[sites[0]].opcode = OpCodes.Call;
+                code[sites[0]].operand = AccessTools.DeclaredMethod(typeof(MotorizedTreadsCardinalDescriptionPatch), nameof(DisplayDescription));
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(Qud.UI.EquipmentLine), nameof(Qud.UI.EquipmentLine.setData))]
+    internal static class ModernEquipmentSlotArchivePatch
+    {
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var part = AccessTools.DeclaredField(typeof(Qud.UI.EquipmentLineData), "bodyPart");
+            var original = AccessTools.DeclaredMethod(typeof(BodyPart), nameof(BodyPart.GetCardinalDescription));
+            var sites = Enumerable.Range(1, code.Count - 1)
+                .Where(i => code[i - 1].LoadsField(part) && code[i].Calls(original)).ToArray();
+            if (sites.Length == 1)
+            {
+                code[sites[0]].opcode = OpCodes.Call;
+                code[sites[0]].operand = AccessTools.DeclaredMethod(typeof(BelongingsDisplayPatch), nameof(BelongingsDisplayPatch.DetailedSlot));
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class InscriptionBodySlotArchivePatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods() => new[] {
+            AccessTools.DeclaredMethod(typeof(Engraver), nameof(Engraver.AttemptEngrave)),
+            AccessTools.DeclaredMethod(typeof(TattooGun), nameof(TattooGun.AttemptTattoo)),
+        };
+
+        private static string Label(BodyPart part) => BelongingsDisplayPatch.CardinalSlot(part, titleCase: false);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var original = AccessTools.DeclaredMethod(typeof(BodyPart), nameof(BodyPart.GetCardinalName), Type.EmptyTypes);
+            var sites = code.Where(op => op.Calls(original)).ToArray();
+            if (sites.Length == 1)
+            {
+                sites[0].opcode = OpCodes.Call;
+                sites[0].operand = AccessTools.DeclaredMethod(typeof(InscriptionBodySlotArchivePatch), nameof(Label));
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
     internal static class BelongingsDisplayPatch
     {
         internal const string Inventory = "QudL10n.ItemEquipment.Inventory";
@@ -106,13 +183,17 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 ? NativeParameterReplacers.StripRoundMarks(frame.StartReplace().SetArgument("part", part, Silent: true).ToString())
                 : part.GetCardinalDescription();
 
-        internal static string CompactSlot(BodyPart part)
+        internal static string CompactSlot(BodyPart part) => CardinalSlot(part, titleCase: true);
+
+        internal static string CardinalSlot(BodyPart part, bool titleCase)
         {
             if (!QuestText.IsChinese || !NativeParameterReplacers.DescribePart(part.Name, concise: true, out string name))
-                return Grammar.MakeTitleCase(part.GetCardinalName());
+                return Fallback();
             int position = part.IgnorePosition ? 1 : part.GetNamePosition();
             return Frame(Slots, "CompactName", ("name", name), ("suffix", position == 1 ? "" : $"（{position}）"))
-                ?? Grammar.MakeTitleCase(part.GetCardinalName());
+                ?? Fallback();
+
+            string Fallback() => titleCase ? Grammar.MakeTitleCase(part.GetCardinalName()) : part.GetCardinalName();
         }
 
         private static string Frame(string scope, string key, params (string Name, string Value)[] arguments)

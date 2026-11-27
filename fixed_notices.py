@@ -6,11 +6,13 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 from quest_catalog import read_catalogs
+from status_notice_catalog import MARK
 
 
 SCOPE = "HallelujahJeff.QudZh.Fixed"
 THREAT_SCOPE = "HallelujahJeff.QudZh.Threat"
 THREAT_SITES = {"PANEL-0600B133-0A1F", "PANEL-0600CB0D-021B"}
+ARCHIVED_FIXED = {"PANEL-06006FA7-01D7": "QudL10n.LOC-001255"}
 GUNFIRE = "QudL10n.RightPanelLog.GunfireInterrupt"
 BEAM = "QudL10n.XRL.World.Parts.Mutation.Decarbonizer.OnPaint.Because.LOC-014355"
 SHORT_DIRECTIONS = {"N": "北", "NE": "东北", "E": "东", "SE": "东南", "S": "南",
@@ -40,8 +42,10 @@ def literal(expression):
 
 
 def collect_rules(release: Path, audit: Path):
-    panel, _ = read_catalogs(release)
+    panel, native = read_catalogs(release)
     table = {(row.get("Context"), row.get("ID")): row.get("Value") or row.text for row in panel.iter("string")}
+    archived = {(row.get("Context"), row.get("ID")): row.get("Value") or row.text for row in native.iter("string")
+                if row.get("Context") in ARCHIVED_FIXED.values()}
     build = json.loads((release / "build.json").read_text(encoding="utf-8-sig"))
     rules = []
     skipped = {}
@@ -51,7 +55,7 @@ def collect_rules(release: Path, audit: Path):
         for line in source:
             row = json.loads(line)
             site = row["id"]
-            if site not in build["implemented"] or row.get("design", {}).get("strategy") != "static_lookup":
+            if (site not in build["implemented"] and site not in ARCHIVED_FIXED) or row.get("design", {}).get("strategy") != "static_lookup":
                 continue
             if row["opcode"] != "call" or row["destination"] not in DESTINATIONS:
                 raise ValueError(f"Unsupported fixed notice consumer: {site}")
@@ -74,14 +78,17 @@ def collect_rules(release: Path, audit: Path):
             if site in THREAT_SITES:
                 skipped[site] = "threat"
                 continue
-            keys = build["implemented"][site]["keys"]
             lookup_id = text.replace("\r\n", "\n").replace("\r", "\n")
-            if len(keys) != 1 or keys[0][1] != lookup_id:
-                skipped[site] = "specialized"
-                continue
+            if site in ARCHIVED_FIXED:
+                value = archived[ARCHIVED_FIXED[site], lookup_id] + MARK
+            else:
+                keys = build["implemented"][site]["keys"]
+                if len(keys) != 1 or keys[0][1] != lookup_id:
+                    skipped[site] = "specialized"
+                    continue
+                value = table[tuple(keys[0])]
             if site in sites or (row["token"], row["il_offset"]) in calls:
                 raise ValueError(f"Duplicate fixed notice rule: {site}")
-            value = table[tuple(keys[0])]
             if not value:
                 raise ValueError(f"Missing fixed notice translation: {site}")
             caller = row["caller"].removeprefix(".")
@@ -91,6 +98,8 @@ def collect_rules(release: Path, audit: Path):
             calls.add((row["token"], row["il_offset"]))
     if not rules:
         raise ValueError("The release has no fixed notice rules matching this audit.")
+    if ARCHIVED_FIXED.keys() - sites:
+        raise ValueError("An archived fixed notice did not match the stock call audit.")
     return rules, skipped
 
 

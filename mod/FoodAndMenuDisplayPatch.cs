@@ -16,6 +16,42 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Text;
     using XRL.World.Text.Attributes;
 
+    [HarmonyPatch(typeof(RefreshAllCooldownsOnEat), nameof(RefreshAllCooldownsOnEat.HandleEvent), typeof(GetShortDescriptionEvent))]
+    internal static class CooldownFoodDescriptionPatch
+    {
+        private const string Guaranteed = "When eaten, each activated ability's cooldown is refreshed.";
+        private const string ChanceTail = "% chance that each activated ability's cooldown is refreshed.";
+
+        private static string Rule(string original, int chance)
+        {
+            if (!QuestText.IsChinese)
+                return original;
+            if (chance >= 100)
+                return ClassicInterfaceText.Find("QudL10n.LOC-007803", Guaranteed) ?? original;
+            string key = "When eaten, there's " + (Grammar.IndefiniteArticleShouldBeAn(chance) ? "an" : "a")
+                + " =chance=" + ChanceTail;
+            return ClassicInterfaceText.Find("QudL10n.LOC-007803", key) is string template
+                ? template.StartReplace().SetArgument("chance", chance).ToString() : original;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var append = AccessTools.DeclaredMethod(typeof(XRL.Extensions), nameof(XRL.Extensions.AppendRules), new[] { typeof(TextBuilder), typeof(string) });
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            int full = code.FindIndex(op => op.LoadsConstant(Guaranteed));
+            int random = code.FindIndex(op => op.LoadsConstant(ChanceTail));
+            if (full < 0 || random < full || random + 2 >= code.Count || !code[full + 1].Calls(append)
+                || !code[random + 1].Calls(concat) || !code[random + 2].Calls(append))
+                return code;
+            var chance = AccessTools.DeclaredField(typeof(RefreshAllCooldownsOnEat), nameof(RefreshAllCooldownsOnEat.ChancePerAbility));
+            foreach (int site in new[] { random + 2, full + 1 })
+                code.InsertRange(site, new[] { new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldfld, chance),
+                    CodeInstruction.Call(typeof(CooldownFoodDescriptionPatch), nameof(Rule)) });
+            return code;
+        }
+    }
+
     [HarmonyPatch]
     internal static class SleepInteractionDisplayPatch
     {
@@ -48,7 +84,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return raw;
             return template.Contains("=bed=")
                 ? template.StartReplace().SetArgument("bed",
-                    CombatNoticeText.Reference(CombatNoticeText.Name(bed.ParentObject)), Silent: true).ToString()
+                    CreatureNoticeText.VisibleName(bed.ParentObject, shortName: true), Silent: true).ToString()
                 : template;
         }
 
@@ -111,9 +147,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (ClassicInterfaceText.Find(Scope, key) is not string template)
                 return raw;
-            return template.Contains("=seat=", StringComparison.Ordinal)
-                ? template.StartReplace().SetArgument("seat", CombatNoticeText.Reference(CombatNoticeText.Name(chair.ParentObject))).ToString()
-                : template;
+            if (!template.Contains("=seat=", StringComparison.Ordinal))
+                return template;
+            string seat = key == "OtherSeat" ? CombatNoticeText.Reference(CombatNoticeText.Name(chair.ParentObject))
+                : CreatureNoticeText.VisibleName(chair.ParentObject, shortName: true);
+            return template.StartReplace().SetArgument("seat", seat, Silent: true).ToString();
         }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
@@ -161,13 +199,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static string Title() => ClassicInterfaceText.Find(Scope, "CloneDirection") ?? "Clone";
 
-        private static string Failure(string raw, int route)
+        private static string Failure(string raw, int route, GameObject target)
         {
             var (key, prefix, suffix, parameter) = Failures[route];
             if (ClassicInterfaceText.Find(Scope, key) is not string template)
                 return raw;
             if (parameter == null)
                 return template;
+            if (target != null)
+                return template.StartReplace().SetArgument("target", CreatureNoticeText.VisibleName(target, shortName: true), Silent: true).ToString();
             if (!raw.StartsWith(prefix, StringComparison.Ordinal) || !raw.EndsWith(suffix, StringComparison.Ordinal)
                 || raw.Length <= prefix.Length + suffix.Length)
                 return raw;
@@ -201,14 +241,21 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var fail = AccessTools.Method(typeof(GameObject), nameof(GameObject.Fail), new[] { typeof(string) });
             var sites = Enumerable.Range(0, code.Count).Where(i => code[i].Calls(fail)).ToArray();
             int title = code.FindIndex(op => op.LoadsConstant("Clone"));
+            int target = code.FindIndex(op => op.operand is MethodInfo method && method.DeclaringType == typeof(Cell)
+                && method.Name == nameof(Cell.GetCombatTarget));
             if (sites.Length != Failures.Length || title < 0
+                || target < 0 || target + 1 >= sites[2] || !code[target + 1].IsStloc()
                 || !code[sites[1] - 1].LoadsConstant(Offline) || !code[sites[2] - 1].LoadsConstant(Empty))
+                return code;
+            int targetLocal = code[target + 1].LocalIndex();
+            if (original.GetMethodBody().LocalVariables[targetLocal].LocalType != typeof(GameObject))
                 return code;
             code[title].opcode = OpCodes.Call;
             code[title].operand = AccessTools.Method(typeof(ClonelingInteractionPatch), nameof(Title));
             for (int i = sites.Length - 1; i >= 0; i--)
                 code.InsertRange(sites[i], new[] {
                     new CodeInstruction(OpCodes.Ldc_I4, i).MoveLabelsFrom(code[sites[i]]),
+                    i >= 4 ? CodeInstruction.LoadLocal(targetLocal) : new CodeInstruction(OpCodes.Ldnull),
                     CodeInstruction.Call(typeof(ClonelingInteractionPatch), nameof(Failure)),
                 });
             return code;
@@ -221,6 +268,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private const string Chair = "QudL10n.ItemEquipment.Interaction.Chair";
         private const string Prone = "QudL10n.Character.StatusFeedback";
         private const string ProneTag = "[{{B|prone}}]";
+        private const string SittingOn = "[{{B|sitting on ";
 
         private static IEnumerable<MethodBase> TargetMethods() => new[] {
             AccessTools.DeclaredMethod(typeof(Sitting), nameof(Sitting.HandleEvent), new[] { typeof(GetDisplayNameEvent) }),
@@ -230,11 +278,17 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static string Plain(string raw) => ClassicInterfaceText.Find(raw == ProneTag ? Prone : Chair, raw) ?? raw;
 
-        private static string Supported(string prefix, string support, string suffix)
+        private static string SupportedProne(string prefix, string support, string suffix)
+            => CharacterSheetText.Frame(Prone, "TagProne", ("object", CombatNoticeText.Reference(support)))
+                ?? string.Concat(prefix, support, suffix);
+
+        private static string SupportedSitting(GameObject support)
         {
-            bool lying = prefix == "[{{B|lying on ";
-            return CharacterSheetText.Frame(lying ? Prone : Chair, lying ? "TagProne" : "TagSitting",
-                ("object", CombatNoticeText.Reference(support))) ?? string.Concat(prefix, support, suffix);
+            string frame = ClassicInterfaceText.Find(Chair, "TagSitting");
+            if (frame == null)
+                return SittingOn + support.an(Single: true, Stripped: true, Short: true, SecondPerson: true) + "}}]";
+            string name = support.GetDisplayName(Single: true, Stripped: true, Short: true, SecondPerson: true);
+            return frame.StartReplace().SetArgument("object", NativeParameterReplacers.StripRoundMarks(name), Silent: true).ToString();
         }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
@@ -248,7 +302,25 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 || !code[sinks[1] - 2].LoadsConstant(lying ? ProneTag : "[{{B|sitting}}]")
                 || !PlaceNameGenerationPatch.Unlabelled(code[sinks[1] - 1]))
                 return code;
-            code[sinks[0] - 2].operand = AccessTools.Method(typeof(RestingTagDisplayPatch), nameof(Supported));
+            int join = sinks[0] - 2;
+            if (lying)
+                code[join].operand = AccessTools.Method(typeof(RestingTagDisplayPatch), nameof(SupportedProne));
+            else
+            {
+                int[] offsets = FixedNoticePatch.StockOffsets(code);
+                int start = Array.IndexOf(offsets, 0x0018);
+                var support = AccessTools.DeclaredField(typeof(Sitting), nameof(Sitting.SittingOn));
+                if (start <= 0 || join <= start + 2 || !code[start].LoadsConstant(SittingOn)
+                    || !code[start - 1].IsLdarg(1) || !code[start + 2].LoadsField(support) || !code[join - 1].LoadsConstant("}}]")
+                    || !(code[join - 2].operand is MethodInfo name && name.DeclaringType == typeof(GameObject) && name.Name == nameof(GameObject.an))
+                    || !code.Skip(start).Take(join - start + 1).All(PlaceNameGenerationPatch.Unlabelled))
+                    return code;
+                code.Insert(sinks[1] - 1, CodeInstruction.Call(typeof(RestingTagDisplayPatch), nameof(Plain)));
+                code.RemoveRange(start, join - start + 1);
+                code.InsertRange(start, new[] { CodeInstruction.LoadArgument(0),
+                    new CodeInstruction(OpCodes.Ldfld, support), CodeInstruction.Call(typeof(RestingTagDisplayPatch), nameof(SupportedSitting)) });
+                return code;
+            }
             code.Insert(sinks[1] - 1, CodeInstruction.Call(typeof(RestingTagDisplayPatch), nameof(Plain)));
             return code;
         }
@@ -522,7 +594,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (!QuestText.IsChinese || string.IsNullOrEmpty(raw))
                 return null;
-            return XRL.The.Game?.StringGameState?.TryGetValue(Recorded + raw, out var shown) == true
+            var state = XRL.The.Game?.StringGameState;
+            return state != null && state.TryGetValue(Recorded + raw, out var shown)
                 ? shown : ClassicInterfaceText.Find(Saved, raw);
         }
 
@@ -585,7 +658,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             => display.ForSort ? title : SocialRoleDisplayPatch.Title(title);
 
         private static void AddTitle(GetDisplayNameEvent display, string title, int order)
-            => display.AddTitle(Present(display, title), order);
+        {
+            ArchiveNameProjection.RememberTitle(display, title, Present(display, title));
+            display.AddTitle(title, order);
+        }
 
         private static void AddEpithet(GetDisplayNameEvent display, string title, int order)
             => display.AddEpithet(Present(display, title), order);
@@ -697,7 +773,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
 
         private static string NoReceiver(string prefix, string name, string suffix, GameObject receiver)
-            => (QuestText.IsChinese ? CharacterSheetText.Frame(Devices, "MissingReceiver", ("receiver", Reference(receiver))) : null)
+            => (QuestText.IsChinese ? CharacterSheetText.Frame(Devices, "MissingReceiver",
+                ("receiver", CreatureNoticeText.VisibleName(receiver, shortName: true))) : null)
                 ?? string.Concat(prefix, name, suffix);
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase __originalMethod)
@@ -814,6 +891,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (!QuestText.IsChinese)
                 return null;
+            if (scope == Log + "002739" || scope == Log + "002740")
+                return CharacterSheetText.Frame(scope, key, ("name", target?.DisplayNameSingle ?? fallbackName));
             string name = target == null ? fallbackName : CombatNoticeText.Actor(target);
             return CharacterSheetText.Frame(scope, key, ("name", CombatNoticeText.Reference(name)), ("liquid", liquid));
         }

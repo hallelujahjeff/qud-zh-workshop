@@ -2,12 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection.Emit;
 using System.Runtime.Serialization;
 using System.Text;
 using System.Threading.Tasks;
 using System.Xml.Linq;
 using ConsoleLib.Console;
 using HarmonyLib;
+using NativeParameterReplacers = HallelujahJeff.QudZhWorkshopProbe.NativeParameterReplacers;
+using NumericNoticePatch = HallelujahJeff.QudZhWorkshopProbe.NumericNoticePatch;
 using Newtonsoft.Json;
 using XRL;
 using XRL.Blueprints;
@@ -32,6 +35,51 @@ internal static partial class QuestPreviewProbe
     private static List<(string Title, string[] Choices)> chargenMenus;
     private static Queue<int> chargenResults;
 
+    private static string chargenShortAttribute;
+
+    private static void CaptureChargenShortAttribute(TMPro.TMP_Text target, string text) => chargenShortAttribute = text;
+
+    private static IEnumerable<CodeInstruction> ChargenOnlyAttributeText(IEnumerable<CodeInstruction> instructions)
+    {
+        var code = instructions.ToList();
+        var setText = AccessTools.PropertySetter(typeof(TMPro.TMP_Text), nameof(TMPro.TMP_Text.text));
+        int text = code.FindIndex(op => op.Calls(setText));
+        Check(text > 0, "The game no longer writes the short attribute label first.");
+        code[text].opcode = OpCodes.Call;
+        code[text].operand = AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(CaptureChargenShortAttribute));
+        return code.Take(text + 1).Append(new CodeInstruction(OpCodes.Ret));
+    }
+
+    private static void VerifyArchivedChargenAttributes(bool chinese, string directory)
+    {
+        var fixture = new Harmony("qudzh.verify.chargen.shortattribute");
+        fixture.Patch(AccessTools.DeclaredMethod(typeof(AttributeSelectionControl), nameof(AttributeSelectionControl.Updated)),
+            transpiler: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(ChargenOnlyAttributeText)) { priority = Priority.Last });
+        var control = Blank<AttributeSelectionControl>();
+        using var output = new StreamWriter(Path.Combine(directory, "harmony-archived-chargen-short-attribute-" + (chinese ? "zh" : "en") + ".jsonl"));
+        try
+        {
+            foreach (var (id, en, zh) in new[] {
+                ("Strength", "STR", "力"), ("Agility", "AGI", "敏"), ("Toughness", "TOU", "体"),
+                ("Intelligence", "INT", "智"), ("Willpower", "WIL", "意"), ("Ego", "EGO", "我"), ("CustomStat", "CUS", "CUS"),
+            })
+            {
+                control.data = new AttributeDataElement { Attribute = id, BaseValue = 18, Bonus = 1, Purchased = 1 };
+                chargenShortAttribute = null;
+                control.Updated();
+                Check(chargenShortAttribute == (chinese ? zh : en) && control.data.Attribute == id
+                    && control.data.Value == 20 && control.data.APToRaise == 2, "Wrong original attribute label: " + id + " / " + chargenShortAttribute);
+                output.WriteLine(JsonConvert.SerializeObject(new { id, shown = chargenShortAttribute }));
+            }
+        }
+        finally
+        {
+            chargenShortAttribute = null;
+            fixture.UnpatchAll(fixture.Id);
+        }
+        Console.WriteLine("Archived chargen attributes: six short labels, unrecognized ID and original score fields.");
+    }
+
     private static void VerifyChargen(bool chinese, string catalog, string gameData, string workshop, string auditPath)
     {
         string overlay = Path.Combine(Path.GetDirectoryName(catalog), "EmbarkModules.QudZh.zh.xml");
@@ -45,10 +93,11 @@ internal static partial class QuestPreviewProbe
         VerifyCustomizationLabels(chinese, workshop, Record);
         VerifyLegacyPronouns(chinese, catalog);
         VerifyCharacterSheet(chinese, catalog, workshop);
+        VerifyInspectionWounds(chinese, catalog);
         VerifyBodyAndImplant(chinese);
         VerifyPronounPrompts(chinese);
         VerifyNamedBodySlots(chinese);
-        VerifyFactionDetails(chinese);
+        VerifyFactionDetails(chinese, catalog);
         File.WriteAllLines(auditPath, audit);
         System.Console.WriteLine("Character creation: original embark loader, 17 changed options, "
             + "five inherited types, four selector paths, saved identities and summary displays passed.");
@@ -150,6 +199,13 @@ internal static partial class QuestPreviewProbe
         }
         var moduleField = AccessTools.Field(typeof(AbstractBuilderModuleWindowBase), "_module");
         var locationModule = Get<QudChooseStartingLocationModule>();
+        var tileRow = AccessTools.DeclaredMethod(typeof(StartingLocationControl), nameof(StartingLocationControl.setData));
+        var rowName = AccessTools.DeclaredField(typeof(StartingLocationData), nameof(StartingLocationData.Name));
+        var title = AccessTools.DeclaredMethod(typeof(TitledIconButton), nameof(TitledIconButton.SetTitle), new[] { typeof(string) });
+        var rowCode = PatchProcessor.GetOriginalInstructions(tileRow);
+        Check(rowCode.Count(op => op.LoadsField(rowName)) == 1 && rowCode.Count(op => op.Calls(title)) == 1,
+            "The native starting-location tile no longer gets its label from the loaded data.");
+        Console.WriteLine("Starting location tile archive: original title sink reads the names validated by the native embark loader.");
         locationModule.setDataDirect(new QudChooseStartingLocationModuleData("JoppaTutorial"));
         var locationWindow = Blank<QudChooseStartingLocationModuleWindow>();
         moduleField.SetValue(locationWindow, locationModule);
@@ -378,6 +434,17 @@ internal static partial class QuestPreviewProbe
         var records = XElement.Load(catalog).Elements("string").Where(node => (string)node.Attribute("Context") == scope)
             .ToDictionary(node => (string)node.Attribute("ID"), node => (string)node.Attribute("Value"));
         Check(records.Count == 33 && records.Values.All(text => text.TrimEnd().EndsWith(StatusMark, StringComparison.Ordinal)), "Character sheet resources are incomplete.");
+        const string glimmerSite = "PANEL-0600D577-0F0C";
+        var rule = NumericNoticePatch.VerifiedRules.Single(entry => entry.Site == glimmerSite);
+        var glimmerDebug = NumericNoticePatch.Adapter(rule);
+        var glimmerCode = PatchProcessor.GetCurrentInstructions(AccessTools.DeclaredMethod(typeof(StatusScreen), nameof(StatusScreen.Show)));
+        Check(Enumerable.Range(0, glimmerCode.Count - 1).Count(i => glimmerCode[i].LoadsConstant(glimmerSite)
+            && glimmerCode[i + 1].Calls(glimmerDebug)) == 1,
+            "The original character sheet glimmer popup lost its exact display binding.");
+        string glimmer = (string)glimmerDebug.Invoke(null, new object[] { "TODOJASON GLIMMER=", "13", glimmerSite });
+        Check(NativeParameterReplacers.StripRoundMarks(glimmer) == (chinese ? "TODOJASON 灵能微光：13" : "TODOJASON GLIMMER=13"),
+            "The glimmer debug popup lost its original value or fallback: " + glimmer);
+        Console.WriteLine("Archived glimmer debug popup: exact character-sheet binding, numeric value and English fallback.");
         var used = new HashSet<string>();
         void Expect(string raw, string key, params (string Name, string Value)[] args)
         {
@@ -501,6 +568,73 @@ internal static partial class QuestPreviewProbe
             sheetQuestion = null;
         }
         System.Console.WriteLine("Classic character sheet: 33 display families, exact header and gender binds, resistance colors and four original attribute purchase branches.");
+    }
+
+    private static bool InspectionWithoutScanner(ref bool __result)
+    {
+        __result = false;
+        return false;
+    }
+
+    private static void VerifyInspectionWounds(bool chinese, string catalog)
+    {
+        string standalone = Path.Combine(Path.GetDirectoryName(catalog), "QudZhBase.Strings.zh.xml");
+        if (!File.Exists(standalone))
+            return;
+        var mod = Blank<ModInfo>();
+        mod.ID = HallelujahJeff.QudZhWorkshopProbe.ScopedStringLoadPatch.ModId;
+        var fixture = new Harmony("qud.zh.inspection.wound.fixture");
+        var saved = XRLCore.Core;
+        var core = Blank<XRLCore>();
+        var game = Blank<XRLGame>();
+        var subject = CookbookObject("Inspection health subject", "fixture creature");
+        subject.SetBlueprint(new GameObjectBlueprint { Name = "Inspection health subject",
+            Tags = new Dictionary<string, string> { ["Creature"] = "" } });
+        subject.Physics = new Physics { ParentObject = subject, Organic = true };
+        var hp = new Statistic(new StatisticBlueprint { Name = "Hitpoints", Minimum = 0, Maximum = 100 })
+            { Name = "Hitpoints", Owner = subject, _Value = 100 };
+        subject.Statistics = new Dictionary<string, Statistic> { ["Hitpoints"] = hp };
+        try
+        {
+            XRLCore.Core = core;
+            core.Game = game;
+            game.Player = new GamePlayer { _Body = CookbookObject("Inspection health player", "fixture observer") };
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(XRL.World.Capabilities.Scanning),
+                    nameof(XRL.World.Capabilities.Scanning.HasScanningFor), new[] { typeof(GameObject), typeof(GameObject) }),
+                prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(InspectionWithoutScanner)));
+            WithProbeStringLayer(chinese, () => new[] { standalone }, () =>
+            {
+                string Show() => XRL.Rules.Strings.WoundLevel(subject);
+                foreach (var (organic, percent, english, localized) in new[] {
+                    (true, 66, "{{G|Fine}}", "{{G|状态良好}}"), (true, 100, "{{Y|Perfect}}", "{{Y|毫发无伤}}"),
+                    (false, 14, "{{r|Badly Damaged}}", "{{r|严重受损}}"),
+                    (false, 15, "{{R|Damaged}}", "{{R|受损}}"), (false, 33, "{{W|Lightly Damaged}}", "{{W|轻度受损}}"),
+                    (false, 66, "{{G|Fine}}", "{{G|略有损伤}}"), (false, 100, "{{Y|Perfect}}", "{{Y|完好}}"),
+                })
+                {
+                    subject.Physics.Organic = organic;
+                    hp.Penalty = 100 - percent;
+                    Check(Show() == (chinese ? localized : english) && subject.hitpoints == percent && subject.baseHitpoints == 100,
+                        "The wound readout changed an original threshold, color or health value: " + Show());
+                }
+                subject.Physics.Organic = true;
+                hp.Penalty = 67;
+                Check(Show() == Strings._S("Rules Strings WoundLevel creature", "{{W|Injured}}"),
+                    "A creature's existing injury label was replaced by the mechanical lookup.");
+                subject.SetIntProperty("NoDamageReadout", 1);
+                Check(Show() == "", "A hidden damage readout showed a wound label.");
+                subject.RemoveIntProperty("NoDamageReadout");
+                subject.Statistics.Clear();
+                Check(Show() == Strings._S("Rules Strings WoundLevel no hp stat", "Undamaged"),
+                    "An object without health stopped using its stock readout.");
+            }, mod, standaloneOnly: true);
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            XRLCore.Core = saved;
+        }
+        Console.WriteLine("Inspection wounds: seven stock creature and mechanical readouts, health thresholds, colors and silent fallback.");
     }
 
     private static void VerifyBodyAndImplant(bool chinese)
@@ -689,6 +823,7 @@ internal static partial class QuestPreviewProbe
             string marked = (chinese ? "=slot|reviewZhBodySlot=" : "=slot=").StartReplace()
                 .SetArgument("slot", "{{Y|right hand}}").ToString();
             Check(marked == (chinese ? "{{Y|右侧手部}}" : "{{Y|right hand}}"), "Body slot lost its side or color: " + marked);
+            VerifyOrdinalBodyPartTemplate(chinese);
             VerifyFungalAndGigantism(chinese);
             System.Console.WriteLine($"Body displays: {(chinese ? "zh" : "en")} five equipment and body slot scenarios.");
         }
@@ -697,6 +832,25 @@ internal static partial class QuestPreviewProbe
             factoryField.SetValue(null, previousFactory);
             bodyParts.SetValue(null, previousParts);
         }
+    }
+
+    private static void VerifyOrdinalBodyPartTemplate(bool chinese)
+    {
+        var body = new Body();
+        var root = body._Body = new BodyPart("Body", "body", "body", body);
+        var first = root.AddPart(new BodyPart("Arm", "left arm", "left arm", body) { Category = 1 }, DoUpdate: false);
+        var second = root.AddPart(new BodyPart("Arm", "left arm", "left arm", body) { Category = 1 }, DoUpdate: false);
+        second.AddPart(new BodyPart("Arm", "left arm", "left arm", body) { Category = 1 }, DoUpdate: false);
+        var authored = new BodyPart { Name = "opal fin", Type = "Fin", Category = 1, IgnorePosition = true };
+        string Raw(BodyPart part) => part.GetOrdinalName();
+        string Bind(BodyPart part, string tag = ":reviewZh")
+            => ("=part.ordinalName" + tag + "=").StartReplace().SetArgument("part", part).ToString();
+        string color = BodyPartCategory.GetColor(1);
+        string Colored(string name) => color == null ? name : "{{" + color + "|" + name + "}}";
+        Check(Bind(first) == (chinese ? Colored("左手臂") : Raw(first)) && Bind(second) == (chinese ? Colored("第2处左手臂") : Raw(second))
+            && Bind(second, "") == Raw(second) && Bind(authored) == Raw(authored) && second.Name == "left arm",
+            "The reviewed ordinal body-part formatter lost its duplicate position, color, fallback or canonical name.");
+        Console.WriteLine("Ordinal body part variable: duplicated limb position, color, and reviewed, untagged and authored rendering.");
     }
 
     private static (int Selection, string Prompt, string[] Choices, bool Escape) fungusMenu;
@@ -741,6 +895,7 @@ internal static partial class QuestPreviewProbe
                 && lastThreatOptions == (' ', false, true, true)
                 && lastThreat == (chinese ? "你没有可供感染的肢体。" + StatusMark : "You have no infectable body parts."),
                 "The original no-infectable-limbs response or popup changed: " + lastThreat);
+            Console.WriteLine("Fungal infection archive: original selected, cancelled, custom and no-contact limb choices.");
             var gigantic = new Gigantism { ParentObject = actor };
             foreach (bool sorting in new[] { false, true })
             foreach (bool named in new[] { false, true })
@@ -770,7 +925,7 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
-    private static void VerifyFactionDetails(bool chinese)
+    private static void VerifyFactionDetails(bool chinese, string catalog)
     {
         var patch = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.FactionRankTextPatch");
         if (patch == null)
@@ -788,17 +943,17 @@ internal static partial class QuestPreviewProbe
         var game = Blank<XRLGame>();
         game.StringGameState = new Dictionary<string, string>();
         game.BooleanGameState = new Dictionary<string, bool>();
-        var player = new GameObject { Render = new Render { DisplayName = "Player" } };
-        GC.SuppressFinalize(player);
+        var player = CookbookObject("FactionAddressPlayerFixture", "Player");
         game.Player = new GamePlayer { _Body = player };
         game.PlayerReputation = new Reputation();
         var bears = new Faction { Name = "Barathrumites", _DisplayName = chinese ? "大熊族" : "Barathrumites" };
         var cult = new Faction { Name = "PlayerCultFixture", _DisplayName = chinese ? "证人会" : "Witnesses" };
+        var mopango = new Faction { Name = "Mopango", DefaultAddress = "Climber" };
         try
         {
             core.Game = game;
             XRLCore.Core = core;
-            table.SetValue(null, new Dictionary<string, Faction> { [bears.Name] = bears, [cult.Name] = cult });
+            table.SetValue(null, new Dictionary<string, Faction> { [bears.Name] = bears, [cult.Name] = cult, [mopango.Name] = mopango });
             fixtureFactionRankEnabled = true;
             Check(bears.GetRankText() == "", "An absent rank was displayed.");
             foreach (var (key, translation) in new[] { ("apprentice", "学徒"), ("disciple", "门徒"), ("journeyfriend", "旅伴"), ("meyvn", "梅文") })
@@ -806,7 +961,9 @@ internal static partial class QuestPreviewProbe
                 game.PlayerReputation.FactionRanks[bears.Name] = key;
                 Check(bears.GetRankText() == (chinese ? "你在大熊族的阶位是「" + translation + "」。" + StatusMark
                         : "You hold the rank of " + key + " among them.")
-                    && game.PlayerReputation.GetFactionRank(bears.Name) == key, "Wrong faction rank label or rank ID: " + bears.GetRankText());
+                    && game.PlayerReputation.GetFactionRank(bears.Name) == key
+                    && bears.GetDisplayRank(key) == (chinese ? translation : key),
+                    "Wrong faction rank label or rank ID: " + bears.GetRankText());
             }
             fixtureFactionRankEnabled = false;
             Check(bears.GetRankText() == "", "The original show-rank option was ignored.");
@@ -820,6 +977,21 @@ internal static partial class QuestPreviewProbe
                     "The original secret branches lost their term, group order, or final marker: " + text);
             }
             System.Console.WriteLine($"Faction screens: {(chinese ? "zh" : "en")} nine native rank and secret scenarios.");
+            bears.RankTerm = "journeyfriend";
+            bears.RankDisplayName[bears.RankTerm] = chinese ? "旅途之友" : "journeyfriend";
+            bears.RankDisplayName["disciple"] = "Authored Bear title";
+            cult.RankDisplayName[bears.RankTerm] = "Custom rank title";
+            string termLabel = XRL.World.Text.Delegates.FactionReplacers.RankTerm(null, bears);
+            Check(termLabel == (chinese ? "旅伴" : "journeyfriend")
+                && bears.GetDisplayRank() == termLabel && bears.RankTerm == "journeyfriend"
+                && bears.GetDisplayRank("disciple") == "Authored Bear title" && bears.GetDisplayRank("Custom rank") == "Custom rank"
+                && cult.GetDisplayRank(bears.RankTerm) == "Custom rank title",
+                "The shared faction rank outlet changed the native fallback or the stored rank term: " + termLabel);
+            System.Console.WriteLine("Shared faction ranks: direct lookup, native rank-term replacer and authored fallbacks.");
+            var bundle = Blank<ModInfo>();
+            bundle.ID = HallelujahJeff.QudZhWorkshopProbe.ScopedStringLoadPatch.ModId;
+            WithProbeStringLayer(chinese, () => new[] { Path.Combine(Path.GetDirectoryName(catalog), "QudZhBase.Strings.zh.xml"), catalog },
+                () => VerifyFactionAddressArchive(chinese, game, player, bears), bundle, standaloneOnly: true);
         }
         finally
         {
@@ -827,5 +999,42 @@ internal static partial class QuestPreviewProbe
             XRLCore.Core = previousCore;
             fixture.Unpatch(setting, prefix);
         }
+    }
+
+    private static void VerifyFactionAddressArchive(bool chinese, XRLGame game, GameObject player, Faction bears)
+    {
+        string Render(string parameter) => ("=factionaddress:" + parameter + "=").StartReplace().ToString();
+        var oldGenders = Gender.Genders;
+        bool secondPerson = Grammar.AllowSecondPerson;
+        string gender = player.GenderName;
+        try
+        {
+            const string fixtureGender = "faction-address-fixture";
+            Gender.Genders = new StringMap<Gender> {
+                [fixtureGender] = new Gender(fixtureGender, _Plural: true, _PersonTerm: "traveler", _FormalAddressTerm: "honored guest"),
+            };
+            Grammar.AllowSecondPerson = false;
+            player.GenderName = fixtureGender;
+            Check(player.IsPlural, "The faction fixture did not enter the stock plurality path.");
+            game.PlayerReputation.FactionRanks[bears.Name] = "journeyfriend";
+            Check(Render("Barathrumites") == (chinese ? "旅伴" : Grammar.Pluralize("journeyfriend"))
+                && game.PlayerReputation.GetFactionRank(bears.Name) == "journeyfriend",
+                "The native faction placeholder lost the registered rank or changed its stored ID.");
+            game.PlayerReputation.FactionRanks[bears.Name] = "disciple";
+            Check(Render("Barathrumites:singular") == (chinese ? "Authored Bear title" : "disciple"),
+                "The faction address lost the configured Barathrumite rank label.");
+            Check(Render("Mopango") == (chinese ? "攀登者" : Grammar.Pluralize("Climber"))
+                && Render("UnlistedAddressFixture:singular:wayfarer") == "wayfarer"
+                && Render("UnlistedAddressFixture:singular:formal") == player.formalAddressTerm
+                && Render("UnlistedAddressFixture:singular") == player.personTerm,
+                "The native faction placeholder changed its default address, fallback argument or formal option.");
+        }
+        finally
+        {
+            player.GenderName = gender;
+            Grammar.AllowSecondPerson = secondPerson;
+            Gender.Genders = oldGenders;
+        }
+        Console.WriteLine("Faction addresses: native rank title, Mopango default, formal and authored fallback, stored identity and English plurality.");
     }
 }

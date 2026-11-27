@@ -25,10 +25,41 @@ PLACE_NAMED = "QudL10n.RightPanelLog.LOC-006310"
 PLACE_NAME_RECORDS = "QudL10n.LOC-006305"
 QUEST_NARRATIVE = "QudNativeReview Quest "
 QUEST_NARRATIVE_ELEMENTS = "QudL10n.QuestJournal.Narrative Element Fallback"
+INVESTIGATION_EVIDENCE = "QudL10n.DialogueFaction.InvestigationEvidence"
+INVESTIGATION_EVIDENCE_ALIASES = {
+    "For weeks and weeks, Kesehind was so quiet, but now he's talking more than ever! He's so loud!":
+        "一连好几周，凯塞金德一声不吭，可现在他话比以前都多！他太吵了！",
+    "Did you see Kesehind's armor? He always used to wear hand-me-downs from the scouts, but what he's wearing now looks brand new!":
+        "你看见凯塞金德的盔甲了吗？他以前总穿斥候们传下来的旧货，可现在这身看着崭新！",
+    "I've heard that there is an outbreak of glotrot in the kendren villages outside of Bey Lah. Now I want to leave here even less!":
+        "我听说贝拉赫城外的肯德伦村落爆发了腐舌症。现在我就更不想离开这儿了！",
+    "One of Bey Lah's scouts heard a fight in the watervine paddies, indicating recent violence.":
+        "贝拉赫的一名斥候在水藤田里听到了打斗，说明近期有暴力事件。",
+}
 FINALIZE_ENTRY = "Journal - Finalize entry text"
 SPREAD_STEPS = "QudL10n.LOC-012325"
 SPREAD_NOTICE = "QudL10n.RightPanelLog.SpreadKlanq"
 SPREAD_STORY = "QudL10n.QuestJournal.SpreadKlanq"
+BUDDED_CLONE_ENTRY = ("Cloning Accomplishment", "On the =day= of =month=, you multiplied.")
+ABANDON_HOPE_ENTRY = ("Core AbandonHope Accomplishment", "On the =day= of =month=, you abandoned all hope.")
+BUDDED_CLONE_GOSPEL = (
+    "Cloning Accomplishment gospelText",
+    "In =year=, while traveling near =landmark.nearest=, =name= created a simulacrum of =player.reflexive= for the purpose of faking chariot accidents.",
+)
+PAX_LIMB_STORIES = {
+    "QudL10n.LOC-001129": {
+        "Popup": "The infected crust of skin on your ",
+        "Text": "To the dismay of fungi everywhere, you cured the Pax Klanq infection on your ",
+        "Mural": "Bless the ",
+        "Gospel": "While traveling around ",
+    },
+    "QudL10n.LOC-001676": {
+        "Popup": "You've contracted ",
+        "Text": "You contracted ",
+        "Mural": "In a show of unprecedented solidarity with fungi, ",
+        "Gospel": "While traveling around ",
+    },
+}
 CLASSIC_DISPLAYS = {
     CLASSIC: ("[ {{W|Journal}} ]", "Exit", "Tabs", "Delete", " {{W|del}} - Delete ", "AddDelete", "RenameAction",
               "RenamePlace", "Enter a name for this location.", "Entry text", "Are you sure you want to delete this entry?"),
@@ -68,6 +99,16 @@ def add(catalog, merged):
     write(OBSERVATION, MAQQOM_TEXT, reviewed(OBSERVATION, MAQQOM_TEXT))
     write("Journal - Observations", BRIGHTSHEOL_DREAM, reviewed("QudL10n.QuestJournal.SavedObservation", BRIGHTSHEOL_DREAM) + MARK)
     write(FINALIZE_ENTRY, "=text|capitalize=", reviewed(FINALIZE_ENTRY, "=text|capitalize="))
+    for key in (BUDDED_CLONE_ENTRY, ABANDON_HOPE_ENTRY):
+        dated = reviewed(*key).replace("=day:reviewZh:afterMonth=", "=reviewZhMonthDay=")
+        if "=reviewZhMonthDay=" not in dated:
+            raise ValueError(f"The journal template lost its calendar day binding: {key[0]}")
+        write(*key, dated + MARK)
+    clone_gospel = current[BUDDED_CLONE_GOSPEL]
+    gospel = value(clone_gospel)
+    if "=landmark.nearest=" not in gospel:
+        raise ValueError("The budding gospel template lost its nearest landmark binding.")
+    clone_gospel.set("Value", gospel.replace("=landmark.nearest=", "=landmark.nearest|reviewZhWithoutMark=") + MARK)
     for key, text in (("weddingConditions", "在众人的祝福中"), ("adjectives", "过人"), ("practices", "举行仪式")):
         write(QUEST_NARRATIVE_ELEMENTS, key, text)
     for scope, key in source:
@@ -83,7 +124,13 @@ def add(catalog, merged):
             original = reviewed(scope, key)
             text = original.replace("贝拉赫", "贝拉").replace("凯塞金德", "凯塞欣德").replace("贝拉城外", "贝拉以外")
             trimmed = text.rstrip()
-            write(scope, key, trimmed + MARK + text[len(trimmed):] if text != original else text)
+            rendered = trimmed + MARK + text[len(trimmed):] if text != original else text
+            write(scope, key, rendered)
+            if (re.fullmatch(r"KithAndKinGameState (?:ItemClue|RumorClue) \d+", scope)
+                    or "RumorClueConvo" in scope or scope == "KithAndKinGameStateRumorClue Convo 6"):
+                write(INVESTIGATION_EVIDENCE, key, rendered)
+                if key in INVESTIGATION_EVIDENCE_ALIASES:
+                    write(INVESTIGATION_EVIDENCE, INVESTIGATION_EVIDENCE_ALIASES[key], rendered)
         elif scope in {SPREAD_STEPS, SPREAD_NOTICE, SPREAD_STORY}:
             text = reviewed(scope, key)
             if scope == SPREAD_STORY:
@@ -91,8 +138,16 @@ def add(catalog, merged):
             if scope == SPREAD_STEPS and "=depth=" in text:
                 text = "在地下至少 =depth= 层的位置喷洒克兰克孢子。"
             write(scope, key, text.rstrip() + MARK + text[len(text.rstrip()):])
+    for scope, fields in PAX_LIMB_STORIES.items():
+        for output, prefix in fields.items():
+            [key] = [key for context, key in source if context == scope and key.startswith(prefix)]
+            text = reviewed(scope, key).replace("=limbName|reviewZhBodySlot=", "=limb.ordinalName:reviewZh=")
+            write(scope, output, text + MARK)
     for label in ("Locations", RUMOR, "Chronology", "General Notes", "Recipes"):
         write(TAB, label, reviewed(TAB, label))
+    dynamic = "QudL10n Journal Dynamic Ruler Tab"
+    ruler_tab = "=term= Histories"
+    write(dynamic, ruler_tab, reviewed(dynamic, ruler_tab) + MARK)
     for scope, raw in ((REVEAL, "Observation"), (CHAVVAH, "You discover =note.text|initLowerIfArticle=!"),
                        (SHARE, "The location of =note.text|lowerArticles=")):
         write(scope, raw, reviewed(scope, raw) + MARK)

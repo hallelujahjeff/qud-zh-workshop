@@ -10,6 +10,8 @@ MOVEMENT = "QudL10n.RightPanelLog.MovementConfirmation"
 PANEL = "QudL10n.RightPanelLog.LOC-"
 BLOCKED = PANEL + "000837"
 REJECTED = PANEL + "014313"
+FLEE_NOTICE = ("QudL10n.LOC-014496", "You are fleeing from =target.exactIndefiniteName:reflexive=!")
+DROP_OFF_NOTICE = ("QudL10n.LOC-014498", "=actor.Does:drop= =item.exactIndefiniteName= down =destination.exactDefiniteName=.")
 PREPARED = "QudL10n.ItemEquipment.PreparedMovement"
 SHAFT_FALL = "QudL10n.RightPanelLog.ShaftFall"
 SHAFT_JUMP = "QudL10n.WorldExploration.JumpPrompt"
@@ -87,4 +89,10 @@ def add_movement_notices(catalog, merged):
     for key, position in (("InPath", "in"), ("NearPath", "near")):
         localized = CLEAN.sub("", value(sources["QudL10n.LOC-014340", f"you are {position} the path of {source_token}"]))
         add(PREPARED, key, localized.replace(f" {source_token} ", "=source="), mark=False)
+    flee = CLEAN.sub("", value(sources[FLEE_NOTICE]))
+    add(*FLEE_NOTICE, flee.replace("=target.exactIndefiniteName:reflexive|reviewZhReference=",
+                                  "=targetName|reviewZhReference|reviewZhWithoutMark="))
+    drop = CLEAN.sub("", value(sources[DROP_OFF_NOTICE]))
+    add(*DROP_OFF_NOTICE, drop.replace("=actor.name=", "=actor=")
+        .replace("=item.name=", "=item|reviewZhReference=").replace("=destination.name=", "=destination|reviewZhReference="))
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)

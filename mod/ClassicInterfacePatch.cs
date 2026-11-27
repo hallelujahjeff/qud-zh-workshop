@@ -1274,6 +1274,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static string DanceChoice(string prefix, string ritual)
             => Frame(Dance, "RitualChoice", ("ritual", ClassicInterfaceText.Compact(Dance, ritual))) ?? prefix + ritual;
 
+        private const string DancePhasePrefix = "&KDebug: Dance Phase Ends Positive:";
+
+        private static string DancePhase(string prefix, string passed, string separator, string failed)
+            => Frame(Log + "LOC-004643", DancePhasePrefix + "=number1= Negative:=number2=",
+                ("number1", passed), ("number2", failed)) ?? string.Concat(prefix, passed, separator, failed);
+
         private static string Achievement(string prefix, string id)
             => Frame(Log + "LOC-006497", "Unlocked", ("achievement", id ?? "")) ?? prefix + id;
 
@@ -1331,6 +1337,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     break;
                 case nameof(DanceRitualOpponent.HandleEvent):
                     Bind(code, code.FindIndex(op => op.LoadsConstant("&KDebug: Angor chooses ")), ConcatTwo, nameof(DanceChoice));
+                    var concatPhase = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat),
+                        new[] { typeof(string), typeof(string), typeof(string), typeof(string) });
+                    Bind(code, code.FindIndex(op => op.LoadsConstant(DancePhasePrefix)), concatPhase, nameof(DancePhase));
                     break;
                 case nameof(AchievementManager.AchievementWishes.DebugUnlockAnyAchievement):
                     Bind(code, code.FindIndex(op => op.LoadsConstant("Unlocked Achievement: ")), ConcatTwo, nameof(Achievement));
@@ -2623,6 +2632,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch(typeof(LeftSideCategory), nameof(LeftSideCategory.setData))]
     internal static class SideCategoryNamesPatch
     {
+        private static string Keybind(KeybindCategoryRow row)
+            => row.CategoryDescription == row.CategoryId
+                ? ClassicInterfaceText.Find("QudL10n Keybind Category Display", row.CategoryId) ?? row.CategoryDescription
+                : row.CategoryDescription;
+
         private static string Help(HelpDataRow row)
             => QuestText.IsChinese && !string.IsNullOrEmpty(row.Description) ? row.Description : row.CategoryId;
 
@@ -2633,13 +2647,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             var help = AccessTools.DeclaredField(typeof(HelpDataRow), nameof(HelpDataRow.CategoryId));
             var category = AccessTools.DeclaredField(typeof(OptionsDataRow), nameof(OptionsDataRow.CategoryId));
+            var keybind = AccessTools.DeclaredField(typeof(KeybindCategoryRow), nameof(KeybindCategoryRow.CategoryDescription));
             foreach (var instruction in instructions)
             {
-                if (instruction.LoadsField(help) || instruction.LoadsField(category))
+                string adapter = instruction.LoadsField(help) ? nameof(Help)
+                    : instruction.LoadsField(category) ? nameof(Options)
+                    : instruction.LoadsField(keybind) ? nameof(Keybind) : null;
+                if (adapter != null)
                 {
                     instruction.opcode = OpCodes.Call;
-                    instruction.operand = AccessTools.DeclaredMethod(typeof(SideCategoryNamesPatch),
-                        Equals(instruction.operand, help) ? nameof(Help) : nameof(Options));
+                    instruction.operand = AccessTools.DeclaredMethod(typeof(SideCategoryNamesPatch), adapter);
                 }
                 yield return instruction;
             }
@@ -2808,6 +2825,49 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                         Equals(op.operand, category) ? nameof(ClassicKeyMappingPatch.Category) : nameof(ClassicKeyMappingPatch.Command)).MoveLabelsFrom(op);
                 yield return op;
             }
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class ModernKeybindPromptPatch
+    {
+        private static readonly MethodBase Remove = AccessTools.AsyncMoveNext(
+            AccessTools.DeclaredMethod(typeof(KeybindsScreen), nameof(KeybindsScreen.HandleMenuOption)));
+        private static readonly MethodBase Conflict = AccessTools.AsyncMoveNext(
+            AccessTools.DeclaredMethod(typeof(KeybindsScreen), nameof(KeybindsScreen.ConfirmDynamicConflictBind)));
+        private static readonly MethodBase StaticConflict = AccessTools.AsyncMoveNext(
+            AccessTools.DeclaredMethod(typeof(KeybindsScreen), nameof(KeybindsScreen.ConfirmConflictBind)));
+        private static readonly MethodBase Rebind = AccessTools.AsyncMoveNext(
+            AccessTools.DeclaredMethod(typeof(KeybindsScreen), nameof(KeybindsScreen.HandleRebindAsync),
+                new[] { typeof(GameCommand), typeof(int), typeof(ControlManager.InputDeviceType) }));
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] { Remove, Conflict, StaticConflict, Rebind };
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var display = AccessTools.DeclaredField(typeof(GameCommand), nameof(GameCommand.DisplayText));
+            var bind = AccessTools.DeclaredMethod(typeof(ReplaceBuilder), nameof(ReplaceBuilder.SetArgument),
+                new[] { typeof(string), typeof(object), typeof(bool) });
+            var color = AccessTools.DeclaredMethod(typeof(global::Extensions), "Color", new[] { typeof(string), typeof(string) });
+            var add = AccessTools.DeclaredMethod(typeof(XRL.Collections.Rack<string>), "Add", new[] { typeof(string) });
+            var required = AccessTools.DeclaredMethod(typeof(KeybindsScreen), "RequiredConflictBind", new[] { typeof(string), typeof(string) });
+            var confirm = AccessTools.DeclaredMethod(typeof(KeybindsScreen), "ConfirmConflictBind",
+                new[] { typeof(string), typeof(List<GameCommand>), typeof(string) });
+            bool MatchesTail(int i)
+            {
+                if (original == Rebind)
+                    return code[i + 1].Calls(required) || code[i + 1].Calls(confirm);
+                if (original == Remove)
+                    return code[i - 2].LoadsConstant("commandText") && code[i + 1].LoadsConstant(0) && code[i + 2].Calls(bind);
+                return code[i + 1].LoadsConstant("C") && code[i + 2].Calls(color) && code[i + 3].Calls(add);
+            }
+            var sites = Enumerable.Range(2, code.Count - 5).Where(i => code[i].LoadsField(display)
+                && PlaceNameGenerationPatch.Unlabelled(code[i + 1]) && MatchesTail(i)).ToArray();
+            if (sites.Length == (original == Rebind ? 2 : 1))
+                foreach (int site in sites.Reverse())
+                    code.Insert(site + 1, CodeInstruction.Call(typeof(ClassicKeyMappingPatch), nameof(ClassicKeyMappingPatch.Command)));
+            return code;
         }
     }
 }

@@ -45,6 +45,7 @@ from movement_notice_catalog import add_movement_notices
 from enclosure_catalog import add_enclosure
 from damage_death_catalog import add as damage_death_catalog
 from special_death_catalog import DAMAGE_TYPES_XML, add as special_death_catalog, damage_message_overlay
+from standalone_resources import load_bundle, overlay_xml
 
 
 ROOT = Path(__file__).resolve().parent
@@ -132,6 +133,9 @@ def package(folder, payload, optional_outputs=(), *, stage_only=False):
     if stage_only:
         return
 
+    if folder == "QudZhHarmonyPreview":
+        subprocess.run([sys.executable, "-X", "utf8", ROOT / "tools/verify_game_compiler.py", "--preview", target],
+                       cwd=ROOT, check=True)
     archive = DIST / f"{folder}.zip"
     with TemporaryDirectory(dir=DIST) as working:
         temporary = Path(working) / archive.name
@@ -147,8 +151,13 @@ def package(folder, payload, optional_outputs=(), *, stage_only=False):
 def verify_stage(args):
     preview = STAGING / "QudZhHarmonyPreview"
     commands = {
+        "game-compiler": [ROOT / "tools/verify_game_compiler.py"],
         f"regression-{args.verify_stage}": [ROOT / "tests/verify_quest_preview.py", "--language", args.verify_stage],
     }
+    if args.language_fixture:
+        commands[f"regression-{args.verify_stage}"] += ["--language-fixture", args.language_fixture.resolve()]
+    if args.archive_effect_inventory:
+        commands[f"regression-{args.verify_stage}"] += ["--archive-effect-inventory", args.archive_effect_inventory.resolve()]
     if args.verify_stage == "both":
         commands["template-replay"] = [
             ROOT / "tools/verify_native_parameter_replay.py",
@@ -190,6 +199,10 @@ def main():
     parser.add_argument("--verify-stage", choices=("zh", "both"),
                         help="Stage the Harmony preview with workspace defaults and verify it offline. "
                              "Both runs bilingual regression and template replay.")
+    parser.add_argument("--language-fixture", type=Path,
+                        help="Fingerprint-matched unmerged reference files for the build and comparative offline regression.")
+    parser.add_argument("--archive-effect-inventory", type=Path,
+                        help="Use a verified fixed effect table in --verify-stage regression.")
     args = parser.parse_args()
     if args.verify_stage:
         research = ROOT.parent / "LocalizationResearch/LocalizationResearch"
@@ -226,8 +239,10 @@ def main():
                              (MOD / "ThreatNoticePatch.cs").read_bytes(),
                              (MOD / "NumericNoticePatch.cs").read_bytes(),
                              (MOD / "PlaceDisplayPatch.cs").read_bytes(),
+                             (MOD / "LandmarkDirectionsArchivePatch.cs").read_bytes(),
                              (MOD / "CyberneticsTerminalDisplayPatch.cs").read_bytes(),
                              (MOD / "JournalNoteDisplayPatch.cs").read_bytes(),
+                             (MOD / "JournalHistoryFinishArchivePatch.cs").read_bytes(),
                              (MOD / "MissileNoticePatch.cs").read_bytes(), (MOD / "NarrativeRoutePatch.cs").read_bytes(),
                              generated, numeric, missile, narrative))
         print(f"Selected {fixed_count} fixed-output candidates for stock IL verification.")
@@ -244,13 +259,14 @@ def main():
         catalog, variant_count = add_variant_names(args.quest_release, catalog)
         source = b"\n".join((source, (MOD / "MutationVariantPatch.cs").read_bytes()))
         stock_data = ROOT.parent / "CoQ_Data/StreamingAssets/Base"
-        overlay, mutation_counts = mutation_catalog(args.native_review, stock_data)
+        overlay, mutation_counts = mutation_catalog(args.native_review, stock_data, args.language_fixture)
         native_payload[MUTATION_XML] = overlay
         print(f"Mutation increment: {mutation_counts['description']} descriptions, "
               f"{mutation_counts['leveltext']} level templates, {mutation_counts['mutation']} entries, "
               f"{mutation_counts['category']} category label changes, {variant_count} variant display resources.")
-        catalog, embark, choices, counts = chargen_catalog(args.quest_release, args.native_review, stock_data, catalog)
-        source = b"\n".join((source, (MOD / "ChargenDisplayPatch.cs").read_bytes(), (MOD / "CharacterSheetPatch.cs").read_bytes()))
+        catalog, embark, choices, counts = chargen_catalog(args.quest_release, args.native_review, stock_data, catalog, args.language_fixture)
+        source = b"\n".join((source, (MOD / "ChargenDisplayPatch.cs").read_bytes(), (MOD / "CharacterSheetPatch.cs").read_bytes(),
+                             (MOD / "InspectionWoundArchivePatch.cs").read_bytes()))
         native_payload[EMBARK_XML] = embark
         print(f"Character creation increment: {choices} customization labels, 2 other strings, "
               + ", ".join(f"{count} {group} entries" for group, count in counts.items()) + ".")
@@ -260,28 +276,59 @@ def main():
                              (MOD / "EffectDetailsDisplayPatch.cs").read_bytes()))
         print("Ability and status resources: "
               + ", ".join(f"{count} {group}" for group, count in status_counts.items()) + ".")
-        effect_xml, static_effects, rich_effects = effect_template_catalog(args.quest_release, args.native_review, stock_data)
+        effect_xml, static_effects, rich_effects = effect_template_catalog(args.quest_release, args.native_review, stock_data, args.language_fixture)
         native_payload[EFFECT_XML] = effect_xml
         print(f"Native effect details: {static_effects} fixed and {rich_effects} structured templates.")
-        ability_xml, revised_abilities, restored_abilities = ability_template_catalog(args.quest_release, args.native_review, stock_data)
+        ability_xml, revised_abilities, restored_abilities = ability_template_catalog(args.quest_release, args.native_review, stock_data, args.language_fixture)
         native_payload[ABILITY_XML] = ability_xml
-        source = b"\n".join((source, (MOD / "AbilityTemplateDisplayPatch.cs").read_bytes()))
+        source = b"\n".join((source, (MOD / "AbilityTemplateDisplayPatch.cs").read_bytes(),
+                             (MOD / "ModernSkillStatsArchivePatch.cs").read_bytes()))
         print(f"Native abilities: {revised_abilities} reviewed descriptions and {restored_abilities} restored fixed descriptions.")
         if (args.quest_release / "skills-verification.json").is_file():
             native_payload[SKILL_XML], skill_count = reviewed_skill_overlay(args.quest_release, args.merged_resources)
             print(f"Native skill descriptions: {skill_count} reviewed rows.")
-        catalog, warning_rules, warnings, self_targets = ability_lifecycle_catalog(args.quest_release, args.native_review, catalog)
-        source = b"\n".join((source, (MOD / "AbilityLifecyclePatch.cs").read_bytes(), warning_rules))
+        catalog, warning_rules, warnings, self_targets = ability_lifecycle_catalog(
+            args.quest_release, args.native_review, catalog, args.language_fixture)
+        source = b"\n".join((source, (MOD / "AbilityLifecyclePatch.cs").read_bytes(),
+                             (MOD / "JumpAbilityDisplayPatch.cs").read_bytes(), warning_rules))
         print(f"Ability warnings: {warnings} fixed display sites and {self_targets} self-target prompts.")
         catalog, native_sites, native_templates = native_template_catalog(
             args.merged_resources, args.quest_release, args.fixed_audit, args.native_review, catalog)
         source = b"\n".join((source, (MOD / "NativeTemplatePatch.cs").read_bytes(),
                              (MOD / "NativeParameterReplacers.cs").read_bytes(),
                              (MOD / "DescriptionDisplayPatch.cs").read_bytes(),
+                             (MOD / "ArchiveNameProjectionPatch.cs").read_bytes(),
+                             (MOD / "ArchiveStockItemNameProjectionPatch.cs").read_bytes(),
+                             (MOD / "DescriptionWithArchivePatch.cs").read_bytes(),
+                             (MOD / "GameObjectUnitArchivePatch.cs").read_bytes(),
+                             (MOD / "UnitDetailArchiveDisplayPatch.cs").read_bytes(),
+                             (MOD / "ArchiveRequirementDisplayPatch.cs").read_bytes(),
+                             (MOD / "GolemRuleLineArchivePatch.cs").read_bytes(),
+                             (MOD / "CodaShrineNameArchivePatch.cs").read_bytes(),
+                             (MOD / "InvestigationRitualArchivePatch.cs").read_bytes(),
+                             (MOD / "PartStatAndTargetArchivePatch.cs").read_bytes(),
+                             (MOD / "CreaturePartArchivePatch.cs").read_bytes(),
+                             (MOD / "MutationAndDateArchivePatch.cs").read_bytes(),
+                             (MOD / "NativeAddressDateArchivePatch.cs").read_bytes(),
+                             (MOD / "NativeDescriptionDirectionArchivePatch.cs").read_bytes(),
+                             (MOD / "NativeTextFilterArchivePatch.cs").read_bytes(),
+                             (MOD / "NativeKeyAndNumberArchivePatch.cs").read_bytes(),
+                             (MOD / "SkillDisplayNameArchivePatch.cs").read_bytes(),
+                             (MOD / "EquipmentCommandArchivePatch.cs").read_bytes(),
+                             (MOD / "EnergyCostAndTonicArchivePatch.cs").read_bytes(),
+                             (MOD / "CooldownRulesArchivePatch.cs").read_bytes(),
+                             (MOD / "EaterUrnArchiveDisplayPatch.cs").read_bytes(),
                              (MOD / "UpstreamLookupReplacers.cs").read_bytes(),
+                             (MOD / "GrammarArchiveDisplayPatch.cs").read_bytes(),
                              (MOD / "RecipeNamePatch.cs").read_bytes(),
                              (MOD / "SpiceDrawPatch.cs").read_bytes(),
                              (MOD / "HistoricJournalPatch.cs").read_bytes(),
+                             (MOD / "VillageGospelArchivePatch.cs").read_bytes(),
+                             (MOD / "JournalSortArchivePatch.cs").read_bytes(),
+                             (MOD / "PsychicGlimmerPatch.cs").read_bytes(),
+                             (MOD / "ArchiveJournalDisplayPatch.cs").read_bytes(),
+                             (MOD / "ProselytizedArchivePatch.cs").read_bytes(),
+                             (MOD / "RebukeJournalDisplayPatch.cs").read_bytes(),
                              (MOD / "FarmNamePatch.cs").read_bytes(),
                              (MOD / "MoveConfirmationPatch.cs").read_bytes()))
         print(f"Native parameter templates: {native_templates} resources across {native_sites} display sites.")
@@ -303,10 +350,12 @@ def main():
                              (MOD / "PlayerTurnDisplayPatch.cs").read_bytes(), player_turn_labels,
                              (MOD / "ClassicInterfacePatch.cs").read_bytes(), (MOD / "OptionsDisplayPatch.cs").read_bytes(),
                              (MOD / "BelongingsDisplayPatch.cs").read_bytes(), (MOD / "StartupDisplayPatch.cs").read_bytes(), loading_labels))
+        source = b"\n".join((source, (MOD / "InventoryOptionsPromptPatch.cs").read_bytes()))
         print(f"Map secret labels: {secret_labels} reviewed resources.")
         spice_rules, catalog = chronicle_spice_catalog(
             args.quest_release, args.fixed_audit, catalog, native_payload[SPICE_OUTPUT])
-        source = b"\n".join((source, (MOD / "ChronicleSpicePatch.cs").read_bytes(), (MOD / "ItemNamingDisplayPatch.cs").read_bytes(), spice_rules))
+        source = b"\n".join((source, (MOD / "ChronicleSpicePatch.cs").read_bytes(), (MOD / "AnnalItemNamePatch.cs").read_bytes(),
+                              (MOD / "ItemNamingDisplayPatch.cs").read_bytes(), spice_rules))
         catalog, effect_panel_rules = status_notice_catalog(catalog, args.merged_resources, args.quest_release, args.fixed_audit)
         catalog = journal_note_catalog(catalog, args.merged_resources)
         catalog = liquid_notice_catalog(catalog, args.merged_resources)
@@ -332,6 +381,7 @@ def main():
                              (MOD / "CombatNoticePatch.cs").read_bytes(),
                              (MOD / "MeleeNoticePatch.cs").read_bytes(),
                              (MOD / "DeploymentNamePatch.cs").read_bytes(),
+                             (MOD / "WorldgenArchiveDisplayPatch.cs").read_bytes(),
                              (MOD / "FoodAndMenuDisplayPatch.cs").read_bytes(),
                              (MOD / "LiquidNoticePatch.cs").read_bytes(),
                              (MOD / "RewardAndSpeechPatch.cs").read_bytes(),
@@ -343,16 +393,22 @@ def main():
                              (MOD / "EndGameDisplayPatch.cs").read_bytes(),
                              (MOD / "CreatureNoticePatch.cs").read_bytes(),
                              (MOD / "SecretAndReplicaPatch.cs").read_bytes(),
+                             (MOD / "SpeechAccessibilityArchivePatch.cs").read_bytes(),
                              (MOD / "ConsumedDeathPatch.cs").read_bytes(),
                              (MOD / "DamageDeathPatch.cs").read_bytes(),
                              (MOD / "SpecialDeathPatch.cs").read_bytes(),
                              (MOD / "CampfireIngredientPatch.cs").read_bytes(),
                              (MOD / "MarkovTitlePatch.cs").read_bytes(),
-                             (MOD / "MarkovBookDisplayPatch.cs").read_bytes()))
+                             (MOD / "MarkovBookDisplayPatch.cs").read_bytes(),
+                             (MOD / "MarkovPageRenderArchivePatch.cs").read_bytes()))
     manifest = json.loads((MOD / "manifest.json").read_text(encoding="utf-8"))
     manifest.pop("PreviewImage")
-    # ModInfo strips punctuation other than underscores from the manifest ID before resolving dependencies.
-    manifest["LoadAfter"] = ["sebastianwei_qudcn"]
+    bundled = {}
+    if args.native_review:
+        merged_xml, _ = load_bundle(args.merged_resources)
+        bundled = {f"QudZhBase.{name}": overlay_xml(data, harmony_preview=True) for name, data in merged_xml.items()}
+    else:
+        manifest["LoadAfter"] = ["sebastianwei_qudcn"]
     coverage = "任务日志、完成及经验提示"
     if dialogue_count:
         coverage += "、剧情对话"
@@ -360,13 +416,15 @@ def main():
         coverage += "、固定与数值提示、射击中断及命中、地点及日志"
     if native_payload:
         coverage += "、变异说明及选择、角色创建、能力与状态"
-    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.260.0",
+    requirement = "自带简体中文资源。请启用脚本模组。" if bundled else "需要启用脚本模组及提供 zh 的语言包。"
+    manifest.update(ID="hallelujahjeff_qud_zh_harmony_preview", Version="0.262.2",
                     Title="卡德洞窟简体中文 Harmony 预览",
-                    Description=f"2.0.212.32 本地测试。汉化{coverage}，需要启用脚本模组及提供 zh 的语言包。")
+                    Description=f"2.0.212.32 本地测试。汉化{coverage}。{requirement}")
     package("QudZhHarmonyPreview", {
         "manifest.json": (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8"),
         "QuestDisplayPatch.cs": source,
         "Strings.Quests.zh.xml": catalog,
+        **bundled,
         **native_payload,
     }, optional_outputs=(MUTATION_XML, EMBARK_XML, EFFECT_XML, ABILITY_XML, SPICE_OUTPUT, DAMAGE_TYPES_XML, MANUAL_XML,
                          "Naming.QudZhHeroTitles.zh.xml"),

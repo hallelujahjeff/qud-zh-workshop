@@ -20,10 +20,178 @@ using XRL.World;
 using XRL.World.Effects;
 using XRL.World.Parts;
 using XRL.World.Parts.Skill;
+using XRL.World.Text.Delegates;
 
 internal static partial class QuestPreviewProbe
 {
     private static Dictionary<GameObject, string> missileNames;
+
+    private static List<GameObject> rifleNoticeWeapons;
+    private static List<string> rifleNoticeSounds;
+    private static List<bool> rifleNoticeKeyReads;
+    private static (GameObject Actor, FireType Type)? rifleNoticeFire;
+
+    private sealed class RifleNoticeBlocked : IPart
+    {
+        public override bool WantEvent(int ID, int cascade) => ID == PooledEvent<CheckReadyToFireEvent>.ID || base.WantEvent(ID, cascade);
+        public override bool HandleEvent(CheckReadyToFireEvent E) => false;
+    }
+
+    private static bool RifleNoticeWeapons(ref List<GameObject> __result)
+    {
+        __result = rifleNoticeWeapons;
+        return false;
+    }
+
+    private static bool RifleNoticeSound(string Clip)
+    {
+        Check(lastPopup == null, "The original no-ammo sound did not precede the reload popup.");
+        rifleNoticeSounds.Add(Clip);
+        return false;
+    }
+
+    private static bool RifleNoticeKey(string __0, bool __1, ref string __result)
+    {
+        Check(__0 == "CmdReload", "The original alternate fire asked for a different key binding: " + __0);
+        rifleNoticeKeyReads.Add(__1);
+        __result = __1 ? "Shift-R" : "R";
+        return false;
+    }
+
+    private static bool RifleNoticeCommandKey(VariableContext Context, ref string __result)
+    {
+        __result = ControlManager.getCommandInputDescription(Context.GetParameter(0), Options.ModernUI, allowAlt: false);
+        return false;
+    }
+
+    private static bool RifleNoticeFire(GameObject Attacker, GameObject AimedAt, Cell TargetCell, FireType FireType, ref bool __result)
+    {
+        Check(rifleNoticeFire == null && AimedAt == null && TargetCell == null, "Alternate fire changed the original targeting arguments.");
+        rifleNoticeFire = (Attacker, FireType);
+        __result = true;
+        return false;
+    }
+
+    private static void VerifyRifleReloadNotices(bool chinese, string directory)
+    {
+        var previous = (XRLCore.Core, Options.ModernUI, Gender.Genders, lastPopup, nativeStatusLifecycle);
+        var core = Blank<XRLCore>();
+        core.Game = Blank<XRLGame>();
+        core.Game.RegisteredEvents = EventRegistry.Get();
+        core.Game.Player = new GamePlayer();
+        var fixture = new Harmony("hallelujahjeff.qud.zh.rifle-reload-notices");
+        var glyphs = (StringMap<TextConstants.GlyphData>)AccessTools.DeclaredField(typeof(TextConstants), "_Glyphs").GetValue(null);
+        bool addedPenetration = glyphs.TryAdd("PV", new TextConstants.GlyphData { Name = "PV", Glyph = "→", Color = "c" });
+        bool addedDamage = glyphs.TryAdd("Damage", new TextConstants.GlyphData { Name = "Damage", Glyph = "♥", Color = "r" });
+        void Hook(MethodBase target, string handler) => fixture.Patch(target,
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), handler)));
+        GameObject Make(string id, string name)
+        {
+            var obj = CookbookObject(id, name);
+            AccessTools.Field(typeof(GameObjectBlueprint), "_Proper").SetValue(obj.GetBlueprint(), false);
+            obj.GenderName = "neuter";
+            obj.Physics = new Physics { ParentObject = obj };
+            return obj;
+        }
+        GameObject Weapon(string id, string name, string skill, IPart loader = null)
+        {
+            var weapon = Make(id, name);
+            weapon.SetStringProperty("NoAmmoSound", id);
+            weapon.AddPart(new MissileWeapon { ParentObject = weapon, Skill = skill }, DoRegistration: false);
+            if (loader != null)
+            {
+                loader.ParentObject = weapon;
+                weapon.AddPart(loader, DoRegistration: false);
+            }
+            return weapon;
+        }
+        try
+        {
+            XRLCore.Core = core;
+            nativeStatusLifecycle = true;
+            Gender.Genders = new StringMap<Gender> { ["neuter"] = new Gender("neuter", _Subjective: "it", _Objective: "it") };
+            var player = Make("Rifle notice player", "traveler");
+            var npc = Make("Rifle notice NPC", "witness");
+            core.Game.Player._Body = player;
+            var sound = AccessTools.DeclaredMethod(typeof(SoundManager), nameof(SoundManager.PlaySound), new[] {
+                typeof(string), typeof(float), typeof(float), typeof(float), typeof(SoundRequest.SoundEffectType), typeof(float),
+            });
+            Hook(sound, nameof(RifleNoticeSound));
+            Hook(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.GetMissileWeapons)), nameof(RifleNoticeWeapons));
+            Hook(AccessTools.DeclaredMethod(typeof(ControlManager), nameof(ControlManager.getCommandInputDescription)), nameof(RifleNoticeKey));
+            Hook(AccessTools.DeclaredMethod(typeof(VariableReplacers), nameof(VariableReplacers.CommandKey)), nameof(RifleNoticeCommandKey));
+            Hook(AccessTools.DeclaredMethod(typeof(Combat), nameof(Combat.FireMissileWeapon)), nameof(RifleNoticeFire));
+            rifleNoticeSounds = new();
+            rifleNoticeKeyReads = new();
+            var blocked = Weapon("empty-rifle", "rifle", "Rifle", new RifleNoticeBlocked());
+            var exhausted = new BioAmmoLoader { Available = 0 };
+            var organic = Weapon("bio-bow", chinese ? "{{C|生体弓}}" : "{{C|organic bow}}", "Bow", exhausted);
+            var ready = Weapon("ready-rifle", "rifle", "Rifle");
+            var wrong = Weapon("wrong-pistol", "pistol", "Pistol");
+            Check(!blocked.GetPart<MissileWeapon>().ReadyToFire() && blocked.GetPart<MissileWeapon>().GetNotReadyToFireMessage() == null
+                && !organic.GetPart<MissileWeapon>().ReadyToFire() && ready.GetPart<MissileWeapon>().ReadyToFire(),
+                "The original rifle fixtures did not enter the intended stock readiness checks.");
+            using var rows = new StreamWriter(Path.Combine(directory, "harmony-rifle-reload-" + (chinese ? "zh" : "en") + ".jsonl"));
+            foreach (var (command, mode, required) in new[]
+            {
+                ("CommandSuppressiveFire", FireType.SuppressingFire, "SuppressiveFire"),
+                ("CommandWoundingFire", FireType.WoundingFire, "WoundingFire"),
+            })
+            foreach (var (route, actor, modern, weapons) in new[]
+            {
+                ("fallback-classic", player, false, new[] { blocked }), ("fallback-modern", player, true, new[] { blocked }),
+                ("explicit", player, true, new[] { organic, blocked }), ("wrong-type", player, false, new[] { wrong }),
+                ("ready", player, false, new[] { blocked, ready }), ("npc", npc, false, new[] { blocked }),
+            })
+            {
+                Options.ModernUI = modern;
+                rifleNoticeWeapons = weapons.ToList();
+                rifleNoticeSounds.Clear();
+                rifleNoticeKeyReads.Clear();
+                rifleNoticeFire = null;
+                lastPopup = null;
+                stepOutput.Clear();
+                BaseSkill part = mode == FireType.SuppressingFire ? new Rifle_SuppressiveFire() : new Rifle_WoundingFire();
+                part.ParentObject = actor;
+                bool continued = part.FireEvent(Event.New(command));
+                bool fallback = route.StartsWith("fallback", StringComparison.Ordinal);
+                string key = modern ? "Shift-R" : "R";
+                string formatted = lastPopup == null ? null : ColorUtility.StripFormatting(lastPopup);
+                string expected = route switch
+                {
+                    "fallback-classic" or "fallback-modern" => chinese ? "需要重新装填！（" + key + "）" : "You need to reload! (" + key + ")",
+                    "explicit" => ColorUtility.StripFormatting(exhausted.ExhaustedMessage),
+                    "wrong-type" => ColorUtility.StripFormatting(Strings._T(required + " Weapon Type Fail", "You do not have a bow or rifle equipped!")
+                        .SetSubject(player).ToString()),
+                    _ => null,
+                };
+                Check(continued && formatted == expected && (route == "ready" ? rifleNoticeFire == (actor, mode) : rifleNoticeFire == null)
+                    && rifleNoticeSounds.SequenceEqual(fallback ? new[] { "empty-rifle" } : route == "explicit" ? new[] { "bio-bow" } : Array.Empty<string>())
+                    && (fallback ? rifleNoticeKeyReads.Count > 0 && rifleNoticeKeyReads.All(value => value == modern) : rifleNoticeKeyReads.Count == 0),
+                    $"The native rifle refusal or selection changed: {command}/{route}/{formatted}/{string.Join(",", rifleNoticeSounds)}");
+                rows.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                {
+                    command, route, mode = mode.ToString(), continued, fired = rifleNoticeFire.HasValue,
+                    sounds = rifleNoticeSounds.ToArray(), keyReads = rifleNoticeKeyReads.ToArray(), popup = lastPopup, text = formatted,
+                }));
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            if (addedPenetration)
+                glyphs.Remove("PV");
+            if (addedDamage)
+                glyphs.Remove("Damage");
+            (XRLCore.Core, Options.ModernUI, Gender.Genders, lastPopup, nativeStatusLifecycle) = previous;
+            rifleNoticeWeapons = null;
+            rifleNoticeSounds = null;
+            rifleNoticeKeyReads = null;
+            rifleNoticeFire = null;
+            stepOutput.Clear();
+        }
+        Console.WriteLine("Rifle reload notices: real alternate-fire events, native failure priority, both bindings, sound and uninterrupted firing choice.");
+    }
 
     private sealed class MissilePickerFixture
     {
@@ -410,6 +578,9 @@ internal static partial class QuestPreviewProbe
                     global[key] = original;
                 }
             }
+            var expectedNames = new Dictionary<GameObject, string>(missileNames);
+            foreach (var name in expectedNames)
+                missileNames[name.Key] = name.Value + "〔第2轮〕〔本轮〕";
             for (int i = 0; i < rules.Length; i++)
             {
                 var rule = rules.GetValue(i);
@@ -448,9 +619,9 @@ internal static partial class QuestPreviewProbe
                         }
                         var expected = new Dictionary<string, string>
                         {
-                            ["source"] = missileNames[source == "Attacker" ? attacker : source == "Owner" ? owner : origin],
+                            ["source"] = expectedNames[source == "Attacker" ? attacker : source == "Owner" ? owner : origin],
                             ["target"] = target == "SelfOwner" && actualDefender == owner || target == "SelfOrigin" && actualDefender == origin
-                                ? "自己" : actualDefender == player ? "你" : missileNames[actualDefender],
+                                ? "自己" : actualDefender == player ? "你" : expectedNames[actualDefender],
                             ["location"] = direction == "PlayerTowardOwner" || direction == "DefenderTowardOwner" && actualDefender == player
                                 ? "上方" : direction == "OwnerTowardDefender" && actualDefender == player ? "下方" : "北边",
                             ["ammo"] = "{{C|弹丸}}", ["projectile"] = "{{C|弹丸}}", ["ownedAmmo"] = "持有者的{{C|弹丸}}",

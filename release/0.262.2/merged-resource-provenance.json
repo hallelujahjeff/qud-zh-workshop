@@ -1,0 +1,578 @@
+{
+  "version": "2.0.212.32",
+  "workshop_item": 3826962344,
+  "workshop_xml_files": 41,
+  "exact_source_review_files": 24,
+  "xml_outputs": [
+    {
+      "file": "ActivatedAbilities.xml",
+      "root": "activatedabilities",
+      "inputs": [
+        "ActivatedAbilities.xml"
+      ],
+      "elements": 178,
+      "sha256": "98ee499c28260164ec58a3af8a901bfa7c2ab0e6b66c63a6db2face9aea27585"
+    },
+    {
+      "file": "Biomes.xml",
+      "root": "biomes",
+      "inputs": [
+        "Biomes.xml"
+      ],
+      "elements": 4,
+      "sha256": "889aff9e921d8426674f411e4b7e6d18f36c4d81b1ed1914f3be5e1b0175d0ae"
+    },
+    {
+      "file": "Books.xml",
+      "root": "books",
+      "inputs": [
+        "Books.xml"
+      ],
+      "elements": 53,
+      "sha256": "0434befe8fad3c3bee452a754c91e0dece84e2ff8eacd90431015addf6f3ecb4"
+    },
+    {
+      "file": "EmbarkModules.xml",
+      "root": "embarkmodules",
+      "inputs": [
+        "EmbarkModules.xml"
+      ],
+      "elements": 12,
+      "sha256": "ca142869c20ca851300d83b4673ab436818b6cfd590d7d7267d2c56b26fb1bba"
+    },
+    {
+      "file": "Factions.xml",
+      "root": "factions",
+      "inputs": [
+        "ChiliadFactions.xml",
+        "Factions.xml"
+      ],
+      "elements": 97,
+      "sha256": "aa8c9f7754a53d8451ab001661bf75cc7a1083251f9d25286a153099a30fbdbe"
+    },
+    {
+      "file": "Genotypes.xml",
+      "root": "genotypes",
+      "inputs": [
+        "Genotypes.xml"
+      ],
+      "elements": 2,
+      "sha256": "d0479538ead20d5f4ae41a35e98f7d428495a1236f55b8e4d193de7b59c2fc63"
+    },
+    {
+      "file": "Manual.xml",
+      "root": "help",
+      "inputs": [
+        "Manual.xml"
+      ],
+      "elements": 12,
+      "sha256": "50972b0edce953c6e1774cbb20e5bb91b133af543ecb76820de474b30b0b6ef3"
+    },
+    {
+      "file": "InventoryActions.xml",
+      "root": "inventoryActions",
+      "inputs": [
+        "InventoryActions.xml"
+      ],
+      "elements": 200,
+      "sha256": "33320ca6ec46f61778109c61d3b05256d460916e8aba076ff8611e69d3798334"
+    },
+    {
+      "file": "Languages.xml",
+      "root": "languages",
+      "inputs": [
+        "Languages.xml"
+      ],
+      "elements": 1,
+      "sha256": "069530e9c77b32102ed50b766c573fc5f9b36ede9a053ecb1ee3a076a68e0fee"
+    },
+    {
+      "file": "Liquids.xml",
+      "root": "liquids",
+      "inputs": [
+        "Liquids.xml"
+      ],
+      "elements": 27,
+      "sha256": "7e1947d2cb884ce9c7168a56e6fdcb6aa9c33616bbd3b731914a0b90ad7f98be"
+    },
+    {
+      "file": "Mods.xml",
+      "root": "mods",
+      "inputs": [
+        "Mods.xml"
+      ],
+      "elements": 59,
+      "sha256": "716224ac22e092f1d80bfc4bf881e11f0f6f2793faf93df9ee682e9eb29141f6"
+    },
+    {
+      "file": "Mutations.xml",
+      "root": "mutations",
+      "inputs": [
+        "HiddenMutations.xml",
+        "Mutations.xml"
+      ],
+      "elements": 7,
+      "sha256": "86357781310c8a0346bf15246562ffd18e033cc4c52e06eb58fba19eea6ddaa9"
+    },
+    {
+      "file": "Naming.xml",
+      "root": "naming",
+      "inputs": [
+        "Naming.xml"
+      ],
+      "elements": 1,
+      "sha256": "4f5054efcaf205a22de7bd7a90e093a8fca61d74020e4d87f02cc983904f92f6"
+    },
+    {
+      "file": "Objects.xml",
+      "root": "objects",
+      "inputs": [
+        "Creatures.xml",
+        "Data.xml",
+        "Foods.xml",
+        "Furniture.xml",
+        "HiddenObjects.xml",
+        "Items.xml",
+        "PhysicalPhenomena.xml",
+        "TutorialStaging.xml",
+        "Walls.xml",
+        "Widgets.xml",
+        "WorldTerrain.xml",
+        "ZoneTerrain.xml"
+      ],
+      "elements": 3481,
+      "sha256": "ed506358c1e93d128b4f74b03e5051149e71e238c5800cbe42384e9403548667"
+    },
+    {
+      "file": "Options.xml",
+      "root": "options",
+      "inputs": [
+        "Options.xml"
+      ],
+      "elements": 202,
+      "sha256": "9fd6c23fa51daa60af4f960eb2539d8bce238d3ea117213265800bf54a94a669"
+    },
+    {
+      "file": "PronounSets.xml",
+      "root": "pronounsets",
+      "inputs": [
+        "PronounSets.xml"
+      ],
+      "elements": 5,
+      "sha256": "59bf5506a762e569e48e461b544be83b15a14e1ec699312e8d0ccc65a543a342"
+    },
+    {
+      "file": "Quests.xml",
+      "root": "quests",
+      "inputs": [
+        "Quests.xml"
+      ],
+      "elements": 28,
+      "sha256": "235622a06b8dcc9c7d0ca6a981ccda2e5f49ceaa453de875c92b95afbdc7b8d4"
+    },
+    {
+      "file": "Relics.xml",
+      "root": "relics",
+      "inputs": [
+        "Relics.xml"
+      ],
+      "elements": 1,
+      "sha256": "5602d17f5c3c280a07d0d04f4f7823cd2ad91c9b340ef622350d43bf11d48aa4"
+    },
+    {
+      "file": "Skills.xml",
+      "root": "skills",
+      "inputs": [
+        "Skills.xml"
+      ],
+      "elements": 21,
+      "sha256": "9c52d9dcb4ee420a9fbdc7f2bcb2c0bb5baf9f62e890be73922adc0a2772ab3d"
+    },
+    {
+      "file": "SparkingBaetyls.xml",
+      "root": "sparkingbaetyls",
+      "inputs": [
+        "SparkingBaetyls.xml"
+      ],
+      "elements": 1,
+      "sha256": "daadb995c5a7331f03d32c20b3f7ec7077fbea89d00bca9bd1e4bd532dfc2f4d"
+    },
+    {
+      "file": "Statistics.xml",
+      "root": "statistics",
+      "inputs": [
+        "Statistics.xml"
+      ],
+      "elements": 24,
+      "sha256": "5bf3b6ecfb2a8b9accc92f135579127dda05f5a29e4aeb6c8d7a4b5ccec01373"
+    },
+    {
+      "file": "Strings.zh.xml",
+      "root": "strings",
+      "inputs": [
+        "Strings.Conversations.xml",
+        "Strings.appendix.xml",
+        "Strings.xml",
+        "Strings.NativeTemplateReview.zh.xml",
+        "Strings.QudL10n.zh.xml",
+        "Strings.RightPanelLog.zh.xml"
+      ],
+      "elements": 34511,
+      "sha256": "7a3e2e17b24df407d5847b79ed2240ac4cc59fa12562ad619d72ac6c45801507",
+      "scoped_rows": 24380,
+      "repeated_context_id_rows": 3930,
+      "contextless_scoped_rows": 55
+    },
+    {
+      "file": "Subtypes.xml",
+      "root": "subtypes",
+      "inputs": [
+        "Subtypes.xml"
+      ],
+      "elements": 2,
+      "sha256": "b3909f54f250d64f70a9c48fadbb71e29723ff6620a49a15fa5e6b07903891c2"
+    },
+    {
+      "file": "Templates.xml",
+      "root": "templates",
+      "inputs": [
+        "EffectsDetails.xml",
+        "Templates.xml"
+      ],
+      "elements": 27,
+      "sha256": "983d991d902ede1deb5901e9e61a8c886860f3eaf3da857fd2702b643cfc193d"
+    },
+    {
+      "file": "Worlds.xml",
+      "root": "worlds",
+      "inputs": [
+        "Worlds.xml"
+      ],
+      "elements": 5,
+      "sha256": "c576f40a0b177fde1a1eacddaed026db6b33206a4a38c595a09e43c2a4bd355d"
+    }
+  ],
+  "runtime_json_resources": [
+    {
+      "file": "HistorySpice.Review.json",
+      "source": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\CoQ_Data\\StreamingAssets\\Base\\QudNativeTemplateReview\\HistorySpice.Review.json",
+      "sha256": "a5dfa7e294c60c531a0414be9a435672a8619b36efba4125f1635a2a996e1127"
+    },
+    {
+      "file": "qudl10n.markov.zh.b710154e74d1c234a70e86ecad602b603e2222537539cab4956f1f55ca375a4d.json",
+      "source": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\CoQ_Data\\StreamingAssets\\Base\\qudl10n.markov.zh.b710154e74d1c234a70e86ecad602b603e2222537539cab4956f1f55ca375a4d.json",
+      "sha256": "62e15d88fe61071064b3551992d58683e055c8ed9931b56394b4467fe38f575e"
+    }
+  ],
+  "reference_release": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\LocalizationResearch\\LocalizationResearch\\TemplateGeneration\\RightPanelPatch-2.0.212.32\\final-chinese-mutation-loader-2.0.212.32",
+  "sources": [
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\ActivatedAbilities.xml",
+      "source_sha256": "19d0b057a9fd9264a4ee625dc00f69060b72466bb48f596f3ea9077d08e8c7b7",
+      "chosen": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\CoQ_Data\\StreamingAssets\\Base\\QudNativeTemplateReview\\ActivatedAbilities.xml.review",
+      "sha256": "a46645137e2b4e53b90ce8139bf3ea02c3c706b5daba27f0c2c557f5aed1f938",
+      "root": "activatedabilities"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Biomes.xml",
+      "source_sha256": "6c775947464449513d44492a5ccc0174cc37a5dd5832a86708297ad6bad7ee3a",
+      "chosen": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\CoQ_Data\\StreamingAssets\\Base\\QudNativeTemplateReview\\Biomes.xml.review",
+      "sha256": "5e2b014c755191b2744efb64de1e771890790849c0926c9244389c4ecbc4ee98",
+      "root": "biomes"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Books.xml",
+      "source_sha256": "835d50652a6183e95ea9f4b3f72adbd92880f910497bce9d927ff24a10d1ac76",
+      "chosen": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\CoQ_Data\\StreamingAssets\\Base\\QudNativeTemplateReview\\Books.xml.review",
+      "sha256": "16e8699cdd8c85d8f38b77ed069128feb62e7f447afcb3bccb41b4ea0d316682",
+      "root": "books"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\ChiliadFactions.xml",
+      "source_sha256": "4604ce6efcf03db738841e5427bc13754b80b4968c8687b57d558ea6a3239538",
+      "chosen": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\ChiliadFactions.xml",
+      "sha256": "4604ce6efcf03db738841e5427bc13754b80b4968c8687b57d558ea6a3239538",
+      "root": "factions"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Creatures.xml",
+      "source_sha256": "af4f6b3722b023901cfd684ad1bdaed4065f2ef8a57cf725de5ae129d32dfc98",
+      "chosen": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\CoQ_Data\\StreamingAssets\\Base\\QudNativeTemplateReview\\Creatures.xml.review",
+      "sha256": "028853305dc9e09b2f82ca68d719afc19d874cec1c83136e9f009d0fdcf6a781",
+      "root": "objects"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Data.xml",
+      "source_sha256": "aaf05ca3f07721933361461bab1f4d480794dd8b2ad8a19c1ea483d7db4bdbb3",
+      "chosen": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\CoQ_Data\\StreamingAssets\\Base\\QudNativeTemplateReview\\Data.xml.review",
+      "sha256": "abe7106e5e90efac9671d3831d01431d7104e4160f87fb972380147186af3fe1",
+      "root": "objects"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\EffectsDetails.xml",
+      "source_sha256": "b0ce90dae2539670cc126e12db39a1a86048ad68e40943e97e10c5f0b57ac13b",
+      "chosen": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\CoQ_Data\\StreamingAssets\\Base\\QudNativeTemplateReview\\EffectsDetails.xml.review",
+      "sha256": "b6cc2df3f522869a3fc2d1f2f4edba8a7ed2630004ebedb131900aae94ca5734",
+      "root": "templates"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\EmbarkModules.xml",
+      "source_sha256": "c02a13569e8f95a5648140a170dd11d757f5c331b9ebe40fc5c2ad417695e632",
+      "chosen": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\CoQ_Data\\StreamingAssets\\Base\\QudNativeTemplateReview\\EmbarkModules.xml.review",
+      "sha256": "539cb7651381e0bfb4394562a3b27455829cb12b7d05dc80bc40117b07d62e57",
+      "root": "embarkmodules"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Factions.xml",
+      "source_sha256": "e8259c5ae25900e411b6f7635302addcc723d98a7bcbcf55c103e8aebe66ef23",
+      "chosen": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Factions.xml",
+      "sha256": "e8259c5ae25900e411b6f7635302addcc723d98a7bcbcf55c103e8aebe66ef23",
+      "root": "factions"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Foods.xml",
+      "source_sha256": "95b0ebe7949cad8c5bdfb0df9ffd3be95a52e41716f48c1790d1d967afcd5fac",
+      "chosen": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\CoQ_Data\\StreamingAssets\\Base\\QudNativeTemplateReview\\Foods.xml.review",
+      "sha256": "31459c5d96c55fb79273295d6233fb4bad84001d8af037e9765f3633b1594471",
+      "root": "objects"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Furniture.xml",
+      "source_sha256": "2ecae0ad8ecc031116f82c5627feaa3b8720d896ac0a6a807237d4dc41f9bce2",
+      "chosen": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\CoQ_Data\\StreamingAssets\\Base\\QudNativeTemplateReview\\Furniture.xml.review",
+      "sha256": "fd5e9f4fc3756ad00b3a0a89e0be72e4baa724079950a49a6acdf0c8e17f222c",
+      "root": "objects"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Genotypes.xml",
+      "source_sha256": "f97b9b6723334a7a018ac743b0d66f34bfb69914f55d8fb5958d78b275c251d3",
+      "chosen": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\CoQ_Data\\StreamingAssets\\Base\\QudNativeTemplateReview\\Genotypes.xml.review",
+      "sha256": "ad11add9a2ec9369915ed3ba409b502714c327a39a0c2a4e816c7cc60ddf4d6d",
+      "root": "genotypes"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\HiddenMutations.xml",
+      "source_sha256": "9b42877f896511280d54e81d8d4e82c5af90f7cdb618e339ede66cd37d949fa9",
+      "chosen": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\CoQ_Data\\StreamingAssets\\Base\\QudNativeTemplateReview\\HiddenMutations.xml.review",
+      "sha256": "45850aacb37b824bfda282daa8379e62bc75d9bd20518589b124d7c1e39d78af",
+      "root": "mutations"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\HiddenObjects.xml",
+      "source_sha256": "6f44e16ddc883ccbc65749a2ac4e639a8d2d25965f56bd609fdda068cf076a84",
+      "chosen": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\CoQ_Data\\StreamingAssets\\Base\\QudNativeTemplateReview\\HiddenObjects.xml.review",
+      "sha256": "63e4ea7809398ee5ef542fe52a95c3c9f58b16d46ebe58a195047e0463f7e627",
+      "root": "objects"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\InventoryActions.xml",
+      "source_sha256": "adac3ba20756f5d46eca4d365580126605beccbd81a3933f1443adf8735df894",
+      "chosen": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\CoQ_Data\\StreamingAssets\\Base\\QudNativeTemplateReview\\InventoryActions.xml.review",
+      "sha256": "9a736853a0a41de1700d7559445c31d90c34e383e364610499d0894633bfba86",
+      "root": "inventoryActions"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Items.xml",
+      "source_sha256": "d80f6f4612634a4fe5d1d9d5b6a9f23a5152b49eee1e8caf8f41bea71199e6f9",
+      "chosen": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\CoQ_Data\\StreamingAssets\\Base\\QudNativeTemplateReview\\Items.xml.review",
+      "sha256": "08d5649b8bb4f0a3f72beabe3ccf1f68776b519d0a0a1ba82304bbd95e748584",
+      "root": "objects"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Languages.xml",
+      "source_sha256": "c4bb72b65b5e927c6c46a191962f7a95d625ea54dc242cf634e4af3dedd0ef2a",
+      "chosen": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Languages.xml",
+      "sha256": "c4bb72b65b5e927c6c46a191962f7a95d625ea54dc242cf634e4af3dedd0ef2a",
+      "root": "languages"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Liquids.xml",
+      "source_sha256": "553ab35ca7fd0312aec8d74aee2e3dd9daa8ed2917807e49b1b209548c6d1b12",
+      "chosen": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\CoQ_Data\\StreamingAssets\\Base\\QudNativeTemplateReview\\Liquids.xml.review",
+      "sha256": "bdf7c0c14a8a92c1e91c0071aae0ff77517a3e9a4f4c0046bf07381b6c0485a5",
+      "root": "liquids"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Manual.xml",
+      "source_sha256": "143af8bc416fca5a2e7fe67ab9f33cb96796539de6a722af8a6daabde95c3570",
+      "chosen": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\CoQ_Data\\StreamingAssets\\Base\\QudNativeTemplateReview\\Manual.xml.review",
+      "sha256": "e48a10779f1067041d7ec44d7e9f3546071a9492550141cb57fe42a782430252",
+      "root": "help"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Mods.xml",
+      "source_sha256": "70f382872f8375626eeafe692b36711dc59f452a7f060d0b3c3e2b1034ac28f5",
+      "chosen": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Mods.xml",
+      "sha256": "70f382872f8375626eeafe692b36711dc59f452a7f060d0b3c3e2b1034ac28f5",
+      "root": "mods"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Mutations.xml",
+      "source_sha256": "8afdf42750352bb39512b9c1eee97ac7d9acea953832512a409e72528d9cdb48",
+      "chosen": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\CoQ_Data\\StreamingAssets\\Base\\QudNativeTemplateReview\\Mutations.xml.review",
+      "sha256": "29e639dea88596a4d22158152cd6fffa2c30f81848b6e0b9feb8d9287517b7da",
+      "root": "mutations"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Naming.xml",
+      "source_sha256": "ef144e276917483da483e363b0c9ab2b1569b27c861c8d216306bfa49bdea9c7",
+      "chosen": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Naming.xml",
+      "sha256": "ef144e276917483da483e363b0c9ab2b1569b27c861c8d216306bfa49bdea9c7",
+      "root": "naming"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Options.xml",
+      "source_sha256": "f013fc96c5cc355395d39512c203062ad267e8bb67945958cc4d0c14b6e22bf6",
+      "chosen": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\CoQ_Data\\StreamingAssets\\Base\\QudNativeTemplateReview\\Options.xml.review",
+      "sha256": "1afb4257936be0713b558a4faac9c278d3b550d0d631fed76d24c4b471a70cf1",
+      "root": "options"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\PhysicalPhenomena.xml",
+      "source_sha256": "a3ced9acee58291d2dd27e65535bd8532e2a987a0fba09753de0e125d1c1d469",
+      "chosen": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\PhysicalPhenomena.xml",
+      "sha256": "a3ced9acee58291d2dd27e65535bd8532e2a987a0fba09753de0e125d1c1d469",
+      "root": "objects"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\PronounSets.xml",
+      "source_sha256": "4d1293ad69fcbde78d113ee7e2dbf811b32d77f29bd42340f21f990f9b7882bd",
+      "chosen": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\PronounSets.xml",
+      "sha256": "4d1293ad69fcbde78d113ee7e2dbf811b32d77f29bd42340f21f990f9b7882bd",
+      "root": "pronounsets"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Quests.xml",
+      "source_sha256": "9017ff59605065437008f8bce116202b973a3afa5b08f4cd0d34e42c853d7676",
+      "chosen": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\CoQ_Data\\StreamingAssets\\Base\\QudNativeTemplateReview\\Quests.xml.review",
+      "sha256": "ac2c7b6f3579eea1565d7281861a37ad3d090b33693e07c008ef1a43e80cec2f",
+      "root": "quests"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Relics.xml",
+      "source_sha256": "979a620671a95782334011a95329940e00e190e0c4548bb5fd0b55f265d668f9",
+      "chosen": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Relics.xml",
+      "sha256": "979a620671a95782334011a95329940e00e190e0c4548bb5fd0b55f265d668f9",
+      "root": "relics"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Skills.xml",
+      "source_sha256": "3444a75115d3347808dace5c96ca7c893bcb9883ee642e960a3db4bc30ff8fa7",
+      "chosen": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\CoQ_Data\\StreamingAssets\\Base\\QudNativeTemplateReview\\Skills.xml.review",
+      "sha256": "a6f8ffb138e62e10e01e2baa14ae7b5445c5cf0811a57b08a0f552073f32d7f6",
+      "root": "skills"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\SparkingBaetyls.xml",
+      "source_sha256": "61a98d1a6f886d2cd3a2169d859d5d2cebebcadbd6921868c073095273e06073",
+      "chosen": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\SparkingBaetyls.xml",
+      "sha256": "61a98d1a6f886d2cd3a2169d859d5d2cebebcadbd6921868c073095273e06073",
+      "root": "sparkingbaetyls"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Statistics.xml",
+      "source_sha256": "429f2593a06178eea5c04215e00a9ab607ccaf02ad67db89a5b5c61366a12c35",
+      "chosen": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\CoQ_Data\\StreamingAssets\\Base\\QudNativeTemplateReview\\Statistics.xml.review",
+      "sha256": "c54faa956290d26f3be66301629ec878e0a46223c33495e6b98a6d0127b1545f",
+      "root": "statistics"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Strings.Conversations.xml",
+      "source_sha256": "f7f9198802966770d3899bcc37b6cd00e813f381a10c4ea502b97118c478840b",
+      "chosen": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Strings.Conversations.xml",
+      "sha256": "f7f9198802966770d3899bcc37b6cd00e813f381a10c4ea502b97118c478840b",
+      "root": "strings"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Strings.appendix.xml",
+      "source_sha256": "a1ba97f5fb1cccf487d7ab29b98aad8666f57d63e1d4d999a9892655a13856d1",
+      "chosen": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Strings.appendix.xml",
+      "sha256": "a1ba97f5fb1cccf487d7ab29b98aad8666f57d63e1d4d999a9892655a13856d1",
+      "root": "strings"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Strings.xml",
+      "source_sha256": "49f816584807c088fcbfe4d8699f93b3a7bcb198e52fc5640063b7fcb084fc88",
+      "chosen": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Strings.xml",
+      "sha256": "49f816584807c088fcbfe4d8699f93b3a7bcb198e52fc5640063b7fcb084fc88",
+      "root": "strings"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Subtypes.xml",
+      "source_sha256": "c62e19be23cded1e19c24eb82071478a6f0c6b59470f06f5ce1d778912d0a114",
+      "chosen": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\CoQ_Data\\StreamingAssets\\Base\\QudNativeTemplateReview\\Subtypes.xml.review",
+      "sha256": "cb52adae1b6f9629f29c4e981df69825a0942b8ca8f62259beb00c5b0d488b80",
+      "root": "subtypes"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Templates.xml",
+      "source_sha256": "bc13764debd924f36aba4f9a6785f8bc7c67ea36143e68b53bb211fe756e78f6",
+      "chosen": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Templates.xml",
+      "sha256": "bc13764debd924f36aba4f9a6785f8bc7c67ea36143e68b53bb211fe756e78f6",
+      "root": "templates"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\TutorialStaging.xml",
+      "source_sha256": "996d68282118c9883ea84da779b9a8ee4db6a22cb62d9d0d4b3977db52da6eac",
+      "chosen": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\TutorialStaging.xml",
+      "sha256": "996d68282118c9883ea84da779b9a8ee4db6a22cb62d9d0d4b3977db52da6eac",
+      "root": "objects"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Walls.xml",
+      "source_sha256": "97530c7b2e2c0d286dfd87da59e26299a8d56bee700a55149aad96c61da54f1e",
+      "chosen": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\CoQ_Data\\StreamingAssets\\Base\\QudNativeTemplateReview\\Walls.xml.review",
+      "sha256": "7b3b7d28fc1f5a71e3ea85d7bd798aa5d4f98869bf98f35e4130131dbc36eee7",
+      "root": "objects"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Widgets.xml",
+      "source_sha256": "13d2be7dc70b26357efaf26af694885bc268d626e035357ce557430bb9da8a7b",
+      "chosen": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Widgets.xml",
+      "sha256": "13d2be7dc70b26357efaf26af694885bc268d626e035357ce557430bb9da8a7b",
+      "root": "objects"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\WorldTerrain.xml",
+      "source_sha256": "eb350e8f43abaf4767cda3662c6ce33134150175f2b1246bc4df27132e1fb720",
+      "chosen": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\WorldTerrain.xml",
+      "sha256": "eb350e8f43abaf4767cda3662c6ce33134150175f2b1246bc4df27132e1fb720",
+      "root": "objects"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\Worlds.xml",
+      "source_sha256": "0fbb865db98752e81ec5860d48b6c9dba124ee0ba516afcc2a6a9cdc218c3fa4",
+      "chosen": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\CoQ_Data\\StreamingAssets\\Base\\QudNativeTemplateReview\\Worlds.xml.review",
+      "sha256": "88c92d970e708147d15ed51d3eccac33cde261b93f1805dac62ab359dd1bb9af",
+      "root": "worlds"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\ZoneTerrain.xml",
+      "source_sha256": "dde05fccac1276c1988ff47f488a53318c228eaf53b22f015a2feb99e1ce5bbf",
+      "chosen": "E:\\SteamLibrary\\steamapps\\workshop\\content\\333640\\3826962344\\ZoneTerrain.xml",
+      "sha256": "dde05fccac1276c1988ff47f488a53318c228eaf53b22f015a2feb99e1ce5bbf",
+      "root": "objects"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\CoQ_Data\\StreamingAssets\\Base\\Strings.NativeTemplateReview.zh.xml",
+      "source_sha256": "593ee2fea0a6a4e927cdec43aa0068694599e7c582570332b5701dacbe061a38",
+      "chosen": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\CoQ_Data\\StreamingAssets\\Base\\Strings.NativeTemplateReview.zh.xml",
+      "sha256": "593ee2fea0a6a4e927cdec43aa0068694599e7c582570332b5701dacbe061a38",
+      "root": "strings"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\LocalizationResearch\\LocalizationResearch\\TemplateGeneration\\RightPanelPatch-2.0.212.32\\final-chinese-mutation-loader-2.0.212.32\\Strings.QudL10n.zh.xml",
+      "source_sha256": "6bbb260cd44c6ff95b751cf04d0e6a1fc3779eaac5f25b9588306c3e1fa2a126",
+      "chosen": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\LocalizationResearch\\LocalizationResearch\\TemplateGeneration\\RightPanelPatch-2.0.212.32\\final-chinese-mutation-loader-2.0.212.32\\Strings.QudL10n.zh.xml",
+      "sha256": "6bbb260cd44c6ff95b751cf04d0e6a1fc3779eaac5f25b9588306c3e1fa2a126",
+      "root": "strings"
+    },
+    {
+      "source": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\LocalizationResearch\\LocalizationResearch\\TemplateGeneration\\RightPanelPatch-2.0.212.32\\final-chinese-mutation-loader-2.0.212.32\\Strings.RightPanelLog.zh.xml",
+      "source_sha256": "815a399e117eb41530d86f772fbe6a2ae55b6fda60472b51be2ca5224bfbcaf3",
+      "chosen": "E:\\SteamLibrary\\steamapps\\common\\Caves of Qud\\LocalizationResearch\\LocalizationResearch\\TemplateGeneration\\RightPanelPatch-2.0.212.32\\final-chinese-mutation-loader-2.0.212.32\\Strings.RightPanelLog.zh.xml",
+      "sha256": "815a399e117eb41530d86f772fbe6a2ae55b6fda60472b51be2ca5224bfbcaf3",
+      "root": "strings"
+    }
+  ]
+}

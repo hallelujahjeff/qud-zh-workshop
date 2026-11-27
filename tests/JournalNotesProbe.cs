@@ -1,11 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Reflection.Emit;
 using ConsoleLib.Console;
 using HallelujahJeff.QudZhWorkshopProbe;
 using HarmonyLib;
 using Qud.API;
+using Qud.UI;
 using XRL;
 using XRL.Collections;
 using XRL.Language;
@@ -21,7 +24,7 @@ internal static partial class QuestPreviewProbe
     private const string MaqqomSource = "The Palladium Reef was once called Maqqom Yd, the Place outside Itself.";
     private const string MaqqomDisplay = "钯礁旧称马克库姆·伊德，意为「自身之外的所在」。";
 
-    private static void VerifyJournalNoteDisplays(bool chinese, string workshop, XRLGame game)
+    private static void VerifyJournalNoteDisplays(bool chinese, string workshop, string catalog, XRLGame game, string directory)
     {
         const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
         var render = AccessTools.TypeByName(ns + "JournalRecordText");
@@ -51,14 +54,23 @@ internal static partial class QuestPreviewProbe
             JournalAPI.NotesByID = new StringMap<IBaseJournalEntry>();
             notesByZone.SetValue(null, null);
             game.ZoneManager = new ZoneManager();
-            WithWorkshopStatusStrings(chinese, workshop, () =>
+            var mod = Blank<ModInfo>();
+            mod.ID = ScopedStringLoadPatch.ModId;
+            WithProbeStringLayer(chinese, () => new[] { Path.Combine(Path.GetDirectoryName(catalog), "QudZhBase.Strings.zh.xml") }, () =>
             {
                 VerifyStockJournalTabs(chinese, game);
+                VerifyStockObservations(chinese, game.TimeTicks, directory);
+                VerifyStockCaravan(chinese, directory);
+            }, mod, standaloneOnly: true);
+            WithWorkshopStatusStrings(chinese, workshop, () =>
+            {
                 VerifyClassicJournalControls(chinese, game.Player.Body);
-                VerifyStockObservations(chinese, game.TimeTicks);
-                VerifyStockCaravan(chinese);
-                VerifyStockChavvah(chinese);
             });
+            WithProbeStringLayer(chinese, () => new[] { Path.Combine(Path.GetDirectoryName(catalog), "QudZhBase.Strings.zh.xml"), catalog }, () =>
+            {
+                VerifyStockChavvah(chinese);
+                VerifyArchivedJournalGrouping(chinese, game, directory);
+            }, mod, standaloneOnly: true);
         }
         finally
         {
@@ -69,6 +81,77 @@ internal static partial class QuestPreviewProbe
             game.ZoneManager = oldManager;
         }
         System.Console.WriteLine("Journal notes: seven tab identities, stock observations, caravan create and reveal, Chavvah flags and notices.");
+        System.Console.WriteLine("Standalone journal tabs: stock filter keys, seven translated captions, dynamic history terms, and observation reveal.");
+    }
+
+    private static IEnumerable<CodeInstruction> JournalGroupSlice(IEnumerable<CodeInstruction> instructions)
+    {
+        var code = instructions.ToList();
+        var categories = AccessTools.DeclaredField(typeof(JournalStatusScreen), "categories");
+        var lines = AccessTools.DeclaredField(typeof(JournalStatusScreen), "lineData");
+        var count = AccessTools.PropertyGetter(typeof(List<JournalLineData>), nameof(List<JournalLineData>.Count));
+        int start = code.FindIndex(op => op.LoadsField(categories)) - 1;
+        int end = code.FindIndex(start + 1, op => op.Calls(count) && code[code.IndexOf(op) - 1].LoadsField(lines)) - 2;
+        Check(start >= 0 && end > start && code[start].IsLdarg(0) && code[end].IsLdarg(0), "The stock journal grouping fixture lost its original block.");
+        var ret = new CodeInstruction(OpCodes.Ret).MoveLabelsFrom(code[end]);
+        return code.Skip(start).Take(end - start).Append(ret);
+    }
+
+    private static void VerifyArchivedJournalGrouping(bool chinese, XRLGame game, string directory)
+    {
+        var target = AccessTools.DeclaredMethod(typeof(JournalStatusScreen), nameof(JournalStatusScreen.UpdateViewFromData));
+        var adapter = AccessTools.DeclaredMethod(typeof(ModernHistoricJournal), nameof(ModernHistoricJournal.Remember));
+        Check(PatchProcessor.GetCurrentInstructions(target).Count(op => op.Calls(adapter)) == 1,
+            "The original journal section lost the localized heading binding.");
+        var fixture = new Harmony("qudzh.verify.journal.group");
+        fixture.Patch(target, transpiler: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(JournalGroupSlice)) { priority = Priority.Last });
+        var prior = game.sultanHistory;
+        using var receipt = new StreamWriter(Path.Combine(directory, "harmony-archived-journal-groups-" + (chinese ? "zh" : "en") + ".jsonl"));
+        try
+        {
+            game.sultanHistory = new HistoryKit.History(0, new Random(120));
+            foreach (var (test, tab, key, entry, translated) in new (string, string, string, IBaseJournalEntry, string)[] {
+                ("sultan", JournalScreen.STR_SULTANS, "Unknown", new JournalSultanNote { SultanID = "group-fixture-missing-sultan" }, "{{W|未知苏丹的历史}}"),
+                ("village", JournalScreen.STR_VILLAGES, "Unknown", new JournalVillageNote { VillageID = "group-fixture-missing-village" }, "未知"),
+                ("location", JournalScreen.STR_LOCATIONS, "Unknown", new JournalMapNote(), "未知"),
+                ("observation", JournalScreen.STR_OBSERVATIONS, "Unknown", new JournalObservation(), "未知"),
+                ("explicit-unknown", JournalScreen.STR_LOCATIONS, "Unknown", new JournalMapNote { Category = "Unknown" }, "未知"),
+                ("authored", JournalScreen.STR_LOCATIONS, "Custom heading", new JournalMapNote { Category = "Custom heading" }, "Custom heading"),
+                ("dimensions", JournalScreen.STR_LOCATIONS, "Dimensions", new JournalMapNote { Category = "Dimensions" }, "维度"),
+            })
+            {
+                bool sultan = tab == JournalScreen.STR_SULTANS;
+                var screen = Blank<JournalStatusScreen>();
+                screen.categoryInfos = new List<JournalStatusScreen.CategoryInfo> { new JournalStatusScreen.CategoryInfo { Name = tab, UsesCategories = true, UsesSultans = sultan } };
+                screen.sultanStatuePeriod = new List<int> { 1 };
+                screen.categoryCollapsed = new Dictionary<string, bool>();
+                var source = new JournalLineData { entry = entry, sultanPeriod = 5 };
+                var used = new List<string>();
+                var rows = new List<JournalLineData>();
+                var raw = new List<JournalLineData>();
+                void Set(string name, object value) => AccessTools.DeclaredField(typeof(JournalStatusScreen), name).SetValue(screen, value);
+                Set("usedCategories", used);
+                Set("lineData", rows);
+                Set("rawLineData", raw);
+                Set("categories", new Dictionary<string, List<JournalLineData>> { [key] = new List<JournalLineData> { source } });
+                screen.UpdateViewFromData();
+                var heading = raw.Single();
+                string displayed = ModernHistoricJournal.Title(heading);
+                string expected = chinese ? translated : sultan ? "{{W|HISTORY OF UNKNOWN}}" : key;
+                Check(NativeParameterReplacers.StripRoundMarks(displayed) == expected && used.SequenceEqual(new[] { key }) && rows[0] == heading
+                    && heading.category && heading.sultanPeriod == source.sultanPeriod && heading.categoryExpanded == !sultan
+                    && (sultan ? rows.Count == 1 : rows.Count == 2 && rows[1] == source && source.categoryName == key && source.categoryOffset == 1),
+                    "The original journal group changed its visible title, source, or folding: " + test + " / " + displayed);
+                receipt.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { test, key, shown = displayed }));
+                heading.free();
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            game.sultanHistory = prior;
+        }
+        Console.WriteLine("Archived journal groups: original section assembly, missing Sultan and village, locations and observations, and authored headings.");
     }
 
     private sealed class JournalControlsFixture
@@ -162,6 +245,18 @@ internal static partial class QuestPreviewProbe
             && Sites(screen, patch, "Landmark") == 2
             && Sites(screen, typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment)) == 2,
             "Location chronicles did not keep both original record calls.");
+        var screenCode = PatchProcessor.GetCurrentInstructions(screen);
+        var mapNote = AccessTools.DeclaredMethod(typeof(JournalAPI), nameof(JournalAPI.AddMapNote),
+            new[] { typeof(string), typeof(string), typeof(string), typeof(string[]), typeof(string),
+                typeof(bool), typeof(bool), typeof(long), typeof(bool) });
+        int mapSite = screenCode.FindIndex(op => op.Calls(mapNote));
+        Check(mapSite >= 8 && screenCode.Count(op => op.Calls(mapNote)) == 1
+            && screenCode[mapSite - 8].LoadsConstant("Named Locations")
+            && screenCode[mapSite - 5].opcode == OpCodes.Ldc_I4_1
+            && screenCode[mapSite - 4].opcode == OpCodes.Ldc_I4_1
+            && screenCode[mapSite - 1].opcode == OpCodes.Ldc_I4_0,
+            "Journal naming lost its original revealed, non-silent map note.");
+        Console.WriteLine("Named location archive: original journal naming route adds its revealed, non-silent note.");
         Check(Sites(insert, patch, "Fixed") == 1 && Sites(delete, patch, "Fixed") == 3
             && Sites(delete, typeof(RecipeLessonPatch), "Forget") == 1,
             "Journal editing lost a regular or recipe confirmation.");
@@ -312,7 +407,7 @@ internal static partial class QuestPreviewProbe
             {
                 ("freeholder", "Freeholder Histories", "自由民史"),
                 ("Resheph", "Resheph Histories", "瑞舍夫史"),
-                ("mod fixture", "Mod fixture Histories", "Mod fixture Histories"),
+                ("mod fixture", "Mod fixture Histories", "Mod fixture史" + StatusMark),
                 ("sultan", "Sultan Histories", "苏丹史"),
             };
             foreach (var (term, english, display) in terms)
@@ -333,7 +428,7 @@ internal static partial class QuestPreviewProbe
         }
     }
 
-    private static void VerifyStockObservations(bool chinese, long now)
+    private static void VerifyStockObservations(bool chinese, long now, string directory)
     {
         JournalAPI.InitializeObservations();
         JournalAPI.InitializeObservations();
@@ -347,6 +442,19 @@ internal static partial class QuestPreviewProbe
             && salum.Rumor && !salum.Revealed && reef.Text == MaqqomSource && !reef.Revealed
             && reef.Tradable && reef.Time == now && reef.Category == "general" && reef.Attributes.SequenceEqual(new[] { "old" }),
             "The original observation identity, date, resource or deduplication changed.");
+        placeOutput.Clear();
+        JournalAPI.RevealObservation("QudSalum", onlyIfNotRevealed: true);
+        JournalAPI.RevealObservation("QudSalum", onlyIfNotRevealed: true);
+        Check(salum.Revealed && JournalAPI.Observations.Count == 3 && placeOutput.Count == 1
+            && salum.GetShortText() == salum.Text && placeOutput[0].Text.StartsWith("{{W|" + salum.Text + "}}\n\n"),
+            "The native conversation reveal did not consume the seeded Salum observation exactly once.");
+        File.WriteAllText(Path.Combine(directory, "harmony-salum-observation-" + (chinese ? "zh" : "en") + ".jsonl"),
+            Newtonsoft.Json.JsonConvert.SerializeObject(new
+            {
+                route = "conversation", text = salum.Text, salum.ID, salum.Revealed, salum.Rumor, count = JournalAPI.Observations.Count,
+                shown = placeOutput[0].Text,
+            }) + "\n");
+        System.Console.WriteLine("Salum observation: three stock entries, the native conversation reveal, untouched identity and one output.");
         string translated = chinese ? MaqqomDisplay : MaqqomSource;
         reef.AppendHistory("fixture source");
         Check(reef.GetShortText() == translated && reef.GetShareText() == translated
@@ -368,11 +476,20 @@ internal static partial class QuestPreviewProbe
             "An unrelated observation or custom reveal text was translated as Maqqom.");
     }
 
-    private static void VerifyStockCaravan(bool chinese)
+    private static void VerifyStockCaravan(bool chinese, string directory)
     {
         const string id = "JoppaWorld.6.7.1.1.10";
         const string hiddenId = "JoppaWorld.6.8.1.1.10";
         string spotted = chinese ? "你看到了一支{{w|卓玛德}}商队。" + StatusMark : "You spot a {{w|dromad}} caravan.";
+        using var receipt = new StreamWriter(Path.Combine(directory, "harmony-caravan-note-" + (chinese ? "zh" : "en") + ".jsonl"));
+        void Record(string route, JournalMapNote map)
+        {
+            receipt.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+            {
+                route, raw = map.Text, display = map.GetShortText(), share = map.GetShareText(), map.ZoneID,
+                map.ID, map.Category, map.Attributes, map.Revealed, map.Tradable, messages = placeOutput.Select(row => row.Text).ToArray(),
+            }));
+        }
         DromadCaravan Create(string zone)
         {
             var owner = new GameObject();
@@ -394,6 +511,7 @@ internal static partial class QuestPreviewProbe
             && placeOutput[1].Text.IndexOf(chinese ? CaravanDisplay : CaravanSource, StringComparison.OrdinalIgnoreCase) >= 0,
             "The original caravan notice order, category, mark or reveal changed: " + string.Join(" / ", placeOutput.Select(row => row.Text)));
         Check(JournalAPI.GetMapNotesForZone(id).Count == 1, "Caravan was added twice or outside the stock map index.");
+        Record("create", note);
 
         var displayCache = AccessTools.Field(typeof(JournalMapNote), "_displayText");
         string cache = CaravanSource + "\n{{Y|Direction fixture}}";
@@ -414,6 +532,18 @@ internal static partial class QuestPreviewProbe
         Create(hiddenId).Render(new RenderEvent());
         Check(hidden.Revealed && ReferenceEquals(JournalAPI.GetMapNote(secret), hidden) && placeOutput.Count == 2
             && placeOutput[0].Text == spotted, "An existing hidden caravan was recreated or emitted the wrong messages.");
+        Record("reveal", hidden);
+        placeOutput.Clear();
+        Create(hiddenId).Render(new RenderEvent());
+        Check(placeOutput.Count == 0, "An already revealed caravan emitted a discovery.");
+        Record("already", hidden);
+        placeOutput.Clear();
+        var enslaved = Create("JoppaWorld.6.9.1.1.10");
+        enslaved.ParentObject.PartsList.Add(new DomesticatedSlave { ParentObject = enslaved.ParentObject });
+        enslaved.Render(new RenderEvent());
+        Check(enslaved.Seen && JournalAPI.GetMapNote("DromadMerchant_JoppaWorld.6.9.1.1.10") == null && placeOutput.Count == 0,
+            "A non-working caravan exposed a discovery.");
+        System.Console.WriteLine("Caravan note: standalone discover and reveal, stock identity, display, share and silent routes.");
     }
 
     private static void VerifyStockChavvah(bool chinese)

@@ -6,21 +6,60 @@ using System.Reflection;
 using System.Reflection.Emit;
 using System.Text.RegularExpressions;
 using HarmonyLib;
+using Qud.API;
 using Qud.UI;
 using XRL;
 using XRL.Language;
 using XRL.Messages;
 using XRL.UI;
 using XRL.World;
+using XRL.World.Anatomy;
 using XRL.World.Parts;
 using XRL.World.Quests;
 using XRL.World.QuestManagers;
 using XRL.World.Text;
 using XRL.World.Text.Attributes;
 using XRL.World.Text.Delegates;
+using PaxInfectLimb = XRL.World.Conversations.Parts.PaxInfectLimb;
 
 namespace HallelujahJeff.QudZhWorkshopProbe
 {
+    [HarmonyPatch(typeof(LandingPadsSystem), nameof(LandingPadsSystem.updateQuestStatus))]
+    internal static class LandingPadsCandidateDisplayPatch
+    {
+        private const string Scope = "QudL10n.LOC-012357";
+        private const string Heading = "The following factions have agreed to provide sanctuary for the slynth.\n";
+        private const string TooLow = " [reputation too low]}}";
+
+        private static string Header(string original) => ClassicInterfaceText.Find(Scope, original) ?? original;
+
+        private static string Candidate(string glyph, string open, string factionName, string close)
+        {
+            string template = ClassicInterfaceText.Find(Scope, "=glyph=" + open + "=factionName=" + close);
+            return template == null ? string.Concat(glyph, open, factionName, close)
+                : template.StartReplace().SetArgument("glyph", glyph ?? "").SetArgument("factionName", factionName ?? "").ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var append = AccessTools.DeclaredMethod(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(string) });
+            var compound = AccessTools.DeclaredMethod(typeof(TextBuilder), nameof(TextBuilder.Compound), new[] { typeof(string), typeof(char) });
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string), typeof(string) });
+            var factionName = AccessTools.DeclaredMethod(typeof(Faction), nameof(Faction.GetFormattedName), new[] { typeof(string) });
+            int heading = code.FindIndex(op => op.LoadsConstant(Heading));
+            int[] rows = Enumerable.Range(3, code.Count - 5).Where(i => code[i].Calls(concat) && code[i + 2].Calls(compound)
+                && code[i - 2].Calls(factionName) && (code[i - 1].LoadsConstant("}}") || code[i - 1].LoadsConstant(TooLow))).ToArray();
+            if (heading >= 0 && code[heading + 1].Calls(append) && rows.Length == 2 && code[rows[1] - 1].LoadsConstant(TooLow))
+            {
+                foreach (int row in rows)
+                    code[row].operand = AccessTools.DeclaredMethod(typeof(LandingPadsCandidateDisplayPatch), nameof(Candidate));
+                code.Insert(heading + 1, CodeInstruction.Call(typeof(LandingPadsCandidateDisplayPatch), nameof(Header)));
+            }
+            return code;
+        }
+    }
+
     internal static class QuestText
     {
         internal const string Scope = "HallelujahJeff.QudZh.Quests";
@@ -194,16 +233,124 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             int split = date.IndexOf(" of ", StringComparison.Ordinal);
             if (split < 0)
                 return original;
-            string day = date[..split];
-            var digits = Day.Match(day);
-            if (day is "Ides" or "月中节" or "望日")
-                day = "15";
-            else if (digits.Success)
-                day = digits.Groups[1].Value;
-            else
+            string day = DayNumber(date[..split]);
+            if (day == null)
                 return original;
             string month = date[(split + " of ".Length)..];
             return frame.Replace("=day=", day).Replace("=month=", ClassicInterfaceText.Compact("Calendar Month", month));
+        }
+
+        internal static string DayNumber(string day)
+        {
+            if (day is "Ides" or "月中节" or "望日")
+                return "15";
+            var digits = Day.Match(day);
+            return digits.Success ? digits.Groups[1].Value : null;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class PaxLimbStoryPatch
+    {
+        private const string Cure = "QudL10n.LOC-001129";
+        private const string Infection = "QudL10n.LOC-001676";
+        private const string Terrain = "While traveling around ";
+        private const string CurePopup = "The infected crust of skin on your ";
+        private const string CureJournal = "To the dismay of fungi everywhere, you cured the Pax Klanq infection on your ";
+        private const string InfectionPopup = "You've contracted ";
+        private const string InfectionJournal = "You contracted ";
+        private const string InfectionMural = "In a show of unprecedented solidarity with fungi, =name= deigned to contract ";
+
+        private static string FinishLine(string prefix, string limbName, string suffix, BodyPart limb)
+            => (ClassicInterfaceText.Find(Cure, prefix == CurePopup ? "Popup" : "Text") is string frame
+                ? frame.StartReplace().SetArgument("limb", limb, Silent: true).ToString() : null)
+                ?? string.Concat(prefix, limbName, suffix);
+
+        private static string Story(string[] parts, BodyPart limb, string scope, string output)
+        {
+            if (ClassicInterfaceText.Find(scope, output) is not string frame)
+                return string.Concat(parts);
+            var text = frame.StartReplace().SetArgument("limb", limb, Silent: true)
+                .SetArgument("historyName", "=name=", Silent: true);
+            switch (scope, output, parts.Length)
+            {
+                case (Cure, "Mural", 9) when parts[0] == "Bless the ":
+                    text.SetArgument("day", SpreadPaxText.DayNumber(parts[1]) ?? parts[1], Silent: true)
+                        .SetArgument("month", ClassicInterfaceText.Compact("Calendar Month", parts[3]), Silent: true);
+                    break;
+                case (Cure, "Gospel", 13) when parts[0] == Terrain && parts[4] == " <spice.elements.":
+                    text.SetArgument("terrain", CombatNoticeText.Reference(parts[1]), Silent: true)
+                        .SetArgument("domain", parts[5], Silent: true);
+                    break;
+                case (Infection, "Popup", 5) when parts[0] == InfectionPopup:
+                case (Infection, "Text", 7) when parts[0] == InfectionJournal:
+                case (Infection, "Mural", 7) when parts[0] == InfectionMural:
+                    text.SetArgument("infectionName", NativeParameterReplacers.StripRoundMarks(parts[1]), Silent: true);
+                    break;
+                case (Infection, "Gospel", 13) when parts[0] == Terrain && parts[2] == ", =name= discovered ":
+                    text.SetArgument("terrain", CombatNoticeText.Reference(parts[1]), Silent: true)
+                        .SetArgument("landmark", NativeParameterReplacers.StripRoundMarks(parts[3]), Silent: true)
+                        .SetArgument("infectionName", NativeParameterReplacers.StripRoundMarks(parts[7]), Silent: true);
+                    break;
+                default:
+                    return string.Concat(parts);
+            }
+            return text.ToString();
+        }
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(SpreadPax), nameof(SpreadPax.Finish));
+            yield return AccessTools.DeclaredMethod(typeof(PaxInfectLimb), nameof(PaxInfectLimb.InfectLimb),
+                new[] { typeof(GameObject), typeof(BodyPart), typeof(string), typeof(List<BodyPart>) });
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            bool cure = original.DeclaringType == typeof(SpreadPax);
+            var strings = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            var triple = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat),
+                new[] { typeof(string), typeof(string), typeof(string) });
+            var popup = AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.Show));
+            var journal = AccessTools.DeclaredMethod(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment));
+            int dialog = code.FindIndex(op => op.Calls(popup));
+            int record = code.FindIndex(op => op.Calls(journal));
+            if (dialog < 0 || record < 0 || (dialog < record) != cure)
+                return code;
+
+            int limbLocal = -1;
+            if (cure)
+            {
+                var ordinal = AccessTools.DeclaredMethod(typeof(BodyPart), nameof(BodyPart.GetOrdinalName));
+                int read = code.FindIndex(op => op.Calls(ordinal));
+                if (read <= 0 || !code[read - 1].IsLdloc())
+                    return code;
+                limbLocal = code[read - 1].LocalIndex();
+                if (original.GetMethodBody().LocalVariables[limbLocal].LocalType != typeof(BodyPart))
+                    return code;
+            }
+            var sites = cure
+                ? new[] { (CurePopup, "Popup", triple), (CureJournal, "Text", triple), ("Bless the ", "Mural", strings), (Terrain, "Gospel", strings) }
+                : new[] { (InfectionJournal, "Text", strings), (InfectionMural, "Mural", strings), (Terrain, "Gospel", strings), (InfectionPopup, "Popup", strings) };
+            var edits = new List<(int Join, string Output, bool IsTriple)>();
+            foreach (var (anchor, output, concat) in sites)
+            {
+                int start = code.FindIndex(op => op.LoadsConstant(anchor));
+                int exit = output == "Popup" ? dialog : record;
+                int index = start < 0 || start >= exit ? -1 : code.FindIndex(start + 1, exit - start - 1, op => op.Calls(concat));
+                if (index < 0 || !PlaceNameGenerationPatch.Unlabelled(code[index]))
+                    return code;
+                edits.Add((index, output, concat == triple));
+            }
+            foreach (var (index, output, isTriple) in edits.OrderByDescending(item => item.Join))
+            {
+                code[index].operand = AccessTools.DeclaredMethod(typeof(PaxLimbStoryPatch), isTriple ? nameof(FinishLine) : nameof(Story));
+                code.Insert(index, cure ? CodeInstruction.LoadLocal(limbLocal) : CodeInstruction.LoadArgument(1));
+                if (!isTriple)
+                    code.InsertRange(index + 1, new[] { new CodeInstruction(OpCodes.Ldstr, cure ? Cure : Infection), new CodeInstruction(OpCodes.Ldstr, output) });
+            }
+            return code;
         }
     }
 
@@ -351,7 +498,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             };
             if (scope != null)
             {
-                string cableName = cable.ParentObject.GetDisplayName(Stripped: true, WithoutTitles: true, Short: true);
+                string cableName = NativeParameterReplacers.StripRoundMarks(cable.ParentObject.GetDisplayName(
+                    Stripped: true, Visible: true, WithoutTitles: true, Short: true, IncludeImplantPrefix: true));
                 string display = CharacterSheetText.Frame(scope, prefix + "=objectName1=" + suffix, ("cable", cableName));
                 if (display != null)
                     return display;
@@ -643,8 +791,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     {
         internal static DialogResult Prompt(string source, string sound, bool escape, DialogResult result, Action<DialogResult> callback)
         {
-            if (QuestText.IsChinese && source != null && ScopedStringLoadPatch.TryGet(QuestText.ReclamationScope, source, out string translated))
-                source = translated;
+            if (QuestText.IsChinese && !string.IsNullOrEmpty(source))
+            {
+                string key = string.Join("\n", source.Trim().Split('\n').Select(line => line.Trim()));
+                if (ScopedStringLoadPatch.TryGet(QuestText.ReclamationScope, key, out string translated))
+                    source = translated;
+            }
             return Popup.ShowYesNo(source, sound, escape, result, callback);
         }
 

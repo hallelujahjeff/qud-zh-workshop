@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.Serialization;
 using System.Text.RegularExpressions;
 using ConsoleLib.Console;
 using HallelujahJeff.QudZhWorkshopProbe;
@@ -14,6 +16,7 @@ using XRL.Core;
 using XRL.Language;
 using XRL.Liquids;
 using XRL.Rules;
+using XRL.Templates;
 using XRL.UI;
 using XRL.World;
 using XRL.World.Anatomy;
@@ -587,6 +590,26 @@ internal static partial class QuestPreviewProbe
                         Check(stepOutput.Count == 0, "A guard countdown outside its original player branch displayed.");
                 }
             }
+            if (chinese)
+            {
+                var previousHolder = witness.Physics.InInventory;
+                try
+                {
+                    Reset(witness);
+                    witness.Physics.InInventory = target;
+                    var heldWeapon = new LongBladesCore { ParentObject = witness, currentStance = "aggressive" };
+                    Act(heldWeapon, "CommandSwipe");
+                    Check(stepOutput.Count == 0, "An actor held off-map gained a swipe log.");
+                    string expected = NarrativeDisplayPatch.ArchiveActionActor(witness) + "朝空中猛挥一刀。" + StatusMark;
+                    var observed = AccessTools.DeclaredMethod(displayPatch, "Observed");
+                    string display = (string)observed.Invoke(null, new object[] { new[] { "stock swipe" }, heldWeapon, null, "AggressiveSwipe" });
+                    Check(display == expected, "A long-blade swipe lost its original colored holder or actor: " + display);
+                }
+                finally
+                {
+                    witness.Physics.InInventory = previousHolder;
+                }
+            }
         }
         finally
         {
@@ -631,7 +654,8 @@ internal static partial class QuestPreviewProbe
         string Text(string zh, string en, bool tagged = true) => chinese ? zh + (tagged ? StatusMark : "") : en;
         string LastLog() => stepOutput.Count == 0 ? "" : ColorUtility.StripFormatting(stepOutput[^1].Message);
         void CheckLog(string expected)
-            => Check(stepOutput.Count > 0 && stepOutput[^1].Channel == "log" && LastLog().Equals(expected, StringComparison.OrdinalIgnoreCase),
+            => Check(stepOutput.Count > 0 && stepOutput[^1].Channel == "log"
+                && LastLog().Equals(ColorUtility.StripFormatting(expected), StringComparison.OrdinalIgnoreCase),
                 "Wrong stock melee notice: " + expected + " / " + string.Join(", ", stepOutput));
         void Abilities(GameObject actor)
         {
@@ -742,6 +766,24 @@ internal static partial class QuestPreviewProbe
             Check(!Cudgel_Slam.Cast(player, target: witness) && feedback.Failures.SequenceEqual(new[] {
                 Text("你没有武器！", "You have no weapon!") }) && player.Energy.BaseValue == 1000,
                 "The cudgel attack bypassed its original weapon requirement.");
+            var slamFailure = AccessTools.DeclaredMethod(typeof(MeleeAbilityNoticePatch), "Triple");
+            var slamName = new VisiblePartNameFixture { ParentObject = witness, ReferenceName = true, Display = "{{Y|挡路者〔本轮〕}}" };
+            if (chinese)
+                witness.AddPart(slamName, DoRegistration: false);
+            try
+            {
+                var stockSlam = AccessTools.DeclaredMethod(typeof(Cudgel_Slam), nameof(Cudgel_Slam.Cast));
+                Check(PatchProcessor.GetCurrentInstructions(stockSlam).Count(op => op.Calls(slamFailure)) == 4
+                    && (string)slamFailure.Invoke(null, new object[] { "You cannot slam ", "Companion", ".", "CannotSlam", witness })
+                        == Text("你无法猛击{{Y|挡路者}}。", "You cannot slam Companion."),
+                    "The original cudgel failures lost the actual visible target or English fallback.");
+            }
+            finally
+            {
+                if (chinese)
+                    witness.RemovePart(slamName);
+            }
+            Console.WriteLine("Archived cudgel slam: exact failure bindings, visible target, color and English fallback.");
 
             foreach (var (attacker, target) in new[] { (player, witness), (witness, player) })
             {
@@ -767,12 +809,26 @@ internal static partial class QuestPreviewProbe
                 Reset(target, attacker);
                 feedback.Save = true;
                 feedback.SaveInputs = ("Strength", Shield_Slam.SlamSave, "ShieldSlam Slam");
-                Check(shieldSkill.Slam(target, shield) && feedback.Saves == 1 && attacker.Energy.BaseValue < 1000
+                var shieldCaption = new VisiblePartNameFixture { ParentObject = shield, Display = "{{G|执勤盾牌〔本轮〕}}" };
+                var shieldActor = new VisiblePartNameFixture { ParentObject = witness, ReferenceName = true, Display = "{{Y|盾阵旅伴〔本轮〕}}" };
+                if (chinese)
+                {
+                    shield.AddPart(shieldCaption, DoRegistration: false);
+                    witness.AddPart(shieldActor, DoRegistration: false);
+                }
+                bool slam = shieldSkill.Slam(target, shield);
+                if (chinese)
+                {
+                    shield.RemovePart(shieldCaption);
+                    witness.RemovePart(shieldActor);
+                }
+                Check(slam && feedback.Saves == 1 && attacker.Energy.BaseValue < 1000
                     && feedback.Particles.Count == 1 && feedback.Particles[0].Text == Text("*抵住了*", "*resisted*")
                     && feedback.LogsAtParticle == 1 && stepOutput.Count == 2 && !target.HasEffect<Prone>(),
                     "Shield resistance changed the original save, particle, log order or prone state.");
-                CheckLog(attacker == player ? Text("旅伴抵住了你的盾击。", "Companion resists your shield slam.")
-                    : Text("你抵住了旅伴的盾击。", "You resist Companion's shield slam."));
+                Check(!chinese || stepOutput[0].Message.Contains("{{G|执勤盾牌}}"), "Shield hit lost the original visible shield.");
+                CheckLog(attacker == player ? Text("{{Y|盾阵旅伴}}抵住了你的盾击。", "Companion resists your shield slam.")
+                    : Text("你抵住了{{Y|盾阵旅伴}}的盾击。", "You resist Companion's shield slam."));
                 Check(lastStepLogColor == (attacker == player ? "r" : "g"), "Shield resistance changed its original log color.");
             }
         }
@@ -783,6 +839,7 @@ internal static partial class QuestPreviewProbe
             meleeAbility = null;
         }
         System.Console.WriteLine("Melee abilities: original stance, berserk, bludgeon, shield resistance and phase-miss routes verified.");
+        Console.WriteLine("Archived shield slam: real original hits and saves, colored visible shield and actors, both perspectives and English fallback.");
 
         void VerifyCudgelFollowup(GameObject cudgel)
         {
@@ -838,8 +895,15 @@ internal static partial class QuestPreviewProbe
             Prefix(typeof(Combat), nameof(Combat.MeleeAttackWithWeapon), nameof(CaptureBackswing));
             long oldSegment = The.Game.Segments;
             var hitpoints = new[] { player, witness }.ToDictionary(actor => actor, actor => actor.GetStat("Hitpoints"));
+            var swingWeapon = new VisiblePartNameFixture { ParentObject = cudgel, Display = "{{G|精雕棍棒〔本轮〕}}" };
+            var swingActor = new VisiblePartNameFixture { ParentObject = witness, ReferenceName = true, Display = "{{Y|持杖旅伴〔本轮〕}}" };
             try
             {
+                if (chinese)
+                {
+                    cudgel.AddPart(swingWeapon, DoRegistration: false);
+                    witness.AddPart(swingActor, DoRegistration: false);
+                }
                 foreach (var (attacker, target) in new[] { (player, witness), (witness, player) })
                 {
                     Reset(target, attacker);
@@ -856,14 +920,19 @@ internal static partial class QuestPreviewProbe
                     skill.FireEvent(action);
                     string line = stepOutput.Single().Message;
                     string expected = attacker == player
-                        ? Text("你用{{G|棍棒}}回挥追击。", "You backswing with " + attacker.its_(cudgel) + ".")
-                        : Text("{{Y|旅伴}}用{{G|棍棒}}回挥追击。", attacker.The + attacker.ShortDisplayName + attacker.GetVerb("backswing") + " with " + attacker.its_(cudgel) + ".");
+                        ? Text("你用{{G|精雕棍棒}}回挥追击。", "You backswing with " + attacker.its_(cudgel) + ".")
+                        : Text("{{Y|持杖旅伴}}用{{G|精雕棍棒}}回挥追击。", attacker.The + attacker.ShortDisplayName + attacker.GetVerb("backswing") + " with " + attacker.its_(cudgel) + ".");
                     Check(line == expected && lastStepLogColor == (attacker == player ? "g" : "r") && meleeAbility.Backswings == 1,
                         "Backswing lost the original log, source, weapon, color or segment gate: " + line);
                 }
             }
             finally
             {
+                if (chinese)
+                {
+                    cudgel.RemovePart(swingWeapon);
+                    witness.RemovePart(swingActor);
+                }
                 The.Game.Segments = oldSegment;
                 foreach (var (actor, original) in hitpoints)
                     if (original == null)
@@ -1097,6 +1166,9 @@ internal static partial class QuestPreviewProbe
         CheckStatus(null, "熟睡、熟睡" + StatusMark);
         custom.Entries = new[] { ("{{Y|guarding}}", 5) };
         CheckStatus(null, "{{Y|guarding}}");
+        custom.Entries = new[] { ("{{Y|guarding}}", 5), ("authored lookout", 15) };
+        CheckStatus(null, "{{Y|guarding}}、authored lookout");
+        Console.WriteLine("Archived companion list: original authored labels, priority and Chinese separator without an added mark.");
         follower.RemovePart(custom);
         CheckStatus(null, null);
         System.Console.WriteLine("Companion statuses: " + (chinese ? "zh" : "en")
@@ -1437,9 +1509,12 @@ internal static partial class QuestPreviewProbe
             player.Abilities = new ActivatedAbilities { ParentObject = player, AbilityByGuid = new Dictionary<Guid, ActivatedAbilityEntry>
                 { [tethered.AbilityID] = new ActivatedAbilityEntry { Enabled = true, CommandCooldown = new CommandCooldown(trigger.Command) } } };
             itemInteractions.Receiver = Item(chinese ? "{{C|回溯信标}}" : "{{C|recoil beacon}}");
+            if (chinese)
+                itemInteractions.Receiver.AddPart(new VisiblePartNameFixture { ParentObject = itemInteractions.Receiver,
+                    Display = "{{C|刻印回溯信标〔本轮〕}}" }, DoRegistration: false);
             string receiver = itemInteractions.Receiver.ShortDisplayNameSingle;
             actuate.Invoke(tethered, new object[] { player, trigger });
-            Check(feedback.Failures.SequenceEqual(new[] { Text("目的地没有{{C|回溯信标}}接应你。", "There is no " + receiver + " at the destination to receive you.") })
+            Check(feedback.Failures.SequenceEqual(new[] { Text("目的地没有{{C|刻印回溯信标}}接应你。", "There is no " + receiver + " at the destination to receive you.") })
                 && !trigger.InterfaceExitRequested() && player.Energy.BaseValue == before, "The missing receiver message, color or failure branch changed: "
                 + string.Join(" / ", feedback.Failures));
 
@@ -1629,10 +1704,22 @@ internal static partial class QuestPreviewProbe
             titles.HandleEvent(new GetDisplayNameEvent { Object = player, DB = titleBuilder, AsIfKnown = true });
             var sortBuilder = DescriptionBuilder.Create();
             titles.HandleEvent(new GetDisplayNameEvent { Object = player, DB = sortBuilder, AsIfKnown = true, ForSort = true });
-            Check(titleBuilder.Titles.SequenceEqual(new[] { Text("机械教圣骑士", "Mechanimist paladin"),
-                    Text("高跷守护者", "protector of the Stilt"), "player title" })
-                && sortBuilder.Titles.SequenceEqual(new[] { "Mechanimist paladin", "protector of the Stilt", "player title" }),
-                "The rename title display changed title order, custom text or sorting.");
+            string[] rawTitles = { "Mechanimist paladin", "protector of the Stilt", "player title" };
+            Check(titleBuilder.Titles.SequenceEqual(rawTitles) && sortBuilder.Titles.SequenceEqual(rawTitles),
+                "The rename title display changed the original title order, custom text or sorting.");
+            var resolveTitles = AccessTools.DeclaredMethod(typeof(DescriptionBuilder), "ResolveTitles");
+            string NameWithTitles(DescriptionBuilder builder)
+            {
+                builder.AddBase("New Player");
+                resolveTitles.Invoke(builder, null);
+                return builder.ToString();
+            }
+            string shownTitles = NameWithTitles(titleBuilder);
+            string sortedTitles = NameWithTitles(sortBuilder);
+            Check(shownTitles.Contains(Text("机械教圣骑士", rawTitles[0]))
+                && shownTitles.Contains(Text("高跷守护者", rawTitles[1])) && shownTitles.Contains(rawTitles[2])
+                && rawTitles.All(sortedTitles.Contains),
+                "The rendered title group lost a translated, authored or sort value: " + shownTitles + " / " + sortedTitles);
 
             var system = new EquipmentLoadoutSystem();
             var preset = new EquipmentLoadoutSystem.Loadout { Name = "Custom Set" };
@@ -1697,7 +1784,10 @@ internal static partial class QuestPreviewProbe
         internal int Phase, Selection = -1, Pickers, Repairs, Animations, Copies, Consumed, ModificationCalls;
         internal string AnimateHeading;
         internal string[] AnimateOptions;
+        internal (string Text, string Mural, string Gospel)? Record;
+        internal int TraitDraws;
         internal LiquidCovered Coating;
+        internal List<(int Repaired, int Consumed)> RepairPopupOrder;
     }
 
     private static ApplicatorFixture applicator;
@@ -1799,9 +1889,36 @@ internal static partial class QuestPreviewProbe
         __result = true;
         return false;
     }
-    private static bool FixtureApplicatorZone(ref string __result) { __result = "probe zone"; return false; }
+    private static bool FixtureApplicatorZone(ref string __result)
+    {
+        __result = QuestText.IsChinese ? "盐沼" : "probe zone";
+        return false;
+    }
 
-    private static void VerifyApplicators(bool chinese, GameObject player)
+    private static bool FixtureApplicatorTrait(string __0, ref string __result)
+    {
+        Check(__0 == "<spice.elements.salt.babeTrait.!random>" && applicator.TraitDraws < 2,
+            "The original animation trait changed its query or was drawn again.");
+        __result = QuestText.IsChinese
+            ? (applicator.TraitDraws == 0 ? "两眼闪亮" : "双手各拿一捧盐")
+            : (applicator.TraitDraws == 0 ? "bright eyes" : "resilient feet");
+        applicator.TraitDraws++;
+        return false;
+    }
+
+    private static bool CaptureApplicatorHistory(string text, string muralText, string gospelText, string aggregateWith,
+        string category, MuralCategory muralCategory, MuralWeight muralWeight, string secretId, long time, bool revealed)
+    {
+        Check(applicator.Record == null && applicator.TraitDraws == 2 && feedback.Popups.Count == 1
+            && applicator.Animations == 0 && applicator.Consumed == 0 && revealed && category == "general"
+            && muralCategory == MuralCategory.CommitsFolly && muralWeight == MuralWeight.Medium
+            && aggregateWith == null && secretId == null && time == -1L,
+            "Animation changed the original journal metadata, trait draws or action order.");
+        applicator.Record = (text, muralText, gospelText);
+        return false;
+    }
+
+    private static void VerifyApplicators(bool chinese, GameObject player, string catalog, string auditDirectory)
     {
         var fixture = new Harmony("hallelujahjeff.qud.zh.applicators.fixture");
         void Prefix(MethodBase target, string name)
@@ -1875,8 +1992,8 @@ internal static partial class QuestPreviewProbe
                 typeof(GameObject), typeof(string), typeof(string), typeof(string), typeof(object), typeof(bool));
             Bind(typeof(Grammar), nameof(Grammar.GetProsaicZoneName), nameof(FixtureApplicatorZone), typeof(Zone));
             Bind(typeof(GameObject), nameof(GameObject.GetMythicDomain), nameof(FixtureNamingDomain), typeof(int), typeof(Random));
-            Bind(typeof(HistoryKit.HistoricStringExpander), "ExpandString", nameof(FixtureNamingSpice), typeof(string), typeof(Random));
-            Bind(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment), nameof(SkipConsumedUi),
+            Bind(typeof(HistoryKit.HistoricStringExpander), "ExpandString", nameof(FixtureApplicatorTrait), typeof(string), typeof(Random));
+            Bind(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment), nameof(CaptureApplicatorHistory),
                 typeof(string), typeof(string), typeof(string), typeof(string), typeof(string), typeof(MuralCategory), typeof(MuralWeight), typeof(string), typeof(long), typeof(bool));
             Bind(typeof(ItemModding), nameof(ItemModding.ModificationApplicable), nameof(FixtureApplicatorApplicable),
                 typeof(string), typeof(GameObject), typeof(GameObject), typeof(string));
@@ -1925,8 +2042,31 @@ internal static partial class QuestPreviewProbe
             Check(!Apply(animator) && applicator.Animations == 0, "An object with a brain passed the original animate gate.");
             PopupText("已经有大脑的物件无法再被赋予生命。", "You can't animate an object that already has a brain.");
             target.RemovePart<Brain>();
-            Check(Apply(animator) && applicator.Animations == 1 && applicator.Consumed == 1, "Animating changed its effect or consumption.");
+            var standalone = Blank<ModInfo>();
+            standalone.ID = ScopedStringLoadPatch.ModId;
+            string baseStrings = Path.Combine(Path.GetDirectoryName(catalog), "QudZhBase.Strings.zh.xml");
+            WithProbeStringLayer(chinese, () => new[] { baseStrings },
+                () => Check(Apply(animator) && applicator.Animations == 1 && applicator.Consumed == 1,
+                    "Animating changed its effect or consumption."), standalone, standaloneOnly: true);
             PopupText("你赋予了铜箱生命。", "You imbue " + target.t() + " with life.");
+            Check(applicator.Record.HasValue && applicator.TraitDraws == 2, "The original animation did not write both traits.");
+            var history = applicator.Record.Value;
+            if (chinese)
+            {
+                Check(Plain(history.Text) == "你赋予了铜箱生命。为什么？" + StatusMark
+                    && Plain(history.Mural) == "游历盐沼时，=name=用铜箱举行了神圣仪式，赋予它生命，又让它两眼闪亮。许多当地人称之为神迹，也有人半信半疑。" + StatusMark
+                    && Plain(history.Gospel) == "游历盐沼时，=name=用铜箱举行了神圣仪式，赋予它生命，又让它双手各拿一捧盐。许多当地人称之为神迹。" + StatusMark,
+                    "Chinese animator history lost a name, draw or deferred field: " + history);
+            }
+            else
+            {
+                string historyPrefix = $"While traveling in probe zone, =name= performed a sacred ritual with {target.an()}, imbuing {target.them} with life and arranging {target.them} ";
+                Check(history.Text == $"You imbued {target.an()} with life. Why?"
+                    && history.Mural == historyPrefix + "bright eyes. Many of the local denizens declared it a miracle. Some weren't so sure."
+                    && history.Gospel == historyPrefix + "resilient feet. Many of the local denizens declared it a miracle.",
+                    "English animator history changed: " + history);
+            }
+            Console.WriteLine("Animator archive: original popup, three journal fields and two ordered trait draws before effect and consumption.");
             cell.Objects.Remove(target);
             target.Physics._CurrentCell = null;
             target.Physics.InInventory = player;
@@ -1992,6 +2132,41 @@ internal static partial class QuestPreviewProbe
 
             Check(!Apply(pellet) && applicator.Consumed == 6, "The desalination pellet consumed a dry target or itself.");
             Failure("似乎没有任何效果。", "It doesn't seem to do anything.");
+            var previousSeen = The.Game.BlueprintsSeen;
+            var previousKnowledge = Examiner.UnderstandingTable;
+            WithProbeStringLayer(chinese, () => new[] { Path.Combine(Path.GetDirectoryName(catalog), "QudZhBase.Strings.zh.xml") }, () =>
+            {
+                var exam = new Examiner { ParentObject = device, Complexity = 4, EpistemicStatus = 0 };
+                try
+                {
+                    The.Game.BlueprintsSeen = new HashSet<string>();
+                    Examiner.ResetGlobals();
+                    device.AddPart(exam, DoRegistration: false);
+                    applicator.RepairPopupOrder = new List<(int, int)>();
+                    Check(Apply(repair) && exam.Understanding == exam.Complexity && applicator.Repairs == 2 && applicator.Consumed == 7,
+                        "Using the unfamiliar repair spray changed repair, consumption or identification.");
+                    Check(applicator.RepairPopupOrder.SequenceEqual(new[] { (1, 6), (2, 7) }) && feedback.Popups.Count == 2
+                        && Plain(feedback.Popups[0]) == Plain(Text("铜箱全身都沾上了黏胶！", target.Does("are") + " covered in sticky goop!"))
+                        && (chinese ? Plain(feedback.Popups[1]) == "你记住了辨认喷剂的特征。"
+                            : Plain(feedback.Popups[1]).StartsWith("You commit the distinguishing characteristics of ", StringComparison.Ordinal)
+                                && Plain(feedback.Popups[1]).EndsWith("applicator to memory.", StringComparison.Ordinal)),
+                        "The repair spray changed its original identification copy or popup order: " + string.Join(" / ", feedback.Popups));
+                    string notice = feedback.Popups[1];
+                    Check(Apply(repair) && feedback.Popups.Count == 1 && applicator.RepairPopupOrder.Last() == (2, 7),
+                        "The original repair spray identified an already known item again.");
+                    File.WriteAllText(Path.Combine(auditDirectory, "harmony-fixit-identification-" + (chinese ? "zh" : "en") + ".json"),
+                        Newtonsoft.Json.JsonConvert.SerializeObject(new { notice, understood = exam.Understanding,
+                            repairs = applicator.Repairs, consumed = applicator.Consumed, repeated = feedback.Popups.Count }));
+                }
+                finally
+                {
+                    applicator.RepairPopupOrder = null;
+                    device.RemovePart<Examiner>();
+                    Examiner.UnderstandingTable = previousKnowledge;
+                    The.Game.BlueprintsSeen = previousSeen;
+                }
+            }, standalone, standaloneOnly: true);
+            Console.WriteLine("Repair spray identification: the stock Examiner produces the second popup after repair and consumption only once.");
             System.Console.WriteLine("Applicators: animator targeting, repair phases, magnetic modification, duplication, spray coating and dry pellet passed.");
         }
         finally
@@ -2020,6 +2195,7 @@ internal static partial class QuestPreviewProbe
         Check(LogMessage == (switchFixture != null || feedback.PopupLogs) && CopyScrap && Capitalize && DimBackground,
             "A status or switch message changed its popup channel.");
         feedback.Popups.Add(Message);
+        applicator?.RepairPopupOrder?.Add((applicator.Repairs, applicator.Consumed));
         return false;
     }
 
@@ -2384,15 +2560,21 @@ internal static partial class QuestPreviewProbe
                 int displayedChance = timed ? 30 : 10;
                 string color = Stat.GetChanceColor(timed ? 30 : 0);
                 string nameWithColor = device.t(AsIfKnown: false, Single: true);
+                var disarmCaption = new VisiblePartNameFixture { ParentObject = device, Display = "{{Y|待拆除装药〔本轮〕}}" };
+                if (chinese)
+                    device.AddPart(disarmCaption, DoRegistration: false);
                 string enChance = $"Failing to disarm {nameWithColor} will detonate {device.it}. You estimate you have"
                     + (below ? " less than a " : " about a ") + color + displayedChance + "%" + color
                     + " chance of success. Do you want to make the attempt?";
-                string zhChance = $"拆除{{{{Y|{name}}}}}的引信失败会引爆它。你估计成功率"
+                string deviceName = chinese ? CreatureNoticeText.VisibleName(device) : nameWithColor;
+                string zhChance = "拆除" + deviceName + "的引信失败会引爆它。你估计成功率"
                     + (below ? "不足" : "约为") + color + displayedChance + "%" + color + "。要尝试拆除吗？";
                 string prompt = Text(zhChance, enChance);
                 Check(!fuse.AttemptDisarm(player) && fuse.Armed && stepOutput.Count == 0 && feedback.Saves == 0
                     && deployment.Confirmation == prompt && player.Energy.BaseValue == 1000,
                     "The original disarm decline, estimate or color changed: " + deployment.Confirmation + " / " + prompt);
+                if (chinese)
+                    device.RemovePart(disarmCaption);
                 deployment.Consent = DialogResult.Yes;
                 feedback.Save = true;
                 feedback.SaveInputs = ("Intelligence", 9 + explosive.GetTier() + explosive.GetMark(),
@@ -2524,8 +2706,9 @@ internal static partial class QuestPreviewProbe
             generator.HandleEvent(new InventoryActionEvent { Actor = player, Item = cell, Command = "DrinkCharge" });
             string expected = Text("你从{{C|测试电池}}吸取了电能，却一点也没存住。",
                 "You drink the juice from {{C|test cell}} but don't seem to retain any of it.");
+            string popupExpected = chinese ? expected.Replace("{{C|测试电池}}", "{{C|测试电池}} {{y|（{{K|电量耗尽}}）}}中") : expected;
             Check(source.Charge == 0 && generator.Charge == charge && player.Energy.BaseValue < 1000
-                && feedback.Popups.SequenceEqual(new[] { expected }) && stepOutput.Count == 1 && stepOutput[0].Channel == "log"
+                && feedback.Popups.SequenceEqual(new[] { popupExpected }) && stepOutput.Count == 1 && stepOutput[0].Channel == "log"
                 && stepOutput[0].Message == expected,
                 "Full electrical storage changed its drain, time or the two original outputs: " + string.Join(", ", feedback.Popups)
                 + " / " + string.Join(", ", stepOutput));
@@ -2892,6 +3075,10 @@ internal static partial class QuestPreviewProbe
         var engulfing = new Engulfing { ParentObject = container, EnterSaveTarget = 15, SizeInsensitive = false };
         container.AddPart(enclosing, DoRegistration: false);
         container.AddPart(engulfing, DoRegistration: false);
+        var enterEnclosure = AccessTools.DeclaredMethod(typeof(Enclosing), nameof(Enclosing.EnterEnclosure));
+        var renderEnclosure = AccessTools.DeclaredMethod(typeof(ContainmentFeedbackPatch), "RenderEnclosure");
+        Check(PatchProcessor.GetCurrentInstructions(enterEnclosure).Count(op => op.Calls(renderEnclosure)) == 6,
+            "The six original entry messages must bind at their existing display sites.");
         string Text(string zh, string en, bool tagged = true) => chinese ? zh + (tagged ? StatusMark : "") : en;
         string Plain(string value) => ColorUtility.StripFormatting(value);
         void Reset(GameObject actor, bool visible = true)
@@ -2920,9 +3107,16 @@ internal static partial class QuestPreviewProbe
         Check(!self.EnterEnclosure(player), "Entering oneself succeeded.");
         Output(feedback.Failures, "你无法进入自己的身体。", "You cannot enter yourself.");
         Reset(player);
+        var entryCaption = new VisiblePartNameFixture { ParentObject = container, Display = "{{Y|带标舱室〔本轮〕}}" };
+        if (chinese)
+            container.AddPart(entryCaption, DoRegistration: false);
         player.IsGiganticCreature = true;
         Check(!enclosing.EnterEnclosure(player), "Entering a smaller enclosure succeeded.");
-        Output(feedback.Failures, "你的体型太大，进不了舱室。", "You are too large to enter chamber.");
+        Check(chinese ? feedback.Failures.SequenceEqual(new[] { "你的体型太大，进不了{{Y|带标舱室}}。" + StatusMark })
+            : feedback.Failures.Select(Plain).SequenceEqual(new[] { "You are too large to enter chamber." }, StringComparer.OrdinalIgnoreCase),
+            "Entering a smaller enclosure lost the visible target name or changed its English message.");
+        if (chinese)
+            container.RemovePart(entryCaption);
         player.IsGiganticCreature = false;
         Reset(player);
         container.SetIntProperty("Sealed", 1);
@@ -2960,24 +3154,37 @@ internal static partial class QuestPreviewProbe
                 "Enclosure tag color, name or reference gate changed: " + actor.GetDisplayName());
             if (isPlayer)
             {
+                VerifyContainmentTagName(chinese, actor, container, engulfed: false);
                 Reset(actor);
                 Check(!enclosing.EnterEnclosure(actor), "Duplicate entry succeeded.");
                 Output(feedback.Popups, "你已经在舱室里了。", "You are already in chamber.");
                 Reset(actor);
+                var wrongCaption = new VisiblePartNameFixture { ParentObject = visitor, Display = "{{C|另一座舱室〔本轮〕}}" };
+                if (chinese)
+                    visitor.AddPart(wrongCaption, DoRegistration: false);
                 Check(!unrelated.ExitEnclosure(actor, enc: current), "Exited from an unrelated enclosure.");
-                Output(feedback.Popups, "你被关在别处，没被关在旅伴里。", "It is not Companion that you are enclosed by.");
+                if (chinese)
+                    Check(feedback.Popups.SequenceEqual(new[] { "你被关在别处，没被关在{{C|另一座舱室}}里。" + StatusMark }),
+                        "The wrong-encounter popup missed the full visible name of the checked enclosure.");
+                else
+                    Output(feedback.Popups, "", "It is not Companion that you are enclosed by.");
+                if (chinese)
+                    visitor.RemovePart(wrongCaption);
                 Reset(actor);
                 Check(enclosing.EnclosureExitImpeded(actor, true, current), "A closed enclosure stopped blocking other movement.");
                 Output(feedback.Popups, "你被关在舱室里，无法这么做。", "You cannot do that while enclosed by chamber.");
             }
+            var exitCaption = new VisiblePartNameFixture { ParentObject = container, Display = "{{Y|防护舱〔本轮〕}}" };
+            if (chinese)
+                container.AddPart(exitCaption, DoRegistration: false);
             Reset(actor, visible);
             Save("Strength", "Enclosure Exit Restraint");
             Check(!enclosing.ExitEnclosure(actor) && feedback.Saves == 1 && Math.Abs(actor.Energy.BaseValue) <= 100 && actor.GetEffect<Enclosed>() == current,
                 "Exit save changed the result, energy cost or state.");
             if (isPlayer)
-                Output(feedback.Popups, "你没能从舱室脱身！", "You fail to extricate yourself from chamber!");
+                Output(feedback.Popups, "你没能从防护舱脱身！", "You fail to extricate yourself from chamber!");
             else if (visible)
-                Output(Logs(), npc + "试着从舱室脱身，却没能出来！", "Companion tries to extricate themself from chamber, but fails!");
+                Output(Logs(), npc + "试着从防护舱脱身，却没能出来！", "Companion tries to extricate themself from chamber, but fails!");
             else
                 Check(!Logs().Any(), "A hidden failed exit emitted a log.");
             Reset(actor, visible);
@@ -2985,12 +3192,15 @@ internal static partial class QuestPreviewProbe
                 && feedback.Saves == 0 && !actor.HasEffect<Enclosed>() && Math.Abs(actor.Energy.BaseValue) <= 100,
                 "The original teleport bypass, exit or energy cost changed.");
             if (isPlayer)
-                Output(feedback.Popups, "你从舱室出来了。", "You extricate yourself from chamber.");
+                Output(feedback.Popups, "你从防护舱出来了。", "You extricate yourself from chamber.");
             else if (visible)
-                Output(Logs(), npc + "从舱室出来了。", "Companion extricates themself from chamber.");
+                Output(Logs(), npc + "从防护舱出来了。", "Companion extricates themself from chamber.");
             else
                 Check(!Logs().Any(), "A hidden exit emitted a log.");
+            if (chinese)
+                container.RemovePart(exitCaption);
         }
+        Console.WriteLine("Archived enclosure exits: original wrong enclosure, visible names, observer and player outcomes, and English.");
 
         GameObject observer = The.Game.Player._Body;
         try
@@ -3041,6 +3251,8 @@ internal static partial class QuestPreviewProbe
                 string engulfedTag = Text("[{{B|被{{Y|舱室}}吞没}}]", "[{{B|engulfed by {{Y|chamber}}}}]");
                 Check(actor.GetDisplayName().Contains(engulfedTag) && !actor.GetDisplayName(Reference: true).Contains(engulfedTag),
                     "Swallowed tag color, name or reference gate changed: " + actor.GetDisplayName());
+                if (isPlayer)
+                    VerifyContainmentTagName(chinese, actor, container, engulfed: true);
                 actor.RemoveEffect(actor.GetEffect<Engulfed>());
             }
         }
@@ -3049,6 +3261,53 @@ internal static partial class QuestPreviewProbe
             The.Game.Player._Body = observer;
         }
         System.Console.WriteLine("Containment actions: stock entry, exit, and engulfment exercised player and observer output, saves, energy, visibility and tags.");
+    }
+
+    private static (GameObject Source, bool Single, bool Stripped, bool BaseOnly) tagNameArguments;
+
+    private static bool ArchivedTagName(GameObject __instance, bool Single, bool Stripped, bool Short, bool BaseOnly,
+        bool SecondPerson, bool WithIndefiniteArticle, ref string __result)
+    {
+        if (__instance != tagNameArguments.Source)
+            return true;
+        __result = Short && SecondPerson && !WithIndefiniteArticle
+            && (Single, Stripped, BaseOnly) == (tagNameArguments.Single, tagNameArguments.Stripped, tagNameArguments.BaseOnly)
+            ? "{{Y|短名}}〔本轮〕" : "an {{Y|object with a long name}}";
+        return false;
+    }
+
+    private static void WithArchivedTagName(GameObject source, bool single, bool stripped, bool baseOnly, Action verify)
+    {
+        var fixture = new Harmony("qud.zh.probe.archivedTagName");
+        var name = AccessTools.GetDeclaredMethods(typeof(GameObject)).Single(method => method.Name == nameof(GameObject.GetDisplayName)
+            && method.GetParameters().Length == 26);
+        try
+        {
+            tagNameArguments = (source, single, stripped, baseOnly);
+            fixture.Patch(name, prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(ArchivedTagName))));
+            verify();
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            tagNameArguments = default;
+        }
+    }
+
+    private static void VerifyContainmentTagName(bool chinese, GameObject actor, GameObject container, bool engulfed)
+    {
+        WithArchivedTagName(container, single: !engulfed, stripped: false, baseOnly: engulfed, verify: () =>
+        {
+            string expected = chinese
+                ? (engulfed ? "[{{B|被{{Y|短名}}吞没}}]" : "[{{B|被关在{{Y|短名}}里}}]") + StatusMark
+                : "[{{B|" + (engulfed ? "engulfed by " : "enclosed in ") + "an {{Y|object with a long name}}}}]";
+            string display = actor.GetDisplayName();
+            Check(display.Contains(expected) && !display.Contains("〔本轮〕") && !actor.GetDisplayName(Reference: true).Contains(expected),
+                "The containment tag did not use the language-specific original display-name arguments: " + display);
+        });
+        Console.WriteLine(engulfed
+            ? "Archived engulfed tag: exact short base name, color, nested marker, reference gate and English name."
+            : "Archived enclosed tag: exact short single name, color, nested marker, reference gate and English name.");
     }
 
     private static void VerifyLatchActions(bool chinese, GameObject player, GameObject visitor)
@@ -3442,6 +3701,19 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
+    private sealed class InoperativeEquipmentNameFixture : IPart
+    {
+        public override bool WantEvent(int id, int cascade)
+            => id == GetDisplayNameEvent.ID || base.WantEvent(id, cascade);
+
+        public override bool HandleEvent(GetDisplayNameEvent e)
+        {
+            if (e.Visible && e.WithoutTitles && !e.Reference)
+                e.ReplacePrimaryBase("{{Y|定制动力靴〔本轮〕}}");
+            return base.HandleEvent(e);
+        }
+    }
+
     private static void VerifyEquipmentPower(bool chinese, GameObject player, GameObject device, GameObject cell)
     {
         string Plain(string text) => ColorUtility.StripFormatting(text);
@@ -3473,14 +3745,17 @@ internal static partial class QuestPreviewProbe
             {
                 device.GenderName = plural ? "equipment-plural" : "neuter";
                 device.Render.DisplayName = chinese ? "{{Y|动力靴}}〔本轮〕" : "{{Y|power boots}}";
+                var inactiveName = new InoperativeEquipmentNameFixture { ParentObject = device };
+                device.AddPart(inactiveName, DoRegistration: false);
                 Check(device.GetVerb("do").Trim() == (plural ? "do" : "does"), "The equipment name fixture did not exercise both English numbers.");
                 string en = device.The + device.DisplayNameOnly + device.GetVerb("do") + " not seem operational.";
+                Check(!en.Contains("定制动力靴"), "The stock fallback unexpectedly requested the title-free display name.");
                 foreach (bool auto in new[] { true, false })
                 {
                     feedback = new StatusFeedbackFixture { Actor = player, Visible = true, PopupLogs = true };
                     var equip = Event.New("BeginBeingEquipped", "Equipper", player).SetParameter("AutoEquipTry", auto ? 1 : 0);
                     Check(!requirement.FireEvent(equip), "An unpowered item became equippable.");
-                    string expect = Text("动力靴似乎无法运转。", en);
+                    string expect = Text("定制动力靴似乎无法运转。", en);
                     if (!auto)
                         PopupText(expect, "Y");
                     else
@@ -3489,6 +3764,7 @@ internal static partial class QuestPreviewProbe
                         Check(feedback.Popups.Count == 0, "Automatic equipment failure gained a popup.");
                     }
                 }
+                device.RemovePart(inactiveName);
             }
             feedback.Popups.Clear();
             string unequip = player.Poss(device) + device.GetVerb("stop") + " operating; you unequip " + device.them + ".";
@@ -3497,20 +3773,30 @@ internal static partial class QuestPreviewProbe
             player.RegisterPartEvent(inventory, "PerformUnequip");
             device.Physics._Equipped = player;
             slot._Equipped = device;
+            var equippedCaption = new VisiblePartNameFixture { ParentObject = device, Display = "{{Y|过载动力靴〔本轮〕}}" };
+            if (chinese)
+                device.AddPart(equippedCaption, DoRegistration: false);
             requirement.CheckEquip();
             Check(device.Equipped == null && slot.Equipped == null, "The unpowered equipment did not come off.");
-            PopupText(Text("动力靴停止运转，你卸下了这件装备。", unequip), "Y");
+            PopupText(Text("过载动力靴停止运转，你卸下了这件装备。", unequip), "Y");
+            if (chinese)
+                device.RemovePart(equippedCaption);
 
             var battery = new EnergyCell { ParentObject = cell, IsRechargeable = true };
             cell.AddPart(battery, DoRegistration: false);
             cell.Render.DisplayName = chinese ? "{{C|太阳能电池}}〔本轮〕" : "{{C|solar cell}}";
             var socket = new CursedCellSocket { ParentObject = device };
             feedback = new StatusFeedbackFixture { Actor = device, Visible = true };
+            var incomingCellCaption = new VisiblePartNameFixture { ParentObject = cell, Display = "{{C|刻印太阳能电池〔本轮〕}}" };
+            if (chinese)
+                cell.AddPart(incomingCellCaption, DoRegistration: false);
             string lockStock = cell.Does("lock") + " firmly into the socket, preventing removal.";
             Check(socket.HandleEvent(new CellChangedEvent { Actor = player, Item = device, NewCell = cell })
                 && !battery.IsRechargeable && !socket.FireEvent(Event.New("BeforeRemoveCell")),
                 "The cursed cell no longer locks or blocks recharging and removal.");
-            PopupText(Text("太阳能电池牢牢锁进了插槽，无法取出。", lockStock), "C");
+            PopupText(Text("刻印太阳能电池牢牢锁进了插槽，无法取出。", lockStock), "C");
+            if (chinese)
+                cell.RemovePart(incomingCellCaption);
 
             feedback.Popups.Clear();
             game.ZoneManager = new ZoneManager();
@@ -3562,18 +3848,25 @@ internal static partial class QuestPreviewProbe
             slot._Equipped = device;
             var plant = new LiquidFueledPowerPlant { ParentObject = device, ChancePerRoundToEmptyOneIn = 1 };
             poweredFixture = plant;
+            if (chinese)
+                device.Render.DisplayName = "{{Y|The 哨戒炮〔本轮〕}}";
             string liquidName = liquid.GetLiquidName();
             string drained = "Your " + device.DisplayNameOnlyDirect + device.GetVerb("have") + " consumed all of "
                 + device.GetPronounProvider().PossessiveAdjective + " " + liquidName + ".";
             Check(plant.HandleEvent(new EndTurnEvent()) && liquid.Volume == 0, "The fuel depletion did not empty the original container.");
-            PopupText(Text("你的哨戒炮耗尽了全部油。", drained), "Y");
+            PopupText(Text("你的The 哨戒炮耗尽了全部油。", drained), "Y");
             Check(feedback.Popups.Single().Contains("{{g|"), "The fuel popup lost the original liquid color.");
+            device.Render.DisplayName = chinese ? "{{Y|哨戒炮}}" : "{{Y|turret}}";
 
             stepOutput.Clear();
             battery.SlottedIn = device;
             string slagStock = cell.T() + " burns into bright slag.";
+            if (chinese)
+                cell.AddPart(new VisiblePartNameFixture { ParentObject = cell, Display = "{{C|过载太阳能电池〔本轮〕}}" }, DoRegistration: false);
             Check(!socket.HandleEvent(new CellDepletedEvent { Object = cell, Cell = battery }), "The depleted cursed cell changed its event result.");
-            Output(stepOutput.Single(row => row.Channel == "log").Message, Text("太阳能电池烧成了发亮的熔渣。", slagStock), "C");
+            Output(stepOutput.Single(row => row.Channel == "log").Message,
+                Text("过载太阳能电池 （电量满）烧成了发亮的熔渣。", slagStock), "C");
+            Console.WriteLine("Archived slag notice: actual depleted cell, original destruction path, colored name and English fallback.");
         }
         finally
         {
@@ -3604,6 +3897,14 @@ internal static partial class QuestPreviewProbe
         meal.HandleEvent(award);
         Check(feedback.Popups.SequenceEqual(new[] { expected }) && award.Amount == 105,
             "The experience meal lost its preface, color or stock XP multiplier: " + string.Join(" / ", feedback.Popups));
+        const string defaultPreface = "You eat the meal. It's tastier than usual.";
+        var legacy = new BasicCookingEffect_XP(defaultPreface);
+        legacy.ApplyEffect(player);
+        string expectedLegacy = chinese ? "你吃下了这份饭食。它比平常更美味。"
+            + "\n\n{{W|今天剩余时间获得的经验值提高5%。}}" + StatusMark
+            : defaultPreface + "\n\n{{W|+5% XP gained for the rest of the day}}";
+        Check(legacy.wellFedMessage == defaultPreface && feedback.Popups.SequenceEqual(new[] { expected, expectedLegacy }),
+            "The experience meal lost the legacy default preface or rewrote the stored field.");
         Console.WriteLine("Experience meal: stock player popup, companion silence, preface and XP bonus.");
     }
 
@@ -3686,6 +3987,13 @@ internal static partial class QuestPreviewProbe
             weapon.Physics._Equipped = player;
             victim.Render.DisplayName = chinese ? "{{G|旅伴}}〔本轮〕" : "{{G|Companion}}";
             firstCell.Render.DisplayName = secondCell.Render.DisplayName = chinese ? "{{C|电池}}〔本轮〕" : "{{C|battery}}";
+            if (chinese)
+            {
+                weapon.AddPart(new VisiblePartNameFixture { ParentObject = weapon, Display = "{{Y|铭刻吸能剑〔本轮〕}}" }, DoRegistration: false);
+                foreach (var drainedCell in new[] { firstCell, secondCell })
+                    drainedCell.AddPart(new VisiblePartNameFixture { ParentObject = drainedCell,
+                        Display = "{{C|铭刻电池〔本轮〕}}" }, DoRegistration: false);
+            }
             var victimCharge = new EnergyCell { Charge = 0, MaxCharge = 20 };
             var first = new EnergyCell { Charge = 0, MaxCharge = 20 };
             var second = new EnergyCell { Charge = 0, MaxCharge = 20 };
@@ -3726,8 +4034,8 @@ internal static partial class QuestPreviewProbe
                 else if (chinese)
                 {
                     const string whom = "{{G|旅伴}}";
-                    string origin = (body ? whom : "") + (cells ? (body ? "和" : "") + whom + "身上的2件{{C|电池}}" : "");
-                    string expected = "一道{{W|电流}}从" + origin + (store ? "跃向你的{{Y|吸能剑}}。" : "跃入空气中。") + StatusMark;
+                    string origin = (body ? whom : "") + (cells ? (body ? "和" : "") + whom + "身上的2件{{C|铭刻电池}}" : "");
+                    string expected = "一道{{W|电流}}从" + origin + (store ? "跃向你的{{Y|铭刻吸能剑}}。" : "跃入空气中。") + StatusMark;
                     Check(messages.Single() == expected, $"Charge discharge for {body}/{cells}/{store}: {expected} / " + string.Join(" / ", messages));
                 }
                 else
@@ -3746,6 +4054,46 @@ internal static partial class QuestPreviewProbe
             fixture.UnpatchAll(fixture.Id);
         }
         Console.WriteLine("Receiver and charge sap: stock satellite causes, device rules, drained charge, grouped names, and log gates.");
+    }
+
+    private static void VerifyDeactivatedRobotDescription(bool chinese, GameObject device)
+    {
+        var robot = new ArtificialIntelligence { ParentObject = device };
+        var fixture = new Harmony("hallelujahjeff.qud.zh.robot.description.fixture");
+        fixture.Patch(AccessTools.DeclaredMethod(typeof(IActivePart), nameof(IActivePart.GetActivePartStatus)),
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(PoweredFixtureStatus))) { priority = Priority.First });
+        var previous = (Part: poweredFixture, Status: poweredStatus);
+        poweredFixture = robot;
+        try
+        {
+            foreach (var (status, english, localized) in new[] {
+                (ActivePartStatus.Unpowered, "Deactivated: Currently without power.", "已停用：当前未通电。"),
+                (ActivePartStatus.SwitchedOff, "Deactivated: Currently switched off.", "已停用：当前已关闭。"),
+                (ActivePartStatus.Broken, "Deactivated: Currently non-functional.", "已停用：当前无法运作。"),
+            })
+            {
+                poweredStatus = status;
+                foreach (bool visible in new[] { false, true })
+                {
+                    robot.ShowAsDeactivated = visible;
+                    var description = new GetShortDescriptionEvent { Object = device };
+                    description.Postfix.Append("prior");
+                    robot.HandleEvent(description);
+                    string shown = description.Postfix.ToString();
+                    string expected = chinese ? localized : english;
+                    Check(shown.StartsWith("prior", StringComparison.Ordinal)
+                        && (shown.Contains("Deactivated:") || shown.Contains("已停用：")) == visible
+                        && shown.Contains(expected) == visible && robot.ShowAsDeactivated == visible,
+                        "The stock robot inspection changed its deactivation branch or visibility: " + shown);
+                }
+            }
+        }
+        finally
+        {
+            (poweredFixture, poweredStatus) = previous;
+            fixture.UnpatchAll(fixture.Id);
+        }
+        Console.WriteLine("Robot inspection: stock unpowered, switched-off, non-functional and hidden deactivation rules.");
     }
 
     private static void VerifyChargeDisplays(bool chinese, GameObject device)
@@ -3847,6 +4195,78 @@ internal static partial class QuestPreviewProbe
             }
         }
         Console.WriteLine("Charge and transmission: 42 cached status labels, six stock tag events and sort keys, and sixteen behavior descriptions.");
+        VerifyPowerReadoutArchive(chinese, device);
+    }
+
+    private static bool PowerReadoutQuantity(MethodBase __originalMethod, ref int __result)
+    {
+        __result = __originalMethod.Name switch
+        {
+            nameof(IPowerTransmission.GetCharge) => 1,
+            nameof(IPowerTransmission.GetTotalProduction) => 3,
+            nameof(IPowerTransmission.GetTotalAvailability) => 4,
+            nameof(IPowerTransmission.GetTotalDraw) => 5,
+            _ => 6,
+        };
+        return false;
+    }
+
+    private static void VerifyPowerReadoutArchive(bool chinese, GameObject owner)
+    {
+        var fixture = new Harmony("qudzh.fixture.transmission-readout");
+        var transmission = typeof(IPowerTransmission);
+        var description = AccessTools.DeclaredMethod(transmission, nameof(IPowerTransmission.HandleEvent),
+            new[] { typeof(GetShortDescriptionEvent) });
+        var append = AccessTools.DeclaredMethod(typeof(PowerReadoutArchivePatch), "Append");
+        Check(PatchProcessor.GetCurrentInstructions(description).Count(op => op.Calls(append)) == 5,
+            "The original transmission readout missed a localization boundary.");
+        var prefix = new HarmonyMethod(typeof(QuestPreviewProbe), nameof(PowerReadoutQuantity));
+        try
+        {
+            fixture.Patch(AccessTools.DeclaredMethod(transmission, nameof(IPowerTransmission.GetCharge),
+                new[] { typeof(bool), typeof(bool), typeof(long), typeof(bool) }), prefix: prefix);
+            fixture.Patch(AccessTools.DeclaredMethod(transmission, nameof(IPowerTransmission.GetTotalAvailability),
+                new[] { typeof(long), typeof(bool) }), prefix: prefix);
+            foreach (string method in new[] { nameof(IPowerTransmission.GetTotalProduction), nameof(IPowerTransmission.GetTotalDraw),
+                nameof(IPowerTransmission.GetEffectiveChargeRate) })
+                fixture.Patch(AccessTools.DeclaredMethod(transmission, method, Type.EmptyTypes), prefix: prefix);
+
+            foreach (var (part, assembly, unit) in new (IPowerTransmission, string, string)[] {
+                (new ElectricalPowerTransmission(), "电网", "安培"),
+                (new MechanicalPowerTransmission(), "机械传动系统", "焦耳"),
+                (new HydraulicPowerTransmission(), "液压传动系统", "焦耳"),
+                (new BiomechanicalPowerTransmission(), "生物机械传动系统", "焦耳"),
+            })
+            {
+                part.ParentObject = owner;
+                part.UnitFactor = 1;
+                string Read(bool visible)
+                {
+                    part.Readout = visible;
+                    var look = new GetShortDescriptionEvent { Object = owner };
+                    look.Postfix.Append("fixture");
+                    part.HandleEvent(look);
+                    return look.Postfix.ToString();
+                }
+                string hidden = Read(false);
+                string shown = Read(true);
+                string plural = Grammar.Pluralize(part.Unit);
+                const string rules = "\n{{rules|";
+                string[] lines = chinese
+                    ? new[] { "可用功率：1 " + unit, assembly + "总产出：3 " + unit, assembly + "可用总量：4 " + unit,
+                        assembly + "总消耗：5 " + unit, "本地" + assembly + "容量：6 " + unit }
+                    : new[] { "Power available: 1 " + part.Unit, "Total " + part.Assembly + " production: 3 " + plural,
+                        "Total " + part.Assembly + " availability: 4 " + plural, "Total " + part.Assembly + " draw: 5 " + plural,
+                        "Local " + part.Assembly + " capacity: 6 " + plural };
+                Check(shown == hidden + rules + string.Join(rules, lines) + "}}",
+                    "The native power readout changed its order, value, units, or visibility: " + shown);
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+        }
+        Console.WriteLine("Power readout archive: original five rows, four transmission families, quantities, units and visibility.");
     }
 
     private static bool TurretAudibleFixture(ref bool __result)
@@ -3890,14 +4310,15 @@ internal static partial class QuestPreviewProbe
         Console.WriteLine("Turret warmup: stock hidden actor direction and audibility, effect and energy.");
     }
 
-    private static void VerifyActivePartNames(bool chinese)
+    private static void VerifyActivePartNames(bool chinese, string directory)
     {
         var fixture = new Harmony("qud.zh.active.part.name.fixture");
         var getStatus = AccessTools.DeclaredMethod(typeof(IActivePart), nameof(IActivePart.GetActivePartStatus));
+        using var receipt = new StreamWriter(Path.Combine(directory, "harmony-active-part-names-" + (chinese ? "zh" : "en") + ".jsonl"));
         fixture.Patch(getStatus, prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(PoweredFixtureStatus))) {
             priority = Priority.First,
         });
-        void Verify(IActivePart part, string original, string translated, bool recognized = true)
+        void Verify(IActivePart part, string original, string translated, bool recognized = true, bool archived = false)
         {
             poweredFixture = part;
             Check(part.NameForStatus == original, "The original status ID was rewritten: " + part.NameForStatus);
@@ -3911,6 +4332,12 @@ internal static partial class QuestPreviewProbe
                     + (chinese && recognized ? StatusMark : "");
                 Check(shown == expected && part.NameForStatus == original,
                     $"Powered part status changed its style, condition or source label: {original}, {style}: {shown}.");
+                if (archived)
+                    receipt.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                    {
+                        token = part.GetType().GetConstructor(Type.EmptyTypes).MetadataToken.ToString("X8"),
+                        original, style, status = status.ToString(), name = chinese ? translated : original, shown,
+                    }));
             }
         }
         try
@@ -3926,6 +4353,26 @@ internal static partial class QuestPreviewProbe
                 (new IntPropertyChanger { AffectedProperty = "ButcheryToolEquipped", NameForStatus = "Edge" }, "Edge", "刀刃"),
             })
                 Verify(part, key, zh);
+            foreach (var (part, key, zh) in new (IActivePart, string, string)[]
+            {
+                (new CatacombsExitTeleporter(), "MatterRecompositionSystem", "物质重组系统"),
+                (new CyberneticsBiodynamicPowerPlant(), "BiodynamicPowerPlant", "生物能发电装置"),
+                (new CyberneticsMedassistModule(), "DeploymentExpertSystem", "部署专家系统"),
+                (new CyberneticsMicromanipulatorArray(), "ServoMechanisms", "伺服机构"),
+                (new CyberneticsOnboardRecoilerImprinting(), "GeospatialCore", "地理定位核心"),
+                (new CyberneticsOnboardRecoilerTeleporter(), "TeleportationSystem", "传送系统"),
+                (new CyberneticsPenetratingRadar(), "PhasedRadarArray", "相位雷达阵列"),
+                (new CyberneticsPhaseAdaptiveScope(), "PhaseAdaptiveScope", "相位自适应瞄具"),
+                (new CyberneticsPrecisionForceLathe(), "PrecisionForceLathe", "精密力场车床"),
+                (new CyberneticsStasisEntangler(), "StasisEntangler", "停滞缠结器"),
+                (new CyberneticsStasisProjector(), "StasisProjector", "停滞投射器"),
+                (new CyberneticsTerminal2(), "BecomingNookInterface", "蜕变舱接口"),
+                (new DischargeOnHit(), "DischargeGenerator", "放电发生器"),
+                (new FoodProcessor(), "FoodProcessing", "食物加工"),
+                (new GritGateMainframeTerminal(), "GritGateMainframeTerminalInterface", "砂砾门主机终端接口"),
+                (new SlottedCellCharger(), "ChargingSystem", "充电系统"),
+            })
+                Verify(part, key, zh, archived: true);
             foreach (var (key, zh) in new[] {
                 ("LiftAmplifier", "升力增幅器"), ("StrengthBoost", "力量增幅器"), ("AgilityBoost", "敏捷增幅器"),
                 ("ToughnessBoost", "体质增幅器"), ("IntelligenceBoost", "智力增幅器"), ("WillpowerBoost", "意志增幅器"),
@@ -3936,6 +4383,24 @@ internal static partial class QuestPreviewProbe
             })
                 Verify(new RealityStabilizeOnHit { NameForStatus = key }, key, zh);
             Verify(new IntPropertyChanger { AffectedProperty = "OtherProperty", NameForStatus = "Edge" }, "Edge", "Edge", recognized: false);
+            var parentBlueprint = new GameObjectBlueprint { Name = "Anti-Gravity Boots" };
+            var childBlueprint = new GameObjectBlueprint { Name = "Fixture Variant of Anti-Gravity Boots" };
+            AccessTools.DeclaredField(typeof(GameObjectBlueprint), "_ShallowParent").SetValue(childBlueprint, parentBlueprint);
+            var boots = CookbookObject(childBlueprint.Name, "fixture boots");
+            boots.SetBlueprint(childBlueprint);
+            var lift = new MechanicalWings { ParentObject = boots, NameForStatus = "AntiGravitySystem" };
+            Verify(lift, "AntiGravitySystem", "反重力系统");
+            boots.SetBlueprint(new GameObjectBlueprint { Name = "Fixture Independent Boots" });
+            Verify(lift, "AntiGravitySystem", "AntiGravitySystem", recognized: false);
+            var solar = new SolarArray { ParentObject = boots, StatusStyle = "plain" };
+            poweredFixture = solar;
+            poweredStatus = ActivePartStatus.LocallyDefinedFailure;
+            string reason = chinese ? "辐射通量不足" : "RadiationFluxInsufficient";
+            string solarName = chinese ? "太阳能阵列" : "SolarArray";
+            Check(solar.GetStatusDescription() == StyledStatus.Format(solarName, reason, "plain") + (chinese ? StatusMark : "")
+                && solar.GetActivePartLocallyDefinedFailureDescription() == "RadiationFluxInsufficient" && solar.NameForStatus == null,
+                "Solar status changed its underlying reason, default name or paired display.");
+            Console.WriteLine("Active-part status archive: inherited blueprint scope, authored fallback and original solar failure without source changes.");
 
             const string property = "PowerStatusProbe";
             var observer = The.Player;
@@ -4217,7 +4682,7 @@ internal static partial class QuestPreviewProbe
     private static void VerifyStasisDeflection(bool chinese, GameObject player, GameObject witness, GameObject device)
     {
         var reflected = new ProjectileReflectionShield();
-        Check(reflected.DisplayName == (chinese ? "{{Y|反射护盾开启}}" : "{{Y|reflectively shielded}}"),
+        Check(reflected.DisplayName == (chinese ? "{{Y|受反射护盾保护}}" : "{{Y|reflectively shielded}}"),
             "The original reflection shield constructor did not load its display name: " + reflected.DisplayName);
         var damage = new Damage(17);
         foreach (var (actor, target, visible) in new[] {
@@ -4244,6 +4709,31 @@ internal static partial class QuestPreviewProbe
             Check(stepOutput.SequenceEqual(new[] { ("log", expected, true) })
                 && lastStepLogColor == ColorCoding.ConsequentialColor(target),
                 "A stasis attack lost its visible names, color or original output: " + string.Join(", ", stepOutput));
+        }
+        string storedName = device.Render.DisplayName;
+        try
+        {
+            device.Render.DisplayName = "{{C|观星手记}}, {{G|守望者的藏品}}〔本轮〕";
+            string full = NativeParameterReplacers.StripRoundMarks(device.GetDisplayName());
+            string shortName = NativeParameterReplacers.StripRoundMarks(
+                device.GetDisplayName(WithoutTitles: true, Short: true, Reference: true));
+            foreach (var attacker in new[] { player, witness })
+            {
+                feedback = new StatusFeedbackFixture { Actor = witness, OtherVisible = device, Visible = true };
+                stepOutput.Clear();
+                var effect = new Stasis { Object = device };
+                Check(!effect.HandleEvent(new BeforeApplyDamageEvent { Actor = attacker, Object = device, Damage = damage }),
+                    "A title-bearing target lost the original stasis damage gate.");
+                string expected = chinese ? (attacker == player ? "你的攻击被" + full + "弹开，毫无效果。"
+                    : "{{Y|旅伴}}的攻击被" + shortName + "弹开，未造成伤害。") + StatusMark
+                    : (attacker == player ? "Your attack" : attacker.Poss("attack")) + " bounces harmlessly off of " + device.t() + ".";
+                Check(stepOutput.SequenceEqual(new[] { ("log", expected, true) }),
+                    "Stasis did not select the archived full or short target name: " + string.Join(", ", stepOutput));
+            }
+        }
+        finally
+        {
+            device.Render.DisplayName = storedName;
         }
         Console.WriteLine("Stasis deflection: original player and observer branches, hidden and environmental attacks, colors and damage cancellation passed.");
     }
@@ -4326,8 +4816,11 @@ internal static partial class QuestPreviewProbe
             poweredStatus = ActivePartStatus.Operational;
             var body = new Body { ParentObject = player };
             var hand = new BodyPart(body) { Type = "Hand" };
+            var productCaption = new VisiblePartNameFixture { ParentObject = product, Display = "{{C|精加工刀坯〔本轮〕}}" };
+            if (chinese)
+                product.AddPart(productCaption, DoRegistration: false);
             foreach (var (blade, slot, receive, zh, en, trace) in new[] {
-                (product, (BodyPart)null, false, "没有空位可放置{{C|力场}}刀。", "You have no place available to hold " + product.an() + ".", "generate,discard"),
+                (product, (BodyPart)null, false, "没有空位可放置{{C|精加工刀坯}}。", "You have no place available to hold " + product.an() + ".", "generate,discard"),
                 ((GameObject)null, (BodyPart)null, false, "没有空位可放置制成品。", "You have no place available to hold the result.", "generate"),
                 (product, hand, false, "操作出了点问题。", "Something went wrong.", "generate,reality,inventory,discard"),
                 (product, hand, true, "操作出了点问题。", "Something went wrong.", "generate,reality,inventory,equip,discard"),
@@ -4343,6 +4836,9 @@ internal static partial class QuestPreviewProbe
                     && string.Join(",", latheTrace) == trace,
                     "The original lathe failure changed its wording or failure sequence: " + string.Join(" / ", feedback.Popups) + " / " + string.Join(",", latheTrace));
             }
+            if (chinese)
+                product.RemovePart(productCaption);
+            Console.WriteLine("Archived force lathe product: original failure site, visible short product, missing product and English fallback.");
 
             remote.RequireAbilities();
             var registration = new CyberneticsPrecisionForceLathe { ParentObject = lathe.ParentObject };
@@ -4460,6 +4956,9 @@ internal static partial class QuestPreviewProbe
             remote.Render.DisplayName = chinese ? "{{C|遥控器}}" : "{{C|Remote}}";
             switchFixture = new PowerSwitch { ParentObject = device, KeylessActivation = true, KeylessDeactivation = true, EnergyCost = 0 };
             remoteFixture = new RemotePowerSwitch { ParentObject = remote };
+            var switchCaption = new VisiblePartNameFixture { ParentObject = device, ReferenceName = true, Display = "{{Y|值守装置〔本轮〕}}" };
+            if (chinese)
+                device.AddPart(switchCaption, DoRegistration: false);
             foreach (bool isRemote in new[] { false, true })
             foreach (bool activate in new[] { true, false })
             foreach (bool success in new[] { true, false })
@@ -4478,7 +4977,8 @@ internal static partial class QuestPreviewProbe
                 string target = isRemote ? "遥控器" : "装置";
                 string enTarget = isRemote ? "Remote" : "Device";
                 string action = chinese ? $"你按下了{target}的电源按钮。" : $"You press the power button on {enTarget}.";
-                string result = chinese ? (success ? target + (activate ? "嗡地一声启动了。" : "嗡地一声关机了。") : "没有任何反应。") + mark
+                string resultDevice = isRemote ? "遥控器" : "值守装置";
+                string result = chinese ? (success ? resultDevice + (activate ? "嗡地一声启动了。" : "嗡地一声关机了。") : "没有任何反应。") + mark
                     : success ? enTarget + (activate ? " starts up with a hum." : " shuts down with a whir.") : "Nothing happens.";
                 Check(feedback.Popups.Select(Plain).SequenceEqual(new[] { action, result }),
                     "The switch changed the original action/result order or count: " + string.Join(", ", feedback.Popups));
@@ -4486,6 +4986,8 @@ internal static partial class QuestPreviewProbe
                     && switchEvent == (isRemote ? "Remote" : "") + "PowerSwitch" + (activate ? "Activate" : "Deactivate"),
                     "The original switch event was skipped or the renderer changed the switch state.");
             }
+            if (chinese)
+                device.RemovePart(switchCaption);
             foreach (bool useRemote in new[] { false, true })
             foreach (bool activate in new[] { true, false })
             foreach (var (verb, preposition, extra, zh) in new[] {
@@ -4556,9 +5058,15 @@ internal static partial class QuestPreviewProbe
             player.AddPart(player.Inventory, DoRegistration: false);
             player.Inventory.Objects.Add(remote);
             remote.Physics.InInventory = player;
+            var keyCaption = new VisiblePartNameFixture { ParentObject = remote, Display = "{{C|检修钥匙〔本轮〕}}" };
+            if (chinese)
+                remote.AddPart(keyCaption, DoRegistration: false);
             Check(switchFixture.AccessCheck(player) && feedback.Popups.Count == 1 && Plain(feedback.Popups[0])
-                == (chinese ? "装置识别出了你的钥匙。" + mark : "Device recognizes your Key."),
+                == (chinese ? "装置识别出了你的检修钥匙。" + mark : "Device recognizes your Key."),
                 "The switch key success message lost its operator or key: " + string.Join(", ", feedback.Popups));
+            if (chinese)
+                remote.RemovePart(keyCaption);
+            Console.WriteLine("Archived power switch slots: native on/off, local and remote result order, visible device and key, and English fallback.");
             feedback.Popups.Clear();
             switchFixture.KeyObject = "*Psychometry";
             var psychometry = new Psychometry { ParentObject = player, ActivatedAbilityID = ability, RealityDistortionBased = false };
@@ -4789,10 +5297,13 @@ internal static partial class QuestPreviewProbe
             target.Effects.Add(flying);
             Failure("你够不到" + namedTarget + "。", "You cannot reach " + target.t() + ".");
             target.Effects.Remove(flying);
+            target.Render.DisplayName = namedTarget + ", {{G|冷液守卫}}〔本轮〕";
             var phased = new Phased { Object = target, Duration = 10 };
             target.Effects.Add(phased);
-            Failure("你无法接触" + namedTarget + "。", "You cannot make contact with " + target.t() + ".");
+            string presentedTarget = NativeParameterReplacers.StripRoundMarks(target.GetDisplayName(Short: true, WithoutTitles: true));
+            Failure("你无法接触" + presentedTarget + "。", "You cannot make contact with " + target.t() + ".");
             target.Effects.Remove(phased);
+            target.Render.DisplayName = namedTarget;
             cloningFixture.AllowForMachine = false;
             Failure("你无法克隆" + namedTarget + "。", "You cannot clone " + target.t() + ".");
             cloningFixture.AllowGenerally = false;
@@ -4953,10 +5464,14 @@ internal static partial class QuestPreviewProbe
                 lastPopup = null;
             }
             ExpectChairPopup(new Chair { ParentObject = player }.SitDown(player), "你不能坐在自己身上。", "You cannot sit on " + player.itself + ".");
+            var seatingCaption = new VisiblePartNameFixture { ParentObject = furniture, Display = "{{C|精工木椅〔本轮〕}}" };
+            if (chinese)
+                furniture.AddPart(seatingCaption, DoRegistration: false);
+            const string visibleSeat = "{{C|精工木椅}}";
             chairStatus = ActivePartStatus.Broken;
-            ExpectChairPopup(chairFixture.SitDown(player), name + "坏了。", furniture.Itis + " broken.");
+            ExpectChairPopup(chairFixture.SitDown(player), visibleSeat + "坏了。", furniture.Itis + " broken.");
             chairStatus = ActivePartStatus.Unpowered;
-            ExpectChairPopup(chairFixture.SitDown(player), name + "似乎无法使用。", furniture.Does("don't") + " seem to be working.");
+            ExpectChairPopup(chairFixture.SitDown(player), visibleSeat + "似乎无法使用。", furniture.Does("don't") + " seem to be working.");
             chairStatus = ActivePartStatus.Operational;
             var otherSeat = new Sitting(other) { Object = player };
             player.Effects.Add(otherSeat);
@@ -4970,17 +5485,20 @@ internal static partial class QuestPreviewProbe
             player.Effects.Remove(enclosed);
             var flying = new Flying { Object = furniture, Duration = 1 };
             furniture.Effects.Add(flying);
-            ExpectChairPopup(chairFixture.SitDown(player), "你够不到" + name + "。", "You cannot reach " + furniture.t() + ".");
+            ExpectChairPopup(chairFixture.SitDown(player), "你够不到" + visibleSeat + "。", "You cannot reach " + furniture.t() + ".");
             furniture.Effects.Remove(flying);
             player.SetIntProperty("Nullphase", 1);
-            ExpectChairPopup(chairFixture.SitDown(player), "你和" + name + "不处于同一相位。", "You are out of phase with " + furniture.t() + ".");
+            ExpectChairPopup(chairFixture.SitDown(player), "你和" + visibleSeat + "不处于同一相位。", "You are out of phase with " + furniture.t() + ".");
             player.RemoveIntProperty("Nullphase");
             furniture.Physics._CurrentCell = null;
             furniture.Physics._Equipped = player;
-            ExpectChairPopup(chairFixture.SitDown(player), "你无法卸下" + name + "。", "You cannot unequip " + furniture.t() + ".");
+            ExpectChairPopup(chairFixture.SitDown(player), "你无法卸下" + visibleSeat + "。", "You cannot unequip " + furniture.t() + ".");
             furniture.Physics._Equipped = null;
             furniture.Physics._InInventory = player;
-            ExpectChairPopup(chairFixture.SitDown(player), "你无法把" + name + "放下！", "You cannot set " + furniture.t() + " down!");
+            ExpectChairPopup(chairFixture.SitDown(player), "你无法把" + visibleSeat + "放下！", "You cannot set " + furniture.t() + " down!");
+            if (chinese)
+                furniture.RemovePart(seatingCaption);
+            Console.WriteLine("Archived chair failures: visible seat names, original unseating reference and English fallback.");
             furniture.Physics._InInventory = null;
             furniture.Physics._CurrentCell = other.CurrentCell;
             var action = new InventoryActionEvent();
@@ -5010,6 +5528,16 @@ internal static partial class QuestPreviewProbe
             var byReference = new GetDisplayNameEvent { Object = player, Reference = true };
             sitting.HandleEvent(byReference);
             Check(byReference.DB.Count == 0, "A reference name acquired a sitting tag.");
+            WithArchivedTagName(furniture, single: true, stripped: true, baseOnly: false, verify: () =>
+            {
+                var withName = new GetDisplayNameEvent { Object = player };
+                sitting.HandleEvent(withName);
+                string expected = chinese ? "[{{B|坐在{{Y|短名}}上}}]" + StatusMark
+                    : "[{{B|sitting on an {{Y|object with a long name}}}}]";
+                Check(withName.DB.Count == 1 && withName.DB.ContainsKey(expected),
+                    "The sitting tag did not use the language-specific original display-name arguments: " + string.Join(" / ", withName.DB.Keys));
+            });
+            Console.WriteLine("Archived sitting tag: exact short stripped support name, nested marker and English name.");
             action = new InventoryActionEvent();
             Check(chairFixture.StandUp(player, action) && action.InterfaceExitRequested() && !player.HasEffect<Sitting>()
                 && before - player.Energy.BaseValue is >= 1800 and <= 2200 && lastPopup == null
@@ -5114,6 +5642,8 @@ internal static partial class QuestPreviewProbe
     {
         var fixture = new Harmony("qud.zh.genome-outcome-fixture");
         bool previousLogFlag = feedback.PopupLogs;
+        var previousPoints = new[] { player, witness }.Select(actor =>
+            (Actor: actor, Points: actor.Statistics.TryGetValue("MP", out var points) ? points : null)).ToArray();
         void Bind(Type owner, string method, string prefix) => fixture.Patch(AccessTools.Method(owner, method),
             prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), prefix)) { priority = Priority.First });
         try
@@ -5149,6 +5679,8 @@ internal static partial class QuestPreviewProbe
             }
             Bind(typeof(GameObject), nameof(GameObject.IsMutant), nameof(GenomeIsMutant));
             Bind(typeof(GameObject), nameof(GameObject.GainMP), nameof(RecordGenomePoints));
+            player.Statistics["MP"] = new Statistic(new StatisticBlueprint { Name = "MP" }) { Owner = player };
+            witness.Statistics["MP"] = new Statistic(new StatisticBlueprint { Name = "MP" }) { Owner = witness };
             foreach (int count in new[] { 1, 3 })
             {
                 feedback.Popups.Clear();
@@ -5162,6 +5694,15 @@ internal static partial class QuestPreviewProbe
                     : "Your genome destabilizes and you gain " + Grammar.Cardinal(count) + " mutation " + (count == 1 ? "point." : "points.");
                 Check(feedback.Popups.SequenceEqual(new[] { expected }) && feedback.PopupLogs,
                     "Genome points lost the original count, wording or log flag: " + string.Join(" / ", feedback.Popups));
+                foreach (var eater in new[] { player, witness })
+                {
+                    feedback.Popups.Clear();
+                    genomePoints = 0;
+                    var food = new MutationPointsOnEat { Points = count };
+                    Check(food.FireEvent(Event.New("OnEat", "Eater", eater)) && genomePoints == count
+                        && feedback.Popups.SequenceEqual(eater == player ? new[] { expected } : Array.Empty<string>()),
+                        "Eating mutation-point food changed the point grant or popup: " + string.Join(" / ", feedback.Popups));
+                }
             }
         }
         finally
@@ -5170,16 +5711,24 @@ internal static partial class QuestPreviewProbe
             feedback.PopupLogs = previousLogFlag;
             feedback.Popups.Clear();
             genomeOutcome = default;
+            foreach (var (actor, points) in previousPoints)
+                if (points == null)
+                    actor.Statistics.Remove("MP");
+                else
+                    actor.Statistics["MP"] = points;
         }
         Console.WriteLine("Genome outcomes: mutation, defect, mutation points and NPC branches verified with original timing, application and colored popups.");
+        Console.WriteLine("Mutation-point food: the original OnEat handler granted points before the popup, with singular, plural and silent NPC cases.");
     }
 
     private static void AppendSleepStatus(string Message) => The.Game.Player.Messages.Add(Message);
 
-    private static void VerifySleepStatusLog(bool chinese, GameObject actor)
+    private static void VerifySleepStatusLog(bool chinese, GameObject actor, bool verifyRobot)
     {
         var queue = The.Game.Player.Messages;
         var random = Stat.Rand;
+        var tags = actor.GetBlueprint().Tags;
+        bool hadRobot = tags.TryGetValue("Robot", out string oldRobot);
         var fixture = new Harmony("qud.zh.sleep-log-fixture");
         fixture.Patch(AccessTools.Method(typeof(XRL.Messages.MessageQueue), nameof(XRL.Messages.MessageQueue.AddPlayerMessage),
             new[] { typeof(string), typeof(string), typeof(bool) }),
@@ -5187,28 +5736,42 @@ internal static partial class QuestPreviewProbe
         Stat.Rand = new Random(31);
         try
         {
-            string expected = chinese ? "你正在睡觉。" : "You are asleep.";
-            foreach (int duration in new[] { 4, 9999 })
+            foreach (bool robot in verifyRobot ? new[] { false, true } : new[] { false })
             {
-                var sleep = new Asleep { Object = actor, Duration = duration };
-                var turn = new BeginTakeActionEvent { Object = actor };
-                The.Game.Player.Messages = new XRL.Messages.MessageQueue();
-                stepOutput.Clear();
-                sleep.HandleEvent(turn);
-                Check(turn.PreventAction && sleep.Duration == (duration == 9999 ? 9999 : duration - 1)
-                    && stepOutput.Single().Message == expected, "A stock sleep duration missed its localized log or action gate.");
-                stepOutput.Clear();
-                sleep.HandleEvent(turn);
-                Check(stepOutput.Count == 0, "A repeated sleep message bypassed the original last-line gate.");
+                if (robot)
+                    tags["Robot"] = "";
+                else
+                    tags.Remove("Robot");
+                string expected = !chinese ? "You are asleep." : robot ? "你正处于休眠模式。" : "你正在睡觉。";
+                foreach (int duration in new[] { 4, 9999 })
+                {
+                    var sleep = new Asleep { Object = actor, Duration = duration };
+                    var turn = new BeginTakeActionEvent { Object = actor };
+                    The.Game.Player.Messages = new XRL.Messages.MessageQueue();
+                    stepOutput.Clear();
+                    sleep.HandleEvent(turn);
+                    Check(turn.PreventAction && sleep.Duration == (duration == 9999 ? 9999 : duration - 1)
+                        && stepOutput.Single().Message == expected && sleep.UsesSleepMode() == robot,
+                        "A stock sleep state missed its localized log or action gate: " + string.Join(" / ", stepOutput));
+                    stepOutput.Clear();
+                    sleep.HandleEvent(turn);
+                    Check(stepOutput.Count == 0, "A repeated sleep message bypassed the original last-line gate.");
+                }
             }
         }
         finally
         {
+            if (hadRobot)
+                tags["Robot"] = oldRobot;
+            else
+                tags.Remove("Robot");
             fixture.UnpatchAll(fixture.Id);
             The.Game.Player.Messages = queue;
             Stat.Rand = random;
         }
         Console.WriteLine("Sleep status log: both original duration paths and duplicate suppression verified.");
+        if (verifyRobot)
+            Console.WriteLine("Robot sleep mode: both stock sleep durations, exact status, original English and duplicate suppression.");
     }
 
     private static void VerifySleepAndFirefighting(bool chinese, GameObject player, GameObject furniture, GameObject target)
@@ -5264,9 +5827,14 @@ internal static partial class QuestPreviewProbe
             var self = new Bed { ParentObject = player };
             Check(!self.AttemptSleep(player), "Using the actor as a bed changed the failure result.");
             Popup("你不能在自己身上睡觉。", "You cannot sleep on " + player.itself + ".");
+            var packedCaption = new VisiblePartNameFixture { ParentObject = furniture, Display = "{{C|帐篷吊床〔本轮〕}}" };
+            if (chinese)
+                furniture.AddPart(packedCaption, DoRegistration: false);
             furniture.Physics._CurrentCell = null;
             Check(!bed.AttemptSleep(player), "A packed bed became usable.");
-            Popup("你得先铺好{{C|吊床}}。", furniture.T() + " must be laid out before you can do that.");
+            Popup("你得先铺好{{C|帐篷吊床}}。", furniture.T() + " must be laid out before you can do that.");
+            if (chinese)
+                furniture.RemovePart(packedCaption);
             furniture.Physics._CurrentCell = player.CurrentCell;
             var hangable = new Hangable { ParentObject = furniture };
             furniture.AddPart(hangable, DoRegistration: false);
@@ -5891,6 +6459,165 @@ internal static partial class QuestPreviewProbe
         System.Console.WriteLine("Holographic wounds: eight original cases with start/stop order, visibility and analgesia.");
     }
 
+    private static bool rejectShieldWallNotice;
+
+    private static bool AcceptShieldWall(GameObject __instance, Event E, ref bool __result)
+    {
+        if (__instance != feedback?.Actor || E.ID != "ApplyShieldWall")
+            return true;
+        __result = !rejectShieldWallNotice;
+        return false;
+    }
+
+    private static void VerifyArchivedShieldWall(bool chinese, GameObject player, GameObject companion)
+    {
+        var fixture = new Harmony("qudzh.verify.shield-wall");
+        var earlier = feedback;
+        try
+        {
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.FireEvent), new[] { typeof(Event) }),
+                prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(AcceptShieldWall)));
+            var shield = CookbookObject("Shield wall fixture", chinese ? "{{C|圆盾}}" : "{{C|round shield}}");
+            shield.Physics = new Physics { ParentObject = shield };
+            foreach (var (owner, withShield, visible, veto, duplicate) in new[] {
+                (player, true, true, false, false), (player, false, true, false, false),
+                (companion, true, true, false, false), (companion, false, true, false, false),
+                (companion, true, false, false, false), (companion, false, false, false, false),
+                (player, true, true, true, false), (player, true, true, false, true),
+            })
+            {
+                feedback = new StatusFeedbackFixture { Actor = owner, Visible = visible };
+                rejectShieldWallNotice = veto;
+                var priorWall = duplicate ? new ShieldWall { Object = owner } : null;
+                if (priorWall != null)
+                    owner.Effects.Add(priorWall);
+                stepOutput.Clear();
+                var effect = new ShieldWall(4, withShield ? shield : null) { Object = owner };
+                Check(effect.Apply(owner) == (!veto && !duplicate) && effect.Duration == 4, "The shield wall changed the original eligibility or duration.");
+                if (!visible || veto || duplicate)
+                    Check(stepOutput.Count == 0, "A hidden, blocked or existing formation emitted its announcement.");
+                else
+                {
+                    string subject = owner == player ? "你" : "旅伴";
+                    string ownership = owner == player ? "你的" : "其";
+                    string localized = subject + (withShield ? "举起了" + ownership + "圆盾，结成盾墙！" : "举盾结成了盾墙！");
+                    Check(stepOutput.Count == 1, $"Expected one shield wall announcement for {owner.Render.DisplayName}, named shield {withShield}: "
+                        + string.Join(", ", stepOutput));
+                    string shown = NativeParameterReplacers.StripRoundMarks(ColorUtility.StripFormatting(stepOutput[0].Message));
+                    Check(stepOutput[0].Channel == "log" && (chinese ? shown == localized
+                        : shown.Contains(owner == player ? "You raise " : "Companion raises ", StringComparison.OrdinalIgnoreCase)
+                            && shown.EndsWith("in wall formation!", StringComparison.Ordinal)), "Wrong shield wall announcement: " + stepOutput[0].Message);
+                    Check(!withShield || stepOutput[0].Message.Contains(chinese ? "{{C|圆盾}}" : "{{C|round shield}}"), "The raised shield lost its name color.");
+                }
+                if (priorWall != null)
+                    owner.Effects.Remove(priorWall);
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            feedback = earlier;
+            rejectShieldWallNotice = false;
+            stepOutput.Clear();
+        }
+        Console.WriteLine("Archived shield wall: original named and unnamed shields, both subjects, visibility, veto and duplicate gates.");
+    }
+
+    private sealed class BeamDisplayProbe : IDelayedLineMutation
+    {
+        internal GameObject Beam;
+        public override GameObject Projectile => Beam;
+        public override string Command => "FixtureBeam";
+        public override int GetRange(int Level) => 4;
+        public override int GetDelay(int Level) => 1;
+        public override int GetCooldown(int Level) => 1;
+        public override void FireLine(List<Cell> Path) { }
+    }
+
+    private static (Cell Mirror, GameObject Actor, GameObject Source, GameObject Beam, string Verb, bool Passed, int Events) beamFixture;
+
+    private static bool HasBeamMirror(Cell __instance, string EventName, ref bool __result)
+    {
+        if (EventName != "RefractLight")
+            return true;
+        __result = __instance == beamFixture.Mirror;
+        return false;
+    }
+
+    private static bool ReboundBeam(Cell __instance, Event E, ref bool __result)
+    {
+        if (E.ID != "RefractLight" || __instance != beamFixture.Mirror)
+            return true;
+        Check(E.GetGameObjectParameter("Projectile") == beamFixture.Beam && E.GetGameObjectParameter("Attacker") == beamFixture.Source
+            && E.GetParameter("Cell") == beamFixture.Mirror && E.GetStringParameter("Sound") == "sfx_light_refract",
+            "Beam reflection changed a stock event parameter.");
+        beamFixture.Events++;
+        E.SetParameter("By", beamFixture.Actor);
+        E.SetParameter("Direction", 90);
+        E.SetParameter("Verb", beamFixture.Verb);
+        __result = beamFixture.Passed;
+        return false;
+    }
+
+    private static void VerifyArchivedReboundBeam(bool chinese, GameObject player, GameObject companion)
+    {
+        var fixture = new Harmony("qudzh.verify.rebound-beam");
+        var old = (feedback, Options.Sound, Stat.Rnd);
+        try
+        {
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(Cell), nameof(Cell.HasObjectWithRegisteredEvent), new[] { typeof(string) }),
+                prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(HasBeamMirror)));
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(Cell), nameof(Cell.FireEvent), new[] { typeof(Event) }),
+                prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(ReboundBeam)));
+            Options.Sound = false;
+            var zone = new Zone(80, 10) { ZoneID = "JoppaWorld.2.3.1.1.10" };
+            var origin = zone.GetCell(77, 4);
+            var mirror = zone.GetCell(78, 4);
+            var oldTarget = zone.GetCell(78, 5);
+            var redirect = zone.GetCell(79, 4);
+            var beam = CookbookObject("Beam rebound fixture", chinese ? "{{C|光束}}" : "{{C|beam}}");
+            beam.Physics = new Physics { ParentObject = beam };
+            var mutation = new BeamDisplayProbe { Beam = beam, ParentObject = player };
+            foreach (var (reflector, verb, visible, passed) in new[] {
+                (player, "reflect", true, false), (player, (string)null, true, false),
+                (companion, "reflect", true, false), (companion, (string)null, true, false),
+                (companion, "reflect", false, false), (companion, "reflect", true, true),
+            })
+            {
+                feedback = new StatusFeedbackFixture { Actor = reflector, OtherVisible = beam, Visible = visible };
+                stepOutput.Clear();
+                Stat.Rnd = new Random(203);
+                var reference = new Random(203);
+                reference.Next(0, 360);
+                var path = new List<Cell> { origin, mirror, oldTarget };
+                beamFixture = (mirror, reflector, player, beam, verb, passed, 0);
+                mutation.Refract(path);
+                Check(path.SequenceEqual(passed ? new[] { origin, mirror, oldTarget } : new[] { origin, redirect })
+                    && beamFixture.Events == 1 && Stat.Rnd.Next() == reference.Next(), "The original beam rebound changed path, event count or random draw.");
+                if (passed || !visible)
+                    Check(stepOutput.Count == 0, "An untriggered or hidden beam rebound emitted a notice.");
+                else
+                {
+                    string localized = (reflector == player ? "你" : "旅伴") + (verb == "reflect" ? "反射" : "折射") + "了光束！";
+                    Check(stepOutput.Count == 1, $"Expected one rebound notice for {reflector.Render.DisplayName}, action {verb ?? "refract"}: "
+                        + string.Join(", ", stepOutput));
+                    string shown = NativeParameterReplacers.StripRoundMarks(ColorUtility.StripFormatting(stepOutput[0].Message));
+                    Check(stepOutput[0].Channel == "log" && stepOutput[0].Message.Contains(chinese ? "{{C|光束}}" : "{{C|beam}}")
+                        && (chinese ? shown == localized : shown.Contains(verb ?? "refract") && shown.Contains("beam")),
+                        "The original beam lost its action, color or projectile: " + stepOutput[0].Message);
+                }
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            (feedback, Options.Sound, Stat.Rnd) = old;
+            beamFixture = default;
+            stepOutput.Clear();
+        }
+        Console.WriteLine("Archived beam rebound: actual reflection and default refraction, both actors, original path, RNG and visibility.");
+    }
+
     private static void VerifyMovementStatusWarnings(bool chinese, GameObject player, GameObject other)
     {
         foreach (var (effect, blocked, allowed, zh, en) in new (Effect, string, string, string, string)[] {
@@ -5958,6 +6685,19 @@ internal static partial class QuestPreviewProbe
                 "An archived ability warning did not reach its stock display: " + loc);
         }
         Console.WriteLine("Archived ability warnings: seven exact stock display bindings and both language outputs.");
+        var berate = AccessTools.DeclaredMethod(typeof(Persuasion_Berate), nameof(Persuasion_Berate.HandleEvent), new[] { typeof(CommandEvent) });
+        var range = AccessTools.DeclaredMethod(typeof(BerateRangeNoticePatch), nameof(BerateRangeNoticePatch.Range));
+        var original = PatchProcessor.GetCurrentInstructions(berate);
+        int rangeCall = original.FindIndex(op => op.Calls(range));
+        Check(rangeCall > 0 && original.Count(op => op.Calls(range)) == 1
+            && original[rangeCall + 1].Calls(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Fail), new[] { typeof(string) })),
+            "The berate range warning lost its original failure branch.");
+        foreach (var number in new[] { "8", "12" })
+            Check(BerateRangeNoticePatch.Range("That is out of range! (", number, " squares)") == (chinese
+                ? "目标超出斥责范围（最远 " + number + " 格）。" + StatusMark
+                : "That is out of range! (" + number + " squares)"),
+                "The berate range warning lost its limit or original English wording.");
+        Console.WriteLine("Berate range archive: original failure call, distance argument and English fallback.");
     }
 
     private static bool StatusExpiryTrueKin(ref bool __result)
@@ -6021,11 +6761,13 @@ internal static partial class QuestPreviewProbe
             vehicle.AddPart(wheels, DoRegistration: false);
             var socket = new VehicleSocketSeal { ParentObject = vehicle };
             var supply = Event.New("BeforeReplaceCell").SetParameter("Actor", player);
-            Refused(() => socket.FireEvent(supply), Text(CombatNoticeText.Name(vehicle) + "的插槽已封闭。", vehicle.T() + "'s socket is sealed."));
+            vehicle.AddPart(new VisiblePartNameFixture { ParentObject = vehicle, Display = "{{Y|承载雪橇〔本轮〕}}" }, DoRegistration: false);
+            Refused(() => socket.FireEvent(supply), Text("{{Y|承载雪橇}}的插槽已封闭。", vehicle.T() + "'s socket is sealed."));
             Refused(() => socket.FireEvent(Event.New("BeforeReplaceCell").SetParameter("Actor", npc)), null);
             lastPopup = null;
             wheels.OwnerID = "Player";
             Check(socket.FireEvent(supply) && lastPopup == null, "The vehicle's owner could no longer access its socket.");
+            Console.WriteLine("Archived vehicle socket: exact short visible vehicle, original owner and NPC gates, and English fallback.");
             var run = new RunOver { ParentObject = vehicle };
             Refused(() => run.HandleEvent(new CommandEvent { Command = "CommandRunOver", Actor = player }),
                 Text("你在这里无法这样做。", "You can't do that here."));
@@ -6139,7 +6881,402 @@ internal static partial class QuestPreviewProbe
         System.Console.WriteLine("Travel and implants: stock gates, projector and socket ownership, transit refusals, flight cancellation and both Prowl reasons.");
     }
 
-    private static void VerifyStatusFeedback(bool chinese, XRLCore core)
+    private static void VerifyArchivedEffectTitleDispatch(bool chinese, string fixture, string directory)
+    {
+        var fixtures = Newtonsoft.Json.Linq.JArray.Parse(File.ReadAllText(fixture));
+        var subject = CookbookObject("Effect title fixture", "traveler");
+        using var receipt = new StreamWriter(Path.Combine(directory, "harmony-archived-effect-titles-" + (chinese ? "zh" : "en") + ".jsonl"));
+        foreach (var row in fixtures)
+        {
+            string offset = (string)row["offset"], effectType = (string)row["effect_type"], scope = (string)row["scope"], key = (string)row["key"];
+            var type = typeof(Effect).Assembly.GetType(effectType, throwOnError: true);
+            if (type.IsAbstract)
+                type = typeof(Effect).Assembly.GetTypes().Where(candidate => !candidate.IsAbstract && !candidate.ContainsGenericParameters
+                    && type.IsAssignableFrom(candidate)).OrderBy(candidate => candidate.FullName, StringComparer.Ordinal).First();
+            var effect = (Effect)FormatterServices.GetUninitializedObject(type);
+            effect.DisplayName = key;
+            string statusLine = AbilityStatusText.EffectName(effect);
+            string projection = AbilityStatusText.ProjectEffectDescription(effect, key);
+            string argument = "=effect.name=".StartReplace().SetArgument("effect", effect).ToString();
+            string nativeName = null, nativeDescription = null, nativeNameOutput = null, nativeDescriptionOutput = null;
+            string fixtureError = null;
+            if (type.GetConstructor(Type.EmptyTypes) is ConstructorInfo constructor)
+                try
+                {
+                    var natural = (Effect)constructor.Invoke(null);
+                    natural.Object = subject;
+                    nativeName = natural.DisplayName;
+                    if (nativeName == key)
+                        nativeNameOutput = "=effect.name=".StartReplace().SetArgument("effect", natural).ToString();
+                    nativeDescription = natural.GetDescription();
+                    if (nativeDescription == key)
+                        nativeDescriptionOutput = "=effect.description=".StartReplace().SetArgument("effect", natural).ToString();
+                }
+                catch (Exception error) when (error is TargetInvocationException or InvalidOperationException or NullReferenceException)
+                {
+                    fixtureError = (error.InnerException ?? error).GetType().Name;
+                }
+            Check(effect.DisplayName == key && (chinese || (statusLine == key && projection == key && argument == key)),
+                "The archived effect title case changed its original field or English output: " + effectType + "/" + key);
+            receipt.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+            {
+                offset, effectType, runtimeType = type.FullName, scope, key, statusLine, projection, argument,
+                nativeName, nativeDescription, nativeNameOutput, nativeDescriptionOutput, fixtureError,
+            }));
+        }
+        Console.WriteLine("Archived effect title dispatch: " + fixtures.Count + " binary branches exercised without changing the stored labels.");
+        if (AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.EffectVariableDisplayPatch") != null)
+            VerifyEffectTitleHud(chinese, directory);
+    }
+
+    private static bool CaptureEffectHudRichText(string s, ref string __result)
+    {
+        __result = s;
+        return false;
+    }
+
+    private static void VerifyEffectTitleHud(bool chinese, string directory)
+    {
+        var host = typeof(Qud.UI.AbilityBar);
+        var update = AccessTools.DeclaredMethod(host, "InternalUpdateActiveEffects");
+        var last = AccessTools.DeclaredField(host, "lastEffectText");
+        var hash = AccessTools.DeclaredField(host, "LastEffectsHash");
+        var dirty = AccessTools.DeclaredField(host, "effectTextDirty");
+        var previous = (last.GetValue(null), hash.GetValue(null));
+        var descriptions = new List<string>();
+        var bar = Blank<Qud.UI.AbilityBar>();
+        AccessTools.DeclaredField(host, "Descriptions").SetValue(bar, descriptions);
+        AccessTools.DeclaredField(host, "effectLock").SetValue(bar, new object());
+        var actor = CookbookObject("Archived effect HUD fixture", "traveler");
+        Effect[] effects = { new Rubbergum_Tonic { Duration = 5 }, new ShadeOil_Tonic { Duration = 6 }, new Trance { Duration = 3 },
+            new Trance { Duration = 0 }, new FixtureEmptyEffect { DisplayName = "<hidden fixture>", Duration = 3 } };
+        foreach (var effect in effects)
+        {
+            effect.Object = actor;
+            actor.Effects.Add(effect);
+        }
+        var fixture = new Harmony("hallelujahjeff.qud.zh.effect-hud.fixture");
+        try
+        {
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(Extensions), nameof(Extensions.ToRTFCached)),
+                prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(CaptureEffectHudRichText)));
+            last.SetValue(null, null);
+            hash.SetValue(null, 0u);
+            update.Invoke(bar, new object[] { actor });
+            string[] names = chinese ? new[] { "{{rubbergum|胶齿}}药剂", "{{shade|影油}}药剂", "神游恍惚" }
+                : effects.Take(3).Select(effect => effect.GetDescription()).ToArray();
+            string[] stored = effects.Select(effect => effect.DisplayName).ToArray();
+            string[] shown = descriptions.ToArray();
+            string line = (string)last.GetValue(null);
+            string[] variables = effects.Take(3).Select(effect => "=effect.description=".StartReplace().SetArgument("effect", effect).ToString()).ToArray();
+            uint expectedHash = shown.Aggregate(16777619u, (current, title) => Genkit.Hash.FNV1A32(title, current));
+            Check(shown.Select(NativeParameterReplacers.StripRoundMarks).SequenceEqual(names)
+                && names.SequenceEqual(variables) && (uint)hash.GetValue(null) == expectedHash && (bool)dirty.GetValue(bar)
+                && shown.All(line.Contains), "The original active-effect HUD or variable output changed labels, order, eligibility or the cache key: " + line);
+            dirty.SetValue(bar, false);
+            update.Invoke(bar, new object[] { actor });
+            Check(!(bool)dirty.GetValue(bar) && effects.Select(effect => effect.DisplayName).SequenceEqual(stored),
+                "Update on the same set of effects changed the original cache behavior or effect fields.");
+            File.WriteAllText(Path.Combine(directory, "harmony-effect-title-hud-" + (chinese ? "zh" : "en") + ".json"),
+                Newtonsoft.Json.JsonConvert.SerializeObject(new { shown, line, variables, stored, hash = expectedHash }));
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            last.SetValue(null, previous.Item1);
+            hash.SetValue(null, previous.Item2);
+        }
+        Console.WriteLine("Effect titles HUD: actual stage output, description variables, visibility, order and stable cache passed.");
+    }
+
+    private static void VerifyArchivedFixedEffectDetails(bool chinese, GameObject subject, string directory)
+    {
+        var genotypeIndex = AccessTools.DeclaredField(typeof(GenotypeFactory), "_GenotypesByName");
+        object previousGenotypes = genotypeIndex.GetValue(null);
+        var genotype = new GenotypeEntry { Name = "Effect detail fixture", IsTrueKin = true };
+        const string effectNamespace = "XRL.World.Effects.";
+        var rows = new List<string>();
+
+        void Read(Effect effect, string variant, GameObject owner)
+        {
+            var source = effect.GetType().GetMethod(nameof(Effect.GetDetails));
+            effect.Object = owner;
+            owner.Effects.Clear();
+            owner.Effects.Add(effect);
+            try
+            {
+                string raw = effect.GetDetails();
+                var panel = ReadStockEffectPanel(owner, effect);
+                rows.Add(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                {
+                    token = source.MetadataToken.ToString("X8"), variant, raw, detail = panel.Details, book = panel.Book,
+                }));
+            }
+            finally
+            {
+                owner.Effects.Clear();
+            }
+        }
+
+        try
+        {
+            genotypeIndex.SetValue(null, new Dictionary<string, GenotypeEntry> { [genotype.Name] = genotype });
+            var kin = CookbookObject("Effect detail True Kin", "traveler");
+            kin.SetStringProperty("Genotype", genotype.Name);
+            var robot = CookbookObject("Effect detail robot", "robot");
+            robot.GetBlueprint().Tags["Robot"] = "";
+            var item = CookbookObject("Effect detail item", "item");
+            var creature = CookbookObject("Effect detail creature", "companion");
+            creature.SetStringProperty("Creature", "true");
+            var expert = CookbookObject("Effect detail expert", "expert");
+            expert.AddPart(new LongBladesImprovedAggressiveStance(), DoRegistration: false);
+            expert.AddPart(new LongBladesImprovedDefensiveStance(), DoRegistration: false);
+            expert.AddPart(new LongBladesImprovedDuelistStance(), DoRegistration: false);
+
+            foreach (string name in (
+                "BasicCookingEffect_XP Cripple Cudgel_SmashingUp DeepDream Gleaming Grounded Hoarshroom_Tonic HulkHoney_Tonic_Allergy IrisdualMolting " +
+                "LongbladeEffect_EnGarde Lost LoveTonic Luminous Mutating NocturnalApexed Nullphased Omniphase Overburdened Piloting Proselytized " +
+                "QuantumStabilized Refresh Rubbergum_Tonic_Allergy Scintillating ShieldWall Spectacles Springing Stasis Submerged Suppressed " +
+                "Terrified VehicleUnpowered WarTrance WarmingUp").Split(' '))
+            {
+                var type = typeof(Effect).Assembly.GetType(effectNamespace + name, throwOnError: true);
+                Read((Effect)Activator.CreateInstance(type), "default", subject);
+            }
+            foreach (Type type in new[] { typeof(HulkHoney_Tonic), typeof(Salve_Tonic), typeof(ShadeOil_Tonic), typeof(Skulk_Tonic), typeof(Ubernostrum_Tonic) })
+            {
+                Read((Effect)Activator.CreateInstance(type), "mutant", subject);
+                Read((Effect)Activator.CreateInstance(type), "true-kin", kin);
+            }
+            foreach (Type type in new[] { typeof(LongbladeStance_Aggressive), typeof(LongbladeStance_Defensive), typeof(LongbladeStance_Dueling) })
+            {
+                Read((Effect)Activator.CreateInstance(type), "basic", subject);
+                Read((Effect)Activator.CreateInstance(type), "improved", expert);
+            }
+            foreach (int level in new[] { 5, 0, -2, -3, -10 })
+                Read(new Sitting { Level = level }, level.ToString(), subject);
+            Read(new Rusted(), "creature", creature);
+            Read(new Rusted(), "item", item);
+            Read(new Wakeful(), "creature", creature);
+            Read(new Wakeful(), "robot", robot);
+            foreach (Effect effect in new Effect[] { new Trance(), new ShadeOil_Tonic() })
+            {
+                effect.Object = subject;
+                subject.Effects.Add(effect);
+                var panel = ReadStockEffectPanel(subject, effect);
+                var source = effect.GetType().GetMethod(nameof(Effect.GetDescription));
+                rows.Add(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                {
+                    token = source.MetadataToken.ToString("X8"), variant = "headline", raw = effect.GetDescription(), book = panel.Book,
+                }));
+                subject.Effects.Remove(effect);
+            }
+        }
+        finally
+        {
+            genotypeIndex.SetValue(null, previousGenotypes);
+        }
+        File.WriteAllLines(Path.Combine(directory, "harmony-archived-effect-details-" + (chinese ? "zh" : "en") + ".jsonl"), rows);
+        Console.WriteLine("Archived fixed effect details: original descriptions, current effect screen and active effect book replayed.");
+    }
+
+    private static void VerifyArchivedDynamicEffectTitles(bool chinese, GameObject actor, GameObject support, string stock, string directory)
+    {
+        using var receipt = new StreamWriter(Path.Combine(directory, "harmony-dynamic-effect-titles-" + (chinese ? "zh" : "en") + ".jsonl"));
+        string oldSupport = support.Render.DisplayName;
+        string Plain(string text) => NativeParameterReplacers.StripRoundMarks(text);
+        var statMap = (StringMap<StatisticBlueprint>)AccessTools.DeclaredField(typeof(IFactory<StatisticBlueprint>), "Valid").GetValue(null);
+        var stats = new[] { "Speed", "Hitpoints", "Strength", "Agility", "Toughness", "Intelligence", "Willpower", "Ego" };
+        var savedStats = stats.ToDictionary(stat => stat, stat => statMap.TryGetValue(stat, out var existing) ? existing : null);
+        actor.Statistics.TryGetValue("Hitpoints", out var oldHitpoints);
+        var bar = Blank<Qud.UI.AbilityBar>();
+        var update = AccessTools.DeclaredMethod(typeof(Qud.UI.AbilityBar), "InternalUpdateActiveEffects");
+        var last = AccessTools.DeclaredField(typeof(Qud.UI.AbilityBar), "lastEffectText");
+        var hash = AccessTools.DeclaredField(typeof(Qud.UI.AbilityBar), "LastEffectsHash");
+        var previous = (last.GetValue(null), hash.GetValue(null));
+        var descriptions = new List<string>();
+        AccessTools.DeclaredField(typeof(Qud.UI.AbilityBar), "Descriptions").SetValue(bar, descriptions);
+        AccessTools.DeclaredField(typeof(Qud.UI.AbilityBar), "effectLock").SetValue(bar, new object());
+        var fixture = new Harmony("hallelujahjeff.qud.zh.dynamic-effect-hud.fixture");
+        var savedTemplates = TemplateFactory.Repository;
+
+        void CheckRoute(string route, Effect effect, string translated, bool synchronized = false)
+        {
+            effect.Object = actor;
+            actor.Effects.Clear();
+            actor.Effects.Add(effect);
+            if (effect is Stuck or Engulfed or Enclosed)
+                effect.GetDetails();
+            string raw = effect.GetDescription();
+            string stored = effect.DisplayName;
+            var panel = ReadStockEffectPanel(actor, effect);
+            string title = panel.Book.Split('\n')[1];
+            string name = "=effect.name=".StartReplace().SetArgument("effect", effect).ToString();
+            string description = "=effect.description=".StartReplace().SetArgument("effect", effect).ToString();
+            string expected = chinese ? translated : raw;
+            update.Invoke(bar, new object[] { actor });
+            bool visible = effect.Duration > 0 && !effect.SuppressInStageDisplay() && !string.IsNullOrEmpty(raw);
+            string hud = descriptions.SingleOrDefault();
+            Check(Plain(title) == Plain(expected) && Plain(panel.Name) == Plain(chinese ? expected : stored)
+                && Plain(name) == Plain(chinese ? expected : stored) && Plain(description) == Plain(expected)
+                && (visible ? Plain(hud) == Plain(expected) : hud == null)
+                && (!chinese || !new[] { title, panel.Name, name, description, hud }.Any(text => text?.Contains("〔本轮〕") == true))
+                && effect.DisplayName == stored && effect.GetDescription() == raw,
+                "Archived dynamic effect title lost its display or changed stored data: " + route + "/" + title + "/" + panel.Name
+                + "/" + name + "/" + description + "; expected=" + expected + "; stored=" + stored + "; after=" + effect.DisplayName
+                + "; raw after=" + effect.GetDescription() + "; hud=" + hud);
+            receipt.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+            {
+                route, raw, stored, title, field = panel.Name, name, description, visible, hud, expected, synchronized,
+            }));
+        }
+
+        try
+        {
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(Extensions), nameof(Extensions.ToRTFCached)),
+                prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(CaptureEffectHudRichText)));
+            var source = System.Xml.Linq.XElement.Load(Path.Combine(stock, "Statistics.xml")).Elements("statistic")
+                .ToDictionary(node => (string)node.Attribute("Name"));
+            foreach (string key in stats)
+            {
+                var row = source[key];
+                statMap[key] = new StatisticBlueprint { Name = key, DisplayName = (string)row.Element("displayName") ?? key,
+                    DisplayTitle = (string)row.Element("displayTitle") ?? key, Inverse = (bool?)row.Element("inverse") ?? false };
+            }
+            if (oldHitpoints == null)
+                actor.Statistics["Hitpoints"] = new Statistic(statMap["Hitpoints"]) { Owner = actor, _Value = 100 };
+            if (!chinese && !savedTemplates.ContainsKey("Effect.BoostStatistic.Details"))
+            {
+                TemplateFactory.Repository = new StringMap<Template>();
+                using var xml = new XmlDataHelper(File.OpenRead(Path.Combine(stock, "EffectsDetails.xml")));
+                TemplateFactory.HandleNodes(xml);
+            }
+            support.Render.DisplayName = (chinese ? "{{Y|木床}}" : "{{Y|wooden bed}}") + "〔本轮〕";
+            CheckRoute("prone", new Prone(Voluntary: true, LyingOn: support), "{{C|躺在木床上}}");
+            CheckRoute("sitting", new Sitting(support), "{{C|坐在{{Y|木床}}上}}");
+            CheckRoute("piloting", new Piloting(support), "{{C|正在驾驶{{Y|木床}}}}");
+            foreach (bool swallowed in new[] { false, true })
+            {
+                IPart part = swallowed ? new Engulfing() : new Enclosing();
+                part.ParentObject = support;
+                support.AddPart(part, DoRegistration: false);
+                try
+                {
+                    CheckRoute(swallowed ? "engulfed" : "enclosed", swallowed ? new Engulfed(support) : new Enclosed(support),
+                        swallowed ? "{{B|被木床吞没}}" : "{{C|被关在{{Y|木床}}中}}");
+                }
+                finally
+                {
+                    support.RemovePart(part);
+                }
+            }
+            CheckRoute("stuck", new Stuck(12, DependsOn: support.ID), "困在{{Y|木床}}中");
+            CheckRoute("grabbed", new Stuck(12, Adjective: "grabbed", Preposition: "by", DependsOn: support.ID), "被{{Y|木床}}抓住");
+
+            foreach (var (route, spec, value) in new[]
+            {
+                ("overclock", "&Coverclocked 30%|Stat:Speed:30|Animate:ColorString:&W|Animate:FirstFrame:20|Animate:LastFrame:27", "&C超频 30%"),
+                ("touchkept", "&mtouchkept|suppress|Stat:Willpower:5", "&m圣触庇护"),
+                ("golem", "&Cmotivated|Stat:Speed:5|Mult:Hitpoints:20|Stat:Strength:3|Stat:Agility:3|Stat:Toughness:3|Stat:Intelligence:3|Stat:Willpower:3|Stat:Ego:3", "&C干劲十足"),
+            })
+            {
+                var adjusted = new Adjusted(spec, 12) { Object = actor };
+                adjusted.ApplySpec();
+                var modifiers = adjusted.StatAdjusts.ToArray();
+                CheckRoute(route, adjusted, value);
+                Check(adjusted.Spec == spec && adjusted.Duration == 12 && adjusted.StatAdjusts.SequenceEqual(modifiers)
+                    && adjusted.SuppressInStageDisplay() == (route == "touchkept"), "The title changed its aura or gameplay data: " + route);
+            }
+
+            foreach (var (route, level, detail, expected) in new[]
+            {
+                ("low-power", 1, "Nearly drained of core power.", "{{r|电量低}}"),
+                ("wrong-power-level", 2, "Nearly drained of core power.", "{{r|low power}}"),
+                ("custom-power-text", 1, "Fixture-measured charge.", "{{r|low power}}"),
+            })
+                CheckRoute(route, new EnergyCellChargeLevelEffect { Level = level, Details = detail, DisplayName = "{{r|low power}}", Duration = 7 }, expected);
+
+            foreach (var (route, term, color, raw, shown) in new[]
+            {
+                ("nasal-bleed", "bleed", "r", "nosebleed", "鼻出血"), ("nasal-leak", "leak", "C", "noseleak", "鼻部泄漏"),
+                ("nasal-ooze", "ooze", "G", "noseooze", "鼻部渗液"), ("nasal-flux", "fluxation", "Y", "nosefluxation", "鼻部逸流"),
+                ("cerebral", "bleed", "R", "hemorrhaging", "大出血"),
+                ("nasal-custom", chinese ? "璃液〔本轮〕" : "glass seep", "M", chinese ? "nose璃液〔本轮〕" : "noseglass seep", "鼻部璃液"),
+            })
+            {
+                var nasal = new Nosebleed { Color = color, CirculatoryLossNoun = term, DisplayName = raw.Color(color),
+                    Hemorrhage = route == "cerebral", Damage = "1", Duration = 7, Object = actor };
+                if (route != "nasal-custom")
+                {
+                    CheckRoute(route, nasal, shown.Color(color));
+                    continue;
+                }
+                const string liquid = "qud-zh-fixture-nasal-glass";
+                string oldLiquid = actor.GetStringProperty("BleedLiquid");
+                try
+                {
+                    var blueprint = Blank<LiquidBlueprint>();
+                    blueprint.Colors = color;
+                    blueprint.CirculatoryLossTerm = "seeping";
+                    blueprint.CirculatoryLossNoun = term;
+                    LiquidVolume.Liquids.Add(liquid, new BaseLiquid { Blueprint = blueprint });
+                    actor.SetStringProperty("BleedLiquid", liquid + "-1000");
+                    nasal.DisplayName = "unsynchronized fixture";
+                    nasal.SyncVersion();
+                    Check(nasal.DisplayName == raw.Color(color) && nasal.Color == color && nasal.CirculatoryLossNoun == term,
+                        "The original liquid synchronization did not produce the custom nasal title.");
+                    CheckRoute(route, nasal, shown.Color(color), synchronized: true);
+                }
+                finally
+                {
+                    LiquidVolume.Liquids.Remove(liquid);
+                    if (oldLiquid == null)
+                        actor.RemoveStringProperty("BleedLiquid");
+                    else
+                        actor.SetStringProperty("BleedLiquid", oldLiquid);
+                }
+            }
+
+            var boost = Blank<BoostStatistic>();
+            boost.Statistic = "Willpower";
+            boost.DisplayName = "boosted willpower";
+            boost.Bonus = 3;
+            boost.Duration = 7;
+            CheckRoute("boost", boost, "意志强化");
+            Check(boost.Bonus == 3 && boost.Statistic == "Willpower", "A stat boost title changed the underlying attribute.");
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            last.SetValue(null, previous.Item1);
+            hash.SetValue(null, previous.Item2);
+            TemplateFactory.Repository = savedTemplates;
+            if (oldHitpoints == null)
+                actor.Statistics.Remove("Hitpoints");
+            foreach (var (key, value) in savedStats)
+                if (value == null)
+                    statMap.Remove(key);
+                else
+                    statMap[key] = value;
+            support.Render.DisplayName = oldSupport;
+            actor.Effects.Clear();
+        }
+        Console.WriteLine("Dynamic effect titles: original furniture, auras, power guards, nasal states and statistic labels reached the status panel, book, HUD and variables.");
+    }
+
+    private sealed class CrackedEquipmentNameFixture : IPart
+    {
+        public override bool WantEvent(int id, int cascade)
+            => id == GetDisplayNameEvent.ID || base.WantEvent(id, cascade);
+
+        public override bool HandleEvent(GetDisplayNameEvent e)
+        {
+            if (e.Visible && !e.Reference)
+                e.AddTag("[{{C|礼仪用〔本轮〕}}]");
+            return base.HandleEvent(e);
+        }
+    }
+
+    private static void VerifyStatusFeedback(bool chinese, XRLCore core, string catalog, string stock, string auditDirectory)
     {
         const string mark = "〔第2轮〕";
         var patch = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.StatusFeedbackPatch");
@@ -6242,13 +7379,13 @@ internal static partial class QuestPreviewProbe
             core.Game = game;
             PronounSet.DefaultPlayer = new PronounSet(_Subjective: "you", _Objective: "you", _PossessiveAdjective: "your", _Reflexive: "yourself");
             VerifyRealityContest(chinese, observer, Person(false, mobile: true, feet: true));
-            VerifyActivePartNames(chinese);
+            VerifyActivePartNames(chinese, auditDirectory);
             VerifyCompanionStatuses(chinese, Person(false, mobile: true, feet: true), observer);
             VerifyCompanionAbilities(chinese, observer, Person(false, mobile: true, feet: true));
             VerifyItemInteractionNotices(chinese, observer, Person(false, mobile: true, feet: true));
             VerifyTravelAndImplantFailures(chinese, observer, Person(false, mobile: true, feet: true));
             VerifyNamingAndLoadout(chinese, observer, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
-            VerifyApplicators(chinese, observer);
+            VerifyApplicators(chinese, observer, catalog, auditDirectory);
             int samples = 0;
 
             GameObject Start(bool player = true, bool visible = true, bool mobile = true, bool feet = true)
@@ -6279,12 +7416,26 @@ internal static partial class QuestPreviewProbe
             VerifyBerateFailures(chinese, Start(), Person(false, mobile: true, feet: true));
             VerifyDrainAndSubmersion(chinese, Start(), Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
             var recoveryActor = Start();
-            VerifySleepStatusLog(chinese, recoveryActor);
+            string standalone = Path.Combine(Path.GetDirectoryName(catalog), "QudZhBase.Strings.zh.xml");
+            if (File.Exists(standalone))
+            {
+                var archiveMod = Blank<ModInfo>();
+                archiveMod.ID = ScopedStringLoadPatch.ModId;
+                WithProbeStringLayer(chinese, () => new[] { standalone }, () =>
+                {
+                    VerifySleepStatusLog(chinese, recoveryActor, verifyRobot: true);
+                    VerifyDeactivatedRobotDescription(chinese, Person(false, mobile: false, feet: false));
+                }, archiveMod);
+            }
+            else
+                VerifySleepStatusLog(chinese, recoveryActor, verifyRobot: false);
             VerifyGenomeOutcomes(chinese, recoveryActor, Person(false, mobile: true, feet: true));
             VerifySleepAndFirefighting(chinese, recoveryActor, Person(false, mobile: false, feet: false), Person(false, mobile: true, feet: true));
             VerifyRecoveryNotices(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
             VerifyNosebleedNotices(chinese, recoveryActor, Person(false, mobile: true, feet: true));
             VerifyHolographicBleeding(chinese, recoveryActor, Person(false, mobile: true, feet: true));
+            VerifyArchivedShieldWall(chinese, recoveryActor, Person(false, mobile: true, feet: true));
+            VerifyArchivedReboundBeam(chinese, recoveryActor, Person(false, mobile: true, feet: true));
             VerifyPoweredDevices(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: true));
             VerifyEquipmentPower(chinese, recoveryActor, Person(false, mobile: true, feet: true), Person(false, mobile: true, feet: false));
             VerifyChargeDisplays(chinese, Person(false, mobile: false, feet: false));
@@ -6352,6 +7503,25 @@ internal static partial class QuestPreviewProbe
                 if (feet)
                     Statement(voluntary ? "你躺了下来" : "你被击倒了", voluntary ? "You lie down" : "You are knocked prone");
             }
+            foreach (var (voluntary, visible) in new[] { (true, true), (false, true), (true, false), (false, false) })
+            {
+                var companion = Start(player: false, visible: visible);
+                var prone = new Prone(Voluntary: voluntary);
+                Check(companion.ApplyEffect(prone) && companion.Stat("Agility") == 12 && companion.Stat("DV") == 1,
+                    "The companion posture changed a combat penalty.");
+                if (visible)
+                    Statement(voluntary ? "旅伴躺了下来" : "旅伴被击倒了", voluntary ? "Companion lies down" : "Companion is knocked prone");
+                else
+                    Check(stepOutput.Count == 0, "A hidden actor produced a posture log.");
+            }
+            var resting = Start();
+            var bed = CookbookObject("Prone support fixture", chinese ? "{{C|木床}}" : "{{C|wooden bed}}");
+            bed.Physics = new Physics { ParentObject = bed, _CurrentCell = resting.CurrentCell };
+            var rest = new Prone(Voluntary: true, LyingOn: bed);
+            Check(resting.ApplyEffect(rest) && rest.LyingOn == bed, "The original player rest lost its support.");
+            Statement("木床", "lie down on");
+            Check(stepOutput.Single().Message.Contains(chinese ? "{{C|木床}}" : "{{C|wooden bed}}"), "The bed reference lost its original name color.");
+            Console.WriteLine("Archived prone messages: player, named support, companion, hidden branches and original knockdown particle.");
 
             var hero = Start();
             var paralysis = new Paralyzed { Duration = 3 };
@@ -6532,8 +7702,16 @@ internal static partial class QuestPreviewProbe
                 item.Physics = new Physics { ParentObject = item, _Equipped = equipped ? wearer : null };
                 var armor = new Armor { ParentObject = item, AV = armorValue };
                 item.AddPart(armor, DoRegistration: false);
+                if (chinese && player && equipped && armorValue == 4)
+                    item.AddPart(new CrackedEquipmentNameFixture { ParentObject = item }, DoRegistration: false);
+                string DisplayName() => NativeParameterReplacers.StripRoundMarks(item.GetDisplayName(Visible: true, IncludeImplantPrefix: true));
                 bool shouldApply = equipped && armorValue > 0;
                 var cracked = new ShatteredArmor(2, 4);
+                string particleName = NativeParameterReplacers.StripRoundMarks(item.ShortDisplayNameStripped);
+                string logName = DisplayName();
+                if (chinese && player && equipped && armorValue == 4)
+                    Check(logName.Contains("{{C|礼仪用}}") && !item.GetDisplayName(Reference: true).Contains("礼仪用"),
+                        "The armor fixture did not distinguish a visible item name from its short reference.");
                 string englishName = chinese ? null : item.ShortDisplayNameStripped;
                 string englishLog = chinese ? null : item.Does("were") + " cracked.";
                 Check(item.ApplyEffect(cracked) == shouldApply, "The stock equipment fracture gate changed.");
@@ -6544,8 +7722,9 @@ internal static partial class QuestPreviewProbe
                     continue;
                 }
                 Check(armor.AV == armorValue - 2 && feedback.LogsAtParticle == 0, "Equipment penalty or particle/log order changed.");
-                One("*铁甲开裂*", "*" + englishName + " cracked*", ColorCoding.ConsequentialColorChar(null, wearer));
-                Check(player ? stepOutput.Count == 1 && stepOutput[0].Message == Text("{{Y|铁甲}}开裂了。", englishLog)
+                One("*" + particleName + "开裂*", "*" + englishName + " cracked*", ColorCoding.ConsequentialColorChar(null, wearer));
+                logName = logName.Replace("{{|a}}" + armorValue, "{{|a}}" + armor.AV);
+                Check(player ? stepOutput.Count == 1 && stepOutput[0].Message == Text(logName + "开裂了。", englishLog)
                     && lastStepLogColor == "R" && stepOutput[0].Flag : stepOutput.Count == 0,
                     "The equipment log name, color, or player gate changed: " + string.Join(",", stepOutput));
                 string withTag = item.GetDisplayName();
@@ -6557,18 +7736,22 @@ internal static partial class QuestPreviewProbe
                 {
                     feedback.Particles.Clear();
                     stepOutput.Clear();
+                    particleName = NativeParameterReplacers.StripRoundMarks(item.ShortDisplayNameStripped);
+                    logName = DisplayName();
                     englishName = chinese ? null : item.ShortDisplayNameStripped;
                     englishLog = chinese ? null : item.Does("were") + " cracked.";
                     Check(!item.ApplyEffect(new ShatteredArmor(6, 9)) && cracked.Amount == armorValue && cracked.Duration == 9
                         && armor.AV == 0 && feedback.LogsAtParticle == 0, "Repeated fracture failed to cap loss or preserve its notice order.");
-                    One("*铁甲开裂*", "*" + englishName + " cracked*", ColorCoding.ConsequentialColorChar(null, wearer));
-                    Check(stepOutput.Count == 1 && stepOutput[0].Message == Text("{{Y|铁甲}}开裂了。", englishLog) && lastStepLogColor == "R",
+                    One("*" + particleName + "开裂*", "*" + englishName + " cracked*", ColorCoding.ConsequentialColorChar(null, wearer));
+                    logName = logName.Replace("{{|a}}" + (armorValue - 2), "{{|a}}" + armor.AV);
+                    Check(stepOutput.Count == 1 && stepOutput[0].Message == Text(logName + "开裂了。", englishLog) && lastStepLogColor == "R",
                         "Repeated fracture equipment log changed: " + string.Join(",", stepOutput));
                 }
                 Check(item.RemoveEffect(cracked) && armor.AV == armorValue && !item.GetDisplayName().Contains(tagText),
                     "Equipment repair did not restore armor or clear its display tag.");
             }
             System.Console.WriteLine($"Armor feedback: {samples - armorStart} stock scenarios, five particles, display tag, and ordered player log passed.");
+            Console.WriteLine("Archived cracked equipment: full visible item and original short particle, player gate and replay order.");
             Start();
             VerifyEquipmentStates(chinese, feedback.Actor, Person(false, mobile: true, feet: true));
 
@@ -6610,6 +7793,8 @@ internal static partial class QuestPreviewProbe
             game.lastFindId = support.ID;
             game.lastFind = support;
             game.ZoneManager = new ZoneManager();
+            VerifyArchivedFixedEffectDetails(chinese, subject, auditDirectory);
+            VerifyArchivedDynamicEffectTitles(chinese, subject, support, stock, auditDirectory);
             void Show(Effect effect)
             {
                 subject.Effects.Clear();
@@ -6721,6 +7906,7 @@ internal static partial class QuestPreviewProbe
                 (AccessTools.Method(typeof(Stuck), nameof(Stuck.HandleEvent), new[] { typeof(CanChangeMovementModeEvent) }), "FailedMove", 1),
                 (AccessTools.Method(typeof(Stuck), nameof(Stuck.FireEvent), new[] { typeof(Event) }), "FailedMove", 2),
                 (AccessTools.Method(typeof(Stuck), nameof(Stuck.Apply), new[] { typeof(GameObject) }), "Particle", 1),
+                (AccessTools.Method(typeof(Stuck), nameof(Stuck.Apply), new[] { typeof(GameObject) }), "ApplyState", 1),
             })
                 Check(PatchProcessor.GetCurrentInstructions(method).Count(op => op.Calls(AccessTools.Method(restraintPatch, helper))) == count,
                     "A stock restraint output did not bind: " + method + " / " + helper);
@@ -6802,6 +7988,27 @@ internal static partial class QuestPreviewProbe
                         && stepOutput.Count == 1 && stepOutput[0].Message == Text(failed, "You are " + adjective + "!"),
                         "The original failed escape changed its save or right-side log: " + string.Join(",", stepOutput));
                 }
+                foreach (var (adjective, preposition, state, particle) in new[] {
+                    ("stuck", "under", "被困（{{Y|新石板}}下方）", "*困住*" + StatusMark),
+                    (chinese ? "被缠住〔本轮〕" : "entangled〔本轮〕", "on", "被缠住（{{Y|新石板}}上）", "*被缠住*"),
+                })
+                {
+                    var actor = Person(true, mobile: true, feet: true);
+                    game.Player._Body = actor;
+                    support.Physics._CurrentCell = actor.CurrentCell;
+                    feedback = new StatusFeedbackFixture { Actor = actor, Visible = true };
+                    var effect = new Stuck(10, Adjective: adjective, Preposition: preposition, DependsOn: support.ID);
+                    stepOutput.Clear();
+                    Check(actor.ApplyEffect(effect) && effect.Duration == 10 && effect.DependsOn == support.ID
+                        && effect.Adjective == adjective && effect.Preposition == preposition,
+                        "A named stock restraint changed its recorded source or applied state.");
+                    string expected = chinese ? "你动不了了（" + state + "）！" : "You are " + effect.DisplayName + "!";
+                    Check(stepOutput.Any(output => output.Channel == "log" && output.Message.Contains(expected))
+                        && feedback.LogsAtParticle > 0 && feedback.Particles.SequenceEqual(new[] {
+                            (chinese ? particle : "*" + adjective + "*", ColorCoding.ConsequentialColorChar(null, actor)),
+                        }), "The native restraint application lost its source, position, particle or output order.");
+                }
+                Console.WriteLine("Archived restraint application: original named source, generic position, custom particle and English fallback.");
             }
             finally
             {
@@ -6821,7 +8028,8 @@ internal static partial class QuestPreviewProbe
                 Show(effect);
                 string sign = (-penalty).Signed();
                 CheckPanel(effect, Text(penalty == 0 ? "以全速移动。" : "移动速度 " + sign + "。",
-                    penalty == 0 ? "Moving at full speed." : sign + " move speed."), effect.GetDescription());
+                    penalty == 0 ? "Moving at full speed." : sign + " move speed."),
+                    Text(swimming ? "{{B|游泳}}" : "{{B|涉水}}", effect.GetDescription()));
                 Check(subject.Stat("MoveSpeed") == 100 + penalty, "A status screen changed the original movement penalty.");
                 if (effect is Swimming swim)
                     swim.RemoveMoveSpeedPenalty();
@@ -6830,7 +8038,8 @@ internal static partial class QuestPreviewProbe
                 Check(subject.Stat("MoveSpeed") == 100, "Water movement did not restore the original speed.");
             }
             System.Console.WriteLine("Named effect panels: prone support, visible and anonymous marks, restraint clauses and signed water movement passed.");
-            VerifyCompositeEffectPanels(chinese, subject, support, Show);
+            VerifyPsychicBattleDetails(chinese, subject, Show, stock, Path.GetDirectoryName(catalog));
+            VerifyCompositeEffectPanels(chinese, subject, support, Show, auditDirectory);
         }
         finally
         {
@@ -6842,15 +8051,77 @@ internal static partial class QuestPreviewProbe
         }
     }
 
-    private static void VerifyCompositeEffectPanels(bool chinese, GameObject subject, GameObject container, Action<Effect> show)
+    private static bool psychicBattleHasNosebleed;
+    private static int psychicBattleNoseChecks;
+
+    private static bool TrackPsychicBattleNosebleed(ref bool __result)
+    {
+        psychicBattleNoseChecks++;
+        __result = psychicBattleHasNosebleed;
+        return false;
+    }
+
+    private static void VerifyPsychicBattleDetails(bool chinese, GameObject subject, Action<Effect> show, string stock, string bundle)
+    {
+        const string name = "Effect.MemberOfPsychicBattle.Details";
+        var repository = TemplateFactory.Repository;
+        var path = chinese ? Path.Combine(bundle, "QudZhBase.Templates.xml") : Path.Combine(stock, "EffectsDetails.xml");
+        var source = System.Xml.Linq.XElement.Load(path);
+        var node = source.Elements("template").Single(row => (string)row.Attribute("ID") == name);
+        var fixture = new Harmony("qudzh.verify.psychic-battle-nosebleed");
+        try
+        {
+            TemplateFactory.Repository = new StringMap<Template>();
+            var root = new System.Xml.Linq.XElement(source.Name, source.Attribute("Encoding"), node);
+            using var xml = new XmlDataHelper(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(root.ToString())));
+            TemplateFactory.HandleNodes(xml);
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.CanHaveNosebleed)),
+                prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(TrackPsychicBattleNosebleed)));
+            foreach (var (turns, canBleed, shows) in new[] { (6, true, false), (5, true, true), (5, false, false) })
+            {
+                var effect = new MemberOfPsychicBattle { turnsRemaining = turns };
+                show(effect);
+                psychicBattleHasNosebleed = canBleed;
+                psychicBattleNoseChecks = 0;
+                var stats = new StatCollector();
+                effect.CollectStats(stats);
+                string boolean = shows ? "true" : "false";
+                Check(stats.Get("Turns") == turns.ToString() && stats.Get("Nosebleed") == boolean
+                    && stats.Get("BloodyNose") == (chinese ? boolean : null) && ReferenceEquals(stats.subject, subject)
+                    && psychicBattleNoseChecks == (turns <= 5 ? 1 : 0),
+                    "Psychic battle details changed the original trigger or canonical data.");
+                string raw = Template.Get(name).Build(effect.CollectStats, "effect details").TrimEnd();
+                Check(raw.Contains(turns.ToString()) && raw.Contains("正在流鼻血。") == (chinese && shows),
+                    "The native template did not consume the expected psychic nosebleed value: " + raw);
+                if (chinese || !shows)
+                {
+                    var panel = ReadStockEffectPanel(subject, effect);
+                    string expected = Campfire.ProcessEffectDescription(raw, subject).TrimEnd().Replace("\n", "\n  ");
+                    Check(panel.Details == expected && panel.Book.Contains(expected),
+                        "Psychic battle details did not reach both native status panels: " + panel);
+                }
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            TemplateFactory.Repository = repository;
+            psychicBattleHasNosebleed = false;
+            psychicBattleNoseChecks = 0;
+        }
+        Console.WriteLine("Psychic battle details: native symptom condition, canonical stats, Chinese template and both status panels.");
+    }
+
+    private static void VerifyCompositeEffectPanels(bool chinese, GameObject subject, GameObject container, Action<Effect> show, string directory)
     {
         const string mark = "〔第2轮〕";
         string Text(string zh, string en, bool marked = true) => chinese ? zh + (marked ? mark : "") : en;
-        void CheckPanel(Effect effect, string expected)
+        (string Details, string Book) CheckPanel(Effect effect, string expected)
         {
             var panel = ReadStockEffectPanel(subject, effect);
             string shown = Campfire.ProcessEffectDescription(expected, subject).TrimEnd().Replace("\n", "\n  ");
             Check(panel.Details == shown && panel.Book.Contains(shown), "Wrong composite status display for " + effect.GetType().Name + ": " + panel);
+            return (panel.Details, panel.Book);
         }
 
         container.Render.DisplayName = chinese ? "{{Y|隔室}}" : "{{Y|chamber}}";
@@ -6948,6 +8219,23 @@ internal static partial class QuestPreviewProbe
             container.RemovePart(part);
         }
 
+        foreach (string amount in new[] { "1d2+1", "1d4+1d2" })
+        foreach (bool internalBleeding in new[] { false, true })
+        foreach (bool bandaged in new[] { false, true })
+        {
+            var bleed = new Bleeding { Damage = amount, Internal = internalBleeding, Bandaged = bandaged };
+            show(bleed);
+            string raw = bleed.GetDetails();
+            string displayAmount = amount == "1d4+1d2" ? " " + amount + " " : amount;
+            string local = "每回合受到" + displayAmount + "点伤害。" + (internalBleeding
+                ? bandaged ? "内出血，已包扎。" : "内出血。" : bandaged ? "已包扎。" : "");
+            CheckPanel(bleed, Text(local, raw));
+            Check(bleed.Damage == amount && bleed.Bandaged == bandaged && bleed.Internal == internalBleeding,
+                "Reading the bleeding details changed the effect's original fields.");
+        }
+        Console.WriteLine("Bleeding effect details: both stock panels, four clause combinations and compound dice.");
+
+        using var receipt = new StreamWriter(Path.Combine(directory, "harmony-composite-fixed-details-" + (chinese ? "zh" : "en") + ".jsonl"));
         foreach (var (hurdle, pistol, enhanced, duration) in new[] {
             (false, false, false, 1), (false, true, false, 3), (true, false, true, 9999),
         })
@@ -6960,13 +8248,15 @@ internal static partial class QuestPreviewProbe
             var running = new Running { Duration = duration, MovespeedBonus = 40 };
             show(running);
             string raw = running.GetDetails();
-            string expected = chinese && !hurdle ? raw.Replace("-5 DV", "闪避值 -5") + mark : raw;
-            CheckPanel(running, expected);
+            string expected = chinese && !hurdle ? NativeParameterReplacers.StripRoundMarks(raw.Replace("-5 DV", "闪避值 -5")) + mark : raw;
+            var panel = CheckPanel(running, expected);
+            receipt.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { route = "running", hurdle, pistol, enhanced, duration, raw, detail = panel.Details, book = panel.Book }));
             Check(!hurdle == raw.StartsWith("-5 DV", StringComparison.Ordinal) && running.Duration == duration
                 && running.MovespeedBonus == 40 && (chinese ? raw.Contains("移动") : raw.Contains("move speed"))
                 && (enhanced ? !raw.Contains("10") : raw.Contains("-10")), "The normal sprint branch changed: " + raw);
             if (chinese)
-                Check(!Regex.IsMatch(expected, @"\b(?:rounds?|duration|pistols?|Left)\b", RegexOptions.IgnoreCase),
+                Check(!Regex.IsMatch(expected, @"[a-zA-Z]", RegexOptions.IgnoreCase)
+                    && (enhanced || expected.EndsWith("还剩 " + duration + " 回合。" + mark)),
                     "An existing sprint template retained an English word.");
             if (hurdlePart != null) subject.RemovePart(hurdlePart);
             if (pistolPart != null) subject.RemovePart(pistolPart);
@@ -6989,7 +8279,11 @@ internal static partial class QuestPreviewProbe
                 int fraction = trueKin ? 25 : 50;
                 string expected = "电击抗性 +100\n寒冷抗性 +" + (trueKin ? 50 : 25) + "\n护甲值 -1\n" + saving
                     + $"\n只承受 {fraction}% 的钝击伤害。\n只承受 {fraction}% 的坠落伤害。\n不会被抓住。";
-                CheckPanel(tonic, Text(expected, raw));
+                var panel = CheckPanel(tonic, Text(expected, raw));
+                string name = chinese ? "{{rubbergum|胶齿}}药剂" + mark : tonic.GetDescription();
+                Check(panel.Book.Contains("{{Y|\n" + name + "\n}}") && tonic.GetDescription() == "{{rubbergum|rubbergum}} tonic",
+                    "The original Rubbergum entry lost its localized name or changed the stored text: " + panel.Book);
+                receipt.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { route = "rubbergum", trueKin, raw, detail = panel.Details, book = panel.Book }));
             }
         }
         finally

@@ -68,9 +68,11 @@ internal static partial class QuestPreviewProbe
         string physical = chinese ? "肉体变异" : "Physical Mutations";
         Check(Category("Physical Mutations") == physical && ActivatedAbilities.Classes.GetDisplayName("Physical Mutations") == physical
             && Category("Player-defined ability group") == "Player-defined ability group", "Classic category did not preserve its ID or fallback.");
-        string input = chinese ? "还要等 {{C|4 回合}}，才能使用{{C|冲刺}}。" : "The ability is unavailable.";
+        string input = chinese ? "还要等 {{C|4 回合}}，才能使用{{C|冲刺〔本轮〕}}。" : "The ability is unavailable.";
         string wrapped = "You must wait {{C|" + input + "}} to use that ability again.";
-        Check(Invoke(reason, wrapped) == (chinese ? "{{C|" + input + "}}" : wrapped), "The classic warning changed the underlying reason.");
+        Check(Invoke(reason, wrapped) == (chinese ? "{{C|还要等 {{C|4 回合}}，才能使用{{C|冲刺}}。}}" : wrapped),
+            "The classic warning changed the underlying reason, color, or nested mark.");
+        Console.WriteLine("Archived classic ability reason: the stock full-reason site keeps color and strips the nested review mark.");
         foreach (int number in new[] { 1, 7 })
         {
             string start = Invoke(text, " [{{C|");
@@ -305,7 +307,7 @@ internal static partial class QuestPreviewProbe
                         && boost.DisplayName == raw && boost.Duration == 5 && boost.Bonus == bonus,
                         "A stock statistic boost changed its title, signed detail or original state: " + raw + " / " + title + " / " + details);
                 }
-                VerifyEquipmentStatDescriptions(chinese);
+                VerifyEquipmentStatDescriptions(chinese, useWorkshop);
                 var callow = new IrisdualCallow { AVShift = -2, DVShift = -3, MAShift = -4 };
                 string display = AbilityStatusText.EffectDetails(callow);
                 Check(display.Split('\n').Length == 3 && display.Contains("-2") && display.Contains("-3")
@@ -325,7 +327,7 @@ internal static partial class QuestPreviewProbe
         Console.WriteLine("Statistic boosts: default and parameterized constructors, original stat template and signed details.");
     }
 
-    private static void VerifyEquipmentStatDescriptions(bool chinese)
+    private static void VerifyEquipmentStatDescriptions(bool chinese, bool useWorkshop)
     {
         var item = new GameObject { Render = new Render { DisplayName = "fixture bracer" } };
         GC.SuppressFinalize(item);
@@ -361,11 +363,23 @@ internal static partial class QuestPreviewProbe
             }
         }
         using var direct = XRL.World.Text.TextBuilder.Get();
-        var strength = Statistic.RequireBlueprint("Strength");
-        Statistic.AppendStatAdjustDescription(direct, strength, 3, Activated: true, Percent: true);
-        Check(direct.ToString() == (chinese ? "激活时，力量 +3%" + StatusMark : "When activated, +3% " + strength.DisplayTitle),
-            "The typed attribute helper changed its native formatting: " + direct);
-        Console.WriteLine("Equipment stats: native direct helper, flat and percent descriptions, activation, inverse signs and zeros passed.");
+        using var typed = XRL.World.Text.TextBuilder.Get();
+        foreach (var (stat, value) in new[] { ("Strength", 3), ("MoveSpeed", -5), ("Ego", 0) })
+        foreach (bool activated in new[] { false, true })
+        foreach (bool percent in new[] { false, true })
+        {
+            direct.Clear();
+            typed.Clear();
+            var blueprint = Statistic.RequireBlueprint(stat);
+            Statistic.AppendStatAdjustDescription(direct, stat, value, activated, percent);
+            // The stock string overload discards both flags in English.
+            Statistic.AppendStatAdjustDescription(typed, blueprint, value, chinese && activated, chinese && percent);
+            Check(direct.ToString() == typed.ToString() && direct.Length > 0,
+                "The string attribute helper diverged from the typed description: " + direct + " / " + typed);
+        }
+        var language = chinese ? "zh" : "en";
+        var source = useWorkshop ? "reference" : "standalone";
+        Console.WriteLine($"Equipment stats [{language}/{source}]: native direct helper, flat and percent descriptions, activation, inverse signs and zeros passed.");
     }
 
     private static void VerifyComplexEffectValues(bool chinese, Action<string, string, string> record)
@@ -449,8 +463,16 @@ internal static partial class QuestPreviewProbe
             var shield = new ProjectileReflectionShield { Chance = chance, Details = raw };
             string display = (string)effectHelper.Invoke(null, new object[] { shield });
             Check(display == (chinese ? "有 " + chance + "% 的概率反弹飞来的投射物和投掷物。" : raw)
-                && shield.Chance == chance && shield.Details == raw, "Reflection changed strength or localized text.");
+                && shield.GetDetails() == display
+                && XRL.World.Text.Delegates.EffectReplacers.Details(new XRL.World.Text.Delegates.VariableContext(), shield) == display
+                && shield.Chance == chance && shield.Details == raw, "Reflection changed strength, direct details or localized text.");
             record("reflection", chance.ToString(), display);
         }
+        foreach (string raw in new[] { "Reflects incoming projectiles and thrown objects at a 74% chance.", "{{W|Authored shield}}" })
+        {
+            var shield = new ProjectileReflectionShield { Chance = 75, Details = raw };
+            Check(shield.GetDetails() == raw && shield.Details == raw, "An unrelated shield detail was overwritten.");
+        }
+        Console.WriteLine("Archived projectile reflection details: native variable and status panel, live chance, stored English and authored fallback.");
     }
 }

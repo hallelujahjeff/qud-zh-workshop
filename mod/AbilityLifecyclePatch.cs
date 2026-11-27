@@ -25,6 +25,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private const string NativeScope = "InventoryAbilitySystem Access your item";
         private const string NativeItem = "=subject.name:single=";
         private const string NativeFormat = "Access your " + NativeItem;
+        private static readonly Func<InventoryAbilitySystem, InventoryAbilitySystem.InventoryAbility, List<GameObject>> InventoryMatches =
+            AccessTools.MethodDelegate<Func<InventoryAbilitySystem, InventoryAbilitySystem.InventoryAbility, List<GameObject>>>(
+                AccessTools.DeclaredMethod(typeof(InventoryAbilitySystem), "GetInventoryMatches", new[] { typeof(InventoryAbilitySystem.InventoryAbility) }));
 
         internal static string ForEntry(ActivatedAbilityEntry entry)
         {
@@ -38,12 +41,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return DefaultName(ability, inline: false);
         }
 
-        internal static string DefaultName(InventoryAbilitySystem.InventoryAbility ability, bool inline)
+        internal static string DefaultName(InventoryAbilitySystem.InventoryAbility ability, bool inline, InventoryAbilitySystem system = null)
         {
             string item = ability.ObjectSimpleName;
             if (!QuestText.IsChinese || string.IsNullOrEmpty(item) || !IsDefault(ability.AbilityName, item)
                 || ClassicInterfaceText.Find(Scope, Format) is not string frame)
                 return null;
+            if (system != null && The.Player is GameObject player && player.Body != null && player.Inventory != null)
+                item = InventoryMatches(system, ability).FirstOrDefault()?.DisplayNameOnlySingle ?? item;
             string label = frame.StartReplace().SetArgument("item", NativeParameterReplacers.StripRoundMarks(item)).ToString();
             return inline ? NativeParameterReplacers.StripRoundMarks(label) : label;
         }
@@ -66,9 +71,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             => InventoryAbilityText.DefaultName(ability, inline: true) ?? ability.AbilityName;
 
         private static string AskName(string prompt, string original, string sound, string restrict, string specific,
-            int max, int min, bool cancel, bool escapeFormatting, bool? colorize, InventoryAbilitySystem.InventoryAbility ability)
+            int max, int min, bool cancel, bool escapeFormatting, bool? colorize,
+            InventoryAbilitySystem system, InventoryAbilitySystem.InventoryAbility ability)
         {
-            string display = InventoryAbilityText.DefaultName(ability, inline: true);
+            string display = InventoryAbilityText.DefaultName(ability, inline: true, system: system);
             string text = display == null ? original : Options.GetOption("OptionEnableColorTextInput").EqualsNoCase("Yes")
                 ? display : ColorUtility.StripFormatting(display);
             string answer = Popup.AskString(prompt, text, sound, restrict, specific, max, min, cancel, escapeFormatting, colorize);
@@ -85,7 +91,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 if (sites.Length == 1 && PlaceNameGenerationPatch.Unlabelled(code[sites[0]]))
                 {
                     code[sites[0]].operand = AccessTools.Method(typeof(InventoryAbilityEditDisplayPatch), nameof(AskName));
-                    code.Insert(sites[0], new CodeInstruction(OpCodes.Ldarg_1));
+                    code.InsertRange(sites[0], new[] { CodeInstruction.LoadArgument(0), CodeInstruction.LoadArgument(1) });
                 }
                 return code;
             }
@@ -120,6 +126,57 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 if (op.LoadsConstant(Empty))
                     yield return CodeInstruction.Call(typeof(RecoilAbilityEmptyDisplayPatch), nameof(Notice));
             }
+        }
+    }
+
+    [HarmonyPatch(typeof(TurretTinker), nameof(TurretTinker.FireEvent))]
+    internal static class TurretTinkerDisplayPatch
+    {
+        private const string Scope = "QudL10n.LOC-011363";
+        private const string Name = "Tinker Turret  [=remainingText= remaining]";
+        private const string Prefix = "Tinker Turret  [";
+        private const string Suffix = " remaining]";
+        private const string Title = "Tinker Turret";
+        private const string Empty = "You are out of turrets to place.";
+
+        private static string DisplayName(string prefix, string remainingText, string suffix, TurretTinker part)
+        {
+            string frame = ClassicInterfaceText.Find(Scope, Name);
+            if (frame == null)
+                return string.Concat(prefix, remainingText, suffix);
+            return frame.StartReplace().SetArgument("remainingText", remainingText, Silent: true)
+                .SetArgument("remaining", part.MaxTurretsPlaced, Silent: true)
+                .SetArgument("actor", part.ParentObject, Silent: true)
+                .SetArgument("turretTypeId", part.TurretType ?? "", Silent: true).ToString();
+        }
+
+        private static string Label(string source) => ClassicInterfaceText.Find(Scope, source) ?? source;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            var pick = AccessTools.Method(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.PickDirection), new[] { typeof(string), typeof(GameObject) });
+            var failure = AccessTools.Method(typeof(global::Extensions), nameof(global::Extensions.ShowFailure), new[] { typeof(GameObject), typeof(string) });
+            var host = typeof(TurretTinkerDisplayPatch);
+            var names = Enumerable.Range(1, code.Count - 2).Where(i => code[i].LoadsConstant(Suffix) && code[i + 1].Calls(concat)).ToArray();
+            if (names.Length != 2 || code.Count(op => op.LoadsConstant(Prefix)) != 2)
+                return code;
+            for (int i = code.Count - 1; i >= 0; i--)
+            {
+                if (names.Contains(i))
+                {
+                    code[i + 1].operand = AccessTools.DeclaredMethod(host, nameof(DisplayName));
+                    code.Insert(i + 1, CodeInstruction.LoadArgument(0).MoveLabelsFrom(code[i + 1]));
+                }
+                else if (code[i].LoadsConstant(Title) || code[i].LoadsConstant(Empty))
+                {
+                    int outlet = code.FindIndex(i + 1, op => op.Calls(code[i].LoadsConstant(Title) ? pick : failure));
+                    if (outlet > i && outlet <= i + 7)
+                        code.Insert(i + 1, CodeInstruction.Call(host, nameof(Label)));
+                }
+            }
+            return code;
         }
     }
 
@@ -209,6 +266,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static MethodBase TargetMethod() => AccessTools.AsyncMoveNext(AccessTools.Method(
             typeof(AbilityManagerScreen), nameof(AbilityManagerScreen.HandleRebindAsync)));
 
+        internal static string InlineName(ActivatedAbilityEntry ability)
+        {
+            string displayed = AbilityStatusText.AbilityName(ability);
+            return displayed == ability.DisplayName ? displayed : NativeParameterReplacers.StripRoundMarks(displayed);
+        }
+
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
             var code = instructions.ToList();
@@ -217,7 +280,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var matches = Enumerable.Range(0, code.Count - 1).Where(i => code[i].LoadsField(name)
                 && code[i + 1].Calls(conflict)).Select(i => code[i]).ToArray();
             if (matches.Length == 1)
-                AbilityDisplayPatch.ReplaceWith(matches, nameof(AbilityStatusText.AbilityName));
+            {
+                matches[0].opcode = OpCodes.Call;
+                matches[0].operand = AccessTools.DeclaredMethod(typeof(AbilityBindingConflictPatch), nameof(InlineName));
+            }
             return code;
         }
     }
@@ -341,7 +407,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string key = Key(source);
             string template = key == null ? null : AbilityStatusText.Text("Cooldown:" + key);
             return template?.StartReplace().SetArgument("amount", amount, Silent: true)
-                .SetArgument("reason", reason ?? "", Silent: true).ToString() ?? string.Format(source, amount, reason);
+                .SetArgument("reason", reason is string name ? NativeParameterReplacers.StripRoundMarks(name) : reason ?? "", Silent: true)
+                .ToString() ?? string.Format(source, amount, reason);
         }
 
         private static string Minimum(string previous, string prefix, string amount, string suffix)

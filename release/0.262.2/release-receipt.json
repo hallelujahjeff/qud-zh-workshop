@@ -1,0 +1,201 @@
+{
+  "status": "local_candidate",
+  "branch": "lang-experimental",
+  "game_version": "2.0.212.32",
+  "mod_version": "0.262.2",
+  "manifest_id": "hallelujahjeff_qud_zh_harmony_preview",
+  "steam_app_id": 333640,
+  "source_preview_zip_sha256": "34d6eb6c03a2f4249db2659343382a0a47f4f369c26fcb7d14f03c4efa154370",
+  "source_workshop_item": 3826962344,
+  "redistribution_permission": "not_yet_verified",
+  "in_game_and_workshop_subscription_test": "pending",
+  "changed_runtime_assets": [],
+  "added": [
+    "preview.png",
+    "Credits.txt"
+  ],
+  "changed_metadata": [
+    "manifest.json"
+  ],
+  "cover": {
+    "tool": "ImageGen built-in",
+    "prompt": "Make a distinctive original square Steam Workshop thumbnail for an unofficial Simplified Chinese localization of the science-fantasy RPG Caves of Qud. Borrow its visual vocabulary of inky charcoal-teal backgrounds, cyan and turquoise tile silhouettes, moss-olive foliage marks, small vivid fuchsia accents, and warm amber terminal highlights. Design an original 16-bit grid-based scene, no recognizable existing map: a teal underground ruin with a glowing cyan channel running from back to front, scattered olive plant glyph motifs, one tiny amber wayfarer silhouette, and one fuchsia light. Use crisp pixel clusters and orderly limited palette, detailed but quiet. Put a clean narrow old-terminal double rule near the top, and a matching inset title panel across lower quarter, like restrained classic terminal visual language without reproducing an actual game screen. In title panel set exactly two strings on separate lines, first “卡德洞窟” in strongly legible warm amber, second “简体中文汉化” in bright turquoise, exact simplified Chinese. Make first line larger, give both comfortable margins. All lettering confined to this panel. Full-bleed dark background, 1:1 canvas, restrained texture, stays recognizable at 128px. No official logos, no text other than those two lines, no screenshots, no extracted sprites, no game UI replica.",
+    "size": [
+      800,
+      800
+    ],
+    "bytes": 607279
+  },
+  "files": {
+    "ActivatedAbilities.QudZh.zh.xml": {
+      "bytes": 62964,
+      "sha256": "8b27cf9399d70f2275747c3d196576360cc24433be04f4a8a0098871fa506cd5"
+    },
+    "Credits.txt": {
+      "bytes": 308,
+      "sha256": "999573bdc0845cfd169d474b7572879227233ce5ecc7a54fc358fd8ea4726adc"
+    },
+    "DamageTypes.zh.xml": {
+      "bytes": 8817,
+      "sha256": "2c7024430d96cf2438ac5704f28bc41980c238f854d1586630508c30b80687d3"
+    },
+    "EffectsDetails.QudZh.zh.xml": {
+      "bytes": 12868,
+      "sha256": "0c368614a53a4e6be3caa5a99173c74cb78f408e4a08be7ba05f9f44081a93a6"
+    },
+    "EmbarkModules.QudZh.zh.xml": {
+      "bytes": 4141,
+      "sha256": "fe7cbb4c6b3dd7acfd192879354c626569230b8fb48fe4d51c5715fb1e3f3aa8"
+    },
+    "historyspice.qudzh.json": {
+      "bytes": 209552,
+      "sha256": "e10aa6629936ea02b0899e90220ef1f740a93c5d81ac9eacc8950c51479d59fa"
+    },
+    "manifest.json": {
+      "bytes": 410,
+      "sha256": "c384ff404514276f34af036b90d4eae4caa4973d4a623a1406518fc219724163"
+    },
+    "Manual.zh.xml": {
+      "bytes": 21796,
+      "sha256": "c9bc3aa764a7bbf59f0cf9df3a7ea6431ab567243ee3c3571fde320ec54088cf"
+    },
+    "Mutations.QudZh.zh.xml": {
+      "bytes": 49161,
+      "sha256": "e5e2dd56effaddf7c81313c995ce8a3e947e44d9e9f0c170dd8f53618132ea76"
+    },
+    "Naming.QudZhHeroTitles.zh.xml": {
+      "bytes": 3557,
+      "sha256": "edc2522eb299a4695360c5b8688460206586d708b5b1cd6fe49d6b368bf011f3"
+    },
+    "preview.png": {
+      "bytes": 607279,
+      "sha256": "ec928a2b1b7e4746edb74d40f57ac95a47abd82bb7d2f321fa5c62ae05317657"
+    },
+    "QudZhBase.ActivatedAbilities.xml": {
+      "bytes": 65239,
+      "sha256": "4ce04dc9d23589d3db5dad00bb802449f7470ee41bd7ec0f4bbfd484f4536a71"
+    },
+    "QudZhBase.Biomes.xml": {
+      "bytes": 1316,
+      "sha256": "9010f85018d5080c2a98d8455901d34ff3d18cb371a77e346512b572e56f562d"
+    },
+    "QudZhBase.Books.xml": {
+      "bytes": 128587,
+      "sha256": "a26666e2fa5b8793097def176cf015d4a8d828bd8781eca66b1c61d222babc87"
+    },
+    "QudZhBase.EmbarkModules.xml": {
+      "bytes": 7260,
+      "sha256": "fc24050ed2e84ae4b74ba67f9c82fc41d01fa0da50c417f841c93b4baa5e4fcf"
+    },
+    "QudZhBase.Factions.xml": {
+      "bytes": 10997,
+      "sha256": "34e020f4f4976dc225a7caf92878706578c2319ceedb7e0df7ac44faf1ef7cf1"
+    },
+    "QudZhBase.Genotypes.xml": {
+      "bytes": 2180,
+      "sha256": "c377adf663a044d72e68ed09f799601ab72ddbb272a82d2b76e851467d0f96cc"
+    },
+    "QudZhBase.InventoryActions.xml": {
+      "bytes": 18470,
+      "sha256": "09a25ef28fca0e54b2acaea8fe2f289a67098b242af1be4ca027e76a51202e11"
+    },
+    "QudZhBase.Languages.xml": {
+      "bytes": 177,
+      "sha256": "f7718e2b9d768042c10c8cf0c3455de61a841e479023556a5b3960428df32d9a"
+    },
+    "QudZhBase.Liquids.xml": {
+      "bytes": 16307,
+      "sha256": "0dab84b89029d04219e449f1e88616f43d3bc1ac223ac7e5beaa886160d67f39"
+    },
+    "QudZhBase.Manual.xml": {
+      "bytes": 21816,
+      "sha256": "a0a8bfce995544d160f1f078e97b1ecac542e8065b41ff66edd6dcce8dc943c2"
+    },
+    "QudZhBase.Mods.xml": {
+      "bytes": 6935,
+      "sha256": "451fa70e9f9b2bf7b31d893f6cb993ae797d33c0556fc3137c0ddfaf328ea61c"
+    },
+    "QudZhBase.Mutations.xml": {
+      "bytes": 59684,
+      "sha256": "0fd5ed260ae56d9fb893e495dad4e1be7f0365918467068f310b053b4ec5f165"
+    },
+    "QudZhBase.Naming.xml": {
+      "bytes": 8215,
+      "sha256": "ec0b1b9da67cb4e6478e06415fbf331a153f7f33000fb60f56ba1a9cba936033"
+    },
+    "QudZhBase.Objects.xml": {
+      "bytes": 872016,
+      "sha256": "b72e956a149efcf9eb7ff96e29386d783a5242b49f316dcab0990871a3924d83"
+    },
+    "QudZhBase.Options.xml": {
+      "bytes": 23109,
+      "sha256": "a78780bad25f2a3cb0a5514b6fc55566061ca85f985ae234c9495ab21922ec8d"
+    },
+    "QudZhBase.PronounSets.xml": {
+      "bytes": 995,
+      "sha256": "6add30a40f54daae616f5df117c7d2a97377a079b17e82ca951d02092823b744"
+    },
+    "QudZhBase.Quests.xml": {
+      "bytes": 21999,
+      "sha256": "41c1f62dbf6a67e269bb7777ef11ee887247f6f1bd29553b10bf6f65fec21b96"
+    },
+    "QudZhBase.Relics.xml": {
+      "bytes": 701,
+      "sha256": "408e009e24003aa49a56afdc1a04de18897b668c7957f380b834e780d5f66a71"
+    },
+    "QudZhBase.Skills.xml": {
+      "bytes": 29815,
+      "sha256": "2861c8e9773c25a41a6d55e2f18bf11e3145e70c4c7c355bc8037311416be28a"
+    },
+    "QudZhBase.SparkingBaetyls.xml": {
+      "bytes": 715,
+      "sha256": "11cc620f0f378a6db08403cb353c0a0418c6892a97e6e4d6634963edb4cab24d"
+    },
+    "QudZhBase.Statistics.xml": {
+      "bytes": 7832,
+      "sha256": "5517afd7bbde0f327372ed4850ea2bd178486b6107488df151c403fc365edd55"
+    },
+    "QudZhBase.Strings.zh.xml": {
+      "bytes": 7062362,
+      "sha256": "7e7cd50d7ee4f967f77ec234dd3639be6b5a08157b924423b4ad41ed17c256a7"
+    },
+    "QudZhBase.Subtypes.xml": {
+      "bytes": 1811,
+      "sha256": "d813209375cba63e347b75aabfd42207212e6de5007a8500f9f8861edbe580ff"
+    },
+    "QudZhBase.Templates.xml": {
+      "bytes": 8709,
+      "sha256": "29bf67848846457471ac0f256808bf5c50ed9c776c2113157806935081143b8c"
+    },
+    "QudZhBase.Worlds.xml": {
+      "bytes": 20139,
+      "sha256": "1955bd4c737f4e4850f484a07006c6a68dc3ba1c1052bdd3b48d8f2f2eb4b058"
+    },
+    "QuestDisplayPatch.cs": {
+      "bytes": 2358225,
+      "sha256": "846b749e95573c6be182f5d9315a057dd28115822ad5dd7ff5dd84e0df5a5dfb"
+    },
+    "Skills.QudZh.zh.xml": {
+      "bytes": 3486,
+      "sha256": "e30bca61166821c99eeb2edaeaed2d3c4c37162ff0a3d5af2662ad3014f15025"
+    },
+    "Strings.Quests.zh.xml": {
+      "bytes": 4467921,
+      "sha256": "99de82be53a5894caa5d39825fde5d3a29ae7de07b224852c3c043f95828bea4"
+    }
+  },
+  "candidate_zip_sha256": "61827c2d9e87ac963f3b15a5d642474325538fb990b3967de01aaa8f4ef9e3db",
+  "game_compiler": {
+    "roslyn": "3.11.0.0",
+    "errors": 0,
+    "warnings": 65,
+    "warning_code": "CS0618"
+  },
+  "native_resource_check": {
+    "zh_roots": 26,
+    "zh_contextual_strings": 39176,
+    "english_fallback": "pass",
+    "mutation_rules": "pass",
+    "log": "resource-check.log"
+  }
+}

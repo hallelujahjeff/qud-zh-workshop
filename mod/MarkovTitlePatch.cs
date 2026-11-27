@@ -382,11 +382,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         [VariablePostProcessor(new[] { "reviewZhMealBook" })]
         public static string MealBook(VariableContext context)
-        {
-            const string mark = "〔第2轮〕";
-            string name = context.Value.ToString();
-            return name.EndsWith(mark + "}}", StringComparison.Ordinal)
-                ? name.Remove(name.Length - mark.Length - 2, mark.Length) : name;
-        }
+            => NativeParameterReplacers.StripRoundMarks(context.Value.ToString());
     }
 }

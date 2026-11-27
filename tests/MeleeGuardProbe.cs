@@ -224,6 +224,12 @@ internal static partial class QuestPreviewProbe
                 string shieldName = sample.Named ? chinese ? "{{B|晨壁}}" : "{{B|Morning Wall}}"
                     : chinese ? "{{C|铁盾}}" : "{{C|iron shield}}";
                 var shield = Person(shieldName, 6, sample.Named);
+                string displayedShield = shieldName;
+                if (chinese && sample.Named)
+                {
+                    shield.AddPart(new VisiblePartNameFixture { ParentObject = shield, Display = "{{B|饰纹晨壁〔本轮〕}}" }, DoRegistration: false);
+                    displayedShield = "{{B|饰纹晨壁}}";
+                }
                 var shieldPart = new Shield { ParentObject = shield, AV = sample.AV, WornOn = "Hand" };
                 shield.AddPart(shieldPart, DoRegistration: false);
                 shield.SetStringProperty("BlockSound", "shield-test");
@@ -289,7 +295,7 @@ internal static partial class QuestPreviewProbe
                     if (sample.PlayerBlocks)
                     {
                         string oldName = sample.Named ? shield.ShortDisplayName : blocker.poss(shield);
-                        expected.Add(("log", Read($"你用{shieldName}格挡了攻击！（护甲值{signed}）",
+                        expected.Add(("log", Read($"你用{displayedShield}格挡了攻击！（护甲值{signed}）",
                             $"You block with {oldName}! (+{sample.AV} AV)"), "g", 10));
                     }
                     expected.Add(("particle", Read($"*格挡（护甲值{signed}）", "*block (" + signed + " AV)"),

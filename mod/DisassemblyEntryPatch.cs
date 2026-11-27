@@ -7,6 +7,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using HarmonyLib;
     using TinkeringDetailsLine = Qud.UI.TinkeringDetailsLine;
     using TinkeringLine = Qud.UI.TinkeringLine;
+    using TinkeringLineData = Qud.UI.TinkeringLineData;
     using XRL.Language;
     using XRL.UI;
     using XRL.World;
@@ -45,11 +46,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (key == Hostiles)
                 return frame;
             GameObject item = part.ParentObject;
-            var replacement = frame.StartReplace().SetArgument("item", RepairDisplayPatch.Name(
-                item.GetDisplayName(Single: true, Reference: true)), Silent: true);
+            bool useVisibleName = key is "OutOfReach" or "Stasis" or "ContainerOwnedByAnother" or "StackInContainerOwnedByAnother";
+            string itemName = useVisibleName ? CreatureNoticeText.VisibleName(item)
+                : RepairDisplayPatch.Name(item.GetDisplayName(Single: true, Reference: true));
+            var replacement = frame.StartReplace().SetArgument("item", itemName, Silent: true);
             if (container != null)
-                replacement.SetArgument("container", RepairDisplayPatch.Name(
-                    container.GetDisplayName(Single: true, Reference: true)), Silent: true);
+                replacement.SetArgument("container", CreatureNoticeText.VisibleName(container), Silent: true);
             if (stack)
                 replacement.SetArgument("count", item.Count, Silent: true);
             return replacement.ToString();
@@ -121,6 +123,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     : name;
         }
 
+        private static string SchematicCategory(string category, TinkeringLineData row)
+            => QuestText.IsChinese && row.mode == 1 && row.data != null
+                ? SchematicName(row.data)
+                : Physics.Categories.GetDisplayName(category);
+
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
@@ -134,6 +141,25 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             {
                 code[matches[0]].opcode = OpCodes.Call;
                 code[matches[0]].operand = AccessTools.Method(typeof(TinkeringSchematicDisplayPatch), nameof(SchematicName));
+            }
+            if (original.DeclaringType == typeof(TinkeringLine))
+            {
+                var category = AccessTools.DeclaredMethod(typeof(Physics.Categories), nameof(Physics.Categories.GetDisplayName));
+                var key = AccessTools.DeclaredField(typeof(TinkeringLineData), nameof(TinkeringLineData.categoryName));
+                int[] sites = Enumerable.Range(2, code.Count - 2)
+                    .Where(index => code[index].Calls(category) && code[index - 1].LoadsField(key)
+                        && code[index - 2].IsLdloc())
+                    .ToArray();
+                if (sites.Length == 2)
+                {
+                    var display = AccessTools.DeclaredMethod(typeof(TinkeringSchematicDisplayPatch), nameof(SchematicCategory));
+                    foreach (int site in sites.Reverse())
+                    {
+                        CodeInstruction row = code[site - 2];
+                        code[site].operand = display;
+                        code.Insert(site, new CodeInstruction(row.opcode, row.operand).MoveLabelsFrom(code[site]));
+                    }
+                }
             }
             return code;
         }

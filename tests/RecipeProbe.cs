@@ -7,6 +7,7 @@ using System.Linq;
 using System.Reflection;
 using ConsoleLib.Console;
 using HarmonyLib;
+using RecipeLessonPatch = HallelujahJeff.QudZhWorkshopProbe.RecipeLessonPatch;
 using HistoryKit;
 using Newtonsoft.Json.Linq;
 using Qud.API;
@@ -23,6 +24,8 @@ using XRL.World.Conversations;
 using XRL.World.Conversations.Parts;
 using XRL.World.Effects;
 using XRL.World.Parts;
+using XRL.World.Parts.Skill;
+using XRL.World.Skills;
 using XRL.World.Skills.Cooking;
 using XRL.World.Text;
 using XRL.World.Text.Delegates;
@@ -141,13 +144,71 @@ internal static partial class QuestPreviewProbe
         Console.WriteLine("Recipe vocabulary: 1218 indexed stock phrases rendered through the native spice resolver.");
     }
 
-    private static void VerifyRecipeNames(bool chinese, string gameData, string workshop)
+    private static void VerifyCookingFearSkillDisplay(bool chinese)
+    {
+        var factorySlot = AccessTools.Field(typeof(SkillFactory), "_Factory");
+        object original = factorySlot.GetValue(null);
+        const string skill = "Persuasion_Intimidate";
+        const string raw = "Intimidate";
+        const string translated = "{{W|威吓}}";
+        var factory = Blank<SkillFactory>();
+        factory.PowersByClass = new Dictionary<string, PowerEntry> {
+            [skill] = new PowerEntry { Class = skill, Name = raw, BaseDisplayName = translated },
+        };
+        try
+        {
+            factorySlot.SetValue(null, factory);
+            var effect = new CookingDomainFear_UnitIntimidate { skillWasAdded = true, Tier = 2 };
+            string expected = chinese ? translated : raw;
+            Check(effect.GetDescription().Contains(expected) && effect._SkillDisplayName == raw,
+                "The cooking fear effect lost the inherited skill name or cached a localized identity.");
+            foreach (string bonus in new[] { "0", "2" })
+            {
+                effect.BonusTier = bonus;
+                string template = effect.GetTemplatedDescription();
+                Check(template.Contains(expected) && effect._SkillDisplayName == raw
+                    && (bonus == "0" || template.Contains("+4")),
+                    "The original cooking preview lost its skill, stored name or numerical bonus: " + template);
+            }
+            const string authored = "{{G|Authored ability}}";
+            effect.SkillDisplayName = authored;
+            Check(effect.GetDescription().Contains(authored) && effect.GetTemplatedDescription().Contains(authored)
+                && effect._SkillDisplayName == authored,
+                "A custom cooking effect skill name was replaced.");
+            effect.skillWasAdded = false;
+            Check(effect.GetDescription().Contains("+4"), "The original improved-skill branch changed its bonus.");
+            VerifyCookingFearInitialization(expected, raw);
+        }
+        finally { factorySlot.SetValue(null, original); }
+        Console.WriteLine("Cooking fear skill: both original descriptions, preview branches, custom names and stable cached identity.");
+    }
+
+    private static void VerifyCookingFearInitialization(string expected, string raw)
+    {
+        foreach (bool hasSkill in new[] { false, true })
+        {
+            var actor = CookbookObject("FixtureFearInit", "fixture fear effect target");
+            if (hasSkill)
+                actor.AddPart(new Persuasion_Intimidate(), DoRegistration: false);
+            var effect = new CookingDomainFear_UnitIntimidate { AddedTier = "2", BonusTier = "3", wasApplied = true };
+            effect.Init(actor);
+            string description = effect.GetDescription();
+            Check(effect.TrackingProperty == "EquippedPersuasion_Intimidate" && effect._SkillDisplayName == raw
+                && effect.Tier == (hasSkill ? 3 : 2) && !effect.wasApplied && effect.skillWasAdded == !hasSkill
+                && effect.GetTemplatedDescription().Contains(expected) && (hasSkill ? description.Contains("+6") : description.Contains(expected)),
+                "The original cooking skill initialization changed its native cached identity, skill branch or tier.");
+        }
+        Console.WriteLine("Cooking fear initialization: native skill cache, both original tiers, tracking property and displayed skill.");
+    }
+
+    private static void VerifyRecipeNames(bool chinese, string gameData, string workshop, string standalone)
     {
         const string scope = "HallelujahJeff.QudZh.Recipes";
         const string id = "=spice:cooking.recipeNames.$ingredientCount.!random|title=";
         var generation = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.RecipeGenerationPatch");
         if (generation == null)
             return;
+        VerifyCookingFearSkillDisplay(chinese);
         var generate = AccessTools.Method(typeof(CookingRecipe), nameof(CookingRecipe.GenerateRecipeName));
         var binding = AccessTools.Method(generation, "ExpandCategory");
         Check(PatchProcessor.GetCurrentInstructions(generate).Count(instruction => instruction.Calls(binding)) == 1,
@@ -232,6 +293,11 @@ internal static partial class QuestPreviewProbe
                         && dish.Any(c => c >= '\u3400' && c <= '\u9fff') && !dish.Any(c => c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z')
                         : display == originalDisplay,
                         $"Unexpected display for recipe {count}/{seed}: {display} / {originalDisplay}");
+                    if (chinese && count == 1 && seed == 0)
+                        Check(recipe.OriginalName == "Roast with Cider" && dish == "烤肉佐以苹果酒"
+                            && originalDisplay == "{{W|FixtureChef的Roast with Cider}}",
+                            "The independent recipe template leaked into the stored name or the original fallback: "
+                            + recipe.OriginalName + " / " + originalDisplay + " / " + display);
                     sawLiquidLabel |= dish.Contains("苹果酒（") || dish.Contains("蜂蜜（") || dish.Contains("黏液（");
                     var restored = new CookingRecipe { OriginalName = recipe.OriginalName, DisplayName = recipe.DisplayName,
                         ChefName = recipe.ChefName, Components = recipe.Components };
@@ -247,7 +313,36 @@ internal static partial class QuestPreviewProbe
             Check(!chinese || sawLiquidLabel, "A real liquid label did not appear in any of the generated noun phrases.");
             Check(ObservedRecipePattern.Patterns.Count == 16, "Some stock recipe patterns were missing: "
                 + string.Join(", ", ObservedRecipePattern.Patterns.OrderBy(pair => pair)));
+            if (chinese)
+            {
+                var native = (StringMap<string>)lookup.Invoke(null, new object[] { "CookingRecipe Name Generator" });
+                bool hadNative = native.TryGetValue(id, out string previousNative);
+                const string authored = "Author's recipe template";
+                try
+                {
+                    native[id] = authored;
+                    core.Game.StringGameState.Clear();
+                    var recipe = Create(1, 0).Recipe;
+                    Check(recipe.OriginalName == authored && recipe.DisplayName == authored
+                        && ColorUtility.StripFormatting(recipe.GetDisplayName()) == "FixtureChef的" + authored,
+                        "A third-party recipe template was replayed as a stock recipe.");
+                }
+                finally
+                {
+                    if (hadNative)
+                        native[id] = previousNative;
+                    else
+                        native.Remove(id);
+                }
+            }
             System.Console.WriteLine("Recipes verified: 16 patterns, original names, tiles and colors, three random streams, and manual names.");
+
+            if (File.Exists(standalone))
+            {
+                var mod = Blank<ModInfo>();
+                mod.ID = HallelujahJeff.QudZhWorkshopProbe.ScopedStringLoadPatch.ModId;
+                WithProbeStringLayer(chinese, () => new[] { standalone }, () => VerifyArchivedRecipeLiquidName(chinese), mod);
+            }
 
             var factory = new GameObjectFactory();
             factoryField.SetValue(null, factory);
@@ -338,6 +433,70 @@ internal static partial class QuestPreviewProbe
         }
     }
 
+    private static void VerifyArchivedRecipeLiquidName(bool chinese)
+    {
+        const string archived = "cider（苹果酒）、honey（糖渍）、xcider（苹果酒）、unknown（未知）";
+        const string repaired = "苹果酒、蜂蜜（糖渍）、xcider（苹果酒）、unknown（未知）";
+        var savedMeal = new CookingRecipe {
+            OriginalName = archived, DisplayName = archived, ChefName = "FixtureChef",
+            Components = new List<ICookingRecipeComponent> {
+                new PreparedCookingRecipieComponentLiquid { liquid = "cider" },
+                new PreparedCookingRecipieComponentLiquid { liquid = "honey" },
+                new PreparedCookingRecipieComponentLiquid { liquid = "unknown" },
+            },
+        };
+        string Named(CookingRecipe recipe) => "=recipe.name=".StartReplace().SetArgument("recipe", recipe).ToString();
+        string Recolored(CookingRecipe recipe) => "=recipe.name.recolor:C=".StartReplace().SetArgument("recipe", recipe).ToString();
+        string StockColor(CookingRecipe recipe) => recipe.GetDisplayName().Replace("{{W|", "{{C|").Replace("&W", "&C");
+        string Expected(string raw) => chinese ? raw.Replace(archived, repaired) : raw;
+        string originalColor = StockColor(savedMeal);
+        Check(originalColor.Contains(archived) && Recolored(savedMeal) == Expected(originalColor)
+            && Named(savedMeal) == Expected(savedMeal.GetDisplayName())
+            && savedMeal.DisplayName == archived && savedMeal.OriginalName == archived,
+            "The archived recipe name lost its original color, safe liquid boundaries, or saved identity: " + Recolored(savedMeal));
+        var note = new JournalRecipeNote { Recipe = savedMeal };
+        var reveal = AccessTools.DeclaredMethod(typeof(JournalRecipeNote), nameof(JournalRecipeNote.Reveal));
+        var learned = AccessTools.DeclaredMethod(typeof(RecipeLessonPatch), "Learned");
+        string rawTitle = savedMeal.GetDisplayName();
+        string lessonText = (string)learned.Invoke(null, new object[] { "You learn to cook ", rawTitle, "!", note });
+        Check(PatchProcessor.GetCurrentInstructions(reveal).Count(op => op.Calls(learned)) == 1
+            && lessonText == (chinese ? "你学会了做" + Expected(rawTitle) + "！" + StatusMark : "You learn to cook " + rawTitle + "!"),
+            "The native learned recipe notice did not use the archived liquid name: " + lessonText);
+        var oldSpeaker = ConversationUI.Speaker;
+        try
+        {
+            var chef = new GameObject { Render = new Render { DisplayName = "{{G|厨师}}" } };
+            GC.SuppressFinalize(chef);
+            chef.SetBlueprint(new GameObjectBlueprint { Name = "Ritual recipe liquid chef fixture" });
+            ConversationUI.Speaker = chef;
+            var ritual = new RecipeOfferFixture { Recipe = savedMeal };
+            var shareRoute = AccessTools.DeclaredMethod(typeof(RecipeLessonPatch), "Shared");
+            string shared = (string)shareRoute.Invoke(null,
+                new object[] { "The chef shares", " the recipe for {{W|", rawTitle, "}}!", ritual });
+            string expectedShare = chinese ? chef.ShortDisplayName + "把" + Expected(rawTitle) + "的食谱教给了你！" + StatusMark
+                : "The chef shares the recipe for {{W|" + rawTitle + "}}!";
+            var offerRoute = AccessTools.DeclaredMethod(typeof(RecipeLessonPatch), "Offer");
+            string[] offerParts = { "{{", "g", "|[learn to cook {{W|", rawTitle, "}}: {{", "C", "|", "-11", "}} reputation]}}" };
+            string offer = (string)offerRoute.Invoke(null, new object[] { offerParts, ritual });
+            Check(shared == expectedShare && (chinese ? offer.Contains(Expected(rawTitle)) && offer.EndsWith(StatusMark)
+                    : offer == string.Concat(offerParts))
+                && savedMeal.DisplayName == archived && savedMeal.OriginalName == archived,
+                "The ritual recipe offer or lesson skipped the archived liquid name or rewrote its identity: " + shared);
+        }
+        finally
+        {
+            ConversationUI.Speaker = oldSpeaker;
+        }
+        Console.WriteLine("Learned liquid recipes: original journal output, repaired ingredient names, colors and English fallback.");
+        var unnamedSource = new CookingRecipe { DisplayName = archived, Components = savedMeal.Components };
+        Check(Recolored(unnamedSource) == Expected(StockColor(unnamedSource)) && unnamedSource.OriginalName == null,
+            "The original unrecorded recipe name was skipped or acquired a saved identity.");
+        savedMeal.SetNewName("我调的 cider（苹果酒）");
+        Check(Recolored(savedMeal) == StockColor(savedMeal) && savedMeal.OriginalName == archived,
+            "The archived recipe fallback changed a name chosen by the player.");
+        Console.WriteLine("Archived liquid recipe names: native recolor, duplicated label, raw ID boundaries, missing liquid and authored fallback.");
+    }
+
     private sealed class RecipeOfferFixture : WaterRitualCookingRecipe
     {
         internal string OuterColor = "g";
@@ -400,7 +559,9 @@ internal static partial class QuestPreviewProbe
                 string id = name[prefix.Length..];
                 string expected = chinese ? "用于烹饪时，可赋予食物" + XRL.Language.Strings._S(terms, id) + "效果。" + StatusMark
                     : "Adds " + description + " effects to cooked meals.";
-                Check(Look(id).Contains(expected) && (!chinese || HasChinese(expected)), "A stock cooking ingredient lost its effect: " + id);
+                string actual = Look(id);
+                Check(actual.Contains(expected) && (!chinese || HasChinese(expected)),
+                    "A stock cooking ingredient lost its effect: " + id + " / " + actual + " expected " + expected);
             }
             string display = Look("heat,cold,randomHighTier,cold");
             string effects = "基于热与火的、基于寒冷的或随机，通常强力";
@@ -521,6 +682,8 @@ internal static partial class QuestPreviewProbe
             var note = new JournalRecipeNote { ID = type.Name, Recipe = recipe, Text = title + "\nfixture ingredients\n\n" + originalDescription };
             note.AppendHistory("fixture history");
             string stock = recipe.GetCampfireDescription();
+            Check(chinese ? stock.Contains(effect) : stock.Contains(originalDescription),
+                "The original campfire description did not consume the archived effect lookup.");
             string campfireShown = (string)body.Invoke(null, new object[] { recipe });
             string journalShown = (string)presented.Invoke(null, new object[] { note });
             Check(chinese ? campfireShown.StartsWith("{{W|" + translated + StatusMark + "}}", StringComparison.Ordinal)
@@ -598,5 +761,6 @@ internal static partial class QuestPreviewProbe
             ConversationUI.Speaker = savedSpeaker;
         }
         System.Console.WriteLine("Fixed recipes: ten stock names, eight descriptions, menu order, colored and silent lessons, and unmodified identities.");
+        System.Console.WriteLine("Campfire recipe archive: native details consume the original effect description and keep the stored source.");
     }
 }

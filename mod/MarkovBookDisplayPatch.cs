@@ -33,12 +33,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private sealed class SentenceGraph
         {
             private readonly Dictionary<(string, string), List<string>> paths = new();
-            private readonly string[] rows;
+            private readonly string[][] rows;
             private readonly int limit;
 
             internal SentenceGraph(string[][] source, int steps)
             {
-                rows = source.Select(words => string.Concat(words)).ToArray();
+                rows = source;
                 limit = steps;
                 foreach (var words in source)
                 {
@@ -59,13 +59,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 available.Add(word);
             }
 
-            internal string Walk(byte[] seed)
+            internal string Walk(byte[] seed, int maxWords)
             {
                 using var sha = SHA256.Create();
                 var result = new StringBuilder();
                 (string, string) state = default;
                 for (int step = 0; step <= limit && paths.TryGetValue(state, out var available); step++)
                 {
+                    if (maxWords > 0 && step == maxWords)
+                        return result.ToString();
                     if (step == limit)
                     {
                         if (available.Contains(null) && result.Length > 0)
@@ -78,7 +80,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     result.Append(word);
                     state = (state.Item2, word);
                 }
-                return rows[MarkovTitleText.Pick(sha, seed, -1, rows.Length)];
+                var fallback = rows[MarkovTitleText.Pick(sha, seed, -1, rows.Length)];
+                return string.Concat(maxWords > 0 ? fallback.Take(maxWords) : fallback);
             }
         }
 
@@ -92,6 +95,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
 
         internal static string Present(MarkovChainData corpus, string raw)
+            => PresentLimited(corpus, raw, 0);
+
+        internal static string PresentLimited(MarkovChainData corpus, string raw, int maxWords)
         {
             if (!QuestText.IsChinese || string.IsNullOrWhiteSpace(raw) || !MarkovTitleText.Reviewed(corpus, out string digest)
                 || MarkovTitleText.Text("Revision") is not string revision || (graph ??= Load()) == null)
@@ -103,7 +109,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 if (clue == null)
                     return raw;
             }
-            string text = graph.Walk(MarkovTitleText.Seed(raw, digest, revision, title: false));
+            string text = graph.Walk(MarkovTitleText.Seed(raw, digest, revision, title: false), maxWords);
             string names = MarkovTitleText.Names(raw);
             if (names.Length > 0)
                 text = "（" + names + "）" + text;
@@ -132,6 +138,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HasVariableReplacer(Lang = "zh")]
     public static class MarkovConversationText
     {
+        internal const string ReviewedDream = "QudZh.Markov.ReviewedDream";
+        internal const string ReviewedDreamParagraph = "QudZh.Markov.ReviewedDreamParagraph";
+        internal const string ReviewedSeedLimit = "QudZh.Markov.ReviewedSeedLimit";
         private const string VoiceScope = "HallelujahJeff.QudZh.MarkovVoice";
         private const char Boundary = '\u0001';
         private const string ClauseEnds = "，、；。！？";
@@ -140,7 +149,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         public static void PresentSeededSentence(VariableContext context)
         {
             var corpus = MarkovBook.CorpusData[MarkovTitleText.CorpusFile];
-            context.Value.Rebase(MarkovSentenceText.Present(corpus, context.Value.ToString()));
+            context.Value.Rebase(MarkovSentenceText.PresentLimited(corpus, context.Value.ToString(),
+                context.GetState(ReviewedSeedLimit, 0)));
         }
 
         [VariableReplacer(new[] { "reviewZhMarkov" })]
@@ -166,12 +176,31 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             context.Value.Rebase(display);
         }
 
+        internal static bool TryPresentDreamspeak(VariableContext context, GameObject speaker)
+        {
+            if (!context.GetState(ReviewedDream, false) || !MarkovBook.CorpusData.TryGetValue(MarkovTitleText.CorpusFile, out var corpus))
+                return false;
+            string raw = context.Value.ToString();
+            string display = context.GetState<string>(ReviewedDreamParagraph, null) ?? MarkovSentenceText.Present(corpus, raw);
+            if (display == raw)
+                return false;
+            if (speaker.GetPrimaryFaction() == "Birds")
+                display = Voice(context, raw, display, speaker.GetTag("Species") == "flamingo" ? "waterbird" : "corvid");
+            else if (speaker.Brain?.Aquatic == true)
+                display = Voice(context, raw, display, "fish");
+            context.Value.Rebase(display);
+            PostProcessors.Color(context, "c");
+            return true;
+        }
+
         private static string Voice(VariableContext context, string raw, string display, string mode)
         {
             if (display == raw || raw.IndexOf(Boundary) >= 0)
             {
                 if (mode == "corvid")
                     PostProcessors.Corvid(context);
+                else if (mode == "fish")
+                    PostProcessors.Fish(context);
                 else
                     PostProcessors.WaterBird(context);
                 return context.Value.ToString();
@@ -181,7 +210,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var cries = new List<string>();
             PostProcessors.RNGWordInsert(context, () =>
             {
-                string cry = HistoricStringExpander.Expand("spice.textFilters." + mode + ".!random");
+                string pool = mode == "fish" && HistoricSpice.root?["nativeTemplateReview"]?["textFilters"]?["fish"] != null
+                    ? "nativeTemplateReview.textFilters." : "textFilters.";
+                string cry = HistoricStringExpander.Expand("spice." + pool + mode + ".!random");
                 cries.Add(Strings._S(VoiceScope, cry));
                 return Boundary.ToString();
             });
@@ -225,8 +256,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 && !string.IsNullOrEmpty(entry.Text);
 
         internal static string Present(JournalAccomplishment entry)
-            => QuestText.IsChinese && HasIncantationShape(entry)
-                && The.Game?.StringGameState?.TryGetValue(Key(entry), out string text) == true ? text : entry.Text;
+        {
+            var state = The.Game?.StringGameState;
+            return QuestText.IsChinese && HasIncantationShape(entry) && state != null
+                && state.TryGetValue(Key(entry), out string text) ? text : entry.Text;
+        }
 
         internal static void Remember(JournalAccomplishment entry)
         {
@@ -501,13 +535,19 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static List<BookPage> Format(string title, string text, string format, string margins)
         {
             var capture = active;
-            if (capture == null || capture.Raw.Length == 0 || !text.EndsWith(capture.Raw.ToString(), StringComparison.Ordinal))
+            string raw = capture?.Raw.ToString();
+            if (string.IsNullOrEmpty(raw) || !text.EndsWith(raw, StringComparison.Ordinal))
                 return BookUI.AutoformatPages(title, text, format, margins);
-            string note = text[..(text.Length - capture.Raw.Length)];
+            string note = text[..(text.Length - raw.Length)];
             if (capture.Note != null)
                 note = note.Replace(capture.Note, capture.DisplayNote);
             string heading = MarkovTitleText.BookName(capture.Owner, title);
-            return BookUI.AutoformatPages(heading, note + capture.Display + "〔第2轮〕", format, margins);
+            string display = capture.Display.ToString();
+            var pages = BookUI.AutoformatPages(heading, note + display + "〔第2轮〕", format, margins);
+            if (display != raw || capture.Note != capture.DisplayNote)
+                foreach (var page in pages)
+                    MarkovPageRenderArchivePatch.Remember(page);
+            return pages;
         }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
@@ -526,6 +566,77 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 site.operand = AccessTools.Method(typeof(MarkovPageDisplayPatch), nameof(Paragraph));
             notes[0].operand = AccessTools.Method(typeof(MarkovPageDisplayPatch), nameof(Note));
             pages[0].operand = AccessTools.Method(typeof(MarkovPageDisplayPatch), nameof(Format));
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(MarkovBook), nameof(MarkovBook.GeneratePages))]
+    internal static class MarkovManualPageArchivePatch
+    {
+        [ThreadStatic] private static Capture active;
+
+        private sealed class Capture
+        {
+            internal MarkovBook Book;
+            internal string Raw;
+            internal string Display;
+        }
+
+        private static void Prefix(MarkovBook __instance, out Capture __state)
+        {
+            __state = active;
+            active = QuestText.IsChinese ? new Capture { Book = __instance } : null;
+        }
+
+        private static void Finalizer(Capture __state) => active = __state;
+
+        private static string Normalize(string paragraph) => paragraph.Replace("\n", " ").Replace("  ", " ").Trim();
+
+        private static string Paragraph(MarkovChainData corpus)
+        {
+            var capture = active;
+            if (capture == null || !MarkovTitleText.Reviewed(corpus, out _))
+                return MarkovChain.GenerateParagraph(corpus);
+
+            string display = MarkovSentenceText.Paragraph(corpus, out string raw);
+            capture.Raw = Normalize(raw);
+            capture.Display = display == raw ? null : Normalize(display);
+            return raw;
+        }
+
+        private static BookPage Page(string title, string data)
+        {
+            var capture = active;
+            if (capture == null || !MarkovBook.CorpusData.TryGetValue(capture.Book.BookCorpus, out var corpus)
+                || !MarkovTitleText.Reviewed(corpus, out _))
+                return new BookPage(title, data);
+
+            string display = capture.Raw == data ? capture.Display : null;
+            capture.Raw = capture.Display = null;
+            var page = new BookPage(MarkovTitleText.BookName(capture.Book.ParentObject, title),
+                display == null ? data : display + "〔第2轮〕");
+            if (display != null)
+                MarkovPageRenderArchivePatch.Remember(page);
+            return page;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var paragraph = AccessTools.DeclaredMethod(typeof(MarkovChain), nameof(MarkovChain.GenerateParagraph),
+                new[] { typeof(MarkovChainData) });
+            var ctor = AccessTools.Constructor(typeof(BookPage), new[] { typeof(string), typeof(string) });
+            var paragraphs = code.Where(op => op.Calls(paragraph)).ToArray();
+            var pages = code.Where(op => op.opcode == OpCodes.Newobj && Equals(op.operand, ctor)).ToArray();
+            if (paragraphs.Length != 1 || pages.Length != 3)
+                return code;
+
+            paragraphs[0].operand = AccessTools.DeclaredMethod(typeof(MarkovManualPageArchivePatch), nameof(Paragraph));
+            foreach (var page in pages)
+            {
+                page.opcode = OpCodes.Call;
+                page.operand = AccessTools.DeclaredMethod(typeof(MarkovManualPageArchivePatch), nameof(Page));
+            }
             return code;
         }
     }

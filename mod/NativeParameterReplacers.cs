@@ -21,6 +21,48 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     {
         internal const string VillageActionScope = "QudL10n.RightPanelLog.VillageQuestAction";
 
+        [VariableReplacer(new[] { "reviewZhNavigationDelta" })]
+        public static string NavigationDelta(VariableContext context, int first, int last)
+        {
+            // These are the original template arguments, which the increase branch has already negated.
+            bool negated = context.HasParameter("negated");
+            bool increase = negated ? last >= 0 : last <= 0;
+            long lower = negated ? Math.Min(first, last) : -(long)last;
+            long upper = negated ? Math.Max(first, last) : -(long)first;
+            string range = lower == upper ? lower.ToString() : lower + "～" + upper;
+            string phrase = ClassicInterfaceText.Compact("QudL10n.WorldExploration.NavigationDelta", increase ? "Increase" : "Adjustment");
+            return phrase.StartReplace().SetArgument("range", range, Silent: true).ToString();
+        }
+
+        [VariablePostProcessor(new[] { "reviewZhOpeningZone" })]
+        public static string OpeningZone(VariableContext context)
+        {
+            string source = context.Value.ToString();
+            Zone zone = The.Player?.CurrentZone;
+            var game = The.Game;
+            // The general village-name replacer may already have projected the stored name.
+            if (QuestText.IsChinese && zone?.ZoneID is string zoneId && game?.GetBooleanGameState("ZoneNamedByPlayer_" + zoneId, false) == true)
+                return game.GetStringGameState("villageZeroName", source);
+            return OpeningStoryCaptionPatch.Caption(source, zone);
+        }
+
+        [VariableReplacer(new[] { "statCapDisplayName" }, Override = true)]
+        public static string StatCapDisplayName(VariableContext context, string stat)
+        {
+            if (!context.HasParameter("reviewZh"))
+                return StringReplacers.StatCapDisplayName(context, stat);
+            if (string.IsNullOrEmpty(stat))
+                return stat;
+            if (!StatisticBlueprint.TryGet(stat, out var blueprint))
+            {
+                // The compact skill list passes the stock short title to this display slot.
+                blueprint = BlueprintFactory<StatisticBlueprint>.Values.FirstOrDefault(item =>
+                    string.Equals(item.ShortTitle, stat, StringComparison.Ordinal)
+                    || string.Equals(item.ShortName, stat, StringComparison.Ordinal));
+            }
+            return blueprint?.DisplayTitle ?? stat;
+        }
+
         [VariablePostProcessor(new[] { "reviewZhLoadable" })]
         public static string Loadable(VariableContext context)
         {
@@ -123,6 +165,17 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             "" or "." => "。", "!" => "！", "?" => "？", string mark => mark,
         };
+
+        [VariableReplacer(new[] { "reviewZhOptionalString" })]
+        public static string OptionalString(VariableContext context)
+        {
+            string alias = context.GetParameter(0);
+            var invocation = context.Invocation;
+            if (invocation.Aliases != null && invocation.Aliases.TryGetValue(alias, out int index)
+                && index >= 0 && index < invocation.Arguments.Count)
+                return invocation.Arguments[index] as string ?? "";
+            return "";
+        }
 
         [VariablePostProcessor(new[] { "reviewZhWithoutMark" })]
         public static string WithoutMark(VariableContext context) => StripRoundMarks(context.Value.ToString());
@@ -311,7 +364,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return place.Length == 0 ? (here ? "此处" : "") : place.EndsWith("边", StringComparison.Ordinal) ? "朝" + place : place;
         }
 
-        private static string AttributedPlace(string direction)
+        internal static string AttributedPlace(string direction)
         {
             string place = Place(direction);
             return place.Length > 0 ? place + "的" : "";
@@ -321,7 +374,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         public static string SnapshotDirection(VariableContext context)
         {
             string raw = context.Value.ToString();
-            string direction = raw.Trim().ToLowerInvariant() switch
+            string text = raw.Trim().ToLowerInvariant();
+            var words = text.Split(' ');
+            if (words.Length == 3 && words[0] == "to" && words[1] is "your" or "his" or "her" or "its" or "their")
+                text = "to the " + words[2];
+            string direction = text switch
             {
                 "to the north" or "northward" => "N", "to the northeast" or "northeastward" => "NE",
                 "to the east" or "eastward" => "E", "to the southeast" or "southeastward" => "SE",
@@ -330,6 +387,20 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 "above" or "up" or "upward" => "U", "below" or "down" or "downward" => "D",
                 _ => null,
             };
+            if (direction == null)
+            {
+                // The native direction template can render a relationship before the object is removed.
+                string plain = ConsoleLib.Console.Markup.Strip(raw).Trim();
+                int separator = plain.LastIndexOf('的');
+                int end = plain.StartsWith("往", StringComparison.Ordinal) && plain.EndsWith("方向", StringComparison.Ordinal) ? plain.Length - 2
+                    : plain.StartsWith("朝", StringComparison.Ordinal) && plain.EndsWith("边", StringComparison.Ordinal) ? plain.Length - 1 : 0;
+                if (separator > 0 && separator + 1 < end)
+                    direction = plain[(separator + 1)..end].Trim() switch
+                    {
+                        "北" => "N", "东北" => "NE", "东" => "E", "东南" => "SE",
+                        "南" => "S", "西南" => "SW", "西" => "W", "西北" => "NW", _ => null,
+                    };
+            }
             return direction == null ? raw : Toward(direction, here: false);
         }
 
@@ -564,6 +635,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string plain = ConsoleLib.Console.Markup.Strip(source);
             return !string.IsNullOrEmpty(plain) && DescribePart(plain, context.HasParameter("concise"), out string text)
                 ? source.Replace(plain, text) : source;
+        }
+
+        [VariablePostProcessor(new[] { "reviewZhChimericGroup" })]
+        public static string ChimericGroup(VariableContext context)
+        {
+            string name = context.Value.ToString();
+            return (name.StartsWith("双", StringComparison.Ordinal) ? "一" : "一组") + name;
         }
 
         [VariableReplacer(new[] { "reviewZhSinglePart" })]

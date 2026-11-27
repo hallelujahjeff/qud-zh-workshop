@@ -87,6 +87,11 @@ def add_pet_responses(entries, merged):
         del entries[scope, key]
 
 
+ARCHIVED_INTERACTIONS = {"QudL10n.LOC-" + loc: count for loc, count in (
+    ("012073", 1), ("012273", 3), ("013748", 1), ("014658", 2), ("014667", 1),
+)}
+
+
 def add(catalog, merged):
     root = ET.fromstring(catalog)
     existing = {(node.get("Context") or "", node.get("ID")): node for node in root.iter("string")}
@@ -97,6 +102,12 @@ def add(catalog, merged):
     entries.update({key: CLEAN.sub("", value(node)) for key, node in inputs.items()
                     if key[0] in {TWIN_INSPECTION, CONSTRUCTION_UNIT} | BELCH})
     entries[TWIN_INSPECTION, "It's refracted you."] = "那是你的折射分身。"
+    for scope, count in ARCHIVED_INTERACTIONS.items():
+        resources = {key: CLEAN.sub("", value(node)) for key, node in inputs.items() if key[0] == scope}
+        if len(resources) != count:
+            raise ValueError(f"The archived display inventory changed for {scope}.")
+        for key, text in resources.items():
+            entries[key] = text.replace("=target.exactDefiniteName|reviewZhReference=", "=target|reviewZhReference=").replace(" 枚电池", "枚电池")
     for context, (key, raw) in CURIO.items():
         text = CLEAN.sub("", value(inputs["QudL10n.ItemEquipment.GeneratedName.SummoningCurio", key]))
         frame = text.replace("=creature=", "=creature.basename:asIfKnown|strip|reviewZhWithoutMark=")
@@ -120,6 +131,12 @@ def add(catalog, merged):
     for context, raw in TEMPERATURES.items():
         text = value(inputs[PREFIX + "ZoneTemperature", raw])
         entries[context, raw] = text.replace("=place=", "=subject.to.the.direction:reviewZhPlace:general|after::此处=")
+    latch = CLEAN.sub("", value(inputs[PREFIX + "LatchesOn", "Latched"]))
+    latch_key = ("LatchesOn WeaponHit Grab", "=subject.Does:latch= onto =object.the.name=!")
+    if latch_key in existing:
+        existing[latch_key].set("Value", latch + MARK)
+    else:
+        entries[latch_key] = latch
     add_pet_responses(entries, merged)
     for scope, key in (("QudL10n.ItemEquipment.Interaction.Pet", "You cannot do that."),
                        (PREFIX + "Pet", "You lack the means to do that.")):

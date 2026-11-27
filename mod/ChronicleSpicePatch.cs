@@ -20,6 +20,58 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Text.Delegates;
     using XRL.World.ZoneBuilders;
 
+    [HarmonyPatch(typeof(SpiceContextDelegates), nameof(SpiceContextDelegates.Entity))]
+    internal static class SpiceEntityPronounArchivePatch
+    {
+        internal const string OriginalPronoun = "QudZh.Spice.OriginalEntityPronoun";
+
+        private static void Postfix(VariableContext Context, ref string __result)
+        {
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(__result))
+                return;
+            string property = Context.GetParameter(0);
+            if (property is not ("subjectPronoun" or "objectPronoun" or "possessivePronoun" or "reflexivePronoun"))
+                return;
+
+            string raw = __result;
+            __result = (property, raw.ToLowerInvariant()) switch
+            {
+                ("subjectPronoun" or "objectPronoun", "he" or "him") => "他",
+                ("subjectPronoun" or "objectPronoun", "she" or "her") => "她",
+                ("subjectPronoun" or "objectPronoun", "they" or "them" or "ey" or "em") => "此人",
+                ("subjectPronoun" or "objectPronoun", "it") => "它",
+                ("possessivePronoun", "his") => "他的",
+                ("possessivePronoun", "her") => "她的",
+                ("possessivePronoun", "their" or "eir") => "其",
+                ("possessivePronoun", "its") => "它的",
+                ("reflexivePronoun", "himself" or "herself" or "itself" or "themself" or "themselves" or "emself") => "自己",
+                _ => raw,
+            };
+            if (__result != raw)
+                Context.SetState(OriginalPronoun, raw);
+        }
+    }
+
+    [HarmonyPatch(typeof(CapturedByBandits), nameof(CapturedByBandits.Generate))]
+    internal static class BanditEntropyPatch
+    {
+        private static bool ContainsEntropy(string gospel, string keyword)
+            => gospel.Contains(keyword) || (QuestText.IsChinese && gospel.Contains("以「让熵吞噬"));
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var contains = AccessTools.Method(typeof(string), nameof(string.Contains), new[] { typeof(string) });
+            int match = code.FindIndex(op => op.LoadsConstant("entropy"));
+            if (match >= 0 && match + 1 < code.Count && code[match + 1].Calls(contains))
+            {
+                code[match + 1].opcode = OpCodes.Call;
+                code[match + 1].operand = AccessTools.Method(typeof(BanditEntropyPatch), nameof(ContainsEntropy));
+            }
+            return code;
+        }
+    }
+
     [HasVariableReplacer(Lang = "zh")]
     public static class DeferredHistoryReplacer
     {
@@ -47,10 +99,69 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(RelicGenerator), nameof(RelicGenerator.GenerateRelic),
+        new[] { typeof(string), typeof(int), typeof(HistoricEntitySnapshot), typeof(List<string>),
+            typeof(Dictionary<string, List<string>>), typeof(string), typeof(string), typeof(string) })]
+    internal static class RelicElementBestowalArchivePatch
+    {
+        private const string StockRoot = "spice.elements";
+        private const string ReviewRoot = "spice.nativeTemplateReview.elements";
+        private const string Tail = "nounsPlural.!random";
+
+        internal static string Expand(string[] query)
+        {
+            if (QuestText.IsChinese)
+            {
+                HistoricSpice.CheckInit();
+                if (HistoricSpice.root?["nativeTemplateReview"]?["elements"]?[query[1]]?["nounsPlural"] is JArray { Count: > 0 })
+                    return HistoricStringExpander.Expand(ReviewRoot, query[1], Tail);
+            }
+            return HistoricStringExpander.Expand(query);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var expand = AccessTools.DeclaredMethod(typeof(HistoricStringExpander), nameof(HistoricStringExpander.Expand),
+                new[] { typeof(string[]) });
+            int[] sites = Enumerable.Range(0, code.Count - 15).Where(index => code[index].LoadsConstant(StockRoot)
+                && code[index + 4].IsLdloc() && code[index + 8].LoadsConstant(Tail)
+                && code[index + 9].opcode == OpCodes.Stelem_Ref && code[index + 10].Calls(expand)
+                && code[index + 12].IsLdloc() && code[index + 15].LoadsConstant("RelicGenerator Element Bestowal")).ToArray();
+            if (sites.Length == 1)
+                code[sites[0] + 10].operand = AccessTools.DeclaredMethod(typeof(RelicElementBestowalArchivePatch), nameof(Expand));
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(VillageDynamicQuestContext), nameof(VillageDynamicQuestContext.getQuestOriginZone))]
     internal static class VillageQuestOriginPatch
     {
         private static void Postfix(ref string __result) => __result = PlaceText.PresentDecorated(__result);
+    }
+
+    [HarmonyPatch(typeof(VillageDynamicQuestContext), nameof(VillageDynamicQuestContext.getQuestItemNameMutation))]
+    internal static class VillageQuestSacredAdjectivePatch
+    {
+        private const string StockQuery = "spice.commonPhrases.sacred.!random";
+
+        internal static string Query(string source)
+            => QuestText.IsChinese && source == StockQuery
+                && HistoricSpice.root?["nativeTemplateReview"]?["commonPhrases"]?["sacred"] is JArray { Count: > 0 }
+                ? "spice.nativeTemplateReview.commonPhrases.sacred.!random" : source;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var expand = AccessTools.DeclaredMethod(typeof(HistoricStringExpander), nameof(HistoricStringExpander.Expand),
+                new[] { typeof(string[]) });
+            int[] sites = Enumerable.Range(0, code.Count - 2).Where(i => code[i].LoadsConstant(StockQuery)
+                && code[i + 1].opcode == OpCodes.Stelem_Ref && code[i + 2].Calls(expand)
+                && PlaceNameGenerationPatch.Unlabelled(code[i + 1])).ToArray();
+            if (sites.Length == 1)
+                code.Insert(sites[0] + 1, CodeInstruction.Call(typeof(VillageQuestSacredAdjectivePatch), nameof(Query)));
+            return code;
+        }
     }
 
     [HarmonyPatch(typeof(VillageDynamicQuestContext), nameof(VillageDynamicQuestContext.getSacredThings))]
@@ -167,6 +278,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class VillageIntroductionDisplayPatch
     {
         private const string Scope = "QudL10n.DialogueFaction.VillageIntroduction";
+        private const string SiteIntro = "=spice:quests.FindaSite.";
+        private const string ReviewedSiteIntro = "=spice:nativeTemplateReview.quests.FindaSite.";
+        private const string SitePathScope = "QudL10n.LOC-012340";
         [ThreadStatic] internal static SpiceDraws ArgumentDraws;
 
         private static IEnumerable<MethodBase> TargetMethods() => new[] {
@@ -180,9 +294,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (!QuestText.IsChinese)
                 return builder.ToString();
             var core = (ReplaceBuilder.Core)builder;
-            if (ClassicInterfaceText.Find(Scope, core.Target.ToString()) is not string frame)
+            string source = core.Target.ToString();
+            if (ClassicInterfaceText.Find(Scope, source) is not string frame)
                 return builder.ToString();
             var arguments = core.Aliases.Select(pair => (pair.Key, Value: core.GetArgument(pair.Value))).ToArray();
+            bool specificSite = IsSiteIntro(source);
             var previous = ScopedSpiceDrawPatch.Annal;
             var previousArguments = ArgumentDraws;
             var draws = new SpiceDraws();
@@ -193,8 +309,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 draws.BeginReplay();
                 var translated = frame.StartReplace();
                 foreach (var (key, value) in arguments)
-                    if (value != null)
+                {
+                    if (specificSite && key == "path" && value is string path)
+                    {
+                        string display = path is "road" or "river"
+                            && ScopedStringLoadPatch.TryGet(SitePathScope, path, out string localized) ? localized : path;
+                        translated.SetArgument("path", display, Silent: true).SetArgument("pathId", path, Silent: true);
+                    }
+                    else if (value != null)
                         translated.SetArgument(key, PresentArgument(key, value), Silent: true);
+                }
                 string text = translated.ToString();
                 return string.IsNullOrEmpty(text) || text.Contains("<undefined") || text.Contains("=spice:") ? raw : text;
             }
@@ -204,6 +328,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 ArgumentDraws = previousArguments;
             }
         }
+
+        internal static bool IsSiteIntro(string source)
+            => source.StartsWith(SiteIntro, StringComparison.Ordinal) || source.StartsWith(ReviewedSiteIntro, StringComparison.Ordinal);
 
         private static object PresentArgument(string key, object value)
         {

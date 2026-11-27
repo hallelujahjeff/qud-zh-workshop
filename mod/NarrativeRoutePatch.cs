@@ -17,6 +17,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Capabilities;
     using XRL.World.Effects;
     using XRL.World.Parts;
+    using XRL.World.Parts.Mutation;
+    using XRL.World.Parts.Skill;
     using XRL.World.Quests;
     using XRL.World.Text;
 
@@ -110,6 +112,32 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return EncodeName(loc, NarrativeDisplayPatch.Reference(faction.GetFormattedName()) + "\0" + faction.GetDisplayRank(rank));
         }
 
+        private static string EncodeTaunt(string loc, string style, string kind, string topic, int roll, GameObject sampled)
+        {
+            if (!QuestText.IsChinese)
+                return null;
+            if (roll <= 50 && sampled != null)
+                topic = CreatureNoticeText.VisibleName(sampled, shortName: true);
+            else if (roll > 90)
+                topic = ClassicInterfaceText.Find("QudL10n.RightPanelLog.LOC-004477", "Topic." + topic) ?? topic;
+            return EncodeName(loc, style + "\0" + kind + "\0" + NativeParameterReplacers.StripRoundMarks(topic));
+        }
+
+        private static string EncodePricked(string loc, Tonic tonic, ExamineCriticalFailureEvent e)
+            => QuestText.IsChinese ? EncodeName(loc, e.Actor == tonic.ParentObject ? "自己"
+                : CreatureNoticeText.VisibleActor(tonic.ParentObject)) : null;
+
+        private static string EncodeBludgeon(string loc, Cudgel_Bludgeon skill, GameObject target)
+            => QuestText.IsChinese ? EncodeName(loc, target == skill.ParentObject ? "自己"
+                : CreatureNoticeText.VisibleActor(skill.ParentObject)) : null;
+
+        private static string EncodeChargeShove(string loc, MultiHorns part)
+            => QuestText.IsChinese ? EncodeName(loc, CreatureNoticeText.VisibleActor(part.ParentObject)) : null;
+
+        private static string EncodeStare(string loc, GameObject actor, List<GameObject> targets)
+            => QuestText.IsChinese ? EncodeName(loc, string.Join("、", targets.Select(target => target == actor
+                ? "自己" : CreatureNoticeText.VisibleActor(target)))) : null;
+
         private static string ProjectileCount(int count, string name, string plural, out string localized)
         {
             localized = QuestText.IsChinese ? count.ToString(CultureInfo.InvariantCulture) + "\0" + name : null;
@@ -191,7 +219,56 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     use.Add(new CodeInstruction(OpCodes.Ldarg_S, (byte)(rank + (original.IsStatic ? 0 : 1))));
                     encoder = nameof(EncodeRank);
                 }
-                else if (rule.Loc == "LOC-003452" || rule.Loc == "LOC-005418" || rule.Loc == "LOC-004355" || rule.Loc == "LOC-004360")
+                else if (rule.Loc == "LOC-004477")
+                {
+                    int sample = code.FindIndex(op => op.operand is MethodInfo call && call.Name == "GetAnObject"
+                        && call.DeclaringType == typeof(Qud.API.EncountersAPI) && call.ReturnType == typeof(GameObject));
+                    var locals = original.GetMethodBody().LocalVariables;
+                    if (!code[index].Calls((MethodInfo)stock[stockCalls[ordinal]].operand) || sample < 0 || sample >= index
+                        || locals.Count < 4 || locals[0].LocalType != typeof(string) || locals[1].LocalType != typeof(string)
+                        || locals[2].LocalType != typeof(string) || locals[3].LocalType != typeof(int))
+                        continue;
+                    var sampled = generator.DeclareLocal(typeof(GameObject));
+                    insertions.Add((sample + 1, new[] { new CodeInstruction(OpCodes.Dup), new CodeInstruction(OpCodes.Stloc, sampled) }));
+                    use.AddRange(new[] { CodeInstruction.LoadLocal(0), CodeInstruction.LoadLocal(1), CodeInstruction.LoadLocal(2),
+                        CodeInstruction.LoadLocal(3), new CodeInstruction(OpCodes.Ldloc, sampled) });
+                    encoder = nameof(EncodeTaunt);
+                }
+                else if (rule.Loc == "LOC-004125")
+                {
+                    if (original.DeclaringType != typeof(Tonic) || original.GetParameters()[0].ParameterType != typeof(ExamineCriticalFailureEvent))
+                        continue;
+                    use.Add(CodeInstruction.LoadArgument(0));
+                    use.Add(CodeInstruction.LoadArgument(1));
+                    encoder = nameof(EncodePricked);
+                }
+                else if (rule.Loc == "LOC-005313")
+                {
+                    var locals = original.GetMethodBody().LocalVariables;
+                    if (original.DeclaringType != typeof(Cudgel_Bludgeon) || locals.Count < 2 || locals[1].LocalType != typeof(GameObject))
+                        continue;
+                    use.Add(CodeInstruction.LoadArgument(0));
+                    use.Add(CodeInstruction.LoadLocal(1));
+                    encoder = nameof(EncodeBludgeon);
+                }
+                else if (rule.Loc == "LOC-005974")
+                {
+                    if (original.DeclaringType != typeof(MultiHorns))
+                        continue;
+                    use.Add(CodeInstruction.LoadArgument(0));
+                    encoder = nameof(EncodeChargeShove);
+                }
+                else if (rule.Loc == "LOC-005418")
+                {
+                    if (!original.IsStatic || original.GetParameters()[0].ParameterType != typeof(GameObject)
+                        || original.GetMethodBody().LocalVariables.Count <= 3
+                        || original.GetMethodBody().LocalVariables[3].LocalType != typeof(List<GameObject>))
+                        continue;
+                    use.Add(CodeInstruction.LoadArgument(0));
+                    use.Add(CodeInstruction.LoadLocal(3));
+                    encoder = nameof(EncodeStare);
+                }
+                else if (rule.Loc == "LOC-003452" || rule.Loc == "LOC-004355" || rule.Loc == "LOC-004360")
                 {
                     bool count = rule.Loc == "LOC-004355";
                     bool names = rule.Loc == "LOC-004360";
@@ -269,6 +346,25 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 _ => match.Groups[2].Value,
             }), 1);
             return pronouns != text ? pronouns : PossessiveSuffix.Replace(text, "的$1", 1);
+        }
+
+        internal static string ArchiveActionActor(GameObject actor)
+        {
+            string subject = CreatureNoticeText.VisibleActor(actor);
+            return !actor.IsPlayer() && actor.Holder is GameObject holder
+                ? CreatureNoticeText.VisibleActor(holder) + "的" + subject : subject;
+        }
+
+        internal static string ArchiveActionLocation(GameObject actor, string originalDescription)
+        {
+            if (string.IsNullOrEmpty(originalDescription))
+                return "";
+            string direction = The.Player?.GetDirectionToward(actor, false);
+            if (direction == ".")
+                return "在这里";
+            if (direction == "?")
+                return "在某处";
+            return ThreatNoticeText.Place(direction) is string place ? "在" + place : "";
         }
 
         internal static string Tail(string raw, string prefix)
@@ -425,7 +521,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 detail = BodyPartName(fragment.Substring(start + 1, end - start - 1));
             }
             else if (site == "LOC-002884")
-                detail = Reference(Tail(extra, "with "));
+                detail = NativeParameterReplacers.StripRoundMarks(Reference(Tail(extra, "with ")));
             else if (site == "LOC-003304")
                 detail = BodyPartName(extra);
             else if (site is "LOC-004280" or "LOC-005900")
@@ -451,7 +547,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             else if (site is "LOC-004926" or "LOC-005594")
                 key += verb == "set" ? ":1" : verb == "lay" ? ":2" : ":unknown";
             else if (site == "LOC-005556")
-                key += verb switch { "dive" => ":Dive", "rocket jump" or "火箭跳跃" => ":RocketJump", "leap" => ":Leap", _ => ":unknown" };
+                key += verb switch { "dive" => ":Dive", "rocket jump" or "火箭跳" or "火箭跳跃" => ":RocketJump", "leap" => ":Leap", _ => ":unknown" };
             else if (site == "LOC-005562")
             {
                 const string end = ", moving";
@@ -476,6 +572,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             // The stock builder already selected the name form and attached its color.
             string subject = actorEnd < 0 ? "你" : Reference(message.ToString(0, actorEnd));
             string name = actor == target ? "自己" : target.IsPlayer() ? "你" : Reference(message.ToString(targetStart, targetEnd - targetStart));
+            if (site is "LOC-003467" or "LOC-004471" or "LOC-005331" or "LOC-005343" or "LOC-005354"
+                or "LOC-005523" or "LOC-005534" or "LOC-005540" or "LOC-005546" or "LOC-005556"
+                or "LOC-005950" or "LOC-005956" or "LOC-005962" or "LOC-005968")
+            {
+                subject = ArchiveActionActor(actor);
+                if (actor != target)
+                    name = CreatureNoticeText.VisibleActor(target);
+            }
             if (itemConversion)
             {
                 subject = NativeParameterReplacers.StripRoundMarks(subject);
@@ -494,8 +598,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 name = NativeParameterReplacers.StripRoundMarks(name);
             }
             bool projectile = site is "LOC-004280" or "LOC-005900" or "LOC-005905" or "LOC-005922";
-            if (power || projectile || site is "LOC-002996" or "LOC-004865" or "LOC-004876" or "LOC-004885" or "LOC-004900"
-                or "LOC-004921" or "LOC-004926" or "LOC-004932" or "LOC-005477"
+            if (power || projectile || site is "LOC-002417" or "LOC-002884" or "LOC-002996" or "LOC-004865" or "LOC-004876" or "LOC-004885" or "LOC-004900"
+                or "LOC-003049" or "LOC-003152" or "LOC-003171" or "LOC-004921" or "LOC-004926" or "LOC-004932" or "LOC-005477"
                 or "LOC-005583" or "LOC-005594" or "LOC-006001" or "LOC-006007" or "LOC-006012" or "LOC-006073")
             {
                 if (actorEnd >= 0)
@@ -507,12 +611,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                         name = ProjectileReference(target, name);
                 }
             }
+            if (site == "LOC-006073")
+                name = actor == target ? "自己身上" : target.IsPlayer() ? "你身上" : CreatureNoticeText.VisibleName(target) + "中";
             direction = site == "LOC-005905" ? StationaryDirection(direction) : Direction(direction, site == "LOC-005562");
             if (direction == null && template.Contains("=direction="))
                 return;
             string localized = template.StartReplace().SetArgument("actor", subject, Silent: true)
                 .SetArgument("target", name, Silent: true).SetArgument("direction", direction ?? "", Silent: true)
-                .SetArgument("recipe", extra ?? "", Silent: true).SetArgument("amount", amount, Silent: true)
+                .SetArgument("recipe", (site == "LOC-004471" ? NativeParameterReplacers.StripRoundMarks(extra) : extra) ?? "", Silent: true)
+                .SetArgument("amount", amount, Silent: true)
                 .SetArgument("count", payload, Silent: true).SetArgument("shieldName", CombatNoticeText.Reference(Reference(payload)), Silent: true)
                 .SetArgument("products", payload, Silent: true).SetArgument("head", head, Silent: true)
                 .SetArgument("detail", detail ?? "", Silent: true).SetArgument("action", action, Silent: true)
@@ -715,6 +822,18 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string directName = ObjectText(message, directStart, directEnd, actor, direct, self);
             string indirectName = indirect == direct && (!self || indirect != actor) && !indirect.IsPlayer()
                 ? "它" : ObjectText(message, indirectStart, indirectEnd, actor, indirect, self);
+            if (site == "LOC-003876")
+            {
+                subject = NarrativeDisplayPatch.ArchiveActionActor(actor);
+                directName = NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(direct));
+                indirectName = NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(indirect));
+            }
+            if (site is "LOC-005483" or "LOC-005493")
+            {
+                subject = NarrativeDisplayPatch.ArchiveActionActor(actor);
+                directName = direct == actor ? "自己" : CreatureNoticeText.VisibleActor(direct);
+                indirectName = CreatureNoticeText.VisibleName(indirect, shortName: true);
+            }
             if (itemConversion || site is "LOC-003645" or "LOC-003652")
             {
                 subject = NativeParameterReplacers.StripRoundMarks(subject);
@@ -876,11 +995,20 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
 
         private static void Display(string site, TextBuilder message, int actorEnd, string direction,
-            string verb, string extra, string color)
+            string verb, string extra, string color, GameObject subject)
         {
             if (site == null || !QuestText.IsChinese)
                 return;
             string payload = NarrativeRoutePatch.Split(ref site);
+            string playerLine = actorEnd >= 0 ? null : site switch
+            {
+                "LOC-003274" => "You teleport.", "LOC-004610" => "You are revealed!", _ => null,
+            };
+            if (playerLine != null && ClassicInterfaceText.Find("QudL10n." + site, playerLine) is string playerMessage)
+            {
+                message.Clear().Append(playerMessage);
+                return;
+            }
             string key = site;
             string detail = "";
             string detail2 = "";
@@ -895,30 +1023,34 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                         key += ":located";
                     break;
                 case "LOC-004125":
-                    int with = extra?.IndexOf(" with ", StringComparison.Ordinal) ?? -1;
-                    detail = with < 0 ? null : NarrativeDisplayPatch.Reference(extra.Substring(with + 6));
+                    detail = payload;
                     break;
                 case "LOC-004458":
-                    detail = NarrativeDisplayPatch.Tail(extra, "the mutation ");
+                    detail = NativeParameterReplacers.StripRoundMarks(NarrativeDisplayPatch.Tail(extra, "the mutation "));
                     break;
                 case "LOC-004916":
-                    detail = NarrativeDisplayPatch.Tail(extra, "the skill ");
+                    detail = NativeParameterReplacers.StripRoundMarks(NarrativeDisplayPatch.Tail(extra, "the skill "));
                     break;
                 case "LOC-004477":
-                    string spoken = NarrativeDisplayPatch.Reference(extra);
-                    int space = spoken.IndexOf(' ');
-                    int about = spoken.IndexOf(" about ", StringComparison.Ordinal);
-                    if (space < 0 || about <= space + 1)
+                    string[] taunt = payload.Split('\0');
+                    if (taunt.Length != 3)
                         return;
-                    string style = Text(site + ":Style." + spoken.Substring(0, space));
-                    string kind = Text(site + ":Kind." + spoken.Substring(space + 1, about - space - 1));
+                    string style = Text(site + ":Style." + taunt[0]);
+                    string kind = Text(site + ":Kind." + taunt[1]);
                     if (style == null || kind == null)
                         return;
-                    string topic = spoken.Substring(about + 7);
-                    detail = kind.StartReplace().SetArgument("style", style, Silent: true).ToString();
-                    detail2 = Text(site + ":Topic." + topic) ?? NarrativeDisplayPatch.Reference(topic);
+                    detail = NativeParameterReplacers.StripRoundMarks(kind).StartReplace()
+                        .SetArgument("style", NativeParameterReplacers.StripRoundMarks(style), Silent: true).ToString();
+                    detail2 = taunt[2];
                     break;
                 case "LOC-005313":
+                    if (!string.IsNullOrEmpty(payload)
+                        && CharacterSheetText.Frame("QudL10n.RightPanelLog.CudgelBludgeon", "Reel",
+                            ("target", CreatureNoticeText.VisibleActor(subject)), ("source", payload)) is string bludgeon)
+                    {
+                        message.Clear().Append(bludgeon);
+                        return;
+                    }
                     const string bludgeoning = " bludgeoning";
                     string owner = NarrativeDisplayPatch.Tail(extra, "from the force of ");
                     if (owner == null || !owner.EndsWith(bludgeoning, StringComparison.Ordinal))
@@ -926,6 +1058,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     detail = CombatNoticeText.Reference(owner[..^bludgeoning.Length]);
                     break;
                 case "LOC-005974":
+                    if (!string.IsNullOrEmpty(payload))
+                    {
+                        detail = payload;
+                        break;
+                    }
                     const string effect = " charge!";
                     string possessive = NarrativeDisplayPatch.Tail(extra, "shoved by ");
                     if (possessive == null || !possessive.EndsWith(effect, StringComparison.Ordinal))
@@ -1041,23 +1178,36 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (template == null || (template.Contains("=detail=") && string.IsNullOrEmpty(detail))
                 || (template.Contains("=detail2=") && string.IsNullOrEmpty(detail2)))
                 return;
-            direction = site is "LOC-002625" or "LOC-003310" or "LOC-003317" or "LOC-003322" or "LOC-006017"
-                ? NarrativeDisplayPatch.StationaryDirection(direction) : NarrativeDisplayPatch.Direction(direction, site == "LOC-005568");
+            direction = site switch
+            {
+                "LOC-003274" or "LOC-004610" or "LOC-004615" => NarrativeDisplayPatch.ArchiveActionLocation(subject, direction),
+                "LOC-002625" or "LOC-003310" or "LOC-003317" or "LOC-003322" or "LOC-006017"
+                    => NarrativeDisplayPatch.StationaryDirection(direction),
+                _ => NarrativeDisplayPatch.Direction(direction, site == "LOC-005568"),
+            };
             if (direction == null && template.Contains("=direction="))
                 return;
             string frame = string.IsNullOrEmpty(color) ? "" : "{{" + color + "|";
             if (actorEnd >= 0 && (actorEnd < frame.Length || actorEnd > message.Length))
                 return;
             string actor = actorEnd < 0 ? "你" : NarrativeDisplayPatch.Reference(message.ToString(frame.Length, actorEnd - frame.Length));
-            if (site is "LOC-001774" or "LOC-001779" or "LOC-001785")
+            if (site is "LOC-001774" or "LOC-001779" or "LOC-001785" or "LOC-002412")
                 actor = NativeParameterReplacers.StripRoundMarks(NarrativeDisplayPatch.OwnedReference(actor));
             if ((site is "LOC-000814" or "LOC-000916" or "LOC-001811" or "LOC-001816" or "LOC-001823"
-                or "LOC-002625" or "LOC-002944" or "LOC-002949" or "LOC-002993"
+                or "LOC-002625" or "LOC-002944" or "LOC-002949" or "LOC-002993" or "LOC-003093" or "LOC-003317" or "LOC-003322"
                 or "LOC-003002" or "LOC-003500" or "LOC-005997"
                 or "LOC-006017" or "LOC-006148") && actorEnd >= 0)
                 actor = CombatNoticeText.Reference(message.ToString(frame.Length, actorEnd - frame.Length));
             if (site == "LOC-003310" && actorEnd >= 0)
                 actor = StasisEntanglerNoticePatch.FieldName(actor);
+            if ((site is "LOC-003274" or "LOC-004125" or "LOC-004469" or "LOC-004477" or "LOC-004482" or "LOC-004491" or "LOC-004492"
+                    or "LOC-004506" or "LOC-004513" or "LOC-004610" or "LOC-004615" or "LOC-005418" or "LOC-005551")
+                && actorEnd >= 0)
+                actor = NarrativeDisplayPatch.ArchiveActionActor(subject);
+            if (site == "LOC-005974" && !string.IsNullOrEmpty(payload))
+                actor = NarrativeDisplayPatch.ArchiveActionActor(subject);
+            if (site == "LOC-005247" && actorEnd >= 0)
+                actor = CreatureNoticeText.VisibleActor(subject);
             string localized = template.StartReplace().SetArgument("actor", actor, Silent: true)
                 .SetArgument("detail", detail ?? "", Silent: true).SetArgument("detail2", detail2, Silent: true)
                 .SetArgument("direction", direction ?? "", Silent: true).ToString();
@@ -1094,7 +1244,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 void Render(int index, CodeInstruction builder, CodeInstruction subject, CodeInstruction direction)
                     => InsertAt(index, new CodeInstruction(OpCodes.Ldloc, route), builder, subject, direction,
                         new CodeInstruction(OpCodes.Ldarg_1), new CodeInstruction(OpCodes.Ldarg_2),
-                        new CodeInstruction(OpCodes.Ldarg_S, (byte)5), CodeInstruction.Call(typeof(NarrativeActorDisplayPatch), nameof(Display)));
+                        new CodeInstruction(OpCodes.Ldarg_S, (byte)5), new CodeInstruction(OpCodes.Ldarg_0),
+                        CodeInstruction.Call(typeof(NarrativeActorDisplayPatch), nameof(Display)));
 
                 Render(467, new CodeInstruction(OpCodes.Ldloc_2), new CodeInstruction(OpCodes.Ldloc, actorEnd), new CodeInstruction(OpCodes.Ldloc_3));
                 InsertAt(331, new CodeInstruction(OpCodes.Ldloc, route), new CodeInstruction(OpCodes.Ldloc_2),

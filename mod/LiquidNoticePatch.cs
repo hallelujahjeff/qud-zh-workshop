@@ -6,6 +6,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Reflection;
     using System.Reflection.Emit;
     using System.Runtime.CompilerServices;
+    using System.Text;
     using System.Text.RegularExpressions;
     using ConsoleLib.Console;
     using HarmonyLib;
@@ -17,7 +18,41 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Capabilities;
     using XRL.World.Parts;
     using XRL.World.Text;
+    using XRL.World.Text.Delegates;
     using LiquidSoupSpawner = XRL.Liquids.Parts.SoupSludgeSpawner;
+
+    [HarmonyPatch(typeof(LiquidVolume), "GetNameForCleaningMessage")]
+    internal static class CleaningSelfArchivePatch
+    {
+        private static void Postfix(GameObject Actor, GameObject Object, ref string __result)
+        {
+            if (Actor == Object && ClassicInterfaceText.Find("QudL10n.RightPanelLog.Cleaning", "Self") is string name)
+                __result = NativeParameterReplacers.StripRoundMarks(name);
+        }
+    }
+
+    [HarmonyPatch(typeof(LiquidReplacers), nameof(LiquidReplacers.EitherOrList))]
+    internal static class LiquidEitherListPatch
+    {
+        private static string PrefixText(string original) => QuestText.IsChinese ? "" : original;
+
+        private static string Join(IReadOnlyList<string> names, bool serial)
+            => QuestText.IsChinese ? NativeParameterReplacers.EitherList(null, names) : Translator.MakeOrList(names, serial);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var makeOrList = AccessTools.DeclaredMethod(typeof(Grammar), nameof(Grammar.MakeOrList),
+                new[] { typeof(IReadOnlyList<string>), typeof(bool) });
+            foreach (var op in instructions)
+            {
+                if (op.Calls(makeOrList))
+                    op.operand = AccessTools.DeclaredMethod(typeof(LiquidEitherListPatch), nameof(Join));
+                yield return op;
+                if (op.LoadsConstant("either "))
+                    yield return CodeInstruction.Call(typeof(LiquidEitherListPatch), nameof(PrefixText));
+            }
+        }
+    }
 
     internal static class LiquidNoticeText
     {
@@ -54,6 +89,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal static void Remember(SoupSludge sludge, string raw, string localized)
             => Captures.GetOrCreateValue(sludge)[raw] = localized;
 
+        internal static void CopyCaptures(SoupSludge source, SoupSludge target)
+        {
+            Captures.Remove(target);
+            if (Captures.TryGetValue(source, out var captured))
+                Captures.Add(target, new Dictionary<string, string>(captured));
+        }
+
         internal static string Name(GameObject item, string raw)
         {
             if (raw.IndexOf("sludge", StringComparison.OrdinalIgnoreCase) < 0 || item.GetPart<SoupSludge>() is not SoupSludge sludge
@@ -62,7 +104,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (Resolve(sludge, raw) is string name)
                 return name;
             string common = SoupSludge.GetPrefix(sludge.ComponentLiquids.Count) + "sludge";
-            return !item.HasProperName && string.Equals(raw, common, StringComparison.OrdinalIgnoreCase) ? Species(raw) : null;
+            return !item.HasProperName && string.Equals(raw, common, StringComparison.OrdinalIgnoreCase) ? Species(common) : null;
         }
     }
 
@@ -137,14 +179,39 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return CharacterSheetText.Frame(CultScope, role, ("cultName", PlaceText.PresentDecorated(localized)));
         }
 
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        private static void AddTitle(GetDisplayNameEvent display, string expanded, int order, SocialRoles roles, string raw)
+        {
+            if (QuestText.IsChinese && !display.ForSort && !display.ColorOnly)
+            {
+                string presented = Present(raw, roles, display);
+                if (presented != raw)
+                {
+                    if (presented.Contains("=", StringComparison.Ordinal))
+                        presented = GameText.VariableReplace(presented, roles.ParentObject, (GameObject)null, display.NoColor);
+                    ArchiveNameProjection.RememberTitle(display, expanded, presented);
+                }
+            }
+            display.AddTitle(expanded, order);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
         {
             var code = instructions.ToList();
             var item = AccessTools.PropertyGetter(typeof(List<string>), "Item");
+            var addTitle = AccessTools.DeclaredMethod(typeof(GetDisplayNameEvent), nameof(GetDisplayNameEvent.AddTitle),
+                new[] { typeof(string), typeof(int) });
             int index = code.FindIndex(op => op.Calls(item)) + 1;
-            if (index > 0 && index < code.Count && PlaceNameGenerationPatch.Unlabelled(code[index]))
-                code.InsertRange(index, new[] { new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldarg_1),
-                    CodeInstruction.Call(typeof(SocialRoleDisplayPatch), nameof(Present)) });
+            int sink = code.FindIndex(op => op.Calls(addTitle));
+            if (index > 0 && sink > index && code[index].IsStloc()
+                && code.Count(op => op.Calls(item)) == 1 && code.Count(op => op.Calls(addTitle)) == 1
+                && PlaceNameGenerationPatch.Unlabelled(code[index]) && PlaceNameGenerationPatch.Unlabelled(code[sink]))
+            {
+                var source = generator.DeclareLocal(typeof(string));
+                code[sink].opcode = OpCodes.Call;
+                code[sink].operand = AccessTools.DeclaredMethod(typeof(SocialRoleDisplayPatch), nameof(AddTitle));
+                code.InsertRange(sink, new[] { CodeInstruction.LoadArgument(0), new CodeInstruction(OpCodes.Ldloc, source) });
+                code.InsertRange(index, new[] { new CodeInstruction(OpCodes.Dup), new CodeInstruction(OpCodes.Stloc, source) });
+            }
             return code;
         }
     }
@@ -189,10 +256,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static string Stain(string raw)
         {
-            const string suffix = "-stained";
-            if (!raw.EndsWith(suffix, StringComparison.Ordinal))
+            const string englishSuffix = "-stained";
+            const string chinesePrefix = "沾有";
+            const string chineseSuffix = "污渍的";
+            string[] terms;
+            if (raw.EndsWith(englishSuffix, StringComparison.Ordinal))
+                terms = raw[..^englishSuffix.Length].Split(new[] { "-and-" }, StringSplitOptions.None);
+            else if (raw.StartsWith(chinesePrefix, StringComparison.Ordinal) && raw.EndsWith(chineseSuffix, StringComparison.Ordinal))
+                terms = raw[chinesePrefix.Length..^chineseSuffix.Length].Split('和');
+            else
                 return ClassicInterfaceText.Compact(Scope + "Stain", raw);
-            string[] terms = raw[..^suffix.Length].Split(new[] { "-and-" }, StringSplitOptions.None);
             if (terms.Length > 2 || Term("Stain", terms[0]) is not string first)
                 return raw;
             if (terms.Length == 1)
@@ -260,7 +333,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             => QuestText.IsChinese ? RenderWarning(part) ?? original : original;
 
         private static string RenderWarning(NeutronFluxContainment part)
-            => CharacterSheetText.Frame(WarningScope, "Warning", ("container", CombatNoticeText.Name(part.ParentObject)));
+            => CharacterSheetText.Frame(WarningScope, "Warning", ("container", CreatureNoticeText.VisibleName(part.ParentObject)));
 
         private static string TravelWarning(string original, string question, NeutronFluxContainment part)
         {
@@ -276,7 +349,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 string key = suffix == CannotPourInto ? "CannotPourInto" : "CannotPourFrom";
                 string label = ClassicInterfaceText.Compact(PowerStatus, status);
                 string result = CharacterSheetText.Frame(PourScope, key,
-                    ("container", CombatNoticeText.Name(part.ParentObject)), ("status", label));
+                    ("container", CreatureNoticeText.VisibleName(part.ParentObject, shortName: true)), ("status", label));
                 if (result != null)
                     return result;
             }
@@ -285,7 +358,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static string NoContainment(string original, NeutronFluxPourExplodesEvent e)
             => QuestText.IsChinese ? CharacterSheetText.Frame(PourScope, "NoContainment",
-                ("destination", CombatNoticeText.Name(e.PouredTo))) ?? original : original;
+                ("destination", CreatureNoticeText.VisibleName(e.PouredTo))) ?? original : original;
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
@@ -479,6 +552,97 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch]
+    internal static class GlitchBodyNoticePatch
+    {
+        internal const string SkillScope = "QudL10n.LOC-014402";
+        internal const string MutationScope = "QudL10n.LOC-014404";
+        internal const string Genome = "genome fluctuates and genes start turning on and off at random.";
+        internal const string GenomeKey = "{{W|=possessive=genome fluctuates and genes start turning on and off at random.}}";
+        internal const string SkillPrefix = "knowledge of {{rules|";
+        internal const string MutationPrefix = "mutation {{rules|";
+        internal const string SkillLink = "}} distorts into knowledge of {{rules|";
+        internal const string MutationLink = "}} transmutes into the mutation {{rules|";
+        internal const string SkillKey = "=possessive=knowledge of {{rules|=oldName=}} distorts into knowledge of {{rules|=newName=}}.";
+        internal const string MutationKey = "=possessive=mutation {{rules|=oldName=}} transmutes into the mutation {{rules|=newName=}}.";
+        internal const string SkillJournal = "You drank the raw entropy of the universe and your mind fluctuated in and out of coherence.";
+        internal const string MutationJournal = "You drank the raw entropy of the universe and your genome fluctuated in and out of coherence.";
+
+        private static string TranslateChange(string scope, string key, string prefix, string tail, string oldName, string newName)
+            => QuestText.IsChinese && prefix.EndsWith(tail, StringComparison.Ordinal)
+                ? CharacterSheetText.Frame(scope, key, ("possessive", prefix[..^tail.Length]),
+                    ("oldName", oldName), ("newName", newName)) : null;
+
+        private static TextBuilder AppendSkill(TextBuilder builder, string prefix, char separator, string oldName,
+            string link, string newName, string suffix)
+            => TranslateChange(SkillScope, SkillKey, prefix, SkillPrefix, oldName, newName) is string line
+                ? builder.Compound(line, separator) : builder.Compound(prefix, separator).Append(oldName).Append(link).Append(newName).Append(suffix);
+
+        private static StringBuilder AppendMutation(StringBuilder builder, string prefix, char separator, string oldName,
+            string link, string newName, string suffix)
+            => TranslateChange(MutationScope, MutationKey, prefix, MutationPrefix, oldName, newName) is string line
+                ? builder.Compound(line, separator) : builder.Compound(prefix, separator).Append(oldName).Append(link).Append(newName).Append(suffix);
+
+        private static StringBuilder AppendGenome(StringBuilder builder, string prefix, string suffix)
+            => QuestText.IsChinese && prefix.EndsWith(Genome, StringComparison.Ordinal)
+                && CharacterSheetText.Frame(MutationScope, GenomeKey, ("possessive", prefix[..^Genome.Length])) is string line
+                ? builder.Clear().Append(line) : builder.Append(prefix).Append(suffix);
+
+        private static string Journal(string raw)
+            => ClassicInterfaceText.Find(raw == SkillJournal ? SkillScope : MutationScope, raw) ?? raw;
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(BaseGlitchPart), "GlitchSkills");
+            yield return AccessTools.DeclaredMethod(typeof(BaseGlitchPart), "GlitchMutations");
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            bool skills = original.Name == "GlitchSkills";
+            var builder = skills ? typeof(TextBuilder) : typeof(StringBuilder);
+            var append = AccessTools.DeclaredMethod(builder, "Append", new[] { typeof(string) });
+            var compound = skills
+                ? AccessTools.DeclaredMethod(builder, "Compound", new[] { typeof(string), typeof(char) })
+                : AccessTools.DeclaredMethod(typeof(global::Extensions), "Compound", new[] { builder, typeof(string), typeof(char) });
+            int start = code.FindIndex(op => op.LoadsConstant(skills ? SkillPrefix : MutationPrefix));
+            int link = code.FindIndex(op => op.LoadsConstant(skills ? SkillLink : MutationLink));
+            int end = code.FindIndex(op => op.LoadsConstant("}}."));
+            if (start >= 0 && start + 5 < link && link + 2 < end && end + 1 < code.Count
+                && code[start + 3].LoadsConstant(10L) && code[start + 4].Calls(compound)
+                && code[link - 1].Calls(append) && code[link + 1].Calls(append)
+                && code[end - 1].Calls(append) && code[end + 1].Calls(append))
+                ReplaceBuilderCalls(code, end + 1, skills ? nameof(AppendSkill) : nameof(AppendMutation),
+                    start + 4, link - 1, link + 1, end - 1);
+            if (!skills)
+            {
+                int genome = code.FindIndex(op => op.LoadsConstant(Genome));
+                if (genome >= 0 && genome + 5 < code.Count && code[genome + 3].Calls(append)
+                    && code[genome + 4].LoadsConstant("}}") && code[genome + 5].Calls(append))
+                    ReplaceBuilderCalls(code, genome + 5, nameof(AppendGenome), genome + 3);
+            }
+            int journal = code.FindIndex(op => op.LoadsConstant(skills ? SkillJournal : MutationJournal));
+            if (journal >= 0 && code.Skip(journal + 1).Take(12).Any(op => op.operand is MethodInfo call
+                    && call.DeclaringType == typeof(Qud.API.JournalAPI) && call.Name == nameof(Qud.API.JournalAPI.AddAccomplishment)))
+                code.Insert(journal + 1, CodeInstruction.Call(typeof(GlitchBodyNoticePatch), nameof(Journal)));
+            return code;
+        }
+
+        private static void ReplaceBuilderCalls(List<CodeInstruction> code, int output, string renderer, params int[] intermediate)
+        {
+            if (!PlaceNameGenerationPatch.Unlabelled(code[output]) || intermediate.Any(i => !PlaceNameGenerationPatch.Unlabelled(code[i])))
+                return;
+            foreach (int i in intermediate)
+            {
+                code[i].opcode = OpCodes.Nop;
+                code[i].operand = null;
+            }
+            code[output].opcode = OpCodes.Call;
+            code[output].operand = AccessTools.DeclaredMethod(typeof(GlitchBodyNoticePatch), renderer);
+        }
+    }
+
     [HarmonyPatch(typeof(Transmutation), nameof(Transmutation.TransmuteObject))]
     internal static class GlitchTransformationNoticePatch
     {
@@ -587,7 +751,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 || !Strings.TryGetString(Scope, "Convert", out string frame))
                 return original.ToString();
             ReplaceBuilder.Return(original);
-            return frame.StartReplace().StripColors().SetArgument("pellet", CombatNoticeText.Name(pellet))
+            return frame.StartReplace().StripColors().SetArgument("pellet", CreatureNoticeText.VisibleName(pellet, shortName: true))
                 .SetArgument("before", NativeParameterReplacers.StripRoundMarks(before))
                 .SetArgument("after", NativeParameterReplacers.StripRoundMarks(after)).SetArgument("drams", volume.Volume).ToString();
         }
@@ -635,13 +799,19 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch(typeof(DesalinationPellet), nameof(DesalinationPellet.HandleEvent), new[] { typeof(InventoryActionEvent) })]
     internal static class DesalinationDropNoticePatch
     {
+        private const string Scope = "QudL10n.RightPanelLog.LOC-002728";
+
+        private static string DisplayName(GameObject item, bool container)
+            => ClassicInterfaceText.Find(Scope, "Drop") == null ? (container ? item.t(Single: true) : item.an(Single: true))
+                : item.GetDisplayName(Single: true, Short: true, WithoutTitles: container);
+
         private static string Present(string[] parts)
         {
             if (!QuestText.IsChinese || parts.Length != 6 || parts[0] != "You drop " || parts[2] != " into " || parts[4] != ".\n\n"
-                || !Strings.TryGetString("QudL10n.RightPanelLog.LOC-002728", "Drop", out string frame))
+                || !Strings.TryGetString(Scope, "Drop", out string frame))
                 return string.Concat(parts);
-            return frame.StartReplace().SetArgument("pellet", NarrativeDisplayPatch.Reference(NativeParameterReplacers.StripRoundMarks(parts[1])))
-                .SetArgument("container", NarrativeDisplayPatch.Reference(NativeParameterReplacers.StripRoundMarks(parts[3])))
+            return frame.StartReplace().SetArgument("pellet", NativeParameterReplacers.StripRoundMarks(parts[1]))
+                .SetArgument("container", NativeParameterReplacers.StripRoundMarks(parts[3]))
                 .SetArgument("result", NativeParameterReplacers.StripRoundMarks(parts[5])).ToString();
         }
 
@@ -652,8 +822,30 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var purify = AccessTools.Method(typeof(DesalinationPellet), nameof(DesalinationPellet.PurifyLiquid));
             var sites = Enumerable.Range(2, Math.Max(0, code.Count - 2)).Where(i => code[i].Calls(concat)
                 && code[i - 2].Calls(purify) && code[i - 1].opcode == OpCodes.Stelem_Ref).ToArray();
-            if (sites.Length == 1 && code.Count(op => op.LoadsConstant("You drop ")) == 1)
-                code[sites[0]].operand = AccessTools.Method(typeof(DesalinationDropNoticePatch), nameof(Present));
+            if (sites.Length != 1 || code.Count(op => op.LoadsConstant("You drop ")) != 1)
+                return code;
+            int first = code.FindIndex(op => op.LoadsConstant("You drop "));
+            int pellet = code.FindIndex(first, op => op.Calls(AccessTools.Method(typeof(GameObject), nameof(GameObject.an))));
+            int container = code.FindIndex(first, op => op.Calls(AccessTools.Method(typeof(GameObject), nameof(GameObject.t))));
+            if (pellet <= first || container <= pellet || container + 1 >= sites[0])
+                return code;
+            int pelletArgs = code.FindIndex(first + 1, op => op.LoadsConstant(int.MaxValue));
+            int containerArgs = code.FindIndex(pellet + 1, op => op.LoadsConstant(int.MaxValue));
+            if (pelletArgs <= first + 1 || pelletArgs >= pellet || containerArgs <= pellet + 1 || containerArgs >= container
+                || code[pellet + 1].opcode != OpCodes.Stelem_Ref || code[container + 1].opcode != OpCodes.Stelem_Ref
+                || !code[pelletArgs - 1].Calls(AccessTools.PropertyGetter(typeof(IPart), nameof(IPart.ParentObject)))
+                || !code[containerArgs - 1].IsLdloc()
+                || !code.Skip(pelletArgs).Take(pellet - pelletArgs + 1).All(PlaceNameGenerationPatch.Unlabelled)
+                || !code.Skip(containerArgs).Take(container - containerArgs + 1).All(PlaceNameGenerationPatch.Unlabelled))
+                return code;
+
+            code[sites[0]].operand = AccessTools.Method(typeof(DesalinationDropNoticePatch), nameof(Present));
+            foreach (var (start, end, isContainer) in new[] { (containerArgs, container, true), (pelletArgs, pellet, false) })
+            {
+                code.RemoveRange(start, end - start + 1);
+                code.InsertRange(start, new[] { new CodeInstruction(isContainer ? OpCodes.Ldc_I4_1 : OpCodes.Ldc_I4_0),
+                    CodeInstruction.Call(typeof(DesalinationDropNoticePatch), nameof(DisplayName)) });
+            }
             return code;
         }
     }

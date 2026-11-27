@@ -69,6 +69,11 @@ def add(catalog, merged):
     score_keys = {key for key in inputs if key[0] in {SCOREBOARD, SAVED_RUN, LEADERBOARD}
                   or key[0].startswith(MODERN_SCORE) or key[0] == "Core GameEnd Level"}
     entries.update({key: CLEAN.sub("", value(inputs[key])) for key in score_keys if key not in existing})
+    entries.update({
+        (LEADERBOARD, "daily.Period"): "=year= 年第 =number= 天",
+        (LEADERBOARD, "weekly.Period"): "=year= 年第 =number= 周",
+        (LEADERBOARD, "Unknown"): "未知榜单 =id=",
+    })
     for key in score_keys:
         if key[0] == "HighScoresScreen HandleDelete AreYouSure" and key in entries:
             entries[key] = entries[key].replace("=highscore=", "=highscore|reviewZhWithoutMark=")

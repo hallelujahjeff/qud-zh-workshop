@@ -29,7 +29,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             string display = QuestText.IsChinese
                 ? CharacterSheetText.Frame("QudL10n.RightPanelLog.NightVisionInterrupted", "StoppedWorking",
-                    ("device", NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Name(part.ParentObject))))
+                    ("device", CreatureNoticeText.VisibleName(part.ParentObject, shortName: true)))
                 : null;
             MovementNoticePatch.InterruptMarked(original, cell, target, threat, display);
         }
@@ -55,6 +55,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private const string Scope = "HallelujahJeff.QudZh.Threat";
         internal const string DirectRaw = "something is shooting at you";
         internal const string BeamRaw = "you see a decarbonizer targeting beam";
+        internal const string BeamPathRaw = "you are in the path of a decarbonizer's molecular cannon";
         internal const string NearbyRaw = "something is shooting at you or ";
         internal const string PerceivedRaw = " something shooting at ";
 
@@ -81,6 +82,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 string kind = Classify(route, because);
                 if (kind == "Direct" || kind == "Beam")
                     localized = Render(kind, null, null);
+                else if (kind == "BeamPath")
+                    localized = ClassicInterfaceText.Compact(
+                        "QudL10n.XRL.World.Parts.Mutation.Decarbonizer.AlertBeamCells.Because.LOC-014354", because);
                 else if (kind != null && target != null)
                 {
                     string direction = kind == "Heard" ? The.Player?.GetDirectionToward(target) : null;
@@ -122,6 +126,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             {
                 case "Direct": return because == DirectRaw ? route : null;
                 case "Beam": return because == BeamRaw ? route : null;
+                case "BeamPath": return because == BeamPathRaw ? route : null;
                 case "Nearby": return because.StartsWith(NearbyRaw, StringComparison.Ordinal) ? route : null;
                 case "Perceived":
                     if (because.StartsWith("you see" + PerceivedRaw, StringComparison.Ordinal))
@@ -172,6 +177,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             new[] { typeof(Event) });
         private static readonly MethodBase Beam = AccessTools.Method(typeof(Decarbonizer), nameof(Decarbonizer.OnPaint),
             new[] { typeof(ScreenBuffer) });
+        private static readonly MethodBase BeamPath = AccessTools.DeclaredMethod(typeof(Decarbonizer), "AlertBeamCells");
 
         private static readonly (int Offset, string Route, string Anchor)[] GunfireSites =
         {
@@ -185,7 +191,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             (0x021B, "Beam", ThreatNoticeText.BeamRaw),
         };
 
-        private static IEnumerable<MethodBase> TargetMethods() => new[] { Missile, Beam };
+        private static readonly (int Offset, string Route, string Anchor)[] BeamPathSites =
+        {
+            (0x0058, "BeamPath", ThreatNoticeText.BeamPathRaw),
+        };
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] { Missile, Beam, BeamPath };
 
         private static int[] CallSites(List<CodeInstruction> code,
             (int Offset, string Route, string Anchor)[] rules)
@@ -208,7 +219,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
-            var rules = original == Missile ? GunfireSites : BeamSites;
+            var rules = original == Missile ? GunfireSites : original == BeamPath ? BeamPathSites : BeamSites;
             var code = new List<CodeInstruction>(instructions);
             var stock = PatchProcessor.GetOriginalInstructions(original);
             var stockCalls = CallSites(stock, rules);
@@ -251,9 +262,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return null;
             bool iris = source is IrisdualBeam;
             string beam = iris ? ClassicInterfaceText.Compact("Irisdual Beam Display Name", projectile)
-                : CombatNoticeText.Reference(projectile);
+                : NativeParameterReplacers.StripRoundMarks(projectile);
             return CharacterSheetText.Frame(CreatureNoticeText.Prefix + (iris ? "LOC-014357" : "LOC-014356"), "InPath",
-                ("actor", CombatNoticeText.Actor(source.ParentObject)), ("beam", beam));
+                ("actor", CreatureNoticeText.VisibleName(source.ParentObject, shortName: true)), ("beam", beam));
         }
 
         private static void Interrupt(string raw, Cell cell, GameObject target, bool threat, IPart source, string projectile)
@@ -301,11 +312,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (!CreatureNoticeText.TryText(key, "MagneticPulse", out string template))
                 return raw;
             var builder = template.StartReplace()
-                .SetArgument("item", CombatNoticeText.Reference(CombatNoticeText.Name(item)));
+                .SetArgument("item", CreatureNoticeText.VisibleName(item, shortName: true));
             if (key == "VisiblePull")
-                builder.SetArgument("source", CombatNoticeText.Reference(CombatNoticeText.Actor(subject)));
+                builder.SetArgument("source", CreatureNoticeText.VisibleActor(subject));
             if (key is "CompanionCause" or "CompanionRipped")
-                builder.SetArgument("companion", CombatNoticeText.Reference(CombatNoticeText.Name(subject)));
+                builder.SetArgument("companion", NativeParameterReplacers.StripRoundMarks(subject.GetDisplayName(
+                    Visible: true, Short: true, IncludeImplantPrefix: true)));
             return builder.ToString();
         }
 

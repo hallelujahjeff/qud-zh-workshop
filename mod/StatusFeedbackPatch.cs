@@ -19,6 +19,181 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Parts;
     using XRL.World.Text;
 
+    [HarmonyPatch(typeof(Asleep), nameof(Asleep.HandleEvent), new[] { typeof(BeginTakeActionEvent) })]
+    internal static class AsleepPlayerStatusArchivePatch
+    {
+        private const string Scope = "Asleep Effect Player Message Log";
+
+        private static ReplaceBuilder Message(Asleep effect)
+            => QuestText.IsChinese && effect.UsesSleepMode()
+                && ScopedStringLoadPatch.TryGet(Scope, "You are in sleep mode.", out string frame)
+                ? frame.StartReplace() : Asleep.PlayerMessage;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var getter = AccessTools.DeclaredPropertyGetter(typeof(Asleep), nameof(Asleep.PlayerMessage));
+            var sites = Enumerable.Range(0, code.Count).Where(i => code[i].Calls(getter)).ToArray();
+            if (sites.Length == 2)
+            {
+                var message = AccessTools.DeclaredMethod(typeof(AsleepPlayerStatusArchivePatch), nameof(Message));
+                foreach (int site in sites.Reverse())
+                {
+                    code[site].operand = message;
+                    code.Insert(site, CodeInstruction.LoadArgument(0).MoveLabelsFrom(code[site]));
+                }
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(IActivePart), nameof(IActivePart.GetStatusName))]
+    internal static class ActivePartEmpStatusArchivePatch
+    {
+        private static void Postfix(ActivePartStatus Status, ref string __result)
+        {
+            if (Status == ActivePartStatus.EMP
+                && ClassicInterfaceText.Find("QudL10n.ItemEquipment.Device.StatusState", "EMP") is string name)
+                __result = NativeParameterReplacers.StripRoundMarks(name);
+        }
+    }
+
+    [HarmonyPatch(typeof(VehicleUnpowered), nameof(VehicleUnpowered.PreventActionMessage))]
+    internal static class VehiclePowerFailurePatch
+    {
+        private const string Drained = "=socket.exactCellDoesAre= drained or nearly drained.\n\nRecharge or replace =socket.exactCellIt= to power =vehicle.exactVehicleShort=.";
+        private const string Insert = "Insert =socket.exactSlotWithArticle= to power =vehicle.exactVehicleShort=.";
+        private const string NoSocket = "=vehicle.exactVehicleLacks= the power to act.";
+
+        private static string Message(string original, VehicleUnpowered effect)
+        {
+            if (!QuestText.IsChinese)
+                return original;
+            var vehicle = effect.Object;
+            var socket = vehicle.GetPart<EnergyCellSocket>();
+            var cell = socket?.Cell;
+            string key = socket == null ? NoSocket : GameObject.Validate(cell) ? Drained : Insert;
+            string template = ClassicInterfaceText.Find("QudL10n.LOC-002459", key);
+            if (template == null)
+                return original;
+            var builder = template.Replace("=vehicle.exactVehicleShort=", "=vehicleName=", StringComparison.Ordinal)
+                .Replace("=socket.exactCellDoesAre:reviewZh=", "=cellName=", StringComparison.Ordinal)
+                .Replace("=socket.exactSlotWithArticle:reviewZh=", "=slotName=", StringComparison.Ordinal).StartReplace()
+                .SetArgument("vehicleName", CombatNoticeText.Reference(vehicle.t(WithoutTitles: true, Short: true, SecondPerson: false)));
+            string slotLabel = key == Insert ? ClassicInterfaceText.Find("QudL10n.ItemEquipment.VehiclePowerCell", socket.GetSlotTypeName()) : null;
+            if (key == Drained)
+                builder.SetArgument("cellName", CombatNoticeText.Reference(cell.t(WithoutTitles: true, Short: true, SecondPerson: false)));
+            else if (key == Insert)
+                builder.SetArgument("slotName", slotLabel == null ? socket.GetSlotTypeName() : NativeParameterReplacers.StripRoundMarks(slotLabel));
+            return builder.ToString() + (slotLabel?.EndsWith(CombatNoticeText.Mark, StringComparison.Ordinal) == true ? CombatNoticeText.Mark : "");
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var popup = AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.ShowFail), new[] { typeof(string), typeof(bool), typeof(bool), typeof(bool) });
+            var toString = AccessTools.DeclaredMethod(typeof(object), nameof(ToString));
+            int[] sites = Enumerable.Range(4, code.Count - 4).Where(i => code[i].Calls(popup) && code[i - 4].Calls(toString)).ToArray();
+            if (sites.Length == 1 && code.Count(op => op.LoadsConstant(" the power to act.")) == 1)
+            {
+                int input = sites[0] - 3;
+                code.InsertRange(input, new[] { new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(code[input]),
+                    CodeInstruction.Call(typeof(VehiclePowerFailurePatch), nameof(Message)) });
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(ShadeOil_Tonic), nameof(ShadeOil_Tonic.FireEvent))]
+    internal static class ShadeOilPhasePromptPatch
+    {
+        private const string Scope = "QudL10n.LOC-002328";
+        private const string Applied = " has been applied";
+        private const string Phase = ". Do you wish to phase out immediately?";
+
+        private static void AppendPrompt(TextBuilder text, ShadeOil_Tonic tonic, GameObject source)
+        {
+            string originalName = tonic.GetDescription();
+            string name = ColorUtility.CapitalizeExceptFormatting(ClassicInterfaceText.Find(Scope, originalName) ?? originalName);
+            string sourceName = null, article = "", sourceKey = "";
+            if (source != null)
+            {
+                sourceKey = " by =sourceName=";
+                if (!source.HasProperName)
+                {
+                    if (source.GetObjectContext() == tonic.Object)
+                    {
+                        article = "your ";
+                        sourceKey = " by your =sourceName=";
+                    }
+                    else
+                    {
+                        article = source.a;
+                        sourceKey = " by =sourceArticle==sourceName=";
+                    }
+                }
+                sourceName = source.ShortDisplayName;
+            }
+            string template = ClassicInterfaceText.Find(Scope, "=tonicName=" + Applied + sourceKey + Phase);
+            if (template == null)
+            {
+                text.Append(name).Append(Applied);
+                if (source != null)
+                    text.Append(" by ").Append(article).Append(sourceName);
+                text.Append(Phase);
+                return;
+            }
+            var builder = template.StartReplace().SetArgument("tonicName", name ?? "")
+                .SetArgument("target", tonic.Object, Silent: true).SetArgument("tonic", tonic, Silent: true);
+            if (source != null)
+                builder.SetArgument("sourceName", sourceName ?? "").SetArgument("source", source, Silent: true)
+                    .SetArgument("sourceArticle", article ?? "", Silent: true);
+            text.Append(builder.ToString());
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var append = AccessTools.DeclaredMethod(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(string) });
+            var getSource = AccessTools.DeclaredMethod(typeof(Event), nameof(Event.GetGameObjectParameter), new[] { typeof(string) });
+            int by = code.FindIndex(op => op.LoadsConstant("By"));
+            int question = code.FindIndex(op => op.LoadsConstant(Phase));
+            int start = by + 3, end = question + 3;
+            if (by < 0 || question < start + 6 || end + 2 >= code.Count || !code[by + 1].Calls(getSource)
+                || code[by + 2].opcode != OpCodes.Stloc_1 || code[start].opcode != OpCodes.Ldloc_0
+                || !code[start + 5].LoadsConstant(Applied) || !code[question + 1].Calls(append)
+                || code[question + 2].opcode != OpCodes.Pop || code[end].opcode != OpCodes.Ldloc_0
+                || !code[end + 2].LoadsConstant("Sounds/UI/ui_notification"))
+                return code;
+            var replaced = code.GetRange(start, end - start);
+            var labels = replaced.SelectMany(op => op.labels).ToHashSet();
+            if (replaced.Any(op => op.blocks.Count != 0) || code.Take(start).Concat(code.Skip(end)).Any(op =>
+                op.operand is Label label && labels.Contains(label) || op.operand is Label[] targets && targets.Any(labels.Contains)))
+                return code;
+            code.RemoveRange(start, replaced.Count);
+            code.InsertRange(start, new[] { new CodeInstruction(OpCodes.Ldloc_0), new CodeInstruction(OpCodes.Ldarg_0),
+                new CodeInstruction(OpCodes.Ldloc_1), CodeInstruction.Call(typeof(ShadeOilPhasePromptPatch), nameof(AppendPrompt)) });
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(Engulfing), nameof(Engulfing.HandleEvent), new[] { typeof(CommandEvent) })]
+    internal static class EngulfDirectionPromptPatch
+    {
+        private static string Prompt(string source)
+            => ClassicInterfaceText.Find("QudL10n.Character.AbilityName.CommandEngulf", source) ?? source;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            int[] names = Enumerable.Range(0, code.Count).Where(i => code[i].LoadsConstant("Engulf")).ToArray();
+            if (names.Length == 1 && code.Skip(names[0] + 1).Take(20).Any(op => op.operand is MethodInfo method
+                && method.DeclaringType == typeof(IComponent<GameObject>) && method.Name == "PickDirection"))
+                code.Insert(names[0] + 1, CodeInstruction.Call(typeof(EngulfDirectionPromptPatch), nameof(Prompt)));
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(GameObject), nameof(GameObject.FireEvent), new[] { typeof(Event) })]
     internal static class RegenerationNoticePatch
     {
@@ -79,19 +254,37 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
-    [HarmonyPatch(typeof(Clockwork), nameof(Clockwork.FireEvent))]
+    [HarmonyPatch]
     internal static class ClockworkBreakageNoticePatch
     {
+        private const string FlywheelScope = "QudL10n.LOC-004548";
+
         private static string Present(string original, Clockwork part)
         {
-            if (!CreatureNoticeText.TryText(part.Description, "ClockworkBreakage", out string component))
+            if (!QuestText.IsChinese)
                 return original;
+            string component = CreatureNoticeText.Lookup(part.Description, "ClockworkBreakage");
             string owner = NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(part.ParentObject));
             return CharacterSheetText.Frame("QudL10n.RightPanelLog.LOC-004523", "BreaksApart", ("owner", owner),
                 ("component", NativeParameterReplacers.StripRoundMarks(component))) ?? original;
         }
 
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        private static string PresentFlywheel(string owner, string separator, string component, string suffix)
+        {
+            string key = component == "flywheel" ? "=devicePossessive= flywheel tears itself apart!"
+                : "=devicePossessive= =componentDescription= tears itself apart!";
+            return (QuestText.IsChinese ? CharacterSheetText.Frame(FlywheelScope, key,
+                ("devicePossessive", owner), ("componentDescription", component)) : null)
+                ?? string.Concat(owner, separator, component, suffix);
+        }
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(Clockwork), nameof(Clockwork.FireEvent));
+            yield return AccessTools.DeclaredMethod(typeof(Flywheel), nameof(Flywheel.FireEvent));
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
             var log = AccessTools.Method(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.AddPlayerMessage),
@@ -100,8 +293,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 new[] { typeof(string), typeof(string), typeof(string), typeof(string) });
             var sites = Enumerable.Range(5, code.Count - 5).Where(i => code[i].Calls(log) && code[i - 3].Calls(concat)
                 && code[i - 4].LoadsConstant(" tears itself apart!") && PlaceNameGenerationPatch.Unlabelled(code[i - 2])).ToArray();
-            if (sites.Length == 1)
-                code.InsertRange(sites[0] - 2, new[] { new CodeInstruction(OpCodes.Ldarg_0),
+            if (sites.Length != 1)
+                return code;
+            int site = sites[0];
+            if (original.DeclaringType == typeof(Flywheel))
+                code[site - 3].operand = AccessTools.DeclaredMethod(typeof(ClockworkBreakageNoticePatch), nameof(PresentFlywheel));
+            else
+                code.InsertRange(site - 2, new[] { new CodeInstruction(OpCodes.Ldarg_0),
                     CodeInstruction.Call(typeof(ClockworkBreakageNoticePatch), nameof(Present)) });
             return code;
         }
@@ -208,7 +406,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
-    [HarmonyPatch(typeof(Mutating), nameof(Mutating.HandleEvent), new[] { typeof(EndTurnEvent) })]
+    [HarmonyPatch]
     internal static class GenomeOutcomeDisplayPatch
     {
         private const string Scope = "QudL10n.RightPanelLog.GenomeOutcome";
@@ -228,7 +426,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             => ClassicInterfaceText.Find(Scope, "LOC-002171") is string template
                 ? template.StartReplace().SetArgument("count", count, Silent: true).ToString() : original;
 
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(Mutating), nameof(Mutating.HandleEvent), new[] { typeof(EndTurnEvent) });
+            yield return AccessTools.DeclaredMethod(typeof(MutationPointsOnEat), nameof(MutationPointsOnEat.FireEvent));
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
             var concat = AccessTools.Method(typeof(string), nameof(string.Concat),
@@ -247,6 +451,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 && PlaceNameGenerationPatch.Unlabelled(code[output + 1]))
                 code.InsertRange(output + 1, new[] { CodeInstruction.LoadLocal(code[count - 1].LocalIndex()),
                     CodeInstruction.Call(typeof(GenomeOutcomeDisplayPatch), nameof(Points)) });
+            var foodPoints = AccessTools.DeclaredField(typeof(MutationPointsOnEat), nameof(MutationPointsOnEat.Points));
+            if (original.DeclaringType == typeof(MutationPointsOnEat) && count > points && output > count
+                && output + 1 < code.Count && code[count - 1].LoadsField(foodPoints)
+                && code[count - 2].IsLdarg(0) && PlaceNameGenerationPatch.Unlabelled(code[output + 1]))
+                code.InsertRange(output + 1, new[] { new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldfld, foodPoints),
+                    CodeInstruction.Call(typeof(GenomeOutcomeDisplayPatch), nameof(Points)) });
             return code;
         }
     }
@@ -262,7 +472,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (!string.IsNullOrEmpty(Purpose))
                 key += "WithPurpose";
             if (Strings.TryGetString("QudL10n.RightPanelLog.RealityInterdict", key, out string template))
-                __result = template.StartReplace().SetArgument("purpose", Purpose, Silent: true).ToString();
+                __result = template.StartReplace().SetSubject(The.Player)
+                    .SetArgument("purpose", NativeParameterReplacers.StripRoundMarks(Purpose), Silent: true).ToString();
         }
     }
 
@@ -365,7 +576,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (!QuestText.IsChinese || !Strings.TryGetString(CrackedNotice, "Cracked", out string frame) || string.IsNullOrEmpty(frame))
                 return original;
-            string name = NativeParameterReplacers.StripRoundMarks(item.GetDisplayName(WithoutTitles: true, Short: true, Reference: true));
+            string name = NativeParameterReplacers.StripRoundMarks(item.GetDisplayName(Visible: true, IncludeImplantPrefix: true));
             return frame.StartReplace().SetArgument("item", name, Silent: true).ToString();
         }
 
@@ -385,14 +596,19 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 .SetArgument("chanceColor", chance.Groups["color"].Value).ToString();
         }
 
-        private static string EngulfedBlocked(string original)
+        private static string EngulfedBlocked(string original, Engulfed effect, bool movement)
         {
-            if (!QuestText.IsChinese || !original.StartsWith(EngulfedPrefix, StringComparison.Ordinal) || !original.EndsWith(".", StringComparison.Ordinal)
-                || !Strings.TryGetString("QudL10n.RightPanelLog.Engulfment", "Blocked", out string frame) || string.IsNullOrEmpty(frame))
+            if (!QuestText.IsChinese || effect.EngulfedBy == null)
                 return original;
-            string name = NarrativeDisplayPatch.Reference(NativeParameterReplacers.StripRoundMarks(
-                original.Substring(EngulfedPrefix.Length, original.Length - EngulfedPrefix.Length - 1)));
-            return frame.StartReplace().SetArgument("engulfer", name, Silent: true).ToString();
+            string frame = ClassicInterfaceText.Find("QudL10n.RightPanelLog.Engulfment", "Blocked");
+            if (frame != null)
+            {
+                string name = NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(effect.EngulfedBy));
+                return frame.StartReplace().SetArgument("engulfer", name, Silent: true).ToString();
+            }
+            string fallback = movement ? ClassicInterfaceText.Find("QudL10n.LOC-014637",
+                "You cannot do that while engulfed by =container.exactDefiniteName=.") : null;
+            return fallback == null ? original : fallback.StartReplace().SetArgument("container", effect.EngulfedBy, Silent: true).ToString();
         }
 
         [HarmonyPriority(Priority.First)]
@@ -444,7 +660,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     || !code[joinIndex - 1].LoadsConstant(".") || !PlaceNameGenerationPatch.Unlabelled(code[joinIndex + 1])
                     || !code.Skip(prefix).Take(joinIndex - prefix).Any(op => op.LoadsConstant(EngulfedPrefix)))
                     return code;
-                inserts.Add((joinIndex + 1, new[] { CodeInstruction.Call(typeof(StatusFeedbackPatch), nameof(EngulfedBlocked)) }));
+                inserts.Add((joinIndex + 1, new[] { CodeInstruction.LoadArgument(0),
+                    new CodeInstruction(posture ? OpCodes.Ldc_I4_0 : OpCodes.Ldc_I4_1),
+                    CodeInstruction.Call(typeof(StatusFeedbackPatch), nameof(EngulfedBlocked)) }));
             }
             foreach (var rule in DisplaySites.Where(site => site.Method == original.MetadataToken))
             {
@@ -549,8 +767,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             (Exit, 0x02B9, -1, "You extricate ", "Exited", Player, 3),
             (Exit, 0x0372, -1, "extricate", "Exited", 0, 5),
             (ExitBlocked, 0x0050, 3, "You cannot do that while enclosed by ", "ExitBlocked", None, 1),
-            (EnclosedTag, 0x0044, 3, "[{{B|enclosed in ", "TagEnclosed", None, 1),
-            (EngulfedTag, 0x0045, 3, "[{{B|engulfed by ", "TagEngulfed", None, 1),
         };
 
         private static IEnumerable<MethodBase> TargetMethods()
@@ -597,12 +813,61 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static string Four(string a, string b, string c, string d, int site)
             => QuestText.IsChinese ? Render(new[] { a, b, c, d }, site) : string.Concat(a, b, c, d);
 
+        private static string RenderEnclosure(string original, Enclosing enclosure, GameObject actor, int site)
+        {
+            string key = Sites[site].Key;
+            if (ClassicInterfaceText.Find(Scope, key) is not string frame)
+                return original;
+            var text = frame.StartReplace();
+            if (frame.Contains("=actor=", StringComparison.Ordinal))
+                text.SetArgument("actor", NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(actor)), Silent: true);
+            if (frame.Contains("=target=", StringComparison.Ordinal))
+                text.SetArgument("target", CreatureNoticeText.VisibleName(enclosure.ParentObject, shortName: key != "WrongEnclosure"), Silent: true);
+            return text.ToString();
+        }
+
+        private static string Tag(Effect effect)
+        {
+            bool enclosed = effect is Enclosed;
+            GameObject container = enclosed ? ((Enclosed)effect).EnclosedBy : ((Engulfed)effect).EngulfedBy;
+            string frame = ClassicInterfaceText.Find(Scope, enclosed ? "TagEnclosed" : "TagEngulfed");
+            if (frame != null)
+            {
+                string name = container.GetDisplayName(Single: enclosed, Short: true, BaseOnly: !enclosed, SecondPerson: true);
+                return frame.StartReplace().SetArgument("target", NativeParameterReplacers.StripRoundMarks(name), Silent: true).ToString();
+            }
+            return enclosed ? "[{{B|enclosed in " + container.an(Single: true) + "}}]"
+                : "[{{B|engulfed by " + container.an(Short: true, BaseOnly: true) + "}}]";
+        }
+
         [HarmonyPriority(Priority.First)]
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
             int[] offsets = FixedNoticePatch.StockOffsets(code);
-            var edits = new List<(int Index, int Site, bool Literal, MethodInfo Render)>();
+            if (original.MetadataToken is EnclosedTag or EngulfedTag)
+            {
+                bool enclosed = original.MetadataToken == EnclosedTag;
+                int concat = Array.IndexOf(offsets, enclosed ? 0x0044 : 0x0045);
+                string prefix = enclosed ? "[{{B|enclosed in " : "[{{B|engulfed by ";
+                int start = code.FindIndex(op => op.LoadsConstant(prefix));
+                var join = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+                var addTag = AccessTools.Method(typeof(GetDisplayNameEvent), nameof(GetDisplayNameEvent.AddTag));
+                if (start >= 0 && concat > start + 4 && concat + 2 < code.Count
+                    && code[start + 1].IsLdarg(0) && code[start + 2].LoadsField(AccessTools.DeclaredField(original.DeclaringType,
+                        enclosed ? nameof(Enclosed.EnclosedBy) : nameof(Engulfed.EngulfedBy)))
+                    && code[concat - 2].Calls(AccessTools.Method(typeof(GameObject), nameof(GameObject.an)))
+                    && code[concat - 1].LoadsConstant("}}]") && code[concat].Calls(join) && code[concat + 1].LoadsConstant(0)
+                    && code[concat + 2].Calls(addTag) && code[start].blocks.Count == 0
+                    && code.Skip(start + 1).Take(concat - start).All(PlaceNameGenerationPatch.Unlabelled))
+                {
+                    var effect = CodeInstruction.LoadArgument(0).MoveLabelsFrom(code[start]);
+                    code.RemoveRange(start, concat - start + 1);
+                    code.InsertRange(start, new[] { effect, CodeInstruction.Call(typeof(ContainmentFeedbackPatch), nameof(Tag)) });
+                }
+                return code;
+            }
+            var edits = new List<(int Index, int Site, bool Literal, bool Enclosure, MethodInfo Render)>();
             for (int site = 0; site < Sites.Length; site++)
             {
                 var rule = Sites[site];
@@ -617,14 +882,21 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 if (literal ? !code[index].LoadsConstant(rule.Anchor)
                     : !code[index].Calls(concat) || !code.Take(index).Any(op => op.LoadsConstant(rule.Anchor)))
                     return code;
-                int insertion = literal ? index + 1 : index;
+                bool enclosure = !literal && rule.Method is Enter or Exit;
+                int insertion = literal || enclosure ? index + 1 : index;
                 if (!PlaceNameGenerationPatch.Unlabelled(code[insertion]))
                     return code;
-                string renderer = rule.Arity switch { -1 => nameof(Render), 0 => nameof(Single), 2 => nameof(Pair), 3 => nameof(Triple), _ => nameof(Four) };
-                edits.Add((insertion, site, literal, AccessTools.Method(typeof(ContainmentFeedbackPatch), renderer)));
+                string renderer = enclosure ? nameof(RenderEnclosure) : rule.Arity switch { -1 => nameof(Render), 0 => nameof(Single), 2 => nameof(Pair), 3 => nameof(Triple), _ => nameof(Four) };
+                edits.Add((insertion, site, literal, enclosure, AccessTools.Method(typeof(ContainmentFeedbackPatch), renderer)));
             }
             foreach (var edit in edits.OrderByDescending(row => row.Index))
             {
+                if (edit.Enclosure)
+                {
+                    code.InsertRange(edit.Index, new[] { CodeInstruction.LoadArgument(0), CodeInstruction.LoadArgument(1),
+                        new CodeInstruction(OpCodes.Ldc_I4, edit.Site), new CodeInstruction(OpCodes.Call, edit.Render) });
+                    continue;
+                }
                 if (edit.Literal)
                     code.Insert(edit.Index, new CodeInstruction(OpCodes.Call, edit.Render));
                 else
@@ -642,15 +914,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private const string ObserverScope = "QudL10n.RightPanelLog.LOC-002371";
         private const string PlayerKey = "Your attack bounces harmlessly off of =objectName1=.";
 
-        private static string Player(string start, string target, string end)
+        private static string Player(string start, string target, string end, Stasis effect)
             => (QuestText.IsChinese ? CharacterSheetText.Frame(PlayerScope, PlayerKey,
-                ("objectName1", CombatNoticeText.Reference(target))) : null) ?? string.Concat(start, target, end);
+                ("objectName1", effect.Object.GetDisplayName())) : null) ?? string.Concat(start, target, end);
 
         private static string Observer(string possessive, string middle, string target, string end,
             Stasis effect, BeforeApplyDamageEvent e)
             => (QuestText.IsChinese ? CharacterSheetText.Frame(ObserverScope, "Bounced",
-                ("attacker", CombatNoticeText.Reference(CombatNoticeText.Name(e.Actor))),
-                ("target", effect.Object.IsPlayer() ? "你" : CombatNoticeText.Reference(target))) : null)
+                ("attacker", CombatNoticeText.Actor(e.Actor)), ("target", CombatNoticeText.Actor(effect.Object))) : null)
                 ?? string.Concat(possessive, middle, target, end);
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
@@ -666,7 +937,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 if (i > 0 && code[i - 1].LoadsConstant("."))
                 {
                     if (op.Calls(player))
+                    {
+                        yield return CodeInstruction.LoadArgument(0).MoveLabelsFrom(op);
                         op.operand = AccessTools.Method(typeof(StasisDeflectionDisplayPatch), nameof(Player));
+                    }
                     else if (op.Calls(other))
                     {
                         yield return new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(op);
@@ -1161,26 +1435,58 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class ActivePartStatusNamePatch
     {
         private const string Scope = "QudL10n.ItemEquipment.Device.StatusName";
+        private const string Configured = "QudL10n.ItemEquipment.Device.ConfiguredStatus.";
+
+        private static string LocalFailure(string source, IActivePart part)
+        {
+            var type = part.GetType();
+            string scope = part is SlottedCellCharger ? "SlottedCellCharger Status " + source
+                : type.Assembly == typeof(IActivePart).Assembly ? "Active Part Local Failure " + type.Name : null;
+            return scope == null ? source : ClassicInterfaceText.Find(scope, source) ?? source;
+        }
 
         private static string Format(string name, string value, string style, IActivePart part)
         {
-            string translated = part is IntPropertyChanger { AffectedProperty: "ButcheryToolEquipped" }
-                ? ClassicInterfaceText.Find(Scope + ".ButcheryTool", name) : null;
+            if (!QuestText.IsChinese)
+                return StyledStatus.Format(name, value, style);
+            string translated = part switch
+            {
+                IntPropertyChanger { AffectedProperty: "ButcheryToolEquipped" } => ClassicInterfaceText.Find(Scope + ".ButcheryTool", name),
+                SolarArray when part.GetType() == typeof(SolarArray) && name == "SolarArray" => ClassicInterfaceText.Find("Active Part Status Name SolarArray", name),
+                ReclamationCist when name == "ReclamationSystems" => ClassicInterfaceText.Find("Active Part Status Name ReclamationSystems", name),
+                CyberneticsBiodynamicPowerPlant when name == "BiodynamicPowerPlant" => ClassicInterfaceText.Find("Active Part Status Name BiodynamicPowerPlant", name),
+                CyberneticsPrecisionForceLathe when name == "PrecisionForceLathe" => ClassicInterfaceText.Find("Active Part Status Name PrecisionForceLathe", name),
+                _ => null,
+            };
             translated ??= ClassicInterfaceText.Find(Scope, name);
-            return translated == null ? StyledStatus.Format(name, value, style)
-                : StyledStatus.Format(NativeParameterReplacers.StripRoundMarks(translated), value, style) + CombatNoticeText.Mark;
+            if (part.NameForStatus != null)
+                for (var blueprint = part.ParentObject?.GetBlueprint(UseDefault: false); blueprint != null; blueprint = blueprint.ShallowParent)
+                    if (ClassicInterfaceText.Find(Configured + blueprint.Name + "." + part.Name, name) is string configured)
+                    {
+                        translated = configured;
+                        break;
+                    }
+            bool markedReason = value?.EndsWith(CombatNoticeText.Mark, StringComparison.Ordinal) == true;
+            string shown = StyledStatus.Format(translated == null ? name : NativeParameterReplacers.StripRoundMarks(translated),
+                markedReason ? NativeParameterReplacers.StripRoundMarks(value) : value, style);
+            return translated != null || markedReason ? shown + CombatNoticeText.Mark : shown;
         }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
             var code = instructions.ToList();
             var format = AccessTools.DeclaredMethod(typeof(StyledStatus), nameof(StyledStatus.Format));
+            var failure = AccessTools.DeclaredMethod(typeof(IActivePart), nameof(IActivePart.GetActivePartLocallyDefinedFailureDescription));
+            var host = typeof(ActivePartStatusNamePatch);
             int at = code.FindIndex(op => op.Calls(format));
             if (at >= 0 && code.Count(op => op.Calls(format)) == 1)
             {
-                code[at].operand = AccessTools.DeclaredMethod(typeof(ActivePartStatusNamePatch), nameof(Format));
+                code[at].operand = AccessTools.DeclaredMethod(host, nameof(Format));
                 code.Insert(at, CodeInstruction.LoadArgument(0).MoveLabelsFrom(code[at]));
             }
+            int failureAt = code.FindIndex(op => op.Calls(failure));
+            if (failureAt >= 0 && code.FindLastIndex(op => op.Calls(failure)) == failureAt)
+                code.InsertRange(failureAt + 1, new[] { CodeInstruction.LoadArgument(0), CodeInstruction.Call(host, nameof(LocalFailure)) });
             return code;
         }
     }
@@ -1194,7 +1500,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             string template = ClassicInterfaceText.Find(Scope, product == null ? "NoRoom" : "NoRoomForProduct");
             return template == null || product == null ? template ?? original : template.StartReplace()
-                .SetArgument("product", NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Name(product)), Silent: true).ToString();
+                .SetArgument("product", CreatureNoticeText.VisibleName(product, shortName: true), Silent: true).ToString();
         }
 
         private static string Failure(string original) => ClassicInterfaceText.Find(Scope, original) ?? original;
@@ -1267,8 +1573,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (!QuestText.IsChinese || string.IsNullOrEmpty(stock) || !Strings.TryGetString(Scope, stock, out string frame))
                 return GameText.VariableReplace(stock, device, key, strip);
-            return frame.StartReplace().SetArgument("device", device, Silent: true)
-                .SetArgument("key", key, Silent: true).SetArgument("operator", actor, Silent: true).StripColors(strip).ToString();
+            var display = frame.StartReplace().SetArgument("device", CreatureNoticeText.VisibleActor(device), Silent: true);
+            if (actor != null)
+                display.SetArgument("operator", CreatureNoticeText.VisibleActor(actor), Silent: true);
+            if (key != null)
+                display.SetArgument("key", CreatureNoticeText.VisibleName(key, shortName: true), Silent: true);
+            return display.StripColors(strip).ToString();
         }
 
         private static string Description(string stock, GameObject device, GameObject key, bool strip)
@@ -1349,24 +1659,27 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             AccessTools.DeclaredMethod(typeof(ElectricalDischargeLoader), nameof(ElectricalDischargeLoader.FireEvent)),
         };
 
-        private static string EquipFailure(string article, string name, string verb, string ending)
-            => (QuestText.IsChinese ? CharacterSheetText.Frame(Scope, "EquipInoperative", ("object", CombatNoticeText.Reference(name))) : null)
+        private static string EquipFailure(string article, string name, string verb, string ending, RequiresPowerToEquip part)
+            => (QuestText.IsChinese ? CharacterSheetText.Frame(Scope, "EquipInoperative",
+                ("object", CreatureNoticeText.VisibleName(part.ParentObject, shortName: true))) : null)
                 ?? string.Concat(article, name, verb, ending);
 
-        private static string Unequip(string[] pieces)
-            => (QuestText.IsChinese ? CharacterSheetText.Frame(Scope, "EquipStopped", ("object", CombatNoticeText.Reference(pieces[0]))) : null)
+        private static string Unequip(string[] pieces, RequiresPowerToEquip part)
+            => (QuestText.IsChinese ? CharacterSheetText.Frame(Scope, "EquipStopped",
+                ("object", CreatureNoticeText.VisibleName(part.ParentObject, shortName: true))) : null)
                 ?? string.Concat(pieces);
 
         private static string CellLocked(string subjectAndVerb, string ending, CellChangedEvent change)
-            => (QuestText.IsChinese ? CharacterSheetText.Frame(Scope, "CellLocked", ("object", CombatNoticeText.Name(change.NewCell))) : null)
+            => (QuestText.IsChinese ? CharacterSheetText.Frame(Scope, "CellLocked",
+                ("object", CreatureNoticeText.VisibleName(change.NewCell, shortName: true))) : null)
                 ?? string.Concat(subjectAndVerb, ending);
 
-        private static string CellSlag(string subject, string ending)
+        private static string CellSlag(string subject, string ending, CellDepletedEvent depleted)
             => (QuestText.IsChinese ? CharacterSheetText.Frame("QudL10n.RightPanelLog.LOC-004527", Slag,
-                ("objectName1", CombatNoticeText.Reference(subject))) : null) ?? string.Concat(subject, ending);
+                ("objectName1", CreatureNoticeText.VisibleName(depleted.Object))) : null) ?? string.Concat(subject, ending);
 
         private static string FuelSpent(string[] pieces)
-            => (QuestText.IsChinese ? CharacterSheetText.Frame(Scope, "FuelConsumed", ("object", CombatNoticeText.Reference(pieces[1])),
+            => (QuestText.IsChinese ? CharacterSheetText.Frame(Scope, "FuelConsumed", ("object", NativeParameterReplacers.StripRoundMarks(pieces[1])),
                 ("liquid", pieces[6])) : null) ?? string.Concat(pieces);
 
         private static string GridNotice(string original) => ClassicInterfaceText.Find(Scope, original) ?? original;
@@ -1418,7 +1731,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (site < 0 || site >= code.Count || !code[site].Calls(concat))
                 return code;
             code[site].operand = AccessTools.DeclaredMethod(typeof(EquipmentPowerNoticePatch), adapter);
-            if (adapter == nameof(CellLocked))
+            if (adapter == nameof(Unequip) || adapter == nameof(EquipFailure))
+                code.Insert(site, CodeInstruction.LoadArgument(0).MoveLabelsFrom(code[site]));
+            if (adapter is nameof(CellLocked) or nameof(CellSlag))
                 code.Insert(site, CodeInstruction.LoadArgument(1).MoveLabelsFrom(code[site]));
             return code;
         }
@@ -1427,9 +1742,18 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch(typeof(BasicCookingEffect_XP), nameof(BasicCookingEffect_XP.ApplyEffect))]
     internal static class ExperienceMealNoticePatch
     {
+        private const string DefaultPreface = "You eat the meal. It's tastier than usual.";
+
         private static string Notice(string fed, string effects)
-            => (QuestText.IsChinese ? CharacterSheetText.Frame("QudL10n.RightPanelLog.LOC-001847", "Gained", ("fed", fed)) : null)
+        {
+            if (!QuestText.IsChinese)
+                return string.Concat(fed, effects);
+            string preface = fed == DefaultPreface
+                ? ClassicInterfaceText.Find("BasicCookingEffect WellFedMessage", DefaultPreface) ?? fed
+                : fed;
+            return CharacterSheetText.Frame("QudL10n.RightPanelLog.LOC-001847", "Gained", ("fed", preface))
                 ?? string.Concat(fed, effects);
+        }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
@@ -1530,7 +1854,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return original;
             string target = NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(victim));
             var worn = counts.Select(row => {
-                string name = NativeParameterReplacers.StripRoundMarks(examples[row.Key].GetDisplayName(Single: true, Short: true, WithoutTitles: true, Reference: true));
+                string name = NativeParameterReplacers.StripRoundMarks(examples[row.Key].GetDisplayName(Single: true, Short: true, WithoutTitles: true));
                 return row.Value == 1 ? name : row.Value + "件" + name;
             });
             string items = counts.Count == 0 ? "" : target + "身上的" + string.Join("、", worn);
@@ -1539,7 +1863,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (raw.Contains("%w", StringComparison.Ordinal))
             {
                 var receiver = part.ParentObject;
-                string name = CombatNoticeText.Actor(receiver);
+                string name = receiver.IsPlayer() ? "你" : CreatureNoticeText.VisibleName(receiver, shortName: true);
                 if (!receiver.IsPlayer() && receiver.Equipped is GameObject holder && !receiver.HasProperName)
                     name = CombatNoticeText.Actor(holder) + "的" + name;
                 builder.SetArgument("recipient", NativeParameterReplacers.StripRoundMarks(name), Silent: true);
@@ -1671,6 +1995,64 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(IPowerTransmission), nameof(IPowerTransmission.HandleEvent), new[] { typeof(GetShortDescriptionEvent) })]
+    internal static class PowerReadoutArchivePatch
+    {
+        private const string Lead = "\n{{rules|";
+        private static readonly (int Start, int Value, int End, string Anchor, string Key)[] Lines =
+        {
+            (0x009A, 0x00B0, 0x00E4, "Power available: ", Lead + "Power available: =value= =unit="),
+            (0x010C, 0x0137, 0x016B, " production: ", Lead + "Total =assembly= production: =value= =unit="),
+            (0x0193, 0x01BE, 0x01F2, " availability: ", Lead + "Total =assembly= availability: =value= =unit="),
+            (0x021A, 0x0245, 0x0279, " draw: ", Lead + "Total =assembly= draw: =value= =unit="),
+            (0x02A6, 0x02D1, 0x0305, " capacity: ", Lead + "Local =assembly= capacity: =value= =unit="),
+        };
+
+        private static bool Append(IPowerTransmission part, GetShortDescriptionEvent description, string value, int index)
+        {
+            string template = ClassicInterfaceText.Find("QudL10n.LOC-008082", Lines[index].Key);
+            if (template == null)
+                return false;
+
+            string rawUnit = value == "1" ? part.Unit : Grammar.Pluralize(part.Unit);
+            string unit = ClassicInterfaceText.Compact("QudL10n Power Readout Unit", rawUnit);
+            string assembly = ClassicInterfaceText.Compact("QudL10n Power Readout Assembly", part.Assembly);
+            description.Postfix.Append(template.StartReplace().SetArgument("value", value, Silent: true)
+                .SetArgument("unit", unit, Silent: true).SetArgument("assembly", assembly, Silent: true).ToString());
+            return true;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
+        {
+            var code = instructions.ToList();
+            var offsets = FixedNoticePatch.StockOffsets(code);
+            var postfix = AccessTools.Field(typeof(IShortDescriptionEvent), nameof(IShortDescriptionEvent.Postfix));
+            var sites = Lines.Select(line => (Start: Array.IndexOf(offsets, line.Start),
+                Value: Array.IndexOf(offsets, line.Value), End: Array.IndexOf(offsets, line.End), line.Anchor)).ToArray();
+            if (sites.Any(site => site.Start < 0 || site.Value < site.Start + 2 || site.End <= site.Value || site.End + 1 >= code.Count
+                || !code[site.Start].IsLdarg(1) || !code[site.Start + 1].LoadsField(postfix)
+                || !code[site.Value - 2].LoadsConstant(site.Anchor) || !code[site.Value].IsLdloc()
+                || code[site.End].opcode != OpCodes.Pop || code[site.Start].blocks.Count != 0 || code[site.End + 1].blocks.Count != 0))
+                return code;
+
+            for (int index = sites.Length - 1; index >= 0; index--)
+            {
+                var site = sites[index];
+                var after = generator.DefineLabel();
+                code[site.End + 1].labels.Add(after);
+                code.InsertRange(site.Start, new[] {
+                    new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(code[site.Start]),
+                    new CodeInstruction(OpCodes.Ldarg_1),
+                    new CodeInstruction(code[site.Value].opcode, code[site.Value].operand),
+                    new CodeInstruction(OpCodes.Ldc_I4, index),
+                    CodeInstruction.Call(typeof(PowerReadoutArchivePatch), nameof(Append)),
+                    new CodeInstruction(OpCodes.Brtrue, after),
+                });
+            }
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(Effect), nameof(Effect.GetStateDescription))]
     internal static class StuckStatePatch
     {
@@ -1722,10 +2104,22 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static string Particle(string prefix, string adjective, string suffix)
         {
+            if (!QuestText.IsChinese)
+                return string.Concat(prefix, adjective, suffix);
             string state = NativeParameterReplacers.RestraintAdjective(adjective);
             string key = state == "被困" ? "*stuck*" : state == "被抓住" ? "*grabbed*" : null;
-            return QuestText.IsChinese && key != null && Strings.TryGetString(ParticleScope, key, out string text)
-                ? text : string.Concat(prefix, adjective, suffix);
+            if (key != null)
+                return ClassicInterfaceText.Find(ParticleScope, key) ?? string.Concat(prefix, adjective, suffix);
+            return CharacterSheetText.Frame(ParticleScope, "*=adjective=*", ("adjective", adjective))
+                ?? string.Concat(prefix, adjective, suffix);
+        }
+
+        private static string ApplyState(string state, Stuck effect)
+        {
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(state) || state is "stuck" or "grabbed"
+                || (effect.Adjective, effect.Preposition) is ("stuck", "in") or ("grabbed", "by"))
+                return state;
+            return NativeParameterReplacers.StripRoundMarks(AbilityStatusText.LocalizeEffectName(effect, state));
         }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
@@ -1749,6 +2143,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 code[index].operand = replacement;
                 if (tag)
                     code.Insert(index, new CodeInstruction(OpCodes.Ldarg_0));
+            }
+            if (apply)
+            {
+                var displayName = AccessTools.Field(typeof(Effect), nameof(Effect.DisplayName));
+                int state = code.FindIndex(op => op.LoadsField(displayName));
+                if (state >= 3 && state + 1 < code.Count && code[state - 3].IsLdarg(0)
+                    && code[state - 2].LoadsConstant("are") && code[state - 1].IsLdarg(0) && code[state + 1].LoadsConstant("!"))
+                    code.InsertRange(state + 1, new[] { CodeInstruction.LoadArgument(0),
+                        CodeInstruction.Call(typeof(StuckOutputPatch), nameof(ApplyState)) });
             }
             return code;
         }
@@ -1783,9 +2186,17 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 || !((ReplaceBuilder.Core)builder).TryGetArgument("status", out object value) || value is not IReadOnlyList<string> sorted)
                 return builder.ToString();
             var translated = sorted.Select(Single).ToArray();
-            if (translated.SequenceEqual(sorted))
-                return builder.ToString();
-            string items = string.Join("、", translated.Select(NativeParameterReplacers.StripRoundMarks));
+            bool hasReviewedStatus = false;
+            for (int i = 0; i < translated.Length; i++)
+            {
+                if (translated[i] == sorted[i])
+                    continue;
+                hasReviewedStatus = true;
+                translated[i] = NativeParameterReplacers.StripRoundMarks(translated[i]);
+            }
+            if (!hasReviewedStatus)
+                frame = NativeParameterReplacers.StripRoundMarks(frame);
+            string items = string.Join("、", translated);
             return frame.StartReplace().SetArgument("items", items, Silent: true).ToString();
         }
 

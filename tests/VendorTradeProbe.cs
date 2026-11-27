@@ -197,6 +197,20 @@ internal static partial class QuestPreviewProbe
         var row = AccessTools.Method(typeof(Qud.UI.PickGameObjectLine), nameof(Qud.UI.PickGameObjectLine.setData));
         Check(PatchProcessor.GetCurrentInstructions(row).Count(op => op.Calls(context)) == 1,
             "The modern item row did not use the original item display context.");
+        const string modernCategory = "PickGameObjectLine CategoryExpanderAndName";
+        const string modernFrame = "=expand.expanded= =category|color:K=";
+        var modernRow = PatchProcessor.GetCurrentInstructions(row);
+        var template = AccessTools.DeclaredMethod(typeof(Strings), nameof(Strings._T), new[] { typeof(string), typeof(string) });
+        Check(modernRow.Where((op, index) => op.LoadsConstant(modernCategory) && index + 2 < modernRow.Count
+            && modernRow[index + 1].LoadsConstant(modernFrame) && modernRow[index + 2].Calls(template)).Count() == 1,
+            "The modern picker lost its original category heading.");
+        var inventory = AccessTools.DeclaredMethod(typeof(Qud.UI.InventoryAndEquipmentStatusScreen),
+            nameof(Qud.UI.InventoryAndEquipmentStatusScreen.ShowScreen),
+            new[] { typeof(GameObject), typeof(Qud.UI.StatusScreensScreen) });
+        const string inventorySort = "InventoryAndEquipmentStatusScreen A-Z sort mode name";
+        Check(PatchProcessor.GetCurrentInstructions(inventory).Count(op => op.LoadsConstant(inventorySort)) == 1
+            && Strings._S(inventorySort, "A-Z") == (chinese ? "按名称" + StatusMark : "A-Z"),
+            "The inventory sort name lost the original list item or its language fallback.");
         foreach (bool expanded in new[] { false, true })
         {
             string display = Strings._T(category, frame).SetArgument("start", "{{Y|>}}")
@@ -205,7 +219,15 @@ internal static partial class QuestPreviewProbe
             string expander = expanded ? Strings._S("line expander (expanded)", "[-]") : Strings._S("line expander (collapsed)", "[+]");
             Check(display == "{{Y|>}}b) " + expander + " {{K|[{{|" + label + "}}]}}" + (chinese ? StatusMark : ""),
                 "The picker category row lost its shortcut, color or expansion state: " + display);
+            foreach (var (raw, translated) in new[] { ("Energy Cells", "能量电池"), ("Fixture category", "Fixture category") })
+            {
+                string heading = Strings._T(modernCategory, modernFrame).SetArgument("expand", expanded)
+                    .SetArgument("category", raw).ToString();
+                Check(heading == expander + " {{K|" + (chinese ? translated : raw) + "}}" + (chinese ? StatusMark : ""),
+                    "The modern item picker lost an expansion indicator, category name or color: " + heading);
+            }
         }
+        Console.WriteLine("Inventory display archive: original modern picker category and inventory sort name in both languages.");
         const string stockWeight = "Total weight: {{Y|145 {{y|/}}  90";
         string shownWeight = weight.Invoke(null, new object[] { new StringBuilder(stockWeight), " lbs.}}" }).ToString();
         Check(shownWeight == (chinese ? "总重量：{{Y|145 {{y|/}} 90 磅}}" + StatusMark : stockWeight + " lbs.}}"),
@@ -488,7 +510,7 @@ internal static partial class QuestPreviewProbe
 
             StartIdentify(8);
             TradeUI.DoVendorExamine(item, trader);
-            Check(lastPopup == Text("你已经了解这件物品了。", "You already understand this item.", false)
+            Check(lastPopup == Text("你已经认得这件物品了。", "You already understand this item.", false)
                 && vendor.PromptCount == 0 && item.Understood(), "The existing already-known notice or state changed: " + lastPopup);
 
             StartIdentify(8, DialogResult.Yes);
@@ -528,7 +550,7 @@ internal static partial class QuestPreviewProbe
         int scenarios = 0;
         string Text(string zh, string en, bool mark = true) => chinese ? zh + (mark ? StatusMark : "") : en;
         string traderName = trader.T(Stripped: true);
-        string nothing = Text("没有可交易之物。", "Nothing to trade.", false);
+        string nothing = Text("没有可交易的物品。", "Nothing to trade.", false);
 
         void Start(int playerDrams, int traderDrams, DialogResult result = DialogResult.No, int capacity = 100, Action beforePayment = null)
         {
@@ -772,7 +794,7 @@ internal static partial class QuestPreviewProbe
 
             Start();
             Check(!TradeUI.DoVendorRecharge(create("Non-rechargeable vendor fixture", false), trader) && vendor.PromptCount == 0
-                && lastPopup == Trace("那件物品里没有电池或可充能的电容器。", "That item has no cell or rechargeable capacitor in it.", false),
+                && lastPopup == Trace("这件物品里没有电池或可充能的电容器。", "That item has no cell or rechargeable capacitor in it.", false),
                 "Wrong original vendor no-cell warning: " + lastPopup);
             Start();
             energy.IsRechargeable = false;

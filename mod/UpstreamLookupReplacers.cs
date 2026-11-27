@@ -6,7 +6,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Reflection.Emit;
     using ConsoleLib.Console;
     using HarmonyLib;
+    using HistoryKit;
+    using Newtonsoft.Json.Linq;
     using XRL.Language;
+    using XRL.Names;
     using XRL.World;
     using XRL.World.Parts;
     using XRL.World.Text;
@@ -44,8 +47,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         [VariablePostProcessor(new[] { "reviewZhArticle" })]
         public static string Article(VariableContext context)
+            => ArticlePrefix(context.Value.ToString());
+
+        internal static string ArticlePrefix(string source)
         {
-            string article = context.Value.ToString().Trim();
+            string article = source.Trim();
             return article.ToLowerInvariant() switch
             {
                 "" or "a" or "an" or "the" or "该" => "",
@@ -141,13 +147,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         [VariablePostProcessor(new[] { "reviewZhChroniclePronoun" })]
         public static string ChroniclePronoun(VariableContext context)
         {
-            string raw = context.Value.ToString();
+            string display = context.Value.ToString();
+            string raw = context.GetState(SpiceEntityPronounArchivePatch.OriginalPronoun, display);
             string pronoun = raw.ToLowerInvariant() switch
             {
                 "he" or "him" or "his" => "他", "she" or "her" or "hers" => "她",
                 "it" or "its" => "它", "they" or "them" or "their" or "theirs" => "他们", _ => null,
             };
-            return pronoun == null ? raw : context.HasParameter("possessive") ? pronoun + "的" : pronoun;
+            return pronoun == null ? display : context.HasParameter("possessive") ? pronoun + "的" : pronoun;
         }
 
         [VariablePostProcessor(new[] { "reviewZhChronicleNameSuffix" })]
@@ -184,6 +191,37 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             };
         }
 
+        [VariableReplacer(new[] { "reviewZhWeddingGiftFaction" })]
+        public static string WeddingGiftFaction(VariableContext context, Faction faction)
+        {
+            // The stock name skips articles and prepositions when selecting a faction word.
+            // Keep that draw against the stock name before displaying the localized faction.
+            AnnalItemName.ChooseFactionWord(faction);
+            return faction.GetFormattedName();
+        }
+
+        [VariableReplacer(new[] { "reviewZhMarriageBlessing" })]
+        public static string MarriageBlessing(VariableContext context)
+        {
+            var spice = AnnalSpice(context);
+            string blessing = AnnalSpiceText(context, spice, "commonPhrases.blessed.!random");
+            string couple = AnnalSpiceText(context, spice, "commonPhrases.betrothed.!random");
+            return Strings._T("HistoricEvent Marry blessing", "The =couple= are =blessing=")
+                .SetArgument("blessing", blessing).SetArgument("couple", couple).ToString();
+        }
+
+        [VariableReplacer(new[] { "reviewZhFakedDeathReturn" })]
+        public static string FakedDeathReturn(VariableContext context)
+        {
+            var spice = AnnalSpice(context);
+            string emerged = AnnalSpiceText(context, spice, "commonPhrases.emerged.!random");
+            const string era = "history.gospels.entity@era.";
+            string adjective = AnnalSpiceText(context, spice, era + "adjective.!random");
+            string location = AnnalSpiceText(context, spice, era + "location.!random");
+            return Strings._T("HistoricEvent FakedDeath return", "=emerged= from the =place=")
+                .SetArgument("emerged", emerged).SetArgument("place", adjective + location).ToString();
+        }
+
         [VariablePostProcessor(new[] { "reviewZhWeddingOccasion" })]
         public static string WeddingOccasion(VariableContext context)
             => context.Value.ToString().Replace("这次场合", "这场婚礼").Replace("这次仪式", "这场婚礼")
@@ -207,9 +245,148 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return display;
             var invocation = context.Invocation;
             // Preserve the original word selection before projecting a compound noun.
-            return invocation.Aliases != null && invocation.Aliases.TryGetValue("elementNoun", out int index)
+            if (invocation.Aliases == null)
+                return source;
+            if (invocation.Aliases.TryGetValue("elementNoun", out int index)
                 && invocation.Arguments[index] is GenderedNoun noun
-                && Strings.TryGetString(scope, noun.Name, out display) ? display : source;
+                && Strings.TryGetString(scope, noun.Name, out display))
+                return display;
+            return (invocation.Aliases.TryGetValue("object", out index) || invocation.Aliases.TryGetValue("idol", out index)
+                || invocation.Aliases.TryGetValue("var", out index))
+                && invocation.Arguments[index] is string original && Strings.TryGetString(scope, original, out display)
+                ? display : source;
+        }
+
+        private static SpiceContext AnnalSpice(VariableContext context)
+        {
+            var invocation = context.Invocation;
+            var spice = invocation.Aliases != null && invocation.Aliases.TryGetValue("spice", out int index)
+                ? invocation.Arguments[index] as SpiceContext : null;
+            return spice ?? new SpiceContext();
+        }
+
+        private static string AnnalSpiceText(VariableContext context, SpiceContext spice, string query, bool reviewed = true)
+        {
+            string path = reviewed ? "nativeTemplateReview." + query : query;
+            using var value = TextBuilder.Get(HistoricStringExpander.DelegateExpandQuery(spice, "spice", path));
+            XRL.GameText.Process(value, context.Invocation.Arguments, context.Invocation.Aliases);
+            return value.ToString();
+        }
+
+        [VariablePostProcessor(new[] { "reviewZhChariotRoute" })]
+        public static string ChariotRoute(VariableContext context)
+        {
+            var spice = AnnalSpice(context);
+            string traveling = AnnalSpiceText(context, spice, "commonPhrases.whileTraveling.!random");
+            string preposition = AnnalSpiceText(context, spice, "commonPhrases.in.!random");
+            return preposition + context.Value.ToString() + traveling;
+        }
+
+        [VariablePostProcessor(new[] { "reviewZhGuildStudyNoun" })]
+        public static string GuildStudyNoun(VariableContext context)
+        {
+            string source = context.Value.ToString();
+            var spice = AnnalSpice(context);
+            if (spice.Variables == null || !spice.Variables.TryGetValue("$element", out string domain))
+                return source;
+            var stock = HistoricSpice.root;
+            var reviewed = stock["nativeTemplateReview"];
+            var nouns = stock["elements"]?[domain]?["nounsPlural"] as JArray;
+            var displays = reviewed?["elements"]?[domain]?["nounsPlural"] as JArray;
+            if (nouns != null && displays != null && nouns.Count == displays.Count)
+                for (int i = 0; i < nouns.Count; i++)
+                    if ((string)nouns[i] == source)
+                        return (string)displays[i] ?? source;
+            const string sides = "-sided dice";
+            if (domain == "chance" && source.EndsWith(sides, StringComparison.Ordinal)
+                && stock["numbers"] is JArray numbers && reviewed?["numbers"] is JArray translated
+                && numbers.Count == translated.Count)
+                for (int i = 0; i < numbers.Count; i++)
+                    if ((string)numbers[i] == source[..^sides.Length])
+                        return (string)translated[i] + "面骰子";
+            return source;
+        }
+
+        [VariableReplacer(new[] { "reviewZhAnnalObserveInWonder" })]
+        public static string AnnalObserveInWonder(VariableContext context)
+        {
+            var spice = AnnalSpice(context);
+            string verb = AnnalSpiceText(context, spice, "commonPhrases.observe.!random");
+            string manner = AnnalSpiceText(context, spice, "commonPhrases.wonder.!random");
+            return "怀着" + manner + verb;
+        }
+
+        [VariableReplacer(new[] { "reviewZhAnnalMurderWeapon" })]
+        public static string AnnalMurderWeapon(VariableContext context)
+        {
+            var spice = AnnalSpice(context);
+            string prefix = "elements." + context.FetchParameter(0) + ".";
+            string weapon = AnnalSpiceText(context, spice, prefix + "nouns.!random");
+            string material = AnnalSpiceText(context, spice, prefix + "materials.!random");
+            return "用" + material + "制成的" + weapon;
+        }
+
+        [VariableReplacer(new[] { "reviewZhBanditCognomenNoun" })]
+        public static string BanditCognomenNoun(VariableContext context)
+        {
+            const string scope = "QudNativeReview Annal noun";
+            string noun = AnnalSpiceText(context, AnnalSpice(context), "elements.$element.nouns.!random", reviewed: false);
+            string word = Grammar.GetRandomMeaningfulWord(noun);
+            return Strings.TryGetString(scope, word, out string display) || Strings.TryGetString(scope, noun, out display)
+                ? display : word;
+        }
+
+        [VariableReplacer(new[] { "reviewZhBanditFate" })]
+        public static string BanditFate(VariableContext context)
+        {
+            var spice = AnnalSpice(context);
+            string fate = AnnalSpiceText(context, spice, "commonPhrases.fate.!random");
+            string foes = AnnalSpiceText(context, spice, "commonPhrases.foes.!random");
+            return foes + "的" + fate;
+        }
+
+        [VariableReplacer(new[] { "reviewZhBanditDwelling" })]
+        public static string BanditDwelling(VariableContext context)
+        {
+            var spice = AnnalSpice(context);
+            string dwell = AnnalSpiceText(context, spice, "instancesOf.dwellOrWork.!random");
+            string folk = AnnalSpiceText(context, spice, "instancesOf.commonFolk.!random");
+            return "在" + folk + "中" + dwell;
+        }
+
+        [VariableReplacer(new[] { "reviewZhBirthYearName" })]
+        public static string BirthYearName(VariableContext context)
+        {
+            const string original = "Year of the =spice:adjectives.!random|title= =spice:nouns.!random|randomMeaningfulWord|title=";
+            const string scope = "QudHistoryHelpers GenerateSultanYearName";
+            if (!Strings.TryGetString(scope, original, out string display))
+                return original.StartReplace().ToString();
+            var previous = ScopedSpiceDrawPatch.Annal;
+            var draws = new SpiceDraws();
+            ScopedSpiceDrawPatch.Annal = draws;
+            try
+            {
+                // Word selection uses the original phrase. Rendering the localized noun uses the recorded choices.
+                original.StartReplace().ToString();
+                draws.BeginReplay();
+                return display.Replace("|randomMeaningfulWord=", "=").StartReplace().ToString();
+            }
+            finally
+            {
+                ScopedSpiceDrawPatch.Annal = previous;
+            }
+        }
+
+        [VariablePostProcessor(new[] { "reviewZhBirthMiracleName" })]
+        public static string BirthMiracleName(VariableContext context)
+        {
+            // The original inscription draws an Eater name even for stories without a famous person.
+            string name = NameMaker.MakeName(Culture: "Eater");
+            string miracle = context.Value.ToString();
+            if (!miracle.StartsWith("一位著名的", StringComparison.Ordinal))
+                return miracle;
+            int completed = miracle.IndexOf("完成了", StringComparison.Ordinal);
+            return completed < 0 ? miracle : PlaceText.Present(name) + miracle[completed..];
         }
 
         [VariablePostProcessor(new[] { "reviewZhChronicleWord" })]
@@ -314,25 +491,37 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class ChineseAndListPatch
     {
         private static bool Prefix(IReadOnlyList<string> List, ref string __result)
+            => !TryCompose(List, "MakeAndList", "And", "and", out __result);
+
+        internal static bool TryCompose(IReadOnlyList<string> entries, string scope, string finalName, string finalWord,
+            out string text)
         {
-            if (!QuestText.IsChinese || List.Count < 3
-                || !Strings.TryGetString("MakeAndList Default Separator", ", ", out string separator)
+            text = null;
+            if (!QuestText.IsChinese || entries.Count < 3
+                || !Strings.TryGetString(scope + " Default Separator", ", ", out string separator)
                 || string.IsNullOrEmpty(separator)
-                || !Strings.TryGetString("MakeAndList Alternate Separator", "; ", out string alternate)
-                || !Strings.TryGetString("MakeAndList NoSerialComma Separator", " ", out string finalSeparator)
-                || !Strings.TryGetString("MakeAndList Final And", "and", out string conjunction))
-                return true;
+                || !Strings.TryGetString(scope + " Alternate Separator", "; ", out string alternate)
+                || !Strings.TryGetString(scope + " NoSerialComma Separator", " ", out string finalSeparator)
+                || !Strings.TryGetString(scope + " Final " + finalName, finalWord, out string conjunction))
+                return false;
 
             char punctuation = separator[0];
-            if (List.Any(entry => entry.Contains(punctuation) || entry.Contains(',')))
+            if (entries.Any(entry => entry.Contains(punctuation) || entry.Contains(',')))
                 separator = alternate;
-            using var text = TextBuilder.Get();
-            int last = List.Count - 1;
+            using var buffer = TextBuilder.Get();
+            int last = entries.Count - 1;
             for (int i = 0; i < last; i++)
-                text.Append(List[i]).Append(i + 1 == last ? finalSeparator : separator);
-            __result = text.Append(conjunction).Append(List[last]).ToString();
-            return false;
+                buffer.Append(entries[i]).Append(i + 1 == last ? finalSeparator : separator);
+            text = buffer.Append(conjunction).Append(entries[last]).ToString();
+            return true;
         }
+    }
+
+    [HarmonyPatch(typeof(TranslatorBase), nameof(TranslatorBase.MakeOrList))]
+    internal static class ChineseOrListPatch
+    {
+        private static bool Prefix(IReadOnlyList<string> List, ref string __result)
+            => !ChineseAndListPatch.TryCompose(List, "MakeOrList", "Or", "or", out __result);
     }
 
     [HarmonyPatch(typeof(ModGlassArmor), nameof(ModGlassArmor.HandleEvent), new[] { typeof(BeforeApplyDamageEvent) })]

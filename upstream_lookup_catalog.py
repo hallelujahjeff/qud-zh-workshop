@@ -9,6 +9,7 @@ from xml.etree import ElementTree as ET
 
 from native_template_catalog import source_index, value
 from quest_catalog import CLEAN
+from standalone_resources import STASIS_APPEARANCE, SULTAN_VISIT_CONTEXTS, sultan_visit_caption
 from status_notice_catalog import MARK
 
 
@@ -20,6 +21,17 @@ MENTAL_ARMOR_FOOD = "CookingDomainFear_UnitBonusMA Description"
 TEMPLATE = re.compile(r"=[@A-Za-z][^=\n]{0,250}=|<(?:spice|entity|history)\.[^>]+>")
 PRONOUN = re.compile(r"(=spice\.entity:(subject|object|possessive)Pronoun(?:\|capitalize)?)=")
 CHRONICLE_TERMS = {"QudNativeReview Chronicle Color", "QudL10n.RightPanelLog.ChronicleWord"}
+RAMPAGE_TOMB = "HistoricEvent RampageRegion tombInscription"
+BLOODY_BATTLE_TOMB = "HistoricEvent BloodyBattle tombInscription"
+CHALLENGE_TOMB = "HistoricEvent ChallengeSultan tombInscription"
+LIBERATION_TOMB = "HistoricEvent LiberateCity tombInscription"
+FAKED_DEATH_TOMB = "HistoricEvent FakedDeath tombInscription"
+FAKED_DEATH_RETURN = "HistoricEvent FakedDeath return"
+FAKED_DEATH_ENTROPY = "HistoricEvent FakedDeath gospel search for e'ntropic'"
+FAKED_DEATH_PACT = "与高熵生命体订立的契约"
+CORRUPT_TOMB = "HistoricEvent CorruptAdministrator tombInscription"
+BATTLE_ITEM_NAME = "QudL10n Battle Item Name"
+TAVERN_ITEM_NAME = "QudL10n Annal Tavern Name"
 GOSSIP_FRAME = "Faction Gossip Two Faction"
 TEMPERATURE_REACHED = "TemperatureController EquippedTargetReachedMessage DefaultTemplate"
 HISTORY_LEAF = "QudL10n.RightPanelLog.HistoryLeaf"
@@ -29,19 +41,39 @@ HISTORY_LEAF_OUTPUTS = {
     "CookingDomainSpecial_UnitSlogTransform gospelText", "HistoricEntity Marry gospel appendix faction friend",
     "HistoricEntity Marry gospel faction friend", "HistoricEntity Marry gospel profession friend",
     "HistoricEvent Abdicate gospel", "HistoricEvent Abdicate tombInscription", "HistoricEvent BattleItem gospel",
-    "HistoricEvent BornAsHeir gospel", "HistoricEvent ChariotDrivesOffCliff Gospel", "HistoricEvent ChariotDrivesOffCliff tombInscription",
+    "HistoricEvent BornAsHeir gospel", "HistoricEvent BornAsHeir tombInscription",
+    "HistoricEvent ChariotDrivesOffCliff Gospel", "HistoricEvent ChariotDrivesOffCliff tombInscription",
+    "HistoricEvent CapturedByBandits gospel", "HistoricEvent CapturedByBandits tombInscription",
+    "HistoricEvent FoundGuild tombInscription",
     "HistoricEvent FakedDeath gospel", "HistoricEvent FoundAsBabe Gospel (faction)",
     "HistoricEvent FoundAsBabe Gospel (profession)", "HistoricEvent FoundAsBabe Gospel (simple)",
     "HistoricEvent InspiringExperience gospel", "HistoricEvent LoseItemAtTavern gospel", "HistoricEvent RampageRegion gospel",
+    "HistoricEvent ChallengeSultan gospel", CHALLENGE_TOMB,
+    "HistoricEvent LiberateCity", "HistoricEvent LiberateCity gospel", LIBERATION_TOMB,
+    FAKED_DEATH_TOMB, "HistoricEvent CorruptAdministrator gospel", CORRUPT_TOMB,
+    RAMPAGE_TOMB, BLOODY_BATTLE_TOMB,
     "HistoricEvent Marry tombInscription", "HistoricEvent Marry tombInscription faction friend",
-    "HistoricEvent MeetFaction gospel", "HistoricEvent MeetFaction tombInscription", "HistoricEvent SecretRitual Gospel",
+    "HistoricEvent MeetFaction gospel", "HistoricEvent MeetFaction tombInscription",
+    "HistoricEvent SecretRitual Gospel", "HistoricEvent SecretRitual tombInscription",
 }
 HISTORY_INSCRIPTIONS = {
+    RAMPAGE_TOMB: 1, BLOODY_BATTLE_TOMB: 1, CHALLENGE_TOMB: 3, LIBERATION_TOMB: 2,
+    FAKED_DEATH_TOMB: 1, CORRUPT_TOMB: 4,
+    "HistoricEvent BornAsHeir tombInscription": 1,
+    "HistoricEvent SecretRitual tombInscription": 2,
+    "HistoricEvent CapturedByBandits tombInscription": 2,
+    "HistoricEvent FoundGuild tombInscription": 1,
     "HistoricEvent Abdicate tombInscription": 2, "HistoricEvent ChariotDrivesOffCliff tombInscription": 3,
     "HistoricEvent ChariotDriveOffCliff drivenReasonInscription": 2,
     "HistoricEvent ChariotDriveOffCliff drivenReasonInscriptionWithPronoun": 2,
     "HistoricEvent MeetFaction tombInscription": 1,
     "QudHistoryHelpers GenerateSultanYearName": 1, "QudHistoryHelpers GetMaskName": 6,
+}
+FORGE_INSCRIPTIONS = {
+    "HistoricEvent ForgeItem tombInscription": 2,
+    "HistoricEvent ForgeItem tombInscription appendix": 1,
+    "QudHistoryHelpers NameItem": 2,
+    "QudHistoryHelpers NameItemNounRoot": 2,
 }
 SUPPORT = {
     ("Calendar Year", "=year= AR"),
@@ -61,6 +93,10 @@ DIMENSION_COUNTS = {"Quality": 19, "Shape": 82, "Region": 28, "Material": 54}
 DIMENSION_IDENTITIES = {"DimensionManager faction.dimensionName", "DimensionManager dimension.name"}
 DIMENSION_DISPLAY = {"DimensionManager Journal Observation",
                      "Extradimensional Creature Short Description", "ModExtraDimensional Description", "Dimension unset"}
+REGION_IDOL_SCOPE = "HistoricEvent InitializeRegion orgPrincipleStash"
+REGION_NAME_SCOPE = "HistoricEvent InitializeRegion Name"
+REGION_IDOL_RAW = "=spice:elements.$organizingPrincipleType.nouns.!random="
+REGION_WORSHIP = "the =idol|randomMeaningfulWord=-worshipping =governmentType|titleCaseWithArticle= of =generatedName|title="
 RECIPE_SCOPE = "HallelujahJeff.QudZh.Recipes"
 RECIPE_INGREDIENT_SCOPE = RECIPE_SCOPE + ".IngredientLabel"
 RECIPE_KEY = "=spice:cooking.recipeNames.$ingredientCount.!random|title="
@@ -84,6 +120,7 @@ HISTORIC_SCOPE = "HallelujahJeff.QudZh.HistoricJournal"
 HISTORIC_ORDINAL = "QudL10n.RightPanelLog.HistoricSultanName"
 HISTORIC_NOTICE_SCOPES = {"QudL10n.LOC-011417", "QudL10n.LOC-011418"}
 HISTORIC_EXAMPLES = {HISTORIC_SCOPE, HISTORIC_ORDINAL} | HISTORIC_NOTICE_SCOPES
+MARRIAGE_BLESSING = "HistoricEvent Marry blessing"
 MARRIAGE_TOMBS = {"HistoricEvent Marry tombInscription", "HistoricEvent Marry tombInscription faction friend"}
 HISTORIC_TERMS = {
     "QudL10n.RightPanelLog.HistoricEntityName": {"Joppa", "Kyakukya", "the Yd Freehold", "unknown"},
@@ -108,18 +145,33 @@ def localize_spice_text(node):
 
 def replay_expected(context, text):
     text = CLEAN.sub("", text)
+    if context == "Opening Story Dialog - Alternate":
+        return re.sub(r"你来到了(\{\{g\|[^{}]+\}\})村。", r"你来到名为\1的村庄。", text) + MARK
+    if context == STASIS_APPEARANCE or context in SULTAN_VISIT_CONTEXTS:
+        return text + MARK
     if context == "BeyLah Surface Gospel":
         text = text.replace("贝拉赫村", "贝拉村")
     if context in {"BeyLah Surface Gospel", "HistoricEvent RampageRegion gospel"}:
         return text.replace("历经整个", "在整个", 1).replace("纵观", "整个", 1)
     if context in {"HistoricEvent Abdicate gospel", "CookingDomainSpecial_UnitCrystalTransform muralText"}:
         return re.sub(r"让摄政者代[他她它]?治理朝政", "交由摄政者代理朝政", text).replace("存在主义的绝望", "存在性的绝望")
+    if context == CHALLENGE_TOMB:
+        return (re.sub(r"凭着([^，]+)的权利，", r"以\1之名，", text)
+                .replace("，为", "，因", 1).replace("的传统向", "这一传统而向"))
+    if context == LIBERATION_TOMB:
+        return re.sub(r"。人们([^。]+之名。)", r"。他们\1", text)
+    if context == "HistoricEntity ChallengeSultan duelReason" and text.startswith("能否继续"):
+        return text.removesuffix("的争端")
     if context == "HistoricEvent ChariotDriveOffCliff drivenReason":
         return text.replace("结成的同伴", "结成的团伙")
     if context.startswith("HistoricEvent ChariotDriveOffCliff drivenReasonInscription"):
         return text.replace("背信弃义的同伴", "背信弃义的团伙")
     if context == "HistoricEvent LoseItemAtTavern gospel":
         return text.replace("赌局里输了出去", "赌局中被输掉了")
+    if context == "HistoricEvent Marry itemName":
+        return text.replace("，", "纪念，", 1).replace("的", "敬献的", 1)
+    if context in MARRIAGE_TOMBS:
+        return text.replace("愿天下许婚的人都受祝福！", "愿天下订婚的人都受尊崇！", 1)
     if context == "HistoricEntity Marry gospel appendix faction friend":
         return re.sub(r"(为(?:纪念|庆贺|庆祝))这[场次](?:场合|仪式|事件|结合)", r"\1这场婚礼", text)
     if context == "CookingDomainDensity_UnitPermanentAV Accomplishment":
@@ -155,6 +207,23 @@ def spice_payload(merged):
     # The game's normal mod loader registers this namespace under the stock spice root.
     recipes = reviewed["cooking"]["cookTemplate"]
     reviewed["cooking"]["cookTemplate"] = [text.replace(".andList=", ".reviewZhList=") for text in recipes]
+    for element in reviewed["elements"].values():
+        if "mythicalEvent" in element:
+            element["mythicalEvent"] = [text.replace("=var=", "=var|reviewZhAnnalNoun=")
+                                        for text in element["mythicalEvent"]]
+    reviewed["instancesOf"]["observeInWonder"][0] = "=reviewZhAnnalObserveInWonder="
+    for domain in ("might", "chance", "circuitry", "travel"):
+        pool = reviewed["elements"][domain]["murdermethods"]
+        prefix = f"=spice:nativeTemplateReview.elements.{domain}."
+        if pool[0] != f"用{prefix}materials.!random=制成的{prefix}nouns.!random=":
+            raise ValueError(f"The reviewed annal weapon no longer matches its original structure: {domain}")
+        pool[0] = f"=reviewZhAnnalMurderWeapon:{domain}="
+    for profession in reviewed["professions"].values():
+        if "foundingVerbTombInscription" in profession:
+            profession["foundingVerbTombInscription"] = [
+                text.replace("=var=", "=var|reviewZhGuildStudyNoun=")
+                for text in profession["foundingVerbTombInscription"]
+            ]
     ingredients = reviewed["cooking"]["recipeNames"]["ingredients"]
     dust = "苋紫之尘"
     ingredients["Amaranthine Dust"] = {
@@ -165,6 +234,18 @@ def spice_payload(merged):
     common = reviewed["commonPhrases"]
     common["tamed"] = ["招降了" if text == "令其归顺" else text for text in common["tamed"]]
     common["wild"] = ["野性未驯" if text == "野生" else text for text in common["wild"]]
+    # ForgeItem draws the discovery verb before the description and location.
+    discovery = reviewed["history"]["gospels"]["ObjectFoundBy"]["EarlySultanate"]
+    verb = "=spice:nativeTemplateReview.commonPhrases.found.!random="
+    location = ("=spice:nativeTemplateReview.history.gospels.EarlySultanate.adjective.!random="
+                "=spice:nativeTemplateReview.history.gospels.EarlySultanate.location.!random=")
+    for index in (2, 3):
+        if discovery[index] != f"曾在{location}里被人{verb}":
+            raise ValueError("ForgeItem discovery no longer matches the reviewed pool")
+        discovery[index] = f"曾被人{verb}，地点就在{location}中"
+    # The stock blessing draws the adjective before the word for the couple.
+    reviewed["instancesOf"]["marriageBlessing"][0] = "=reviewZhMarriageBlessing="
+    reviewed["instancesOf"]["lifeSaveReasons"][2] = FAKED_DEATH_PACT
     reviewed["elements"]["might"]["weddingConditions"][0] = (
         "=spice:nativeTemplateReview.elements.might.murdermethods.!random|reviewZhWeddingMethod=后"
     )
@@ -202,6 +283,11 @@ def lookup_key(design):
 
 def adapt(context, text):
     text = chronicle_pronouns(CLEAN.sub("", text))
+    if context == REGION_IDOL_SCOPE and text == REGION_IDOL_RAW.replace("=spice:", "=spice:nativeTemplateReview."):
+        # The original randomMeaningfulWord must see the same words in both languages.
+        text = REGION_IDOL_RAW
+    if context == REGION_NAME_SCOPE:
+        text = text.replace("=idol|randomMeaningfulWord=", "=idol|randomMeaningfulWord|reviewZhAnnalNoun=") + MARK
     if context == MENTAL_ARMOR_FOOD:
         text = text.replace("心灵护甲", "精神护甲") + MARK
     if context == TEMPERATURE_REACHED:
@@ -213,7 +299,9 @@ def adapt(context, text):
     ):
         text = text.replace(original, replacement)
     if context == "Opening Story Dialog - Alternate":
-        text = text.replace("{{g|=villageZeroName=}}。", "{{g|=villageZeroName=}}村。")
+        text = text.replace("你来到了{{g|=villageZeroName=}}。", "你来到名为{{g|=villageZeroName|reviewZhOpeningZone=}}的村庄。") + MARK
+    if context in SULTAN_VISIT_CONTEXTS:
+        text = sultan_visit_caption(text)
     if context in {"RandomAltarBaetyl Journal Accomplishment", "AnimateObject Gospel", "LocationFinder Discovery Gospel"}:
         text = text.replace(".prosaic=", ".prosaic|reviewZhPlacePhrase=")
     if context == "LocationFinder Discovery Gospel":
@@ -233,17 +321,75 @@ def adapt(context, text):
         text = re.sub(r"(=spice\.nameItemAdjectiveRoot[^=]+)=", r"\1|reviewZhChronicleNameSuffix=", text)
     if context == "HistoricEvent ForgeItem gospel":
         text = text.replace("=itemDescriptionAdjective=", "=itemDescriptionAdjective|reviewZhAnnalAdjective=")
+    if context in {"HistoricEvent ForgeItem gospel", "HistoricEvent ForgeItem tombInscription"}:
         text = text.replace("=itemDescriptionNoun=", "=itemDescriptionNoun|reviewZhAnnalNoun=")
+    if context == "HistoricEvent ForgeItem tombInscription":
+        inspired = "=spice:nativeTemplateReview.commonPhrases.inspired.!random="
+        # Keep the three random spice calls in the original order in both tomb frames.
+        before, middle, after = text.partition("。=spice.entity:name=受它" + inspired + "，")
+        if not middle:
+            raise ValueError("ForgeItem tomb frame no longer matches the reviewed template")
+        text = f"{inspired}=spice.entity:name=的，是{before}。=spice.entity:name=受此感召，{after}"
+    if context in {"QudHistoryHelpers NameItem", "QudHistoryHelpers NameItemNounRoot"}:
+        text = text.replace("=object|wordRoot|capitalize=", "=object|wordRoot|reviewZhAnnalNoun|capitalize=")
+        text = text.replace("=object|randomMeaningfulWord=", "=object|randomMeaningfulWord|reviewZhAnnalNoun=")
+    if context in {"HistoricEvent ForgeItem gospel appendix", "HistoricEvent ForgeItem tombInscription appendix"}:
+        text += MARK
     if context == "HistoricEvent LoseItemAtTavern gospel":
         text = text.replace("=itemDescription=", "=itemDescription|reviewZhAnnalAdjective=")
         text = text.replace("=itemType=", "=itemType|reviewZhChronicleWord=")
     if context in {"HistoricEvent UnderWeirdSky Gospel", "HistoricEvent UnderWeirdSky cognomen"}:
         text = text.replace("=elementNoun=", "=elementNoun|reviewZhAnnalNoun=")
         text = text.replace("=elementNoun|randomMeaningfulWord=", "=elementNoun|randomMeaningfulWord|reviewZhAnnalNoun=")
+    if context == "HistoricEvent FoundAsBabe faction cognomen":
+        text = "=coinflip.if=" + text
+    if context == "HistoricEvent BornAsHeir tombInscription":
+        text = (text.replace("=miracle|giveFamousPersonAName:reviewZh=", "=miracle|reviewZhBirthMiracleName=")
+                .replace("=yearName=", "=reviewZhBirthYearName="))
+    if context == "HistoricEvent BornAsHeir cognomen":
+        text = (text.replace("=var=", "=var|reviewZhAnnalNoun=")
+                .replace("=var|randomMeaningfulWord=", "=var|randomMeaningfulWord|reviewZhAnnalNoun="))
+    if context == "HistoricEvent CapturedByBandits cognomen":
+        text = text.replace("=spice:nativeTemplateReview.elements.$element.nouns.!random|randomMeaningfulWord=",
+                            "=reviewZhBanditCognomenNoun=")
+    if context == "HistoricEvent ChariotDrivesOffCliff Gospel":
+        text = text.replace("=spice:nativeTemplateReview.commonPhrases.in.!random==region="
+                            "=spice:nativeTemplateReview.commonPhrases.whileTraveling.!random=",
+                            "=region|reviewZhChariotRoute=")
+    if context == "HistoricEvent CapturedByBandits tombInscription":
+        text = (text.replace("=spice:nativeTemplateReview.commonPhrases.foes.!random=的"
+                             "=spice:nativeTemplateReview.commonPhrases.fate.!random=", "=reviewZhBanditFate=")
+                .replace("在=spice:nativeTemplateReview.instancesOf.commonFolk.!random=中"
+                         "=spice:nativeTemplateReview.instancesOf.dwellOrWork.!random=", "=reviewZhBanditDwelling=")
+                .replace("=gospel=", "=gospel|reviewZhWithoutMark="))
+    if context == "HistoricEntity ChallengeSultan duelReason":
+        text = text.replace("能否继续=oldTradition=的争端", "能否继续=oldTradition=")
+    if context == CHALLENGE_TOMB:
+        text = (text.replace("凭着=spice:nativeTemplateReview.commonPhrases.sacred.!random=的权利",
+                             "以=spice:nativeTemplateReview.commonPhrases.sacred.!random=之名")
+                .replace("为=oldTradition=的传统向", "因=oldTradition=这一传统而向"))
+    if context == FAKED_DEATH_TOMB:
+        text = text.replace("从=spice:nativeTemplateReview.history.gospels.entity@era.adjective.!random="
+                            "=spice:nativeTemplateReview.history.gospels.entity@era.location.!random="
+                            "=spice:nativeTemplateReview.commonPhrases.emerged.!random=", "=reviewZhFakedDeathReturn=")
+    if context == LIBERATION_TOMB:
+        text = text.replace("人们=spice:nativeTemplateReview.instancesOf.chantedOrSang.!random=",
+                            "他们=spice:nativeTemplateReview.instancesOf.chantedOrSang.!random=")
+    if context == RAMPAGE_TOMB:
+        text = text.replace("=remember=", "=remember|reviewZhChronicleWord=")
+    if context == BLOODY_BATTLE_TOMB:
+        challenge = "=spice:nativeTemplateReview.commonPhrases.challenge.!random="
+        warning = "=spice:nativeTemplateReview.commonPhrases.warning.!random="
+        text = text.replace(f"，也为仍敢{challenge}的人留下{warning}。",
+                            f"，也留下{warning}，奉劝后人莫要{challenge}。")
     if context.startswith(("HistoricEntity ", "HistoricEvent ")) and (
         " gospel" in context.lower() or " tombinscription" in context.lower()
     ):
         text = text.replace("=spice.entity:name=", "=spice.entity:name|reviewZhNarratedEntityName=")
+    if context == "HistoricEvent Marry itemName":
+        # Keep the native color pattern at its ten-character limit in both languages.
+        text = ("=spice:nativeTemplateReview.commonPhrases.marriage.!random=纪念，"
+                "=faction.reviewZhWeddingGiftFaction=敬献的=spice:nativeTemplateReview.commonPhrases.gift.!random=")
     if context.startswith(("HistoricEntity Marry ", "HistoricEvent Marry ")):
         text = text.replace("=spouseName=", "=spouseName|reviewZhGeneratedName=")
         if context.startswith("HistoricEntity Marry gospel appendix "):
@@ -264,8 +410,14 @@ def reviewed_support(inputs):
     if ({key[1] for key in move if key[0] == MOVE_DIRECTION} != MOVE_DIRECTIONS
             or {key[0] for key in move if key[0] in MOVE_CONTEXTS} != MOVE_CONTEXTS or len(move) != 14):
         raise ValueError("Missing directional movement confirmations.")
-    return [ET.Element("string", dict(node.attrib, Value=CLEAN.sub("", value(node)), QudL10nScoped="true"))
-            for _, node in sorted((selected | move).items())]
+    return [ET.Element("string", Context=MARRIAGE_BLESSING, ID="The =couple= are =blessing=",
+                       Value="愿天下=couple=的人都=blessing=", QudL10nScoped="true"),
+            ET.Element("string", Context=FAKED_DEATH_RETURN, ID="=emerged= from the =place=",
+                       Value="从=place=中=emerged=", QudL10nScoped="true"),
+            ET.Element("string", Context=FAKED_DEATH_ENTROPY, ID="ntropic",
+                       Value=FAKED_DEATH_PACT, QudL10nScoped="true"),
+            *(ET.Element("string", dict(node.attrib, Value=CLEAN.sub("", value(node)), QudL10nScoped="true"))
+              for _, node in sorted((selected | move).items()))]
 
 
 def reflected_armor_entries(sites, calls, inputs):
@@ -318,7 +470,7 @@ def historic_entries(inputs):
     keys.update((scope, notice) for scope in HISTORIC_NOTICE_SCOPES)
     nodes = [ET.Element("string", dict(inputs[key].attrib, Value=CLEAN.sub("", value(inputs[key])), QudL10nScoped="true"))
              for key in sorted(keys)]
-    for context, count in HISTORY_INSCRIPTIONS.items():
+    for context, count in (HISTORY_INSCRIPTIONS | FORGE_INSCRIPTIONS).items():
         matches = [node for (scope, _), node in inputs.items() if scope == context]
         if len(matches) != count:
             raise ValueError(f"Missing reviewed historical inscription text: {context}")
@@ -364,6 +516,26 @@ def fixed_recipe_entries(inputs):
                        QudL10nScoped="true") for scope, key in sorted(fixed | frames)]
 
 
+def annal_item_entries(merged):
+    stock_path = Path(__file__).resolve().parent.parent / "CoQ_Data/StreamingAssets/Base/Factions.xml"
+    stock = {row.get("Name"): row.get("DisplayName") for row in ET.parse(stock_path).iter("faction")}
+    translated = ET.parse(merged / "mod-data/Factions.xml").iter("faction")
+    entries = [ET.Element("string", Context=BATTLE_ITEM_NAME, ID=key, Value=label, QudL10nScoped="true")
+               for key, label in (
+                   ("Compact", "=root==faction=之=liberate.if:恩泽:灾厄="),
+                   ("Epithet", "=root=，=faction=的=liberate.if:恩泽:灾厄="),
+               )]
+    entries.append(ET.Element("string", Context=TAVERN_ITEM_NAME, ID="Present", Value="=root==sultan=之=boon=",
+                              QudL10nScoped="true"))
+    for row in translated:
+        key, display = row.get("Name"), row.get("DisplayName")
+        original = stock.get(key)
+        if original and display and original != display:
+            entries.append(ET.Element("string", Context=f"{BATTLE_ITEM_NAME} Faction {key}", ID=display,
+                                      Value=original, QudL10nScoped="true"))
+    return entries
+
+
 def add(catalog, merged, release, audit):
     coverage = json.loads((release / "current-coverage.json").read_text(encoding="utf-8-sig"))
     receipt = json.loads((release / "verification.json").read_text(encoding="utf-8-sig"))
@@ -397,6 +569,8 @@ def add(catalog, merged, release, audit):
                     raise ValueError(f"Upstream lookup conflicts with a verified preview key: {row['LOC']} / {key}")
             else:
                 attrs = dict(node.attrib, Value=adapt(key[0], value(node)), QudL10nScoped="true")
+                if key == (REGION_IDOL_SCOPE, REGION_IDOL_RAW):
+                    attrs["QudL10nBindIdentity"] = "true"
                 if not key[0]:
                     attrs["QudNativeContextless"] = "true"
                 ET.SubElement(root, "string", attrs)
@@ -406,6 +580,14 @@ def add(catalog, merged, release, audit):
         key = node.get("Context"), node.get("ID")
         if key not in existing and key not in selected:
             root.append(node)
+    for raw, text in (("remember", "记住"), ("recall", "追忆")):
+        key = "QudL10n.RightPanelLog.ChronicleWord", raw
+        if key not in inputs and key not in existing:
+            root.append(ET.Element("string", Context=key[0], ID=raw, Value=text, QudL10nScoped="true"))
+    key = REGION_NAME_SCOPE, REGION_WORSHIP
+    if key not in existing and key not in selected:
+        node = inputs[key]
+        root.append(ET.Element("string", dict(node.attrib, Value=adapt(key[0], value(node)), QudL10nScoped="true")))
     root.extend(reflected_armor_entries(by_site, calls, inputs))
     for raw in ("vinewafer sheaf", "一束藤 wafer"):
         ET.SubElement(root, "string", Context=RECIPE_INGREDIENT_SCOPE, ID="Vinewafer Sheaf:" + raw,
@@ -419,7 +601,7 @@ def add(catalog, merged, release, audit):
     for key, node in marriage:
         if key not in existing and key not in selected:
             ET.SubElement(root, "string", dict(node.attrib, Value=adapt(key[0], value(node)), QudL10nScoped="true"))
-    for node in dimension_entries(inputs) + historic_entries(inputs) + fixed_recipe_entries(inputs):
+    for node in dimension_entries(inputs) + historic_entries(inputs) + fixed_recipe_entries(inputs) + annal_item_entries(merged):
         key = node.get("Context"), node.get("ID")
         if key not in existing and key not in selected:
             root.append(node)

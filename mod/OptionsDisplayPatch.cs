@@ -120,12 +120,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static void Postfix(OptionsDataRow __instance)
         {
-            string title = OptionDisplayText.Title(__instance.Title);
-            if (title != __instance.Title)
-            {
-                __instance.Title = title;
-                __instance.SearchWords += " " + title;
-            }
+            if (!QuestText.IsChinese)
+                return;
+
+            __instance.Title = OptionDisplayText.Title(__instance.Title);
+            __instance.SearchWords += " " + __instance.Title;
             __instance.HelpText = OptionDisplayText.Help(__instance.HelpText);
         }
     }

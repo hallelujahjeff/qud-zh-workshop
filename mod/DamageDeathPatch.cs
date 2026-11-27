@@ -14,6 +14,18 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Parts;
     using XRL.World.Text;
 
+    [HarmonyPatch(typeof(Physics), nameof(Physics.Read), typeof(GameObject), typeof(SerializationReader))]
+    internal static class PhysicsReadDamageCausePatch
+    {
+        private static void Prefix(Physics __instance) => DamageDeathText.Forget(__instance);
+    }
+
+    [HarmonyPatch(typeof(Physics), nameof(Physics.Reset))]
+    internal static class PhysicsResetDamageCausePatch
+    {
+        private static void Postfix(Physics __instance) => DamageDeathText.Forget(__instance);
+    }
+
     [HarmonyPatch(typeof(Physics), nameof(Physics.ProcessTakeDamage))]
     internal static class DamageDeathText
     {
@@ -23,7 +35,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private const string ExplosionScope = "QudL10n.CombatDamage.ExplosionDeath";
         private const string CompanionScope = "QudL10n.RightPanelLog.LOC-000868";
         private const string FallbackScope = "QudL10n.RightPanelLog.DamageDeath.Fallback";
+        internal const string SunderTrauma = "from the cumulative trauma of %t mental assault!";
+        private const string SunderHeadReason = "Your head was exploded by =object.a.name:withTitles=.";
+        private const string SunderBleedReason = "You died from =source|article=.";
+        private const string SunderJournalScope = "QudL10n T300-058 DeathJournal sunder:";
+        private const string SunderHeadJournal = "On the =day= of =month=, your head was exploded by =captured0=.";
+        private const string SunderBleedJournal = "On the =day= of =month=, you died from =captured0=.";
         private static readonly ConditionalWeakTable<Physics, Cause> Causes = new();
+
+        internal static void Forget(Physics physics) => Causes.Remove(physics);
 
         private sealed class Cause
         {
@@ -40,6 +60,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             internal bool Attached;
             internal bool UseDisplayForJournal;
             internal string Display;
+            internal string JournalFrame;
+            internal string JournalSource;
         }
 
         private static bool CanDisplay(GameObject victim) => QuestText.IsChinese
@@ -57,6 +79,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return;
             Causes.Remove(physics);
             string raw = request.GetStringParameter("DeathReason");
+            if (SunderCause(physics.ParentObject, request, raw) is Cause sunder)
+            {
+                Causes.Add(physics, sunder);
+                return;
+            }
             if (SlamImpactNoticePatch.Death(physics.ParentObject, request.GetStringParameter("Message"), raw) is string slam)
             {
                 Causes.Add(physics, new Cause { Raw = raw, Display = slam, UseDisplayForJournal = true });
@@ -90,6 +117,53 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 .SetArgument("source", origin == null ? "" : NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(origin)), Silent: true)
                 .ToString();
             Causes.Add(physics, new Cause { Raw = raw, Display = display, UseDisplayForJournal = true });
+        }
+
+        private static Cause SunderCause(GameObject victim, Event request, string raw)
+        {
+            if (!victim.IsPlayer() || string.IsNullOrEmpty(raw) || request.GetParameter<Damage>("Damage") is not Damage damage
+                || damage.Blueprint != null || !damage.HasAttribute("Unavoidable")
+                || request.GetGameObjectParameter("Attacker") is not GameObject attacker
+                || request.GetGameObjectParameter("Owner") != attacker)
+                return null;
+
+            const string headToken = "=object.name:withTitles=";
+            string message = request.GetStringParameter("Message");
+            if (message == SunderTrauma && damage.HasAttribute("Mental") && damage.HasAttribute("Psionic")
+                && request.GetGameObjectParameter("Source") == attacker
+                && Strings.TryGetString("SunderMind DeathReason", SunderHeadReason, out string headFrame))
+            {
+                int start = headFrame.IndexOf(headToken, StringComparison.Ordinal);
+                if (start >= 0 && start == headFrame.LastIndexOf(headToken, StringComparison.Ordinal))
+                {
+                    string end = headFrame[(start + headToken.Length)..];
+                    if (raw.Length > start + end.Length && raw.StartsWith(headFrame[..start], StringComparison.Ordinal)
+                        && raw.EndsWith(end, StringComparison.Ordinal))
+                        return Journal("head-explosion", SunderHeadJournal, raw.Substring(start, raw.Length - start - end.Length));
+                }
+                return null;
+            }
+
+            if (!damage.HasAttribute("Circulatory") || !damage.HasAttribute("Physical")
+                || !Strings.TryGetString("SunderMind Nosebleed death reason", SunderBleedReason, out string bleedFrame)
+                || !Strings.TryGetString("SunderMind damage message", "from =source|article=.", out string messageFrame)
+                || !bleedFrame.Contains("=source=", StringComparison.Ordinal) || !messageFrame.Contains("=source=", StringComparison.Ordinal))
+                return null;
+            foreach (var (source, kind, scope) in new[] {
+                ("nosebleed", "nosebleed", "SunderMind Nosebleed death source"),
+                ("processor leak", "processor-leak", "SunderMind Nosebleed death source (for robot)"),
+                ("hemorrhage", "hemorrhage", "SunderMind Nosebleed death source"),
+            })
+                if (Strings.TryGetString(scope, source, out string term) && raw == bleedFrame.Replace("=source=", term)
+                    && message == messageFrame.Replace("=source=", term))
+                    return Journal(kind, SunderBleedJournal, term);
+            return null;
+
+            Cause Journal(string kind, string key, string source)
+                => ScopedStringLoadPatch.TryGet(SunderJournalScope + kind, key, out string frame)
+                    ? new Cause { Raw = raw, Display = raw, JournalFrame = frame,
+                        JournalSource = NativeParameterReplacers.StripRoundMarks(source.Replace('!', '.')) }
+                    : null;
         }
 
         private static (string Kind, string Display) Keys(string verb, string link) => verb switch
@@ -219,6 +293,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (Find(victim, raw) is not Cause cause)
                 return null;
+            if (cause.JournalFrame != null)
+                return cause.JournalFrame.StartReplace().SetArgument("month", Calendar.GetMonth())
+                    .SetArgument("captured0", cause.JournalSource, Silent: true).ToString();
             if (cause.TypedFrame != null || cause.UseDisplayForJournal)
                 return DateBody(RenderDisplay(victim, cause));
             string key = cause.Kind + ":"

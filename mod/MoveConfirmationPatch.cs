@@ -10,10 +10,72 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.Rules;
     using XRL.UI;
     using XRL.World;
+    using XRL.World.AI;
+    using XRL.World.AI.GoalHandlers;
     using XRL.World.Capabilities;
     using XRL.World.Parts;
     using XRL.World.Text;
     using Strings = XRL.Language.Strings;
+
+    [HarmonyPatch(typeof(Flee), nameof(Flee.TakeAction))]
+    internal static class FleeNoticePatch
+    {
+        private const string Scope = "QudL10n.LOC-014496";
+        private const string Key = "You are fleeing from =target.exactIndefiniteName:reflexive=!";
+
+        private static string Render(string prefix, string targetName, string suffix)
+            => ClassicInterfaceText.Find(Scope, Key) is string template
+                ? template.StartReplace().SetArgument("targetName", targetName, Silent: true).ToString()
+                : string.Concat(prefix, targetName, suffix);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat),
+                new[] { typeof(string), typeof(string), typeof(string) });
+            var emit = AccessTools.DeclaredMethod(typeof(GoalHandler), nameof(GoalHandler.AddPlayerMessage),
+                new[] { typeof(string), typeof(char), typeof(bool) });
+            int start = code.FindIndex(op => op.LoadsConstant("You are fleeing from "));
+            int line = start < 0 ? -1 : code.FindIndex(start + 1, op => op.Calls(emit));
+            if (line > start + 4 && code[line - 4].LoadsConstant("!") && code[line - 3].Calls(concat)
+                && code[line - 2].LoadsConstant((long)'r') && code[line - 1].LoadsConstant(1L))
+                code[line - 3].operand = AccessTools.DeclaredMethod(typeof(FleeNoticePatch), nameof(Render));
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(DropOffStolenGoods), nameof(DropOffStolenGoods.MoveToDropoff))]
+    internal static class DropOffStolenGoodsNoticePatch
+    {
+        private const string Scope = "QudL10n.LOC-014498";
+        private const string Key = "=actor.Does:drop= =item.exactIndefiniteName= down =destination.exactDefiniteName=.";
+
+        private static string Render(string[] fragments, DropOffStolenGoods goal)
+        {
+            if (QuestText.IsChinese && fragments.Length == 6 && fragments[1] == " " && fragments[3] == " down "
+                && fragments[5] == "." && CharacterSheetText.Frame(Scope, Key,
+                    ("actor", CombatNoticeText.Actor(goal.ParentObject)), ("item", fragments[2]), ("destination", fragments[4])) is string message)
+                return message;
+            return string.Concat(fragments);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            var emit = AccessTools.DeclaredMethod(typeof(GoalHandler), nameof(GoalHandler.AddPlayerMessage),
+                new[] { typeof(string), typeof(char), typeof(bool) });
+            int[] sites = Enumerable.Range(3, code.Count - 3)
+                .Where(i => code[i].Calls(emit) && code[i - 3].Calls(concat) && code[i - 2].LoadsConstant((long)'W')
+                    && code[i - 1].LoadsConstant(1L) && PlaceNameGenerationPatch.Unlabelled(code[i - 3])).ToArray();
+            if (sites.Length != 1)
+                return code;
+            int index = sites[0] - 3;
+            code[index].operand = AccessTools.DeclaredMethod(typeof(DropOffStolenGoodsNoticePatch), nameof(Render));
+            code.Insert(index, new CodeInstruction(OpCodes.Ldarg_0));
+            return code;
+        }
+    }
 
     [HarmonyPatch]
     internal static class TravelFailureDisplayPatch
@@ -56,8 +118,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static string Notice(string predicate, string ending, IPart part)
         {
-            string key = ending == Socket ? "SocketSealed" : "UnresponsiveProjector";
-            return (QuestText.IsChinese ? CharacterSheetText.Frame(Device, key, ("object", CombatNoticeText.Name(part.ParentObject))) : null)
+            if (!QuestText.IsChinese)
+                return string.Concat(predicate, ending);
+            return (ending == Socket
+                ? CharacterSheetText.Frame(Device, "SocketSealed", ("object", CreatureNoticeText.VisibleName(part.ParentObject, shortName: true)))
+                : CharacterSheetText.Frame(Device, "UnresponsiveProjector", ("object", CombatNoticeText.Name(part.ParentObject))))
                 ?? string.Concat(predicate, ending);
         }
 

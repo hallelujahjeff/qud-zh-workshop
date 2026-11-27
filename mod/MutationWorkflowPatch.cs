@@ -10,17 +10,95 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using HarmonyLib;
     using HistoryKit;
     using Qud.API;
+    using Qud.UI;
     using XRL;
+    using XRL.Language;
     using XRL.UI;
     using XRL.World;
+    using XRL.World.Anatomy;
     using XRL.World.Parts;
     using XRL.World.Parts.Mutation;
     using XRL.World.Text;
+    using XRL.World.Text.Attributes;
+    using XRL.World.Text.Delegates;
+
+    [HarmonyPatch(typeof(CharacterStatusScreen), nameof(CharacterStatusScreen.HandleHighlightMutation))]
+    internal static class MutationHighlightRankPatch
+    {
+        private static string RankText(string format, object level)
+            => QuestText.IsChinese
+                ? Strings._T("CharacterStatusScreen MutationRankText", "{{G|RANK =level=/10}}")
+                    .SetArgument("level", level).ToString()
+                : string.Format(format, level);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            int format = code.FindIndex(op => op.LoadsConstant("{{{{G|RANK {0}/10}}}}"));
+            var method = AccessTools.DeclaredMethod(typeof(string), nameof(string.Format), new[] { typeof(string), typeof(object) });
+            int call = format < 0 ? -1 : code.FindIndex(format + 1, op => op.Calls(method));
+            if (call > format && call <= format + 6 && code.FindLastIndex(op => op.Calls(method)) == call)
+                code[call].operand = AccessTools.DeclaredMethod(typeof(MutationHighlightRankPatch), nameof(RankText));
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(Mutations), nameof(Mutations.AddChimericBodyPart))]
+    internal static class ChimericGrowthMessagePatch
+    {
+        private const string Scope = "QudL10n.LOC-004454";
+        private const string Frame = "=partReference= grows out of =possessive= =attachmentName=!";
+
+        private static string Display(string[] pieces, BodyPart part, Mutations mutations, BodyPart attachment)
+        {
+            if (QuestText.IsChinese)
+            {
+                string prefix = part.Mass ? "Some " : part.Plural ? "A set of " : "";
+                if (ScopedStringLoadPatch.TryGet(Scope, prefix + Frame, out string localized))
+                    return localized.StartReplace()
+                        .SetArgument("partReference", prefix.Length == 0 ? pieces[0] : part.Name, Silent: true)
+                        .SetArgument("possessive", pieces[2], Silent: true)
+                        .SetArgument("attachmentName", pieces[4], Silent: true)
+                        .SetArgument("newPart", part, Silent: true)
+                        .SetArgument("attachment", attachment, Silent: true)
+                        .SetArgument("actor", mutations.ParentObject, Silent: true).ToString();
+            }
+            return string.Concat(pieces);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var mass = AccessTools.PropertyGetter(typeof(BodyPart), nameof(BodyPart.Mass));
+            var plural = AccessTools.PropertyGetter(typeof(BodyPart), nameof(BodyPart.Plural));
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            var emit = AccessTools.Method(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.EmitMessage),
+                new[] { typeof(string), typeof(char), typeof(bool), typeof(bool), typeof(bool), typeof(GameObject), typeof(GameObject), typeof(string) });
+            int anchor = code.FindIndex(op => op.LoadsConstant(" grows out of "));
+            if (anchor < 0 || code.FindLastIndex(op => op.LoadsConstant(" grows out of ")) != anchor)
+                return code;
+            int massSite = code.FindLastIndex(anchor, op => op.Calls(mass));
+            int pluralSite = code.FindLastIndex(anchor, op => op.Calls(plural));
+            int site = code.FindIndex(anchor + 1, op => op.Calls(concat));
+            if (massSite < 1 || pluralSite <= massSite || site < 0 || site + 8 >= code.Count
+                || !code[massSite - 1].IsLdloc() || code[pluralSite - 1].opcode != code[massSite - 1].opcode
+                || !Equals(code[pluralSite - 1].operand, code[massSite - 1].operand)
+                || !code[site + 8].Calls(emit) || !PlaceNameGenerationPatch.Unlabelled(code[site]))
+                return code;
+            code[site].operand = AccessTools.DeclaredMethod(typeof(ChimericGrowthMessagePatch), nameof(Display));
+            code.InsertRange(site, new[]
+            {
+                code[massSite - 1].Clone(), new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldarg_3),
+            });
+            return code;
+        }
+    }
 
     [HarmonyPatch(typeof(Leveler), nameof(Leveler.RapidAdvancement))]
     internal static class RapidAdvancementDisplayPatch
     {
         private const string Scope = "QudL10n.Character.RapidAdvancement";
+        private const string EmptyScope = "QudL10n.RightPanelLog.LOC-003147";
         private const string Offer = "Your genome enters an excited state! Would you like to spend {{rules|4}} mutation points to buy ";
         private const string Picker = "Choose a physical ";
         private const string None = "You have no physical ";
@@ -30,6 +108,17 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (QuestText.IsChinese)
             {
+                if (start == None)
+                {
+                    string variant = term switch {
+                        "mutation" or "变异" => "Mutation",
+                        "module" or "模块" => "Module",
+                        _ => "Other",
+                    };
+                    string empty = CharacterSheetText.Frame(EmptyScope, variant, ("term", term));
+                    if (empty != null)
+                        return empty;
+                }
                 string key = start == Offer ? "Offer" : start == Picker ? "PickPhysical" : "None";
                 string shown = CharacterSheetText.Frame(Scope, key, ("term", CharacterSheetText.MutationTerm(term)));
                 if (shown != null)
@@ -81,7 +170,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static readonly Regex PickResult = new Regex(@"\A(?:You gain (?<name>[^\n]+)!|You have all available (?<term>[^\n]+)\.)\z");
         private static readonly Regex Missing = new Regex(@"\A<Does level (?<rank>-?\d+) stuff>\z");
         private static readonly Regex Mural = new Regex(@"\A<spice\.commonPhrases\.oneStarryNight\.!random\.capitalize>, =name= manifested a latent power inside .+? and joined the divine ranks of (?<bearer>.+)\.\z");
-        private static readonly Regex Gospel = new Regex(@"\AWhile wandering (?<place>.+?), =name= stumbled upon a clan of (?<bearer>.+?)\. Because of .+? (?<quality><spice\.elements\.[^<>]+\.quality\.!random>), they accepted .+? into their fold and taught .+? their secrets\.\z");
+        private static readonly Regex Gospel = new Regex(@"\AWhile wandering (?<place>.+?), =name= stumbled upon a clan of (?<bearer>.+?)\. Because of .+? (?<quality><spice\.elements\.(?<domain>[^<>]+)\.quality\.!random>), they accepted .+? into their fold and taught .+? their secrets\.\z");
         private const string IncreaseBy = @"+ This (?<term>.+?) rank is increased by (?<amount>-?\d+)";
         private const string Raised = IncreaseBy + " due to ";
         private static readonly (string Key, Regex Pattern)[] Reasons =
@@ -182,13 +271,21 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 string sign = color == "R" ? "-" : "+";
                 if (key == "OtherSource" && sign == "-")
                     amount = "-" + amount;
-                if (key == "External" && source.EndsWith(" chord", StringComparison.Ordinal)
-                    && Frame(Rank, "ChordSuffix") is string chord)
-                    source = NonPossessive(source[..^6]) + chord;
                 return Frame(Rank, key, ("term", Term(NonPossessive(Read("term")))), ("attribute", CharacterSheetText.StatName(attribute) ?? attribute),
                     ("category", category), ("source", source), ("rank", Read("rank")), ("amount", amount), ("times", Read("times")), ("sign", sign)) ?? raw;
             }
             return raw;
+        }
+
+        internal static string ExternalReason(string raw, BaseMutation mutation, Mutations.MutationModifierTracker tracker, string term)
+        {
+            if (!QuestText.IsChinese)
+                return raw;
+            string source = tracker.sourceName ?? "";
+            if (mutation.ParentObject.GetPart<AgolgotChord>() is AgolgotChord chord && chord.MultipleArmsID == tracker.id
+                && ClassicInterfaceText.Find(Rank, "ChordSuffix") is string suffix)
+                source = chord.SourceName + NativeParameterReplacers.StripRoundMarks(suffix);
+            return Frame(Rank, "External", ("term", Term(term)), ("amount", tracker.bonus.ToString()), ("source", source)) ?? raw;
         }
 
         internal static string RenderAccomplishment(string raw, string term)
@@ -215,8 +312,42 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string place = match.Groups["place"].Value;
             string direction = place == "under the salt sun" ? Frame(GospelScope, "UnderSaltSun")
                 : place.StartsWith("around ", StringComparison.Ordinal) ? Frame(GospelScope, "InTerrain", ("terrain", place[7..])) : null;
-            return direction == null ? raw : Frame(GospelScope, GospelKey, ("placeZh", direction), ("historyName", "=name="),
-                ("bearers", match.Groups["bearer"].Value), ("quality", match.Groups["quality"].Value)) ?? raw;
+            if (direction == null)
+                return raw;
+            string domain = match.Groups["domain"].Value;
+            string quality = HistoricSpice.root["nativeTemplateReview"]?["elements"]?[domain]?["quality"] is { HasValues: true }
+                ? $"<spice.nativeTemplateReview.elements.{domain}.quality.!random>"
+                : match.Groups["quality"].Value;
+            return Frame(GospelScope, GospelKey, ("placeZh", direction), ("historyName", "=name="),
+                ("bearers", match.Groups["bearer"].Value), ("quality", quality)) ?? raw;
+        }
+    }
+
+    [HarmonyPatch(typeof(BaseMutation), "CalcLevel", typeof(bool))]
+    internal static class MutationExternalRankArchivePatch
+    {
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var source = AccessTools.DeclaredField(typeof(Mutations.MutationModifierTracker), nameof(Mutations.MutationModifierTracker.sourceName));
+            var reason = AccessTools.DeclaredField(typeof(BaseMutation.LevelCalculation), nameof(BaseMutation.LevelCalculation.reason));
+            var possessive = AccessTools.DeclaredMethod(typeof(Grammar), nameof(Grammar.MakePossessive), new[] { typeof(string) });
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            int at = code.FindIndex(op => op.LoadsConstant(" due to "));
+            if (at < 20 || at + 12 >= code.Count || code.FindLastIndex(op => op.LoadsConstant(" due to ")) != at
+                || !code[at + 4].IsLdloc() || !code[at + 5].LoadsField(source) || !code[at + 11].Calls(concat)
+                || !code[at + 12].StoresField(reason) || !PlaceNameGenerationPatch.Unlabelled(code[at + 12]))
+                return code;
+            int nominal = code.FindLastIndex(at, op => op.Calls(possessive)) - 1;
+            if (nominal < at - 20 || !code[nominal].IsLdloc())
+                return code;
+            code.InsertRange(at + 12, new[] {
+                CodeInstruction.LoadArgument(0),
+                new CodeInstruction(code[at + 4].opcode, code[at + 4].operand),
+                new CodeInstruction(code[nominal].opcode, code[nominal].operand),
+                CodeInstruction.Call(typeof(MutationWorkflowText), nameof(MutationWorkflowText.ExternalReason)),
+            });
+            return code;
         }
     }
 
@@ -312,6 +443,220 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     }
 
     [HarmonyPatch]
+    internal static class ArchivedMutationFixedTextPatch
+    {
+        private const string Scope = "QudNativeReview Mutation ";
+        private static readonly string[] Descriptions =
+        {
+            "AcidSlimeGlands", "Astral", "Burrowing", "ColdAbsorption", "ConfusionBreather", "CorrosiveBreather",
+            "CrungleGaze", "Crystallinity", "Decarbonizer", "DefensiveChromatophores", "FearAura", "FireBreather",
+            "FreezeBreath", "FrostWebs", "Gigantism", "HeightenedEgo", "HeightenedIntelligence", "HeightenedWillpower",
+            "Hemophilia", "IceBreather", "Invisibility", "IrisdualBeam", "MagneticPulse", "MultiHorns", "NormalityBreather",
+            "PackRat", "PoisonBreather", "ShameBreather", "Skittish", "SleepBreather", "SlogGlands", "StickyTongue",
+            "StoneGaze", "StunBreather", "Telekinesis", "UnwelcomeGermination", "WallWalker", "WaveformWorm", "WeakHeart",
+        };
+        private static readonly string[] Levels =
+        {
+            "AcidSlimeGlands", "Crystallinity", "Gigantism", "LiquidFont", "LiquidSpitter", "SpiderWebs", "SporePuffer",
+        };
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            var assembly = typeof(BaseMutation).Assembly;
+            string prefix = typeof(BaseMutation).Namespace + ".";
+            foreach (string name in Descriptions)
+                yield return AccessTools.DeclaredMethod(assembly.GetType(prefix + name, throwOnError: true),
+                    nameof(BaseMutation.GetDescription), Type.EmptyTypes);
+            foreach (string name in Levels)
+                yield return AccessTools.DeclaredMethod(assembly.GetType(prefix + name, throwOnError: true),
+                    nameof(BaseMutation.GetLevelText), new[] { typeof(int) });
+        }
+
+        private static void Postfix(MethodBase __originalMethod, ref string __result)
+        {
+            if (!QuestText.IsChinese || __result == null)
+                return;
+            string field = __originalMethod.Name == nameof(BaseMutation.GetDescription) ? "Description" : "LevelText";
+            if (ScopedStringLoadPatch.TryGet(Scope + __originalMethod.DeclaringType.Name + " " + field, __result, out string text))
+                __result = text;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class ArchivedMutationLevelTextPatch
+    {
+        private const string Scope = "QudNativeReview Mutation ";
+        private const string Cone = "Cone length: =reach= tiles\nCone angle: =angle= degrees\nCooldown: 15 rounds\n";
+        private const string Gaze = "You can gaze {{rules|=reach=}} squares after a =delay=-turn warmup and ";
+        private const string GazeCooldown = "\nCooldown: {{rules|=cooldown=}} rounds";
+        private static readonly Dictionary<Type, string> Templates = new()
+        {
+            [typeof(Burrowing)] = "Cooldown: =cooldown= rounds\n",
+            [typeof(ColdAbsorption)] = "Immune to heat damage\n=percent|wrap:Whenever you would have taken cold damage, you heal for : of that damage instead=",
+            [typeof(ConfusionBreather)] = "Breathes confusion gas in a cone.\n" + Cone,
+            [typeof(CorrosiveBreather)] = "Breathes corrosive gas in a cone.\n" + Cone,
+            [typeof(CrungleGaze)] = Gaze + "send your target to a waking dream." + GazeCooldown,
+            [typeof(Decarbonizer)] = "Shoots a beam with a 3-round windup that dismembers the limbs of its targets.\nBeam distance: {{rules|=reach=}} spaces\nCooldown: =cooldown= rounds",
+            [typeof(DefensiveChromatophores)] = "You can't act while scintillating.\nConfuses nearby hostile creatures per Confusion rank =rank=.\nDuration: 5 rounds\nCooldown: 200 rounds",
+            [typeof(FearAura)] = "You cause adjacent creatures to flee in terror.\nCooldown: =cooldown= rounds\nAdditionally, you sometimes scare creatures passively.",
+            [typeof(FireBreather)] = "Breathes fire in a cone.\nDamage: =damage=\n" + Cone + "=changes.if:Increased temperature|rules=",
+            [typeof(FreezeBreath)] = "Emits a =reach=-square ray of frost in the direction of your choice\nCooldown: 30 rounds\nDamage: =damage=\nCannot wear face accessories",
+            [typeof(HeightenedEgo)] = "=bonus= Ego\nCreatures within a radius of =radius= are alerted to your presence [unimplemented]\n"
+                + "=current.if:Small chance to frighten an adjacent enemy [unimplemented]==increase.if:Increased chance to frighten an adjacent enemy [unimplemented]=",
+            [typeof(HeightenedIntelligence)] = "=bonus= Intelligence\n=penalty= Ego\n"
+                + "=current.if:Small chance to reveal the entire map in a flash of insight==increase.if:Increased chance to reveal the entire map in a flash of insight=",
+            [typeof(HeightenedWillpower)] = "=bonus= Willpower\n"
+                + "=current.if:Small chance that you stubbornly refuse to flee from a fight [unimplemented]==flee.if:Increased chance that you stubbornly refuse to flee from a flight=\n"
+                + "=current.if:Small chance when you are injured to ignore all damage for the next 5 rounds [unimplemented]==ignore.if:Increased chance when you are injured to ignore all damage for the next 5 rounds [unimplemented]=",
+            [typeof(IceBreather)] = "Breathes ice in a cone.\nDamage: =damage=\n" + Cone + "=changes.if:Decreased temperature.=",
+            [typeof(IrisdualBeam)] = "Fires {{rules|=beams=}} beams at random enemies every round for {{rules|=duration=}} rounds\nCooldown: {{rules|=cooldown=}} rounds",
+            [typeof(MagneticPulse)] = "After a one-round warmup, you emit a pulse with radius =radius= that attempts to pull metal objects toward you, including metal gear equipped on creatures.\nCooldown: =cooldown= rounds\n",
+            [typeof(MultiHorns)] = "20% chance on melee attack to gore your opponent\nDamage increment: =damage=\n"
+                + "=changed.if:Increased bleeding save difficulty and intensity|rules==same.if:Goring attacks may cause bleeding=\n"
+                + "=armor= AV\nCannot wear helmets\nCan launch into a destructive charge after a one round warm-up.\nCharge distance: =reach=",
+            [typeof(NormalityBreather)] = "Breathes normality gas in a cone.\n" + Cone,
+            [typeof(PoisonBreather)] = "Breathes poison gas in a cone.\n" + Cone,
+            [typeof(ShameBreather)] = "Breathes shame gas in a cone.\n" + Cone,
+            [typeof(SleepBreather)] = "Breathes sleep gas in a cone.\n" + Cone,
+            [typeof(StickyTongue)] = "You pull the nearest creature toward you.\nRange: =reach=\nCooldown: =cooldown= rounds",
+            [typeof(StoneGaze)] = Gaze + "turn targets to stone." + GazeCooldown,
+            [typeof(StunBreather)] = "Breathes stun gas in a cone.\n" + Cone,
+            [typeof(Telekinesis)] = "You can manipulate objects at a distance and perform some physical tasks with your mind while immobilized.\nRange: =reach= squares\nTelekinetic Strength: =strength=\n",
+            [typeof(UrchinBelcher)] = "You belch urchins in a nearby area.\nNumber of urchins: 1d2+=extra= \nRange: =reach=\nRadius: =radius=\nCooldown: =cooldown= rounds\n",
+            [typeof(WaveformWorm)] = "You dash in a direction, dealing damage to creatures you pass through.\nRange: =reach=\nDamage: =damage=\nCooldown: =cooldown= rounds\n",
+        };
+
+        private static readonly Regex HornsLevelText = new(
+            @"\A20% chance on melee attack to gore your opponent\nDamage increment: (?<damage>(?:2d[3-8])?)\n"
+            + @"(?:(?<changed>\{\{rules\|Increased bleeding save difficulty and intensity\}\})|Goring attacks may cause bleeding)\n"
+            + @"(?<armor>[+-]?\d+) AV\nCannot wear helmets\nCan launch into a destructive charge after a one round warm-up\.\nCharge distance: (?<reach>[+-]?\d+)\z",
+            RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture);
+
+        private static IEnumerable<MethodBase> TargetMethods() => Templates.Keys.Select(type =>
+            AccessTools.DeclaredMethod(type, nameof(BaseMutation.GetLevelText), new[] { typeof(int) }));
+
+        private static bool Prefix(BaseMutation __instance, MethodBase __originalMethod, int __0, ref string __result)
+        {
+            if (!QuestText.IsChinese || __originalMethod.DeclaringType == typeof(MultiHorns)
+                || !Templates.TryGetValue(__originalMethod.DeclaringType, out string key)
+                || !ScopedStringLoadPatch.TryGet(Scope + __originalMethod.DeclaringType.Name + " LevelText", key, out string template))
+                return true;
+            int level = __0;
+            var text = template.StartReplace();
+            switch (__instance)
+            {
+                case BreatherBase breath:
+                    if (breath is FireBreather fire)
+                        text.SetArgument("damage", fire.ComputeDamage(level));
+                    else if (breath is IceBreather ice)
+                        text.SetArgument("damage", ice.ComputeDamage(level));
+                    text.SetArgument("reach", breath.GetConeLength()).SetArgument("angle", breath.GetConeAngle());
+                    if (breath is FireBreather or IceBreather)
+                        text.SetArgument("changes", level != breath.Level);
+                    break;
+                case IDelayedLineMutation gaze:
+                    text.SetArgument("reach", gaze.GetRange(level)).SetArgument("delay", gaze.GetDelay(level))
+                        .SetArgument("cooldown", gaze.GetCooldown(level));
+                    break;
+                case Burrowing digging:
+                    text.SetArgument("cooldown", digging.GetCooldown(level));
+                    break;
+                case ColdAbsorption:
+                    text.SetArgument("percent", level > 1 ? $"0.{level - 1}%" : "");
+                    break;
+                case Decarbonizer beam:
+                    text.SetArgument("reach", beam.GetBeamDistance(level)).SetArgument("cooldown", beam.GetCooldown(level));
+                    break;
+                case DefensiveChromatophores:
+                    text.SetArgument("rank", level);
+                    break;
+                case FearAura fear:
+                    text.SetArgument("cooldown", fear.GetCooldown(level));
+                    break;
+                case FreezeBreath frost:
+                    text.SetArgument("reach", frost.Range).SetArgument("damage", frost.ComputeDamage(level));
+                    break;
+                case HeightenedEgo ego:
+                    text.SetArgument("bonus", (2 + (level - 1) / 2).Signed()).SetArgument("radius", ego.GetAlertRadius(level))
+                        .SetArgument("current", level == ego.BaseLevel).SetArgument("increase", level != ego.BaseLevel && level % 2 == 0);
+                    break;
+                case HeightenedIntelligence intelligence:
+                    text.SetArgument("bonus", (2 + (level - 1) / 2).Signed()).SetArgument("penalty", intelligence.GetEgoPenalty(level))
+                        .SetArgument("current", level == intelligence.BaseLevel).SetArgument("increase", level != intelligence.BaseLevel && level % 2 == 0);
+                    break;
+                case HeightenedWillpower willpower:
+                    text.SetArgument("bonus", (2 + (level - 1) / 2).Signed()).SetArgument("current", level == willpower.BaseLevel)
+                        .SetArgument("flee", level != willpower.BaseLevel && level % 2 != 0)
+                        .SetArgument("ignore", level != willpower.BaseLevel && level % 2 == 0);
+                    break;
+                case IrisdualBeam iris:
+                    text.SetArgument("beams", iris.GetBeams(level)).SetArgument("duration", iris.GetDuration(level))
+                        .SetArgument("cooldown", iris.GetCooldown(level));
+                    break;
+                case MagneticPulse magnet:
+                    text.SetArgument("radius", level).SetArgument("cooldown", magnet.Cooldown);
+                    break;
+                case StickyTongue:
+                    text.SetArgument("reach", StickyTongue.GetRange(level)).SetArgument("cooldown", StickyTongue.GetCooldown(level));
+                    break;
+                case Telekinesis:
+                    text.SetArgument("reach", Telekinesis.GetTelekineticRange(level)).SetArgument("strength", Telekinesis.GetTelekineticStrength(level));
+                    break;
+                case UrchinBelcher urchins:
+                    text.SetArgument("extra", level / 4).SetArgument("reach", urchins.GetRange(level))
+                        .SetArgument("radius", urchins.GetRadius()).SetArgument("cooldown", urchins.GetCooldown(level));
+                    break;
+                case WaveformWorm dash:
+                    text.SetArgument("reach", dash.GetRange(level)).SetArgument("damage", dash.GetDamage(level))
+                        .SetArgument("cooldown", dash.GetCooldownTurns(level));
+                    break;
+            }
+            __result = text.ToString();
+            return false;
+        }
+
+        private static void Postfix(MethodBase __originalMethod, ref string __result)
+        {
+            if (!QuestText.IsChinese || __originalMethod.DeclaringType != typeof(MultiHorns) || __result == null)
+                return;
+            var match = HornsLevelText.Match(__result);
+            if (!match.Success || !ScopedStringLoadPatch.TryGet(Scope + "MultiHorns LevelText", Templates[typeof(MultiHorns)], out string template))
+                return;
+            bool changed = match.Groups["changed"].Success;
+            __result = template.StartReplace().SetArgument("damage", match.Groups["damage"].Value)
+                .SetArgument("armor", match.Groups["armor"].Value).SetArgument("changed", changed)
+                .SetArgument("reach", match.Groups["reach"].Value).SetArgument("same", !changed).ToString();
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class ArchivedMutationDescriptionPatch
+    {
+        private const string Scope = "QudNativeReview Mutation ";
+        private const string SpitPrefix = "You spit a puddle of ";
+        private const string SpitKey = SpitPrefix + "=liquid=.";
+
+        private static IEnumerable<MethodBase> TargetMethods() => new[] { typeof(Belcher), typeof(LeyShifting), typeof(LiquidSpitter) }
+            .Select(type => AccessTools.DeclaredMethod(type, nameof(BaseMutation.GetDescription), Type.EmptyTypes));
+
+        private static void Postfix(MethodBase __originalMethod, ref string __result)
+        {
+            if (!QuestText.IsChinese || __result == null)
+                return;
+            string scope = Scope + __originalMethod.DeclaringType.Name + " Description";
+            if (__originalMethod.DeclaringType == typeof(LiquidSpitter))
+            {
+                if (__result.Length >= SpitPrefix.Length + 1 && __result.StartsWith(SpitPrefix, StringComparison.Ordinal)
+                    && __result.EndsWith(".", StringComparison.Ordinal) && ScopedStringLoadPatch.TryGet(scope, SpitKey, out string template))
+                    __result = template.StartReplace().SetArgument("liquid", __result.Substring(SpitPrefix.Length, __result.Length - SpitPrefix.Length - 1)).ToString();
+            }
+            else if ((__originalMethod.DeclaringType != typeof(Belcher) || __result == "You belch forth various urchins.")
+                && ScopedStringLoadPatch.TryGet(scope, __result, out string localized))
+                __result = localized;
+        }
+    }
+
+    [HarmonyPatch]
     internal static class MutationFallbackPatch
     {
         private static IEnumerable<MethodBase> TargetMethods() => new[] {
@@ -320,5 +665,44 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         };
 
         private static void Postfix(ref string __result) => __result = MutationWorkflowText.Fallback(__result);
+    }
+
+    [HasVariableReplacer(Lang = "zh")]
+    public static class MutationDetailReplacers
+    {
+        private const string MissingDescription = "<description>";
+
+        private static string Display(string value) => NativeParameterReplacers.StripRoundMarks(value)?.TrimEnd();
+
+        private static bool IsMissing(string text, string fallback)
+            => text == fallback || text == MutationWorkflowText.Fallback(fallback);
+
+        private static string LevelText(BaseMutation mutation, int level)
+        {
+            string value = mutation.GetLevelText(level);
+            return IsMissing(value, "<Does level " + level + " stuff>") ? "" : Display(value);
+        }
+
+        [VariableReplacer(new[] { "reviewZhDetails" })]
+        public static void Details(VariableContext context, BaseMutation mutation)
+        {
+            string description = mutation.GetDescription();
+            string current = LevelText(mutation, mutation.Level);
+            string next = LevelText(mutation, mutation.Level + 1);
+            bool shortView = context.HasParameter("short");
+            if (IsMissing(description, MissingDescription))
+                description = string.IsNullOrEmpty(current) && (shortView || string.IsNullOrEmpty(next))
+                    ? Strings._S("QudNativeReview Mutation Empty Description", "No mutation description.") : "";
+            context.Value.Append(Display(description));
+            if (shortView)
+            {
+                context.Value.Compound(current, "\n\n");
+                return;
+            }
+            if (!string.IsNullOrEmpty(current))
+                context.Value.Compound(Strings._S("DelegatesMutations this rank =mutation.details= replacer", "{{w|This rank}}:\n"), "\n\n").Append(current);
+            if (!string.IsNullOrEmpty(next))
+                context.Value.Append(Strings._S("DelegatesMutations next rank =mutation.details= replacer", "\n\n{{w|Next rank}}:\n")).Append(next);
+        }
     }
 }

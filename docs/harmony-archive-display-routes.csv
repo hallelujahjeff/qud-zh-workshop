@@ -1004,3 +1004,23 @@
 0600BBFD,XRL.World.Parts.DanceRitualOpponent.HandleEvent,0.260.0,中文舞式名仅用于原调试日志,双语实跑进攻模仿及镜像。
 0600DAE6,AchievementManager.AchievementWishes.DebugUnlockAnyAchievement,0.260.0,原成就 ID 进入日志,双语核对首次未解锁项及原顺序。
 0600F2AE,XRL.World.Capabilities.AutoAct.ResetAutoexploreProperties.Callback,0.260.0,原清理回调保留物件和属性清单,双语实跑原移除和重复静默。
+06003BC2,XRL.Liquids.Parts.BaseGlitchPart.GlitchSkills,0.262.0,原技能转换正文和纪事各一个挂钩,双语回放所有格和技能名。已模板化的开头继续走原入口。
+06003BC3,XRL.Liquids.Parts.BaseGlitchPart.GlitchMutations,0.262.0,原变异开头和结果正文及纪事共三个挂钩,双语实跑开头和空结果分支并回放变异转换正文。
+06008BFA,XRL.World.Effects.QuantumStabilized.HandleEvent,0.262.0,复用原名称事件添加已归档的量子稳定形容词,原普通显示和引用分支的双语回归通过。
+06009841,XRL.World.Parts.Combat.FireMissileWeapon,0.262.0,翻译原装备不足分支组成的两种失败提示,双语实跑同一原方法并核对失败返回值。
+06009A5D,XRL.World.Parts.Engulfing.HandleEvent,0.262.0,原飞行失败提示继续使用实际目标名称,双语实跑吞裹目标与原提示开关。
+06009E5F,XRL.World.Parts.CyberneticsCustomVisage.ApplyVisage,0.262.0,翻译原阵营选择器标题,双语验证手选与取消及随机序列。
+0600B879,XRL.World.Parts.EnergyCellRack.HandleEvent,0.262.0,翻译原零枚一枚和多枚电池标签,双语实跑数量颜色和工艺界面排除条件。
+06006E17,XRL.World.QuestManagers.SpreadPax.Finish,0.262.0,原解除感染弹窗及三类纪事文本共四个输出,双语实跑并核对原弹窗顺序日期部位和圣传的 12 个词库展开样例。
+06007F34,XRL.World.Conversations.Parts.PaxInfectLimb.InfectLimb,0.262.0,原感染弹窗及三类纪事文本共四个输出,双语实跑成功和失败并核对原装备调用原地标和历史姓名。
+06004495,XRL.Annals.ChallengeSultan.Generate,0.262.0,三条原生纪事由中文资源接管且元素传统沿用原展开点,1920 次双语原事件回放核对派系职业传统年龄与随机序列。补齐墓铭人称。
+060044A7,XRL.Annals.LiberateCity.Generate,0.262.0,解放更名加冕与洗劫沿用三个原生纪事模板,1408 次双语原事件回放覆盖三种结局与五种起因。核对城市登记面具及墓铭人称。
+060044AE,XRL.Annals.Marry.Generate,0.262.0,原婚礼条件展开点及配偶名显示走现有 Harmony 和中文模板,1920 次双语原事件回放覆盖 38 个派系及五种分支。核对职业登记配偶名贺礼登记着色与随机序列。
+0600449D,XRL.Annals.FakedDeath.Generate,0.262.0,诈死纪事与墓铭沿用原生中文模板和契约查表,968 组双语原事件核对称号复生和高熵态度。保留墓铭选择地点和动词的顺序。
+0600449B,XRL.Annals.CorruptAdministrator.Generate,0.262.0,原习俗展开点回放同一词库位置,968 组双语原事件覆盖流亡在位习俗派系与地区揭示。
+060044A5,XRL.Annals.InspiringExperience.Generate,0.262.0,原痴迷与随身携带分支共用纪事和墓铭,968 组双语原事件核对两类开场新元素登记与原随机序列。
+06009D40,XRL.World.Parts.Stomach.HandleEvent,0.262.0,原警告和死亡原因沿用中文查表且原 CheckHP 进入共用死亡纪事,双语实跑两栖与非两栖原缺水事件核对生命值旅行取消和静默。回归通过原缺水成就与纪事。
+06004420,XRL.Language.TranslatorBase.MakeAndList,0.262.0,沿用中文专用列表句法和原语种回退,双语回放六种列表两种串列配置。对照归档 IL 的中文分隔与末项顺序。
+0600A73F,XRL.World.Parts.CancelRangedAttacks.HandleEvent,0.262.0,补齐原投射物拦截的配置文本查表,双语实跑 XML 和原始键以及扣能可见性销毁顺序和空模板回退。
+0600AC2B,XRL.World.Parts.RandomLongRangeTeleportOnDamage.PerformTeleport,0.262.0,补齐原受击传送的配置文本查表,双语实跑 XML 和原始键以及弹窗去色日志保色和静默分支。核对原传送请求的实参和顺序。
+0600A570,XRL.World.Parts.IActivePart.GetStatusPhrase,0.262.0,原七条本地化状态词组由独立中文资源提供,核对归档转发辅助方法搬走的七个原键。双语回放两类供弹和可察觉预热。另有设备整句故障原调用回执。

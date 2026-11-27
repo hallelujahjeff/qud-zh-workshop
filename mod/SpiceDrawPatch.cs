@@ -5,6 +5,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Linq;
     using HistoryKit;
     using HarmonyLib;
+    using Newtonsoft.Json.Linq;
 
     internal sealed class SpiceDraws
     {
@@ -18,6 +19,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal SpiceDraws(Func<string, bool> allowUndrawnPool = null) => this.allowUndrawnPool = allowUndrawnPool;
 
         internal bool Recorded => pools.Count > 0;
+        internal bool Replaying => replay != null;
         internal bool ReplayedExactly => replay != null && !mismatch && pools.Values.All(choices => choices.Count == 0);
         internal Random BeginReplay() => replay = new Random(seed);
 
@@ -60,6 +62,60 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             choices.Enqueue((min, max, index));
             return index;
         }
+    }
+
+    [HarmonyPatch(typeof(HistoricStringExpander), "InternalExpandQuery")]
+    internal static class ReviewedSpiceFallbackArchivePatch
+    {
+        [HarmonyPriority(Priority.First)]
+        private static void Prefix(ref string[] parts, HistoricEntitySnapshot entity, IDictionary<string, string> vars)
+        {
+            if (!QuestText.IsChinese || parts.Length < 3 || parts[0] != "spice" || parts[1] != "nativeTemplateReview")
+                return;
+
+            JObject stock = HistoricSpice.root;
+            var review = At(stock, "nativeTemplateReview");
+            if (review != null && !UsesStock(parts, entity, vars, stock, review))
+                return;
+
+            // Keep the same resolver, bindings, selection and random source for the original pool.
+            var native = new string[parts.Length - 1];
+            native[0] = parts[0];
+            Array.Copy(parts, 2, native, 1, parts.Length - 2);
+            parts = native;
+        }
+
+        private static bool UsesStock(string[] parts, HistoricEntitySnapshot entity, IDictionary<string, string> vars,
+            JObject stock, JToken review)
+        {
+            string group = parts[2];
+            string selector = parts.Length > 3 ? parts[3] : null;
+            string Bound(string key)
+                => key != null && vars != null && vars.TryGetValue(key, out string value) ? value : null;
+            bool StockEntry(JToken original, JToken localized, string key)
+                => At(localized, key) == null && At(original, key) != null;
+
+            switch (group)
+            {
+                case "cooking" when parts.Length == 5 && selector == "ingredient":
+                    return At(At(At(review, group), "terrain"), Bound("$terrain")) == null;
+                case "elements" or "itemTypes" when parts.Length > 4 && selector?.StartsWith("$", StringComparison.Ordinal) == true:
+                    return StockEntry(At(stock, group), At(review, group), Bound(selector));
+                case "friendOrFoe" when parts.Length > 4:
+                    return StockEntry(At(stock, group), At(review, group), Bound(selector) ?? selector);
+                case "tombstones" when parts.Length > 5 && selector == "cryptPlaque":
+                    return StockEntry(At(At(stock, group), selector), At(At(review, group), selector), Bound(parts[4]) ?? parts[4]);
+                case "tombstones" when parts.Length == 5 && selector == "urnIntroByFaction":
+                    return StockEntry(At(At(stock, group), selector), At(At(review, group), selector), Bound("$faction"));
+                case "entity@siteTopology1" or "entity@siteTopology2" when parts.Length == 4:
+                    return entity != null && entity.properties.TryGetValue(group.Substring(6), out string topology)
+                        && StockEntry(stock, review, topology);
+                default:
+                    return false;
+            }
+        }
+
+        private static JToken At(JToken node, string key) => key == null ? null : (node as JObject)?[key];
     }
 
     [HarmonyPatch(typeof(HistoricStringExpander), "InternalExpandQuery")]

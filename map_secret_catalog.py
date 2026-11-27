@@ -9,7 +9,7 @@ from quest_catalog import CLEAN
 
 
 DESTINATION = "XRL.World.WorldBuilders.JoppaWorldBuilder::AddSecret"
-EXISTING_FIXED = {"LOC-020557", "LOC-020558", "LOC-020559", "LOC-020560", "LOC-020561",
+EXISTING_FIXED = {"LOC-020557", "LOC-020559", "LOC-020560", "LOC-020561",
                   "LOC-020562", "LOC-020563", "LOC-020565", "LOC-020568"}
 COMPOSED = {
     "LOC-020547": ("GoatfolkVillage", "goatfolkvillagename"),
@@ -17,6 +17,19 @@ COMPOSED = {
 }
 COMPOSED_IDS = {SCOPE + ":MapComposition:" + kind for kind, _ in COMPOSED.values()}
 WEEP = "LOC-020566"
+MAP_SECRET_REVISIONS = {
+    "LOC-020549": "{{M|猿神奥博罗阔鲁}}的巢穴",
+    "LOC-020550": "{{M|掘地者舒格鲁斯}}之口",
+    "LOC-020551": "{{M|掘地者舒格鲁斯}}的摇篮",
+    "LOC-020558": "水培园",
+    "LOC-020567": "手持{{R-r-K-y-Y sequence|止煞之盾}}的咬颚兽",
+}
+LOCATION_NAME_REVISIONS = {
+    ("", "the lair of Oboroqoru, Ape God"): "猿神奥博罗阔鲁的巢穴",
+    ("", "Hydropon"): "水培园",
+    ("HydroponTerrain DisplayName", "Hydropon"): "水培园",
+    ("Hydropon Terrain Short Description", "It's the hydropon."): "这里就是水培园。",
+}
 
 
 def audited_labels(release, audit, inputs):
@@ -69,12 +82,23 @@ def add(catalog, merged, release, audit):
             text = text.replace(f"={alias}=", "=name=")
             if text.count("=name=") != 1:
                 raise ValueError(f"Unexpected name binding in {location}")
+        revised = MAP_SECRET_REVISIONS.get(location)
+        if revised is not None:
+            text = revised + "〔第2轮〕"
         previous = current.get((context, id_))
         if previous is not None:
             if value(previous) != text:
                 raise ValueError(f"Map secret conflicts with a staged lookup: {location}")
             continue
         attrs = {"Context": context, "ID": id_, "Value": text, "QudL10nScoped": "true"}
+        if not context:
+            attrs["QudNativeContextless"] = "true"
+        ET.SubElement(root, "string", attrs)
+        count += 1
+    for (context, id_), text in LOCATION_NAME_REVISIONS.items():
+        if (context, id_) in current:
+            raise ValueError(f"Duplicate name for the map location: {context}/{id_}")
+        attrs = {"Context": context, "ID": id_, "Value": text + "〔第2轮〕", "QudL10nScoped": "true"}
         if not context:
             attrs["QudNativeContextless"] = "true"
         ET.SubElement(root, "string", attrs)

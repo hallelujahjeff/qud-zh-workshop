@@ -180,12 +180,14 @@ internal static partial class QuestPreviewProbe
                 cookbookSeed = seed;
                 string original = "=MARKOVTITLE=".StartReplace().ToString();
                 var rng = (Stat.Rand.Next(), Stat.Rnd.Next(), Stat.Rnd2.Next(), Stat.Rnd4.Next(), Stat.Rnd5.Next(), Calc.R.Next());
-                ornament(original);
+                string decoration = MarkovTitleDecoration(original);
+                ornaments.Add(decoration);
                 string display = "=MARKOVTITLE:reviewZh=".StartReplace().ToString();
                 Check(cookbookRawTitle == original && rng == (Stat.Rand.Next(), Stat.Rnd.Next(), Stat.Rnd2.Next(),
                     Stat.Rnd4.Next(), Stat.Rnd5.Next(), Calc.R.Next()), "Markov display changed the canonical title or random state.");
-                Check(chinese ? HasChinese(display) && !display.Contains("Unabridged") : display == original,
-                    "A reviewed title failed display or English fallback: " + display);
+                Check(chinese ? HasChinese(display) && MarkovTitleDecoration(display) == decoration && !display.Contains("Unabridged")
+                        && !display.Contains(", Vol. ") && !display.EndsWith(" Edition", StringComparison.Ordinal) : display == original,
+                    "A reviewed title failed decoration or English fallback: " + original + " / " + display);
             }
             Check(ornaments.SetEquals(new[] { "", "volume", "edition", "complete" }), "Generation did not exercise all four title decorations.");
 
@@ -220,8 +222,10 @@ internal static partial class QuestPreviewProbe
                         Check((display.Draws == 1) == (display.Branch is >= 3 and <= 5),
                             "The selected cookbook branch drew an unexpected standalone book: " + display.Branch + " / " + display.Draws);
                         Check(display.Title.IndexOf(focus, StringComparison.OrdinalIgnoreCase) >= 0 && (chinese
-                            ? display.Title.Contains(StatusMark) && !display.Title.Contains("MARKOVTITLE")
-                            : !display.Title.Contains(StatusMark)), "Generated cookbook missed its original focus: " + display.Title);
+                            ? display.Title.StartsWith("《", StringComparison.Ordinal) && display.Title.EndsWith("》" + StatusMark, StringComparison.Ordinal)
+                                && !display.Title.Contains("《《") && display.Title.IndexOf(StatusMark, StringComparison.Ordinal)
+                                == display.Title.Length - StatusMark.Length && !display.Title.Contains("MARKOVTITLE")
+                            : !display.Title.Contains(StatusMark)), "Generated cookbook missed its original focus or title frame: " + display.Title);
                         if (!chinese)
                             continue;
                         if (display.Draws == 1)
@@ -244,10 +248,11 @@ internal static partial class QuestPreviewProbe
                 if (pluralFrame == null) plural.Remove(rawPlural);
             }
             VerifyReadableMarkovBooks(chinese, core, corpus);
+            VerifyMarkovPageRendering(chinese, gameData);
             VerifyGolemIncantations(chinese, core.Game);
-            VerifyGolemConstruction(chinese);
+            VerifyGolemConstruction(chinese, catalog);
             VerifyFinishedGolemAndDisguises(chinese, catalog);
-            VerifyMarkovSpeech(chinese, markovDialogueFrames);
+            VerifyMarkovSpeech(chinese, markovDialogueFrames, gameData);
             if (chinese)
             {
                 VerifyMarkovClueTitles(catalog, titleText);
@@ -263,12 +268,6 @@ internal static partial class QuestPreviewProbe
                 cookbookSeed = 13;
                 string unsupported = "=MARKOVTITLE:reviewZh=".StartReplace().ToString();
                 Check(unsupported == cookbookRawTitle, "An unsupported corpus was matched by the stock title fingerprint.");
-            }
-
-            void ornament(string title)
-            {
-                ornaments.Add(title.Contains(", Vol. ") ? "volume" : title.EndsWith(" Edition") ? "edition"
-                    : title.EndsWith(": Unabridged") ? "complete" : "");
             }
 
             (string Title, string Raw, int Draws, int Branch, (int, int, int, int, int, int) Rng) Generate(int seed, string style = "Focal")
@@ -301,6 +300,11 @@ internal static partial class QuestPreviewProbe
         System.Console.WriteLine("Cookbook titles: 192 original Markov titles, 144 focal books, all decorations and random streams.");
         return mealTitle;
     }
+
+    private static string MarkovTitleDecoration(string title)
+        => title.Contains(", Vol. ", StringComparison.Ordinal) || title.EndsWith(" 卷", StringComparison.Ordinal) ? "volume"
+            : title.EndsWith(" Edition", StringComparison.Ordinal) || title.EndsWith(" 版", StringComparison.Ordinal) ? "edition"
+            : title.EndsWith(": Unabridged", StringComparison.Ordinal) || title.EndsWith("（完整版）", StringComparison.Ordinal) ? "complete" : "";
 
     private static void VerifyMarkovClueTitles(string catalog, Type titleText)
     {

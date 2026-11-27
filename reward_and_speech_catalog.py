@@ -201,10 +201,13 @@ def add(catalog, merged):
     if len(dynamic_quest) != 10:
         raise ValueError(f"Expected ten stock quest completion entries, got {len(dynamic_quest)}.")
     for context, key, node in dynamic_quest:
-        if key in {"Live and drink.", "My thanks, =pronouns.formalAddressTerm=."}:
-            continue  # The dependency already supplies the complete farewell and address.
-        reviewed = inputs.get(("QudL10n.DialogueFaction.QuestConversation", key), node)
-        text = CLEAN.sub("", value(reviewed))
+        if key == "Live and drink.":
+            continue  # The bundled language pack already supplies the farewell.
+        if key == "My thanks, =pronouns.formalAddressTerm=.":
+            text = "多谢，=pronouns.formalAddressTerm=。"
+        else:
+            reviewed = inputs.get(("QudL10n.DialogueFaction.QuestConversation", key), node)
+            text = CLEAN.sub("", value(reviewed))
         ET.SubElement(root, "string", Context=context, ID=key, Value=text + MARK, QudL10nScoped="true")
     failures = [(context, key, node) for (context, key), node in inputs.items() if context.startswith(CONVERSATION_FAILURE)]
     if len(failures) != 12:

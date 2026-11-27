@@ -14,6 +14,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 DLL = "CoQ_Data/Managed/Assembly-CSharp.dll"
 BACKUP = ".qud-zh-dll-backup"
+EMBEDDED_ZH = "CoQ_Data/StreamingAssets/Mods/QudZhStandalone/"
 
 
 def digest(path):
@@ -66,7 +67,7 @@ def manifest():
     if receipt["game_version"] != "2.0.212.32" or receipt["platform"] != "Windows" or DLL not in receipt["files"]:
         raise ValueError("Unexpected DLL release manifest.")
     for name in receipt["files"]:
-        if name != DLL and not name.startswith("CoQ_Data/StreamingAssets/Base/"):
+        if name != DLL and not name.startswith(("CoQ_Data/StreamingAssets/Base/", EMBEDDED_ZH)):
             raise ValueError(f"Unexpected installation destination: {name}")
     return receipt
 
@@ -74,11 +75,21 @@ def manifest():
 def status(game, receipt):
     current = digest(game / DLL)
     if current == receipt["files"][DLL]:
+        prefix = receipt.get("standalone_data_prefix")
+        if prefix:
+            assets = [name for name in receipt["files"] if name.startswith(prefix)]
+            if assets and all(not path_under(game, name).exists() for name in assets):
+                return "archived DLL; standalone resources not installed"
         verify_assets(game, receipt["files"])
         return "installed"
     if current == receipt["stock_dll_sha256"]:
         return "stock"
     raise ValueError(f"Unrecognized DLL at {game / DLL}. Use a clean 2.0.212.32 installation.")
+
+
+def backup_path(game, receipt):
+    name = ".qud-zh-dll-standalone-backup" if receipt.get("standalone_data_prefix") else BACKUP
+    return path_under(game, name)
 
 
 def apply(game, workshop, receipt):
@@ -90,11 +101,11 @@ def apply(game, workshop, receipt):
         print("The complete archived release is already installed.")
         return
 
-    backup = path_under(game, BACKUP)
+    backup = backup_path(game, receipt)
     order = sorted(receipt["files"], key=lambda name: name == DLL)
     original = {relative: digest(path_under(game, relative)) for relative in order}
     with tempfile.TemporaryDirectory(dir=game) as temp:
-        draft = Path(temp) / BACKUP
+        draft = Path(temp) / backup.name
         original_root = draft / "original"
         original_root.mkdir(parents=True)
         for relative, checksum in original.items():
@@ -117,7 +128,7 @@ def apply(game, workshop, receipt):
 
 
 def restore(game, receipt):
-    backup = path_under(game, BACKUP)
+    backup = backup_path(game, receipt)
     entry = read_json(backup / "backup.json")
     original = entry["original"]
     if entry["release_id"] != receipt["release_id"] or original.keys() != receipt["files"].keys():

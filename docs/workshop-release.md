@@ -1,41 +1,25 @@
-# 创意工坊发布流程
+# 《卡德洞窟》简体中文汉化工坊发布
 
-## 发布目录需要的文件
+## 候选目录
 
-| 文件或信息 | 用途 |
+`QudZhHarmonyPreview` 是 0.262.2 的工坊上传目录，目标为 Steam 的 `lang-experimental` 分支中已核验的游戏版本 2.0.212.32。目录使用现有 Harmony 模组 ID `hallelujahjeff_qud_zh_harmony_preview`，包含同一份已验证的 C# 和中文 XML、JSON。另有发布用清单、预览图及署名。游戏使用原版程序集，运行时无需订阅另一项工坊内容。
+
+工坊上传器提交选中的本地模组文件夹。页面文案、更新说明和验收资料放在该文件夹的上一级。工作区保留原预览 ZIP 及原安装备份。[Freehold Games 上传指南](https://freehold.atlassian.net/wiki/spaces/CQP/pages/25362434/) · [Steamworks 内容目录说明](https://partner.steamgames.com/doc/api/ISteamUGC#SetItemContent)
+
+| 上传器字段 | 填写内容 |
 | --- | --- |
-| `manifest.json` | 模组根目录。为项目登记稳定的 ID、标题、作者、模组版本、简介和标签。游戏版本 2.0.212.32 写在简介与验收记录，模组版本按发布递增。 |
-| 中文资源 | 由原版或模组钩子调用的中文字符串 XML，限定为 `zh`。完整版本若依赖另一语言包注册 `zh`，在模组清单、工坊必要物品和简介中声明。自带语言定义时一并验证字体及授权。 |
-| C# 显示钩子 | 将原版硬编码和动态输出接入对应的中文 XML。工坊下发源码，游戏在允许脚本模组时编译并应用 Harmony。 |
-| 工坊页面资料 | 标题、功能和版本简介、使用步骤、兼容性、来源与致谢、标签、原创 PNG 预览图。发布前另核对页面上的可见性和必要物品。 |
-| `workshop.json` | 游戏首次创建条目后写入实际 `WorkshopId`。同一条目后续更新保留这份绑定，上传时使用该条目的本地模组目录。 |
+| 标题 | 卡德洞窟简体中文汉化（Harmony） |
+| 描述 | 粘贴 `steam-description.bbcode` 全文 |
+| 标签 | `Translation,Localization,Script` |
+| 更新说明 | 粘贴 `steam-change-note.txt` |
+| 预览图 | 选择工作区候选目录里的 `preview.png` |
+| 可见性 | 第一次内容验收使用「私有」 |
+| 必要物品 | 留空 |
 
-本版本上传器的应用 ID 是 `333640`。它使用模组清单的 ID 和版本作为工坊搜索元数据。通过游戏界面选择预览 PNG 和可见性。2.0.212.32 上传器的可见性选项依次为私有、好友、公开、不公开列出。
+## 上传和验收
 
-## 完整汉化转为工坊模组
-
-当前主会话的候选版是替换式 DLL 加中文 XML。有些 XML 查表入口、作用域语义及数据覆写只存在于这份 DLL。订阅工坊内容会下发模组目录，原版程序集仍从游戏安装目录加载。把当前 XML 直接加到模组目录会留下未调用的条目，还可能让相同 ID 在原版的全局字符串表里串译。
-
-11 月初的空装备槽验证沿用 Harmony。11 月 14 日的工作区记录已经有源码替换计划。11 月 22 日前后的模板补丁安装回执已经对应直接替换程序集的安装脚本，后续累计验收版延续了这一安装路径。发布仓库以原版程序集上的 XML 和 Harmony 钩子为目标。
-
-正式包需先在干净原版上迁移这些入口。用已有 LOC CSV 和已核验的场景按共用显示出口推进。已有官方查表的路径用数据覆盖，硬编码输出由精确的 Harmony 钩子调用模组专属键和完整模板。核对每个钩子在中文、英文、缺键和无匹配时的行为，并保留原游戏状态、选项顺序和可见性。
-
-- 装备空槽样本用于确认最短链路。它依赖现有的 `zh` 注册，补丁只接管一个弹窗。验证时使用单独的干净安装或测试环境。
-- 逐步核对任务、对话、战斗日志和动态名称，避免把依靠替换式 DLL 的辅助方法当成原版 API。原安装版的自动核验证据可复用，但正式工坊加载与实机验收需重新做。
-- 现有环境启用了第三方语言包 `sebastianwei_qud-cn`，工坊条目为 [3826962344](https://steamcommunity.com/sharedfiles/filedetails/?id=3826962344)。确认译文、字体、资源的来源后，再决定使用独立自有资源还是声明依赖。复用第三方包的文件前需核实其实际许可。
-- 正式上传目录只取已审核的模组文件。完整游戏 DLL、反编译产物、开发机路径、存档、日志、测试数据和未获许可的副本都放在本地验收环境。
-
-## 首次上传与更新
-
-1. 在干净的 2.0.212.32 上用本地 Mods 目录测试正式候选。开启简体中文并走新档路径，同时核对英语回退、启停及兼容性。
-2. 使用 Steam 账号启动游戏。在主菜单打开 Modding Utilities，进入 Steam Workshop Uploader，选中本地发布目录对应的模组。首次创建工坊条目，留存游戏生成的 `WorkshopId`。
-3. 核对标题、简介、标签、PNG 预览与可见性，上传文件夹。第一次先设私有，在 Steam 页面确认已上传内容及版本。若页面提示，请由条目作者查看并处理 Steam 创意工坊协议。
-4. 用订阅下发的副本再做一次验收。将本地同 ID 的开发副本移出 Mods 目录，打开 Steam 下载的副本测加载、简中并复测英语。
-5. 确认简介、依赖关系和实际功能一致后，再调整可见性。后续发布沿用同一工坊条目，提升模组版本并填写更新说明。归档通过验证的上一版，出现问题时可用原条目重传。
-
-## 参考
-
-- [Freehold Games 创意工坊上传指南](https://freehold.atlassian.net/wiki/spaces/CQP/pages/25362434/)
-- [Caves of Qud 模组目录与 C# 支持](https://wiki.cavesofqud.com/wiki/Modding:Overview)
-- [Caves of Qud 本地化概览](https://wiki.cavesofqud.com/wiki/Localization:Overview)
-- [Steamworks 工坊内容、预览图和可见性](https://partner.steamgames.com/doc/features/workshop/implementation)
+1. 确认合并译文的分发许可。随包的中文数据沿用了 Sebastian Wei 与大肥鱼的工坊译文和审校结果。原条目列出作者，但未注明允许独立转载的许可。可用 `permission-request.txt` 联系译者，编辑发布页和包内署名以反映其许可要求。私有内容上传同样适用 Steam 的权利要求。[原译文条目](https://steamcommunity.com/sharedfiles/filedetails/?id=3826962344) · [Steam 用户协议第 6 节](https://store.steampowered.com/subscriber_agreement/#6)
+2. 在游戏关闭时，让本地 Mods 目录使用 `QudZhHarmonyPreview` 候选文件夹。移动原有同 ID 副本到 Mods 目录之外，留存回滚。在 Steam 启动 2.0.212.32，启用脚本模组和本模组，选择简体中文并重启。先新建角色过完整世界生成，再核对主菜单、任务、逃跑日志、缺液体亵渎神龛以及英文回退。
+3. 主菜单进入「Modding Utilities／模组工具」→「Steam Workshop Uploader／创意工坊上传器」，按上方模组 ID 选中本地副本。首次点 `Create Workshop Id for Mod...`，游戏会写入带真实 `WorkshopId` 的 `workshop.json`。按 Steam 提示，由账号持有人确认工坊协议。[Freehold Games 上传指南](https://freehold.atlassian.net/wiki/spaces/CQP/pages/25362434/) · [Steamworks 创意工坊指南](https://partner.steamgames.com/doc/features/workshop/implementation)
+4. 粘贴标题、描述、标签和更新说明，选择「私有」。把工作区的预览图选作图片来源。2.0.212.32 上传器会复制它到已安装模组的 `preview.png`，因此文件选择器应选工作区的源图。保持隐藏文件上传关闭，点击 `Upload Content...`，在 Steam 页面核对预览、版本与可见性。
+5. 用账号订阅刚上传的条目。Steam 下载完成后，将本地同 ID 副本移出 Mods，再启动游戏从下发版走一遍新档检查。确认后改为「公开」。后续更新使用原条目的 `workshop.json` 和 ID，递增模组版本并填写更新说明。

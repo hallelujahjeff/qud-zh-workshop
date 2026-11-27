@@ -40,7 +40,7 @@ CHARACTER_SHEET_SCOPES = {
 WOUND_SCOPES = {"Rules Strings WoundLevel creature": 5, "Rules Strings WoundLevel nonorganic": 5, "Rules Strings WoundLevel no hp stat": 1}
 
 
-def generate(release, native_review, stock_data, catalog):
+def generate(release, native_review, stock_data, catalog, language_fixture=None):
     panel, _ = read_catalogs(release)
     relevant = {*CHOICES, DISPLAY, PREGEN, NATIVE_IMPLANT}
     reviewed = {}
@@ -64,7 +64,8 @@ def generate(release, native_review, stock_data, catalog):
     name = "EmbarkModules.xml"
     summary = json.loads((native_review / "inventory-summary.json").read_text(encoding="utf-8-sig"))
     receipt = json.loads((native_review / "installed-data.json").read_text(encoding="utf-8-sig"))
-    base = verified_xml(Path(summary["translation_mod"]) / name, summary["translation_input_sha256"][name], "embarkmodules")
+    base = verified_xml((language_fixture or Path(summary["translation_mod"])) / name,
+                        summary["translation_input_sha256"][name], "embarkmodules")
     updated = verified_xml(native_review / "reviewed-data" / name, receipt[name + ".review"], "embarkmodules")
     stock = ET.parse(stock_data / name).getroot()
     overlay = ET.Element("embarkmodules", Encoding="utf-8", Lang="zh")

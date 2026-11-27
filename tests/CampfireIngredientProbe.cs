@@ -2,11 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Reflection.Emit;
 using System.Xml;
 using System.Xml.Linq;
 using ConsoleLib.Console;
 using HarmonyLib;
 using HistoryKit;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Qud.API;
 using XRL;
 using XRL.Collections;
@@ -16,16 +20,343 @@ using XRL.Rules;
 using XRL.UI;
 using XRL.World;
 using XRL.World.Anatomy;
+using XRL.World.Effects;
 using XRL.World.Parts;
+using XRL.World.Parts.Mutation;
+using XRL.World.Skills.Cooking;
 
 internal static partial class QuestPreviewProbe
 {
     private static Dictionary<string, GameObject> campfireObjects;
     private static readonly List<string> campfireDraws = new List<string>();
     private static int campfireDestroyed;
+    private static readonly List<(string Path, string Raw)> campfireSpicePicks = new();
+    private static List<(string Path, string Raw)> annalSpiceProjection;
+    private static Dictionary<string, int> campfireDirectedDraws;
+
+    private static JToken TraceCampfireSpicePick(IList<JToken> pool, int index)
+    {
+        if (campfireDirectedDraws != null && pool is JToken token)
+        {
+            string path = token.Path;
+            const string translated = "spice.nativeTemplateReview.";
+            const string stock = "spice.";
+            path = path.StartsWith(translated, StringComparison.Ordinal) ? path[translated.Length..]
+                : path.StartsWith(stock, StringComparison.Ordinal) ? path[stock.Length..] : path;
+            if (campfireDirectedDraws.TryGetValue(path, out int directed))
+            {
+                Check(directed >= 0 && directed < pool.Count, "Directed campfire selection was outside the original pool: " + path);
+                index = directed;
+            }
+        }
+        var value = pool[index];
+        if (value is JValue)
+        {
+            var trace = annalSpiceProjection != null && HallelujahJeff.QudZhWorkshopProbe.ScopedSpiceDrawPatch.Annal?.Replaying == true
+                ? annalSpiceProjection : campfireSpicePicks;
+            trace.Add((value.Path, value.ToString()));
+        }
+        return value;
+    }
+
+    private static IEnumerable<CodeInstruction> TraceCampfireSpiceChoices(IEnumerable<CodeInstruction> instructions)
+    {
+        var code = instructions.ToList();
+        var indexer = AccessTools.DeclaredPropertyGetter(typeof(IList<JToken>), "Item");
+        var pick = AccessTools.DeclaredMethod(typeof(Random), nameof(Random.Next), new[] { typeof(int), typeof(int) });
+        var trace = AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(TraceCampfireSpicePick));
+        var matches = Enumerable.Range(1, code.Count - 1)
+            .Where(i => code[i].Calls(indexer) && code[i - 1].Calls(pick)).ToArray();
+        Check(matches.Length == 2, "The two native spice choice sites could not be traced.");
+        foreach (int i in matches)
+        {
+            code[i].opcode = OpCodes.Call;
+            code[i].operand = trace;
+        }
+        return code;
+    }
+
+    private static void ReplayCampfireSpicePools(bool chinese, GameObjectBlueprint terrain, string directory)
+    {
+        var chooser = AccessTools.DeclaredMethod(typeof(HistoricStringExpander), "InternalExpandQuery");
+        var fixture = new Harmony("qud.zh.campfire.spice.probe");
+        string priorTerrain = terrain.Tags["Terrain"];
+        try
+        {
+            fixture.Patch(chooser, transpiler: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(TraceCampfireSpiceChoices)));
+            var terrains = ((JObject)HistoricSpice.root["cooking"]["terrain"]).Properties()
+                .Select(item => item.Name).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+            Check(terrains.Length > 15, "The original cooking terrain inventory was not loaded.");
+            using var output = new StreamWriter(Path.Combine(directory, "harmony-campfire-spice-" + (chinese ? "zh" : "en") + ".jsonl"));
+            void Run(string name, int seed, string target = null)
+            {
+                terrain.Tags["Terrain"] = name;
+                Stat.Rnd = new Random(seed);
+                Stat.Rand = new Random(seed + 1000);
+                Stat.Rnd4 = new Random(seed + 2000);
+                campfireSpicePicks.Clear();
+                campfireDraws.Clear();
+                campfireDestroyed = 0;
+                string display = Campfire.DescribeMeal(Array.Empty<GameObject>());
+                Check(campfireDraws.SequenceEqual(new[] { "creature", "Book", "Gas", "Tonic" }) && campfireDestroyed == 4,
+                    "A native meal probe changed its original dynamic ingredient origins or cleanup.");
+                if (target != null)
+                    Check(campfireSpicePicks.Any(pick => pick.Path == "spice." + target
+                        || pick.Path == "spice.nativeTemplateReview." + target), "Directed ingredient was not reached: " + target);
+                output.WriteLine(JsonConvert.SerializeObject(new
+                {
+                    terrain = name,
+                    seed,
+                    target,
+                    world = Stat.Rnd.Next(),
+                    choice = Stat.Rand.Next(),
+                    history = Stat.Rnd4.Next(),
+                    display,
+                    picks = campfireSpicePicks.Select(pick => new { path = pick.Path, raw = pick.Raw }),
+                }));
+            }
+            foreach (string name in terrains)
+                for (int seed = 0; seed < 128; seed++)
+                    Run(name, seed);
+            int directedSeed = 128;
+            void Cover(string name, string leaf, params (string Pool, int Index)[] choices)
+            {
+                var values = (JArray)HistoricSpice.root.SelectToken(leaf, errorWhenNoMatch: true);
+                for (int index = 0; index < values.Count; index++)
+                {
+                    campfireDirectedDraws = choices.ToDictionary(choice => choice.Pool, choice => choice.Index);
+                    campfireDirectedDraws.Add(leaf, index);
+                    Run(name, directedSeed++, leaf + "[" + index + "]");
+                }
+            }
+            foreach (var (index, leaf) in new[] {
+                (3, "anatomicalLocation"), (14, "commonPhrases.stamped"), (18, "commonPhrases.despicable"),
+                (19, "commonPhrases.kind"), (20, "commonPhrases.artful"), (22, "commonPhrases.embraced"),
+                (28, "history.gospels.EarlySultanate.adjective"),
+            })
+                Cover("BaroqueRuins", leaf, ("cooking.ingredient", 1), ("adjectives", index));
+            Cover("BaroqueRuins", "cooking.terrain.BaroqueRuins.someIngredients", ("cooking.ingredient", 0));
+            Cover("NorthSheva", "commonPhrases.ship", ("cooking.ingredient", 0), ("cooking.terrain.NorthSheva.someIngredients", 3),
+                ("history.gospels.EarlySultanate.vehicle", 2));
+            const string Brightsheol = "cooking.terrain.Brightsheol.someIngredients";
+            foreach (var (index, leaf) in new[] {
+                (2, "commonPhrases.hearth"), (4, "commonPhrases.shire"), (6, "instancesOf.tinyBodyPart"),
+                (12, "commonPhrases.farm"), (13, "commonPhrases.kin"), (15, "commonPhrases.mug"),
+            })
+                Cover("Brightsheol", leaf, ("cooking.ingredient", 0), (Brightsheol, 3), ("objectNouns", index));
+            var itemTypes = ((JObject)HistoricSpice.root["itemTypes"]).Properties().Select(item => item.Name).ToArray();
+            for (int i = 0; i < itemTypes.Length; i++)
+                Cover("Brightsheol", "itemTypes." + itemTypes[i], ("cooking.ingredient", 0), (Brightsheol, 3),
+                    ("objectNouns", 1), ("itemTypes", i));
+            Console.WriteLine("Campfire directed draws: " + (directedSeed - 128) + " original nested options reached in the meal description.");
+        }
+        finally
+        {
+            terrain.Tags["Terrain"] = priorTerrain;
+            campfireDirectedDraws = null;
+            fixture.UnpatchAll(fixture.Id);
+            campfireSpicePicks.Clear();
+        }
+        Console.WriteLine("Campfire spice pool audit: native meal descriptions captured their original terrain, weighted picks and random streams.");
+    }
 
     private static bool SkipExpectedMealError(string Context)
-        => Context != "MealIngredient [unknown]" && Context != "Error generating meal description";
+        => Context != "MealIngredient [unknown]" && Context != "Error generating meal description"
+            && !Context.StartsWith("HistoricVariables [Terrain: CampfireTerrainFixture,", StringComparison.Ordinal);
+
+    private sealed class PresetMealEffectsProbe : CookingRecipe
+    {
+        public GameObject AppliedTo;
+        public string BeforeEffects;
+        public bool Plant;
+        public bool Ingredients = true;
+        public int IngredientsUsed;
+
+        public override bool HasPlants() => Plant;
+        public override bool CheckIngredients(bool displayMessage = false) => Ingredients;
+        public override bool UseIngredients(List<GameObject> used)
+        {
+            IngredientsUsed++;
+            return Ingredients;
+        }
+
+        public override bool ApplyEffectsTo(GameObject target, bool showMessage = true)
+        {
+            AppliedTo = target;
+            BeforeEffects = lastPopup;
+            return true;
+        }
+    }
+
+    private sealed class CampfireCookingFixture
+    {
+        public GameObject Player;
+        public bool HasSkill;
+        public int IllDuration;
+        public int TutorialTriggers;
+        public readonly Queue<int> Selections = new();
+        public readonly List<(string Title, string Intro, string[] Options)> Menus = new();
+    }
+
+    private static CampfireCookingFixture cookingFixture;
+
+    private static bool FixtureCookingSkill(GameObject __instance, string Name, ref bool __result)
+    {
+        if (__instance != cookingFixture.Player || Name != "CookingAndGathering")
+            return true;
+        __result = cookingFixture.HasSkill;
+        return false;
+    }
+
+    private static bool FixtureEmptyCookingInventory(ref List<GameObject> __result)
+    {
+        __result = new List<GameObject>();
+        return false;
+    }
+
+    private static bool FixtureRecipeChoice(string Title, string Intro, IReadOnlyList<string> Options, ref int __result)
+    {
+        cookingFixture.Menus.Add((Title, Intro, Options.ToArray()));
+        Check(cookingFixture.Selections.Count > 0, "The stock cook opened an unexpected menu: " + Title);
+        __result = cookingFixture.Selections.Dequeue();
+        return false;
+    }
+
+    private static bool FixtureCookingIllness(GameObject __instance, Effect E, ref bool __result)
+    {
+        if (__instance != cookingFixture.Player || E is not Ill)
+            return true;
+        cookingFixture.IllDuration = E.Duration;
+        __result = true;
+        return false;
+    }
+
+    private static bool FixtureRandomCookingTutorial(string trigger)
+    {
+        Check(trigger == "AteRandom", "The stock campfire raised an unexpected tutorial: " + trigger);
+        cookingFixture.TutorialTriggers++;
+        return false;
+    }
+
+    private static void VerifyCampfireCooking(bool chinese, GameObject player, GameObject fire)
+    {
+        var recipe = new PresetMealEffectsProbe();
+        var campfire = new Campfire { ParentObject = fire };
+        AccessTools.Field(typeof(Campfire), "_presetMeals").SetValue(campfire, new List<CookingRecipe> { recipe });
+        var stomach = new Stomach { ParentObject = player, HungerLevel = 1, CookCount = 3 };
+        player.AddPart(stomach, DoRegistration: false);
+        var fixture = new Harmony("qud.zh.probe.campfire-cooking");
+        var priorRecipes = JournalAPI.RecipeNotes;
+        cookingFixture = new CampfireCookingFixture { Player = player };
+        void Prefix(MethodBase method, string probe) => fixture.Patch(method,
+            prefix: new HarmonyMethod(typeof(QuestPreviewProbe), probe) { priority = Priority.First });
+        try
+        {
+            Prefix(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayUISound)), nameof(SkipConsumedUi));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.HasSkill)), nameof(FixtureCookingSkill));
+            Prefix(AccessTools.Method(typeof(GameObject), nameof(GameObject.ApplyEffect), new[] { typeof(Effect), typeof(GameObject) }), nameof(FixtureCookingIllness));
+            Prefix(AccessTools.Method(typeof(Campfire), nameof(Campfire.GetValidCookingIngredients), Type.EmptyTypes), nameof(FixtureEmptyCookingInventory));
+            Prefix(AccessTools.Method(typeof(Popup), nameof(Popup.PickOption)), nameof(FixtureRecipeChoice));
+            Prefix(AccessTools.Method(typeof(TutorialManager), nameof(TutorialManager.OnTrigger)), nameof(FixtureRandomCookingTutorial));
+            lastPopup = null;
+            string expected = chinese ? "你把这顿饭吃完了。" : "You eat the meal.";
+            const string satiated = "You aren't hungry. Instead, you relax by the warmth of the fire.";
+            const string noSkill = "You don't have the Cooking and Gathering skill.";
+            string rest = chinese ? "你还不饿，便在火堆旁歇息取暖。" : satiated;
+            string unskilled = chinese ? "你没有烹饪与采集技能。" : noSkill;
+            bool Notice(string text) => lastPopup == text && lastPopupLogged;
+            Check(campfire.CookPresetMeal(0) && lastPopup == expected && lastPopupLogged
+                && recipe.AppliedTo == player && recipe.BeforeEffects == expected
+                && stomach.HungerLevel == 0 && stomach.CookCount == 4,
+                "Native preset cooking lost its completion text, logged popup or state changes: " + lastPopup);
+            lastPopup = null;
+            recipe.AppliedTo = null;
+            Check(!campfire.CookPresetMeal(0) && Notice(rest) && recipe.AppliedTo == null && stomach.CookCount == 4,
+                "A satiated cook entered the stock eating branch or did not load its existing translation: " + lastPopup);
+
+            var carnivore = new Carnivorous();
+            player.AddPart(carnivore, DoRegistration: false);
+            try
+            {
+                recipe.Plant = true;
+                stomach.HungerLevel = 1;
+                int seed = Enumerable.Range(0, 100).First(candidate => new Random(candidate).Next(1, 101) <= 50);
+                Stat.Rnd = new Random(seed);
+                Check(campfire.CookPresetMeal(0) && Notice(chinese ? "呃，你觉得有点恶心。" : "Ugh, you feel sick.")
+                    && cookingFixture.IllDuration == 100 && recipe.AppliedTo == null
+                    && stomach.HungerLevel == 1 && stomach.CookCount == 5,
+                    "A carnivore's plant meal changed its rejection text, duration or hunger: " + lastPopup);
+            }
+            finally
+            {
+                player.RemovePart(carnivore);
+                recipe.Plant = false;
+            }
+
+            stomach.HungerLevel = 0;
+            Check(!campfire.CookFromIngredients(random: true) && Notice(rest) && stomach.CookCount == 5,
+                "The satiated ingredient cook lost its original native popup: " + lastPopup);
+            Check(!campfire.CookFromRecipe() && Notice(unskilled), "The recipe skill guard lost its native popup: " + lastPopup);
+            stomach.HungerLevel = 1;
+            Check(!campfire.CookFromIngredients(random: false) && Notice(unskilled) && stomach.CookCount == 5,
+                "The ingredient cook without a skill lost its native popup: " + lastPopup);
+            stomach.HungerLevel = 0;
+            stomach.CookCount = 1;
+            Check(campfire.CookFromIngredients(random: true) && Notice(expected) && stomach.CookCount == 2
+                && stomach.HungerLevel == 0 && cookingFixture.TutorialTriggers == 1,
+                "The original random ingredient cook did not show its completion or changed its state: " + lastPopup);
+
+            cookingFixture.HasSkill = true;
+            stomach.CookCount = 5;
+            Check(!campfire.CookFromRecipe() && Notice(rest), "The satiated recipe cook lost its native popup: " + lastPopup);
+            stomach.HungerLevel = 1;
+            JournalAPI.RecipeNotes = new List<JournalRecipeNote>();
+            Check(!campfire.CookFromRecipe() && Notice(chinese ? "你还没学会任何食谱。" : "You don't know any recipes."),
+                "The empty recipe cookbook lost its native popup: " + lastPopup);
+
+            recipe.DisplayName = recipe.OriginalName = chinese ? "试制餐" : "Fixture meal";
+            recipe.Components = new List<ICookingRecipeComponent>();
+            recipe.Effects = new List<ICookingRecipeResult>();
+            JournalAPI.RecipeNotes.Add(new JournalRecipeNote { Recipe = recipe, Revealed = true });
+            for (int missing = 1; missing <= 2; missing++)
+            {
+                var hidden = new PresetMealEffectsProbe { DisplayName = "Missing " + missing, OriginalName = "Missing " + missing,
+                    Ingredients = false, Components = new List<ICookingRecipeComponent>(), Effects = new List<ICookingRecipeResult>() };
+                JournalAPI.RecipeNotes.Add(new JournalRecipeNote { Recipe = hidden, Revealed = true });
+                cookingFixture.Menus.Clear();
+                cookingFixture.Selections.Enqueue(1);
+                cookingFixture.Selections.Enqueue(-1);
+                Check(!campfire.CookFromRecipe() && cookingFixture.Selections.Count == 0 && cookingFixture.Menus.Count == 2,
+                    "The recipe list did not show and reopen the filtered entries.");
+                var first = cookingFixture.Menus[0];
+                var second = cookingFixture.Menus[1];
+                Check(first.Title == (chinese ? "选择一份食谱" : "Choose a recipe")
+                    && first.Intro == (chinese ? $"{{{{K|< 已隐藏 {missing} 份缺少食材的食谱 >}}}}" : $"{{{{K|< {missing} hidden for missing ingredients >}}}}")
+                    && first.Options.Length == 2 && first.Options[1] == (chinese ? $"显示因缺少食材而隐藏的 {missing} 份食谱"
+                        : $"Show {missing} hidden recipes missing ingredients") && second.Options.Length == missing + 1 && second.Intro == "",
+                    "The stock recipe picker lost its missing count, hint color or reveal order: " + first.Intro + " / " + first.Options.Last());
+            }
+
+            JournalAPI.RecipeNotes.RemoveRange(1, 2);
+            stomach.HungerLevel = 0;
+            stomach.CookCount = 1;
+            cookingFixture.Menus.Clear();
+            cookingFixture.Selections.Enqueue(0);
+            cookingFixture.Selections.Enqueue(0);
+            Check(campfire.CookFromRecipe() && Notice(expected) && recipe.NumTimesCooked == 1 && recipe.IngredientsUsed == 1
+                && recipe.AppliedTo == player && recipe.BeforeEffects == expected && stomach.CookCount == 2 && stomach.HungerLevel == 0
+                && cookingFixture.Menus.Count == 2 && cookingFixture.Menus[1].Options[0] == (chinese ? "烹饪" : "Cook"),
+                "The chosen recipe changed its action, consumption, completion or order: " + lastPopup);
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            JournalAPI.RecipeNotes = priorRecipes;
+            cookingFixture = null;
+            player.RemovePart(stomach);
+        }
+        Console.WriteLine("Campfire cooking routes: original preset, ingredient and recipe guards, missing counts, meal completion and application order.");
+    }
 
     [HarmonyPatch(typeof(ZoneManager), nameof(ZoneManager.GetObjectTypeForZone), new[] { typeof(string) })]
     private static class CampfireTerrainProbe
@@ -90,7 +421,8 @@ internal static partial class QuestPreviewProbe
         }
     }
 
-    private static void VerifyCampfireIngredients(bool chinese, string gameData, string workshop, string cookbookTitle)
+    private static void VerifyCampfireIngredients(bool chinese, string gameData, string workshop, string cookbookTitle,
+        string auditDirectory, string baseStrings)
     {
         const string context = "Campfire RollIngredients random ingredient";
         const string key = "=spice:cooking.ingredient.!random=";
@@ -230,6 +562,26 @@ internal static partial class QuestPreviewProbe
                 {
                     errorHooks.Patch(AccessTools.Method(typeof(MetricsManager), nameof(MetricsManager.LogException)),
                         prefix: new HarmonyMethod(AccessTools.Method(typeof(QuestPreviewProbe), nameof(SkipExpectedMealError))));
+                    var mod = Blank<ModInfo>();
+                    mod.ID = "hallelujahjeff_qud_zh_harmony_preview";
+                    WithProbeStringLayer(chinese, () => new[] { baseStrings }, () =>
+                    {
+                        campfireDraws.Clear();
+                        campfireDestroyed = 0;
+                        campfireObjects["Gas"] = null;
+                        try
+                        {
+                            string[] fallback = Campfire.RollIngredients(3);
+                            Check(fallback.SequenceEqual(new[] { chinese ? "一撮盐" : "a pinch of salt" })
+                                && campfireDraws.SequenceEqual(new[] { "creature", "Book", "Gas" }) && campfireDestroyed == 2,
+                                "The native ingredient lookup failure did not preserve its fallback or cleanup.");
+                        }
+                        finally
+                        {
+                            campfireObjects["Gas"] = gas;
+                        }
+                    }, mod);
+                    System.Console.WriteLine("Campfire stock salt fallback: original failed ingredient selection, cleanup, and bilingual text.");
                     var invalid = new GameObject[] { null };
                     string ingredient = Campfire.RollIngredients(1, invalid)[0];
                     Check(ingredient == (chinese ? "一份无法辨认的食材" + StatusMark : "{invalid ingredient: unknown}"),
@@ -263,10 +615,19 @@ internal static partial class QuestPreviewProbe
                 book.Render.DisplayName = cookbookTitle;
                 string name = cookbookTitle.Replace(StatusMark, "");
                 var served = Enumerable.Range(0, 192).SelectMany(seed => Run(seed).Lines)
-                    .FirstOrDefault(line => line.Contains(name));
+                    .FirstOrDefault(line => line.Contains(name) && line.Contains("撕下来的一页纸"));
                 Check(served != null && !served.Contains(StatusMark),
-                    "The stock ingredient route lost the generated cookbook title or repeated its marker.");
+                    "The stock ingredient route lost the generated cookbook title or repeated its marker: "
+                    + cookbookTitle + " / " + bindings["bookName"] + " / " + served);
             }
+            ReplayCampfireSpicePools(chinese, factory.Blueprints["CampfireTerrainFixture"], auditDirectory);
+            var cookingMod = Blank<ModInfo>();
+            cookingMod.ID = "hallelujahjeff_qud_zh_harmony_preview";
+            WithProbeStringLayer(chinese, () => new[] { baseStrings },
+                () => VerifyCampfireCooking(chinese, player, Named("CampfireCompletionFixture", "fixture campfire")), cookingMod);
+            // Native finalizers inspect the player while the headless harness swaps games.
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
         }
         finally
         {

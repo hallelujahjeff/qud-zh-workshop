@@ -127,6 +127,190 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
+    private sealed class NativeTeleportFixture : IPart
+    {
+        internal Cell Source;
+        internal Cell Target;
+        internal bool Block;
+        internal GameObject Device;
+        internal readonly List<string> Calls = new();
+        internal string Popup;
+        internal bool Logged;
+        internal string Leave;
+        internal string Arrive;
+
+        public override bool FireEvent(Event E)
+        {
+            if (E.ID == "InitiateRealityDistortionTransit")
+            {
+                Check(E.GetGameObjectParameter("Object") == ParentObject && E.GetParameter("Cell") == Target
+                    && E.GetGameObjectParameter("Device") == Device && E.GetGameObjectParameter("Operator") == ParentObject,
+                    "Teleport transit changed its actor, operator, device or target cell.");
+                Calls.Add("transit");
+                return !Block;
+            }
+            if (E.ID == "BeforeTeleport" || E.ID == "AfterTeleport")
+            {
+                bool before = E.ID == "BeforeTeleport";
+                Check(ParentObject.CurrentCell == (before ? Source : Target)
+                    && E.GetParameter(before ? "Cell" : "FromCell") == (before ? Target : Source),
+                    "The stock teleport changed the position at its movement event.");
+                Calls.Add(before ? "before" : "after");
+            }
+            return base.FireEvent(E);
+        }
+    }
+
+    private static NativeTeleportFixture nativeTeleport;
+
+    private static bool CaptureNativeTeleportPopup(string Message, string Title, string Sound, bool CopyScrap, bool Capitalize,
+        bool DimBackground, bool LogMessage, Genkit.Location2D PopupLocation)
+    {
+        Check(nativeTeleport.ParentObject.IsPlayer() && nativeTeleport.ParentObject.CurrentCell == nativeTeleport.Source
+            && Title == null && Sound == "Sounds/UI/ui_notification" && CopyScrap && Capitalize && DimBackground && LogMessage
+            && PopupLocation == null && nativeTeleport.Popup == null, "The original teleport changed its success popup options or order.");
+        nativeTeleport.Calls.Add("popup");
+        nativeTeleport.Popup = Message;
+        nativeTeleport.Logged = LogMessage;
+        return false;
+    }
+
+    private static void CaptureNativeTeleportMove(Physics __instance, Cell TargetCell, string Type, string PreEvent, string PostEvent,
+        int? EnergyCost, bool IgnoreCombat, bool IgnoreGravity, bool UsePopups, string LeaveVerb, string ArriveVerb)
+    {
+        Check(__instance.ParentObject == nativeTeleport.ParentObject && TargetCell == nativeTeleport.Target && Type == "Teleporting"
+            && PreEvent == "BeforeTeleport" && PostEvent == "AfterTeleport" && EnergyCost == 0 && IgnoreCombat && !IgnoreGravity && !UsePopups,
+            "The native teleport changed its movement arguments.");
+        nativeTeleport.Calls.Add("move");
+        nativeTeleport.Leave = LeaveVerb;
+        nativeTeleport.Arrive = ArriveVerb;
+    }
+
+    private static bool CaptureNativeTeleportZone(Zone Z, ref Zone __result)
+    {
+        Check(Z == nativeTeleport.Target.ParentZone && nativeTeleport.ParentObject.CurrentCell == nativeTeleport.Target,
+            "The stock player teleport activated a different zone.");
+        nativeTeleport.Calls.Add("activate-zone");
+        __result = Z;
+        return false;
+    }
+
+    private static bool CaptureNativeTeleportParty()
+    {
+        nativeTeleport.Calls.Add("party-leader");
+        return false;
+    }
+
+    private static void VerifyNativeTeleportNotices(bool chinese, string directory)
+    {
+        var previous = (XRLCore.Core, Gender.Genders, Gender.DefaultNeuter, PronounSet.DefaultPlayer);
+        var fixture = new Harmony("qudzh.verify.native-teleport");
+        void Prefix(MethodBase method, string probe) => fixture.Patch(method,
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), probe)) { priority = Priority.First });
+        var core = Blank<XRLCore>();
+        core.Game = Blank<XRLGame>();
+        var game = core.Game;
+        game.Player = new GamePlayer();
+        game.IntGameState = new Dictionary<string, int>();
+        game.StringGameState = new Dictionary<string, string>();
+        game.RegisteredEvents = EventRegistry.Get();
+        game.ZoneManager = new ZoneManager(game);
+        var origin = new Zone(8, 8) { ZoneID = "JoppaWorld.3.4.1.1.10" };
+        var destination = new Zone(8, 8) { ZoneID = "JoppaWorld.3.4.1.2.10" };
+        game.ZoneManager.CachedZones.Add(origin.ZoneID, origin);
+        game.ZoneManager.CachedZones.Add(destination.ZoneID, destination);
+        GameObject Person(string name, Cell cell, bool visible)
+        {
+            var actor = CookbookObject(name, name);
+            actor.GenderName = "neuter";
+            actor.Physics = new Physics { ParentObject = actor, _CurrentCell = cell, Takeable = false };
+            actor.Render.Visible = visible;
+            cell.Objects.Add(actor);
+            return actor;
+        }
+        try
+        {
+            XRLCore.Core = core;
+            Gender.Genders = new StringMap<Gender> { ["neuter"] = Gender.DefaultNeuter = new Gender("neuter") };
+            PronounSet.DefaultPlayer = new PronounSet(_Subjective: "you", _Objective: "you", _PossessiveAdjective: "your");
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.IsVisible), Type.EmptyTypes), nameof(FixtureArcVisibility));
+            Prefix(AccessTools.DeclaredMethod(typeof(TutorialManager), nameof(TutorialManager.BeforePlayerEnterCell)), nameof(AllowConfiguredTeleport));
+            Prefix(AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.Show)), nameof(CaptureNativeTeleportPopup));
+            Prefix(AccessTools.DeclaredMethod(typeof(Physics), nameof(Physics.ProcessTargetedMove)), nameof(CaptureNativeTeleportMove));
+            Prefix(AccessTools.DeclaredMethod(typeof(ZoneManager), nameof(ZoneManager.SetActiveZone), new[] { typeof(Zone) }), nameof(CaptureNativeTeleportZone));
+            Prefix(AccessTools.DeclaredMethod(typeof(ZoneManager), nameof(ZoneManager.ProcessGoToPartyLeader)), nameof(CaptureNativeTeleportParty));
+            using var rows = new StreamWriter(Path.Combine(directory, "harmony-native-teleport-" + (chinese ? "zh" : "en") + ".jsonl"));
+            foreach (var (route, cross, player, visible, blocked, authored) in new[] {
+                ("cell-visible", false, false, true, false, false), ("cell-hidden", false, false, false, false, false),
+                ("cell-player", false, true, true, false, false), ("cell-blocked", false, false, true, true, false),
+                ("zone-player", true, true, true, false, false), ("zone-authored", true, true, true, false, true),
+                ("zone-blocked", true, true, true, true, false), ("zone-npc", true, false, false, false, false),
+            })
+            {
+                const string custom = "Custom transport!";
+                string name = player || chinese ? "{{Y|旅者}}" : "{{Y|Guide}}";
+                var source = origin.GetCell(3, 2);
+                var target = (cross ? destination : origin).GetCell(4, 3);
+                var actor = Person(name, source, visible);
+                var witness = Person("witness", origin.GetCell(3, 3), true);
+                game.Player._Body = player ? actor : witness;
+                nativeTeleport = new NativeTeleportFixture { ParentObject = actor, Source = source, Target = target, Block = blocked,
+                    Device = CookbookObject("teleport fixture device", "device") };
+                actor.AddPart(nativeTeleport, DoRegistration: false);
+                foreach (string id in new[] { "InitiateRealityDistortionTransit", "BeforeTeleport", "AfterTeleport" })
+                    actor.RegisterPartEvent(nativeTeleport, id);
+                stepOutput.Clear();
+                bool result = cross ? (authored
+                    ? actor.ZoneTeleport(destination.ZoneID, target.X, target.Y, Device: nativeTeleport.Device, DeviceOperator: actor,
+                        SuccessMessage: custom, VisualEffects: false)
+                    : actor.ZoneTeleport(destination.ZoneID, target.X, target.Y, Device: nativeTeleport.Device, DeviceOperator: actor, VisualEffects: false))
+                    : actor.CellTeleport(target, Device: nativeTeleport.Device, DeviceOperator: actor, VisualEffects: false);
+                string popup = cross && player && !blocked ? (authored ? custom : chinese ? "你被传送了！" : "You are transported!") : null;
+                var calls = new List<string> { "transit" };
+                if (!blocked)
+                {
+                    if (popup != null)
+                        calls.Add("popup");
+                    calls.AddRange(new[] { "move", "before" });
+                    if (player && cross)
+                        calls.AddRange(new[] { "activate-zone", "party-leader" });
+                    calls.Add("after");
+                }
+                var log = stepOutput.Select(row => row.Message).ToArray();
+                rows.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { route, result, popup = nativeTeleport.Popup, log,
+                    leave = nativeTeleport.Leave, arrive = nativeTeleport.Arrive, calls = nativeTeleport.Calls, logged = nativeTeleport.Logged,
+                    moved = actor.CurrentCell == target }));
+                Check(result == !blocked && actor.CurrentCell == (blocked ? source : target)
+                    && source.Objects.Contains(actor) == blocked && target.Objects.Contains(actor) == !blocked
+                    && nativeTeleport.Popup == popup && nativeTeleport.Logged == (popup != null) && nativeTeleport.Calls.SequenceEqual(calls),
+                    "The native teleport changed its result, cell, popup or event order: " + route + " / " + string.Join(" / ", nativeTeleport.Calls));
+                if (blocked || player || !visible)
+                    Check(log.Length == 0, "The original teleport emitted in a silent branch: " + route);
+                else
+                    Check(log.SequenceEqual(chinese ? new[] { name + "在北边消失了。" + StatusMark, name + "在东边出现了。" + StatusMark }
+                        : new[] { "The " + name + " to the north appears.", "A " + name + " appears to the east." }),
+                        "The visible original cell teleport lost its name, directions or movement message order: " + string.Join(" / ", log));
+                if (!blocked)
+                {
+                    string leave = chinese ? (cross ? "出现" : "消失") : "appear";
+                    string arrive = chinese && !cross ? "出现" : "appear";
+                    Check(nativeTeleport.Leave == leave && nativeTeleport.Arrive == arrive,
+                        "The original shared movement received unexpected translation or legacy English verbs: " + route);
+                }
+                actor.CurrentCell.Objects.Remove(actor);
+                witness.CurrentCell.Objects.Remove(witness);
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            nativeTeleport = null;
+            stepOutput.Clear();
+            (XRLCore.Core, Gender.Genders, Gender.DefaultNeuter, PronounSet.DefaultPlayer) = previous;
+        }
+        Console.WriteLine("Native teleport notices: cell departure and arrival, cross-zone popup, actual movement, rejection and visibility.");
+    }
+
     private static void VerifyRecoilers(bool chinese, XRLCore core, string catalog)
     {
         const string mark = "〔第2轮〕";

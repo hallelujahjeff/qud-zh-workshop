@@ -24,6 +24,8 @@ REALITY_INTERDICT = "QudL10n.RightPanelLog.RealityInterdict"
 REALITY_INTERDICT_KEYS = {(REALITY_INTERDICT, region + variant) for region in ("Local", "Distant", "Dual")
                          for variant in ("", "WithPurpose")}
 DAMAGE_TYPES_XML = "DamageTypes.zh.xml"
+BLUEPRINT_DAMAGE = "QudNativeReview Damage Message"
+DAMAGE_FIELDS = ("message", "messageWithOrigin", "terseMessage", "terseMessageWithOrigin")
 GAS_TYPES = {
     "AcidGas": ("acid", "酸"),
     "DefoliantGas": ("defoliant", "脱叶剂"),
@@ -39,6 +41,19 @@ DAMAGE_FRAMES = {(DAMAGE, source + "." + kind)
                                 "AcidJet", "Gas", "Spacetime", "Discharge", "Defibrillator", "DefibMod",
                                 "Detail", "Explosion", "Neutron", "Thorns", "Reflection", "Pummeling")
                  for kind in ("Fragment", "Positive", "Zero")}
+ARCHIVED_DAMAGE_CAUSES = {
+    "Poison": ("013184", "from =sourcePossessive= {{g|poison}}!"),
+    "HulkHoney": ("013182", "from the {{G|hulk}} {{w|honey}}!"),
+    "CryogenicMist": ("013327", "from the {{icy|cryogenic mist}}."),
+    "MachinePress": ("013469", "from being crushed by a machine press."),
+    "WallFlame": ("013484", "from a {{fiery|jet of flames}}!"),
+    "ShieldSlam": ("013512", "from =sourcePossessive= shield slam!"),
+}
+ARCHIVED_DAMAGE_VARIANTS = {
+    "Fragment": "",
+    "Positive": "=victimName= =takeVerb= =amountText= =damageType= ",
+    "Zero": "=victimName= =takeVerb= no damage ",
+}
 FIXED = {
     "You were destroyed": "Destroyed",
     "You were obliterated": "Obliterated",
@@ -99,6 +114,20 @@ def add(catalog, merged):
         "Zero": "=target=没有因=cause=受到伤害。",
     }.items():
         ET.SubElement(root, "string", Context=SOURCES, ID=key, Value=text + MARK, QudL10nScoped="true")
+    for key in ("Positive", "Zero"):
+        scope = DAMAGE + ".Generic"
+        text = CLEAN.sub("", value(inputs[scope, key]))
+        ET.SubElement(root, "string", Context=scope, ID=key, Value=text + MARK, QudL10nScoped="true")
+    for cause, (loc, fragment) in ARCHIVED_DAMAGE_CAUSES.items():
+        for shape, prefix in ARCHIVED_DAMAGE_VARIANTS.items():
+            frame = CLEAN.sub("", value(inputs[f"QudL10n.LOC-{loc}", prefix + fragment]))
+            frame = (frame.replace("=victimName|reviewZhReference=", "=target=")
+                     .replace("=sourcePossessive|reviewZhPossessive=", "=owner=")
+                     .replace(" =amountText= 点", "=amount=点")
+                     .replace("=damageType|reviewZhDamageType=", "=type|reviewZhDamageType=")
+                     .replace("{{G|巨力}}{{w|蜂蜜}}", "{{G|巨躯}}{{w|蜂蜜}}"))
+            ET.SubElement(root, "string", Context=DAMAGE, ID=f"{cause}.{shape}",
+                          Value=frame + MARK, QudL10nScoped="true")
     for (scope, key), node in inputs.items():
         if scope in {RUN_OVER, FABRICATION_ACTION, "FabricateFromSelf Ability DisplayName"} and (scope, key) not in existing:
             ET.SubElement(root, "string", Context=scope, ID=key, Value=CLEAN.sub("", value(node)) + MARK,
@@ -189,4 +218,22 @@ def damage_message_overlay(merged, stock):
                        ("messageWithOrigin", "=origin.name|reviewZhReference|reviewZhWithoutMark=的")):
         ET.SubElement(node, tag).text = ("=target.name|reviewZhReference|reviewZhWithoutMark=因" + owner + "生命汲取"
                                         + "=amount.absOrEmpty|wrap:受到:点伤害|after::没有受到伤害=。" + MARK)
+    migrated = 0
+    for name, original in originals.items():
+        if name in GAS_TYPES or name == "LifeDrain":
+            continue
+        messages = [(tag, original.findtext(tag)) for tag in DAMAGE_FIELDS if original.find(tag) is not None]
+        if not messages:
+            continue
+        node = ET.SubElement(overlay, "damage", Name=name, Load="Merge")
+        for tag, raw in messages:
+            template = CLEAN.sub("", value(inputs[BLUEPRINT_DAMAGE, raw]))
+            template = (template
+                        .replace("|reviewZhReference=", "|reviewZhReference|reviewZhWithoutMark=")
+                        .replace("=origin.the.name's.item:reviewZh#source=", "=origin.reviewZhDamageItem=")
+                        .replace(" =amount= 点", "=amount=点"))
+            ET.SubElement(node, tag).text = template.rstrip() + MARK
+            migrated += 1
+    if migrated != 33:
+        raise ValueError(f"Expected 33 remaining archive damage fields, found {migrated}")
     return ET.tostring(overlay, encoding="utf-8", xml_declaration=True)

@@ -4,11 +4,13 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Xml.Linq;
+using ConsoleLib.Console;
 using HarmonyLib;
 using XRL;
 using XRL.Blueprints;
 using XRL.Collections;
 using XRL.Core;
+using XRL.Liquids;
 using XRL.Rules;
 using XRL.UI;
 using XRL.World;
@@ -20,6 +22,220 @@ using XRL.World.Tinkering;
 internal static partial class QuestPreviewProbe
 {
     private static (string Gate, string Prompt, DialogResult Choice, int EnergyCalls, int DestroyCalls) repair;
+
+    private static (GameObject Platform, string Text, string[] Choices, int Choice, int Charge, int Moves, int Drams) vehicleDevice;
+
+    private static bool VehicleDeviceReady(ref ActivePartStatus __result)
+    {
+        __result = ActivePartStatus.Operational;
+        return false;
+    }
+
+    private static bool VehicleDevicePlatform(ref GameObject __result)
+    {
+        __result = vehicleDevice.Platform;
+        return false;
+    }
+
+    private static bool CaptureVehicleDeviceFailure(string __0)
+    {
+        vehicleDevice.Text = __0;
+        return false;
+    }
+
+    private static bool CaptureVehicleDevicePicker(string Title, IReadOnlyList<string> Options,
+        IReadOnlyList<char> Hotkeys, bool AllowEscape, ref int __result)
+    {
+        vehicleDevice.Text = Title;
+        vehicleDevice.Choices = Options.ToArray();
+        Check(AllowEscape && Hotkeys.SequenceEqual(Enumerable.Range('a', Options.Count).Select(i => (char)i)),
+            "The native vehicle picker changed its hotkeys or cancellation.");
+        __result = vehicleDevice.Choice;
+        return false;
+    }
+
+    private static bool VehicleDeviceCharge(ref bool __result)
+    {
+        vehicleDevice.Charge++;
+        __result = true;
+        return false;
+    }
+
+    private static bool VehicleDeviceSunslag(int drams, string liquidType, ref bool __result)
+    {
+        Check(drams == 1 && liquidType == "sunslag", "The original vehicle restoration cost changed.");
+        vehicleDevice.Drams += drams;
+        __result = true;
+        return false;
+    }
+
+    private static bool VehicleDeviceMove(GameObject __instance, Cell targetCell, bool UsePopups, ref bool __result)
+    {
+        Check(vehicleDevice.Charge == 1 && targetCell == vehicleDevice.Platform.CurrentCell && !UsePopups,
+            "The original recall changed its destination, charge order or popup flag.");
+        vehicleDevice.Moves++;
+        __instance.Physics._CurrentCell = targetCell;
+        __result = true;
+        return false;
+    }
+
+    private static bool VehicleDeviceRender(ref Visual __result)
+    {
+        __result = default;
+        return false;
+    }
+
+    private static void VerifyNativeVehicleDeviceTerms(bool chinese, string stock, string bundle, string directory, XRLGame game)
+    {
+        const string blueprintId = "Reshaping Nook";
+        var blueprint = LoadConfiguredNotices(chinese, stock, Path.Combine(bundle, "QudZhBase.Objects.xml"),
+            new HashSet<string> { blueprintId })[blueprintId];
+        string noun = blueprint.NamedNodes("property").Single(row => row.Key == "VehicleTerm").Value.Attributes["Value"];
+        Check(noun == (chinese ? "魔像" : "golem"), "The native blueprint did not load the language-specific vehicle term.");
+        var factory = (Factory)AccessTools.Field(AccessTools.Inner(typeof(InventoryActionBlueprint), "InternalFactory"), "Instance").GetValue(null);
+        foreach (string path in new[] { Path.Combine(stock, "InventoryActions.xml"), Path.Combine(bundle, "QudZhBase.InventoryActions.xml") }
+                     .Take(chinese ? 2 : 1))
+        {
+            using var stream = File.OpenRead(path);
+            using var reader = new BlueprintReader(stream, factory);
+            reader.MoveToContent();
+            reader.ReadBlueprint(factory);
+        }
+        factory.Finish();
+
+        var fixture = new Harmony("qudzh.verify.native.vehicle.terms");
+        void Hook(MethodBase method, string name) => fixture.Patch(method,
+            prefix: new HarmonyMethod(typeof(QuestPreviewProbe), name) { priority = Priority.First });
+        string Text(string zh, string en) => chinese ? zh : en;
+        var zone = new Zone(8, 8) { ZoneID = "JoppaWorld.3.3.1.1.10" };
+        GameObject Item(string id, string label, Cell cell = null)
+        {
+            var item = CookbookObject(id, label);
+            item.Physics = new Physics { ParentObject = item, _CurrentCell = cell };
+            item.GenderName = "neuter";
+            item.PronounSetName = "";
+            return item;
+        }
+        var actor = Item("Vehicle fixture pilot", "pilot", zone.GetCell(0, 0));
+        var platform = Item("Vehicle fixture platform", Text("{{G|平台}}", "{{G|platform}}"), zone.GetCell(2, 2));
+        var destination = new ZoneManager(game);
+        var previous = (game.Player._Body, game.ZoneManager, VehicleRecord._All, Gender.Genders, PronounSet.DefaultPlayer);
+        var liquidRegistry = AccessTools.DeclaredField(typeof(LiquidVolume), "_Liquids");
+        var previousLiquids = liquidRegistry.GetValue(null);
+        string liquidFile = chinese ? Path.Combine(bundle, "QudZhBase.Liquids.xml") : Path.Combine(stock, "Liquids.xml");
+        var sunslagBlueprint = Blank<LiquidBlueprint>();
+        sunslagBlueprint.DisplayName = XElement.Load(liquidFile).Elements("liquid")
+            .Single(node => (string)node.Attribute("Name") == "Sunslag").Element("displayName").Value;
+        var sunslag = new BaseLiquid { ID = "sunslag", Blueprint = sunslagBlueprint };
+        var previousNativeLine = lastThreat;
+        var previousNativeOptions = lastThreatOptions;
+        using var output = new StreamWriter(Path.Combine(directory, "harmony-native-vehicle-device-" + (chinese ? "zh" : "en") + ".jsonl"));
+        void Record(string test, string shown) => output.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { test, shown }));
+        try
+        {
+            game.Player._Body = actor;
+            game.ZoneManager = destination;
+            liquidRegistry.SetValue(null, new StringMap<BaseLiquid> { [sunslag.ID] = sunslag });
+            VehicleRecord._All = new Dictionary<string, VehicleRecord>();
+            Gender.Genders = new XRL.Collections.StringMap<Gender> { ["neuter"] = new Gender("neuter") };
+            PronounSet.DefaultPlayer = new PronounSet(_Subjective: "you", _Objective: "you", _PossessiveAdjective: "your");
+            Hook(AccessTools.DeclaredMethod(typeof(IActivePart), nameof(IActivePart.GetActivePartStatus)), nameof(VehicleDeviceReady));
+            Hook(AccessTools.DeclaredMethod(typeof(IActivePart), nameof(IActivePart.GetActivePartFirstSubject), Type.EmptyTypes), nameof(VehicleDevicePlatform));
+            Hook(AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.ShowFail), new[] { typeof(string), typeof(bool), typeof(bool), typeof(bool) }), nameof(CaptureVehicleDeviceFailure));
+            Hook(AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.PickOption)), nameof(CaptureVehicleDevicePicker));
+            Hook(AccessTools.DeclaredMethod(typeof(IActivePart), nameof(IActivePart.ConsumeCharge), new[] { typeof(int?), typeof(int?) }), nameof(VehicleDeviceCharge));
+            Hook(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.UseDrams)), nameof(VehicleDeviceSunslag));
+            Hook(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.TeleportTo)), nameof(VehicleDeviceMove));
+            Hook(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.RenderForUI)), nameof(VehicleDeviceRender));
+            Hook(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.TeleportSwirl)), nameof(SkipConsumedUi));
+            Hook(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.RestorePristineHealth)), nameof(SkipConsumedUi));
+            Hook(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.DustPuff)), nameof(SkipConsumedUi));
+            var legacyRecall = AccessTools.GetDeclaredMethods(typeof(IComponent<GameObject>)).Single(method => method.Name == "DidXToY"
+                && method.GetParameters()[1].ParameterType == typeof(string));
+            Hook(legacyRecall, nameof(SkipConsumedUi));
+
+            foreach (var (sample, id, term) in new[] { ("stock", blueprintId, noun), ("custom-golem", "Custom depot", "golem"),
+                         ("custom-colored", "Custom depot", "{{C|sky skiff}}") })
+            {
+                var device = Item(id, "depot");
+                device.SetStringProperty("VehicleTerm", term);
+                var recall = InitializeConfiguredPart(blueprint, new VehicleRecall { ParentObject = device });
+                var repairPart = InitializeConfiguredPart(blueprint, new VehicleRepair { ParentObject = device });
+                void Menu(IPart part, string command, char key, string zh, string en)
+                {
+                    var menu = new GetInventoryActionsEvent { Actor = actor, Object = device };
+                    part.HandleEvent(menu);
+                    var action = menu.Actions[command];
+                    Check(action.Command == command && action.Key == key && action.Display == Text(zh + term + StatusMark, en + term),
+                        "The native vehicle menu lost its command, key or specific noun: " + action.Display);
+                    Record(sample + "-" + command, action.Display);
+                }
+                Menu(recall, "RecallVehicle", 'c', "召回", "recall ");
+                Menu(repairPart, "RepairVehicle", 'r', "修理", "repair ");
+
+                var recallEvent = new InventoryActionEvent { Actor = actor, Item = device, Command = "RecallVehicle" };
+                var repairEvent = new InventoryActionEvent { Actor = actor, Item = device, Command = "RepairVehicle" };
+                void Failure(string scenario, GameObject anchor, Func<bool> run, string expected)
+                {
+                    vehicleDevice = (anchor, null, null, -1, 0, 0, 0);
+                    Check(!run() && vehicleDevice.Text == expected && vehicleDevice.Charge == 0 && vehicleDevice.Drams == 0,
+                        "Wrong native vehicle failure: " + scenario + " / " + vehicleDevice.Text + " expected " + expected);
+                    Record(sample + "-" + scenario, vehicleDevice.Text);
+                }
+                Failure("no-place", null, () => recall.HandleEvent(recallEvent),
+                    Text("没有可供" + term + "返回的地点。", "There is nowhere for the " + term + " to be recalled to."));
+                Failure("no-record", platform, () => recall.HandleEvent(recallEvent),
+                    Text("你没有可召回的" + term + "。", "You have no " + term + " to recall."));
+                Failure("no-repair-target", platform, () => repairPart.HandleEvent(repairEvent),
+                    Text("{{G|平台}}处没有" + term + "。", "There is no " + term + " on " + platform.the + platform.DisplayName + "."));
+
+                if (sample != "stock")
+                    continue;
+                var oldVehicle = Item("Vehicle fixture wreck", Text("{{Y|魔像}}", "{{Y|golem}}"));
+                var activeVehicle = Item("Vehicle fixture runner", Text("{{C|载具}}", "{{C|crawler}}"), zone.GetCell(5, 5));
+                VehicleRecord._All.Add("wreck", new VehicleRecord { ID = "wreck", OwnerID = "Player", Blueprint = recall.RequiredBlueprint, Type = recall.RequiredType });
+                VehicleRecord._All.Add("runner", new VehicleRecord { ID = "runner", OwnerID = "Player", Blueprint = recall.RequiredBlueprint, Type = recall.RequiredType });
+                void StartPick(int choice)
+                {
+                    destination.CachedObjects["wreck"] = oldVehicle;
+                    destination.CachedObjects["runner"] = activeVehicle;
+                    vehicleDevice = (platform, null, null, choice, 0, 0, 0);
+                }
+                StartPick(-1);
+                Check(!recall.HandleEvent(recallEvent) && vehicleDevice.Text == Text("选择要召回的魔像", "Choose a golem to recall")
+                    && vehicleDevice.Choices.Length == 2 && vehicleDevice.Choices[0].Contains(Text("已毁", "destroyed"))
+                    && vehicleDevice.Choices[0].Contains(sunslag.GetName(), StringComparison.Ordinal)
+                    && vehicleDevice.Choices[1].Contains(activeVehicle.DisplayName) && vehicleDevice.Charge == 0 && vehicleDevice.Moves == 0,
+                    "The native vehicle picker changed its title, order, or cancel behavior: " + vehicleDevice.Text);
+                Record("picker-cancel", vehicleDevice.Text);
+                foreach (var (choice, selected, test) in new[] { (1, activeVehicle, "transported"), (0, oldVehicle, "reshaped") })
+                {
+                    StartPick(choice);
+                    lastThreat = null;
+                    var action = new InventoryActionEvent { Actor = actor, Item = device, Command = "RecallVehicle" };
+                    recall.HandleEvent(action);
+                    string en = selected.Does("are") + (choice == 1 ? " transported to " : " reshaped at ") + platform.the + platform.DisplayName + "!";
+                    string zh = selected.DisplayName + (choice == 1 ? "被传送到了" : "在") + platform.DisplayName + (choice == 1 ? "处！" : "处重塑了！");
+                    Check(lastThreat == Text(zh, en) && selected.CurrentCell == platform.CurrentCell && action.InterfaceExitRequested()
+                        && vehicleDevice.Drams == (choice == 0 ? 1 : 0) && vehicleDevice.Moves == 1,
+                        "The native recall changed its success log, destination, cost or interface flag: " + lastThreat + " expected " + Text(zh, en));
+                    Record(test, lastThreat);
+                }
+                VehicleRecord._All.Clear();
+                destination.CachedObjects.Clear();
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            liquidRegistry.SetValue(null, previousLiquids);
+            (game.Player._Body, game.ZoneManager, VehicleRecord._All, Gender.Genders, PronounSet.DefaultPlayer) = previous;
+            lastThreat = previousNativeLine;
+            lastThreatOptions = previousNativeOptions;
+            vehicleDevice = default;
+        }
+        Console.WriteLine("Native vehicle device: loaded blueprint noun, recall and repair menus, failures, cancel, transport and reshape.");
+    }
 
     private static void VerifyStockEquipmentMenus(bool chinese, GameObject player)
     {
@@ -308,6 +524,7 @@ internal static partial class QuestPreviewProbe
                 Check(deactivate.Command == command && deactivate.Key == 'a' && deactivate.Display == (chinese ? "关闭" + StatusMark : "deactivate"),
                     "The stock power-switch XML action did not preserve its command and localized label: " + command);
             }
+            Console.WriteLine("Inventory blueprint action archive: three original cooking and three deactivation rows, commands, color and authored fallback.");
             var menu = new OwnerGetInventoryActionsEvent { Actor = player, Object = item };
             skill.HandleEvent(menu);
             var action = menu.Actions?["RepairOnActor"];

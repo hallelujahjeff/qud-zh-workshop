@@ -36,6 +36,91 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             => NativeParameterReplacers.StripRoundMarks(NarrativeDisplayPatch.OwnedReference(text));
     }
 
+    [HarmonyPatch(typeof(Persuasion_Berate), nameof(Persuasion_Berate.HandleEvent), new[] { typeof(CommandEvent) })]
+    internal static class BerateRangeNoticePatch
+    {
+        private const string Prefix = "That is out of range! (";
+        private const string Suffix = " squares)";
+        private const string Scope = "QudL10n.LOC-014746";
+
+        internal static string Range(string prefix, string distance, string suffix)
+            => ClassicInterfaceText.Find(Scope, Prefix + "=range=" + Suffix) is string template
+                ? template.StartReplace().SetArgument("range", distance).ToString()
+                : string.Concat(prefix, distance, suffix);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            var format = AccessTools.DeclaredMethod(typeof(int), nameof(ToString), Type.EmptyTypes);
+            var fail = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Fail), new[] { typeof(string) });
+            var maximum = AccessTools.DeclaredField(typeof(Persuasion_Berate), "VOCAL_RANGE");
+            int[] sites = Enumerable.Range(6, code.Count - 7).Where(i => code[i - 6].LoadsConstant(Prefix)
+                && code[i - 5].LoadsField(maximum) && code[i - 2].Calls(format)
+                && code[i - 1].LoadsConstant(Suffix) && code[i].Calls(concat) && code[i + 1].Calls(fail)).ToArray();
+            if (sites.Length == 1)
+                code[sites[0]].operand = AccessTools.DeclaredMethod(typeof(BerateRangeNoticePatch), nameof(Range));
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(Persuasion_MenacingStare), nameof(Persuasion_MenacingStare.PickStare))]
+    internal static class MenacingStareRangePatch
+    {
+        private const string Prefix = "That is out of range! (";
+
+        private static string Range(string original, int maximum)
+        {
+            string key = maximum == 1 ? "That is out of range! (=range= square)" : "That is out of range! (=range= squares)";
+            return ClassicInterfaceText.Find("QudL10n.LOC-014750", key) is string template
+                ? template.StartReplace().SetArgument("range", maximum).ToString() : original;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            var fail = AccessTools.Method(typeof(GameObject), nameof(GameObject.Fail), new[] { typeof(string) });
+            int[] sites = Enumerable.Range(2, code.Count - 3).Where(i => code[i].Calls(concat) && code[i + 1].Calls(fail)
+                && code[i - 2].LoadsConstant(")") && code.Take(i).Count(op => op.LoadsConstant(Prefix)) == 1).ToArray();
+            if (sites.Length == 1)
+                code.InsertRange(sites[0] + 1, new[] { new CodeInstruction(OpCodes.Ldarg_3),
+                    CodeInstruction.Call(typeof(MenacingStareRangePatch), nameof(Range)) });
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(Persuasion_Proselytize), nameof(Persuasion_Proselytize.AttemptProselytization))]
+    internal static class AlreadyProselytizedNoticePatch
+    {
+        private const string Prefix = "You have already proselytized ";
+        private const string Key = "You have already proselytized =target.exactDefiniteName=.";
+
+        private static string Notice(string prefix, string nativeName, string suffix)
+        {
+            string template = ClassicInterfaceText.Find("QudL10n.LOC-014751", Key);
+            // The original call has already resolved the definite name and its display attributes.
+            return template == null ? string.Concat(prefix, nativeName, suffix)
+                : template.Replace("=target.exactDefiniteName", "=target", StringComparison.Ordinal)
+                    .StartReplace().SetArgument("target", nativeName).ToString();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            var fail = AccessTools.Method(typeof(GameObject), nameof(GameObject.Fail), new[] { typeof(string) });
+            int start = code.FindIndex(op => op.LoadsConstant(Prefix));
+            if (start < 0 || code.Count(op => op.LoadsConstant(Prefix)) != 1)
+                return code;
+            int site = code.FindIndex(start + 1, op => op.Calls(concat));
+            if (site > start + 2 && site + 1 < code.Count && code[site - 1].LoadsConstant(".") && code[site + 1].Calls(fail)
+                && code[site - 2].operand is MethodInfo name && name.DeclaringType == typeof(GameObject) && name.Name == nameof(GameObject.t))
+                code[site].operand = AccessTools.DeclaredMethod(typeof(AlreadyProselytizedNoticePatch), nameof(Notice));
+            return code;
+        }
+    }
+
     [HarmonyPatch]
     internal static class MissingLimbsDisplayPatch
     {
@@ -144,13 +229,37 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private const string Prefix = "QudL10n.RightPanelLog.";
         private const string GasScope = Prefix + "BlowAwayGas";
         private static readonly MethodInfo Cocoon = AccessTools.DeclaredMethod(typeof(TimeCubeProtection), nameof(TimeCubeProtection.IncrementHarm));
+        private static readonly MethodInfo RangedDeflection = AccessTools.DeclaredMethod(typeof(CancelRangedAttacks),
+            nameof(CancelRangedAttacks.HandleEvent), new[] { typeof(DefenderMissileHitEvent) });
+        private static readonly MethodInfo DamageTeleport = AccessTools.DeclaredMethod(typeof(RandomLongRangeTeleportOnDamage), "PerformTeleport");
+        private static readonly Type ObjectRef = typeof(GameObject).MakeByRefType();
+        private static readonly Type BoolRef = typeof(bool).MakeByRefType();
+        private const string ProjectileObstruction = "QudNativeReview TreatAsSolid Message";
         private static readonly Dictionary<MethodBase, (string Scope, int Sites)> Routes = new()
         {
             [Cocoon] = (Prefix + "TimeCubeProtection", 1),
+            [RangedDeflection] = ("QudNativeReview CancelRangedAttacks Message", 1),
+            [DamageTeleport] = ("QudNativeReview RandomLongRangeTeleportOnDamage Message", 1),
             [AccessTools.DeclaredMethod(typeof(DestroyOnUnequip), nameof(DestroyOnUnequip.HandleEvent), new[] { typeof(UnequippedEvent) })]
                 = ("DestroyOnUnequip Default Message", 1),
             [AccessTools.DeclaredMethod(typeof(LifeSaver), nameof(LifeSaver.CheckLifeSaverActivation))]
                 = ("QudNativeReview LifeSaver Message", 2),
+            [AccessTools.DeclaredMethod(typeof(NephalProperties), nameof(NephalProperties.HandleEvent), new[] { typeof(TookDamageEvent) })]
+                = ("QudNativeReview NephalProperties PhaseMessage", 1),
+            [AccessTools.DeclaredMethod(typeof(SplitOnDeath), nameof(SplitOnDeath.Split))]
+                = ("QudNativeReview SplitOnDeath Message", 1),
+            [AccessTools.DeclaredMethod(typeof(TreatAsSolid), nameof(TreatAsSolid.Match), new[] {
+                typeof(Cell), typeof(GameObject), ObjectRef, BoolRef, BoolRef, typeof(GameObject), typeof(GameObject),
+                typeof(GameObject), typeof(bool), typeof(bool), typeof(bool),
+            })] = (ProjectileObstruction, 1),
+            [AccessTools.DeclaredMethod(typeof(TreatAsSolid), nameof(TreatAsSolid.Match), new[] {
+                typeof(GameObject), typeof(GameObject), BoolRef, BoolRef, typeof(GameObject), typeof(GameObject),
+                typeof(GameObject), typeof(bool), typeof(bool), typeof(bool), typeof(Cell),
+            })] = (ProjectileObstruction, 1),
+            [AccessTools.DeclaredMethod(typeof(TreatAsSolid), nameof(TreatAsSolid.Match), new[] {
+                typeof(GameObject), typeof(GameObject), typeof(GameObject), typeof(GameObject), typeof(GameObject),
+                typeof(bool), typeof(bool), typeof(bool), typeof(Cell),
+            })] = (ProjectileObstruction, 1),
             [AccessTools.DeclaredMethod(typeof(PortableWall), nameof(PortableWall.HandleEvent), new[] { typeof(InventoryActionEvent) })]
                 = ("PortableWall default Message", 1),
             [AccessTools.DeclaredMethod(typeof(PortableWall), "ExamineFailure")]
@@ -171,7 +280,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             var code = instructions.ToList();
             var (scope, count) = Routes[__originalMethod];
-            bool startsBuilder = __originalMethod == Cocoon;
+            bool startsBuilder = __originalMethod == Cocoon || __originalMethod == RangedDeflection || __originalMethod == DamageTeleport;
             var stock = startsBuilder
                 ? AccessTools.Method(typeof(GameText), nameof(GameText.StartReplace), new[] { typeof(string) })
                 : AccessTools.Method(typeof(GameText), nameof(GameText.VariableReplace),
@@ -671,29 +780,36 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static string Literal(string original, string key) => Render(original, key);
 
-        private static string Pair(string subject, string suffix, string key)
+        private static string Pair(string subject, string suffix, string key, GameObject target)
         {
-            if (!QuestText.IsChinese || string.IsNullOrEmpty(subject))
+            if (!QuestText.IsChinese)
+                return string.Concat(subject, suffix);
+            if (target != null)
+                return Render(string.Concat(subject, suffix), key, CreatureNoticeText.VisibleActor(target));
+            if (string.IsNullOrEmpty(subject))
                 return string.Concat(subject, suffix);
             int last = subject.LastIndexOf(' ');
             string name = last > 0 && subject[(last + 1)..] is "is" or "are" or "resist" or "resists" ? subject[..last] : null;
             return Render(string.Concat(subject, suffix), key, name);
         }
 
-        private static string Triple(string prefix, string name, string suffix, string key)
+        private static string Triple(string prefix, string name, string suffix, string key, GameObject target)
         {
             const string slam = " shield slam";
             string original = string.Concat(prefix, name, suffix);
             if (QuestText.IsChinese && key == "ResistPlayer")
             {
+                if (target != null)
+                    return Render(original, key, NarrativeDisplayPatch.ArchiveActionActor(target));
                 if (name == null || !name.EndsWith(slam, StringComparison.Ordinal))
                     return original;
                 name = name[..^slam.Length];
             }
-            return Render(original, key, name);
+            return Render(original, key, QuestText.IsChinese && target != null ? CreatureNoticeText.VisibleActor(target) : name);
         }
 
-        private static string Several(string[] parts, string key) => Render(string.Concat(parts), key, parts[1]);
+        private static string Several(string[] parts, string key, GameObject target) => Render(string.Concat(parts), key,
+            QuestText.IsChinese && target != null ? CreatureNoticeText.VisibleActor(target) : parts[1]);
 
         [HarmonyPriority(Priority.First)]
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
@@ -724,7 +840,19 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 if (edit.Arity == 0)
                     code.Insert(edit.Index, new CodeInstruction(OpCodes.Call, method));
                 else
+                {
                     code[edit.Index].operand = method;
+                    bool cudgelTarget = original.MetadataToken == CudgelSlam
+                        && edit.Key is "CannotSlam" or "SlamReach" or "NotStrongEnough" or "DoorOpen";
+                    if (edit.Key == "ResistPlayer")
+                        code.InsertRange(edit.Index, new[] {
+                            CodeInstruction.LoadArgument(0),
+                            new CodeInstruction(OpCodes.Callvirt, AccessTools.PropertyGetter(typeof(IPart), nameof(IPart.ParentObject))),
+                        });
+                    else
+                        code.Insert(edit.Index, new CodeInstruction(cudgelTarget ? OpCodes.Ldarg_3
+                            : edit.Key == "ResistTarget" ? OpCodes.Ldarg_1 : OpCodes.Ldnull));
+                }
                 code.Insert(edit.Index, new CodeInstruction(OpCodes.Ldstr, edit.Key));
             }
             return code;
@@ -1066,20 +1194,55 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
-    [HarmonyPatch(typeof(IExamineEvent), "ProcessIdentify")]
+    [HarmonyPatch]
     internal static class IdentificationPopupPatch
     {
+        private const string DestroyedScope = "QudL10n.RightPanelLog.LOC-000820";
+
+        private sealed class ItemNames
+        {
+            internal string Prior;
+            internal string Known;
+        }
+
+        private static readonly ConditionalWeakTable<IExamineEvent, ItemNames> snapshots = new();
+
+        [HarmonyPatch(typeof(IExamineEvent), nameof(IExamineEvent.Reset))]
+        [HarmonyPostfix]
+        private static void Forget(IExamineEvent __instance) => snapshots.Remove(__instance);
+
+        [HarmonyPatch(typeof(IExamineEvent), "Setup")]
+        [HarmonyPostfix]
+        private static void Snapshot(IExamineEvent __instance)
+        {
+            snapshots.Remove(__instance);
+            var item = __instance.Item;
+            if (item != null && ClassicInterfaceText.Find(DestroyedScope, "Statement") != null)
+                snapshots.Add(__instance, new ItemNames { Prior = item.DisplayNameSingle, Known = item.GetDisplayName(AsIfKnown: true, Single: true) });
+        }
+
         private static string Present(string original, IExamineEvent examination, bool destroyed)
         {
             if (!QuestText.IsChinese)
                 return original;
-            string prior = destroyed ? CombatNoticeText.Reference(examination.PriorDesc) : examination.Item.DisplayNameSingle;
-            string known = destroyed ? CombatNoticeText.Reference(examination.KnownDesc)
-                : examination.Item.GetDisplayName(AsIfKnown: true, Single: true);
-            return CharacterSheetText.Frame(destroyed ? "QudL10n.RightPanelLog.LOC-000820" : "QudL10n.RightPanelLog.LOC-000819",
+            string prior, known;
+            if (destroyed)
+            {
+                snapshots.TryGetValue(examination, out var saved);
+                prior = saved?.Prior ?? CombatNoticeText.Reference(examination.PriorDesc);
+                known = saved?.Known ?? CombatNoticeText.Reference(examination.KnownDesc);
+            }
+            else
+            {
+                prior = examination.Item.DisplayNameSingle;
+                known = examination.Item.GetDisplayName(AsIfKnown: true, Single: true);
+            }
+            return CharacterSheetText.Frame(destroyed ? DestroyedScope : "QudL10n.RightPanelLog.LOC-000819",
                 "Statement", ("priorName", prior), ("knownName", known)) ?? original;
         }
 
+        [HarmonyPatch(typeof(IExamineEvent), "ProcessIdentify")]
+        [HarmonyTranspiler]
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
             var code = instructions.ToList();
@@ -1145,10 +1308,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (!QuestText.IsChinese)
                 return original;
-            string item = CombatNoticeText.Reference(CombatNoticeText.Name(part.ParentObject));
             string target = CombatNoticeText.Actor(examine.Actor);
             if (part is EquipStatBoost)
-                return CharacterSheetText.Frame("QudL10n.RightPanelLog.LOC-003750", "Malfunction", ("item", item), ("target", target)) ?? original;
+                return CharacterSheetText.Frame("QudL10n.RightPanelLog.LOC-003750", "Malfunction",
+                    ("item", CreatureNoticeText.VisibleName(part.ParentObject)), ("target", target)) ?? original;
+            if (CharacterSheetText.Frame("QudL10n.RightPanelLog.LOC-003841", "Battered",
+                ("device", CreatureNoticeText.VisibleName(part.ParentObject)),
+                ("victim", NativeParameterReplacers.StripRoundMarks(target))) is string battered)
+                return battered;
+            string item = CombatNoticeText.Reference(CombatNoticeText.Name(part.ParentObject));
             return CharacterSheetText.Frame("QudL10n.LOC-003841",
                 "Two tubular sections of =deviceName= flail around and batter =victimName=!", ("deviceName", item), ("victimName", target)) ?? original;
         }
@@ -1183,7 +1351,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         };
 
         private static string Present(string original, Physics physics, string raw, Damage damage,
-            GameObject source, string damageType, bool fragment, bool asserted, Event request)
+            GameObject source, string damageType, bool fragment, bool asserted, Event request, string resolvedDetail)
         {
             if (!QuestText.IsChinese || asserted)
                 return original;
@@ -1229,11 +1397,17 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 "from %t passage!" when source != null => "Waveform",
                 "from %t pummeling!" when request.HasFlag("Indirect") => "Pummeling",
                 "from %t cryokinesis!" when coldDamage => "Cryokinesis",
+                "from the {{icy|cryogenic mist}}." when coldDamage => "CryogenicMist",
                 "from %t pyrokinesis!" when heatDamage => "Pyrokinesis",
                 "from %t flames!" when heatDamage => "Flames",
+                "from a {{fiery|jet of flames}}!" when heatDamage => "WallFlame",
                 "from %t flaming weapon!" when heatDamage => "FlamingWeapon",
                 "from %t scalding steam!" when heatDamage && damage.HasAttribute("Steam") => "Steam",
                 "from a plume of acid!" when damage.IsAcidDamage() => "AcidJet",
+                "from %t {{g|poison}}!" when damage.HasAttribute("Poison") => "Poison",
+                "from the {{G|hulk}} {{w|honey}}!" when damage.HasAttribute("Metabolic") => "HulkHoney",
+                "from being crushed by a machine press." when damage.HasAttribute("Bludgeoning") => "MachinePress",
+                "from %t shield slam!" => "ShieldSlam",
                 "from %t thorns." when damage.HasAttribute("Thorns") => "Thorns",
                 "from %t damage reflection!" when damage.HasAttribute("reflected") => "Reflection",
                 "from %t electrical discharge!" or "因 %t 放电！" when damage.IsElectricDamage() => "Discharge",
@@ -1259,7 +1433,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             };
             string rockDetail = scope == null ? FallingRockDetail(raw) : null;
             if (scope == null && rockDetail == null)
-                return original;
+                return fragment ? original : GenericDamage(physics.ParentObject, damage.Amount, damageType, resolvedDetail) ?? original;
             string shape = fragment ? "Fragment" : damage.Amount > 0 ? "Positive" : "Zero";
             string key = rockDetail == null ? shape + (source == null ? ".Unknown" : ".Named") : "FallingRocks." + shape;
             if (!enclosure && !sitting)
@@ -1325,6 +1499,21 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return builder.SetArgument("source", attacker, Silent: true).SetArgument("damageType", damageType ?? "damage", Silent: true).ToString();
         }
 
+        private static string GenericDamage(GameObject target, int amount, string type, string detail)
+        {
+            string template = ClassicInterfaceText.Find(LegacyScope + ".Generic", amount > 0 ? "Positive" : "Zero");
+            if (template == null)
+                return null;
+            detail = NativeParameterReplacers.StripRoundMarks(detail)?.TrimStart();
+            if (string.IsNullOrWhiteSpace(detail))
+                detail = "。";
+            else if (!detail.StartsWith("，", StringComparison.Ordinal) && !detail.StartsWith("（", StringComparison.Ordinal))
+                detail = "，" + detail;
+            return template.StartReplace().SetArgument("target", NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(target)), Silent: true)
+                .SetArgument("amount", amount, Silent: true).SetArgument("type", type ?? "damage", Silent: true)
+                .SetArgument("detail", detail, Silent: true).ToString();
+        }
+
         private static string DamageSource(string raw, GameObject target, GameObject source, Damage damage,
             string damageType, bool fragment, Event request)
         {
@@ -1337,7 +1526,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 "from %t projectile." => "Projectile",
                 "from %t disintegration!" or "来自 %t 的崩解！" when damage.HasAttribute("Disintegration") => "Disintegration",
                 "from %t stunning force!" when damage.HasAttribute("Concussion") => "Concussion",
-                "from the cumulative trauma of %t mental assault!" when damage.HasAttribute("Psionic") => "PsychicTrauma",
+                DamageDeathText.SunderTrauma when damage.HasAttribute("Psionic") => "PsychicTrauma",
                 _ => null,
             };
             GameObject objectSource = null;
@@ -1428,10 +1617,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string penetrations = null;
             if (raw.StartsWith("{{", StringComparison.Ordinal))
             {
-                int end = raw.IndexOf(")}} ", StringComparison.Ordinal);
-                if (end < 0 || (penetrations = FormatPenetrations(raw.Substring(0, end + 3))) == null)
+                int end = raw.IndexOf(")}}", StringComparison.Ordinal);
+                if (end < 0 || end + 3 >= raw.Length || raw[end + 3] is not (' ' or '，')
+                    || (penetrations = FormatPenetrations(raw.Substring(0, end + 3))) == null)
                     return null;
-                raw = raw[(end + 4)..];
+                raw = raw[(end + 3)..].TrimStart(' ');
             }
             else if (raw.EndsWith(")}}", StringComparison.Ordinal))
             {
@@ -1532,6 +1722,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     new CodeInstruction(OpCodes.Ldloc_3), new CodeInstruction(OpCodes.Ldloc_S, (byte)6),
                     new CodeInstruction(OpCodes.Ldloc_S, (byte)30), new CodeInstruction(i == 0 ? OpCodes.Ldc_I4_1 : OpCodes.Ldc_I4_0),
                     new CodeInstruction(OpCodes.Ldloc_S, (byte)9), new CodeInstruction(OpCodes.Ldarg_1),
+                    new CodeInstruction(OpCodes.Ldloc_S, (byte)10),
                     CodeInstruction.Call(typeof(CommonDamageNoticePatch), nameof(Present)),
                 });
             code.InsertRange(captureAt, new[] { new CodeInstruction(OpCodes.Ldloc_S, (byte)10), new CodeInstruction(OpCodes.Stloc, raw) });
@@ -1630,8 +1821,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class IllnessNoticePatch
     {
         private static string Present(string message)
-            => QuestText.IsChinese && message == "You feel shaken and infirm."
-                ? Strings._S("QudL10n.RightPanelLog.CardiacArrest.Ill", message) : message;
+        {
+            if (!QuestText.IsChinese)
+                return message;
+            return message switch
+            {
+                "You feel shaken and infirm." => Strings._S("QudL10n.RightPanelLog.CardiacArrest.Ill", message),
+                "The poison begins to abate, but you still feel nauseous." => Strings._S("Ill Effect Apply Default Player Message", message),
+                _ => message,
+            };
+        }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {

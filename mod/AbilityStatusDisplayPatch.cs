@@ -22,6 +22,32 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Text;
     using XRL.World.Text.Delegates;
 
+    [HarmonyPatch(typeof(MemberOfPsychicBattle), nameof(MemberOfPsychicBattle.CollectStats))]
+    internal static class PsychicBattleDetailsArchivePatch
+    {
+        private static void SetNosebleed(StatCollector stats, string key, bool value, bool changes, int changedState)
+        {
+            stats.Set(key, value, changes, changedState);
+            if (QuestText.IsChinese)
+                stats.Set("BloodyNose", value, changes, changedState);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var set = AccessTools.DeclaredMethod(typeof(StatCollector), nameof(StatCollector.Set),
+                new[] { typeof(string), typeof(bool), typeof(bool), typeof(int) });
+            int key = code.FindIndex(op => op.LoadsConstant("Nosebleed"));
+            int[] sites = Enumerable.Range(0, code.Count).Where(i => code[i].Calls(set)).ToArray();
+            if (sites.Length == 1 && key > 0 && sites[0] > key && code[key - 1].IsLdarg(1))
+            {
+                code[sites[0]].opcode = OpCodes.Call;
+                code[sites[0]].operand = AccessTools.DeclaredMethod(typeof(PsychicBattleDetailsArchivePatch), nameof(SetNosebleed));
+            }
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(QuickenMind), nameof(QuickenMind.Activate))]
     internal static class QuickenMindRefreshDisplayPatch
     {
@@ -60,7 +86,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             + "|Stat:Toughness:3|Stat:Intelligence:3|Stat:Willpower:3|Stat:Ego:3";
         internal const string BookPrefix = "&WActive Effects&Y - ";
 
-        private static readonly Regex Quills = new Regex(@"\AQuill Fling \[(-?[0-9]+) quills? left\]\z");
+        private static readonly Regex Quills = new Regex(
+            @"\A(?:Quill Fling|飞羽弹射) \[(?:(?<amount>-?[0-9]+) quills? left|剩余 (?<amount>-?[0-9]+) 根(?:quills?|棘刺))\]\z");
         private static readonly Regex Clones = new Regex(@"\AClone \[(-?[0-9]+) left\]\z");
         private static readonly Regex Flame = new Regex(
             @"\AEmits a ([0-9]+)-square ray of flame in the direction of your choice\.\r?\nDamage: (?:\{\{rules\|)?([0-9]+d[0-9]+(?:[-+][0-9]+)?)(?:\}\})?\r?\nCooldown: ([0-9]+)(?: rounds?)?\r?\nMelee attacks heat opponents by (?:\{\{rules\|)?([0-9]+)(?:\}\})? degrees?\.?\s*\z");
@@ -86,7 +113,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 Value = value;
             }
 
-            internal bool TryMatch(string source, out string amount)
+            internal bool TryMatch(string source, out string amount, string expectedDice)
             {
                 amount = null;
                 if (Value == PanelValue.None)
@@ -99,7 +126,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return Value switch
                 {
                     PanelValue.Number => StatusNumber.IsMatch(amount),
-                    PanelValue.Dice => StatusDice.IsMatch(amount),
+                    PanelValue.Dice => amount == expectedDice || StatusDice.IsMatch(amount),
                     _ => true,
                 };
             }
@@ -232,15 +259,30 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (effect is Adjusted golem && source == "&Cmotivated" && golem.Spec == GolemMotivation
                 && ClassicInterfaceText.Find("QudL10n.LOC-007540", source) is string motivated)
                 return motivated;
+            if (effect is EnergyCellChargeLevelEffect charge && source == "{{r|low power}}"
+                && (charge.Level != 1 || charge.Details != "Nearly drained of core power."))
+                return source;
             if (Match("EffectName", kind, source) is string exact)
                 return exact;
             if (effect is Bleeding && CirculatoryNoticeText.Label(source) is string bleeding && bleeding != source)
                 return bleeding;
+            if (effect is Nosebleed nasal && source == ("nose" + nasal.CirculatoryLossNoun).Color(nasal.Color)
+                && ClassicInterfaceText.Find("QudL10n.LOC-007646", "nose=lossNoun=") is string nasalTitle)
+            {
+                string display = nasalTitle.StartReplace().SetArgument("lossNoun", nasal.CirculatoryLossNoun ?? "")
+                    .SetArgument("effect", nasal).ToString();
+                return NativeParameterReplacers.StripRoundMarks(display).Color(nasal.Color) + CombatNoticeText.Mark;
+            }
             if (effect is Stuck stuck && StuckLabel(stuck, source) is string restraint)
                 return restraint;
             if (effect is Enclosed or Engulfed && ContainmentLabel(effect, source) is string contained)
                 return contained;
-            return SupportedEffectName(effect, kind, source) ?? source;
+            if (SupportedEffectName(effect, kind, source) is string supported)
+                return supported;
+            for (Type type = effect.GetType(); type != typeof(Effect); type = type.BaseType)
+                if (Match("ArchivedEffectName", type.FullName, source) is string archived)
+                    return archived;
+            return source;
         }
 
         private static string SupportedEffectName(Effect effect, string kind, string source)
@@ -260,7 +302,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return null;
             bool proneDisplay = effect is Prone;
             string name = state.Support.GetDisplayName(Short: true, Single: proneDisplay, Stripped: proneDisplay, SecondPerson: true);
-            return template.StartReplace().SetArgument("object", name, Silent: true).ToString();
+            return template.StartReplace().SetArgument("object", NativeParameterReplacers.StripRoundMarks(name), Silent: true).ToString();
         }
 
         internal static string EffectDetails(Effect effect)
@@ -272,9 +314,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (effect is Stressed stressed && source == stressed.Bonus.Signed() + " Quickness"
                 && Match("EffectDetails", kind, "StressedQuickness") is string template)
                 return template.StartReplace().SetArgument("change", stressed.Bonus.Signed(), Silent: true).ToString();
-            if (effect is ProjectileReflectionShield shield && source == $"Reflects incoming projectiles and thrown objects at a {shield.Chance}% chance."
-                && Text("Reflection") is string reflection)
-                return reflection.StartReplace().SetArgument("chance", shield.Chance, Silent: true).ToString();
             return ReviewedEffectPanel(effect, source, description: false) ?? ArmorEffectText(effect, source, details: true)
                 ?? Match("EffectDetails", kind, source) ?? source;
         }
@@ -289,8 +328,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return StainedLiquidTitle(stain.Liquid);
             if (!description && effect is LiquidCovered covering)
                 return LiquidCoveringDetails(covering.Liquid, source);
-            if (!description && effect is LiquidStained && source == "Stained by .")
-                source = "Stained by liquid.";
+            if (!description && effect is LiquidStained stained)
+            {
+                const string prefix = "Stained by ";
+                if (source == "Stained by .")
+                    source = "Stained by liquid.";
+                else if (stained.Liquid != null && source.StartsWith(prefix, StringComparison.Ordinal)
+                    && source.EndsWith(".", StringComparison.Ordinal) && source.Length > prefix.Length + 1)
+                    source = prefix + ExactLiquidEffectName(stained.Liquid, source.Substring(prefix.Length, source.Length - prefix.Length - 1)) + ".";
+            }
             if (!description && CompositeEffectDetails(effect, source) is string composed)
                 return composed;
             string kind = effect switch
@@ -300,16 +346,33 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 Poisoned => nameof(Poisoned),
                 _ => effect.GetType().Name,
             };
-            return MatchPanel(kind, source, description);
+            string dice = effect switch
+            {
+                XRL.World.Effects.LifeDrain drain => drain.Damage,
+                Poisoned poison => poison.DamageIncrement,
+                PhasePoisoned phasePoison => phasePoison.DamageIncrement,
+                _ => null,
+            };
+            return MatchPanel(kind, source, description, dice)
+                ?? (!description && effect is Bleeding bleeding ? BleedingDetails(bleeding, source) : null);
         }
 
-        private static string MatchPanel(string kind, string source, bool description = false)
+        private static string BleedingDetails(Bleeding bleeding, string source)
+        {
+            string damage = bleeding.Damage ?? "";
+            string suffix = " damage per turn." + (bleeding.Internal ? " Internal." : "")
+                + (bleeding.Bandaged ? " Has been bandaged." : "");
+            return source == damage + suffix && Strings.TryGetString("QudL10n.LOC-006830", "=damage=" + suffix, out string frame)
+                ? AddPanelMark(frame.StartReplace().SetArgument("damage", damage, Silent: true).ToString()) : null;
+        }
+
+        private static string MatchPanel(string kind, string source, bool description = false, string expectedDice = null)
         {
             if (!ReviewedPanelFrames.TryGetValue((kind, description), out var frames))
                 return null;
             foreach (var frame in frames)
             {
-                if (!frame.TryMatch(source, out string value) || PanelText(frame.Key) is not string localized)
+                if (!frame.TryMatch(source, out string value, expectedDice) || PanelText(frame.Key) is not string localized)
                     continue;
                 if (frame.Value == PanelValue.Name)
                     return localized.StartReplace().SetArgument("name", PanelReference(value), Silent: true).ToString();
@@ -465,10 +528,25 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (!source.StartsWith(prefix, StringComparison.Ordinal) || !source.EndsWith(".", StringComparison.Ordinal)
                 || PanelText("LiquidCovered.Volume") is not string frame)
                 return null;
-            string name = NativeParameterReplacers.StripRoundMarks(source.Substring(prefix.Length, source.Length - prefix.Length - 1));
+            string name = ExactLiquidEffectName(liquid, source.Substring(prefix.Length, source.Length - prefix.Length - 1));
             if (string.IsNullOrWhiteSpace(name))
                 return PanelText("LiquidCovered.Unknown");
             return frame.StartReplace().SetArgument("volume", liquid.Volume).SetArgument("name", name, Silent: true).ToString();
+        }
+
+        internal static string ExactLiquidEffectName(LiquidVolume liquid, string original)
+        {
+            if (!QuestText.IsChinese)
+                return original;
+            if (liquid == null || liquid.ComponentLiquids.Count <= 1)
+                return NativeParameterReplacers.StripRoundMarks(original);
+
+            var keys = liquid.GetSortedComponentLiquidKeys();
+            string separator = NativeParameterReplacers.StripRoundMarks(Strings._S("QudL10n Liquid Mixture Adjective Separator", " "));
+            string modifiers = string.Join(separator, keys.Skip(1).Select(id => LiquidVolume.Liquids[id].GetAdjective(liquid))
+                .Where(word => !string.IsNullOrEmpty(word)));
+            string primary = LiquidVolume.Liquids[keys[0]].GetName(liquid);
+            return NativeParameterReplacers.StripRoundMarks(modifiers + primary);
         }
 
         private static string StainedLiquidTitle(LiquidVolume liquid)
@@ -675,6 +753,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             yield return AccessTools.DeclaredMethod(typeof(TetheredOnboardRecoilerTeleporter), nameof(TetheredOnboardRecoilerTeleporter.CollectStats));
             yield return AccessTools.DeclaredMethod(typeof(CyberneticsOnboardRecoilerTeleporter), nameof(CyberneticsOnboardRecoilerTeleporter.CollectStats));
+            yield return AccessTools.DeclaredMethod(typeof(CyberneticsOnboardRecoilerImprinting), nameof(CyberneticsOnboardRecoilerImprinting.CollectStats));
         }
 
         private static void Set(StatCollector stats, string key, string value, bool changes, int changedState,
@@ -686,21 +765,27 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             stats.Set(key, value, changes, changedState);
         }
 
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        private static void SetImprinting(StatCollector stats, string key, string value, bool changes, int changedState,
+            CyberneticsOnboardRecoilerImprinting part, bool isStatus)
+            => Set(stats, key, value, changes, changedState,
+                QuestText.IsChinese && !isStatus ? part.ParentObject?.GetPart<CyberneticsOnboardRecoilerTeleporter>() : null, isStatus);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
             var set = AccessTools.DeclaredMethod(typeof(StatCollector), nameof(StatCollector.Set),
                 new[] { typeof(string), typeof(string), typeof(bool), typeof(int) });
+            bool imprinting = original.DeclaringType == typeof(CyberneticsOnboardRecoilerImprinting);
             for (int index = 0; index < code.Count; index++)
             {
                 var op = code[index];
-                if (op.Calls(set) && index >= 3)
+                if (op.Calls(set) && index >= 4 && (!imprinting || code[index - 4].LoadsConstant("Location")))
                 {
                     bool defaultLocation = code[index - 3].operand is "none" or "{{R|Uninitialized}}";
                     yield return new CodeInstruction(OpCodes.Ldarg_0);
                     yield return new CodeInstruction(defaultLocation ? OpCodes.Ldc_I4_1 : OpCodes.Ldc_I4_0);
                     op.opcode = OpCodes.Call;
-                    op.operand = AccessTools.DeclaredMethod(typeof(RecoilerDestinationDetails), nameof(Set));
+                    op.operand = AccessTools.DeclaredMethod(typeof(RecoilerDestinationDetails), imprinting ? nameof(SetImprinting) : nameof(Set));
                 }
                 yield return op;
             }
@@ -948,12 +1033,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     {
         private static readonly MethodInfo Book = AccessTools.Method(typeof(GameObject), nameof(GameObject.ShowActiveEffects));
         private static readonly MethodInfo Line = AccessTools.Method(typeof(CharacterEffectLine), nameof(CharacterEffectLine.setData));
+        private static readonly MethodInfo Stage = AccessTools.DeclaredMethod(typeof(AbilityBar), "InternalUpdateActiveEffects");
         private static readonly MethodInfo Details = AccessTools.Method(typeof(Effect), nameof(Effect.GetDetails));
         private static readonly MethodInfo Description = AccessTools.Method(typeof(Effect), nameof(Effect.GetDescription));
 
         private static IEnumerable<MethodBase> TargetMethods() => new[]
         {
-            Book, Line, AccessTools.Method(typeof(CharacterStatusScreen), nameof(CharacterStatusScreen.HandleHighlightEffect)),
+            Book, Line, Stage, AccessTools.Method(typeof(CharacterStatusScreen), nameof(CharacterStatusScreen.HandleHighlightEffect)),
         };
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
@@ -967,6 +1053,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     AbilityDisplayPatch.ReplaceWith(name, nameof(AbilityStatusText.EffectName));
                 return code;
             }
+            if (original == Stage)
+            {
+                TranslateStage(code);
+                return code;
+            }
             var details = code.Where(instruction => instruction.Calls(Details)).ToArray();
             if (details.Length != 1)
                 return code;
@@ -974,6 +1065,33 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 TranslateBook(code);
             AbilityDisplayPatch.ReplaceWith(details, nameof(AbilityStatusText.EffectDetails));
             return code;
+        }
+
+        private static void TranslateStage(List<CodeInstruction> code)
+        {
+            var empty = AccessTools.DeclaredMethod(typeof(global::Extensions), nameof(global::Extensions.IsNullOrEmpty), new[] { typeof(string) });
+            var descriptions = AccessTools.DeclaredField(typeof(AbilityBar), "Descriptions");
+            var append = AccessTools.DeclaredMethod(typeof(List<string>), nameof(List<string>.Add));
+            int read = code.FindIndex(instruction => instruction.Calls(Description));
+            if (read < 1 || read + 9 >= code.Count || code.Count(instruction => instruction.Calls(Description)) != 1
+                || !code[read - 1].IsLdloc() || !code[read + 1].IsStloc() || !code[read + 2].IsLdloc()
+                || code[read + 1].LocalIndex() != code[read + 2].LocalIndex() || !code[read + 3].Calls(empty)
+                || (code[read + 4].opcode != OpCodes.Brtrue && code[read + 4].opcode != OpCodes.Brtrue_S)
+                || code[read + 5].opcode != OpCodes.Ldarg_0 || !code[read + 6].LoadsField(descriptions)
+                || !code[read + 7].IsLdloc() || code[read + 7].LocalIndex() != code[read + 2].LocalIndex()
+                || !code[read + 8].Calls(append) || code[read + 5].blocks.Count != 0)
+                return;
+            var receiver = code[read - 1];
+            var load = code[read + 2];
+            var store = code[read + 1];
+            // The raw description must pass the stock eligibility check before display translation.
+            code.InsertRange(read + 5, new[]
+            {
+                new CodeInstruction(receiver.opcode, receiver.operand).MoveLabelsFrom(code[read + 5]),
+                new CodeInstruction(load.opcode, load.operand),
+                CodeInstruction.Call(typeof(AbilityStatusText), nameof(AbilityStatusText.ProjectEffectDescription)),
+                new CodeInstruction(store.opcode, store.operand),
+            });
         }
 
         private static void TranslateBook(List<CodeInstruction> code)
@@ -993,5 +1111,32 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 .OrderByDescending(site => site.Index))
                 code.Insert(site.Index + 1, CodeInstruction.Call(typeof(AbilityStatusText), site.Method));
         }
+    }
+
+    [HarmonyPatch(typeof(ProjectileReflectionShield), nameof(ProjectileReflectionShield.GetDetails))]
+    internal static class ProjectileReflectionDetailsArchivePatch
+    {
+        private static void Postfix(ProjectileReflectionShield __instance, ref string __result)
+        {
+            int chance = __instance.Chance;
+            if (__result == $"Reflects incoming projectiles and thrown objects at a {chance}% chance."
+                && AbilityStatusText.Text("Reflection") is string frame)
+                __result = frame.StartReplace().SetArgument("chance", chance, Silent: true).ToString();
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class EffectVariableDisplayPatch
+    {
+        private static string Argument(string original, string localized)
+            => original == localized ? original : NativeParameterReplacers.StripRoundMarks(localized);
+
+        [HarmonyPostfix, HarmonyPatch(typeof(EffectReplacers), nameof(EffectReplacers.Name))]
+        private static void Name(Effect fx, ref string __result)
+            => __result = Argument(__result, AbilityStatusText.LocalizeEffectName(fx, __result));
+
+        [HarmonyPostfix, HarmonyPatch(typeof(EffectReplacers), nameof(EffectReplacers.Description))]
+        private static void Description(Effect fx, ref string __result)
+            => __result = Argument(__result, AbilityStatusText.ProjectEffectDescription(fx, __result));
     }
 }

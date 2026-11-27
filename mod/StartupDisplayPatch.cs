@@ -14,6 +14,36 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.Core;
     using XRL.Language;
     using XRL.UI;
+    using XRL.World.Encounters;
+
+    [HarmonyPatch]
+    internal static class WorldBootDimensionPatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(DimensionManager), nameof(DimensionManager.IsValueTaken_PsychicFactions));
+            yield return AccessTools.DeclaredMethod(typeof(DimensionManager), nameof(DimensionManager.IsValueTaken_ExtraDimensions));
+        }
+
+        private static string ValueText(object value) => value?.ToString();
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var toString = AccessTools.DeclaredMethod(typeof(object), nameof(ToString));
+            var calls = code.Where(op => op.Calls(toString)).ToArray();
+            if (calls.Length == 2)
+            {
+                var safeText = AccessTools.DeclaredMethod(typeof(WorldBootDimensionPatch), nameof(ValueText));
+                foreach (var op in calls)
+                {
+                    op.opcode = OpCodes.Call;
+                    op.operand = safeText;
+                }
+            }
+            return code;
+        }
+    }
 
     [HarmonyPatch]
     internal static class LoadingStatusDisplayPatch

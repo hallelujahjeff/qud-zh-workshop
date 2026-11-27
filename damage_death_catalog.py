@@ -39,7 +39,6 @@ def add(catalog, merged):
                                       .replace("=accidental=", "=accidental.if:意外=")
                                       .replace("=source=", "=responsible.name|reviewZhWithoutMark="))
         elif scope == BLUEPRINT:
-            text = text.replace(".a.damage.source:reviewZh:", ".a.damage.source:")
             text = text.replace("|reviewZhReference=", "|reviewZhReference|reviewZhWithoutMark=")
             entries[scope, raw] = text
     if ({key for scope, key in entries if scope == JOURNAL} !=

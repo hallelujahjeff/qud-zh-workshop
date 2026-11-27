@@ -1,0 +1,161 @@
+<?xml version='1.0' encoding='utf-8'?>
+<templates Encoding="utf-8" Lang="zh"><template ID="Effect.AdrenalControl2Boosted.Details">
+        <p>迅捷 +<stat Name="QuicknessBonus" /></p>
+        <p>所有肉体变异提高 <stat Name="MutationBonus" Unit="级" /></p>
+    </template><template ID="Effect.MemberOfPsychicBattle.Details">
+        <p>正与一名敌人陷入精神交锋（还剩 <stat Name="Turns" Unit="回合" />）。</p>
+        <switch Name="BloodyNose"><case Value="true"><p>正在流鼻血。</p></case></switch>
+    </template><template ID="Effect.AnemoneEffect.Details">
+        <switch Name="DamageBonus">
+            <case Value="0" />
+            <default><p>每回合额外受到 <stat Name="DamageBonus" /> 点流血伤害。</p></default>
+        </switch>
+        <saveline Name="BleedingSave" HideValue="0" />
+    </template><template ID="Effect.AshPoison.Details">
+        <p>每回合受到 <stat Name="Damage" /> 点伤害。</p>
+    </template><template ID="Effect.Asleep.Details">
+        <switch Name="UsesSleepMode">
+            <case Value="true"><p>处于节能模式。</p></case>
+            <default><p>失去意识。</p></default>
+        </switch>
+        <p>闪避值 -12。</p>
+        <p>攻击者的穿透检定 +4。</p>
+        <switch Name="UsesSleepMode">
+            <case Value="true"><p>受伤后会恢复运转，并陷入恍惚。</p></case>
+            <default><p>受伤后会醒来，并陷入恍惚。</p></default>
+        </switch>
+    </template><template ID="Effect.AxonsDeflated.Details">
+        <p>迅捷 <stat Name="QuicknessPenalty" Filters="signed" /></p>
+    </template><template ID="Effect.AxonsInflated.Details">
+        <p>迅捷 <stat Name="QuicknessBonus" Filters="signed" /></p>
+        <p>很快会变得迟缓。</p>
+    </template><template ID="Effect.BasiliskPoison.Details">
+        <p>持续 14～18 回合，每回合移动速度降低 1d6。</p>
+        <p>［累计：移动速度 <stat Name="MovementDebuff" Filters="signed" />］</p>
+    </template><template ID="Effect.Beguiled.Details">
+        <p>受到另一个生物的魅惑，开始追随对方。</p>
+        <switch Name="HitpointBonus">
+            <case Value="0" />
+            <default><p>生命值 <stat Name="HitpointBonus" Filters="signed" />。</p></default>
+        </switch>
+    </template><template ID="Effect.Blaze_Tonic.Details">
+        <p>耐热 +100</p>
+        <p>免疫冻结。</p>
+        <p>造成的热伤害 +25%。</p>
+        <p>耐寒 -50</p>
+        <switch Name="IsTrueKin">
+            <case Value="true"><p>迅捷 +20</p></case>
+            <default><p>迅捷 +10</p></default>
+        </switch>
+        <p>外部热源无法使其升温。</p>
+        <p>必须不断活动，否则会自燃并失去这剂补剂的效果。</p>
+    </template><template ID="Effect.BoostStatistic.Details">
+        <p><gametext>=stat.title=</gametext> <stat Name="Bonus" Filters="signed" /></p>
+    </template><template ID="Effect.Burning.Details">
+        <p>每回合受到 <stat Name="BurningDamage" /> 点伤害。</p>
+    </template><template ID="Effect.Confused.Details">
+        <p>行动有一定的随机性。</p>
+        <p>闪避值 <stat Name="DVChange" Filters="signed" /></p>
+        <p>精神护甲 <stat Name="MAChange" Filters="signed" /></p>
+        <switch Name="MentalChange">
+            <case Value="0" />
+            <default>
+                <p>所有精神属性 <stat Name="MentalChange" Filters="signed" /></p>
+            </default>
+        </switch>
+    </template><template ID="Effect.ContainedAcidEating.Details">
+        <switch Name="HasValidVolume">
+            <case Value="true">
+                <p>正在被酸液溶解。</p>
+                <p>每回合受到 <stat Name="MinDamage" />～<stat Name="MaxDamage" /> 点伤害。</p>
+            </case>
+            <default><p>未受到伤害。</p></default>
+        </switch>
+    </template><template ID="Effect.Disguised.Details">
+        <switch Name="Appearance">
+            <case Value=""><p>看起来像另一种生物。</p></case>
+            <default><p>看起来像<stat Name="Appearance" />。</p></default>
+        </switch>
+    </template><template ID="Effect.Disoriented.Details">
+        <p>闪避值 <stat Name="DVChange" Filters="signed" /></p>
+        <p>精神护甲 <stat Name="MAChange" Filters="signed" /></p>
+    </template><template ID="Effect.Distracted.Details">
+        <p>诱饵成了<gametext>=subject.name=</gametext>的目标。</p>
+    </template><template ID="Effect.Emboldened.Details">
+        <p><gametext>=stat.title=</gametext> <stat Name="Bonus" Filters="signed" /></p>
+    </template><template ID="Effect.Famished.Details">
+        <switch Name="IsWilted">
+            <case Value="true">
+                <p>迅捷 -5</p>
+                <p>自然恢复速率 -10%</p>
+            </case>
+            <default><p>迅捷 -10</p></default>
+        </switch>
+    </template><template ID="Effect.Frenzied.Details">
+        <switch Name="QuicknessBonus">
+            <case Value="0" />
+            <default><p>迅捷 <stat Name="QuicknessBonus" Filters="signed" /></p></default>
+        </switch>
+        <p>更容易主动发起攻击。</p>
+        <switch Name="PreferBleedingTarget">
+            <case Value="true"><p>优先攻击正在流血的生物。</p></case>
+            <default />
+        </switch>
+        <switch Name="BerserkOnDealDamage">
+            <case Value="true"><p><gametext>=subject.name=</gametext>下次在战斗中造成伤害时会陷入狂暴。</p></case>
+            <default />
+        </switch>
+    </template><template ID="Effect.GeometricHeal.Details">
+        <p>在 <stat Name="Duration" Unit="回合" />内共恢复 <stat Name="TotalHeal" /> 点生命值。</p>
+    </template><template ID="Effect.Glotrot.Details">
+        <switch Name="TongueRotting">
+            <case Value="true">
+                <p>舌头正在腐烂。</p>
+                <p>进食或饮水时会开始流血。</p>
+            </case>
+            <default>
+                <p>舌头已经烂掉了。</p>
+                <p>无法说话。</p>
+            </default>
+        </switch>
+    </template><template ID="Effect.Hampered.Details">
+        <p>因持用重武器，移动速度 <stat Name="MoveSpeedChange" Filters="signed" />。</p>
+    </template><template ID="Effect.IrisdualCallow.Details">
+        <switch Name="AVShift">
+            <case Value="0" />
+            <default><p><gametext>=statistics[AV].title=</gametext> <stat Name="AVShift" Filters="signed" /></p></default>
+        </switch>
+        <switch Name="DVShift">
+            <case Value="0" />
+            <default><p><gametext>=statistics[DV].title=</gametext> <stat Name="DVShift" Filters="signed" /></p></default>
+        </switch>
+        <switch Name="MAShift">
+            <case Value="0" />
+            <default><p><gametext>=statistics[MA].title=</gametext> <stat Name="MAShift" Filters="signed" /></p></default>
+        </switch>
+        <switch Name="SpeedShift">
+            <case Value="0" />
+            <default><p><gametext>=statistics[Speed].title=</gametext> <stat Name="SpeedShift" Filters="signed" /></p></default>
+        </switch>
+        <switch Name="HeatResistanceShift">
+            <case Value="0" />
+            <default><p><gametext>=statistics[HeatResistance].title=</gametext> <stat Name="HeatResistanceShift" Filters="signed" /></p></default>
+        </switch>
+        <switch Name="ColdResistanceShift">
+            <case Value="0" />
+            <default><p><gametext>=statistics[ColdResistance].title=</gametext> <stat Name="ColdResistanceShift" Filters="signed" /></p></default>
+        </switch>
+        <switch Name="ElectricResistanceShift">
+            <case Value="0" />
+            <default><p><gametext>=statistics[ElectricResistance].title=</gametext> <stat Name="ElectricResistanceShift" Filters="signed" /></p></default>
+        </switch>
+        <switch Name="AcidResistanceShift">
+            <case Value="0" />
+            <default><p><gametext>=statistics[AcidResistance].title=</gametext> <stat Name="AcidResistanceShift" Filters="signed" /></p></default>
+        </switch>
+    </template><template ID="Effect.Ironshank.Details">
+        <p>腿骨在关节处逐渐融合。</p>
+        <p>移动速度 <stat Name="MoveSpeedChange" Filters="signed" /></p>
+        <p>护甲值 <stat Name="AVChange" Filters="signed" /></p>
+        <p>移动速度会继续降低，护甲值会继续提高，直到移动速度的减值达到 -80。</p>
+    </template><template ID="Effect.Berserk.Details"><p>使用斧头攻击时，有 100% 的几率切断肢体。</p></template><template ID="Effect.Blind.Details"><p>无法看见。</p></template><template ID="Effect.BlinkingTicSickness.Details"><p>战斗中每轮都有小概率随机传送到附近。</p></template><template ID="Effect.Broken.Details"><p>无法装备或使用。</p></template><template ID="Effect.Budding.Details"><p>很快就会长出一个克隆体。</p></template><template ID="Effect.Burrowed.Details"><p>正在地下移动。</p></template><template ID="Effect.CoatedInPlasma.Details"><p>高温抗性 -100</p><p>寒冷抗性 -100</p><p>电击抗性 -100</p><p>温度不会自然回到环境温度。</p><p>拍打或翻滚灭火的效果降至原来的 25%。</p><p>会去除表面的液体。</p></template><template ID="Effect.CorpseTethered.Details"><p>目前所在的位置可避开安息之钟敲响时的传送。</p></template><template ID="Effect.Crackling.Details"><p>电磁场不稳定。</p></template><template ID="Effect.Dashing.Details"><p>朝某个方向移动时，会冲到最近的障碍物前。</p></template><template ID="Effect.Dazed.Details"><p>敏捷 -4</p><p>智力 -4</p><p>移动速度 -10</p></template><template ID="Effect.Dominated.Details"><p>受到他人控制。</p></template><template ID="Effect.Dominating.Details"><p>该生物对外界没有反应。</p><p>闪避值设为 0。</p></template><template ID="Effect.Ecstatic.Details"><p>迅捷 +10</p></template><template ID="Effect.ElectromagneticPulsed.Details"><p>机器人将停止运作。</p><p>奇物将无法启动。</p></template><template ID="Effect.EmptyTheClips.Details"><p>手枪射速加倍。</p></template><template ID="Effect.Exhausted.Details"><p>无法行动。</p></template><template ID="Effect.Flagging.Details"><p>很快就会睡着。</p></template><template ID="Effect.Flying.Details"><p>不会受到未飞行生物的近战攻击。</p><p>不受地形影响。</p></template><template ID="Effect.Frozen.Details"><p>无法进行肢体动作。</p></template><template ID="Effect.FungalSporeInfection.Details"><p>皮肤脱屑发痒。里面是不是有什么东西在生长？</p></template><template ID="Effect.FungalVisionary.Details"><p>迅捷 -60</p><p>能看见与此处相隔半步的维度。</p></template><template ID="Effect.GlotrotOnset.Details"><p>喉咙发痛，舌头肿胀。</p></template><template ID="Effect.Greased.Details"><p>穿过蛛网时不会被缠住。</p></template><template ID="Effect.Healing.Details"><p>每回合恢复 5% 生命值。</p><p>采取其他行动或受到伤害时，恢复会中止。</p></template><template ID="Effect.Hobbled.Details"><p>移动速度 -50%</p></template><template ID="Effect.Hooked.Details"><p>正在被拖拽。</p><p>挣脱之前无法移动。</p></template><template ID="Effect.Ill.Details"><p>生命值无法自然恢复。</p><p>外部治疗的效果减半。</p></template><template ID="Effect.Immobilized.Details"><p>无法移动或起身。</p></template><template ID="Effect.Incommunicado.Details"><p>不知道如何回到领队身边。</p></template><template ID="Effect.Inspired.Details"><p>下次选用食材做饭时，可以从三种随机生成的效果中选择一种，并为它创制食谱。</p></template><template ID="Effect.Interdicted.Details"><p>移动速度 -10</p></template><template ID="Effect.IronshankOnset.Details"><p>腿部关节酸痛。</p></template><template ID="Effect.Lovesick.Details"><p>智力 -6</p><p>意志 -6</p><p>移动速度 -5</p></template><template ID="Effect.Metamorphed.Details"><p>化成了另一种生物的形态。</p></template><template ID="Effect.Monochrome.Details"><p>只能看见同一种颜色的深浅变化。</p></template><template ID="Effect.MonochromeOnset.Details"><p>视线模糊。</p></template><template ID="Effect.Phased.Details"><p>只能与同样处于相位偏移中的生物和物体进行实体交互。</p><p>可以穿过固体。</p></template><template ID="Effect.Rebuked.Details"><p>受另一生物斥令，服从其指挥。</p></template><template ID="Effect.WakingDream.Details"><p>以这个生物的身份升一级，便能安然醒来。</p><p>死亡或放弃这个角色，会惊醒。</p></template></templates>

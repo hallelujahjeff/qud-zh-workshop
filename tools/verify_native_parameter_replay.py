@@ -21,7 +21,8 @@ from ability_lifecycle_catalog import SCOPE as ABILITY_SCOPE, TUTORIAL_APPENDIX
 from classic_interface_catalog import LOOK_PREFIX, OPTION_VALUE_PREFIX, POPUP_CONTROLS, TUTORIAL, SCOPES as CLASSIC_INTERFACE_SCOPES
 from remaining_notice_catalog import (ASTERISK_NAME, BERATE, CRYPT_WALL, CULT_ROLES, DANCE_CONVERSATION, DIALOGUE_TITLES, EXPLORATION_FEEDBACK,
                                       FUNGAL_LIMB_SCOPES, GODHED_STYLES, MERCHANT_DIALOGUE, OPPORTUNE_ATTACKS, REGIONAL_CREATURE,
-                                      REPUTATION_DESCRIPTION, REPUTATION_REASON_DISPLAY, RING_GATE, SHRINE_LIQUID, THAH_COMMENTARY, TOMB_GREETING,
+                                      REPUTATION_DESCRIPTION, REPUTATION_REASON_DISPLAY, RING_GATE, SHRINE_LIQUID, SHRINE_LIQUID_NEEDS,
+                                      THAH_COMMENTARY, TOMB_GREETING,
                                       TOMB_PILGRIM_NAME, TRAVEL_ENCOUNTER, VILLAGE_INTRODUCTIONS)
 from remaining_notice_catalog import (ASCENSION_CABLE_FAILURES, ASCENSION_PARTY, ASCENSION_STORY,
                                       CAMPFIRE_MEAL, CLONE_NAME, DISGUISE, EQUIP_DROP_ERROR, GOLEM_COMPLETION_RAW,
@@ -38,8 +39,12 @@ from player_turn_catalog import LITERALS as PLAYER_TURN_SCOPES, MOVEMENT as TURN
 from mutation_catalog import MUTATION_WORKFLOW_SCOPES
 from chargen_catalog import CHARACTER_SHEET_SCOPES, LEGACY_PRONOUN_SCOPES
 from chronicle_spice_catalog import SCOPE as ANNAL_SCOPE, STORY_SITES
+from journal_note_catalog import ABANDON_HOPE_ENTRY, BUDDED_CLONE_ENTRY, BUDDED_CLONE_GOSPEL
 from upstream_lookup_catalog import (
-    DIMENSION_IDENTITIES, DIMENSION_SCOPE, GLASS_SCOPE, GOSSIP_FRAME, HISTORIC_EXAMPLES, HISTORY_LEAF_OUTPUTS,
+    BATTLE_ITEM_NAME, BLOODY_BATTLE_TOMB, TAVERN_ITEM_NAME, DIMENSION_IDENTITIES, DIMENSION_SCOPE, FORGE_INSCRIPTIONS, GLASS_SCOPE,
+    FAKED_DEATH_ENTROPY, FAKED_DEATH_PACT, FAKED_DEATH_RETURN, FAKED_DEATH_TOMB,
+    GOSSIP_FRAME, HISTORIC_EXAMPLES, HISTORY_LEAF_OUTPUTS, MARRIAGE_BLESSING,
+    REGION_IDOL_SCOPE, REGION_NAME_SCOPE,
     MOVE_CONTEXTS, RECOILER_REVIEWED, RECIPE_INGREDIENT_SCOPE, RECIPE_SCOPE, TEMPLATE,
     RECIPE_FORGET, RECIPE_LESSON, RECIPE_OFFER,
     replay_expected,
@@ -47,7 +52,7 @@ from upstream_lookup_catalog import (
 from map_secret_catalog import COMPOSED_IDS, EXISTING_FIXED, audited_labels
 from missile_catalog import TARGETING
 from place_catalog import (
-    CYBERNETICS_SCOPE, JOPPA_LANDMARK, LANDMARK, LANDMARK_DIRECTIONS, REGION_DISCOVERY,
+    CYBERNETICS_SCOPE, JOPPA_LANDMARK, JOURNAL_LANDMARK_DIRECTIONS, LANDMARK, LANDMARK_DIRECTIONS, REGION_DISCOVERY,
     RELIC_DISCOVERY, RELIC_RECORDS, RELIC_RECOVERY, SIGNPOST,
     TERMINAL_POWER_SCOPES, TERMINAL_SCOPE, VISIT_SCOPE,
 )
@@ -56,7 +61,7 @@ from status_notice_catalog import (
     CELL_SUPPLY_TITLE, CHARGE_TAG, EQUIPMENT_POWER, EXPERIENCE_MEAL, MODERN_BASE_VALUE, POWER_CELL_SLAG, POWER_TRANSMISSION,
     RAPID_ADVANCEMENT, SATELLITE, SAVED_SAP, STAT_BOOST_LABEL, TURRET_CHIRP,
     REPUTATION_CHANGE, REPUTATION_PROMOTION, REPUTATION_SHRINES,
-    DAMAGE_COLD, DAMAGE_DEFAULT, DAMAGE_IMPALEMENT, DAMAGE_SHRAPNEL, HOOKED_BREAK, IMPALER, LATCH_DETAILS, MARK as STATUS_MARK, MEAL, SPOT,
+    DAMAGE_COLD, DAMAGE_DEFAULT, DAMAGE_IMPALEMENT, DAMAGE_SHRAPNEL, FLYWHEEL_BREAKAGE, HOOKED_BREAK, IMPALER, LATCH_DETAILS, MARK as STATUS_MARK, MEAL, SPOT,
     CRACKED_NOTICE, CRIPPLE_NOTICE, EFFECT_PANEL_SCOPE, ENGULFMENT, MELEE_GUARD, MELEE_HIT, MELEE_INTERRUPT, MELEE_OUTCOME, STATUS_FEEDBACK,
     KICKBACK, REALITY_CONTEST, TRAP_CAUSE, TWO_HEADED,
     STUCK_DETAILS, STUCK_FALLBACK, STUCK_MOVE, STUCK_NAMED, STUCK_PARTICLE, STUCK_STATE,
@@ -68,11 +73,11 @@ from status_notice_catalog import (
 )
 from cookbook_catalog import (CLUES as TITLE_CLUES, FOCAL, INCANTATION_MODIFIER, INGREDIENT_DESCRIPTION,
                               INGREDIENT_SERVINGS, INGREDIENT_STACK, READING as MARKOV_READING, SCOPE as TITLE_SCOPE, SPEECH)
-from journal_note_catalog import (CHAVVAH, CLASSIC_DISPLAYS as CLASSIC_JOURNAL_DISPLAYS, EPITAPH_BINDINGS, EPITAPH_TEXT,
+from journal_note_catalog import (CHAVVAH, CLASSIC_DISPLAYS as CLASSIC_JOURNAL_DISPLAYS, EPITAPH_BINDINGS, EPITAPH_TEXT, PAX_LIMB_STORIES,
                                   FINALIZE_ENTRY, QUEST_NARRATIVE, SPREAD_NOTICE, SPREAD_STEPS, SPREAD_STORY,
                                   PLACE_NAME_RECORDS,
                                   REVEAL as OBSERVATION_REVEAL, SHARE as MAP_SHARE)
-from liquid_notice_catalog import (DRINK, DROP, FLUX_POUR, FLUX_TRAVEL, FLUX_WARNING, FRENZY, GLITCH, GLITCH_LIQUIDS,
+from liquid_notice_catalog import (DRINK, DROP, FLUX_POUR, FLUX_TRAVEL, FLUX_WARNING, FRENZY, GLITCH, GLITCH_BODY, GLITCH_LIQUIDS,
                                    LIQUID_DAMAGE, PELLET, SLIP, SOUP, SOURCE_ALIASES, SUNSLAG, SUNSLAG_JOURNAL, TONGUE)
 from reward_and_speech_catalog import (
     CALL_TO_ARMS, CANNOT_GIVE_ITEM, CONVERSATION_FAILURE, COUNCIL, COUNCIL_MENU, DYNAMIC_QUEST,
@@ -83,18 +88,19 @@ from reward_and_speech_catalog import (
 from village_coda_catalog import (CODA_BOOK_SCOPES, ENDING, DISCOVERY, GENERATED_SPEECH, INSCRIPTION_SCOPES, STORY_PROMPTS,
                                   VILLAGE_BOOK_SCOPES, VILLAGE_TATTOO, VILLAGE_TRADE_SPEECH, STRUCTURES as CODA_STRUCTURES)
 from end_game_catalog import CONFIRM, CULT, LEADERBOARD, SAVE_RESULT, SAVED_RUN, SCORE_TITLE, SCOREBOARD
-from creature_notice_catalog import BELCH, RUNTIME_FIELDS, TEMPERATURES
-from remaining_notice_catalog import (ADJUNCT, BAETYL_FRAMES, CATEGORY_FRAME, CONK, CONSUMED, DEPLOYMENT_NAME_SCOPES, DISASSEMBLY, DISASSEMBLY_ENTRY, DISCHARGE, DISK_DISPLAY, END_LOOKUPS, FOOD_SCOPE, ITEM_NAMING, POWER_DEVICE, POWER_FAILURE, POWER_SWITCH, PROCESSING, RECHARGE, RECOVERY_BLEED_ACTIONS, RECOVERY_NARRATIVE, RECOVERY_SCOPE, RELIC_NAMES, RITUAL, THROWN_IMPACT, TONIC_TARGET, TONIC_USE,
+from creature_notice_catalog import ARCHIVED_INTERACTIONS, BELCH, RUNTIME_FIELDS, TEMPERATURES
+from remaining_notice_catalog import (ADJUNCT, BAETYL_FRAMES, BLACK_MOTE_MESSAGES, CATEGORY_FRAME, CONK, CONSUMED, DEPLOYMENT_NAME_SCOPES, DISASSEMBLY, DISASSEMBLY_ENTRY, DISCHARGE, DISK_DISPLAY, END_LOOKUPS, FOOD_SCOPE, ITEM_NAMING, POWER_DEVICE, POWER_FAILURE, POWER_SWITCH, PROCESSING, RECHARGE, RECOVERY_BLEED_ACTIONS, RECOVERY_NARRATIVE, RECOVERY_SCOPE, RELIC_NAMES, RITUAL, THROWN_IMPACT, TONIC_TARGET, TONIC_USE,
                                       TINKERING, TRADE_CATEGORY_UI, TRADE_DROP_REFUSAL, TRADE_SETTLEMENT, VENDOR_ACTIONS, VENDOR_RECHARGE,
                                       BODY_PRESENTATION, CODA_SHRINE, DEPLOYMENT, DEPLOYMENT_LABEL, FIELD_PICKER,
                                       GENDER_PROMPT, ITEM_RULES, PRONOUN_PROMPTS,
                                       QUEST_ACTION, QUEST_ACTION_COMPLETED, QUEST_ACTION_DISPLAY, QUEST_COMPLETED_WRAPPERS,
                                       QUEST_INTERACTION, TINKER_ACTIONS, TINKER_SNAPSHOT,
                                       VENDOR_REPAIR_IDENTIFY, VENDOR_TITLE, VILLAGE_WALL)
-from movement_notice_catalog import MOVEMENT_SCOPES
+from movement_notice_catalog import DROP_OFF_NOTICE, FLEE_NOTICE, MOVEMENT_SCOPES
 from enclosure_catalog import ENCLOSURE_SCOPES
 from damage_death_catalog import RUNTIME as DAMAGE_DEATH
-from special_death_catalog import (COLLISION, DAMAGE_FRAMES, EXPLOSION_DEATH, GAS_NOUNS, QUILL_DAMAGE, QUILL_FRAGMENT_CONTEXT, REALITY_INTERDICT_KEYS,
+from special_death_catalog import (ARCHIVED_DAMAGE_CAUSES, ARCHIVED_DAMAGE_VARIANTS, COLLISION, DAMAGE, DAMAGE_FRAMES,
+                                  EXPLOSION_DEATH, GAS_NOUNS, QUILL_DAMAGE, QUILL_FRAGMENT_CONTEXT, REALITY_INTERDICT_KEYS,
                                   ROCKS, WAVEFORM, SCOPE as SPECIAL_DEATH)
 from native_template_catalog import (BANNER_DESCRIPTION, BASILISK_DESCRIPTION, DESCRIPTION_SCOPE, INSPECT_EFFECT, INSPECT_GENDER, INSPECT_LISTS,
                                      REGEN_STATUS, REGEN_TANK, SENTIENT_FEELING, SENTIENT_PREFERENCES,
@@ -130,6 +136,9 @@ def probe_source(review):
             var harmony = new Harmony("hallelujahjeff.qud.zh.parameter.replay");
             harmony.CreateClassProcessor(typeof(ScopedStringLoadPatch)).Patch();
             harmony.CreateClassProcessor(typeof(ScopedStringNodePatch)).Patch();
+            var liquidList = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.LiquidEitherListPatch");
+            if (liquidList != null)
+                harmony.CreateClassProcessor(liquidList).Patch();
             ModManager.ActiveModules.AddRange(Assembly.GetExecutingAssembly().GetModules());
             var mod = (ModInfo)FormatterServices.GetUninitializedObject(typeof(ModInfo));
             mod.ID = ScopedStringLoadPatch.ModId;
@@ -148,7 +157,8 @@ def probe_source(review):
             }
             var files = new List<DataFile>();""")
     source = source.replace("files.Add(new DataFile { Path = path });",
-                            "files.Add(new DataFile { Path = path, Mod = i == args.Length - 1 ? mod : null });")
+                            "files.Add(new DataFile { Path = path, Mod = i == args.Length - 1"
+                            " || Path.GetFileName(args[i]).StartsWith(\"QudZhBase.\", StringComparison.Ordinal) ? mod : null });")
     source = source.replace("XRLCore.DataPath = Path.GetDirectoryName(args[constantsIndex]);",
                             "XRLCore.DataPath = Path.GetDirectoryName(args[constantsIndex]);\n"
                             "            XRLCore.LocalPath = Path.GetDirectoryName(args[0]);")
@@ -205,6 +215,8 @@ def probe_source(review):
                 foreach (var part in input.Properties())
                     if (part.Value.Type == JTokenType.Integer)
                         stockFrame.SetArgument(part.Name, (int)part.Value);
+                    else if (part.Value.Type == JTokenType.Boolean)
+                        stockFrame.SetArgument(part.Name, (bool)part.Value);
                     else
                         stockFrame.SetArgument(part.Name, (string)part.Value);
                 return stockFrame.ToString();
@@ -214,12 +226,14 @@ def probe_source(review):
 def run_child(game, exe, cases, statistics, catalog):
     build, native_run = stock_tools(game)
     base = game / "CoQ_Data/StreamingAssets/Base"
+    bundled = catalog.with_name("QudZhBase.Strings.zh.xml")
     workshop = game.parents[1] / "workshop/content/333640/3826962344"
+    string_tables = [bundled] if bundled.is_file() else sorted(workshop.glob("Strings*.xml"))
     pointer = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p)
     marker = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint16, ctypes.c_uint32)
     offset = ctypes.CFUNCTYPE(ctypes.c_int32)
     return native_run(exe, [cases, "--preview", base / "TextConstants.xml", base, statistics,
-                            *sorted(workshop.glob("Strings*.xml")), catalog],
+                            *string_tables, catalog],
                       stage=build.STOCK_BACKUP.parent, internal_calls={
                           "UnityEngine.AnimationCurve::Internal_Create_Injected": pointer(lambda *args: None),
                           "UnityEngine.AnimationCurve::Internal_Destroy": pointer(lambda *args: None),
@@ -458,11 +472,40 @@ def verify(game, merged, review, audit, out, payload):
     typed_runtime.update((MINE_INTERACTION, key) for key in ("ReachInteraction", "PhaseInteraction"))
     runtime_only.update({INFLUENCE_FAILURE, INVALID_OBJECT, DESCRIPTION_WITH_CLAUSE})
     typed_runtime.add(("QudL10n.RightPanelLog.DanceRitual", "RitualChoice"))
+    typed_runtime.update((FLEE_NOTICE, DROP_OFF_NOTICE))
+    # The native Physics probe exercises these frames through the actual message outlet.
+    typed_runtime.update((DAMAGE, f"{cause}.{shape}")
+                         for cause in ARCHIVED_DAMAGE_CAUSES for shape in ARCHIVED_DAMAGE_VARIANTS)
+    runtime_only.add(FLYWHEEL_BREAKAGE)
+    runtime_only.update(GLITCH_BODY)
+    runtime_only.update(ARCHIVED_INTERACTIONS)
+    runtime_only.update(PAX_LIMB_STORIES)
+    runtime_only.update(FORGE_INSCRIPTIONS)
+    # The original BornAsHeir probe pairs the year and miracle name draws with English.
+    runtime_only.add("HistoricEvent BornAsHeir tombInscription")
+    # The actual BloodyBattle probe pairs the two final spice choices with the stock sequence.
+    runtime_only.add(BLOODY_BATTLE_TOMB)
+    # The original FakedDeath generator verifies the ordered escape-place choices and gameplay search.
+    runtime_only.add(FAKED_DEATH_TOMB)
+    runtime_only.update({REGION_IDOL_SCOPE, REGION_NAME_SCOPE})
+    runtime_only.add("HistoricEvent ForgeItem gospel appendix")
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
                 and case["context"] not in runtime_only and (case["context"], case["id"]) not in typed_runtime]
     for index, case in enumerate(fixtures):
+        if case["context"] == TONGUE:
+            # The archived generic rendering subjects have no Body, so the stock slot falls back to "body".
+            fixtures[index] = case = dict(case, expected=case["expected"].replace("的脸上长出了", "的躯干长出了"))
+        if (case["context"], case["id"]) == ("LatchesOn WeaponHit Grab", "=subject.Does:latch= onto =object.the.name=!"):
+            fixtures[index] = case = dict(case, expected=case["expected"].replace("咬住了", "牢牢扣住了", 1), suffix=STATUS_MARK)
+        if case["context"] == "QudL10n Journal Dynamic Ruler Tab":
+            fixtures[index] = case = dict(case, expected=case["expected"].replace("雷谢弗史", "雷谢夫史", 1), suffix=STATUS_MARK)
+        if case["context"] == "QudL10n.LOC-008168":
+            fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if case["context"] == "QudL10n.LOC-003478":
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
+        if case["context"] == "QudNativeReview TreatAsSolid Message":
+            expected = case["expected"].replace("寻常法则", "常态").replace("黑暗吞没", "黑暗吞噬")
+            fixtures[index] = case = dict(case, expected=expected, suffix=STATUS_MARK)
         if (case["context"], case["id"]) == ("", GOLEM_COMPLETION_RAW):
             fixtures[index] = case = dict(case, expected=case["expected"].replace("攀登尖塔。", "攀登纺锤。"), suffix=STATUS_MARK)
         if case["context"] in {"ModDisguise Mod DisplayName", "ModDisguise Instance Description Part1",
@@ -470,6 +513,10 @@ def verify(game, merged, review, audit, out, payload):
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if case["context"] in {"Core GameEnd Level", "HighScoresRow - Top Line", "HighScoreScreen FetchLoaderboard ErrorWithStacktrace",
                                "HighScoresScreen HandleDelete AreYouSure"}:
+            fixtures[index] = case = dict(case, suffix=STATUS_MARK)
+        if (case["context"], case["id"]) == ("Run Duration Left", "=duration= =duration.pluralize:round= left."):
+            fixtures[index] = case = dict(case, suffix=STATUS_MARK)
+        if (case["context"], case["id"]) == ("QudL10n.LOC-007646", "nose=lossNoun="):
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if (case["context"], case["id"]) == ("", SCORE_TITLE):
             label, separator, tail = case["expected"].partition("（")
@@ -482,10 +529,20 @@ def verify(game, merged, review, audit, out, payload):
             fixtures[index] = case = dict(case, expected=case["expected"].replace("能量，却似乎", "电能，却"), suffix=STATUS_MARK)
         if (case["context"], case["id"]) == ("", "=subject.An= =subject.verb#ArriveVerb= =subject.to.the.direction=."):
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
-        if BAETYL_FRAMES.get(case["context"]) == case["id"]:
+        if (BAETYL_FRAMES.get(case["context"]) == case["id"] or any(
+            case["context"] == f"QudNativeReview {part} Message" and case["id"] in frames[:2]
+            for part, frames in BLACK_MOTE_MESSAGES.items()
+        )):
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if case["context"] in {GOSSIP_FRAME, TEMPERATURE_REACHED, "ZoneManager StrataText"} or case["context"] in HISTORY_LEAF_OUTPUTS:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
+        if case["context"] == "HistoricEvent CapturedByBandits tombInscription":
+            # The native escape frame draws the activity before the people it takes place among.
+            expected = case["expected"].replace("在庶民中劳动", "在大众中居住").replace("在庶民中做工", "在百姓中居住")
+            fixtures[index] = case = dict(case, expected=expected)
+        if case["context"] == "HistoricEvent ChariotDrivesOffCliff Gospel":
+            # The stock frame draws the travel phrase before the preposition.
+            fixtures[index] = case = dict(case, expected=case["expected"].replace("在盐境跋涉途中", "绕行盐境远征时"))
         if case["context"] in TRANSMUTATION_FRAMES | {GRAFT_DETAILS, MUTATION_RULE}:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if case["context"] in STORY_PROMPTS:
@@ -551,6 +608,8 @@ def verify(game, merged, review, audit, out, payload):
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if (case["context"], case["id"]) == ("QudL10n.LOC-005583", "Deploy =weaponName="):
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
+        if (case["context"], case["id"]) == SHRINE_LIQUID_NEEDS:
+            fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if case["context"].startswith(ADJUNCT) or case["context"] in END_LOOKUPS - {CATEGORY_FRAME}:
             fixtures[index] = case = dict(case, suffix=STATUS_MARK)
         if (case["context"].lower().startswith(LIQUID_PRESENTATION) or case["context"].startswith(PRESERVE_ITEM)
@@ -565,6 +624,31 @@ def verify(game, merged, review, audit, out, payload):
     manifest = json.loads((merged / "merge-manifest.json").read_text(encoding="utf-8-sig"))
     release = Path(manifest["reference_release"])
     fixtures.extend(release_frame_examples(release, fields))
+    for kind, name in (("Compact", "{{G|幸运}}苇民会之"), ("Epithet", "{{G|幸运}}，苇民会的")):
+        key = BATTLE_ITEM_NAME, kind
+        if key not in fields:
+            continue
+        for liberate, noun in ((True, "恩泽"), (False, "灾厄")):
+            fixtures.append({"name": f"Battle item name / {kind} / {liberate}", "context": key[0], "id": key[1],
+                             "reader": "stock-string-frame", "arguments": {
+                                 "root": "{{G|幸运}}", "faction": "苇民会", "liberate": liberate,
+                             }, "expected": name + noun})
+    if (FAKED_DEATH_RETURN, "=emerged= from the =place=") in fields:
+        fixtures.append({"name": "Faked death return", "context": FAKED_DEATH_RETURN,
+                         "id": "=emerged= from the =place=", "reader": "stock-string-frame",
+                         "arguments": {"emerged": "跃出", "place": "九天密库"}, "expected": "从九天密库中跃出"})
+    if (FAKED_DEATH_ENTROPY, "ntropic") in fields:
+        fixtures.append({"name": "Faked death pact search", "context": FAKED_DEATH_ENTROPY,
+                         "id": "ntropic", "reader": "stock-lookup-text", "arguments": {}, "expected": FAKED_DEATH_PACT})
+    if (MARRIAGE_BLESSING, "The =couple= are =blessing=") in fields:
+        fixtures.append({"name": "Marriage blessing", "context": MARRIAGE_BLESSING,
+                         "id": "The =couple= are =blessing=", "reader": "stock-string-frame",
+                         "arguments": {"couple": "订婚", "blessing": "受尊崇"}, "expected": "愿天下订婚的人都受尊崇"})
+    if (TAVERN_ITEM_NAME, "Present") in fields:
+        fixtures.append({"name": "Tavern relic name", "context": TAVERN_ITEM_NAME, "id": "Present",
+                         "reader": "stock-string-frame", "arguments": {
+                             "root": "{{G|幸运}}", "sultan": "霜叶", "boon": "恩泽",
+                         }, "expected": "{{G|幸运}}霜叶之恩泽"})
     handoff_examples = (
         (MISSING_ITEM, {"holder": "你", "item": "an {{W|盐背兽印记}}"}, "你没有{{W|盐背兽印记}}。"),
         (MISSING_ITEM, {"holder": "the {{G|村庄商人}}", "item": "一块青铜锭"}, "{{G|村庄商人}}没有一块青铜锭。"),
@@ -588,6 +672,7 @@ def verify(game, merged, review, audit, out, payload):
          "你的攻击穿过了{{M|全息影像}}，未造成伤害。"),
         (log_scope + "LOC-003126", "PassedThrough", {"attacker": "{{Y|旅伴}}", "target": "你"},
          "{{Y|旅伴}}的攻击穿过了你，未造成伤害。"),
+        (log_scope + "LOC-003147", "Other", {"term": "附肢"}, "你没有可快速提升的生理附肢！"),
         (log_scope + "LOC-003150", "Absorbed", {"name": "涅法尔"},
          "一团与涅法尔同调的光向外辐散。\n\n你感觉它在别处被吸收了。"),
         (log_scope + "LOC-003151", "Pacified", {"speaker": "{{Y|涅法尔}}"},
@@ -595,6 +680,8 @@ def verify(game, merged, review, audit, out, payload):
         (log_scope + "LOC-004130", "Failed", {"item": "{{G|药剂}}", "target": "你"}, "{{G|药剂}}没能穿透你的护甲，损毁了。"),
         (log_scope + "LOC-004636", "Statement", {"actor": "你", "direction": "向东北"}, "&K你向东北迈了一步。"),
         (log_scope + "LOC-004636", "Statement", {"actor": "对手", "direction": ""}, "&K对手迈了一步。"),
+        (log_scope + "CudgelBludgeon", "Reel", {"target": "你", "source": "{{G|锤手}}"}, "你被{{G|锤手}}的钝击震得踉跄。"),
+        (log_scope + "CudgelBludgeon", "Reel", {"target": "{{R|沙卫}}", "source": "自己"}, "{{R|沙卫}}被自己的钝击震得踉跄。"),
         (log_scope + "LOC-005643", "Wait", {"rounds": "1"}, "你还要等1回合，才能下定决心丢掉东西！"),
         (log_scope + "LOC-005643", "Wait", {"rounds": "10"}, "你还要等10回合，才能下定决心丢掉东西！"),
         (log_scope + "LOC-005880", "Offline", {"owner": "{{Y|除碳者}}"}, "{{Y|除碳者}}的分子炮停止运转了。"),
@@ -628,6 +715,16 @@ def verify(game, merged, review, audit, out, payload):
     for code, direction in (("N", "北"), ("NE", "东北"), ("E", "东"), ("SE", "东南"), ("S", "南"),
                             ("SW", "西南"), ("W", "西"), ("NW", "西北"), ("C", "中央")):
         journey_examples.append((ascent, f"=location= ({code})", {"location": "{{G|盐湖}}"}, f"{{{{G|盐湖}}}}（{direction}）"))
+    for key, direction, distance in (("North", "北", 1), ("East", "东", 2), ("South", "南", 4), ("West", "西", 8)):
+        journey_examples.append((JOURNAL_LANDMARK_DIRECTIONS, key, {"distance": str(distance)}, f"以{direction} {distance} 帕拉桑"))
+    journey_examples.extend((
+        (JOURNAL_LANDMARK_DIRECTIONS, "Depth", {"distance": "3"}, "，地下 3 层"),
+        (JOURNAL_LANDMARK_DIRECTIONS, "Near", {"landmark": "{{Y|红岩}}", "depth": ""}, "{{Y|红岩}}附近"),
+        (JOURNAL_LANDMARK_DIRECTIONS, "Near", {"landmark": "", "depth": "，地下 2 层"}, "附近，地下 2 层"),
+        (JOURNAL_LANDMARK_DIRECTIONS, "Single", {"landmark": "乔帕", "first": "以北 1 帕拉桑", "depth": ""}, "乔帕以北 1 帕拉桑"),
+        (JOURNAL_LANDMARK_DIRECTIONS, "Both", {"landmark": "红岩", "first": "以西 1 帕拉桑", "second": "以北 1 帕拉桑", "depth": "，地下 3 层"},
+         "红岩以西 1 帕拉桑、以北 1 帕拉桑，地下 3 层"),
+    ))
     for context, key, arguments, expected in journey_examples:
         if (context, key) in fields:
             fixtures.append({"name": f"Journey / {key} / {arguments}", "context": context, "id": key,
@@ -658,6 +755,9 @@ def verify(game, merged, review, audit, out, payload):
         (sources, "Positive", {"target": "你", "cause": "孢子", "amount": 1, "damageType": "{{icy|cold damage}}"},
          "你因孢子受到1点{{icy|寒冷伤害}}。"),
         (sources, "Zero", {"target": "{{Y|旅伴}}", "cause": "自己的震慑冲击"}, "{{Y|旅伴}}没有因自己的震慑冲击受到伤害。"),
+        (log_scope + "LegacyDamage.Generic", "Positive", {"target": "你", "amount": 4, "type": "{{icy|cold damage}}", "detail": "，击中头部。"},
+         "你受到4点{{icy|寒冷伤害}}，击中头部。"),
+        (log_scope + "LegacyDamage.Generic", "Zero", {"target": "{{Y|旅伴}}", "detail": "。"}, "{{Y|旅伴}}没有受到伤害。"),
     ))
     for actor, label, cause in (("{{Y|旅伴}}", "Named", "遭{{G|载具}}碾压"), ("你", "Unknown", "遭到碾压")):
         scope = log_scope + "LOC-013313"
@@ -785,7 +885,7 @@ def verify(game, merged, review, audit, out, payload):
                      if context not in STATIC_SUPPORT_CONTEXTS | {QUEST_ACTION}
                      and (TEMPLATE.search(id_) or TEMPLATE.search(fields[context, id_])))
     if not tested or missing:
-        raise ValueError(f"Staged native parameters without archived replay examples: {missing[:12]}")
+        raise ValueError(f"Staged native parameters without archived replay examples: {missing}")
     fixtures.extend({"name": f"Stock lookup {index}", "context": context, "id": id_,
                      "reader": "stock-lookup-text", "arguments": {}, "expected": fields[context, id_]}
                     for index, (context, id_) in enumerate(sorted(remaining)))
@@ -840,7 +940,8 @@ def verify(game, merged, review, audit, out, payload):
         for case in fixtures:
             expected = (case["expected"] if case.get("reader") == "stock-lookup-text"
                         else replay_expected(case["context"], case["expected"]) + case.get("suffix", ""))
-            if case["context"].startswith(RELIC_DISCOVERY) or case["context"] in RELIC_RECORDS:
+            if (case["context"].startswith(RELIC_DISCOVERY) or case["context"] in RELIC_RECORDS
+                    or (case["context"], case["id"]) in {ABANDON_HOPE_ENTRY, BUDDED_CLONE_ENTRY, BUDDED_CLONE_GOSPEL}):
                 expected += STATUS_MARK
             row = observations.get(case["name"], {})
             actual = row.get("actual")
@@ -852,10 +953,11 @@ def verify(game, merged, review, audit, out, payload):
         print(result.stderr, file=sys.stderr)
         raise ValueError(f"{len(failed)} replay failures. First cases: {failed[:8]}")
     print(f"Verified {len(fixtures)} examples for {len(tested | remaining)} staged string keys.")
+    source = "bundled base strings" if catalog.with_name("QudZhBase.Strings.zh.xml").is_file() else "Workshop strings"
     if existing_cases:
-        print(f"Verified {len(existing_cases)} map secret labels supplied by the existing Workshop mod.")
+        print(f"Verified {len(existing_cases)} map secret labels from the {source}.")
     if tutorial_cases:
-        print(f"Verified {len(tutorial_cases)} command binding variants with the Workshop tutorial and unbound fallback.")
+        print(f"Verified {len(tutorial_cases)} tutorial command binding variants from the {source}, including the unbound fallback.")
 
 
 if __name__ == "__main__":

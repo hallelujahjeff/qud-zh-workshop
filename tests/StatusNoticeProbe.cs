@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Xml;
 using System.Xml.Linq;
 using ConsoleLib.Console;
 using HallelujahJeff.QudZhWorkshopProbe;
@@ -23,6 +24,7 @@ using XRL.World.Effects;
 using XRL.World.Parts;
 using XRL.World.Parts.Mutation;
 using XRL.World.Text;
+using XRL.World.ZoneParts;
 using Stat = XRL.Rules.Stat;
 using Stats = XRL.Rules.Stats;
 
@@ -30,7 +32,164 @@ internal static partial class QuestPreviewProbe
 {
     private const string StatusMark = "〔第2轮〕";
 
-    private static void VerifyStatusNotices(bool chinese, string workshop, string catalog, string stock)
+    private sealed class ArchivePowerFixture
+    {
+        internal CyberneticsPhaseAdaptiveScope Scope;
+        internal GameObject Player;
+        internal Cell Cell;
+        internal int Region, ChargeCalls;
+        internal string Purpose;
+        internal readonly List<string> Popups = new();
+    }
+
+    private static ArchivePowerFixture archivePower;
+
+    private static bool CaptureArchivePowerPopup(string __0)
+    {
+        archivePower.Popups.Add(__0);
+        return false;
+    }
+
+    private static bool GetArchivePhaseOperator(IActivePart __instance, ref GameObject __result)
+    {
+        if (__instance != archivePower.Scope)
+            return true;
+        __result = archivePower.Player;
+        return false;
+    }
+
+    private static bool CaptureArchivePhaseCharge(IActivePart __instance, ref bool __result)
+    {
+        if (__instance != archivePower.Scope)
+            return true;
+        archivePower.ChargeCalls++;
+        __result = true;
+        return false;
+    }
+
+    private static bool BlockArchivePhaseEvent(GameObject __instance, Event E, ref bool __result)
+    {
+        if (__instance != archivePower.Player || E.ID != "InitiateRealityDistortionTransit")
+            return true;
+        Check(archivePower.ChargeCalls == 1 && archivePower.Purpose == null
+            && E.GetGameObjectParameter("Object") == __instance && E.GetGameObjectParameter("Operator") == __instance
+            && E.GetGameObjectParameter("Device") == archivePower.Scope.ParentObject && E.GetParameter("Cell") == archivePower.Cell,
+            "The adaptive scope changed its original event values or dispatch order.");
+        archivePower.Purpose = E.GetStringParameter("Purpose");
+        switch (archivePower.Region)
+        {
+            case 0: RealityStabilized.ShowGenericInterdictMessage(__instance, E); break;
+            case 1: RealityStabilized.ShowDistantInterdictMessage(__instance, E); break;
+            case 2: RealityStabilized.ShowDualInterdictMessage(__instance, E); break;
+        }
+        __result = false;
+        return false;
+    }
+
+    private static void VerifyArchivedAdaptiveScopeAndVehicle(bool chinese, string directory, XRLGame game)
+    {
+        using var output = new StreamWriter(Path.Combine(directory, "harmony-archived-adaptive-scope-and-vehicle-" + (chinese ? "zh" : "en") + ".jsonl"));
+        void Record(string loc, string test, string shown) => output.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { loc, test, shown }));
+        var fixture = new Harmony("hallelujahjeff.qud.zh.archive.adaptive-scope-vehicle.fixture");
+        void Bind(MethodBase method, string name) => fixture.Patch(method, prefix: new HarmonyMethod(typeof(QuestPreviewProbe), name) { priority = Priority.First });
+        var owner = game.Player._Body;
+        var oldGenders = Gender.Genders;
+        var oldPlayerPronouns = PronounSet.DefaultPlayer;
+        GameObject Item(string id, string name)
+        {
+            var item = CookbookObject(id, name);
+            item.Physics = new Physics { ParentObject = item };
+            item.GenderName = "neuter";
+            item.PronounSetName = "";
+            return item;
+        }
+        archivePower = new ArchivePowerFixture { Player = owner };
+        try
+        {
+            Gender.Genders = new StringMap<Gender> { ["neuter"] = new Gender("neuter", _Subjective: "it", _PossessiveAdjective: "its") };
+            PronounSet.DefaultPlayer = new PronounSet(_Subjective: "you", _Objective: "you", _PossessiveAdjective: "your");
+            Bind(AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.Show)), nameof(CaptureArchivePowerPopup));
+            Bind(AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.ShowFail), new[] { typeof(string), typeof(bool), typeof(bool), typeof(bool) }),
+                nameof(CaptureArchivePowerPopup));
+            Bind(AccessTools.DeclaredMethod(typeof(IActivePart), nameof(IActivePart.GetActivePartFirstSubject), Type.EmptyTypes), nameof(GetArchivePhaseOperator));
+            Bind(AccessTools.DeclaredMethod(typeof(IActivePart), nameof(IActivePart.ConsumeCharge), new[] { typeof(int?), typeof(int?) }), nameof(CaptureArchivePhaseCharge));
+            Bind(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.FireEvent), new[] { typeof(Event) }), nameof(BlockArchivePhaseEvent));
+            var scope = new CyberneticsPhaseAdaptiveScope { ParentObject = Item("adaptive-scope", "scope") };
+            archivePower.Scope = scope;
+            archivePower.Cell = new Zone(8, 8).GetCell(2, 4);
+            var target = Item("phase-target", "target");
+            var bullet = Item("phase-projectile", chinese ? "{{C|子弹}}〔本轮〕" : "{{C|bullet}}");
+            foreach (var (sync, sample, targetPhase, bulletPhase, region) in new[] {
+                (false, "desync-omni", 1, 3, 0), (false, "desync-add", 1, 1, 1), (false, "desync-remove", 2, 2, 2),
+                (true, "sync-remove", 1, 2, 0), (true, "sync-add", 2, 1, 2), (true, "sync-silent", 1, 1, 0),
+            })
+            {
+                target.Effects.Clear();
+                bullet.Effects.Clear();
+                if (targetPhase == 2) target.Effects.Add(new Phased(1));
+                if (bulletPhase == 2) bullet.Effects.Add(new Phased(1));
+                if (bulletPhase == 3) bullet.Effects.Add(new Omniphase());
+                Check(target.GetPhase() == targetPhase && bullet.GetPhase() == bulletPhase, "Wrong initial projectile or target phase.");
+                archivePower.Region = region;
+                archivePower.ChargeCalls = 0;
+                archivePower.Purpose = null;
+                archivePower.Popups.Clear();
+                object[] args = sync ? new object[] { bullet, target, archivePower.Cell, true, true, true }
+                    : new object[] { bullet, target, archivePower.Cell, false, false, true, true, true };
+                AccessTools.DeclaredMethod(typeof(CyberneticsPhaseAdaptiveScope), sync ? "TrySyncPhase" : "TryDesyncPhase").Invoke(scope, args);
+                bool silent = sample == "sync-silent";
+                Check((bool)args[^1] != silent && !(bool)args[^2] && !(bool)args[^3] && bullet.GetPhase() == bulletPhase
+                    && archivePower.ChargeCalls == (silent ? 0 : 1), "The rejected phase change altered charge ordering, projectile state or flags.");
+                string english = "You cannot alter spacetime through " + (region == 2 ? "either the normality lattice in your local region or the local region you're trying to interact with"
+                    : "the normality lattice in the local region") + ", in order to alter the phase of " + bullet.t() + ".";
+                string area = region == 0 ? "当前位置" : region == 1 ? "目标区域" : "当前位置或目标区域";
+                string zh = "你无法突破" + area + "的常态晶格来改变时空，因此无法改变{{C|子弹}}的相位。" + StatusMark;
+                Check(archivePower.Popups.SequenceEqual(silent ? Array.Empty<string>() : new[] { chinese ? zh : english }),
+                    "The real phase purpose did not reach the localized interdict popup: " + sample + " / "
+                    + string.Join(" / ", archivePower.Popups) + " expected " + (chinese ? zh : english));
+                Record("LOC-002263", sample, archivePower.Popups.SingleOrDefault());
+            }
+
+            var vehicle = Item("powered-vehicle", chinese ? "{{Y|履带车}}" : "{{Y|crawler}}");
+            var cell = Item("drained-cell", chinese ? "{{C|化学电池}}〔本轮〕" : "{{C|chem cell}}");
+            var effect = new VehicleUnpowered { Object = vehicle };
+            game.Player._Body = vehicle;
+            string vehicleName = vehicle.t(WithoutTitles: true, Short: true, SecondPerson: false);
+            var socket = new EnergyCellSocket { ParentObject = vehicle };
+            foreach (string test in new[] { "no-socket", "missing-cell", "missing-core", "drained" })
+            {
+                if (test == "missing-cell") vehicle.AddPart(socket, DoRegistration: false);
+                socket.SlotType = test == "missing-core" ? "PowerCore" : "EnergyCell";
+                socket.Cell = test == "drained" ? cell : null;
+                string en = test == "no-socket" ? vehicle.Does("lack", WithoutTitles: true, Short: true, SecondPerson: false) + " the power to act."
+                    : test == "drained" ? cell.Does("are") + " drained or nearly drained.\n\nRecharge or replace " + cell.it + " to power " + vehicleName + "."
+                    : "Insert " + Grammar.A(socket.GetSlotTypeName()) + " to power " + vehicleName + ".";
+                string zh = test == "no-socket" ? "{{Y|履带车}}缺少行动所需的电力。" : test == "drained"
+                    ? "{{C|化学电池}}的电量已耗尽或所剩无几。\n\n请给电池充电或更换电池，为{{Y|履带车}}供电。"
+                    : "请装入" + (test == "missing-core" ? "动力核心" : "电池") + "，给{{Y|履带车}}供电。" + StatusMark;
+                archivePower.Popups.Clear();
+                effect.PreventActionMessage(owner);
+                Check(!effect.HandleEvent(new CanChangeMovementModeEvent { Object = vehicle, ShowMessage = false }) && archivePower.Popups.Count == 0,
+                    "The power warning reached a bystander or a silent movement check.");
+                Check(!effect.HandleEvent(new CanChangeMovementModeEvent { Object = vehicle, ShowMessage = true })
+                    && archivePower.Popups.SequenceEqual(new[] { chinese ? zh : en }) && socket.Cell == (test == "drained" ? cell : null),
+                    "The vehicle warning changed the movement result, socket, or popup: " + test + " / "
+                    + string.Join(" / ", archivePower.Popups) + " expected " + (chinese ? zh : en));
+                Record("LOC-002459", test, archivePower.Popups.Single());
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            game.Player._Body = owner;
+            Gender.Genders = oldGenders;
+            PronounSet.DefaultPlayer = oldPlayerPronouns;
+            archivePower = null;
+        }
+        Console.WriteLine("Archive adaptive scope and vehicle: five phase producers reached the original popups, plus four vehicle power states and silent guards.");
+    }
+
+    private static void VerifyStatusNotices(bool chinese, string workshop, string catalog, string stock, string auditDirectory)
     {
         if (AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.StatusNoticeReplacers") == null)
             return;
@@ -51,6 +210,9 @@ internal static partial class QuestPreviewProbe
         }
         var core = Blank<XRLCore>();
         core.Game = Blank<XRLGame>();
+        core.Game.IntGameState = new Dictionary<string, int>();
+        core.Game.StringGameState = new Dictionary<string, string>();
+        core.Game.ObjectGameState = new Dictionary<string, object>();
         core.Game.Player = new GamePlayer { _Body = actor };
         core.Game.Turns = 42;
         var avoid = typeof(XRLCore).GetField("PlayerAvoid");
@@ -61,33 +223,88 @@ internal static partial class QuestPreviewProbe
         PronounSet.DefaultPlayer = new PronounSet(_Subjective: "you", _Objective: "you", _PossessiveAdjective: "your");
         try
         {
-            VerifyFoodAndSetup(chinese, catalog, core);
+            VerifyFoodAndSetup(chinese, catalog, core, stock, auditDirectory);
             VerifyTonicUse(chinese);
             VerifyTonicTargeting(chinese, core);
-            VerifyAutoexploreReasons(chinese, core);
+            VerifyAutoexploreReasons(chinese, core, auditDirectory);
+            VerifyBlackMoteNotices(chinese, stock, catalog, auditDirectory);
+            VerifyStandaloneStatusPhrases(chinese, catalog, auditDirectory);
+            var localeMod = Blank<ModInfo>();
+            localeMod.ID = ScopedStringLoadPatch.ModId;
+            string bundledStrings = Path.Combine(Path.GetDirectoryName(catalog), "QudZhBase.Strings.zh.xml");
             WithWorkshopStatusStrings(chinese, workshop, () =>
             {
-                VerifyHostileSpotNotices(chinese, actor, other, core);
+                WithProbeStringLayer(chinese, () => new[] { bundledStrings },
+                    () =>
+                    {
+                        VerifyHostileSpotNotices(chinese, actor, other, core, auditDirectory);
+                        VerifySeekerHunters(chinese);
+                    }, localeMod, standaloneOnly: true);
                 VerifyCombatDisplayParts(chinese, actor);
-                VerifyTwoHeadedReasons(chinese, actor, other);
-                VerifyCombatNotices(chinese, core, stock, workshop);
+                WithProbeStringLayer(chinese, () => new[] { bundledStrings },
+                    () => VerifySeveredLimbNames(chinese, actor), localeMod, standaloneOnly: true);
+                WithProbeStringLayer(chinese, () => new[] { bundledStrings },
+                    () => VerifyTwoHeadedReasons(chinese, actor, other, auditDirectory), localeMod, standaloneOnly: true);
+                WithProbeStringLayer(chinese, () => new[] { bundledStrings },
+                    () => VerifyChimericGrowth(chinese, stock, auditDirectory, core), localeMod, standaloneOnly: true);
+                WithProbeStringLayer(chinese, () => new[] { bundledStrings },
+                    () =>
+                    {
+                        VerifyBurningAndIllness(chinese, core, auditDirectory);
+                        VerifySleepLifecycle(chinese, core, auditDirectory);
+                        VerifyExaminerProgress(chinese, core.Game, auditDirectory);
+                        VerifyConfiguredCreaturePhases(chinese, core.Game, stock, auditDirectory);
+                        VerifyConfiguredDeathMessage(chinese, core, stock, catalog, auditDirectory);
+                        VerifyNativeEffectNotices(chinese, core, auditDirectory);
+                        VerifyHarvestNotices(chinese, core, auditDirectory);
+                        VerifyBuddedCloneNotices(chinese, core, auditDirectory);
+                        VerifyPrecognitionRevert(chinese, core, auditDirectory);
+                        VerifyAmbientStabilization(chinese, core, auditDirectory);
+                        VerifyStasisOptionalAppearance(chinese);
+                        VerifySpontaneousCombustion(chinese, core, auditDirectory);
+                        VerifyDepartedStarshipAccess(chinese, core, auditDirectory);
+                        VerifyNativeCookingTrigger(chinese, core, auditDirectory);
+                        VerifyNativeCookingFixedNotices(chinese, core, auditDirectory);
+                        VerifyBlinkEscapeLog(chinese, core, auditDirectory);
+                        VerifyNativeLevelUp(chinese, core, auditDirectory);
+                    }, localeMod, standaloneOnly: true);
+                VerifyCombatNotices(chinese, core, stock, workshop, catalog, auditDirectory);
+                VerifyArchivedLatchReleaseTemplates(chinese, catalog);
                 VerifyIdentificationPopups(chinese, core.Game);
                 VerifyMeleeNotices(chinese, core);
                 VerifyMeleeGuards(chinese, core);
-                VerifyStatusFeedback(chinese, core);
+                VerifyStatusFeedback(chinese, core, catalog, stock, auditDirectory);
                 VerifyAmmoText(chinese);
                 VerifyExpandedDirections(chinese);
                 VerifyRepairDisplays(chinese, core, stock, workshop);
-                VerifyLiquidNotices(chinese, core, stock, workshop);
-                VerifyRewardAndSpeech(chinese, actor, other, workshop, catalog);
+                VerifyLiquidNotices(chinese, core, stock, workshop, catalog, auditDirectory);
+                WithStandaloneHistorySpice(chinese, catalog, stock, auditDirectory, (_, historyMod) =>
+                {
+                    VerifyAnimationTraitSpice(chinese);
+                    WithProbeStringLayer(chinese, () => new[] { bundledStrings },
+                        () =>
+                        {
+                            VerifyDismemberNotices(chinese, The.Player);
+                            VerifyDecapitationArchive(chinese);
+                            VerifyRebukeJournal(chinese);
+                        }, historyMod, standaloneOnly: true);
+                });
+                VerifyRewardAndSpeech(chinese, actor, other, catalog, stock, auditDirectory);
                 VerifyVillageDiscovery(chinese, core.Game, actor, other);
                 VerifyVillageSpeech(chinese, catalog);
                 VerifyVillageBooksAndInscriptions(chinese, core.Game);
                 VerifyEskhindSonnet(chinese, core.Game, catalog);
-                VerifyEndingDisplays(chinese, core, catalog);
+                VerifyEndingDisplays(chinese, core, catalog, auditDirectory);
                 VerifyAscensionDisplays(chinese, core);
-                VerifyCreatureNotices(chinese, core, actor, other, workshop);
-                VerifyRemainingNotices(chinese, core, actor, other);
+                VerifyCreatureNotices(chinese, core, actor, other, workshop, catalog, stock, auditDirectory);
+                VerifyRemainingNotices(chinese, core, actor, other, catalog);
+                WithProbeStringLayer(chinese, () => new[] { bundledStrings },
+                    () =>
+                    {
+                        VerifyArchiveJournalInputs(chinese, core.Game.Player.Body);
+                        VerifyWakingDreamBindings(chinese);
+                        VerifyMedassistCapacity(chinese, core.Game.Player.Body);
+                    }, localeMod);
                 VerifyGeneratedObjectDisplays(chinese, actor, stock, workshop);
                 VerifyProjectionAndInvalidObjects(chinese);
                 VerifyCherubAndMechanicalDisplay(chinese);
@@ -101,11 +318,13 @@ internal static partial class QuestPreviewProbe
                 VerifyRecoilers(chinese, core, catalog);
                 VerifyConsumedDeaths(chinese, core);
                 VerifyLiquidDeathDisplays(chinese, core);
-                VerifyDamageDeaths(chinese, core, stock, catalog);
-                VerifySpecialDeaths(chinese, core, catalog);
+                VerifyDamageDeaths(chinese, core, stock, catalog, auditDirectory);
+                VerifySpecialDeaths(chinese, core, catalog, auditDirectory);
                 VerifyReviewedDescriptions(chinese, catalog, stock);
+                VerifyNativeAddressDateArchive(chinese, catalog);
                 VerifyEquipmentDisplayRoutes(chinese, core.Game);
             });
+            VerifyNativeBaetylRewards(chinese, stock, catalog, auditDirectory);
         }
         finally
         {
@@ -114,6 +333,36 @@ internal static partial class QuestPreviewProbe
             PronounSet.DefaultPlayer = oldPronouns;
         }
         System.Console.WriteLine("Status notices: 3 stock autoexplore exits, 17 effect states and original visibility rules verified.");
+    }
+
+    private static void VerifyStasisOptionalAppearance(bool chinese)
+    {
+        const string scope = "DefensiveStasisGenerator Appear Message";
+        const string key = "=subject.A.name= =subject.verb#appearVerb= =appearExtra==endmark=";
+        var source = AccessTools.DeclaredMethod(typeof(DefensiveStasisGenerator), nameof(DefensiveStasisGenerator.HandleEvent),
+            new[] { typeof(BeforeApplyDamageEvent) });
+        Check(StockFrames(source, scope)[scope] == key, "The original stasis event lost its appearance frame.");
+        var field = CookbookObject("Stasis appearance fixture", chinese ? "{{C|停滞场}}" : "{{C|stasis field}}");
+        foreach (var (extra, end, suffix) in new[] {
+            (null, null, "。"), (" 陡然扩散 ", null, "（陡然扩散）。"), (null, "!", "！"), ("一闪", "!", "（一闪）！"),
+        })
+        {
+            if (!chinese && (extra == null || end == null))
+                continue;
+            string Render(ReplaceBuilder builder)
+            {
+                builder.SetSubject(field).SetArgument("appearVerb", "appear");
+                if (extra != null)
+                    builder.SetArgument("appearExtra", extra);
+                if (end != null)
+                    builder.SetArgument("endmark", end);
+                return builder.ToString();
+            }
+            string displayed = Render(XRL.Language.Strings._T(scope, key));
+            Check(displayed == (chinese ? "{{C|停滞场}}出现了" + suffix + StatusMark : Render(key.StartReplace())),
+                "The original stasis frame dropped its configured optional values or language fallback: " + displayed);
+        }
+        Console.WriteLine("Stasis appearance: original frame, absent and supplied optional arguments, color and English fallback.");
     }
 
     private static readonly List<string> foodFlow = new();
@@ -149,6 +398,8 @@ internal static partial class QuestPreviewProbe
             item.AddPart(examine, DoRegistration: false);
             item.RegisterEvent(examine, PooledEvent<GetDisplayNameEvent>.ID);
             var live = new ExamineFailureEvent { Actor = viewer, Item = item, Identify = true };
+            var captured = new AfterExamineCriticalFailureEvent { Actor = viewer, Item = item };
+            AccessTools.DeclaredMethod(typeof(IExamineEvent), "Setup").Invoke(captured, null);
             bool Identify(IExamineEvent evt) => (bool)process.Invoke(evt, null);
             lastPopup = null;
             viewer.Render.Visible = false;
@@ -174,6 +425,31 @@ internal static partial class QuestPreviewProbe
                 "The destroyed item lost its names, blueprint discovery or English fallback: " + lastPopup);
             lastPopup = null;
             Check(!Identify(destroyed) && lastPopup == null, "The destroyed description was shown twice.");
+
+            void DestroyAndIdentify(string id)
+            {
+                captured.Actor = viewer;
+                captured.Item = null;
+                captured.TinkeringBlueprint = id;
+                captured.Complexity = 4;
+                captured.IdentifyIfDestroyed = true;
+                captured.PriorDesc = "the stored disguise";
+                captured.KnownDesc = "a stored blueprint";
+                captured.PriorPastVerbToBe = " was";
+                lastPopup = null;
+                Check(Identify(captured) && game.BlueprintsSeen.Contains(id)
+                    && captured.PriorDesc == "the stored disguise" && captured.KnownDesc == "a stored blueprint",
+                    "The destroyed examination altered its saved descriptions or discovery state.");
+            }
+            const string fallback = "You realize the stored disguise was a stored blueprint!";
+            DestroyAndIdentify("Snapshotted identification fixture");
+            Check(lastPopup == (chinese ? "你认出刚才的" + disguise + "原来是" + name + "！" + StatusMark : fallback),
+                "The names from native Setup were not used after the item disappeared: " + lastPopup);
+            captured.Reset();
+            DestroyAndIdentify("Reset identification fixture");
+            Check(lastPopup == (chinese ? "你认出刚才的stored disguise原来是stored blueprint！" + StatusMark : fallback),
+                "The pooled examine event retained the previous item names: " + lastPopup);
+            Console.WriteLine("Identification snapshot: original setup, destroyed item names, pooled reset and English fallback.");
         }
         finally
         {
@@ -184,7 +460,353 @@ internal static partial class QuestPreviewProbe
         }
         System.Console.WriteLine("Identification: live and destroyed items, both names and colors, visibility, and original knowledge flags.");
     }
+    private static (GameObject Sample, int Created, int Discarded) examinerVariant;
+
+    private static bool CreateExaminerVariant(string Blueprint, ref GameObject __result)
+    {
+        Check(Blueprint == examinerVariant.Sample.Blueprint, "Examination changed the blueprint used for the sample.");
+        examinerVariant.Created++;
+        __result = examinerVariant.Sample;
+        return false;
+    }
+
+    private static bool DiscardExaminerVariant(GameObject __instance, ref bool __result)
+    {
+        Check(__instance == examinerVariant.Sample, "Examination discarded the wrong temporary item.");
+        examinerVariant.Discarded++;
+        __result = true;
+        return false;
+    }
+
+    private static void VerifyExaminerProgress(bool chinese, XRLGame game, string directory)
+    {
+        var cache = AccessTools.DeclaredField(typeof(Examiner), "Samples");
+        var randomCache = AccessTools.DeclaredField(typeof(Examiner), "RandomSamples");
+        var oldCache = cache.GetValue(null);
+        var oldRandomCache = randomCache.GetValue(null);
+        var oldKnowledge = Examiner.UnderstandingTable;
+        var oldSeen = game.BlueprintsSeen;
+        var oldPlayer = game.Player;
+        var oldGenders = Gender.Genders;
+        var fixture = new Harmony("qud.zh.examiner.progress");
+        void Prefix(MethodBase method, string name) => fixture.Patch(method, prefix: new HarmonyMethod(typeof(QuestPreviewProbe), name));
+        GameObject Object(string id, string name)
+        {
+            var obj = CookbookObject(id, name);
+            obj.GenderName = "neuter";
+            obj.Render.Visible = true;
+            obj.Physics = new Physics { ParentObject = obj };
+            return obj;
+        }
+        string unknown = chinese ? "{{Y|奇异器物}}" : "{{Y|strange artifact}}";
+        string partial = chinese ? "{{M|旧式枪械}}" : "{{M|old firearm}}";
+        string known = chinese ? "{{C|光束枪}}" : "{{C|ray gun}}";
+        string similar = chinese ? "{{B|光束步枪}}" : "{{B|ray rifle}}";
+        const string partialSound = "sfx_artifact_examination_success_partial";
+        const string totalSound = "sfx_artifact_examination_success_total";
+        var actor = Object("Examiner player", "traveler");
+        var other = Object("Examiner NPC", "observer");
+        try
+        {
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.IsVisible), Type.EmptyTypes), nameof(FixtureArcVisibility));
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.CreateSample), new[] { typeof(string) }), nameof(CreateExaminerVariant));
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Obliterate)), nameof(DiscardExaminerVariant));
+            game.Player = new GamePlayer { _Body = actor };
+            game.BlueprintsSeen = new HashSet<string>();
+            Gender.Genders = new StringMap<Gender>
+            {
+                ["neuter"] = new Gender("neuter", _Subjective: "it", _Objective: "it", _PossessiveAdjective: "its", _UseBareIndicative: true),
+                ["plural"] = new Gender("plural", _Plural: true, _Subjective: "they", _Objective: "them", _PossessiveAdjective: "their", _UseBareIndicative: true),
+            };
+            Examiner.ResetGlobals();
+            var sampleCache = new Dictionary<string, GameObject>
+            {
+                ["unknown"] = Object("Unknown sample", unknown),
+                ["partial"] = Object("Partial sample", partial),
+                ["known"] = Object("Known-looking sample", known),
+            };
+            cache.SetValue(null, sampleCache);
+            randomCache.SetValue(null, new Dictionary<string, GameObject>());
+            using var receipt = new StreamWriter(Path.Combine(directory, "harmony-examiner-progress-" + (chinese ? "zh" : "en") + ".jsonl"));
+            Examiner Setup(string route, string alternate = "partial", string initial = "unknown", bool variant = false)
+            {
+                var item = Object("Examiner " + route, known);
+                item.GetBlueprint().Parts["Examiner"] = new GamePartBlueprint("Examiner") {
+                    Parameters = new Dictionary<string, string> { ["Complexity"] = variant ? "2" : "4" },
+                };
+                var examiner = new Examiner { ParentObject = item, Complexity = 4, EpistemicStatus = 0,
+                    KeepTile = true, Unknown = initial, Alternate = alternate };
+                item.AddPart(examiner, DoRegistration: false);
+                item.RegisterEvent(examiner, PooledEvent<GetDisplayNameEvent>.ID);
+                examinerVariant = default;
+                if (variant)
+                {
+                    var sample = Object(item.Blueprint, similar);
+                    sample.AddPart(new Examiner { ParentObject = sample, Complexity = 2, EpistemicStatus = 2, KeepTile = true }, DoRegistration: false);
+                    examinerVariant.Sample = sample;
+                }
+                lastPopup = lastPopupSound = null;
+                stepOutput.Clear();
+                return examiner;
+            }
+            void Verify(string route, Examiner examiner, int understanding, int status, bool seen, string sound, string expected,
+                int samples = 0)
+            {
+                Check(examiner.Understanding == understanding && examiner.GetEpistemicStatus() == status
+                    && game.BlueprintsSeen.Contains(examiner.ParentObject.Blueprint) == seen
+                    && examinerVariant.Created == samples && examinerVariant.Discarded == samples
+                    && stepOutput.Count == 0 && lastPopup == expected && lastPopupSound == sound,
+                    "The original examiner state, temporary item, or popup differed: " + route + " / " + lastPopup + " / " + expected
+                    + " / knowledge=" + examiner.Understanding + " / status=" + examiner.GetEpistemicStatus());
+                receipt.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                {
+                    route, understanding, status, seen, popup = lastPopup, sound, samples,
+                }));
+            }
+            string Identify(string from, string to) => chinese ? "你认出" + from + "是" + to + "。"
+                : "You identify the " + from + " as " + (to == partial ? "an " : "a ") + to + ".";
+            string Memorize(string label) => chinese ? "你记住了辨认" + label + "的特征。"
+                : "You commit the distinguishing characteristics of the " + label + " to memory.";
+            string Progress(string label) => chinese ? "你对" + label + "多了些了解。"
+                : "You make some progress understanding the " + label + ".";
+            string LooksLike = chinese ? "它似乎是" + partial + "。" : "It seems to be an " + partial + ".";
+
+            foreach (bool unchanged in new[] { false, true })
+            {
+                string suffix = unchanged ? "-match" : "-change";
+                string route = "make-partial" + suffix;
+                var examiner = Setup(route, unchanged ? "unknown" : "partial");
+                Check(examiner.ParentObject.MakePartiallyUnderstood(ShowMessage: true), "The original partial identification did not advance.");
+                Verify(route, examiner, 3, 1, true, partialSound, unchanged ? Memorize(unknown) : Identify(unknown, partial));
+
+                route = "make-full" + suffix;
+                examiner = Setup(route, initial: unchanged ? "known" : "unknown");
+                Check(examiner.ParentObject.MakeUnderstood(ShowMessage: true), "The original full identification did not advance.");
+                Verify(route, examiner, 4, 2, true, totalSound, unchanged ? Memorize(known) : Identify(unknown, known));
+
+                route = "result-partial" + suffix;
+                examiner = Setup(route, unchanged ? "unknown" : "partial");
+                examiner.ResultPartialSuccess(actor, 1);
+                Verify(route, examiner, 1, 1, false, partialSound, Progress(unknown) + (unchanged ? "" : chinese ? LooksLike : " " + LooksLike));
+
+                route = "result-variant" + suffix;
+                examiner = Setup(route, unchanged ? "unknown" : "partial", variant: true);
+                examiner.ResultPartialSuccess(actor, 2);
+                string variant = chinese ? (unchanged ? "它可能是" : "它似乎是" + partial + "，大概是") + similar + "的一种变体"
+                    + (unchanged ? "，你现在应该能认出普通的" : "。你现在应该能认出普通的") + similar + "了。"
+                    : (unchanged ? " You think it's" : " It seems to be an " + partial + ", and you think it's")
+                    + " probably a variety of " + similar + (unchanged ? ", and you believe" : "; you believe")
+                    + " you would be able to recognize an ordinary one of those now.";
+                Verify(route, examiner, 2, 1, false, partialSound, Progress(unknown) + variant, samples: 1);
+            }
+            var completed = Setup("result-complete");
+            completed.ResultPartialSuccess(actor, 4);
+            Verify("result-complete", completed, 4, 2, false, totalSound, Identify(unknown, known));
+            var silent = Setup("make-silent");
+            Check(silent.ParentObject.MakePartiallyUnderstood() && silent.ParentObject.MakeUnderstood() && !silent.ParentObject.MakeUnderstood(ShowMessage: true),
+                "The original silent or already-known branch changed.");
+            Verify("make-silent", silent, 4, 2, true, null, null);
+            var npc = Setup("result-npc");
+            npc.ResultPartialSuccess(other, 1);
+            Verify("result-npc", npc, 1, 0, false, null, null);
+            var failed = Setup("result-failure");
+            failed.ResultFailure(actor);
+            Verify("result-failure", failed, 0, 0, false, "sfx_artifact_examination_noProgress",
+                chinese ? "你还是没弄清" + unknown + "是什么。" : "You are puzzled by the " + unknown + ".");
+            var confused = Setup("result-confusion");
+            confused.ResultFakeConfusionFailure(actor);
+            Verify("result-confusion", confused, 0, 0, false, "sfx_artifact_examination_fail",
+                chinese ? "你觉得自己可能弄坏了" + unknown + "……" : "You think you broke it...");
+            var plural = Setup("result-partial-plural");
+            sampleCache["unknown"].GenderName = sampleCache["partial"].GenderName = "plural";
+            plural.ParentObject.GenderName = "plural";
+            Check(plural.ParentObject.IsPlural, "The original examiner did not use the plural property of its disguised name.");
+            plural.ResultPartialSuccess(actor, 1);
+            Verify("result-partial-plural", plural, 1, 1, false, partialSound, Progress(unknown)
+                + (chinese ? "它们似乎是" + partial + "。"
+                    : " They seem to be " + plural.ParentObject.an(int.MaxValue, null, null, AsIfKnown: false, Single: true) + "."));
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            cache.SetValue(null, oldCache);
+            randomCache.SetValue(null, oldRandomCache);
+            Examiner.UnderstandingTable = oldKnowledge;
+            game.BlueprintsSeen = oldSeen;
+            game.Player = oldPlayer;
+            Gender.Genders = oldGenders;
+            examinerVariant = default;
+        }
+        Console.WriteLine("Examiner progress: original before and after snapshots, variant disposal, knowledge, and popup choices.");
+    }
+
     private static string foodFailure;
+
+    private static (int Phase, string Action, int Logs) configuredPhase;
+    private static readonly List<(GameObject Object, int LogCount)> configuredSplitSpawns = new();
+
+    private static XElement ConfiguredCombatFixtureXml(string path)
+    {
+        using var reader = XmlReader.Create(path, new XmlReaderSettings { CheckCharacters = false });
+        return XElement.Load(reader);
+    }
+
+    private static bool RecordNephalAction(NephalProperties __instance, string Action)
+    {
+        configuredPhase = (__instance.Phase, Action, stepOutput.Count);
+        return false;
+    }
+
+    private static bool CreateConfiguredSplit(string Blueprint, ref GameObject __result)
+    {
+        __result = CookbookObject(Blueprint, "offspring");
+        __result.Physics = new Physics { ParentObject = __result };
+        configuredSplitSpawns.Add((__result, stepOutput.Count));
+        return false;
+    }
+
+    private static void VerifyConfiguredCreaturePhases(bool chinese, XRLGame game, string stock, string directory)
+    {
+        var input = ConfiguredCombatFixtureXml(Path.Combine(stock, "ObjectBlueprints", "Creatures.xml"));
+        XElement Part(string blueprint, string name) => input.Elements("object").Single(obj => (string)obj.Attribute("Name") == blueprint)
+            .Elements("part").Single(part => (string)part.Attribute("Name") == name);
+        var zone = new Zone(80, 25);
+        GameObject Creature(string blueprint, string name)
+        {
+            var obj = CookbookObject(blueprint, name);
+            obj.GenderName = "neuter";
+            obj.Render.Visible = true;
+            obj.Physics = new Physics { ParentObject = obj, _CurrentCell = zone.GetCell(7, 7) };
+            obj.Statistics["Hitpoints"] = new Statistic(new StatisticBlueprint { Name = "Hitpoints", Minimum = 0 }) { _Value = 100, Owner = obj };
+            return obj;
+        }
+        var fixture = new Harmony("qud.zh.configured-creature-phases");
+        void Prefix(MethodBase method, string name) => fixture.Patch(method, prefix: new HarmonyMethod(typeof(QuestPreviewProbe), name));
+        var preloaded = AccessTools.DeclaredField(typeof(NephalProperties), "Preloaded");
+        object priorPreload = preloaded.GetValue(null);
+        var priorPlayer = game.Player;
+        try
+        {
+            var replace = AccessTools.DeclaredMethod(typeof(ConfiguredCombatNoticePatch), "Replace");
+            foreach (var original in new[] {
+                AccessTools.DeclaredMethod(typeof(NephalProperties), nameof(NephalProperties.HandleEvent), new[] { typeof(TookDamageEvent) }),
+                AccessTools.DeclaredMethod(typeof(SplitOnDeath), nameof(SplitOnDeath.Split)),
+            })
+                Check(PatchProcessor.GetCurrentInstructions(original).Count(op => op.Calls(replace)) == 1,
+                    "The original configured creature did not bind one guarded message lookup: " + original);
+            preloaded.SetValue(null, true);
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.IsVisible), Type.EmptyTypes), nameof(FixtureArcVisibility));
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.PlayWorldSound)), nameof(SkipConsumedUi));
+            Prefix(AccessTools.DeclaredMethod(typeof(CombatJuice), nameof(CombatJuice.cameraShake)), nameof(SkipConsumedUi));
+            Prefix(AccessTools.DeclaredMethod(typeof(NephalProperties), nameof(NephalProperties.ExecuteAction)), nameof(RecordNephalAction));
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Create), new[] { typeof(string) }), nameof(CreateConfiguredSplit));
+            Prefix(AccessTools.Method(typeof(Cell), nameof(Cell.AddObject), new[] { typeof(GameObject), typeof(bool), typeof(bool),
+                typeof(bool), typeof(bool), typeof(bool), typeof(bool), typeof(bool), typeof(string), typeof(string), typeof(GameObject),
+                typeof(GameObject), typeof(GameObject), typeof(GameObject), typeof(List<GameObject>), typeof(IEvent) }), nameof(PlaceConfiguredGas));
+            var attacker = Creature("Phase attacker", chinese ? "{{Y|旅人}}" : "{{Y|wanderer}}");
+            game.Player = new GamePlayer { _Body = attacker };
+            using var receipt = new StreamWriter(Path.Combine(directory, "harmony-configured-creature-phases-" + (chinese ? "zh" : "en") + ".jsonl"));
+            void Reset()
+            {
+                stepOutput.Clear();
+                lastStepLogColor = null;
+                lastPopup = null;
+                configuredPhase = default;
+                configuredSplitSpawns.Clear();
+                configuredGasMoves.Clear();
+            }
+            void Verify(string route, string raw, string expected, int? phase = null, int spawns = 0)
+            {
+                string message = stepOutput.Count == 1 ? stepOutput[0].Message : null;
+                Check(lastPopup == null && stepOutput.Count == (expected == null ? 0 : 1) && message == expected,
+                    "An original creature phase message or channel changed: " + route + " / " + message + " / " + expected);
+                receipt.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                {
+                    route, raw, message, phase, action = configuredPhase.Action, colored = lastStepLogColor,
+                    spawns, ordered = configuredSplitSpawns.All(spawn => spawn.LogCount == stepOutput.Count),
+                }));
+            }
+            void Phase(string blueprint, string key, int health, bool visible, string localized, string custom = null)
+            {
+                var stockPart = Part(blueprint, "NephalProperties");
+                string raw = custom ?? (string)stockPart.Attribute("PhaseMessage");
+                string action = (string)stockPart.Attribute("PhaseAction");
+                var target = Creature(blueprint, chinese ? "{{M|晶壳巨兽}}〔本轮〕" : "{{M|crystalline beast}}");
+                target.Render.Visible = visible;
+                target.GetStat("Hitpoints").Penalty = 100 - health;
+                Check(target.GetHPPercent() == health, "The creature fixture did not reach the intended HP gate.");
+                var nephal = new NephalProperties { ParentObject = target, PhaseAction = action, PhaseMessage = raw,
+                    PhaseHealth = (int?)stockPart.Attribute("PhaseHealth") ?? 50 };
+                var attack = new TookDamageEvent { Object = target, Actor = attacker };
+                Reset();
+                nephal.HandleEvent(attack);
+                int phase = health <= nephal.PhaseHealth ? 2 : 1;
+                Check(nephal.Phase == phase && nephal.PhaseMessage == raw && nephal.PhaseAction == action
+                    && configuredPhase == (phase == 2 ? (2, action, 0) : default),
+                    "The original creature transitioned in the wrong order or rewrote its configured action.");
+                string expected = phase != 2 || !visible || raw.Length == 0 ? null
+                    : chinese && localized != null ? localized : GameText.VariableReplace(raw, target, attacker);
+                Verify(key, raw, expected, phase: nephal.Phase);
+                Reset();
+                nephal.HandleEvent(attack);
+                Check(configuredPhase == default, "A later hit repeated the original phase action.");
+                Verify(key + "-repeat", raw, null, phase: nephal.Phase);
+            }
+            Phase("BaseNephal", "phase-beam", 50, true, "{{M|晶壳巨兽}}的晶壳裂成分形纹样！" + StatusMark);
+            Phase("Bethsaida", "phase-split", 49, true, "{{M|晶壳巨兽}}从自己的镜面晶壳中挤了出来！" + StatusMark);
+            Phase("BaseNephal", "phase-hidden", 50, false, null);
+            Phase("BaseNephal", "phase-above", 51, true, null);
+            Phase("Bethsaida", "phase-empty", 50, true, null, custom: "");
+            Phase("BaseNephal", "phase-custom", 50, true, null, custom: "=subject.name= calls to =object.name=.");
+
+            var splitConfig = Part("Conjoined Girshling", "SplitOnDeath");
+            string splitText = (string)splitConfig.Attribute("Message");
+            void Split(string route, string raw, string amount, bool visible, string localized)
+            {
+                Reset();
+                var obj = Creature("Conjoined Girshling", chinese ? "{{C|连体吉尔什幼体}}〔本轮〕" : "{{C|conjoined girshling}}");
+                obj.Render.Visible = visible;
+                obj.Render.RenderLayer = 10;
+                var part = new SplitOnDeath { ParentObject = obj, Blueprint = (string)splitConfig.Attribute("Blueprint"), Amount = amount, Message = raw };
+                obj.CurrentCell.Objects.Add(obj);
+                try
+                {
+                    part.Split();
+                }
+                finally
+                {
+                    obj.CurrentCell.Objects.Remove(obj);
+                }
+                int count = int.Parse(amount);
+                Check(part.Message == raw && part.Amount == amount && configuredSplitSpawns.Count == count
+                    && configuredSplitSpawns.All(spawn => spawn.Object.Blueprint == part.Blueprint && spawn.LogCount == stepOutput.Count)
+                    && configuredGasMoves.SequenceEqual(configuredSplitSpawns.Select(spawn => spawn.Object))
+                    && (count == 0 || configuredGasMoves[0].CurrentCell == obj.CurrentCell)
+                    && (count < 2 || configuredGasMoves[1].CurrentCell != null && configuredGasMoves[1].CurrentCell != obj.CurrentCell),
+                    "The original split changed offspring, count, placement or emission order.");
+                string expected = visible && count > 0 && !string.IsNullOrEmpty(raw)
+                    ? chinese && localized != null ? localized : GameText.VariableReplace(raw, obj) : null;
+                Verify(route, raw, expected, spawns: count);
+            }
+            Split("split-configured", splitText, (string)splitConfig.Attribute("Amount"), true, "{{C|连体吉尔什幼体}}裂成了两半！" + StatusMark);
+            string native = Strings._S("Bethsaida Lair Maker - SplitOnDeath Message", splitText);
+            Split("split-native", native, "2", true, null);
+            Split("split-hidden", splitText, "2", false, null);
+            Split("split-zero", splitText, "0", true, null);
+            Split("split-custom", "=subject.name= duplicates.", "2", true, null);
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            preloaded.SetValue(null, priorPreload);
+            game.Player = priorPlayer;
+            configuredSplitSpawns.Clear();
+            configuredGasMoves.Clear();
+            configuredPhase = default;
+            stepOutput.Clear();
+        }
+        Console.WriteLine("Configured creature phases: original HP gates, action before log, visible and hidden output, and offspring placement.");
+    }
 
     private static bool FoodFailure(string msg, ref bool __result)
     {
@@ -214,7 +836,7 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
-    private static void VerifyFoodAndSetup(bool chinese, string catalog, XRLCore core)
+    private static void VerifyFoodAndSetup(bool chinese, string catalog, XRLCore core, string stock, string auditDirectory)
     {
         const string flavorScope = "HallelujahJeff.QudZh.FoodFlavor.";
         var patch = AccessTools.TypeByName("HallelujahJeff.QudZhWorkshopProbe.FoodAndMenuDisplayPatch");
@@ -291,13 +913,14 @@ internal static partial class QuestPreviewProbe
             core.Game.Player._Body = actor;
             PronounSet.DefaultPlayer = new PronounSet(_Subjective: "you", _Objective: "you", _Reflexive: "yourself");
             var food = new Food { ParentObject = Item("Mopango Corpse", chinese ? "{{Y|兽肉}}" : "{{Y|meat}}"), Satiation = "None" };
-            void Eat()
+            void EatFood(Food chosen)
             {
                 foodFailure = lastPopup = null;
                 foodFlow.Clear();
-                var request = new InventoryActionEvent { Actor = actor, Item = food.ParentObject, Command = "Eat" };
-                food.HandleEvent(request);
+                var request = new InventoryActionEvent { Actor = actor, Item = chosen.ParentObject, Command = "Eat" };
+                chosen.HandleEvent(request);
             }
+            void Eat() => EatFood(food);
             Eat();
             Check(foodFailure == (chinese ? "你现在无法进食。" + StatusMark : "You are unable to consume food.")
                 && foodFlow.Count == 0, "No-stomach food gate changed: " + foodFailure);
@@ -319,6 +942,43 @@ internal static partial class QuestPreviewProbe
                     && (flavor.Length == 0 || lastPopup.Contains(chinese ? (flavor.Contains('~') ? "正合胃口！" : "这肉略带野味。")
                         : flavor.Split('~')[0])), "Stock meal output lost a branch, marked food, or ordered effect: " + lastPopup + " / " + string.Join(",", foodFlow));
             }
+            var wanted = rows.Select(row => ((string)row.Attribute("Context"))[flavorScope.Length..]).ToHashSet(StringComparer.Ordinal);
+            var stockFlavors = new Dictionary<string, (string File, string Message)>(StringComparer.Ordinal);
+            foreach (string path in Directory.GetFiles(Path.Combine(stock, "ObjectBlueprints"), "*.xml"))
+            {
+                using var reader = XmlReader.Create(path, new XmlReaderSettings { CheckCharacters = false });
+                foreach (var definition in XElement.Load(reader).Elements("object"))
+                {
+                    string name = (string)definition.Attribute("Name");
+                    if (!wanted.Contains(name))
+                        continue;
+                    var part = definition.Elements("part").FirstOrDefault(node => (string)node.Attribute("Name") == "Food");
+                    string message = (string)part?.Attribute("Message");
+                    if (!string.IsNullOrEmpty(message))
+                        Check(stockFlavors.TryAdd(name, (Path.GetFileName(path), message)), "Ambiguous stock Food.Message for " + name);
+                }
+            }
+            using (var receipt = new StreamWriter(Path.Combine(auditDirectory, "harmony-food-flavor-" + (chinese ? "zh" : "en") + ".jsonl")))
+            {
+                foreach (var row in rows)
+                {
+                    string blueprint = ((string)row.Attribute("Context"))[flavorScope.Length..];
+                    string raw = (string)row.Attribute("ID");
+                    string localized = (string)row.Attribute("Value");
+                    var source = stockFlavors[blueprint];
+                    Check(source.Message.Split('~')[0] == raw, "Reviewed food no longer matches the stock configured flavor: " + blueprint);
+                    var bite = new Food { ParentObject = Item(blueprint, chinese ? "{{Y|试吃样品}}" : "{{Y|sample}}"),
+                        Satiation = "None", Message = source.Message };
+                    EatFood(bite);
+                    Check(lastPopup != null && foodFailure == null && foodFlow.SequenceEqual(new[] { "after with popup", "energy", "destroy" })
+                        && bite.Message == source.Message, "Native configured food did not reach its original popup or consume flow: " + blueprint);
+                    receipt.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                    {
+                        blueprint, file = source.File, raw, localized, popup = lastPopup,
+                    }));
+                }
+            }
+            Console.WriteLine("Food flavor vocabulary: 89 stock blueprint messages through the original eating popup and ordered consume flow.");
             core.Game.Player._Body = previous;
             Eat();
             Check(lastPopup == null && foodFlow.SequenceEqual(new[] { "after without popup", "energy", "destroy" }),
@@ -368,7 +1028,7 @@ internal static partial class QuestPreviewProbe
         System.Console.WriteLine("Food and setup: 89 blueprint flavors, three stock meals, two food failures, five category cases, menu language/build labels, and both quest route terms.");
     }
 
-    private static void VerifyCombatNotices(bool chinese, XRLCore core, string stock, string workshop)
+    private static void VerifyCombatNotices(bool chinese, XRLCore core, string stock, string workshop, string catalog, string directory)
     {
         const string ns = "HallelujahJeff.QudZhWorkshopProbe.";
         var damagePatch = AccessTools.TypeByName(ns + "CommonDamageNoticePatch");
@@ -419,12 +1079,15 @@ internal static partial class QuestPreviewProbe
         {
             VerifyDamageBranches(chinese, actor, hazard);
             VerifyRegenerationNotices(chinese, actor, hazard, zone);
-            VerifyFabricationOutput(chinese, actor);
-            VerifyConfiguredCombatNotices(chinese, actor, zone);
+            var locale = Blank<ModInfo>();
+            locale.ID = ScopedStringLoadPatch.ModId;
+            WithProbeStringLayer(chinese, () => new[] { Path.Combine(Path.GetDirectoryName(catalog), "QudZhBase.Strings.zh.xml") },
+                () => VerifyFabricationOutput(chinese, actor, directory), locale, standaloneOnly: true);
+            VerifyConfiguredCombatNotices(chinese, actor, zone, stock, catalog, directory);
             VerifyBelchNotice(chinese, actor, zone);
             VerifyNectarNotice(chinese, actor, hazard);
             VerifyNightDeviceNotices(chinese, core, actor, zone);
-            VerifyConfiguredTravelNotices(chinese, actor, hazard, zone);
+            VerifyConfiguredTravelNotices(chinese, actor, hazard, zone, catalog);
             VerifyNamedAutowalkCause(chinese, core, actor, hazard);
             VerifyClockworkBreakage(chinese, actor, zone);
             VerifyLiquidDamageProducers(chinese, stock, workshop, actor, hazard);
@@ -489,7 +1152,7 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
-    private static void VerifyConfiguredCombatNotices(bool chinese, GameObject player, Zone zone)
+    private static void VerifyConfiguredCombatNotices(bool chinese, GameObject player, Zone zone, string stock, string catalog, string directory)
     {
         var patch = typeof(ConfiguredCombatNoticePatch);
         var gasPatch = typeof(ConfiguredCombatNoticePatch.GasDisplay);
@@ -525,8 +1188,12 @@ internal static partial class QuestPreviewProbe
         }
         const string gasFrame = "=subject.T= =verb:bat= =subject.possessive= banded wings and blows the =gas= away!";
         const string cocoonFrame = "=subject.T= =verb:enter= a spacetime cocoon!";
-        const string severe = "=subject.Name's= =object.name= =object.verb:burst= outward, destroying =objpronouns.reflexive= to prevent catastrophic damage.";
-        const string lethal = "=subject.Name's= =object.name= =object.verb:burst= outward, destroying =objpronouns.reflexive= to prevent potentially lethal damage.";
+        XElement TraumaPlatePart(string file) => ConfiguredCombatFixtureXml(file).Elements("object")
+            .Single(obj => (string)obj.Attribute("Name") == "ReactiveTraumaPlate").Elements("part")
+            .Single(part => (string)part.Attribute("Name") == "LifeSaver");
+        var stockPlate = TraumaPlatePart(Path.Combine(stock, "ObjectBlueprints", "Items.xml"));
+        string severe = (string)stockPlate.Attribute("MaxHitpointsThresholdMessage");
+        string lethal = (string)stockPlate.Attribute("LethalMessage");
         const string usedUp = "The charge is spent.";
         const string opened = "You open the box and expose the compressed foamcrete to air. It starts to expand.";
         const string erupts = "=subject.T= suddenly =verb:erupt= in =object.name=!";
@@ -594,8 +1261,14 @@ internal static partial class QuestPreviewProbe
                     typeof(GameObject), typeof(GameObject), typeof(string) });
             Prefix(emit, nameof(CaptureConfiguredEquipmentLog));
             var saver = new LifeSaver { ParentObject = device, WorksOnCellContents = true, WorksOnEquipper = false,
-                LethalMessage = lethal, MaxHitpointsThresholdMessage = severe, DestroyWhenUsedUpMessage = usedUp };
-            void CheckSavingDamage(int damage, string raw, string difference)
+                LethalMessage = lethal, MaxHitpointsThresholdMessage = severe, DestroyWhenUsedUpMessage = usedUp,
+                ChanceVsLethal = (int)stockPlate.Attribute("ChanceVsLethal"),
+                ChanceVsMaxHitpointsThreshold = (int)stockPlate.Attribute("ChanceVsMaxHitpointsThreshold"),
+                MaxHitpointsThreshold = (string)stockPlate.Attribute("MaxHitpointsThreshold"),
+                MaxUses = (int)stockPlate.Attribute("MaxUses"), DestroyWhenUsedUp = (bool)stockPlate.Attribute("DestroyWhenUsedUp"),
+            };
+            using var saverReceipt = new StreamWriter(Path.Combine(directory, "harmony-trauma-plate-" + (chinese ? "zh" : "en") + ".jsonl"));
+            void CheckSavingDamage(string route, int damage, string raw, string difference)
             {
                 saver.Used = 0;
                 configuredDestroyed = null;
@@ -607,10 +1280,31 @@ internal static partial class QuestPreviewProbe
                     && configuredEquipmentFlow.SequenceEqual(new[] { expected, usedUp, "destroy" }),
                     "Trauma plate changed use, destruction, display, or fallback ordering: "
                     + string.Join(" / ", configuredEquipmentFlow) + " / " + expected);
+                saverReceipt.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                {
+                    route, damage, raw, used = saver.Used, destroyed = configuredDestroyed == device, flow = configuredEquipmentFlow,
+                }));
             }
             stepOutput.Clear();
-            CheckSavingDamage(70, severe, "重创");
-            CheckSavingDamage(100, lethal, "可能致命的伤害");
+            var mod = Blank<ModInfo>();
+            mod.ID = ScopedStringLoadPatch.ModId;
+            string bundle = Path.GetDirectoryName(catalog);
+            WithProbeStringLayer(chinese, () => new[] { Path.Combine(bundle, "QudZhBase.Strings.zh.xml") }, () =>
+            {
+                CheckSavingDamage("stock-severe", 70, severe, "重创");
+                CheckSavingDamage("stock-lethal", 100, lethal, "可能致命的伤害");
+                var configuredPlate = chinese ? TraumaPlatePart(Path.Combine(bundle, "QudZhBase.Objects.xml")) : stockPlate;
+                saver.MaxHitpointsThresholdMessage = (string)configuredPlate.Attribute("MaxHitpointsThresholdMessage");
+                saver.LethalMessage = (string)configuredPlate.Attribute("LethalMessage");
+                CheckSavingDamage("bundle-severe", 70, saver.MaxHitpointsThresholdMessage, "重创");
+                CheckSavingDamage("bundle-lethal", 100, saver.LethalMessage, "可能致命的伤害");
+                saver.Used = 0;
+                configuredDestroyed = null;
+                configuredEquipmentFlow.Clear();
+                Check(!saver.CheckLifeSaverActivation(player, new Damage(49)) && saver.Used == 0 && configuredDestroyed == null
+                    && configuredEquipmentFlow.Count == 0, "The original nonsevere damage triggered a trauma plate.");
+            }, mod, standaloneOnly: true);
+            Console.WriteLine("Trauma plate configuration: native stock and bundled lethal and severe damage, threshold and cleanup order.");
 
             const string moteFrame = "The mote of light is extinguished.";
             var mote = new DestroyOnUnequip { ParentObject = device, Message = moteFrame };
@@ -727,7 +1421,7 @@ internal static partial class QuestPreviewProbe
 
     private static bool AllowConfiguredTeleport(ref bool __result) { __result = true; return false; }
 
-    private static void VerifyConfiguredTravelNotices(bool chinese, GameObject player, GameObject other, Zone surface)
+    private static void VerifyConfiguredTravelNotices(bool chinese, GameObject player, GameObject other, Zone surface, string catalog)
     {
         var fixture = new Harmony("hallelujahjeff.qud.zh.configured-travel.fixture");
         void Prefix(MethodBase original, string hook) => fixture.Patch(original,
@@ -789,6 +1483,56 @@ internal static partial class QuestPreviewProbe
                         "Wrong overland block string or visibility: " + actual);
                 }
             }
+
+            string standalone = Path.Combine(Path.GetDirectoryName(catalog), "QudZhBase.Strings.zh.xml");
+            if (File.Exists(standalone))
+            {
+                var locale = Blank<ModInfo>();
+                locale.ID = ScopedStringLoadPatch.ModId;
+                WithProbeStringLayer(chinese, () => new[] { standalone }, () =>
+                {
+                    var wall = CookbookObject("Forced collision fixture", "");
+                    wall.Physics = new Physics { ParentObject = wall, _CurrentCell = terrain.CurrentCell, Solid = true };
+                    void Force(GameObject subject)
+                    {
+                        var attempt = new ObjectEnteringCellEvent { Object = subject, Cell = wall.CurrentCell, Forced = true };
+                        Check(!wall.Physics.HandleEvent(attempt) && attempt.Blocking == wall
+                            && subject.CurrentCell == worldMap.GetCell(1, 3), "A forced collision changed its original movement result.");
+                    }
+
+                    foreach (var (name, proper, expected) in new[]
+                    {
+                        (chinese ? "页岩墙" : "shale wall", false, chinese ? "哎哟！你撞上了页岩墙。" : "OUCH! You collide with a shale wall."),
+                        (chinese ? "月阶" : "Moon Stair", true, chinese ? "哎哟！你撞上了月阶。" : "OUCH! You collide with Moon Stair."),
+                    })
+                    {
+                        wall.Render.DisplayName = "{{Y|" + name + "}}";
+                        wall.HasProperName = proper;
+                        stepOutput.Clear();
+                        Force(other);
+                        Check(stepOutput.Count == 0, "An NPC forced collision entered the player log.");
+                        Force(player);
+                        Check(stepOutput.Count == 1, "A player forced collision did not emit exactly one log line.");
+                        var emitted = stepOutput[0];
+                        Check(emitted.Channel == "log" && emitted.Flag && emitted.Message != expected
+                            && ColorUtility.StripFormatting(emitted.Message) == expected,
+                            "Wrong forced collision name, article or color: " + emitted.Message);
+                        var log = The.Game.Player.Messages.Messages;
+                        log.Add(emitted.Message);
+                        try
+                        {
+                            stepOutput.Clear();
+                            Force(player);
+                            Check(stepOutput.Count == 0, "The original LastLine check repeated the forced collision.");
+                        }
+                        finally
+                        {
+                            log.RemoveAt(log.Count - 1);
+                        }
+                    }
+                }, locale, standaloneOnly: true);
+                System.Console.WriteLine("Forced collision archive: native wall and proper name, color, NPC silence, and LastLine suppression.");
+            }
         }
         finally
         {
@@ -836,7 +1580,53 @@ internal static partial class QuestPreviewProbe
                 GameObject.AutomoveInterruptBecause, GameObject.AutomoveInterruptTurn) = saved;
             lastThreat = null;
         }
+        VerifyRunSegmentTemplates(chinese, actor, obstacle);
         System.Console.WriteLine("Autowalk named obstacle: both original producer bindings, replacement direction, and stock interruption.");
+    }
+
+    private static void VerifyRunSegmentTemplates(bool chinese, GameObject actor, GameObject obstacle)
+    {
+        const string path = "AutoAct Pathfind Error";
+        const string objectError = "You cannot find a path to =object.the.name=.";
+        const string directionError = "You cannot find a path toward the =direction.expandedDirection=.";
+        const string explore = "AutoAct explore interrupt popup";
+        var method = AccessTools.DeclaredMethod(typeof(ActionManager), nameof(ActionManager.RunSegment));
+        var original = PatchProcessor.GetOriginalInstructions(method);
+        var offsets = FixedNoticePatch.StockOffsets(original);
+        foreach (var (offset, shell, scope, key, native, expected) in new[] {
+            (0x0190, "Add", "Message Log Turn Separator", "[--turn start--]", "_S", "回合开始"),
+            (0x091B, "Show", path, objectError, "_T", "找不到"),
+            (0x095A, "Show", path, "You cannot find a path to your destination.", "_T", "目的地"),
+            (0x0A45, "Show", path, directionError, "_T", "方向"),
+            (0x0D42, "Show", explore, "There doesn't seem to be anywhere else to explore.", "_S", "别处可探索"),
+            (0x0D67, "Show", explore, "There is only darkness from an unusual source left to explore.", "_S", "黑暗"),
+            (0x0D88, "Show", explore, "There doesn't seem to be anywhere else to explore from here.", "_S", "从这里"),
+            (0x0F43, "AddPlayerMessage", "AutoAct climb interrupt message", "You can't figure out how to safely reach the stairs from here.", "_S", "安全"),
+            (0x1A90, "AddPlayerMessage", "AutoAct attack interrupt message", "You cannot see your target.", "_S", "看不到目标"),
+        })
+        {
+            int sink = Array.IndexOf(offsets, offset);
+            Check(sink >= 0 && original[sink].operand is MethodInfo call && call.Name == shell,
+                $"The stock run-segment output moved at 0x{offset:X4}.");
+            Check(Enumerable.Range(Math.Max(0, sink - 80), Math.Min(sink, 80)).Any(index =>
+                index + 2 < sink && original[index].LoadsConstant(scope) && original[index + 1].LoadsConstant(key)
+                && original[index + 2].operand is MethodInfo lookup && lookup.Name == native),
+                $"The stock run-segment lookup moved at 0x{offset:X4}.");
+            string shown = native == "_S" ? Strings._S(scope, key) : Strings._T(scope, key).SetSubject(actor)
+                .SetObject(obstacle).SetArgument("direction", 'E', Silent: true).ToString();
+            if (chinese)
+            {
+                Check(shown.Contains(expected) && !shown.Contains('=') && (key != directionError || shown.Contains("东"))
+                    && (key != objectError || shown.Contains("尖刺")), $"Unexpected Chinese run-segment text: {shown}");
+            }
+            else
+            {
+                string stock = key == objectError ? "You cannot find a path to " + obstacle.t() + "."
+                    : key == directionError ? "You cannot find a path toward the east." : key;
+                Check(shown == stock, $"Unexpected English run-segment fallback: {shown}");
+            }
+        }
+        Console.WriteLine("Run segment archive: nine native prompts and logs preserve templates, names, direction, and original outlets.");
     }
 
     private static (GameObject Object, int Force, GameObject Owner, int PreviousLogs)? clockworkExplosion;
@@ -853,39 +1643,52 @@ internal static partial class QuestPreviewProbe
     private static void VerifyClockworkBreakage(bool chinese, GameObject player, Zone zone)
     {
         var fixture = new Harmony("hallelujahjeff.qud.zh.clockwork-breakage.fixture");
-        var original = AccessTools.DeclaredMethod(typeof(Clockwork), nameof(Clockwork.FireEvent));
-        Check(PatchProcessor.GetCurrentInstructions(original).Count(op => op.Calls(
-            AccessTools.DeclaredMethod(typeof(ClockworkBreakageNoticePatch), "Present"))) == 1, "Wrong clockwork log binding.");
         var device = CookbookObject("Clockwork notice fixture", chinese ? "{{G|发条傀儡}}〔本轮〕" : "{{G|clockwork automaton}}");
         device.Physics = new Physics { ParentObject = device, _CurrentCell = zone.GetCell(6, 4) };
         device.GenderName = "neuter";
         var clockwork = new Clockwork { ParentObject = device, CatastrophicDisable = true };
+        var flywheel = new Flywheel { ParentObject = device, CatastrophicDisable = true };
         var priorVisibility = visibleNarrationFixture;
         try
         {
             fixture.Patch(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Explode)),
                 prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(CaptureClockworkExplosion))));
             var evt = Event.New("BeforeDeathRemoval").SetParameter("Killer", player);
-            foreach (var (charge, visible, combat, description) in new[] {
-                (999, true, false, "clockwork"), (1000, true, false, "clockwork"),
-                (1211, false, true, "clockwork"), (1020, true, true, "custom gears"),
-            })
+            foreach (var (part, hook) in new (IActivePart Part, string Hook)[] { (clockwork, "Present"), (flywheel, "PresentFlywheel") })
             {
-                clockwork.Charge = charge;
-                clockwork.Description = description;
-                visibleNarrationFixture = visible ? device : null;
-                device.Flags = combat ? device.Flags | 2 : device.Flags & ~2;
-                stepOutput.Clear();
-                clockworkExplosion = null;
-                Check(clockwork.FireEvent(evt) && clockwork.Charge == charge && clockwork.Description == description, "Clockwork changed its event result or configuration.");
-                int logs = charge >= 1000 && visible ? 1 : 0;
-                Check(stepOutput.Count == logs && (charge < 1000 ? clockworkExplosion == null
-                    : clockworkExplosion == (device, charge, combat ? device : player, logs)), "Wrong explosion force, owner, trigger or output order.");
-                if (logs == 0)
-                    continue;
-                string expected = chinese && description == "clockwork" ? "{{G|发条傀儡}}的发条机构自行崩解了！" + StatusMark
-                    : Grammar.MakePossessive(device.The + device.ShortDisplayName) + " " + description + " tears itself apart!";
-                Check(stepOutput[0].Message == expected && lastStepLogColor == "R", "Wrong clockwork breakage: " + stepOutput[0].Message + " / " + expected);
+                var original = AccessTools.DeclaredMethod(part.GetType(), nameof(Clockwork.FireEvent));
+                Check(PatchProcessor.GetCurrentInstructions(original).Count(op => op.Calls(
+                    AccessTools.DeclaredMethod(typeof(ClockworkBreakageNoticePatch), hook))) == 1, "Wrong device failure log binding.");
+                string configured = part == clockwork ? "clockwork" : "flywheel";
+                string customized = part == clockwork ? "{{B|custom gears〔本轮〕}}"
+                    : chinese ? "储能转子〔本轮〕" : "custom gears";
+                foreach (var (charge, visible, combat, description) in new[] {
+                    (999, true, false, configured), (1000, true, false, configured),
+                    (1211, false, true, configured), (1020, true, true, customized),
+                })
+                {
+                    if (part == clockwork)
+                        (clockwork.Charge, clockwork.Description) = (charge, description);
+                    else
+                        (flywheel.Charge, flywheel.Description) = (charge, description);
+                    visibleNarrationFixture = visible ? device : null;
+                    device.Flags = combat ? device.Flags | 2 : device.Flags & ~2;
+                    stepOutput.Clear();
+                    clockworkExplosion = null;
+                    Check(part.FireEvent(evt) && (part == clockwork ? (clockwork.Charge, clockwork.Description)
+                        : (flywheel.Charge, flywheel.Description)) == (charge, description), "Device failure changed its event result or configuration.");
+                    int logs = charge >= 1000 && visible ? 1 : 0;
+                    Check(stepOutput.Count == logs && (charge < 1000 ? clockworkExplosion == null
+                        : clockworkExplosion == (device, charge, combat ? device : player, logs)), "Wrong explosion force, owner, trigger or output order.");
+                    if (logs == 0)
+                        continue;
+                    string expected = chinese && part == clockwork ? "{{G|发条傀儡}}的"
+                        + (description == configured ? "发条机构" : "{{B|custom gears}}") + "自行崩解了！" + StatusMark
+                        : chinese && part == flywheel ? "{{G|发条傀儡}}的" + (description == configured ? "飞轮" : "储能转子")
+                            + "自行解体了！" + StatusMark
+                        : Grammar.MakePossessive(device.The + device.ShortDisplayName) + " " + description + " tears itself apart!";
+                    Check(stepOutput[0].Message == expected && lastStepLogColor == "R", "Wrong device breakage: " + stepOutput[0].Message + " / " + expected);
+                }
             }
         }
         finally
@@ -895,7 +1698,7 @@ internal static partial class QuestPreviewProbe
             stepOutput.Clear();
             clockworkExplosion = null;
         }
-        System.Console.WriteLine("Clockwork breakage: stock visibility, charge threshold, original explosion owner and force.");
+        System.Console.WriteLine("Clockwork and flywheel breakage: stock visibility, charge threshold, original explosion owner and force.");
     }
 
     private static bool nectarTrueKin;
@@ -1004,6 +1807,10 @@ internal static partial class QuestPreviewProbe
                 device.Physics = new Physics { ParentObject = device, _CurrentCell = zone.GetCell(4, 4), _Equipped = player };
                 device.GenderName = "neuter";
                 part.ParentObject = device;
+                const string inspectedNightDevice = "检修夜视装置";
+                if (chinese)
+                    device.AddPart(new VisiblePartNameFixture { ParentObject = device,
+                        Display = "{{C|" + inspectedNightDevice + "〔本轮〕}}" }, DoRegistration: false);
                 string raw = player.poss(device) + device.GetVerb("have") + " stopped working";
                 foreach (bool consume in new[] { false, true })
                 {
@@ -1016,10 +1823,10 @@ internal static partial class QuestPreviewProbe
                         Check(core.PlayerWalking == "?" && lastThreat == null, "Night device interrupted outside the stock charge branch.");
                     else
                     {
-                        string expected = chinese ? "因为你的" + name + "停止运作了，你停止了探索。" + StatusMark
+                        string expected = chinese ? "因为你的" + inspectedNightDevice + "停止运作了，你停止了探索。" + StatusMark
                             : "You stop exploring because " + ColorUtility.StripFormatting(raw) + ".";
                         Check(core.PlayerWalking == "" && GameObject.AutomoveInterruptBecause == raw && lastThreat != null
-                            && ColorUtility.StripFormatting(lastThreat) == expected && lastThreat.Contains("{{C|" + name + "}}")
+                            && ColorUtility.StripFormatting(lastThreat) == expected && lastThreat.Contains("{{C|" + (chinese ? inspectedNightDevice : name) + "}}")
                             && lastThreatOptions == ('y', false, false, true),
                             "Night device changed the original interruption or display: " + lastThreat + " / " + expected);
                     }
@@ -1494,6 +2301,14 @@ internal static partial class QuestPreviewProbe
                 && (amount == 0 || victim.Physics.LastDeathReason == reason), "The notice changed raw damage, HP or the stored death reason.");
         }
         Hit(attack, 1, player, null, "damage", false, false, "你因攻击受到1点伤害。", "You take 1 damage from the attack.");
+        const string authoredDetail = "（震荡余波）〔本轮〕";
+        Hit(authoredDetail, 2, player, null, "damage", false, false, "你受到2点伤害（震荡余波）", "You take 2 damage " + authoredDetail);
+        Hit(authoredDetail, 0, player, null, "damage", false, false, "你没有受到伤害（震荡余波）", "You take no damage " + authoredDetail);
+        Hit(authoredDetail, 0, player, null, "damage", false, true, null, null);
+        string observed = ColorUtility.StripFormatting(CombatNoticeText.Actor(hazard));
+        Hit(authoredDetail, 1, hazard, player, "damage", false, false, observed + "受到1点伤害（震荡余波）",
+            hazard.T() + " " + hazard.GetVerb("take", PrependSpace: false) + " 1 damage " + authoredDetail);
+        Console.WriteLine("Generic damage archive: original player and observer sinks, zero, custom detail, markers and HP.");
         Hit(attack, 0, player, hazard, "damage", false, false, "你因尖刺的攻击没有受到伤害。", "You take no damage from the spike trap's attack.");
         Hit(attack, 0, player, player, "damage", true, false, "受到了自己的攻击。", "from your attack.");
         Hit(attack, 0, player, hazard, "damage", false, true, null, null);
@@ -1643,21 +2458,29 @@ internal static partial class QuestPreviewProbe
                 DamageBloodSplatterChance = 0 };
             var health = player.GetStat("Hitpoints");
             int penalty = health.Penalty;
-            foreach (var perform in new Func<GameObject, bool>[] { enclosure.PerformDamage, swallow.PerformDamage })
+            try
+            {
+                foreach (var perform in new Func<GameObject, bool>[] { enclosure.PerformDamage, swallow.PerformDamage })
+                {
+                    health.Penalty = 0;
+                    int beforeEnclosure = player.hitpoints;
+                    stepOutput.Clear();
+                    impactRequests.Clear();
+                    Check(beforeEnclosure > 2 && perform(player) && player.hitpoints == beforeEnclosure - 2,
+                        "The native enclosure roll or nonfatal HP change failed.");
+                    var e = impactRequests.Single().Event;
+                    Check(e.GetParameter<Damage>("Damage").Amount == 2 && e.GetGameObjectParameter("Owner") == hazard
+                        && e.GetStringParameter("Message") == enclosureRaw
+                        && (!chinese || ReferenceEquals(e.GetStringParameter("Message"), enclosureSource)),
+                        "The native enclosure damage message or owner was changed.");
+                    Check(ColorUtility.StripFormatting(stepOutput.Single().Message)
+                        == (chinese ? "你因尖刺受到2点伤害。" + StatusMark : "You take 2 damage from the spike trap!"),
+                        "The native enclosure or swallowing event missed the original display sink.");
+                }
+            }
+            finally
             {
                 health.Penalty = penalty;
-                int beforeEnclosure = player.hitpoints;
-                stepOutput.Clear();
-                impactRequests.Clear();
-                Check(perform(player) && player.hitpoints == beforeEnclosure - 2, "The native enclosure roll or HP change failed.");
-                var e = impactRequests.Single().Event;
-                Check(e.GetParameter<Damage>("Damage").Amount == 2 && e.GetGameObjectParameter("Owner") == hazard
-                    && e.GetStringParameter("Message") == enclosureRaw
-                    && (!chinese || ReferenceEquals(e.GetStringParameter("Message"), enclosureSource)),
-                    "The native enclosure damage message or owner was changed.");
-                Check(ColorUtility.StripFormatting(stepOutput.Single().Message)
-                    == (chinese ? "你因尖刺受到2点伤害。" + StatusMark : "You take 2 damage from the spike trap!"),
-                    "The native enclosure or swallowing event missed the original display sink.");
             }
         }
         finally
@@ -1702,7 +2525,7 @@ internal static partial class QuestPreviewProbe
         return false;
     }
 
-    private static void VerifyFabricationOutput(bool chinese, GameObject actor)
+    private static void VerifyFabricationOutput(bool chinese, GameObject actor, string directory)
     {
         var activate = AccessTools.DeclaredMethod(typeof(FabricateFromSelf), "Activate");
         var code = PatchProcessor.GetCurrentInstructions(activate);
@@ -1727,12 +2550,15 @@ internal static partial class QuestPreviewProbe
             Hook(AccessTools.DeclaredMethod(typeof(Damage), nameof(Damage.PlaySound)), nameof(SkipConsumedUi));
             var sample = AccessTools.Field(typeof(FabricateFromSelf), "_Sample");
             var abilityName = AccessTools.PropertyGetter(typeof(FabricateFromSelf), "AbilityDisplayName");
+            var useVerb = AccessTools.PropertyGetter(typeof(FabricateFromSelf), "UseFabricateVerb");
             var initialize = AccessTools.DeclaredMethod(typeof(FabricateFromSelf), nameof(FabricateFromSelf.Initialize));
-            Check(PatchProcessor.GetOriginalInstructions(initialize).Any(op => op.Calls(abilityName)),
-                "The stock ability does not read the fabrication display name.");
+            Check(PatchProcessor.GetOriginalInstructions(initialize).Any(op => op.Calls(abilityName))
+                && original.Contains(useVerb), "The stock fabrication action lost its original ability name or default verb.");
+            using var rows = new StreamWriter(Path.Combine(directory, "harmony-fabrication-default-" + (chinese ? "zh" : "en") + ".jsonl"));
             foreach (var (verb, material, count, cost) in new[] {
                 ("excavate", (string)null, 1, 1), ("excavate", (string)null, 2, 1),
                 ("fabricate", "debris and scraps", 3, 0),
+                ((string)null, (string)null, 1, 0), ("", "debris and scraps", 2, 0),
             })
             {
                 health.Penalty = 0;
@@ -1752,11 +2578,21 @@ internal static partial class QuestPreviewProbe
                 int before = actor.hitpoints;
                 Check((bool)activate.Invoke(part, new object[] { true }) && fabricationTransfers == count
                     && actor.hitpoints == before - count * cost, "Fabrication changed original output quantity or HP cost.");
+                string stockVerb = part.FabricateVerb;
+                Check(stockVerb == (string.IsNullOrEmpty(verb) ? chinese ? "制造" : "fabricate" : verb),
+                    "The original fabrication action did not use the configured value or cache its bundled default: " + stockVerb);
                 Check(stepOutput.Count == (cost == 0 ? 1 : 2), "Fabrication changed the original log count or order.");
                 string first = ColorUtility.StripFormatting(stepOutput[0].Message);
-                string zh = verb == "excavate" ? "你从身上挖出" + count + "件石块。" : "你用残骸与碎屑制造出" + count + "件石块。";
+                string zh = verb == "excavate" ? "你从身上挖出" + count + "件石块。"
+                    : (material == null ? "你用自身的材料制造出" : "你用残骸与碎屑制造出") + count + "件石块。";
                 Check(chinese ? first == zh + StatusMark : first.StartsWith(verb == "excavate" ? "You excavate " : "You fabricate "),
                     "The fabrication log lost the original action, source or product: " + first);
+                if (string.IsNullOrEmpty(verb))
+                    rows.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                    {
+                        route = verb == null ? "unset" : "empty", stockVerb, material,
+                        count, cost, before, after = actor.hitpoints, transfers = fabricationTransfers, logs = stepOutput.Count, text = first,
+                    }));
                 if (cost > 0)
                 {
                     Check(liquidDamageRequest.GetGameObjectParameter("Owner") == actor
@@ -1779,6 +2615,7 @@ internal static partial class QuestPreviewProbe
             stepOutput.Clear();
         }
         System.Console.WriteLine("Fabrication: stock transfer order, one and multiple items, both material routes, HP damage and English fallback.");
+        System.Console.WriteLine("Fabrication default: stock getter and action, unset and empty configured verbs, material variants and English fallback.");
     }
 
     private static bool FixtureLiquidDamageExposure(ref int __result)
@@ -1958,6 +2795,9 @@ internal static partial class QuestPreviewProbe
                 equipmentExamination.Clear();
                 liquidDamageRequest = null;
                 var failure = AccessTools.DeclaredMethod(part.GetType(), "ExamineFailure");
+                var visualName = new VisiblePartNameFixture { ParentObject = device, Display = "{{C|检修护腕〔本轮〕}}" };
+                if (chinese)
+                    device.AddPart(visualName, DoRegistration: false);
                 var check = new ExamineCriticalFailureEvent { Actor = player, Item = device, Pass = 0 };
                 Check(!(bool)failure.Invoke(part, new object[] { check, 100 }) && equipmentExamination.Count == 0,
                     "Initial equipment examination changed its message or damage guard.");
@@ -1971,12 +2811,14 @@ internal static partial class QuestPreviewProbe
                     && liquidDamageRequest.HasFlag("UsePopups") && liquidDamageRequest.HasFlag("Indirect"),
                     "Examine damage changed the original roll, cause, owner, source or popup flag.");
                 string expected = part is EquipStatBoost
-                    ? chinese ? "{{C|动力护腕}}突然胡乱摆动，猛击你！" + StatusMark : "Suddenly " + device.does("start") + " flailing around and battering you!"
-                    : chinese ? "{{C|动力护腕}}的两段管状部件到处乱甩，猛击你！" + StatusMark : "Two tubular sections of " + device.t() + " flail around and batter you!";
+                    ? chinese ? "{{C|检修护腕}}突然胡乱摆动，猛击你！" + StatusMark : "Suddenly " + device.does("start") + " flailing around and battering you!"
+                    : chinese ? "{{C|检修护腕}}的两段管臂胡乱挥舞，打在了你身上！" + StatusMark : "Two tubular sections of " + device.t() + " flail around and batter you!";
                 Check(equipmentExamination.Count == 2 && equipmentExamination[0] == (expected, true) && equipmentExamination[1].Popup
                     && (chinese ? equipmentExamination[1].Message.Contains("你因{{C|动力护腕}}的连续猛击受到" + damage.Amount + "点")
                         && equipmentExamination[1].Message.EndsWith(StatusMark) : equipmentExamination[1].Message.Contains("pummeling!")),
                     "Examine narration and damage order changed: " + string.Join(" / ", equipmentExamination));
+                if (chinese)
+                    device.RemovePart(visualName);
             }
             Console.WriteLine("Equipment examination: both malfunction producers, original damage and popup order passed.");
         }
@@ -2083,9 +2925,13 @@ internal static partial class QuestPreviewProbe
             }
             Start();
             string matchingText = "from " + item.t() + "!";
-            Check(player.TakeDamage(1, matchingText, Attributes: "Cold", Attacker: player)
-                && ColorUtility.StripFormatting(stepOutput.Single().Message) == ColorUtility.StripFormatting("You take 1 damage " + matchingText),
-                "An unrelated damage event with identical text inherited the examined item.");
+            Check(player.TakeDamage(1, matchingText, Attributes: "Cold", Attacker: player),
+                "An unrelated cold damage event was rejected.");
+            string unrelatedDamage = stepOutput.Single().Message;
+            string unrelatedExpected = chinese ? "你受到1点伤害，" + NativeParameterReplacers.StripRoundMarks(matchingText) + StatusMark
+                : "You take 1 damage " + matchingText;
+            Check(ColorUtility.StripFormatting(unrelatedDamage) == ColorUtility.StripFormatting(unrelatedExpected),
+                "An unrelated damage event with identical text inherited the examined item: " + unrelatedDamage + " / " + unrelatedExpected);
             var ice = new IceBreather { ParentObject = source };
             var breath = new FreezeBreath { ParentObject = source };
             var ray = new FreezingRay { ParentObject = source };
@@ -2224,9 +3070,13 @@ internal static partial class QuestPreviewProbe
             "The stock flaming examination failure did not take effect.");
         Result(examined, "检视燃烧匕首引发的灼烧", player, player, new[] { "damage", "heat" }, examine: true);
         start();
-        Check(player.TakeDamage(1, "from " + item.t() + "!", Attributes: "Fire", Attacker: player)
-            && ColorUtility.StripFormatting(stepOutput.Single().Message) == ColorUtility.StripFormatting("You take 1 damage " + examined),
-            "Unrelated fire damage used the examined item's template.");
+        Check(player.TakeDamage(1, "from " + item.t() + "!", Attributes: "Fire", Attacker: player),
+            "An unrelated fire damage event was rejected.");
+        string unrelatedDamage = stepOutput.Single().Message;
+        string unrelatedExpected = chinese ? "你受到1点伤害，" + NativeParameterReplacers.StripRoundMarks(examined) + StatusMark
+            : "You take 1 damage " + examined;
+        Check(ColorUtility.StripFormatting(unrelatedDamage) == ColorUtility.StripFormatting(unrelatedExpected),
+            "Unrelated fire damage used the examined item's template: " + unrelatedDamage + " / " + unrelatedExpected);
 
         var ray = new FlamingRay { ParentObject = source };
         var breath = new FireBreather { ParentObject = source };
@@ -2566,6 +3416,28 @@ internal static partial class QuestPreviewProbe
                 Check(realityPopups.Count == 1 && realityPopups[0] == (chinese ? translated : english),
                     "Wrong original interdict branch: " + string.Join(" / ", realityPopups));
             }
+
+            if (chinese)
+            {
+                const string scope = "QudL10n.RightPanelLog.RealityInterdict";
+                const string key = "LocalWithPurpose";
+                const string frame = "=subject.name=无法=purpose=。";
+                const string purpose = "{{Y|改变相位}}";
+                var frames = (StringMap<string>)AccessTools.Method(typeof(StringsLoader), "ContextStrings")
+                    .Invoke(null, new object[] { scope });
+                Check(frames.TryGetValue(key, out string previous), "The scoped interdict frame was not loaded.");
+                try
+                {
+                    frames[key] = frame;
+                    Start(player);
+                    var action = Event.New("RealityInterdictFixture").SetParameter("Purpose", purpose + "〔本轮〕" + StatusMark);
+                    RealityStabilized.ShowGenericInterdictMessage(player, action);
+                    string expected = frame.StartReplace().SetSubject(player).SetArgument("purpose", purpose).ToString();
+                    Check(realityPopups.SequenceEqual(new[] { expected }),
+                        "The interdict lost its subject, purpose color, or nested-marker policy: " + string.Join(" / ", realityPopups));
+                }
+                finally { frames[key] = previous; }
+            }
         }
         finally
         {
@@ -2740,7 +3612,8 @@ internal static partial class QuestPreviewProbe
             Check(modification.CheckDefib(player) == false && liquidDamageRequest == null && stepOutput.Count == 0,
                 "The armor emitted a shock without cardiac arrest.");
             player.TakeDamage(1, "from the device.", "Electric");
-            Check(Plain(stepOutput.Single().Message) == "You take 1 damage from the device.",
+            Check(Plain(stepOutput.Single().Message) == (chinese ? "你受到1点伤害，from the device." + StatusMark
+                : "You take 1 damage from the device."),
                 "An unrelated damage event received the defibrillator translation.");
 
             ally.SetIntProperty("ExtraHearts", 1);
@@ -3149,6 +4022,1175 @@ internal static partial class QuestPreviewProbe
         Check(Render(custom, true) == GameText.VariableReplace(custom, hazard, actor, true), "Custom trap text was translated as a stock frame.");
     }
 
+    private static bool nativeStatusLifecycle;
+
+    private static List<GameObject> buddedCloneSplatter;
+    private static (string Text, string Mural, string Gospel, string PreviousPopup)? buddedCloneJournal;
+
+    private static bool CaptureBuddedCloneSplatter(GameObject __instance, bool SelfSplatter)
+    {
+        Check(SelfSplatter, "The original budding action changed its splatter target.");
+        buddedCloneSplatter.Add(__instance);
+        return false;
+    }
+
+    private static bool CaptureBuddedCloneJournal(string text, string muralText, string gospelText, string aggregateWith,
+        string category, MuralCategory muralCategory, MuralWeight muralWeight, string secretId, long time, bool revealed)
+    {
+        Check(buddedCloneJournal == null && aggregateWith == null && category == "general"
+            && muralCategory == MuralCategory.WeirdThingHappens && muralWeight == MuralWeight.High
+            && secretId == null && time == -1L && revealed, "The original cloning journal parameters changed.");
+        buddedCloneJournal = (text, muralText, gospelText, lastPopup);
+        return false;
+    }
+
+    private static void VerifyBuddedCloneNotices(bool chinese, XRLCore core, string directory)
+    {
+        var game = core.Game;
+        var previous = (game.Player, game.PlayerName, game.TimeTicks, visibleNarrationFixture, paxTerrain);
+        var fixture = new Harmony("hallelujahjeff.qud.zh.budded-clone");
+        var cloned = AccessTools.DeclaredMethod(typeof(Cloning), "StartBuddedClone");
+        var player = CookbookObject("Budding player", chinese ? "旅人" : "traveler");
+        var original = CookbookObject("Budding parent", chinese ? "{{G|母体}}" : "{{G|parent}}");
+        var clone = CookbookObject("Budding clone", chinese ? "{{C|复制体}}" : "{{C|clone}}");
+        foreach (var obj in new[] { player, original, clone })
+        {
+            obj.GenderName = "neuter";
+            obj.Physics = new Physics { ParentObject = obj };
+        }
+        Check(GameObject.Validate(clone), "The eventual bud must be a valid game object.");
+        buddedCloneSplatter = new List<GameObject>();
+        void Prefix(MethodInfo method, string patch)
+            => fixture.Patch(method, prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), patch)));
+        try
+        {
+            game.Player = new GamePlayer { _Body = player };
+            game.PlayerName = chinese ? "旅人" : "Traveler";
+            paxTerrain = chinese ? "盐沼" : "the Salt Marsh";
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Bloodsplatter), new[] { typeof(bool) }), nameof(CaptureBuddedCloneSplatter));
+            Prefix(AccessTools.DeclaredMethod(typeof(JournalAPI), nameof(JournalAPI.GetLandmarkNearest), new[] { typeof(Zone) }), nameof(PaxLandmarkFixture));
+            Prefix(AccessTools.DeclaredMethod(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment)), nameof(CaptureBuddedCloneJournal));
+            using var rows = new StreamWriter(Path.Combine(directory, "harmony-budded-clone-" + (chinese ? "zh" : "en") + ".jsonl"));
+            foreach (var (route, parent, copy, visible, day) in new[]
+            {
+                ("player-first", player, clone, (GameObject)null, 1),
+                ("player-ides", player, clone, (GameObject)null, 15),
+                ("player-ordinal", player, clone, (GameObject)null, 16),
+                ("parent", original, clone, original, 16),
+                ("clone", original, clone, clone, 16),
+                ("hidden", original, clone, (GameObject)null, 16),
+                ("invalid", player, (GameObject)null, (GameObject)null, 16),
+            })
+            {
+                bool playerPopup = parent == player && copy != null;
+                game.TimeTicks = Calendar.TurnsPerDay * (long)day;
+                visibleNarrationFixture = visible;
+                lastPopup = null;
+                stepOutput.Clear();
+                buddedCloneJournal = null;
+                buddedCloneSplatter.Clear();
+                var result = (GameObject)cloned.Invoke(null, new object[] { parent, copy });
+                Check(result == copy && buddedCloneSplatter.SequenceEqual(copy == null ? Array.Empty<GameObject>() : new[] { parent }),
+                    "The original clone result or splatter route changed: " + route + " / " + (result == copy, buddedCloneSplatter.Count));
+                Check(stepOutput.Count == (visible == null ? 0 : 1) && (lastPopup != null) == playerPopup
+                    && (buddedCloneJournal != null) == playerPopup
+                    && (buddedCloneJournal == null || buddedCloneJournal.Value.PreviousPopup == lastPopup),
+                    "The original clone notification changed its channel, visibility or journal order: " + route);
+                if (playerPopup)
+                {
+                    var journal = buddedCloneJournal.Value;
+                    string dayText = day == 15 ? "的" + Strings._S("Calendar Day 15", "Ides") : day + "日";
+                    string date = chinese ? Calendar.GetMonth() + "月" + dayText + "，你分出了一个复制体。" + StatusMark
+                        : "On the " + Calendar.GetDay() + " of " + Calendar.GetMonth() + ", you multiplied.";
+                    Check(journal.Text == date && (!chinese || journal.Gospel.Contains("{{C|故地}}附近")
+                        && journal.Gospel.EndsWith(StatusMark, StringComparison.Ordinal) && !journal.Gospel.Contains("〔本轮〕")),
+                        "The original clone accomplishment lost its localized date or landmark binding: " + journal);
+                }
+                string log = stepOutput.Count == 0 ? null : stepOutput.Single().Message;
+                if (chinese && (lastPopup ?? log) is string displayed)
+                    Check(displayed == "{{C|复制体}}从" + (parent == player ? "你" : "{{G|母体}}") + "身上脱落了！",
+                        "The original clone notice did not bind its localized names: " + displayed);
+                rows.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                {
+                    route, day, popup = lastPopup, log, returned = result != null, splatter = buddedCloneSplatter.Count,
+                    text = buddedCloneJournal?.Text, mural = buddedCloneJournal?.Mural, gospel = buddedCloneJournal?.Gospel,
+                }));
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            (game.Player, game.PlayerName, game.TimeTicks, visibleNarrationFixture, paxTerrain) = previous;
+            buddedCloneSplatter = null;
+            buddedCloneJournal = null;
+            lastPopup = null;
+            stepOutput.Clear();
+        }
+        Console.WriteLine("Budded clone notices: original popup and journal order, visible parent and clone logs, hidden and invalid silence.");
+    }
+
+    private static (Guid Glimpse, GameObject Actor, string Log)? precogLoad;
+    private static DialogResult precogChoice;
+    private static string precogPrompt;
+
+    private static bool CapturePrecogLoad(Guid GlimpseID, GameObject obj)
+    {
+        Check(precogLoad == null && stepOutput.Count == 1 && stepOutput[0].Channel == "log",
+            "The original vision did not log once before the load request.");
+        precogLoad = (GlimpseID, obj, stepOutput[0].Message);
+        return false;
+    }
+
+    private static bool CapturePrecogChoice(string Message, ref DialogResult __result)
+    {
+        Check(precogPrompt == null, "Precognition requested its choice twice.");
+        precogPrompt = Message;
+        __result = precogChoice;
+        return false;
+    }
+
+    private static void VerifyPrecognitionRevert(bool chinese, XRLCore core, string directory)
+    {
+        var previous = (core.Game.Player, core.Game.Segments, lastPopup);
+        var fixture = new Harmony("hallelujahjeff.qud.zh.precognition-revert");
+        var player = CookbookObject("Precognition fixture", chinese ? "旅人" : "traveler");
+        player.Abilities = new ActivatedAbilities { _ParentObject = player };
+        var revert = player.Abilities.AddAbility("End vision", "CommandPrecognitionRevert", "Mental Mutations", Silent: true);
+        var glimpse = new Guid("961eb285-bb83-48bc-9538-b6d80ac7ea60");
+        var glimpseField = AccessTools.DeclaredField(typeof(Precognition), "GlimpseID");
+        var segmentField = AccessTools.DeclaredField(typeof(Precognition), "ActivatedSegment");
+        var death = AccessTools.DeclaredMethod(typeof(Precognition), nameof(Precognition.OnBeforeDie));
+        var calls = PatchProcessor.GetOriginalInstructions(death).Select(op => op.operand).OfType<MethodInfo>().Distinct().ToArray();
+        void Hook(MethodInfo target, string handler) => fixture.Patch(target,
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), handler)));
+        try
+        {
+            core.Game.Player = new GamePlayer { _Body = player };
+            core.Game.Segments = 42;
+            Hook(calls.Single(method => method.Name == nameof(Precognition.Load)), nameof(CapturePrecogLoad));
+            Hook(calls.Single(method => method.Name == nameof(Popup.ShowYesNo)), nameof(CapturePrecogChoice));
+            Hook(calls.Single(method => method.Name == "Interrupt"), nameof(SkipConsumedUi));
+            Hook(calls.Single(method => method.Name == "Unlock"), nameof(SkipConsumedUi));
+            Hook(calls.Single(method => method.Name == nameof(GameObject.PlayWorldSound)), nameof(SkipConsumedUi));
+            string message = chinese ? "你的专注回到了当下。" : "Your focus returns to the present.";
+            Check(Precognition.PrecogRevertMessage == message, "The stock shared precognition key did not resolve: " + Precognition.PrecogRevertMessage);
+            using var rows = new StreamWriter(Path.Combine(directory, "harmony-precognition-revert-" + (chinese ? "zh" : "en") + ".jsonl"));
+            foreach (var (route, active, fatal, choice) in new[]
+            {
+                ("command", true, false, DialogResult.Yes), ("command-idle", false, false, DialogResult.Yes),
+                ("death-yes", true, true, DialogResult.Yes), ("death-no", true, true, DialogResult.No),
+                ("death-idle", false, true, DialogResult.Yes),
+            })
+            {
+                var part = new Precognition { ParentObject = player, TurnsLeft = active ? 4 : 0, WasPlayer = true,
+                    RevertActivatedAbilityID = revert };
+                glimpseField.SetValue(part, glimpse);
+                player.GetActivatedAbility(revert).Enabled = true;
+                precogLoad = null;
+                precogPrompt = null;
+                precogChoice = choice;
+                lastPopup = null;
+                stepOutput.Clear();
+                bool continued = part.FireEvent(Event.New(fatal ? "BeforeDie" : "CommandPrecognitionRevert"));
+                bool loaded = active && choice == DialogResult.Yes;
+                long segment = (long)segmentField.GetValue(part);
+                Check(continued == (route != "death-yes") && part.TurnsLeft == (active ? 4 : 0)
+                    && player.GetActivatedAbility(revert).Enabled == (route != "command")
+                    && segment == (route == "death-yes" ? 142 : 0)
+                    && (precogPrompt != null) == (active && fatal) && lastPopup == null
+                    && stepOutput.Count == (loaded ? 1 : 0)
+                    && (loaded ? precogLoad.HasValue && precogLoad.Value == (glimpse, player, message) : precogLoad == null),
+                    $"The original vision reversion changed its branch, shared message or load request: {route} / {continued}, {precogLoad}, {precogPrompt}");
+                rows.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                {
+                    route, continued, enabled = player.GetActivatedAbility(revert).Enabled, segment,
+                    turns = part.TurnsLeft, prompt = precogPrompt, log = precogLoad?.Log, glimpse = precogLoad?.Glimpse,
+                }));
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            (core.Game.Player, core.Game.Segments, lastPopup) = previous;
+            precogLoad = null;
+            precogPrompt = null;
+            stepOutput.Clear();
+        }
+        Console.WriteLine("Precognition revert: shared stock key, manual and near-death log, original load request and cancellation.");
+    }
+
+    private static List<(GameObject Actor, int Strength, string Popup)> ambientApplications;
+
+    private static bool CaptureAmbientApplication(AmbientRealityStabilized __instance, GameObject Object, ref bool __result)
+    {
+        ambientApplications.Add((Object, __instance.Strength, lastPopup));
+        __result = true;
+        return false;
+    }
+
+    private static void VerifyAmbientStabilization(bool chinese, XRLCore core, string directory)
+    {
+        var old = (core.Game.Player, lastPopup);
+        var fixture = new Harmony("hallelujahjeff.qud.zh.ambient-stabilization");
+        var player = CookbookObject("Astral friction fixture", chinese ? "旅人" : "traveler");
+        player.Physics = new Physics { ParentObject = player };
+        ambientApplications = new();
+        try
+        {
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(AmbientRealityStabilized), nameof(AmbientRealityStabilized.Apply)),
+                prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(CaptureAmbientApplication))));
+            core.Game.Player = new GamePlayer { _Body = player };
+            var zone = new Zone(4, 4) { ZoneID = "JoppaWorld.3.3.1.1.10" };
+            var other = new Zone(4, 4) { ZoneID = "JoppaWorld.3.3.1.2.10" };
+            var part = new AmbientStabilization { ParentZone = zone, Strength = 57 };
+            string message = chinese ? "你感到此处有些弥散的星界摩擦。" : "You feel some ambient astral friction here.";
+            using var rows = new StreamWriter(Path.Combine(directory, "harmony-ambient-stabilization-" + (chinese ? "zh" : "en") + ".jsonl"));
+            foreach (var (route, position, refresh, apply, retained) in new[]
+            {
+                ("outside", other, false, false, false), ("activation", zone, false, true, true),
+                ("already-active", zone, true, false, true), ("turn-fresh", zone, true, true, true),
+            })
+            {
+                player.Physics._CurrentCell = position.GetCell(1, 1);
+                if (route == "turn-fresh")
+                    player.Effects.Clear();
+                lastPopup = null;
+                ambientApplications.Clear();
+                bool continued = refresh ? part.HandleEvent(new EndTurnEvent()) : part.HandleEvent(new ZoneActivatedEvent { Zone = position });
+                var effect = player.GetEffect<AmbientRealityStabilized>();
+                Check(continued && (effect != null) == retained && (effect?.Strength ?? 0) == (retained ? 57 : 0)
+                    && lastPopup == (apply ? message : null) && ambientApplications.Count == (apply ? 1 : 0)
+                    && (!apply || ambientApplications[0] == (player, 57, message)),
+                    "The original astral friction popup, effect gate or order changed: " + route + " / " + lastPopup);
+                rows.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                {
+                    route, continued, popup = lastPopup, strength = effect?.Strength, applications = ambientApplications.Count,
+                }));
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            (core.Game.Player, lastPopup) = old;
+            ambientApplications = null;
+        }
+        Console.WriteLine("Ambient stabilization: original zone activation and end turn, initial popup, effect request and repeat silence.");
+    }
+
+    private static bool combustionHasHostiles;
+    private static bool combustionIgnites;
+    private static int combustionHostileChecks;
+    private static int combustionHeat;
+    private static int combustionStops;
+
+    private static bool CheckCombustionHostiles(ref bool __result)
+    {
+        combustionHostileChecks++;
+        __result = combustionHasHostiles;
+        return false;
+    }
+
+    private static bool HeatCombustion(GameObject __instance, GameObject Actor, int Amount, bool Radiant, ref bool __result)
+    {
+        Check(__instance == Actor && !Radiant && Amount is >= 401 and <= 700 && combustionHeat == 0,
+            "The original combustion temperature request changed.");
+        combustionHeat = Amount;
+        __instance.Physics.Temperature = combustionIgnites ? 500 : 25;
+        __result = combustionIgnites;
+        return false;
+    }
+
+    private static bool StopCombustionMovement()
+    {
+        Check(stepOutput.Count == 0 && combustionHeat != 0, "The original combustion did not stop movement before displaying the log.");
+        combustionStops++;
+        return false;
+    }
+
+    private static void VerifySpontaneousCombustion(bool chinese, XRLCore core, string directory)
+    {
+        var fixture = new Harmony("hallelujahjeff.qud.zh.spontaneous-combustion");
+        var prior = (core.Game.Player, Stat.Rnd, visibleNarrationFixture, nativeStatusLifecycle);
+        var original = AccessTools.DeclaredMethod(typeof(SpontaneousCombustion), nameof(SpontaneousCombustion.TurnTick));
+        var calls = PatchProcessor.GetOriginalInstructions(original).Select(op => op.operand).OfType<MethodInfo>().Distinct().ToArray();
+        void Hook(string name, string handler) => fixture.Patch(calls.Single(method => method.Name == name),
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), handler)));
+        var player = CookbookObject("Combustion player", chinese ? "旅人" : "traveler");
+        var other = CookbookObject("Combustion witness", chinese ? "{{R|流浪者}}" : "{{R|wanderer}}");
+        var local = new Zone(4, 4) { ZoneID = "JoppaWorld.3.3.1.1.10" };
+        var world = new Zone(4, 4) { ZoneID = "JoppaWorld" };
+        foreach (var obj in new[] { player, other })
+        {
+            obj.GenderName = "neuter";
+            obj.Physics = new Physics { ParentObject = obj, SpecificHeat = 1, FlameTemperature = 300 };
+        }
+        try
+        {
+            Hook(nameof(GameObject.AreHostilesNearby), nameof(CheckCombustionHostiles));
+            Hook(nameof(GameObject.TemperatureChange), nameof(HeatCombustion));
+            Hook(nameof(GameObject.StopMoving), nameof(StopCombustionMovement));
+            nativeStatusLifecycle = true;
+            core.Game.Player = new GamePlayer { _Body = player };
+            int triggerSeed = Enumerable.Range(0, 20000).First(seed => new Random(seed).Next(1, 1001) <= 2);
+            int missedSeed = Enumerable.Range(0, 4).First(seed => new Random(seed).Next(1, 1001) > 2);
+            using var rows = new StreamWriter(Path.Combine(directory, "harmony-spontaneous-combustion-" + (chinese ? "zh" : "en") + ".jsonl"));
+            foreach (var (route, actor, visible, position, seed, hostiles, ignites) in new[]
+            {
+                ("player", player, true, local, triggerSeed, true, true),
+                ("visible", other, true, local, triggerSeed, true, true),
+                ("hidden", other, false, local, triggerSeed, true, true),
+                ("no-ignition", player, true, local, triggerSeed, true, false),
+                ("safe", player, true, local, triggerSeed, false, true),
+                ("missed", player, true, local, missedSeed, true, true),
+                ("world", player, true, world, triggerSeed, true, true),
+            })
+            {
+                actor.Physics._CurrentCell = position.GetCell(1, 1);
+                actor.Physics.Temperature = 25;
+                (combustionHasHostiles, combustionIgnites) = (hostiles, ignites);
+                (combustionHostileChecks, combustionHeat, combustionStops) = (0, 0, 0);
+                visibleNarrationFixture = visible ? actor : null;
+                Stat.Rnd = new Random(seed);
+                var expected = new Random(seed);
+                bool fired = position == local && expected.Next(1, 1001) <= 2;
+                int heat = fired && hostiles ? 400 + expected.Next(1, 301) : 0;
+                bool burn = heat != 0 && ignites;
+                stepOutput.Clear();
+                new SpontaneousCombustion { ParentObject = actor }.TurnTick(core.Game.TimeTicks, 1);
+                int next = Stat.Rnd.Next();
+                Check((combustionHostileChecks, combustionHeat, combustionStops, next) == (fired ? 1 : 0, heat, burn ? 1 : 0, expected.Next())
+                    && actor.IsAflame() == burn && stepOutput.Count == (burn && visible ? 1 : 0),
+                    "The native fire event changed its random draws, ignition, movement or visibility: " + route);
+                string text = stepOutput.Count == 0 ? null : stepOutput.Single().Message;
+                if (text != null)
+                    Check(stepOutput[0].Channel == "log" && text == (chinese
+                        ? actor == player ? "{{R|你突然起火了！}}" : "{{R|流浪者}}突然起火了！"
+                        : actor == player ? "{{R|You erupt into flames!}}" : "The {{R|wanderer}} erupts into flames!"),
+                        "The original combustion did not render its full native log: " + text);
+                rows.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                {
+                    route, text, seed, heat, burn, next, checks = combustionHostileChecks, stops = combustionStops,
+                }));
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            (core.Game.Player, Stat.Rnd, visibleNarrationFixture, nativeStatusLifecycle) = prior;
+            stepOutput.Clear();
+        }
+        Console.WriteLine("Spontaneous combustion: original seeded trigger, heat request, movement stop, colored subject and silent branches.");
+    }
+
+    private static void VerifyDepartedStarshipAccess(bool chinese, XRLCore core, string directory)
+    {
+        var game = core.Game;
+        var prior = (game.Player, game.ZoneManager, game.Int64GameState, game.RegisteredEvents, lastPopup);
+        var player = CookbookObject("Starship access player", "traveler");
+        var other = CookbookObject("Starship access NPC", "visitor");
+        var ship = CookbookObject("Starship access hatch", "docking bay");
+        var controls = CookbookObject("Starship control fixture", "controls");
+        var exterior = new Zone(3, 3) { ZoneID = "JoppaWorld.3.3.1.1.10" };
+        var inside = new InteriorZone(3, 3);
+        AccessTools.Field(typeof(Zone), "_ZoneID").SetValue(inside, "JoppaWorld.starship.access-fixture");
+        ship.Physics = new Physics { ParentObject = ship, _CurrentCell = exterior.GetCell(1, 1) };
+        controls.Physics = new Physics { ParentObject = controls, _CurrentCell = inside.GetCell(1, 1) };
+        AccessTools.Field(typeof(InteriorZone), "_ParentObject").SetValue(inside, ship);
+        try
+        {
+            game.Player = new GamePlayer { _Body = player };
+            game.ZoneManager = new ZoneManager(game) { ActiveZone = exterior };
+            game.Int64GameState = new Dictionary<string, long>();
+            game.RegisteredEvents = EventRegistry.Get();
+            var takeoff = new ShevaStarshipControl { ParentObject = controls, Timer = 0 };
+            lastPopup = null;
+            takeoff.CheckTimer();
+            var blocker = ship.GetPart<InteriorBlockEntrance>();
+            string expected = chinese ? "停泊舱空空如也，没有飞船可供登乘。" : "There is no starship to enter. The docking bay is empty.";
+            Check(blocker?.Message == expected && takeoff.IsFinished && game.Int64GameState["StarshipLaunched"] == game.Turns
+                && lastPopup == null, "The original takeoff did not configure its localized downstream blocker.");
+            using var rows = new StreamWriter(Path.Combine(directory, "harmony-departed-starship-" + (chinese ? "zh" : "en") + ".jsonl"));
+            foreach (var (route, actor, target, blocked, message) in new[]
+            {
+                ("player", player, ship, true, expected), ("npc", other, ship, true, (string)null),
+                ("elsewhere", player, other, false, (string)null), ("silent", player, ship, true, (string)null),
+            })
+            {
+                if (route == "silent")
+                    blocker.Message = null;
+                lastPopup = null;
+                int status = 0;
+                bool action = true;
+                bool show = true;
+                bool allowed = CanEnterInteriorEvent.Check(actor, target, null, ref status, ref action, ref show);
+                Check(allowed != blocked && status == (blocked ? 30 : 0) && action && show != blocked && lastPopup == message,
+                    $"The original docking bay gate changed its status or notification: {route}/{status}/{lastPopup}");
+                rows.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                {
+                    route, allowed, status, action, show, popup = lastPopup, turn = game.Int64GameState["StarshipLaunched"],
+                }));
+            }
+        }
+        finally
+        {
+            (game.Player, game.ZoneManager, game.Int64GameState, game.RegisteredEvents, lastPopup) = prior;
+        }
+        Console.WriteLine("Departed starship: original takeoff sets the blocker, player popup and unchanged entrance status.");
+    }
+
+    private sealed class CookingTriggerContinuation : ProceduralCookingTriggeredAction
+    {
+        internal string Text;
+        internal readonly List<string> Calls = new();
+
+        public override void Apply(GameObject go)
+        {
+            Check(go.Stat("AV") == 9, "The native trigger did not apply its initial protective effect before continuing.");
+            Calls.Add("apply");
+        }
+
+        public override string GetNotification()
+        {
+            Calls.Add("notification");
+            return Text;
+        }
+    }
+
+    private static void VerifyNativeCookingTrigger(bool chinese, XRLCore core, string directory)
+    {
+        var prior = (core.Game.Player, core.Game.RegisteredEvents, lastPopup);
+        var player = CookbookObject("Triggered cooking player", "traveler");
+        var companion = CookbookObject("Triggered cooking NPC", chinese ? "{{G|旅伴}}" : "{{G|companion}}");
+        foreach (var obj in new[] { player, companion })
+        {
+            obj.GenderName = "neuter";
+            AccessTools.Field(typeof(GameObjectBlueprint), "_Proper").SetValue(obj.GetBlueprint(), false);
+            obj.Physics = new Physics { ParentObject = obj };
+            obj.AddPart(new Stomach { ParentObject = obj }, DoRegistration: false);
+            obj.Statistics["AV"] = new Statistic(new StatisticBlueprint { Name = "AV", Minimum = 0 }) { Owner = obj, _Value = 3 };
+        }
+        try
+        {
+            core.Game.Player = new GamePlayer { _Body = player };
+            core.Game.RegisteredEvents = EventRegistry.Get();
+            using var receipt = new StreamWriter(Path.Combine(directory, "harmony-cooking-trigger-outlet-" + (chinese ? "zh" : "en") + ".jsonl"));
+            foreach (var (route, actor, trailing) in new[]
+            {
+                ("player-null", player, (string)null), ("player-empty", player, ""), ("npc-null", companion, (string)null),
+            })
+            {
+                var remainder = new CookingTriggerContinuation { Text = trailing };
+                var last = new CookingTriggerContinuation { Text = null };
+                var meal = new ProceduralCookingEffectWithTrigger { Object = actor };
+                meal.triggeredActions.Add(new CookingDomainArmor_LargeAVBuff_ProceduralCookingTriggeredAction());
+                meal.triggeredActions.Add(remainder);
+                meal.triggeredActions.Add(last);
+                lastPopup = null;
+                stepOutput.Clear();
+                meal.Trigger();
+                var effect = actor.GetEffect<CookingDomainArmor_LargeAVBuff_ProceduralCookingTriggeredActionEffect>();
+                string[] messages = stepOutput.Select(row => row.Message).ToArray();
+                string expected = chinese ? (actor == player ? "你" : "{{G|旅伴}}") + "浑身绷紧。"
+                    : actor == player ? "You stiffen." : "The {{G|companion}} stiffens.";
+                Check(effect?.Duration == 50 && actor.Stat("AV") == 9 && lastPopup == null
+                    && remainder.Calls.SequenceEqual(new[] { "apply", "notification" })
+                    && last.Calls.SequenceEqual(trailing == null ? Array.Empty<string>() : new[] { "apply", "notification" })
+                    && stepOutput.All(row => row.Channel == "log")
+                    && messages.SequenceEqual(trailing == null ? new[] { expected } : new[] { expected, "" }),
+                    "The native cooking trigger changed the buff, display or null/empty order: " + route + "/" + string.Join(" | ", messages));
+                receipt.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                {
+                    route, messages, av = actor.Stat("AV"), duration = effect.Duration, first = remainder.Calls.ToArray(), last = last.Calls.ToArray(),
+                }));
+            }
+        }
+        finally
+        {
+            (core.Game.Player, core.Game.RegisteredEvents, lastPopup) = prior;
+            stepOutput.Clear();
+        }
+        Console.WriteLine("Cooking trigger outlet: original protective effect, player and NPC notifications, null stop and empty continuation.");
+    }
+
+    private sealed class CookingPopupSequenceComplete : Exception { }
+
+    private static readonly List<string> cookingFixedPopups = new();
+    private static bool captureTransformation;
+
+    private static bool CaptureCookingFixedPopup(string Message)
+    {
+        cookingFixedPopups.Add(Message);
+        // Stop at the UI boundary before the unrelated chronicle and body rebuild.
+        if (captureTransformation && cookingFixedPopups.Count == 6)
+            throw new CookingPopupSequenceComplete();
+        return false;
+    }
+
+    private static void VerifyNativeCookingFixedNotices(bool chinese, XRLCore core, string directory)
+    {
+        var prior = (core.Game.Player, Stat.Rnd);
+        var actor = CookbookObject("Cooking transformation", "traveler");
+        var npc = CookbookObject("Cooking transformation witness", "companion");
+        var fixture = new Harmony("hallelujahjeff.qud.zh.cooking.fixed.fixture");
+        try
+        {
+            core.Game.Player = new GamePlayer { _Body = actor };
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.Show)),
+                prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(CaptureCookingFixedPopup)) { priority = Priority.First });
+            using var receipt = new StreamWriter(Path.Combine(directory, "harmony-cooking-fixed-" + (chinese ? "zh" : "en") + ".jsonl"));
+            foreach (var (route, property, transform) in new (string, string, Action<GameObject>)[]
+            {
+                ("crystal", "AteCrystalDelight", CookingDomainSpecial_UnitCrystalTransform.ApplyTo),
+                ("slog", "AteCloacaSurprise", CookingDomainSpecial_UnitSlogTransform.ApplyTo),
+            })
+            {
+                cookingFixedPopups.Clear();
+                captureTransformation = true;
+                bool stoppedAtPopup = false;
+                try { transform(actor); }
+                catch (CookingPopupSequenceComplete) { stoppedAtPopup = true; }
+                captureTransformation = false;
+                var first = cookingFixedPopups.ToArray();
+                Check(stoppedAtPopup && first.Length == 6 && first[0] == (chinese ? "……" : "..."),
+                    "The original meal transformation did not reach all six popups: " + route + "/" + string.Join(" | ", first));
+
+                cookingFixedPopups.Clear();
+                actor.SetStringProperty(property, "true");
+                npc.SetStringProperty(property, "true");
+                transform(actor);
+                var repeated = cookingFixedPopups.ToArray();
+                transform(npc);
+                Check(repeated.Length == 1 && cookingFixedPopups.Count == 1,
+                    "The original repeat gate changed or an NPC displayed a popup: " + route);
+                receipt.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { route, first, repeated }));
+            }
+
+            const string freshMeal = "{{C|fixture}} ingredient message";
+            var defaults = new BasicCookingEffect();
+            var construct = AccessTools.DeclaredMethod(typeof(Campfire), "RandomTastyEffect");
+            var expectedTypes = new[] { "Hitpoints", "MA", "MS", "Quickness", "RandomStat", "Regeneration", "ToHit" };
+            var families = new SortedSet<string>(StringComparer.Ordinal);
+            for (int seed = 0; seed < 64 && families.Count < expectedTypes.Length; seed++)
+            {
+                Stat.Rnd = new Random(seed);
+                var effect = (BasicCookingEffect)construct.Invoke(null, new object[] { freshMeal });
+                string family = expectedTypes[new Random(seed).Next(0, expectedTypes.Length)];
+                Check(effect.GetType().Name == "BasicCookingEffect_" + family && effect.wellFedMessage == freshMeal,
+                    "The original campfire effect changed selection or stopped supplying the recipe message.");
+                families.Add(family);
+            }
+            Check(families.Count == expectedTypes.Length && defaults.wellFedMessage == (chinese
+                ? "你吃下了这份饭食。它比平常更美味。" : "You eat the meal. It's tastier than usual."),
+                "The base cooking effect did not load its original default message.");
+            receipt.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { route = "base", defaults.wellFedMessage, families }));
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            cookingFixedPopups.Clear();
+            captureTransformation = false;
+            (core.Game.Player, Stat.Rnd) = prior;
+        }
+        Console.WriteLine("Cooking fixed notices: native transformation popups, repeat gate, base constructor and seven fresh meal effects.");
+    }
+
+    private static void VerifyNativeLevelUp(bool chinese, XRLCore core, string directory)
+    {
+        var game = core.Game;
+        var prior = (game.Player, game.RegisteredEvents, lastPopup);
+        var genotypeIndex = AccessTools.DeclaredField(typeof(GenotypeFactory), "_GenotypesByName");
+        object previousGenotypes = genotypeIndex.GetValue(null);
+        var genotype = new GenotypeEntry { Name = "Level-up fixture", IsMutant = true, BaseHPGain = "1", BaseSPGain = "2", BaseMPGain = "1" };
+        var fixture = new Harmony("hallelujahjeff.qud.zh.level-up.fixture");
+        try
+        {
+            genotypeIndex.SetValue(null, new Dictionary<string, GenotypeEntry> { [genotype.Name] = genotype });
+            game.RegisteredEvents = EventRegistry.Get();
+            var naming = AccessTools.DeclaredMethod(typeof(ItemNaming), nameof(ItemNaming.Opportunity));
+            var audio = AccessTools.DeclaredMethod(typeof(SoundManager), nameof(SoundManager.PlayUISound));
+            var skip = new HarmonyMethod(typeof(QuestPreviewProbe), nameof(SkipConsumedUi));
+            fixture.Patch(naming, prefix: skip);
+            fixture.Patch(audio, prefix: skip);
+            using var receipt = new StreamWriter(Path.Combine(directory, "harmony-native-level-up-" + (chinese ? "zh" : "en") + ".jsonl"));
+            foreach (int level in new[] { 3, 6 })
+            {
+                var actor = CookbookObject("Level-up player", "traveler");
+                game.Player = new GamePlayer { _Body = actor };
+                actor.SetStringProperty("Genotype", genotype.Name);
+                actor.Physics = new Physics { ParentObject = actor };
+                foreach (string attribute in new[] { "Strength", "Intelligence", "Willpower", "Agility", "Toughness", "Ego" })
+                    actor.Statistics[attribute] = new Statistic(new StatisticBlueprint { Name = attribute, Minimum = 0 }) { Owner = actor, _Value = attribute == "Toughness" ? 16 : 10 };
+                foreach (var (name, value) in new[] { ("Level", level - 1), ("Hitpoints", 20), ("SP", 0), ("MP", 0), ("AP", 0) })
+                    actor.Statistics[name] = new Statistic(new StatisticBlueprint { Name = name, Minimum = 0 }) { Owner = actor, _Value = value };
+                int hp = Math.Max(1 + actor.StatMod("Toughness"), 1);
+                lastPopup = null;
+                var leveler = new Leveler { ParentObject = actor };
+                bool advanced = leveler.LevelUp();
+                Check(advanced && actor.Stat("Level") == level && actor.Stat("Hitpoints") == 20 + hp
+                    && actor.Stat("SP") == 2 && actor.Stat("MP") == 1 && actor.Stat("AP") == (level == 3 ? 1 : 0)
+                    && actor.Stat("Strength") == (level == 6 ? 11 : 10) && lastPopup?.Contains("{{C|" + level + "}}") == true,
+                    "The original level-up changed its stats or did not reach the detailed popup: " + level + "/" + lastPopup);
+                receipt.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                {
+                    level, popup = lastPopup, hp, sp = actor.Stat("SP"), mp = actor.Stat("MP"), ap = actor.Stat("AP"), strength = actor.Stat("Strength"),
+                }));
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            genotypeIndex.SetValue(null, previousGenotypes);
+            (game.Player, game.RegisteredEvents, lastPopup) = prior;
+        }
+        Console.WriteLine("Detailed level up: original stat gains, attribute point and all-attribute branches reached the popup.");
+    }
+
+    private static Damage blinkDamage;
+    private static GameObject blinkTarget;
+    private static bool blinkReality;
+    private static bool blinkReady;
+    private static readonly List<string> blinkCalls = new();
+
+    private static bool BlinkRealityGate(ref bool __result)
+    {
+        blinkCalls.Add("reality");
+        __result = blinkReality;
+        return false;
+    }
+
+    private static bool BlinkReadiness(bool UseCharge, bool UseChargeIfUnpowered, ref bool __result)
+    {
+        Check(UseCharge && !UseChargeIfUnpowered, "The original blink escape changed its charge request.");
+        blinkCalls.Add("ready");
+        __result = blinkReady;
+        return false;
+    }
+
+    private static bool BlinkTeleport(GameObject __instance, bool Swirl, ref bool __result)
+    {
+        Check(__instance == blinkTarget && Swirl && blinkDamage.Amount == 0,
+            "The original blink escape did not cancel the damage before moving the target.");
+        blinkCalls.Add("teleport");
+        __result = true;
+        return false;
+    }
+
+    private static void VerifyBlinkEscapeLog(bool chinese, XRLCore core, string directory)
+    {
+        var previous = (core.Game.Player, Stat.Rnd, lastPopup);
+        var fixture = new Harmony("hallelujahjeff.qud.zh.blink-escape-log");
+        var original = AccessTools.DeclaredMethod(typeof(ModBlinkEscape), nameof(ModBlinkEscape.CheckBlinkEscape),
+            new[] { typeof(GameObject), typeof(GameObject), typeof(Damage) });
+        var calls = PatchProcessor.GetOriginalInstructions(original).Select(op => op.operand).OfType<MethodInfo>().Distinct().ToArray();
+        void Hook(string method, string handler) => fixture.Patch(calls.Single(item => item.Name == method),
+            prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), handler)));
+        var player = CookbookObject("Blink player fixture", "traveler");
+        var enemy = CookbookObject("Blink NPC fixture", "enemy");
+        var target = CookbookObject("Blink target fixture", chinese ? "{{C|守卫}}" : "{{C|guard}}");
+        var device = CookbookObject("Blink device fixture", "teleporter");
+        var zone = new Zone(3, 3) { ZoneID = "JoppaWorld.3.3.1.1.10" };
+        var world = new Zone(3, 3) { ZoneID = "JoppaWorld" };
+        target.GenderName = "neuter";
+        AccessTools.Field(typeof(GameObjectBlueprint), "_Proper").SetValue(target.GetBlueprint(), false);
+        target.Physics = new Physics { ParentObject = target };
+        var part = new ModBlinkEscape { ParentObject = device, Tier = 5 };
+        int trigger = Enumerable.Range(0, 400).First(seed => new Random(seed).Next(1, 101) <= part.GetActivationChance());
+        int miss = Enumerable.Range(0, 400).First(seed => new Random(seed).Next(1, 101) > part.GetActivationChance());
+        try
+        {
+            core.Game.Player = new GamePlayer { _Body = player };
+            Hook("CheckRealityDistortionUsability", nameof(BlinkRealityGate));
+            Hook("IsReady", nameof(BlinkReadiness));
+            Hook(nameof(GameObject.RandomTeleport), nameof(BlinkTeleport));
+            using var receipt = new StreamWriter(Path.Combine(directory, "harmony-blink-escape-log-" + (chinese ? "zh" : "en") + ".jsonl"));
+            foreach (var (route, source, recipient, position, reality, ready, seed, unavoidable) in new[]
+            {
+                ("player", player, target, zone, true, true, trigger, false),
+                ("npc", enemy, target, zone, true, true, trigger, false),
+                ("no-source", (GameObject)null, target, zone, true, true, trigger, false),
+                ("reality", player, target, zone, false, true, trigger, false),
+                ("discharged", player, target, zone, true, false, trigger, false),
+                ("missed", player, target, zone, true, true, miss, false),
+                ("unavoidable", player, target, zone, true, true, trigger, true),
+                ("world", player, target, world, true, true, trigger, false),
+                ("no-target", player, (GameObject)null, zone, true, true, trigger, false),
+            })
+            {
+                target.Physics._CurrentCell = position.GetCell(1, 1);
+                (blinkTarget, blinkReality, blinkReady) = (recipient, reality, ready);
+                blinkDamage = new Damage(23);
+                if (unavoidable)
+                    blinkDamage.AddAttribute("Unavoidable");
+                blinkCalls.Clear();
+                stepOutput.Clear();
+                lastPopup = null;
+                Stat.Rnd = new Random(seed);
+                var expectedRandom = new Random(seed);
+                var expectedCalls = new List<string>();
+                bool escaped = false;
+                if (recipient != null && position == zone && !unavoidable)
+                {
+                    expectedCalls.Add("reality");
+                    if (reality && expectedRandom.Next(1, 101) <= part.GetActivationChance())
+                    {
+                        expectedCalls.Add("ready");
+                        if (ready)
+                        {
+                            expectedCalls.Add("teleport");
+                            escaped = true;
+                        }
+                    }
+                }
+                bool success = part.CheckBlinkEscape(recipient, source, blinkDamage);
+                int next = Stat.Rnd.Next();
+                string expected = route == "player" ? chinese ? "命运从中作梗，你没能对{{C|守卫}}造成伤害。"
+                    : "Fate intervenes and you deal no damage to the {{C|guard}}." : null;
+                string text = stepOutput.Count == 0 ? null : stepOutput.Single().Message;
+                Check(next == expectedRandom.Next() && blinkCalls.SequenceEqual(expectedCalls) && success == escaped
+                    && blinkDamage.Amount == (escaped ? 0 : 23) && lastPopup == null && text == expected,
+                    $"The native blink escape changed its damage, checks, random stream or notification: {route}/{text}/{string.Join(",", blinkCalls)}");
+                receipt.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                {
+                    route, success, text, seed, next, amount = blinkDamage.Amount, calls = blinkCalls.ToArray(),
+                }));
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            (core.Game.Player, Stat.Rnd, lastPopup) = previous;
+            blinkCalls.Clear();
+            blinkTarget = null;
+            blinkDamage = null;
+            stepOutput.Clear();
+        }
+        Console.WriteLine("Blink escape log: original charge and random gates, player-only notice, damage cancellation and teleport request.");
+    }
+
+    private static void VerifyNativeEffectNotices(bool chinese, XRLCore core, string directory)
+    {
+        var game = core.Game;
+        var previousPlayer = game.Player;
+        var previousState = game.StringGameState;
+        var priorOutput = stepOutput.ToArray();
+        var previousPopup = lastPopup;
+        bool previousLifecycle = nativeStatusLifecycle;
+        var fixture = new Harmony("hallelujahjeff.qud.zh.native-effect-notices");
+        try
+        {
+            nativeStatusLifecycle = true;
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.PlayWorldSound)),
+                prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(SkipConsumedUi))));
+            var player = CookbookObject("Native effect player", chinese ? "旅人" : "traveler");
+            var other = CookbookObject("Native effect witness", chinese ? "旅伴" : "witness");
+            game.Player = new GamePlayer { _Body = player };
+            game.StringGameState = new Dictionary<string, string> { ["GlotrotCure1"] = "honey", ["GlotrotCure2"] = "water",
+                ["GlotrotCure3"] = "sap" };
+            string expected = chinese ? "它的味道比你想象的还要糟——像一只在痰里煮过似的死乌龟。"
+                : "It tastes even worse than you had imagined -- like a dead turtle boiled in phlegm.";
+            var cup = CookbookObject("Ick flask fixture", "flask");
+            cup.Physics = new Physics { ParentObject = cup, _Temperature = 300, FlameTemperature = 180 };
+            var volume = new LiquidVolume { ParentObject = cup, Volume = 10, MaxVolume = 30, Primary = "sap",
+                ComponentLiquids = { ["honey"] = 100, ["water"] = 100, ["sap"] = 800 } };
+            cup.AddPart(volume, DoRegistration: false);
+            using var rows = new StreamWriter(Path.Combine(directory, "harmony-native-effect-notices-" + (chinese ? "zh" : "en") + ".jsonl"));
+            foreach (string route in new[] { "onset-player", "onset-npc", "ill-player", "ill-npc", "onset-cold", "onset-open" })
+            {
+                bool onset = route.StartsWith("onset", StringComparison.Ordinal);
+                bool valid = route is not ("onset-cold" or "onset-open");
+                bool isPlayer = !route.EndsWith("-npc", StringComparison.Ordinal);
+                cup.Physics._Temperature = route == "onset-cold" ? 25 : 300;
+                volume.MaxVolume = route == "onset-open" ? -1 : 30;
+                Check(Glotrot.IsFlamingIck(cup) == valid,
+                    "The native temperature, mixture or closed volume gate changed: " + route);
+                var target = isPlayer ? player : other;
+                Effect effect = onset ? new GlotrotOnset { Object = target, Duration = 50 } : new Glotrot { Object = target, Duration = 50 };
+                var request = Event.New("DrinkingFrom").SetParameter("Container", cup);
+                lastPopup = null;
+                stepOutput.Clear();
+                Check(effect.FireEvent(request) && volume.Volume == 10,
+                    "The original disease event changed its return value or consumed from the container.");
+                int duration = effect.Duration;
+                int bonus = effect is GlotrotOnset early ? early.Bonus : 0;
+                int drank = effect is Glotrot late ? late.DrankIck : 0;
+                Check((duration, bonus, drank) == (onset && valid ? 0 : 50, valid ? 0 : 3, onset ? 0 : 100)
+                    && lastPopup == (valid && isPlayer ? expected : null) && stepOutput.Count == 0,
+                    "The original cure stage, popup or silence changed: " + route + " / " + lastPopup);
+                rows.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                {
+                    family = "glotrot", route, text = lastPopup, duration, bonus, drank, volume = volume.Volume,
+                }));
+            }
+
+            foreach (bool isPlayer in new[] { true, false })
+            {
+                var target = isPlayer ? player : other;
+                target.Abilities = new ActivatedAbilities { _ParentObject = target };
+                target.Statistics["Speed"] = new Statistic(new StatisticBlueprint { Name = "Speed", Minimum = 1 })
+                    { Owner = target, _Value = 100 };
+                var adrenal = new AdrenalControl2 { ParentObject = target, BaseLevel = 3 };
+                var entry = AccessTools.DeclaredField(typeof(BaseMutation), "_Entry");
+                entry.SetValue(adrenal, new MutationEntry { Class = "AdrenalControl2", Name = "Adrenal Control" });
+                adrenal.ReleaseAdrenalineAbilityID = target.Abilities.AddAbility("Release Adrenaline", "CommandReleaseAdrenaline",
+                    "Physical Mutations", Silent: true);
+                string suffix = isPlayer ? "-player" : "-npc";
+                stepOutput.Clear();
+                lastPopup = null;
+                Check(adrenal.FireEvent(Event.New("CommandReleaseAdrenaline")), "The original adrenaline command stopped propagating.");
+                Record("start" + suffix, chinese ? "你的肾上腺素开始奔涌。" : "Your adrenaline starts to flow.", 20, 12, 2);
+                for (int remaining = 19; remaining > 0; remaining--)
+                {
+                    stepOutput.Clear();
+                    Check(adrenal.FireEvent(Event.New("BeginTakeAction")) && adrenal.Duration == remaining && stepOutput.Count == 0,
+                        "Adrenaline ended before the original twenty-turn count.");
+                }
+                stepOutput.Clear();
+                Check(adrenal.FireEvent(Event.New("BeginTakeAction")), "The original adrenaline expiry stopped propagating.");
+                Record("end" + suffix, chinese ? "你的肾上腺素逐渐消退。" : "Your adrenaline subsides.", 0, 0, 0);
+                stepOutput.Clear();
+                Check(adrenal.FireEvent(Event.New("BeginTakeAction")) && stepOutput.Count == 0,
+                    "An inactive adrenaline boost replayed its expiry.");
+
+                void Record(string route, string text, int duration, int speed, int ranks)
+                {
+                    string actual = stepOutput.Count == 0 ? null : ColorUtility.StripFormatting(stepOutput.Single().Message);
+                    int? cooldown = target.GetActivatedAbility(adrenal.ReleaseAdrenalineAbilityID)?.Cooldown;
+                    Check(actual == (isPlayer ? text : null) && lastPopup == null
+                        && (stepOutput.Count == 0 || stepOutput[0].Channel == "log")
+                        && adrenal.Duration == duration && target.Stat("Speed") == 100 + speed
+                        && target.GetIntProperty("AdrenalLevelModifier") == ranks
+                        && cooldown > 0,
+                        "The original adrenaline log, modifiers, timer or cooldown changed: " + route + " / " + actual
+                        + " / " + (stepOutput.Count == 0 ? null : stepOutput[0].Channel) + " / " + lastPopup
+                        + " / " + (adrenal.Duration, target.Stat("Speed"), target.GetIntProperty("AdrenalLevelModifier"), cooldown));
+                    rows.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                    {
+                        family = "adrenal", route, text = actual, duration, speed, ranks, cooldown,
+                    }));
+                }
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            nativeStatusLifecycle = previousLifecycle;
+            game.Player = previousPlayer;
+            game.StringGameState = previousState;
+            lastPopup = previousPopup;
+            stepOutput.Clear();
+            stepOutput.AddRange(priorOutput);
+        }
+        Console.WriteLine("Native effect notices: both glotrot cure popups and original adrenaline onset, expiry, modifiers and NPC silence.");
+    }
+    private static (GameObject Follower, bool Audible, int Indicators) statusFollower;
+
+    private static bool FixtureStatusLeader(GameObject __instance, ref bool __result)
+    {
+        __result = __instance == statusFollower.Follower;
+        return false;
+    }
+
+    private static bool FixtureStatusAudible(GameObject __instance, ref bool __result)
+    {
+        __result = __instance == statusFollower.Follower && statusFollower.Audible;
+        return false;
+    }
+
+    private static bool RecordStatusIndicator(GameObject __instance, bool AsThreat)
+    {
+        Check(__instance == statusFollower.Follower && AsThreat, "Burning pointed at the wrong object or dropped the threat indicator.");
+        statusFollower.Indicators++;
+        return false;
+    }
+
+    private static void VerifyBurningAndIllness(bool chinese, XRLCore core, string directory)
+    {
+        var zone = new Zone(80, 25);
+        var player = CookbookObject("Status lifecycle player", chinese ? "旅人" : "traveler");
+        var follower = CookbookObject("Status lifecycle follower", chinese ? "{{G|旅伴}}" : "{{G|companion}}");
+        foreach (var (obj, y) in new[] { (player, 4), (follower, 2) })
+        {
+            obj.GenderName = "neuter";
+            obj.Render.Visible = true;
+            obj.Physics = new Physics { ParentObject = obj, _CurrentCell = zone.GetCell(4, y) };
+        }
+        var previousPlayer = core.Game.Player;
+        var previousMovement = (core.PlayerWalking, GameObject.AutomoveInterruptBecause, GameObject.AutomoveInterruptTurn);
+        var fixture = new Harmony("qud.zh.burning.illness.lifecycle");
+        void Prefix(MethodBase method, string name) => fixture.Patch(method, prefix: new HarmonyMethod(typeof(QuestPreviewProbe), name));
+        try
+        {
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.IsVisible), Type.EmptyTypes), nameof(FixtureArcVisibility));
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.IsPlayerLed)), nameof(FixtureStatusLeader));
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.IsAudible), new[] { typeof(GameObject), typeof(int) }),
+                nameof(FixtureStatusAudible));
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Indicate)), nameof(RecordStatusIndicator));
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.PlayWorldSound)), nameof(SkipConsumedUi));
+            core.Game.Player = new GamePlayer { _Body = player };
+            nativeStatusLifecycle = true;
+            using var receipt = new StreamWriter(Path.Combine(directory, "harmony-burning-illness-" + (chinese ? "zh" : "en") + ".jsonl"));
+            void Clear()
+            {
+                stepOutput.Clear();
+                lastStepLogColor = null;
+                lastPopup = null;
+            }
+            void Verify(string route, string expected, bool popup = false, string color = null, string because = null, int? duration = null)
+            {
+                string emitted = popup ? lastPopup : stepOutput.Count == 1 ? stepOutput[0].Message : null;
+                Check(expected == (emitted == null ? null : ColorUtility.StripFormatting(emitted))
+                    && (expected == null || popup ? stepOutput.Count == 0 : stepOutput.Count == 1 && stepOutput[0].Channel == "log")
+                    && (popup || lastPopup == null) && (color == null || color == lastStepLogColor),
+                    "The original status path lost its message, color or channel: " + route + " / " + emitted + " / " + expected);
+                receipt.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                {
+                    route, emitted, popup, color = lastStepLogColor, because, duration,
+                    walking = core.PlayerWalking, indicators = statusFollower.Indicators,
+                }));
+            }
+            const string guard = "fixture reason";
+            void Burn(string route, GameObject target, bool active, bool visible, bool audible, bool trifling,
+                string zh, string en, string color)
+            {
+                statusFollower = (follower, audible, 0);
+                follower.Render.Visible = visible;
+                follower.IsTrifling = trifling;
+                core.PlayerWalking = active ? "?" : "";
+                GameObject.AutomoveInterruptBecause = guard;
+                GameObject.AutomoveInterruptTurn = -1;
+                Clear();
+                var burning = new Burning(3);
+                Check(burning.Apply(target) && burning.Duration == 3, "The original burning application changed its effect duration: " + route);
+                string reason = chinese ? zh : en;
+                string raw = GameObject.AutomoveInterruptBecause;
+                Check(ColorUtility.StripFormatting(raw) == (reason ?? guard)
+                    && GameObject.AutomoveInterruptTurn == (reason == null ? -1 : core.Game.Turns)
+                    && core.PlayerWalking == (active && reason == null ? "?" : "")
+                    && statusFollower.Indicators == (color == "r" ? 1 : 0),
+                    "The original burning application changed the activity, reason or indicator: " + route + " / " + raw);
+                Verify(route, reason == null ? null : chinese ? "因为" + reason + "，你停止了探索。" : "You stop exploring because " + reason + ".",
+                    color: color, because: raw, duration: burning.Duration);
+            }
+            Burn("burn-player", player, true, true, false, false, "你着火了", "you caught fire", "y");
+            Burn("burn-visible", follower, true, true, false, false, "你看见旅伴着火了", "you see the companion catch fire", "r");
+            Burn("burn-audible", follower, true, false, true, false, "你听见北边的旅伴着火的动静", "you hear the companion catch fire to the north", "r");
+            Burn("burn-unperceived", follower, true, false, false, false, null, null, null);
+            Burn("burn-trifling", follower, true, true, true, true, null, null, null);
+            Burn("burn-inactive", player, false, true, false, false, null, null, null);
+            statusFollower = default;
+            const string nausea = "The poison begins to abate, but you still feel nauseous.";
+            const string recovered = "You no longer feel ill.";
+            var illness = new Ill { Object = player, Duration = 3 };
+            Clear();
+            Check(illness.Message == (chinese ? "毒性开始消退，但你仍然恶心。" : nausea) && illness.Apply(player),
+                "The original illness default did not enter its apply event.");
+            Verify("ill-apply", illness.Message, duration: illness.Duration);
+            Clear();
+            player.Effects.Add(illness);
+            Check(!new Ill { Duration = 8 }.Apply(player) && illness.Duration == 8, "The original illness did not extend silently.");
+            Verify("ill-extend", null, duration: illness.Duration);
+            player.Effects.Remove(illness);
+            Clear();
+            illness.Remove(player);
+            Verify("ill-remove-log", chinese ? "你不再感到不适了。" : recovered);
+            Clear();
+            illness.StopMessageUsePopup = true;
+            illness.Remove(player);
+            Verify("ill-remove-popup", chinese ? "你不再感到不适了。" : recovered, popup: true);
+            Clear();
+            illness.Remove(follower);
+            Verify("ill-remove-npc", null);
+            Clear();
+            illness.FireEvent(Event.New("Recuperating"));
+            Check(illness.Duration == 0, "The original recuperation did not clear the illness duration.");
+            Verify("ill-recuperate", chinese ? "你病好了。" : "You are no longer ill.", duration: illness.Duration);
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            core.Game.Player = previousPlayer;
+            (core.PlayerWalking, GameObject.AutomoveInterruptBecause, GameObject.AutomoveInterruptTurn) = previousMovement;
+            nativeStatusLifecycle = false;
+            statusFollower = default;
+            stepOutput.Clear();
+        }
+        System.Console.WriteLine("Burning and illness lifecycle: native activity interruption, colored logs, popup, recovery, and silent branches.");
+    }
+
+    private static bool expectStockRobotWakeDiagnostic;
+    private static int stockRobotWakeDiagnostics;
+
+    private static void VerifySleepLifecycle(bool chinese, XRLCore core, string directory)
+    {
+        var zone = new Zone(80, 25);
+        GameObject Person(bool robot, bool player = false)
+        {
+            string name = player ? "wanderer" : chinese ? "旅伴" : "companion";
+            var obj = CookbookObject("Sleep lifecycle fixture", player ? name : "{{G|" + name + "}}");
+            obj.SetBlueprint(new GameObjectBlueprint { Name = obj.Blueprint,
+                Tags = robot ? new Dictionary<string, string> { ["Robot"] = "" } : new Dictionary<string, string>() });
+            obj.GenderName = "neuter";
+            obj.Render.Visible = true;
+            obj.Physics = new Physics { ParentObject = obj, _CurrentCell = zone.GetCell(player ? 4 : 5, 4) };
+            obj.AddPart(new Brain { ParentObject = obj }, DoRegistration: false);
+            foreach (var (stat, value) in new[] { ("DV", 14), ("Energy", 2000), ("Intelligence", 20), ("Agility", 20), ("MoveSpeed", 100) })
+                obj.Statistics[stat] = new Statistic(new StatisticBlueprint { Name = stat, Minimum = 0 }) { _Value = value, Owner = obj };
+            obj.Energy = obj.Statistics["Energy"];
+            return obj;
+        }
+        var game = core.Game;
+        var oldPlayer = game.Player;
+        var oldActionManager = game.ActionManager;
+        var oldEvents = game.RegisteredEvents;
+        var oldMovement = (core.PlayerWalking, GameObject.AutomoveInterruptBecause, GameObject.AutomoveInterruptTurn);
+        var oldRandom = (Stat.Rand, Stat.Rnd);
+        long oldTurn = game.Turns;
+        var fixture = new Harmony("qud.zh.sleep.lifecycle");
+        var wakeInput = AccessTools.DeclaredMethod(typeof(Asleep), nameof(Asleep.HandleEvent), new[] { typeof(InventoryActionEvent) });
+        Check(Harmony.GetPatchInfo(wakeInput)?.Owners.Count is null or 0,
+            "The original Asleep wake interaction was patched instead of using its native string lookup.");
+        void Prefix(MethodBase method, string name) => fixture.Patch(method, prefix: new HarmonyMethod(typeof(QuestPreviewProbe), name));
+        try
+        {
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.IsVisible), Type.EmptyTypes), nameof(FixtureArcVisibility));
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.PlayWorldSound)), nameof(SkipConsumedUi));
+            Prefix(AccessTools.DeclaredMethod(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.PlayWorldSound)), nameof(SkipConsumedUi));
+            Prefix(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.ParticleText),
+                new[] { typeof(string), typeof(char), typeof(bool), typeof(float), typeof(float) }), nameof(SkipConsumedUi));
+            game.RegisteredEvents = EventRegistry.Get();
+            game.ActionManager = new ActionManager();
+            nativeStatusLifecycle = true;
+            using var receipt = new StreamWriter(Path.Combine(directory, "harmony-sleep-lifecycle-" + (chinese ? "zh" : "en") + ".jsonl"));
+            void Clear()
+            {
+                lastPopup = null;
+                stepOutput.Clear();
+            }
+
+            foreach (bool robot in new[] { false, true })
+            {
+                var player = Person(robot, player: true);
+                game.Player = new GamePlayer { _Body = player };
+                var sleeper = Person(robot);
+                string kind = robot ? "robot" : "organic";
+                string Enter(bool self) => (chinese
+                    ? (self ? "你" : "旅伴") + (robot ? "进入了睡眠模式。" : "睡着了。")
+                    : (self ? "You " : "The companion ") + (robot ? (self ? "enter" : "enters") + " sleep mode." : (self ? "fall" : "falls") + " asleep."));
+                string Wake(bool self) => chinese
+                    ? (self ? "你" : "旅伴") + (robot ? "退出了睡眠模式。" : "醒了。")
+                    : (self ? "You " : "The companion ") + (robot ? (self ? "exit" : "exits") + " sleep mode." : (self ? "wake" : "wakes") + " up.");
+                void Observe(string route, GameObject target, string expected, int logs, bool popup = false,
+                    int spent = 0, bool exit = false, int stockDiagnostics = 0)
+                {
+                    string actual = popup ? lastPopup : stepOutput.Count == 0 ? null : stepOutput[0].Message;
+                    Check(expected == (actual == null ? null : ColorUtility.StripFormatting(actual))
+                        && stepOutput.Count == logs && stepOutput.All(row => row.Channel == "log") && (popup || lastPopup == null),
+                        "Wrong original sleep message, order or visibility: " + route + " / " + actual + " / " + expected
+                        + " / " + string.Join(" | ", stepOutput));
+                    receipt.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+                    {
+                        kind, route, logs = stepOutput.Select(row => row.Message).ToArray(), popup = lastPopup, spent, exit, stockDiagnostics,
+                        dv = target.Stat("DV"), sleeping = target.HasEffect<Asleep>(), dazed = target.GetEffect<Dazed>()?.Duration,
+                    }));
+                }
+                Asleep Start(GameObject target, string route, bool self = false, bool visible = true)
+                {
+                    target.Render.Visible = visible;
+                    game.Turns = oldTurn;
+                    Stat.Rand = new Random(101);
+                    Stat.Rnd = new Random(209);
+                    Clear();
+                    var sleep = new Asleep(5, Voluntary: true, Prone: false);
+                    Check(target.ApplyEffect(sleep) && sleep.Duration == 5 && target.HasEffect<Asleep>() && target.Stat("DV") == 2
+                        && target.Energy.BaseValue == 0 && Asleep.UsesSleepMode(target) == robot,
+                        "The original sleep effect changed duration, type, energy or DV.");
+                    Observe(route, target, visible ? Enter(self) : null, visible ? 1 : 0);
+                    return sleep;
+                }
+                void Natural(GameObject target, Asleep sleep, string route, bool self = false, bool visible = true)
+                {
+                    Clear();
+                    sleep.Duration = 0;
+                    Check(target.RemoveEffect(sleep) && !target.HasEffect<Asleep>() && target.Stat("DV") == 14,
+                        "The original sleeper did not restore DV on removal.");
+                    Observe(route, target, visible ? Wake(self) : null, visible ? 1 : 0);
+                }
+                Natural(player, Start(player, "player-enter", self: true), "player-wake", self: true);
+                Natural(sleeper, Start(sleeper, "hidden-enter", visible: false), "hidden-wake", visible: false);
+                Natural(sleeper, Start(sleeper, "visible-enter"), "visible-wake");
+
+                var active = Start(sleeper, "interaction-enter");
+                InventoryActionEvent WakeSleeper() => new() { Actor = player, Item = sleeper, Command = "WakeSleeper" };
+                if (robot)
+                {
+                    Clear();
+                    var fail = WakeSleeper();
+                    active.HandleEvent(fail);
+                    Check(!fail.InterfaceExitRequested() && active.Duration == 5 && sleeper.HasEffect<Asleep>(),
+                        "A player without the repair skill woke the robot.");
+                    Observe("interaction-no-skill", sleeper, chinese ? "你不知道该怎么唤醒旅伴。" : "You can't figure out how to wake the companion.", 0, popup: true);
+                    player.AddPart(new XRL.World.Parts.Skill.Tinkering_Repair { ParentObject = player }, DoRegistration: false);
+                }
+                Clear();
+                player.Energy.BaseValue = 2000;
+                var interact = WakeSleeper();
+                expectStockRobotWakeDiagnostic = robot && !chinese;
+                stockRobotWakeDiagnostics = 0;
+                try
+                {
+                    active.HandleEvent(interact);
+                }
+                finally
+                {
+                    expectStockRobotWakeDiagnostic = false;
+                }
+                int spent = 2000 - player.Energy.BaseValue;
+                Check(interact.InterfaceExitRequested() && !sleeper.HasEffect<Asleep>() && sleeper.Stat("DV") == 14 && spent is >= 900 and <= 1100,
+                    "The original wake interaction changed expenditure, exit or effect state.");
+                Check(stockRobotWakeDiagnostics == (robot && !chinese ? 2 : 0), "The stock English robot diagnostic changed.");
+                string action = robot ? (chinese ? "你按下了旅伴的启动面板。" : "You press =object.poss:activation panel=.")
+                    : chinese ? "你轻轻摇醒了旅伴。" : "You gently shake the companion awake.";
+                Observe("interaction-wake", sleeper, action, robot ? 0 : 1, popup: true, spent: spent,
+                    exit: interact.InterfaceExitRequested(), stockDiagnostics: stockRobotWakeDiagnostics);
+                if (!robot)
+                    Check(ColorUtility.StripFormatting(stepOutput[0].Message) == Wake(false), "The normal wake log did not follow the popup.");
+
+                foreach (string cause in new[] { "TakeDamage", "WakeUp" })
+                {
+                    sleeper = Person(robot);
+                    var interrupted = Start(sleeper, cause + "-enter");
+                    Clear();
+                    interrupted.FireEvent(Event.New(cause));
+                    Check(interrupted.Duration == 5 && sleeper.HasEffect<Asleep>() && !sleeper.HasEffect<Dazed>(),
+                        "The original same-turn emergency gate was bypassed.");
+                    Observe(cause + "-same-turn", sleeper, null, 0);
+                    game.Turns += 1;
+                    Clear();
+                    interrupted.FireEvent(Event.New(cause));
+                    Check(!sleeper.HasEffect<Asleep>() && sleeper.Stat("DV") == 14 && sleeper.GetEffect<Dazed>()?.Duration is 3 or 4,
+                        "The original emergency route lost the daze or did not restore DV.");
+                    string announcement = robot
+                        ? (chinese ? "紧急中断触发，旅伴退出了睡眠模式。" : "The companion exits sleep mode by emergency interrupt.")
+                        : (chinese ? "旅伴迷迷糊糊地醒了过来。" : "The companion wakes up in a daze.");
+                    Observe(cause + "-wake", sleeper, announcement, 2);
+                }
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            game.Player = oldPlayer;
+            game.ActionManager = oldActionManager;
+            game.RegisteredEvents = oldEvents;
+            game.Turns = oldTurn;
+            (Stat.Rand, Stat.Rnd) = oldRandom;
+            (core.PlayerWalking, GameObject.AutomoveInterruptBecause, GameObject.AutomoveInterruptTurn) = oldMovement;
+            nativeStatusLifecycle = false;
+            stepOutput.Clear();
+        }
+        System.Console.WriteLine("Sleep lifecycle: stock organic and robot apply, remove, manual and emergency wake, visibility and state.");
+    }
+
     private static void VerifyIllnessAndRestraint(bool chinese, GameObject actor, GameObject weapon, Type latchPatch)
     {
         const string hooked = "You are hooked!";
@@ -3165,6 +5207,10 @@ internal static partial class QuestPreviewProbe
         lastThreat = null;
         Check(illness.Apply(actor) && lastThreat == illness.Message && !lastThreatOptions.UsePopup,
             "The default illness was not emitted in its original log channel.");
+        var storedDefault = new Ill(10, Message: nausea);
+        lastThreat = null;
+        Check(storedDefault.Apply(actor) && storedDefault.Message == nausea && lastThreat == illness.Message && !lastThreatOptions.UsePopup,
+            "The archived default illness missed its native resource or changed the stored message.");
         const string shakes = "You feel shaken and infirm.";
         var cardiac = new Ill(10, Message: shakes, StartMessageUsePopup: true);
         lastThreat = null;
@@ -3203,7 +5249,7 @@ internal static partial class QuestPreviewProbe
             : "Has been latched onto.\nCan't move without breaking free first."), "An unknown restraint changed the details card.");
     }
 
-    private static void VerifyAutoexploreReasons(bool chinese, XRLCore core)
+    private static void VerifyAutoexploreReasons(bool chinese, XRLCore core, string directory)
     {
         int previousDigging = AutoAct.Digging;
         try
@@ -3231,51 +5277,280 @@ internal static partial class QuestPreviewProbe
         var start = new Cell(zone) { X = 0, Y = 0 };
         var east = new Cell(zone) { X = 1, Y = 0 };
         zone.Map = new[] { new[] { start }, new[] { east } };
-        void Interrupt(string raw, string source, string translated)
+        var zoneField = AccessTools.DeclaredField(typeof(FasterDMapAutoexplore), "AutoexploreZone");
+        var actField = AccessTools.DeclaredField(typeof(FasterDMapAutoexplore), "AutoexploreLastAct");
+        var priorZone = zoneField.GetValue(null);
+        var priorAct = actField.GetValue(null);
+        var player = core.Game.Player.Body;
+        var priorPhysics = player.Physics;
+        using var receipt = new StreamWriter(Path.Combine(directory, "harmony-autoexplore-dispatch-" + (chinese ? "zh" : "en") + ".jsonl"));
+        void Interrupt(string route, string source, string translated)
         {
-            Check(raw == source, "Autoexplore returned the wrong original reason: " + raw);
             core.PlayerWalking = "?";
             lastThreat = null;
-            AutoAct.Interrupt(raw);
+            FasterDMapAutoexplore.FindAutoexploreStep(false, out string step, out bool blackout);
             string expected = chinese ? "因为" + translated + "，你停止了探索。" + StatusMark
                 : "You stop exploring because " + source + ".";
             Check(lastThreat == expected && lastThreatOptions == ('y', false, false, true),
                 "Incorrect autoexplore notice or channel: " + lastThreat);
-            Check(GameObject.AutomoveInterruptBecause == raw && GameObject.AutomoveInterruptTurn == 42 && !AutoAct.IsActive(),
-                "Autoexplore changed the stored reason, turn or active state.");
+            string raw = GameObject.AutomoveInterruptBecause;
+            Check(raw == source && GameObject.AutomoveInterruptTurn == 42 && !AutoAct.IsActive() && step == "." && !blackout,
+                "Autoexplore changed the stored reason, turn, action state or returned step.");
+            receipt.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new
+            {
+                route, raw, text = lastThreat, turn = GameObject.AutomoveInterruptTurn, step, blackout,
+                active = AutoAct.IsActive(), color = lastThreatOptions.Color.ToString(),
+                lastThreatOptions.FromDialog, lastThreatOptions.UsePopup, lastThreatOptions.AlwaysVisible,
+            }));
             lastThreat = null;
             AutoAct.Interrupt(raw);
             Check(lastThreat == null, "Inactive autoexplore logged another notice.");
         }
 
-        AutoexploreGuard.Reset(zone);
-        AutoexploreGuard.RecordStepHistory(start, "E");
-        for (int i = 0; i < 5; i++)
-            Check(AutoexploreGuard.DoSanityCheck(start, zone) == null, "Early blocked autoexplore exit.");
-        Check(AutoexploreGuard.IsBlocked(1, 0) && AutoexploreGuard.IsDeadCell(1, 0), "Blocked neighbor bookkeeping changed.");
-        Interrupt(AutoexploreGuard.DoSanityCheck(start, zone), "you can't move", "你动不了");
-
-        AutoexploreGuard.Reset(zone);
-        foreach (Cell step in new[] { start, east, start, east })
+        try
         {
-            Check(AutoexploreGuard.DoSanityCheck(step, zone) == null, "Early autoexplore cycle exit.");
-            AutoexploreGuard.RecordStepHistory(step, null);
-        }
-        Interrupt(AutoexploreGuard.DoSanityCheck(start, zone), "you are going in circles", "你在原地绕圈");
+            zoneField.SetValue(null, zone);
+            actField.SetValue(null, AutoAct.Count);
+            player.Physics = new Physics { ParentObject = player, _CurrentCell = start };
+            AutoexploreGuard.Reset(zone);
+            AutoexploreGuard.RecordStepHistory(start, "E");
+            for (int i = 0; i < 5; i++)
+                Check(AutoexploreGuard.DoSanityCheck(start, zone) == null, "Early blocked autoexplore exit.");
+            Check(AutoexploreGuard.IsBlocked(1, 0) && AutoexploreGuard.IsDeadCell(1, 0), "Blocked neighbor bookkeeping changed.");
+            Interrupt("blocked", "you can't move", "你动不了");
 
-        AutoexploreGuard.Reset(zone);
-        AutoexploreGuard.RecordStepHistory(start, null);
-        for (int i = 0; i < 160; i++)
-            Check(AutoexploreGuard.DoSanityCheck(start, zone) == null, "Early no-progress exit.");
-        AutoAct.Digging = 1;
-        Check(AutoexploreGuard.DoSanityCheck(start, zone) == null, "Digging incorrectly ended autoexplore.");
-        AutoAct.Digging = 0;
-        zone.ExploredMap[0] = true;
-        Check(AutoexploreGuard.DoSanityCheck(start, zone) == null, "Exploration progress did not reset the counter.");
-        for (int i = 0; i < 160; i++)
-            Check(AutoexploreGuard.DoSanityCheck(start, zone) == null, "Early no-progress exit after reset.");
-        Interrupt(AutoexploreGuard.DoSanityCheck(start, zone), "you aren't making progress exploring the area", "探索这片区域一直没有进展");
+            AutoexploreGuard.Reset(zone);
+            foreach (Cell step in new[] { start, east, start, east })
+            {
+                Check(AutoexploreGuard.DoSanityCheck(step, zone) == null, "Early autoexplore cycle exit.");
+                AutoexploreGuard.RecordStepHistory(step, null);
+            }
+            Interrupt("cycle", "you are going in circles", "你在原地绕圈");
+
+            AutoexploreGuard.Reset(zone);
+            AutoexploreGuard.RecordStepHistory(start, null);
+            for (int i = 0; i < 160; i++)
+                Check(AutoexploreGuard.DoSanityCheck(start, zone) == null, "Early no-progress exit.");
+            AutoAct.Digging = 1;
+            Check(AutoexploreGuard.DoSanityCheck(start, zone) == null, "Digging incorrectly ended autoexplore.");
+            AutoAct.Digging = 0;
+            zone.ExploredMap[0] = true;
+            Check(AutoexploreGuard.DoSanityCheck(start, zone) == null, "Exploration progress did not reset the counter.");
+            for (int i = 0; i < 160; i++)
+                Check(AutoexploreGuard.DoSanityCheck(start, zone) == null, "Early no-progress exit after reset.");
+            Interrupt("stalled", "you aren't making progress exploring the area", "探索这片区域一直没有进展");
+        }
+        finally
+        {
+            zoneField.SetValue(null, priorZone);
+            actField.SetValue(null, priorAct);
+            player.Physics = priorPhysics;
+            AutoAct.Digging = previousDigging;
+        }
         Console.WriteLine("Auto act: nine original description paths and three exploration interrupt reasons.");
+        Console.WriteLine("Autoexplore dispatch: original blocked, cyclic and stalled FindAutoexploreStep exits.");
+    }
+
+    private static bool moteVisible;
+    private static string moteDestination;
+    private static List<(GameObject Source, string Text, bool Popup)> moteMessages;
+    private static List<string> moteActions;
+
+    private static bool MoteReadiness(ref ActivePartStatus __result) { __result = ActivePartStatus.Operational; return false; }
+    private static bool MoteVisibility(ref bool __result) { __result = moteVisible; return false; }
+    private static bool MoteDestination(ref string __result) { __result = moteDestination; return false; }
+    private static bool MoteDestroy(ref bool __result) { moteActions.Add("destroy"); __result = true; return false; }
+    private static bool MoteCharge(ref bool __result) { moteActions.Add("charge"); __result = true; return false; }
+
+    private static bool MoteOutput(GameObject Source, string Msg, char Color, bool FromDialog, bool UsePopup)
+    {
+        Check(Color == ' ' && !FromDialog, "The original combat notice changed its presentation flags.");
+        moteMessages.Add((Source, Msg, UsePopup));
+        moteActions.Add("message");
+        return false;
+    }
+
+    private static bool MoteMove(string Zone, int X, int Y, IEvent FromEvent, GameObject Device, ref bool __result)
+    {
+        Check(Zone == moteDestination && X == -1 && Y == -1 && FromEvent is TookDamageEvent
+            && Device.GetBlueprint().Name == "Black Mote", "The original teleport request changed destination, coordinates, source or item.");
+        moteActions.Add("teleport");
+        __result = true;
+        return false;
+    }
+
+    private static void VerifyBlackMoteNotices(bool chinese, string stock, string catalog, string directory)
+    {
+        var ranged = AccessTools.DeclaredMethod(typeof(CancelRangedAttacks), nameof(CancelRangedAttacks.HandleEvent),
+            new[] { typeof(DefenderMissileHitEvent) });
+        var move = AccessTools.DeclaredMethod(typeof(RandomLongRangeTeleportOnDamage), "PerformTeleport");
+        var adapter = AccessTools.DeclaredMethod(typeof(ConfiguredCombatNoticePatch), nameof(ConfiguredCombatNoticePatch.Translate));
+        Check(new[] { ranged, move }.All(method => PatchProcessor.GetCurrentInstructions(method).Count(op => op.Calls(adapter)) == 1),
+            "The two Black Mote paths did not retain exactly one source lookup each.");
+        var mod = Blank<ModInfo>();
+        AccessTools.Field(typeof(ModInfo), "ID").SetValue(mod, ScopedStringLoadPatch.ModId);
+        string bundle = Path.GetDirectoryName(catalog);
+        WithProbeStringLayer(chinese, () => new[] { Path.Combine(bundle, "QudZhBase.Strings.zh.xml"), catalog }, () =>
+        {
+            using var reader = XmlReader.Create(Path.Combine(stock, "ObjectBlueprints", "Items.xml"),
+                new XmlReaderSettings { CheckCharacters = false });
+            var original = XElement.Load(reader);
+            var translated = XElement.Load(Path.Combine(bundle, "QudZhBase.Objects.xml"));
+            string Frame(XElement root, Type part) => (string)root.Elements("object")
+                .Single(node => (string)node.Attribute("Name") == "Black Mote").Elements("part")
+                .Single(node => (string)node.Attribute("Name") == part.Name).Attribute("Message");
+            var item = CookbookObject("Black Mote", chinese ? "{{Y|黑微粒}}" : "{{Y|black mote}}");
+            var projectile = CookbookObject("Mote arrow fixture", chinese ? "{{C|箭矢}}" : "{{C|arrow}}");
+            var actor = CookbookObject("Mote actor fixture", chinese ? "{{G|旅人}}" : "{{G|traveler}}");
+            foreach (var obj in new[] { item, projectile, actor })
+                obj.GenderName = "neuter";
+            var deflector = new CancelRangedAttacks { ParentObject = item, Chance = 100, UseChargeOnAttempt = false, UseChargeOnSuccess = true };
+            var teleporter = new RandomLongRangeTeleportOnDamage { ParentObject = item, Chance = 100 };
+            var damage = new TookDamageEvent { Object = actor, Damage = new Damage(1) };
+            var fixture = new Harmony("hallelujahjeff.qud.zh.black-mote.fixture");
+            void Hook(MethodBase method, string name) => fixture.Patch(method,
+                prefix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), name)) { priority = Priority.First });
+            MethodInfo Call(MethodBase method, string name) => PatchProcessor.GetOriginalInstructions(method)
+                .Select(op => op.operand).OfType<MethodInfo>().Distinct().Single(call => call.Name == name);
+            var savedRandom = Stat.Rnd;
+            try
+            {
+                Stat.Rnd = new Random(1826);
+                Hook(AccessTools.DeclaredMethod(typeof(IActivePart), nameof(IActivePart.GetActivePartStatus)), nameof(MoteReadiness));
+                Hook(Call(ranged, nameof(IActivePart.ConsumeCharge)), nameof(MoteCharge));
+                Hook(Call(ranged, nameof(GameObject.Obliterate)), nameof(MoteDestroy));
+                Hook(Call(move, nameof(SpaceTimeVortex.GetRandomDestinationZoneID)), nameof(MoteDestination));
+                Hook(Call(move, nameof(GameObject.ZoneTeleport)), nameof(MoteMove));
+                Hook(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.IsVisible)), nameof(MoteVisibility));
+                Hook(AccessTools.DeclaredMethod(typeof(Messaging), "HandleMessage", new[] { typeof(GameObject), typeof(string),
+                    typeof(char), typeof(bool), typeof(bool), typeof(GameObject), typeof(GameObject), typeof(string), typeof(string) }), nameof(MoteOutput));
+                moteMessages = new List<(GameObject, string, bool)>();
+                moteActions = new List<string>();
+                using var rows = new StreamWriter(Path.Combine(directory, "harmony-black-mote-" + (chinese ? "zh" : "en") + ".jsonl"));
+                void Verify(string route, string expected, bool popup, params string[] actions)
+                {
+                    Check(moteActions.SequenceEqual(actions) && (expected == null ? moteMessages.Count == 0
+                        : moteMessages.SequenceEqual(new[] { (item, expected, popup) })),
+                        "Black Mote " + route + " changed output or routing: " + string.Join(", ", moteActions) + " / "
+                        + string.Join("; ", moteMessages.Select(row => row.Text)) + " expected " + expected);
+                    rows.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { route, text = moteMessages.Select(row => row.Text).SingleOrDefault(), actions, popup }));
+                    moteMessages.Clear();
+                    moteActions.Clear();
+                }
+                void Deflect(bool stopped)
+                {
+                    var hit = new DefenderMissileHitEvent { Defender = item, Projectile = projectile };
+                    Check(deflector.HandleEvent(hit) != stopped && hit.Done == stopped, "Black Mote changed the projectile result.");
+                }
+                void Teleport(bool popup, bool moved)
+                    => Check((bool)move.Invoke(teleporter, new object[] { actor, popup, damage }) == moved, "Black Mote changed the teleport result.");
+                string Render(string frame, GameObject subject, GameObject obj, bool strip = false)
+                    => frame.StartReplace().SetSubject(subject).SetObject(obj).StripColors(strip).ToString();
+                moteVisible = true;
+                moteDestination = "JoppaWorld.1.1.1.1.10";
+                string deflect = Frame(original, deflector.GetType());
+                string teleport = Frame(original, teleporter.GetType());
+                foreach (bool configured in new[] { false, true })
+                {
+                    string suffix = configured ? "-xml" : "-stock";
+                    deflector.Message = chinese && configured ? Frame(translated, deflector.GetType()) : deflect;
+                    Deflect(true);
+                    Verify("deflect" + suffix, chinese ? "{{Y|黑微粒}}吞没了{{C|箭矢}}！" + StatusMark
+                        : Render(deflect, item, projectile), false, "charge", "message", "destroy");
+                    teleporter.Message = chinese && configured ? Frame(translated, teleporter.GetType()) : teleport;
+                    Teleport(true, true);
+                    Verify("popup" + suffix, chinese ? "旅人踉跄着撞进了黑微粒！" + StatusMark : Render(teleport, actor, item, true),
+                        true, "message", "teleport");
+                    Teleport(false, true);
+                    Verify("log" + suffix, chinese ? "{{G|旅人}}踉跄着撞进了{{Y|黑微粒}}！" + StatusMark : Render(teleport, actor, item),
+                        false, "message", "teleport");
+                }
+                moteVisible = false;
+                Deflect(true);
+                Verify("deflect-hidden", null, false, "charge", "destroy");
+                Teleport(false, true);
+                Verify("teleport-hidden", null, false, "teleport");
+                moteVisible = true;
+                moteDestination = null;
+                Teleport(true, false);
+                Verify("no-destination", null, false);
+                deflector.Chance = 0;
+                Deflect(false);
+                Verify("no-deflection", null, false);
+                moteDestination = "JoppaWorld.1.1.1.1.10";
+                deflector.Chance = 100;
+                deflector.Message = teleporter.Message = "";
+                Deflect(true);
+                Verify("empty-deflect", null, false, "charge", "destroy");
+                Teleport(true, true);
+                Verify("empty-teleport", null, false, "teleport");
+                deflector.Message = teleporter.Message = "Unknown source.";
+                Deflect(true);
+                Verify("custom-deflect", "Unknown source.", false, "charge", "message", "destroy");
+                Teleport(false, true);
+                Verify("custom-teleport", "Unknown source.", false, "message", "teleport");
+            }
+            finally
+            {
+                Stat.Rnd = savedRandom;
+                fixture.UnpatchAll(fixture.Id);
+                moteMessages = null;
+                moteActions = null;
+            }
+        }, mod);
+        Console.WriteLine("Black Mote: original deflection and teleport, XML and raw sources, visibility, markup and action order verified.");
+    }
+
+    private static void VerifyStandaloneStatusPhrases(bool chinese, string catalog, string directory)
+    {
+        var mod = Blank<ModInfo>();
+        AccessTools.Field(typeof(ModInfo), "ID").SetValue(mod, ScopedStringLoadPatch.ModId);
+        string bundle = Path.GetDirectoryName(catalog);
+        WithProbeStringLayer(chinese, () => new[] { Path.Combine(bundle, "QudZhBase.Strings.zh.xml") }, () =>
+        {
+            string name = chinese ? "{{Y|测试枪}}" : "{{Y|Test Gun}}";
+            var weapon = CookbookObject("Standalone ammo fixture", name);
+            weapon.GenderName = "neuter";
+            weapon.SetIntProperty("ProperNoun", 1);
+            var part = new EnergyAmmoLoader { ParentObject = weapon };
+            var discharge = new ElectricalDischargeLoader { ParentObject = weapon };
+            using var rows = new StreamWriter(Path.Combine(directory, "harmony-standalone-status-" + (chinese ? "zh" : "en") + ".jsonl"));
+            void Verify(string route, ActivePartStatus status, string en, string zh, string color)
+            {
+                string phrase = "{{" + color + "|" + (chinese ? zh : en) + "}}";
+                string actual = part.GetStatusPhrase(status);
+                string energy = part.GetStatusMessage(status);
+                string electrical = discharge.GetStatusMessage(status);
+                Check(actual == phrase, "Standalone status fragment changed: " + route + " / " + actual + " expected " + phrase);
+                if (status == ActivePartStatus.Unpowered)
+                {
+                    Check(energy.Contains(chinese ? "咔嗒" : "clicks") && electrical.Contains(chinese ? "咔哒" : "clicks")
+                        && !energy.Contains(phrase) && !electrical.Contains(phrase), "The stock empty-power click was replaced by a status: " + energy + " / " + electrical);
+                }
+                else
+                {
+                    Check(chinese ? energy == name + "目前" + phrase + "。" && electrical == name + "当前状态：" + phrase + "。"
+                        : energy == weapon.Does("are") + " " + phrase + "." && electrical == energy,
+                        "Standalone appended status has the wrong name, color or grammar: " + energy + " / " + electrical);
+                }
+                rows.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { route, phrase = actual, energy, electrical }));
+            }
+            Verify("emp", ActivePartStatus.EMP, "disabled by electromagnetic pulse", "因电磁脉冲停机", "W");
+            Verify("unpowered", ActivePartStatus.Unpowered, "unpowered", "未供能", "K");
+            Verify("unfueled", ActivePartStatus.ProcessInputMissing, "unfueled", "无燃料", "K");
+            Verify("contaminated", ActivePartStatus.ProcessInputInvalid, "disabled by fuel contamination", "因燃料受污染停机", "g");
+            Verify("switched-off", ActivePartStatus.SwitchedOff, "switched off", "已关闭", "K");
+            Verify("nonfunctional", ActivePartStatus.Rusted, "nonfunctional", "无法运作", "r");
+            Verify("no-boot-part", ActivePartStatus.Booting, "still warming up", "仍在预热", "b");
+            var boot = new BootSequence { ParentObject = weapon };
+            weapon.AddPart(boot, DoRegistration: false);
+            Check(!boot.IsObvious(), "The boot fixture was unexpectedly visible.");
+            Verify("hidden-boot", ActivePartStatus.Booting, "nonfunctional", "无法运作", "r");
+            boot.AlwaysObvious = true;
+            Check(boot.IsObvious(), "The explicit boot readout did not become visible.");
+            Verify("visible-boot", ActivePartStatus.Booting, "still warming up", "仍在预热", "b");
+        }, mod);
+        Console.WriteLine("Standalone device status: seven native phrases through energy and discharge notices, and original hidden or visible boot readouts.");
     }
 
     private static void VerifyAmmoText(bool chinese)
@@ -3362,6 +5637,10 @@ internal static partial class QuestPreviewProbe
     }
 
     private static void WithWorkshopStatusStrings(bool chinese, string workshop, Action verify)
+        => WithProbeStringLayer(chinese, () => Directory.GetFiles(workshop, "Strings*.xml"), verify);
+
+    private static void WithProbeStringLayer(bool chinese, Func<IEnumerable<string>> paths, Action verify, ModInfo mod = null,
+        bool standaloneOnly = false)
     {
         // Reload the strings in the dependency's actual order, then restore the probe's isolated catalogue.
         var roots = (Dictionary<string, List<DataFile>>)AccessTools.Field(typeof(DataManager), "XMLFilesByRoot").GetValue(null);
@@ -3375,14 +5654,16 @@ internal static partial class QuestPreviewProbe
             if (chinese)
             {
                 var ordered = new List<DataFile>();
-                foreach (string path in Directory.GetFiles(workshop, "Strings*.xml"))
+                foreach (string path in paths())
                 {
                     string name = "status-notice-workshop-" + Path.GetFileName(path).ToLowerInvariant();
                     DataManager.contents.Add(name, File.ReadAllText(path));
                     workshopPaths.Add(name);
-                    ordered.Add(new DataFile { Path = name });
+                    ordered.Add(new DataFile { Path = name, Mod = mod });
                 }
-                ordered.AddRange(before);
+                ordered.AddRange(standaloneOnly
+                    ? before.Where(source => source.Mod != null || !source.Path.StartsWith("status-notice-workshop-", StringComparison.Ordinal))
+                    : before);
                 roots["strings"] = ordered;
                 cache[0].SetValue(null, null);
                 StringsLoader.LoadStrings();
@@ -3417,12 +5698,20 @@ internal static partial class QuestPreviewProbe
     private sealed class SpotPerceptionProbe : IPart
     {
         public IPart Route;
+        internal GameObject VisibleTarget;
 
         public override bool WantEvent(int id, int cascade)
             => id == PooledEvent<ExtraHostilePerceptionEvent>.ID || base.WantEvent(id, cascade);
 
         public override bool HandleEvent(ExtraHostilePerceptionEvent e)
-            => Route?.HandleEvent(e) ?? base.HandleEvent(e);
+        {
+            if (VisibleTarget == null)
+                return Route?.HandleEvent(e) ?? base.HandleEvent(e);
+            e.Hostile = VisibleTarget;
+            e.PerceiveVerb = null;
+            e.TreatAsVisible = true;
+            return true;
+        }
     }
 
     private sealed class SpotNameProbe : IPart
@@ -3437,7 +5726,9 @@ internal static partial class QuestPreviewProbe
         }
     }
 
-    private static void VerifyHostileSpotNotices(bool chinese, GameObject actor, GameObject hostile, XRLCore core)
+    private sealed class DefaultOngoingActionFixture : OngoingAction { }
+
+    private static void VerifyHostileSpotNotices(bool chinese, GameObject actor, GameObject hostile, XRLCore core, string directory)
     {
         var zone = new Zone(80, 25);
         actor.Physics = new Physics { ParentObject = actor, _CurrentCell = zone.GetCell(4, 4) };
@@ -3469,6 +5760,13 @@ internal static partial class QuestPreviewProbe
         spotHostility = (actor, hostile);
         try
         {
+            Check(new DefaultOngoingActionFixture().GetDescription() == (chinese ? "行动" : "acting"),
+                "The original generic ongoing action did not read its native language resource.");
+            Console.WriteLine("Ongoing action archive: native base action label and English fallback.");
+            using var rows = new StreamWriter(Path.Combine(directory, "harmony-hostile-spots-" + (chinese ? "zh" : "en") + ".jsonl"));
+            void Record(string route, string channel, string message, string verb, bool visible, string color = null)
+                => rows.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { route, channel, message, verb, visible, color,
+                    walking = core.PlayerWalking, popupLogged = channel == "popup" && lastPopupLogged }));
             string standard = actor.GenerateSpotMessage(hostile, Description: chinese ? "探索" : "exploring", treatAsVisible: true);
             Check(standard.Contains("岩卫兵") && (chinese ? standard.StartsWith("你看见北边的") && standard.EndsWith("，于是中止了探索。" + StatusMark)
                 : standard.StartsWith("You see ") && standard.EndsWith(" and stop exploring.")), "Wrong visible hostile notice: " + standard);
@@ -3489,7 +5787,8 @@ internal static partial class QuestPreviewProbe
                 string alert = chinese ? "你" + verb + "北边的{{Y|一阵响动}}" : "You " + verb;
                 Check(lastPopup != null && lastPopup.StartsWith(alert)
                     && lastPopup.EndsWith(chinese ? "，于是没有开始探索。" + StatusMark : ", so you refrain from exploring.")
-                    && !lastPopup.Contains("岩卫兵"), "Incorrect or revealing hostile popup: " + lastPopup);
+                    && !lastPopup.Contains("岩卫兵") && !lastPopupLogged, "Incorrect or revealing hostile popup: " + lastPopup);
+                Record(route.Raw + "-prior", "popup", lastPopup, actual, visible);
 
                 lastPopup = null;
                 stepOutput.Clear();
@@ -3499,6 +5798,7 @@ internal static partial class QuestPreviewProbe
                 Check(message.StartsWith(alert)
                     && message.EndsWith(chinese ? "，于是中止了探索。" + StatusMark : " and stop exploring.")
                     && !message.Contains("岩卫兵"), "Incorrect or revealing hostile log: " + message);
+                Record(route.Raw + "-active", "log", message, actual, visible, lastStepLogColor);
                 hostile.Effects.Remove(route.Effect);
             }
 
@@ -3509,17 +5809,49 @@ internal static partial class QuestPreviewProbe
                 "Wrong default perception verb or missing-target result: " + fallback);
             Check(!AutoAct.CheckHostileInterrupt(logSpot: true) && core.PlayerWalking == "?" && stepOutput.Count == 0,
                 "Perception interrupted without a matching effect.");
+            Record("no-detection", null, null, fallback, visibleFallback);
+            router.VisibleTarget = hostile;
+            foreach (bool prior in new[] { true, false })
+            {
+                lastPopup = null;
+                stepOutput.Clear();
+                core.PlayerWalking = "?";
+                Check(actor.ArePerceptibleHostilesNearby(logSpot: !prior, popSpot: prior, setting: "?", CheckingPrior: prior),
+                    "A provided visible target did not enter the original hostile notification.");
+                string message = prior ? lastPopup : stepOutput.Single().Message;
+                Check((prior ? stepOutput.Count == 0 && !lastPopupLogged : lastPopup == null)
+                    && core.PlayerWalking == "?" && message.Contains("岩卫兵") && !message.Contains("一阵响动")
+                    && (chinese ? message.StartsWith("你看见北边的") && message.EndsWith(
+                        (prior ? "，于是没有开始探索。" : "，于是中止了探索。") + StatusMark)
+                        : message.StartsWith("You see ") && message.EndsWith(prior ? ", so you refrain from exploring." : " and stop exploring.")),
+                    "The original visible target lost its phrase or notification channel: " + message);
+                Record(prior ? "sight-prior" : "sight-active", prior ? "popup" : "log", message,
+                    chinese ? "看见" : "see", true, prior ? null : lastStepLogColor);
+            }
+            router.VisibleTarget = null;
+            foreach (bool threat in new[] { true, false })
+            {
+                core.PlayerWalking = "?";
+                stepOutput.Clear();
+                AutoAct.Interrupt(hostile, ShowIndicator: false, IsThreat: threat);
+                Check(core.PlayerWalking == "" && stepOutput.Count == 1 && lastStepLogColor == (threat ? "r" : "y")
+                    && stepOutput[0].Message.Contains("岩卫兵") && !stepOutput[0].Message.Contains("一阵响动")
+                    && stepOutput[0].Message.EndsWith(chinese ? "，于是中止了行动。" + StatusMark : " and stop acting."),
+                    "The visible interruption lost its original name, action or warning color: " + string.Join(" / ", stepOutput));
+                Record(threat ? "interrupt-threat" : "interrupt-normal", "log", stepOutput[0].Message, chinese ? "看见" : "see", true, lastStepLogColor);
+            }
+            stepOutput.Clear();
             AutoAct.Interrupt(hostile, ShowIndicator: false, IsThreat: true);
-            Check(core.PlayerWalking == "" && stepOutput.Count == 1 && lastStepLogColor == "r"
-                && stepOutput[0].Message.Contains("岩卫兵") && !stepOutput[0].Message.Contains("一阵响动"),
-                "The visible interruption lost its original name or red output.");
+            Check(core.PlayerWalking == "" && stepOutput.Count == 0, "Inactive interruption produced an unexpected message.");
+            Record("interrupt-inactive", null, null, null, false);
         }
         finally
         {
             spotHostility = default;
             router.Route = null;
+            router.VisibleTarget = null;
         }
-        System.Console.WriteLine("Hostile spots: 4 stock sensors, pre-action popup, live interruption, hidden name and red visible route.");
+        System.Console.WriteLine("Hostile spots: four stock sensors, both visibility and notification modes, threat colors, and inactive silence.");
     }
 
     private static void VerifyCombatDisplayParts(bool chinese, GameObject actor)
@@ -3557,14 +5889,6 @@ internal static partial class QuestPreviewProbe
             CombatTargetPickerPatch.Prefix(ref label);
             Check(label == (chinese && source != translation ? translation + StatusMark : source), "Wrong picker label: " + label);
         }
-        var seeker = AccessTools.DeclaredMethod(typeof(PsychicHunterSystem), nameof(PsychicHunterSystem.CreateSeekerHunters));
-        var rank = AccessTools.DeclaredMethod(typeof(SeekerRankDisplayPatch), "Rank");
-        Check(PatchProcessor.GetCurrentInstructions(seeker).Count(op => op.Calls(rank)) == 1,
-            "The original seeker title did not bind its selected rank.");
-        foreach (var (source, translation) in new[] { ("Osprey", "鹗"), ("Harrier", "鹞"), ("Owl", "鸮"),
-            ("Condor", "兀鹫"), ("Strix", "夜枭"), ("Eagle", "鹰"), ("Rukh", "大鹏"), ("Custom", "Custom") })
-            Check(SeekerRankDisplayPatch.Rank(source) == (chinese ? translation : source), "Wrong psychic hunter rank: " + source);
-
         var limb = new GameObject();
         GC.SuppressFinalize(limb);
         limb.SetBlueprint(new GameObjectBlueprint { Name = "Fixture severed limb" });
@@ -3587,20 +5911,165 @@ internal static partial class QuestPreviewProbe
             }
         }
         finally { liquidTable.SetValue(null, savedLiquids); }
-        Console.WriteLine("Combat display: missing limbs, severed inspection, eight picker labels and seven seeker ranks.");
+        Console.WriteLine("Combat display: missing limbs, severed inspection and eight picker labels.");
     }
 
-    private static void VerifyTwoHeadedReasons(bool chinese, GameObject actor, GameObject other)
+    private static void VerifySeekerHunters(bool chinese)
+    {
+        var seeker = AccessTools.DeclaredMethod(typeof(PsychicHunterSystem), nameof(PsychicHunterSystem.CreateSeekerHunters));
+        var rank = AccessTools.DeclaredMethod(typeof(SeekerRankDisplayPatch), "Rank");
+        var seekerInstructions = PatchProcessor.GetCurrentInstructions(seeker).ToList();
+        Check(seekerInstructions.Count(op => op.Calls(rank)) == 1, "The original seeker title did not bind its selected rank.");
+        foreach (var (source, translation) in new[] { ("Osprey", "鹗"), ("Harrier", "鹞"), ("Owl", "鸮"),
+            ("Condor", "兀鹫"), ("Strix", "夜枭"), ("Eagle", "鹰"), ("Rukh", "大鹏"), ("Custom", "Custom") })
+            Check(SeekerRankDisplayPatch.Rank(source) == (chinese ? translation : source), "Wrong psychic hunter rank: " + source);
+        var seekerLookup = AccessTools.DeclaredMethod(typeof(Strings), "_S", new[] { typeof(string), typeof(string) });
+        var seekerKeys = new[]
+        {
+            ("PsychicHunterSystem Ambush Multi", "{{c|You sense the animus of a vast mind. They are near.}}",
+                "{{c|你感到一股强大心智散发出的敌意。那些人就在附近。}}"),
+            ("PsychicHunterSystem Ambush", "{{c|You sense the animus of a vast mind. Someone is near.}}",
+                "{{c|你感到一股强大心智散发出的敌意。附近有人。}}"),
+        };
+        foreach (var (context, source, translation) in seekerKeys)
+        {
+            int site = seekerInstructions.FindIndex(op => op.LoadsConstant(context));
+            Check(seekerLookup != null && site >= 0 && seekerInstructions[site + 1].LoadsConstant(source)
+                && seekerInstructions[site + 2].Calls(seekerLookup), "Wrong original psychic hunter ambush lookup: " + context);
+            string shown = Strings._S(context, source);
+            Check(shown == (chinese ? translation : source), "Wrong psychic hunter ambush text: " + shown);
+        }
+        Console.WriteLine("Psychic hunter: original rank binding and both native ambush lookups.");
+    }
+
+    private static void VerifySeveredLimbNames(bool chinese, GameObject actor)
+    {
+        var store = AccessTools.DeclaredMethod(typeof(SeveredLimbNamePatch), "Store");
+        var dismember = AccessTools.DeclaredMethod(typeof(Body), nameof(Body.Dismember));
+        var instructions = PatchProcessor.GetCurrentInstructions(dismember);
+        Check(instructions.Count(op => op.Calls(store)) == 1 && instructions.Count(op =>
+            op.Calls(AccessTools.DeclaredMethod(typeof(AfterDismemberEvent), nameof(AfterDismemberEvent.Send)))) == 1,
+            "The original severed item assignment or event is missing.");
+        var part = new BodyPart("Arm", "arm", "arm", new Body { ParentObject = actor });
+        string label = MissingLimbsDisplayPatch.PartName(part);
+        foreach (string color in new[] { "C", null })
+        {
+            string owner = chinese ? "岩卫兵〔本轮〕" : "rock guard";
+            string Color(string text) => color == null ? text : "{{" + color + "|" + text + "}}";
+            string raw = Grammar.MakePossessive(owner) + " " + Color(part.Name);
+            var limb = CookbookObject("Severed limb fixture", "untouched object");
+            var source = new DismemberedProperties { ParentObject = limb, BodyPart = part, SourceBlueprint = "Severed owner fixture" };
+            limb.AddPart(source, DoRegistration: false);
+            store.Invoke(null, new object[] { limb.Render, raw, limb, owner, color });
+            string Show(bool extra)
+            {
+                var description = new DescriptionBuilder { Object = limb };
+                description.AddBase(limb.Render.DisplayName);
+                if (extra)
+                    description.AddClause("fixture suffix", 100);
+                return description.ToString();
+            }
+            string expected = chinese ? "岩卫兵的" + Color(label) + StatusMark : raw;
+            Check(Show(false) == expected && Show(true).StartsWith(expected, StringComparison.Ordinal)
+                && Show(true).EndsWith("fixture suffix", StringComparison.Ordinal) && limb.Render.DisplayName == raw
+                && source.BodyPart == part && source.SourceBlueprint == "Severed owner fixture",
+                "The severed limb name projection lost its original title, anatomy, palette or suffix: " + Show(true));
+            limb.Render.DisplayName = "renamed specimen";
+            Check(Show(false) == "renamed specimen", "The original capture overrode a renamed severed specimen.");
+        }
+        Console.WriteLine("Severed limb names: original assignment, both title builders, palette, stored identity and renaming passed.");
+    }
+
+    private static readonly List<(string Text, string Mural, string Gospel, string Popup)> dismemberChronicle = new();
+
+    private static bool FixtureDismemberDomain(ref string __result)
+    {
+        __result = "glass";
+        return false;
+    }
+
+    private static bool CaptureDismemberRecord(string text, string muralText, string gospelText, MuralCategory muralCategory,
+        MuralWeight muralWeight)
+    {
+        Check(muralCategory == MuralCategory.BodyExperienceBad && muralWeight == MuralWeight.Medium,
+            "The original injury changed its chronicle category or weight.");
+        dismemberChronicle.Add((text, muralText, gospelText, lastPopup));
+        return false;
+    }
+
+    private static void VerifyDismemberNotices(bool chinese, GameObject player)
+    {
+        var fixture = new Harmony("qudzh.verify.dismember-notices");
+        var game = The.Game;
+        var events = game.RegisteredEvents;
+        var history = game.sultanHistory;
+        string priorName = game.PlayerName;
+        string playerName = chinese ? "旅人" : "Traveler";
+        try
+        {
+            game.RegisteredEvents = EventRegistry.Get();
+            game.sultanHistory ??= new HistoryKit.History(0L);
+            game.PlayerName = playerName;
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.GetMythicDomain)),
+                prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(FixtureDismemberDomain)));
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment)),
+                prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(CaptureDismemberRecord)));
+            foreach (var (plural, silent, obliterate) in new[] { (false, false, false), (true, false, false),
+                (false, true, false), (false, false, true) })
+            {
+                var body = new Body { ParentObject = player };
+                var root = body._Body = new BodyPart("Body", "body", "body", body);
+                string limb = plural ? "hands" : "hand";
+                var part = new BodyPart(plural ? "Hands" : "Hand", limb, limb, body) { Extrinsic = true, Plural = plural, IgnorePosition = true };
+                root.Parts = new List<BodyPart> { part };
+                string name = part.GetOrdinalName();
+                string shown = plural ? "双手" : "手";
+                lastPopup = null;
+                dismemberChronicle.Clear();
+                Check(body.Dismember(part, Silent: silent, Obliterate: obliterate) == null
+                    && (part.ParentBody == null) == !obliterate,
+                    "The original extrinsic part was queued or failed to detach in the correct branch.");
+                if (obliterate)
+                {
+                    Check(lastPopup == null && dismemberChronicle.Count == 0, "Obliterating a limb emitted an injury announcement.");
+                    continue;
+                }
+                Check(dismemberChronicle.Count == 1, "The original injury did not write exactly one chronicle entry.");
+                var record = dismemberChronicle[0];
+                string popup = silent ? null : chinese ? "你的" + shown + "被截断了！"
+                    : "Your " + name + (plural ? " are" : " is") + " dismembered!";
+                Check((lastPopup == null ? null : ColorUtility.StripFormatting(lastPopup)) == (popup == null ? null : ColorUtility.StripFormatting(popup))
+                    && record.Popup == lastPopup && ColorUtility.StripFormatting(record.Text) == (chinese ? "你的" + shown + "被截断了。"
+                        : "Your " + ColorUtility.StripFormatting(name) + (plural ? " were" : " was") + " dismembered.")
+                    && record.Mural == record.Gospel && record.Mural.Contains(playerName)
+                    && ColorUtility.StripFormatting(record.Mural).Contains(chinese ? shown : ColorUtility.StripFormatting(name)),
+                    "Disabling or losing an original limb changed its popup, grammar or chronicle order: " + lastPopup
+                    + " / " + record.Text + " / " + record.Mural);
+            }
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            game.RegisteredEvents = events;
+            game.sultanHistory = history;
+            game.PlayerName = priorName;
+            dismemberChronicle.Clear();
+        }
+        Console.WriteLine("Dismember notices: original singular, plural, silent and obliterate branches, popup before chronicle.");
+    }
+
+    private static void VerifyTwoHeadedReasons(bool chinese, GameObject actor, GameObject other, string directory)
     {
         try
         {
             other.GetBlueprint().Tags["Robot"] = "";
+            using var rows = new StreamWriter(Path.Combine(directory, "harmony-two-headed-causes-" + (chinese ? "zh" : "en") + ".jsonl"));
             var cases = new (Effect Effect, string Raw, string Local)[]
             {
                 (new Asleep(), "{{c|asleep}}", "{{c|昏睡}}"),
                 (new Asleep { Object = other }, "{{c|sleep mode}}", "{{c|休眠中}}"),
                 (new Confused(), "{{R|confused}}", "{{R|困惑}}"),
-                (new Dazed(), "{{C|dazed}}", "{{C|眩晕}}"),
+                (new Dazed(), "{{C|dazed}}", "{{C|晕眩}}"),
                 (new Disoriented(), "{{r|disoriented}}", "{{r|迷失方向}}"),
                 (new Distracted(), "distracted by a decoy", "诱饵造成的分心"),
                 (new FuriouslyConfused(), "{{R|FURIOUS}}", "{{R|狂怒}}"),
@@ -3612,9 +6081,13 @@ internal static partial class QuestPreviewProbe
                 (new Terrified(), "{{W|terrified}}", "{{W|惊恐}}"),
                 (new Stun(), "{{C|stunned}}", "{{C|震慑}}"),
                 (new ShatterMentalArmor(), "{{psionic|psionically cleaved}}", "{{psionic|灵能破甲}}"),
+                (new SynapseSnap(), "synaptically snappy", "神经反应敏锐"),
                 (new Stuck(), "stuck", "束缚"),
                 (new FixtureEmptyEffect(), null, null),
+                (new FixtureEmptyEffect { State = "" }, "", null),
+                (new FixtureEmptyEffect { State = "a community state" }, "a community state", "a community state"),
             };
+            var errors = new List<string>();
             var mutation = new TwoHeaded { ParentObject = actor };
             var head = new BodyPart { Type = "Head", Name = "head", IgnorePosition = true, Abstract = true };
             foreach (var fixture in cases)
@@ -3624,17 +6097,22 @@ internal static partial class QuestPreviewProbe
                     Check(state == fixture.Raw, "Wrong English effect state: " + state);
                 foreach (bool definite in new[] { false, true })
                 {
-                    string eno = fixture.Raw == null ? (definite ? "the effect" : "a mental state") : "being " + fixture.Raw;
+                    string eno = string.IsNullOrEmpty(fixture.Raw) ? (definite ? "the effect" : "a mental state") : "being " + fixture.Raw;
                     string zho = fixture.Local ?? (definite ? "该效果" : "某种心智状态");
                     stepOutput.Clear();
                     mutation.PrintMessage(head, fixture.Effect, definite);
                     string expected = chinese ? "多亏了头部，你摆脱了" + zho + "！" + StatusMark
                         : "Your head helps you shake off " + eno + "!";
-                    Check(stepOutput.Count == 1 && stepOutput[0] == ("log", expected, true) && lastStepLogColor == "g",
-                        "Incorrect Two-Headed notice: " + string.Join(", ", stepOutput));
+                    Check(stepOutput.Count == 1 && stepOutput[0].Channel == "log" && stepOutput[0].Flag && lastStepLogColor == "g",
+                        "Incorrect Two-Headed log destination or color: " + string.Join(", ", stepOutput));
+                    if (stepOutput[0].Message != expected)
+                        errors.Add(fixture.Effect.GetType().Name + " / " + state + " / " + stepOutput[0].Message + " / expected " + expected);
                     Check(fixture.Effect.GetStateDescription() == state, "Two-Headed changed an original effect description.");
+                    rows.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new { raw = fixture.Raw, definite, state,
+                        kind = fixture.Effect.GetType().Name, text = stepOutput[0].Message, color = lastStepLogColor }));
                 }
             }
+            Check(errors.Count == 0, "Incorrect Two-Headed notices: " + string.Join(" | ", errors));
             head.Plural = true;
             stepOutput.Clear();
             mutation.PrintMessage(head, new Confused());
@@ -3660,11 +6138,14 @@ internal static partial class QuestPreviewProbe
         {
             visibleNarrationFixture = null;
             narrativeNames = null;
+            stepOutput.Clear();
         }
+        Console.WriteLine("Two-Headed reasons: original singular, plural and companion logs, named effect colors, and both unspecified-state fallbacks.");
     }
 
     private sealed class FixtureEmptyEffect : Effect
     {
-        public override string GetStateDescription() => null;
+        public string State;
+        public override string GetStateDescription() => State;
     }
 }

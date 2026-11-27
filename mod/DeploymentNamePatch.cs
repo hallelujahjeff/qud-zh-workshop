@@ -24,10 +24,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static string Present(DescriptionBuilder builder, GetDisplayNameEvent display)
         {
             if (!display.ForSort && !display.ColorOnly && QuestText.IsChinese
-                && builder.Object is GameObject item && builder.PrimaryBase is string raw
-                && builder.TryGetValue(raw, out int order) && GeneratedObjectText.Name(item, raw) is string label)
-                display.ReplacePrimaryBase(label, order - 10);
-            return builder.ToString();
+                && ArchiveNameProjection.Replacement(builder) == null && builder.Object is GameObject item && builder.PrimaryBase is string raw
+                && builder.TryGetValue(raw, out int order))
+            {
+                string sludge = SludgeDisplayText.Name(item, raw);
+                string label = sludge != null && display.NoColor ? Markup.Strip(sludge) : sludge ?? GeneratedObjectText.Name(item, raw);
+                if (label != null)
+                    display.ReplacePrimaryBase(label, order - 10);
+            }
+            return CodaMechanicalGolemArchivePatch.Render(builder, display);
         }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
@@ -64,6 +69,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (raw != item.Render?.DisplayName)
                 return null;
+            if (MultiHornsEquipmentArchivePatch.Present(item, raw) is string horns)
+                return horns;
             if (RegionalCreatureDisplayPatch.Name(item, raw) is string regional)
                 return regional;
             if (item.Blueprint == HologramCopiedNamePatch.Blueprint)
@@ -286,7 +293,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch(typeof(GameObject), nameof(GameObject.CheckInfluence), new[] { typeof(string), typeof(GameObject), typeof(bool) })]
     internal static class InfluenceFailureDisplayPatch
     {
-        private static string Display(string source, GameObject subject, GameObject target, bool stripColors)
+        internal static string Display(string source, GameObject subject, GameObject target, bool stripColors)
             => GameText.VariableReplace(ClassicInterfaceText.Find("QudL10n.ItemEquipment.Interaction.Influence", source) ?? source,
                 subject, target, stripColors);
 
@@ -343,16 +350,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 .SetArgument("weaponName", weapon, Silent: true).ToString();
         }
 
-        private static string DisarmPrompt(string original, string mine, int chance, int precision, string color)
+        private static string DisarmPrompt(string original, Tinkering_Mine mine, int chance, int precision, string color)
         {
             bool below = chance < precision;
             string frame = Read(DisarmScope, below ? "Below estimate" : "Approximate estimate");
             return frame == null ? original : frame.StartReplace()
-                .SetArgument("mine", CombatNoticeText.Reference(mine), Silent: true)
+                .SetArgument("mine", CreatureNoticeText.VisibleName(mine.ParentObject), Silent: true)
                 .SetArgument("chance", color + (below ? precision : chance) + "%" + color, Silent: true).ToString();
         }
 
-        private static IEnumerable<CodeInstruction> DisarmInstructions(List<CodeInstruction> code, int[] offsets, ILGenerator generator)
+        private static IEnumerable<CodeInstruction> DisarmInstructions(List<CodeInstruction> code, int[] offsets)
         {
             int estimate = Array.IndexOf(offsets, 0x019C);
             int name = Array.IndexOf(offsets, 0x01D0);
@@ -364,23 +371,21 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 || code[name].operand is not MethodInfo { Name: "t" } getter || getter.DeclaringType != typeof(GameObject)
                 || !code[producer].Calls(AccessTools.Method(typeof(object), nameof(object.ToString)))
                 || !code[display].Calls(AccessTools.Method(typeof(Popup), nameof(Popup.ShowYesNo)))
-                || !PlaceNameGenerationPatch.Unlabelled(code[name + 1]) || !PlaceNameGenerationPatch.Unlabelled(code[producer + 1]))
+                || !PlaceNameGenerationPatch.Unlabelled(code[producer + 1]))
                 return code;
-            var mine = generator.DeclareLocal(typeof(string));
-            code.InsertRange(producer + 1, new[] { new CodeInstruction(OpCodes.Ldloc, mine), new CodeInstruction(OpCodes.Ldloc_2),
+            code.InsertRange(producer + 1, new[] { CodeInstruction.LoadArgument(0), new CodeInstruction(OpCodes.Ldloc_2),
                 new CodeInstruction(OpCodes.Ldloc, precision), new CodeInstruction(OpCodes.Ldloc, color),
                 CodeInstruction.Call(typeof(DeploymentPromptPatch), nameof(DisarmPrompt)) });
-            code.InsertRange(name + 1, new[] { new CodeInstruction(OpCodes.Dup), new CodeInstruction(OpCodes.Stloc, mine) });
             return code;
         }
 
         [HarmonyPriority(Priority.First)]
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original, ILGenerator generator)
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
             var offsets = FixedNoticePatch.StockOffsets(code);
             if (original.MetadataToken == Disarm)
-                return DisarmInstructions(code, offsets, generator);
+                return DisarmInstructions(code, offsets);
             var matches = new List<int>();
             foreach (var site in Sites.Where(site => site.Method == original.MetadataToken))
             {
@@ -539,6 +544,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (!QuestText.IsChinese || mine.ParentObject?.Render is not Render render || mine.Explosive is not GameObject payload)
                 return null;
+            string reviewed = CharacterSheetText.Frame("QudL10n.CombatDamage.DetonatedMine", "Name",
+                ("name", CreatureNoticeText.VisibleName(mine.ParentObject, shortName: true)));
+            if (!string.IsNullOrEmpty(reviewed) && reviewed != render.DisplayName)
+                return reviewed;
             string display = ExplosiveName(payload.Blueprint, payload.Render?.DisplayName, render.DisplayName);
             return display == render.DisplayName ? null : display;
         }

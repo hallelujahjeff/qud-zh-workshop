@@ -8,7 +8,42 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using HarmonyLib;
     using XRL;
     using XRL.Templates;
+    using XRL.World.Parts;
+    using XRL.World.Parts.Mutation;
     using XRL.World.Text.Delegates;
+
+    [HarmonyPatch(typeof(Stinger), nameof(Stinger.CollectStats), new[] { typeof(StatCollector), typeof(int) })]
+    internal static class StingerVenomStatKeyPatch
+    {
+        internal const string Scope = "Stinger VenomType";
+        internal const string Stat = "VenomType";
+
+        private static string Key(IStingerProperties properties)
+        {
+            string adjective = properties.GetAdjective();
+            if (!QuestText.IsChinese)
+                return adjective;
+            var type = properties.GetType();
+            string key = type == typeof(StingerPoisonProperties) ? "poisonous"
+                : type == typeof(StingerParalysisProperties) ? "paralyzing"
+                : type == typeof(StingerConfusionProperties) ? "confusing" : null;
+            return key != null && adjective == ClassicInterfaceText.Compact(Scope, key) ? key : adjective;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var adjective = AccessTools.DeclaredMethod(typeof(IStingerProperties), nameof(IStingerProperties.GetAdjective));
+            int[] routes = Enumerable.Range(3, Math.Max(0, code.Count - 3))
+                .Where(i => code[i - 3].LoadsConstant(Stat) && code[i].Calls(adjective)).ToArray();
+            if (routes.Length == 1)
+            {
+                code[routes[0]].opcode = OpCodes.Call;
+                code[routes[0]].operand = AccessTools.DeclaredMethod(typeof(StingerVenomStatKeyPatch), nameof(Key));
+            }
+            return code;
+        }
+    }
 
     [HarmonyPatch(typeof(XMLTemplateReplacers), nameof(XMLTemplateReplacers.Value))]
     internal static class AbilityTemplateValuePatch
@@ -36,6 +71,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (!QuestText.IsChinese || string.IsNullOrEmpty(source))
                 return source;
+            if (key == StingerVenomStatKeyPatch.Stat && (source is "poisonous" or "paralyzing" or "confusing"))
+                return ClassicInterfaceText.Compact(StingerVenomStatKeyPatch.Scope, source);
             string mode = stats.mode;
             if ((key == "Duration" && source == "7-9 rounds" && (mode == "effect details" || mode == "ability ShadeOilPhase"))
                 || (key == "Cooldown" && source == "once per night" && mode == "ability CommandToggleNocturnalApex"))
@@ -109,9 +146,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (__state == null || __result == 0 || !__instance.postfix.StartsWith(__state, StringComparison.Ordinal))
                 return;
-            string property = AbilityStatusText.Text("StatChange:" + what);
+            string property = AbilityStatusText.Text("StatChange:" + what) ?? what ?? "";
             string template = AbilityStatusText.Text(__result > 0 ? "StatChange:Increase" : "StatChange:Decrease");
-            if (property == null || template == null)
+            if (template == null)
                 return;
             string line = __instance.postfix.Substring(__state.Length);
             string prefix = "\n" + what + (__result > 0 ? " increased by " : " reduced by ");
@@ -125,8 +162,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 AbilityStatusText.Match("Property", "Horrifying", "horrifying presence") is string trait &&
                 AbilityStatusText.Text("StatChange:YourTrait") is string traitTemplate)
                 reason = traitTemplate.StartReplace().SetArgument("trait", trait, Silent: true).ToString();
-            __instance.postfix = __state + template.StartReplace().SetArgument("property", property, Silent: true)
-                .SetArgument("amount", amount, Silent: true).SetArgument("reason", reason, Silent: true).ToString();
+            __instance.postfix = __state + template.StartReplace()
+                .SetArgument("property", NativeParameterReplacers.StripRoundMarks(property), Silent: true)
+                .SetArgument("amount", amount, Silent: true)
+                .SetArgument("reason", NativeParameterReplacers.StripRoundMarks(reason), Silent: true).ToString();
         }
     }
 }

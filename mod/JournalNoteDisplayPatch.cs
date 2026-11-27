@@ -42,13 +42,23 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch(typeof(JournalScreen), nameof(JournalScreen.GetTabDisplayName))]
     internal static class JournalTabDisplayPatch
     {
+        private const string HistorySuffix = " Histories";
+
         private static void Postfix(string Tab, ref string __result)
         {
             if (!QuestText.IsChinese || string.IsNullOrEmpty(__result))
                 return;
-            if (Tab == JournalScreen.STR_SULTANS || (__result == Tab && (Tab == JournalScreen.STR_LOCATIONS
+            if (Tab == JournalScreen.STR_SULTANS)
+            {
+                string translated = ClassicInterfaceText.Find(JournalRecordText.TabScope, __result);
+                if (translated == null && __result.Length > HistorySuffix.Length && __result.EndsWith(HistorySuffix, StringComparison.Ordinal))
+                    translated = CharacterSheetText.Frame("QudL10n Journal Dynamic Ruler Tab", "=term= Histories",
+                        ("term", __result[..^HistorySuffix.Length]));
+                __result = translated ?? __result;
+            }
+            else if (__result == Tab && (Tab == JournalScreen.STR_LOCATIONS
                 || Tab == JournalScreen.STR_OBSERVATIONS || Tab == JournalScreen.STR_VILLAGES
-                || Tab == JournalScreen.STR_CHRONOLOGY || Tab == JournalScreen.STR_GENERAL || Tab == JournalScreen.STR_RECIPES)))
+                || Tab == JournalScreen.STR_CHRONOLOGY || Tab == JournalScreen.STR_GENERAL || Tab == JournalScreen.STR_RECIPES))
                 __result = Strings._S(JournalRecordText.TabScope, __result);
         }
     }

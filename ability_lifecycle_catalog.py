@@ -35,7 +35,7 @@ TUTORIAL_APPENDIX = (
 STOCK_TOKEN = re.compile(r"SemanticSources/(06[0-9A-F]{6})\.cs(?::\d+)?")
 
 
-def generate(release, native_review, catalog):
+def generate(release, native_review, catalog, language_fixture=None):
     panel, native = read_catalogs(release)
     overlay = ET.fromstring(catalog)
     authored = {(row.get("Context"), row.get("ID")): row.get("Value") or row.text
@@ -78,7 +78,7 @@ def generate(release, native_review, catalog):
     scoped("Refreshed:Ability", authored["QudL10n.RightPanelLog.LOC-003385", "Ready"])
 
     inventory = json.loads((native_review / "inventory-summary.json").read_text(encoding="utf-8-sig"))
-    base = ET.parse(Path(inventory["translation_mod"]) / "Strings.xml").getroot()
+    base = ET.parse((language_fixture or Path(inventory["translation_mod"])) / "Strings.xml").getroot()
     appendix = [node for node in base.iter("string") if (node.get("Context"), node.get("ID")) == TUTORIAL_APPENDIX]
     if len(appendix) != 1 or "=commandKey:CmdAbilities=" not in (appendix[0].get("Value") or appendix[0].text or ""):
         raise ValueError("The original ability tutorial appendix is missing its reviewed key binding.")

@@ -16,6 +16,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using Qud.UI;
     using XRL.Annals;
     using XRL.Language;
+    using XRL.Names;
     using XRL.UI;
     using XRL.World;
     using XRL.World.Parts;
@@ -62,6 +63,19 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(CalendarReplacers), nameof(CalendarReplacers.Day), new[] { typeof(VariableContext), typeof(int) })]
+    internal static class ReviewedCalendarDayArchivePatch
+    {
+        private static bool Prefix(VariableContext Context, int TimeOfYear)
+        {
+            if (!QuestText.IsChinese || !Context.HasParameter("reviewZh"))
+                return true;
+
+            CalendarReplacers.DisplayDate(Context, Calendar.GetDateOfMonth(TimeOfYear));
+            return false;
+        }
+    }
+
     [HarmonyPatch(typeof(EaterCryptPlaque), "WithVariables")]
     internal static class CryptFamilyNamePatch
     {
@@ -69,6 +83,28 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (QuestText.IsChinese)
                 familyName = NativeParameterReplacers.StripRoundMarks(PlaceText.Present(familyName));
+        }
+    }
+
+    [HarmonyPatch(typeof(EaterUrn), "WithVariables")]
+    internal static class EaterUrnNameArchivePatch
+    {
+        private static string Present(string name)
+            => UrnGenerationArchivePatch.UseRawBinding ? name : HistoricRegionNamePatch.Name(name);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var memorialized = AccessTools.DeclaredField(typeof(EaterUrn), nameof(EaterUrn.MemorializedName));
+            var argument = AccessTools.DeclaredMethod(typeof(ReplaceBuilder), nameof(ReplaceBuilder.SetArgument),
+                new[] { typeof(string), typeof(object), typeof(bool) });
+            var sites = Enumerable.Range(0, code.Count - 4).Where(i => code[i].LoadsConstant("name")
+                && code[i + 1].opcode == OpCodes.Ldarg_0 && code[i + 2].LoadsField(memorialized)
+                && code[i + 3].LoadsConstant(0) && code[i + 4].Calls(argument)
+                && PlaceNameGenerationPatch.Unlabelled(code[i + 3])).ToArray();
+            if (sites.Length == 1)
+                code.Insert(sites[0] + 3, CodeInstruction.Call(typeof(EaterUrnNameArchivePatch), nameof(Present)));
+            return code;
         }
     }
 
@@ -97,6 +133,30 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (sites.Length == expected && sites.All(i => PlaceNameGenerationPatch.Unlabelled(code[i + 2])))
                 foreach (int i in sites.Reverse())
                     code.Insert(i + 2, CodeInstruction.Call(typeof(HistoricRegionNamePatch), nameof(Name)));
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(BecomesKnownFor), nameof(BecomesKnownFor.Generate))]
+    internal static class VillageFounderNamePatch
+    {
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var makeName = AccessTools.DeclaredMethod(typeof(MutantNameMaker), nameof(MutantNameMaker.MakeMutantName));
+            int generator = code.FindIndex(op => op.Calls(makeName));
+            if (generator < 0 || generator + 1 >= code.Count || code.Count(op => op.Calls(makeName)) != 1
+                || !code[generator + 1].IsStloc() || !PlaceNameGenerationPatch.Unlabelled(code[generator + 1]))
+                return code;
+
+            var argument = AccessTools.Method(typeof(ReplaceBuilder), nameof(ReplaceBuilder.SetArgument),
+                new[] { typeof(string), typeof(object), typeof(bool) });
+            int name = code[generator + 1].LocalIndex();
+            int[] uses = Enumerable.Range(1, code.Count - 3)
+                .Where(i => code[i].IsLdloc() && code[i].LocalIndex() == name).ToArray();
+            if (uses.Length == 2 && uses.All(i => code[i - 1].LoadsConstant("founderName")
+                && code[i + 1].LoadsConstant(0) && code[i + 2].Calls(argument)))
+                code.Insert(generator + 1, CodeInstruction.Call(typeof(HistoricRegionNamePatch), nameof(HistoricRegionNamePatch.Name)));
             return code;
         }
     }
@@ -199,6 +259,58 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(OpeningStory), nameof(OpeningStory.HandleEvent), new[] { typeof(BeforeTakeActionEvent) })]
+    internal static class OpeningStoryCaptionPatch
+    {
+        internal static string Caption(string source, Zone zone)
+        {
+            string translated = PlaceText.ZoneCaption(source, zone?.ZoneID);
+            return translated == source ? source : NativeParameterReplacers.StripRoundMarks(translated);
+        }
+
+        private static void Record(string source, OpeningStory story)
+            => OpeningStory.AddAccomplishment(Caption(source, story.ParentObject?.CurrentZone));
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var journal = AccessTools.DeclaredMethod(typeof(OpeningStory), nameof(OpeningStory.AddAccomplishment));
+            int site = code.FindIndex(op => op.Calls(journal));
+            if (site > 0 && code[site - 1].IsLdloc() && code.FindLastIndex(op => op.Calls(journal)) == site
+                && PlaceNameGenerationPatch.Unlabelled(code[site]))
+            {
+                code[site].operand = AccessTools.DeclaredMethod(typeof(OpeningStoryCaptionPatch), nameof(Record));
+                code.Insert(site, new CodeInstruction(OpCodes.Ldarg_0));
+            }
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(SultanRegionSurface), nameof(SultanRegionSurface.FireEvent))]
+    internal static class SultanSurfaceMuralPatch
+    {
+        private static ReplaceBuilder Bind(ReplaceBuilder builder, SultanRegionSurface surface)
+            => QuestText.IsChinese ? builder.SetArgument("regionName", surface.RegionName) : builder;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var render = AccessTools.DeclaredMethod(typeof(object), nameof(ToString), Type.EmptyTypes);
+            int[] murals = Enumerable.Range(0, code.Count).Where(i => code[i].LoadsConstant("SultanRegionSurface Mural")).ToArray();
+            if (murals.Length != 2)
+                return code;
+            int first = code.FindIndex(murals[0] + 1, op => op.Calls(render));
+            int second = code.FindIndex(murals[1] + 1, op => op.Calls(render));
+            if (first > murals[0] && first < murals[1] && second > murals[1]
+                && code.Skip(murals[0]).Take(first - murals[0]).Any(op => op.LoadsConstant("regionName"))
+                && !code.Skip(murals[1]).Take(second - murals[1]).Any(op => op.LoadsConstant("regionName"))
+                && PlaceNameGenerationPatch.Unlabelled(code[second]))
+                code.InsertRange(second, new[] { new CodeInstruction(OpCodes.Ldarg_0),
+                    CodeInstruction.Call(typeof(SultanSurfaceMuralPatch), nameof(Bind)) });
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(OpeningStory), nameof(OpeningStory.AddAccomplishment))]
     internal static class OpeningStoryGospelPatch
     {
@@ -241,10 +353,83 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch]
+    internal static class ReadingAndEatingRecordPatch
+    {
+        private const string Reading = "QudL10n.LOC-002784";
+        private const string Eating = "QudL10n.LOC-003388";
+        private const string ReadText = "You read =bookName=.";
+        private const string ReadMural = "In the month of =month= of =year=, =historyName= penned the influential book, =bookName=.";
+        private const string ReadGospel = "At a remote library near =landmark=, =historyName= met with a group of blind scribes and together they penned the beloved codex =bookName=.";
+        private const string EatMural = "=historyName= ate =foodName=. What can we infer from this?";
+        private const string EatGospel = "While traveling through =terrain=, =historyName= stopped at a tavern near =landmark=. There =historyName= ate =foodName= and left the tavern with =possessive= perspective dramatically altered.";
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(Book), nameof(Book.HandleEvent), new[] { typeof(InventoryActionEvent) });
+            yield return AccessTools.DeclaredMethod(typeof(StatOnEat), nameof(StatOnEat.FireEvent), new[] { typeof(Event) });
+        }
+
+        private static string ReadingText(string prefix, string book, string suffix)
+            => (QuestText.IsChinese ? CharacterSheetText.Frame(Reading, ReadText, ("bookName", book)) : null)
+                ?? string.Concat(prefix, book, suffix);
+
+        private static string ReadingMural(string[] parts)
+            => (QuestText.IsChinese && parts.Length == 7 ? CharacterSheetText.Frame(Reading, ReadMural,
+                ("month", parts[1]), ("year", parts[3]), ("historyName", "=name="), ("bookName", parts[5])) : null)
+                ?? string.Concat(parts);
+
+        private static string ReadingGospel(string[] parts)
+            => (QuestText.IsChinese && parts.Length == 5 ? CharacterSheetText.Frame(Reading, ReadGospel,
+                ("landmark", parts[1]), ("historyName", "=name="), ("bookName", parts[3])) : null)
+                ?? string.Concat(parts);
+
+        private static string EatingMural(string prefix, string food, string suffix)
+            => (QuestText.IsChinese ? CharacterSheetText.Frame(Eating, EatMural, ("historyName", "=name="), ("foodName", food)) : null)
+                ?? string.Concat(prefix, food, suffix);
+
+        private static string EatingGospel(string[] parts)
+            => (QuestText.IsChinese && parts.Length == 9 ? CharacterSheetText.Frame(Eating, EatGospel,
+                ("terrain", parts[1]), ("landmark", parts[3]), ("historyName", "=name="),
+                ("foodName", parts[5]), ("possessive", parts[7])) : null)
+                ?? string.Concat(parts);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            var three = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
+            var array = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
+            var journal = AccessTools.DeclaredMethod(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment));
+            var frames = original.DeclaringType == typeof(Book)
+                ? new[] { ("You read ", three, nameof(ReadingText)), ("In the month of ", array, nameof(ReadingMural)),
+                    ("At a remote library near ", array, nameof(ReadingGospel)) }
+                : new[] { (". What can we infer from this?", three, nameof(EatingMural)),
+                    (" perspective dramatically altered.", array, nameof(EatingGospel)) };
+            int write = code.FindIndex(op => op.Calls(journal));
+            if (write < 0 || code.Count(op => op.Calls(journal)) != 1)
+                return code;
+            var replacements = new List<(int Index, MethodInfo Method)>();
+            foreach (var (literal, concat, renderer) in frames)
+            {
+                int anchor = code.FindIndex(op => op.LoadsConstant(literal));
+                if (anchor < 0 || anchor >= write || code.Count(op => op.LoadsConstant(literal)) != 1)
+                    return code;
+                int join = code.FindIndex(anchor + 1, write - anchor - 1,
+                    op => op.operand is MethodInfo method && method.DeclaringType == typeof(string) && method.Name == nameof(string.Concat));
+                if (join < 0 || !code[join].Calls(concat) || replacements.Any(site => site.Index >= anchor))
+                    return code;
+                replacements.Add((join, AccessTools.DeclaredMethod(typeof(ReadingAndEatingRecordPatch), renderer)));
+            }
+            foreach (var (index, method) in replacements)
+                code[index].operand = method;
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(ZoneManager), nameof(ZoneManager.SetActiveZone), new[] { typeof(Zone) })]
     internal static class ZoneVisitRecordPatch
     {
-        private const string Scope = "QudL10n.WorldExploration.Visit";
+        internal const string Scope = "QudL10n.WorldExploration.Visit";
         private const string ArchNouns = "QudL10n.RightPanelLog.RustedArchNoun";
         private static readonly int[] VisitSites = { 0x01B1, 0x025F, 0x02E5, 0x038D, 0x047F, 0x04F4, 0x0569,
             0x064F, 0x06D8, 0x07BE, 0x0833, 0x08A8, 0x091D, 0x0992, 0x0A07 };
@@ -485,11 +670,131 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (QuestText.IsChinese && !ForSort && Base != null && Base == Object?.Render?.DisplayName)
             {
-                Base = Surface(Object.Blueprint, Base) ?? Shrine(Object, Base) ?? Base;
+                Base = PlayerMuralArchivePatch.Name(Object, Base) ?? Surface(Object.Blueprint, Base) ?? Shrine(Object, Base) ?? Base;
                 if (Base.StartsWith(VillageBookReadingPatch.TitlePrefix, StringComparison.Ordinal)
                     && Object.GetPart<VillageHistoryBook>() is { } book && Base == book.Title)
                     Base = VillageBookReadingPatch.Title(book);
             }
+        }
+    }
+
+    [HarmonyPatch(typeof(PlayerMuralController), nameof(PlayerMuralController.updatePlayerMural))]
+    internal static class PlayerMuralArchivePatch
+    {
+        private const string Prefix = "mural of ";
+        private const string Raw = "QudL10nPlayerMuralRaw";
+        private const string Author = "QudL10nPlayerMuralName";
+        private const string AuthorId = "QudL10nPlayerMuralSubjectID";
+        private const string AuthorBlueprint = "QudL10nPlayerMuralSubjectBlueprint";
+        private static readonly Regex DatedVisit = new Regex(
+            @"\AIn the month of ([^,]+?) of ([0-9]+) AR, =name= (.+)\z", RegexOptions.CultureInvariant);
+        private static readonly Dictionary<string, int> VisitInscriptions = new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["Done trekking through the root-strangled earth, =name= arrived in Kyakukya and was greeted by the village with warmth and reverence. Upon leaving, =name= was named Friend to Oboroqoru."] = 1031,
+            ["=name= journeyed to the Spindle at Omonporch, voiced a prayer for the Fossilized Saads, and observed a star fall along the planet's axis."] = 1037,
+            ["=name= trekked through the salt pans, north and west, to the merchant bazaar and grand cathedral of the Six Day Stilt. There, the stiltfolk sang hymns in the sultan's honor."] = 1043,
+            ["=name= hiked the salted marshes and came upon the ancient gathering place called Red Rock, where a bevy of snapjaws cooked the sultan a satisfying meal."] = 1049,
+            ["To commemorate the imperial conquests of =name=, a triumphal arch was erected across the fruiting gorges."] = 1055,
+            ["Hillfolk dug wells deep into the earth and drew spring water to honor the sultan =name= in sacred ritual."] = 1061,
+            ["The scholar-sultan =name= visited Grit Gate and lectured the monastic order there on the subject of light refraction."] = 1067,
+            ["=name= trekked to the frozen sauna at Bethesda Susa and soaked in the company of trolls."] = 1079,
+            ["Strong =name= trekked to the asphalt mines to breathe the tarry vapor and bathe in the black blood of the earth."] = 1091,
+            ["Strong =name= trekked to the City of Bones to breathe the tarry vapor and bathe in the black blood of the earth."] = 1097,
+            ["Strong =name= trekked to the Great Asphalt Sea to breathe the tarry vapor and bathe in the black blood of the earth."] = 1103,
+            ["Strong =name= trekked to the Tunnels of Ur to breathe the tarry vapor and bathe in the black blood of the earth."] = 1109,
+            ["Strong =name= trekked to the Swilling Vast to breathe the tarry vapor and bathe in the black blood of the earth."] = 1115,
+        };
+
+        private static void SetName(GameObject mural, string raw, string name, GameObject player)
+        {
+            mural.DisplayName = raw;
+            mural.SetStringProperty(Raw, raw);
+            mural.SetStringProperty(Author, name ?? "");
+            mural.SetIntProperty(AuthorId, player._BaseID);
+            mural.SetStringProperty(AuthorBlueprint, player.Blueprint ?? "");
+        }
+
+        internal static string Name(GameObject mural, string source)
+        {
+            if (!source.StartsWith(Prefix, StringComparison.Ordinal) || mural.GetStringProperty(Raw) != source)
+                return null;
+            string name = mural.GetStringProperty(Author);
+            string blueprint = mural.GetStringProperty(AuthorBlueprint);
+            int id = mural.GetIntProperty(AuthorId);
+            if (name == null || source != Prefix + name || blueprint == null
+                || !ScopedStringLoadPatch.TryGet("QudL10n.LOC-011649", "mural of =playerName=", out string frame))
+                return null;
+            GameObject player = The.Player;
+            return frame.StartReplace().SetArgument("playerName", name).SetArgument("mural", mural)
+                .SetArgument("player", id > 0 && player?._BaseID == id ? player : null)
+                .SetArgument("playerBaseId", id).SetArgument("playerBlueprintId", blueprint).ToString();
+        }
+
+        private static string Inscription(JournalAccomplishment accomplishment)
+        {
+            string source = accomplishment.MuralText;
+            if (!QuestText.IsChinese)
+                return source;
+            string plain = NativeParameterReplacers.StripRoundMarks(source);
+            if (accomplishment.Category != "general" || accomplishment.MuralCategory != MuralCategory.VisitsLocation || source == null)
+                return plain;
+
+            string month = "";
+            int year = 0;
+            if (!VisitInscriptions.TryGetValue(source, out int loc))
+            {
+                if (accomplishment.Text is not ("You journeyed to Golgotha." or "You journeyed to the Tomb of the Eaters."))
+                    return plain;
+                var date = DatedVisit.Match(source);
+                if (!date.Success || !int.TryParse(date.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out year))
+                    return plain;
+                loc = (accomplishment.Text, date.Groups[3].Value) switch
+                {
+                    ("You journeyed to Golgotha.", "ascended the trash chutes of Golgotha, victorious and bathed in slime.") => 1073,
+                    ("You journeyed to the Tomb of the Eaters.", "trekked to the Tomb of the Eaters and traced a sigil across the Death Gate. O wise sultan!") => 1085,
+                    _ => 0,
+                };
+                if (loc == 0)
+                    return plain;
+                month = Strings._S("Calendar Month", date.Groups[1].Value);
+            }
+            if (!Strings.TryGetString(ZoneVisitRecordPatch.Scope, loc + ".Mural", out string frame) || string.IsNullOrEmpty(frame))
+                return plain;
+            return NativeParameterReplacers.StripRoundMarks(frame.StartReplace().Explicit().Cull(false)
+                .SetArgument("historyName", "=name=", Silent: true)
+                .SetArgument("month", month, Silent: true).SetArgument("year", year, Silent: true).ToString());
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
+        {
+            var code = instructions.ToList();
+            var getPlayer = AccessTools.PropertyGetter(typeof(The), nameof(The.Player));
+            var nameGetter = AccessTools.PropertyGetter(typeof(GameObject), nameof(GameObject.BaseDisplayName));
+            var nameSetter = AccessTools.PropertySetter(typeof(GameObject), nameof(GameObject.DisplayName));
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+            var inscriptionField = AccessTools.Field(typeof(JournalAccomplishment), nameof(JournalAccomplishment.MuralText));
+            int getter = code.FindIndex(op => op.Calls(nameGetter));
+            int name = code.FindIndex(op => op.LoadsConstant(Prefix));
+            int inscription = code.FindIndex(op => op.LoadsConstant("tombInscription"));
+            if (getter < 1 || getter + 1 >= name || name + 3 >= inscription || inscription + 2 >= code.Count
+                || !code[getter - 1].Calls(getPlayer) || !code[getter + 1].IsStloc() || !code[name + 1].IsLdloc()
+                || code[getter + 1].LocalIndex() != code[name + 1].LocalIndex()
+                || !code[name + 2].Calls(concat) || !code[name + 3].Calls(nameSetter)
+                || code[inscription + 1].opcode != OpCodes.Ldarg_2 || !code[inscription + 2].LoadsField(inscriptionField)
+                || !PlaceNameGenerationPatch.Unlabelled(code[getter]) || !PlaceNameGenerationPatch.Unlabelled(code[name + 3]))
+                return code;
+
+            var player = generator.DeclareLocal(typeof(GameObject));
+            var originalName = code[name + 1];
+            code[inscription + 2].opcode = OpCodes.Call;
+            code[inscription + 2].operand = AccessTools.Method(typeof(PlayerMuralArchivePatch), nameof(Inscription));
+            code[name + 3].opcode = OpCodes.Call;
+            code[name + 3].operand = AccessTools.Method(typeof(PlayerMuralArchivePatch), nameof(SetName));
+            code.Insert(name + 3, new CodeInstruction(originalName.opcode, originalName.operand));
+            code.Insert(name + 4, new CodeInstruction(OpCodes.Ldloc, player));
+            code.Insert(getter, new CodeInstruction(OpCodes.Dup));
+            code.Insert(getter + 1, new CodeInstruction(OpCodes.Stloc, player));
+            return code;
         }
     }
 
@@ -589,6 +894,29 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch(typeof(JournalScreen), nameof(JournalScreen.UpdateEntries))]
+    internal static class ClassicLocationJournalArchivePatch
+    {
+        private static string Category(string key)
+            => QuestText.IsChinese && !string.IsNullOrEmpty(key)
+                ? JournalCategoryDisplayPatch.Heading(key, null) ?? JournalCategories.GetCategoryDisplayName(key)
+                : key;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var toggle = AccessTools.DeclaredMethod(typeof(JournalAPI), nameof(JournalAPI.GetCategoryMapNoteToggle));
+            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+            int test = code.FindIndex(op => op.Calls(toggle));
+            int join = test > 0 ? code.FindIndex(test + 1, op => op.Calls(concat)) : -1;
+            if (join > test && join - test <= 7 && code[test - 1].IsLdloc() && code[join - 1].IsLdloc()
+                && code[test - 1].LocalIndex() == code[join - 1].LocalIndex())
+                code.Insert(join, CodeInstruction.Call(typeof(ClassicLocationJournalArchivePatch), nameof(Category)).MoveLabelsFrom(code[join]));
+            return code;
+        }
+    }
+
+    [HarmonyPatch]
     internal static class ModernHistoricJournal
     {
         private sealed class Label
@@ -606,10 +934,20 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static readonly ConditionalWeakTable<JournalLineData, Label> labels
             = new ConditionalWeakTable<JournalLineData, Label>();
 
+        internal static void ResetTitle(JournalLineData heading) => labels.Remove(heading);
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(JournalLineData), nameof(JournalLineData.set));
+            yield return AccessTools.DeclaredMethod(typeof(JournalLineData), nameof(JournalLineData.free));
+        }
+
+        private static void Postfix(JournalLineData __instance) => ResetTitle(__instance);
+
         internal static JournalLineData Remember(IEnumerable<JournalLineData> lines, JournalLineData heading, string key)
         {
             var first = lines.FirstOrDefault();
-            labels.Remove(heading);
+            ResetTitle(heading);
             if (!QuestText.IsChinese || first == null)
                 return first;
             string tab = heading.screen?.currentInfo?.Name;
