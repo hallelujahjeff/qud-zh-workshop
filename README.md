@@ -34,3 +34,14 @@ message = Strings._T("QudL10n.Example.MutationGain","You gain =mutation.name=!")
 
 作者的本地化经验分享（熟肉）：
 https://www.bilibili.com/video/BV1PPJd62Exk
+
+## 示例截图
+<img width="2560" height="1369" alt="202611~1" src="https://github.com/user-attachments/assets/6ee2064e-5641-410d-8a0a-d889fdf7787e" />
+
+<img width="2560" height="1369" alt="202611~2" src="https://github.com/user-attachments/assets/7e003a6f-c1d9-421d-94ec-ca1544c97761" />
+
+<img width="2560" height="1369" alt="202611~3" src="https://github.com/user-attachments/assets/a39eb1e5-6d0e-4dad-862f-5ed9fea8c1f3" />
+
+<img width="2560" height="1369" alt="202611~4" src="https://github.com/user-attachments/assets/a41fade9-694d-4eb2-bf7f-0a2b565fd4ec" />
+
+<img width="2560" height="1369" alt="20EFDE~1" src="https://github.com/user-attachments/assets/04c8108f-e6b0-43ae-9007-6703768f0dea" />
