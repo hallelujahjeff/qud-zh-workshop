@@ -4,7 +4,7 @@
   "mod_id": "hallelujahjeff_qud_zh_harmony_preview",
   "status": "workshop_candidate",
   "redistribution_permission": "not_yet_verified",
-  "zip_sha256": "1a89e7b9b429d0c3304bd356eb3beffb2ad541e3061c2072f87bca4a873b3601",
+  "zip_sha256": "b555f4c49ed4306d2beefc2722362cc69cab6aaddd0897278f8655d0bbb06342",
   "files": {
     "ActivatedAbilities.QudZh.zh.xml": "9a0e3ae57e1f29c994143aafca01a6523be8784a4129dc37dee601edc2ae54b4",
     "Credits.txt": "3f7d58b3c1fad8ba33b8344d37d672cd2deebdaa42a11fe659fe9bf6aa0b8db9",
@@ -16,7 +16,7 @@
     "Manual.zh.xml": "523596d5b72e1c3f8b3d3129765cbcd1e925d8908d6cb8dcce851e8d1de7a280",
     "Mutations.QudZh.zh.xml": "c20a2568ca9a6c785861e2178306a6edaa554ccc9e42901ebbc57f20870f3b4e",
     "Naming.QudZhHeroTitles.zh.xml": "edc2522eb299a4695360c5b8688460206586d708b5b1cd6fe49d6b368bf011f3",
-    "preview.png": "6671672c331ed87ba48aab9d35c02d5100bd596475eaf8e430c729582d40f26e",
+    "preview.png": "04de269e2c2c659373d8e72c6187baab92e5814649d0aa08d994563fc2c408fc",
     "QudZhBase.ActivatedAbilities.xml": "749dbd418475a1c41dfeb254865706594ddb3fc0915937b93ca9939d8a15d90f",
     "QudZhBase.Biomes.xml": "3f9897bea9bba9e72136d44eb91e6574ad7fb0a0c33f2fd355553b8cf46af715",
     "QudZhBase.Books.xml": "985dcf7d11e5c3c73dd65113b25d84869741f14a810a4c6279e87b751e604b4e",
