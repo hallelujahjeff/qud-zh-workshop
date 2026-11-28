@@ -400,7 +400,8 @@ def main():
                              (MOD / "CampfireIngredientPatch.cs").read_bytes(),
                              (MOD / "MarkovTitlePatch.cs").read_bytes(),
                              (MOD / "MarkovBookDisplayPatch.cs").read_bytes(),
-                             (MOD / "MarkovPageRenderArchivePatch.cs").read_bytes()))
+                             (MOD / "MarkovPageRenderArchivePatch.cs").read_bytes(),
+                             (MOD / "ChineseBookLayout.cs").read_bytes()))
     manifest = json.loads((MOD / "manifest.json").read_text(encoding="utf-8"))
     manifest.pop("PreviewImage")
     bundled = {}
