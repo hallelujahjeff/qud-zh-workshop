@@ -18,6 +18,8 @@ from catalogs.fixed_notices import generate as fixed_catalog
 from catalogs.numeric_notices import generate as numeric_catalog
 from catalogs.conversation_catalog import add_conversations
 from catalogs.place_catalog import add_cybernetics_displays, add_places, add_terminal_displays, add_visit_records
+from catalogs.lair_name_catalog import build_lair_name_pools
+from catalogs.item_naming_catalog import build_item_naming_colors
 from catalogs.missile_catalog import generate as missile_catalog
 from catalogs.classic_interface_catalog import MANUAL_XML, add_classic_interface, add_loading_labels, manual_overlay
 from catalogs.player_turn_catalog import add_player_turn
@@ -239,6 +241,8 @@ def main():
                              (MOD / "ThreatNoticePatch.cs").read_bytes(),
                              (MOD / "NumericNoticePatch.cs").read_bytes(),
                              (MOD / "PlaceDisplayPatch.cs").read_bytes(),
+                             (MOD / "LairNameDisplayPatch.cs").read_bytes(),
+                             build_lair_name_pools(ROOT.parent / "CoQ_Data/StreamingAssets/Base", args.merged_resources),
                              (MOD / "LandmarkDirectionsArchivePatch.cs").read_bytes(),
                              (MOD / "CyberneticsTerminalDisplayPatch.cs").read_bytes(),
                              (MOD / "JournalNoteDisplayPatch.cs").read_bytes(),
@@ -297,6 +301,7 @@ def main():
         source = b"\n".join((source, (MOD / "NativeTemplatePatch.cs").read_bytes(),
                              (MOD / "NativeParameterReplacers.cs").read_bytes(),
                              (MOD / "DescriptionDisplayPatch.cs").read_bytes(),
+                             (MOD / "TextBlockWrapPatch.cs").read_bytes(),
                              (MOD / "ArchiveNameProjectionPatch.cs").read_bytes(),
                              (MOD / "ArchiveStockItemNameProjectionPatch.cs").read_bytes(),
                              (MOD / "DescriptionWithArchivePatch.cs").read_bytes(),
@@ -355,13 +360,14 @@ def main():
         spice_rules, catalog = chronicle_spice_catalog(
             args.quest_release, args.fixed_audit, catalog, native_payload[SPICE_OUTPUT])
         source = b"\n".join((source, (MOD / "ChronicleSpicePatch.cs").read_bytes(), (MOD / "AnnalItemNamePatch.cs").read_bytes(),
-                              (MOD / "ItemNamingDisplayPatch.cs").read_bytes(), spice_rules))
+                              (MOD / "ItemNamingDisplayPatch.cs").read_bytes(),
+                              build_item_naming_colors(stock_data), spice_rules))
         catalog, effect_panel_rules = status_notice_catalog(catalog, args.merged_resources, args.quest_release, args.fixed_audit)
         catalog = journal_note_catalog(catalog, args.merged_resources)
         catalog = liquid_notice_catalog(catalog, args.merged_resources)
         catalog = reward_and_speech_catalog(catalog, args.merged_resources)
         catalog = village_coda_catalog(catalog, args.merged_resources)
-        catalog = end_game_catalog(catalog, args.merged_resources)
+        catalog = end_game_catalog(catalog, args.merged_resources, stock_data)
         catalog = creature_notice_catalog(catalog, args.merged_resources)
         catalog = remaining_notice_catalog(catalog, args.merged_resources, stock_data)
         native_payload["Naming.QudZhHeroTitles.zh.xml"] = hero_naming_overlay(stock_data)

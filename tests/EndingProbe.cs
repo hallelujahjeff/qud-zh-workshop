@@ -2641,11 +2641,11 @@ internal static partial class QuestPreviewProbe
                 "Stat shift display changed cleanup, counts or diagnostic flag.");
             string add = owner.DisplayNameOnly, remove = owner.DisplayNameOnlyDirect, debug = owner.DebugName;
             Check(wishDetails.SequenceEqual(chinese ? new[] {
-                    $"调试 · 新增属性修正：{source}使{add}的Strength变化了 4 点。〔第2轮〕",
-                    "Strength：〔第2轮〕\n  +4（来源：" + source + "）〔第2轮〕\n",
-                    $"调试 · 更新属性修正：{source}对{debug}的Strength修正从 4 变为 -3，变化 -7 点。〔第2轮〕",
-                    "Strength：〔第2轮〕\n  -3（来源：" + source + "）〔第2轮〕\n",
-                    $"调试 · 移除属性修正：已撤销{source}对{remove}的Strength造成的 -3 点变化。〔第2轮〕" }
+                    $"调试 · 新增属性修正：{source}使{add}的力量变化了 4 点。〔第2轮〕",
+                    "力量：〔第2轮〕\n  +4（来源：" + source + "）〔第2轮〕\n",
+                    $"调试 · 更新属性修正：{source}对{debug}的力量修正从 4 变为 -3，变化 -7 点。〔第2轮〕",
+                    "力量：〔第2轮〕\n  -3（来源：" + source + "）〔第2轮〕\n",
+                    $"调试 · 移除属性修正：已撤销{source}对{remove}的力量造成的 -3 点变化。〔第2轮〕" }
                 : new[] { $"DEBUG: NEW STAT SHIFT - {add}'s Strength was shifted 4 by the {source}.", "Strength:\n  +4 from " + source + "\n",
                     $"DEBUG: UPDATED STAT SHIFT - {debug}'s Strength shift was 4, now -3, change -7, from {source}.",
                     "Strength:\n  -3 from " + source + "\n", $"DEBUG: REMOVED STAT SHIFT - {remove}'s Strength was shifted -3 by the {source}." }),
@@ -3485,14 +3485,14 @@ internal static partial class QuestPreviewProbe
         string raw = Record(heading, "", "This game ended on Friday, October 30, 2026 at 7:31:23 PM.",
             "You were bitten to death by a {{R|snapjaw}}.", "You were level {{C|1}}.", "You scored {{C|0}} points.",
             "You survived for {{C|1}} turn.", "You found {{C|1}} lair.", "You named {{C|2}} items.",
-            "You generated {{C|8}} storied items.", "The most advanced artifact in your possession was an {{Y|opal sword}}.",
+            "You generated {{C|8}} storied items.", "The most advanced artifact in your possession was a {{Y|ceremonial vibrokhopesh}}.",
             "This game was played in Roleplay mode.",
             "{{C|Ω}} Chronology for {{W|Ione}} {{C|Ω}}", untouched,
             "{{C|Ω}} Final Messages for {{W|Ione}} {{C|Ω}}", untouched, "");
         string zh = Record(translatedHeading + StatusMark, "", "本局于 2026年10月30日 19:31:23 结束。" + StatusMark,
-            "你被{{R|snapjaw}}咬死了。" + StatusMark, "你的等级为 {{C|1}}。" + StatusMark, "你获得了 {{C|0}} 分。" + StatusMark,
+            "你被{{R|咬颚兽}}咬死了。" + StatusMark, "你的等级为 {{C|1}}。" + StatusMark, "你获得了 {{C|0}} 分。" + StatusMark,
             "你生存了 {{C|1}} 回合。" + StatusMark, "你发现了 {{C|1}} 处巢穴。" + StatusMark, "你给 {{C|2}} 件物品取了名字。" + StatusMark,
-            "你创造了 {{C|8}} 件传奇物品。" + StatusMark, "你曾拥有的最高级古物是{{Y|opal sword}}。" + StatusMark,
+            "你创造了 {{C|8}} 件传奇物品。" + StatusMark, "你曾拥有的最高级古物是{{Y|仪典振动卡佩什刀}}。" + StatusMark,
             "本局使用的模式为「角色扮演模式」。" + StatusMark,
             "{{C|Ω}} {{W|Ione}}的冒险年表 {{C|Ω}}" + StatusMark, untouched,
             "{{C|Ω}} {{W|Ione}}最后收到的消息 {{C|Ω}}" + StatusMark, untouched, "");
@@ -3500,10 +3500,18 @@ internal static partial class QuestPreviewProbe
         Check(display == Local(zh, raw) && (string)details.Invoke(null, new object[] { display }) == display
             && (string)details.Invoke(null, new object[] { "A custom heading\n" + untouched }) == "A custom heading\n" + untouched,
             "Score summary escaped its report sections, color, numbers, or original line endings: " + display);
-        string slain = Record(heading, "You were killed by an {{R|opal thing}}.", "You were level {{C|9}}.");
+        string slain = Record(heading, "You were killed by a snapjaw.", "You were level {{C|9}}.",
+            "The most advanced artifact in your possession was a {{Y|steel}} long sword.");
         Check((string)details.Invoke(null, new object[] { slain }) == Local(
-            Record(translatedHeading + StatusMark, "你被{{R|opal thing}}杀死了。" + StatusMark, "你的等级为 {{C|9}}。" + StatusMark), slain),
-            "Score summary lost an alternate cause or the fixed noun phrase.");
+            Record(translatedHeading + StatusMark, "你被咬颚兽杀死了。" + StatusMark, "你的等级为 {{C|9}}。" + StatusMark,
+                "你曾拥有的最高级古物是{{Y|钢制}} 长剑。" + StatusMark), slain),
+            "Score summary failed to localize a known name or retain its inline color.");
+        string custom = Record(heading, "You were killed by a {{R|Snapjaw Custom Name}}.", "You were level {{C|9}}.",
+            "The most advanced artifact in your possession was an {{Y|opal sword}}.");
+        Check((string)details.Invoke(null, new object[] { custom }) == Local(
+            Record(translatedHeading + StatusMark, "你被{{R|Snapjaw Custom Name}}杀死了。" + StatusMark, "你的等级为 {{C|9}}。" + StatusMark,
+                "你曾拥有的最高级古物是{{Y|opal sword}}。" + StatusMark), custom),
+            "Score summary changed a name with no exact stock translation.");
         const string ending = "You annulled the plagues of the Gyre.\n\nThen you returned to Qud to help garden the burgeoning world.";
         string endingText = Strings._S("QudL10n.RightPanelLog.EndGame.Cause", ending);
         string withEnding = Record(heading, ending.Replace("\n", "\r\n"), "You were level {{C|9}}.");

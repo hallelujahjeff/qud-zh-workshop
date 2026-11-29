@@ -16,6 +16,7 @@ CREATION = "PANEL-06003EA6-00BF"
 AMBIENT = "PANEL-06006FE2-2423"
 MUTATION = "PANEL-0600A1AB-0088"
 COUNCIL = "PANEL-0600BC10-08B8"
+GLIMMER_DEBUG = "PANEL-0600D577-0F0C"
 LICENSES = {"PANEL-06006FE2-5F8C", "PANEL-06006FE2-5FEA"}
 
 
@@ -68,6 +69,8 @@ def shape(site, paths, translations):
             key = "AssemblyDelay"
             bindings[1] = "days"
         value = translations[key]
+        if site == GLIMMER_DEBUG and raw == "TODOJASON GLIMMER==number1=":
+            value = "灵能微光：=number1="
         if set(SLOT.findall(value)) != set(bindings.values()):
             raise ValueError(f"Numeric template bindings do not match: {site}")
         variants.append((parts, bindings, value))

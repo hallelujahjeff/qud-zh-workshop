@@ -210,6 +210,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string journal = JournalRecordText.Present(note);
             if (journal != source)
                 return journal;
+            string lair = LairNameText.Note(note);
+            if (lair != source)
+                return lair;
             var state = The.Game?.StringGameState;
             if (source == "unknown" && state != null && state.TryGetValue(MissingPrefix + note.ID, out string kind)
                 && TryText("Unknown:" + kind, out string unknown))
@@ -297,10 +300,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return name;
             var customNames = The.Game?.BooleanGameState;
             return customNames != null && customNames.TryGetValue("ZoneNamedByPlayer_" + zoneId, out bool named) && named
-                ? name : PlaceText.PresentDecorated(name);
+                ? name : LairNameText.Terrain(PlaceText.PresentDecorated(name));
         }
 
-        private static string ContextName(string name) => renderingEntry ? PlaceText.PresentDecorated(name) : name;
+        private static string ContextName(string name)
+            => renderingEntry ? LairNameText.Legacy(PlaceText.PresentDecorated(name)) : name;
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
@@ -562,6 +566,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             internal string Template;
             internal Dictionary<string, string> Arguments;
             internal Dictionary<string, string> GodhedWords;
+            internal bool Lair;
+            internal List<string> Phrase;
 
             internal Draw(string style) => Style = style;
         }
@@ -578,6 +584,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (!QuestText.IsChinese)
                 return null;
+            if (BeginLair(style) is Draw lair)
+                return lair;
             if (HeroTitleText.IsGodhed(style.Name))
                 return new Draw(style.Name) { GodhedWords = new Dictionary<string, string>(StringComparer.Ordinal) };
             return entity == null && (IsConfusion(style.Name) ||
@@ -586,13 +594,18 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 ? new Draw(style.Name) : null;
         }
 
+        private static Draw BeginLair(NameStyle style)
+            => LairNameRun.Active
+                ? new Draw(style.Name) { Lair = true, Phrase = style.Name == "Issachari" ? new List<string>(3) : null }
+                : null;
+
         private static bool IsConfusion(string style) => style is "Confused" or "FuriousConfused";
 
         private static bool IsSettlement(string style) => style == "Goatfolk Site" || style == "Qlippoth Site";
 
         private static string CaptureTemplate(string template, Dictionary<string, string> arguments, Draw draw)
         {
-            if (draw != null && (IsSettlement(draw.Style) || draw.GodhedWords != null))
+            if (draw != null && (draw.Lair || IsSettlement(draw.Style) || draw.GodhedWords != null))
             {
                 draw.Template = template;
                 draw.Arguments = arguments;
@@ -663,6 +676,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 draw.Raw.Append(piece);
                 if (pool < 0)
                     draw.Text.Append('·');
+                else if (draw.Lair)
+                {
+                    string value = LairNamePools.Styles.GetValueOrDefault(draw.Style)?.Translate(pool, piece);
+                    if (value == null)
+                        draw.Valid = false;
+                    else if (draw.Phrase != null)
+                        draw.Phrase.Add(value);
+                    else
+                        draw.Text.Append(value);
+                }
                 else if (PlaceText.TryText("Syllable:" + QuestText.Part(draw.Style) + QuestText.Part(Pools[pool]) + piece, out string value))
                     draw.Text.Append(value);
                 else
@@ -671,10 +694,42 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return buffer.Append(piece);
         }
 
+        private static string LairName(Draw draw, string root)
+        {
+            string localized = null;
+            if (draw.Valid && draw.Raw.ToString().Trim() == root)
+                localized = draw.Phrase is { Count: 3 }
+                    ? draw.Phrase[1].Replace("{}", draw.Phrase[2], StringComparison.Ordinal) + draw.Phrase[0]
+                    : draw.Text.ToString();
+            if (string.IsNullOrEmpty(localized))
+                localized = LairNameRun.Localized(root);
+            if (localized == null || draw.Template == null)
+                return localized;
+
+            const string prefix = "QudNativeReview Name Style ";
+            string context = prefix + draw.Style;
+            string frame = ClassicInterfaceText.Find(context, "Template " + draw.Template);
+            if (frame == null || draw.Arguments == null)
+                return null;
+            var builder = frame.StartReplace().SetArgument("name", localized, Silent: true);
+            foreach (var (key, raw) in draw.Arguments)
+            {
+                if (key == "name" || !frame.Contains("=" + key + "=", StringComparison.Ordinal))
+                    continue;
+                string value = LairNameRun.Localized(raw) ?? ClassicInterfaceText.Find(context, "Value =" + key + "=" + raw);
+                if (value == null)
+                    return null;
+                builder.SetArgument(key, value, Silent: true);
+            }
+            return builder.ToString();
+        }
+
         private static string Finish(NameStyle style, string name, Draw draw, string root, GameObject entity)
         {
             string original = style.ApplyFormats(name);
-            if (draw?.GodhedWords != null)
+            if (draw?.Lair == true)
+                LairNameRun.Remember(original, LairName(draw, root));
+            else if (draw?.GodhedWords != null)
                 HeroTitleText.Record(style, original, draw.Template, draw.Arguments, draw.GodhedWords);
             else if (draw != null && IsSettlement(draw.Style))
                 PlaceText.Remember(original, SettlementName(draw, name));
@@ -781,6 +836,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     code[i].operand = AccessTools.DeclaredMethod(typeof(PlaceNameGenerationPatch), nameof(ExpandHeroSpice));
                     code.Insert(i, new CodeInstruction(OpCodes.Ldloc, local).MoveLabelsFrom(code[i]));
                 }
+            code.InsertRange(0, new[] { new CodeInstruction(OpCodes.Ldarg_0),
+                CodeInstruction.Call(typeof(PlaceNameGenerationPatch), nameof(BeginLair)),
+                new CodeInstruction(OpCodes.Stloc, local) });
             return code;
         }
 

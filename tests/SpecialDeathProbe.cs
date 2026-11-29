@@ -692,6 +692,20 @@ internal static partial class QuestPreviewProbe
                 Finished(raw, chinese ? translated + StatusMark : raw, dated: true);
             }
 
+            foreach (bool legacy in new[] { true, false })
+            {
+                var victim = Start();
+                string stored = legacy ? "one of your Temporal Fugue clones"
+                    : Strings._T("TemporalFugue Player Copy Description", "one of =player.possessiveAdjective= =context= clones")
+                        .SetSubject(victim).SetArgument("context", XRL.World.Parts.Mutation.TemporalFugue.FugueCopyDefaultContext).ToString();
+                copy.SetStringProperty("PlayerCopyDescription", stored);
+                var (raw, _) = Blast(victim, copy, bomb, false);
+                Check(victim.Physics.CheckHP(0) && raw.Contains(stored) && copy.GetStringProperty("PlayerCopyDescription") == stored,
+                    "The death handler changed the stored clone description or raw cause.");
+                Finished(raw, chinese ? "你被你的一个时间错位分身引爆的{{C|爆炸物}}炸死了。" + StatusMark : raw, dated: true);
+            }
+            Console.WriteLine("Temporal Fugue blast: legacy and current clone descriptions in popup, journal, and score.");
+
             foreach (bool logOnly in new[] { false, true })
             {
                 var player = Start();

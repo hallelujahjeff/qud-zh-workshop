@@ -1,0 +1,40 @@
+<?xml version='1.0' encoding='utf-8'?>
+<embarkmodules Encoding="utf-8" Lang="zh"><module Class="XRL.CharacterBuilds.Qud.QudGamemodeModule"><modes><mode ID="Wander"><description>{{c|∙}} 开局时，大多数生物对你持中立态度。
+          {{c|∙}} 击杀生物不会获得经验值。
+          {{c|∙}} 发现新地点或举行水礼时，可获得更多经验值。
+          {{c|∙}} 可在聚居地存档。</description></mode><mode ID="Daily"><description>{{c|∙}} 使用固定角色和世界种子，只有一次机会。
+          {{c|∙}} 今天是 {{W|=now.year=}} 年的第 {{W|=now.dayOfYear=}} 天。</description></mode></modes></module><module Class="XRL.CharacterBuilds.Qud.QudPregenModule"><pregens><pregen ID="Praetorian Prime" Name="首席禁卫"><description>{{c|∙}} 擅长冲锋陷阵、贴身作战
+{{c|∙}} 开局即可夜视
+{{c|∙}} 开局{{W|最容易生存}}</description></pregen><pregen ID="First Gardener" Name="首席园丁"><description>{{c|∙}} 兼顾近战和远程战斗
+{{c|∙}} 开局就会烹饪和采集
+{{c|∙}} 开局{{W|容易生存}}</description></pregen><pregen ID="First Child of the Hearth" Name="炉火首嗣"><description>{{c|∙}} 擅长贴身肉搏，能打也能扛
+{{c|∙}} 开局已植入碳化物手骨
+{{c|∙}} 开局{{W|容易生存}}</description></pregen><pregen ID="Marsh Taur" Name="沼泽牛人"><description>{{c|∙}} 擅长冲锋陷阵、贴身作战
+{{c|∙}} 能冻住敌人
+{{c|∙}} 机动性极高
+{{c|∙}} 开局{{W|最容易生存}}</description></pregen><pregen ID="Dream Tortoise" Name="梦龟"><description>{{c|∙}} 擅长近战
+{{c|∙}} 装备厚重护甲
+{{c|∙}} 能释放催眠气体，让敌人陷入睡眠
+{{c|∙}} 开局{{W|容易生存}}</description></pregen><pregen ID="Gunwing" Name="枪翼"><description>{{c|∙}} 以远程战斗为主
+{{c|∙}} 行动迅速，机动性强
+{{c|∙}} 能够飞行
+{{c|∙}} 开局{{W|容易生存}}</description></pregen><pregen ID="Star-Eye Esper" Name="星眼灵能者"><description>{{c|∙}} 擅长用精神能力远程作战
+{{c|∙}} 善于牵制成群的敌人，也能探查周围地形
+{{c|∙}} 开局{{W|生存难度中等}}</description></pregen><pregen ID="Firefrond" Name="火叶"><description>{{c|∙}} 兼顾近战和精神能力
+{{c|∙}} 能点燃敌人
+{{c|∙}} 能让附近长出可采收的植物
+{{c|∙}} 开局{{W|较具挑战性}}</description></pregen><pregen ID="bzzzt" Name="嗞嗞"><description>{{c|∙}} 兼顾近战和电击
+{{c|∙}} 擅长掘地和布设陷阱
+{{c|∙}} 开局即可夜视
+{{c|∙}} 开局{{W|较具挑战性}}</description></pregen></pregens></module><module Class="XRL.CharacterBuilds.Qud.QudChooseStartingLocationModule"><locations><location ID="Joppa" Name="{{Y|乔帕}}" /><location ID="SaltMarshVillage" Name="{{G|盐沼}}&#10;村庄"><description>{{c|∙}} 在盐沼的一座随机村庄开始。
+          {{c|∙}} 村里有人传授采收。
+          {{c|∙}} 在昆虫和鱼类中的声望各提高 50 点。
+          {{c|∙}} 开局有一双{{g|鳄{{G|皮}}软鞋}}。</description></location><location ID="SaltDuneVillage" Name="{{Y|盐丘}}&#10;村庄"><description>{{c|∙}} 在盐丘的一座随机村庄开始。
+          {{c|∙}} 村里有人传授断食之道。
+          {{c|∙}} 在爬行动物中的声望提高 100 点。
+          {{c|∙}} 开局有一面{{Y|伊萨{{r|沙}}里}}旗帜。</description></location><location ID="DesertCanyonsVillage" Name="{{W|沙漠峡谷}}&#10;村庄"><description>{{c|∙}} 在沙漠峡谷的一座随机村庄开始。
+          {{c|∙}} 村里有人传授荒野跋涉。
+          {{c|∙}} 在马科动物、陆龟和藤蔓中的声望各提高 50 点。</description></location><location ID="HillsVillage" Name="{{Y|丘陵}}&#10;村庄"><description>{{c|∙}} 在丘陵的一座随机村庄开始。
+          {{c|∙}} 村里有人传授屠宰。
+          {{c|∙}} 在隐士中的声望提高 100 点。
+          {{c|∙}} 开局有一条{{r|染血}}的颈环。</description></location><location ID="JoppaTutorial" Name="一座下沉的商队驿站" /></locations></module></embarkmodules>

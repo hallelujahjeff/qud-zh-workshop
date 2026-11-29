@@ -5,6 +5,7 @@ using System.Linq;
 using System.Xml.Linq;
 using ConsoleLib.Console;
 using Genkit;
+using HallelujahJeff.QudZhWorkshopProbe;
 using HarmonyLib;
 using HistoryKit;
 using Newtonsoft.Json;
@@ -190,6 +191,7 @@ internal static partial class QuestPreviewProbe
                     "A reviewed title failed decoration or English fallback: " + original + " / " + display);
             }
             Check(ornaments.SetEquals(new[] { "", "volume", "edition", "complete" }), "Generation did not exercise all four title decorations.");
+            VerifyRestoredMarkovTitles(chinese, gameData);
 
             const string rawPlural = "=spice:cooking.cookbooks.focalName.!random|plural=";
             const string rawNormal = "=spice:cooking.cookbooks.focalName.!random=";
@@ -299,6 +301,64 @@ internal static partial class QuestPreviewProbe
         }
         System.Console.WriteLine("Cookbook titles: 192 original Markov titles, 144 focal books, all decorations and random streams.");
         return mealTitle;
+    }
+
+    private static void VerifyRestoredMarkovTitles(bool chinese, string gameData)
+    {
+        const string raw = "The Logs and Personal Notes I Authored";
+        const string localized = "夜里的盐路";
+        var saved = (XRLCore.DataPath, MarkovBook.CorpusData, Stat.Rand, Stat.Rnd, Stat.Rnd2, Stat.Rnd4, Stat.Rnd5, Calc.R);
+        var rng = Enumerable.Range(1, 6).Select(seed => new Random(seed)).ToArray();
+        try
+        {
+            XRLCore.DataPath = gameData;
+            MarkovBook.CorpusData = new Dictionary<string, MarkovChainData>();
+            (Stat.Rand, Stat.Rnd, Stat.Rnd2, Stat.Rnd4, Stat.Rnd5, Calc.R) = (rng[0], rng[1], rng[2], rng[3], rng[4], rng[5]);
+            GameObject Restored(string title, string corpus)
+            {
+                var owner = CookbookObject("restored title fixture", title);
+                owner.AddPart(new MarkovBook { ParentObject = owner, Title = title, BookSeed = 871, BookCorpus = corpus },
+                    DoRegistration: false);
+                return owner;
+            }
+            foreach (var (title, expected) in new[]
+            {
+                (raw, localized),
+                (raw + ", Vol. IX", "《夜里的盐路》，第 9 卷"),
+                ("《" + raw + "》，第 IX 卷", "《夜里的盐路》，第 9 卷"),
+                (raw + ", 21st Edition", "《夜里的盐路》，第 21 版"),
+                ("《" + raw + "》，第 2nd 版", "《夜里的盐路》，第 2 版"),
+                (raw + ": Unabridged: Unabridged", "夜里的盐路（完整版）"),
+                ("《" + raw + "》：足本: Unabridged", "夜里的盐路（完整版）"),
+            })
+            {
+                var owner = Restored(title, FixtureCorpus);
+                var book = owner.GetPart<MarkovBook>();
+                string display = chinese ? expected : title;
+                var inventory = new DescriptionBuilder { Object = owner, Color = "Y" };
+                inventory.AddBase(title);
+                Check(MarkovReadDisplayPatch.Title(book) == display
+                    && inventory.ToString().Contains(display, StringComparison.Ordinal)
+                    && MarkovTitleText.BookName(owner, "player's title") == "player's title"
+                    && book.Title == title && owner.Render.DisplayName == title && book.BookSeed == 871
+                    && book.BookCorpus == FixtureCorpus && book.Sentence == null && book.Pages == null,
+                    "The restored Markov title, source data or display surfaces changed: " + title + " / " + MarkovReadDisplayPatch.Title(book));
+            }
+            Check(MarkovBook.CorpusData.Count == 0 && ReferenceEquals(Stat.Rand, rng[0]) && ReferenceEquals(Stat.Rnd, rng[1])
+                && ReferenceEquals(Stat.Rnd2, rng[2]) && ReferenceEquals(Stat.Rnd4, rng[3]) && ReferenceEquals(Stat.Rnd5, rng[4])
+                && ReferenceEquals(Calc.R, rng[5]) && rng.Select(random => random.Next())
+                    .SequenceEqual(Enumerable.Range(1, 6).Select(seed => new Random(seed).Next())),
+                "Displaying a restored book loaded its corpus or consumed gameplay randomness.");
+            MarkovBook.CorpusData[FixtureCorpus] = new MarkovChainData();
+            Check(MarkovTitleText.BookName(Restored(raw, FixtureCorpus), raw) == raw
+                && MarkovTitleText.BookName(Restored(raw, "OtherCorpus.json"), raw) == raw,
+                "A restored book from an unsupported corpus was translated.");
+        }
+        finally
+        {
+            (XRLCore.DataPath, MarkovBook.CorpusData, Stat.Rand, Stat.Rnd, Stat.Rnd2, Stat.Rnd4, Stat.Rnd5, Calc.R) = saved;
+        }
+        Console.WriteLine("Restored Markov titles: reported save title, both stock decoration forms, original book fields, and untouched RNG.");
     }
 
     private static string MarkovTitleDecoration(string title)

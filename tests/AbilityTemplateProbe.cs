@@ -18,6 +18,7 @@ using XRL.UI;
 using XRL.World;
 using XRL.World.Conversations;
 using XRL.World.Conversations.Parts;
+using XRL.World.Effects;
 using XRL.World.Parts;
 using XRL.World.Parts.Mutation;
 using XRL.World.Parts.Skill;
@@ -180,6 +181,7 @@ internal static partial class QuestPreviewProbe
         Check(chinese ? running.Contains("150") && !running.Contains("Multiplier") : running == beforeRunning,
             "The movement multiplier lost its non-default branch: " + running);
         Record("movement branch", "CommandToggleRunning", running);
+        VerifyMovementAbilityModifiers(chinese, Record);
         VerifyAbilityTemplateBindings(chinese, Record);
         string bundled = Path.Combine(Path.GetDirectoryName(overlay), "QudZhBase.Strings.zh.xml");
         if (File.Exists(bundled))
@@ -188,6 +190,59 @@ internal static partial class QuestPreviewProbe
         File.WriteAllLines(auditPath, audit);
         System.Console.WriteLine($"Native abilities: {rows.Length} changed descriptions, {fixedRows.Length} fixed renders, "
             + "188 stable commands, registered and refreshed descriptions, numeric and optional bindings passed.");
+    }
+
+    private static void VerifyMovementAbilityModifiers(bool chinese, Action<string, string, string> record)
+    {
+        var actor = new GameObject();
+        GC.SuppressFinalize(actor);
+        actor.AddPart(new ActivatedAbilities { _ParentObject = actor }, DoRegistration: false);
+        var flight = actor.Abilities.AddAbility("Flight", "FixtureFly", "Skills", Silent: true);
+        var wings = new Wings { ParentObject = actor, FlightActivatedAbilityID = flight, appliedJumpBonus = 1, appliedChargeBonus = 2 };
+        actor.AddPart(wings, DoRegistration: false);
+        actor.SetIntProperty("ChargeRangeModifier", 2);
+
+        void VerifyRange(string command, Action<StatCollector> collect, string range, int bonus)
+        {
+            var stats = new StatCollector { mode = "ability " + command };
+            collect(stats);
+            string display = Template.Get("ActivatedAbility", command).Build(stats);
+            string expected = chinese ? $"受双翼影响，范围提高 {bonus}。" : $"Range increased by {bonus} due to wings.";
+            Check(stats.Get("Range") == range && display.Contains(expected), "A wings range bonus changed: " + display);
+            record("wings range modifier", command, display);
+        }
+        VerifyRange("CommandAcrobaticsJump", new Acrobatics_Jump { ParentObject = actor }.CollectStats, "3", 1);
+        VerifyRange("CommandMeleeCharge", new Tactics_Charge { ParentObject = actor }.CollectStats, "2-5", 2);
+
+        const string sprint = "CommandToggleRunning";
+        var sprintStats = new StatCollector { mode = "ability " + sprint };
+        RunningTemplateValues()(sprintStats);
+        float multiplier = Running.GetMovespeedMultiplier(actor, stats: sprintStats);
+        string sprintText = Template.Get("ActivatedAbility", sprint).Build(sprintStats);
+        string wingSource = wings.GetDisplayName() + " " + wings.GetMutationTerm();
+        string sprintChange = chinese ? "移动速度倍率提高 20%" : "Move speed multiplier increased by 20% due to " + wingSource;
+        Check(Math.Abs(multiplier - 2.4f) < 0.001f && sprintStats.Get("Multipler") == "140"
+            && sprintText.Contains(sprintChange) && (!chinese || sprintText.Contains("双翼") && !sprintText.Contains("Move speed multiplier")),
+            "The sprint description changed the wings bonus or left its label untranslated: " + sprintText);
+        record("wings sprint modifier", sprint, sprintText);
+
+        foreach (var (skill, name, translated) in new (BaseSkill, string, string)[]
+        {
+            (new Endurance_Longstrider(), "Longstrider", "长足行者"),
+            (new Discipline_Conatus(), "Conatus", "奋生力"),
+        })
+        {
+            var runner = new GameObject();
+            GC.SuppressFinalize(runner);
+            skill.ParentObject = runner;
+            AccessTools.Field(typeof(BaseSkill), "_Entry").SetValue(skill, new PowerEntry { Name = name, BaseDisplayName = translated });
+            runner.AddPart(skill, DoRegistration: false);
+            var stats = new StatCollector { mode = "ability CommandToggleRunning" };
+            int duration = GetSprintDurationEvent.GetFor(runner, 10, Stats: stats);
+            Check(duration == 20 && stats.Get("Duration") == "20" && stats.postfix.Contains(chinese ? translated + "技能" : name + " skill"),
+                "A sprint skill bonus changed: " + stats.postfix);
+            record("sprint duration modifier", name, stats.postfix);
+        }
     }
 
     private static void VerifySunderAbilityRange(bool chinese, GameObject actor, string directory)

@@ -5,10 +5,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Linq;
     using System.Reflection;
     using System.Reflection.Emit;
+    using ConsoleLib.Console;
+    using Genkit;
     using HarmonyLib;
     using HistoryKit;
     using XRL.Annals;
     using XRL.Language;
+    using XRL.Names;
+    using XRL.UI;
     using XRL.World;
     using XRL.World.Capabilities;
     using XRL.World.Text;
@@ -32,6 +36,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             .Single(method => method.Name == nameof(ItemNaming.NameItem) && method.ReturnType == typeof(bool?));
         private static readonly MethodInfo CommitMethod = AccessTools.GetDeclaredMethods(typeof(ItemNaming))
             .Single(method => method.Name == nameof(ItemNaming.NameItem) && method.ReturnType == typeof(bool));
+        private static readonly MethodInfo CultureMethod = AccessTools.GetDeclaredMethods(typeof(NameMaker))
+            .Single(method => method.Name == nameof(NameMaker.MakeName) && method.ReturnType == typeof(string));
         private delegate string NameGenerator(GameObject item, GameObject owner, GameObject kill,
             GameObject influence, string zone, ref string element, ref string type);
         private static readonly NameGenerator Generate = AccessTools.MethodDelegate<NameGenerator>(GeneratorMethod);
@@ -58,21 +64,69 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             ref string element, ref string type, out string display)
         {
             display = null;
-            if (!QuestText.IsChinese || HistoricSpice.root?["nativeTemplateReview"] == null)
+            if (!QuestText.IsChinese)
                 return Generate(item, owner, kill, influence, zone, ref element, ref type);
+            if (HistoricSpice.root?["nativeTemplateReview"] == null)
+            {
+                string raw = Generate(item, owner, kill, influence, zone, ref element, ref type);
+                display = ChineseName(null, raw);
+                return raw;
+            }
             var previous = legacyName;
             var current = new LegacyName();
             legacyName = current;
             try
             {
                 string result = Generate(item, owner, kill, influence, zone, ref element, ref type);
-                display = current.Display;
+                display = ChineseName(current.Display, result);
                 return result;
             }
             finally
             {
                 legacyName = previous;
             }
+        }
+
+        private static string Cultural(GameObject entity, string genotype, string subtype, string species, string culture,
+            string faction, string region, string gender, List<string> mutations, string tag, string special, string type,
+            Dictionary<string, string> context, bool failureOkay, bool specialFaildown, bool? honorific, bool? epithet,
+            out string display)
+        {
+            string raw = LairNameRun.Capture(() => NameMaker.MakeName(entity, genotype, subtype, species, culture, faction,
+                region, gender, mutations, tag, special, type, context, failureOkay, specialFaildown, honorific, epithet),
+                out string localized);
+            display = QuestText.IsChinese ? ChineseName(localized, raw) : null;
+            return raw;
+        }
+
+        private static string ChineseName(string display, string raw)
+        {
+            string plain = ColorUtility.StripFormatting(display ?? raw ?? "");
+            if (plain.Any(c => c is >= '\u3400' and <= '\u9fff')
+                && !plain.Any(c => c is >= 'a' and <= 'z' or >= 'A' and <= 'Z'))
+                return display ?? raw;
+            // Unreviewed proper names still get a repeatable Chinese display with no additional draws.
+            const string first = "阿贝丹德恩法格赫卡黎玛纳欧萨塔维";
+            const string middle = "安波达尔菲加凯兰洛梅缪宁佩瑞索提";
+            const string last = "艾本多凡歌吉寇利伦曼诺帕瑟托亚泽";
+            uint hash = Hash.FNV1A32(raw ?? plain);
+            return string.Concat(first[(int)(hash & 15)], middle[(int)((hash >> 4) & 15)], last[(int)((hash >> 8) & 15)]);
+        }
+
+        private static string Reference(string raw)
+        {
+            string source = NarrativeDisplayPatch.Reference(NativeParameterReplacers.StripRoundMarks(raw));
+            if (source == null)
+                return ChineseName(null, raw);
+            string projected = PlaceText.PresentDecorated(source);
+            if (projected == source)
+            {
+                string plain = ColorUtility.StripFormatting(source);
+                if (plain.StartsWith("the ", StringComparison.OrdinalIgnoreCase))
+                    plain = plain.Substring(4);
+                projected = LairNameText.Terrain(PlaceText.Present(plain));
+            }
+            return ChineseName(projected, source);
         }
 
         private static string Record(SpiceDraws draws, Func<string> stock, Func<string> review = null)
@@ -113,7 +167,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return HistoricStringExpander.ExpandString(input, random);
             return Record(legacyName.LocationDraws, () => HistoricStringExpander.ExpandString(input, random),
                 () => template.StartReplace().AddSpiceVariable("$element", element).AddSpiceVariable("$itemType", type)
-                    .SetArgument("region", region, Silent: true).ToString());
+                    .SetArgument("region", Reference(region), Silent: true).ToString());
         }
 
         private static string ExpandHistory(string input, HistoricEntitySnapshot entity, History history,
@@ -123,8 +177,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return HistoricStringExpander.ExpandString(input, entity, history, vars, random);
             string element = vars["*element*"];
             string type = vars["*itemType*"];
-            var creature = new GenderedNoun(NarrativeDisplayPatch.Reference(NativeParameterReplacers.StripRoundMarks(actor)),
-                Gender.Get("neuter"), Proper: true);
+            var creature = new GenderedNoun(Reference(actor), Gender.Get("neuter"), Proper: true);
             // The legacy API drops the starred item and element bindings. Only those missing
             // draws can come from the isolated replay. The live history still selects the frame.
             var draws = new SpiceDraws(pool => pool == $"spice.itemTypes.{type}.!random"
@@ -295,6 +348,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             int[] generate = Calls(code, GeneratorMethod);
             int[] commit = Calls(code, CommitMethod);
+            int[] cultural = Calls(code, CultureMethod);
             int color = code.FindIndex(op => op.operand is MethodInfo method && method.DeclaringType == typeof(XRL.UI.Popup)
                 && method.Name == "ShowColorPicker");
             int colorLiteral = code.FindIndex(op => op.LoadsConstant(ColorPrefix));
@@ -315,7 +369,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     return code;
                 prompts.Add((at, keys[i]));
             }
-            if (generate.Length != 2 || commit.Length != 1 || color <= 0 || !code[color - 1].IsLdloc()
+            if (generate.Length != 2 || commit.Length != 1 || cultural.Length != 6 || color <= 0 || !code[color - 1].IsLdloc()
                 || colorPrompt <= 0 || colorPrompt >= color)
                 return code;
             var translated = generator.DeclareLocal(typeof(string));
@@ -329,6 +383,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             ReplaceCall(code, generate[0], nameof(Generated), new CodeInstruction(OpCodes.Ldloca, translated));
             foreach (var (at, key) in prompts.OrderByDescending(prompt => prompt.At))
                 Insert(code, at, new CodeInstruction(OpCodes.Ldstr, key), CodeInstruction.Call(typeof(ItemNamingDisplayPatch), nameof(Menu)));
+            foreach (int call in Calls(code, CultureMethod).Reverse())
+                ReplaceCall(code, call, nameof(Cultural), new CodeInstruction(OpCodes.Ldloca, translated));
             return code;
         }
 
@@ -336,15 +392,19 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             int color = code.FindIndex(op => op.Calls(AccessTools.Method(typeof(QudHistoryHelpers), nameof(QudHistoryHelpers.Ansify))));
             int store = color < 0 ? -1 : code.FindIndex(color + 1, op => op.opcode == OpCodes.Starg || op.opcode == OpCodes.Starg_S);
+            int other = store < 0 ? -1 : code.FindIndex(store + 1, op => op.opcode == OpCodes.Starg || op.opcode == OpCodes.Starg_S);
             var phrases = new[] { ("You name ", nameof(Named)), ("You named ", nameof(Journal)),
                 (MuralPrefix, nameof(Mural)), (GospelPrefix, nameof(Gospel)) };
             var messages = phrases.Select(phrase => (Index: code.FindIndex(op => op.LoadsConstant(phrase.Item1)), Hook: phrase.Item2))
                 .Select(phrase => (At: phrase.Index < 0 ? 0 : AfterConcat(code, phrase.Index), phrase.Hook)).ToArray();
-            if (store < 0 || messages.Any(message => message.At <= store) || messages.Select(message => message.At).Distinct().Count() != 4)
+            if (other != store + 5 || store < 0 || !Equals(code[store].operand, code[other].operand)
+                || messages.Any(message => message.At <= other + 1) || messages.Select(message => message.At).Distinct().Count() != 4)
                 return code;
             foreach (var (at, hook) in messages.OrderByDescending(message => message.At))
                 Insert(code, at, CodeInstruction.LoadArgument(2), CodeInstruction.Call(typeof(ItemNamingDisplayPatch), hook));
-            Insert(code, store, CodeInstruction.Call(typeof(ItemNamingDisplayPatch), nameof(ColoredName)));
+            Insert(code, other + 1, CodeInstruction.LoadArgument(2),
+                CodeInstruction.Call(typeof(ItemNamingDisplayPatch), nameof(ColoredName)),
+                new CodeInstruction(code[store].opcode, code[store].operand));
             return code;
         }
 
@@ -380,6 +440,25 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (outlet > 0 && outlet < code.Count)
                 Insert(code, outlet, CodeInstruction.LoadArgument(0),
                     CodeInstruction.Call(typeof(ItemNamingDisplayPatch), nameof(BestowedQualities)));
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(Popup), "SetupColorPickers")]
+    internal static class ItemNamingColorLabelPatch
+    {
+        internal static string Label(string original)
+            => QuestText.IsChinese && original != null && ItemNamingColors.Labels.TryGetValue(original, out string display)
+                ? display : original;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var getter = AccessTools.DeclaredMethod(typeof(IMarkupShader), nameof(IMarkupShader.GetDisplayName));
+            var sites = Enumerable.Range(0, code.Count).Where(index => code[index].Calls(getter)).ToArray();
+            if (sites.Length == 4)
+                foreach (int site in sites.Reverse())
+                    code.Insert(site + 1, CodeInstruction.Call(typeof(ItemNamingColorLabelPatch), nameof(Label)));
             return code;
         }
     }

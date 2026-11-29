@@ -123,6 +123,12 @@ def generate(release, catalog, stock_data):
                     revised=stasis_name is not None or stat_boost is not None or force_knife)
                 break
 
+    for raw, value in (
+        ("Move speed multiplier", "移动速度倍率"), ("springing effect", "弹跳效果"),
+        ("Range", "范围"), ("wings", "双翼"), ("SkillSource", "=name=技能"),
+    ):
+        add("StatChange", "StatChange:" + raw, value)
+
     for identity, raw, localized in (
         ("Intelligence", "intelligence", "智力"), ("Intelligence", "Intelligence", "智力"),
         ("Toughness", "坚韧", STAT_TERMS["Toughness"]), ("Willpower", "意志力", STAT_TERMS["Willpower"]),

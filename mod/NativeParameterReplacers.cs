@@ -211,10 +211,17 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         };
 
         [VariablePostProcessor(new[] { "reviewZhSaveStat" })]
-        public static string SaveStat(VariableContext context)
+        public static string SaveStat(VariableContext context) => SaveStatName(context.Value.ToString());
+
+        internal static string SaveStatName(string id)
+            => !string.IsNullOrEmpty(id) && StatisticBlueprint.TryGet(id, out var stat) ? stat.DisplayName ?? id : id;
+
+        [VariablePostProcessor(new[] { "reviewZhSaveCause" })]
+        public static string SaveCause(VariableContext context)
         {
-            string id = context.Value.ToString();
-            return id.Length > 0 && StatisticBlueprint.TryGet(id, out var stat) ? stat.DisplayName ?? id : id;
+            string cause = context.Value.ToString();
+            return cause.Length != 0 && ScopedStringLoadPatch.TryGet("QudL10n.DebugTools.SavingThrowCause", cause, out string text)
+                ? text : cause;
         }
 
         [VariableReplacer(new[] { "reviewZhEquipmentStat" })]

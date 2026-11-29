@@ -17,12 +17,24 @@ STRATEGY = "existing_parameterized_template"
 MERGED_STRINGS = "Strings.zh.xml"
 BODY_SLOTS = "HallelujahJeff.QudZh.BodySlots"
 BODY_SLOTS_SHA256 = "c18ffd52cf14b6197e0480473b012e58c1d5adc678760a2cd293dda6460cc1b0"
+SAVE_DEBUG_CONTEXTS = {"Stat MakeSave SavingThrowDebug", "Stat RollSave SavingThrowDebug"}
+SAVE_CAUSE = "QudL10n.DebugTools.SavingThrowCause"
+SAVE_CAUSES = {
+    "Disease": "疾病",
+    "Disarm": "缴械",
+    "Injected Damaging Poison": "注入的伤害性毒液",
+    "Knockdown": "击倒",
+    "Poison": "毒素",
+    "Stun": "眩晕",
+    "StunningForce Stun": "震慑力场造成的眩晕",
+}
 ZONE_ENTRY_TITLES = {"ZoneManager MessageLog Entering Zone (Joppa)", "ZoneManager MessageLog Entering Zone (not Joppa)"}
 ZONE_ENTRY_NOTES = "ZoneManager MessageLog Entering Zone - Zone has notes"
 ZONE_NAME_CONTEXTS = {"ZoneManager Zone Name, " + part for part in (
     "append context without articles", "append surface level", "append strata level",
 )}
 SUBSTITUTIONS = {
+    **{context: ("=vscause|wrap:", "=vscause|reviewZhSaveCause|wrap:") for context in SAVE_DEBUG_CONTEXTS},
     "InventoryItemConvertor VerbedAnObject WithList": ("=all.andList=", "=all.reviewZhProducts="),
     "Physics AccelerateInternal knocked message": ("=dir.to.the.direction|", "=dir.reviewZhToward|"),
     "Inventory take from direction": ("=direction.from.the.direction=", "=direction.reviewZhFromDirection="),
@@ -385,5 +397,7 @@ def generate(merged, release, audit, native_review, catalog):
             ET.SubElement(root, "string", attrs)
             appended.add(key)
     root.extend(support_entries(inputs))
+    for cause, text in SAVE_CAUSES.items():
+        ET.SubElement(root, "string", Context=SAVE_CAUSE, ID=cause, Value=text, QudL10nScoped="true")
 
     return ET.tostring(root, encoding="utf-8", xml_declaration=True), len(seen_sites), len(appended)

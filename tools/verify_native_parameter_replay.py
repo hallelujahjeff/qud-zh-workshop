@@ -13,7 +13,7 @@ from xml.etree import ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 from catalogs.native_template_catalog import (COLLISION_NOTICES, REALITY_FAILURE, SHORT_CIRCUIT, STATIC_SUPPORT_CONTEXTS, THORN_NOTICES,
-                                     ZONE_ENTRY_NOTES, ZONE_ENTRY_TITLES, ZONE_NAME_CONTEXTS, source_index)
+                                     SAVE_DEBUG_CONTEXTS, ZONE_ENTRY_NOTES, ZONE_ENTRY_TITLES, ZONE_NAME_CONTEXTS, source_index)
 from catalogs.upstream_lookup_catalog import TEMPERATURE_REACHED
 from catalogs.ability_status_catalog import SCOPE as STATUS_SCOPE
 from catalogs.ability_lifecycle_catalog import SCOPE as ABILITY_SCOPE, TUTORIAL_APPENDIX
@@ -491,6 +491,9 @@ def verify(game, merged, review, audit, out, payload):
     fixtures = [case for case in archive_cases if (case["context"], case["id"]) in fields
                 and case["context"] not in runtime_only and (case["context"], case["id"]) not in typed_runtime]
     for index, case in enumerate(fixtures):
+        if case["context"] in SAVE_DEBUG_CONTEXTS and "|reviewZhSaveCause|" in fields[case["context"], case["id"]]:
+            expected = case["expected"].replace("对抗Poison", "对抗毒素").replace("对抗Stun", "对抗眩晕")
+            fixtures[index] = case = dict(case, expected=expected)
         if case["context"] == TONGUE:
             # The archived generic rendering subjects have no Body, so the stock slot falls back to "body".
             fixtures[index] = case = dict(case, expected=case["expected"].replace("的脸上长出了", "的躯干长出了"))

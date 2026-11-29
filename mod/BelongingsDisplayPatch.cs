@@ -16,7 +16,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Text;
 
     [HarmonyPatch]
-    internal static class MotorizedTreadsCardinalDescriptionPatch
+    internal static class BodyPartDescriptionDisplayPatch
     {
         private static IEnumerable<MethodBase> TargetMethods()
         {
@@ -27,9 +27,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal static string DisplayDescription(BodyPart part)
         {
             string raw = part.Description;
-            if (QuestText.IsChinese && raw == "Lower Body"
+            if (!QuestText.IsChinese)
+                return raw;
+            if (raw == "Lower Body"
                 && part.Cybernetics?.GetPart<CyberneticsMotorizedTreads>() is { } treads && part.Manager == treads.ChangesManagerID)
                 return Strings._S("BodyPart Motorized Treads Lower Body Description", raw);
+            if (raw == "Worn around Wings" && part.Type == "Back" && string.IsNullOrEmpty(part.DescriptionPrefix)
+                && part.DefaultBehavior?.GetStringProperty("TemporaryDefaultBehavior") == "Wings")
+                return Strings._S("Wings body part description default", raw);
             return raw;
         }
 
@@ -43,7 +48,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (sites.Length == 1)
             {
                 code[sites[0]].opcode = OpCodes.Call;
-                code[sites[0]].operand = AccessTools.DeclaredMethod(typeof(MotorizedTreadsCardinalDescriptionPatch), nameof(DisplayDescription));
+                code[sites[0]].operand = AccessTools.DeclaredMethod(typeof(BodyPartDescriptionDisplayPatch), nameof(DisplayDescription));
             }
             return code;
         }

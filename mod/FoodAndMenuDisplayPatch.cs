@@ -655,7 +655,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             .Select(type => AccessTools.DeclaredMethod(type, nameof(Titles.HandleEvent), new[] { typeof(GetDisplayNameEvent) }));
 
         private static string Present(GetDisplayNameEvent display, string title)
-            => display.ForSort ? title : SocialRoleDisplayPatch.Title(title);
+            => display.ForSort ? title : display.Context != "LairName" && display.Object?.GetIntProperty("LairOwner") > 0
+                ? SocialRoleDisplayPatch.Title(LairNameText.LegendaryTitle(title)) : SocialRoleDisplayPatch.Title(title);
 
         private static void AddTitle(GetDisplayNameEvent display, string title, int order)
         {

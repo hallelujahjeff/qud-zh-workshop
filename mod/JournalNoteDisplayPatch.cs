@@ -21,6 +21,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal const string TabScope = "QudL10n Journal Tab";
         private const string Caravan = "A {{w|dromad}} caravan";
         private const string Maqqom = "The Palladium Reef was once called Maqqom Yd, the Place outside Itself.";
+        private const string Tzimtzlum = "There exists a pocket dimension known as {{O|Tzimtzlum}}.";
 
         internal static string ObservationTab()
             => Strings._S(TabScope, JournalScreen.STR_OBSERVATIONS);
@@ -35,6 +36,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return Strings._S("QudL10n.TMP-G300-030-DROMAD-NOTE", source);
             if (entry is JournalObservation && entry.ID == "MaqqomYd" && source == Maqqom)
                 return Strings._S("QudL10n.RightPanelLog.LOC-000184", source);
+            if (entry is JournalObservation { ID: "$Tzimtzlum", Category: "Dimensions" } && source == Tzimtzlum)
+                return Strings._S("DimensionManager Journal Observation", source);
             return source;
         }
     }

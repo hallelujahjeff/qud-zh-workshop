@@ -229,6 +229,8 @@ internal static partial class QuestPreviewProbe
                 }, mod, standaloneOnly: true);
                 WithProbeStringLayer(chinese, () => new[] { nativeStrings, catalogPath }, () =>
                 {
+                    VerifyTerminalDimensionInsight(chinese, header);
+                    VerifyWingsEquipmentSlot(chinese, gameData);
                     VerifyArchivedAdaptiveScopeAndVehicle(chinese, auditDirectory, game);
                     VerifyArchivedNavigationAndWeaponRules(chinese, auditDirectory);
                     VerifyArchivedEquipChargeRules(chinese, auditDirectory);
@@ -865,6 +867,7 @@ internal static partial class QuestPreviewProbe
         {
             roots["naming"] = new List<DataFile> { new DataFile { Path = namingPath } };
             AccessTools.Method(typeof(NameStyles), "Init").Invoke(null, null);
+            VerifyLocalizedLairNames(chinese, fields[1], mapCache);
             game.StringGameState = new Dictionary<string, string>();
             foreach (string name in styles)
             {
@@ -967,6 +970,112 @@ internal static partial class QuestPreviewProbe
                 fields[i].SetValue(null, previous[i]);
             game.StringGameState = oldNames;
             The.Player.IntProperty = oldInt;
+        }
+    }
+
+    private static void VerifyLocalizedLairNames(bool chinese, FieldInfo styleList, FieldInfo mapCache)
+    {
+        var finder = AccessTools.DeclaredMethod(typeof(LocationFinder), nameof(LocationFinder.TriggerFind));
+        var adapter = AccessTools.DeclaredMethod(typeof(LairDiscoveryNamePatch), "Present");
+        Check(PatchProcessor.GetCurrentInstructions(finder).Count(op => op.Calls(adapter)) == 1,
+            "Lair discovery did not bind the localized map note to the original argument.");
+        const string savedTitle = "{{M|Ja凝胶xiwillowrislaunthewort ， legendary 曲豆}}的巢穴";
+        var oldNote = new JournalMapNote { ID = "lair-fixture-legacy", Text = savedTitle, Category = "Lairs" };
+        mapCache.SetValue(oldNote, savedTitle + "\nfixture");
+        string expected = chinese ? "{{M|传奇曲豆「Ja凝胶xiwillowrislaunthewort」}}的巢穴" : savedTitle;
+        Check(oldNote.GetDisplayText() == expected + "\nfixture" && oldNote.Text == savedTitle && !oldNote.Revealed
+            && (string)adapter.Invoke(null, new object[] { savedTitle, oldNote }) == expected,
+            "The old lair name, cache, or discovery argument was not preserved correctly.");
+
+        var saved = (styleList.GetValue(null), Gender.Genders, Gender.DefaultNeuter, Stat.Rnd, Stat.Rand);
+        try
+        {
+            Gender.Genders = new StringMap<Gender> { ["neuter"] = Gender.DefaultNeuter = new Gender("neuter") };
+            foreach (var (name, culture) in new[] { ("Plant", "Plant"), ("Baboon", "Baboon"), ("Snapjaw", "Snapjaw"),
+                ("Fungus", "Fungal"), ("Bird", "Bird"), ("Issachari", "Issachari") })
+            {
+                NameStyle style = NameStyles.NameStyleTable[name];
+                styleList.SetValue(null, new List<NameStyle> { style });
+                for (int seed = 0; seed < 24; seed++)
+                {
+                    void Reset()
+                    {
+                        Stat.Rnd = new Random(seed + 607);
+                        Stat.Rand = new Random(seed + 941);
+                    }
+                    Reset();
+                    string raw = style.Generate();
+                    var next = (Stat.Rnd.Next(), Stat.Rand.Next());
+                    List<NameInfix> stock = style.Infixes;
+                    if (chinese && name == "Plant")
+                        style.Infixes = stock.Concat(new[] { new NameInfix { Name = "凝胶", Weight = 200 } }).ToList();
+                    var overlay = style.Infixes;
+                    try
+                    {
+                        var owner = CookbookObject("lair fixture", "fixture creature");
+                        owner.GenderName = "neuter";
+                        owner.Physics = new Physics { ParentObject = owner };
+                        owner.SetStringProperty("Species", "fixture creature");
+                        owner.SetStringProperty("Culture", culture);
+                        owner.SetStringProperty("CreatureType", "fixture creature");
+                        owner.SetIntProperty("LairOwner", 1);
+                        Reset();
+                        string returned = owner.GiveProperName(Special: "Lair", SpecialFaildown: true);
+                        string display = LairNameRun.Display(owner, returned);
+                        Check(returned == raw && owner.DisplayNameBase == raw && (Stat.Rnd.Next(), Stat.Rand.Next()) == next
+                            && ReferenceEquals(style.Infixes, overlay),
+                            $"Lair generation changed the original name, pool or RNG for {name}/{seed}.");
+                        Check(chinese ? HasChinese(display) && !display.Any(c => c is >= 'a' and <= 'z' or >= 'A' and <= 'Z')
+                            : display == null, $"Unexpected lair display for {name}/{seed}: {display}");
+                        if (name == "Plant" && seed == 0 && chinese)
+                            VerifyGeneratedLairRecord(owner, raw, display, mapCache);
+                    }
+                    finally
+                    {
+                        style.Infixes = stock;
+                    }
+                }
+            }
+        }
+        finally
+        {
+            (Gender.Genders, Gender.DefaultNeuter, Stat.Rnd, Stat.Rand) = (saved.Item2, saved.Item3, saved.Item4, saved.Item5);
+            styleList.SetValue(null, saved.Item1);
+        }
+        Console.WriteLine("Lair names: 144 original names and next RNG values, canonical pool restoration, and legacy note presentation.");
+    }
+
+    private static void VerifyGeneratedLairRecord(GameObject owner, string raw, string display, FieldInfo mapCache)
+    {
+        const string world = "JoppaWorld";
+        var at = Location2D.Get(4, 4);
+        string surface = ZoneID.Assemble(world, at, 10);
+        string bottom = ZoneID.Assemble(world, at, 11);
+        string rawContext = raw + " ， legendary 曲豆的巢穴";
+        string rawTitle = "{{M|" + raw + " ， legendary 曲豆}}的巢穴";
+        var note = new JournalMapNote { ID = "lair-fixture-current", Category = "Lairs", ZoneID = surface, Text = rawTitle };
+        var game = The.Game;
+        var saved = (game.ZoneManager, game.StringGameState);
+        try
+        {
+            game.ZoneManager = new ZoneManager(game);
+            game.StringGameState = new Dictionary<string, string> { ["ZoneNameContext_" + surface] = rawContext };
+            owner.ID = "lair-fixture-owner";
+            game.ZoneManager.CachedObjects.Add(owner.ID, owner);
+            JournalAPI.MapNotes.Add(note);
+            var location = new GeneratedLocationInfo { ownerID = owner.ID, secretID = note.ID, targetZone = bottom, zoneLocation = at };
+            LairNameText.Record(location);
+            mapCache.SetValue(note, rawTitle);
+            Check(note.GetDisplayText() == "{{M|传奇曲豆「" + display + "」}}的巢穴"
+                && PlaceText.PresentDecorated(rawContext) == "传奇曲豆「" + display + "」的巢穴"
+                && LairNameText.Terrain("Desert canyon") == "沙漠峡谷"
+                && game.StringGameState["ZoneNameContext_" + surface] == rawContext && note.Text == rawTitle
+                && !note.Revealed, "Generated lair aliases did not reach the note and zone without altering their original state.");
+        }
+        finally
+        {
+            JournalAPI.MapNotes.Remove(note);
+            (game.ZoneManager, game.StringGameState) = saved;
         }
     }
 
@@ -2898,6 +3007,38 @@ internal static partial class QuestPreviewProbe
             shrineHasLiquid = false;
         }
         Console.WriteLine("Shrine liquids: missing-liquid popup with one to three colored names, order, cancel, choice and one-dram consumption.");
+    }
+
+    private static void VerifyTerminalDimensionInsight(bool chinese, string header)
+    {
+        const string raw = "There exists a pocket dimension known as {{O|Tzimtzlum}}.";
+        const string zh = "有一个袖珍维度名为{{O|茨姆茨卢姆}}。";
+        const string id = "$Tzimtzlum";
+        var observations = JournalAPI.Observations;
+        var index = JournalAPI.NotesByID;
+        try
+        {
+            JournalAPI.Observations = new List<JournalObservation>();
+            JournalAPI.NotesByID = new StringMap<IBaseJournalEntry>();
+            JournalAPI.AddObservation(raw, id, "Dimensions", id, new[] { "dimension" }, revealed: false, -1L);
+            var entry = JournalAPI.GetObservation(id);
+            string expected = chinese ? zh : raw;
+            ActivateTerminal(entry, header + expected);
+            Check(placeOutput[1].Channel == "journal" && placeOutput[1].Text.Contains(expected)
+                && NativeParameterReplacers.StripRoundMarks(entry.GetDisplayText()) == expected && entry.Text == raw,
+                "Terminal insight or the journal changed the stored dimension observation or left it untranslated.");
+
+            entry.Text = Strings._S("DimensionManager Journal Observation", raw);
+            entry.Forget();
+            ActivateTerminal(entry, header + expected);
+            Check(entry.Text == expected, "A newly generated dimension observation changed at display.");
+        }
+        finally
+        {
+            JournalAPI.Observations = observations;
+            JournalAPI.NotesByID = index;
+        }
+        Console.WriteLine("Terminal dimension insight: stored English and current observation, popup, journal, and English fallback.");
     }
 
     private static void ActivateTerminal(IBaseJournalEntry entry, string expected)
@@ -4837,6 +4978,53 @@ internal static partial class QuestPreviewProbe
         {
             fixture.UnpatchAll(fixture.Id);
         }
+    }
+
+    private static bool BuildWingsSlotEquipment(GameObjectBlueprint Blueprint, ref GameObject __result)
+    {
+        if (Blueprint.Name != "Wings")
+            return true;
+        __result = CookbookObject(Blueprint.Name, "wings");
+        __result.Physics = new Physics { ParentObject = __result };
+        return false;
+    }
+
+    private static void VerifyWingsEquipmentSlot(bool chinese, string gameData)
+    {
+        const string raw = "Worn around Wings";
+        const string zh = "穿戴于翅膀部位";
+        using var reader = System.Xml.XmlReader.Create(Path.Combine(gameData, "ObjectBlueprints", "Items.xml"),
+            new System.Xml.XmlReaderSettings { CheckCharacters = false });
+        var source = XElement.Load(reader)
+            .Elements("object").Single(node => (string)node.Attribute("Name") == "Wings");
+        var blueprint = new GameObjectBlueprint { Name = "Wings", Tags = source.Elements("tag")
+            .ToDictionary(tag => (string)tag.Attribute("Name"), tag => (string)tag.Attribute("Value") ?? "") };
+        string slotType = (string)source.Elements("part").Single(part => (string)part.Attribute("Name") == "Armor").Attribute("WornOn");
+        Check(blueprint.GetTag("PartDescription") == raw && slotType == "Back", "The stock Wings slot settings changed.");
+        var actor = CookbookObject("Wings slot fixture", "fixture traveler");
+        var body = new Body { ParentObject = actor };
+        var back = new BodyPart(slotType, "back", "back", body) { IgnorePosition = true };
+        body._Body = new BodyPart("Body", "body", "body", body) { Parts = new List<BodyPart> { back } };
+        var mutation = new XRL.World.Parts.Mutation.Wings { ParentObject = actor };
+        AccessTools.Field(mutation.GetType(), "_Blueprint").SetValue(mutation, blueprint);
+        var fixture = new Harmony("qudzh.verify.wings.slot");
+        var allocate = typeof(GameObject).GetMethods().Single(method => method.Name == nameof(GameObject.Create)
+            && method.GetParameters().FirstOrDefault()?.ParameterType == typeof(GameObjectBlueprint));
+        fixture.Patch(allocate, prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(BuildWingsSlotEquipment)));
+        try { mutation.OnRegenerateDefaultEquipment(body); }
+        finally { fixture.UnpatchAll(fixture.Id); }
+
+        var restored = new BodyPart(back.Type, raw, back.Name, body) { IgnorePosition = true, _DefaultBehavior = back.DefaultBehavior };
+        string expected = chinese ? zh : raw;
+        foreach (var slot in new[] { back, restored })
+            Check(ColorUtility.StripFormatting(slot.GetCardinalDescription()) == expected
+                && ColorUtility.StripFormatting(slot.GetOrdinalDescription()) == expected
+                && ColorUtility.StripFormatting(BelongingsDisplayPatch.DetailedSlot(slot)) == expected
+                && slot.Description == raw && slot.Name == "back" && slot.Type == "Back", "The Wings slot lost its label or stored identity.");
+        restored._DefaultBehavior = null;
+        Check(ColorUtility.StripFormatting(BelongingsDisplayPatch.DetailedSlot(restored)) == raw,
+            "A slot outside the Wings mutation acquired its equipment label.");
+        Console.WriteLine("Wings equipment slot: original regeneration and saved slot values, with cardinal, ordinal and equipment display.");
     }
 
     private static void VerifyBelongingsDisplay(bool chinese, string catalog, string workshop)

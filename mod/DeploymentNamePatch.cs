@@ -28,7 +28,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 && builder.TryGetValue(raw, out int order))
             {
                 string sludge = SludgeDisplayText.Name(item, raw);
-                string label = sludge != null && display.NoColor ? Markup.Strip(sludge) : sludge ?? GeneratedObjectText.Name(item, raw);
+                string lair = display.Context == "LairName" ? null : LairNameRun.Display(item, raw);
+                string label = lair ?? (sludge != null && display.NoColor ? Markup.Strip(sludge) : sludge ?? GeneratedObjectText.Name(item, raw));
                 if (label != null)
                     display.ReplacePrimaryBase(label, order - 10);
             }

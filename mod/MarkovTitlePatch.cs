@@ -2,6 +2,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.IO;
     using System.Linq;
     using System.Reflection.Emit;
@@ -22,6 +23,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Text.Attributes;
     using XRL.World.Text.Delegates;
 
+    [HasModSensitiveStaticCache]
     internal static class MarkovTitleText
     {
         internal const string Scope = "HallelujahJeff.QudZh.MarkovTitle";
@@ -33,7 +35,26 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal const string Edition = "=title=, =edition.ordinal.digits= Edition";
         internal const string Unabridged = "=title=: Unabridged";
         private static readonly ConditionalWeakTable<MarkovChainData, string> Digests = new();
-        private static readonly ConditionalWeakTable<GameObject, Capture> Books = new();
+        private static ConditionalWeakTable<GameObject, Capture> books = new();
+        private static string savedCorpusDigest;
+
+        private const RegexOptions SavedTitleOptions = RegexOptions.CultureInvariant | RegexOptions.Singleline;
+        private static readonly Regex SavedVolume = new(
+            @"\A(?:(?<title>.+), Vol\. (?<number>[IVX]+)|《(?<title>.+)》，\s*第\s*(?<number>[IVX]+|[0-9]+)\s*卷)\z",
+            SavedTitleOptions);
+        private static readonly Regex SavedEdition = new(
+            @"\A(?:(?<title>.+), (?<number>[0-9]+)(?:st|nd|rd|th) Edition|《(?<title>.+)》，\s*第\s*(?<number>[0-9]+)(?:st|nd|rd|th)?\s*版)\z",
+            SavedTitleOptions);
+        private static readonly Regex SavedComplete = new(
+            @"\A(?:《(?<title>.+)》：足本(?:: Unabridged)?|(?<title>.+?): Unabridged(?:: Unabridged)?)\z", SavedTitleOptions);
+        private static readonly string[] RomanVolumes = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X" };
+
+        [ModSensitiveCacheInit]
+        private static void Reset()
+        {
+            savedCorpusDigest = null;
+            books = new ConditionalWeakTable<GameObject, Capture>();
+        }
 
         [ThreadStatic] internal static Capture Active;
 
@@ -44,6 +65,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             internal string NumberType;
             internal int Number;
             internal string SavedTitle;
+            internal string RestoredDigest;
             private string displayed;
 
             internal void CopyTo(Capture target)
@@ -56,7 +78,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
             internal string Present(string original)
             {
-                if (string.IsNullOrEmpty(original) || string.IsNullOrEmpty(Canonical) || !Reviewed(Data, out string digest))
+                if (string.IsNullOrEmpty(original) || string.IsNullOrEmpty(Canonical))
+                    return original;
+                string digest = RestoredDigest;
+                if (digest == null ? !Reviewed(Data, out digest) : digest != Text("SourceDigest"))
                     return original;
                 string title = Project(Canonical, digest);
                 if (title == null)
@@ -65,6 +90,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 {
                     "volume" => Decorate(Volume, title, NumberType, Number),
                     "edition" => Decorate(Edition, title, NumberType, Number),
+                    "complete" => Decorate(Unabridged, title),
                     _ when original != Canonical && original.EndsWith(": Unabridged", StringComparison.Ordinal)
                         => Decorate(Unabridged, title),
                     _ when original == Canonical => title,
@@ -80,13 +106,78 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (book.ParentObject == null || capture.Data == null)
                 return;
             capture.SavedTitle = book.Title;
-            Books.Remove(book.ParentObject);
-            Books.Add(book.ParentObject, capture);
+            books.Remove(book.ParentObject);
+            books.Add(book.ParentObject, capture);
         }
 
         internal static string BookName(GameObject owner, string original)
-            => QuestText.IsChinese && owner != null && Books.TryGetValue(owner, out var capture)
-                && original == capture.SavedTitle ? capture.Display(original) : original;
+        {
+            if (!QuestText.IsChinese || owner == null || string.IsNullOrEmpty(original))
+                return original;
+            if (books.TryGetValue(owner, out var capture))
+                return original == capture.SavedTitle ? capture.Display(original) : original;
+            if (owner.GetPart<MarkovBook>() is not MarkovBook book || book.Title != original
+                || book.BookCorpus != CorpusFile || !ReviewedSavedCorpus(out string digest))
+                return original;
+            return books.GetValue(owner, _ => Restore(original, digest)).Display(original);
+        }
+
+        private static Capture Restore(string title, string digest)
+        {
+            var capture = new Capture { Canonical = title, SavedTitle = title, RestoredDigest = digest };
+            Match volume = SavedVolume.Match(title);
+            Match edition = SavedEdition.Match(title);
+            int number = volume.Success ? ParseVolume(volume.Groups["number"].Value) : 0;
+            if (number is >= 1 and <= 10)
+            {
+                capture.Canonical = volume.Groups["title"].Value;
+                capture.NumberType = "volume";
+                capture.Number = number;
+            }
+            else if (edition.Success && int.TryParse(edition.Groups["number"].Value, NumberStyles.None,
+                CultureInfo.InvariantCulture, out int printing) && printing is >= 1 and <= 100)
+            {
+                capture.Canonical = edition.Groups["title"].Value;
+                capture.NumberType = "edition";
+                capture.Number = printing;
+            }
+            else if (SavedComplete.Match(title) is { Success: true } complete)
+            {
+                capture.Canonical = complete.Groups["title"].Value;
+                capture.NumberType = "complete";
+            }
+            return capture;
+        }
+
+        private static int ParseVolume(string value)
+            => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int number)
+                ? number : Array.IndexOf(RomanVolumes, value) + 1;
+
+        private static bool ReviewedSavedCorpus(out string digest)
+        {
+            if (MarkovBook.CorpusData.TryGetValue(CorpusFile, out var data))
+                return Reviewed(data, out digest);
+
+            // A freshly loaded game may not have parsed its corpus yet. Loading it here would reseed the game RNG.
+            digest = savedCorpusDigest ??= ReadSavedCorpusDigest();
+            return digest.Length != 0 && digest == Text("SourceDigest");
+        }
+
+        private static string ReadSavedCorpusDigest()
+        {
+            try
+            {
+                return CorpusDigest(File.ReadAllText(DataManager.FilePathFromBasePreferModFile(CorpusFile)));
+            }
+            catch (IOException)
+            {
+                return "";
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return "";
+            }
+        }
 
         internal static bool Reviewed(MarkovChainData data, out string digest)
         {
@@ -95,11 +186,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
 
         internal static void Stamp(MarkovChainData data, string json)
+            => Digests.GetValue(data, _ => CorpusDigest(json));
+
+        private static string CorpusDigest(string json)
         {
             using var sha = SHA256.Create();
-            string digest = BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(json)))
+            return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(json)))
                 .Replace("-", "").ToLowerInvariant();
-            Digests.GetValue(data, _ => digest);
         }
 
         internal static string Text(string key)

@@ -1226,6 +1226,18 @@ internal static partial class QuestPreviewProbe
     private static string namingColorIntro;
     private static string namingColorPreview;
     private static string namingManualPrompt;
+    private static string namingSelectedColor;
+    private static GameObject namingCommittedItem;
+
+    private sealed class NamingStored : Exception { }
+
+    private static bool NamingConfirmation() => false;
+
+    private static void NamingStoredStop(GameObject __instance)
+    {
+        if (__instance == namingCommittedItem)
+            throw new NamingStored();
+    }
 
     private static bool LegacyNamingZone(ref string __result)
     {
@@ -1258,7 +1270,7 @@ internal static partial class QuestPreviewProbe
         Check(AllowEscape && includeNone && includePatterns && !allowBackground, "The original naming palette options changed.");
         namingColorIntro = Intro;
         namingColorPreview = previewContent;
-        __result = null;
+        __result = namingSelectedColor;
         return false;
     }
 
@@ -1295,6 +1307,7 @@ internal static partial class QuestPreviewProbe
         Bound(generator, "ExpandLocation", 1);
         Bound(generator, "ExpandHistory", 1);
         Bound(selection, "Generated", 2);
+        Bound(selection, "Cultural", 6);
         Bound(selection, "Menu", 7);
         Bound(selection, "ColorPrompt", 1);
         Bound(selection, "Preview", 1);
@@ -1306,6 +1319,12 @@ internal static partial class QuestPreviewProbe
         Bound(commit, "Gospel", 1);
         Bound(AccessTools.DeclaredMethod(typeof(ItemNaming), nameof(ItemNaming.Opportunity)), "Menu", 4);
         Bound(AccessTools.DeclaredMethod(typeof(ItemNaming), "CheckBestowals"), "BestowedQualities", 1);
+        var palette = AccessTools.DeclaredMethod(typeof(XRL.UI.Popup), "SetupColorPickers");
+        var label = AccessTools.DeclaredMethod(typeof(ItemNamingColorLabelPatch), nameof(ItemNamingColorLabelPatch.Label));
+        Check(PatchProcessor.GetCurrentInstructions(palette).Count(op => op.Calls(label)) == 4
+            && ItemNamingColorLabelPatch.Label("dark blue") == (chinese ? "深蓝色" : "dark blue")
+            && ItemNamingColorLabelPatch.Label("arctic camouflage") == (chinese ? "极地迷彩" : "arctic camouflage"),
+            "The palette did not localize both color and shader labels.");
 
         string Invoke(string method, params object[] arguments) =>
             (string)AccessTools.DeclaredMethod(patch, method).Invoke(null, arguments);
@@ -1361,6 +1380,7 @@ internal static partial class QuestPreviewProbe
         core.Game = Blank<XRLGame>();
         core.Game.sultanHistory = new History(0L);
         core.Game.Player = new GamePlayer();
+        core.Game.BooleanGameState = new Dictionary<string, bool>();
         var owner = new GameObject { Render = new Render { DisplayName = chinese ? "{{M|冬冠}}" : "{{M|Winter Crown}}" }, GenderName = "neuter" };
         GC.SuppressFinalize(owner);
         var blueprint = new GameObjectBlueprint { Name = "Fixture owner", Tags = new Dictionary<string, string>() };
@@ -1449,7 +1469,39 @@ internal static partial class QuestPreviewProbe
                         && namingColorPreview.EndsWith(chinese ? StatusMark : "East Tower", StringComparison.Ordinal),
                         "The generated name did not reach the original color preview: " + namingColorPreview);
             }
-            System.Console.WriteLine($"Item naming: 17 menu, color, bestowal and journal templates, {locations} location and {histories} history names with original RNG, and three stock menu cases.");
+            var confirmation = PatchProcessor.GetCurrentInstructions(commit).Select(instruction => instruction.operand)
+                .OfType<MethodInfo>().Single(method => method.DeclaringType == typeof(XRL.UI.Popup) && method.Name == "Show");
+            Prefix(confirmation, nameof(NamingConfirmation));
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.GiveProperName)),
+                postfix: new HarmonyMethod(AccessTools.DeclaredMethod(typeof(QuestPreviewProbe), nameof(NamingStoredStop))));
+            legacyNamingZone = "Red Rock";
+            namingSelectedColor = "R";
+            foreach (int choice in new[] { 0, 1 })
+            {
+                // Each confirmation reaches the native name write, before journal and bestowal handling.
+                var hat = new GameObject { Render = new Render { DisplayName = item }, GenderName = "neuter" };
+                GC.SuppressFinalize(hat);
+                hat.Physics = new Physics { ParentObject = hat, IsReal = true };
+                hat.SetBlueprint(swordBlueprint);
+                namingCommittedItem = hat;
+                namingMenuChoice = choice;
+                Stat.ReseedFrom(locationSeed * 73 + 43);
+                try
+                {
+                    ItemNaming.NameItem(hat, owner, owner, CanBestow: false);
+                    throw new InvalidOperationException("The naming confirmation did not reach the name write.");
+                }
+                catch (NamingStored) { }
+                string saved = ConsoleLib.Console.ColorUtility.StripFormatting(hat.DisplayNameBase);
+                string preview = ConsoleLib.Console.ColorUtility.StripFormatting(namingColorPreview);
+                if (!chinese)
+                    QudHistoryHelpers.ExtractArticle(ref preview, out _);
+                Check(saved == preview && hat.HasProperName && hat.DisplayNameBase.StartsWith("{{R|", StringComparison.Ordinal)
+                    && (choice == 0 ? saved == custom : chinese ? saved.StartsWith("红岩之", StringComparison.Ordinal)
+                        && !saved.Contains("Red Rock", StringComparison.Ordinal) : saved.EndsWith("Red Rock", StringComparison.Ordinal)),
+                    "The chosen name did not survive the native color and write paths: " + saved + " / " + preview);
+            }
+            System.Console.WriteLine($"Item naming: 17 templates, {locations} location and {histories} history names with original RNG, three stock menu cases and two verified colored name writes.");
         }
         finally
         {
@@ -1460,6 +1512,8 @@ internal static partial class QuestPreviewProbe
             XRLCore.Core = oldCore;
             expectStockLegacyNamingWarning = false;
             legacyNamingZone = null;
+            namingSelectedColor = null;
+            namingCommittedItem = null;
         }
     }
 

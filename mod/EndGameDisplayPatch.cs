@@ -600,6 +600,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         };
         private static readonly Regex ChineseTitle = new("^" + Decor + @" (?:游戏总结关于 " + Name + "|" + Name.Replace("?<name>", "?<alt>")
             + @"\s*的游戏总结) \k<decor>$");
+        private static readonly Regex ColoredName = new(@"\A(?<prefix>\{\{[^{}|]+\|)(?<name>[^{}]+)\}\}\z");
         private static readonly (string Key, Regex Pattern)[] Fields = {
             ("Date", new(@"^This game ended on (?<date>.{1,100})\.$")),
             ("Level", new("^You were level " + Number + @"\.$")),
@@ -616,6 +617,18 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             ("Bitten", new(@"^You were bitten to death by (?:(?:a|an|the) )?(?<value>.+)\.$")),
         };
 
+        private static string SavedName(string raw)
+        {
+            const string scope = SavedRun + ".Name";
+            if (ScopedStringLoadPatch.TryGet(scope, raw, out string exact))
+                return exact;
+
+            var colored = ColoredName.Match(raw);
+            return colored.Success && ScopedStringLoadPatch.TryGet(scope, colored.Groups["name"].Value, out string translated)
+                ? colored.Groups["prefix"].Value + translated + "}}"
+                : raw;
+        }
+
         private static string Match(string line, (string Key, Regex Pattern)[] candidates, out string key)
         {
             key = null;
@@ -627,7 +640,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 var builder = template.StartReplace();
                 foreach (var field in new[] { "name", "decor", "value", "mode" })
                     if (match.Groups[field].Success)
-                        builder.SetArgument(field, match.Groups[field].Value, Silent: true);
+                    {
+                        string value = match.Groups[field].Value;
+                        if (field == "value" && candidate.Key is "Advanced" or "Killed" or "Bitten")
+                            value = SavedName(value);
+                        builder.SetArgument(field, value, Silent: true);
+                    }
                 if (match.Groups["date"].Success)
                 {
                     if (!DateTime.TryParse(match.Groups["date"].Value.Replace(" at ", " "), CultureInfo.InvariantCulture,

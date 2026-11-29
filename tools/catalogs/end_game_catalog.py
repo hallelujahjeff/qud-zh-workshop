@@ -1,10 +1,14 @@
-"""Use one reviewed set of ending captions for the credits and summary."""
+"""Use reviewed names and ending captions in game summaries."""
 
+from collections import defaultdict
+import re
 from xml.etree import ElementTree as ET
 
-from .native_template_catalog import source_index, value
+from .native_template_catalog import merged_xml, source_index, value
 from .quest_catalog import CLEAN
+from .remaining_notice_catalog import stock_blueprints
 from .status_notice_catalog import MARK
+from .upstream_lookup_catalog import TEMPLATE
 
 ENDING = "QudL10n.RightPanelLog.EndGame.Cause"
 EXIT = "QudL10n.RightPanelLog.Game.DeathReason"
@@ -15,6 +19,7 @@ ACHIEVEMENT = "QudL10n.Results.Achievement."
 SAVE_RESULT = ("QudL10n.RightPanelLog.LOC-006377", "QudL10n.RightPanelLog.LOC-006378")
 SCOREBOARD = "QudL10n.Results.LegacyScoreboard"
 SAVED_RUN = "QudL10n.Results.SavedRun"
+SAVED_RUN_NAME = SAVED_RUN + ".Name"
 LEADERBOARD = "QudL10n.Results.Leaderboard"
 MODERN_SCORE = ("HighScoresScreen ", "HighScoreScreen ", "HighScoresRow - ")
 THIN_WORLD_JOURNAL = "QudL10n.QuestJournal.ThinWorld"
@@ -31,7 +36,30 @@ BRIGHTSHEOL = (
 )
 
 
-def add(catalog, merged):
+def saved_run_names(merged, stock_data):
+    def display_name(obj):
+        part = obj.find("./part[@Name='Render']")
+        return part.get("DisplayName") if part is not None else None
+
+    def plain(text):
+        return re.sub(r"\{\{[^|{}]+\|([^{}]*)\}\}", r"\1", text)
+
+    translated_names = {obj.get("Name"): name for obj in merged_xml(merged, "Objects.xml", "objects").iter("object")
+                        if (name := display_name(obj))}
+    names = defaultdict(set)
+    for blueprint, obj in stock_blueprints(stock_data).items():
+        if original := display_name(obj):
+            translated = CLEAN.sub("", translated_names.get(blueprint, original))
+            source = plain(original)
+            names[source].add(plain(translated))
+            if source != original:
+                names[original].add(translated)
+    return {source: translated for source, matches in names.items()
+            if len(matches) == 1 and (translated := next(iter(matches))) != source
+            and not (TEMPLATE.search(source) or TEMPLATE.search(translated))}
+
+
+def add(catalog, merged, stock_data):
     root = ET.fromstring(catalog)
     existing = {(node.get("Context") or "", node.get("ID")) for node in root.iter("string")}
     inputs = source_index(merged)
@@ -88,4 +116,6 @@ def add(catalog, merged):
             raise ValueError(f"Duplicate ending entry: {scope} / {raw}")
         marked = text[:-3] + MARK + " &C" if scope == CLASSIC and text.endswith(" &C") else text + MARK
         ET.SubElement(root, "string", Context=scope, ID=raw, Value=marked, QudL10nScoped="true")
+    for raw, text in sorted(saved_run_names(merged, stock_data).items()):
+        ET.SubElement(root, "string", Context=SAVED_RUN_NAME, ID=raw, Value=text, QudL10nScoped="true")
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)

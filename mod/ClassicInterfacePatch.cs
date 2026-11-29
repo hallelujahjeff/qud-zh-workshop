@@ -1612,9 +1612,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 ? output.Append(frame.StartReplace().SetArgument("count", count, Silent: true).ToString())
                 : output.Append("(total tracked: ").Append(count).Append(')');
 
+        private static string StatName(string name)
+            => CharacterSheetText.StatName(name) ?? NativeParameterReplacers.SaveStatName(name) ?? "";
+
         private static TextBuilder StatHeader(TextBuilder output, string name)
             => TryFrame("000993", "Stat", out string frame)
-                ? output.Append(frame.StartReplace().SetArgument("stat", name, Silent: true).ToString())
+                ? output.Append(frame.StartReplace().SetArgument("stat", StatName(name), Silent: true).ToString())
                 : output.Append(name).Append(':');
 
         private static TextBuilder StatRow(TextBuilder output, Statistic.StatShift shift)
@@ -1635,7 +1638,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (!TryFrame(loc, "Statement", out string frame))
                 return string.Format(format, args);
             var text = frame.StartReplace().SetArgument("owner", args[0] ?? "", Silent: true)
-                .SetArgument("stat", args[1] ?? "", Silent: true).SetArgument("source", args[^1] ?? "", Silent: true);
+                .SetArgument("stat", StatName(args[1]?.ToString()), Silent: true).SetArgument("source", args[^1] ?? "", Silent: true);
             if (update)
                 text.SetArgument("old", args[2], Silent: true).SetArgument("new", args[3], Silent: true).SetArgument("change", args[4], Silent: true);
             else

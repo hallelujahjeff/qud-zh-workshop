@@ -442,7 +442,7 @@ internal static partial class QuestPreviewProbe
             && glimmerCode[i + 1].Calls(glimmerDebug)) == 1,
             "The original character sheet glimmer popup lost its exact display binding.");
         string glimmer = (string)glimmerDebug.Invoke(null, new object[] { "TODOJASON GLIMMER=", "13", glimmerSite });
-        Check(NativeParameterReplacers.StripRoundMarks(glimmer) == (chinese ? "TODOJASON 灵能微光：13" : "TODOJASON GLIMMER=13"),
+        Check(NativeParameterReplacers.StripRoundMarks(glimmer) == (chinese ? "灵能微光：13" : "TODOJASON GLIMMER=13"),
             "The glimmer debug popup lost its original value or fallback: " + glimmer);
         Console.WriteLine("Archived glimmer debug popup: exact character-sheet binding, numeric value and English fallback.");
         var used = new HashSet<string>();

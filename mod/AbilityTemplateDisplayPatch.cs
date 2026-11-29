@@ -8,8 +8,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using HarmonyLib;
     using XRL;
     using XRL.Templates;
+    using XRL.World;
     using XRL.World.Parts;
     using XRL.World.Parts.Mutation;
+    using XRL.World.Parts.Skill;
     using XRL.World.Text.Delegates;
 
     [HarmonyPatch(typeof(Stinger), nameof(Stinger.CollectStats), new[] { typeof(StatCollector), typeof(int) })]
@@ -123,6 +125,28 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     CodeInstruction.Call(typeof(AbilityTemplateValuePatch), nameof(Display)),
                 });
             }
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(Endurance_Longstrider), nameof(Endurance_Longstrider.HandleEvent), new[] { typeof(GetSprintDurationEvent) })]
+    internal static class LongstriderSprintSourcePatch
+    {
+        private static string Format(string name, string suffix)
+            => AbilityStatusText.Text("StatChange:SkillSource")?.StartReplace()
+                .SetArgument("name", name, Silent: true).ToString() ?? string.Concat(name, suffix);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var name = AccessTools.DeclaredPropertyGetter(typeof(BaseSkill), nameof(BaseSkill.DisplayName));
+            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
+            var modifier = AccessTools.DeclaredMethod(typeof(StatCollector), nameof(StatCollector.AddLinearBonusModifier));
+            int[] sites = Enumerable.Range(2, Math.Max(0, code.Count - 3))
+                .Where(i => code[i - 2].Calls(name) && code[i - 1].LoadsConstant(" skill")
+                    && code[i].Calls(concat) && code[i + 1].Calls(modifier)).ToArray();
+            if (sites.Length == 1)
+                code[sites[0]].operand = AccessTools.DeclaredMethod(typeof(LongstriderSprintSourcePatch), nameof(Format));
             return code;
         }
     }

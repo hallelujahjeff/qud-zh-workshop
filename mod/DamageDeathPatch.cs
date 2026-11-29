@@ -12,6 +12,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.Language;
     using XRL.World;
     using XRL.World.Parts;
+    using XRL.World.Parts.Mutation;
     using XRL.World.Text;
 
     [HarmonyPatch(typeof(Physics), nameof(Physics.Read), typeof(GameObject), typeof(SerializationReader))]
@@ -109,7 +110,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return;
             string ownerName = !hasOwner ? ""
                 : victim.IsPlayer() && owner.GetStringProperty("PlayerCopy") == "true" && owner.HasStringProperty("PlayerCopyDescription")
-                    ? CombatNoticeText.Reference(owner.GetStringProperty("PlayerCopyDescription"))
+                    ? PlayerCopyReference(victim, owner.GetStringProperty("PlayerCopyDescription"))
                     : NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(owner));
             string display = frame.StartReplace()
                 .SetArgument("victim", NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(victim)), Silent: true)
@@ -117,6 +118,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 .SetArgument("source", origin == null ? "" : NativeParameterReplacers.StripRoundMarks(CombatNoticeText.Actor(origin)), Silent: true)
                 .ToString();
             Causes.Add(physics, new Cause { Raw = raw, Display = display, UseDisplayForJournal = true });
+        }
+
+        private static string PlayerCopyReference(GameObject player, string source)
+        {
+            if (source == "one of your Temporal Fugue clones" && Strings.TryGetString("TemporalFugue Player Copy Description",
+                    "one of =player.possessiveAdjective= =context= clones", out string template))
+                source = template.StartReplace().SetSubject(player).SetArgument("context", TemporalFugue.FugueCopyDefaultContext).ToString();
+            return CombatNoticeText.Reference(source);
         }
 
         private static Cause SunderCause(GameObject victim, Event request, string raw)
