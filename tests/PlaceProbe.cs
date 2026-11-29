@@ -151,7 +151,7 @@ internal static partial class QuestPreviewProbe
                 VerifyRuinsDisplay(chinese, catalogPath);
                 VerifyGeneratedPlaceRouting(chinese);
             });
-            VerifyZoneCaptions(raw, translated, chinese);
+            VerifyZoneCaptions(raw, translated, chinese, catalogPath);
             WithWorkshopStatusStrings(chinese, workshop, () =>
             {
                 VerifyNamedZoneAndTerrainNotes(chinese, raw, translated);
@@ -1296,10 +1296,17 @@ internal static partial class QuestPreviewProbe
         var game = The.Game;
         var mapIndex = AccessTools.Field(typeof(JournalAPI), "_mapNotesByZone");
         var saved = (game.StringGameState, game.ZoneManager, game.sultanHistory, JournalAPI.MapNotes, mapIndex.GetValue(null));
+        var savedBlueprint = (visitDepth, visitBlueprint);
+        var fixture = new Harmony("qud.zh.generated-place-routing-fixture");
         var oldGender = Gender.Genders;
         const string lore = "They revere Polyshir.";
         try
         {
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(ZoneManager), nameof(ZoneManager.GetZoneBlueprint),
+                new[] { typeof(string), typeof(int).MakeByRefType() }),
+                prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(LoadVisitBlueprint)));
+            visitDepth = 10;
+            visitBlueprint = new ZoneBlueprint(null) { HasBiomes = false };
             game.StringGameState = new Dictionary<string, string>();
             game.ZoneManager = new ZoneManager(game);
             game.sultanHistory = new History(100);
@@ -1341,6 +1348,8 @@ internal static partial class QuestPreviewProbe
         }
         finally
         {
+            fixture.UnpatchAll(fixture.Id);
+            (visitDepth, visitBlueprint) = savedBlueprint;
             (game.StringGameState, game.ZoneManager, game.sultanHistory, JournalAPI.MapNotes) = (saved.Item1, saved.Item2, saved.Item3, saved.Item4);
             mapIndex.SetValue(null, saved.Item5);
             Gender.Genders = oldGender;
@@ -2705,7 +2714,14 @@ internal static partial class QuestPreviewProbe
         return checkedCount;
     }
 
-    private static void VerifyZoneCaptions(string source, string display, bool chinese)
+    private static bool CaptionFixtureBiome(string Input, ref string __result)
+    {
+        __result = Strings._T("Translator Base - Mutate Zone Name, Biome nouns", "=base= and =noun=")
+            .SetArgument("base", Input).SetArgument("noun", QuestText.IsChinese ? "真菌丛" : "fungus patch").ToString();
+        return false;
+    }
+
+    private static void VerifyZoneCaptions(string source, string display, bool chinese, string catalogPath)
     {
         var patch = Assembly.GetExecutingAssembly().GetType("HallelujahJeff.QudZhWorkshopProbe.ZoneCaptionPatch");
         var modern = AccessTools.Method(typeof(PlayerStatusBar), "BeginEndTurn");
@@ -2720,10 +2736,10 @@ internal static partial class QuestPreviewProbe
         var zone = (Zone)FormatterServices.GetUninitializedObject(typeof(Zone));
         GC.SuppressFinalize(zone);
         const string id = "JoppaWorld.0.0.1.1.10";
+        const string nameKey = "ZoneName_" + id, playerKey = "ZoneNamedByPlayer_" + id;
         AccessTools.Field(typeof(Zone), "_ZoneID").SetValue(zone, id);
         var cache = AccessTools.Field(typeof(Zone), "_DisplayName");
-        The.Game.StringGameState["ZoneName_" + id] = source;
-        foreach (string raw in new[] { source, "{{Y|" + source + "}}", "{{Y|" + source + ", surface}}", "prefix" + source, "Bethesda Susa" })
+        foreach (string raw in new[] { source, "{{Y|" + source + "}}", "prefix" + source, "Bethesda Susa" })
         {
             cache.SetValue(zone, raw);
             string expected = raw.StartsWith("prefix", StringComparison.Ordinal) ? raw : raw.Replace(source, display);
@@ -2736,10 +2752,68 @@ internal static partial class QuestPreviewProbe
         factory.ZoneIDToDisplay = new Dictionary<string, string> { [id] = "Red Rock" };
         Check((string)classicCaption.Invoke(null, new object[] { factory, id }) == (chinese ? "红岩" : "Red Rock")
             && factory.ZoneIDToDisplay[id] == "Red Rock", "The classic sidebar did not project the stock location name.");
-        The.Game.BooleanGameState["ZoneNamedByPlayer_" + id] = true;
+        var game = The.Game;
+        game.BooleanGameState[playerKey] = true;
         Check((string)modernCaption.Invoke(null, new object[] { zone }) == "Bethesda Susa"
             && (string)classicCaption.Invoke(null, new object[] { factory, id }) == "Red Rock",
             "HUD translated a player-named location.");
+
+        var fixture = new Harmony("qud.zh.biome-caption-fixture");
+        var saved = (game.ZoneManager, visitDepth, visitBlueprint);
+        var mod = Blank<ModInfo>();
+        mod.ID = ScopedStringLoadPatch.ModId;
+        string baseStrings = Path.Combine(Path.GetDirectoryName(catalogPath), "QudZhBase.Strings.zh.xml");
+        try
+        {
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(ZoneManager), nameof(ZoneManager.GetZoneBlueprint),
+                new[] { typeof(string), typeof(int).MakeByRefType() }),
+                prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(LoadVisitBlueprint)));
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(BiomeManager), nameof(BiomeManager.MutateZoneName)),
+                prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(CaptionFixtureBiome)));
+            visitDepth = 10;
+            visitBlueprint = new ZoneBlueprint(null) { HasBiomes = true, IncludeStratumInZoneDisplay = true };
+            game.ZoneManager = new ZoneManager(game);
+            WithProbeStringLayer(chinese, () => new[] { baseStrings }, () =>
+            {
+                foreach (var (raw, translated) in new[]
+                {
+                    (source, display),
+                    (source + "（羊民村落）", display + "（羊民村落）"),
+                    (source + ", goatfolk haunt", display + "（羊民出没地）"),
+                    ("Untranslated place fixture", "Untranslated place fixture"),
+                })
+                {
+                    game.StringGameState[nameKey] = raw;
+                    game.BooleanGameState[playerKey] = false;
+                    string original = game.ZoneManager.GetZoneDisplayName(id, false, false, true, true);
+                    string originalPrefix = raw + (chinese ? "与真菌丛" : " and fungus patch");
+                    Check(original.StartsWith(originalPrefix, StringComparison.Ordinal) && original.Length > originalPrefix.Length,
+                        "The original HUD fixture lost its biome template or stratum: " + original);
+                    cache.SetValue(zone, original);
+                    factory.ZoneIDToDisplay[id] = original;
+                    foreach (bool authored in new[] { false, true })
+                    {
+                        game.BooleanGameState[playerKey] = authored;
+                        string expected = (chinese && !authored ? translated : raw) + original.Substring(raw.Length);
+                        string entry = ZoneEntryNamePatch.NamedDisplay(game.ZoneManager, id, false, false, true, true);
+                        string hud = (string)modernCaption.Invoke(null, new object[] { zone });
+                        string classicHud = (string)classicCaption.Invoke(null, new object[] { factory, id });
+                        Check(hud == expected && classicHud == expected && entry == expected,
+                            "HUD and entry disagreed about the original biome composition: " + hud + " / " + expected);
+                        Check(zone.DisplayName == original && factory.ZoneIDToDisplay[id] == original && game.StringGameState[nameKey] == raw,
+                            "HUD localization rewrote the original cached caption or saved name.");
+                    }
+                }
+            }, mod, standaloneOnly: true);
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            (game.ZoneManager, visitDepth, visitBlueprint) = saved;
+            game.StringGameState.Remove(nameKey);
+            game.BooleanGameState.Remove(playerKey);
+        }
+        Console.WriteLine("HUD location captions: generated settlements, attached biome text, strata, both interfaces and custom names.");
     }
 
     private static void VerifyNamedZoneAndTerrainNotes(bool chinese, string source, string display)

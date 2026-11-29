@@ -311,31 +311,23 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (!QuestText.IsChinese || string.IsNullOrEmpty(label) || string.IsNullOrEmpty(zoneId))
                 return label;
-            var playerNames = The.Game?.BooleanGameState;
+            var game = The.Game;
+            var playerNames = game?.BooleanGameState;
             if (playerNames != null && playerNames.TryGetValue("ZoneNamedByPlayer_" + zoneId, out bool playerNamed) && playerNamed)
                 return label;
             if (!TryText("Caption", out string template))
                 return label;
             string projected = label;
-            var state = The.Game?.StringGameState;
-            if (state != null && state.TryGetValue("ZoneNameContext_" + zoneId, out string context)
-                && (LairNameText.IsLairContext(context) || PresentDecorated(context) != context)
-                && The.Game.ZoneManager is ZoneManager manager)
-                projected = ZoneEntryNamePatch.NamedDisplay(manager, zoneId, false, false, true, true) ?? projected;
-            if (projected == label && state != null && state.TryGetValue("ZoneName_" + zoneId, out string root))
+            if (game?.ZoneManager is ZoneManager manager && game.StringGameState is { } state)
             {
-                string display = NamedSite(root, zoneId);
-                if (display == root && label == root)
+                bool localizedContext = state.TryGetValue("ZoneNameContext_" + zoneId, out string context)
+                    && (LairNameText.IsLairContext(context) || PresentDecorated(context) != context);
+                bool hasRoot = state.TryGetValue("ZoneName_" + zoneId, out string root);
+                // Localize the source before the game adds biome, context, and stratum to the title.
+                if (localizedContext || (hasRoot && NamedSite(root, zoneId) != root))
+                    projected = ZoneEntryNamePatch.NamedDisplay(manager, zoneId, false, false, true, true) ?? label;
+                else if (hasRoot && label == root)
                     return label;
-                if (display != root && !string.IsNullOrEmpty(root))
-                {
-                    int at = label.IndexOf(root, StringComparison.Ordinal);
-                    int end = at + root.Length;
-                    bool colorPrefix = at >= 2 && (label[at - 2] == '&' || label[at - 2] == '^');
-                    if (at >= 0 && (at == 0 || !char.IsLetterOrDigit(label[at - 1]) || colorPrefix)
-                        && (end == label.Length || !char.IsLetterOrDigit(label[end])))
-                        projected = label.Substring(0, at) + display + label.Substring(end);
-                }
             }
             if (projected == label)
                 projected = PresentDecorated(label);
