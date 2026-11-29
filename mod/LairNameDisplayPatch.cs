@@ -3,7 +3,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System;
     using System.Collections.Generic;
     using System.Linq;
-    using System.Reflection.Emit;
     using System.Text.RegularExpressions;
     using ConsoleLib.Console;
     using HarmonyLib;
@@ -34,6 +33,34 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
 
         internal string Translate(int pool, string piece) => translations[pool].GetValueOrDefault(piece);
+
+        internal string Recover(string source)
+        {
+            string name = source.ToLowerInvariant();
+            var candidates = new HashSet<string>(StringComparer.Ordinal);
+            void Match(int offset, int pool, string display)
+            {
+                if (offset == name.Length)
+                {
+                    if (pool == 3)
+                        candidates.Add(display);
+                    return;
+                }
+                if (pool == 3 || candidates.Count > 1)
+                    return;
+                if (pool == 1)
+                    Match(offset, 2, display);
+                bool hyphen = offset > 0 && name[offset] == '-';
+                if (hyphen)
+                    offset++;
+                foreach (var (piece, translation) in translations[pool])
+                    if (piece.Length > 0 && name.AsSpan(offset).StartsWith(piece, StringComparison.Ordinal))
+                        Match(offset + piece.Length, pool == 1 ? 1 : pool + 1,
+                            display + (hyphen ? "·" : "") + translation);
+            }
+            Match(0, 0, "");
+            return candidates.Count == 1 ? candidates.Single() : null;
+        }
     }
 
     [HarmonyPatch(typeof(GameObject), nameof(GameObject.GiveProperName))]
@@ -141,6 +168,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class LairNameText
     {
         private const string NoteKey = "QudZh.LairName.Note.";
+        private const string OwnerSource = "QudZh.LairName.OwnerSource.";
+        private const string OwnerDisplay = "QudZh.LairName.OwnerDisplay.";
         private const string EnglishLair = "the lair of ";
         private const string ChineseLair = "的巢穴";
         private const string LegendaryPrefix = "legendary ";
@@ -164,6 +193,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal static string Terrain(string source)
             => source != null && LairNamePools.Terrain.TryGetValue(source, out var display) ? display : source;
 
+        internal static bool IsLairContext(string source)
+            => source != null && (source.EndsWith(ChineseLair, StringComparison.Ordinal)
+                || source.StartsWith(EnglishLair, StringComparison.OrdinalIgnoreCase));
+
         private static string Present(string source, string rawName, string displayName, string ownerTitle = null)
         {
             if (string.IsNullOrEmpty(source))
@@ -186,7 +219,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return ownerTitle == null ? localized : localized.Replace(ownerTitle, LegendaryTitle(ownerTitle), StringComparison.Ordinal);
         }
 
-        private static string ReplaceOwnerName(string source, string raw, string display)
+        internal static string ReplaceOwnerName(string source, string raw, string display)
             => string.IsNullOrEmpty(raw) ? source
                 : Regex.Replace(source, "(?<![A-Za-z0-9])" + Regex.Escape(raw) + "(?![A-Za-z0-9])", _ => display);
 
@@ -196,7 +229,58 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (The.Game?.StringGameState is { } state && state.TryGetValue(NoteKey + note.ID, out string display))
                 return display;
-            return note.Category == "Lairs" ? Legacy(note.Text) : note.Text;
+            if (note.Category != "Lairs")
+                return note.Text;
+            if (note.ID != null && The.Game?.ObjectGameState?.GetValueOrDefault("JoppaWorldInfo") is WorldInfo world)
+            {
+                var lair = world.lairs.Find(location => location.secretID == note.ID);
+                if (TryOwnerName(lair?.ownerID, out string raw, out string name, lair))
+                    return Present(note.Text, raw, name);
+            }
+            return Legacy(note.Text);
+        }
+
+        internal static bool TryOwnerName(string id, out string raw, out string display, GeneratedLocationInfo location = null)
+        {
+            raw = display = null;
+            if (string.IsNullOrEmpty(id) || The.Game is not XRLGame game)
+                return false;
+            var state = game.StringGameState;
+            if (state != null && state.TryGetValue(OwnerSource + id, out raw) && state.TryGetValue(OwnerDisplay + id, out display))
+                return true;
+            var manager = game.ZoneManager;
+            if (manager == null)
+                return false;
+            var owner = manager.CachedObjects.GetValueOrDefault(id);
+            if (owner == null)
+            {
+                if (location == null && game.ObjectGameState?.GetValueOrDefault("JoppaWorldInfo") is WorldInfo world)
+                    location = world.lairs.Find(lair => lair.ownerID == id);
+                if (location?.targetZone is string zoneId)
+                    owner = manager.CachedZones.GetValueOrDefault(zoneId)?.FindObjectByID(id);
+            }
+            raw = owner?.DisplayNameBase;
+            if (string.IsNullOrEmpty(raw))
+                return false;
+            display = LairNameRun.Display(owner, raw);
+            if (display == null && owner.GetPropertyOrTag("Culture") is string culture
+                && LairNamePools.Styles.TryGetValue(culture, out var pool))
+                display = pool.Recover(raw);
+            return display != null;
+        }
+
+        internal static string Context(string source, string zoneId)
+        {
+            int depth = zoneId.LastIndexOf('.');
+            if (depth >= 0 && IsLairContext(source) && JournalAPI.MapNotes != null)
+            {
+                // The lair's journal note belongs to the surface, including for its underground zones.
+                var notes = JournalAPI.GetMapNotesForZone(zoneId[..(depth + 1)] + "10");
+                string name = PlaceText.SiteNoteName(notes.Where(note => note.Category == "Lairs"), source);
+                if (name != null)
+                    return ColorUtility.StripFormatting(name);
+            }
+            return Legacy(PlaceText.PresentDecorated(source));
         }
 
         internal static void Record(GeneratedLocationInfo location)
@@ -207,10 +291,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string display = LairNameRun.Display(owner, raw);
             if (display == null || JournalAPI.GetMapNote(location.secretID) is not JournalMapNote note)
                 return;
+            The.Game.StringGameState[OwnerSource + location.ownerID] = raw;
+            The.Game.StringGameState[OwnerDisplay + location.ownerID] = display;
             string title = owner.GetPart<Titles>()?.TitleList?.Split(new[] { ";;" }, StringSplitOptions.None)
                 .FirstOrDefault(value => value.StartsWith(LegendaryPrefix, StringComparison.OrdinalIgnoreCase));
             string rendered = Present(note.Text, raw, display, title);
-            The.Game.StringGameState.TryAdd(NoteKey + note.ID, rendered);
+            PlaceText.RememberNote(note.ID, note.Text, rendered);
             PlaceText.Remember(note.Text, rendered);
             if (!ZoneID.Parse(location.targetZone, out _, out _, out _, out _, out _, out int bottom))
                 return;
@@ -230,36 +316,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (__result && QuestText.IsChinese)
                 LairNameText.Record(__instance.worldInfo.lairs.Last());
-        }
-    }
-
-    [HarmonyPatch(typeof(LocationFinder), nameof(LocationFinder.TriggerFind))]
-    internal static class LairDiscoveryNamePatch
-    {
-        private static string Present(string original, JournalMapNote note)
-        {
-            if (!QuestText.IsChinese)
-                return original;
-            string display = PlaceText.MapName(note);
-            return display == note.Text ? original : display;
-        }
-
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
-        {
-            var code = instructions.ToList();
-            int start = code.FindIndex(op => op.LoadsConstant("LocationFinder Lair =locName="));
-            if (start < 0)
-                return code;
-            var argument = AccessTools.DeclaredMethod(typeof(ReplaceBuilder), nameof(ReplaceBuilder.SetArgument));
-            var render = AccessTools.DeclaredMethod(typeof(object), nameof(ToString), Type.EmptyTypes);
-            int set = code.FindIndex(start + 1, op => op.Calls(argument));
-            if (set <= start + 3 || set + 1 >= code.Count || !code[set - 3].LoadsConstant("location")
-                || !code[set - 2].IsLdloc() || !code[set + 1].Calls(render))
-                return code;
-            var note = code[set - 2];
-            code.InsertRange(set + 2, new[] { new CodeInstruction(note.opcode, note.operand),
-                CodeInstruction.Call(typeof(LairDiscoveryNamePatch), nameof(Present)) });
-            return code;
         }
     }
 }

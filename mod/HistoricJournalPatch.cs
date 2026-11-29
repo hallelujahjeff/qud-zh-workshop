@@ -671,6 +671,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (QuestText.IsChinese && !ForSort && Base != null && Base == Object?.Render?.DisplayName)
             {
                 Base = PlayerMuralArchivePatch.Name(Object, Base) ?? Surface(Object.Blueprint, Base) ?? Shrine(Object, Base) ?? Base;
+                Base = PlaceText.MapObjectName(Object, Base);
                 if (Base.StartsWith(VillageBookReadingPatch.TitlePrefix, StringComparison.Ordinal)
                     && Object.GetPart<VillageHistoryBook>() is { } book && Base == book.Title)
                     Base = VillageBookReadingPatch.Title(book);

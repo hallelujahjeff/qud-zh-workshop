@@ -166,6 +166,29 @@ internal static partial class QuestPreviewProbe
         foreach (var (x, y, direction, localized) in directions)
             notes.notes.Add(new JournalMapNote { ZoneX = x, ZoneY = y, ZoneZ = 10,
                 Text = "{{Y|" + (chinese ? localized + "地标" : direction + " landmark") + "}}" });
+        const string ruins = "19th Shamish", ruinsZh = "第19号沙米什";
+        const string lair = "{{M|Beelyo-d ， legendary 那夫塔里猎手}}的巢穴";
+        const string lairZh = "{{M|传奇那夫塔里猎手「岩赞·英」}}的巢穴";
+        var places = new Dictionary<string, (string Category, string Raw, string Display)>
+        {
+            ["N"] = ("Settlements", "Enrsizor", "恩尔西佐尔"),
+            ["NE"] = ("Settlements", "Tall Eddy Orchard", "高涡果园"),
+            ["W"] = ("Settlements", "Rund, goatfolk village", "伦德（羊民村落）"),
+            ["E"] = ("Ruins", ruins, ruinsZh),
+            ["SW"] = ("Historic Sites", "Astrolabe of Shamish", "沙米什星盘"),
+            ["S"] = ("Named Locations", "Enrsizor", "恩尔西佐尔"),
+            ["SE"] = ("Lairs", lair, lairZh),
+        };
+        for (int i = 0; i < directions.Length; i++)
+        {
+            string key = directions[i].Item3;
+            if (!places.TryGetValue(key, out var place))
+                continue;
+            var note = notes.notes[i];
+            note.Category = place.Category;
+            note.ID = "destination-test-" + key;
+            note.Text = place.Raw;
+        }
         notes.notes.Add(new JournalMapNote { ZoneX = 1, ZoneY = 1, ZoneZ = 12, Text = "Underground fixture" });
 
         var before = XRLCore.Core;
@@ -175,6 +198,8 @@ internal static partial class QuestPreviewProbe
         try
         {
             XRLCore.Core = core;
+            foreach (var (key, place) in places)
+                PlaceText.RememberNote("destination-test-" + key, place.Raw, place.Display);
             Capture(typeof(Popup), nameof(Popup.PickOption), nameof(CaptureDescentMenu));
             Capture(typeof(ZoneManager), nameof(ZoneManager.GetLandingLocation), nameof(UseDescentLanding));
             foreach (int x in new[] { 1, 2 })
@@ -183,7 +208,9 @@ internal static partial class QuestPreviewProbe
                 descentMenu = default;
                 player.PullDown(AllowAlternate: true);
                 string Direction(string english, string localized) => chinese ? "（" + localized + "）" : " (" + english + ")";
-                string Note(string english, string localized) => "{{Y|" + (chinese ? localized + "地标" : english + " landmark") + "}}";
+                string Note(string english, string localized) => places.TryGetValue(english, out var place)
+                    ? chinese && place.Category != "Named Locations" ? place.Display : place.Raw
+                    : "{{Y|" + (chinese ? localized + "地标" : english + " landmark") + "}}";
                 var landing = directions.Single(row => row.Item1 == x && row.Item2 == 1);
                 var expected = new List<string>
                 {

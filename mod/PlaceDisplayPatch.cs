@@ -7,6 +7,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using System.Reflection.Emit;
     using System.Runtime.CompilerServices;
     using System.Text;
+    using ConsoleLib.Console;
     using HarmonyLib;
     using HistoryKit;
     using Qud.API;
@@ -17,6 +18,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.Names;
     using XRL.UI;
     using XRL.World;
+    using XRL.World.Biomes;
     using XRL.World.Parts;
     using XRL.World.Text;
     using XRL.World.Text.Delegates;
@@ -156,15 +158,28 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     {
         internal const string Scope = "HallelujahJeff.QudZh.Places";
         private const string StatePrefix = "QudL10n.RightPanel.PresentedPlace.";
+        private const string NotePrefix = "QudL10n.RightPanel.PresentedPlaceNote.";
         private const string MissingPrefix = "QudL10n.RightPanel.MissingHistoricName.";
 
         internal static bool TryText(string key, out string value)
             => Strings.TryGetString(Scope, Scope + ":" + key, out value) && !string.IsNullOrEmpty(value);
 
+        internal static bool TrySyllable(string style, string pool, string piece, out string display)
+            => TryText("Syllable:" + QuestText.Part(style) + QuestText.Part(pool) + piece, out display);
+
         internal static void Remember(string source, string display)
         {
             if (!string.IsNullOrWhiteSpace(source) && !string.IsNullOrWhiteSpace(display) && source != display)
                 The.Game?.StringGameState?.TryAdd(StatePrefix + source, display);
+        }
+
+        private static string NoteKey(string id, string source) => NotePrefix + QuestText.Part(id) + source;
+
+        internal static void RememberNote(string id, string source, string display)
+        {
+            if (!string.IsNullOrEmpty(id) && !string.IsNullOrEmpty(source) && !string.IsNullOrEmpty(display)
+                && source != display && The.Game?.StringGameState is { } state)
+                state[NoteKey(id, source)] = display;
         }
 
         internal static string Present(string source)
@@ -207,17 +222,68 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string source = note.Text;
             if (!QuestText.IsChinese || note.Category == "Named Locations")
                 return source;
+            var state = The.Game?.StringGameState;
+            if (!string.IsNullOrEmpty(note.ID) && state != null && state.TryGetValue(NoteKey(note.ID, source), out string registered))
+                return registered;
             string journal = JournalRecordText.Present(note);
             if (journal != source)
                 return journal;
             string lair = LairNameText.Note(note);
             if (lair != source)
                 return lair;
-            var state = The.Game?.StringGameState;
             if (source == "unknown" && state != null && state.TryGetValue(MissingPrefix + note.ID, out string kind)
                 && TryText("Unknown:" + kind, out string unknown))
                 return unknown;
-            return Present(source);
+            string display = Present(source);
+            return display == source && IsRuins(note) ? RuinsNamePatch.StoredName(note) : display;
+        }
+
+        private static bool IsRuins(JournalMapNote note) => note.Category is "Ruins" or "Ruins with Becoming Nooks";
+
+        private static bool SameName(string source, string name) => !string.IsNullOrEmpty(name)
+            && ColorUtility.StripFormatting(source).Equals(ColorUtility.StripFormatting(name), StringComparison.OrdinalIgnoreCase);
+
+        internal static string SiteNoteName(IEnumerable<JournalMapNote> notes, string source)
+        {
+            string display = null;
+            foreach (var note in notes)
+            {
+                if (note.Category == "Named Locations" || !SameName(source, note.Text))
+                    continue;
+                string candidate = MapName(note);
+                if (display != null && display != candidate)
+                    return source;
+                display = candidate;
+            }
+            return display;
+        }
+
+        internal static string MapObjectName(GameObject site, string source)
+        {
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(source))
+                return source;
+            if (site.GetPart<VillageTerrain>() is { VillageEntityID: string villageID })
+            {
+                var note = JournalAPI.MapNotes == null ? null : JournalAPI.GetMapNote(villageID);
+                if (note != null && note.Category == "Settlements" && SameName(source, note.Text))
+                    return MapName(note);
+            }
+            if (site.HasPart<TerrainTravel>() && site.GetPart<TerrainNotes>()?.notes is { } notes)
+                return SiteNoteName(notes, source) ?? source;
+            return source;
+        }
+
+        internal static string NamedSite(string source, string zoneId)
+        {
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(source))
+                return source;
+            if (JournalAPI.MapNotes != null && The.Game?.StringGameState?.GetValueOrDefault("ZoneName_" + zoneId) == source)
+            {
+                string display = SiteNoteName(JournalAPI.GetMapNotesForZone(zoneId), source);
+                if (display != null)
+                    return display;
+            }
+            return PresentDecorated(source);
         }
 
         internal static string RememberMissing(string secret, HistoricEntitySnapshot snapshot, string property, string kind)
@@ -250,11 +316,17 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return label;
             if (!TryText("Caption", out string template))
                 return label;
-            string projected = PresentDecorated(label);
+            string projected = label;
             var state = The.Game?.StringGameState;
+            if (state != null && state.TryGetValue("ZoneNameContext_" + zoneId, out string context)
+                && (LairNameText.IsLairContext(context) || PresentDecorated(context) != context)
+                && The.Game.ZoneManager is ZoneManager manager)
+                projected = ZoneEntryNamePatch.NamedDisplay(manager, zoneId, false, false, true, true) ?? projected;
             if (projected == label && state != null && state.TryGetValue("ZoneName_" + zoneId, out string root))
             {
-                string display = PresentDecorated(root);
+                string display = NamedSite(root, zoneId);
+                if (display == root && label == root)
+                    return label;
                 if (display != root && !string.IsNullOrEmpty(root))
                 {
                     int at = label.IndexOf(root, StringComparison.Ordinal);
@@ -265,7 +337,35 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                         projected = label.Substring(0, at) + display + label.Substring(end);
                 }
             }
+            if (projected == label)
+                projected = PresentDecorated(label);
             return projected == label ? label : template.StartReplace().SetArgument("label", projected, Silent: true).ToString();
+        }
+    }
+
+    [HarmonyPatch(typeof(JoppaWorldBuilder), nameof(JoppaWorldBuilder.AddSecret))]
+    internal static class PlaceRegistrationPatch
+    {
+        private static void Postfix(string name, string category, string __result)
+        {
+            if (QuestText.IsChinese && category != "Named Locations")
+                PlaceText.RememberNote(__result, name, PlaceText.PresentDecorated(name));
+        }
+    }
+
+    [HarmonyPatch(typeof(GameObject), nameof(GameObject.PullDown))]
+    internal static class DestinationSiteNamePatch
+    {
+        private static string ShortName(IBaseJournalEntry entry)
+            => entry is JournalMapNote note && QuestText.IsChinese ? PlaceText.MapName(note) : entry.GetShortText();
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var getter = AccessTools.DeclaredMethod(typeof(IBaseJournalEntry), nameof(IBaseJournalEntry.GetShortText));
+            if (code.Count(op => op.Calls(getter)) != 2)
+                return code;
+            return code.MethodReplacer(getter, AccessTools.DeclaredMethod(typeof(DestinationSiteNamePatch), nameof(ShortName)));
         }
     }
 
@@ -294,17 +394,17 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             }
         }
 
-        private static string BaseName(string name, string zoneId)
+        internal static string BaseName(string name, string zoneId)
         {
             if (!renderingEntry)
                 return name;
             var customNames = The.Game?.BooleanGameState;
             return customNames != null && customNames.TryGetValue("ZoneNamedByPlayer_" + zoneId, out bool named) && named
-                ? name : LairNameText.Terrain(PlaceText.PresentDecorated(name));
+                ? name : LairNameText.Terrain(PlaceText.NamedSite(name, zoneId));
         }
 
-        private static string ContextName(string name)
-            => renderingEntry ? LairNameText.Legacy(PlaceText.PresentDecorated(name)) : name;
+        private static string ContextName(string name, string zoneId)
+            => renderingEntry ? LairNameText.Context(name, zoneId) : name;
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
@@ -317,11 +417,24 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             int contextIndex = code.FindIndex(op => op.Calls(contextName));
             if (baseIndex < 0 || contextIndex <= baseIndex || code.Count(op => op.Calls(baseName) || op.Calls(contextName)) != 2)
                 return code;
-            code.Insert(contextIndex + 1, CodeInstruction.Call(typeof(ZoneEntryNamePatch), nameof(ContextName)));
+            code.InsertRange(contextIndex + 1, new[] { new CodeInstruction(OpCodes.Ldarg_1),
+                CodeInstruction.Call(typeof(ZoneEntryNamePatch), nameof(ContextName)) });
             code.InsertRange(baseIndex + 1, new[] { new CodeInstruction(OpCodes.Ldarg_1),
                 CodeInstruction.Call(typeof(ZoneEntryNamePatch), nameof(BaseName)) });
             return code;
         }
+    }
+
+    [HarmonyPatch(typeof(ZoneManager), nameof(ZoneManager.GetZoneBaseDisplayName),
+        new[] { typeof(string), typeof(ZoneBlueprint), typeof(bool) })]
+    internal static class BiomeZoneNamePatch
+    {
+        private static string Mutate(string name, string zoneId)
+            => BiomeManager.MutateZoneName(ZoneEntryNamePatch.BaseName(name, zoneId), zoneId);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+            => instructions.MethodReplacer(AccessTools.DeclaredMethod(typeof(BiomeManager), nameof(BiomeManager.MutateZoneName)),
+                AccessTools.DeclaredMethod(typeof(BiomeZoneNamePatch), nameof(Mutate)));
     }
 
     [HarmonyPatch(typeof(Zone), nameof(Zone.GetDisplayName))]
@@ -366,6 +479,43 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 }
                 yield return op;
             }
+        }
+    }
+
+    [HarmonyPatch(typeof(Description), nameof(Description.GetLongDescription), new[] { typeof(TextBuilder) })]
+    internal static class VillageTerrainLorePatch
+    {
+        private static readonly string[] CreatureReferences = { "worships_creature", "despises_creature" };
+
+        internal static string Render(string source, HistoricEntitySnapshot snapshot)
+        {
+            if (string.IsNullOrEmpty(source) || snapshot == null || !QuestText.IsChinese)
+                return source;
+            foreach (string property in CreatureReferences)
+            {
+                if (LairNameText.TryOwnerName(snapshot.GetProperty(property + "_id", null), out string raw, out string display))
+                    source = LairNameText.ReplaceOwnerName(source, raw, display);
+            }
+            if (snapshot.GetProperty("worships_sultan_id", null) is string sultanId
+                && snapshot.GetProperty("worships_sultan", null) is string sultan)
+                source = LairNameText.ReplaceOwnerName(source, sultan, HistoricJournalText.Name(sultan, sultanId));
+            return source;
+        }
+
+        private static string Present(string source, Description part)
+            => QuestText.IsChinese && The.Game?.sultanHistory != null
+                && part.ParentObject?.GetPart<VillageTerrain>() is { } village
+                ? Render(source, village.Village?.GetCurrentSnapshot()) : source;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var shortDescription = AccessTools.PropertyGetter(typeof(Description), nameof(Description.Short));
+            int site = code.FindIndex(op => op.Calls(shortDescription));
+            if (site >= 0 && code.Count(op => op.Calls(shortDescription)) == 1)
+                code.InsertRange(site + 1, new[] { CodeInstruction.LoadArgument(0),
+                    CodeInstruction.Call(typeof(VillageTerrainLorePatch), nameof(Present)) });
+            return code;
         }
     }
 
@@ -686,7 +836,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     else
                         draw.Text.Append(value);
                 }
-                else if (PlaceText.TryText("Syllable:" + QuestText.Part(draw.Style) + QuestText.Part(Pools[pool]) + piece, out string value))
+                else if (PlaceText.TrySyllable(draw.Style, Pools[pool], piece, out string value))
                     draw.Text.Append(value);
                 else
                     draw.Valid = false;
@@ -850,11 +1000,139 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         new[] { ArgumentType.Normal, ArgumentType.Out, ArgumentType.Out })]
     internal static class RuinsNamePatch
     {
+        private sealed class NameDisplay
+        {
+            internal string Text;
+        }
+
+        [ThreadStatic] private static NameDisplay capturing;
+
+        internal static string Generate(History history, out bool proper, out string root, out string display)
+        {
+            display = null;
+            if (!QuestText.IsChinese)
+                return QudHistoryFactory.NameRuinsSite(history, out proper, out root);
+            var previous = capturing;
+            var current = new NameDisplay();
+            capturing = current;
+            try
+            {
+                string result = QudHistoryFactory.NameRuinsSite(history, out proper, out root);
+                display = current.Text;
+                return result;
+            }
+            finally
+            {
+                capturing = previous;
+            }
+        }
+
+        private static void Remember(string source, string display)
+        {
+            PlaceText.Remember(source, display);
+            if (capturing != null)
+                capturing.Text = display;
+        }
+
+        private static string PresentRoot(string root)
+        {
+            string display = PlaceText.Present(root);
+            if (display != root || string.IsNullOrEmpty(root))
+                return display;
+
+            const string style = "Qudish Site";
+            string source = root.ToLowerInvariant();
+            string resolved = null;
+            for (int prefixEnd = 1; prefixEnd < source.Length; prefixEnd++)
+            {
+                if (!PlaceText.TrySyllable(style, "prefixes", source[..prefixEnd], out string prefix))
+                    continue;
+                for (int suffixStart = prefixEnd; suffixStart < source.Length; suffixStart++)
+                {
+                    int start = prefixEnd;
+                    int end = suffixStart;
+                    string firstJoin = "", secondJoin = "", infix = "";
+                    if (source[start] == '-')
+                    {
+                        start++;
+                        firstJoin = "·";
+                    }
+                    if (end > start && source[end - 1] == '-')
+                    {
+                        end--;
+                        secondJoin = "·";
+                    }
+                    if (end < start || start >= source.Length
+                        || !PlaceText.TrySyllable(style, "postfixes", source[suffixStart..], out string suffix)
+                        || (end > start && !PlaceText.TrySyllable(style, "infixes", source[start..end], out infix)))
+                        continue;
+                    string candidate = prefix + firstJoin + infix + secondJoin + suffix;
+                    if (resolved != null && resolved != candidate)
+                        return root;
+                    resolved = candidate;
+                }
+            }
+            return resolved ?? root;
+        }
+
+        private static string RememberRoot(string root)
+        {
+            if (QuestText.IsChinese)
+                Remember(root, PresentRoot(root));
+            return root;
+        }
+
         private static bool TryModifier(HistoricEntitySnapshot snapshot, string property, string original, out string translated)
         {
             translated = null;
             return snapshot.TryGetProperty(property, out string pool)
-                && PlaceText.TryText("Ruins:" + QuestText.Part(pool) + original.ToLowerInvariant(), out translated);
+                && TryModifier(pool, original, out translated);
+        }
+
+        private static bool TryModifier(string pool, string original, out string translated)
+            => PlaceText.TryText("Ruins:" + QuestText.Part(pool) + original.ToLowerInvariant(), out translated);
+
+        internal static string StoredName(JournalMapNote note)
+        {
+            string source = note.Text;
+            var state = The.Game?.StringGameState;
+            if (string.IsNullOrEmpty(note.ID) || string.IsNullOrEmpty(source)
+                || state == null || !state.TryGetValue(note.ID + "_NameRoot", out string root)
+                || string.IsNullOrEmpty(root))
+                return source;
+            string display = PresentRoot(root);
+            if (display == root)
+                return source;
+            string name = source.StartsWith("The ", StringComparison.OrdinalIgnoreCase) ? source[4..]
+                : source.StartsWith("该 ", StringComparison.Ordinal) ? source[2..] : source;
+            if (name.Equals(root, StringComparison.OrdinalIgnoreCase))
+                return display;
+
+            IEnumerable<string> Modifiers(string table, string word)
+            {
+                var pools = HistoricSpice.root?[table];
+                if (pools == null)
+                    yield break;
+                foreach (var pool in pools)
+                    if (TryModifier((string)pool, word, out string value))
+                        yield return value;
+            }
+
+            var candidates = new HashSet<string>(StringComparer.Ordinal);
+            if (name.StartsWith(root + " ", StringComparison.OrdinalIgnoreCase))
+                foreach (string word in Modifiers("@siteModifiers1", name[(root.Length + 1)..]))
+                    candidates.Add(display + word);
+            if (name.EndsWith(" " + root, StringComparison.OrdinalIgnoreCase))
+            {
+                string words = name[..^(root.Length + 1)];
+                foreach (string word in Modifiers("@siteModifiers2", words))
+                    candidates.Add(word + display);
+                for (int space = words.IndexOf(' '); space >= 0; space = words.IndexOf(' ', space + 1))
+                    foreach (string first in Modifiers("@siteModifiers2", words[..space]))
+                    foreach (string second in Modifiers("@siteModifiers1", words[(space + 1)..]))
+                        candidates.Add(first + second + display);
+            }
+            return candidates.Count == 1 ? candidates.Single() : source;
         }
 
         internal static string RememberName(string original, string root, HistoricEntitySnapshot parameters, string article, int roll)
@@ -868,7 +1146,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     return original;
                 name = name.Substring(article.Length + 1);
             }
-            string displayRoot = PlaceText.Present(root);
+            string displayRoot = PresentRoot(root);
             if (!string.IsNullOrEmpty(root) && displayRoot == root)
                 return original;
             if (roll < 30)
@@ -881,7 +1159,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     suffix = name.Substring(root.Length + 1);
                 }
                 if (TryModifier(parameters, "@siteTopology1", suffix, out string modifier))
-                    PlaceText.Remember(original, displayRoot + modifier);
+                    Remember(original, displayRoot + modifier);
                 return original;
             }
             if (!string.IsNullOrEmpty(root))
@@ -893,7 +1171,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (roll < 45)
             {
                 if (TryModifier(parameters, "@siteTopology2", name, out string modifier))
-                    PlaceText.Remember(original, modifier + displayRoot);
+                    Remember(original, modifier + displayRoot);
                 return original;
             }
             string pair = null;
@@ -908,7 +1186,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 pair = candidate;
             }
             if (pair != null)
-                PlaceText.Remember(original, pair + displayRoot);
+                Remember(original, pair + displayRoot);
             return original;
         }
 
@@ -917,9 +1195,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var code = instructions.ToList();
             int i = code.FindIndex(instruction => instruction.opcode == OpCodes.Ldstr
                 && Equals(instruction.operand, "QudHistoryFactory Name Sanitize"));
+            int rootReturn = code.FindIndex(instruction => instruction.opcode == OpCodes.Ret);
             var stringify = AccessTools.Method(typeof(object), nameof(ToString), Type.EmptyTypes);
             var locals = original.GetMethodBody()?.LocalVariables;
-            if (i < 0 || i + 8 != code.Count - 1 || code[i + 1].opcode != OpCodes.Ldstr
+            if (rootReturn < 2 || rootReturn >= i || code[rootReturn - 2].opcode != OpCodes.Ldarg_2
+                || code[rootReturn - 1].opcode != OpCodes.Ldind_Ref || !PlaceNameGenerationPatch.Unlabelled(code[rootReturn])
+                || i + 8 != code.Count - 1 || code[i + 1].opcode != OpCodes.Ldstr
                 || !Equals(code[i + 1].operand, "=name|trim|slim|title=") || !code[i + 7].Calls(stringify)
                 || code[i + 8].opcode != OpCodes.Ret || !PlaceNameGenerationPatch.Unlabelled(code[i + 8])
                 || locals == null || locals.Count < 4 || locals[0].LocalType != typeof(HistoricEntitySnapshot)
@@ -935,6 +1216,45 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 new CodeInstruction(OpCodes.Ldloc_3),
                 CodeInstruction.Call(typeof(RuinsNamePatch), nameof(RememberName)),
             });
+            code.Insert(rootReturn, CodeInstruction.Call(typeof(RuinsNamePatch), nameof(RememberRoot)));
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(JoppaWorldBuilder), nameof(JoppaWorldBuilder.BuildMutableEncounters))]
+    internal static class RuinsSiteRegistrationPatch
+    {
+        private static string AddSecret(JoppaWorldBuilder builder, string zoneId, string name, string[] attributes,
+            string category, string id, bool revealed, bool silent, string display)
+        {
+            string secret = builder.AddSecret(zoneId, name, attributes, category, id, revealed, silent);
+            PlaceText.RememberNote(secret, name, display);
+            return secret;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
+        {
+            var code = instructions.ToList();
+            var name = AccessTools.DeclaredMethod(typeof(QudHistoryFactory), nameof(QudHistoryFactory.NameRuinsSite),
+                new[] { typeof(History), typeof(bool).MakeByRefType(), typeof(string).MakeByRefType() });
+            var add = AccessTools.DeclaredMethod(typeof(JoppaWorldBuilder), nameof(JoppaWorldBuilder.AddSecret));
+            int[] routes = Enumerable.Range(0, code.Count).Where(index => code[index].Calls(name)).ToArray();
+            if (routes.Length != 2)
+                return code;
+            int[] notes = routes.Select(index => code.FindIndex(index + 1, op => op.Calls(add))).ToArray();
+            if (notes[0] < 0 || notes[0] >= routes[1] || notes[1] < 0)
+                return code;
+            var display = generator.DeclareLocal(typeof(string));
+            for (int route = routes.Length - 1; route >= 0; route--)
+            {
+                var note = code[notes[route]];
+                code.Insert(notes[route], new CodeInstruction(OpCodes.Ldloc, display).MoveLabelsFrom(note));
+                note.opcode = OpCodes.Call;
+                note.operand = AccessTools.DeclaredMethod(typeof(RuinsSiteRegistrationPatch), nameof(AddSecret));
+                var site = code[routes[route]];
+                code.Insert(routes[route], new CodeInstruction(OpCodes.Ldloca, display).MoveLabelsFrom(site));
+                site.operand = AccessTools.DeclaredMethod(typeof(RuinsNamePatch), nameof(RuinsNamePatch.Generate));
+            }
             return code;
         }
     }
@@ -963,6 +1283,40 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return code;
             foreach (int i in matches)
                 code[i] = CodeInstruction.Call(typeof(ZoneCaptionPatch), modern ? nameof(StatusCaption) : nameof(SidebarCaption));
+            return code;
+        }
+    }
+
+    [HarmonyPatch(typeof(LocationFinder), nameof(LocationFinder.TriggerFind))]
+    internal static class LocationDiscoveryNamePatch
+    {
+        private static string Present(string original, JournalMapNote note)
+        {
+            if (!QuestText.IsChinese)
+                return original;
+            string display = PlaceText.MapName(note);
+            return display == note.Text ? original : display;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var getNote = AccessTools.DeclaredMethod(typeof(JournalAPI), nameof(JournalAPI.GetMapNote), new[] { typeof(string) });
+            var revealed = AccessTools.Field(typeof(IBaseJournalEntry), nameof(IBaseJournalEntry.Revealed));
+            int noteStore = code.FindIndex(op => op.Calls(getNote)) + 1;
+            int join = code.FindIndex(op => op.LoadsField(revealed)) - 1;
+            if (noteStore <= 0 || join <= noteStore || !code[noteStore].IsStloc() || !code[join].IsLdloc()
+                || code[noteStore].LocalIndex() != code[join].LocalIndex() || !code[join - 1].IsStloc()
+                || code[join].labels.Count == 0 || code[join].blocks.Count != 0)
+                return code;
+
+            // All native location-name branches meet here before the popup and journal use the name.
+            int nameLocal = code[join - 1].LocalIndex();
+            var name = CodeInstruction.LoadLocal(nameLocal);
+            name.labels.AddRange(code[join].labels);
+            code[join].labels.Clear();
+            code.InsertRange(join, new[] { name, CodeInstruction.LoadLocal(code[noteStore].LocalIndex()),
+                CodeInstruction.Call(typeof(LocationDiscoveryNamePatch), nameof(Present)), CodeInstruction.StoreLocal(nameLocal) });
             return code;
         }
     }

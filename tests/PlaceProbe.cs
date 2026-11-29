@@ -146,7 +146,11 @@ internal static partial class QuestPreviewProbe
             VerifyNameStyleTerms(chinese, catalogPath, gameData, auditDirectory);
             int ruins = 0;
             WithWorkshopStatusStrings(chinese, workshop, () =>
-                ruins = VerifyRuinsNames(harmony, style, raw, translated, chinese, catalogPath));
+            {
+                ruins = VerifyRuinsNames(harmony, style, raw, translated, chinese, catalogPath);
+                VerifyRuinsDisplay(chinese, catalogPath);
+                VerifyGeneratedPlaceRouting(chinese);
+            });
             VerifyZoneCaptions(raw, translated, chinese);
             WithWorkshopStatusStrings(chinese, workshop, () =>
             {
@@ -976,9 +980,9 @@ internal static partial class QuestPreviewProbe
     private static void VerifyLocalizedLairNames(bool chinese, FieldInfo styleList, FieldInfo mapCache)
     {
         var finder = AccessTools.DeclaredMethod(typeof(LocationFinder), nameof(LocationFinder.TriggerFind));
-        var adapter = AccessTools.DeclaredMethod(typeof(LairDiscoveryNamePatch), "Present");
+        var adapter = AccessTools.DeclaredMethod(typeof(LocationDiscoveryNamePatch), "Present");
         Check(PatchProcessor.GetCurrentInstructions(finder).Count(op => op.Calls(adapter)) == 1,
-            "Lair discovery did not bind the localized map note to the original argument.");
+            "Location discovery did not bind the localized map note to the original argument.");
         const string savedTitle = "{{M|Ja凝胶xiwillowrislaunthewort ， legendary 曲豆}}的巢穴";
         var oldNote = new JournalMapNote { ID = "lair-fixture-legacy", Text = savedTitle, Category = "Lairs" };
         mapCache.SetValue(oldNote, savedTitle + "\nfixture");
@@ -986,6 +990,8 @@ internal static partial class QuestPreviewProbe
         Check(oldNote.GetDisplayText() == expected + "\nfixture" && oldNote.Text == savedTitle && !oldNote.Revealed
             && (string)adapter.Invoke(null, new object[] { savedTitle, oldNote }) == expected,
             "The old lair name, cache, or discovery argument was not preserved correctly.");
+        Check(LairNamePools.Styles["Naphtaali"].Recover("Beelyo-d") == "岩赞·英",
+            "The actual stock hyphenated Naphtaali name was not recovered from its original pieces.");
 
         var saved = (styleList.GetValue(null), Gender.Genders, Gender.DefaultNeuter, Stat.Rnd, Stat.Rand);
         try
@@ -1281,6 +1287,165 @@ internal static partial class QuestPreviewProbe
             HistoricSpice._roots = oldSpice;
             Stat.Rnd4 = oldHistoryRng;
         }
+    }
+
+    private static void VerifyGeneratedPlaceRouting(bool chinese)
+    {
+        const string source = "Enrsizor", villageName = "恩尔西佐尔", ruinName = "恩尔西佐尔遗迹";
+        const string villageZone = "JoppaWorld.3.1.1.1.10", ruinZone = "JoppaWorld.3.1.2.1.10";
+        var game = The.Game;
+        var mapIndex = AccessTools.Field(typeof(JournalAPI), "_mapNotesByZone");
+        var saved = (game.StringGameState, game.ZoneManager, game.sultanHistory, JournalAPI.MapNotes, mapIndex.GetValue(null));
+        var oldGender = Gender.Genders;
+        const string lore = "They revere Polyshir.";
+        try
+        {
+            game.StringGameState = new Dictionary<string, string>();
+            game.ZoneManager = new ZoneManager(game);
+            game.sultanHistory = new History(100);
+            var record = game.sultanHistory.CreateEntity("site-routing-village", 100);
+            record.SetEntityPropertyAtCurrentYear("worships_creature_id", "site-routing-lair-owner");
+            var village = new JournalMapNote { Category = "Settlements", ZoneID = villageZone, Text = source, ID = record.id };
+            var ruin = new JournalMapNote { Category = "Ruins", ZoneID = ruinZone, Text = source, ID = "site-routing-ruin" };
+            JournalAPI.MapNotes = new List<JournalMapNote> { village, ruin };
+            mapIndex.SetValue(null, new Dictionary<string, List<JournalMapNote>> { [villageZone] = new() { village }, [ruinZone] = new() { ruin } });
+            game.StringGameState["ZoneName_" + villageZone] = game.StringGameState["ZoneName_" + ruinZone] = source;
+            PlaceText.Remember(source, "公共译名");
+            PlaceText.RememberNote(village.ID, source, villageName);
+            PlaceText.RememberNote(ruin.ID, source, ruinName);
+            Check(PlaceText.MapName(village) == (chinese ? villageName : source)
+                && PlaceText.NamedSite(source, villageZone) == (chinese ? villageName : source)
+                && PlaceText.ZoneCaption(source, ruinZone).Contains(chinese ? ruinName : source)
+                && PlaceText.MapName(ruin) == (chinese ? ruinName : source), "Named sites with equal source names shared the wrong translation.");
+            var owner = CookbookObject("site-routing-owner", "Polyshir");
+            owner.SetStringProperty("QudZh.LairName.Source", "Polyshir");
+            owner.SetStringProperty("QudZh.LairName.Display", "波利希尔");
+            game.ZoneManager.CachedObjects["site-routing-lair-owner"] = owner;
+            var terrain = CookbookObject("site-routing-village", source);
+            Gender.Genders = new StringMap<Gender> { ["neuter"] = new Gender("neuter") };
+            terrain.GenderName = "neuter";
+            terrain.Physics = new Physics { ParentObject = terrain };
+            terrain.AddPart(new VillageTerrain(record), DoRegistration: false);
+            var description = new Description { ParentObject = terrain, _Short = lore };
+            string expected = chinese ? villageName : source;
+            Check(terrain.GetDisplayName(Short: true, IncludeAdjunctNoun: true, IncludeImplantPrefix: false) == expected
+                && terrain.GetDisplayName() == expected && terrain.Render.DisplayName == source
+                && description.GetLongDescription().Contains(chinese ? "They revere 波利希尔." : lore),
+                "Village object name or worship target diverged across the native display paths.");
+            var plain = CookbookObject("site-routing-unrelated-object", source);
+            Check(PlaceText.MapObjectName(plain, source) == source, "An unrelated object sharing a site name was translated.");
+            var ruinsBuilder = AccessTools.DeclaredMethod(typeof(JoppaWorldBuilder), nameof(JoppaWorldBuilder.BuildMutableEncounters));
+            var capture = AccessTools.DeclaredMethod(typeof(RuinsNamePatch), nameof(RuinsNamePatch.Generate));
+            Check(PatchProcessor.GetCurrentInstructions(ruinsBuilder).Count(op => op.Calls(capture)) == 2,
+                "Both of the world builder's named ruin routes need their selected translation captured.");
+        }
+        finally
+        {
+            (game.StringGameState, game.ZoneManager, game.sultanHistory, JournalAPI.MapNotes) = (saved.Item1, saved.Item2, saved.Item3, saved.Item4);
+            mapIndex.SetValue(null, saved.Item5);
+            Gender.Genders = oldGender;
+        }
+        Console.WriteLine("Generated places: note and zone identity, passage and inspection names, and village worship references.");
+    }
+
+    private static bool RuinsFixtureBiome(string Input, ref string __result)
+    {
+        __result = Input + " (biome fixture)";
+        return false;
+    }
+
+    private static void VerifyRuinsDisplay(bool chinese, string catalogPath)
+    {
+        if (!XElement.Load(catalogPath).Elements("string").Any(row => ((string)row.Attribute("ID")).EndsWith("contralateral")))
+            return;
+        const string root = "Narqawan";
+        const string aliasKey = "QudL10n.RightPanel.PresentedPlace.";
+        const string zoneId = "JoppaWorld.0.0.0.0.10";
+        string article = chinese ? "该" : "the";
+        string raw = (chinese ? "该" : "The") + " " + root + " Contralateral";
+        string display = chinese ? "纳尔卡万对侧" : raw;
+        var history = new History(100);
+        var region = history.CreateEntity("fixture-ruin-region", 100);
+        region.SetEntityPropertyAtCurrentYear("@siteTopology1", "anatomicalLocation");
+        var game = The.Game;
+        var saved = (game.ZoneManager, visitDepth, visitBlueprint);
+        var fixture = new Harmony("qud.zh.ruins-display-fixture");
+        var spiceRoot = AccessTools.Field(typeof(HistoricSpice), "_root");
+        object savedSpice = spiceRoot.GetValue(null);
+        var savedSpiceIndex = HistoricSpice._roots;
+        try
+        {
+            Check(!game.StringGameState.ContainsKey(aliasKey + root), "The ruin fixture already had a localized root.");
+            Check(RuinsNamePatch.RememberName(raw, root, region.GetCurrentSnapshot(), article, 15) == raw
+                && PlaceText.Present(raw) == display, "The screenshot name was not projected from its original word pools.");
+            var discovery = AccessTools.DeclaredMethod(typeof(LocationDiscoveryNamePatch), "Present");
+            var mapCache = AccessTools.Field(typeof(JournalMapNote), "_displayText");
+            foreach (string category in new[] { "Ruins", "Ruins with Becoming Nooks" })
+            {
+                var note = new JournalMapNote { ID = "ruins-display-fixture", Text = raw, Category = category, ZoneID = zoneId };
+                mapCache.SetValue(note, raw + "\nfixture");
+                Check(note.GetDisplayText() == display + "\nfixture" && note.Text == raw && !note.Revealed,
+                    "The location journal changed the ruin's original stored name or layout.");
+                Check((string)discovery.Invoke(null, new object[] { raw, note }) == display
+                    && MapNoteRevealPatch.Render(raw, note, false).Contains(display, StringComparison.Ordinal),
+                    "The discovery and journal reveal did not use the map note's displayed ruin name.");
+            }
+            var siteSpice = new JObject { ["@siteModifiers1"] = new JArray("ordinal"),
+                ["@siteModifiers2"] = new JArray("ordinal", "metals", "basicColors") };
+            spiceRoot.SetValue(null, siteSpice);
+            HistoricSpice._roots = siteSpice.Properties().ToDictionary(row => row.Name, row => (JContainer)row.Value);
+            var archived = new JournalMapNote { ID = "archived-names-fixture", Category = "Ruins", Text = "19th Shamish" };
+            game.StringGameState[archived.ID + "_NameRoot"] = "Shamish";
+            Check(PlaceText.MapName(archived) == (chinese ? "第19号沙米什" : archived.Text),
+                "A stored ruin lacking a translated alias did not recover its original naming components.");
+            archived.Text = "Silver Shamish";
+            Check(PlaceText.MapName(archived) == archived.Text, "An ambiguous stored modifier was guessed.");
+            var stockBlueprint = AccessTools.DeclaredMethod(typeof(ZoneManager), nameof(ZoneManager.GetZoneBlueprint),
+                new[] { typeof(string), typeof(int).MakeByRefType() });
+            fixture.Patch(stockBlueprint, prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(LoadVisitBlueprint)));
+            fixture.Patch(AccessTools.DeclaredMethod(typeof(BiomeManager), nameof(BiomeManager.MutateZoneName)),
+                prefix: new HarmonyMethod(typeof(QuestPreviewProbe), nameof(RuinsFixtureBiome)));
+            visitDepth = 10;
+            visitBlueprint = new ZoneBlueprint(null) { HasBiomes = true };
+            game.ZoneManager = new ZoneManager(game);
+            game.StringGameState["ZoneName_" + zoneId] = raw;
+            foreach (bool authored in new[] { false, true })
+            {
+                game.BooleanGameState["ZoneNamedByPlayer_" + zoneId] = authored;
+                string entry = ZoneEntryNamePatch.NamedDisplay(game.ZoneManager, zoneId, false, false, false, true);
+                string expected = (authored ? raw : display) + " (biome fixture)";
+                Check(entry == expected && game.StringGameState["ZoneName_" + zoneId] == raw,
+                    "The ruin entry lost its stored name or biome composition: " + entry + " / " + expected);
+            }
+            string lairContext = "Beelyo-d ， legendary 那夫塔里猎手的巢穴";
+            string lairDisplay = "传奇那夫塔里猎手「岩赞·英」的巢穴";
+            string caption = "jungle (" + lairContext + ")，地表";
+            var zone = new Zone(1, 1) { ZoneID = zoneId };
+            AccessTools.Field(typeof(Zone), "_DisplayName").SetValue(zone, caption);
+            game.StringGameState.Remove("ZoneName_" + zoneId);
+            game.BooleanGameState["ZoneNamedByPlayer_" + zoneId] = false;
+            game.StringGameState["ZoneNameContext_" + zoneId] = lairContext;
+            PlaceText.Remember(lairContext, lairDisplay);
+            visitBlueprint = new ZoneBlueprint(null) { Name = "jungle", IncludeContextInZoneDisplay = true, IncludeStratumInZoneDisplay = true };
+            var status = AccessTools.DeclaredMethod(typeof(ZoneCaptionPatch), "StatusCaption");
+            string hud = (string)status.Invoke(null, new object[] { zone });
+            Check(chinese ? hud.Contains("丛林") && hud.Contains(lairDisplay) && !hud.Contains("Beelyo-d") && zone.DisplayName == caption
+                : hud == caption, "The status and minimap captions did not use the localized lair context: " + hud);
+        }
+        finally
+        {
+            fixture.UnpatchAll(fixture.Id);
+            spiceRoot.SetValue(null, savedSpice);
+            HistoricSpice._roots = savedSpiceIndex;
+            (game.ZoneManager, visitDepth, visitBlueprint) = saved;
+            game.StringGameState.Remove(aliasKey + raw);
+            game.StringGameState.Remove("ZoneName_" + zoneId);
+            game.StringGameState.Remove("ZoneNameContext_" + zoneId);
+            game.StringGameState.Remove(aliasKey + "Beelyo-d ， legendary 那夫塔里猎手的巢穴");
+            game.StringGameState.Remove("archived-names-fixture_NameRoot");
+            game.BooleanGameState.Remove("ZoneNamedByPlayer_" + zoneId);
+        }
+        Console.WriteLine("Ruins display: screenshot word pools, discovery, both map note categories and zone biome composition.");
     }
 
     private static int VerifyMapNoticeVariants(string source, string display, bool chinese, string catalogPath)
