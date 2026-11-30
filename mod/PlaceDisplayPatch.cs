@@ -157,7 +157,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class PlaceText
     {
         internal const string Scope = "HallelujahJeff.QudZh.Places";
-        private const string StatePrefix = "QudL10n.RightPanel.PresentedPlace.";
+        internal const string StatePrefix = "QudL10n.RightPanel.PresentedPlace.";
         private const string NotePrefix = "QudL10n.RightPanel.PresentedPlaceNote.";
         private const string MissingPrefix = "QudL10n.RightPanel.MissingHistoricName.";
 
@@ -730,9 +730,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return lair;
             if (HeroTitleText.IsGodhed(style.Name))
                 return new Draw(style.Name) { GodhedWords = new Dictionary<string, string>(StringComparer.Ordinal) };
-            return entity == null && (IsConfusion(style.Name) ||
-                style.Format == "TitleCase" && The.Game?.StringGameState != null
-                && (style.Name is "Chiliad Qudish Site" or "Eater" or "Qudish" or "Qudish Site" || IsSettlement(style.Name)))
+            return (entity == null && IsConfusion(style.Name)
+                || (entity == null || SultanMarriageNameCapture.Active) && style.Format == "TitleCase"
+                && The.Game?.StringGameState != null
+                && (style.Name is "Chiliad Qudish Site" or "Eater" or "Qudish" or "Qudish Site" || IsSettlement(style.Name)
+                    || SultanMarriageNameCapture.Active && LairNamePools.Styles.ContainsKey(style.Name)))
                 ? new Draw(style.Name) : null;
         }
 
@@ -830,6 +832,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 }
                 else if (PlaceText.TrySyllable(draw.Style, Pools[pool], piece, out string value))
                     draw.Text.Append(value);
+                else if (SultanMarriageNameCapture.Active
+                    && LairNamePools.Styles.GetValueOrDefault(draw.Style)?.Translate(pool, piece) is string known)
+                    draw.Text.Append(known);
                 else
                     draw.Valid = false;
             }
@@ -1026,13 +1031,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 capturing.Text = display;
         }
 
-        private static string PresentRoot(string root)
+        internal static string PresentRoot(string root, string style = "Qudish Site")
         {
             string display = PlaceText.Present(root);
             if (display != root || string.IsNullOrEmpty(root))
                 return display;
 
-            const string style = "Qudish Site";
             string source = root.ToLowerInvariant();
             string resolved = null;
             for (int prefixEnd = 1; prefixEnd < source.Length; prefixEnd++)

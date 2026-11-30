@@ -12,6 +12,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using ConsoleLib.Console;
     using HarmonyLib;
     using HistoryKit;
+    using Newtonsoft.Json.Linq;
     using Qud.API;
     using Qud.UI;
     using XRL.Annals;
@@ -563,7 +564,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return display != source || string.IsNullOrEmpty(source) ? display : NameFromSnapshot(source, snapshot);
         }
 
-        private static string NameFromSnapshot(string source, HistoricEntitySnapshot snapshot)
+        internal static string NameFromSnapshot(string source, HistoricEntitySnapshot snapshot, bool recoverRoot = false)
         {
             if (source == "unknown" && snapshot != null && !snapshot.TryGetProperty("name", out _))
                 return Strings._S(NameScope, source);
@@ -574,7 +575,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string root = snapshot.GetProperty("nameRoot");
             if (source != root + " " + Grammar.GetRomanNumeral(suffix))
                 return source;
-            string localized = PlaceText.Present(root);
+            string localized = recoverRoot ? RuinsNamePatch.PresentRoot(root, "Eater") : PlaceText.Present(root);
             if (localized == root || !Strings.TryGetString("QudL10n.RightPanelLog.HistoricSultanName",
                 "=basename= =suffix.roman=", out string template) || string.IsNullOrEmpty(template))
                 return source;
@@ -605,6 +606,227 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return string.Concat(parts);
             return template.StartReplace().SetArgument("categoryName", Strings._S(JournalRecordText.TabScope, parts[1]), Silent: true)
                 .SetArgument("entityName", Name(parts[3], id) ?? "", Silent: true).ToString();
+        }
+    }
+
+    internal static class SultanHistoryText
+    {
+        private const string WorldNameScope = "QudL10n Markov fixed world name";
+        private static readonly string[] NameProperties = { "name", "newName" };
+        private static readonly string[] ReshephPlaces =
+        {
+            "Bethesda Susa", "Ezra", "Moon Stair", "Omonporch", "Red Rock", "Starfarer's Quay",
+        };
+
+        internal static string Present(string source, HistoricEvent story)
+        {
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(source) || story?.history is not History history
+                || story.entity?.GetLastSnapshot().GetProperty("type") != "sultan")
+                return source;
+
+            var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            bool Occurs(string name) => !string.IsNullOrEmpty(name) && source.Contains(name, StringComparison.OrdinalIgnoreCase);
+            void Add(string name, string display)
+            {
+                if (!Occurs(name) || string.IsNullOrEmpty(display)
+                    || name == display || !name.Any(c => c is >= 'A' and <= 'Z' or >= 'a' and <= 'z'))
+                    return;
+                display = NativeParameterReplacers.StripRoundMarks(display);
+                if (!names.TryAdd(name, display) && names[name] != display)
+                    names[name] = null;
+            }
+
+            Add("Resheph", Strings._S("Last Sultan Name", "Resheph"));
+            Add("Rebekah", Strings._S("Rebekahs tombstone name", "Rebekah"));
+            Add("Spindle", ClassicInterfaceText.Compact("QudL10n.Results.SavedRun.Name", "Spindle"));
+            Add("Tomb of the Eaters", ClassicInterfaceText.Compact("QudL10n.Results.Achievement.Name.ACH_EATER_TOMB", "Tomb of the Eaters"));
+            // These spellings already appear in the translated Resheph gospel and Spread Klanq quest.
+            Add("Abram", "亚伯拉姆");
+            Add("Rust Wells", "锈井");
+            foreach (string place in ReshephPlaces)
+                if (Occurs(place))
+                    Add(place, PlaceText.Present(place));
+
+            foreach (HistoricEntity entity in history.entities)
+            {
+                var snapshot = entity.GetLastSnapshot();
+                string type = snapshot.GetProperty("type");
+                if (type is not ("sultan" or "region" or "location" or "village"))
+                    continue;
+                foreach (var change in entity.events)
+                {
+                    if (change.entityProperties == null)
+                        continue;
+                    foreach (string property in NameProperties)
+                    {
+                        if (change.entityProperties.TryGetValue(property, out string name) && Occurs(name))
+                            Add(name, EntityName(name, type, entity.GetSnapshotAtYear(change.year), snapshot, history));
+                    }
+                }
+            }
+
+            if (The.Game?.StringGameState is { } state)
+                foreach (var pair in state)
+                    if (pair.Key.StartsWith(PlaceText.StatePrefix, StringComparison.Ordinal))
+                        Add(pair.Key[PlaceText.StatePrefix.Length..], pair.Value);
+
+            if (JournalAPI.MapNotes != null)
+                foreach (var note in JournalAPI.MapNotes)
+                {
+                    if (note.Category is not ("Historic Sites" or "Settlements" or "Ruins" or "Ruins with Becoming Nooks")
+                        || !Occurs(note.Text) || names.ContainsKey(note.Text))
+                        continue;
+                    Add(note.Text, PlaceText.MapName(note));
+                }
+
+            if (names.Count == 0)
+                return source;
+            string alternatives = string.Join("|", names.Keys.OrderByDescending(name => name.Length).Select(Regex.Escape));
+            // Skip markup headers and consume the longest name first, even when its translation is ambiguous.
+            string pattern = @"\{\{[^{}|\r\n]+\||(?<![A-Za-z0-9-])(?:" + alternatives + @")(?![A-Za-z0-9-])";
+            return Regex.Replace(source, pattern, match => names.GetValueOrDefault(match.Value) ?? match.Value,
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        }
+
+        private static string EntityName(string name, string type, HistoricEntitySnapshot snapshot,
+            HistoricEntitySnapshot latest, History history)
+        {
+            string display = PlaceText.Present(name);
+            if (display != name)
+                return display;
+            display = ClassicInterfaceText.Compact(WorldNameScope, name);
+            if (display != name)
+                return display;
+            if (type == "sultan")
+            {
+                display = HistoricJournalText.NameFromSnapshot(name, snapshot, recoverRoot: true);
+                return display == name && name == snapshot.GetProperty("nameRoot")
+                    ? RuinsNamePatch.PresentRoot(name, "Eater") : display;
+            }
+            if (type == "location" && RenamedCity(name, latest, history) is string city)
+                return city;
+            string root = snapshot.GetProperty(type == "location" ? "basename" : "nameRoot", null);
+            if (string.IsNullOrEmpty(root))
+                return name;
+            string shown = RuinsNamePatch.PresentRoot(root);
+            if (shown == root)
+                return name;
+            if (type == "location" && HistoricSpice.root is { } spice
+                && spice["history"]?["regions"]?["namesWithFlair"] is JArray stock
+                && spice["nativeTemplateReview"]?["history"]?["regions"]?["namesWithFlair"] is JArray localized
+                && stock.Count == localized.Count)
+            {
+                for (int i = 0; i < stock.Count; i++)
+                    if (string.Equals(((string)stock[i]).Replace("=basename=", root), name, StringComparison.OrdinalIgnoreCase))
+                        return ((string)localized[i]).Replace("=basename=", shown);
+            }
+            return LairNameText.ReplaceOwnerName(name, root, shown);
+        }
+
+        private static string RenamedCity(string name, HistoricEntitySnapshot location, History history)
+        {
+            const string scope = "QudHistoryHelpers GenerateLocationName";
+            var monuments = location.GetList("monuments");
+            if (monuments.Count == 0)
+                return null;
+            string display = null;
+            foreach (string owner in monuments)
+            {
+                foreach (var ruler in history.GetEntitiesWherePropertyEquals("name", owner))
+                {
+                    var snapshot = ruler.GetLastSnapshot();
+                    string root = snapshot.GetProperty("nameRoot", null);
+                    if (snapshot.GetProperty("type") != "sultan" || string.IsNullOrEmpty(root) || root.Contains(' '))
+                        continue;
+                    string translated = RuinsNamePatch.PresentRoot(root, "Eater");
+                    if (translated == root)
+                        continue;
+                    foreach (string suffix in new[] { "abad", "grad", "platz", " City" })
+                    {
+                        string key = (suffix == " City" ? "=seed|randomMeaningfulWord|capitalize=" : "=seed|wordRoot|capitalize=")
+                            + suffix;
+                        if (!Strings.TryGetString(scope, key, out string frame))
+                            continue;
+                        int end = frame.LastIndexOf('=');
+                        string originalStem = suffix == " City" ? root : root.TrimEnd('a', 'e', 'i', 'o', 'u', 'y');
+                        if (end < 0 || end == frame.Length - 1)
+                            continue;
+                        string localizedSuffix = frame[(end + 1)..];
+                        if (!name.Equals(originalStem + suffix, StringComparison.OrdinalIgnoreCase)
+                            && !name.Equals(originalStem + localizedSuffix, StringComparison.OrdinalIgnoreCase))
+                            continue;
+                        string candidate = translated + localizedSuffix;
+                        if (display != null && display != candidate)
+                            return null;
+                        display = candidate;
+                    }
+                }
+            }
+            return display;
+        }
+
+        internal static string Description(string source, Description part)
+        {
+            if (!QuestText.IsChinese || The.Game?.sultanHistory == null)
+                return source;
+            var story = part.ParentObject?.GetPart<SultanShrine>()?.RevealedEvent
+                ?? part.ParentObject?.GetPart<SultanMural>()?.secretEvent;
+            return Present(source, story);
+        }
+    }
+
+    [HarmonyPatch(typeof(Marry), nameof(Marry.Generate))]
+    internal static class SultanMarriageNameCapture
+    {
+        [ThreadStatic]
+        internal static bool Active;
+
+        private static void Prefix(out bool __state)
+        {
+            __state = Active;
+            Active = QuestText.IsChinese;
+        }
+
+        private static void Finalizer(bool __state) => Active = __state;
+    }
+
+    [HarmonyPatch(typeof(Description), nameof(Description.GetShortDescription))]
+    internal static class SultanHistoryShortDescriptionPatch
+    {
+        private static void Postfix(Description __instance, ref string __result)
+            => __result = SultanHistoryText.Description(__result, __instance);
+    }
+
+    [HarmonyPatch]
+    internal static class SultanHistoryInscribedItemPatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(ModEngraved), "AddEngraving");
+            yield return AccessTools.DeclaredMethod(typeof(ModPainted), "AddPainting");
+        }
+
+        private static string PresentInscription(string source, IPart part)
+        {
+            if (!QuestText.IsChinese || The.Game?.sultanHistory == null)
+                return source;
+            var story = part is ModEngraved engraving ? engraving.EngravedEvent : ((ModPainted)part).PaintedEvent;
+            return SultanHistoryText.Present(source, story);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var bind = AccessTools.Method(typeof(ReplaceBuilder), nameof(ReplaceBuilder.SetArgument),
+                new[] { typeof(string), typeof(object), typeof(bool) });
+            int[] arguments = Enumerable.Range(1, code.Count - 1).Where(i => code[i].Calls(bind)).ToArray();
+            if (arguments.Length != 2 || arguments.Any(i => !code[i - 1].LoadsConstant(0)
+                || !PlaceNameGenerationPatch.Unlabelled(code[i - 1])))
+                return code;
+            foreach (int index in arguments.Reverse())
+                code.InsertRange(index - 1, new[] { CodeInstruction.LoadArgument(0),
+                    CodeInstruction.Call(typeof(SultanHistoryInscribedItemPatch), nameof(PresentInscription)) });
+            return code;
         }
     }
 

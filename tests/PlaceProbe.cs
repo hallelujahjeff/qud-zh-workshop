@@ -189,7 +189,8 @@ internal static partial class QuestPreviewProbe
             VerifyJournalLandmarkDirections(chinese, catalogPath, game);
             VerifyWorldBuilderSecrets(chinese, catalogPath, gameData, game, displayCache, auditDirectory);
             VerifyMerchantLairSecrets(chinese, catalogPath, gameData, game, displayCache, auditDirectory);
-            VerifyHistoricJournal(raw, translated, chinese);
+            WithStandaloneHistorySpice(chinese, catalogPath, gameData, auditDirectory,
+                (_, _) => VerifyHistoricJournal(raw, translated, chinese));
             WithWorkshopStatusStrings(chinese, workshop, () => VerifyQuestJournalDisplays(chinese, game));
             JournalAPI.MapNotes.Clear();
 
@@ -1588,7 +1589,10 @@ internal static partial class QuestPreviewProbe
                 VerifyModernHeading("{{W|HISTORY OF " + raw.ToUpperInvariant() + "}}", chinese ? "{{W|" + visible + "的历史}}" :
                     "{{W|HISTORY OF " + raw.ToUpperInvariant() + "}}", learned);
                 if (ordinal == 1)
+                {
                     VerifySultanObjectNames(chinese, entity, raw, visible);
+                    VerifySultanStoryNames(chinese, entity, raw, visible, root, translatedRoot);
+                }
             }
             System.Console.WriteLine("Historic journal: original Roman identity, three ordinals, three fixed villages, missing names and original reveals.");
         }
@@ -1647,6 +1651,47 @@ internal static partial class QuestPreviewProbe
                 "Wrong shrine display, original name, or worship identity: " + stored);
         }
         Console.WriteLine("Sultan objects: native name expansion, four surfaces, optional cognomen, and original worship identity.");
+    }
+
+    private static void VerifySultanStoryNames(bool chinese, HistoricEntity ruler, string name, string visible,
+        string site, string translatedSite)
+    {
+        var story = ruler.events.Last();
+        var location = ruler.history.CreateEntity("sultan-story-location", 0);
+        location.ApplyEvent(new SetEntityProperties(new Dictionary<string, string>
+        {
+            ["type"] = "location", ["name"] = "Old " + site, ["basename"] = site,
+        }, null));
+        location.ApplyEvent(new SetEntityProperties(new Dictionary<string, string>
+        {
+            ["name"] = site + "grad",
+        }, new Dictionary<string, string> { ["monuments"] = name }));
+        const string unknown = "Qzxvorth";
+        string raw = $"{{{{Y|{name}}}}}在Old {site}与Rebekah相见，翻过Red Rock前往{site}grad去见{unknown}。";
+        string display = chinese
+            ? $"{{{{Y|{visible}}}}}在旧{translatedSite}与丽贝卡相见，翻过红岩前往{translatedSite}格勒去见{unknown}。" : raw;
+        story.SetEventProperty("gospel", raw);
+        var note = new JournalSultanNote { SultanID = ruler.id, EventID = story.id, Text = raw, History = "journal source" };
+        Check(note.GetDisplayText() == display + "\njournal source" && note.GetShortText() == display
+            && note.Text == raw && story.GetEventProperty("gospel") == raw,
+            "Sultan journal did not reuse known names while preserving the stored event: " + note.GetDisplayText());
+
+        var shrine = CookbookObject("SultanShrine", "shrine to " + name);
+        shrine.AddPart(new SultanShrine { RevealedEventID = story.id }, DoRegistration: false);
+        var mural = CookbookObject("SultanMuralWall", "mural of " + name);
+        mural.AddPart(new SultanMural { MuralEventID = story.id }, DoRegistration: false);
+        foreach (var owner in new[] { shrine, mural })
+        {
+            var part = new Description { ParentObject = owner, Short = raw };
+            Check(part.GetShortDescription(AsIfKnown: true, NoConfusion: true) == display && part._Short == raw,
+                "Sultan inscription did not render the same names or changed the stored description.");
+        }
+        var render = AccessTools.DeclaredMethod(typeof(SultanHistoryInscribedItemPatch), "PresentInscription");
+        foreach (var method in new[] { AccessTools.DeclaredMethod(typeof(ModEngraved), "AddEngraving"),
+            AccessTools.DeclaredMethod(typeof(ModPainted), "AddPainting") })
+            Check(PatchProcessor.GetCurrentInstructions(method).Count(op => op.Calls(render)) == 2,
+                "The inscribed item missed its original title or story binding: " + method);
+        Console.WriteLine("Sultan story names: original generated site, ordinal, fixed names, unknown name, and unchanged stored texts.");
     }
 
     private static void VerifyQuestJournalDisplays(bool chinese, XRLGame game)

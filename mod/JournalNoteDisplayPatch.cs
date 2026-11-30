@@ -31,6 +31,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             string source = entry.Text;
             if (!QuestText.IsChinese)
                 return source;
+            if (entry is JournalSultanNote sultan)
+                return SultanHistoryText.Present(source, HistoryAPI.GetEvent(sultan.EventID));
             if (entry is JournalMapNote map && map.Category == "Merchants" && source == Caravan
                 && map.ID == "DromadMerchant_" + map.ZoneID)
                 return Strings._S("QudL10n.TMP-G300-030-DROMAD-NOTE", source);
@@ -257,12 +259,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     {
         private static void Postfix(IBaseJournalEntry __instance, ref string __result)
         {
-            if (__instance is not JournalObservation observation)
+            if (__instance is not (JournalObservation or JournalSultanNote))
                 return;
-            string display = JournalRecordText.Present(observation);
-            string source = observation.Text;
+            string display = JournalRecordText.Present(__instance);
+            string source = __instance.Text;
             if (display != source && __result?.StartsWith(source, StringComparison.Ordinal) == true)
-                __result = display + JournalRecordText.Mark + __result[source.Length..];
+                __result = display + (__instance is JournalObservation ? JournalRecordText.Mark : "") + __result[source.Length..];
         }
     }
 

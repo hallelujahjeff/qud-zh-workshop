@@ -349,7 +349,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var (scope, key, slot, detail) = entry switch
             {
                 JournalMapNote place => ("LOC-001700", "Place", "place", Markup.Wrap(PlaceText.MapName(place))),
-                JournalSultanNote _ => ("LOC-001701", "Sultan", "gospel", story?.GetEventProperty("gospel")),
+                JournalSultanNote _ => ("LOC-001701", "Sultan", "gospel",
+                    SultanHistoryText.Present(story?.GetEventProperty("gospel"), story)),
                 _ => ("LOC-001698", "Recipe", null, null),
             };
             if (!CreatureNoticeText.TryText(key, scope, out string description))
