@@ -3,6 +3,7 @@
 import hashlib
 import json
 import re
+from copy import deepcopy
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -14,6 +15,54 @@ NOTICE = "QudL10n.RightPanelLog.QuestNotice"
 ARRIVAL = "QudL10n.RightPanelLog.ReclamationArrival"
 NOTICE_KEYS = ("Start", "Fail", "FailStep", "Finish", "FinishStep")
 CLEAN = re.compile(r"〔(?:本轮|第[23]轮)〕")
+
+
+def preserve_quest_configuration(data: bytes, stock: Path) -> bytes:
+    """Restore original quest rules while retaining the bundled translations."""
+    translated = ET.fromstring(data)
+
+    def identity(element):
+        return element.get("ID", element.get("Name"))
+
+    def copy_name(original, localized):
+        if "Name" in localized.attrib:
+            key = identity(original)
+            original.set("Name", localized.attrib["Name"])
+            if identity(original) != key:
+                original.set("ID", key)
+
+    originals = {identity(quest): quest for quest in ET.parse(stock).getroot().findall("quest")}
+    for index, localized in enumerate(translated):
+        if localized.tag != "quest" or identity(localized) not in originals:
+            continue
+
+        quest = deepcopy(originals[identity(localized)])
+        copy_name(quest, localized)
+        for field in ("Accomplishment", "Hagiograph", "Gospel"):
+            if field in localized.attrib:
+                quest.set(field, localized.attrib[field])
+
+        steps = {identity(step): step for step in localized.findall("step")}
+        for step in quest.findall("step"):
+            translation = steps.get(identity(step))
+            if translation is not None:
+                copy_name(step, translation)
+                text = translation.find("text")
+                if text is not None:
+                    original_text = step.find("text")
+                    if original_text is None:
+                        original_text = ET.SubElement(step, "text")
+                    original_text.text = text.text
+
+        messages = {prop.get("Name"): prop for prop in localized.findall("property")}
+        for prop in quest.findall("property"):
+            name = prop.get("Name", "")
+            if name.startswith("Message") and name in messages:
+                prop.text = messages[name].text
+        quest.tail = localized.tail
+        translated[index] = quest
+
+    return ET.tostring(translated, encoding="utf-8", xml_declaration=True)
 
 
 def part(text):

@@ -13,7 +13,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 
-from catalogs.quest_catalog import CLEAN, create_catalog
+from catalogs.quest_catalog import CLEAN, create_catalog, preserve_quest_configuration
 from catalogs.fixed_notices import generate as fixed_catalog
 from catalogs.numeric_notices import generate as numeric_catalog
 from catalogs.conversation_catalog import add_conversations
@@ -413,6 +413,9 @@ def main():
     bundled = {}
     if args.native_review:
         merged_xml, _ = load_bundle(args.merged_resources)
+        if "Quests.xml" in merged_xml:
+            merged_xml["Quests.xml"] = preserve_quest_configuration(merged_xml["Quests.xml"], stock_data / "Quests.xml")
+            source = b"\n".join((source, (MOD / "QuestOptionalSaveRepair.cs").read_bytes()))
         bundled = {f"QudZhBase.{name}": overlay_xml(data, harmony_preview=True) for name, data in merged_xml.items()}
     else:
         manifest["LoadAfter"] = ["sebastianwei_qudcn"]

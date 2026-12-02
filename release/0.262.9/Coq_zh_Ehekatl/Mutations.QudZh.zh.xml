@@ -1,0 +1,656 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mutations Lang="zh" Encoding="utf-8"><category Name="Morphotypes" DisplayName="{{W|变异体质}}"><mutation Name="Chimera"><description>
+                <p>你只会显现肉体变异，获得新变异时，所有候选项也都是肉体变异。</p>
+                <br />
+                <p>每次显现新变异时，其中一个候选项还会使你随机长出一条新肢体。</p>
+            </description></mutation><mutation Name="Esper"><description>
+                <p>你只会显现精神变异，获得新变异时，所有候选项也都是精神变异。</p>
+            </description></mutation><mutation Name="Unstable Genome"><description>
+                <p>每次购买这项变异，你都能额外获得一项变异，但它不会立刻显现。</p>
+                <p>每次升级，你的基因组都有 33% 的概率失稳，让你从 3 项随机变异中选择一项。</p>
+            </description></mutation></category><category Name="Physical"><mutation Name="Adrenal Control"><leveltext>
+                <p>你可加速体内肾上腺素的流动，持续 <stat Name="Duration" Unit="回合" />。</p>
+                <p>在此期间，迅捷提高 <stat Name="QuicknessBonus" /> 点，其他肉体变异提高 <stat Name="MutationBonus" Unit="级" />。</p>
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </leveltext><description>
+                <p>你能控制身体释放肾上腺素。</p>
+            </description></mutation><mutation Name="Beak"><description>
+                <p>你脸上长着一张漂亮的<switch Name="BeakName"><case Value="beak">鸟喙</case><default><stat Name="BeakName" /></default></switch>。</p>
+                <br />
+                <p>自我 +1</p>
+                <p>你偶尔会啄击对手。</p>
+                <p><gametext>在{{w|=faction:Birds=}}中的声望 +200</gametext></p>
+            </description></mutation><mutation Name="Burrowing Claws"><leveltext>
+                <p><gametext>=weapon.Name=</gametext>对墙壁的穿透值：<stat Name="WallPenetration" /></p>
+                <p>用<gametext>=weapon.Name=</gametext>对墙壁造成 <stat Name="WallHits" Unit="次穿透命中" />即可将其摧毁。</p>
+                <switch Name="PrereleaseContent"><case Value="true"><p>脱离战斗时，可以向上或向下挖掘通道。</p></case></switch>
+                <p><gametext>=weapon.Name=也是一件=weaponClass.name=类天然武器，对墙壁以外的目标造成 <stat Name="Damage" /> 点基础伤害。</gametext></p>
+            </leveltext><description>
+                
+                <p>你长着一双铲状利爪，能挖开泥土掘洞。</p>
+            </description></mutation><mutation Name="Carapace"><leveltext>
+                <p>护甲值 <stat Name="AV" Filters="signed" /></p>
+                <p>闪避值 <stat Name="DV" Filters="signed" /></p>
+                <p>热抗 <stat Name="HeatResist" Filters="signed" /></p>
+                <p>寒抗 <stat Name="ColdResist" Filters="signed" /></p>
+                <switch Name="AddsRep"><case Value="" /><default><p><stat Name="AddsRep" /></p></default></switch>
+                <p>只要你保持不动，就能收紧<stat Name="CarapaceName" />，使其护甲值加成翻倍，同时闪避值 -2。</p>
+                <p>无法穿戴躯干护甲。</p>
+            </leveltext><description>
+                
+                <p>一副坚固的甲壳保护着你。</p>
+            </description></mutation><mutation Name="Corrosive Gas Generation"><leveltext>
+                <p>持续释放 <stat Name="Duration" Unit="回合" /></p>
+                <switch Name="LevelMatch">
+                    <case Value="raise"><p>{{rules|<stat Name="LevelEffectDescription" />提高}}</p></case>
+                    <case Value="lower"><p>{{rules|<stat Name="LevelEffectDescription" />降低}}</p></case>
+                </switch>
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </leveltext><description>
+                <p>你向周围喷出一阵<stat Name="GasName" />。</p>
+            </description></mutation><mutation Name="Double-muscled"><leveltext>
+                <p>力量 +<stat Name="Strength" /></p>
+                <p>近战攻击命中时，有 <stat Name="DazeChance" />% 的概率使对手恍惚 2～3 回合。</p>
+            </leveltext><description>
+                <p>你的力量异常强大。</p>
+            </description></mutation><mutation Name="Electrical Generation"><leveltext>
+                <p>最大电荷量：<stat Name="MaxCharge" /></p>
+                <p>每回合积累的基础电荷量为 <stat Name="BaseChargePerTurn" />。</p>
+                <p>可释放储存的全部电荷，每 <stat Name="DischargeChunk" /> 点电荷造成 1d4 点伤害。</p>
+                <p>电弧可跳到相邻目标，伤害会降低。每 <stat Name="DischargeChunk" /> 点电荷最多波及一个相邻目标。</p>
+                <p>遭遇电磁脉冲时会不由自主地放电（意志力豁免，难度 18）。</p>
+                <switch Name="CanDrinkTransient">
+                    <case Value="true"><p>你可从电源汲取电荷。</p></case>
+                    <default><p>你可从能量电池和电容汲取电荷。</p></default>
+                </switch>
+                <p>每受到 1 点电击伤害，你获得 <stat Name="DamageAbsorbFactor" /> 点电荷。</p>
+                <p>你可为已装备且带有内置供电的装置供电。</p>
+            </leveltext><description>
+                <p>你能积蓄电荷，把它用于供电，也可以放电造成伤害。</p>
+            </description></mutation><mutation Name="Electromagnetic Pulse"><leveltext>
+                <p>作用范围：以你为中心的 <stat Name="Area" /> 格区域</p>
+                <statline Name="Duration" DisplayName="持续" Unit="回合" />
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </leveltext><description>
+                <p>你能发出电磁脉冲，使附近的古物和机械失效。</p>
+            </description></mutation><mutation Name="Flaming Ray"><leveltext>
+                <p>你朝选定方向发射一道长 <stat Name="Range" /> 格的火焰射线。</p>
+                <statline Name="Damage" DisplayName="伤害" />
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+                <p>近战攻击使对手升温 <stat Name="HeatOnHit" Unit="度" />。</p>
+            </leveltext><description>
+                <p>你<switch Name="BodyPartName"><case Value="" /><default>从<stat Name="BodyPartName" /></default></switch>射出一道火焰。</p>
+            </description></mutation><mutation Name="Freezing Ray"><leveltext>
+                <p>你朝选定方向发射一道长 <stat Name="Range" /> 格的冰霜射线。</p>
+                <statline Name="Damage" DisplayName="伤害" />
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+                <p>近战攻击使对手降温 <stat Name="CoolOnHit" Unit="度" />。</p>
+            </leveltext><description>
+                <p>你<switch Name="BodyPartName"><case Value="" /><default>从<stat Name="BodyPartName" /></default></switch>射出一道冰霜。</p>
+            </description></mutation><mutation Name="Heightened Hearing"><leveltext>
+                <p>你能察觉半径 <stat Name="Radius" Unit="" /> 格内的生物。</p>
+                <switch Name="LevelMatch">
+                    <case Value="true"><p>有机会辨认出探测到的附近生物。</p></case>
+                    <default><p>{{rules|辨认出附近生物的概率提高}}</p></default>
+                </switch>
+            </leveltext><description>
+                <p>你的听觉敏锐得异乎寻常。</p>
+            </description></mutation><mutation Name="Heightened Quickness"><leveltext>
+                <p>迅捷 +<stat Name="SpeedBonus" /></p>
+            </leveltext><description>
+                <p>你的速度异常惊人。</p>
+            </description></mutation><mutation Name="Horns"><leveltext>
+                <p>近战攻击时，有 20% 的概率用角顶刺对手。</p>
+                <statline Name="Damage" DisplayName="伤害骰" />
+                <statline Name="ToHitBonus" DisplayName="命中加值" />
+                <switch Name="LevelMode">
+                    <case Value="BleedBonus"><p>{{rules|流血豁免难度和流血强度提高}}</p></case>
+                    <case Value="LevelUp"><p>{{rules|流血豁免难度提高}}</p></case>
+                    <default><p>顶刺可能使对手流血。</p></default>
+                </switch>
+                <p><gametext>=horns.Name|reviewZhHornsName=属于短刃类天然武器。</gametext></p>
+                <p>护甲值 +<stat Name="AV" /></p>
+                <p>无法佩戴头盔。</p>
+                <p><gametext>在{{w|=faction:Antelopes=}}和{{w|=faction:Goatfolk=}}中的声望各 +100</gametext></p>
+            </leveltext><description>
+                <p><gametext>你的头上长着=horns.name|reviewZhHornsName=。</gametext></p>
+            </description></mutation><mutation Name="Metamorphosis"><leveltext>
+                <p>只能变成等级不超过 <stat Name="MaxLevel" /> 的生物。</p>
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </leveltext><description>
+                <p>你能变成任何被你触碰过的生物。</p>
+            </description></mutation><mutation Name="Multiple Arms"><leveltext>
+                <p>每当你发起近战攻击，每条额外的手臂各有 <stat Name="AttackChance" />% 的概率再攻击一次。</p>
+            </leveltext><description>
+                <p>你多了一双手臂。</p>
+            </description></mutation><mutation Name="Multiple Legs"><leveltext>
+                <p>移动速度 +<stat Name="MoveSpeed" /></p>
+                <p>负重上限 +<stat Name="CarryCapacity" />%</p>
+            </leveltext><description>
+                <p>你多了一双腿。</p>
+            </description></mutation><mutation Name="Phasing"><leveltext>
+                <statline Name="Duration" DisplayName="持续" Unit="回合" />
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </leveltext><description>
+                <p>你能在短时间内穿过固体。</p>
+            </description></mutation><mutation Name="Photosynthetic Skin"><leveltext>
+                <p>你可沐浴阳光代替进食，获得持续 <stat Name="DurationDay" Unit="天" />的特殊代谢效果：自然恢复速率 +<stat Name="BonusRegen" />，迅捷 +<stat Name="BonusQuickness" />。</p>
+                <p>在阳光下，你会积累可用来烹饪的淀粉和木质素（每种最多 <stat Name="StarchServings" Unit="份" />）。</p>
+                <p>与植被同处一格时，闪避值 +<stat Name="BonusCamoflage" />。</p>
+                <p>在{{w|根系}}、{{w|树木}}、{{w|藤蔓}}和{{w|植物联盟}}中的声望各 +200</p>
+            </leveltext><description>
+                <p>你借助厚实的绿色皮肤吸收阳光，为身体补充养分。</p>
+            </description></mutation><mutation Name="Quills"><leveltext>
+                <switch Name="LevelMatch">
+                    <case Value="true"><p><stat Name="MaxQuills" /> <stat Name="Quills" /></p></case>
+                    <default><p>+{{rules|80～120}} <stat Name="Quills" /></p></default>
+                </switch>
+                <p>可朝四周射出身上 10% 的<stat Name="Quills" />（<gametext>=pv=<stat Name="QuillPen" />，=damage=<stat Name="QuillDamage" /></gametext>）</p>
+                <p><stat Name="Quills" />会重新长出来，每回合约长出 <stat Name="RegenRate" /> 根。</p>
+                <p><stat Name="Quills" />至少还剩一半时，护甲值 +<stat Name="AV" />。少于一半时，护甲值 +<stat Name="AVWithPenalty" />。</p>
+                <p>近战攻击你的生物可能被<stat Name="Quills" />刺伤，折断约 1% 的刺。每折断一根<stat Name="Quill" />，反弹 3% 的伤害。</p>
+                <p>无法穿戴躯干护甲。</p>
+                <p>免疫其他生物的<stat Name="Quills" />。</p>
+            </leveltext><description>
+                
+                <p>你浑身覆盖着数百根尖锐的棘刺。</p>
+            </description></mutation><mutation Name="Regeneration"><leveltext>
+                <p>战斗中也能以正常速率自然恢复。</p>
+                <p>自然恢复速率 +<stat Name="RegenBonus" />%</p>
+                <p>每回合有 <stat Name="RegenChance" />% 的概率重新长出一条失去的肢体。</p>
+                <switch Name="NoDecapitate">
+                    <case Value="false" />
+                    <default><p>{{rules|不会被斩首。}}</p></default>
+                </switch>
+                <switch Name="LevelBelow5">
+                    <case Value="true"><p>每回合有 <stat Name="DebuffChance" />% 的概率随机清除一种{{rules|轻微的肉体负面状态}}。</p></case>
+                    <default><p>每回合有 <stat Name="DebuffChance" />% 的概率随机清除一种{{rules|肉体负面状态}}。</p></default>
+                </switch>
+            </leveltext><description>
+                <p>你的伤口愈合得很快。</p>
+            </description></mutation><mutation Name="Sleep Gas Generation"><leveltext>
+                <p>持续释放 <stat Name="Duration" Unit="回合" /></p>
+                <switch Name="LevelMatch">
+                    <case Value="raise"><p>{{rules|<stat Name="LevelEffectDescription" />提高}}</p></case>
+                    <case Value="lower"><p>{{rules|<stat Name="LevelEffectDescription" />降低}}</p></case>
+                    <default />
+                </switch>
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </leveltext><description>
+                <p>你向周围喷出一阵<stat Name="GasName" />。</p>
+            </description></mutation><mutation Name="Slime Glands"><description>
+                <p>你能分泌黏稠的黏液，并把它吐出去。</p>
+                <br />
+                <p>在一片区域铺上黏液。</p>
+                <statline Name="Range" DisplayName="范围" />
+                <statline Name="Area" DisplayName="区域" />
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+                <p>你能在黏液上行走而不打滑。</p>
+            </description></mutation><mutation Name="Spinnerets"><leveltext>
+                <p>织网期间，每次移动都会在身后留下蛛网。</p>
+                <switch Name="LevelMatch">
+                    <case Value="true" />
+                    <default><p>{{rules|蛛网强度提高}}</p></default>
+                </switch>
+                <statline Name="SpinDuration" DisplayName="持续时间" Unit="次移动" />
+                <saveline Name="MoveSave" />
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+                <p>你不会被黏住。</p>
+                <p>在{{w|蛛形纲}}中的声望 +300</p>
+            </leveltext><description>
+                <p>你可以吐出黏丝来织网。</p>
+            </description></mutation><mutation Name="Stinger (Confusing Venom)"><leveltext>
+                <p>近战攻击时，有 20% 的概率螫刺对手（<gametext>=pv=<stat Name="StingerPen" />，=damage=<stat Name="StingerDamage" /></gametext>）</p>
+                <p>螫针属于长刃，至多穿透一次。</p>
+                <p>冲锋或突刺必定触发螫刺。</p>
+                <p>螫针造成伤害时会注入毒液。若螫针是你的主武器，注入概率为 20%。</p>
+                <p>可主动使用螫刺，以螫针攻击，必定命中并穿透。</p>
+                <statline Name="Cooldown" DisplayName="螫刺冷却" Unit="回合" />
+                <p>毒液使对手陷入混乱 <stat Name="Duration" Unit="回合" />。</p>
+                <p>在{{w|蛛形纲}}中的声望 +200</p>
+            </leveltext><description>
+                <p>你长着一条带螫针的尾巴，可以给敌人注入<stat Name="VenomType" />毒液。</p>
+            </description></mutation><mutation Name="Stinger (Paralyzing Venom)"><leveltext>
+                <p>近战攻击时，有 20% 的概率螫刺对手（<gametext>=pv=<stat Name="StingerPen" />，=damage=<stat Name="StingerDamage" /></gametext>）</p>
+                <p>螫针属于长刃，至多穿透一次。</p>
+                <p>冲锋或突刺必定触发螫刺。</p>
+                <p>螫针造成伤害时会注入毒液。若螫针是你的主武器，注入概率为 20%。</p>
+                <p>可主动使用螫刺，以螫针攻击，必定命中并穿透。</p>
+                <statline Name="Cooldown" DisplayName="螫刺冷却" Unit="回合" />
+                <p>毒液使对手麻痹 <stat Name="Duration" Unit="回合" />。</p>
+                <p>在{{w|蛛形纲}}中的声望 +200</p>
+            </leveltext><description>
+                <p>你长着一条带螫针的尾巴，可以给敌人注入<stat Name="VenomType" />毒液。</p>
+            </description></mutation><mutation Name="Stinger (Poisoning Venom)"><leveltext>
+                <p>近战攻击时，有 20% 的概率螫刺对手（<gametext>=pv=<stat Name="StingerPen" />，=damage=<stat Name="StingerDamage" /></gametext>）</p>
+                <p>螫针属于长刃，至多穿透一次。</p>
+                <p>冲锋或突刺必定触发螫刺。</p>
+                <p>螫针造成伤害时会注入毒液。若螫针是你的主武器，注入概率为 20%。</p>
+                <p>可主动使用螫刺，以螫针攻击，必定命中并穿透。</p>
+                <statline Name="Cooldown" DisplayName="螫刺冷却" Unit="回合" />
+                <p>毒液使对手中毒 <stat Name="Duration" Unit="回合" />（每次伤害 <stat Name="PoisonDamage" />）。</p>
+                <p>在{{w|蛛形纲}}中的声望 +200</p>
+            </leveltext><description>
+                <p>你长着一条带螫针的尾巴，可以给敌人注入<stat Name="VenomType" />毒液。</p>
+            </description></mutation><mutation Name="Thick Fur"><description>
+                <p>你浑身长满厚厚的毛皮，能抵御风霜寒暑。</p>
+                <p />
+                <p>热抗 +5</p>
+                <p>寒抗 +5</p>
+                <p>在{{w|猿类}}、{{w|狒狒}}、{{w|熊类}}和{{w|食草享乐者}}中的声望各 +100</p>
+            </description></mutation><mutation Name="Triple-jointed"><leveltext>
+                <p>敏捷 +<stat Name="Agility" /></p>
+                <p>使用冲刺或有敏捷要求的技能时，有 <stat Name="Chance" />% 的概率跳过冷却。</p>
+            </leveltext><description>
+                <p>你的关节比常人灵活得多。</p>
+            </description></mutation><mutation Name="Two-headed"><leveltext>
+                <p>精神行动的行动消耗降低 <stat Name="MentalActionDiscount" />%。</p>
+                <p>获得精神负面状态时以及之后每回合，都有 <stat Name="ShakeOff" />% 的概率消除一种精神负面状态。</p>
+            </leveltext><description>
+                <p>你有两颗头。</p>
+            </description></mutation><mutation Name="Two-hearted"><leveltext>
+                <p>坚韧 +<stat Name="Toughness" /></p>
+                <p>冲刺的持续时间延长 <stat Name="SprintBonus" />%。</p>
+            </leveltext><description>
+                <p>你有两颗心脏。</p>
+            </description></mutation><mutation Name="Wings"><leveltext>
+                <p>你在世界地图上的旅行速度变为原来的 <stat Name="WorldMapTravelSpeed" /> 倍。</p>
+                <p>迷路概率降低 <stat Name="LostSaveBonus" />%。</p>
+                <p>你可以在室外飞行。飞行时，地面上的生物无法用近战攻击命中你。</p>
+                <p>有 <stat Name="CrashChance" />% 的概率失控坠地。</p>
+                <p>冲刺时移动速度提高 <stat Name="SprintingMoveSpeedBonus" Filters="signed" />%。</p>
+                <p>跳跃距离增加 <stat Name="JumpDistanceBonus" Unit="格" />。</p>
+                <p>冲锋距离增加 <stat Name="ChargeDistanceBonus" Unit="格" />。</p>
+                <p>在{{w|鸟类}}和{{w|有翼哺乳动物}}中的声望各 +300</p>
+            </leveltext><description>
+                
+                <p>你能飞行。</p>
+            </description></mutation><mutation Name="Heightened Smell"><leveltext>
+                <p>你能察觉附近的生物。探测距离取决于地形，通常最远可达 <stat Name="Radius" Unit="格" />。</p>
+                <switch Name="LevelMatch">
+                    <case Value="true"><p>有机会辨认出探测到的附近生物。</p></case>
+                    <default><p>{{rules|辨认出附近生物的概率提高}}</p></default>
+                </switch>
+            </leveltext><description>
+                <p>你的嗅觉异常灵敏。</p>
+            </description></mutation><mutation Name="Infiltrate"><leveltext>
+                <p>你传送到附近的一个地点，并带走周围 <stat Name="TeleportRadius" /> 格内的所有人。</p>
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </leveltext><description>
+                <p>你能传送，并带上其他生物同行。</p>
+            </description></mutation><mutation Name="Heat Absorption"><leveltext>
+                <p>免疫热量伤害。</p>
+                <switch Name="HealFactor">
+                    <case Value="0" />
+                    <default><p>原本会受到热量伤害时，改为恢复生命值，恢复量为该伤害的 <stat Name="HealFactor" />%。</p></default>
+                </switch>
+            </leveltext><description>
+                <p>你能吸收热量来恢复生命。</p>
+            </description></mutation><mutation Name="Plasma Emission"><leveltext>
+                <p>持续释放 <stat Name="Duration" Unit="回合" /></p>
+                <switch Name="LevelMatch">
+                    <case Value="raise"><p>{{rules|<stat Name="LevelEffectDescription" />提高}}</p></case>
+                    <case Value="lower"><p>{{rules|<stat Name="LevelEffectDescription" />降低}}</p></case>
+                </switch>
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </leveltext><description>
+                <p>你向周围喷出一阵<stat Name="GasName" />。</p>
+            </description></mutation><mutation Name="Poison Gas Generation"><leveltext>
+                <p>持续释放 <stat Name="Duration" Unit="回合" /></p>
+                <switch Name="LevelMatch">
+                    <case Value="raise"><p>{{rules|<stat Name="LevelEffectDescription" />提高}}</p></case>
+                    <case Value="lower"><p>{{rules|<stat Name="LevelEffectDescription" />降低}}</p></case>
+                </switch>
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </leveltext><description>
+                <p>你向周围喷出一阵<stat Name="GasName" />。</p>
+            </description></mutation><mutation Name="Defoliant Generation"><leveltext>
+                <p>持续释放 <stat Name="Duration" Unit="回合" /></p>
+                <switch Name="LevelMatch">
+                    <case Value="raise"><p>{{rules|<stat Name="LevelEffectDescription" />提高}}</p></case>
+                    <case Value="lower"><p>{{rules|<stat Name="LevelEffectDescription" />降低}}</p></case>
+                </switch>
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </leveltext><description>
+                <p>你向周围喷出一阵<stat Name="GasName" />。</p>
+            </description></mutation><mutation Name="Fungicide Generation"><leveltext>
+                <p>持续释放 <stat Name="Duration" Unit="回合" /></p>
+                <switch Name="LevelMatch">
+                    <case Value="raise"><p>{{rules|<stat Name="LevelEffectDescription" />提高}}</p></case>
+                    <case Value="lower"><p>{{rules|<stat Name="LevelEffectDescription" />降低}}</p></case>
+                </switch>
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </leveltext><description>
+                <p>你向周围喷出一阵<stat Name="GasName" />。</p>
+            </description></mutation><mutation Name="Confusion Gas Generation"><leveltext>
+                <p>持续释放 <stat Name="Duration" Unit="回合" /></p>
+                <switch Name="LevelMatch">
+                    <case Value="raise"><p>{{rules|<stat Name="LevelEffectDescription" />提高}}</p></case>
+                    <case Value="lower"><p>{{rules|<stat Name="LevelEffectDescription" />降低}}</p></case>
+                </switch>
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </leveltext><description>
+                <p>你向周围喷出一阵<stat Name="GasName" />。</p>
+            </description></mutation><mutation Name="Normality Gas Generation"><leveltext>
+                <p>持续释放 <stat Name="Duration" Unit="回合" /></p>
+                <switch Name="LevelMatch">
+                    <case Value="raise"><p>{{rules|<stat Name="LevelEffectDescription" />提高}}</p></case>
+                    <case Value="lower"><p>{{rules|<stat Name="LevelEffectDescription" />降低}}</p></case>
+                </switch>
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </leveltext><description>
+                <p>你向周围喷出一阵<stat Name="GasName" />。</p>
+            </description></mutation><mutation Name="Glitter Dust Generation"><leveltext>
+                <p>持续释放 <stat Name="Duration" Unit="回合" /></p>
+                <switch Name="LevelMatch">
+                    <case Value="raise"><p>{{rules|<stat Name="LevelEffectDescription" />提高}}</p></case>
+                    <case Value="lower"><p>{{rules|<stat Name="LevelEffectDescription" />降低}}</p></case>
+                </switch>
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </leveltext><description>
+                <p>你向周围喷出一阵<stat Name="GasName" />。</p>
+            </description></mutation></category><category Name="PhysicalDefects"><mutation Name="Albino"><description>
+                <p>你的皮肤、头发和眼睛都没有色素。</p>
+                <br />
+                <p>在日光下，你的生命值恢复速度只有平时的五分之一。</p>
+            </description></mutation><mutation Name="Amphibious"><description>
+                <p>你必须用淡水保持皮肤湿润。</p>
+                <br />
+                <p>你通过往身上浇水解渴。</p>
+                <p>你需要的水量比平常多约三分之二。</p>
+                <p>在{{w|蛙类}}中的声望 +100</p>
+            </description></mutation><mutation Name="Brittle Bones"><description>
+                <p>你的骨头很脆弱。</p>
+                <br />
+                <p>你受到钝击、坠落和其他冲击伤害时，承受的伤害增加 50%。</p>
+            </description></mutation><mutation Name="Nerve Poppy"><description>
+                <p>你的痛觉不发达。</p>
+                <br />
+                <p>你只能判断自己大致的伤势，无法得知精确的生命值。</p>
+            </description></mutation><mutation Name="Carnivorous"><description>
+                <p>你只吃肉。</p>
+                <br />
+                <p>肉类以外的食物无法给你带来饱腹感。</p>
+                <p>生吃肉类以外的食物时，你有 50% 的概率生病，持续 2 小时。</p>
+                <p>你无法用植物或菌类食材烹饪。</p>
+                <p>你吃生肉不会生病。</p>
+                <p>即使没有饿到极点，你也能吃生肉。</p>
+            </description></mutation><mutation Name="Cold-Blooded"><description>
+                <p>你的活力取决于体温。体温越高，你越活跃，体温越低，你越迟钝。</p>
+                <br />
+                <p>基础迅捷降低 10 点。</p>
+                <p>迅捷随体温上升而提高，随体温下降而降低。</p>
+                <p>在{{w|无壳爬行动物}}中的声望 +100</p>
+            </description></mutation><mutation Name="Electromagnetic Impulse"><description>
+                <p>你会不由自主地放出电磁脉冲，使身边的机器人和古物失效。</p>
+                <br />
+                <p>战斗中每回合都有小概率发出一道半径 3 格的电磁脉冲，使机器人和古物失效 11 至 20 回合，你随身携带的古物也会受到影响。</p>
+            </description></mutation><mutation Name="Hooks for Feet"><description>
+                
+                <p>你的双脚被<stat Name="BlueprintName" />取代。</p>
+                <br />
+                <p>你无法穿鞋。</p>
+            </description></mutation><mutation Name="Irritable Genome"><description>
+                <p>你的基因组容易受刺激，反应难以预测。</p>
+                <br />
+                <p>每次花掉变异点后，你下一次获得的变异点会随机分配。</p>
+                <p>每次购买新变异时，你会直接获得一项随机变异，无法从三项中选择。</p>
+            </description></mutation><mutation Name="Myopic"><description>
+                <p>你有近视。</p>
+                <br />
+                <p>你的视野半径最多为 10 格。</p>
+            </description></mutation><mutation Name="Spontaneous Combustion"><description>
+                <p>你的身体会突然起火。</p>
+                <br />
+                <p>战斗中每回合都有小概率自燃。</p>
+            </description></mutation><mutation Name="Tonic Allergy"><description>
+                <p>你对补剂过敏。</p>
+                <br />
+                <p>你的变异体质对补剂产生不良反应的概率提高到 33%。</p>
+                <p>如果你对疗伤或万灵补剂产生这种不良反应，反应效果将从其他补剂效果中随机选取。你仍会获得治疗。</p>
+            </description></mutation></category><category Name="Mental"><mutation Name="Beguiling"><leveltext>
+                <p>对有心智的生物发起精神攻击。</p>
+                <p>成功检定：取{{rules|变异等级}}与自我修正值中的较高者，再加上你的角色等级与 1d8，对抗防御方的精神护甲与角色等级之和。</p>
+                <statline Name="Range" DisplayName="范围" />
+                <p>被魅惑的生物获得额外生命值 +<stat Name="BonusHP" />。</p>
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </leveltext><description>
+                <p>你能迷惑附近一个生物，使其忠心为你效力。</p>
+            </description></mutation><mutation Name="Burgeoning"><leveltext>
+                <statline Name="Range" DisplayName="范围" />
+                <p>作用范围：<stat Name="Area" />，植物还会长到相邻格。</p>
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+                <switch Name="LevelMatch">
+                    <case Value="true" />
+                    <default><p>{{rules|召来的植物更强}}</p></default>
+                </switch>
+                <p>在{{w|植物联盟}}中的声望 +200</p>
+            </leveltext><description>
+                <p>你能让附近的植物突然生长，阻碍敌人。</p>
+            </description></mutation><mutation Name="Clairvoyance"><leveltext>
+                <statline Name="VisionRadius" DisplayName="视野半径" />
+                <statline Name="VisionDuration" DisplayName="视野持续时间" Unit="回合" />
+                <statline Name="Cooldown" Unit="回合" DisplayName="冷却" />
+            </leveltext></mutation><mutation Name="Confusion"><leveltext>
+                <p>受影响的生物会随机做出部分行动，精神属性降低 <stat Name="Penalty" /> 点。</p>
+                <statline Name="ConeAngle" DisplayName="锥形范围角度" Unit="度" />
+                <statline Name="ConeLength" DisplayName="锥形范围长度" />
+                <statline Name="Duration" DisplayName="持续" Unit="回合" />
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </leveltext></mutation><mutation Name="Cryokinesis"><leveltext>
+                <switch Name="LevelMatch">
+                    <case Value="true"><p>在 <stat Name="Duration" Unit="回合" />内冷却作用区域，造成伤害并冻结区域内的目标。</p></case>
+                    <case Value="raise"><p>{{rules|降温幅度增大}}</p></case>
+                    <default><p>{{rules|降温幅度减小}}</p></default>
+                </switch>
+                <statline Name="Range" DisplayName="范围" />
+                <statline Name="Area" DisplayName="区域" />
+                <statline Name="DamageRound1" DisplayName="第 1 回合伤害" />
+                <statline Name="DamageRound2" DisplayName="第 2 回合伤害" />
+                <statline Name="DamageRound3" DisplayName="第 3 回合伤害" />
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </leveltext></mutation><mutation Name="Disintegration"><leveltext>
+                <statline Name="Area" DisplayName="区域" />
+                <statline Name="DamageNonStructural" DisplayName="对非结构目标的伤害" />
+                <statline Name="DamageStructural" DisplayName="对结构物的伤害" />
+                <p>使用后，你会疲惫 3 回合。</p>
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </leveltext></mutation><mutation Name="Domination"><leveltext>
+                <p>对有心智的生物发起精神攻击。</p>
+                <p>成功检定：取{{rules|变异等级}}与自我修正值中的较高者，再加上你的角色等级与 1d8，对抗防御方的精神护甲与角色等级之和。</p>
+                <p>范围：1 格</p>
+                <statline Name="Duration" DisplayName="持续" Unit="回合" />
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </leveltext><description>
+                <p>你扼住相邻生物的心智并控制它的行动。在此期间，你原本的身体陷入沉寂。</p>
+            </description></mutation><mutation Name="Ego Projection"><leveltext>
+                <p>提高一项肉体属性，增加量等于自我加值的两倍。</p>
+                <statline Name="Duration" DisplayName="持续" Unit="回合" />
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </leveltext></mutation><mutation Name="Force Bubble"><leveltext>
+                <p>生成一道以你为中心、占据 3×3 格的力场。</p>
+                <statline Name="Duration" DisplayName="持续" Unit="回合" />
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+                <p>你可以隔着力场使用远程武器射击。</p>
+            </leveltext></mutation><mutation Name="Force Wall"><leveltext>
+                <p>生成一道固定在原地、由相连的 9 格组成的力场。</p>
+                <statline Name="Duration" DisplayName="持续" Unit="回合" />
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+                <p>你可以隔着力场使用远程武器射击。</p>
+            </leveltext></mutation><mutation Name="Kindle"><description>
+                <p>你用意念点起一小簇火。</p>
+                <br />
+                <statline Name="Range" DisplayName="范围" />
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </description></mutation><mutation Name="Light Manipulation"><leveltext>
+                <p>你照亮周围半径 <stat Name="Radius" /> 格的范围。</p>
+                <p>你可以把这些光聚成一道激光，照明半径会暂时缩小 1 格。</p>
+                <statline Name="LaserDamageInc" DisplayName="激光伤害增量" />
+                <statline Name="LaserPen" DisplayName="激光穿透值" />
+                <p>照明半径每 <stat Name="AmbientRegrowthDuration" Unit="回合" />恢复 1 格，直至恢复到最大值。</p>
+                <p>有 <stat Name="ReflectChance" />% 的概率反弹光系伤害。</p>
+            </leveltext><description>
+                <p>你能操纵光线为己所用。</p>
+            </description></mutation><mutation Name="Mass Mind"><leveltext>
+                <p>使所有精神变异立即结束冷却。</p>
+                <statline Name="CooldownNoWillpower" DisplayName="冷却" Unit="回合" />
+                <p>冷却时间不受意志力影响。</p>
+                <p>每使用一次，都会更容易引来灵能入侵者。</p>
+                <switch Name="LevelMatch">
+                    <case Value="true"><p>每回合有很小的概率被其他灵能者窃取能力。</p></case>
+                    <default><p>{{rules|其他灵能者窃取你能力的概率降低}}</p></default>
+                </switch>
+                <p>在{{w|无目之道的求索者}}中的声望 -200</p>
+            </leveltext><description>
+                <p>你能接入集体心智，窃取其他灵能者的力量。</p>
+            </description></mutation><mutation Name="Mental Mirror"><leveltext>
+                <p>心灵之镜冷却完毕时，受到精神攻击会使你的精神护甲（MA）+<stat Name="BonusMA" />。</p>
+                <p>若这次攻击未能穿透精神护甲，就会反弹给攻击者。</p>
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </leveltext><description>
+                <p>你能将精神攻击反弹给攻击者。</p>
+            </description></mutation><mutation Name="Precognition"><leveltext>
+                <p>发动后，你可以在稍后回到发动能力的那一刻。</p>
+                <p>可回溯时限：<stat Name="Duration" Unit="回合" /></p>
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </leveltext><description>
+                <p>你能窥见自己不久后的未来。</p>
+            </description></mutation><mutation Name="Psychometry"><leveltext>
+                <p>复杂度在 <stat Name="IdentifyComplexity" /> 级以内的造物一定能鉴定成功。</p>
+                <p>已鉴定的造物若复杂度在 <stat Name="ConstructComplexity" /> 级以内，你可学会制造它（须掌握相应的工匠技能）。</p>
+                <p>你能靠触摸打开安全门，并使用部分受保护的装置。</p>
+            </leveltext><description>
+                <p>触碰古物时，你能读出它的历史，了解它的用途与制作方式。</p>
+            </description></mutation><mutation Name="Pyrokinesis"><leveltext>
+                <switch Name="LevelMatch">
+                    <case Value="true"><p>连续 3 回合加热作用区域。</p></case>
+                    <case Value="raise"><p>{{rules|升温幅度增大}}</p></case>
+                    <default><p>{{rules|升温幅度减小}}</p></default>
+                </switch>
+                <statline Name="Range" DisplayName="范围" />
+                <statline Name="Area" DisplayName="区域" />
+                <statline Name="DamageRound1" DisplayName="第 1 回合伤害" />
+                <statline Name="DamageRound2" DisplayName="第 2 回合伤害" />
+                <statline Name="DamageRound3" DisplayName="第 3 回合伤害" />
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </leveltext><description>
+                <p>你能用意念加热附近一片区域。</p>
+            </description></mutation><mutation Name="Sense Psychic"><description>
+                <p>你能透过灵能以太感知其他精神变异者。</p>
+                <br />
+                <p>你能感知半径 <stat Name="Radius" /> 格内的灵能敌人。</p>
+                <p>有机会辨认出你感知到的敌人。</p>
+            </description></mutation><mutation Name="Spacetime Vortex"><leveltext>
+                <p>召唤一个漩涡，吞没沿途的一切。</p>
+                <statline Name="BonusDuration" DisplayName="额外持续时间" Unit="回合" HideValue="0" />
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+                <p>你可以进入漩涡，传送到库德的某个随机地点。</p>
+                <p>在{{w|高熵生命体}}中的声望 +200</p>
+            </leveltext><description>
+                <p>你撕裂时空，把附近的事物卷进宇宙结构的裂隙。</p>
+            </description></mutation><mutation Name="Stunning Force"><leveltext>
+                <statline Name="Range" DisplayName="范围" />
+                <statline Name="Area" DisplayName="区域" />
+                <switch Name="LevelMatch">
+                    <case Value="true"><p>生物会被推离爆心并陷入眩晕，最多受到三次碾压伤害。</p></case>
+                    <default><p>{{rules|眩晕豁免难度提高}}</p></default>
+                </switch>
+                <statline Name="DamageIncrement" DisplayName="每次冲击伤害" />
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </leveltext><description>
+                <p>你在附近唤起一道冲击力，击退并震慑敌人。</p>
+            </description></mutation><mutation Name="Sunder Mind"><leveltext>
+                <p>你与对手展开最多 10 回合的精神交锋，每回合造成伤害。</p>
+                <p>等待以外的任何行动都会中断连接。</p>
+                <p>每回合进行一次精神攻击，对抗对手的精神护甲（MA）。</p>
+                <statline Name="DamageIncrement" DisplayName="每回合伤害" />
+                <p>第 10 回合结束后，你额外造成等同于此前累计伤害的伤害。</p>
+                <switch Name="Range"><case Value="sight"><p>范围：视野内</p></case><default><statline Name="Range" DisplayName="范围" /></default></switch>
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </leveltext><description>
+                <p>你撕裂一个敌人的心智，使其痛苦难当。</p>
+            </description></mutation><mutation Name="Syphon Vim"><leveltext>
+                <p>对有机生物发起精神攻击。</p>
+                <p>每回合汲取 <stat Name="HP" Unit="点生命值" />。</p>
+                <p>目标每回合可通过精神豁免抵抗这次伤害。</p>
+                <statline Name="Duration" DisplayName="持续" Unit="回合" />
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </leveltext><description>
+                <p>你与附近一个有机生物建立联系，汲取它的生命力。</p>
+            </description></mutation><mutation Name="Telepathy"><description>
+                <p>你可以透过灵能以太与他人沟通。</p>
+                <br />
+                <p>可与视野中的任何人交谈。</p>
+                <p>向同伴下达指令所需的时间大幅缩短。</p>
+            </description></mutation><mutation Name="Teleportation"><leveltext>
+                <p>落点在指定范围内随机选定。</p>
+                <statline Name="UncertaintyRadius" DisplayName="随机落点半径" />
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </leveltext><description>
+                <p>你能传送到附近地点。</p>
+            </description></mutation><mutation Name="Teleport Other"><leveltext>
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </leveltext><description>
+                <p>你能把相邻的生物传送到附近的随机地点。</p>
+            </description></mutation><mutation Name="Time Dilation"><leveltext>
+                <p><stat Name="Range" /> 格内的生物会减速，离你越近，减速越明显。</p>
+                <p>距离 1 格：迅捷降低 <stat Name="QuicknessPenalty1" />%</p>
+                <p>距离 4 格：迅捷降低 <stat Name="QuicknessPenalty4" />%</p>
+                <p>距离 7 格：迅捷降低 <stat Name="QuicknessPenalty7" />%</p>
+                <statline Name="Duration" DisplayName="持续" Unit="回合" />
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </leveltext><description>
+                <p>你能扭曲自身周围的时间，减慢敌人的行动。</p>
+            </description></mutation><mutation Name="Temporal Fugue"><leveltext>
+                <statline Name="Duration" DisplayName="持续" Unit="回合" />
+                <statline Name="Copies" DisplayName="分身数量" />
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </leveltext><description>
+                <p>你在时间中迅速来回穿梭，制造多个自己的复制体。</p>
+            </description></mutation><mutation Name="Reflect Shame"><description>
+                <p>你把附近生物脸上羞愧的神情映照回去。</p>
+            </description></mutation><mutation Name="Repelling Force"><leveltext>
+                <statline Name="Area" DisplayName="区域" />
+                <switch Name="LevelMatch">
+                    <case Value="true"><p>生物会被推离冲击中心。</p></case>
+                    <default><p>{{rules|推力增强}}</p></default>
+                </switch>
+                <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+            </leveltext><description>
+                <p>你在周围唤起一股斥力，将敌人推开。</p>
+            </description></mutation></category><category Name="MentalDefects"><mutation Name="Amnesia"><description>
+                <p>你会忘记一些事情和地点。</p>
+                <br />
+                <p>每得知一个新秘密，都有小概率忘掉一个秘密。</p>
+                <p>每次回到去过的地图，都有小概率忘记地形。</p>
+            </description></mutation><mutation Name="Blinking Tic"><description>
+                <p>你会不由自主地传送。</p>
+                <br />
+                <p>战斗中每回合都有小概率随机传送到附近地点。</p>
+            </description></mutation><mutation Name="Dystechnia"><description>
+                <p>复杂的技术让你摸不着头脑。</p>
+                <br />
+                <p>你更难鉴定古物。</p>
+                <p>即便有人替你鉴定古物，你也听不懂对方的解释。</p>
+                <p>严重失误时，你正在鉴定的古物会爆炸。</p>
+            </description></mutation><mutation Name="Evil Twin"><description>
+                <p>一个平行世界的你出于难以理解的冲动，跨越时空来杀你。</p>
+                <br />
+                <p>每到一处新地点，都有小概率发现邪恶双生子已追踪至此，企图杀死你。</p>
+            </description></mutation><mutation Name="Narcolepsy"><description>
+                <p>你偶尔会不由自主地睡着。</p>
+                <br />
+                <p>战斗中每回合都有小概率突然睡着，持续 20 至 29 回合。</p>
+            </description></mutation><mutation Name="Psionic Migraines"><description>
+                <p>强烈的灵能偏头痛让你的头部异常敏感。</p>
+                <br />
+                <p>你无法佩戴帽子或头盔。</p>
+            </description></mutation><mutation Name="Quantum Jitters"><description>
+                <p>你采取行动时，周围的时空有时会向内塌陷。</p>
+                <br />
+                <p>每次使用主动能力时，都有小概率因注意力分散而扭曲附近的时空，引发 1 至 2 个时空漩涡。离上次使用主动能力越久，发生的概率越高。</p>
+            </description></mutation><mutation Name="Socially Repugnant"><description>
+                <p>在社交场合，旁人很难忍受你。</p>
+                <br />
+                <p>所有派系的声望 -50。</p>
+            </description></mutation></category></mutations>
