@@ -4,12 +4,12 @@
 
 [`Coq_zh_Ehekatl`](../release/0.262.9/Coq_zh_Ehekatl/) 是 0.262.9 的工坊上传目录，目标为 Steam 的 `lang-experimental` 分支中已核验的游戏版本 2.0.212.32。目录使用现有 Harmony 模组 ID `hallelujahjeff_qud_zh_harmony_preview`，包含已验证的任务配置和旧档恢复脚本，以及中文资源、发布清单、预览图及署名。游戏使用原版程序集，运行时无需订阅另一项工坊内容。
 
-工坊上传器提交选中的本地模组文件夹。页面文案、更新说明和验收资料放在该文件夹的上一级。工作区保留原预览 ZIP 及原安装备份。[Freehold Games 上传指南](https://freehold.atlassian.net/wiki/spaces/CQP/pages/25362434/) · [Steamworks 内容目录说明](https://partner.steamgames.com/doc/api/ISteamUGC#SetItemContent)
+工坊上传器提交选中的本地模组文件夹。0.262.9 的更新说明放在该文件夹的上一级，工坊页面沿用现有条目文案。工作区保留原预览 ZIP 及原安装备份。[Freehold Games 上传指南](https://freehold.atlassian.net/wiki/spaces/CQP/pages/25362434/) · [Steamworks 内容目录说明](https://partner.steamgames.com/doc/api/ISteamUGC#SetItemContent)
 
 | 上传器字段 | 填写内容 |
 | --- | --- |
 | 标题 | 沿用当前工坊条目标题 |
-| 描述 | 粘贴 `steam-description.bbcode` 全文 |
+| 描述 | 沿用当前工坊条目描述 |
 | 标签 | `Translation,Localization,Script` |
 | 更新说明 | 粘贴 `steam-change-note.txt` |
 | 预览图 | 选择工作区候选目录里的 `preview.png` |
