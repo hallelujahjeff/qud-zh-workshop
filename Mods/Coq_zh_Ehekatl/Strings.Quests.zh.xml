@@ -7657,7 +7657,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Projectile_Girshfly_Energy" ID="ray of {{W|jaundiced}} light" Value="一束 {{W|黄疸色}} 的光" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Projectile_GlowmothGaze" ID="flash of neon" Value="{{G|霓虹之闪}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Projectile_GlowmothGaze" ID="{{G|flash of neon}}" Value="{{G|霓虹之闪}}" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Projectile_Slugsnout_Slug" ID="slug" Value="蛞蝓" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Projectile_Slugsnout_Slug" ID="slug" Value="鼻弹" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.ProsperousHindrenTrader" ID="hindren trader" Value="鹿人商人" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Psiamp Sarcophagus" ID="psionic sarcophagus" Value="灵能石棺" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Psyberneticist" ID="psyberneticist" Value="灵控学家" QudL10nScoped="true" />
@@ -7999,7 +7999,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Sludgy Pseudopod2" ID="{{w|sludgy pseudopod}}" Value="{{w|泥泞伪足}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Slug Golem" ID="slug golem" Value="蛞蝓魔像" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Slugsnout" ID="slugsnout" Value="蛞蝓鼻" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Slugsnout Snout" ID="slugsnout slug" Value="蛞蝓鼻的蛞蝓" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Slugsnout Snout" ID="slugsnout slug" Value="蛞蝓鼻的鼻弹" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Slugsnout Tusks" ID="tusks" Value="獠牙" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Slumberling" ID="slumberling" Value="沉眠兽" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Slumberling Claw" ID="claw" Value="爪" QudL10nScoped="true" />
@@ -11693,7 +11693,7 @@
   <string Context="HallelujahJeff.QudZh.DeploymentSource.SleepGasGrenade2" ID="{{w|sleep}} gas grenade mk II" Value="{{w|催眠}}气体手雷 II 型" QudL10nScoped="true" />
   <string Context="HallelujahJeff.QudZh.DeploymentSource.SleepGasGrenade3" ID="sleep gas grenade mk III" Value="{{w|催眠}}气体手雷 III 型" QudL10nScoped="true" />
   <string Context="HallelujahJeff.QudZh.DeploymentSource.SleepGasGrenade3" ID="{{w|sleep}} gas grenade mk III" Value="{{w|催眠}}气体手雷 III 型" QudL10nScoped="true" />
-  <string Context="HallelujahJeff.QudZh.DeploymentSource.Slugsnout Snout" ID="slugsnout slug" Value="蛞蝓鼻的蛞蝓" QudL10nScoped="true" />
+  <string Context="HallelujahJeff.QudZh.DeploymentSource.Slugsnout Snout" ID="slugsnout slug" Value="蛞蝓鼻的鼻弹" QudL10nScoped="true" />
   <string Context="HallelujahJeff.QudZh.DeploymentSource.Sniper Rifle" ID="sniper rifle" Value="狙击步枪" QudL10nScoped="true" />
   <string Context="HallelujahJeff.QudZh.DeploymentSource.Space Inverter" ID="space inverter" Value="空间逆变器" QudL10nScoped="true" />
   <string Context="HallelujahJeff.QudZh.DeploymentSource.Spaser Pistol" ID="spaser pistol" Value="{{spaser|脉冲激射}}手枪" QudL10nScoped="true" />
@@ -16423,7 +16423,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Projectile_Girshfly_Energy" ID="ray of {{W|jaundiced}} light" Value="一束 {{W|黄疸色}} 的光" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Projectile_GlowmothGaze" ID="flash of neon" Value="{{G|霓虹之闪}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Projectile_GlowmothGaze" ID="{{G|flash of neon}}" Value="{{G|霓虹之闪}}" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Projectile_Slugsnout_Slug" ID="slug" Value="蛞蝓" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Projectile_Slugsnout_Slug" ID="slug" Value="鼻弹" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.ProsperousHindrenTrader" ID="hindren trader" Value="鹿人商人" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Psiamp Sarcophagus" ID="psionic sarcophagus" Value="灵能石棺" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Psyberneticist" ID="psyberneticist" Value="灵控学家" QudL10nScoped="true" />
@@ -16765,7 +16765,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Sludgy Pseudopod2" ID="{{w|sludgy pseudopod}}" Value="{{w|泥泞伪足}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Slug Golem" ID="slug golem" Value="蛞蝓魔像" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Slugsnout" ID="slugsnout" Value="蛞蝓鼻" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Slugsnout Snout" ID="slugsnout slug" Value="蛞蝓鼻的蛞蝓" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Slugsnout Snout" ID="slugsnout slug" Value="蛞蝓鼻的鼻弹" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Slugsnout Tusks" ID="tusks" Value="獠牙" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Slumberling" ID="slumberling" Value="沉眠兽" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Slumberling Claw" ID="claw" Value="爪" QudL10nScoped="true" />
@@ -25746,7 +25746,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="slug" Value="蛞蝓" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="slug golem" Value="蛞蝓魔像" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="slugsnout" Value="蛞蝓鼻" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="slugsnout slug" Value="蛞蝓鼻的蛞蝓" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="slugsnout slug" Value="蛞蝓鼻的鼻弹" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="slumberling" Value="沉眠兽" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="slumping metal door" Value="塌陷的金属门" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="slynth" Value="斯林斯" QudL10nScoped="true" />

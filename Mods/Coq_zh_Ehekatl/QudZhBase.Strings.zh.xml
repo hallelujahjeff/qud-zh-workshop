@@ -2027,7 +2027,7 @@
   </string><string Context="Conversation JoppaFarmerConvert.Why.EndChoice.Text" ID="I cannot commit to this. Live and drink.">
 我无法许下此诺。生生不息，饮水不断。
   </string><string Context="Conversation JoppaFarmerConvert.WhyNot.KilledInDesert" ID="Friend, I would be a smoldering heap, cooked to death by the ray of a dawnglider! I would be a slug-riddled corpse by the rifles of the Issachari!&#10;&#10;There is no kindness in the Great Desert, and little more in the canyons. I cannot go and live.">
-朋友，我会变成一堆冒烟的残骸，被晨滑兽的光束烤死！我会变成一具被伊萨查里人的步枪打成蜂窝的尸体！
+朋友，我会变成一堆冒烟的残骸，被曙翔兽的光束烤死！我会变成一具被伊萨查里人的步枪打成蜂窝的尸体！
 
 大漠里没有半分仁慈，峡谷里也多不了多少。我去了就活不成。
   </string><string Context="Conversation JoppaFarmerConvert.WhyNot.StiltChoice.Text" ID="What is the Six Day Stilt again?">
@@ -2049,7 +2049,7 @@
 
 那你去吗？把我的小玩意儿献给圣井？
   </string><string Context="Conversation CannibalConvert.WhyNot.KilledInDesert" ID="Friend, I would be a smoldering heap, cooked to death by the ray of a dawnglider! I would be a slug-riddled corpse by the rifles of the Issachari!&#10;&#10;There is no kindness in the Great Desert. I cannot go and live.">
-朋友，我会被黎明滑行者的一道光束烤成一堆焦炭！我会被伊萨查里的步枪打成满是蛞蝓的尸首！
+朋友，我会变成一堆冒烟的残骸，被曙翔兽的光束烤死！我会变成一具被伊萨查里人的步枪打成蜂窝的尸体！
 
 大沙漠里可没有好心肠。我去了活不成的。
   </string><string Context="Conversation IssachariConvert.Bauble.FindTrinket" ID="Yes! My neighbor-kin tire of the tale. I was wrenching moisture from a banner when I kicked something 'neath the salt. My heart has stirred before at the sight of chrome, but to free a small splinter myself, to slide a bead on the abacus of Beauty...&#10;&#10;Will you go, then? And offer my bauble at the Well?">
@@ -2057,7 +2057,7 @@
 
 那你去吗？把我的小玩意儿献给圣井？
   </string><string Context="Conversation IssachariConvert.WhyNot.KilledInDesert" ID="Friend, I would be a smoldering heap, cooked to death by the ray of a dawnglider! I would be a slug-riddled corpse by the rifles of my kinsfolk!&#10;&#10;There is no kindness deep in the Great Desert. I cannot go and live.">
-朋友，我会成一堆冒烟的烂肉，被黎明滑行者的射线烤死！我会成一具爬满蛞蝓的尸首，被亲族的步枪打死！
+朋友，我会变成一堆冒烟的残骸，被曙翔兽的光束烤死！我会变成一具被亲族的步枪打成蜂窝的尸体！
 
 大沙漠里没有什么善意。我走不了，也活不了。
   </string><string Context="Conversation PigFarmerConvert.Bauble.FindTrinket" ID="Yes! My neighbor-kin tire of the tale. I fished it out a mound of pig stool. My heart has stirred before at the sight of chrome, but to free a small splinter myself, to slide a bead on the abacus of Beauty...&#10;&#10;Will you go, then? And offer my bauble at the Well?">
@@ -2065,7 +2065,7 @@
 
 那你去吗？把我的小玩意儿献给圣井？
   </string><string Context="Conversation PigFarmerConvert.WhyNot.KilledInDesert" ID="Friend, I would be a smoldering heap, cooked to death by the ray of a dawnglider! I would be a slug-riddled corpse by the rifles of the Issachari!&#10;&#10;There is no kindness in the Great Desert. I cannot go and live.">
-朋友，我会被黎明滑行者的一道光束烤成一堆焦炭！我会被伊萨查里的步枪打成满是蛞蝓的尸首！
+朋友，我会变成一堆冒烟的残骸，被曙翔兽的光束烤死！我会变成一具被伊萨查里人的步枪打成蜂窝的尸体！
 
 大沙漠里可没有好心肠。我去了活不成的。
   </string><string Context="Conversation Irudad.Start.Text.Text" ID="-mm. Mmm? =player.FormalAddressTerm=.">
@@ -6637,7 +6637,7 @@ Q 女孩。
   </string><string Context="Conversation Neelahind.Neelahind on Keh.EndChoice.Text" ID="Thank you, that will do. Live and drink.">
 谢谢，这就够了。生生不息，饮水不断。
   </string><string Context="Conversation Neelahind.Neelahind on Eskhind.Text" ID="Oh. She's, well, she's a good person with strong convictions, or has always seemed so. I suppose that isn't helpful.&#10;&#10;Esk has a good eye for detail. She hates watervine so much that she avoids the paddies and won't eat matz without lah broth to make it taste better. Umm, she's afraid of saltbacks. She's good at foraging and terrible at crafting.&#10;&#10;I've missed her so much.">
-哦。她嘛，她是个信念坚定好人，至少一向如此。我想这没什么用。
+哦。她嘛，她是个信念坚定的好人，至少一向如此。我想这没什么用。
 
 埃斯眼尖，留意细节。她厌恶水藤到极点，避开水田，吃无酵饼若不加拉赫汤调味便不肯下口。嗯，她怕盐背兽。她擅长采集，手艺却糟得很。
 
@@ -12388,7 +12388,7 @@ rrk 就是 rrk。
   <string Context="Conversation PaxKlanq2.IsGolemReady.Text" ID="No! Be back =mound.complete.days=." Value="还没好！=mound.complete.days=再来。" QudL10nScoped="true" />
   <string Context="Conversation PhinaeHoshaiah.Start.Text.Text" ID="Kneel before the Rock, =player.offspringTerm=." Value="跪在圣岩前，=player.offspringTerm=。" QudL10nScoped="true" />
   <string Context="Conversation PigFarmer.Start.Text.Text4" ID="Mind the pig leavins, =player.formalAddressTerm=." Value="当心别踩了猪屎，=player.formalAddressTerm=。" QudL10nScoped="true" />
-  <string Context="Conversation PigFarmer.Start.Text.Text8" ID="It's get meat here or risk a slugsnout ball in the gut. Your choice, =player.formalAddressTerm=." Value="要么在我这儿弄肉吃，要么去冒险，当心肚子挨一发蛞蝓鼻的弹子。=ifplayerplural:你们:你=自己选，=player.formalAddressTerm=。" QudL10nScoped="true" />
+  <string Context="Conversation PigFarmer.Start.Text.Text8" ID="It's get meat here or risk a slugsnout ball in the gut. Your choice, =player.formalAddressTerm=." Value="要么在我这儿弄肉吃，要么去冒险，当心肚子挨一发蛞蝓鼻的鼻弹。=ifplayerplural:你们:你=自己选，=player.formalAddressTerm=。" QudL10nScoped="true" />
   <string Context="Conversation Plants.Start.Text" ID="{{emote|*the plant gives no indication of understanding*}}" Value="{{emote|*这株植物似乎没听懂。*}}" QudL10nScoped="true" />
   <string Context="Conversation PsychicThrall.Start.Text" ID="{{emote|*stares blankly*}}" Value="{{emote|*两眼直勾勾地望着前方*}}" QudL10nScoped="true" />
   <string Context="Conversation Q Girl.Start2.Text" ID="It's time to fight, =name=. Are you with me?" Value="=name=，该迎战了。愿意跟我并肩作战吗？" QudL10nScoped="true" />
@@ -21149,7 +21149,7 @@ rrk 就是 rrk。
   <string Context="QudL10n.Character.Disguise.ProjectileVerticalLauncher" ID="{{b|targetting beam}}" Value="{{b|瞄准光束}}" QudL10nScoped="true" />
   <string Context="QudL10n.Character.Disguise.Projectile_Girshfly_Energy" ID="ray of {{W|jaundiced}} light" Value="一束 {{W|黄疸色}} 的光" QudL10nScoped="true" />
   <string Context="QudL10n.Character.Disguise.Projectile_GlowmothGaze" ID="{{G|flash of neon}}" Value="{{G|霓虹之闪}}" QudL10nScoped="true" />
-  <string Context="QudL10n.Character.Disguise.Projectile_Slugsnout_Slug" ID="slug" Value="蛞蝓" QudL10nScoped="true" />
+  <string Context="QudL10n.Character.Disguise.Projectile_Slugsnout_Slug" ID="slug" Value="鼻弹" QudL10nScoped="true" />
   <string Context="QudL10n.Character.Disguise.ProsperousHindrenTrader" ID="hindren trader" Value="鹿人商人" QudL10nScoped="true" />
   <string Context="QudL10n.Character.Disguise.Psyberneticist" ID="psyberneticist" Value="灵控学家" QudL10nScoped="true" />
   <string Context="QudL10n.Character.Disguise.PsychicSeekerHunter" ID="hunter of the Sightless Way" Value="无目之道猎手" QudL10nScoped="true" />
@@ -21253,7 +21253,7 @@ rrk 就是 rrk。
   <string Context="QudL10n.Character.Disguise.Sludgy Pseudopod2" ID="{{w|sludgy pseudopod}}" Value="{{w|泥泞伪足}}" QudL10nScoped="true" />
   <string Context="QudL10n.Character.Disguise.Slug Golem" ID="slug golem" Value="蛞蝓魔像" QudL10nScoped="true" />
   <string Context="QudL10n.Character.Disguise.Slugsnout" ID="slugsnout" Value="蛞蝓鼻" QudL10nScoped="true" />
-  <string Context="QudL10n.Character.Disguise.Slugsnout Snout" ID="slugsnout slug" Value="蛞蝓鼻的蛞蝓" QudL10nScoped="true" />
+  <string Context="QudL10n.Character.Disguise.Slugsnout Snout" ID="slugsnout slug" Value="蛞蝓鼻的鼻弹" QudL10nScoped="true" />
   <string Context="QudL10n.Character.Disguise.Slugsnout Tusks" ID="tusks" Value="獠牙" QudL10nScoped="true" />
   <string Context="QudL10n.Character.Disguise.Slumberling" ID="slumberling" Value="沉眠兽" QudL10nScoped="true" />
   <string Context="QudL10n.Character.Disguise.Slumberling Claw" ID="claw" Value="爪" QudL10nScoped="true" />
@@ -27654,7 +27654,7 @@ rrk 就是 rrk。
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Projectile_Girshfly_Energy" ID="ray of {{W|jaundiced}} light" Value="一束 {{W|黄疸色}} 的光" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Projectile_GlowmothGaze" ID="flash of neon" Value="{{G|霓虹之闪}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Projectile_GlowmothGaze" ID="{{G|flash of neon}}" Value="{{G|霓虹之闪}}" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Projectile_Slugsnout_Slug" ID="slug" Value="蛞蝓" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Projectile_Slugsnout_Slug" ID="slug" Value="鼻弹" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.ProsperousHindrenTrader" ID="hindren trader" Value="鹿人商人" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Psiamp Sarcophagus" ID="psionic sarcophagus" Value="灵能石棺" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Psyberneticist" ID="psyberneticist" Value="灵控学家" QudL10nScoped="true" />
@@ -27996,7 +27996,7 @@ rrk 就是 rrk。
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Sludgy Pseudopod2" ID="{{w|sludgy pseudopod}}" Value="{{w|泥泞伪足}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Slug Golem" ID="slug golem" Value="蛞蝓魔像" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Slugsnout" ID="slugsnout" Value="蛞蝓鼻" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Slugsnout Snout" ID="slugsnout slug" Value="蛞蝓鼻的蛞蝓" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Slugsnout Snout" ID="slugsnout slug" Value="蛞蝓鼻的鼻弹" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Slugsnout Tusks" ID="tusks" Value="獠牙" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Slumberling" ID="slumberling" Value="沉眠兽" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Slumberling Claw" ID="claw" Value="爪" QudL10nScoped="true" />
