@@ -1,9 +1,0 @@
-{
-  "ID": "hallelujahjeff_qud_zh_workshop_probe",
-  "Version": "0.1.0",
-  "Title": "卡德洞窟简体中文工坊样本",
-  "Author": "hallelujahjeff",
-  "Description": "Caves of Qud 2.0.212.32 工坊移植样本。启用脚本模组及提供 zh 的语言包，核验原版装备栏空槽提示。",
-  "Tags": "Localization",
-  "PreviewImage": "Preview.png"
-}

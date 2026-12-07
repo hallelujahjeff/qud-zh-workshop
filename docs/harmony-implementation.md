@@ -1,5 +1,7 @@
 # Harmony 移植实施方案
 
+此文记录旧版源码拼装与移植过程。当前完整模组位于 [`Mods/Coq_zh_Ehekatl/`](../Mods/Coq_zh_Ehekatl/)，发布流程见 [AGENTS.md](../AGENTS.md)；旧版 `tools/package_workshop.py` 已从当前树移除。
+
 ## 冻结输入
 
 以 Windows 2.0.212.32「地点术语统一」预发布归档为本次移植基线。使用归档的 DLL、中文 XML 和核验回执。主线继续增加译文时，先对新归档补做差异审计，再合并新增批次。
@@ -897,7 +899,7 @@ python tests/verify_quest_preview.py
 
 0.10.0 已在使用原版 DLL 和独立存档目录的游戏副本通过游戏内置编译和 Harmony 装载。简体中文语言包的游戏内 ID 为 `sebastianwei_qudcn`，加载顺序为语言包、预览包。
 
-迁移时先按原版显示出口合并 LOC，同批查齐已有译文、调用变体和可复用的参数渲染，再集中修改、验收并回写 CSV。调试时可用 `python -X utf8 tools/package_workshop.py --verify-stage zh` 定位中文输出问题。每组输出收尾跑一次 `python -X utf8 tools/package_workshop.py --verify-stage both`，一起验收中英回归和占位符回放。两个命令都使用开发暂存目录。覆盖对账在每组收尾一并记录，归档 DLL 的全量对账留给阶段检查点。
+历史迁移时先按原版显示出口合并 LOC，同批查齐已有译文、调用变体和可复用的参数渲染，再集中修改、验收并回写 CSV。当时使用的 `tools/package_workshop.py --verify-stage` 拼装与回归命令已随旧源码目录移除；当前发布应直接测试仓库中的完整 `Mods/Coq_zh_Ehekatl/`。
 
 现有查表和叙述证据可用 `python -X utf8 tools/reconcile_harmony_coverage.py "<LOC 状态清单.csv>"` 核对差量。结果确认后加 `--apply`，只填写空的 Harmony 状态并生成逐项 CSV。该命令直接使用最近一次配套的双语回归和原生模板回放。
 

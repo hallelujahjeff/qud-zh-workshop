@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<strings Lang="zh" Encoding="utf-8">
-  <string Context="HallelujahJeff.QudZhWorkshopProbe"
-          ID="HallelujahJeff.QudZhWorkshopProbe.EmptyEquipmentSlot"
-          Value="没有可用于这个栏位的物品。" />
-</strings>

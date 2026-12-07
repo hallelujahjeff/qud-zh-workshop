@@ -4,5 +4,6 @@
 *.xml text eol=lf
 *.json text eol=lf
 *.png binary
+Mods/** -text
 release/** -text
 archive/** -text
