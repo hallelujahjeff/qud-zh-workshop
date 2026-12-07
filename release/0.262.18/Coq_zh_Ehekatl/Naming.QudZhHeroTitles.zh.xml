@@ -1,0 +1,107 @@
+<?xml version='1.0' encoding='utf-8'?>
+<naming Lang="zh" Encoding="utf-8" Load="Merge">
+  <namestyles>
+    <namestyle Name="Baboon Hero Title">
+      <templatevars Load="Replace">
+        <templatevar Name="rings">
+          <value Name="7-ringed" />
+        </templatevar>
+        <templatevar Name="position">
+          <value Name="Philanderer" />
+          <value Name="Riddler" />
+          <value Name="Hermit" />
+          <value Name="Sophisticate" />
+          <value Name="Demagogue" />
+          <value Name="King" />
+          <value Name="Queen" />
+        </templatevar>
+      </templatevars>
+    </namestyle>
+    <namestyle Name="Crab Hero Title">
+      <templatevars Load="Replace">
+        <templatevar Name="adjective">
+          <value Name="echoing" />
+          <value Name="frenetic" />
+          <value Name="many-legged" />
+          <value Name="massive" />
+          <value Name="one-clawed" />
+          <value Name="shell-cracked" />
+        </templatevar>
+        <templatevar Name="position">
+          <value Name="Ancient" />
+          <value Name="Deepcrawler" />
+          <value Name="Goliath" />
+          <value Name="Lord" />
+          <value Name="Patriarch" />
+          <value Name="Skuttler" />
+        </templatevar>
+      </templatevars>
+    </namestyle>
+    <namestyle Name="Goatfolk Hero Epithet">
+      <templatevars Load="Replace">
+        <templatevar Name="epithet">
+          <value Name="Stargazer" />
+          <value Name="Heartbiter" />
+          <value Name="Twicetalker" />
+          <value Name="Souldrinker" />
+          <value Name="Whitefinger" />
+          <value Name="Clovenhorn" />
+        </templatevar>
+      </templatevars>
+    </namestyle>
+    <namestyle Name="Goatfolk Hero Title">
+      <templatevars Load="Replace">
+        <templatevar Name="clan">
+          <value Name="Hotur" />
+          <value Name="Ibex" />
+          <value Name="Sol" />
+          <value Name="Whitetongue" />
+          <value Name="Yr" />
+          <value Name="Mnim" />
+        </templatevar>
+      </templatevars>
+    </namestyle>
+    <namestyle Name="Snapjaw Hero Title">
+      <templatevars Load="Replace">
+        <templatevar Name="adjective">
+          <value Name="calloused" />
+          <value Name="fearsome" />
+          <value Name="fleet-footed" />
+          <value Name="hulking" />
+          <value Name="learned" />
+          <value Name="nimble" />
+          <value Name="stalwart" />
+        </templatevar>
+        <templatevar Name="occupation">
+          <value Name="Bear-baiter" />
+          <value Name="Firesnarler" />
+          <value Name="Gutspiller" />
+          <value Name="King" />
+          <value Name="Skullsplitter" />
+          <value Name="Tot-eater" />
+        </templatevar>
+      </templatevars>
+    </namestyle>
+    <namestyle Name="Troll Hero Title">
+      <templatevars Load="Replace">
+        <templatevar Name="adjective">
+          <value Name="twisted" />
+          <value Name="everlasting" />
+          <value Name="hulking" />
+          <value Name="bestial" />
+          <value Name="frenetic" />
+          <value Name="rubberhide" />
+          <value Name="bloodthirsty" />
+          <value Name="two-headed" />
+        </templatevar>
+        <templatevar Name="occupation">
+          <value Name="Skull-collector" />
+          <value Name="Heart-eater" />
+          <value Name="Hunt-master" />
+          <value Name="Man-eater" />
+          <value Name="Caveking" />
+        </templatevar>
+      </templatevars>
+    </namestyle>
+  </namestyles>
+</naming>

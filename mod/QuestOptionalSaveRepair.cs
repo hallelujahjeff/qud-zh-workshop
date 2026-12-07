@@ -11,7 +11,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch(typeof(XRLCore), nameof(XRLCore.PlayerTurn))]
     internal static class QuestOptionalSaveRepair
     {
-        private const string Migration = "HallelujahJeff.QudZh.QuestOptionalRepair.4";
+        private const string Migration = "HallelujahJeff.QudZh.QuestOptionalRepair.5";
         private const string CallToArms = "A Call to Arms";
         private const string MidScore = "ACallToArms_MidScore";
 
@@ -59,11 +59,17 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             {
                 if (!game.Quests.TryGetValue(questID, out var quest) || quest.Finished || game.HasFinishedQuest(questID)
                     || quest.StepsByID == null || !quest.StepsByID.TryGetValue(optionalID, out var step)
-                    || step == null || step.Finished
+                    || step == null || (step.Finished && step.Optional)
                     || !definitions.TryGetValue(questID, out var definition) || definition.StepsByID == null
-                    || !definition.StepsByID.TryGetValue(optionalID, out var templateStep) || !templateStep.Optional
-                    || !RequiredStepsFinished(quest, definition, step))
+                    || !definition.StepsByID.TryGetValue(optionalID, out var templateStep) || !templateStep.Optional)
                     continue;
+
+                if (!RequiredStepsFinished(quest, definition, step))
+                {
+                    // Repair the saved configuration before a later step attempts normal quest completion.
+                    step.Optional = true;
+                    continue;
+                }
 
                 bool wasOptional = step.Optional;
                 bool addFallback = questID == CallToArms && !game.HasGameState("ACallToArms_TopScore")
