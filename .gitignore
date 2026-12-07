@@ -8,3 +8,4 @@ __pycache__/
 *.zip
 *.log
 **/workshop.json
+!Mods/Coq_zh_Ehekatl/workshop.json

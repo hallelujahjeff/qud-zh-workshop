@@ -1,6 +1,6 @@
 # Harmony 移植实施方案
 
-此文记录旧版源码拼装与移植过程。当前完整模组位于 [`Mods/Coq_zh_Ehekatl/`](../Mods/Coq_zh_Ehekatl/)，发布流程见 [AGENTS.md](../AGENTS.md)；旧版 `tools/package_workshop.py` 已从当前树移除。
+此文记录旧版源码拼装与移植过程，文中的部分离线测试命令已随旧测试目录从当前树移除。当前完整模组位于 [`Mods/Coq_zh_Ehekatl/`](../Mods/Coq_zh_Ehekatl/)，发布流程见 [AGENTS.md](../AGENTS.md)。
 
 ## 冻结输入
 

@@ -1,0 +1,8 @@
+{
+  "WorkshopId": 3846884052,
+  "Title": "卡德洞窟简体中文汉化",
+  "Description": "[img]https://images.steamusercontent.com/ugc/18217937880715126335/6784F852656B028507FABCC6ECAFBE09499D7FDC/[/img]\r\n[h1]Caves of Qud 简体中文模组[/h1]\r\n只适用于本地化实验分支lang-experimental，请将游戏版本切换到该分支。\r\n\r\n[h2]覆盖范围[/h2]\r\n目标是覆盖掉所有游戏内除随机生成文本的书籍以外的全部文案，包括所有硬编码文本。\r\n\r\n[h2]安装方法[/h2]\r\n安装本模组前请确保移除其余同类型模组。\r\n1. 订阅本模组\r\n2. 游戏主界面 模组 - 启用本模组\r\n3. 游戏左下角语言 - 简体中文 \r\n4. 重启游戏\r\n\r\n[h2]已知问题[/h2]\r\n1. 由于补丁改动量较大，游戏启动可能有几秒钟卡顿\r\n2. 由于游戏中部分文本会保存在存档里，旧存档安装补丁后可能依然有部分英文\r\n\r\n目前在我可见范围内已经全部覆盖。但我本人实际上还没怎么玩这个游戏（因为没汉化），所以并没有很深入的测试。希望大家可以帮忙多测试多反馈，如有漏译错译，请提Issue，或者加qq群：806934700，我会在里面接收反馈。\r\n\r\nGithub：https://github.com/hallelujahjeff/qud-zh-workshop\n\nLive and Drink!\r\n\r\n",
+  "Tags": "Translation",
+  "Visibility": "2",
+  "ImagePath": "preview.png"
+}

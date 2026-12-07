@@ -6,7 +6,7 @@
 <img width="1044" height="662" alt="image" src="https://github.com/user-attachments/assets/68c69271-7a82-418c-a4ad-f26246fc16fd" />
 创意工坊订阅：https://steamcommunity.com/sharedfiles/filedetails/?id=3846884052
 
-仓库中的 [Mods/Coq_zh_Ehekatl](Mods/Coq_zh_Ehekatl/) 是可直接复制到用户 `Mods` 文件夹测试的完整模组。上传现有工坊条目时，保留用户目录中原有的 `workshop.json`；该文件不纳入 Git。发布步骤见 [AGENTS.md](AGENTS.md)。
+仓库中的 [Mods/Coq_zh_Ehekatl](Mods/Coq_zh_Ehekatl/) 是可直接复制到用户 `Mods` 文件夹测试的完整模组，包含现有条目的 `workshop.json`。上传到创意工坊仍需使用有权限的 Steam 账号。发布步骤见 [AGENTS.md](AGENTS.md)。
 
 ## 覆盖范围
 目标是覆盖掉所有游戏内除随机生成文本的书籍以外全部文案，目前在我可见范围内已经全部覆盖。但我本人实际上还没怎么玩这个游戏（因为没汉化），所以并没有很深入的测试。希望大家可以帮忙多测试多反馈，如有漏译错译，请提Issue，或者加qq群：806934700，我会在里面接收反馈。

@@ -1,6 +1,0 @@
-《卡德洞窟》简体中文汉化（Harmony） 0.262.2
-Harmony 适配与审校项目  hallelujahjeff
-基础中文译文  Sebastian Wei、大肥鱼
-原工坊条目  https://steamcommunity.com/sharedfiles/filedetails/?id=3826962344
-游戏与本地化框架  Freehold Games
-封面为项目原创生成图。
