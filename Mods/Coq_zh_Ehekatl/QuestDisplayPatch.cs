@@ -10742,12 +10742,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
 
         // 2.0.213: MultiHorns builds its name in GetDisplayName(DisplayNameRequest) instead of _DisplayName, so translate the
-        // finished name. Annotations:false is left alone: Mutate lowercases that call into HornsName and later switches on it.
-        private static void Postfix(BaseMutation __instance, bool Annotations, ref string __result)
-        {
-            if (Annotations)
-                __result = Title(__instance, __result);
-        }
+        // finished name for every caller, as 2.0.212 did. Mutate always sets HornsName first, so ChangeLevel never reads
+        // this name back into HornsName.
+        private static void Postfix(BaseMutation __instance, ref string __result)
+            => __result = Title(__instance, __result);
     }
 
     [HarmonyPatch(typeof(QudMutationModuleDataRow), nameof(QudMutationModuleDataRow.DisplayName), MethodType.Getter)]
@@ -24042,7 +24040,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             "CrungleGaze", "Crystallinity", "Decarbonizer", "DefensiveChromatophores", "FearAura", "FireBreather",
             "FreezeBreath", "FrostWebs", "Gigantism", "HeightenedEgo", "HeightenedIntelligence", "HeightenedWillpower",
             "Hemophilia", "IceBreather", "Invisibility", "IrisdualBeam", "MagneticPulse", "MultiHorns", "NormalityBreather",
-            "PackRat", "PoisonBreather", "ShameBreather", "Skittish", "SleepBreather", "SlogGlands", "StickyTongue",
+            "PackRat", "PoisonBreather", "Skittish", "SleepBreather", "SlogGlands", "StickyTongue",
             "StoneGaze", "StunBreather", "Telekinesis", "UnwelcomeGermination", "WallWalker", "WaveformWorm", "WeakHeart",
         };
         private static readonly string[] Levels =
@@ -24111,7 +24109,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 + "=armor= AV\nCannot wear helmets\nCan launch into a destructive charge after a one round warm-up.\nCharge distance: =reach=",
             [typeof(NormalityBreather)] = "Breathes normality gas in a cone.\n" + Cone,
             [typeof(PoisonBreather)] = "Breathes poison gas in a cone.\n" + Cone,
-            [typeof(ShameBreather)] = "Breathes shame gas in a cone.\n" + Cone,
             [typeof(SleepBreather)] = "Breathes sleep gas in a cone.\n" + Cone,
             [typeof(StickyTongue)] = "You pull the nearest creature toward you.\nRange: =reach=\nCooldown: =cooldown= rounds",
             [typeof(StoneGaze)] = Gaze + "turn targets to stone." + GazeCooldown,
@@ -44503,7 +44500,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             yield return AccessTools.Method(typeof(ModDisguise), nameof(ModDisguise.GetModificationDisplayName));
             yield return AccessTools.Method(typeof(ModDisguise), nameof(ModDisguise.GetInstanceDescription));
-            yield return AccessTools.Method(typeof(ModDisguise), nameof(ModDisguise.HandleEvent), new[] { typeof(GetDisplayNameEvent) });
+            yield return AccessTools.DeclaredMethod(typeof(ModDisguise), nameof(ModDisguise.GetDisplayName), new[] { typeof(GetDisplayNameEvent) });
             yield return AccessTools.Method(typeof(ModDisguise), nameof(ModDisguise.BeingAppliedBy));
         }
 
@@ -44557,7 +44554,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     op.opcode = OpCodes.Call;
                     op.operand = AccessTools.Method(typeof(DisguiseDisplayPatch), nameof(Appearance));
                 }
-                if (original.Name == nameof(ModDisguise.HandleEvent) && op.Calls(compare))
+                if (original.Name == nameof(ModDisguise.GetDisplayName) && op.Calls(compare))
                 {
                     yield return new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(op);
                     yield return new CodeInstruction(OpCodes.Ldarg_1);

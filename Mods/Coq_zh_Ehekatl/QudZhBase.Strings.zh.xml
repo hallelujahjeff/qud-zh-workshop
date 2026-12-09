@@ -15973,8 +15973,6 @@ rrk 就是 rrk。
   <string Context="QudNativeReview Mutation PackRat Description" ID="You compulsively lug around everything you can.&#10;&#10;You must maintain at least 90% of your carry capacity.&#10;&#10;You cannot drop items if dropping them would reduce your weight beneath this requirement.&#10;&#10;You suffer one point of damage each round you do not maintain this requirement.&#10;&#10;You can only drop one set of items every 10 rounds." Value="你忍不住把能带的东西都拖在身边。&#10;&#10;你的负重必须保持在携带上限的 90% 以上。&#10;&#10;若丢弃物品会让负重降到这个门槛以下，你就无法丢弃它。&#10;&#10;负重低于门槛时，你每回合受到 1 点伤害。&#10;&#10;你每 10 回合只能丢弃一组物品。" QudL10nScoped="true" />
   <string Context="QudNativeReview Mutation PoisonBreather Description" ID="You breathe poison gas." Value="你能吐出毒气。" QudL10nScoped="true" />
   <string Context="QudNativeReview Mutation PoisonBreather LevelText" ID="Breathes poison gas in a cone.&#10;Cone length: =reach= tiles&#10;Cone angle: =angle= degrees&#10;Cooldown: 15 rounds&#10;" Value="向锥形区域喷出毒气。&#10;锥形射程：=reach=格&#10;锥角：=angle=度&#10;冷却：15 回合&#10;" QudL10nScoped="true" />
-  <string Context="QudNativeReview Mutation ShameBreather Description" ID="You breathe shame gas." Value="你能吐出羞耻气体。" QudL10nScoped="true" />
-  <string Context="QudNativeReview Mutation ShameBreather LevelText" ID="Breathes shame gas in a cone.&#10;Cone length: =reach= tiles&#10;Cone angle: =angle= degrees&#10;Cooldown: 15 rounds&#10;" Value="向锥形区域喷出羞耻气体。&#10;锥形射程：=reach=格&#10;锥角：=angle=度&#10;冷却：15 回合&#10;" QudL10nScoped="true" />
   <string Context="QudNativeReview Mutation Skittish Description" ID="You startle easily and engage your defense mechanisms." Value="你很容易受惊，一受惊就会启动防御机制。" QudL10nScoped="true" />
   <string Context="QudNativeReview Mutation SleepBreather Description" ID="You breathe sleep gas." Value="你能吐出催眠气体。" QudL10nScoped="true" />
   <string Context="QudNativeReview Mutation SleepBreather LevelText" ID="Breathes sleep gas in a cone.&#10;Cone length: =reach= tiles&#10;Cone angle: =angle= degrees&#10;Cooldown: 15 rounds&#10;" Value="向锥形区域喷出催眠气体。&#10;锥形射程：=reach=格&#10;锥角：=angle=度&#10;冷却：15 回合&#10;" QudL10nScoped="true" />
@@ -18875,8 +18873,6 @@ rrk 就是 rrk。
   <string Context="Breather Cone NormalityBreather" ID="=actorName==directionPrefix==breathVerb= a cone of normality gas!" Value="=actor.exactLegacyMessageSubject:reviewZh==direction|reviewZhAction:moveDirection=喷出一片锥形常态气体！" QudL10nScoped="true" />
   <string Context="Breather Cone PoisonBreather" ID="You breath a cone of poison gas!" Value="你喷出一片锥形毒气！" QudL10nScoped="true" />
   <string Context="Breather Cone PoisonBreather" ID="=actorName==directionPrefix==breathVerb= a cone of poison gas!" Value="=actor.exactLegacyMessageSubject:reviewZh==direction|reviewZhAction:moveDirection=喷出一片锥形毒气！" QudL10nScoped="true" />
-  <string Context="Breather Cone ShameBreather" ID="You breath a cone of shame gas!" Value="你喷出一片锥形羞惭气体！" QudL10nScoped="true" />
-  <string Context="Breather Cone ShameBreather" ID="=actorName==directionPrefix==breathVerb= a cone of shame gas!" Value="=actor.exactLegacyMessageSubject:reviewZh==direction|reviewZhAction:moveDirection=喷出一片锥形羞惭气体！" QudL10nScoped="true" />
   <string Context="Breather Cone SleepBreather" ID="You breath a cone of sleep gas!" Value="你喷出一片锥形催眠气体！" QudL10nScoped="true" />
   <string Context="Breather Cone SleepBreather" ID="=actorName==directionPrefix==breathVerb= a cone of sleep gas!" Value="=actor.exactLegacyMessageSubject:reviewZh==direction|reviewZhAction:moveDirection=喷出一片锥形催眠气体！" QudL10nScoped="true" />
   <string Context="Breather Cone StunBreather" ID="You breath a cone of stun gas!" Value="你喷出一片锥形致晕气体！" QudL10nScoped="true" />
@@ -20027,7 +20023,6 @@ rrk 就是 rrk。
   <string Context="QudL10n.Character.AbilityDescription.CommandBreathe_IceBreather" ID="You breathe ice." Value="你能吐出冰霜。" QudL10nScoped="true" />
   <string Context="QudL10n.Character.AbilityDescription.CommandBreathe_NormalityBreather" ID="You breathe normality gas." Value="你能吐出常态气体。" QudL10nScoped="true" />
   <string Context="QudL10n.Character.AbilityDescription.CommandBreathe_PoisonBreather" ID="You breathe poison gas." Value="你能吐出毒气。" QudL10nScoped="true" />
-  <string Context="QudL10n.Character.AbilityDescription.CommandBreathe_ShameBreather" ID="You breathe shame gas." Value="你能吐出羞耻气体。" QudL10nScoped="true" />
   <string Context="QudL10n.Character.AbilityDescription.CommandBreathe_SleepBreather" ID="You breathe sleep gas." Value="你能吐出催眠气体。" QudL10nScoped="true" />
   <string Context="QudL10n.Character.AbilityDescription.CommandBreathe_StunBreather" ID="You breathe stun gas." Value="你能吐出震慑气体。" QudL10nScoped="true" />
   <string Context="QudL10n.Character.AbilityDescription.CommandButcherToggle" ID="You butcher corpses you move over." Value="经过尸体时自动屠宰。" QudL10nScoped="true" />
@@ -20107,7 +20102,6 @@ rrk 就是 rrk。
   <string Context="QudL10n.Character.AbilityName.CommandBreathe_IceBreather" ID="Breathe Ice" Value="喷吐冰霜" QudL10nScoped="true" />
   <string Context="QudL10n.Character.AbilityName.CommandBreathe_NormalityBreather" ID="Breathe Normality Gas" Value="喷吐常态气体" QudL10nScoped="true" />
   <string Context="QudL10n.Character.AbilityName.CommandBreathe_PoisonBreather" ID="Breathe Poison Gas" Value="喷吐毒气" QudL10nScoped="true" />
-  <string Context="QudL10n.Character.AbilityName.CommandBreathe_ShameBreather" ID="Breathe Shame Gas" Value="喷吐羞耻气体" QudL10nScoped="true" />
   <string Context="QudL10n.Character.AbilityName.CommandBreathe_SleepBreather" ID="Breathe Sleep Gas" Value="喷吐催眠气体" QudL10nScoped="true" />
   <string Context="QudL10n.Character.AbilityName.CommandBreathe_StunBreather" ID="Breathe Stun Gas" Value="喷吐震慑气体" QudL10nScoped="true" />
   <string Context="QudL10n.Character.AbilityName.CommandBurrow" ID="Burrow" Value="钻地" QudL10nScoped="true" />
@@ -21781,6 +21775,7 @@ rrk 就是 rrk。
   <string Context="QudL10n.Character.StatisticTemplate.Ego" ID="Ego" Value="自我" QudL10nScoped="true" />
   <string Context="QudL10n.Character.StatisticTemplate.MA" ID="MA" Value="精神护甲" QudL10nScoped="true" />
   <string Context="QudL10n.Character.Status" ID="Psychic Glimmer" Value="灵光" QudL10nScoped="true" />
+  <string Context="" ID="Psychic Glimmer" Value="灵光" QudL10nScoped="true" QudNativeContextless="true" />
   <string Context="QudL10n.Character.StatusFeedback" ID="*crippled*" Value="*肢体受创*" QudL10nScoped="true" />
   <string Context="QudL10n.Character.StatusFeedback" ID="*knocked prone*" Value="*被击倒*" QudL10nScoped="true" />
   <string Context="QudL10n.Character.StatusFeedback" ID="*made save vs. stun*" Value="*通过震慑豁免*" QudL10nScoped="true" />
@@ -25522,7 +25517,7 @@ rrk 就是 rrk。
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseGoat" ID="goat" Value="山羊" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseGyreWight" ID="gyre wight" Value="回旋尸鬼" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseHologramProjector" ID="hologram projector" Value="全息投影仪" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseHologramProjector Barathrum" ID="hologram projector" Value="全息投影仪" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.HologramProjector Barathrum" ID="hologram projector" Value="全息投影仪" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseIssachari" ID="Issachari raider" Value="伊萨卡里劫掠者" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseLeadSlugProjectile" ID="lead slug" Value="铅弹" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseMiner" ID="miner" Value="矿工" QudL10nScoped="true" />
@@ -29046,13 +29041,13 @@ rrk 就是 rrk。
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Description.BaseMuralLeftend" ID="Stone quarried from the early earth binds the art of a life." Value="从古老大地上采来的石料，将记述一生的画面连在一起。" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Description.BaseMuralRightend" ID="Stone quarried from the early earth binds the art of a life." Value="从古老大地上采来的石料，将记述一生的画面连在一起。" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Description.BaseMushroomWall" ID="Spore-rich slime glistens on the cage-like fruiting body, trimmed like a hedge to conform with the ordered angles of domesticity." Value="富孢的黏液在笼状的子实上闪光，子实体被修剪如树篱，以契合居家生活那规整的角度。" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Description.BaseNephilimWall_Agolgot" ID="Mountainous streamers of oily shellac are moulded to floor contours and trace a star orchid path. The whole section is glazed with dried death sludge." Value="山峦般的油亮虫胶带依地面起伏塑形，勾出一条星兰小径。整段表面都覆着一层干涸的死亡淤泥。" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Description.BaseNephilimWall_Bethsaida" ID="Mountainous streamers of oily shellac are moulded to floor contours and trace a star orchid path. The whole section is glazed with furcate nerves." Value="山峦般的油亮虫胶带依地面起伏塑形，勾出一条星兰小径。整段表面都覆着一层分叉的神经。" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Description.BaseNephilimWall_QasQon" ID="Mountainous streamers of oily shellac are moulded to floor contours and trace a star orchid path. The whole section is glazed at right angles with solidified dream gas." Value="山峦般的油亮虫胶带依地面起伏塑形，勾出一条星兰小径。整段表面都以直角覆着一层凝固的梦气。" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Description.BaseNephilimWall_QasQonHolo" ID="Mountainous streamers of oily shellac are moulded to floor contours and trace a star orchid path. The whole section is glazed at right angles with solidified dream gas." Value="山峦般的油亮虫胶带依地面起伏塑形，勾出一条星兰小径。整段表面都以直角覆着一层凝固的梦气。" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Description.BaseNephilimWall_Rermadon" ID="Mountainous streamers of oily shellac are moulded to floor contours and trace a star orchid path. The whole section is glazed with solidified star gas." Value="山峦般的油亮虫胶带依地面起伏塑形，勾出一条星兰小径。整段表面都覆着一层凝固的星气。" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Description.BaseNephilimWall_Shug'rith" ID="Mountainous streamers of oily shellac are moulded to floor contours and trace a star orchid path. The whole section is glazed with shale chips and dust." Value="山峦般的油亮虫胶带依地面起伏塑形，勾出一条星兰小径。整段表面都覆着页岩碎屑与尘土。" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Description.BaseNephilimWall_Shug'rithSpawn" ID="Sloping streamers of oily shellac are moulded to floor contours and trace a star orchid path. The whole section is glazed with shale chips and dust." Value="斜行的油亮虫胶带依地面起伏塑形，勾出一条星兰小径。整段表面都覆着页岩碎屑与尘土。" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Description.NephilimWall_Agolgot" ID="Mountainous streamers of oily shellac are moulded to floor contours and trace a star orchid path. The whole section is glazed with dried death sludge." Value="山峦般的油亮虫胶带依地面起伏塑形，勾出一条星兰小径。整段表面都覆着一层干涸的死亡淤泥。" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Description.NephilimWall_Bethsaida" ID="Mountainous streamers of oily shellac are moulded to floor contours and trace a star orchid path. The whole section is glazed with furcate nerves." Value="山峦般的油亮虫胶带依地面起伏塑形，勾出一条星兰小径。整段表面都覆着一层分叉的神经。" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Description.NephilimWall_QasQon" ID="Mountainous streamers of oily shellac are moulded to floor contours and trace a star orchid path. The whole section is glazed at right angles with solidified dream gas." Value="山峦般的油亮虫胶带依地面起伏塑形，勾出一条星兰小径。整段表面都以直角覆着一层凝固的梦气。" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Description.NephilimWall_QasQonHolo" ID="Mountainous streamers of oily shellac are moulded to floor contours and trace a star orchid path. The whole section is glazed at right angles with solidified dream gas." Value="山峦般的油亮虫胶带依地面起伏塑形，勾出一条星兰小径。整段表面都以直角覆着一层凝固的梦气。" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Description.NephilimWall_Rermadon" ID="Mountainous streamers of oily shellac are moulded to floor contours and trace a star orchid path. The whole section is glazed with solidified star gas." Value="山峦般的油亮虫胶带依地面起伏塑形，勾出一条星兰小径。整段表面都覆着一层凝固的星气。" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Description.NephilimWall_Shug'rith" ID="Mountainous streamers of oily shellac are moulded to floor contours and trace a star orchid path. The whole section is glazed with shale chips and dust." Value="山峦般的油亮虫胶带依地面起伏塑形，勾出一条星兰小径。整段表面都覆着页岩碎屑与尘土。" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Description.NephilimWall_Shug'rithSpawn" ID="Sloping streamers of oily shellac are moulded to floor contours and trace a star orchid path. The whole section is glazed with shale chips and dust." Value="斜行的油亮虫胶带依地面起伏塑形，勾出一条星兰小径。整段表面都覆着页岩碎屑与尘土。" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Description.BasePlantWall" ID="[wall]" Value="[墙]" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Description.BaseSedimentaryRock" ID="[wall]" Value="[墙]" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Description.BaseTombWall" ID="[wall]" Value="[墙]" QudL10nScoped="true" />
@@ -29325,13 +29320,13 @@ rrk 就是 rrk。
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.BaseMuralRightend" ID="mural endcap" Value="壁画残端" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.BaseMushroomWall" ID="mushroom flesh" Value="蘑菇肉" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.BaseNephilimWall" ID="nephilim wall" Value="奈菲林之墙" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.BaseNephilimWall_Agolgot" ID="layer of resin extruded by Agolgot" Value="阿戈尔戈特挤出的树脂层" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.BaseNephilimWall_Bethsaida" ID="layer of resin extruded by Bethsaida" Value="贝塞斯达挤出的树脂层" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.BaseNephilimWall_QasQon" ID="layer of resin extruded by Qas and Qon" Value="卡斯与孔挤出的树脂层" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.BaseNephilimWall_QasQonHolo" ID="layer of resin extruded by Qas and Qon" Value="卡斯与孔挤出的树脂层" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.BaseNephilimWall_Rermadon" ID="layer of resin extruded by Rermadon" Value="雷尔玛顿挤出的树脂层" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.BaseNephilimWall_Shug'rith" ID="layer of resin extruded by Shug'ruith" Value="舒格鲁斯挤出的树脂层" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.BaseNephilimWall_Shug'rithSpawn" ID="layer of resin extruded by Shug'ruith spawn" Value="舒格鲁斯之裔挤出的树脂层" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.NephilimWall_Agolgot" ID="layer of resin extruded by Agolgot" Value="阿戈尔戈特挤出的树脂层" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.NephilimWall_Bethsaida" ID="layer of resin extruded by Bethsaida" Value="贝塞斯达挤出的树脂层" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.NephilimWall_QasQon" ID="layer of resin extruded by Qas and Qon" Value="卡斯与孔挤出的树脂层" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.NephilimWall_QasQonHolo" ID="layer of resin extruded by Qas and Qon" Value="卡斯与孔挤出的树脂层" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.NephilimWall_Rermadon" ID="layer of resin extruded by Rermadon" Value="雷尔玛顿挤出的树脂层" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.NephilimWall_Shug'rith" ID="layer of resin extruded by Shug'ruith" Value="舒格鲁斯挤出的树脂层" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.NephilimWall_Shug'rithSpawn" ID="layer of resin extruded by Shug'ruith spawn" Value="舒格鲁斯之裔挤出的树脂层" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.Black Marble" ID="black marble" Value="黑色大理石" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.Black Shale" ID="black shale" Value="黑色页岩" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.BrickWall" ID="brick" Value="砖" QudL10nScoped="true" />
@@ -32293,7 +32288,6 @@ rrk 就是 rrk。
   <string Context="QudL10n.RightPanelLog.ObservedBreath" ID="IceBreather" Value="=actor==place=呈扇形喷出寒气！" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.ObservedBreath" ID="NormalityBreather" Value="=actor==place=呈扇形喷出常态气体！" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.ObservedBreath" ID="PoisonBreather" Value="=actor==place=呈扇形喷出毒气！" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.ObservedBreath" ID="ShameBreather" Value="=actor==place=呈扇形喷出羞惭气体！" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.ObservedBreath" ID="SleepBreather" Value="=actor==place=呈扇形喷出催眠气体！" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.ObservedBreath" ID="StunBreather" Value="=actor==place=呈扇形喷出致晕气体！" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.OverlandBlockMessage" ID="The Moon Stair's geometry is too disorienting to traverse via the world map. You'll have to find your way on the surface." Value="月阶的地形让人难辨方向，无法通过世界地图穿越。你得在地表找路。" QudL10nScoped="true" />
