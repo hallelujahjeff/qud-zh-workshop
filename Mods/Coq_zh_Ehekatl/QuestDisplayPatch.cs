@@ -1031,6 +1031,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 && method.DeclaringType?.FullName + "::" + method.Name == caller.Replace('/', '+') ? method : null;
         }
 
+        // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
+        private static bool Prepare(MethodBase original) => original != null || TargetMethods().Any();
+
         private static IEnumerable<MethodBase> TargetMethods()
         {
             Verified.Clear();
@@ -1662,6 +1665,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static readonly Dictionary<int, NumericNoticeRule[]> Verified = new Dictionary<int, NumericNoticeRule[]>();
         internal static readonly Dictionary<string, string> Rejected = new Dictionary<string, string>();
         internal static IEnumerable<NumericNoticeRule> VerifiedRules => Verified.Values.SelectMany(rules => rules);
+
+        // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
+        private static bool Prepare(MethodBase original) => original != null || TargetMethods().Any();
 
         private static IEnumerable<MethodBase> TargetMethods()
         {
@@ -3423,6 +3429,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class TerminalInsightPatch
     {
         private const string Header = "Ereshkigal delivers insight from the Thin World:\n\n";
+
+        // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
+        private static bool Prepare(MethodBase original) => original != null || TargetMethods().Any();
 
         private static IEnumerable<MethodBase> TargetMethods()
         {
@@ -8296,6 +8305,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private const string StockBody = "29DC4178103215F485B80BB9D7E9D1E20D6EEE948D92FD3246C70E3114A5F3E0";
         private const string Mental = ", but your mental attack has no effect";
 
+        // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
+        private static bool Prepare(MethodBase original) => original != null || TargetMethods().Any();
+
         private static IEnumerable<MethodBase> TargetMethods()
         {
             var method = FixedNoticePatch.FindCaller(0x0600B131, "XRL.World.Parts.MissileWeapon::MissileHit");
@@ -8602,6 +8614,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal const string Scope = "HallelujahJeff.QudZh.Narrative";
         private const string Marker = Scope + ":";
         private static readonly HashSet<int> Destinations = NarrativeRouteRules.Rules.Select(row => row.Destination).ToHashSet();
+
+        // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
+        private static bool Prepare(MethodBase original) => original != null || TargetMethods().Any();
 
         private static IEnumerable<MethodBase> TargetMethods() => NarrativeRouteRules.Rules.GroupBy(row => row.Caller)
             .Select(group => FixedNoticePatch.FindCaller(group.Key, group.First().Name)).Where(method => method != null);
@@ -10676,28 +10691,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     }
 
     [HarmonyPatch]
-    internal static class MutationRayChargenNamePatch
-    {
-        private static IEnumerable<MethodBase> TargetMethods() => new[]
-        {
-            AccessTools.DeclaredMethod(typeof(FreezingRay), nameof(FreezingRay.GetCreateCharacterDisplayName)),
-            AccessTools.DeclaredMethod(typeof(FlamingRay), nameof(FlamingRay.GetCreateCharacterDisplayName)),
-        };
-
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
-        {
-            var code = instructions.ToList();
-            var slot = AccessTools.DeclaredField(original.DeclaringType, nameof(FreezingRay.BodyPartType));
-            var sites = Enumerable.Range(2, code.Count - 2).Where(index => code[index].LoadsField(slot)
-                && code[index - 1].opcode == OpCodes.Ldarg_0 && code[index - 2].opcode == OpCodes.Ldstr
-                && code[index - 2].operand as string == "bodyPartType").ToArray();
-            if (sites.Length == 1)
-                code.Insert(sites[0] + 1, CodeInstruction.Call(typeof(MutationVariantText), nameof(MutationVariantText.RaySlot)));
-            return code;
-        }
-    }
-
-    [HarmonyPatch]
     internal static class MutationVariantDisplayPatch
     {
         private static readonly MethodInfo GameMenu = AccessTools.Method(typeof(BaseMutation), nameof(BaseMutation.SelectVariant));
@@ -10748,19 +10741,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return raw is "Horns" or "Antlers" or "Horn" ? Strings._S("QudL10n.LOC-000261", raw) : raw;
         }
 
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        // 2.0.213: MultiHorns builds its name in GetDisplayName(DisplayNameRequest) instead of _DisplayName, so translate the
+        // finished name. Annotations:false is left alone: Mutate lowercases that call into HornsName and later switches on it.
+        private static void Postfix(BaseMutation __instance, bool Annotations, ref string __result)
         {
-            var code = instructions.ToList();
-            var field = AccessTools.DeclaredField(typeof(BaseMutation), "_DisplayName");
-            var site = Enumerable.Range(1, code.Count - 2).Where(i => code[i - 1].IsLdarg(0)
-                && code[i].LoadsField(field) && code[i + 1].opcode == OpCodes.Ret).ToArray();
-            if (site.Length == 1)
-            {
-                int load = site[0];
-                code.Insert(load, CodeInstruction.LoadArgument(0).MoveLabelsFrom(code[load]));
-                code.Insert(load + 2, CodeInstruction.Call(typeof(MutationHornsDisplayPatch), nameof(Title)));
-            }
-            return code;
+            if (Annotations)
+                __result = Title(__instance, __result);
         }
     }
 
@@ -10847,14 +10833,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch(typeof(QudMutationModuleDataRow), nameof(QudMutationModuleDataRow.DisplayName), MethodType.Getter)]
     internal static class MutationSelectionFallbackDisplayPatch
     {
-        private static BaseMutation Generic(string mutation, string variant, GameObject actor)
-            => QuestText.IsChinese && mutation == null ? null : Mutations.GetGenericMutation(mutation, variant, actor);
+        // 2.0.213: GetGenericMutation takes the MutationEntry and variant only.
+        private static BaseMutation Generic(MutationEntry entry, string variant)
+            => QuestText.IsChinese && entry == null ? null : Mutations.GetGenericMutation(entry, variant);
 
         private static string Name(MutationEntry entry) => QuestText.IsChinese ? entry.GetDisplayName() : entry.Name;
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
-            var generic = AccessTools.DeclaredMethod(typeof(Mutations), nameof(Mutations.GetGenericMutation));
+            var generic = AccessTools.DeclaredMethod(typeof(Mutations), nameof(Mutations.GetGenericMutation),
+                new[] { typeof(MutationEntry), typeof(string) });
             var name = AccessTools.Field(typeof(MutationEntry), nameof(MutationEntry.Name));
             foreach (var op in instructions)
             {
@@ -11208,7 +11196,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static IEnumerable<MethodBase> TargetMethods() => new[] {
             AccessTools.DeclaredMethod(typeof(CharacterAttributeLine), nameof(CharacterAttributeLine.setData)),
             AccessTools.DeclaredMethod(typeof(CharacterStatusScreen), nameof(CharacterStatusScreen.HandleHighlightAttribute)),
-            AccessTools.DeclaredMethod(typeof(CharacterStatusScreen), nameof(CharacterStatusScreen.UpdateData)),
         };
 
         private static bool Label(UITextSkin skin, string original, CharacterAttributeLineData row)
@@ -11216,8 +11203,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static string HelpName(Statistic statistic)
             => ClassicInterfaceText.Compact(Scope + "Help." + statistic.Name, statistic.GetDisplayName());
-
-        private static string Glimmer(string original) => ClassicInterfaceText.Find("QudL10n.Character.Status", original) ?? original;
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
@@ -11236,8 +11221,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     code.Insert(site, CodeInstruction.LoadLocal(0).MoveLabelsFrom(code[site]));
                 }
             }
-            else if (original.Name == nameof(CharacterStatusScreen.HandleHighlightAttribute))
+            else
             {
+                // 2.0.213 reads the Psychic Glimmer header through Strings._S itself, so UpdateData is no longer patched.
                 var name = AccessTools.DeclaredMethod(typeof(Statistic), nameof(Statistic.GetDisplayName));
                 int site = code.FindIndex(op => op.Calls(name));
                 if (site > 1 && code[site - 2].LoadsConstant("statName") && code.FindLastIndex(op => op.Calls(name)) == site)
@@ -11245,13 +11231,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     code[site].opcode = OpCodes.Call;
                     code[site].operand = AccessTools.DeclaredMethod(host, nameof(HelpName));
                 }
-            }
-            else
-            {
-                var display = AccessTools.DeclaredMethod(typeof(BaseMutation), nameof(BaseMutation.SetDisplayName));
-                int site = code.FindIndex(op => op.Calls(display));
-                if (site > 0 && code[site - 1].LoadsConstant("Psychic Glimmer"))
-                    code.Insert(site, CodeInstruction.Call(host, nameof(Glimmer)).MoveLabelsFrom(code[site]));
             }
             return code;
         }
@@ -13276,7 +13255,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
             var code = instructions.ToList();
-            var name = AccessTools.DeclaredField(typeof(IPartEntry), nameof(IPartEntry.Name));
+            var name = AccessTools.Field(typeof(IPartEntry), nameof(IPartEntry.Name));
             var sites = code.Where(op => op.LoadsField(name)).ToArray();
             if (sites.Length == 1)
             {
@@ -13595,7 +13574,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 var concat = AccessTools.Method(typeof(string), nameof(string.Concat),
                     new[] { typeof(string), typeof(string), typeof(string) });
                 var reflexive = AccessTools.PropertyGetter(typeof(GameObject), "itself");
-                int[] sites = Enumerable.Range(5, code.Count - 5).Where(i => code[i].Calls(concat)
+                int[] sites = Enumerable.Range(5, Math.Max(0, code.Count - 5)).Where(i => code[i].Calls(concat)
                     && code[i - 1].opcode == OpCodes.Ldstr && code[i - 1].operand as string == "?" && code[i - 2].Calls(reflexive)
                     && code[i - 5].opcode == OpCodes.Ldstr && code[i - 5].operand as string == "Are you sure you want to target ").ToArray();
                 if (sites.Length == 1)
@@ -13620,7 +13599,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch]
     internal static class AbilityLogPatch
     {
-        private static readonly MethodInfo Toggle = AccessTools.Method(typeof(GameObject), nameof(GameObject.ToggleActivatedAbility));
+        // 2.0.213 moved the toggle message into ActivatedAbilityEntry.Toggle: the entry is now `this` and the new state local 0.
+        private static readonly MethodInfo Toggle = AccessTools.DeclaredMethod(typeof(ActivatedAbilityEntry),
+            nameof(ActivatedAbilityEntry.Toggle), new[] { typeof(bool), typeof(bool?) });
         private static readonly MethodInfo Refreshed = AccessTools.DeclaredMethod(typeof(RefreshAllCooldownsOnEat),
             nameof(RefreshAllCooldownsOnEat.FireEvent), new[] { typeof(Event) });
         private static IEnumerable<MethodBase> TargetMethods() => new[] { Toggle, Refreshed };
@@ -13645,18 +13626,17 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 ? new[] { typeof(string[]) } : new[] { typeof(string), typeof(string), typeof(string) });
             string prefix = toggle ? "You toggle " : "You suddenly feel ready to use ";
             int offset = toggle ? 21 : 4;
-            int[] matches = Enumerable.Range(offset, code.Count - offset - 3).Where(i => code[i].Calls(concat)
+            int[] matches = Enumerable.Range(offset, Math.Max(0, code.Count - offset - 3)).Where(i => code[i].Calls(concat)
                 && code[i + 1].opcode == OpCodes.Ldnull && code[i + 2].opcode == OpCodes.Ldc_I4_1
                 && code[i + 3].Calls(message) && code[i - offset].LoadsConstant(prefix)).ToArray();
             var locals = original.GetMethodBody().LocalVariables;
-            int entry = toggle ? 0 : 3;
-            if (matches.Length != 1 || locals.Count <= entry || locals[entry].LocalType != typeof(ActivatedAbilityEntry)
-                || (toggle && (locals.Count < 2 || locals[1].LocalType != typeof(bool))))
+            if (matches.Length != 1 || (toggle ? locals.Count < 1 || locals[0].LocalType != typeof(bool)
+                : locals.Count <= 3 || locals[3].LocalType != typeof(ActivatedAbilityEntry)))
                 return code;
 
             int display = matches[0] + 1;
             if (toggle)
-                code.InsertRange(display, new[] { new CodeInstruction(OpCodes.Ldloc_0), new CodeInstruction(OpCodes.Ldloc_1),
+                code.InsertRange(display, new[] { new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldloc_0),
                     CodeInstruction.Call(typeof(AbilityLogPatch), nameof(Toggled)) });
             else
                 code.InsertRange(display, new[] { new CodeInstruction(OpCodes.Ldloc_3),
@@ -15488,7 +15468,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 new[] { typeof(GetDisplayNameEvent) });
             yield return AccessTools.DeclaredMethod(typeof(CyberneticsHasRandomImplants), nameof(CyberneticsHasRandomImplants.HandleEvent),
                 new[] { typeof(GetDisplayNameEvent) });
-            yield return AccessTools.DeclaredMethod(typeof(ModJewelEncrusted), nameof(ModJewelEncrusted.HandleEvent),
+            // 2.0.213 moved this mod's adjective into a GetDisplayName override.
+            yield return AccessTools.DeclaredMethod(typeof(ModJewelEncrusted), nameof(ModJewelEncrusted.GetDisplayName),
                 new[] { typeof(GetDisplayNameEvent) });
         }
 
@@ -17060,7 +17041,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return code;
             }
 
-            var field = AccessTools.DeclaredField(typeof(IPartEntry), nameof(IPartEntry.Name));
+            var field = AccessTools.Field(typeof(IPartEntry), nameof(IPartEntry.Name));
             var names = code.Where(op => op.LoadsField(field)).ToArray();
             if (joins.Length == 4 && names.Length == 3)
             {
@@ -17192,21 +17173,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 name = __instance.Entry?.GetDisplayName();
             else if (!name.IsNullOrEmpty() && __instance.Entry is MutationEntry entry && name == entry.Name)
                 name = entry.GetDisplayName();
+            // 2.0.213 keeps the generic mutation on the entry and only shows a level when it can level.
+            XRL.World.Parts.Mutation.BaseMutation generic = __instance.Entry?.Generic;
             if (name.IsNullOrEmpty() && !__instance.Class.IsNullOrEmpty())
-            {
-                try
-                {
-                    var mutation = __instance.Entry?.Mutation ?? Mutations.GetGenericMutation(__instance.Class);
-                    name = mutation.GetDisplayName();
-                    __instance.ShouldShowLevel = mutation.ShouldShowLevel();
-                }
-                catch
-                {
-                    name = "ERR:" + __instance.Class;
-                }
-            }
+                name = generic?.GetDisplayName() ?? "ERR:" + __instance.Class;
 
-            if (!__instance.ShouldShowLevel)
+            if (!__instance.ShouldShowLevel || generic == null || !generic.CanLevel())
                 __result = name;
             else
                 __result = Strings._T("GameObjectMutationUnit Description", "=mutationName= at level =level=")
@@ -17710,13 +17682,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
-    [HarmonyPatch(typeof(SoupSludge), nameof(SoupSludge.DeepCopy), new[] { typeof(GameObject) })]
+    // 2.0.213 copies parts through IPart.Replicate; SoupSludge only overrides the protected Replicate(ReplicationEvent).
+    [HarmonyPatch(typeof(IPart), nameof(IPart.Replicate), new[] { typeof(XRL.Formatting.Replicator) })]
     internal static class SludgeArchiveCopyPatch
     {
-        private static void Postfix(SoupSludge __instance, IPart __result)
+        private static void Postfix(IPart __instance, IPart __result)
         {
-            if (__result is SoupSludge copy)
-                SludgeDisplayText.CopyCaptures(__instance, copy);
+            if (__instance is SoupSludge source && __result is SoupSludge copy)
+                SludgeDisplayText.CopyCaptures(source, copy);
         }
     }
 }
@@ -18791,7 +18764,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
             var code = instructions.ToList();
-            var name = AccessTools.DeclaredField(typeof(IPartEntry), nameof(IPartEntry.Name));
+            var name = AccessTools.Field(typeof(IPartEntry), nameof(IPartEntry.Name));
             var sites = code.Where(op => op.LoadsField(name)).ToArray();
             if (sites.Length == 1)
             {
@@ -23293,6 +23266,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static readonly MethodInfo Triple = AccessTools.Method(typeof(string), nameof(string.Concat),
             new[] { typeof(string), typeof(string), typeof(string) });
 
+        // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
+        private static bool Prepare(MethodBase original) => original != null || TargetMethod() != null;
+
         private static MethodBase TargetMethod()
             => FixedNoticePatch.FindCaller(0x06005ED0, "XRL.World.GameObject::Move");
 
@@ -23404,6 +23380,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             "You are an aquatic creature and may not move onto land!", "You are a wall-dwelling creature and may only move onto walls.",
         };
 
+        // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
+        private static bool Prepare(MethodBase original) => original != null || TargetMethod() != null;
+
         private static MethodBase TargetMethod() => FixedNoticePatch.FindCaller(0x06005ED0, "XRL.World.GameObject::Move");
 
         internal static string Failure(string raw) => ClassicInterfaceText.Find(Scope, raw) ?? raw;
@@ -23506,7 +23485,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private const int Prepare = 0x06009D0D;
         private const int Threat = 0x06009D0F;
 
-        private static IEnumerable<MethodBase> TargetMethods()
+        // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
+        [HarmonyPrepare]
+        private static bool HasTargets(MethodBase original) => original != null || TargetMethods().Any();
+
+        private static IEnumerable<MethodBase> TargetMethods() => Candidates().Where(method => method != null);
+
+        private static IEnumerable<MethodBase> Candidates()
         {
             yield return FixedNoticePatch.FindCaller(Inspection, "XRL.World.Parts.SlowDangerousMovement::HandleEvent");
             yield return FixedNoticePatch.FindCaller(Prepare, "XRL.World.Parts.SlowDangerousMovement::TryToMoveTo");
@@ -23698,7 +23683,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
-    [HarmonyPatch(typeof(Leveler), nameof(Leveler.RapidAdvancement))]
+    // 2.0.213 moved RapidAdvancement from Leveler to Mutations; local 0 is still the mutation term and arg 0 the amount.
+    [HarmonyPatch(typeof(Mutations), nameof(Mutations.RapidAdvancement))]
     internal static class RapidAdvancementDisplayPatch
     {
         private const string Scope = "QudL10n.Character.RapidAdvancement";
@@ -24064,7 +24050,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             "AcidSlimeGlands", "Crystallinity", "Gigantism", "LiquidFont", "LiquidSpitter", "SpiderWebs", "SporePuffer",
         };
 
-        private static IEnumerable<MethodBase> TargetMethods()
+        // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
+        private static bool Prepare(MethodBase original) => original != null || TargetMethods().Any();
+
+        private static IEnumerable<MethodBase> TargetMethods() => Candidates().Where(method => method != null);
+
+        private static IEnumerable<MethodBase> Candidates()
         {
             var assembly = typeof(BaseMutation).Assembly;
             string prefix = typeof(BaseMutation).Namespace + ".";
@@ -24136,7 +24127,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             + @"(?<armor>[+-]?\d+) AV\nCannot wear helmets\nCan launch into a destructive charge after a one round warm-up\.\nCharge distance: (?<reach>[+-]?\d+)\z",
             RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture);
 
-        private static IEnumerable<MethodBase> TargetMethods() => Templates.Keys.Select(type =>
+        // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
+        private static bool Prepare(MethodBase original) => original != null || TargetMethods().Any();
+
+        private static IEnumerable<MethodBase> TargetMethods() => Candidates().Where(method => method != null);
+
+        private static IEnumerable<MethodBase> Candidates() => Templates.Keys.Select(type =>
             AccessTools.DeclaredMethod(type, nameof(BaseMutation.GetLevelText), new[] { typeof(int) }));
 
         private static bool Prefix(BaseMutation __instance, MethodBase __originalMethod, int __0, ref string __result)
@@ -26029,7 +26025,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             => Frame(Log + "LOC-006641", "Reset", ("properties", properties ?? ""), ("object", actor ?? ""))
                 ?? string.Concat(prefix, properties, separator, actor);
 
-        private static IEnumerable<MethodBase> TargetMethods()
+        // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
+        private static bool Prepare(MethodBase original) => original != null || TargetMethods().Any();
+
+        private static IEnumerable<MethodBase> TargetMethods() => Candidates().Where(method => method != null);
+
+        private static IEnumerable<MethodBase> Candidates()
         {
             yield return AccessTools.EnumeratorMoveNext(AccessTools.DeclaredMethod(typeof(MarkovCorpusGenerator), "Generate_"));
             yield return AccessTools.DeclaredMethod(typeof(ItemNaming), nameof(ItemNaming.HandleItemNamingWish));
@@ -29183,6 +29184,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             }
         }
 
+        // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
+        private static bool Prepare(MethodBase original) => original != null || TargetMethods().Any();
+
         private static IEnumerable<MethodBase> TargetMethods()
             => SpiceDisplayRules.Entries.GroupBy(rule => rule.Method)
                 .Select(group => FixedNoticePatch.FindCaller(group.Key, group.First().Caller)).Where(method => method != null);
@@ -31006,10 +31010,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var code = instructions.ToList();
             var concat = AccessTools.Method(typeof(string), nameof(string.Concat),
                 new[] { typeof(string), typeof(string), typeof(string) });
-            var name = AccessTools.DeclaredMethod(typeof(MutationEntry), nameof(MutationEntry.GetDisplayName), new[] { typeof(bool) });
-            for (int i = 5; i < code.Count; i++)
+            // 2.0.213: ldstr prefix; ldloc entry; ldc 0,1,1,0; callvirt GetDisplayName(bool, bool, bool, VariantDisplay); ldstr "}}"; concat.
+            var name = AccessTools.DeclaredMethod(typeof(MutationEntry), nameof(MutationEntry.GetDisplayName),
+                new[] { typeof(bool), typeof(bool), typeof(bool), typeof(XRL.World.Parts.Mutation.VariantDisplay) });
+            for (int i = 8; i < code.Count; i++)
                 if (code[i].Calls(concat) && code[i - 1].LoadsConstant("}}") && code[i - 2].Calls(name)
-                    && code[i - 3].LoadsConstant(0) && (code[i - 5].LoadsConstant(Mutation) || code[i - 5].LoadsConstant(Defect)))
+                    && (code[i - 8].LoadsConstant(Mutation) || code[i - 8].LoadsConstant(Defect)))
                     code[i].operand = AccessTools.Method(typeof(GenomeOutcomeDisplayPatch), nameof(Outcome));
             var cardinal = AccessTools.Method(typeof(Grammar), nameof(Grammar.Cardinal), new[] { typeof(int) });
             int points = code.FindIndex(op => op.LoadsConstant(PointPrefix));
@@ -31105,6 +31111,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private const string CrackedNotice = "QudL10n.RightPanelLog.LOC-002337";
         private const string RustedEquipPrefix = "You can't equip ";
         private const string RustedEquipSuffix = " badly rusted!";
+
+        // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
+        private static bool Prepare(MethodBase original) => original != null || TargetMethods().Any();
 
         private static IEnumerable<MethodBase> TargetMethods()
             => DisplaySites.Select(site => (site.Method, site.Caller)).Concat(CaptionSites.Select(site => (site.Method, site.Caller)))
@@ -34657,7 +34666,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static IEnumerable<MethodBase> TargetMethods()
         {
             yield return AccessTools.DeclaredMethod(typeof(AutomatedExternalDefibrillator), nameof(AutomatedExternalDefibrillator.AttemptDefibrillate));
-            yield return AccessTools.DeclaredMethod(typeof(ModDefib), nameof(ModDefib.HandleEvent), new[] { typeof(GetDisplayNameEvent) });
+            // 2.0.213 item mods add display adjectives in a GetDisplayName override instead of HandleEvent.
+            yield return AccessTools.DeclaredMethod(typeof(ModDefib), nameof(ModDefib.GetDisplayName), new[] { typeof(GetDisplayNameEvent) });
         }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
@@ -36101,6 +36111,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             (typeof(RermadonLair), 0x060071FC, "plasmatic", "QudL10n.LOC-012050"),
         };
 
+        // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
+        private static bool Prepare(MethodBase original) => original != null || TargetMethods().Any();
+
         private static IEnumerable<MethodBase> TargetMethods()
         {
             foreach (var (owner, token) in Sources.Select(source => (source.Owner, source.Token)).Distinct())
@@ -36334,6 +36347,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             ["You can't go to sleep right now."] = "You can't go to sleep right now.",
             ["You think you broke "] = "BrokeBed",
         };
+
+        // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
+        private static bool Prepare(MethodBase original) => original != null || TargetMethod() != null;
 
         private static MethodBase TargetMethod() => FixedNoticePatch.FindCaller(0x0600A21C, "XRL.World.Parts.Bed::AttemptSleep");
 
@@ -36589,12 +36605,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HasVariableReplacer(Lang = "zh")]
     public static class FoodDisplayReplacers
     {
-        [VariableReplacer(new[] { "foodStatus" })]
-        public static string FoodStatus(VariableContext context, Stomach stomach) => stomach.FoodStatus();
-
-        [VariableReplacer(new[] { "waterStatus" })]
-        public static string WaterStatus(VariableContext context, Stomach stomach) => stomach.WaterStatus();
-
+        // 2.0.213 moved hunger and thirst into Nutrition/Hydration stages; Stomach no longer reports them,
+        // so the old =stomach.foodStatus= / =stomach.waterStatus= replacers are gone.
         [VariablePostProcessor(new[] { "reviewZhFoodMessage" })]
         public static string FoodMessage(VariableContext context) => FlavorLine(context.Value.ToString());
 
@@ -39790,6 +39802,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 "You make some progress disarming ", "DisarmProgress"),
         };
 
+        // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
+        private static bool Prepare(MethodBase original) => original != null || TargetMethods().Any();
+
         private static IEnumerable<MethodBase> TargetMethods() => Sites.Select(site => (site.Token, site.Method, Mine: site.Consumer == "EmitMessage")).Distinct()
             .Select(site => FixedNoticePatch.FindCaller(site.Token, (site.Mine ? typeof(Tinkering_Mine) : typeof(Tinkering_Repair)).FullName + "::" + site.Method))
             .Where(method => method != null);
@@ -42432,7 +42447,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             "An error occurred while posting to the leaderbaord, would you like to try again?",
         };
 
-        private static IEnumerable<MethodBase> TargetMethods()
+        // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
+        private static bool Prepare(MethodBase original) => original != null || TargetMethods().Any();
+
+        private static IEnumerable<MethodBase> TargetMethods() => Candidates().Where(method => method != null);
+
+        private static IEnumerable<MethodBase> Candidates()
         {
             yield return AccessTools.Method(typeof(Scores), nameof(Scores.Show));
             yield return AccessTools.Method(AccessTools.Inner(typeof(Scores), "<>c__DisplayClass6_1"), "<Show>b__1");
@@ -43010,6 +43030,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             (0x0600B7CE, "XRL.World.Parts.ArtificialIntelligence::HandleEvent", "Deactivated: Currently non-functional.", "QudL10n.LOC-008074", null, false),
         };
 
+        // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
+        private static bool Prepare(MethodBase original) => original != null || TargetMethods().Any();
+
         private static IEnumerable<MethodBase> TargetMethods()
             => Sites.Select(site => (site.Token, site.Caller)).Distinct()
                 .Select(site => FixedNoticePatch.FindCaller(site.Token, site.Caller)).Where(method => method != null);
@@ -43068,6 +43091,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             (0x0600B879, "XRL.World.Parts.EnergyCellRack::HandleEvent", "{{y|[",
                 new[] { typeof(string), typeof(string), typeof(string) }, nameof(RackCellCount)),
         };
+
+        // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
+        private static bool Prepare(MethodBase original) => original != null || TargetMethods().Any();
 
         private static IEnumerable<MethodBase> TargetMethods()
             => Sites.Select(site => (site.Token, site.Caller)).Distinct()
@@ -43175,6 +43201,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             (0x0600C7A8, "XRL.World.Parts.Mutation.PackRat::FireEvent", " to work up the willpower to drop something!", 5643),
             (0x0600CAF4, "XRL.World.Parts.Mutation.Decarbonizer::ShutDownTargeting", " goes offline.", 5880),
         };
+
+        // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
+        private static bool Prepare(MethodBase original) => original != null || TargetMethods().Any();
 
         private static IEnumerable<MethodBase> TargetMethods()
             => Sites.Select(site => (site.Token, site.Caller)).Distinct()
@@ -43322,6 +43351,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             (0x06009D52, "XRL.World.Parts.SupplyableIntegratedHost::AttemptSupply", "You have no supplies that ", 3254, null, true),
             (0x0600A357, "XRL.World.Parts.QuantumRippler::HandleEvent", " under the pressure of normality and", 3465, null, false),
         };
+
+        // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
+        private static bool Prepare(MethodBase original) => original != null || TargetMethods().Any();
 
         private static IEnumerable<MethodBase> TargetMethods()
             => Sites.Select(site => (site.Token, site.Caller)).Distinct()

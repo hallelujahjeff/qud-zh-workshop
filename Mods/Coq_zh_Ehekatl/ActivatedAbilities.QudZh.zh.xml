@@ -487,12 +487,6 @@
             <statline Name="ConeLength" DisplayName="锥形长度" Unit="格" />
             <statline Name="ConeAngle" DisplayName="锥形角度" Unit="度" />
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
-        </description></ability><ability Command="CommandBreathe_ShameBreather"><description>
-            <p>你喷出使人蒙羞的气体。</p>
-            <br />
-            <statline Name="ConeLength" DisplayName="锥形长度" Unit="格" />
-            <statline Name="ConeAngle" DisplayName="锥形角度" Unit="度" />
-            <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="CommandBreathe_SleepBreather"><description>
             <p>你喷出催眠气体。</p>
             <br />
