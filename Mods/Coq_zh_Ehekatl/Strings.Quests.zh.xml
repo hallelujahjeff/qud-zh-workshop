@@ -4531,7 +4531,6 @@
   <string Context="QudL10n.RightPanelLog.LOC-006220" ID="Located" Value="=speaker=问清了自己身在何处，找回了方向。" QudL10nScoped="true" />
   <string Context="QudL10n.Character.StatusFeedback" ID="lost" Value="迷路的" QudL10nScoped="true" />
   <string Context="QudL10n.LOC-010409" ID="{day} of {month}" Value="{month}月{day}" QudL10nScoped="true" />
-  <string Context="QudL10n.Character.Loading" ID="Loading Skills.xml" Value="正在加载技能数据" QudL10nScoped="true" />
   <string Context="QudL10n.Character.Skills" ID="ConfirmPurchase" Value="要花费 {{C|=cost=}} 点技能点学习「=name=」吗？" QudL10nScoped="true" />
   <string Context="QudL10n.Character.Skills" ID="KnownAffordable" Value="[{{C|=cost=}} 点] {{W|=name=}}" QudL10nScoped="true" />
   <string Context="QudL10n.Character.Skills" ID="KnownUnaffordable" Value="[{{R|=cost=}} 点] {{W|=name=}}" QudL10nScoped="true" />
@@ -9431,31 +9430,11 @@
   <string Context="QudL10n.RightPanelLog.MeleeGuard" ID="LOC-002856" Value="=attacker=够不到=defender=。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeGuard" ID="LOC-002857" Value="=attacker=的攻击穿过了=defender=！" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeGuard" ID="LOC-002853" Value="*格挡（护甲值=armor=）" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeAbility" ID="Resisted" Value="*抵住了*" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeAbility" ID="ResistTarget" Value="=target=抵住了你的盾击。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeAbility" ID="ResistPlayer" Value="你抵住了=target=的盾击。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeAbility" ID="NeedsShield" Value="必须装备盾牌才能使用盾击。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeAbility" ID="ShieldTitle" Value="盾击" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeAbility" ID="ShieldReach" Value="你够不到=target=，无法发动盾击。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeAbility" ID="NoShieldTarget" Value="那个方向没有可以盾击的目标。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeAbility" ID="ShieldSelf" Value="不能盾击自己。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeAbility" ID="SlamTitle" Value="要猛击哪里？" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeAbility" ID="SlamSelf" Value="确定要猛击自己吗？" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeAbility" ID="CannotSlam" Value="你无法猛击=target=。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeAbility" ID="SlamReach" Value="你够不到=target=，无法猛击。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeAbility" ID="NoSlamTarget" Value="那个方向没有可以猛击的目标。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeAbility" ID="NoWeapon" Value="你没有武器！" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeAbility" ID="NotStrongEnough" Value="你的力量不足，无法撞穿=target=。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeAbility" ID="DoorOpen" Value="=target=已经打开了。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.CudgelFollowup" ID="LOC-005311" Value="你用=weapon=回挥追击。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.CudgelFollowup" ID="LOC-005312" Value="=actor=用=weapon=回挥追击。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.CudgelFollowup" ID="LOC-005370" Value="{{G|你做好了发动拆毁的准备。}}" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.GenomeOutcome" ID="LOC-002165" Value="你的基因组失稳，获得了一项新变异。&#10;&#10;{{W|=mutation=}}" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.GenomeOutcome" ID="LOC-002168" Value="你的基因组失稳，出现了一项新缺陷。&#10;&#10;{{W|=mutation=}}" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.GenomeOutcome" ID="LOC-002171" Value="你的基因组失稳，获得=count=个变异点。" QudL10nScoped="true" />
   <string Context="QudL10n.LOC-004548" ID="=devicePossessive= flywheel tears itself apart!" Value="=devicePossessive|reviewZhPossessive=飞轮自行解体了！" QudL10nScoped="true" />
   <string Context="QudL10n.LOC-004548" ID="=devicePossessive= =componentDescription= tears itself apart!" Value="=devicePossessive|reviewZhPossessive==componentDescription|reviewZhWithoutMark=自行解体了！" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.CudgelFollowup" ID="LOC-002487" Value="拆毁状态还会持续=remaining=回合。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LongBlades" ID="AggressiveSwipe" Value="=actor=朝空中猛挥一刀。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LongBlades" ID="Blocked" Value="你无法越过=target=发动突刺。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LongBlades" ID="DefensiveSwipe" Value="=actor=朝空中挥刀，逼退了敌人。" QudL10nScoped="true" />
@@ -9475,10 +9454,9 @@
   <string Context="QudL10n.RightPanelLog.LongBlades" ID="You must have a long blade equipped in your primary hand to lunge." Value="主手必须装备长刃才能突刺。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LongBlades" ID="You must have a long blade equipped in your primary hand to swipe." Value="主手必须装备长刃才能挥击。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LongBlades" ID="You must have a long blade equipped to effectively yell out 'En garde!'" Value="必须装备长刃才能进入备战姿态。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.Kickback" ID="HeldGround" Value="=actor=一脚踢向你，你却站稳了脚跟。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.Kickback" ID="Pushed" Value="=actor=一脚踢退了=target=。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.Kickback" ID="Resisted" Value="=actor=一脚踢向=target=，却没能踢退对方。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.Kickback" ID="Through" Value="=actor=一脚踢向=target=，这一脚却穿了过去。" QudL10nScoped="true" />
+  <string Context="Kickback Pass Through" ID="=subject.Does:kick= at =object.the.name=, but the kick passes through =object.them=." Value="=subject.name=一脚踢向=object.name=，这一脚却穿了过去。" QudL10nScoped="true" />
+  <string Context="Kickback Hold Ground" ID="=subject.Does:kick= at =object.the.name=, but =object.it.does:hold= =object.their= ground." Value="=subject.name=一脚踢向=object.name=，=object.name=却站稳了脚跟。" QudL10nScoped="true" />
+  <string Context="Kickback Success" ID="=subject.Does:kick= =object.the.name= backwards." Value="=subject.name=一脚把=object.name=踢退了。" QudL10nScoped="true" />
   <string Context="QudL10n.Character.StatusFeedback" ID="*crippled*" Value="*肢体受创*" QudL10nScoped="true" />
   <string Context="QudL10n.Character.StatusFeedback" ID="*knocked prone*" Value="*被击倒*" QudL10nScoped="true" />
   <string Context="QudL10n.Character.StatusFeedback" ID="*made save vs. stun*" Value="*通过震慑豁免*" QudL10nScoped="true" />
@@ -10220,12 +10198,6 @@
   <string Context="QudL10n.DialogueFaction.FirstCouncil" ID="Spare one faction of all obligation by betraying a second faction and selling their secrets to Asphodel. [-{{C|800}} with the betrayed faction, +{{C|200}} reputation with the spared faction + a faction heirloom]" Value="背叛一个派系，把他们的秘密卖给阿斯福德尔，以免除另一个派系的全部义务。［被背叛派系的声望 -{{C|800}}，获免派系的声望 +{{C|200}}，并获得一件派系传家宝］" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.FirstCouncil" ID="Take time to weigh the options." Value="再考虑一下。" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.FirstCouncil" ID="The First Council of Omonporch has begun. Choose how to appease Asphodel." Value="奥蒙波奇的首次议会已经开始。选择如何安抚阿斯福德尔。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.SpindleCouncil" ID="DelegateAddress" Value="=faction=的代表说：「=address=，生生不息，饮水不断。我们会记住这件事。」" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.SpindleCouncil" ID="Heirloom" Value="=faction=的代表赠给你=heirloom=！" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.SpindleCouncil" ID="DelegateBetrayed" Value="=faction=的代表说：「叛徒！愿你被自己的唾沫噎死！我们会记住这笔账。」" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.SpindleCouncil" ID="Accuse" Value="你喊道：「{{C|=speaker=}}居然不恨{{C|=other=}}！后者明明=reason|reviewZhWithoutMark=。」" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.SpindleCouncil" ID="AccuseUnknown" Value="你喊道：「{{C|=speaker=}}居然不恨{{C|=other=}}！=reason|reviewZhWithoutMark=。」" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.SpindleCouncil" ID="React" Value="听了你的揭露，=speaker=改变了对=other=的看法。" QudL10nScoped="true" />
   <string Context="DynamicQuestConversationHelper reward choice dialog" ID="=spice:quests.thanks.!random|capitalize=. Our village owes you a debt. For now, please choose a reward from our stockpile as payment for your service." Value="=spice:nativeTemplateReview.quests.thanks.!random=。村里欠你一份人情。请从我们的库藏中选一样东西，作为这次帮忙的报酬。" QudL10nScoped="true" />
   <string Context="DynamicQuestConversationHelper village zero main quest dialog" ID="They are disciples of Barathrum. Mostly they are Urshiib, like their mentor. Mutant albino cave bears. With quills to boot! A thousand years ago Barathrum and his kin crossed the Homs Delta into the heart of Qud. He has spent centuries fiddling with the tokens of antiquity in his underground workshops." Value="他们是巴拉瑟姆的门徒。跟他们的导师一样，多数是乌尔希布。那是变异的白化洞熊，身上还长着硬刺！一千年前，巴拉瑟姆和族人越过霍姆斯三角洲，来到卡德腹地。几个世纪以来，他一直在地下工坊里摆弄古代遗物。" QudL10nScoped="true" />
   <string Context="DynamicQuestConversationHelper village zero main quest choice" ID="I will take the disk to Grit Gate and speak with the Barathrumites." Value="我会把数据盘带到砂砾门，和巴拉瑟姆人谈谈。" QudL10nScoped="true" />
@@ -10905,17 +10877,17 @@
   <string Context="QudL10n.RightPanelLog.LOC-005860" ID="Friendly" Value="=subject==action=了=spawns.join:、=。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LOC-005860" ID="Hostile" Value="=subject==action=了=spawns.join:、=！" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LOC-005860" ID="Quantity" Value="=count=只=name=" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.LiquidSpitter" ID="Spit" Value="喷吐" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.LiquidSpitter" ID="That is out of range! (8 squares)" Value="目标超出射程！最多 8 格。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.LiquidSpitter" ID="You lack a liquid to spit!" Value="你没有可喷吐的液体！" QudL10nScoped="true" />
+  <string Context="LiquidSpitter PickTarget Label" ID="Spit" Value="喷吐" QudL10nScoped="true" />
+  <string Context="LiquidSpitter Fail Out Of Range" ID="That is out of range! (8 squares)" Value="目标超出射程！最多 8 格。" QudL10nScoped="true" />
+  <string Context="LiquidSpitter Fail No Liquids" ID="You lack a liquid to spit!" Value="你没有可喷吐的液体！" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LootOnStep" ID="=subject.T= =subject.directionIfAny= =verb:flex= and =verb:splinter= apart, revealing =object.an=." Value="=subject.name|reviewZhWithoutMark==subject.to.the.direction:notHeld:reviewZhPlace|wrap:在:=弯折崩裂，露出了=object.name|reviewZhWithoutMark=。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LootOnStep" ID="=subject.T= =subject.directionIfAny= =verb:flex= and =verb:splinter= apart." Value="=subject.name|reviewZhWithoutMark==subject.to.the.direction:notHeld:reviewZhPlace|wrap:在:=弯折崩裂了。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MagneticPulse" ID="Cause" Value="=item=被从你身上扯了下来" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MagneticPulse" ID="CompanionCause" Value="你的同伴=companion=身上的=item=被扯下来了" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MagneticPulse" ID="CompanionRipped" Value="你的同伴=companion=身上的=item=被扯下来了！" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MagneticPulse" ID="HiddenPull" Value="=item=被吸向某处。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MagneticPulse" ID="Ripped" Value="=item=被从你身上扯了下来！" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MagneticPulse" ID="VisiblePull" Value="=item=被吸向=source=。" QudL10nScoped="true" />
+  <string Context="MagneticPulse AutoAct Interrupt 'because' (from player)" ID="=subject.does:have= been ripped from =object.their= body" Value="=subject.name=被从你身上扯了下来" QudL10nScoped="true" />
+  <string Context="MagneticPulse Rips Item From Player" ID="=subject.Does:are= ripped from =object.its= body!" Value="=subject.name=被从你身上扯了下来！" QudL10nScoped="true" />
+  <string Context="MagneticPulse AutoAct Interrupt 'because' (from companion)" ID="your companion, =subject.a.name:withTitles=, =subject.verb:has= had =object.a.name= ripped from =subject.its= body" Value="你的同伴=subject.name=身上的=object.name=被扯下来了" QudL10nScoped="true" />
+  <string Context="MagneticPulse Rips Item From Companion" ID="Your companion, =subject.a.name:withTitles=, =subject.verb:has= had =object.a.name= ripped from =subject.its= body!" Value="你的同伴=subject.name=身上的=object.name=被扯下来了！" QudL10nScoped="true" />
+  <string Context="MagneticPulse Pulls Item (source visible)" ID="=subject.Does:are= pulled toward =object.the.name=." Value="=subject.name=被吸向=object.name=。" QudL10nScoped="true" />
+  <string Context="MagneticPulse Pulls Item" ID="=subject.Does:are= pulled toward something." Value="=subject.name=被吸向某处。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.Narrative.Belcher.BelchPreposition" ID="forth" Value="出" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.Narrative.Belcher.BelchVerb" ID="belch" Value="喷" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.Nest.CollapseMessage" ID="The mirror shatters." Value="镜面碎裂了。" QudL10nScoped="true" />
@@ -11909,9 +11881,6 @@
   <string Context="QudL10n Vendor Action" ID="Read" Value="阅读" QudL10nScoped="true" />
   <string Context="QudL10n Vendor Action" ID="Recharge" Value="充能" QudL10nScoped="true" />
   <string Context="QudL10n Vendor Action" ID="Repair" Value="修理" QudL10nScoped="true" />
-  <string Context="QudL10n.Character.Berate" ID="Frozen" Value="{{r|冻结时，你无法斥责=target=。}}" QudL10nScoped="true" />
-  <string Context="QudL10n.Character.Berate" ID="Telepathy" Value="{{r|你无法与=target=建立心灵联系。}}" QudL10nScoped="true" />
-  <string Context="QudL10n.Character.Berate" ID="Tongue" Value="{{r|你没有舌头，无法斥责=target=。}}" QudL10nScoped="true" />
   <string Context="QudL10n.Character.FungalInfection" ID="Limb" Value="=limb.ordinalName:reviewZh=" QudL10nScoped="true" />
   <string Context="QudL10n.Character.Gigantism" ID="gigantic" Value="巨型" QudL10nScoped="true" />
   <string Context="QudL10n.Character.OpportuneAttacks" ID="=subject.Does:take= advantage of =subject.their= opponent's reaction to =subject.their= attack! =skills.andList|capitalize= =skills.pluralize:is:are= refreshed." Value="=subject.name|reviewZhWithoutMark=抓住了对手应招时露出的破绽！=skills.join:、=的冷却已重置。" QudL10nScoped="true" />
@@ -18417,7 +18386,6 @@
   <string Context="QudL10n.LOC-013704" ID="Current location" Value="当前位置" QudL10nScoped="true" />
   <string Context="QudL10n.LOC-013783" ID="select an action" Value="选择一项操作" QudL10nScoped="true" />
   <string Context="QudL10n.LOC-013851" ID="Options" Value="选项" QudL10nScoped="true" />
-  <string Context="QudL10n.LOC-014689" ID="You're not hungry enough to bring =actor.itself= to eat that." Value="你还没饿到肯吃这个。" QudL10nScoped="true" />
   <string Context="QudL10n.QuestJournal.Ascension" ID="Barathrum is not in the golem. Ascend anyway?" Value="巴拉瑟姆还没进魔像。仍要升空吗？" QudL10nScoped="true" />
   <string Context="QudL10n.QuestJournal.Ascension" ID="Do you want to wait until the ascent is done?" Value="要等到魔像升空结束吗？" QudL10nScoped="true" />
   <string Context="QudL10n.QuestJournal.Ascension" ID="The control pit dissolves to silence.&#10;&#10;Do you want to wait until the ascent is done?" Value="驾驶舱里渐渐安静下来。&#10;&#10;=wait=" QudL10nScoped="true" />
@@ -18703,11 +18671,6 @@
   <string Context="QudL10n.RightPanelLog.ConsumedDeath" ID="Companion" Value="你的同伴=subject.name|reviewZhWithoutMark=被=object.name|reviewZhWithoutMark=整个吞下了。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.ConsumedDeath" ID="Dated" Value="=month==reviewZhMonthDay=，你被=object.name|reviewZhWithoutMark=整个吞下了。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.ConsumedDeath" ID="Player" Value="你被=object.name|reviewZhWithoutMark=整个吞下了。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.CudgelConk" ID="DirectionTitle" Value="敲头" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.CudgelConk" ID="Headless" Value="=target=没有可以敲击的头部。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.CudgelConk" ID="Self" Value="确定要敲自己的=head=吗？" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.CudgelConk" ID="There's nothing there you can conk." Value="那个方向没有可以敲头的目标。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.CudgelConk" ID="You must have a cudgel equipped in your primary hand to conk." Value="你的主手必须装备钝器才能敲头。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.CudgelSlam" ID="You must have a cudgel equipped in order to use slam." Value="你需要装备钝器才能使用猛击。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.DanceRitual" ID="Angor couldn't be found here" Value="这里找不到安戈尔" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.DanceRitual" ID="Attack" Value="进攻" QudL10nScoped="true" />
@@ -18903,7 +18866,6 @@
   <string Context="QudL10n.RightPanelLog.LOC-014412" ID="NoTarget" Value="找不到可以施加「=effect=」的目标。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LOC-014442" ID="Statement" Value="调试 · 新增属性修正：=source=使=owner=的=stat=变化了 =amount= 点。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LOC-014443" ID="Statement" Value="调试 · 移除属性修正：已撤销=source=对=owner=的=stat=造成的 =amount= 点变化。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.LOC-014444" ID="Statement" Value="调试 · 更新属性修正：=source=对=owner=的=stat=修正从 =old= 变为 =new=，变化 =change= 点。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MedassistLoad" ID="Statement" Value="你把=injector=装入了=module=。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.Nectar" ID="AttributePoints" Value="{{C|你获得了=amount=点属性点！}}" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.Nectar" ID="Experience" Value="你尝到了食者萃取的生命精华。他们是卡德最早的建造者。" QudL10nScoped="true" />
@@ -22137,11 +22099,6 @@
   <string Context="QudL10n.RightPanelLog.LOC-013313" ID="Zero.Named" Value="=target=因遭=source=碾压没有受到伤害。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LOC-013313" ID="Zero.Unknown" Value="=target=因遭到碾压没有受到伤害。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.FabricationAction" ID="Damage" Value="将=source=用作原料" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.SlamImpact" ID="Direct" Value="=owner=猛击" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.SlamImpact" ID="Wall" Value="撞上=walls=堵墙" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.SlamImpact" ID="Weapon" Value="用=weapon=" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.SlamImpact" ID="Death" Value="=victim=被=attacker==weapon=猛击致死。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.SlamImpact" ID="Death.Wall" Value="=victim=被=attacker==weapon=打得撞上=walls=堵墙，因而丧命。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LegacyDamage" ID="GasNoun.acid" Value="酸雾" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LegacyDamage" ID="GasNoun.defoliant" Value="脱叶剂" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LegacyDamage" ID="GasNoun.fungicide" Value="杀真菌剂" QudL10nScoped="true" />
@@ -27154,4 +27111,58 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{zetachrome|zetachrome}} lune" Value="{{zetachrome|泽塔铬}}月弧" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{zetachrome|zetachrome}} pumps" Value="{{zetachrome|泽塔铬}}高跟浅口鞋" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{zetachrome|zetachrome}} warhammer" Value="{{zetachrome|泽塔铬}}战锤" QudL10nScoped="true" />
+  <string Context="Berate Out Of Range Fail" ID="That is out of range! (=range.things:square=)" Value="目标超出斥责范围（最远=range=格）。" QudL10nScoped="true" />
+  <string Context="Berate Pick Label" ID="Berate whom?" Value="要斥责谁？" QudL10nScoped="true" />
+  <string Context="Berate Fail Without Tongue" ID="You cannot berate without a tongue." Value="你没有舌头，无法斥责。" QudL10nScoped="true" />
+  <string Context="Berate Fail Without Tongue Specific Object" ID="You cannot berate =object.the.name= without a tongue." Value="你没有舌头，无法斥责=object.name=。" QudL10nScoped="true" />
+  <string Context="Berate Fail Frozen" ID="You cannot berate =object.the.name= while frozen." Value="冻结时，你无法斥责=object.name=。" QudL10nScoped="true" />
+  <string Context="Berate Fail Telepathy" ID="You cannot make telepathic contact with =object.the.name=." Value="你无法与=object.name=建立心灵联系。" QudL10nScoped="true" />
+  <string Context="MenacingStare Out Of Range Fail" ID="That is out of range! (=range.things:square=)" Value="目标太远了！（最远可达=range=格）" QudL10nScoped="true" />
+  <string Context="MenacingStare Target Label" ID="Menacing Stare" Value="威慑凝视" QudL10nScoped="true" />
+  <string Context="Proselytize Fail Already Done" ID="You have already proselytized =object.the.name=." Value="你已经向=object.name=布过道了。" QudL10nScoped="true" />
+  <string Context="Shield Slam Resist Particle" ID="*resisted*" Value="*抵住了*" QudL10nScoped="true" />
+  <string Context="Shield Slam Other Resists" ID="=object.Does:resist= =subject.the.name's:withTitles= shield slam." Value="=object.name=抵住了=subject.name:withTitles=的盾击。" QudL10nScoped="true" />
+  <string Context="Shield Slam No Shield Fail" ID="You must have a shield equipped to perform a shield slam." Value="必须装备盾牌才能使用盾击。" QudL10nScoped="true" />
+  <string Context="Shield Slam Picker Label" ID="Shield Slam" Value="盾击" QudL10nScoped="true" />
+  <string Context="Shield Slam Flyer Slam" ID="You cannot reach =object.the.name= to shield slam =object.objective=." Value="你够不到=object.name=，无法发动盾击。" QudL10nScoped="true" />
+  <string Context="Shield Slam No Target" ID="There's nothing there you can shield slam." Value="那个方向没有可以盾击的目标。" QudL10nScoped="true" />
+  <string Context="Shield Slam Self" ID="You cannot shield slam =subject.reflexive=." Value="不能盾击自己。" QudL10nScoped="true" />
+  <string Context="Cudgel Slam PickDirection Label" ID="Slam what?" Value="要猛击哪里？" QudL10nScoped="true" />
+  <string Context="Cudgel Slam Self Warning" ID="Are you sure you want to slam =subject.reflexive=?" Value="确定要猛击自己吗？" QudL10nScoped="true" />
+  <string Context="Cudgel Slam Can't Slam" ID="You cannot slam =object.the.name:single=." Value="你无法猛击=object.name:single=。" QudL10nScoped="true" />
+  <string Context="Cudgel Slam Can't Reach" ID="You cannot reach =object.the.name:single= to slam =object.objective=." Value="你够不到=object.name:single=，无法猛击。" QudL10nScoped="true" />
+  <string Context="Cudgel Slam No Target" ID="There's nothing there to slam." Value="那个方向没有可以猛击的目标。" QudL10nScoped="true" />
+  <string Context="Cudgel Slam No Weapon" ID="You have no weapon!" Value="你没有武器！" QudL10nScoped="true" />
+  <string Context="Cudgel Slam Insufficient Power" ID="You aren't strong enough to slam through =object.the.name:single=." Value="你的力量不足，无法撞穿=object.name:single=。" QudL10nScoped="true" />
+  <string Context="Cudgel Slam Insufficient Strength" ID="You aren't strong enough to slam through =object.the.name:single=." Value="你的力量不足，无法撞穿=object.name:single=。" QudL10nScoped="true" />
+  <string Context="Cudgel Slam Open Door" ID="=subject.Does:are= open." Value="=subject.name=已经打开了。" QudL10nScoped="true" />
+  <string Context="Cudgel Slam Weapon Fail" ID="You must have a cudgel equipped in order to use slam." Value="必须装备钝器才能使用猛击。" QudL10nScoped="true" />
+  <string Context="Cudgel Backswing Message" ID="=subject.Does:backswing= with =subject.its.item#weapon=." Value="=subject.name=用=weapon.name=回挥追击。" QudL10nScoped="true" />
+  <string Context="Cudgel Smashup Preparing Yourself" ID="You prepare =subject.reflexive= for demolition." Value="你做好了发动拆毁的准备。" QudL10nScoped="true" />
+  <string Context="Cudgel SmashUp Remaining Turns Message" ID="=duration.things:turn remains:turns remain= until you stop demolishing." Value="拆毁状态还会持续=duration=回合。" QudL10nScoped="true" />
+  <string Context="Cudgel Smashup Weapon Fail" ID="You must have a cudgel equipped in your primary hand to demolish things." Value="你的主手必须装备钝器才能拆毁东西。" QudL10nScoped="true" />
+  <string Context="Cudgel Smashup Slam Is On Cooldown Fail" ID="You can't Demolish until =slam.name= is off cooldown." Value="=slam.name=冷却完毕前，你无法发动拆毁。" QudL10nScoped="true" />
+  <string Context="Food Consume Failure Gross" ID="=subject.Does:are= not hungry enough to bring =subject.itself= to eat =object.indicativeDistal=." Value="=subject.name=还没饿到肯吃这个。" QudL10nScoped="true" />
+  <string Context="SpindleNegotiation All Allies" ID="Share the burden across all allies. [-{{C|50}} reputation with each attending faction]" Value="由所有盟友分担代价。［各到场派系的声望 -{{C|50}}］" QudL10nScoped="true" />
+  <string Context="SpindleNegotiation 2 Allies" ID="Share the burden between two allies. [-{{C|100}} reputation with two attending factions of your choice]" Value="由两个盟友分担代价。［所选两个到场派系的声望各 -{{C|100}}］" QudL10nScoped="true" />
+  <string Context="SpindleNegotiation Betray An Ally" ID="Spare one faction of all obligation by betraying a second faction and selling their secrets to Asphodel. [-{{C|800}} with the betrayed faction, +{{C|200}} reputation with the spared faction + a faction heirloom]" Value="背叛一个派系，把他们的秘密卖给阿斯福德尔，以免除另一个派系的全部义务。［被背叛派系的声望 -{{C|800}}，获免派系的声望 +{{C|200}}，并获得一件派系传家宝］" QudL10nScoped="true" />
+  <string Context="SpindleNegotiation Chaos Spiel" ID="Invoke the Chaos Spiel. [????????, +{{C|300}} reputation with {{C|highly entropic beings}}]" Value="吟诵混沌祷词。［????????，{{C|高熵生灵}}的声望 +{{C|300}}］" QudL10nScoped="true" />
+  <string Context="SpindleNegotiation Think About It" ID="Take time to weigh the options." Value="再考虑一下。" QudL10nScoped="true" />
+  <string Context="SpindleNegotiation Council Began" ID="The First Council of Omonporch has begun. Choose how to appease Asphodel." Value="奥蒙波奇的首次议会已经开始。选择如何安抚阿斯福德尔。" QudL10nScoped="true" />
+  <string Context="SpindleNegotiation Choose A Faction 1 out of 2" ID="Choose a faction to share the burden. [-{{C|100}} reputation]" Value="选择一个分担代价的派系。［声望 -{{C|100}}］" QudL10nScoped="true" />
+  <string Context="SpindleNegotiation Choose To Betray" ID="Choose a faction to betray. [-{{C|800}} reputation]" Value="选择一个要背叛的派系。［声望 -{{C|800}}］" QudL10nScoped="true" />
+  <string Context="SpindleNegotiation Choose To Spare" ID="Choose a faction to spare from obligation to Asphodel. [+{{C|200}} reputation and a faction heirloom]" Value="选择一个免于向阿斯福德尔履行义务的派系。［声望 +{{C|200}}，并获得一件派系传家宝］" QudL10nScoped="true" />
+  <string Context="SpindleNegotiation Gratitude" ID="The delegate for =faction.formattedName= says, 'Live and drink, =player.formalAddressTerm=. We won't forget this.'" Value="=faction.formattedName=的代表说：「=player.formalAddressTerm=，生生不息，饮水不断。我们会记住这件事。」" QudL10nScoped="true" />
+  <string Context="SpindleNegotiation Gratitude Gift" ID="The delegate for =faction.formattedName= gives you =object.a.name=!" Value="=faction.formattedName=的代表赠给你=object.name=！" QudL10nScoped="true" />
+  <string Context="SpindleNegotiation Betrayal Anger" ID="The delegate for =faction.formattedName= says, 'Betrayer! May you choke on your own spittle! We won't forget this.'" Value="=faction.formattedName=的代表说：「叛徒！愿你被自己的唾沫噎死！我们会记住这笔账。」" QudL10nScoped="true" />
+  <string Context="SpindleNegotiation Chaos Spiel" ID="You yell, 'I cannot believe =faction1.formattedName|color:C= don't despise =faction2.getFormattedName|color:C= for =hateReason=." Value="你喊道：「=faction1.formattedName|color:C=居然不恨=faction2.getFormattedName|color:C=！后者明明=hateReason=。」" QudL10nScoped="true" />
+  <string Context="SpindleNegotiation Chaos Spiel Result" ID="Due to your revelation, =faction1.formattedName= change their opinion of =faction2.formattedName=." Value="听了你的揭露，=faction1.formattedName=改变了对=faction2.formattedName=的看法。" QudL10nScoped="true" />
+  <string Context="Cudgel Conk Wrong Weapon Fail" ID="You must have a cudgel equipped in your primary hand to conk." Value="你的主手必须装备钝器才能敲头。" QudL10nScoped="true" />
+  <string Context="Conk PickDirection Label" ID="Conk" Value="敲头" QudL10nScoped="true" />
+  <string Context="Cudgel Conk No Target" ID="There's nothing there you can conk." Value="那个方向没有可以敲头的目标。" QudL10nScoped="true" />
+  <string Context="Cudgel Conk Fail No Heads" ID="=subject.Does:don't= have anything like a head to conk." Value="=subject.name=没有可以敲击的头部。" QudL10nScoped="true" />
+  <string Context="Cudgel Conk Heads Self Warning" ID="Are you sure you want to conk =subject.reflexive= on =subject.conkLocation=?" Value="确定要敲自己的=subject.conkLocation=吗？" QudL10nScoped="true" />
+  <string Context="Delegate =object.conkLocation= 1 Head" ID="the =head.name=" Value="=head.ordinalName:reviewZh=" QudL10nScoped="true" />
+  <string Context="Delegate =object.conkLocation= Plural Head Name for =heads=" ID="=head.variant.type.name|pluralize=" Value="=head.ordinalName:reviewZh=" QudL10nScoped="true" />
+  <string Context="Delegate =object.conkLocation= Multiple Heads" ID="one of =subject.its= =heads.orList=" Value="=heads.orList=之一" QudL10nScoped="true" />
 </strings>

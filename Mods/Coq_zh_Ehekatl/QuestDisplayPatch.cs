@@ -997,6 +997,20 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    // Transpilers that bail out on a game build they no longer match record why here (patch/target -> reason),
+    // so the test driver's "rejected" command can list them instead of them failing silently.
+    internal static class PatchHealth
+    {
+        internal static readonly Dictionary<string, string> Rejected = new Dictionary<string, string>();
+
+        internal static List<CodeInstruction> Fail(List<CodeInstruction> code, string patch, MethodBase original, string reason)
+        {
+            lock (Rejected)
+                Rejected[patch + " " + (original == null ? "?" : original.DeclaringType?.Name + "::" + original.Name)] = reason;
+            return code;
+        }
+    }
+
     [HarmonyPatch]
     internal static class FixedNoticePatch
     {
@@ -1368,10 +1382,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static readonly (int Offset, string Route, string Anchor)[] GunfireSites =
         {
-            (0x0A1F, "Direct", ThreatNoticeText.DirectRaw),
-            (0x2006, "Perceived", ThreatNoticeText.PerceivedRaw),
-            (0x2063, "Nearby", ThreatNoticeText.NearbyRaw),
-            (0x2892, null, null), // Silent interruption when the missile path crosses the player.
+            (0x0A22, "Direct", ThreatNoticeText.DirectRaw),
+            (0x1FC2, "Perceived", ThreatNoticeText.PerceivedRaw),
+            (0x201F, "Nearby", ThreatNoticeText.NearbyRaw),
+            (0x284E, null, null), // Silent interruption when the missile path crosses the player.
         };
         private static readonly (int Offset, string Route, string Anchor)[] BeamSites =
         {
@@ -1411,15 +1425,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var stock = PatchProcessor.GetOriginalInstructions(original);
             var stockCalls = CallSites(stock, rules);
             if (stockCalls == null)
-                return code;
+                return PatchHealth.Fail(code, nameof(ThreatNoticePatch), original, "Interrupt call sites or anchors changed");
 
             var offsets = FixedNoticePatch.StockOffsets(stock);
             if (!stockCalls.Select(index => offsets[index]).SequenceEqual(rules.Select(rule => rule.Offset)))
-                return code;
+                return PatchHealth.Fail(code, nameof(ThreatNoticePatch), original, "Interrupt offsets moved");
 
             var calls = CallSites(code, rules);
             if (calls == null)
-                return code;
+                return PatchHealth.Fail(code, nameof(ThreatNoticePatch), original, "Interrupt call sites changed by an earlier patch");
 
             // All original arguments have already been evaluated. Add a display route before the same-signature adapter.
             for (int j = calls.Length - 1; j >= 0; j--)
@@ -1477,92 +1491,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             code[alert].operand = AccessTools.DeclaredMethod(typeof(LineThreatDisplayPatch), nameof(Interrupt));
             code.InsertRange(alert, new[] { CodeInstruction.LoadArgument(0), new CodeInstruction(OpCodes.Ldloc, projectile) });
             code.InsertRange(join - 2, new[] { new CodeInstruction(OpCodes.Dup), new CodeInstruction(OpCodes.Stloc, projectile) });
-            return code;
-        }
-    }
-
-    [HarmonyPatch(typeof(MagneticPulse), nameof(MagneticPulse.EmitMagneticPulse))]
-    internal static class MagneticPulseNoticePatch
-    {
-        private static readonly (int Prepare, int Output, string Key)[] Sites =
-        {
-            (0x46A, 0x46A, "Cause"),
-            (0x4AC, 0x4B7, "Ripped"),
-            (0x5D7, 0x5D7, "CompanionCause"),
-            (0x69C, 0x6A7, "CompanionRipped"),
-            (0x846, 0x848, "VisiblePull"),
-            (0x88C, 0x88E, "HiddenPull"),
-        };
-
-        internal static string Render(string raw, GameObject item, GameObject subject, string key)
-        {
-            if (!CreatureNoticeText.TryText(key, "MagneticPulse", out string template))
-                return raw;
-            var builder = template.StartReplace()
-                .SetArgument("item", CreatureNoticeText.VisibleName(item, shortName: true));
-            if (key == "VisiblePull")
-                builder.SetArgument("source", CreatureNoticeText.VisibleActor(subject));
-            if (key is "CompanionCause" or "CompanionRipped")
-                builder.SetArgument("companion", NativeParameterReplacers.TextOrEmpty(subject.GetDisplayName(
-                    Visible: true, Short: true, IncludeImplantPrefix: true)));
-            return builder.ToString();
-        }
-
-        private static void Interrupt(string raw, Cell cell, GameObject threat, bool isThreat, GameObject item, GameObject companion)
-        {
-            string display = Render(null, item, companion, companion == null ? "Cause" : "CompanionCause");
-            MovementNoticePatch.InterruptMarked(raw, cell, threat, isThreat, display);
-        }
-
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
-        {
-            var code = instructions.ToList();
-            var offsets = FixedNoticePatch.StockOffsets(code);
-            int closureRead = Array.IndexOf(offsets, 0x5C9);
-            if (closureRead < 0 || code[closureRead].operand is not FieldInfo companion || companion.FieldType != typeof(GameObject)
-                || companion.Name != "affectedObject")
-                return code;
-            var pullTarget = AccessTools.PropertyGetter(typeof(Tuple<GameObject, int>), nameof(Tuple<GameObject, int>.Item1));
-            foreach (var (prepare, output, key) in Sites)
-            {
-                int at = Array.IndexOf(offsets, prepare);
-                int sink = Array.IndexOf(offsets, output);
-                if (at < 0 || sink < at || !PlaceNameGenerationPatch.Unlabelled(code[at])
-                    || code[sink].operand is not MethodInfo method)
-                    return code;
-                var expected = key switch
-                {
-                    "Cause" or "CompanionCause" => (typeof(AutoAct), nameof(AutoAct.Interrupt)),
-                    "Ripped" or "CompanionRipped" => (typeof(Popup), nameof(Popup.Show)),
-                    _ => (typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.AddPlayerMessage)),
-                };
-                if ((method.DeclaringType, method.Name) != expected)
-                    return code;
-            }
-            foreach (var (prepare, output, key) in Sites.Reverse())
-            {
-                int at = Array.IndexOf(offsets, prepare);
-                bool pull = key is "VisiblePull" or "HiddenPull";
-                bool interrupt = prepare == output;
-                var extra = new List<CodeInstruction> { CodeInstruction.LoadLocal(pull ? 28 : 21) };
-                if (pull)
-                    extra.Add(new CodeInstruction(OpCodes.Callvirt, pullTarget));
-                if (key is "CompanionCause" or "CompanionRipped")
-                {
-                    extra.Add(CodeInstruction.LoadLocal(18));
-                    extra.Add(new CodeInstruction(OpCodes.Ldfld, companion));
-                }
-                else
-                    extra.Add(new CodeInstruction(key == "VisiblePull" ? OpCodes.Ldarg_0 : OpCodes.Ldnull));
-                if (interrupt)
-                    code[at].operand = AccessTools.Method(typeof(MagneticPulseNoticePatch), nameof(Interrupt));
-                else
-                {
-                    extra.Add(new CodeInstruction(OpCodes.Ldstr, key));
-                    extra.Add(CodeInstruction.Call(typeof(MagneticPulseNoticePatch), nameof(Render)));
-                }
-                code.InsertRange(at, extra);
-            }
             return code;
         }
     }
@@ -2352,22 +2280,25 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
-    [HarmonyPatch(typeof(TerrainTravel), nameof(TerrainTravel.HandleEvent), new[] { typeof(ObjectEnteredCellEvent) })]
+    // 2.0.213 moved the encounter prompt into ExploreTerrainSystem. EncounterEntry.Text is localized when the
+    // world is generated and saved as is, so text stored in English (old saves, English-generated worlds) still needs this.
+    [HarmonyPatch(typeof(ExploreTerrainSystem), nameof(ExploreTerrainSystem.AskToExplore))]
     internal static class TravelEncounterDisplayPatch
     {
         internal const string Scope = "QudL10n.WorldExploration.TravelEncounter";
 
         private static string Prompt(string raw) => ClassicInterfaceText.Find(Scope, raw) ?? raw;
 
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
             var text = AccessTools.DeclaredField(typeof(EncounterEntry), nameof(EncounterEntry.Text));
             var confirm = AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.ShowYesNo));
             int sink = code.FindIndex(op => op.Calls(confirm));
             int source = sink < 0 ? -1 : code.FindLastIndex(sink, op => op.LoadsField(text));
-            if (source >= 0 && source + 1 < sink && PlaceNameGenerationPatch.Unlabelled(code[source + 1]))
-                code.Insert(source + 1, CodeInstruction.Call(typeof(TravelEncounterDisplayPatch), nameof(Prompt)));
+            if (source < 0 || source + 1 >= sink || !PlaceNameGenerationPatch.Unlabelled(code[source + 1]))
+                return PatchHealth.Fail(code, nameof(TravelEncounterDisplayPatch), original, "ShowYesNo(Encounter.Text) not found");
+            code.Insert(source + 1, CodeInstruction.Call(typeof(TravelEncounterDisplayPatch), nameof(Prompt)));
             return code;
         }
     }
@@ -3284,21 +3215,23 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return builder.ToString();
         }
 
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
             var message = AccessTools.Method(typeof(IBaseJournalEntry), nameof(IBaseJournalEntry.DisplayMessage));
             var forgotten = AccessTools.Method(typeof(QudHistoryFactory), nameof(QudHistoryFactory.GetForgottenRuinsName));
+            var equality = AccessTools.Method(typeof(string), "op_Equality", new[] { typeof(string), typeof(string) });
             int flag = code.FindIndex(instruction => instruction.Calls(forgotten));
             int i = code.FindIndex(instruction => instruction.Calls(message));
-            if (flag < 0 || flag + 2 >= code.Count || code[flag + 2].opcode != OpCodes.Stloc_1
-                || i < 2 || code[i - 2].opcode != OpCodes.Ldloc_2 || code[i - 1].opcode != OpCodes.Ldnull
+            // Locals are matched by position: 2.0.213 added a Zone local ahead of them (flag 1 -> 2, message 2 -> 3).
+            if (flag < 0 || flag + 2 >= code.Count || !code[flag + 1].Calls(equality) || !code[flag + 2].IsStloc()
+                || i < 2 || !code[i - 2].IsLdloc() || code[i - 1].opcode != OpCodes.Ldnull
                 || code.Count(instruction => instruction.Calls(message)) != 1 || !PlaceNameGenerationPatch.Unlabelled(code[i - 1]))
-                return code;
+                return PatchHealth.Fail(code, nameof(MapNoteRevealPatch), original, "forgotten-ruins flag or DisplayMessage shape changed");
             code.InsertRange(i - 1, new[]
             {
                 new CodeInstruction(OpCodes.Ldarg_0),
-                new CodeInstruction(OpCodes.Ldloc_1),
+                CodeInstruction.LoadLocal(code[flag + 2].LocalIndex()),
                 CodeInstruction.Call(typeof(MapNoteRevealPatch), nameof(Render)),
             });
             return code;
@@ -8011,67 +7944,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
-    [HarmonyPatch(typeof(Tactics_Kickback), nameof(Tactics_Kickback.HandleEvent),
-        new[] { typeof(BeforeFireMissileWeaponsEvent) })]
-    internal static class KickbackNoticePatch
-    {
-        private const string Scope = "QudL10n.RightPanelLog.Kickback";
-        private static readonly (int Offset, string Key)[] Sites = {
-            (0x0128, "Through"), (0x017C, "Through"), (0x023A, "Through"),
-            (0x0395, "Resisted"), (0x03E6, "HeldGround"), (0x04DB, "Resisted"),
-            (0x056E, "Pushed"), (0x05C2, "Pushed"), (0x0652, "Pushed"),
-        };
-
-        private static void Emit(string original, string color, bool capitalize, string key, BeforeFireMissileWeaponsEvent e)
-        {
-            if (QuestText.IsChinese)
-            {
-                if (key == "Resisted" && e.ApparentTarget.IsPlayer())
-                    key = "HeldGround";
-                if (Strings.TryGetString(Scope, key, out string frame) && !string.IsNullOrEmpty(frame))
-                {
-                    var message = frame.StartReplace().SetArgument("actor", NarrativeDisplayPatch.ArchiveActionActor(e.Actor));
-                    if (key != "HeldGround")
-                        message.SetArgument("target", CreatureNoticeText.VisibleActor(e.ApparentTarget), Silent: true);
-                    original = message.ToString();
-                }
-                else if (key == "Pushed" && e.Actor.IsPlayer())
-                    original = CharacterSheetText.Frame("QudL10n.RightPanelLog.LOC-005579", "You kick =objectName1= backwards.",
-                        ("objectName1", CreatureNoticeText.VisibleName(e.ApparentTarget))) ?? original;
-            }
-            IComponent<GameObject>.AddPlayerMessage(original, color, capitalize);
-        }
-
-        [HarmonyPriority(Priority.First)]
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
-        {
-            var code = instructions.ToList();
-            var offsets = FixedNoticePatch.StockOffsets(code);
-            var emit = AccessTools.Method(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.AddPlayerMessage),
-                new[] { typeof(string), typeof(string), typeof(bool) });
-            var sites = Sites.Select(site => (Index: Array.IndexOf(offsets, site.Offset), site.Key)).ToArray();
-            if (sites.Any(site => site.Index < 0 || !code[site.Index].Calls(emit)
-                || !PlaceNameGenerationPatch.Unlabelled(code[site.Index])))
-            {
-                foreach (var op in code)
-                    yield return op;
-                yield break;
-            }
-
-            var keys = sites.ToDictionary(site => site.Index, site => site.Key);
-            for (int i = 0; i < code.Count; i++)
-            {
-                if (keys.TryGetValue(i, out string key))
-                {
-                    yield return new CodeInstruction(OpCodes.Ldstr, key);
-                    yield return new CodeInstruction(OpCodes.Ldarg_1);
-                    code[i].operand = AccessTools.Method(typeof(KickbackNoticePatch), nameof(Emit));
-                }
-                yield return code[i];
-            }
-        }
-    }
-
 
     internal static class ProjectileFlightText
     {
@@ -8190,22 +8062,22 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class ProjectileFlightPatch
     {
         private static readonly (int Offset, string Loc)[] NarrativeSites = {
-            (0x21DE, "LOC-004367"), (0x2235, "LOC-004373"), (0x238B, "LOC-004379"),
-            (0x23CB, "LOC-004385"), (0x243A, "LOC-004391"), (0x2485, "LOC-004397"),
+            (0x219A, "LOC-004367"), (0x21F1, "LOC-004373"), (0x2347, "LOC-004379"),
+            (0x2387, "LOC-004385"), (0x23F6, "LOC-004391"), (0x2441, "LOC-004397"),
         };
 
         [HarmonyPriority(Priority.First)]
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
             int[] offsets = FixedNoticePatch.StockOffsets(code);
             var narrative = NarrativeSites.Select(site => (Index: Array.IndexOf(offsets, site.Offset), site.Loc)).ToArray();
-            int player = Array.IndexOf(offsets, 0x06C7);
-            int observer = Array.IndexOf(offsets, 0x0700);
-            int shooter = Array.IndexOf(offsets, 0x06EA);
-            int pass = Array.IndexOf(offsets, 0x2867);
-            int projectile = Array.IndexOf(offsets, 0x2821);
-            int part = Array.IndexOf(offsets, 0x2823);
+            int player = Array.IndexOf(offsets, 0x06CA);
+            int observer = Array.IndexOf(offsets, 0x0703);
+            int shooter = Array.IndexOf(offsets, 0x06ED);
+            int pass = Array.IndexOf(offsets, 0x2823);
+            int projectile = Array.IndexOf(offsets, 0x27DD);
+            int part = Array.IndexOf(offsets, 0x27DF);
             var concat2 = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
             var concat4 = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string), typeof(string) });
             if (narrative.Any(site => site.Index <= 0 || code[site.Index].operand is not MethodInfo call
@@ -8216,8 +8088,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 || !PlaceNameGenerationPatch.Unlabelled(code[observer]) || shooter < 0 || code[shooter].opcode != OpCodes.Ldloc_0
                 || code[shooter + 1].operand is not FieldInfo { Name: "Attacker" } attacker || attacker.FieldType != typeof(GameObject)
                 || pass < 0 || !code[pass].Calls(concat4) || !PlaceNameGenerationPatch.Unlabelled(code[pass])
-                || projectile < 0 || code[projectile].LocalIndex() != 170 || part < 0 || code[part].LocalIndex() != 171)
-                return code;
+                || projectile < 0 || code[projectile].LocalIndex() != 172 || part < 0 || code[part].LocalIndex() != 173)
+                return PatchHealth.Fail(code, nameof(ProjectileFlightPatch), original, "fire-event sites or locals moved");
 
             // Keep the original narration helper and evaluate the translated frame inside its existing guards.
             code[pass].operand = AccessTools.Method(typeof(ProjectileFlightText), nameof(ProjectileFlightText.Passing));
@@ -8302,7 +8174,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class MissileNoticePatch
     {
         internal const string Scope = "HallelujahJeff.QudZh.Missile";
-        private const string StockBody = "29DC4178103215F485B80BB9D7E9D1E20D6EEE948D92FD3246C70E3114A5F3E0";
+        private const string StockBody = "DBDB51A81540E3C14E07CB141699753ECB5BF4D27A6B872014C71D206A6267B2";
         private const string Mental = ", but your mental attack has no effect";
 
         // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
@@ -8470,7 +8342,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             var code = instructions.ToList();
             if (!SameStockCode(code, PatchProcessor.GetOriginalInstructions(original)))
-                return code;
+                return PatchHealth.Fail(code, nameof(MissileNoticePatch), original, "MissileHit already changed by another patch");
             var indexByOffset = FixedNoticePatch.StockOffsets(code).Select((offset, index) => (offset, index))
                 .ToDictionary(pair => pair.offset, pair => pair.index);
             var locals = code.Select(instruction => instruction.operand).OfType<LocalBuilder>()
@@ -8483,11 +8355,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     || !indexByOffset.TryGetValue(rule.Call, out int call) || !(start < end && end < call)
                     || code[call].opcode != OpCodes.Call || !(code[call].operand is MethodInfo emit) || emit.MetadataToken != rule.Destination
                     || code[start].blocks.Count != 0 || code[end].blocks.Count != 0)
-                    return code;
+                    return PatchHealth.Fail(code, nameof(MissileNoticePatch), original, "rule " + rule.Site + " no longer matches");
                 bounds.Add((start, end, i));
             }
             if (!locals.ContainsKey(9) || !locals.ContainsKey(11) || !locals.ContainsKey(12))
-                return code;
+                return PatchHealth.Fail(code, nameof(MissileNoticePatch), original, "locals 9/11/12 missing");
             foreach (var span in bounds.OrderByDescending(span => span.Start))
             {
                 var join = generator.DefineLabel();
@@ -9846,15 +9718,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             new[] { typeof(ObjectEnteringCellEvent) });
         private static readonly MethodInfo Waveform = AccessTools.Method(typeof(XRL.World.Parts.Mutation.WaveformWorm), nameof(IPart.FireEvent),
             new[] { typeof(Event) });
-        private static readonly MethodInfo Spitter = AccessTools.Method(typeof(XRL.World.Parts.Mutation.LiquidSpitter), nameof(IPart.HandleEvent),
-            new[] { typeof(CommandEvent) });
 
-        private static IEnumerable<MethodBase> TargetMethods() => new[] { Falls, Travel, Entering, Waveform, Spitter };
+        // 2.0.213 localizes the LiquidSpitter prompts itself (LiquidSpitter PickTarget Label / Fail No Liquids / Fail Out Of Range).
+        private static IEnumerable<MethodBase> TargetMethods() => new[] { Falls, Travel, Entering, Waveform };
 
         private static string WaveformTitle(string original)
             => AbilityStatusText.Match("AbilityName", "CommandWaveformWorm", original) is string text ? text : original;
-
-        private static string SpitterText(string original) => CreatureNoticeText.Lookup(original, "LiquidSpitter");
 
         private static string FallsApartMessage(string original, FallsApart part)
         {
@@ -9880,9 +9749,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     && code[i + 1].opcode == OpCodes.Ldnull && code[i + 2].opcode == OpCodes.Ldnull
                     && code[i + 3].operand is MethodInfo method && method.DeclaringType == typeof(GameObject)
                     && method.Name == nameof(GameObject.Die)).ToArray();
-                if (sites.Length == 1)
-                    code.InsertRange(sites[0] + 1, new[] { new CodeInstruction(OpCodes.Ldarg_0),
-                        CodeInstruction.Call(typeof(NarrativePeripheralPatch), nameof(FallsApartMessage)) });
+                if (sites.Length != 1)
+                    return PatchHealth.Fail(code, nameof(NarrativePeripheralPatch), original, "FallsApart.Message -> Die sites: " + sites.Length);
+                code.InsertRange(sites[0] + 1, new[] { new CodeInstruction(OpCodes.Ldarg_0),
+                    CodeInstruction.Call(typeof(NarrativePeripheralPatch), nameof(FallsApartMessage)) });
             }
             else if (original == Travel)
             {
@@ -9891,8 +9761,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     && method.Name == nameof(GameObject.GetPropertyOrTag)
                     && code.Skip(i + 1).Take(8).Any(instruction => instruction.operand is MethodInfo consumer
                         && consumer.DeclaringType == typeof(Popup) && consumer.Name == nameof(Popup.Show))).ToArray();
-                if (sites.Length == 1)
-                    code.Insert(sites[0] + 1, CodeInstruction.Call(typeof(NarrativePeripheralPatch), nameof(NoTeleport)));
+                if (sites.Length != 1)
+                    return PatchHealth.Fail(code, nameof(NarrativePeripheralPatch), original, "NoTeleport popup sites: " + sites.Length);
+                code.Insert(sites[0] + 1, CodeInstruction.Call(typeof(NarrativePeripheralPatch), nameof(NoTeleport)));
             }
             else if (original == Entering)
             {
@@ -9902,22 +9773,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 var sites = Enumerable.Range(2, code.Count - 5).Where(i => code[i].Calls(tag)
                     && code[i - 2].LoadsConstant("OverlandBlockMessage") && code[i + 3].Calls(log)
                     && PlaceNameGenerationPatch.Unlabelled(code[i + 1])).ToArray();
-                if (sites.Length == 1)
-                    code.Insert(sites[0] + 1, CodeInstruction.Call(typeof(NarrativePeripheralPatch), nameof(OverlandBlock)));
+                if (sites.Length != 1)
+                    return PatchHealth.Fail(code, nameof(NarrativePeripheralPatch), original, "OverlandBlockMessage sites: " + sites.Length);
+                code.Insert(sites[0] + 1, CodeInstruction.Call(typeof(NarrativePeripheralPatch), nameof(OverlandBlock)));
             }
             else if (original == Waveform)
             {
                 int title = code.FindIndex(op => op.LoadsConstant("Waveform Dash"));
-                if (title >= 0 && code.Skip(title + 1).Take(3).Any(op => op.operand is MethodInfo picker && picker.Name == "PickDirection"))
-                    code.Insert(title + 1, CodeInstruction.Call(typeof(NarrativePeripheralPatch), nameof(WaveformTitle)));
-            }
-            else if (original == Spitter)
-            {
-                foreach (int index in Enumerable.Range(0, code.Count - 1).Reverse())
-                    if (code[index].operand is string text && code[index].LoadsConstant(text)
-                        && text is "Spit" or "You lack a liquid to spit!" or "That is out of range! (8 squares)"
-                        && code[index + 1].operand is MethodInfo sink && sink.Name is "PickBurst" or "ShowFailure")
-                        code.Insert(index + 1, CodeInstruction.Call(typeof(NarrativePeripheralPatch), nameof(SpitterText)));
+                if (title < 0 || !code.Skip(title + 1).Take(3).Any(op => op.operand is MethodInfo picker && picker.Name == "PickDirection"))
+                    return PatchHealth.Fail(code, nameof(NarrativePeripheralPatch), original, "Waveform Dash title not before PickDirection");
+                code.Insert(title + 1, CodeInstruction.Call(typeof(NarrativePeripheralPatch), nameof(WaveformTitle)));
             }
             return code;
         }
@@ -10315,66 +10180,66 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             new MissileRule(0x015C, 0x01C6, 0x01CF, 0x0600503D, "PANEL-0600B131-01CF", MissileSource.MessageOrigin, MissileTarget.SelfOrigin, MissileDirection.None, MissileFields.None),
             new MissileRule(0x01D7, 0x0218, 0x0221, 0x0600503D, "PANEL-0600B131-0221", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.None),
-            new MissileRule(0x05CF, 0x062B, 0x0634, 0x0600503D, "PANEL-0600B131-0634", MissileSource.MessageOrigin, MissileTarget.Actor, MissileDirection.None, MissileFields.Ammo | MissileFields.Outcome),
-            new MissileRule(0x063F, 0x0698, 0x06A1, 0x0600503D, "PANEL-0600B131-06A1", MissileSource.None, MissileTarget.Actor, MissileDirection.None, MissileFields.OwnedAmmo | MissileFields.Outcome),
-            new MissileRule(0x06BA, 0x06FF, 0x0708, 0x0600503D, "PANEL-0600B131-0708", MissileSource.MessageOrigin, MissileTarget.None, MissileDirection.None, MissileFields.Ammo | MissileFields.Outcome),
-            new MissileRule(0x0710, 0x075A, 0x0763, 0x0600503D, "PANEL-0600B131-0763", MissileSource.None, MissileTarget.None, MissileDirection.None, MissileFields.OwnedAmmo | MissileFields.Outcome),
-            new MissileRule(0x090A, 0x0945, 0x094D, 0x0600503A, "PANEL-0600B131-094D", MissileSource.MessageOrigin, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
-            new MissileRule(0x0955, 0x0991, 0x0999, 0x0600503A, "PANEL-0600B131-0999", MissileSource.Attacker, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
-            new MissileRule(0x09CF, 0x0A0A, 0x0A12, 0x0600503A, "PANEL-0600B131-0A12", MissileSource.MessageOrigin, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
-            new MissileRule(0x0A1A, 0x0A56, 0x0A5E, 0x0600503A, "PANEL-0600B131-0A5E", MissileSource.Attacker, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
-            new MissileRule(0x0B08, 0x0B64, 0x0B6C, 0x0600503A, "PANEL-0600B131-0B6C", MissileSource.MessageOrigin, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
-            new MissileRule(0x0B74, 0x0BD0, 0x0BD8, 0x0600503A, "PANEL-0600B131-0BD8", MissileSource.Attacker, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
-            new MissileRule(0x0C26, 0x0C82, 0x0C8A, 0x0600503A, "PANEL-0600B131-0C8A", MissileSource.MessageOrigin, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
-            new MissileRule(0x0C92, 0x0CEE, 0x0CF6, 0x0600503A, "PANEL-0600B131-0CF6", MissileSource.Attacker, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
-            new MissileRule(0x11B9, 0x125D, 0x1266, 0x0600503A, "PANEL-0600B131-1266", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x1271, 0x12F7, 0x1300, 0x0600503A, "PANEL-0600B131-1300", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Outcome),
-            new MissileRule(0x130B, 0x139E, 0x13A7, 0x0600503A, "PANEL-0600B131-13A7", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x13E6, 0x14B5, 0x14C3, 0x0600503A, "PANEL-0600B131-14C3", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
-            new MissileRule(0x14CE, 0x157D, 0x158B, 0x0600503A, "PANEL-0600B131-158B", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Penetrations | MissileFields.Damage),
-            new MissileRule(0x15A8, 0x15E7, 0x15F0, 0x0600503A, "PANEL-0600B131-15F0", MissileSource.MessageOrigin, MissileTarget.None, MissileDirection.OwnerTowardDefender, MissileFields.None),
-            new MissileRule(0x1606, 0x16C4, 0x16D2, 0x0600503A, "PANEL-0600B131-16D2", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
-            new MissileRule(0x16EF, 0x1707, 0x1710, 0x0600503A, "PANEL-0600B131-1710", MissileSource.None, MissileTarget.None, MissileDirection.OwnerTowardDefender, MissileFields.None),
-            new MissileRule(0x173D, 0x17A3, 0x17AC, 0x0600503A, "PANEL-0600B131-17AC", MissileSource.MessageOrigin, MissileTarget.None, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x17B7, 0x17F7, 0x1800, 0x0600503A, "PANEL-0600B131-1800", MissileSource.None, MissileTarget.None, MissileDirection.None, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x1816, 0x1890, 0x1899, 0x0600503A, "PANEL-0600B131-1899", MissileSource.Owner, MissileTarget.None, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x18A8, 0x1905, 0x190E, 0x0600503A, "PANEL-0600B131-190E", MissileSource.None, MissileTarget.None, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x192C, 0x19BC, 0x19C5, 0x0600503A, "PANEL-0600B131-19C5", MissileSource.MessageOrigin, MissileTarget.None, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
-            new MissileRule(0x19D4, 0x1A59, 0x1A62, 0x0600503A, "PANEL-0600B131-1A62", MissileSource.None, MissileTarget.None, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
-            new MissileRule(0x1A78, 0x1B1A, 0x1B23, 0x0600503A, "PANEL-0600B131-1B23", MissileSource.Owner, MissileTarget.None, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
-            new MissileRule(0x1B32, 0x1BB7, 0x1BC0, 0x0600503A, "PANEL-0600B131-1BC0", MissileSource.None, MissileTarget.None, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
-            new MissileRule(0x1BFA, 0x1C9E, 0x1CA7, 0x0600503A, "PANEL-0600B131-1CA7", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x1CB6, 0x1D54, 0x1D5D, 0x0600503A, "PANEL-0600B131-1D5D", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x1D73, 0x1E2A, 0x1E33, 0x0600503A, "PANEL-0600B131-1E33", MissileSource.Owner, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x1E42, 0x1EE0, 0x1EE9, 0x0600503A, "PANEL-0600B131-1EE9", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x1F07, 0x1FD6, 0x1FDF, 0x0600503A, "PANEL-0600B131-1FDF", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
-            new MissileRule(0x1FEE, 0x20B6, 0x20BF, 0x0600503A, "PANEL-0600B131-20BF", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
-            new MissileRule(0x20D5, 0x21B6, 0x21BF, 0x0600503A, "PANEL-0600B131-21BF", MissileSource.Owner, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
-            new MissileRule(0x21CE, 0x2296, 0x229F, 0x0600503A, "PANEL-0600B131-229F", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
-            new MissileRule(0x2313, 0x23B7, 0x23C0, 0x0600503A, "PANEL-0600B131-23C0", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x23CB, 0x2465, 0x246E, 0x0600503A, "PANEL-0600B131-246E", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x2479, 0x250C, 0x2515, 0x0600503A, "PANEL-0600B131-2515", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x253E, 0x25F0, 0x25FE, 0x0600503A, "PANEL-0600B131-25FE", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations),
-            new MissileRule(0x2609, 0x26C5, 0x26D3, 0x0600503A, "PANEL-0600B131-26D3", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations),
-            new MissileRule(0x26FD, 0x273C, 0x2745, 0x0600503A, "PANEL-0600B131-2745", MissileSource.MessageOrigin, MissileTarget.None, MissileDirection.OwnerTowardDefender, MissileFields.None),
-            new MissileRule(0x275B, 0x27FC, 0x280A, 0x0600503A, "PANEL-0600B131-280A", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations),
-            new MissileRule(0x2827, 0x283F, 0x2848, 0x0600503A, "PANEL-0600B131-2848", MissileSource.None, MissileTarget.None, MissileDirection.OwnerTowardDefender, MissileFields.None),
-            new MissileRule(0x2875, 0x28DB, 0x28E4, 0x0600503A, "PANEL-0600B131-28E4", MissileSource.MessageOrigin, MissileTarget.None, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x28F3, 0x2951, 0x295A, 0x0600503A, "PANEL-0600B131-295A", MissileSource.None, MissileTarget.None, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x296D, 0x29AC, 0x29B5, 0x0600503A, "PANEL-0600B131-29B5", MissileSource.Owner, MissileTarget.None, MissileDirection.None, MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x29C4, 0x2A22, 0x2A2B, 0x0600503A, "PANEL-0600B131-2A2B", MissileSource.None, MissileTarget.None, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x2A46, 0x2AA5, 0x2AAE, 0x0600503A, "PANEL-0600B131-2AAE", MissileSource.MessageOrigin, MissileTarget.None, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations),
-            new MissileRule(0x2ABD, 0x2B28, 0x2B31, 0x0600503A, "PANEL-0600B131-2B31", MissileSource.None, MissileTarget.None, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations),
-            new MissileRule(0x2B44, 0x2B88, 0x2B91, 0x0600503A, "PANEL-0600B131-2B91", MissileSource.Owner, MissileTarget.None, MissileDirection.None, MissileFields.Critical | MissileFields.Penetrations),
-            new MissileRule(0x2BA0, 0x2C0B, 0x2C14, 0x0600503A, "PANEL-0600B131-2C14", MissileSource.None, MissileTarget.None, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations),
-            new MissileRule(0x2C4E, 0x2CC0, 0x2CC9, 0x0600503A, "PANEL-0600B131-2CC9", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x2CD8, 0x2D77, 0x2D80, 0x0600503A, "PANEL-0600B131-2D80", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x2D96, 0x2E1C, 0x2E25, 0x0600503A, "PANEL-0600B131-2E25", MissileSource.Owner, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x2E34, 0x2ED3, 0x2EDC, 0x0600503A, "PANEL-0600B131-2EDC", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x2EFA, 0x2F79, 0x2F82, 0x0600503A, "PANEL-0600B131-2F82", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Critical | MissileFields.Penetrations),
-            new MissileRule(0x2F91, 0x303D, 0x3046, 0x0600503A, "PANEL-0600B131-3046", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations),
-            new MissileRule(0x305C, 0x30EF, 0x30F8, 0x0600503A, "PANEL-0600B131-30F8", MissileSource.Owner, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Critical | MissileFields.Penetrations),
-            new MissileRule(0x3107, 0x31B3, 0x31BC, 0x0600503A, "PANEL-0600B131-31BC", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations),
+            new MissileRule(0x05D4, 0x0630, 0x0639, 0x0600503D, "PANEL-0600B131-0634", MissileSource.MessageOrigin, MissileTarget.Actor, MissileDirection.None, MissileFields.Ammo | MissileFields.Outcome),
+            new MissileRule(0x0644, 0x069D, 0x06A6, 0x0600503D, "PANEL-0600B131-06A1", MissileSource.None, MissileTarget.Actor, MissileDirection.None, MissileFields.OwnedAmmo | MissileFields.Outcome),
+            new MissileRule(0x06BF, 0x0704, 0x070D, 0x0600503D, "PANEL-0600B131-0708", MissileSource.MessageOrigin, MissileTarget.None, MissileDirection.None, MissileFields.Ammo | MissileFields.Outcome),
+            new MissileRule(0x0715, 0x075F, 0x0768, 0x0600503D, "PANEL-0600B131-0763", MissileSource.None, MissileTarget.None, MissileDirection.None, MissileFields.OwnedAmmo | MissileFields.Outcome),
+            new MissileRule(0x0910, 0x094B, 0x0953, 0x0600503A, "PANEL-0600B131-094D", MissileSource.MessageOrigin, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
+            new MissileRule(0x095B, 0x0997, 0x099F, 0x0600503A, "PANEL-0600B131-0999", MissileSource.Attacker, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
+            new MissileRule(0x09D6, 0x0A11, 0x0A19, 0x0600503A, "PANEL-0600B131-0A12", MissileSource.MessageOrigin, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
+            new MissileRule(0x0A21, 0x0A5D, 0x0A65, 0x0600503A, "PANEL-0600B131-0A5E", MissileSource.Attacker, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
+            new MissileRule(0x0B10, 0x0B6C, 0x0B74, 0x0600503A, "PANEL-0600B131-0B6C", MissileSource.MessageOrigin, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
+            new MissileRule(0x0B7C, 0x0BD8, 0x0BE0, 0x0600503A, "PANEL-0600B131-0BD8", MissileSource.Attacker, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
+            new MissileRule(0x0C34, 0x0C90, 0x0C98, 0x0600503A, "PANEL-0600B131-0C8A", MissileSource.MessageOrigin, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
+            new MissileRule(0x0CA0, 0x0CFC, 0x0D04, 0x0600503A, "PANEL-0600B131-0CF6", MissileSource.Attacker, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
+            new MissileRule(0x11C7, 0x126B, 0x1274, 0x0600503A, "PANEL-0600B131-1266", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x127F, 0x1305, 0x130E, 0x0600503A, "PANEL-0600B131-1300", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Outcome),
+            new MissileRule(0x1319, 0x13AC, 0x13B5, 0x0600503A, "PANEL-0600B131-13A7", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x13F4, 0x14C3, 0x14D1, 0x0600503A, "PANEL-0600B131-14C3", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
+            new MissileRule(0x14DC, 0x158B, 0x1599, 0x0600503A, "PANEL-0600B131-158B", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Penetrations | MissileFields.Damage),
+            new MissileRule(0x15B6, 0x15F5, 0x15FE, 0x0600503A, "PANEL-0600B131-15F0", MissileSource.MessageOrigin, MissileTarget.None, MissileDirection.OwnerTowardDefender, MissileFields.None),
+            new MissileRule(0x1614, 0x16D2, 0x16E0, 0x0600503A, "PANEL-0600B131-16D2", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
+            new MissileRule(0x16FD, 0x1715, 0x171E, 0x0600503A, "PANEL-0600B131-1710", MissileSource.None, MissileTarget.None, MissileDirection.OwnerTowardDefender, MissileFields.None),
+            new MissileRule(0x174B, 0x17B1, 0x17BA, 0x0600503A, "PANEL-0600B131-17AC", MissileSource.MessageOrigin, MissileTarget.None, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x17C5, 0x1805, 0x180E, 0x0600503A, "PANEL-0600B131-1800", MissileSource.None, MissileTarget.None, MissileDirection.None, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x1824, 0x189E, 0x18A7, 0x0600503A, "PANEL-0600B131-1899", MissileSource.Owner, MissileTarget.None, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x18B6, 0x1913, 0x191C, 0x0600503A, "PANEL-0600B131-190E", MissileSource.None, MissileTarget.None, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x193A, 0x19CA, 0x19D3, 0x0600503A, "PANEL-0600B131-19C5", MissileSource.MessageOrigin, MissileTarget.None, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
+            new MissileRule(0x19E2, 0x1A67, 0x1A70, 0x0600503A, "PANEL-0600B131-1A62", MissileSource.None, MissileTarget.None, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
+            new MissileRule(0x1A86, 0x1B28, 0x1B31, 0x0600503A, "PANEL-0600B131-1B23", MissileSource.Owner, MissileTarget.None, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
+            new MissileRule(0x1B40, 0x1BC5, 0x1BCE, 0x0600503A, "PANEL-0600B131-1BC0", MissileSource.None, MissileTarget.None, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
+            new MissileRule(0x1C08, 0x1CAC, 0x1CB5, 0x0600503A, "PANEL-0600B131-1CA7", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x1CC4, 0x1D62, 0x1D6B, 0x0600503A, "PANEL-0600B131-1D5D", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x1D81, 0x1E38, 0x1E41, 0x0600503A, "PANEL-0600B131-1E33", MissileSource.Owner, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x1E50, 0x1EEE, 0x1EF7, 0x0600503A, "PANEL-0600B131-1EE9", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x1F15, 0x1FE4, 0x1FED, 0x0600503A, "PANEL-0600B131-1FDF", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
+            new MissileRule(0x1FFC, 0x20C4, 0x20CD, 0x0600503A, "PANEL-0600B131-20BF", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
+            new MissileRule(0x20E3, 0x21C4, 0x21CD, 0x0600503A, "PANEL-0600B131-21BF", MissileSource.Owner, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
+            new MissileRule(0x21DC, 0x22A4, 0x22AD, 0x0600503A, "PANEL-0600B131-229F", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
+            new MissileRule(0x2321, 0x23C5, 0x23CE, 0x0600503A, "PANEL-0600B131-23C0", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x23D9, 0x2473, 0x247C, 0x0600503A, "PANEL-0600B131-246E", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x2487, 0x251A, 0x2523, 0x0600503A, "PANEL-0600B131-2515", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x254C, 0x25FE, 0x260C, 0x0600503A, "PANEL-0600B131-25FE", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations),
+            new MissileRule(0x2617, 0x26D3, 0x26E1, 0x0600503A, "PANEL-0600B131-26D3", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations),
+            new MissileRule(0x270B, 0x274A, 0x2753, 0x0600503A, "PANEL-0600B131-2745", MissileSource.MessageOrigin, MissileTarget.None, MissileDirection.OwnerTowardDefender, MissileFields.None),
+            new MissileRule(0x2769, 0x280A, 0x2818, 0x0600503A, "PANEL-0600B131-280A", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations),
+            new MissileRule(0x2835, 0x284D, 0x2856, 0x0600503A, "PANEL-0600B131-2848", MissileSource.None, MissileTarget.None, MissileDirection.OwnerTowardDefender, MissileFields.None),
+            new MissileRule(0x2883, 0x28E9, 0x28F2, 0x0600503A, "PANEL-0600B131-28E4", MissileSource.MessageOrigin, MissileTarget.None, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x2901, 0x295F, 0x2968, 0x0600503A, "PANEL-0600B131-295A", MissileSource.None, MissileTarget.None, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x297B, 0x29BA, 0x29C3, 0x0600503A, "PANEL-0600B131-29B5", MissileSource.Owner, MissileTarget.None, MissileDirection.None, MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x29D2, 0x2A30, 0x2A39, 0x0600503A, "PANEL-0600B131-2A2B", MissileSource.None, MissileTarget.None, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x2A54, 0x2AB3, 0x2ABC, 0x0600503A, "PANEL-0600B131-2AAE", MissileSource.MessageOrigin, MissileTarget.None, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations),
+            new MissileRule(0x2ACB, 0x2B36, 0x2B3F, 0x0600503A, "PANEL-0600B131-2B31", MissileSource.None, MissileTarget.None, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations),
+            new MissileRule(0x2B52, 0x2B96, 0x2B9F, 0x0600503A, "PANEL-0600B131-2B91", MissileSource.Owner, MissileTarget.None, MissileDirection.None, MissileFields.Critical | MissileFields.Penetrations),
+            new MissileRule(0x2BAE, 0x2C19, 0x2C22, 0x0600503A, "PANEL-0600B131-2C14", MissileSource.None, MissileTarget.None, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations),
+            new MissileRule(0x2C5C, 0x2CCE, 0x2CD7, 0x0600503A, "PANEL-0600B131-2CC9", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x2CE6, 0x2D85, 0x2D8E, 0x0600503A, "PANEL-0600B131-2D80", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x2DA4, 0x2E2A, 0x2E33, 0x0600503A, "PANEL-0600B131-2E25", MissileSource.Owner, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x2E42, 0x2EE1, 0x2EEA, 0x0600503A, "PANEL-0600B131-2EDC", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x2F08, 0x2F87, 0x2F90, 0x0600503A, "PANEL-0600B131-2F82", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Critical | MissileFields.Penetrations),
+            new MissileRule(0x2F9F, 0x304B, 0x3054, 0x0600503A, "PANEL-0600B131-3046", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations),
+            new MissileRule(0x306A, 0x30FD, 0x3106, 0x0600503A, "PANEL-0600B131-30F8", MissileSource.Owner, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Critical | MissileFields.Penetrations),
+            new MissileRule(0x3115, 0x31C1, 0x31CA, 0x0600503A, "PANEL-0600B131-31BC", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations),
         };
         internal static readonly string[] TargetingKeys =
         {
@@ -10696,7 +10561,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using HarmonyLib;
     using XRL;
     using XRL.CharacterBuilds.Qud;
-    using XRL.CharacterBuilds.Qud.UI;
     using XRL.Language;
     using XRL.World.Parts.Mutation;
 
@@ -10728,17 +10592,19 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch]
     internal static class MutationVariantDisplayPatch
     {
-        private static readonly MethodInfo GameMenu = AccessTools.Method(typeof(BaseMutation), nameof(BaseMutation.SelectVariant));
+        // 2.0.213: SelectVariant (in game) and SelectVariantAsync (character creation) both build the picker in
+        // SelectVariantInternal; its async branch reopens the picker from a closure that has its own "Choose variant".
+        private static readonly MethodInfo GameMenu = AccessTools.DeclaredMethod(typeof(BaseMutation), "SelectVariantInternal");
+        private static readonly MethodInfo AsyncMenu = typeof(BaseMutation).GetNestedTypes(AccessTools.all)
+            .SelectMany(type => type.GetMethods(AccessTools.allDeclared))
+            .FirstOrDefault(method => method.Name.StartsWith("<SelectVariantInternal>b__", System.StringComparison.Ordinal));
         private static readonly MethodInfo Display = AccessTools.Method(typeof(BaseMutation), "GetDisplayName",
             new[] { AccessTools.Inner(typeof(BaseMutation), "DisplayNameRequest") });
-        private static readonly MethodInfo Chargen = AccessTools.Method(typeof(QudMutationsModuleWindow),
-            nameof(QudMutationsModuleWindow.SelectVariant));
-        private static readonly MethodInfo ChargenMenu = AccessTools.AsyncMoveNext(Chargen);
         private static readonly MethodInfo OriginalName = AccessTools.Method(typeof(BaseMutation),
             nameof(BaseMutation.GetVariantName), new[] { typeof(string) });
 
         private static IEnumerable<MethodBase> TargetMethods()
-            => new[] { GameMenu, Display, ChargenMenu }.Where(method => method != null);
+            => new[] { GameMenu, AsyncMenu, Display }.Where(method => method != null);
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
@@ -10746,10 +10612,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var names = code.Where(instruction => instruction.Calls(OriginalName)).ToArray();
             bool IsTitle(CodeInstruction instruction) => instruction.opcode == OpCodes.Ldstr &&
                 instruction.operand as string == "Choose variant";
-            int title = original == GameMenu ? code.FindIndex(IsTitle) : -1;
-            if (names.Length != (original == Display ? 2 : 1) || (original == GameMenu &&
-                (title < 0 || code.Count(IsTitle) != 1)))
-                return code;
+            bool menu = original == GameMenu || original == AsyncMenu;
+            int title = menu ? code.FindIndex(IsTitle) : -1;
+            int expected = original == Display ? 2 : original == GameMenu ? 1 : 0;
+            if (names.Length != expected || (menu && (title < 0 || code.Count(IsTitle) != 1)))
+                return PatchHealth.Fail(code, nameof(MutationVariantDisplayPatch), original,
+                    $"GetVariantName calls {names.Length} (want {expected}), title {title}");
 
             var adapter = AccessTools.Method(typeof(MutationVariantText), nameof(MutationVariantText.Name));
             foreach (var instruction in names)
@@ -10788,16 +10656,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     {
         private static string EntryName(MutationEntry entry) => QuestText.IsChinese ? entry.GetDisplayName(false) : entry.Name;
 
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
-            var name = AccessTools.Field(typeof(IPartEntry), nameof(IPartEntry.Name));
+            // 2.0.213 declares Name on NamedBlueprint; the field must be resolved there to compare equal.
+            var name = AccessTools.DeclaredField(typeof(XRL.Blueprints.NamedBlueprint), nameof(XRL.Blueprints.NamedBlueprint.Name));
             var fields = code.Where(instruction => instruction.LoadsField(name)).ToArray();
-            if (fields.Length == 1)
-            {
-                fields[0].opcode = OpCodes.Call;
-                fields[0].operand = AccessTools.Method(typeof(MutationRowDisplayPatch), nameof(EntryName));
-            }
+            if (fields.Length != 1)
+                return PatchHealth.Fail(code, nameof(MutationRowDisplayPatch), original, "entry Name loads: " + fields.Length);
+            fields[0].opcode = OpCodes.Call;
+            fields[0].operand = AccessTools.Method(typeof(MutationRowDisplayPatch), nameof(EntryName));
             return code;
         }
     }
@@ -10870,21 +10738,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static BaseMutation Generic(MutationEntry entry, string variant)
             => QuestText.IsChinese && entry == null ? null : Mutations.GetGenericMutation(entry, variant);
 
-        private static string Name(MutationEntry entry) => QuestText.IsChinese ? entry.GetDisplayName() : entry.Name;
-
+        // The entry-name fallback in the same getter is translated by MutationRowDisplayPatch.
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
             var generic = AccessTools.DeclaredMethod(typeof(Mutations), nameof(Mutations.GetGenericMutation),
                 new[] { typeof(MutationEntry), typeof(string) });
-            var name = AccessTools.Field(typeof(MutationEntry), nameof(MutationEntry.Name));
             foreach (var op in instructions)
             {
-                if (op.LoadsField(name) || op.Calls(generic))
-                {
-                    op.opcode = OpCodes.Call;
-                    op.operand = AccessTools.DeclaredMethod(typeof(MutationSelectionFallbackDisplayPatch),
-                        Equals(op.operand, name) ? nameof(Name) : nameof(Generic));
-                }
+                if (op.Calls(generic))
+                    op.operand = AccessTools.DeclaredMethod(typeof(MutationSelectionFallbackDisplayPatch), nameof(Generic));
                 yield return op;
             }
         }
@@ -11442,19 +11304,17 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class ClassicSkillDisplayPatch
     {
         private const string Scope = "QudL10n.Character.Skills";
-        private const string Loading = "Loading Skills.xml";
         private const string Ritual = "You don't have enough skill points.";
 
+        // 2.0.213 loads Skills.xml through the generic blueprint factory without a "Loading Skills.xml" status line.
         private static IEnumerable<MethodBase> TargetMethods()
         {
             yield return AccessTools.DeclaredMethod(typeof(SkillsAndPowersScreen), nameof(SkillsAndPowersScreen.Show));
             yield return AccessTools.DeclaredMethod(typeof(SkillsAndPowersScreen), nameof(SkillsAndPowersScreen.SelectNode));
-            yield return AccessTools.DeclaredPropertyGetter(typeof(SkillFactory), nameof(SkillFactory.Factory));
             yield return AccessTools.DeclaredMethod(typeof(WaterRitualLearnSkill), nameof(WaterRitualLearnSkill.HandleEvent), new[] { typeof(EnteredElementEvent) });
         }
 
-        internal static string Label(string raw) => ClassicInterfaceText.Find(raw == Loading ? "QudL10n.Character.Loading"
-            : "QudL10n.DialogueFaction.WaterRitual", raw) ?? raw;
+        internal static string Label(string raw) => ClassicInterfaceText.Find("QudL10n.DialogueFaction.WaterRitual", raw) ?? raw;
 
         internal static string RequirementName(IPartEntry entry)
             => QuestText.IsChinese ? entry is MutationEntry mutation ? mutation.GetDisplayName(false) : entry.GetDisplayName() : entry.Name;
@@ -11482,7 +11342,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             var code = instructions.ToList();
             var pack = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
-            var name = AccessTools.Field(typeof(IPartEntry), nameof(IPartEntry.Name));
+            var name = AccessTools.DeclaredField(typeof(XRL.Blueprints.NamedBlueprint), nameof(XRL.Blueprints.NamedBlueprint.Name));
             var prompt = AccessTools.Method(typeof(Popup), nameof(Popup.ShowYesNo));
             var host = typeof(ClassicSkillDisplayPatch);
             for (int index = 0; index < code.Count; index++)
@@ -11506,7 +11366,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     op.operand = AccessTools.DeclaredMethod(host, nameof(Purchase));
                 }
                 yield return op;
-                if (op.LoadsConstant(Loading) || op.LoadsConstant(Ritual))
+                if (op.LoadsConstant(Ritual))
                     yield return CodeInstruction.Call(host, nameof(Label));
             }
         }
@@ -13285,16 +13145,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     {
         private static string Display(IPartEntry entry) => QuestText.IsChinese ? entry.GetDisplayName() ?? entry.Name : entry.Name;
 
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
-            var name = AccessTools.Field(typeof(IPartEntry), nameof(IPartEntry.Name));
+            var name = AccessTools.DeclaredField(typeof(XRL.Blueprints.NamedBlueprint), nameof(XRL.Blueprints.NamedBlueprint.Name));
             var sites = code.Where(op => op.LoadsField(name)).ToArray();
-            if (sites.Length == 1)
-            {
-                sites[0].opcode = OpCodes.Call;
-                sites[0].operand = AccessTools.DeclaredMethod(typeof(ModernSkillPrerequisiteArchivePatch), nameof(Display));
-            }
+            if (sites.Length != 1)
+                return PatchHealth.Fail(code, nameof(ModernSkillPrerequisiteArchivePatch), original, "entry Name loads: " + sites.Length);
+            sites[0].opcode = OpCodes.Call;
+            sites[0].operand = AccessTools.DeclaredMethod(typeof(ModernSkillPrerequisiteArchivePatch), nameof(Display));
             return code;
         }
     }
@@ -17060,8 +16919,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             {
                 var format = AccessTools.DeclaredMethod(typeof(string), nameof(string.Format), new[] { typeof(string), typeof(object), typeof(object) });
                 var matches = code.Where(op => op.Calls(format)).ToArray();
-                if (matches.Length == 1)
-                    matches[0].operand = AccessTools.DeclaredMethod(host, nameof(RandomEffect));
+                if (matches.Length != 1)
+                    return PatchHealth.Fail(code, nameof(GameObjectUnitArchivePatch), original, "Format calls: " + matches.Length);
+                matches[0].operand = AccessTools.DeclaredMethod(host, nameof(RandomEffect));
                 return code;
             }
 
@@ -17069,25 +16929,26 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var joins = code.Where(op => op.Calls(concat)).ToArray();
             if (original.DeclaringType == typeof(GameObjectRelicUnit))
             {
-                if (joins.Length == 1)
-                    joins[0].operand = AccessTools.DeclaredMethod(host, nameof(RelicTier));
+                if (joins.Length != 1)
+                    return PatchHealth.Fail(code, nameof(GameObjectUnitArchivePatch), original, "Concat calls: " + joins.Length);
+                joins[0].operand = AccessTools.DeclaredMethod(host, nameof(RelicTier));
                 return code;
             }
 
-            var field = AccessTools.Field(typeof(IPartEntry), nameof(IPartEntry.Name));
+            var field = AccessTools.DeclaredField(typeof(XRL.Blueprints.NamedBlueprint), nameof(XRL.Blueprints.NamedBlueprint.Name));
             var names = code.Where(op => op.LoadsField(field)).ToArray();
-            if (joins.Length == 4 && names.Length == 3)
+            if (joins.Length != 4 || names.Length != 3)
+                return PatchHealth.Fail(code, nameof(GameObjectUnitArchivePatch), original,
+                    $"skill joins {joins.Length} (want 4), Name loads {names.Length} (want 3)");
+            var renderName = AccessTools.DeclaredMethod(host, nameof(SkillName));
+            foreach (var name in names)
             {
-                var renderName = AccessTools.DeclaredMethod(host, nameof(SkillName));
-                foreach (var name in names)
-                {
-                    name.opcode = OpCodes.Call;
-                    name.operand = renderName;
-                }
-                var renderSkill = AccessTools.DeclaredMethod(host, nameof(Skill));
-                foreach (var join in joins)
-                    join.operand = renderSkill;
+                name.opcode = OpCodes.Call;
+                name.operand = renderName;
             }
+            var renderSkill = AccessTools.DeclaredMethod(host, nameof(Skill));
+            foreach (var join in joins)
+                join.operand = renderSkill;
             return code;
         }
     }
@@ -18794,16 +18655,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return raw != null && QuestText.IsChinese ? entry.GetDisplayName() ?? raw : raw;
         }
 
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
-            var name = AccessTools.Field(typeof(IPartEntry), nameof(IPartEntry.Name));
+            var name = AccessTools.DeclaredField(typeof(XRL.Blueprints.NamedBlueprint), nameof(XRL.Blueprints.NamedBlueprint.Name));
             var sites = code.Where(op => op.LoadsField(name)).ToArray();
-            if (sites.Length == 1)
-            {
-                sites[0].opcode = System.Reflection.Emit.OpCodes.Call;
-                sites[0].operand = AccessTools.DeclaredMethod(typeof(SkillDisplayNameArchivePatch), nameof(Display));
-            }
+            if (sites.Length != 1)
+                return PatchHealth.Fail(code, nameof(SkillDisplayNameArchivePatch), original, "entry Name loads: " + sites.Length);
+            sites[0].opcode = System.Reflection.Emit.OpCodes.Call;
+            sites[0].operand = AccessTools.DeclaredMethod(typeof(SkillDisplayNameArchivePatch), nameof(Display));
             return code;
         }
     }
@@ -20986,8 +20846,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     {
         internal const string Scope = "QudL10n.WorldExploration.Visit";
         private const string ArchNouns = "QudL10n.RightPanelLog.RustedArchNoun";
-        private static readonly int[] VisitSites = { 0x01B1, 0x025F, 0x02E5, 0x038D, 0x047F, 0x04F4, 0x0569,
-            0x064F, 0x06D8, 0x07BE, 0x0833, 0x08A8, 0x091D, 0x0992, 0x0A07 };
+        // IL offsets in ZoneManager.SetActiveZone for 2.0.213.18.
+        private static readonly int[] VisitSites = { 0x01B8, 0x0267, 0x02EF, 0x0398, 0x048B, 0x0501, 0x0577,
+            0x065E, 0x06E8, 0x07CF, 0x0845, 0x08BB, 0x0931, 0x09A7, 0x0A1D };
 
         private static void Record(string text, string muralText, string gospelText, string aggregateWith,
             string category, MuralCategory muralCategory, MuralWeight muralWeight, string secretId, long time, bool revealed,
@@ -21026,13 +20887,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
 
         [HarmonyPriority(Priority.First)]
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator,
+            MethodBase original)
         {
             var code = instructions.ToList();
             int[] offsets = FixedNoticePatch.StockOffsets(code);
             var journal = AccessTools.Method(typeof(JournalAPI), nameof(JournalAPI.AddAccomplishment));
             int[] sites = VisitSites.Select(offset => Array.IndexOf(offsets, offset)).ToArray();
-            int years = Array.IndexOf(offsets, 0x0198);
+            int years = Array.IndexOf(offsets, 0x019F);
             var domainGetter = AccessTools.Method(typeof(GameObject), nameof(GameObject.GetMythicDomain));
             var nounGetter = AccessTools.Method(typeof(HistoricStringExpander), nameof(HistoricStringExpander.ExpandString),
                 new[] { typeof(string), typeof(Random) });
@@ -21045,16 +20907,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var year = generator.DeclareLocal(typeof(int));
             var playerName = generator.DeclareLocal(typeof(string));
             var captures = new[] {
-                (0x021A, domainGetter, domain), (0x036D, domainGetter, domain), (0x03D4, domainGetter, domain),
-                (0x03E4, nounGetter, noun), (0x05B9, monthGetter, month), (0x05C9, yearGetter, year),
-                (0x06B3, playerNameGetter, playerName), (0x0728, monthGetter, month), (0x0738, yearGetter, year),
+                (0x0222, domainGetter, domain), (0x0378, domainGetter, domain), (0x03E0, domainGetter, domain),
+                (0x03F0, nounGetter, noun), (0x05C8, monthGetter, month), (0x05D8, yearGetter, year),
+                (0x06C3, playerNameGetter, playerName), (0x0739, monthGetter, month), (0x0749, yearGetter, year),
             }.Select(c => (Index: Array.IndexOf(offsets, c.Item1), Method: c.Item2, Local: c.Item3)).ToArray();
             if (sites.Any(i => i < 0 || !code[i].Calls(journal) || !PlaceNameGenerationPatch.Unlabelled(code[i]))
                 || years < 0 || code[years].opcode != OpCodes.Ldloc_S
                 || captures.Any(c => c.Index < 0 || !code[c.Index].Calls(c.Method)
                     || c.Index + 1 >= code.Count || !PlaceNameGenerationPatch.Unlabelled(code[c.Index + 1])))
             {
-                foreach (var instruction in code)
+                foreach (var instruction in PatchHealth.Fail(code, nameof(ZoneVisitRecordPatch), original, "visit site offsets changed"))
                     yield return instruction;
                 yield break;
             }
@@ -23644,24 +23506,18 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Text.Attributes;
     using XRL.World.Text.Delegates;
 
-    [HarmonyPatch(typeof(CharacterStatusScreen), nameof(CharacterStatusScreen.HandleHighlightMutation))]
+    // 2.0.213 builds the "{{G|RANK level/max}}" line in BaseMutation.UpdateLine instead of the status screen.
+    [HarmonyPatch(typeof(BaseMutation), nameof(BaseMutation.UpdateLine))]
     internal static class MutationHighlightRankPatch
     {
-        private static string RankText(string format, object level)
-            => QuestText.IsChinese
-                ? Strings._T("CharacterStatusScreen MutationRankText", "{{G|RANK =level=/10}}")
-                    .SetArgument("level", level).ToString()
-                : string.Format(format, level);
+        private static readonly Regex Rank = new(@"^\{\{G\|RANK (\d+)/(\d+)\}\}$");
 
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        private static void Postfix(CharacterStatusLineData Data)
         {
-            var code = instructions.ToList();
-            int format = code.FindIndex(op => op.LoadsConstant("{{{{G|RANK {0}/10}}}}"));
-            var method = AccessTools.DeclaredMethod(typeof(string), nameof(string.Format), new[] { typeof(string), typeof(object) });
-            int call = format < 0 ? -1 : code.FindIndex(format + 1, op => op.Calls(method));
-            if (call > format && call <= format + 6 && code.FindLastIndex(op => op.Calls(method)) == call)
-                code[call].operand = AccessTools.DeclaredMethod(typeof(MutationHighlightRankPatch), nameof(RankText));
-            return code;
+            if (!QuestText.IsChinese || Data?.Rank == null || Rank.Match(Data.Rank) is not { Success: true } match)
+                return;
+            Data.Rank = Strings._T("CharacterStatusScreen MutationRankText", "{{G|RANK =level=/=max=}}")
+                .SetArgument("level", match.Groups[1].Value).SetArgument("max", match.Groups[2].Value).ToString();
         }
     }
 
@@ -25503,9 +25359,25 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             yield return AccessTools.DeclaredMethod(typeof(Gender), nameof(Gender.GetSummary), new[] { typeof(TextBuilder) });
             yield return AccessTools.DeclaredMethod(typeof(PronounSet), nameof(PronounSet.GetSummary), new[] { typeof(TextBuilder) });
             yield return AccessTools.DeclaredMethod(typeof(MinEvent), nameof(MinEvent.GetTopPoolCountReport));
+            // The compiler renumbers HandleWish lambdas between game versions, so find them by their literals.
             var callbacks = AccessTools.Inner(typeof(Wishing), "<>c");
-            foreach (int id in new[] { 19, 20, 29 })
-                yield return AccessTools.DeclaredMethod(callbacks, "<HandleWish>b__1_" + id);
+            foreach (var method in AccessTools.GetDeclaredMethods(callbacks))
+                if (method.Name.StartsWith("<HandleWish>", StringComparison.Ordinal)
+                    && WishCallback(PatchProcessor.GetOriginalInstructions(method), method) != null)
+                    yield return method;
+        }
+
+        private const string ShouldContain = "' should contain '";
+        private const string ShouldNotContain = "' shouldn't contain '";
+
+        // Returns the adapter for a HandleWish lambda: the containment-test mismatch reports or the important-object cell listing.
+        private static string WishCallback(List<CodeInstruction> code, MethodBase method)
+        {
+            if (code.Any(op => op.LoadsConstant(ShouldContain) || op.LoadsConstant(ShouldNotContain)))
+                return nameof(ContainmentMismatch);
+            var parameters = method.GetParameters();
+            return parameters.Length == 1 && parameters[0].ParameterType == typeof(GameObject) && code.Any(op => op.LoadsConstant(" at "))
+                ? nameof(CellObjects) : null;
         }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
@@ -25513,19 +25385,19 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var code = instructions.ToList();
             if (original.DeclaringType.DeclaringType == typeof(Wishing))
             {
-                bool cell = original.Name.EndsWith("_29", StringComparison.Ordinal);
+                string adapter = WishCallback(code, original);
+                bool cell = adapter == nameof(CellObjects);
                 var shape = cell ? new[] { typeof(string), typeof(string), typeof(string) } : new[] { typeof(string[]) };
                 var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), shape);
-                int call = code.FindIndex(op => op.Calls(concat));
-                if (call >= 0)
-                {
-                    bool positive = original.Name.EndsWith("_19", StringComparison.Ordinal);
-                    Rewrite(code, call, cell ? nameof(CellObjects) : nameof(ContainmentMismatch));
-                    var extra = cell ? new CodeInstruction(OpCodes.Ldarg_1) : new CodeInstruction(OpCodes.Ldc_I4, positive ? 6642 : 6643);
-                    extra.labels.AddRange(code[call].labels);
-                    code[call].labels.Clear();
-                    code.Insert(call, extra);
-                }
+                int call = adapter == null ? -1 : code.FindIndex(op => op.Calls(concat));
+                if (call < 0 || code.Count(op => op.Calls(concat)) != 1)
+                    return PatchHealth.Fail(code, nameof(WishReportDisplayPatch), original, "wish callback concat not found");
+                bool positive = code.Any(op => op.LoadsConstant(ShouldContain));
+                Rewrite(code, call, adapter);
+                var extra = cell ? new CodeInstruction(OpCodes.Ldarg_1) : new CodeInstruction(OpCodes.Ldc_I4, positive ? 6642 : 6643);
+                extra.labels.AddRange(code[call].labels);
+                code[call].labels.Clear();
+                code.Insert(call, extra);
                 return code;
             }
             if (original.DeclaringType == typeof(MinEvent))
@@ -26408,17 +26280,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static string StatChange(string format, object[] args)
         {
-            bool update = args.Length == 6;
-            string loc = update ? "014444" : format.StartsWith("DEBUG: NEW ", StringComparison.Ordinal) ? "014442" : "014443";
+            string loc = format.StartsWith("DEBUG: NEW ", StringComparison.Ordinal) ? "014442" : "014443";
             if (!TryFrame(loc, "Statement", out string frame))
                 return string.Format(format, args);
-            var text = frame.StartReplace().SetArgument("owner", args[0] ?? "", Silent: true)
-                .SetArgument("stat", StatName(args[1]?.ToString()), Silent: true).SetArgument("source", args[^1] ?? "", Silent: true);
-            if (update)
-                text.SetArgument("old", args[2], Silent: true).SetArgument("new", args[3], Silent: true).SetArgument("change", args[4], Silent: true);
-            else
-                text.SetArgument("amount", args[2], Silent: true);
-            return text.ToString();
+            return frame.StartReplace().SetArgument("owner", args[0] ?? "", Silent: true)
+                .SetArgument("stat", StatName(args[1]?.ToString()), Silent: true).SetArgument("source", args[^1] ?? "", Silent: true)
+                .SetArgument("amount", args[2], Silent: true).ToString();
         }
 
         private static IEnumerable<MethodBase> TargetMethods()
@@ -26429,7 +26296,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             yield return AccessTools.DeclaredMethod(typeof(StatWishHandler), nameof(StatWishHandler.ShowStatShifts));
             yield return AccessTools.DeclaredMethod(typeof(Statistic), nameof(Statistic.AddShift));
             yield return AccessTools.DeclaredMethod(typeof(Statistic), nameof(Statistic.RemoveShift));
-            yield return AccessTools.DeclaredMethod(typeof(Statistic), nameof(Statistic.UpdateShift));
         }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
@@ -26462,8 +26328,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     int heading = code.FindIndex(op => op.operand is string anchor && anchor.StartsWith("DEBUG: ", StringComparison.Ordinal)
                         && anchor.Contains("STAT SHIFT", StringComparison.Ordinal));
                     int site = heading < 0 ? -1 : code.FindIndex(heading + 1, op => op.Calls(format));
-                    if (site >= 0 && code[site + 1].Calls(emit))
-                        Replace(code, site, nameof(StatChange));
+                    if (site < 0 || !code[site + 1].Calls(emit))
+                        return PatchHealth.Fail(code, nameof(FactoryAndStatisticsDisplayPatch), original, "stat shift debug message not found");
+                    Replace(code, site, nameof(StatChange));
                     break;
             }
             return code;
@@ -29233,20 +29100,20 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var code = instructions.ToList();
             var rules = SpiceDisplayRules.Entries.Where(rule => rule.Method == original.MetadataToken).ToArray();
             if (rules.Length == 0)
-                return code;
+                return PatchHealth.Fail(code, nameof(ChronicleSpicePatch), original, "no rules for this method token");
             var stock = PatchProcessor.GetOriginalInstructions(original);
             int[] offsets = FixedNoticePatch.StockOffsets(stock);
             int destination = rules[0].Destination;
             int[] expected = Enumerable.Range(0, stock.Count).Where(i => IsCall(stock[i], destination)).ToArray();
             int[] matches = Enumerable.Range(0, code.Count).Where(i => IsCall(code[i], destination)).ToArray();
             if (expected.Length != matches.Length || rules.Any(rule => rule.Destination != destination))
-                return code;
+                return PatchHealth.Fail(code, nameof(ChronicleSpicePatch), original, "spice call count changed");
             var edits = new List<(int Index, SpiceDisplayRule Rule)>();
             foreach (var rule in rules)
             {
                 int ordinal = Array.FindIndex(expected, index => offsets[index] == rule.Offset);
                 if (ordinal < 0)
-                    return code;
+                    return PatchHealth.Fail(code, nameof(ChronicleSpicePatch), original, $"no spice call at IL_{rule.Offset:X4}");
                 edits.Add((matches[ordinal], rule));
             }
             foreach (var (index, rule) in edits.OrderByDescending(edit => edit.Index))
@@ -30407,15 +30274,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             new SpiceDisplayRule(0x06004746, 0x06002148, 0x00AD, false, "XRL.Annals.CorruptAdministrator::Generate", "PANEL-0600449B-00AD", "LOC-017942", "spice.elements.entity@elements[random].practices.!random"),
             new SpiceDisplayRule(0x06004759, 0x06002148, 0x0410, false, "XRL.Annals.Marry::Generate", "PANEL-060044AE-0410", "LOC-017949", "spice.elements.$element.weddingConditions.!random"),
             new SpiceDisplayRule(0x0600475C, 0x06002148, 0x02AB, false, "XRL.Annals.MeetFaction::Generate", "PANEL-060044B1-02AB", "LOC-017950", "spice.professions.entity@profession.actions.!random"),
-            new SpiceDisplayRule(0x0600C859, 0x06002172, 0x004C, true, "XRL.World.Parts.Campfire::CookPresetMeal", "PANEL-0600BC5E-004C", "LOC-019644", "spice.cooking.ate.!random"),
-            new SpiceDisplayRule(0x0600C85C, 0x06002172, 0x07C0, true, "XRL.World.Parts.Campfire::CookFromIngredients", "PANEL-0600BC61-07C0", "LOC-019645", "spice.cooking.ate.!random"),
-            new SpiceDisplayRule(0x0600C85C, 0x06002172, 0x07F6, true, "XRL.World.Parts.Campfire::CookFromIngredients", "PANEL-0600BC61-07F6", "LOC-019646", "spice.cooking.ate.!random"),
-            new SpiceDisplayRule(0x0600C85C, 0x06002172, 0x0C0A, true, "XRL.World.Parts.Campfire::CookFromIngredients", "PANEL-0600BC61-0C0A", "LOC-019647", "spice.cooking.ate.!random"),
-            new SpiceDisplayRule(0x0600C85C, 0x06002172, 0x0C40, true, "XRL.World.Parts.Campfire::CookFromIngredients", "PANEL-0600BC61-0C40", "LOC-019648", "spice.cooking.ate.!random"),
-            new SpiceDisplayRule(0x0600C85C, 0x06002172, 0x0D4D, true, "XRL.World.Parts.Campfire::CookFromIngredients", "PANEL-0600BC61-0D4D", "LOC-019649", "spice.cooking.ate.!random"),
-            new SpiceDisplayRule(0x0600C85C, 0x06002172, 0x0D89, true, "XRL.World.Parts.Campfire::CookFromIngredients", "PANEL-0600BC61-0D89", "LOC-019650", "spice.cooking.ate.!random"),
-            new SpiceDisplayRule(0x0600C85D, 0x06002172, 0x0616, true, "XRL.World.Parts.Campfire::CookFromRecipe", "PANEL-0600BC62-0616", "LOC-019651", "spice.cooking.ate.!random"),
-            new SpiceDisplayRule(0x0600C85D, 0x06002172, 0x0652, true, "XRL.World.Parts.Campfire::CookFromRecipe", "PANEL-0600BC62-0652", "LOC-019652", "spice.cooking.ate.!random"),
+            // Campfire offsets are for 2.0.213.18; the PANEL ids keep their 2.0.212 names as stable labels.
+            new SpiceDisplayRule(0x0600C859, 0x06002172, 0x002E, true, "XRL.World.Parts.Campfire::CookPresetMeal", "PANEL-0600BC5E-004C", "LOC-019644", "spice.cooking.ate.!random"),
+            new SpiceDisplayRule(0x0600C85C, 0x06002172, 0x07A0, true, "XRL.World.Parts.Campfire::CookFromIngredients", "PANEL-0600BC61-07C0", "LOC-019645", "spice.cooking.ate.!random"),
+            new SpiceDisplayRule(0x0600C85C, 0x06002172, 0x07D6, true, "XRL.World.Parts.Campfire::CookFromIngredients", "PANEL-0600BC61-07F6", "LOC-019646", "spice.cooking.ate.!random"),
+            new SpiceDisplayRule(0x0600C85C, 0x06002172, 0x0BEA, true, "XRL.World.Parts.Campfire::CookFromIngredients", "PANEL-0600BC61-0C0A", "LOC-019647", "spice.cooking.ate.!random"),
+            new SpiceDisplayRule(0x0600C85C, 0x06002172, 0x0C20, true, "XRL.World.Parts.Campfire::CookFromIngredients", "PANEL-0600BC61-0C40", "LOC-019648", "spice.cooking.ate.!random"),
+            new SpiceDisplayRule(0x0600C85C, 0x06002172, 0x0D0A, true, "XRL.World.Parts.Campfire::CookFromIngredients", "PANEL-0600BC61-0D4D", "LOC-019649", "spice.cooking.ate.!random"),
+            new SpiceDisplayRule(0x0600C85C, 0x06002172, 0x0D46, true, "XRL.World.Parts.Campfire::CookFromIngredients", "PANEL-0600BC61-0D89", "LOC-019650", "spice.cooking.ate.!random"),
+            new SpiceDisplayRule(0x0600C85D, 0x06002172, 0x05F6, true, "XRL.World.Parts.Campfire::CookFromRecipe", "PANEL-0600BC62-0616", "LOC-019651", "spice.cooking.ate.!random"),
+            new SpiceDisplayRule(0x0600C85D, 0x06002172, 0x0632, true, "XRL.World.Parts.Campfire::CookFromRecipe", "PANEL-0600BC62-0652", "LOC-019652", "spice.cooking.ate.!random"),
         };
     }
 }
@@ -31118,7 +30986,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 "Your {{sphynx|sphynx}} {{Y|salt}} is about to run out. Would you like to return to the start of your vision?"),
             (SwimmingTag, "XRL.World.Effects.Swimming::HandleEvent", 0x001F, "{{y|[{{B|swimming}}]}}"),
             (WadingTag, "XRL.World.Effects.Wading::HandleEvent", 0x001F, "{{y|[{{B|wading}}]}}"),
-            (0x0600950B, "XRL.World.Effects.Prone::Apply", 0x010D, "*knocked prone*"),
+            (0x0600950C, "XRL.World.Effects.Prone::Applied", 0x00B9, "*knocked prone*"),
             (RustedNameTag, "XRL.World.Effects.Rusted::HandleEvent", 0x0008, "[{{r|rusted}}]"),
             (0x060095E1, "XRL.World.Effects.Scintillating::Apply", 0x0055, "*scintillating*"),
             (CrackedNameTag, "XRL.World.Effects.ShatteredArmor::HandleEvent", 0x000F, "[{{r|cracked}}]"),
@@ -31132,8 +31000,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         };
 
         private static readonly (int Method, string Caller, int Offset, int ConcatOffset, string Prefix, string Suffix, string Key)[] CaptionSites = {
-            (ShatterArmor, "XRL.World.Effects.ShatterArmor::Apply", 0x019E, 0x0187, "*cleave (-", " AV)*", "ExistingArmorPenalty"),
-            (ShatterArmor, "XRL.World.Effects.ShatterArmor::Apply", 0x0214, 0x01FD, "*cleave (-", " AV)*", "NewArmorPenalty"),
+            (ShatterArmor, "XRL.World.Effects.ShatterArmor::Apply", 0x019F, 0x0188, "*cleave (-", " AV)*", "ExistingArmorPenalty"),
+            (ShatterArmor, "XRL.World.Effects.ShatterArmor::Apply", 0x0215, 0x01FE, "*cleave (-", " AV)*", "NewArmorPenalty"),
             (ShatterMentalArmor, "XRL.World.Effects.ShatterMentalArmor::Apply", 0x00D8, 0x00C6, "*psionic cleave (-", " MA)*", "ExistingMentalArmorPenalty"),
             (ShatterMentalArmor, "XRL.World.Effects.ShatterMentalArmor::Apply", 0x010D, 0x00FB, "*psionic cleave (-", " MA)*", "NewMentalArmorPenalty"),
             (ShatteredArmor, "XRL.World.Effects.ShatteredArmor::Apply", 0x012E, 0x0112, "*", " cracked*", "CrackedEquipment"),
@@ -31240,19 +31108,19 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 int index = Array.IndexOf(offsets, 0x006E);
                 if (index < 2 || !code[index].Calls(join) || !code[index - 2].LoadsConstant(RustedEquipSuffix)
                     || !code.Take(index).Any(op => op.LoadsConstant(RustedEquipPrefix)))
-                    return code;
+                    return PatchHealth.Fail(code, nameof(StatusFeedbackPatch), original, "rusted equip concat");
                 code[index].operand = AccessTools.Method(typeof(StatusFeedbackPatch), nameof(RustedEquipMessage));
             }
             if (original.MetadataToken == RealityContest)
             {
                 var popupYesNo = AccessTools.Method(typeof(Popup), nameof(Popup.ShowYesNo));
-                int sink = Array.IndexOf(offsets, 0x0201);
+                int sink = Array.IndexOf(offsets, 0x01EF);
                 int render = sink - 5;
                 if (render < 1 || !code[sink].Calls(popupYesNo)
                     || !code[render].Calls(AccessTools.Method(typeof(object), nameof(ToString), Type.EmptyTypes))
                     || !code.Take(render).Any(op => op.LoadsConstant(" chance of success. Do you want to try?"))
                     || !PlaceNameGenerationPatch.Unlabelled(code[render + 1]))
-                    return code;
+                    return PatchHealth.Fail(code, nameof(StatusFeedbackPatch), original, "reality contest ShowYesNo");
                 inserts.Add((render + 1, new[] { CodeInstruction.Call(typeof(StatusFeedbackPatch), nameof(TranslateRealityContest)) }));
             }
             if (original.MetadataToken is EngulfedMovement or EngulfedPosture)
@@ -31269,7 +31137,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     || !code[call].Calls(destination) || !code[joinIndex].Calls(join)
                     || !code[joinIndex - 1].LoadsConstant(".") || !PlaceNameGenerationPatch.Unlabelled(code[joinIndex + 1])
                     || !code.Skip(prefix).Take(joinIndex - prefix).Any(op => op.LoadsConstant(EngulfedPrefix)))
-                    return code;
+                    return PatchHealth.Fail(code, nameof(StatusFeedbackPatch), original, "engulfed concat");
                 inserts.Add((joinIndex + 1, new[] { CodeInstruction.LoadArgument(0),
                     new CodeInstruction(posture ? OpCodes.Ldc_I4_0 : OpCodes.Ldc_I4_1),
                     CodeInstruction.Call(typeof(StatusFeedbackPatch), nameof(EngulfedBlocked)) }));
@@ -31284,11 +31152,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     _ => particle,
                 };
                 if (call < 1 || !code[call].Calls(destination))
-                    return code;
+                    return PatchHealth.Fail(code, nameof(StatusFeedbackPatch), original, $"display sink 0x{rule.Offset:X4}");
                 int start = Math.Max(0, call - 10);
                 int[] anchors = Enumerable.Range(start, call - start).Where(i => code[i].LoadsConstant(rule.Raw)).ToArray();
                 if (anchors.Length != 1 || !PlaceNameGenerationPatch.Unlabelled(code[anchors[0] + 1]))
-                    return code;
+                    return PatchHealth.Fail(code, nameof(StatusFeedbackPatch), original, $"display anchor {rule.Raw}");
                 inserts.Add((anchors[0] + 1, new[] { new CodeInstruction(OpCodes.Call, translate) }));
             }
             var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
@@ -31296,12 +31164,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             {
                 int call = Array.IndexOf(offsets, rule.Offset);
                 if (call < 2 || !code[call].Calls(particle))
-                    return code;
+                    return PatchHealth.Fail(code, nameof(StatusFeedbackPatch), original, $"caption sink 0x{rule.Offset:X4}");
                 int anchor = Array.IndexOf(offsets, rule.ConcatOffset);
                 if (anchor < 6 || !code[anchor].Calls(concat) || !code[anchor - 1].LoadsConstant(rule.Suffix)
                     || !code.Skip(anchor - 6).Take(5).Any(op => op.LoadsConstant(rule.Prefix))
                     || !PlaceNameGenerationPatch.Unlabelled(code[anchor]))
-                    return code;
+                    return PatchHealth.Fail(code, nameof(StatusFeedbackPatch), original, $"caption concat 0x{rule.ConcatOffset:X4}");
                 captionConcats.Add(anchor);
                 inserts.Add((anchor, new[] { new CodeInstruction(OpCodes.Ldstr, rule.Key) }));
             }
@@ -31314,7 +31182,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 if (call < 4 || !code[call].Calls(log) || !code[call - 2].LoadsConstant('R') || !code[call - 1].LoadsConstant(1L)
                     || !code[call - 3].Calls(pair) || !code[call - 4].LoadsConstant(" cracked.")
                     || !PlaceNameGenerationPatch.Unlabelled(code[call - 2]))
-                    return code;
+                    return PatchHealth.Fail(code, nameof(StatusFeedbackPatch), original, "cracked log");
                 inserts.Add((call - 2, new[] {
                     new CodeInstruction(OpCodes.Ldarg_1),
                     CodeInstruction.Call(typeof(StatusFeedbackPatch), nameof(CrackedLog)),
@@ -31327,7 +31195,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 int call = Array.IndexOf(offsets, 0x0082);
                 if (call < 2 || !code[call].Calls(log) || !code[call - 2].LoadsConstant('R')
                     || !code[call - 1].LoadsConstant(1L) || !PlaceNameGenerationPatch.Unlabelled(code[call - 2]))
-                    return code;
+                    return PatchHealth.Fail(code, nameof(StatusFeedbackPatch), original, "cripple log");
                 inserts.Add((call - 2, new[] {
                     new CodeInstruction(OpCodes.Ldarg_0),
                     new CodeInstruction(OpCodes.Ldfld, AccessTools.Field(typeof(Effect), nameof(Effect.Duration))),
@@ -32989,91 +32857,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             => NativeParameterReplacers.TextOrEmpty(NarrativeDisplayPatch.OwnedReference(text));
     }
 
-    [HarmonyPatch(typeof(Persuasion_Berate), nameof(Persuasion_Berate.HandleEvent), new[] { typeof(CommandEvent) })]
-    internal static class BerateRangeNoticePatch
-    {
-        private const string Prefix = "That is out of range! (";
-        private const string Suffix = " squares)";
-        private const string Scope = "QudL10n.LOC-014746";
-
-        internal static string Range(string prefix, string distance, string suffix)
-            => ClassicInterfaceText.Find(Scope, Prefix + "=range=" + Suffix) is string template
-                ? template.StartReplace().SetArgument("range", distance).ToString()
-                : string.Concat(prefix, distance, suffix);
-
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
-        {
-            var code = instructions.ToList();
-            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
-            var format = AccessTools.DeclaredMethod(typeof(int), nameof(ToString), Type.EmptyTypes);
-            var fail = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Fail), new[] { typeof(string) });
-            var maximum = AccessTools.DeclaredField(typeof(Persuasion_Berate), "VOCAL_RANGE");
-            int[] sites = Enumerable.Range(6, code.Count - 7).Where(i => code[i - 6].LoadsConstant(Prefix)
-                && code[i - 5].LoadsField(maximum) && code[i - 2].Calls(format)
-                && code[i - 1].LoadsConstant(Suffix) && code[i].Calls(concat) && code[i + 1].Calls(fail)).ToArray();
-            if (sites.Length == 1)
-                code[sites[0]].operand = AccessTools.DeclaredMethod(typeof(BerateRangeNoticePatch), nameof(Range));
-            return code;
-        }
-    }
-
-    [HarmonyPatch(typeof(Persuasion_MenacingStare), nameof(Persuasion_MenacingStare.PickStare))]
-    internal static class MenacingStareRangePatch
-    {
-        private const string Prefix = "That is out of range! (";
-
-        private static string Range(string original, int maximum)
-        {
-            string key = maximum == 1 ? "That is out of range! (=range= square)" : "That is out of range! (=range= squares)";
-            return ClassicInterfaceText.Find("QudL10n.LOC-014750", key) is string template
-                ? template.StartReplace().SetArgument("range", maximum).ToString() : original;
-        }
-
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
-        {
-            var code = instructions.ToList();
-            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
-            var fail = AccessTools.Method(typeof(GameObject), nameof(GameObject.Fail), new[] { typeof(string) });
-            int[] sites = Enumerable.Range(2, code.Count - 3).Where(i => code[i].Calls(concat) && code[i + 1].Calls(fail)
-                && code[i - 2].LoadsConstant(")") && code.Take(i).Count(op => op.LoadsConstant(Prefix)) == 1).ToArray();
-            if (sites.Length == 1)
-                code.InsertRange(sites[0] + 1, new[] { new CodeInstruction(OpCodes.Ldarg_3),
-                    CodeInstruction.Call(typeof(MenacingStareRangePatch), nameof(Range)) });
-            return code;
-        }
-    }
-
-    [HarmonyPatch(typeof(Persuasion_Proselytize), nameof(Persuasion_Proselytize.AttemptProselytization))]
-    internal static class AlreadyProselytizedNoticePatch
-    {
-        private const string Prefix = "You have already proselytized ";
-        private const string Key = "You have already proselytized =target.exactDefiniteName=.";
-
-        private static string Notice(string prefix, string nativeName, string suffix)
-        {
-            string template = ClassicInterfaceText.Find("QudL10n.LOC-014751", Key);
-            // The original call has already resolved the definite name and its display attributes.
-            return template == null ? string.Concat(prefix, nativeName, suffix)
-                : template.Replace("=target.exactDefiniteName", "=target", StringComparison.Ordinal)
-                    .StartReplace().SetArgument("target", nativeName).ToString();
-        }
-
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
-        {
-            var code = instructions.ToList();
-            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
-            var fail = AccessTools.Method(typeof(GameObject), nameof(GameObject.Fail), new[] { typeof(string) });
-            int start = code.FindIndex(op => op.LoadsConstant(Prefix));
-            if (start < 0 || code.Count(op => op.LoadsConstant(Prefix)) != 1)
-                return code;
-            int site = code.FindIndex(start + 1, op => op.Calls(concat));
-            if (site > start + 2 && site + 1 < code.Count && code[site - 1].LoadsConstant(".") && code[site + 1].Calls(fail)
-                && code[site - 2].operand is MethodInfo name && name.DeclaringType == typeof(GameObject) && name.Name == nameof(GameObject.t))
-                code[site].operand = AccessTools.DeclaredMethod(typeof(AlreadyProselytizedNoticePatch), nameof(Notice));
-            return code;
-        }
-    }
-
     [HarmonyPatch]
     internal static class MissingLimbsDisplayPatch
     {
@@ -33306,70 +33089,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
-    [HarmonyPatch(typeof(Cudgel_Slam), nameof(Cudgel_Slam.Cast))]
-    internal static class SlamImpactNoticePatch
-    {
-        private const string Scope = "QudL10n.RightPanelLog.SlamImpact";
-        private sealed class Impact
-        {
-            internal GameObject Target;
-            internal GameObject Attacker;
-            internal GameObject Weapon;
-            internal int Walls;
-            internal string Reason;
-        }
-        private static readonly ConditionalWeakTable<string, Impact> Sources = new();
-
-        internal static string Bind(string message, GameObject target, GameObject attacker, GameObject weapon, int walls, string reason)
-        {
-            if (!QuestText.IsChinese || string.IsNullOrEmpty(message))
-                return message;
-            string source = new string(message.ToCharArray());
-            Sources.Add(source, new Impact { Target = target, Attacker = attacker, Weapon = weapon, Walls = walls, Reason = reason });
-            return source;
-        }
-
-        internal static string DamageCause(GameObject target, string raw)
-        {
-            if (raw == null || !Sources.TryGetValue(raw, out var impact) || impact.Target != target)
-                return null;
-            string owner = impact.Attacker == target ? "自己的" : CombatNoticeText.Actor(impact.Attacker) + "的";
-            string walls = impact.Walls.ToString(CultureInfo.InvariantCulture);
-            return impact.Walls == 0 ? CharacterSheetText.Frame(Scope, "Direct", ("owner", owner))
-                : CharacterSheetText.Frame(Scope, "Wall", ("walls", impact.Walls == 1 ? "一"
-                    : impact.Walls == 2 ? "{{W|2}}" : "{{r|" + walls + "}}"));
-        }
-
-        internal static string Death(GameObject target, string raw, string reason)
-        {
-            if (raw == null || reason == null || !Sources.TryGetValue(raw, out var impact)
-                || impact.Target != target || !ReferenceEquals(impact.Reason, reason))
-                return null;
-            string attacker = impact.Attacker == target ? "自己" : CombatNoticeText.Actor(impact.Attacker);
-            string instrument = impact.Weapon == null ? "" : CharacterSheetText.Frame(Scope, "Weapon",
-                ("weapon", CombatNoticeText.Name(impact.Weapon)));
-            return CharacterSheetText.Frame(Scope, impact.Walls == 0 ? "Death" : "Death.Wall",
-                ("victim", CombatNoticeText.Actor(target)), ("attacker", attacker), ("weapon", instrument),
-                ("walls", impact.Walls.ToString(CultureInfo.InvariantCulture)));
-        }
-
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
-        {
-            var code = instructions.ToList();
-            var sites = Enumerable.Range(23, code.Count - 23)
-                .Where(i => code[i].operand is MethodInfo call && call.DeclaringType == typeof(GameObject)
-                    && call.Name == nameof(GameObject.TakeDamage) && call.GetParameters()[0].ParameterType == typeof(int)
-                    && code[i - 22].IsLdloc() && code[i - 22].LocalIndex() == 36
-                    && code[i - 21].LoadsConstant("Crushing") && code[i - 20].IsLdloc() && code[i - 20].LocalIndex() == 37
-                    && code[i - 17].IsLdloc() && code[i - 17].LocalIndex() == 14).ToArray();
-            if (sites.Length == 1 && PlaceNameGenerationPatch.Unlabelled(code[sites[0] - 21]))
-                code.InsertRange(sites[0] - 21, new[] { CodeInstruction.LoadLocal(28), CodeInstruction.LoadLocal(14),
-                    CodeInstruction.LoadLocal(4), CodeInstruction.LoadLocal(30), CodeInstruction.LoadLocal(37),
-                    CodeInstruction.Call(typeof(SlamImpactNoticePatch), nameof(Bind)) });
-            return code;
-        }
-    }
-
     [HarmonyPatch(typeof(FabricateFromSelf), "Activate")]
     internal static class FabricationNoticePatch
     {
@@ -33572,242 +33291,23 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
-    [HarmonyPatch(typeof(Persuasion_Berate), nameof(Persuasion_Berate.ApplyBerate))]
-    internal static class BerateFailureNoticePatch
-    {
-        private const string Scope = "QudL10n.Character.Berate";
-
-        private static string Format(string original, GameObject target, string key)
-            => ClassicInterfaceText.Find(Scope, key) is string text
-                ? text.StartReplace().SetArgument("target", NativeParameterReplacers.TextOrEmpty(CombatNoticeText.Name(target)), Silent: true).ToString() : original;
-
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
-        {
-            var code = instructions.ToList();
-            var fail = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Fail), new[] { typeof(string) });
-            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
-            var sites = new List<(int Index, int Target, string Key)>();
-            for (int i = 26; i < code.Count; i++)
-            {
-                if (!code[i].Calls(fail) || !code[i - 1].Calls(concat) || !PlaceNameGenerationPatch.Unlabelled(code[i])
-                    || code[i - 3].operand is not MethodInfo { Name: "t", DeclaringType: var owner } || owner != typeof(GameObject)
-                    || !code[i - 25].IsLdloc())
-                    continue;
-                string key = (code[i - 26].operand, code[i - 2].operand) switch
-                {
-                    ("{{r|You cannot berate ", " without a tongue.}}") => "Tongue",
-                    ("{{r|You cannot berate ", " while frozen.}}") => "Frozen",
-                    ("{{r|You cannot make telepathic contact with ", ".}}") => "Telepathy",
-                    _ => null,
-                };
-                if (key != null)
-                    sites.Add((i, code[i - 25].LocalIndex(), key));
-            }
-            if (sites.Select(site => site.Key).Distinct().Count() != 3 || sites.Count != 3)
-                return code;
-            foreach (var (index, target, key) in sites.AsEnumerable().Reverse())
-                code.InsertRange(index, new[] { CodeInstruction.LoadLocal(target), new CodeInstruction(OpCodes.Ldstr, key),
-                    CodeInstruction.Call(typeof(BerateFailureNoticePatch), nameof(Format)) });
-            return code;
-        }
-    }
-
-    [HarmonyPatch]
+    // 2.0.213 localizes the charge failures and every juke message itself (_T/_S); only the charge line picker label is still English.
+    [HarmonyPatch(typeof(Tactics_Charge), "PerformChargeInternal")]
     internal static class TacticsFailureDisplayPatch
     {
         private const string Charge = "QudL10n.RightPanelLog.ChargeActions";
-        private const string Juke = "QudL10n.CombatDamage.Feedback";
-        private static readonly string[] ChargeFailures = {
-            "You cannot charge while flying.", "You cannot charge while overburdened.",
-            "You cannot charge while in melee combat.", "You cannot charge a flying target.", "You must charge at a target!",
-        };
 
-        private static IEnumerable<MethodBase> TargetMethods() => new[] {
-            AccessTools.DeclaredMethod(typeof(Tactics_Charge), nameof(Tactics_Charge.PerformCharge)),
-            AccessTools.DeclaredMethod(typeof(Tactics_Juke), nameof(Tactics_Juke.HandleEvent), new[] { typeof(CommandEvent) }),
-        };
-
-        private static string ChargeFailure(string original) => ClassicInterfaceText.Find(Charge, original) ?? original;
-
-        private static string JukePicker(string original) => ClassicInterfaceText.Find(Juke, original) ?? original;
-
-        private static string ChargeRange(string original, int count, bool maximum)
-            => CharacterSheetText.Frame(Charge, maximum ? "MaximumRange" : "MinimumRange",
-                ("count", count.ToString(System.Globalization.CultureInfo.InvariantCulture))) ?? original;
-
-        private static string JukeOne(string prefix, string target, string suffix)
-            => CharacterSheetText.Frame(Juke, prefix == "You cannot juke into " ? "JukeSolid" : "JukeRooted",
-                ("target", CombatNoticeText.Reference(target))) ?? string.Concat(prefix, target, suffix);
-
-        private static string JukeBoth(string[] parts)
-            => CharacterSheetText.Frame(Juke, "JukeOccupied",
-                ("first", CombatNoticeText.Reference(parts[1])), ("second", CombatNoticeText.Reference(parts[3]))) ?? string.Concat(parts);
+        private static string Label(string original) => ClassicInterfaceText.Find(Charge, original) ?? original;
 
         [HarmonyPriority(Priority.First)]
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
-            var host = typeof(TacticsFailureDisplayPatch);
-            var fail = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.Fail), new[] { typeof(string) });
-            var pack = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
-            var three = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat),
-                new[] { typeof(string), typeof(string), typeof(string) });
-            var offsets = FixedNoticePatch.StockOffsets(code);
-            if (original.DeclaringType == typeof(Tactics_Juke))
-            {
-                foreach (var (offset, concat, hook) in new[] {
-                    (0x010B, three, nameof(JukeOne)), (0x01E6, three, nameof(JukeOne)), (0x026E, pack, nameof(JukeBoth)),
-                })
-                {
-                    int at = Array.IndexOf(offsets, offset);
-                    if (at >= 0 && code[at].Calls(concat) && code[at + 1].Calls(fail))
-                        code[at].operand = AccessTools.DeclaredMethod(host, hook);
-                }
-                int title = Array.IndexOf(offsets, 0x0064);
-                if (title >= 0 && code[title].LoadsConstant("Juke where?")
-                    && code[title + 2].Calls(AccessTools.DeclaredMethod(typeof(IComponent<GameObject>),
-                        nameof(IComponent<GameObject>.PickDirectionS), new[] { typeof(string), typeof(GameObject) })))
-                    code.Insert(title + 1, CodeInstruction.Call(host, nameof(JukePicker)));
-                return code;
-            }
-            var edits = new Dictionary<int, CodeInstruction[]>();
-            int label = Array.IndexOf(offsets, 0x00A4);
-            if (label >= 0 && code[label].LoadsConstant("Charge")
-                && code[label + 3].Calls(AccessTools.DeclaredMethod(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.PickLine))))
-                edits.Add(label + 1, new[] { CodeInstruction.Call(host, nameof(ChargeFailure)) });
-            for (int at = 1; at < code.Count; at++)
-            {
-                if (!code[at].Calls(fail) || !PlaceNameGenerationPatch.Unlabelled(code[at]))
-                    continue;
-                if (code[at - 1].opcode == OpCodes.Ldstr && code[at - 1].operand is string raw && ChargeFailures.Contains(raw))
-                    edits.Add(at, new[] { CodeInstruction.Call(host, nameof(ChargeFailure)) });
-                if (!code[at - 1].Calls(pack) || offsets[at - 1] is not (0x0120 or 0x0171))
-                    continue;
-                bool maximum = offsets[at - 1] == 0x0171;
-                edits.Add(at, new[] { CodeInstruction.LoadLocal(maximum ? 1 : 0),
-                    new CodeInstruction(maximum ? OpCodes.Ldc_I4_1 : OpCodes.Ldc_I4_0), CodeInstruction.Call(host, nameof(ChargeRange)) });
-            }
-            foreach (var edit in edits.OrderByDescending(edit => edit.Key))
-                code.InsertRange(edit.Key, edit.Value);
-            return code;
-        }
-    }
-
-    [HarmonyPatch]
-    internal static class MeleeAbilityNoticePatch
-    {
-        private const string Scope = "QudL10n.RightPanelLog.MeleeAbility";
-        private const int ShieldSlam = 0x0600D1E0;
-        private const int ShieldTarget = 0x0600D1E1;
-        private const int CudgelSlam = 0x0600D01D;
-        private static readonly (int Method, int Offset, int Arity, string Anchor, string Key)[] Sites = {
-            (ShieldSlam, 0x01AC, 0, "*resisted*", "Resisted"),
-            (ShieldSlam, 0x0206, 2, " your shield slam.", "ResistTarget"),
-            (ShieldSlam, 0x023E, 3, "You resist ", "ResistPlayer"),
-            (ShieldTarget, 0x0017, 0, "You must have a shield equipped to perform a shield slam.", "NeedsShield"),
-            (ShieldTarget, 0x003A, 0, "Shield Slam", "ShieldTitle"),
-            (ShieldTarget, 0x00FD, -1, " to shield slam ", "ShieldReach"),
-            (ShieldTarget, 0x010E, 0, "There's nothing there you can shield slam.", "NoShieldTarget"),
-            (ShieldTarget, 0x013D, 3, "You cannot shield slam ", "ShieldSelf"),
-            (CudgelSlam, 0x005C, 0, "Slam what?", "SlamTitle"),
-            (CudgelSlam, 0x0147, 3, "You cannot slam ", "CannotSlam"),
-            (CudgelSlam, 0x01D5, -1, " to slam ", "SlamReach"),
-            (CudgelSlam, 0x01E8, 0, "There's nothing there to slam.", "NoSlamTarget"),
-            (CudgelSlam, 0x0234, 0, "You have no weapon!", "NoWeapon"),
-            (CudgelSlam, 0x038B, 3, "Are you sure you want to slam ", "SlamSelf"),
-            (CudgelSlam, 0x0452, 3, "You aren't strong enough to slam through ", "NotStrongEnough"),
-            (CudgelSlam, 0x05EA, 2, " open.", "DoorOpen"),
-            (CudgelSlam, 0x0637, 3, "You aren't strong enough to slam through ", "NotStrongEnough"),
-        };
-
-        private static IEnumerable<MethodBase> TargetMethods()
-        {
-            yield return AccessTools.DeclaredMethod(typeof(Shield_Slam), nameof(Shield_Slam.Slam));
-            yield return AccessTools.DeclaredMethod(typeof(Shield_Slam), nameof(Shield_Slam.PerformShieldSlam));
-            yield return AccessTools.DeclaredMethod(typeof(Cudgel_Slam), nameof(Cudgel_Slam.Cast));
-        }
-
-        private static string Render(string original, string key, string name = "")
-            => QuestText.IsChinese && name != null && Strings.TryGetString(Scope, key, out string frame) && !string.IsNullOrEmpty(frame)
-                ? frame.StartReplace().SetArgument("target", CombatNoticeText.Reference(name), Silent: true).ToString() : original;
-
-        private static string Literal(string original, string key) => Render(original, key);
-
-        private static string Pair(string subject, string suffix, string key, GameObject target)
-        {
-            if (!QuestText.IsChinese)
-                return string.Concat(subject, suffix);
-            if (target != null)
-                return Render(string.Concat(subject, suffix), key, CreatureNoticeText.VisibleActor(target));
-            if (string.IsNullOrEmpty(subject))
-                return string.Concat(subject, suffix);
-            int last = subject.LastIndexOf(' ');
-            string name = last > 0 && subject[(last + 1)..] is "is" or "are" or "resist" or "resists" ? subject[..last] : null;
-            return Render(string.Concat(subject, suffix), key, name);
-        }
-
-        private static string Triple(string prefix, string name, string suffix, string key, GameObject target)
-        {
-            const string slam = " shield slam";
-            string original = string.Concat(prefix, name, suffix);
-            if (QuestText.IsChinese && key == "ResistPlayer")
-            {
-                if (target != null)
-                    return Render(original, key, NarrativeDisplayPatch.ArchiveActionActor(target));
-                if (name == null || !name.EndsWith(slam, StringComparison.Ordinal))
-                    return original;
-                name = name[..^slam.Length];
-            }
-            return Render(original, key, QuestText.IsChinese && target != null ? CreatureNoticeText.VisibleActor(target) : name);
-        }
-
-        private static string Several(string[] parts, string key, GameObject target) => Render(string.Concat(parts), key,
-            QuestText.IsChinese && target != null ? CreatureNoticeText.VisibleActor(target) : parts[1]);
-
-        [HarmonyPriority(Priority.First)]
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
-        {
-            var code = instructions.ToList();
-            int[] offsets = FixedNoticePatch.StockOffsets(code);
-            var edits = new List<(int Index, int Arity, string Key)>();
-            foreach (var site in Sites.Where(site => site.Method == original.MetadataToken))
-            {
-                int index = Array.IndexOf(offsets, site.Offset);
-                if (index < 0)
-                    return code;
-                var concat = site.Arity == 0 ? null : AccessTools.Method(typeof(string), nameof(string.Concat), site.Arity < 0
-                    ? new[] { typeof(string[]) } : Enumerable.Repeat(typeof(string), site.Arity).ToArray());
-                if (site.Arity == 0 ? !code[index].LoadsConstant(site.Anchor)
-                    : !code[index].Calls(concat) || !code.Take(index).Any(op => op.LoadsConstant(site.Anchor)))
-                    return code;
-                int insertion = site.Arity == 0 ? index + 1 : index;
-                if (!PlaceNameGenerationPatch.Unlabelled(code[insertion]))
-                    return code;
-                edits.Add((insertion, site.Arity, site.Key));
-            }
-
-            foreach (var edit in edits.OrderByDescending(row => row.Index))
-            {
-                string adapter = edit.Arity switch { -1 => nameof(Several), 0 => nameof(Literal), 2 => nameof(Pair), _ => nameof(Triple) };
-                var method = AccessTools.Method(typeof(MeleeAbilityNoticePatch), adapter);
-                if (edit.Arity == 0)
-                    code.Insert(edit.Index, new CodeInstruction(OpCodes.Call, method));
-                else
-                {
-                    code[edit.Index].operand = method;
-                    bool cudgelTarget = original.MetadataToken == CudgelSlam
-                        && edit.Key is "CannotSlam" or "SlamReach" or "NotStrongEnough" or "DoorOpen";
-                    if (edit.Key == "ResistPlayer")
-                        code.InsertRange(edit.Index, new[] {
-                            CodeInstruction.LoadArgument(0),
-                            new CodeInstruction(OpCodes.Callvirt, AccessTools.PropertyGetter(typeof(IPart), nameof(IPart.ParentObject))),
-                        });
-                    else
-                        code.Insert(edit.Index, new CodeInstruction(cudgelTarget ? OpCodes.Ldarg_3
-                            : edit.Key == "ResistTarget" ? OpCodes.Ldarg_1 : OpCodes.Ldnull));
-                }
-                code.Insert(edit.Index, new CodeInstruction(OpCodes.Ldstr, edit.Key));
-            }
+            int label = Array.IndexOf(FixedNoticePatch.StockOffsets(code), 0x00C0);
+            if (label < 0 || label + 3 >= code.Count || !code[label].LoadsConstant("Charge")
+                || !code[label + 3].Calls(AccessTools.DeclaredMethod(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.PickLine))))
+                return PatchHealth.Fail(code, nameof(TacticsFailureDisplayPatch), original, "PickLine label at 0x00C0");
+            code.Insert(label + 1, CodeInstruction.Call(typeof(TacticsFailureDisplayPatch), nameof(Label)));
             return code;
         }
     }
@@ -34470,7 +33970,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static string DamageSource(string raw, GameObject target, GameObject source, Damage damage,
             string damageType, bool fragment, Event request)
         {
-            string bound = SlamImpactNoticePatch.DamageCause(target, raw) ?? FabricationNoticePatch.DamageCause(raw);
+            string bound = FabricationNoticePatch.DamageCause(raw);
             string key = raw switch
             {
                 "from %t spores!" when damage.HasAttribute("Spores") => "Spores",
@@ -34879,16 +34379,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using XRL.World.Effects;
     using XRL.World.Parts;
     using XRL.World.Text;
-    using Cudgel_Conk = XRL.World.Parts.Skill.Cudgel_Conk;
-    using Cudgel_Backswing = XRL.World.Parts.Skill.Cudgel_Backswing;
-    using Cudgel_SmashUp = XRL.World.Parts.Skill.Cudgel_SmashUp;
 
     [HarmonyPatch(typeof(LongBladesCore), nameof(LongBladesCore.FireEvent))]
     internal static class LongBladeNoticePatch
     {
         private const string Scope = "QudL10n.RightPanelLog.LongBlades";
-        private static readonly int[] Labels = { 0x0154, 0x01AD, 0x0206, 0x02D4, 0x0308, 0x03DE, 0x03ED,
-            0x0659, 0x0698, 0x0849, 0x08A7, 0x08B6, 0x0AC5, 0x0EBB, 0x0F19, 0x0F28, 0x1026, 0x105F, 0x10BC, 0x10E8 };
+        private static readonly int[] Labels = { 0x0154, 0x01AD, 0x0206, 0x02D4, 0x0308, 0x0405, 0x0414,
+            0x0680, 0x06BF, 0x0870, 0x08CE, 0x08DD, 0x0AEC, 0x0EE3, 0x0F41, 0x0F50, 0x104E, 0x1087, 0x10E4, 0x1110 };
 
         private static bool Read(string key, out string frame)
         {
@@ -34933,14 +34430,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var labels = Labels.Select(offset => Array.IndexOf(offsets, offset)).ToHashSet();
             var routes = new (int Offset, string Handler, int TargetLocal, string Key, int Arity)[] {
                 (0x0070, nameof(Guard), -1, null, 2),
-                (0x0384, nameof(PlayerTarget), 7, "Blocked", 4),
-                (0x04C8, nameof(Interrupted), -1, null, 2),
-                (0x0569, nameof(PlayerTarget), 8, "Through", 4),
-                (0x05D5, nameof(Observed), 8, "Through", 1),
-                (0x098A, nameof(PlayerTarget), 20, "Through", 4),
-                (0x09F6, nameof(Observed), 20, "Through", 1),
-                (0x0BB9, nameof(Observed), -1, "AggressiveSwipe", 1),
-                (0x0D7C, nameof(Observed), -1, "DefensiveSwipe", 1),
+                (0x03AB, nameof(PlayerTarget), 7, "Blocked", 4),
+                (0x04EF, nameof(Interrupted), -1, null, 2),
+                (0x0590, nameof(PlayerTarget), 8, "Through", 4),
+                (0x05FC, nameof(Observed), 8, "Through", 1),
+                (0x09B1, nameof(PlayerTarget), 20, "Through", 4),
+                (0x0A1D, nameof(Observed), 20, "Through", 1),
+                (0x0BE0, nameof(Observed), -1, "AggressiveSwipe", 1),
+                (0x0DA3, nameof(Observed), -1, "DefensiveSwipe", 1),
             }.Select(route => (Index: Array.IndexOf(offsets, route.Offset), Route: route)).ToArray();
             var locals = original.GetMethodBody().LocalVariables;
             bool Concat(CodeInstruction op, int count)
@@ -34953,7 +34450,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                         || locals[route.Route.TargetLocal].LocalType != typeof(GameObject)))
                     || !PlaceNameGenerationPatch.Unlabelled(code[route.Index])))
             {
-                foreach (var op in code)
+                foreach (var op in PatchHealth.Fail(code, nameof(LongBladeNoticePatch), original, "label/concat offsets or target locals changed"))
                     yield return op;
                 yield break;
             }
@@ -34975,74 +34472,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 if (labels.Contains(i))
                     yield return CodeInstruction.Call(typeof(LongBladeNoticePatch), nameof(Label));
             }
-        }
-    }
-
-    [HarmonyPatch]
-    internal static class CudgelFollowupDisplayPatch
-    {
-        private const string Scope = "QudL10n.RightPanelLog.CudgelFollowup";
-
-        private static IEnumerable<MethodBase> TargetMethods() => new[] {
-            AccessTools.DeclaredMethod(typeof(Cudgel_Backswing), nameof(Cudgel_Backswing.FireEvent)),
-            AccessTools.DeclaredMethod(typeof(Cudgel_SmashUp), nameof(Cudgel_SmashUp.FireEvent)),
-            AccessTools.DeclaredMethod(typeof(Cudgel_SmashingUp), nameof(Cudgel_SmashingUp.FireEvent)),
-        };
-
-        private static string Backswing(string original, Event action, bool player)
-        {
-            string template = ClassicInterfaceText.Find(Scope, player ? "LOC-005311" : "LOC-005312");
-            if (template == null)
-                return original;
-            var builder = template.StartReplace().SetArgument("weapon",
-                CreatureNoticeText.VisibleName(action.GetGameObjectParameter("Weapon")), Silent: true);
-            if (!player)
-                builder.SetArgument("actor", CreatureNoticeText.VisibleActor(action.GetGameObjectParameter("Attacker")), Silent: true);
-            return builder.ToString();
-        }
-
-        private static string DemolishText(string original) => ClassicInterfaceText.Find(Scope, "LOC-005370") ?? original;
-
-        private static string Countdown(string original, Cudgel_SmashingUp effect)
-            => ClassicInterfaceText.Find(Scope, "LOC-002487") is string template
-                ? template.StartReplace().SetArgument("remaining", effect.Duration, Silent: true).ToString() : original;
-
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
-        {
-            var code = instructions.ToList();
-            if (original.DeclaringType == typeof(Cudgel_SmashUp))
-            {
-                var concat = AccessTools.Method(typeof(string), nameof(string.Concat),
-                    new[] { typeof(string), typeof(string), typeof(string) });
-                int site = code.FindIndex(op => op.LoadsConstant(" for demolition.}}"));
-                if (site >= 0 && site + 2 < code.Count && code[site + 1].Calls(concat)
-                    && PlaceNameGenerationPatch.Unlabelled(code[site + 2]))
-                    code.Insert(site + 2, CodeInstruction.Call(typeof(CudgelFollowupDisplayPatch), nameof(DemolishText)));
-                return code;
-            }
-            if (original.DeclaringType == typeof(Cudgel_SmashingUp))
-            {
-                var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
-                int site = code.FindIndex(op => op.LoadsConstant(" until you stop demolishing."));
-                if (site >= 0 && site + 2 < code.Count && code[site + 1].Calls(concat)
-                    && PlaceNameGenerationPatch.Unlabelled(code[site + 2]))
-                    code.InsertRange(site + 2, new[] { new CodeInstruction(OpCodes.Ldarg_0),
-                        CodeInstruction.Call(typeof(CudgelFollowupDisplayPatch), nameof(Countdown)) });
-                return code;
-            }
-
-            var output = AccessTools.Method(typeof(MessageQueue), nameof(MessageQueue.AddPlayerMessage),
-                new[] { typeof(string), typeof(char), typeof(bool) });
-            int[] sites = Enumerable.Range(0, code.Count - 2)
-                .Where(i => (code[i].LoadsConstant((int)'g') || code[i].LoadsConstant((int)'r'))
-                    && code[i + 1].LoadsConstant(1) && code[i + 2].Calls(output)).ToArray();
-            if (sites.Length != 2 || sites.Any(i => !PlaceNameGenerationPatch.Unlabelled(code[i])))
-                return code;
-            foreach (int i in sites.Reverse())
-                code.InsertRange(i, new[] { new CodeInstruction(OpCodes.Ldarg_1),
-                    new CodeInstruction(code[i].LoadsConstant((int)'g') ? OpCodes.Ldc_I4_1 : OpCodes.Ldc_I4_0),
-                    CodeInstruction.Call(typeof(CudgelFollowupDisplayPatch), nameof(Backswing)) });
-            return code;
         }
     }
 
@@ -35190,24 +34619,27 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch(typeof(Combat), "MeleeAttackWithWeaponInternal")]
     internal static class MeleeNoticePatch
     {
-        private static readonly int[] Interrupts = { 0x05C4, 0x08D5, 0x098E };
+        private static readonly int[] Interrupts = { 0x05BB, 0x08CC, 0x0985 };
         private static readonly (int Offset, string Id, bool Colored)[] Outcomes = {
-            (0x11C6, "LOC-002858", false), (0x19D9, "LOC-002860", true),
-            (0x1A4E, "LOC-002861", false), (0x1AF4, "LOC-002862", true),
-            (0x1B53, "LOC-002863", true), (0x1B9C, "LOC-002864", true),
-            (0x1BF1, "LOC-002865", false), (0x1C68, "LOC-002866", false), (0x1CB4, "LOC-002867", false),
+            (0x11BD, "LOC-002858", false), (0x19C7, "LOC-002860", true),
+            (0x1A3C, "LOC-002861", false), (0x1AC0, "LOC-002862", true),
+            (0x1B1F, "LOC-002863", true), (0x1B68, "LOC-002864", true),
+            (0x1BBD, "LOC-002865", false), (0x1C34, "LOC-002866", false), (0x1C80, "LOC-002867", false),
         };
+        private const int HitMessageOffset = 0x1766;
+        // 2.0.213 inserted a SkillEntry local at slot 9, so every slot from 9 on moved up by one.
+        private const byte Roll = 12, Critical = 14, Color = 55, HitEvent = 58, Builder = 60;
 
         [HarmonyPriority(Priority.First)]
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
             var locals = original.GetMethodBody()?.LocalVariables;
-            if (locals == null || locals.Count <= 59 || locals[1].LocalType != typeof(int)
-                || locals[5].LocalType != typeof(Damage) || locals[11].LocalType != typeof(int)
-                || locals[13].LocalType != typeof(bool) || locals[54].LocalType != typeof(string)
-                || locals[57].LocalType != typeof(Event) || locals[59].LocalType != typeof(TextBuilder))
-                return code;
+            if (locals == null || locals.Count <= Builder || locals[1].LocalType != typeof(int)
+                || locals[5].LocalType != typeof(Damage) || locals[Roll].LocalType != typeof(int)
+                || locals[Critical].LocalType != typeof(bool) || locals[Color].LocalType != typeof(string)
+                || locals[HitEvent].LocalType != typeof(Event) || locals[Builder].LocalType != typeof(TextBuilder))
+                return PatchHealth.Fail(code, nameof(MeleeNoticePatch), original, "local slots changed");
             var offsets = FixedNoticePatch.StockOffsets(code);
             int CallAt(int offset, MethodInfo to)
             {
@@ -35224,7 +34656,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var set = AccessTools.Method(typeof(Event), nameof(Event.SetParameter), new[] { typeof(string), typeof(string) });
             int[] interrupts = Interrupts.Select(offset => CallAt(offset, interrupt)).ToArray();
             int[] outcomes = Outcomes.Select(rule => CallAt(rule.Offset, rule.Colored ? colored : plain)).ToArray();
-            int hit = CallAt(0x1778, set);
+            int hit = CallAt(HitMessageOffset, set);
             var particle = AccessTools.Method(typeof(GameObject), nameof(GameObject.ParticleText),
                 new[] { typeof(string), typeof(char), typeof(bool), typeof(float), typeof(float) });
             var critical = Enumerable.Range(0, code.Count - 7).Where(i => code[i].LoadsConstant("*critical hit*")
@@ -35232,7 +34664,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (hit < 0 || !ValidHitBuilder(code, hit) || interrupts.Any(index => index < 0)
                 || outcomes.Any(index => index < 0 || !FixedNoticePatch.SimpleArgument(code[index - 2])
                     || !code[index - 1].LoadsConstant(1L)) || critical.Length != 1)
-                return code;
+                return PatchHealth.Fail(code, nameof(MeleeNoticePatch), original, "interrupt/outcome/hit-message sites changed");
 
             var boundInterrupt = AccessTools.Method(typeof(MeleeNoticeText), nameof(MeleeNoticeText.Interrupt));
             foreach (int i in interrupts)
@@ -35243,16 +34675,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 [critical[0] + 1] = new[] { CodeInstruction.Call(typeof(MeleeNoticeText), nameof(MeleeNoticeText.CriticalParticle)) },
                 [hit] = new[] {
                     new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldarg_1), new CodeInstruction(OpCodes.Ldarg_2),
-                    new CodeInstruction(OpCodes.Ldloc_S, (byte)13), new CodeInstruction(OpCodes.Ldloc_1),
-                    new CodeInstruction(OpCodes.Ldloc_S, (byte)5), new CodeInstruction(OpCodes.Ldloc_S, (byte)54),
-                    new CodeInstruction(OpCodes.Ldloc_S, (byte)11), new CodeInstruction(OpCodes.Call, remember),
+                    new CodeInstruction(OpCodes.Ldloc_S, Critical), new CodeInstruction(OpCodes.Ldloc_1),
+                    new CodeInstruction(OpCodes.Ldloc_S, (byte)5), new CodeInstruction(OpCodes.Ldloc_S, Color),
+                    new CodeInstruction(OpCodes.Ldloc_S, Roll), new CodeInstruction(OpCodes.Call, remember),
                 },
             };
             for (int i = 0; i < outcomes.Length; i++)
                 inserts.Add(outcomes[i] - 2, new[] {
                     new CodeInstruction(OpCodes.Ldstr, Outcomes[i].Id), new CodeInstruction(OpCodes.Ldarg_0),
                     new CodeInstruction(OpCodes.Ldarg_1), new CodeInstruction(OpCodes.Ldarg_2),
-                    new CodeInstruction(OpCodes.Ldloc_S, (byte)11), new CodeInstruction(OpCodes.Call, display),
+                    new CodeInstruction(OpCodes.Ldloc_S, Roll), new CodeInstruction(OpCodes.Call, display),
                 });
             foreach (var insert in inserts.OrderByDescending(item => item.Key))
                 code.InsertRange(insert.Key, insert.Value);
@@ -35260,8 +34692,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
 
         private static bool ValidHitBuilder(List<CodeInstruction> code, int i)
-            => code[i - 4].IsLdloc() && code[i - 4].LocalIndex() == 57 && code[i - 3].LoadsConstant("Message")
-                && code[i - 2].IsLdloc() && code[i - 2].LocalIndex() == 59
+            => code[i - 4].IsLdloc() && code[i - 4].LocalIndex() == HitEvent && code[i - 3].LoadsConstant("Message")
+                && code[i - 2].IsLdloc() && code[i - 2].LocalIndex() == Builder
                 && code[i - 1].Calls(AccessTools.Method(typeof(object), nameof(ToString), Type.EmptyTypes));
     }
 
@@ -35311,7 +34743,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class MeleeReachNoticePatch
     {
         [HarmonyPriority(Priority.First)]
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
             var offsets = FixedNoticePatch.StockOffsets(code);
@@ -35320,89 +34752,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     typeof(GameObject), typeof(GameObject), typeof(string) });
             var concat = AccessTools.Method(typeof(string), nameof(string.Concat),
                 new[] { typeof(string), typeof(string), typeof(string), typeof(string) });
-            int[] calls = { Array.IndexOf(offsets, 0x0071), Array.IndexOf(offsets, 0x00CB) };
+            int[] calls = { Array.IndexOf(offsets, 0x0071), Array.IndexOf(offsets, 0x00D8) };
             if (calls.Any(site => site < 8 || !code[site].Calls(emit) || !code[site - 8].Calls(concat)
                 || !code[site - 7].LoadsConstant(32L) || !PlaceNameGenerationPatch.Unlabelled(code[site - 7])))
-                return code;
+                return PatchHealth.Fail(code, nameof(MeleeReachNoticePatch), original, "cannot-reach/phase EmitMessage sites moved");
             for (int i = calls.Length - 1; i >= 0; i--)
                 code.InsertRange(calls[i] - 7, new[] {
                     new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldarg_1),
                     new CodeInstruction(i == 1 ? OpCodes.Ldc_I4_1 : OpCodes.Ldc_I4_0),
                     CodeInstruction.Call(typeof(MeleeNoticeText), nameof(MeleeNoticeText.BlockedReach)),
                 });
-            return code;
-        }
-    }
-
-    [HarmonyPatch(typeof(Cudgel_Conk), nameof(Cudgel_Conk.PerformConk))]
-    internal static class ConkNoticePatch
-    {
-        private const string Scope = "QudL10n.RightPanelLog.CudgelConk";
-        private const string MissingWeapon = "You must have a cudgel equipped in your primary hand to conk.";
-        private const string MissingTarget = "There's nothing there you can conk.";
-        private const string NoHead = " have anything like a head to conk.";
-
-        private static bool Read(string key, out string display)
-        {
-            display = null;
-            return QuestText.IsChinese && Strings.TryGetString(Scope, key, out display) && !string.IsNullOrEmpty(display);
-        }
-
-        private static string Failure(string original) => Read(original, out string display) ? display : original;
-        private static string DirectionTitle(string original) => Read("DirectionTitle", out string display) ? display : original;
-
-        private static string Headless(string original)
-        {
-            if (!Read("Headless", out string frame) || !original.EndsWith(NoHead, StringComparison.Ordinal))
-                return original;
-            string subject = original[..^NoHead.Length];
-            string verb = subject.EndsWith(" doesn't", StringComparison.Ordinal) ? " doesn't" : " don't";
-            if (!subject.EndsWith(verb, StringComparison.Ordinal))
-                return original;
-            string name = NarrativeDisplayPatch.Reference(NativeParameterReplacers.TextOrEmpty(subject[..^verb.Length].TrimEnd(',')));
-            return frame.StartReplace().SetArgument("target", name == "You" ? "你" : name, Silent: true).ToString();
-        }
-
-        private static string Confirm(string original, GameObject target, string location)
-        {
-            if (!Read("Self", out string frame) || NarrativeDisplayPatch.ConkHead(target, location, out _) is not string head)
-                return original;
-            return frame.StartReplace().SetArgument("head", head, Silent: true).ToString();
-        }
-
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
-        {
-            var code = instructions.ToList();
-            var location = AccessTools.Method(typeof(Cudgel_Conk), nameof(Cudgel_Conk.GetConkLocation));
-            var pick = AccessTools.Method(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.PickDirection), new[] { typeof(string), typeof(GameObject) });
-            var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
-            var concatArray = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
-            var yesNo = AccessTools.Method(typeof(Popup), nameof(Popup.ShowYesNo),
-                new[] { typeof(string), typeof(string), typeof(bool), typeof(DialogResult), typeof(Action<DialogResult>) });
-            int[] failures = Enumerable.Range(0, code.Count - 1).Where(i => code[i].LoadsConstant(MissingWeapon) || code[i].LoadsConstant(MissingTarget)).ToArray();
-            int direction = Enumerable.Range(0, code.Count - 2).Where(i => code[i].LoadsConstant("Conk")
-                && code[i + 1].opcode == OpCodes.Ldnull && code[i + 2].Calls(pick)).DefaultIfEmpty(-1).First();
-            int loc = code.FindIndex(op => op.Calls(location));
-            int headless = code.FindIndex(op => op.LoadsConstant(NoHead));
-            int prompt = code.FindIndex(op => op.LoadsConstant("Are you sure you want to conk "));
-            int yesNoSite = code.FindIndex(op => op.Calls(yesNo));
-            if (failures.Length != 2 || direction < 0 || loc < 1 || !code[loc - 1].IsLdloc() || !code[loc + 1].IsStloc()
-                || headless < 0 || !code[headless + 1].Calls(concat) || prompt <= headless || yesNoSite <= prompt)
-                return code;
-            int assemble = code.FindIndex(prompt, yesNoSite - prompt, op => op.Calls(concatArray));
-            if (assemble < 0 || new[] { headless + 2, assemble + 1, direction + 1 }.Concat(failures.Select(i => i + 1))
-                .Any(i => !PlaceNameGenerationPatch.Unlabelled(code[i])))
-                return code;
-            var sites = new List<(int Index, CodeInstruction[] Payload)> {
-                (assemble + 1, new[] { CodeInstruction.LoadLocal(code[loc - 1].LocalIndex()), CodeInstruction.LoadLocal(code[loc + 1].LocalIndex()),
-                    CodeInstruction.Call(typeof(ConkNoticePatch), nameof(Confirm)) }),
-                (headless + 2, new[] { CodeInstruction.Call(typeof(ConkNoticePatch), nameof(Headless)) }),
-                (direction + 1, new[] { CodeInstruction.Call(typeof(ConkNoticePatch), nameof(DirectionTitle)) }),
-            };
-            foreach (int i in failures)
-                sites.Add((i + 1, new[] { CodeInstruction.Call(typeof(ConkNoticePatch), nameof(Failure)) }));
-            foreach (var (index, payload) in sites.OrderByDescending(site => site.Index))
-                code.InsertRange(index, payload);
             return code;
         }
     }
@@ -35802,20 +35161,20 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 .SetArgument("chance", color + (below ? precision : chance) + "%" + color, Silent: true).ToString();
         }
 
-        private static IEnumerable<CodeInstruction> DisarmInstructions(List<CodeInstruction> code, int[] offsets)
+        private static IEnumerable<CodeInstruction> DisarmInstructions(List<CodeInstruction> code, int[] offsets, MethodBase original)
         {
-            int estimate = Array.IndexOf(offsets, 0x019C);
-            int name = Array.IndexOf(offsets, 0x01D0);
-            int interval = Array.IndexOf(offsets, 0x0200);
-            int producer = Array.IndexOf(offsets, 0x0270);
-            int display = Array.IndexOf(offsets, 0x027D);
+            int estimate = Array.IndexOf(offsets, 0x0189);
+            int name = Array.IndexOf(offsets, 0x01BD);
+            int interval = Array.IndexOf(offsets, 0x01ED);
+            int producer = Array.IndexOf(offsets, 0x025D);
+            int display = Array.IndexOf(offsets, 0x026A);
             if (estimate < 0 || name <= estimate || interval <= name || producer <= interval || display <= producer
                 || code[estimate].operand is not LocalBuilder color || code[interval].operand is not LocalBuilder precision
                 || code[name].operand is not MethodInfo { Name: "t" } getter || getter.DeclaringType != typeof(GameObject)
                 || !code[producer].Calls(AccessTools.Method(typeof(object), nameof(object.ToString)))
                 || !code[display].Calls(AccessTools.Method(typeof(Popup), nameof(Popup.ShowYesNo)))
                 || !PlaceNameGenerationPatch.Unlabelled(code[producer + 1]))
-                return code;
+                return PatchHealth.Fail(code, nameof(DeploymentPromptPatch), original, "disarm estimate prompt");
             code.InsertRange(producer + 1, new[] { CodeInstruction.LoadArgument(0), new CodeInstruction(OpCodes.Ldloc_2),
                 new CodeInstruction(OpCodes.Ldloc, precision), new CodeInstruction(OpCodes.Ldloc, color),
                 CodeInstruction.Call(typeof(DeploymentPromptPatch), nameof(DisarmPrompt)) });
@@ -35828,13 +35187,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var code = instructions.ToList();
             var offsets = FixedNoticePatch.StockOffsets(code);
             if (original.MetadataToken == Disarm)
-                return DisarmInstructions(code, offsets);
+                return DisarmInstructions(code, offsets, original);
             var matches = new List<int>();
             foreach (var site in Sites.Where(site => site.Method == original.MetadataToken))
             {
                 int index = Array.IndexOf(offsets, site.Offset);
                 if (index < 0 || !code[index].LoadsConstant(site.Raw))
-                    return code;
+                    return PatchHealth.Fail(code, nameof(DeploymentPromptPatch), original, $"literal 0x{site.Offset:X4}");
                 matches.Add(index);
             }
             bool turret = original.MetadataToken == Turret;
@@ -35844,7 +35203,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 int concat = Array.IndexOf(offsets, 0x00BD);
                 if (prefix < 0 || concat <= prefix || !code[prefix].LoadsConstant("Deploy ")
                     || !code[concat].Calls(AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) })))
-                    return code;
+                    return PatchHealth.Fail(code, nameof(DeploymentPromptPatch), original, "turret title concat");
                 code[concat].operand = AccessTools.Method(typeof(DeploymentPromptPatch), nameof(TurretTitle));
             }
             var translate = AccessTools.Method(typeof(DeploymentPromptPatch), turret ? nameof(TurretPrompt) : nameof(Translate));
@@ -36439,7 +35798,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             (0x1F, "Self"), (0x69, "Broken"), (0xAB, "Inoperable"),
             (0xBF, "You are already sitting down."), (0xD3, "You cannot do that while enclosed."),
             (0x13E, "OutOfReach"), (0x18C, "OutOfPhase"), (0x232, "CannotUnequip"),
-            (0x2AD, "CannotPlace"), (0x381, "BrokeSeat"),
+            (0x2AD, "CannotPlace"), (0x382, "BrokeSeat"),
         };
         private static readonly (int Offset, string Key)[] Stand = {
             (0x14, "You are not sitting down."), (0x62, "OtherSeat"),
@@ -36473,7 +35832,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (sites.Length != expected.Length || !stock.Select((op, i) => (op, i)).Where(row => row.op.Calls(fail))
                 .Select(row => offsets[row.i]).SequenceEqual(expected.Select(row => row.Offset))
                 || sites.Any(i => !PlaceNameGenerationPatch.Unlabelled(code[i])))
-                return code;
+                return PatchHealth.Fail(code, nameof(ChairInteractionDisplayPatch), original, "Fail call offsets");
             for (int index = sites.Length - 1; index >= 0; index--)
                 code.InsertRange(sites[index], new[] { new CodeInstruction(OpCodes.Ldarg_0),
                     new CodeInstruction(OpCodes.Ldstr, expected[index].Key),
@@ -36682,8 +36041,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private const string BlueprintFlavor = "HallelujahJeff.QudZh.FoodFlavor.";
         private const string DefaultFlavor = "That hits the spot!";
         private const string Unable = "You are unable to consume food.";
-        private const string Reluctant = "You're not hungry enough to bring ";
-        private const string ReluctantKey = "You're not hungry enough to bring =actor.itself= to eat that.";
         private const string VersionScope = "MainMenu Version Label";
         private const string VersionKey = "=marketing==postfix=\n{{K|build =core=}}";
         private const string BuildPrefix = "\n{{K|build ";
@@ -36723,7 +36080,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
 
         private static string NoStomach(string original) => Translate("QudL10n.ItemEquipment.Interaction.Food", Unable, original);
-        private static string NotHungry(string original) => Translate("QudL10n.LOC-014689", ReluctantKey, original);
 
         private static string VersionLabel(string original)
         {
@@ -36760,16 +36116,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             int join = meal < 0 ? -1 : code.FindIndex(meal + 1, op => op.Calls(concat));
             int flavor = code.FindIndex(op => op.LoadsField(AccessTools.Field(typeof(Food), nameof(Food.Message)))) + 1;
             int unable = code.FindIndex(op => op.LoadsConstant(Unable)) + 1;
-            int reluctance = code.FindIndex(op => op.LoadsConstant(Reluctant));
-            var concat3 = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
-            int refusal = reluctance < 0 ? -1 : code.FindIndex(reluctance + 1, op => op.Calls(concat3)) + 1;
-            if (join < 0 || new[] { join, flavor, unable, refusal }.Any(i => i <= 0 || !PlaceNameGenerationPatch.Unlabelled(code[i])))
-                return code;
+            // 2.0.213 moved the "not hungry enough" refusal to BeforeConsumeEvent as native _T("Food Consume Failure Gross").
+            if (join < 0 || new[] { join, flavor, unable }.Any(i => i <= 0 || !PlaceNameGenerationPatch.Unlabelled(code[i])))
+                return PatchHealth.Fail(code, nameof(FoodAndMenuDisplayPatch), original, "meal/flavor/unable anchors");
             code[join] = CodeInstruction.Call(host, nameof(Meal));
             var edits = new[] {
                 (flavor, new[] { new CodeInstruction(OpCodes.Ldarg_0), CodeInstruction.Call(host, nameof(RawFlavor)) }),
                 (unable, new[] { CodeInstruction.Call(host, nameof(NoStomach)) }),
-                (refusal, new[] { CodeInstruction.Call(host, nameof(NotHungry)) }),
             };
             foreach (var (index, codeToInsert) in edits.OrderByDescending(edit => edit.Item1))
                 code.InsertRange(index, codeToInsert);
@@ -38886,97 +38239,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 AccessTools.DeclaredMethod(typeof(FactionAdjectiveDisplayPatch), nameof(AddAdjective)));
     }
 
-    [HarmonyPatch(typeof(SpindleNegotiation), nameof(SpindleNegotiation.FireEvent), new[] { typeof(Event) })]
-    internal static class SpindleCouncilDisplayPatch
-    {
-        private const string Scope = "QudL10n.RightPanelLog.SpindleCouncil";
-        private const string Menu = "QudL10n.DialogueFaction.FirstCouncil";
-        private static readonly int[] MenuOffsets = { 0xB2, 0xBA, 0xC2, 0xCA, 0xD2, 0x12F, 0x211, 0x26C, 0x347, 0x3A2 };
-        private static readonly (int Output, string Key, bool Pieces)[] Notices = {
-            (0x449, "DelegateAddress", true),
-            (0x4DE, "Heirloom", true),
-            (0x504, "DelegateBetrayed", false),
-            (0x676, "Accuse", true),
-            (0x6BD, "React", true),
-        };
-
-        internal static string Choice(string original) => ClassicInterfaceText.Find(Menu, original) ?? original;
-
-        internal static string Join(string[] parts, string key)
-        {
-            string reason = key == "Accuse" ? NativeParameterReplacers.TextOrEmpty(parts[5]).TrimEnd('.', '。') : null;
-            string frame = ClassicInterfaceText.Find(Scope, reason is "缘由已无人记得" or "做了件如今已无人记得的事" ? "AccuseUnknown" : key);
-            if (frame == null)
-                return string.Concat(parts);
-            var message = frame.StartReplace();
-            if (key is "DelegateAddress" or "Heirloom")
-            {
-                message.SetArgument("faction", CombatNoticeText.Reference(parts[1]));
-                if (key == "DelegateAddress")
-                    message.SetArgument("address", NativeParameterReplacers.TextOrEmpty(parts[3]));
-                else
-                    message.SetArgument("heirloom", CombatNoticeText.Reference(parts[3]));
-            }
-            else
-            {
-                message.SetArgument("speaker", CombatNoticeText.Reference(parts[1]))
-                    .SetArgument("other", CombatNoticeText.Reference(parts[3]));
-                if (key == "Accuse")
-                    message.SetArgument("reason", reason);
-            }
-            return message.ToString();
-        }
-
-        internal static string Betrayal(string prefix, string faction, string suffix)
-            => CharacterSheetText.Frame(Scope, "DelegateBetrayed", ("faction", CombatNoticeText.Reference(faction)))
-                ?? string.Concat(prefix, faction, suffix);
-
-        [HarmonyPriority(Priority.Last)]
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
-        {
-            var code = instructions.ToList();
-            var stock = PatchProcessor.GetOriginalInstructions(original);
-            var offsets = FixedNoticePatch.StockOffsets(stock);
-            var show = AccessTools.Method(typeof(Popup), nameof(Popup.Show));
-            var stockPopups = Enumerable.Range(0, stock.Count).Where(i => stock[i].Calls(show)).ToArray();
-            var popups = Enumerable.Range(0, code.Count).Where(i => code[i].Calls(show)).ToArray();
-            if (stockPopups.Length != popups.Length)
-                return code;
-            var concatArray = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
-            var concatThree = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
-            var edits = new Dictionary<int, CodeInstruction>();
-            var replacements = new List<(int Index, MethodInfo Method)>();
-            foreach (var (output, key, pieces) in Notices)
-            {
-                int ordinal = Array.FindIndex(stockPopups, i => offsets[i] == output);
-                if (ordinal < 0)
-                    return code;
-                int at = popups[ordinal] - show.GetParameters().Length;
-                if (at < 0 || !code[at].Calls(pieces ? concatArray : concatThree) || !PlaceNameGenerationPatch.Unlabelled(code[at]))
-                    return code;
-                if (pieces)
-                    edits.Add(at, new CodeInstruction(OpCodes.Ldstr, key));
-                replacements.Add((at, AccessTools.Method(typeof(SpindleCouncilDisplayPatch), pieces ? nameof(Join) : nameof(Betrayal))));
-            }
-            var menu = MenuOffsets.Select(offset => Array.IndexOf(offsets, offset))
-                .Where(i => i >= 0 && stock[i].opcode == OpCodes.Ldstr).Select(i => (string)stock[i].operand).ToArray();
-            if (menu.Length != MenuOffsets.Length)
-                return code;
-            var choices = Enumerable.Range(0, code.Count - 1)
-                .Where(i => code[i].opcode == OpCodes.Ldstr && menu.Contains(code[i].operand as string)).ToArray();
-            if (!choices.Select(i => code[i].operand as string).SequenceEqual(menu)
-                || choices.Any(i => !PlaceNameGenerationPatch.Unlabelled(code[i + 1])))
-                return code;
-            foreach (int i in choices)
-                edits.Add(i + 1, CodeInstruction.Call(typeof(SpindleCouncilDisplayPatch), nameof(Choice)));
-            foreach (var (at, method) in replacements)
-                code[at].operand = method;
-            foreach (var edit in edits.OrderByDescending(pair => pair.Key))
-                code.Insert(edit.Key, edit.Value);
-            return code;
-        }
-    }
-
     [HarmonyPatch(typeof(WaterRitualBegin), nameof(WaterRitualBegin.HandleEvent), new[] { typeof(EnterElementEvent) })]
     internal static class WaterRitualFailurePatch
     {
@@ -39270,7 +38532,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 if (message > 0 && code[message].Calls(AccessTools.Method(typeof(GameText), nameof(GameText.StartReplace), new[] { typeof(string) })))
                     edits.Add((message, CodeInstruction.Call(host, nameof(MentalNarration)).MoveLabelsFrom(code[message])));
                 int name = At(0x8C);
-                if (name >= 0 && code[name].LoadsField(AccessTools.Field(typeof(IPartEntry), nameof(IPartEntry.Name))))
+                if (name >= 0 && code[name].LoadsField(AccessTools.DeclaredField(typeof(XRL.Blueprints.NamedBlueprint),
+                    nameof(XRL.Blueprints.NamedBlueprint.Name))))
                 {
                     edits.Add((name, CodeInstruction.LoadArgument(0).MoveLabelsFrom(code[name])));
                     code[name].opcode = OpCodes.Call;
@@ -39306,9 +38569,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         };
 
         private static readonly (int Offset, string Method, int Arity)[] Combinations = {
-            (0xE9, nameof(BookChoice), 4), (0x29A, nameof(Journal), 4),
-            (0x2F1, nameof(Mural), 1), (0x32D, nameof(Gospel), 1),
-            (0x3C6, nameof(Commentary), 4), (0x3EC, nameof(Experience), 3),
+            (0xF5, nameof(BookChoice), 4), (0x2A6, nameof(Journal), 4),
+            (0x2FD, nameof(Mural), 1), (0x339, nameof(Gospel), 1),
+            (0x3D2, nameof(Commentary), 4), (0x3F8, nameof(Experience), 3),
         };
 
         private static IEnumerable<MethodBase> TargetMethods()
@@ -39393,7 +38656,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var choices = Enumerable.Range(0, code.Count - 1).Where(i => code[i].opcode == OpCodes.Ldstr
                 && code[i].operand is string source && Fixed.Contains(source)).ToArray();
             if (choices.Length != (tag ? 1 : 3) || choices.Any(i => code[i + 1].blocks.Count != 0))
-                return code;
+                return PatchHealth.Fail(code, nameof(LibraryDonationDisplayPatch), original, "fixed choice literals");
             var updates = new List<(int Index, string Method)>();
             if (!tag)
                 foreach (var (offset, method, arity) in Combinations)
@@ -39402,7 +38665,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     var types = arity == 1 ? new[] { typeof(string[]) } : Enumerable.Repeat(typeof(string), arity).ToArray();
                     if (i < 0 || !code[i].Calls(AccessTools.Method(typeof(string), nameof(string.Concat), types))
                         || !PlaceNameGenerationPatch.Unlabelled(code[i]))
-                        return code;
+                        return PatchHealth.Fail(code, nameof(LibraryDonationDisplayPatch), original, $"{method} concat 0x{offset:X}");
                     updates.Add((i, method));
                 }
             foreach (var (index, method) in updates)
@@ -39824,7 +39087,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 "You make some progress repairing ", "RepairProgress"),
             (0x0600D347, nameof(Tinkering_Repair.RepairResultFailure), 0x0008, 0x0037, 0x0047, Form.Triple, nameof(Popup.Show),
                 "You can't figure out how to fix ", "RepairFailed"),
-            (CriticalFailure, nameof(Tinkering_Repair.RepairResultCriticalFailure), 0x006C, 0x007C, 0x00AC, Form.Broken, nameof(Popup.Show),
+            (CriticalFailure, nameof(Tinkering_Repair.RepairResultCriticalFailure), 0x006C, 0x007C, 0x00AD, Form.Broken, nameof(Popup.Show),
                 "You think you broke ", "Broken"),
             (0x0600C92D, nameof(Tinkering_Mine.DisarmingResultSuccess), 0x0009, 0x0038, 0x0048, Form.Triple, "EmitMessage",
                 "You disarm ", "Disarmed"),
@@ -39904,12 +39167,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 };
                 if (prefix < 0 || producer < prefix || sink <= producer || !code[prefix].LoadsConstant(site.Prefix)
                     || !code[sink].Calls(consumer))
-                    return code;
+                    return PatchHealth.Fail(code, nameof(RepairDisplayPatch), original, $"{site.Key} prefix/sink");
                 if (site.Shape != Form.Literal && !code[producer].Calls(site.Shape == Form.Sequence ? concatArray : concatThree))
-                    return code;
+                    return PatchHealth.Fail(code, nameof(RepairDisplayPatch), original, $"{site.Key} producer");
                 int insertion = site.Shape is Form.Triple or Form.Sequence ? producer : producer + 1;
                 if (!PlaceNameGenerationPatch.Unlabelled(code[insertion]))
-                    return code;
+                    return PatchHealth.Fail(code, nameof(RepairDisplayPatch), original, $"{site.Key} labelled");
                 changes.Add((producer, site.Shape, site.Key));
             }
             foreach (var (producer, shape, key) in changes.OrderByDescending(change => change.Producer))
@@ -43744,7 +43007,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class EitherOrPetNoticePatch
     {
         private static readonly int[] ExplodeOffsets =
-            { 0x77, 0xDB, 0x188, 0x23B, 0x36C, 0x45B, 0x48B, 0x5B8, 0x647, 0x67E, 0x6B5, 0x714 };
+            { 0x77, 0xDB, 0x188, 0x23B, 0x36C, 0x45B, 0x48B, 0x5B8, 0x648, 0x67F, 0x6B6, 0x715 }; // 2.0.213.18
 
         private static IEnumerable<MethodBase> TargetMethods()
         {
@@ -43792,7 +43055,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (!sites.Select(i => offsets[i]).SequenceEqual(expected)
                 || sites.Any(i => code[i - 2].opcode != OpCodes.Ldnull || code[i - 1].opcode != OpCodes.Ldc_I4_1
                     || !PlaceNameGenerationPatch.Unlabelled(code[i - 2])))
-                return code;
+                return PatchHealth.Fail(code, nameof(EitherOrPetNoticePatch), original, "AddPlayerMessage offsets changed");
             for (int index = sites.Length - 1; index >= 0; index--)
             {
                 int loc = trigger ? 4493 : 4494 + index;
@@ -44487,8 +43750,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
             var code = instructions.ToList();
-            var skill = AccessTools.Field(typeof(IPartEntry), nameof(IPartEntry.Name));
-            var snippet = AccessTools.Field(typeof(IPartEntry), nameof(IPartEntry.Snippet));
+            var skill = AccessTools.DeclaredField(typeof(XRL.Blueprints.NamedBlueprint), nameof(XRL.Blueprints.NamedBlueprint.Name));
+            var snippet = AccessTools.DeclaredField(typeof(IPartEntry), nameof(IPartEntry.Snippet));
             var lower = AccessTools.Method(typeof(string), nameof(string.ToLowerInvariant));
             var plural = AccessTools.Method(typeof(Grammar), nameof(Grammar.Pluralize), new[] { typeof(string) });
             var shortText = AccessTools.Field(typeof(Description), nameof(Description._Short));
@@ -44988,11 +44251,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (SunderCause(physics.ParentObject, request, raw) is Cause sunder)
             {
                 Causes.Add(physics, sunder);
-                return;
-            }
-            if (SlamImpactNoticePatch.Death(physics.ParentObject, request.GetStringParameter("Message"), raw) is string slam)
-            {
-                Causes.Add(physics, new Cause { Raw = raw, Display = slam, UseDisplayForJournal = true });
                 return;
             }
             if (request.GetStringParameter("Message") != "from %t explosion!"
