@@ -55,10 +55,10 @@
   <string Context="" ID="Minimum =minimum= from {{important|=genotype=}} =noun=" Value="最低 =minimum=（来自{{important|=genotype=}}=noun=）" QudL10nScoped="true" QudNativeContextless="true" />
   <string Context="Chargen Genotype Stat Bonus Source Description" ID="{{important|=genotype=}} =noun=" Value="{{important|=genotype=}}=noun=" QudL10nScoped="true" />
   <string Context="Chargen Genotype Breadcrumb" ID="Choose =genotype=" Value="选择=genotype=" QudL10nScoped="true" />
-  <string Context="" ID=":choose =genotype|lower=:" Value=":选择=genotype|lower=:" QudL10nScoped="true" QudNativeContextless="true" />
+  <string Context="" ID=":choose =genotype|lower=:" Value="：选择=genotype|lower=：" QudL10nScoped="true" QudNativeContextless="true" />
   <string Context="" ID="choose locomotive mode" Value="选择移动方式" QudL10nScoped="true" QudNativeContextless="true" />
   <string Context="" ID="locomotion" Value="移动方式" QudL10nScoped="true" QudNativeContextless="true" />
-  <string Context="" ID=":=locomotiontitle=:" Value=":=locomotiontitle=:" QudL10nScoped="true" QudNativeContextless="true" />
+  <string Context="" ID=":=locomotiontitle=:" Value="：=locomotiontitle=：" QudL10nScoped="true" QudNativeContextless="true" />
   <string Context="ApplyIberTraits Custom Chargen - Swimming" ID="Suffers no movement penalty for swimming" Value="游泳时没有移动惩罚" QudL10nScoped="true" />
   <string Context="ApplyIberTraits Custom Chargen - Maneuvers" ID="Can sprint and charge in deep water" Value="可以在深水中疾跑和冲锋" QudL10nScoped="true" />
   <string Context="Trait Forelegged" ID="=glyph:ChargenBullet= Forelegged: Armor worn on the forefeet averages its AV and DV separately from armor worn on the hindfeet." Value="=glyph:ChargenBullet= 前肢足：前足所穿护甲的护甲值和闪避值与后足护甲分开取平均值。" QudL10nScoped="true" />
@@ -73,7 +73,7 @@
   <string Context="Skill UI Console Collapsed" ID="[+] " Value="[+] " QudL10nScoped="true" />
   <string Context="BuyRandomMutation IrritableGenome" ID="=subject.The.name's= irritable genome acts up." Value="=subject.name=的易怒基因组发作了。" QudL10nScoped="true" />
   <string Context="BuyRandomMutation Gain Mutation" ID="=subject.Does:gain= gain =mutation.name=!" Value="=subject.name=获得了=mutation.name=！" QudL10nScoped="true" />
-  <string Context="Tinkering MissingLiquid" ID="=required.Cardinal.things:dram= of =liquid.name= =required.isplural:are:is= required, but you =amount.sign:::only= have =amount=!" Value="需要=required=特拉姆=liquid.name=，但你=amount.sign:::仅=有=amount=特拉姆！" QudL10nScoped="true" />
+  <string Context="Tinkering MissingLiquid" ID="=required.Cardinal.things:dram= of =liquid.name= =required.isplural:are:is= required, but you =amount.sign:::only= have =amount=!" Value="需要=required=打兰=liquid.name=，但你=amount.sign:::仅=有=amount=打兰！" QudL10nScoped="true" />
   <string Context="GenotypeReputationModule Origin" ID="=reputation.signed= reputation with =faction.formattedName=." Value="与=faction.formattedName=的声望=reputation.signed=。" QudL10nScoped="true" />
   <string Context="FindASpecificItemDynamicQuestTemplate locate step text" ID="Locate =item.the.name:includeAdjunctNoun|strip= at =deliveryTarget|initLowerIfArticle=." Value="前往=deliveryTarget=，寻找=item.name:includeAdjunctNoun|strip=。" QudL10nScoped="true" />
   <string Context="InteractWithAnObjectDynamicQuestTemplate complete option" ID="I =verb.pastTense= =item.the.basename|strip=." Value="我已=verb|reviewZhQuestVerb:completed==item.basename|strip==verb|reviewZhQuestVerb:completed:suffix=。" QudL10nScoped="true" />
