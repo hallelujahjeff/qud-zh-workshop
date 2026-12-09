@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<subtypes Lang="zh" Encoding="utf-8" LoadPriority="-950"><class ID="Animal Callings" ChargenTitle="选择天职" SingularTitle="天职">
+    <subtype Name="Escaped Pet" DisplayName="出逃宠物" CombinedName="出逃=genotype=">
+    </subtype>
+    <subtype Name="Wild Animal" DisplayName="野生动物" CombinedName="野生=genotype=">
+    </subtype>
+  </class>
+<class ID="Plant Callings" ChargenTitle="选择天职" SingularTitle="天职">
+    <subtype Name="Escaped Houseplant" DisplayName="出逃盆栽" CombinedName="出逃=genotype=">
+    </subtype>
+    <subtype Name="Wild Plant" DisplayName="野生植物" CombinedName="野生=genotype=">
+    </subtype>
+  </class>
+<class ID="Castes" ChargenTitle="选择种姓" SingularTitle="种姓">
+    <category Name="Iber" DisplayName="{{B|伊伯洋上的巨型浮环}}">
+      <subtype Name="Propeller" DisplayName="推进手" />
+      <subtype Name="Starsteer" DisplayName="星舵手" />
+      <subtype Name="Man of Kelp" DisplayName="海藻人">
+      </subtype>
+      <subtype Name="Delphine" DisplayName="海豚手" />
+    </category>
+  </class>
+
+</subtypes>

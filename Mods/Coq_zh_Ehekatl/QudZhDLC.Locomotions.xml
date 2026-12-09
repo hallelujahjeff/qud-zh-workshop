@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<locomotions Lang="zh" Encoding="utf-8" LoadPriority="-950">
+  <category Name="Mutated Plant">
+    <locomotion Name="Gas Bags">
+      <displayName>气囊</displayName>
+      <extras Load="Replace">
+        <extra>不会被绊倒或滑倒，经过地面地形时也不受负面影响</extra>
+        <extra>主动能力“喷气”：沿单一方向移动至多 4 格。冷却 30。</extra>
+        <extra>所有气体生成类变异等级额外 +2</extra>
+      </extras>
+    </locomotion>
+    <locomotion Name="Motile Roots">
+      <displayName>游走根</displayName>
+      <extras Load="Replace">
+        <extra>主动能力“扎根”：获得 +20 抵抗强制移动、+2 护甲值，力量/敏捷/意志力 +20%。</extra>
+        <extra>扎根后再次移动时，需要花一回合拔根。</extra>
+      </extras>
+    </locomotion>
+    <locomotion Name="Wheeled Pot">
+      <displayName>轮盆</displayName>
+      <extras Load="Replace">
+        <extra>以 3 倍速度疾跑</extra>
+        <extra>+1 冲锋距离</extra>
+        <extra>滑倒时比平常滑得更远</extra>
+        <extra>无法卸下根部的装备</extra>
+      </extras>
+    </locomotion>
+  </category>
+</locomotions>

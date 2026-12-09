@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<objects Lang="zh" Encoding="utf-8" LoadPriority="-950"><object Name="Muzzle" Load="Merge">
+    <part Name="Render" DisplayName="吻部" />
+    <tag Name="VariantName" Value="吻部" />
+  </object>
+  <object Name="Muzzle Reptile" Load="Merge">
+    <tag Name="VariantName" Value="吻部" />
+  </object>
+  <object Name="Muzzle Croc" Load="Merge">
+    <tag Name="VariantName" Value="吻部" />
+  </object>
+  <object Name="Muzzle Frog Snout" Load="Merge">
+    <tag Name="VariantName" Value="尖吻" />
+  </object>
+  <object Name="Broad Paw" Load="Merge">
+    <part Name="Render" DisplayName="宽掌" />
+    <tag Name="VariantName" Value="宽掌" />
+    <tag Name="BurrowingName" Value="掘地宽掌" />
+  </object>
+  <object Name="Broad Fist" Load="Merge">
+    <part Name="Render" DisplayName="宽拳" />
+    <tag Name="VariantName" Value="宽拳" />
+  </object>
+  <object Name="Hoof" Load="Merge">
+    <part Name="Render" DisplayName="蹄" />
+    <tag Name="VariantName" Value="蹄" />
+    <tag Name="BurrowingName" Value="掘地蹄" />
+  </object>
+  <object Name="Hoof Cloven" Load="Merge">
+    <tag Name="VariantName" Value="蹄" />
+  </object>
+  <object Name="SharpClaws Claw" Load="Merge">
+    <part Name="Render" DisplayName="爪" />
+    <tag Name="VariantName" Value="利爪" />
+  </object>
+  <object Name="SharpClaws Reptile" Load="Merge">
+    <part Name="Render" DisplayName="爪" />
+    <tag Name="VariantName" Value="利爪" />
+  </object>
+  <object Name="SharpClaws Talon" Load="Merge">
+    <part Name="Render" DisplayName="钩爪" />
+    <tag Name="VariantName" Value="钩爪" />
+    <tag Name="BurrowingName" Value="掘地钩爪" />
+  </object>
+  <object Name="SharpClaws Talon Alt" Load="Merge">
+    <part Name="Render" DisplayName="钩爪" />
+    <tag Name="VariantName" Value="钩爪" />
+    <tag Name="BurrowingName" Value="掘地钩爪" />
+  </object>
+  <object Name="GiantClaw Crab" Load="Merge">
+    <part Name="Render" DisplayName="巨螯" />
+  </object>
+  <object Name="Tail" Load="Merge">
+    <part Name="Render" DisplayName="尾巴" />
+    <tag Name="VariantName" Value="尾巴" />
+  </object>
+  <object Name="Tail Small" Load="Merge">
+    <tag Name="VariantName" Value="尾巴" />
+  </object>
+  <object Name="Tail Bird" Load="Merge">
+    <tag Name="VariantName" Value="尾巴" />
+  </object>
+  <object Name="Tail Reptile" Load="Merge">
+    <tag Name="VariantName" Value="尾巴" />
+  </object>
+  <object Name="TactilePad" Load="Merge">
+    <part Name="Render" DisplayName="触垫" />
+  </object>
+  <object Name="Thick Bark" Load="Merge">
+    <part Name="Render" DisplayName="厚树皮" />
+    <part Name="Description" Short="厚实的树皮。" />
+    <xtagGrammar massNoun="true" />
+  </object>
+  <object Name="Seed Spitter" Load="Merge">
+    <part Name="Render" DisplayName="喷籽者" />
+    <part Name="Description" Short="压实的种子团块，塞在一条卷曲卷须末端的叶状手套里。" />
+  </object>
+  <object Name="ProjectileSeedSlug" Load="Merge">
+    <part Name="Render" DisplayName="种子弹丸" />
+  </object>
+  <object Name="ProjectileSeedSpray" Load="Merge">
+    <part Name="Render" DisplayName="种子" />
+  </object>
+
+</objects>

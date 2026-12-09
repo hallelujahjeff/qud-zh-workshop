@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<objects Lang="zh" Encoding="utf-8" LoadPriority="-950">
+  <object Name="BodyFinnedTrueKin" Load="Merge">
+    <tag Name="BodyDisplayName" Value="人形" />
+  </object>
+  <object Name="BodyMutatedApe" Load="Merge">
+    <tag Name="BodyDisplayName" Value="猿" />
+  </object>
+  <object Name="BodyMutatedBear" Load="Merge">
+    <tag Name="BodyDisplayName" Value="熊" />
+  </object>
+  <object Name="BodyMutatedBeetle" Load="Merge">
+    <tag Name="BodyDisplayName" Value="甲虫" />
+  </object>
+  <object Name="BodyMutatedBird" Load="Merge">
+    <tag Name="BodyDisplayName" Value="鸟" />
+  </object>
+  <object Name="BodyMutatedCat" Load="Merge">
+    <tag Name="BodyDisplayName" Value="猫" />
+  </object>
+  <object Name="BodyMutatedChameleon" Load="Merge">
+    <tag Name="BodyDisplayName" Value="变色龙" />
+  </object>
+  <object Name="BodyMutatedCrab" Load="Merge">
+    <tag Name="BodyDisplayName" Value="蟹" />
+  </object>
+  <object Name="BodyMutatedDog" Load="Merge">
+    <tag Name="BodyDisplayName" Value="犬" />
+  </object>
+  <object Name="BodyMutatedEquine" Load="Merge">
+    <tag Name="BodyDisplayName" Value="马" />
+  </object>
+  <object Name="BodyMutatedFrog" Load="Merge">
+    <tag Name="BodyDisplayName" Value="蛙" />
+  </object>
+  <object Name="BodyMutatedBush" Load="Merge">
+    <tag Name="BodyDisplayName" Value="灌木" />
+  </object>
+  <object Name="BodyMutatedVine" Load="Merge">
+    <tag Name="BodyDisplayName" Value="藤蔓" />
+  </object>
+  <object Name="BodyMutatedTree" Load="Merge">
+    <tag Name="BodyDisplayName" Value="树" />
+  </object>
+  <object Name="BodyMutatedFlower" Load="Merge">
+    <tag Name="BodyDisplayName" Value="花" />
+  </object>
+</objects>

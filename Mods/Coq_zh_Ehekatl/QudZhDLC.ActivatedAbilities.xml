@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="utf-8"?>
+<activatedabilities Lang="zh" Encoding="utf-8" LoadPriority="-950"><ability Command="CommandMutatedDogGrowl">
+    <description>
+        <p>你迫使一只犬或咬颚兽臣服，加入你的队伍。</p>
+        <br />
+        <p>攻击检定：自我 + 角色等级，对抗精神护甲 + 角色等级</p>
+        <statline Name="Cooldown" DisplayName="冷却" />
+      </description>
+  </ability>
+  <ability Command="CommandMutatedEquineKick">
+    <description>
+        <p>你用所有后肢踢击。</p>
+        <statline Name="Cooldown" DisplayName="冷却" />
+      </description>
+  </ability>
+  <ability Command="CommandTakeRoot">
+    <description>
+        <p>你扎下根来。</p>
+        <br />
+        <statline Name="MovementSave" DisplayName="抵抗强制移动豁免" />
+        <statline Name="BonusAV" DisplayName="护甲值" />
+        <statline Name="BonusStrength" DisplayName="力量加成" />
+        <statline Name="BonusAgility" DisplayName="敏捷加成" />
+        <statline Name="BonusWillpower" DisplayName="意志力加成" />
+      </description>
+  </ability>
+  <ability Command="CommandGasBagsPuff">
+    <description>
+        <p>你鼓动气囊，移动至多 4 格。</p>
+      </description>
+  </ability>
+  <ability Command="CommandMutatedBushTrim">
+    <description>
+        <p>你把自己修剪成某个派系喜欢的形状，以获得额外声望。</p>
+        <p>额外声望：200 + 10×等级</p>
+      </description>
+  </ability>
+  <ability Command="CommandMutatedChameleonCamo">
+    <description>
+        <p>伪装自己。</p>
+      </description>
+  </ability>
+  <ability Command="CommandMutatedApeTaunt">
+    <description>
+        <p>你捶打胸膛，嘲弄能看见你的对手。</p>
+      </description>
+  </ability>
+  <ability Command="CommandMutatedBearRoar">
+    <description>
+        <p>你发出凶猛的咆哮，试图将相邻的对手震倒在地。</p>
+      </description>
+  </ability>
+<ability Command="CommandEmitFragrance">
+    <description>
+        <p>你释放芬芳，暂时将附近的生物吸引到你身边。</p>
+        <statline Name="Cooldown" DisplayName="冷却" />
+      </description>
+  </ability>
+  <ability Command="CommandSpitDigestiveAcid">
+    <description>
+        <p>你喷出一摊消化酸液。</p>
+        <br />
+        <p>使该区域覆上咸腥的酸液。</p>
+        <statline Name="Area" DisplayName="区域" />
+        <statline Name="Range" DisplayName="范围" />
+        <statline Name="Cooldown" DisplayName="冷却" />
+      </description>
+  </ability>
+  <ability Command="CommandTogglePsionicHandMelee">
+    <description>
+        <p>你的灵能之手会进行副手自动攻击。</p>
+        <statline Name="Cooldown" DisplayName="冷却" />
+      </description>
+  </ability>
+<ability Command="CommandSurvivalScrounge">
+    <description>
+        <p>你在周围环境中搜寻食物。</p>
+      </description>
+  </ability>
+  <ability Command="CommandSpearReach">
+    <description>
+        <p>开启时，遇到相隔两格的敌对生物，你会自动用长矛攻击，而不是移入中间的空格。</p>
+      </description>
+  </ability>
+  <ability Command="CommandSpearSwipe">
+    <description>
+        <p>将所有相邻的生物推开 1 格，并尝试绊倒对手（力量／敏捷豁免，难度 30）</p>
+        <br />
+        <statline Name="Cooldown" DisplayName="冷却" />
+      </description>
+  </ability>
+  <ability Command="CommandSpearImpale">
+    <description>
+        <p>你用长矛攻击一名对手，穿透值 +2。若命中并穿透，你会把对手刺穿在长矛上。</p>
+        <p>被刺穿的对手每回合受到 1-2 点可叠加的流血伤害。（坚韧豁免，难度 35）</p>
+        <p>用刺穿对手的武器攻击该对手时必定命中，且穿透次数比正常多 1 次。</p>
+        <p>如果你攻击其他目标、你移动或对方移动，刺穿状态就会解除。</p>
+        <br />
+        <statline Name="Cooldown" DisplayName="冷却" />
+      </description>
+  </ability>
+  <ability Command="CommandSpearHedgehog">
+    <description>
+        <p>在接下来的 10 回合内，挥击和穿刺的冷却变为 1。</p>
+        <p>此外，每当有对手从不相邻的格子移动到你身旁，你都能用主手长矛对其进行一次免费攻击。</p>
+        <br />
+        <statline Name="Cooldown" DisplayName="冷却" />
+      </description>
+  </ability>
+  <ability Command="CommandAcrobaticsPounce">
+    <description>
+        <p>扑向一处空格，或扑到一个生物身上。</p>
+        <br />
+        <statline Name="Cooldown" DisplayName="冷却" />
+      </description>
+  </ability>
+  <ability Command="CommandAcrobaticsPouncePlay">
+    <description>
+        <p>嬉闹着扑向一处空格，或扑到一个生物身上。</p>
+        <br />
+        <statline Name="Cooldown" DisplayName="冷却" />
+      </description>
+  </ability>
+  <ability Command="CommandPolearmReach">
+    <description>
+        <p>持握长柄武器时，你可以攻击两格外的生物。</p>
+      </description>
+  </ability>
+<ability Command="CommandToggleSmartNock">
+    <description>
+        <p>开启时，你的智能弓射出的箭会尝试寻路飞向最近的敌对目标。</p>
+      </description>
+  </ability>
+  <ability Command="CommandToggleHomingNock">
+    <description>
+        <p>开启时，即使没有视线，你也能持续看见目标。
+开启时，你的追踪弓射出的箭会尝试寻路飞向你的目标。</p>
+      </description>
+  </ability>
+  <ability Command="CommandToggleSeekingNock">
+    <description>
+        <p>开启时，即使没有视线，你也能持续看见目标。
+开启时，你的追踪弓射出的箭会尝试寻路飞向你的目标。
+        </p>
+      </description>
+  </ability>
+<ability Command="CommandActivateDomecast">
+    <description>
+        <p>改变穹投星盘的朝向。</p>
+        <br />
+        <switch Name="EastWestMode">
+          <case Value="true"><p>当前朝向：东/西</p></case>
+          <default><p>当前朝向：北/南</p></default>
+        </switch>
+      </description>
+  </ability>
+
+</activatedabilities>
