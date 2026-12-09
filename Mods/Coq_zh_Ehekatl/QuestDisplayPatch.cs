@@ -1031,16 +1031,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         internal static MethodBase FindCaller(int token, string caller)
         {
-            MethodBase method;
-            try
-            {
-                method = GameModule.ResolveMethod(token);
-            }
-            catch (ArgumentException)
-            {
-                return null;
-            }
-
+            MethodBase method = GameMethods.Resolve(token);
             return method != null && !method.ContainsGenericParameters && method.GetMethodBody() != null
                 && method.DeclaringType?.FullName + "::" + method.Name == caller.Replace('/', '+') ? method : null;
         }
@@ -1084,7 +1075,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 }
                 if (supported.Count == 0)
                     continue;
-                Verified.Add(method.MetadataToken, supported.ToArray());
+                Verified.Add(method.QudId(), supported.ToArray());
                 yield return method;
             }
         }
@@ -1149,7 +1140,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             {
                 var instruction = code[i];
                 if (instruction.opcode != OpCodes.Call || !(instruction.operand is MethodBase consumer)
-                    || consumer.Module != GameModule || consumer.MetadataToken != rule.DestinationToken
+                    || consumer.Module != GameModule || consumer.QudId() != rule.DestinationToken
                     || instruction.labels.Count != 0 || instruction.blocks.Count != 0)
                     continue;
                 var parameters = consumer.GetParameters();
@@ -1172,7 +1163,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             var code = new List<CodeInstruction>(instructions);
             var matched = new Dictionary<int, FixedNoticeRule>();
-            foreach (var rule in Verified[original.MetadataToken])
+            foreach (var rule in Verified[original.QudId()])
             {
                 var candidates = Matches(code, rule).ToArray();
                 if (candidates.Length != rule.MatchCount)
@@ -1626,7 +1617,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 }
                 if (supported.Count == 0)
                     continue;
-                Verified.Add(method.MetadataToken, supported.ToArray());
+                Verified.Add(method.QudId(), supported.ToArray());
                 yield return method;
             }
         }
@@ -1637,7 +1628,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             {
                 var call = code[i];
                 if (call.opcode != OpCodes.Call || !(call.operand is MethodBase target) || target.Module != GameModule
-                    || target.MetadataToken != rule.DestinationToken || call.labels.Count != 0 || call.blocks.Count != 0)
+                    || target.QudId() != rule.DestinationToken || call.labels.Count != 0 || call.blocks.Count != 0)
                     continue;
                 var parameters = target.GetParameters();
                 int first = i - parameters.Length;
@@ -1704,7 +1695,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             var code = new List<CodeInstruction>(instructions);
             var replacements = new Dictionary<int, NumericNoticeRule>();
-            foreach (var rule in Verified[original.MetadataToken])
+            foreach (var rule in Verified[original.QudId()])
             {
                 var matches = Matches(code, rule).ToArray();
                 if (matches.Length != rule.Offsets.Length)
@@ -8081,7 +8072,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var concat2 = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
             var concat4 = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string), typeof(string) });
             if (narrative.Any(site => site.Index <= 0 || code[site.Index].operand is not MethodInfo call
-                    || call.MetadataToken != 0x0600504F || code[site.Index - 1].opcode != OpCodes.Ldnull
+                    || call.QudId() != 0x0600504F || code[site.Index - 1].opcode != OpCodes.Ldnull
                     || !PlaceNameGenerationPatch.Unlabelled(code[site.Index]))
                 || player < 0 || code[player].opcode != OpCodes.Ldstr || !Equals(code[player].operand, "Your shot goes wild!")
                 || observer <= 0 || !Equals(code[observer - 1].operand, " goes wild!") || !code[observer].Calls(concat2)
@@ -8174,7 +8165,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class MissileNoticePatch
     {
         internal const string Scope = "HallelujahJeff.QudZh.Missile";
-        private const string StockBody = "DBDB51A81540E3C14E07CB141699753ECB5BF4D27A6B872014C71D206A6267B2";
+        private const string StockBody = "279AA7E8DC87F84110E2F80B3442F084CCC76640501349264AE8E0AC3647A612";
         private const string Mental = ", but your mental attack has no effect";
 
         // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
@@ -8183,12 +8174,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static IEnumerable<MethodBase> TargetMethods()
         {
             var method = FixedNoticePatch.FindCaller(0x0600BC8A, "XRL.World.Parts.MissileWeapon::MissileHit");
-            byte[] il = method?.GetMethodBody()?.GetILAsByteArray();
-            if (il == null)
+            if (method == null || GameMethods.BodyHash(method) != StockBody)
                 yield break;
-            using (var digest = SHA256.Create())
-                if (BitConverter.ToString(digest.ComputeHash(il)).Replace("-", "") != StockBody)
-                    yield break;
             yield return method;
         }
 
@@ -8353,7 +8340,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 var rule = MissileRules.Entries[i];
                 if (!indexByOffset.TryGetValue(rule.Start, out int start) || !indexByOffset.TryGetValue(rule.End, out int end)
                     || !indexByOffset.TryGetValue(rule.Call, out int call) || !(start < end && end < call)
-                    || code[call].opcode != OpCodes.Call || !(code[call].operand is MethodInfo emit) || emit.MetadataToken != rule.Destination
+                    || code[call].opcode != OpCodes.Call || !(code[call].operand is MethodInfo emit) || emit.QudId() != rule.Destination
                     || code[start].blocks.Count != 0 || code[end].blocks.Count != 0)
                     return PatchHealth.Fail(code, nameof(MissileNoticePatch), original, "rule " + rule.Site + " no longer matches");
                 bounds.Add((start, end, i));
@@ -8514,7 +8501,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static bool IsDestination(CodeInstruction code) => (code.opcode == OpCodes.Call || code.opcode == OpCodes.Callvirt)
             && code.operand is MethodInfo method && method.Module == typeof(GameObject).Module
-            && Destinations.Contains(method.MetadataToken)
+            && Destinations.Contains(method.QudId())
             && (method.Name is "DidX" or "DidXToY" or "XDidY" or "XDidYToZ" or "DidXToYWithZ" or "WDidXToYWithZ");
 
         internal static string Encode(string loc) => QuestText.IsChinese ? Marker + loc : null;
@@ -8592,15 +8579,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var calls = Enumerable.Range(0, code.Count).Where(i => IsDestination(code[i])).ToArray();
             if (stockCalls.Length != calls.Length)
             {
-                foreach (var rule in NarrativeRouteRules.Rules.Where(row => row.Caller == original.MetadataToken))
+                foreach (var rule in NarrativeRouteRules.Rules.Where(row => row.Caller == original.QudId()))
                     Reject(rule, "calls");
                 return code;
             }
             var insertions = new List<(int Index, CodeInstruction[] Code)>();
-            foreach (var rule in NarrativeRouteRules.Rules.Where(row => row.Caller == original.MetadataToken))
+            foreach (var rule in NarrativeRouteRules.Rules.Where(row => row.Caller == original.QudId()))
             {
                 int ordinal = Array.FindIndex(stockCalls, index => offsets[index] == rule.Offset
-                    && ((MethodInfo)stock[index].operand).MetadataToken == rule.Destination);
+                    && ((MethodInfo)stock[index].operand).QudId() == rule.Destination);
                 if (ordinal < 0)
                 {
                     Reject(rule, "offset");
@@ -8608,7 +8595,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 }
                 int index = calls[ordinal];
                 if (index == 0 || code[index - 1].opcode != OpCodes.Ldnull
-                    || ((MethodInfo)code[index].operand).MetadataToken != rule.Destination)
+                    || ((MethodInfo)code[index].operand).QudId() != rule.Destination)
                 {
                     Reject(rule, "shape");
                     continue;
@@ -9388,10 +9375,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
             var release = AccessTools.Method(typeof(NarrativeLatchReleasePatch), nameof(Release));
             int[] offsets = FixedNoticePatch.StockOffsets(stock);
-            foreach (var rule in NarrativeRouteRules.ReleaseRules.Where(row => row.Caller == original.MetadataToken))
+            foreach (var rule in NarrativeRouteRules.ReleaseRules.Where(row => row.Caller == original.QudId()))
             {
                 int index = Array.IndexOf(offsets, rule.Offset);
-                if (index >= 3 && code[index].operand is MethodInfo call && call.MetadataToken == rule.Destination
+                if (index >= 3 && code[index].operand is MethodInfo call && call.QudId() == rule.Destination
                     && code[index - 3].Calls(concat) && NarrativeDisplayPatch.SameWindow(code, stock, index - 1))
                     code[index - 3].operand = release;
             }
@@ -13453,7 +13440,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static partial class AbilityWarningPatch
     {
         private static IEnumerable<MethodBase> TargetMethods() => Archive.Select(rule => rule.Token)
-            .Concat(SelfTargetTokens).Distinct().Select(token => typeof(GameObject).Module.ResolveMethod(token));
+            .Concat(SelfTargetTokens).Distinct().Select(GameMethods.Resolve).Where(method => method != null);
 
         private static string Warning(string original, string loc) => AbilityStatusText.Text("Warning:" + loc) ?? original;
         private static string Confirm(string original) => AbilityStatusText.Text("ConfirmSelfTarget") ?? original;
@@ -13461,7 +13448,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
-            if (SelfTargetTokens.Contains(original.MetadataToken))
+            if (SelfTargetTokens.Contains(original.QudId()))
             {
                 var concat = AccessTools.Method(typeof(string), nameof(string.Concat),
                     new[] { typeof(string), typeof(string), typeof(string) });
@@ -13474,7 +13461,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return code;
             }
             var insertions = new List<(int Index, string Loc)>();
-            foreach (var rule in Archive.Where(row => row.Token == original.MetadataToken))
+            foreach (var rule in Archive.Where(row => row.Token == original.QudId()))
             {
                 int[] sites = Enumerable.Range(0, code.Count).Where(i => code[i].opcode == OpCodes.Ldstr
                     && code[i].operand as string == rule.Source).ToArray();
@@ -23420,7 +23407,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             var code = instructions.ToList();
             int[] offsets = FixedNoticePatch.StockOffsets(code);
-            switch (original.MetadataToken)
+            switch (original.QudId())
             {
                 case Inspection:
                     int body = Array.IndexOf(offsets, 0x1B);
@@ -29093,12 +29080,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static bool IsCall(CodeInstruction instruction, int token)
             => (instruction.opcode == OpCodes.Call || instruction.opcode == OpCodes.Callvirt)
                 && instruction.operand is MethodInfo method && method.Module == typeof(HistoricEvent).Module
-                && method.MetadataToken == token;
+                && method.QudId() == token;
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
-            var rules = SpiceDisplayRules.Entries.Where(rule => rule.Method == original.MetadataToken).ToArray();
+            var rules = SpiceDisplayRules.Entries.Where(rule => rule.Method == original.QudId()).ToArray();
             if (rules.Length == 0)
                 return PatchHealth.Fail(code, nameof(ChronicleSpicePatch), original, "no rules for this method token");
             var stock = PatchProcessor.GetOriginalInstructions(original);
@@ -31102,7 +31089,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var translate = AccessTools.Method(typeof(StatusFeedbackPatch), nameof(Translate));
             var inserts = new List<(int Index, CodeInstruction[] Code)>();
             var captionConcats = new List<int>();
-            if (original.MetadataToken == RustedEquip)
+            if (original.QudId() == RustedEquip)
             {
                 var join = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
                 int index = Array.IndexOf(offsets, 0x006E);
@@ -31111,7 +31098,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     return PatchHealth.Fail(code, nameof(StatusFeedbackPatch), original, "rusted equip concat");
                 code[index].operand = AccessTools.Method(typeof(StatusFeedbackPatch), nameof(RustedEquipMessage));
             }
-            if (original.MetadataToken == RealityContest)
+            if (original.QudId() == RealityContest)
             {
                 var popupYesNo = AccessTools.Method(typeof(Popup), nameof(Popup.ShowYesNo));
                 int sink = Array.IndexOf(offsets, 0x01EF);
@@ -31123,9 +31110,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     return PatchHealth.Fail(code, nameof(StatusFeedbackPatch), original, "reality contest ShowYesNo");
                 inserts.Add((render + 1, new[] { CodeInstruction.Call(typeof(StatusFeedbackPatch), nameof(TranslateRealityContest)) }));
             }
-            if (original.MetadataToken is EngulfedMovement or EngulfedPosture)
+            if (original.QudId() is EngulfedMovement or EngulfedPosture)
             {
-                bool posture = original.MetadataToken == EngulfedPosture;
+                bool posture = original.QudId() == EngulfedPosture;
                 var destination = posture ? AccessTools.Method(typeof(Popup), nameof(Popup.Show))
                     : AccessTools.Method(typeof(GameObject), nameof(GameObject.Fail), new[] { typeof(string) });
                 var join = AccessTools.Method(typeof(string), nameof(string.Concat),
@@ -31142,7 +31129,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     new CodeInstruction(posture ? OpCodes.Ldc_I4_0 : OpCodes.Ldc_I4_1),
                     CodeInstruction.Call(typeof(StatusFeedbackPatch), nameof(EngulfedBlocked)) }));
             }
-            foreach (var rule in DisplaySites.Where(site => site.Method == original.MetadataToken))
+            foreach (var rule in DisplaySites.Where(site => site.Method == original.QudId()))
             {
                 int call = Array.IndexOf(offsets, rule.Offset);
                 var destination = rule.Method switch {
@@ -31160,7 +31147,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 inserts.Add((anchors[0] + 1, new[] { new CodeInstruction(OpCodes.Call, translate) }));
             }
             var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
-            foreach (var rule in CaptionSites.Where(site => site.Method == original.MetadataToken))
+            foreach (var rule in CaptionSites.Where(site => site.Method == original.QudId()))
             {
                 int call = Array.IndexOf(offsets, rule.Offset);
                 if (call < 2 || !code[call].Calls(particle))
@@ -31173,7 +31160,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 captionConcats.Add(anchor);
                 inserts.Add((anchor, new[] { new CodeInstruction(OpCodes.Ldstr, rule.Key) }));
             }
-            if (original.MetadataToken == ShatteredArmor)
+            if (original.QudId() == ShatteredArmor)
             {
                 var log = AccessTools.Method(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.AddPlayerMessage),
                     new[] { typeof(string), typeof(char), typeof(bool) });
@@ -31188,7 +31175,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     CodeInstruction.Call(typeof(StatusFeedbackPatch), nameof(CrackedLog)),
                 }));
             }
-            if (original.MetadataToken == Cripple)
+            if (original.QudId() == Cripple)
             {
                 var log = AccessTools.Method(typeof(MessageQueue), nameof(MessageQueue.AddPlayerMessage),
                     new[] { typeof(string), typeof(char), typeof(bool) });
@@ -31323,9 +31310,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             var code = instructions.ToList();
             int[] offsets = FixedNoticePatch.StockOffsets(code);
-            if (original.MetadataToken is EnclosedTag or EngulfedTag)
+            if (original.QudId() is EnclosedTag or EngulfedTag)
             {
-                bool enclosed = original.MetadataToken == EnclosedTag;
+                bool enclosed = original.QudId() == EnclosedTag;
                 int concat = Array.IndexOf(offsets, enclosed ? 0x0044 : 0x0045);
                 string prefix = enclosed ? "[{{B|enclosed in " : "[{{B|engulfed by ";
                 int start = code.FindIndex(op => op.LoadsConstant(prefix));
@@ -31349,7 +31336,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             for (int site = 0; site < Sites.Length; site++)
             {
                 var rule = Sites[site];
-                if (rule.Method != original.MetadataToken)
+                if (rule.Method != original.QudId())
                     continue;
                 int index = Array.IndexOf(offsets, rule.Offset);
                 if (index < 0)
@@ -35186,17 +35173,17 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             var code = instructions.ToList();
             var offsets = FixedNoticePatch.StockOffsets(code);
-            if (original.MetadataToken == Disarm)
+            if (original.QudId() == Disarm)
                 return DisarmInstructions(code, offsets, original);
             var matches = new List<int>();
-            foreach (var site in Sites.Where(site => site.Method == original.MetadataToken))
+            foreach (var site in Sites.Where(site => site.Method == original.QudId()))
             {
                 int index = Array.IndexOf(offsets, site.Offset);
                 if (index < 0 || !code[index].LoadsConstant(site.Raw))
                     return PatchHealth.Fail(code, nameof(DeploymentPromptPatch), original, $"literal 0x{site.Offset:X4}");
                 matches.Add(index);
             }
-            bool turret = original.MetadataToken == Turret;
+            bool turret = original.QudId() == Turret;
             if (turret)
             {
                 int prefix = Array.IndexOf(offsets, 0x008B);
@@ -35511,7 +35498,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             {
                 bool fungus = owner == typeof(FungusColonizedTemplate);
                 var method = AccessTools.DeclaredMethod(owner, fungus ? nameof(FungusColonizedTemplate.Apply) : nameof(QasQonLair.MutateObject));
-                if (method?.MetadataToken == token)
+                if (method?.QudId() == token)
                     yield return method;
             }
         }
@@ -35528,7 +35515,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var code = instructions.ToList();
             var require = AccessTools.DeclaredMethod(typeof(DisplayNameAdjectives), nameof(DisplayNameAdjectives.RequireAdjective));
             var sites = new List<(int Index, string Adjective)>();
-            foreach (var source in Sources.Where(source => source.Token == original.MetadataToken))
+            foreach (var source in Sources.Where(source => source.Token == original.QudId()))
             {
                 var matches = Enumerable.Range(2, code.Count - 2).Where(i => code[i].Calls(require) &&
                     code[i - 2].LoadsConstant(source.Adjective) && code[i - 1].LoadsConstant(0)).ToArray();
@@ -39152,7 +39139,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var concatThree = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
             var concatArray = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
             var changes = new List<(int Producer, Form Shape, string Key)>();
-            foreach (var site in Sites.Where(site => site.Token == original.MetadataToken))
+            foreach (var site in Sites.Where(site => site.Token == original.QudId()))
             {
                 int prefix = System.Array.IndexOf(offsets, site.Start);
                 int producer = System.Array.IndexOf(offsets, site.Producer);
@@ -39256,7 +39243,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
-            if (original.MetadataToken != 0x0600C952 || original.GetMethodBody()?.LocalVariables is not { Count: > 2 } locals
+            if (original.QudId() != 0x0600C952 || original.GetMethodBody()?.LocalVariables is not { Count: > 2 } locals
                 || locals[2].LocalType != typeof(bool))
                 return code;
             int[] offsets = FixedNoticePatch.StockOffsets(code);
@@ -42342,7 +42329,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             var code = instructions.ToList();
             var edits = new List<(int Index, string Scope, string Key, bool Compact)>();
-            foreach (var site in Sites.Where(site => site.Token == original.MetadataToken))
+            foreach (var site in Sites.Where(site => site.Token == original.QudId()))
             {
                 var matches = Enumerable.Range(0, code.Count - 1).Where(i => code[i].LoadsConstant(site.Literal)).ToArray();
                 if (matches.Length == 1 && code[matches[0] + 1].blocks.Count == 0)
@@ -42447,7 +42434,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
-            foreach (var site in Sites.Where(site => site.Token == original.MetadataToken))
+            foreach (var site in Sites.Where(site => site.Token == original.QudId()))
             {
                 int[] anchors = Enumerable.Range(0, code.Count).Where(i => code[i].LoadsConstant(site.Anchor)).ToArray();
                 if (anchors.Length != 1)
@@ -42588,7 +42575,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
-            foreach (var site in Sites.Where(site => site.Token == original.MetadataToken))
+            foreach (var site in Sites.Where(site => site.Token == original.QudId()))
             {
                 var matches = code.Select((op, index) => (op, index)).Where(pair => pair.op.LoadsConstant(site.Anchor)).ToArray();
                 if (matches.Length != 1)
@@ -42682,7 +42669,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var log = AccessTools.DeclaredMethod(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.AddPlayerMessage),
                 new[] { typeof(string), typeof(string), typeof(bool) });
             var popup = AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.Show));
-            foreach (var site in Sites.Where(site => site.Token == original.MetadataToken).Reverse())
+            foreach (var site in Sites.Where(site => site.Token == original.QudId()).Reverse())
             {
                 int anchor = code.FindIndex(op => op.LoadsConstant(site.Anchor));
                 if (anchor < 0)
