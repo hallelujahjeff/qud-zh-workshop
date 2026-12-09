@@ -4041,7 +4041,7 @@
   <string Context="" ID="the chuppah of {{M|Girsh Qas and Girsh Qon}}" Value="{{M|吉尔什·卡斯与吉尔什·孔}}的婚篷" QudL10nScoped="true" QudNativeContextless="true" />
   <string Context="" ID="the cradle of {{M|Girsh Rermadon}}" Value="{{M|吉尔什·雷尔玛顿}}的摇篮" QudL10nScoped="true" QudNativeContextless="true" />
   <string Context="" ID="the cradle of {{M|Girsh Agolgot}}" Value="{{M|吉尔什·阿戈尔戈特}}的摇篮" QudL10nScoped="true" QudNativeContextless="true" />
-  <string Context="" ID="the cradle of {{M|Girsh Bethsaida}}" Value="{{M|吉尔什·拜塞斯达}}的摇篮" QudL10nScoped="true" QudNativeContextless="true" />
+  <string Context="" ID="the cradle of {{M|Girsh Bethsaida}}" Value="{{M|吉尔什·贝赛达}}的摇篮" QudL10nScoped="true" QudNativeContextless="true" />
   <string Context="" ID="the village lair of {{M|Mamon Souldrinker}}" Value="{{M|噬魂者马蒙}}的村落巢穴" QudL10nScoped="true" QudNativeContextless="true" />
   <string Context="" ID="the Hydropon" Value="水培园" QudL10nScoped="true" QudNativeContextless="true" />
   <string Context="" ID="a {{w|dromad}} caravan" Value="一支{{w|卓玛德}}商队" QudL10nScoped="true" QudNativeContextless="true" />
@@ -6601,7 +6601,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Gyamyo" ID="Gyamyo" Value="贾苗" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Gyre Wight Apotheote" ID="gyre wight apotheote" Value="回旋尸魅飞升者" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Gyre Wight of Agolgot" ID="gyre wight of Agolgot" Value="阿戈尔戈特的旋尸" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Gyre Wight of Bethsaida" ID="gyre wight of Bethsaida" Value="贝塞达的旋尸" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Gyre Wight of Bethsaida" ID="gyre wight of Bethsaida" Value="贝赛达的旋尸" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Gyre Wight of Qas" ID="gyre wight of Qas" Value="卡斯的回旋尸鬼" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Gyre Wight of Qon" ID="gyre wight of Qon" Value="孔的回旋尸鬼" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Gyre Wight of Rermadon" ID="gyre wight of Rermadon" Value="雷尔玛顿的回旋尸鬼" QudL10nScoped="true" />
@@ -6905,8 +6905,8 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Light-Obfuscating Lens" ID="{{starry|light-obfuscating}} lens" Value="{{starry|隐光}}透镜" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.LightCircleAgolgot" ID="circle of light in the chord of Agolgot" Value="{{agolgot|阿戈尔戈特}}之弦上的光圈" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.LightCircleAgolgot" ID="circle of light in the chord of {{agolgot|Agolgot}}" Value="{{agolgot|阿戈尔戈特}}之弦上的光圈" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.LightCircleBethsaida" ID="circle of light in the chord of Bethsaida" Value="{{bethsaida|贝塞斯达}}之弦上的光圈" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.LightCircleBethsaida" ID="circle of light in the chord of {{bethsaida|Bethsaida}}" Value="{{bethsaida|贝塞斯达}}之弦上的光圈" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.LightCircleBethsaida" ID="circle of light in the chord of Bethsaida" Value="{{bethsaida|贝赛达}}之弦上的光圈" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.LightCircleBethsaida" ID="circle of light in the chord of {{bethsaida|Bethsaida}}" Value="{{bethsaida|贝赛达}}之弦上的光圈" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.LightCircleEhalcodon" ID="circle of light in the chord of Ehalcodon" Value="随{{ehalcodon|埃哈尔科顿}}的弦音浮现的光环" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.LightCircleEhalcodon" ID="circle of light in the chord of {{ehalcodon|Ehalcodon}}" Value="随{{ehalcodon|埃哈尔科顿}}的弦音浮现的光环" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.LightCircleQas" ID="circle of light in the chord of Qas" Value="{{qas|卡斯}}之弦上的光圈" QudL10nScoped="true" />
@@ -15339,7 +15339,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Gyamyo" ID="Gyamyo" Value="贾苗" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Gyre Wight Apotheote" ID="gyre wight apotheote" Value="回旋尸魅飞升者" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Gyre Wight of Agolgot" ID="gyre wight of Agolgot" Value="阿戈尔戈特的旋尸" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Gyre Wight of Bethsaida" ID="gyre wight of Bethsaida" Value="贝塞达的旋尸" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Gyre Wight of Bethsaida" ID="gyre wight of Bethsaida" Value="贝赛达的旋尸" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Gyre Wight of Qas" ID="gyre wight of Qas" Value="卡斯的回旋尸鬼" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Gyre Wight of Qon" ID="gyre wight of Qon" Value="孔的回旋尸鬼" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Gyre Wight of Rermadon" ID="gyre wight of Rermadon" Value="雷尔玛顿的回旋尸鬼" QudL10nScoped="true" />
@@ -15643,8 +15643,8 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Light-Obfuscating Lens" ID="{{starry|light-obfuscating}} lens" Value="{{starry|隐光}}透镜" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.LightCircleAgolgot" ID="circle of light in the chord of Agolgot" Value="{{agolgot|阿戈尔戈特}}之弦上的光圈" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.LightCircleAgolgot" ID="circle of light in the chord of {{agolgot|Agolgot}}" Value="{{agolgot|阿戈尔戈特}}之弦上的光圈" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.LightCircleBethsaida" ID="circle of light in the chord of Bethsaida" Value="{{bethsaida|贝塞斯达}}之弦上的光圈" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.LightCircleBethsaida" ID="circle of light in the chord of {{bethsaida|Bethsaida}}" Value="{{bethsaida|贝塞斯达}}之弦上的光圈" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.LightCircleBethsaida" ID="circle of light in the chord of Bethsaida" Value="{{bethsaida|贝赛达}}之弦上的光圈" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.LightCircleBethsaida" ID="circle of light in the chord of {{bethsaida|Bethsaida}}" Value="{{bethsaida|贝赛达}}之弦上的光圈" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.LightCircleEhalcodon" ID="circle of light in the chord of Ehalcodon" Value="随{{ehalcodon|埃哈尔科顿}}的弦音浮现的光环" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.LightCircleEhalcodon" ID="circle of light in the chord of {{ehalcodon|Ehalcodon}}" Value="随{{ehalcodon|埃哈尔科顿}}的弦音浮现的光环" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.LightCircleQas" ID="circle of light in the chord of Qas" Value="{{qas|卡斯}}之弦上的光圈" QudL10nScoped="true" />
@@ -17953,7 +17953,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.BaseMushroomWall" ID="mushroom flesh" Value="蘑菇肉" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.BaseNephilimWall" ID="nephilim wall" Value="奈菲林之墙" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.NephilimWall_Agolgot" ID="layer of resin extruded by Agolgot" Value="阿戈尔戈特挤出的树脂层" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.NephilimWall_Bethsaida" ID="layer of resin extruded by Bethsaida" Value="贝塞斯达挤出的树脂层" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.NephilimWall_Bethsaida" ID="layer of resin extruded by Bethsaida" Value="贝赛达挤出的树脂层" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.NephilimWall_QasQon" ID="layer of resin extruded by Qas and Qon" Value="卡斯与孔挤出的树脂层" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.NephilimWall_QasQonHolo" ID="layer of resin extruded by Qas and Qon" Value="卡斯与孔挤出的树脂层" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.NephilimWall_Rermadon" ID="layer of resin extruded by Rermadon" Value="雷尔玛顿挤出的树脂层" QudL10nScoped="true" />
@@ -24154,14 +24154,14 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="cider weep" Value="苹果酒泣" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="circle of light" Value="光圈" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="circle of light in the chord of Agolgot" Value="阿戈尔戈特之弦上的光圈" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="circle of light in the chord of Bethsaida" Value="贝塞斯达之弦上的光圈" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="circle of light in the chord of Bethsaida" Value="贝赛达之弦上的光圈" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="circle of light in the chord of Ehalcodon" Value="随埃哈尔科顿的弦音浮现的光环" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="circle of light in the chord of Qas" Value="卡斯之弦上的光圈" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="circle of light in the chord of Qon" Value="孔之弦上的光圈" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="circle of light in the chord of Rermadon" Value="雷尔玛顿之弦上的光圈" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="circle of light in the chord of Shugruith" Value="舒格鲁斯之弦上的光圈" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="circle of light in the chord of {{agolgot|Agolgot}}" Value="{{agolgot|阿戈尔戈特}}之弦上的光圈" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="circle of light in the chord of {{bethsaida|Bethsaida}}" Value="{{bethsaida|贝塞斯达}}之弦上的光圈" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="circle of light in the chord of {{bethsaida|Bethsaida}}" Value="{{bethsaida|贝赛达}}之弦上的光圈" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="circle of light in the chord of {{ehalcodon|Ehalcodon}}" Value="随{{ehalcodon|埃哈尔科顿}}的弦音浮现的光环" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="circle of light in the chord of {{qas|Qas}}" Value="{{qas|卡斯}}之弦上的光圈" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="circle of light in the chord of {{qon|Qon}}" Value="{{qon|孔}}之弦上的光圈" QudL10nScoped="true" />
@@ -24783,7 +24783,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="gyre wight" Value="回旋尸鬼" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="gyre wight apotheote" Value="回旋尸魅飞升者" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="gyre wight of Agolgot" Value="阿戈尔戈特的旋尸" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="gyre wight of Bethsaida" Value="贝塞达的旋尸" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="gyre wight of Bethsaida" Value="贝赛达的旋尸" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="gyre wight of Qas" Value="卡斯的回旋尸鬼" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="gyre wight of Qon" Value="孔的回旋尸鬼" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="gyre wight of Rermadon" Value="雷尔玛顿的回旋尸鬼" QudL10nScoped="true" />
@@ -24975,7 +24975,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="lava weep" Value="熔岩泣" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="law-enforcement security card" Value="执法安全卡" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="layer of resin extruded by Agolgot" Value="阿戈尔戈特挤出的树脂层" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="layer of resin extruded by Bethsaida" Value="贝塞斯达挤出的树脂层" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="layer of resin extruded by Bethsaida" Value="贝赛达挤出的树脂层" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="layer of resin extruded by Qas and Qon" Value="卡斯与孔挤出的树脂层" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="layer of resin extruded by Rermadon" Value="雷尔玛顿挤出的树脂层" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="layer of resin extruded by Shug'ruith" Value="舒格鲁斯挤出的树脂层" QudL10nScoped="true" />

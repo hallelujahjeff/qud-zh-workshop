@@ -599,7 +599,7 @@
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
             </leveltext><description>
                 <p>你能传送到附近地点。</p>
-            </description></mutation><mutation Name="Teleport Other" DisplayName="传送目标" BearerDescription="传送目标者" BiomeEpithet="隐修地"><leveltext>
+            </description></mutation><mutation Name="Teleport Other" DisplayName="传送目标" BearerDescription="传送他人者" BiomeEpithet="隐修地"><leveltext>
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
             </leveltext><description>
                 <p>你能把相邻的生物传送到附近的随机地点。</p>

@@ -30239,7 +30239,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             ["watery"] = "水光",
             ["zetachrome"] = "泽塔铬",
             ["agolgot"] = "阿戈尔戈特",
-            ["bethsaida"] = "拜塞斯达",
+            ["bethsaida"] = "贝赛达",
             ["rermadon"] = "雷尔玛顿",
             ["shugruith"] = "舒格鲁伊斯",
             ["qas"] = "卡斯",
@@ -47458,7 +47458,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             }, new (string, string, string, int)[] {
             }),
             ["Bethsaida Gyre Wight Epithet"] = new(new (string, string, int)[] {
-                ("of Bethsaida", "贝塞达的眷属", 1),
+                ("of Bethsaida", "贝赛达的眷属", 1),
             }, new (string, string, string, int)[] {
             }),
             ["Bethsaida Gyre Wight Title"] = new(new (string, string, int)[] {
