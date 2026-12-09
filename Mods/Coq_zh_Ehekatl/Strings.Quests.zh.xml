@@ -490,7 +490,7 @@
   <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600A196-03B0" Value="呃，你有些恶心。" />
   <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600A1C3-00B9" Value="{{rules|你的所有心灵能力都结束了冷却。}}" />
   <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600A1D1-015C" Value="你被传送了！" />
-  <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600A22A-00D0" Value="你被传送到了出口。" />
+  <string Context="CatacombsExitTeleporter teleported" ID="You are teleported to an exit." Value="你被传送到了出口。" QudL10nScoped="true" />
   <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600A269-00E1" Value="大门敞开了。" />
   <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600A392-01FA" Value="石棺毫无反应。" />
   <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600A392-0288" Value="你的意识突兀地转了方向。石棺内涌出一股斥力，阻止你进入。" />
@@ -498,14 +498,14 @@
   <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600A392-02D1" Value="你爬进了石棺。" />
   <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600BBFD-0007" Value="&amp;K调试：安戈尔正在行动……" />
   <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600BBFE-003F" Value="调试：安戈尔开始起舞" />
-  <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600BC10-002D" Value="真难吃！" />
-  <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600BC10-004C" Value="照约定，你的朋友可以租用纺锤。" />
-  <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600BC10-017B" Value="协议达成了。巴拉瑟姆人可以租用纺锤的控制权，所有到场的派系都欠阿斯福德尔一个人情。" />
-  <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600BC10-02BB" Value="协议达成了。巴拉瑟姆人可以租用纺锤的控制权，选中的派系都欠阿斯福德尔一个人情。" />
-  <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600BC10-03FF" Value="协议达成了。巴拉瑟姆人可以租用纺锤的控制权。" />
-  <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600BC10-057C" Value="你盘算着怎样用言语挑起混乱。" />
-  <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600BC10-076C" Value="阿斯福德尔大喊：「{{R|你毁了奥蒙波奇的首次议会，你这野蛮的蠢货！}}」" />
-  <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600BC10-0819" Value="你的盟友还不够多。等你得到至少 {{C|4}} 个派系的青睐再来。" />
+  <string Context="SpindleNegotiation Awful" ID="That was awful!" Value="那可真是糟透了！" QudL10nScoped="true" />
+  <string Context="SpindleNegotation Lease" ID="Your friends may lease the Spindle, as we agreed." Value="照约定，你的朋友可以租用纺锤。" QudL10nScoped="true" />
+  <string Context="SpindleNegotiation Pact Success - All Factions" ID="The pact is struck. The Barathrumites may lease control of the Spindle, and all the attending factions owe a debt to Asphodel." Value="协议达成了。巴拉瑟姆人可以租用纺锤的控制权，所有到场的派系都欠阿斯福德尔一个人情。" QudL10nScoped="true" />
+  <string Context="SpindleNegotiation Pact Success - 2 Factions" ID="The pact is struck. The Barathrumites may lease control of the Spindle, and the chosen factions owe a debt to Asphodel." Value="协议达成了。巴拉瑟姆人可以租用纺锤的控制权，选中的派系都欠阿斯福德尔一个人情。" QudL10nScoped="true" />
+  <string Context="SpindleNegotiation Pact Success - Betray" ID="The pact is struck. The Barathrumites may lease control the Spindle." Value="协议达成了。巴拉瑟姆人可以租用纺锤的控制权。" QudL10nScoped="true" />
+  <string Context="SpindleNegotiation Chaos Preparation" ID="You ponder how best to sow chaos with your words." Value="你盘算着怎样用言语挑起混乱。" QudL10nScoped="true" />
+  <string Context="SpindleNegotiation Asphodel Anger" ID="Asphodel yells, '{{R|You ruined the First Council of Omonporch, you barbaric lout!}}'" Value="阿斯福德尔大喊：「{{R|你毁了奥蒙波奇的首次议会，你这野蛮的蠢货！}}」" QudL10nScoped="true" />
+  <string Context="SpindleNegotiation Not Enough Allies" ID="You don't have enough allied factions. Come back when you're favored by {{C|4}} or more factions." Value="你的盟友还不够多。等你得到至少 {{C|4}} 个派系的青睐再来。" QudL10nScoped="true" />
   <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600BCC2-0494" Value="你的突刺被打断了。" />
   <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600BCC2-0A75" Value="你必须摆出长刃架势才能使用这项能力。" />
   <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600BCC2-0B4A" Value="你猛地挥剑劈向空中。" />
@@ -526,10 +526,10 @@
   <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600C8AE-009A" Value="&amp;C一道灵光闪过，你豁然领悟！" />
   <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600CADB-007B" Value="你感到困倦。" />
   <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600CAF5-0058" Value="你正处在脱碳器的分子炮射线上" />
-  <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600CB21-0037" Value="你暂时无法再次闪耀。" />
-  <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600CB21-004E" Value="你的压力还不足以引发闪耀。" />
-  <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600CB34-0067" Value="你感到不安。" />
-  <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600CC32-003C" Value="你没有舌头！" />
+  <string Context="DefensiveChromatophores Fail Cooldown" ID="You can't scintillate again so soon." Value="你暂时无法再次闪耀。" QudL10nScoped="true" />
+  <string Context="DefensiveChromatophores Fail Not Ready" ID="You're not under enough stress to scintillate." Value="你的压力还不足以引发闪耀。" QudL10nScoped="true" />
+  <string Context="FearAura Player Not Terrified" ID="You feel uneasy." Value="你感到不安。" QudL10nScoped="true" />
+  <string Context="StickyTongue Fail Glotrot" ID="You don't have a tongue!" Value="你没有舌头！" QudL10nScoped="true" />
   <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600D41B-006B" Value="你问到了自己的位置，找回了方向。" />
   <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600D493-0007" Value="警报响彻整个驻地。" />
   <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600D4C4-0096" Value="你没有可放进这个栏位的东西。" />
@@ -569,8 +569,7 @@
   <string Context="HallelujahJeff.QudZh.Number" ID="HallelujahJeff.QudZh.Number:PANEL-0600BBF8-00FF:0" Value="&amp;K调试：舞会回合计数：=number1=，当前认可度：=number2=" />
   <string Context="HallelujahJeff.QudZh.Number" ID="HallelujahJeff.QudZh.Number:PANEL-0600BBFD-00B7:0" Value="&amp;K调试：舞蹈阶段结束，成功=number1=步，失败=number2=步" />
   <string Context="HallelujahJeff.QudZh.Number" ID="HallelujahJeff.QudZh.Number:PANEL-0600BBFF-013A:0" Value="&amp;K调试：舞会对手回合计数：=number1=" />
-  <string Context="HallelujahJeff.QudZh.Number" ID="HallelujahJeff.QudZh.Number:PANEL-0600BC10-08B8:0" Value="议会将召开！请在=days=天后再来。" />
-  <string Context="HallelujahJeff.QudZh.Number" ID="HallelujahJeff.QudZh.Number:PANEL-0600BC10-08B8:1" Value="议会将召开！请在=days=天后再来。" />
+  <string Context="SpindleNegotiation Council Countdown" ID="The council will be convened! Come back in =days.things:day=." Value="议会将召开！请在=days=天后再来。" QudL10nScoped="true" />
   <string Context="HallelujahJeff.QudZh.Number" ID="HallelujahJeff.QudZh.Number:PANEL-0600C7A8-00F2:0" Value="&amp;R你还得再收集些废品！（至少=number1=磅）" />
   <string Context="HallelujahJeff.QudZh.Number" ID="HallelujahJeff.QudZh.Number:PANEL-0600CA58-010B:0" Value="目标太远了！（最远可达=number1=格）" />
   <string Context="HallelujahJeff.QudZh.Number" ID="HallelujahJeff.QudZh.Number:PANEL-0600CCB4-00B1:0" Value="寒冷让你恢复了=number1=点生命值。" />

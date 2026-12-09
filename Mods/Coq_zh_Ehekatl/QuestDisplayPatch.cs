@@ -8618,8 +8618,27 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
         private static bool Prepare(MethodBase original) => original != null || TargetMethods().Any();
 
-        private static IEnumerable<MethodBase> TargetMethods() => NarrativeRouteRules.Rules.GroupBy(row => row.Caller)
-            .Select(group => FixedNoticePatch.FindCaller(group.Key, group.First().Name)).Where(method => method != null);
+        // Rules whose call site no longer matches the game build (rule -> reason), like FixedNoticePatch.Rejected.
+        internal static readonly Dictionary<string, string> Rejected = new Dictionary<string, string>();
+
+        private static void Reject((int Caller, int Destination, int Offset, string Name, string Loc) rule, string reason)
+            => Rejected[rule.Name + ":" + rule.Loc] = reason;
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            Rejected.Clear();
+            foreach (var group in NarrativeRouteRules.Rules.GroupBy(row => row.Caller))
+            {
+                var method = FixedNoticePatch.FindCaller(group.Key, group.First().Name);
+                if (method == null)
+                {
+                    foreach (var rule in group)
+                        Reject(rule, "caller");
+                    continue;
+                }
+                yield return method;
+            }
+        }
 
         private static bool IsDestination(CodeInstruction code) => (code.opcode == OpCodes.Call || code.opcode == OpCodes.Callvirt)
             && code.operand is MethodInfo method && method.Module == typeof(GameObject).Module
@@ -8700,18 +8719,28 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var stockCalls = Enumerable.Range(0, stock.Count).Where(i => IsDestination(stock[i])).ToArray();
             var calls = Enumerable.Range(0, code.Count).Where(i => IsDestination(code[i])).ToArray();
             if (stockCalls.Length != calls.Length)
+            {
+                foreach (var rule in NarrativeRouteRules.Rules.Where(row => row.Caller == original.MetadataToken))
+                    Reject(rule, "calls");
                 return code;
+            }
             var insertions = new List<(int Index, CodeInstruction[] Code)>();
             foreach (var rule in NarrativeRouteRules.Rules.Where(row => row.Caller == original.MetadataToken))
             {
                 int ordinal = Array.FindIndex(stockCalls, index => offsets[index] == rule.Offset
                     && ((MethodInfo)stock[index].operand).MetadataToken == rule.Destination);
                 if (ordinal < 0)
+                {
+                    Reject(rule, "offset");
                     continue;
+                }
                 int index = calls[ordinal];
                 if (index == 0 || code[index - 1].opcode != OpCodes.Ldnull
                     || ((MethodInfo)code[index].operand).MetadataToken != rule.Destination)
+                {
+                    Reject(rule, "shape");
                     continue;
+                }
                 var use = new List<CodeInstruction>();
                 string encoder = nameof(Encode);
                 if (rule.Loc == "LOC-003055" || rule.Loc == "LOC-005477")
@@ -8723,7 +8752,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                                 && method.GetParameters()[0].ParameterType == typeof(int)
                             : method.DeclaringType == typeof(GameObject) && method.Name == "its_")).ToArray();
                     if (producer.Length != 1)
+                    {
+                        Reject(rule, "producer");
                         continue;
+                    }
                     var payload = generator.DeclareLocal(count ? typeof(int) : typeof(string));
                     insertions.Add((producer[0] + (count ? 0 : 1), new[] { new CodeInstruction(OpCodes.Dup),
                         new CodeInstruction(OpCodes.Stloc, payload) }));
@@ -8738,7 +8770,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     int rank = Array.FindIndex(original.GetParameters(), parameter => parameter.Name == "Rank"
                         && parameter.ParameterType == typeof(string));
                     if (producers.Length != 1 || rank < 0)
+                    {
+                        Reject(rule, "producer");
                         continue;
+                    }
                     var faction = generator.DeclareLocal(typeof(Faction));
                     insertions.Add((producers[0], new[] { new CodeInstruction(OpCodes.Dup), new CodeInstruction(OpCodes.Stloc, faction) }));
                     use.Add(new CodeInstruction(OpCodes.Ldloc, faction));
@@ -8753,7 +8788,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     if (!code[index].Calls((MethodInfo)stock[stockCalls[ordinal]].operand) || sample < 0 || sample >= index
                         || locals.Count < 4 || locals[0].LocalType != typeof(string) || locals[1].LocalType != typeof(string)
                         || locals[2].LocalType != typeof(string) || locals[3].LocalType != typeof(int))
+                    {
+                        Reject(rule, "producer");
                         continue;
+                    }
                     var sampled = generator.DeclareLocal(typeof(GameObject));
                     insertions.Add((sample + 1, new[] { new CodeInstruction(OpCodes.Dup), new CodeInstruction(OpCodes.Stloc, sampled) }));
                     use.AddRange(new[] { CodeInstruction.LoadLocal(0), CodeInstruction.LoadLocal(1), CodeInstruction.LoadLocal(2),
@@ -8763,7 +8801,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 else if (rule.Loc == "LOC-004125")
                 {
                     if (original.DeclaringType != typeof(Tonic) || original.GetParameters()[0].ParameterType != typeof(ExamineCriticalFailureEvent))
+                    {
+                        Reject(rule, "producer");
                         continue;
+                    }
                     use.Add(CodeInstruction.LoadArgument(0));
                     use.Add(CodeInstruction.LoadArgument(1));
                     encoder = nameof(EncodePricked);
@@ -8772,7 +8813,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 {
                     var locals = original.GetMethodBody().LocalVariables;
                     if (original.DeclaringType != typeof(Cudgel_Bludgeon) || locals.Count < 2 || locals[1].LocalType != typeof(GameObject))
+                    {
+                        Reject(rule, "producer");
                         continue;
+                    }
                     use.Add(CodeInstruction.LoadArgument(0));
                     use.Add(CodeInstruction.LoadLocal(1));
                     encoder = nameof(EncodeBludgeon);
@@ -8780,7 +8824,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 else if (rule.Loc == "LOC-005974")
                 {
                     if (original.DeclaringType != typeof(MultiHorns))
+                    {
+                        Reject(rule, "producer");
                         continue;
+                    }
                     use.Add(CodeInstruction.LoadArgument(0));
                     encoder = nameof(EncodeChargeShove);
                 }
@@ -8789,7 +8836,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     if (!original.IsStatic || original.GetParameters()[0].ParameterType != typeof(GameObject)
                         || original.GetMethodBody().LocalVariables.Count <= 3
                         || original.GetMethodBody().LocalVariables[3].LocalType != typeof(List<GameObject>))
+                    {
+                        Reject(rule, "producer");
                         continue;
+                    }
                     use.Add(CodeInstruction.LoadArgument(0));
                     use.Add(CodeInstruction.LoadLocal(3));
                     encoder = nameof(EncodeStare);
@@ -8804,7 +8854,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     int[] producers = Enumerable.Range(Math.Max(0, index - 32), Math.Min(index, 32))
                         .Where(i => code[i].Calls(stockProducer)).ToArray();
                     if (producers.Length != 1)
+                    {
+                        Reject(rule, "producer");
                         continue;
+                    }
                     int producer = producers[0];
                     var products = generator.DeclareLocal(typeof(string));
                     insertions.Add((producer, new[] { new CodeInstruction(OpCodes.Ldloca, products) }));
@@ -9943,15 +9996,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             new FixedNoticeRule(100678139, 100679479, 452, 0, true, "XRL.ITombAnchorSystem::Recall", "PANEL-06003810-01C4", "You've been recalled to a resting place."),
             new FixedNoticeRule(100678140, 100679479, 46, 0, true, "XRL.ITombAnchorSystem::AnchorCall", "PANEL-06003811-002E", "You were not recalled as you're already in a resting place."),
-            new FixedNoticeRule(100681767, 100721898, 8697, 0, true, "XRL.Core.XRLCore::PlayerTurn", "PANEL-0600457B-21F9", "You can only set your checkpoint in settlements."),
-            new FixedNoticeRule(100681767, 100721898, 8735, 0, true, "XRL.Core.XRLCore::PlayerTurn", "PANEL-0600457B-221F", "You can only restore your checkpoint outside settlements."),
-            new FixedNoticeRule(100681767, 100679478, 18220, 0, true, "XRL.Core.XRLCore::PlayerTurn", "PANEL-0600457B-472C", "Set Terse messages"),
-            new FixedNoticeRule(100681767, 100679478, 18258, 0, true, "XRL.Core.XRLCore::PlayerTurn", "PANEL-0600457B-4752", "Set Verbose messages"),
+            new FixedNoticeRule(100681767, 100721898, 8741, 0, true, "XRL.Core.XRLCore::PlayerTurn", "PANEL-0600457B-21F9", "You can only set your checkpoint in settlements."),
+            new FixedNoticeRule(100681767, 100721898, 8779, 0, true, "XRL.Core.XRLCore::PlayerTurn", "PANEL-0600457B-221F", "You can only restore your checkpoint outside settlements."),
+            new FixedNoticeRule(100681767, 100679478, 18630, 0, true, "XRL.Core.XRLCore::PlayerTurn", "PANEL-0600457B-472C", "Set Terse messages"),
+            new FixedNoticeRule(100681767, 100679478, 18668, 0, true, "XRL.Core.XRLCore::PlayerTurn", "PANEL-0600457B-4752", "Set Verbose messages"),
             new FixedNoticeRule(100689044, 100721898, 612, 0, true, "XRL.World.DynamicQuestsGameState::FindQuestTarget", "PANEL-06005C90-0264", "Matching quest target not found."),
             new FixedNoticeRule(100689649, 100679478, 3744, 0, true, "XRL.World.GameObject::Move", "PANEL-06005ED0-0EA0", "You cannot go that way."),
             new FixedNoticeRule(100689989, 100678097, 83, 0, true, "XRL.World.GameObject::Destroy", "PANEL-0600600D-0053", "Your mind winks out of existence."),
             new FixedNoticeRule(100689989, 100678097, 187, 0, true, "XRL.World.GameObject::Destroy", "PANEL-0600600D-00BB", "You die! (good job)"),
-            new FixedNoticeRule(100691732, 100679478, 138, 0, true, "XRL.World.StatWishHandler::ClearStatShifts", "PANEL-0600669E-008A", "Clearing player body stat shifts..."),
+            new FixedNoticeRule(100691732, 100679478, 141, 0, true, "XRL.World.StatWishHandler::ClearStatShifts", "PANEL-0600669E-008A", "Clearing player body stat shifts..."),
             new FixedNoticeRule(100693113, 100679479, 829, 0, true, "XRL.World.ZoneManager::TryThawZone", "PANEL-06006C09-033D", "ThawZone exception"),
             new FixedNoticeRule(100693113, 100679479, 980, 0, true, "XRL.World.ZoneManager::TryThawZone", "PANEL-06006C09-03D4", "ThawZone exception"),
             new FixedNoticeRule(100693962, 100679478, 143, 0, true, "XRL.World.Capabilities.Flight::StartFlying", "PANEL-06006F41-008F", "You begin flying!"),
@@ -9969,23 +10022,23 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             new FixedNoticeRule(100694131, 100721898, 10008, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-2718", "Zone has no parts."),
             new FixedNoticeRule(100694131, 100721898, 11691, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-2DAB", "Done."),
             new FixedNoticeRule(100694131, 100679478, 12509, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-30DD", "Hotload complete."),
-            new FixedNoticeRule(100694131, 100721908, 14396, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-383C", "1) random maze\n2) recursive backtrack maze"),
-            new FixedNoticeRule(100694131, 100679478, 22922, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-598A", "garbage"),
-            new FixedNoticeRule(100694131, 100679478, 23035, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-59FB", "Removed everyone but the player from the action queue."),
-            new FixedNoticeRule(100694131, 100679478, 33907, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-8473", "Cleared faction membership"),
-            new FixedNoticeRule(100694131, 100679478, 36391, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-8E27", "Purged object cache."),
-            new FixedNoticeRule(100694131, 100679478, 37338, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-91DA", "Listing villageEntity if one exists..."),
-            new FixedNoticeRule(100694131, 100679478, 38530, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-9682", "HAS mark of death"),
-            new FixedNoticeRule(100694131, 100679478, 38543, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-968F", "DOES NOT HAVE mark of death"),
-            new FixedNoticeRule(100694131, 100679478, 39582, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-9A9E", "Player prefs cleared"),
-            new FixedNoticeRule(100694131, 100679478, 39810, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-9B82", "Factionrep set to all loved."),
-            new FixedNoticeRule(100694131, 100679478, 39918, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-9BEE", "Factionrep set to all hated."),
-            new FixedNoticeRule(100694131, 100679478, 44544, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-AE00", "Unloading unused assets..."),
-            new FixedNoticeRule(100694131, 100679478, 44626, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-AE52", "Starting memtest"),
-            new FixedNoticeRule(100694131, 100679478, 44766, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-AEDE", "Ending memtest"),
-            new FixedNoticeRule(100694131, 100679478, 48053, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-BBB5", "Added cooking knowledge."),
-            new FixedNoticeRule(100694131, 100679478, 49053, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-BF9D", "Added cooking knowledge."),
-            new FixedNoticeRule(100694131, 100721898, 57700, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-E164", "No adjacent empty squares to create your wish!"),
+            new FixedNoticeRule(100694131, 100721908, 14398, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-383C", "1) random maze\n2) recursive backtrack maze"),
+            new FixedNoticeRule(100694131, 100679478, 22944, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-598A", "garbage"),
+            new FixedNoticeRule(100694131, 100679478, 23057, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-59FB", "Removed everyone but the player from the action queue."),
+            new FixedNoticeRule(100694131, 100679478, 34294, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-8473", "Cleared faction membership"),
+            new FixedNoticeRule(100694131, 100679478, 36780, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-8E27", "Purged object cache."),
+            new FixedNoticeRule(100694131, 100679478, 37724, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-91DA", "Listing villageEntity if one exists..."),
+            new FixedNoticeRule(100694131, 100679478, 38916, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-9682", "HAS mark of death"),
+            new FixedNoticeRule(100694131, 100679478, 38929, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-968F", "DOES NOT HAVE mark of death"),
+            new FixedNoticeRule(100694131, 100679478, 39969, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-9A9E", "Player prefs cleared"),
+            new FixedNoticeRule(100694131, 100679478, 40197, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-9B82", "Factionrep set to all loved."),
+            new FixedNoticeRule(100694131, 100679478, 40305, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-9BEE", "Factionrep set to all hated."),
+            new FixedNoticeRule(100694131, 100679478, 44931, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-AE00", "Unloading unused assets..."),
+            new FixedNoticeRule(100694131, 100679478, 45013, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-AE52", "Starting memtest"),
+            new FixedNoticeRule(100694131, 100679478, 45153, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-AEDE", "Ending memtest"),
+            new FixedNoticeRule(100694131, 100679478, 48651, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-BBB5", "Added cooking knowledge."),
+            new FixedNoticeRule(100694131, 100679478, 49651, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-BF9D", "Added cooking knowledge."),
+            new FixedNoticeRule(100694131, 100721898, 58422, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-E164", "No adjacent empty squares to create your wish!"),
             new FixedNoticeRule(100695612, 100679478, 502, 0, true, "XRL.World.Quests.LandingPadsSystem::SlynthQuestWish", "PANEL-0600757B-01F6", "No faction found by that name."),
             new FixedNoticeRule(100695962, 100721898, 85, 0, true, "XRL.World.Quests.GolemQuest.GolemQuestSelection::WishFinishGolem", "PANEL-060076D9-0055", "No mound of scrap and clay was found to complete."),
             new FixedNoticeRule(100697943, 100721898, 78, 0, true, "XRL.World.Conversations.Parts.PaxInfectLimb::Infect", "PANEL-06007F32-004E", "The limb rejects the infection!"),
@@ -10014,8 +10067,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             new FixedNoticeRule(100701195, 100721907, 67, 0, true, "XRL.World.Effects.Lost::Remove", "PANEL-06008ADA-0043", "You regain your bearings."),
             new FixedNoticeRule(100701211, 100721898, 24, 0, true, "XRL.World.Effects.LoveTonic::Apply", "PANEL-06008AEA-0018", "Your heart swells with a burning sensation."),
             new FixedNoticeRule(100701212, 100721898, 24, 0, true, "XRL.World.Effects.LoveTonic::Remove", "PANEL-06008AEB-0018", "Your heart rate slows again."),
-            new FixedNoticeRule(100701214, 100721898, 215, 0, true, "XRL.World.Effects.LoveTonic::FireEvent", "PANEL-06008AED-00D7", "Your mutant physiology reacts adversely to the tonic. You erupt into flames!"),
-            new FixedNoticeRule(100701214, 100721898, 238, 0, true, "XRL.World.Effects.LoveTonic::FireEvent", "PANEL-06008AED-00EE", "The tonics you ingested react adversely to each other. You erupt into flames!"),
+            new FixedNoticeRule(100701214, 100721898, 216, 0, true, "XRL.World.Effects.LoveTonic::FireEvent", "PANEL-06008AED-00D7", "Your mutant physiology reacts adversely to the tonic. You erupt into flames!"),
+            new FixedNoticeRule(100701214, 100721898, 239, 0, true, "XRL.World.Effects.LoveTonic::FireEvent", "PANEL-06008AED-00EE", "The tonics you ingested react adversely to each other. You erupt into flames!"),
             new FixedNoticeRule(100701251, 100683806, 33, 0, true, "XRL.World.Effects.Meditating::Remove", "PANEL-06008B12-0021", "You stop meditating and feel refreshed."),
             new FixedNoticeRule(100701251, 100683806, 48, 0, true, "XRL.World.Effects.Meditating::Remove", "PANEL-06008B12-0030", "You stop meditating."),
             new FixedNoticeRule(100701271, 100683806, 101, 0, true, "XRL.World.Effects.Mutating::Apply", "PANEL-06008B26-0065", "You start to feel unstable."),
@@ -10063,16 +10116,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             new FixedNoticeRule(100705199, 100683805, 101, 0, true, "XRL.World.Parts.GiantClamProperties::TeleportJoppaWorld", "PANEL-06009927-0065", "You hear a shloop and then a hitch. Nothing happens."),
             new FixedNoticeRule(100705199, 100683805, 122, 0, true, "XRL.World.Parts.GiantClamProperties::TeleportJoppaWorld", "PANEL-06009927-007A", "You hear a shloop and the world around you shifts."),
             new FixedNoticeRule(100705369, 100683837, 51, 0, true, "XRL.World.Parts.SixDayZealot::ZealotDeclaim", "PANEL-060099A0-0033", "The zealot mumbles inaudibly, encased in ice."),
-            new FixedNoticeRule(100713169, 100721898, 188, 0, true, "XRL.World.Parts.Mutations::RapidAdvancement", "PANEL-06009BC9-00BC", "Your genome enters an excited state!"),
+            new FixedNoticeRule(100713169, 100721898, 248, 0, true, "XRL.World.Parts.Mutations::RapidAdvancement", "PANEL-06009BC9-00BC", "Your genome enters an excited state!"),
             new FixedNoticeRule(100706363, 100683805, 197, 0, true, "XRL.World.Parts.SpawningEggSac::tickEgg", "PANEL-06009D28-00C5", "The membrane of the egg sac snots apart."),
             new FixedNoticeRule(100706363, 100683805, 213, 0, true, "XRL.World.Parts.SpawningEggSac::tickEgg", "PANEL-06009D28-00D5", "The svardym eggs hatch."),
             new FixedNoticeRule(100706363, 100683805, 227, 0, true, "XRL.World.Parts.SpawningEggSac::tickEgg", "PANEL-06009D28-00E3", "The svardym egg hatches."),
             new FixedNoticeRule(100706827, 100683805, 513, 0, true, "XRL.World.Parts.CyberneticsMedassistModule::AttemptMedicalAssistance", "PANEL-06009F01-0201", "The injection fails."),
             new FixedNoticeRule(100706827, 100683805, 700, 0, true, "XRL.World.Parts.CyberneticsMedassistModule::AttemptMedicalAssistance", "PANEL-06009F01-02BC", "The injection fails."),
-            new FixedNoticeRule(100707491, 100721898, 944, 0, true, "XRL.World.Parts.Food::HandleEvent", "PANEL-0600A196-03B0", "Ugh, you feel sick."),
+            new FixedNoticeRule(100707491, 100721898, 830, 0, true, "XRL.World.Parts.Food::HandleEvent", "PANEL-0600A196-03B0", "Ugh, you feel sick."),
             new FixedNoticeRule(100707536, 100683834, 185, 1, true, "XRL.World.Parts.RefreshCooldownsOnEat::FireEvent", "PANEL-0600A1C3-00B9", "{{rules|All your mental cooldowns are refreshed.}}"),
             new FixedNoticeRule(100707550, 100721898, 348, 0, true, "XRL.World.Parts.TeleportOnEat::FireEvent", "PANEL-0600A1D1-015C", "You are transported!"),
-            new FixedNoticeRule(100707639, 100683805, 208, 0, true, "XRL.World.Parts.CatacombsExitTeleporter::HandleEvent", "PANEL-0600A22A-00D0", "You are teleported to an exit."),
             new FixedNoticeRule(100707702, 100721898, 225, 0, true, "XRL.World.Parts.DeathGate::FireEvent", "PANEL-0600A269-00E1", "The gates swing wide."),
             new FixedNoticeRule(100707999, 100721898, 506, 0, true, "XRL.World.Parts.ReshephsCrypt::FireEvent", "PANEL-0600A392-01FA", "The sarcophagus is inert."),
             new FixedNoticeRule(100707999, 100721898, 648, 0, true, "XRL.World.Parts.ReshephsCrypt::FireEvent", "PANEL-0600A392-0288", "You mind swerves from afar, and a force of repulsion from inside the sarcophagus prevents your entry."),
@@ -10080,42 +10132,30 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             new FixedNoticeRule(100707999, 100721898, 721, 0, true, "XRL.World.Parts.ReshephsCrypt::FireEvent", "PANEL-0600A392-02D1", "You climb into the sarcophagus."),
             new FixedNoticeRule(100714487, 100679478, 7, 0, true, "XRL.World.Parts.DanceRitualOpponent::HandleEvent", "PANEL-0600BBFD-0007", "&KDebug: Angor taking a turn..."),
             new FixedNoticeRule(100714488, 100683806, 63, 0, true, "XRL.World.Parts.DanceRitualOpponent::Register", "PANEL-0600BBFE-003F", "Debug: Angor Began The Dance"),
-            new FixedNoticeRule(100714506, 100721898, 45, 0, true, "XRL.World.Parts.SpindleNegotiation::FireEvent", "PANEL-0600BC10-002D", "That was awful!"),
-            new FixedNoticeRule(100714506, 100721898, 76, 0, true, "XRL.World.Parts.SpindleNegotiation::FireEvent", "PANEL-0600BC10-004C", "Your friends may lease the Spindle, as we agreed."),
-            new FixedNoticeRule(100714506, 100721898, 379, 0, true, "XRL.World.Parts.SpindleNegotiation::FireEvent", "PANEL-0600BC10-017B", "The pact is struck. The Barathrumites may lease control of the Spindle, and all the attending factions owe a debt to Asphodel."),
-            new FixedNoticeRule(100714506, 100721898, 699, 0, true, "XRL.World.Parts.SpindleNegotiation::FireEvent", "PANEL-0600BC10-02BB", "The pact is struck. The Barathrumites may lease control of the Spindle, and the chosen factions owe a debt to Asphodel."),
-            new FixedNoticeRule(100714506, 100721898, 1023, 0, true, "XRL.World.Parts.SpindleNegotiation::FireEvent", "PANEL-0600BC10-03FF", "The pact is struck. The Barathrumites may lease control the Spindle."),
-            new FixedNoticeRule(100714506, 100721898, 1404, 0, true, "XRL.World.Parts.SpindleNegotiation::FireEvent", "PANEL-0600BC10-057C", "You ponder how best to sow chaos with your words."),
-            new FixedNoticeRule(100714506, 100721898, 1900, 0, true, "XRL.World.Parts.SpindleNegotiation::FireEvent", "PANEL-0600BC10-076C", "Asphodel yells, '{{R|You ruined the First Council of Omonporch, you barbaric lout!}}'"),
-            new FixedNoticeRule(100714506, 100721898, 2073, 0, true, "XRL.World.Parts.SpindleNegotiation::FireEvent", "PANEL-0600BC10-0819", "You don't have enough allied factions. Come back when you're favored by {{C|4}} or more factions."),
-            new FixedNoticeRule(100714686, 100721898, 1172, 0, true, "XRL.World.Parts.LongBladesCore::FireEvent", "PANEL-0600BCC2-0494", "Your lunge is interrupted."),
-            new FixedNoticeRule(100714686, 100683805, 2677, 0, true, "XRL.World.Parts.LongBladesCore::FireEvent", "PANEL-0600BCC2-0A75", "You must be in a long blade stance to use that ability."),
-            new FixedNoticeRule(100714686, 100683806, 2890, 0, true, "XRL.World.Parts.LongBladesCore::FireEvent", "PANEL-0600BCC2-0B4A", "You aggressively swipe your blade in the air."),
-            new FixedNoticeRule(100714686, 100683806, 3324, 0, true, "XRL.World.Parts.LongBladesCore::FireEvent", "PANEL-0600BCC2-0CFC", "You swipe your blade in the air, pushing your enemies backward."),
-            new FixedNoticeRule(100714686, 100683805, 4273, 0, true, "XRL.World.Parts.LongBladesCore::FireEvent", "PANEL-0600BCC2-10B1", "{{G|En garde!}}"),
+            new FixedNoticeRule(100714686, 100721898, 1211, 0, true, "XRL.World.Parts.LongBladesCore::FireEvent", "PANEL-0600BCC2-0494", "Your lunge is interrupted."),
+            new FixedNoticeRule(100714686, 100683805, 2716, 0, true, "XRL.World.Parts.LongBladesCore::FireEvent", "PANEL-0600BCC2-0A75", "You must be in a long blade stance to use that ability."),
+            new FixedNoticeRule(100714686, 100683806, 2929, 0, true, "XRL.World.Parts.LongBladesCore::FireEvent", "PANEL-0600BCC2-0B4A", "You aggressively swipe your blade in the air."),
+            new FixedNoticeRule(100714686, 100683806, 3363, 0, true, "XRL.World.Parts.LongBladesCore::FireEvent", "PANEL-0600BCC2-0CFC", "You swipe your blade in the air, pushing your enemies backward."),
+            new FixedNoticeRule(100714686, 100683805, 4313, 0, true, "XRL.World.Parts.LongBladesCore::FireEvent", "PANEL-0600BCC2-10B1", "{{G|En garde!}}"),
             new FixedNoticeRule(100714729, 100721898, 198, 0, true, "XRL.World.Parts.Skills::WishSkill", "PANEL-0600BCE4-00C6", "No skill by that name could be found."),
             new FixedNoticeRule(100715655, 100721898, 63, 0, true, "XRL.World.Parts.ThinWorld::CrossIntoBrightsheol", "PANEL-0600C073-003F", "You cannot cross into Brightsheol from this place."),
             new FixedNoticeRule(100715656, 100721898, 1201, 0, true, "XRL.World.Parts.ThinWorld::RunThinWorldIntroSequence", "PANEL-0600C074-04B1", "The darkness recedes, and a new light breaks on the shores of your mind."),
-            new FixedNoticeRule(100715657, 100721898, 458, 0, true, "XRL.World.Parts.ThinWorld::TransitToThinWorld", "PANEL-0600C075-01CA", "The colossal lid slams shut. Darkness engulfs you."),
-            new FixedNoticeRule(100715657, 100721907, 555, 0, true, "XRL.World.Parts.ThinWorld::TransitToThinWorld", "PANEL-0600C075-022B", "You died.\n\nEntombed in the burial chamber of Resheph, the Last Sultan."),
+            new FixedNoticeRule(100715657, 100721898, 511, 0, true, "XRL.World.Parts.ThinWorld::TransitToThinWorld", "PANEL-0600C075-01CA", "The colossal lid slams shut. Darkness engulfs you."),
+            new FixedNoticeRule(100715657, 100721907, 608, 0, true, "XRL.World.Parts.ThinWorld::TransitToThinWorld", "PANEL-0600C075-022B", "You died.\n\nEntombed in the burial chamber of Resheph, the Last Sultan."),
             new FixedNoticeRule(100715658, 100721898, 703, 0, true, "XRL.World.Parts.ThinWorld::SomethingGoesWrong", "PANEL-0600C076-02BF", "Something went wrong."),
-            new FixedNoticeRule(100715660, 100721898, 1038, 0, true, "XRL.World.Parts.ThinWorld::ReturnToQud", "PANEL-0600C078-040E", "The matter of your new body starts to thicken and clot. You're inlaid with ribbons of bone, tissue, nerve, and flesh."),
-            new FixedNoticeRule(100715660, 100721898, 1137, 0, true, "XRL.World.Parts.ThinWorld::ReturnToQud", "PANEL-0600C078-0471", "The neoteric body is differently charged. Tying inside you is another of the secret knots that bind the world."),
-            new FixedNoticeRule(100715660, 100721898, 1158, 0, true, "XRL.World.Parts.ThinWorld::ReturnToQud", "PANEL-0600C078-0486", "You gain an additional {{rules|Floating Nearby}} slot!"),
+            new FixedNoticeRule(100715660, 100721898, 1039, 0, true, "XRL.World.Parts.ThinWorld::ReturnToQud", "PANEL-0600C078-040E", "The matter of your new body starts to thicken and clot. You're inlaid with ribbons of bone, tissue, nerve, and flesh."),
+            new FixedNoticeRule(100715660, 100721898, 1138, 0, true, "XRL.World.Parts.ThinWorld::ReturnToQud", "PANEL-0600C078-0471", "The neoteric body is differently charged. Tying inside you is another of the secret knots that bind the world."),
+            new FixedNoticeRule(100715660, 100721898, 1159, 0, true, "XRL.World.Parts.ThinWorld::ReturnToQud", "PANEL-0600C078-0486", "You gain an additional {{rules|Floating Nearby}} slot!"),
             new FixedNoticeRule(100717682, 100721898, 476, 0, true, "XRL.World.Parts.Mutation.PackRat::FireEvent", "PANEL-0600C7A8-01DC", "That wouldn't leave you with NEARLY enough junk! You can't drop that!"),
             new FixedNoticeRule(100717704, 100721898, 180, 0, true, "XRL.World.Parts.Mutation.Skittish::LoseControl", "PANEL-0600C7BD-00B4", "You are startled!"),
             new FixedNoticeRule(100717729, 100721898, 82, 0, true, "XRL.World.Parts.Mutation.UnwelcomeGermination::FireEvent", "PANEL-0600C7D7-0052", "{{r|Unwelcome images of {{G|budding plants}} fill your mind.}}"),
             new FixedNoticeRule(100717944, 100679478, 154, 0, true, "XRL.World.Parts.Mutation.HeightenedIntelligence::FireEvent", "PANEL-0600C8AE-009A", "&CA flash of insight overcomes you!"),
             new FixedNoticeRule(100718525, 100721898, 123, 0, true, "XRL.World.Parts.Mutation.CrungleGaze::FireLine", "PANEL-0600CADB-007B", "You feel drowsy."),
             new FixedNoticeRule(100718551, 100693838, 88, 0, true, "XRL.World.Parts.Mutation.Decarbonizer::AlertBeamCells", "PANEL-0600CAF5-0058", "you are in the path of a decarbonizer's molecular cannon"),
-            new FixedNoticeRule(100718596, 100721898, 55, 0, true, "XRL.World.Parts.Mutation.DefensiveChromatophores::AttemptScintillate", "PANEL-0600CB21-0037", "You can't scintillate again so soon."),
-            new FixedNoticeRule(100718596, 100721898, 78, 0, true, "XRL.World.Parts.Mutation.DefensiveChromatophores::AttemptScintillate", "PANEL-0600CB21-004E", "You're not under enough stress to scintillate."),
-            new FixedNoticeRule(100718615, 100683806, 103, 0, true, "XRL.World.Parts.Mutation.FearAura::ApplyFear", "PANEL-0600CB34-0067", "You feel uneasy."),
-            new FixedNoticeRule(100718867, 100721898, 60, 0, true, "XRL.World.Parts.Mutation.StickyTongue::HandleEvent", "PANEL-0600CC32-003C", "You don't have a tongue!"),
             new FixedNoticeRule(100721387, 100721898, 107, 0, true, "XRL.UI.ConversationUI::CheckLost", "PANEL-0600D41B-006B", "You ask about your location and are no longer lost."),
             new FixedNoticeRule(100721507, 100679478, 7, 0, true, "XRL.UI.GritGateTerminalScreenMessage::<.ctor>b__2_0", "PANEL-0600D493-0007", "Alarms blare across the enclave."),
-            new FixedNoticeRule(100721556, 100721898, 150, 0, true, "XRL.UI.EquipmentScreen::ShowBodypartEquipUI", "PANEL-0600D4C4-0096", "You don't have anything to use in that slot."),
-            new FixedNoticeRule(100721556, 100721898, 237, 0, true, "XRL.UI.EquipmentScreen::ShowBodypartEquipUI", "PANEL-0600D4C4-00ED", "You have no inventory!"),
+            new FixedNoticeRule(100721556, 100721898, 381, 0, true, "XRL.UI.EquipmentScreen::ShowBodypartEquipUI", "PANEL-0600D4C4-0096", "You don't have anything to use in that slot."),
+            new FixedNoticeRule(100721556, 100721898, 468, 0, true, "XRL.UI.EquipmentScreen::ShowBodypartEquipUI", "PANEL-0600D4C4-00ED", "You have no inventory!"),
             new FixedNoticeRule(100721574, 100721898, 2341, 0, true, "XRL.UI.InventoryScreen::Show", "PANEL-0600D4D6-0925", "Inventory quick keys\r\n\r\n&WCtrl+D&y - Drop\r\n&WCtrl+A&y - Eat\r\n&WCtrl+E&y - Auto-equip\r\n&WCtrl+R&y - Drink\r\n&WCtrl+P&y - Apply\n&WCtrl+F or ,&y - Filter"),
             new FixedNoticeRule(100721594, 100721898, 85, 0, true, "XRL.UI.JournalScreen::HandleDelete", "PANEL-0600D4EA-0055", "You can't delete automatically recorded chronology entries."),
             new FixedNoticeRule(100721597, 100721898, 1468, 0, true, "XRL.UI.JournalScreen::Show", "PANEL-0600D4ED-05BC", "This place already has a name."),
@@ -10144,7 +10184,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-0600380F-00BA:0", new string[] { "&MThe Bell of Rest tolls! The dead will be recalled in ", null, " rounds." }, new string[] { null, "number1", null }),
             }),
-            new NumericNoticeRule(100679749, 100721894, 191, "XRL.CharacterBuilds.Qud.QudSpecificCharacterInitModule::handleBootEvent", "PANEL-06003EA6-00BF", false, new System.Type[] {  }, new int[] { 191 }, new string[] { "\"", "Error creating player body. Unknown blueprint \"" }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100679749, 100721894, 211, "XRL.CharacterBuilds.Qud.QudSpecificCharacterInitModule::handleBootEvent", "PANEL-06003EA6-00BF", false, new System.Type[] {  }, new int[] { 211 }, new string[] { "\"", "Error creating player body. Unknown blueprint \"" }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-06003EA6-00BF:0", new string[] { "Error creating player body. Unknown blueprint \"", "Humanoid", "\"" }, new string[] { null, null, null }),
             }),
@@ -10181,23 +10221,23 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-06006FE2-2423:0", new string[] { "Have ambient stabilization at strength ", null, " with coherent zone", "." }, new string[] { null, "strength", null, null }),
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-06006FE2-2423:1", new string[] { "Have ambient stabilization at strength ", null, " with zone mismatch", "." }, new string[] { null, "strength", null, null }),
             }),
-            new NumericNoticeRule(100694131, 100679478, 24460, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-5F8C", false, new System.Type[] { typeof(int) }, new int[] { 24460, 24554 }, new string[] { "License tier now " }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100694131, 100679478, 24483, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-5F8C", false, new System.Type[] { typeof(int) }, new int[] { 24483, 24577 }, new string[] { "License tier now " }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-06006FE2-5F8C:0", new string[] { "License tier now ", null }, new string[] { null, "level" }),
             }),
-            new NumericNoticeRule(100694131, 100679478, 24554, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-5FEA", false, new System.Type[] { typeof(int) }, new int[] { 24460, 24554 }, new string[] { "License tier now " }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100694131, 100679478, 24577, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-5FEA", false, new System.Type[] { typeof(int) }, new int[] { 24483, 24577 }, new string[] { "License tier now " }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-06006FE2-5FEA:0", new string[] { "License tier now ", null }, new string[] { null, "level" }),
             }),
-            new NumericNoticeRule(100694131, 100679478, 36848, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-8FF0", false, new System.Type[] { typeof(long) }, new int[] { 36848 }, new string[] { "Before Total Memory: " }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100694131, 100679478, 37234, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-8FF0", false, new System.Type[] { typeof(long) }, new int[] { 37234 }, new string[] { "Before Total Memory: " }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-06006FE2-8FF0:0", new string[] { "Before Total Memory: ", null }, new string[] { null, "number1" }),
             }),
-            new NumericNoticeRule(100694131, 100679478, 36888, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-9018", false, new System.Type[] { typeof(long) }, new int[] { 36888 }, new string[] { "After Total Memory: " }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100694131, 100679478, 37274, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-9018", false, new System.Type[] { typeof(long) }, new int[] { 37274 }, new string[] { "After Total Memory: " }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-06006FE2-9018:0", new string[] { "After Total Memory: ", null }, new string[] { null, "number1" }),
             }),
-            new NumericNoticeRule(100694131, 100721898, 51266, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-C842", false, new System.Type[] {  }, new int[] { 51266 }, new string[] { "Degenerate markup here: {{text}}" }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100694131, 100721898, 51912, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-C842", false, new System.Type[] {  }, new int[] { 51912 }, new string[] { "Degenerate markup here: {{text}}" }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-06006FE2-C842:0", new string[] { "Degenerate markup here: {{text}}" }, new string[] { null }),
             }),
@@ -10205,23 +10245,23 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-0600800B-007D:0", new string[] { "You gained {{C|", null, "}} skill points!" }, new string[] { null, "number1", null }),
             }),
-            new NumericNoticeRule(100703614, 100683805, 128, "XRL.World.Parts.TerrainTravel::HandleEvent", "PANEL-0600939F-0080", false, new System.Type[] { typeof(int) }, new int[] { 128 }, new string[] { "%", "Base encounter chance: " }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100688645, 100677217, 107, "XRL.World.ExploreTerrainSystem::GetEncounterEntry", "PANEL-0600939F-0080", false, new System.Type[] { typeof(int) }, new int[] { 107 }, new string[] { "%", "Base encounter chance: " }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-0600939F-0080:0", new string[] { "Base encounter chance: ", null, "%" }, new string[] { null, "number1", null }),
             }),
-            new NumericNoticeRule(100703614, 100683805, 249, "XRL.World.Parts.TerrainTravel::HandleEvent", "PANEL-0600939F-00F9", false, new System.Type[] { typeof(int) }, new int[] { 249 }, new string[] { "%", "Modified encounter chance: " }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100688645, 100677217, 228, "XRL.World.ExploreTerrainSystem::GetEncounterEntry", "PANEL-0600939F-00F9", false, new System.Type[] { typeof(int) }, new int[] { 228 }, new string[] { "%", "Modified encounter chance: " }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-0600939F-00F9:0", new string[] { "Modified encounter chance: ", null, "%" }, new string[] { null, "number1", null }),
             }),
-            new NumericNoticeRule(100703614, 100683805, 297, "XRL.World.Parts.TerrainTravel::HandleEvent", "PANEL-0600939F-0129", false, new System.Type[] { typeof(int) }, new int[] { 297 }, new string[] { "%", "Triggered encounter chance: " }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100688645, 100677217, 274, "XRL.World.ExploreTerrainSystem::GetEncounterEntry", "PANEL-0600939F-0129", false, new System.Type[] { typeof(int) }, new int[] { 274 }, new string[] { "%", "Triggered encounter chance: " }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-0600939F-0129:0", new string[] { "Triggered encounter chance: ", null, "%" }, new string[] { null, "number1", null }),
             }),
-            new NumericNoticeRule(100703617, 100683805, 168, "XRL.World.Parts.TerrainTravel::HandleLeavingCell", "PANEL-060093A2-00A8", false, new System.Type[] { typeof(int) }, new int[] { 168 }, new string[] { "%", "Get lost chance: " }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100703617, 100683805, 151, "XRL.World.Parts.TerrainTravel::HandleLeavingCell", "PANEL-060093A2-00A8", false, new System.Type[] { typeof(int) }, new int[] { 151 }, new string[] { "%", "Get lost chance: " }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-060093A2-00A8:0", new string[] { "Get lost chance: ", null, "%" }, new string[] { null, "number1", null }),
             }),
-            new NumericNoticeRule(100703617, 100683805, 495, "XRL.World.Parts.TerrainTravel::HandleLeavingCell", "PANEL-060093A2-01EF", false, new System.Type[] { typeof(int) }, new int[] { 495 }, new string[] { " segments/parasang", "Travel speed: " }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100703617, 100683805, 478, "XRL.World.Parts.TerrainTravel::HandleLeavingCell", "PANEL-060093A2-01EF", false, new System.Type[] { typeof(int) }, new int[] { 478 }, new string[] { " segments/parasang", "Travel speed: " }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-060093A2-01EF:0", new string[] { "Travel speed: ", null, " segments/parasang" }, new string[] { null, "number1", null }),
             }),
@@ -10241,11 +10281,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             new NumericNoticeRule(100714489, 100679478, 314, "XRL.World.Parts.DanceRitualOpponent::FireEvent", "PANEL-0600BBFF-013A", false, new System.Type[] { typeof(int) }, new int[] { 314 }, new string[] { "&KDebug: Dance party opponent turn tick " }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-0600BBFF-013A:0", new string[] { "&KDebug: Dance party opponent turn tick ", null }, new string[] { null, "number1" }),
-            }),
-            new NumericNoticeRule(100714506, 100721898, 2232, "XRL.World.Parts.SpindleNegotiation::FireEvent", "PANEL-0600BC10-08B8", true, new System.Type[] { typeof(int) }, new int[] { 2232 }, new string[] { " ", ".", "The council will be convened! Come back in ", "day", "days" }, new NumericNoticeVariant[]
-            {
-                new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-0600BC10-08B8:0", new string[] { "The council will be convened! Come back in ", null, " ", "day", "." }, new string[] { null, "days", null, null, null }),
-                new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-0600BC10-08B8:1", new string[] { "The council will be convened! Come back in ", null, " ", "days", "." }, new string[] { null, "days", null, null, null }),
             }),
             new NumericNoticeRule(100717682, 100679478, 242, "XRL.World.Parts.Mutation.PackRat::FireEvent", "PANEL-0600C7A8-00F2", false, new System.Type[] { typeof(int) }, new int[] { 242 }, new string[] { " lbs.)", "&RYou must collect more junk! (minimum: " }, new NumericNoticeVariant[]
             {
@@ -10392,7 +10427,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal static readonly (int Caller, int Destination, int Offset, string Name, string Loc)[] Rules =
         {
             (0x06003D43, 0x0600504E, 39, "XRL.Liquids.Parts.BaseGlitchPart::ApplyRandomEffectTo", "LOC-000507"),
-            (0x0600556E, 0x06007802, 270, "XRL.World.ChargeUsedEvent::Send", "LOC-000814"),
+            (0x0600556E, 0x06007802, 271, "XRL.World.ChargeUsedEvent::Send", "LOC-000814"),
             (0x06006B40, 0x0600504E, 1165, "XRL.World.GameObject::Die", "LOC-000916"),
             (0x06006B40, 0x0600504E, 1232, "XRL.World.GameObject::Die", "LOC-000921"),
             (0x06006B40, 0x0600504E, 1356, "XRL.World.GameObject::Die", "LOC-000926"),
@@ -10402,7 +10437,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             (0x060077A4, 0x06007803, 352, "XRL.World.Capabilities.Firefighting::AttemptFirefightingCore", "LOC-001166"),
             (0x060077A4, 0x06007803, 475, "XRL.World.Capabilities.Firefighting::AttemptFirefightingCore", "LOC-001172"),
             (0x060077A4, 0x06007802, 1085, "XRL.World.Capabilities.Firefighting::AttemptFirefightingCore", "LOC-001195"),
-            (0x06008230, 0x0600504E, 225, "XRL.World.AI.GoalHandlers.Kill::TryMissileWeapon", "LOC-001589"),
+            (0x06008230, 0x0600504E, 240, "XRL.World.AI.GoalHandlers.Kill::TryMissileWeapon", "LOC-001589"),
             (0x060082C7, 0x06005054, 297, "XRL.World.AI.GoalHandlers.PlaceTurretGoal::TakeAction", "LOC-001590"),
             (0x060082CC, 0x06005054, 322, "XRL.World.AI.GoalHandlers.LayMineGoal::TakeAction", "LOC-001595"),
             (0x060082DD, 0x06007803, 108, "XRL.World.AI.GoalHandlers.GiveATreatToPartyLeader::TakeAction", "LOC-001607"),
@@ -10464,7 +10499,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             (0x06009781, 0x0600504E, 314, "XRL.World.Effects.Submerged::FireEvent", "LOC-002424"),
             (0x0600979A, 0x0600504E, 100, "XRL.World.Effects.Suppressed::Apply", "LOC-002430"),
             (0x060097CC, 0x0600504E, 96, "XRL.World.Effects.Terrified::Apply", "LOC-002439"),
-            (0x060097D6, 0x0600504C, 118, "XRL.World.Effects.Terrified::Attack", "LOC-002444"),
+            (0x060097D6, 0x0600504C, 120, "XRL.World.Effects.Terrified::Attack", "LOC-002444"),
             (0x06009822, 0x0600504E, 83, "XRL.World.Effects.Trance::Apply", "LOC-002450"),
             (0x06009923, 0x0600504C, 140, "XRL.World.Effects.ResummonGloaming::HandleEvent", "LOC-002486"),
             (0x06009A23, 0x0600504E, 152, "XRL.World.Parts.Brain::HandleEvent", "LOC-002499"),
@@ -10473,7 +10508,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             (0x0600A2C8, 0x0600504E, 109, "XRL.World.Parts.Combat::SwoopAttack", "LOC-002868"),
             (0x0600A2ED, 0x06005054, 170, "XRL.World.Parts.CooldownOnStep::HandleEvent", "LOC-002875"),
             (0x0600A349, 0x06005051, 129, "XRL.World.Parts.Cloneling::HandleEvent", "LOC-002884"),
-            (0x0600A353, 0x06007803, 685, "XRL.World.Parts.Cloneling::PerformCloning", "LOC-002888"),
+            (0x0600A353, 0x06007803, 682, "XRL.World.Parts.Cloneling::PerformCloning", "LOC-002888"),
             (0x0600A35C, 0x06005054, 421, "XRL.World.Parts.CryptFerretBehavior::FireEvent", "LOC-002894"),
             (0x0600A378, 0x0600504E, 77, "XRL.World.Parts.CryptSitterBehavior::Alert", "LOC-002899"),
             (0x0600A379, 0x0600504E, 77, "XRL.World.Parts.CryptSitterBehavior::Unalert", "LOC-002904"),
@@ -10483,19 +10518,19 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             (0x0600A403, 0x0600504E, 71, "XRL.World.Parts.LavaSludge::HandleEvent", "LOC-002944"),
             (0x0600A405, 0x0600504E, 106, "XRL.World.Parts.LavaSludge::CheckTemperature", "LOC-002949"),
             (0x0600A424, 0x0600504E, 356, "XRL.World.Parts.Panhumor::FireEvent", "LOC-002954"),
-            (0x0600A424, 0x0600504E, 1257, "XRL.World.Parts.Panhumor::FireEvent", "LOC-002965"),
+            (0x0600A424, 0x0600504E, 1119, "XRL.World.Parts.Panhumor::FireEvent", "LOC-002965"),
             (0x0600A47A, 0x0600504E, 93, "XRL.World.Parts.SoupSludge::ReactWith", "LOC-002993"),
             (0x0600A47E, 0x06005054, 339, "XRL.World.Parts.Spawner::Spawn", "LOC-002996"),
             (0x0600A486, 0x0600504E, 198, "XRL.World.Parts.SpawnVessel::Spawn", "LOC-003002"),
             (0x0600A4C1, 0x0600504F, 162, "XRL.World.Parts.TrollKing::Spawn", "LOC-003014"),
             (0x0600A515, 0x06005054, 435, "XRL.World.Parts.DropOnDamage::FireEvent", "LOC-003020"),
             (0x0600A533, 0x0600504E, 406, "XRL.World.Parts.ElementalJelly::FireEvent", "LOC-003025"),
-            (0x0600A533, 0x0600504E, 1294, "XRL.World.Parts.ElementalJelly::FireEvent", "LOC-003036"),
+            (0x0600A533, 0x0600504E, 1156, "XRL.World.Parts.ElementalJelly::FireEvent", "LOC-003036"),
             (0x0600A54A, 0x0600504F, 941, "XRL.World.Parts.Engulfing::Engulf", "LOC-003049"),
             (0x0600A559, 0x06005054, 423, "XRL.World.Parts.EngulfingClones::FireEvent", "LOC-003055"),
             (0x0600A559, 0x06005053, 476, "XRL.World.Parts.EngulfingClones::FireEvent", "LOC-003060"),
             (0x0600A561, 0x06005053, 374, "XRL.World.Parts.EngulfingDescends::FireEvent", "LOC-003068"),
-            (0x0600A568, 0x06005054, 256, "XRL.World.Parts.EngulfingHandOff::AttemptHandOff", "LOC-003074"),
+            (0x0600A568, 0x06005054, 257, "XRL.World.Parts.EngulfingHandOff::AttemptHandOff", "LOC-003074"),
             (0x0600A57D, 0x0600504F, 150, "XRL.World.Parts.ExtradimensionalHunterSummoner::Summon", "LOC-003080"),
             (0x0600A57D, 0x0600504E, 271, "XRL.World.Parts.ExtradimensionalHunterSummoner::Summon", "LOC-003086"),
             (0x0600A59D, 0x0600504E, 351, "XRL.World.Parts.FactionRank::PromoteIfBelow", "LOC-003093"),
@@ -10504,13 +10539,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             (0x0600A731, 0x06005053, 69, "XRL.World.Parts.NephalProperties::AbsorbChords", "LOC-003152"),
             (0x0600A765, 0x06005051, 137, "XRL.World.Parts.NoStandUp::HandleEvent", "LOC-003160"),
             (0x0600A765, 0x0600504F, 221, "XRL.World.Parts.NoStandUp::HandleEvent", "LOC-003165"),
-            (0x0600A78F, 0x06005051, 265, "XRL.World.Parts.Pettable::Pet", "LOC-003171"),
+            (0x0600A78F, 0x06005051, 266, "XRL.World.Parts.Pettable::Pet", "LOC-003171"),
             (0x0600A7EE, 0x06005053, 196, "XRL.World.Parts.Rummager::CheckPickUp", "LOC-003180"),
             (0x0600A7F3, 0x0600504E, 207, "XRL.World.Parts.RunOver::HandleEvent", "LOC-003182"),
             (0x0600A7FC, 0x0600504E, 34, "XRL.World.Parts.RunOver::PerformCharge", "LOC-003187"),
             (0x0600A7FC, 0x06005053, 164, "XRL.World.Parts.RunOver::PerformCharge", "LOC-003190"),
             (0x0600A7FC, 0x06005053, 319, "XRL.World.Parts.RunOver::PerformCharge", "LOC-003196"),
-            (0x0600A7FC, 0x06005053, 663, "XRL.World.Parts.RunOver::PerformCharge", "LOC-003202"),
+            (0x0600A7FC, 0x06005053, 665, "XRL.World.Parts.RunOver::PerformCharge", "LOC-003202"),
             (0x0600A85F, 0x06005054, 155, "XRL.World.Parts.Sweeper::FireEvent", "LOC-003255"),
             (0x0600A865, 0x0600504E, 176, "XRL.World.Parts.TemperatureVenting::Trigger", "LOC-003256"),
             (0x0600A92C, 0x0600504C, 80, "XRL.World.Parts.CyberneticsCathedraBlackOpal::Activate", "LOC-003266"),
@@ -10522,7 +10557,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             (0x0600AAF7, 0x0600504C, 359, "XRL.World.Parts.CyberneticsStasisEntangler::DeployToCells", "LOC-003310"),
             (0x0600AB0D, 0x0600504C, 1198, "XRL.World.Parts.CyberneticsStasisProjector::HandleEvent", "LOC-003317"),
             (0x0600AB0D, 0x0600504C, 1242, "XRL.World.Parts.CyberneticsStasisProjector::HandleEvent", "LOC-003322"),
-            (0x0600AD52, 0x0600504F, 955, "XRL.World.Parts.Chair::SitDown", "LOC-003415"),
+            (0x0600AD52, 0x0600504F, 956, "XRL.World.Parts.Chair::SitDown", "LOC-003415"),
             (0x0600AD53, 0x0600504C, 131, "XRL.World.Parts.Chair::StandUp", "LOC-003417"),
             (0x0600ADE1, 0x06005051, 904, "XRL.World.Parts.Enclosing::EnterEnclosure", "LOC-003437"),
             (0x0600AE19, 0x06005054, 486, "XRL.World.Parts.ItemConvertor::ProcessItem", "LOC-003452"),
@@ -10539,14 +10574,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             (0x0600B7B5, 0x0600504E, 41, "XRL.World.Parts.RocketSkates::EmitFlamePlume", "LOC-003982"),
             (0x0600B80D, 0x0600504E, 71, "XRL.World.Parts.SpiralIron::PressSpiralIron", "LOC-003994"),
             (0x0600B896, 0x0600504F, 369, "XRL.World.Parts.SwapOnHit::SwapPositions", "LOC-004014"),
-            (0x0600B9DC, 0x06005057, 2832, "XRL.World.Parts.Tonic::HandleEvent", "LOC-004119"),
+            (0x0600B9DC, 0x06005057, 2840, "XRL.World.Parts.Tonic::HandleEvent", "LOC-004119"),
             (0x0600B9DD, 0x0600504C, 183, "XRL.World.Parts.Tonic::HandleEvent", "LOC-004125"),
-            (0x0600BA0A, 0x0600504E, 162, "XRL.World.Parts.CloneOnHit::FireEvent", "LOC-004137"),
+            (0x0600BA0A, 0x0600504E, 163, "XRL.World.Parts.CloneOnHit::FireEvent", "LOC-004137"),
             (0x0600BC84, 0x06005051, 1235, "XRL.World.Parts.MissileWeapon::CalculateBulletTrajectory", "LOC-004280"),
-            (0x0600BC8C, 0x06005054, 1405, "XRL.World.Parts.MissileWeapon::FireEvent", "LOC-004350"),
-            (0x0600BC8C, 0x0600504E, 1558, "XRL.World.Parts.MissileWeapon::FireEvent", "LOC-004355"),
-            (0x0600BC8C, 0x0600504E, 1644, "XRL.World.Parts.MissileWeapon::FireEvent", "LOC-004360"),
-            (0x0600C2D6, 0x0600504C, 107, "XRL.World.Parts.Mutations::WishMutationAdd", "LOC-004458"),
+            (0x0600BC8C, 0x06005054, 1408, "XRL.World.Parts.MissileWeapon::FireEvent", "LOC-004350"),
+            (0x0600BC8C, 0x0600504E, 1561, "XRL.World.Parts.MissileWeapon::FireEvent", "LOC-004355"),
+            (0x0600BC8C, 0x0600504E, 1647, "XRL.World.Parts.MissileWeapon::FireEvent", "LOC-004360"),
+            (0x0600C2D6, 0x0600504C, 115, "XRL.World.Parts.Mutations::WishMutationAdd", "LOC-004458"),
             (0x0600C33F, 0x0600504E, 178, "XRL.World.Parts.DisperseEMP::HandleEvent", "LOC-004469"),
             (0x0600C34A, 0x06005054, 259, "XRL.World.Parts.PetEbenshabat::HandleEvent", "LOC-004471"),
             (0x0600C35B, 0x0600504C, 185, "XRL.World.Parts.PetFrondzie::taunt", "LOC-004477"),
@@ -10566,15 +10601,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             (0x0600C6A7, 0x0600504E, 128, "XRL.World.Parts.Hidden::HideInternal", "LOC-004615"),
             (0x0600C713, 0x0600504E, 381, "XRL.World.Parts.Robot::FireEvent", "LOC-004620"),
             (0x0600C8BD, 0x0600504E, 211, "XRL.World.Parts.LongBladesCore::ChangeStance", "LOC-004853"),
-            (0x0600C8BE, 0x06005053, 1112, "XRL.World.Parts.LongBladesCore::FireEvent", "LOC-004865"),
-            (0x0600C8BE, 0x06005053, 1806, "XRL.World.Parts.LongBladesCore::FireEvent", "LOC-004876"),
-            (0x0600C8BE, 0x06005053, 2284, "XRL.World.Parts.LongBladesCore::FireEvent", "LOC-004885"),
-            (0x0600C8BE, 0x06005053, 3950, "XRL.World.Parts.LongBladesCore::FireEvent", "LOC-004900"),
+            (0x0600C8BE, 0x06005053, 1151, "XRL.World.Parts.LongBladesCore::FireEvent", "LOC-004865"),
+            (0x0600C8BE, 0x06005053, 1845, "XRL.World.Parts.LongBladesCore::FireEvent", "LOC-004876"),
+            (0x0600C8BE, 0x06005053, 2323, "XRL.World.Parts.LongBladesCore::FireEvent", "LOC-004885"),
+            (0x0600C8BE, 0x06005053, 3990, "XRL.World.Parts.LongBladesCore::FireEvent", "LOC-004900"),
             (0x0600C8EA, 0x0600504C, 191, "XRL.World.Parts.Skills::WishSkillAll", "LOC-004911"),
             (0x0600C8EB, 0x0600504C, 117, "XRL.World.Parts.Skills::WishSkillAdd", "LOC-004916"),
             (0x0600C92A, 0x06005051, 97, "XRL.World.Parts.Tinkering_Mine::AttemptArm", "LOC-004921"),
             (0x0600C92B, 0x06005051, 239, "XRL.World.Parts.Tinkering_Mine::AttemptLay", "LOC-004926"),
-            (0x0600C92C, 0x06005051, 744, "XRL.World.Parts.Tinkering_Mine::AttemptDisarm", "LOC-004932"),
+            (0x0600C92C, 0x06005051, 725, "XRL.World.Parts.Tinkering_Mine::AttemptDisarm", "LOC-004932"),
             (0x0600CF50, 0x0600504C, 172, "XRL.World.Parts.Skill.Axe_Berserk::FireEvent", "LOC-005247"),
             (0x0600CFEB, 0x0600504C, 494, "XRL.World.Parts.Skill.Cudgel_Bludgeon::FireEvent", "LOC-005313"),
             (0x0600CFFA, 0x06005053, 347, "XRL.World.Parts.Skill.Cudgel_Conk::PerformConk", "LOC-005320"),
@@ -10621,7 +10656,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             (0x0600D85C, 0x06005053, 117, "XRL.World.Parts.Mutation.Interdiction::BeginInterdiction", "LOC-005916"),
             (0x0600D886, 0x06005053, 252, "XRL.World.Parts.Mutation.IrisdualBeam::InflictDamage", "LOC-005922"),
             (0x0600D88B, 0x06005051, 218, "XRL.World.Parts.Mutation.IrisdualBeam::Refract", "LOC-005928"),
-            (0x0600D88E, 0x0600504E, 147, "XRL.World.Parts.Mutation.IrisdualBeam::HandleEvent", "LOC-005933"),
+            (0x0600D88E, 0x0600504E, 148, "XRL.World.Parts.Mutation.IrisdualBeam::HandleEvent", "LOC-005933"),
             (0x0600D8AE, 0x0600504C, 137, "XRL.World.Parts.Mutation.MagneticPulse::EmitMagneticPulse", "LOC-005938"),
             (0x0600D8C3, 0x0600504E, 95, "XRL.World.Parts.Mutation.MultiHorns::PerformCharge", "LOC-005947"),
             (0x0600D8C3, 0x06005053, 284, "XRL.World.Parts.Mutation.MultiHorns::PerformCharge", "LOC-005950"),
@@ -10631,14 +10666,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             (0x0600D8C3, 0x0600504C, 1530, "XRL.World.Parts.Mutation.MultiHorns::PerformCharge", "LOC-005974"),
             (0x0600D8C8, 0x0600504E, 461, "XRL.World.Parts.Mutation.MultiHorns::FireEvent", "LOC-005979"),
             (0x0600D8E2, 0x0600504E, 61, "XRL.World.Parts.Mutation.QuantumFugue::Cohere", "LOC-005984"),
-            (0x0600D8F0, 0x0600504E, 859, "XRL.World.Parts.Mutation.SlogGlands::FireEvent", "LOC-005992"),
+            (0x0600D8F0, 0x0600504E, 860, "XRL.World.Parts.Mutation.SlogGlands::FireEvent", "LOC-005992"),
             (0x0600D8FA, 0x0600504E, 218, "XRL.World.Parts.Mutation.SpiderWebs::HandleEvent", "LOC-005997"),
             (0x0600D920, 0x0600504F, 984, "XRL.World.Parts.Mutation.StickyTongue::HarpoonNearest", "LOC-006001"),
             (0x0600D920, 0x06005051, 1084, "XRL.World.Parts.Mutation.StickyTongue::HarpoonNearest", "LOC-006007"),
             (0x0600D920, 0x06005051, 1160, "XRL.World.Parts.Mutation.StickyTongue::HarpoonNearest", "LOC-006012"),
             (0x0600D940, 0x0600504E, 183, "XRL.World.Parts.Mutation.WaveformWorm::FireEvent", "LOC-006017"),
-            (0x0600D980, 0x0600504E, 284, "XRL.World.Parts.Mutation.BurrowingClaws::FireEvent", "LOC-006023"),
-            (0x0600D980, 0x0600504E, 576, "XRL.World.Parts.Mutation.BurrowingClaws::FireEvent", "LOC-006029"),
+            (0x0600D980, 0x0600504E, 285, "XRL.World.Parts.Mutation.BurrowingClaws::FireEvent", "LOC-006023"),
+            (0x0600D980, 0x0600504E, 577, "XRL.World.Parts.Mutation.BurrowingClaws::FireEvent", "LOC-006029"),
             (0x0600D9E8, 0x06005053, 604, "XRL.World.Parts.Mutation.ElectricalGeneration::HandleEvent", "LOC-006073"),
             (0x0600DA38, 0x0600504C, 437, "XRL.World.Parts.Mutation.FreezeBreath::FireEvent", "LOC-006114"),
             (0x0600DA65, 0x0600504C, 154, "XRL.World.Parts.Mutation.FrostWebs::FrostWeb", "LOC-006128"),
