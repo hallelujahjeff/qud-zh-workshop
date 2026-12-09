@@ -161,7 +161,7 @@
     <词条 原文="Athenreach" 定译="雅典里奇" 对照位置="正文与名称对照" />
     <词条 原文="Barathrum's Study" 定译="巴拉瑟姆的书房" 对照位置="Worlds.xml · zone" />
     <词条 原文="bazaar of Samech" 定译="萨梅赫集市" 对照位置="Objects.xml · TerrainBazaarOfSamech" />
-    <词条 原文="Bethesda Susa" 定译="拜塞斯达·苏萨" 对照位置="既有术语表" 旧译="拜塞斯达苏萨、贝塞斯达·苏萨、贝塞斯达苏萨" />
+    <词条 原文="Bethesda Susa" 定译="贝塞斯达苏萨" 对照位置="既有术语表" 旧译="拜塞斯达·苏萨、拜塞斯达苏萨、贝塞斯达·苏萨" />
     <词条 原文="Bey Lah" 定译="贝拉" 对照位置="既有术语表" 旧译="贝拉赫" />
     <词条 原文="Black Stair" 定译="黑阶" 对照位置="Diaspora 文本" />
     <词条 原文="Black Wall" 定译="黑墙" 对照位置="Worlds.xml · zone" />
@@ -255,7 +255,7 @@
     <词条 原文="Dromad" 定译="卓玛德" 对照位置="正文与名称对照" 旧译="德拉玛德、德罗马德" />
     <词条 原文="dromad merchants" 定译="卓玛德商人" 对照位置="Factions.xml · Dromad" />
     <词条 原文="Fellowship of Wardens" 定译="守护者兄弟会" 对照位置="Factions.xml · Wardens" />
-    <词条 原文="Girsh" 定译="吉什兽" 对照位置="Factions.xml · Girsh" />
+    <词条 原文="Girsh" 定译="吉尔什" 对照位置="Factions.xml · Girsh" 旧译="吉什兽" />
     <词条 原文="hexacherub" 定译="六相智天使" 对照位置="正文与名称对照" />
     <词条 原文="highly entropic beings" 定译="高熵生命体" 对照位置="Factions.xml · Entropic" />
     <词条 原文="hindren" 定译="鹿人" 对照位置="正文与名称对照" 旧译="欣德伦" />
@@ -376,7 +376,7 @@
   <分类 名称="称谓与用语">
     <词条 原文="Beetle Moon" 定译="甲虫之月" 对照位置="Diaspora 文本" />
     <词条 原文="Dazed" 定译="恍惚" 对照位置="正文与名称对照" />
-    <词条 原文="dram" 定译="特拉姆" 对照位置="正文与名称对照" />
+    <词条 原文="dram" 定译="打兰" 对照位置="正文与名称对照" 旧译="特拉姆、德拉克" />
     <词条 原文="glowcrow" 定译="光鸦" 对照位置="Diaspora 文本" />
     <词条 原文="Hindriarch" 定译="鹿人女主" 对照位置="正文与名称对照" 旧译="鹿人女王" />
     <词条 原文="King of the Moon" 定译="月亮之王" 对照位置="Diaspora 文本" />

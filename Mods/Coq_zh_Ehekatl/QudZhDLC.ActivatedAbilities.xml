@@ -3,7 +3,7 @@
     <description>
         <p>你迫使一只犬或咬颚兽臣服，加入你的队伍。</p>
         <br />
-        <p>攻击检定：自我 + 角色等级，对抗精神护甲 + 角色等级</p>
+        <p>攻击检定：自我 + 角色等级，对抗心灵护甲 + 角色等级</p>
         <statline Name="Cooldown" DisplayName="冷却" />
       </description>
   </ability>

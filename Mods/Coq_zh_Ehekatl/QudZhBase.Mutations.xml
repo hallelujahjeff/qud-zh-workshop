@@ -100,10 +100,10 @@
                 <p>每次显现新变异时，其中一个候选项还会使你随机长出一条新肢体。</p>
             </description></mutation><mutation Name="Esper" DisplayName="灵能者"><description>
                 <p>你只会显现精神变异，获得新变异时，所有候选项也都是精神变异。</p>
-            </description></mutation><mutation Name="Unstable Genome" DisplayName="不稳定基因组"><description>
+            </description></mutation><mutation Name="Unstable Genome" DisplayName="不稳定基因"><description>
                 <p>每次购买这项变异，你都能额外获得一项变异，但它不会立刻显现。</p>
                 <p>每次升级，你的基因组都有 33% 的概率失稳，让你从 3 项随机变异中选择一项。</p>
-            </description></mutation></category><category Name="Physical" DisplayName="{{G|生理变异}}"><mutation Name="Adrenal Control" DisplayName="肾上腺调控" BearerDescription="那些能操控自身肾上腺的人"><leveltext>
+            </description></mutation></category><category Name="Physical" DisplayName="{{G|生理变异}}"><mutation Name="Adrenal Control" DisplayName="肾上腺控制" BearerDescription="那些能操控自身肾上腺的人"><leveltext>
                 <p>你可加速体内肾上腺素的流动，持续 <stat Name="Duration" Unit="回合" />。</p>
                 <p>在此期间，迅捷提高 <stat Name="QuicknessBonus" /> 点，其他肉体变异提高 <stat Name="MutationBonus" Unit="级" />。</p>
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
@@ -148,7 +148,7 @@
                 <p>近战攻击命中时，有 <stat Name="DazeChance" />% 的概率使对手恍惚 2～3 回合。</p>
             </leveltext><description>
                 <p>你的力量异常强大。</p>
-            </description></mutation><mutation Name="Electrical Generation" DisplayName="发电" BearerDescription="能发电者"><leveltext>
+            </description></mutation><mutation Name="Electrical Generation" DisplayName="电能生成" BearerDescription="能发电者"><leveltext>
                 <p>最大电荷量：<stat Name="MaxCharge" /></p>
                 <p>每回合积累的基础电荷量为 <stat Name="BaseChargePerTurn" />。</p>
                 <p>可释放储存的全部电荷，每 <stat Name="DischargeChunk" /> 点电荷造成 1d4 点伤害。</p>
@@ -168,15 +168,15 @@
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
             </leveltext><description>
                 <p>你能发出电磁脉冲，使附近的古物和机械失效。</p>
-            </description></mutation><mutation Name="Flaming Ray" DisplayName="烈焰射线" BearerDescription="焰手者"><leveltext>
+            </description></mutation><mutation Name="Flaming Ray" DisplayName="火焰射线" BearerDescription="焰手者"><leveltext>
                 <p>你朝选定方向发射一道长 <stat Name="Range" /> 格的火焰射线。</p>
                 <statline Name="Damage" DisplayName="伤害" />
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
                 <p>近战攻击使对手升温 <stat Name="HeatOnHit" Unit="度" />。</p>
             </leveltext><description>
                 <p>你<switch Name="BodyPartName"><case Value="" /><default>从<stat Name="BodyPartName" /></default></switch>射出一道火焰。</p>
-            </description></mutation><mutation Name="Freezing Ray" DisplayName="冰霜射线" BearerDescription="冻手者"><leveltext>
-                <p>你朝选定方向发射一道长 <stat Name="Range" /> 格的冰霜射线。</p>
+            </description></mutation><mutation Name="Freezing Ray" DisplayName="冰冻射线" BearerDescription="冻手者"><leveltext>
+                <p>你朝选定方向发射一道长 <stat Name="Range" /> 格的冰冻射线。</p>
                 <statline Name="Damage" DisplayName="伤害" />
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
                 <p>近战攻击使对手降温 <stat Name="CoolOnHit" Unit="度" />。</p>
@@ -218,7 +218,7 @@
                 <p>每当你发起近战攻击，每条额外的手臂各有 <stat Name="AttackChance" />% 的概率再攻击一次。</p>
             </leveltext><description>
                 <p>你多了一双手臂。</p>
-            </description></mutation><mutation Name="Multiple Legs" DisplayName="多腿" BearerDescription="多腿者"><leveltext>
+            </description></mutation><mutation Name="Multiple Legs" DisplayName="多足" BearerDescription="多足者"><leveltext>
                 <p>移动速度 +<stat Name="MoveSpeed" /></p>
                 <p>负重上限 +<stat Name="CarryCapacity" />%</p>
             </leveltext><description>
@@ -235,7 +235,7 @@
                 <p>在{{w|根系}}、{{w|树木}}、{{w|藤蔓}}和{{w|植物联盟}}中的声望各 +200</p>
             </leveltext><description>
                 <p>你借助厚实的绿色皮肤吸收阳光，为身体补充养分。</p>
-            </description></mutation><mutation Name="Quills" DisplayName="棘刺" BearerDescription="刺身者"><leveltext>
+            </description></mutation><mutation Name="Quills" DisplayName="羽刺" BearerDescription="刺身者"><leveltext>
                 <switch Name="LevelMatch">
                     <case Value="true"><p><stat Name="MaxQuills" /> <stat Name="Quills" /></p></case>
                     <default><p>+{{rules|80～120}} <stat Name="Quills" /></p></default>
@@ -248,7 +248,7 @@
                 <p>免疫其他生物的<stat Name="Quills" />。</p>
             </leveltext><description>
                 
-                <p>你浑身覆盖着数百根尖锐的棘刺。</p>
+                <p>你浑身覆盖着数百根尖锐的羽刺。</p>
             </description></mutation><mutation Name="Regeneration" DisplayName="再生" BearerDescription="再生者"><leveltext>
                 <p>战斗中也能以正常速率自然恢复。</p>
                 <p>自然恢复速率 +<stat Name="RegenBonus" />%</p>
@@ -312,7 +312,7 @@
                 <p>螫针造成伤害时会注入毒液。若螫针是你的主武器，注入概率为 20%。</p>
                 <p>可主动使用螫刺，以螫针攻击，必定命中并穿透。</p>
                 <statline Name="Cooldown" DisplayName="螫刺冷却" Unit="回合" />
-                <p>毒液使对手麻痹 <stat Name="Duration" Unit="回合" />。</p>
+                <p>毒液使对手瘫痪 <stat Name="Duration" Unit="回合" />。</p>
                 <p>在{{w|蛛形纲}}中的声望 +200</p>
             </leveltext><description>
                 <p>你长着一条带螫针的尾巴，可以给敌人注入<stat Name="VenomType" />毒液。</p>
@@ -421,7 +421,7 @@
                 <p>如果你对疗伤或万灵补剂产生这种不良反应，反应效果将从其他补剂效果中随机选取。你仍会获得治疗。</p>
             </description></mutation></category><category Name="Mental" DisplayName="{{G|精神变异}}"><mutation Name="Beguiling" DisplayName="魅惑" BearerDescription="魅惑者" BiomeEpithet="赞歌"><leveltext>
                 <p>对有心智的生物发起精神攻击。</p>
-                <p>成功检定：取{{rules|变异等级}}与自我修正值中的较高者，再加上你的角色等级与 1d8，对抗防御方的精神护甲与角色等级之和。</p>
+                <p>成功检定：取{{rules|变异等级}}与自我修正值中的较高者，再加上你的角色等级与 1d8，对抗防御方的心灵护甲与角色等级之和。</p>
                 <statline Name="Range" DisplayName="范围" />
                 <p>被魅惑的生物获得额外生命值 +<stat Name="BonusHP" />。</p>
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
@@ -468,7 +468,7 @@
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
             </leveltext></mutation><mutation Name="Domination" DisplayName="支配" BearerDescription="支配他人意志者" BiomeEpithet="意志剧场"><leveltext>
                 <p>对有心智的生物发起精神攻击。</p>
-                <p>成功检定：取{{rules|变异等级}}与自我修正值中的较高者，再加上你的角色等级与 1d8，对抗防御方的精神护甲与角色等级之和。</p>
+                <p>成功检定：取{{rules|变异等级}}与自我修正值中的较高者，再加上你的角色等级与 1d8，对抗防御方的心灵护甲与角色等级之和。</p>
                 <p>范围：1 格</p>
                 <statline Name="Duration" DisplayName="持续" Unit="回合" />
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
@@ -478,7 +478,7 @@
                 <p>提高一项肉体属性，增加量等于自我加值的两倍。</p>
                 <statline Name="Duration" DisplayName="持续" Unit="回合" />
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
-            </leveltext></mutation><mutation Name="Force Bubble" DisplayName="力场泡" BearerDescription="泡民" BiomeAdjective="泡泡"><description>你在自身周围生成力场。</description><leveltext>
+            </leveltext></mutation><mutation Name="Force Bubble" DisplayName="力场罩" BearerDescription="泡民" BiomeAdjective="泡泡"><description>你在自身周围生成力场。</description><leveltext>
                 <p>生成一道以你为中心、占据 3×3 格的力场。</p>
                 <statline Name="Duration" DisplayName="持续" Unit="回合" />
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
@@ -493,7 +493,7 @@
                 <br />
                 <statline Name="Range" DisplayName="范围" />
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
-            </description></mutation><mutation Name="Light Manipulation" DisplayName="光之操控" BearerDescription="光的操控者" BiomeAdjective="带插图的"><leveltext>
+            </description></mutation><mutation Name="Light Manipulation" DisplayName="光线操控" BearerDescription="光的操控者" BiomeAdjective="带插图的"><leveltext>
                 <p>你照亮周围半径 <stat Name="Radius" /> 格的范围。</p>
                 <p>你可以把这些光聚成一道激光，照明半径会暂时缩小 1 格。</p>
                 <statline Name="LaserDamageInc" DisplayName="激光伤害增量" />
@@ -515,8 +515,8 @@
             </leveltext><description>
                 <p>你能接入集体心智，窃取其他灵能者的力量。</p>
             </description></mutation><mutation Name="Mental Mirror" DisplayName="心灵之镜" BearerDescription="心智反射者" BiomeEpithet="镜面草原"><leveltext>
-                <p>心灵之镜冷却完毕时，受到精神攻击会使你的精神护甲（MA）+<stat Name="BonusMA" />。</p>
-                <p>若这次攻击未能穿透精神护甲，就会反弹给攻击者。</p>
+                <p>心灵之镜冷却完毕时，受到精神攻击会使你的心灵护甲（MA）+<stat Name="BonusMA" />。</p>
+                <p>若这次攻击未能穿透心灵护甲，就会反弹给攻击者。</p>
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
             </leveltext><description>
                 <p>你能将精神攻击反弹给攻击者。</p>
@@ -546,7 +546,7 @@
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
             </leveltext><description>
                 <p>你能用意念加热附近一片区域。</p>
-            </description></mutation><mutation Name="Sense Psychic" DisplayName="感知灵能" BearerDescription="灵能感应者" BiomeAdjective="赤裸"><description>
+            </description></mutation><mutation Name="Sense Psychic" DisplayName="灵能感知" BearerDescription="灵能感应者" BiomeAdjective="赤裸"><description>
                 <p>你能透过灵能以太感知其他精神变异者。</p>
                 <br />
                 <p>你能感知半径 <stat Name="Radius" /> 格内的灵能敌人。</p>
@@ -570,10 +570,10 @@
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
             </leveltext><description>
                 <p>你在附近唤起一道冲击力，击退并震慑敌人。</p>
-            </description></mutation><mutation Name="Sunder Mind" DisplayName="裂脑" BearerDescription="裂脑者" BiomeEpithet="灵能坟场"><leveltext>
+            </description></mutation><mutation Name="Sunder Mind" DisplayName="心灵撕裂" BearerDescription="心灵撕裂者" BiomeEpithet="灵能坟场"><leveltext>
                 <p>你与对手展开最多 10 回合的精神交锋，每回合造成伤害。</p>
                 <p>等待以外的任何行动都会中断连接。</p>
-                <p>每回合进行一次精神攻击，对抗对手的精神护甲（MA）。</p>
+                <p>每回合进行一次精神攻击，对抗对手的心灵护甲（MA）。</p>
                 <statline Name="DamageIncrement" DisplayName="每回合伤害" />
                 <p>第 10 回合结束后，你额外造成等同于此前累计伤害的伤害。</p>
                 <statline Name="Range" DisplayName="范围" />
@@ -599,11 +599,11 @@
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
             </leveltext><description>
                 <p>你能传送到附近地点。</p>
-            </description></mutation><mutation Name="Teleport Other" DisplayName="传送他人" BearerDescription="传送他人者" BiomeEpithet="隐修地"><leveltext>
+            </description></mutation><mutation Name="Teleport Other" DisplayName="传送目标" BearerDescription="传送目标者" BiomeEpithet="隐修地"><leveltext>
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
             </leveltext><description>
                 <p>你能把相邻的生物传送到附近的随机地点。</p>
-            </description></mutation><mutation Name="Time Dilation" DisplayName="时间延缓" BearerDescription="时间延缓者" BiomeEpithet="时间棱镜"><leveltext>
+            </description></mutation><mutation Name="Time Dilation" DisplayName="时间扭曲" BearerDescription="时间扭曲者" BiomeEpithet="时间棱镜"><leveltext>
                 <p><stat Name="Range" /> 格内的生物会减速，离你越近，减速越明显。</p>
                 <p>距离 1 格：迅捷降低 <stat Name="QuicknessPenalty1" />%</p>
                 <p>距离 4 格：迅捷降低 <stat Name="QuicknessPenalty4" />%</p>
@@ -612,7 +612,7 @@
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
             </leveltext><description>
                 <p>你能扭曲自身周围的时间，减慢敌人的行动。</p>
-            </description></mutation><mutation Name="Temporal Fugue" DisplayName="时间错位" BearerDescription="时间错位者" BiomeEpithet="时空枢纽"><leveltext>
+            </description></mutation><mutation Name="Temporal Fugue" DisplayName="时空分身" BearerDescription="时空分身者" BiomeEpithet="时空枢纽"><leveltext>
                 <statline Name="Duration" DisplayName="持续" Unit="回合" />
                 <statline Name="Copies" DisplayName="分身数量" />
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
@@ -623,7 +623,7 @@
                 <br />
                 <p>每得知一个新秘密，都有小概率忘掉一个秘密。</p>
                 <p>每次回到去过的地图，都有小概率忘记地形。</p>
-            </description></mutation><mutation Name="Blinking Tic" DisplayName="眨眼抽搐" BearerDescription="强迫性传送者" BiomeAdjective="闪烁"><description>
+            </description></mutation><mutation Name="Blinking Tic" DisplayName="失控传送" BearerDescription="强迫性传送者" BiomeAdjective="闪烁"><description>
                 <p>你会不由自主地传送。</p>
                 <br />
                 <p>战斗中每回合都有小概率随机传送到附近地点。</p>

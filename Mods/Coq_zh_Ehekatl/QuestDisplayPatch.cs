@@ -19521,7 +19521,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         [VariablePostProcessor(new[] { "reviewZhLiquidIngredient" })]
         public static string LiquidIngredient(VariableContext context)
-            => context.Value.ToString().Replace("特拉姆 ", "特拉姆");
+            => context.Value.ToString().Replace("打兰 ", "打兰");
 
         private static readonly HashSet<string> DimensionSymbols = "\u00f4\u00e1\u00e3\u00e4\u00e5\u00e6\u00e7\u00e8\u00e9\u00ea\u00eb\u00ec\u00ed\u00ee\u00ef\u00fc\u000b\f\u0014\u009d\u009e\u00a8"
             .Select(symbol => symbol.FromCP437().ToString())
