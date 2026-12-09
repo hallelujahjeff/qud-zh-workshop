@@ -3435,7 +3435,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static IEnumerable<MethodBase> TargetMethods()
         {
-            var callback = FixedNoticePatch.FindCaller(0x0600D487, "XRL.UI.GritGateTerminalScreenKnowledge::<.ctor>b__3_0");
+            var callback = FixedNoticePatch.FindCaller(0x0600E357, "XRL.UI.GritGateTerminalScreenKnowledge::<.ctor>b__3_0");
             if (callback != null)
                 yield return callback;
         }
@@ -8209,7 +8209,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var concat2 = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string) });
             var concat4 = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string), typeof(string) });
             if (narrative.Any(site => site.Index <= 0 || code[site.Index].operand is not MethodInfo call
-                    || call.MetadataToken != 0x060049B3 || code[site.Index - 1].opcode != OpCodes.Ldnull
+                    || call.MetadataToken != 0x0600504F || code[site.Index - 1].opcode != OpCodes.Ldnull
                     || !PlaceNameGenerationPatch.Unlabelled(code[site.Index]))
                 || player < 0 || code[player].opcode != OpCodes.Ldstr || !Equals(code[player].operand, "Your shot goes wild!")
                 || observer <= 0 || !Equals(code[observer - 1].operand, " goes wild!") || !code[observer].Calls(concat2)
@@ -8310,7 +8310,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static IEnumerable<MethodBase> TargetMethods()
         {
-            var method = FixedNoticePatch.FindCaller(0x0600B131, "XRL.World.Parts.MissileWeapon::MissileHit");
+            var method = FixedNoticePatch.FindCaller(0x0600BC8A, "XRL.World.Parts.MissileWeapon::MissileHit");
             byte[] il = method?.GetMethodBody()?.GetILAsByteArray();
             if (il == null)
                 yield break;
@@ -9941,189 +9941,189 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     {
         internal static readonly FixedNoticeRule[] Entries =
         {
-            new FixedNoticeRule(100677648, 100679066, 452, 0, true, "XRL.ITombAnchorSystem::Recall", "PANEL-06003810-01C4", "You've been recalled to a resting place."),
-            new FixedNoticeRule(100677649, 100679066, 46, 0, true, "XRL.ITombAnchorSystem::AnchorCall", "PANEL-06003811-002E", "You were not recalled as you're already in a resting place."),
-            new FixedNoticeRule(100681083, 100718102, 8697, 0, true, "XRL.Core.XRLCore::PlayerTurn", "PANEL-0600457B-21F9", "You can only set your checkpoint in settlements."),
-            new FixedNoticeRule(100681083, 100718102, 8735, 0, true, "XRL.Core.XRLCore::PlayerTurn", "PANEL-0600457B-221F", "You can only restore your checkpoint outside settlements."),
-            new FixedNoticeRule(100681083, 100679065, 18220, 0, true, "XRL.Core.XRLCore::PlayerTurn", "PANEL-0600457B-472C", "Set Terse messages"),
-            new FixedNoticeRule(100681083, 100679065, 18258, 0, true, "XRL.Core.XRLCore::PlayerTurn", "PANEL-0600457B-4752", "Set Verbose messages"),
-            new FixedNoticeRule(100686992, 100718102, 612, 0, true, "XRL.World.DynamicQuestsGameState::FindQuestTarget", "PANEL-06005C90-0264", "Matching quest target not found."),
-            new FixedNoticeRule(100687568, 100679065, 3744, 0, true, "XRL.World.GameObject::Move", "PANEL-06005ED0-0EA0", "You cannot go that way."),
-            new FixedNoticeRule(100687885, 100677606, 83, 0, true, "XRL.World.GameObject::Destroy", "PANEL-0600600D-0053", "Your mind winks out of existence."),
-            new FixedNoticeRule(100687885, 100677606, 187, 0, true, "XRL.World.GameObject::Destroy", "PANEL-0600600D-00BB", "You die! (good job)"),
-            new FixedNoticeRule(100689566, 100679065, 138, 0, true, "XRL.World.StatWishHandler::ClearStatShifts", "PANEL-0600669E-008A", "Clearing player body stat shifts..."),
-            new FixedNoticeRule(100690953, 100679066, 829, 0, true, "XRL.World.ZoneManager::TryThawZone", "PANEL-06006C09-033D", "ThawZone exception"),
-            new FixedNoticeRule(100690953, 100679066, 980, 0, true, "XRL.World.ZoneManager::TryThawZone", "PANEL-06006C09-03D4", "ThawZone exception"),
-            new FixedNoticeRule(100691777, 100679065, 143, 0, true, "XRL.World.Capabilities.Flight::StartFlying", "PANEL-06006F41-008F", "You begin flying!"),
-            new FixedNoticeRule(100691777, 100679065, 325, 0, true, "XRL.World.Capabilities.Flight::StartFlying", "PANEL-06006F41-0145", "You begin using an additional flight capability."),
-            new FixedNoticeRule(100691779, 100679065, 102, 0, true, "XRL.World.Capabilities.Flight::StopFlying", "PANEL-06006F43-0066", "You return to the ground."),
-            new FixedNoticeRule(100691779, 100679065, 195, 0, true, "XRL.World.Capabilities.Flight::StopFlying", "PANEL-06006F43-00C3", "You cease using one of your flight capabilities."),
-            new FixedNoticeRule(100691781, 100679065, 39, 0, true, "XRL.World.Capabilities.Flight::Land", "PANEL-06006F45-0027", "You return to the ground."),
-            new FixedNoticeRule(100691782, 100679066, 126, 0, true, "XRL.World.Capabilities.Flight::FailFlying", "PANEL-06006F46-007E", "You fall to the ground!"),
-            new FixedNoticeRule(100691782, 100679066, 220, 0, true, "XRL.World.Capabilities.Flight::FailFlying", "PANEL-06006F46-00DC", "One of your flight capabilities fails."),
-            new FixedNoticeRule(100691805, 100718102, 209, 0, true, "XRL.World.Capabilities.ItemNaming::HandleItemNamingWish", "PANEL-06006F5D-00D1", "[Debug: Naming failed.]"),
-            new FixedNoticeRule(100691879, 100718102, 471, 0, true, "XRL.World.Capabilities.PsychicGlimmer::Update", "PANEL-06006FA7-01D7", "{{K|What you understood to be the psychic sea was only a pond. There are other watchers now, countless in number, beyond the gulf of materiality. Points of light glimmer in all directions, but what are directions on a space that cannot be ordered? All you know now is of an aether vaster than the very mathematics that describe it. And you are not nor will you ever be again alone.}}"),
-            new FixedNoticeRule(100691938, 100718102, 8186, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-1FFA", "No problems found."),
-            new FixedNoticeRule(100691938, 100718102, 8407, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-20D7", "No problems found."),
-            new FixedNoticeRule(100691938, 100718102, 9972, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-26F4", "Zone has null parts list."),
-            new FixedNoticeRule(100691938, 100718102, 10008, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-2718", "Zone has no parts."),
-            new FixedNoticeRule(100691938, 100718102, 11691, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-2DAB", "Done."),
-            new FixedNoticeRule(100691938, 100679065, 12509, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-30DD", "Hotload complete."),
-            new FixedNoticeRule(100691938, 100718112, 14396, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-383C", "1) random maze\n2) recursive backtrack maze"),
-            new FixedNoticeRule(100691938, 100679065, 22922, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-598A", "garbage"),
-            new FixedNoticeRule(100691938, 100679065, 23035, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-59FB", "Removed everyone but the player from the action queue."),
-            new FixedNoticeRule(100691938, 100679065, 33907, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-8473", "Cleared faction membership"),
-            new FixedNoticeRule(100691938, 100679065, 36391, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-8E27", "Purged object cache."),
-            new FixedNoticeRule(100691938, 100679065, 37338, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-91DA", "Listing villageEntity if one exists..."),
-            new FixedNoticeRule(100691938, 100679065, 38530, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-9682", "HAS mark of death"),
-            new FixedNoticeRule(100691938, 100679065, 38543, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-968F", "DOES NOT HAVE mark of death"),
-            new FixedNoticeRule(100691938, 100679065, 39582, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-9A9E", "Player prefs cleared"),
-            new FixedNoticeRule(100691938, 100679065, 39810, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-9B82", "Factionrep set to all loved."),
-            new FixedNoticeRule(100691938, 100679065, 39918, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-9BEE", "Factionrep set to all hated."),
-            new FixedNoticeRule(100691938, 100679065, 44544, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-AE00", "Unloading unused assets..."),
-            new FixedNoticeRule(100691938, 100679065, 44626, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-AE52", "Starting memtest"),
-            new FixedNoticeRule(100691938, 100679065, 44766, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-AEDE", "Ending memtest"),
-            new FixedNoticeRule(100691938, 100679065, 48053, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-BBB5", "Added cooking knowledge."),
-            new FixedNoticeRule(100691938, 100679065, 49053, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-BF9D", "Added cooking knowledge."),
-            new FixedNoticeRule(100691938, 100718102, 57700, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-E164", "No adjacent empty squares to create your wish!"),
-            new FixedNoticeRule(100693371, 100679065, 502, 0, true, "XRL.World.Quests.LandingPadsSystem::SlynthQuestWish", "PANEL-0600757B-01F6", "No faction found by that name."),
-            new FixedNoticeRule(100693721, 100718102, 85, 0, true, "XRL.World.Quests.GolemQuest.GolemQuestSelection::WishFinishGolem", "PANEL-060076D9-0055", "No mound of scrap and clay was found to complete."),
-            new FixedNoticeRule(100695858, 100718102, 78, 0, true, "XRL.World.Conversations.Parts.PaxInfectLimb::Infect", "PANEL-06007F32-004E", "The limb rejects the infection!"),
-            new FixedNoticeRule(100696006, 100663733, 60, 1, true, "XRL.World.Conversations.Parts.WaterRitualCookingRecipe::HandleEvent", "PANEL-06007FC6-003C", "True kin cannot digest this meal."),
-            new FixedNoticeRule(100696006, 100663733, 110, 1, true, "XRL.World.Conversations.Parts.WaterRitualCookingRecipe::HandleEvent", "PANEL-06007FC6-006E", "Only true kin can digest this meal."),
-            new FixedNoticeRule(100696006, 100663733, 160, 1, true, "XRL.World.Conversations.Parts.WaterRitualCookingRecipe::HandleEvent", "PANEL-06007FC6-00A0", "Mutants cannot digest this meal."),
-            new FixedNoticeRule(100696006, 100663733, 210, 1, true, "XRL.World.Conversations.Parts.WaterRitualCookingRecipe::HandleEvent", "PANEL-06007FC6-00D2", "Only mutants can digest this meal."),
-            new FixedNoticeRule(100697013, 100718102, 44, 0, true, "XRL.World.Effects.CardiacArrest::Remove", "PANEL-060083B5-002C", "{{G|Your hearts restart!}}"),
-            new FixedNoticeRule(100697013, 100718102, 67, 0, true, "XRL.World.Effects.CardiacArrest::Remove", "PANEL-060083B5-0043", "{{G|Your heart restarts!}}"),
-            new FixedNoticeRule(100697996, 100682114, 69, 0, true, "XRL.World.Effects.CyberneticRejectionSyndrome::Apply", "PANEL-0600878C-0045", "Your feverish feeling is getting worse."),
-            new FixedNoticeRule(100697996, 100682114, 98, 0, true, "XRL.World.Effects.CyberneticRejectionSyndrome::Apply", "PANEL-0600878C-0062", "You feel feverish."),
-            new FixedNoticeRule(100697997, 100682114, 22, 0, true, "XRL.World.Effects.CyberneticRejectionSyndrome::Remove", "PANEL-0600878D-0016", "You feel less feverish."),
-            new FixedNoticeRule(100698005, 100682114, 45, 0, true, "XRL.World.Effects.CyberneticRejectionSyndrome::Reduce", "PANEL-06008795-002D", "Your feverish feeling eases up a bit."),
-            new FixedNoticeRule(100698047, 100718102, 327, 0, true, "XRL.World.Effects.DeepDream::Crungle", "PANEL-060087BF-0147", "You have the feeling of waking from a dream."),
-            new FixedNoticeRule(100698539, 100718102, 69, 0, true, "XRL.World.Effects.Hoarshroom_Tonic::Apply", "PANEL-060089AB-0045", "You feel a cool swelling as your organs start to glow through your skin."),
-            new FixedNoticeRule(100698540, 100718102, 24, 0, true, "XRL.World.Effects.Hoarshroom_Tonic::Remove", "PANEL-060089AC-0018", "The cool swelling deflates as your organs dim."),
-            new FixedNoticeRule(100698548, 100718102, 41, 0, true, "XRL.World.Effects.Hoarshroom_Tonic::ApplyOverdose", "PANEL-060089B4-0029", "Your mutant physiology reacts adversely to the tonic. You feel awfully frigid."),
-            new FixedNoticeRule(100698548, 100718102, 64, 0, true, "XRL.World.Effects.Hoarshroom_Tonic::ApplyOverdose", "PANEL-060089B4-0040", "The tonics you ingested react adversely to each other. You feel awfully frigid."),
-            new FixedNoticeRule(100698592, 100718102, 111, 0, true, "XRL.World.Effects.HulkHoney_Tonic::Apply", "PANEL-060089E0-006F", "Your muscles bulge grotesquely."),
-            new FixedNoticeRule(100698593, 100718102, 24, 0, true, "XRL.World.Effects.HulkHoney_Tonic::Remove", "PANEL-060089E1-0018", "Your muscles deflate to their usual size."),
-            new FixedNoticeRule(100698599, 100718102, 33, 0, true, "XRL.World.Effects.HulkHoney_Tonic::ApplyAllergy", "PANEL-060089E7-0021", "Your mutant physiology reacts adversely to the tonic. Aaaaaaaaargh!"),
-            new FixedNoticeRule(100698599, 100718102, 56, 0, true, "XRL.World.Effects.HulkHoney_Tonic::ApplyAllergy", "PANEL-060089E7-0038", "The tonics you ingested react adversely to each other. Aaaaaaaaargh!"),
-            new FixedNoticeRule(100698600, 100718102, 135, 0, true, "XRL.World.Effects.HulkHoney_Tonic::FireEvent", "PANEL-060089E8-0087", "Your mutant physiology reacts adversely to the tonic. Aaaaaaaaargh!"),
-            new FixedNoticeRule(100698600, 100718102, 158, 0, true, "XRL.World.Effects.HulkHoney_Tonic::FireEvent", "PANEL-060089E8-009E", "The tonics you ingested react adversely to each other. Aaaaaaaaargh!"),
-            new FixedNoticeRule(100698842, 100718111, 32, 0, true, "XRL.World.Effects.Lost::Remove", "PANEL-06008ADA-0020", "You recognize the area and stop being lost!"),
-            new FixedNoticeRule(100698842, 100718111, 67, 0, true, "XRL.World.Effects.Lost::Remove", "PANEL-06008ADA-0043", "You regain your bearings."),
-            new FixedNoticeRule(100698858, 100718102, 24, 0, true, "XRL.World.Effects.LoveTonic::Apply", "PANEL-06008AEA-0018", "Your heart swells with a burning sensation."),
-            new FixedNoticeRule(100698859, 100718102, 24, 0, true, "XRL.World.Effects.LoveTonic::Remove", "PANEL-06008AEB-0018", "Your heart rate slows again."),
-            new FixedNoticeRule(100698861, 100718102, 215, 0, true, "XRL.World.Effects.LoveTonic::FireEvent", "PANEL-06008AED-00D7", "Your mutant physiology reacts adversely to the tonic. You erupt into flames!"),
-            new FixedNoticeRule(100698861, 100718102, 238, 0, true, "XRL.World.Effects.LoveTonic::FireEvent", "PANEL-06008AED-00EE", "The tonics you ingested react adversely to each other. You erupt into flames!"),
-            new FixedNoticeRule(100698898, 100682114, 33, 0, true, "XRL.World.Effects.Meditating::Remove", "PANEL-06008B12-0021", "You stop meditating and feel refreshed."),
-            new FixedNoticeRule(100698898, 100682114, 48, 0, true, "XRL.World.Effects.Meditating::Remove", "PANEL-06008B12-0030", "You stop meditating."),
-            new FixedNoticeRule(100698918, 100682114, 101, 0, true, "XRL.World.Effects.Mutating::Apply", "PANEL-06008B26-0065", "You start to feel unstable."),
-            new FixedNoticeRule(100698921, 100682114, 87, 0, true, "XRL.World.Effects.Mutating::HandleEvent", "PANEL-06008B29-0057", "You feel increasingly unstable."),
-            new FixedNoticeRule(100698929, 100682114, 42, 0, true, "XRL.World.Effects.NocturnalApexed::Apply", "PANEL-06008B31-002A", "You start to prowl."),
-            new FixedNoticeRule(100698995, 100682113, 29, 0, true, "XRL.World.Effects.Paralyzed::HandleEvent", "PANEL-06008B73-001D", "You are {{C|paralyzed}}."),
-            new FixedNoticeRule(100699228, 100718102, 69, 0, true, "XRL.World.Effects.Rubbergum_Tonic::Apply", "PANEL-06008C5C-0045", "Your skin shrivels and dimples."),
-            new FixedNoticeRule(100699229, 100718102, 24, 0, true, "XRL.World.Effects.Rubbergum_Tonic::Remove", "PANEL-06008C5D-0018", "Your skin flattens out and stretches tautly around your body once again."),
-            new FixedNoticeRule(100699237, 100718102, 204, 0, true, "XRL.World.Effects.Rubbergum_Tonic::FireEvent", "PANEL-06008C65-00CC", "Your mutant physiology reacts adversely to the tonic. Your skin starts to knot and misshape."),
-            new FixedNoticeRule(100699237, 100718102, 227, 0, true, "XRL.World.Effects.Rubbergum_Tonic::FireEvent", "PANEL-06008C65-00E3", "The tonics you ingested react adversely to each other. Your skin starts to knot and misshape."),
-            new FixedNoticeRule(100699238, 100718102, 33, 0, true, "XRL.World.Effects.Rubbergum_Tonic::ApplyAllergy", "PANEL-06008C66-0021", "Your mutant physiology reacts adversely to the tonic. Your skin starts to knot and misshape."),
-            new FixedNoticeRule(100699238, 100718102, 56, 0, true, "XRL.World.Effects.Rubbergum_Tonic::ApplyAllergy", "PANEL-06008C66-0038", "The tonics you ingested react adversely to each other. Your skin starts to knot and misshape."),
-            new FixedNoticeRule(100699287, 100718102, 24, 0, true, "XRL.World.Effects.Salve_Tonic::Apply", "PANEL-06008C97-0018", "You feel a soothing tingle in your chest as your wounds start to close."),
-            new FixedNoticeRule(100699288, 100718102, 24, 0, true, "XRL.World.Effects.Salve_Tonic::Remove", "PANEL-06008C98-0018", "The soothing tingle fades."),
-            new FixedNoticeRule(100699291, 100718102, 374, 0, true, "XRL.World.Effects.Salve_Tonic::FireEvent", "PANEL-06008C9B-0176", "Your mutant physiology reacts adversely to the tonic. The soothing tingle fades."),
-            new FixedNoticeRule(100699291, 100718102, 397, 0, true, "XRL.World.Effects.Salve_Tonic::FireEvent", "PANEL-06008C9B-018D", "The tonics you ingested react adversely to each other. The soothing tingle fades."),
-            new FixedNoticeRule(100699361, 100718102, 41, 0, true, "XRL.World.Effects.ShadeOil_Tonic::ApplyOverdose", "PANEL-06008CE1-0029", "Your mutant physiology reacts adversely to the tonic. You flicker through spacetime uncontrollably."),
-            new FixedNoticeRule(100699361, 100718102, 64, 0, true, "XRL.World.Effects.ShadeOil_Tonic::ApplyOverdose", "PANEL-06008CE1-0040", "The tonics you ingested react adversely to each other. You flicker through spacetime uncontrollably."),
-            new FixedNoticeRule(100699515, 100718102, 33, 0, true, "XRL.World.Effects.Skulk_Tonic::Apply", "PANEL-06008D7B-0021", "Your hearts begin to beat faster and your pupils dilate."),
-            new FixedNoticeRule(100699515, 100718102, 56, 0, true, "XRL.World.Effects.Skulk_Tonic::Apply", "PANEL-06008D7B-0038", "Your heart begins to beat faster and your pupils dilate."),
-            new FixedNoticeRule(100699516, 100718102, 24, 0, true, "XRL.World.Effects.Skulk_Tonic::Remove", "PANEL-06008D7C-0018", "Your heart rate returns to normal and your pupils shrink."),
-            new FixedNoticeRule(100699522, 100718102, 41, 0, true, "XRL.World.Effects.Skulk_Tonic::ApplyOverdose", "PANEL-06008D82-0029", "Your mutant physiology reacts adversely to the tonic. Your field of vision erupts into a plane of blinding, white light."),
-            new FixedNoticeRule(100699522, 100718102, 64, 0, true, "XRL.World.Effects.Skulk_Tonic::ApplyOverdose", "PANEL-06008D82-0040", "The tonics you ingested react adversely to each other. Your field of vision erupts into a plane of blinding, white light."),
-            new FixedNoticeRule(100699547, 100718102, 24, 0, true, "XRL.World.Effects.SphynxSalt_Tonic::Apply", "PANEL-06008D9B-0018", "The clouds part in your mind and a ray of clarity strikes through."),
-            new FixedNoticeRule(100699547, 100682113, 252, 0, true, "XRL.World.Effects.SphynxSalt_Tonic::Apply", "PANEL-06008D9B-00FC", "You sense a subtle psychic disturbance."),
-            new FixedNoticeRule(100699548, 100718102, 83, 0, true, "XRL.World.Effects.SphynxSalt_Tonic::Remove", "PANEL-06008D9C-0053", "Your mind clouds over once again."),
-            new FixedNoticeRule(100699554, 100718102, 41, 0, true, "XRL.World.Effects.SphynxSalt_Tonic::ApplyOverdose", "PANEL-06008DA2-0029", "Your mutant physiology reacts adversely to the tonic. You cannot see to see -- your mind cracks as a bell struck by a hammer."),
-            new FixedNoticeRule(100699554, 100718102, 64, 0, true, "XRL.World.Effects.SphynxSalt_Tonic::ApplyOverdose", "PANEL-06008DA2-0040", "The tonics you ingested react adversely to each other. You cannot see to see -- your mind cracks as a bell struck by a hammer."),
-            new FixedNoticeRule(100699614, 100682114, 42, 0, true, "XRL.World.Effects.Stressed::Apply", "PANEL-06008DDE-002A", "Your body flushes with adrenaline!"),
-            new FixedNoticeRule(100699615, 100682114, 23, 0, true, "XRL.World.Effects.Stressed::Remove", "PANEL-06008DDF-0017", "Your adrenaline level returns to normal!"),
-            new FixedNoticeRule(100699776, 100718112, 90, 0, true, "XRL.World.Effects.TimeCubed::Apply", "PANEL-06008E80-005A", "{{G|You are filled with the true vision! The {{B|Cubic Form}} is {{M|Infinite}}, {{W|Harmonic}} and transcends the {{R|1 Day rotation}}!}}"),
-            new FixedNoticeRule(100699857, 100718102, 24, 0, true, "XRL.World.Effects.Ubernostrum_Tonic::Apply", "PANEL-06008ED1-0018", "A torrent of life rushes over you."),
-            new FixedNoticeRule(100699858, 100718102, 84, 0, true, "XRL.World.Effects.Ubernostrum_Tonic::Remove", "PANEL-06008ED2-0054", "The torrent of life sweeps away."),
-            new FixedNoticeRule(100699862, 100718102, 111, 0, true, "XRL.World.Effects.Ubernostrum_Tonic::FireEvent", "PANEL-06008ED6-006F", "Your mutant physiology reacts adversely to the tonic. The torrent of life sweeps away."),
-            new FixedNoticeRule(100699862, 100718102, 134, 0, true, "XRL.World.Effects.Ubernostrum_Tonic::FireEvent", "PANEL-06008ED6-0086", "The tonics you ingested react adversely to each other. The torrent of life sweeps away."),
-            new FixedNoticeRule(100699944, 100718102, 553, 0, true, "XRL.World.Effects.WakingDream::Remove", "PANEL-06008F28-0229", "{{r|You wake in a fitful start.}}"),
-            new FixedNoticeRule(100701339, 100718102, 575, 0, true, "XRL.World.Parts.FixitSpray::HandleEvent", "PANEL-0600949B-023F", "You are covered in sticky goop!"),
-            new FixedNoticeRule(100702408, 100718102, 99, 0, true, "XRL.World.Parts.Cloneling::FireEvent", "PANEL-060098C8-0063", "Your cloning capacity is refreshed."),
-            new FixedNoticeRule(100702501, 100682113, 67, 0, true, "XRL.World.Parts.GiantClamProperties::TeleportToClamWorld", "PANEL-06009925-0043", "You hear a shloop and then a hitch. Nothing happens."),
-            new FixedNoticeRule(100702501, 100718102, 289, 0, true, "XRL.World.Parts.GiantClamProperties::TeleportToClamWorld", "PANEL-06009925-0121", "You hear a shloop, and the world around you warps and shifts violently."),
-            new FixedNoticeRule(100702501, 100718102, 310, 0, true, "XRL.World.Parts.GiantClamProperties::TeleportToClamWorld", "PANEL-06009925-0136", "One dram of {{neutronic|neutron}} flux evaporates from your inventory."),
-            new FixedNoticeRule(100702501, 100718102, 331, 0, true, "XRL.World.Parts.GiantClamProperties::TeleportToClamWorld", "PANEL-06009925-014B", "In the midst of your disorientation, you find a passageway to another dimension."),
-            new FixedNoticeRule(100702502, 100682113, 67, 0, true, "XRL.World.Parts.GiantClamProperties::TeleportFromClamWorld", "PANEL-06009926-0043", "You hear a shloop and then a hitch. Nothing happens."),
-            new FixedNoticeRule(100702502, 100718102, 107, 0, true, "XRL.World.Parts.GiantClamProperties::TeleportFromClamWorld", "PANEL-06009926-006B", "You find a passageway back to your home dimension."),
-            new FixedNoticeRule(100702503, 100682113, 101, 0, true, "XRL.World.Parts.GiantClamProperties::TeleportJoppaWorld", "PANEL-06009927-0065", "You hear a shloop and then a hitch. Nothing happens."),
-            new FixedNoticeRule(100702503, 100682113, 122, 0, true, "XRL.World.Parts.GiantClamProperties::TeleportJoppaWorld", "PANEL-06009927-007A", "You hear a shloop and the world around you shifts."),
-            new FixedNoticeRule(100702624, 100682145, 51, 0, true, "XRL.World.Parts.SixDayZealot::ZealotDeclaim", "PANEL-060099A0-0033", "The zealot mumbles inaudibly, encased in ice."),
-            new FixedNoticeRule(100703177, 100718102, 188, 0, true, "XRL.World.Parts.Leveler::RapidAdvancement", "PANEL-06009BC9-00BC", "Your genome enters an excited state!"),
-            new FixedNoticeRule(100703528, 100682113, 197, 0, true, "XRL.World.Parts.SpawningEggSac::tickEgg", "PANEL-06009D28-00C5", "The membrane of the egg sac snots apart."),
-            new FixedNoticeRule(100703528, 100682113, 213, 0, true, "XRL.World.Parts.SpawningEggSac::tickEgg", "PANEL-06009D28-00D5", "The svardym eggs hatch."),
-            new FixedNoticeRule(100703528, 100682113, 227, 0, true, "XRL.World.Parts.SpawningEggSac::tickEgg", "PANEL-06009D28-00E3", "The svardym egg hatches."),
-            new FixedNoticeRule(100704001, 100682113, 513, 0, true, "XRL.World.Parts.CyberneticsMedassistModule::AttemptMedicalAssistance", "PANEL-06009F01-0201", "The injection fails."),
-            new FixedNoticeRule(100704001, 100682113, 700, 0, true, "XRL.World.Parts.CyberneticsMedassistModule::AttemptMedicalAssistance", "PANEL-06009F01-02BC", "The injection fails."),
-            new FixedNoticeRule(100704662, 100718102, 944, 0, true, "XRL.World.Parts.Food::HandleEvent", "PANEL-0600A196-03B0", "Ugh, you feel sick."),
-            new FixedNoticeRule(100704707, 100682142, 185, 1, true, "XRL.World.Parts.RefreshCooldownsOnEat::FireEvent", "PANEL-0600A1C3-00B9", "{{rules|All your mental cooldowns are refreshed.}}"),
-            new FixedNoticeRule(100704721, 100718102, 348, 0, true, "XRL.World.Parts.TeleportOnEat::FireEvent", "PANEL-0600A1D1-015C", "You are transported!"),
-            new FixedNoticeRule(100704810, 100682113, 208, 0, true, "XRL.World.Parts.CatacombsExitTeleporter::HandleEvent", "PANEL-0600A22A-00D0", "You are teleported to an exit."),
-            new FixedNoticeRule(100704873, 100718102, 225, 0, true, "XRL.World.Parts.DeathGate::FireEvent", "PANEL-0600A269-00E1", "The gates swing wide."),
-            new FixedNoticeRule(100705170, 100718102, 506, 0, true, "XRL.World.Parts.ReshephsCrypt::FireEvent", "PANEL-0600A392-01FA", "The sarcophagus is inert."),
-            new FixedNoticeRule(100705170, 100718102, 648, 0, true, "XRL.World.Parts.ReshephsCrypt::FireEvent", "PANEL-0600A392-0288", "You mind swerves from afar, and a force of repulsion from inside the sarcophagus prevents your entry."),
-            new FixedNoticeRule(100705170, 100718102, 691, 0, true, "XRL.World.Parts.ReshephsCrypt::FireEvent", "PANEL-0600A392-02B3", "A force of repulsion from inside the sarcophagus prevents your entry.\n\nYou do not bear the Mark of Death."),
-            new FixedNoticeRule(100705170, 100718102, 721, 0, true, "XRL.World.Parts.ReshephsCrypt::FireEvent", "PANEL-0600A392-02D1", "You climb into the sarcophagus."),
-            new FixedNoticeRule(100711421, 100679065, 7, 0, true, "XRL.World.Parts.DanceRitualOpponent::HandleEvent", "PANEL-0600BBFD-0007", "&KDebug: Angor taking a turn..."),
-            new FixedNoticeRule(100711422, 100682114, 63, 0, true, "XRL.World.Parts.DanceRitualOpponent::Register", "PANEL-0600BBFE-003F", "Debug: Angor Began The Dance"),
-            new FixedNoticeRule(100711440, 100718102, 45, 0, true, "XRL.World.Parts.SpindleNegotiation::FireEvent", "PANEL-0600BC10-002D", "That was awful!"),
-            new FixedNoticeRule(100711440, 100718102, 76, 0, true, "XRL.World.Parts.SpindleNegotiation::FireEvent", "PANEL-0600BC10-004C", "Your friends may lease the Spindle, as we agreed."),
-            new FixedNoticeRule(100711440, 100718102, 379, 0, true, "XRL.World.Parts.SpindleNegotiation::FireEvent", "PANEL-0600BC10-017B", "The pact is struck. The Barathrumites may lease control of the Spindle, and all the attending factions owe a debt to Asphodel."),
-            new FixedNoticeRule(100711440, 100718102, 699, 0, true, "XRL.World.Parts.SpindleNegotiation::FireEvent", "PANEL-0600BC10-02BB", "The pact is struck. The Barathrumites may lease control of the Spindle, and the chosen factions owe a debt to Asphodel."),
-            new FixedNoticeRule(100711440, 100718102, 1023, 0, true, "XRL.World.Parts.SpindleNegotiation::FireEvent", "PANEL-0600BC10-03FF", "The pact is struck. The Barathrumites may lease control the Spindle."),
-            new FixedNoticeRule(100711440, 100718102, 1404, 0, true, "XRL.World.Parts.SpindleNegotiation::FireEvent", "PANEL-0600BC10-057C", "You ponder how best to sow chaos with your words."),
-            new FixedNoticeRule(100711440, 100718102, 1900, 0, true, "XRL.World.Parts.SpindleNegotiation::FireEvent", "PANEL-0600BC10-076C", "Asphodel yells, '{{R|You ruined the First Council of Omonporch, you barbaric lout!}}'"),
-            new FixedNoticeRule(100711440, 100718102, 2073, 0, true, "XRL.World.Parts.SpindleNegotiation::FireEvent", "PANEL-0600BC10-0819", "You don't have enough allied factions. Come back when you're favored by {{C|4}} or more factions."),
-            new FixedNoticeRule(100711618, 100718102, 1172, 0, true, "XRL.World.Parts.LongBladesCore::FireEvent", "PANEL-0600BCC2-0494", "Your lunge is interrupted."),
-            new FixedNoticeRule(100711618, 100682113, 2677, 0, true, "XRL.World.Parts.LongBladesCore::FireEvent", "PANEL-0600BCC2-0A75", "You must be in a long blade stance to use that ability."),
-            new FixedNoticeRule(100711618, 100682114, 2890, 0, true, "XRL.World.Parts.LongBladesCore::FireEvent", "PANEL-0600BCC2-0B4A", "You aggressively swipe your blade in the air."),
-            new FixedNoticeRule(100711618, 100682114, 3324, 0, true, "XRL.World.Parts.LongBladesCore::FireEvent", "PANEL-0600BCC2-0CFC", "You swipe your blade in the air, pushing your enemies backward."),
-            new FixedNoticeRule(100711618, 100682113, 4273, 0, true, "XRL.World.Parts.LongBladesCore::FireEvent", "PANEL-0600BCC2-10B1", "{{G|En garde!}}"),
-            new FixedNoticeRule(100711652, 100718102, 198, 0, true, "XRL.World.Parts.Skills::WishSkill", "PANEL-0600BCE4-00C6", "No skill by that name could be found."),
-            new FixedNoticeRule(100712563, 100718102, 63, 0, true, "XRL.World.Parts.ThinWorld::CrossIntoBrightsheol", "PANEL-0600C073-003F", "You cannot cross into Brightsheol from this place."),
-            new FixedNoticeRule(100712564, 100718102, 1201, 0, true, "XRL.World.Parts.ThinWorld::RunThinWorldIntroSequence", "PANEL-0600C074-04B1", "The darkness recedes, and a new light breaks on the shores of your mind."),
-            new FixedNoticeRule(100712565, 100718102, 458, 0, true, "XRL.World.Parts.ThinWorld::TransitToThinWorld", "PANEL-0600C075-01CA", "The colossal lid slams shut. Darkness engulfs you."),
-            new FixedNoticeRule(100712565, 100718111, 555, 0, true, "XRL.World.Parts.ThinWorld::TransitToThinWorld", "PANEL-0600C075-022B", "You died.\n\nEntombed in the burial chamber of Resheph, the Last Sultan."),
-            new FixedNoticeRule(100712566, 100718102, 703, 0, true, "XRL.World.Parts.ThinWorld::SomethingGoesWrong", "PANEL-0600C076-02BF", "Something went wrong."),
-            new FixedNoticeRule(100712568, 100718102, 1038, 0, true, "XRL.World.Parts.ThinWorld::ReturnToQud", "PANEL-0600C078-040E", "The matter of your new body starts to thicken and clot. You're inlaid with ribbons of bone, tissue, nerve, and flesh."),
-            new FixedNoticeRule(100712568, 100718102, 1137, 0, true, "XRL.World.Parts.ThinWorld::ReturnToQud", "PANEL-0600C078-0471", "The neoteric body is differently charged. Tying inside you is another of the secret knots that bind the world."),
-            new FixedNoticeRule(100712568, 100718102, 1158, 0, true, "XRL.World.Parts.ThinWorld::ReturnToQud", "PANEL-0600C078-0486", "You gain an additional {{rules|Floating Nearby}} slot!"),
-            new FixedNoticeRule(100714408, 100718102, 476, 0, true, "XRL.World.Parts.Mutation.PackRat::FireEvent", "PANEL-0600C7A8-01DC", "That wouldn't leave you with NEARLY enough junk! You can't drop that!"),
-            new FixedNoticeRule(100714429, 100718102, 180, 0, true, "XRL.World.Parts.Mutation.Skittish::LoseControl", "PANEL-0600C7BD-00B4", "You are startled!"),
-            new FixedNoticeRule(100714455, 100718102, 82, 0, true, "XRL.World.Parts.Mutation.UnwelcomeGermination::FireEvent", "PANEL-0600C7D7-0052", "{{r|Unwelcome images of {{G|budding plants}} fill your mind.}}"),
-            new FixedNoticeRule(100714670, 100679065, 154, 0, true, "XRL.World.Parts.Mutation.HeightenedIntelligence::FireEvent", "PANEL-0600C8AE-009A", "&CA flash of insight overcomes you!"),
-            new FixedNoticeRule(100715227, 100718102, 123, 0, true, "XRL.World.Parts.Mutation.CrungleGaze::FireLine", "PANEL-0600CADB-007B", "You feel drowsy."),
-            new FixedNoticeRule(100715253, 100691655, 88, 0, true, "XRL.World.Parts.Mutation.Decarbonizer::AlertBeamCells", "PANEL-0600CAF5-0058", "you are in the path of a decarbonizer's molecular cannon"),
-            new FixedNoticeRule(100715297, 100718102, 55, 0, true, "XRL.World.Parts.Mutation.DefensiveChromatophores::AttemptScintillate", "PANEL-0600CB21-0037", "You can't scintillate again so soon."),
-            new FixedNoticeRule(100715297, 100718102, 78, 0, true, "XRL.World.Parts.Mutation.DefensiveChromatophores::AttemptScintillate", "PANEL-0600CB21-004E", "You're not under enough stress to scintillate."),
-            new FixedNoticeRule(100715316, 100682114, 103, 0, true, "XRL.World.Parts.Mutation.FearAura::ApplyFear", "PANEL-0600CB34-0067", "You feel uneasy."),
-            new FixedNoticeRule(100715570, 100718102, 60, 0, true, "XRL.World.Parts.Mutation.StickyTongue::HandleEvent", "PANEL-0600CC32-003C", "You don't have a tongue!"),
-            new FixedNoticeRule(100717595, 100718102, 107, 0, true, "XRL.UI.ConversationUI::CheckLost", "PANEL-0600D41B-006B", "You ask about your location and are no longer lost."),
-            new FixedNoticeRule(100717715, 100679065, 7, 0, true, "XRL.UI.GritGateTerminalScreenMessage::<.ctor>b__2_0", "PANEL-0600D493-0007", "Alarms blare across the enclave."),
-            new FixedNoticeRule(100717764, 100718102, 150, 0, true, "XRL.UI.EquipmentScreen::ShowBodypartEquipUI", "PANEL-0600D4C4-0096", "You don't have anything to use in that slot."),
-            new FixedNoticeRule(100717764, 100718102, 237, 0, true, "XRL.UI.EquipmentScreen::ShowBodypartEquipUI", "PANEL-0600D4C4-00ED", "You have no inventory!"),
-            new FixedNoticeRule(100717782, 100718102, 2341, 0, true, "XRL.UI.InventoryScreen::Show", "PANEL-0600D4D6-0925", "Inventory quick keys\r\n\r\n&WCtrl+D&y - Drop\r\n&WCtrl+A&y - Eat\r\n&WCtrl+E&y - Auto-equip\r\n&WCtrl+R&y - Drink\r\n&WCtrl+P&y - Apply\n&WCtrl+F or ,&y - Filter"),
-            new FixedNoticeRule(100717802, 100718102, 85, 0, true, "XRL.UI.JournalScreen::HandleDelete", "PANEL-0600D4EA-0055", "You can't delete automatically recorded chronology entries."),
-            new FixedNoticeRule(100717805, 100718102, 1468, 0, true, "XRL.UI.JournalScreen::Show", "PANEL-0600D4ED-05BC", "This place already has a name."),
-            new FixedNoticeRule(100718077, 100718102, 1487, 0, true, "XRL.UI.AbilityManager::Show", "PANEL-0600D5FD-05CF", "You have no abilities to manage!"),
-            new FixedNoticeRule(100719334, 100679065, 111, 0, true, "AchievementManager+AchievementWishes::DebugUnlockAnyAchievement", "PANEL-0600DAE6-006F", "All Achievements Already Unlocked"),
-            new FixedNoticeRule(100724882, 100718098, 296, 0, true, "XRL.World.Gender+<CustomizeProcess>d__59::MoveNext", "PANEL-0600F092-0128", "That name is already in use."),
-            new FixedNoticeRule(100728489, 100718102, 16, 0, true, "XRL.UI.GritGateTerminalScreenRoot+<>c__DisplayClass3_0::<UpdatePowerOptions>b__3", "PANEL-0600FEA9-0010", "[{{R|!!! ERROR: REMOTE MANAGEMENT OFFLINE !!!}}]\n[{{R|!!! CHAIN LASER EMPLACEMENTS MUST BE ACTIVATED MANUALLY !!!}}]"),
-            new FixedNoticeRule(100728490, 100718102, 16, 0, true, "XRL.UI.GritGateTerminalScreenRoot+<>c__DisplayClass3_0::<UpdatePowerOptions>b__4", "PANEL-0600FEAA-0010", "[{{R|!!! ERROR: REMOTE MANAGEMENT OFFLINE !!!}}]\n[{{R|!!! FORCE PROJECTORS MUST BE ACTIVATED MANUALLY !!!}}]"),
+            new FixedNoticeRule(100678139, 100679479, 452, 0, true, "XRL.ITombAnchorSystem::Recall", "PANEL-06003810-01C4", "You've been recalled to a resting place."),
+            new FixedNoticeRule(100678140, 100679479, 46, 0, true, "XRL.ITombAnchorSystem::AnchorCall", "PANEL-06003811-002E", "You were not recalled as you're already in a resting place."),
+            new FixedNoticeRule(100681767, 100721898, 8697, 0, true, "XRL.Core.XRLCore::PlayerTurn", "PANEL-0600457B-21F9", "You can only set your checkpoint in settlements."),
+            new FixedNoticeRule(100681767, 100721898, 8735, 0, true, "XRL.Core.XRLCore::PlayerTurn", "PANEL-0600457B-221F", "You can only restore your checkpoint outside settlements."),
+            new FixedNoticeRule(100681767, 100679478, 18220, 0, true, "XRL.Core.XRLCore::PlayerTurn", "PANEL-0600457B-472C", "Set Terse messages"),
+            new FixedNoticeRule(100681767, 100679478, 18258, 0, true, "XRL.Core.XRLCore::PlayerTurn", "PANEL-0600457B-4752", "Set Verbose messages"),
+            new FixedNoticeRule(100689044, 100721898, 612, 0, true, "XRL.World.DynamicQuestsGameState::FindQuestTarget", "PANEL-06005C90-0264", "Matching quest target not found."),
+            new FixedNoticeRule(100689649, 100679478, 3744, 0, true, "XRL.World.GameObject::Move", "PANEL-06005ED0-0EA0", "You cannot go that way."),
+            new FixedNoticeRule(100689989, 100678097, 83, 0, true, "XRL.World.GameObject::Destroy", "PANEL-0600600D-0053", "Your mind winks out of existence."),
+            new FixedNoticeRule(100689989, 100678097, 187, 0, true, "XRL.World.GameObject::Destroy", "PANEL-0600600D-00BB", "You die! (good job)"),
+            new FixedNoticeRule(100691732, 100679478, 138, 0, true, "XRL.World.StatWishHandler::ClearStatShifts", "PANEL-0600669E-008A", "Clearing player body stat shifts..."),
+            new FixedNoticeRule(100693113, 100679479, 829, 0, true, "XRL.World.ZoneManager::TryThawZone", "PANEL-06006C09-033D", "ThawZone exception"),
+            new FixedNoticeRule(100693113, 100679479, 980, 0, true, "XRL.World.ZoneManager::TryThawZone", "PANEL-06006C09-03D4", "ThawZone exception"),
+            new FixedNoticeRule(100693962, 100679478, 143, 0, true, "XRL.World.Capabilities.Flight::StartFlying", "PANEL-06006F41-008F", "You begin flying!"),
+            new FixedNoticeRule(100693962, 100679478, 325, 0, true, "XRL.World.Capabilities.Flight::StartFlying", "PANEL-06006F41-0145", "You begin using an additional flight capability."),
+            new FixedNoticeRule(100693964, 100679478, 102, 0, true, "XRL.World.Capabilities.Flight::StopFlying", "PANEL-06006F43-0066", "You return to the ground."),
+            new FixedNoticeRule(100693964, 100679478, 195, 0, true, "XRL.World.Capabilities.Flight::StopFlying", "PANEL-06006F43-00C3", "You cease using one of your flight capabilities."),
+            new FixedNoticeRule(100693966, 100679478, 39, 0, true, "XRL.World.Capabilities.Flight::Land", "PANEL-06006F45-0027", "You return to the ground."),
+            new FixedNoticeRule(100693967, 100679479, 126, 0, true, "XRL.World.Capabilities.Flight::FailFlying", "PANEL-06006F46-007E", "You fall to the ground!"),
+            new FixedNoticeRule(100693967, 100679479, 220, 0, true, "XRL.World.Capabilities.Flight::FailFlying", "PANEL-06006F46-00DC", "One of your flight capabilities fails."),
+            new FixedNoticeRule(100693990, 100721898, 209, 0, true, "XRL.World.Capabilities.ItemNaming::HandleItemNamingWish", "PANEL-06006F5D-00D1", "[Debug: Naming failed.]"),
+            new FixedNoticeRule(100694072, 100721898, 471, 0, true, "XRL.World.Capabilities.PsychicGlimmer::Update", "PANEL-06006FA7-01D7", "{{K|What you understood to be the psychic sea was only a pond. There are other watchers now, countless in number, beyond the gulf of materiality. Points of light glimmer in all directions, but what are directions on a space that cannot be ordered? All you know now is of an aether vaster than the very mathematics that describe it. And you are not nor will you ever be again alone.}}"),
+            new FixedNoticeRule(100694131, 100721898, 8186, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-1FFA", "No problems found."),
+            new FixedNoticeRule(100694131, 100721898, 8407, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-20D7", "No problems found."),
+            new FixedNoticeRule(100694131, 100721898, 9972, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-26F4", "Zone has null parts list."),
+            new FixedNoticeRule(100694131, 100721898, 10008, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-2718", "Zone has no parts."),
+            new FixedNoticeRule(100694131, 100721898, 11691, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-2DAB", "Done."),
+            new FixedNoticeRule(100694131, 100679478, 12509, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-30DD", "Hotload complete."),
+            new FixedNoticeRule(100694131, 100721908, 14396, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-383C", "1) random maze\n2) recursive backtrack maze"),
+            new FixedNoticeRule(100694131, 100679478, 22922, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-598A", "garbage"),
+            new FixedNoticeRule(100694131, 100679478, 23035, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-59FB", "Removed everyone but the player from the action queue."),
+            new FixedNoticeRule(100694131, 100679478, 33907, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-8473", "Cleared faction membership"),
+            new FixedNoticeRule(100694131, 100679478, 36391, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-8E27", "Purged object cache."),
+            new FixedNoticeRule(100694131, 100679478, 37338, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-91DA", "Listing villageEntity if one exists..."),
+            new FixedNoticeRule(100694131, 100679478, 38530, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-9682", "HAS mark of death"),
+            new FixedNoticeRule(100694131, 100679478, 38543, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-968F", "DOES NOT HAVE mark of death"),
+            new FixedNoticeRule(100694131, 100679478, 39582, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-9A9E", "Player prefs cleared"),
+            new FixedNoticeRule(100694131, 100679478, 39810, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-9B82", "Factionrep set to all loved."),
+            new FixedNoticeRule(100694131, 100679478, 39918, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-9BEE", "Factionrep set to all hated."),
+            new FixedNoticeRule(100694131, 100679478, 44544, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-AE00", "Unloading unused assets..."),
+            new FixedNoticeRule(100694131, 100679478, 44626, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-AE52", "Starting memtest"),
+            new FixedNoticeRule(100694131, 100679478, 44766, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-AEDE", "Ending memtest"),
+            new FixedNoticeRule(100694131, 100679478, 48053, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-BBB5", "Added cooking knowledge."),
+            new FixedNoticeRule(100694131, 100679478, 49053, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-BF9D", "Added cooking knowledge."),
+            new FixedNoticeRule(100694131, 100721898, 57700, 0, true, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-E164", "No adjacent empty squares to create your wish!"),
+            new FixedNoticeRule(100695612, 100679478, 502, 0, true, "XRL.World.Quests.LandingPadsSystem::SlynthQuestWish", "PANEL-0600757B-01F6", "No faction found by that name."),
+            new FixedNoticeRule(100695962, 100721898, 85, 0, true, "XRL.World.Quests.GolemQuest.GolemQuestSelection::WishFinishGolem", "PANEL-060076D9-0055", "No mound of scrap and clay was found to complete."),
+            new FixedNoticeRule(100697943, 100721898, 78, 0, true, "XRL.World.Conversations.Parts.PaxInfectLimb::Infect", "PANEL-06007F32-004E", "The limb rejects the infection!"),
+            new FixedNoticeRule(100698091, 100663751, 60, 1, true, "XRL.World.Conversations.Parts.WaterRitualCookingRecipe::HandleEvent", "PANEL-06007FC6-003C", "True kin cannot digest this meal."),
+            new FixedNoticeRule(100698091, 100663751, 110, 1, true, "XRL.World.Conversations.Parts.WaterRitualCookingRecipe::HandleEvent", "PANEL-06007FC6-006E", "Only true kin can digest this meal."),
+            new FixedNoticeRule(100698091, 100663751, 160, 1, true, "XRL.World.Conversations.Parts.WaterRitualCookingRecipe::HandleEvent", "PANEL-06007FC6-00A0", "Mutants cannot digest this meal."),
+            new FixedNoticeRule(100698091, 100663751, 210, 1, true, "XRL.World.Conversations.Parts.WaterRitualCookingRecipe::HandleEvent", "PANEL-06007FC6-00D2", "Only mutants can digest this meal."),
+            new FixedNoticeRule(100699341, 100721898, 44, 0, true, "XRL.World.Effects.CardiacArrest::Remove", "PANEL-060083B5-002C", "{{G|Your hearts restart!}}"),
+            new FixedNoticeRule(100699341, 100721898, 67, 0, true, "XRL.World.Effects.CardiacArrest::Remove", "PANEL-060083B5-0043", "{{G|Your heart restarts!}}"),
+            new FixedNoticeRule(100700340, 100683806, 69, 0, true, "XRL.World.Effects.CyberneticRejectionSyndrome::Apply", "PANEL-0600878C-0045", "Your feverish feeling is getting worse."),
+            new FixedNoticeRule(100700340, 100683806, 98, 0, true, "XRL.World.Effects.CyberneticRejectionSyndrome::Apply", "PANEL-0600878C-0062", "You feel feverish."),
+            new FixedNoticeRule(100700341, 100683806, 22, 0, true, "XRL.World.Effects.CyberneticRejectionSyndrome::Remove", "PANEL-0600878D-0016", "You feel less feverish."),
+            new FixedNoticeRule(100700349, 100683806, 45, 0, true, "XRL.World.Effects.CyberneticRejectionSyndrome::Reduce", "PANEL-06008795-002D", "Your feverish feeling eases up a bit."),
+            new FixedNoticeRule(100700391, 100721898, 327, 0, true, "XRL.World.Effects.DeepDream::Crungle", "PANEL-060087BF-0147", "You have the feeling of waking from a dream."),
+            new FixedNoticeRule(100700890, 100721898, 69, 0, true, "XRL.World.Effects.Hoarshroom_Tonic::Apply", "PANEL-060089AB-0045", "You feel a cool swelling as your organs start to glow through your skin."),
+            new FixedNoticeRule(100700891, 100721898, 24, 0, true, "XRL.World.Effects.Hoarshroom_Tonic::Remove", "PANEL-060089AC-0018", "The cool swelling deflates as your organs dim."),
+            new FixedNoticeRule(100700899, 100721898, 41, 0, true, "XRL.World.Effects.Hoarshroom_Tonic::ApplyOverdose", "PANEL-060089B4-0029", "Your mutant physiology reacts adversely to the tonic. You feel awfully frigid."),
+            new FixedNoticeRule(100700899, 100721898, 64, 0, true, "XRL.World.Effects.Hoarshroom_Tonic::ApplyOverdose", "PANEL-060089B4-0040", "The tonics you ingested react adversely to each other. You feel awfully frigid."),
+            new FixedNoticeRule(100700943, 100721898, 111, 0, true, "XRL.World.Effects.HulkHoney_Tonic::Apply", "PANEL-060089E0-006F", "Your muscles bulge grotesquely."),
+            new FixedNoticeRule(100700944, 100721898, 24, 0, true, "XRL.World.Effects.HulkHoney_Tonic::Remove", "PANEL-060089E1-0018", "Your muscles deflate to their usual size."),
+            new FixedNoticeRule(100700950, 100721898, 33, 0, true, "XRL.World.Effects.HulkHoney_Tonic::ApplyAllergy", "PANEL-060089E7-0021", "Your mutant physiology reacts adversely to the tonic. Aaaaaaaaargh!"),
+            new FixedNoticeRule(100700950, 100721898, 56, 0, true, "XRL.World.Effects.HulkHoney_Tonic::ApplyAllergy", "PANEL-060089E7-0038", "The tonics you ingested react adversely to each other. Aaaaaaaaargh!"),
+            new FixedNoticeRule(100700951, 100721898, 135, 0, true, "XRL.World.Effects.HulkHoney_Tonic::FireEvent", "PANEL-060089E8-0087", "Your mutant physiology reacts adversely to the tonic. Aaaaaaaaargh!"),
+            new FixedNoticeRule(100700951, 100721898, 158, 0, true, "XRL.World.Effects.HulkHoney_Tonic::FireEvent", "PANEL-060089E8-009E", "The tonics you ingested react adversely to each other. Aaaaaaaaargh!"),
+            new FixedNoticeRule(100701195, 100721907, 32, 0, true, "XRL.World.Effects.Lost::Remove", "PANEL-06008ADA-0020", "You recognize the area and stop being lost!"),
+            new FixedNoticeRule(100701195, 100721907, 67, 0, true, "XRL.World.Effects.Lost::Remove", "PANEL-06008ADA-0043", "You regain your bearings."),
+            new FixedNoticeRule(100701211, 100721898, 24, 0, true, "XRL.World.Effects.LoveTonic::Apply", "PANEL-06008AEA-0018", "Your heart swells with a burning sensation."),
+            new FixedNoticeRule(100701212, 100721898, 24, 0, true, "XRL.World.Effects.LoveTonic::Remove", "PANEL-06008AEB-0018", "Your heart rate slows again."),
+            new FixedNoticeRule(100701214, 100721898, 215, 0, true, "XRL.World.Effects.LoveTonic::FireEvent", "PANEL-06008AED-00D7", "Your mutant physiology reacts adversely to the tonic. You erupt into flames!"),
+            new FixedNoticeRule(100701214, 100721898, 238, 0, true, "XRL.World.Effects.LoveTonic::FireEvent", "PANEL-06008AED-00EE", "The tonics you ingested react adversely to each other. You erupt into flames!"),
+            new FixedNoticeRule(100701251, 100683806, 33, 0, true, "XRL.World.Effects.Meditating::Remove", "PANEL-06008B12-0021", "You stop meditating and feel refreshed."),
+            new FixedNoticeRule(100701251, 100683806, 48, 0, true, "XRL.World.Effects.Meditating::Remove", "PANEL-06008B12-0030", "You stop meditating."),
+            new FixedNoticeRule(100701271, 100683806, 101, 0, true, "XRL.World.Effects.Mutating::Apply", "PANEL-06008B26-0065", "You start to feel unstable."),
+            new FixedNoticeRule(100701274, 100683806, 87, 0, true, "XRL.World.Effects.Mutating::HandleEvent", "PANEL-06008B29-0057", "You feel increasingly unstable."),
+            new FixedNoticeRule(100701282, 100683806, 42, 0, true, "XRL.World.Effects.NocturnalApexed::Apply", "PANEL-06008B31-002A", "You start to prowl."),
+            new FixedNoticeRule(100701348, 100683805, 29, 0, true, "XRL.World.Effects.Paralyzed::HandleEvent", "PANEL-06008B73-001D", "You are {{C|paralyzed}}."),
+            new FixedNoticeRule(100701593, 100721898, 69, 0, true, "XRL.World.Effects.Rubbergum_Tonic::Apply", "PANEL-06008C5C-0045", "Your skin shrivels and dimples."),
+            new FixedNoticeRule(100701594, 100721898, 24, 0, true, "XRL.World.Effects.Rubbergum_Tonic::Remove", "PANEL-06008C5D-0018", "Your skin flattens out and stretches tautly around your body once again."),
+            new FixedNoticeRule(100701602, 100721898, 204, 0, true, "XRL.World.Effects.Rubbergum_Tonic::FireEvent", "PANEL-06008C65-00CC", "Your mutant physiology reacts adversely to the tonic. Your skin starts to knot and misshape."),
+            new FixedNoticeRule(100701602, 100721898, 227, 0, true, "XRL.World.Effects.Rubbergum_Tonic::FireEvent", "PANEL-06008C65-00E3", "The tonics you ingested react adversely to each other. Your skin starts to knot and misshape."),
+            new FixedNoticeRule(100701603, 100721898, 33, 0, true, "XRL.World.Effects.Rubbergum_Tonic::ApplyAllergy", "PANEL-06008C66-0021", "Your mutant physiology reacts adversely to the tonic. Your skin starts to knot and misshape."),
+            new FixedNoticeRule(100701603, 100721898, 56, 0, true, "XRL.World.Effects.Rubbergum_Tonic::ApplyAllergy", "PANEL-06008C66-0038", "The tonics you ingested react adversely to each other. Your skin starts to knot and misshape."),
+            new FixedNoticeRule(100701651, 100721898, 24, 0, true, "XRL.World.Effects.Salve_Tonic::Apply", "PANEL-06008C97-0018", "You feel a soothing tingle in your chest as your wounds start to close."),
+            new FixedNoticeRule(100701652, 100721898, 24, 0, true, "XRL.World.Effects.Salve_Tonic::Remove", "PANEL-06008C98-0018", "The soothing tingle fades."),
+            new FixedNoticeRule(100701655, 100721898, 374, 0, true, "XRL.World.Effects.Salve_Tonic::FireEvent", "PANEL-06008C9B-0176", "Your mutant physiology reacts adversely to the tonic. The soothing tingle fades."),
+            new FixedNoticeRule(100701655, 100721898, 397, 0, true, "XRL.World.Effects.Salve_Tonic::FireEvent", "PANEL-06008C9B-018D", "The tonics you ingested react adversely to each other. The soothing tingle fades."),
+            new FixedNoticeRule(100701725, 100721898, 41, 0, true, "XRL.World.Effects.ShadeOil_Tonic::ApplyOverdose", "PANEL-06008CE1-0029", "Your mutant physiology reacts adversely to the tonic. You flicker through spacetime uncontrollably."),
+            new FixedNoticeRule(100701725, 100721898, 64, 0, true, "XRL.World.Effects.ShadeOil_Tonic::ApplyOverdose", "PANEL-06008CE1-0040", "The tonics you ingested react adversely to each other. You flicker through spacetime uncontrollably."),
+            new FixedNoticeRule(100701902, 100721898, 33, 0, true, "XRL.World.Effects.Skulk_Tonic::Apply", "PANEL-06008D7B-0021", "Your hearts begin to beat faster and your pupils dilate."),
+            new FixedNoticeRule(100701902, 100721898, 56, 0, true, "XRL.World.Effects.Skulk_Tonic::Apply", "PANEL-06008D7B-0038", "Your heart begins to beat faster and your pupils dilate."),
+            new FixedNoticeRule(100701903, 100721898, 24, 0, true, "XRL.World.Effects.Skulk_Tonic::Remove", "PANEL-06008D7C-0018", "Your heart rate returns to normal and your pupils shrink."),
+            new FixedNoticeRule(100701909, 100721898, 41, 0, true, "XRL.World.Effects.Skulk_Tonic::ApplyOverdose", "PANEL-06008D82-0029", "Your mutant physiology reacts adversely to the tonic. Your field of vision erupts into a plane of blinding, white light."),
+            new FixedNoticeRule(100701909, 100721898, 64, 0, true, "XRL.World.Effects.Skulk_Tonic::ApplyOverdose", "PANEL-06008D82-0040", "The tonics you ingested react adversely to each other. Your field of vision erupts into a plane of blinding, white light."),
+            new FixedNoticeRule(100701934, 100721898, 24, 0, true, "XRL.World.Effects.SphynxSalt_Tonic::Apply", "PANEL-06008D9B-0018", "The clouds part in your mind and a ray of clarity strikes through."),
+            new FixedNoticeRule(100701934, 100683805, 252, 0, true, "XRL.World.Effects.SphynxSalt_Tonic::Apply", "PANEL-06008D9B-00FC", "You sense a subtle psychic disturbance."),
+            new FixedNoticeRule(100701935, 100721898, 83, 0, true, "XRL.World.Effects.SphynxSalt_Tonic::Remove", "PANEL-06008D9C-0053", "Your mind clouds over once again."),
+            new FixedNoticeRule(100701941, 100721898, 41, 0, true, "XRL.World.Effects.SphynxSalt_Tonic::ApplyOverdose", "PANEL-06008DA2-0029", "Your mutant physiology reacts adversely to the tonic. You cannot see to see -- your mind cracks as a bell struck by a hammer."),
+            new FixedNoticeRule(100701941, 100721898, 64, 0, true, "XRL.World.Effects.SphynxSalt_Tonic::ApplyOverdose", "PANEL-06008DA2-0040", "The tonics you ingested react adversely to each other. You cannot see to see -- your mind cracks as a bell struck by a hammer."),
+            new FixedNoticeRule(100702003, 100683806, 42, 0, true, "XRL.World.Effects.Stressed::Apply", "PANEL-06008DDE-002A", "Your body flushes with adrenaline!"),
+            new FixedNoticeRule(100702004, 100683806, 23, 0, true, "XRL.World.Effects.Stressed::Remove", "PANEL-06008DDF-0017", "Your adrenaline level returns to normal!"),
+            new FixedNoticeRule(100702175, 100721908, 90, 0, true, "XRL.World.Effects.TimeCubed::Apply", "PANEL-06008E80-005A", "{{G|You are filled with the true vision! The {{B|Cubic Form}} is {{M|Infinite}}, {{W|Harmonic}} and transcends the {{R|1 Day rotation}}!}}"),
+            new FixedNoticeRule(100702256, 100721898, 24, 0, true, "XRL.World.Effects.Ubernostrum_Tonic::Apply", "PANEL-06008ED1-0018", "A torrent of life rushes over you."),
+            new FixedNoticeRule(100702257, 100721898, 84, 0, true, "XRL.World.Effects.Ubernostrum_Tonic::Remove", "PANEL-06008ED2-0054", "The torrent of life sweeps away."),
+            new FixedNoticeRule(100702261, 100721898, 111, 0, true, "XRL.World.Effects.Ubernostrum_Tonic::FireEvent", "PANEL-06008ED6-006F", "Your mutant physiology reacts adversely to the tonic. The torrent of life sweeps away."),
+            new FixedNoticeRule(100702261, 100721898, 134, 0, true, "XRL.World.Effects.Ubernostrum_Tonic::FireEvent", "PANEL-06008ED6-0086", "The tonics you ingested react adversely to each other. The torrent of life sweeps away."),
+            new FixedNoticeRule(100702343, 100721898, 553, 0, true, "XRL.World.Effects.WakingDream::Remove", "PANEL-06008F28-0229", "{{r|You wake in a fitful start.}}"),
+            new FixedNoticeRule(100703874, 100721898, 575, 0, true, "XRL.World.Parts.FixitSpray::HandleEvent", "PANEL-0600949B-023F", "You are covered in sticky goop!"),
+            new FixedNoticeRule(100705102, 100721898, 99, 0, true, "XRL.World.Parts.Cloneling::FireEvent", "PANEL-060098C8-0063", "Your cloning capacity is refreshed."),
+            new FixedNoticeRule(100705197, 100683805, 67, 0, true, "XRL.World.Parts.GiantClamProperties::TeleportToClamWorld", "PANEL-06009925-0043", "You hear a shloop and then a hitch. Nothing happens."),
+            new FixedNoticeRule(100705197, 100721898, 289, 0, true, "XRL.World.Parts.GiantClamProperties::TeleportToClamWorld", "PANEL-06009925-0121", "You hear a shloop, and the world around you warps and shifts violently."),
+            new FixedNoticeRule(100705197, 100721898, 310, 0, true, "XRL.World.Parts.GiantClamProperties::TeleportToClamWorld", "PANEL-06009925-0136", "One dram of {{neutronic|neutron}} flux evaporates from your inventory."),
+            new FixedNoticeRule(100705197, 100721898, 331, 0, true, "XRL.World.Parts.GiantClamProperties::TeleportToClamWorld", "PANEL-06009925-014B", "In the midst of your disorientation, you find a passageway to another dimension."),
+            new FixedNoticeRule(100705198, 100683805, 67, 0, true, "XRL.World.Parts.GiantClamProperties::TeleportFromClamWorld", "PANEL-06009926-0043", "You hear a shloop and then a hitch. Nothing happens."),
+            new FixedNoticeRule(100705198, 100721898, 107, 0, true, "XRL.World.Parts.GiantClamProperties::TeleportFromClamWorld", "PANEL-06009926-006B", "You find a passageway back to your home dimension."),
+            new FixedNoticeRule(100705199, 100683805, 101, 0, true, "XRL.World.Parts.GiantClamProperties::TeleportJoppaWorld", "PANEL-06009927-0065", "You hear a shloop and then a hitch. Nothing happens."),
+            new FixedNoticeRule(100705199, 100683805, 122, 0, true, "XRL.World.Parts.GiantClamProperties::TeleportJoppaWorld", "PANEL-06009927-007A", "You hear a shloop and the world around you shifts."),
+            new FixedNoticeRule(100705369, 100683837, 51, 0, true, "XRL.World.Parts.SixDayZealot::ZealotDeclaim", "PANEL-060099A0-0033", "The zealot mumbles inaudibly, encased in ice."),
+            new FixedNoticeRule(100713169, 100721898, 188, 0, true, "XRL.World.Parts.Mutations::RapidAdvancement", "PANEL-06009BC9-00BC", "Your genome enters an excited state!"),
+            new FixedNoticeRule(100706363, 100683805, 197, 0, true, "XRL.World.Parts.SpawningEggSac::tickEgg", "PANEL-06009D28-00C5", "The membrane of the egg sac snots apart."),
+            new FixedNoticeRule(100706363, 100683805, 213, 0, true, "XRL.World.Parts.SpawningEggSac::tickEgg", "PANEL-06009D28-00D5", "The svardym eggs hatch."),
+            new FixedNoticeRule(100706363, 100683805, 227, 0, true, "XRL.World.Parts.SpawningEggSac::tickEgg", "PANEL-06009D28-00E3", "The svardym egg hatches."),
+            new FixedNoticeRule(100706827, 100683805, 513, 0, true, "XRL.World.Parts.CyberneticsMedassistModule::AttemptMedicalAssistance", "PANEL-06009F01-0201", "The injection fails."),
+            new FixedNoticeRule(100706827, 100683805, 700, 0, true, "XRL.World.Parts.CyberneticsMedassistModule::AttemptMedicalAssistance", "PANEL-06009F01-02BC", "The injection fails."),
+            new FixedNoticeRule(100707491, 100721898, 944, 0, true, "XRL.World.Parts.Food::HandleEvent", "PANEL-0600A196-03B0", "Ugh, you feel sick."),
+            new FixedNoticeRule(100707536, 100683834, 185, 1, true, "XRL.World.Parts.RefreshCooldownsOnEat::FireEvent", "PANEL-0600A1C3-00B9", "{{rules|All your mental cooldowns are refreshed.}}"),
+            new FixedNoticeRule(100707550, 100721898, 348, 0, true, "XRL.World.Parts.TeleportOnEat::FireEvent", "PANEL-0600A1D1-015C", "You are transported!"),
+            new FixedNoticeRule(100707639, 100683805, 208, 0, true, "XRL.World.Parts.CatacombsExitTeleporter::HandleEvent", "PANEL-0600A22A-00D0", "You are teleported to an exit."),
+            new FixedNoticeRule(100707702, 100721898, 225, 0, true, "XRL.World.Parts.DeathGate::FireEvent", "PANEL-0600A269-00E1", "The gates swing wide."),
+            new FixedNoticeRule(100707999, 100721898, 506, 0, true, "XRL.World.Parts.ReshephsCrypt::FireEvent", "PANEL-0600A392-01FA", "The sarcophagus is inert."),
+            new FixedNoticeRule(100707999, 100721898, 648, 0, true, "XRL.World.Parts.ReshephsCrypt::FireEvent", "PANEL-0600A392-0288", "You mind swerves from afar, and a force of repulsion from inside the sarcophagus prevents your entry."),
+            new FixedNoticeRule(100707999, 100721898, 691, 0, true, "XRL.World.Parts.ReshephsCrypt::FireEvent", "PANEL-0600A392-02B3", "A force of repulsion from inside the sarcophagus prevents your entry.\n\nYou do not bear the Mark of Death."),
+            new FixedNoticeRule(100707999, 100721898, 721, 0, true, "XRL.World.Parts.ReshephsCrypt::FireEvent", "PANEL-0600A392-02D1", "You climb into the sarcophagus."),
+            new FixedNoticeRule(100714487, 100679478, 7, 0, true, "XRL.World.Parts.DanceRitualOpponent::HandleEvent", "PANEL-0600BBFD-0007", "&KDebug: Angor taking a turn..."),
+            new FixedNoticeRule(100714488, 100683806, 63, 0, true, "XRL.World.Parts.DanceRitualOpponent::Register", "PANEL-0600BBFE-003F", "Debug: Angor Began The Dance"),
+            new FixedNoticeRule(100714506, 100721898, 45, 0, true, "XRL.World.Parts.SpindleNegotiation::FireEvent", "PANEL-0600BC10-002D", "That was awful!"),
+            new FixedNoticeRule(100714506, 100721898, 76, 0, true, "XRL.World.Parts.SpindleNegotiation::FireEvent", "PANEL-0600BC10-004C", "Your friends may lease the Spindle, as we agreed."),
+            new FixedNoticeRule(100714506, 100721898, 379, 0, true, "XRL.World.Parts.SpindleNegotiation::FireEvent", "PANEL-0600BC10-017B", "The pact is struck. The Barathrumites may lease control of the Spindle, and all the attending factions owe a debt to Asphodel."),
+            new FixedNoticeRule(100714506, 100721898, 699, 0, true, "XRL.World.Parts.SpindleNegotiation::FireEvent", "PANEL-0600BC10-02BB", "The pact is struck. The Barathrumites may lease control of the Spindle, and the chosen factions owe a debt to Asphodel."),
+            new FixedNoticeRule(100714506, 100721898, 1023, 0, true, "XRL.World.Parts.SpindleNegotiation::FireEvent", "PANEL-0600BC10-03FF", "The pact is struck. The Barathrumites may lease control the Spindle."),
+            new FixedNoticeRule(100714506, 100721898, 1404, 0, true, "XRL.World.Parts.SpindleNegotiation::FireEvent", "PANEL-0600BC10-057C", "You ponder how best to sow chaos with your words."),
+            new FixedNoticeRule(100714506, 100721898, 1900, 0, true, "XRL.World.Parts.SpindleNegotiation::FireEvent", "PANEL-0600BC10-076C", "Asphodel yells, '{{R|You ruined the First Council of Omonporch, you barbaric lout!}}'"),
+            new FixedNoticeRule(100714506, 100721898, 2073, 0, true, "XRL.World.Parts.SpindleNegotiation::FireEvent", "PANEL-0600BC10-0819", "You don't have enough allied factions. Come back when you're favored by {{C|4}} or more factions."),
+            new FixedNoticeRule(100714686, 100721898, 1172, 0, true, "XRL.World.Parts.LongBladesCore::FireEvent", "PANEL-0600BCC2-0494", "Your lunge is interrupted."),
+            new FixedNoticeRule(100714686, 100683805, 2677, 0, true, "XRL.World.Parts.LongBladesCore::FireEvent", "PANEL-0600BCC2-0A75", "You must be in a long blade stance to use that ability."),
+            new FixedNoticeRule(100714686, 100683806, 2890, 0, true, "XRL.World.Parts.LongBladesCore::FireEvent", "PANEL-0600BCC2-0B4A", "You aggressively swipe your blade in the air."),
+            new FixedNoticeRule(100714686, 100683806, 3324, 0, true, "XRL.World.Parts.LongBladesCore::FireEvent", "PANEL-0600BCC2-0CFC", "You swipe your blade in the air, pushing your enemies backward."),
+            new FixedNoticeRule(100714686, 100683805, 4273, 0, true, "XRL.World.Parts.LongBladesCore::FireEvent", "PANEL-0600BCC2-10B1", "{{G|En garde!}}"),
+            new FixedNoticeRule(100714729, 100721898, 198, 0, true, "XRL.World.Parts.Skills::WishSkill", "PANEL-0600BCE4-00C6", "No skill by that name could be found."),
+            new FixedNoticeRule(100715655, 100721898, 63, 0, true, "XRL.World.Parts.ThinWorld::CrossIntoBrightsheol", "PANEL-0600C073-003F", "You cannot cross into Brightsheol from this place."),
+            new FixedNoticeRule(100715656, 100721898, 1201, 0, true, "XRL.World.Parts.ThinWorld::RunThinWorldIntroSequence", "PANEL-0600C074-04B1", "The darkness recedes, and a new light breaks on the shores of your mind."),
+            new FixedNoticeRule(100715657, 100721898, 458, 0, true, "XRL.World.Parts.ThinWorld::TransitToThinWorld", "PANEL-0600C075-01CA", "The colossal lid slams shut. Darkness engulfs you."),
+            new FixedNoticeRule(100715657, 100721907, 555, 0, true, "XRL.World.Parts.ThinWorld::TransitToThinWorld", "PANEL-0600C075-022B", "You died.\n\nEntombed in the burial chamber of Resheph, the Last Sultan."),
+            new FixedNoticeRule(100715658, 100721898, 703, 0, true, "XRL.World.Parts.ThinWorld::SomethingGoesWrong", "PANEL-0600C076-02BF", "Something went wrong."),
+            new FixedNoticeRule(100715660, 100721898, 1038, 0, true, "XRL.World.Parts.ThinWorld::ReturnToQud", "PANEL-0600C078-040E", "The matter of your new body starts to thicken and clot. You're inlaid with ribbons of bone, tissue, nerve, and flesh."),
+            new FixedNoticeRule(100715660, 100721898, 1137, 0, true, "XRL.World.Parts.ThinWorld::ReturnToQud", "PANEL-0600C078-0471", "The neoteric body is differently charged. Tying inside you is another of the secret knots that bind the world."),
+            new FixedNoticeRule(100715660, 100721898, 1158, 0, true, "XRL.World.Parts.ThinWorld::ReturnToQud", "PANEL-0600C078-0486", "You gain an additional {{rules|Floating Nearby}} slot!"),
+            new FixedNoticeRule(100717682, 100721898, 476, 0, true, "XRL.World.Parts.Mutation.PackRat::FireEvent", "PANEL-0600C7A8-01DC", "That wouldn't leave you with NEARLY enough junk! You can't drop that!"),
+            new FixedNoticeRule(100717704, 100721898, 180, 0, true, "XRL.World.Parts.Mutation.Skittish::LoseControl", "PANEL-0600C7BD-00B4", "You are startled!"),
+            new FixedNoticeRule(100717729, 100721898, 82, 0, true, "XRL.World.Parts.Mutation.UnwelcomeGermination::FireEvent", "PANEL-0600C7D7-0052", "{{r|Unwelcome images of {{G|budding plants}} fill your mind.}}"),
+            new FixedNoticeRule(100717944, 100679478, 154, 0, true, "XRL.World.Parts.Mutation.HeightenedIntelligence::FireEvent", "PANEL-0600C8AE-009A", "&CA flash of insight overcomes you!"),
+            new FixedNoticeRule(100718525, 100721898, 123, 0, true, "XRL.World.Parts.Mutation.CrungleGaze::FireLine", "PANEL-0600CADB-007B", "You feel drowsy."),
+            new FixedNoticeRule(100718551, 100693838, 88, 0, true, "XRL.World.Parts.Mutation.Decarbonizer::AlertBeamCells", "PANEL-0600CAF5-0058", "you are in the path of a decarbonizer's molecular cannon"),
+            new FixedNoticeRule(100718596, 100721898, 55, 0, true, "XRL.World.Parts.Mutation.DefensiveChromatophores::AttemptScintillate", "PANEL-0600CB21-0037", "You can't scintillate again so soon."),
+            new FixedNoticeRule(100718596, 100721898, 78, 0, true, "XRL.World.Parts.Mutation.DefensiveChromatophores::AttemptScintillate", "PANEL-0600CB21-004E", "You're not under enough stress to scintillate."),
+            new FixedNoticeRule(100718615, 100683806, 103, 0, true, "XRL.World.Parts.Mutation.FearAura::ApplyFear", "PANEL-0600CB34-0067", "You feel uneasy."),
+            new FixedNoticeRule(100718867, 100721898, 60, 0, true, "XRL.World.Parts.Mutation.StickyTongue::HandleEvent", "PANEL-0600CC32-003C", "You don't have a tongue!"),
+            new FixedNoticeRule(100721387, 100721898, 107, 0, true, "XRL.UI.ConversationUI::CheckLost", "PANEL-0600D41B-006B", "You ask about your location and are no longer lost."),
+            new FixedNoticeRule(100721507, 100679478, 7, 0, true, "XRL.UI.GritGateTerminalScreenMessage::<.ctor>b__2_0", "PANEL-0600D493-0007", "Alarms blare across the enclave."),
+            new FixedNoticeRule(100721556, 100721898, 150, 0, true, "XRL.UI.EquipmentScreen::ShowBodypartEquipUI", "PANEL-0600D4C4-0096", "You don't have anything to use in that slot."),
+            new FixedNoticeRule(100721556, 100721898, 237, 0, true, "XRL.UI.EquipmentScreen::ShowBodypartEquipUI", "PANEL-0600D4C4-00ED", "You have no inventory!"),
+            new FixedNoticeRule(100721574, 100721898, 2341, 0, true, "XRL.UI.InventoryScreen::Show", "PANEL-0600D4D6-0925", "Inventory quick keys\r\n\r\n&WCtrl+D&y - Drop\r\n&WCtrl+A&y - Eat\r\n&WCtrl+E&y - Auto-equip\r\n&WCtrl+R&y - Drink\r\n&WCtrl+P&y - Apply\n&WCtrl+F or ,&y - Filter"),
+            new FixedNoticeRule(100721594, 100721898, 85, 0, true, "XRL.UI.JournalScreen::HandleDelete", "PANEL-0600D4EA-0055", "You can't delete automatically recorded chronology entries."),
+            new FixedNoticeRule(100721597, 100721898, 1468, 0, true, "XRL.UI.JournalScreen::Show", "PANEL-0600D4ED-05BC", "This place already has a name."),
+            new FixedNoticeRule(100721873, 100721898, 1487, 0, true, "XRL.UI.AbilityManager::Show", "PANEL-0600D5FD-05CF", "You have no abilities to manage!"),
+            new FixedNoticeRule(100723161, 100679478, 111, 0, true, "AchievementManager+AchievementWishes::DebugUnlockAnyAchievement", "PANEL-0600DAE6-006F", "All Achievements Already Unlocked"),
+            new FixedNoticeRule(100729370, 100721894, 296, 0, true, "XRL.World.Gender+<CustomizeProcess>d__59::MoveNext", "PANEL-0600F092-0128", "That name is already in use."),
+            new FixedNoticeRule(100733169, 100721898, 16, 0, true, "XRL.UI.GritGateTerminalScreenRoot+<>c__DisplayClass3_0::<UpdatePowerOptions>b__3", "PANEL-0600FEA9-0010", "[{{R|!!! ERROR: REMOTE MANAGEMENT OFFLINE !!!}}]\n[{{R|!!! CHAIN LASER EMPLACEMENTS MUST BE ACTIVATED MANUALLY !!!}}]"),
+            new FixedNoticeRule(100733170, 100721898, 16, 0, true, "XRL.UI.GritGateTerminalScreenRoot+<>c__DisplayClass3_0::<UpdatePowerOptions>b__4", "PANEL-0600FEAA-0010", "[{{R|!!! ERROR: REMOTE MANAGEMENT OFFLINE !!!}}]\n[{{R|!!! FORCE PROJECTORS MUST BE ACTIVATED MANUALLY !!!}}]"),
         };
         internal static readonly System.Collections.Generic.Dictionary<string, string> Excluded =
             new System.Collections.Generic.Dictionary<string, string>
@@ -10140,126 +10140,126 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     {
         internal static readonly NumericNoticeRule[] Entries =
         {
-            new NumericNoticeRule(100677647, 100679065, 186, "XRL.ITombAnchorSystem::OnEndTurn", "PANEL-0600380F-00BA", false, new System.Type[] { typeof(int) }, new int[] { 186 }, new string[] { " rounds.", "&MThe Bell of Rest tolls! The dead will be recalled in " }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100678138, 100679478, 186, "XRL.ITombAnchorSystem::OnEndTurn", "PANEL-0600380F-00BA", false, new System.Type[] { typeof(int) }, new int[] { 186 }, new string[] { " rounds.", "&MThe Bell of Rest tolls! The dead will be recalled in " }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-0600380F-00BA:0", new string[] { "&MThe Bell of Rest tolls! The dead will be recalled in ", null, " rounds." }, new string[] { null, "number1", null }),
             }),
-            new NumericNoticeRule(100679334, 100718098, 191, "XRL.CharacterBuilds.Qud.QudSpecificCharacterInitModule::handleBootEvent", "PANEL-06003EA6-00BF", false, new System.Type[] {  }, new int[] { 191 }, new string[] { "\"", "Error creating player body. Unknown blueprint \"" }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100679749, 100721894, 191, "XRL.CharacterBuilds.Qud.QudSpecificCharacterInitModule::handleBootEvent", "PANEL-06003EA6-00BF", false, new System.Type[] {  }, new int[] { 191 }, new string[] { "\"", "Error creating player body. Unknown blueprint \"" }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-06003EA6-00BF:0", new string[] { "Error creating player body. Unknown blueprint \"", "Humanoid", "\"" }, new string[] { null, null, null }),
             }),
-            new NumericNoticeRule(100687863, 100718102, 44, "XRL.World.GameObject::GainSP", "PANEL-06005FF7-002C", false, new System.Type[] { typeof(int) }, new int[] { 44 }, new string[] { "You gain {{C|", "}} skill points!" }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100689967, 100721898, 44, "XRL.World.GameObject::GainSP", "PANEL-06005FF7-002C", false, new System.Type[] { typeof(int) }, new int[] { 44 }, new string[] { "You gain {{C|", "}} skill points!" }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-06005FF7-002C:0", new string[] { "You gain {{C|", null, "}} skill points!" }, new string[] { null, "number1", null }),
             }),
-            new NumericNoticeRule(100687864, 100718102, 44, "XRL.World.GameObject::GainEgo", "PANEL-06005FF8-002C", false, new System.Type[] { typeof(int) }, new int[] { 44 }, new string[] { "Your Ego is increased by {{G|", "}}!" }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100689968, 100721898, 44, "XRL.World.GameObject::GainEgo", "PANEL-06005FF8-002C", false, new System.Type[] { typeof(int) }, new int[] { 44 }, new string[] { "Your Ego is increased by {{G|", "}}!" }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-06005FF8-002C:0", new string[] { "Your Ego is increased by {{G|", null, "}}!" }, new string[] { null, "number1", null }),
             }),
-            new NumericNoticeRule(100687865, 100718102, 44, "XRL.World.GameObject::LoseEgo", "PANEL-06005FF9-002C", false, new System.Type[] { typeof(int) }, new int[] { 44 }, new string[] { "Your Ego is decreased by {{R|", "}}!" }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100689969, 100721898, 44, "XRL.World.GameObject::LoseEgo", "PANEL-06005FF9-002C", false, new System.Type[] { typeof(int) }, new int[] { 44 }, new string[] { "Your Ego is decreased by {{R|", "}}!" }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-06005FF9-002C:0", new string[] { "Your Ego is decreased by {{R|", null, "}}!" }, new string[] { null, "number1", null }),
             }),
-            new NumericNoticeRule(100687866, 100718102, 44, "XRL.World.GameObject::GainIntelligence", "PANEL-06005FFA-002C", false, new System.Type[] { typeof(int) }, new int[] { 44 }, new string[] { "Your Intelligence is increased by {{G|", "}}!" }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100689970, 100721898, 44, "XRL.World.GameObject::GainIntelligence", "PANEL-06005FFA-002C", false, new System.Type[] { typeof(int) }, new int[] { 44 }, new string[] { "Your Intelligence is increased by {{G|", "}}!" }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-06005FFA-002C:0", new string[] { "Your Intelligence is increased by {{G|", null, "}}!" }, new string[] { null, "number1", null }),
             }),
-            new NumericNoticeRule(100687867, 100718102, 44, "XRL.World.GameObject::GainWillpower", "PANEL-06005FFB-002C", false, new System.Type[] { typeof(int) }, new int[] { 44 }, new string[] { "Your Willpower is increased by {{G|", "}}!" }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100689971, 100721898, 44, "XRL.World.GameObject::GainWillpower", "PANEL-06005FFB-002C", false, new System.Type[] { typeof(int) }, new int[] { 44 }, new string[] { "Your Willpower is increased by {{G|", "}}!" }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-06005FFB-002C:0", new string[] { "Your Willpower is increased by {{G|", null, "}}!" }, new string[] { null, "number1", null }),
             }),
-            new NumericNoticeRule(100690273, 100718102, 569, "XRL.World.Cell::LogInvalidPhysics", "PANEL-06006961-0239", false, new System.Type[] {  }, new int[] { 569 }, new string[] { "There was a duplication glitch involving your player character. It'd be helpful to send the save folder and Player.log to support@freeholdgames.com along with what you were currently doing." }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100692465, 100721898, 569, "XRL.World.Cell::LogInvalidPhysics", "PANEL-06006961-0239", false, new System.Type[] {  }, new int[] { 569 }, new string[] { "There was a duplication glitch involving your player character. It'd be helpful to send the save folder and Player.log to support@freeholdgames.com along with what you were currently doing." }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-06006961-0239:0", new string[] { "There was a duplication glitch involving your player character. It'd be helpful to send the save folder and Player.log to support@freeholdgames.com along with what you were currently doing." }, new string[] { null }),
             }),
-            new NumericNoticeRule(100691938, 100679065, 2373, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-0945", false, new System.Type[] { typeof(int) }, new int[] { 2373 }, new string[] { "Total xp: " }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100694131, 100679478, 2373, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-0945", false, new System.Type[] { typeof(int) }, new int[] { 2373 }, new string[] { "Total xp: " }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-06006FE2-0945:0", new string[] { "Total xp: ", null }, new string[] { null, "number1" }),
             }),
-            new NumericNoticeRule(100691938, 100718102, 9251, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-2423", false, new System.Type[] { typeof(int) }, new int[] { 9251 }, new string[] { " with coherent zone", " with zone mismatch", ".", "Have ambient stabilization at strength " }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100694131, 100721898, 9251, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-2423", false, new System.Type[] { typeof(int) }, new int[] { 9251 }, new string[] { " with coherent zone", " with zone mismatch", ".", "Have ambient stabilization at strength " }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-06006FE2-2423:0", new string[] { "Have ambient stabilization at strength ", null, " with coherent zone", "." }, new string[] { null, "strength", null, null }),
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-06006FE2-2423:1", new string[] { "Have ambient stabilization at strength ", null, " with zone mismatch", "." }, new string[] { null, "strength", null, null }),
             }),
-            new NumericNoticeRule(100691938, 100679065, 24460, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-5F8C", false, new System.Type[] { typeof(int) }, new int[] { 24460, 24554 }, new string[] { "License tier now " }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100694131, 100679478, 24460, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-5F8C", false, new System.Type[] { typeof(int) }, new int[] { 24460, 24554 }, new string[] { "License tier now " }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-06006FE2-5F8C:0", new string[] { "License tier now ", null }, new string[] { null, "level" }),
             }),
-            new NumericNoticeRule(100691938, 100679065, 24554, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-5FEA", false, new System.Type[] { typeof(int) }, new int[] { 24460, 24554 }, new string[] { "License tier now " }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100694131, 100679478, 24554, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-5FEA", false, new System.Type[] { typeof(int) }, new int[] { 24460, 24554 }, new string[] { "License tier now " }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-06006FE2-5FEA:0", new string[] { "License tier now ", null }, new string[] { null, "level" }),
             }),
-            new NumericNoticeRule(100691938, 100679065, 36848, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-8FF0", false, new System.Type[] { typeof(long) }, new int[] { 36848 }, new string[] { "Before Total Memory: " }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100694131, 100679478, 36848, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-8FF0", false, new System.Type[] { typeof(long) }, new int[] { 36848 }, new string[] { "Before Total Memory: " }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-06006FE2-8FF0:0", new string[] { "Before Total Memory: ", null }, new string[] { null, "number1" }),
             }),
-            new NumericNoticeRule(100691938, 100679065, 36888, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-9018", false, new System.Type[] { typeof(long) }, new int[] { 36888 }, new string[] { "After Total Memory: " }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100694131, 100679478, 36888, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-9018", false, new System.Type[] { typeof(long) }, new int[] { 36888 }, new string[] { "After Total Memory: " }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-06006FE2-9018:0", new string[] { "After Total Memory: ", null }, new string[] { null, "number1" }),
             }),
-            new NumericNoticeRule(100691938, 100718102, 51266, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-C842", false, new System.Type[] {  }, new int[] { 51266 }, new string[] { "Degenerate markup here: {{text}}" }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100694131, 100721898, 51266, "XRL.World.Capabilities.Wishing::HandleWish", "PANEL-06006FE2-C842", false, new System.Type[] {  }, new int[] { 51266 }, new string[] { "Degenerate markup here: {{text}}" }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-06006FE2-C842:0", new string[] { "Degenerate markup here: {{text}}" }, new string[] { null }),
             }),
-            new NumericNoticeRule(100696075, 100718102, 125, "XRL.World.Conversations.Parts.WaterRitualSkillPoint::HandleEvent", "PANEL-0600800B-007D", false, new System.Type[] { typeof(int) }, new int[] { 125 }, new string[] { "You gained {{C|", "}} skill points!" }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100698159, 100721898, 125, "XRL.World.Conversations.Parts.WaterRitualSkillPoint::HandleEvent", "PANEL-0600800B-007D", false, new System.Type[] { typeof(int) }, new int[] { 125 }, new string[] { "You gained {{C|", "}} skill points!" }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-0600800B-007D:0", new string[] { "You gained {{C|", null, "}} skill points!" }, new string[] { null, "number1", null }),
             }),
-            new NumericNoticeRule(100701087, 100682113, 128, "XRL.World.Parts.TerrainTravel::HandleEvent", "PANEL-0600939F-0080", false, new System.Type[] { typeof(int) }, new int[] { 128 }, new string[] { "%", "Base encounter chance: " }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100703614, 100683805, 128, "XRL.World.Parts.TerrainTravel::HandleEvent", "PANEL-0600939F-0080", false, new System.Type[] { typeof(int) }, new int[] { 128 }, new string[] { "%", "Base encounter chance: " }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-0600939F-0080:0", new string[] { "Base encounter chance: ", null, "%" }, new string[] { null, "number1", null }),
             }),
-            new NumericNoticeRule(100701087, 100682113, 249, "XRL.World.Parts.TerrainTravel::HandleEvent", "PANEL-0600939F-00F9", false, new System.Type[] { typeof(int) }, new int[] { 249 }, new string[] { "%", "Modified encounter chance: " }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100703614, 100683805, 249, "XRL.World.Parts.TerrainTravel::HandleEvent", "PANEL-0600939F-00F9", false, new System.Type[] { typeof(int) }, new int[] { 249 }, new string[] { "%", "Modified encounter chance: " }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-0600939F-00F9:0", new string[] { "Modified encounter chance: ", null, "%" }, new string[] { null, "number1", null }),
             }),
-            new NumericNoticeRule(100701087, 100682113, 297, "XRL.World.Parts.TerrainTravel::HandleEvent", "PANEL-0600939F-0129", false, new System.Type[] { typeof(int) }, new int[] { 297 }, new string[] { "%", "Triggered encounter chance: " }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100703614, 100683805, 297, "XRL.World.Parts.TerrainTravel::HandleEvent", "PANEL-0600939F-0129", false, new System.Type[] { typeof(int) }, new int[] { 297 }, new string[] { "%", "Triggered encounter chance: " }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-0600939F-0129:0", new string[] { "Triggered encounter chance: ", null, "%" }, new string[] { null, "number1", null }),
             }),
-            new NumericNoticeRule(100701090, 100682113, 168, "XRL.World.Parts.TerrainTravel::HandleLeavingCell", "PANEL-060093A2-00A8", false, new System.Type[] { typeof(int) }, new int[] { 168 }, new string[] { "%", "Get lost chance: " }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100703617, 100683805, 168, "XRL.World.Parts.TerrainTravel::HandleLeavingCell", "PANEL-060093A2-00A8", false, new System.Type[] { typeof(int) }, new int[] { 168 }, new string[] { "%", "Get lost chance: " }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-060093A2-00A8:0", new string[] { "Get lost chance: ", null, "%" }, new string[] { null, "number1", null }),
             }),
-            new NumericNoticeRule(100701090, 100682113, 495, "XRL.World.Parts.TerrainTravel::HandleLeavingCell", "PANEL-060093A2-01EF", false, new System.Type[] { typeof(int) }, new int[] { 495 }, new string[] { " segments/parasang", "Travel speed: " }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100703617, 100683805, 495, "XRL.World.Parts.TerrainTravel::HandleLeavingCell", "PANEL-060093A2-01EF", false, new System.Type[] { typeof(int) }, new int[] { 495 }, new string[] { " segments/parasang", "Travel speed: " }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-060093A2-01EF:0", new string[] { "Travel speed: ", null, " segments/parasang" }, new string[] { null, "number1", null }),
             }),
-            new NumericNoticeRule(100704683, 100682113, 136, "XRL.World.Parts.MPOnEat::FireEvent", "PANEL-0600A1AB-0088", true, new System.Type[] { typeof(int) }, new int[] { 136 }, new string[] { " mutation ", "!", "You gain ", "point", "points" }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100707512, 100683805, 136, "XRL.World.Parts.MPOnEat::FireEvent", "PANEL-0600A1AB-0088", true, new System.Type[] { typeof(int) }, new int[] { 136 }, new string[] { " mutation ", "!", "You gain ", "point", "points" }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-0600A1AB-0088:0", new string[] { "You gain ", null, " mutation ", "point", "!" }, new string[] { null, "number1", null, null, null }),
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-0600A1AB-0088:1", new string[] { "You gain ", null, " mutation ", "points", "!" }, new string[] { null, "number1", null, null, null }),
             }),
-            new NumericNoticeRule(100711416, 100679065, 255, "XRL.World.Parts.PlayerDanceRitual::FireEvent", "PANEL-0600BBF8-00FF", false, new System.Type[] { typeof(int), typeof(int) }, new int[] { 255 }, new string[] { " Current Approval:", "&KDebug: Dance party turn tick " }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100714482, 100679478, 255, "XRL.World.Parts.PlayerDanceRitual::FireEvent", "PANEL-0600BBF8-00FF", false, new System.Type[] { typeof(int), typeof(int) }, new int[] { 255 }, new string[] { " Current Approval:", "&KDebug: Dance party turn tick " }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-0600BBF8-00FF:0", new string[] { "&KDebug: Dance party turn tick ", null, " Current Approval:", null }, new string[] { null, "number1", null, "number2" }),
             }),
-            new NumericNoticeRule(100711421, 100679065, 183, "XRL.World.Parts.DanceRitualOpponent::HandleEvent", "PANEL-0600BBFD-00B7", false, new System.Type[] { typeof(int), typeof(int) }, new int[] { 183 }, new string[] { " Negative:", "&KDebug: Dance Phase Ends Positive:" }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100714487, 100679478, 183, "XRL.World.Parts.DanceRitualOpponent::HandleEvent", "PANEL-0600BBFD-00B7", false, new System.Type[] { typeof(int), typeof(int) }, new int[] { 183 }, new string[] { " Negative:", "&KDebug: Dance Phase Ends Positive:" }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-0600BBFD-00B7:0", new string[] { "&KDebug: Dance Phase Ends Positive:", null, " Negative:", null }, new string[] { null, "number1", null, "number2" }),
             }),
-            new NumericNoticeRule(100711423, 100679065, 314, "XRL.World.Parts.DanceRitualOpponent::FireEvent", "PANEL-0600BBFF-013A", false, new System.Type[] { typeof(int) }, new int[] { 314 }, new string[] { "&KDebug: Dance party opponent turn tick " }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100714489, 100679478, 314, "XRL.World.Parts.DanceRitualOpponent::FireEvent", "PANEL-0600BBFF-013A", false, new System.Type[] { typeof(int) }, new int[] { 314 }, new string[] { "&KDebug: Dance party opponent turn tick " }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-0600BBFF-013A:0", new string[] { "&KDebug: Dance party opponent turn tick ", null }, new string[] { null, "number1" }),
             }),
-            new NumericNoticeRule(100711440, 100718102, 2232, "XRL.World.Parts.SpindleNegotiation::FireEvent", "PANEL-0600BC10-08B8", true, new System.Type[] { typeof(int) }, new int[] { 2232 }, new string[] { " ", ".", "The council will be convened! Come back in ", "day", "days" }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100714506, 100721898, 2232, "XRL.World.Parts.SpindleNegotiation::FireEvent", "PANEL-0600BC10-08B8", true, new System.Type[] { typeof(int) }, new int[] { 2232 }, new string[] { " ", ".", "The council will be convened! Come back in ", "day", "days" }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-0600BC10-08B8:0", new string[] { "The council will be convened! Come back in ", null, " ", "day", "." }, new string[] { null, "days", null, null, null }),
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-0600BC10-08B8:1", new string[] { "The council will be convened! Come back in ", null, " ", "days", "." }, new string[] { null, "days", null, null, null }),
             }),
-            new NumericNoticeRule(100714408, 100679065, 242, "XRL.World.Parts.Mutation.PackRat::FireEvent", "PANEL-0600C7A8-00F2", false, new System.Type[] { typeof(int) }, new int[] { 242 }, new string[] { " lbs.)", "&RYou must collect more junk! (minimum: " }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100717682, 100679478, 242, "XRL.World.Parts.Mutation.PackRat::FireEvent", "PANEL-0600C7A8-00F2", false, new System.Type[] { typeof(int) }, new int[] { 242 }, new string[] { " lbs.)", "&RYou must collect more junk! (minimum: " }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-0600C7A8-00F2:0", new string[] { "&RYou must collect more junk! (minimum: ", null, " lbs.)" }, new string[] { null, "number1", null }),
             }),
-            new NumericNoticeRule(100715096, 100718102, 267, "XRL.World.Parts.Mutation.Belcher::Cast", "PANEL-0600CA58-010B", false, new System.Type[] { typeof(int) }, new int[] { 267 }, new string[] { " squares)", "That is out of range! (" }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100718399, 100721898, 267, "XRL.World.Parts.Mutation.Belcher::Cast", "PANEL-0600CA58-010B", false, new System.Type[] { typeof(int) }, new int[] { 267 }, new string[] { " squares)", "That is out of range! (" }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-0600CA58-010B:0", new string[] { "That is out of range! (", null, " squares)" }, new string[] { null, "number1", null }),
             }),
-            new NumericNoticeRule(100715700, 100679065, 177, "XRL.World.Parts.Mutation.ColdAbsorption::FireEvent", "PANEL-0600CCB4-00B1", false, new System.Type[] { typeof(int) }, new int[] { 177 }, new string[] { " by the cold.", "You are healed for " }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100719038, 100679478, 177, "XRL.World.Parts.Mutation.ColdAbsorption::FireEvent", "PANEL-0600CCB4-00B1", false, new System.Type[] { typeof(int) }, new int[] { 177 }, new string[] { " by the cold.", "You are healed for " }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-0600CCB4-00B1:0", new string[] { "You are healed for ", null, " by the cold." }, new string[] { null, "number1", null }),
             }),
-            new NumericNoticeRule(100717943, 100718102, 3852, "XRL.UI.StatusScreen::Show", "PANEL-0600D577-0F0C", false, new System.Type[] { typeof(int) }, new int[] { 3852 }, new string[] { "TODOJASON GLIMMER=" }, new NumericNoticeVariant[]
+            new NumericNoticeRule(100721739, 100721898, 3852, "XRL.UI.StatusScreen::Show", "PANEL-0600D577-0F0C", false, new System.Type[] { typeof(int) }, new int[] { 3852 }, new string[] { "TODOJASON GLIMMER=" }, new NumericNoticeVariant[]
             {
                 new NumericNoticeVariant("HallelujahJeff.QudZh.Number:PANEL-0600D577-0F0C:0", new string[] { "TODOJASON GLIMMER=", null }, new string[] { null, "number1" }),
             }),
@@ -10278,68 +10278,68 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     {
         internal static readonly MissileRule[] Entries =
         {
-            new MissileRule(0x015C, 0x01C6, 0x01CF, 0x060049A1, "PANEL-0600B131-01CF", MissileSource.MessageOrigin, MissileTarget.SelfOrigin, MissileDirection.None, MissileFields.None),
-            new MissileRule(0x01D7, 0x0218, 0x0221, 0x060049A1, "PANEL-0600B131-0221", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.None),
-            new MissileRule(0x05CF, 0x062B, 0x0634, 0x060049A1, "PANEL-0600B131-0634", MissileSource.MessageOrigin, MissileTarget.Actor, MissileDirection.None, MissileFields.Ammo | MissileFields.Outcome),
-            new MissileRule(0x063F, 0x0698, 0x06A1, 0x060049A1, "PANEL-0600B131-06A1", MissileSource.None, MissileTarget.Actor, MissileDirection.None, MissileFields.OwnedAmmo | MissileFields.Outcome),
-            new MissileRule(0x06BA, 0x06FF, 0x0708, 0x060049A1, "PANEL-0600B131-0708", MissileSource.MessageOrigin, MissileTarget.None, MissileDirection.None, MissileFields.Ammo | MissileFields.Outcome),
-            new MissileRule(0x0710, 0x075A, 0x0763, 0x060049A1, "PANEL-0600B131-0763", MissileSource.None, MissileTarget.None, MissileDirection.None, MissileFields.OwnedAmmo | MissileFields.Outcome),
-            new MissileRule(0x090A, 0x0945, 0x094D, 0x0600499E, "PANEL-0600B131-094D", MissileSource.MessageOrigin, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
-            new MissileRule(0x0955, 0x0991, 0x0999, 0x0600499E, "PANEL-0600B131-0999", MissileSource.Attacker, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
-            new MissileRule(0x09CF, 0x0A0A, 0x0A12, 0x0600499E, "PANEL-0600B131-0A12", MissileSource.MessageOrigin, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
-            new MissileRule(0x0A1A, 0x0A56, 0x0A5E, 0x0600499E, "PANEL-0600B131-0A5E", MissileSource.Attacker, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
-            new MissileRule(0x0B08, 0x0B64, 0x0B6C, 0x0600499E, "PANEL-0600B131-0B6C", MissileSource.MessageOrigin, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
-            new MissileRule(0x0B74, 0x0BD0, 0x0BD8, 0x0600499E, "PANEL-0600B131-0BD8", MissileSource.Attacker, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
-            new MissileRule(0x0C26, 0x0C82, 0x0C8A, 0x0600499E, "PANEL-0600B131-0C8A", MissileSource.MessageOrigin, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
-            new MissileRule(0x0C92, 0x0CEE, 0x0CF6, 0x0600499E, "PANEL-0600B131-0CF6", MissileSource.Attacker, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
-            new MissileRule(0x11B9, 0x125D, 0x1266, 0x0600499E, "PANEL-0600B131-1266", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x1271, 0x12F7, 0x1300, 0x0600499E, "PANEL-0600B131-1300", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Outcome),
-            new MissileRule(0x130B, 0x139E, 0x13A7, 0x0600499E, "PANEL-0600B131-13A7", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x13E6, 0x14B5, 0x14C3, 0x0600499E, "PANEL-0600B131-14C3", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
-            new MissileRule(0x14CE, 0x157D, 0x158B, 0x0600499E, "PANEL-0600B131-158B", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Penetrations | MissileFields.Damage),
-            new MissileRule(0x15A8, 0x15E7, 0x15F0, 0x0600499E, "PANEL-0600B131-15F0", MissileSource.MessageOrigin, MissileTarget.None, MissileDirection.OwnerTowardDefender, MissileFields.None),
-            new MissileRule(0x1606, 0x16C4, 0x16D2, 0x0600499E, "PANEL-0600B131-16D2", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
-            new MissileRule(0x16EF, 0x1707, 0x1710, 0x0600499E, "PANEL-0600B131-1710", MissileSource.None, MissileTarget.None, MissileDirection.OwnerTowardDefender, MissileFields.None),
-            new MissileRule(0x173D, 0x17A3, 0x17AC, 0x0600499E, "PANEL-0600B131-17AC", MissileSource.MessageOrigin, MissileTarget.None, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x17B7, 0x17F7, 0x1800, 0x0600499E, "PANEL-0600B131-1800", MissileSource.None, MissileTarget.None, MissileDirection.None, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x1816, 0x1890, 0x1899, 0x0600499E, "PANEL-0600B131-1899", MissileSource.Owner, MissileTarget.None, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x18A8, 0x1905, 0x190E, 0x0600499E, "PANEL-0600B131-190E", MissileSource.None, MissileTarget.None, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x192C, 0x19BC, 0x19C5, 0x0600499E, "PANEL-0600B131-19C5", MissileSource.MessageOrigin, MissileTarget.None, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
-            new MissileRule(0x19D4, 0x1A59, 0x1A62, 0x0600499E, "PANEL-0600B131-1A62", MissileSource.None, MissileTarget.None, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
-            new MissileRule(0x1A78, 0x1B1A, 0x1B23, 0x0600499E, "PANEL-0600B131-1B23", MissileSource.Owner, MissileTarget.None, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
-            new MissileRule(0x1B32, 0x1BB7, 0x1BC0, 0x0600499E, "PANEL-0600B131-1BC0", MissileSource.None, MissileTarget.None, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
-            new MissileRule(0x1BFA, 0x1C9E, 0x1CA7, 0x0600499E, "PANEL-0600B131-1CA7", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x1CB6, 0x1D54, 0x1D5D, 0x0600499E, "PANEL-0600B131-1D5D", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x1D73, 0x1E2A, 0x1E33, 0x0600499E, "PANEL-0600B131-1E33", MissileSource.Owner, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x1E42, 0x1EE0, 0x1EE9, 0x0600499E, "PANEL-0600B131-1EE9", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x1F07, 0x1FD6, 0x1FDF, 0x0600499E, "PANEL-0600B131-1FDF", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
-            new MissileRule(0x1FEE, 0x20B6, 0x20BF, 0x0600499E, "PANEL-0600B131-20BF", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
-            new MissileRule(0x20D5, 0x21B6, 0x21BF, 0x0600499E, "PANEL-0600B131-21BF", MissileSource.Owner, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
-            new MissileRule(0x21CE, 0x2296, 0x229F, 0x0600499E, "PANEL-0600B131-229F", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
-            new MissileRule(0x2313, 0x23B7, 0x23C0, 0x0600499E, "PANEL-0600B131-23C0", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x23CB, 0x2465, 0x246E, 0x0600499E, "PANEL-0600B131-246E", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x2479, 0x250C, 0x2515, 0x0600499E, "PANEL-0600B131-2515", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x253E, 0x25F0, 0x25FE, 0x0600499E, "PANEL-0600B131-25FE", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations),
-            new MissileRule(0x2609, 0x26C5, 0x26D3, 0x0600499E, "PANEL-0600B131-26D3", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations),
-            new MissileRule(0x26FD, 0x273C, 0x2745, 0x0600499E, "PANEL-0600B131-2745", MissileSource.MessageOrigin, MissileTarget.None, MissileDirection.OwnerTowardDefender, MissileFields.None),
-            new MissileRule(0x275B, 0x27FC, 0x280A, 0x0600499E, "PANEL-0600B131-280A", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations),
-            new MissileRule(0x2827, 0x283F, 0x2848, 0x0600499E, "PANEL-0600B131-2848", MissileSource.None, MissileTarget.None, MissileDirection.OwnerTowardDefender, MissileFields.None),
-            new MissileRule(0x2875, 0x28DB, 0x28E4, 0x0600499E, "PANEL-0600B131-28E4", MissileSource.MessageOrigin, MissileTarget.None, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x28F3, 0x2951, 0x295A, 0x0600499E, "PANEL-0600B131-295A", MissileSource.None, MissileTarget.None, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x296D, 0x29AC, 0x29B5, 0x0600499E, "PANEL-0600B131-29B5", MissileSource.Owner, MissileTarget.None, MissileDirection.None, MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x29C4, 0x2A22, 0x2A2B, 0x0600499E, "PANEL-0600B131-2A2B", MissileSource.None, MissileTarget.None, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x2A46, 0x2AA5, 0x2AAE, 0x0600499E, "PANEL-0600B131-2AAE", MissileSource.MessageOrigin, MissileTarget.None, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations),
-            new MissileRule(0x2ABD, 0x2B28, 0x2B31, 0x0600499E, "PANEL-0600B131-2B31", MissileSource.None, MissileTarget.None, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations),
-            new MissileRule(0x2B44, 0x2B88, 0x2B91, 0x0600499E, "PANEL-0600B131-2B91", MissileSource.Owner, MissileTarget.None, MissileDirection.None, MissileFields.Critical | MissileFields.Penetrations),
-            new MissileRule(0x2BA0, 0x2C0B, 0x2C14, 0x0600499E, "PANEL-0600B131-2C14", MissileSource.None, MissileTarget.None, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations),
-            new MissileRule(0x2C4E, 0x2CC0, 0x2CC9, 0x0600499E, "PANEL-0600B131-2CC9", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x2CD8, 0x2D77, 0x2D80, 0x0600499E, "PANEL-0600B131-2D80", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x2D96, 0x2E1C, 0x2E25, 0x0600499E, "PANEL-0600B131-2E25", MissileSource.Owner, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x2E34, 0x2ED3, 0x2EDC, 0x0600499E, "PANEL-0600B131-2EDC", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
-            new MissileRule(0x2EFA, 0x2F79, 0x2F82, 0x0600499E, "PANEL-0600B131-2F82", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Critical | MissileFields.Penetrations),
-            new MissileRule(0x2F91, 0x303D, 0x3046, 0x0600499E, "PANEL-0600B131-3046", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations),
-            new MissileRule(0x305C, 0x30EF, 0x30F8, 0x0600499E, "PANEL-0600B131-30F8", MissileSource.Owner, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Critical | MissileFields.Penetrations),
-            new MissileRule(0x3107, 0x31B3, 0x31BC, 0x0600499E, "PANEL-0600B131-31BC", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations),
+            new MissileRule(0x015C, 0x01C6, 0x01CF, 0x0600503D, "PANEL-0600B131-01CF", MissileSource.MessageOrigin, MissileTarget.SelfOrigin, MissileDirection.None, MissileFields.None),
+            new MissileRule(0x01D7, 0x0218, 0x0221, 0x0600503D, "PANEL-0600B131-0221", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.None),
+            new MissileRule(0x05CF, 0x062B, 0x0634, 0x0600503D, "PANEL-0600B131-0634", MissileSource.MessageOrigin, MissileTarget.Actor, MissileDirection.None, MissileFields.Ammo | MissileFields.Outcome),
+            new MissileRule(0x063F, 0x0698, 0x06A1, 0x0600503D, "PANEL-0600B131-06A1", MissileSource.None, MissileTarget.Actor, MissileDirection.None, MissileFields.OwnedAmmo | MissileFields.Outcome),
+            new MissileRule(0x06BA, 0x06FF, 0x0708, 0x0600503D, "PANEL-0600B131-0708", MissileSource.MessageOrigin, MissileTarget.None, MissileDirection.None, MissileFields.Ammo | MissileFields.Outcome),
+            new MissileRule(0x0710, 0x075A, 0x0763, 0x0600503D, "PANEL-0600B131-0763", MissileSource.None, MissileTarget.None, MissileDirection.None, MissileFields.OwnedAmmo | MissileFields.Outcome),
+            new MissileRule(0x090A, 0x0945, 0x094D, 0x0600503A, "PANEL-0600B131-094D", MissileSource.MessageOrigin, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
+            new MissileRule(0x0955, 0x0991, 0x0999, 0x0600503A, "PANEL-0600B131-0999", MissileSource.Attacker, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
+            new MissileRule(0x09CF, 0x0A0A, 0x0A12, 0x0600503A, "PANEL-0600B131-0A12", MissileSource.MessageOrigin, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
+            new MissileRule(0x0A1A, 0x0A56, 0x0A5E, 0x0600503A, "PANEL-0600B131-0A5E", MissileSource.Attacker, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
+            new MissileRule(0x0B08, 0x0B64, 0x0B6C, 0x0600503A, "PANEL-0600B131-0B6C", MissileSource.MessageOrigin, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
+            new MissileRule(0x0B74, 0x0BD0, 0x0BD8, 0x0600503A, "PANEL-0600B131-0BD8", MissileSource.Attacker, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
+            new MissileRule(0x0C26, 0x0C82, 0x0C8A, 0x0600503A, "PANEL-0600B131-0C8A", MissileSource.MessageOrigin, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
+            new MissileRule(0x0C92, 0x0CEE, 0x0CF6, 0x0600503A, "PANEL-0600B131-0CF6", MissileSource.Attacker, MissileTarget.Actor, MissileDirection.None, MissileFields.None),
+            new MissileRule(0x11B9, 0x125D, 0x1266, 0x0600503A, "PANEL-0600B131-1266", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x1271, 0x12F7, 0x1300, 0x0600503A, "PANEL-0600B131-1300", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Outcome),
+            new MissileRule(0x130B, 0x139E, 0x13A7, 0x0600503A, "PANEL-0600B131-13A7", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x13E6, 0x14B5, 0x14C3, 0x0600503A, "PANEL-0600B131-14C3", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
+            new MissileRule(0x14CE, 0x157D, 0x158B, 0x0600503A, "PANEL-0600B131-158B", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Penetrations | MissileFields.Damage),
+            new MissileRule(0x15A8, 0x15E7, 0x15F0, 0x0600503A, "PANEL-0600B131-15F0", MissileSource.MessageOrigin, MissileTarget.None, MissileDirection.OwnerTowardDefender, MissileFields.None),
+            new MissileRule(0x1606, 0x16C4, 0x16D2, 0x0600503A, "PANEL-0600B131-16D2", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
+            new MissileRule(0x16EF, 0x1707, 0x1710, 0x0600503A, "PANEL-0600B131-1710", MissileSource.None, MissileTarget.None, MissileDirection.OwnerTowardDefender, MissileFields.None),
+            new MissileRule(0x173D, 0x17A3, 0x17AC, 0x0600503A, "PANEL-0600B131-17AC", MissileSource.MessageOrigin, MissileTarget.None, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x17B7, 0x17F7, 0x1800, 0x0600503A, "PANEL-0600B131-1800", MissileSource.None, MissileTarget.None, MissileDirection.None, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x1816, 0x1890, 0x1899, 0x0600503A, "PANEL-0600B131-1899", MissileSource.Owner, MissileTarget.None, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x18A8, 0x1905, 0x190E, 0x0600503A, "PANEL-0600B131-190E", MissileSource.None, MissileTarget.None, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x192C, 0x19BC, 0x19C5, 0x0600503A, "PANEL-0600B131-19C5", MissileSource.MessageOrigin, MissileTarget.None, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
+            new MissileRule(0x19D4, 0x1A59, 0x1A62, 0x0600503A, "PANEL-0600B131-1A62", MissileSource.None, MissileTarget.None, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
+            new MissileRule(0x1A78, 0x1B1A, 0x1B23, 0x0600503A, "PANEL-0600B131-1B23", MissileSource.Owner, MissileTarget.None, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
+            new MissileRule(0x1B32, 0x1BB7, 0x1BC0, 0x0600503A, "PANEL-0600B131-1BC0", MissileSource.None, MissileTarget.None, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
+            new MissileRule(0x1BFA, 0x1C9E, 0x1CA7, 0x0600503A, "PANEL-0600B131-1CA7", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x1CB6, 0x1D54, 0x1D5D, 0x0600503A, "PANEL-0600B131-1D5D", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x1D73, 0x1E2A, 0x1E33, 0x0600503A, "PANEL-0600B131-1E33", MissileSource.Owner, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x1E42, 0x1EE0, 0x1EE9, 0x0600503A, "PANEL-0600B131-1EE9", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x1F07, 0x1FD6, 0x1FDF, 0x0600503A, "PANEL-0600B131-1FDF", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
+            new MissileRule(0x1FEE, 0x20B6, 0x20BF, 0x0600503A, "PANEL-0600B131-20BF", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
+            new MissileRule(0x20D5, 0x21B6, 0x21BF, 0x0600503A, "PANEL-0600B131-21BF", MissileSource.Owner, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
+            new MissileRule(0x21CE, 0x2296, 0x229F, 0x0600503A, "PANEL-0600B131-229F", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations | MissileFields.Damage),
+            new MissileRule(0x2313, 0x23B7, 0x23C0, 0x0600503A, "PANEL-0600B131-23C0", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x23CB, 0x2465, 0x246E, 0x0600503A, "PANEL-0600B131-246E", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x2479, 0x250C, 0x2515, 0x0600503A, "PANEL-0600B131-2515", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x253E, 0x25F0, 0x25FE, 0x0600503A, "PANEL-0600B131-25FE", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations),
+            new MissileRule(0x2609, 0x26C5, 0x26D3, 0x0600503A, "PANEL-0600B131-26D3", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations),
+            new MissileRule(0x26FD, 0x273C, 0x2745, 0x0600503A, "PANEL-0600B131-2745", MissileSource.MessageOrigin, MissileTarget.None, MissileDirection.OwnerTowardDefender, MissileFields.None),
+            new MissileRule(0x275B, 0x27FC, 0x280A, 0x0600503A, "PANEL-0600B131-280A", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations),
+            new MissileRule(0x2827, 0x283F, 0x2848, 0x0600503A, "PANEL-0600B131-2848", MissileSource.None, MissileTarget.None, MissileDirection.OwnerTowardDefender, MissileFields.None),
+            new MissileRule(0x2875, 0x28DB, 0x28E4, 0x0600503A, "PANEL-0600B131-28E4", MissileSource.MessageOrigin, MissileTarget.None, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x28F3, 0x2951, 0x295A, 0x0600503A, "PANEL-0600B131-295A", MissileSource.None, MissileTarget.None, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x296D, 0x29AC, 0x29B5, 0x0600503A, "PANEL-0600B131-29B5", MissileSource.Owner, MissileTarget.None, MissileDirection.None, MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x29C4, 0x2A22, 0x2A2B, 0x0600503A, "PANEL-0600B131-2A2B", MissileSource.None, MissileTarget.None, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x2A46, 0x2AA5, 0x2AAE, 0x0600503A, "PANEL-0600B131-2AAE", MissileSource.MessageOrigin, MissileTarget.None, MissileDirection.None, MissileFields.Ammo | MissileFields.Critical | MissileFields.Penetrations),
+            new MissileRule(0x2ABD, 0x2B28, 0x2B31, 0x0600503A, "PANEL-0600B131-2B31", MissileSource.None, MissileTarget.None, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations),
+            new MissileRule(0x2B44, 0x2B88, 0x2B91, 0x0600503A, "PANEL-0600B131-2B91", MissileSource.Owner, MissileTarget.None, MissileDirection.None, MissileFields.Critical | MissileFields.Penetrations),
+            new MissileRule(0x2BA0, 0x2C0B, 0x2C14, 0x0600503A, "PANEL-0600B131-2C14", MissileSource.None, MissileTarget.None, MissileDirection.DefenderTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations),
+            new MissileRule(0x2C4E, 0x2CC0, 0x2CC9, 0x0600503A, "PANEL-0600B131-2CC9", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x2CD8, 0x2D77, 0x2D80, 0x0600503A, "PANEL-0600B131-2D80", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x2D96, 0x2E1C, 0x2E25, 0x0600503A, "PANEL-0600B131-2E25", MissileSource.Owner, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x2E34, 0x2ED3, 0x2EDC, 0x0600503A, "PANEL-0600B131-2EDC", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Outcome),
+            new MissileRule(0x2EFA, 0x2F79, 0x2F82, 0x0600503A, "PANEL-0600B131-2F82", MissileSource.MessageOrigin, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Critical | MissileFields.Penetrations),
+            new MissileRule(0x2F91, 0x303D, 0x3046, 0x0600503A, "PANEL-0600B131-3046", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations),
+            new MissileRule(0x305C, 0x30EF, 0x30F8, 0x0600503A, "PANEL-0600B131-30F8", MissileSource.Owner, MissileTarget.SelfOwner, MissileDirection.None, MissileFields.Critical | MissileFields.Penetrations),
+            new MissileRule(0x3107, 0x31B3, 0x31BC, 0x0600503A, "PANEL-0600B131-31BC", MissileSource.None, MissileTarget.SelfOwner, MissileDirection.PlayerTowardOwner, MissileFields.Projectile | MissileFields.Critical | MissileFields.Penetrations),
         };
         internal static readonly string[] TargetingKeys =
         {
@@ -10391,263 +10391,263 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     {
         internal static readonly (int Caller, int Destination, int Offset, string Name, string Loc)[] Rules =
         {
-            (0x06003BC6, 0x060049B2, 39, "XRL.Liquids.Parts.BaseGlitchPart::ApplyRandomEffectTo", "LOC-000507"),
-            (0x06004E6C, 0x06006F79, 270, "XRL.World.ChargeUsedEvent::Send", "LOC-000814"),
-            (0x060062FB, 0x060049B2, 1165, "XRL.World.GameObject::Die", "LOC-000916"),
-            (0x060062FB, 0x060049B2, 1232, "XRL.World.GameObject::Die", "LOC-000921"),
-            (0x060062FB, 0x060049B2, 1356, "XRL.World.GameObject::Die", "LOC-000926"),
-            (0x060062FB, 0x060049B2, 1406, "XRL.World.GameObject::Die", "LOC-000932"),
-            (0x06006DA7, 0x060049B2, 138, "XRL.World.Units.GameObjectBaetylUnit::GiveRewards", "LOC-001125"),
-            (0x06006F1E, 0x06006F79, 168, "XRL.World.Capabilities.Firefighting::AttemptFirefightingCore", "LOC-001161"),
-            (0x06006F1E, 0x06006F7A, 352, "XRL.World.Capabilities.Firefighting::AttemptFirefightingCore", "LOC-001166"),
-            (0x06006F1E, 0x06006F7A, 475, "XRL.World.Capabilities.Firefighting::AttemptFirefightingCore", "LOC-001172"),
-            (0x06006F1E, 0x06006F79, 1085, "XRL.World.Capabilities.Firefighting::AttemptFirefightingCore", "LOC-001195"),
-            (0x06007967, 0x060049B2, 225, "XRL.World.AI.GoalHandlers.Kill::TryMissileWeapon", "LOC-001589"),
-            (0x060079FD, 0x060049B8, 297, "XRL.World.AI.GoalHandlers.PlaceTurretGoal::TakeAction", "LOC-001590"),
-            (0x06007A02, 0x060049B8, 322, "XRL.World.AI.GoalHandlers.LayMineGoal::TakeAction", "LOC-001595"),
-            (0x06007A13, 0x06006F7A, 108, "XRL.World.AI.GoalHandlers.GiveATreatToPartyLeader::TakeAction", "LOC-001607"),
-            (0x060083B4, 0x060049B2, 68, "XRL.World.Effects.CardiacArrest::Apply", "LOC-001811"),
-            (0x060083B4, 0x060049B2, 130, "XRL.World.Effects.CardiacArrest::Apply", "LOC-001816"),
-            (0x060083B5, 0x060049B2, 101, "XRL.World.Effects.CardiacArrest::Remove", "LOC-001823"),
-            (0x06008785, 0x060049B2, 61, "XRL.World.Effects.Cripple::FireEvent", "LOC-001885"),
-            (0x0600893F, 0x060049B2, 194, "XRL.World.Effects.FuriouslyConfused::Apply", "LOC-001991"),
-            (0x06008952, 0x060049B2, 179, "XRL.World.Effects.GeometricHeal::Apply", "LOC-001996"),
-            (0x060089B9, 0x060049B2, 143, "XRL.World.Effects.HolographicBleeding::StartMessage", "LOC-002012"),
-            (0x060089B9, 0x060049B2, 243, "XRL.World.Effects.HolographicBleeding::StartMessage", "LOC-002017"),
-            (0x060089B9, 0x060049B2, 429, "XRL.World.Effects.HolographicBleeding::StartMessage", "LOC-002022"),
-            (0x060089B9, 0x060049B2, 546, "XRL.World.Effects.HolographicBleeding::StartMessage", "LOC-002027"),
-            (0x060089BA, 0x060049B2, 98, "XRL.World.Effects.HolographicBleeding::StopMessage", "LOC-002031"),
-            (0x060089BA, 0x060049B2, 136, "XRL.World.Effects.HolographicBleeding::StopMessage", "LOC-002036"),
-            (0x060089BA, 0x060049B2, 214, "XRL.World.Effects.HolographicBleeding::StopMessage", "LOC-002041"),
-            (0x060089BA, 0x060049B2, 252, "XRL.World.Effects.HolographicBleeding::StopMessage", "LOC-002046"),
-            (0x060089BA, 0x060049B2, 378, "XRL.World.Effects.HolographicBleeding::StopMessage", "LOC-002052"),
-            (0x060089BA, 0x060049B2, 438, "XRL.World.Effects.HolographicBleeding::StopMessage", "LOC-002057"),
-            (0x06008A6D, 0x060049B2, 208, "XRL.World.Effects.LatchedOnto::HandleEvent", "LOC-002094"),
-            (0x06008A70, 0x060049B2, 347, "XRL.World.Effects.LatchedOnto::FireEvent", "LOC-002100"),
-            (0x06008A7B, 0x060049B3, 267, "XRL.World.Effects.LifeDrain::Apply", "LOC-002107"),
-            (0x06008A7B, 0x060049B3, 343, "XRL.World.Effects.LifeDrain::Apply", "LOC-002114"),
-            (0x06008A7E, 0x060049B5, 100, "XRL.World.Effects.LifeDrain::HandleEvent", "LOC-002120"),
-            (0x06008B08, 0x060049B2, 69, "XRL.World.Effects.Luminous::Apply", "LOC-002152"),
-            (0x06008B11, 0x060049B2, 145, "XRL.World.Effects.Meditating::Apply", "LOC-002158"),
-            (0x06008B6C, 0x060049B2, 95, "XRL.World.Effects.Paralyzed::Apply", "LOC-002182"),
-            (0x06008B7F, 0x060049B2, 201, "XRL.World.Effects.PhasePoisoned::Apply", "LOC-002190"),
-            (0x06008B86, 0x060049B2, 140, "XRL.World.Effects.PhasePoisoned::FireEvent", "LOC-002195"),
-            (0x06008BBD, 0x060049B2, 61, "XRL.World.Effects.PoisonGasPoison::FireEvent", "LOC-002200"),
-            (0x06008BC5, 0x060049B2, 208, "XRL.World.Effects.Poisoned::Apply", "LOC-002205"),
-            (0x06008BCD, 0x060049B2, 140, "XRL.World.Effects.Poisoned::FireEvent", "LOC-002210"),
-            (0x06008BD8, 0x060049B7, 158, "XRL.World.Effects.Prone::Apply", "LOC-002215"),
-            (0x06008BD8, 0x060049B2, 197, "XRL.World.Effects.Prone::Apply", "LOC-002221"),
-            (0x06008BD8, 0x060049B2, 240, "XRL.World.Effects.Prone::Apply", "LOC-002226"),
-            (0x06008BE1, 0x060049B7, 111, "XRL.World.Effects.Prone::StandUp", "LOC-002232"),
-            (0x06008BE1, 0x060049B7, 172, "XRL.World.Effects.Prone::StandUp", "LOC-002238"),
-            (0x06008BE1, 0x060049B2, 222, "XRL.World.Effects.Prone::StandUp", "LOC-002244"),
-            (0x06008BEE, 0x060049B5, 140, "XRL.World.Effects.Proselytized::HandleEvent", "LOC-002249"),
-            (0x06008BEF, 0x060049B5, 154, "XRL.World.Effects.Proselytized::Apply", "LOC-002251"),
-            (0x06008C82, 0x060049B2, 184, "XRL.World.Effects.Rusted::Apply", "LOC-002299"),
-            (0x06008C82, 0x060049B2, 374, "XRL.World.Effects.Rusted::Apply", "LOC-002305"),
-            (0x06008CA5, 0x060049B2, 56, "XRL.World.Effects.Scintillating::Apply", "LOC-002315"),
-            (0x06008CA6, 0x060049B2, 27, "XRL.World.Effects.Scintillating::Remove", "LOC-002319"),
-            (0x06008CD6, 0x060049B2, 27, "XRL.World.Effects.ShadeOil_Tonic::Apply", "LOC-002321"),
-            (0x06008CD7, 0x060049B2, 27, "XRL.World.Effects.ShadeOil_Tonic::Remove", "LOC-002326"),
-            (0x06008D4D, 0x060049B8, 132, "XRL.World.Effects.ShieldWall::Apply", "LOC-002338"),
-            (0x06008D4D, 0x060049B2, 181, "XRL.World.Effects.ShieldWall::Apply", "LOC-002343"),
-            (0x06008D6D, 0x060049B2, 73, "XRL.World.Effects.Sitting::StandUp", "LOC-002348"),
-            (0x06008DB1, 0x060049B2, 57, "XRL.World.Effects.SporeCloudPoison::FireEvent", "LOC-002364"),
-            (0x06008DD8, 0x060049B2, 180, "XRL.World.Effects.StingerPoisoned::Apply", "LOC-002373"),
-            (0x06008DFC, 0x060049B2, 101, "XRL.World.Effects.Stuck::Apply", "LOC-002380"),
-            (0x06008DFF, 0x060049B2, 287, "XRL.World.Effects.Stuck::FireEvent", "LOC-002386"),
-            (0x06008E08, 0x060049B2, 155, "XRL.World.Effects.Stun::Apply", "LOC-002393"),
-            (0x06008E0D, 0x060049B2, 161, "XRL.World.Effects.Stun::HandleEvent", "LOC-002399"),
-            (0x06008E1E, 0x060049B2, 107, "XRL.World.Effects.StunGasStun::FireEvent", "LOC-002406"),
-            (0x06008E24, 0x060049B2, 103, "XRL.World.Effects.Submerged::Apply", "LOC-002412"),
-            (0x06008E25, 0x060049B7, 118, "XRL.World.Effects.Submerged::Remove", "LOC-002417"),
-            (0x06008E2C, 0x060049B2, 314, "XRL.World.Effects.Submerged::FireEvent", "LOC-002424"),
-            (0x06008E3B, 0x060049B2, 100, "XRL.World.Effects.Suppressed::Apply", "LOC-002430"),
-            (0x06008E6D, 0x060049B2, 96, "XRL.World.Effects.Terrified::Apply", "LOC-002439"),
-            (0x06008E77, 0x060049B0, 118, "XRL.World.Effects.Terrified::Attack", "LOC-002444"),
-            (0x06008EC3, 0x060049B2, 83, "XRL.World.Effects.Trance::Apply", "LOC-002450"),
-            (0x06008F86, 0x060049B0, 140, "XRL.World.Effects.ResummonGloaming::HandleEvent", "LOC-002486"),
-            (0x0600904A, 0x060049B2, 152, "XRL.World.Parts.Brain::HandleEvent", "LOC-002499"),
-            (0x0600928A, 0x060049B2, 741, "XRL.World.Parts.Physics::ProcessTargetedMove", "LOC-002625"),
-            (0x060096BC, 0x060049B5, 79, "XRL.World.Parts.TrainingBook::HandleEvent", "LOC-002801"),
-            (0x0600984F, 0x060049B2, 109, "XRL.World.Parts.Combat::SwoopAttack", "LOC-002868"),
-            (0x06009873, 0x060049B8, 170, "XRL.World.Parts.CooldownOnStep::HandleEvent", "LOC-002875"),
-            (0x060098C3, 0x060049B5, 129, "XRL.World.Parts.Cloneling::HandleEvent", "LOC-002884"),
-            (0x060098CD, 0x06006F7A, 685, "XRL.World.Parts.Cloneling::PerformCloning", "LOC-002888"),
-            (0x060098D6, 0x060049B8, 421, "XRL.World.Parts.CryptFerretBehavior::FireEvent", "LOC-002894"),
-            (0x060098F0, 0x060049B2, 77, "XRL.World.Parts.CryptSitterBehavior::Alert", "LOC-002899"),
-            (0x060098F1, 0x060049B2, 77, "XRL.World.Parts.CryptSitterBehavior::Unalert", "LOC-002904"),
-            (0x06009935, 0x060049B8, 429, "XRL.World.Parts.GreaterVoider::FireEvent", "LOC-002925"),
-            (0x06009949, 0x060049B2, 122, "XRL.World.Parts.HolographicIvory::HandleEvent", "LOC-002930"),
-            (0x0600994C, 0x060049B3, 85, "XRL.World.Parts.Ironshroom::FireEvent", "LOC-002935"),
-            (0x06009961, 0x060049B2, 71, "XRL.World.Parts.LavaSludge::HandleEvent", "LOC-002944"),
-            (0x06009963, 0x060049B2, 106, "XRL.World.Parts.LavaSludge::CheckTemperature", "LOC-002949"),
-            (0x06009982, 0x060049B2, 356, "XRL.World.Parts.Panhumor::FireEvent", "LOC-002954"),
-            (0x06009982, 0x060049B2, 1257, "XRL.World.Parts.Panhumor::FireEvent", "LOC-002965"),
-            (0x060099C1, 0x060049B2, 93, "XRL.World.Parts.SoupSludge::ReactWith", "LOC-002993"),
-            (0x060099C5, 0x060049B8, 339, "XRL.World.Parts.Spawner::Spawn", "LOC-002996"),
-            (0x060099CD, 0x060049B2, 198, "XRL.World.Parts.SpawnVessel::Spawn", "LOC-003002"),
-            (0x060099E0, 0x060049B3, 162, "XRL.World.Parts.TrollKing::Spawn", "LOC-003014"),
-            (0x06009A34, 0x060049B8, 435, "XRL.World.Parts.DropOnDamage::FireEvent", "LOC-003020"),
-            (0x06009A52, 0x060049B2, 406, "XRL.World.Parts.ElementalJelly::FireEvent", "LOC-003025"),
-            (0x06009A52, 0x060049B2, 1294, "XRL.World.Parts.ElementalJelly::FireEvent", "LOC-003036"),
-            (0x06009A69, 0x060049B3, 941, "XRL.World.Parts.Engulfing::Engulf", "LOC-003049"),
-            (0x06009A78, 0x060049B8, 423, "XRL.World.Parts.EngulfingClones::FireEvent", "LOC-003055"),
-            (0x06009A78, 0x060049B7, 476, "XRL.World.Parts.EngulfingClones::FireEvent", "LOC-003060"),
-            (0x06009A80, 0x060049B7, 374, "XRL.World.Parts.EngulfingDescends::FireEvent", "LOC-003068"),
-            (0x06009A87, 0x060049B8, 256, "XRL.World.Parts.EngulfingHandOff::AttemptHandOff", "LOC-003074"),
-            (0x06009A9C, 0x060049B3, 150, "XRL.World.Parts.ExtradimensionalHunterSummoner::Summon", "LOC-003080"),
-            (0x06009A9C, 0x060049B2, 271, "XRL.World.Parts.ExtradimensionalHunterSummoner::Summon", "LOC-003086"),
-            (0x06009ABC, 0x060049B2, 351, "XRL.World.Parts.FactionRank::PromoteIfBelow", "LOC-003093"),
-            (0x06009AF7, 0x06006F79, 572, "XRL.World.Parts.GenericInventoryRestocker::PerformStock", "LOC-003102"),
-            (0x06009B5F, 0x060049B7, 150, "XRL.World.Parts.HeatSelfOnFreeze::FireEvent", "LOC-003120"),
-            (0x06009C2F, 0x060049B7, 69, "XRL.World.Parts.NephalProperties::AbsorbChords", "LOC-003152"),
-            (0x06009C63, 0x060049B5, 137, "XRL.World.Parts.NoStandUp::HandleEvent", "LOC-003160"),
-            (0x06009C63, 0x060049B3, 221, "XRL.World.Parts.NoStandUp::HandleEvent", "LOC-003165"),
-            (0x06009C80, 0x060049B5, 265, "XRL.World.Parts.Pettable::Pet", "LOC-003171"),
-            (0x06009CDB, 0x060049B7, 196, "XRL.World.Parts.Rummager::CheckPickUp", "LOC-003180"),
-            (0x06009CE0, 0x060049B2, 207, "XRL.World.Parts.RunOver::HandleEvent", "LOC-003182"),
-            (0x06009CE9, 0x060049B2, 34, "XRL.World.Parts.RunOver::PerformCharge", "LOC-003187"),
-            (0x06009CE9, 0x060049B7, 164, "XRL.World.Parts.RunOver::PerformCharge", "LOC-003190"),
-            (0x06009CE9, 0x060049B7, 319, "XRL.World.Parts.RunOver::PerformCharge", "LOC-003196"),
-            (0x06009CE9, 0x060049B7, 663, "XRL.World.Parts.RunOver::PerformCharge", "LOC-003202"),
-            (0x06009D65, 0x060049B8, 155, "XRL.World.Parts.Sweeper::FireEvent", "LOC-003255"),
-            (0x06009D6B, 0x060049B2, 176, "XRL.World.Parts.TemperatureVenting::Trigger", "LOC-003256"),
-            (0x06009E31, 0x060049B0, 80, "XRL.World.Parts.CyberneticsCathedraBlackOpal::Activate", "LOC-003266"),
-            (0x06009E4C, 0x060049B0, 52, "XRL.World.Parts.CyberneticsCathedraWhiteOpal::Activate", "LOC-003269"),
-            (0x06009EBC, 0x060049B0, 580, "XRL.World.Parts.CyberneticsHighFidelityMatterRecompositer::HandleEvent", "LOC-003274"),
-            (0x06009EEC, 0x060049B0, 396, "XRL.World.Parts.CyberneticsMatterRecompositer::HandleEvent", "LOC-003285"),
-            (0x06009F88, 0x060049B3, 209, "XRL.World.Parts.CyberneticsPrecisionForceLathe::HandleEvent", "LOC-003298"),
-            (0x06009F8A, 0x060049B3, 511, "XRL.World.Parts.CyberneticsPrecisionForceLathe::ActivatePrecisionForceLathe", "LOC-003304"),
-            (0x06009FED, 0x060049B0, 359, "XRL.World.Parts.CyberneticsStasisEntangler::DeployToCells", "LOC-003310"),
-            (0x0600A003, 0x060049B0, 1198, "XRL.World.Parts.CyberneticsStasisProjector::HandleEvent", "LOC-003317"),
-            (0x0600A003, 0x060049B0, 1242, "XRL.World.Parts.CyberneticsStasisProjector::HandleEvent", "LOC-003322"),
-            (0x0600A245, 0x060049B3, 955, "XRL.World.Parts.Chair::SitDown", "LOC-003415"),
-            (0x0600A246, 0x060049B0, 131, "XRL.World.Parts.Chair::StandUp", "LOC-003417"),
-            (0x0600A2D4, 0x060049B5, 904, "XRL.World.Parts.Enclosing::EnterEnclosure", "LOC-003437"),
-            (0x0600A30C, 0x060049B8, 486, "XRL.World.Parts.ItemConvertor::ProcessItem", "LOC-003452"),
-            (0x0600A30C, 0x060049BE, 533, "XRL.World.Parts.ItemConvertor::ProcessItem", "LOC-003457"),
-            (0x0600A38D, 0x060049B8, 112, "XRL.World.Parts.RepairBay::ProcessItem", "LOC-003467"),
-            (0x0600A392, 0x060049B0, 106, "XRL.World.Parts.ReshephsCrypt::FireEvent", "LOC-003472"),
-            (0x0600A4A7, 0x060049B2, 164, "XRL.World.Parts.DeploymentGrenade::DoDetonate", "LOC-003500"),
-            (0x0600A5DB, 0x060049BB, 2392, "XRL.World.Parts.Inventory::FireEvent", "LOC-003566"),
-            (0x0600A6DF, 0x060049B9, 907, "XRL.World.Parts.AutomatedExternalDefibrillator::AttemptDefibrillate", "LOC-003645"),
-            (0x0600A6DF, 0x060049BB, 957, "XRL.World.Parts.AutomatedExternalDefibrillator::AttemptDefibrillate", "LOC-003652"),
-            (0x0600AA4B, 0x060049BE, 644, "XRL.World.Parts.InventoryItemConvertor::ProcessItem", "LOC-003876"),
-            (0x0600AB72, 0x060049B2, 109, "XRL.World.Parts.NeutronFluxContainment::CheckExplosion", "LOC-003889"),
-            (0x0600AC6E, 0x060049B2, 102, "XRL.World.Parts.ReflectProjectiles::FireEvent", "LOC-003963"),
-            (0x0600ACA0, 0x060049B2, 41, "XRL.World.Parts.RocketSkates::EmitFlamePlume", "LOC-003982"),
-            (0x0600ACFA, 0x060049B2, 71, "XRL.World.Parts.SpiralIron::PressSpiralIron", "LOC-003994"),
-            (0x0600AD80, 0x060049B3, 369, "XRL.World.Parts.SwapOnHit::SwapPositions", "LOC-004014"),
-            (0x0600AEC5, 0x060049BB, 2832, "XRL.World.Parts.Tonic::HandleEvent", "LOC-004119"),
-            (0x0600AEC6, 0x060049B0, 183, "XRL.World.Parts.Tonic::HandleEvent", "LOC-004125"),
-            (0x0600AEF3, 0x060049B2, 162, "XRL.World.Parts.CloneOnHit::FireEvent", "LOC-004137"),
-            (0x0600B12B, 0x060049B5, 1235, "XRL.World.Parts.MissileWeapon::CalculateBulletTrajectory", "LOC-004280"),
-            (0x0600B133, 0x060049B8, 1405, "XRL.World.Parts.MissileWeapon::FireEvent", "LOC-004350"),
-            (0x0600B133, 0x060049B2, 1558, "XRL.World.Parts.MissileWeapon::FireEvent", "LOC-004355"),
-            (0x0600B133, 0x060049B2, 1644, "XRL.World.Parts.MissileWeapon::FireEvent", "LOC-004360"),
-            (0x0600B70B, 0x060049B0, 107, "XRL.World.Parts.Mutations::WishMutationAdd", "LOC-004458"),
-            (0x0600B743, 0x060049B2, 178, "XRL.World.Parts.DisperseEMP::HandleEvent", "LOC-004469"),
-            (0x0600B74E, 0x060049B8, 259, "XRL.World.Parts.PetEbenshabat::HandleEvent", "LOC-004471"),
-            (0x0600B75F, 0x060049B0, 185, "XRL.World.Parts.PetFrondzie::taunt", "LOC-004477"),
-            (0x0600B75F, 0x060049B0, 285, "XRL.World.Parts.PetFrondzie::taunt", "LOC-004482"),
-            (0x0600B77E, 0x060049B2, 115, "XRL.World.Parts.LightDimmer::Tick", "LOC-004491"),
-            (0x0600B77E, 0x060049B2, 158, "XRL.World.Parts.LightDimmer::Tick", "LOC-004492"),
-            (0x0600B7C2, 0x060049B2, 144, "XRL.World.Parts.AmbientPowerReceiver::HandleEvent", "LOC-004506"),
-            (0x0600B7C2, 0x060049B2, 235, "XRL.World.Parts.AmbientPowerReceiver::HandleEvent", "LOC-004513"),
-            (0x0600B80B, 0x060049B2, 109, "XRL.World.Parts.Capacitor::HandleEvent", "LOC-004518"),
-            (0x0600B8D8, 0x060049B2, 27, "XRL.World.Parts.FusionReactor::Explode", "LOC-004549"),
-            (0x0600B9EB, 0x060049B3, 85, "XRL.World.Parts.PowerSwitch::TryPowerSwitchOn", "LOC-004560"),
-            (0x0600B9EC, 0x060049B3, 85, "XRL.World.Parts.PowerSwitch::TryPowerSwitchOff", "LOC-004568"),
-            (0x0600B9F1, 0x060049B3, 104, "XRL.World.Parts.RemotePowerSwitch::HandleEvent", "LOC-004576"),
-            (0x0600B9F1, 0x060049B3, 441, "XRL.World.Parts.RemotePowerSwitch::HandleEvent", "LOC-004584"),
-            (0x0600BA7F, 0x060049B2, 157, "XRL.World.Parts.ForcefieldMaterial::HandleEvent", "LOC-004605"),
-            (0x0600BAAC, 0x060049B2, 136, "XRL.World.Parts.Hidden::RevealInternal", "LOC-004610"),
-            (0x0600BAAD, 0x060049B2, 128, "XRL.World.Parts.Hidden::HideInternal", "LOC-004615"),
-            (0x0600BB19, 0x060049B2, 381, "XRL.World.Parts.Robot::FireEvent", "LOC-004620"),
-            (0x0600BCC1, 0x060049B2, 211, "XRL.World.Parts.LongBladesCore::ChangeStance", "LOC-004853"),
-            (0x0600BCC2, 0x060049B7, 1112, "XRL.World.Parts.LongBladesCore::FireEvent", "LOC-004865"),
-            (0x0600BCC2, 0x060049B7, 1806, "XRL.World.Parts.LongBladesCore::FireEvent", "LOC-004876"),
-            (0x0600BCC2, 0x060049B7, 2284, "XRL.World.Parts.LongBladesCore::FireEvent", "LOC-004885"),
-            (0x0600BCC2, 0x060049B7, 3950, "XRL.World.Parts.LongBladesCore::FireEvent", "LOC-004900"),
-            (0x0600BCE5, 0x060049B0, 191, "XRL.World.Parts.Skills::WishSkillAll", "LOC-004911"),
-            (0x0600BCE6, 0x060049B0, 117, "XRL.World.Parts.Skills::WishSkillAdd", "LOC-004916"),
-            (0x0600BD22, 0x060049B5, 97, "XRL.World.Parts.Tinkering_Mine::AttemptArm", "LOC-004921"),
-            (0x0600BD23, 0x060049B5, 239, "XRL.World.Parts.Tinkering_Mine::AttemptLay", "LOC-004926"),
-            (0x0600BD24, 0x060049B5, 744, "XRL.World.Parts.Tinkering_Mine::AttemptDisarm", "LOC-004932"),
-            (0x0600C328, 0x060049B0, 172, "XRL.World.Parts.Skill.Axe_Berserk::FireEvent", "LOC-005247"),
-            (0x0600C3C2, 0x060049B0, 494, "XRL.World.Parts.Skill.Cudgel_Bludgeon::FireEvent", "LOC-005313"),
-            (0x0600C3D1, 0x060049B7, 347, "XRL.World.Parts.Skill.Cudgel_Conk::PerformConk", "LOC-005320"),
-            (0x0600C3F2, 0x060049B3, 700, "XRL.World.Parts.Skill.Cudgel_Slam::Cast", "LOC-005323"),
-            (0x0600C3F2, 0x060049B7, 1293, "XRL.World.Parts.Skill.Cudgel_Slam::Cast", "LOC-005331"),
-            (0x0600C3F2, 0x060049B0, 1325, "XRL.World.Parts.Skill.Cudgel_Slam::Cast", "LOC-005337"),
-            (0x0600C3F2, 0x060049B7, 1778, "XRL.World.Parts.Skill.Cudgel_Slam::Cast", "LOC-005343"),
-            (0x0600C3F2, 0x060049B0, 1810, "XRL.World.Parts.Skill.Cudgel_Slam::Cast", "LOC-005349"),
-            (0x0600C3F2, 0x060049B7, 1995, "XRL.World.Parts.Skill.Cudgel_Slam::Cast", "LOC-005354"),
-            (0x0600C3F4, 0x060049B0, 380, "XRL.World.Parts.Skill.Cudgel_Slam::Slam", "LOC-005361"),
-            (0x0600C3F4, 0x060049B0, 738, "XRL.World.Parts.Skill.Cudgel_Slam::Slam", "LOC-005365"),
-            (0x0600C4AE, 0x060049B3, 545, "XRL.World.Parts.Skill.Persuasion_Berate::ApplyBerate", "LOC-005394"),
-            (0x0600C4AE, 0x060049B5, 662, "XRL.World.Parts.Skill.Persuasion_Berate::ApplyBerate", "LOC-005400"),
-            (0x0600C4AE, 0x060049B3, 730, "XRL.World.Parts.Skill.Persuasion_Berate::ApplyBerate", "LOC-005405"),
-            (0x0600C4C1, 0x060049B0, 91, "XRL.World.Parts.Skill.Persuasion_Intimidate::ApplyIntimidate", "LOC-005411"),
-            (0x0600C4C2, 0x060049B0, 87, "XRL.World.Parts.Skill.Persuasion_Intimidate::Terrify", "LOC-005413"),
-            (0x0600C4CF, 0x060049B2, 195, "XRL.World.Parts.Skill.Persuasion_MenacingStare::ApplyStare", "LOC-005418"),
-            (0x0600C4CF, 0x060049B7, 250, "XRL.World.Parts.Skill.Persuasion_MenacingStare::ApplyStare", "LOC-005420"),
-            (0x0600C5A0, 0x060049B7, 278, "XRL.World.Parts.Skill.Shield_Slam::Slam", "LOC-005477"),
-            (0x0600C5A0, 0x060049BD, 385, "XRL.World.Parts.Skill.Shield_Slam::Slam", "LOC-005483"),
-            (0x0600C5A0, 0x060049BD, 651, "XRL.World.Parts.Skill.Shield_Slam::Slam", "LOC-005493"),
-            (0x0600C62C, 0x060049B8, 1278, "XRL.World.Parts.Skill.Tactics_Charge::PerformCharge", "LOC-005523"),
-            (0x0600C62C, 0x060049B7, 1839, "XRL.World.Parts.Skill.Tactics_Charge::PerformCharge", "LOC-005528"),
-            (0x0600C62C, 0x060049B7, 1896, "XRL.World.Parts.Skill.Tactics_Charge::PerformCharge", "LOC-005534"),
-            (0x0600C62C, 0x060049B7, 1953, "XRL.World.Parts.Skill.Tactics_Charge::PerformCharge", "LOC-005540"),
-            (0x0600C62C, 0x060049B8, 2046, "XRL.World.Parts.Skill.Tactics_Charge::PerformCharge", "LOC-005546"),
-            (0x0600C62C, 0x060049B2, 2110, "XRL.World.Parts.Skill.Tactics_Charge::PerformCharge", "LOC-005551"),
-            (0x0600C63A, 0x060049B3, 720, "XRL.World.Parts.Skill.Tactics_DeathFromAbove::PerformDeathFromAbove", "LOC-005556"),
-            (0x0600C646, 0x060049B7, 805, "XRL.World.Parts.Skill.Tactics_Juke::HandleEvent", "LOC-005562"),
-            (0x0600C646, 0x060049B2, 1024, "XRL.World.Parts.Skill.Tactics_Juke::HandleEvent", "LOC-005568"),
-            (0x0600C66D, 0x060049B8, 374, "XRL.World.Parts.Skill.Tinkering_DeployTurret::FireEvent", "LOC-005583"),
-            (0x0600C692, 0x060049B8, 602, "XRL.World.Parts.Skill.Tinkering_LayMine::AttemptLayMine", "LOC-005594"),
-            (0x0600C692, 0x060049B2, 636, "XRL.World.Parts.Skill.Tinkering_LayMine::AttemptLayMine", "LOC-005599"),
-            (0x0600C6A7, 0x060049B3, 82, "XRL.World.Parts.Skill.Tinkering_Repair::RepairResultCriticalFailure", "LOC-005609"),
-            (0x0600C8D1, 0x060049B2, 161, "XRL.World.Parts.Mutation.LeyShifting::HandleEvent", "LOC-005713"),
-            (0x0600CA3A, 0x060049B2, 316, "XRL.World.Parts.Mutation.AcidSlimeGlands::FireEvent", "LOC-005854"),
-            (0x0600CA70, 0x060049B0, 324, "XRL.World.Parts.Mutation.BreatherBase::Cast", "LOC-005862"),
-            (0x0600CA70, 0x060049B0, 383, "XRL.World.Parts.Mutation.BreatherBase::Cast", "LOC-005867"),
-            (0x0600CAFA, 0x060049B2, 179, "XRL.World.Parts.Mutation.Decarbonizer::HandleEvent", "LOC-005882"),
-            (0x0600CB09, 0x060049B2, 618, "XRL.World.Parts.Mutation.Decarbonizer::fireBeam", "LOC-005887"),
-            (0x0600CB31, 0x060049B2, 140, "XRL.World.Parts.Mutation.FearAura::HandleEvent", "LOC-005894"),
-            (0x0600CB4C, 0x060049B5, 402, "XRL.World.Parts.Mutation.IDelayedLineMutation::Refract", "LOC-005900"),
-            (0x0600CB57, 0x060049B8, 150, "XRL.World.Parts.Mutation.IDelayedLineMutation::HandleEvent", "LOC-005905"),
-            (0x0600CB79, 0x060049B7, 117, "XRL.World.Parts.Mutation.Interdiction::BeginInterdiction", "LOC-005916"),
-            (0x0600CBA5, 0x060049B7, 252, "XRL.World.Parts.Mutation.IrisdualBeam::InflictDamage", "LOC-005922"),
-            (0x0600CBAA, 0x060049B5, 218, "XRL.World.Parts.Mutation.IrisdualBeam::Refract", "LOC-005928"),
-            (0x0600CBAD, 0x060049B2, 147, "XRL.World.Parts.Mutation.IrisdualBeam::HandleEvent", "LOC-005933"),
-            (0x0600CBCD, 0x060049B0, 137, "XRL.World.Parts.Mutation.MagneticPulse::EmitMagneticPulse", "LOC-005938"),
-            (0x0600CBE2, 0x060049B2, 95, "XRL.World.Parts.Mutation.MultiHorns::PerformCharge", "LOC-005947"),
-            (0x0600CBE2, 0x060049B7, 284, "XRL.World.Parts.Mutation.MultiHorns::PerformCharge", "LOC-005950"),
-            (0x0600CBE2, 0x060049B7, 539, "XRL.World.Parts.Mutation.MultiHorns::PerformCharge", "LOC-005956"),
-            (0x0600CBE2, 0x060049B7, 750, "XRL.World.Parts.Mutation.MultiHorns::PerformCharge", "LOC-005962"),
-            (0x0600CBE2, 0x060049B7, 1004, "XRL.World.Parts.Mutation.MultiHorns::PerformCharge", "LOC-005968"),
-            (0x0600CBE2, 0x060049B0, 1530, "XRL.World.Parts.Mutation.MultiHorns::PerformCharge", "LOC-005974"),
-            (0x0600CBE7, 0x060049B2, 461, "XRL.World.Parts.Mutation.MultiHorns::FireEvent", "LOC-005979"),
-            (0x0600CC01, 0x060049B2, 61, "XRL.World.Parts.Mutation.QuantumFugue::Cohere", "LOC-005984"),
-            (0x0600CC0F, 0x060049B2, 859, "XRL.World.Parts.Mutation.SlogGlands::FireEvent", "LOC-005992"),
-            (0x0600CC19, 0x060049B2, 218, "XRL.World.Parts.Mutation.SpiderWebs::HandleEvent", "LOC-005997"),
-            (0x0600CC3A, 0x060049B3, 984, "XRL.World.Parts.Mutation.StickyTongue::HarpoonNearest", "LOC-006001"),
-            (0x0600CC3A, 0x060049B5, 1084, "XRL.World.Parts.Mutation.StickyTongue::HarpoonNearest", "LOC-006007"),
-            (0x0600CC3A, 0x060049B5, 1160, "XRL.World.Parts.Mutation.StickyTongue::HarpoonNearest", "LOC-006012"),
-            (0x0600CC5D, 0x060049B2, 183, "XRL.World.Parts.Mutation.WaveformWorm::FireEvent", "LOC-006017"),
-            (0x0600CC82, 0x060049B2, 284, "XRL.World.Parts.Mutation.BurrowingClaws::FireEvent", "LOC-006023"),
-            (0x0600CC82, 0x060049B2, 576, "XRL.World.Parts.Mutation.BurrowingClaws::FireEvent", "LOC-006029"),
-            (0x0600CCE8, 0x060049B7, 604, "XRL.World.Parts.Mutation.ElectricalGeneration::HandleEvent", "LOC-006073"),
-            (0x0600CD37, 0x060049B0, 437, "XRL.World.Parts.Mutation.FreezeBreath::FireEvent", "LOC-006114"),
-            (0x0600CD66, 0x060049B0, 154, "XRL.World.Parts.Mutation.FrostWebs::FrostWeb", "LOC-006128"),
-            (0x0600CE0E, 0x060049B2, 301, "XRL.World.Parts.Mutation.LiquidSpitter::HandleEvent", "LOC-006148"),
+            (0x06003D43, 0x0600504E, 39, "XRL.Liquids.Parts.BaseGlitchPart::ApplyRandomEffectTo", "LOC-000507"),
+            (0x0600556E, 0x06007802, 270, "XRL.World.ChargeUsedEvent::Send", "LOC-000814"),
+            (0x06006B40, 0x0600504E, 1165, "XRL.World.GameObject::Die", "LOC-000916"),
+            (0x06006B40, 0x0600504E, 1232, "XRL.World.GameObject::Die", "LOC-000921"),
+            (0x06006B40, 0x0600504E, 1356, "XRL.World.GameObject::Die", "LOC-000926"),
+            (0x06006B40, 0x0600504E, 1406, "XRL.World.GameObject::Die", "LOC-000932"),
+            (0x06007625, 0x0600504E, 138, "XRL.World.Units.GameObjectBaetylUnit::GiveRewards", "LOC-001125"),
+            (0x060077A4, 0x06007802, 168, "XRL.World.Capabilities.Firefighting::AttemptFirefightingCore", "LOC-001161"),
+            (0x060077A4, 0x06007803, 352, "XRL.World.Capabilities.Firefighting::AttemptFirefightingCore", "LOC-001166"),
+            (0x060077A4, 0x06007803, 475, "XRL.World.Capabilities.Firefighting::AttemptFirefightingCore", "LOC-001172"),
+            (0x060077A4, 0x06007802, 1085, "XRL.World.Capabilities.Firefighting::AttemptFirefightingCore", "LOC-001195"),
+            (0x06008230, 0x0600504E, 225, "XRL.World.AI.GoalHandlers.Kill::TryMissileWeapon", "LOC-001589"),
+            (0x060082C7, 0x06005054, 297, "XRL.World.AI.GoalHandlers.PlaceTurretGoal::TakeAction", "LOC-001590"),
+            (0x060082CC, 0x06005054, 322, "XRL.World.AI.GoalHandlers.LayMineGoal::TakeAction", "LOC-001595"),
+            (0x060082DD, 0x06007803, 108, "XRL.World.AI.GoalHandlers.GiveATreatToPartyLeader::TakeAction", "LOC-001607"),
+            (0x06008CCC, 0x0600504E, 68, "XRL.World.Effects.CardiacArrest::Apply", "LOC-001811"),
+            (0x06008CCC, 0x0600504E, 130, "XRL.World.Effects.CardiacArrest::Apply", "LOC-001816"),
+            (0x06008CCD, 0x0600504E, 101, "XRL.World.Effects.CardiacArrest::Remove", "LOC-001823"),
+            (0x060090AD, 0x0600504E, 61, "XRL.World.Effects.Cripple::FireEvent", "LOC-001885"),
+            (0x0600926E, 0x0600504E, 194, "XRL.World.Effects.FuriouslyConfused::Apply", "LOC-001991"),
+            (0x06009281, 0x0600504E, 179, "XRL.World.Effects.GeometricHeal::Apply", "LOC-001996"),
+            (0x060092E8, 0x0600504E, 143, "XRL.World.Effects.HolographicBleeding::StartMessage", "LOC-002012"),
+            (0x060092E8, 0x0600504E, 243, "XRL.World.Effects.HolographicBleeding::StartMessage", "LOC-002017"),
+            (0x060092E8, 0x0600504E, 429, "XRL.World.Effects.HolographicBleeding::StartMessage", "LOC-002022"),
+            (0x060092E8, 0x0600504E, 546, "XRL.World.Effects.HolographicBleeding::StartMessage", "LOC-002027"),
+            (0x060092E9, 0x0600504E, 98, "XRL.World.Effects.HolographicBleeding::StopMessage", "LOC-002031"),
+            (0x060092E9, 0x0600504E, 136, "XRL.World.Effects.HolographicBleeding::StopMessage", "LOC-002036"),
+            (0x060092E9, 0x0600504E, 214, "XRL.World.Effects.HolographicBleeding::StopMessage", "LOC-002041"),
+            (0x060092E9, 0x0600504E, 252, "XRL.World.Effects.HolographicBleeding::StopMessage", "LOC-002046"),
+            (0x060092E9, 0x0600504E, 378, "XRL.World.Effects.HolographicBleeding::StopMessage", "LOC-002052"),
+            (0x060092E9, 0x0600504E, 438, "XRL.World.Effects.HolographicBleeding::StopMessage", "LOC-002057"),
+            (0x0600939C, 0x0600504E, 208, "XRL.World.Effects.LatchedOnto::HandleEvent", "LOC-002094"),
+            (0x0600939F, 0x0600504E, 347, "XRL.World.Effects.LatchedOnto::FireEvent", "LOC-002100"),
+            (0x060093AA, 0x0600504F, 267, "XRL.World.Effects.LifeDrain::Apply", "LOC-002107"),
+            (0x060093AA, 0x0600504F, 343, "XRL.World.Effects.LifeDrain::Apply", "LOC-002114"),
+            (0x060093AD, 0x06005051, 100, "XRL.World.Effects.LifeDrain::HandleEvent", "LOC-002120"),
+            (0x06009439, 0x0600504E, 69, "XRL.World.Effects.Luminous::Apply", "LOC-002152"),
+            (0x06009442, 0x0600504E, 145, "XRL.World.Effects.Meditating::Apply", "LOC-002158"),
+            (0x0600949D, 0x0600504E, 95, "XRL.World.Effects.Paralyzed::Apply", "LOC-002182"),
+            (0x060094B0, 0x0600504E, 201, "XRL.World.Effects.PhasePoisoned::Apply", "LOC-002190"),
+            (0x060094B7, 0x0600504E, 140, "XRL.World.Effects.PhasePoisoned::FireEvent", "LOC-002195"),
+            (0x060094EE, 0x0600504E, 61, "XRL.World.Effects.PoisonGasPoison::FireEvent", "LOC-002200"),
+            (0x060094F6, 0x0600504E, 208, "XRL.World.Effects.Poisoned::Apply", "LOC-002205"),
+            (0x060094FE, 0x0600504E, 140, "XRL.World.Effects.Poisoned::FireEvent", "LOC-002210"),
+            (0x0600950B, 0x06005053, 158, "XRL.World.Effects.Prone::Apply", "LOC-002215"),
+            (0x0600950B, 0x0600504E, 197, "XRL.World.Effects.Prone::Apply", "LOC-002221"),
+            (0x0600950B, 0x0600504E, 240, "XRL.World.Effects.Prone::Apply", "LOC-002226"),
+            (0x06009515, 0x06005053, 111, "XRL.World.Effects.Prone::StandUp", "LOC-002232"),
+            (0x06009515, 0x06005053, 172, "XRL.World.Effects.Prone::StandUp", "LOC-002238"),
+            (0x06009515, 0x0600504E, 222, "XRL.World.Effects.Prone::StandUp", "LOC-002244"),
+            (0x06009522, 0x06005051, 140, "XRL.World.Effects.Proselytized::HandleEvent", "LOC-002249"),
+            (0x06009523, 0x06005051, 154, "XRL.World.Effects.Proselytized::Apply", "LOC-002251"),
+            (0x060095BE, 0x0600504E, 184, "XRL.World.Effects.Rusted::Apply", "LOC-002299"),
+            (0x060095BE, 0x0600504E, 374, "XRL.World.Effects.Rusted::Apply", "LOC-002305"),
+            (0x060095E1, 0x0600504E, 56, "XRL.World.Effects.Scintillating::Apply", "LOC-002315"),
+            (0x060095E2, 0x0600504E, 27, "XRL.World.Effects.Scintillating::Remove", "LOC-002319"),
+            (0x06009612, 0x0600504E, 27, "XRL.World.Effects.ShadeOil_Tonic::Apply", "LOC-002321"),
+            (0x06009613, 0x0600504E, 27, "XRL.World.Effects.ShadeOil_Tonic::Remove", "LOC-002326"),
+            (0x06009689, 0x06005054, 132, "XRL.World.Effects.ShieldWall::Apply", "LOC-002338"),
+            (0x06009689, 0x0600504E, 181, "XRL.World.Effects.ShieldWall::Apply", "LOC-002343"),
+            (0x060096C0, 0x0600504E, 73, "XRL.World.Effects.Sitting::StandUp", "LOC-002348"),
+            (0x06009704, 0x0600504E, 57, "XRL.World.Effects.SporeCloudPoison::FireEvent", "LOC-002364"),
+            (0x0600972D, 0x0600504E, 180, "XRL.World.Effects.StingerPoisoned::Apply", "LOC-002373"),
+            (0x06009751, 0x0600504E, 101, "XRL.World.Effects.Stuck::Apply", "LOC-002380"),
+            (0x06009754, 0x0600504E, 287, "XRL.World.Effects.Stuck::FireEvent", "LOC-002386"),
+            (0x0600975D, 0x0600504E, 155, "XRL.World.Effects.Stun::Apply", "LOC-002393"),
+            (0x06009762, 0x0600504E, 161, "XRL.World.Effects.Stun::HandleEvent", "LOC-002399"),
+            (0x06009773, 0x0600504E, 107, "XRL.World.Effects.StunGasStun::FireEvent", "LOC-002406"),
+            (0x06009779, 0x0600504E, 103, "XRL.World.Effects.Submerged::Apply", "LOC-002412"),
+            (0x0600977A, 0x06005053, 118, "XRL.World.Effects.Submerged::Remove", "LOC-002417"),
+            (0x06009781, 0x0600504E, 314, "XRL.World.Effects.Submerged::FireEvent", "LOC-002424"),
+            (0x0600979A, 0x0600504E, 100, "XRL.World.Effects.Suppressed::Apply", "LOC-002430"),
+            (0x060097CC, 0x0600504E, 96, "XRL.World.Effects.Terrified::Apply", "LOC-002439"),
+            (0x060097D6, 0x0600504C, 118, "XRL.World.Effects.Terrified::Attack", "LOC-002444"),
+            (0x06009822, 0x0600504E, 83, "XRL.World.Effects.Trance::Apply", "LOC-002450"),
+            (0x06009923, 0x0600504C, 140, "XRL.World.Effects.ResummonGloaming::HandleEvent", "LOC-002486"),
+            (0x06009A23, 0x0600504E, 152, "XRL.World.Parts.Brain::HandleEvent", "LOC-002499"),
+            (0x06009C65, 0x0600504E, 741, "XRL.World.Parts.Physics::ProcessTargetedMove", "LOC-002625"),
+            (0x0600A0D2, 0x06005051, 79, "XRL.World.Parts.TrainingBook::HandleEvent", "LOC-002801"),
+            (0x0600A2C8, 0x0600504E, 109, "XRL.World.Parts.Combat::SwoopAttack", "LOC-002868"),
+            (0x0600A2ED, 0x06005054, 170, "XRL.World.Parts.CooldownOnStep::HandleEvent", "LOC-002875"),
+            (0x0600A349, 0x06005051, 129, "XRL.World.Parts.Cloneling::HandleEvent", "LOC-002884"),
+            (0x0600A353, 0x06007803, 685, "XRL.World.Parts.Cloneling::PerformCloning", "LOC-002888"),
+            (0x0600A35C, 0x06005054, 421, "XRL.World.Parts.CryptFerretBehavior::FireEvent", "LOC-002894"),
+            (0x0600A378, 0x0600504E, 77, "XRL.World.Parts.CryptSitterBehavior::Alert", "LOC-002899"),
+            (0x0600A379, 0x0600504E, 77, "XRL.World.Parts.CryptSitterBehavior::Unalert", "LOC-002904"),
+            (0x0600A3BD, 0x06005054, 429, "XRL.World.Parts.GreaterVoider::FireEvent", "LOC-002925"),
+            (0x0600A3D1, 0x0600504E, 122, "XRL.World.Parts.HolographicIvory::HandleEvent", "LOC-002930"),
+            (0x0600A3DC, 0x0600504F, 85, "XRL.World.Parts.Ironshroom::FireEvent", "LOC-002935"),
+            (0x0600A403, 0x0600504E, 71, "XRL.World.Parts.LavaSludge::HandleEvent", "LOC-002944"),
+            (0x0600A405, 0x0600504E, 106, "XRL.World.Parts.LavaSludge::CheckTemperature", "LOC-002949"),
+            (0x0600A424, 0x0600504E, 356, "XRL.World.Parts.Panhumor::FireEvent", "LOC-002954"),
+            (0x0600A424, 0x0600504E, 1257, "XRL.World.Parts.Panhumor::FireEvent", "LOC-002965"),
+            (0x0600A47A, 0x0600504E, 93, "XRL.World.Parts.SoupSludge::ReactWith", "LOC-002993"),
+            (0x0600A47E, 0x06005054, 339, "XRL.World.Parts.Spawner::Spawn", "LOC-002996"),
+            (0x0600A486, 0x0600504E, 198, "XRL.World.Parts.SpawnVessel::Spawn", "LOC-003002"),
+            (0x0600A4C1, 0x0600504F, 162, "XRL.World.Parts.TrollKing::Spawn", "LOC-003014"),
+            (0x0600A515, 0x06005054, 435, "XRL.World.Parts.DropOnDamage::FireEvent", "LOC-003020"),
+            (0x0600A533, 0x0600504E, 406, "XRL.World.Parts.ElementalJelly::FireEvent", "LOC-003025"),
+            (0x0600A533, 0x0600504E, 1294, "XRL.World.Parts.ElementalJelly::FireEvent", "LOC-003036"),
+            (0x0600A54A, 0x0600504F, 941, "XRL.World.Parts.Engulfing::Engulf", "LOC-003049"),
+            (0x0600A559, 0x06005054, 423, "XRL.World.Parts.EngulfingClones::FireEvent", "LOC-003055"),
+            (0x0600A559, 0x06005053, 476, "XRL.World.Parts.EngulfingClones::FireEvent", "LOC-003060"),
+            (0x0600A561, 0x06005053, 374, "XRL.World.Parts.EngulfingDescends::FireEvent", "LOC-003068"),
+            (0x0600A568, 0x06005054, 256, "XRL.World.Parts.EngulfingHandOff::AttemptHandOff", "LOC-003074"),
+            (0x0600A57D, 0x0600504F, 150, "XRL.World.Parts.ExtradimensionalHunterSummoner::Summon", "LOC-003080"),
+            (0x0600A57D, 0x0600504E, 271, "XRL.World.Parts.ExtradimensionalHunterSummoner::Summon", "LOC-003086"),
+            (0x0600A59D, 0x0600504E, 351, "XRL.World.Parts.FactionRank::PromoteIfBelow", "LOC-003093"),
+            (0x0600A5D8, 0x06007802, 572, "XRL.World.Parts.GenericInventoryRestocker::PerformStock", "LOC-003102"),
+            (0x0600A640, 0x06005053, 150, "XRL.World.Parts.HeatSelfOnFreeze::FireEvent", "LOC-003120"),
+            (0x0600A731, 0x06005053, 69, "XRL.World.Parts.NephalProperties::AbsorbChords", "LOC-003152"),
+            (0x0600A765, 0x06005051, 137, "XRL.World.Parts.NoStandUp::HandleEvent", "LOC-003160"),
+            (0x0600A765, 0x0600504F, 221, "XRL.World.Parts.NoStandUp::HandleEvent", "LOC-003165"),
+            (0x0600A78F, 0x06005051, 265, "XRL.World.Parts.Pettable::Pet", "LOC-003171"),
+            (0x0600A7EE, 0x06005053, 196, "XRL.World.Parts.Rummager::CheckPickUp", "LOC-003180"),
+            (0x0600A7F3, 0x0600504E, 207, "XRL.World.Parts.RunOver::HandleEvent", "LOC-003182"),
+            (0x0600A7FC, 0x0600504E, 34, "XRL.World.Parts.RunOver::PerformCharge", "LOC-003187"),
+            (0x0600A7FC, 0x06005053, 164, "XRL.World.Parts.RunOver::PerformCharge", "LOC-003190"),
+            (0x0600A7FC, 0x06005053, 319, "XRL.World.Parts.RunOver::PerformCharge", "LOC-003196"),
+            (0x0600A7FC, 0x06005053, 663, "XRL.World.Parts.RunOver::PerformCharge", "LOC-003202"),
+            (0x0600A85F, 0x06005054, 155, "XRL.World.Parts.Sweeper::FireEvent", "LOC-003255"),
+            (0x0600A865, 0x0600504E, 176, "XRL.World.Parts.TemperatureVenting::Trigger", "LOC-003256"),
+            (0x0600A92C, 0x0600504C, 80, "XRL.World.Parts.CyberneticsCathedraBlackOpal::Activate", "LOC-003266"),
+            (0x0600A947, 0x0600504C, 52, "XRL.World.Parts.CyberneticsCathedraWhiteOpal::Activate", "LOC-003269"),
+            (0x0600A9C6, 0x0600504C, 580, "XRL.World.Parts.CyberneticsHighFidelityMatterRecompositer::HandleEvent", "LOC-003274"),
+            (0x0600A9F6, 0x0600504C, 396, "XRL.World.Parts.CyberneticsMatterRecompositer::HandleEvent", "LOC-003285"),
+            (0x0600AA92, 0x0600504F, 209, "XRL.World.Parts.CyberneticsPrecisionForceLathe::HandleEvent", "LOC-003298"),
+            (0x0600AA94, 0x0600504F, 511, "XRL.World.Parts.CyberneticsPrecisionForceLathe::ActivatePrecisionForceLathe", "LOC-003304"),
+            (0x0600AAF7, 0x0600504C, 359, "XRL.World.Parts.CyberneticsStasisEntangler::DeployToCells", "LOC-003310"),
+            (0x0600AB0D, 0x0600504C, 1198, "XRL.World.Parts.CyberneticsStasisProjector::HandleEvent", "LOC-003317"),
+            (0x0600AB0D, 0x0600504C, 1242, "XRL.World.Parts.CyberneticsStasisProjector::HandleEvent", "LOC-003322"),
+            (0x0600AD52, 0x0600504F, 955, "XRL.World.Parts.Chair::SitDown", "LOC-003415"),
+            (0x0600AD53, 0x0600504C, 131, "XRL.World.Parts.Chair::StandUp", "LOC-003417"),
+            (0x0600ADE1, 0x06005051, 904, "XRL.World.Parts.Enclosing::EnterEnclosure", "LOC-003437"),
+            (0x0600AE19, 0x06005054, 486, "XRL.World.Parts.ItemConvertor::ProcessItem", "LOC-003452"),
+            (0x0600AE19, 0x0600505A, 533, "XRL.World.Parts.ItemConvertor::ProcessItem", "LOC-003457"),
+            (0x0600AE9A, 0x06005054, 112, "XRL.World.Parts.RepairBay::ProcessItem", "LOC-003467"),
+            (0x0600AE9F, 0x0600504C, 106, "XRL.World.Parts.ReshephsCrypt::FireEvent", "LOC-003472"),
+            (0x0600AFB7, 0x0600504E, 164, "XRL.World.Parts.DeploymentGrenade::DoDetonate", "LOC-003500"),
+            (0x0600B0EB, 0x06005057, 2392, "XRL.World.Parts.Inventory::FireEvent", "LOC-003566"),
+            (0x0600B1ED, 0x06005055, 907, "XRL.World.Parts.AutomatedExternalDefibrillator::AttemptDefibrillate", "LOC-003645"),
+            (0x0600B1ED, 0x06005057, 957, "XRL.World.Parts.AutomatedExternalDefibrillator::AttemptDefibrillate", "LOC-003652"),
+            (0x0600B55D, 0x0600505A, 644, "XRL.World.Parts.InventoryItemConvertor::ProcessItem", "LOC-003876"),
+            (0x0600B686, 0x0600504E, 109, "XRL.World.Parts.NeutronFluxContainment::CheckExplosion", "LOC-003889"),
+            (0x0600B783, 0x0600504E, 102, "XRL.World.Parts.ReflectProjectiles::FireEvent", "LOC-003963"),
+            (0x0600B7B5, 0x0600504E, 41, "XRL.World.Parts.RocketSkates::EmitFlamePlume", "LOC-003982"),
+            (0x0600B80D, 0x0600504E, 71, "XRL.World.Parts.SpiralIron::PressSpiralIron", "LOC-003994"),
+            (0x0600B896, 0x0600504F, 369, "XRL.World.Parts.SwapOnHit::SwapPositions", "LOC-004014"),
+            (0x0600B9DC, 0x06005057, 2832, "XRL.World.Parts.Tonic::HandleEvent", "LOC-004119"),
+            (0x0600B9DD, 0x0600504C, 183, "XRL.World.Parts.Tonic::HandleEvent", "LOC-004125"),
+            (0x0600BA0A, 0x0600504E, 162, "XRL.World.Parts.CloneOnHit::FireEvent", "LOC-004137"),
+            (0x0600BC84, 0x06005051, 1235, "XRL.World.Parts.MissileWeapon::CalculateBulletTrajectory", "LOC-004280"),
+            (0x0600BC8C, 0x06005054, 1405, "XRL.World.Parts.MissileWeapon::FireEvent", "LOC-004350"),
+            (0x0600BC8C, 0x0600504E, 1558, "XRL.World.Parts.MissileWeapon::FireEvent", "LOC-004355"),
+            (0x0600BC8C, 0x0600504E, 1644, "XRL.World.Parts.MissileWeapon::FireEvent", "LOC-004360"),
+            (0x0600C2D6, 0x0600504C, 107, "XRL.World.Parts.Mutations::WishMutationAdd", "LOC-004458"),
+            (0x0600C33F, 0x0600504E, 178, "XRL.World.Parts.DisperseEMP::HandleEvent", "LOC-004469"),
+            (0x0600C34A, 0x06005054, 259, "XRL.World.Parts.PetEbenshabat::HandleEvent", "LOC-004471"),
+            (0x0600C35B, 0x0600504C, 185, "XRL.World.Parts.PetFrondzie::taunt", "LOC-004477"),
+            (0x0600C35B, 0x0600504C, 285, "XRL.World.Parts.PetFrondzie::taunt", "LOC-004482"),
+            (0x0600C379, 0x0600504E, 115, "XRL.World.Parts.LightDimmer::Tick", "LOC-004491"),
+            (0x0600C379, 0x0600504E, 158, "XRL.World.Parts.LightDimmer::Tick", "LOC-004492"),
+            (0x0600C3BC, 0x0600504E, 144, "XRL.World.Parts.AmbientPowerReceiver::HandleEvent", "LOC-004506"),
+            (0x0600C3BC, 0x0600504E, 235, "XRL.World.Parts.AmbientPowerReceiver::HandleEvent", "LOC-004513"),
+            (0x0600C405, 0x0600504E, 109, "XRL.World.Parts.Capacitor::HandleEvent", "LOC-004518"),
+            (0x0600C4D1, 0x0600504E, 27, "XRL.World.Parts.FusionReactor::Explode", "LOC-004549"),
+            (0x0600C5E5, 0x0600504F, 85, "XRL.World.Parts.PowerSwitch::TryPowerSwitchOn", "LOC-004560"),
+            (0x0600C5E6, 0x0600504F, 85, "XRL.World.Parts.PowerSwitch::TryPowerSwitchOff", "LOC-004568"),
+            (0x0600C5EB, 0x0600504F, 104, "XRL.World.Parts.RemotePowerSwitch::HandleEvent", "LOC-004576"),
+            (0x0600C5EB, 0x0600504F, 441, "XRL.World.Parts.RemotePowerSwitch::HandleEvent", "LOC-004584"),
+            (0x0600C679, 0x0600504E, 157, "XRL.World.Parts.ForcefieldMaterial::HandleEvent", "LOC-004605"),
+            (0x0600C6A6, 0x0600504E, 136, "XRL.World.Parts.Hidden::RevealInternal", "LOC-004610"),
+            (0x0600C6A7, 0x0600504E, 128, "XRL.World.Parts.Hidden::HideInternal", "LOC-004615"),
+            (0x0600C713, 0x0600504E, 381, "XRL.World.Parts.Robot::FireEvent", "LOC-004620"),
+            (0x0600C8BD, 0x0600504E, 211, "XRL.World.Parts.LongBladesCore::ChangeStance", "LOC-004853"),
+            (0x0600C8BE, 0x06005053, 1112, "XRL.World.Parts.LongBladesCore::FireEvent", "LOC-004865"),
+            (0x0600C8BE, 0x06005053, 1806, "XRL.World.Parts.LongBladesCore::FireEvent", "LOC-004876"),
+            (0x0600C8BE, 0x06005053, 2284, "XRL.World.Parts.LongBladesCore::FireEvent", "LOC-004885"),
+            (0x0600C8BE, 0x06005053, 3950, "XRL.World.Parts.LongBladesCore::FireEvent", "LOC-004900"),
+            (0x0600C8EA, 0x0600504C, 191, "XRL.World.Parts.Skills::WishSkillAll", "LOC-004911"),
+            (0x0600C8EB, 0x0600504C, 117, "XRL.World.Parts.Skills::WishSkillAdd", "LOC-004916"),
+            (0x0600C92A, 0x06005051, 97, "XRL.World.Parts.Tinkering_Mine::AttemptArm", "LOC-004921"),
+            (0x0600C92B, 0x06005051, 239, "XRL.World.Parts.Tinkering_Mine::AttemptLay", "LOC-004926"),
+            (0x0600C92C, 0x06005051, 744, "XRL.World.Parts.Tinkering_Mine::AttemptDisarm", "LOC-004932"),
+            (0x0600CF50, 0x0600504C, 172, "XRL.World.Parts.Skill.Axe_Berserk::FireEvent", "LOC-005247"),
+            (0x0600CFEB, 0x0600504C, 494, "XRL.World.Parts.Skill.Cudgel_Bludgeon::FireEvent", "LOC-005313"),
+            (0x0600CFFA, 0x06005053, 347, "XRL.World.Parts.Skill.Cudgel_Conk::PerformConk", "LOC-005320"),
+            (0x0600D01D, 0x0600504F, 700, "XRL.World.Parts.Skill.Cudgel_Slam::Cast", "LOC-005323"),
+            (0x0600D01D, 0x06005053, 1293, "XRL.World.Parts.Skill.Cudgel_Slam::Cast", "LOC-005331"),
+            (0x0600D01D, 0x0600504C, 1325, "XRL.World.Parts.Skill.Cudgel_Slam::Cast", "LOC-005337"),
+            (0x0600D01D, 0x06005053, 1778, "XRL.World.Parts.Skill.Cudgel_Slam::Cast", "LOC-005343"),
+            (0x0600D01D, 0x0600504C, 1810, "XRL.World.Parts.Skill.Cudgel_Slam::Cast", "LOC-005349"),
+            (0x0600D01D, 0x06005053, 1995, "XRL.World.Parts.Skill.Cudgel_Slam::Cast", "LOC-005354"),
+            (0x0600D01F, 0x0600504C, 380, "XRL.World.Parts.Skill.Cudgel_Slam::Slam", "LOC-005361"),
+            (0x0600D01F, 0x0600504C, 738, "XRL.World.Parts.Skill.Cudgel_Slam::Slam", "LOC-005365"),
+            (0x0600D0DA, 0x0600504F, 545, "XRL.World.Parts.Skill.Persuasion_Berate::ApplyBerate", "LOC-005394"),
+            (0x0600D0DA, 0x06005051, 662, "XRL.World.Parts.Skill.Persuasion_Berate::ApplyBerate", "LOC-005400"),
+            (0x0600D0DA, 0x0600504F, 730, "XRL.World.Parts.Skill.Persuasion_Berate::ApplyBerate", "LOC-005405"),
+            (0x0600D0ED, 0x0600504C, 91, "XRL.World.Parts.Skill.Persuasion_Intimidate::ApplyIntimidate", "LOC-005411"),
+            (0x0600D0EE, 0x0600504C, 87, "XRL.World.Parts.Skill.Persuasion_Intimidate::Terrify", "LOC-005413"),
+            (0x0600D0FB, 0x0600504E, 195, "XRL.World.Parts.Skill.Persuasion_MenacingStare::ApplyStare", "LOC-005418"),
+            (0x0600D0FB, 0x06005053, 250, "XRL.World.Parts.Skill.Persuasion_MenacingStare::ApplyStare", "LOC-005420"),
+            (0x0600D1E0, 0x06005053, 278, "XRL.World.Parts.Skill.Shield_Slam::Slam", "LOC-005477"),
+            (0x0600D1E0, 0x06005059, 385, "XRL.World.Parts.Skill.Shield_Slam::Slam", "LOC-005483"),
+            (0x0600D1E0, 0x06005059, 651, "XRL.World.Parts.Skill.Shield_Slam::Slam", "LOC-005493"),
+            (0x0600D2CC, 0x06005054, 1278, "XRL.World.Parts.Skill.Tactics_Charge::PerformCharge", "LOC-005523"),
+            (0x0600D2CC, 0x06005053, 1839, "XRL.World.Parts.Skill.Tactics_Charge::PerformCharge", "LOC-005528"),
+            (0x0600D2CC, 0x06005053, 1896, "XRL.World.Parts.Skill.Tactics_Charge::PerformCharge", "LOC-005534"),
+            (0x0600D2CC, 0x06005053, 1953, "XRL.World.Parts.Skill.Tactics_Charge::PerformCharge", "LOC-005540"),
+            (0x0600D2CC, 0x06005054, 2046, "XRL.World.Parts.Skill.Tactics_Charge::PerformCharge", "LOC-005546"),
+            (0x0600D2CC, 0x0600504E, 2110, "XRL.World.Parts.Skill.Tactics_Charge::PerformCharge", "LOC-005551"),
+            (0x0600D2DB, 0x0600504F, 720, "XRL.World.Parts.Skill.Tactics_DeathFromAbove::PerformDeathFromAbove", "LOC-005556"),
+            (0x0600D2E7, 0x06005053, 805, "XRL.World.Parts.Skill.Tactics_Juke::HandleEvent", "LOC-005562"),
+            (0x0600D2E7, 0x0600504E, 1024, "XRL.World.Parts.Skill.Tactics_Juke::HandleEvent", "LOC-005568"),
+            (0x0600D30E, 0x06005054, 374, "XRL.World.Parts.Skill.Tinkering_DeployTurret::FireEvent", "LOC-005583"),
+            (0x0600D333, 0x06005054, 602, "XRL.World.Parts.Skill.Tinkering_LayMine::AttemptLayMine", "LOC-005594"),
+            (0x0600D333, 0x0600504E, 636, "XRL.World.Parts.Skill.Tinkering_LayMine::AttemptLayMine", "LOC-005599"),
+            (0x0600D348, 0x0600504F, 82, "XRL.World.Parts.Skill.Tinkering_Repair::RepairResultCriticalFailure", "LOC-005609"),
+            (0x0600D59A, 0x0600504E, 161, "XRL.World.Parts.Mutation.LeyShifting::HandleEvent", "LOC-005713"),
+            (0x0600D723, 0x0600504E, 316, "XRL.World.Parts.Mutation.AcidSlimeGlands::FireEvent", "LOC-005854"),
+            (0x0600D757, 0x0600504C, 324, "XRL.World.Parts.Mutation.BreatherBase::Cast", "LOC-005862"),
+            (0x0600D757, 0x0600504C, 383, "XRL.World.Parts.Mutation.BreatherBase::Cast", "LOC-005867"),
+            (0x0600D7DC, 0x0600504E, 179, "XRL.World.Parts.Mutation.Decarbonizer::HandleEvent", "LOC-005882"),
+            (0x0600D7EB, 0x0600504E, 618, "XRL.World.Parts.Mutation.Decarbonizer::fireBeam", "LOC-005887"),
+            (0x0600D814, 0x0600504E, 140, "XRL.World.Parts.Mutation.FearAura::HandleEvent", "LOC-005894"),
+            (0x0600D82F, 0x06005051, 402, "XRL.World.Parts.Mutation.IDelayedLineMutation::Refract", "LOC-005900"),
+            (0x0600D83A, 0x06005054, 150, "XRL.World.Parts.Mutation.IDelayedLineMutation::HandleEvent", "LOC-005905"),
+            (0x0600D85C, 0x06005053, 117, "XRL.World.Parts.Mutation.Interdiction::BeginInterdiction", "LOC-005916"),
+            (0x0600D886, 0x06005053, 252, "XRL.World.Parts.Mutation.IrisdualBeam::InflictDamage", "LOC-005922"),
+            (0x0600D88B, 0x06005051, 218, "XRL.World.Parts.Mutation.IrisdualBeam::Refract", "LOC-005928"),
+            (0x0600D88E, 0x0600504E, 147, "XRL.World.Parts.Mutation.IrisdualBeam::HandleEvent", "LOC-005933"),
+            (0x0600D8AE, 0x0600504C, 137, "XRL.World.Parts.Mutation.MagneticPulse::EmitMagneticPulse", "LOC-005938"),
+            (0x0600D8C3, 0x0600504E, 95, "XRL.World.Parts.Mutation.MultiHorns::PerformCharge", "LOC-005947"),
+            (0x0600D8C3, 0x06005053, 284, "XRL.World.Parts.Mutation.MultiHorns::PerformCharge", "LOC-005950"),
+            (0x0600D8C3, 0x06005053, 539, "XRL.World.Parts.Mutation.MultiHorns::PerformCharge", "LOC-005956"),
+            (0x0600D8C3, 0x06005053, 750, "XRL.World.Parts.Mutation.MultiHorns::PerformCharge", "LOC-005962"),
+            (0x0600D8C3, 0x06005053, 1004, "XRL.World.Parts.Mutation.MultiHorns::PerformCharge", "LOC-005968"),
+            (0x0600D8C3, 0x0600504C, 1530, "XRL.World.Parts.Mutation.MultiHorns::PerformCharge", "LOC-005974"),
+            (0x0600D8C8, 0x0600504E, 461, "XRL.World.Parts.Mutation.MultiHorns::FireEvent", "LOC-005979"),
+            (0x0600D8E2, 0x0600504E, 61, "XRL.World.Parts.Mutation.QuantumFugue::Cohere", "LOC-005984"),
+            (0x0600D8F0, 0x0600504E, 859, "XRL.World.Parts.Mutation.SlogGlands::FireEvent", "LOC-005992"),
+            (0x0600D8FA, 0x0600504E, 218, "XRL.World.Parts.Mutation.SpiderWebs::HandleEvent", "LOC-005997"),
+            (0x0600D920, 0x0600504F, 984, "XRL.World.Parts.Mutation.StickyTongue::HarpoonNearest", "LOC-006001"),
+            (0x0600D920, 0x06005051, 1084, "XRL.World.Parts.Mutation.StickyTongue::HarpoonNearest", "LOC-006007"),
+            (0x0600D920, 0x06005051, 1160, "XRL.World.Parts.Mutation.StickyTongue::HarpoonNearest", "LOC-006012"),
+            (0x0600D940, 0x0600504E, 183, "XRL.World.Parts.Mutation.WaveformWorm::FireEvent", "LOC-006017"),
+            (0x0600D980, 0x0600504E, 284, "XRL.World.Parts.Mutation.BurrowingClaws::FireEvent", "LOC-006023"),
+            (0x0600D980, 0x0600504E, 576, "XRL.World.Parts.Mutation.BurrowingClaws::FireEvent", "LOC-006029"),
+            (0x0600D9E8, 0x06005053, 604, "XRL.World.Parts.Mutation.ElectricalGeneration::HandleEvent", "LOC-006073"),
+            (0x0600DA38, 0x0600504C, 437, "XRL.World.Parts.Mutation.FreezeBreath::FireEvent", "LOC-006114"),
+            (0x0600DA65, 0x0600504C, 154, "XRL.World.Parts.Mutation.FrostWebs::FrostWeb", "LOC-006128"),
+            (0x0600DB2F, 0x0600504E, 301, "XRL.World.Parts.Mutation.LiquidSpitter::HandleEvent", "LOC-006148"),
         };
         internal static readonly (int Caller, int Destination, int Offset, string Name, string Loc)[] ReleaseRules =
         {
-            (0x06008A72, 0x06004981, 115, "XRL.World.Effects.LatchedOnto::Expired", "LOC-002105"),
-            (0x06008A72, 0x06004981, 237, "XRL.World.Effects.LatchedOnto::Expired", "LOC-002106"),
+            (0x060093A1, 0x0600501D, 115, "XRL.World.Effects.LatchedOnto::Expired", "LOC-002105"),
+            (0x060093A1, 0x0600501D, 237, "XRL.World.Effects.LatchedOnto::Expired", "LOC-002106"),
         };
     }
 }
@@ -13876,29 +13876,29 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     {
         private static readonly (int Token, string Loc, string Source)[] Archive = new[]
         {
-            (0x0600C328, "LOC-005245", "You must have an axe equipped in your primary hand to go berserk."),
-            (0x0600C328, "LOC-005246", "You can't go berserk until Dismember is off cooldown."),
-            (0x0600C401, "LOC-005368", "You must have a cudgel equipped in your primary hand to demolish things."),
-            (0x0600C401, "LOC-005369", "You can't Demolish until Slam is off cooldown."),
-            (0x0600C8D1, "LOC-005712", "You cannot do that here."),
-            (0x0600CA3A, "LOC-005853", "That is out of range! (8 squares)"),
-            (0x0600CACC, "LOC-005878", "You are already burrowed."),
-            (0x0600CC0F, "LOC-005989", "Your bilge sphincter is missing."),
-            (0x0600CC0F, "LOC-005990", "There is no liquid here for you to spew."),
-            (0x0600CC0F, "LOC-005991", "That is out of range! (10 squares)"),
-            (0x0600CC3A, "LOC-006000", "There are no creatures in range."),
-            (0x0600CD67, "LOC-006133", "That is out of range! (12 squares)"),
-            (0x06009CC4, "LOC-013741", "Use which recoiler?"),
-            (0x06008ADE, "LOC-011120", "You are lost!"),
-            (0x06008964, "LOC-014638", "You can't fly right now."),
-            (0x06008B62, "LOC-014639", "You can't fly while overburdened."),
-            (0x06008E4B, "LOC-014643", "You cannot do that while swimming."),
-            (0x06008F07, "LOC-014644", "You cannot do that while wading."),
-            (0x0600C4AC, "LOC-014745", "You cannot berate without a tongue."),
-            (0x0600CBE7, "LOC-014792", "You can't do that here."),
-            (0x06008B71, "LOC-014640", "You are paralyzed!"),
+            (0x0600CF50, "LOC-005245", "You must have an axe equipped in your primary hand to go berserk."),
+            (0x0600CF50, "LOC-005246", "You can't go berserk until Dismember is off cooldown."),
+            (0x0600D02C, "LOC-005368", "You must have a cudgel equipped in your primary hand to demolish things."),
+            (0x0600D02C, "LOC-005369", "You can't Demolish until Slam is off cooldown."),
+            (0x0600D59A, "LOC-005712", "You cannot do that here."),
+            (0x0600D723, "LOC-005853", "That is out of range! (8 squares)"),
+            (0x0600D7AA, "LOC-005878", "You are already burrowed."),
+            (0x0600D8F0, "LOC-005989", "Your bilge sphincter is missing."),
+            (0x0600D8F0, "LOC-005990", "There is no liquid here for you to spew."),
+            (0x0600D8F0, "LOC-005991", "That is out of range! (10 squares)"),
+            (0x0600D920, "LOC-006000", "There are no creatures in range."),
+            (0x0600DA66, "LOC-006133", "That is out of range! (12 squares)"),
+            (0x0600A7D7, "LOC-013741", "Use which recoiler?"),
+            (0x0600940F, "LOC-011120", "You are lost!"),
+            (0x06009293, "LOC-014638", "You can't fly right now."),
+            (0x06009493, "LOC-014639", "You can't fly while overburdened."),
+            (0x060097AA, "LOC-014643", "You cannot do that while swimming."),
+            (0x06009866, "LOC-014644", "You cannot do that while wading."),
+            (0x0600D0D8, "LOC-014745", "You cannot berate without a tongue."),
+            (0x0600D8C8, "LOC-014792", "You can't do that here."),
+            (0x060094A2, "LOC-014640", "You are paralyzed!"),
         };
-        private static readonly int[] SelfTargetTokens = { 0x0600CA70, 0x0600CD37 };
+        private static readonly int[] SelfTargetTokens = { 0x0600D757, 0x0600DA38 };
     }
 }
 
@@ -23270,7 +23270,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static bool Prepare(MethodBase original) => original != null || TargetMethod() != null;
 
         private static MethodBase TargetMethod()
-            => FixedNoticePatch.FindCaller(0x06005ED0, "XRL.World.GameObject::Move");
+            => FixedNoticePatch.FindCaller(0x060066F1, "XRL.World.GameObject::Move");
 
         private static string Instruction(string direction)
         {
@@ -23383,7 +23383,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
         private static bool Prepare(MethodBase original) => original != null || TargetMethod() != null;
 
-        private static MethodBase TargetMethod() => FixedNoticePatch.FindCaller(0x06005ED0, "XRL.World.GameObject::Move");
+        private static MethodBase TargetMethod() => FixedNoticePatch.FindCaller(0x060066F1, "XRL.World.GameObject::Move");
 
         internal static string Failure(string raw) => ClassicInterfaceText.Find(Scope, raw) ?? raw;
 
@@ -23481,9 +23481,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class PreparedMovementPatch
     {
         private const string Scope = "QudL10n.ItemEquipment.PreparedMovement";
-        private const int Inspection = 0x06009D0A;
-        private const int Prepare = 0x06009D0D;
-        private const int Threat = 0x06009D0F;
+        private const int Inspection = 0x0600A81D;
+        private const int Prepare = 0x0600A820;
+        private const int Threat = 0x0600A822;
 
         // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
         [HarmonyPrepare]
@@ -26039,7 +26039,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             yield return AccessTools.DeclaredMethod(typeof(Mutations), nameof(Mutations.WishMutation));
             yield return AccessTools.DeclaredMethod(typeof(DanceRitualOpponent), nameof(DanceRitualOpponent.HandleEvent), new[] { typeof(BeforeAITakingActionEvent) });
             yield return AccessTools.DeclaredMethod(typeof(AchievementManager.AchievementWishes), nameof(AchievementManager.AchievementWishes.DebugUnlockAnyAchievement));
-            yield return FixedNoticePatch.FindCaller(0x0600F2AE, "XRL.World.Capabilities.AutoAct+<>c::<ResetAutoexploreProperties>b__79_0");
+            yield return FixedNoticePatch.FindCaller(0x06010455, "XRL.World.Capabilities.AutoAct+<>c::<ResetAutoexploreProperties>b__79_0");
         }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
@@ -30368,22 +30368,22 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     {
         internal static readonly SpiceDisplayRule[] Entries =
         {
-            new SpiceDisplayRule(0x06004482, 0x06002112, 0x0052, false, "XRL.Annals.Abdicate::Generate", "PANEL-06004482-0052", "LOC-017076", "spice.instancesOf.sultanKnownFor.!random"),
-            new SpiceDisplayRule(0x06004482, 0x06002112, 0x0125, false, "XRL.Annals.Abdicate::Generate", "PANEL-06004482-0125", "LOC-017077", "spice.instancesOf.afterTumultuousYears.!random"),
-            new SpiceDisplayRule(0x06004482, 0x06002112, 0x013B, false, "XRL.Annals.Abdicate::Generate", "PANEL-06004482-013B", "LOC-017078", "spice.instancesOf.countered.!random"),
-            new SpiceDisplayRule(0x06004495, 0x06002112, 0x0282, false, "XRL.Annals.ChallengeSultan::Generate", "PANEL-06004495-0282", "LOC-017940", "spice.elements.entity@elements[random].practices.!random"),
-            new SpiceDisplayRule(0x0600449B, 0x06002112, 0x00AD, false, "XRL.Annals.CorruptAdministrator::Generate", "PANEL-0600449B-00AD", "LOC-017942", "spice.elements.entity@elements[random].practices.!random"),
-            new SpiceDisplayRule(0x060044AE, 0x06002112, 0x0410, false, "XRL.Annals.Marry::Generate", "PANEL-060044AE-0410", "LOC-017949", "spice.elements.$element.weddingConditions.!random"),
-            new SpiceDisplayRule(0x060044B1, 0x06002112, 0x02AB, false, "XRL.Annals.MeetFaction::Generate", "PANEL-060044B1-02AB", "LOC-017950", "spice.professions.entity@profession.actions.!random"),
-            new SpiceDisplayRule(0x0600BC5E, 0x0600213C, 0x004C, true, "XRL.World.Parts.Campfire::CookPresetMeal", "PANEL-0600BC5E-004C", "LOC-019644", "spice.cooking.ate.!random"),
-            new SpiceDisplayRule(0x0600BC61, 0x0600213C, 0x07C0, true, "XRL.World.Parts.Campfire::CookFromIngredients", "PANEL-0600BC61-07C0", "LOC-019645", "spice.cooking.ate.!random"),
-            new SpiceDisplayRule(0x0600BC61, 0x0600213C, 0x07F6, true, "XRL.World.Parts.Campfire::CookFromIngredients", "PANEL-0600BC61-07F6", "LOC-019646", "spice.cooking.ate.!random"),
-            new SpiceDisplayRule(0x0600BC61, 0x0600213C, 0x0C0A, true, "XRL.World.Parts.Campfire::CookFromIngredients", "PANEL-0600BC61-0C0A", "LOC-019647", "spice.cooking.ate.!random"),
-            new SpiceDisplayRule(0x0600BC61, 0x0600213C, 0x0C40, true, "XRL.World.Parts.Campfire::CookFromIngredients", "PANEL-0600BC61-0C40", "LOC-019648", "spice.cooking.ate.!random"),
-            new SpiceDisplayRule(0x0600BC61, 0x0600213C, 0x0D4D, true, "XRL.World.Parts.Campfire::CookFromIngredients", "PANEL-0600BC61-0D4D", "LOC-019649", "spice.cooking.ate.!random"),
-            new SpiceDisplayRule(0x0600BC61, 0x0600213C, 0x0D89, true, "XRL.World.Parts.Campfire::CookFromIngredients", "PANEL-0600BC61-0D89", "LOC-019650", "spice.cooking.ate.!random"),
-            new SpiceDisplayRule(0x0600BC62, 0x0600213C, 0x0616, true, "XRL.World.Parts.Campfire::CookFromRecipe", "PANEL-0600BC62-0616", "LOC-019651", "spice.cooking.ate.!random"),
-            new SpiceDisplayRule(0x0600BC62, 0x0600213C, 0x0652, true, "XRL.World.Parts.Campfire::CookFromRecipe", "PANEL-0600BC62-0652", "LOC-019652", "spice.cooking.ate.!random"),
+            new SpiceDisplayRule(0x0600472D, 0x06002148, 0x0052, false, "XRL.Annals.Abdicate::Generate", "PANEL-06004482-0052", "LOC-017076", "spice.instancesOf.sultanKnownFor.!random"),
+            new SpiceDisplayRule(0x0600472D, 0x06002148, 0x0125, false, "XRL.Annals.Abdicate::Generate", "PANEL-06004482-0125", "LOC-017077", "spice.instancesOf.afterTumultuousYears.!random"),
+            new SpiceDisplayRule(0x0600472D, 0x06002148, 0x013B, false, "XRL.Annals.Abdicate::Generate", "PANEL-06004482-013B", "LOC-017078", "spice.instancesOf.countered.!random"),
+            new SpiceDisplayRule(0x06004740, 0x06002148, 0x0282, false, "XRL.Annals.ChallengeSultan::Generate", "PANEL-06004495-0282", "LOC-017940", "spice.elements.entity@elements[random].practices.!random"),
+            new SpiceDisplayRule(0x06004746, 0x06002148, 0x00AD, false, "XRL.Annals.CorruptAdministrator::Generate", "PANEL-0600449B-00AD", "LOC-017942", "spice.elements.entity@elements[random].practices.!random"),
+            new SpiceDisplayRule(0x06004759, 0x06002148, 0x0410, false, "XRL.Annals.Marry::Generate", "PANEL-060044AE-0410", "LOC-017949", "spice.elements.$element.weddingConditions.!random"),
+            new SpiceDisplayRule(0x0600475C, 0x06002148, 0x02AB, false, "XRL.Annals.MeetFaction::Generate", "PANEL-060044B1-02AB", "LOC-017950", "spice.professions.entity@profession.actions.!random"),
+            new SpiceDisplayRule(0x0600C859, 0x06002172, 0x004C, true, "XRL.World.Parts.Campfire::CookPresetMeal", "PANEL-0600BC5E-004C", "LOC-019644", "spice.cooking.ate.!random"),
+            new SpiceDisplayRule(0x0600C85C, 0x06002172, 0x07C0, true, "XRL.World.Parts.Campfire::CookFromIngredients", "PANEL-0600BC61-07C0", "LOC-019645", "spice.cooking.ate.!random"),
+            new SpiceDisplayRule(0x0600C85C, 0x06002172, 0x07F6, true, "XRL.World.Parts.Campfire::CookFromIngredients", "PANEL-0600BC61-07F6", "LOC-019646", "spice.cooking.ate.!random"),
+            new SpiceDisplayRule(0x0600C85C, 0x06002172, 0x0C0A, true, "XRL.World.Parts.Campfire::CookFromIngredients", "PANEL-0600BC61-0C0A", "LOC-019647", "spice.cooking.ate.!random"),
+            new SpiceDisplayRule(0x0600C85C, 0x06002172, 0x0C40, true, "XRL.World.Parts.Campfire::CookFromIngredients", "PANEL-0600BC61-0C40", "LOC-019648", "spice.cooking.ate.!random"),
+            new SpiceDisplayRule(0x0600C85C, 0x06002172, 0x0D4D, true, "XRL.World.Parts.Campfire::CookFromIngredients", "PANEL-0600BC61-0D4D", "LOC-019649", "spice.cooking.ate.!random"),
+            new SpiceDisplayRule(0x0600C85C, 0x06002172, 0x0D89, true, "XRL.World.Parts.Campfire::CookFromIngredients", "PANEL-0600BC61-0D89", "LOC-019650", "spice.cooking.ate.!random"),
+            new SpiceDisplayRule(0x0600C85D, 0x06002172, 0x0616, true, "XRL.World.Parts.Campfire::CookFromRecipe", "PANEL-0600BC62-0616", "LOC-019651", "spice.cooking.ate.!random"),
+            new SpiceDisplayRule(0x0600C85D, 0x06002172, 0x0652, true, "XRL.World.Parts.Campfire::CookFromRecipe", "PANEL-0600BC62-0652", "LOC-019652", "spice.cooking.ate.!random"),
         };
     }
 }
@@ -31056,47 +31056,47 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class StatusFeedbackPatch
     {
         private const string Scope = "QudL10n.Character.StatusFeedback";
-        private const int Cripple = 0x0600877F;
-        private const int EngulfedMovement = 0x060088B8;
-        private const int EngulfedPosture = 0x060088BF;
-        private const int ParalyzedPopup = 0x06008B77;
-        private const int SphynxExpiry = 0x06008D9C;
-        private const int SwimmingTag = 0x06008E4E;
-        private const int WadingTag = 0x06008F0A;
-        private const int RustedApply = 0x06008C82;
-        private const int RustedNameTag = 0x06008C85;
-        private const int RustedEquip = 0x06008C8A;
-        private const int RealityContest = 0x06008C19;
+        private const int Cripple = 0x060090A7;
+        private const int EngulfedMovement = 0x060091E2;
+        private const int EngulfedPosture = 0x060091E9;
+        private const int ParalyzedPopup = 0x060094A8;
+        private const int SphynxExpiry = 0x060096EF;
+        private const int SwimmingTag = 0x060097AD;
+        private const int WadingTag = 0x06009869;
+        private const int RustedApply = 0x060095BE;
+        private const int RustedNameTag = 0x060095C1;
+        private const int RustedEquip = 0x060095C6;
+        private const int RealityContest = 0x0600954D;
         private const string RealityContestScope = "QudL10n.LOC-002262";
         private const string ChanceKey = "{{=chanceColor=|=chanceText=%}}=chanceColor=";
         private static readonly Regex ContestChance = new(@"\{\{(?<color>&[A-Za-z])\|(?<chance>[0-9]+)%\}\}\k<color>",
             RegexOptions.CultureInvariant);
-        private const int ShatterArmor = 0x06008D10;
-        private const int ShatterMentalArmor = 0x06008D25;
-        private const int ShatteredArmor = 0x06008D3B;
-        private const int CrackedNameTag = 0x06008D3F;
+        private const int ShatterArmor = 0x0600964C;
+        private const int ShatterMentalArmor = 0x06009661;
+        private const int ShatteredArmor = 0x06009677;
+        private const int CrackedNameTag = 0x0600967B;
         private static readonly (int Method, string Caller, int Offset, string Raw)[] DisplaySites = {
             (Cripple, "XRL.World.Effects.Cripple::Apply", 0x005A, "*crippled*"),
             (Cripple, "XRL.World.Effects.Cripple::Apply", 0x009C, "*crippled*"),
-            (0x06008B1E, "XRL.World.Effects.MobilityImpaired::Apply", 0x0049, "*mobility impaired*"),
-            (0x06008B5F, "XRL.World.Effects.Overburdened::Apply", 0x002D, "*overburdened*"),
-            (0x06008B6C, "XRL.World.Effects.Paralyzed::Apply", 0x007C, "*paralyzed*"),
+            (0x0600944F, "XRL.World.Effects.MobilityImpaired::Apply", 0x0049, "*mobility impaired*"),
+            (0x06009490, "XRL.World.Effects.Overburdened::Apply", 0x002D, "*overburdened*"),
+            (0x0600949D, "XRL.World.Effects.Paralyzed::Apply", 0x007C, "*paralyzed*"),
             (ParalyzedPopup, "XRL.World.Effects.Paralyzed::FireEvent", 0x007C, "You are {{C|paralyzed}}!"),
             (SphynxExpiry, "XRL.World.Effects.SphynxSalt_Tonic::Remove", 0x0025,
                 "Your {{sphynx|sphynx}} {{Y|salt}} is about to run out. Would you like to return to the start of your vision?"),
             (SwimmingTag, "XRL.World.Effects.Swimming::HandleEvent", 0x001F, "{{y|[{{B|swimming}}]}}"),
             (WadingTag, "XRL.World.Effects.Wading::HandleEvent", 0x001F, "{{y|[{{B|wading}}]}}"),
-            (0x06008BD8, "XRL.World.Effects.Prone::Apply", 0x010D, "*knocked prone*"),
+            (0x0600950B, "XRL.World.Effects.Prone::Apply", 0x010D, "*knocked prone*"),
             (RustedNameTag, "XRL.World.Effects.Rusted::HandleEvent", 0x0008, "[{{r|rusted}}]"),
-            (0x06008CA5, "XRL.World.Effects.Scintillating::Apply", 0x0055, "*scintillating*"),
+            (0x060095E1, "XRL.World.Effects.Scintillating::Apply", 0x0055, "*scintillating*"),
             (CrackedNameTag, "XRL.World.Effects.ShatteredArmor::HandleEvent", 0x000F, "[{{r|cracked}}]"),
-            (0x06008E08, "XRL.World.Effects.Stun::Apply", 0x00B8, "*stunned*"),
-            (0x06008E0D, "XRL.World.Effects.Stun::HandleEvent", 0x006C, "*made save vs. stun*"),
-            (0x06008E0D, "XRL.World.Effects.Stun::HandleEvent", 0x00EA, "*remains stunned*"),
-            (0x06008E1E, "XRL.World.Effects.StunGasStun::FireEvent", 0x009E, "*stunned*"),
-            (0x06008E3B, "XRL.World.Effects.Suppressed::Apply", 0x0081, "*suppressed*"),
-            (0x06008E5B, "XRL.World.Effects.SynapseSnap::Apply", 0x0013, "*synapse snap*"),
-            (0x06008E5C, "XRL.World.Effects.SynapseSnap::Remove", 0x0013, "*synapse snap wore off*"),
+            (0x0600975D, "XRL.World.Effects.Stun::Apply", 0x00B8, "*stunned*"),
+            (0x06009762, "XRL.World.Effects.Stun::HandleEvent", 0x006C, "*made save vs. stun*"),
+            (0x06009762, "XRL.World.Effects.Stun::HandleEvent", 0x00EA, "*remains stunned*"),
+            (0x06009773, "XRL.World.Effects.StunGasStun::FireEvent", 0x009E, "*stunned*"),
+            (0x0600979A, "XRL.World.Effects.Suppressed::Apply", 0x0081, "*suppressed*"),
+            (0x060097BA, "XRL.World.Effects.SynapseSnap::Apply", 0x0013, "*synapse snap*"),
+            (0x060097BB, "XRL.World.Effects.SynapseSnap::Remove", 0x0013, "*synapse snap wore off*"),
         };
 
         private static readonly (int Method, string Caller, int Offset, int ConcatOffset, string Prefix, string Suffix, string Key)[] CaptionSites = {
@@ -31315,12 +31315,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class ContainmentFeedbackPatch
     {
         private const string Scope = "QudL10n.Character.ContainmentFeedback";
-        private const int Enter = 0x0600A2D4;
-        private const int Exit = 0x0600A2D5;
-        private const int ExitBlocked = 0x0600A2D6;
-        private const int Engulf = 0x06009A69;
-        private const int EnclosedTag = 0x060088A3;
-        private const int EngulfedTag = 0x060088BB;
+        private const int Enter = 0x0600ADE1;
+        private const int Exit = 0x0600ADE2;
+        private const int ExitBlocked = 0x0600ADE3;
+        private const int Engulf = 0x0600A54A;
+        private const int EnclosedTag = 0x060091CD;
+        private const int EngulfedTag = 0x060091E5;
         private const int None = -1;
         private const int Player = -2;
         private const int SubjectWithVerb = -3;
@@ -33665,9 +33665,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class MeleeAbilityNoticePatch
     {
         private const string Scope = "QudL10n.RightPanelLog.MeleeAbility";
-        private const int ShieldSlam = 0x0600C5A0;
-        private const int ShieldTarget = 0x0600C5A1;
-        private const int CudgelSlam = 0x0600C3F2;
+        private const int ShieldSlam = 0x0600D1E0;
+        private const int ShieldTarget = 0x0600D1E1;
+        private const int CudgelSlam = 0x0600D01D;
         private static readonly (int Method, int Offset, int Arity, string Anchor, string Key)[] Sites = {
             (ShieldSlam, 0x01AC, 0, "*resisted*", "Resisted"),
             (ShieldSlam, 0x0206, 2, " your shield slam.", "ResistTarget"),
@@ -35720,10 +35720,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private const string Scope = "QudL10n.ItemEquipment.Crafting.Deployment";
         private const string TurretScope = "QudL10n.LOC-005583";
         private const string DisarmScope = "QudL10n.ItemEquipment.Crafting.Disarm";
-        private const int Skill = 0x0600C692;
-        private const int Existing = 0x0600BD23;
-        private const int Turret = 0x0600C66D;
-        private const int Disarm = 0x0600BD24;
+        private const int Skill = 0x0600D333;
+        private const int Existing = 0x0600C92B;
+        private const int Turret = 0x0600D30E;
+        private const int Disarm = 0x0600C92C;
         private const string Direction = "Lay Mine";
         private const string Invalid = "You can't deploy there!";
         private static readonly (int Method, int Offset, string Raw)[] Sites = {
@@ -36102,13 +36102,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal const string Infection = "QudL10nFungusInfectionBlueprint";
         internal static readonly (Type Owner, int Token, string Adjective, string Scope)[] Sources =
         {
-            (typeof(FungusColonizedTemplate), 0x06007079, "fungus-ridden", "QudL10n.LOC-012035"),
-            (typeof(AgolgotColumn), 0x060071C0, "rank", "QudL10n.LOC-012044"),
-            (typeof(BethsaidaColumn), 0x060071C7, "conjoined", "QudL10n.LOC-012045"),
-            (typeof(QasQonLair), 0x060071EF, "dazzling", "QudL10n.LOC-012047"),
-            (typeof(QasQonLair), 0x060071EF, "polarized", "QudL10n.LOC-012047"),
-            (typeof(QasQonLair), 0x060071EF, "cryptic", "QudL10n.LOC-012047"),
-            (typeof(RermadonLair), 0x060071FC, "plasmatic", "QudL10n.LOC-012050"),
+            (typeof(FungusColonizedTemplate), 0x06007906, "fungus-ridden", "QudL10n.LOC-012035"),
+            (typeof(AgolgotColumn), 0x06007A62, "rank", "QudL10n.LOC-012044"),
+            (typeof(BethsaidaColumn), 0x06007A69, "conjoined", "QudL10n.LOC-012045"),
+            (typeof(QasQonLair), 0x06007A91, "dazzling", "QudL10n.LOC-012047"),
+            (typeof(QasQonLair), 0x06007A91, "polarized", "QudL10n.LOC-012047"),
+            (typeof(QasQonLair), 0x06007A91, "cryptic", "QudL10n.LOC-012047"),
+            (typeof(RermadonLair), 0x06007A9E, "plasmatic", "QudL10n.LOC-012050"),
         };
 
         // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
@@ -36351,7 +36351,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
         private static bool Prepare(MethodBase original) => original != null || TargetMethod() != null;
 
-        private static MethodBase TargetMethod() => FixedNoticePatch.FindCaller(0x0600A21C, "XRL.World.Parts.Bed::AttemptSleep");
+        private static MethodBase TargetMethod() => FixedNoticePatch.FindCaller(0x0600AD29, "XRL.World.Parts.Bed::AttemptSleep");
 
         internal static string Failure(string raw, Bed bed, string key)
         {
@@ -39762,8 +39762,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class RepairDisplayPatch
     {
         private const string Scope = "QudL10n.RightPanelLog.Tinkering";
-        private const int InventoryRepair = 0x0600C69B;
-        private const int CriticalFailure = 0x0600C6A7;
+        private const int InventoryRepair = 0x0600D33C;
+        private const int CriticalFailure = 0x0600D348;
         private enum Form { Literal, Triple, Sequence, Broken }
 
         // Stock IL offsets point to the literal, the final string producer and its display consumer.
@@ -39784,21 +39784,21 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 "You don't have <", "InsufficientBits"),
             (InventoryRepair, "HandleEvent", 0x02A3, 0x02F5, 0x0301, Form.Sequence, nameof(Popup.ShowYesNoCancel),
                 "Do you want to spend <", "ConfirmCost"),
-            (0x0600C6A3, nameof(Tinkering_Repair.RepairResultSuccess), 0x001C, 0x004B, 0x005B, Form.Triple, nameof(Popup.ShowBlock),
+            (0x0600D344, nameof(Tinkering_Repair.RepairResultSuccess), 0x001C, 0x004B, 0x005B, Form.Triple, nameof(Popup.ShowBlock),
                 "You repair ", "Repaired"),
-            (0x0600C6A4, nameof(Tinkering_Repair.RepairResultExceptionalSuccess), 0x003B, 0x004B, 0x005B, Form.Triple, nameof(Popup.Show),
+            (0x0600D345, nameof(Tinkering_Repair.RepairResultExceptionalSuccess), 0x003B, 0x004B, 0x005B, Form.Triple, nameof(Popup.Show),
                 "You receive tinkering bits <{{|", "Bits"),
-            (0x0600C6A5, nameof(Tinkering_Repair.RepairResultPartialSuccess), 0x0008, 0x0037, 0x0047, Form.Triple, nameof(Popup.Show),
+            (0x0600D346, nameof(Tinkering_Repair.RepairResultPartialSuccess), 0x0008, 0x0037, 0x0047, Form.Triple, nameof(Popup.Show),
                 "You make some progress repairing ", "RepairProgress"),
-            (0x0600C6A6, nameof(Tinkering_Repair.RepairResultFailure), 0x0008, 0x0037, 0x0047, Form.Triple, nameof(Popup.Show),
+            (0x0600D347, nameof(Tinkering_Repair.RepairResultFailure), 0x0008, 0x0037, 0x0047, Form.Triple, nameof(Popup.Show),
                 "You can't figure out how to fix ", "RepairFailed"),
             (CriticalFailure, nameof(Tinkering_Repair.RepairResultCriticalFailure), 0x006C, 0x007C, 0x00AC, Form.Broken, nameof(Popup.Show),
                 "You think you broke ", "Broken"),
-            (0x0600BD25, nameof(Tinkering_Mine.DisarmingResultSuccess), 0x0009, 0x0038, 0x0048, Form.Triple, "EmitMessage",
+            (0x0600C92D, nameof(Tinkering_Mine.DisarmingResultSuccess), 0x0009, 0x0038, 0x0048, Form.Triple, "EmitMessage",
                 "You disarm ", "Disarmed"),
-            (0x0600BD26, nameof(Tinkering_Mine.DisarmingResultExceptionalSuccess), 0x0042, 0x0052, 0x0062, Form.Triple, "EmitMessage",
+            (0x0600C92E, nameof(Tinkering_Mine.DisarmingResultExceptionalSuccess), 0x0042, 0x0052, 0x0062, Form.Triple, "EmitMessage",
                 "You receive tinkering bits <{{|", "Bits"),
-            (0x0600BD27, nameof(Tinkering_Mine.DisarmingResultPartialSuccess), 0x0009, 0x0038, 0x0048, Form.Triple, "EmitMessage",
+            (0x0600C92F, nameof(Tinkering_Mine.DisarmingResultPartialSuccess), 0x0009, 0x0038, 0x0048, Form.Triple, "EmitMessage",
                 "You make some progress disarming ", "DisarmProgress"),
         };
 
@@ -39961,7 +39961,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
-            if (original.MetadataToken != 0x0600BD4B || original.GetMethodBody()?.LocalVariables is not { Count: > 2 } locals
+            if (original.MetadataToken != 0x0600C952 || original.GetMethodBody()?.LocalVariables is not { Count: > 2 } locals
                 || locals[2].LocalType != typeof(bool))
                 return code;
             int[] offsets = FixedNoticePatch.StockOffsets(code);
@@ -43003,31 +43003,31 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private const string CyberneticRules = "QudL10n.ItemEquipment.Interaction.CyberneticRules";
         private static readonly (int Token, string Caller, string Literal, string Scope, string Key, bool Compact)[] Sites =
         {
-            (0x06000D3D, "UAP_VirtualKeyboard::SetNumbersLayout", "abc", Keyboard, "Keyboard_Letters", true),
-            (0x06000D3E, "UAP_VirtualKeyboard::SetSymbolsLayout", "abc", Keyboard, "Keyboard_Letters", true),
-            (0x06002725, "Qud.API.ConversationsAPI::addSimpleRootInformationOption", "I have more to ask.", Dialogue, null, false),
-            (0x06002967, "Qud.UI.Credits::UpdateMenuBars", "space", "QudL10n.SystemUI.ControlLabels", null, true),
-            (0x06006025, "XRL.World.GameObject::PullDown", "Current location", Destination, null, true),
-            (0x06006025, "XRL.World.GameObject::PullDown", "Center", Destination, null, true),
-            (0x06006025, "XRL.World.GameObject::PullDown", "Arrival location", Destination, null, true),
-            (0x06006025, "XRL.World.GameObject::PullDown", "Select a destination", Destination, null, false),
-            (0x06007F30, "XRL.World.Conversations.Parts.PaxInfectLimb::HandleEvent", "{{g|[Select limb to infect]}}", Dialogue, null, false),
-            (0x06007F5B, "XRL.World.Conversations.Parts.StartFight::HandleEvent", "{{R|[Fight]}}", Dialogue, null, false),
-            (0x06008BFA, "XRL.World.Effects.QuantumStabilized::HandleEvent", "stable", "QudL10n.LOC-012073", null, true),
-            (0x06009925, "XRL.World.Parts.GiantClamProperties::TeleportToClamWorld",
+            (0x06000D6E, "UAP_VirtualKeyboard::SetNumbersLayout", "abc", Keyboard, "Keyboard_Letters", true),
+            (0x06000D6F, "UAP_VirtualKeyboard::SetSymbolsLayout", "abc", Keyboard, "Keyboard_Letters", true),
+            (0x06002761, "Qud.API.ConversationsAPI::addSimpleRootInformationOption", "I have more to ask.", Dialogue, null, false),
+            (0x060029A3, "Qud.UI.Credits::UpdateMenuBars", "space", "QudL10n.SystemUI.ControlLabels", null, true),
+            (0x0600685C, "XRL.World.GameObject::PullDown", "Current location", Destination, null, true),
+            (0x0600685C, "XRL.World.GameObject::PullDown", "Center", Destination, null, true),
+            (0x0600685C, "XRL.World.GameObject::PullDown", "Arrival location", Destination, null, true),
+            (0x0600685C, "XRL.World.GameObject::PullDown", "Select a destination", Destination, null, false),
+            (0x06008755, "XRL.World.Conversations.Parts.PaxInfectLimb::HandleEvent", "{{g|[Select limb to infect]}}", Dialogue, null, false),
+            (0x06008780, "XRL.World.Conversations.Parts.StartFight::HandleEvent", "{{R|[Fight]}}", Dialogue, null, false),
+            (0x0600952E, "XRL.World.Effects.QuantumStabilized::HandleEvent", "stable", "QudL10n.LOC-012073", null, true),
+            (0x0600A3AD, "XRL.World.Parts.GiantClamProperties::TeleportToClamWorld",
                 "This zone didn't build properly, do you wish to rebuild it?", "QudL10n.WorldExploration.Obstructions", null, false),
-            (0x06009C51, "XRL.World.Parts.ShugruithChord::AppendRules", "\n• Omniphase", "QudL10n.ItemEquipment.Interaction.RelicRules", null, false),
-            (0x06009E53, "XRL.World.Parts.CyberneticsCommunicationsInterlock::HandleEvent",
+            (0x0600A753, "XRL.World.Parts.ShugruithChord::AppendRules", "\n• Omniphase", "QudL10n.ItemEquipment.Interaction.RelicRules", null, false),
+            (0x0600A94E, "XRL.World.Parts.CyberneticsCommunicationsInterlock::HandleEvent",
                 "For mutants, the first communications interlock allows the use of Rebuke Robot at a level of ability comparable to that of a True Kin with no communications interlock.",
                 CyberneticRules, null, false),
-            (0x06009E5F, "XRL.World.Parts.CyberneticsCustomVisage::ApplyVisage",
+            (0x0600A95A, "XRL.World.Parts.CyberneticsCustomVisage::ApplyVisage",
                 "Choose a model faction for your facial reconstruction.", "QudL10n.LOC-013748", null, false),
-            (0x0600B879, "XRL.World.Parts.EnergyCellRack::HandleEvent", "{{y|[{{K|no cells}}]}}", "QudL10n.LOC-012273", null, false),
-            (0x0600B879, "XRL.World.Parts.EnergyCellRack::HandleEvent", "{{y|[1 cell]}}", "QudL10n.LOC-012273", null, false),
-            (0x0600B7CD, "XRL.World.Parts.ArtificialIntelligence::HandleEvent", "{{y|[{{K|deactivated}}]}}", "QudL10n.ItemEquipment.Interaction.Robot", null, false),
-            (0x0600B7CE, "XRL.World.Parts.ArtificialIntelligence::HandleEvent", "Deactivated: Currently without power.", "QudL10n.LOC-008074", null, false),
-            (0x0600B7CE, "XRL.World.Parts.ArtificialIntelligence::HandleEvent", "Deactivated: Currently switched off.", "QudL10n.LOC-008074", null, false),
-            (0x0600B7CE, "XRL.World.Parts.ArtificialIntelligence::HandleEvent", "Deactivated: Currently non-functional.", "QudL10n.LOC-008074", null, false),
+            (0x0600C473, "XRL.World.Parts.EnergyCellRack::HandleEvent", "{{y|[{{K|no cells}}]}}", "QudL10n.LOC-012273", null, false),
+            (0x0600C473, "XRL.World.Parts.EnergyCellRack::HandleEvent", "{{y|[1 cell]}}", "QudL10n.LOC-012273", null, false),
+            (0x0600C3C7, "XRL.World.Parts.ArtificialIntelligence::HandleEvent", "{{y|[{{K|deactivated}}]}}", "QudL10n.ItemEquipment.Interaction.Robot", null, false),
+            (0x0600C3C8, "XRL.World.Parts.ArtificialIntelligence::HandleEvent", "Deactivated: Currently without power.", "QudL10n.LOC-008074", null, false),
+            (0x0600C3C8, "XRL.World.Parts.ArtificialIntelligence::HandleEvent", "Deactivated: Currently switched off.", "QudL10n.LOC-008074", null, false),
+            (0x0600C3C8, "XRL.World.Parts.ArtificialIntelligence::HandleEvent", "Deactivated: Currently non-functional.", "QudL10n.LOC-008074", null, false),
         };
 
         // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
@@ -43073,22 +43073,22 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private const string EntombTail = " inside. Are you sure you want to enter the sarcophagus?\n\nType 'ENTOMB' to confirm.";
         private static readonly (int Token, string Caller, string Anchor, Type[] Join, string Renderer)[] Sites =
         {
-            (0x06003A5C, "XRL.PopulationManager::RollOneFrom", "Error generating population:",
+            (0x06003BD7, "XRL.PopulationManager::RollOneFrom", "Error generating population:",
                 new[] { typeof(string), typeof(string), typeof(string) }, nameof(PopulationFailure)),
-            (0x06006025, "XRL.World.GameObject::PullDown", ", ", new[] { typeof(string), typeof(string), typeof(string) }, nameof(Note)),
-            (0x06006025, "XRL.World.GameObject::PullDown", " (", new[] { typeof(string), typeof(string), typeof(string), typeof(string) }, nameof(Direction)),
-            (0x06006025, "XRL.World.GameObject::PullDown", " (C)", new[] { typeof(string), typeof(string) }, nameof(Center)),
-            (0x06006CC1, "XRL.World.ZoneManager::GenerateZone", "Zone build failure:",
+            (0x0600685C, "XRL.World.GameObject::PullDown", ", ", new[] { typeof(string), typeof(string), typeof(string) }, nameof(Note)),
+            (0x0600685C, "XRL.World.GameObject::PullDown", " (", new[] { typeof(string), typeof(string), typeof(string), typeof(string) }, nameof(Direction)),
+            (0x0600685C, "XRL.World.GameObject::PullDown", " (C)", new[] { typeof(string), typeof(string) }, nameof(Center)),
+            (0x06007533, "XRL.World.ZoneManager::GenerateZone", "Zone build failure:",
                 new[] { typeof(string), typeof(string) }, nameof(ZoneFailure)),
-            (0x060087BF, "XRL.World.Effects.DeepDream::Crungle", "You woke from a long, convincing dream and returned to your life as the ",
+            (0x060090E7, "XRL.World.Effects.DeepDream::Crungle", "You woke from a long, convincing dream and returned to your life as the ",
                 new[] { typeof(string[]) }, nameof(Dream)),
-            (0x06009841, "XRL.World.Parts.Combat::FireMissileWeapon", "You do not have ",
+            (0x0600A2BA, "XRL.World.Parts.Combat::FireMissileWeapon", "You do not have ",
                 new[] { typeof(string), typeof(string), typeof(string) }, nameof(NoMissileWeapon)),
-            (0x06009A5D, "XRL.World.Parts.Engulfing::HandleEvent", "You cannot fly while engulfing ",
+            (0x0600A53E, "XRL.World.Parts.Engulfing::HandleEvent", "You cannot fly while engulfing ",
                 new[] { typeof(string), typeof(string), typeof(string) }, nameof(EngulfingFlight)),
-            (0x0600A392, "XRL.World.Parts.ReshephsCrypt::FireEvent", EntombTail,
+            (0x0600AE9F, "XRL.World.Parts.ReshephsCrypt::FireEvent", EntombTail,
                 new[] { typeof(string), typeof(string), typeof(string) }, nameof(Entomb)),
-            (0x0600B879, "XRL.World.Parts.EnergyCellRack::HandleEvent", "{{y|[",
+            (0x0600C473, "XRL.World.Parts.EnergyCellRack::HandleEvent", "{{y|[",
                 new[] { typeof(string), typeof(string), typeof(string) }, nameof(RackCellCount)),
         };
 
@@ -43182,24 +43182,24 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private const string Slam = "You must have a cudgel equipped in order to use slam.";
         private static readonly (int Token, string Caller, string Anchor, int Loc)[] Sites =
         {
-            (0x06008F43, "XRL.World.Effects.MutationInfection::FireEvent", "You gain ", 2479),
-            (0x06008F43, "XRL.World.Effects.MutationInfection::FireEvent", "Your larva gestated and you gained the ", 2480),
-            (0x060093B7, "XRL.World.Parts.GritGateMainframeTerminal::HandleEvent", " unresponsive.", 2684),
-            (0x060099D3, "XRL.World.Parts.TabulaRasae::HandleEvent", "Your attack does not affect ", 3003),
-            (0x060099D4, "XRL.World.Parts.TabulaRasae::HandleEvent", "The Tabula Rasae adapt to ", 3004),
-            (0x06009B68, "XRL.World.Parts.HologramInvulnerability::HandleEvent", " passes harmlessly through ", 3126),
-            (0x06009C28, "XRL.World.Parts.NephalProperties::HandleEvent", "A sphere of light in the chord of ", 3150),
-            (0x06009C2D, "XRL.World.Parts.NephalProperties::TryPacify", " in pacification and radiates a chord of light.", 3151),
-            (0x0600A1CB, "XRL.World.Parts.StatOnEat::FireEvent", "You ate ", 3387),
-            (0x0600AEC9, "XRL.World.Parts.Tonic::FireEvent", " destroyed.", 4130),
-            (0x0600BBF0, "XRL.World.Parts.PlayerDanceRitual::ExecuteMove", " steps ", 4636),
-            (0x0600BBF3, "XRL.World.Parts.PlayerDanceRitual::PassStep", "&GYou executed that step correctly! [", 4637),
-            (0x0600BBF4, "XRL.World.Parts.PlayerDanceRitual::FailStep", "&RYou executed that step incorrectly! [", 4638),
-            (0x0600BBF5, "XRL.World.Parts.PlayerDanceRitual::FailDance", "The dance ended in failure! [", 4639),
-            (0x0600BBF6, "XRL.World.Parts.PlayerDanceRitual::SuccessDance", "The dance ended in success! [", 4640),
-            (0x0600C3F3, "XRL.World.Parts.Skill.Cudgel_Slam::FireEvent", Slam, 11176),
-            (0x0600C7A8, "XRL.World.Parts.Mutation.PackRat::FireEvent", " to work up the willpower to drop something!", 5643),
-            (0x0600CAF4, "XRL.World.Parts.Mutation.Decarbonizer::ShutDownTargeting", " goes offline.", 5880),
+            (0x060098A2, "XRL.World.Effects.MutationInfection::FireEvent", "You gain ", 2479),
+            (0x060098A2, "XRL.World.Effects.MutationInfection::FireEvent", "Your larva gestated and you gained the ", 2480),
+            (0x06009D9E, "XRL.World.Parts.GritGateMainframeTerminal::HandleEvent", " unresponsive.", 2684),
+            (0x0600A48C, "XRL.World.Parts.TabulaRasae::HandleEvent", "Your attack does not affect ", 3003),
+            (0x0600A48D, "XRL.World.Parts.TabulaRasae::HandleEvent", "The Tabula Rasae adapt to ", 3004),
+            (0x0600A649, "XRL.World.Parts.HologramInvulnerability::HandleEvent", " passes harmlessly through ", 3126),
+            (0x0600A72A, "XRL.World.Parts.NephalProperties::HandleEvent", "A sphere of light in the chord of ", 3150),
+            (0x0600A72F, "XRL.World.Parts.NephalProperties::TryPacify", " in pacification and radiates a chord of light.", 3151),
+            (0x0600ACD8, "XRL.World.Parts.StatOnEat::FireEvent", "You ate ", 3387),
+            (0x0600B9E0, "XRL.World.Parts.Tonic::FireEvent", " destroyed.", 4130),
+            (0x0600C7EA, "XRL.World.Parts.PlayerDanceRitual::ExecuteMove", " steps ", 4636),
+            (0x0600C7ED, "XRL.World.Parts.PlayerDanceRitual::PassStep", "&GYou executed that step correctly! [", 4637),
+            (0x0600C7EE, "XRL.World.Parts.PlayerDanceRitual::FailStep", "&RYou executed that step incorrectly! [", 4638),
+            (0x0600C7EF, "XRL.World.Parts.PlayerDanceRitual::FailDance", "The dance ended in failure! [", 4639),
+            (0x0600C7F0, "XRL.World.Parts.PlayerDanceRitual::SuccessDance", "The dance ended in success! [", 4640),
+            (0x0600D01E, "XRL.World.Parts.Skill.Cudgel_Slam::FireEvent", Slam, 11176),
+            (0x0600D472, "XRL.World.Parts.Mutation.PackRat::FireEvent", " to work up the willpower to drop something!", 5643),
+            (0x0600D7D6, "XRL.World.Parts.Mutation.Decarbonizer::ShutDownTargeting", " goes offline.", 5880),
         };
 
         // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
@@ -43341,15 +43341,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private const string Log = CreatureNoticeText.Prefix;
         private static readonly (int Token, string Caller, string Anchor, int Loc, int? SubjectLocal, bool Popup)[] Sites =
         {
-            (0x060093F3, "XRL.World.Parts.LoveTonicApplicator::FireEvent", " the love tonic with no effect.", 2685, 2, false),
-            (0x06009916, "XRL.World.Parts.GelatenousPalmProperties::FireEvent", " lost in the goop!", 2909, 0, false),
-            (0x06009A80, "XRL.World.Parts.EngulfingDescends::FireEvent", "You melt through the floor and descend with your meal.", 3066, null, true),
-            (0x06009A80, "XRL.World.Parts.EngulfingDescends::FireEvent", "&y engulfing you melts through the floor! You fall to the level below.", 3067, null, true),
-            (0x06009ADE, "XRL.World.Parts.FugueOnStep::Activate", " and vibrate through spacetime.", 3100, null, false),
-            (0x06009ADE, "XRL.World.Parts.FugueOnStep::Activate", " through spacetime.", 3101, null, false),
-            (0x06009D52, "XRL.World.Parts.SupplyableIntegratedHost::AttemptSupply", " no supplies.", 3253, null, true),
-            (0x06009D52, "XRL.World.Parts.SupplyableIntegratedHost::AttemptSupply", "You have no supplies that ", 3254, null, true),
-            (0x0600A357, "XRL.World.Parts.QuantumRippler::HandleEvent", " under the pressure of normality and", 3465, null, false),
+            (0x06009DDA, "XRL.World.Parts.LoveTonicApplicator::FireEvent", " the love tonic with no effect.", 2685, 2, false),
+            (0x0600A39E, "XRL.World.Parts.GelatenousPalmProperties::FireEvent", " lost in the goop!", 2909, 0, false),
+            (0x0600A561, "XRL.World.Parts.EngulfingDescends::FireEvent", "You melt through the floor and descend with your meal.", 3066, null, true),
+            (0x0600A561, "XRL.World.Parts.EngulfingDescends::FireEvent", "&y engulfing you melts through the floor! You fall to the level below.", 3067, null, true),
+            (0x0600A5BF, "XRL.World.Parts.FugueOnStep::Activate", " and vibrate through spacetime.", 3100, null, false),
+            (0x0600A5BF, "XRL.World.Parts.FugueOnStep::Activate", " through spacetime.", 3101, null, false),
+            (0x0600A84C, "XRL.World.Parts.SupplyableIntegratedHost::AttemptSupply", " no supplies.", 3253, null, true),
+            (0x0600A84C, "XRL.World.Parts.SupplyableIntegratedHost::AttemptSupply", "You have no supplies that ", 3254, null, true),
+            (0x0600AE64, "XRL.World.Parts.QuantumRippler::HandleEvent", " under the pressure of normality and", 3465, null, false),
         };
 
         // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
