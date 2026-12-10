@@ -12,10 +12,15 @@ on:
         options:
           - main
           - Diaspora
+      use_latest:
+        description: Use the latest successful package for the selected branch
+        type: boolean
+        required: false
+        default: false
       package_run_id:
-        description: Paste the verified Package Qud mod run URL (or its numeric run ID)
+        description: Package Qud mod run URL or numeric ID (leave blank when using the latest)
         type: string
-        required: true
+        required: false
       change_note:
         description: Steam Workshop change note
         type: string
@@ -42,6 +47,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_BRANCH: ${{ inputs.source_branch }}
+          USE_LATEST: ${{ inputs.use_latest }}
           PACKAGE_RUN_INPUT: ${{ inputs.package_run_id }}
         run: |
           $target = switch -CaseSensitive ($env:SOURCE_BRANCH) {
@@ -63,23 +69,50 @@ jobs:
             }
             default { throw 'Unsupported mod branch.' }
           }
-          $selection = ([string]$env:PACKAGE_RUN_INPUT).Trim()
-          $runUrlPrefix = [regex]::Escape("$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/")
-          if ($selection -match '\A[0-9]+\z') {
-            $packageRunId = $selection
-          } elseif ($selection -match "\A$runUrlPrefix(?<id>[0-9]+)(?:[/?#].*)?\z") {
-            $packageRunId = $Matches.id
-          } else {
-            throw 'Paste a Package Qud mod run URL from this repository, or enter its numeric run ID.'
-          }
-
           $headers = @{
             Authorization = "Bearer $env:GH_TOKEN"
             Accept = 'application/vnd.github+json'
           }
           $repositoryApi = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY"
-          $runApi = "$repositoryApi/actions/runs/$packageRunId"
-          $run = Invoke-RestMethod -Uri $runApi -Headers $headers
+          if ($env:USE_LATEST -eq 'true') {
+            # A manual package run can build Diaspora from the workflow on main.
+            $runTitle = "Package Qud mod from $env:SOURCE_BRANCH"
+            $recentRuns = foreach ($workflowId in $target.PackagingWorkflows) {
+              for ($pageNumber = 1; ; $pageNumber++) {
+                $runsApi = "$repositoryApi/actions/workflows/$workflowId/runs?status=success&per_page=100&page=$pageNumber"
+                $runs = (Invoke-RestMethod -Uri $runsApi -Headers $headers).workflow_runs
+                $matchingRun = $runs | Where-Object {
+                  $_.display_title -ceq $runTitle -and $_.event -in @('push', 'workflow_dispatch') -and
+                  $_.head_repository.full_name -eq $env:GITHUB_REPOSITORY
+                } | Select-Object -First 1
+                if ($matchingRun) {
+                  $matchingRun
+                  break
+                }
+                if ($runs.Count -lt 100) {
+                  break
+                }
+              }
+            }
+            $run = $recentRuns | Sort-Object -Property created_at, id -Descending | Select-Object -First 1
+            if (-not $run) {
+              throw "No successful Package Qud mod run was found for $env:SOURCE_BRANCH."
+            }
+            $packageRunId = [string]$run.id
+            $runApi = "$repositoryApi/actions/runs/$packageRunId"
+          } else {
+            $selection = ([string]$env:PACKAGE_RUN_INPUT).Trim()
+            $runUrlPrefix = [regex]::Escape("$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/")
+            if ($selection -match '\A[0-9]+\z') {
+              $packageRunId = $selection
+            } elseif ($selection -match "\A$runUrlPrefix(?<id>[0-9]+)(?:[/?#].*)?\z") {
+              $packageRunId = $Matches.id
+            } else {
+              throw 'Choose the latest successful package, or enter a Package Qud mod run URL or ID from this repository.'
+            }
+            $runApi = "$repositoryApi/actions/runs/$packageRunId"
+            $run = Invoke-RestMethod -Uri $runApi -Headers $headers
+          }
           if ($run.conclusion -ne 'success' -or $run.event -notin @('push', 'workflow_dispatch') -or
               $run.workflow_id -notin $target.PackagingWorkflows -or
               $run.head_repository.full_name -ne $env:GITHUB_REPOSITORY) {
