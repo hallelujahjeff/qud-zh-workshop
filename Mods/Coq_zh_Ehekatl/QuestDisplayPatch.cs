@@ -47447,15 +47447,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 ("wiseAdjective", "Wise", "智者", 1),
             }),
             ["Warden Honorific"] = new(new (string, string, int)[] {
-                ("Warden", "守护者", 1),
+                ("Warden", "守望者", 1),
             }, new (string, string, string, int)[] {
             }),
             ["Warden Two-Headed Honorific"] = new(new (string, string, int)[] {
-                ("Wardens", "守护者们", 1),
+                ("Wardens", "守望者们", 1),
             }, new (string, string, string, int)[] {
             }),
             ["Warden Plural Honorific"] = new(new (string, string, int)[] {
-                ("Wardens", "守护者们", 1),
+                ("Wardens", "守望者们", 1),
             }, new (string, string, string, int)[] {
             }),
             ["Merchant Title"] = new(new (string, string, int)[] {

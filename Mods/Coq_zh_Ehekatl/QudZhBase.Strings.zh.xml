@@ -2751,7 +2751,7 @@
   </string><string Context="Conversation WardenEsthers.Welcome.BazaarChoice.Text" ID="What a grand bazaar! What's in each of these tents?">
 好气派的集市！这些帐篷里都卖什么？
   </string><string Context="Conversation WardenEsthers.Welcome.EndChoice.Text" ID="Live and drink, wardens.">
-生生不息，饮水不断，守护者们。
+生生不息，饮水不断，守望者们。
   </string><string Context="Conversation WardenEsthers.Praise.Text" ID="You are among friends here, pilgrim. Stay peaceful.">
 你在这里是身在朋友当中，朝圣者。别惹事。
   </string><string Context="Conversation WardenEsthers.Huh.Text" ID="Then you're not of the faith =player.reflexive=, huh? Me neither. Do go inside, though. She's a beauty. Got dyed glass high in her rafters, she does. And two marvelous carvings on the wings. Plus a light-sculpture of a god. Hear the sermon, too, as you like. The high priest is persuasive, but not half as persuasive as the cathedral herself. In beauty there is power, you know.&#10;&#10;Either way, while you're in the cathedral or on the Stiltgrounds, stay peaceful.">
@@ -22700,8 +22700,8 @@ rrk 就是 rrk。
   <string Context="QudL10n.DialogueFaction.Titles" ID="Mayor" Value="村长" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.Titles" ID="Mechanimist convert" Value="机械教皈依者" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.Titles" ID="NamedPariah" Value="=creature=·离群者" QudL10nScoped="true" />
-  <string Context="QudL10n.DialogueFaction.Titles" ID="Warden" Value="守护者" QudL10nScoped="true" />
-  <string Context="QudL10n.DialogueFaction.Titles" ID="Wardens" Value="守护者们" QudL10nScoped="true" />
+  <string Context="QudL10n.DialogueFaction.Titles" ID="Warden" Value="守望者" QudL10nScoped="true" />
+  <string Context="QudL10n.DialogueFaction.Titles" ID="Wardens" Value="守望者们" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.Titles" ID="domesticated" Value="被驯役的" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.Titles" ID="dromad merchant" Value="卓玛德商人" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.Titles" ID="hired guard" Value="受雇护卫" QudL10nScoped="true" />
