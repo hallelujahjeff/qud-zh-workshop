@@ -4898,7 +4898,7 @@
   <string Context="QudL10n.SystemUI.SaveMods" ID="These mods are {{red|disabled}} in the save:{{red|" Value="存档中{{red|未启用}}以下模组：{{red|" QudL10nScoped="true" />
   <string Context="QudL10n.SystemUI.SaveMods" ID="}}Do you still wish to try to load this save?" Value="}}仍要尝试读取这个存档吗？" QudL10nScoped="true" />
   <string Context="QudL10n.SystemUI.SavedClass" ID="Apostle" Value="使徒" QudL10nScoped="true" />
-  <string Context="QudL10n.SystemUI.SavedClass" ID="Arconaut" Value="方舟手" QudL10nScoped="true" />
+  <string Context="QudL10n.SystemUI.SavedClass" ID="Arconaut" Value="探索者" QudL10nScoped="true" />
   <string Context="QudL10n.SystemUI.SavedClass" ID="Artifex" Value="巧匠" QudL10nScoped="true" />
   <string Context="QudL10n.SystemUI.SavedClass" ID="Child of the Deep" Value="深渊之子" QudL10nScoped="true" />
   <string Context="QudL10n.SystemUI.SavedClass" ID="Child of the Hearth" Value="炉火之子" QudL10nScoped="true" />
@@ -5416,7 +5416,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Barathrum Table" ID="workbench" Value="工作台" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.BarathrumKey" ID="chrome key" Value="{{c|铬}}钥匙" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.BarathrumKey" ID="{{c|chrome}} key" Value="{{c|铬}}钥匙" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Barathrumite Arconaut" ID="arconaut" Value="方舟手" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Barathrumite Arconaut" ID="arconaut" Value="探索者" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Barathrumite Tinker" ID="tinker" Value="工匠" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Barathrumite Token" ID="Barathrumite token" Value="{{Y|巴拉瑟姆人代币}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Barathrumite Token" ID="{{Y|Barathrumite token}}" Value="{{Y|巴拉瑟姆人代币}}" QudL10nScoped="true" />
@@ -5426,7 +5426,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Barkbiter Corpse" ID="barkbiter corpse" Value="咬树兽尸体" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Barkbiter_Claw" ID="claw" Value="爪" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Base Ring Gate" ID="gate" Value="大门" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.BaseArconaut" ID="arconaut" Value="方舟手" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.BaseArconaut" ID="arconaut" Value="探索者" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.BaseArkCore" ID="nondeterministic core" Value="非确定性核心" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.BaseBaboon" ID="baboon" Value="狒狒" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.BaseBeadBracelet" ID="bracelet" Value="手链" QudL10nScoped="true" />
@@ -10532,7 +10532,7 @@
   <string Context="QudL10n.Results.Achievement.Name.ACH_ABSORB_PSYCHE" ID="There Can Be Only One" Value="唯有一人能留下" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_ACTIVATE_TIMECUBE" ID="Cubic and Wisest Human" Value="方才叫作智者" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_ALEPH" ID="Aleph" Value="阿莱夫" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.Achievement.Name.ACH_ARCONAUT" ID="Arconaut" Value="方舟手" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.Achievement.Name.ACH_ARCONAUT" ID="Arconaut" Value="探索者" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_ATE_CRYSTAL_DELIGHT" ID="My Many Facets" Value="千面晶华" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_ATE_HUMBLE_PIE" ID="On Second Thought" Value="转念一想" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_ATE_SURPRISE" ID="Surprise!" Value="惊喜！" QudL10nScoped="true" />
@@ -14153,7 +14153,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Barathrum Table" ID="workbench" Value="工作台" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BarathrumKey" ID="chrome key" Value="{{c|铬}}钥匙" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BarathrumKey" ID="{{c|chrome}} key" Value="{{c|铬}}钥匙" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Barathrumite Arconaut" ID="arconaut" Value="方舟手" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Barathrumite Arconaut" ID="arconaut" Value="探索者" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Barathrumite Tinker" ID="tinker" Value="工匠" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Barathrumite Token" ID="Barathrumite token" Value="{{Y|巴拉瑟姆人代币}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Barathrumite Token" ID="{{Y|Barathrumite token}}" Value="{{Y|巴拉瑟姆人代币}}" QudL10nScoped="true" />
@@ -14163,7 +14163,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Barkbiter Corpse" ID="barkbiter corpse" Value="咬树兽尸体" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Barkbiter_Claw" ID="claw" Value="爪" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Base Ring Gate" ID="gate" Value="大门" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseArconaut" ID="arconaut" Value="方舟手" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseArconaut" ID="arconaut" Value="探索者" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseArkCore" ID="nondeterministic core" Value="非确定性核心" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseBaboon" ID="baboon" Value="狒狒" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseBeadBracelet" ID="bracelet" Value="手链" QudL10nScoped="true" />
@@ -23795,7 +23795,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="arc winder" Value="弧光绞发器" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="arch dervish of the Sightless Way" Value="无目之道高阶托钵僧" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="archway" Value="拱门" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="arconaut" Value="方舟手" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="arconaut" Value="探索者" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="armchair" Value="扶手椅" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="armillary sphere" Value="浑天仪" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="armor" Value="护甲" QudL10nScoped="true" />

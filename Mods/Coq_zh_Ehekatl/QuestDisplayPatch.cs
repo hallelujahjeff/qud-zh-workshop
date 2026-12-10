@@ -47310,7 +47310,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 ("adjective", "acclaimed", "备受赞誉的", 1),
                 ("adjective", "distinguished", "出类拔萃的", 1),
                 ("adjective", "esteemed", "受人敬重的", 1),
-                ("role", "arconaut", "方舟客", 1),
+                ("role", "arconaut", "探索者", 1),
                 ("role", "lecturer", "讲师", 1),
                 ("role", "tinker", "工匠", 1),
                 ("role", "tutor", "导师", 1),

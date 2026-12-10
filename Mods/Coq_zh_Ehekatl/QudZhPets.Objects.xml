@@ -73,7 +73,7 @@
   <!-- Herman -->
   <object Name="Herman" Load="MergeIfExists">
     <part Name="Render" DisplayName="{{M|胡曼}}" />
-    <part Name="Description" Short="这是你见过的最奇怪的方舟手，鼓胀的皮肤底下似乎有东西在翻滚。=pronouns.Possessive=动作颤巍巍的，缓慢又笨拙，但至少在某种最基本的层面上还算协调。步态踉跄，面容古怪，可=pronouns.possessive=那副丑恶笑容背后的心意，却是纯粹的。" />
+    <part Name="Description" Short="这是你见过的最奇怪的探索者，鼓胀的皮肤底下似乎有东西在翻滚。=pronouns.Possessive=动作颤巍巍的，缓慢又笨拙，但至少在某种最基本的层面上还算协调。步态踉跄，面容古怪，可=pronouns.possessive=那副丑恶笑容背后的心意，却是纯粹的。" />
     <tag Name="PetResponse" Value="=subject.name=咕叽一声瘪了下去。,=subject.name=顺着=object.name=肢体的形状凹了下去。,=subject.name=满足地呻吟了一声。,=subject.name=发出一阵骇人的咕噜声。,=subject.name=在原地摇来晃去。,=subject.name=的身体从里面起伏蠕动。" />
   </object>
 

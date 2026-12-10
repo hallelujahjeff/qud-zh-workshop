@@ -3263,7 +3263,7 @@
 
 {{emote|*阿尔盖夫咳了一声。*}}
 
-非得来打搅我吗？你算什么东西，水疯子？方德伦眼的朝圣客？方舟手？那就让=player.reflexive=派上点用场，去哪个洞穴给我捡件小玩意儿来。我或许会「赏」你点什么。
+非得来打搅我吗？你算什么东西，水疯子？方德伦眼的朝圣客？探索者？那就让=player.reflexive=派上点用场，去哪个洞穴给我捡件小玩意儿来。我或许会「赏」你点什么。
   </string><string Context="Conversation Argyve.Knickknack.CaveChoice.Text" ID="Where can I find a cave?">
 哪儿能找到洞穴？
   </string><string Context="Conversation Argyve.Knickknack.EndChoice.Text" ID="I'm not interested.">
@@ -11902,7 +11902,7 @@ rrk 就是 rrk。
   <string Context="Conversation Argyve.GiveWire.Text" ID="{{emote|*Argyve hoots*}}&#10;&#10;Yes, yes! Beautiful wire! -oh, before I forget, I repaired an old recoiler for you. Use it whenever you wish to hop back to Joppa quickly. Now, give me a few moments to attach the wire..." Value="{{emote|*阿尔盖夫欢呼了一声。*}}&#10;&#10;好，好！多漂亮的铜线！哦，差点忘了，我给你修好了一台旧回溯器。哪天想赶快回乔帕，就用它。现在给我点时间，我把线接上……" QudL10nScoped="true" />
   <string Context="Conversation Argyve.Golgotha.Text" ID="Do they? Yes, yes, Otho might. Hmm.&#10;&#10;{{emote|*Argyve pauses for an uncomfortably long time.*}}&#10;&#10;Well.&#10;&#10;{{emote|*Another pause, this one even more long and uncomfortable than the last*}}&#10;&#10;Good luck!" Value="他们真这么说？嗯，嗯，奥索是有可能这么说。唔。&#10;&#10;{{emote|*阿尔盖夫沉默了好一阵，久得让人不自在。*}}&#10;&#10;好吧。&#10;&#10;{{emote|*又是一阵沉默，比方才更长，也更尴尬。*}}&#10;&#10;祝你好运！" QudL10nScoped="true" />
   <string Context="Conversation Argyve.Impressive.Text" ID="{{emote|*Argyve whistles.*}}&#10;&#10;Impressive, you! Maybe you're fit to poke around my workshop and swap scrap with me. I have been wanting another apprentice. So unfortunate about Skref, what with the disembowelment and all. Take a seat, there." Value="{{emote|*阿尔盖夫吹了声口哨。*}}&#10;&#10;挺能干嘛！兴许你有资格翻翻我的工坊，跟我换点废料。我早想再收个学徒。斯克莱夫那事真可惜，谁想得到会被开膛破肚呢。坐，坐那边。" QudL10nScoped="true" />
-  <string Context="Conversation Argyve.Knickknack.Text" ID="{{emote|*mumbling*}} ...unexpected deviation from the Klanq constant.&#10;&#10;{{emote|*Argyve coughs.*}}&#10;&#10;Must you bother me? What are you, some sort of waterfreak? Faundren-eyed pilgrim? Arconaut? Make =player.reflexive= useful and fetch me a knickknack from one of the caves, then. I may &quot;reward&quot; you." Value="{{emote|*嘀咕着。*}}……克兰克常数竟有这样的偏差。&#10;&#10;{{emote|*阿尔盖夫咳了一声。*}}&#10;&#10;非来烦我不可？你是个迷水的疯子，还是个睁着小鹿眼来朝圣的？没准是个方舟手？让自己派点用场吧，去洞里给我找件小玩意儿。看我会不会「赏」你点什么。" QudL10nScoped="true" />
+  <string Context="Conversation Argyve.Knickknack.Text" ID="{{emote|*mumbling*}} ...unexpected deviation from the Klanq constant.&#10;&#10;{{emote|*Argyve coughs.*}}&#10;&#10;Must you bother me? What are you, some sort of waterfreak? Faundren-eyed pilgrim? Arconaut? Make =player.reflexive= useful and fetch me a knickknack from one of the caves, then. I may &quot;reward&quot; you." Value="{{emote|*嘀咕着。*}}……克兰克常数竟有这样的偏差。&#10;&#10;{{emote|*阿尔盖夫咳了一声。*}}&#10;&#10;非来烦我不可？你是个迷水的疯子，还是个睁着小鹿眼来朝圣的？没准是个探索者？让自己派点用场吧，去洞里给我找件小玩意儿。看我会不会「赏」你点什么。" QudL10nScoped="true" />
   <string Context="Conversation Argyve.MumblingWelcome.Text" ID="{{emote|*mumbling*}} ...exceeding mass thresholds, perhaps a ganglionic teleprojector fitted with suspensors..." Value="{{emote|*嘀咕着。*}}……超过质量上限了，也许该给神经节远程投射器加装悬浮装置……" QudL10nScoped="true" />
   <string Context="Conversation Argyve.MumblingWelcome3.Text" ID="{{emote|*mumbling*}} ...waste heat from the thermo cask? Or centrifugal extraction to the p-density of sunslag..." Value="{{emote|*嘀咕着。*}}……用热罐排出的废热？还是离心萃取，直到达到日油的 p 密度……" QudL10nScoped="true" />
   <string Context="Conversation Argyve.RankUp.Text" ID="Did they, now? Well you're not MY =factionaddress:Barathrumites=!&#10;&#10;Grit Gate is not Joppa, you pridesome solder-nail, and in this house you are apprentice still.&#10;&#10;Now, what did you want? Be quick!" Value="他们真这么称你？我这儿可轮不到你当*我的*=factionaddress:Barathrumites:singular=！&#10;&#10;新头衔留在砂砾门吧。你这爱显摆的焊钉，到了我乔帕这间屋，还是个学徒。&#10;&#10;说，找我干什么？快点！" QudL10nScoped="true" />
@@ -16044,11 +16044,11 @@ rrk 就是 rrk。
   <string Context="QudNativeReview Name Style Barathrumite Hero Title" ID="Value =adjective=acclaimed" Value="备受赞誉的" QudL10nScoped="true" />
   <string Context="QudNativeReview Name Style Barathrumite Hero Title" ID="Value =adjective=distinguished" Value="出类拔萃的" QudL10nScoped="true" />
   <string Context="QudNativeReview Name Style Barathrumite Hero Title" ID="Value =adjective=esteemed" Value="受人敬重的" QudL10nScoped="true" />
-  <string Context="QudNativeReview Name Style Barathrumite Hero Title" ID="Value =role=arconaut" Value="方舟客" QudL10nScoped="true" />
+  <string Context="QudNativeReview Name Style Barathrumite Hero Title" ID="Value =role=arconaut" Value="探索者" QudL10nScoped="true" />
   <string Context="QudNativeReview Name Style Barathrumite Hero Title" ID="Value =role=lecturer" Value="讲师" QudL10nScoped="true" />
   <string Context="QudNativeReview Name Style Barathrumite Hero Title" ID="Value =role=tinker" Value="工匠" QudL10nScoped="true" />
   <string Context="QudNativeReview Name Style Barathrumite Hero Title" ID="Value =role=tutor" Value="导师" QudL10nScoped="true" />
-  <string Context="QudNativeReview Name Style Barathrumite Hero Title" ID="Value =role=方舟手" Value="方舟客" QudL10nScoped="true" />
+  <string Context="QudNativeReview Name Style Barathrumite Hero Title" ID="Value =role=探索者" Value="探索者" QudL10nScoped="true" />
   <string Context="QudNativeReview Name Style Barathrumite Pariah Hero Title" ID="Template =creatureTypeCap= Iconoclast" Value="=creatureTypeCap=破像者" QudL10nScoped="true" />
   <string Context="QudNativeReview Name Style Bear Hero Title" ID="Template renowned honey loving =creatureType=" Value="以爱吃蜂蜜出名的=creatureType=" QudL10nScoped="true" />
   <string Context="QudNativeReview Name Style Bird Hero Epithet" ID="Template the =singer=" Value="=singer=" QudL10nScoped="true" />
@@ -20462,12 +20462,12 @@ rrk 就是 rrk。
   <string Context="QudL10n.Character.Disguise.BananaRancher" ID="banana rancher" Value="香蕉牧人" QudL10nScoped="true" />
   <string Context="QudL10n.Character.Disguise.Banner-Knight Templar" ID="Banner-Knight Templar" Value="掌旗圣殿骑士" QudL10nScoped="true" />
   <string Context="QudL10n.Character.Disguise.Barathrum" ID="Barathrum" Value="巴拉瑟姆" QudL10nScoped="true" />
-  <string Context="QudL10n.Character.Disguise.Barathrumite Arconaut" ID="arconaut" Value="方舟手" QudL10nScoped="true" />
+  <string Context="QudL10n.Character.Disguise.Barathrumite Arconaut" ID="arconaut" Value="探索者" QudL10nScoped="true" />
   <string Context="QudL10n.Character.Disguise.Barathrumite Tinker" ID="tinker" Value="工匠" QudL10nScoped="true" />
   <string Context="QudL10n.Character.Disguise.Barkbiter" ID="barkbiter" Value="咬树兽" QudL10nScoped="true" />
   <string Context="QudL10n.Character.Disguise.Barkbiter Corpse" ID="barkbiter corpse" Value="咬树兽尸体" QudL10nScoped="true" />
   <string Context="QudL10n.Character.Disguise.Barkbiter_Claw" ID="claw" Value="爪" QudL10nScoped="true" />
-  <string Context="QudL10n.Character.Disguise.BaseArconaut" ID="arconaut" Value="方舟手" QudL10nScoped="true" />
+  <string Context="QudL10n.Character.Disguise.BaseArconaut" ID="arconaut" Value="探索者" QudL10nScoped="true" />
   <string Context="QudL10n.Character.Disguise.BaseBaboon" ID="baboon" Value="狒狒" QudL10nScoped="true" />
   <string Context="QudL10n.Character.Disguise.BaseBear" ID="base bear" Value="基础熊" QudL10nScoped="true" />
   <string Context="QudL10n.Character.Disguise.BaseBreather" ID="breathbeard" Value="息须兽" QudL10nScoped="true" />
@@ -25482,7 +25482,7 @@ rrk 就是 rrk。
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Barathrum Table" ID="workbench" Value="工作台" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BarathrumKey" ID="chrome key" Value="{{c|铬}}钥匙" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BarathrumKey" ID="{{c|chrome}} key" Value="{{c|铬}}钥匙" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Barathrumite Arconaut" ID="arconaut" Value="方舟手" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Barathrumite Arconaut" ID="arconaut" Value="探索者" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Barathrumite Tinker" ID="tinker" Value="工匠" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Barathrumite Token" ID="Barathrumite token" Value="{{Y|巴拉瑟姆人代币}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Barathrumite Token" ID="{{Y|Barathrumite token}}" Value="{{Y|巴拉瑟姆人代币}}" QudL10nScoped="true" />
@@ -25492,7 +25492,7 @@ rrk 就是 rrk。
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Barkbiter Corpse" ID="barkbiter corpse" Value="咬树兽尸体" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Barkbiter_Claw" ID="claw" Value="爪" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Base Ring Gate" ID="gate" Value="大门" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseArconaut" ID="arconaut" Value="方舟手" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseArconaut" ID="arconaut" Value="探索者" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseArkCore" ID="nondeterministic core" Value="非确定性核心" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseBaboon" ID="baboon" Value="狒狒" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseBeadBracelet" ID="bracelet" Value="手链" QudL10nScoped="true" />
@@ -30300,7 +30300,7 @@ rrk 就是 rrk。
   <string Context="QudL10n.Results.Achievement.Name.ACH_ABSORB_PSYCHE" ID="There Can Be Only One" Value="唯有一人能留下" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_ACTIVATE_TIMECUBE" ID="Cubic and Wisest Human" Value="方才叫作智者" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_ALEPH" ID="Aleph" Value="阿莱夫" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.Achievement.Name.ACH_ARCONAUT" ID="Arconaut" Value="方舟手" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.Achievement.Name.ACH_ARCONAUT" ID="Arconaut" Value="探索者" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_ATE_CRYSTAL_DELIGHT" ID="My Many Facets" Value="千面晶华" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_ATE_HUMBLE_PIE" ID="On Second Thought" Value="转念一想" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_ATE_SURPRISE" ID="Surprise!" Value="惊喜！" QudL10nScoped="true" />
@@ -33125,7 +33125,7 @@ rrk 就是 rrk。
   <string Context="QudL10n.SystemUI.SaveMods" ID="These mods are {{red|disabled}} in the save:{{red|" Value="存档中{{red|未启用}}以下模组：{{red|" QudL10nScoped="true" />
   <string Context="QudL10n.SystemUI.SaveMods" ID="}}Do you still wish to try to load this save?" Value="}}仍要尝试读取这个存档吗？" QudL10nScoped="true" />
   <string Context="QudL10n.SystemUI.SavedClass" ID="Apostle" Value="使徒" QudL10nScoped="true" />
-  <string Context="QudL10n.SystemUI.SavedClass" ID="Arconaut" Value="方舟手" QudL10nScoped="true" />
+  <string Context="QudL10n.SystemUI.SavedClass" ID="Arconaut" Value="探索者" QudL10nScoped="true" />
   <string Context="QudL10n.SystemUI.SavedClass" ID="Artifex" Value="巧匠" QudL10nScoped="true" />
   <string Context="QudL10n.SystemUI.SavedClass" ID="Child of the Deep" Value="深渊之子" QudL10nScoped="true" />
   <string Context="QudL10n.SystemUI.SavedClass" ID="Child of the Hearth" Value="炉火之子" QudL10nScoped="true" />
