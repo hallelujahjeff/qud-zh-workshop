@@ -9039,15 +9039,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             int expectation = Array.FindIndex(original.GetParameters(), parameter => parameter.Name == "ExpectMessage");
             if (expectation < 0)
                 return code;
-            // These boundaries are indexes in the 2.0.212.32 instruction sequence, before any insertion.
-            // Require matching instructions and local types at every boundary before rewriting the builder.
-            var locals = original.GetMethodBody().LocalVariables;
-            var stock = PatchProcessor.GetOriginalInstructions(original);
-            int[] anchors = { 74, 175, 207, 437, 522, 643, 688 };
+            // Player builder (local 1): target start, target end, output. Other builder (local 9): actor end, target start,
+            // target end, output. Local 10 holds the subject's direction text.
             var insertions = new List<(int Index, CodeInstruction[] Code)>();
-            if (stock.Count == 704 && code.Count == stock.Count && locals.Count == 18
-                && locals[1].LocalType == typeof(TextBuilder) && locals[9].LocalType == typeof(TextBuilder)
-                && locals[10].LocalType == typeof(string) && anchors.All(i => SameWindow(code, stock, i)))
+            var locals = original.GetMethodBody().LocalVariables;
+            int[] anchors = locals.Count > 10 && locals[1].LocalType == typeof(TextBuilder) && locals[9].LocalType == typeof(TextBuilder)
+                && locals[10].LocalType == typeof(string) && HasParameters(original, "Actor", "Verb", "Preposition", "Object", "Extra")
+                ? FindAnchors(code, original, nameof(NarrativeDisplayPatch), ToZAnchors)
+                : Skip(code, original, nameof(NarrativeDisplayPatch), "locals or parameters");
+            if (anchors != null)
             {
                 var actorEnd = generator.DeclareLocal(typeof(int));
                 var targetStart = generator.DeclareLocal(typeof(int));
@@ -9062,13 +9062,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                         new CodeInstruction(OpCodes.Ldarg_2), new CodeInstruction(OpCodes.Ldarg_S, (byte)4),
                         CodeInstruction.Call(typeof(NarrativeDisplayPatch), nameof(Display)) }));
 
-                At(74, new CodeInstruction(OpCodes.Ldloc_1), targetStart);
-                At(175, new CodeInstruction(OpCodes.Ldloc_1), targetEnd);
-                Render(207, new CodeInstruction(OpCodes.Ldloc_1), new CodeInstruction(OpCodes.Ldc_I4_M1), new CodeInstruction(OpCodes.Ldnull));
-                At(437, new CodeInstruction(OpCodes.Ldloc_S, (byte)9), actorEnd);
-                At(522, new CodeInstruction(OpCodes.Ldloc_S, (byte)9), targetStart);
-                At(643, new CodeInstruction(OpCodes.Ldloc_S, (byte)9), targetEnd);
-                Render(688, new CodeInstruction(OpCodes.Ldloc_S, (byte)9), new CodeInstruction(OpCodes.Ldloc, actorEnd),
+                At(anchors[0], new CodeInstruction(OpCodes.Ldloc_1), targetStart);
+                At(anchors[1], new CodeInstruction(OpCodes.Ldloc_1), targetEnd);
+                Render(anchors[2], new CodeInstruction(OpCodes.Ldloc_1), new CodeInstruction(OpCodes.Ldc_I4_M1), new CodeInstruction(OpCodes.Ldnull));
+                At(anchors[3], new CodeInstruction(OpCodes.Ldloc_S, (byte)9), actorEnd);
+                At(anchors[4], new CodeInstruction(OpCodes.Ldloc_S, (byte)9), targetStart);
+                At(anchors[5], new CodeInstruction(OpCodes.Ldloc_S, (byte)9), targetEnd);
+                Render(anchors[6], new CodeInstruction(OpCodes.Ldloc_S, (byte)9), new CodeInstruction(OpCodes.Ldloc, actorEnd),
                     new CodeInstruction(OpCodes.Ldloc_S, (byte)10));
             }
             // Even when another mod changes the builder layout, the original call receives its original null expectation.
@@ -9083,6 +9083,102 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             }
             return code;
         }
+
+        private const string HandleMessage = "call Messaging.HandleMessage(GameObject,TextBuilder,Char,Boolean,Boolean,GameObject,GameObject,String)";
+        private static readonly string[][] ToZAnchors =
+        {
+            new[] { "callvirt TextBuilder.Append(Char)", "pop", "ldarg A3", "callvirt GameObject.IsPlayer()", "brfalse", "ldloc V1" },
+            new[] { "callvirt TextBuilder.Append(String)", "pop", "ldloc V1", "ldarg A4", "call Messaging.AppendWithSpaceIfNeeded(TextBuilder,String)", "ldloc V1" },
+            new[] { "ldarg A8", "ldloc V8", "ldarg A24", HandleMessage, "leave", "ldloc V1" },
+            new[] { "callvirt TextBuilder.Append(String)", "pop", "ldloc V10", "call Extensions.IsNullOrEmpty(String)", "brtrue", "ldarg A19" },
+            new[] { "callvirt TextBuilder.Append(Char)", "pop", "ldarg A0", "brfalse", "ldarg A3", "ldarg A0" },
+            new[] { "callvirt TextBuilder.Append(String)", "pop", "ldloc V9", "ldarg A4", "call Messaging.AppendWithSpaceIfNeeded(TextBuilder,String)", "ldloc V10" },
+            new[] { "ldarg A8", "ldloc V8", "ldarg A24", HandleMessage, "leave", "ldloc V9" },
+        };
+        internal static readonly string[][] ActorAnchors =
+        {
+            new[] { "ldnull", "ldloc V1", "ldarg A18", HandleMessage, "leave", "ldloc V0" },
+            new[] { "callvirt TextBuilder.Append(String)", "pop", "ldloc V3", "call Extensions.IsNullOrEmpty(String)", "brtrue", "ldarg A13" },
+            new[] { "ldnull", "ldloc V1", "ldarg A18", HandleMessage, "leave", "ldloc V2" },
+        };
+        internal static readonly string[][] DualAnchors =
+        {
+            new[] { "callvirt TextBuilder.Append(Char)", "pop", "ldarg A3", "callvirt GameObject.IsPlayer()", "brfalse", "ldloc V0" },
+            new[] { "callvirt TextBuilder.Append(String)", "pop", "ldloc V0", "ldarg A4", "call Messaging.AppendWithSpaceIfNeeded(TextBuilder,String)", "ldloc V0" },
+            new[] { "callvirt TextBuilder.Append(Char)", "pop", "ldarg A5", "ldarg A3", "bne.un", "ldloc V0" },
+            new[] { "callvirt TextBuilder.Append(String)", "pop", "ldloc V0", "ldarg A6", "call Messaging.AppendWithSpaceIfNeeded(TextBuilder,String)", "ldloc V0" },
+            new[] { "ldloc V11", "ldloc V12", "ldloc V10", HandleMessage, "leave", "ldloc V0" },
+            new[] { "callvirt TextBuilder.Append(String)", "pop", "ldloc V14", "call Extensions.IsNullOrEmpty(String)", "brtrue", "ldarg A25" },
+            new[] { "callvirt TextBuilder.Append(Char)", "pop", "ldarg A0", "brfalse", "ldarg A3", "ldarg A0" },
+            new[] { "callvirt TextBuilder.Append(String)", "pop", "ldloc V13", "ldarg A4", "call Messaging.AppendWithSpaceIfNeeded(TextBuilder,String)", "ldloc V13" },
+            new[] { "callvirt TextBuilder.Append(Char)", "pop", "ldarg A5", "ldarg A3", "bne.un", "ldloc V13" },
+            new[] { "callvirt TextBuilder.Append(String)", "pop", "ldloc V13", "ldarg A6", "call Messaging.AppendWithSpaceIfNeeded(TextBuilder,String)", "ldloc V14" },
+            new[] { "ldloc V12", "ldloc V11", "ldloc V10", HandleMessage, "leave", "ldloc V13" },
+        };
+
+        // The builder rewrites insert before the third instruction of each window. Windows are matched on normalized
+        // instructions (opcode family, local and argument slots, callee names), so unrelated edits elsewhere in the
+        // method do not move them. Every window must occur exactly once and in order; otherwise the rewrite is skipped
+        // and reported through PatchHealth, and the message keeps its stock English text.
+        internal static int[] FindAnchors(List<CodeInstruction> code, MethodBase original, string patch, string[][] windows)
+        {
+            string[] tokens = code.Select(op => Token(op, original)).ToArray();
+            var points = new int[windows.Length];
+            for (int w = 0; w < windows.Length; w++)
+            {
+                string[] window = windows[w];
+                int[] hits = Enumerable.Range(0, Math.Max(0, tokens.Length - window.Length + 1))
+                    .Where(start => window.Select((token, k) => tokens[start + k] == token).All(same => same)).ToArray();
+                if (hits.Length != 1)
+                    return Skip(code, original, patch, "anchor " + w + " matched " + hits.Length + " times");
+                points[w] = hits[0] + 2;
+                if (w > 0 && points[w] <= points[w - 1])
+                    return Skip(code, original, patch, "anchor " + w + " out of order");
+            }
+            return points;
+        }
+
+        internal static int[] Skip(List<CodeInstruction> code, MethodBase original, string patch, string reason)
+        {
+            PatchHealth.Fail(code, patch, original, reason);
+            return null;
+        }
+
+        internal static bool HasParameters(MethodBase method, params string[] names)
+        {
+            var parameters = method.GetParameters();
+            return parameters.Length >= names.Length && names.Select((name, i) => parameters[i].Name == name).All(same => same);
+        }
+
+        private static string Token(CodeInstruction op, MethodBase original)
+        {
+            string name = op.opcode.Name;
+            string bare = name.EndsWith(".s", StringComparison.Ordinal) ? name[..^2] : name;
+            foreach (string family in new[] { "ldloca", "ldloc", "stloc" })
+                if (name.StartsWith(family, StringComparison.Ordinal))
+                    return family + " V" + (op.operand is LocalVariableInfo local ? local.LocalIndex : Slot(op));
+            foreach (string family in new[] { "ldarga", "ldarg", "starg" })
+                if (name.StartsWith(family, StringComparison.Ordinal))
+                    return family + " A" + (op.operand is ParameterInfo parameter
+                        ? parameter.Position + (original.IsStatic ? 0 : 1) : Slot(op));
+            if (name.StartsWith("ldc.i4", StringComparison.Ordinal))
+                return "ldc.i4 " + (op.operand != null ? Convert.ToInt32(op.operand, CultureInfo.InvariantCulture)
+                    : name == "ldc.i4.m1" ? -1 : int.Parse(name.Substring(7), CultureInfo.InvariantCulture));
+            return op.operand switch
+            {
+                MethodBase method => bare + " " + method.DeclaringType?.Name + "." + method.Name
+                    + "(" + string.Join(",", method.GetParameters().Select(parameter => parameter.ParameterType.Name)) + ")",
+                FieldInfo field => bare + " " + field.Name,
+                string text => bare + " \"" + text + "\"",
+                Type type => bare + " " + type.Name,
+                _ => bare,
+            };
+        }
+
+        // Short forms carry the slot in the opcode name (ldloc.2); the others carry it as a number.
+        private static int Slot(CodeInstruction op) => op.operand == null
+            ? int.Parse(op.opcode.Name.Substring(op.opcode.Name.LastIndexOf('.') + 1), CultureInfo.InvariantCulture)
+            : Convert.ToInt32(op.operand, CultureInfo.InvariantCulture);
 
         internal static bool SameWindow(List<CodeInstruction> left, List<CodeInstruction> right, int center)
             => Enumerable.Range(center - 2, 5).All(i => left[i].opcode == right[i].opcode
@@ -9197,7 +9293,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             MethodBase original)
         {
             var code = instructions.ToList();
-            var stock = PatchProcessor.GetOriginalInstructions(original);
             var locals = original.GetMethodBody().LocalVariables;
             var route = generator.DeclareLocal(typeof(string));
             int expectation = Array.FindIndex(original.GetParameters(), parameter => parameter.Name == "ExpectMessage");
@@ -9210,10 +9305,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 code.InsertRange(index, inserted);
             }
 
-            int[] anchors = { 68, 133, 140, 233, 276, 508, 593, 679, 686, 783, 839 };
-            if (stock.Count == 848 && code.Count == stock.Count && locals.Count == 24
-                && locals[0].LocalType == typeof(TextBuilder) && locals[13].LocalType == typeof(TextBuilder)
-                && anchors.All(i => NarrativeDisplayPatch.SameWindow(code, stock, i)))
+            // Player builder (local 0): direct start/end, indirect start/end, output. Other builder (local 13): actor end,
+            // then the same four positions and output.
+            int[] anchors = locals.Count > 13 && locals[0].LocalType == typeof(TextBuilder) && locals[13].LocalType == typeof(TextBuilder)
+                && NarrativeDisplayPatch.HasParameters(original, "Actor", "Verb", "DirectPreposition", "DirectObject",
+                    "IndirectPreposition", "IndirectObject", "Extra", "EndMark", "SubjectOverride")
+                ? NarrativeDisplayPatch.FindAnchors(code, original, nameof(NarrativeDualDisplayPatch), NarrativeDisplayPatch.DualAnchors)
+                : NarrativeDisplayPatch.Skip(code, original, nameof(NarrativeDualDisplayPatch), "locals or parameters");
+            if (anchors != null)
             {
                 var actorEnd = generator.DeclareLocal(typeof(int));
                 var directStart = generator.DeclareLocal(typeof(int));
@@ -9236,17 +9335,18 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                         new CodeInstruction(OpCodes.Ldarg_S, (byte)6), new CodeInstruction(OpCodes.Ldarg_S, (byte)8),
                         CodeInstruction.Call(typeof(NarrativeDualDisplayPatch), nameof(Display)));
 
-                Render(839, false);
-                At(783, false, indirectEnd);
-                At(686, false, indirectStart);
-                At(679, false, directEnd);
-                At(593, false, directStart);
-                At(508, false, actorEnd);
-                Render(276, true);
-                At(233, true, indirectEnd);
-                At(140, true, indirectStart);
-                At(133, true, directEnd);
-                At(68, true, directStart);
+                // Insert from the end so earlier anchors keep their indexes.
+                Render(anchors[10], false);
+                At(anchors[9], false, indirectEnd);
+                At(anchors[8], false, indirectStart);
+                At(anchors[7], false, directEnd);
+                At(anchors[6], false, directStart);
+                At(anchors[5], false, actorEnd);
+                Render(anchors[4], true);
+                At(anchors[3], true, indirectEnd);
+                At(anchors[2], true, indirectStart);
+                At(anchors[1], true, directEnd);
+                At(anchors[0], true, directStart);
             }
             InsertAt(0, new CodeInstruction(OpCodes.Ldarga_S, (byte)expectation),
                 CodeInstruction.Call(typeof(NarrativeRoutePatch), nameof(NarrativeRoutePatch.Decode)), new CodeInstruction(OpCodes.Stloc, route));
@@ -9532,7 +9632,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             MethodBase original)
         {
             var code = instructions.ToList();
-            var stock = PatchProcessor.GetOriginalInstructions(original);
             var locals = original.GetMethodBody().LocalVariables;
             var route = generator.DeclareLocal(typeof(string));
             int expectation = Array.FindIndex(original.GetParameters(), parameter => parameter.Name == "ExpectMessage");
@@ -9545,10 +9644,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 code[index].labels.Clear();
                 code.InsertRange(index, inserted);
             }
-            if (stock.Count == 476 && code.Count == stock.Count && locals.Count == 9
-                && locals[0].LocalType == typeof(TextBuilder) && locals[2].LocalType == typeof(TextBuilder)
+            // Player builder (local 0): output. Other builder (local 2): actor end, output. Local 3 holds the direction text.
+            int[] anchors = locals.Count > 3 && locals[0].LocalType == typeof(TextBuilder) && locals[2].LocalType == typeof(TextBuilder)
                 && locals[3].LocalType == typeof(string)
-                && new[] { 88, 331, 467 }.All(i => NarrativeDisplayPatch.SameWindow(code, stock, i)))
+                && NarrativeDisplayPatch.HasParameters(original, "Actor", "Verb", "Extra", "EndMark", "SubjectOverride", "Color")
+                ? NarrativeDisplayPatch.FindAnchors(code, original, nameof(NarrativeActorDisplayPatch), NarrativeDisplayPatch.ActorAnchors)
+                : NarrativeDisplayPatch.Skip(code, original, nameof(NarrativeActorDisplayPatch), "locals or parameters");
+            if (anchors != null)
             {
                 var actorEnd = generator.DeclareLocal(typeof(int));
                 void Render(int index, CodeInstruction builder, CodeInstruction subject, CodeInstruction direction)
@@ -9557,10 +9659,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                         new CodeInstruction(OpCodes.Ldarg_S, (byte)5), new CodeInstruction(OpCodes.Ldarg_0),
                         CodeInstruction.Call(typeof(NarrativeActorDisplayPatch), nameof(Display)));
 
-                Render(467, new CodeInstruction(OpCodes.Ldloc_2), new CodeInstruction(OpCodes.Ldloc, actorEnd), new CodeInstruction(OpCodes.Ldloc_3));
-                InsertAt(331, new CodeInstruction(OpCodes.Ldloc, route), new CodeInstruction(OpCodes.Ldloc_2),
+                Render(anchors[2], new CodeInstruction(OpCodes.Ldloc_2), new CodeInstruction(OpCodes.Ldloc, actorEnd), new CodeInstruction(OpCodes.Ldloc_3));
+                InsertAt(anchors[1], new CodeInstruction(OpCodes.Ldloc, route), new CodeInstruction(OpCodes.Ldloc_2),
                     CodeInstruction.Call(typeof(NarrativeActorDisplayPatch), nameof(Capture)), new CodeInstruction(OpCodes.Stloc, actorEnd));
-                Render(88, new CodeInstruction(OpCodes.Ldloc_0), new CodeInstruction(OpCodes.Ldc_I4_M1), new CodeInstruction(OpCodes.Ldnull));
+                Render(anchors[0], new CodeInstruction(OpCodes.Ldloc_0), new CodeInstruction(OpCodes.Ldc_I4_M1), new CodeInstruction(OpCodes.Ldnull));
             }
             InsertAt(0, new CodeInstruction(OpCodes.Ldarga_S, (byte)expectation),
                 CodeInstruction.Call(typeof(NarrativeRoutePatch), nameof(NarrativeRoutePatch.Decode)), new CodeInstruction(OpCodes.Stloc, route));
