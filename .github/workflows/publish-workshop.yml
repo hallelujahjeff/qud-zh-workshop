@@ -1,0 +1,250 @@
+name: Publish Qud mod to Steam Workshop
+run-name: Publish ${{ inputs.source_branch }} from package ${{ inputs.package_run_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_branch:
+        description: Mod branch to publish
+        type: choice
+        required: true
+        default: main
+        options:
+          - main
+          - Diaspora
+      package_run_id:
+        description: Run ID of the verified Package Qud mod build
+        type: string
+        required: true
+      change_note:
+        description: Steam Workshop change note
+        type: string
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: steam-workshop-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 15
+    environment: steam-workshop
+    steps:
+      - name: Select the verified package
+        id: package
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_BRANCH: ${{ inputs.source_branch }}
+          PACKAGE_RUN_ID: ${{ inputs.package_run_id }}
+        run: |
+          $target = switch -CaseSensitive ($env:SOURCE_BRANCH) {
+            'main' {
+              @{
+                WorkshopId = '3846884052'
+                ModId = 'hallelujahjeff_qud_zh_harmony_preview'
+                TagPrefix = 'v'
+                PackagingWorkflows = @(447919012)
+              }
+            }
+            'Diaspora' {
+              @{
+                WorkshopId = '3853729580'
+                ModId = 'hallelujahjeff_qud_zh_harmony_preview_diaspora'
+                TagPrefix = 'diaspora-v'
+                PackagingWorkflows = @(447919012, 447933813)
+              }
+            }
+            default { throw 'Unsupported mod branch.' }
+          }
+          if ($env:PACKAGE_RUN_ID -notmatch '\A[0-9]+\z') {
+            throw 'Enter the numeric ID from the Package Qud mod run URL.'
+          }
+
+          $headers = @{
+            Authorization = "Bearer $env:GH_TOKEN"
+            Accept = 'application/vnd.github+json'
+          }
+          $repositoryApi = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY"
+          $runApi = "$repositoryApi/actions/runs/$env:PACKAGE_RUN_ID"
+          $run = Invoke-RestMethod -Uri $runApi -Headers $headers
+          if ($run.conclusion -ne 'success' -or $run.event -notin @('push', 'workflow_dispatch') -or
+              $run.workflow_id -notin $target.PackagingWorkflows -or
+              $run.head_repository.full_name -ne $env:GITHUB_REPOSITORY) {
+            throw 'Select a successful Package Qud mod run from this repository.'
+          }
+
+          $branch = [regex]::Escape($env:SOURCE_BRANCH)
+          $namePattern = "\ACoq_zh_Ehekatl-$branch-v(?<version>[0-9]+\.[0-9]+\.[0-9]+)-(?<commit>[0-9a-f]{12})\.zip\z"
+          $page = Invoke-RestMethod -Uri "$runApi/artifacts?per_page=100" -Headers $headers
+          $candidates = @($page.artifacts | Where-Object { -not $_.expired -and $_.name -cmatch $namePattern })
+          if ($candidates.Count -ne 1) {
+            throw 'This run must contain exactly one unexpired ZIP for the selected branch.'
+          }
+          $artifact = $candidates[0]
+          $null = $artifact.name -cmatch $namePattern
+          $version = $Matches.version
+          $shortCommit = $Matches.commit
+          $source = Invoke-RestMethod -Uri "$repositoryApi/commits/$shortCommit" -Headers $headers
+          if ($source.sha -cnotmatch "\A$shortCommit[0-9a-f]{28}\z") {
+            throw 'Could not resolve the source commit from the package name.'
+          }
+
+          @(
+            "artifact_id=$($artifact.id)"
+            "archive_name=$($artifact.name)"
+            "version=$version"
+            "source_commit=$($source.sha)"
+            "workshop_id=$($target.WorkshopId)"
+            "mod_id=$($target.ModId)"
+            "tag=$($target.TagPrefix)$version"
+          ) >> $env:GITHUB_OUTPUT
+
+      - name: Download the selected package
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          artifact-ids: ${{ steps.package.outputs.artifact_id }}
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.package_run_id }}
+          path: ${{ runner.temp }}/qud-workshop-package
+
+      - name: Validate the mod and prepare the Workshop update
+        id: update
+        shell: pwsh
+        env:
+          ARCHIVE_NAME: ${{ steps.package.outputs.archive_name }}
+          MOD_ID: ${{ steps.package.outputs.mod_id }}
+          MOD_VERSION: ${{ steps.package.outputs.version }}
+          WORKSHOP_ITEM_ID: ${{ steps.package.outputs.workshop_id }}
+          SOURCE_BRANCH: ${{ inputs.source_branch }}
+          SOURCE_COMMIT: ${{ steps.package.outputs.source_commit }}
+          PACKAGE_RUN_ID: ${{ inputs.package_run_id }}
+          RELEASE_TAG: ${{ steps.package.outputs.tag }}
+          CHANGE_NOTE: ${{ inputs.change_note }}
+        run: |
+          $packages = Join-Path $env:RUNNER_TEMP 'qud-workshop-package'
+          $stage = Join-Path $env:RUNNER_TEMP 'qud-workshop-content'
+          Expand-Archive -LiteralPath (Join-Path $packages $env:ARCHIVE_NAME) -DestinationPath $stage
+          $mod = Join-Path $stage 'Coq_zh_Ehekatl'
+          $manifest = Get-Content -LiteralPath (Join-Path $mod 'manifest.json') -Raw | ConvertFrom-Json
+          $workshop = Get-Content -LiteralPath (Join-Path $mod 'workshop.json') -Raw | ConvertFrom-Json
+          if ($manifest.ID -cne $env:MOD_ID -or $manifest.Version -cne $env:MOD_VERSION -or
+              [string]$workshop.WorkshopId -cne $env:WORKSHOP_ITEM_ID) {
+            throw 'The package manifest or Workshop ID does not match the selected branch and version.'
+          }
+          if ([string]::IsNullOrWhiteSpace($env:CHANGE_NOTE)) {
+            throw 'Enter a Steam Workshop change note.'
+          }
+
+          # Use forward slashes for the Windows path and escape KeyValues strings.
+          $content = $mod.Replace('\', '/')
+          $note = $env:CHANGE_NOTE.Replace('\', '\\').Replace('"', '\"')
+          $vdf = @"
+          "workshopitem"
+          {
+            "appid" "333640"
+            "publishedfileid" "$env:WORKSHOP_ITEM_ID"
+            "contentfolder" "$content"
+            "changenote" "$note"
+          }
+          "@
+          $vdfPath = Join-Path $env:RUNNER_TEMP 'qud-workshop-update.vdf'
+          [IO.File]::WriteAllText($vdfPath, $vdf)
+          "vdf_path=$vdfPath" >> $env:GITHUB_OUTPUT
+
+          @(
+            "### Steam Workshop update"
+            "- Branch: $env:SOURCE_BRANCH"
+            "- Version: $env:MOD_VERSION"
+            "- Workshop item: https://steamcommunity.com/sharedfiles/filedetails/?id=$env:WORKSHOP_ITEM_ID"
+            "- Package: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:PACKAGE_RUN_ID"
+            "- Source commit: $env:SOURCE_COMMIT"
+            "- Tag after verifying the Steam download: $env:RELEASE_TAG"
+          ) >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Install Valve SteamCMD
+        shell: pwsh
+        run: |
+          $steamcmdDir = Join-Path $env:RUNNER_TEMP 'steamcmd'
+          $archive = Join-Path $env:RUNNER_TEMP 'steamcmd.zip'
+          Invoke-WebRequest -Uri 'https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip' -OutFile $archive
+          Expand-Archive -LiteralPath $archive -DestinationPath $steamcmdDir
+
+          $steamcmd = Join-Path $steamcmdDir 'steamcmd.exe'
+          $bootstrap = Start-Process -FilePath $steamcmd -ArgumentList '+quit' `
+            -WorkingDirectory $steamcmdDir -WindowStyle Hidden -Wait -PassThru
+          if ($bootstrap.ExitCode -ne 0) {
+            throw "SteamCMD setup failed with exit code $($bootstrap.ExitCode)."
+          }
+
+      - name: Submit the update to Steam Workshop
+        shell: pwsh
+        env:
+          STEAM_USERNAME: ${{ secrets.STEAM_USERNAME }}
+          STEAM_CONFIG_VDF: ${{ secrets.STEAM_CONFIG_VDF }}
+          WORKSHOP_VDF: ${{ steps.update.outputs.vdf_path }}
+          WORKSHOP_ITEM_ID: ${{ steps.package.outputs.workshop_id }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:STEAM_USERNAME) -or
+              [string]::IsNullOrWhiteSpace($env:STEAM_CONFIG_VDF)) {
+            throw 'Set STEAM_USERNAME and STEAM_CONFIG_VDF in the steam-workshop environment.'
+          }
+
+          $steamcmdDir = Join-Path $env:RUNNER_TEMP 'steamcmd'
+          $configDir = Join-Path $steamcmdDir 'config'
+          $configPath = Join-Path $configDir 'config.vdf'
+          [void][IO.Directory]::CreateDirectory($configDir)
+
+          $settings = [System.Diagnostics.ProcessStartInfo]::new()
+          $settings.FileName = Join-Path $steamcmdDir 'steamcmd.exe'
+          $settings.WorkingDirectory = $steamcmdDir
+          $settings.UseShellExecute = $false
+          $settings.CreateNoWindow = $true
+          $settings.RedirectStandardInput = $true
+          $settings.RedirectStandardOutput = $true
+          $settings.RedirectStandardError = $true
+          foreach ($argument in @('+@ShutdownOnFailedCommand', '1', '+login', $env:STEAM_USERNAME, '+workshop_build_item', $env:WORKSHOP_VDF, '+quit')) {
+            $settings.ArgumentList.Add($argument)
+          }
+          [void]$settings.Environment.Remove('STEAM_USERNAME')
+          [void]$settings.Environment.Remove('STEAM_CONFIG_VDF')
+
+          try {
+            [IO.File]::WriteAllText($configPath, $env:STEAM_CONFIG_VDF)
+            $process = [System.Diagnostics.Process]::Start($settings)
+            try {
+              $process.StandardInput.Close()
+              $stdout = $process.StandardOutput.ReadToEndAsync()
+              $stderr = $process.StandardError.ReadToEndAsync()
+              if (-not $process.WaitForExit(480000)) {
+                $process.Kill($true)
+                $process.WaitForExit()
+                throw 'SteamCMD timed out. Check the target item before retrying.'
+              }
+
+              $output = $stdout.GetAwaiter().GetResult() + "`n" + $stderr.GetAwaiter().GetResult()
+              $itemId = [regex]::Escape($env:WORKSHOP_ITEM_ID)
+              $success = "(?im)^\s*(?:Success\.?\s+Published File ID:\s*|Successfully updated workshop item\s+)$itemId\b"
+              if ($process.ExitCode -eq 0 -and $output -match $success) {
+                '**SteamCMD confirmed the workshop update.** Verify the Steam download before tagging.' |
+                  Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+              } elseif ($output -match 'cached credentials not found|password:|Steam Guard|Steam Mobile app|code:|invalid password') {
+                throw 'SteamCMD could not log in with the saved credentials. Verify the Steam login name and refresh config.vdf from an interactive login.'
+              } else {
+                if ($output -match '(?i)Failed to update workshop item[^\r\n]*\((?<reason>[\w -]{1,80})\)') {
+                  throw "Steam refused the Workshop update ($($Matches.reason))."
+                }
+                throw "SteamCMD did not confirm the Workshop update (exit code $($process.ExitCode)). Check the target item before retrying."
+              }
+            } finally {
+              $process.Dispose()
+            }
+          } finally {
+            Remove-Item -LiteralPath $configPath -Force -ErrorAction SilentlyContinue
+          }
