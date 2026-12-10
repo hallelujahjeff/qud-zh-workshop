@@ -22,7 +22,7 @@
       <line Section="Gear">开局有一双{{g|鳄{{G|皮}}软鞋}}。</line>
     </description>
     <opening Load="Replace">
-      <p>=month=月=day:reviewZh:afterMonth=，你来到了{{g|=village=}}。</p>
+      <p>=month=月=day:reviewZh:afterMonth=，你来到了{{g|=village|reviewZhGeneratedName=}}。</p>
       <p>地平线上，{{r|卡德}}的密林缠住了镀铬的塔楼和锈蚀的拱门，将它们拖向地面。</p>
       <p>更远处，传说中的{{C|纺锤}}拔地而起，刺破云带缭绕的天空。</p>
     </opening>
@@ -37,7 +37,7 @@
       <line Section="Gear">开局有一面{{Y|伊萨{{r|查}}里}}旗帜。</line>
     </description>
     <opening Load="Replace">
-      <p>=month=月=day:reviewZh:afterMonth=，你来到了{{g|=village=}}。</p>
+      <p>=month=月=day:reviewZh:afterMonth=，你来到了{{g|=village|reviewZhGeneratedName=}}。</p>
       <p>地平线上，{{r|卡德}}的密林缠住了镀铬的塔楼和锈蚀的拱门，将它们拖向地面。</p>
       <p>更远处，传说中的{{C|纺锤}}拔地而起，刺破云带缭绕的天空。</p>
     </opening>
@@ -51,7 +51,7 @@
       <line Section="Reputation">在马族、陆龟和藤蔓中的声望各提高 50 点。</line>
     </description>
     <opening Load="Replace">
-      <p>=month=月=day:reviewZh:afterMonth=，你来到了{{g|=village=}}。</p>
+      <p>=month=月=day:reviewZh:afterMonth=，你来到了{{g|=village|reviewZhGeneratedName=}}。</p>
       <p>地平线上，{{r|卡德}}的密林缠住了镀铬的塔楼和锈蚀的拱门，将它们拖向地面。</p>
       <p>更远处，传说中的{{C|纺锤}}拔地而起，刺破云带缭绕的天空。</p>
     </opening>
@@ -66,7 +66,7 @@
       <line Section="Gear">开局有一条{{r|染血}}的颈环。</line>
     </description>
     <opening Load="Replace">
-      <p>=month=月=day:reviewZh:afterMonth=，你来到了{{g|=village=}}。</p>
+      <p>=month=月=day:reviewZh:afterMonth=，你来到了{{g|=village|reviewZhGeneratedName=}}。</p>
       <p>地平线上，{{r|卡德}}的密林缠住了镀铬的塔楼和锈蚀的拱门，将它们拖向地面。</p>
       <p>更远处，传说中的{{C|纺锤}}拔地而起，刺破云带缭绕的天空。</p>
     </opening>
