@@ -225,9 +225,38 @@ jobs:
           Expand-Archive -LiteralPath $archive -DestinationPath $steamcmdDir
 
           $steamcmd = Join-Path $steamcmdDir 'steamcmd.exe'
-          $bootstrap = Start-Process -FilePath $steamcmd -ArgumentList '+quit' `
-            -WorkingDirectory $steamcmdDir -WindowStyle Hidden -Wait -PassThru
-          if ($bootstrap.ExitCode -ne 0) {
+          $bootstrapOut = Join-Path $env:RUNNER_TEMP 'qud-steamcmd-bootstrap.stdout.log'
+          $bootstrapErr = Join-Path $env:RUNNER_TEMP 'qud-steamcmd-bootstrap.stderr.log'
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            $bootstrap = Start-Process -FilePath $steamcmd -ArgumentList '+quit' `
+              -WorkingDirectory $steamcmdDir -WindowStyle Hidden -Wait -PassThru `
+              -RedirectStandardOutput $bootstrapOut -RedirectStandardError $bootstrapErr
+            if ($bootstrap.ExitCode -eq 0) {
+              return
+            }
+
+            # The first Windows bootstrap can return 7 while handing off to the updated client.
+            if ($bootstrap.ExitCode -eq 7) {
+              $stdout = Get-Content -LiteralPath $bootstrapOut -Raw
+              $consoleStarted = $stdout -match '(?m)^\s*Steam Console Client\b'
+              $apiLoaded = $stdout -match '(?m)^Loading Steam API\.{3}[^\r\n]*(?:\r?\n[ \t]*)?OK[ \t]*\r?$'
+              if ($consoleStarted -and $apiLoaded) {
+                return
+              }
+              if ($attempt -lt 3) {
+                Write-Warning "SteamCMD bootstrap returned 7 on attempt $attempt. Retrying initialization."
+                Start-Sleep -Seconds 2
+                continue
+              }
+            }
+
+            $bootstrapLog = Join-Path $steamcmdDir 'logs/bootstrap_log.txt'
+            foreach ($log in @($bootstrapOut, $bootstrapErr, $bootstrapLog)) {
+              if (Test-Path -LiteralPath $log -PathType Leaf) {
+                Write-Output "SteamCMD setup log $([IO.Path]::GetFileName($log))"
+                Get-Content -LiteralPath $log -Tail 35
+              }
+            }
             throw "SteamCMD setup failed with exit code $($bootstrap.ExitCode)."
           }
 
