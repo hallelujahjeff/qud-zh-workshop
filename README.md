@@ -8,6 +8,13 @@
 
 仓库中的 [Mods/Coq_zh_Ehekatl](Mods/Coq_zh_Ehekatl/) 是可直接复制到用户 `Mods` 文件夹测试的完整模组。发布步骤见 [AGENTS.md](AGENTS.md)。
 
+### 通过 GitHub Actions 打包并手动安装
+
+1. 有仓库写入权限的协作者打开 [Package Qud mod](https://github.com/hallelujahjeff/qud-zh-workshop/actions/workflows/package-mod.yml)，点击 **Run workflow**。
+2. 在 **Use workflow from** 保持 `main`，在 **Mod source branch** 选择 `main`，再点击 **Run workflow** 开始打包。两个下拉框分别指定工作流所在分支和要打包的模组分支。
+3. 等运行成功后，打开该次运行，在页面底部的 **Artifacts** 下载 `Coq_zh_Ehekatl-main-提交号.zip`。
+4. 关闭游戏，将解压得到的 `Coq_zh_Ehekatl` 文件夹放进游戏的用户 `Mods` 目录。Windows 上的目录是 `%USERPROFILE%\AppData\LocalLow\Freehold Games\CavesOfQud\Mods`。启动对应游戏版本，在主菜单的「模组」里启用汉化，将语言切换为简体中文，然后重启游戏。
+
 ## 覆盖范围
 目标是覆盖掉所有游戏内除随机生成文本的书籍以外全部文案，目前在我可见范围内已经全部覆盖。但我本人实际上还没怎么玩这个游戏（因为没汉化），所以并没有很深入的测试。希望大家可以帮忙多测试多反馈，如有漏译错译，请提Issue，或者加qq群：806934700，我会在里面接收反馈。
 
