@@ -1557,10 +1557,6 @@
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-000926" Value="=actor=死了！" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-000932" Value="=actor=被摧毁了！" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-001125" Value="=actor=获得了=detail=。" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-001161" Value="=actor=在地上打滚！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-001166" Value="=actor=想拍灭=target=身上的火，结果被躲开了！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-001172" Value="=actor=想拍灭=target=身上的火，=detail=却从对方身上穿了过去！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-001195" Value="=actor=在地上打滚！" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-001589" Value="=actor=啁啾了一声。" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-001590" Value="=actor==direction=部署了=target=。" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-001595" Value="=actor==direction=布下了=target=。" />
@@ -1792,76 +1788,22 @@
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-004926:2" Value="=actor=布设了=target=。" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-004932" Value="=actor=解除了=target=的引信。" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005247" Value="=actor=陷入了嗜血的狂怒！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005313" Value="=actor=被=detail=钝击震得踉跄。" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005320" Value="=actor=试图敲击=target=的=head=。" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005320:single" Value="=actor=试图敲击=target=的=head=。" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005323" Value="=actor=试图猛击=target=，但这一击直接穿了过去，没造成伤害。" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005331" Value="=actor=猛击=target=，撞穿了障碍。" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005337" Value="=actor=被摧毁了。" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005343" Value="=actor=猛击=target=，撞穿了障碍。" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005349" Value="=actor=被摧毁了。" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005354" Value="=actor=试图把=target=打飞！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005361" Value="=actor=被摧毁了！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005365" Value="=actor=被摧毁了！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005394" Value="=actor=试图用言语羞辱=target=，但对方已经蒙羞。" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005400" Value="=actor=用言语羞辱了=target=。" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005405" Value="=actor=试图用言语羞辱=target=，但毫无效果。" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005411" Value="=actor=摆出威慑姿态。" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005413" Value="=actor=克制住了恐惧。" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005418" Value="=actor=恶狠狠地盯着=detail=。" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005420" Value="=actor=恶狠狠地盯着=target=。" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005477" Value="=actor=试图盾击=target=，但=shieldName=直接穿了过去！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005483" Value="=actor=用=indirect=猛撞=direct=！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005493" Value="=actor=用=indirect=猛撞=direct=！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005523" Value="=actor=向=target=发起冲锋！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005528" Value="=target=突然挡住去路，迫使=actor=停下！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005534" Value="=actor=径直穿过了=target=！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005540" Value="=actor=从=target=身旁冲了过去！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005546" Value="=actor=向=target=冲去，却没能撞上！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005551" Value="=actor=冲了出去，却突然停了下来！" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005556:Dive" Value="=actor=俯冲向=target=！" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005556:RocketJump" Value="=actor=借助火箭助推跃向=target=！" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005556:Leap" Value="=actor=跃向=target=！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005562" Value="=actor==direction=闪身，把=target=从路上挪开。" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005568" Value="=actor==direction=闪身躲开。" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005583" Value="=actor=部署了=target=。" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005594:1" Value="=actor=设置了=target=。" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005594:2" Value="=actor=布设了=target=。" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005599" Value="=actor=丢下了某样东西。" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005609" Value="=actor=失手毁坏了=target=！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005713" Value="=actor=扭转了这片区域的时空。" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005854" Value="=actor=吐出一股腐蚀性酸液。" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005862:fire" Value="=actor=喷吐出一片锥形的火焰！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005862:ice" Value="=actor=喷吐出一片锥形的寒气！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005862:confusion gas" Value="=actor=喷吐出一片锥形的致乱气体！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005862:acid gas" Value="=actor=喷吐出一片锥形的酸雾！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005862:normality gas" Value="=actor=喷吐出一片锥形的常态气体！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005862:poison gas" Value="=actor=喷吐出一片锥形的毒气！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005862:sleep gas" Value="=actor=喷吐出一片锥形的催眠气体！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005862:stun gas" Value="=actor=喷吐出一片锥形的致晕气体！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005862" Value="=actor==direction=喷出扇形吐息！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005862:custom" Value="=actor==direction=喷出一片锥形的=detail=！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005867:fire" Value="=actor==direction=呈扇形喷出火焰！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005867:ice" Value="=actor==direction=呈扇形喷出寒气！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005867:confusion gas" Value="=actor==direction=呈扇形喷出致乱气体！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005867:acid gas" Value="=actor==direction=呈扇形喷出酸雾！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005867:normality gas" Value="=actor==direction=呈扇形喷出常态气体！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005867:poison gas" Value="=actor==direction=呈扇形喷出毒气！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005867:sleep gas" Value="=actor==direction=呈扇形喷出催眠气体！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005867:stun gas" Value="=actor==direction=呈扇形喷出致晕气体！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005867" Value="=actor==direction=喷出扇形吐息！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005867:custom" Value="=actor==direction=喷出一片锥形的=detail=！" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005882" Value="=actor=启动分子炮，开始蓄能！" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005887" Value="=actor=发射了分子炮！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005894" Value="=actor=摆出凶狠的架势。" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005900:refract" Value="=actor=折射了=target=！" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005900:reflect" Value="=actor=反射了=target=！" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005905" Value="=actor==direction=蓄势，准备施放=target=。" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005916" Value="=actor=锁定了=target=。" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005922" Value="=actor=受到=target=造成的 =amount= 点伤害。" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005928" Value="=actor=折射了=target=！" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005933" Value="=actor=开始放出全光谱光芒！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005938" Value="=actor=发出一股强烈的磁脉冲！" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005947" Value="=actor=冲了上去！" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005950" Value="=actor=冲锋时被=target=挡住了去路！" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005956" Value="=actor=冲锋时被=target=挡住了去路！" />
@@ -1869,19 +1811,10 @@
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005968" Value="=actor=冲锋时被=target=挡住了去路！" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005974" Value="=actor=被=detail=的冲锋撞开了！" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005979" Value="=actor=像野兽般狂怒地跺脚！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005984" Value="=actor==direction=凝聚成形。" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005992" Value="=actor=喷出一摊恶臭液体！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-005997" Value="=actor=织出了=detail=。" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-006001" Value="=actor=想把=target=拉到身边，却没能拉动！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-006007" Value="=actor=把=target=拉到了身边！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-006012" Value="=actor=把=target=往自己身边拉！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-006017" Value="=actor==direction=冲过了时空隧道。" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-006023" Value="=actor=向下挖出一条通道。" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-006029" Value="=actor=向上挖出一条通道。" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-006073" Value="=actor=从=target=吸取了电能，却一点也没存住。" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-006114" Value="=actor=张口喷出一道巨大的冰冻射线！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-006128" Value="=actor=射出一大片霜网！" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-006148" Value="=actor=吐出了一滩=detail=！" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:Loss:bleeding" Value="流血" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:Loss:leaking" Value="泄漏" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:Loss:oozing" Value="渗液" />
@@ -5261,7 +5194,6 @@
   <string Context="QudL10n.ItemEquipment.Interaction.Lathe" ID="NoRoomForProduct" Value="没有空位可放置=product=。" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Interaction.Lathe" ID="Something went wrong." Value="操作出了点问题。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LOC-002157" ID="GlowEnded" Value="=actor=身上的光芒逐渐暗淡，最终熄灭了。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.CudgelBludgeon" ID="Reel" Value="=target=被=source=的钝击震得踉跄。" QudL10nScoped="true" />
   <string Context="QudL10n.XRL.World.Parts.Mutation.Decarbonizer.AlertBeamCells.Because.LOC-014354" ID="you are in the path of a decarbonizer's molecular cannon" Value="你正处在脱碳器的分子炮射线上" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.DeviceFeedback" ID="The sprayer head won't move." Value="喷头卡住了。" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.DeviceFeedback" ID="There's nothing viable to animate here." Value="这里没有能赋予生命的物件。" QudL10nScoped="true" />

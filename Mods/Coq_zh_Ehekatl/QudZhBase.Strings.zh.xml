@@ -30629,7 +30629,6 @@ rrk 就是 rrk。
   <string Context="QudL10n.RightPanelLog.CreatureMovement" ID="InPath" Value="你挡在=source=的行进路线上" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.CreatureMovement" ID="NearPath" Value="你离=source=的行进路线很近" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.CreatureMovement" ID="You widen your mouth in preparation to move =dirward=." Value="你张大嘴，准备=dirward=移动。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.CudgelBludgeon" ID="Reel" Value="=target=被=source=的钝击震得踉跄。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.CudgelSlam" ID="Attempt" Value="=actor=试图把=target=打飞！" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.CudgelSlam" ID="BreakThrough" Value="=actor=猛击=target=，撞穿了障碍。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.CudgelSlam" ID="Destroyed" Value="=subject=被摧毁了。" QudL10nScoped="true" />
