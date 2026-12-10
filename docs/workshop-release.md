@@ -2,6 +2,10 @@
 
 发布顺序见 [AGENTS.md](../AGENTS.md)。仓库中的 [`Mods/Coq_zh_Ehekatl/`](../Mods/Coq_zh_Ehekatl/) 是完整的待发布模组，包含 `manifest.json`、补丁、中文资源、预览图和指向现有工坊条目的 `workshop.json`。旧版发布包可在 Git 历史中查看。
 
+## 在 GitHub Actions 打包
+
+打开 [Package Qud mod](https://github.com/hallelujahjeff/qud-zh-workshop/actions/workflows/package-mod.yml)，点击 **Run workflow**。在 **Use workflow from** 保持 `main`，在 **Mod source branch** 选择 `main` 或 `Diaspora`。运行成功后，在该次运行的 **Artifacts** 下载 `Coq_zh_Ehekatl-分支名-提交号.zip`。解压后可将 `Coq_zh_Ehekatl` 文件夹放进游戏的用户 `Mods` 目录进行本地测试。
+
 ## 本地测试
 
 先备份用户目录中的同名模组，再将整个 `Mods/Coq_zh_Ehekatl/` 复制到用户目录的 `Mods` 文件夹。核对 `manifest.json` 的模组 ID 和版本，以及 `workshop.json` 中的工坊 ID。关闭游戏后替换文件，启动 `lang-experimental` 分支并启用本模组，在游戏内验证改动。

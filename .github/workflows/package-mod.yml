@@ -1,0 +1,48 @@
+name: Package Qud mod
+run-name: Package Qud mod from ${{ inputs.source_branch }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_branch:
+        description: Mod source branch
+        required: true
+        type: choice
+        default: main
+        options:
+          - main
+          - Diaspora
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the mod source branch
+        uses: actions/checkout@v7
+        with:
+          ref: refs/heads/${{ inputs.source_branch }}
+          persist-credentials: false
+
+      - name: Package the installable mod folder
+        id: package
+        shell: bash
+        env:
+          SOURCE_BRANCH: ${{ inputs.source_branch }}
+        run: |
+          mod_dir=Mods/Coq_zh_Ehekatl
+          test -f "$mod_dir/manifest.json"
+          test -f "$mod_dir/workshop.json"
+          source_commit=$(git rev-parse --short=12 HEAD)
+          archive="$RUNNER_TEMP/Coq_zh_Ehekatl-$SOURCE_BRANCH-$source_commit.zip"
+          git -c core.autocrlf=false archive --format=zip --prefix=Coq_zh_Ehekatl/ --output="$archive" "HEAD:$mod_dir"
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the ZIP to GitHub Actions
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.package.outputs.archive }}
+          archive: false
+          if-no-files-found: error
