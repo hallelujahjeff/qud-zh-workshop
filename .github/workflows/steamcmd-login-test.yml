@@ -1,0 +1,86 @@
+name: SteamCMD login test
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  login:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 8
+    environment: steam-login-test
+    steps:
+      - name: Install Valve SteamCMD
+        shell: pwsh
+        run: |
+          $steamcmdDir = Join-Path $env:RUNNER_TEMP 'steamcmd'
+          $archive = Join-Path $env:RUNNER_TEMP 'steamcmd.zip'
+          Invoke-WebRequest -Uri 'https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip' -OutFile $archive
+          Expand-Archive -LiteralPath $archive -DestinationPath $steamcmdDir
+
+          $steamcmd = Join-Path $steamcmdDir 'steamcmd.exe'
+          $bootstrap = Start-Process -FilePath $steamcmd -ArgumentList '+quit' `
+            -WorkingDirectory $steamcmdDir -WindowStyle Hidden -Wait -PassThru
+          if ($bootstrap.ExitCode -ne 0) {
+            throw "SteamCMD setup failed with exit code $($bootstrap.ExitCode)."
+          }
+
+      - name: Verify Steam login
+        shell: pwsh
+        env:
+          STEAM_USERNAME: ${{ secrets.STEAM_USERNAME }}
+          STEAM_CONFIG_VDF: ${{ secrets.STEAM_CONFIG_VDF }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:STEAM_USERNAME) -or
+              [string]::IsNullOrWhiteSpace($env:STEAM_CONFIG_VDF)) {
+            throw 'Set STEAM_USERNAME and STEAM_CONFIG_VDF in the steam-login-test environment.'
+          }
+
+          $steamcmdDir = Join-Path $env:RUNNER_TEMP 'steamcmd'
+          $configDir = Join-Path $steamcmdDir 'config'
+          $configPath = Join-Path $configDir 'config.vdf'
+          [void][IO.Directory]::CreateDirectory($configDir)
+
+          $settings = [System.Diagnostics.ProcessStartInfo]::new()
+          $settings.FileName = Join-Path $steamcmdDir 'steamcmd.exe'
+          $settings.WorkingDirectory = $steamcmdDir
+          $settings.UseShellExecute = $false
+          $settings.CreateNoWindow = $true
+          $settings.RedirectStandardInput = $true
+          $settings.RedirectStandardOutput = $true
+          $settings.RedirectStandardError = $true
+          foreach ($argument in @('+@ShutdownOnFailedCommand', '1', '+login', $env:STEAM_USERNAME, '+quit')) {
+            $settings.ArgumentList.Add($argument)
+          }
+          [void]$settings.Environment.Remove('STEAM_USERNAME')
+          [void]$settings.Environment.Remove('STEAM_CONFIG_VDF')
+
+          try {
+            [IO.File]::WriteAllText($configPath, $env:STEAM_CONFIG_VDF)
+            $process = [System.Diagnostics.Process]::Start($settings)
+            try {
+              $process.StandardInput.Close()
+              $stdout = $process.StandardOutput.ReadToEndAsync()
+              $stderr = $process.StandardError.ReadToEndAsync()
+              if (-not $process.WaitForExit(90000)) {
+                $process.Kill($true)
+                $process.WaitForExit()
+                throw 'SteamCMD login timed out. Check whether Steam requires interactive authentication.'
+              }
+
+              $output = $stdout.GetAwaiter().GetResult() + "`n" + $stderr.GetAwaiter().GetResult()
+              if ($process.ExitCode -eq 0 -and $output -match 'Waiting for user info\.{3}\s*OK\b') {
+                'SteamCMD login succeeded.' | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+              } elseif ($output -match 'cached credentials not found|password:|Steam Guard|Steam Mobile app|code:|invalid password') {
+                throw 'SteamCMD could not log in with the saved credentials. Verify the Steam login name and refresh config.vdf from an interactive login.'
+              } else {
+                throw "SteamCMD did not confirm login (exit code $($process.ExitCode))."
+              }
+            } finally {
+              $process.Dispose()
+            }
+          } finally {
+            Remove-Item -LiteralPath $configPath -Force -ErrorAction SilentlyContinue
+          }
