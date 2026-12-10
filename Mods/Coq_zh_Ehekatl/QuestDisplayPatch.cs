@@ -16733,6 +16733,17 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static void Postfix(DescriptionBuilder __instance, string Desc) => ArchiveNameProjection.RemoveGroup(__instance, Desc);
     }
 
+    // The game skips the space only before ASCII ',', ':' and '-'; a Chinese clause such as "，卓玛德商人" needs the same.
+    [HarmonyPatch(typeof(DescriptionBuilder), "ShouldAddSpaceBetween")]
+    internal static class FullWidthClauseSpacingPatch
+    {
+        private static void Postfix(string Adding, ref bool __result)
+        {
+            if (__result && QuestText.IsChinese && !string.IsNullOrEmpty(Adding) && "，、：；（".IndexOf(Adding[0]) >= 0)
+                __result = false;
+        }
+    }
+
     [HarmonyPatch(typeof(DescriptionBuilder), "ResolveTitles")]
     internal static class ArchiveTitleGroupPatch
     {
