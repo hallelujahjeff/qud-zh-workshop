@@ -533,47 +533,47 @@
             <statline Name="Area" DisplayName="区域" />
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="GasGenerationCommandSleepGas"><description>
-            <p>你向周围释放一阵<stat Name="GasName" />。</p>
+            <p>你向周围释放一阵催眠气体。</p>
             <br />
             <p>释放催眠气体，持续 <stat Name="Duration" Unit="回合" />。</p>
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="GasGenerationCommandNormalityGas"><description>
-            <p>你向周围释放一阵<stat Name="GasName" />。</p>
+            <p>你向周围释放一阵常态气体。</p>
             <br />
             <p>释放常态气体，持续 <stat Name="Duration" Unit="回合" />。</p>
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="GasGenerationCommandAcidGas"><description>
-            <p>你向周围释放一阵<stat Name="GasName" />。</p>
+            <p>你向周围释放一阵腐蚀性气体。</p>
             <br />
             <p>释放腐蚀性气体，持续 <stat Name="Duration" Unit="回合" />。</p>
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="GasGenerationCommandPlasma"><description>
-            <p>你向周围释放一阵<stat Name="GasName" />。</p>
+            <p>你向周围释放一阵等离子体。</p>
             <br />
             <p>释放等离子体，持续 <stat Name="Duration" Unit="回合" />。</p>
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="GasGenerationCommandDefoliantGas"><description>
-            <p>你向周围释放一阵<stat Name="GasName" />。</p>
+            <p>你向周围释放一阵落叶剂。</p>
             <br />
             <p>释放落叶剂，持续 <stat Name="Duration" Unit="回合" />。</p>
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="GasGenerationCommandPoisonGas"><description>
-            <p>你向周围释放一阵<stat Name="GasName" />。</p>
+            <p>你向周围释放一阵毒气。</p>
             <br />
             <p>释放毒气，持续 <stat Name="Duration" Unit="回合" />。</p>
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="GasGenerationCommandFungicideGas"><description>
-            <p>你向周围释放一阵<stat Name="GasName" />。</p>
+            <p>你向周围释放一阵杀真菌剂。</p>
             <br />
             <p>释放杀真菌剂，持续 <stat Name="Duration" Unit="回合" />。</p>
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="GasGenerationCommandConfusionGas"><description>
-            <p>你向周围释放一阵<stat Name="GasName" />。</p>
+            <p>你向周围释放一阵致乱气体。</p>
             <br />
             <p>释放致乱气体，持续 <stat Name="Duration" Unit="回合" />。</p>
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="GasGenerationCommandGlitterGas"><description>
-            <p>你向周围释放一阵<stat Name="GasName" />。</p>
+            <p>你向周围释放一阵闪粉。</p>
             <br />
             <p>释放闪粉，持续 <stat Name="Duration" Unit="回合" />。</p>
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />

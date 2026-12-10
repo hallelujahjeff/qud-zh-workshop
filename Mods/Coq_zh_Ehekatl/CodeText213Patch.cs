@@ -622,3 +622,51 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 }
+
+namespace HallelujahJeff.QudZhWorkshopProbe
+{
+    using System;
+    using System.Collections.Generic;
+    using HarmonyLib;
+    using XRL.Templates;
+    using XRL.World;
+    using XRL.World.Parts;
+
+    // 213 版本的光合作用（Photosynthesis，植物基因型）和光合皮肤共用能力命令 CommandBask，能力描述模板却仍是光合皮肤那份：
+    // 光合作用不提供 BonusRegen / BonusQuickness，两行会原样显示成灰色的键名（英文版同样如此）。
+    // 中文时按光合作用自己的数值（属性、抗性加成）重写这条能力描述。
+    // 光合作用走 DescribeMyActivatedAbility(ID, CollectStats) 的委托版本：模板用 StatCollector.Instance 收集数值，返回后数值仍留在里面。
+    [HarmonyPatch(typeof(GameObject), nameof(GameObject.DescribeActivatedAbility), new[] { typeof(Guid), typeof(Action<StatCollector>) })]
+    internal static class PhotosynthesisBaskDescriptionPatch
+    {
+        private static void Postfix(GameObject __instance, Guid ID)
+        {
+            var values = StatCollector.Instance;
+            if (!QuestText.IsChinese || values == null || values.Get("BonusRegen") != null || values.Get("BonusPhysical") == null)
+                return;
+            var ability = __instance.GetActivatedAbility(ID);
+            if (ability == null || ability.CommandForDescription != "CommandBask")
+                return;
+            var lines = new List<string>();
+            void Add(string key, params (string Name, object Value)[] arguments)
+            {
+                if (Code213Text.Frame(key, arguments) is string line)
+                    lines.Add(line);
+            }
+            void Bonus(string key, string stat)
+            {
+                if (int.TryParse(values.Get(stat), out int amount) && amount != 0)
+                    Add(key, ("n", amount.Signed()));
+            }
+            Add("Photosynthesis.Intro");
+            lines.Add("");
+            Add("Photosynthesis.Duration", ("days", values.Get("DurationDay") ?? "?"));
+            lines.Add("");
+            Bonus("Photosynthesis.Physical", "BonusPhysical");
+            Bonus("Photosynthesis.Mental", "BonusMental");
+            Bonus("Photosynthesis.Resist", "BonusResist");
+            if (lines.Count > 4)
+                ability.Description = string.Join("\n", lines);
+        }
+    }
+}

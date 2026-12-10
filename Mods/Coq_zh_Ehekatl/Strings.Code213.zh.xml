@@ -59,6 +59,11 @@
   <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Journal.NoRecipes" Value="{{K|你还没有学会任何食谱。}}" />
   <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Journal.TombEngraving" Value="{{w|[陵墓铭文] " />
   <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Coda.Despises" Value="=villageName|reviewZhWithoutMark=的居民透过=profaneThing|reviewZhReference|reviewZhWithoutMark=，见识到了=sultanName|reviewZhWithoutMark=的=feeling|reviewZhCodaWord:profaneFeeling|reviewZhWithoutMark=。" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Photosynthesis.Intro" Value="你沐浴在阳光下，靠吸收日光代替进食。" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Photosynthesis.Duration" Value="你获得一种特殊的代谢效果，持续 =days= 天。" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Photosynthesis.Physical" Value="力量、敏捷、坚韧 =n=" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Photosynthesis.Mental" Value="智力、意志、自我 =n=" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Photosynthesis.Resist" Value="热抗、冷抗、酸抗、电抗 =n=" />
   <!-- 现有补丁按原文查表的作用域：PlayerTurnLabels（移动/攻击/行走方向提示）、CombatTargetPickerPatch（选取目标标题）、CodaDespises 的亵渎之情 -->
   <string Context="QudL10n.WorldExploration.Navigation" ID="Move in what direction?" Value="向哪个方向移动？" QudL10nScoped="true" />
   <string Context="QudL10n.WorldExploration.Navigation" ID="Attack in what direction?" Value="向哪个方向攻击？" QudL10nScoped="true" />
@@ -75,5 +80,8 @@
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:EffectName:38:XRL.World.Effects.ChameleonCamouflaged{{g|camouflaged}}" Value="{{g|伪装色}}" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:EffectName:38:XRL.World.Effects.StickyTongueCharging{{M|coiling}}" Value="{{M|卷舌蓄力}}" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:11:CommandBaskBask" Value="汲取阳光" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:24:CommandSpitDigestiveAcidSpit Acid" Value="喷吐酸液" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:18:CommandTelekinesisTelekinesis" Value="念力" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:32:CommandToggleTelekineticThrowingTelekinetic Throwing" Value="念力投掷" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:23:CommandSurvivalScroungeScrounge" Value="觅食" />
 </strings>
