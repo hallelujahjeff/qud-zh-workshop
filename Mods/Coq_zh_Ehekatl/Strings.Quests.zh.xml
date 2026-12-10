@@ -3939,7 +3939,7 @@
   <string Context="QudL10n Battle Item Name Faction Gyre Wights" ID="旋尸" Value="Gyre wights" QudL10nScoped="true" />
   <string Context="QudL10n Battle Item Name Faction Mamon" ID="玛蒙之子" Value="Children of Mamon" QudL10nScoped="true" />
   <string Context="QudL10n Battle Item Name Faction Seekers" ID="无目之道追寻者" Value="Seekers of the Sightless Way" QudL10nScoped="true" />
-  <string Context="QudL10n Battle Item Name Faction Wardens" ID="守护者兄弟会" Value="Fellowship of Wardens" QudL10nScoped="true" />
+  <string Context="QudL10n Battle Item Name Faction Wardens" ID="守望者同盟" Value="Fellowship of Wardens" QudL10nScoped="true" />
   <string Context="QudL10n Battle Item Name Faction Water" ID="水霸" Value="water barons" QudL10nScoped="true" />
   <string Context="QudL10n Battle Item Name Faction Flowers" ID="花朵" Value="flowers" QudL10nScoped="true" />
   <string Context="QudL10n Battle Item Name Faction Roots" ID="根系" Value="roots" QudL10nScoped="true" />
