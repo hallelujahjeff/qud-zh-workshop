@@ -9,8 +9,8 @@
           </leveltext>
     </mutation>
   </category>
-<category Name="Traits" DisplayName="{{G|特性}}" />
+<category Name="Traits" DisplayName="{{G|特性}}" DisplayType="特性" />
 
-  <category Name="SpeciesTraits" DisplayName="{{G|物种特性}}" />
+  <category Name="SpeciesTraits" DisplayName="{{G|物种特性}}" DisplayType="物种特性" />
 
 </mutations>

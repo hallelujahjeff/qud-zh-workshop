@@ -23428,9 +23428,20 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     {
         private static readonly Regex Rank = new(@"^\{\{G\|RANK (\d+)/(\d+)\}\}$");
 
+        // UpdateLine also writes these two headings as literals into Details; the same text has native entries for
+        // the =mutation.details= replacer, so reuse those translations.
+        private const string ThisRank = "{{w|This rank}}:\n";
+        private const string NextRank = "\n\n{{w|Next rank}}:\n";
+
         private static void Postfix(CharacterStatusLineData Data)
         {
-            if (!QuestText.IsChinese || Data?.Rank == null || Rank.Match(Data.Rank) is not { Success: true } match)
+            if (!QuestText.IsChinese || Data == null)
+                return;
+            if (Data.Details != null && Data.Details.Contains("{{w|", StringComparison.Ordinal))
+                Data.Details = Data.Details
+                    .Replace(ThisRank, Strings._S("DelegatesMutations this rank =mutation.details= replacer", ThisRank))
+                    .Replace(NextRank, Strings._S("DelegatesMutations next rank =mutation.details= replacer", NextRank));
+            if (Data.Rank == null || Rank.Match(Data.Rank) is not { Success: true } match)
                 return;
             Data.Rank = Strings._T("CharacterStatusScreen MutationRankText", "{{G|RANK =level=/=max=}}")
                 .SetArgument("level", match.Groups[1].Value).SetArgument("max", match.Groups[2].Value).ToString();

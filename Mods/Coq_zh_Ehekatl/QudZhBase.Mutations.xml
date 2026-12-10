@@ -94,7 +94,7 @@
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
             </leveltext><description>
                 <p>你在周围唤起一股斥力，将敌人推开。</p>
-            </description></mutation></category><category Name="Morphotypes" DisplayName="{{W|变异体质}}"><mutation Name="Chimera" DisplayName="嵌合体"><description>
+            </description></mutation></category><category Name="Morphotypes" DisplayName="{{W|变异体质}}" DisplayType="变异体质"><mutation Name="Chimera" DisplayName="嵌合体"><description>
                 <p>你只会显现肉体变异，获得新变异时，所有候选项也都是肉体变异。</p>
                 <br />
                 <p>每次显现新变异时，其中一个候选项还会使你随机长出一条新肢体。</p>
@@ -103,7 +103,7 @@
             </description></mutation><mutation Name="Unstable Genome" DisplayName="不稳定基因"><description>
                 <p>每次购买这项变异，你都能额外获得一项变异，但它不会立刻显现。</p>
                 <p>每次升级，你的基因组都有 33% 的概率失稳，让你从 3 项随机变异中选择一项。</p>
-            </description></mutation></category><category Name="Physical" DisplayName="{{G|生理变异}}"><mutation Name="Adrenal Control" DisplayName="肾上腺控制" BearerDescription="那些能操控自身肾上腺的人"><leveltext>
+            </description></mutation></category><category Name="Physical" DisplayName="{{G|生理变异}}" DisplayType="生理变异"><mutation Name="Adrenal Control" DisplayName="肾上腺控制" BearerDescription="那些能操控自身肾上腺的人"><leveltext>
                 <p>你可加速体内肾上腺素的流动，持续 <stat Name="Duration" Unit="回合" />。</p>
                 <p>在此期间，迅捷提高 <stat Name="QuicknessBonus" /> 点，其他肉体变异提高 <stat Name="MutationBonus" Unit="级" />。</p>
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
@@ -364,7 +364,7 @@
             </leveltext><description>
                 
                 <p>你能飞行。</p>
-            </description></mutation></category><category Name="PhysicalDefects" DisplayName="{{R|生理缺陷}}"><mutation Name="Albino" DisplayName="白化" BearerDescription="白化者"><description>
+            </description></mutation></category><category Name="PhysicalDefects" DisplayName="{{R|生理缺陷}}" DisplayType="生理缺陷"><mutation Name="Albino" DisplayName="白化" BearerDescription="白化者"><description>
                 <p>你的皮肤、头发和眼睛都没有色素。</p>
                 <br />
                 <p>在日光下，你的生命值恢复速度只有平时的五分之一。</p>
@@ -423,7 +423,7 @@
                 <br />
                 <p>你的变异体质对补剂产生不良反应的概率提高到 33%。</p>
                 <p>如果你对疗伤或万灵补剂产生这种不良反应，反应效果将从其他补剂效果中随机选取。你仍会获得治疗。</p>
-            </description></mutation></category><category Name="Mental" DisplayName="{{G|精神变异}}"><mutation Name="Beguiling" DisplayName="魅惑" BearerDescription="魅惑者" BiomeEpithet="赞歌"><leveltext>
+            </description></mutation></category><category Name="Mental" DisplayName="{{G|精神变异}}" DisplayType="精神变异"><mutation Name="Beguiling" DisplayName="魅惑" BearerDescription="魅惑者" BiomeEpithet="赞歌"><leveltext>
                 <p>对有心智的生物发起精神攻击。</p>
                 <p>成功检定：取{{rules|变异等级}}与自我修正值中的较高者，再加上你的角色等级与 1d8，对抗防御方的心灵护甲与角色等级之和。</p>
                 <statline Name="Range" DisplayName="范围" />
@@ -622,7 +622,7 @@
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
             </leveltext><description>
                 <p>你在时间中迅速来回穿梭，制造多个自己的复制体。</p>
-            </description></mutation></category><category Name="MentalDefects" DisplayName="{{R|精神缺陷}}"><mutation Name="Amnesia" DisplayName="失忆" BearerDescription="无法记忆者" BiomeAdjective="无过去"><description>
+            </description></mutation></category><category Name="MentalDefects" DisplayName="{{R|精神缺陷}}" DisplayType="精神缺陷"><mutation Name="Amnesia" DisplayName="失忆" BearerDescription="无法记忆者" BiomeAdjective="无过去"><description>
                 <p>你会忘记一些事情和地点。</p>
                 <br />
                 <p>每得知一个新秘密，都有小概率忘掉一个秘密。</p>

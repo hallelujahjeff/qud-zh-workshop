@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<mutations Lang="zh" Encoding="utf-8"><category Name="Morphotypes" DisplayName="{{W|变异体质}}"><mutation Name="Chimera"><description>
+<mutations Lang="zh" Encoding="utf-8"><category Name="Morphotypes" DisplayName="{{W|变异体质}}" DisplayType="变异体质"><mutation Name="Chimera"><description>
                 <p>你只会显现肉体变异，获得新变异时，所有候选项也都是肉体变异。</p>
                 <br />
                 <p>每次显现新变异时，其中一个候选项还会使你随机长出一条新肢体。</p>
