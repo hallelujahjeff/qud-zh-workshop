@@ -19,6 +19,6 @@
 3. **将本地合入后的完整模组复制到用户 Mods 文件夹。** 先备份原有副本，再将仓库的 `Mods/Coq_zh_Ehekatl/` 连同 `workshop.json` 一起复制过去，核对模组 ID、工坊 ID 和文件清单。不要让同 ID 的多个本地副本同时加载。
 4. **游戏内测试。** 在目标游戏分支启用该本地模组，复现原问题并验证修复，同时检查相关回归场景。测试未通过就继续修改并重测，不进入发布步骤。
 5. **合并 PR、下载候选包。** 将经测试的改动合并到 GitHub，在 Actions 下载对应提交的 ZIP。版本由打包脚本计算。安装和核验该 ZIP 后再上传。
-6. **上传 Steam、记录版本。** 在 `main` 手动运行 [Publish Qud mod to Steam Workshop](.github/workflows/publish-workshop.yml)，选择模组分支，输入已验收的打包运行 ID 和更新说明。`main` 更新 `3846884052`，`Diaspora` 更新 `3853729580`。上传后核对 Steam 下发文件与实际上传的包。核验完成后，按 Actions 摘要所列的源提交和版本建立并推送 Git Tag。
+6. **上传 Steam、记录版本。** 在 `main` 手动运行 [Publish Qud mod to Steam Workshop](.github/workflows/publish-workshop.yml)，选择模组分支，粘贴已验收的打包运行链接（也可填数字 Run ID），并填写更新说明。`main` 更新 `3846884052`，`Diaspora` 更新 `3853729580`。上传后核对 Steam 下发文件与实际上传的包。核验完成后，按 Actions 摘要所列的源提交和版本建立并推送 Git Tag。
 
 不要把 GitHub PR 合并、Git 版本标记或源文件改动当作 Steam 已更新的证据。只有工坊上传完成并核对下发文件后，才视为该版本已发布。

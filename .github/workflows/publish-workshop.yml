@@ -1,5 +1,5 @@
 name: Publish Qud mod to Steam Workshop
-run-name: Publish ${{ inputs.source_branch }} from package ${{ inputs.package_run_id }}
+run-name: Publish ${{ inputs.source_branch }} to Steam Workshop
 
 on:
   workflow_dispatch:
@@ -13,7 +13,7 @@ on:
           - main
           - Diaspora
       package_run_id:
-        description: Run ID of the verified Package Qud mod build
+        description: Paste the verified Package Qud mod run URL (or its numeric run ID)
         type: string
         required: true
       change_note:
@@ -42,7 +42,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_BRANCH: ${{ inputs.source_branch }}
-          PACKAGE_RUN_ID: ${{ inputs.package_run_id }}
+          PACKAGE_RUN_INPUT: ${{ inputs.package_run_id }}
         run: |
           $target = switch -CaseSensitive ($env:SOURCE_BRANCH) {
             'main' {
@@ -63,8 +63,14 @@ jobs:
             }
             default { throw 'Unsupported mod branch.' }
           }
-          if ($env:PACKAGE_RUN_ID -notmatch '\A[0-9]+\z') {
-            throw 'Enter the numeric ID from the Package Qud mod run URL.'
+          $selection = ([string]$env:PACKAGE_RUN_INPUT).Trim()
+          $runUrlPrefix = [regex]::Escape("$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/")
+          if ($selection -match '\A[0-9]+\z') {
+            $packageRunId = $selection
+          } elseif ($selection -match "\A$runUrlPrefix(?<id>[0-9]+)(?:[/?#].*)?\z") {
+            $packageRunId = $Matches.id
+          } else {
+            throw 'Paste a Package Qud mod run URL from this repository, or enter its numeric run ID.'
           }
 
           $headers = @{
@@ -72,7 +78,7 @@ jobs:
             Accept = 'application/vnd.github+json'
           }
           $repositoryApi = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY"
-          $runApi = "$repositoryApi/actions/runs/$env:PACKAGE_RUN_ID"
+          $runApi = "$repositoryApi/actions/runs/$packageRunId"
           $run = Invoke-RestMethod -Uri $runApi -Headers $headers
           if ($run.conclusion -ne 'success' -or $run.event -notin @('push', 'workflow_dispatch') -or
               $run.workflow_id -notin $target.PackagingWorkflows -or
@@ -97,6 +103,7 @@ jobs:
           }
 
           @(
+            "run_id=$packageRunId"
             "artifact_id=$($artifact.id)"
             "archive_name=$($artifact.name)"
             "version=$version"
@@ -111,7 +118,7 @@ jobs:
         with:
           artifact-ids: ${{ steps.package.outputs.artifact_id }}
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.package_run_id }}
+          run-id: ${{ steps.package.outputs.run_id }}
           path: ${{ runner.temp }}/qud-workshop-package
 
       - name: Validate the mod and prepare the Workshop update
@@ -124,7 +131,7 @@ jobs:
           WORKSHOP_ITEM_ID: ${{ steps.package.outputs.workshop_id }}
           SOURCE_BRANCH: ${{ inputs.source_branch }}
           SOURCE_COMMIT: ${{ steps.package.outputs.source_commit }}
-          PACKAGE_RUN_ID: ${{ inputs.package_run_id }}
+          PACKAGE_RUN_ID: ${{ steps.package.outputs.run_id }}
           RELEASE_TAG: ${{ steps.package.outputs.tag }}
           CHANGE_NOTE: ${{ inputs.change_note }}
         run: |
