@@ -9322,10 +9322,10 @@
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.terse.positive.normal" Value="{{g|你命中，造成=damage=点伤害！}}" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.terse.zero.critical" Value="{{g|你暴击命中，未造成伤害！}}" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.terse.zero.normal" Value="{{g|你命中，未造成伤害！}}" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.armed.positive.critical" Value="{{g|你用=weapon=暴击命中=penetrationDisplay=，造成=damage=点伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.armed.positive.normal" Value="{{g|你用=weapon=命中=penetrationDisplay=，造成=damage=点伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.armed.zero.critical" Value="{{g|你用=weapon=暴击命中=penetrationDisplay=，未造成伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.armed.zero.normal" Value="{{g|你用=weapon=命中=penetrationDisplay=，未造成伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.armed.positive.critical" Value="{{g|你用=weapon= 暴击命中=penetrationDisplay=，造成=damage=点伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.armed.positive.normal" Value="{{g|你用=weapon= 命中=penetrationDisplay=，造成=damage=点伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.armed.zero.critical" Value="{{g|你用=weapon= 暴击命中=penetrationDisplay=，未造成伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.armed.zero.normal" Value="{{g|你用=weapon= 命中=penetrationDisplay=，未造成伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.unarmed.positive.critical" Value="{{g|你徒手暴击命中=penetrationDisplay=，造成=damage=点伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.unarmed.positive.normal" Value="{{g|你徒手命中=penetrationDisplay=，造成=damage=点伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.unarmed.zero.critical" Value="{{g|你徒手暴击命中=penetrationDisplay=，未造成伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
@@ -9334,10 +9334,10 @@
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.terse.positive.normal" Value="=attacker=命中你，造成=damage=点伤害。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.terse.zero.critical" Value="=attacker=暴击命中你，未造成伤害。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.terse.zero.normal" Value="=attacker=命中你，未造成伤害。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.armed.positive.critical" Value="=attacker=用=weapon=暴击命中你=penetrationDisplay=，造成=damage=点伤害。［命中检定 =roll=］" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.armed.positive.normal" Value="=attacker=用=weapon=命中你=penetrationDisplay=，造成=damage=点伤害。［命中检定 =roll=］" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.armed.zero.critical" Value="=attacker=用=weapon=暴击命中你=penetrationDisplay=，未造成伤害。［命中检定 =roll=］" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.armed.zero.normal" Value="=attacker=用=weapon=命中你=penetrationDisplay=，未造成伤害。［命中检定 =roll=］" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.armed.positive.critical" Value="=attacker=用=weapon= 暴击命中你=penetrationDisplay=，造成=damage=点伤害。［命中检定 =roll=］" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.armed.positive.normal" Value="=attacker=用=weapon= 命中你=penetrationDisplay=，造成=damage=点伤害。［命中检定 =roll=］" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.armed.zero.critical" Value="=attacker=用=weapon= 暴击命中你=penetrationDisplay=，未造成伤害。［命中检定 =roll=］" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.armed.zero.normal" Value="=attacker=用=weapon= 命中你=penetrationDisplay=，未造成伤害。［命中检定 =roll=］" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.unarmed.positive.critical" Value="=attacker=徒手暴击命中你=penetrationDisplay=，造成=damage=点伤害。［命中检定 =roll=］" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.unarmed.positive.normal" Value="=attacker=徒手命中你=penetrationDisplay=，造成=damage=点伤害。［命中检定 =roll=］" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.unarmed.zero.critical" Value="=attacker=徒手暴击命中你=penetrationDisplay=，未造成伤害。［命中检定 =roll=］" QudL10nScoped="true" />
