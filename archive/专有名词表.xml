@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<专有名词表 适用版本="Caves of Qud 2.0.212.32 / Harmony 0.262.2">
+<专有名词表 适用版本="Caves of Qud 2.0.212.32 / 2.0.213（Diaspora）">
   <分类 名称="人物">
     <词条 原文="0lam" 定译="0lam" 对照位置="Objects.xml · 0lam" />
     <词条 原文="1-FF" 定译="1-FF" 对照位置="Objects.xml · Warden 1-FF" />
@@ -12,10 +12,14 @@
     <词条 原文="Aphir" 定译="阿菲尔" 对照位置="正文与名称对照" />
     <词条 原文="Argyve" 定译="阿尔盖夫" 对照位置="既有术语表" 旧译="阿盖夫" />
     <词条 原文="Ari" 定译="阿里" 对照位置="Objects.xml · Ari" />
+    <词条 原文="Artow" 定译="阿托" 对照位置="PetsPack1 宠物书与对话" />
     <词条 原文="Asphodel" 定译="阿斯福德尔" 对照位置="既有术语表" />
+    <词条 原文="Axiothea" 定译="阿克西奥忒亚" 对照位置="Diaspora" />
+    <词条 原文="Baccata Yewtarch" 定译="紫杉君巴卡塔" 对照位置="Diaspora 文本（沿用工坊）" />
     <词条 原文="Barathrum" 定译="巴拉瑟姆" 对照位置="既有术语表" 旧译="巴拉特鲁姆、巴拉瑟鲁姆" />
     <词条 原文="Bel" 定译="贝尔" 对照位置="正文与名称对照" />
     <词条 原文="Bep" 定译="贝普" 对照位置="Objects.xml · Bep" />
+    <词条 原文="Betharin" 定译="贝萨林" 对照位置="PetsPack1 宠物书" 备注="Honorable Warden Betharin：头衔 Warden 按本表译守望者" />
     <词条 原文="Carthax" 定译="卡萨克斯" 对照位置="正文与名称对照" />
     <词条 原文="Caslainard" 定译="卡斯莱纳德" 对照位置="Objects.xml · Caslainard" />
     <词条 原文="Crowsong" 定译="鸦歌" 对照位置="Objects.xml · Crowsong" />
@@ -27,72 +31,104 @@
     <词条 原文="Daughter Erinna" 定译="女儿艾琳娜" 对照位置="正文与名称对照" />
     <词条 原文="Doyoba" 定译="多约巴" 对照位置="Objects.xml · Doyoba" />
     <词条 原文="Dyvvrach" 定译="迪夫拉赫" 对照位置="Objects.xml · Dyvvrach" />
-    <词条 原文="Elder Irudad" 定译="伊鲁达德长者" 对照位置="既有术语表" 旧译="长老伊鲁达德、长者伊鲁达德" />
+    <词条 原文="E-Ros" 定译="E-洛斯" 对照位置="PetsPack1 宠物" 备注="双关 Eros" />
+    <词条 原文="Ebenshabat" 定译="埃本沙巴特" 对照位置="PetsPack1 宠物" />
+    <词条 原文="either" 定译="非此" 对照位置="PetsPack1 宠物" 备注="与 or 成对，出自《非此即彼》" />
+    <词条 原文="Elder Irudad" 定译="长老伊鲁达德" 对照位置="既有术语表" 旧译="伊鲁达德长者、长者伊鲁达德" />
     <词条 原文="Erah" 定译="埃拉" 对照位置="Objects.xml · Erah" />
+    <词条 原文="Ercolano" 定译="埃尔科拉诺" 对照位置="PetsPack1 宠物" 备注="摇椅" />
     <词条 原文="Ereshkigal" 定译="埃列什基伽勒" 对照位置="既有术语表" />
+    <词条 原文="Esbear" 定译="灵能熊" 对照位置="PetsPack1 宠物" 备注="双关 Esper+bear" />
     <词条 原文="Eschelstadt II" 定译="埃舍尔斯塔特二世" 对照位置="Objects.xml · High Priest Eschelstadt" />
     <词条 原文="Eskhind" 定译="埃斯欣德" 对照位置="Objects.xml · Eskhind" 旧译="埃斯坎德、埃斯金德" />
     <词条 原文="Esther" 定译="埃丝特" 对照位置="Objects.xml · Warden Esthers" />
     <词条 原文="Euclid" 定译="欧几里得" 对照位置="Objects.xml · Euclid" />
+    <词条 原文="Eustace-Sutta" 定译="尤斯塔斯—苏塔" 对照位置="Diaspora 文本（沿用工坊）" />
     <词条 原文="Fjorn-Kosef" 定译="弗约恩-科塞夫" 对照位置="Objects.xml · Troll King 2" />
+    <词条 原文="Flavian the Learned" 定译="博学者弗拉维安" 对照位置="Diaspora 文本（沿用工坊）" />
+    <词条 原文="Fleshy" 定译="肉肉" 对照位置="PetsPack1 宠物" 备注="Ballad of Fleshy=《肉肉之歌》" />
+    <词条 原文="Frondzie" 定译="弗朗齐" 对照位置="PetsPack1 宠物" 备注="双关 frond+Fonzie" />
     <词条 原文="Geeub" 定译="吉乌布" 对照位置="Objects.xml · Geeub" 旧译="格尤布" />
+    <词条 原文="Gjaus" 定译="贾乌斯" 对照位置="Diaspora 文本（沿用工坊）" />
+    <词条 原文="Gloaming" 定译="薄暮" 对照位置="PetsPack1 宠物" />
     <词条 原文="Goek" 定译="戈克" 对照位置="Objects.xml · Goek" />
     <词条 原文="Gyamyo" 定译="贾苗" 对照位置="Objects.xml · Gyamyo" 旧译="贾缪" />
     <词条 原文="Haddas" 定译="哈达斯" 对照位置="Objects.xml · Haddas" />
     <词条 原文="Haggabah" 定译="哈加巴" 对照位置="Objects.xml · Troll King 3" />
     <词条 原文="Hamilcrab" 定译="哈米尔蟹" 对照位置="Objects.xml · Hamilcrab" />
+    <词条 原文="Herman" 定译="赫尔曼" 对照位置="PetsPack1 宠物" />
     <词条 原文="Herododicus" 定译="希罗多多库斯" 对照位置="Objects.xml · Biographer" />
     <词条 原文="Hindriarch Keh" 定译="鹿人女主凯赫" 对照位置="Objects.xml · Keh" 旧译="鹿人女主柯、鹿人女主科、鹿人女王柯、鹿人女王科" />
     <词条 原文="Hortensa" 定译="霍尔滕莎" 对照位置="Objects.xml · Hortensa" />
+    <词条 原文="Hylaeus" 定译="许莱奥斯" 对照位置="PetsPack1 宠物" />
+    <词条 原文="important fish" 定译="要紧的鱼" 对照位置="PetsPack1 宠物" />
     <词条 原文="Indrix" 定译="因德里克斯" 对照位置="Objects.xml · Warden Indrix" />
+    <词条 原文="Iopinax the Younger" 定译="小伊奥皮纳克斯" 对照位置="PetsPack1 宠物" />
     <词条 原文="Irudad" 定译="伊鲁达德" 对照位置="Objects.xml · ElderBob" />
     <词条 原文="Isahind" 定译="伊萨欣德" 对照位置="Objects.xml · Isahind" />
     <词条 原文="Iseppa" 定译="伊塞帕" 对照位置="Objects.xml · Iseppa" />
+    <词条 原文="Iuto" 定译="伊乌托" 对照位置="PetsPack1 宠物书与对话" />
     <词条 原文="Jacobo" 定译="雅各博" 对照位置="Objects.xml · Jacobo" />
     <词条 原文="Jotun" 定译="尤通" 对照位置="Objects.xml · Troll King 1" />
     <词条 原文="k-Goninon" 定译="k-戈尼农" 对照位置="Objects.xml · k-Goninon" />
     <词条 原文="Kah" 定译="卡赫" 对照位置="Objects.xml · Kah" />
     <词条 原文="Kasaphescence" 定译="卡萨菲森斯" 对照位置="正文与名称对照" />
+    <词条 原文="Kasaphesence" 定译="卡萨菲森斯" 对照位置="PetsPack1 宠物书与对话" />
+    <词条 原文="Kaylenn Sand-shell" 定译="沙壳·凯伦" 对照位置="PetsPack1 宠物书与对话" />
     <词条 原文="Keh" 定译="凯赫" 对照位置="正文与名称对照" />
-    <词条 原文="Kesehind" 定译="凯塞欣德" 对照位置="Objects.xml · Kesehind" 旧译="凯瑟欣德" />
+    <词条 原文="Kesehind" 定译="凯塞欣德" 对照位置="Objects.xml · Kesehind" 旧译="何塞辛德、凯瑟欣德" />
     <词条 原文="Krka" 定译="克尔卡" 对照位置="Objects.xml · Krka" />
     <词条 原文="La Jeunesse" 定译="拉·热内斯" 对照位置="Objects.xml · La Jeunesse" />
     <词条 原文="Lebah" 定译="勒巴" 对照位置="Objects.xml · Lebah" />
     <词条 原文="Liihart" 定译="莉哈特" 对照位置="Objects.xml · Liihart" />
+    <词条 原文="Lorent Epsome" 定译="洛伦特·艾普索姆" 对照位置="PetsPack1 宠物" 备注="Wraith-Knight Errant=游侠幽影骑士；Aberrant Wraith-Knight=畸变幽影骑士" />
     <词条 原文="Lulihart" 定译="露莉哈特" 对照位置="Objects.xml · Lulihart" />
+    <词条 原文="Lyy" 定译="利伊" 对照位置="PetsPack1 宠物" />
     <词条 原文="Mafeo" 定译="马菲奥" 对照位置="Objects.xml · Mafeo" />
     <词条 原文="Mak" 定译="马克" 对照位置="Objects.xml · Mak" />
     <词条 原文="Mamon Souldrinker" 定译="玛蒙·噬魂者" 对照位置="正文与名称对照" />
+    <词条 原文="Man Opener" 定译="开人器" 对照位置="PetsPack1 宠物" 备注="双关 can opener；man openers=开人钳" />
     <词条 原文="Many Eyes" 定译="万目者" 对照位置="Objects.xml · Many Eyes" />
     <词条 原文="Mehmet" 定译="梅赫梅特" 对照位置="既有术语表" />
     <词条 原文="Meyehind" 定译="梅耶欣德" 对照位置="Objects.xml · Meyehind" />
     <词条 原文="Miryam" 定译="米莉亚姆" 对照位置="Objects.xml · Miryam" />
+    <词条 原文="Moldfella" 定译="霉老兄" 对照位置="PetsPack1 宠物" />
+    <词条 原文="Moon King" 定译="月王" 对照位置="Diaspora 文本（沿用工坊）" />
     <词条 原文="Nacham" 定译="纳查姆" 对照位置="Objects.xml · Nacham" />
+    <词条 原文="NaN-N/A" 定译="NaN-N/A" 对照位置="PetsPack1 宠物" 备注="保留原文" />
     <词条 原文="Neek" 定译="尼克" 对照位置="Objects.xml · Neek" />
     <词条 原文="Neelahind" 定译="尼拉欣德" 对照位置="Objects.xml · Neelahind" 旧译="妮拉欣德、妮拉辛德" />
     <词条 原文="Nima Ruda" 定译="妮玛·鲁达" 对照位置="Objects.xml · Nima Ruda" />
     <词条 原文="Nisroch" 定译="尼斯洛" 对照位置="正文与名称对照" />
     <词条 原文="Nuntu" 定译="南图" 对照位置="Objects.xml · Mayor Nuntu" />
     <词条 原文="Oboroqoru" 定译="奥博罗阔鲁" 对照位置="Objects.xml · Oboroqoru" />
+    <词条 原文="Octadius" 定译="奥克塔迪乌斯" 对照位置="PetsPack1 宠物书与对话" />
+    <词条 原文="Ole Rosie" 定译="老萝西" 对照位置="PetsPack1 宠物书与对话" />
+    <词条 原文="or" 定译="即彼" 对照位置="PetsPack1 宠物" 备注="与 either 成对" />
     <词条 原文="Otho" 定译="奥索" 对照位置="既有术语表" />
     <词条 原文="Pax Klanq" 定译="帕克斯·克兰克" 对照位置="既有术语表" />
     <词条 原文="Phinae Hoshaiah" 定译="菲娜·霍沙雅" 对照位置="Objects.xml · Phinae Hoshaiah" />
     <词条 原文="Polluxus" 定译="波吕克斯" 对照位置="Objects.xml · Polluxus" />
     <词条 原文="Ptoh" 定译="普托" 对照位置="正文与名称对照" />
     <词条 原文="Q Girl" 定译="Q 女孩" 对照位置="既有术语表" 旧译="Q 姑娘、Q女孩、Q姑娘" />
+    <词条 原文="Qruu-kas" 定译="克鲁-卡斯" 对照位置="PetsPack1 宠物书与对话" />
     <词条 原文="Rainwater" 定译="雷恩沃特" 对照位置="Objects.xml · Rainwater Shomer" />
     <词条 原文="Rebekah" 定译="丽贝卡" 对照位置="正文与名称对照" />
     <词条 原文="Resheph" 定译="雷谢夫" 对照位置="正文与名称对照" 旧译="瑞舍夫" />
     <词条 原文="Rodanis Y" 定译="罗达尼斯·Y" 对照位置="既有术语表" 旧译="罗达尼斯 Y" />
     <词条 原文="Rokhas" 定译="罗哈斯" 对照位置="Objects.xml · Rokhas" />
+    <词条 原文="Saad" 定译="萨阿德" 对照位置="Diaspora 文本（沿用工坊）" />
     <词条 原文="Saad Amus" 定译="萨阿德·阿穆斯" 对照位置="Objects.xml · Skybear" />
     <词条 原文="Santalalotze" 定译="桑塔拉洛策" 对照位置="Objects.xml · Santalalotze" />
     <词条 原文="Shayna" 定译="莎伊娜" 对照位置="Objects.xml · Shayna" />
     <词条 原文="Shekhinah" 定译="舍金纳" 对照位置="正文与名称对照" />
     <词条 原文="Shem -1" 定译="闪 -1" 对照位置="Objects.xml · Shem -1" 旧译="谢姆 -1" />
     <词条 原文="Sixshrew" 定译="六鼩" 对照位置="Objects.xml · Sixshrew" />
+    <词条 原文="slap stick" 定译="拍打棍" 对照位置="PetsPack1 宠物" 备注="双关 slapstick" />
     <词条 原文="Slog" 定译="斯洛格" 对照位置="Objects.xml · GolgothaSlog" />
+    <词条 原文="Snakelite" 定译="蛇光灯" 对照位置="PetsPack1 宠物" 备注="Saf-T=“安-全”牌" />
     <词条 原文="Sparafucile" 定译="斯帕拉福西莱" 对照位置="既有术语表" 旧译="斯帕拉富奇莱、斯帕拉弗奇莱" />
+    <词条 原文="Sweet Luna" 定译="甜心露娜" 对照位置="PetsPack1 宠物书与对话" />
     <词条 原文="Tam" 定译="塔姆" 对照位置="Objects.xml · Tam" />
     <词条 原文="Tammuz" 定译="坦木兹" 对照位置="Objects.xml · Tammuz" />
     <词条 原文="Tau" 定译="塔乌" 对照位置="正文与名称对照" />
@@ -102,8 +138,12 @@
     <词条 原文="Tikva" 定译="提克瓦" 对照位置="Objects.xml · Tikva" />
     <词条 原文="Tillifergaewicz" 定译="蒂莉费尔盖维奇" 对照位置="Objects.xml · Tillifergaewicz" />
     <词条 原文="Tszappur" 定译="查普尔" 对照位置="Objects.xml · Tszappur" />
-    <词条 原文="Tzedech" 定译="策德赫" 对照位置="Objects.xml · Tzedech" />
+    <词条 原文="Tzedech" 定译="策德赫" 对照位置="Objects.xml · Tzedech" 旧译="察德克" />
+    <词条 原文="Umay" 定译="乌迈" 对照位置="Diaspora 文本（沿用工坊）" />
     <词条 原文="Une" 定译="乌内" 对照位置="Objects.xml · Une" />
+    <词条 原文="Urshiib" 定译="乌尔希布" 对照位置="Diaspora 文本（沿用工坊）" />
+    <词条 原文="Uthabatafah" 定译="乌萨巴塔法" 对照位置="PetsPack1 宠物" />
+    <词条 原文="Uuchal" 定译="乌查尔" 对照位置="Diaspora 文本（沿用工坊）" />
     <词条 原文="Va'am" 定译="瓦阿姆" 对照位置="Objects.xml · Vaam" />
     <词条 原文="Vivira" 定译="维薇拉" 对照位置="Objects.xml · Vivira" 旧译="维维拉" />
     <词条 原文="Yal" 定译="雅尔" 对照位置="Objects.xml · Yal" />
@@ -121,9 +161,11 @@
     <词条 原文="Athenreach" 定译="雅典里奇" 对照位置="正文与名称对照" />
     <词条 原文="Barathrum's Study" 定译="巴拉瑟姆的书房" 对照位置="Worlds.xml · zone" />
     <词条 原文="bazaar of Samech" 定译="萨梅赫集市" 对照位置="Objects.xml · TerrainBazaarOfSamech" />
-    <词条 原文="Bethesda Susa" 定译="拜塞斯达·苏萨" 对照位置="既有术语表" 旧译="拜塞斯达苏萨、贝塞斯达·苏萨、贝塞斯达苏萨" />
+    <词条 原文="Bethesda Susa" 定译="贝塞斯达苏萨" 对照位置="既有术语表" 旧译="拜塞斯达·苏萨、拜塞斯达苏萨、贝塞斯达·苏萨" />
     <词条 原文="Bey Lah" 定译="贝拉" 对照位置="既有术语表" 旧译="贝拉赫" />
+    <词条 原文="Black Stair" 定译="黑阶" 对照位置="Diaspora 文本" />
     <词条 原文="Black Wall" 定译="黑墙" 对照位置="Worlds.xml · zone" />
+    <词条 原文="Bowl of Iris" 定译="艾里斯之钵" 对照位置="Diaspora 文本" 备注="工坊另有 2 处旧译“鸢尾之碗”" />
     <词条 原文="Bridge of Eidolons" 定译="幻影之桥" 对照位置="Worlds.xml · zone" />
     <词条 原文="Brightsheol" 定译="明暗界" 对照位置="既有术语表" 旧译="布莱特希奥尔、布莱特舍尔、明冥界、明幽、明耀冥府" />
     <词条 原文="Chavvah" 定译="查瓦" 对照位置="正文与名称对照" 旧译="查瓦赫" />
@@ -140,8 +182,13 @@
     <词条 原文="Ezra" 定译="埃兹拉" 对照位置="Strings · SavedLocation" />
     <词条 原文="Folk Catacombs" 定译="万民墓道" 对照位置="Worlds.xml · zone" />
     <词条 原文="Golgotha" 定译="戈尔戈萨" 对照位置="既有术语表" />
+    <词条 原文="Great Salt Desert" 定译="大盐漠" 对照位置="Diaspora 文本" />
     <词条 原文="Grit Gate" 定译="砂砾门" 对照位置="既有术语表" />
+    <词条 原文="Hanging Hills" 定译="悬山" 对照位置="Diaspora 文本" />
+    <词条 原文="Homs Delta" 定译="霍姆斯三角洲" 对照位置="Diaspora 文本" />
+    <词条 原文="Iber" 定译="伊伯" 对照位置="Diaspora 文本" />
     <词条 原文="Ibul" 定译="伊布尔" 对照位置="正文与名称对照" />
+    <词条 原文="Irisveld" 定译="伊里斯维尔德" 对照位置="Diaspora 文本" />
     <词条 原文="Joppa" 定译="乔帕" 对照位置="既有术语表" />
     <词条 原文="Jy egregore" 定译="吉的集体灵" 对照位置="Objects.xml · TerrainJyEgregore L" />
     <词条 原文="Keter" 定译="克特尔" 对照位置="正文与名称对照" />
@@ -149,16 +196,20 @@
     <词条 原文="Lake Avalon" 定译="阿瓦隆湖" 对照位置="Objects.xml · TerrainLakeAvalon" />
     <词条 原文="Lake Hinnom" 定译="希诺姆湖" 对照位置="Objects.xml · TerrainLakeHinnom" />
     <词条 原文="Liminal Way" 定译="临界之路" 对照位置="Worlds.xml · zone" />
+    <词条 原文="Lunar Throne" 定译="月之王座" 对照位置="Diaspora 文本" />
     <词条 原文="Maqqom Yd" 定译="玛孔·伊德" 对照位置="正文与名称对照" 旧译="马克库姆·伊德" />
     <词条 原文="Moghra’yi" 定译="莫格拉伊" 对照位置="正文与名称对照" />
     <词条 原文="Moon Stair" 定译="月阶" 对照位置="Objects.xml · TerrainMoonStair" />
+    <词条 原文="Nanru" 定译="楠鲁" 对照位置="Diaspora 文本" />
     <词条 原文="North Forum" 定译="北广场" 对照位置="Objects.xml · TerrainNorthForum" />
     <词条 原文="North Sheva" 定译="北希瓦" 对照位置="Strings · SavedLocation" />
     <词条 原文="Northern Ark" 定译="北舟" 对照位置="Objects.xml · TerrainNorthernArk" 旧译="北方方舟" />
     <词条 原文="Northwise moors" 定译="北方荒原" 对照位置="Worlds.xml · zone" />
+    <词条 原文="Ocean of Iber" 定译="伊伯洋" 对照位置="Diaspora 文本" />
     <词条 原文="Omonporch" 定译="奥蒙波奇" 对照位置="既有术语表" 旧译="奥蒙珀奇" />
     <词条 原文="Opal's Duskwaters" 定译="欧泊暮水" 对照位置="Objects.xml · TerrainOpalDuskwaters" />
     <词条 原文="Oth" 定译="奥斯" 对照位置="正文与名称对照" />
+    <词条 原文="Pale Sea" 定译="苍海" 对照位置="Diaspora 文本" />
     <词条 原文="Palladium Reef" 定译="钯礁" 对照位置="Objects.xml · TerrainPalladiumReef" />
     <词条 原文="Point of Tifaret" 定译="提法雷特点" 对照位置="Objects.xml · TerrainTifaret" />
     <词条 原文="Qud" 定译="卡德" 对照位置="既有术语表" />
@@ -176,6 +227,7 @@
     <词条 原文="Spindle tether" 定译="纺锤缆索" 对照位置="Objects.xml · TerrainSpindleTether" />
     <词条 原文="Star Orchid Temple" 定译="星兰神殿" 对照位置="Objects.xml · TerrainStarOrchidTemple" />
     <词条 原文="Starfarer's Quay" 定译="星际航者码头" 对照位置="Strings · SavedLocation" />
+    <词条 原文="Sunderlies" 定译="桑德利斯" 对照位置="Diaspora 文本" />
     <词条 原文="Swilling Vast" 定译="吞饮之洋" 对照位置="Worlds.xml · zone" />
     <词条 原文="Temple of the Rock" 定译="岩石神殿" 对照位置="Worlds.xml · zone" />
     <词条 原文="Tether Bay" 定译="系缆舱" 对照位置="Worlds.xml · zone" />
@@ -191,6 +243,7 @@
   <分类 名称="族群与组织">
     <词条 原文="Baetyl" 定译="拜提尔" 对照位置="正文与名称对照" 旧译="贝提尔" />
     <词条 原文="Barathrumites" 定译="巴拉瑟姆人" 对照位置="既有术语表" />
+    <词条 原文="Binary Honorum" 定译="二元尊序宫" 对照位置="Diaspora 文本（沿用工坊）" />
     <词条 原文="Chavvah, the Tree of Life" 定译="查瓦，生命之树" 对照位置="Factions.xml · Chavvah" />
     <词条 原文="cherub" 定译="智天使" 对照位置="正文与名称对照" 旧译="基路伯" />
     <词条 原文="Children of Mamon" 定译="玛蒙之子" 对照位置="Factions.xml · Mamon" />
@@ -201,12 +254,13 @@
     <词条 原文="denizens of the Yd Freehold" 定译="伊德自由市居民" 对照位置="Factions.xml · YdFreehold" />
     <词条 原文="Dromad" 定译="卓玛德" 对照位置="正文与名称对照" 旧译="德拉玛德、德罗马德" />
     <词条 原文="dromad merchants" 定译="卓玛德商人" 对照位置="Factions.xml · Dromad" />
-    <词条 原文="Fellowship of Wardens" 定译="守护者兄弟会" 对照位置="Factions.xml · Wardens" />
-    <词条 原文="Girsh" 定译="吉什兽" 对照位置="Factions.xml · Girsh" />
+    <词条 原文="Fellowship of Wardens" 定译="守望者同盟" 对照位置="Factions.xml · Wardens" 旧译="守护者兄弟会" />
+    <词条 原文="Girsh" 定译="吉尔什" 对照位置="Factions.xml · Girsh" 旧译="吉什兽" />
     <词条 原文="hexacherub" 定译="六相智天使" 对照位置="正文与名称对照" />
     <词条 原文="highly entropic beings" 定译="高熵生命体" 对照位置="Factions.xml · Entropic" />
     <词条 原文="hindren" 定译="鹿人" 对照位置="正文与名称对照" 旧译="欣德伦" />
     <词条 原文="hindren of Bey Lah" 定译="贝拉的鹿人" 对照位置="Factions.xml · Hindren" />
+    <词条 原文="Issachari" 定译="伊萨查里" 对照位置="Diaspora 文本（沿用工坊）" />
     <词条 原文="Issachari tribe" 定译="伊萨查里部落" 对照位置="Factions.xml · Issachari" />
     <词条 原文="Lithofex" 定译="石狐" 对照位置="正文与名称对照" />
     <词条 原文="madpole" 定译="狂鲵" 对照位置="正文与名称对照" 旧译="疯鲠" />
@@ -253,7 +307,9 @@
     <词条 原文="Across Moghra'yi, Vol. II: Athenreach" 定译="纵贯莫格拉伊，卷二：雅典里奇" 对照位置="Books.xml · Across2" />
     <词条 原文="Across Moghra'yi, Vol. III: Oth, the Free City" 定译="纵贯莫格拉伊，卷三：自由城奥斯" 对照位置="Books.xml · Across3" />
     <词条 原文="Aphorisms about Birds" 定译="关于鸟的箴言" 对照位置="Books.xml · AphorismsAboutBirds" />
+    <词条 原文="Ballad of Fleshy" 定译="《肉肉之歌》" 对照位置="PetsPack1" />
     <词条 原文="Blood and Fear: On the Life Cycle of Lah" 定译="血与恐惧：论拉赫的生命周期" 对照位置="Books.xml · BloodandFear" 旧译="血与恐惧：论拉的生命循环、血与惧：论拉的生死循环" />
+    <词条 原文="Canticles Chromaic" 定译="彩虹经圣歌" 对照位置="Diaspora 文本（沿用工坊）" />
     <词条 原文="Corpus Choliys" 定译="霍利斯全集" 对照位置="Books.xml · Corpus" />
     <词条 原文="Council at Gamma Rock" 定译="伽马岩会议" 对照位置="Books.xml · CouncilAtGammaRock" />
     <词条 原文="Crime and Punishment" 定译="罪与罚" 对照位置="Books.xml · CrimeandPunishment" />
@@ -276,6 +332,7 @@
     <词条 原文="OPERATING MANUAL FOR LARGE CREATURE" 定译="大型生物操作手册" 对照位置="Books.xml · GolemOperatingManual" />
     <词条 原文="Ruin of House Isner" 定译="伊斯纳家族之殁" 对照位置="Books.xml · RuinOfHouseIsner" />
     <词条 原文="scroll bound by a strand of kelp" 定译="用一绺海带扎着的卷轴" 对照位置="Books.xml · Diary" 旧译="以海带束起的卷轴" />
+    <词条 原文="Scrolls of One Priam" 定译="《独一普里阿摩斯经卷》" 对照位置="Diaspora 文本（沿用工坊）" />
     <词条 原文="Song of the Sky-Bear" 定译="天熊之歌" 对照位置="Books.xml · Skybear" />
     <词条 原文="The Artless Beauty" 定译="质朴之美" 对照位置="Books.xml · TheArtlessBeauty" />
     <词条 原文="The Black Glass" 定译="黑玻璃" 对照位置="Books.xml · AmaranthinePrism" />
@@ -317,21 +374,27 @@
     <词条 原文="What's Eating the Watervine?" 定译="什么在啃食水藤？" 对照位置="Strings.Quests.zh.xml · title" />
   </分类>
   <分类 名称="称谓与用语">
+    <词条 原文="Beetle Moon" 定译="甲虫之月" 对照位置="Diaspora 文本" />
     <词条 原文="Dazed" 定译="恍惚" 对照位置="正文与名称对照" />
-    <词条 原文="dram" 定译="特拉姆" 对照位置="正文与名称对照" />
+    <词条 原文="dram" 定译="打兰" 对照位置="正文与名称对照" 旧译="特拉姆、德拉克" />
+    <词条 原文="glowcrow" 定译="光鸦" 对照位置="Diaspora 文本" />
     <词条 原文="Hindriarch" 定译="鹿人女主" 对照位置="正文与名称对照" 旧译="鹿人女王" />
+    <词条 原文="King of the Moon" 定译="月亮之王" 对照位置="Diaspora 文本" />
     <词条 原文="Klanq puff at you." 定译="克兰克喷你一脸。" 对照位置="正文与名称对照" />
     <词条 原文="lah" 定译="拉赫" 对照位置="正文与名称对照" />
+    <词条 原文="LiteNet" 定译="光网" 对照位置="Diaspora 文本" />
     <词条 原文="Live and drink." 定译="生生不息，饮水不断。" 对照位置="正文与名称对照" />
     <词条 原文="meyvn" 定译="梅文" 对照位置="正文与名称对照" />
     <词条 原文="parasang" 定译="帕拉桑" 对照位置="正文与名称对照" 旧译="帕勒桑、帕尔桑、法尔桑" />
     <词条 原文="Quickness" 定译="迅捷" 对照位置="正文与名称对照" />
     <词条 原文="Sprint" 定译="疾跑" 对照位置="正文与名称对照" />
+    <词条 原文="Starapple" 定译="星苹果" 对照位置="Diaspora 文本" />
     <词条 原文="Stunned" 定译="震慑" 对照位置="正文与名称对照" />
     <词条 原文="The Thick World" 定译="厚界" 对照位置="正文与名称对照" />
     <词条 原文="The Thin World" 定译="薄界" 对照位置="正文与名称对照" />
     <词条 原文="Toughness" 定译="坚韧" 对照位置="正文与名称对照" />
-    <词条 原文="Warden" 定译="守护者" 对照位置="正文与名称对照" />
+    <词条 原文="Warden" 定译="守望者" 对照位置="正文与名称对照" 旧译="守护者" />
     <词条 原文="water ritual" 定译="水礼" 对照位置="正文与名称对照" />
+    <词条 原文="zaratan" 定译="扎拉坦" 对照位置="Diaspora 文本" />
   </分类>
 </专有名词表>

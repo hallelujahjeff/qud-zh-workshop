@@ -19668,7 +19668,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         [VariablePostProcessor(new[] { "reviewZhLiquidIngredient" })]
         public static string LiquidIngredient(VariableContext context)
-            => context.Value.ToString().Replace("特拉姆 ", "特拉姆");
+            => context.Value.ToString().Replace("打兰 ", "打兰");
 
         private static readonly HashSet<string> DimensionSymbols = "\u00f4\u00e1\u00e3\u00e4\u00e5\u00e6\u00e7\u00e8\u00e9\u00ea\u00eb\u00ec\u00ed\u00ee\u00ef\u00fc\u000b\f\u0014\u009d\u009e\u00a8"
             .Select(symbol => symbol.FromCP437().ToString())
@@ -30349,7 +30349,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             ["watery"] = "水光",
             ["zetachrome"] = "泽塔铬",
             ["agolgot"] = "阿戈尔戈特",
-            ["bethsaida"] = "拜塞斯达",
+            ["bethsaida"] = "贝赛达",
             ["rermadon"] = "雷尔玛顿",
             ["shugruith"] = "舒格鲁伊斯",
             ["qas"] = "卡斯",
@@ -38641,6 +38641,37 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             Base = CharacterSheetText.Frame("QudL10n.LOC-011632", "=baseName= and death pilgrim of the {{Y|=cultName=}}",
                 ("baseName", GeneratedBlueprintText.Name(Object.Blueprint, PlaceText.PresentDecorated(name))),
                 ("cultName", cultDisplay)) ?? Base;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class ConversationUnresponsiveMessagePatch
+    {
+        private const string Unresponsive = " utterly unresponsive.";
+        private const string MentalPrefix = "You can dimly sense ";
+        private const string MentalSuffix = ", but it is unresponsive.";
+
+        private static MethodBase TargetMethod()
+            => AccessTools.DeclaredMethod(typeof(IsConversationallyResponsiveEvent),
+                nameof(IsConversationallyResponsiveEvent.Check),
+                new[] { typeof(GameObject), typeof(GameObject), typeof(string).MakeByRefType(), typeof(bool), typeof(bool) });
+
+        private static void Postfix(bool __result, GameObject Speaker, ref string Message, bool Physical, bool Mental)
+        {
+            if (__result || !QuestText.IsChinese || Speaker == null || string.IsNullOrEmpty(Message))
+                return;
+
+            string template = null;
+            if (Message.EndsWith(Unresponsive, StringComparison.Ordinal))
+                template = ClassicInterfaceText.Find("ConversationScript Fail Unresponsive",
+                    "=subject.the.name= =subject.is= utterly unresponsive.");
+            else if (Mental && !Physical && Message.StartsWith(MentalPrefix, StringComparison.Ordinal)
+                && Message.EndsWith(MentalSuffix, StringComparison.Ordinal))
+                template = ClassicInterfaceText.Find("QudL10n.DialogueFaction.ConversationFailure",
+                    "You can dimly sense =subject.poss:mind=, but it is unresponsive.");
+
+            if (template != null)
+                Message = template.StartReplace().SetArgument("subject", Speaker, Silent: true).ToString();
         }
     }
 
@@ -47958,7 +47989,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 ("adjective", "acclaimed", "备受赞誉的", 1),
                 ("adjective", "distinguished", "出类拔萃的", 1),
                 ("adjective", "esteemed", "受人敬重的", 1),
-                ("role", "arconaut", "方舟客", 1),
+                ("role", "arconaut", "探索者", 1),
                 ("role", "lecturer", "讲师", 1),
                 ("role", "tinker", "工匠", 1),
                 ("role", "tutor", "导师", 1),
@@ -48095,15 +48126,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 ("wiseAdjective", "Wise", "智者", 1),
             }),
             ["Warden Honorific"] = new(new (string, string, int)[] {
-                ("Warden", "守护者", 1),
+                ("Warden", "守望者", 1),
             }, new (string, string, string, int)[] {
             }),
             ["Warden Two-Headed Honorific"] = new(new (string, string, int)[] {
-                ("Wardens", "守护者们", 1),
+                ("Wardens", "守望者们", 1),
             }, new (string, string, string, int)[] {
             }),
             ["Warden Plural Honorific"] = new(new (string, string, int)[] {
-                ("Wardens", "守护者们", 1),
+                ("Wardens", "守望者们", 1),
             }, new (string, string, string, int)[] {
             }),
             ["Merchant Title"] = new(new (string, string, int)[] {
@@ -48149,7 +48180,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             }, new (string, string, string, int)[] {
             }),
             ["Bethsaida Gyre Wight Epithet"] = new(new (string, string, int)[] {
-                ("of Bethsaida", "贝塞达的眷属", 1),
+                ("of Bethsaida", "贝赛达的眷属", 1),
             }, new (string, string, string, int)[] {
             }),
             ["Bethsaida Gyre Wight Title"] = new(new (string, string, int)[] {

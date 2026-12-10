@@ -56,7 +56,7 @@
     </template><template ID="Effect.Confused.Details">
         <p>行动有时会失控。</p>
         <p>闪避值 <stat Name="DVChange" Filters="signed" /></p>
-        <p>精神护甲 <stat Name="MAChange" Filters="signed" /></p>
+        <p>心灵护甲 <stat Name="MAChange" Filters="signed" /></p>
         <switch Name="MentalChange">
             <case Value="0" />
             <default>
@@ -78,7 +78,7 @@
         </switch>
     </template><template ID="Effect.Disoriented.Details">
         <p>闪避值 <stat Name="DVChange" Filters="signed" /></p>
-        <p>精神护甲 <stat Name="MAChange" Filters="signed" /></p>
+        <p>心灵护甲 <stat Name="MAChange" Filters="signed" /></p>
     </template><template ID="Effect.Distracted.Details">
         <p>诱饵成了<gametext>=subject.name=</gametext>的目标。</p>
     </template><template ID="Effect.Emboldened.Details">

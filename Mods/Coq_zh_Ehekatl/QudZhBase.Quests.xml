@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <quests Encoding="utf-8" Lang="zh" LoadPriority="-900">
   
-  <quest Name="What's Eating the Watervine?" Factions="Joppa" Reputation="200" Level="1" Achievement="ACH_COMPLETE_WATERVINE" Accomplishment="你查清了什么在啃食水藤，也提醒乔帕人提防吉什兽。" Hagiograph="在=year=的=month=，=name=走过镀铬拱门之下，击退了成群吉什幼崽，并治好了枯萎的作物。" HagiographCategory="DoesSomethingRad" Gospel="在血腥的红岩之战中，=name=与吉什幼崽和狒狒的联军交战，解放了乔帕的村民。为纪念 =player.t's= 功绩，他们 =spice:history.gospels.Celebration.LateSultanate.!random= 。">
+  <quest Name="What's Eating the Watervine?" Factions="Joppa" Reputation="200" Level="1" Achievement="ACH_COMPLETE_WATERVINE" Accomplishment="你查清了什么在啃食水藤，也提醒乔帕人提防吉尔什。" Hagiograph="在=year=的=month=，=name=走过镀铬拱门之下，击退了成群吉尔什幼体，并治好了枯萎的作物。" HagiographCategory="DoesSomethingRad" Gospel="在血腥的红岩之战中，=name=与吉尔什幼体和狒狒的联军交战，解放了乔帕的村民。为纪念 =player.t's= 功绩，他们 =spice:history.gospels.Celebration.LateSultanate.!random= 。">
 
     <step Name="Travel to Red Rock" XP="50">
       <text>从乔帕向北走两个帕拉桑，到达红岩。</text>
@@ -28,7 +28,7 @@
     </step>
 
     <step Name="Recover the Amaranthine Prism" XP="3250">
-      <text>将紫红色棱镜归还给守护者因德里克斯。</text>
+      <text>将紫红色棱镜归还给守望者因德里克斯。</text>
     </step>
 
   </quest>
@@ -105,15 +105,15 @@
     </step>
 
     <step Name="Find a Dysfunctional Waydroid" XP="250">
-      <text>在戈尔戈萨的废墟里找到一台故障的路径机器人。</text>
+      <text>在戈尔戈萨的废墟里找到一台故障的寻路机器人。</text>
     </step>
 
     <step Name="Repair the Waydroid" XP="250">
-      <text>修好这台路径机器人。</text>
+      <text>修好这台寻路机器人。</text>
     </step>
 
     <step Name="Return to Grit Gate" XP="1250">
-      <text>带着路径机器人返回砂砾门，与巴拉瑟姆人交谈。</text>
+      <text>带着寻路机器人返回砂砾门，与巴拉瑟姆人交谈。</text>
     </step>
   </quest>
 
@@ -123,7 +123,7 @@
       <text>去工坊找 Q 女孩，请她将给拜提尔的指示编码进数据盘。</text>
     </step>
     <step Name="Locate the Mechanimist Compound at Bethesda Susa" XP="2500">
-      <text>向北前往巨大的洞窟拜塞斯达·苏萨，找到机械论派的神殿。</text>
+      <text>向北前往巨大的洞窟贝塞斯达苏萨，找到机械论派的神殿。</text>
     </step>
 
     <step Name="Decode the Signal" XP="4000">
@@ -227,7 +227,7 @@
     </step>
 
     <step Name="Speak to Warden Neelahind" XP="0" Optional="true">
-      <text>与守护者尼拉欣德交谈，她曾是埃斯欣德的挚友。</text>
+      <text>与守望者尼拉欣德交谈，她曾是埃斯欣德的挚友。</text>
     </step>
 
     <step Name="Deliver News of Eskhind" XP="250">
@@ -236,7 +236,7 @@
 
   </quest>
 
-  <quest Name="Love and Fear" Accomplishment="你找回一首遗落的情诗，把它送到了有情人手中。" Achievement="ACH_BEY_LAH_SONNET" Hagiograph="=name=的降临何等鼓舞人心！此人让「怯懦者埃斯欣德」得以救赎，以致她主动求嫁贝拉最伟大的勇士！" HagiographCategory="Trysts" Gospel="在一截树桩烧空的芯部，=name=让埃斯欣德与守护者尼拉欣德成婚，巩固了=player.possessive=与贝拉鹿人的友谊。">
+  <quest Name="Love and Fear" Accomplishment="你找回一首遗落的情诗，把它送到了有情人手中。" Achievement="ACH_BEY_LAH_SONNET" Hagiograph="=name=的降临何等鼓舞人心！此人让「怯懦者埃斯欣德」得以救赎，以致她主动求嫁贝拉最伟大的勇士！" HagiographCategory="Trysts" Gospel="在一截树桩烧空的芯部，=name=让埃斯欣德与守望者尼拉欣德成婚，巩固了=player.possessive=与贝拉鹿人的友谊。">
 		 
 	<step Name="Rescue an Imperiled Love" XP="250" Optional="true">
 	  <text>趁这对恋人的命运还有转机，帮他们一把。</text>
@@ -248,10 +248,10 @@
 
   </quest>
 
-  <quest Name="亲族与旧识" Accomplishment="无论贝拉的命运是好是坏，你解开了金德里什失踪之谜，并协助守护者尼拉欣德主持了公道。" Hagiograph="神圣的救主！=name=为贝拉牧场上困扰的鹿人带来了和平与繁荣。" HagiographCategory="BecomesLoved" Gospel="=name=与窃贼以及为他们撑腰的当权者对抗，在贝拉村主持了一场调查。因为 =player.t's= =spice:elements.entity@elements[random].adjectives.!random= 机智，守护者尼拉欣德得以妥善主持公道。" ID="Kith and Kin">
+  <quest Name="亲族与旧识" Accomplishment="无论贝拉的命运是好是坏，你解开了金德里什失踪之谜，并协助守望者尼拉欣德主持了公道。" Hagiograph="神圣的救主！=name=为贝拉牧场上困扰的鹿人带来了和平与繁荣。" HagiographCategory="BecomesLoved" Gospel="=name=与窃贼以及为他们撑腰的当权者对抗，在贝拉村主持了一场调查。因为 =player.t's= =spice:elements.entity@elements[random].adjectives.!random= 机智，守望者尼拉欣德得以妥善主持公道。" ID="Kith and Kin">
 
     <step Name="Brief Warden Neelahind" XP="250">
-      <text>告诉贝拉的守护者，金德里什失窃一案还有哪些疑点。</text>
+      <text>告诉贝拉的守望者，金德里什失窃一案还有哪些疑点。</text>
     </step>
 
     <step Name="Discover all the evidence" XP="250" Optional="true">
@@ -259,7 +259,7 @@
     </step>
 
     <step Name="Accuse the thief" XP="1000">
-      <text>带上证据去见守护者尼拉欣德，指认偷走金德里什的人。</text>
+      <text>带上证据去见守望者尼拉欣德，指认偷走金德里什的人。</text>
     </step>
   </quest>
 
@@ -352,13 +352,13 @@
 
 	<quest Name="The Golem" Level="40" Accomplishment="" Achievement="ACH_GOLEM">
 		<step ID="Soup" Name="Procure the Sanguine Fluid">
-			<text>给帕克斯·克兰克带去 20 特拉姆原生汤。</text>
+			<text>给帕克斯·克兰克带去 20 打兰原生汤。</text>
 		</step>
 		<step ID="Body" Name="Choose a Body">
 			<text>带来一名至少 30 级的随从。</text>
 		</step>
 		<step ID="Catalyst" Name="Choose a Catalyst">
-			<text>提供 3 特拉姆纯净液体。</text>
+			<text>提供 3 打兰纯净液体。</text>
 		</step>
 		<step ID="Atzmus" Name="Choose an Atzmus">
 			<text>带来一段生物肢体。</text>
@@ -373,7 +373,7 @@
 			<text>提供一件重量不超过 5 磅的物品。</text>
 		</step>
 		<step ID="Power" Name="Acquire an Ascension Power Source">
-			<text>提供 3 特拉姆中子流，或另寻一种能源。</text>
+			<text>提供 3 打兰中子流，或另寻一种能源。</text>
 		</step>
 	</quest>
 

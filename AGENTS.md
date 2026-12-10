@@ -2,6 +2,10 @@
 
 本仓库的发布对象是 [`Mods/Coq_zh_Ehekatl/`](Mods/Coq_zh_Ehekatl/)：完整、可直接安装的待发布模组。将此文件夹复制到用户目录的 `Mods` 文件夹即可测试。目录中的 `workshop.json` 记录现有 Steam 工坊条目 ID；上传仍需使用有权限的 Steam 账号。`archive/` 保留历史研究资料；旧版 `mod/` 源码、`release/` 快照和 `tests/` 离线测试可从 Git 历史查看。
 
+## 翻译术语
+
+翻译时以 [术语表](archive/术语表.csv) 和[专有名词表](archive/专有名词表.xml)的定译为准。新增或修订术语时同步更新 `main` 与 `Diaspora` 的术语表和专有名词表，并核对各自的游戏内显示文案。保留旧存档仍需使用的查表键。
+
 ## 打包与版本
 
 - 日常开发、PR 和出包无需手动维护 `manifest.json`、`workshop.json` 等打包所需的元数据。打包脚本从目标提交取这些文件，在 ZIP 中写入 `manifest.json` 的版本，并随包携带 `workshop.json`。仓库中的文件作为模板保留。
