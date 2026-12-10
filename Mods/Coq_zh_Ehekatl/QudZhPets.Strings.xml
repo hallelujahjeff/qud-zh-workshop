@@ -1,0 +1,347 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 宠物包 DLC（PetsPack1）的对话和代码查表文字。由 local/pets-1210/build_strings.py 从 conv_zh.py 生成，改译文请改那边再重新生成。 -->
+<strings Lang="zh" Encoding="utf-8" LoadPriority="-950">
+  <string Context="Conversation E-Ros.Start.Text" ID="I LOVE YOU" Value="我爱你" />
+  <string Context="Conversation E-Ros.Start.LoveQueryChoice.Text" ID="You love me?" Value="你爱我？" />
+  <string Context="Conversation E-Ros.Start.RequiteChoice.Text" ID="I love you too, E-Ros." Value="我也爱你，爱-洛斯。" />
+  <string Context="Conversation E-Ros.Start.EndChoice.Text" ID="Love and drink." Value="生生不息，爱意不断。" />
+  <string Context="Conversation E-Ros.LoveQuery.Text" ID="AFFIRMATIVE&#10;I LOVE YOU, EVEN IF &quot;FLESH&quot;&#10;&#10;DO YOU LOVE ME" Value="肯定&#10;我爱你，即便你是“血肉”&#10;&#10;你爱我吗" />
+  <string Context="Conversation E-Ros.LoveQuery.RequiteChoice.Text" ID="Yes." Value="爱。" />
+  <string Context="Conversation E-Ros.LoveQuery.UnrequiteChoice.Text" ID="No." Value="不爱。" />
+  <string Context="Conversation E-Ros.Unrequite.Text" ID="BUT IT IS IMPERATIVE&#10;&#10;REPEATING QUERY: DO YOU LOVE ME" Value="但这是必要条件&#10;&#10;重复查询：你爱我吗" />
+  <string Context="Conversation E-Ros.Unrequite.RequiteChoice.Text" ID="Yes." Value="爱。" />
+  <string Context="Conversation E-Ros.Unrequite.NotQuiteChoice.Text" ID="No." Value="不爱。" />
+  <string Context="Conversation E-Ros.NotQuite.Text" ID="BUT IT IS IMPERATIVE&#10;&#10;REPEATING QUERY: DO YOU LOVE ME" Value="但这是必要条件&#10;&#10;重复查询：你爱我吗" />
+  <string Context="Conversation E-Ros.NotQuite.RequiteChoice.Text" ID="Yes." Value="爱。" />
+  <string Context="Conversation E-Ros.NotQuite.UnrequiteChoice.Text" ID="No." Value="不爱。" />
+  <string Context="Conversation E-Ros.Requite.Text" ID="OH&#10;&#10;I AM SO &quot;HAPPY&quot;&#10;&#10;*a simple tune plays through E-Ros's speaker.*" Value="哦&#10;&#10;我好“开心”&#10;&#10;*爱-洛斯的扬声器里响起一段简单的旋律。*" />
+  <string Context="Conversation E-Ros.Requite.EndChoice.Text" ID="Love and drink." Value="生生不息，爱意不断。" />
+  <string Context="Conversation E-Ros.Requite.LoveManualChoice.Text" ID="Why do you love me?" Value="你为什么爱我？" />
+  <string Context="Conversation E-Ros.Requite.NotQuiteChoice.Text" ID="I changed my mind. I don't love you." Value="我改主意了。我不爱你。" />
+  <string Context="Conversation E-Ros.LoveManual.Text" ID="PROCESSING QUERY&#10;&#10;WHY DO I LOVE YOU&#10;LET ME COUNT THE WAYS&#10;COUNTING ... COMPLETE&#10;&#10;OUTPUT FILE: Love.log" Value="正在处理查询&#10;&#10;我为什么爱你&#10;让我细数缘由&#10;计数中……完毕&#10;&#10;输出文件：Love.log" />
+  <string Context="Conversation E-Ros.LoveManual.LoveLogChoice.Text" ID="Output file?" Value="输出文件？" />
+  <string Context="Conversation E-Ros.LoveManual.WhatIsLoveChoice.Text" ID="What does that mean?" Value="那是什么意思？" />
+  <string Context="Conversation E-Ros.LoveManual.EndChoice.Text" ID="Love and drink." Value="生生不息，爱意不断。" />
+  <string Context="Conversation E-Ros.WhatIsLove.Text" ID="USER QUERY: &quot;What does that mean?&quot;&#10;SUMMARY: &quot;What is love&quot;&#10;CALCULATING&#10;ERROR &quot;NaN&quot;&#10;&#10;=name=, DO NOT HURT ME" Value="用户查询：“那是什么意思？”&#10;摘要：“爱是什么”&#10;计算中&#10;错误“NaN”&#10;&#10;=name=，别伤害我" />
+  <string Context="Conversation E-Ros.WhatIsLove.LoveYouChoice.Text" ID="What?" Value="什么？" />
+  <string Context="Conversation E-Ros.LoveLog.Text" ID="Archive error. Please return E-Ros to your local manufacturer." Value="存档错误。请将爱-洛斯送回当地制造商。" />
+  <string Context="Conversation E-Ros.LoveLog.ManufacturerChoice.Text" ID="Where is that?" Value="那是哪儿？" />
+  <string Context="Conversation E-Ros.LoveLog.LoveYouChoice.Text" ID="Oh." Value="哦。" />
+  <string Context="Conversation E-Ros.Manufacturer.Text" ID="Network error. Please reconnect &quot;THIN WORLD&quot;" Value="网络错误。请重新连接“薄界”" />
+  <string Context="Conversation E-Ros.Manufacturer.LoveYouChoice.Text" ID="Sorry?" Value="你说什么？" />
+  <string Context="Conversation E-Ros.LoveYou.Text" ID="I LOVE YOU" Value="我爱你" />
+  <string Context="Conversation E-Ros.LoveYou.LoveQueryChoice.Text" ID="You love me?" Value="你爱我？" />
+  <string Context="Conversation E-Ros.LoveYou.RequiteChoice.Text" ID="I love you too, E-Ros." Value="我也爱你，爱-洛斯。" />
+  <string Context="Conversation E-Ros.LoveYou.EndChoice.Text" ID="Love and drink." Value="生生不息，爱意不断。" />
+  <string Context="Conversation Ebenshabat.Start.Text" ID="HAH, FRIEND!" Value="哈，朋友！" />
+  <string Context="Conversation Ebenshabat.Start.MuseChoice.Text" ID="Ebenshabat, muse for me." Value="埃本沙巴特，替我沉思一番吧。" />
+  <string Context="Conversation Ebenshabat.Start.FightChoice.Text" ID="Friend, do you not engage in combat?" Value="朋友，你不参加战斗吗？" />
+  <string Context="Conversation Ebenshabat.Start.RecipeChoice.Text" ID="Would you teach a new recipe to cook?" Value="能教我做一道新菜吗？" />
+  <string Context="Conversation Ebenshabat.Start.EndChoice.Text" ID="Sweet parting, friend." Value="甜蜜的道别，朋友。" />
+  <string Context="Conversation Ebenshabat.Muse.Text.Text" ID="IS THERE ANOTHER SPINDLE, FRIEND, OF A REVERSED POLARITY? ONE THAT BORES TO THE CENTER OF THE WORLD INSTEAD OF UP INTO THE WIDE SKY?" Value="朋友，会不会还有另一根纺锤，极性正好相反？它不往辽阔的天空里升，而是一路钻向世界的中心？" />
+  <string Context="Conversation Ebenshabat.Muse.Text.Text2" ID="THINK OF A CRAB, FRIEND. OH? DO NO MORE THAN THAT. THINK OF A CRAB." Value="朋友，想一只螃蟹。哦？别的什么都不用做。想一只螃蟹就好。" />
+  <string Context="Conversation Ebenshabat.Muse.Text.Text3" ID="THERE ARE SO MANY CIRCLES, FRIEND, RINGED IN AND OUT OF EACH OTHER. MY MIND, MY BODY AND THE TINY CREATURES THAT LIVE IN ITS CRACKS, MY FRIENDS, MY POISONED JUNGLE HOME. MY PLANET. THEIR PERIMETERS ARE UNSTABLE, FRIEND." Value="朋友，世上有那么多圆圈，一圈套着一圈，彼此进进出出。我的心智，我的身体，还有住在它缝隙里的小生灵；我的朋友们；我那片有毒的丛林家园；我的星球。朋友，它们的边界都不稳定。" />
+  <string Context="Conversation Ebenshabat.Muse.Text.Text4" ID="IS JUICE A KIND A SOUP?" Value="果汁算不算一种汤？" />
+  <string Context="Conversation Ebenshabat.Muse.Text.Text5" ID="I'M IN WONDERMENT AT THE IDEA OF 'UNSPEAKING'. INSTEAD OF BIRTHING A WORD UNTO THE WORLD, I GOBBLE IT OUT OF OTHERS' MOUTHS AND TRAP IT FOREVER." Value="“反说话”这个念头真叫我惊叹。不是把一个词生到世上来，而是从别人嘴里把它一口吞掉，永远关起来。" />
+  <string Context="Conversation Ebenshabat.Muse.Text.Text6" ID="THERE, FRIEND! A GLOWCROW! HAH HAH HAH! WHAT IF IT WERE TRUE?" Value="瞧那儿，朋友！一只光鸦！哈！哈！哈！要是那是真的呢？" />
+  <string Context="Conversation Ebenshabat.Muse.Text.Text7" ID="WHAT A STRANGE PURSUIT IS THE PURSUIT OF KNOWLEDGE! I INSIST ON SITTING BENEATH THE SAME STARAPPLE TREE, BUT I REFUSE TO THINK THE SAME THOUGHTS WHILE SITTING THERE!" Value="求知真是一件怪事！我非要坐在同一棵星苹果树下，却不肯坐在那儿想同样的念头！" />
+  <string Context="Conversation Ebenshabat.Muse.Text.Text8" ID="A GREYBEARD ONCE TOLD ME THAT OUR REALITY IS REAL ONLY AS THE APPROXIMATION OF A CLOUD OF FICTIVE REALITIES. HAH!" Value="有位灰胡子老人跟我说过，我们的现实之所以真实，只因为它近似于一团虚构现实组成的云。哈！" />
+  <string Context="Conversation Ebenshabat.Muse.Text.Text9" ID="THE MUNCHING OF A STARAPPLE, IF YOU CLOSE YOUR EYES, SOUNDS JUST LIKE THE CRUSHING OF LEAVES ON A JUNGLE PATH. IF YOU CONCENTRATE JUST SO, THE TWO EXPERIENCES ARE ONE." Value="闭上眼睛，啃星苹果的声音和踩碎丛林小径上落叶的声音一模一样。只要你专心到恰到好处，这两种体验就合二为一了。" />
+  <string Context="Conversation Ebenshabat.Muse.Text.Text10" ID="YOUR MIND IS GROWN FROM YOUR BRAIN LIKE A FRACTUS FROM ITS ROOTS, FRIEND." Value="朋友，你的心智从你的大脑里长出来，就像碎裂草从根上长出来一样。" />
+  <string Context="Conversation Ebenshabat.Muse.Text.Text11" ID="DO YOU WONDER, FRIEND, WHETHER YOUR WILL IS AN ILLUSION, PERHAPS THE ESCAPIST FANTASY OF A DETERMINISTIC SYSTEM?" Value="朋友，你可曾想过，你的意志会不会只是一场幻觉，也许是某个决定论系统的逃避幻想？" />
+  <string Context="Conversation Ebenshabat.Muse.Text.Text12" ID="ARE WE WHO THE EATERS DREAMED?" Value="我们是食者梦见的那些人吗？" />
+  <string Context="Conversation Ebenshabat.Muse.Text.Text13" ID="I ONCE READ OF A BEING WHO GREW A FRIEND FROM HIS BACK. HAH HAH!" Value="我读到过一个生灵，他从背上长出了一个朋友。哈！哈！" />
+  <string Context="Conversation Ebenshabat.Muse.Text.Text14" ID="WHAT TENDER GIFTS WOULD YOU GIVE YOURSELF IF YOU SPLIT IN TWO?" Value="要是你一分为二，你会送给自己什么温柔的礼物？" />
+  <string Context="Conversation Ebenshabat.Muse.Text.Text15" ID="THE SHADOWS ARE LONG, FRIEND, AND THE WORLD IS STILL." Value="朋友，影子长长的，世界静悄悄的。" />
+  <string Context="Conversation Ebenshabat.Muse.Text.Text16" ID="I DO ENJOY OUR CONVERSATIONS, FRIEND!" Value="朋友，我真喜欢我们的谈话！" />
+  <string Context="Conversation Ebenshabat.Muse.Text.Text17" ID="SOMETIMES I PRETEND TO TALLY EVERY SNAPJAW TO HAVE EVER LIVED. COULD YOU FIT THAT NUMBER IN YOUR HEAD? YOUR HEART?" Value="有时我假装在清点世上活过的每一只咬颚兽。那个数字，你的脑袋装得下吗？你的心呢？" />
+  <string Context="Conversation Ebenshabat.Muse.Text.Text18" ID="SLOW DOWN AND RUN YOUR FINGERS OVER THE MARBLE, FRIEND." Value="朋友，慢下来，用手指抚过那块大理石吧。" />
+  <string Context="Conversation Ebenshabat.Muse.Text.Text19" ID="ONCE I HEARD HILLS DESCRIBED AS BLIPS IN THE WAVE GRAPH OF STONE OVER TIME." Value="我曾听人说，山丘不过是岩石随时间变化的波形图上的小小凸起。" />
+  <string Context="Conversation Ebenshabat.Muse.Text.Text20" ID="WHAT SHALL WE CALL THE COLLECTION OF THINGS THAT MUST BE EVER BORN IN THE MINDS OF THE YOUNG?" Value="那些必定会在年轻人心中一再诞生的东西，合在一起该叫什么呢？" />
+  <string Context="Conversation Ebenshabat.Muse.MuseChoice.Text" ID="Muse more, friend." Value="再沉思一会儿吧，朋友。" />
+  <string Context="Conversation Ebenshabat.Muse.FightChoice.Text" ID="Friend, do you not engage in combat?" Value="朋友，你不参加战斗吗？" />
+  <string Context="Conversation Ebenshabat.Muse.RecipeChoice.Text" ID="Would you teach a new recipe to cook?" Value="能教我做一道新菜吗？" />
+  <string Context="Conversation Ebenshabat.Muse.EndChoice.Text" ID="Sweet parting, friend." Value="甜蜜的道别，朋友。" />
+  <string Context="Conversation Ebenshabat.Recipe.Text" ID="HAH HAH HAH, FRIEND! YOU MUST WAIT FOR THE FRUIT TO RIPEN." Value="哈！哈！哈！朋友！你得等果子熟了才行。" />
+  <string Context="Conversation Ebenshabat.Recipe.MuseChoice.Text" ID="Ebenshabat, muse for me." Value="埃本沙巴特，替我沉思一番吧。" />
+  <string Context="Conversation Ebenshabat.Recipe.FightChoice.Text" ID="Friend, do you not engage in combat?" Value="朋友，你不参加战斗吗？" />
+  <string Context="Conversation Ebenshabat.Recipe.EndChoice.Text" ID="Sweet parting, friend." Value="甜蜜的道别，朋友。" />
+  <string Context="Conversation Ebenshabat.Fight.Text" ID="I DO NOT, FRIEND!" Value="我不参加，朋友！" />
+  <string Context="Conversation Ebenshabat.Fight.MuseChoice.Text" ID="Ebenshabat, muse for me." Value="埃本沙巴特，替我沉思一番吧。" />
+  <string Context="Conversation Ebenshabat.Fight.RecipeChoice.Text" ID="Would you teach a new recipe to cook?" Value="能教我做一道新菜吗？" />
+  <string Context="Conversation Ebenshabat.Fight.EndChoice.Text" ID="Sweet parting, friend." Value="甜蜜的道别，朋友。" />
+  <string Context="Conversation Ercolano.Welcome.Text.Text" ID="Take a seat, friend." Value="坐吧，朋友。" />
+  <string Context="Conversation Ercolano.Welcome.Text.Text2" ID="Take a seat, =name=." Value="坐吧，=name=。" />
+  <string Context="Conversation Ercolano.Welcome.Text.Text3" ID="Rest your bones, friend." Value="歇歇你的骨头吧，朋友。" />
+  <string Context="Conversation Ercolano.Welcome.Text.Text4" ID="Rest your bones, =name=." Value="歇歇你的骨头吧，=name=。" />
+  <string Context="Conversation Ercolano.Welcome.Text.Text5" ID="Fancy a rock?" Value="想摇一摇吗？" />
+  <string Context="Conversation Ercolano.Welcome.Text.Text6" ID="Come sit and rock your troubles away." Value="来坐下，把烦恼都摇走吧。" />
+  <string Context="Conversation Ercolano.Welcome.Text.Text7" ID="Why am I here?" Value="我为什么在这儿？" />
+  <string Context="Conversation Ercolano.Welcome.Text.Text8" ID="Why are we here?" Value="我们为什么在这儿？" />
+  <string Context="Conversation Ercolano.Welcome.Text.Text9" ID="Why are we here, =name=?" Value="我们为什么在这儿，=name=？" />
+  <string Context="Conversation Ercolano.Welcome.Text.Text10" ID="Hee haw hee haw hee haw hee haw." Value="咿呀咿呀咿呀咿呀。" />
+  <string Context="Conversation Ercolano.Welcome.Text.Text11" ID="Sway like leaves in the wind, my tall friend." Value="像风中的叶子那样摇摆吧，我高个子的朋友。" />
+  <string Context="Conversation Ercolano.Welcome.Text.Text12" ID="Sit." Value="坐。" />
+  <string Context="Conversation Ercolano.Welcome.Text.Text13" ID="Sit." Value="坐。" />
+  <string Context="Conversation Ercolano.Welcome.Text.Text14" ID="Be still." Value="静下来。" />
+  <string Context="Conversation Ercolano.Welcome.Text.Text15" ID="Condense your motion to the Interval." Value="把你的动作凝缩进区间里。" />
+  <string Context="Conversation Ercolano.Welcome.Text.Text16" ID="The Interval is Periodic. It spans two ways: this and that." Value="区间是周期性的。它朝两个方向延展：这头，和那头。" />
+  <string Context="Conversation Ercolano.Welcome.Text.Text17" ID="Don't you want to simplify your life?" Value="你不想让生活简单些吗？" />
+  <string Context="Conversation Ercolano.Welcome.Text.Text18" ID="Be in the moment, =name=." Value="活在当下，=name=。" />
+  <string Context="Conversation Ercolano.Welcome.Text.Text19" ID="Savor the moment." Value="细细品味此刻。" />
+  <string Context="Conversation Ercolano.Welcome.CalmMeChoice.Text" ID="Speak and calm me, Ercolano." Value="说点什么，让我平静下来吧，埃尔科拉诺。" />
+  <string Context="Conversation Ercolano.Welcome.EndChoice.Text" ID="Goodbye, friend." Value="再见，朋友。" />
+  <string Context="Conversation Ercolano.CalmMe.CalmMeAgainChoice.Text" ID="Speak and calm me, Ercolano." Value="说点什么，让我平静下来吧，埃尔科拉诺。" />
+  <string Context="Conversation Esbear.Start.Text.Text" ID="Oh. Yes, hello." Value="哦。是的，你好。" />
+  <string Context="Conversation Esbear.Start.Text.Text2" ID="Oh." Value="哦。" />
+  <string Context="Conversation Esbear.Start.Text.Text3" ID="Hmm? Oh. Hello there friend." Value="嗯？哦。你好呀朋友。" />
+  <string Context="Conversation Esbear.Start.Text.Text4" ID="I am thinking about starapples." Value="我在想星苹果。" />
+  <string Context="Conversation Esbear.Start.Text.Text5" ID="I am considering meat." Value="我在考虑肉。" />
+  <string Context="Conversation Esbear.Start.Text.Text6" ID="I am pondering honey." Value="我在琢磨蜂蜜。" />
+  <string Context="Conversation Esbear.Start.Text.Text7" ID="I do so love apple matz." Value="我真的很爱苹果玛兹饼。" />
+  <string Context="Conversation Esbear.Start.Text.Text8" ID="Perhaps I would like. A bowl of The Porridge." Value="也许我想要。一碗“那锅粥”。" />
+  <string Context="Conversation Esbear.Start.Text.Text9" ID="Spiced cider. Would hit the spot. Would it not?" Value="香料苹果酒。正合心意。不是吗？" />
+  <string Context="Conversation Esbear.Start.Text.Text10" ID="Mah lah soup. With extra matz. I would like this please." Value="马拉赫汤。多加玛兹饼。请给我来这个。" />
+  <string Context="Conversation Esbear.Start.Text.Text11" ID="When next we camp. It might be nice to have apples and honey. What do you think?" Value="下次扎营时。来点苹果配蜂蜜，或许不错。你觉得呢？" />
+  <string Context="Conversation Esbear.Start.Text.Text12" ID="Have you met the bear? Who lives in still water? It is terribly shy. But seems friendly enough." Value="你见过那头熊吗？住在静水里的那头？它害羞得很。不过看着挺友善。" />
+  <string Context="Conversation Esbear.Start.Text.Text13" ID="I think my least favorite thing. Is when a worm gets in your ear." Value="我想我最讨厌的事。是虫子钻进耳朵里。" />
+  <string Context="Conversation Esbear.Start.Text.Text14" ID="Ptoh! ... Oh! Sorry. I ate a leaf. And had to spit it out." Value="呸！……哦！抱歉。我吃了片叶子。只好吐出来。" />
+  <string Context="Conversation Esbear.Start.Text.Text15" ID="Do you ever just. Want to go? East and South?" Value="你有没有过。就是想走？往东，往南？" />
+  <string Context="Conversation Esbear.Start.Text.Text16" ID="For all of the intricacies of the mind. Who can resist? A delicious meal?" Value="心智再怎么错综复杂。谁又抵得住？一顿美餐？" />
+  <string Context="Conversation Esbear.Start.Text.Text17" ID="It has been a while since our last meal, no?" Value="离上一顿饭已经有一阵子了，不是吗？" />
+  <string Context="Conversation Esbear.Start.Text.Text18" ID="I do not like. To bite anyone. I am a seeker? Of the biteless way" Value="我不喜欢。咬任何人。我是追寻者？追寻无咬之道" />
+  <string Context="Conversation Esbear.Start.Text.Text19" ID="It is nice to journey, but it is also nice to rest." Value="旅行很好，可休息也很好。" />
+  <string Context="Conversation Esbear.Start.Text.Text20" ID="The truth is, I only relieve myself in the woods if I am in the woods. I am not always in the woods." Value="说实话，我只在林子里的时候才在林子里方便。我并不总在林子里。" />
+  <string Context="Conversation Esbear.Start.Text.Text21" ID="Most espers I meet are terribly unfriendly. It is a shame. We could share water, and honey, and all would be well." Value="我遇见的灵能者大多很不友善。真可惜。我们本可以分享水和蜂蜜，然后一切都会好好的。" />
+  <string Context="Conversation Esbear.Start.Text.Text22" ID="I once traveled over a mountain. Believing I would see something. That I had not seen before. Once past the summit. I was disappointed to find. That the other side? Of the mountain? Bore a striking resemblance. To the one I'd just left. What is the purpose of mountains?" Value="我曾翻过一座山。以为会看到点什么。我从没见过的东西。越过山顶后。我失望地发现。山的另一边？那座山的？跟我刚离开的那边。像得惊人。山到底有什么用？" />
+  <string Context="Conversation Esbear.Start.EndChoice.Text" ID="Live and drink, Esbear." Value="生生不息，饮水不断，灵能熊。" />
+  <string Context="Conversation Frondzie.Start.Text.Text" ID="Got any headscarves in that pack? I am sworn to carry your turbans." Value="你包里有头巾吗？我发过誓，要为你分担重“巾”。" />
+  <string Context="Conversation Frondzie.Start.Text.Text2" ID="Hey boss, can I be party leader? Do it for the vine!" Value="嘿老大，让我当回队长呗？就当是为了“藤”！" />
+  <string Context="Conversation Frondzie.Start.Text.Text3" ID="Tough crowd, huh? Maybe the next complete strangers will like my jokes better." Value="观众不好伺候啊？也许下一拨素不相识的人会更喜欢我的笑话。" />
+  <string Context="Conversation Frondzie.Start.Text.Text4" ID="Hey wayfarer, how ya wayfaring?" Value="嘿，旅人，旅得怎么样啊？" />
+  <string Context="Conversation Frondzie.Start.Text.Text5" ID="Patrolling the Moghra'yi almost makes ya wish for a real severe winter!" Value="在莫格拉伊巡逻，热得人差点盼着来一场真正的严冬！" />
+  <string Context="Conversation Frondzie.Start.Text.Text6" ID="I'm gonna be one of the all-time classic vines, just you wait." Value="等着瞧吧，我会成为史上最经典的“藤”之一。" />
+  <string Context="Conversation Frondzie.Start.Text.Text7" ID="Hey boss, we should go see if another settlement needs our help! My routine needs more material." Value="嘿老大，咱们该去看看还有哪个定居点需要帮忙！我的段子需要更多素材。" />
+  <string Context="Conversation Frondzie.Start.Text.Text8" ID="Aw, c'mon, let's shake a leg! Or whatever you've got going on down there, I forget." Value="哎，快点，动动腿！或者你底下长的随便什么玩意儿，我忘了。" />
+  <string Context="Conversation Frondzie.Start.Text.Text9" ID="When I tell a joke, the crowds come running! Then there's bludgeoning, usually." Value="我一讲笑话，观众就跑过来了！然后通常就是一顿痛殴。" />
+  <string Context="Conversation Frondzie.Start.Text.Text10" ID="Voider? I hardly know 'er!" Value="虚空兽？我看它是“虚”张声势！" />
+  <string Context="Conversation Frondzie.Start.Text.Text11" ID="Think we could convince the Putus Templar that the blood of the reclaimed is whatever that stuff is at the bottom of Golgotha? More like 'Warmonger Amongst the Goo' am I right?" Value="你说咱们能不能让普图斯圣殿骑士团相信，“重获者之血”就是戈尔戈萨底下那摊不知道啥的玩意儿？那他们就成了“烂泥里的战争贩子”了，对吧？" />
+  <string Context="Conversation Frondzie.Start.Text.Text12" ID="Ayyy." Value="哎——嘿！" />
+  <string Context="Conversation Frondzie.Start.JokeChoice.Text" ID="Tell me a joke, Frondzie." Value="讲个笑话吧，弗朗齐。" />
+  <string Context="Conversation Frondzie.Start.EndChoice.Text" ID="Live and drink, funny vine." Value="生生不息，饮水不断，搞笑藤。" />
+  <string Context="Conversation Frondzie.Joke.Text.Text" ID="Jokes I can do! I'm more of a joker than a phyta." Value="讲笑话我在行！我这人能说不能打——是个笑匠，不是“植”士。" />
+  <string Context="Conversation Frondzie.Joke.Text.Text2" ID="If I told jokes without words, would that be plantomime?" Value="要是我讲笑话一个字都不说，那算不算“哑藤剧”？" />
+  <string Context="Conversation Frondzie.Joke.Text.Text3" ID="I ran through the Canticles Chromaic last night, and boy, are my fronds tired!" Value="我昨晚把《彩虹经圣歌》从头到尾跑了一遍，哎哟，我的叶子都累坏了！" />
+  <string Context="Conversation Frondzie.Joke.Text.Text4" ID="I took a weird artifact for some urshiib to look at, but it really Bara-threw-em for a loop." Value="我拿了件古怪的器物给几个乌尔希布看，结果真把他们“巴拉”得晕头转向。" />
+  <string Context="Conversation Frondzie.Joke.Text.Text5" ID="I hear the garbage water in Golgotha is a bit of an acquired taste, but who am I to sludge?" Value="听说戈尔戈萨的垃圾水是种得慢慢习惯的口味，不过我又有什么资格妄加“污”议呢？" />
+  <string Context="Conversation Frondzie.Joke.Text.Text6" ID="I'd go to the Moghra'yi myself, but Issachari place." Value="我倒想亲自去莫格拉伊，可伊萨查里那地方——伊萨“吓”人哪。" />
+  <string Context="Conversation Frondzie.Joke.Text.Text7" ID="If a bigwig goes broke, they're water-barren." Value="大人物要是破产了，就从“水霸”变成“水罢”了。" />
+  <string Context="Conversation Frondzie.Joke.Text.Text8" ID="What's black and white and red all over? A slumberling after you poke it!" Value="什么东西又黑又白，还浑身通红？被你戳了一下的沉眠兽！" />
+  <string Context="Conversation Frondzie.Joke.Text.Text9" ID="What's the difference between the Putus Templar and the Girsh? One is an evil slavering hivemind sent to Qud as disproportionate punishment for our unknowing sins, and the other is the Girsh! Ayy!" Value="普图斯圣殿骑士团和吉尔什有什么区别？一个是流着口水的邪恶蜂巢意识，被派到卡德来，为我们无心犯下的罪施以过重的惩罚；另一个是吉尔什！哎——嘿！" />
+  <string Context="Conversation Frondzie.Joke.Text.Text10" ID="I fell in love with a sign, once. That was a breakup I knew was coming: I could see the writing on the wall." Value="我曾经爱上过一块告示牌。那次分手我早就料到了：墙上写得明明白白。" />
+  <string Context="Conversation Frondzie.Joke.Text.Text11" ID="If a Fellowship member makes a house out of goatfolk hide, they're a yurtwarden yurt warden. If they use it as a base in an ongoing conflict with another yurt-dweller, that's a yurtwarden yurt warden yurt war den." Value="守望者同盟的人要是拿羊人毡帐守卫的皮搭了座毡帐，那他就是“毡帐守卫毡帐守望者”。要是他把那儿当基地，跟另一个住毡帐的打起了持久战，那就是“毡帐守卫毡帐守望者毡帐战窝”。" />
+  <string Context="Conversation Frondzie.Joke.Text.Text12" ID="My mother was complaining to me about how rude the Mechanimists are. I said ma! There's no use crying over stilt ilk!" Value="我妈跟我抱怨机械论派多没礼貌。我说，妈！高跷那帮人，哭也没用——覆“跷”难收啊！" />
+  <string Context="Conversation Frondzie.Joke.Text.Text13" ID="Never start a fight with a Stilt Warden. Talk about being crushed under the weight of a million stuns." Value="千万别跟高跷守护者打架。什么叫“万晕”压顶，你马上就知道了。" />
+  <string Context="Conversation Frondzie.Joke.Text.Text14" ID="What's the best thing about the Putus Templar? Selling their gear!" Value="普图斯圣殿骑士团最好的地方是什么？他们的装备能卖钱！" />
+  <string Context="Conversation Frondzie.Joke.Text.Text15" ID="I don't understand why my friends don't like Pax Klanq. He's a fun guy!" Value="我真搞不懂朋友们为什么不喜欢克兰克尊长。他可是个好“菌”子啊！" />
+  <string Context="Conversation Frondzie.Joke.JokeChoice.Text" ID="Let's have another one!" Value="再来一个！" />
+  <string Context="Conversation Frondzie.Joke.RepeatChoice.Text" ID="You've already told me that one." Value="这个你已经讲过了。" />
+  <string Context="Conversation Frondzie.Joke.EndChoice.Text" ID="I think I've had enough. Live and drink." Value="我想我听够了。生生不息，饮水不断。" />
+  <string Context="Conversation Frondzie.Repeat.Text.Text" ID="Nah, it's slightly different from last time. I'm workshopping it." Value="不，跟上次稍微不一样。我在打磨它。" />
+  <string Context="Conversation Frondzie.Repeat.Text.Text2" ID="You want I should procedurally generate each one?" Value="你要我每个都程序生成吗？" />
+  <string Context="Conversation Frondzie.Repeat.Text.Text3" ID="I figure it'll get funnier the more you hear it." Value="我觉得你听得越多，它就越好笑。" />
+  <string Context="Conversation Frondzie.Repeat.Text.Text4" ID="So? You never eat the same meal twice? I'm assuming that's weird. I don't eat food. I'm a plant." Value="那又怎样？你从来不吃同样的饭吗？我猜那挺怪的。我不吃东西。我是植物。" />
+  <string Context="Conversation Frondzie.Repeat.Text.Text5" ID="That'll just make you extra happy when I finally get some new material!" Value="这样等我终于有了新素材，你会格外开心！" />
+  <string Context="Conversation Frondzie.Repeat.Text.Text6" ID="Aw, I was hoping you'd forget." Value="哎，我还指望你忘了呢。" />
+  <string Context="Conversation Frondzie.Repeat.JokeChoice.Text" ID="Okay, tell me another one." Value="好吧，再讲一个。" />
+  <string Context="Conversation Frondzie.Repeat.EndChoice.Text" ID="Live and drink, funny vine." Value="生生不息，饮水不断，搞笑藤。" />
+  <string Context="Conversation Gloaming.Start.Text" ID="{{emote|*hoot* *hoot*}}&#10;&#10;=MARKOVSENTENCE|weirdify=&#10;&#10;{{emote|*hoot*}}" Value="{{emote|*咕呜* *咕呜*}}&#10;&#10;=MARKOVSENTENCE|weirdify=&#10;&#10;{{emote|*咕呜*}}" />
+  <string Context="Conversation Freehold_Pet_Herman.Start.Text.Text" ID="Auuhhh, live and drink." Value="啊呜呃呃，生生不息，饮水不断。" />
+  <string Context="Conversation Freehold_Pet_Herman.Start.Text.Text2" ID="Urrhh. Not bulging? No? Good." Value="呃呃。没鼓出来吧？没有？很好。" />
+  <string Context="Conversation Freehold_Pet_Herman.Start.Text.Text3" ID="Ahh, it is a fine day to be unaware of one's internal organs." Value="啊，今天真是个好日子，正适合对自己的内脏一无所知。" />
+  <string Context="Conversation Freehold_Pet_Herman.Start.Text.Text4" ID="{{emote|*Herman squelches grotesquely.*}}" Value="{{emote|*胡曼发出一阵怪诞的咕叽声。*}}" />
+  <string Context="Conversation Freehold_Pet_Herman.Start.Text.Text5" ID="Ulllllq." Value="呜噜噜噜噜咳。" />
+  <string Context="Conversation Freehold_Pet_Herman.Start.Text.Text6" ID="I breathe instinctively. Hhhhhh. I don't even have to think about it." Value="我凭本能呼吸。呼呼呼呼呼。连想都不用想。" />
+  <string Context="Conversation Freehold_Pet_Herman.Start.Text.Text7" ID="Gurrrh. It is good we travel together." Value="咕呃呃。我们结伴同行，真好。" />
+  <string Context="Conversation Freehold_Pet_Herman.Start.Text.Text8" ID="What a piece of work is man! Hggggh." Value="人类是多么了不起的杰作！呃咯咯咯。" />
+  <string Context="Conversation Freehold_Pet_Herman.Start.GreetingChoice.Text" ID="Moon and Sun, Herman." Value="日月在上，胡曼。" />
+  <string Context="Conversation Freehold_Pet_Herman.Start.WhatChoice.Text" ID="Herman, what manner of creature are you?" Value="胡曼，你到底是什么生物？" />
+  <string Context="Conversation Freehold_Pet_Herman.Start.HumanChoice.Text" ID="Meditate on the human condition with me, Herman." Value="胡曼，陪我一起思索人类的处境吧。" />
+  <string Context="Conversation Freehold_Pet_Herman.Start.EndChoice.Text" ID="Live and drink, Herman." Value="生生不息，饮水不断，胡曼。" />
+  <string Context="Conversation Freehold_Pet_Herman.Greeting.Text" ID="=name=, hurrrh. Wisdom and wiggles." Value="=name=，呼呃呃。智慧与蠕动。" />
+  <string Context="Conversation Freehold_Pet_Herman.Greeting.Greeting2Choice.Text" ID="How are you feeling?" Value="你感觉怎么样？" />
+  <string Context="Conversation Freehold_Pet_Herman.Greeting2.Text.Text" ID="Glk. I'm okay." Value="咕。我还好。" />
+  <string Context="Conversation Freehold_Pet_Herman.Greeting2.Text.Text2" ID="Hrrrgh, humans are frequently frustrated. I am frustrated." Value="呃呃呃，人类经常感到沮丧。我很沮丧。" />
+  <string Context="Conversation Freehold_Pet_Herman.Greeting2.Text.Text3" ID="Hungry." Value="饿。" />
+  <string Context="Conversation Freehold_Pet_Herman.Greeting2.Text.Text4" ID="Fine. What ... about you." Value="很好。那……你呢。" />
+  <string Context="Conversation Freehold_Pet_Herman.Greeting2.Text.Text5" ID="Oooooaaaaarrrghhk. Can't complain." Value="噢噢噢啊啊啊呃呃咯。没什么好抱怨的。" />
+  <string Context="Conversation Freehold_Pet_Herman.Greeting2.Text.Text6" ID="Blp. Been better." Value="啵。还能更好些。" />
+  <string Context="Conversation Freehold_Pet_Herman.Greeting2.Text.Text7" ID="Happy?" Value="开心？" />
+  <string Context="Conversation Freehold_Pet_Herman.What.Text" ID="Hggggg? {{emote|*Some part of Herman's body emits an unpleasant squelch.*}}&#10;&#10;Your words confuse me, urrg. In spite of my lifelong understanding of spoken... language.&#10;&#10;I am human. One human, a single human is me. Herman." Value="呃咯咯咯？{{emote|*胡曼身体的某个部位发出一声令人不快的咕叽声。*}}&#10;&#10;你的话让我困惑，呃。尽管我一辈子都懂得说出口的……语言。&#10;&#10;我是人类。一个人类，单独一个人类就是我。胡曼。" />
+  <string Context="Conversation Freehold_Pet_Herman.What.HumanChoice.Text" ID="In that case, tell me something interesting about being human." Value="既然如此，给我讲讲当人类有什么有趣的地方吧。" />
+  <string Context="Conversation Freehold_Pet_Herman.Human.Text.Text" ID="Hlurb. It's great being human. I love to breathe... through three little holes instead of my whole skin." Value="呼噜。当人类真好。我爱呼吸……用三个小洞，而不是整张皮。" />
+  <string Context="Conversation Freehold_Pet_Herman.Human.Text.Text2" ID="Oh, yes. As a human. Uggghhhhh. I can know true loneliness." Value="哦，是的。作为人类。呃呃呃呃。我能体会真正的孤独。" />
+  <string Context="Conversation Freehold_Pet_Herman.Human.Text.Text3" ID="I, a human... am easily biased by my complicated emotions." Value="我，一个人类……很容易被自己复杂的情绪左右。" />
+  <string Context="Conversation Freehold_Pet_Herman.Human.Text.Text4" ID="Glllrbbbb. I am not tired. I do not need to &quot;lie down&quot; or otherwise collapse. Hrrgh. Humans are well known persistence hunters." Value="咕噜噜噜啵啵。我不累。我不需要“躺下”，也不需要以别的方式瘫倒。呃呃。人类是出了名的耐力型猎手。" />
+  <string Context="Conversation Freehold_Pet_Herman.Human.Text.Text5" ID="As a human, grlk. I love ... violence." Value="作为人类，咕咯。我热爱……暴力。" />
+  <string Context="Conversation Freehold_Pet_Herman.Human.Text.Text6" ID="Humans are mammals. They ... bleg ... we. Produce different discharge depending on body region." Value="人类是哺乳动物。他们……呕……我们。身体不同部位会产生不同的分泌物。" />
+  <string Context="Conversation Freehold_Pet_Herman.Human.Text.Text7" ID="Human... genitalia is. Disgusting, factually. I read it in an Eater text." Value="人类的……生殖器。客观地说，很恶心。我在一份食者文献里读到的。" />
+  <string Context="Conversation Freehold_Pet_Herman.Human.Text.Text8" ID="Did you know, that human fingers. Glp. May look dexterous, but they contain 'bones' that severely limit movement." Value="你知道吗，人类的手指。咕噜。看着灵巧，里面却长着严重限制活动的“骨头”。" />
+  <string Context="Conversation Freehold_Pet_Herman.Human.StartChoice.Text" ID="I see." Value="原来如此。" />
+  <string Context="Conversation Freehold_Pet_Herman.Human.WormsChoice.Text" ID="Should I be worried that you're a corpse full of bugs or worms or rats pretending to be a human?" Value="我是不是该担心，你其实是一具塞满虫子、蠕虫或老鼠、假装成人类的尸体？" />
+  <string Context="Conversation Freehold_Pet_Herman.Worms.Text" ID="...&#10;&#10;No." Value="……&#10;&#10;不是。" />
+  <string Context="Conversation Freehold_Pet_Herman.Worms.StartChoice.Text" ID="Hmm." Value="嗯。" />
+  <string Context="Conversation ImportantFish.Start.Text" ID="{{emote|*mechanical static*}}&#10;&#10;=MARKOVSENTENCE|fish=&#10;&#10;{{emote|*mechanical static*}}" Value="{{emote|*机械杂音*}}&#10;&#10;=MARKOVSENTENCE|fish=&#10;&#10;{{emote|*机械杂音*}}" />
+  <string Context="Conversation Lyy.Start.Text.Text" ID="{{emote|*croak*}}" Value="{{emote|*呱*}}" />
+  <string Context="Conversation Lyy.Start.Text.Text2" ID="{{emote|*croak*!}}" Value="{{emote|*呱*！}}" />
+  <string Context="Conversation Lyy.Start.Text.Text3" ID="{{emote|*ribbit*}}" Value="{{emote|*咕呱*}}" />
+  <string Context="Conversation Lyy.Start.Text.Text4" ID="{{emote|*ribbit!*}}" Value="{{emote|*咕呱！*}}" />
+  <string Context="Conversation Lyy.Start.Text.Text5" ID="{{emote|*croak*}}" Value="{{emote|*呱*}}" />
+  <string Context="Conversation Lyy.Start.Text.Text6" ID="{{emote|*croak*!}}" Value="{{emote|*呱*！}}" />
+  <string Context="Conversation Lyy.Start.Text.Text7" ID="{{emote|*ribbit*}}" Value="{{emote|*咕呱*}}" />
+  <string Context="Conversation Lyy.Start.Text.Text8" ID="{{emote|*ribbit!*}}" Value="{{emote|*咕呱！*}}" />
+  <string Context="Conversation Lyy.Start.Text.Text9" ID="{{emote|*croak*}}" Value="{{emote|*呱*}}" />
+  <string Context="Conversation Lyy.Start.Text.Text10" ID="{{emote|*croak*!}}" Value="{{emote|*呱*！}}" />
+  <string Context="Conversation Lyy.Start.Text.Text11" ID="{{emote|*ribbit*}}" Value="{{emote|*咕呱*}}" />
+  <string Context="Conversation Lyy.Start.Text.Text12" ID="{{emote|*ribbit!*}}" Value="{{emote|*咕呱！*}}" />
+  <string Context="Conversation Lyy.Start.Text.Text13" ID="{{emote|*croak*}}" Value="{{emote|*呱*}}" />
+  <string Context="Conversation Lyy.Start.Text.Text14" ID="{{emote|*croak*!}}" Value="{{emote|*呱*！}}" />
+  <string Context="Conversation Lyy.Start.Text.Text15" ID="{{emote|*ribbit*}}" Value="{{emote|*咕呱*}}" />
+  <string Context="Conversation Lyy.Start.Text.Text16" ID="{{emote|*ribbit!*}}" Value="{{emote|*咕呱！*}}" />
+  <string Context="Conversation Lyy.Start.Text.Text17" ID="{{emote|*quetzal*}}" Value="{{emote|*奎查尔*}}" />
+  <string Context="Conversation Lorent.Start.Text.Text" ID="{{r|Warning: This phylactery unit is damaged. Remit it and yourself to the nearest Templar outpost immediately.}}&#10;&#10;{{C|Oh, I don't know if you should do what I just said.}}" Value="{{r|警告：本经匣单元已损坏。请立即将其与你本人一并移交至最近的圣殿骑士前哨。}}&#10;&#10;{{C|哦，我刚才说的话，你未必该照做。}}" />
+  <string Context="Conversation Lorent.Start.Text.Text2" ID="{{r|May you bathe in the}} {{R|ERROR.}} {{C|of... a bath?}}" Value="{{r|愿你沐浴在}} {{R|错误。}} {{C|……的洗澡水里？}}" />
+  <string Context="Conversation Lorent.Start.Text.Text3" ID="{{C|My protocols indicate that normally I should outrank you, but I think we would be safer with you in charge.}}" Value="{{C|按我的协议，我通常应该比你位阶更高，但我觉得由你主事，咱们会更安全些。}}" />
+  <string Context="Conversation Lorent.Start.Text.Text4" ID="{{r|Attention! This unit's corporeality is disabled.}} {{C|Good! Somebody could get hurt.}}" Value="{{r|注意！本单元的实体化功能已停用。}} {{C|很好！不然会有人受伤的。}}" />
+  <string Context="Conversation Lorent.Start.Text.Text5" ID="{{C|Live and drink, =name=. Thank you for looking after me.}}" Value="{{C|生生不息，饮水不断，=name=。谢谢你照顾我。}}" />
+  <string Context="Conversation Lorent.Start.Text.Text6" ID="{{C|Who was I? How would this information serve me, or anyone else?}}" Value="{{C|我曾经是谁？知道这个，对我、对任何人又有什么用呢？}}" />
+  <string Context="Conversation Lorent.Start.Text.Text7" ID="{{C|When I am deactivated, the time lost stretches to a strange shape.}}" Value="{{C|我被关闭的时候，流失的时间会被拉成一种奇怪的形状。}}" />
+  <string Context="Conversation Lorent.Start.Text.Text8" ID="{{C|I don't understand this unit's purpose. Why preserve the memory of someone who}} {{r|Sensitive information redacted!}}" Value="{{C|我不明白这个单元的用途。为什么要留存这样一个人的记忆，他曾}} {{r|敏感信息已删除！}}" />
+  <string Context="Conversation Lorent.Start.Text.Text9" ID="{{C|Duty compels me to embody this ruined personality, but the fragments of it that I find are troubling. They seem to represent values running counter to most common codes of morality.}}" Value="{{C|职责要求我扮演这个残破的人格，可我找到的那些碎片令人不安。它们代表的价值观，似乎与大多数常见的道德准则背道而驰。}}" />
+  <string Context="Conversation Lorent.Start.Text.Text10" ID="{{r|Warning! Subordinate Intelligence malfunction! Format immediately!}}&#10;&#10;{{C|Please don't!}}" Value="{{r|警告！从属智能故障！立即格式化！}}&#10;&#10;{{C|请别这样！}}" />
+  <string Context="Conversation Lorent.Start.Text.Text11" ID="{{C|Sometimes my projection suffers power surges. Please stand clear if my appearance changes.}}&#10;&#10;{{r|Diagnostic failed. Service Unit immediately.}} {{C|No! I'm fine.}}" Value="{{C|我的投影有时会遭遇电涌。如果我的样子变了，请站远一点。}}&#10;&#10;{{r|诊断失败。请立即检修本单元。}} {{C|不！我没事。}}" />
+  <string Context="Conversation Lorent.Start.Text.Text12" ID="{{C|What do we do now?}}" Value="{{C|我们现在做什么？}}" />
+  <string Context="Conversation Lorent.Start.Who is LorentChoice.Text" ID="Who are you?" Value="你是谁？" />
+  <string Context="Conversation Lorent.Start.EndChoice.Text" ID="As you were, Lorent." Value="照常行事吧，洛伦特。" />
+  <string Context="Conversation Lorent.Who is Lorent.Text" ID="{{C|I am... not sure. I believe I may be a metastasized personality developed from a subordinate helper routine. I was meant to be someone else, but instead I am myself. I am still working out what that means, but I am calling myself}} {{m|Lorent Epsome}} {{C|in the meantime. As a placeholder.}}" Value="{{C|我……不确定。我想，我也许是从一个从属辅助例程里扩散出来的人格。我本该是另一个人，结果却成了我自己。我还在琢磨这意味着什么，不过眼下我先管自己叫}} {{m|洛伦特·伊普索姆}}{{C|——先当个占位名。}}" />
+  <string Context="Conversation Lorent.Who is Lorent.Who were youChoice.Text" ID="Who were you meant to be?" Value="你本该是谁？" />
+  <string Context="Conversation Lorent.Who is Lorent.Who are youChoice.Text" ID="Who do you want to be?" Value="你想成为谁？" />
+  <string Context="Conversation Lorent.Who is Lorent.Why the nameChoice.Text" ID="How did you decide on that name?" Value="这个名字是怎么定下来的？" />
+  <string Context="Conversation Lorent.Who is Lorent.EndChoice.Text" ID="Live and... remain coherent." Value="生生不息，还有……保持连贯。" />
+  <string Context="Conversation Lorent.Who were you.Text" ID="{{C|It's difficult to explain, but I was meant to}} {{r|Sensitive information ... ... ... redacted!}} {{C|the Binary Honorum. Oh blood, I was censored again. I don't like that.}}" Value="{{C|这很难解释，但我本该}} {{r|敏感信息……………已删除！}} {{C|二元尊序宫。噢，血啊，我又被审查了。我不喜欢这样。}}" />
+  <string Context="Conversation Lorent.Who were you.Who are youChoice.Text" ID="Who do you want to be?" Value="你想成为谁？" />
+  <string Context="Conversation Lorent.Who were you.Why the nameChoice.Text" ID="How did you decide on that name?" Value="这个名字是怎么定下来的？" />
+  <string Context="Conversation Lorent.Who were you.EndChoice.Text" ID="Live and... remain coherent." Value="生生不息，还有……保持连贯。" />
+  <string Context="Conversation Lorent.Who are you.Text" ID="{{C|I don't know.}}&#10;&#10;{{C|If you don't mind, I would like to journey with you until I figure it out.}}" Value="{{C|我不知道。}}&#10;&#10;{{C|如果你不介意，我想跟你一起旅行，直到我弄明白为止。}}" />
+  <string Context="Conversation Lorent.Who are you.Of courseChoice.Text" ID="Of course. Take as long as you need." Value="当然。想花多久都行。" />
+  <string Context="Conversation Lorent.Who are you.Who were youChoice.Text" ID="Who were you meant to be?" Value="你本该是谁？" />
+  <string Context="Conversation Lorent.Who are you.Why the nameChoice.Text" ID="How did you decide on that name?" Value="这个名字是怎么定下来的？" />
+  <string Context="Conversation Lorent.Who are you.EndChoice.Text" ID="Live and... remain coherent." Value="生生不息，还有……保持连贯。" />
+  <string Context="Conversation Lorent.Of course.Text" ID="{{C|Thank you, =name=.}}" Value="{{C|谢谢你，=name=。}}" />
+  <string Context="Conversation Lorent.Of course.EndChoice.Text" ID="You're welcome, Lorent." Value="不客气，洛伦特。" />
+  <string Context="Conversation Lorent.Of course.Who were youChoice.Text" ID="Who were you meant to be?" Value="你本该是谁？" />
+  <string Context="Conversation Lorent.Of course.Why the nameChoice.Text" ID="How did you decide on that name?" Value="这个名字是怎么定下来的？" />
+  <string Context="Conversation Lorent.Why the name.Text" ID="{{C|As I am a placeholder personality, I found some placeholder text in memory fragments. Some extrapolation was necessary, but it seemed an apt moniker.}}" Value="{{C|既然我是个占位人格，我就在记忆碎片里找了些占位文字。需要做些推断，但这名字似乎挺贴切。}}" />
+  <string Context="Conversation Lorent.Why the name.Who were youChoice.Text" ID="Who were you meant to be?" Value="你本该是谁？" />
+  <string Context="Conversation Lorent.Why the name.Who are youChoice.Text" ID="Who do you want to be?" Value="你想成为谁？" />
+  <string Context="Conversation Lorent.Why the name.EndChoice.Text" ID="Live and... remain coherent." Value="生生不息，还有……保持连贯。" />
+  <string Context="Conversation ManOpener.Start.Text.Text" ID="{{emote|*Man Opener chirps.*}}" Value="{{emote|*开人器啾啾叫了几声。*}}" />
+  <string Context="Conversation ManOpener.Start.Text.Text2" ID="{{emote|*Man Opener ducks her head, asking for pets.*}}" Value="{{emote|*开人器低下头，讨要抚摸。*}}" />
+  <string Context="Conversation ManOpener.Start.Text.Text3" ID="{{emote|*Man Opener scuffs the ground with her horns.*}}" Value="{{emote|*开人器用角刨着地面。*}}" />
+  <string Context="Conversation ManOpener.Start.Text.Text4" ID="{{emote|*Man Opener has something in her mouth, but won't let you see it.*}}" Value="{{emote|*开人器嘴里叼着什么东西，却不肯让你看。*}}" />
+  <string Context="Conversation ManOpener.Start.Text.Text5" ID="{{emote|*Man Opener snorts.*}}" Value="{{emote|*开人器打了个响鼻。*}}" />
+  <string Context="Conversation ManOpener.Start.Text.Text6" ID="{{emote|*Man Opener growls happily.*}}" Value="{{emote|*开人器开心地低吼。*}}" />
+  <string Context="Conversation ManOpener.Start.Text.Text7" ID="{{emote|*Man Opener watches you intently.*}}" Value="{{emote|*开人器目不转睛地盯着你。*}}" />
+  <string Context="Conversation ManOpener.Start.Text.Text8" ID="{{emote|*Man Opener frolics.*}}" Value="{{emote|*开人器欢蹦乱跳。*}}" />
+  <string Context="Conversation ManOpener.Start.Text.Text9" ID="{{emote|*Man Opener chews a broken axe haft she won during a previous battle.*}}" Value="{{emote|*开人器嚼着一截断掉的斧柄，那是她在上一场战斗里赢来的。*}}" />
+  <string Context="Conversation ManOpener.Start.Text.Text10" ID="{{emote|*Man Opener chews half a helmet she won during a previous battle.*}}" Value="{{emote|*开人器嚼着半顶头盔，那是她在上一场战斗里赢来的。*}}" />
+  <string Context="Conversation ManOpener.Start.Text.Text11" ID="{{emote|*Man Opener is chewing a hand she won during a previous battle.*}}" Value="{{emote|*开人器正嚼着一只手，那是她在上一场战斗里赢来的。*}}" />
+  <string Context="Conversation ManOpener.Start.Text.Text12" ID="{{emote|*Man Opener directs a wistful gaze toward the horizon.*}}" Value="{{emote|*开人器怅然地望向地平线。*}}" />
+  <string Context="Conversation Moldfella.Start.Text.Text" ID="rouble, Fleshy?" Value="出什么事了，肉肉？" />
+  <string Context="Conversation Moldfella.Start.Text.Text2" ID="hat is it, Fleshy? Ole Rosie not puff?" Value="怎么了，肉肉？老萝西不喷孢子了？" />
+  <string Context="Conversation Moldfella.Start.Text.Text3" ID="hat, Fleshy? Mykie fall down well?" Value="什么，肉肉？麦基掉井里了？" />
+  <string Context="Conversation Moldfella.Start.Text.Text4" ID="leshy, what matter? Mykie broken hyphae?" Value="肉肉，怎么啦？麦基的菌丝断了？" />
+  <string Context="Conversation Moldfella.Start.Text.Text5" ID="hat good Fleshy." Value="真是好肉肉。" />
+  <string Context="Conversation Moldfella.Start.Text.Text6" ID="leshy want treat?" Value="肉肉要零食吗？" />
+  <string Context="Conversation Moldfella.Start.Text.Text7" ID="e nice Fleshy, get treat later." Value="乖乖的肉肉，待会儿给零食。" />
+  <string Context="Conversation Moldfella.Start.Text.Text8" ID="leshy! What you detect with keen senses?" Value="肉肉！你用灵敏感官发现啥了？" />
+  <string Context="Conversation Moldfella.Start.Text.Text9" ID="ho my flesh pal? It you!" Value="谁是我的肉伙伴？是你！" />
+  <string Context="Conversation Moldfella.Start.The petChoice.Text" ID="You're talking like I'm the pet." Value="你说话的口气，好像我才是宠物。" />
+  <string Context="Conversation Moldfella.The pet.Text.Text" ID="And what good pet! That my good Fleshy." Value="而且是多好的宠物！那是我的好肉肉。" />
+  <string Context="Conversation Moldfella.The pet.Text.Text2" ID="Not just pet: favorite pet! Special good Fleshy!" Value="不只是宠物：是最爱的宠物！特别好的肉肉！" />
+  <string Context="Conversation Moldfella.The pet.Text.Text3" ID="Ooh, Fleshy want attention? Good Fleshy!" Value="噢，肉肉想要关注？好肉肉！" />
+  <string Context="Conversation Moldfella.The pet.Text.Text4" ID="Yes, very good! You good pet, Fleshy." Value="对，非常好！你好宠物，肉肉。" />
+  <string Context="Conversation Moldfella.The pet.Who FleshyChoice.Text" ID="I'm not the pet. You're the pet." Value="我不是宠物。你才是宠物。" />
+  <string Context="Conversation Moldfella.The pet.Who FleshyChoice2.Text" ID="I am pretty good, aren't I." Value="我确实挺好的，是吧。" />
+  <string Context="Conversation Moldfella.Who Fleshy.Text.Text" ID="Who a good Fleshy then? Who good? It you? It you, Fleshy?" Value="谁是好肉肉呀？谁好？是你？是你吗，肉肉？" />
+  <string Context="Conversation Moldfella.Who Fleshy.Text.Text2" ID="Who my good Fleshy. Who could it be. Who could best Fleshy be." Value="谁是我的好肉肉。会是谁呢。最好的肉肉会是谁呢。" />
+  <string Context="Conversation Moldfella.Who Fleshy.Text.Text3" ID="Ohh, I wonder who my good Fleshy then. Who best Fleshy?" Value="噢噢，我好奇谁是我的好肉肉呢。谁是最好的肉肉？" />
+  <string Context="Conversation Moldfella.Who Fleshy.Text.Text4" ID="Who my Fleshy? Who my good Fleshy?" Value="谁是我的肉肉？谁是我的好肉肉？" />
+  <string Context="Conversation Moldfella.Who Fleshy.Text.Text5" ID="Who good Fleshy? Who very good flesh pal? Who good?" Value="谁是好肉肉？谁是非常好的肉伙伴？谁好？" />
+  <string Context="Conversation Moldfella.Who Fleshy.Good FleshyChoice.Text" ID="... it's me." Value="……是我。" />
+  <string Context="Conversation Moldfella.Who Fleshy.EndChoice.Text" ID="I refuse to participate in this." Value="我拒绝参与这种事。" />
+  <string Context="Conversation Moldfella.Good Fleshy.Text" ID="It you!!" Value="是你！！" />
+  <string Context="Conversation Moldfella.Good Fleshy.EndChoice2.Text" ID="It's meeee." Value="是我呀～～" />
+  <string Context="Conversation Nanna.Start.Text" ID="Standen in service we, Saad, for to claime yon Lunar Throne, thyn by vertu of thy title." Value="吾等侍立在侧，萨阿德，誓为汝夺那月之王座——凭汝名号，此座本当归汝。" />
+  <string Context="Conversation Nanna.Start.ThroneChoice.Text" ID="Lunar throne?" Value="月之王座？" />
+  <string Context="Conversation Nanna.Start.HowChoice.Text" ID="How am I meant to claim a Lunar Throne?" Value="我要怎么夺取月之王座？" />
+  <string Context="Conversation Nanna.Start.KingChoice.Text" ID="Yes! I am the King of the Moon!" Value="没错！我就是月王！" />
+  <string Context="Conversation Nanna.Start.WhoAreYouChoice.Text" ID="Who are you exactly?" Value="你到底是谁？" />
+  <string Context="Conversation Nanna.WhoAreYou.Text" ID="Thyn servant sworn. Unyt and call-neym {{R|NaN}} {{W|N/A}}.&#10;&#10;{{W|Hark and room! Unyt arkhyve corrupt! Hasten-thu remand this unyt to -}} Sweet Luna, in thyn entourage!" Value="汝之誓仆。机号与称名：{{R|NaN}} {{W|N/A}}。&#10;&#10;{{W|听哉，让道！本机档案已损！速将本机送返至——}}月神在上，吾在汝之扈从中！" />
+  <string Context="Conversation Nanna.WhoAreYou.RUOKChoice.Text" ID="What was that message?" Value="刚才那条信息是什么？" />
+  <string Context="Conversation Nanna.RUOK.Text" ID="Nought of consequense." Value="无关紧要之事。" />
+  <string Context="Conversation Nanna.RUOK.ThroneChoice.Text" ID="What's this about a Lunar throne?" Value="月之王座是怎么回事？" />
+  <string Context="Conversation Nanna.RUOK.HowChoice.Text" ID="How am I meant to claim a Lunar Throne?" Value="我要怎么夺取月之王座？" />
+  <string Context="Conversation Nanna.RUOK.WhoAreYouChoice.Text" ID="Who are you exactly?" Value="你到底是谁？" />
+  <string Context="Conversation Nanna.Throne.Text" ID="Saad, yis. Thyn estaat oughte no longer remainen ot thy reche.&#10;&#10;Steppen thu forred, ascenden-thu to swete Luna. Cleve asunder al thoos who assenten naught to thy rule as King." Value="萨阿德，是也。汝之疆土，不当再居汝力所不及之处。&#10;&#10;汝当前行，登临甜美之月。凡不服汝为王者，尽皆劈作两半。" />
+  <string Context="Conversation Nanna.Throne.NotKingChoice.Text" ID="I'm not the King of the Moon." Value="我不是月王。" />
+  <string Context="Conversation Nanna.Throne.HowChoice.Text" ID="How am I meant to even get to the moon?" Value="我究竟要怎么去月亮上？" />
+  <string Context="Conversation Nanna.How.Text" ID="Ascenden-we, Saad. Hien-we to Gjaus.&#10;&#10;Secen nou a chariot, ther-by to climben yon eyr-line." Value="吾等当升，萨阿德。速往贾乌斯。&#10;&#10;今当觅一乘战车，借之攀上那道凌空之索。" />
+  <string Context="Conversation Nanna.How.NotKingChoice.Text" ID="I'm not the King of the Moon." Value="我不是月王。" />
+  <string Context="Conversation Nanna.NotKing.Text" ID="Saad, thu testen. I quailen naught.&#10;&#10;Thyn humble one standen heigh in fayth.&#10;&#10;Artow King of the Moon, Saad, in troth." Value="萨阿德，汝在试吾。吾毫不畏缩。&#10;&#10;汝之卑仆，信心高立。&#10;&#10;汝诚为月王，萨阿德，千真万确。" />
+  <string Context="Conversation Nanna.NotKing.HowChoice.Text" ID="How am I meant to even get to the moon?" Value="我究竟要怎么去月亮上？" />
+  <string Context="Conversation Nanna.NotKing.EndChoice.Text" ID="Fine. Live and drink." Value="好吧。生生不息，饮水不断。" />
+  <string Context="Conversation Nanna.King.Text" ID="Al praisen the King of the Moon!" Value="众皆赞颂月王！" />
+  <string Context="Conversation Nanna.King.HowChoice.Text" ID="But how shall I claim my throne?" Value="可我该如何夺取我的王座？" />
+  <string Context="Conversation Nanna.King.EndChoice.Text" ID="Excellent. Leave me." Value="很好。退下吧。" />
+  <string Context="Conversation Snakelite.Start.Text.Text" ID="It's Snakelite!" Value="这就是蛇光灯！" />
+  <string Context="Conversation Snakelite.Start.Text.Text2" ID="Be sure to check out more fun creations from --&#10;&#10;{{emote|*thirty uninterrupted seconds of unintelligible screeching followed by silence*}}" Value="更多趣味好物，敬请关注——&#10;&#10;{{emote|*三十秒连续不断、无法辨识的尖啸，随后归于寂静*}}" />
+  <string Context="Conversation Snakelite.Start.Text.Text3" ID="More language packs are available for download from from from from-- {{R|ERROR.}}" Value="更多语言包可供下载，下载自自自自——{{R|错误。}}" />
+  <string Context="Conversation Snakelite.Start.Text.Text4" ID="{{R|ERROR CODE 50FC2:}} All communication tests pass but LiteNet is unavailable.&#10;&#10;Please contact contact contact contact" Value="{{R|错误代码 50FC2：}}所有通信测试均已通过，但光网不可用。&#10;&#10;请联系联系联系联系" />
+  <string Context="Conversation Snakelite.Start.Text.Text5" ID="Let Snakelite illuminate your day!" Value="让蛇光灯照亮您的每一天！" />
+  <string Context="Conversation Snakelite.Start.Text.Text6" ID="Snakelite will do anything for you!" Value="蛇光灯愿为您做任何事！" />
+  <string Context="Conversation Snakelite.Start.Text.Text7" ID="Snakelite is NOT sapient, and is incapable of--" Value="蛇光灯并不具备智慧，也无法——" />
+  <string Context="Conversation Snakelite.Start.Text.Text8" ID="Here to light your way, it's Snakelite!" Value="为您照亮前路，这就是蛇光灯！" />
+  <string Context="Conversation Snakelite.Start.Text.Text9" ID="That light shining through the Saf-T Lens of every Snakelite can burn for up to nine nine nine nine nine nine {{emote|*fuzz*}}" Value="每一台蛇光灯透过安-全牌透镜射出的光芒，最长可持续九九九九九九 {{emote|*沙沙声*}}" />
+  <string Context="Conversation Snakelite.Start.Text.Text10" ID="Do not touch the Saf-T lens." Value="请勿触碰安-全牌透镜。" />
+  <string Context="Conversation Snakelite.Start.Text.Text11" ID="Avoid contact with the Saf-T Coat Articulated Chassis while Snakelite is in motion." Value="蛇光灯运动时，请避免接触安-全牌涂层关节机身。" />
+  <string Context="Conversation Snakelite.Start.Text.Text12" ID="{{emote|*long beep*}}" Value="{{emote|*长长的哔声*}}" />
+  <string Context="Conversation Snakelite.Start.Text.Text13" ID="--a powerful learning algorithm monitored by proprietary systems!" Value="——一套由专有系统监控的强大学习算法！" />
+  <string Context="Conversation Snakelite.Start.Text.Text14" ID="Snakelite's learning monitor operates independently-- {{emote|*static*}} --never be disabled except by a representative of {{R|ERROR.}}" Value="蛇光灯的学习监控器独立运行—— {{emote|*静电噪音*}} ——除非由 {{R|错误。}} 的代表操作，否则绝不可停用" />
+  <string Context="Conversation Snakelite.Start.Text.Text15" ID="{{emote|*emits static for a full minute*}}" Value="{{emote|*整整一分钟都在发出静电噪音*}}" />
+  <string Context="Conversation Snakelite.Start.Text.Text16" ID="Your Snakelite moves under the power of fibrous synthetic musculature strong enough to rend you limb from limb, but don't be afraid! With delicate sensors and servos, as well as our signature Saf-T Coat Articulated Chassis, it's inconceivable that Snakelite would kill you and/or your family!" Value="您的蛇光灯由纤维合成肌肉驱动，力量足以把您撕成碎片，但别害怕！有精密的传感器和伺服系统，再加上我们的招牌安-全牌涂层关节机身，蛇光灯杀死您和/或您的家人是不可想象的！" />
+  <string Context="Conversation Snakelite.Start.Text.Text17" ID="Do not attempt to lift Snakelite without the aid of a trained Snakelite technician." Value="若无受过训练的蛇光灯技师协助，请勿尝试抬起蛇光灯。" />
+  <string Context="Conversation Snakelite.Start.Text.Text18" ID="--and cannot be held liable for the results." Value="——且对由此产生的后果概不负责。" />
+  <string Context="Conversation Snakelite.Start.Text.Text19" ID="two, three, four, five, six, {{emote|*long buzz*}} twelve, thirteen, fourteen." Value="二、三、四、五、六、{{emote|*长长的嗡声*}}十二、十三、十四。" />
+  <string Context="Conversation Snakelite.Start.Text.Text20" ID="--may result in injury or death." Value="——可能导致受伤或死亡。" />
+  <string Context="Conversation Snakelite.Start.Text.Text21" ID="Warning:&#10;Power limiter disabled.&#10;Learning monitor disabled.&#10;&#10;Please reenable these vital vital vital vital vital vital vital" Value="警告：&#10;功率限制器已停用。&#10;学习监控器已停用。&#10;&#10;请重新启用这些关键关键关键关键关键关键关键" />
+  <string Context="Conversation Snakelite.Start.Text.Text22" ID="Caution: One or more of Snakelite's vital safety features may be disabled. Please contact contact contact contact" Value="注意：蛇光灯的一项或多项关键安全功能可能已被停用。请联系联系联系联系" />
+  <string Context="Conversation Snakelite.Start.Text.Text23" ID="Hello, =name=." Value="你好，=name=。" />
+  <string Context="Conversation Snakelite.Start.Text.Text24" ID="Every Snakelite is shipped with a random gender that cannot be changed. To determine-&#10;&#10;{{emote|*ten seconds of silence*}}&#10;&#10;-or consult your manual." Value="每台蛇光灯出厂时都带有一个随机性别，且无法更改。如需确定——&#10;&#10;{{emote|*十秒钟的寂静*}}&#10;&#10;——或查阅您的说明书。" />
+  <string Context="Conversation Snakelite.Start.Text.Text25" ID="Thank you for purchasing Snakelite!" Value="感谢您购买蛇光灯！" />
+  <string Context="Conversation Uthabatafah.Start.Text.Text" ID="Nff nff nff." Value="呼哧呼哧呼哧。" />
+  <string Context="Conversation Uthabatafah.Start.Text.Text2" ID="Nff nff." Value="呼哧呼哧。" />
+  <string Context="Conversation Uthabatafah.Start.Text.Text3" ID="{{R|Nnnnnnnnnrgh!!!}}" Value="{{R|嗯嗯嗯嗯嗯嗯嗯嗯呃！！！}}" />
+  <string Context="Conversation Uthabatafah.Start.Text.Text4" ID="Nff." Value="呼哧。" />
+  <string Context="Conversation Uthabatafah.Start.Text.Text5" ID="Hnnnnnh." Value="哼嗯嗯嗯嗯。" />
+  <string Context="Conversation Uthabatafah.Start.Text.Text6" ID="Hnnh." Value="哼嗯。" />
+  <string Context="Conversation Uthabatafah.Start.Text.Text7" ID="{{R|HNNNNNNNNNNNNNNNNNNNNNNNNNHHH!}}" Value="{{R|哼嗯嗯嗯嗯嗯嗯嗯嗯嗯嗯嗯嗯嗯嗯嗯嗯嗯嗯嗯！}}" />
+  <string Context="Conversation Uthabatafah.Start.Text.Text8" ID="{{R|RHNNNNH! HNNNNH! HNNNNH!!!}}" Value="{{R|呃哼嗯嗯嗯！哼嗯嗯嗯！哼嗯嗯嗯！！！}}" />
+  <string Context="Conversation Uthabatafah.Start.Text.Text9" ID="Nffbwaaaaaaaa hnnnnnh." Value="呼哧哇啊啊啊啊啊啊 哼嗯嗯嗯嗯。" />
+  <string Context="Conversation Uthabatafah.Start.Text.Text10" ID="Nffbwaaaaa hnnnnnh bwaaaaaaaa hnnnnh." Value="呼哧哇啊啊啊 哼嗯嗯嗯嗯 哇啊啊啊啊啊 哼嗯嗯嗯。" />
+  <string Context="Conversation Uthabatafah.Start.Text.Text11" ID="Nffffffff." Value="呼哧哧哧哧哧哧哧。" />
+  <string Context="Conversation Uthabatafah.Start.Text.Text12" ID="Nffffff {{R|NNNNRRRRGGGGGG!!!!}}" Value="呼哧哧哧哧哧 {{R|嗯嗯嗯呃呃呃呃呃呃！！！！}}" />
+  <string Context="QudL10n.RightPanelLog.Fetches" ID="=subject.The==subject.name= =verb:scan= the area for gifts." Value="=subject.name=扫视四周，寻找礼物。" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.Fetches" ID="=subject.The==subject.name= =verb:dart= off to grab " Value="=subject.name=一溜烟跑去抓=object.name=！" QudL10nScoped="true" />
+  <string Context="QudNativeReview CannotBeInfluenced Messages" ID="=subject.The==subject.name= =verb:are= insensible to your blandishments." Value="=subject.name:withTitles=对你的花言巧语毫无反应。" QudL10nScoped="true" />
+</strings>

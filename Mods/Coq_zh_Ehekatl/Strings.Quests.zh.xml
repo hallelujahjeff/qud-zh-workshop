@@ -242,7 +242,7 @@
   <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:35:Conversation Goek.OtherPlagues.TextPlagues bloom a thousand year then die back, shrink under the earth-sponge or move here and east. Vanta, girshling, rot die. rrk the hatchling once saw the Nephilim loom! rrk frightened and hid inside a sponge for thirty moons." Value="灾疫盛放千年，然后消退，缩进地海绵里，或迁往此地与东方。幻渺花、吉尔什幼体、腐疫都会死去。rrk 还是幼崽时见过奈菲林的高影！rrk 吓坏了，在海绵里躲了三十个月。" />
   <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:44:Conversation Gritgate Intercom.GaveDisk.Text[several minutes pass]&#10;&#10;So it seems that you are indeed Argyve's apprentice. He wishes you to study with us. Unfortunately, we require more than a willing spirit.&#10;&#10;Qud is not Joppa. You will need to prove your worth, that you might not waste our time and efforts. Travel to the great cavern Golgotha to the north. Within its halls you will find a cache of dysfunctional waydroids.&#10;&#10;Recover one, repair it, and return here. If we are satisfied with your work, you will be admitted to our order. Otherwise, you will not be.&#10;&#10;Do you accept this arrangement?" Value="[过了几分钟]&#10;&#10;看来你确实是阿尔盖夫的学徒。他希望你来向我们学习。可惜，光有向学之心还不够。&#10;&#10;乔帕以外的卡德要严苛得多。你得先证明自己的本事，免得白费你我的功夫。往北去戈尔戈萨大洞窟，里面有一批出了故障的寻路机器人。&#10;&#10;找一具，修好后带回来。你的手艺若能让我们满意，就准你入会。&#10;&#10;你接受这个安排吗？" />
   <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:48:Conversation Gritgate Intercom.GaveDiskSolo.Text[several minutes pass]&#10;&#10;The disk you bring is encoded with an important signal. To discuss it further, we must admit you to our order. Unfortunately, we require more than a willing spirit.&#10;&#10;You will need to prove your worth, that you might not waste our time and efforts. Travel to the great cavern Golgotha to the north. Within its halls you will find a cache of dysfunctional waydroids.&#10;&#10;Recover one, repair it, and return here. If we are satisfied with your work, you will be admitted as an apprentice. Otherwise, you will be turned away.&#10;&#10;Do you accept this arrangement?" Value="[过了几分钟]&#10;&#10;你带来的数据盘录有一道重要信号。要再谈下去，我们得先让你入会。可惜，光有向学之心还不够。&#10;&#10;你得先证明自己的本事，免得白费你我的功夫。往北去戈尔戈萨大洞窟，里面有一批出了故障的寻路机器人。&#10;&#10;找一具，修好后带回来。我们若对你的手艺满意，就收你做学徒。否则，就请你回去。&#10;&#10;你接受这个安排吗？" />
-  <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:61:Conversation Gritgate Intercom.Start.TradeEntranceChoice.TextI come by way of Joppa. The elder Irudad calls me friend." Value="我从乔帕来。伊鲁达德长者称我为朋友。" />
+  <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:61:Conversation Gritgate Intercom.Start.TradeEntranceChoice.TextI come by way of Joppa. The elder Irudad calls me friend." Value="我从乔帕来。长老伊鲁达德称我为朋友。" />
   <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:43:Conversation HindrenPariah.Start.Text.Text5Please don't ask me where Bey Lah is. I will not tell you." Value="请别问我贝拉在哪儿。我不会告诉你。" />
   <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:43:Conversation HindrenPariah.Start.Text.Text6I dream of returning to Bey Lah sometimes, but I know that's not my fate." Value="我有时梦想回到贝拉，可我知道那不是我的命。" />
   <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:42:Conversation HindrenScout.Start2.Text.TextI remain wary, but there is no question that Bey Lah thrives, even with open borders." Value="我仍存戒心，但毫无疑问，贝拉就算开放了边界也照样兴旺。" />
@@ -510,7 +510,7 @@
   <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600BCC2-0A75" Value="你必须摆出长刃姿态才能使用这项能力。" />
   <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600BCC2-0B4A" Value="你猛地挥剑劈向空中。" />
   <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600BCC2-0CFC" Value="你朝空中挥剑，将敌人击退。" />
-  <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600BCC2-10B1" Value="{{G|准备姿势！}}" />
+  <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600BCC2-10B1" Value="{{G|准备接招！}}" />
   <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600BCE4-00C6" Value="找不到该名称的技能。" />
   <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600C073-003F" Value="你无法从这里进入明暗界。" />
   <string Context="HallelujahJeff.QudZh.Fixed" ID="HallelujahJeff.QudZh.Fixed:PANEL-0600C074-04B1" Value="黑暗退去，一束新光照亮了你意识的彼岸。" />
@@ -1684,8 +1684,8 @@
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-003304" Value="=actor=闪着微光，在=target=的=detail=成形。" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-003310" Value="=actor=出现了。" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-003310:located" Value="=direction=出现了=actor=。" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-003317" Value="=actor==direction=投射出一片停滞力场。" />
-  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-003322" Value="=actor==direction=投射出一片停滞力场。" />
+  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-003317" Value="=actor==direction=投射出一片静滞力场。" />
+  <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-003322" Value="=actor==direction=投射出一片静滞力场。" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-003415" Value="=actor=坐到=target=上。" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-003417" Value="=actor=站起来了。" />
   <string Context="HallelujahJeff.QudZh.Narrative" ID="HallelujahJeff.QudZh.Narrative:LOC-003437" Value="=actor=进入了=target=。" />
@@ -1957,7 +1957,7 @@
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:11:CommandConkConk" Value="敲头" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:18:CommandCrungleGazeCrungling Gaze" Value="梦魇凝视" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:17:CommandCudgelSlamSlam" Value="猛击" />
-  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:16:CommandDeathblowEn Garde!" Value="准备姿势！" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:16:CommandDeathblowEn Garde!" Value="准备接招！" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:19:CommandDecarbonizerDecarbonize" Value="脱碳" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:22:CommandDefensiveStanceDefensive Stance" Value="防御姿态" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:19:CommandDeployTurretDeploy Turret" Value="部署炮塔" />
@@ -2029,7 +2029,7 @@
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:26:GasGenerationCommandPlasmaRelease Plasma" Value="释放等离子" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:29:GasGenerationCommandPoisonGasRelease Poison Gas" Value="释放毒气" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:28:GasGenerationCommandSleepGasRelease Sleep Gas" Value="释放睡眠气体" />
-  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:18:ProjectStasisFieldProject Stasis Field" Value="投射停滞力场" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:18:ProjectStasisFieldProject Stasis Field" Value="投射静滞力场" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:13:ShadeOilPhasePhase" Value="相位化" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:18:ToggleForceEmitterActivate Chrome Pyramid" Value="启动铬金字塔" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:18:ToggleForceEmitterActivate Force Bracelet" Value="启动力场手链" />
@@ -3939,7 +3939,7 @@
   <string Context="QudL10n Battle Item Name Faction Gyre Wights" ID="旋尸" Value="Gyre wights" QudL10nScoped="true" />
   <string Context="QudL10n Battle Item Name Faction Mamon" ID="玛蒙之子" Value="Children of Mamon" QudL10nScoped="true" />
   <string Context="QudL10n Battle Item Name Faction Seekers" ID="无目之道追寻者" Value="Seekers of the Sightless Way" QudL10nScoped="true" />
-  <string Context="QudL10n Battle Item Name Faction Wardens" ID="守护者兄弟会" Value="Fellowship of Wardens" QudL10nScoped="true" />
+  <string Context="QudL10n Battle Item Name Faction Wardens" ID="守望者同盟" Value="Fellowship of Wardens" QudL10nScoped="true" />
   <string Context="QudL10n Battle Item Name Faction Water" ID="水霸" Value="water barons" QudL10nScoped="true" />
   <string Context="QudL10n Battle Item Name Faction Flowers" ID="花朵" Value="flowers" QudL10nScoped="true" />
   <string Context="QudL10n Battle Item Name Faction Roots" ID="根系" Value="roots" QudL10nScoped="true" />
@@ -4898,7 +4898,7 @@
   <string Context="QudL10n.SystemUI.SaveMods" ID="These mods are {{red|disabled}} in the save:{{red|" Value="存档中{{red|未启用}}以下模组：{{red|" QudL10nScoped="true" />
   <string Context="QudL10n.SystemUI.SaveMods" ID="}}Do you still wish to try to load this save?" Value="}}仍要尝试读取这个存档吗？" QudL10nScoped="true" />
   <string Context="QudL10n.SystemUI.SavedClass" ID="Apostle" Value="使徒" QudL10nScoped="true" />
-  <string Context="QudL10n.SystemUI.SavedClass" ID="Arconaut" Value="方舟手" QudL10nScoped="true" />
+  <string Context="QudL10n.SystemUI.SavedClass" ID="Arconaut" Value="探索者" QudL10nScoped="true" />
   <string Context="QudL10n.SystemUI.SavedClass" ID="Artifex" Value="巧匠" QudL10nScoped="true" />
   <string Context="QudL10n.SystemUI.SavedClass" ID="Child of the Deep" Value="深渊之子" QudL10nScoped="true" />
   <string Context="QudL10n.SystemUI.SavedClass" ID="Child of the Hearth" Value="炉火之子" QudL10nScoped="true" />
@@ -5416,7 +5416,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Barathrum Table" ID="workbench" Value="工作台" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.BarathrumKey" ID="chrome key" Value="{{c|铬}}钥匙" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.BarathrumKey" ID="{{c|chrome}} key" Value="{{c|铬}}钥匙" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Barathrumite Arconaut" ID="arconaut" Value="方舟手" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Barathrumite Arconaut" ID="arconaut" Value="探索者" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Barathrumite Tinker" ID="tinker" Value="工匠" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Barathrumite Token" ID="Barathrumite token" Value="{{Y|巴拉瑟姆人代币}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Barathrumite Token" ID="{{Y|Barathrumite token}}" Value="{{Y|巴拉瑟姆人代币}}" QudL10nScoped="true" />
@@ -5426,7 +5426,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Barkbiter Corpse" ID="barkbiter corpse" Value="咬树兽尸体" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Barkbiter_Claw" ID="claw" Value="爪" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Base Ring Gate" ID="gate" Value="大门" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.BaseArconaut" ID="arconaut" Value="方舟手" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.BaseArconaut" ID="arconaut" Value="探索者" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.BaseArkCore" ID="nondeterministic core" Value="非确定性核心" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.BaseBaboon" ID="baboon" Value="狒狒" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.BaseBeadBracelet" ID="bracelet" Value="手链" QudL10nScoped="true" />
@@ -9322,10 +9322,10 @@
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.terse.positive.normal" Value="{{g|你命中，造成=damage=点伤害！}}" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.terse.zero.critical" Value="{{g|你暴击命中，未造成伤害！}}" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.terse.zero.normal" Value="{{g|你命中，未造成伤害！}}" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.armed.positive.critical" Value="{{g|你用=weapon=暴击命中=penetrationDisplay=，造成=damage=点伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.armed.positive.normal" Value="{{g|你用=weapon=命中=penetrationDisplay=，造成=damage=点伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.armed.zero.critical" Value="{{g|你用=weapon=暴击命中=penetrationDisplay=，未造成伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.armed.zero.normal" Value="{{g|你用=weapon=命中=penetrationDisplay=，未造成伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.armed.positive.critical" Value="{{g|你用=weapon= 暴击命中=penetrationDisplay=，造成=damage=点伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.armed.positive.normal" Value="{{g|你用=weapon= 命中=penetrationDisplay=，造成=damage=点伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.armed.zero.critical" Value="{{g|你用=weapon= 暴击命中=penetrationDisplay=，未造成伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.armed.zero.normal" Value="{{g|你用=weapon= 命中=penetrationDisplay=，未造成伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.unarmed.positive.critical" Value="{{g|你徒手暴击命中=penetrationDisplay=，造成=damage=点伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.unarmed.positive.normal" Value="{{g|你徒手命中=penetrationDisplay=，造成=damage=点伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.unarmed.zero.critical" Value="{{g|你徒手暴击命中=penetrationDisplay=，未造成伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
@@ -9334,10 +9334,10 @@
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.terse.positive.normal" Value="=attacker=命中你，造成=damage=点伤害。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.terse.zero.critical" Value="=attacker=暴击命中你，未造成伤害。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.terse.zero.normal" Value="=attacker=命中你，未造成伤害。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.armed.positive.critical" Value="=attacker=用=weapon=暴击命中你=penetrationDisplay=，造成=damage=点伤害。［命中检定 =roll=］" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.armed.positive.normal" Value="=attacker=用=weapon=命中你=penetrationDisplay=，造成=damage=点伤害。［命中检定 =roll=］" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.armed.zero.critical" Value="=attacker=用=weapon=暴击命中你=penetrationDisplay=，未造成伤害。［命中检定 =roll=］" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.armed.zero.normal" Value="=attacker=用=weapon=命中你=penetrationDisplay=，未造成伤害。［命中检定 =roll=］" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.armed.positive.critical" Value="=attacker=用=weapon= 暴击命中你=penetrationDisplay=，造成=damage=点伤害。［命中检定 =roll=］" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.armed.positive.normal" Value="=attacker=用=weapon= 命中你=penetrationDisplay=，造成=damage=点伤害。［命中检定 =roll=］" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.armed.zero.critical" Value="=attacker=用=weapon= 暴击命中你=penetrationDisplay=，未造成伤害。［命中检定 =roll=］" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.armed.zero.normal" Value="=attacker=用=weapon= 命中你=penetrationDisplay=，未造成伤害。［命中检定 =roll=］" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.unarmed.positive.critical" Value="=attacker=徒手暴击命中你=penetrationDisplay=，造成=damage=点伤害。［命中检定 =roll=］" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.unarmed.positive.normal" Value="=attacker=徒手命中你=penetrationDisplay=，造成=damage=点伤害。［命中检定 =roll=］" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.unarmed.zero.critical" Value="=attacker=徒手暴击命中你=penetrationDisplay=，未造成伤害。［命中检定 =roll=］" QudL10nScoped="true" />
@@ -9373,7 +9373,7 @@
   <string Context="QudL10n.RightPanelLog.LongBlades" ID="DefensiveSwipe" Value="=actor=朝空中挥刀，逼退了敌人。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LongBlades" ID="Interrupted" Value="=actor=的突刺被打断了。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LongBlades" ID="Through" Value="=actor=的突刺穿过了=target=。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.LongBlades" ID="En garde!" Value="准备姿势！" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.LongBlades" ID="En garde!" Value="准备接招！" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LongBlades" ID="There's nothing there to lunge at." Value="那个方向没有突刺目标。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LongBlades" ID="There's nothing there to lunge away from." Value="那个方向没有可以借势撤离的目标。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LongBlades" ID="There's nothing there to swipe at." Value="那个方向没有挥击目标。" QudL10nScoped="true" />
@@ -9442,11 +9442,11 @@
   <string Context="QudL10n.Character.ContainmentFeedback" ID="ExitBlocked" Value="你被关在=target=里，无法这么做。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.StasisEntangler" ID="AllAround" Value="四周都出现了=field=。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.StasisEntangler" ID="Nearby" Value="附近出现了几处=field=。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.StasisEntangler" ID="There is no one there for you to entangle." Value="那里没有可用停滞力场困住的目标。" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.StasisEntangler" ID="There is no one there for you to entangle." Value="那里没有可用静滞力场困住的目标。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.StasisEntangler" ID="Stasis Entangler" Value="停滞纠缠器" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.StasisEntangler" ID="Name:stasis field" Value="停滞力场" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.StasisEntangler" ID="Name:静滞力场" Value="停滞力场" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.StasisEntangler" ID="Name:停滞场" Value="停滞力场" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.StasisEntangler" ID="Name:stasis field" Value="静滞力场" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.StasisEntangler" ID="Name:停滞力场" Value="静滞力场" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.StasisEntangler" ID="Name:停滞场" Value="静滞力场" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LOC-002369" ID="Your attack bounces harmlessly off of =objectName1=." Value="你的攻击被=objectName1=弹开，毫无效果。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LOC-002371" ID="Bounced" Value="=attacker=的攻击被=target=弹开，未造成伤害。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.PowerAction" ID="Control" Value="=actor==tool==action=了=target=的=control==detail=。" QudL10nScoped="true" />
@@ -10532,7 +10532,7 @@
   <string Context="QudL10n.Results.Achievement.Name.ACH_ABSORB_PSYCHE" ID="There Can Be Only One" Value="唯有一人能留下" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_ACTIVATE_TIMECUBE" ID="Cubic and Wisest Human" Value="方才叫作智者" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_ALEPH" ID="Aleph" Value="阿莱夫" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.Achievement.Name.ACH_ARCONAUT" ID="Arconaut" Value="方舟手" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.Achievement.Name.ACH_ARCONAUT" ID="Arconaut" Value="探索者" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_ATE_CRYSTAL_DELIGHT" ID="My Many Facets" Value="千面晶华" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_ATE_HUMBLE_PIE" ID="On Second Thought" Value="转念一想" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_ATE_SURPRISE" ID="Surprise!" Value="惊喜！" QudL10nScoped="true" />
@@ -12387,8 +12387,8 @@
   <string Context="QudL10n.DialogueFaction.Titles" ID="Mayor" Value="村长" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.Titles" ID="Mechanimist convert" Value="机械教皈依者" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.Titles" ID="NamedPariah" Value="=creature=·离群者" QudL10nScoped="true" />
-  <string Context="QudL10n.DialogueFaction.Titles" ID="Warden" Value="守护者" QudL10nScoped="true" />
-  <string Context="QudL10n.DialogueFaction.Titles" ID="Wardens" Value="守护者们" QudL10nScoped="true" />
+  <string Context="QudL10n.DialogueFaction.Titles" ID="Warden" Value="守望者" QudL10nScoped="true" />
+  <string Context="QudL10n.DialogueFaction.Titles" ID="Wardens" Value="守望者们" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.Titles" ID="domesticated" Value="被驯役的" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.Titles" ID="dromad merchant" Value="卓玛德商人" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.Titles" ID="hired guard" Value="受雇护卫" QudL10nScoped="true" />
@@ -14153,7 +14153,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Barathrum Table" ID="workbench" Value="工作台" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BarathrumKey" ID="chrome key" Value="{{c|铬}}钥匙" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BarathrumKey" ID="{{c|chrome}} key" Value="{{c|铬}}钥匙" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Barathrumite Arconaut" ID="arconaut" Value="方舟手" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Barathrumite Arconaut" ID="arconaut" Value="探索者" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Barathrumite Tinker" ID="tinker" Value="工匠" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Barathrumite Token" ID="Barathrumite token" Value="{{Y|巴拉瑟姆人代币}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Barathrumite Token" ID="{{Y|Barathrumite token}}" Value="{{Y|巴拉瑟姆人代币}}" QudL10nScoped="true" />
@@ -14163,7 +14163,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Barkbiter Corpse" ID="barkbiter corpse" Value="咬树兽尸体" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Barkbiter_Claw" ID="claw" Value="爪" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Base Ring Gate" ID="gate" Value="大门" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseArconaut" ID="arconaut" Value="方舟手" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseArconaut" ID="arconaut" Value="探索者" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseArkCore" ID="nondeterministic core" Value="非确定性核心" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseBaboon" ID="baboon" Value="狒狒" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseBeadBracelet" ID="bracelet" Value="手链" QudL10nScoped="true" />
@@ -22593,16 +22593,16 @@
   <string Context="QudL10n.ItemEquipment.CyberneticBehavior.SkinGlitter2" ID="+16% chance to refract light-based attacks" Value="+16% 几率折射光系攻击" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.CyberneticBehavior.SocialCoprocessor" ID="Whenever you perform the water ritual with a new creature, you gain an extra 25 reputation. If you install this implant after you treat with a creature for the first time, you gain 25 reputation the next time you treat with them. Reputation costs in the water ritual are reduced by 20%. You may Proselytize one additional creature. Compute power on the local lattice increases this implant's effectiveness." Value="每当你与一位新生物举行水礼，你额外获得 25 点声望。若你在首次与某生物洽谈之后才安装此植入体，则下次与之洽谈时可获得 25 点声望。&#10;水礼中的声望消耗降低 20%。&#10;你可额外布道一位生物。&#10;本地晶格的算力会提升此植入体的效力。" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.CyberneticBehavior.StabilizerArmLocks" ID="For the purpose of determining your accuracy with ranged attacks, your agility is treated as if it were 6 points higher." Value="在判定远程攻击命中率时，你的敏捷视为高出 6 点。" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.CyberneticBehavior.StasisEntangler" ID="Activated. Cooldown 200. You choose one creature in line of sight. All other creatures are put into stasis fields for 15 rounds." Value="已激活。冷却 200。&#10;你选择视线内的一位生物。其他所有生物都会被置于停滞力场中 15 回合。" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.CyberneticBehavior.StasisProjector" ID="Activated. Cooldown 100. Creates up to 6 contiguous squares of stasis field that last for about 5 rounds." Value="已激活。冷却 100。&#10;生成最多 6 格相连的停滞力场，持续约 5 回合。" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.CyberneticBehavior.StasisEntangler" ID="Activated. Cooldown 200. You choose one creature in line of sight. All other creatures are put into stasis fields for 15 rounds." Value="已激活。冷却 200。&#10;你选择视线内的一位生物。其他所有生物都会被置于静滞力场中 15 回合。" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.CyberneticBehavior.StasisProjector" ID="Activated. Cooldown 100. Creates up to 6 contiguous squares of stasis field that last for about 5 rounds." Value="已激活。冷却 100。&#10;生成最多 6 格相连的静滞力场，持续约 5 回合。" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.CyberneticBehavior.TechnologicalIndexer" ID="You gain access to the precise hit point, armor, and dodge values of robotic creatures and you automatically identify artifacts." Value="你能查看机器生物的精确生命值、护甲值和闪避值，并会自动鉴定古物。" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.CyberneticBehavior.TibularHydrojets" ID="+200 move speed while swimming" Value="游泳时移动速度 +200" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.CyberneticBehavior.TranslucentSkin" ID="+2 DV" Value="+2 闪避值（DV）" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.CyberneticBehavior.TransparentSkin" ID="+3 DV" Value="+3 闪避值（DV）" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.CyberneticBehavior.TreeSkillsoft" ID="You gain access to a whole skill tree." Value="你获得一整棵技能树。" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.CyberneticBehavior.UltraElasticAnkleTendons" ID="+10 movespeed" Value="+10 移动速度" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.CyberneticRules" ID="ArenaFixed" Value="主动能力。冷却 =cooldown= 回合。&#10;划出最多 =exclusion= 格作为豁免区。除豁免区和你所在的一格外，本区域的所有格子都会被停滞力场覆盖，持续 =min= 回合。&#10;本地晶格的算力会增强这件义体的效果。" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.CyberneticRules" ID="ArenaRange" Value="主动能力。冷却 =cooldown= 回合。&#10;划出最多 =exclusion= 格作为豁免区。除豁免区和你所在的一格外，本区域的所有格子都会被停滞力场覆盖，持续 =min= 至 =max= 回合。&#10;本地晶格的算力会增强这件义体的效果。" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.CyberneticRules" ID="ArenaFixed" Value="主动能力。冷却 =cooldown= 回合。&#10;划出最多 =exclusion= 格作为豁免区。除豁免区和你所在的一格外，本区域的所有格子都会被静滞力场覆盖，持续 =min= 回合。&#10;本地晶格的算力会增强这件义体的效果。" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.CyberneticRules" ID="ArenaRange" Value="主动能力。冷却 =cooldown= 回合。&#10;划出最多 =exclusion= 格作为豁免区。除豁免区和你所在的一格外，本区域的所有格子都会被静滞力场覆盖，持续 =min= 至 =max= 回合。&#10;本地晶格的算力会增强这件义体的效果。" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.CyberneticRules" ID="Schema" Value="你将获得=category=类别的全部图纸，最高可到=tier=。" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.CyberneticRules" ID="Single" Value="你获得一项技能：=skill=。" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.CyberneticRules" ID="StasisFixed" Value="主动能力。冷却 =cooldown= 回合。&#10;选择视野内的一名生物。除你、所选目标及与你或目标同处一格的生物外，本区域的其他生物都会陷入停滞，持续 =min= 回合。" QudL10nScoped="true" />
@@ -23795,7 +23795,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="arc winder" Value="弧光绞发器" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="arch dervish of the Sightless Way" Value="无目之道高阶托钵僧" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="archway" Value="拱门" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="arconaut" Value="方舟手" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="arconaut" Value="探索者" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="armchair" Value="扶手椅" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="armillary sphere" Value="浑天仪" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="armor" Value="护甲" QudL10nScoped="true" />
@@ -27126,4 +27126,24 @@
   <string Context="Delegate =object.conkLocation= 1 Head" ID="the =head.name=" Value="=head.ordinalName:reviewZh=" QudL10nScoped="true" />
   <string Context="Delegate =object.conkLocation= Plural Head Name for =heads=" ID="=head.variant.type.name|pluralize=" Value="=head.ordinalName:reviewZh=" QudL10nScoped="true" />
   <string Context="Delegate =object.conkLocation= Multiple Heads" ID="one of =subject.its= =heads.orList=" Value="=heads.orList=之一" QudL10nScoped="true" />
+  <!-- 旧缺口：心脏骤停、义体排异综合征、两种迷彩的效果名和详情（LegacyEffectDetailsPatch） -->
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:EffectName:31:XRL.World.Effects.CardiacArrest{{W|cardiac arrest}}" Value="{{W|心脏骤停}}" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:EffectName:31:XRL.World.Effects.CardiacArrest{{W|in cardiac arrest}}" Value="{{W|心脏骤停}}" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:EffectName:45:XRL.World.Effects.CyberneticRejectionSyndrome{{c|cybernetic rejection syndrome}}" Value="{{c|义体排异综合征}}" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:EffectName:45:XRL.World.Effects.CyberneticRejectionSyndrome{{c|subject to cybernetic rejection syndrome}}" Value="{{c|义体排异综合征}}" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:EffectName:36:XRL.World.Effects.FoliageCamouflaged{{camouflage|camouflaged}}" Value="{{camouflage|迷彩隐蔽}}" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:EffectName:34:XRL.World.Effects.UrbanCamouflaged{{urban camouflage|urban camouflage}}" Value="{{urban camouflage|城市迷彩}}" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:EffectName:34:XRL.World.Effects.UrbanCamouflaged{{urban camouflage|camouflage for an urban environment}}" Value="{{urban camouflage|城市环境迷彩}}" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.Progress" Value="每回合所有属性 -1（当前：=n=）。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.Hearts" Value="所有心脏都停跳后才会继续恶化（已停跳：=n=）。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.Dies" Value="任一属性降到零时死亡。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.NoRegen" Value="生命值无法自然恢复。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.HalfHealing" Value="治疗效果减半。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.Save" Value="每回合进行一次难度 =n= 的=stats=豁免检定，成功即可恢复。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.Electric" Value="受到电击伤害时，有与伤害值相同的百分比几率恢复。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.Ill" Value="恢复后会生病，每点属性惩罚持续 5 回合。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CyberneticRejection.MoveSpeed" Value="移动速度 =n=。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CyberneticRejection.Regen" Value="自然恢复降低 =n=%。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CyberneticRejection.Healing" Value="外部治疗效果降低 =n=%。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:Camouflage.DV" Value="闪避值 =n=。" />
 </strings>

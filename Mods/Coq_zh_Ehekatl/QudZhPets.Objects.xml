@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 宠物包 DLC（PetsPack1）的宠物与附属物品。宠物抚摸反应（PetResponse）照 QudZhDLC 眨眼犬的写法整句改写，备选之间用英文逗号分隔；
+     E-Ros 的 Fetches 消息、非此/即彼与薄暮的 CannotBeInfluenced 消息保持英文，模组按英文原文查 QudZhPets.Strings.xml。 -->
+<objects Lang="zh" Encoding="utf-8" LoadPriority="-950">
+  <!-- E-Ros -->
+  <object Name="E-Ros" Load="MergeIfExists">
+    <part Name="Render" DisplayName="{{M|爱-洛斯}}" />
+    <part Name="Description" Short="天线从=pronouns.possessive=宽阔的锡质面庞上张开，角度恰好构成“爱之锥台”——现象学已经证明，这种形状能唤起灵魂、让它充满躯体——而=pronouns.possessive=表情是一册刻满沟纹的地图集，读来只有呆愣的渴慕。" />
+    <part Name="Preacher" Prefix="爱-洛斯说道：{{W|「" Postfix="」}}" Frozen="爱-洛斯被封在冰里，含糊地嘟囔着，听不清在说什么。" />
+    <tag Name="PetResponse" Value="=subject.name=喜滋滋地放出光来。" />
+  </object>
+  <object Name="E-Ros_LoveCudgel" Load="MergeIfExists">
+    <part Name="Render" DisplayName="{{R|爱之}}{{c|短棍}}" />
+  </object>
+
+  <!-- Ebenshabat -->
+  <object Name="Ebenshabat" Load="MergeIfExists">
+    <part Name="Render" DisplayName="{{M|埃本沙巴特}}" />
+    <part Name="Description" Short="他的机身被生活的痕迹点亮：底盘上抹着泥土，挂载点上用螺栓钉着枯叶，骨架上的地衣斜着身子去够阳光。一顶皱得像粗纱布的帽子遮住了他传感阵列的玻璃月牙罩，他就在那后面，用一枚黯淡却金黄的虹膜观看，沉思。" />
+    <tag Name="PetResponse" Value="=subject.name=播放了一段果汁在玻璃壶里晃荡的录音。,=subject.name=播放了一段房门吱呀打开的录音。,=subject.name=播放了一段青草沙沙作响的录音。,=subject.name=播放了一段人们低声交谈的录音。,=subject.name=倒着播放了一段玻璃碎裂的录音。" />
+  </object>
+
+  <!-- either / or -->
+  <object Name="EitherOrPetSpawner" Load="MergeIfExists">
+    <part Name="Render" DisplayName="{{M|非此 / 即彼}}" />
+  </object>
+  <object Name="EitherPet" Load="MergeIfExists">
+    <part Name="Render" DisplayName="{{c|非此}}" />
+    <part Name="Description" Short="那是你，可你脸上的阴影是由另一轮太阳、另一座尖塔投下的。你的福祸悲欢，你一切行为的总和：如今它们有了新的语境。你伸手去够果树枝头的星苹果时，非此也同样伸出手去，可它收回来的是什么？答案被一千条时间线的本影遮住了。" />
+  </object>
+  <object Name="OrPet" Load="MergeIfExists">
+    <part Name="Render" DisplayName="{{r|即彼}}" />
+    <part Name="Description" Short="那是你，可你眼中的色泽是被另一轮月亮、另一盏灯照亮的。你的判断，你的抉择……它们真的属于你吗？即彼伸手探向一片剪影般的空处时，你正伸手去够果树上的星苹果。你的动作必定是源头，你必定是施动者。可你敢发誓，先动的是即彼。" />
+  </object>
+
+  <!-- Ercolano -->
+  <object Name="Ercolano" Load="MergeIfExists">
+    <part Name="Render" DisplayName="{{M|埃尔科拉诺}}" />
+    <part Name="Description" Short="一位隐秘的木匠把螺旋纹理的木料箍制成崇高之角，共有三处：头枕和两条摇杆。长方形靠背板上的一行小字声称，这木料是从悬山一位埃米尔的宫廷林苑里偷来，再偷运过霍姆斯三角洲的。在那里，这位神秘的陌生人从木料里造出了一种朴素的美。可工作台上还施过什么别的法术？这把椅子会自己摇动，那紧涩的摩擦吱嘎声，在肯倾听的人听来是一种新娘的语言。" />
+    <part Name="Preacher" Prefix="埃尔科拉诺说道：{{W|「" Postfix="」}}" Frozen="埃尔科拉诺被封在冰里，含糊地嘟囔着，听不清在说什么。" />
+    <tag Name="PetResponse" Value="=subject.name=轻轻地摇了摇。" />
+  </object>
+  <object Name="Crowfeather Pillow" Load="MergeIfExists">
+    <part Name="Render" DisplayName="{{m|鸦羽}}枕" />
+    <part Name="Description" Short="柔软的光鸦绒羽塞进了一张针织布套里。" />
+  </object>
+
+  <!-- Esbear -->
+  <object Name="Esbear" Load="MergeIfExists">
+    <part Name="Render" DisplayName="{{M|灵能熊}}" />
+    <part Name="Description" Short="虽然双足站立、身披长袍、脚踏凉鞋，这可不是乌尔希布。没有羽刺，也谈不上什么技术专长，这位熊类伙伴的天赋全在=pronouns.possessive=那股难以解释的自我之力。=pronouns.possessive=双眼后闪耀着力量，尽管并没有多少像样的智识。" />
+    <tag Name="PetResponse" Value="=subject.name=也摸了摸=object.name=。,=subject.name=哼起了小调。,=subject.name=打了个喷嚏。,=subject.name=打了个哈欠。,=subject.name=短短地睡着了一会儿。,=subject.name=凑到=object.name=的胳膊上嗅了嗅。,=subject.name=把一只爪子轻轻搭在=object.name=脸上。" />
+  </object>
+
+  <!-- Frondzie -->
+  <object Name="Frondzie" Load="MergeIfExists">
+    <part Name="Render" DisplayName="{{M|弗朗齐}}" />
+    <part Name="Description" Short="这株藤蔓靠无数细小的叶片拖着步子前行，活像一条油嘴滑舌的毛毛虫，侧着身子一路蹭过=pronouns.possessive=旅途，永远在为=pronouns.possessive=油滑的机智寻找一群配得上的观众。" />
+    <tag Name="SpecialPetResponse" Value="{{M|弗朗齐}}说：“哇哦！这下可评得上本月最佳抚摸了！”" />
+  </object>
+  <object Name="Slap Stick" Load="MergeIfExists">
+    <part Name="Render" DisplayName="插科打叶" />
+    <part Name="Description" Short="这片又长又锋利的叶子经过改造，专门在外交手段用尽之处接手。" />
+  </object>
+
+  <!-- Gloaming -->
+  <object Name="Gloaming" Load="MergeIfExists">
+    <part Name="Render" DisplayName="{{M|薄暮}}" />
+    <part Name="Description" Short="两只大眼睁开，宛如另一个国度里岸边明亮的湖泊。光是看上一眼，你的目光就会被困进它们的暗流，被拖着穿过一列幽灵般的形影，淹没在它们漆黑的水里，然后才浮出水面，回到你熟悉而轻盈的世界。此刻，你看得见这只羽毛光滑的鸟了，一道遥远的微光从它背后映来。当=pronouns.subjective=从=pronouns.possessive=双翼上抖落阴影，那些阴影似乎化成了别的什么东西的形状。" />
+    <tag Name="PetResponse" Value="=subject.name=咕呜地叫了一声。" />
+  </object>
+
+  <!-- Herman -->
+  <object Name="Herman" Load="MergeIfExists">
+    <part Name="Render" DisplayName="{{M|胡曼}}" />
+    <part Name="Description" Short="这是你见过的最奇怪的探索者，鼓胀的皮肤底下似乎有东西在翻滚。=pronouns.Possessive=动作颤巍巍的，缓慢又笨拙，但至少在某种最基本的层面上还算协调。步态踉跄，面容古怪，可=pronouns.possessive=那副丑恶笑容背后的心意，却是纯粹的。" />
+    <tag Name="PetResponse" Value="=subject.name=咕叽一声瘪了下去。,=subject.name=顺着=object.name=肢体的形状凹了下去。,=subject.name=满足地呻吟了一声。,=subject.name=发出一阵骇人的咕噜声。,=subject.name=在原地摇来晃去。,=subject.name=的身体从里面起伏蠕动。" />
+  </object>
+
+  <!-- Hylaeus -->
+  <object Name="Hylaeus" Load="MergeIfExists">
+    <part Name="Render" DisplayName="{{M|许莱奥斯}}" />
+    <part Name="Description" Short="荒野把=pronouns.possessive=层层最柔软的雪白毛皮缠结成了一片石楠丛生的冻原。=pronouns.subjective==verb:长着:afterpronoun=宽阔的口鼻，好刨开被雨打湿的壤土，还有一条结实的尾巴，好使劲地摇。=pronouns.Subjective==verb:喘着气:afterpronoun=，=verb:嘤嘤叫着:afterpronoun=，如梦初醒般感激起一个真正值得的伙伴。" />
+    <tag Name="PetResponse" Value="=subject.name=吠了一声。,=subject.name=舔了舔=object.name=。,=subject.name=用鼻子蹭了蹭=object.name=。,=subject.name=把口鼻搁到=object.name=腿上。,=subject.name=呜呜地哼唧。,=subject.name=吐着舌头喘气。,=subject.name=低吼了一声。" />
+  </object>
+
+  <!-- important fish -->
+  <object Name="Important Fish" Load="MergeIfExists">
+    <part Name="Render" DisplayName="{{M|重要的鱼}}" />
+    <part Name="Description" Short="气动与增氧技术把河流从河道里托了出来，让它能自行走动。钢与铬撑起玻璃外壳，活塞驱动的双腿载着里头的水中住户周游世界。在这个舒适的水族之家里，一条重要的鱼正啃着一缕取自斯维河的水草。鱼的目光与你相遇。" />
+    <tag Name="PetResponse" Value="=subject.name=发出一声机械化的咕噜。" />
+  </object>
+  <object Name="ImportantFish_MetalStruts" Load="MergeIfExists">
+    <part Name="Render" DisplayName="金属支架" />
+    <part Name="Description" Short="同心的铬制支架以六十度弧角相互支撑。" />
+  </object>
+
+  <!-- Iopinax -->
+  <object Name="Iopinax" Load="MergeIfExists">
+    <part Name="Render" DisplayName="{{M|小伊奥皮纳克斯}}" />
+    <part Name="Description" Short="卷曲的毛皮下，斑驳皮肤上的凹痕——十二边形——捕获辽阔世界滤进来的亮光，让它对着自身来回撞击十二次，再呼出一团柔光。这光照亮了三条细颈上的胡须，每条颈子都伸着一颗头去打量另外两颗，同时充当各自那对弯钩犄角的杠杆。这头神羊沉默而肃穆。" />
+    <tag Name="PetResponse" Value="=subject.name=咩出一串柔和的音符。,=subject.name=咩出一阵草甸微风般轻柔的声音。,=subject.name=向世界欢然咩叫。,=subject.name=抚慰人心地咩了一声。" />
+  </object>
+  <object Name="Rock-Scarred Hoof" Load="MergeIfExists">
+    <part Name="Render" DisplayName="石疤蹄" />
+  </object>
+
+  <!-- Lorent Epsome -->
+  <object Name="LorentEpsomeSummoner" Load="MergeIfExists">
+    <part Name="Render" DisplayName="{{M|洛伦特·伊普索姆，畸变幽影骑士}}" />
+  </object>
+  <object Name="Lorent Epsome" Load="MergeIfExists">
+    <part Name="Render" DisplayName="{{M|洛伦特·伊普索姆，游侠幽影骑士}}" />
+    <part Name="Description" Short="一张散射光织成的网在黑暗中游移，竭力维持着单一的形态。尽管被束缚在怪物的外形里，=pronouns.possessive=形体却因数以百万计脱离原位的体素而显得柔和，它们如一阵阵新落的静电雪花般飘下。" />
+    <tag Name="PetResponse" Value="=subject.name=没有实体，什么也感觉不到。" />
+  </object>
+  <object Name="BrokenPhylactery" Load="MergeIfExists">
+    <part Name="Render" DisplayName="{{r|破损的}}经匣" />
+    <part Name="Description" Short="硬木痂片附着在一个失去光泽、坑坑洼洼的核心上。在那凹凸不平的铬面里，反射的光扭曲成一种对真实的古怪摹写。" />
+  </object>
+
+  <!-- Lyy -->
+  <object Name="Lyy" Load="MergeIfExists">
+    <part Name="Render" DisplayName="{{M|利伊}}" />
+    <part Name="Description" Short="湿润的开心果色皮肤围着他小小的鼻孔起伏，像被洪水淹没的微缩山麓。他舒舒服服地蹲坐在细枝般的小腿上，星星般明亮的眼睛望着辽阔的世界。他周围的地面湿漉漉的，印满了蹼足的墨迹；这个带斑点的小家伙已经从想象的国度里蹦了出来。" />
+    <part Name="Preacher" Prefix="利伊呱呱叫道：{{W|「" Postfix="」}}" Frozen="利伊被封在冰里呱呱叫着，可什么也听不见。" />
+    <!-- 漏液消息的框架是 =verb|reviewZhAction:leak=，除 leak 外原样输出动词，所以这里直接给中文动词 -->
+    <part Name="LeaksFluid" MessageVerb="分泌出了" />
+    <tag Name="PetResponse" Value="=subject.name=呱地叫了一声。" />
+  </object>
+
+  <!-- Man Opener -->
+  <object Name="Man Opener" Load="MergeIfExists">
+    <part Name="Render" DisplayName="{{M|开人器}}" />
+    <part Name="Description" Short="斗坑甲虫如今几近灭绝，可曾有短短几十年，它们是任何强盗堡垒或杀人洞窟的必备配置。斗坑甲虫长着一对能活动的角，一旦认准了目标，最擅长干它最爱干的事：剥掉盔甲，大嚼里面的东西。=pronouns.subjective==verb:是:afterpronoun=多么亲昵，就有多么凶暴地忠诚；开人器是=pronouns.possessive=同类中的典范。=pronouns.Subjective==verb:游荡:afterpronoun=在卡德，寻找新的主人，或者至少是一个朋友。" />
+    <tag Name="PetResponse" Value="=subject.name=把脑袋顶在=object.name=手上。,=subject.name=亲昵地冲=object.name=呱了一声。,=subject.name=蹭了蹭=object.name=的身侧。,=subject.name=在原地蹦跶。,=subject.name=开心地转了个圈。,=subject.name=开心地唧唧叫。,=subject.name=调皮地拱了=object.name=一下。,=subject.name=呱呱叫着还要。" />
+  </object>
+  <object Name="ManOpenersManOpeners" Load="MergeIfExists">
+    <part Name="Render" DisplayName="开人角" />
+  </object>
+
+  <!-- Moldfella -->
+  <object Name="Moldfella" Load="MergeIfExists">
+    <part Name="Render" DisplayName="{{M|霉老兄}}" />
+    <part Name="Description" Short="=pronouns.Possessive=菌盖耷拉着，=pronouns.possessive=菌褶上的皱纹看上去像一百个苦笑。" />
+    <tag Name="PetResponse" Value="=subject.name=也摸了摸=object.name=。,=subject.name=摸了摸=object.name=。,=subject.name=拍了拍=object.name=。,=subject.name=轻轻拍了=object.name=一下。" />
+  </object>
+  <object Name="Moldfella_MoldyKnob" Load="MergeIfExists">
+    <part Name="Render" DisplayName="{{g|发霉的}}菌柄" />
+  </object>
+
+  <!-- NaN-N/A：名字保留原文 -->
+  <object Name="Nanna" Load="MergeIfExists">
+    <part Name="Description" Short="要是没穿衣服，人们也许会把这台机器人错认成一台撕扯肢体的可怕锯手，不过得隔得相当远才行。它披着朴素的斗篷，戴着遮阳帽，个头又小，每条手臂末端都是呜呜作响的钝头砂盘，就更显得不吓人了。" />
+    <tag Name="PetResponse" Value="=subject.name=狂喜地高呼起来。,=subject.name=敬畏得咔嗒作响。,=subject.name=进入了恍惚状态。,=subject.name=用破损的扬声器放出一段凯旋乐。" />
+  </object>
+  <object Name="Sanderhand" Load="MergeIfExists">
+    <part Name="Render" DisplayName="{{W|呜}}{{w|鸣}}{{K|砂}}{{w|盘}}" />
+  </object>
+
+  <!-- Snakelite -->
+  <object Name="Snakelite" Load="MergeIfExists">
+    <part Name="Render" DisplayName="{{M|蛇光灯}}" />
+    <part Name="Description" Short="这件怪异的电器是一件“植入失位”的产品，在荒野中游荡。=pronouns.Subjective==verb:名叫:afterpronoun={{M|蛇光灯}}，是一座咄咄逼人的广告信标，用一家早已倒闭的制造商的声音兜售商品。与{{M|蛇光灯}}的创造者一同埋进土里的，还有当初为什么要给一条拿电筒当脑袋的机械蠕虫赋予机器智能的理由。为什么=pronouns.subjective==verb:被:afterpronoun=造得和人类小孩一般长？=pronouns.subjective==verb:是否:afterpronoun=原本就打算用冷漠而过度的暴力保护=pronouns.possessive=主人？我们永远不会知道。{{M|这就是蛇光灯}}！" />
+    <tag Name="PetResponse" Value="=subject.name=播放了一段轻快的小曲。" />
+  </object>
+  <object Name="SafTCoat" Load="MergeIfExists">
+    <part Name="Render" DisplayName="{{M|安-全牌涂层关节机身}}" />
+    <part Name="Description" Short="{{M|蛇光灯}}的机身是精密工程的奇迹，以实惠的价格提供节能高效的力量。您的蛇光灯上的{{M|安-全牌涂层}}确保您的家人绝不会因蛇光灯的非凡力量而受到伤害。" />
+  </object>
+  <object Name="SafTLens" Load="MergeIfExists">
+    <part Name="Render" DisplayName="{{M|安-全牌透镜}}" />
+    <part Name="Description" Short="这块强化四氙玻璃菲涅尔透镜，更为人熟知的名字是{{M|安-全牌透镜}}，它确保{{M|蛇光灯}}节能高效的照明不会给您的家人造成三度烧伤——尽管{{M|蛇光灯}}完全有这个能耐。" />
+  </object>
+
+  <!-- Uthabatafah -->
+  <object Name="Uthabatafah" Load="MergeIfExists">
+    <part Name="Render" DisplayName="{{M|乌萨巴塔法}}" />
+    <part Name="Description" Short="小小的蹄子带着熟练的怒气拍打地面，三只小角以一种迷你的威胁之姿拱向天空。他那小身板石板般的鳞皮上，刻着一座由伤疤蚀成的花丝迷宫；看上去像是出自一位一丝不苟的宝石匠之手，实际上却是上百场混战和一次毫无必要的缩小留下的后果。这儿，是一头美洲狮的爪子刻下的细小螺纹——刻完不久，那头美洲狮就被顶穿，摔在一棵双桉树的树干上。那儿，是一位守护者的长枪留下的微小三角——那位守护者被踩成一摊血肉，喂了虫子。一次命运的扭转夺走了乌萨巴塔法作为野兽的统治，可它是否也回赠了他什么？透过那徒劳的怒火，以全新的尺度存在于世，又会如何以他从前无法想象的方式，把他与他人联系在一起？" />
+    <tag Name="SpecialPetResponse" Value="{{M|乌萨巴塔法}}的怒气消退了，他凑过来蹭了蹭你。" />
+    <tag Name="PetResponse" Value="=subject.name=用鼻子蹭了蹭=object.name=。" />
+  </object>
+  <object Name="Tiny Rhinox Hoof" Load="MergeIfExists">
+    <part Name="Render" DisplayName="小蹄子" />
+  </object>
+</objects>
