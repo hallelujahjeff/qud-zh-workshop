@@ -13723,7 +13723,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch(typeof(StringsLoader), nameof(StringsLoader.LoadStrings))]
     internal static class ScopedStringLoadPatch
     {
-        internal const string ModId = "hallelujahjeff_qud_zh_harmony_preview";
+        internal const string ModId = "hallelujahjeff_qud_zh_harmony_preview_diaspora";
         private static readonly Func<string, StringMap<string>> ContextStrings =
             AccessTools.MethodDelegate<Func<string, StringMap<string>>>(
                 AccessTools.Method(typeof(StringsLoader), "ContextStrings"));
