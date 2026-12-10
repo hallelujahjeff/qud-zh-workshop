@@ -1,0 +1,293 @@
+<?xml version="1.0" encoding="utf-8"?>
+<objects Lang="zh" Encoding="utf-8" LoadPriority="-950">
+  <!-- Diaspora 生物 -->
+  <object Name="Axiothea" Load="Merge">
+    <part Name="Render" DisplayName="阿克西奥忒亚" />
+    <part Name="Description" Short="有一天，一支由骆驼族和来自大地巨穴的陌生人组成的商队擦过盐沼边缘，随后在地平线上缩成梦一般的大小。就在那时，村里的猫竖起了耳朵。水农都练就了留意的本事，他们循着那只猫的视线，找到一堆被一阵无人察觉的风吹倒的篮子。其中一只篮子底下，在鹿阳拉长的阴影里，一只耳朵里灌满了盐的小狗正静静睡着。=pronouns.Subjective=（终于）醒了，然后吃东西、吠叫、欢快地蹦跳，接着又睡了过去。农人们笑了，他们知道，新生命的节律在皮肤上激起的那阵凉意，一生只能感受寥寥几回，之后所有的感受都会化作回忆。" />
+  </object>
+  <object Name="BaseSphinx" Load="Merge">
+    <tag Name="LairName" Value="栖台" />
+    <tag Name="LairPulldownMessage" Value="一座孤丘陡然而起，在地平线上切出一道暗色的斜棱。要前去查看吗？" />
+  </object>
+  <object Name="Desert Sphinx" Load="Merge">
+    <part Name="Render" DisplayName="沙漠斯芬克斯" />
+  </object>
+  <object Name="Snow Sphinx" Load="Merge">
+    <part Name="Render" DisplayName="雪原斯芬克斯" />
+  </object>
+  <object Name="Sea Sphinx" Load="Merge">
+    <part Name="Render" DisplayName="海斯芬克斯" />
+  </object>
+  <object Name="Jungle Sphinx" Load="Merge">
+    <part Name="Render" DisplayName="丛林斯芬克斯" />
+  </object>
+  <object Name="Moon Sphinx" Load="Merge">
+    <part Name="Render" DisplayName="月斯芬克斯" />
+  </object>
+  <object Name="BaseWeeater" Load="Merge">
+    <part Name="Description" Short="这团靠泥土驱动的毛球，大半形体和分量都长在脑袋上，脑袋上一张毫不害臊的大嘴像洞口一样张开。四颗门齿啃穿过土里的化石，崩了口；一颗纽扣似的小鼻子替它指出下一顿沃土大餐的方向。" />
+  </object>
+  <object Name="Weeater" Load="Merge">
+    <part Name="Render" DisplayName="小食者" />
+  </object>
+  <object Name="Chomping Weeater" Load="Merge">
+    <part Name="Render" DisplayName="嚼咬小食者" />
+  </object>
+  <object Name="Nutchuck Weeater" Load="Merge">
+    <part Name="Render" DisplayName="掷果小食者" />
+  </object>
+  <object Name="Matron Weeater" Load="Merge">
+    <part Name="Render" DisplayName="母小食者" />
+  </object>
+  <object Name="Weeater Burrow" Load="Merge">
+    <part Name="Render" DisplayName="地洞" />
+    <part Name="Description" Short="挖开的泥土露出一块微缩的大地千层糕：断根、小虫和碎玻璃在剖面上层层沉积。" />
+  </object>
+  <object Name="Weeater_Chomping_Bite" Load="Merge">
+    <part Name="Render" DisplayName="猛咬" />
+  </object>
+  <object Name="Weeater_Nutchuck" Load="Merge">
+    <part Name="Render" DisplayName="掷果器" />
+  </object>
+  <object Name="Projectile_Weeater_Nutchuck" Load="Merge">
+    <part Name="Render" DisplayName="嚼过的坚果" />
+    <part Name="Projectile" PassByVerb="嗖" />
+    <xtagGrammar adjunctNoun="一口" />
+  </object>
+  <object Name="Ingrown Tugger" Load="Merge">
+    <part Name="Render" DisplayName="内生拉拽者" />
+    <part Name="Description" Short="一顶嵌在墙里的冠状体在幽光尘埃下闪闪发亮，它的触须会攫住猎物，把它们甩进时空的细微裂缝。" />
+  </object>
+  <object Name="Tuggers_Fronds" Load="Merge">
+    <part Name="Render" DisplayName="抓钩" />
+  </object>
+  <object Name="Wink Dog" Load="Merge">
+    <part Name="Render" DisplayName="眨眼犬" />
+    <part Name="Description" Short="这只小狗的前爪搭在期待的锋利边缘上，=pronouns.subjective= =verb:喘着气:afterpronoun=，满心欢喜地想象着接下来会发生什么。一团不知从屋子哪头变出来的尘土和毛发打着旋，在=pronouns.possessive=长长的口鼻周围绕成一圈光环。" />
+    <tag Name="PetResponse" Value="=subject.name=吠了一声！" />
+  </object>
+  <object Name="Jolly Walker" Load="Merge">
+    <part Name="Render" DisplayName="欢步者" />
+    <part Name="Description" Short="=pronouns.Possessive=主根分叉成一对高抬阔步、形似腿的根足；=pronouns.possessive=绿叶满怀自信地朝太阳生长。受冰川洪流和其他迁徙潮流的驱使，=pronouns.subjective=和=pronouns.possessive=泥土同胞把彼此从精灵花园里拽了出来，一起列队走遍这个疯狂的世界。" />
+  </object>
+  <object Name="Treasure Grass" Load="Merge">
+    <part Name="Render" DisplayName="藏宝草" />
+    <part Name="Description" Short="花序下的草叶迎风弯折，守护着一堆亮闪闪的杂物。" />
+  </object>
+  <object Name="Giant Treasure Grass" Load="Merge">
+    <part Name="Render" DisplayName="巨型藏宝草" />
+    <part Name="Description" Short="花序下的巨大草叶迎风弯折，守护着一堆亮闪闪的杂物。" />
+  </object>
+  <object Name="Treasure Grass Blade" Load="Merge">
+    <part Name="Render" DisplayName="草叶" />
+  </object>
+  <object Name="Giant Treasure Grass Blade" Load="Merge">
+    <part Name="Render" DisplayName="巨型草叶" />
+  </object>
+
+  <!-- Diaspora 物品：长矛 -->
+  <object Name="Bronze Spear" Load="Merge">
+    <part Name="Render" DisplayName="{{w|青铜}}长矛" />
+    <part Name="Description" Short="一根高高的木杆，杆端一片钟青铜刃锋渐收成矛尖。" />
+  </object>
+  <object Name="Iron Spear" Load="Merge">
+    <part Name="Render" DisplayName="{{y|铁}}长矛" />
+    <part Name="Description" Short="初生的锈斑星星点点，爬满这柄长柄武器的喙尖。" />
+  </object>
+  <object Name="Steel Spear" Load="Merge">
+    <part Name="Render" DisplayName="{{Y|钢制}}长矛" />
+    <part Name="Description" Short="一片明亮、渐窄的刃锋穿过木杆顶端的銎口。" />
+  </object>
+  <object Name="Carbide Spear" Load="Merge">
+    <part Name="Render" DisplayName="{{b|碳化物}}长矛" />
+    <part Name="Description" Short="天蓝的金属在离持矛者两臂之遥处收成锋尖。" />
+  </object>
+  <object Name="Folded Carbide Spear" Load="Merge">
+    <part Name="Render" DisplayName="{{B|折叠碳化物}}长矛" />
+    <part Name="Description" Short="长杆尽头，明亮的钴蓝在光中燃烧，宛如一把焊枪。" />
+  </object>
+  <object Name="Fullerite Spear" Load="Merge">
+    <part Name="Render" DisplayName="{{K|富勒石}}长矛" />
+    <part Name="Description" Short="一根满是伤痕的长杆从持矛者手中延伸出去，直抵由哑光、无星的金属打成的锋利矛尖。" />
+  </object>
+  <object Name="Crysteel Spear" Load="Merge">
+    <part Name="Render" DisplayName="{{K|{{crysteel|晶钢}}长矛}}" />
+    <part Name="Description" Short="高炉将星球的潮汐能量抽吸而出，把碳加热至太阳般的温度，再注入六角模具。取模用的翡翠钳在高温中气化，把钒——那道绿光——排入歧管，使金属生出瑕疵，也赋予它标志性的色泽。" />
+  </object>
+  <object Name="Flawless Crysteel Spear" Load="Merge">
+    <part Name="Render" DisplayName="{{K|无瑕{{crysteel|晶钢}}长矛}}" />
+    <part Name="Description" Short="高炉将星球的潮汐能量抽吸而出，把碳加热至太阳般的温度，再注入六角模具。取模用的翡翠钳在高温中气化，把钒——那道绿光——排入歧管，使金属生出瑕疵，也赋予它标志性的色泽。沾了尘粒的铸件被淘汰，喂给食石生物，只留下完美的六棱柱。" />
+  </object>
+  <object Name="Zetachrome Spear" Load="Merge">
+    <part Name="Render" DisplayName="{{zetachrome|泽塔铬}}长矛" />
+    <part Name="Description" Short="夸克-胶子等离子体在早期宇宙的虚空之巅迅速冷却熄灭，唯有那几团被困在时空六维扭结中的得以留存。它们在滑流中漂流了数十亿年，直到有生物发现了它们，造出机器来抽取与冷却，再在各自的恒星熔炉中重新加热。" />
+  </object>
+  <object Name="Fishing Spear" Load="Merge">
+    <part Name="Render" DisplayName="渔叉" />
+    <part Name="Description" Short="一柄古老的长柄武器上突出几座被海水蚀咬的金属旧刃塔，挂着海藻作的三角旗。它曾横渡多少片海，又在多少片受阳光眷顾的海滩上刺穿树根、将杆身直指天空？" />
+  </object>
+
+  <!-- Diaspora 物品：拳套、颚套、尾部装备 -->
+  <object Name="BaseCestus" Load="Merge">
+    <part Name="RulesDescription" Text="此物品上的武器改装会转移到装备它的天然武器上。武器改装数量上限：2" />
+  </object>
+  <object Name="BaseMaw" Load="Merge">
+    <part Name="RulesDescription" Text="此物品上的武器改装会转移到装备它的天然武器上。武器改装数量上限：2" />
+  </object>
+  <object Name="Iron Cestus" Load="Merge">
+    <part Name="Render" DisplayName="{{y|铁}}拳套" />
+    <part Name="Description" Short="一块用皮带系紧的楔形铁块，能服帖地套在各式形似脚掌的肢端上。" />
+  </object>
+  <object Name="Carbide Cestus" Load="Merge">
+    <part Name="Render" DisplayName="{{b|碳化物}}拳套" />
+    <part Name="Description" Short="一块用皮带系紧的楔形碳化物，能服帖地套在各式形似脚掌的肢端上。" />
+  </object>
+  <object Name="Fullerite Cestus" Load="Merge">
+    <part Name="Render" DisplayName="{{K|富勒石}}拳套" />
+    <part Name="Description" Short="一块用皮带系紧的楔形富勒石，能服帖地套在各式形似脚掌的肢端上。" />
+  </object>
+  <object Name="Crysteel Cestus" Load="Merge">
+    <part Name="Render" DisplayName="{{K|{{crysteel|晶钢}}拳套}}" />
+    <part Name="Description" Short="一块用皮带系紧的晶钢棱柱，能服帖地套在各式形似脚掌的肢端上。" />
+  </object>
+  <object Name="Iron Maw" Load="Merge">
+    <part Name="Render" DisplayName="{{y|铁}}颚套" />
+    <part Name="Description" Short="一副套在吻部上的铁颚，在铰合处相连。" />
+  </object>
+  <object Name="Carbide Maw" Load="Merge">
+    <part Name="Render" DisplayName="{{b|碳化物}}颚套" />
+    <part Name="Description" Short="一副套在吻部上的碳化物颚，在铰合处相连。" />
+  </object>
+  <object Name="Fullerite Maw" Load="Merge">
+    <part Name="Render" DisplayName="{{K|富勒石}}颚套" />
+    <part Name="Description" Short="一副套在吻部上的富勒石颚，在铰合处相连。" />
+  </object>
+  <object Name="Crysteel Maw" Load="Merge">
+    <part Name="Render" DisplayName="{{K|{{crysteel|晶钢}}颚套}}" />
+    <part Name="Description" Short="一副套在吻部上的晶钢颚，在铰合处相连。" />
+  </object>
+  <object Name="Iron Tail Club" Load="Merge">
+    <part Name="Render" DisplayName="铁尾锤" />
+    <part Name="Description" Short="一大块铁牢牢固定在尾巴下段，用来抽打和砸击。" />
+  </object>
+  <object Name="Carbide Tail Club" Load="Merge">
+    <part Name="Render" DisplayName="碳化物尾锤" />
+    <part Name="Description" Short="一大块碳化物牢牢固定在尾巴下段，用来抽打和砸击。" />
+  </object>
+  <object Name="Fullerite Tail Club" Load="Merge">
+    <part Name="Render" DisplayName="富勒石尾锤" />
+    <part Name="Description" Short="一大块富勒石牢牢固定在尾巴下段，用来抽打和砸击。" />
+  </object>
+  <object Name="Crysteel Tail Club" Load="Merge">
+    <part Name="Render" DisplayName="晶钢尾锤" />
+    <part Name="Description" Short="一大块晶钢牢牢固定在尾巴下段，用来抽打和砸击。" />
+  </object>
+  <object Name="Lightning Rod" Load="Merge">
+    <part Name="Render" DisplayName="避雷针" />
+    <part Name="Description" Short="磁性塔柱汲取周遭的电荷，让天生尾巴上的毛发或鬃毛根根竖起。杆身上留着旧日电击的焦痕。" />
+  </object>
+  <object Name="Oscillating Tail Fan" Load="Merge">
+    <part Name="Render" DisplayName="摇头尾扇" />
+    <part Name="Description" Short="蜗轮带着扇叶左右摆动，把尘土和其他毒物从装备它的尾巴上吹走。" />
+    <part Name="PartsGas" NameForStatus="旋转马达" />
+    <part Name="TemperatureAdjuster" BehaviorDescription="能降温。" />
+  </object>
+  <object Name="Rear Parasol" Load="Merge">
+    <part Name="Render" DisplayName="尾伞" />
+    <part Name="Description" Short="一顶色彩斑斓的伞盖，盘旋着苍海西北沿岸时兴的花纹；在那里，彼此较劲的有尾类在高悬的盐日下给自己遮阴。" />
+  </object>
+  <object Name="Rubber Sheath" Load="Merge">
+    <part Name="Render" DisplayName="橡胶护套" />
+    <part Name="Description" Short="一条「掏空的虫子」似的绝缘套，让身处险境的动物保持接地。" />
+  </object>
+  <object Name="Tail Fin" Load="Merge">
+    <part Name="Render" DisplayName="尾鳍" />
+    <part Name="Description" Short="一片光滑的流线型鳍，把动物的尾巴改造成涉水用的尾叶。" />
+  </object>
+  <object Name="Tail Netting" Load="Merge">
+    <part Name="Render" DisplayName="尾网" />
+    <part Name="Description" Short="绷紧的绳索横挂在尾轴上，好让长尾的生物多拖些货物。" />
+  </object>
+  <object Name="Vanity Mirror" Load="Merge">
+    <part Name="Render" DisplayName="梳妆镜" />
+    <part Name="Description" Short="带槽的手柄（供尾巴缠绕）可以转动，调整头顶上方的角度。最早的动物时装匠是从楠鲁大图书馆抄本的页边批注里得到这个点子的。远古的插画师究竟是在记录当时的潮流，还是在想象一个更时髦的未来，已无从得知。" />
+    <part Name="RefractLight" Verb="反射" />
+  </object>
+
+  <!-- Diaspora 物品：其他 -->
+  <object Name="AlgalHairTangle" Load="Merge">
+    <part Name="Render" DisplayName="{{g|藻}}{{G|发}}{{W|缠}}{{C|结}}" />
+    <part Name="Description" Short="一缕缕海藻叶沿着脊背蹿生而出，它们的固着器就粘在人皮之下。编进这场共生的是一整个生态：不只是人和海藻，还有附着在纸一般藻叶上的其他藻类，以及以它们为食的海虫。" />
+  </object>
+  <object Name="DomecastAstrolabe" Load="Merge">
+    <part Name="Render" DisplayName="{{Y|穹投星盘}}" />
+    <part Name="Description" Short="一枚戴在颅上的奥洛伊德体把一层叠影投向缀满珠宝的夜空，让星舵手驾着浮环远离岸边哀鸣的野兽，驶向幽暗的大海，去与扎拉坦交谈。" />
+    <part Name="CyberneticsBaseItem" BehaviorDescription="可在东/西与北/南之间切换。每当你在世界地图上移动时，除了你进入的地块，你还会尝试发现另一个地块中的地点：以所选的轴线为镜，与你当前位置相对的那一块。" />
+  </object>
+  <object Name="Electric Kite Sail" Load="Merge">
+    <part Name="Render" DisplayName="电动风筝帆" />
+    <part Name="Description" Short="艾里斯维尔德对岸那些更机灵的蜥蜴，借来蜂窝般的桑德利斯所用的扇骨加长杆的设计，再装上一具振翅马达。这项创新多半是因为它们离艾里斯之钵那些上千只鸟组成的鸟群很近。" />
+    <part Name="RulesDescription" Text="通电时，此物品使跳跃距离延长 3 格，并让穿戴者能跳过生物。" />
+  </object>
+  <object Name="Kite Sail" Load="Merge">
+    <part Name="Render" DisplayName="风筝帆" />
+    <part Name="Description" Short="在桑德利斯那块世界之板上，蜥蜴们从一座喀斯特蜂巢跃向另一座，托起它们的，是从莫格拉伊那片崩塌的盆地里翻涌而出的灼热上升气流。" />
+    <part Name="RulesDescription" Text="此物品使跳跃距离延长 2 格。" />
+  </object>
+  <object Name="Smart Bow" Load="Merge">
+    <part Name="Render" DisplayName="{{B|智能}}弓" />
+    <part Name="Description" Short="弓弦扣环上的一只微型机械夹爪，会给搭上的箭装上一枚微型伺服器，把箭扭向可攻击的目标。" />
+    <part Name="RulesDescription" Text="开启时，此弓射出的箭会尝试寻路飞向最近的敌对目标。" />
+    <part Name="EnergyAmmoLoader" NameForStatus="箭矢导航" />
+    <part Name="MagazineAmmoLoader" NameForStatus="弹射物挂架" />
+  </object>
+  <object Name="Homing Bow" Load="Merge">
+    <part Name="Render" DisplayName="{{R|追踪}}弓" />
+    <part Name="Description" Short="弓弦扣环上的一只微型机械夹爪，会给搭上的箭装上一枚微型精密伺服器，把箭扭向某个特定目标。" />
+    <part Name="RulesDescription" Text="开启时，即使没有视线，你也能持续看见目标。开启时，此弓射出的箭会尝试寻路飞向你的目标。" />
+    <part Name="EnergyAmmoLoader" NameForStatus="精确箭矢导航" />
+  </object>
+  <object Name="Drillpoint Arrow" Load="Merge">
+    <part Name="Render" DisplayName="{{c|钻头}}箭" />
+    <part Name="Description" Short="箭头上的螺旋槽能钻穿所触及的墙壁。" />
+  </object>
+  <object Name="ProjectileDrillpointArrow" Load="Merge">
+    <part Name="Render" DisplayName="{{c|钻头}}箭" />
+  </object>
+  <object Name="Mapper Bolt" Load="Merge">
+    <part Name="Render" DisplayName="{{W|测绘}}弩矢" />
+    <part Name="Description" Short="矢羽处的微型伺服器和矢尖的红外读取器，引导这支弩矢穿过洞穴的通道与壁龛。" />
+  </object>
+  <object Name="ProjectileMapperBolt" Load="Merge">
+    <part Name="Render" DisplayName="{{g|测}}绘弩矢" />
+  </object>
+  <object Name="Shrink Ray" Load="Merge">
+    <part Name="Render" DisplayName="{{shrinkray|缩小射线}}" />
+    <part Name="Description" Short="玻璃包覆的枪管上缠着双螺旋，编码着一段表观遗传湿件补丁，能把目标的生物质按整数倍压缩。" />
+  </object>
+  <object Name="ProjectileShrinkRay" Load="Merge">
+    <part Name="Render" DisplayName="{{C|缩小射线}}" />
+    <part Name="Projectile" PassByVerb="嗡嗡地掠过" />
+  </object>
+  <object Name="Moon Ebber" Load="Merge">
+    <part Name="Render" DisplayName="{{moon|月}}汐" />
+    <part Name="Description" Short="一只浅水水母的伞盖里透出渐亮的蓝光。潮水退去时，它便在空中绽开飞翔，掠过海面的浪头，宛如一缕海上的游魂。" />
+  </object>
+  <object Name="Rondure Garboard" Load="Merge">
+    <part Name="Render" DisplayName="浮环龙骨板" />
+  </object>
+  <object Name="Sea Skin" Load="Merge">
+    <part Name="Render" DisplayName="{{b|海皮}}" />
+    <part Name="Description" Short="透薄的橡胶从沉没生态建筑的广场鼓面上剥下，挂在受阳光眷顾的海风里晾干，再按海豚手修长的身形裁剪。冰冷的海水会让这一种姓嬉闹无忌的天性变得有害，这身衣服算是个不错的折中。" />
+  </object>
+
+  <!-- Diaspora 未鉴定物品 -->
+  <object Name="UnknownSpear" Load="Merge">
+    <part Name="Render" DisplayName="长矛" />
+    <part Name="Description" Short="一枚相当长的矛尖贯穿一根奇特的长柄。" />
+  </object>
+  <object Name="UnknownTail" Load="Merge">
+    <part Name="Render" DisplayName="裹尾布" />
+    <part Name="Description" Short="一只给尾巴用的茧套，缝制它的用意不明。" />
+  </object>
+</objects>

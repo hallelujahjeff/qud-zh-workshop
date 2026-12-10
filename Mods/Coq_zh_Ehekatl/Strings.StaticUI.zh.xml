@@ -1,0 +1,46 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- 2.0.213 场景和预制体里写死、代码不会再赋值的界面文字（UITextSkin.text / TMP m_text / 旧版 UI.Text 的序列化初值）。
+     由 StaticUITextPatch.cs 按“整段英文完全一致（忽略首尾空白，区分大小写）”替换。ID 必须与资源里的原文逐字一致。 -->
+<strings Lang="zh" Encoding="utf-8">
+  <!-- 属性与能力页（CharacterStatusScreen）；同页的 MAIN ATTRIBUTES 由代码取 “主属性” -->
+  <string Context="QudZh.StaticUI" ID="SECONDARY ATTRIBUTES" Value="次要属性" QudL10nScoped="true" />
+  <string Context="QudZh.StaticUI" ID="RESISTANCES" Value="抗性" QudL10nScoped="true" />
+  <!-- 工匠页改装详情 -->
+  <string Context="QudZh.StaticUI" ID="{{g|AFTER MOD}}" Value="{{g|改装后}}" QudL10nScoped="true" />
+  <!-- 各界面标题 -->
+  <string Context="QudZh.StaticUI" ID="{{W|OPTIONS}}" Value="{{W|设置}}" QudL10nScoped="true" />
+  <string Context="QudZh.StaticUI" ID="{{W|HELP}}" Value="{{W|帮助}}" QudL10nScoped="true" />
+  <string Context="QudZh.StaticUI" ID="{{W|CONTROL MAPPING}}" Value="{{W|键位设置}}" QudL10nScoped="true" />
+  <string Context="QudZh.StaticUI" ID="{{W|ACHIEVEMENTS}}" Value="{{W|成就}}" QudL10nScoped="true" />
+  <string Context="QudZh.StaticUI" ID="{{W|TRADE}}" Value="{{W|交易}}" QudL10nScoped="true" />
+  <string Context="QudZh.StaticUI" ID="Mods" Value="模组" QudL10nScoped="true" />
+  <!-- 读取存档 / 历史记录每行的标签按钮 -->
+  <string Context="QudZh.StaticUI" ID="{{y|delete}}" Value="{{y|删除}}" QudL10nScoped="true" />
+  <string Context="QudZh.StaticUI" ID="{{y|revisit epilogue}}" Value="{{y|重访尾声}}" QudL10nScoped="true" />
+  <string Context="QudZh.StaticUI" ID="{{r|Mods Differ}}" Value="{{r|模组不一致}}" QudL10nScoped="true" />
+  <!-- 主菜单：检测到 Steam 输入时的提示（TextMeshPro） -->
+  <string Context="QudZh.StaticUI" ID="Warning!&#10;&#10;Steam input seems to be enabled. In some cases, this conflicts with Unity's gamepad handling.&#10;&#10;If you have issues like doubled button presses, try disabling Steam Input for Caves of Qud and restarting the game." Value="警告！&#10;&#10;Steam 输入似乎已启用。某些情况下，它会与 Unity 的手柄处理冲突。&#10;&#10;如果出现按键重复触发等问题，请为卡德洞窟关闭 Steam 输入，然后重启游戏。" QudL10nScoped="true" />
+  <!-- 创意工坊上传器：UITextSkin -->
+  <string Context="QudZh.StaticUI" ID="\Mods folder mods" Value="\Mods 文件夹中的模组" QudL10nScoped="true" />
+  <string Context="QudZh.StaticUI" ID="Select a mod to manage it" Value="选择要管理的模组" QudL10nScoped="true" />
+  <string Context="QudZh.StaticUI" ID="refresh" Value="刷新" QudL10nScoped="true" />
+  <string Context="QudZh.StaticUI" ID="browse mods folder" Value="浏览模组文件夹" QudL10nScoped="true" />
+  <string Context="QudZh.StaticUI" ID="{{W|&lt;}} Back" Value="{{W|&lt;}} 返回" QudL10nScoped="true" />
+  <string Context="QudZh.StaticUI" ID="Title" Value="标题" QudL10nScoped="true" />
+  <string Context="QudZh.StaticUI" ID="Description" Value="描述" QudL10nScoped="true" />
+  <string Context="QudZh.StaticUI" ID="Tags (comma delimited)" Value="标签（用逗号分隔）" QudL10nScoped="true" />
+  <string Context="QudZh.StaticUI" ID="Visibility" Value="可见性" QudL10nScoped="true" />
+  <string Context="QudZh.StaticUI" ID="select workshop image" Value="选择创意工坊预览图" QudL10nScoped="true" />
+  <string Context="QudZh.StaticUI" ID="Changelist" Value="更新说明" QudL10nScoped="true" />
+  <string Context="QudZh.StaticUI" ID="Upload Content" Value="上传内容" QudL10nScoped="true" />
+  <string Context="QudZh.StaticUI" ID="Include hidden files" Value="包含隐藏文件" QudL10nScoped="true" />
+  <!-- 创意工坊上传器：输入框占位文字（TextMeshPro） -->
+  <string Context="QudZh.StaticUI" ID="Enter text..." Value="输入文字……" QudL10nScoped="true" />
+  <!-- 创意工坊上传器：旧版 UnityEngine.UI.Text -->
+  <string Context="QudZh.StaticUI" ID="Workshop Uploader" Value="创意工坊上传器" QudL10nScoped="true" />
+  <string Context="QudZh.StaticUI" ID="This mod does not yet have a workshop ID associated with it." Value="此模组尚未关联创意工坊 ID。" QudL10nScoped="true" />
+  <string Context="QudZh.StaticUI" ID="Create Workshop Id for Mod..." Value="为模组创建创意工坊 ID……" QudL10nScoped="true" />
+  <string Context="QudZh.StaticUI" ID="By submitting this item, you agree to the workshop terms of service" Value="提交此物品即表示你同意创意工坊服务条款" QudL10nScoped="true" />
+  <string Context="QudZh.StaticUI" ID="Close" Value="关闭" QudL10nScoped="true" />
+  <string Context="QudZh.StaticUI" ID="OK" Value="确定" QudL10nScoped="true" />
+</strings>

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<origins Lang="zh" Encoding="utf-8" LoadPriority="-950">
+  <origin Name="Joppa">
+    <displayName>乔帕</displayName>
+    <title>{{Y|乔帕}}</title>
+    <description Load="Replace">
+      <line>推荐新玩家选择。</line>
+    </description>
+    <opening Load="Replace">
+      <p>=month=月=day:reviewZh:afterMonth=，你来到了绿洲小村{{green|乔帕}}。它坐落在{{Y|大盐漠莫格拉伊}}遥远的边缘。</p>
+      <p>四周的水农正照料成片碧绿的水藤，岩盐与卤秆搭成的小屋散落其间。</p>
+      <p>地平线上，{{r|卡德}}的密林缠住了镀铬的塔楼和锈蚀的拱门，将它们拖向地面。更远处，传说中的{{C|纺锤}}拔地而起，刺破云带缭绕的天空。</p>
+    </opening>
+  </origin>
+  <origin Name="VillageSaltmarsh">
+    <displayName>盐沼村庄</displayName>
+    <title>{{G|盐沼}}&#xA;村庄</title>
+    <description Load="Replace">
+      <line>在盐沼的一座随机村庄开始。</line>
+      <line Section="Skill">村里有人传授采收。</line>
+      <line Section="Reputation">在昆虫和鱼类中的声望各提高 50 点。</line>
+      <line Section="Gear">开局有一双{{g|鳄{{G|皮}}软鞋}}。</line>
+    </description>
+    <opening Load="Replace">
+      <p>=month=月=day:reviewZh:afterMonth=，你来到了{{g|=village|reviewZhGeneratedName=}}。</p>
+      <p>地平线上，{{r|卡德}}的密林缠住了镀铬的塔楼和锈蚀的拱门，将它们拖向地面。</p>
+      <p>更远处，传说中的{{C|纺锤}}拔地而起，刺破云带缭绕的天空。</p>
+    </opening>
+  </origin>
+  <origin Name="VillageSaltdunes">
+    <displayName>盐丘村庄</displayName>
+    <title>{{Y|盐丘}}&#xA;村庄</title>
+    <description Load="Replace">
+      <line>在盐丘的一座随机村庄开始。</line>
+      <line Section="Skill">村里有人传授断食之道。</line>
+      <line Section="Reputation">在爬行动物中的声望提高 100 点。</line>
+      <line Section="Gear">开局有一面{{Y|伊萨{{r|查}}里}}旗帜。</line>
+    </description>
+    <opening Load="Replace">
+      <p>=month=月=day:reviewZh:afterMonth=，你来到了{{g|=village|reviewZhGeneratedName=}}。</p>
+      <p>地平线上，{{r|卡德}}的密林缠住了镀铬的塔楼和锈蚀的拱门，将它们拖向地面。</p>
+      <p>更远处，传说中的{{C|纺锤}}拔地而起，刺破云带缭绕的天空。</p>
+    </opening>
+  </origin>
+  <origin Name="VillageDesertCanyon">
+    <displayName>沙漠峡谷村庄</displayName>
+    <title>{{W|沙漠峡谷}}&#xA;村庄</title>
+    <description Load="Replace">
+      <line>在沙漠峡谷的一座随机村庄开始。</line>
+      <line Section="Skill">村里有人传授荒野跋涉。</line>
+      <line Section="Reputation">在马族、陆龟和藤蔓中的声望各提高 50 点。</line>
+    </description>
+    <opening Load="Replace">
+      <p>=month=月=day:reviewZh:afterMonth=，你来到了{{g|=village|reviewZhGeneratedName=}}。</p>
+      <p>地平线上，{{r|卡德}}的密林缠住了镀铬的塔楼和锈蚀的拱门，将它们拖向地面。</p>
+      <p>更远处，传说中的{{C|纺锤}}拔地而起，刺破云带缭绕的天空。</p>
+    </opening>
+  </origin>
+  <origin Name="VillageHills">
+    <displayName>丘陵村庄</displayName>
+    <title>{{Y|丘陵}}&#xA;村庄</title>
+    <description Load="Replace">
+      <line>在丘陵的一座随机村庄开始。</line>
+      <line Section="Skill">村里有人传授屠宰。</line>
+      <line Section="Reputation">在隐士中的声望提高 100 点。</line>
+      <line Section="Gear">开局有一条{{r|染血}}的颈环。</line>
+    </description>
+    <opening Load="Replace">
+      <p>=month=月=day:reviewZh:afterMonth=，你来到了{{g|=village|reviewZhGeneratedName=}}。</p>
+      <p>地平线上，{{r|卡德}}的密林缠住了镀铬的塔楼和锈蚀的拱门，将它们拖向地面。</p>
+      <p>更远处，传说中的{{C|纺锤}}拔地而起，刺破云带缭绕的天空。</p>
+    </opening>
+  </origin>
+  <origin Name="TutorialJoppa">
+    <displayName>沉陷的商队驿站</displayName>
+    <description Load="Replace">
+      <line>你抵达了卡德的边陲。</line>
+    </description>
+    <opening Load="Replace">
+      <p>=month=月=day:reviewZh:afterMonth=，你顺着一条下陷商道边缘的幽暗竖井匆匆爬下，来到一座商队驿站。驿站上落满了从时光长河彼岸飘来的盐与尘。</p>
+    </opening>
+  </origin>
+</origins>

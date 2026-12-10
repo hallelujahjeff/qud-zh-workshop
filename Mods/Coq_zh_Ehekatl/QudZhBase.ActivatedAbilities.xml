@@ -117,7 +117,7 @@
             <p>你将意识投射到相邻的机器人身上，控制它的行动。你的身体在此期间处于休眠状态。</p>
             <br />
             <p>对机器人发起一次技术攻击。</p>
-            <p>攻击检定：<stat Name="Attack" /> 对抗防御方的精神护甲与等级之和</p>
+            <p>攻击检定：<stat Name="Attack" /> 对抗防御方的心灵护甲与等级之和</p>
             <p>启动时消耗大量电量。</p>
             <p>之后每回合仅消耗少量电量。</p>
             <statline Name="Duration" DisplayName="持续" Unit="回合" />
@@ -141,7 +141,7 @@
             <p>你魅惑一个相邻生物，使其忠心为你效力。</p>
             <br />
             <p>对有心智的生物发起一次精神攻击。</p>
-            <p>攻击检定：<stat Name="Attack" /> 对抗防御方的精神护甲与等级之和</p>
+            <p>攻击检定：<stat Name="Attack" /> 对抗防御方的心灵护甲与等级之和</p>
             <p>被魅惑的生物额外获得 <stat Name="BonusHP" /> 点生命值。</p>
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="CommandBurgeoning"><description>
@@ -186,7 +186,7 @@
             <p>你压制一个相邻生物的意识，控制它的行动。你的身体在此期间处于休眠状态。</p>
             <br />
             <p>对有心智的生物发起一次精神攻击。</p>
-            <p>攻击检定：<stat Name="Attack" /> 对抗防御方的精神护甲与等级之和</p>
+            <p>攻击检定：<stat Name="Attack" /> 对抗防御方的心灵护甲与等级之和</p>
             <statline Name="Duration" DisplayName="持续" Unit="回合" />
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="CommandForceBubble"><description>
@@ -239,7 +239,7 @@
             <statline Name="CooldownNoWillpower" DisplayName="冷却" />
             <p>冷却时间不受意志力影响。</p>
         </description></ability><ability Command="CommandMentalMirror"><description>
-            <p>心灵之镜冷却完毕时，受到精神攻击会使你的精神护甲 +<stat Name="BonusMA" />。若攻击未能穿透精神护甲，就会反弹给攻击者。</p>
+            <p>心灵之镜冷却完毕时，受到精神攻击会使你的心灵护甲 +<stat Name="BonusMA" />。若攻击未能穿透心灵护甲，就会反弹给攻击者。</p>
             <br />
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="CommandPrecognition"><description>
@@ -281,7 +281,7 @@
             <br />
             <p>你与对手展开最多 10 回合的精神交锋，每回合造成伤害。</p>
             <p>等待以外的任何行动都会中断连接。</p>
-            <p>每回合进行一次精神攻击，对抗对手的精神护甲。</p>
+            <p>每回合进行一次精神攻击，对抗对手的心灵护甲。</p>
             <p>第 10 回合结束后，你额外造成等同于此前累计伤害的伤害。</p>
             <br />
             <statline Name="DamageIncrement" DisplayName="伤害增量" />
@@ -487,12 +487,6 @@
             <statline Name="ConeLength" DisplayName="锥形长度" Unit="格" />
             <statline Name="ConeAngle" DisplayName="锥形角度" Unit="度" />
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
-        </description></ability><ability Command="CommandBreathe_ShameBreather"><description>
-            <p>你喷出使人蒙羞的气体。</p>
-            <br />
-            <statline Name="ConeLength" DisplayName="锥形长度" Unit="格" />
-            <statline Name="ConeAngle" DisplayName="锥形角度" Unit="度" />
-            <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="CommandBreathe_SleepBreather"><description>
             <p>你喷出催眠气体。</p>
             <br />
@@ -539,47 +533,47 @@
             <statline Name="Area" DisplayName="区域" />
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="GasGenerationCommandSleepGas"><description>
-            <p>你向周围释放催眠气体。</p>
+            <p>你向周围释放一阵<stat Name="GasName" />。</p>
             <br />
             <p>释放催眠气体，持续 <stat Name="Duration" Unit="回合" />。</p>
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="GasGenerationCommandNormalityGas"><description>
-            <p>你向周围释放常态气体。</p>
+            <p>你向周围释放一阵<stat Name="GasName" />。</p>
             <br />
             <p>释放常态气体，持续 <stat Name="Duration" Unit="回合" />。</p>
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="GasGenerationCommandAcidGas"><description>
-            <p>你向周围释放腐蚀性气体。</p>
+            <p>你向周围释放一阵<stat Name="GasName" />。</p>
             <br />
             <p>释放腐蚀性气体，持续 <stat Name="Duration" Unit="回合" />。</p>
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="GasGenerationCommandPlasma"><description>
-            <p>你向周围喷出等离子体。</p>
+            <p>你向周围释放一阵<stat Name="GasName" />。</p>
             <br />
             <p>释放等离子体，持续 <stat Name="Duration" Unit="回合" />。</p>
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="GasGenerationCommandDefoliantGas"><description>
-            <p>你向周围喷出落叶剂。</p>
+            <p>你向周围释放一阵<stat Name="GasName" />。</p>
             <br />
             <p>释放落叶剂，持续 <stat Name="Duration" Unit="回合" />。</p>
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="GasGenerationCommandPoisonGas"><description>
-            <p>你向周围释放毒气。</p>
+            <p>你向周围释放一阵<stat Name="GasName" />。</p>
             <br />
             <p>释放毒气，持续 <stat Name="Duration" Unit="回合" />。</p>
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="GasGenerationCommandFungicideGas"><description>
-            <p>你向周围喷出杀真菌剂。</p>
+            <p>你向周围释放一阵<stat Name="GasName" />。</p>
             <br />
             <p>释放杀真菌剂，持续 <stat Name="Duration" Unit="回合" />。</p>
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="GasGenerationCommandConfusionGas"><description>
-            <p>你向周围释放致乱气体。</p>
+            <p>你向周围释放一阵<stat Name="GasName" />。</p>
             <br />
             <p>释放致乱气体，持续 <stat Name="Duration" Unit="回合" />。</p>
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="GasGenerationCommandGlitterGas"><description>
-            <p>你向周围喷出闪粉。</p>
+            <p>你向周围释放一阵<stat Name="GasName" />。</p>
             <br />
             <p>释放闪粉，持续 <stat Name="Duration" Unit="回合" />。</p>
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
@@ -620,7 +614,7 @@
             <statline Name="StingerDamage" DisplayName="尾刺伤害" />
             <switch Name="VenomType">
                 
-                <case Value="paralyzing"><p>毒液使对手麻痹 <stat Name="Duration" Unit="回合" />。</p></case>
+                <case Value="paralyzing"><p>毒液使对手瘫痪 <stat Name="Duration" Unit="回合" />。</p></case>
                 <case Value="confusing"><p>毒液使对手陷入混乱 <stat Name="Duration" Unit="回合" />。</p></case>
                 <case Value="poisonous"><p>毒液使对手中毒 <stat Name="Duration" Unit="回合" />。</p></case>
             </switch>
@@ -634,7 +628,7 @@
         </description></ability><ability Command="CommandFreezingRay"><description>
             <p><stat Name="EmitText" /></p>
             <br />
-            <p>你朝选定方向发射一道长 <stat Name="Range" /> 格的冰霜射线。</p>
+            <p>你朝选定方向发射一道长 <stat Name="Range" /> 格的冰冻射线。</p>
             <statline Name="Damage" DisplayName="伤害" />
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="CommandFreezeBreath"><description>
@@ -654,6 +648,7 @@
                 <case Value=""><p>远程武器命中率降低。</p></case>
             </switch>
             <p>如果你做出移动或等待以外的身体动作，冲刺就会提前结束。</p>
+            <switch Name="Gallop"><case Value="true"><p>疾驰时，你可以移入敌对生物所在的格子，把对方推到一边。</p></case></switch>
             <br />
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="CommandAcrobaticsJump"><description>
@@ -734,21 +729,21 @@
             <br />
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="CommandLunge"><description>
-            <p>{{W|进攻架势}}：穿过一格空地，突刺对手，穿透检定 +2。你与对手之间必须有一格空地。</p>
+            <p>{{W|进攻姿态}}：穿过一格空地，突刺对手，穿透检定 +2。你与对手之间必须有一格空地。</p>
             <br />
-            <p>{{W|防御架势}}：攻击对手后，向后跃退 2 格。</p>
+            <p>{{W|防御姿态}}：攻击对手后，向后跃退 2 格。</p>
             <br />
-            <p>{{W|决斗架势}}：攻击对手，穿透检定 +1。这次攻击必定命中，并至少穿透一次。</p>
+            <p>{{W|决斗姿态}}：攻击对手，穿透检定 +1。这次攻击必定命中，并至少穿透一次。</p>
             <br />
             <p>主手必须持长刃才能使用突刺。</p>
             <br />
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="CommandSwipe"><description>
-            <p>{{W|进攻架势}}：攻击所有相邻对手。</p>
+            <p>{{W|进攻姿态}}：攻击所有相邻对手。</p>
             <br />
-            <p>{{W|防御架势}}：将所有相邻生物推开 1 格，并尝试绊倒对手（力量／敏捷豁免，难度 30）。</p>
+            <p>{{W|防御姿态}}：将所有相邻生物推开 1 格，并尝试绊倒对手（力量／敏捷豁免，难度 30）。</p>
             <br />
-            <p>{{W|决斗架势}}：攻击一名对手并尝试缴械（力量豁免，难度为 25 加敏捷修正值）。这次攻击必定命中，并至少穿透一次。</p>
+            <p>{{W|决斗姿态}}：攻击一名对手并尝试缴械（力量豁免，难度为 25 加敏捷修正值）。这次攻击必定命中，并至少穿透一次。</p>
             <br />
             <p>主手必须持长刃才能使用挥击。</p>
             <br />
@@ -775,7 +770,7 @@
         </description></ability><ability Command="CommandProselytize"><description>
             <p>你说服一个有智慧的生物加入你。</p>
             <br />
-            <p>攻击检定：你的自我与等级之和，对抗目标的精神护甲与等级之和。</p>
+            <p>攻击检定：你的自我与等级之和，对抗目标的心灵护甲与等级之和。</p>
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="CommandRebukeRobot"><description>
             <p>你斥令一个机器人离开或加入你。</p>
@@ -875,13 +870,20 @@
         </description></ability><ability Command="CommandAggressiveStance"><description>
             <p>主手持长刃时，你的穿透检定 +<stat Name="PenBonus" />，命中 -<stat Name="HitPenalty" />。</p>
             <br />
-            <p>架势也可能影响其他技能。</p>
+            <p>姿态也可能影响其他技能。</p>
         </description></ability><ability Command="CommandDefensiveStance"><description>
             <p>主手持长刃时，你的闪避值 +<stat Name="DVBonus" />。</p>
             <br />
-            <p>架势也可能影响其他技能。</p>
+            <p>姿态也可能影响其他技能。</p>
         </description></ability><ability Command="CommandDuelingStance"><description>
             <p>主手持长刃时，你的命中 +<stat Name="HitBonus" />。</p>
             <br />
-            <p>架势也可能影响其他技能。</p>
+            <p>姿态也可能影响其他技能。</p>
+        </description></ability><ability Command="CommandToggleExposeFruit"><description>
+            <p>让你的<stat Name="Fruits" />暴露在袭来的近战攻击下。</p>
+        </description></ability><ability Command="GasGenerationCommandSeaBreathGas"><description>
+            <p>你向周围呼出一阵海息。</p>
+            <br />
+            <p>释放海息，持续 <stat Name="Duration" Unit="回合" />。</p>
+            <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability></activatedabilities>

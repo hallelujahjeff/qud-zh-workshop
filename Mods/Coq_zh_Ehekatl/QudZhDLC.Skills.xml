@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<skills Lang="zh" Encoding="utf-8" LoadPriority="-950"><skill Name="Polearm" DisplayName="长柄武器">
+    <power Name="Long Reach" DisplayName="长距攻击" />
+  </skill>
+<skill Name="Acrobatics" DisplayName="杂技">
+    <power Name="Pounce" DisplayName="扑击" />
+  </skill>
+<skill Name="Wayfaring" DisplayName="荒野跋涉">
+    <power Name="Scrounge" DisplayName="觅食" />
+  </skill>
+<skill Name="Spear" DisplayName="长矛">
+    <power Name="Proficiency" DisplayName="长矛熟练" Snippet="长矛" />
+    <power Name="Phalanx" DisplayName="方阵" Snippet="方阵阵形" />
+    <power Name="Swipe" DisplayName="挥击" Snippet="挥击" />
+    <power Name="Repel" DisplayName="击退" Snippet="击退" />
+    <power Name="Vault" DisplayName="撑竿跳" Snippet="撑竿跳" />
+    <power Name="Impale" DisplayName="穿刺" Snippet="穿刺" />
+    <power Name="ImprovedRepel" DisplayName="强化击退" Snippet="强化击退" />
+    <power Name="Joust" DisplayName="冲锋刺" Snippet="冲锋刺" />
+    <power Name="Hedgehog" DisplayName="刺猬阵" Snippet="摆出刺猬阵" />
+  </skill>
+
+</skills>

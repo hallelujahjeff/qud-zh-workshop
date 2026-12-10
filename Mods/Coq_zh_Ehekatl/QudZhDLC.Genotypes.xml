@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<genotypes Lang="zh" Encoding="utf-8" LoadPriority="-950">
+  <category Name="Mutated Animal" DisplayName="变异动物" GenotypeDisplayName="动物种系" GenotypeNoun="种系" />
+  <category Name="Mutated Plant" DisplayName="变异植物" GenotypeDisplayName="植物种系" GenotypeNoun="种系" /><genotype Name="Mutated Ape" DisplayName="变异猿">
+  </genotype>
+<genotype Name="Mutated Bear" DisplayName="变异熊">
+  </genotype>
+<genotype Name="Mutated Beetle" DisplayName="变异甲虫">
+  </genotype>
+<genotype Name="Mutated Bird" DisplayName="变异鸟">
+  </genotype>
+<genotype Name="Mutated Bush" DisplayName="变异灌木">
+  </genotype>
+<genotype Name="Mutated Cat" DisplayName="变异猫">
+  </genotype>
+<genotype Name="Mutated Chameleon" DisplayName="变异变色龙">
+  </genotype>
+<genotype Name="Mutated Crab" DisplayName="变异蟹">
+  </genotype>
+<genotype Name="Mutated Dog" DisplayName="变异犬">
+  </genotype>
+<genotype Name="Mutated Equine" DisplayName="变异马">
+  </genotype>
+<genotype Name="Mutated Flower" DisplayName="变异花">
+  </genotype>
+<genotype Name="Mutated Frog" DisplayName="变异蛙">
+  </genotype>
+<genotype Name="Mutated Human" DisplayName="变异人类" />
+<genotype Name="Mutated Tree" DisplayName="变异树">
+  </genotype>
+<genotype Name="Mutated Vine" DisplayName="变异藤">
+  </genotype>
+<genotype Name="True Kin" DisplayName="真裔" />
+
+</genotypes>

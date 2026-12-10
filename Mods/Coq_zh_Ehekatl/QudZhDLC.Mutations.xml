@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mutations Lang="zh" Encoding="utf-8" LoadPriority="-950"><category Name="Physical">
+    <mutation Name="Muzzle" DisplayName="吻部">
+      <description>
+            <p>你的脸上长着吻部。</p>
+          </description>
+      <leveltext>
+            <statline Name="Damage" DisplayName="伤害增量" />
+          </leveltext>
+    </mutation>
+    <mutation Name="Broad Paws" DisplayName="宽掌">
+      <description>
+            <p>你的脚掌宽大，生有利爪，是趁手的击打武器。</p>
+            <p>可切换为按短棍或短刃攻击。</p>
+          </description>
+      <leveltext>
+            <statline Name="Damage" DisplayName="伤害增量" />
+          </leveltext>
+    </mutation>
+    <mutation Name="Broad Fists" DisplayName="宽拳">
+      <description>
+            <p>你的拳头宽大，是趁手的击打武器。</p>
+          </description>
+      <leveltext>
+            <statline Name="Damage" DisplayName="伤害增量" />
+          </leveltext>
+    </mutation>
+    <mutation Name="Giant Claw" DisplayName="巨螯">
+      <description>
+            <p>你长着一只巨螯。</p>
+            <p>可切换为按斧或短棍攻击。</p>
+          </description>
+      <leveltext>
+            <statline Name="Damage" DisplayName="伤害增量" />
+          </leveltext>
+    </mutation>
+    <mutation Name="Claws" DisplayName="利爪">
+      <description>
+            <p>你的<stat Name="ClawsName" />十分锋利，切割起来得心应手。</p>
+          </description>
+      <leveltext>
+            <statline Name="Damage" DisplayName="伤害增量" />
+          </leveltext>
+    </mutation>
+    <mutation Name="Hooves" DisplayName="蹄">
+      <description>
+            <p>你长着蹄。</p>
+          </description>
+      <leveltext>
+            <statline Name="Damage" DisplayName="伤害增量" />
+          </leveltext>
+    </mutation>
+    <mutation Name="Tail" DisplayName="尾巴">
+      <description>
+            <p>你有一条灵巧的尾巴。</p>
+          </description>
+      <leveltext>
+            <switch Name="Agility">
+              <case Value="0" />
+              <default><p>敏捷 <stat Name="Agility" Filters="signed" /></p></default>
+            </switch>
+            <switch Name="DV">
+              <case Value="0" />
+              <default><p>闪避值 <stat Name="DV" Filters="signed" /></p></default>
+            </switch>
+            <saveline Name="MoveSave" HideValue="0" />
+          </leveltext>
+    </mutation>
+    <mutation Name="Prehensile Tail" DisplayName="卷握尾">
+      <description>
+            <p>你能用尾巴操纵物体。</p>
+            <p>可当作一只手使用。</p>
+            <p>提供一个远程武器槽。</p>
+          </description>
+      <leveltext>
+            <p>你每次进行近战攻击时，卷握尾有 <stat Name="AttackChance" />% 的概率额外进行一次近战攻击</p>
+          </leveltext>
+    </mutation>
+  </category>
+<category Name="Physical">
+    <mutation Name="Cloning" DisplayName="克隆" BearerDescription="分株者">
+      <description>
+            <p>你会芽生出自己的克隆体，它们会跟着你四处走动。</p>
+          </description>
+      <leveltext>
+            <switch Name="LevelMatch">
+              <case Value="raise">
+                <p>{{rules|你再芽生出一个自己的永久克隆体。}}</p>
+              </case>
+              <default>
+                <p>每次提升这项变异的等级时，你都会产生一个自己的永久克隆体。</p>
+                <p>每级只能提升一次，且无法快速提升。</p>
+              </default>
+            </switch>
+          </leveltext>
+    </mutation>
+    <mutation Name="Explosive Berries" DisplayName="爆裂浆果" BearerDescription="结果者">
+      <description>
+            <p>你结出会爆炸的果实，可以扔向敌人，也可以用来保护自己。</p>
+          </description>
+      <leveltext>
+            <p>你身上会长出可以投掷的爆裂浆果。浆果会造成伤害并击退敌人。</p>
+            <p>浆果伤害：<stat Name="FruitDamage" /></p>
+            <p>浆果击退力度：<stat Name="FruitForce" /></p>
+            <p>投掷浆果时，你的力量和敏捷视为各提高 <stat Name="ThrowBonus" />。</p>
+            <p>浆果数量上限：<stat Name="MaxFruit" /></p>
+            <p>浆果生长速度：每 <stat Name="GrowthRounds" Unit="回合" /> 1 颗</p>
+            <p>浆果外露时，命中你的近战攻击有 <stat Name="CrushChance" />% 的概率引爆一颗浆果，伤害你周围的生物并将其击退。你可以把浆果藏起来，避免这种情况。</p>
+          </leveltext>
+    </mutation>
+    <mutation Name="Intoxicating Fragrance" DisplayName="醉人芬芳" BearerDescription="芬芳者">
+      <description>
+            <p>你散发出诱人的芬芳，能暂时把附近的生物吸引到你身边。</p>
+          </description>
+      <leveltext>
+            <p>受影响的生物会为你而战，但无法与其交易。</p>
+            <p>芬芳从你身上散发，每回合扩散得更远。</p>
+            <p>持续：<stat Name="Duration" /></p>
+            <p>范围：以你为中心，半径 <stat Name="Radius" /></p>
+            <p>豁免难度：意志力 <stat Name="Save" /></p>
+            <statline Name="Cooldown" DisplayName="冷却" />
+          </leveltext>
+    </mutation>
+    <mutation Name="Seed Spitter" DisplayName="喷籽者" BearerDescription="喷籽者">
+      <description>
+            <p>你向敌人喷吐压实的种子团。</p>
+          </description>
+      <leveltext>
+            <p>你获得一个额外的远程武器槽，由你的喷籽者占据。</p>
+            <p>喷籽可设为“喷射”以射出一片弹丸，或设为“单发”以射出一枚穿透值 +2 的弹丸。</p>
+            <p>穿透值：<stat Name="PV" /></p>
+            <p>种子伤害：<stat Name="SeedDamage" /></p>
+            <p>喷射弹量：<stat Name="SpraySeeds" Unit="颗种子" /></p>
+            <p>单发伤害：<stat Name="SlugDamage" /></p>
+            <p>种子积累速度：<stat Name="SpraySeeds" /> 颗，每 <stat Name="AccrualRounds" Unit="回合" /></p>
+            <p>种子数量上限：<stat Name="MaxSeeds" /></p>
+            <p>喷籽者算作步枪。</p>
+            <p>武器精准度：<stat Name="Accuracy" /></p>
+            <p>发射喷籽者时如果不同时发射其他远程武器，种子的穿透值额外 +2。</p>
+          </leveltext>
+    </mutation>
+    <mutation Name="Thick Bark" DisplayName="厚树皮" BearerDescription="树皮覆身者">
+      <description>
+            <p>厚厚的树皮保护着你。</p>
+          </description>
+      <leveltext>
+            <p>护甲值 <stat Name="AV" Filters="signed" /></p>
+            <p>酸抗 <stat Name="AcidResist" Filters="signed" /></p>
+            <p>电抗 <stat Name="ElectricResist" Filters="signed" /></p>
+            <p>无法穿戴躯干护甲。</p>
+          </leveltext>
+    </mutation>
+    <mutation Name="Digestive Juices" DisplayName="消化液" BearerDescription="生有消化液者">
+      <description>
+            <p>你会分泌消化液，因而能够进食、喷吐酸液，并在近战攻击中伤害敌人。</p>
+          </description>
+      <leveltext>
+            <switch Name="LevelMatch">
+              <case Value="raise"><p>喷出的酸液量增加。</p></case>
+            </switch>
+            <p>你可以进食。</p>
+            <p>光合作用产生的淀粉和木质素可用作烹饪菜肴的食材。</p>
+            <p>你的近战攻击命中时，额外造成 <stat Name="LowDamage" /> 至 <stat Name="HighDamage" /> 点酸蚀伤害。</p>
+            <p>你会喷出一小摊咸腥的酸液。</p>
+            <statline Name="Area" DisplayName="区域" />
+            <statline Name="Range" DisplayName="范围" />
+            <statline Name="Cooldown" DisplayName="冷却" />
+          </leveltext>
+    </mutation>
+    <mutation Name="Photosynthesis" DisplayName="光合作用" BearerDescription="绿肤者">
+      <description>
+            <p>你通过吸收阳光来补充自身。</p>
+          </description>
+      <leveltext>
+            <p>你可以晒太阳来代替进餐，获得持续 <stat Name="DurationDay" Unit="天" />的特殊代谢效果。</p>
+            <switch Name="BonusPhysical">
+              <case Value="0" />
+              <default>
+                <p>力量 <stat Name="BonusPhysical" Filters="signed" /></p>
+                <p>敏捷 <stat Name="BonusPhysical" Filters="signed" /></p>
+                <p>坚韧 <stat Name="BonusPhysical" Filters="signed" /></p>
+              </default>
+            </switch>
+            <switch Name="BonusMental">
+              <case Value="0" />
+              <default>
+                <p>智力 <stat Name="BonusMental" Filters="signed" /></p>
+                <p>意志力 <stat Name="BonusMental" Filters="signed" /></p>
+                <p>自我 <stat Name="BonusMental" Filters="signed" /></p>
+              </default>
+            </switch>
+            <switch Name="BonusResist">
+              <case Value="0" />
+              <default>
+                <p>热抗 <stat Name="BonusResist" Filters="signed" /></p>
+                <p>寒抗 <stat Name="BonusResist" Filters="signed" /></p>
+                <p>酸抗 <stat Name="BonusResist" Filters="signed" /></p>
+                <p>电抗 <stat Name="BonusResist" Filters="signed" /></p>
+              </default>
+            </switch>
+            <switch Name="StarchServings">
+              <case Value="0" />
+              <default><p>身处阳光下时，你会积累淀粉和木质素，可用作烹饪菜肴的食材（各自上限 <stat Name="StarchServings" Unit="份" />）。</p></default>
+            </switch>
+            <p>与植被处于同一格时，闪避值 <stat Name="BonusCamoflage" Filters="signed" /></p>
+          </leveltext>
+    </mutation>
+    <mutation Name="Motile Roots" DisplayName="游走根" BearerDescription="生有游走根者">
+      <description>
+            <p>你长着能够行走的游走根。</p>
+          </description>
+      <leveltext></leveltext>
+    </mutation>
+    <mutation Name="Gas Bags" DisplayName="气囊" BearerDescription="生有气囊者">
+      <description>
+            <p>你靠气囊漂浮。</p>
+          </description>
+      <leveltext></leveltext>
+    </mutation>
+  </category>
+<category Name="Mental">
+    <mutation Name="Teleport Others" DisplayName="群体传送" BearerDescription="群体传送者">
+      <description>
+              <p>你将附近的生物传送到附近的随机位置。</p>
+            </description>
+      <leveltext>
+              <p>你周围半径范围内的所有生物和物品都会被传送到该范围内的随机一格。</p>
+              <statline Name="Radius" DisplayName="半径" />
+              <statline Name="Cooldown" Unit="回合" DisplayName="冷却" />
+            </leveltext>
+    </mutation>
+  </category>
+
+</mutations>

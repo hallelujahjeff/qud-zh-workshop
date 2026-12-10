@@ -1,0 +1,450 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 2.0.213 新增或改为原生本地化的字符串；由 local/native213/check_and_apply.py 从审校表生成 -->
+<strings Lang="zh" Encoding="utf-8">
+  <string Context="QudNativeReview Death Message" ID="=target.They= =accidental.if:accidentally= died of asphyxiation =reflected.if:via reflected damage=." Value="=target.name|reviewZhReference|reviewZhWithoutMark==accidental.if:意外==reflected.if:因反弹伤害而=窒息身亡。" QudL10nScoped="true" />
+  <string Context="QudNativeReview Death Message" ID="=target.They= =accidental.if:accidentally= died of asphyxiation =reflected.if:via reflected damage= from =responsible.a.damage.source:long:withTitles=." Value="=target.name|reviewZhReference|reviewZhWithoutMark==accidental.if:意外=因=responsible.a.damage.source:reviewZh:long:withTitles|reviewZhReference|reviewZhWithoutMark=窒息身亡=reflected.if:（反弹伤害）=。" QudL10nScoped="true" />
+  <string Context="QudNativeReview Death Message" ID="=target.It.does:were= =accidental.if:accidentally= disintegrated =reflected.if:via reflected damage=." Value="=target.name|reviewZhReference|reviewZhWithoutMark==accidental.if:意外==reflected.if:因反弹伤害而=灰飞烟灭。" QudL10nScoped="true" />
+  <string Context="QudNativeReview Death Message" ID="=target.It.does:were= =accidental.if:accidentally= disintegrated =reflected.if:via reflected damage= by =responsible.a.damage.source:long:withTitles=." Value="=target.name|reviewZhReference|reviewZhWithoutMark==accidental.if:意外=被=responsible.a.damage.source:reviewZh:long:withTitles|reviewZhReference|reviewZhWithoutMark=打得灰飞烟灭=reflected.if:（反弹伤害）=。" QudL10nScoped="true" />
+  <string Context="QudNativeReview Death Message" ID="=target.They= =accidental.if:accidentally= died of poison =reflected.if:via reflected damage=." Value="=target.name|reviewZhReference|reviewZhWithoutMark==accidental.if:意外==reflected.if:因反弹伤害而=中毒身亡。" QudL10nScoped="true" />
+  <string Context="QudNativeReview Death Message" ID="=target.They= =accidental.if:accidentally= died of poison =reflected.if:via reflected damage= from =responsible.a.damage.source:long:withTitles=." Value="=target.name|reviewZhReference|reviewZhWithoutMark==accidental.if:意外=因=responsible.a.damage.source:reviewZh:long:withTitles|reviewZhReference|reviewZhWithoutMark=中毒身亡=reflected.if:（反弹伤害）=。" QudL10nScoped="true" />
+  <string Context="QudNativeReview Death Message" ID="=target.It.does:were= slammed =intoWalls#totalWalls= by =attacker.a.name:single=." Value="=target.name|reviewZhReference|reviewZhWithoutMark=被=attacker.name:single|reviewZhReference|reviewZhWithoutMark=猛击=intoWalls#totalWalls=致死。" QudL10nScoped="true" />
+  <string Context="QudNativeReview Death Message" ID="=target.It.does:were= slammed =intoWalls#totalWalls= by =attacker.a.name:single= with =weapon.a.name:single=." Value="=target.name|reviewZhReference|reviewZhWithoutMark=被=attacker.name:single|reviewZhReference|reviewZhWithoutMark=用=weapon.name:single|reviewZhReference|reviewZhWithoutMark=猛击=intoWalls#totalWalls=致死。" QudL10nScoped="true" />
+  <string Context="" ID="..." Value="……" QudL10nScoped="true" QudNativeContextless="true" />
+  <string Context="Conversation Resheph.Wakes4.Text" ID="............................." Value="…………………………" QudL10nScoped="true" />
+  <string Context="Conversation Resheph.EndCovenantGritGateGemaraAccess.Text" ID="............................................." Value="…………………………………………" QudL10nScoped="true" />
+  <string Context="Conversation Resheph.EndCovenantMeGemaraAccess.Text" ID="............................................." Value="…………………………………………" QudL10nScoped="true" />
+  <string Context="Conversation Resheph.EndCovenantGritGateGemaraAccessResigned.Text" ID="............................................." Value="…………………………………………" QudL10nScoped="true" />
+  <string Context="Conversation Resheph.EndCovenantMeGemaraAccessResigned.Text" ID="............................................." Value="…………………………………………" QudL10nScoped="true" />
+  <string Context="Conversation Resheph.ReshephUltra.Text" ID="............................................." Value="…………………………………………" QudL10nScoped="true" />
+  <string Context="Conversation Resheph.ReshephMoved.Text" ID="............................................." Value="…………………………………………" QudL10nScoped="true" />
+  <string Context="Conversation BaseConversation.WaterRitualChoice..Text7" ID="????" Value="？？？？" QudL10nScoped="true" />
+  <string Context="Conversation ConsortiumGlowpad.Start.EndChoice.Text" ID="!!!!?" Value="！！！！？" QudL10nScoped="true" />
+  <string Context="Conversation Neek.Start3.Text" ID=".............................................." Value="…………………………………………" QudL10nScoped="true" />
+  <string Context="Conversation Crowsong.Dots.Text" ID="......" Value="……" QudL10nScoped="true" />
+  <string Context="Conversation Crowsong.Dots.WelcomeChoice.Text" ID="......" Value="……" QudL10nScoped="true" />
+  <string Context="Conversation Indrix.Start.EndChoice.Text" ID="!" Value="！" QudL10nScoped="true" />
+  <string Context="Conversation Indrix.Pariah2.EndChoice.Text" ID="!" Value="！" QudL10nScoped="true" />
+  <string Context="Conversation Meyehind.Demand.EndChoice.Text" ID="...?" Value="……？" QudL10nScoped="true" />
+  <string Context="Conversation Liihart.Start.Text" ID="................................" Value="………………………………" QudL10nScoped="true" />
+  <string Context="Conversation Liihart.Start2.Text" ID="...." Value="……" QudL10nScoped="true" />
+  <string Context="Conversation Liihart.Start5.Text" ID=".................." Value="………………" QudL10nScoped="true" />
+  <string Context="Conversation Liihart.StoneQuery.Text" ID="....." Value="……" QudL10nScoped="true" />
+  <string Context="Conversation ImperialBiographer.DoThat2.Text" ID="..................................." Value="………………………………" QudL10nScoped="true" />
+  <string Context="Conversation ImperialBiographer.DoThat3.Text" ID="..................................." Value="………………………………" QudL10nScoped="true" />
+  <string Context="Conversation ImperialBiographer.DoThat5.Text" ID="..................................." Value="………………………………" QudL10nScoped="true" />
+  <string Context="Conversation ImperialBiographer.DoThat6.Text" ID="..................................." Value="………………………………" QudL10nScoped="true" />
+  <string Context="Conversation ImperialBiographer.DoThatResheph2.Text" ID="..................................." Value="………………………………" QudL10nScoped="true" />
+  <string Context="Conversation ImperialBiographer.DoThatResheph3.Text" ID="..................................." Value="………………………………" QudL10nScoped="true" />
+  <string Context="Conversation ImperialBiographer.DoThatResheph5.Text" ID="..................................." Value="………………………………" QudL10nScoped="true" />
+  <string Context="Conversation ImperialBiographer.DoThat6Resheph.Text" ID="..................................." Value="………………………………" QudL10nScoped="true" />
+  <string Context="Conversation Mak.Founder.StartChoice.Text" ID="I've something else to ask." Value="我还有别的事要问。" QudL10nScoped="true" />
+  <string Context="Conversation DynamicVillageMayor.Welcome.Text" ID="Welcome to the village of =village.name=, =spice.commonPhrases.adventurer.!random=" Value="欢迎来到=village.name=，=spice:nativeTemplateReview.commonPhrases.adventurer.!random=。" QudL10nScoped="true" />
+  <string Context="Conversation Tikva.KilledTau.Text" ID="{{emote|*the sound of the chime rings querulous and faint, its light flickering.*}}&#10;&#10;Please... no..." Value="{{emote|*钟声低弱，透着哀怨，光芒忽明忽暗。*}}&#10;&#10;求你……不要……" QudL10nScoped="true" />
+  <string Context="" ID="The Diaspora DLC needs to be installed to use this early access version of Caves of Qud." Value="需要安装 Diaspora DLC 才能运行此《卡德洞窟》抢先体验版。" QudL10nScoped="true" QudNativeContextless="true" />
+  <string Context="AbilityManagerLine no quickkey available for =key= for this ability" ID="none" Value="无" QudL10nScoped="true" />
+  <string Context="SaveManagment - Pre-Diaspora Upgrade Warning" ID="This saved game appears to be from a pre-Diaspora version of the base game (=gameVersion=). Before you upgrade it, {{W|we recommend manually backing your original copy first.}} To get all the Diaspora features, you will need to start a new game.&#10;&#10;Would you like to continue with the upgrade anyway?" Value="此存档似乎来自 Diaspora 之前的本体版本（=gameVersion=）。升级前，{{W|建议先手动备份原存档。}}要体验 Diaspora 的全部内容，需要开始新游戏。&#10;&#10;仍要继续升级吗？" QudL10nScoped="true" />
+  <string Context="CharacterStatusScreen classtext line" ID="=subject.genotypeSubtype=" Value="=subject.genotypeSubtype=" QudL10nScoped="true" />
+  <string Context="HistoricEvent MeetFaction tombInscription" ID="Let us =spice:commonPhrases.remember.!random= the =yearName=, when, =prefix=, =spice.entity:name= =spice:commonPhrases.conquered.!random= =newLocation= and =spice:commonPhrases.tamed.!random= the =spice:commonPhrases.wild.!random= =faction.name= who lived there. To =spice:commonPhrases.demonstrate.!random= =spice.entity:possessivePronoun= =spice:commonPhrases.wisdom.!random= to them, =spice.entity:subjectPronoun= =professionAction=." Value="让我们=spice:nativeTemplateReview.commonPhrases.remember.!random==yearName=：那一年，=prefix=，=spice.entity:name==spice:nativeTemplateReview.commonPhrases.conquered.!random==newLocation=，=spice:nativeTemplateReview.commonPhrases.tamed.!random=居住在那里的=spice:nativeTemplateReview.commonPhrases.wild.!random=的=faction.name=。为了向他们=spice:nativeTemplateReview.commonPhrases.demonstrate.!random=自己的=spice:nativeTemplateReview.commonPhrases.wisdom.!random=，=spice.entity:name==professionAction=。" QudL10nScoped="true" />
+  <string Context="HistoricEvent ImportedFoodOrDrink specialDishName" ID="=spice:villages.food.specialDishNames.!random|title=" Value="=spice:nativeTemplateReview.villages.food.specialDishNames.!random=" QudL10nScoped="true" />
+  <string Context="HistoricEvent NewGovernment profaneThing" ID="those who =spice:commonPhrases.profane.!random= the king" Value="=spice:nativeTemplateReview.commonPhrases.profane.!random=国王的人" QudL10nScoped="true" />
+  <string Context="HistoricEvent NewGovernment profaneThing" ID="those who =spice:commonPhrases.profane.!random= the queen" Value="=spice:nativeTemplateReview.commonPhrases.profane.!random=女王的人" QudL10nScoped="true" />
+  <string Context="Core Quit Prompt" ID="QUIT" Value="退出" QudL10nScoped="true" />
+  <string Context="Genotype Category Chargen Info" ID="=glyph:ChargenBullet= =line=" Value="=glyph:ChargenBullet= =line=" QudL10nScoped="true" />
+  <string Context="" ID="Choose Genotype" Value="选择基因型" QudL10nScoped="true" QudNativeContextless="true" />
+  <string Context="" ID="{{W|character creation}}" Value="{{W|创建角色}}" QudL10nScoped="true" QudNativeContextless="true" />
+  <string Context="" ID="Minimum =minimum= from {{important|=genotype=}} =noun=" Value="最低 =minimum=（来自{{important|=genotype=}}=noun=）" QudL10nScoped="true" QudNativeContextless="true" />
+  <string Context="Chargen Genotype Stat Bonus Source Description" ID="{{important|=genotype=}} =noun=" Value="{{important|=genotype=}}=noun=" QudL10nScoped="true" />
+  <string Context="Chargen Genotype Breadcrumb" ID="Choose =genotype=" Value="选择=genotype=" QudL10nScoped="true" />
+  <string Context="" ID=":choose =genotype|lower=:" Value="：选择=genotype|lower=：" QudL10nScoped="true" QudNativeContextless="true" />
+  <string Context="" ID="choose locomotive mode" Value="选择移动方式" QudL10nScoped="true" QudNativeContextless="true" />
+  <string Context="" ID="locomotion" Value="移动方式" QudL10nScoped="true" QudNativeContextless="true" />
+  <string Context="" ID=":=locomotiontitle=:" Value="：=locomotiontitle=：" QudL10nScoped="true" QudNativeContextless="true" />
+  <string Context="ApplyIberTraits Custom Chargen - Swimming" ID="Suffers no movement penalty for swimming" Value="游泳时没有移动惩罚" QudL10nScoped="true" />
+  <string Context="ApplyIberTraits Custom Chargen - Maneuvers" ID="Can sprint and charge in deep water" Value="可以在深水中疾跑和冲锋" QudL10nScoped="true" />
+  <string Context="Trait Forelegged" ID="=glyph:ChargenBullet= Forelegged: Armor worn on the forefeet averages its AV and DV separately from armor worn on the hindfeet." Value="=glyph:ChargenBullet= 前肢足：前足所穿护甲的护甲值和闪避值与后足护甲分开取平均值。" QudL10nScoped="true" />
+  <string Context="Subtype CombinedName Default" ID="=genotype= =subtype=" Value="=genotype==subtype=" QudL10nScoped="true" />
+  <string Context="Chargen Subtype Stat Minimum Info" ID="=glyph:ChargenBullet= minimum =min= =stat.Title=" Value="=glyph:ChargenBullet= =stat.Title=下限=min=" QudL10nScoped="true" />
+  <string Context="Chargen Subtype Stat Maximum Info" ID="=glyph:ChargenBullet= maximum =max= =stat.Title=" Value="=glyph:ChargenBullet= =stat.Title=上限=max=" QudL10nScoped="true" />
+  <string Context="Chargen Subtype Stat Bonus Info" ID="=glyph:ChargenBullet= =bonus.signed= =stat.Title=" Value="=glyph:ChargenBullet= =stat.Title= =bonus.signed=" QudL10nScoped="true" />
+  <string Context="PickTarget Radius Bar EntireMap" ID="entire map" Value="整张地图" QudL10nScoped="true" />
+  <string Context="PickTarget Radius Bar Radius" ID="radius =radius|color:C=" Value="半径 =radius|color:C=" QudL10nScoped="true" />
+  <string Context="PickTarget Radius Bar Resize" ID="=commandKey:V Negative= smaller  =commandKey:V Positive= larger" Value="=commandKey:V Negative= 缩小  =commandKey:V Positive= 放大" QudL10nScoped="true" />
+  <string Context="Skill UI Console Expanded" ID="[-] " Value="[-] " QudL10nScoped="true" />
+  <string Context="Skill UI Console Collapsed" ID="[+] " Value="[+] " QudL10nScoped="true" />
+  <string Context="BuyRandomMutation IrritableGenome" ID="=subject.The.name's= irritable genome acts up." Value="=subject.name=的易怒基因组发作了。" QudL10nScoped="true" />
+  <string Context="BuyRandomMutation Gain Mutation" ID="=subject.Does:gain= gain =mutation.name=!" Value="=subject.name=获得了=mutation.name=！" QudL10nScoped="true" />
+  <string Context="Tinkering MissingLiquid" ID="=required.Cardinal.things:dram= of =liquid.name= =required.isplural:are:is= required, but you =amount.sign:::only= have =amount=!" Value="需要=required=打兰=liquid.name=，但你=amount.sign:::仅=有=amount=打兰！" QudL10nScoped="true" />
+  <string Context="GenotypeReputationModule Origin" ID="=reputation.signed= reputation with =faction.formattedName=." Value="与=faction.formattedName=的声望=reputation.signed=。" QudL10nScoped="true" />
+  <string Context="FindASpecificItemDynamicQuestTemplate locate step text" ID="Locate =item.the.name:includeAdjunctNoun|strip= at =deliveryTarget|initLowerIfArticle=." Value="前往=deliveryTarget=，寻找=item.name:includeAdjunctNoun|strip=。" QudL10nScoped="true" />
+  <string Context="InteractWithAnObjectDynamicQuestTemplate complete option" ID="I =verb.pastTense= =item.the.basename|strip=." Value="我已=verb|reviewZhQuestVerb:completed==item.basename|strip==verb|reviewZhQuestVerb:completed:suffix=。" QudL10nScoped="true" />
+  <string Context="InteractWithAnObjectDynamicQuestTemplate incomplete option" ID="I haven't =verb.pastParticiple= =item.the.basename|strip= yet." Value="我还没=verb|reviewZhQuestVerb==item.basename|strip==verb|reviewZhQuestVerb:suffix=。" QudL10nScoped="true" />
+  <string Context="DimensionManager faction.dimensionName" ID="the =spice:extradimensional.dimensionNames.!random|title=" Value="=spice:extradimensional.dimensionNames.!random=" QudL10nScoped="true" />
+  <string Context="DimensionManager dimension.name" ID="the =spice:extradimensional.dimensionNames.!random|title=" Value="=spice:extradimensional.dimensionNames.!random=" QudL10nScoped="true" />
+  <string Context="CanTravelEvent Burning Denial" ID="You cannot go to the world map while you are on fire." Value="身上着火时无法前往世界地图。" QudL10nScoped="true" />
+  <string Context="Firefighting Can't Reach" ID="You cannot reach =object.the.name:withTitles=!" Value="你够不到=object.name:withTitles=！" QudL10nScoped="true" />
+  <string Context="Firefighting Rolls On Ground" ID="=subject.Does:roll= on the ground!" Value="=subject.name=在地上打滚！" QudL10nScoped="true" />
+  <string Context="Firefighting Dodge Fail" ID="=subject.Does:try= to beat at the flames on =object.the.name=, but =object.it.does:dodge=!" Value="=subject.name=想拍灭=object.name=身上的火，可=object.name=躲开了！" QudL10nScoped="true" />
+  <string Context="Firefighting Phase Difference" ID="=subject.Does:try= to beat at the flames on =object.the.name=, but =subject.their= =hands.name= pass through =object.them=!" Value="=subject.name=想拍灭=object.name=身上的火，可伸出的=hands.name|reviewZhBodySlot=从对方身上穿了过去！" QudL10nScoped="true" />
+  <string Context="Firefighting No Hands" ID="You have no hands to beat at the flames with!" Value="你没有手，无法拍灭火焰！" QudL10nScoped="true" />
+  <string Context="Firefighting No Hands - Flying" ID="You have no hands to beat at the flames with, and cannot roll on the ground because you are flying!" Value="你没有手，无法拍灭火焰，而且你正在飞行，无法就地打滚！" QudL10nScoped="true" />
+  <string Context="Firefighting No Hands - Different Phase" ID="You have no hands to beat at the flames with, and cannot roll on the ground because you are phased out!" Value="你没有手，无法拍灭火焰，而且你处于相位之外，无法就地打滚！" QudL10nScoped="true" />
+  <string Context="Firefighting No Hands, Roll On Ground Confirmation" ID="You have no hands to beat at the flames with. Do you want to roll on the ground to try to put them out?" Value="你没有手，无法拍灭火焰。要在地上打滚试着灭火吗？" QudL10nScoped="true" />
+  <string Context="Firefighting Rolling On the Ground" ID="=subject.Does:roll= on the ground!" Value="=subject.name=在地上打滚！" QudL10nScoped="true" />
+  <string Context="Asleep Effect WakeSleeper SleepMode Message Log" ID="=subject.Does:press= =object.the.name's:withTitles= activation panel." Value="=subject.name=按下了=object.name:withTitles=的启动面板。" QudL10nScoped="true" />
+  <string Context="CookingDomainSpecial_UnitSlogTransform Description - Unknown rolls" ID="?????" Value="？？？？？" QudL10nScoped="true" />
+  <string Context="CookingDomainSpecial_UnitCrystalTransform Description - Unknow rolls" ID="?????" Value="？？？？？" QudL10nScoped="true" />
+  <string Context="Rooted Apply" ID="=subject.Does:take= root." Value="=subject.name=扎下了根。" QudL10nScoped="true" />
+  <string Context="Rooted Remove" ID="=subject.Does:unroot=." Value="=subject.name=拔起了根。" QudL10nScoped="true" />
+  <string Context="Shrunken Effect DisplayName" ID="{{c|shrunken}}" Value="{{c|缩小}}" QudL10nScoped="true" />
+  <string Context="Shrunken Effect Wall" ID="Shrunken: can be walked over and seen over." Value="缩小：可以从上面走过，也不会遮挡视线。" QudL10nScoped="true" />
+  <string Context="Shrunken Effect Item" ID="Shrunken" Value="缩小" QudL10nScoped="true" />
+  <string Context="Shrunken Effect Gigantic" ID="No longer gigantic. -75% Strength&#10;+25% Agility&#10;-25% move speed" Value="不再巨型。力量 -75%&#10;敏捷 +25%&#10;移动速度 -25%" QudL10nScoped="true" />
+  <string Context="Shrunken Effect" ID="Shrunken -75% Strength&#10;+25% Agility&#10;-25% move speed" Value="缩小 力量 -75%&#10;敏捷 +25%&#10;移动速度 -25%" QudL10nScoped="true" />
+  <string Context="Shrunken Effect Apply" ID="=subject.Does:shrink=!" Value="=subject.name=缩小了！" QudL10nScoped="true" />
+  <string Context="Shrunken Effect Remove" ID="=subject.Does:return= to =subject.its= normal size." Value="=subject.name=恢复了原本的大小。" QudL10nScoped="true" />
+  <string Context="" ID="=subject.Does:lose= interest in =object.the.name=." Value="=subject.name=对=object.name=失去了兴趣。" QudL10nScoped="true" QudNativeContextless="true" />
+  <string Context="AutogetBlacklist StopAutogettingItem Announcement" ID="You will no longer autoget any type of =object.name:single=." Value="你将停止自动拾取任何种类的=object.name:single=。" QudL10nScoped="true" />
+  <string Context="AutogetBlacklist ResumeAutogettingItem Announcement" ID="You will now autoget =object.pluralName:single= again." Value="你现在会再次自动拾取=object.name:single=。" QudL10nScoped="true" />
+  <string Context="RandomAltarBaetyl Journal Accomplishment Gospel/Mural" ID="While leading a small army through =zone.prosaic=, =name= demanded that a local baetyl use its powers to transmute =demand= into =reward|lower=." Value="=name=率领一支小军队途经=zone.prosaic=时，命当地一座拜提尔施展神力，把=demand=变成=reward=。" QudL10nScoped="true" />
+  <string Context="RandomAltarBaetyl" ID="I ACCEPT YOUR OFFERING!&#10;&#10;=subject.Does:give:withTitles= you =reward=!" Value="我接受你的供奉！&#10;&#10;=subject.name:withTitles=赐予你=reward=！" QudL10nScoped="true" />
+  <string Context="AlgalHairTangle GetShortDescriptionEvent" ID="There is a =chance=% chance when hit by a melee attack that the attack is absorbed by the tangle with no damage." Value="受到近战攻击时，有=chance=% 的几率由缠结吸收该次攻击，不受伤害。" QudL10nScoped="true" />
+  <string Context="AlgalHairTangle Caught with a weapon" ID="=subject.The.name's= =weapon.name= =weapon.verb:get= caught in =object.the.name's= =tangle.name=! =weapon.It.does:fail= to harm =object.objective=." Value="=subject.name=的=weapon.name=被=object.name=的=tangle.name=缠住了！没能伤到=object.name=。" QudL10nScoped="true" />
+  <string Context="AlgalHairTangle Caught without a weapon" ID="=subject.The.name's= attack gets caught in =object.the.name's= =tangle.name=! It fails to harm =object.objective=." Value="=subject.name=的攻击被=object.name=的=tangle.name=缠住了！没能伤到对方。" QudL10nScoped="true" />
+  <string Context="AlgalHairTangle Disarmed Message" ID="=subject.Does:lose= grip of =subject.its.item#weapon= in =object.the.name's= =tangle.name=! =object.Does:recover= =weapon.the.name=." Value="=subject.name=的=weapon.name=被=object.name=的=tangle.name=缠得脱了手！=object.name=把=weapon.name=收入囊中。" QudL10nScoped="true" />
+  <string Context="AlgalHairTangle Disarmed Not Recovered Message" ID="=subject.Does:lose= grip of =subject.its.item#weapon= in =object.the.name's= =tangle.name=!" Value="=subject.name=的=weapon.name=被=object.name=的=tangle.name=缠得脱了手！" QudL10nScoped="true" />
+  <string Context="JollyWalkers New Friend" ID="The jolly befriend =object.a.name=!" Value="欢步者们与=object.name=结为了朋友！" QudL10nScoped="true" />
+  <string Context="mutation sea breath ability name" ID="Release Sea Breath" Value="呼出海息" QudL10nScoped="true" />
+  <string Context="" ID="=subject.Does:stop= releasing =gas.name=." Value="=subject.name=不再释放=gas.name=。" QudL10nScoped="true" QudNativeContextless="true" />
+  <string Context="" ID="=subject.Does:start= releasing =gas.name=." Value="=subject.name=开始释放=gas.name=。" QudL10nScoped="true" QudNativeContextless="true" />
+  <string Context="TreasureGrass Grab Target" ID="Grab Target" Value="抓取目标" QudL10nScoped="true" />
+  <string Context="treasure grass grabbed" ID="grabbed" Value="被擒住" QudL10nScoped="true" />
+  <string Context="treasure grass by" ID="by" Value="by" QudL10nScoped="true" />
+  <string Context="Treasure grass takes hold of" ID="=subject.T= =verb:take= hold of =object.t= too." Value="=subject.name=也缠住了=object.name=。" QudL10nScoped="true" />
+  <string Context="TreasureGrass before projectile hit" ID="=subject.T= =verb:part= in half and =object.t= passes through harmlessly." Value="=subject.name=从中间分开，=object.name=毫发无伤地穿了过去。" QudL10nScoped="true" />
+  <string Context="GivesRep DeathCurse Accomplishment" ID="You slew your bonded kith =object.refname:withIndefiniteArticle:withTitles=, violating the covenant of the water ritual and earning the enmity of all." Value="你杀死了结契的水亲=object.refname:withTitles=，违背了水礼的盟约，招来众人的敌视。" QudL10nScoped="true" />
+  <string Context="GivesRep DeathCurse Mural Text" ID="Blasphemously, the traitor =object.refname:withIndefiniteArticle:withTitles= attacked =name=, =object.its= water-sib, and =name= was forced to slay =object.them=. Deep in grief, =name= wept for one year." Value="亵渎盟约的叛徒=object.refname:withTitles=袭击了结契的水亲=name=。=name=迫不得已杀死了对方，悲痛难抑，整整哭了一年。" QudL10nScoped="true" />
+  <string Context="GivesRep DeathCurse Gospel Text" ID="In the month of =month= of =year=, =name= was challenged by =spice:commonPhrases.pretender.!random|article= to a duel over the rights of =mostLikedFaction.formattedName=. =name= won and murdered the pretender before tragically realizing =spice:pronouns.subject.!random= was =player.possessiveAdjective= water-sib." Value="=year==month=月，一名=spice:nativeTemplateReview.commonPhrases.pretender.!random=向=name=发起挑战，要以决斗裁定=mostLikedFaction.formattedName=的权利。=name=胜出并杀死了挑战者，却在事后才惊觉，对方竟是自己的水亲。" QudL10nScoped="true" />
+  <string Context="GivesRep Death Accomplishment" ID="You slew =object.refname:withIndefiniteArticle:withTitles=." Value="你杀死了=object.refname:withTitles=。" QudL10nScoped="true" />
+  <string Context="GivesRep Death Mural Text" ID="In the month of =month= of =year=, brave =name= slew =spice:commonPhrases.odious.!random= =object.refname:withIndefiniteArticle:withTitles= in single combat." Value="=year==month=月，勇敢的=name=在决斗中杀死了=spice:nativeTemplateReview.commonPhrases.odious.!random=的=object.refname:withTitles=。" QudL10nScoped="true" />
+  <string Context="GivesRep Death Gospel Text" ID="In the month of =month= of =year=, =name= was challenged by =spice:commonPhrases.pretender.!random|article= to a duel over the rights of =mostLikedFaction.formattedName=. =name= won and murdered the pretender =spice:elements.$domain.murdermethods.!random=." Value="=year==month=月，一名=spice:nativeTemplateReview.commonPhrases.pretender.!random=向=name=发起挑战，要以决斗裁定=mostLikedFaction.formattedName=的权利。=name=胜出，以「=spice:nativeTemplateReview.elements.$domain.murdermethods.!random=」一法杀死了挑战者。" QudL10nScoped="true" />
+  <string Context="Grabber Default StuckPreposition" ID="by" Value="by" QudL10nScoped="true" />
+  <string Context="HydrationStage Tumescent" ID="Tumescent" Value="水分过量" QudL10nScoped="true" />
+  <string Context="HydrationStage Quenched" ID="Quenched" Value="已解渴" QudL10nScoped="true" />
+  <string Context="HydrationStage Thirsty" ID="Thirsty" Value="口渴" QudL10nScoped="true" />
+  <string Context="HydrationStage Parched" ID="Parched" Value="焦渴" QudL10nScoped="true" />
+  <string Context="HydrationStage Dehydrated" ID="Dehydrated" Value="脱水" QudL10nScoped="true" />
+  <string Context="InventoryAbilitySystem Delete custom ability" ID="Delete custom ability" Value="删除自定义能力" QudL10nScoped="true" />
+  <string Context="LevelAttributesGain" ID="=subject.They= =subject.ternaryVerb#positive:gain:lose:afterpronoun= {{rules|=value=}} to each attribute" Value="=subject.name=的每项属性都=positive.if:增加:减少=了 {{rules|=value=}} 点。" QudL10nScoped="true" />
+  <string Context="LevelStatGain" ID="=subject.They= =subject.ternaryVerb#positive:gain:lose:afterpronoun= {{rules|=value=}} =stat=" Value="=subject.name=的=stat==positive.if:增加:减少=了 {{rules|=value=}} 点。" QudL10nScoped="true" />
+  <string Context="LevelMutationGain" ID="=subject.They= =subject.ternaryVerb#positive:gain:lose:afterpronoun= {{rules|=value=}} =value.pluralize:rank= of =mutation=" Value="=subject.name=的=mutation==positive.if:提升:降低=了 {{rules|=value=}} 级。" QudL10nScoped="true" />
+  <string Context="LevelAttributeGain" ID="=subject.They= =subject.ternaryVerb#positive:gain:lose:afterpronoun= {{rules|=value=}} =attribute=" Value="=subject.name=的=attribute==positive.if:增加:减少=了 {{rules|=value=}} 点。" QudL10nScoped="true" />
+  <string Context="NutritionStage Sated" ID="Sated" Value="饱足" QudL10nScoped="true" />
+  <string Context="NutritionStage Hungry" ID="Hungry" Value="饥饿" QudL10nScoped="true" />
+  <string Context="NutritionStage Famished" ID="Famished" Value="极度饥饿" QudL10nScoped="true" />
+  <string Context="CyberneticsDomecast ActiveAbility Name" ID="Change Domecast Orientation" Value="调整穹投方向" QudL10nScoped="true" />
+  <string Context="CyberneticsDomecast Short Description Postfix" ID="The antenna is oriented for =eastWestMode.if:east/west:north/south= scanning." Value="天线当前设为=eastWestMode.if:东西:南北=向扫描。" QudL10nScoped="true" />
+  <string Context="CyberneticsDomecast Location Revealed" ID="By astronomical calculation, you discover =mapNote.text= =dir.to.the.direction=!" Value="经过天文推算，你发现=mapNote.text=位于=dir.direction.expanded=边！" QudL10nScoped="true" />
+  <string Context="CyberneticsDomecast Select Orientation Popup Title" ID="Select Orientation" Value="选择朝向" QudL10nScoped="true" />
+  <string Context="CyberneticsDomecast Select Orientation Popup Description" ID="Choose an orientation for the Domecast antenna" Value="为穹投天线选择朝向" QudL10nScoped="true" />
+  <string Context="CyberneticsDomecast Select Orientation Option" ID="North/South" Value="南北向" QudL10nScoped="true" />
+  <string Context="CyberneticsDomecast Select Orientation Option" ID="East/West" Value="东西向" QudL10nScoped="true" />
+  <string Context="Mutated Ape Taunt Ability" ID="Taunt" Value="嘲弄" QudL10nScoped="true" />
+  <string Context="MutatedApe Taunt Activate" ID="=subject.Does:beat= =subject.their= chest and =subject.verb:taunt= =subject.their= opponents!" Value="=subject.name=捶打胸膛，嘲弄对手！" QudL10nScoped="true" />
+  <string Context="MutatedApe Taunt Success" ID="=object.Does:rush= =subject.the.name= in rage!" Value="=object.name=怒气冲冲地扑向=subject.name=！" QudL10nScoped="true" />
+  <string Context="MutatedApeTaunted DisplayName" ID="{{R|taunted}}" Value="{{R|被嘲弄}}" QudL10nScoped="true" />
+  <string Context="MutatedBear Maul Activate" ID="=subject.Does:maul= =object.the.name= and =object.they= =object.verb:remain:afterpronoun= prone." Value="=subject.name=撕扯=object.name=，对方依旧倒地不起。" QudL10nScoped="true" />
+  <string Context="MutatedBear Roar Ability" ID="Roar" Value="咆哮" QudL10nScoped="true" />
+  <string Context="MutatedBear Roar Activate" ID="=subject.Does:roar= ferociously!" Value="=subject.name=凶猛地咆哮！" QudL10nScoped="true" />
+  <string Context="Mutated Bush Trim Ability" ID="Trim Self" Value="修剪自己" QudL10nScoped="true" />
+  <string Context="Trim Nearby Hostiles" ID="You can't do that with hostile creatures nearby." Value="附近有敌对生物，你没法这么做。" QudL10nScoped="true" />
+  <string Context="Trim Pick Faction None" ID="none" Value="无" QudL10nScoped="true" />
+  <string Context="Trim Pick Faction Title" ID="Choose a faction to look like." Value="选择要扮成哪个派系的模样。" QudL10nScoped="true" />
+  <string Context="Trim Pick Faction Success" ID="=subject.Does:trim= into a shape pleasing to =faction.formattedName=." Value="=subject.name=把自己修剪成=faction.formattedName=喜欢的模样。" QudL10nScoped="true" />
+  <string Context="MutatedBush Hide LostTarget" ID="=object.The.name= loses track of =subject.the.name=." Value="=object.name=跟丢了=subject.name=。" QudL10nScoped="true" />
+  <string Context="Mutated Chameleon Camouflage Ability" ID="Camouflage" Value="伪装色" QudL10nScoped="true" />
+  <string Context="Chameleon Camouflage Olfactory" ID="=object.Does:sniff= =subject.the.name= out!" Value="=object.name=嗅出了=subject.name=！" QudL10nScoped="true" />
+  <string Context="Chameleon Camouflage Auditory" ID="=object.Does:hear= =subject.the.name= move!" Value="=object.name=听到了=subject.name=的动静！" QudL10nScoped="true" />
+  <string Context="Mutated Crab Trash Scoop Success" ID="=subject.Does:rifle= through =object.the.name=, and find =item.a.name=." Value="=subject.name=翻找了=object.name=，发现了=item.name=。" QudL10nScoped="true" />
+  <string Context="Mutated Dog Growl Ability" ID="Growl" Value="低吼" QudL10nScoped="true" />
+  <string Context="Mutated Dog Growl Limit" ID="=subject.They= can now subdue up to {{rules|=value=}} creatures by growling" Value="=subject.name=现在最多可以靠低吼收服 {{rules|=value=}} 只生物" QudL10nScoped="true" />
+  <string Context="Growl Target Picker Title" ID="Growl" Value="低吼" QudL10nScoped="true" />
+  <string Context="Growl Select Target" ID="Who would you like to growl at?" Value="你想对谁低吼？" QudL10nScoped="true" />
+  <string Context="Growl Fail Target Self" ID="You can't growl at =subject.itself=!" Value="你不能对自己低吼！" QudL10nScoped="true" />
+  <string Context="Growl Dismiss" ID="You scare =object.the.name= away with your growl. =object.They= will no longer follow you." Value="你一声低吼，把=object.name=吓跑了。对方不会再追随你。" QudL10nScoped="true" />
+  <string Context="Growl Fail NoPenetration" ID="=object.Does:are= unconvinced by your growls." Value="=object.name=不为你的低吼所动。" QudL10nScoped="true" />
+  <string Context="Growl Fail MaxCanines" ID="You are already at your maximum number of canine followers." Value="你的犬类追随者已达上限。" QudL10nScoped="true" />
+  <string Context="Growl Success" ID="=subject.Does:subdue= =object.the.name= into joining =subject.them=." Value="=subject.name=用低吼收服了=object.name=，令其加入自己的队伍。" QudL10nScoped="true" />
+  <string Context="Mutated Equine Kick Ability" ID="Kick" Value="踢击" QudL10nScoped="true" />
+  <string Context="MutatedEquine GetRunningBehavior Ability Name" ID="Gallop" Value="疾驰" QudL10nScoped="true" />
+  <string Context="MutatedEquine GetRunningBehavior Verb" ID="gallop" Value="疾驰" QudL10nScoped="true" />
+  <string Context="MutatedEquine GetRunningBehavior DisplayName" ID="{{G|galloping}}" Value="{{G|疾驰中}}" QudL10nScoped="true" />
+  <string Context="MutatedEquine GetRunningBehavior MessageName" ID="galloping" Value="疾驰" QudL10nScoped="true" />
+  <string Context="MutatedEquine Kick NoHindWeapon" ID="You do not have anything to kick with." Value="你没有能用来踢的部位。" QudL10nScoped="true" />
+  <string Context="Kick Target Picker Title" ID="Kick" Value="踢击" QudL10nScoped="true" />
+  <string Context="MutatedEquine Galloping Trample Success" ID="=subject.Does:trample= =object.the.name= out of =subject.their= way." Value="=subject.name=把挡路的=object.name=踩到了一旁。" QudL10nScoped="true" />
+  <string Context="MutatedEquine Galloping Trample Failure" ID="=subject.Does:are= stopped short by =object.a.name=." Value="=subject.name=被=object.name=挡住了去路。" QudL10nScoped="true" />
+  <string Context="" ID="Mutated Frog" Value="变异蛙" QudL10nScoped="true" QudNativeContextless="true" />
+  <string Context="Mutated Frog Jump Range" ID="=subject.They= gain {{rules|=value=}} jump distance" Value="=subject.name=的跳跃距离增加 {{rules|=value=}}" QudL10nScoped="true" />
+  <string Context="MutatedPlant NoCook" ID="You cannot eat food." Value="你无法进食。" QudL10nScoped="true" />
+  <string Context="MutatedPlant NoDigest" ID="You cannot digest food." Value="你无法消化食物。" QudL10nScoped="true" />
+  <string Context="" ID="=subject.Does:begin= to put out a new growth!" Value="=subject.name=开始萌发新的部位！" QudL10nScoped="true" QudNativeContextless="true" />
+  <string Context="MutatedPlant GrowLimb Parent Option" ID="=parent.ordinalName=&#10;{{G|=count.things:growth= available}}" Value="=parent.ordinalName:reviewZh=&#10;{{G|还可生长 =count= 处}}" QudL10nScoped="true" />
+  <string Context="MutatedPlant GrowLimb Parent Title" ID="Choose new growth to put out" Value="选择要长出的新部位" QudL10nScoped="true" />
+  <string Context="MutatedPlant GrowLimb Child Disambiguation" ID="=originalType.name=" Value="=originalType.name|reviewZhBodySlot=" QudL10nScoped="true" />
+  <string Context="MutatedPlant GrowLimb Child Option" ID="{{G|=childType.name= =disambiguation|addParens=}}" Value="{{G|=childType.name|reviewZhBodySlot==disambiguation|wrap:（:）=}}" QudL10nScoped="true" />
+  <string Context="MutatedPlant GrowLimb Child Title" ID="Choose new growth to put out - =parent.name=" Value="选择要长出的新部位 - =parent.name|reviewZhBodySlot=" QudL10nScoped="true" />
+  <string Context="" ID="A new tendril sprouts from =subject.its= =parentLimb.ordinalName=" Value="=subject.name=的=parentLimb.ordinalName:reviewZh=上长出了一根新卷须" QudL10nScoped="true" QudNativeContextless="true" />
+  <string Context="ActivePartStatus" ID="EMP" Value="电磁脉冲失效" QudL10nScoped="true" />
+  <string Context="Inventory Equip Fail Because Slot Count" ID="You don't have enough =bodyPartType.name= slots to equip =object.the.name=." Value="你没有足够的=bodyPartType.name|reviewZhBodySlot=栏位来装备=object.name=。" QudL10nScoped="true" />
+  <string Context="CyberneticsCreditWedge DisplayName Base" ID="=credits==glyph.strip:Credits=" Value="=credits==glyph.strip:Credits=" QudL10nScoped="true" />
+  <string Context="PaxInfection ActivatePaxInfection" ID="=subject.Does:spew= a cloud of spores =subject.to.the.direction:noHere=." Value="=subject.name==subject.to.the.direction:noHere=喷出一团孢子。" QudL10nScoped="true" />
+  <string Context="PaxInfection BeforeApplyDamage" ID="=subject.The.name's:withTitles= =limb.ordinalName= =limb.ifplural:spew:spews= a cloud of spores." Value="=subject.name:withTitles=的=limb.ordinalName:reviewZh=喷出一团孢子。" QudL10nScoped="true" />
+  <string Context="HologramProjector Appears" ID="=subject.A.name= =subject.verb:appear= =subject.to.the.direction=." Value="=subject.name==subject.to.the.direction:reviewZhPlace|wrap:在:=出现了。" QudL10nScoped="true" />
+  <string Context="HologramProjector Disappears" ID="=subject.A.name= =subject.verb:disappear= =subject.to.the.direction=." Value="=subject.name==subject.to.the.direction:reviewZhPlace|wrap:在:=消失了。" QudL10nScoped="true" />
+  <string Context="PointDefense Intercept OutOfPhase" ID="=subject.Does:intercept= =object.the.name:notAsPossessed=, but =projectile.does:pass= through =object.them=!" Value="=subject.name=拦截了=object.name:notAsPossessed=，但=projectile.name=直接从中穿了过去！" QudL10nScoped="true" />
+  <string Context="PointDefense Intercept FailsOtherReason" ID="=subject.Does:intercept= =object.the.name:notAsPossessed=, but =projectile.does:fail= to affect =object.them=!" Value="=subject.name=拦截了=object.name:notAsPossessed=，但=projectile.name=没能对其造成影响！" QudL10nScoped="true" />
+  <string Context="PointDefense Intercept Success" ID="=subject.Does:intercept= =object.the.name:notAsPossessed=!" Value="=subject.name=拦截了=object.name:notAsPossessed=！" QudL10nScoped="true" />
+  <string Context="Shrink on hit rules text" ID="Shrinks the target." Value="使目标缩小。" QudL10nScoped="true" />
+  <string Context="ElectricalDischargeLoader MissileWeaponStatusEvent NotUnderstood" ID="[?]" Value="[?]" QudL10nScoped="true" />
+  <string Context="EnergyAmmoLoader MissileWeaponStatusEvent NotUnderstood" ID="[?]" Value="[?]" QudL10nScoped="true" />
+  <string Context="LiquidAmmoLoader ImpureLiquid NoColor" ID="[?]" Value="[?]" QudL10nScoped="true" />
+  <string Context="ModSmartNock Ability Name" ID="Smart Nock" Value="智能箭扣" QudL10nScoped="true" />
+  <string Context="IArrowGuidanceModification Status On" ID="Arrow guidance is on." Value="箭矢制导已开启。" QudL10nScoped="true" />
+  <string Context="IArrowGuidanceModification Status Off" ID="Arrow guidance is off." Value="箭矢制导已关闭。" QudL10nScoped="true" />
+  <string Context="ModHomingNock Ability Name" ID="Homing Nock" Value="追踪箭扣" QudL10nScoped="true" />
+  <string Context="ModSmartNock Display Adjective" ID="{{W|smart-nock}}" Value="{{W|智能箭扣}}" QudL10nScoped="true" />
+  <string Context="ModSmartNock Description" ID="Smart-nock: Arrows fired from this bow home in on hostiles. Can be switched off." Value="智能箭扣：此弓射出的箭会自动追踪敌对目标。可以关闭。" QudL10nScoped="true" />
+  <string Context="ModHomingNock Display Adjective" ID="{{R|homing-nock}}" Value="{{R|追踪箭扣}}" QudL10nScoped="true" />
+  <string Context="ModHomingNock Description" ID="Homing-nock: When toggled on you keep sight of your current target while it is on the map and arrows home in on your target." Value="追踪箭扣：开启后，只要当前目标还在地图上，你就能一直看见它，射出的箭也会追踪该目标。" QudL10nScoped="true" />
+  <string Context="ModSeekingNock Display Adjective" ID="{{M|seeking-nock}}" Value="{{M|寻敌箭扣}}" QudL10nScoped="true" />
+  <string Context="ModSeekingNock Description" ID="Seeking-nock: When toggled on you keep sight of your current target while it is on the map and arrows seek your target around obstacles." Value="寻敌箭扣：开启后，只要当前目标还在地图上，你就能一直看见它，射出的箭也会绕过障碍物寻找该目标。" QudL10nScoped="true" />
+  <string Context="ModSeekingNock Ability Name" ID="Seeking Nock" Value="寻敌箭扣" QudL10nScoped="true" />
+  <string Context="ModGlassArmor Damage MessageTemplate" ID="=target.Does:take= =amount= damage from the glass armor." Value="=target.name=受到玻璃护甲反弹的=amount=点伤害。" QudL10nScoped="true" />
+  <string Context="ModGlassArmor Damage MessageTemplate" ID="=target.Does:take= =amount= damage from =origin.its= glass armor." Value="=target.name=受到=origin.name=的玻璃护甲反弹的=amount=点伤害。" QudL10nScoped="true" />
+  <string Context="ModLiquidCooled NonPure Colorless Volume" ID=" [?]" Value=" [?]" QudL10nScoped="true" />
+  <string Context="ModPsionic Description Infinite" ID="Psionic: This weapon uses the wielder's Ego modifier for penetration bonus instead of Strength mod and attacks MA instead of AV." Value="灵能：此武器以持用者的自我修正值作为穿透加成，而非力量修正值，并攻击 MA 而非 AV。" QudL10nScoped="true" />
+  <string Context="BaseMutation trait rank advancement bonus" ID="+ This trait's rank is increased by =bonus= through advancement." Value="+ 通过升级，此特性的等级提高 =bonus=。" QudL10nScoped="true" />
+  <string Context="BaseMutation rank advancement bonus" ID="+ This =possessiveTerm= rank is increased by =bonus= through advancement." Value="+ 通过升级，此=possessiveTerm=等级提高 =bonus=。" QudL10nScoped="true" />
+  <string Context="MutationCompatibility_EntryExcluded" ID="=mutation.name= is incompatible with =exclusion.name=." Value="=mutation.name=与=exclusion.name=不兼容。" QudL10nScoped="true" />
+  <string Context="HydrationStage Amphibious Soaked" ID="Soaked" Value="湿透" QudL10nScoped="true" />
+  <string Context="HydrationStage Amphibious Wet" ID="Wet" Value="湿润" QudL10nScoped="true" />
+  <string Context="HydrationStage Amphibious Moist" ID="Moist" Value="微湿" QudL10nScoped="true" />
+  <string Context="HydrationStage Amphibious Dry" ID="Dry" Value="干燥" QudL10nScoped="true" />
+  <string Context="HydrationStage Amphibious Desiccated" ID="Desiccated" Value="严重脱水" QudL10nScoped="true" />
+  <string Context="Carnivorous NonMeat Sick" ID="Ugh, you feel sick." Value="呃，你有些恶心。" QudL10nScoped="true" />
+  <string Context="LeyShifting Ability Name" ID="Ley Shift" Value="地脉挪移" QudL10nScoped="true" />
+  <string Context="LeyShifting Fail Popup" ID="You cannot do that here." Value="你在这里无法发动地脉挪移。" QudL10nScoped="true" />
+  <string Context="LeyShifting Success" ID="=subject.Does:shift= spacetime in the local region." Value="=subject.name=扭转了这片区域的时空。" QudL10nScoped="true" />
+  <string Context="PsionicHand toggle ability name" ID="Psionic Hand Autoattack" Value="灵能之手自动攻击" QudL10nScoped="true" />
+  <string Context="TeleportOthers Radius stat, whole map" ID="whole map" Value="整张地图" QudL10nScoped="true" />
+  <string Context="TeleportOthers TargetPicker Label" ID="Teleport Others" Value="群体传送" QudL10nScoped="true" />
+  <string Context="TeleportOthers ActivatedAbility Name" ID="Teleport Others" Value="群体传送" QudL10nScoped="true" />
+  <string Context="AcidSlimeGlands PickTarget Label" ID="Spit Acid" Value="喷吐酸液" QudL10nScoped="true" />
+  <string Context="AcidSlimeGlands Fail Out Of Range" ID="That is out of range! (8 squares)" Value="目标超出射程（8 格）！" QudL10nScoped="true" />
+  <string Context="AcidSlimeGlands Spit" ID="=subject.Does:spit= a stream of corrosive acid." Value="=subject.name=吐出一股腐蚀性酸液。" QudL10nScoped="true" />
+  <string Context="AcidSlimeGlands Ability Name" ID="Spit Acid" Value="喷吐酸液" QudL10nScoped="true" />
+  <string Context="BreatherBase PickTarget Label (default)" ID="Breathe" Value="喷吐" QudL10nScoped="true" />
+  <string Context="BreatherBase Target Self Confirm" ID="Are you sure you want to target =subject.itself=?" Value="确定要以自己为目标吗？" QudL10nScoped="true" />
+  <string Context="BreatherBase Breath Message (player)" ID="You breathe a cone of =breathName=!" Value="你喷出一道锥形的=breathName=！" QudL10nScoped="true" />
+  <string Context="BreatherBase Breath Message (other)" ID="=subject.The.name= =subject.directionIfAny= =subject.verb:breathe= a cone of =breathName=!" Value="=subject.name==subject.directionIfAny=喷出一道锥形的=breathName=！" QudL10nScoped="true" />
+  <string Context="ConfusionBreather PickTarget Label" ID="Breathe Confusion Gas" Value="喷吐混乱气体" QudL10nScoped="true" />
+  <string Context="ConfusionBreather =breathName=" ID="confusion gas" Value="混乱气体" QudL10nScoped="true" />
+  <string Context="CorrosiveBreather PickTarget Label" ID="Breathe Corrosive Gas" Value="喷吐腐蚀性气体" QudL10nScoped="true" />
+  <string Context="CorrosiveBreather =breathName=" ID="corrosive gas" Value="腐蚀性气体" QudL10nScoped="true" />
+  <string Context="FireBreather PickTarget Label" ID="Breathe Fire" Value="喷吐火焰" QudL10nScoped="true" />
+  <string Context="FireBreather =breathName=" ID="fire" Value="火焰" QudL10nScoped="true" />
+  <string Context="IceBreather PickTarget Label" ID="Breathe Ice" Value="喷吐冰霜" QudL10nScoped="true" />
+  <string Context="IceBreather =breathName=" ID="ice" Value="冰霜" QudL10nScoped="true" />
+  <string Context="NormalityBreather PickTarget Label" ID="Breathe Normality Gas" Value="喷吐常态气体" QudL10nScoped="true" />
+  <string Context="NormalityBreather =breathName=" ID="normality gas" Value="常态气体" QudL10nScoped="true" />
+  <string Context="PoisonBreather PickTarget Label" ID="Breathe Poison Gas" Value="喷吐毒气" QudL10nScoped="true" />
+  <string Context="PoisonBreather =breathName=" ID="poison gas" Value="毒气" QudL10nScoped="true" />
+  <string Context="SleepBreather PickTarget Label" ID="Breathe Sleep Gas" Value="喷吐催眠气体" QudL10nScoped="true" />
+  <string Context="SleepBreather =breathName=" ID="sleep gas" Value="催眠气体" QudL10nScoped="true" />
+  <string Context="StunBreather PickTarget Label" ID="Breathe Stun Gas" Value="喷吐震慑气体" QudL10nScoped="true" />
+  <string Context="StunBreather =breathName=" ID="stun gas" Value="震慑气体" QudL10nScoped="true" />
+  <string Context="Burrowing Fail Already Burrowed" ID="You are already burrowed." Value="你已经钻入地下了。" QudL10nScoped="true" />
+  <string Context="Burrowing Ability Name" ID="Burrow" Value="钻地" QudL10nScoped="true" />
+  <string Context="DefensiveChromatophores Ability Name" ID="Scintillate" Value="闪烁" QudL10nScoped="true" />
+  <string Context="FearAura Activate" ID="=subject.Does:assume= a menacing pose." Value="=subject.name=摆出凶狠的架势。" QudL10nScoped="true" />
+  <string Context="FearAura Ability Name" ID="Fear Aura" Value="恐惧光环" QudL10nScoped="true" />
+  <string Context="Interdiction Begin Message" ID="=subject.Does:lock= onto =object.the.name=." Value="=subject.name=锁定了=object.name=。" QudL10nScoped="true" />
+  <string Context="MagneticPulse Emit" ID="=subject.Does:emit= a powerful magnetic pulse!" Value="=subject.name=发出一股强烈的磁脉冲！" QudL10nScoped="true" />
+  <string Context="MagneticPulse Ability Name" ID="Magnetic Pulse" Value="磁脉冲" QudL10nScoped="true" />
+  <string Context="QuantumFugue Cohere Message" ID="=subject.The.name= =subject.directionIfAny= =subject.verb:cohere=." Value="=subject.name==subject.directionIfAny=重新凝聚成形。" QudL10nScoped="true" />
+  <string Context="SpiderWebs Message" ID="=subject.Does:spin= =object.a.name=." Value="=subject.name=织出了=object.name=。" QudL10nScoped="true" />
+  <string Context="SpiderWebs Activated Ability Name" ID="Spin Webs" Value="织网" QudL10nScoped="true" />
+  <string Context="StickyTongue Pull Fail" ID="=subject.Does:try= to pull =object.the.name= toward =subject.them=, but cannot!" Value="=subject.name=想把=object.name=拉向自己，却拉不动！" QudL10nScoped="true" />
+  <string Context="StickyTongue Pull Success" ID="=subject.Does:pull= =object.the.name= to =subject.them=!" Value="=subject.name=把=object.name=拉到了跟前！" QudL10nScoped="true" />
+  <string Context="StickyTongue Pull Partial" ID="=subject.Does:pull= =object.the.name= toward =subject.them=!" Value="=subject.name=把=object.name=朝自己拉近了一些！" QudL10nScoped="true" />
+  <string Context="StickyTongue Fail None in Range" ID="There are no creatures in range." Value="范围内没有生物。" QudL10nScoped="true" />
+  <string Context="StickyTongue Ability Name" ID="Tongue" Value="伸舌" QudL10nScoped="true" />
+  <string Context="Waveform PickTarget Label" ID="Waveform Dash" Value="波形突进" QudL10nScoped="true" />
+  <string Context="Waveform Dash" ID="=subject.Does:dash= through a tunnel in spacetime =subject.to.the.direction=." Value="=subject.name==subject.to.the.direction=穿过一条时空隧道疾冲而去。" QudL10nScoped="true" />
+  <string Context="Waveform Ability Name" ID="Waveform Dash" Value="波形突进" QudL10nScoped="true" />
+  <string Context="Burrowing Claws Missing Weapon Message" ID="No natural weapon on =part.name=" Value="=part.name|reviewZhBodySlot=上没有天然武器" QudL10nScoped="true" />
+  <string Context="BurrowingClaws integral compatibility failure" ID="Must have a natural weapon on a hand or foot." Value="手或脚上必须有天然武器。" QudL10nScoped="true" />
+  <string Context="FreezeBreath PickTarget Label" ID="Freezing Ultraray" Value="极寒射线" QudL10nScoped="true" />
+  <string Context="FreezeBreath Confirm Target Self" ID="Are you sure you want to target =subject.itself=?" Value="确定要以自己为目标吗？" QudL10nScoped="true" />
+  <string Context="FreezeBreath Emit" ID="=subject.Does:emit= a vast freezing ray from =subject.its= mouth!" Value="=subject.name=张口喷出一道巨大的冰冻射线！" QudL10nScoped="true" />
+  <string Context="FreezeBreath Ability Name" ID="Freezing Ultraray" Value="极寒射线" QudL10nScoped="true" />
+  <string Context="FrostWebs Message" ID="=subject.Does:shoot= a swatch of frost webs!" Value="=subject.name=射出一大片霜网！" QudL10nScoped="true" />
+  <string Context="FrostWebs PickTarget Label" ID="Knit Frosty Webs" Value="编织霜网" QudL10nScoped="true" />
+  <string Context="FrostWebs Fail Out Of Range" ID="That is out of range! (12 squares)" Value="目标超出射程（12 格）！" QudL10nScoped="true" />
+  <string Context="FrostWebs Activated Ability Name" ID="Knit Frosty Webs" Value="编织霜网" QudL10nScoped="true" />
+  <string Context="GasBagsPuffAbility" ID="Puff" Value="喷气" QudL10nScoped="true" />
+  <string Context="mutation gas generation display name" ID="=gas.name|title= Generation" Value="=gas.name|title=生成" QudL10nScoped="true" />
+  <string Context="LiquidSpitter Spit" ID="=subject.Does:spit= a puddle of =liquidName=!" Value="=subject.name=吐出一滩=liquidName=！" QudL10nScoped="true" />
+  <string Context="LiquidSpitter Ability Name" ID="Spit Liquid" Value="喷吐液体" QudL10nScoped="true" />
+  <string Context="AbilityTakeRootDeactivate" ID="Unroot" Value="拔根" QudL10nScoped="true" />
+  <string Context="AbilityTakeRootActivate" ID="Take Root" Value="扎根" QudL10nScoped="true" />
+  <string Context="Photosyntheic Skin Bask Error Hotiles Nearby" ID="You can't bask with hostiles nearby." Value="附近有敌对生物，你没法汲取阳光。" QudL10nScoped="true" />
+  <string Context="Photosynthetic Skin Bask Error No Sunlight" ID="You need sunlight to bask in." Value="你需要阳光才能汲取。" QudL10nScoped="true" />
+  <string Context="PhotosynthesisEffect DisplayName" ID="{{W|metabolizing}}" Value="{{W|代谢中}}" QudL10nScoped="true" />
+  <string Context="NutritionStage Wilted" ID="Wilted" Value="枯萎" QudL10nScoped="true" />
+  <string Context="FruitMutation Expose Ability Name" ID="=blueprint.tag:FruitExposeAbility:Expose Fruit=" Value="=blueprint.tag:FruitExposeAbility:展露果实=" QudL10nScoped="true" />
+  <string Context="" ID="=sample.pluralName=" Value="=sample.name:single=" QudL10nScoped="true" QudNativeContextless="true" />
+  <string Context="FruitMutation Stalk Count Tag" ID="[=count.things#fruit#fruits=]" Value="[=count=个果实]" QudL10nScoped="true" />
+  <string Context="FruitMutation Grow" ID="=subject.Does:grow= =fruit.a.name=." Value="=subject.name=长出了=fruit.name=。" QudL10nScoped="true" />
+  <string Context="FruitMutation Pick Own" ID="=subject.Does:pick= =fruit.a.name=." Value="=subject.name=摘下了=fruit.name=。" QudL10nScoped="true" />
+  <string Context="FruitMutation Pick" ID="=subject.Does:pick= =fruit.a.name= from =object.the.name=." Value="=subject.name=从=object.name=身上摘下了=fruit.name=。" QudL10nScoped="true" />
+  <string Context="ExplosiveFruit Crush By Weapon" ID="=subject.The.name's.item#weapon= =weapon.verb:crush= =fruit.a.name=." Value="=subject.name=用=weapon.name=压碎了=fruit.name=。" QudL10nScoped="true" />
+  <string Context="ExplosiveFruit Crush" ID="=subject.Does:crush= =fruit.a.name=." Value="=subject.name=压碎了=fruit.name=。" QudL10nScoped="true" />
+  <string Context="ExplosiveFruit Burst" ID="=subject.Does:explode=!" Value="=subject.name=爆炸了！" QudL10nScoped="true" />
+  <string Context="IntoxicatingFragrance Begin" ID="=subject.Does:begin= radiating a pungent perfume!" Value="=subject.name=开始散发出一股浓烈的香气！" QudL10nScoped="true" />
+  <string Context="IntoxicatingFragrance ability name" ID="Emit Fragrance" Value="散发芬芳" QudL10nScoped="true" />
+  <string Context="Intoxicated Effect DisplayName" ID="{{M|intoxicated}}" Value="{{M|迷醉}}" QudL10nScoped="true" />
+  <string Context="Intoxicated Effect GetDescription" ID="{{M|intoxicated}}" Value="{{M|迷醉}}" QudL10nScoped="true" />
+  <string Context="Intoxicated Effect GetDetails" ID="Intoxicated by fragrance.&#10;Cannot be traded with." Value="被香气迷醉。&#10;无法与之交易。" QudL10nScoped="true" />
+  <string Context="Intoxicated Effect Apply" ID="=subject.Does:become= intoxicated by =object.the.name's= scent." Value="=subject.name=被=object.name=的香气迷醉了。" QudL10nScoped="true" />
+  <string Context="Intoxicated Effect Remove" ID="=subject.Does:shake= off =object.the.name's= scent." Value="=subject.name=摆脱了=object.name=香气的影响。" QudL10nScoped="true" />
+  <string Context="SeedSpitter Mode Slug" ID="slug" Value="单发" QudL10nScoped="true" />
+  <string Context="SeedSpitter Mode Off" ID="off" Value="关闭" QudL10nScoped="true" />
+  <string Context="SeedSpitter Mode Spray" ID="spray" Value="喷射" QudL10nScoped="true" />
+  <string Context="SeedSpitter Mode Set" ID="=subject.Does:set= =subject.its= seed spitter to =mode=." Value="=subject.name=将喷籽者切换为「=mode=」。" QudL10nScoped="true" />
+  <string Context="SeedSpitter Count Tag" ID="[=count.things:seed:seeds=]" Value="[=count=粒种子]" QudL10nScoped="true" />
+  <string Context="SeedSpitter Ability Name" ID="Seed Spitter: =mode=" Value="喷籽者：=mode=" QudL10nScoped="true" />
+  <string Context="SeedSpitter Ability Name Initial" ID="Seed Spitter: spray" Value="喷籽者：喷射" QudL10nScoped="true" />
+  <string Context="SeedSpitterLoader not enough" ID="You don't have enough seeds." Value="你的种子不够。" QudL10nScoped="true" />
+  <string Context="SeedSpitterLoader none" ID="You have no seeds." Value="你没有种子。" QudL10nScoped="true" />
+  <string Context="ThickBark Compatibility Plant" ID="Must be a plant." Value="必须是植物。" QudL10nScoped="true" />
+  <string Context="ReflectShame Shame" ID="=subject.Does:are= shamed by =subject.possessive= reflection!" Value="=subject.name=看到自己的倒影，羞惭不已！" QudL10nScoped="true" />
+  <string Context="Physics AccelerateInternal my damage message" ID="from colliding with =object.a.name:withTitles=." Value="，因撞上=object.name:withTitles=所致。" QudL10nScoped="true" />
+  <string Context="Physics AccelerateInternal my damage message w/ pens" ID="=pens.pens= from colliding with =object.a.name:withTitles=." Value="=pens.pens=，因撞上=object.name:withTitles=所致。" QudL10nScoped="true" />
+  <string Context="Physics AccelerateInternal my damage message" ID="from =subject.a.name:withTitles= colliding with =object.them=." Value="，因=subject.name:withTitles=撞上=object.name=所致。" QudL10nScoped="true" />
+  <string Context="Physics AccelerateInternal my damage message w/ pens" ID="=pens.pens= from =subject.a.name:withTitles= colliding with =object.them=." Value="=pens.pens=，因=subject.name:withTitles=撞上=object.name=所致。" QudL10nScoped="true" />
+  <string Context="" ID="=subject.They= must pounce at least =minrange.cardinal= =minrange.pluralize:square=." Value="=subject.name=至少要扑出=minrange=格。" QudL10nScoped="true" QudNativeContextless="true" />
+  <string Context="Acrobatics Pounce Verb" ID="pounce" Value="扑击" QudL10nScoped="true" />
+  <string Context="Acrobatics Pounce Play Activate Object" ID="=subject.The.name= =play.if:playfully= =subject.verb:pounce= on =object.the.name=!" Value="=subject.name==play.if:嬉闹着=扑到了=object.name=身上！" QudL10nScoped="true" />
+  <string Context="Acrobatics Pounce Play Activate Object" ID="=subject.The.name= =play.if:playfully= =subject.verb:pounce= over =object.the.name=." Value="=subject.name==play.if:嬉闹着=从=object.name=上方扑了过去。" QudL10nScoped="true" />
+  <string Context="Acrobatics Pounce Play Activate Object" ID="=subject.The.name= =play.if:playfully= =subject.verb:pounce=." Value="=subject.name==play.if:嬉闹着=扑了一下。" QudL10nScoped="true" />
+  <string Context="Acrobatics Pounce Ability" ID="Pounce" Value="扑击" QudL10nScoped="true" />
+  <string Context="Acrobatics Pounce Play Ability" ID="Play Pounce" Value="嬉戏扑击" QudL10nScoped="true" />
+  <string Context="Campfire NotHungry" ID="You aren't hungry. Instead, you relax by the warmth of the fire." Value="你并不饿，便在篝火的暖意中放松了一会儿。" QudL10nScoped="true" />
+  <string Context="Cudgel Bludgeon Message" ID="=subject.Does:reel= from the force of =object.the.name's:withTitles= bludgeoning." Value="=subject.name=被=object.name:withTitles=的钝击震得踉跄。" QudL10nScoped="true" />
+  <string Context="Cudgel Conk Heads Attempt" ID="=subject.Does:attempt= to conk =object.the.name= on =object.conkLocation=." Value="=subject.name=试图敲击=object.name=的=object.conkLocation=。" QudL10nScoped="true" />
+  <string Context="Cudgel Conk Ability Name" ID="Conk" Value="敲头" QudL10nScoped="true" />
+  <string Context="Cudgel Slam Success" ID="=subject.Does:slam= through =object.the.name=." Value="=subject.name=一记猛击，砸穿了=object.name=。" QudL10nScoped="true" />
+  <string Context="Cudgel Slam Destroyed!" ID="=subject.Does:are= destroyed!" Value="=subject.name=被摧毁了！" QudL10nScoped="true" />
+  <string Context="Cudgel Slam Destroyed" ID="=subject.Does:are= destroyed." Value="=subject.name=被摧毁了。" QudL10nScoped="true" />
+  <string Context="Cudgel Slam Phase Mismatch" ID="=subject.Does:try= to slam =object.the.name= but =subject.the.name's:withTitles= attack passes through =object.objective= harmlessly." Value="=subject.name=试图猛击=object.name=，但这一击直接从对方身上穿了过去，没造成伤害。" QudL10nScoped="true" />
+  <string Context="Cudgel Slam Attempt Message" ID="=subject.Does:attempt= to slam into =object.the.name=!" Value="=subject.name=试图猛撞=object.name=！" QudL10nScoped="true" />
+  <string Context="Cudgel Slam Ability Name" ID="Slam" Value="猛击" QudL10nScoped="true" />
+  <string Context="Cudgel SmashUp DisplayName" ID="demolishing" Value="拆毁中" QudL10nScoped="true" />
+  <string Context="Smashup Particle Text" ID="!!!" Value="!!!" QudL10nScoped="true" />
+  <string Context="Cudgel SmashUp Ability Name" ID="Demolish" Value="拆毁" QudL10nScoped="true" />
+  <string Context="Berate Stat Change Reason Property Name" ID="your =propertydescriptions[Horrifying].name=" Value="你的恐惧威压" QudL10nScoped="true" />
+  <string Context="Berate Already Shamed" ID="=subject.Does:attempt= to shame =object.the.name= with =subject.possessive= words, but =object.subjective= =object.verb:are:afterpronoun= already shamed." Value="=subject.name=想出言羞辱=object.name=，可对方已经陷入羞惭。" QudL10nScoped="true" />
+  <string Context="Berate Successful" ID="=subject.Does:shame= =object.the.name= with =subject.possessive= words." Value="=subject.name=出言羞辱了=object.name=。" QudL10nScoped="true" />
+  <string Context="Berate Fail" ID="=subject.Does:attempt= to shame =object.the.name= with =subject.possessive= words, but they have no effect." Value="=subject.name=想出言羞辱=object.name=，却毫无效果。" QudL10nScoped="true" />
+  <string Context="Berate Ability Name" ID="Berate" Value="斥责" QudL10nScoped="true" />
+  <string Context="Intimidate Stat Change Reason Property Name" ID="your =propertydescriptions[Horrifying].name=" Value="你的恐惧威压" QudL10nScoped="true" />
+  <string Context="Intimidate Ape" ID="=subject.The.name= =verb:beat= =subject.their= chest!" Value="=subject.name=捶打着胸膛！" QudL10nScoped="true" />
+  <string Context="Intimidate" ID="=subject.The.name= =verb:assume= an intimidating posture." Value="=subject.name=摆出威慑姿态。" QudL10nScoped="true" />
+  <string Context="Intimidate Resist" ID="=subject.Does:resist= becoming afraid." Value="=subject.name=克制住了恐惧。" QudL10nScoped="true" />
+  <string Context="Intimidate Ability Name" ID="Intimidate" Value="威吓" QudL10nScoped="true" />
+  <string Context="MenacingStare Stat Change Reason Property Name" ID="your =propertydescriptions[Horrifying].name=" Value="你的恐惧威压" QudL10nScoped="true" />
+  <string Context="MenacingStare Message Multiple Targets" ID="=subject.Does:stare= at =targets.andList:definiteArticles:reflexive= menacingly." Value="=subject.name=恶狠狠地盯着=targets.andList:definiteArticles:reflexive=。" QudL10nScoped="true" />
+  <string Context="MenacingStare Message Single Target" ID="=subject.Does:stare= at =object.the.name= menacingly." Value="=subject.name=恶狠狠地盯着=object.name=。" QudL10nScoped="true" />
+  <string Context="MenacingStare Ability Name" ID="Menacing Stare" Value="威慑凝视" QudL10nScoped="true" />
+  <string Context="Rebuke Robot Invalid Target" ID="There is nothing there to rebuke." Value="那里没有可以斥责的目标。" QudL10nScoped="true" />
+  <string Context="Rebuke Robot Failure" ID="Your argument does not compute." Value="你的论证无法运算。" QudL10nScoped="true" />
+  <string Context="LongReach Ability Name" ID="Long Reach" Value="长距攻击" QudL10nScoped="true" />
+  <string Context="Shield Slam Stat Display Positive Strength Mod, No Shield" ID="=modification=d2+shield AV" Value="=modification=d2+盾牌护甲值" QudL10nScoped="true" />
+  <string Context="Shield Slam Stat Display Positive Strength Mod, Shield Object" ID="=modification=d2=modifier.signed==extraDescription=" Value="=modification=d2=modifier.signed==extraDescription=" QudL10nScoped="true" />
+  <string Context="Shield Slam Stat Display No Shield" ID="shield AV" Value="盾牌护甲值" QudL10nScoped="true" />
+  <string Context="Shield Slam Stat Display Shield Object" ID="=modifier.signed==extraDescription=" Value="=modifier.signed==extraDescription=" QudL10nScoped="true" />
+  <string Context="Shield Slam Stat Change Reason High" ID="high strength" Value="力量较高" QudL10nScoped="true" />
+  <string Context="Shield Slam Stat Change Reason Low" ID="low strength" Value="力量较低" QudL10nScoped="true" />
+  <string Context="Shield Slam Ability Name" ID="Shield Slam" Value="盾击" QudL10nScoped="true" />
+  <string Context="Shield Slam Success" ID="=subject.Does:slam= into =object.the.name= with =subject.its.item#shield=!" Value="=subject.name=举起=shield.name=猛撞=object.name=！" QudL10nScoped="true" />
+  <string Context="Shield Slam Attempt" ID="=subject.Does:try= to shield slam =object.the.name=, but =subject.its.item#shield= =shield.verb:pass= through =object.objective=!" Value="=subject.name=试图盾击=object.name=，但=shield.name=直接从对方身上穿了过去！" QudL10nScoped="true" />
+  <string Context="Hobble Effect Duration" ID="16-20" Value="16-20" QudL10nScoped="true" />
+  <string Context="Hobble Attacker Success Message" ID="=subject.Does:find:withTitles= a weakness in =object.the.name's:withTitles= defenses." Value="=subject.name:withTitles=发现了=object.name:withTitles=防御上的破绽。" QudL10nScoped="true" />
+  <string Context="Spear Primary Missing" ID="You must have a spear equipped in your primary hand to swipe." Value="你的主手必须装备长矛才能挥击。" QudL10nScoped="true" />
+  <string Context="Spear Hedgehog Ability Name" ID="The Hedgehog" Value="刺猬阵" QudL10nScoped="true" />
+  <string Context="Spear Hedgehog Effect DisplayName" ID="{{C|hedgehogging}}" Value="{{C|刺猬阵}}" QudL10nScoped="true" />
+  <string Context="Spear Impale Ability Name" ID="Impale" Value="穿刺" QudL10nScoped="true" />
+  <string Context="Spear Impale No Target" ID="There's nothing there to impale." Value="那个方向没有可以穿刺的目标。" QudL10nScoped="true" />
+  <string Context="Spear Impale Invalid Target" ID="You can't impale =object.the.name=." Value="你无法穿刺=object.name=。" QudL10nScoped="true" />
+  <string Context="Spear Impale Particle Text" ID="{{R|*impaled*}}" Value="{{R|*刺穿*}}" QudL10nScoped="true" />
+  <string Context="Spear Impale Success" ID="=subject.Does:impale= =object.the.name= on =subject.their= spear." Value="=subject.name=用长矛刺穿了=object.name=。" QudL10nScoped="true" />
+  <string Context="Spear Impale Terminate" ID="=subject.Does:stop= impaling =object.the.name=." Value="=subject.name=放开了被刺穿的=object.name=。" QudL10nScoped="true" />
+  <string Context="SpearImpaled DisplayName" ID="{{R|impaled}}" Value="{{R|被刺穿}}" QudL10nScoped="true" />
+  <string Context="Popup Confirm ForceAttack Nonhostile" ID="Are you sure you want to force attack =object.the.name=?" Value="确定要强行攻击=object.name=吗？" QudL10nScoped="true" />
+  <string Context="Spear Repel Success" ID="=subject.Does:push= =object.the.name= backwards." Value="=subject.name=把=object.name=击退了。" QudL10nScoped="true" />
+  <string Context="Spear Swipe Ability Name" ID="Swipe" Value="挥击" QudL10nScoped="true" />
+  <string Context="Spear Swipe Execute" ID="=subject.Does:swipe= =subject.their= spear in the air, pushing =subject.their= foes backward." Value="=subject.name=朝空中挥舞长矛，将敌人击退。" QudL10nScoped="true" />
+  <string Context="Scrounge Nearby Hostiles" ID="You can't do that with hostile creatures nearby." Value="附近有敌对生物，你没法这么做。" QudL10nScoped="true" />
+  <string Context="Scrounge Not Hungry" ID="You aren't hungry." Value="你不饿。" QudL10nScoped="true" />
+  <string Context="Scrounge Ingredients" ID="=subject.Does:scrounge= around and find =ingredients.andList=." Value="=subject.name=四处翻找，找到了=ingredients.andList=。" QudL10nScoped="true" />
+  <string Context="Scrounge Eat" ID="=subject.Does:eat= the meal." Value="=subject.name=吃下了这顿饭。" QudL10nScoped="true" />
+  <string Context="Charge Movement Name" ID="Charge" Value="冲锋" QudL10nScoped="true" />
+  <string Context="Charge Flying Fail" ID="You cannot charge while flying." Value="飞行时无法冲锋。" QudL10nScoped="true" />
+  <string Context="Charge Overburdened Fail" ID="You cannot charge while overburdened." Value="负重过多时无法冲锋。" QudL10nScoped="true" />
+  <string Context="Charge Minimum Range Fail" ID="You must charge at least =minRange.cardinal.things:space=." Value="你至少要冲锋=minRange=格。" QudL10nScoped="true" />
+  <string Context="Charge Maximum Range Fail" ID="You can't charge more than =maxRange.cardinal.things:space=." Value="你最多只能冲锋=maxRange=格。" QudL10nScoped="true" />
+  <string Context="Charge Combat Fail" ID="You cannot charge while in melee combat." Value="贴身交战时无法冲锋。" QudL10nScoped="true" />
+  <string Context="Charge Target Flying Fail" ID="You cannot charge a flying target." Value="无法向飞行中的目标冲锋。" QudL10nScoped="true" />
+  <string Context="Charge Target Not Existing" ID="You must charge at a target!" Value="必须选定目标才能冲锋！" QudL10nScoped="true" />
+  <string Context="Charge Success" ID="=subject.Does:charge= =object.the.name=!" Value="=subject.name=向=object.name=发起冲锋！" QudL10nScoped="true" />
+  <string Context="Charge Is Stopped" ID="=subject.Does:are= stopped in =subject.their= tracks by =object.the.name=!" Value="=object.name=突然挡住去路，迫使=subject.name=停下！" QudL10nScoped="true" />
+  <string Context="Charge Went Through" ID="=subject.Does:charge= right through =object.the.name=!" Value="=subject.name=径直冲穿了=object.name=！" QudL10nScoped="true" />
+  <string Context="Charge Went Past" ID="=subject.Does:charge= right past =object.the.name=!" Value="=subject.name=从=object.name=身旁直冲而过！" QudL10nScoped="true" />
+  <string Context="Charge Too Far Or Too Close" ID="=subject.Does:charge= =object.the.name=, but =subject.verb:fail= to make contact!" Value="=subject.name=冲向=object.name=，却没能撞上！" QudL10nScoped="true" />
+  <string Context="Charge Brought Short" ID="=subject.Does:charge=, but =subject.verb:are= brought up short!" Value="=subject.name=发起冲锋，却被硬生生拦了下来！" QudL10nScoped="true" />
+  <string Context="Juke Movement Name" ID="Juke" Value="闪避" QudL10nScoped="true" />
+  <string Context="Juke Pick Label" ID="Juke where?" Value="往哪个方向闪避？" QudL10nScoped="true" />
+  <string Context="Juke Can't Juke Into" ID="You cannot juke into =object.the.name=." Value="你无法闪避到=object.name=所在的位置。" QudL10nScoped="true" />
+  <string Context="Juke Can't Juke It Out" ID="You cannot juke =object.the.name= out of your way." Value="你无法通过闪避把=object.name=从路上挪开。" QudL10nScoped="true" />
+  <string Context="Juke Can't Juke It Out Both" ID="You cannot juke both =object.the.name= and =otherObject.the.name= out of your way." Value="你无法通过闪避同时把=object.name=和=otherObject.name=从路上挪开。" QudL10nScoped="true" />
+  <string Context="Juke Success" ID="=subject.Does:juke= =dir.to.the.direction=, moving =object.the.name= out of =subject.their= way." Value="=subject.name=闪向=dir.to.the.direction:reviewZhPlace=，把=object.name=从路上挪开。" QudL10nScoped="true" />
+  <string Context="Juke Success Without Object" ID="=subject.Does:juke= =dir.to.the.direction=." Value="=subject.name=闪向=dir.to.the.direction:reviewZhPlace=。" QudL10nScoped="true" />
+  <string Context="Juke ActivatedAbility Name" ID="Juke" Value="闪避" QudL10nScoped="true" />
+  <string Context="SwimmingBonus Flat" ID="=bonus.signed= move speed while swimming" Value="游泳时移动速度=bonus.signed=" QudL10nScoped="true" />
+  <string Context="SwimmingBonus NoPenalty" ID="Removes the movement speed penalty when swimming." Value="消除游泳时的移动速度减值。" QudL10nScoped="true" />
+  <string Context="SwimmingBonus TrainedFlat" ID="=bonus.signed= move speed while swimming with the swimming skill." Value="具备游泳技能时，游泳时移动速度=bonus.signed=。" QudL10nScoped="true" />
+  <string Context="Container part - default =preposition=" ID="in" Value="in" QudL10nScoped="true" />
+  <string Context="PluckablePolyp Pluck Message" ID="=subject.Does:pluck= =object.name|when.confused:coral polyp|article= off the strut =subject.to.its.direction#object= and =subject.verb:toss= it aside." Value="=subject.name=从=subject.to.its.direction:reviewZhLocation#object=支柱上拔下=object.name|when.confused:珊瑚虫=，随手扔到一边。" QudL10nScoped="true" />
+  <string Context="SpaceTimeVortex Companion Message" ID="Your companion, =subject.a.name:withTitles=, =subject.verb:have= been sucked into =object.the.name= =subject.to.the.direction=!" Value="你的同伴=subject.name:withTitles=被吸进了=subject.to.the.direction:reviewZhLocation==object.name=！" QudL10nScoped="true" />
+  <string Context="SultanRegion RegionName" ID="=newName|title=" Value="=newName|title=" QudL10nScoped="true" />
+  <string Context="VillageTerrain ProperName" ID="=name|title=" Value="=name|title=" QudL10nScoped="true" />
+  <string Context="ShevaStarshipControl Prompt" ID="LAUNCH" Value="发射" QudL10nScoped="true" />
+  <string Context="VehicleRecall Option" ID="=vehicle.name=" Value="=vehicle.name=" QudL10nScoped="true" />
+  <string Context="checkbox basic (checked)" ID="[■]" Value="[■]" QudL10nScoped="true" />
+  <string Context="checkbox basic (unchecked)" ID="[ ]" Value="[ ]" QudL10nScoped="true" />
+  <string Context="line expander (expanded)" ID="[-]" Value="[-]" QudL10nScoped="true" />
+  <string Context="line expander (collapsed)" ID="[+]" Value="[+]" QudL10nScoped="true" />
+  <string Context="Options Path Delegate Arrow" ID=" -&gt; " Value=" -&gt; " QudL10nScoped="true" />
+  <string Context="AggregatedAndList replacer - aggregate key" ID="=subject.shortname:withTitles=" Value="=subject.shortname:withTitles=" QudL10nScoped="true" />
+  <string Context="numberbox (zero/empty)" ID="[ ]" Value="[ ]" QudL10nScoped="true" />
+  <string Context="Delegates Numbers metric suffix for 1000 e.g. K" ID="K" Value="K" QudL10nScoped="true" />
+  <string Context="Delegates Numbers metric suffix for 1000000 e.g. M" ID="M" Value="M" QudL10nScoped="true" />
+  <string Context="=intoWalls#totalWalls= replacer" ID="into =totalWalls.a.or.cardinal.things:wall:walls|color#color=" Value="，撞上=totalWalls|color#color=堵墙" QudL10nScoped="true" />
+  <string Context="DelegatesTinkering Cost Liquid" ID="{{K|| Liquid |}}" Value="{{K|| 液体 |}}" QudL10nScoped="true" />
+  <string Context="TextBuilder.Compound - default space" ID=" " Value=" " QudL10nScoped="true" />
+  <string Context="perch noun" ID="perch" Value="栖台" QudL10nScoped="true" />
+  <string Context="perch terrace noun" ID="terraces" Value="阶台" QudL10nScoped="true" />
+  <string Context="" ID="A sudden butte cuts a dark bevel in the horizon. Would you like to investigate?" Value="一座孤丘陡然而起，在地平线上切出一道暗色的斜棱。要前去查看吗？" QudL10nScoped="true" QudNativeContextless="true" />
+  <string Context="ZoneManager default zone indefinite article" ID="a" Value="" QudL10nScoped="true" />
+</strings>

@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<strings Lang="zh" Encoding="utf-8" LoadPriority="-950">
+  <string Context="genotype.Mutated Ape.extrainfo" ID="Species trait: Broad Fists rank 2 with fast progression." Value="物种特性：宽拳，等级 2，成长快" />
+  <string Context="genotype.Mutated Ape.extrainfo" ID="10 mutation points" Value="10 点变异点" />
+  <string Context="genotype.Mutated Ape.extrainfo" ID="+2 Strength" Value="+2 力量" />
+  <string Context="genotype.Mutated Ape.extrainfo" ID="Strength-tilted attribute progression." Value="属性成长偏向力量" />
+  <string Context="genotype.Mutated Ape.extrainfo" ID="Can taunt enemies into melee." Value="可嘲弄敌人，逼其近战" />
+  <string Context="genotype.Mutated Ape.extrainfo" ID="+15 hitpoints" Value="+15 生命值" />
+  <string Context="genotype.Mutated Bear.extrainfo" ID="Species trait: Broad Paws rank 2 with fast progression." Value="物种特性：宽掌，等级 2，成长快" />
+  <string Context="genotype.Mutated Bear.extrainfo" ID="Species trait: Muzzle rank 2 with medium progression." Value="物种特性：吻部，等级 2，成长中等" />
+  <string Context="genotype.Mutated Bear.extrainfo" ID="Species traits: Tail, Night Vision, and Thick Fur." Value="物种特性：尾巴、夜视、厚毛皮" />
+  <string Context="genotype.Mutated Bear.extrainfo" ID="6 mutation points" Value="6 点变异点" />
+  <string Context="genotype.Mutated Bear.extrainfo" ID="+2 Strength" Value="+2 力量" />
+  <string Context="genotype.Mutated Bear.extrainfo" ID="+1 Toughness" Value="+1 坚韧" />
+  <string Context="genotype.Mutated Bear.extrainfo" ID="Strength-tilted attribute progression." Value="属性成长偏向力量" />
+  <string Context="genotype.Mutated Bear.extrainfo" ID="+1 AV" Value="+1 护甲值（AV）" />
+  <string Context="genotype.Mutated Bear.extrainfo" ID="+20 hitpoints" Value="+20 生命值" />
+  <string Context="genotype.Mutated Beetle.extrainfo" ID="+2 Agility" Value="+2 敏捷" />
+  <string Context="genotype.Mutated Beetle.extrainfo" ID="Balanced attribute progression." Value="属性成长均衡" />
+  <string Context="genotype.Mutated Beetle.extrainfo" ID="Starts with muzzle. Rank increases every 3 levels." Value="开局即有吻部，每 3 级提升 1 个等级" />
+  <string Context="genotype.Mutated Beetle.extrainfo" ID="May growl to subdue another dog or snapjaw into joining your party. Can subdue an extra canine every 5 levels." Value="可低吼迫使另一只犬或咬颚兽臣服并加入队伍，每 5 级可多收服一只犬类" />
+  <string Context="genotype.Mutated Beetle.extrainfo" ID="+5 movespeed" Value="+5 移动速度" />
+  <string Context="genotype.Mutated Bird.extrainfo" ID="Species trait: Wings rank 6 with medium progression." Value="物种特性：双翼，等级 6，成长中等" />
+  <string Context="genotype.Mutated Bird.extrainfo" ID="Species trait: Talons with fast progression." Value="物种特性：钩爪，成长快" />
+  <string Context="genotype.Mutated Bird.extrainfo" ID="Species trait: Beak with fast progression." Value="物种特性：喙，成长快" />
+  <string Context="genotype.Mutated Bird.extrainfo" ID="Species trait: Tail with medium progression." Value="物种特性：尾巴，成长中等" />
+  <string Context="genotype.Mutated Bird.extrainfo" ID="Species trait: Night Vision." Value="物种特性：夜视" />
+  <string Context="genotype.Mutated Bird.extrainfo" ID="6 mutation points" Value="6 点变异点" />
+  <string Context="genotype.Mutated Bird.extrainfo" ID="Ego-tilted attribute progression." Value="属性成长偏向自我" />
+  <string Context="genotype.Mutated Bird.extrainfo" ID="Starts knowing ten pieces of gossip." Value="开局已知十条传闻" />
+  <string Context="genotype.Mutated Bush.extrainfo" ID="Species trait: Photosynthesis rank 2 with slow progression." Value="物种特性：光合作用，等级 2，成长慢" />
+  <string Context="genotype.Mutated Bush.extrainfo" ID="Species trait: Regeneration with slow progression." Value="物种特性：再生，成长慢" />
+  <string Context="genotype.Mutated Bush.extrainfo" ID="Balanced attribute progression." Value="属性成长均衡" />
+  <string Context="genotype.Mutated Bush.extrainfo" ID="Can trim self to look like other factions." Value="可修剪自己，扮成其他派系的模样" />
+  <string Context="genotype.Mutated Bush.extrainfo" ID="Can pass turns to disengage from hostile creatures who lose line of sight." Value="可原地跳过回合，摆脱失去视线的敌对生物" />
+  <string Context="genotype.Mutated Cat.extrainfo" ID="Species trait: Claws rank 2 with fast progression." Value="物种特性：利爪，等级 2，成长快" />
+  <string Context="genotype.Mutated Cat.extrainfo" ID="Species trait: Muzzle with fast progression." Value="物种特性：吻部，成长快" />
+  <string Context="genotype.Mutated Cat.extrainfo" ID="Species trait: Tail rank 2 with fast progression." Value="物种特性：尾巴，等级 2，成长快" />
+  <string Context="genotype.Mutated Cat.extrainfo" ID="Species traits: Night Vision and Thick Fur." Value="物种特性：夜视、厚毛皮" />
+  <string Context="genotype.Mutated Cat.extrainfo" ID="8 mutation points" Value="8 点变异点" />
+  <string Context="genotype.Mutated Cat.extrainfo" ID="+2 Agility" Value="+2 敏捷" />
+  <string Context="genotype.Mutated Cat.extrainfo" ID="Agility-tilted attribute progression." Value="属性成长偏向敏捷" />
+  <string Context="genotype.Mutated Cat.extrainfo" ID="Can pounce over creatures and attack on landing." Value="可扑过生物，落地时发动攻击" />
+  <string Context="genotype.Mutated Chameleon.extrainfo" ID="Species trait: Tail rank 3 with fast progression." Value="物种特性：尾巴，等级 3，成长快" />
+  <string Context="genotype.Mutated Chameleon.extrainfo" ID="Species trait: Sticky Tongue with medium progression." Value="物种特性：黏舌，成长中等" />
+  <string Context="genotype.Mutated Chameleon.extrainfo" ID="Species trait: Rostrum with medium progression." Value="物种特性：长喙，成长中等" />
+  <string Context="genotype.Mutated Chameleon.extrainfo" ID="Species trait: Night Vision." Value="物种特性：夜视" />
+  <string Context="genotype.Mutated Chameleon.extrainfo" ID="8 mutation points" Value="8 点变异点" />
+  <string Context="genotype.Mutated Chameleon.extrainfo" ID="Balanced attribute progression." Value="属性成长均衡" />
+  <string Context="genotype.Mutated Chameleon.extrainfo" ID="Can camoflouge to avoid detection by hostile creatures." Value="可伪装起来，躲避敌对生物的察觉" />
+  <string Context="genotype.Mutated Crab.extrainfo" ID="Species trait: Giant Claw with fast progression." Value="物种特性：巨螯，成长快" />
+  <string Context="genotype.Mutated Crab.extrainfo" ID="Species trait: Carapace with medium progression." Value="物种特性：甲壳，成长中等" />
+  <string Context="genotype.Mutated Crab.extrainfo" ID="Species trait: Night Vision." Value="物种特性：夜视" />
+  <string Context="genotype.Mutated Crab.extrainfo" ID="4 mutation points" Value="4 点变异点" />
+  <string Context="genotype.Mutated Crab.extrainfo" ID="Balanced attribute progression." Value="属性成长均衡" />
+  <string Context="genotype.Mutated Crab.extrainfo" ID="Has many limbs." Value="肢体众多" />
+  <string Context="genotype.Mutated Crab.extrainfo" ID="Can rifle through trash for a chance at a random item." Value="可翻找垃圾，有机会找到随机物品" />
+  <string Context="genotype.Mutated Dog.extrainfo" ID="Species trait: Muzzle rank 2 with fast progression." Value="物种特性：吻部，等级 2，成长快" />
+  <string Context="genotype.Mutated Dog.extrainfo" ID="Species trait: Tail rank 2 with fast progression." Value="物种特性：尾巴，等级 2，成长快" />
+  <string Context="genotype.Mutated Dog.extrainfo" ID="Species traits: Night Vision and Thick Fur." Value="物种特性：夜视、厚毛皮" />
+  <string Context="genotype.Mutated Dog.extrainfo" ID="10 mutation points" Value="10 点变异点" />
+  <string Context="genotype.Mutated Dog.extrainfo" ID="+1 Agility" Value="+1 敏捷" />
+  <string Context="genotype.Mutated Dog.extrainfo" ID="Balanced attribute progression." Value="属性成长均衡" />
+  <string Context="genotype.Mutated Dog.extrainfo" ID="May growl to subdue another dog or snapjaw into joining your party. Can subdue an extra canine every 5 levels." Value="可低吼迫使另一只犬或咬颚兽臣服并加入队伍，每 5 级可多收服一只犬类" />
+  <string Context="genotype.Mutated Dog.extrainfo" ID="+10 movespeed" Value="+10 移动速度" />
+  <string Context="genotype.Mutated Equine.extrainfo" ID="Species trait: Hooves rank 2 with fast progression." Value="物种特性：蹄，等级 2，成长快" />
+  <string Context="genotype.Mutated Equine.extrainfo" ID="Species trait: Muzzle with fast progression." Value="物种特性：吻部，成长快" />
+  <string Context="genotype.Mutated Equine.extrainfo" ID="Species trait: Tail with medium progression." Value="物种特性：尾巴，成长中等" />
+  <string Context="genotype.Mutated Equine.extrainfo" ID="6 mutation points" Value="6 点变异点" />
+  <string Context="genotype.Mutated Equine.extrainfo" ID="+1 Strength" Value="+1 力量" />
+  <string Context="genotype.Mutated Equine.extrainfo" ID="Balanced attribute progression." Value="属性成长均衡" />
+  <string Context="genotype.Mutated Equine.extrainfo" ID="Can deliver a powerful kick." Value="可施展强力踢击" />
+  <string Context="genotype.Mutated Equine.extrainfo" ID="Can shove enemies aside while sprinting." Value="疾跑时可将敌人撞开" />
+  <string Context="genotype.Mutated Equine.extrainfo" ID="+20 move speed" Value="+20 移动速度" />
+  <string Context="genotype.Mutated Flower.extrainfo" ID="Species trait: Intoxicating Fragrance with medium progression." Value="物种特性：醉人芬芳，成长中等" />
+  <string Context="genotype.Mutated Flower.extrainfo" ID="Species trait: Photosynthesis rank 2 with slow progression." Value="物种特性：光合作用，等级 2，成长慢" />
+  <string Context="genotype.Mutated Flower.extrainfo" ID="Species trait: Regeneration with slow progression." Value="物种特性：再生，成长慢" />
+  <string Context="genotype.Mutated Flower.extrainfo" ID="+2 Ego" Value="+2 自我" />
+  <string Context="genotype.Mutated Flower.extrainfo" ID="Extreme Ego-tilted attribute progression with Strength regression." Value="属性成长极度偏向自我，力量会倒退" />
+  <string Context="genotype.Mutated Frog.extrainfo" ID="Species trait: Sticky Tongue rank 4 with fast progression." Value="物种特性：黏舌，等级 4，成长快" />
+  <string Context="genotype.Mutated Frog.extrainfo" ID="Species trait: Snout with medium progression." Value="物种特性：尖吻，成长中等" />
+  <string Context="genotype.Mutated Frog.extrainfo" ID="Species trait: Night Vision." Value="物种特性：夜视" />
+  <string Context="genotype.Mutated Frog.extrainfo" ID="Species defect: Amphibious." Value="物种缺陷：两栖" />
+  <string Context="genotype.Mutated Frog.extrainfo" ID="10 mutation points" Value="10 点变异点" />
+  <string Context="genotype.Mutated Frog.extrainfo" ID="Balanced attribute progression." Value="属性成长均衡" />
+  <string Context="genotype.Mutated Frog.extrainfo" ID="Greatly reduced Jump cooldown and can jump over creatures." Value="跳跃冷却大幅缩短，且可跳过生物" />
+  <string Context="genotype.Mutated Frog.extrainfo" ID="+2 Jump range and additional +1 every 8 levels." Value="+2 跳跃距离，每 8 级再 +1" />
+  <string Context="genotype.Mutated Tree.extrainfo" ID="Species trait: Thick Bark with medium progression." Value="物种特性：厚树皮，成长中等" />
+  <string Context="genotype.Mutated Tree.extrainfo" ID="Species trait: Photosynthesis rank 2 with slow progression." Value="物种特性：光合作用，等级 2，成长慢" />
+  <string Context="genotype.Mutated Tree.extrainfo" ID="Species trait: Regeneration with slow progression." Value="物种特性：再生，成长慢" />
+  <string Context="genotype.Mutated Tree.extrainfo" ID="+2 Toughness" Value="+2 坚韧" />
+  <string Context="genotype.Mutated Tree.extrainfo" ID="+1 Strength" Value="+1 力量" />
+  <string Context="genotype.Mutated Tree.extrainfo" ID="Strength and Toughness-tilted attribute progression." Value="属性成长偏向力量和坚韧" />
+  <string Context="genotype.Mutated Tree.extrainfo" ID="+50 hitpoints and an additional +5 per level" Value="+50 生命值，每级再 +5" />
+  <string Context="genotype.Mutated Tree.extrainfo" ID="-30 movespeed" Value="-30 移动速度" />
+  <string Context="genotype.Mutated Vine.extrainfo" ID="Species trait: Photosynthesis rank 2 with slow progression." Value="物种特性：光合作用，等级 2，成长慢" />
+  <string Context="genotype.Mutated Vine.extrainfo" ID="Species trait: Regeneration with slow progression." Value="物种特性：再生，成长慢" />
+  <string Context="genotype.Mutated Vine.extrainfo" ID="+1 Agility" Value="+1 敏捷" />
+  <string Context="genotype.Mutated Vine.extrainfo" ID="Agility-tilted attribute progression." Value="属性成长偏向敏捷" />
+  <string Context="genotype.Mutated Vine.extrainfo" ID="Can walk on walls as long as they remain adjacent to at least one open space." Value="可在墙上行走，只要所在墙格至少与一处空地相邻" />
+  <string Context="genotype.Mutated Vine.extrainfo" ID="100 base movespeed when wallwalking" Value="沿墙行走时基础移动速度为 100" />
+  <string Context="subtype.Escaped Pet.extrainfo" ID="+1 Attribute Point" Value="+1 属性点" />
+  <string Context="subtype.Escaped Pet.extrainfo" ID="Starts with random junk" Value="初始携带随机杂物" />
+  <string Context="subtype.Wild Animal.extrainfo" ID="+2 Attribute Points" Value="+2 属性点" />
+  <string Context="subtype.Wild Animal.extrainfo" ID="+1 Mutation Point" Value="+1 变异点" />
+  <string Context="subtype.Wild Animal.extrainfo" ID="+100 Skill Points" Value="+100 技能点" />
+  <string Context="subtype.Wild Animal.extrainfo" ID="Must start in the wilds" Value="必须在荒野开局" />
+  <string Context="subtype.Escaped Houseplant.extrainfo" ID="+1 Attribute Point" Value="+1 属性点" />
+  <string Context="subtype.Escaped Houseplant.extrainfo" ID="Starts with random junk" Value="初始携带随机杂物" />
+  <string Context="subtype.Wild Plant.extrainfo" ID="+2 Attribute Points" Value="+2 属性点" />
+  <string Context="subtype.Wild Plant.extrainfo" ID="+1 Mutation Point" Value="+1 变异点" />
+  <string Context="subtype.Wild Plant.extrainfo" ID="+100 Skill Points" Value="+100 技能点" />
+  <string Context="subtype.Wild Plant.extrainfo" ID="Must start in the wilds" Value="必须在荒野开局" />
+  <string Context="subtype.Man of Kelp.extrainfo" ID="Algae colony symbiote occupies back" Value="背部由藻群共生体占据" />
+  <string Context="subtype.Man of Kelp.extrainfo" ID="Algae colony can puff sea breath and absorb melee attacks" Value="藻群可呼出海息，并吸收近战攻击" />
+  <string Context="genotype.Mutated Human.extrainfo" ID="Mutations + 12 mutation points" Value="变异 + 12 点变异点" />
+  <string Context="genotype.Mutated Human.extrainfo" ID="Balanced attribute progression" Value="属性成长均衡" />
+  <string Context="genotype.Mutated Human.extrainfo" ID="Hands make it easy to wield guns" Value="双手便于持握枪械" />
+  <string Context="genotype.True Kin.extrainfo" ID="Balanced attribute progression" Value="属性成长均衡" />
+  <string Context="genotype.True Kin.extrainfo" ID="Hands make it easy to wield guns" Value="双手便于持握枪械" />
+  <string Context="genotypeCategory.Mutated Animal.description" ID="Mutations. Starting mutation points vary." Value="变异，初始变异点因种系而异" />
+  <string Context="genotypeCategory.Mutated Animal.description" ID="Different species traits based on animal stock" Value="根据动物种系拥有不同的物种特性" />
+  <string Context="genotypeCategory.Mutated Animal.description" ID="Trait rankup instead of mutation point every 4th level" Value="每 4 级以一次特性升级代替变异点" />
+  <string Context="genotypeCategory.Mutated Animal.description" ID="Moderate starting attributes" Value="起始属性中等" />
+  <string Context="genotypeCategory.Mutated Animal.description" ID="Slanted attribute progression based on animal stock" Value="属性成长倾向随动物种系而定" />
+  <string Context="genotypeCategory.Mutated Animal.description" ID="500 starting reputation with species faction" Value="对本物种派系的初始声望 500" />
+  <string Context="genotypeCategory.Mutated Animal.description" ID="-600 reputation with {{C|the Putus Templar}}" Value="对{{C|普图斯圣殿骑士团}}的声望 -600" />
+  <string Context="genotypeCategory.Mutated Plant.description" ID="Mutations. Starting mutation points vary." Value="变异，初始变异点因种系而异" />
+  <string Context="genotypeCategory.Mutated Plant.description" ID="Unique locomotion method of choice" Value="可选择独特的移动方式" />
+  <string Context="genotypeCategory.Mutated Plant.description" ID="Species traits: Photosynthesis and Regeneration" Value="物种特性：光合作用、再生" />
+  <string Context="genotypeCategory.Mutated Plant.description" ID="More species traits based on plant stock" Value="根据植物种系拥有更多物种特性" />
+  <string Context="genotypeCategory.Mutated Plant.description" ID="Trait rankup instead of mutation point every 4th level" Value="每 4 级以一次特性升级代替变异点" />
+  <string Context="genotypeCategory.Mutated Plant.description" ID="Moderate starting attributes" Value="起始属性中等" />
+  <string Context="genotypeCategory.Mutated Plant.description" ID="Slanted attribute progression based on plant stock" Value="属性成长倾向随植物种系而定" />
+  <string Context="genotypeCategory.Mutated Plant.description" ID="Puts out new limb growth every 6 levels" Value="每 6 级长出新的肢体" />
+  <string Context="genotypeCategory.Mutated Plant.description" ID="Bonus reputation with species faction and Consortium of Phyta" Value="对本物种派系和植民联合体有额外声望" />
+  <string Context="QudZh.Chargen.SubtypeSelectionTitle" ID="Humanoid Callings" Value="人形天职" />
+  <string Context="QudZh.Chargen.SubtypeSelectionTitle" ID="Animal Callings" Value="动物天职" />
+  <string Context="QudZh.Chargen.SubtypeSelectionTitle" ID="Plant Callings" Value="植物天职" />
+</strings>

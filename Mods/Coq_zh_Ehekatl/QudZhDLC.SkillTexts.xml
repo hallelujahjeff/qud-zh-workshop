@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Diaspora 技能说明与 Snippet。QudZhDLC.Skills.xml 由 local/dlc213_chargen/chargen.py 生成，手写的补译放这里，免得重新生成时被覆盖；技能按属性合并，这里只写那边没有的属性。 -->
+<skills Lang="zh" Encoding="utf-8" LoadPriority="-950">
+  <skill Name="Polearm" Description="你擅长使用带长柄的武器。" Snippet="长柄武器">
+    <power Name="Long Reach" Description="你可以攻击最远两格外的生物。" Snippet="长距攻击" />
+  </skill>
+  <skill Name="Acrobatics">
+    <power Name="Pounce" Description="你扑向 3 格范围内的一处空格或一个生物。" Snippet="扑击" />
+  </skill>
+  <skill Name="Wayfaring">
+    <power Name="Scrounge" Description="饥饿时，你可以四处觅食。" Snippet="觅食" />
+  </skill>
+  <skill Name="Spear" Description="你擅长双手使用长矛。" Snippet="长矛">
+    <power Name="Proficiency" Description="你的长矛攻击可以触及最远两格外的目标。" />
+    <power Name="Phalanx" Description="你可以隔着相邻的盟友发动长矛攻击。" />
+    <power Name="Swipe" Description="主动，冷却 15 回合。&#10;将所有相邻生物推开 1 格，并尝试绊倒对手。" />
+    <power Name="Repel" Description="每当你用长矛攻击相邻的对手，有 25% 的几率将其击退 1 格。" />
+    <power Name="Vault" Description="主手装备长矛时，跳跃距离 +1，并且可以跳过生物。" />
+    <power Name="Impale" Description="主动，冷却 25 回合。&#10;用长矛攻击，穿透值 +2。若命中并穿透，你会把对手刺穿在长矛上。被刺穿的对手每回合受到可叠加的流血伤害；用刺穿对手的武器攻击该对手时必定命中，且穿透次数比正常多 1 次。如果你攻击其他目标、你移动或对方移动，刺穿状态就会解除。" />
+    <power Name="ImprovedRepel" Description="你击退对手的几率提高到 40%。" />
+    <power Name="Joust" Description="冲锋或疾跑时用长矛命中对手，你会自动尝试刺穿对方。" />
+    <power Name="Hedgehog" Description="主动，冷却 100 回合。&#10;在接下来的 10 回合内，挥击和穿刺的冷却变为 1。此外，每当有对手从不相邻的格子移动到你身旁，你都能用主手长矛对其进行一次免费攻击。" />
+  </skill>
+</skills>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 2.0.213 新增的角色创建窗口（装 Diaspora 后基因型页走大类窗口；移动方式页为植物基因型新增），写法同 QudZhBase.EmbarkModules.xml -->
+<embarkmodules Encoding="utf-8" Lang="zh">
+  <module Class="XRL.CharacterBuilds.Qud.QudGenotypeCategoryModule">
+    <window ID="Chargen/ChooseGenotypeCategories">
+      <name>基因型</name>
+      <title>：选择基因型：</title>
+    </window>
+  </module>
+  <module Class="XRL.CharacterBuilds.Qud.QudLocomotionModule">
+    <window ID="Chargen/Locomotions">
+      <name>移动方式</name>
+      <title>：选择移动方式：</title>
+    </window>
+  </module>
+</embarkmodules>

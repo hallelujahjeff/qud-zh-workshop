@@ -6,7 +6,7 @@ rust_wells,地点,Rust Wells,锈井,Rustwell 同指该地点时也用此译名,
 grit_gate,地点,Grit Gate,砂砾门,地图、任务、对讲机和门禁,
 golgotha,地点,Golgotha,戈尔戈萨,地图、路线说明、对讲机和任务,
 omonporch,地点,Omonporch,奥蒙波奇,地图、任务和议会剧情,旧译「奥蒙珀奇」
-bethesda_susa,地点,Bethesda Susa,拜塞斯达·苏萨,地图、任务、对话和同名回溯器,旧译「贝塞斯达苏萨」
+bethesda_susa,地点,Bethesda Susa,贝塞斯达苏萨,地图、任务、对话和同名回溯器,旧译「拜塞斯达·苏萨」；新译不加间隔号
 spindle,地点,Spindle,纺锤,奥蒙波奇的地标、任务及攀登提示,地标旧译「尖塔」「尖柱」；普通 spire 不在此条范围
 tomb_of_eaters,地点,Tomb of the Eaters,食者之墓,地图和主线任务,
 brightsheol,地点,Brightsheol,明暗界,主线对话、任务、纪事和苏丹墓铭,旧译「明冥界」「明耀冥府」「明幽」
@@ -25,17 +25,17 @@ ereshkigal,角色,Ereshkigal,埃列什基伽勒,砂砾门终端、对讲机和�
 rodanis_y,角色,Rodanis Y,罗达尼斯·Y,砂砾门防御设备和终端选项,
 barathrumites,派系,Barathrumites,巴拉瑟姆人,派系页、声望、任务和对话,
 mopango,派系,Mopango,莫潘戈,派系、称呼和剧情,
-mechanimists,派系,Mechanimists,机械论派,派系名和神殿；拜塞斯达·苏萨相关任务及对话,成员可称机械论派信徒
+mechanimists,派系,Mechanimists,机械论派,派系名和神殿；贝塞斯达苏萨相关任务及对话,成员可称机械论派信徒
 barathrumites_apprentice,头衔,apprentice,学徒,巴拉瑟姆人一级和阿尔盖夫的学徒称呼,
-barathrumites_journeyfriend,头衔,journeyfriend,旅伴,巴拉瑟姆人二级、派系页、晋升和对话,旧译「旅途之友」
+barathrumites_journeyfriend,头衔,journeyfriend,旅途之友,巴拉瑟姆人二级、派系页、晋升和对话,旧译「旅伴」
 barathrumites_disciple,头衔,disciple,门徒,巴拉瑟姆人三级头衔,一般语境的 disciple 按对象确定
 barathrumites_meyvn,头衔,meyvn,梅文,巴拉瑟姆人四级头衔和称呼,首次引入时可接「也就是通晓之人」
 barathrumites_delver,头衔,delver,探洞者,巴拉瑟姆人对未入会来访者的称呼,
 mopango_climber,头衔,climber,攀登者,莫潘戈对来访者的称呼,
-girshling,生物,girshling,吉什幼崽,生物、地区变体、尸体、獠牙和纪事,旧译「吉什幼体」
-waydroid,生物,waydroid,路径机器人,战斗单位、检视、戈尔戈萨任务和砂砾门对话,旧译「寻路机器人」「义肢机器体」
-scrapped_waydroid,物品,scrapped waydroid,报废的路径机器人,修理前物品、图纸和修理提示,旧译「报废的义肢机器体」
-dormant_waydroid,物品,dormant waydroid,休眠的路径机器人,修好后的物品和砂砾门同名变体,旧译「休眠的寻路机器人」
+girshling,生物,girshling,吉尔什幼体,生物、地区变体、尸体、獠牙和纪事,旧译「吉什幼崽」「吉什幼体」
+waydroid,生物,waydroid,寻路机器人,战斗单位、检视、戈尔戈萨任务和砂砾门对话,旧译「路径机器人」「义肢机器体」
+scrapped_waydroid,物品,scrapped waydroid,报废的寻路机器人,修理前物品、图纸和修理提示,旧译「报废的路径机器人」「报废的义肢机器体」
+dormant_waydroid,物品,dormant waydroid,休眠的寻路机器人,修好后的物品和砂砾门同名变体,旧译「休眠的路径机器人」
 artifact,物品,artifact,古物,鉴定、拾取、工匠和交易的古物类对象,
 argyve_knickknack,任务,knickknack,古物,阿尔盖夫两项委托的标题、步骤和交付选择器,阿尔盖夫口语可称「小玩意儿」
 watervine,植物,watervine,水藤,植物、农田、乔帕任务和主线对话,
@@ -48,19 +48,19 @@ copper_wire,物品,copper wire,铜线,阿尔盖夫交付和收集进度，单位
 water_ritual,系统,water ritual,水礼,对话选项、仪式提示、声望和纪事,
 thin_world,设定,Thin World,薄界,埃列什基伽勒与终端文本,
 thick_world,设定,Thick World,厚界,埃列什基伽勒与终端文本,
-paralyzed,状态,paralyzed,麻痹,效果名、状态日志、飘字和行动受阻提示,旧译「瘫痪」
+paralyzed,状态,paralyzed,瘫痪,效果名、状态日志、飘字和行动受阻提示,旧译「麻痹」；尾刺变异的毒液品种名“麻痹毒液／麻痹型”暂沿用
 armor-value,属性,Armor Value (AV),护甲值,物理防护数值、破甲与装备开裂的数值明细,动作句中的 armor 用护甲
-mental-armor,属性,Mental Armor (MA),精神护甲,角色属性、灵能战斗日志和状态数值,旧译「心灵护甲」
+mental-armor,属性,Mental Armor (MA),心灵护甲,角色属性、灵能战斗日志和状态数值,旧译「精神护甲」
 cleaved,状态,cleaved,破甲,ShatterArmor 状态名、状态说明和飘字,旧译「护甲破损」
 psionically-cleaved,状态,psionically cleaved,灵能破甲,ShatterMentalArmor 状态名、状态说明、飘字和解除日志,旧译「灵能撕裂」「心灵护甲破损」
 cracked,状态,cracked,开裂,ShatteredArmor 状态名、装备标签和战斗提示,旧译「破裂」
 enclosed,状态,enclosed,被关在,围困状态标题、物体名称与设备内状态,带来源时写作「被关在…中」
 engulfed,状态,engulfed,吞没,吞没状态标题与动作受阻提示,描述玩家位置可用「被…吞在体内」
 sprint,能力,sprint / sprinting,疾跑,疾跑能力、进行中的状态和动作中止提示,
-tinkering_bits,工艺,tinkering bits,工匠元件,修理费用、拆解回收、充能和元件箱,旧译「工匠零件」
+tinkering_bits,工艺,tinkering bits,工匠零件,修理费用、拆解回收、充能和零件箱,旧译「工匠元件」；单说 bits 时作“零件”
 disassembly,工艺,disassemble / disassembly,拆解,装备交互、自动动作、逆向工程和结算,旧译「拆卸」
 recharge,工艺,recharge,充能,技能名称、物品交互、材料提示及商人服务,描述达到上限时可用「充满电」
-dram,计量单位,dram / drams,特拉姆,淡水、液体容积与商人报价,旧译「德拉克」
+dram,计量单位,dram / drams,打兰,淡水、液体容积与商人报价,旧译「特拉姆」「德拉克」
 tinkering_schematic,工艺,schematic / schematics,图纸,数据盘中的制造和改装图纸及工匠界面,
 sultan,阵营和历史,sultan,苏丹,苏丹历史、崇拜与秘密偏好,
 freeholder,阵营和历史,freeholder,自由民,自由领成员及历史称谓,
@@ -74,13 +74,13 @@ deploy_mine,物品交互,Lay Mine,布设地雷,技能、布设操作及成功提
 timed_bomb,物品状态,timed bomb,定时炸弹,技能、选取物品、倒计时及日志,动作用「设置」
 device_overheat,设备状态,overheat,过热,设备过载、破损反馈及右侧日志,保留设备与持有者名称
 stasis_field,力场,stasis field,停滞力场,投射、缠结与右侧日志,旧译停滞场、静滞力场
-stasis_entangler,义体,Stasis Entangler,停滞缠结器,物品、主动能力、选取目标和拒绝提示,旧译停滞纠缠器
+stasis_entangler,义体,Stasis Entangler,停滞纠缠器,物品、主动能力、选取目标和拒绝提示,旧译「停滞缠结器」「凝滞缠结器」
 shield_slam,战斗技能,Shield Slam,盾击,主动能力、选择方向、伤害与抵抗日志,
 cudgel_slam,战斗技能,Cudgel Slam,猛击,主动能力、选目标与相位未命中,钝击是不同的被动技能
 projectile_crungle_gaze,战斗与伤害,crungling gaze,蠕梦凝视,ProjectileCrungleGaze 的蓄势、折返与命中日志,沿用替换版弹体名称
 projectile_stone_gaze,战斗与伤害,baleful gaze,凶煞凝视,ProjectileStoneGaze 的蓄势、折返与命中日志,沿用替换版弹体名称
 projectile_irisdual_beam,战斗与伤害,flash of neon,霓虹一闪,ProjectileIrisdualBeam 的反弹和虹彩光束伤害日志,英文同名弹体以蓝图识别
-ability_irisdual_beam,角色与成长,Irisdual Beam / irisdual beam,双虹膜射束,能力名称和瞄准预警,旧译「虹彩对偶光束」
+ability_irisdual_beam,角色与成长,Irisdual Beam / irisdual beam,虹彩对偶光束,能力名称和瞄准预警,旧译「双虹膜射束」
 beacon_fire,技能,Beacon Fire,信标射击,步枪技能名称及对应战斗日志,沿用现有技能表译名
 deploy_turret,工艺,Deploy Turret,部署炮塔,步枪类武器的部署技能标题、操作及成功日志,沿用既有能力名称
 mine_fuse,工艺,fuse,引信,地雷与定时炸弹的启动、拆除确认及解除日志,状态动作用启动引信和解除引信
@@ -96,23 +96,23 @@ spit_liquid,能力,Spit Liquid,喷吐液体,液体喷吐能力和相关提示,�
 electrical_charge,战斗与伤害,electrical charge,电能,吸取电池及储存、消耗电能的日志,
 rifle_mark_target,战斗与伤害,mark target,标记目标,步枪技能、瞄准界面和射击模式菜单,沿用技能表和替换版瞄准界面
 rifle_suppressive_fire,战斗与伤害,Suppressive Fire,压制射击,步枪技能、瞄准界面和射击模式菜单,沿用技能表和替换版瞄准界面
-rifle_flattening_fire,战斗与伤害,Flattening Fire,平射,步枪技能、瞄准界面和射击模式菜单,沿用技能表和替换版瞄准界面
+rifle_flattening_fire,战斗与伤害,Flattening Fire,压倒射击,步枪技能、瞄准界面和射击模式菜单,沿用技能表和替换版瞄准界面；旧译「平射」
 rifle_wounding_fire,战斗与伤害,Wounding Fire,致伤射击,步枪技能、瞄准界面和射击模式菜单,沿用技能表和替换版瞄准界面
 rifle_disorienting_fire,战斗与伤害,Disorienting Fire,扰乱射击,步枪技能、瞄准界面和射击模式菜单,沿用技能表和替换版瞄准界面
 rifle_sure_fire,战斗与伤害,Sure Fire,必中射击,步枪技能、瞄准界面和射击模式菜单,沿用技能表和替换版瞄准界面
 rifle_ultra_fire,战斗与伤害,Ultra Fire,究极射击,步枪技能、瞄准界面和射击模式菜单,沿用技能表和替换版瞄准界面
-long_blades_aggressive_stance,战斗与伤害,Aggressive Stance,进攻架势,长刃能力、选方向、日志、对话框和浮字,沿用现有长刃能力名称
-long_blades_defensive_stance,战斗与伤害,Defensive Stance,防御架势,长刃能力、选方向、日志、对话框和浮字,沿用现有长刃能力名称
-long_blades_dueling_stance,战斗与伤害,Dueling Stance,决斗架势,长刃能力、选方向、日志、对话框和浮字,沿用现有长刃能力名称
+long_blades_aggressive_stance,战斗与伤害,Aggressive Stance,进攻姿态,长刃能力、选方向、日志、对话框和浮字,沿用现有长刃能力名称；旧译「进攻架势」；泛指长刃 stance 也作“姿态”
+long_blades_defensive_stance,战斗与伤害,Defensive Stance,防御姿态,长刃能力、选方向、日志、对话框和浮字,沿用现有长刃能力名称；旧译「防御架势」
+long_blades_dueling_stance,战斗与伤害,Dueling Stance,决斗姿态,长刃能力、选方向、日志、对话框和浮字,沿用现有长刃能力名称；旧译「决斗架势」
 long_blades_lunge,战斗与伤害,Lunge,突刺,长刃能力、选方向、日志、对话框和浮字,沿用现有长刃能力名称
 long_blades_swipe,战斗与伤害,Swipe,挥击,长刃能力、选方向、日志、对话框和浮字,沿用现有长刃能力名称
-long_blades_en_garde,战斗与伤害,En Garde!,准备接招！,长刃能力、选方向、日志、对话框和浮字,沿用现有长刃能力名称
-tactics_kickback,战斗与伤害,Kickback,踢退,战术技能及近身射击的踢退日志,沿用现有技能名称
+long_blades_en_garde,战斗与伤害,En Garde!,准备姿势！,长刃能力、选方向、日志、对话框和浮字,沿用现有长刃能力名称；旧译「准备接招！」「摆好架势！」
+tactics_kickback,战斗与伤害,Kickback,反冲踢,战术技能及近身射击的踢退日志,沿用现有技能名称；旧译「踢退」；日志里的动词“踢退”（kick backwards）保留
 vinewafer_sheaf,物品,Vinewafer Sheaf,一叠藤皮薄饼,料理食材和随机菜名,沿用合并资源里的食材译名
 amaranthine_dust,物品,Amaranthine Dust,苋紫之尘,食材、物品显示与随机菜名,沿用现有物品译名
 defib_mod,装备改装,defib,除颤型,装备名前缀及相关伤害日志,ModDefib
 cardiac_arrest,状态,cardiac arrest,心脏骤停,效果、旁观日志和复苏事件,
-quill,变异部件,quill / quills,棘刺,棘刺变异的说明、余量及标准弹射与反伤日志,旧译可见羽刺。钢羽和晶刺等变体沿用部件名
+quill,变异部件,quill / quills,羽刺,羽刺变异的说明、余量及标准弹射与反伤日志,旧译「棘刺」。钢羽和晶刺等变体沿用部件名；spines／thorns 仍作“棘刺”
 chromeling,生物,Chromeling,铬灵,生物名和砂砾门调频选项,
 chromeling_signal_relay,设施,chromeling signal relay / chromeling broadcast beacon,铬裔信号中继器,砂砾门设备蓝图和终端离线提示,两种英文指代同一设备 GritGateChromeBeacon
 becoming_nook,设施,becoming nook,成形龛,义体终端及关联设施,与 CyberneticsTerminal2 物件名称一致
@@ -130,3 +130,177 @@ force-knife,装备,force knife,力场刀,武器名、制造能力及说明、装
 love_tonic,药剂,love tonic / love injector,爱露,药剂成分、药效与注射器名称,物品名为爱露注射器并保留原爱露颜色
 cherub,生物与派系,Cherub / Cherubim,智天使,智天使派系、圣物匣守护者及各属性和机械变体,旧译「小天使」「基路伯」
 hexacherub,生物,Hexacherub,六相智天使,六种属性的智天使及其生物说明,旧译「六相小天使」
+mutated_animal,角色创建,Mutated Animal,变异动物,基因型大类,仿 Mutated Human=变异人类
+mutated_plant,角色创建,Mutated Plant,变异植物,基因型大类,
+animal_stock,角色创建,Animal Stock,动物种系,选人界面“选择种系”,GenotypeNoun stock 统一译“种系”
+plant_stock,角色创建,Plant Stock,植物种系,选人界面“选择种系”,
+mutated_ape,角色创建,Mutated Ape,变异猿,动物/植物基因型,
+mutated_bear,角色创建,Mutated Bear,变异熊,动物/植物基因型,
+mutated_beetle,角色创建,Mutated Beetle,变异甲虫,动物/植物基因型,
+mutated_bird,角色创建,Mutated Bird,变异鸟,动物/植物基因型,
+mutated_cat,角色创建,Mutated Cat,变异猫,动物/植物基因型,
+mutated_chameleon,角色创建,Mutated Chameleon,变异变色龙,动物/植物基因型,
+mutated_crab,角色创建,Mutated Crab,变异蟹,动物/植物基因型,
+mutated_dog,角色创建,Mutated Dog,变异犬,动物/植物基因型,
+mutated_equine,角色创建,Mutated Equine,变异马,动物/植物基因型,
+mutated_frog,角色创建,Mutated Frog,变异蛙,动物/植物基因型,
+mutated_bush,角色创建,Mutated Bush,变异灌木,动物/植物基因型,
+mutated_flower,角色创建,Mutated Flower,变异花,动物/植物基因型,
+mutated_tree,角色创建,Mutated Tree,变异树,动物/植物基因型,
+mutated_vine,角色创建,Mutated Vine,变异藤,动物/植物基因型,
+humanoid_callings,角色创建,Humanoid Callings,人形天职,天职分组,
+animal_callings,角色创建,Animal Callings,动物天职,天职分组,
+plant_callings,角色创建,Plant Callings,植物天职,天职分组,
+escaped_pet,角色创建,Escaped Pet,出逃宠物,动物天职,组合名 Escaped =genotype= 译 出逃=genotype=
+wild_animal,角色创建,Wild Animal,野生动物,动物天职,组合名 Wild =genotype= 译 野生=genotype=
+escaped_houseplant,角色创建,Escaped Houseplant,出逃盆栽,植物天职,
+wild_plant,角色创建,Wild Plant,野生植物,植物天职,
+priest,角色创建,Priest,祭司,猿版天职（对应 Apostle）,沿用工坊 Priest=祭司
+prophet,角色创建,Prophet,先知,灌木版天职（对应 Apostle）,
+tree_god,角色创建,Tree God,树神,树版天职（对应 Apostle）,
+tumbler,角色创建,Tumbler,风滚者,灌木版天职（对应 Nomad）,双关 tumbleweed；未取“滚游者”
+scrambler,角色创建,Scrambler,攀援者,藤版天职（对应 Nomad）,
+greybark,角色创建,Greybark,灰皮,犬、树版天职（对应 Greybeard=灰髯）,犬树共用一名，取树皮义；未取“灰吠”
+wallflower,角色创建,Wallflower,壁花,花版天职（对应 Warden）,
+dew_merchant,角色创建,Dew Merchant,露商,花版天职（对应 Water Merchant=水商）,
+traitor,角色创建,Traitor,叛徒,藤版天职（对应 Watervine Farmer）,
+calling_warden,角色创建,Warden,守望者,天职,人物头衔 Warden 仍按专有名词表译“守护者”
+the_great_rondures_on_the_ocean_of_iber,角色创建,The Great Rondures on the Ocean of Iber,伊伯洋上的巨型浮环,种姓分组,仿“伊布尔的冰封城垒”
+rondure,设定,rondure,浮环,浮在海上的圆形城舟,rondure garboard=浮环龙骨板
+propeller,角色创建,Propeller,推进手,浮环种姓,
+starsteer,角色创建,Starsteer,星舵手,浮环种姓,
+man_of_kelp,角色创建,Man of Kelp,海藻人,浮环种姓,
+delphine,角色创建,Delphine,海豚手,浮环种姓,未取“豚泳者”“德尔芬”
+locomotion,角色创建,locomotion,移动方式,植物基因型选人步骤,choose locomotive mode=选择移动方式
+gas_bags,角色创建,Gas Bags,气囊,移动方式与同名变异,
+motile_roots,角色创建,Motile Roots,游走根,移动方式与同名变异,
+wheeled_pot,角色创建,Wheeled Pot,轮盆,移动方式,
+desert_canyon_wilds,角色创建,desert canyon wilds,沙漠峡谷荒野,出身地,
+hill_wilds,角色创建,hill wilds,丘陵荒野,出身地,
+salt_marsh_wilds,角色创建,salt marsh wilds,盐沼荒野,出身地,
+salt_dunes_wilds,角色创建,salt dunes wilds,盐丘荒野,出身地,
+jungle_wilds,角色创建,jungle wilds,丛林荒野,出身地,
+muzzle,变异,Muzzle,吻部,Diaspora 动植物变异,蛙变体 Snout=尖吻
+broad_paws,变异,Broad Paws,宽掌,Diaspora 动植物变异,Burrowing Broad Paws=掘地宽掌
+broad_fists,变异,Broad Fists,宽拳,Diaspora 动植物变异,
+giant_claw,变异,Giant Claw,巨螯,Diaspora 动植物变异,
+claws,变异,Claws,利爪,Diaspora 动植物变异,动物变异；天生武器物品 claw 仍译“爪”
+talons,变异,Talons,钩爪,Diaspora 动植物变异,Burrowing Talons=掘地钩爪
+hooves,变异,Hooves,蹄,Diaspora 动植物变异,Burrowing Hooves=掘地蹄
+tail,变异,Tail,尾巴,Diaspora 动植物变异,装备槽仍叫“尾部”
+prehensile_tail,变异,Prehensile Tail,卷握尾,Diaspora 动植物变异,
+teleport_others,变异,Teleport Others,群体传送,Diaspora 动植物变异,区别于 Teleport Other=传送目标
+cloning,变异,Cloning,克隆,Diaspora 动植物变异,
+explosive_berries,变异,Explosive Berries,爆裂浆果,Diaspora 动植物变异,
+intoxicating_fragrance,变异,Intoxicating Fragrance,醉人芬芳,Diaspora 动植物变异,intoxicated=迷醉；Emit Fragrance=散发芬芳
+seed_spitter,变异,Seed Spitter,喷籽者,Diaspora 动植物变异,沿用工坊；Seed Spitter: spray=喷籽者：喷射
+thick_bark,变异,Thick Bark,厚树皮,Diaspora 动植物变异,
+digestive_juices,变异,Digestive Juices,消化液,Diaspora 动植物变异,
+photosynthesis,变异,Photosynthesis,光合作用,Diaspora 动植物变异,
+tactile_pad,变异部件,tactile pad,触垫,Diaspora,
+spear,技能,Spear,长矛,Diaspora 技能,技能树
+spear_proficiency,技能,Spear Proficiency,长矛熟练,Diaspora 技能,
+phalanx,技能,Phalanx,方阵,Diaspora 技能,
+repel,技能,Repel,击退,Diaspora 技能,
+improved_repel,技能,Improved Repel,强化击退,Diaspora 技能,
+pole_vault,技能,Pole Vault,撑竿跳,Diaspora 技能,
+impale,技能,Impale,穿刺,Diaspora 技能,
+joust,技能,Joust,冲锋刺,Diaspora 技能,
+the_hedgehog,技能,The Hedgehog,刺猬阵,Diaspora 技能,
+polearm,技能,Polearm,长柄武器,Diaspora 技能,隐藏技能
+long_reach,技能,Long Reach,长距攻击,Diaspora 技能,隐藏技能
+pounce,技能,Pounce,扑击,Diaspora 技能,猫物种特性
+scrounge,技能,Scrounge,觅食,Diaspora 技能,
+spear_swipe,技能,Swipe,挥击,长矛能力,与长刃 Swipe 同名同译
+taunt,能力,Taunt,嘲弄,Diaspora 物种与物品能力,
+roar,能力,Roar,咆哮,Diaspora 物种与物品能力,
+growl,能力,Growl,低吼,Diaspora 物种与物品能力,
+kick,能力,Kick,踢击,Diaspora 物种与物品能力,
+gallop,能力,Gallop,疾驰,Diaspora 物种与物品能力,
+trim_self,能力,Trim Self,修剪自己,Diaspora 物种与物品能力,
+camouflage,能力,Camouflage,伪装色,Diaspora 物种与物品能力,
+puff,能力,Puff,喷气,Diaspora 物种与物品能力,
+take_root,能力,Take Root,扎根,Diaspora 物种与物品能力,
+unroot,能力,Unroot,拔根,Diaspora 物种与物品能力,
+smart_nock,能力,Smart Nock,智能箭扣,Diaspora 物种与物品能力,
+homing_nock,能力,Homing Nock,追踪箭扣,Diaspora 物种与物品能力,
+seeking_nock,能力,Seeking Nock,寻敌箭扣,Diaspora 物种与物品能力,
+change_domecast_orientation,能力,Change Domecast Orientation,调整穹投方向,Diaspora 物种与物品能力,
+release_sea_breath,能力,Release Sea Breath,呼出海息,Diaspora 物种与物品能力,
+taunted,状态,taunted,被嘲弄,Diaspora,
+galloping,状态,galloping,疾驰中,Diaspora,
+shrunken,状态,shrunken,缩小,Diaspora,
+weeater,生物,weeater,小食者,Diaspora,双关 wee+eater，呼应“食者”；未取“啃土鼠”
+nutchuck_weeater,生物,nutchuck weeater,掷果小食者,Diaspora,
+chomping_weeater,生物,chomping weeater,嚼咬小食者,Diaspora,
+matron_weeater,生物,matron weeater,母小食者,Diaspora,
+ingrown_tugger,生物,ingrown tugger,内生拉拽者,Diaspora,
+wink_dog,生物,wink dog,眨眼犬,Diaspora,
+jolly_walker,生物,jolly walker,欢步者,Diaspora,
+treasure_grass,生物,treasure grass,藏宝草,Diaspora,
+giant_treasure_grass,生物,giant treasure grass,巨型藏宝草,Diaspora,
+desert_sphinx,生物,desert sphinx,沙漠斯芬克斯,Diaspora,巢穴 perch=栖台
+snow_sphinx,生物,snow sphinx,雪原斯芬克斯,Diaspora,
+sea_sphinx,生物,sea sphinx,海斯芬克斯,Diaspora,
+jungle_sphinx,生物,jungle sphinx,丛林斯芬克斯,Diaspora,
+moon_sphinx,生物,moon sphinx,月斯芬克斯,Diaspora,
+moon_ebber,生物,moon ebber,月汐,Diaspora,浅水水母；未取“月汐水母”
+maw,物品,maw,颚套,Diaspora,iron maw=铁颚套 等
+cestus,物品,cestus,拳套,Diaspora,
+spear_2,物品,spear,长矛,Diaspora,flawless crysteel spear=无瑕晶钢长矛
+fishing_spear,物品,fishing spear,渔叉,Diaspora,
+tail_wrap,物品,tail wrap,裹尾布,Diaspora,
+tail_netting,物品,tail netting,尾网,Diaspora,
+tail_fin,物品,tail fin,尾鳍,Diaspora,
+tail_club,物品,tail club,尾锤,Diaspora,iron/carbide/fullerite/crysteel tail club=铁/碳化物/富勒石/晶钢尾锤
+rear_parasol,物品,rear parasol,尾伞,Diaspora,
+kite_sail,物品,kite sail,风筝帆,Diaspora,
+electric_kite_sail,物品,electric kite sail,电动风筝帆,Diaspora,
+vanity_mirror,物品,vanity mirror,梳妆镜,Diaspora,
+rubber_sheath,物品,rubber sheath,橡胶护套,Diaspora,
+lightning_rod,物品,lightning rod,避雷针,Diaspora,
+oscillating_tail_fan,物品,oscillating tail fan,摇头尾扇,Diaspora,
+smart_bow,物品,smart bow,智能弓,Diaspora,
+homing_bow,物品,homing bow,追踪弓,Diaspora,
+domecast_astrolabe,物品,domecast astrolabe,穹投星盘,Diaspora,
+shrink_ray,物品,shrink ray,缩小射线,Diaspora,
+drillpoint_arrow,物品,drillpoint arrow,钻头箭,Diaspora,
+mapper_bolt,物品,mapper bolt,测绘弩矢,Diaspora,
+sea_skin,物品,sea skin,海皮,Diaspora,
+rondure_garboard,物品,rondure garboard,浮环龙骨板,Diaspora,盾
+algal_hair_tangle,物品,algal hair tangle,藻发缠结,Diaspora,Algae colony=藻群
+seed_slug,物品,seed slug,籽弹,Diaspora,
+augment,物品,[Augment],[增强件],Diaspora,占位名
+fullerite,工艺,fullerite,富勒石,材料名,旧译“富勒岩”（工坊 43 处），新文本统一用富勒石
+electrical_generation,变异,Electrical Generation,电能生成,原有变异（DLC 文本引用）,旧译「发电」
+light_manipulation,变异,Light Manipulation,光线操控,原有变异（DLC 文本引用）,旧译「光之操控」
+mental_mirror,变异,Mental Mirror,心灵之镜,原有变异（DLC 文本引用）,本地译“精神镜”
+sunder_mind,变异,Sunder Mind,心灵撕裂,原有变异（DLC 文本引用）,旧译「裂脑」
+unstable_genome,变异,Unstable Genome,不稳定基因,原有变异（DLC 文本引用）,旧译「不稳定基因组」
+adrenal_control,变异,Adrenal Control,肾上腺控制,原有变异（DLC 文本引用）,旧译「肾上腺调控」
+corrosive_gas_generation,变异,Corrosive Gas Generation,腐蚀气体生成,原有变异（DLC 文本引用）,
+flaming_ray,变异,Flaming Ray,火焰射线,原有变异（DLC 文本引用）,旧译「烈焰射线」
+freezing_ray,变异,Freezing Ray,冰冻射线,原有变异（DLC 文本引用）,旧译「冰霜射线」
+heightened_hearing,变异,Heightened Hearing,敏锐听觉,原有变异（DLC 文本引用）,
+heightened_quickness,变异,Heightened Quickness,迅捷强化,原有变异（DLC 文本引用）,
+electromagnetic_impulse,变异,Electromagnetic Impulse,电磁脉冲,原有变异（DLC 文本引用）,与 Electromagnetic Pulse 同译，暂沿用
+irritable_genome,变异,Irritable Genome,易怒基因组,原有变异（DLC 文本引用）,
+tonic_allergy,变异,Tonic Allergy,药剂过敏,原有变异（DLC 文本引用）,
+force_bubble,变异,Force Bubble,力场罩,原有变异（DLC 文本引用）,旧译「力场泡」
+mass_mind,变异,Mass Mind,群体心智,原有变异（DLC 文本引用）,
+sense_psychic,变异,Sense Psychic,灵能感知,原有变异（DLC 文本引用）,旧译「感知灵能」
+stunning_force,变异,Stunning Force,震慑之力,原有变异（DLC 文本引用）,工坊另有 3 处“震慑力场”
+teleport_other,变异,Teleport Other,传送目标,原有变异（DLC 文本引用）,旧译「传送他人」
+time_dilation,变异,Time Dilation,时间扭曲,原有变异（DLC 文本引用）,旧译「时间延缓」
+temporal_fugue,变异,Temporal Fugue,时空分身,原有变异（DLC 文本引用）,旧译「时间错位」
+blinking_tic,变异,Blinking Tic,失控传送,原有变异（DLC 文本引用）,旧译「眨眼抽搐」
+evil_twin,变异,Evil Twin,邪恶分身,原有变异（DLC 文本引用）,
+psionic_migraines,变异,Psionic Migraines,灵能偏头痛,原有变异（DLC 文本引用）,
+quantum_jitters,变异,Quantum Jitters,量子抖颤,原有变异（DLC 文本引用）,
+socially_repugnant,变异,Socially Repugnant,社交嫌恶,原有变异（DLC 文本引用）,
+amphibious,变异,Amphibious,两栖,原有变异（DLC 文本引用）,
+multiple_legs,变异,Multiple Legs,多足,原有变异（DLC 文本引用）,旧译「多腿」
+nerve_poppy,植物,Nerve Poppy,神经罂粟,原有物品,
+girsh,生物,Girsh,吉尔什,原有生物,旧译「吉什兽」
+diaspora_dlc,DLC,Diaspora,Diaspora,DLC 名称,用户 2026-12-09 定：保留英文不译
+bethsaida,人物,Bethsaida,贝赛达,吉尔什神裔、神龛、旋尸、光圈和树脂墙,旧译「贝塞斯达」「拜塞斯达」「贝塞达」；与地点贝塞斯达苏萨区分

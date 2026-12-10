@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Diaspora 动物变异的 BearerDescription。QudZhDLC.Mutations.xml 由 local/dlc213_chargen/chargen.py 生成，手写的补译放这里，免得重新生成时被覆盖；变异按属性合并，这里只写那边没有的属性。 -->
+<mutations Lang="zh" Encoding="utf-8" LoadPriority="-950">
+  <category Name="Physical">
+    <mutation Name="Broad Fists" BearerDescription="宽拳者" />
+    <mutation Name="Broad Paws" BearerDescription="宽掌者" />
+    <mutation Name="Claws" BearerDescription="利爪者" />
+    <mutation Name="Giant Claw" BearerDescription="巨螯者" />
+    <mutation Name="Hooves" BearerDescription="有蹄者" />
+    <mutation Name="Muzzle" BearerDescription="生有吻部者" />
+    <mutation Name="Prehensile Tail" BearerDescription="卷握尾者" />
+    <mutation Name="Tail" BearerDescription="有尾者" />
+  </category>
+</mutations>

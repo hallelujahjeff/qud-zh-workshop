@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<origins Lang="zh" Encoding="utf-8" LoadPriority="-950">
+  <origin Name="WildsDesertCanyon">
+    <displayName>沙漠峡谷荒野</displayName>
+    <title>{{G|沙漠峡谷}}&#xA;荒野</title>
+    <description Load="Replace">
+      <line>在沙漠峡谷中一座村庄附近的随机荒野开始。</line>
+    </description>
+    <opening Load="Replace">
+      <p>=month=月=day:reviewZh:afterMonth=，你在{{Y|大盐漠莫格拉伊}}遥远的边缘，穿过一片层叠的页岩。</p>
+      <p>地平线上，{{r|卡德}}的密林缠住了镀铬的塔楼和锈蚀的拱门，将它们拖向地面。更远处，传说中的{{C|纺锤}}拔地而起，刺破云带缭绕的天空。</p>
+    </opening>
+  </origin>
+  <origin Name="WildsHills">
+    <displayName>丘陵荒野</displayName>
+    <title>{{G|丘陵}}&#xA;荒野</title>
+    <description Load="Replace">
+      <line>在丘陵中一座村庄附近的随机荒野开始。</line>
+    </description>
+    <opening Load="Replace">
+      <p>=month=月=day:reviewZh:afterMonth=，你在{{Y|大盐漠莫格拉伊}}遥远的边缘，登上一座平缓的山丘。</p>
+      <p>地平线上，{{r|卡德}}的密林缠住了镀铬的塔楼和锈蚀的拱门，将它们拖向地面。更远处，传说中的{{C|纺锤}}拔地而起，刺破云带缭绕的天空。</p>
+    </opening>
+  </origin>
+  <origin Name="WildsSaltmarsh">
+    <displayName>盐沼荒野</displayName>
+    <title>{{G|盐沼}}&#xA;荒野</title>
+    <description Load="Replace">
+      <line>在盐沼中一座村庄附近的随机荒野开始。</line>
+    </description>
+    <opening Load="Replace">
+      <p>=month=月=day:reviewZh:afterMonth=，你在{{Y|大盐漠莫格拉伊}}遥远的边缘，于卤水沼泽中晒着太阳。</p>
+      <p>地平线上，{{r|卡德}}的密林缠住了镀铬的塔楼和锈蚀的拱门，将它们拖向地面。更远处，传说中的{{C|纺锤}}拔地而起，刺破云带缭绕的天空。</p>
+    </opening>
+  </origin>
+  <origin Name="WildsSaltdunes">
+    <displayName>盐丘荒野</displayName>
+    <title>{{G|盐丘}}&#xA;荒野</title>
+    <description Load="Replace">
+      <line>在盐丘中一座村庄附近的随机荒野开始。</line>
+    </description>
+    <opening Load="Replace">
+      <p>=month=月=day:reviewZh:afterMonth=，你在{{Y|大盐漠莫格拉伊}}遥远的边缘，于白色沙丘之间晒着太阳。</p>
+      <p>地平线上，{{r|卡德}}的密林缠住了镀铬的塔楼和锈蚀的拱门，将它们拖向地面。更远处，传说中的{{C|纺锤}}拔地而起，刺破云带缭绕的天空。</p>
+    </opening>
+  </origin>
+  <origin Name="WildsJungle">
+    <displayName>丛林荒野</displayName>
+    <title>{{G|丛林}}&#xA;荒野</title>
+    <description Load="Replace">
+      <line>在丛林中一座村庄附近的随机荒野开始。</line>
+    </description>
+    <opening Load="Replace">
+      <p>=month=月=day:reviewZh:afterMonth=，你在{{Y|大盐漠莫格拉伊}}遥远的边缘，穿过一片青翠的沃土。</p>
+      <p>四周，{{r|卡德}}的密林缠住了镀铬的塔楼和锈蚀的拱门，将它们拖向地面。地平线更远处，传说中的{{C|纺锤}}拔地而起，刺破云带缭绕的天空。</p>
+    </opening>
+  </origin>
+</origins>
