@@ -13822,8 +13822,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 var entries = pending;
                 pending = null;
                 if (__exception == null)
+                {
                     foreach (var entry in entries)
                         Store(entry.Key.Context, entry.Key.Id, entry.Value.Text, entry.Value.Order);
+                    StaticStringRefresh.Apply();
+                }
             }
             return __exception;
         }
