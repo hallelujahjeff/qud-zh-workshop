@@ -82,11 +82,11 @@
             <statline Name="Location" DisplayName="当前位置" />
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="CommandStasisEntangler"><description>
-            <p>你选定视线内的一个生物。其余生物都会被停滞力场困住，持续 <stat Name="Duration" Unit="回合" />。</p>
+            <p>你选定视线内的一个生物。其余生物都会被静滞力场困住，持续 <stat Name="Duration" Unit="回合" />。</p>
             <br />
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="ProjectStasisField"><description>
-            <p>最多生成 <stat Name="Coverage" /> 格停滞力场，持续 <stat Name="Duration" Unit="回合" />。</p>
+            <p>最多生成 <stat Name="Coverage" /> 格静滞力场，持续 <stat Name="Duration" Unit="回合" />。</p>
             <br />
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="CommandActivateTetheredRecoilerTeleporter"><description>

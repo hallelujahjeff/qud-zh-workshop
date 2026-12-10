@@ -14,7 +14,7 @@ bey_lah,地点,Bey Lah,贝拉,地图、鹿人村、任务和对话,旧译「贝�
 six_day_stilt,地点,Six Day Stilt,六日高跷,地点名，查具体通行显示,
 mehmet,角色,Mehmet,梅赫梅特,乔帕 NPC、兴趣点和任务委托人,
 argyve,角色,Argyve,阿尔盖夫,乔帕工匠、委托人和对话,
-elder_irudad,角色,Elder Irudad,伊鲁达德长者,乔帕长者的全称、交付和砂砾门通行,旧译「长老伊鲁达德」
+elder_irudad,角色,Elder Irudad,长老伊鲁达德,乔帕长者的全称、交付和砂砾门通行,旧译「伊鲁达德长者」（2026-12-10 用户改回「长老伊鲁达德」）
 otho,角色,Otho,奥索,砂砾门管事、检视和任务对话,
 barathrum,角色,Barathrum,巴拉瑟姆,角色人名和任务,
 pax_klanq,角色,Pax Klanq,帕克斯·克兰克,珊瑚之径和魔像任务的正式人名,对话可简称克兰克
@@ -73,7 +73,7 @@ armor_cracked,物品状态,cracked,开裂,护甲损伤状态与物品标签,区�
 deploy_mine,物品交互,Lay Mine,布设地雷,技能、布设操作及成功提示,通用方向窗口可写「选择布设位置」
 timed_bomb,物品状态,timed bomb,定时炸弹,技能、选取物品、倒计时及日志,动作用「设置」
 device_overheat,设备状态,overheat,过热,设备过载、破损反馈及右侧日志,保留设备与持有者名称
-stasis_field,力场,stasis field,停滞力场,投射、缠结与右侧日志,旧译停滞场、静滞力场
+stasis_field,力场,stasis field,静滞力场,投射、缠结与右侧日志,旧译停滞场、停滞力场（2026-12-10 用户改用「静滞力场」）
 stasis_entangler,义体,Stasis Entangler,停滞纠缠器,物品、主动能力、选取目标和拒绝提示,旧译「停滞缠结器」「凝滞缠结器」
 shield_slam,战斗技能,Shield Slam,盾击,主动能力、选择方向、伤害与抵抗日志,
 cudgel_slam,战斗技能,Cudgel Slam,猛击,主动能力、选目标与相位未命中,钝击是不同的被动技能
@@ -106,7 +106,7 @@ long_blades_defensive_stance,战斗与伤害,Defensive Stance,防御姿态,长�
 long_blades_dueling_stance,战斗与伤害,Dueling Stance,决斗姿态,长刃能力、选方向、日志、对话框和浮字,沿用现有长刃能力名称；旧译「决斗架势」
 long_blades_lunge,战斗与伤害,Lunge,突刺,长刃能力、选方向、日志、对话框和浮字,沿用现有长刃能力名称
 long_blades_swipe,战斗与伤害,Swipe,挥击,长刃能力、选方向、日志、对话框和浮字,沿用现有长刃能力名称
-long_blades_en_garde,战斗与伤害,En Garde!,准备姿势！,长刃能力、选方向、日志、对话框和浮字,沿用现有长刃能力名称；旧译「准备接招！」「摆好架势！」
+long_blades_en_garde,战斗与伤害,En Garde!,准备接招！,长刃能力、选方向、日志、对话框和浮字,旧译「准备姿势！」「摆好架势！」（2026-12-10 用户改用「准备接招！」）
 tactics_kickback,战斗与伤害,Kickback,反冲踢,战术技能及近身射击的踢退日志,沿用现有技能名称；旧译「踢退」；日志里的动词“踢退”（kick backwards）保留
 vinewafer_sheaf,物品,Vinewafer Sheaf,一叠藤皮薄饼,料理食材和随机菜名,沿用合并资源里的食材译名
 amaranthine_dust,物品,Amaranthine Dust,苋紫之尘,食材、物品显示与随机菜名,沿用现有物品译名

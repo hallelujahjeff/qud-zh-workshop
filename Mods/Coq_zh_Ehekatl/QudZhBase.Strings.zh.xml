@@ -2071,19 +2071,19 @@
   </string><string Context="Conversation Irudad.Start.Text.Text" ID="-mm. Mmm? =player.FormalAddressTerm=.">
 唔。嗯？=player.FormalAddressTerm=。
   </string><string Context="Conversation Irudad.Start.Text.Text2" ID="{{emote|*Elder Irudad smiles.*}}">
-{{emote|*伊鲁达德长者笑了。*}}
+{{emote|*长老伊鲁达德笑了。*}}
   </string><string Context="Conversation Irudad.Start.Text.Text3" ID="{{emote|*Elder Irudad smiles.*}}&#10;&#10;Come in- come sit 'neath the cool shade, 'cross a pillow there.">
-{{emote|*伊鲁达德长者笑了。*}}
+{{emote|*长老伊鲁达德笑了。*}}
 
 进来，进来吧。凉荫下有个垫子，就在那边，请坐。
   </string><string Context="Conversation Irudad.Start.Text.Text4" ID="{{emote|*Elder Irudad smiles.*}}&#10;&#10;Live and drink, =name=. Come, sit with me.">
-{{emote|*伊鲁达德长者笑了。*}}
+{{emote|*长老伊鲁达德笑了。*}}
 
 生生不息，饮水不断，=name=。来，坐我边上。
   </string><string Context="Conversation Irudad.Welcome.Text" ID="-mm. Mmm? =player.FormalAddressTerm=?&#10;&#10;{{emote|*Elder Irudad smiles.*}}&#10;&#10;Live and drink. Come in- come sit 'neath the cool shade, 'cross a pillow there. And welcome to Joppa.&#10;&#10;You may drink of our freshwater, too, and quench your thirst.">
 唔。嗯？=player.FormalAddressTerm=？
 
-{{emote|*伊鲁达德长者笑了。*}}
+{{emote|*长老伊鲁达德笑了。*}}
 
 生生不息，饮水不断。进来，进来吧。凉荫下有个垫子，就在那边，请坐。欢迎来乔帕。
 
@@ -2131,7 +2131,7 @@
   </string><string Context="Conversation Irudad.FinishedRedrock.Text" ID="-this? Oh? Oh...&#10;&#10;{{emote|*Elder Irudad pauses for several minutes.*}}&#10;&#10;Warted leg? mm. Foul smell of sour gum? mmm. Moon and sun....&#10;&#10;A girshling? This is a girshling.">
 这是什么？噢？噢……
 
-{{emote|*伊鲁达德长者沉默了好几分钟。*}}
+{{emote|*长老伊鲁达德沉默了好几分钟。*}}
 
 长着疣的腿？嗯。一股酸胶的臭味？唔，日月在上……
 
@@ -2141,7 +2141,7 @@
   </string><string Context="Conversation Irudad.Girshling.Text" ID="Creature of plague, =player.formalAddressTerm=. mmm. This one...&#10;&#10;{{emote|*Elder Irudad pauses.*}}&#10;&#10;This one covered in slick and muscled out the bilge hose of sleeping Agolgot, in the cave under the Cloaca...&#10;&#10;-mm, but here? Girshling this far west? There must be hundreds for one to reach... mm, does the Gyre widen again??">
 瘟疫生出的东西，=player.formalAddressTerm=。唔，这一只……
 
-{{emote|*伊鲁达德长者顿了顿。*}}
+{{emote|*长老伊鲁达德顿了顿。*}}
 
 浑身滑腻，是从沉睡的阿戈尔戈特的排水管里硬挤出来的，就在泄殖腔底下的洞窟……
 
@@ -2155,11 +2155,11 @@
   </string><string Context="Conversation Irudad.Girshling.DefangedChoice.Text" ID="I noticed the creature has had its fangs removed.">
 我注意到那东西的獠牙被拔掉了。
   </string><string Context="Conversation Irudad.Gyre.Text" ID="{{emote|*Elder Irudad pauses.*}}&#10;&#10;-mm, plagues. Of our great grandsires many-times-over. Salt, darkness, svardym-frog... Girshling.">
-{{emote|*伊鲁达德长者顿了顿。*}}
+{{emote|*长老伊鲁达德顿了顿。*}}
 
 嗯，瘟疫。早在祖辈的祖辈之前就有了。盐，黑暗，斯瓦迪姆蛙……还有吉尔什幼体。
   </string><string Context="Conversation Irudad.Agolgot2.Text" ID="{{emote|*Elder Irudad pauses.*}}&#10;&#10;-mm, =player.formalAddressTerm=. Do not like to sour the air with a harsh word! But this tiding bites my liver like acid. mm, must ask Nima for an elixir of yuckwheat...">
-{{emote|*伊鲁达德长者顿了顿。*}}
+{{emote|*长老伊鲁达德顿了顿。*}}
 
 嗯，=player.formalAddressTerm=。我不想出恶声，让气氛也发酸。可这消息就像酸液，咬得我肝疼。唔，得去找妮玛讨一剂恶麦药水……
   </string><string Context="Conversation Irudad.Agolgot2.GyreWightChoice.Text" ID="I talked to a strange figure next to the girshling.">
@@ -2175,7 +2175,7 @@
   </string><string Context="Conversation Irudad.GyreWight.NephilimChoice.Text" ID="Girsh nephilim?">
 吉尔什·奈菲林？
   </string><string Context="Conversation Irudad.Nephilim.Text" ID="{{emote|*Elder Irudad pauses.*}}&#10;&#10;-mm, nephilim. Seventh plague. Girsh titans born on the Moon Stair, and quickened to life to eat our young. Sultan Resheph drove them back a chiliad ago, away to slumber. mm, do they rouse?">
-{{emote|*伊鲁达德长者顿了顿。*}}
+{{emote|*长老伊鲁达德顿了顿。*}}
 
 嗯，奈菲林。第七场瘟疫。那些吉尔什巨怪生在月阶，醒来便吞食我们的孩子。千年前苏丹雷谢夫把它们赶走，让它们沉睡下去。嗯，它们莫非要醒了？
   </string><string Context="Conversation Irudad.Defanged.Text" ID="-mm, oh? A gyre wight, must be. They bind the teeth right up to their own gums, to make a show for the Girsh nephilim.">
@@ -2283,7 +2283,7 @@
   </string><string Context="Conversation Tam.Joppa.Text" ID="Joppa is my home, yes.&#10;&#10;I walked Moghra'yi in the caravans of my brethren and the saltback, but upon meeting Elder Irudad, knew at once to settle down here. You will understand, =player.formalAddressTerm= =player.apparentSpecies=, if you speak to him.">
 是，乔帕是我的家。
 
-我随同族与盐背兽的商队走过莫格拉伊，可一见到伊鲁达德长者，我就知道该在此安顿下来。若您与他说过话，就会明白，=player.formalAddressTerm= =player.apparentSpecies=。
+我随同族与盐背兽的商队走过莫格拉伊，可一见到长老伊鲁达德，我就知道该在此安顿下来。若您与他说过话，就会明白，=player.formalAddressTerm= =player.apparentSpecies=。
   </string><string Context="Conversation Tam.AboutTheDromad.Text" ID="I am dromad, =player.apparentSpecies= =player.formalAddressTerm=. Some say saltstrider. Do you know this?">
 我是卓玛德，=player.apparentSpecies= =player.formalAddressTerm=。有人叫我们盐行者。你知道吗？
   </string><string Context="Conversation Tam.AboutTheDromad.AboutTheDromad2Choice.Text" ID="I do.">
@@ -5040,7 +5040,7 @@ Q 女孩。
 
 走开，行者。这里不接待你。
   </string><string Context="Conversation Gritgate Intercom.Start.TradeEntranceChoice.Text" ID="I come by way of Joppa. The elder Irudad calls me friend.">
-我从乔帕来。伊鲁达德长者称我为朋友。
+我从乔帕来。长老伊鲁达德称我为朋友。
   </string><string Context="Conversation Gritgate Intercom.Start.GiveDiskChoice.Text" ID="Wait! My name is =name=. I've come into possession of a data disk stamped with a peculiar sigil. Does this have meaning to your order of tinkers? Might you examine it?">
 等等！我叫=name=。我得到了一张数据盘，上面印着一个古怪的印记。这对你们工匠的教团有什么意义吗？你能检查一下吗？
   </string><string Context="Conversation Gritgate Intercom.Start.GiveDiskChoice2.Text" ID="Wait! My name is =name=. I've come into possession of a data disk stamped with a peculiar sigil. Does this have meaning to your order of tinkers? Might you examine it?">
@@ -12199,23 +12199,23 @@ rrk 就是 rrk。
   <string Context="Conversation InheritorGodling.StarfarerNephilim.Text" ID="They lived.&#10;&#10;Simply a part of the world now, no longer a cilice scourging the Earth, they lived as the creatures they were. Descendants of their offspring walk on and under Qud. It's said that they ascended to the stars to find =name=, but it seems equally plausible that they may have returned to their slumber in the depths." Value="它们活了下来。&#10;&#10;从此，它们只是这世界的一部分，不再是折磨大地的苦衣，得以照自己的天性活下去。它们的后裔仍行走于卡德的地上与地下。据说它们升上星空去寻=name=，也可能早已回到深处，重新沉眠。" QudL10nScoped="true" />
   <string Context="Conversation InheritorGodling.StarfarerPC.Text" ID="Who, indeed? Who ever was =name=? Dare we hang such hopes and fears on so tiny and distant a figure? Will it bear the weight?" Value="是啊，究竟是谁？=name=究竟是怎样一个人？如此渺小、遥远的一个身影，我们敢把那么多希望与恐惧都悬在此人身上吗？这份重量承得住吗？" QudL10nScoped="true" />
   <string Context="Conversation Insects.Start.Text.Text" ID="{{emote|*sharp clicking*}}" Value="{{emote|*一阵清脆的咔嗒声。*}}" QudL10nScoped="true" />
-  <string Context="Conversation Irudad.Agolgot2.Text" ID="{{emote|*Elder Irudad pauses.*}}&#10;&#10;-mm, =player.formalAddressTerm=. Do not like to sour the air with a harsh word! But this tiding bites my liver like acid. mm, must ask Nima for an elixir of yuckwheat..." Value="{{emote|*伊鲁达德长者顿了顿。*}}&#10;&#10;嗯，=player.formalAddressTerm=。我不想出恶声，让气氛也发酸。可这消息就像酸液，咬得我肝疼。唔，得去找妮玛讨一剂恶麦药水……" QudL10nScoped="true" />
+  <string Context="Conversation Irudad.Agolgot2.Text" ID="{{emote|*Elder Irudad pauses.*}}&#10;&#10;-mm, =player.formalAddressTerm=. Do not like to sour the air with a harsh word! But this tiding bites my liver like acid. mm, must ask Nima for an elixir of yuckwheat..." Value="{{emote|*长老伊鲁达德顿了顿。*}}&#10;&#10;嗯，=player.formalAddressTerm=。我不想出恶声，让气氛也发酸。可这消息就像酸液，咬得我肝疼。唔，得去找妮玛讨一剂恶麦药水……" QudL10nScoped="true" />
   <string Context="Conversation Irudad.Apology.Text" ID="-mm? No, =player.formalAddressTerm=! Your finding is rich in value to us. We are poor farmers, and sharpen our vinereapers is all we can do. But others? Perhaps more.&#10;&#10;Take these prickly-boons as thanks. mm, I will not soon forget this, =name=. Leave me now to muse, kindly..." Value="唔？哪里的话，=player.formalAddressTerm=！=ifplayerplural:你们:你=的发现对我们很要紧。我们不过是些穷农夫，能做的也就是磨利水藤镰。旁人呢？也许另有办法。&#10;&#10;收下这点带刺的谢礼吧。嗯，=name=，这事我不会很快忘了。现在劳烦=ifplayerplural:你们:你=让我独自想一想……" QudL10nScoped="true" />
-  <string Context="Conversation Irudad.FinishedRedrock.Text" ID="-this? Oh? Oh...&#10;&#10;{{emote|*Elder Irudad pauses for several minutes.*}}&#10;&#10;Warted leg? mm. Foul smell of sour gum? mmm. Moon and sun....&#10;&#10;A girshling? This is a girshling." Value="这是什么？噢？噢……&#10;&#10;{{emote|*伊鲁达德长者沉默了好几分钟。*}}&#10;&#10;长着疣的腿？嗯。一股酸胶的臭味？唔，日月在上……&#10;&#10;吉尔什幼体？这是一只吉尔什幼体。" QudL10nScoped="true" />
-  <string Context="Conversation Irudad.Girshling.Text" ID="Creature of plague, =player.formalAddressTerm=. mmm. This one...&#10;&#10;{{emote|*Elder Irudad pauses.*}}&#10;&#10;This one covered in slick and muscled out the bilge hose of sleeping Agolgot, in the cave under the Cloaca...&#10;&#10;-mm, but here? Girshling this far west? There must be hundreds for one to reach... mm, does the Gyre widen again??" Value="瘟疫生出的东西，=player.formalAddressTerm=。唔，这一只……&#10;&#10;{{emote|*伊鲁达德长者顿了顿。*}}&#10;&#10;浑身滑腻，是从沉睡的阿戈尔戈特的排水管里硬挤出来的，就在泄殖腔底下的洞窟……&#10;&#10;唔，可这是哪儿？吉尔什幼体竟跑到这么远的西边？少说得有几百只，才会有一只走到这里……嗯，难道旋涡又在扩张？" QudL10nScoped="true" />
-  <string Context="Conversation Irudad.Gyre.Text" ID="{{emote|*Elder Irudad pauses.*}}&#10;&#10;-mm, plagues. Of our great grandsires many-times-over. Salt, darkness, svardym-frog... Girshling." Value="{{emote|*伊鲁达德长者顿了顿。*}}&#10;&#10;嗯，瘟疫。早在祖辈的祖辈之前就有了。盐，黑暗，斯瓦迪姆蛙……还有吉尔什幼体。" QudL10nScoped="true" />
+  <string Context="Conversation Irudad.FinishedRedrock.Text" ID="-this? Oh? Oh...&#10;&#10;{{emote|*Elder Irudad pauses for several minutes.*}}&#10;&#10;Warted leg? mm. Foul smell of sour gum? mmm. Moon and sun....&#10;&#10;A girshling? This is a girshling." Value="这是什么？噢？噢……&#10;&#10;{{emote|*长老伊鲁达德沉默了好几分钟。*}}&#10;&#10;长着疣的腿？嗯。一股酸胶的臭味？唔，日月在上……&#10;&#10;吉尔什幼体？这是一只吉尔什幼体。" QudL10nScoped="true" />
+  <string Context="Conversation Irudad.Girshling.Text" ID="Creature of plague, =player.formalAddressTerm=. mmm. This one...&#10;&#10;{{emote|*Elder Irudad pauses.*}}&#10;&#10;This one covered in slick and muscled out the bilge hose of sleeping Agolgot, in the cave under the Cloaca...&#10;&#10;-mm, but here? Girshling this far west? There must be hundreds for one to reach... mm, does the Gyre widen again??" Value="瘟疫生出的东西，=player.formalAddressTerm=。唔，这一只……&#10;&#10;{{emote|*长老伊鲁达德顿了顿。*}}&#10;&#10;浑身滑腻，是从沉睡的阿戈尔戈特的排水管里硬挤出来的，就在泄殖腔底下的洞窟……&#10;&#10;唔，可这是哪儿？吉尔什幼体竟跑到这么远的西边？少说得有几百只，才会有一只走到这里……嗯，难道旋涡又在扩张？" QudL10nScoped="true" />
+  <string Context="Conversation Irudad.Gyre.Text" ID="{{emote|*Elder Irudad pauses.*}}&#10;&#10;-mm, plagues. Of our great grandsires many-times-over. Salt, darkness, svardym-frog... Girshling." Value="{{emote|*长老伊鲁达德顿了顿。*}}&#10;&#10;嗯，瘟疫。早在祖辈的祖辈之前就有了。盐，黑暗，斯瓦迪姆蛙……还有吉尔什幼体。" QudL10nScoped="true" />
   <string Context="Conversation Irudad.GyreReminder.Text" ID="-mm, yes? Plagues, a chiliad old. Seven such: girshlings, darkness. mm, svardym-frog...&#10;&#10;Ah, nephilim, too, =player.formalAddressTerm=. Girsh titans who eat the young of kith and kin. Sultan Resheph drove them under the earth, but do they stir??" Value="唔，是啊。那是千年前的事，瘟疫一共有七种。吉尔什幼体、黑暗。唔，斯瓦迪姆蛙……&#10;&#10;哦，对，还有奈菲林，=player.formalAddressTerm=。那是吞吃我们后辈的吉尔什巨怪。苏丹雷谢夫把它们赶入地底，可它们是不是又动起来了？" QudL10nScoped="true" />
   <string Context="Conversation Irudad.Joppa.Text" ID="-this? The oasis-hamlet. 'Neath the shelf of the world. A million breaths of salt the wind heaves over the Great Salt Desert Moghra'yi. And to the east, the rotting jungles of Qud.&#10;&#10;Here in the crack between the two, watervine can grow, and we grow it. mmm, =player.formalAddressTerm=." Value="这里啊？是世界之架底下的一座绿洲小村。风从莫格拉伊大盐漠上翻卷过来，带着一阵又一阵盐气。东面就是卡德腐烂的丛林。&#10;&#10;夹在两头的这一小块地方，恰好长得了水藤。我们就种水藤为生，嗯，=player.formalAddressTerm=。" QudL10nScoped="true" />
-  <string Context="Conversation Irudad.Nephilim.Text" ID="{{emote|*Elder Irudad pauses.*}}&#10;&#10;-mm, nephilim. Seventh plague. Girsh titans born on the Moon Stair, and quickened to life to eat our young. Sultan Resheph drove them back a chiliad ago, away to slumber. mm, do they rouse?" Value="{{emote|*伊鲁达德长者顿了顿。*}}&#10;&#10;嗯，奈菲林。第七场瘟疫。那些吉尔什巨怪生在月阶，醒来便吞食我们的孩子。千年前苏丹雷谢夫把它们赶走，让它们沉睡下去。嗯，它们莫非要醒了？" QudL10nScoped="true" />
+  <string Context="Conversation Irudad.Nephilim.Text" ID="{{emote|*Elder Irudad pauses.*}}&#10;&#10;-mm, nephilim. Seventh plague. Girsh titans born on the Moon Stair, and quickened to life to eat our young. Sultan Resheph drove them back a chiliad ago, away to slumber. mm, do they rouse?" Value="{{emote|*长老伊鲁达德顿了顿。*}}&#10;&#10;嗯，奈菲林。第七场瘟疫。那些吉尔什巨怪生在月阶，醒来便吞食我们的孩子。千年前苏丹雷谢夫把它们赶走，让它们沉睡下去。嗯，它们莫非要醒了？" QudL10nScoped="true" />
   <string Context="Conversation Irudad.Qud.Text" ID="-mm, there? Land slopes up and is toothed in chrome steeples, ageless things. Looming over the old-earth tunnels, pillowed in rotting jungle and fungus groves. And broken against the mounts of the north, they are, in the shadow of the Spindle...&#10;&#10;There are people, friends, communities. And friends-to-noone, too. History is thick as the high salt sun, =player.formalAddressTerm=, and where the past is ground up like matz meal, a mix of life sets in.&#10;&#10;-mm, adventurous ones set off for their own splinter of artifact. To both Fates, life and death..." Value="嗯，那里吗？地势渐渐升高，铬质纺锤如利齿般探出来，历经多少年月也不见衰朽。它们俯瞰旧世的隧道，枕着腐烂的丛林和菌林。再往北，那些塔撞得粉碎，瓦砾就散在纺锤阴影下的山脚……&#10;&#10;那里有人，有朋友，有聚落。也有人谁都不肯亲近。=player.formalAddressTerm=，那里的历史浓得像烈日下的盐气。旧日被碾成饼屑的地方，各种生灵便混在一处繁衍。&#10;&#10;唔，爱冒险的人总要出发，去寻属于自己的那一丁点古物。敬两重命途，敬生，也敬死……" QudL10nScoped="true" />
   <string Context="Conversation Irudad.SlynthAbout.Text" ID="Have you spoken to the slynth, =name=? I am curious to hear what destination they choose." Value="=name=，你和斯林斯谈过了吗？我倒想知道，他们最后选了哪儿。" QudL10nScoped="true" />
   <string Context="Conversation Irudad.SlynthRequestAccept.Text" ID="mm, I am for you, =name=. Any friend of yours is too a friend of Joppa, and if those friends desire shelter I wouldn't dare turn them away. I only hope these lilypad-folk have the patience for a farmer's life. -mm, not as exciting here as it was in the Palladium Reef." Value="嗯，我赞成，=name=。你的朋友也是乔帕的朋友。朋友来求个栖身之处，我哪忍心往外推。只盼这些浮萍之民有耐性过农家的日子。唔，这儿的日子可没有钯礁那样热闹。" QudL10nScoped="true" />
   <string Context="Conversation Irudad.SlynthRequestReject.Text" ID="-mm, blessings upon your generous heart, =name=. I mean no slight to these slynth, but it is too great a favor you ask of the people of Joppa." Value="嗯，愿你的一片善心有福报，=name=。我对这些斯林斯并无轻慢之意。你托付给乔帕人的这件事，他们担不起啊。" QudL10nScoped="true" />
   <string Context="Conversation Irudad.SlynthSettled.Text" ID="-mm, ah, =name=. Come see how the slynth have become a part of Joppa!&#10;&#10;Some cared not for the slow pace of our lives and struck out on their own, and with their thews and wits I have no doubt they will live to find purpose. mm, others are welcome to grow and flourish here in our marshes." Value="嗯，啊，=name=。来看看，斯林斯如今也是乔帕人了！&#10;&#10;有些人嫌这儿日子过得慢，自己闯荡去了。凭他们的本事和脑筋，总会找着自己要走的路。嗯，愿留下的，尽管在我们的沼泽里扎根长叶。" QudL10nScoped="true" />
   <string Context="Conversation Irudad.Start.Text.Text" ID="-mm. Mmm? =player.FormalAddressTerm=." Value="唔。嗯？=player.FormalAddressTerm=。" QudL10nScoped="true" />
-  <string Context="Conversation Irudad.Start.Text.Text3" ID="{{emote|*Elder Irudad smiles.*}}&#10;&#10;Come in- come sit 'neath the cool shade, 'cross a pillow there." Value="{{emote|*伊鲁达德长者笑了。*}}&#10;&#10;进来，进来吧。凉荫下有个垫子，就在那边，请坐。" QudL10nScoped="true" />
-  <string Context="Conversation Irudad.Start.Text.Text4" ID="{{emote|*Elder Irudad smiles.*}}&#10;&#10;Live and drink, =name=. Come, sit with me." Value="{{emote|*伊鲁达德长者笑了。*}}&#10;&#10;生生不息，饮水不断，=name=。来，坐我边上。" QudL10nScoped="true" />
-  <string Context="Conversation Irudad.Welcome.Text" ID="-mm. Mmm? =player.FormalAddressTerm=?&#10;&#10;{{emote|*Elder Irudad smiles.*}}&#10;&#10;Live and drink. Come in- come sit 'neath the cool shade, 'cross a pillow there. And welcome to Joppa.&#10;&#10;You may drink of our freshwater, too, and quench your thirst." Value="唔。嗯？=player.FormalAddressTerm=？&#10;&#10;{{emote|*伊鲁达德长者笑了。*}}&#10;&#10;生生不息，饮水不断。进来，进来吧。凉荫下有个垫子，就在那边，请坐。欢迎来乔帕。&#10;&#10;渴了就喝些咱们的淡水。" QudL10nScoped="true" />
+  <string Context="Conversation Irudad.Start.Text.Text3" ID="{{emote|*Elder Irudad smiles.*}}&#10;&#10;Come in- come sit 'neath the cool shade, 'cross a pillow there." Value="{{emote|*长老伊鲁达德笑了。*}}&#10;&#10;进来，进来吧。凉荫下有个垫子，就在那边，请坐。" QudL10nScoped="true" />
+  <string Context="Conversation Irudad.Start.Text.Text4" ID="{{emote|*Elder Irudad smiles.*}}&#10;&#10;Live and drink, =name=. Come, sit with me." Value="{{emote|*长老伊鲁达德笑了。*}}&#10;&#10;生生不息，饮水不断，=name=。来，坐我边上。" QudL10nScoped="true" />
+  <string Context="Conversation Irudad.Welcome.Text" ID="-mm. Mmm? =player.FormalAddressTerm=?&#10;&#10;{{emote|*Elder Irudad smiles.*}}&#10;&#10;Live and drink. Come in- come sit 'neath the cool shade, 'cross a pillow there. And welcome to Joppa.&#10;&#10;You may drink of our freshwater, too, and quench your thirst." Value="唔。嗯？=player.FormalAddressTerm=？&#10;&#10;{{emote|*长老伊鲁达德笑了。*}}&#10;&#10;生生不息，饮水不断。进来，进来吧。凉荫下有个垫子，就在那边，请坐。欢迎来乔帕。&#10;&#10;渴了就喝些咱们的淡水。" QudL10nScoped="true" />
   <string Context="Conversation Irudad.Work.Text" ID="-mm, work? The farmers are plagued by cave vermin. You might speak to Mehmet o' there, by the southern watervine patch.&#10;&#10;And Argyve, too, =player.formalAddressTerm=. The tinker. Always looking for trinkets to wire between, heh. Go through his hut of sheet metal, to the southwest." Value="唔，找活儿？洞里的害兽把农夫们折腾得够呛。=ifplayerplural:你们:你=可去村南的水藤田找梅赫梅特谈谈。&#10;&#10;还有个工匠，阿尔盖夫，=player.formalAddressTerm=。他整天找些小玩意儿，好拉根线接在一块儿，嘿。往西南走，进那间铁皮屋就能见到他。" QudL10nScoped="true" />
   <string Context="Conversation Irudad.WorkAfter.Text" ID="-mm, work? Try Argyve, =player.formalAddressTerm=. The tinker. Always looking for trinkets to wire between, heh. Go through his hut of sheet metal, to the southwest." Value="唔，找活儿？去问问阿尔盖夫吧，=player.formalAddressTerm=。他是个工匠，整天找些小玩意儿，好拉根线接在一块儿，嘿。往西南走，进那间铁皮屋就能见到他。" QudL10nScoped="true" />
   <string Context="Conversation Iseppa.Dreams.Text" ID="No. My nightmares are a concoction of my disordered mind, nothing more. The fumes from this cauldron have nothing to do with the future, save how they affect it.&#10;&#10;{{emote|*Iseppa sighs.*}}&#10;&#10;I'd rather speak of something else, =player.formalAddressTerm=." Value="不。我的噩梦是这颗乱糟糟的脑袋熬出来的，仅此而已。坩埚里冒出来的烟，也只有在它真的影响了未来时，才跟未来沾得上边。&#10;&#10;{{emote|*伊塞帕叹了口气。*}}&#10;&#10;=player.formalAddressTerm=，咱们换个话题吧。" QudL10nScoped="true" />
@@ -12444,7 +12444,7 @@ rrk 就是 rrk。
   <string Context="Conversation StarappleFarmer.Start.Text.Text3" ID="Now you keep your eyes off my young, =player.formalAddressTerm=." Value="=player.formalAddressTerm=，眼睛可别往我家小崽子身上瞟。" QudL10nScoped="true" />
   <string Context="Conversation StarappleFarmer.Start.Text.Text4" ID="Can't go wrong with starapples, =player.formalAddressTerm=. Good for what ails ya." Value="选星苹果准没错，=player.formalAddressTerm=。身上哪儿不舒坦，吃它就管用。" QudL10nScoped="true" />
   <string Context="Conversation Tam.AboutTheDromad.Text" ID="I am dromad, =player.apparentSpecies= =player.formalAddressTerm=. Some say saltstrider. Do you know this?" Value="我是卓玛德，=player.apparentSpecies:reviewZh==player.formalAddressTerm=。有人管我们叫盐行者，你听过吗？" QudL10nScoped="true" />
-  <string Context="Conversation Tam.Joppa.Text" ID="Joppa is my home, yes.&#10;&#10;I walked Moghra'yi in the caravans of my brethren and the saltback, but upon meeting Elder Irudad, knew at once to settle down here. You will understand, =player.formalAddressTerm= =player.apparentSpecies=, if you speak to him." Value="是啊，我把乔帕当成家。&#10;&#10;我随同族和盐背兽的商队穿过莫格拉伊，一见到伊鲁达德长者，就知道该在这儿安家。=player.apparentSpecies:reviewZh==player.formalAddressTerm=，你若见他一面，也就明白了。" QudL10nScoped="true" />
+  <string Context="Conversation Tam.Joppa.Text" ID="Joppa is my home, yes.&#10;&#10;I walked Moghra'yi in the caravans of my brethren and the saltback, but upon meeting Elder Irudad, knew at once to settle down here. You will understand, =player.formalAddressTerm= =player.apparentSpecies=, if you speak to him." Value="是啊，我把乔帕当成家。&#10;&#10;我随同族和盐背兽的商队穿过莫格拉伊，一见到长老伊鲁达德，就知道该在这儿安家。=player.apparentSpecies:reviewZh==player.formalAddressTerm=，你若见他一面，也就明白了。" QudL10nScoped="true" />
   <string Context="Conversation Tam.Welcome.Text" ID="=player.apparentSpecies=? We are greeted! What do you desire?" Value="咦，是=player.apparentSpecies:reviewZh=？有人来打招呼啦！你想要什么？" QudL10nScoped="true" />
   <string Context="Conversation Tam.Welcome.WhoIsTamChoice.Text" ID="I am =name=. Who are you?" Value="我是=name=。请问你是哪位？" QudL10nScoped="true" />
   <string Context="Conversation Tam.WhoIsTam.Text" ID="It is a pleasure to know this, =player.apparentSpecies= =player.formalAddressTerm= =name=! I am Tam." Value="=name=，幸会！我是塔姆。=player.apparentSpecies:reviewZh==player.formalAddressTerm=，很高兴认识你。" QudL10nScoped="true" />
@@ -17525,7 +17525,7 @@ rrk 就是 rrk。
   <string Context="QudL10n.LOC-007611" ID="{{B|frenzied}}" Value="{{B|狂乱}}" QudL10nScoped="true" />
   <string Context="Hampered Effect DisplayName" ID="{{w|hampered}}" Value="{{w|行动迟缓}}" QudL10nScoped="true" />
   <string Context="QudL10n.LOC-007631" ID="syphoned" Value="遭汲取" QudL10nScoped="true" />
-  <string Context="QudL10n.LOC-007634" ID="{{G|En garde!}}" Value="{{G|准备姿势！}}" QudL10nScoped="true" />
+  <string Context="QudL10n.LOC-007634" ID="{{G|En garde!}}" Value="{{G|准备接招！}}" QudL10nScoped="true" />
   <string Context="Longblade Aggressive Effect DisplayName" ID="{{R|aggressive stance}}" Value="{{R|进攻姿态}}" QudL10nScoped="true" />
   <string Context="Longblade Defensive Effect DisplayName" ID="{{G|defensive stance}}" Value="{{G|防御姿态}}" QudL10nScoped="true" />
   <string Context="Longblade Dueling Effect DisplayName" ID="{{W|dueling stance}}" Value="{{W|决斗姿态}}" QudL10nScoped="true" />
@@ -19904,7 +19904,7 @@ rrk 就是 rrk。
   <string Context="Conversation Goek.OtherPlagues.Text" ID="Plagues bloom a thousand year then die back, shrink under the earth-sponge or move here and east. Vanta, girshling, rot die. rrk the hatchling once saw the Nephilim loom! rrk frightened and hid inside a sponge for thirty moons." Value="灾疫盛放千年，然后消退，缩进地海绵里，或迁往此地与东方。幻渺花、吉尔什幼体、腐疫都会死去。rrk 还是幼崽时见过奈菲林的高影！rrk 吓坏了，在海绵里躲了三十个月。" QudL10nScoped="true" />
   <string Context="Conversation Gritgate Intercom.GaveDisk.Text" ID="[several minutes pass]&#10;&#10;So it seems that you are indeed Argyve's apprentice. He wishes you to study with us. Unfortunately, we require more than a willing spirit.&#10;&#10;Qud is not Joppa. You will need to prove your worth, that you might not waste our time and efforts. Travel to the great cavern Golgotha to the north. Within its halls you will find a cache of dysfunctional waydroids.&#10;&#10;Recover one, repair it, and return here. If we are satisfied with your work, you will be admitted to our order. Otherwise, you will not be.&#10;&#10;Do you accept this arrangement?" Value="[过了几分钟]&#10;&#10;看来你确实是阿尔盖夫的学徒。他希望你来向我们学习。可惜，光有向学之心还不够。&#10;&#10;乔帕以外的卡德要严苛得多。你得先证明自己的本事，免得白费你我的功夫。往北去戈尔戈萨大洞窟，里面有一批出了故障的寻路机器人。&#10;&#10;找一具，修好后带回来。你的手艺若能让我们满意，就准你入会。&#10;&#10;你接受这个安排吗？" QudL10nScoped="true" />
   <string Context="Conversation Gritgate Intercom.GaveDiskSolo.Text" ID="[several minutes pass]&#10;&#10;The disk you bring is encoded with an important signal. To discuss it further, we must admit you to our order. Unfortunately, we require more than a willing spirit.&#10;&#10;You will need to prove your worth, that you might not waste our time and efforts. Travel to the great cavern Golgotha to the north. Within its halls you will find a cache of dysfunctional waydroids.&#10;&#10;Recover one, repair it, and return here. If we are satisfied with your work, you will be admitted as an apprentice. Otherwise, you will be turned away.&#10;&#10;Do you accept this arrangement?" Value="[过了几分钟]&#10;&#10;你带来的数据盘录有一道重要信号。要再谈下去，我们得先让你入会。可惜，光有向学之心还不够。&#10;&#10;你得先证明自己的本事，免得白费你我的功夫。往北去戈尔戈萨大洞窟，里面有一批出了故障的寻路机器人。&#10;&#10;找一具，修好后带回来。我们若对你的手艺满意，就收你做学徒。否则，就请你回去。&#10;&#10;你接受这个安排吗？" QudL10nScoped="true" />
-  <string Context="Conversation Gritgate Intercom.Start.TradeEntranceChoice.Text" ID="I come by way of Joppa. The elder Irudad calls me friend." Value="我从乔帕来。伊鲁达德长者称我为朋友。" QudL10nScoped="true" />
+  <string Context="Conversation Gritgate Intercom.Start.TradeEntranceChoice.Text" ID="I come by way of Joppa. The elder Irudad calls me friend." Value="我从乔帕来。长老伊鲁达德称我为朋友。" QudL10nScoped="true" />
   <string Context="Conversation HindrenPariah.Start.Text.Text5" ID="Please don't ask me where Bey Lah is. I will not tell you." Value="请别问我贝拉在哪儿。我不会告诉你。" QudL10nScoped="true" />
   <string Context="Conversation HindrenPariah.Start.Text.Text6" ID="I dream of returning to Bey Lah sometimes, but I know that's not my fate." Value="我有时梦想回到贝拉，可我知道那不是我的命。" QudL10nScoped="true" />
   <string Context="Conversation HindrenScout.Start2.Text.Text" ID="I remain wary, but there is no question that Bey Lah thrives, even with open borders." Value="我仍存戒心，但毫无疑问，贝拉就算开放了边界也照样兴旺。" QudL10nScoped="true" />
@@ -20113,7 +20113,7 @@ rrk 就是 rrk。
   <string Context="QudL10n.Character.AbilityName.CommandConk" ID="Conk" Value="敲头" QudL10nScoped="true" />
   <string Context="QudL10n.Character.AbilityName.CommandCrungleGaze" ID="Crungling Gaze" Value="梦魇凝视" QudL10nScoped="true" />
   <string Context="QudL10n.Character.AbilityName.CommandCudgelSlam" ID="Slam" Value="猛击" QudL10nScoped="true" />
-  <string Context="QudL10n.Character.AbilityName.CommandDeathblow" ID="En Garde!" Value="准备姿势！" QudL10nScoped="true" />
+  <string Context="QudL10n.Character.AbilityName.CommandDeathblow" ID="En Garde!" Value="准备接招！" QudL10nScoped="true" />
   <string Context="QudL10n.Character.AbilityName.CommandDecarbonizer" ID="Decarbonize" Value="脱碳" QudL10nScoped="true" />
   <string Context="QudL10n.Character.AbilityName.CommandDefensiveStance" ID="Defensive Stance" Value="防御姿态" QudL10nScoped="true" />
   <string Context="QudL10n.Character.AbilityName.CommandDeployTurret" ID="Deploy Turret" Value="部署炮塔" QudL10nScoped="true" />
@@ -24975,8 +24975,8 @@ rrk 就是 rrk。
   <string Context="QudL10n.ItemEquipment.CyberneticBehavior.SkinGlitter2" ID="+16% chance to refract light-based attacks" Value="+16% 几率折射光系攻击" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.CyberneticBehavior.SocialCoprocessor" ID="Whenever you perform the water ritual with a new creature, you gain an extra 25 reputation. If you install this implant after you treat with a creature for the first time, you gain 25 reputation the next time you treat with them. Reputation costs in the water ritual are reduced by 20%. You may Proselytize one additional creature. Compute power on the local lattice increases this implant's effectiveness." Value="每当你与一位新生物举行水礼，你额外获得 25 点声望。若你在首次与某生物洽谈之后才安装此植入体，则下次与之洽谈时可获得 25 点声望。&#10;水礼中的声望消耗降低 20%。&#10;你可额外布道一位生物。&#10;本地晶格的算力会提升此植入体的效力。" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.CyberneticBehavior.StabilizerArmLocks" ID="For the purpose of determining your accuracy with ranged attacks, your agility is treated as if it were 6 points higher." Value="在判定远程攻击命中率时，你的敏捷视为高出 6 点。" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.CyberneticBehavior.StasisEntangler" ID="Activated. Cooldown 200. You choose one creature in line of sight. All other creatures are put into stasis fields for 15 rounds." Value="已激活。冷却 200。&#10;你选择视线内的一位生物。其他所有生物都会被置于停滞力场中 15 回合。" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.CyberneticBehavior.StasisProjector" ID="Activated. Cooldown 100. Creates up to 6 contiguous squares of stasis field that last for about 5 rounds." Value="已激活。冷却 100。&#10;生成最多 6 格相连的停滞力场，持续约 5 回合。" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.CyberneticBehavior.StasisEntangler" ID="Activated. Cooldown 200. You choose one creature in line of sight. All other creatures are put into stasis fields for 15 rounds." Value="已激活。冷却 200。&#10;你选择视线内的一位生物。其他所有生物都会被置于静滞力场中 15 回合。" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.CyberneticBehavior.StasisProjector" ID="Activated. Cooldown 100. Creates up to 6 contiguous squares of stasis field that last for about 5 rounds." Value="已激活。冷却 100。&#10;生成最多 6 格相连的静滞力场，持续约 5 回合。" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.CyberneticBehavior.TechnologicalIndexer" ID="You gain access to the precise hit point, armor, and dodge values of robotic creatures and you automatically identify artifacts." Value="你能查看机器生物的精确生命值、护甲值和闪避值，并会自动鉴定古物。" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.CyberneticBehavior.TibularHydrojets" ID="+200 move speed while swimming" Value="游泳时移动速度 +200" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.CyberneticBehavior.TranslucentSkin" ID="+2 DV" Value="+2 闪避值（DV）" QudL10nScoped="true" />
@@ -31871,7 +31871,7 @@ rrk 就是 rrk。
   <string Context="QudL10n.RightPanelLog.LongBlades" ID="AggressiveSwipe" Value="=actor=朝空中猛挥一刀。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LongBlades" ID="Blocked" Value="你无法越过=target=发动突刺。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LongBlades" ID="DefensiveSwipe" Value="=actor=朝空中挥刀，逼退了敌人。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.LongBlades" ID="En garde!" Value="准备姿势！" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.LongBlades" ID="En garde!" Value="准备接招！" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LongBlades" ID="GuardRemaining" Value="戒备还会持续=turns=回合。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LongBlades" ID="Interrupted" Value="=actor=的突刺被打断了。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LongBlades" ID="LungeAt" Value="=actor=向=target=突刺。" QudL10nScoped="true" />
@@ -31888,7 +31888,7 @@ rrk 就是 rrk。
   <string Context="QudL10n.RightPanelLog.LongBlades" ID="You must have a long blade equipped in your primary hand to swipe." Value="你的主手必须装备长刃才能挥斩。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LongBlades" ID="You must have a long blade equipped to effectively yell out 'En garde!'" Value="你需要装备长刃才能摆出戒备姿态。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LongBlades" ID="You must have a long blade equipped to switch stances." Value="你需要装备长刃才能切换姿态。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.LongBlades" ID="{{G|En garde!}}" Value="{{G|准备姿势！}}" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.LongBlades" ID="{{G|En garde!}}" Value="{{G|准备接招！}}" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LootOnStep" ID="=subject.T= =subject.directionIfAny= =verb:flex= and =verb:splinter= apart, revealing =object.an=." Value="=subject.name==subject.to.the.direction:notHeld:reviewZhPlace|wrap:在:=弯折崩裂，露出了=object.name=。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LootOnStep" ID="=subject.T= =subject.directionIfAny= =verb:flex= and =verb:splinter= apart." Value="=subject.name==subject.to.the.direction:notHeld:reviewZhPlace|wrap:在:=弯折崩裂了。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MapReveal" ID="Artifacts" Value="你把=place=的位置记在日志的「{{W|=tab= &gt; 器物}}」栏。" QudL10nScoped="true" />
@@ -35673,7 +35673,7 @@ rrk 就是 rrk。
   <string Context="QudL10n.XRL.World.Parts.LongBladesCore.FireEvent.Message.LOC-004882" ID="You must be in a long blade stance to use that ability." Value="你必须摆出长刃姿态才能使用这项能力。" QudL10nScoped="true" />
   <string Context="QudL10n.XRL.World.Parts.LongBladesCore.FireEvent.Message.LOC-004893" ID="You aggressively swipe your blade in the air." Value="你猛地挥剑劈向空中。" QudL10nScoped="true" />
   <string Context="QudL10n.XRL.World.Parts.LongBladesCore.FireEvent.Message.LOC-004895" ID="You swipe your blade in the air, pushing your enemies backward." Value="你朝空中挥剑，将敌人击退。" QudL10nScoped="true" />
-  <string Context="QudL10n.XRL.World.Parts.LongBladesCore.FireEvent.Message.LOC-004907" ID="{{G|En garde!}}" Value="{{G|准备姿势！}}" QudL10nScoped="true" />
+  <string Context="QudL10n.XRL.World.Parts.LongBladesCore.FireEvent.Message.LOC-004907" ID="{{G|En garde!}}" Value="{{G|准备接招！}}" QudL10nScoped="true" />
   <string Context="QudL10n.XRL.World.Parts.Mutation.Decarbonizer.AlertBeamCells.Because.LOC-014354" ID="you are in the path of a decarbonizer's molecular cannon" Value="你正处在脱碳器的分子炮射线上" QudL10nScoped="true" />
   <string Context="QudL10n.XRL.World.Parts.Mutation.Decarbonizer.OnPaint.Because.LOC-014355" ID="you see a decarbonizer targeting beam" Value="你看到了脱碳器的瞄准光束" QudL10nScoped="true" />
   <string Context="QudL10n.XRL.World.Parts.Mutation.FearAura.ApplyFear.Message.LOC-005899" ID="You feel uneasy." Value="你感到不安。" QudL10nScoped="true" />
