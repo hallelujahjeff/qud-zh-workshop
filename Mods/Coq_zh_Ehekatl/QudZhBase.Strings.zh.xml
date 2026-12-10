@@ -2287,9 +2287,9 @@
   </string><string Context="Conversation Tam.AboutTheDromad.Text" ID="I am dromad, =player.apparentSpecies= =player.formalAddressTerm=. Some say saltstrider. Do you know this?">
 我是卓玛德，=player.apparentSpecies= =player.formalAddressTerm=。有人叫我们盐行者。你知道吗？
   </string><string Context="Conversation Tam.AboutTheDromad.AboutTheDromad2Choice.Text" ID="I do.">
-我愿意。
+听过。
   </string><string Context="Conversation Tam.AboutTheDromad.AboutTheDromad2Choice2.Text" ID="I do not.">
-我不知道。
+没听过。
   </string><string Context="Conversation Tam.AboutTheDromad2.Text" ID="My people have walked the salt for thousands of years, meeting every creature that lives and thinks. From Pale Sea to the marsh of Joppa, and under the Hanging Hills, our chests are drawn.">
 我族在盐原上走了数千年，见过每一个活着、会思考的造物。从苍白海到乔帕的沼泽，再到悬丘脚下，处处有我们的足迹。
   </string><string Context="Conversation DromadTrader.Start.Text" ID="=player.apparentSpecies=? We are greeted! What do you desire?">
