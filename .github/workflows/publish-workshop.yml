@@ -136,9 +136,17 @@ jobs:
           CHANGE_NOTE: ${{ inputs.change_note }}
         run: |
           $packages = Join-Path $env:RUNNER_TEMP 'qud-workshop-package'
-          $stage = Join-Path $env:RUNNER_TEMP 'qud-workshop-content'
-          Expand-Archive -LiteralPath (Join-Path $packages $env:ARCHIVE_NAME) -DestinationPath $stage
-          $mod = Join-Path $stage 'Coq_zh_Ehekatl'
+          $mod = Join-Path $packages 'Coq_zh_Ehekatl'
+          if (-not (Test-Path -LiteralPath $mod -PathType Container)) {
+            # download-artifact normally extracts the ZIP, but can save it as a file.
+            $archive = Join-Path $packages $env:ARCHIVE_NAME
+            if (-not (Test-Path -LiteralPath $archive -PathType Leaf)) {
+              throw 'The downloaded artifact contains neither Coq_zh_Ehekatl nor the expected ZIP.'
+            }
+            $stage = Join-Path $env:RUNNER_TEMP 'qud-workshop-content'
+            Expand-Archive -LiteralPath $archive -DestinationPath $stage
+            $mod = Join-Path $stage 'Coq_zh_Ehekatl'
+          }
           $manifest = Get-Content -LiteralPath (Join-Path $mod 'manifest.json') -Raw | ConvertFrom-Json
           $workshop = Get-Content -LiteralPath (Join-Path $mod 'workshop.json') -Raw | ConvertFrom-Json
           if ($manifest.ID -cne $env:MOD_ID -or $manifest.Version -cne $env:MOD_VERSION -or
