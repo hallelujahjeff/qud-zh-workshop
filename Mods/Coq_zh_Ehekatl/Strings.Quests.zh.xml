@@ -6,10 +6,10 @@
   <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:body:11:Reclamation10:Warleader4Remove the threat of the Templar warleader from the perimeter of Omonporch." Value="解除奥蒙波奇外围圣殿骑士战帅的威胁。" />
   <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:body:12:Find Eskhind23:Deliver News of EskhindSpeak to Keh with news of Eskhind." Value="把埃斯欣德的消息告诉凯赫。" />
   <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:body:12:Find Eskhind12:Find EskhindFind Eskhind and retrieve Kindrish." Value="找到埃斯欣德，取回金德里什。" />
-  <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:body:12:Find Eskhind25:Speak to Warden NeelahindSpeak to Warden Neelahind, who was close friends with Eskhind." Value="与守护者尼拉欣德交谈，她曾是埃斯欣德的挚友。" />
-  <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:body:12:Kith and Kin16:Accuse the thiefSpeak to Warden Neelahind with evidence of the event and accuse the thief that took Kindrish." Value="带上证据去见守护者尼拉欣德，指认偷走金德里什的人。" />
-  <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:body:12:Kith and Kin22:Brief Warden NeelahindTell Bey Lah's Warden about the disputed nature of Kindrish's theft." Value="告诉贝拉的守护者，金德里什失窃一案还有哪些疑点。" />
-  <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:body:12:Kith and Kin22:Brief Warden Neelahind向贝拉赫的守护者讲述金德里什失窃一案的存疑之处。" Value="告诉贝拉的守护者，金德里什失窃一案还有哪些疑点。" />
+  <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:body:12:Find Eskhind25:Speak to Warden NeelahindSpeak to Warden Neelahind, who was close friends with Eskhind." Value="与守望者尼拉欣德交谈，她曾是埃斯欣德的挚友。" />
+  <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:body:12:Kith and Kin16:Accuse the thiefSpeak to Warden Neelahind with evidence of the event and accuse the thief that took Kindrish." Value="带上证据去见守望者尼拉欣德，指认偷走金德里什的人。" />
+  <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:body:12:Kith and Kin22:Brief Warden NeelahindTell Bey Lah's Warden about the disputed nature of Kindrish's theft." Value="告诉贝拉的守望者，金德里什失窃一案还有哪些疑点。" />
+  <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:body:12:Kith and Kin22:Brief Warden Neelahind向贝拉赫的守护者讲述金德里什失窃一案的存疑之处。" Value="告诉贝拉的守望者，金德里什失窃一案还有哪些疑点。" />
   <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:body:12:Kith and Kin25:Discover all the evidenceDiscover all evidence that might lead to the thief." Value="找出一切可能指向窃贼的证据。" />
   <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:body:12:Landing Pads24:Bid the Slynth to ChooseTell Thah to convene the slynth and make a decision." Value="让塔赫召集斯林斯，作出决定。" />
   <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:body:12:Landing Pads19:Consult SettlementsConvince the leaders of at least three settlements to provide sanctuary for the slynth." Value="说服至少三个聚居地的首领为斯林斯提供庇护。" />
@@ -25,7 +25,7 @@
   <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:body:14:If, Then, Else19:Return to the KeterReturn to the keter and speak with Dyvvrach." Value="回到克特尔，与迪夫拉赫交谈。" />
   <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:body:14:If, Then, Else26:Reunite Tau with Her ChimeTouch her chime to Taproot and finish the ritual of -elseing." Value="把她的鸣钟触向主根，完成归异仪式。" />
   <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:body:14:Raising Indrix22:Find Mamon SouldrinkerTravel to the goatfolk village and find Mamon Souldrinker." Value="前往羊人村落，找到玛蒙·噬魂者。" />
-  <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:body:14:Raising Indrix29:Recover the Amaranthine PrismReturn the amaranthine prism to Warden Indrix." Value="将紫红色棱镜归还给守护者因德里克斯。" />
+  <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:body:14:Raising Indrix29:Recover the Amaranthine PrismReturn the amaranthine prism to Warden Indrix." Value="将紫红色棱镜归还给守望者因德里克斯。" />
   <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:body:14:The Assessment13:Speak to OthoSpeak to Otho to assess the losses suffered in the attack." Value="与奥索交谈，评估此役的损失。" />
   <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:body:17:Fraying Favorites28:Recover the Repulsive DeviceLocate k-Goninon in the Folk Catacombs and recover the repulsive device." Value="在万民墓道中找到 k-戈尼农，取回那件可憎装置。" />
   <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:body:17:Fraying Favorites23:Speak with the WatchersAsk the mopango watchers Dadogom, Doyoba, Gyamyo, and Yona about the repulsive device." Value="向莫潘戈守望者达多加姆、多约巴、贾苗与约娜打听那件可憎装置。" />
@@ -94,10 +94,10 @@
   <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:title:11:ReclamationReclamation" Value="夺回失地" />
   <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:step:12:Find Eskhind23:Deliver News of EskhindDeliver News of Eskhind" Value="转告埃斯欣德的消息" />
   <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:step:12:Find Eskhind12:Find EskhindFind Eskhind" Value="找到埃斯欣德" />
-  <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:step:12:Find Eskhind25:Speak to Warden NeelahindSpeak to Warden Neelahind" Value="与守护者尼拉欣德交谈" />
+  <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:step:12:Find Eskhind25:Speak to Warden NeelahindSpeak to Warden Neelahind" Value="与守望者尼拉欣德交谈" />
   <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:title:12:Find EskhindFind Eskhind" Value="寻找埃斯欣德" />
   <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:step:12:Kith and Kin16:Accuse the thiefAccuse the thief" Value="指认窃贼" />
-  <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:step:12:Kith and Kin22:Brief Warden NeelahindBrief Warden Neelahind" Value="向守护者尼拉欣德汇报" />
+  <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:step:12:Kith and Kin22:Brief Warden NeelahindBrief Warden Neelahind" Value="向守望者尼拉欣德汇报" />
   <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:step:12:Kith and Kin25:Discover all the evidenceDiscover all the evidence" Value="找齐所有证据" />
   <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:title:12:Kith and KinKith and Kin" Value="亲族与旧识" />
   <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:step:12:Landing Pads24:Bid the Slynth to ChooseBid the Slynth to Choose" Value="请斯林斯作出选择" />
@@ -294,7 +294,7 @@
   <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:50:Conversation Mehmet.BackFromRedrock.EndChoice.TextAs you say." Value="就按你说的办。" />
   <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:40:Conversation Mehmet.BackFromRedrock.TextOh? Oh. {{emote|*Mehmet pauses.*}}&#10;&#10;Don't like the look o' that thing. Best bring it to Elder. Hut's northwise up the path." Value="哦？哦。{{emote|*梅赫梅特顿了顿。*}}&#10;&#10;这东西看着不对劲。最好带给长者看看。顺着小路往北走，就到他的小屋。" />
   <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:58:Conversation Mehmet.RedrockNews.BackFromRedrockChoice.TextYes. I found the vermin and bits of gnawed watervine. I carry one's corpse with me." Value="有。我找到了害兽，还有几段被啃过的水藤。我把其中一只害兽的尸体带回来了。" />
-  <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:29:Conversation Mehmet.Work.TextAye? I have it, then.&#10;&#10;Somethin' is eating our watervine, 'round Beetle Moon. Q-ruun says he saw a creature, spider-like, slinking in the brine. But no cave spider would dare get so near Warden's stomps.&#10;&#10;I tasted a bit of red fleck in the pool. Shale, like we find in the soil by Red Rock..." Value="是吗？那正好，我这儿有个活儿。&#10;&#10;甲虫月前后，有东西一直在啃我们的水藤。库鲁恩说，他看见有个像蜘蛛的东西在咸水里溜。可洞蛛哪敢靠守护者的地盘这么近？&#10;&#10;我在水洼里尝到一点红色碎屑。是页岩，跟红岩那边土里的一样……" />
+  <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:29:Conversation Mehmet.Work.TextAye? I have it, then.&#10;&#10;Somethin' is eating our watervine, 'round Beetle Moon. Q-ruun says he saw a creature, spider-like, slinking in the brine. But no cave spider would dare get so near Warden's stomps.&#10;&#10;I tasted a bit of red fleck in the pool. Shale, like we find in the soil by Red Rock..." Value="是吗？那正好，我这儿有个活儿。&#10;&#10;甲虫月前后，有东西一直在啃我们的水藤。库鲁恩说，他看见有个像蜘蛛的东西在咸水里溜。可洞蛛哪敢靠守望者的地盘这么近？&#10;&#10;我在水洼里尝到一点红色碎屑。是页岩，跟红岩那边土里的一样……" />
   <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:33:Conversation Mehmet.WorkMore.TextHike there, will you? To Red Rock. Just about two parasangs north of Joppa.&#10;&#10;Kill the vermin and bring one's corpse back, for seein' what it is. Elder will take care to pay you after, waterhand." Value="能替我跑一趟吗？去红岩，就在乔帕往北大约两个帕拉桑。&#10;&#10;杀掉害兽，带一具尸体回来，好看看究竟是什么。事成之后，长者会付你报酬，水客。" />
   <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:32:Conversation Meyehind.Start.TextBey Lah is gone. I hope you're happy." Value="贝拉没了。希望你满意。" />
   <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:33:Conversation Meyehind.Start4.TextPerhaps it was too much to wish that Bey Lah would change.&#10;&#10;But Esk is happy again. That makes me feel happy too." Value="或许指望贝拉改变本就是奢望。&#10;&#10;但埃斯又开心起来了。这也让我觉得开心。" />
@@ -316,11 +316,11 @@
   <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:59:Conversation Neelahind.KithAndKinFinale.KehTumultuousNoLoveThe evidence is clear: Bey Lah's own Hindriarch has betrayed her people. She took our ancestral treasure as her own, pinning the crime on an exile she knew could not defend herself. For this treason, she is hereby stripped of title, stripped of property, stripped of home.&#10;&#10;With the exile of Keh-Hind, the hindriarchy lies vacant, with no elders fit to take it. Eskhind will act as an interim leader until we figure out what to do next, as a people.&#10;&#10;I fear dark times ahead. We must remain strong in the coming days." Value="证据确凿：贝拉自己的鹿人女主背叛了她的族人。她把祖传的宝物据为己有，再把罪名栽赃给一个她明知无力自辩的流放者。为此叛族之罪，她自此被褫夺头衔，褫夺财产，褫夺家园。&#10;&#10;随着科-辛德的流放，鹿人女主之位空悬，无长老堪当此任。在我们族人想清下一步该怎么办之前，埃斯欣德将暂代首领。&#10;&#10;我恐怕前路黑暗。接下来的日子里，我们必须保持坚强。" />
   <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:56:Conversation Neelahind.KithAndKinFinale.KendrenMixedLoveThe evidence is clear: Eskhind did not steal Kindrish. In fact, I believe that no hindren was responsible for its theft, but one of the kendren who permeated our borders well before our investigator arrived. Any of them could have committed the theft.&#10;&#10;Eskhind is free to go, and I'm... I'm going with her. I cannot serve under Hindriarch Keh while my beloved returns to exile.&#10;&#10;I have no doubt that Bey Lah will thrive in my absence as it did before I became warden. Live and drink, my kin. Long may Hindriarch Keh lead you." Value="证据确凿：埃斯欣德没有偷窃金德里什。事实上，我认为动手的是肯德伦。早在来人调查之前，就有好些肯德伦越过了我们的边界。他们谁都有可能犯下此案。&#10;&#10;埃斯欣德可以自由离去，而我……我要随她同去。我爱的人又要去过流放的日子，我没法留下来，在鹿人女主凯赫手下效力。&#10;&#10;我来做守护者之前，贝拉就过得很好。我走以后，这里也一定会兴旺下去。生生不息，饮水不断，我的族人。愿鹿人女主凯赫长久引领你们。" />
   <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:61:Conversation Neelahind.KithAndKinFinale.KendrenProsperousLoveThe evidence is clear: Eskhind did not steal Kindrish. In fact, I believe that no hindren was responsible for its theft, but one of the kendren who permeated our borders well before our investigator arrived. Any of them could have committed the theft.&#10;&#10;Eskhind is free to go, and I'm... I'm going with her. I cannot serve under Hindriarch Keh while my beloved returns to exile.&#10;&#10;I have no doubt that Bey Lah will thrive in my absence as it did before I became warden. Live and drink, my kin. Long may Hindriarch Keh lead you." Value="证据确凿：埃斯欣德没有偷窃金德里什。事实上，我认为动手的是肯德伦。早在来人调查之前，就有好些肯德伦越过了我们的边界。他们谁都有可能犯下此案。&#10;&#10;埃斯欣德可以自由离去，而我……我要随她同去。我爱的人又要去过流放的日子，我没法留下来，在鹿人女主凯赫手下效力。&#10;&#10;我来做守护者之前，贝拉就过得很好。我走以后，这里也一定会兴旺下去。生生不息，饮水不断，我的族人。愿鹿人女主凯赫长久引领你们。" />
-  <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:53:Conversation Neelahind.KithAndKinFinale.KeseMixedLoveThe evidence is clear: Eskhind did not steal Kindrish. The crime was committed by none other than Grand-Doe's protector, Kesehind. He will be stripped of the ancestral axe he carries, stripped of his property, and stripped from our oral histories. Never will his name be spoken here again, and he will never return... on pain of death.&#10;&#10;Moreover... Keh's attempt to pin blame on Eskhind without due process opened my eyes to her abuses of power. She need not leave Bey Lah, but she is Keh-hind once more-- stripped of her title and standing.&#10;&#10;As for the hindriarchy, Eskhind will act as an interim leader until we figure out what to do next, as a people. It will be a challenge to accept change, but we will be stronger for it." Value="证据确凿：埃斯欣德没有偷窃金德里什。此案不是别人所为，正是大母鹿的护卫何塞辛德。他将被褫夺所佩的祖传战斧，褫夺财产，并从我们的口传史中抹去。他的名字将不再于此处被提起，他也永不归来……违者处死。&#10;&#10;此外……科未经正当程序就试图把罪责栽给埃斯欣德，让我看清了她对权力的滥用。她不必离开贝拉，但她重新成为科-辛德——头衔与地位皆被褫夺。&#10;&#10;至于鹿人女主之位，在我们族人想清下一步该怎么办之前，埃斯欣德将暂代首领之位。接受改变会是挑战，但我们会因此更强大。" />
-  <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:55:Conversation Neelahind.KithAndKinFinale.KeseMixedNoLoveThe evidence is clear: Eskhind did not steal Kindrish. The crime was committed by none other than Grand-Doe's protector, Kesehind. He will be stripped of the ancestral axe he carries, stripped of his property, and stripped from our oral histories. Never will his name be spoken here again, and he will never return... on pain of death.&#10;&#10;Moreover... Keh's attempt to pin blame on Eskhind without due process opened my eyes to her abuses of power. She need not leave Bey Lah, but she is Keh-hind once more-- stripped of her title and standing.&#10;&#10;As for the hindriarchy, Eskhind will act as an interim leader until we figure out what to do next, as a people. It will be a challenge to accept change, but we will be stronger for it." Value="证据确凿：埃斯欣德没有偷窃金德里什。此案不是别人所为，正是大母鹿的护卫何塞辛德。他将被褫夺所佩的祖传战斧，褫夺财产，并从我们的口传史中抹去。他的名字将不再于此处被提起，他也永不归来……违者处死。&#10;&#10;此外……科未经正当程序就试图把罪责栽给埃斯欣德，让我看清了她对权力的滥用。她不必离开贝拉，但她重新成为科-辛德——头衔与地位皆被褫夺。&#10;&#10;至于鹿人女主之位，在我们族人想清下一步该怎么办之前，埃斯欣德将暂代首领之位。接受改变会是挑战，但我们会因此更强大。" />
-  <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:58:Conversation Neelahind.KithAndKinFinale.KeseProsperousLoveThe evidence is clear: Eskhind did not steal Kindrish. The crime was committed by none other than Grand-Doe's protector, Kesehind. He will be stripped of the ancestral axe he carries, stripped of his property, and stripped from our oral histories. Never will his name be spoken here again, and he will never return... on pain of death.&#10;&#10;Moreover... Keh's attempt to pin blame on Eskhind without due process opened my eyes to her abuses of power. She need not leave Bey Lah, but she is Keh-hind once more-- stripped of her title and standing.&#10;&#10;As for the hindriarchy, Eskhind will act as an interim leader until we figure out what to do next, as a people. May Hindriarch Esk lead us to a brighter future!" Value="证据确凿：埃斯欣德没有偷窃金德里什。此案不是别人所为，正是大母鹿的护卫何塞辛德。他将被褫夺所佩的祖传战斧，褫夺财产，并从我们的口传史中抹去。他的名字将不再于此处被提起，他也永不归来……违者处死。&#10;&#10;此外……科未经正当程序就试图把罪责栽给埃斯欣德，让我看清了她对权力的滥用。她不必离开贝拉，但她重新成为科-辛德——头衔与地位皆被褫夺。&#10;&#10;至于鹿人女主之位，在我们族人想清下一步该怎么办之前，埃斯欣德将暂代首领之位。愿鹿人女主埃斯欣德引领我们走向更光明的未来！" />
-  <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:60:Conversation Neelahind.KithAndKinFinale.KeseProsperousNoLoveThe evidence is clear: Eskhind did not steal Kindrish. The crime was committed by none other than Grand-Doe's protector, Kesehind. He will be stripped of the ancestral axe he carries, stripped of his property, and stripped from our oral histories. Never will his name be spoken here again, and he will never return... on pain of death.&#10;&#10;Moreover... Keh's attempt to pin blame on Eskhind without due process opened my eyes to her abuses of power. She need not leave Bey Lah, but she is Keh-hind once more-- stripped of her title and standing.&#10;&#10;As for the hindriarchy, Eskhind will act as an interim leader until we figure out what to do next, as a people. May Hindriarch Esk lead us to a brighter future!" Value="证据确凿：埃斯欣德没有偷窃金德里什。此案不是别人所为，正是大母鹿的护卫何塞辛德。他将被褫夺所佩的祖传战斧，褫夺财产，并从我们的口传史中抹去。他的名字将不再于此处被提起，他也永不归来……违者处死。&#10;&#10;此外……科未经正当程序就试图把罪责栽给埃斯欣德，让我看清了她对权力的滥用。她不必离开贝拉，但她重新成为科-辛德——头衔与地位皆被褫夺。&#10;&#10;至于鹿人女主之位，在我们族人想清下一步该怎么办之前，埃斯欣德将暂代首领之位。愿鹿人女主埃斯欣德引领我们走向更光明的未来！" />
-  <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:60:Conversation Neelahind.KithAndKinFinale.KeseTumultuousNoLoveThe evidence is clear: Eskhind did not steal Kindrish. The crime was committed by none other than Grand-Doe's protector, Kesehind. He will be stripped of the ancestral axe he carries, stripped of his property, and stripped from our oral histories. Never will his name be spoken here again, and he will never return... on pain of death.&#10;&#10;Moreover... Keh's attempt to pin blame on Eskhind without due process opened my eyes to her abuses of power. She need not leave Bey Lah, but she is Keh-hind once more-- stripped of her title and standing. As for the hindriarchy, Eskhind will act as an interim leader until we figure out what to do next, as a people.&#10;&#10;I fear dark times ahead. We must remain strong in the coming days." Value="证据确凿：埃斯欣德没有偷窃金德里什。此案不是别人所为，正是大母鹿的护卫何塞辛德。他将被褫夺所佩的祖传战斧，褫夺财产，并从我们的口传史中抹去。他的名字将不再于此处被提起，他也永不归来……违者处死。&#10;&#10;此外……科未经正当程序就试图把罪责栽给埃斯欣德，让我看清了她对权力的滥用。她不必离开贝拉，但她重新成为科-辛德——头衔与地位皆被褫夺。至于鹿人女主之位，在我们族人想清下一步该怎么办之前，埃斯欣德将暂代首领。&#10;&#10;我恐怕前路黑暗。接下来的日子里，我们必须保持坚强。" />
+  <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:53:Conversation Neelahind.KithAndKinFinale.KeseMixedLoveThe evidence is clear: Eskhind did not steal Kindrish. The crime was committed by none other than Grand-Doe's protector, Kesehind. He will be stripped of the ancestral axe he carries, stripped of his property, and stripped from our oral histories. Never will his name be spoken here again, and he will never return... on pain of death.&#10;&#10;Moreover... Keh's attempt to pin blame on Eskhind without due process opened my eyes to her abuses of power. She need not leave Bey Lah, but she is Keh-hind once more-- stripped of her title and standing.&#10;&#10;As for the hindriarchy, Eskhind will act as an interim leader until we figure out what to do next, as a people. It will be a challenge to accept change, but we will be stronger for it." Value="证据确凿：埃斯欣德没有偷窃金德里什。此案不是别人所为，正是大母鹿的护卫凯塞欣德。他将被褫夺所佩的祖传战斧，褫夺财产，并从我们的口传史中抹去。他的名字将不再于此处被提起，他也永不归来……违者处死。&#10;&#10;此外……科未经正当程序就试图把罪责栽给埃斯欣德，让我看清了她对权力的滥用。她不必离开贝拉，但她重新成为科-辛德——头衔与地位皆被褫夺。&#10;&#10;至于鹿人女主之位，在我们族人想清下一步该怎么办之前，埃斯欣德将暂代首领之位。接受改变会是挑战，但我们会因此更强大。" />
+  <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:55:Conversation Neelahind.KithAndKinFinale.KeseMixedNoLoveThe evidence is clear: Eskhind did not steal Kindrish. The crime was committed by none other than Grand-Doe's protector, Kesehind. He will be stripped of the ancestral axe he carries, stripped of his property, and stripped from our oral histories. Never will his name be spoken here again, and he will never return... on pain of death.&#10;&#10;Moreover... Keh's attempt to pin blame on Eskhind without due process opened my eyes to her abuses of power. She need not leave Bey Lah, but she is Keh-hind once more-- stripped of her title and standing.&#10;&#10;As for the hindriarchy, Eskhind will act as an interim leader until we figure out what to do next, as a people. It will be a challenge to accept change, but we will be stronger for it." Value="证据确凿：埃斯欣德没有偷窃金德里什。此案不是别人所为，正是大母鹿的护卫凯塞欣德。他将被褫夺所佩的祖传战斧，褫夺财产，并从我们的口传史中抹去。他的名字将不再于此处被提起，他也永不归来……违者处死。&#10;&#10;此外……科未经正当程序就试图把罪责栽给埃斯欣德，让我看清了她对权力的滥用。她不必离开贝拉，但她重新成为科-辛德——头衔与地位皆被褫夺。&#10;&#10;至于鹿人女主之位，在我们族人想清下一步该怎么办之前，埃斯欣德将暂代首领之位。接受改变会是挑战，但我们会因此更强大。" />
+  <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:58:Conversation Neelahind.KithAndKinFinale.KeseProsperousLoveThe evidence is clear: Eskhind did not steal Kindrish. The crime was committed by none other than Grand-Doe's protector, Kesehind. He will be stripped of the ancestral axe he carries, stripped of his property, and stripped from our oral histories. Never will his name be spoken here again, and he will never return... on pain of death.&#10;&#10;Moreover... Keh's attempt to pin blame on Eskhind without due process opened my eyes to her abuses of power. She need not leave Bey Lah, but she is Keh-hind once more-- stripped of her title and standing.&#10;&#10;As for the hindriarchy, Eskhind will act as an interim leader until we figure out what to do next, as a people. May Hindriarch Esk lead us to a brighter future!" Value="证据确凿：埃斯欣德没有偷窃金德里什。此案不是别人所为，正是大母鹿的护卫凯塞欣德。他将被褫夺所佩的祖传战斧，褫夺财产，并从我们的口传史中抹去。他的名字将不再于此处被提起，他也永不归来……违者处死。&#10;&#10;此外……科未经正当程序就试图把罪责栽给埃斯欣德，让我看清了她对权力的滥用。她不必离开贝拉，但她重新成为科-辛德——头衔与地位皆被褫夺。&#10;&#10;至于鹿人女主之位，在我们族人想清下一步该怎么办之前，埃斯欣德将暂代首领之位。愿鹿人女主埃斯欣德引领我们走向更光明的未来！" />
+  <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:60:Conversation Neelahind.KithAndKinFinale.KeseProsperousNoLoveThe evidence is clear: Eskhind did not steal Kindrish. The crime was committed by none other than Grand-Doe's protector, Kesehind. He will be stripped of the ancestral axe he carries, stripped of his property, and stripped from our oral histories. Never will his name be spoken here again, and he will never return... on pain of death.&#10;&#10;Moreover... Keh's attempt to pin blame on Eskhind without due process opened my eyes to her abuses of power. She need not leave Bey Lah, but she is Keh-hind once more-- stripped of her title and standing.&#10;&#10;As for the hindriarchy, Eskhind will act as an interim leader until we figure out what to do next, as a people. May Hindriarch Esk lead us to a brighter future!" Value="证据确凿：埃斯欣德没有偷窃金德里什。此案不是别人所为，正是大母鹿的护卫凯塞欣德。他将被褫夺所佩的祖传战斧，褫夺财产，并从我们的口传史中抹去。他的名字将不再于此处被提起，他也永不归来……违者处死。&#10;&#10;此外……科未经正当程序就试图把罪责栽给埃斯欣德，让我看清了她对权力的滥用。她不必离开贝拉，但她重新成为科-辛德——头衔与地位皆被褫夺。&#10;&#10;至于鹿人女主之位，在我们族人想清下一步该怎么办之前，埃斯欣德将暂代首领之位。愿鹿人女主埃斯欣德引领我们走向更光明的未来！" />
+  <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:60:Conversation Neelahind.KithAndKinFinale.KeseTumultuousNoLoveThe evidence is clear: Eskhind did not steal Kindrish. The crime was committed by none other than Grand-Doe's protector, Kesehind. He will be stripped of the ancestral axe he carries, stripped of his property, and stripped from our oral histories. Never will his name be spoken here again, and he will never return... on pain of death.&#10;&#10;Moreover... Keh's attempt to pin blame on Eskhind without due process opened my eyes to her abuses of power. She need not leave Bey Lah, but she is Keh-hind once more-- stripped of her title and standing. As for the hindriarchy, Eskhind will act as an interim leader until we figure out what to do next, as a people.&#10;&#10;I fear dark times ahead. We must remain strong in the coming days." Value="证据确凿：埃斯欣德没有偷窃金德里什。此案不是别人所为，正是大母鹿的护卫凯塞欣德。他将被褫夺所佩的祖传战斧，褫夺财产，并从我们的口传史中抹去。他的名字将不再于此处被提起，他也永不归来……违者处死。&#10;&#10;此外……科未经正当程序就试图把罪责栽给埃斯欣德，让我看清了她对权力的滥用。她不必离开贝拉，但她重新成为科-辛德——头衔与地位皆被褫夺。至于鹿人女主之位，在我们族人想清下一步该怎么办之前，埃斯欣德将暂代首领。&#10;&#10;我恐怕前路黑暗。接下来的日子里，我们必须保持坚强。" />
   <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:45:Conversation Neelahind.Warden Neelahind?.TextAh! Yes. My apologies, kendren. Live and drink. I am Neelahind, Warden of Bey Lah. How... may I help you?" Value="啊！是。失礼了，肯德伦。生生不息，饮水不断。我是尼拉欣德，贝拉的守卫。我……能帮上什么忙？" />
   <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:59:Conversation Neelahind.You're the Warden. You tell me..TextI... I don't know. Grand-doe usually resolves Bey Lah's disputes. I am present to defuse violence, or keep the peace through the threat of it.&#10;&#10;What do you think?" Value="我……我不知道。贝拉的纠纷通常由大母鹿裁决。我在此是为了平息暴力，或以暴力之威胁维持和平。&#10;&#10;你怎么看？" />
   <string Context="HallelujahJeff.QudZh.Conversation" ID="HallelujahJeff.QudZh.Conversation:43:Conversation Nuntu.Welcome.JoppaChoice.TextHave you heard news of girshlings on Qud's surface? The watervine farmers of Joppa confirm it is true." Value="你听说过卡德地表出现吉尔什幼体的事吗？乔帕的水藤农夫已证实属实。" />
@@ -573,7 +573,7 @@
   <string Context="HallelujahJeff.QudZh.Number" ID="HallelujahJeff.QudZh.Number:PANEL-0600C7A8-00F2:0" Value="&amp;R你还得再收集些废品！（至少=number1=磅）" />
   <string Context="HallelujahJeff.QudZh.Number" ID="HallelujahJeff.QudZh.Number:PANEL-0600CA58-010B:0" Value="目标太远了！（最远可达=number1=格）" />
   <string Context="HallelujahJeff.QudZh.Number" ID="HallelujahJeff.QudZh.Number:PANEL-0600CCB4-00B1:0" Value="寒冷让你恢复了=number1=点生命值。" />
-  <string Context="HallelujahJeff.QudZh.Number" ID="HallelujahJeff.QudZh.Number:PANEL-0600D577-0F0C:0" Value="灵能微光：=number1=" />
+  <string Context="HallelujahJeff.QudZh.Number" ID="HallelujahJeff.QudZh.Number:PANEL-0600D577-0F0C:0" Value="灵光：=number1=" />
   <string Context="HallelujahJeff.QudZh.Places" ID="HallelujahJeff.QudZh.Places:ConfusionName" Value="=name=" />
   <string Context="HallelujahJeff.QudZh.Places" ID="HallelujahJeff.QudZh.Places:Syllable:8:Confused7:infixescal" Value="咔" />
   <string Context="HallelujahJeff.QudZh.Places" ID="HallelujahJeff.QudZh.Places:Syllable:8:Confused7:infixeschu" Value="啾" />
@@ -2002,7 +2002,7 @@
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:16:CommandStoneGazeLithifying Gaze" Value="石化凝视" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:12:CommandSwipeSwipe" Value="挥击" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:18:CommandSwoopAttackSwoop" Value="俯冲" />
-  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:18:CommandTacticsJukeJuke" Value="闪避" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:18:CommandTacticsJukeJuke" Value="佯动" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:20:CommandTemporalFugueTemporal Fugue" Value="时空分身" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:25:CommandToggleAnchorSpikesAnchor Spikes" Value="锚定钉" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:27:CommandToggleBurrowingClawsBurrowing Claws" Value="掘地爪" />
@@ -2053,7 +2053,7 @@
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:StatChange:Penetration bonus" Value="穿透加值" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:StatChange:Quickness bonus" Value="迅捷加值" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:StatChange:Radius" Value="半径" />
-  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:StatChange:Squares of stasis field" Value="停滞场格数" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:StatChange:Squares of stasis field" Value="静滞力场格数" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:StatChange:To-hit bonus" Value="命中加值" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:StatChange:To-hit penalty" Value="命中惩罚" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:StatChange:YourTrait" Value="你的=trait=" />
@@ -3351,7 +3351,7 @@
   <string Context="CookingDomainMedicinal_RemoveDiseaseOnset_ProceduralCookingTriggeredAction Notification" ID="=subject.does:feel= like =subject.they= might be fighting off any ailments =subject.it.does:have=." Value="=subject.name=觉得身体似乎正在抵抗病症。" QudL10nScoped="true" />
   <string Context="CookingDomainMedicinal_DiseaseImmunity_ProceduralCookingTriggeredAction Description" ID="=subject.they= can't acquire new diseases for 6 hours." Value="=subject.name=在 6 小时内不会染上新的疾病。" QudL10nScoped="true" />
   <string Context="CookingDomainMedicinal_DiseaseImmunity_ProceduralCookingTriggeredAction Notification" ID="=subject.does:become= impervious to disease." Value="=subject.name=不会再染上新的疾病。" QudL10nScoped="true" />
-  <string Context="CookingDomainMedicinal_OnEatYuckwheat Description" ID="whenever =subject.thisCreature= =subject.verb:eat= an unfermented yuckwheat stem," Value="每当=subject.name=吃下未发酵的败麦茎时" QudL10nScoped="true" />
+  <string Context="CookingDomainMedicinal_OnEatYuckwheat Description" ID="whenever =subject.thisCreature= =subject.verb:eat= an unfermented yuckwheat stem," Value="每当=subject.name=吃下未发酵的恶麦茎时" QudL10nScoped="true" />
   <string Context="CookingDomainMedicinal_OnDrinkHoney Description" ID="whenever =subject.thisCreature= =subject.verb:drink= honey," Value="每当=subject.name=喝下蜂蜜时" QudL10nScoped="true" />
   <string Context="CookingDomainMedicinal_IllResistUnit Description" ID="=subject.thisCreature= only =subject.verb:get= Ill for 1/10th the usual length of time." Value="=subject.name=的患病状态只持续平时的十分之一。" QudL10nScoped="true" />
   <string Context="CookingDomainMedicinal_DiseaseResistUnit Description" ID="+3 to saves vs. disease" Value="对抗疾病的豁免检定 +3" QudL10nScoped="true" />
@@ -3877,7 +3877,7 @@
   <string Context="QudL10n.RightPanelLog.FixedRecipe" ID="{{W|Tongue and Cheek}}" Value="{{W|舌颊双拼}}" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.RecipeDescription" ID="+10-15 Heat Resist&#10;Reflect 3-4% damage back at your attackers, rounded up." Value="高温抗性提高 10–15 点。&#10;将受到伤害的 3–4% 反弹给攻击者，伤害向上取整。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.RecipeDescription" ID="+10-15% to natural healing rate&#10;You thirst at half rate." Value="自然恢复速率提高 10–15%。&#10;水分流失速度减半。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.RecipeDescription" ID="+3 to saves vs. disease&#10;Whenever you eat an unfermented yuckwheat stem, you release an electrical discharge per Electrical Generation at rank 5-6." Value="疾病豁免提高 3 点。&#10;每次吃下未发酵的败麦茎时，都会以 5–6 级电能生成能力放电。" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.RecipeDescription" ID="+3 to saves vs. disease&#10;Whenever you eat an unfermented yuckwheat stem, you release an electrical discharge per Electrical Generation at rank 5-6." Value="疾病豁免提高 3 点。&#10;每次吃下未发酵的恶麦茎时，都会以 5–6 级电能生成能力放电。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.RecipeDescription" ID="+4-5 Quickness&#10;+8-12 to saves vs. bleeding&#10;75% chance that itchy skin doesn't develop into a fungal infection." Value="迅捷提高 4–5 点。&#10;流血豁免提高 8–12 点。&#10;皮肤发痒时，有 75% 的几率避免发展为真菌感染。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.RecipeDescription" ID="Can use Burrowing Claws at rank 5-6. If you already have Burrowing Claws, it's enhanced by 3-4 ranks.&#10;Whenever you identify an artifact, you gain +6 AV for 50 turns." Value="可以使用 5–6 级的掘地爪。若已有掘地爪，则提高 3–4 级。&#10;每次鉴定一件遗物时，护甲值提高 6 点，持续 50 回合。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.RecipeDescription" ID="Can use Psychometry at level 4-5.&#10;Whenever you take damage, there's a 12-15% chance you teleport all creatures surrounding you." Value="可以使用 4–5 级的触物知史。&#10;每次受到伤害时，有 12–15% 的几率传送周围所有生物。" QudL10nScoped="true" />
@@ -4443,7 +4443,7 @@
   <string Context="QudL10n.WorldExploration.MovementMenu" ID="Recoil" Value="回溯" QudL10nScoped="true" />
   <string Context="QudL10n.WorldExploration.MovementMenu" ID="Charge" Value="冲锋" QudL10nScoped="true" />
   <string Context="QudL10n.WorldExploration.MovementMenu" ID="Death From Above" Value="从天而降" QudL10nScoped="true" />
-  <string Context="QudL10n.WorldExploration.MovementMenu" ID="Juke" Value="闪避" QudL10nScoped="true" />
+  <string Context="QudL10n.WorldExploration.MovementMenu" ID="Juke" Value="佯动" QudL10nScoped="true" />
   <string Context="QudL10n.WorldExploration.MovementMenu" ID="{{K|Move to Point of Interest}}" Value="{{K|移动到兴趣点}}" QudL10nScoped="true" />
   <string Context="QudL10n.WorldExploration.MovementMenu" ID=" [attack]" Value=" [攻击]" QudL10nScoped="true" />
   <string Context="QudL10n.WorldExploration.MovementMenu" ID=" {{W|[attack]}}" Value=" {{W|[攻击]}}" QudL10nScoped="true" />
@@ -4481,7 +4481,7 @@
   <string Context="QudL10n.DialogueFaction.CodaFaction.Hindren" ID="Hindriarchy of Bey Lah" Value="贝拉鹿人领" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.CodaFaction.Hindren" ID="denizens of the Bey Lah Freehold" Value="贝拉自由市居民" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.CodaFaction.Mechanimists" ID="Chromaic Church" Value="彩虹经教会" QudL10nScoped="true" />
-  <string Context="QudL10n.DialogueFaction.CodaFaction.Nephilim" ID="Nephilim" Value="拿非利人" QudL10nScoped="true" />
+  <string Context="QudL10n.DialogueFaction.CodaFaction.Nephilim" ID="Nephilim" Value="奈菲林" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.LegacyReputation" ID="&lt; {{W|7}} Equipment | Quests {{W|9}} &gt;" Value="&lt; {{W|7}} 装备 | 任务 {{W|9}} &gt;" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.LegacyReputation" ID="Exit" Value=" {{W|=cancel=}} 退出 " QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.LegacyReputation" ID="Page" Value="&lt; {{W|=left=}} 装备 | 任务 {{W|=right=}} &gt;" QudL10nScoped="true" />
@@ -4747,7 +4747,7 @@
   <string Context="QudL10n.SystemUI.CommandCategory" ID="Adventuring" Value="冒险" QudL10nScoped="true" />
   <string Context="QudL10n.SystemUI.CommandCategory" ID="Basic Move / Attack" Value="基本移动与攻击" QudL10nScoped="true" />
   <string Context="QudL10n.SystemUI.CommandCategory" ID="Character Creation" Value="创建角色" QudL10nScoped="true" />
-  <string Context="QudL10n.SystemUI.CommandCategory" ID="Character Sheet" Value="角色页" QudL10nScoped="true" />
+  <string Context="QudL10n.SystemUI.CommandCategory" ID="Character Sheet" Value="角色面板" QudL10nScoped="true" />
   <string Context="QudL10n.SystemUI.CommandCategory" ID="Debug" Value="调试" QudL10nScoped="true" />
   <string Context="QudL10n.SystemUI.CommandCategory" ID="Menus" Value="菜单" QudL10nScoped="true" />
   <string Context="QudL10n.SystemUI.CommandCategory" ID="Mouse-specific" Value="鼠标专用" QudL10nScoped="true" />
@@ -5244,7 +5244,7 @@
   <string Context="QudL10n.Character.NamedTitle" ID="arch dervish of the Sightless Way" Value="无目之道高阶托钵僧" QudL10nScoped="true" />
   <string Context="QudL10n.Character.NamedTitle" ID="Mechanimist paladin" Value="机械教圣骑士" QudL10nScoped="true" />
   <string Context="QudL10n.Character.NamedTitle" ID="warden of the Sanctum" Value="圣所守望者" QudL10nScoped="true" />
-  <string Context="QudL10n.Character.NamedTitle" ID="protector of the Stilt" Value="高跷守护者" QudL10nScoped="true" />
+  <string Context="QudL10n.Character.NamedTitle" ID="protector of the Stilt" Value="高跷守望者" QudL10nScoped="true" />
   <string Context="EquipmentLoadoutManager Equipment Set Delete Confirmation" ID="Are you sure you want to delete =loadoutname=?" Value="确定要删除装备方案「=loadoutname=」吗？" QudL10nScoped="true" />
   <string Context="EquipmentLoadoutManager Save Loadout" ID="Save Equipment Set" Value="保存装备方案" QudL10nScoped="true" />
   <string Context="EquipmentLoadoutManager Update a loadout" ID="{{G|Update{{y|: =loadoutname=}}}}" Value="{{G|更新{{y|：=loadoutname=}}}}" QudL10nScoped="true" />
@@ -5295,7 +5295,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Advanced Toolkit" ID="advanced toolkit" Value="{{C|高级工具包}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Advanced Toolkit" ID="{{C|advanced toolkit}}" Value="{{C|高级工具包}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.AgateSeveranceStar" ID="Agate Severance Star" Value="玛瑙断离之星" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Agility Sap" ID="quick sap" Value="迅捷汁" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Agility Sap" ID="quick sap" Value="迅捷吸蝠" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Agolfly" ID="agolfly" Value="阿戈尔蝇" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Agolgot" ID="Agolgot" Value="阿戈尔戈特" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.AgolgotShrine" ID="shrine to Girsh Agolgot" Value="吉尔什·阿戈尔戈特神龛" QudL10nScoped="true" />
@@ -5473,7 +5473,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.BaseStarOrchidTemplePlaqueEndcap" ID="starship nozzle" Value="星舰喷口" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.BaseStarshipPlatform N" ID="starship platform" Value="星舰平台" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.BaseStarshipPlatform S" ID="starship platform" Value="星舰平台" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.BaseStatSap" ID="stat sap" Value="属性汁" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.BaseStatSap" ID="stat sap" Value="属性吸蝠" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.BaseStone" ID="stone" Value="石" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.BaseSwine" ID="pig" Value="猪" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.BaseTierShield1" ID="iron buckler" Value="铁小圆盾" QudL10nScoped="true" />
@@ -5574,8 +5574,8 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Black Mote" ID="black mote" Value="{{K|黑色}}微尘" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Black Mote" ID="{{K|black}} mote" Value="{{K|黑色}}微尘" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Black Robes" ID="black robes" Value="黑袍" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Blackboard" ID="burnished fullerite shield" Value="擦亮的 {{K|富勒岩}}盾牌" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Blackboard" ID="burnished {{K|fullerite}} shield" Value="擦亮的 {{K|富勒岩}}盾牌" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Blackboard" ID="burnished fullerite shield" Value="擦亮的 {{K|富勒石}}盾牌" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Blackboard" ID="burnished {{K|fullerite}} shield" Value="擦亮的 {{K|富勒石}}盾牌" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Blast Cannon" ID="blast cannon" Value="{{R|爆轰}}炮" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Blast Cannon" ID="{{R|blast}} cannon" Value="{{R|爆轰}}炮" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Blast Cannon Tinker" ID="blast cannon tinker" Value="爆破炮工匠" QudL10nScoped="true" />
@@ -5932,10 +5932,10 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Cudgel4" ID="{{B|carbide}}-folding hammer" Value="{{B|碳化物}}-折叠锤" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Cudgel4th" ID="two-handed carbide-folding hammer" Value="双手{{B|碳化物}}-折叠锤" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Cudgel4th" ID="two-handed {{B|carbide}}-folding hammer" Value="双手{{B|碳化物}}-折叠锤" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Cudgel5" ID="fullerite maul" Value="{{K|富勒岩}}巨锤" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Cudgel5" ID="{{K|fullerite}} maul" Value="{{K|富勒岩}}巨锤" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Cudgel5th" ID="two-handed fullerite maul" Value="双手{{K|富勒岩}}巨锤" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Cudgel5th" ID="two-handed {{K|fullerite}} maul" Value="双手{{K|富勒岩}}巨锤" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Cudgel5" ID="fullerite maul" Value="{{K|富勒石}}巨锤" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Cudgel5" ID="{{K|fullerite}} maul" Value="{{K|富勒石}}巨锤" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Cudgel5th" ID="two-handed fullerite maul" Value="双手{{K|富勒石}}巨锤" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Cudgel5th" ID="two-handed {{K|fullerite}} maul" Value="双手{{K|富勒石}}巨锤" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Cudgel6" ID="crysteel mace" Value="{{K|{{crysteel|晶钢}}钉头锤}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Cudgel6" ID="{{K|{{crysteel|crysteel}} mace}}" Value="{{K|{{crysteel|晶钢}}钉头锤}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Cudgel6th" ID="crysteel warhammer" Value="{{K|{{crysteel|晶钢}}战锤}}" QudL10nScoped="true" />
@@ -5984,7 +5984,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Daughter of Exile" ID="daughter of Exile" Value="流亡者之女" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Dawnglider" ID="dawnglider" Value="曙翔兽" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Dawnglider Corpse" ID="dawnglider corpse" Value="曙翔兽尸体" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Dawnglider Golem" ID="dawnglider golem" Value="晨滑兽魔像" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Dawnglider Golem" ID="dawnglider golem" Value="曙翔兽魔像" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Dawning Ape" ID="dawning ape" Value="破晓猿" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Dawning ape fist" ID="ape fist" Value="{{Y|猿拳}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Dawning ape fist" ID="{{Y|ape fist}}" Value="{{Y|猿拳}}" QudL10nScoped="true" />
@@ -6092,7 +6092,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Eaters' Crest" ID="Eaters' crest" Value="{{Y|食者冠饰}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Eaters' Crest" ID="{{Y|Eaters' crest}}" Value="{{Y|食者冠饰}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Eel Grass" ID="eel grass" Value="鳗草" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Ego Sap" ID="ego sap" Value="自我汁" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Ego Sap" ID="ego sap" Value="自我吸蝠" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Ehalcodon" ID="Ehalcodon" Value="{{M|埃哈尔科顿}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Ehalcodon" ID="{{M|Ehalcodon}}" Value="{{M|埃哈尔科顿}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Eigenpistol" ID="eigenpistol" Value="本征手枪" QudL10nScoped="true" />
@@ -6299,8 +6299,8 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Fullerite Gauntlets" ID="{{K|fullerite}} gauntlets" Value="{{K|富勒石}}护手" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Fullerite Plate Mail" ID="fullerite plate mail" Value="{{K|富勒石}}板甲" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Fullerite Plate Mail" ID="{{K|fullerite}} plate mail" Value="{{K|富勒石}}板甲" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Fullerite Shield" ID="fullerite aegis" Value="{{K|富勒岩}}神盾" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Fullerite Shield" ID="{{K|fullerite}} aegis" Value="{{K|富勒岩}}神盾" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Fullerite Shield" ID="fullerite aegis" Value="{{K|富勒石}}神盾" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Fullerite Shield" ID="{{K|fullerite}} aegis" Value="{{K|富勒石}}神盾" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.FulleriteFist" ID="fullerite fist" Value="{{K|富勒石拳}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.FulleriteFist" ID="{{K|fullerite fist}}" Value="{{K|富勒石拳}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.FulleriteHandBones" ID="fullerite hand bones" Value="{{Y|富勒石手骨}}" QudL10nScoped="true" />
@@ -6698,7 +6698,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.InorganicManipulator" ID="manipulator" Value="操作器" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Insect Golem" ID="insect golem" Value="虫形魔像" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Insects Cherub" ID="insect cherub" Value="虫形智天使" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Intelligence Sap" ID="smarts sap" Value="智力汁" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Intelligence Sap" ID="smarts sap" Value="智力吸蝠" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Interdictor" ID="interdictor" Value="禁绝者" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.IntravenousPort" ID="intravenous port" Value="{{Y|静脉接口}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.IntravenousPort" ID="{{Y|intravenous port}}" Value="{{Y|静脉接口}}" QudL10nScoped="true" />
@@ -6744,7 +6744,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Jug" ID="clay jug" Value="陶壶" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Jug Eastern Style" ID="clay jug" Value="陶壶" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Jug Wide Eastern Style" ID="clay jug" Value="陶壶" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Juice Sap" ID="juice sap" Value="汁液树液" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Juice Sap" ID="juice sap" Value="吸电蝠" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Juicing Cannibal" ID="juicing cannibal" Value="榨汁食人族" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Juicing Cannibal Fist" ID="fist" Value="拳头" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Jumble of Tongues" ID="jumble of tongues" Value="舌丛" QudL10nScoped="true" />
@@ -6829,7 +6829,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Lichen Golem" ID="lichen golem" Value="地衣魔像" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Life Gate E" ID="Life Gate" Value="生命之门" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Life Gate W" ID="Life Gate" Value="生命之门" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Life Sap" ID="life sap" Value="命液" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Life Sap" ID="life sap" Value="生命吸蝠" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Light Rail" ID="light rail" Value="{{W|光}}轨" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Light Rail" ID="{{W|light}} rail" Value="{{W|光}}轨" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Light Sculpture" ID="light sculpture" Value="光雕" QudL10nScoped="true" />
@@ -7211,7 +7211,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Naphtaali Forager" ID="Naphtaali forager" Value="那夫塔里采集者" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Naphtaali Jeer" ID="Naphtaali jeer" Value="那夫塔里嘲弄者" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Naphtaali Nimrod" ID="Naphtaali nimrod" Value="那夫塔里猎手" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Naphtaali Sap" ID="Naphtaali sap" Value="那夫塔里树液" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Naphtaali Sap" ID="Naphtaali sap" Value="那夫塔里潜伏者" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Naphtaali Tinker" ID="Naphtaali tinker" Value="那夫塔里工匠" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Naser Cannon" ID="naser cannon" Value="纳瑟炮" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.NaturalFist" ID="fist" Value="拳头" QudL10nScoped="true" />
@@ -8126,7 +8126,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Steel War Hammerth" ID="two-handed {{Y|steel}} war hammer" Value="双手{{Y|钢制}}战锤" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Step Sowers" ID="step sowers" Value="踏路靴" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Step Sowers" ID="step sow{{g|e}}rs" Value="踏路靴" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Stilt Warden" ID="protector of the Stilt" Value="高跷守护者" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Stilt Warden" ID="protector of the Stilt" Value="高跷守望者" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.StiltOven" ID="stone oven" Value="石炉" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.StiltWell" ID="sacred well" Value="圣井" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Stinger" ID="stinger" Value="尾刺" QudL10nScoped="true" />
@@ -8137,7 +8137,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Strangers Cherub" ID="stranger cherub" Value="异乡智天使" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Strength Exo" ID="powered exoskeleton" Value="{{W-W-W-W-W-R sequence|动力}} {{K-y-K-K-K-K-K-K-K-K sequence|外骨骼}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Strength Exo" ID="{{W-W-W-W-W-R sequence|powered}} {{K-y-K-K-K-K-K-K-K-K sequence|exoskeleton}}" Value="{{W-W-W-W-W-R sequence|动力}} {{K-y-K-K-K-K-K-K-K-K sequence|外骨骼}}" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Strength Sap" ID="strength sap" Value="力量汁" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Strength Sap" ID="strength sap" Value="力量吸蝠" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Strip Fly" ID="strip fly" Value="条带蝇" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.StripFly_Pincer" ID="mechanical pincers" Value="{{c|机械钳}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.StripFly_Pincer" ID="{{c|mechanical pincers}}" Value="{{c|机械钳}}" QudL10nScoped="true" />
@@ -8328,7 +8328,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Tortoise Golem" ID="tortoise golem" Value="陆龟魔像" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Tortoises Cherub" ID="tortoise cherub" Value="陆龟智天使" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Torture Chair" ID="torture chair" Value="刑椅" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Toughness Sap" ID="vigor sap" Value="活力汁" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Toughness Sap" ID="vigor sap" Value="活力吸蝠" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Traipsing Mortar" ID="traipsing mortar" Value="{{c|游走臼炮}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Traipsing Mortar" ID="{{c|traipsing mortar}}" Value="{{c|游走臼炮}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.TraipsingMortar_LaunchAssembly" ID="launch assembly" Value="发射组件" QudL10nScoped="true" />
@@ -8490,7 +8490,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Wide Bottle" ID="wide glass bottle" Value="宽玻璃瓶" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Wide-brimmed Hat" ID="wide-brimmed hat" Value="宽檐帽" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Wild Water Merchant" ID="wild-eyed water merchant" Value="眼神狂乱的水商" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Willpower Sap" ID="will sap" Value="意志汁" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Willpower Sap" ID="will sap" Value="意志吸蝠" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Winch_Lever" ID="winch lever" Value="{{c|绞盘杆}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Winch_Lever" ID="{{c|winch lever}}" Value="{{c|绞盘杆}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Windowed Door" ID="door" Value="门" QudL10nScoped="true" />
@@ -9088,10 +9088,10 @@
   <string Context="QudL10n.RightPanelLog.ChargeDamage" ID="WallsFragment" Value="，源于被=owner=冲锋撞到{{W|=count=}}堵墙上！" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.ChargeDamage" ID="WallsHit" Value="=subject=因被=owner=冲锋撞到{{W|=count=}}堵墙上受到=amount=点=damageType|reviewZhDamageType=！" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.ChargeDamage" ID="WallsZero" Value="=subject=没有因被=owner=冲锋撞到{{W|=count=}}堵墙上受到伤害！" QudL10nScoped="true" />
-  <string Context="QudL10n.CombatDamage.Feedback" ID="JukeRooted" Value="你无法用变向步移开=target=。" QudL10nScoped="true" />
-  <string Context="QudL10n.CombatDamage.Feedback" ID="JukeOccupied" Value="你无法用变向步同时移开=first=和=second=。" QudL10nScoped="true" />
-  <string Context="QudL10n.CombatDamage.Feedback" ID="JukeSolid" Value="你无法用变向步闪入=target=所在的位置。" QudL10nScoped="true" />
-  <string Context="QudL10n.CombatDamage.Feedback" ID="Juke where?" Value="往哪个方向闪避？" QudL10nScoped="true" />
+  <string Context="QudL10n.CombatDamage.Feedback" ID="JukeRooted" Value="你无法用佯动移开=target=。" QudL10nScoped="true" />
+  <string Context="QudL10n.CombatDamage.Feedback" ID="JukeOccupied" Value="你无法用佯动同时移开=first=和=second=。" QudL10nScoped="true" />
+  <string Context="QudL10n.CombatDamage.Feedback" ID="JukeSolid" Value="你无法用佯动闪入=target=所在的位置。" QudL10nScoped="true" />
+  <string Context="QudL10n.CombatDamage.Feedback" ID="Juke where?" Value="要向哪个方向佯动？" QudL10nScoped="true" />
   <string Context="QudL10n.CombatDamage.Feedback" ID="You do not have a thrown weapon equipped." Value="你没有装备投掷武器。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.Bleeding" ID="Term.bleeding" Value="流血" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.Bleeding" ID="Term.leaking" Value="泄漏" QudL10nScoped="true" />
@@ -9447,6 +9447,7 @@
   <string Context="QudL10n.RightPanelLog.StasisEntangler" ID="Name:stasis field" Value="静滞力场" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.StasisEntangler" ID="Name:停滞力场" Value="静滞力场" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.StasisEntangler" ID="Name:停滞场" Value="静滞力场" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.StasisEntangler" ID="Name:静滞力场" Value="静滞力场" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LOC-002369" ID="Your attack bounces harmlessly off of =objectName1=." Value="你的攻击被=objectName1=弹开，毫无效果。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.LOC-002371" ID="Bounced" Value="=attacker=的攻击被=target=弹开，未造成伤害。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.PowerAction" ID="Control" Value="=actor==tool==action=了=target=的=control==detail=。" QudL10nScoped="true" />
@@ -9603,9 +9604,9 @@
   <string Context="KithAndKinGameState ItemClue 6" ID="I found a detached tongue on the ground, rotted with infection: a sign of recent illness." Value="我在地上发现了一条脱落的舌头，已因感染而腐烂：这是近期患病的痕迹。" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.InvestigationEvidence" ID="I found a detached tongue on the ground, rotted with infection: a sign of recent illness." Value="我在地上发现了一条脱落的舌头，已因感染而腐烂：这是近期患病的痕迹。" QudL10nScoped="true" />
   <string Context="KithAndKinGameState ItemClueReveal 6" ID="Oh gross, there's a rotten tongue on the ground!  " Value="噢，真恶心，地上有条烂舌头！" QudL10nScoped="true" />
-  <string Context="KithAndKinGameState ItemClue 7" ID="I found the discarded husks of the curative yuckwheat plant, a sign of recent illness." Value="我发现了被丢弃的治病苦麦植株残壳，这是近期患病的痕迹。" QudL10nScoped="true" />
-  <string Context="QudL10n.DialogueFaction.InvestigationEvidence" ID="I found the discarded husks of the curative yuckwheat plant, a sign of recent illness." Value="我发现了被丢弃的治病苦麦植株残壳，这是近期患病的痕迹。" QudL10nScoped="true" />
-  <string Context="KithAndKinGameState ItemClueReveal 7" ID="How odd, some discarded chaff from a yuckwheat plant.  " Value="真奇怪，一些被丢弃的苦麦糠壳。" QudL10nScoped="true" />
+  <string Context="KithAndKinGameState ItemClue 7" ID="I found the discarded husks of the curative yuckwheat plant, a sign of recent illness." Value="我发现了被丢弃的治病恶麦植株残壳，这是近期患病的痕迹。" QudL10nScoped="true" />
+  <string Context="QudL10n.DialogueFaction.InvestigationEvidence" ID="I found the discarded husks of the curative yuckwheat plant, a sign of recent illness." Value="我发现了被丢弃的治病恶麦植株残壳，这是近期患病的痕迹。" QudL10nScoped="true" />
+  <string Context="KithAndKinGameState ItemClueReveal 7" ID="How odd, some discarded chaff from a yuckwheat plant.  " Value="真奇怪，一些被丢弃的恶麦糠壳。" QudL10nScoped="true" />
   <string Context="KithAndKinGameState ItemClue 8" ID="I found a few scraps from some kind of leatherworking project, a sign of recent craft." Value="我发现了某种皮革活计留下的边角料，这是近期手艺活动的痕迹。" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.InvestigationEvidence" ID="I found a few scraps from some kind of leatherworking project, a sign of recent craft." Value="我发现了某种皮革活计留下的边角料，这是近期手艺活动的痕迹。" QudL10nScoped="true" />
   <string Context="KithAndKinGameState ItemClueReveal 8" ID="How odd, someone dropped some scraps of cut leather here.  " Value="真奇怪，有人在这里掉下了一些切好的皮革碎料。" QudL10nScoped="true" />
@@ -9636,10 +9637,10 @@
   <string Context="QudL10n.DialogueFaction.InvestigationEvidence" ID="The villagers are on edge due to rumors of sore throats in the village, indicating recent illness." Value="村里有喉痛的传言，村民们因此惴惴不安，说明近期有疾病。" QudL10nScoped="true" />
   <string Context="KithAndKinGameState RumorClueConvo 4" ID="I heard that someone in the village might have a sore throat, so I am staying at least ten handspan away from everyone today." Value="我听说村里可能有人喉咙痛，所以今天至少离所有人十拃远。" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.InvestigationEvidence" ID="I heard that someone in the village might have a sore throat, so I am staying at least ten handspan away from everyone today." Value="我听说村里可能有人喉咙痛，所以今天至少离所有人十拃远。" QudL10nScoped="true" />
-  <string Context="KithAndKinGameState RumorClue 5" ID="The faundren are complaining about the smell of yuckwheat tea, indicating recent illness." Value="方德伦们在抱怨苦麦茶的气味，说明近期有疾病。" QudL10nScoped="true" />
-  <string Context="QudL10n.DialogueFaction.InvestigationEvidence" ID="The faundren are complaining about the smell of yuckwheat tea, indicating recent illness." Value="方德伦们在抱怨苦麦茶的气味，说明近期有疾病。" QudL10nScoped="true" />
-  <string Context="KithAndKinGameState RumorClueConvo 5" ID="I smelled yuckwheat tea the other day! That smell is so terrible! Is someone sick?" Value="前几天我闻到了苦麦茶的味道！那味儿太难闻了！是有人病了吗？" QudL10nScoped="true" />
-  <string Context="QudL10n.DialogueFaction.InvestigationEvidence" ID="I smelled yuckwheat tea the other day! That smell is so terrible! Is someone sick?" Value="前几天我闻到了苦麦茶的味道！那味儿太难闻了！是有人病了吗？" QudL10nScoped="true" />
+  <string Context="KithAndKinGameState RumorClue 5" ID="The faundren are complaining about the smell of yuckwheat tea, indicating recent illness." Value="方德伦们在抱怨恶麦茶的气味，说明近期有疾病。" QudL10nScoped="true" />
+  <string Context="QudL10n.DialogueFaction.InvestigationEvidence" ID="The faundren are complaining about the smell of yuckwheat tea, indicating recent illness." Value="方德伦们在抱怨恶麦茶的气味，说明近期有疾病。" QudL10nScoped="true" />
+  <string Context="KithAndKinGameState RumorClueConvo 5" ID="I smelled yuckwheat tea the other day! That smell is so terrible! Is someone sick?" Value="前几天我闻到了恶麦茶的味道！那味儿太难闻了！是有人病了吗？" QudL10nScoped="true" />
+  <string Context="QudL10n.DialogueFaction.InvestigationEvidence" ID="I smelled yuckwheat tea the other day! That smell is so terrible! Is someone sick?" Value="前几天我闻到了恶麦茶的味道！那味儿太难闻了！是有人病了吗？" QudL10nScoped="true" />
   <string Context="KithAndKinGameState RumorClue 6" ID="The scouts report that someone has taken leather from the village stores, indicating recent craft." Value="斥候报告有人从村里的库房取了皮革，说明近期有手艺活动。" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.InvestigationEvidence" ID="The scouts report that someone has taken leather from the village stores, indicating recent craft." Value="斥候报告有人从村里的库房取了皮革，说明近期有手艺活动。" QudL10nScoped="true" />
   <string Context="KithAndKinGameStateRumorClue Convo 6" ID="I went to do some repairs to my boots, but someone's been in our stores of boar leather! We have far less than we should." Value="我去修靴子，结果有人动过我们存的野猪皮！剩下的比应有的少多了。" QudL10nScoped="true" />
@@ -10143,6 +10144,7 @@
   <string Context="DynamicQuestConversationHelper village zero main quest dialog" ID="=spice:quests.intro.!random|capitalize=" Value="=spice:nativeTemplateReview.quests.intro.!random=" QudL10nScoped="true" />
   <string Context="ConversationScript Fail You Are Confused" ID="You can't seem to make out what =subject.the.name= =subject.is= saying." Value="你似乎听不明白=subject.name|reviewZhWithoutMark=在说什么。" QudL10nScoped="true" />
   <string Context="ConversationScript Fail Unresponsive" ID="=subject.the.name= =subject.is= utterly unresponsive." Value="=subject.name|reviewZhWithoutMark=毫无反应。" QudL10nScoped="true" />
+  <string Context="QudL10n.DialogueFaction.ConversationFailure" ID="You can dimly sense =subject.poss:mind=, but it is unresponsive." Value="你隐约能感应到=subject.name|reviewZhWithoutMark=的心灵，却得不到回应。" QudL10nScoped="true" />
   <string Context="ConversationScript Fail Frozen" ID="You hear a muffled grunting coming from inside the block of ice." Value="你听见冰块里传来一声闷哼。" QudL10nScoped="true" />
   <string Context="ConversationScript Fail Hostile" ID="=subject.The.name= =subject.verb:refuse= to speak to you." Value="=subject.name|reviewZhWithoutMark=拒绝和你说话。" QudL10nScoped="true" />
   <string Context="ConversationScript Fail In Melee" ID="=subject.Does:are= engaged in hand-to-hand combat and =subject.is= too busy to have a conversation with you." Value="=subject.name|reviewZhWithoutMark=正在近身搏斗，顾不上跟你交谈。" QudL10nScoped="true" />
@@ -10241,17 +10243,17 @@
   <string Context="Journal - Village Notes, Yd" ID="In 901, the villagers of the Yd Freehold and its founders abolished all forms of hierarchy from their settlement. The two pillars of civic life in the Freehold thus became anarchy and authenticity." Value="901 年，伊德自由领地的村民与创立者废除了定居地内一切形式的等级制。于是，无政府与真诚成了自由领地公共生活的两大支柱。" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.Generated" ID="&quot;Ease the pain, addle the brain.&quot; Be careful when you chew witchwood bark." Value="「疼痛是消了，脑子也糊涂了。」嚼巫木树皮时可得留神。" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.Generated" ID="*does not react*" Value="*毫无反应*" QudL10nScoped="true" />
-  <string Context="QudL10n.DialogueFaction.Generated" ID="Cook your meals with yuckwheat if you feel sick. Catch a disease early enough and you can kill it." Value="觉得不舒服，就在饭里加些苦麦。发现得早，病就能治住。" QudL10nScoped="true" />
+  <string Context="QudL10n.DialogueFaction.Generated" ID="Cook your meals with yuckwheat if you feel sick. Catch a disease early enough and you can kill it." Value="觉得不舒服，就在饭里加些恶麦。发现得早，病就能治住。" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.Generated" ID="Have you got enough tonics?" Value="你的补药带够了吗？" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.Generated" ID="I know a lot about the town!" Value="我对这座镇子了解得可多了！" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.Generated" ID="I've the cure for what ails you." Value="你身上的病，我有药可治。" QudL10nScoped="true" />
-  <string Context="QudL10n.DialogueFaction.Generated" ID="If you came for the humble pie, you had best not have led any mind-hunters here." Value="若你是来买苦荞派的，最好别把那些猎心者引到这儿。" QudL10nScoped="true" />
+  <string Context="QudL10n.DialogueFaction.Generated" ID="If you came for the humble pie, you had best not have led any mind-hunters here." Value="若你是来买谦卑派的，最好别把那些猎心者引到这儿。" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.Generated" ID="In the market for a tonic, =player.formalAddressTerm=? Spend water now or blood later, your choice." Value="您要买补药吗？现在花点水，还是往后流血，您自己选。" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.Generated" ID="Live and drink, tinker." Value="工匠，生生不息，饮水不断。" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.Generated" ID="Live and drink." Value="生生不息，饮水不断。" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.Generated" ID="Need a gadget repaired or identified, =player.formalAddressTerm=? Or if you're a tinker =player.reflexive=, perhaps you'd like to peruse my schematics?" Value="您的器械需要修理或鉴定吗？若您也是工匠，不妨看看我的图纸。" QudL10nScoped="true" />
-  <string Context="QudL10n.DialogueFaction.Generated" ID="Prickly-boons and yuckwheat for trade." Value="刺芒和苦麦，都可以换。" QudL10nScoped="true" />
-  <string Context="QudL10n.DialogueFaction.Generated" ID="You don't look so good. You need more yuckwheat and honey in your diet." Value="你看起来气色不佳。平时得多吃些苦麦和蜂蜜。" QudL10nScoped="true" />
+  <string Context="QudL10n.DialogueFaction.Generated" ID="Prickly-boons and yuckwheat for trade." Value="刺芒和恶麦，都可以换。" QudL10nScoped="true" />
+  <string Context="QudL10n.DialogueFaction.Generated" ID="You don't look so good. You need more yuckwheat and honey in your diet." Value="你看起来气色不佳。平时得多吃些恶麦和蜂蜜。" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.Generated.Warden" ID="I'm watching you, adventurer." Value="冒险者，我会盯着你的。" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.Generated.Warden" ID="I'm watching you, drifter." Value="漂泊者，我会盯着你的。" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.Generated.Warden" ID="I'm watching you, friend." Value="朋友，我会盯着你的。" QudL10nScoped="true" />
@@ -10301,8 +10303,8 @@
   <string Context="QudL10n.DialogueFaction.Generated.Warden" ID="Watch yourself, 漂泊者." Value="漂泊者，自己当心。" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.Generated.Warden" ID="Watch yourself, 漫游者." Value="漫游者，自己当心。" QudL10nScoped="true" />
   <string Context="QudL10n.LOC-011023" ID="Tell me about {{=color=|=snippet=}}..." Value="跟我说说{{=color=|=snippet|reviewZhWithoutMark=}}……" QudL10nScoped="true" />
-  <string Context="Village apothecary conversation intro" ID="I've the cure for what ails you.~You don't look so good. You need more yuckwheat and honey in your diet.~Cook your meals with yuckwheat if you feel sick. Catch a disease early enough and you can kill it.~&quot;Ease the pain, addle the brain.&quot; Be careful when you chew witchwood bark.~In the market for a tonic, =player.formalAddressTerm=? Spend water now or blood later, your choice.~Prickly-boons and yuckwheat for trade.~If you came for the humble pie, you had best not have led any mind-hunters here.~Have you got enough tonics?" Value="你身上的病，我有药可治。~你看起来气色不佳。平时得多吃些苦麦和蜂蜜。~觉得不舒服，就在饭里加些苦麦。发现得早，病就能治住。~「疼痛是消了，脑子也糊涂了。」嚼巫木树皮时可得留神。~您要买补药吗？现在花点水，还是往后流血，您自己选。~刺芒和苦麦，都可以换。~若你是来买苦荞派的，最好别把那些猎心者引到这儿。~你的补药带够了吗？" QudL10nScoped="true" />
-  <string Context="Village apothecary conversation intro low tier" ID="I've the cure for what ails you.~You don't look so good. You need more yuckwheat and honey in your diet.~Cook your meals with yuckwheat if you feel sick. Catch a disease early enough and you can kill it.~&quot;Ease the pain, addle the brain.&quot; Be careful when you chew witchwood bark." Value="你身上的病，我有药可治。~你看起来气色不佳。平时得多吃些苦麦和蜂蜜。~觉得不舒服，就在饭里加些苦麦。发现得早，病就能治住。~「疼痛是消了，脑子也糊涂了。」嚼巫木树皮时可得留神。" QudL10nScoped="true" />
+  <string Context="Village apothecary conversation intro" ID="I've the cure for what ails you.~You don't look so good. You need more yuckwheat and honey in your diet.~Cook your meals with yuckwheat if you feel sick. Catch a disease early enough and you can kill it.~&quot;Ease the pain, addle the brain.&quot; Be careful when you chew witchwood bark.~In the market for a tonic, =player.formalAddressTerm=? Spend water now or blood later, your choice.~Prickly-boons and yuckwheat for trade.~If you came for the humble pie, you had best not have led any mind-hunters here.~Have you got enough tonics?" Value="你身上的病，我有药可治。~你看起来气色不佳。平时得多吃些恶麦和蜂蜜。~觉得不舒服，就在饭里加些恶麦。发现得早，病就能治住。~「疼痛是消了，脑子也糊涂了。」嚼巫木树皮时可得留神。~您要买补药吗？现在花点水，还是往后流血，您自己选。~刺芒和恶麦，都可以换。~若你是来买谦卑派的，最好别把那些猎心者引到这儿。~你的补药带够了吗？" QudL10nScoped="true" />
+  <string Context="Village apothecary conversation intro low tier" ID="I've the cure for what ails you.~You don't look so good. You need more yuckwheat and honey in your diet.~Cook your meals with yuckwheat if you feel sick. Catch a disease early enough and you can kill it.~&quot;Ease the pain, addle the brain.&quot; Be careful when you chew witchwood bark." Value="你身上的病，我有药可治。~你看起来气色不佳。平时得多吃些恶麦和蜂蜜。~觉得不舒服，就在饭里加些恶麦。发现得早，病就能治住。~「疼痛是消了，脑子也糊涂了。」嚼巫木树皮时可得留神。" QudL10nScoped="true" />
   <string Context="Village apothecary conversation prompt" ID="Live and drink." Value="生生不息，饮水不断。" QudL10nScoped="true" />
   <string Context="Village tinker conversation intro" ID="Need a gadget repaired or identified, =player.formalAddressTerm=? Or if you're a tinker =player.reflexive=, perhaps you'd like to peruse my schematics?" Value="您的器械需要修理或鉴定吗？若您也是工匠，不妨看看我的图纸。" QudL10nScoped="true" />
   <string Context="Village tinker conversation prompt" ID="Live and drink, tinker." Value="工匠，生生不息，饮水不断。" QudL10nScoped="true" />
@@ -10370,15 +10372,15 @@
   <string Context="QudL10n.QuestJournal.ThinWorld" ID="You died and were entombed in the burial chamber of Resheph, the Last Sultan." Value="你死了，被安葬在末代苏丹雷谢夫的墓室里。" QudL10nScoped="true" />
   <string Context="QudL10n.QuestJournal.ThinWorld" ID="You were reconstituted in the material world with a stronger magnetic charge." Value="你在物质世界重新凝聚成形，身上的磁荷也变强了。" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Description.ACH_100_CLAMS_ENTERED" ID="Enter 100 giant clams." Value="进入 100 只巨蚌。" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.Achievement.Description.ACH_100_GLIMMER" ID="Attain 100 psychic glimmer." Value="使灵能微光达到 100 点。" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.Achievement.Description.ACH_100_GLIMMER" ID="Attain 100 psychic glimmer." Value="使灵光达到 100 点。" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Description.ACH_100_RECIPES" ID="Invent 100 recipes." Value="发明 100 道食谱。" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Description.ACH_100_VILLAGES" ID="Visit 100 generated villages." Value="造访 100 座随机生成的村庄。" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Description.ACH_10_CLONES" ID="Share the map with 10 clones of yourself." Value="与 10 个自己的克隆体同处一张地图。" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.Achievement.Description.ACH_200_GLIMMER" ID="Attain 200 psychic glimmer." Value="使灵能微光达到 200 点。" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.Achievement.Description.ACH_200_GLIMMER" ID="Attain 200 psychic glimmer." Value="使灵光达到 200 点。" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Description.ACH_20_DRAMS_BRAIN_BRINE" ID="Drink 20 drams of brain brine." Value="喝下 20 打兰脑卤。" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.Achievement.Description.ACH_20_GLIMMER" ID="Discover psychic glimmer." Value="发现灵能微光。" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.Achievement.Description.ACH_20_GLIMMER" ID="Discover psychic glimmer." Value="发现灵光。" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Description.ACH_30_CLONES" ID="Share the map with 30 clones of yourself." Value="与 30 个自己的克隆体同处一张地图。" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.Achievement.Description.ACH_40_GLIMMER" ID="Attain 40 psychic glimmer and discover the vast psychic aether." Value="使灵能微光达到 40 点，发现浩瀚的灵能以太。" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.Achievement.Description.ACH_40_GLIMMER" ID="Attain 40 psychic glimmer and discover the vast psychic aether." Value="使灵光达到 40 点，发现浩瀚的灵能以太。" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Description.ACH_ABSORB_PSYCHE" ID="Encode the psionic bits of someone's psyche onto the holographic boundary of your own psyche." Value="将他人心灵中的灵能信息编码到自己心灵的全息边界上。" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Description.ACH_ACTIVATE_TIMECUBE" ID="Activate a time cube." Value="启动一枚时间立方体。" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Description.ACH_ALEPH" ID="Defeat one of the Girsh nephilim." Value="击败一位吉尔什奈菲林。" QudL10nScoped="true" />
@@ -10498,7 +10500,7 @@
   <string Context="QudL10n.Results.Achievement.Description.ACH_TAU_THEN" ID="Help Chavvah complete the ritual of -elseing and sever Tau at Taproot." Value="协助查瓦完成归异仪式，在主根斩断塔乌。" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Description.ACH_TRANSMUTED_GEM" ID="Be transmuted into a gemstone." Value="被转化成一颗宝石。" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Description.ACH_TRAVEL_TZIMTZLUM" ID="Travel to the pocket dimension Tzimtzlum." Value="前往袖珍维度茨姆茨卢姆。" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.Achievement.Description.ACH_TRUE_GLIMMER" ID="Attain 20 psychic glimmer as a true kin." Value="以真裔身份使灵能微光达到 20 点。" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.Achievement.Description.ACH_TRUE_GLIMMER" ID="Attain 20 psychic glimmer as a true kin." Value="以真裔身份使灵光达到 20 点。" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Description.ACH_TURNED_STONE" ID="Be turned to stone." Value="化为石像。" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Description.ACH_UNGYRE" ID="Annul the plagues of the Gyre." Value="终结环涡带来的瘟疫。" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Description.ACH_VAPORIZED" ID="Get vaporized." Value="被蒸发。" QudL10nScoped="true" />
@@ -10544,7 +10546,7 @@
   <string Context="QudL10n.Results.Achievement.Name.ACH_BEY_LAH_HISTORY" ID="The History" Value="历史剧" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_BEY_LAH_SONNET" ID="The Sonnet" Value="十四行诗" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_BEY_LAH_TRAGEDY" ID="The Tragedy" Value="悲剧" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.Achievement.Name.ACH_CALL_TO_ARMS" ID="A Call to Arms" Value="应召而战" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.Achievement.Name.ACH_CALL_TO_ARMS" ID="A Call to Arms" Value="战斗动员" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_CAVES_OF_QUD" ID="Caves of Qud" Value="卡德洞窟" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_CHAOS_SPIEL" ID="Was It Something I Said?" Value="我说错话了吗？" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_CLONE_CTESIPHUS" ID="Two Cats Are Better Than One" Value="两只猫胜过一只" QudL10nScoped="true" />
@@ -10624,7 +10626,7 @@
   <string Context="QudL10n.Results.Achievement.Name.ACH_OMONPORCH_EARL" ID="The Earl of Omonporch" Value="奥蒙波奇伯爵" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_OVERDOSE_HULKHONEY" ID="Aaaaaaaaargh!" Value="呃啊啊啊啊啊！" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_PACIFY_ALL" ID="Delight in the Abundance of Peace" Value="尽享太平" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.Achievement.Name.ACH_PAX_KLANQ" ID="Pax Klanq, I Presume?" Value="您就是帕克斯·克兰克吧？" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.Achievement.Name.ACH_PAX_KLANQ" ID="Pax Klanq, I Presume?" Value="想必你就是帕克斯·克兰克？" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_READ_100_BOOKS" ID="So Powerful is the Charm of Words" Value="文字之魅，何其强大" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_READ_10_BOOKS" ID="Litteratus" Value="博览群书" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_RECAME" ID="You Recame" Value="你再度归来" QudL10nScoped="true" />
@@ -10639,7 +10641,7 @@
   <string Context="QudL10n.Results.Achievement.Name.ACH_SMOKE_HOOKAH" ID="Waterpipe and Rest" Value="抽口水烟歇一歇" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_SOUND_SLEEPER" ID="Sound Sleeper" Value="睡得真香" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_SPEAK_ALCHEMIST" ID="Quiet This Metal" Value="让金属安静下来" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.Achievement.Name.ACH_STARFREIGHT" ID="We Are Starfreight" Value="我们是星际货载" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.Achievement.Name.ACH_STARFREIGHT" ID="We Are Starfreight" Value="我们是运往群星的货物" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_STONED_RED_ROCK" ID="Red Rock Hazing Ritual" Value="红岩的见面礼" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_SWALLOWED_WHOLE" ID="*gulp*" Value="咕咚" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_SWOLLEN_BULB" ID="Swollen Bulb" Value="胀大的鳞茎" QudL10nScoped="true" />
@@ -10663,10 +10665,10 @@
   <string Context="QudL10n.Results.Achievement.Name.ACH_WEAR_6_FACES" ID="The Narrowing Sky" Value="渐窄的天空" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_WEAR_OTHERPEARL" ID="The Recitation of the Drowning of Eudoxia by the Witches of Moonhearth" Value="月炉诸女巫吟诵欧多克茜娅溺亡记" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_WEAR_OWN_FACE" ID="To Thine Own Self Be True" Value="忠于自己" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.Achievement.Name.ACH_WEIRDWIRE_CONDUIT" ID="Weirdwire Conduit... Eureka!" Value="奇线导管……有了！" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.Achievement.Name.ACH_WEIRDWIRE_CONDUIT" ID="Weirdwire Conduit... Eureka!" Value="怪线导管……有了！" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_WIELD_CAS_POL" ID="Gemini" Value="双子座" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_WIELD_PRISM" ID="Go on. Do it." Value="来啊，试试看" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.Achievement.Name.ACH_WILLING_SPIRIT" ID="More Than a Willing Spirit" Value="光有心意还不够" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.Achievement.Name.ACH_WILLING_SPIRIT" ID="More Than a Willing Spirit" Value="光有意愿还不够" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_WINKED_OUT" ID="I-" Value="我——" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Name.ACH_ZAYIN" ID="Zayin" Value="扎因" QudL10nScoped="true" />
   <string Context="QudL10n.Results.Achievement.Notification" ID="Achievement progress." Value="成就进度已更新。" QudL10nScoped="true" />
@@ -11409,7 +11411,7 @@
   <string Context="GameObject GetDescriptiveCategory - armor" ID="armor" Value="护甲" QudL10nScoped="true" />
   <string Context="GameObject GetDescriptiveCategory - bioscannable" ID="organism" Value="有机体" QudL10nScoped="true" />
   <string Context="GameObject GetDescriptiveCategory - creature" ID="creature" Value="生物" QudL10nScoped="true" />
-  <string Context="GameObject GetDescriptiveCategory - cybernetic base item" ID="implant" Value="植入体" QudL10nScoped="true" />
+  <string Context="GameObject GetDescriptiveCategory - cybernetic base item" ID="implant" Value="义体" QudL10nScoped="true" />
   <string Context="GameObject GetDescriptiveCategory - everything else" ID="item" Value="物品" QudL10nScoped="true" />
   <string Context="GameObject GetDescriptiveCategory - has MeleeWeapon and is not Improvised Weapon" ID="weapon" Value="武器" QudL10nScoped="true" />
   <string Context="GameObject GetDescriptiveCategory - has MissileWeapon or ThrownWeapon" ID="weapon" Value="武器" QudL10nScoped="true" />
@@ -12067,6 +12069,15 @@
   <string Context="QudL10n.DialogueFaction.Pilgrim" ID="&#10;&#10;What will you strum and dust for Saad?" Value="&#10;&#10;你要为萨阿德弹奏什么，又要拂去怎样的尘埃？" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.ReputationReason" ID="=pronouns.possessive= queer appearance" Value="打扮与众不同" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.ReputationReason" ID="some reason =pronouns.subjective= won't share" Value="某个始终不愿透露的缘故" QudL10nScoped="true" />
+  <string Context="QudL10n.DialogueFaction.ReputationReason" ID="questioning the legitimacy of their hierarchies" Value="质疑他们的等级制度是否正当" QudL10nScoped="true" />
+  <string Context="QudL10n.DialogueFaction.ReputationReason" ID="developing a quantum mechanical model" Value="建立了一个量子力学模型" QudL10nScoped="true" />
+  <string Context="QudL10n.DialogueFaction.ReputationReason" ID="refusing them entrance to Grit Gate" Value="拒绝让他们进入砂砾门" QudL10nScoped="true" />
+  <string Context="QudL10n.DialogueFaction.ReputationReason" ID="inventing the Barathrum clock" Value="发明了巴拉瑟姆钟" QudL10nScoped="true" />
+  <string Context="QudL10n.DialogueFaction.ReputationReason" ID="inventing the astrolabe" Value="发明了星盘" QudL10nScoped="true" />
+  <string Context="QudL10n.DialogueFaction.ReputationReason" ID="serving as a counterexample to the tenets of their orthodoxy" Value="其存在反驳了他们的正统教义" QudL10nScoped="true" />
+  <string Context="QudL10n.DialogueFaction.ReputationReason" ID="kinslaying and treason" Value="弑亲与背叛" QudL10nScoped="true" />
+  <string Context="QudL10n.DialogueFaction.ReputationReason" ID="defending the Freehold" Value="保卫伊德自由市" QudL10nScoped="true" />
+  <string Context="QudL10n.DialogueFaction.ReputationReason" ID="defending their village" Value="保卫他们的村庄" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.SavedHeroTitle" ID="Clovenhorn" Value="裂角" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.SavedHeroTitle" ID="Heartbiter" Value="噬心者" QudL10nScoped="true" />
   <string Context="QudL10n.DialogueFaction.SavedHeroTitle" ID="Souldrinker" Value="饮魂者" QudL10nScoped="true" />
@@ -14032,7 +14043,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Advanced Toolkit" ID="advanced toolkit" Value="{{C|高级工具包}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Advanced Toolkit" ID="{{C|advanced toolkit}}" Value="{{C|高级工具包}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.AgateSeveranceStar" ID="Agate Severance Star" Value="玛瑙断离之星" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Agility Sap" ID="quick sap" Value="迅捷汁" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Agility Sap" ID="quick sap" Value="迅捷吸蝠" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Agolfly" ID="agolfly" Value="阿戈尔蝇" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Agolgot" ID="Agolgot" Value="阿戈尔戈特" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.AgolgotShrine" ID="shrine to Girsh Agolgot" Value="吉尔什·阿戈尔戈特神龛" QudL10nScoped="true" />
@@ -14210,7 +14221,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseStarOrchidTemplePlaqueEndcap" ID="starship nozzle" Value="星舰喷口" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseStarshipPlatform N" ID="starship platform" Value="星舰平台" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseStarshipPlatform S" ID="starship platform" Value="星舰平台" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseStatSap" ID="stat sap" Value="属性汁" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseStatSap" ID="stat sap" Value="属性吸蝠" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseStone" ID="stone" Value="石" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseSwine" ID="pig" Value="猪" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseTierShield1" ID="iron buckler" Value="铁小圆盾" QudL10nScoped="true" />
@@ -14311,8 +14322,8 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Black Mote" ID="black mote" Value="{{K|黑色}}微尘" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Black Mote" ID="{{K|black}} mote" Value="{{K|黑色}}微尘" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Black Robes" ID="black robes" Value="黑袍" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Blackboard" ID="burnished fullerite shield" Value="擦亮的 {{K|富勒岩}}盾牌" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Blackboard" ID="burnished {{K|fullerite}} shield" Value="擦亮的 {{K|富勒岩}}盾牌" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Blackboard" ID="burnished fullerite shield" Value="擦亮的 {{K|富勒石}}盾牌" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Blackboard" ID="burnished {{K|fullerite}} shield" Value="擦亮的 {{K|富勒石}}盾牌" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Blast Cannon" ID="blast cannon" Value="{{R|爆轰}}炮" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Blast Cannon" ID="{{R|blast}} cannon" Value="{{R|爆轰}}炮" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Blast Cannon Tinker" ID="blast cannon tinker" Value="爆破炮工匠" QudL10nScoped="true" />
@@ -14669,10 +14680,10 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Cudgel4" ID="{{B|carbide}}-folding hammer" Value="{{B|碳化物}}-折叠锤" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Cudgel4th" ID="two-handed carbide-folding hammer" Value="双手{{B|碳化物}}-折叠锤" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Cudgel4th" ID="two-handed {{B|carbide}}-folding hammer" Value="双手{{B|碳化物}}-折叠锤" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Cudgel5" ID="fullerite maul" Value="{{K|富勒岩}}巨锤" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Cudgel5" ID="{{K|fullerite}} maul" Value="{{K|富勒岩}}巨锤" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Cudgel5th" ID="two-handed fullerite maul" Value="双手{{K|富勒岩}}巨锤" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Cudgel5th" ID="two-handed {{K|fullerite}} maul" Value="双手{{K|富勒岩}}巨锤" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Cudgel5" ID="fullerite maul" Value="{{K|富勒石}}巨锤" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Cudgel5" ID="{{K|fullerite}} maul" Value="{{K|富勒石}}巨锤" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Cudgel5th" ID="two-handed fullerite maul" Value="双手{{K|富勒石}}巨锤" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Cudgel5th" ID="two-handed {{K|fullerite}} maul" Value="双手{{K|富勒石}}巨锤" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Cudgel6" ID="crysteel mace" Value="{{K|{{crysteel|晶钢}}钉头锤}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Cudgel6" ID="{{K|{{crysteel|crysteel}} mace}}" Value="{{K|{{crysteel|晶钢}}钉头锤}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Cudgel6th" ID="crysteel warhammer" Value="{{K|{{crysteel|晶钢}}战锤}}" QudL10nScoped="true" />
@@ -14721,7 +14732,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Daughter of Exile" ID="daughter of Exile" Value="流亡者之女" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Dawnglider" ID="dawnglider" Value="曙翔兽" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Dawnglider Corpse" ID="dawnglider corpse" Value="曙翔兽尸体" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Dawnglider Golem" ID="dawnglider golem" Value="晨滑兽魔像" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Dawnglider Golem" ID="dawnglider golem" Value="曙翔兽魔像" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Dawning Ape" ID="dawning ape" Value="破晓猿" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Dawning ape fist" ID="ape fist" Value="{{Y|猿拳}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Dawning ape fist" ID="{{Y|ape fist}}" Value="{{Y|猿拳}}" QudL10nScoped="true" />
@@ -14829,7 +14840,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Eaters' Crest" ID="Eaters' crest" Value="{{Y|食者冠饰}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Eaters' Crest" ID="{{Y|Eaters' crest}}" Value="{{Y|食者冠饰}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Eel Grass" ID="eel grass" Value="鳗草" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Ego Sap" ID="ego sap" Value="自我汁" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Ego Sap" ID="ego sap" Value="自我吸蝠" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Ehalcodon" ID="Ehalcodon" Value="{{M|埃哈尔科顿}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Ehalcodon" ID="{{M|Ehalcodon}}" Value="{{M|埃哈尔科顿}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Eigenpistol" ID="eigenpistol" Value="本征手枪" QudL10nScoped="true" />
@@ -15037,8 +15048,8 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Fullerite Gauntlets" ID="{{K|fullerite}} gauntlets" Value="{{K|富勒石}}护手" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Fullerite Plate Mail" ID="fullerite plate mail" Value="{{K|富勒石}}板甲" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Fullerite Plate Mail" ID="{{K|fullerite}} plate mail" Value="{{K|富勒石}}板甲" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Fullerite Shield" ID="fullerite aegis" Value="{{K|富勒岩}}神盾" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Fullerite Shield" ID="{{K|fullerite}} aegis" Value="{{K|富勒岩}}神盾" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Fullerite Shield" ID="fullerite aegis" Value="{{K|富勒石}}神盾" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Fullerite Shield" ID="{{K|fullerite}} aegis" Value="{{K|富勒石}}神盾" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.FulleriteFist" ID="fullerite fist" Value="{{K|富勒石拳}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.FulleriteFist" ID="{{K|fullerite fist}}" Value="{{K|富勒石拳}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.FulleriteHandBones" ID="fullerite hand bones" Value="{{Y|富勒石手骨}}" QudL10nScoped="true" />
@@ -15436,7 +15447,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.InorganicManipulator" ID="manipulator" Value="操作器" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Insect Golem" ID="insect golem" Value="虫形魔像" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Insects Cherub" ID="insect cherub" Value="虫形智天使" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Intelligence Sap" ID="smarts sap" Value="智力汁" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Intelligence Sap" ID="smarts sap" Value="智力吸蝠" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Interdictor" ID="interdictor" Value="禁绝者" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.IntravenousPort" ID="intravenous port" Value="{{Y|静脉接口}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.IntravenousPort" ID="{{Y|intravenous port}}" Value="{{Y|静脉接口}}" QudL10nScoped="true" />
@@ -15482,7 +15493,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Jug" ID="clay jug" Value="陶壶" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Jug Eastern Style" ID="clay jug" Value="陶壶" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Jug Wide Eastern Style" ID="clay jug" Value="陶壶" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Juice Sap" ID="juice sap" Value="汁液树液" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Juice Sap" ID="juice sap" Value="吸电蝠" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Juicing Cannibal" ID="juicing cannibal" Value="榨汁食人族" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Juicing Cannibal Fist" ID="fist" Value="拳头" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Jumble of Tongues" ID="jumble of tongues" Value="舌丛" QudL10nScoped="true" />
@@ -15567,7 +15578,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Lichen Golem" ID="lichen golem" Value="地衣魔像" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Life Gate E" ID="Life Gate" Value="生命之门" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Life Gate W" ID="Life Gate" Value="生命之门" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Life Sap" ID="life sap" Value="命液" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Life Sap" ID="life sap" Value="生命吸蝠" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Light Rail" ID="light rail" Value="{{W|光}}轨" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Light Rail" ID="{{W|light}} rail" Value="{{W|光}}轨" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Light Sculpture" ID="light sculpture" Value="光雕" QudL10nScoped="true" />
@@ -15949,7 +15960,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Naphtaali Forager" ID="Naphtaali forager" Value="那夫塔里采集者" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Naphtaali Jeer" ID="Naphtaali jeer" Value="那夫塔里嘲弄者" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Naphtaali Nimrod" ID="Naphtaali nimrod" Value="那夫塔里猎手" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Naphtaali Sap" ID="Naphtaali sap" Value="那夫塔里树液" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Naphtaali Sap" ID="Naphtaali sap" Value="那夫塔里潜伏者" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Naphtaali Tinker" ID="Naphtaali tinker" Value="那夫塔里工匠" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Naser Cannon" ID="naser cannon" Value="纳瑟炮" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.NaturalFist" ID="fist" Value="拳头" QudL10nScoped="true" />
@@ -16864,7 +16875,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Steel War Hammerth" ID="two-handed {{Y|steel}} war hammer" Value="双手{{Y|钢制}}战锤" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Step Sowers" ID="step sowers" Value="踏路靴" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Step Sowers" ID="step sow{{g|e}}rs" Value="踏路靴" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Stilt Warden" ID="protector of the Stilt" Value="高跷守护者" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Stilt Warden" ID="protector of the Stilt" Value="高跷守望者" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.StiltOven" ID="stone oven" Value="石炉" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.StiltWell" ID="sacred well" Value="圣井" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Stinger" ID="stinger" Value="尾刺" QudL10nScoped="true" />
@@ -16875,7 +16886,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Strangers Cherub" ID="stranger cherub" Value="异乡智天使" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Strength Exo" ID="powered exoskeleton" Value="{{W-W-W-W-W-R sequence|动力}} {{K-y-K-K-K-K-K-K-K-K sequence|外骨骼}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Strength Exo" ID="{{W-W-W-W-W-R sequence|powered}} {{K-y-K-K-K-K-K-K-K-K sequence|exoskeleton}}" Value="{{W-W-W-W-W-R sequence|动力}} {{K-y-K-K-K-K-K-K-K-K sequence|外骨骼}}" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Strength Sap" ID="strength sap" Value="力量汁" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Strength Sap" ID="strength sap" Value="力量吸蝠" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Strip Fly" ID="strip fly" Value="条带蝇" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.StripFly_Pincer" ID="mechanical pincers" Value="{{c|机械钳}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.StripFly_Pincer" ID="{{c|mechanical pincers}}" Value="{{c|机械钳}}" QudL10nScoped="true" />
@@ -17066,7 +17077,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Tortoise Golem" ID="tortoise golem" Value="陆龟魔像" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Tortoises Cherub" ID="tortoise cherub" Value="陆龟智天使" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Torture Chair" ID="torture chair" Value="刑椅" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Toughness Sap" ID="vigor sap" Value="活力汁" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Toughness Sap" ID="vigor sap" Value="活力吸蝠" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Traipsing Mortar" ID="traipsing mortar" Value="{{c|游走臼炮}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Traipsing Mortar" ID="{{c|traipsing mortar}}" Value="{{c|游走臼炮}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.TraipsingMortar_LaunchAssembly" ID="launch assembly" Value="发射组件" QudL10nScoped="true" />
@@ -17228,7 +17239,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Wide Bottle" ID="wide glass bottle" Value="宽玻璃瓶" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Wide-brimmed Hat" ID="wide-brimmed hat" Value="宽檐帽" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Wild Water Merchant" ID="wild-eyed water merchant" Value="眼神狂乱的水商" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Willpower Sap" ID="will sap" Value="意志汁" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Willpower Sap" ID="will sap" Value="意志吸蝠" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Winch_Lever" ID="winch lever" Value="{{c|绞盘杆}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Winch_Lever" ID="{{c|winch lever}}" Value="{{c|绞盘杆}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Windowed Door" ID="door" Value="门" QudL10nScoped="true" />
@@ -18070,7 +18081,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.SpindleGlassWall" ID="scintillating glass wall" Value="闪光玻璃墙" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.Spotted Shagspook" ID="spotted shagspook" Value="斑点茸鬼" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.Star Orchid Marble" ID="star orchid marble wall" Value="星兰大理石墙" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.Stasisfield" ID="stasis field" Value="停滞场" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.Stasisfield" ID="stasis field" Value="静滞力场" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.StoneHalfWall" ID="low wall" Value="矮墙" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.SultanWall_Period6" ID="carved stone from the sultanate of Resheph" Value="来自雷谢夫苏丹国的雕石" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.ThatchedWall" ID="thatched wall" Value="茅草墙" QudL10nScoped="true" />
@@ -18349,7 +18360,7 @@
   <string Context="QudL10n.QuestJournal.GolemChassis" ID="crab chassis" Value="蟹形魔像躯壳" QudL10nScoped="true" />
   <string Context="QudL10n.QuestJournal.GolemChassis" ID="cragmensch chassis" Value="岩人魔像躯壳" QudL10nScoped="true" />
   <string Context="QudL10n.QuestJournal.GolemChassis" ID="crystal chassis" Value="水晶魔像躯壳" QudL10nScoped="true" />
-  <string Context="QudL10n.QuestJournal.GolemChassis" ID="dawnglider chassis" Value="晨滑兽魔像躯壳" QudL10nScoped="true" />
+  <string Context="QudL10n.QuestJournal.GolemChassis" ID="dawnglider chassis" Value="曙翔兽魔像躯壳" QudL10nScoped="true" />
   <string Context="QudL10n.QuestJournal.GolemChassis" ID="dog chassis" Value="犬形魔像躯壳" QudL10nScoped="true" />
   <string Context="QudL10n.QuestJournal.GolemChassis" ID="door chassis" Value="门形魔像躯壳" QudL10nScoped="true" />
   <string Context="QudL10n.QuestJournal.GolemChassis" ID="dromad chassis" Value="卓玛德魔像躯壳" QudL10nScoped="true" />
@@ -18422,7 +18433,8 @@
   <string Context="QudL10n.QuestJournal.GolemChassis" ID="拜提尔魔像" Value="拜提尔魔像躯壳" QudL10nScoped="true" />
   <string Context="QudL10n.QuestJournal.GolemChassis" ID="斯林斯魔像" Value="斯林斯魔像躯壳" QudL10nScoped="true" />
   <string Context="QudL10n.QuestJournal.GolemChassis" ID="斯瓦迪姆魔像" Value="斯瓦迪姆魔像躯壳" QudL10nScoped="true" />
-  <string Context="QudL10n.QuestJournal.GolemChassis" ID="晨滑兽魔像" Value="晨滑兽魔像躯壳" QudL10nScoped="true" />
+  <string Context="QudL10n.QuestJournal.GolemChassis" ID="曙翔兽魔像" Value="曙翔兽魔像躯壳" QudL10nScoped="true" />
+  <string Context="QudL10n.QuestJournal.GolemChassis" ID="晨滑兽魔像" Value="曙翔兽魔像躯壳" QudL10nScoped="true" />
   <string Context="QudL10n.QuestJournal.GolemChassis" ID="树形魔像" Value="树形魔像躯壳" QudL10nScoped="true" />
   <string Context="QudL10n.QuestJournal.GolemChassis" ID="根须魔像" Value="根须魔像躯壳" QudL10nScoped="true" />
   <string Context="QudL10n.QuestJournal.GolemChassis" ID="桌形魔像" Value="桌形魔像躯壳" QudL10nScoped="true" />
@@ -22235,7 +22247,7 @@
   <string Context="QudNativeReview Description Short" ID="=pronouns.Subjective= 分泌了一种虫脂，在页岩的挤压下硬化，成了护甲板片。其内，一条粗壮的节环虫体，顶端生着尖喙状的嘴，用以破开岩石。" Value="=pronouns.Subjective:reviewZhDescription=分泌的树脂状物质受页岩挤压，硬化成了层层甲板。甲板里裹着粗壮的多节虫身，体节上满是刚毛，前端是一张能凿开岩石的尖喙。" QudL10nScoped="true" />
   <string Context="QudNativeReview Description Short" ID="=pronouns.Subjective= 在 =pronouns.possessive= 大理石纹毛皮之后 =verb:闪烁:afterpronoun= ，同时栖居于这一维度，又一并潜行于 =pronouns.possessive= 自身嵌合世界的幻梦回廊。" Value="=pronouns.Subjective:reviewZhDescription=在大理石纹毛皮后若隐若现，同时置身于这个维度，也在幻梦世界的长廊中巡行。" QudL10nScoped="true" />
   <string Context="QudNativeReview Description Short" ID="=pronouns.Subjective= 已在 =pronouns.possessive= 指间 =verb:已经:afterpronoun= 织好一条皮革颏带。十几种兽皮挂在 =pronouns.possessive= 肩上。" Value="=pronouns.Subjective:reviewZhDescription=在指间编起一条皮质下巴带，肩上搭着十几张兽皮。" QudL10nScoped="true" />
-  <string Context="QudNativeReview Description Short" ID="=pronouns.Subjective= 把果酱和糊料的残余在 =pronouns.possessive= 罩衫上 =verb:揉捏:afterpronoun=。剪下的荞麦梗无意间装点着 =pronouns.possessive= 灰白的发绺。=pronouns.Subjective= 身上 =verb:闻到:afterpronoun= 得活像一顿童年饭食。" Value="=pronouns.Subjective:reviewZhDescription=把剩下的果酱和糊料揉在罩衣上，没留意剪下的苦麦秆早装点了灰发。身上有股童年饭食的气味。" QudL10nScoped="true" />
+  <string Context="QudNativeReview Description Short" ID="=pronouns.Subjective= 把果酱和糊料的残余在 =pronouns.possessive= 罩衫上 =verb:揉捏:afterpronoun=。剪下的荞麦梗无意间装点着 =pronouns.possessive= 灰白的发绺。=pronouns.Subjective= 身上 =verb:闻到:afterpronoun= 得活像一顿童年饭食。" Value="=pronouns.Subjective:reviewZhDescription=把剩下的果酱和糊料揉在罩衣上，没留意剪下的恶麦秆早装点了灰发。身上有股童年饭食的气味。" QudL10nScoped="true" />
   <string Context="QudNativeReview Description Short" ID="=pronouns.Subjective= 是万花筒里的那块泥岩。=pronouns.Possessive= 盐斑密布的皮肤、塌垮的脊背与阴郁的神情，都是从卡德西部的农垦边地带来的，可 =pronouns.subjective= =verb:站立:afterpronoun= 却披挂着 =pronouns.possessive= 东土出生的灿烂族群那鲜亮的色彩。" Value="=pronouns.Subjective:reviewZhDescription=就像万花筒里的一块泥岩。盐蚀斑驳的皮肤、弓下的脊背与阴郁的神情，都来自卡德西部的农垦边地。身上却披着和东土同伴一样明艳的颜色。" QudL10nScoped="true" />
   <string Context="QudNativeReview Description Short" ID="=pronouns.Subjective= 显然和其他林蛙一样灵巧，只是 =pronouns.subjective= =verb:承载:afterpronoun= 年岁与伤痛在边缘处留下的明显痕迹。=pronouns.possessive= 那双海一般宽阔的眼睛周围的毛如今白了，在 =pronouns.possessive= 脸上牵出鱼尾纹。肩头有一块裸露的皮肤隆起，布满火与蒸汽留下的记忆。最后，=pronouns.possessive= 那条沾满食材内脏的围裙上，挂着刻纹甲壳做的长柄勺和大杯，叮当作响。" Value="=pronouns.Subjective:reviewZhDescription=显然仍有别的林蛙人那般灵巧，身上却已浮现出岁月和旧伤的痕迹。海一般宽阔的眼睛周围，白毛沿鱼尾纹伸开。肩上有一块裸皮凸起，结着火与蒸汽留下的疤。围裙上沾着处理食材留下的内脏碎屑，悬着甲壳雕成的长柄勺和大杯，走动时叮当作响。" QudL10nScoped="true" />
   <string Context="QudNativeReview Description Short" ID="=pronouns.Subjective= 蹲坐在一团柔和的冷光之中 =verb:蹲伏:afterpronoun= ，那光直接从 =pronouns.possessive= 甲壳护甲的甲片与甲片间的毛皮间透出。每一个动作都伴着一片咝咝作响的乐音，甲片彼此滑错，低诵着无声的祈祷。" Value="=pronouns.Subjective:reviewZhDescription=蹲伏在一圈柔和的冷光里，光线直接从甲片和甲缝的毛发中透出。每动一下，甲片便彼此滑过，发出沙沙的乐音，仿佛在低声作无言的祈祷。" QudL10nScoped="true" />
@@ -22371,6 +22383,7 @@
   <string Context="QudNativeReview Description Short" ID="情感与目的聚成锐利而明亮的点。=pronouns.Subjective= =verb:鸣响:afterpronoun= 着，=verb:旋转:afterpronoun= 着，全然不顾那在灵能以太中运作的原始惰性。" Value="情感与意图聚在一个个锐利、明亮的尖点上。=pronouns.Subjective:reviewZhDescription=边响边旋转，抵抗灵能以太里最原始的惯性。" QudL10nScoped="true" />
   <string Context="QudNativeReview Description Short" ID="惨白的巨唇从 =pronouns.possessive= 兜帽般、下颚过多的脸上垂下，歪斜成失望的形状。 =pronouns.Possessive= 眉头把 =pronouns.possessive= 苍老、被抽走色泽的双眼中最后的柔软也碾掉了。 =pronouns.Subjective= 以一种尖锐的慈爱与厌恶交织的目光，望着 =pronouns.possessive= 大新子嗣。对 =pronouns.objective= 而言，他们只是小傀儡；他们的四肢必须被满怀爱意地精确蜷绕在自己关节上，否则就会被自己的意志摊开，无用而破碎。" Value="=pronouns.Possessive:reviewZhDescription=脸藏在兜帽里，下颌过长，硕大的白唇因失望撇得歪斜。眉头一皱，苍老而褪尽颜色的眼中便挤不出半点柔情。=pronouns.Subjective:reviewZhDescription=盯着大新子们，目光里有尖刻的疼爱，也有厌恶。这不过是一群小木偶。得怀着爱意把它们的四肢按关节弯到恰好的位置，否则它们一任性便会扯散自己，既坏了，也不中用了。" QudL10nScoped="true" />
   <string Context="QudNativeReview Description Short" ID="手套的残片用松散的线头系在 =pronouns.possessive= 手背上。=pronouns.Subjective= 把一根针咬在 =verb:咬:afterpronoun= 中，妥善收着。" Value="手套背面的裁片松松地缝在手背上。=pronouns.Subjective:reviewZhDescription=把针衔在齿间，免得一时找不到。" QudL10nScoped="true" />
+  <string Context="QudNativeReview Description Short" ID="披着一件沉重的废料外衣，戴着野兽的面具，操着一把手摇轮琴，=pronouns.subjective= =verb:看:afterpronoun= 更像是游行戏班里的伶人，而非一村之守卫。可凑近一看，你便瞥见 =pronouns.possessive= 剑柄、=pronouns.possessive= 枪托，还有 =pronouns.subjective= =verb:运用:afterpronoun= 的那面磨得发亮、全无标记的富勒石黑盾。磨亮的阿祖鲁姆色双眼从 =pronouns.possessive= 鸟喙面具的眼孔中透出，恰恰昭示出 =pronouns.possessive= 这身戏装本欲消解的威胁。" Value="厚重的废金属外衣、野兽面具，还有手里摇着的轮琴，让=pronouns.objective:reviewZhDescription=看起来更像节庆里登台的戏子。走到近处，你才瞥见=pronouns.possessive:reviewZhDescription=剑柄和枪托，以及那面不带印记、磨得漆黑发亮的富勒石神盾。鸟喙面具的眼洞里露出一双磨亮的阿祖鲁姆色眼睛，正是这身装束试图掩去的威胁所在。" QudL10nScoped="true" />
   <string Context="QudNativeReview Description Short" ID="披着一件沉重的废料外衣，戴着野兽的面具，操着一把手摇轮琴，=pronouns.subjective= =verb:看:afterpronoun= 更像是游行戏班里的伶人，而非一村之守卫。可凑近一看，你便瞥见 =pronouns.possessive= 剑柄、=pronouns.possessive= 枪托，还有 =pronouns.subjective= =verb:运用:afterpronoun= 的那面磨得发亮、全无标记的富勒岩黑盾。磨亮的阿祖鲁姆色双眼从 =pronouns.possessive= 鸟喙面具的眼孔中透出，恰恰昭示出 =pronouns.possessive= 这身戏装本欲消解的威胁。" Value="厚重的废金属外衣、野兽面具，还有手里摇着的轮琴，让=pronouns.objective:reviewZhDescription=看起来更像节庆里登台的戏子。走到近处，你才瞥见=pronouns.possessive:reviewZhDescription=剑柄和枪托，以及那面不带印记、磨得漆黑发亮的富勒石神盾。鸟喙面具的眼洞里露出一双磨亮的阿祖鲁姆色眼睛，正是这身装束试图掩去的威胁所在。" QudL10nScoped="true" />
   <string Context="QudNativeReview Description Short" ID="披着长毛的四肢带动 =pronouns.possessive= 纤细的身躯弹越这片臂行之世。一只独眼打破了 =pronouns.possessive= 光裸面孔的平面。若非 =pronouns.subjective= 能以 =pronouns.possessive= 的复制体三角定位目标，缺乏深度知觉本会妨碍 =pronouns.possessive= 的投掷准头。" Value="在这片得靠双臂荡行的天地里，覆着长毛的四肢带动=pronouns.possessive:reviewZhDescription=瘦长身子腾跃。一只独眼凸出光秃的脸。=pronouns.Subjective:reviewZhDescription=本会因看不准远近而投不准，好在能借自身的复制体用三角定位找准目标。" QudL10nScoped="true" />
   <string Context="QudNativeReview Description Short" ID="拱形的磨亮甲壳缩成一团，像一只羞怯的金属球鼠妇。=pronouns.Subjective= =verb:缓移:afterpronoun= 靠刷状附肢寸寸挪行，唯一能确定 =pronouns.subjective= =verb:朝向:afterpronoun= 哪边的方法，就是看 =pronouns.possessive= 前甲板上那十字形的光。" Value="一层层磨亮的拱甲缩成一团，像一只怯生生的金属球鼠妇。=pronouns.Subjective:reviewZhDescription=用刷子似的附肢一点点挪行，只有看清前甲上的十字光纹，你才知道哪一边是正面。" QudL10nScoped="true" />
@@ -22574,11 +22587,11 @@
   <string Context="QudL10n.ItemEquipment.CyberneticBehavior.PalladiumElectrodeposits" ID="Provides 20 units of compute power on the local lattice. +2 Intelligence if implanted in a head." Value="为本地晶格提供 20 单位算力。\n若植入头部，+2 智力。" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.CyberneticBehavior.ParabolicMuscularSubroutine" ID="Your throw range is increased by 2. When you throw something at a target inside your throw range, your throwing accuracy is 100%." Value="你的投掷射程增加 2。&#10;当你向投掷射程内的目标投掷物品时，你的投掷命中率为 100%。" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.CyberneticBehavior.PenetratingRadar" ID="You gain total visibility in a radius of 10 spaces around you, blocked only by force fields and spacetime anomalies." Value="你获得周围 10 格半径内的全向视野，仅被力场与时空异常阻挡。" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.CyberneticBehavior.Pentaceps" ID="Your Charge range is increased by 4 spaces." Value="你的冲锋射程增加 4 格。" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.CyberneticBehavior.Pentaceps" ID="Your Charge range is increased by 4 spaces." Value="你的冲锋距离增加 4 格。" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.CyberneticBehavior.Phase-Adaptive Scope" ID="When you fire a missile weapon or throw something, your projectile shifts phase to pass through obstacles and reach your target." Value="当你发射远程武器或投掷物品时，你的投射物会转移相位以穿过障碍物并抵达目标。" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.CyberneticBehavior.PhaseHarmonicModulator" ID="You can interact with both in-phase and out-of-phase objects and creatures." Value="你可以与相位内和相位外的物品及生物互动。" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.CyberneticBehavior.PneumaticPistons" ID="Your Jump range is increased by 4 spaces." Value="你的跳跃射程增加 4 格。" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.CyberneticBehavior.PrecisionForceLathe" ID="You fabricate force knives in unoccupied hand or thrown weapon slots. If you throw a force knife, another one immediately materializes in your thrown weapon slot. Force knives deal 1d8 damage, have penetration value equal to their target's armor value, and have +6 throwing range. Force knives disappear after losing contact with you or becoming unequipped. If you have a force modulator implant installed, force knives can be thrown through forcefields. " Value="你会在空置的手部或投掷武器槽位中制造出力刀。&#10;投出力刀后，投掷武器槽位中会立刻再具现出一把。&#10;力刀造成 1d8 伤害，穿透值等同于目标的护甲值，投掷射程 +6。&#10;力刀一旦与你失去接触或被卸下，就会消失。&#10;若装有力量调制植入体，力刀可穿过力场投出。" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.CyberneticBehavior.PneumaticPistons" ID="Your Jump range is increased by 4 spaces." Value="你的跳跃距离增加 4 格。" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.CyberneticBehavior.PrecisionForceLathe" ID="You fabricate force knives in unoccupied hand or thrown weapon slots. If you throw a force knife, another one immediately materializes in your thrown weapon slot. Force knives deal 1d8 damage, have penetration value equal to their target's armor value, and have +6 throwing range. Force knives disappear after losing contact with you or becoming unequipped. If you have a force modulator implant installed, force knives can be thrown through forcefields. " Value="你会在空置的手部或投掷武器槽位中制造出力场刀。&#10;投出力场刀后，投掷武器槽位中会立刻再具现出一把。&#10;力场刀造成 1d8 伤害，穿透值等同于目标的护甲值，投掷射程 +6。&#10;力场刀一旦与你失去接触或被卸下，就会消失。&#10;若装有力量调制植入体，力场刀可穿过力场投出。" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.CyberneticBehavior.RapidReleaseFingerFlexors" ID="You fire pistols 25% faster." Value="你发射手枪的速度快 25%。" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.CyberneticBehavior.ReactiveCranialPlating" ID="You cannot be dazed or stunned by kinetic effects." Value="你不会被动能效果打得发懵或眩晕。" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.CyberneticBehavior.ReactiveTraumaPlate" ID="Neutralizes one damage source that would cause a lethal amount of damage or deal at least 50% of your max HP. This implant is destroyed in the process." Value="抵消一次本会造成致命伤害、或至少造成你最大生命值 50% 伤害的伤害来源。此植入体随之毁坏。" QudL10nScoped="true" />
@@ -23303,7 +23316,8 @@
   <string Context="HallelujahJeff.QudZh.Incantation Modifier" ID="While on fire, " Value="浑身着火时，" QudL10nScoped="true" />
   <string Context="HallelujahJeff.QudZh.Incantation Modifier" ID="While frozen solid, " Value="全身被冻成冰时，" QudL10nScoped="true" />
   <string Context="HallelujahJeff.QudZh.Incantation Modifier" ID="=spice:lovesick.!random=" Value="=spice:nativeTemplateReview.lovesick.!random=" QudL10nScoped="true" />
-  <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:body:12:Kith and Kin22:Brief Warden Neelahind告诉贝拉的守护者，金德里什失窃一案还有哪些疑点。" Value="告诉贝拉的守护者，金德里什失窃一案还有哪些疑点。" QudL10nScoped="true" />
+  <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:body:12:Kith and Kin22:Brief Warden Neelahind告诉贝拉的守望者，金德里什失窃一案还有哪些疑点。" Value="告诉贝拉的守望者，金德里什失窃一案还有哪些疑点。" QudL10nScoped="true" />
+  <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:body:12:Kith and Kin22:Brief Warden Neelahind告诉贝拉的守护者，金德里什失窃一案还有哪些疑点。" Value="告诉贝拉的守望者，金德里什失窃一案还有哪些疑点。" QudL10nScoped="true" />
   <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:body:18:Petals on the Wind19:Investigate Bey Lah前往隐秘的贝拉村，查清村里出了什么事。" Value="前往隐秘的贝拉村，查清村里出了什么事。" QudL10nScoped="true" />
   <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:body:19:Decoding the Signal44:Get Q Girl's Instructions onto the Data Disk去工坊找 Q 女孩，请她将给拜提尔的指示编码进数据盘。" Value="去工坊找 Q 女孩，请她将给拜提尔的指示编码进数据盘。" QudL10nScoped="true" />
   <string Context="HallelujahJeff.QudZh.Quests" ID="HallelujahJeff.QudZh.Quests:body:21:Pax Klanq, I Presume?43:Convince Pax Klanq to Construct the Climber让帕克斯·克兰克答应照 Q 女孩的设计造出攀爬者。" Value="让帕克斯·克兰克答应照 Q 女孩的设计造出攀爬者。" QudL10nScoped="true" />
@@ -23313,6 +23327,7 @@
   <string Context="QudNativeReview Quest Accomplishment A Signal in the Noise" ID="你在砂砾门的聚居地与巴拉瑟姆人谈过话。" Value="你在砂砾门的聚居地与巴拉瑟姆人交谈。" QudL10nScoped="true" />
   <string Context="QudNativeReview Quest Accomplishment Find Eskhind" ID="你在一棵中空的树里找到了鹿人贱民埃斯欣德与她的姐妹们。" Value="你在一棵空心树里找到了遭放逐的鹿人埃斯欣德和她的姐妹。" QudL10nScoped="true" />
   <string Context="QudNativeReview Quest Accomplishment If, Then, Else" ID="你协助查瓦——生命之树——完成了归异仪式，将它的一枚实体鸣钟永远斩断。" Value="你帮助生命之树查瓦完成了归异仪式，永远切断了它的一枚实体鸣钟。" QudL10nScoped="true" />
+  <string Context="QudNativeReview Quest Accomplishment Kith and Kin" ID="无论贝拉的命运是好是坏，你解开了金德里什失踪之谜，并协助守望者尼拉欣德主持了公道。" Value="无论此事会给贝拉带来福还是祸，你解开了金德里什失踪之谜，并帮助守卫尼拉欣德主持了公道。" QudL10nScoped="true" />
   <string Context="QudNativeReview Quest Accomplishment Kith and Kin" ID="无论贝拉的命运是好是坏，你解开了金德里什失踪之谜，并协助守护者尼拉欣德主持了公道。" Value="无论此事会给贝拉带来福还是祸，你解开了金德里什失踪之谜，并帮助守卫尼拉欣德主持了公道。" QudL10nScoped="true" />
   <string Context="QudNativeReview Quest Accomplishment Love and Fear" ID="你找回一首遗落的情诗，把它送到了有情人手中。" Value="你捡到一首被丢弃的情诗，把它归还了。" QudL10nScoped="true" />
   <string Context="QudNativeReview Quest Accomplishment Pax Klanq, I Presume?" ID="你走过珊瑚之径，说服蘑菇奇才帕克斯·克兰克，照 Q 女孩的设计造出一块电池。" Value="你走过珊瑚之径，说服蘑菇奇才帕克斯·克兰克按 Q 女孩的设计制造了一块电池。" QudL10nScoped="true" />
@@ -23327,7 +23342,9 @@
   <string Context="QudNativeReview Quest Gospel Fetch Argyve a Knickknack" ID="=spice:elements.entity@elements[random].weddingConditions.!random|capitalize= ，=name=以迎娶阿尔盖夫的方式，巩固了=player.possessive=与工匠公会的友谊。" Value="=spice.reviewZhQuestElement:weddingConditions=，=name=与阿尔盖夫成婚，巩固了自己与工匠公会的友谊。" QudL10nScoped="true" />
   <string Context="QudNativeReview Quest Gospel Find Eskhind" ID="在=year=的=month=，被告人埃斯欣德就鹿人传家宝金德里什的下落向=name=发起决斗。=name=获胜，并斥责埃斯欣德，令其返回贝拉。" Value="=year==month=月，备受指控的埃斯欣德为了鹿人传家宝金德里什的下落，向=name=发起决斗。=name=赢了决斗，严词命埃斯欣德返回贝拉。" QudL10nScoped="true" />
   <string Context="QudNativeReview Quest Gospel If, Then, Else" ID="=name=遵从生命之树纷繁的众意，将一块转运岩带到了查瓦树干之下那发光的「柔底」。在那里，=player.subjective=举行了秘密仪式，归来时已永远不同于往昔。" Value="遵从生命之树的诸般意愿，=name=将一块转运岩带到了查瓦树干下方发光的「柔底」，在那里举行了一场秘密仪式，回到地面时，已永远变了模样。" QudL10nScoped="true" />
+  <string Context="QudNativeReview Quest Gospel Kith and Kin" ID="=name=与窃贼以及为他们撑腰的当权者对抗，在贝拉村主持了一场调查。因为 =player.t's= =spice:elements.entity@elements[random].adjectives.!random= 机智，守望者尼拉欣德得以妥善主持公道。" Value="为对抗窃贼和给他们撑腰的当权者，=name=在贝拉村主持调查。凭着那份=spice.reviewZhQuestElement:adjectives=的机智，=name=协助守卫尼拉欣德秉公裁决。" QudL10nScoped="true" />
   <string Context="QudNativeReview Quest Gospel Kith and Kin" ID="=name=与窃贼以及为他们撑腰的当权者对抗，在贝拉村主持了一场调查。因为 =player.t's= =spice:elements.entity@elements[random].adjectives.!random= 机智，守护者尼拉欣德得以妥善主持公道。" Value="为对抗窃贼和给他们撑腰的当权者，=name=在贝拉村主持调查。凭着那份=spice.reviewZhQuestElement:adjectives=的机智，=name=协助守卫尼拉欣德秉公裁决。" QudL10nScoped="true" />
+  <string Context="QudNativeReview Quest Gospel Love and Fear" ID="在一截树桩烧空的芯部，=name=让埃斯欣德与守望者尼拉欣德成婚，巩固了=player.possessive=与贝拉鹿人的友谊。" Value="在一截烧空了芯的树桩里，=name=与埃斯欣德和守卫尼拉欣德成婚，从而巩固了自己与贝拉鹿人的友谊。" QudL10nScoped="true" />
   <string Context="QudNativeReview Quest Gospel Love and Fear" ID="在一截树桩烧空的芯部，=name=让埃斯欣德与守护者尼拉欣德成婚，巩固了=player.possessive=与贝拉鹿人的友谊。" Value="在一截烧空了芯的树桩里，=name=与埃斯欣德和守卫尼拉欣德成婚，从而巩固了自己与贝拉鹿人的友谊。" QudL10nScoped="true" />
   <string Context="QudNativeReview Quest Gospel More Than a Willing Spirit" ID="在西方的丛林中游荡时，=name=遇上一群厄尔希布人正举行秘密仪式。因为 =player.t's= 一身恶臭的黏液，他们接纳=name=入伙，并向=player.objective=传授了他们的秘密。" Value="=name=在西边的丛林中游历时，撞见一群厄尔希布人正在举行秘密仪式。族人见=name=满身恶臭的黏液，便接纳其为同族，还传授了族中的秘密。" QudL10nScoped="true" />
   <string Context="QudNativeReview Quest Gospel O Glorious Shekhinah!" ID="走过空旷的平滩之后，=name=来到六日高跷的商贩集市与大教堂。在那里，=player.subjective=与机械论派交好，并往圣井中掷下了一件古物。" Value="走过空旷的平滩，=name=来到六日高跷的集市与大教堂，在那里结交了机械论派，还把一件古物投入圣井。" QudL10nScoped="true" />
@@ -23637,7 +23654,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="Naphtaali forager" Value="那夫塔里采集者" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="Naphtaali jeer" Value="那夫塔里嘲弄者" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="Naphtaali nimrod" Value="那夫塔里猎手" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="Naphtaali sap" Value="那夫塔里树液" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="Naphtaali sap" Value="那夫塔里潜伏者" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="Naphtaali tinker" Value="那夫塔里工匠" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="Neek" Value="尼克" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="Neelahind" Value="尼拉欣德" QudL10nScoped="true" />
@@ -23810,7 +23827,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="ash-stained robes" Value="沾灰长袍" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="ashes" Value="灰烬" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="ashy stalagmite" Value="灰白石笋" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="asphalt mines" Value="沥青矿" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="asphalt mines" Value="沥青矿坑" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="asphalt weep" Value="沥青泣" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="asphodelyte" Value="阿福花石" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="astral tabby" Value="星界虎斑猫" QudL10nScoped="true" />
@@ -23972,8 +23989,8 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="bulging waterskin" Value="鼓胀的水囊" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="bundle of noisegrass" Value="一捆噪草" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="burnished azzurum" Value="抛光蔚蓝石" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="burnished fullerite shield" Value="擦亮的 富勒岩盾牌" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="burnished {{K|fullerite}} shield" Value="擦亮的 {{K|富勒岩}}盾牌" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="burnished fullerite shield" Value="擦亮的 富勒石盾牌" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="burnished {{K|fullerite}} shield" Value="擦亮的 {{K|富勒石}}盾牌" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="burnt capacitor" Value="烧毁的电容" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="burrowing claws" Value="掘地爪" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="burrowing girshling" Value="掘穴吉尔什幼体" QudL10nScoped="true" />
@@ -24240,7 +24257,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="daughter of Exile" Value="流亡者之女" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="dawnglider" Value="曙翔兽" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="dawnglider corpse" Value="曙翔兽尸体" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="dawnglider golem" Value="晨滑兽魔像" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="dawnglider golem" Value="曙翔兽魔像" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="dawnglider tail" Value="曙翔兽尾" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="dawning ape" Value="破晓猿" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="dazzle cheek" Value="炫目面具" QudL10nScoped="true" />
@@ -24315,7 +24332,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="earthworm corpse" Value="蚯蚓尸体" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="ebon fulcrete" Value="乌黑实凝土" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="eel grass" Value="鳗草" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="ego sap" Value="自我汁" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="ego sap" Value="自我吸蝠" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="eigenpistol" Value="本征手枪" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="eigenrifle" Value="本征步枪" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="eigenturret tinker" Value="本征炮塔工匠" QudL10nScoped="true" />
@@ -24405,7 +24422,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="feral lah" Value="野化拉赫" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="fermented tongue" Value="发酵舌头" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="fermented yondercane" Value="发酵彼方杖" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="fermented yuckwheat stem" Value="发酵败麦茎" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="fermented yuckwheat stem" Value="发酵恶麦茎" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="fickle gill" Value="无常菌褶" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="fidget cell" Value="躁动 电池" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="filed fangs" Value="锉磨獠牙" QudL10nScoped="true" />
@@ -24462,7 +24479,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="fool of the Gyre" Value="旋涡之愚者" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="force barrier" Value="力障" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="force bracelet" Value="力场手链" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="force knife" Value="力刀" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="force knife" Value="力场刀" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="force modulator" Value="力场调制器" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="force projector" Value="力场投射器" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="force rail" Value="力轨" QudL10nScoped="true" />
@@ -24506,7 +24523,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="fulcrete with square wave" Value="带方波纹的实凝土" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="full-scale recompositer" Value="全尺寸重组器" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="full-spectrum bright sconce" Value="全光谱明壁灯" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="fullerite aegis" Value="富勒岩神盾" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="fullerite aegis" Value="富勒石神盾" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="fullerite armet" Value="富勒石全盔" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="fullerite battle axe" Value="富勒石 战斧" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="fullerite boots" Value="富勒石靴子" QudL10nScoped="true" />
@@ -24516,7 +24533,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="fullerite gauntlets" Value="富勒石护手" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="fullerite hand bones" Value="富勒石手骨" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="fullerite long sword" Value="富勒石 长剑" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="fullerite maul" Value="富勒岩巨锤" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="fullerite maul" Value="富勒石巨锤" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="fullerite plate mail" Value="富勒石板甲" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="fullerite two-handed axe" Value="富勒石 双手斧" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="fuming vents" Value="喷气口" QudL10nScoped="true" />
@@ -24867,7 +24884,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="jeweler" Value="珠宝匠" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="jewelry" Value="首饰" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="jilted lover" Value="被弃的爱人" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="juice sap" Value="汁液树液" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="juice sap" Value="吸电蝠" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="juicing cannibal" Value="榨汁食人族" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="jumble of tongues" Value="舌丛" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="jungle" Value="丛林" QudL10nScoped="true" />
@@ -24935,7 +24952,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="leyline puppeteers" Value="灵脉傀儡师" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="lichen golem" Value="地衣魔像" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="life loop" Value="生命之环" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="life sap" Value="命液" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="life sap" Value="生命吸蝠" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="light rail" Value="光轨" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="light sculpture" Value="光雕" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="light stage" Value="光台" QudL10nScoped="true" />
@@ -25367,7 +25384,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="proboscis" Value="吸管喙" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="programmable recoiler" Value="可编程回溯器" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="projectile" Value="投射物" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="protector of the Stilt" Value="高跷守护者" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="protector of the Stilt" Value="高跷守望者" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="proton beam" Value="质子束" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="pseudopod" Value="伪足" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="psionic sarcophagus" Value="灵能石棺" QudL10nScoped="true" />
@@ -25399,7 +25416,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="quatravolt glider" Value="四伏滑翔兽" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="qudzu" Value="曲豆" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="qudzu stem" Value="卡德祖茎" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="quick sap" Value="迅捷汁" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="quick sap" Value="迅捷吸蝠" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="quillipede" Value="刺蜈" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="quillipede corpse" Value="刺蜈尸体" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="quills" Value="羽刺" QudL10nScoped="true" />
@@ -25676,7 +25693,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="slynth wrenchmonk" Value="斯林斯扳手僧" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="small crack" Value="小裂缝" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="small sphere of negative weight" Value="失重小球" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="smarts sap" Value="智力汁" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="smarts sap" Value="智力吸蝠" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="smiling sun mask" Value="微笑的日面具" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="smiling {{sun|sun}} mask" Value="微笑的{{sun|日}}面具" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="smokey tube" Value="烟灰的管子" QudL10nScoped="true" />
@@ -25799,12 +25816,12 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="starship nozzle" Value="星舰喷口" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="starship platform" Value="星舰平台" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="stasis entangler" Value="停滞纠缠器" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="stasis field" Value="停滞场" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="stasis field" Value="静滞力场" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="stasis grenade mk I" Value="凝滞手雷 I 型" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="stasis grenade mk II" Value="凝滞手雷 II 型" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="stasis grenade mk III" Value="凝滞手雷 III 型" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="stasis projector" Value="停滞投射器" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="stat sap" Value="属性汁" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="stat sap" Value="属性吸蝠" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="station wall" Value="站点壁" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="statue of Bel" Value="贝尔像" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="statue of Carthax" Value="迦太克像" QudL10nScoped="true" />
@@ -25871,7 +25888,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="stream of flame" Value="火流" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="stream of frost" Value="霜寒之流" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="stream of gas" Value="气流" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="strength sap" Value="力量汁" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="strength sap" Value="力量吸蝠" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="strip fly" Value="条带蝇" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="structural scanning bracelet" Value="结构扫描 手链" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="stud" Value="钉饰" QudL10nScoped="true" />
@@ -26010,7 +26027,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="two-handed folded carbide battle axe" Value="双手折叠碳化物 战斧" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="two-handed folded carbide long sword" Value="双手折叠碳化物 长剑" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="two-handed fullerite long sword" Value="双手富勒石 长剑" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="two-handed fullerite maul" Value="双手富勒岩巨锤" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="two-handed fullerite maul" Value="双手富勒石巨锤" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="two-handed iron long sword" Value="双手铁长剑" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="two-handed steel battle axe" Value="双手钢制 战斧" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="two-handed steel long sword" Value="双手钢制 长剑" QudL10nScoped="true" />
@@ -26020,7 +26037,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="two-handed {{B|folded carbide}} battle axe" Value="双手{{B|折叠碳化物}} 战斧" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="two-handed {{B|folded carbide}} long sword" Value="双手{{B|折叠碳化物}} 长剑" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="two-handed {{K|fullerite}} long sword" Value="双手{{K|富勒石}} 长剑" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="two-handed {{K|fullerite}} maul" Value="双手{{K|富勒岩}}巨锤" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="two-handed {{K|fullerite}} maul" Value="双手{{K|富勒石}}巨锤" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="two-handed {{Y|steel}} battle axe" Value="双手{{Y|钢制}} 战斧" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="two-handed {{Y|steel}} long sword" Value="双手{{Y|钢制}} 长剑" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="two-handed {{Y|steel}} war hammer" Value="双手{{Y|钢制}}战锤" QudL10nScoped="true" />
@@ -26073,7 +26090,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="vibro blade" Value="振动刃" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="vibro dagger" Value="振动匕首" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="vicious bite" Value="凶咬" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="vigor sap" Value="活力汁" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="vigor sap" Value="活力吸蝠" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="village stores" Value="村庄储备" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="vine cherub" Value="藤蔓智天使" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="vine golem" Value="藤蔓魔像" QudL10nScoped="true" />
@@ -26123,7 +26140,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="wide-brimmed hat" Value="宽檐帽" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="wild rice" Value="野米" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="wild-eyed water merchant" Value="眼神狂乱的水商" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="will sap" Value="意志汁" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="will sap" Value="意志吸蝠" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="winch lever" Value="绞盘杆" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="wine weep" Value="酒泣" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="wings" Value="双翼" QudL10nScoped="true" />
@@ -26173,7 +26190,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="young ivory" Value="幼象牙" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="yuckwheat" Value="恶麦" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="yuckwheat chaff" Value="恶麦谷壳" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="yuckwheat stem" Value="败麦茎" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="yuckwheat stem" Value="恶麦茎" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="zealot of the Six Day Stilt" Value="六日高跷的狂信徒" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="zero jell" Value="零冻胶" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="zetachrome apex" Value="泽塔铬冠状帽" QudL10nScoped="true" />
@@ -26360,7 +26377,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{K|flawless {{crysteel|crysteel}} warhammer}}" Value="{{K|无瑕{{crysteel|晶钢}}战锤}}" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{K|fullerite arrow}}" Value="{{K|富勒石箭}}" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{K|fullerite fist}}" Value="{{K|富勒石拳}}" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="{{K|fullerite}} aegis" Value="{{K|富勒岩}}神盾" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="{{K|fullerite}} aegis" Value="{{K|富勒石}}神盾" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{K|fullerite}} armet" Value="{{K|富勒石}}全盔" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{K|fullerite}} arrow" Value="{{K|富勒石}} 箭" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{K|fullerite}} battle axe" Value="{{K|富勒石}} 战斧" QudL10nScoped="true" />
@@ -26369,7 +26386,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{K|fullerite}} flake armor" Value="{{K|富勒石}}鳞甲" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{K|fullerite}} gauntlets" Value="{{K|富勒石}}护手" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{K|fullerite}} long sword" Value="{{K|富勒石}} 长剑" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="{{K|fullerite}} maul" Value="{{K|富勒岩}}巨锤" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="{{K|fullerite}} maul" Value="{{K|富勒石}}巨锤" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{K|fullerite}} plate mail" Value="{{K|富勒石}}板甲" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{K|fullerite}} two-handed axe" Value="{{K|富勒石}} 双手斧" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{K|glossy hull}}" Value="{{K|光滑的艇壳}}" QudL10nScoped="true" />
@@ -27034,7 +27051,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{w|copper nugget}}" Value="{{w|铜块}}" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{w|dreambeard gland paste}}" Value="{{w|梦须腺糊}}" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{w|dreambeard gland}}" Value="{{w|梦须腺}}" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="{{w|fermented yuckwheat stem}}" Value="{{w|发酵败麦茎}}" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="{{w|fermented yuckwheat stem}}" Value="{{w|发酵恶麦茎}}" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{w|fidget}} {{c|cell}}" Value="{{w|躁动}} {{c|电池}}" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{w|frog jerky}}" Value="{{w|蛙肉干}}" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{w|goat jerky}}" Value="{{w|山羊肉干}}" QudL10nScoped="true" />
@@ -27051,7 +27068,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{w|wooden arrow}}" Value="{{w|木箭}}" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{w|wooden}} water wheel" Value="{{w|木制}}水车" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{w|wooden}} wind turbine" Value="{{w|木制}}风力涡轮机" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="{{w|yuckwheat stem}}" Value="{{w|败麦茎}}" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="{{w|yuckwheat stem}}" Value="{{w|恶麦茎}}" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{y-g-g-y-y sequence|vine-weave}} tunic" Value="{{y-g-g-y-y sequence|藤编}}束衣" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{y-y-y-g-G-g-y sequence|jeweled sandals}}" Value="{{y-y-y-g-G-g-y sequence|镶宝凉鞋}}" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{y|1D slug}}" Value="{{y|一维弹丸}}" QudL10nScoped="true" />

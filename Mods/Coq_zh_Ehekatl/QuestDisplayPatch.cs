@@ -38041,6 +38041,37 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    [HarmonyPatch]
+    internal static class ConversationUnresponsiveMessagePatch
+    {
+        private const string Unresponsive = " utterly unresponsive.";
+        private const string MentalPrefix = "You can dimly sense ";
+        private const string MentalSuffix = ", but it is unresponsive.";
+
+        private static MethodBase TargetMethod()
+            => AccessTools.DeclaredMethod(typeof(IsConversationallyResponsiveEvent),
+                nameof(IsConversationallyResponsiveEvent.Check),
+                new[] { typeof(GameObject), typeof(GameObject), typeof(string).MakeByRefType(), typeof(bool), typeof(bool) });
+
+        private static void Postfix(bool __result, GameObject Speaker, ref string Message, bool Physical, bool Mental)
+        {
+            if (__result || !QuestText.IsChinese || Speaker == null || string.IsNullOrEmpty(Message))
+                return;
+
+            string template = null;
+            if (Message.EndsWith(Unresponsive, StringComparison.Ordinal))
+                template = ClassicInterfaceText.Find("ConversationScript Fail Unresponsive",
+                    "=subject.the.name= =subject.is= utterly unresponsive.");
+            else if (Mental && !Physical && Message.StartsWith(MentalPrefix, StringComparison.Ordinal)
+                && Message.EndsWith(MentalSuffix, StringComparison.Ordinal))
+                template = ClassicInterfaceText.Find("QudL10n.DialogueFaction.ConversationFailure",
+                    "You can dimly sense =subject.poss:mind=, but it is unresponsive.");
+
+            if (template != null)
+                Message = template.StartReplace().SetArgument("subject", Speaker, Silent: true).ToString();
+        }
+    }
+
     [HarmonyPatch(typeof(ConversationScript), nameof(ConversationScript.HandleEvent), new[] { typeof(BeginConversationEvent) })]
     internal static class TombPilgrimGreetingPatch
     {

@@ -413,14 +413,14 @@
   <string Context="Charge Went Past" ID="=subject.Does:charge= right past =object.the.name=!" Value="=subject.name=从=object.name=身旁直冲而过！" QudL10nScoped="true" />
   <string Context="Charge Too Far Or Too Close" ID="=subject.Does:charge= =object.the.name=, but =subject.verb:fail= to make contact!" Value="=subject.name=冲向=object.name=，却没能撞上！" QudL10nScoped="true" />
   <string Context="Charge Brought Short" ID="=subject.Does:charge=, but =subject.verb:are= brought up short!" Value="=subject.name=发起冲锋，却被硬生生拦了下来！" QudL10nScoped="true" />
-  <string Context="Juke Movement Name" ID="Juke" Value="闪避" QudL10nScoped="true" />
-  <string Context="Juke Pick Label" ID="Juke where?" Value="往哪个方向闪避？" QudL10nScoped="true" />
-  <string Context="Juke Can't Juke Into" ID="You cannot juke into =object.the.name=." Value="你无法闪避到=object.name=所在的位置。" QudL10nScoped="true" />
-  <string Context="Juke Can't Juke It Out" ID="You cannot juke =object.the.name= out of your way." Value="你无法通过闪避把=object.name=从路上挪开。" QudL10nScoped="true" />
-  <string Context="Juke Can't Juke It Out Both" ID="You cannot juke both =object.the.name= and =otherObject.the.name= out of your way." Value="你无法通过闪避同时把=object.name=和=otherObject.name=从路上挪开。" QudL10nScoped="true" />
+  <string Context="Juke Movement Name" ID="Juke" Value="佯动" QudL10nScoped="true" />
+  <string Context="Juke Pick Label" ID="Juke where?" Value="要向哪个方向佯动？" QudL10nScoped="true" />
+  <string Context="Juke Can't Juke Into" ID="You cannot juke into =object.the.name=." Value="你无法佯动到=object.name=所在的位置。" QudL10nScoped="true" />
+  <string Context="Juke Can't Juke It Out" ID="You cannot juke =object.the.name= out of your way." Value="你无法通过佯动把=object.name=从路上挪开。" QudL10nScoped="true" />
+  <string Context="Juke Can't Juke It Out Both" ID="You cannot juke both =object.the.name= and =otherObject.the.name= out of your way." Value="你无法通过佯动同时把=object.name=和=otherObject.name=从路上挪开。" QudL10nScoped="true" />
   <string Context="Juke Success" ID="=subject.Does:juke= =dir.to.the.direction=, moving =object.the.name= out of =subject.their= way." Value="=subject.name=闪向=dir.to.the.direction:reviewZhPlace=，把=object.name=从路上挪开。" QudL10nScoped="true" />
   <string Context="Juke Success Without Object" ID="=subject.Does:juke= =dir.to.the.direction=." Value="=subject.name=闪向=dir.to.the.direction:reviewZhPlace=。" QudL10nScoped="true" />
-  <string Context="Juke ActivatedAbility Name" ID="Juke" Value="闪避" QudL10nScoped="true" />
+  <string Context="Juke ActivatedAbility Name" ID="Juke" Value="佯动" QudL10nScoped="true" />
   <string Context="SwimmingBonus Flat" ID="=bonus.signed= move speed while swimming" Value="游泳时移动速度=bonus.signed=" QudL10nScoped="true" />
   <string Context="SwimmingBonus NoPenalty" ID="Removes the movement speed penalty when swimming." Value="消除游泳时的移动速度减值。" QudL10nScoped="true" />
   <string Context="SwimmingBonus TrainedFlat" ID="=bonus.signed= move speed while swimming with the swimming skill." Value="具备游泳技能时，游泳时移动速度=bonus.signed=。" QudL10nScoped="true" />

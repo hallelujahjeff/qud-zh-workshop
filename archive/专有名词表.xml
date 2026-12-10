@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<专有名词表 适用版本="Caves of Qud 2.0.212.32 / Harmony 0.262.2">
+<专有名词表 适用版本="Caves of Qud 2.0.212.32 / 2.0.213（Diaspora）">
   <分类 名称="人物">
     <词条 原文="0lam" 定译="0lam" 对照位置="Objects.xml · 0lam" />
     <词条 原文="1-FF" 定译="1-FF" 对照位置="Objects.xml · Warden 1-FF" />
@@ -19,7 +19,7 @@
     <词条 原文="Barathrum" 定译="巴拉瑟姆" 对照位置="既有术语表" 旧译="巴拉特鲁姆、巴拉瑟鲁姆" />
     <词条 原文="Bel" 定译="贝尔" 对照位置="正文与名称对照" />
     <词条 原文="Bep" 定译="贝普" 对照位置="Objects.xml · Bep" />
-    <词条 原文="Betharin" 定译="贝萨林" 对照位置="PetsPack1 宠物书" 备注="Honorable Warden Betharin：头衔 Warden 按本表译守护者" />
+    <词条 原文="Betharin" 定译="贝萨林" 对照位置="PetsPack1 宠物书" 备注="Honorable Warden Betharin：头衔 Warden 按本表译守望者" />
     <词条 原文="Carthax" 定译="卡萨克斯" 对照位置="正文与名称对照" />
     <词条 原文="Caslainard" 定译="卡斯莱纳德" 对照位置="Objects.xml · Caslainard" />
     <词条 原文="Crowsong" 定译="鸦歌" 对照位置="Objects.xml · Crowsong" />
@@ -34,7 +34,7 @@
     <词条 原文="E-Ros" 定译="E-洛斯" 对照位置="PetsPack1 宠物" 备注="双关 Eros" />
     <词条 原文="Ebenshabat" 定译="埃本沙巴特" 对照位置="PetsPack1 宠物" />
     <词条 原文="either" 定译="非此" 对照位置="PetsPack1 宠物" 备注="与 or 成对，出自《非此即彼》" />
-    <词条 原文="Elder Irudad" 定译="伊鲁达德长者" 对照位置="既有术语表" 旧译="长老伊鲁达德、长者伊鲁达德" />
+    <词条 原文="Elder Irudad" 定译="长老伊鲁达德" 对照位置="既有术语表" 旧译="伊鲁达德长者、长者伊鲁达德" />
     <词条 原文="Erah" 定译="埃拉" 对照位置="Objects.xml · Erah" />
     <词条 原文="Ercolano" 定译="埃尔科拉诺" 对照位置="PetsPack1 宠物" 备注="摇椅" />
     <词条 原文="Ereshkigal" 定译="埃列什基伽勒" 对照位置="既有术语表" />
@@ -76,7 +76,7 @@
     <词条 原文="Kasaphesence" 定译="卡萨菲森斯" 对照位置="PetsPack1 宠物书与对话" />
     <词条 原文="Kaylenn Sand-shell" 定译="沙壳·凯伦" 对照位置="PetsPack1 宠物书与对话" />
     <词条 原文="Keh" 定译="凯赫" 对照位置="正文与名称对照" />
-    <词条 原文="Kesehind" 定译="凯塞欣德" 对照位置="Objects.xml · Kesehind" 旧译="凯瑟欣德" />
+    <词条 原文="Kesehind" 定译="凯塞欣德" 对照位置="Objects.xml · Kesehind" 旧译="何塞辛德、凯瑟欣德" />
     <词条 原文="Krka" 定译="克尔卡" 对照位置="Objects.xml · Krka" />
     <词条 原文="La Jeunesse" 定译="拉·热内斯" 对照位置="Objects.xml · La Jeunesse" />
     <词条 原文="Lebah" 定译="勒巴" 对照位置="Objects.xml · Lebah" />
@@ -138,7 +138,7 @@
     <词条 原文="Tikva" 定译="提克瓦" 对照位置="Objects.xml · Tikva" />
     <词条 原文="Tillifergaewicz" 定译="蒂莉费尔盖维奇" 对照位置="Objects.xml · Tillifergaewicz" />
     <词条 原文="Tszappur" 定译="查普尔" 对照位置="Objects.xml · Tszappur" />
-    <词条 原文="Tzedech" 定译="策德赫" 对照位置="Objects.xml · Tzedech" />
+    <词条 原文="Tzedech" 定译="策德赫" 对照位置="Objects.xml · Tzedech" 旧译="察德克" />
     <词条 原文="Umay" 定译="乌迈" 对照位置="Diaspora 文本（沿用工坊）" />
     <词条 原文="Une" 定译="乌内" 对照位置="Objects.xml · Une" />
     <词条 原文="Urshiib" 定译="乌尔希布" 对照位置="Diaspora 文本（沿用工坊）" />
@@ -254,7 +254,7 @@
     <词条 原文="denizens of the Yd Freehold" 定译="伊德自由市居民" 对照位置="Factions.xml · YdFreehold" />
     <词条 原文="Dromad" 定译="卓玛德" 对照位置="正文与名称对照" 旧译="德拉玛德、德罗马德" />
     <词条 原文="dromad merchants" 定译="卓玛德商人" 对照位置="Factions.xml · Dromad" />
-    <词条 原文="Fellowship of Wardens" 定译="守护者兄弟会" 对照位置="Factions.xml · Wardens" />
+    <词条 原文="Fellowship of Wardens" 定译="守望者同盟" 对照位置="Factions.xml · Wardens" 旧译="守护者兄弟会" />
     <词条 原文="Girsh" 定译="吉尔什" 对照位置="Factions.xml · Girsh" 旧译="吉什兽" />
     <词条 原文="hexacherub" 定译="六相智天使" 对照位置="正文与名称对照" />
     <词条 原文="highly entropic beings" 定译="高熵生命体" 对照位置="Factions.xml · Entropic" />
@@ -393,7 +393,7 @@
     <词条 原文="The Thick World" 定译="厚界" 对照位置="正文与名称对照" />
     <词条 原文="The Thin World" 定译="薄界" 对照位置="正文与名称对照" />
     <词条 原文="Toughness" 定译="坚韧" 对照位置="正文与名称对照" />
-    <词条 原文="Warden" 定译="守护者" 对照位置="正文与名称对照" />
+    <词条 原文="Warden" 定译="守望者" 对照位置="正文与名称对照" 旧译="守护者" />
     <词条 原文="water ritual" 定译="水礼" 对照位置="正文与名称对照" />
     <词条 原文="zaratan" 定译="扎拉坦" 对照位置="Diaspora 文本" />
   </分类>

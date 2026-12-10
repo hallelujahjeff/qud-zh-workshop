@@ -85,7 +85,7 @@
             <p>你选定视线内的一个生物。其余生物都会被静滞力场困住，持续 <stat Name="Duration" Unit="回合" />。</p>
             <br />
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
-        </description></ability><ability Command="CommandTogglePhaseAdaptiveScope"><description>当你发射远程武器或投掷物品时，你的投射物会转移相位以穿过障碍物并抵达目标。</description></ability><ability Command="CommandFabricateForceKnife"><description>你制造出一把力场匕首，造成 1d8 伤害，穿透值等于目标的护甲值，投掷射程 +6。</description></ability><ability Command="ProjectStasisField"><description>
+        </description></ability><ability Command="CommandTogglePhaseAdaptiveScope"><description>当你发射远程武器或投掷物品时，你的投射物会转移相位以穿过障碍物并抵达目标。</description></ability><ability Command="CommandFabricateForceKnife"><description>你制造出一把力场刀，造成 1d8 伤害，穿透值等于目标的护甲值，投掷射程 +6。</description></ability><ability Command="ProjectStasisField"><description>
             <p>最多生成 <stat Name="Coverage" /> 格静滞力场，持续 <stat Name="Duration" Unit="回合" />。</p>
             <br />
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />

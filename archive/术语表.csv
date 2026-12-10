@@ -79,7 +79,7 @@ shield_slam,战斗技能,Shield Slam,盾击,主动能力、选择方向、伤害
 cudgel_slam,战斗技能,Cudgel Slam,猛击,主动能力、选目标与相位未命中,钝击是不同的被动技能
 projectile_crungle_gaze,战斗与伤害,crungling gaze,蠕梦凝视,ProjectileCrungleGaze 的蓄势、折返与命中日志,沿用替换版弹体名称
 projectile_stone_gaze,战斗与伤害,baleful gaze,凶煞凝视,ProjectileStoneGaze 的蓄势、折返与命中日志,沿用替换版弹体名称
-projectile_irisdual_beam,战斗与伤害,flash of neon,霓虹一闪,ProjectileIrisdualBeam 的反弹和虹彩光束伤害日志,英文同名弹体以蓝图识别
+projectile_irisdual_beam,战斗与伤害,flash of neon,霓虹一闪,ProjectileIrisdualBeam 的反弹和虹彩对偶光束伤害日志,英文同名弹体以蓝图识别
 ability_irisdual_beam,角色与成长,Irisdual Beam / irisdual beam,虹彩对偶光束,能力名称和瞄准预警,旧译「双虹膜射束」
 beacon_fire,技能,Beacon Fire,信标射击,步枪技能名称及对应战斗日志,沿用现有技能表译名
 deploy_turret,工艺,Deploy Turret,部署炮塔,步枪类武器的部署技能标题、操作及成功日志,沿用既有能力名称
@@ -289,7 +289,7 @@ tonic_allergy,变异,Tonic Allergy,药剂过敏,原有变异（DLC 文本引用�
 force_bubble,变异,Force Bubble,力场罩,原有变异（DLC 文本引用）,旧译「力场泡」
 mass_mind,变异,Mass Mind,群体心智,原有变异（DLC 文本引用）,
 sense_psychic,变异,Sense Psychic,灵能感知,原有变异（DLC 文本引用）,旧译「感知灵能」
-stunning_force,变异,Stunning Force,震慑之力,原有变异（DLC 文本引用）,工坊另有 3 处“震慑力场”
+stunning_force,变异,Stunning Force,震慑之力,原有变异（DLC 文本引用）、主教座椅能力,旧译「震慑力场」
 teleport_other,变异,Teleport Other,传送目标,原有变异（DLC 文本引用）,旧译「传送他人」
 time_dilation,变异,Time Dilation,时间扭曲,原有变异（DLC 文本引用）,旧译「时间延缓」
 temporal_fugue,变异,Temporal Fugue,时空分身,原有变异（DLC 文本引用）,旧译「时间错位」
@@ -306,3 +306,22 @@ diaspora_dlc,DLC,Diaspora,Diaspora,DLC 名称,用户 2026-12-09 定：保留英�
 bethsaida,人物,Bethsaida,贝赛达,吉尔什神裔、神龛、旋尸、光圈和树脂墙,旧译「贝塞斯达」「拜塞斯达」「贝塞达」；与地点贝塞斯达苏萨区分
 arconaut,职业,arconaut,探索者,天职、角色创建、人物称号和物品描述,旧译方舟手、方舟客、方舟员（2026-12-10 用户改用「探索者」；拾荒者已是修补技能 Scavenger 的译名）
 fellowship_of_wardens,派系,Fellowship of Wardens,守望者同盟,派系名、声望、天职说明、书籍和对话,旧译「守护者兄弟会」「守护者同盟」「守望者联谊会」「典狱长会」（2026-12-10 用户定：与天职「守望者」一致）
+kesehind,角色,Kesehind,凯塞欣德,角色名牌、贝拉村对话和血亲任务,旧译「何塞辛德」「凯瑟欣德」
+tzedech,角色,Tzedech,策德赫,角色名牌和贝拉村对话,旧译「察德克」
+yuckwheat,作物,yuckwheat,恶麦,作物、物品、采集、烹饪、对话和纪事,旧译「苦麦」「败麦」
+humble_pie,物品,humble pie,谦卑派,食物名、成就和药贩对话,旧译「谦卑馅饼」「苦荞派」
+stat_sap,生物,stat sap,属性吸蝠,蓝图 BaseStatSap 与 Stat Sap 及其显示资源,旧译「属性汁」
+strength_sap,生物,strength sap,力量吸蝠,吸取力量的蝙蝠,旧译「力量汁」
+toughness_sap,生物,vigor sap,活力吸蝠,吸取体质的蝙蝠,旧译「活力汁」
+agility_sap,生物,quick sap,迅捷吸蝠,吸取敏捷的蝙蝠,旧译「迅捷汁」
+intelligence_sap,生物,smarts sap,智力吸蝠,吸取智力的蝙蝠,旧译「智力汁」
+ego_sap,生物,ego sap,自我吸蝠,吸取自我的蝙蝠,旧译「自我汁」
+willpower_sap,生物,will sap,意志吸蝠,吸取意志的蝙蝠,旧译「意志汁」
+life_sap,生物,life sap,生命吸蝠,吸取生命值的蝙蝠,旧译「命液」
+juice_sap,生物,juice sap,吸电蝠,吸取电荷的蝙蝠,旧译「汁液树液」
+naphtaali_sap,生物,Naphtaali sap,那夫塔里潜伏者,可发电的那夫塔里人形单位,旧译「那夫塔里树液」
+charge_range,战斗与伤害,Charge range,冲锋距离,义体、能力与移动提示,旧译「冲锋射程」
+jump_range,战斗与伤害,Jump range,跳跃距离,义体、能力与移动提示,旧译「跳跃射程」
+tactics_juke,战斗与伤害,Juke,佯动,战术技能、主动能力、动作和翻滚前置条件,旧译「闪避」。闪避值（DV）保留原译
+star_coven,族群与组织,the coven,星际盟会,《黑玻璃》及同一组织的称呼,
+dawnglider,生物,dawnglider,曙翔兽,生物、尸体、食材和同名魔像,旧译「晨滑兽」「黎明滑行者」
