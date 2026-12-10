@@ -27137,7 +27137,7 @@
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.Progress" Value="每回合所有属性 -1（当前：=n=）。" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.Hearts" Value="所有心脏都停跳后才会继续恶化（已停跳：=n=）。" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.Dies" Value="任一属性降到零时死亡。" />
-  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.NoRegen" Value="无法恢复生命值。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.NoRegen" Value="生命值无法自然恢复。" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.HalfHealing" Value="治疗效果减半。" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.Save" Value="每回合进行一次难度 =n= 的=stats=豁免检定，成功即可恢复。" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.Electric" Value="受到电击伤害时，有与伤害值相同的百分比几率恢复。" />

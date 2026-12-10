@@ -70,11 +70,11 @@
   <string Context="QudL10n.WorldExploration.Navigation" ID="Walk" Value="行走" QudL10nScoped="true" />
   <string Context="QudL10n.CombatDamage.Targeting.PickerLabel" ID="Spit Acid" Value="喷吐酸液" QudL10nScoped="true" />
   <string Context="QudL10n.CombatDamage.Targeting.PickerLabel" ID="Death From Above" Value="从天而降" QudL10nScoped="true" />
-  <string Context="HallelujahJeff.QudZh.CodaWord.profaneFeeling" ID="profanity" Value="亵渎" QudL10nScoped="true" />
+  <string Context="HallelujahJeff.QudZh.CodaWord.profaneFeeling" ID="profanity" Value="不敬" QudL10nScoped="true" />
   <string Context="HallelujahJeff.QudZh.CodaWord.profaneFeeling" ID="cruelty" Value="残酷" QudL10nScoped="true" />
-  <string Context="HallelujahJeff.QudZh.CodaWord.profaneFeeling" ID="blasphemy" Value="渎神" QudL10nScoped="true" />
+  <string Context="HallelujahJeff.QudZh.CodaWord.profaneFeeling" ID="blasphemy" Value="亵渎" QudL10nScoped="true" />
   <string Context="HallelujahJeff.QudZh.CodaWord.profaneFeeling" ID="filth" Value="污秽" QudL10nScoped="true" />
-  <string Context="HallelujahJeff.QudZh.CodaWord.profaneFeeling" ID="foulness" Value="卑劣" QudL10nScoped="true" />
+  <string Context="HallelujahJeff.QudZh.CodaWord.profaneFeeling" ID="foulness" Value="肮脏" QudL10nScoped="true" />
   <string Context="HallelujahJeff.QudZh.CodaWord.profaneFeeling" ID="vulgarity" Value="粗鄙" QudL10nScoped="true" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:EffectName:24:XRL.World.Effects.Rooted{{w|rooted}}" Value="{{w|扎根}}" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:EffectName:38:XRL.World.Effects.ChameleonCamouflaged{{g|camouflaged}}" Value="{{g|伪装色}}" />

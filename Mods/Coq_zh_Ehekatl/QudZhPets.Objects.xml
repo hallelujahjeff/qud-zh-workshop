@@ -66,14 +66,14 @@
   <!-- Gloaming -->
   <object Name="Gloaming" Load="MergeIfExists">
     <part Name="Render" DisplayName="{{M|薄暮}}" />
-    <part Name="Description" Short="两只大眼睁开，宛如另一个国度里岸边明亮的湖泊。光是看上一眼，你的目光就会被困进它们的暗流，被拖着穿过一列幽灵般的形影，溺毙在它们漆黑的水里，然后才浮出水面，回到你熟悉而轻盈的世界。此刻，你看得见这只羽毛光滑的鸟了，一道遥远的微光从它背后映来。当=pronouns.subjective=从=pronouns.possessive=双翼上抖落阴影，那些阴影似乎化成了别的什么东西的形状。" />
+    <part Name="Description" Short="两只大眼睁开，宛如另一个国度里岸边明亮的湖泊。光是看上一眼，你的目光就会被困进它们的暗流，被拖着穿过一列幽灵般的形影，淹没在它们漆黑的水里，然后才浮出水面，回到你熟悉而轻盈的世界。此刻，你看得见这只羽毛光滑的鸟了，一道遥远的微光从它背后映来。当=pronouns.subjective=从=pronouns.possessive=双翼上抖落阴影，那些阴影似乎化成了别的什么东西的形状。" />
     <tag Name="PetResponse" Value="=subject.name=咕呜地叫了一声。" />
   </object>
 
   <!-- Herman -->
   <object Name="Herman" Load="MergeIfExists">
     <part Name="Render" DisplayName="{{M|胡曼}}" />
-    <part Name="Description" Short="这是你见过的最奇怪的方舟客，鼓胀的皮肤底下似乎有东西在翻滚。=pronouns.Possessive=动作颤巍巍的，缓慢又笨拙，但至少在某种最基本的层面上还算协调。步态踉跄，面容古怪，可=pronouns.possessive=那副丑恶笑容背后的心意，却是纯粹的。" />
+    <part Name="Description" Short="这是你见过的最奇怪的方舟手，鼓胀的皮肤底下似乎有东西在翻滚。=pronouns.Possessive=动作颤巍巍的，缓慢又笨拙，但至少在某种最基本的层面上还算协调。步态踉跄，面容古怪，可=pronouns.possessive=那副丑恶笑容背后的心意，却是纯粹的。" />
     <tag Name="PetResponse" Value="=subject.name=咕叽一声瘪了下去。,=subject.name=顺着=object.name=肢体的形状凹了下去。,=subject.name=满足地呻吟了一声。,=subject.name=发出一阵骇人的咕噜声。,=subject.name=在原地摇来晃去。,=subject.name=的身体从里面起伏蠕动。" />
   </object>
 
@@ -115,7 +115,7 @@
     <tag Name="PetResponse" Value="=subject.name=没有实体，什么也感觉不到。" />
   </object>
   <object Name="BrokenPhylactery" Load="MergeIfExists">
-    <part Name="Render" DisplayName="{{r|破损的}}护命匣" />
+    <part Name="Render" DisplayName="{{r|破损的}}经匣" />
     <part Name="Description" Short="硬木痂片附着在一个失去光泽、坑坑洼洼的核心上。在那凹凸不平的铬面里，反射的光扭曲成一种对真实的古怪摹写。" />
   </object>
 
@@ -170,7 +170,7 @@
   </object>
   <object Name="SafTLens" Load="MergeIfExists">
     <part Name="Render" DisplayName="{{M|安-全牌透镜}}" />
-    <part Name="Description" Short="这块强化四异玻璃菲涅尔透镜，更为人熟知的名字是{{M|安-全牌透镜}}，它确保{{M|蛇光灯}}节能高效的照明不会给您的家人造成三度烧伤——尽管{{M|蛇光灯}}完全有这个能耐。" />
+    <part Name="Description" Short="这块强化四氙玻璃菲涅尔透镜，更为人熟知的名字是{{M|安-全牌透镜}}，它确保{{M|蛇光灯}}节能高效的照明不会给您的家人造成三度烧伤——尽管{{M|蛇光灯}}完全有这个能耐。" />
   </object>
 
   <!-- Uthabatafah -->

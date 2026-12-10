@@ -125,7 +125,7 @@
   <string Context="Conversation Frondzie.Start.Text.Text8" ID="Aw, c'mon, let's shake a leg! Or whatever you've got going on down there, I forget." Value="哎，快点，动动腿！或者你底下长的随便什么玩意儿，我忘了。" />
   <string Context="Conversation Frondzie.Start.Text.Text9" ID="When I tell a joke, the crowds come running! Then there's bludgeoning, usually." Value="我一讲笑话，观众就跑过来了！然后通常就是一顿痛殴。" />
   <string Context="Conversation Frondzie.Start.Text.Text10" ID="Voider? I hardly know 'er!" Value="虚空兽？我看它是“虚”张声势！" />
-  <string Context="Conversation Frondzie.Start.Text.Text11" ID="Think we could convince the Putus Templar that the blood of the reclaimed is whatever that stuff is at the bottom of Golgotha? More like 'Warmonger Amongst the Goo' am I right?" Value="你说咱们能不能让普图斯圣殿骑士团相信，“被收复者之血”就是戈尔戈萨底下那摊不知道啥的玩意儿？那他们就成了“烂泥里的战争贩子”了，对吧？" />
+  <string Context="Conversation Frondzie.Start.Text.Text11" ID="Think we could convince the Putus Templar that the blood of the reclaimed is whatever that stuff is at the bottom of Golgotha? More like 'Warmonger Amongst the Goo' am I right?" Value="你说咱们能不能让普图斯圣殿骑士团相信，“重获者之血”就是戈尔戈萨底下那摊不知道啥的玩意儿？那他们就成了“烂泥里的战争贩子”了，对吧？" />
   <string Context="Conversation Frondzie.Start.Text.Text12" ID="Ayyy." Value="哎——嘿！" />
   <string Context="Conversation Frondzie.Start.JokeChoice.Text" ID="Tell me a joke, Frondzie." Value="讲个笑话吧，弗朗齐。" />
   <string Context="Conversation Frondzie.Start.EndChoice.Text" ID="Live and drink, funny vine." Value="生生不息，饮水不断，搞笑藤。" />
@@ -135,11 +135,11 @@
   <string Context="Conversation Frondzie.Joke.Text.Text4" ID="I took a weird artifact for some urshiib to look at, but it really Bara-threw-em for a loop." Value="我拿了件古怪的器物给几个乌尔希布看，结果真把他们“巴拉”得晕头转向。" />
   <string Context="Conversation Frondzie.Joke.Text.Text5" ID="I hear the garbage water in Golgotha is a bit of an acquired taste, but who am I to sludge?" Value="听说戈尔戈萨的垃圾水是种得慢慢习惯的口味，不过我又有什么资格“泥”头论足呢？" />
   <string Context="Conversation Frondzie.Joke.Text.Text6" ID="I'd go to the Moghra'yi myself, but Issachari place." Value="我倒想亲自去莫格拉伊，可伊萨查里那地方——伊萨“吓”人哪。" />
-  <string Context="Conversation Frondzie.Joke.Text.Text7" ID="If a bigwig goes broke, they're water-barren." Value="大人物要是破产了，就从“水阀”变成“水乏”了。" />
+  <string Context="Conversation Frondzie.Joke.Text.Text7" ID="If a bigwig goes broke, they're water-barren." Value="大人物要是破产了，就从“水霸”变成“水罢”了。" />
   <string Context="Conversation Frondzie.Joke.Text.Text8" ID="What's black and white and red all over? A slumberling after you poke it!" Value="什么东西又黑又白，还浑身通红？被你戳了一下的沉眠兽！" />
   <string Context="Conversation Frondzie.Joke.Text.Text9" ID="What's the difference between the Putus Templar and the Girsh? One is an evil slavering hivemind sent to Qud as disproportionate punishment for our unknowing sins, and the other is the Girsh! Ayy!" Value="普图斯圣殿骑士团和吉尔什有什么区别？一个是流着口水的邪恶蜂巢意识，被派到卡德来，为我们无心犯下的罪施以过重的惩罚；另一个是吉尔什！哎——嘿！" />
   <string Context="Conversation Frondzie.Joke.Text.Text10" ID="I fell in love with a sign, once. That was a breakup I knew was coming: I could see the writing on the wall." Value="我曾经爱上过一块告示牌。那次分手我早就料到了：墙上写得明明白白。" />
-  <string Context="Conversation Frondzie.Joke.Text.Text11" ID="If a Fellowship member makes a house out of goatfolk hide, they're a yurtwarden yurt warden. If they use it as a base in an ongoing conflict with another yurt-dweller, that's a yurtwarden yurt warden yurt war den." Value="守护者同盟的人要是拿羊人毡帐守卫的皮搭了座毡帐，那他就是“羊人毡帐守卫毡帐守护者”。要是他把那儿当基地，跟另一个住毡帐的打起了持久战，那就是“羊人毡帐守卫毡帐守护者毡帐战窝”。" />
+  <string Context="Conversation Frondzie.Joke.Text.Text11" ID="If a Fellowship member makes a house out of goatfolk hide, they're a yurtwarden yurt warden. If they use it as a base in an ongoing conflict with another yurt-dweller, that's a yurtwarden yurt warden yurt war den." Value="守望者联谊会的人要是拿羊人毡帐守卫的皮搭了座毡帐，那他就是“毡帐守卫毡帐守护者”。要是他把那儿当基地，跟另一个住毡帐的打起了持久战，那就是“毡帐守卫毡帐守护者毡帐战窝”。" />
   <string Context="Conversation Frondzie.Joke.Text.Text12" ID="My mother was complaining to me about how rude the Mechanimists are. I said ma! There's no use crying over stilt ilk!" Value="我妈跟我抱怨机械论派多没礼貌。我说，妈！高跷那帮人，哭也没用——覆“跷”难收啊！" />
   <string Context="Conversation Frondzie.Joke.Text.Text13" ID="Never start a fight with a Stilt Warden. Talk about being crushed under the weight of a million stuns." Value="千万别跟高跷守护者打架。什么叫“万晕”压顶，你马上就知道了。" />
   <string Context="Conversation Frondzie.Joke.Text.Text14" ID="What's the best thing about the Putus Templar? Selling their gear!" Value="普图斯圣殿骑士团最好的地方是什么？他们的装备能卖钱！" />
@@ -209,7 +209,7 @@
   <string Context="Conversation Lyy.Start.Text.Text15" ID="{{emote|*ribbit*}}" Value="{{emote|*咕呱*}}" />
   <string Context="Conversation Lyy.Start.Text.Text16" ID="{{emote|*ribbit!*}}" Value="{{emote|*咕呱！*}}" />
   <string Context="Conversation Lyy.Start.Text.Text17" ID="{{emote|*quetzal*}}" Value="{{emote|*奎查尔*}}" />
-  <string Context="Conversation Lorent.Start.Text.Text" ID="{{r|Warning: This phylactery unit is damaged. Remit it and yourself to the nearest Templar outpost immediately.}}&#10;&#10;{{C|Oh, I don't know if you should do what I just said.}}" Value="{{r|警告：本护命匣单元已损坏。请立即将其与你本人一并移交至最近的圣殿骑士前哨。}}&#10;&#10;{{C|哦，我刚才说的话，你未必该照做。}}" />
+  <string Context="Conversation Lorent.Start.Text.Text" ID="{{r|Warning: This phylactery unit is damaged. Remit it and yourself to the nearest Templar outpost immediately.}}&#10;&#10;{{C|Oh, I don't know if you should do what I just said.}}" Value="{{r|警告：本经匣单元已损坏。请立即将其与你本人一并移交至最近的圣殿骑士前哨。}}&#10;&#10;{{C|哦，我刚才说的话，你未必该照做。}}" />
   <string Context="Conversation Lorent.Start.Text.Text2" ID="{{r|May you bathe in the}} {{R|ERROR.}} {{C|of... a bath?}}" Value="{{r|愿你沐浴在}} {{R|错误。}} {{C|……的洗澡水里？}}" />
   <string Context="Conversation Lorent.Start.Text.Text3" ID="{{C|My protocols indicate that normally I should outrank you, but I think we would be safer with you in charge.}}" Value="{{C|按我的协议，我通常应该比你位阶更高，但我觉得由你主事，咱们会更安全些。}}" />
   <string Context="Conversation Lorent.Start.Text.Text4" ID="{{r|Attention! This unit's corporeality is disabled.}} {{C|Good! Somebody could get hurt.}}" Value="{{r|注意！本单元的实体化功能已停用。}} {{C|很好！不然会有人受伤的。}}" />
@@ -223,7 +223,7 @@
   <string Context="Conversation Lorent.Start.Text.Text12" ID="{{C|What do we do now?}}" Value="{{C|我们现在做什么？}}" />
   <string Context="Conversation Lorent.Start.Who is LorentChoice.Text" ID="Who are you?" Value="你是谁？" />
   <string Context="Conversation Lorent.Start.EndChoice.Text" ID="As you were, Lorent." Value="照常行事吧，洛伦特。" />
-  <string Context="Conversation Lorent.Who is Lorent.Text" ID="{{C|I am... not sure. I believe I may be a metastasized personality developed from a subordinate helper routine. I was meant to be someone else, but instead I am myself. I am still working out what that means, but I am calling myself}} {{m|Lorent Epsome}} {{C|in the meantime. As a placeholder.}}" Value="{{C|我……不确定。我想，我也许是从一个从属辅助例程里扩散出来的人格。我本该是另一个人，结果却成了我自己。我还在琢磨这意味着什么，不过眼下我先管自己叫}} {{m|洛伦特·伊普索姆}}{{C|。当个占位名。}}" />
+  <string Context="Conversation Lorent.Who is Lorent.Text" ID="{{C|I am... not sure. I believe I may be a metastasized personality developed from a subordinate helper routine. I was meant to be someone else, but instead I am myself. I am still working out what that means, but I am calling myself}} {{m|Lorent Epsome}} {{C|in the meantime. As a placeholder.}}" Value="{{C|我……不确定。我想，我也许是从一个从属辅助例程里扩散出来的人格。我本该是另一个人，结果却成了我自己。我还在琢磨这意味着什么，不过眼下我先管自己叫}} {{m|洛伦特·伊普索姆}}{{C|——先当个占位名。}}" />
   <string Context="Conversation Lorent.Who is Lorent.Who were youChoice.Text" ID="Who were you meant to be?" Value="你本该是谁？" />
   <string Context="Conversation Lorent.Who is Lorent.Who are youChoice.Text" ID="Who do you want to be?" Value="你想成为谁？" />
   <string Context="Conversation Lorent.Who is Lorent.Why the nameChoice.Text" ID="How did you decide on that name?" Value="这个名字是怎么定下来的？" />
@@ -306,7 +306,7 @@
   <string Context="Conversation Nanna.King.EndChoice.Text" ID="Excellent. Leave me." Value="很好。退下吧。" />
   <string Context="Conversation Snakelite.Start.Text.Text" ID="It's Snakelite!" Value="这就是蛇光灯！" />
   <string Context="Conversation Snakelite.Start.Text.Text2" ID="Be sure to check out more fun creations from --&#10;&#10;{{emote|*thirty uninterrupted seconds of unintelligible screeching followed by silence*}}" Value="更多趣味好物，敬请关注——&#10;&#10;{{emote|*三十秒连续不断、无法辨识的尖啸，随后归于寂静*}}" />
-  <string Context="Conversation Snakelite.Start.Text.Text3" ID="More language packs are available for download from from from from-- {{R|ERROR.}}" Value="更多语言包可从从从从——下载 {{R|错误。}}" />
+  <string Context="Conversation Snakelite.Start.Text.Text3" ID="More language packs are available for download from from from from-- {{R|ERROR.}}" Value="更多语言包可供下载，下载自自自自——{{R|错误。}}" />
   <string Context="Conversation Snakelite.Start.Text.Text4" ID="{{R|ERROR CODE 50FC2:}} All communication tests pass but LiteNet is unavailable.&#10;&#10;Please contact contact contact contact" Value="{{R|错误代码 50FC2：}}所有通信测试均已通过，但光网不可用。&#10;&#10;请联系联系联系联系" />
   <string Context="Conversation Snakelite.Start.Text.Text5" ID="Let Snakelite illuminate your day!" Value="让蛇光灯照亮您的每一天！" />
   <string Context="Conversation Snakelite.Start.Text.Text6" ID="Snakelite will do anything for you!" Value="蛇光灯愿为您做任何事！" />
