@@ -24,10 +24,11 @@
                 <p><gametext>=weapon.Name=</gametext>对墙壁的穿透值：<stat Name="WallPenetration" /></p>
                 <p>用<gametext>=weapon.Name=</gametext>对墙壁造成 <stat Name="WallHits" Unit="次穿透命中" />即可将其摧毁。</p>
                 <switch Name="PrereleaseContent"><case Value="true"><p>脱离战斗时，可以向上或向下挖掘通道。</p></case></switch>
-                <p><gametext>=weapon.Name=也是一件=weaponClass.name=类天然武器，对墙壁以外的目标造成 <stat Name="Damage" /> 点基础伤害。</gametext></p>
+                <switch Name="Hosted"><case Value="true" /><default><p><gametext>=weapon.Name=也是一件=weaponClass.name=类天然武器，对墙壁以外的目标造成 <stat Name="Damage" /> 点基础伤害。</gametext></p></default></switch>
             </leveltext><description>
                 
                 <p>你长着一双铲状利爪，能挖开泥土掘洞。</p>
+                <switch Name="SharpClawsSynergy"><case Value="true"><br /><p>{{rules|由于你拥有物种特性{{G|利爪}}，{{G|掘地爪}}额外获得等同于{{G|利爪}}等级一半（向下取整）的等级。}}</p></case></switch>
             </description></mutation><mutation Name="Carapace"><leveltext>
                 <p>护甲值 <stat Name="AV" Filters="signed" /></p>
                 <p>闪避值 <stat Name="DV" Filters="signed" /></p>
@@ -124,7 +125,7 @@
             </leveltext><description>
                 <p>你多了一双手臂。</p>
             </description></mutation><mutation Name="Multiple Legs"><leveltext>
-                <p>移动速度 +<stat Name="MoveSpeed" /></p>
+                <p>移动速度 +<stat Name="MoveSpeed" />%</p>
                 <p>负重上限 +<stat Name="CarryCapacity" />%</p>
             </leveltext><description>
                 <p>你多了一双腿。</p>
@@ -201,7 +202,7 @@
                 <p>你可以吐出黏丝来织网。</p>
             </description></mutation><mutation Name="Stinger (Confusing Venom)"><leveltext>
                 <p>近战攻击时，有 20% 的概率螫刺对手（<gametext>=pv=<stat Name="StingerPen" />，=damage=<stat Name="StingerDamage" /></gametext>）</p>
-                <p>螫针属于长刃，至多穿透一次。</p>
+                <switch Name="TailSynergy"><case Value="true"><p>螫针属于长刃。</p></case><default><p>螫针属于长刃，至多穿透一次。</p></default></switch>
                 <p>冲锋或突刺必定触发螫刺。</p>
                 <p>螫针造成伤害时会注入毒液。若螫针是你的主武器，注入概率为 20%。</p>
                 <p>可主动使用螫刺，以螫针攻击，必定命中并穿透。</p>
@@ -210,9 +211,10 @@
                 <p>在{{w|蛛形纲}}中的声望 +200</p>
             </leveltext><description>
                 <p>你长着一条带螫针的尾巴，可以给敌人注入<stat Name="VenomType" />毒液。</p>
+                <switch Name="TailSynergy"><case Value="true"><br /><p>{{rules|由于你拥有物种特性{{G|尾巴}}，你的螫针可以穿透不止一次。}}</p></case></switch>
             </description></mutation><mutation Name="Stinger (Paralyzing Venom)"><leveltext>
                 <p>近战攻击时，有 20% 的概率螫刺对手（<gametext>=pv=<stat Name="StingerPen" />，=damage=<stat Name="StingerDamage" /></gametext>）</p>
-                <p>螫针属于长刃，至多穿透一次。</p>
+                <switch Name="TailSynergy"><case Value="true"><p>螫针属于长刃。</p></case><default><p>螫针属于长刃，至多穿透一次。</p></default></switch>
                 <p>冲锋或突刺必定触发螫刺。</p>
                 <p>螫针造成伤害时会注入毒液。若螫针是你的主武器，注入概率为 20%。</p>
                 <p>可主动使用螫刺，以螫针攻击，必定命中并穿透。</p>
@@ -221,9 +223,10 @@
                 <p>在{{w|蛛形纲}}中的声望 +200</p>
             </leveltext><description>
                 <p>你长着一条带螫针的尾巴，可以给敌人注入<stat Name="VenomType" />毒液。</p>
+                <switch Name="TailSynergy"><case Value="true"><br /><p>{{rules|由于你拥有物种特性{{G|尾巴}}，你的螫针可以穿透不止一次。}}</p></case></switch>
             </description></mutation><mutation Name="Stinger (Poisoning Venom)"><leveltext>
                 <p>近战攻击时，有 20% 的概率螫刺对手（<gametext>=pv=<stat Name="StingerPen" />，=damage=<stat Name="StingerDamage" /></gametext>）</p>
-                <p>螫针属于长刃，至多穿透一次。</p>
+                <switch Name="TailSynergy"><case Value="true"><p>螫针属于长刃。</p></case><default><p>螫针属于长刃，至多穿透一次。</p></default></switch>
                 <p>冲锋或突刺必定触发螫刺。</p>
                 <p>螫针造成伤害时会注入毒液。若螫针是你的主武器，注入概率为 20%。</p>
                 <p>可主动使用螫刺，以螫针攻击，必定命中并穿透。</p>
@@ -232,6 +235,7 @@
                 <p>在{{w|蛛形纲}}中的声望 +200</p>
             </leveltext><description>
                 <p>你长着一条带螫针的尾巴，可以给敌人注入<stat Name="VenomType" />毒液。</p>
+                <switch Name="TailSynergy"><case Value="true"><br /><p>{{rules|由于你拥有物种特性{{G|尾巴}}，你的螫针可以穿透不止一次。}}</p></case></switch>
             </description></mutation><mutation Name="Thick Fur"><description>
                 <p>你浑身长满厚厚的毛皮，能抵御风霜寒暑。</p>
                 <p />
