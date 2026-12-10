@@ -12619,6 +12619,65 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    // 心脏骤停、义体排异综合征、迷彩的效果详情是代码里逐行拼的英文（212 版本起就没有本地化键）：逐行套中文模板
+    [HarmonyPatch]
+    internal static class LegacyEffectDetailsPatch
+    {
+        private static readonly (Type Type, System.Text.RegularExpressions.Regex Pattern, string Key)[] Lines =
+        {
+            (typeof(CardiacArrest), Line(@"-1 to every attribute per turn \(current: (?<n>-?\d+)\)\."), "CardiacArrest.Progress"),
+            (typeof(CardiacArrest), Line(@"Unable to progress until all hearts have stopped \(current:(?<n>\d+)\)\."), "CardiacArrest.Hearts"),
+            (typeof(CardiacArrest), Line(@"Dies when any attribute reaches zero\."), "CardiacArrest.Dies"),
+            (typeof(CardiacArrest), Line(@"Doesn't regenerate hit points\."), "CardiacArrest.NoRegen"),
+            (typeof(CardiacArrest), Line(@"Healing effects are only half as effective\."), "CardiacArrest.HalfHealing"),
+            (typeof(CardiacArrest), Line(@"Difficulty (?<n>\d+) (?<stats>[A-Za-z]+(?:/[A-Za-z]+)*) save each turn to recover\."), "CardiacArrest.Save"),
+            (typeof(CardiacArrest), Line(@"Electrical damage has a percentage chance to cause recovery equal to the damage taken\."), "CardiacArrest.Electric"),
+            (typeof(CardiacArrest), Line(@"Will become ill upon recovery for 5 turns per attribute penalty point\."), "CardiacArrest.Ill"),
+            (typeof(CyberneticRejectionSyndrome), Line(@"(?<n>-?\d+) move speed\."), "CyberneticRejection.MoveSpeed"),
+            (typeof(CyberneticRejectionSyndrome), Line(@"Natural healing reduced by (?<n>\d+)%\."), "CyberneticRejection.Regen"),
+            (typeof(CyberneticRejectionSyndrome), Line(@"External healing reduced by (?<n>\d+)%\."), "CyberneticRejection.Healing"),
+            (typeof(ICamouflageEffect), Line(@"(?<n>[+-]?\d+) DV\."), "Camouflage.DV"),
+        };
+
+        private static System.Text.RegularExpressions.Regex Line(string pattern)
+            => new System.Text.RegularExpressions.Regex(@"\A" + pattern + @"\z");
+
+        private static IEnumerable<MethodBase> Targets() => new[] { typeof(CardiacArrest), typeof(CyberneticRejectionSyndrome), typeof(ICamouflageEffect) }
+            .Select(type => (MethodBase)AccessTools.DeclaredMethod(type, nameof(Effect.GetDetails))).Where(method => method != null);
+
+        // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
+        private static bool Prepare() => Targets().Any();
+
+        private static IEnumerable<MethodBase> TargetMethods() => Targets();
+
+        private static void Postfix(Effect __instance, ref string __result)
+        {
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(__result))
+                return;
+            string[] lines = __result.Split('\n');
+            bool changed = false;
+            for (int i = 0; i < lines.Length; i++)
+            {
+                foreach (var (type, pattern, key) in Lines)
+                {
+                    if (!type.IsInstanceOfType(__instance))
+                        continue;
+                    var match = pattern.Match(lines[i]);
+                    if (!match.Success || AbilityStatusText.Text("LegacyEffectDetails:" + key) is not string template)
+                        continue;
+                    string stats = string.Join("/", match.Groups["stats"].Value.Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries)
+                        .Select(stat => AbilityStatusText.Text("StatAttribute:" + stat) ?? stat));
+                    lines[i] = template.StartReplace().SetArgument("n", match.Groups["n"].Value, Silent: true)
+                        .SetArgument("stats", stats, Silent: true).ToString();
+                    changed = true;
+                    break;
+                }
+            }
+            if (changed)
+                __result = string.Join("\n", lines);
+        }
+    }
+
     [HarmonyPatch]
     internal static class FungalLimbDisplayPatch
     {
@@ -24546,6 +24605,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             ["You cannot examine things while you are enraged."] = "QudL10n.WorldExploration.Navigation",
             ["You cannot examine things while you are confused."] = "QudL10n.WorldExploration.Navigation",
             ["Open"] = "QudL10n.WorldExploration.Navigation",
+            ["Move in what direction?"] = "QudL10n.WorldExploration.Navigation",
+            ["Attack in what direction?"] = "QudL10n.WorldExploration.Navigation",
+            ["Walk"] = "QudL10n.WorldExploration.Navigation",
             ["Select a destination"] = "QudL10n.LOC-013704",
         };
     }
@@ -40481,6 +40543,39 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    // CodaDespises 的福音与 CodaWorships 同一句式，但 {0} 是亵渎之情、{3} 是村庄憎恶之物（可能是 CodaWorships 记下的“对某苏丹的亵渎”）
+    [HarmonyPatch(typeof(CodaDespises), nameof(CodaDespises.Generate))]
+    internal static class CodaDespisesArchivePatch
+    {
+        private const string OriginalGospel = "The {0} of {1} was revealed to the people of {2} through {3}.|{4}";
+
+        private static string Gospel(string original, object[] values, CodaDespises record)
+        {
+            if (!QuestText.IsChinese || original != OriginalGospel || values.Length != 5
+                || ArchiveJournalDisplayPatch.History(Code213Text.Scope, Code213Text.Scope + ":Coda.Despises",
+                    ("feeling", values[0]?.ToString()), ("sultanName", values[1]?.ToString()), ("villageName", values[2]?.ToString()),
+                    ("profaneThing", CodaProverbArchivePatch.Profane(values[3]?.ToString(), record))) is not string body)
+                return string.Format(original, values);
+            return body + string.Format("|{0}", values[4]);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var format = AccessTools.DeclaredMethod(typeof(string), nameof(string.Format), new[] { typeof(string), typeof(object[]) });
+            int gospel = code.FindIndex(op => op.LoadsConstant(OriginalGospel));
+            int render = gospel < 0 ? -1 : code.FindIndex(gospel + 1, op => op.Calls(format));
+            if (render < 0 || code.FindLastIndex(op => op.LoadsConstant(OriginalGospel)) != gospel)
+            {
+                Code213Text.Reject("CodaDespises Gospel", "shape");
+                return code;
+            }
+            code[render].operand = AccessTools.DeclaredMethod(typeof(CodaDespisesArchivePatch), nameof(Gospel));
+            code.Insert(render, CodeInstruction.LoadArgument(0).MoveLabelsFrom(code[render]));
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(VillageCoda), nameof(VillageCoda.GenerateVillageEntity))]
     internal static class CodaProverbArchivePatch
     {
@@ -40523,9 +40618,17 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 snapshot.GetProperty(CodaWorshipsArchivePatch.PrefixKey, null), snapshot.GetProperty(CodaWorshipsArchivePatch.SultanKey, null));
         }
 
+        private const string Farewell = "Live and drink, =pronouns.formalAddressTerm=.";
+
+        // 尾声村庄村长的道别选项与普通村庄（Village.generateMayor 经 _S 查表）用同一条译文
+        private static string Response(string raw) => ClassicInterfaceText.Find("Village Mayor conversation prompt", raw) ?? raw;
+
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
             var code = instructions.ToList();
+            int farewell = code.FindIndex(op => op.LoadsConstant(Farewell));
+            if (farewell >= 0 && code.FindLastIndex(op => op.LoadsConstant(Farewell)) == farewell)
+                code.Insert(farewell + 1, CodeInstruction.Call(typeof(CodaMayorProfaneArchivePatch), nameof(Response)));
             var replace = AccessTools.DeclaredMethod(typeof(string), nameof(string.Replace), new[] { typeof(string), typeof(string) });
             int profane = code.FindIndex(op => op.LoadsConstant("*profaneThing*"));
             if (profane >= 3 && profane + 2 < code.Count && code[profane - 3].LoadsConstant("*sacredThing*")

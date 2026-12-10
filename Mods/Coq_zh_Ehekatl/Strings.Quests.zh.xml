@@ -27126,4 +27126,24 @@
   <string Context="Delegate =object.conkLocation= 1 Head" ID="the =head.name=" Value="=head.ordinalName:reviewZh=" QudL10nScoped="true" />
   <string Context="Delegate =object.conkLocation= Plural Head Name for =heads=" ID="=head.variant.type.name|pluralize=" Value="=head.ordinalName:reviewZh=" QudL10nScoped="true" />
   <string Context="Delegate =object.conkLocation= Multiple Heads" ID="one of =subject.its= =heads.orList=" Value="=heads.orList=之一" QudL10nScoped="true" />
+  <!-- 旧缺口：心脏骤停、义体排异综合征、两种迷彩的效果名和详情（LegacyEffectDetailsPatch） -->
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:EffectName:31:XRL.World.Effects.CardiacArrest{{W|cardiac arrest}}" Value="{{W|心脏骤停}}" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:EffectName:31:XRL.World.Effects.CardiacArrest{{W|in cardiac arrest}}" Value="{{W|心脏骤停}}" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:EffectName:45:XRL.World.Effects.CyberneticRejectionSyndrome{{c|cybernetic rejection syndrome}}" Value="{{c|义体排异综合征}}" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:EffectName:45:XRL.World.Effects.CyberneticRejectionSyndrome{{c|subject to cybernetic rejection syndrome}}" Value="{{c|义体排异综合征}}" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:EffectName:36:XRL.World.Effects.FoliageCamouflaged{{camouflage|camouflaged}}" Value="{{camouflage|迷彩隐蔽}}" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:EffectName:34:XRL.World.Effects.UrbanCamouflaged{{urban camouflage|urban camouflage}}" Value="{{urban camouflage|城市迷彩}}" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:EffectName:34:XRL.World.Effects.UrbanCamouflaged{{urban camouflage|camouflage for an urban environment}}" Value="{{urban camouflage|城市环境迷彩}}" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.Progress" Value="每回合所有属性 -1（当前：=n=）。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.Hearts" Value="所有心脏都停跳后才会继续恶化（已停跳：=n=）。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.Dies" Value="任一属性降到零时死亡。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.NoRegen" Value="无法恢复生命值。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.HalfHealing" Value="治疗效果减半。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.Save" Value="每回合进行一次难度 =n= 的=stats=豁免检定，成功即可恢复。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.Electric" Value="受到电击伤害时，有与伤害值相同的百分比几率恢复。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.Ill" Value="恢复后会生病，每点属性惩罚持续 5 回合。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CyberneticRejection.MoveSpeed" Value="移动速度 =n=。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CyberneticRejection.Regen" Value="自然恢复降低 =n=%。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CyberneticRejection.Healing" Value="外部治疗效果降低 =n=%。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:Camouflage.DV" Value="闪避值 =n=。" />
 </strings>

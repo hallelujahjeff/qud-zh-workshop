@@ -104,6 +104,31 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 Literal = "Your species traits become more pronounced!", Key = "Species.Pronounced" },
             new Rule { Type = typeof(Mutations), Method = nameof(Mutations.SpeciesAdvancement), Literal = "Species trait rank advancement", Key = "Species.Title" },
             new Rule { Type = typeof(Mutations), Method = nameof(Mutations.SpeciesAdvancement), Literal = "{{G| + grow a new body part}}", Key = "Species.GrowPart" },
+            new Rule { Type = typeof(XRL.World.Parts.Skill.Tactics_DeathFromAbove), Method = "PerformDeathFromAbove",
+                Literal = "You cannot perform Death From Above while overburdened.", Key = "DeathFromAbove.Overburdened" },
+            new Rule { Type = typeof(XRL.World.Parts.Skill.Tactics_DeathFromAbove), Method = "PerformDeathFromAbove",
+                Literal = "There is nobody there to perform Death From Above on.", Key = "DeathFromAbove.Nobody" },
+            new Rule { Type = typeof(XRL.World.Parts.Skill.Tactics_DeathFromAbove), Method = "PerformDeathFromAbove",
+                Literal = "While flying, you can only perform Death From Above on nearby targets.", Key = "DeathFromAbove.FlyingNearby" },
+            new Rule { Type = typeof(XRL.World.Parts.Skill.Tactics_DeathFromAbove), Method = "PerformDeathFromAbove",
+                Literal = "You cannot perform Death From Above on a wall.", Key = "DeathFromAbove.Wall" },
+            new Rule { Type = typeof(XRL.World.Parts.Skill.Tactics_DeathFromAbove), Method = "PerformDeathFromAbove",
+                Literal = "You cannot perform Death From Above on a door.", Key = "DeathFromAbove.Door" },
+            // 经典（控制台）日志界面的空列表提示和墓刻标记
+            new Rule { Type = typeof(JournalScreen), Method = nameof(JournalScreen.UpdateEntries),
+                Literal = "{{K|You have no knowledge of any villages.}}", Key = "Journal.NoVillages" },
+            new Rule { Type = typeof(JournalScreen), Method = nameof(JournalScreen.UpdateEntries),
+                Literal = "{{K|You have no knowledge of the sultans.}}", Key = "Journal.NoSultans" },
+            new Rule { Type = typeof(JournalScreen), Method = nameof(JournalScreen.UpdateEntries),
+                Literal = "{{K|You have no map notes.}}", Key = "Journal.NoMapCategories" },
+            new Rule { Type = typeof(JournalScreen), Method = nameof(JournalScreen.UpdateEntries),
+                Literal = "{{K|You have no history. That's pretty weird to be honest.}}", Key = "Journal.NoHistory" },
+            new Rule { Type = typeof(JournalScreen), Method = nameof(JournalScreen.UpdateEntries),
+                Literal = "{{K|You have made no observations.}}", Key = "Journal.NoObservations" },
+            new Rule { Type = typeof(JournalScreen), Method = nameof(JournalScreen.UpdateEntries),
+                Literal = "{{K|You have learned no recipes.}}", Key = "Journal.NoRecipes" },
+            new Rule { Type = typeof(JournalScreen), Method = nameof(JournalScreen.UpdateEntries),
+                Literal = "{{w|[tomb engraving] ", Key = "Journal.TombEngraving" },
         };
 
         private static readonly Dictionary<MethodBase, List<Rule>> Targets = new Dictionary<MethodBase, List<Rule>>();
@@ -342,16 +367,19 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
-    // TeleportOthers 的默认激活消息（字段默认值，对象蓝图没覆写时使用）
+    // TeleportOthers 的激活消息：字段默认值，以及 Diaspora 眨眼犬（Wink Dog）蓝图覆写的 ActivationMessage
     [HarmonyPatch(typeof(TeleportOthers), nameof(TeleportOthers.Activate))]
     internal static class TeleportOthersMessagePatch
     {
         private const string Stock = "Spacetime gurgles in the local region.";
+        private const string WinkDog = "=subject.T= =verb:bark=! Spacetime gurgles in the local region.";
 
         private static void Prefix(ref string Message)
         {
             if (Message == Stock)
                 Message = Code213Text.Swap(Message, "TeleportOthers.Default");
+            else if (Message == WinkDog)
+                Message = Code213Text.Swap(Message, "TeleportOthers.Bark");
         }
     }
 
@@ -442,6 +470,153 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 }
                 code[call].opcode = OpCodes.Call;
                 code[call].operand = AccessTools.DeclaredMethod(typeof(Code213NarrativePatch), replacement);
+            }
+            return code;
+        }
+    }
+
+    // 拼接句：锚点字面量之后最近的一次 string.Concat 改为整句模板。片段和所在实例（静态方法为 null）交给渲染函数，
+    // 中文没有译文或片段对不上时原样拼接。排在最后运行，按原始指令偏移定位的补丁先看到原样指令。
+    [HarmonyPatch]
+    internal static class Code213ConcatPatch
+    {
+        private sealed class Rule
+        {
+            internal Type Type;
+            internal string Method;
+            internal string Anchor;
+            internal string Key;
+            internal Func<string, string[], object, string> Render;
+        }
+
+        private static readonly Regex LeadingCount = new Regex(@"\A(-?\d+) ");
+
+        // "2 squares" 之类由 Things() 生成的片段，取出数字
+        private static string Squares(string key, string piece)
+        {
+            var match = LeadingCount.Match(piece ?? "");
+            return match.Success ? Code213Text.Frame(key, ("count", match.Groups[1].Value)) : null;
+        }
+
+        private static string Device(string key, object self, (string Name, object Value)? extra = null)
+        {
+            if ((self as IPart)?.ParentObject is not GameObject device)
+                return null;
+            return extra.HasValue
+                ? Code213Text.Frame(key, ("device", device), extra.Value)
+                : Code213Text.Frame(key, ("device", device));
+        }
+
+        private static readonly Type DeathFromAbove = typeof(XRL.World.Parts.Skill.Tactics_DeathFromAbove);
+        private static readonly Type Defibrillator = typeof(AutomatedExternalDefibrillator);
+
+        private static readonly Rule[] Rules =
+        {
+            new Rule { Type = DeathFromAbove, Method = "PerformDeathFromAbove", Key = "DeathFromAbove.TooClose",
+                Anchor = "To perform Death From Above from the ground, you must select a target at least ",
+                Render = (key, pieces, self) => pieces.Length == 3 ? Squares(key, pieces[1]) : null },
+            new Rule { Type = DeathFromAbove, Method = "PerformDeathFromAbove", Key = "DeathFromAbove.TooFar",
+                Anchor = "To perform Death From Above from the ground, you must select a target no more than ",
+                Render = (key, pieces, self) => pieces.Length == 3 ? Squares(key, pieces[1]) : null },
+            new Rule { Type = DeathFromAbove, Method = "PerformDeathFromAbove", Key = "DeathFromAbove.Self",
+                Anchor = "You cannot perform Death From Above on ",
+                Render = (key, pieces, self) => pieces.Length == 3 ? Code213Text.Text(key) : null },
+            new Rule { Type = Defibrillator, Method = nameof(AutomatedExternalDefibrillator.AttemptDefibrillate), Key = "Defibrillator.Unskilled",
+                Anchor = "You don't know how to use ",
+                Render = (key, pieces, self) => pieces.Length == 3 ? Device(key, self) : null },
+            new Rule { Type = Defibrillator, Method = nameof(AutomatedExternalDefibrillator.AttemptDefibrillate), Key = "Defibrillator.NoOne",
+                Anchor = "There is no one there to use ",
+                Render = (key, pieces, self) => pieces.Length == 3 ? Device(key, self) : null },
+            new Rule { Type = Defibrillator, Method = nameof(AutomatedExternalDefibrillator.AttemptDefibrillate), Key = "Defibrillator.NoTarget",
+                Anchor = "There is no one there you can use ",
+                Render = (key, pieces, self) => pieces.Length == 3 ? Device(key, self) : null },
+            // 片段：患者.T()、Is、" not in cardiac arrest. Do you want to use "、设备、" on "、them、" anyway?"
+            new Rule { Type = Defibrillator, Method = nameof(AutomatedExternalDefibrillator.AttemptDefibrillate), Key = "Defibrillator.ConfirmOther",
+                Anchor = " not in cardiac arrest. Do you want to use ",
+                Render = (key, pieces, self) => pieces.Length == 7 && !string.IsNullOrEmpty(pieces[0])
+                    ? Device(key, self, ("patient", (object)CombatNoticeText.Reference(pieces[0]))) : null },
+            new Rule { Type = Defibrillator, Method = nameof(AutomatedExternalDefibrillator.AttemptDefibrillate), Key = "Defibrillator.ConfirmSelf",
+                Anchor = "You are not in cardiac arrest. Do you want to use ",
+                Render = (key, pieces, self) => pieces.Length == 5 ? Device(key, self) : null },
+            new Rule { Type = typeof(JournalScreen), Method = nameof(JournalScreen.UpdateEntries), Key = "Journal.NoMapNotes",
+                Anchor = "{{K|You have made no map notes. Hit ",
+                Render = (key, pieces, self) => pieces.Length == 3 ? Code213Text.Frame(key, ("key", pieces[1])) : null },
+            new Rule { Type = typeof(JournalScreen), Method = nameof(JournalScreen.UpdateEntries), Key = "Journal.NoGeneralNotes",
+                Anchor = "{{K|You have made no general notes. Hit ",
+                Render = (key, pieces, self) => pieces.Length == 3 ? Code213Text.Frame(key, ("key", pieces[1])) : null },
+        };
+
+        private static readonly Dictionary<MethodBase, List<int>> Targets = new Dictionary<MethodBase, List<int>>();
+
+        private static string Site(Rule rule) => "Concat " + rule.Type.Name + "::" + rule.Method + " " + rule.Key;
+
+        // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
+        private static bool Prepare(MethodBase original) => original != null || TargetMethods().Any();
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            Targets.Clear();
+            for (int i = 0; i < Rules.Length; i++)
+            {
+                var method = Code213Text.Unique(Rules[i].Type, Rules[i].Method, Rules[i].Anchor, Site(Rules[i]));
+                if (method == null)
+                    continue;
+                if (!Targets.TryGetValue(method, out var list))
+                    Targets.Add(method, list = new List<int>());
+                list.Add(i);
+            }
+            return Targets.Keys.ToList();
+        }
+
+        private static string Join(string[] pieces, object self, int rule)
+        {
+            var row = Rules[rule];
+            return (QuestText.IsChinese ? row.Render(row.Key, pieces, self) : null) ?? string.Concat(pieces);
+        }
+
+        internal static string Join2(string a, string b, object self, int rule) => Join(new[] { a, b }, self, rule);
+        internal static string Join3(string a, string b, string c, object self, int rule) => Join(new[] { a, b, c }, self, rule);
+        internal static string Join4(string a, string b, string c, string d, object self, int rule) => Join(new[] { a, b, c, d }, self, rule);
+        internal static string JoinMany(string[] pieces, object self, int rule) => Join(pieces, self, rule);
+
+        private static string Replacement(MethodInfo concat)
+        {
+            if (concat == null || concat.DeclaringType != typeof(string) || concat.Name != nameof(string.Concat))
+                return null;
+            var parameters = concat.GetParameters().Select(p => p.ParameterType).ToArray();
+            if (parameters.Length == 1 && parameters[0] == typeof(string[]))
+                return nameof(JoinMany);
+            if (parameters.Any(type => type != typeof(string)))
+                return null;
+            return parameters.Length switch { 2 => nameof(Join2), 3 => nameof(Join3), 4 => nameof(Join4), _ => null };
+        }
+
+        [HarmonyPriority(Priority.Last)]
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var code = instructions.ToList();
+            if (!Targets.TryGetValue(original, out var rules))
+                return code;
+            var edits = new List<(int Index, int Rule, string Join)>();
+            foreach (int rule in rules)
+            {
+                var anchors = Enumerable.Range(0, code.Count).Where(i => Code213Text.IsLiteral(code[i], Rules[rule].Anchor)).ToList();
+                int call = anchors.Count == 1 ? code.FindIndex(anchors[0], Math.Min(60, code.Count - anchors[0]),
+                    op => op.operand is MethodInfo m && m.DeclaringType == typeof(string) && m.Name == nameof(string.Concat)) : -1;
+                string join = call < 0 ? null : Replacement(code[call].operand as MethodInfo);
+                if (join == null || edits.Any(edit => edit.Index == call))
+                {
+                    Code213Text.Reject(Site(Rules[rule]), anchors.Count == 1 ? "shape" : "count " + anchors.Count);
+                    continue;
+                }
+                edits.Add((call, rule, join));
+            }
+            foreach (var (index, rule, join) in edits.OrderByDescending(edit => edit.Index))
+            {
+                var self = original.IsStatic ? new CodeInstruction(OpCodes.Ldnull) : new CodeInstruction(OpCodes.Ldarg_0);
+                code[index].opcode = OpCodes.Call;
+                code[index].operand = AccessTools.DeclaredMethod(typeof(Code213ConcatPatch), join);
+                code.InsertRange(index, new[] { self.MoveLabelsFrom(code[index]), new CodeInstruction(OpCodes.Ldc_I4, rule) });
             }
             return code;
         }
