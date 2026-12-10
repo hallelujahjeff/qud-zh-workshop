@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Diaspora DLC 给部分物种的人形天职起的专属别名（写在 DLC 各基因型 <subtypes Name="Callings"> 的 <subtype DisplayName>）。
+     ID 是“基因型 Name/子类 Name”，由 ChargenTextPatch.cs 的 ChargenSubtypeOverrideNamePatch 查表。
+     不放进 QudZhDLC.Strings.xml：那个文件由 local/dlc213_chargen/chargen.py 生成，会被覆盖。 -->
+<strings Lang="zh" Encoding="utf-8" LoadPriority="-950">
+  <string Context="QudZh.Chargen.CallingAlias" ID="Mutated Ape/Apostle" Value="祭司" />
+  <string Context="QudZh.Chargen.CallingAlias" ID="Mutated Bush/Apostle" Value="先知" />
+  <string Context="QudZh.Chargen.CallingAlias" ID="Mutated Bush/Nomad" Value="风滚者" />
+  <string Context="QudZh.Chargen.CallingAlias" ID="Mutated Dog/Greybeard" Value="灰吠" />
+  <string Context="QudZh.Chargen.CallingAlias" ID="Mutated Flower/Warden" Value="壁花" />
+  <string Context="QudZh.Chargen.CallingAlias" ID="Mutated Flower/Water Merchant" Value="露商" />
+  <string Context="QudZh.Chargen.CallingAlias" ID="Mutated Tree/Apostle" Value="树神" />
+  <string Context="QudZh.Chargen.CallingAlias" ID="Mutated Tree/Greybeard" Value="灰皮" />
+  <string Context="QudZh.Chargen.CallingAlias" ID="Mutated Vine/Nomad" Value="蔓游者" />
+  <string Context="QudZh.Chargen.CallingAlias" ID="Mutated Vine/Watervine Farmer" Value="叛藤者" />
+</strings>

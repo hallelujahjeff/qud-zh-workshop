@@ -30,16 +30,24 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
     // 2.0.213 角色创建里写死在代码里、不走字符串表的英文。
 
-    // 移动方式页第一行 "Base move speed N"（QudLocomotionModule.GetChargenInfo）
+    // 移动方式页（QudLocomotionModule.GetChargenInfo）：第一行 "Base move speed N" 写死英文；
+    // 每行的项目符号写死成 (char)249 "ù"，其他角色创建页早已改用 =glyph:ChargenBullet=（TextConstants.xml 里是 "∙"），
+    // 中文字体会把 ù 原样画成字母，这里换成同一个符号。
     [HarmonyPatch(typeof(QudLocomotionModule), nameof(QudLocomotionModule.GetChargenInfo))]
     internal static class ChargenLocomotionSpeedPatch
     {
+        private const string StockBullet = "{{c|ù}} ";
+        private const string Bullet = "{{c|∙}} ";
+
         private static void Postfix(Locomotion Locomotion, List<string> __result)
         {
             if (LanguageLoader.ActiveLanguage != "zh" || __result == null || __result.Count == 0 || Locomotion == null)
                 return;
-            if (__result[0] == "{{c|ù}} Base move speed " + Locomotion.MoveSpeed)
-                __result[0] = "{{c|ù}} 基础移动速度 " + Locomotion.MoveSpeed;
+            if (__result[0] == StockBullet + "Base move speed " + Locomotion.MoveSpeed)
+                __result[0] = StockBullet + "基础移动速度 " + Locomotion.MoveSpeed;
+            for (int i = 0; i < __result.Count; i++)
+                if (__result[i] != null && __result[i].StartsWith(StockBullet, System.StringComparison.Ordinal))
+                    __result[i] = Bullet + __result[i].Substring(StockBullet.Length);
         }
     }
 
@@ -61,8 +69,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
-    // DLC 基因型的 <subtypes><subtype Name=.../></subtypes> 覆盖项只换图标，但它的显示名默认是英文 Name，会顶掉子类本身已汉化的显示名
-    // （天职选择项、面包屑都先取覆盖项）。覆盖项显示名仍等于英文 Name 时，换成子类本身的显示名。
+    // DLC 基因型的 <subtypes><subtype Name=.../></subtypes> 覆盖项（天职选择项、面包屑、开局都先取覆盖项的显示名）：
+    // - 只换图标的覆盖项，显示名默认是英文 Name，会顶掉子类本身已汉化的显示名，换回子类本身的显示名；
+    // - 带物种专属别名的覆盖项（如变异猿的 Apostle 叫 Priest），按“基因型/子类”查字符串表 QudZh.Chargen.CallingAlias（QudZhDLC.Strings.xml）。
+    //   不能用 zh 基因型 XML 合并：游戏按名字找 <subtypes> 时读的是基类 NamedBlueprint.Name，而 SubtypeSelection 用 new 字段遮蔽了 Name，
+    //   永远找不到，会另建一个平铺显示的同名天职组。
     [HarmonyPatch(typeof(QudSubtypeModule), nameof(QudSubtypeModule.PopulateOverrides))]
     internal static class ChargenSubtypeOverrideNamePatch
     {
@@ -70,11 +81,17 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (LanguageLoader.ActiveLanguage != "zh")
                 return;
+            string genotype = __instance.builder?.GetModule<QudGenotypeModule>()?.data?.Entry?.Name;
             foreach (var pair in __instance.Overrides)
             {
                 var subtype = pair.Key;
                 var over = pair.Value;
-                if (over != null && subtype?.BaseDisplayName != null
+                if (over == null)
+                    continue;
+                if (genotype != null
+                    && Strings.TryGetString("QudZh.Chargen.CallingAlias", genotype + "/" + over.Name, out string alias))
+                    over.BaseDisplayName = alias;
+                else if (subtype?.BaseDisplayName != null
                     && (over.BaseDisplayName == null || over.BaseDisplayName == over.Name))
                     over.BaseDisplayName = subtype.BaseDisplayName;
             }
