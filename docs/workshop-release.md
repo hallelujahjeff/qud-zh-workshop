@@ -4,6 +4,8 @@
 
 ## 在 GitHub Actions 打包
 
+推送到 `main` 或 `Diaspora` 后，Actions 会为本次推送的最新提交打包。`main` 的运行在 [Package Qud mod](https://github.com/hallelujahjeff/qud-zh-workshop/actions/workflows/package-mod.yml)，`Diaspora` 的运行在 [Package Qud mod (Diaspora)](https://github.com/hallelujahjeff/qud-zh-workshop/actions/workflows/package-diaspora.yml)。ZIP 在各次运行的 **Artifacts** 下下载。
+
 打开 [Package Qud mod](https://github.com/hallelujahjeff/qud-zh-workshop/actions/workflows/package-mod.yml)，点击 **Run workflow**。在 **Use workflow from** 保持 `main`，在 **Mod source branch** 选择 `main` 或 `Diaspora`。运行成功后，在该次运行的 **Artifacts** 下载 `Coq_zh_Ehekatl-分支名-提交号.zip`。解压后可将 `Coq_zh_Ehekatl` 文件夹放进游戏的用户 `Mods` 目录进行本地测试。
 
 ## 本地测试

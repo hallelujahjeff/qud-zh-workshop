@@ -10,6 +10,8 @@
 
 ### 通过 GitHub Actions 打包并手动安装
 
+每次推送到 `main` 都会为本次推送的最新提交生成 ZIP。在 [Package Qud mod](https://github.com/hallelujahjeff/qud-zh-workshop/actions/workflows/package-mod.yml) 打开对应的运行，从 **Artifacts** 下载。也可以手动打包。
+
 1. 有仓库写入权限的协作者打开 [Package Qud mod](https://github.com/hallelujahjeff/qud-zh-workshop/actions/workflows/package-mod.yml)，点击 **Run workflow**。
 2. 在 **Use workflow from** 保持 `main`，在 **Mod source branch** 选择 `main`，再点击 **Run workflow** 开始打包。两个下拉框分别指定工作流所在分支和要打包的模组分支。
 3. 等运行成功后，打开该次运行，在页面底部的 **Artifacts** 下载 `Coq_zh_Ehekatl-main-提交号.zip`。

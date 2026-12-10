@@ -1,7 +1,11 @@
 name: Package Qud mod
-run-name: Package Qud mod from ${{ inputs.source_branch }}
+run-name: Package Qud mod from ${{ inputs.source_branch || github.ref_name }}
 
 on:
+  push:
+    branches:
+      - main
+  workflow_call:
   workflow_dispatch:
     inputs:
       source_branch:
@@ -18,19 +22,20 @@ permissions:
 
 jobs:
   package:
+    if: ${{ !github.event.deleted }}
     runs-on: ubuntu-latest
     steps:
-      - name: Check out the mod source branch
+      - name: Check out the mod source
         uses: actions/checkout@v7
         with:
-          ref: refs/heads/${{ inputs.source_branch }}
+          ref: ${{ inputs.source_branch && format('refs/heads/{0}', inputs.source_branch) || github.sha }}
           persist-credentials: false
 
       - name: Package the installable mod folder
         id: package
         shell: bash
         env:
-          SOURCE_BRANCH: ${{ inputs.source_branch }}
+          SOURCE_BRANCH: ${{ inputs.source_branch || github.ref_name }}
         run: |
           mod_dir=Mods/Coq_zh_Ehekatl
           test -f "$mod_dir/manifest.json"
