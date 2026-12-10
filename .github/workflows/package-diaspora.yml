@@ -1,0 +1,14 @@
+name: Package Qud mod (Diaspora)
+run-name: Package Qud mod from Diaspora
+
+on:
+  push:
+    branches:
+      - Diaspora
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    uses: hallelujahjeff/qud-zh-workshop/.github/workflows/package-mod.yml@main
