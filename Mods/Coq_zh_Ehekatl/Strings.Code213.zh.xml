@@ -1,0 +1,43 @@
+<?xml version='1.0' encoding='utf-8'?>
+<strings Lang="zh" Encoding="utf-8">
+  <!-- 2.0.213 代码里写死的英文（CodeText213Patch.cs 及 AbilityStatusText 的效果名、能力名查表） -->
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Species.Pronounced" Value="你的物种特性变得更加显著了！" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Species.Title" Value="物种特性升级" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Species.Increase" Value="「=mutation=」由 {{C|=from=}} 级升至 {{C|=to=}} 级。" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Species.Remain" Value="「=mutation=」保持在 {{C|=rank=}} 级。" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Species.Choose" Value="选择一项物种特性，再额外提升 1 级：" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Species.GrowPart" Value="{{G| + 生长新的身体部位}}" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Species.Advanced" Value="「=mutation=」额外提升了 1 级，达到 {{C|=rank=}} 级！" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Hydration.DryingOut" Value="你正在脱水！" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Hydration.DyingOfThirst" Value="你快要渴死了！" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Hydration.DrinkTooMuchQuestion" Value="喝那么多水多半会让你生病，你想继续吗？" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Hydration.DrankTooMuch" Value="你喝得太多了！" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Hydration.Sip" Value="=subject.name=从=object.name=里喝了一小口淡水。" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Hydration.Pour" Value="=subject.name=从=object.name=里倒出淡水，浇在自己身上。" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Famished.TooFamishedToTravel" Value="你饿得走不了远路了。" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:DigestiveJuices.OutOfRange" Value="目标超出射程（8 格）！" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:DigestiveJuices.Spit" Value="=subject.name=吐出一股消化酸液。" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:StickyTongue.Picker" Value="把舌头伸向哪里？" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:TeleportOthers.Default" Value="附近的时空一阵咕噜作响。" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:MainMenu.DiasporaBranch" Value="需要切换到 Steam 的“diaspora”分支才能使用资料片内容。现在切换吗？" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:MutatedAnimal.QuadrupedBody" Value="四足体型" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:MutatedBird.GenotypeSuffix" Value="基因型" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:MutatedPlant.Grow" Value="你的=parent.ordinalName:reviewZh=上长出了新的=part.ordinalName:reviewZh=！" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:MutationOnEquip.Level" Value="获得=level=级的=mutation=。" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:MutationOnEquip.Plain" Value="获得=mutation=。" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Chargen.MutationInvalid" Value="「=mutation=」无效。" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Compat:Must have at least one body." Value="必须至少有一个躯干。" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Compat:Must have at least one face." Value="必须至少有一个面部。" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Compat:Must have at least one pair of feet." Value="必须至少有一双脚。" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Compat:Must have at least one arm." Value="必须至少有一条手臂。" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Compat:Must have legs or feet." Value="必须有腿或脚。" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Compat:Must have Tail rank 2." Value="「尾巴」必须达到 2 级。" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Compat:Must have a Floating Nearby slot." Value="必须有「漂浮于侧」装备栏。" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Compat:Must have at least one head." Value="必须至少有一个头部。" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:Compat:Must have at least one hand or foot." Value="必须至少有一只手或一只脚。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:EffectName:24:XRL.World.Effects.Rooted{{w|rooted}}" Value="{{w|扎根}}" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:EffectName:38:XRL.World.Effects.ChameleonCamouflaged{{g|camouflaged}}" Value="{{g|伪装色}}" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:EffectName:38:XRL.World.Effects.StickyTongueCharging{{M|coiling}}" Value="{{M|卷舌蓄力}}" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:11:CommandBaskBask" Value="汲取阳光" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:23:CommandSurvivalScroungeScrounge" Value="觅食" />
+</strings>

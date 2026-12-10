@@ -26,9 +26,21 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             foreach (var (type, name, context, english) in Fields)
                 AccessTools.Field(type, name)?.SetValue(null, Strings._S(context, english));
+            // 阶段名是否卡在英文取决于各类的初始化时机，每次启动可能不同（曾见过 Tumescent 卡住），所以全部重取。
             Relabel(Nutrition.Sated, "NutritionStage Sated", "Sated");
             Relabel(Nutrition.Hungry, "NutritionStage Hungry", "Hungry");
             Relabel(Nutrition.Famished, "NutritionStage Famished", "Famished");
+            Relabel(XRL.World.Parts.Mutation.PhotosyntheticSkin.Wilted, "NutritionStage Wilted", "Wilted");
+            Relabel(Hydration.Tumescent, "HydrationStage Tumescent", "Tumescent");
+            Relabel(Hydration.Quenched, "HydrationStage Quenched", "Quenched");
+            Relabel(Hydration.Thirsty, "HydrationStage Thirsty", "Thirsty");
+            Relabel(Hydration.Parched, "HydrationStage Parched", "Parched");
+            Relabel(Hydration.Dehydrated, "HydrationStage Dehydrated", "Dehydrated");
+            Relabel(XRL.World.Parts.Mutation.Amphibious.Soaked, "HydrationStage Amphibious Soaked", "Soaked");
+            Relabel(XRL.World.Parts.Mutation.Amphibious.Wet, "HydrationStage Amphibious Wet", "Wet");
+            Relabel(XRL.World.Parts.Mutation.Amphibious.Moist, "HydrationStage Amphibious Moist", "Moist");
+            Relabel(XRL.World.Parts.Mutation.Amphibious.Dry, "HydrationStage Amphibious Dry", "Dry");
+            Relabel(XRL.World.Parts.Mutation.Amphibious.Desiccated, "HydrationStage Amphibious Desiccated", "Desiccated");
         }
 
         // SustenanceStage 的构造函数用 Label.WithColor(Color) 生成 ColoredLabel，两个都要换。
