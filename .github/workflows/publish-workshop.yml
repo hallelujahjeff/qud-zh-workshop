@@ -205,6 +205,8 @@ jobs:
           $vdfPath = Join-Path $env:RUNNER_TEMP 'qud-workshop-update.vdf'
           [IO.File]::WriteAllText($vdfPath, $vdf)
           "vdf_path=$vdfPath" >> $env:GITHUB_OUTPUT
+          $contentBytes = (Get-ChildItem -LiteralPath $mod -File -Recurse -Force | Measure-Object Length -Sum).Sum
+          "content_bytes=$([long]$contentBytes)" >> $env:GITHUB_OUTPUT
 
           @(
             "### Steam Workshop update"
@@ -266,11 +268,30 @@ jobs:
           STEAM_USERNAME: ${{ secrets.STEAM_USERNAME }}
           STEAM_CONFIG_VDF: ${{ secrets.STEAM_CONFIG_VDF }}
           WORKSHOP_VDF: ${{ steps.update.outputs.vdf_path }}
+          WORKSHOP_CONTENT_BYTES: ${{ steps.update.outputs.content_bytes }}
           WORKSHOP_ITEM_ID: ${{ steps.package.outputs.workshop_id }}
         run: |
           if ([string]::IsNullOrWhiteSpace($env:STEAM_USERNAME) -or
               [string]::IsNullOrWhiteSpace($env:STEAM_CONFIG_VDF)) {
             throw 'Set STEAM_USERNAME and STEAM_CONFIG_VDF in the steam-workshop environment.'
+          }
+
+          function Get-WorkshopDetails {
+            param([string]$PublishedId)
+
+            try {
+              $request = @{itemcount = '1'; 'publishedfileids[0]' = $PublishedId}
+              $response = Invoke-RestMethod -Method Post -TimeoutSec 6 -Body $request `
+                -Uri 'https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/'
+              $item = $response.response.publishedfiledetails | Select-Object -First 1
+              if ($item.result -eq 1 -and [string]$item.publishedfileid -ceq $PublishedId -and
+                  $item.hcontent_file -match '\A[1-9][0-9]*\z' -and
+                  $item.time_updated -match '\A[0-9]+\z' -and $item.file_size -match '\A[0-9]+\z') {
+                return $item
+              }
+            } catch {
+              Write-Verbose 'The public Steam Workshop details request failed.'
+            }
           }
 
           $steamcmdDir = Join-Path $env:RUNNER_TEMP 'steamcmd'
@@ -294,6 +315,8 @@ jobs:
 
           try {
             [IO.File]::WriteAllText($configPath, $env:STEAM_CONFIG_VDF)
+            $previous = Get-WorkshopDetails $env:WORKSHOP_ITEM_ID
+            $uploadStarted = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
             $process = [System.Diagnostics.Process]::Start($settings)
             try {
               $process.StandardInput.Close()
@@ -307,18 +330,36 @@ jobs:
 
               $output = $stdout.GetAwaiter().GetResult() + "`n" + $stderr.GetAwaiter().GetResult()
               $itemId = [regex]::Escape($env:WORKSHOP_ITEM_ID)
-              $success = "(?im)^\s*(?:Success\.?\s+Published File ID:\s*|Successfully updated workshop item\s+)$itemId\b"
+              $success = "(?i)(?:\A|[\r\n])[ \t]*(?:Success\.?[ \t]+Published File ID:[ \t]*|Successfully updated workshop item[ \t]+)$itemId\b"
               if ($process.ExitCode -eq 0 -and $output -match $success) {
-                '**SteamCMD confirmed the workshop update.** Verify the Steam download before tagging.' |
+                '**SteamCMD confirmed the Workshop update.** Verify the Steam download before tagging.' |
                   Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
-              } elseif ($output -match 'cached credentials not found|password:|Steam Guard|Steam Mobile app|code:|invalid password') {
-                throw 'SteamCMD could not log in with the saved credentials. Verify the Steam login name and refresh config.vdf from an interactive login.'
-              } else {
-                if ($output -match '(?i)Failed to update workshop item[^\r\n]*\((?<reason>[\w -]{1,80})\)') {
-                  throw "Steam refused the Workshop update ($($Matches.reason))."
-                }
-                throw "SteamCMD did not confirm the Workshop update (exit code $($process.ExitCode)). Check the target item before retrying."
+                return
               }
+              if ($output -match '(?i)Failed to update workshop item[^\r\n]*\((?<reason>[\w -]{1,80})\)') {
+                throw "Steam refused the Workshop update ($($Matches.reason))."
+              }
+              if ($output -match 'cached credentials not found|password:|Please confirm the login|Steam Guard code:|invalid password') {
+                throw 'SteamCMD could not log in with the saved credentials. Verify the Steam login name and refresh config.vdf from an interactive login.'
+              }
+
+              # A zero exit code alone is ambiguous. Confirm a fresh manifest with the expected size.
+              if ($process.ExitCode -eq 0 -and $previous) {
+                for ($attempt = 1; $attempt -le 4; $attempt++) {
+                  $current = Get-WorkshopDetails $env:WORKSHOP_ITEM_ID
+                  if ($current -and $current.hcontent_file -ne $previous.hcontent_file -and
+                      [long]$current.time_updated -ge $uploadStarted -and
+                      [long]$current.time_updated -ge [long]$previous.time_updated -and
+                      [long]$current.file_size -eq [long]$env:WORKSHOP_CONTENT_BYTES) {
+                    "**Steam reports new Workshop manifest $($current.hcontent_file) with the expected content size.** Verify the Steam download before tagging." |
+                      Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+                    return
+                  }
+                  if ($attempt -lt 4) { Start-Sleep -Seconds 3 }
+                }
+              }
+
+              throw "The Workshop update could not be confirmed (SteamCMD exit code $($process.ExitCode)). Check the target item before retrying."
             } finally {
               $process.Dispose()
             }
