@@ -21316,7 +21316,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static readonly Regex Period = new Regex(@"Period([1-6])(?:$| )", RegexOptions.CultureInvariant);
 
         private static string Sultan(string name, HistoricEntitySnapshot snapshot)
-            => ClassicInterfaceText.Compact("QudL10n Markov fixed world name", HistoricJournalText.SnapshotName(name, snapshot));
+            => SultanHistoryText.SultanName(name, snapshot);
 
         private static string Surface(string blueprint, string source)
         {
@@ -21328,43 +21328,45 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     || id.StartsWith("HighCapacityWiredSultanWall_", StringComparison.Ordinal) => ("Carved", "carved stone from the sultanate of "),
                 _ => (null, null),
             };
-            if (key == null || !source.StartsWith(prefix, StringComparison.Ordinal))
+            if (key == null)
                 return null;
             var match = Period.Match(blueprint);
             if (!match.Success)
                 return null;
             var snapshot = HistoryAPI.GetSultanForPeriod(match.Groups[1].Value[0] - '0');
             string name = snapshot?.GetProperty("name");
-            if (string.IsNullOrEmpty(name) || source != prefix + name
+            if (string.IsNullOrEmpty(name)
                 || !ScopedStringLoadPatch.TryGet("QudL10n.HistoricalText.SultanSurface", key, out string frame))
+                return null;
+            if (source != prefix + name
+                && source != frame.StartReplace().SetArgument("sultan", name, Silent: true).ToString())
                 return null;
             return frame.StartReplace().SetArgument("sultan", Sultan(name, snapshot), Silent: true).ToString();
         }
 
         private static string Shrine(GameObject item, string source)
         {
-            if (!source.StartsWith(ShrinePrefix, StringComparison.Ordinal) || item.GetPart<SultanShrine>() is not { RevealedEventID: >= 0 } shrine)
+            if (item.GetPart<SultanShrine>() is not { RevealedEventID: >= 0 } shrine)
                 return null;
             var snapshot = HistoryAPI.GetEvent(shrine.RevealedEventID)?.entity?.GetCurrentSnapshot();
             string name = snapshot?.GetProperty("name");
             if (string.IsNullOrEmpty(name))
                 return null;
-            string prefix = ShrinePrefix + name;
-            string cognomen = "";
-            if (source != prefix)
+            foreach (string cognomen in new[] { "" }.Concat(snapshot.GetList("cognomen")))
             {
-                prefix += ", ";
-                if (!source.StartsWith(prefix, StringComparison.Ordinal))
-                    return null;
-                cognomen = source[prefix.Length..];
-                if (cognomen.Length == 0 || !snapshot.GetList("cognomen").Contains(cognomen))
-                    return null;
+                string key = cognomen.Length == 0 ? "shrine to =sultanName=" : "shrine to =sultanName=, =cognomen=";
+                if (!ScopedStringLoadPatch.TryGet("QudL10n.LOC-011637", key, out string frame))
+                    continue;
+                string shownCognomen = ClassicInterfaceText.Compact("Resheph Cognomen", PlaceText.Present(cognomen));
+                string original = ShrinePrefix + name + (cognomen.Length == 0 ? "" : ", " + cognomen);
+                string saved = frame.StartReplace().SetArgument("sultanName", name, Silent: true)
+                    .SetArgument("cognomen", shownCognomen, Silent: true).ToString();
+                if (source != original && source != saved)
+                    continue;
+                return frame.StartReplace().SetArgument("sultanName", Sultan(name, snapshot), Silent: true)
+                    .SetArgument("cognomen", shownCognomen, Silent: true).ToString();
             }
-            string key = cognomen.Length == 0 ? "shrine to =sultanName=" : "shrine to =sultanName=, =cognomen=";
-            if (!ScopedStringLoadPatch.TryGet("QudL10n.LOC-011637", key, out string frame))
-                return null;
-            return frame.StartReplace().SetArgument("sultanName", Sultan(name, snapshot), Silent: true)
-                .SetArgument("cognomen", ClassicInterfaceText.Compact("Resheph Cognomen", PlaceText.Present(cognomen)), Silent: true).ToString();
+            return null;
         }
 
         private static void Prefix(GameObject Object, ref string Base, bool ForSort)
@@ -37057,7 +37059,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private const string LeaderPrefix = "{{W|leader of the ";
 
         internal static string Title(string raw)
-            => ClassicInterfaceText.Find(TitleScope, raw)
+            => ClassicInterfaceText.Find("QudL10n Social Role Display", raw)
+                ?? ClassicInterfaceText.Find(TitleScope, raw)
                 ?? ClassicInterfaceText.Find("QudL10n.Character.NamedTitle", raw)
                 ?? HeroTitleText.Find(raw) ?? raw;
 
