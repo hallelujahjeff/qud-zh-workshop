@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<strings Lang="zh" Encoding="utf-8">
+  <string Context="occupied burrow" ID="=occupant.name's= burrow" Value="=occupant.name:withTitles=的地洞" QudL10nScoped="true" />
+  <string Context="DecoyHologramEmitter Hologram HologramOf" ID="=subject.a.name:withTitles=" Value="=subject.name:withTitles=" QudL10nScoped="true" />
+  <string Context="QuickenMind SomeCooldowns Success" ID="You are quickened with creative energy! The =cooldowns.pluralize:cooldown= on =cooldowns.andList= =cooldowns.pluralize:is:are= refreshed." Value="创造之力激活了你的思绪！=cooldowns.reviewZhList=的冷却已重置。" QudL10nScoped="true" />
+  <string Context="ElementalDamage RulesPostfix Always" ID="This weapon deals =damageroll= =elementaltype|lower= damage on hit." Value="此武器命中时造成=damageroll=点=elementaltype|reviewZhElementalType=伤害。" QudL10nScoped="true" />
+  <string Context="ElementalDamage RulesPostfix Percent Chance" ID="This weapon deals =damageroll= =elementaltype|lower= damage on hit =chance=% of the time." Value="此武器命中时有=chance=% 的概率造成=damageroll=点=elementaltype|reviewZhElementalType=伤害。" QudL10nScoped="true" />
+  <string Context="Smash_Floor PickTarget Label" ID="Catapult" Value="弹射" QudL10nScoped="true" />
+  <string Context="Submersion Too Shallow" ID="=pool.Does:are= too shallow for you to submerge in." Value="=pool.name=太浅，你潜不下去。" QudL10nScoped="true" />
+  <string Context="Submersion Wrong Place" ID="You cannot do that right now." Value="你现在无法这么做。" QudL10nScoped="true" />
+  <string Context="Berate PickTarget Label" ID="Berate whom?" Value="要斥责谁？" QudL10nScoped="true" />
+  <string Context="Berate Already Shamed" ID="=subject.Does:attempt= to shame =object.the.name= with =subject.possessive= words, but =object.it.does:are= already shamed." Value="=subject.name=想出言羞辱=object.name=，可对方已经陷入羞惭。" QudL10nScoped="true" />
+  <string Context="Intimidate Posture" ID="=subject.Does:assume= an intimidating posture." Value="=subject.name=摆出威慑姿态。" QudL10nScoped="true" />
+  <string Context="MenacingStare PickTarget Label" ID="Menacing Stare" Value="威慑凝视" QudL10nScoped="true" />
+  <string Context="MenacingStare Message" ID="=subject.Does:stare:withTitles= at =targets.andList:withTitles:definiteArticles:reflexive= menacingly." Value="=subject.name:withTitles=恶狠狠地盯着=targets.andList:withTitles:reflexive=。" QudL10nScoped="true" />
+  <string Context="Rebuke Robot PickTarget Label" ID="Rebuke what robot?" Value="要斥责哪个机器人？" QudL10nScoped="true" />
+  <string Context="Skill UI PowerEntry Skill Requirement Popup" ID="You may not learn this skill until you have =skill.name=." Value="必须先学会「=skill.name=」，才能学习这项技能。" QudL10nScoped="true" />
+  <string Context="ModGigantic Description Replacer - Value" ID="=optionalIt==subject.verb:are|when#useIs= much more valuable" Value="=optionalIt=比普通同类值钱得多" QudL10nScoped="true" />
+  <string Context="ModGigantic Description Replacer - Weight" ID="=optionalIt==subject.verb:are|when#useIs= much heavier than usual" Value="=optionalIt=比普通同类重得多" QudL10nScoped="true" />
+  <string Context="ModGigantic Description Replacer - Cudgel" ID="=optionalIt==subject.verb:are|when#useIs= twice as effective when you Slam with =subject.them=" Value="=optionalIt=用于猛击时效果加倍" QudL10nScoped="true" />
+  <string Context="ModGigantic Description Replacer - Finalize No Other Properties" ID="=subject.isPlural:These:This= =subject.pluralize#what= =weaponProps.andList=." Value="=subject.isPlural:这些:这件==what==weaponProps.join:，=。" QudL10nScoped="true" />
+</strings>

@@ -15151,24 +15151,31 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return builder.ToString();
         }
 
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions,
+            ILGenerator generator, MethodBase original)
         {
             var code = instructions.ToList();
+            var chance = AccessTools.DeclaredMethod(typeof(ElementalDamage), "GetEffectiveChance");
+            int[] chanceCalls = Enumerable.Range(0, code.Count).Where(i => code[i].Calls(chance)).ToArray();
+            if (chanceCalls.Length != 1)
+                return PatchHealth.Fail(code, nameof(ElementalWeaponDescriptionPatch), original, "effective chance is not unique");
+            int chanceCall = chanceCalls[0];
+            if (code.Any(op => op.LoadsConstant("ElementalDamage RulesPostfix Percent Chance")))
+                return BindNativeChance(code, chanceCall, generator, original);
+
             var append = AccessTools.DeclaredMethod(typeof(XRL.Extensions), nameof(XRL.Extensions.AppendRules), new[] { typeof(TextBuilder), typeof(string) });
             var attributes = AccessTools.DeclaredField(typeof(ElementalDamage), nameof(ElementalDamage.Attributes));
             var lower = AccessTools.Method(typeof(string), nameof(string.ToLower), Type.EmptyTypes);
             var concat = AccessTools.Method(typeof(string), nameof(string.Concat), new[] { typeof(string[]) });
-            var chance = AccessTools.DeclaredMethod(typeof(ElementalDamage), "GetEffectiveChance");
             int start = code.FindIndex(op => op.LoadsConstant("This weapon deals "));
             if (start < 1)
-                return code;
+                return PatchHealth.Fail(code, nameof(ElementalWeaponDescriptionPatch), original, "unrecognized description");
             int type = code.FindIndex(start + 1, op => op.LoadsField(attributes));
             int site = code.FindIndex(start + 1, op => op.Calls(concat));
-            int chanceCall = code.FindIndex(op => op.Calls(chance));
-            if (chanceCall < 0 || chanceCall + 1 >= start || code[chanceCall + 1].opcode != OpCodes.Stloc_2
-                || type <= start || type + 1 >= site || site + 1 >= code.Count || !code[site + 1].Calls(append)
+            if (chanceCall + 1 >= start || code[chanceCall + 1].opcode != OpCodes.Stloc_2
+                || type <= start || site <= type + 1 || site + 1 >= code.Count || !code[site + 1].Calls(append)
                 || code[type - 1].opcode != OpCodes.Ldarg_0 || !code[type + 1].Calls(lower))
-                return code;
+                return PatchHealth.Fail(code, nameof(ElementalWeaponDescriptionPatch), original, "legacy description anchors");
             code[type].opcode = OpCodes.Nop;
             code[type].operand = null;
             code[type + 1].opcode = OpCodes.Call;
@@ -15176,6 +15183,41 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             code[site].operand = AccessTools.DeclaredMethod(typeof(ElementalWeaponDescriptionPatch), nameof(Rule));
             code.Insert(site, new CodeInstruction(OpCodes.Ldloc_2).MoveLabelsFrom(code[site]));
             return code;
+        }
+
+        private static List<CodeInstruction> BindNativeChance(List<CodeInstruction> code, int chanceCall,
+            ILGenerator generator, MethodBase original)
+        {
+            var bind = AccessTools.DeclaredMethod(typeof(ReplaceBuilder), nameof(ReplaceBuilder.SetArgument),
+                new[] { typeof(string), typeof(object), typeof(bool) });
+            int[] sites = Enumerable.Range(0, Math.Max(0, code.Count - 3))
+                .Where(i => code[i].LoadsConstant("elementaltype") && code[i + 1].IsLdloc()
+                    && code[i + 2].LoadsConstant(0) && code[i + 3].Calls(bind)).ToArray();
+            if (chanceCall + 2 >= code.Count || !code[chanceCall + 1].LoadsConstant(100)
+                || (code[chanceCall + 2].opcode != OpCodes.Blt && code[chanceCall + 2].opcode != OpCodes.Blt_S)
+                || sites.Length != 1 || sites[0] <= chanceCall + 2)
+                return PatchHealth.Fail(code, nameof(ElementalWeaponDescriptionPatch), original, "native chance or element anchor");
+
+            // The stock branch consumes the effective chance without passing it to the translated template.
+            var chance = generator.DeclareLocal(typeof(int));
+            int site = sites[0] + 3;
+            code[site].opcode = OpCodes.Call;
+            code[site].operand = AccessTools.DeclaredMethod(typeof(ElementalWeaponDescriptionPatch), nameof(BindElement));
+            code.Insert(site, new CodeInstruction(OpCodes.Ldloc, chance).MoveLabelsFrom(code[site]));
+            code.InsertRange(chanceCall + 1, new[]
+            {
+                new CodeInstruction(OpCodes.Dup),
+                new CodeInstruction(OpCodes.Stloc, chance),
+            });
+            return code;
+        }
+
+        private static ReplaceBuilder BindElement(ReplaceBuilder rule, string alias, object value, bool silent, int chance)
+        {
+            if (!QuestText.IsChinese)
+                return rule.SetArgument(alias, value, silent);
+            rule.SetArgument(alias, value ?? "", silent);
+            return chance < 100 ? rule.SetArgument("chance", chance) : rule;
         }
     }
 
@@ -33565,6 +33607,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HasVariableReplacer(Lang = "zh")]
     public static class CombatNoticeReplacers
     {
+        [VariablePostProcessor(new[] { "reviewZhElementalType" })]
+        public static string ElementalType(VariableContext context)
+        {
+            string type = context.Value.ToString();
+            return ClassicInterfaceText.Find("QudL10n Elemental Damage Type", type.ToLowerInvariant()) ?? type;
+        }
+
         [VariablePostProcessor(new[] { "reviewZhDamageType" })]
         public static string DamageType(VariableContext context)
         {
