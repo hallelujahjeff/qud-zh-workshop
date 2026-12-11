@@ -22,3 +22,21 @@
 6. **上传 Steam、记录版本。** 使用用户 Mods 文件夹中已验证的副本和随包的 `workshop.json`，通过游戏内工坊上传器更新目标条目。上传后核对 Steam 下发文件与实际上传的包。核验完成后，按 Actions 摘要所列的源提交和版本建立并推送 Git Tag。
 
 不要把 GitHub PR 合并、Git 版本标记或源文件改动当作 Steam 已更新的证据。只有工坊上传完成并核对下发文件后，才视为该版本已发布。
+
+## Diaspora 跟版流程
+
+1. **记录新旧构建。** 从 Steam 的 `steamapps/appmanifest_333640.acf` 读取 `BetaKey` 和 `buildid`，从游戏日志核对游戏版本，计算两版 `CoQ_Data/Managed/Assembly-CSharp.dll` 的 SHA-1。后续同时记录测试的模组提交或发布 Tag 以及验收状态。
+2. **先恢复 Harmony 挂钩。** 在仓库根目录运行 `dotnet run --project tools/GameMethodTable -- check Mods/Coq_zh_Ehekatl "<新版本 Assembly-CSharp.dll>"`，查找签名缺失或歧义。按方法签名对齐新旧 DLL，比较归一化 IL，再检查有变化的补丁目标，包括按名称直接挂钩的目标。方法 token 整体移动时，保留模组已有的方法代号。对脱钩处优先复用上游已提供的本地化入口，其余按签名和可唯一匹配的指令修复。编译通过后，在隔离存档中核对最终注入的指令、`PatchHealth.Rejected` 及关键场景的实际输出。
+3. **复查新增文案。** 查看 IL Diff 中新增或改走其他路径的玩家可见字符串和模板参数。忽略 XML 的生成版本注释，按 `Context + ID` 比对新旧 `Base/ExampleLanguage/Strings.example.xml`，再检查 Diaspora DLC 的显示字段（如种族 `extrainfo`）。同步正文、改名的键和变化的占位符。继续支持上一构建时，保留它仍使用的键。
+4. **验收后按现有流程出包。** 在目标构建启用候选模组，核对新版键的加载与渲染、相关战斗日志和选角界面。把游戏构建、模组提交或 Tag、验证结果记在下表，再按上面的工坊发布流程处理。
+
+### 当前适配基线
+
+Steam 游戏 App ID 为 `333640`。Diaspora 汉化的工坊条目 ID 为 `3853729580`，发布配置见 [workshop.json](Mods/Coq_zh_Ehekatl/workshop.json)。
+
+| 用途 | Steam 分支 | 游戏版本 | Steam Build ID | Assembly-CSharp.dll SHA-1 | 模组与验收状态 |
+| --- | --- | --- | --- | --- | --- |
+| 当前本地适配 | `diaspora`（Windows） | `2.0.213.20` | `27305482` | `e17dc3f744a1e334f611fdafb3250356a3212bfb` | 基于 `7fbf36d` 的适配候选。已验证 Harmony 注入、新版译文查找及元素伤害说明渲染。完整交互回归待验收，适配尚未发布。 |
+| 本轮 Diff 基线 | `diaspora`（Windows） | `2.0.213.19` | `27268110` | `721297cd8365cb6668cbf841c5684e26c837a6e7` | 新旧 DLL 和 XML 比对基线。 |
+
+版本差异见 [Issue #15](https://github.com/hallelujahjeff/qud-zh-workshop/issues/15)。

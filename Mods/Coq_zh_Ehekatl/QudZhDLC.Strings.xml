@@ -26,6 +26,7 @@
   <string Context="genotype.Mutated Bird.extrainfo" ID="Species trait: Tail with medium progression." Value="物种特性：尾巴，成长中等" />
   <string Context="genotype.Mutated Bird.extrainfo" ID="Species trait: Night Vision." Value="物种特性：夜视" />
   <string Context="genotype.Mutated Bird.extrainfo" ID="6 mutation points" Value="6 点变异点" />
+  <string Context="genotype.Mutated Bird.extrainfo" ID="10 mutation points" Value="10 点变异点" />
   <string Context="genotype.Mutated Bird.extrainfo" ID="Ego-tilted attribute progression." Value="属性成长偏向自我" />
   <string Context="genotype.Mutated Bird.extrainfo" ID="Starts knowing ten pieces of gossip." Value="开局已知十条传闻" />
   <string Context="genotype.Mutated Bush.extrainfo" ID="Species trait: Photosynthesis rank 2 with slow progression." Value="物种特性：光合作用，等级 2，成长慢" />
@@ -37,6 +38,7 @@
   <string Context="genotype.Mutated Cat.extrainfo" ID="Species trait: Muzzle with fast progression." Value="物种特性：吻部，成长快" />
   <string Context="genotype.Mutated Cat.extrainfo" ID="Species trait: Tail rank 2 with fast progression." Value="物种特性：尾巴，等级 2，成长快" />
   <string Context="genotype.Mutated Cat.extrainfo" ID="Species traits: Night Vision and Thick Fur." Value="物种特性：夜视、厚毛皮" />
+  <string Context="genotype.Mutated Cat.extrainfo" ID="Species traits: Night Vision, Thick Fur, and Carnivorous." Value="物种特性：夜视、厚毛皮、肉食性" />
   <string Context="genotype.Mutated Cat.extrainfo" ID="8 mutation points" Value="8 点变异点" />
   <string Context="genotype.Mutated Cat.extrainfo" ID="+2 Agility" Value="+2 敏捷" />
   <string Context="genotype.Mutated Cat.extrainfo" ID="Agility-tilted attribute progression." Value="属性成长偏向敏捷" />
@@ -48,10 +50,12 @@
   <string Context="genotype.Mutated Chameleon.extrainfo" ID="8 mutation points" Value="8 点变异点" />
   <string Context="genotype.Mutated Chameleon.extrainfo" ID="Balanced attribute progression." Value="属性成长均衡" />
   <string Context="genotype.Mutated Chameleon.extrainfo" ID="Can camoflouge to avoid detection by hostile creatures." Value="可伪装起来，躲避敌对生物的察觉" />
+  <string Context="genotype.Mutated Chameleon.extrainfo" ID="Can camouflage to avoid detection by hostile creatures." Value="可伪装起来，躲避敌对生物的察觉" />
   <string Context="genotype.Mutated Crab.extrainfo" ID="Species trait: Giant Claw with fast progression." Value="物种特性：巨螯，成长快" />
   <string Context="genotype.Mutated Crab.extrainfo" ID="Species trait: Carapace with medium progression." Value="物种特性：甲壳，成长中等" />
   <string Context="genotype.Mutated Crab.extrainfo" ID="Species trait: Night Vision." Value="物种特性：夜视" />
   <string Context="genotype.Mutated Crab.extrainfo" ID="4 mutation points" Value="4 点变异点" />
+  <string Context="genotype.Mutated Crab.extrainfo" ID="6 mutation points" Value="6 点变异点" />
   <string Context="genotype.Mutated Crab.extrainfo" ID="Balanced attribute progression." Value="属性成长均衡" />
   <string Context="genotype.Mutated Crab.extrainfo" ID="Has many limbs." Value="肢体众多" />
   <string Context="genotype.Mutated Crab.extrainfo" ID="Can rifle through trash for a chance at a random item." Value="可翻找垃圾，有机会找到随机物品" />
@@ -82,6 +86,7 @@
   <string Context="genotype.Mutated Frog.extrainfo" ID="Species trait: Night Vision." Value="物种特性：夜视" />
   <string Context="genotype.Mutated Frog.extrainfo" ID="Species defect: Amphibious." Value="物种缺陷：两栖" />
   <string Context="genotype.Mutated Frog.extrainfo" ID="10 mutation points" Value="10 点变异点" />
+  <string Context="genotype.Mutated Frog.extrainfo" ID="12 mutation points" Value="12 点变异点" />
   <string Context="genotype.Mutated Frog.extrainfo" ID="Balanced attribute progression." Value="属性成长均衡" />
   <string Context="genotype.Mutated Frog.extrainfo" ID="Greatly reduced Jump cooldown and can jump over creatures." Value="跳跃冷却大幅缩短，且可跳过生物" />
   <string Context="genotype.Mutated Frog.extrainfo" ID="+2 Jump range and additional +1 every 8 levels." Value="+2 跳跃距离，每 8 级再 +1" />
