@@ -26319,9 +26319,41 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    // Mono runs Statistic's static constructor when Harmony compiles the first target.
+    // Its lookup tables must be built after the initial statistic blueprint load.
+    internal static class StatisticPatchTiming
+    {
+        internal static bool Prepare(Harmony harmony, Type patch)
+        {
+            if (ModManager.Initialized)
+                return true;
+
+            // Keep the mod's Harmony owner so normal unloading removes these patches too.
+            ModManager.AfterInitialize += Install;
+            return false;
+
+            void Install()
+            {
+                ModManager.AfterInitialize -= Install;
+                try
+                {
+                    harmony.CreateClassProcessor(patch).Patch();
+                }
+                catch (Exception error)
+                {
+                    MetricsManager.LogError(patch.Name, error);
+                }
+            }
+        }
+    }
+
     [HarmonyPatch]
     internal static class FactoryAndStatisticsDisplayPatch
     {
+        [HarmonyPrepare]
+        private static bool Prepare(Harmony harmony)
+            => StatisticPatchTiming.Prepare(harmony, typeof(FactoryAndStatisticsDisplayPatch));
+
         private static readonly MethodInfo AppendText = AccessTools.DeclaredMethod(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(string) });
         private static readonly MethodInfo AppendInt = AccessTools.DeclaredMethod(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(int) });
         private static readonly MethodInfo AppendChar = AccessTools.DeclaredMethod(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(char) });
@@ -32035,6 +32067,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                         translated = configured;
                         break;
                     }
+            // The bio style normally maps Operational to Healthy. This label describes an ability.
+            if (part is Engulfing && name == "Engulfing" && style == "bio"
+                && value == IActivePart.GetStatusName(ActivePartStatus.Operational))
+                value = ClassicInterfaceText.Find("QudL10n.ItemEquipment.Device.StatusState.Engulfing", "Operational") ?? value;
             string shown = StyledStatus.Format(translated == null ? name : NativeParameterReplacers.TextOrEmpty(translated),
                 value, style);
             return shown;
@@ -36978,6 +37014,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         new[] { typeof(TextBuilder), typeof(string), typeof(int), typeof(bool), typeof(bool) })]
     internal static class EquipmentStatDescriptionPatch
     {
+        [HarmonyPrepare]
+        private static bool Prepare(Harmony harmony)
+            => StatisticPatchTiming.Prepare(harmony, typeof(EquipmentStatDescriptionPatch));
+
         private const string Scope = "Statistic - Stat Adjust Description Line";
         private const string Key = "=adjust.signed==percent.if:%= =stat.title=";
 
