@@ -40,6 +40,9 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 15
     environment: steam-workshop
+    outputs:
+      release_tag: ${{ steps.package.outputs.tag }}
+      source_commit: ${{ steps.package.outputs.source_commit }}
     steps:
       - name: Select the verified package
         id: package
@@ -55,7 +58,8 @@ jobs:
               @{
                 WorkshopId = '3846884052'
                 ModId = 'hallelujahjeff_qud_zh_harmony_preview'
-                TagPrefix = 'v'
+                SteamBranch = 'lang-experimental'
+                LegacyPrefix = 'v'
                 PackagingWorkflows = @(447919012)
               }
             }
@@ -63,7 +67,8 @@ jobs:
               @{
                 WorkshopId = '3853729580'
                 ModId = 'hallelujahjeff_qud_zh_harmony_preview_diaspora'
-                TagPrefix = 'diaspora-v'
+                SteamBranch = 'diaspora'
+                LegacyPrefix = 'diaspora-v'
                 PackagingWorkflows = @(447919012, 447933813)
               }
             }
@@ -135,6 +140,37 @@ jobs:
             throw 'Could not resolve the source commit from the package name.'
           }
 
+          # The two candidates built before steam-build.json was introduced.
+          $buildId = switch ("$env:SOURCE_BRANCH/$($source.sha)") {
+            'main/d91a537c9b65fa64979cae26168c8ff6fdb3eaf2' { '26307554' }
+            'Diaspora/cc3e81c5cf74cd9d5e0df40807b86b7712c00ad2' { '27337507' }
+            default {
+              $record = Invoke-RestMethod -Headers $headers -Uri "$repositoryApi/contents/.github/steam-build.json?ref=$($source.sha)"
+              $build = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($record.content)) | ConvertFrom-Json
+              if ($build.branch -cne $env:SOURCE_BRANCH -or $build.steam_branch -cne $target.SteamBranch -or
+                  $build.build_id -isnot [string] -or $build.build_id -cnotmatch '\A[1-9][0-9]*\z') {
+                throw 'Invalid Steam build record at the package source commit.'
+              }
+              $build.build_id
+            }
+          }
+          $tag = "$env:SOURCE_BRANCH-v$version-build$buildId"
+
+          # Reject superseded candidates before touching Steam, including legacy releases.
+          $semver = '(?<version>[0-9]+\.[0-9]+\.[0-9]+)'
+          $legacy = "\A$($target.LegacyPrefix)$semver\z"
+          $current = "\A$branch-v$semver-build[1-9][0-9]*\z"
+          for ($pageNumber = 1; ; $pageNumber++) {
+            $tags = Invoke-RestMethod -Headers $headers -Uri "$repositoryApi/tags?per_page=100&page=$pageNumber"
+            foreach ($existing in $tags) {
+              if (($existing.name -cmatch $legacy -or $existing.name -cmatch $current) -and
+                  [version]$Matches.version -ge [version]$version) {
+                throw "Release $($existing.name) already exists. Select a newer package."
+              }
+            }
+            if ($tags.Count -lt 100) { break }
+          }
+
           @(
             "run_id=$packageRunId"
             "artifact_id=$($artifact.id)"
@@ -143,7 +179,7 @@ jobs:
             "source_commit=$($source.sha)"
             "workshop_id=$($target.WorkshopId)"
             "mod_id=$($target.ModId)"
-            "tag=$($target.TagPrefix)$version"
+            "tag=$tag"
           ) >> $env:GITHUB_OUTPUT
 
       - name: Download the selected package
@@ -215,7 +251,7 @@ jobs:
             "- Workshop item: https://steamcommunity.com/sharedfiles/filedetails/?id=$env:WORKSHOP_ITEM_ID"
             "- Package: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:PACKAGE_RUN_ID"
             "- Source commit: $env:SOURCE_COMMIT"
-            "- Tag after verifying the Steam download: $env:RELEASE_TAG"
+            "- Tag to create after Steam confirmation: $env:RELEASE_TAG"
           ) >> $env:GITHUB_STEP_SUMMARY
 
       - name: Install Valve SteamCMD
@@ -332,7 +368,7 @@ jobs:
               $itemId = [regex]::Escape($env:WORKSHOP_ITEM_ID)
               $success = "(?i)(?:\A|[\r\n])[ \t]*(?:Success\.?[ \t]+Published File ID:[ \t]*|Successfully updated workshop item[ \t]+)$itemId\b"
               if ($process.ExitCode -eq 0 -and $output -match $success) {
-                '**SteamCMD confirmed the Workshop update.** Verify the Steam download before tagging.' |
+                '**SteamCMD confirmed the Workshop update.**' |
                   Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
                 return
               }
@@ -351,7 +387,7 @@ jobs:
                       [long]$current.time_updated -ge $uploadStarted -and
                       [long]$current.time_updated -ge [long]$previous.time_updated -and
                       [long]$current.file_size -eq [long]$env:WORKSHOP_CONTENT_BYTES) {
-                    "**Steam reports new Workshop manifest $($current.hcontent_file) with the expected content size.** Verify the Steam download before tagging." |
+                    "**Steam reports new Workshop manifest $($current.hcontent_file) with the expected content size.**" |
                       Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
                     return
                   }
@@ -366,3 +402,40 @@ jobs:
           } finally {
             Remove-Item -LiteralPath $configPath -Force -ErrorAction SilentlyContinue
           }
+
+  tag:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Tag the published package source
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.publish.outputs.release_tag }}
+          SOURCE_COMMIT: ${{ needs.publish.outputs.source_commit }}
+        run: |
+          if ($env:RELEASE_TAG -cnotmatch '\A(main|Diaspora)-v[0-9]+\.[0-9]+\.[0-9]+-build[1-9][0-9]*\z' -or
+              $env:SOURCE_COMMIT -cnotmatch '\A[0-9a-f]{40}\z') {
+            throw 'Invalid release tag or package commit.'
+          }
+          $gitApi = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/git"
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
+          $ref = "refs/tags/$env:RELEASE_TAG"
+          $body = @{ ref = $ref; sha = $env:SOURCE_COMMIT } | ConvertTo-Json
+          try {
+            $created = Invoke-RestMethod -Method Post -Uri "$gitApi/refs" -Headers $headers -ContentType 'application/json' -Body $body
+          } catch {
+            # A retry may follow a successful write whose response was lost. Never move a tag.
+            $createError = $_
+            try {
+              $created = Invoke-RestMethod -Uri "$gitApi/ref/tags/$env:RELEASE_TAG" -Headers $headers
+            } catch {
+              throw $createError
+            }
+          }
+          if ($created.ref -cne $ref -or $created.object.type -cne 'commit' -or $created.object.sha -cne $env:SOURCE_COMMIT) {
+            throw "Tag $env:RELEASE_TAG does not point to $env:SOURCE_COMMIT. Check the release before retrying."
+          }
+          "### Published [$env:RELEASE_TAG]($env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/tree/$env:RELEASE_TAG) at $env:SOURCE_COMMIT" >> $env:GITHUB_STEP_SUMMARY

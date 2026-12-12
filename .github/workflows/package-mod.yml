@@ -40,23 +40,24 @@ jobs:
         run: |
           mod_dir=Mods/Coq_zh_Ehekatl
           case "$SOURCE_BRANCH" in
-            main) tag_prefix=v ;;
-            Diaspora) tag_prefix=diaspora-v ;;
+            main) legacy_prefix=v; steam_branch=lang-experimental ;;
+            Diaspora) legacy_prefix=diaspora-v; steam_branch=diaspora ;;
             *) echo "Unsupported package branch: $SOURCE_BRANCH" >&2; exit 1 ;;
           esac
+          build_id=$(jq -er --arg branch "$SOURCE_BRANCH" --arg steam "$steam_branch" '
+            select(.branch == $branch and .steam_branch == $steam)
+            | .build_id | strings | select(test("\\A[1-9][0-9]*\\z"))
+          ' .github/steam-build.json)
 
           version_pattern='[0-9]+\.[0-9]+\.[0-9]+'
-          release_tags=$(git tag --list --sort=-version:refname -- "${tag_prefix}*")
-          latest_release=
-          while IFS= read -r tag; do
-            if [[ $tag =~ ^${tag_prefix}${version_pattern}$ ]]; then
-              latest_release=$tag
-              break
-            fi
-          done <<< "$release_tags"
-
-          if [[ -n $latest_release ]]; then
-            IFS=. read -r major minor patch <<< "${latest_release#"$tag_prefix"}"
+          # Sort versions only. Prefixes and Steam build numbers do not order releases.
+          latest_version=$(
+            git tag --list -- "$legacy_prefix*" "$SOURCE_BRANCH-v*" |
+              sed -nE "s/^$legacy_prefix($version_pattern)$/\1/p; s/^$SOURCE_BRANCH-v($version_pattern)-build[1-9][0-9]*$/\1/p" |
+              sort -V | tail -n 1
+          )
+          if [[ -n $latest_version ]]; then
+            IFS=. read -r major minor patch <<< "$latest_version"
             version="$major.$minor.$((10#$patch + 1))"
           else
             version=$(jq -er '.Version | strings' "$mod_dir/manifest.json")
@@ -81,7 +82,7 @@ jobs:
           {
             echo "- Mod version: \`$version\`"
             echo "- Source commit: \`$(git rev-parse HEAD)\`"
-            echo "- Tag after release: \`$tag_prefix$version\`"
+            echo "- Tag on successful Workshop upload: \`$SOURCE_BRANCH-v$version-build$build_id\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the ZIP to GitHub Actions
