@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<strings Lang="zh" Encoding="utf-8">
+  <string Context="Chargen Locomotion Info MoveSpeed" ID="=glyph:ChargenBullet= Base move speed =moveSpeed=" Value="=glyph:ChargenBullet= 基础移动速度 =moveSpeed=" QudL10nScoped="true" />
+  <string Context="Chargen Locomotion Info Extra" ID="=glyph:ChargenBullet= =extra=" Value="=glyph:ChargenBullet= =extra=" QudL10nScoped="true" QudL10nBindIdentity="true" />
+  <string Context="XRLUITradeUI RepairTooComplex" ID="=subject.ifPluralOrStack:These items are:This item is= too complex for =trader.the.name= to repair." Value="=subject.ifPluralOrStack:这些物品:这件物品=太复杂，=trader.name|reviewZhWithoutMark=修不了。" QudL10nScoped="true" />
+  <string Context="XRLUITradeUI TooPoorToRepair" ID="You need {{C|=cost=}} =cost.pluralize:dram= of fresh water to repair =object.ifPluralOrStack:those:that=." Value="修理=object.ifPluralOrStack:这些物品:这件物品=需要 {{C|=cost=}} 打兰淡水，你的淡水不够。" QudL10nScoped="true" />
+  <string Context="XRLUITradeUI RepairCost" ID="You may repair =object.ifPluralOrStack:those:that= for {{C|=cost=}} =cost.pluralize:dram= of fresh water." Value="要花 {{C|=cost=}} 打兰淡水修理=object.ifPluralOrStack:这些物品:这件物品=吗？" QudL10nScoped="true" />
+  <string Context="XRLUITradeUI NotBroken" ID="=subject.ifPluralOrStack:Those items aren't:That item isn't= broken!" Value="=subject.ifPluralOrStack:这些物品都没有损坏:这件物品没有损坏=！" QudL10nScoped="true" />
+  <string Context="XRLUITradeUI PoorTrader" ID="=trader.Does:don't|strip= have =give= =give.pluralize:dram= of fresh water to even up the trade! Do you want to complete the trade anyway?" Value="=trader.name|strip|reviewZhWithoutMark=拿不出 =give= 打兰淡水补足差额。仍要完成交易吗？" QudL10nScoped="true" />
+  <string Context="XRLUITradeUI TooMuchWater Prompt" ID="You don't have enough water containers to carry that many drams! Do you want to complete the trade for the =storable= =storable.pluralize:dram= you can store?" Value="你的容器装不下那么多淡水。要按能装下的 =storable= 打兰完成交易吗？" QudL10nScoped="true" />
+  <string Context="XRLUITradeUI TooPoor For Recharge" ID="You need {{C|=cost.cardinal=}} =cost.pluralize:dram= of fresh water to charge =object.ifPluralOrStack:one of those:that=." Value="给=object.ifPluralOrStack:其中一件物品:这件物品=充能需要 {{C|=cost=}} 打兰淡水。" QudL10nScoped="true" />
+  <string Context="XRLUITradeUI Recharge Cost" ID="You may recharge =object.ifPluralOrStack:one of those:that= for {{C|=cost.cardinal=}} =cost.pluralize:dram= of fresh water." Value="要花 {{C|=cost=}} 打兰淡水，为=object.ifPluralOrStack:其中一件物品:这件物品=充能吗？" QudL10nScoped="true" />
+  <string Context="XRLUITradeUI Fully Charged" ID="=subject.Does:are|strip= fully charged!" Value="=subject.name|strip|reviewZhWithoutMark=已经充满电！" QudL10nScoped="true" />
+  <string Context="BuyRandomMutation Gain Mutation" ID="=subject.Does:gain= =mutation.name=!" Value="=subject.name=获得了=mutation.name=！" QudL10nScoped="true" />
+  <string Context="KithAndKin Thief Name - conversations =thiefName=" ID="a kendren" Value="一名肯德伦" QudL10nScoped="true" />
+  <string Context="KithAndKin Thief Name - conversations =thiefName=" ID="Eskhind" Value="埃斯欣德" QudL10nScoped="true" />
+  <string Context="KithAndKin Thief Name - conversations =thiefName=" ID="Kesehind" Value="凯塞欣德" QudL10nScoped="true" />
+  <string Context="KithAndKin Thief Name - conversations =thiefName=" ID="Keh" Value="凯赫" QudL10nScoped="true" />
+  <string Context="Hooked Effect Break Free Message" ID="=subject.Does:break= free from =object.the.name:withTitles=!" Value="=subject.name=挣脱了=object.name:withTitles=的钩拽！" QudL10nScoped="true" />
+  <string Context="RealityStabilized ShortCircuitDevice, other user" ID="=user.The.name's.item:includeAdjunctNoun#subject= =subject.verb:shower= sparks everywhere." Value="=user.name|reviewZhWithoutMark=的=subject.name:includeAdjunctNoun|reviewZhWithoutMark=突然火花四溅。" QudL10nScoped="true" />
+  <string Context="Joppa Zealot Yell" ID="=subject.Does:yell:withTitles=, {{W|'=message='}}" Value="=subject.name:withTitles|reviewZhWithoutMark=喊道：{{W|「=message|reviewZhWithoutMark=」}}" QudL10nScoped="true" />
+  <string Context="FabricateFromSelf Ability DisplayName" ID="Fabricate =sample.name:asIfKnown|pluralize=" Value="制造=sample.name:asIfKnown:single=" QudL10nScoped="true" />
+  <string Context="FabricateFromSelf MessageLog" ID="=subject.Does#fabricateVerb= =number.a.or.cardinal.names#object= from =source=." Value="=subject.name=用=source==fabricateVerb|reviewZhFabricateVerb=出 =number= 件=object.name:single=。" QudL10nScoped="true" />
+  <string Context="Confusion Unaffected MessageLog" ID="Your attack does not affect =object.the.name:withTitles=." Value="你的攻击对=object.name:withTitles=无效。" QudL10nScoped="true" />
+  <string Context="Confusion Resist MessageLog" ID="=subject.Does:resist:withTitles= being confused." Value="=subject.name:withTitles=抵抗了混乱效果。" QudL10nScoped="true" />
+  <string Context="Proselytize Fail no tongue, telepathy failed" ID="Without a tongue, you cannot proselytize =object.the.name=, as you cannot make telepathic contact with =object.them=." Value="你没有舌头，又无法与=object.name=建立心灵联系，没法布道。" QudL10nScoped="true" />
+  <string Context="Proselytize Fail no tongue" ID="Without a tongue, you cannot proselytize =object.the.name=." Value="你没有舌头，无法向=object.name=布道。" QudL10nScoped="true" />
+  <string Context="Proselytize Fail Frozen" ID="Frozen solid, you cannot proselytize =object.the.name=." Value="你冻僵了，无法向=object.name=布道。" QudL10nScoped="true" />
+  <string Context="Spear Primary Missing" ID="You must have a spear equipped in your primary hand to use that ability." Value="你的主手必须装备长矛才能使用此能力。" QudL10nScoped="true" />
+  <string Context="Conversation Neelahind.KithAndKinExclusion" ID="I'm afraid that well is poisoned due to your false accusation: =thiefName= isn't the culprit." Value="恐怕这条路已经走不通了。你先前的指控有误，=thiefName=并非窃贼。" QudL10nScoped="true" />
+  <string Context="Conversation Neelahind.KithAndKinAccusation.Text" ID="Oh. Yes, this does indicate that some kind of =motiveInfluence= transpired, and =thiefName= was trying to hide it.&#10;&#10;So what you're saying is...." Value="嗯，看来确实发生过与=motiveInfluence=有关的事，而且=thiefName=想把它瞒下来。&#10;&#10;所以你的意思是……" QudL10nScoped="true" />
+  <string Context="Conversation Neelahind.KithAndKinAccusation.KithAndKinFinaleChoice.Text" ID="That's right. By concealing =allInfluence=, it was =thiefName= who stole Kindrish!" Value="对。隐瞒与=allInfluence=有关的事、偷走金德里什的，就是=thiefName=！" QudL10nScoped="true" />
+</strings>
