@@ -8,17 +8,21 @@
 
 打开 [Package Qud mod](https://github.com/hallelujahjeff/qud-zh-workshop/actions/workflows/package-mod.yml)，点击 **Run workflow**。在 **Use workflow from** 保持 `main`，在 **Mod source branch** 选择 `main` 或 `Diaspora`。运行成功后，在该次运行的 **Artifacts** 下载 `Coq_zh_Ehekatl-分支名-v版本号-提交号.zip`。解压后可将 `Coq_zh_Ehekatl` 文件夹放进游戏的用户 `Mods` 目录进行本地测试。
 
-## 记录已发布版本
+## 自动记录发布版本
 
-打包脚本按分支读取已有发布 Tag。它在最高版本的最后一段加 1，并把版本写进 ZIP 内的 `manifest.json`。首次没有该分支的发布 Tag 时，直接使用仓库模板的版本。多次打包可以生成同一个候选版本，ZIP 文件名里的提交号用于区分内容。
+跟版时更新当前分支的 [steam-build.json](../.github/steam-build.json)。`main` 对应 Steam 的 `lang-experimental`，`Diaspora` 对应 `diaspora`。记录实际适配的游戏版本和 Build ID。打包和发布都读取打包源提交的记录，发布时无需另填 Build ID。
 
-确认发布并核验下载后，从该包对应的 Actions 运行摘要复制 **Source commit** 和 **Tag after release**，在仓库执行 `git tag -a <Tag> <源提交> -m "Release <版本>"`，再用 `git push origin refs/tags/<Tag>` 推送。两个分支的 Tag 格式见 [AGENTS.md](../AGENTS.md)。
+在 `main` 运行 [Publish Qud mod to Steam Workshop](https://github.com/hallelujahjeff/qud-zh-workshop/actions/workflows/publish-workshop.yml)，选择分支和已验收的候选包，填写更新说明。Steam 确认上传后，独立的 `tag` 作业给候选包源提交打 Tag，例如 `main-v0.262.22-build26307554` 或 `Diaspora-v0.263.5-build27337507`。仍需核对工坊下发的文件。
+
+打包会同时识别旧 Tag 和新 Tag，按分支取最高补丁版本的末段加 1。首次没有 Tag 时使用模板版本。多个候选包可能同版，发布前会拦截已发布或更低的版本。若上传成功后仅打 Tag 失败，在 Actions 中选择 **Re-run failed jobs**。已有 Tag 不会被改写。
 
 ## 本地测试
 
 先备份用户目录中的同名模组，再将候选 ZIP 解压，把整个 `Coq_zh_Ehekatl/` 复制到用户目录的 `Mods` 文件夹。核对 `manifest.json` 的模组 ID 和版本，以及 `workshop.json` 中的工坊 ID。关闭游戏后替换文件，启动目标游戏版本并启用本模组，在游戏内验证改动。
 
-## 上传现有工坊条目
+## 备用方式：游戏内上传现有工坊条目
+
+通过游戏内上传器发布时，需自行核实下发内容，并按上述格式给对应源码提交补打 Tag。
 
 从已登录的 Steam 客户端启动游戏，在标题主菜单按 `M`，或打开「模组工具包／Modding Toolkit」，选择「创意工坊上传器／Workshop Uploader」。选中本地汉化模组，确认它指向现有条目，再填写更新说明并上传。更新现有条目时不要创建新的工坊 ID。上传后在 Steam 页面核对版本、预览图和可见性。[Freehold Games 上传指南](https://freehold.atlassian.net/wiki/spaces/CQP/pages/25362434/) · [Steamworks 内容目录说明](https://partner.steamgames.com/doc/api/ISteamUGC#SetItemContent)
 
