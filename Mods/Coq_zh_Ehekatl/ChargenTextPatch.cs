@@ -30,14 +30,17 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
     // 2.0.213 角色创建里写死在代码里、不走字符串表的英文。
 
-    // 移动方式页（QudLocomotionModule.GetChargenInfo）：第一行 "Base move speed N" 写死英文；
-    // 每行的项目符号写死成 (char)249 "ù"，其他角色创建页早已改用 =glyph:ChargenBullet=（TextConstants.xml 里是 "∙"），
-    // 中文字体会把 ù 原样画成字母，这里换成同一个符号。
+    // 213.22 的移动方式页已使用原生译文和 =glyph:ChargenBullet=。
+    // 仅为 213.20 的硬编码英文和项目符号 ù 保留回退。
     [HarmonyPatch(typeof(QudLocomotionModule), nameof(QudLocomotionModule.GetChargenInfo))]
     internal static class ChargenLocomotionSpeedPatch
     {
         private const string StockBullet = "{{c|ù}} ";
         private const string Bullet = "{{c|∙}} ";
+
+        private static bool Prepare(System.Reflection.MethodBase original)
+            => original == null || PatchProcessor.GetOriginalInstructions(original)
+                .Exists(op => op.LoadsConstant(StockBullet + "Base move speed "));
 
         private static void Postfix(Locomotion Locomotion, List<string> __result)
         {

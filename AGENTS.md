@@ -36,7 +36,8 @@ Steam 游戏 App ID 为 `333640`。Diaspora 汉化的工坊条目 ID 为 `385372
 
 | 用途 | Steam 分支 | 游戏版本 | Steam Build ID | Assembly-CSharp.dll SHA-1 | 模组与验收状态 |
 | --- | --- | --- | --- | --- | --- |
-| 当前本地适配 | `diaspora`（Windows） | `2.0.213.20` | `27305482` | `e17dc3f744a1e334f611fdafb3250356a3212bfb` | 基于 `7fbf36d` 的适配候选。已验证 Harmony 注入、新版译文查找及元素伤害说明渲染。完整交互回归待验收，适配尚未发布。 |
-| 本轮 Diff 基线 | `diaspora`（Windows） | `2.0.213.19` | `27268110` | `721297cd8365cb6668cbf841c5684e26c837a6e7` | 新旧 DLL 和 XML 比对基线。 |
+| 当前本地适配 | `diaspora`（Windows） | `2.0.213.22` | `27337507` | `cd9b7e4a5a46c0226681920981199edb6918e6b5` | 基于 `ef14b41` 的本地测试版 `0.263.5`，已装入用户 Mods，81 个文件校验一致。游戏自带 Roslyn 编译通过，离线核对了 1,460 个 Harmony 目标、30 个跟版文本键、属性初始化及 [#14 扫描标签](https://github.com/hallelujahjeff/qud-zh-workshop/issues/14)。不补偿旧存档的历史属性。游戏内验收和发布待定。 |
+| 工坊版及本轮 Diff 基线 | `diaspora`（Windows） | `2.0.213.20` | `27305482` | `e17dc3f744a1e334f611fdafb3250356a3212bfb` | 工坊 `0.263.4`，对应 [diaspora-v0.263.4](https://github.com/hallelujahjeff/qud-zh-workshop/tree/diaspora-v0.263.4)（`ef14b41`）。本轮候选在此构建离线核对了 1,462 个 Harmony 目标。 |
+| 历史基线 | `diaspora`（Windows） | `2.0.213.19` | `27268110` | `721297cd8365cb6668cbf841c5684e26c837a6e7` | 升至 2.0.213.20 前的对照版本。 |
 
-版本差异见 [Issue #15](https://github.com/hallelujahjeff/qud-zh-workshop/issues/15)。
+2.0.213.22 的移动方式和失窃案嫌疑人姓名已使用原生翻译，两个旧挂钩只在旧版启用。游戏内验收重点包括角色创建、交易修理与充能、失窃案指控与结案、制造日志与伤害来源、进食提示、跳井与坠落，以及元素伤害概率。2.0.213.19 至 2.0.213.20 的历史差异见 [Issue #15](https://github.com/hallelujahjeff/qud-zh-workshop/issues/15)。

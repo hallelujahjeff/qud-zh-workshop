@@ -975,6 +975,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal readonly int CallerToken;
         internal readonly int DestinationToken;
         internal readonly int Offset;
+        internal readonly int PreviousOffset;
         internal readonly int Argument;
         internal readonly bool Uniform;
         internal readonly string Caller;
@@ -984,11 +985,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal int MatchOrdinal;
 
         internal FixedNoticeRule(int callerToken, int destinationToken, int offset, int argument, bool uniform,
-            string caller, string site, string text)
+            string caller, string site, string text, int previousOffset = -1)
         {
             CallerToken = callerToken;
             DestinationToken = destinationToken;
             Offset = offset;
+            PreviousOffset = previousOffset;
             Argument = argument;
             Uniform = uniform;
             Caller = caller;
@@ -1062,6 +1064,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 {
                     var matches = Matches(code, rule).ToArray();
                     int ordinal = Array.FindIndex(matches, index => offsets[index] == rule.Offset);
+                    if (ordinal < 0 && matches.Length == 1 && offsets[matches[0]] == rule.PreviousOffset)
+                        ordinal = 0;
                     if (ordinal < 0)
                         Rejected[rule.Site] = matches.Length == 0 ? "stack" : "offset";
                     else if (matches.Length > 1 && !CoversAllMatches(group, rule, matches.Select(index => offsets[index])))
@@ -9948,7 +9952,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             new FixedNoticeRule(100706363, 100683805, 227, 0, true, "XRL.World.Parts.SpawningEggSac::tickEgg", "PANEL-06009D28-00E3", "The svardym egg hatches."),
             new FixedNoticeRule(100706827, 100683805, 513, 0, true, "XRL.World.Parts.CyberneticsMedassistModule::AttemptMedicalAssistance", "PANEL-06009F01-0201", "The injection fails."),
             new FixedNoticeRule(100706827, 100683805, 700, 0, true, "XRL.World.Parts.CyberneticsMedassistModule::AttemptMedicalAssistance", "PANEL-06009F01-02BC", "The injection fails."),
-            new FixedNoticeRule(100707491, 100721898, 830, 0, true, "XRL.World.Parts.Food::HandleEvent", "PANEL-0600A196-03B0", "Ugh, you feel sick."),
+            new FixedNoticeRule(100707491, 100721898, 0x336, 0, true, "XRL.World.Parts.Food::HandleEvent", "PANEL-0600A196-03B0", "Ugh, you feel sick.", previousOffset: 0x33E),
             new FixedNoticeRule(100707536, 100683834, 185, 1, true, "XRL.World.Parts.RefreshCooldownsOnEat::FireEvent", "PANEL-0600A1C3-00B9", "{{rules|All your mental cooldowns are refreshed.}}"),
             new FixedNoticeRule(100707550, 100721898, 348, 0, true, "XRL.World.Parts.TeleportOnEat::FireEvent", "PANEL-0600A1D1-015C", "You are transported!"),
             new FixedNoticeRule(100707702, 100721898, 225, 0, true, "XRL.World.Parts.DeathGate::FireEvent", "PANEL-0600A269-00E1", "The gates swing wide."),
@@ -15193,9 +15197,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             int[] sites = Enumerable.Range(0, Math.Max(0, code.Count - 3))
                 .Where(i => code[i].LoadsConstant("elementaltype") && code[i + 1].IsLdloc()
                     && code[i + 2].LoadsConstant(0) && code[i + 3].Calls(bind)).ToArray();
-            if (chanceCall + 2 >= code.Count || !code[chanceCall + 1].LoadsConstant(100)
-                || (code[chanceCall + 2].opcode != OpCodes.Blt && code[chanceCall + 2].opcode != OpCodes.Blt_S)
-                || sites.Length != 1 || sites[0] <= chanceCall + 2)
+            // 213.22 also saves the chance for the stock English comparison.
+            int threshold = chanceCall + 1;
+            if (threshold + 1 < code.Count && code[threshold].IsStloc() && code[threshold + 1].IsLdloc()
+                && code[threshold].LocalIndex() == code[threshold + 1].LocalIndex())
+                threshold += 2;
+            if (threshold + 1 >= code.Count || !code[threshold].LoadsConstant(100)
+                || (code[threshold + 1].opcode != OpCodes.Blt && code[threshold + 1].opcode != OpCodes.Blt_S)
+                || sites.Length != 1 || sites[0] <= threshold + 1)
                 return PatchHealth.Fail(code, nameof(ElementalWeaponDescriptionPatch), original, "native chance or element anchor");
 
             // The stock branch consumes the effective chance without passing it to the translated template.
@@ -17459,13 +17468,19 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
-    [HarmonyPatch(typeof(KithAndKinAccusation), nameof(KithAndKinAccusation.HandleEvent), typeof(PrepareTextEvent))]
+    [HarmonyPatch]
     internal static class InvestigationAccusationArchivePatch
     {
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(KithAndKinAccusation), nameof(KithAndKinAccusation.HandleEvent), new[] { typeof(PrepareTextEvent) });
+            yield return AccessTools.DeclaredMethod(typeof(KithAndKinFinale), nameof(KithAndKinFinale.HandleEvent), new[] { typeof(PrepareTextEvent) });
+        }
+
         private static string Pair(string source, string first, string second)
             => QuestText.IsChinese ? InvestigationInfluenceText.Pair(first, second) : source;
 
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var code = instructions.ToList();
             var setter = AccessTools.DeclaredMethod(typeof(ReplaceBuilder), nameof(ReplaceBuilder.SetArgument),
@@ -17474,17 +17489,19 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var motive = AccessTools.DeclaredPropertyGetter(typeof(IKithAndKinPart), "MotiveInfluence");
             int first = code.FindIndex(op => op.Calls(circumstances));
             int second = code.FindIndex(op => op.Calls(motive));
-            int all = code.FindIndex(op => op.LoadsConstant("all.influence"));
-            int one = code.FindIndex(op => op.LoadsConstant("motive.influence"));
-            bool ArgumentAt(int i) => i >= 0 && i + 3 < code.Count && code[i + 1].IsLdloc()
-                && code[i + 2].LoadsConstant(0) && code[i + 3].Calls(setter);
-            if (first < 0 || first + 1 >= second || second + 1 >= all || all >= one
-                || !ArgumentAt(all) || !ArgumentAt(one)
+            int[] Arguments(string current, string previous, int local)
+                => Enumerable.Range(0, Math.Max(0, code.Count - 3))
+                    .Where(i => (code[i].LoadsConstant(current) || code[i].LoadsConstant(previous))
+                        && code[i + 1].IsLdloc() && code[i + 1].LocalIndex() == local
+                        && code[i + 2].LoadsConstant(0) && code[i + 3].Calls(setter)).ToArray();
+            var all = Arguments("allInfluence", "all.influence", 2);
+            var one = Arguments("motiveInfluence", "motive.influence", 1);
+            if (all.Length != 1 || one.Length != 1 || first < 0 || first + 1 >= second || second + 1 >= all[0] || all[0] >= one[0]
                 || code[first + 1].opcode != OpCodes.Stloc_0 || code[second + 1].opcode != OpCodes.Stloc_1)
-                return code;
+                return PatchHealth.Fail(code, nameof(InvestigationAccusationArchivePatch), original, "influence arguments");
 
-            code.Insert(one + 2, CodeInstruction.Call(typeof(InvestigationInfluenceText), nameof(InvestigationInfluenceText.Display)));
-            code.InsertRange(all + 2, new[] { CodeInstruction.LoadLocal(0), CodeInstruction.LoadLocal(1),
+            code.Insert(one[0] + 2, CodeInstruction.Call(typeof(InvestigationInfluenceText), nameof(InvestigationInfluenceText.Display)));
+            code.InsertRange(all[0] + 2, new[] { CodeInstruction.LoadLocal(0), CodeInstruction.LoadLocal(1),
                 CodeInstruction.Call(typeof(InvestigationAccusationArchivePatch), nameof(Pair)) });
             return code;
         }
@@ -23108,13 +23125,28 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var code = instructions.ToList();
             bool jump = original.Name == nameof(StairsDown.HandleEvent);
             var field = AccessTools.DeclaredField(typeof(StairsDown), jump ? nameof(StairsDown.JumpPrompt) : nameof(StairsDown.PullMessage));
-            var sink = jump ? AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.WarnYesNoCancel))
+            var translate = CodeInstruction.Call(typeof(ShaftDisplayPatch), jump ? nameof(JumpText) : nameof(FallText));
+            // 213.22 resolves the zone fallback, then binds the subject and object to the template.
+            var start = AccessTools.DeclaredMethod(typeof(GameText), nameof(GameText.StartReplace), new[] { typeof(string) });
+            var emit = AccessTools.DeclaredMethod(typeof(ReplaceBuilder), nameof(ReplaceBuilder.EmitPlayerMessage), new[] { typeof(char) });
+            var warn = AccessTools.DeclaredMethod(typeof(Popup), nameof(Popup.WarnYesNoCancel));
+            int[] templates = Enumerable.Range(1, Math.Max(0, code.Count - 1)).Where(i => code[i].Calls(start)
+                && (jump ? code[i - 1].IsLdloc() : code[i - 1].LoadsField(field))
+                && code.Skip(i + 1).Take(13).Any(op => op.Calls(jump ? warn : emit))).ToArray();
+            if (templates.Length == 1)
+            {
+                int site = templates[0];
+                code.Insert(site, translate.MoveLabelsFrom(code[site]));
+                return code;
+            }
+            var sink = jump ? warn
                 : AccessTools.DeclaredMethod(typeof(IComponent<GameObject>), nameof(IComponent<GameObject>.AddPlayerMessage),
                     new[] { typeof(string), typeof(string), typeof(bool) });
             int[] sites = Enumerable.Range(0, code.Count - 1).Where(i => code[i].LoadsField(field)
                 && PlaceNameGenerationPatch.Unlabelled(code[i + 1]) && code.Skip(i + 1).Take(jump ? 4 : 3).Any(op => op.Calls(sink))).ToArray();
-            if (sites.Length == 1)
-                code.Insert(sites[0] + 1, CodeInstruction.Call(typeof(ShaftDisplayPatch), jump ? nameof(JumpText) : nameof(FallText)));
+            if (sites.Length != 1 || templates.Length != 0)
+                return PatchHealth.Fail(code, nameof(ShaftDisplayPatch), original, "shaft message");
+            code.Insert(sites[0] + 1, translate);
             return code;
         }
     }
@@ -26266,9 +26298,43 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
+    // Mono runs Statistic's static constructor when Harmony compiles the first target.
+    // Its lookup tables must be built after the initial statistic blueprint load.
+    internal static class StatisticPatchTiming
+    {
+        internal static bool Prepare(Harmony harmony, Type patch)
+        {
+            if (ModManager.Initialized)
+                return true;
+
+            // Keep the mod's Harmony owner so normal unloading removes these patches too.
+            ModManager.AfterInitialize += Install;
+            return false;
+
+            void Install()
+            {
+                ModManager.AfterInitialize -= Install;
+                try
+                {
+                    harmony.CreateClassProcessor(patch).Patch();
+                }
+                catch (Exception error)
+                {
+                    lock (PatchHealth.Rejected)
+                        PatchHealth.Rejected[patch.Name] = error.ToString();
+                    MetricsManager.LogError(patch.Name, error);
+                }
+            }
+        }
+    }
+
     [HarmonyPatch]
     internal static class FactoryAndStatisticsDisplayPatch
     {
+        [HarmonyPrepare]
+        private static bool Prepare(Harmony harmony)
+            => StatisticPatchTiming.Prepare(harmony, typeof(FactoryAndStatisticsDisplayPatch));
+
         private static readonly MethodInfo AppendText = AccessTools.DeclaredMethod(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(string) });
         private static readonly MethodInfo AppendInt = AccessTools.DeclaredMethod(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(int) });
         private static readonly MethodInfo AppendChar = AccessTools.DeclaredMethod(typeof(TextBuilder), nameof(TextBuilder.Append), new[] { typeof(char) });
@@ -31986,6 +32052,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                         translated = configured;
                         break;
                     }
+            // The bio style normally maps Operational to Healthy. This label describes an ability.
+            if (part is Engulfing && name == "Engulfing" && style == "bio"
+                && value == IActivePart.GetStatusName(ActivePartStatus.Operational))
+                value = ClassicInterfaceText.Find("QudL10n.ItemEquipment.Device.StatusState.Engulfing", "Operational") ?? value;
             string shown = StyledStatus.Format(translated == null ? name : NativeParameterReplacers.TextOrEmpty(translated),
                 value, style);
             return shown;
@@ -33174,7 +33244,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal static string DamageCause(string original)
             => original != null && Causes.TryGetValue(original, out string cause) ? cause : null;
 
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
+        private static string Source(string source, FabricateFromSelf part)
+            => QuestText.IsChinese && !string.IsNullOrEmpty(part.FabricateAlternateSource) ? Material(part, source) : source;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator, MethodBase original)
         {
             var code = instructions.ToList();
             var assertion = AccessTools.DeclaredMethod(typeof(Strings), nameof(Strings.AssertLocalizationMatch),
@@ -33186,15 +33259,28 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             int sample = logCall > 0 ? code.FindLastIndex(logCall - 1, op => IsGetter(op, "get_Sample")) : -1;
             int longSource = code.FindIndex(op => IsGetter(op, "get_UseFabricateSource"));
             int shortSource = code.FindIndex(op => IsGetter(op, "get_UseFabricateSourceShort"));
-            if (logCall < 3 || logCall >= shortSource || damage <= shortSource || sample < 0 || longSource < sample || longSource >= logCall
-                || !code[logCall - 3].Calls(assertion) || !code[damage - 1].Calls(assertion)
-                || new[] { logCall - 2, damage, sample + 1, longSource + 1, shortSource + 1 }.Any(i => !PlaceNameGenerationPatch.Unlabelled(code[i])))
-                return code;
-            var product = generator.DeclareLocal(typeof(GameObject));
+            if (longSource < 0 || shortSource <= longSource || damage <= shortSource || !code[damage - 1].Calls(assertion)
+                || new[] { damage, longSource + 1, shortSource + 1 }.Any(i => !PlaceNameGenerationPatch.Unlabelled(code[i])))
+                return PatchHealth.Fail(code, nameof(FabricationNoticePatch), original, "fabrication material or damage");
+
+            // 213.22 emits the localized message directly with the created object already bound.
+            var emit = AccessTools.DeclaredMethod(typeof(ReplaceBuilder), nameof(ReplaceBuilder.EmitPlayerMessage), new[] { typeof(char) });
+            bool native = code.Skip(longSource + 1).Take(shortSource - longSource - 1).Count(op => op.Calls(emit)) == 1;
+            if (!native && (logCall < 3 || logCall >= shortSource || sample < 0 || longSource < sample || longSource >= logCall
+                || !code[logCall - 3].Calls(assertion) || !PlaceNameGenerationPatch.Unlabelled(code[logCall - 2])
+                || !PlaceNameGenerationPatch.Unlabelled(code[sample + 1])))
+                return PatchHealth.Fail(code, nameof(FabricationNoticePatch), original, "fabrication log");
             var material = generator.DeclareLocal(typeof(string));
             code.InsertRange(damage, new[] { CodeInstruction.LoadArgument(0), new CodeInstruction(OpCodes.Ldloc, material),
                 CodeInstruction.Call(typeof(FabricationNoticePatch), nameof(BindDamage)) });
             Capture(shortSource, material);
+            if (native)
+            {
+                code.InsertRange(longSource + 1, new[] { CodeInstruction.LoadArgument(0),
+                    CodeInstruction.Call(typeof(FabricationNoticePatch), nameof(Source)) });
+                return code;
+            }
+            var product = generator.DeclareLocal(typeof(GameObject));
             code.InsertRange(logCall - 2, new[] { CodeInstruction.LoadArgument(0), CodeInstruction.LoadLocal(1),
                 new CodeInstruction(OpCodes.Ldloc, product), CodeInstruction.LoadLocal(0), new CodeInstruction(OpCodes.Ldloc, material),
                 CodeInstruction.Call(typeof(FabricationNoticePatch), nameof(Present)) });
@@ -36424,6 +36510,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         new[] { typeof(TextBuilder), typeof(string), typeof(int), typeof(bool), typeof(bool) })]
     internal static class EquipmentStatDescriptionPatch
     {
+        [HarmonyPrepare]
+        private static bool Prepare(Harmony harmony)
+            => StatisticPatchTiming.Prepare(harmony, typeof(EquipmentStatDescriptionPatch));
+
         private const string Scope = "Statistic - Stat Adjust Description Line";
         private const string Key = "=adjust.signed==percent.if:%= =stat.title=";
 
@@ -37786,6 +37876,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch(typeof(IKithAndKinPart), "ThiefName", MethodType.Getter)]
     internal static class KithAndKinSuspectNamePatch
     {
+        // 213.22 translates all four names directly in the getter.
+        private static bool Prepare(MethodBase original)
+            => original == null || !PatchProcessor.GetOriginalInstructions(original)
+                .Exists(op => op.LoadsConstant("KithAndKin Thief Name - conversations =thiefName="));
+
         private static void Postfix(ref string __result)
             => __result = ClassicInterfaceText.Find("Kith and Kin Suspect Display Name", __result) ?? __result;
     }
@@ -37830,35 +37925,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (sites.Length == 1)
                 code.Insert(sites[0] + 1, CodeInstruction.Call(typeof(KithAndKinCircumstanceDisplayPatch),
                     nameof(KithAndKinCircumstanceDisplayPatch.PresentText)));
-            return code;
-        }
-    }
-
-    [HarmonyPatch(typeof(KithAndKinFinale), nameof(KithAndKinFinale.HandleEvent), typeof(PrepareTextEvent))]
-    internal static class KithAndKinFinaleInfluenceArchivePatch
-    {
-        private static string Pair(string first, string conjunction, string second)
-            => QuestText.IsChinese ? InvestigationInfluenceText.Pair(first, second) : string.Concat(first, conjunction, second);
-
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
-        {
-            var code = instructions.ToList();
-            var concat = AccessTools.DeclaredMethod(typeof(string), nameof(string.Concat), new[] { typeof(string), typeof(string), typeof(string) });
-            var argument = AccessTools.DeclaredMethod(typeof(ReplaceBuilder), nameof(ReplaceBuilder.SetArgument),
-                new[] { typeof(string), typeof(object), typeof(bool) });
-            int[] pair = Enumerable.Range(0, code.Count - 6).Where(i => code[i].LoadsConstant(" and ")
-                && code[i + 1].opcode == OpCodes.Ldloc_1 && code[i + 2].Calls(concat) && code[i + 4].opcode == OpCodes.Ldloc_0
-                && code[i + 5].opcode == OpCodes.Stloc_2).ToArray();
-            int[] motive = Enumerable.Range(0, code.Count - 3).Where(i => code[i].LoadsConstant("motive.influence")
-                && code[i + 1].opcode == OpCodes.Ldloc_1 && code[i + 3].Calls(argument)
-                && PlaceNameGenerationPatch.Unlabelled(code[i + 2])).ToArray();
-            if (pair.Length == 1 && motive.Length == 1 && pair[0] < motive[0])
-            {
-                var display = AccessTools.DeclaredMethod(typeof(InvestigationInfluenceText), nameof(InvestigationInfluenceText.Display));
-                code.Insert(motive[0] + 2, new CodeInstruction(OpCodes.Call, display));
-                code.Insert(pair[0] + 5, new CodeInstruction(OpCodes.Call, display));
-                code[pair[0] + 2].operand = AccessTools.DeclaredMethod(typeof(KithAndKinFinaleInfluenceArchivePatch), nameof(Pair));
-            }
             return code;
         }
     }
