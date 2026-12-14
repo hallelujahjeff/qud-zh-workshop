@@ -8232,7 +8232,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class MissileNoticePatch
     {
         internal const string Scope = "HallelujahJeff.QudZh.Missile";
-        private const string StockBody = "279AA7E8DC87F84110E2F80B3442F084CCC76640501349264AE8E0AC3647A612";
+        // MissileHit 的方法体指纹，按游戏运行时 GameMethods.BodyHash 实测（2.0.213.18 至 2.0.213.23 的 MissileHit 相同）。
+        private const string StockBody = "842E743195A5429FBA5FBA4968E430EAEBFA2949BEF6734C597BB2AA80E4F024";
         private const string Mental = ", but your mental attack has no effect";
 
         // Harmony aborts every later patch when a class has no target, so skip this class when its targets are gone.
