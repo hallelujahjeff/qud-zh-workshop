@@ -13,6 +13,7 @@
   <string Context="genotype.Mutated Bear.extrainfo" ID="+2 Strength" Value="+2 力量" />
   <string Context="genotype.Mutated Bear.extrainfo" ID="+1 Toughness" Value="+1 坚韧" />
   <string Context="genotype.Mutated Bear.extrainfo" ID="Strength-tilted attribute progression." Value="属性成长偏向力量" />
+  <string Context="genotype.Mutated Bear.extrainfo" ID="Can roar to knock adjacent enemies prone." Value="可用咆哮将相邻的敌人震倒在地" />
   <string Context="genotype.Mutated Bear.extrainfo" ID="+1 AV" Value="+1 护甲值（AV）" />
   <string Context="genotype.Mutated Bear.extrainfo" ID="+20 hitpoints" Value="+20 生命值" />
   <string Context="genotype.Mutated Beetle.extrainfo" ID="+2 Agility" Value="+2 敏捷" />
