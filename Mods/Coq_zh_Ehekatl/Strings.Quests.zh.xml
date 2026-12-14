@@ -8829,6 +8829,7 @@
   <string Context="QudL10n.ItemEquipment.Device.ChargeTag" ID="ComponentStatus" Value="{{y|（=component=：=status=）}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Device.ChargeTag" ID="StatusOnly" Value="{{y|（=status=）}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Device.ChargeTag" ID="capacitor" Value="电容器" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.Device.ChargeTag" ID="biocapacitor" Value="生物电容器" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Device.ChargeTag" ID="circuitry" Value="电路" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Device.ChargeTag" ID="clockwork" Value="发条机构" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Device.ChargeTag" ID="flywheel" Value="飞轮" QudL10nScoped="true" />
