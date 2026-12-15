@@ -722,9 +722,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (!QuestText.IsChinese || string.IsNullOrEmpty(name))
                 return name;
             var custom = The.Game?.BooleanGameState;
-            if (quest.QuestGiverLocationZoneID is string zone && custom != null
-                && custom.TryGetValue("ZoneNamedByPlayer_" + zone, out bool named) && named)
-                return name;
+            if (quest.QuestGiverLocationZoneID is string zone && !string.IsNullOrEmpty(zone))
+            {
+                if (custom != null && custom.TryGetValue("ZoneNamedByPlayer_" + zone, out bool named) && named)
+                    return name;
+                if (ZoneEntryNamePatch.TryRender(zone) is string rendered)
+                    return rendered == "Bey Lah"
+                        ? NativeParameterReplacers.TextOrEmpty(Strings._S("BeyLah RegionName", rendered))
+                        : rendered;
+            }
             string display = PlaceText.PresentDecorated(name);
             return NativeParameterReplacers.TextOrEmpty(display == "Bey Lah"
                 ? Strings._S("BeyLah RegionName", display) : display);
@@ -1847,6 +1853,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     using ConsoleLib.Console;
     using HarmonyLib;
     using HistoryKit;
+    using Newtonsoft.Json.Linq;
     using Qud.API;
     using Qud.UI;
     using XRL;
@@ -2051,6 +2058,43 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     return null;
                 return template.StartReplace().SetArgument("name", translated, Silent: true).ToString();
             }
+            return FlairPlace(source, state);
+        }
+
+        private static string FlairPlace(string source, Dictionary<string, string> state)
+        {
+            const string marker = "=basename=";
+            if (state == null || HistoricSpice.root is not { } spice
+                || spice["nativeTemplateReview"]?["history"]?["regions"]?["namesWithFlair"] is not JArray localized)
+                return null;
+
+            string Match(string pattern, string target)
+            {
+                if (string.IsNullOrEmpty(pattern) || string.IsNullOrEmpty(target))
+                    return null;
+                int at = pattern.IndexOf(marker, StringComparison.Ordinal);
+                if (at < 0)
+                    return null;
+                string prefix = pattern[..at];
+                string suffix = pattern[(at + marker.Length)..];
+                if ((prefix.Length == 0 && suffix.Length == 0)
+                    || source.Length <= prefix.Length + suffix.Length
+                    || !source.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                    || !source.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+                    return null;
+                string root = source.Substring(prefix.Length, source.Length - prefix.Length - suffix.Length);
+                if (!state.TryGetValue(StatePrefix + root, out string translated) || string.IsNullOrEmpty(translated))
+                    return null;
+                return target.Replace(marker, translated, StringComparison.Ordinal);
+            }
+
+            foreach (var item in localized)
+                if (Match((string)item, (string)item) is string display)
+                    return display;
+            if (spice["history"]?["regions"]?["namesWithFlair"] is JArray stock && stock.Count == localized.Count)
+                for (int i = 0; i < stock.Count; i++)
+                    if (Match((string)stock[i], (string)localized[i]) is string display)
+                        return display;
             return null;
         }
 
@@ -2206,6 +2250,25 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         internal static string Render(Zone zone)
             => NativeParameterReplacers.TextOrEmpty(NamedDisplay(The.ZoneManager, zone.ZoneID, false, false, true, true)).Replace(" ，", "，");
+
+        internal static string TryRender(string zoneId)
+        {
+            if (string.IsNullOrEmpty(zoneId) || The.Game == null || The.ZoneManager is not ZoneManager manager)
+                return null;
+            if (zoneId.IndexOf('.') < 0)
+            {
+                if (string.IsNullOrEmpty(The.Game.GetStringGameState("ZoneName_" + zoneId, null))
+                    && WorldFactory.Factory?.getWorld(zoneId) == null)
+                    return null;
+            }
+            else if (!ZoneID.Parse(zoneId, out string world, out _, out _, out _, out _, out _)
+                || (WorldFactory.Factory?.getWorld(world) == null
+                    && string.IsNullOrEmpty(The.Game.GetStringGameState("ZoneName_" + zoneId, null))
+                    && string.IsNullOrEmpty(The.Game.GetStringGameState("ZoneNameContext_" + zoneId, null))))
+                return null;
+            string display = NativeParameterReplacers.TextOrEmpty(NamedDisplay(manager, zoneId, false, false, true, true)).Replace(" ，", "，");
+            return string.IsNullOrEmpty(display) || display[0] is '，' or ',' ? null : display;
+        }
 
         internal static string NamedDisplay(ZoneManager manager, string zoneId, bool indefinite, bool definite, bool stratum, bool mutate)
         {
