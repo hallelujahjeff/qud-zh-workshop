@@ -1,0 +1,555 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mutations Lang="zh" Encoding="utf-8" Hidden="true" ExcludeFromPool="true">
+  <category Name="Physical">
+    <mutation Name="Dark Vision" DisplayName="暗视" BearerDescription="暗视者">
+      <description>
+        <p>你能在黑暗中视物。</p>
+      </description>
+      <leveltext />
+    </mutation>
+    <mutation Name="Heightened Smell" DisplayName="嗅觉敏锐" BearerDescription="嗅觉敏锐者">
+      <description>
+        <p>你的嗅觉异常敏锐。</p>
+      </description>
+      <leveltext>
+        <p>你能察觉附近的生物。探测距离取决于地形，通常最远可达<stat Name="Radius" Unit="格" />。</p>
+        <switch Name="LevelMatch">
+          <case Value="true">
+            <p>有机会辨认出探测到的附近生物。</p>
+          </case>
+          <default>
+            <p>{{rules|辨认出附近生物的概率提高}}</p>
+          </default>
+        </switch>
+      </leveltext>
+    </mutation>
+    <mutation Name="Gills" DisplayName="鳃" BearerDescription="有鳃者" />
+    <mutation Name="Infiltrate" DisplayName="潜入" BearerDescription="潜行者">
+      <description>
+        <p>你能在传送时带上其他生物。</p>
+      </description>
+      <leveltext>
+        <p>你传送到附近的一处地点，半径<stat Name="TeleportRadius" />内的所有生物都会随你一同传送。</p>
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+      </leveltext>
+    </mutation>
+    <mutation Name="Heat Absorption" DisplayName="吸热" BearerDescription="吸热者">
+      <description>
+        <p>你能吸收热量来恢复生命。</p>
+      </description>
+      <leveltext>
+        <p>免疫高温伤害</p>
+        <switch Name="HealFactor">
+          <case Value="0" />
+          <default>
+            <p>受到高温伤害时，改为恢复相当于该伤害<stat Name="HealFactor" />%的生命值。</p>
+          </default>
+        </switch>
+      </leveltext>
+    </mutation>
+    <mutation Name="Wall Climber" DisplayName="攀墙" BearerDescription="攀墙者">
+      <description>
+        <p>你能在墙壁上移动，也只能在墙壁上移动。</p>
+      </description>
+      <leveltext />
+    </mutation>
+    <mutation Name="Spider Webs" DisplayName="蛛网" BearerDescription="织网者">
+      <description />
+      <leveltext>
+        <p>你有一对能吐出黏丝的纺器。</p>
+      </leveltext>
+    </mutation>
+    <mutation Name="Frost Webs" DisplayName="霜网" BearerDescription="霜网织者">
+      <description>
+        <p>你让附近一片区域布满霜网。</p>
+        <br />
+        <statline Name="Range" DisplayName="射程" />
+        <statline Name="Area" DisplayName="范围" />
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+      </description>
+      <leveltext />
+    </mutation>
+    <mutation Name="Acid Slime Glands" DisplayName="酸液腺" BearerDescription="喷酸者">
+      <description>
+        <p>你吐出一摊腐蚀性酸液。</p>
+        <br />
+        <p>用酸性黏液覆盖这片区域。</p>
+        <statline Name="Area" DisplayName="范围" />
+        <statline Name="Range" DisplayName="射程" />
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+      </description>
+      <leveltext />
+    </mutation>
+    <mutation Name="Sticky Tongue" DisplayName="黏舌" BearerDescription="黏舌者">
+      <description>
+        <p>你用黏舌捕捉猎物。</p>
+      </description>
+      <leveltext>
+        <p>你将最近的生物拉向自己。</p>
+        <statline Name="Range" DisplayName="射程" />
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+      </leveltext>
+    </mutation>
+    <mutation Name="Spore Puff" DisplayName="孢子喷吐" BearerDescription="喷孢者">
+      <description>
+        <p>你是喷吐孢子的好手。</p>
+      </description>
+      <leveltext />
+    </mutation>
+    <mutation Name="Magnetic Pulse" DisplayName="磁脉冲" BearerDescription="发出磁脉冲者">
+      <description>
+        <p>你能发出强大的磁脉冲。</p>
+      </description>
+      <leveltext>
+        <p>蓄力一回合后，你发出一道半径为<stat Name="Range" />的脉冲，尝试吸引金属物体，包括生物身上装备的金属物品。</p>
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+      </leveltext>
+    </mutation>
+    <mutation Name="Urchin Belching" DisplayName="喷吐海胆" BearerDescription="喷吐海胆者">
+      <description>
+        <p>你能吐出各种海胆。</p>
+      </description>
+      <leveltext>
+        <p>你向附近区域吐出海胆。</p>
+        <statline Name="Amount" DisplayName="海胆数量" />
+        <statline Name="Range" DisplayName="射程" />
+        <statline Name="Radius" DisplayName="半径" />
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+      </leveltext>
+    </mutation>
+    <mutation Name="Waveform" DisplayName="波形" BearerDescription="波形疾行者">
+      <description>
+        <p>你沿波形疾冲。</p>
+      </description>
+      <leveltext>
+        <p>你朝一个方向疾冲，对沿途穿过的生物造成伤害。</p>
+        <statline Name="Range" DisplayName="射程" />
+        <statline Name="Damage" DisplayName="伤害" />
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+      </leveltext>
+    </mutation>
+    <mutation Name="Multiple Horns" DisplayName="多角" BearerDescription="多角者">
+      <description>
+        <p>你的头上长出了好几根角。</p>
+      </description>
+      <leveltext>
+        <p>近战攻击有 20% 的概率用角顶刺对手</p>
+        <statline Name="Damage" DisplayName="伤害增量" />
+        <switch Name="LevelMatch">
+          <case Value="true">
+            <p>顶刺可能导致流血</p>
+          </case>
+          <default>
+            <p>{{rules|流血豁免难度和流血强度提高}}</p>
+          </default>
+        </switch>
+        <p>+<stat Name="AV" />护甲值</p>
+        <p>无法佩戴头盔</p>
+        <p>蓄力一回合后可发起破坏性冲锋。</p>
+        <statline Name="Distance" DisplayName="冲锋距离" />
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+      </leveltext>
+    </mutation>
+    <mutation Name="Astral" DisplayName="星界" BearerDescription="星界者">
+      <description>
+        <p>你生活在另一个现实位面。</p>
+      </description>
+      <leveltext />
+    </mutation>
+    <mutation Name="Decarbonizer" DisplayName="脱碳者" BearerDescription="脱碳者">
+      <description>
+        <p>你能从活体组织中提取碳。</p>
+      </description>
+      <leveltext>
+        <p>蓄力 3 回合后射出一道光束，肢解命中的目标。</p>
+        <statline Name="BeamDistance" DisplayName="光束射程" Unit="格" />
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+      </leveltext>
+    </mutation>
+    <mutation Name="Lithifying Gaze" DisplayName="石化凝视" BearerDescription="以凝视石化者">
+      <description>
+        <p>你的凝视能将事物化为石头。</p>
+      </description>
+      <leveltext>
+        <p>你能凝视<stat Name="Range" Unit="格" />内的目标，蓄力<stat Name="Delay" />回合后将其石化。</p>
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+      </leveltext>
+    </mutation>
+    <mutation Name="Crungling Gaze" DisplayName="梦魇凝视" BearerDescription="以凝视催梦者">
+      <description>
+        <p>你的凝视能让目标陷入清醒梦。</p>
+      </description>
+      <leveltext>
+        <p>你能凝视<stat Name="Range" Unit="格" />内的目标，蓄力<stat Name="Delay" />回合后使其陷入清醒梦。</p>
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+      </leveltext>
+    </mutation>
+    <mutation Name="Liquid Font" DisplayName="液体源泉" BearerDescription="渗液者">
+      <description>
+        <p>你是分泌液体的好手。</p>
+      </description>
+      <leveltext />
+    </mutation>
+    <mutation Name="Irisdual Beam" DisplayName="虹彩对偶光束" BearerDescription="蜕射光束者">
+      <description>
+        <p>你能释放横跨光与物质全谱的强力光束。</p>
+      </description>
+      <leveltext>
+        <p>每回合向随机敌人发射<stat Name="Beams" Unit="道光束" />，持续<stat Name="Duration" Unit="回合" />
+        </p>
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+      </leveltext>
+    </mutation>
+    <mutation Name="Bilge Sphincter" DisplayName="舱底括约肌" BearerDescription="舱底括约肌者">
+      <description>
+        <p>你长有一根末端带括约肌的舱底软管，能吸取附近的液体喷向敌人，有时还会把他们击倒。</p>
+      </description>
+      <leveltext>
+        <p>力量 +6</p>
+        <p>护甲值 +1</p>
+        <p>酸抗性 +100</p>
+        <p>软体动物声望 +300</p>
+        <p>舱底括约肌可用作近战武器。</p>
+        <p>在含有至少 200 打兰液体的地格上移动时，移动速度 +50</p>
+        <p>你能将脚下的液体喷向附近一片区域。</p>
+        <statline Name="Range" DisplayName="喷射距离" />
+        <statline Name="Area" DisplayName="喷射范围" />
+        <p>喷射击倒目标的概率：力量或敏捷豁免对抗角色等级</p>
+        <statline Name="Cooldown" DisplayName="喷射冷却" Unit="回合" />
+      </leveltext>
+    </mutation>
+    <mutation Name="Crystallinity" DisplayName="晶化" BearerDescription="晶化者">
+      <description>
+        <p>你是晶体生物。</p>
+      </description>
+      <leveltext>
+        <p>护甲值 +4</p>
+        <p>电抗性 -50</p>
+        <p>有 25% 的概率折射光类攻击</p>
+        <p>制造你的非生物克隆体的效果会生成双倍数量的克隆体。</p>
+      </leveltext>
+    </mutation>
+    <mutation Name="Fear Aura" DisplayName="恐惧光环" BearerDescription="气度可怖者">
+      <description>
+        <p>你能恐吓周围的生物。</p>
+        <br />
+        <p>你使相邻生物惊恐逃窜。</p>
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+        <p>此外，你有时也会在无意中吓跑生物。</p>
+      </description>
+      <leveltext />
+    </mutation>
+    <mutation Name="Burrowing" DisplayName="穴居" BearerDescription="地下掘穴者">
+      <description>
+        <p>你能通过掘地在地下移动。</p>
+      </description>
+      <leveltext>
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+      </leveltext>
+    </mutation>
+    <mutation Name="Liquid Spitter" DisplayName="喷液" BearerDescription="喷液者">
+      <description>
+        <p>你吐出一摊<stat Name="Liquid" />。</p>
+        <br />
+        <statline Name="Area" DisplayName="范围" />
+        <statline Name="Range" DisplayName="射程" />
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+      </description>
+      <leveltext />
+    </mutation>
+    <mutation Name="Freezing Ultraray" DisplayName="冰冻超射线" BearerDescription="冻手者">
+      <description>
+        <p>你能从口中喷出寒霜。</p>
+      </description>
+      <leveltext>
+        <p>朝选定方向发射一道长<stat Name="Range" />格的寒霜射线。</p>
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+        <statline Name="Damage" DisplayName="伤害" />
+        <p>无法佩戴面部饰品</p>
+      </leveltext>
+    </mutation>
+    <mutation Name="Defensive Chromatophores" DisplayName="防御色素胞" BearerDescription="闪闪发光者">
+      <description>
+        <p>处于紧张局势时，你会闪耀夺目的光彩。</p>
+      </description>
+      <leveltext>
+        <p>闪耀期间无法行动。</p>
+        <p>使附近的敌对生物陷入混乱，效果相当于混乱等级<stat Name="ConfusionRank" />。</p>
+        <statline Name="Duration" DisplayName="持续时间" Unit="回合" />
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+      </leveltext>
+    </mutation>
+    <mutation Name="Fire Breath" DisplayName="吐火" BearerDescription="吐火者">
+      <description>
+        <p>你能喷火。</p>
+      </description>
+      <leveltext>
+        <p>向锥形区域喷火。</p>
+        <statline Name="Damage" DisplayName="伤害" />
+        <statline Name="ConeLength" DisplayName="锥形长度" Unit="格" />
+        <statline Name="ConeAngle" DisplayName="锥形角度" Unit="度" />
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+        <switch Name="LevelMatch">
+          <case Value="true" />
+          <default>
+            <p>{{rules|温度提高}}</p>
+          </default>
+        </switch>
+      </leveltext>
+    </mutation>
+    <mutation Name="Ice Breath" DisplayName="吐冰" BearerDescription="吐冰者">
+      <description>
+        <p>你能喷冰。</p>
+      </description>
+      <leveltext>
+        <p>向锥形区域喷冰。</p>
+        <statline Name="Damage" DisplayName="伤害" />
+        <statline Name="ConeLength" DisplayName="锥形长度" Unit="格" />
+        <statline Name="ConeAngle" DisplayName="锥形角度" Unit="度" />
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+        <switch Name="LevelMatch">
+          <case Value="true" />
+          <default>
+            <p>{{rules|温度降低}}</p>
+          </default>
+        </switch>
+      </leveltext>
+    </mutation>
+    <mutation Name="Normality Breath" DisplayName="吐常" BearerDescription="吐常者">
+      <description>
+        <p>你能喷出常态气体。</p>
+      </description>
+      <leveltext>
+        <p>向锥形区域喷出常态气体。</p>
+        <statline Name="ConeLength" DisplayName="锥形长度" Unit="格" />
+        <statline Name="ConeAngle" DisplayName="锥形角度" Unit="度" />
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+      </leveltext>
+    </mutation>
+    <mutation Name="Corrosive Breath" DisplayName="腐蚀吐息" BearerDescription="吐息腐蚀者">
+      <description>
+        <p>你能喷出腐蚀性气体。</p>
+      </description>
+      <leveltext>
+        <p>向锥形区域喷出腐蚀性气体。</p>
+        <statline Name="ConeLength" DisplayName="锥形长度" Unit="格" />
+        <statline Name="ConeAngle" DisplayName="锥形角度" Unit="度" />
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+      </leveltext>
+    </mutation>
+    <mutation Name="Confusing Breath" DisplayName="致乱吐息" BearerDescription="吐息致乱者">
+      <description>
+        <p>你能喷出混乱气体。</p>
+      </description>
+      <leveltext>
+        <p>向锥形区域喷出混乱气体。</p>
+        <statline Name="ConeLength" DisplayName="锥形长度" Unit="格" />
+        <statline Name="ConeAngle" DisplayName="锥形角度" Unit="度" />
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+      </leveltext>
+    </mutation>
+    <mutation Name="Stun Breath" DisplayName="致眩晕吐息" BearerDescription="吐息致眩晕者">
+      <description>
+        <p>你能喷出眩晕气体。</p>
+      </description>
+      <leveltext>
+        <p>向锥形区域喷出眩晕气体。</p>
+        <statline Name="ConeLength" DisplayName="锥形长度" Unit="格" />
+        <statline Name="ConeAngle" DisplayName="锥形角度" Unit="度" />
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+      </leveltext>
+    </mutation>
+    <mutation Name="Poison Breath" DisplayName="剧毒吐息" BearerDescription="吐息含毒者">
+      <description>
+        <p>你能喷出毒气。</p>
+      </description>
+      <leveltext>
+        <p>向锥形区域喷出毒气。</p>
+        <statline Name="ConeLength" DisplayName="锥形长度" Unit="格" />
+        <statline Name="ConeAngle" DisplayName="锥形角度" Unit="度" />
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+      </leveltext>
+    </mutation>
+    <mutation Name="Sleep Breath" DisplayName="催眠吐息" BearerDescription="吐息催眠者">
+      <description>
+        <p>你能喷出催眠气体。</p>
+      </description>
+      <leveltext>
+        <p>向锥形区域喷出催眠气体。</p>
+        <statline Name="ConeLength" DisplayName="锥形长度" Unit="格" />
+        <statline Name="ConeAngle" DisplayName="锥形角度" Unit="度" />
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+      </leveltext>
+    </mutation>
+    <mutation Name="Plasma Emission" DisplayName="等离子喷射" BearerDescription="喷出等离子者">
+      <description>
+        <p>你在周围释放一股<stat Name="GasName" />。</p>
+      </description>
+      <leveltext>
+        <p>持续释放气体<stat Name="Duration" />
+        </p>
+        <switch Name="LevelMatch">
+          <case Value="raise">
+            <p>{{rules|提高<stat Name="LevelEffectDescription" />}}</p>
+          </case>
+          <case Value="lower">
+            <p>{{rules|降低<stat Name="LevelEffectDescription" />}}</p>
+          </case>
+        </switch>
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+      </leveltext>
+    </mutation>
+    <mutation Name="Poison Gas Generation" DisplayName="毒气生成" BearerDescription="喷出毒气者">
+      <description>
+        <p>你在周围释放一股<stat Name="GasName" />。</p>
+      </description>
+      <leveltext>
+        <p>持续释放气体<stat Name="Duration" />
+        </p>
+        <switch Name="LevelMatch">
+          <case Value="raise">
+            <p>{{rules|提高<stat Name="LevelEffectDescription" />}}</p>
+          </case>
+          <case Value="lower">
+            <p>{{rules|降低<stat Name="LevelEffectDescription" />}}</p>
+          </case>
+        </switch>
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+      </leveltext>
+    </mutation>
+    <mutation Name="Defoliant Generation" DisplayName="落叶剂生成" BearerDescription="喷出脱叶剂者">
+      <description>
+        <p>你在周围释放一股<stat Name="GasName" />。</p>
+      </description>
+      <leveltext>
+        <p>持续释放气体<stat Name="Duration" />
+        </p>
+        <switch Name="LevelMatch">
+          <case Value="raise">
+            <p>{{rules|提高<stat Name="LevelEffectDescription" />}}</p>
+          </case>
+          <case Value="lower">
+            <p>{{rules|降低<stat Name="LevelEffectDescription" />}}</p>
+          </case>
+        </switch>
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+      </leveltext>
+    </mutation>
+    <mutation Name="Fungicide Generation" DisplayName="杀真菌剂生成" BearerDescription="喷出杀真菌剂者">
+      <description>
+        <p>你在周围释放一股<stat Name="GasName" />。</p>
+      </description>
+      <leveltext>
+        <p>持续释放气体<stat Name="Duration" />
+        </p>
+        <switch Name="LevelMatch">
+          <case Value="raise">
+            <p>{{rules|提高<stat Name="LevelEffectDescription" />}}</p>
+          </case>
+          <case Value="lower">
+            <p>{{rules|降低<stat Name="LevelEffectDescription" />}}</p>
+          </case>
+        </switch>
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+      </leveltext>
+    </mutation>
+    <mutation Name="Confusion Gas Generation" DisplayName="混乱气体生成" BearerDescription="喷出混乱气体者">
+      <description>
+        <p>你在周围释放一股<stat Name="GasName" />。</p>
+      </description>
+      <leveltext>
+        <p>持续释放气体<stat Name="Duration" />
+        </p>
+        <switch Name="LevelMatch">
+          <case Value="raise">
+            <p>{{rules|提高<stat Name="LevelEffectDescription" />}}</p>
+          </case>
+          <case Value="lower">
+            <p>{{rules|降低<stat Name="LevelEffectDescription" />}}</p>
+          </case>
+        </switch>
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+      </leveltext>
+    </mutation>
+    <mutation Name="Normality Gas Generation" DisplayName="常态气体生成" BearerDescription="喷出常态气体者">
+      <description>
+        <p>你在周围释放一股<stat Name="GasName" />。</p>
+      </description>
+      <leveltext>
+        <p>持续释放气体<stat Name="Duration" />
+        </p>
+        <switch Name="LevelMatch">
+          <case Value="raise">
+            <p>{{rules|提高<stat Name="LevelEffectDescription" />}}</p>
+          </case>
+          <case Value="lower">
+            <p>{{rules|降低<stat Name="LevelEffectDescription" />}}</p>
+          </case>
+        </switch>
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+      </leveltext>
+    </mutation>
+    <mutation Name="Glitter Dust Generation" DisplayName="闪尘生成" BearerDescription="喷出闪尘者">
+      <description>
+        <p>你在周围释放一股<stat Name="GasName" />。</p>
+      </description>
+      <leveltext>
+        <p>持续释放气体<stat Name="Duration" />
+        </p>
+        <switch Name="LevelMatch">
+          <case Value="raise">
+            <p>{{rules|提高<stat Name="LevelEffectDescription" />}}</p>
+          </case>
+          <case Value="lower">
+            <p>{{rules|降低<stat Name="LevelEffectDescription" />}}</p>
+          </case>
+        </switch>
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+      </leveltext>
+    </mutation>
+  </category>
+  <category Name="Mental">
+    <mutation Name="Invisibility" DisplayName="隐形" BearerDescription="隐形者">
+      <description>
+        <p>别人无法看见你。</p>
+      </description>
+      <leveltext />
+    </mutation>
+    <mutation Name="Interdiction" DisplayName="禁制" BearerDescription="施禁制者">
+      <description />
+      <leveltext />
+    </mutation>
+    <mutation Name="Ley Shifting" DisplayName="地脉挪移" BearerDescription="挪移时空者">
+      <description>
+        <p>你能扭转局部区域的时空。</p>
+        <br />
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+      </description>
+      <leveltext />
+    </mutation>
+    <mutation Name="Quantum Fugue" DisplayName="量子错位" BearerDescription="量子逃逸者" />
+    <mutation Name="Reflect Shame" DisplayName="反射羞辱" BearerDescription="反射羞辱者">
+      <description>
+        <p>你能映照出附近生物羞愧的面容。</p>
+      </description>
+      <leveltext />
+    </mutation>
+    <mutation Name="Repelling Force" DisplayName="斥力场" BearerDescription="斥力者">
+      <description>
+        <p>你在周围引发一股斥力，将敌人击退。</p>
+      </description>
+      <leveltext>
+        <statline Name="Area" DisplayName="范围" />
+        <switch Name="LevelMatch">
+          <case Value="true">
+            <p>生物被推离爆发中心。</p>
+          </case>
+          <default>
+            <p>{{rules|推力提高}}</p>
+          </default>
+        </switch>
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+      </leveltext>
+    </mutation>
+  </category>
+</mutations>

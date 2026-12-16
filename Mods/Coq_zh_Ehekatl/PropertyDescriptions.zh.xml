@@ -1,0 +1,67 @@
+<?xml version='1.0' encoding='utf-8'?>
+<propertyDescriptions Lang="zh" Encoding="utf-8">
+  <propertyDescription Name="Analgesia" Load="Merge">
+    <displayName>镇痛</displayName>
+    <adjustDescription>=adjust.sign:抑制:赋予==prop.name=</adjustDescription>
+  </propertyDescription>
+  <propertyDescription Name="BioScannerEquipped" Load="Merge">
+    <displayName>生物扫描</displayName>
+    <adjustDescription>=adjust.sign:抑制:赋予==prop.name=</adjustDescription>
+  </propertyDescription>
+  <propertyDescription Name="ButcheryToolEquipped" Load="Merge">
+    <displayName>屠宰</displayName>
+    <adjustDescription>=prop.name= =adjust.signed=</adjustDescription>
+  </propertyDescription>
+  <propertyDescription Name="CarryBonus" Load="Merge">
+    <displayName>负重上限</displayName>
+    <adjustDescription>=prop.name= =adjust.signed=</adjustDescription>
+  </propertyDescription>
+  <propertyDescription Name="CyberneticsLicenses" Load="Merge">
+    <displayName>义体执照等级</displayName>
+    <adjustDescription>=prop.name= =adjust.signed=</adjustDescription>
+  </propertyDescription>
+  <propertyDescription Name="DisassembleBonus" Load="Merge">
+    <displayName>奇物拆解</displayName>
+    <adjustDescription>=prop.name= =adjust.signed=</adjustDescription>
+  </propertyDescription>
+  <propertyDescription Name="ForcefieldNullifier" Load="Merge">
+    <displayName>力场消除</displayName>
+    <adjustDescription>=adjust.sign:抑制:赋予==prop.name=</adjustDescription>
+  </propertyDescription>
+  <propertyDescription Name="Horrifying" Load="Merge">
+    <displayName>恐惧威压</displayName>
+    <adjustDescription>=adjust.sign:抑制:赋予==prop.name=</adjustDescription>
+  </propertyDescription>
+  <propertyDescription Name="InspectorEquipped" Load="Merge">
+    <displayName>奇物检视</displayName>
+    <adjustDescription>=prop.name= =adjust.signed=</adjustDescription>
+  </propertyDescription>
+  <propertyDescription Name="MentalMutationForceShift" Load="Merge">
+    <displayName>精神变异等级（不受上限限制）</displayName>
+    <adjustDescription>=prop.name= =adjust.signed=</adjustDescription>
+  </propertyDescription>
+  <propertyDescription Name="MentalMutationShift" Load="Merge">
+    <displayName>精神变异等级</displayName>
+    <adjustDescription>=prop.name= =adjust.signed=</adjustDescription>
+  </propertyDescription>
+  <propertyDescription Name="PhysicalMutationForceShift" Load="Merge">
+    <displayName>肉体变异等级（不受上限限制）</displayName>
+    <adjustDescription>=prop.name= =adjust.signed=</adjustDescription>
+  </propertyDescription>
+  <propertyDescription Name="PhysicalMutationShift" Load="Merge">
+    <displayName>肉体变异等级</displayName>
+    <adjustDescription>=prop.name= =adjust.signed=</adjustDescription>
+  </propertyDescription>
+  <propertyDescription Name="Serene" Load="Merge">
+    <displayName>冥想般的宁静</displayName>
+    <adjustDescription>=adjust.sign:抑制:赋予==prop.name=</adjustDescription>
+  </propertyDescription>
+  <propertyDescription Name="StructureScannerEquipped" Load="Merge">
+    <displayName>结构扫描</displayName>
+    <adjustDescription>=adjust.sign:抑制:赋予==prop.name=</adjustDescription>
+  </propertyDescription>
+  <propertyDescription Name="TechScannerEquipped" Load="Merge">
+    <displayName>技术扫描</displayName>
+    <adjustDescription>=adjust.sign:抑制:赋予==prop.name=</adjustDescription>
+  </propertyDescription>
+</propertyDescriptions>
