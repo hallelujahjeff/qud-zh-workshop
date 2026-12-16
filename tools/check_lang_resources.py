@@ -15,6 +15,31 @@ def strings(roots):
             if node.get('Value', node.text) is not None}
 
 
+def check_poi_labels(blueprints, roots, errors):
+    """Explicit Interesting fields bypass the usual object display name lookup."""
+    if not blueprints.is_dir():
+        return
+    scope = 'QudL10n.WorldExploration.PointOfInterest.'
+    labels = {(node.get('Context'), node.get('ID')): node.get('Value', node.text)
+              for root in roots if root.tag == 'strings' for node in root.iter('string')
+              if node.get('Context', '').startswith(scope)}
+    count = 0
+    for path in blueprints.rglob('*.xml'):
+        raw = path.read_text(encoding='utf-8-sig')
+        if 'Interesting' not in raw:
+            continue
+        # Some render glyphs use control character references forbidden in XML 1.0.
+        raw = re.sub(r'&#(?:[0-8]|1[124-9]|2[0-9]|3[01]);', '?', raw)
+        for obj in ET.fromstring(raw).iter('object'):
+            for part in obj.findall('part[@Name="Interesting"]'):
+                count += 1
+                for field in ('DisplayName', 'Explanation'):
+                    value = part.get(field)
+                    if value and not (labels.get((scope + field, value)) or '').strip():
+                        errors.append(f"Missing POI {obj.get('Name')}.{field}: {value}")
+    print(f'{count} Interesting entries checked')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('examples', type=Path, help='CoQ_Data/StreamingAssets/Base/ExampleLanguage')
@@ -27,6 +52,7 @@ def main():
     missing = required - strings(roots)
     errors = [f'Missing string {ctx}: {key}' for ctx, key in sorted(missing)]
     print(f'{len(required)} official string keys, {len(missing)} missing')
+    check_poi_labels(args.examples.parent / 'ObjectBlueprints', roots, errors)
     for resource in ('DamageTypes', 'PropertyDescriptions', 'HiddenMutations'):
         stock = ET.parse(args.examples / f'{resource}.example.xml')
         translated = ET.parse(MOD / f'{resource}.zh.xml')
