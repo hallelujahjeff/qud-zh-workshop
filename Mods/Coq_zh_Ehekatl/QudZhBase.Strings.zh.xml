@@ -33327,6 +33327,11 @@ rrk 就是 rrk。
   <string Context="QudL10n.WorldExploration.PitInspection" ID="Ground material splinters and opens onto a void." Value="地面断裂，露出下方的深渊。" QudL10nScoped="true" />
   <string Context="QudL10n.WorldExploration.PitInspection" ID="craggy ledge" Value="嶙峋的崖沿" QudL10nScoped="true" />
   <string Context="QudL10n.WorldExploration.PitInspection" ID="open air" Value="空中" QudL10nScoped="true" />
+  <string Context="QudL10n.WorldExploration.PointOfInterest.DisplayName" ID="medical bay" Value="医务室" QudL10nScoped="true" />
+  <string Context="QudL10n.WorldExploration.PointOfInterest.Explanation" ID="locked" Value="已上锁" QudL10nScoped="true" />
+  <string Context="QudL10n.WorldExploration.PointOfInterest.Reference" ID="[dromad merchant]" Value="卓玛德商人" QudL10nScoped="true" />
+  <string Context="QudL10n.WorldExploration.PointOfInterest.Reference" ID="[Wall]" Value="主机墙" QudL10nScoped="true" />
+  <string Context="QudL10n.WorldExploration.PointOfInterest.Reference" ID="=creatureRegionAdjective=商人" Value="商人" QudL10nScoped="true" />
   <string Context="QudL10n.WorldExploration.PointOfInterest" ID="nearest" Value="最近" QudL10nScoped="true" />
   <string Context="QudL10n.WorldExploration.RegionalCreature.Adjective" ID="brine" Value="卤水" QudL10nScoped="true" />
   <string Context="QudL10n.WorldExploration.RegionalCreature.Adjective" ID="canyon" Value="峡谷" QudL10nScoped="true" />

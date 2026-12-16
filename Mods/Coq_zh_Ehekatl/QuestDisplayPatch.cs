@@ -9114,9 +9114,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             // Require matching instructions and local types at every boundary before rewriting the builder.
             var locals = original.GetMethodBody().LocalVariables;
             var stock = PatchProcessor.GetOriginalInstructions(original);
-            int[] anchors = { 74, 175, 207, 437, 522, 643, 688 };
+            int[] anchors = { 74, 190, 222, 452, 554, 690, 735 };
             var insertions = new List<(int Index, CodeInstruction[] Code)>();
-            if (stock.Count == 704 && code.Count == stock.Count && locals.Count == 18
+            if (stock.Count == 751 && code.Count == stock.Count && locals.Count == 18
                 && locals[1].LocalType == typeof(TextBuilder) && locals[9].LocalType == typeof(TextBuilder)
                 && locals[10].LocalType == typeof(string) && anchors.All(i => SameWindow(code, stock, i)))
             {
@@ -9133,15 +9133,17 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                         new CodeInstruction(OpCodes.Ldarg_2), new CodeInstruction(OpCodes.Ldarg_S, (byte)4),
                         CodeInstruction.Call(typeof(NarrativeDisplayPatch), nameof(Display)) }));
 
-                At(74, new CodeInstruction(OpCodes.Ldloc_1), targetStart);
-                At(175, new CodeInstruction(OpCodes.Ldloc_1), targetEnd);
-                Render(207, new CodeInstruction(OpCodes.Ldloc_1), new CodeInstruction(OpCodes.Ldc_I4_M1), new CodeInstruction(OpCodes.Ldnull));
-                At(437, new CodeInstruction(OpCodes.Ldloc_S, (byte)9), actorEnd);
-                At(522, new CodeInstruction(OpCodes.Ldloc_S, (byte)9), targetStart);
-                At(643, new CodeInstruction(OpCodes.Ldloc_S, (byte)9), targetEnd);
-                Render(688, new CodeInstruction(OpCodes.Ldloc_S, (byte)9), new CodeInstruction(OpCodes.Ldloc, actorEnd),
+                At(anchors[0], new CodeInstruction(OpCodes.Ldloc_1), targetStart);
+                At(anchors[1], new CodeInstruction(OpCodes.Ldloc_1), targetEnd);
+                Render(anchors[2], new CodeInstruction(OpCodes.Ldloc_1), new CodeInstruction(OpCodes.Ldc_I4_M1), new CodeInstruction(OpCodes.Ldnull));
+                At(anchors[3], new CodeInstruction(OpCodes.Ldloc_S, (byte)9), actorEnd);
+                At(anchors[4], new CodeInstruction(OpCodes.Ldloc_S, (byte)9), targetStart);
+                At(anchors[5], new CodeInstruction(OpCodes.Ldloc_S, (byte)9), targetEnd);
+                Render(anchors[6], new CodeInstruction(OpCodes.Ldloc_S, (byte)9), new CodeInstruction(OpCodes.Ldloc, actorEnd),
                     new CodeInstruction(OpCodes.Ldloc_S, (byte)10));
             }
+            else
+                UnityEngine.Debug.LogWarning($"[QudZh] {original.Name} translation skipped: unexpected IL layout (stock {stock.Count}, patched {code.Count}, locals {locals.Count}).");
             // Even when another mod changes the builder layout, the original call receives its original null expectation.
             insertions.Add((0, new[] { new CodeInstruction(OpCodes.Ldarga_S, (byte)expectation),
                 CodeInstruction.Call(typeof(NarrativeRoutePatch), nameof(NarrativeRoutePatch.Decode)),
@@ -9287,8 +9289,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 code.InsertRange(index, inserted);
             }
 
-            int[] anchors = { 68, 133, 140, 233, 276, 508, 593, 679, 686, 783, 839 };
-            if (stock.Count == 848 && code.Count == stock.Count && locals.Count == 24
+            int[] anchors = { 68, 148, 155, 260, 303, 535, 637, 735, 742, 851, 907 };
+            if (stock.Count == 916 && code.Count == stock.Count && locals.Count == 24
                 && locals[0].LocalType == typeof(TextBuilder) && locals[13].LocalType == typeof(TextBuilder)
                 && anchors.All(i => NarrativeDisplayPatch.SameWindow(code, stock, i)))
             {
@@ -9313,18 +9315,20 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                         new CodeInstruction(OpCodes.Ldarg_S, (byte)6), new CodeInstruction(OpCodes.Ldarg_S, (byte)8),
                         CodeInstruction.Call(typeof(NarrativeDualDisplayPatch), nameof(Display)));
 
-                Render(839, false);
-                At(783, false, indirectEnd);
-                At(686, false, indirectStart);
-                At(679, false, directEnd);
-                At(593, false, directStart);
-                At(508, false, actorEnd);
-                Render(276, true);
-                At(233, true, indirectEnd);
-                At(140, true, indirectStart);
-                At(133, true, directEnd);
-                At(68, true, directStart);
+                Render(anchors[10], false);
+                At(anchors[9], false, indirectEnd);
+                At(anchors[8], false, indirectStart);
+                At(anchors[7], false, directEnd);
+                At(anchors[6], false, directStart);
+                At(anchors[5], false, actorEnd);
+                Render(anchors[4], true);
+                At(anchors[3], true, indirectEnd);
+                At(anchors[2], true, indirectStart);
+                At(anchors[1], true, directEnd);
+                At(anchors[0], true, directStart);
             }
+            else
+                UnityEngine.Debug.LogWarning($"[QudZh] {original.Name} translation skipped: unexpected IL layout (stock {stock.Count}, patched {code.Count}, locals {locals.Count}).");
             InsertAt(0, new CodeInstruction(OpCodes.Ldarga_S, (byte)expectation),
                 CodeInstruction.Call(typeof(NarrativeRoutePatch), nameof(NarrativeRoutePatch.Decode)), new CodeInstruction(OpCodes.Stloc, route));
             return code;
@@ -9659,10 +9663,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 code[index].labels.Clear();
                 code.InsertRange(index, inserted);
             }
-            if (stock.Count == 476 && code.Count == stock.Count && locals.Count == 9
+            int[] anchors = { 88, 331, 484 };
+            if (stock.Count == 493 && code.Count == stock.Count && locals.Count == 9
                 && locals[0].LocalType == typeof(TextBuilder) && locals[2].LocalType == typeof(TextBuilder)
                 && locals[3].LocalType == typeof(string)
-                && new[] { 88, 331, 467 }.All(i => NarrativeDisplayPatch.SameWindow(code, stock, i)))
+                && anchors.All(i => NarrativeDisplayPatch.SameWindow(code, stock, i)))
             {
                 var actorEnd = generator.DeclareLocal(typeof(int));
                 void Render(int index, CodeInstruction builder, CodeInstruction subject, CodeInstruction direction)
@@ -9671,11 +9676,13 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                         new CodeInstruction(OpCodes.Ldarg_S, (byte)5), new CodeInstruction(OpCodes.Ldarg_0),
                         CodeInstruction.Call(typeof(NarrativeActorDisplayPatch), nameof(Display)));
 
-                Render(467, new CodeInstruction(OpCodes.Ldloc_2), new CodeInstruction(OpCodes.Ldloc, actorEnd), new CodeInstruction(OpCodes.Ldloc_3));
-                InsertAt(331, new CodeInstruction(OpCodes.Ldloc, route), new CodeInstruction(OpCodes.Ldloc_2),
+                Render(anchors[2], new CodeInstruction(OpCodes.Ldloc_2), new CodeInstruction(OpCodes.Ldloc, actorEnd), new CodeInstruction(OpCodes.Ldloc_3));
+                InsertAt(anchors[1], new CodeInstruction(OpCodes.Ldloc, route), new CodeInstruction(OpCodes.Ldloc_2),
                     CodeInstruction.Call(typeof(NarrativeActorDisplayPatch), nameof(Capture)), new CodeInstruction(OpCodes.Stloc, actorEnd));
-                Render(88, new CodeInstruction(OpCodes.Ldloc_0), new CodeInstruction(OpCodes.Ldc_I4_M1), new CodeInstruction(OpCodes.Ldnull));
+                Render(anchors[0], new CodeInstruction(OpCodes.Ldloc_0), new CodeInstruction(OpCodes.Ldc_I4_M1), new CodeInstruction(OpCodes.Ldnull));
             }
+            else
+                UnityEngine.Debug.LogWarning($"[QudZh] {original.Name} translation skipped: unexpected IL layout (stock {stock.Count}, patched {code.Count}, locals {locals.Count}).");
             InsertAt(0, new CodeInstruction(OpCodes.Ldarga_S, (byte)expectation),
                 CodeInstruction.Call(typeof(NarrativeRoutePatch), nameof(NarrativeRoutePatch.Decode)), new CodeInstruction(OpCodes.Stloc, route));
             return code;
@@ -24052,6 +24059,53 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 if (op.opcode == OpCodes.Ldstr && op.operand is string raw &&
                     (raw == "Open" ? openLabels.Contains(i) : PlayerTurnLabels.Scopes.ContainsKey(raw)))
                     yield return new CodeInstruction(OpCodes.Call, label);
+            }
+        }
+    }
+
+    // Localize only explicit POI labels while building the entry. The medical bay
+    // becomes a location without an Object, and the name is also used on arrival.
+    [HarmonyPatch(typeof(Interesting), nameof(Interesting.HandleEvent), new[] { typeof(GetPointsOfInterestEvent) })]
+    internal static class InterestingLabelPatch
+    {
+        private const string Scope = "QudL10n.WorldExploration.PointOfInterest.";
+
+        private static string Name(string value) => ClassicInterfaceText.Find(Scope + "DisplayName", value) ?? value;
+        private static string Explanation(string value) => ClassicInterfaceText.Find(Scope + "Explanation", value) ?? value;
+
+        // Only handle unresolved placeholders from these blueprints. A generated
+        // villager name or a specific mainframe panel must keep its own label.
+        private static string Reference(string value, Interesting part)
+        {
+            if (!QuestText.IsChinese)
+                return value;
+            return (part.ParentObject.Blueprint, value) switch
+            {
+                ("DromadTrader_Village0", "[dromad merchant]") or
+                ("GritGateMainframeWall" or "CrematoryMainframeWall", "[Wall]") or
+                ("Chiliad Creature Merchants", "=creatureRegionAdjective=商人")
+                    => ClassicInterfaceText.Find(Scope + "Reference", value) ?? value,
+                _ => value,
+            };
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var name = AccessTools.Field(typeof(Interesting), nameof(Interesting.DisplayName));
+            var explanation = AccessTools.Field(typeof(Interesting), nameof(Interesting.Explanation));
+            var reference = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.GetReferenceDisplayName));
+            foreach (var op in instructions)
+            {
+                yield return op;
+                if (op.LoadsField(name))
+                    yield return CodeInstruction.Call(typeof(InterestingLabelPatch), nameof(Name));
+                else if (op.LoadsField(explanation))
+                    yield return CodeInstruction.Call(typeof(InterestingLabelPatch), nameof(Explanation));
+                else if (op.Calls(reference))
+                {
+                    yield return CodeInstruction.LoadArgument(0);
+                    yield return CodeInstruction.Call(typeof(InterestingLabelPatch), nameof(Reference));
+                }
             }
         }
     }
