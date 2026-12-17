@@ -21,7 +21,7 @@
     <adjustDescription>=prop.name= =adjust.signed=</adjustDescription>
   </propertyDescription>
   <propertyDescription Name="DisassembleBonus" Load="Merge">
-    <displayName>奇物拆解</displayName>
+    <displayName>古物拆解</displayName>
     <adjustDescription>=prop.name= =adjust.signed=</adjustDescription>
   </propertyDescription>
   <propertyDescription Name="ForcefieldNullifier" Load="Merge">
@@ -33,7 +33,7 @@
     <adjustDescription>=adjust.sign:抑制:赋予==prop.name=</adjustDescription>
   </propertyDescription>
   <propertyDescription Name="InspectorEquipped" Load="Merge">
-    <displayName>奇物检视</displayName>
+    <displayName>古物检视</displayName>
     <adjustDescription>=prop.name= =adjust.signed=</adjustDescription>
   </propertyDescription>
   <propertyDescription Name="MentalMutationForceShift" Load="Merge">

@@ -175,7 +175,7 @@
         <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
       </leveltext>
     </mutation>
-    <mutation Name="Crungling Gaze" DisplayName="梦魇凝视" BearerDescription="以凝视催梦者">
+    <mutation Name="Crungling Gaze" DisplayName="蠕梦凝视" BearerDescription="以凝视催梦者">
       <description>
         <p>你的凝视能让目标陷入清醒梦。</p>
       </description>
