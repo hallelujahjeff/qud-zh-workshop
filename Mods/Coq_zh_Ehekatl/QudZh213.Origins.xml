@@ -43,10 +43,10 @@
     </opening>
   </origin>
   <origin Name="VillageDesertCanyon">
-    <displayName>沙漠峡谷村庄</displayName>
-    <title>{{W|沙漠峡谷}}&#xA;村庄</title>
+    <displayName>荒漠峡谷村庄</displayName>
+    <title>{{W|荒漠峡谷}}&#xA;村庄</title>
     <description Load="Replace">
-      <line>在沙漠峡谷的一座随机村庄开始。</line>
+      <line>在荒漠峡谷的一座随机村庄开始。</line>
       <line Section="Skill">村里有人传授荒野跋涉。</line>
       <line Section="Reputation">在马族、陆龟和藤蔓中的声望各提高 50 点。</line>
     </description>

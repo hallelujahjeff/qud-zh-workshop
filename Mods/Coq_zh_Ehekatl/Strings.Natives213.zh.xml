@@ -178,7 +178,7 @@
   <string Context="MutatedEquine GetRunningBehavior Ability Name" ID="Gallop" Value="疾驰" QudL10nScoped="true" />
   <string Context="MutatedEquine GetRunningBehavior Verb" ID="gallop" Value="疾驰" QudL10nScoped="true" />
   <string Context="MutatedEquine GetRunningBehavior DisplayName" ID="{{G|galloping}}" Value="{{G|疾驰中}}" QudL10nScoped="true" />
-  <string Context="MutatedEquine GetRunningBehavior MessageName" ID="galloping" Value="疾驰" QudL10nScoped="true" />
+  <string Context="MutatedEquine GetRunningBehavior MessageName" ID="galloping" Value="疾驰中" QudL10nScoped="true" />
   <string Context="MutatedEquine Kick NoHindWeapon" ID="You do not have anything to kick with." Value="你没有能用来踢的部位。" QudL10nScoped="true" />
   <string Context="Kick Target Picker Title" ID="Kick" Value="踢击" QudL10nScoped="true" />
   <string Context="MutatedEquine Galloping Trample Success" ID="=subject.Does:trample= =object.the.name= out of =subject.their= way." Value="=subject.name=把挡路的=object.name=踩到了一旁。" QudL10nScoped="true" />

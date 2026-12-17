@@ -1,0 +1,92 @@
+"""Check the unified glossary, visible XML text, and optional stock Worlds.xml coverage."""
+import argparse
+import csv
+import re
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MOD = ROOT / "Mods/Coq_zh_Ehekatl"
+
+
+def zone_names(path):
+    result = {}
+    for world in ET.parse(path).getroot().findall("world"):
+        for cell in world.findall("cell"):
+            for zone in cell.findall("zone"):
+                if zone.get("Name"):
+                    key = (world.get("Name"), cell.get("Name"), zone.get("Level"),
+                           zone.get("x"), zone.get("y"))
+                    assert key not in result, (path, key)
+                    result[key] = zone.get("Name")
+    return result
+
+
+def check(stock):
+    terms = {}
+    ids = set()
+    with (ROOT / "archive/术语表.csv").open(encoding="utf-8-sig", newline="") as stream:
+        for row in list(csv.reader(stream))[1:]:
+            key, category, source, target, scope, notes = row
+            assert key and key not in ids and source and target, row
+            ids.add(key)
+            for alias in source.split(" / "):
+                name = alias.casefold()
+                assert name not in terms or terms[name] == target, row
+                terms[name] = target
+
+    jacobo = 0
+    strings = {}
+    fallback = {}
+    files = [*MOD.rglob("*.xml"), *(ROOT / "archive").rglob("*.xml")]
+    # Names used as lookup keys may deliberately retain legacy translations.
+    obsolete = re.compile("谢姆|雅各布|手轨|伤害工匠|凯塞金德|拜塞斯达·苏萨|卢丽哈特|义肢机器体|北舍瓦")
+    for path in files:
+        root = ET.parse(path).getroot()
+        if MOD not in path.parents:
+            continue
+        for node in root.iter():
+            values = [node.text or "", node.tail or ""]
+            values.extend(v for k, v in node.items() if k not in {"ID", "Context", "Blueprint", "Key"})
+            for value in values:
+                match = obsolete.search(re.sub(r"\{\{[^{}|]+\||\}\}", "", value))
+                assert not match, (path, node.tag, match.group())
+            if node.tag != "string":
+                continue
+            source = node.get("ID", "")
+            context = node.get("Context", "")
+            value = node.get("Value", node.text or "").strip()
+            strings[context, source] = value
+            if context == "QudL10n.Zone.BaseName":
+                assert value == terms[source.casefold()], source
+                fallback[source] = value
+            if source.startswith("Jacobo, do you have advice for entering Bethesda Susa?"):
+                jacobo += 1
+                assert terms["jacobo"] in value, context
+
+    assert jacobo >= 10, jacobo
+    assert strings["Conversation Sparafucile.SilentGreeting.FarewellSpara.Text",
+                   "Live and drink, harm-artisan."] == "生生不息，饮水不断，杀伐之匠。"
+    assert strings["Confused Effect Conversation", "=subject.Does:don't= seem to understand you."]
+    assert strings["Confused Effect Conversation Telepathy", "=subject.The.name's:withTitles= mind is in disarray."]
+    objects = ET.parse(MOD / "QudZhBase.Objects.xml")
+    rail = objects.find(".//object[@Name='Hand Rail']/part[@Name='Render']")
+    assert rail.get("DisplayName") == "{{W|手持}}光轨枪"
+    assert any("闪 2" in v and "闪 1" in v for v in strings.values())
+    zones = zone_names(MOD / "QudZhBase.Worlds.xml")
+    assert fallback["waterlogged tunnel"] == "积水隧道"
+    if stock:
+        original = zone_names(stock)
+        missing = original.keys() - zones.keys()
+        assert not missing, sorted(missing)
+        for key, name in original.items():
+            if name in fallback:
+                assert zones[key] == fallback[name], (key, name, zones[key])
+        print(f"Covered {len(original)} named stock zones")
+    print(f"{len(ids)} terms, {len(files)} XML files, {len(fallback)} zone aliases")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--worlds", type=Path, help="Original game's StreamingAssets/Base/Worlds.xml")
+    check(parser.parse_args().worlds)

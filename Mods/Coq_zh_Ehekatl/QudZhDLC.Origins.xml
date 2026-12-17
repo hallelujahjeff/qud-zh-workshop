@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <origins Lang="zh" Encoding="utf-8" LoadPriority="-950">
   <origin Name="WildsDesertCanyon">
-    <displayName>沙漠峡谷荒野</displayName>
-    <title>{{G|沙漠峡谷}}&#xA;荒野</title>
+    <displayName>荒漠峡谷荒野</displayName>
+    <title>{{G|荒漠峡谷}}&#xA;荒野</title>
     <description Load="Replace">
-      <line>在沙漠峡谷中一座村庄附近的随机荒野开始。</line>
+      <line>在荒漠峡谷中一座村庄附近的随机荒野开始。</line>
     </description>
     <opening Load="Replace">
       <p>=month=月=day:reviewZh:afterMonth=，你在{{Y|大盐漠莫格拉伊}}遥远的边缘，穿过一片层叠的页岩。</p>

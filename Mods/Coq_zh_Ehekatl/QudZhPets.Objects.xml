@@ -4,9 +4,9 @@
 <objects Lang="zh" Encoding="utf-8" LoadPriority="-950">
   <!-- E-Ros -->
   <object Name="E-Ros" Load="MergeIfExists">
-    <part Name="Render" DisplayName="{{M|爱-洛斯}}" />
+    <part Name="Render" DisplayName="{{M|E-洛斯}}" />
     <part Name="Description" Short="天线从=pronouns.possessive=宽阔的锡质面庞上张开，角度恰好构成“爱之锥台”——现象学已经证明，这种形状能唤起灵魂、让它充满躯体——而=pronouns.possessive=表情是一册刻满沟纹的地图集，读来只有呆愣的渴慕。" />
-    <part Name="Preacher" Prefix="爱-洛斯说道：{{W|「" Postfix="」}}" Frozen="爱-洛斯被封在冰里，含糊地嘟囔着，听不清在说什么。" />
+    <part Name="Preacher" Prefix="E-洛斯说道：{{W|「" Postfix="」}}" Frozen="E-洛斯被封在冰里，含糊地嘟囔着，听不清在说什么。" />
     <tag Name="PetResponse" Value="=subject.name=喜滋滋地放出光来。" />
   </object>
   <object Name="E-Ros_LoveCudgel" Load="MergeIfExists">
@@ -59,7 +59,7 @@
     <tag Name="SpecialPetResponse" Value="{{M|弗朗齐}}说：“哇哦！这下可评得上本月最佳抚摸了！”" />
   </object>
   <object Name="Slap Stick" Load="MergeIfExists">
-    <part Name="Render" DisplayName="插科打叶" />
+    <part Name="Render" DisplayName="拍打棍" />
     <part Name="Description" Short="这片又长又锋利的叶子经过改造，专门在外交手段用尽之处接手。" />
   </object>
 
@@ -72,7 +72,7 @@
 
   <!-- Herman -->
   <object Name="Herman" Load="MergeIfExists">
-    <part Name="Render" DisplayName="{{M|胡曼}}" />
+    <part Name="Render" DisplayName="{{M|赫尔曼}}" />
     <part Name="Description" Short="这是你见过的最奇怪的探索者，鼓胀的皮肤底下似乎有东西在翻滚。=pronouns.Possessive=动作颤巍巍的，缓慢又笨拙，但至少在某种最基本的层面上还算协调。步态踉跄，面容古怪，可=pronouns.possessive=那副丑恶笑容背后的心意，却是纯粹的。" />
     <tag Name="PetResponse" Value="=subject.name=咕叽一声瘪了下去。,=subject.name=顺着=object.name=肢体的形状凹了下去。,=subject.name=满足地呻吟了一声。,=subject.name=发出一阵骇人的咕噜声。,=subject.name=在原地摇来晃去。,=subject.name=的身体从里面起伏蠕动。" />
   </object>
@@ -86,8 +86,8 @@
 
   <!-- important fish -->
   <object Name="Important Fish" Load="MergeIfExists">
-    <part Name="Render" DisplayName="{{M|重要的鱼}}" />
-    <part Name="Description" Short="气动与增氧技术把河流从河道里托了出来，让它能自行走动。钢与铬撑起玻璃外壳，活塞驱动的双腿载着里头的水中住户周游世界。在这个舒适的水族之家里，一条重要的鱼正啃着一缕取自斯维河的水草。鱼的目光与你相遇。" />
+    <part Name="Render" DisplayName="{{M|要紧的鱼}}" />
+    <part Name="Description" Short="气动与增氧技术把河流从河道里托了出来，让它能自行走动。钢与铬撑起玻璃外壳，活塞驱动的双腿载着里头的水中住户周游世界。在这个舒适的水族之家里，一条要紧的鱼正啃着一缕取自斯维河的水草。鱼的目光与你相遇。" />
     <tag Name="PetResponse" Value="=subject.name=发出一声机械化的咕噜。" />
   </object>
   <object Name="ImportantFish_MetalStruts" Load="MergeIfExists">
@@ -107,10 +107,10 @@
 
   <!-- Lorent Epsome -->
   <object Name="LorentEpsomeSummoner" Load="MergeIfExists">
-    <part Name="Render" DisplayName="{{M|洛伦特·伊普索姆，畸变幽影骑士}}" />
+    <part Name="Render" DisplayName="{{M|洛伦特·艾普索姆，畸变幽影骑士}}" />
   </object>
   <object Name="Lorent Epsome" Load="MergeIfExists">
-    <part Name="Render" DisplayName="{{M|洛伦特·伊普索姆，游侠幽影骑士}}" />
+    <part Name="Render" DisplayName="{{M|洛伦特·艾普索姆，游侠幽影骑士}}" />
     <part Name="Description" Short="一张散射光织成的网在黑暗中游移，竭力维持着单一的形态。尽管被束缚在怪物的外形里，=pronouns.possessive=形体却因数以百万计脱离原位的体素而显得柔和，它们如一阵阵新落的静电雪花般飘下。" />
     <tag Name="PetResponse" Value="=subject.name=没有实体，什么也感觉不到。" />
   </object>
