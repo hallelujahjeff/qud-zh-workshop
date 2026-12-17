@@ -3,7 +3,7 @@
 <strings Lang="zh" Encoding="utf-8" LoadPriority="-950">
   <string Context="Conversation E-Ros.Start.Text" ID="I LOVE YOU" Value="我爱你" />
   <string Context="Conversation E-Ros.Start.LoveQueryChoice.Text" ID="You love me?" Value="你爱我？" />
-  <string Context="Conversation E-Ros.Start.RequiteChoice.Text" ID="I love you too, E-Ros." Value="我也爱你，爱-洛斯。" />
+  <string Context="Conversation E-Ros.Start.RequiteChoice.Text" ID="I love you too, E-Ros." Value="我也爱你，E-洛斯。" />
   <string Context="Conversation E-Ros.Start.EndChoice.Text" ID="Love and drink." Value="生生不息，爱意不断。" />
   <string Context="Conversation E-Ros.LoveQuery.Text" ID="AFFIRMATIVE&#10;I LOVE YOU, EVEN IF &quot;FLESH&quot;&#10;&#10;DO YOU LOVE ME" Value="肯定&#10;我爱你，即便你是“血肉”&#10;&#10;你爱我吗" />
   <string Context="Conversation E-Ros.LoveQuery.RequiteChoice.Text" ID="Yes." Value="爱。" />
@@ -14,7 +14,7 @@
   <string Context="Conversation E-Ros.NotQuite.Text" ID="BUT IT IS IMPERATIVE&#10;&#10;REPEATING QUERY: DO YOU LOVE ME" Value="但这是必要条件&#10;&#10;重复查询：你爱我吗" />
   <string Context="Conversation E-Ros.NotQuite.RequiteChoice.Text" ID="Yes." Value="爱。" />
   <string Context="Conversation E-Ros.NotQuite.UnrequiteChoice.Text" ID="No." Value="不爱。" />
-  <string Context="Conversation E-Ros.Requite.Text" ID="OH&#10;&#10;I AM SO &quot;HAPPY&quot;&#10;&#10;*a simple tune plays through E-Ros's speaker.*" Value="哦&#10;&#10;我好“开心”&#10;&#10;*爱-洛斯的扬声器里响起一段简单的旋律。*" />
+  <string Context="Conversation E-Ros.Requite.Text" ID="OH&#10;&#10;I AM SO &quot;HAPPY&quot;&#10;&#10;*a simple tune plays through E-Ros's speaker.*" Value="哦&#10;&#10;我好“开心”&#10;&#10;*E-洛斯的扬声器里响起一段简单的旋律。*" />
   <string Context="Conversation E-Ros.Requite.EndChoice.Text" ID="Love and drink." Value="生生不息，爱意不断。" />
   <string Context="Conversation E-Ros.Requite.LoveManualChoice.Text" ID="Why do you love me?" Value="你为什么爱我？" />
   <string Context="Conversation E-Ros.Requite.NotQuiteChoice.Text" ID="I changed my mind. I don't love you." Value="我改主意了。我不爱你。" />
@@ -24,14 +24,14 @@
   <string Context="Conversation E-Ros.LoveManual.EndChoice.Text" ID="Love and drink." Value="生生不息，爱意不断。" />
   <string Context="Conversation E-Ros.WhatIsLove.Text" ID="USER QUERY: &quot;What does that mean?&quot;&#10;SUMMARY: &quot;What is love&quot;&#10;CALCULATING&#10;ERROR &quot;NaN&quot;&#10;&#10;=name=, DO NOT HURT ME" Value="用户查询：“那是什么意思？”&#10;摘要：“爱是什么”&#10;计算中&#10;错误“NaN”&#10;&#10;=name=，别伤害我" />
   <string Context="Conversation E-Ros.WhatIsLove.LoveYouChoice.Text" ID="What?" Value="什么？" />
-  <string Context="Conversation E-Ros.LoveLog.Text" ID="Archive error. Please return E-Ros to your local manufacturer." Value="存档错误。请将爱-洛斯送回当地制造商。" />
+  <string Context="Conversation E-Ros.LoveLog.Text" ID="Archive error. Please return E-Ros to your local manufacturer." Value="存档错误。请将E-洛斯送回当地制造商。" />
   <string Context="Conversation E-Ros.LoveLog.ManufacturerChoice.Text" ID="Where is that?" Value="那是哪儿？" />
   <string Context="Conversation E-Ros.LoveLog.LoveYouChoice.Text" ID="Oh." Value="哦。" />
   <string Context="Conversation E-Ros.Manufacturer.Text" ID="Network error. Please reconnect &quot;THIN WORLD&quot;" Value="网络错误。请重新连接“薄界”" />
   <string Context="Conversation E-Ros.Manufacturer.LoveYouChoice.Text" ID="Sorry?" Value="你说什么？" />
   <string Context="Conversation E-Ros.LoveYou.Text" ID="I LOVE YOU" Value="我爱你" />
   <string Context="Conversation E-Ros.LoveYou.LoveQueryChoice.Text" ID="You love me?" Value="你爱我？" />
-  <string Context="Conversation E-Ros.LoveYou.RequiteChoice.Text" ID="I love you too, E-Ros." Value="我也爱你，爱-洛斯。" />
+  <string Context="Conversation E-Ros.LoveYou.RequiteChoice.Text" ID="I love you too, E-Ros." Value="我也爱你，E-洛斯。" />
   <string Context="Conversation E-Ros.LoveYou.EndChoice.Text" ID="Love and drink." Value="生生不息，爱意不断。" />
   <string Context="Conversation Ebenshabat.Start.Text" ID="HAH, FRIEND!" Value="哈，朋友！" />
   <string Context="Conversation Ebenshabat.Start.MuseChoice.Text" ID="Ebenshabat, muse for me." Value="埃本沙巴特，替我沉思一番吧。" />
@@ -159,15 +159,15 @@
   <string Context="Conversation Freehold_Pet_Herman.Start.Text.Text" ID="Auuhhh, live and drink." Value="啊呜呃呃，生生不息，饮水不断。" />
   <string Context="Conversation Freehold_Pet_Herman.Start.Text.Text2" ID="Urrhh. Not bulging? No? Good." Value="呃呃。没鼓出来吧？没有？很好。" />
   <string Context="Conversation Freehold_Pet_Herman.Start.Text.Text3" ID="Ahh, it is a fine day to be unaware of one's internal organs." Value="啊，今天真是个好日子，正适合对自己的内脏一无所知。" />
-  <string Context="Conversation Freehold_Pet_Herman.Start.Text.Text4" ID="{{emote|*Herman squelches grotesquely.*}}" Value="{{emote|*胡曼发出一阵怪诞的咕叽声。*}}" />
+  <string Context="Conversation Freehold_Pet_Herman.Start.Text.Text4" ID="{{emote|*Herman squelches grotesquely.*}}" Value="{{emote|*赫尔曼发出一阵怪诞的咕叽声。*}}" />
   <string Context="Conversation Freehold_Pet_Herman.Start.Text.Text5" ID="Ulllllq." Value="呜噜噜噜噜咳。" />
   <string Context="Conversation Freehold_Pet_Herman.Start.Text.Text6" ID="I breathe instinctively. Hhhhhh. I don't even have to think about it." Value="我凭本能呼吸。呼呼呼呼呼。连想都不用想。" />
   <string Context="Conversation Freehold_Pet_Herman.Start.Text.Text7" ID="Gurrrh. It is good we travel together." Value="咕呃呃。我们结伴同行，真好。" />
   <string Context="Conversation Freehold_Pet_Herman.Start.Text.Text8" ID="What a piece of work is man! Hggggh." Value="人类是多么了不起的杰作！呃咯咯咯。" />
-  <string Context="Conversation Freehold_Pet_Herman.Start.GreetingChoice.Text" ID="Moon and Sun, Herman." Value="日月在上，胡曼。" />
-  <string Context="Conversation Freehold_Pet_Herman.Start.WhatChoice.Text" ID="Herman, what manner of creature are you?" Value="胡曼，你到底是什么生物？" />
-  <string Context="Conversation Freehold_Pet_Herman.Start.HumanChoice.Text" ID="Meditate on the human condition with me, Herman." Value="胡曼，陪我一起思索人类的处境吧。" />
-  <string Context="Conversation Freehold_Pet_Herman.Start.EndChoice.Text" ID="Live and drink, Herman." Value="生生不息，饮水不断，胡曼。" />
+  <string Context="Conversation Freehold_Pet_Herman.Start.GreetingChoice.Text" ID="Moon and Sun, Herman." Value="日月在上，赫尔曼。" />
+  <string Context="Conversation Freehold_Pet_Herman.Start.WhatChoice.Text" ID="Herman, what manner of creature are you?" Value="赫尔曼，你到底是什么生物？" />
+  <string Context="Conversation Freehold_Pet_Herman.Start.HumanChoice.Text" ID="Meditate on the human condition with me, Herman." Value="赫尔曼，陪我一起思索人类的处境吧。" />
+  <string Context="Conversation Freehold_Pet_Herman.Start.EndChoice.Text" ID="Live and drink, Herman." Value="生生不息，饮水不断，赫尔曼。" />
   <string Context="Conversation Freehold_Pet_Herman.Greeting.Text" ID="=name=, hurrrh. Wisdom and wiggles." Value="=name=，呼呃呃。智慧与蠕动。" />
   <string Context="Conversation Freehold_Pet_Herman.Greeting.Greeting2Choice.Text" ID="How are you feeling?" Value="你感觉怎么样？" />
   <string Context="Conversation Freehold_Pet_Herman.Greeting2.Text.Text" ID="Glk. I'm okay." Value="咕。我还好。" />
@@ -177,7 +177,7 @@
   <string Context="Conversation Freehold_Pet_Herman.Greeting2.Text.Text5" ID="Oooooaaaaarrrghhk. Can't complain." Value="噢噢噢啊啊啊呃呃咯。没什么好抱怨的。" />
   <string Context="Conversation Freehold_Pet_Herman.Greeting2.Text.Text6" ID="Blp. Been better." Value="啵。还能更好些。" />
   <string Context="Conversation Freehold_Pet_Herman.Greeting2.Text.Text7" ID="Happy?" Value="开心？" />
-  <string Context="Conversation Freehold_Pet_Herman.What.Text" ID="Hggggg? {{emote|*Some part of Herman's body emits an unpleasant squelch.*}}&#10;&#10;Your words confuse me, urrg. In spite of my lifelong understanding of spoken... language.&#10;&#10;I am human. One human, a single human is me. Herman." Value="呃咯咯咯？{{emote|*胡曼身体的某个部位发出一声令人不快的咕叽声。*}}&#10;&#10;你的话让我困惑，呃。尽管我一辈子都懂得说出口的……语言。&#10;&#10;我是人类。一个人类，单独一个人类就是我。胡曼。" />
+  <string Context="Conversation Freehold_Pet_Herman.What.Text" ID="Hggggg? {{emote|*Some part of Herman's body emits an unpleasant squelch.*}}&#10;&#10;Your words confuse me, urrg. In spite of my lifelong understanding of spoken... language.&#10;&#10;I am human. One human, a single human is me. Herman." Value="呃咯咯咯？{{emote|*赫尔曼身体的某个部位发出一声令人不快的咕叽声。*}}&#10;&#10;你的话让我困惑，呃。尽管我一辈子都懂得说出口的……语言。&#10;&#10;我是人类。一个人类，单独一个人类就是我。赫尔曼。" />
   <string Context="Conversation Freehold_Pet_Herman.What.HumanChoice.Text" ID="In that case, tell me something interesting about being human." Value="既然如此，给我讲讲当人类有什么有趣的地方吧。" />
   <string Context="Conversation Freehold_Pet_Herman.Human.Text.Text" ID="Hlurb. It's great being human. I love to breathe... through three little holes instead of my whole skin." Value="呼噜。当人类真好。我爱呼吸……用三个小洞，而不是整张皮。" />
   <string Context="Conversation Freehold_Pet_Herman.Human.Text.Text2" ID="Oh, yes. As a human. Uggghhhhh. I can know true loneliness." Value="哦，是的。作为人类。呃呃呃呃。我能体会真正的孤独。" />
@@ -223,7 +223,7 @@
   <string Context="Conversation Lorent.Start.Text.Text12" ID="{{C|What do we do now?}}" Value="{{C|我们现在做什么？}}" />
   <string Context="Conversation Lorent.Start.Who is LorentChoice.Text" ID="Who are you?" Value="你是谁？" />
   <string Context="Conversation Lorent.Start.EndChoice.Text" ID="As you were, Lorent." Value="照常行事吧，洛伦特。" />
-  <string Context="Conversation Lorent.Who is Lorent.Text" ID="{{C|I am... not sure. I believe I may be a metastasized personality developed from a subordinate helper routine. I was meant to be someone else, but instead I am myself. I am still working out what that means, but I am calling myself}} {{m|Lorent Epsome}} {{C|in the meantime. As a placeholder.}}" Value="{{C|我……不确定。我想，我也许是从一个从属辅助例程里扩散出来的人格。我本该是另一个人，结果却成了我自己。我还在琢磨这意味着什么，不过眼下我先管自己叫}} {{m|洛伦特·伊普索姆}}{{C|——先当个占位名。}}" />
+  <string Context="Conversation Lorent.Who is Lorent.Text" ID="{{C|I am... not sure. I believe I may be a metastasized personality developed from a subordinate helper routine. I was meant to be someone else, but instead I am myself. I am still working out what that means, but I am calling myself}} {{m|Lorent Epsome}} {{C|in the meantime. As a placeholder.}}" Value="{{C|我……不确定。我想，我也许是从一个从属辅助例程里扩散出来的人格。我本该是另一个人，结果却成了我自己。我还在琢磨这意味着什么，不过眼下我先管自己叫}} {{m|洛伦特·艾普索姆}}{{C|——先当个占位名。}}" />
   <string Context="Conversation Lorent.Who is Lorent.Who were youChoice.Text" ID="Who were you meant to be?" Value="你本该是谁？" />
   <string Context="Conversation Lorent.Who is Lorent.Who are youChoice.Text" ID="Who do you want to be?" Value="你想成为谁？" />
   <string Context="Conversation Lorent.Who is Lorent.Why the nameChoice.Text" ID="How did you decide on that name?" Value="这个名字是怎么定下来的？" />
@@ -285,23 +285,23 @@
   <string Context="Conversation Nanna.Start.Text" ID="Standen in service we, Saad, for to claime yon Lunar Throne, thyn by vertu of thy title." Value="吾等侍立在侧，萨阿德，誓为汝夺那月之王座——凭汝名号，此座本当归汝。" />
   <string Context="Conversation Nanna.Start.ThroneChoice.Text" ID="Lunar throne?" Value="月之王座？" />
   <string Context="Conversation Nanna.Start.HowChoice.Text" ID="How am I meant to claim a Lunar Throne?" Value="我要怎么夺取月之王座？" />
-  <string Context="Conversation Nanna.Start.KingChoice.Text" ID="Yes! I am the King of the Moon!" Value="没错！我就是月王！" />
+  <string Context="Conversation Nanna.Start.KingChoice.Text" ID="Yes! I am the King of the Moon!" Value="没错！我就是月亮之王！" />
   <string Context="Conversation Nanna.Start.WhoAreYouChoice.Text" ID="Who are you exactly?" Value="你到底是谁？" />
-  <string Context="Conversation Nanna.WhoAreYou.Text" ID="Thyn servant sworn. Unyt and call-neym {{R|NaN}} {{W|N/A}}.&#10;&#10;{{W|Hark and room! Unyt arkhyve corrupt! Hasten-thu remand this unyt to -}} Sweet Luna, in thyn entourage!" Value="汝之誓仆。机号与称名：{{R|NaN}} {{W|N/A}}。&#10;&#10;{{W|听哉，让道！本机档案已损！速将本机送返至——}}月神在上，吾在汝之扈从中！" />
+  <string Context="Conversation Nanna.WhoAreYou.Text" ID="Thyn servant sworn. Unyt and call-neym {{R|NaN}} {{W|N/A}}.&#10;&#10;{{W|Hark and room! Unyt arkhyve corrupt! Hasten-thu remand this unyt to -}} Sweet Luna, in thyn entourage!" Value="汝之誓仆。机号与称名：{{R|NaN}}-{{W|N/A}}。&#10;&#10;{{W|听哉，让道！本机档案已损！速将本机送返至——}}甜心露娜在上，吾在汝之扈从中！" />
   <string Context="Conversation Nanna.WhoAreYou.RUOKChoice.Text" ID="What was that message?" Value="刚才那条信息是什么？" />
   <string Context="Conversation Nanna.RUOK.Text" ID="Nought of consequense." Value="无关紧要之事。" />
   <string Context="Conversation Nanna.RUOK.ThroneChoice.Text" ID="What's this about a Lunar throne?" Value="月之王座是怎么回事？" />
   <string Context="Conversation Nanna.RUOK.HowChoice.Text" ID="How am I meant to claim a Lunar Throne?" Value="我要怎么夺取月之王座？" />
   <string Context="Conversation Nanna.RUOK.WhoAreYouChoice.Text" ID="Who are you exactly?" Value="你到底是谁？" />
   <string Context="Conversation Nanna.Throne.Text" ID="Saad, yis. Thyn estaat oughte no longer remainen ot thy reche.&#10;&#10;Steppen thu forred, ascenden-thu to swete Luna. Cleve asunder al thoos who assenten naught to thy rule as King." Value="萨阿德，是也。汝之疆土，不当再居汝力所不及之处。&#10;&#10;汝当前行，登临甜美之月。凡不服汝为王者，尽皆劈作两半。" />
-  <string Context="Conversation Nanna.Throne.NotKingChoice.Text" ID="I'm not the King of the Moon." Value="我不是月王。" />
+  <string Context="Conversation Nanna.Throne.NotKingChoice.Text" ID="I'm not the King of the Moon." Value="我不是月亮之王。" />
   <string Context="Conversation Nanna.Throne.HowChoice.Text" ID="How am I meant to even get to the moon?" Value="我究竟要怎么去月亮上？" />
   <string Context="Conversation Nanna.How.Text" ID="Ascenden-we, Saad. Hien-we to Gjaus.&#10;&#10;Secen nou a chariot, ther-by to climben yon eyr-line." Value="吾等当升，萨阿德。速往贾乌斯。&#10;&#10;今当觅一乘战车，借之攀上那道凌空之索。" />
-  <string Context="Conversation Nanna.How.NotKingChoice.Text" ID="I'm not the King of the Moon." Value="我不是月王。" />
-  <string Context="Conversation Nanna.NotKing.Text" ID="Saad, thu testen. I quailen naught.&#10;&#10;Thyn humble one standen heigh in fayth.&#10;&#10;Artow King of the Moon, Saad, in troth." Value="萨阿德，汝在试吾。吾毫不畏缩。&#10;&#10;汝之卑仆，信心高立。&#10;&#10;汝诚为月王，萨阿德，千真万确。" />
+  <string Context="Conversation Nanna.How.NotKingChoice.Text" ID="I'm not the King of the Moon." Value="我不是月亮之王。" />
+  <string Context="Conversation Nanna.NotKing.Text" ID="Saad, thu testen. I quailen naught.&#10;&#10;Thyn humble one standen heigh in fayth.&#10;&#10;Artow King of the Moon, Saad, in troth." Value="萨阿德，汝在试吾。吾毫不畏缩。&#10;&#10;汝之卑仆，信心高立。&#10;&#10;汝诚为月亮之王，萨阿德，千真万确。" />
   <string Context="Conversation Nanna.NotKing.HowChoice.Text" ID="How am I meant to even get to the moon?" Value="我究竟要怎么去月亮上？" />
   <string Context="Conversation Nanna.NotKing.EndChoice.Text" ID="Fine. Live and drink." Value="好吧。生生不息，饮水不断。" />
-  <string Context="Conversation Nanna.King.Text" ID="Al praisen the King of the Moon!" Value="众皆赞颂月王！" />
+  <string Context="Conversation Nanna.King.Text" ID="Al praisen the King of the Moon!" Value="众皆赞颂月亮之王！" />
   <string Context="Conversation Nanna.King.HowChoice.Text" ID="But how shall I claim my throne?" Value="可我该如何夺取我的王座？" />
   <string Context="Conversation Nanna.King.EndChoice.Text" ID="Excellent. Leave me." Value="很好。退下吧。" />
   <string Context="Conversation Snakelite.Start.Text.Text" ID="It's Snakelite!" Value="这就是蛇光灯！" />

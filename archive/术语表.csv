@@ -6,30 +6,30 @@ rust_wells,地点,Rust Wells,锈井,Rustwell 同指该地点时也用此译名,
 grit_gate,地点,Grit Gate,砂砾门,地图、任务、对讲机和门禁,
 golgotha,地点,Golgotha,戈尔戈萨,地图、路线说明、对讲机和任务,
 omonporch,地点,Omonporch,奥蒙波奇,地图、任务和议会剧情,旧译「奥蒙珀奇」
-bethesda_susa,地点,Bethesda Susa,贝塞斯达苏萨,地图、任务、对话和同名回溯器,旧译「拜塞斯达·苏萨」；新译不加间隔号
+bethesda_susa,地点,Bethesda Susa,贝塞斯达苏萨,地图、任务、对话和同名回溯器,旧译「拜塞斯达·苏萨」「拜塞斯达苏萨」「贝塞斯达·苏萨」；新译不加间隔号
 spindle,地点,Spindle,纺锤,奥蒙波奇的地标、任务及攀登提示,地标旧译「尖塔」「尖柱」；普通 spire 不在此条范围
-tomb_of_eaters,地点,Tomb of the Eaters,食者之墓,地图和主线任务,
-brightsheol,地点,Brightsheol,明暗界,主线对话、任务、纪事和苏丹墓铭,旧译「明冥界」「明耀冥府」「明幽」
+tomb_of_eaters,地点,Tomb of the Eaters,食者之墓,地图和主线任务；Strings.Quests.zh.xml · title,
+brightsheol,地点,Brightsheol,明暗界,主线对话、任务、纪事和苏丹墓铭,旧译「明冥界」「明耀冥府」「明幽」「布莱特希奥尔」「布莱特舍尔」
 bey_lah,地点,Bey Lah,贝拉,地图、鹿人村、任务和对话,旧译「贝拉赫」。文化用语 lah 单独处理
 six_day_stilt,地点,Six Day Stilt,六日高跷,地点名，查具体通行显示,
 mehmet,角色,Mehmet,梅赫梅特,乔帕 NPC、兴趣点和任务委托人,
-argyve,角色,Argyve,阿尔盖夫,乔帕工匠、委托人和对话,
-elder_irudad,角色,Elder Irudad,长老伊鲁达德,乔帕长者的全称、交付和砂砾门通行,旧译「伊鲁达德长者」（2026-12-10 用户改回「长老伊鲁达德」）
+argyve,角色,Argyve,阿尔盖夫,乔帕工匠、委托人和对话,旧译「阿盖夫」
+elder_irudad,角色,Elder Irudad,长老伊鲁达德,乔帕长者的全称、交付和砂砾门通行,旧译「伊鲁达德长者」「长者伊鲁达德」（2026-12-10 用户改回「长老伊鲁达德」）
 otho,角色,Otho,奥索,砂砾门管事、检视和任务对话,
-barathrum,角色,Barathrum,巴拉瑟姆,角色人名和任务,
+barathrum,角色,Barathrum,巴拉瑟姆,角色人名和任务,旧译「巴拉特鲁姆」「巴拉瑟鲁姆」
 pax_klanq,角色,Pax Klanq,帕克斯·克兰克,珊瑚之径和魔像任务的正式人名,对话可简称克兰克
-q_girl,角色,Q Girl,Q 女孩,角色名牌、对话、破译信号和攀爬装置,旧译「Q姑娘」「Q 姑娘」
+q_girl,角色,Q Girl,Q 女孩,角色名牌、对话、破译信号和攀爬装置,旧译「Q姑娘」「Q 姑娘」「Q女孩」
 asphodel,角色,Asphodel,阿斯福德尔,奥蒙波奇伯爵、对话、议会选项和结算,旧译「阿斯福德」
-sparafucile,角色,Sparafucile,斯帕拉福西莱,砂砾门枪匠和奖励枪的介绍,
+sparafucile,角色,Sparafucile,斯帕拉福西莱,砂砾门枪匠和奖励枪的介绍,旧译「斯帕拉富奇莱」「斯帕拉弗奇莱」
 ereshkigal,角色,Ereshkigal,埃列什基伽勒,砂砾门终端、对讲机和剧情,
-rodanis_y,角色,Rodanis Y,罗达尼斯·Y,砂砾门防御设备和终端选项,
+rodanis_y,角色,Rodanis Y,罗达尼斯·Y,砂砾门防御设备和终端选项,旧译「罗达尼斯 Y」
 barathrumites,派系,Barathrumites,巴拉瑟姆人,派系页、声望、任务和对话,
 mopango,派系,Mopango,莫潘戈,派系、称呼和剧情,
 mechanimists,派系,Mechanimists,机械论派,派系名和神殿；贝塞斯达苏萨相关任务及对话,成员可称机械论派信徒
 barathrumites_apprentice,头衔,apprentice,学徒,巴拉瑟姆人一级和阿尔盖夫的学徒称呼,
 barathrumites_journeyfriend,头衔,journeyfriend,旅途之友,巴拉瑟姆人二级、派系页、晋升和对话,旧译「旅伴」
 barathrumites_disciple,头衔,disciple,门徒,巴拉瑟姆人三级头衔,一般语境的 disciple 按对象确定
-barathrumites_meyvn,头衔,meyvn,梅文,巴拉瑟姆人四级头衔和称呼,首次引入时可接「也就是通晓之人」
+barathrumites_meyvn,头衔,meyvn,梅文,巴拉瑟姆人四级头衔和称呼；正文与名称对照,首次引入时可接「也就是通晓之人」
 barathrumites_delver,头衔,delver,探洞者,巴拉瑟姆人对未入会来访者的称呼,
 mopango_climber,头衔,climber,攀登者,莫潘戈对来访者的称呼,
 girshling,生物,girshling,吉尔什幼体,生物、地区变体、尸体、獠牙和纪事,旧译「吉什幼崽」「吉什幼体」
@@ -45,7 +45,7 @@ data_disk,物品,data disk,数据盘,物品名、记录信号和砂砾门交盘,
 droid_scrambler,物品,droid scrambler,机器人干扰器,阿尔盖夫任务奖励和对话,
 weirdwire_conduit,物品,Weirdwire Conduit,怪线导管,阿尔盖夫发明和任务对话,
 copper_wire,物品,copper wire,铜线,阿尔盖夫交付和收集进度，单位为英尺,
-water_ritual,系统,water ritual,水礼,对话选项、仪式提示、声望和纪事,
+water_ritual,系统,water ritual,水礼,对话选项、仪式提示、声望和纪事；正文与名称对照,
 thin_world,设定,Thin World,薄界,埃列什基伽勒与终端文本,
 thick_world,设定,Thick World,厚界,埃列什基伽勒与终端文本,
 paralyzed,状态,paralyzed,瘫痪,效果名、状态日志、飘字和行动受阻提示,旧译「麻痹」；尾刺变异的毒液品种名“麻痹毒液／麻痹型”暂沿用
@@ -53,14 +53,14 @@ armor-value,属性,Armor Value (AV),护甲值,物理防护数值、破甲与装�
 mental-armor,属性,Mental Armor (MA),心灵护甲,角色属性、灵能战斗日志和状态数值,旧译「精神护甲」
 cleaved,状态,cleaved,破甲,ShatterArmor 状态名、状态说明和飘字,旧译「护甲破损」
 psionically-cleaved,状态,psionically cleaved,灵能破甲,ShatterMentalArmor 状态名、状态说明、飘字和解除日志,旧译「灵能撕裂」「心灵护甲破损」
-cracked,状态,cracked,开裂,ShatteredArmor 状态名、装备标签和战斗提示,旧译「破裂」
+cracked,状态,cracked,开裂,ShatteredArmor 状态名、装备标签和战斗提示；护甲损伤状态与物品标签,旧译「破裂」；区别于损坏
 enclosed,状态,enclosed,被关在,围困状态标题、物体名称与设备内状态,带来源时写作「被关在…中」
 engulfed,状态,engulfed,吞没,吞没状态标题与动作受阻提示,描述玩家位置可用「被…吞在体内」
-sprint,能力,sprint / sprinting,疾跑,疾跑能力、进行中的状态和动作中止提示,
+sprint,能力,sprint / sprinting,疾跑,疾跑能力、进行中的状态和动作中止提示；正文与名称对照,
 tinkering_bits,工艺,tinkering bits,工匠零件,修理费用、拆解回收、充能和零件箱,旧译「工匠元件」；单说 bits 时作“零件”
 disassembly,工艺,disassemble / disassembly,拆解,装备交互、自动动作、逆向工程和结算,旧译「拆卸」
 recharge,工艺,recharge,充能,技能名称、物品交互、材料提示及商人服务,描述达到上限时可用「充满电」
-dram,计量单位,dram / drams,打兰,淡水、液体容积与商人报价,旧译「特拉姆」「德拉克」
+dram,计量单位,dram / drams,打兰,淡水、液体容积与商人报价；正文与名称对照,旧译「特拉姆」「德拉克」
 tinkering_schematic,工艺,schematic / schematics,图纸,数据盘中的制造和改装图纸及工匠界面,
 sultan,阵营和历史,sultan,苏丹,苏丹历史、崇拜与秘密偏好,
 freeholder,阵营和历史,freeholder,自由民,自由领成员及历史称谓,
@@ -69,7 +69,6 @@ pronoun_set,角色创建,pronoun set,代词组,角色创建、语法自定义与
 pronoun_gender,角色创建,gender,性别,角色创建、语法自定义与预设,
 item_rusted,物品状态,Rusted,锈蚀,状态、浮字、装备失败与粉化提示,叙述中可用「锈成尘土」
 item_broken,物品状态,Broken,损坏,状态、浮字与装备失败,区别于开裂
-armor_cracked,物品状态,cracked,开裂,护甲损伤状态与物品标签,区别于损坏
 deploy_mine,物品交互,Lay Mine,布设地雷,技能、布设操作及成功提示,通用方向窗口可写「选择布设位置」
 timed_bomb,物品状态,timed bomb,定时炸弹,技能、选取物品、倒计时及日志,动作用「设置」
 device_overheat,设备状态,overheat,过热,设备过载、破损反馈及右侧日志,保留设备与持有者名称
@@ -105,7 +104,7 @@ long_blades_aggressive_stance,战斗与伤害,Aggressive Stance,进攻姿态,长
 long_blades_defensive_stance,战斗与伤害,Defensive Stance,防御姿态,长刃能力、选方向、日志、对话框和浮字,沿用现有长刃能力名称；旧译「防御架势」
 long_blades_dueling_stance,战斗与伤害,Dueling Stance,决斗姿态,长刃能力、选方向、日志、对话框和浮字,沿用现有长刃能力名称；旧译「决斗架势」
 long_blades_lunge,战斗与伤害,Lunge,突刺,长刃能力、选方向、日志、对话框和浮字,沿用现有长刃能力名称
-long_blades_swipe,战斗与伤害,Swipe,挥击,长刃能力、选方向、日志、对话框和浮字,沿用现有长刃能力名称
+long_blades_swipe,战斗与伤害,Swipe,挥击,长刃能力、选方向、日志、对话框和浮字；长矛能力,沿用现有长刃能力名称；与长刃 Swipe 同名同译
 long_blades_en_garde,战斗与伤害,En Garde!,准备接招！,长刃能力、选方向、日志、对话框和浮字,旧译「准备姿势！」「摆好架势！」（2026-12-10 用户改用「准备接招！」）
 tactics_kickback,战斗与伤害,Kickback,反冲踢,战术技能及近身射击的踢退日志,沿用现有技能名称；旧译「踢退」；日志里的动词“踢退”（kick backwards）保留
 vinewafer_sheaf,物品,Vinewafer Sheaf,一叠藤皮薄饼,料理食材和随机菜名,沿用合并资源里的食材译名
@@ -128,8 +127,8 @@ character_sheet,角色界面,Character Sheet,角色面板,经典角色状态与�
 psychic_glimmer,角色属性,Psychic Glimmer,灵光,角色面板、灵能感应与相关提示,旧译灵能微光
 force-knife,装备,force knife,力场刀,武器名、制造能力及说明、装备方案、车床日志,统一旧译力刀和力场匕首
 love_tonic,药剂,love tonic / love injector,爱露,药剂成分、药效与注射器名称,物品名为爱露注射器并保留原爱露颜色
-cherub,生物与派系,Cherub / Cherubim,智天使,智天使派系、圣物匣守护者及各属性和机械变体,旧译「小天使」「基路伯」
-hexacherub,生物,Hexacherub,六相智天使,六种属性的智天使及其生物说明,旧译「六相小天使」
+cherub,生物与派系,Cherub / Cherubim,智天使,智天使派系、圣物匣守护者及各属性和机械变体；正文与名称对照,旧译「小天使」「基路伯」
+hexacherub,生物,Hexacherub,六相智天使,六种属性的智天使及其生物说明；正文与名称对照,旧译「六相小天使」
 mutated_animal,角色创建,Mutated Animal,变异动物,基因型大类,仿 Mutated Human=变异人类
 mutated_plant,角色创建,Mutated Plant,变异植物,基因型大类,
 animal_stock,角色创建,Animal Stock,动物种系,选人界面“选择种系”,GenotypeNoun stock 统一译“种系”
@@ -164,7 +163,7 @@ greybark,角色创建,Greybark,灰皮,犬、树版天职（对应 Greybeard=灰�
 wallflower,角色创建,Wallflower,壁花,花版天职（对应 Warden）,
 dew_merchant,角色创建,Dew Merchant,露商,花版天职（对应 Water Merchant=水商）,
 traitor,角色创建,Traitor,叛徒,藤版天职（对应 Watervine Farmer）,
-calling_warden,角色创建,Warden,守望者,天职、人物称号和守望者们的对话,人物称号旧译“守护者”（2026-12-10 用户定：与天职统一为“守望者”）
+calling_warden,角色创建,Warden,守望者,天职、人物称号和守望者们的对话；正文与名称对照,人物称号旧译「守护者」（2026-12-10 用户定：与天职统一为“守望者”）
 the_great_rondures_on_the_ocean_of_iber,角色创建,The Great Rondures on the Ocean of Iber,伊伯洋上的巨型浮环,种姓分组,仿“伊布尔的冰封城垒”
 rondure,设定,rondure,浮环,浮在海上的圆形城舟,rondure garboard=浮环龙骨板
 propeller,角色创建,Propeller,推进手,浮环种姓,
@@ -198,7 +197,7 @@ thick_bark,变异,Thick Bark,厚树皮,Diaspora 动植物变异,
 digestive_juices,变异,Digestive Juices,消化液,Diaspora 动植物变异,
 photosynthesis,变异,Photosynthesis,光合作用,Diaspora 动植物变异,
 tactile_pad,变异部件,tactile pad,触垫,Diaspora,
-spear,技能,Spear,长矛,Diaspora 技能,技能树
+spear,技能,Spear,长矛,Diaspora 技能,技能树；flawless crysteel spear=无瑕晶钢长矛
 spear_proficiency,技能,Spear Proficiency,长矛熟练,Diaspora 技能,
 phalanx,技能,Phalanx,方阵,Diaspora 技能,
 repel,技能,Repel,击退,Diaspora 技能,
@@ -211,7 +210,6 @@ polearm,技能,Polearm,长柄武器,Diaspora 技能,隐藏技能
 long_reach,技能,Long Reach,长距攻击,Diaspora 技能,隐藏技能
 pounce,技能,Pounce,扑击,Diaspora 技能,猫物种特性
 scrounge,技能,Scrounge,觅食,Diaspora 技能,
-spear_swipe,技能,Swipe,挥击,长矛能力,与长刃 Swipe 同名同译
 taunt,能力,Taunt,嘲弄,Diaspora 物种与物品能力,
 roar,能力,Roar,咆哮,Diaspora 物种与物品能力,
 growl,能力,Growl,低吼,Diaspora 物种与物品能力,
@@ -247,7 +245,6 @@ moon_sphinx,生物,moon sphinx,月斯芬克斯,Diaspora,
 moon_ebber,生物,moon ebber,月汐,Diaspora,浅水水母；未取“月汐水母”
 maw,物品,maw,颚套,Diaspora,iron maw=铁颚套 等
 cestus,物品,cestus,拳套,Diaspora,
-spear_2,物品,spear,长矛,Diaspora,flawless crysteel spear=无瑕晶钢长矛
 fishing_spear,物品,fishing spear,渔叉,Diaspora,
 tail_wrap,物品,tail wrap,裹尾布,Diaspora,
 tail_netting,物品,tail netting,尾网,Diaspora,
@@ -301,13 +298,13 @@ socially_repugnant,变异,Socially Repugnant,社交嫌恶,原有变异（DLC 文
 amphibious,变异,Amphibious,两栖,原有变异（DLC 文本引用）,
 multiple_legs,变异,Multiple Legs,多足,原有变异（DLC 文本引用）,旧译「多腿」
 nerve_poppy,植物,Nerve Poppy,神经罂粟,原有物品,
-girsh,生物,Girsh,吉尔什,原有生物,旧译「吉什兽」
+girsh,生物,Girsh,吉尔什,原有生物；Factions.xml · Girsh,旧译「吉什兽」
 diaspora_dlc,DLC,Diaspora,Diaspora,DLC 名称,用户 2026-12-09 定：保留英文不译
 bethsaida,人物,Bethsaida,贝赛达,吉尔什神裔、神龛、旋尸、光圈和树脂墙,旧译「贝塞斯达」「拜塞斯达」「贝塞达」；与地点贝塞斯达苏萨区分
 arconaut,职业,arconaut,探索者,天职、角色创建、人物称号和物品描述,旧译方舟手、方舟客、方舟员（2026-12-10 用户改用「探索者」；拾荒者已是修补技能 Scavenger 的译名）
-fellowship_of_wardens,派系,Fellowship of Wardens,守望者同盟,派系名、声望、天职说明、书籍和对话,旧译「守护者兄弟会」「守护者同盟」「守望者联谊会」「典狱长会」（2026-12-10 用户定：与天职「守望者」一致）
-kesehind,角色,Kesehind,凯塞欣德,角色名牌、贝拉村对话和血亲任务,旧译「何塞辛德」「凯瑟欣德」
-tzedech,角色,Tzedech,策德赫,角色名牌和贝拉村对话,旧译「察德克」
+fellowship_of_wardens,派系,Fellowship of Wardens,守望者同盟,派系名、声望、天职说明、书籍和对话；Factions.xml · Wardens,旧译「守护者兄弟会」「守护者同盟」「守望者联谊会」「典狱长会」（2026-12-10 用户定：与天职「守望者」一致）
+kesehind,角色,Kesehind,凯塞欣德,角色名牌、贝拉村对话和血亲任务；Objects.xml · Kesehind,旧译「何塞辛德」「凯瑟欣德」
+tzedech,角色,Tzedech,策德赫,角色名牌和贝拉村对话；Objects.xml · Tzedech,旧译「察德克」
 yuckwheat,作物,yuckwheat,恶麦,作物、物品、采集、烹饪、对话和纪事,旧译「苦麦」「败麦」
 humble_pie,物品,humble pie,谦卑派,食物名、成就和药贩对话,旧译「谦卑馅饼」「苦荞派」
 stat_sap,生物,stat sap,属性吸蝠,蓝图 BaseStatSap 与 Stat Sap 及其显示资源,旧译「属性汁」
@@ -443,3 +440,372 @@ scan_wind_turbine,扫描状态标签,WindTurbine,风力涡轮机,观察面板扫
 scan_windup,扫描状态标签,Windup,上弦装置,观察面板扫描,
 scan_zero_point_energy_collector,扫描状态标签,ZeroPointEnergyCollector,零点能收集器,观察面板扫描,
 scan_zone_adjust,扫描状态标签,ZoneAdjust,区域调节器,观察面板扫描,
+0lam,人物,0lam,0lam,Objects.xml · 0lam,
+1_ff,人物,1-FF,1-FF,Objects.xml · Warden 1-FF,
+agate_severance_star,人物,Agate Severance Star,玛瑙断离之星,Objects.xml · AgateSeveranceStar,旧译「阿盖特·断星」
+agolgot,人物,Agolgot,阿戈尔戈特,正文与名称对照,
+agyra,人物,Agyra,阿吉拉,Objects.xml · Agyra,
+aloysius,人物,Aloysius,阿洛伊修斯,Objects.xml · Aloysius,
+angohind,人物,Angohind,安戈欣德,Objects.xml · Angohind,
+aoyg_no_longer,人物,Aoyg-No-Longer,奥伊格-不复,Objects.xml · AoygNoLonger,
+aphir,人物,Aphir,阿菲尔,正文与名称对照,
+ari,人物,Ari,阿里,Objects.xml · Ari,
+artow,人物,Artow,阿托,PetsPack1 宠物书与对话,
+axiothea,人物,Axiothea,阿克西奥忒亚,Diaspora,
+baccata_yewtarch,人物,Baccata Yewtarch,紫杉君巴卡塔,Diaspora 文本（沿用工坊）,
+bel,人物,Bel,贝尔,正文与名称对照,
+bep,人物,Bep,贝普,Objects.xml · Bep,
+betharin,人物,Betharin,贝萨林,PetsPack1 宠物书,Honorable Warden Betharin：头衔 Warden 按本表译守望者
+carthax,人物,Carthax,卡萨克斯,正文与名称对照,
+caslainard,人物,Caslainard,卡斯莱纳德,Objects.xml · Caslainard,
+crowsong,人物,Crowsong,鸦歌,Objects.xml · Crowsong,
+ctesiphus,人物,Ctesiphus,克提西弗斯,Objects.xml · Ctesiphus,
+dadogom,人物,Dadogom,达多加姆,Objects.xml · Dadogom,
+dagasha,人物,Dagasha,达加莎,Objects.xml · Dagasha,旧译「达伽沙」
+dagon,人物,Dagon,大衮,正文与名称对照,
+dardi,人物,Dardi,达尔迪,Objects.xml · Dardi,
+daughter_erinna,人物,Daughter Erinna,女儿艾琳娜,正文与名称对照,
+doyoba,人物,Doyoba,多约巴,Objects.xml · Doyoba,
+dyvvrach,人物,Dyvvrach,迪夫拉赫,Objects.xml · Dyvvrach,
+e_ros,人物,E-Ros,E-洛斯,PetsPack1 宠物,双关 Eros
+ebenshabat,人物,Ebenshabat,埃本沙巴特,PetsPack1 宠物,
+either,人物,either,非此,PetsPack1 宠物,与 or 成对，出自《非此即彼》
+erah,人物,Erah,埃拉,Objects.xml · Erah,
+ercolano,人物,Ercolano,埃尔科拉诺,PetsPack1 宠物,摇椅
+esbear,人物,Esbear,灵能熊,PetsPack1 宠物,双关 Esper+bear
+eschelstadt_ii,人物,Eschelstadt II,埃舍尔斯塔特二世,Objects.xml · High Priest Eschelstadt,
+eskhind,人物,Eskhind,埃斯欣德,Objects.xml · Eskhind,旧译「埃斯坎德」「埃斯金德」
+esther,人物,Esther,埃丝特,Objects.xml · Warden Esthers,
+euclid,人物,Euclid,欧几里得,Objects.xml · Euclid,
+eustace_sutta,人物,Eustace-Sutta,尤斯塔斯—苏塔,Diaspora 文本（沿用工坊）,
+fjorn_kosef,人物,Fjorn-Kosef,弗约恩-科塞夫,Objects.xml · Troll King 2,
+flavian_the_learned,人物,Flavian the Learned,博学者弗拉维安,Diaspora 文本（沿用工坊）,
+fleshy,人物,Fleshy,肉肉,PetsPack1 宠物,Ballad of Fleshy=《肉肉之歌》
+frondzie,人物,Frondzie,弗朗齐,PetsPack1 宠物,双关 frond+Fonzie
+geeub,人物,Geeub,吉乌布,Objects.xml · Geeub,旧译「格尤布」
+gjaus,人物,Gjaus,贾乌斯,Diaspora 文本（沿用工坊）,
+gloaming,人物,Gloaming,薄暮,PetsPack1 宠物,
+goek,人物,Goek,戈克,Objects.xml · Goek,
+gyamyo,人物,Gyamyo,贾苗,Objects.xml · Gyamyo,旧译「贾缪」
+haddas,人物,Haddas,哈达斯,Objects.xml · Haddas,
+haggabah,人物,Haggabah,哈加巴,Objects.xml · Troll King 3,
+hamilcrab,人物,Hamilcrab,哈米尔蟹,Objects.xml · Hamilcrab,
+herman,人物,Herman,赫尔曼,PetsPack1 宠物,
+herododicus,人物,Herododicus,希罗多多库斯,Objects.xml · Biographer,
+hindriarch_keh,人物,Hindriarch Keh,鹿人女主凯赫,Objects.xml · Keh,旧译「鹿人女主柯」「鹿人女主科」「鹿人女王柯」「鹿人女王科」
+hortensa,人物,Hortensa,霍尔滕莎,Objects.xml · Hortensa,
+hylaeus,人物,Hylaeus,许莱奥斯,PetsPack1 宠物,
+important_fish,人物,important fish,要紧的鱼,PetsPack1 宠物,
+indrix,人物,Indrix,因德里克斯,Objects.xml · Warden Indrix,
+iopinax_the_younger,人物,Iopinax the Younger,小伊奥皮纳克斯,PetsPack1 宠物,
+irudad,人物,Irudad,伊鲁达德,Objects.xml · ElderBob,
+isahind,人物,Isahind,伊萨欣德,Objects.xml · Isahind,
+iseppa,人物,Iseppa,伊塞帕,Objects.xml · Iseppa,
+iuto,人物,Iuto,伊乌托,PetsPack1 宠物书与对话,
+jacobo,人物,Jacobo,雅各博,Objects.xml · Jacobo；砂砾门对话,旧译「雅各布」
+jotun,人物,Jotun,尤通,Objects.xml · Troll King 1,
+k_goninon,人物,k-Goninon,k-戈尼农,Objects.xml · k-Goninon,
+kah,人物,Kah,卡赫,Objects.xml · Kah,
+kasaphescence,人物,Kasaphescence,卡萨菲森斯,正文与名称对照,
+kasaphesence,人物,Kasaphesence,卡萨菲森斯,PetsPack1 宠物书与对话,
+kaylenn_sand_shell,人物,Kaylenn Sand-shell,沙壳·凯伦,PetsPack1 宠物书与对话,
+keh,人物,Keh,凯赫,正文与名称对照,
+krka,人物,Krka,克尔卡,Objects.xml · Krka,
+la_jeunesse,人物,La Jeunesse,拉·热内斯,Objects.xml · La Jeunesse,
+lebah,人物,Lebah,勒巴,Objects.xml · Lebah,
+liihart,人物,Liihart,莉哈特,Objects.xml · Liihart,
+lorent_epsome,人物,Lorent Epsome,洛伦特·艾普索姆,PetsPack1 宠物,Wraith-Knight Errant=游侠幽影骑士；Aberrant Wraith-Knight=畸变幽影骑士
+lulihart,人物,Lulihart,露莉哈特,Objects.xml · Lulihart,
+lyy,人物,Lyy,利伊,PetsPack1 宠物,
+mafeo,人物,Mafeo,马菲奥,Objects.xml · Mafeo,
+mak,人物,Mak,马克,Objects.xml · Mak,
+mamon_souldrinker,人物,Mamon Souldrinker,玛蒙·噬魂者,正文与名称对照,
+man_opener,人物,Man Opener,开人器,PetsPack1 宠物,双关 can opener；man openers=开人钳
+many_eyes,人物,Many Eyes,万目者,Objects.xml · Many Eyes,
+meyehind,人物,Meyehind,梅耶欣德,Objects.xml · Meyehind,
+miryam,人物,Miryam,米莉亚姆,Objects.xml · Miryam,
+moldfella,人物,Moldfella,霉老兄,PetsPack1 宠物,
+moon_king,人物,Moon King,月王,Diaspora 文本（沿用工坊）,
+nacham,人物,Nacham,纳查姆,Objects.xml · Nacham,
+nan_n_a,人物,NaN-N/A,NaN-N/A,PetsPack1 宠物,保留原文
+neek,人物,Neek,尼克,Objects.xml · Neek,
+neelahind,人物,Neelahind,尼拉欣德,Objects.xml · Neelahind,旧译「妮拉欣德」「妮拉辛德」
+nima_ruda,人物,Nima Ruda,妮玛·鲁达,Objects.xml · Nima Ruda,
+nisroch,人物,Nisroch,尼斯洛,正文与名称对照,
+nuntu,人物,Nuntu,南图,Objects.xml · Mayor Nuntu,
+oboroqoru,人物,Oboroqoru,奥博罗阔鲁,Objects.xml · Oboroqoru,
+octadius,人物,Octadius,奥克塔迪乌斯,PetsPack1 宠物书与对话,
+ole_rosie,人物,Ole Rosie,老萝西,PetsPack1 宠物书与对话,
+or,人物,or,即彼,PetsPack1 宠物,与 either 成对
+phinae_hoshaiah,人物,Phinae Hoshaiah,菲娜·霍沙雅,Objects.xml · Phinae Hoshaiah,
+polluxus,人物,Polluxus,波吕克斯,Objects.xml · Polluxus,
+ptoh,人物,Ptoh,普托,正文与名称对照,
+qruu_kas,人物,Qruu-kas,克鲁-卡斯,PetsPack1 宠物书与对话,
+rainwater,人物,Rainwater,雷恩沃特,Objects.xml · Rainwater Shomer,
+rebekah,人物,Rebekah,丽贝卡,正文与名称对照,
+resheph,人物,Resheph,雷谢夫,正文与名称对照,旧译「瑞舍夫」
+rokhas,人物,Rokhas,罗哈斯,Objects.xml · Rokhas,
+saad,人物,Saad,萨阿德,Diaspora 文本（沿用工坊）,
+saad_amus,人物,Saad Amus,萨阿德·阿穆斯,Objects.xml · Skybear,
+santalalotze,人物,Santalalotze,桑塔拉洛策,Objects.xml · Santalalotze,
+shayna,人物,Shayna,莎伊娜,Objects.xml · Shayna,
+shekhinah,人物,Shekhinah,舍金纳,正文与名称对照,
+shem_1,人物,Shem -1,闪 -1,Objects.xml · Shem -1,旧译「谢姆 -1」
+sixshrew,人物,Sixshrew,六鼩,Objects.xml · Sixshrew,
+slap_stick,人物,slap stick,拍打棍,PetsPack1 宠物,双关 slapstick
+slog,人物,Slog,斯洛格,Objects.xml · GolgothaSlog,
+snakelite,人物,Snakelite,蛇光灯,PetsPack1 宠物,Saf-T=“安-全”牌
+sweet_luna,人物,Sweet Luna,甜心露娜,PetsPack1 宠物书与对话,
+tam,人物,Tam,塔姆,Objects.xml · Tam,
+tammuz,人物,Tammuz,坦木兹,Objects.xml · Tammuz,
+tau,人物,Tau,塔乌,正文与名称对照,
+thah,人物,Thah,塔赫,Objects.xml · Thah,
+the_baccata_yewtarch,人物,The Baccata Yewtarch,紫杉君巴卡塔,正文与名称对照,
+thicksalt,人物,Thicksalt,厚盐,Objects.xml · Thicksalt,
+tikva,人物,Tikva,提克瓦,Objects.xml · Tikva,
+tillifergaewicz,人物,Tillifergaewicz,蒂莉费尔盖维奇,Objects.xml · Tillifergaewicz,
+tszappur,人物,Tszappur,查普尔,Objects.xml · Tszappur,
+umay,人物,Umay,乌迈,Diaspora 文本（沿用工坊）,
+une,人物,Une,乌内,Objects.xml · Une,
+urshiib,人物,Urshiib,乌尔希布,Diaspora 文本（沿用工坊）,
+uthabatafah,人物,Uthabatafah,乌萨巴塔法,PetsPack1 宠物,
+uuchal,人物,Uuchal,乌查尔,Diaspora 文本（沿用工坊）,
+va_am,人物,Va'am,瓦阿姆,Objects.xml · Vaam,
+vivira,人物,Vivira,维薇拉,Objects.xml · Vivira,旧译「维维拉」
+yal,人物,Yal,雅尔,Objects.xml · Yal,
+yla_haj,人物,Yla Haj,伊拉·哈吉,Objects.xml · Yla Haj,
+yona,人物,Yona,约娜,Objects.xml · Yona,
+yrame,人物,Yrame,伊拉梅,Objects.xml · Warden Yrame,
+yurl,人物,Yurl,尤尔,Objects.xml · Yurl,
+zothom,人物,Zothom,佐索姆,Objects.xml · Zothom,旧译「佐托姆」
+aepsyonth,地点,Aepsyonth,埃普西翁斯,正文与名称对照,
+arcade_to_the_twin_gates,地点,Arcade to the Twin Gates,通往双门的拱廊,Worlds.xml · zone,
+arrivarium,地点,Arrivarium,抵岸厅,Objects.xml · TerrainArrivarium,
+asphalt_mines,地点,Asphalt Mines,沥青矿坑,Strings · SavedLocation,
+athenreach,地点,Athenreach,雅典里奇,正文与名称对照,
+barathrum_s_study,地点,Barathrum's Study,巴拉瑟姆的书房,Worlds.xml · zone,
+bazaar_of_samech,地点,bazaar of Samech,萨梅赫集市,Objects.xml · TerrainBazaarOfSamech,
+black_stair,地点,Black Stair,黑阶,Diaspora 文本,
+black_wall,地点,Black Wall,黑墙,Worlds.xml · zone,
+bowl_of_iris,地点,Bowl of Iris,艾里斯之钵,Diaspora 文本,工坊另有 2 处旧译“鸢尾之碗”
+bridge_of_eidolons,地点,Bridge of Eidolons,幻影之桥,Worlds.xml · zone,
+chavvah,地点,Chavvah,查瓦,正文与名称对照,旧译「查瓦赫」
+city_of_bones,地点,City of Bones,白骨之城,Worlds.xml · zone,
+cloaca,地点,Cloaca,泄殖腔,Worlds.xml · zone,
+court_of_the_sultans,地点,Court of the Sultans,苏丹庭院,Worlds.xml · zone,
+crematory_machine_room,地点,Crematory Machine Room,火葬场机房,Worlds.xml · zone,
+cryobarrio,地点,Cryobarrio,低温区,Worlds.xml · zone,旧译「冷冻营区」
+darkunder,地点,Darkunder,暗底,Worlds.xml · zone,
+earth_gate,地点,Earth Gate,大地之门,Objects.xml · TerrainEarthGate,
+ekuemekiyye,地点,Ekuemekiyye,艾库梅基耶,正文与名称对照,
+eyn_rogel,地点,Eyn Rogel,埃恩·罗格尔,Objects.xml · TerrainEynRogel,
+eyn_roj,地点,Eyn Roj,艾恩罗伊,Objects.xml · TerrainEynRoj,旧译「艾恩·罗吉」
+ezra,地点,Ezra,埃兹拉,Strings · SavedLocation,
+folk_catacombs,地点,Folk Catacombs,万民墓道,Worlds.xml · zone,
+great_salt_desert,地点,Great Salt Desert,大盐漠,Diaspora 文本,
+hanging_hills,地点,Hanging Hills,悬山,Diaspora 文本,
+homs_delta,地点,Homs Delta,霍姆斯三角洲,Diaspora 文本,
+iber,地点,Iber,伊伯,Diaspora 文本,
+ibul,地点,Ibul,伊布尔,正文与名称对照,
+irisveld,地点,Irisveld,伊里斯维尔德,Diaspora 文本,
+jy_egregore,地点,Jy egregore,吉的集体灵,Objects.xml · TerrainJyEgregore L,
+keter,地点,Keter,克特尔,正文与名称对照,
+kyakukya,地点,Kyakukya,基亚库基亚,Objects.xml · TerrainKyakukya,
+lake_avalon,地点,Lake Avalon,阿瓦隆湖,Objects.xml · TerrainLakeAvalon,
+lake_hinnom,地点,Lake Hinnom,希诺姆湖,Objects.xml · TerrainLakeHinnom,
+liminal_way,地点,Liminal Way,临界之路,Worlds.xml · zone,
+lunar_throne,地点,Lunar Throne,月之王座,Diaspora 文本,
+maqqom_yd,地点,Maqqom Yd,玛孔·伊德,正文与名称对照,旧译「马克库姆·伊德」
+moghra_yi,地点,Moghra’yi,莫格拉伊,正文与名称对照,
+moon_stair,地点,Moon Stair,月阶,Objects.xml · TerrainMoonStair,
+nanru,地点,Nanru,楠鲁,Diaspora 文本,
+north_forum,地点,North Forum,北广场,Objects.xml · TerrainNorthForum,
+north_sheva,地点,North Sheva,北希瓦,Strings · SavedLocation,
+northern_ark,地点,Northern Ark,北舟,Objects.xml · TerrainNorthernArk,旧译「北方方舟」
+northwise_moors,地点,Northwise moors,北方荒原,Worlds.xml · zone,
+ocean_of_iber,地点,Ocean of Iber,伊伯洋,Diaspora 文本,
+opal_s_duskwaters,地点,Opal's Duskwaters,欧泊暮水,Objects.xml · TerrainOpalDuskwaters,
+oth,地点,Oth,奥斯,正文与名称对照,
+pale_sea,地点,Pale Sea,苍海,Diaspora 文本,
+palladium_reef,地点,Palladium Reef,钯礁,Objects.xml · TerrainPalladiumReef,
+point_of_tifaret,地点,Point of Tifaret,提法雷特点,Objects.xml · TerrainTifaret,
+rainbow_wood,地点,Rainbow Wood,彩虹林,Objects.xml · TerrainFungalBase,
+river_opal,地点,River Opal,欧泊河,Objects.xml · TerrainRiverOpal,
+river_svy,地点,River Svy,斯维河,Objects.xml · TerrainRiverSvy,
+river_yonth,地点,River Yonth,约恩河,Objects.xml · TerrainRiverYonth,
+shallow_stair,地点,Shallow Stair,浅阶,Worlds.xml · zone,
+shielding_arch,地点,Shielding Arch,屏障拱门,Worlds.xml · zone,
+spindle_channel,地点,Spindle Channel,纺锤通道,Worlds.xml · zone,
+spindle_tether,地点,Spindle tether,纺锤缆索,Objects.xml · TerrainSpindleTether,
+star_orchid_temple,地点,Star Orchid Temple,星兰神殿,Objects.xml · TerrainStarOrchidTemple,
+starfarer_s_quay,地点,Starfarer's Quay,星际航者码头,Strings · SavedLocation,
+sunderlies,地点,Sunderlies,桑德利斯,Diaspora 文本,
+swilling_vast,地点,Swilling Vast,吞饮之洋,Worlds.xml · zone,
+temple_of_the_rock,地点,Temple of the Rock,岩石神殿,Worlds.xml · zone,
+tether_bay,地点,Tether Bay,系缆舱,Worlds.xml · zone,
+the_great_siach,地点,The Great Siach,伟大西亚赫,Worlds.xml · zone,
+the_stiltgrounds,地点,The Stiltgrounds,高跷场,Strings · SavedLocation,
+the_sunderlies,地点,The Sunderlies,桑德利斯,正文与名称对照,
+triangulum_consulate,地点,Triangulum Consulate,三角座领馆,Objects.xml · TerrainConsulate,
+tunnels_of_ur,地点,Tunnels of Ur,乌尔地道,Worlds.xml · zone,
+yawningmoon,地点,Yawningmoon,鸣月,正文与名称对照,
+yd_freehold,地点,Yd Freehold,伊德自由市,Objects.xml · TerrainPalladiumReef 3l,
+baetyl,族群与组织,Baetyl,拜提尔,正文与名称对照,旧译「贝提尔」
+binary_honorum,族群与组织,Binary Honorum,二元尊序宫,Diaspora 文本（沿用工坊）,
+chavvah_the_tree_of_life,族群与组织,"Chavvah, the Tree of Life",查瓦，生命之树,Factions.xml · Chavvah,
+children_of_mamon,族群与组织,Children of Mamon,玛蒙之子,Factions.xml · Mamon,
+consortium_of_phyta,族群与组织,Consortium of Phyta,植民联合体,Factions.xml · Consortium,
+cragmensch,族群与组织,cragmensch,峭壁人,Factions.xml · Cragmensch,
+cult_of_the_coiled_lamb,族群与组织,Cult of the Coiled Lamb,盘羊教团,Factions.xml · Resheph,
+daughters_of_exile,族群与组织,Daughters of Exile,流亡者之女,Factions.xml · Daughters,
+denizens_of_the_yd_freehold,族群与组织,denizens of the Yd Freehold,伊德自由市居民,Factions.xml · YdFreehold,
+dromad,族群与组织,Dromad,卓玛德,正文与名称对照,旧译「德拉玛德」「德罗马德」
+dromad_merchants,族群与组织,dromad merchants,卓玛德商人,Factions.xml · Dromad,
+highly_entropic_beings,族群与组织,highly entropic beings,高熵生命体,Factions.xml · Entropic,
+hindren,族群与组织,hindren,鹿人,正文与名称对照,旧译「欣德伦」
+hindren_of_bey_lah,族群与组织,hindren of Bey Lah,贝拉的鹿人,Factions.xml · Hindren,
+issachari,族群与组织,Issachari,伊萨查里,Diaspora 文本（沿用工坊）,
+issachari_tribe,族群与组织,Issachari tribe,伊萨查里部落,Factions.xml · Issachari,
+lithofex,族群与组织,Lithofex,石狐,正文与名称对照,
+madpole,族群与组织,madpole,狂鲵,正文与名称对照,旧译「疯鲠」
+naphtaali_tribe,族群与组织,Naphtaali tribe,纳夫塔利部落,Factions.xml · Naphtaali,
+nephilim,族群与组织,Nephilim,奈菲林,正文与名称对照,
+putus_templar,族群与组织,Putus Templar,普图斯圣殿骑士团,Factions.xml · Templar,
+seekers_of_the_sightless_way,族群与组织,Seekers of the Sightless Way,无目之道追寻者,Factions.xml · Seekers,旧译「无目之路追寻者」「无眼道追寻者」
+slynth,族群与组织,slynth,斯林斯,正文与名称对照,
+svardym,族群与组织,svardym,斯瓦迪姆,Factions.xml · Svardym,
+water_barons,族群与组织,water barons,水霸,Factions.xml · Water,旧译「水之男爵」
+amaranthine_prism,器物,amaranthine prism,紫红色棱镜,Objects.xml · Cyclopean Prism,旧译「amaranthine棱晶」「紫红棱镜」
+dagasha_s_spur,器物,Dagasha's spur,达加莎的马刺,Objects.xml · Dagasha's Spur,
+earth_face,器物,Earth Face,大地之面,Objects.xml · The Earth Face,
+flange_from_the_great_machine,器物,flange from the Great Machine,来自伟大机器的凸缘,Objects.xml · Flange from the Great Machine,
+flume_flier_of_the_sky_bear,器物,Flume-Flier of the Sky-Bear,天熊的风道飞行器,Objects.xml · SkybearJetpack,
+gauge_from_the_great_machine,器物,gauge from the Great Machine,来自伟大机器的计量盘,Objects.xml · Gauge from the Great Machine,
+gear_from_the_great_machine,器物,gear from the Great Machine,来自伟大机器的齿轮,Objects.xml · Gear from the Great Machine,
+kah_s_loop,器物,Kah's loop,卡赫的环扣,Objects.xml · Kah's Loop,
+kesil_face,器物,Kesil Face,凯西尔之面,Objects.xml · The Kesil Face,
+kindrish,器物,Kindrish,金德里什,Objects.xml · Kindrish,
+levant_face,器物,Levant Face,黎凡特之面,Objects.xml · The Levant Face,
+nacham_s_ribbon,器物,Nacham's ribbon,纳查姆的绶带,Objects.xml · Nacham's Ribbon,
+null_face,器物,Null Face,虚无之面,Objects.xml · The Nil Face,
+olive_face,器物,Olive Face,橄榄之面,Objects.xml · The Olive Face,
+otherpearl,器物,Otherpearl,他珠,Objects.xml · Otherpearl,
+ruin_of_house_isner,器物,Ruin of House Isner,伊斯纳家族之殁,Objects.xml · Ruin of House Isner；Books.xml · RuinOfHouseIsner,
+sail_from_the_great_machine,器物,sail from the Great Machine,来自伟大机器的帆,Objects.xml · Sail from the Great Machine,
+shemesh_face,器物,Shemesh Face,谢梅什之面,Objects.xml · The Shemesh Face,
+stopsvalinn,器物,Stopsvalinn,止煞之盾,Objects.xml · Stopsvaalinn,
+va_am_s_lens,器物,Va'am's lens,瓦阿姆的透镜,Objects.xml · Vaam's Lens,
+a_crumpled_sheet_of_paper,书名与篇名,a crumpled sheet of paper,一张揉皱的纸,Books.xml · Sonnet,
+a_sheaf_of_bloodstained_goatskin_parchment,书名与篇名,"A sheaf of bloodstained, goatskin parchment",一叠沾血的山羊皮纸,Books.xml · BloodstainedSheaf,
+a_sheaf_of_tattered_parchment,书名与篇名,A sheaf of tattered parchment,一叠残破的羊皮纸,Books.xml · Sheaf1,
+a_sheet_of_torn_graph_paper,书名与篇名,a sheet of torn graph paper,一张撕破的方格纸,Books.xml · TornGraphPaper,
+a_tale_of_fear_in_bey_lah,书名与篇名,A Tale of Fear in Bey Lah,贝拉惊惧记,Books.xml · FearinBeyLah,
+a_tale_of_love_in_bey_lah,书名与篇名,A Tale of Love in Bey Lah,贝拉恋曲,Books.xml · LoveinBeyLah,
+across_moghra_yi_vol_i_the_sunderlies,书名与篇名,"Across Moghra'yi, Vol. I: The Sunderlies",纵贯莫格拉伊，卷一：桑德利斯,Books.xml · Across1,旧译「纵贯莫格拉伊，卷一：雷霆之地」
+across_moghra_yi_vol_ii_athenreach,书名与篇名,"Across Moghra'yi, Vol. II: Athenreach",纵贯莫格拉伊，卷二：雅典里奇,Books.xml · Across2,
+across_moghra_yi_vol_iii_oth_the_free_city,书名与篇名,"Across Moghra'yi, Vol. III: Oth, the Free City",纵贯莫格拉伊，卷三：自由城奥斯,Books.xml · Across3,
+aphorisms_about_birds,书名与篇名,Aphorisms about Birds,关于鸟的箴言,Books.xml · AphorismsAboutBirds,
+ballad_of_fleshy,书名与篇名,Ballad of Fleshy,《肉肉之歌》,PetsPack1,
+blood_and_fear_on_the_life_cycle_of_lah,书名与篇名,Blood and Fear: On the Life Cycle of Lah,血与恐惧：论拉赫的生命周期,Books.xml · BloodandFear,旧译「血与恐惧：论拉的生命循环」「血与惧：论拉的生死循环」
+canticles_chromaic,书名与篇名,Canticles Chromaic,彩虹经圣歌,Diaspora 文本（沿用工坊）,
+corpus_choliys,书名与篇名,Corpus Choliys,霍利斯全集,Books.xml · Corpus,
+council_at_gamma_rock,书名与篇名,Council at Gamma Rock,伽马岩会议,Books.xml · CouncilAtGammaRock,
+crime_and_punishment,书名与篇名,Crime and Punishment,罪与罚,Books.xml · CrimeandPunishment,
+dagasha_remembers,书名与篇名,Dagasha Remembers,达加莎的回忆,Books.xml · DagashasSpur,
+disquisition_on_the_malady_of_the_mimic,书名与篇名,Disquisition on the Malady of the Mimic,拟态者病理考,Books.xml · DisquisitionOnTheMaladyOfTheMimic,旧译「拟态之疾论集」
+eta_and_the_earthling_canto_i,书名与篇名,"Eta and the Earthling, Canto I",伊塔与地球人（第一歌）,Books.xml · EtaandtheEarthling1,旧译「伊塔与地球人，第一章」
+fauns_of_the_meadow,书名与篇名,Fauns of the Meadow,草甸上的牧神,Books.xml · FaunsoftheMeadow,旧译「草甸上的法翁」
+frivolous_lives_vol_i,书名与篇名,"Frivolous Lives, Vol. I",诸王浮生录（卷一）,Books.xml · Lives1,旧译「轻浮的一生，卷一」
+from_the_peerage_of_qud_and_genealogy_of_the_noble_families,书名与篇名,"From ""The Peerage of Qud and Genealogy of the Noble Families""",摘自《卡德贵族名录与名门谱系》,Books.xml · Stopsvalinn,
+from_entropy_to_hierarchy,书名与篇名,From Entropy to Hierarchy,从熵到等级秩序,Books.xml · EntropytoHierarchy,旧译「从熵到阶层」
+from_entropy_to_hierarchy_2nd_edition,书名与篇名,"From Entropy to Hierarchy, 2nd Edition",从熵到等级秩序（第二版）,Books.xml · EntropytoHierarchy2,旧译「从熵到阶层，第二版」
+history_of_joppa_vol_1,书名与篇名,"History of Joppa, Vol. 1",乔帕史，第一卷,Books.xml · HistoryofJoppaVol1,
+history_of_joppa_vol_2,书名与篇名,"History of Joppa, Vol. 2",乔帕史，第二卷,Books.xml · HistoryofJoppaVol2,
+in_maqqom_yd,书名与篇名,In Maqqom Yd,在玛孔·伊德,Books.xml · InMaqqomYd,
+kah_remembers,书名与篇名,Kah Remembers,卡赫的回忆,Books.xml · KahsLoop,旧译「卡的回忆」
+modulo_moon_stair_and_the_tree_of_life,书名与篇名,Modulo Moon Stair and the Tree of Life,月阶与生命之树除外,Books.xml · ModuloMoonStair,旧译「模月阶与生命之树」
+nacham_remembers,书名与篇名,Nacham Remembers,纳查姆的回忆,Books.xml · NachamsRibbon,
+on_humanoid_mimicry_of_animals_and_plants,书名与篇名,On Humanoid Mimicry of Animals and Plants,论人形生物对动植物的拟态,Books.xml · Animals,
+on_the_origins_and_nature_of_the_dark_calculus,书名与篇名,On the Origins and Nature of the Dark Calculus,论暗演算的起源与本质,Books.xml · DarkCalculus,旧译「论暗算术的起源与本质」
+operating_manual_for_large_creature,书名与篇名,OPERATING MANUAL FOR LARGE CREATURE,大型生物操作手册,Books.xml · GolemOperatingManual,
+scroll_bound_by_a_strand_of_kelp,书名与篇名,scroll bound by a strand of kelp,用一绺海带扎着的卷轴,Books.xml · Diary,旧译「以海带束起的卷轴」
+scrolls_of_one_priam,书名与篇名,Scrolls of One Priam,《独一普里阿摩斯经卷》,Diaspora 文本（沿用工坊）,
+song_of_the_sky_bear,书名与篇名,Song of the Sky-Bear,天熊之歌,Books.xml · Skybear,
+the_artless_beauty,书名与篇名,The Artless Beauty,质朴之美,Books.xml · TheArtlessBeauty,
+the_black_glass,书名与篇名,The Black Glass,黑玻璃,Books.xml · AmaranthinePrism,
+the_canticles_chromaic_verses_xvii_xxiv,书名与篇名,"The Canticles Chromaic, Verses XVII-XXIV",彩虹经圣歌，第十七至二十四节,Books.xml · Canticles3,旧译「彩色圣歌，第十七至二十四节」
+the_girl_in_the_sky,书名与篇名,The Girl in the Sky,天空中的女孩,Books.xml · TeleporterOrbs,
+the_mimic_and_the_madpole,书名与篇名,The Mimic and the Madpole,拟态者与狂鲵,Books.xml · MimicandMadpole,旧译「拟态者与狂蝌蚪」
+the_murmurs_prayer,书名与篇名,The Murmurs' Prayer,低语者的祈祷,Books.xml · MurmursPrayer,
+the_recitation_of_the_drowning_of_eudoxia,书名与篇名,The Recitation of the Drowning of Eudoxia,欧多克西娅溺亡之诵,Books.xml · TheRecitation,
+va_am_remembers,书名与篇名,Va'am Remembers,瓦阿姆的回忆,Books.xml · VaamsLens,
+a_call_to_arms,任务,A Call to Arms,战斗动员,Strings.Quests.zh.xml · title,
+a_canticle_for_barathrum,任务,A Canticle for Barathrum,献给巴拉瑟姆的圣歌,Strings.Quests.zh.xml · title,
+a_signal_in_the_noise,任务,A Signal in the Noise,杂音中的信号,Strings.Quests.zh.xml · title,
+decoding_the_signal,任务,Decoding the Signal,破译信号,Strings.Quests.zh.xml · title,
+fetch_argyve_a_knickknack,任务,Fetch Argyve a Knickknack,给阿尔盖夫找件古物,Strings.Quests.zh.xml · title,
+fetch_argyve_another_knickknack,任务,Fetch Argyve Another Knickknack,再给阿尔盖夫找件古物,Strings.Quests.zh.xml · title,
+find_eskhind,任务,Find Eskhind,寻找埃斯欣德,Strings.Quests.zh.xml · title,
+fraying_favorites,任务,Fraying Favorites,渐失眷顾,Strings.Quests.zh.xml · title,
+grave_thoughts,任务,Grave Thoughts,沉重的思绪,Strings.Quests.zh.xml · title,
+if_then_else,任务,"If, Then, Else",如果、那么、否则,Strings.Quests.zh.xml · title,
+kith_and_kin,任务,Kith and Kin,亲族与旧识,Strings.Quests.zh.xml · title,
+landing_pads,任务,Landing Pads,栖身之地,Strings.Quests.zh.xml · title,
+love_and_fear,任务,Love and Fear,爱与恐惧,Strings.Quests.zh.xml · title,
+more_than_a_willing_spirit,任务,More Than a Willing Spirit,光有意愿还不够,Strings.Quests.zh.xml · title,
+o_glorious_shekhinah,任务,O Glorious Shekhinah!,啊，荣耀的舍金纳！,Strings.Quests.zh.xml · title,
+pax_klanq_i_presume,任务,"Pax Klanq, I Presume?",想必你就是帕克斯·克兰克？,Strings.Quests.zh.xml · title,
+petals_on_the_wind,任务,Petals on the Wind,风中的花瓣,Strings.Quests.zh.xml · title,
+raising_indrix,任务,Raising Indrix,因德里克斯的请求,Strings.Quests.zh.xml · title,
+reclamation,任务,Reclamation,夺回失地,Strings.Quests.zh.xml · title,
+return_to_the_hydropon,任务,Return to the Hydropon,返回水培园,Strings.Quests.zh.xml · title,
+the_assessment,任务,The Assessment,评估,Strings.Quests.zh.xml · title,
+the_buried_watchers,任务,The Buried Watchers,埋于地下的守望者,Strings.Quests.zh.xml · title,
+the_earl_of_omonporch,任务,The Earl of Omonporch,奥蒙波奇伯爵,Strings.Quests.zh.xml · title,
+the_golem,任务,The Golem,魔像,Strings.Quests.zh.xml · title,
+we_are_starfreight,任务,We Are Starfreight,我们是运往群星的货物,Strings.Quests.zh.xml · title,
+weirdwire_conduit_eureka,任务,Weirdwire Conduit... Eureka!,怪线导管……有了！,Strings.Quests.zh.xml · title,
+what_s_eating_the_watervine,任务,What's Eating the Watervine?,什么在啃食水藤？,Strings.Quests.zh.xml · title,
+beetle_moon,称谓与用语,Beetle Moon,甲虫之月,Diaspora 文本,
+dazed,称谓与用语,Dazed,恍惚,正文与名称对照,
+glowcrow,称谓与用语,glowcrow,光鸦,Diaspora 文本,
+hindriarch,称谓与用语,Hindriarch,鹿人女主,正文与名称对照,旧译「鹿人女王」
+king_of_the_moon,称谓与用语,King of the Moon,月亮之王,Diaspora 文本,
+klanq_puff_at_you,称谓与用语,Klanq puff at you.,克兰克喷你一脸。,正文与名称对照,
+lah,称谓与用语,lah,拉赫,正文与名称对照,
+litenet,称谓与用语,LiteNet,光网,Diaspora 文本,
+live_and_drink,称谓与用语,Live and drink.,生生不息，饮水不断。,正文与名称对照,
+parasang,称谓与用语,parasang,帕拉桑,正文与名称对照,旧译「帕勒桑」「帕尔桑」「法尔桑」
+quickness,称谓与用语,Quickness,迅捷,正文与名称对照,
+starapple,称谓与用语,Starapple,星苹果,Diaspora 文本,
+stunned,称谓与用语,Stunned,震慑,正文与名称对照,
+the_thick_world,称谓与用语,The Thick World,厚界,正文与名称对照,
+the_thin_world,称谓与用语,The Thin World,薄界,正文与名称对照,
+toughness,称谓与用语,Toughness,坚韧,正文与名称对照,
+zaratan,称谓与用语,zaratan,扎拉坦,Diaspora 文本,
+waterlogged_tunnel,地点,waterlogged tunnel,积水隧道,Worlds.xml 区域基础名称,
+subterranean_caves,地点,subterranean caves,地下洞穴,Worlds.xml 区域基础名称,
+rustwell,地点,Rustwell,锈井,Worlds.xml 区域基础名称,
+subterranean_ruins,地点,subterranean ruins,地下遗迹,Worlds.xml 区域基础名称,
+subterranean_baroque_ruins,地点,subterranean baroque ruins,地下巴洛克遗迹,Worlds.xml 区域基础名称,
+subterranean_reef,地点,subterranean reef,地下礁群,Worlds.xml 区域基础名称,
+subterranean_banana_grove,地点,subterranean banana grove,地下香蕉林,Worlds.xml 区域基础名称,
+coda,地点,Coda,尾声,Worlds.xml 区域基础名称,
+salt_river,地点,salt river,盐河,Worlds.xml 区域基础名称,
+subterranean_river,地点,subterranean river,地下河,Worlds.xml 区域基础名称,
+caverns_beneath_lake_hinnom,地点,caverns beneath Lake Hinnom,希诺姆湖底洞穴,Worlds.xml 区域基础名称,
+subterranean_stair,地点,subterranean stair,地下阶梯,Worlds.xml 区域基础名称,
+subterranean_flower_fields,地点,subterranean flower fields,地下花田,Worlds.xml 区域基础名称,
+subterranean_salt_marsh,地点,subterranean salt marsh,地下盐沼,Worlds.xml 区域基础名称,
+subterranean_jungle,地点,subterranean jungle,地下丛林,Worlds.xml 区域基础名称,
+subterranean_deep_jungle,地点,subterranean deep jungle,地下密林,Worlds.xml 区域基础名称,
+desert_canyon,地点,desert canyon,荒漠峡谷,Worlds.xml 区域基础名称,
+subterranean_desert_canyon,地点,subterranean desert canyon,地下荒漠峡谷,Worlds.xml 区域基础名称,
+subterranean_hills,地点,subterranean hills,地下丘陵,Worlds.xml 区域基础名称,
+subterranean_mountains,地点,subterranean mountains,地下山脉,Worlds.xml 区域基础名称,
+subterranean_salt_desert,地点,subterranean salt desert,地下盐漠,Worlds.xml 区域基础名称,
+ascension_chamber,地点,Ascension Chamber,飞升室,Worlds.xml 区域基础名称,
+high_orbit,地点,high orbit,高空轨道,Worlds.xml 区域基础名称,
+hand_rail,物品,Hand Rail,手持光轨枪,数据盘、装备与炮塔,旧译「手轨」
+shem,人物,Shem,闪,砂砾门，保留编号,旧译「谢姆」
+harm_artisan,称谓与用语,harm-artisan,杀伐之匠,斯帕拉福西莱告别语,旧译「伤害工匠」

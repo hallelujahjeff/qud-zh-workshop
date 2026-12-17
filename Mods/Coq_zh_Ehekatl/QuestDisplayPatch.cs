@@ -854,7 +854,19 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch(typeof(DynamicQuestRewardElement_ChoiceFromPopulation), nameof(DynamicQuestRewardElement_ChoiceFromPopulation.award))]
     internal static class QuestRewardDisplayPatch
     {
-        internal static string ItemName(GameObject item) => QuestText.BlueprintName(item.Blueprint, item.DisplayNameOnlyDirect);
+        internal static string ItemName(GameObject item)
+        {
+            string original = item.DisplayNameOnlyDirect;
+            string primary = item.Render?.DisplayName ?? original;
+            string title = MarkovTitleText.BookName(item, primary);
+            if (title != primary && original != null)
+            {
+                int index = original.IndexOf(primary, StringComparison.Ordinal);
+                if (index >= 0)
+                    return original.Remove(index, primary.Length).Insert(index, title);
+            }
+            return QuestText.BlueprintName(item.Blueprint, original);
+        }
 
         internal static ReplaceBuilder Group(string context, string source)
             => QuestText.IsChinese && ScopedStringLoadPatch.TryGet("QudL10n.QuestJournal.RewardChoice", "Group", out string template)
@@ -2093,7 +2105,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 if (display != null)
                     return display;
             }
-            return PresentDecorated(source);
+            return ScopedStringLoadPatch.TryGet("QudL10n.Zone.BaseName", source, out string translated)
+                ? translated : PresentDecorated(source);
         }
 
         internal static string RememberMissing(string secret, HistoricEntitySnapshot snapshot, string property, string kind)
@@ -2117,6 +2130,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return translated != raw ? label.Substring(0, start) + translated + "}}" : label;
         }
 
+        private static readonly char[] CaptionSeparators = { '，', ',' };
+
         internal static string ZoneCaption(string label, string zoneId)
         {
             if (!QuestText.IsChinese || string.IsNullOrEmpty(label) || string.IsNullOrEmpty(zoneId))
@@ -2134,7 +2149,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     && (LairNameText.IsLairContext(context) || PresentDecorated(context) != context);
                 bool hasRoot = state.TryGetValue("ZoneName_" + zoneId, out string root);
                 // Localize the source before the game adds biome, context, and stratum to the title.
-                if (localizedContext || (hasRoot && NamedSite(root, zoneId) != root))
+                int separator = hasRoot ? -1 : label.IndexOfAny(CaptionSeparators);
+                bool stockCaption = !hasRoot && ScopedStringLoadPatch.TryGet("QudL10n.Zone.BaseName",
+                    separator < 0 ? label : label.Substring(0, separator), out _);
+                if (localizedContext || stockCaption || (hasRoot && NamedSite(root, zoneId) != root))
                     projected = ZoneEntryNamePatch.NamedDisplay(manager, zoneId, false, false, true, true) ?? label;
                 else if (hasRoot && label == root)
                     return label;
@@ -16043,6 +16061,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static readonly string[] KesehindClueEndings = {
             " Kesehind's armor has bloodstains that he failed to remove. ",
             " Kesehind's armor has bloodstains that he failed to remove.",
+            " 凯塞欣德的盔甲上有他没擦掉的血迹。",
             " 凯塞金德的盔甲上有他没擦掉的血迹。",
         };
 
@@ -38238,7 +38257,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return;
 
             string template = null;
-            if (Message.EndsWith(Unresponsive, StringComparison.Ordinal))
+            if (Mental && !Physical && Message.EndsWith(" mind is in disarray.", StringComparison.Ordinal))
+                template = ClassicInterfaceText.Find("Confused Effect Conversation Telepathy",
+                    "=subject.The.name's:withTitles= mind is in disarray.");
+            else if (Message.EndsWith(" doesn't seem to understand you.", StringComparison.Ordinal)
+                || Message.EndsWith(" don't seem to understand you.", StringComparison.Ordinal))
+                template = ClassicInterfaceText.Find("Confused Effect Conversation",
+                    "=subject.Does:don't= seem to understand you.");
+            else if (Message.EndsWith(Unresponsive, StringComparison.Ordinal))
                 template = ClassicInterfaceText.Find("ConversationScript Fail Unresponsive",
                     "=subject.the.name= =subject.is= utterly unresponsive.");
             else if (Mental && !Physical && Message.StartsWith(MentalPrefix, StringComparison.Ordinal)
