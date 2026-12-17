@@ -138,7 +138,7 @@
   <quest Name="O Glorious Shekhinah!" Level="3" System="TravelToStiltSystem" Accomplishment="在一位传道师的建议下，你造访了六日高跷的商贩集市与大教堂。" Hagiograph="=name=穿越盐滩，向北又向西，抵达六日高跷的商贩集市与大教堂。在那里，高跷之民为苏丹献唱圣歌。" HagiographCategory="VisitsLocation" Gospel="走过空旷的平滩之后，=name=来到六日高跷的商贩集市与大教堂。在那里，=player.subjective=与机械论派交好，并往圣井中掷下了一件古物。">
 
     <step Name="Make a Pilgrimage to the Six Day Stilt" XP="1500">
-      <text>穿越浩瀚盐漠，造访商贩集市与机械论派大教堂；在那里，一位传道师请你献上一件小饰物。</text>
+      <text>穿越大盐漠，造访商贩集市与机械论派大教堂；在那里，一位传道师请你献上一件小饰物。</text>
     </step>
 
   </quest>
