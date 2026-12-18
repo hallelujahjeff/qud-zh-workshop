@@ -82,4 +82,8 @@
     <part Name="Render" DisplayName="种子" />
   </object>
 
+  <object Name="Fangs" Load="Merge"><part Name="Render" DisplayName="毒牙" /></object>
+  <object Name="Fangs Confusion" Load="Merge"><tag Name="VariantName" Value="毒牙（混乱毒液）" /></object>
+  <object Name="Fangs Paralysis" Load="Merge"><tag Name="VariantName" Value="毒牙（麻痹毒液）" /></object>
+  <object Name="Fangs Poison" Load="Merge"><tag Name="VariantName" Value="毒牙（中毒毒液）" /></object>
 </objects>

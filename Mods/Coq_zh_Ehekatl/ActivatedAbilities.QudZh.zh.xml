@@ -388,7 +388,7 @@
         </description></ability><ability Command="CommandStoneGaze"><description>
             <p>你用目光将事物化为石头。</p>
             <br />
-            <p>蓄力 3 回合后发射一道光束，把目标变成石头。</p>
+            <p>蓄力 <stat Name="Delay" /> 回合后发射一道光束，把目标变成石头。</p>
             <br />
             <statline Name="Range" DisplayName="范围" />
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
@@ -422,7 +422,7 @@
             <br />
             <statline Name="Range" DisplayName="范围" />
             <statline Name="Area" DisplayName="区域" />
-            <statline Name="KnockdownChance" DisplayName="击倒对手的几率" />
+            <p>击倒检定：力量 / 敏捷对抗角色等级</p>
             <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
         </description></ability><ability Command="CommandSpinWeb"><description>
             <p>你吐出黏丝织网。</p>

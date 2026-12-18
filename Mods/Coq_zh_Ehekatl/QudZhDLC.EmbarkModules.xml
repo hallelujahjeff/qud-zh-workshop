@@ -13,4 +13,45 @@
       <title>：选择移动方式：</title>
     </window>
   </module>
+  <module Class="XRL.CharacterBuilds.Qud.QudPregenModule" Load="Merge">
+    <pregens>
+      <pregen ID="Undine" Name="温蒂妮">
+        <description>{{c|∙}} 以敏捷见长的近战战士
+{{c|∙}} 可用长矛攻击两格外的敌人
+{{c|∙}} 开局{{W|生存能力强}}</description>
+      </pregen>
+      <pregen ID="Bears Repeating" Name="熊影重重">
+        <description>{{c|∙}} 强悍的近战战士
+{{c|∙}} 能用咆哮将敌人震倒在地
+{{c|∙}} 可复制自身，并肩作战
+{{c|∙}} 开局{{W|生存能力强}}</description>
+      </pregen>
+      <pregen ID="Slinx" Name="潜踪客">
+        <description>{{c|∙}} 擅长潜行，战法多样
+{{c|∙}} 能靠伪装躲过敌人的耳目
+{{c|∙}} 可相位化穿墙
+{{c|∙}} 开局{{W|生存能力中等}}</description>
+      </pregen>
+      <pregen ID="Smoke Crow" Name="烟鸦">
+        <description>{{c|∙}} 擅长远程施放火焰的异能者
+{{c|∙}} 可凭借完美飞行避开地面上的敌人
+{{c|∙}} 从荒野出发
+{{c|∙}} 开局{{W|颇具挑战}}</description>
+      </pregen>
+      <pregen ID="Seed-Spitting Vine" Name="喷籽藤">
+        <description>{{c|∙}} 以远程战斗为主
+{{c|∙}} 能向敌人喷射种子
+{{c|∙}} 可攀爬墙壁
+{{c|∙}} 开局{{W|生存能力强}}</description>
+      </pregen>
+      <pregen ID="Ol' Popper" Name="老爆树">
+        <description>{{c|∙}} 兼擅近战、远程攻击和施法
+{{c|∙}} 护甲厚实，生命值高
+{{c|∙}} 能投掷爆炸浆果
+{{c|∙}} 行动缓慢
+{{c|∙}} 从荒野出发
+{{c|∙}} 开局{{W|颇具挑战}}</description>
+      </pregen>
+    </pregens>
+  </module>
 </embarkmodules>

@@ -1,5 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <mutations Lang="zh" Encoding="utf-8" LoadPriority="-950"><category Name="Physical">
+    <mutation Name="Fangs" DisplayName="毒牙" BearerDescription="长有毒牙者">
+      <description><p>你长有一对能向敌人注入毒液的毒牙。毒液类型：<stat Name="VenomType" />。</p></description>
+      <leveltext>
+        <statline Name="Damage" DisplayName="伤害增量" />
+        <p>毒牙属于短刃。</p>
+        <p>近战穿透时有 20% 的概率注入毒液。</p>
+        <p>可使用主动能力「毒咬」撕咬对手，必定命中、穿透并注入毒液。</p>
+        <statline Name="Cooldown" DisplayName="毒咬冷却" Unit="回合" />
+        <switch Name="VenomType">
+          <case Value="confusing"><p>毒液使对手陷入混乱 <stat Name="Duration" Unit="回合" />。</p></case>
+          <case Value="paralyzing"><p>毒液使对手瘫痪 <stat Name="Duration" Unit="回合" />。</p></case>
+          <case Value="poisonous"><p>毒液使对手中毒 <stat Name="Duration" Unit="回合" />（伤害增量 <stat Name="PoisonDamage" />）。</p></case>
+        </switch>
+      </leveltext>
+    </mutation>
     <mutation Name="Muzzle" DisplayName="吻部">
       <description>
             <p>你的脸上长着吻部。</p>

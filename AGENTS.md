@@ -36,10 +36,13 @@ Steam 游戏 App ID 为 `333640`。Diaspora 汉化的工坊条目 ID 为 `385372
 
 | 用途 | Steam 分支 | 游戏版本 | Steam Build ID | Assembly-CSharp.dll SHA-1 | 模组与验收状态 |
 | --- | --- | --- | --- | --- | --- |
-| 当前本地候选 | `diaspora`（Windows） | `2.0.213.23` | `27354372` | `f30570b56d83c57b810cc6dd7bb8de8bda2ac819` | 基于 `2e5dcbf`，补齐变异熊咆哮说明。游戏自带 Roslyn 编译通过，离线核对 1,460 个 Harmony 目标、100 条 DLC 种族说明及中英文回退。待实机验收，未发布。 |
-| 工坊版及本轮 Diff 基线 | `diaspora`（Windows） | `2.0.213.22` | `27337507` | `cd9b7e4a5a46c0226681920981199edb6918e6b5` | 工坊 `0.263.5`，对应 [Diaspora-v0.263.5-build27337507](https://github.com/hallelujahjeff/qud-zh-workshop/tree/Diaspora-v0.263.5-build27337507)（`2e5dcbf`）。含属性初始化与 [#14 扫描标签](https://github.com/hallelujahjeff/qud-zh-workshop/issues/14) 修复，不补偿旧存档的历史属性。 |
+| 当前本地候选 | `diaspora`（Windows） | `2.0.213.26` | `27485304` | `de363c9fed02a4c97f435793e5ebeffe09ca4493` | 基于 `1f9f883` 的 `0.263.9` 候选。游戏 Roslyn 编译通过，离线核对 1,417 个 Harmony 目标、168 条新译文和 130 条种系及类别说明。合入棱镜名称修复前已通过本地启动与日志检查，旧版 ChargenDescription 属性有 12 条警告。未验收交互场景，发布状态以工坊下发包和 Tag 为准。 |
+| 工坊版及本轮 Diff 基线 | `diaspora`（Windows） | `2.0.213.23` | `27354372` | `f30570b56d83c57b810cc6dd7bb8de8bda2ac819` | 下发版 `0.263.8` 对应 [Diaspora-v0.263.8-build27354372](https://github.com/hallelujahjeff/qud-zh-workshop/tree/Diaspora-v0.263.8-build27354372)（`9c485a0`）。 |
+| 历史基线 | `diaspora`（Windows） | `2.0.213.22` | `27337507` | `cd9b7e4a5a46c0226681920981199edb6918e6b5` | 工坊 `0.263.5`，对应 [Diaspora-v0.263.5-build27337507](https://github.com/hallelujahjeff/qud-zh-workshop/tree/Diaspora-v0.263.5-build27337507)（`2e5dcbf`）。含属性初始化与 [#14 扫描标签](https://github.com/hallelujahjeff/qud-zh-workshop/issues/14) 修复，不补偿旧存档的历史属性。 |
 | 历史基线 | `diaspora`（Windows） | `2.0.213.20` | `27305482` | `e17dc3f744a1e334f611fdafb3250356a3212bfb` | 工坊 `0.263.4`，对应 [diaspora-v0.263.4](https://github.com/hallelujahjeff/qud-zh-workshop/tree/diaspora-v0.263.4)（`ef14b41`）。本轮候选在此构建离线核对了 1,462 个 Harmony 目标。 |
 | 历史基线 | `diaspora`（Windows） | `2.0.213.19` | `27268110` | `721297cd8365cb6668cbf841c5684e26c837a6e7` | 升至 2.0.213.20 前的对照版本。 |
+
+2.0.213.26 的 Windows 本体清单为 `5608597389538514751`，Diaspora DLC 清单为 `4622112698403274413`。新版声望、坐下和起身、捐书及多项变异消息改用原生模板。重定位自动探索闭包、愿望提示和遗物命名，按新版运行时指纹验证 `MissileHit` 的 62 处命中消息及暴击提示。离线探针无补丁类加载失败，`PatchHealth.Rejected` 为 0。固定与数字提示表保留旧版已有的两个威胁提示和一个日志条目的分流记录。实机重点检查六个新预设、变异蜘蛛的三种毒液和蛛网移速、装备方案、巴拉瑟姆交付凿子、派系晋升、远程命中与旧档加载。
 
 2.0.213.23 的 `Hydration.Hydrate()` 改为返回布尔值。现有挂钩按方法名与文本定位，喝水、浇水及脱水提示的注入已离线核对。实机验收重点为变异熊选角说明、自动饮水、两栖角色浇水和脱水提示。
 

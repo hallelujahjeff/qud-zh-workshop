@@ -94,6 +94,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 Literal = "You're too famished to travel long distances.", Key = "Famished.TooFamishedToTravel" },
             new Rule { Type = typeof(DigestiveJuices), Method = nameof(DigestiveJuices.HandleEvent),
                 Literal = "That is out of range! (8 squares)", Key = "DigestiveJuices.OutOfRange" },
+            new Rule { Type = typeof(PsionicHand), Method = "IntegralCompatibility",
+                Literal = "Must have at least {0} Floating Nearby slots.", Key = "PsionicHand.SlotsRequired" },
             new Rule { Type = typeof(StickyTongue), Method = nameof(StickyTongue.HandleEvent), Literal = "Extend your tongue where?", Key = "StickyTongue.Picker" },
             new Rule { Type = typeof(Qud.UI.MainMenu), NestedPrefix = "<DiasporaClick>", Method = "MoveNext",
                 Literal = "You must switch to the 'diaspora' Steam branch to access the expansion content. Would you like to switch now?",

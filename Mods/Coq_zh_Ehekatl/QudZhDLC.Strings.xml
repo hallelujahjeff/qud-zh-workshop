@@ -143,4 +143,20 @@
   <string Context="QudZh.Chargen.SubtypeSelectionTitle" ID="Humanoid Callings" Value="人形天职" />
   <string Context="QudZh.Chargen.SubtypeSelectionTitle" ID="Animal Callings" Value="动物天职" />
   <string Context="QudZh.Chargen.SubtypeSelectionTitle" ID="Plant Callings" Value="植物天职" />
+  <string Context="genotype.Mutated Spider.extrainfo" ID="Species trait: Spinnerets rank 4 with fast progression." Value="物种特性：纺绩腺，等级 4，成长快" />
+  <string Context="genotype.Mutated Spider.extrainfo" ID="Species trait: Venomous fangs rank 2 with fast progression." Value="物种特性：毒牙，等级 2，成长快" />
+  <string Context="genotype.Mutated Spider.extrainfo" ID="Species traits: Night Vision and Carnivorous." Value="物种特性：夜视、肉食性" />
+  <string Context="genotype.Mutated Spider.extrainfo" ID="6 mutation points" Value="6 点变异点" />
+  <string Context="genotype.Mutated Spider.extrainfo" ID="+1 Agility" Value="+1 敏捷" />
+  <string Context="genotype.Mutated Spider.extrainfo" ID="Agility-tilted attribute progression." Value="属性成长偏向敏捷" />
+  <string Context="genotype.Mutated Spider.extrainfo" ID="-25 Heat and Cold Resistance" Value="耐热和耐寒各 -25" />
+  <string Context="genotype.Mutated Spider.extrainfo" ID="+15 move speed while walking on webs" Value="在蛛网上行走时移动速度 +15" />
+  <string Context="genotype.Mutated Spider.extrainfo" ID="Splaylegged: Armor worn on feet rounds up instead of down when averaging its AV and DV." Value="八足外展：计算足部护具的平均护甲值和闪避值时向上取整。" />
+  <string Context="genotypeCategory.Mutated Plant.description" ID="Bonus reputation with species faction &amp;&amp; Consortium of Phyta" Value="对本物种派系和植民联合体有额外声望" />
+  <string Context="genotypeCategory.Mutated Plant.description" ID="-600 reputation with {{C|the Putus Templar}}" Value="对{{C|普图斯圣殿骑士团}}的声望 -600" />
+  <string Context="genotype.Mutated Bush.extrainfo" ID="10 mutation points" Value="10 点变异点" />
+  <string Context="genotype.Mutated Dog.extrainfo" ID="+10 move speed" Value="移动速度 +10" />
+  <string Context="genotype.Mutated Flower.extrainfo" ID="8 mutation points" Value="8 点变异点" />
+  <string Context="genotype.Mutated Tree.extrainfo" ID="8 mutation points" Value="8 点变异点" />
+  <string Context="genotype.Mutated Vine.extrainfo" ID="8 mutation points" Value="8 点变异点" />
 </strings>

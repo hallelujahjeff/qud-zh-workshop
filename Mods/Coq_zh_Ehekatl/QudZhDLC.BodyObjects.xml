@@ -45,4 +45,5 @@
   <object Name="BodyMutatedFlower" Load="Merge">
     <tag Name="BodyDisplayName" Value="花" />
   </object>
+  <object Name="BodyMutatedSpider" Load="Merge"><tag Name="BodyDisplayName" Value="蜘蛛" /></object>
 </objects>

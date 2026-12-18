@@ -84,4 +84,5 @@
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:18:CommandTelekinesisTelekinesis" Value="念力" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:32:CommandToggleTelekineticThrowingTelekinetic Throwing" Value="念力投掷" />
   <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:23:CommandSurvivalScroungeScrounge" Value="觅食" />
+  <string Context="HallelujahJeff.QudZh.Code213" ID="HallelujahJeff.QudZh.Code213:PsionicHand.SlotsRequired" Value="必须至少有 {0} 个「漂浮于侧」装备栏。" />
 </strings>

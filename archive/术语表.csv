@@ -809,3 +809,10 @@ high_orbit,地点,high orbit,高空轨道,Worlds.xml 区域基础名称,
 hand_rail,物品,Hand Rail,手持光轨枪,数据盘、装备与炮塔,旧译「手轨」
 shem,人物,Shem,闪,砂砾门，保留编号,旧译「谢姆」
 harm_artisan,称谓与用语,harm-artisan,杀伐之匠,斯帕拉福西莱告别语,旧译「伤害工匠」
+mutated_spider,角色与成长,Mutated Spider,变异蜘蛛,Diaspora 动物种系,
+mutation_fangs,角色与成长,Fangs,毒牙,Diaspora 变异和天然武器,
+ability_envenom,能力,Envenom,毒咬,毒牙的主动能力和目标选择,
+spider_webwalking,状态,webwalking,蛛网上行走,变异蜘蛛在蛛网上的移速加成,
+psionic_hands,角色与成长,Psionic Hands,多只灵能之手,Diaspora 复数变异，区别于灵能之手,
+digging_maw,装备,Digging Maw,掘地颚套,Diaspora 掘地工具,
+digging_claw,装备,Digging Claw,掘地爪,Diaspora 掘地工具,

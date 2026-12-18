@@ -409,7 +409,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             (0x0600E4F4, "XRL.UI.Popup|ShowBlock|0|static|String,String,String,Boolean,Boolean,Boolean,Boolean,Location2D|Keys"),
             (0x0600E9D9, "AchievementManager+AchievementWishes|DebugUnlockAnyAchievement|0|static||Void"),
             (0x0601021A, "XRL.World.Gender+<CustomizeProcess>d__59|MoveNext|0|inst||Void"),
-            (0x06010455, "XRL.World.Capabilities.AutoAct+<>c|<ResetAutoexploreProperties>b__79_0|0|inst|GameObject|Void"),
+            (0x06010455, "XRL.World.Capabilities.AutoAct+<>c|<ResetAutoexploreProperties>b__82_0|0|inst|GameObject|Void"),
             (0x060110F1, "XRL.UI.GritGateTerminalScreenRoot+<>c__DisplayClass3_0|<UpdatePowerOptions>b__3|0|inst||Void"),
             (0x060110F2, "XRL.UI.GritGateTerminalScreenRoot+<>c__DisplayClass3_0|<UpdatePowerOptions>b__4|0|inst||Void"),
         };

@@ -137,18 +137,22 @@
   <object Name="Iron Cestus" Load="Merge">
     <part Name="Render" DisplayName="{{y|铁}}拳套" />
     <part Name="Description" Short="一块用皮带系紧的楔形铁块，能服帖地套在各式形似脚掌的肢端上。" />
+    <part Name="RulesDescription" Text="命中 +2&#10;此物品上的武器改装会转移到装备它的天然武器上。武器改装数量上限：2&#10;计算随层级变化的武器改装效果时，此物品视为低层级。" />
   </object>
   <object Name="Carbide Cestus" Load="Merge">
     <part Name="Render" DisplayName="{{b|碳化物}}拳套" />
     <part Name="Description" Short="一块用皮带系紧的楔形碳化物，能服帖地套在各式形似脚掌的肢端上。" />
+    <part Name="RulesDescription" Text="命中 +3&#10;此物品上的武器改装会转移到装备它的天然武器上。武器改装数量上限：2&#10;计算随层级变化的武器改装效果时，此物品视为中低层级。" />
   </object>
   <object Name="Fullerite Cestus" Load="Merge">
     <part Name="Render" DisplayName="{{K|富勒石}}拳套" />
     <part Name="Description" Short="一块用皮带系紧的楔形富勒石，能服帖地套在各式形似脚掌的肢端上。" />
+    <part Name="RulesDescription" Text="命中 +4&#10;此物品上的武器改装会转移到装备它的天然武器上。武器改装数量上限：2&#10;计算随层级变化的武器改装效果时，此物品视为中高层级。" />
   </object>
   <object Name="Crysteel Cestus" Load="Merge">
     <part Name="Render" DisplayName="{{K|{{crysteel|晶钢}}拳套}}" />
     <part Name="Description" Short="一块用皮带系紧的晶钢棱柱，能服帖地套在各式形似脚掌的肢端上。" />
+    <part Name="RulesDescription" Text="命中 +5&#10;此物品上的武器改装会转移到装备它的天然武器上。武器改装数量上限：2&#10;计算随层级变化的武器改装效果时，此物品视为高层级。" />
   </object>
   <object Name="Iron Maw" Load="Merge">
     <part Name="Render" DisplayName="{{y|铁}}颚套" />
@@ -250,6 +254,7 @@
   <object Name="Drillpoint Arrow" Load="Merge">
     <part Name="Render" DisplayName="{{c|钻头}}箭" />
     <part Name="Description" Short="箭头上的螺旋槽能钻穿所触及的墙壁。" />
+    <part Name="RulesDescription" Text="沿直线最多凿穿 15 面墙。" />
   </object>
   <object Name="ProjectileDrillpointArrow" Load="Merge">
     <part Name="Render" DisplayName="{{c|钻头}}箭" />
@@ -289,5 +294,13 @@
   <object Name="UnknownTail" Load="Merge">
     <part Name="Render" DisplayName="裹尾布" />
     <part Name="Description" Short="一只给尾巴用的茧套，缝制它的用意不明。" />
+  </object>
+  <object Name="Digging Maw" Load="Merge">
+    <part Name="Render" DisplayName="掘地颚套" />
+    <part Name="Description" Short="一片片磨利的金属构成了它的利齿。细如发丝的刻痕里嵌着岩尘，泛起蛋白石般的斑斓光泽，仿佛蕴藏着万般岩色。" />
+  </object>
+  <object Name="Digging Claw" Load="Merge">
+    <part Name="Render" DisplayName="掘地爪" />
+    <part Name="Description" Short="一片片磨利的金属构成了它的爪尖。细如发丝的刻痕里嵌着岩尘，泛起蛋白石般的斑斓光泽，仿佛蕴藏着万般岩色。" />
   </object>
 </objects>

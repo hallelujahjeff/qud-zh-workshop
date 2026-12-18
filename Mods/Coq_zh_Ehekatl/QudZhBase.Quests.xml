@@ -297,7 +297,7 @@
     </step>
 
     <step Name="Inscribe the Mark" XP="2500">
-      <text>将印记刺在你的身上。</text>
+      <text>将印记刻在身上。</text>
     </step>
 
     <step Name="Enter the Tomb of the Eaters" XP="2500">

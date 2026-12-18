@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<strings Lang="zh" Encoding="utf-8">
+  <string Context="Conversation Barathrum.TombBody3" ID="As I'd hoped you would, =name=. Take this disk with the signal encoded, just in case. And take this chisel for when you recover the Mark of Death. You'll want to bring a pickaxe, too, or some other instrument for digging through stone. And beware: the Tomb is a vast and ancient space, and sacred to many. I cannot speak to what you will experience there." Value="我就盼你答应，=name=。这张数据盘存着信号，带着以防万一。再拿上这把凿子，寻回死亡之印后就用得上。最好也备把镐，或带件能凿开石头的工具。务必当心。食者之墓既古老又广大，许多人把那里奉为圣地。我也说不准你会遇上什么。" />
+  <string Context="Conversation Barathrum.TombBody3.TombAcceptTattooGun.Text" ID="I heed your warning. Farewell, Barathrum." Value="我记下你的告诫。再见，巴拉瑟姆。" />
+  <string Context="Conversation Barathrum.TombBody3.TombAcceptChisel.Text" ID="I heed your warning. Farewell, Barathrum." Value="我记下你的告诫。再见，巴拉瑟姆。" />
+  <string Context="Conversation Barathrum.TombExplain3" ID="Use the chisel I've given you when you recover the Mark of Death. You'll want to bring a pickaxe, too, or some other instrument for digging through stone. And beware: the Tomb is a vast and ancient space, and sacred to many. I cannot speak to what you will experience there." Value="等你寻回死亡之印，就用我给你的凿子。最好也备把镐，或带件能凿开石头的工具。务必当心。食者之墓既古老又广大，许多人把那里奉为圣地。我也说不准你会遇上什么。" />
+  <string Context="Tutorial FightBear info" ID="Sprinting doubles your move speed but ends if you make an attack. Let's sprint back down the corridor to put some distance between us and the bear." Value="冲刺能让你的移动速度翻倍，但一发动攻击就会结束。我们沿走廊往回冲，跟熊拉开距离吧。" QudL10nScoped="true" />
+  <string Context="InventoryAndEquipmentStatusScreen equipment sets setting" ID="Equipment Sets: =modes.textSelector:W#selected=" Value="装备方案：=modes.textSelector:W#selected=" QudL10nScoped="true" />
+  <string Context="InventoryAndEquipmentStatusScreen UpdateLoadoutsTooltip Title" ID="Current Equipment Set" Value="当前装备方案" QudL10nScoped="true" />
+  <string Context="InventoryAndEquipmentStatusScreen UpdateLoadoutsTooltip Main Description" ID="Equipment sets let you switch between multiple pieces of gear rapidly, for example swapping out multiple weapons or pieces of armor all at the same time.&#10;&#10;Shift+Click equipped slots to add/remove from a set.&#10;Alt+Click an equipped slot to start a new set.&#10;" Value="装备方案能让你快速更换多件装备，例如同时换上多件武器或护甲。&#10;&#10;按住 Shift 点击已装备的栏位，将其加入当前方案或从中移除。&#10;按住 Alt 点击已装备的栏位，创建新方案。&#10;" QudL10nScoped="true" />
+  <string Context="InventoryAndEquipmentStatusScreen equipment sets setting disabled" ID="Disabled" Value="已禁用" QudL10nScoped="true" />
+  <string Context="InventoryAndEquipmentStatusScreen equipment sets setting enabled" ID="Enabled" Value="已启用" QudL10nScoped="true" />
+  <string Context="HistoricEvent InitializeRegion function-based name" ID="=spice:history.regions.government.entity@government.nameArticle= =functionType|title= =governmentType|title= =spice:history.regions.government.entity@government.of= =generatedName=" Value="=generatedName==functionType==governmentType=" QudL10nScoped="true" />
+  <string Context="HistoricEvent InitializeRegion function-based newName 40%" ID="the =functionType|title= of =generatedName|title=" Value="=generatedName=的=functionType=" QudL10nScoped="true" />
+  <string Context="HistoricEvent InitializeRegion function-based newName 35%" ID="=generatedName|title= =functionType|title=" Value="=generatedName==functionType=" QudL10nScoped="true" />
+  <string Context="HistoricEvent InitializeRegion wealth-based name" ID="=spice:history.regions.organizingPrinciple.wealth.$organizingPrincipleType.titleArticle= =generatedName= =wealthType|title=" Value="=generatedName==wealthType=" QudL10nScoped="true" />
+  <string Context="HistoricEvent InitializeRegion profession-based name" ID="the =spice:professions.$organizingPrincipleType.plural|title|'s= =governmentType|title= of =generatedName=" Value="=generatedName=的=spice:nativeTemplateReview.professions.$organizingPrincipleType.plural==governmentType=" QudL10nScoped="true" />
+  <string Context="HistoricEvent InitializeRegion profession-based newName 40%" ID="=generatedName=, =spice:professions.$organizingPrincipleType.singular|title==spice:commonPhrases.shortHearth.!random|title|initLower=" Value="=generatedName=，=spice:nativeTemplateReview.professions.$organizingPrincipleType.singular=的=spice:nativeTemplateReview.commonPhrases.shortHearth.!random=" QudL10nScoped="true" />
+  <string Context="HistoricEvent InitializeRegion profession-based newName 30%" ID="=generatedName=, =spice:commonPhrases.bygone.!random|title= =spice:commonPhrases.hearth.!random|title= of =spice:professions.$organizingPrincipleType.plural|title=" Value="=generatedName=，=spice:nativeTemplateReview.professions.$organizingPrincipleType.plural==spice:nativeTemplateReview.commonPhrases.bygone.!random=的=spice:nativeTemplateReview.commonPhrases.hearth.!random=" QudL10nScoped="true" />
+  <string Context="HistoricEvent InitializeRegion godless religion-based name" ID="the godless =governmentType|title= of =generatedName=" Value="=generatedName=的无神=governmentType=" QudL10nScoped="true" />
+  <string Context="HistoricEvent InitializeRegion religion-based name" ID="the =idol|randomMeaningfulWord=-worshipping =governmentType|title= of =generatedName=" Value="=generatedName=崇拜=idol|randomMeaningfulWord=的=governmentType=" QudL10nScoped="true" />
+  <string Context="HistoricEvent InitializeRegion religion-based newName 75%" ID="the =generatedName= =idol|randomMeaningfulWord|title==spice:commonPhrases.yard.!random|title|initLower=" Value="=generatedName==idol|randomMeaningfulWord==spice:nativeTemplateReview.commonPhrases.yard.!random=" QudL10nScoped="true" />
+  <string Context="QudPregenModule - Default No Selection Error Message" ID="You must make a selection before advancing." Value="请先选择一个预设角色再继续。" QudL10nScoped="true" />
+  <string Context="Faction Rank Text" ID="You hold the =faction.rankTerm= of =faction.rank#rank= among them." Value="你在该派系的=faction.rankTerm=是=faction.rank#rank=。" QudL10nScoped="true" />
+  <string Context="Reputation SetFactionRank Promoted capitalize" ID="You are promoted to the =faction.rankTerm= of =faction.rank#rank|capitalize.if#capitalize=." Value="你的=faction.rankTerm=晋升为=faction.rank#rank=。" QudL10nScoped="true" />
+  <string Context="Reputation Modify WithBecauseTarget" ID="Because they =becauseVerb= =object.refname:long:withTitles:withIndefiniteArticle|strip=, your reputation with =faction.the.name|color:C= =amount.sign:decreased:increased= by =amount.abs|color.sign#amount= to =newRep|color#repColor=." Value="由于他们=becauseVerb==object.refname:long:withTitles:withIndefiniteArticle|strip=，你在=faction.the.name|color:C=中的声望=amount.sign:降低:提高=了 =amount.abs|color.sign#amount=，现为 =newRep|color#repColor=。" QudL10nScoped="true" />
+  <string Context="Reputation Modify NoBecauseTarget" ID="Your reputation with =faction.the.name|color:C= =amount.sign:decreased:increased= by =amount.abs|color.sign#amount= to =newRep|color#repColor=." Value="你在=faction.the.name|color:C=中的声望=amount.sign:降低:提高=了 =amount.abs|color.sign#amount=，现为 =newRep|color#repColor=。" QudL10nScoped="true" />
+  <string Context="Reputation Modify BecameLoved" ID="You are now {{=repColor=|loved}} by =faction.the.name|color:C=." Value="=faction.the.name|color:C=如今{{=repColor=|爱戴}}你。" QudL10nScoped="true" />
+  <string Context="Reputation Modify BecameLiked" ID="You are now {{=repColor=|favored}} by =faction.the.name|color:C=." Value="=faction.the.name|color:C=如今{{=repColor=|青睐}}你。" QudL10nScoped="true" />
+  <string Context="Reputation Modify BecameIndifferent" ID="=faction.The.name= =faction.ifPlural:are:is= now {{=repColor=|indifferent}} to you." Value="=faction.the.name=如今对你{{=repColor=|冷淡}}。" QudL10nScoped="true" />
+  <string Context="Reputation Modify BecameDisliked" ID="You are now {{=repColor=|disliked}} by =faction.the.name|color:C=." Value="=faction.the.name|color:C=如今{{=repColor=|厌恶}}你。" QudL10nScoped="true" />
+  <string Context="Reputation Modify BecameHated" ID="You are now {{=repColor=|despised}} by =faction.the.name|color:C=." Value="=faction.the.name|color:C=如今{{=repColor=|鄙视}}你。" QudL10nScoped="true" />
+  <string Context="Reputation Modify BecameLoved Accomplishment Basic Text" ID="You became loved among =faction.the.name= and were treated as one of their own." Value="你赢得了=faction.the.name=的爱戴，他们视你为自己人。" QudL10nScoped="true" />
+  <string Context="Reputation Modify BecameLoved Accomplishment Mural" ID="While wandering around =player.zone.prosaic|initLowerIfArticle=, =name= stumbled upon a clan of =faction.the.name= performing a secret ritual. Because of =player.possessive= =spice:elements.$domain.quality.!random=, they accepted =player.objective= and taught =player.objective= their secrets." Value="=name=在=player.zone.prosaic=一带游历时，偶遇一群正在举行秘密仪式的=faction.the.name=。他们因其=spice:nativeTemplateReview.elements.$domain.quality.!random=而接纳了=player.objective=，并传授了族中的秘密。" QudL10nScoped="true" />
+  <string Context="Reputation Modify BecameLoved Accomplishment Gospel" ID="Deep in the wilds of =player.zone.prosaic|initLowerIfArticle=, =name= stumbled upon a clan of =faction.the.name= performing a secret ritual. Because of =player.possessive= =spice:elements.$domain.quality.!random=, they accepted =player.objective= and taught =player.objective= their secrets." Value="在=player.zone.prosaic=的荒野深处，=name=偶遇一群正在举行秘密仪式的=faction.the.name=。他们因其=spice:nativeTemplateReview.elements.$domain.quality.!random=而接纳了=player.objective=，并传授了族中的秘密。" QudL10nScoped="true" />
+  <string Context="ItemNaming RelicStyleName with Zone" ID="The =spice:elements.$element.adjectives.!random|title= =spice:itemTypes.$itemType.!random|title= of =zone.relic.name|titleCaseWithArticle=" Value="=zone.relic.name=的=spice:nativeTemplateReview.elements.$element.adjectives.!random==spice:nativeTemplateReview.itemTypes.$itemType.!random=" QudL10nScoped="true" />
+  <string Context="ItemNaming RelicStyleName" ID="=spice:history.relics.names.!random=" Value="=spice:nativeTemplateReview.history.relics.names.!random|reviewZhRelicName=" QudL10nScoped="true" />
+  <string Context="LibrarianGiveBook Event Tag" ID="{{g|[Give Books]}}" Value="{{g|[捐赠书籍]}}" QudL10nScoped="true" />
+  <string Context="LibrarianGiveBook XP Text" ID=" [=xpAmount|color:C= XP]" Value=" [=xpAmount|color:C= 经验值]" QudL10nScoped="true" />
+  <string Context="LibrarianGiveBook Only Important Books" ID="You only have books you've marked important. Unmark any you wish to donate." Value="你只有标为重要的书籍。要捐赠哪本，请先取消它的重要标记。" QudL10nScoped="true" />
+  <string Context="LibrarianGiveBook No Books" ID="You have no books to give." Value="你没有可捐赠的书籍。" QudL10nScoped="true" />
+  <string Context="LibrarianGiveBook Popup" ID="Choose books to give." Value="选择要捐赠的书籍。" QudL10nScoped="true" />
+  <string Context="LibrarianGiveBook Text" ID="=subject.A.name:noConfusion:baseOnly|strip= provided you with insightful commentary on =object.name:single:withTitles|strip=." Value="=subject.name:noConfusion:baseOnly|strip=为你精辟地讲解了《=object.name:single:withTitles|strip=》。" QudL10nScoped="true" />
+  <string Context="LibrarianGiveBook Mural" ID="Remember the kindness of =name=, who patiently taught =object.name:single:withTitles|strip= to =subject.their= simple pupil, =pupil.a.name:noConfusion:baseOnly|strip=." Value="铭记=name=的善意，曾耐心地向资质平平的学生=pupil.name:noConfusion:baseOnly|strip=讲解《=object.name:single:withTitles|strip=》。" QudL10nScoped="true" />
+  <string Context="LibrarianGiveBook Gospel" ID="At a remote library near the Six Day Stilt, =name= met with the =pupil.creatureType= librarian Sheba Hagadias and together they wrote an exegesis on the book =object.name:single:withTitles|strip=." Value="在六日高跷附近一座偏僻的图书馆里，=name=遇见了=pupil.creatureType=图书管理员希巴·哈加迪亚斯，两人共同为《=object.name:single:withTitles|strip=》撰写了注疏。" QudL10nScoped="true" />
+  <string Context="LibrarianGiveBook Popup" ID="=subject.The.name:noConfusion:baseOnly|strip= =subject.verb:provide= some insightful commentary on =listed.makeAndList=." Value="=subject.name:noConfusion:baseOnly|strip=为你精辟地讲解了=listed.makeAndList=。" QudL10nScoped="true" />
+  <string Context="WaterRitual BecauseVerb fragment" ID="love" Value="爱戴" QudL10nScoped="true" />
+  <string Context="WaterRitual BecauseVerb fragment" ID="regard" Value="敬重" QudL10nScoped="true" />
+  <string Context="WaterRitual BecauseVerb fragment" ID="admire" Value="钦佩" QudL10nScoped="true" />
+  <string Context="WaterRitual BecauseVerb fragment" ID="dislike" Value="厌恶" QudL10nScoped="true" />
+  <string Context="WaterRitual BecauseVerb fragment" ID="despise" Value="鄙视" QudL10nScoped="true" />
+  <string Context="RealityStabilized Contested - Player Witnessing, not identified" ID="You feel a psychic whiff as something pushes past resistance in the structure of spacetime." Value="你感到一丝灵能波动，仿佛有什么东西突破了时空结构的阻力。" QudL10nScoped="true" />
+  <string Context="RealityStabilized blocked by solid, metal" ID="=subject.The.name= {{electrical|=subject.verb:spark= and =subject.verb:buzz=}} for a moment, but nothing else happens." Value="=subject.name=短暂地{{electrical|迸出火花，嗡嗡作响}}，随后便没了动静。" QudL10nScoped="true" />
+  <string Context="RealityStabilized blocked by solid" ID="=subject.The.name= {{C|=subject.verb:shift= and =subject.verb:waver=}} for a moment, but nothing else happens." Value="=subject.name=短暂地{{C|偏移、摇曳}}了一下，随后便没了动静。" QudL10nScoped="true" />
+  <string Context="BaseGlitchPart - Glitch Skills" ID="=subject.The.name's= mind starts to fluctuate in and out of coherence." Value="=subject.name=的意识开始时清时乱。" QudL10nScoped="true" />
+  <string Context="BaseGlitchPart Skill Glitch Message" ID="=object.The.name's:withTitles= knowledge of {{rules|=part1.name=}} distorts into knowledge of {{rules|=part2.name=}}." Value="=object.name:withTitles=掌握的{{rules|=part1.name=}}知识扭曲成了{{rules|=part2.name=}}知识。" QudL10nScoped="true" />
+  <string Context="BaseGlitchPart Drank, Mind Fluctuation" ID="You drank the raw entropy of the universe and your mind fluctuated in and out of coherence." Value="你喝下了宇宙的原初熵，心智在清醒与混乱之间摇摆。" QudL10nScoped="true" />
+  <string Context="BaseGlitchPart Gene Fluctuation Message" ID="=object.The.name's:withTitles= genome fluctuates and genes start turning on and off at random." Value="=object.name:withTitles=的基因组出现波动，基因开始随机开启和关闭。" QudL10nScoped="true" />
+  <string Context="BaseGlitchPart Mutation Glitch Message" ID="=object.The.name's:withTitles= mutation {{rules|=part1.name=}} transmutes into the mutation {{rules|=part2.name=}}." Value="=object.name:withTitles=的变异{{rules|=part1.name=}}转变成了{{rules|=part2.name=}}。" QudL10nScoped="true" />
+  <string Context="BaseGlitchPart Drank, Genome Fluctuation" ID="You drank the raw entropy of the universe and your genome fluctuated in and out of coherence." Value="你喝下了宇宙的原初熵，基因组时而稳定，时而错乱。" QudL10nScoped="true" />
+  <string Context="BaseGlitchPart GlitchObject Default Message String" ID="=subject.The.name= =subject.verb:glitch= into =object.a.name=." Value="=subject.name=发生故障，变成了=object.name=。" QudL10nScoped="true" />
+  <string Context="BaseGlitchPart Start Glitching Message, Open Liquid" ID="=subject.Does:start= to glitch." Value="=subject.name=开始出现故障。" QudL10nScoped="true" />
+  <string Context="BaseGlitchPart Start Glitching Message" ID="The liquid mixture inside =subject.the.name= starts to glitch." Value="=subject.name=内的混合液开始出现故障。" QudL10nScoped="true" />
+  <string Context="BaseGlitchPart Random Effect Message" ID="=subject.Does:feel= a bit glitchy." Value="=subject.name=感觉有点不对劲。" QudL10nScoped="true" />
+  <string Context="RandomAltarBaetyl Bestowal Item Name (namedRuin)" ID="The =spice:elements.$element.adjectives.!random|title= =spice:itemTypes.$itemType.!random|title= of =ruins.text=" Value="=ruins.text.plain=的=spice:nativeTemplateReview.elements.$element.adjectives.!random==spice:nativeTemplateReview.itemTypes.$itemType.!random=" QudL10nScoped="true" />
+  <string Context="EquipmentLoadoutManager introduction popup body" ID="{{W|Equipment Sets}}: You can create sets of equipment and switch between them rapidly, for example swapping between multiple weapons and pieces of armor all at once. A new activated ability lets you do the switching while adventuring, or you can use the widget at the lower left of the Equipment and Inventory screen.&#10;&#10;You can quickly edit your current equipment set with {{W|Shift+Click}} on pieces of equipment, or you can {{W|Alt+Click}} on equipment to start a new set." Value="{{W|装备方案}}：你可以创建多套装备并快速切换，例如一次换掉多件武器和护甲。冒险时可用新增的主动能力切换套装，也可以使用装备与物品栏界面左下角的控件。&#10;&#10;按住 {{W|Shift 并点击}}装备可快速编辑当前方案。按住 {{W|Alt 并点击}}装备可创建新方案。" QudL10nScoped="true" />
+  <string Context="EquipmentLoadoutSystem create a new loadout create" ID="Create a new equipment set" Value="创建新装备方案" QudL10nScoped="true" />
+  <string Context="EquipmentLoadoutSystem EditLoadout All Parts Hotkey" ID="[{{W|=commandKey:CmdOptions=}}] All Parts" Value="[{{W|=commandKey:CmdOptions=}}] 所有部位" QudL10nScoped="true" />
+  <string Context="EquipmentLoadoutSystem edit loadout intro" ID="{{C|Equipment sets can also be easily edited on main Equipment/Inventory screen by Shift+Clicking body parts to toggle them in/out of the current set.}}" Value="{{C|在装备与物品栏主界面按住 Shift 点击身体部位，即可将该部位加入当前方案或从中移除。}}" QudL10nScoped="true" />
+  <string Context="Bed AttemptSleep Fail Reflexive" ID="You cannot sleep on =subject.itself=." Value="你不能睡在自己身上。" QudL10nScoped="true" />
+  <string Context="Bed AttemptSleep Fail Not On Map" ID="=object.The.name= must be laid out before you can do that." Value="你得先把=object.name=铺开。" QudL10nScoped="true" />
+  <string Context="Bed AttemptSleep Fail Broken" ID="=object.Itis= broken." Value="=object.name=已经损坏。" QudL10nScoped="true" />
+  <string Context="Bed AttemptSleep Fail Not Working" ID="=object.Does:don't= seem to be working." Value="=object.name=似乎无法正常使用。" QudL10nScoped="true" />
+  <string Context="Bed AttemptSleep Must Be Hung Up First" ID="=object.The.name= must be hung up before you can do that." Value="你得先把=object.name=挂起来。" QudL10nScoped="true" />
+  <string Context="Bed AttemptSleep NotWhileSitting" ID="You cannot do that while sitting." Value="坐着时无法这样做。" QudL10nScoped="true" />
+  <string Context="Bed AttemptSleep NotWhileFlying" ID="You cannot do that while flying." Value="飞行时无法这样做。" QudL10nScoped="true" />
+  <string Context="Bed AttemptSleep CannotReach" ID="You cannot reach =object.the.name=." Value="你够不着=object.name=。" QudL10nScoped="true" />
+  <string Context="Bed AttemptSleep OutOfPhase" ID="You are out of phase with =object.the.name=." Value="你和=object.name=不在同一相位。" QudL10nScoped="true" />
+  <string Context="Bed AttemptSleep Can't Apply Sleep Effect" ID="You can't go to sleep right now." Value="你现在无法入睡。" QudL10nScoped="true" />
+  <string Context="Bed AttemptSleep How Long" ID="How long would you like to sleep?" Value="你想睡多久？" QudL10nScoped="true" />
+  <string Context="Bed AttemptSleep Broke It" ID="You think you broke =object.them=..." Value="你觉得自己可能弄坏了=object.name=……" QudL10nScoped="true" />
+  <string Context="Chair SitDown Fail Yourself" ID="You cannot sit on =subject.itself=." Value="你不能坐在自己身上。" QudL10nScoped="true" />
+  <string Context="Chair SitDown Fail Broken" ID="=subject.Itis= broken." Value="=subject.name=已经损坏。" QudL10nScoped="true" />
+  <string Context="Chair Sitdown Fail Not Working" ID="=subject.Does:don't= seem to be working." Value="=subject.name=似乎无法正常使用。" QudL10nScoped="true" />
+  <string Context="Chair SitDown Fail AlreadySitting" ID="You are already sitting down." Value="你已经坐下了。" QudL10nScoped="true" />
+  <string Context="Chair SitDown Fail Enclosed" ID="You cannot do that while enclosed." Value="身处容纳物内时无法这样做。" QudL10nScoped="true" />
+  <string Context="Chair SitDown Fail Can't Reach" ID="You cannot reach =object.the.name=." Value="你够不着=object.name=。" QudL10nScoped="true" />
+  <string Context="Chair SitDown Fail Out of Phase" ID="You are out of phase with =object.the.name=." Value="你和=object.name=不在同一相位。" QudL10nScoped="true" />
+  <string Context="Chair SitDown Fail Unequip" ID="You cannot unequip =object.the.name=." Value="你无法卸下=object.name=。" QudL10nScoped="true" />
+  <string Context="Chair SitDown Fail Can't Set Down" ID="You cannot set =object.the.name= down!" Value="你无法放下=object.name=！" QudL10nScoped="true" />
+  <string Context="Chair SitDown Fail BrokeIt" ID="You think you broke =object.them=..." Value="你觉得自己可能弄坏了=object.name=……" QudL10nScoped="true" />
+  <string Context="Chair SitDown Success" ID="=subject.Does:sit= down on =object.the.name=." Value="=subject.name=在=object.name=上坐了下来。" QudL10nScoped="true" />
+  <string Context="Chair StandUp Fail NotSittingDown" ID="You are not sitting down." Value="你现在没有坐下。" QudL10nScoped="true" />
+  <string Context="Chair StandUp FromWrongChair" ID="It is not =object.the.name= that you are sitting on." Value="你坐的并非=object.name=。" QudL10nScoped="true" />
+  <string Context="Chair StandUp Success" ID="=subject.Does:stand= up." Value="=subject.name=站了起来。" QudL10nScoped="true" />
+  <string Context="DeathGate Popup Success" ID="The gates swing wide." Value="大门敞开了。" QudL10nScoped="true" />
+  <string Context="Deathgate Popup Failure" ID="The gates are sealed for eternity." Value="这些大门已被永久封闭。" QudL10nScoped="true" />
+  <string Context="LifeGate Failure Standard" ID="The gates are sealed for eternity." Value="大门已被永久封死。" QudL10nScoped="true" />
+  <string Context="LifeGate Failure ReclamationQuest" ID="The gates are secured shut until the threat to Omonporch is eliminated." Value="危及奥蒙波奇的威胁解除之前，大门将一直紧闭。" QudL10nScoped="true" />
+  <string Context="MutatedSpider Webwalking" ID="{{Y|webwalking}}" Value="{{Y|蛛网上行走}}" QudL10nScoped="true" />
+  <string Context="Inventory CommandEquipObject Error" ID="=subject.long=] Error dropping object, removing to graveyard zone! (Inventory.cs:CommandEquipObject)" Value="=subject.long=] 丢弃物品时出错，正在移至墓地区域！（Inventory.cs:CommandEquipObject）" QudL10nScoped="true" />
+  <string Context="PetPhylactery Despawn Announce" ID="=subject.The.name= =subject.directionIfAny= =subject.verb:disappear=." Value="=subject.name==subject.to.the.direction:reviewZhPlace:notHeld|wrap:在:=消失了。" QudL10nScoped="true" />
+  <string Context="PointedAsteriskBuilder Accomplishment GospelText" ID="Atop an overgrown recoming pad deep in the wilds of the Palladium Reef, =name= met with an artisan plant and commissioned a token that looked like an asterisk of =points.cardinal= points. They called it =object.the.name:asIfKnown|strip=." Value="在钯礁荒野深处一座杂草丛生的返航坪上，=name=遇见了一株植物工匠，委托它制作一枚形似=points.cardinal=角星号的信物。他们将其命名为=object.name:asIfKnown|strip=。" QudL10nScoped="true" />
+  <string Context="LiquidAmmoLoader Reload NoLiquidAvailable" ID="You have no =liquid.name|strip= for =object.the.name=." Value="你没有=object.name=所需的=liquid.name|strip=。" QudL10nScoped="true" />
+  <string Context="MissilePerformance RulesPostfix PenetrateCreatures Powered" ID="When powered, =subject.indicativeProximal= =subject.descriptiveCategory:matchPlurality= =subject.verb:penetrate= creatures." Value="供能时，这种=subject.descriptiveCategory:matchPlurality=可以穿透生物。" QudL10nScoped="true" />
+  <string Context="MissilePerformance RulesPostfix PenetrateCreatures" ID="=subject.IndicativeProximal= =subject.descriptiveCategory:matchPlurality= =subject.verb:penetrate= creatures." Value="这种=subject.descriptiveCategory:matchPlurality=可以穿透生物。" QudL10nScoped="true" />
+  <string Context="ModPadded Soften Message" ID="=subject.The.name's:withTitles= padding softened the blow." Value="=subject.name:withTitles=的衬垫缓冲了这一击。" QudL10nScoped="true" />
+  <string Context="Beguiling prompt already a follower" ID="=object.Does:are|strip= already your follower. Do you want to beguile =object.them= anyway?" Value="=object.name|strip=已经是你的追随者。还要迷惑对方吗？" QudL10nScoped="true" />
+  <string Context="Beguiling failure lost contest" ID="You fail to outshine the current object of =object.the.name's:withTitles= affection." Value="你没能胜过=object.name:withTitles=现在倾心的对象。" QudL10nScoped="true" />
+  <string Context="PsionicHands toggle ability name" ID="Psionic Hands Autoattack" Value="灵能之手自动攻击" QudL10nScoped="true" />
+  <string Context="UrchinBelcher Ability Name" ID="Belch Urchins" Value="吐出海胆" QudL10nScoped="true" />
+  <string Context="Belcher Verb (default)" ID="belch" Value="喷" QudL10nScoped="true" />
+  <string Context="Belcher Ability Name (default)" ID="Belch" Value="喷吐" QudL10nScoped="true" />
+  <string Context="Belcher Message (hostile)" ID="=subject.Does#verb= forth =belched.aggregatedAndList=!" Value="=subject.name=吐出了=belched.aggregatedAndList=！" QudL10nScoped="true" />
+  <string Context="Belcher Message (non-hostile)" ID="=subject.Does#verb= forth =belched.aggregatedAndList=." Value="=subject.name=吐出了=belched.aggregatedAndList=。" QudL10nScoped="true" />
+  <string Context="CrungleGaze PickTarget Label" ID="Crungling Gaze" Value="蠕梦凝视" QudL10nScoped="true" />
+  <string Context="CrungleGaze Ability Name" ID="Crungling Gaze" Value="蠕梦凝视" QudL10nScoped="true" />
+  <string Context="CrungleGaze Crungles Player" ID="You feel drowsy." Value="你感到困倦。" QudL10nScoped="true" />
+  <string Context="Decarbonizer Shuts Down" ID="=subject.The.name's:withTitles= molecular cannon goes offline." Value="=subject.name:withTitles=的分子炮停止运转。" QudL10nScoped="true" />
+  <string Context="Decarbonizer AutoAct Interrupt 'because' (cannon)" ID="you are in the path of a decarbonizer's molecular cannon" Value="你正处在脱碳者的分子炮射线上" QudL10nScoped="true" />
+  <string Context="Decarbonizer Spinup" ID="=subject.Does:spin= up =subject.its= molecular cannon!" Value="=subject.name=启动了分子炮！" QudL10nScoped="true" />
+  <string Context="Decarbonizer PickTarget Label" ID="Decarbonize" Value="脱碳" QudL10nScoped="true" />
+  <string Context="Decarbonizer Fire" ID="=subject.Does:fire= =subject.its= molecular cannon!" Value="=subject.name=发射了分子炮！" QudL10nScoped="true" />
+  <string Context="Decarbonizer AutoAct Interrupt 'because' (beam)" ID="you see a decarbonizer targeting beam" Value="你看到了脱碳者的瞄准光束" QudL10nScoped="true" />
+  <string Context="Decarbonizer Ability Name" ID="Decarbonize" Value="脱碳" QudL10nScoped="true" />
+  <string Context="IDelayedLineMutation Refract Verb (default)" ID="refract" Value="折射" QudL10nScoped="true" />
+  <string Context="IDelayedLineMutation Refract" ID="=subject.Does#verb= =object.the.name=!" Value="=subject.name=折射了=object.name=！" QudL10nScoped="true" />
+  <string Context="IDelayedLineMutation AutoAct Interrupt 'because'" ID="you are in the path of =object.the.name's:withTitles= =projectile.shortname|strip=" Value="你正处在=object.name:withTitles=的=projectile.shortname|strip=路径上" QudL10nScoped="true" />
+  <string Context="IDelayedLineMutation Focus" ID="=subject.Does:focus= =subject.directionIfAny= =subject.its.item#object=." Value="=subject.name==subject.to.the.direction:reviewZhPlace:notHeld|wrap:在:=聚焦了=object.name=。" QudL10nScoped="true" />
+  <string Context="IrisdualBeam Take Inflicted Damage" ID="=subject.Does:take= damage from =object.its.item#projectile=." Value="=subject.name=受到=projectile.name=的伤害。" QudL10nScoped="true" />
+  <string Context="IrisdualBeam Refract" ID="=subject.Does:refract= =object.the.name=!" Value="=subject.name=折射了=object.name=！" QudL10nScoped="true" />
+  <string Context="IrisdualBeam Start" ID="=subject.Does:start= to shine over the full spectrum!" Value="=subject.name=开始放射全光谱的光芒！" QudL10nScoped="true" />
+  <string Context="IrisdualBeam Ability Name" ID="Irisdual Beam" Value="虹彩对偶光束" QudL10nScoped="true" />
+  <string Context="IrisdualBeam AutoAct Interrupt 'because'" ID="you are in the path of =object.the.name's:withTitles= irisdual beam" Value="你正处在=object.name:withTitles=的虹彩对偶光束路径上" QudL10nScoped="true" />
+  <string Context="MultiHorns PickTarget Label" ID="Wrecking Charge" Value="破坏性冲锋" QudL10nScoped="true" />
+  <string Context="MultiHorns Charge" ID="=subject.Does:charge=!" Value="=subject.name=发起冲锋！" QudL10nScoped="true" />
+  <string Context="MultiHorns Charge Stopped (by robot stopper)" ID="=subject.Does:are= stopped in =subject.its= tracks by =object.the.name=!" Value="=subject.name=被=object.name=挡住了去路！" QudL10nScoped="true" />
+  <string Context="MultiHorns Charge Stopped (by wall)" ID="=subject.Does:are= stopped in =subject.its= tracks by =object.the.name=!" Value="=subject.name=被=object.name=挡住了去路！" QudL10nScoped="true" />
+  <string Context="MultiHorns Charge Stopped (by combatant)" ID="=subject.Does:are= stopped in =subject.its= tracks by =object.the.name=!" Value="=subject.name=被=object.name=挡住了去路！" QudL10nScoped="true" />
+  <string Context="MultiHorns Charge Stopped (by physics object)" ID="=subject.Does:are= stopped in =subject.its= tracks by =object.the.name=!" Value="=subject.name=被=object.name=挡住了去路！" QudL10nScoped="true" />
+  <string Context="MultiHorns Charge Shove" ID="=subject.Does:are= shoved by =object.the.name's= charge!" Value="=subject.name=被=object.name=的冲锋撞开了！" QudL10nScoped="true" />
+  <string Context="MultiHorns Charge Fail Invalid" ID="You can't do that here." Value="你不能在这里这么做。" QudL10nScoped="true" />
+  <string Context="MultiHorns Charge Warmup" ID="=subject.Does:stomp= with bestial fury!" Value="=subject.name=狂怒如兽，重重跺脚！" QudL10nScoped="true" />
+  <string Context="SlogGlands Spew Fail missing" ID="Your bilge sphincter is missing." Value="你缺少舱底括约肌。" QudL10nScoped="true" />
+  <string Context="SlogGlands Spew Fail no liquid" ID="There is no liquid here for you to spew." Value="你脚下没有可喷吐的液体。" QudL10nScoped="true" />
+  <string Context="SlogGlands PickTarget Label" ID="Spew" Value="喷吐" QudL10nScoped="true" />
+  <string Context="SlogGlands Spew" ID="=subject.Does:spew= a pool of stinking liquid!" Value="=subject.name=喷出一摊恶臭的液体！" QudL10nScoped="true" />
+  <string Context="SlogGlands Ability Name" ID="Spew" Value="喷吐" QudL10nScoped="true" />
+  <string Context="StoneGaze PickTarget Label" ID="Lithifying Gaze" Value="石化凝视" QudL10nScoped="true" />
+  <string Context="StoneGaze Ability Name" ID="Lithifying Gaze" Value="石化凝视" QudL10nScoped="true" />
+  <string Context="StoneGaze CreateStatueOf result QuestVerb" ID="pray at" Value="向其祈祷" QudL10nScoped="true" />
+  <string Context="StoneGaze CreateStatueOf result QuestVerb" ID="desecrate" Value="亵渎" QudL10nScoped="true" />
+  <string Context="Fangs Failure no fangs found" ID="You don't have fangs." Value="你没有毒牙。" QudL10nScoped="true" />
+  <string Context="Fangs Target Picker Label" ID="Envenom" Value="毒咬" QudL10nScoped="true" />
+  <string Context="Fangs Failure, no combat target" ID="There is no one there to bite." Value="那里没有可咬的目标。" QudL10nScoped="true" />
+  <string Context="Fangs envenom message log" ID="=subject.Does:sink= =subject.their= =fangs.name= into =object.aForNPCSubject.name=!" Value="=subject.name=用=fangs.name=狠狠咬住了=object.name=！" QudL10nScoped="true" />
+  <string Context="Fangs Activated Ability Name" ID="Envenom" Value="毒咬" QudL10nScoped="true" />
+  <string Context="MenacingStare Message with reflexive" ID="=subject.Does:stare= at =targets.andList:withTitles:definiteArticles:reflexive= menacingly." Value="=subject.name=气势汹汹地瞪着=targets.andList:withTitles:definiteArticles:reflexive=。" QudL10nScoped="true" />
+  <string Context="MenacingStare Message" ID="=subject.Does:stare= at =targets.andList:withTitles:definiteArticles= menacingly." Value="=subject.name=气势汹汹地瞪着=targets.andList:withTitles:definiteArticles=。" QudL10nScoped="true" />
+  <string Context="ThrownWeapon PerformanceTag Vorpal, Penetrating" ID="=glyph:PV=≈=penetration.signed= =glyph:Damage==damage=" Value="=glyph:PV=≈=penetration.signed= =glyph:Damage==damage=" QudL10nScoped="true" QudL10nBindIdentity="true" />
+  <string Context="ThrownWeapon PerformanceTag Vorpal" ID="=glyph:PV=≈ =glyph:Damage==damage=" Value="=glyph:PV=≈ =glyph:Damage==damage=" QudL10nScoped="true" QudL10nBindIdentity="true" />
+  <string Context="ThrownWeapon PerformanceTag Not Vorpal" ID="=glyph:PV==value= =glyph:Damage==damage=" Value="=glyph:PV==value= =glyph:Damage==damage=" QudL10nScoped="true" QudL10nBindIdentity="true" />
+  <string Context="RelicGenerator Name" ID="=spice:history.relics.names.!random=" Value="=spice:nativeTemplateReview.history.relics.names.!random|reviewZhRelicName=" QudL10nScoped="true" />
+  <string Context="RelicGenerator Name By Region" ID="The =spice:elements.$element.adjectives.!random|title= =spice:itemTypes.$itemType.!random|title= of =spice.entity:newName|title=" Value="=spice.reviewZhRelicRegion=之=spice:nativeTemplateReview.elements.$element.adjectives.!random==spice:nativeTemplateReview.itemTypes.$itemType.!random=" QudL10nScoped="true" />
+  <string Context="RelicGenerator Element Bestowal" ID="=subject.It.is= =spice:instancesOf.stamped_VAR.!random=." Value="上面=spice:nativeTemplateReview.instancesOf.stamped_VAR.!random=。" QudL10nScoped="true" />
+  <string Context="RelicGenerator Liked Factions" ID="There's an engraving of =faction.factionName= being =spice:instancesOf.venerated.!random=." Value="上面刻着=faction.factionName=受到=spice:nativeTemplateReview.instancesOf.venerated.!random=的景象。" QudL10nScoped="true" />
+  <string Context="RelicGenerator Loved Factions Description" ID=" There's an engraving of =factionId.factionName= being =spice:instancesOf.venerated.!random=." Value="上面刻着=factionId.factionName=受到=spice:nativeTemplateReview.instancesOf.venerated.!random=的景象。" QudL10nScoped="true" />
+  <string Context="RelicGenerator Hated Factions Description" ID=" There's an engraving of =factionId.factionName= being =spice:instancesOf.disparaged.!random=." Value="上面刻着=factionId.factionName=受到=spice:nativeTemplateReview.instancesOf.disparaged.!random=的景象。" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.KeyBinding" ID="Equipment: toggle in/out of active equipment set" Value="装备：加入或移出当前方案" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.KeyBinding" ID="Equipment: create new equipment set" Value="装备：创建新方案" QudL10nScoped="true" />
+</strings>

@@ -37,7 +37,9 @@
   </ability>
   <ability Command="CommandMutatedChameleonCamo">
     <description>
-        <p>伪装自己。</p>
+        <p>你伪装成周围环境的一部分。</p>
+        <p>开启后，除非与你相邻，否则大多数生物都不会注意到你。</p>
+        <p>听觉或嗅觉敏锐的生物仍可能察觉你。</p>
       </description>
   </ability>
   <ability Command="CommandMutatedApeTaunt">
@@ -155,4 +157,17 @@
       </description>
   </ability>
 
+  <ability Command="CommandEnvenom">
+    <description>
+        <p>你用毒牙撕咬目标，必定命中、至少穿透一次，并注入毒液。毒液类型：<stat Name="VenomType" />。</p>
+        <br />
+        <statline Name="Damage" DisplayName="毒牙伤害" />
+        <switch Name="VenomType">
+          <case Value="confusing"><p>毒液使对手陷入混乱 <stat Name="Duration" Unit="回合" />。</p></case>
+          <case Value="paralyzing"><p>毒液使对手瘫痪 <stat Name="Duration" Unit="回合" />。</p></case>
+          <case Value="poisonous"><p>毒液使对手中毒 <stat Name="Duration" Unit="回合" />。</p></case>
+        </switch>
+        <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
+    </description>
+  </ability>
 </activatedabilities>
