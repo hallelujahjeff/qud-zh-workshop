@@ -427,7 +427,7 @@
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
             </leveltext><description>
                 <p>你能迷惑附近一个生物，使其忠心为你效力。</p>
-            </description></mutation><mutation Name="Burgeoning" DisplayName="繁茂" BearerDescription="灵能园丁" BiomeAdjective="繁茂"><leveltext>
+            </description></mutation><mutation Name="Burgeoning" DisplayName="繁茂" BearerDescription="灵能园丁" BiomeAdjective="繁茂的"><leveltext>
                 <statline Name="Range" DisplayName="范围" />
                 <p>作用范围：<stat Name="Area" />，植物还会长到相邻格。</p>
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
@@ -460,7 +460,7 @@
                 <statline Name="DamageRound2" DisplayName="第 2 回合伤害" />
                 <statline Name="DamageRound3" DisplayName="第 3 回合伤害" />
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
-            </leveltext></mutation><mutation Name="Disintegration" DisplayName="崩解" BearerDescription="崩解者" BiomeAdjective="急速共振"><description>你崩解附近的物质。</description><leveltext>
+            </leveltext></mutation><mutation Name="Disintegration" DisplayName="崩解" BearerDescription="崩解者" BiomeAdjective="急速共振的"><description>你崩解附近的物质。</description><leveltext>
                 <statline Name="Area" DisplayName="区域" />
                 <statline Name="DamageNonStructural" DisplayName="对非结构目标的伤害" />
                 <statline Name="DamageStructural" DisplayName="对结构物的伤害" />
@@ -474,11 +474,11 @@
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
             </leveltext><description>
                 <p>你扼住相邻生物的心智并控制它的行动。在此期间，你原本的身体陷入沉寂。</p>
-            </description></mutation><mutation Name="Ego Projection" DisplayName="自我投射" BearerDescription="将自我投射于物质界者" BiomeAdjective="灵能折射"><description>凭借纯粹的意志之力，你做出不可思议的体能壮举。</description><leveltext>
+            </description></mutation><mutation Name="Ego Projection" DisplayName="自我投射" BearerDescription="将自我投射于物质界者" BiomeAdjective="灵能折射的"><description>凭借纯粹的意志之力，你做出不可思议的体能壮举。</description><leveltext>
                 <p>提高一项肉体属性，增加量等于自我加值的两倍。</p>
                 <statline Name="Duration" DisplayName="持续" Unit="回合" />
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
-            </leveltext></mutation><mutation Name="Force Bubble" DisplayName="力场罩" BearerDescription="泡民" BiomeAdjective="泡泡"><description>你在自身周围生成力场。</description><leveltext>
+            </leveltext></mutation><mutation Name="Force Bubble" DisplayName="力场罩" BearerDescription="泡民" BiomeAdjective="泡泡的"><description>你在自身周围生成力场。</description><leveltext>
                 <p>生成一道以你为中心、占据 3×3 格的力场。</p>
                 <statline Name="Duration" DisplayName="持续" Unit="回合" />
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
@@ -488,7 +488,7 @@
                 <statline Name="Duration" DisplayName="持续" Unit="回合" />
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
                 <p>你可以隔着力场使用远程武器射击。</p>
-            </leveltext></mutation><mutation Name="Kindle" DisplayName="引燃" BearerDescription="纵火者" BiomeAdjective="引火"><description>
+            </leveltext></mutation><mutation Name="Kindle" DisplayName="引燃" BearerDescription="纵火者" BiomeAdjective="引火的"><description>
                 <p>你用意念点起一小簇火。</p>
                 <br />
                 <statline Name="Range" DisplayName="范围" />
@@ -526,7 +526,7 @@
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
             </leveltext><description>
                 <p>你能窥见自己不久后的未来。</p>
-            </description></mutation><mutation Name="Psychometry" DisplayName="触物知史" BearerDescription="触物知史者" BiomeAdjective="溯知"><leveltext>
+            </description></mutation><mutation Name="Psychometry" DisplayName="触物知史" BearerDescription="触物知史者" BiomeAdjective="溯知的"><leveltext>
                 <p>复杂度在 <stat Name="IdentifyComplexity" /> 级以内的造物一定能鉴定成功。</p>
                 <p>已鉴定的造物若复杂度在 <stat Name="ConstructComplexity" /> 级以内，你可学会制造它（须掌握相应的工匠技能）。</p>
                 <p>你能靠触摸打开安全门，并使用部分受保护的装置。</p>
@@ -546,12 +546,12 @@
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
             </leveltext><description>
                 <p>你能用意念加热附近一片区域。</p>
-            </description></mutation><mutation Name="Sense Psychic" DisplayName="灵能感知" BearerDescription="灵能感应者" BiomeAdjective="赤裸"><description>
+            </description></mutation><mutation Name="Sense Psychic" DisplayName="灵能感知" BearerDescription="灵能感应者" BiomeAdjective="赤裸的"><description>
                 <p>你能透过灵能以太感知其他精神变异者。</p>
                 <br />
                 <p>你能感知半径 <stat Name="Radius" /> 格内的灵能敌人。</p>
                 <p>有机会辨认出你感知到的敌人。</p>
-            </description></mutation><mutation Name="Spacetime Vortex" DisplayName="时空漩涡" BearerDescription="折空者" BiomeAdjective="扭曲"><leveltext>
+            </description></mutation><mutation Name="Spacetime Vortex" DisplayName="时空漩涡" BearerDescription="折空者" BiomeAdjective="扭曲的"><leveltext>
                 <p>召唤一个漩涡，吞没沿途的一切。</p>
                 <statline Name="BonusDuration" DisplayName="额外持续时间" Unit="回合" HideValue="0" />
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
@@ -559,7 +559,7 @@
                 <p>在{{w|高熵生命体}}中的声望 +200</p>
             </leveltext><description>
                 <p>你撕裂时空，把附近的事物卷进宇宙结构的裂隙。</p>
-            </description></mutation><mutation Name="Stunning Force" DisplayName="震慑之力" BearerDescription="念动者" BiomeAdjective="念动"><leveltext>
+            </description></mutation><mutation Name="Stunning Force" DisplayName="震慑之力" BearerDescription="念动者" BiomeAdjective="念动的"><leveltext>
                 <statline Name="Range" DisplayName="范围" />
                 <statline Name="Area" DisplayName="区域" />
                 <switch Name="LevelMatch">
@@ -588,7 +588,7 @@
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
             </leveltext><description>
                 <p>你与附近一个有机生物建立联系，汲取它的生命力。</p>
-            </description></mutation><mutation Name="Telepathy" DisplayName="心灵感应" BearerDescription="心灵感应者" BiomeAdjective="心灵感应"><description>
+            </description></mutation><mutation Name="Telepathy" DisplayName="心灵感应" BearerDescription="心灵感应者" BiomeAdjective="心灵感应的"><description>
                 <p>你可以透过灵能以太与他人沟通。</p>
                 <br />
                 <p>可与视野中的任何人交谈。</p>
@@ -618,16 +618,16 @@
                 <statline Name="Cooldown" DisplayName="冷却" Unit="回合" />
             </leveltext><description>
                 <p>你在时间中迅速来回穿梭，制造多个自己的复制体。</p>
-            </description></mutation></category><category Name="MentalDefects" DisplayName="{{R|精神缺陷}}"><mutation Name="Amnesia" DisplayName="失忆" BearerDescription="无法记忆者" BiomeAdjective="无过去"><description>
+            </description></mutation></category><category Name="MentalDefects" DisplayName="{{R|精神缺陷}}"><mutation Name="Amnesia" DisplayName="失忆" BearerDescription="无法记忆者" BiomeAdjective="无过去的"><description>
                 <p>你会忘记一些事情和地点。</p>
                 <br />
                 <p>每得知一个新秘密，都有小概率忘掉一个秘密。</p>
                 <p>每次回到去过的地图，都有小概率忘记地形。</p>
-            </description></mutation><mutation Name="Blinking Tic" DisplayName="失控传送" BearerDescription="强迫性传送者" BiomeAdjective="闪烁"><description>
+            </description></mutation><mutation Name="Blinking Tic" DisplayName="失控传送" BearerDescription="强迫性传送者" BiomeAdjective="闪烁的"><description>
                 <p>你会不由自主地传送。</p>
                 <br />
                 <p>战斗中每回合都有小概率随机传送到附近地点。</p>
-            </description></mutation><mutation Name="Dystechnia" DisplayName="技术失能" BearerDescription="为技术复杂性所困者" BiomeAdjective="退化"><description>
+            </description></mutation><mutation Name="Dystechnia" DisplayName="技术失能" BearerDescription="为技术复杂性所困者" BiomeAdjective="退化的"><description>
                 <p>复杂的技术让你摸不着头脑。</p>
                 <br />
                 <p>你更难鉴定古物。</p>
@@ -637,15 +637,15 @@
                 <p>一个平行世界的你出于难以理解的冲动，跨越时空来杀你。</p>
                 <br />
                 <p>每到一处新地点，都有小概率发现邪恶双生子已追踪至此，企图杀死你。</p>
-            </description></mutation><mutation Name="Narcolepsy" DisplayName="嗜睡症" BearerDescription="嗜睡者" BiomeAdjective="昏沉"><description>
+            </description></mutation><mutation Name="Narcolepsy" DisplayName="嗜睡症" BearerDescription="嗜睡者" BiomeAdjective="昏沉的"><description>
                 <p>你偶尔会不由自主地睡着。</p>
                 <br />
                 <p>战斗中每回合都有小概率突然睡着，持续 20 至 29 回合。</p>
-            </description></mutation><mutation Name="Psionic Migraines" DisplayName="灵能偏头痛" BearerDescription="受灵能偏头痛折磨者" BiomeAdjective="轰鸣"><description>
+            </description></mutation><mutation Name="Psionic Migraines" DisplayName="灵能偏头痛" BearerDescription="受灵能偏头痛折磨者" BiomeAdjective="轰鸣的"><description>
                 <p>强烈的灵能偏头痛让你的头部异常敏感。</p>
                 <br />
                 <p>你无法佩戴帽子或头盔。</p>
-            </description></mutation><mutation Name="Quantum Jitters" DisplayName="量子抖颤" BearerDescription="量子不确定者" BiomeAdjective="抖颤"><description>
+            </description></mutation><mutation Name="Quantum Jitters" DisplayName="量子抖颤" BearerDescription="量子不确定者" BiomeAdjective="抖颤的"><description>
                 <p>你采取行动时，周围的时空有时会向内塌陷。</p>
                 <br />
                 <p>每次使用主动能力时，都有小概率因注意力分散而扭曲附近的时空，引发 1 至 2 个时空漩涡。离上次使用主动能力越久，发生的概率越高。</p>

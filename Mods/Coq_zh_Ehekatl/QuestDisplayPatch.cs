@@ -2253,6 +2253,31 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 AccessTools.DeclaredMethod(typeof(BiomeZoneNamePatch), nameof(Mutate)));
     }
 
+    [HarmonyPatch(typeof(TranslatorBase), nameof(TranslatorBase.MutateZoneName))]
+    internal static class BiomeAdjectiveSpacingPatch
+    {
+        private static string Gap(string space, string adjective)
+            => QuestText.IsChinese && !string.IsNullOrEmpty(adjective) && adjective[^1] > '\u007f' ? "" : space;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var insert = AccessTools.Method(typeof(TextBuilder), nameof(TextBuilder.Insert), new[] { typeof(int), typeof(string) });
+            int[] spaces = Enumerable.Range(0, code.Count - 1)
+                .Where(i => code[i].LoadsConstant(" ") && code[i + 1].Calls(insert)).ToArray();
+            if (spaces.Length != 2)
+                return code;
+            foreach (int index in spaces.Reverse())
+                code.InsertRange(index + 1, new[]
+                {
+                    CodeInstruction.LoadArgument(1),
+                    CodeInstruction.LoadField(typeof(Translator.Provider.MutateZoneNameParams), nameof(Translator.Provider.MutateZoneNameParams.Adjective)),
+                    CodeInstruction.Call(typeof(BiomeAdjectiveSpacingPatch), nameof(Gap)),
+                });
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(Zone), nameof(Zone.GetDisplayName))]
     internal static class NamedZoneDisplayPatch
     {
@@ -14162,6 +14187,19 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return title.Length > 1 && title[0] == '《' && title[title.Length - 1] == '》'
                 ? title.Substring(1, title.Length - 2) : title;
         }
+
+        // Cookbooks, village histories and numbered volumes already carry title marks, sometimes inside color markup.
+        private static string QuoteTitle(string title)
+            => ConsoleLib.Console.ColorUtility.StripFormatting(title).StartsWith("《", StringComparison.Ordinal) ? title : "《" + title + "》";
+
+        [VariablePostProcessor(new[] { "reviewZhQuoteTitle" })]
+        public static string QuoteTitle(VariableContext context) => QuoteTitle(context.Value.ToString());
+
+        // The game wraps each title in ASCII quotes before listing it.
+        [VariableReplacer(new[] { "reviewZhBooks" })]
+        public static string Books(VariableContext context, IReadOnlyList<string> titles)
+            => List(context, titles.Select(title => QuoteTitle(title.Length > 1 && title[0] == '\'' && title[title.Length - 1] == '\''
+                ? title.Substring(1, title.Length - 2) : title)).ToArray());
 
         [VariablePostProcessor(new[] { "reviewZhFallPath" })]
         public static string FallPath(VariableContext context) => context.Value.ToString() switch
@@ -38068,11 +38106,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var code = instructions.ToList();
             if (original.DeclaringType == typeof(MechanimistLibrarian))
             {
-                int[] description = Enumerable.Range(0, code.Count - 1).Where(i => code[i].opcode == OpCodes.Ldstr
-                    && code[i].operand is string source && (source == LibrarianTitle || source.StartsWith("In the narthex of the Stilt,", StringComparison.Ordinal)))
+                int[] texts = Enumerable.Range(0, code.Count - 1).Where(i => code[i].opcode == OpCodes.Ldstr
+                    && code[i].operand is string source && (source is Sheba or LibrarianTitle || source.StartsWith("In the narthex of the Stilt,", StringComparison.Ordinal)))
                     .ToArray();
-                if (description.Length == 2 && description.All(i => PlaceNameGenerationPatch.Unlabelled(code[i + 1])))
-                    foreach (int index in description.Reverse())
+                if (texts.Length == 3 && texts.All(i => PlaceNameGenerationPatch.Unlabelled(code[i + 1])))
+                    foreach (int index in texts.Reverse())
                         code.Insert(index + 1, CodeInstruction.Call(typeof(LibraryDonationDisplayPatch), nameof(FixedText)));
                 return code;
             }
