@@ -73,6 +73,10 @@ def check(stock):
     rail = objects.find(".//object[@Name='Hand Rail']/part[@Name='Render']")
     assert rail.get("DisplayName") == "{{W|手持}}光轨枪"
     assert any("闪 2" in v and "闪 1" in v for v in strings.values())
+    assert strings["QudL10n.DialogueFaction.LibraryDonation.LibrarianName", "Sheba Hagadias"] == "希巴·哈加迪亚斯"
+    popup = strings["LibrarianGiveBook Popup", "=subject.The.name:noConfusion:baseOnly|strip= "
+                    "=subject.verb:provide= some insightful commentary on =listed.makeAndList=."]
+    assert "|strip|reviewZhLookup:QudL10n.DialogueFaction.LibraryDonation.LibrarianName=" in popup and "=listed.reviewZhList=" in popup
     zones = zone_names(MOD / "QudZhBase.Worlds.xml")
     assert fallback["waterlogged tunnel"] == "积水隧道"
     if stock:
