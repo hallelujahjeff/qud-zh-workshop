@@ -151,10 +151,30 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return template.StartReplace().SetArgument("target", BlueprintName(step.Value, name), Silent: true).ToString();
         }
 
+        internal static string ItemName(GameObject item, string original)
+        {
+            if (!IsChinese || string.IsNullOrEmpty(original) || item.GetIntProperty("Renamed") != 0)
+                return original;
+            string primary = item.Render?.DisplayName ?? original;
+            string title = MarkovTitleText.BookName(item, primary);
+            if (title != primary)
+            {
+                int index = original.IndexOf(primary, StringComparison.Ordinal);
+                if (index >= 0)
+                    return original.Remove(index, primary.Length).Insert(index, title);
+            }
+            return BlueprintName(item.Blueprint, original);
+        }
+
         internal static string BlueprintName(string blueprint, string source)
-            => IsChinese && blueprint != null && source != null
-                && ScopedStringLoadPatch.TryGet("QudL10n.ItemEquipment.GeneratedName.Blueprint." + blueprint, source, out string translated)
+        {
+            if (!IsChinese || blueprint == null || string.IsNullOrEmpty(source))
+                return source;
+            if (ScopedStringLoadPatch.TryGet("QudNativeReview Item Name " + blueprint, source, out string reviewed))
+                return reviewed;
+            return ScopedStringLoadPatch.TryGet("QudL10n.ItemEquipment.GeneratedName.Blueprint." + blueprint, source, out string translated)
                 ? NativeParameterReplacers.TextOrEmpty(translated) : source;
+        }
 
         internal static string Notice(string original, Quest quest, QuestStep step, string key)
         {
@@ -833,7 +853,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var item = render.ParentObject;
             if (!QuestText.IsChinese || item == null || string.IsNullOrEmpty(raw))
                 return raw;
-            return QuestText.BlueprintName(item.Blueprint, GeneratedObjectText.Name(item, raw) ?? raw);
+            return QuestText.ItemName(item, GeneratedObjectText.Name(item, raw) ?? raw);
         }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
@@ -854,19 +874,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch(typeof(DynamicQuestRewardElement_ChoiceFromPopulation), nameof(DynamicQuestRewardElement_ChoiceFromPopulation.award))]
     internal static class QuestRewardDisplayPatch
     {
-        internal static string ItemName(GameObject item)
-        {
-            string original = item.DisplayNameOnlyDirect;
-            string primary = item.Render?.DisplayName ?? original;
-            string title = MarkovTitleText.BookName(item, primary);
-            if (title != primary && original != null)
-            {
-                int index = original.IndexOf(primary, StringComparison.Ordinal);
-                if (index >= 0)
-                    return original.Remove(index, primary.Length).Insert(index, title);
-            }
-            return QuestText.BlueprintName(item.Blueprint, original);
-        }
+        internal static string ItemName(GameObject item) => QuestText.ItemName(item, item.DisplayNameOnlyDirect);
 
         internal static ReplaceBuilder Group(string context, string source)
             => QuestText.IsChinese && ScopedStringLoadPatch.TryGet("QudL10n.QuestJournal.RewardChoice", "Group", out string template)
@@ -12074,76 +12082,51 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
 
         internal static string Present(string raw, ITeleporter teleporter)
+            => DestinationName(raw, teleporter?.DestinationZone);
+
+        internal static string DestinationName(string raw, string destination)
         {
-            if (teleporter == null || string.IsNullOrEmpty(teleporter.DestinationZone)
-                || The.ZoneManager == null || The.ZoneManager.GetZoneNamedByPlayer(teleporter.DestinationZone))
-                return raw;
-            string display = PlaceText.PresentDecorated(raw);
-            if (display == raw)
-            {
-                string bare = NarrativeDisplayPatch.Reference(raw);
-                string localized = PlaceText.PresentDecorated(bare);
-                if (localized != bare)
-                    display = localized;
-            }
-            return NativeParameterReplacers.TextOrEmpty(display);
-        }
-    }
-
-    [HarmonyPatch]
-    internal static class RecoilerItemNameDisplayPatch
-    {
-        private const string Scope = "QudL10n.ItemEquipment.RecoilerLocation";
-        private const string Key = "=locationNameCache= recoiler";
-
-        private static IEnumerable<MethodBase> TargetMethods() => new[] {
-            AccessTools.DeclaredMethod(typeof(ProgrammableRecoiler), nameof(ProgrammableRecoiler.HandleEvent), new[] { typeof(GetDisplayNameEvent) }),
-            AccessTools.DeclaredMethod(typeof(RandomRuinRecoiler), nameof(RandomRuinRecoiler.HandleEvent), new[] { typeof(GetDisplayNameEvent) }),
-        };
-
-        private static string Location(string cached, ITeleporter teleporter)
-        {
-            string name = AbilityRecoilerNames.Present(cached, teleporter);
             var zones = The.ZoneManager;
-            string destination = teleporter?.DestinationZone;
-            if (name != cached || zones == null || string.IsNullOrEmpty(destination)
-                || zones.GetZoneNamedByPlayer(destination) || zones.GetZoneHasProperName(destination))
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(raw) || string.IsNullOrEmpty(destination)
+                || zones == null || zones.GetZoneNamedByPlayer(destination))
+                return raw;
+
+            // ZoneReplacers.RecoilerName removes the article before caching the destination.
+            // Use the same site record as the map, including note-specific names from old saves.
+            string stored = The.Game?.StringGameState?.GetValueOrDefault("ZoneName_" + destination);
+            if (!string.IsNullOrEmpty(stored) && stored != raw)
+            {
+                string bare = stored;
+                Translator.ExtractArticle(ref bare, out _);
+                if (raw == bare)
+                {
+                    string site = PlaceText.NamedSite(stored, destination);
+                    if (!string.IsNullOrEmpty(site) && site != stored)
+                        return site;
+                }
+            }
+
+            string name = PlaceText.NamedSite(raw, destination);
+            if (name != raw)
                 return name;
+            string plain = NarrativeDisplayPatch.Reference(raw);
+            if (plain != raw)
+            {
+                string localized = PlaceText.NamedSite(plain, destination);
+                if (localized != plain)
+                    return localized;
+            }
+            if (zones.GetZoneHasProperName(destination))
+                return raw;
+
             string root = zones.GetZoneNameContext(destination);
             if (string.IsNullOrEmpty(root))
-                return name;
+                return raw;
             Translator.ExtractArticle(ref root, out _);
-            if (string.IsNullOrEmpty(root) || !cached.StartsWith(root, StringComparison.Ordinal)
-                || (cached.Length > root.Length && char.IsLetterOrDigit(cached[root.Length])))
-                return name;
-            return PlaceText.PresentDecorated(root) + cached[root.Length..];
-        }
-
-        private static string Present(string original, IPart part, GetDisplayNameEvent display, string cached)
-        {
-            if (!QuestText.IsChinese || display.ForSort || string.IsNullOrEmpty(cached))
-                return original;
-            string name = Location(NativeParameterReplacers.TextOrEmpty(cached), part.ParentObject.GetPart<Teleporter>());
-            return CharacterSheetText.Frame(Scope, Key, ("locationNameCache", name))
-                ?? original;
-        }
-
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase __originalMethod)
-        {
-            var code = instructions.ToList();
-            var cache = AccessTools.Field(__originalMethod.DeclaringType, "NameCache");
-            var addBase = AccessTools.Method(typeof(GetDisplayNameEvent), nameof(GetDisplayNameEvent.AddBase),
-                new[] { typeof(string), typeof(int), typeof(bool) });
-            var toString = AccessTools.Method(typeof(object), nameof(ToString), Type.EmptyTypes);
-            int anchor = code.FindIndex(op => op.LoadsConstant(Key));
-            int join = anchor < 0 ? -1 : code.FindIndex(anchor + 1, op => op.Calls(toString));
-            if (join > anchor && code.Skip(anchor).Take(join - anchor).Any(op => op.LoadsField(cache))
-                && code.Skip(join + 1).Take(7).Any(op => op.Calls(addBase)))
-                code.InsertRange(join + 1, new[] {
-                    CodeInstruction.LoadArgument(0), CodeInstruction.LoadArgument(1), CodeInstruction.LoadArgument(0),
-                    new CodeInstruction(OpCodes.Ldfld, cache), CodeInstruction.Call(typeof(RecoilerItemNameDisplayPatch), nameof(Present)),
-                });
-            return code;
+            if (string.IsNullOrEmpty(root) || !raw.StartsWith(root, StringComparison.Ordinal)
+                || (raw.Length > root.Length && char.IsLetterOrDigit(raw[root.Length])))
+                return raw;
+            return PlaceText.NamedSite(root, destination) + raw[root.Length..];
         }
     }
 
@@ -13784,6 +13767,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         internal static bool TryGet(string context, string id, out string text)
             => ContextStrings(context).TryGetValue(id, out text);
 
+        internal static IEnumerable<KeyValuePair<string, string>> Entries(string context)
+            => ContextStrings(context);
+
         private static void Store(string context, string id, string text, int? order)
         {
             ContextStrings(context)[id] = text;
@@ -14179,6 +14165,25 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         [VariableReplacer(new[] { "reviewZhEquipmentStat" })]
         public static string EquipmentStat(VariableContext context, StatisticBlueprint stat)
             => CharacterSheetText.StatName(stat.Name) ?? stat.DisplayName;
+
+        // Translate the location fragment while its zone ID is available, before NameCache is set.
+        [VariablePostProcessor(new[] { "reviewZhRecoilerDestination" })]
+        public static string RecoilerDestination(VariableContext context)
+        {
+            string raw = context.Value.ToString();
+            var invocation = context.Invocation;
+            return invocation.Aliases != null && invocation.Aliases.TryGetValue("zoneID", out int index)
+                && invocation.Arguments[index] is string zone
+                ? AbilityRecoilerNames.DestinationName(raw, zone) : raw;
+        }
+
+        [VariablePostProcessor(new[] { "reviewZhLookup" })]
+        public static string Lookup(VariableContext context)
+        {
+            string key = context.Value.ToString();
+            string scope = context.GetParameter(0);
+            return string.IsNullOrEmpty(scope) ? key : ClassicInterfaceText.Find(scope, key) ?? key;
+        }
 
         [VariablePostProcessor(new[] { "reviewZhBookTitle" })]
         public static string BookTitle(VariableContext context)
@@ -33217,14 +33222,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             string raw = context.Value.ToString();
             string plain = ColorUtility.StripFormatting(raw);
-            string localized = plain.ToLowerInvariant() switch
-            {
-                "damage" => "伤害",
-                "heat damage" => "高温伤害",
-                "cold damage" => "寒冷伤害",
-                "crushing damage" => "碾压伤害",
-                _ => null,
-            };
+            if (string.IsNullOrEmpty(plain))
+                return raw;
+            string localized = ClassicInterfaceText.Find("QudL10n.RightPanelLog.DamageType", plain.ToLowerInvariant());
             return localized == null ? raw : raw.Replace(plain, localized);
         }
     }
@@ -33638,8 +33638,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 else if (objectSource?.GetPart<ElementalDamage>() != null && source != null)
                     key = "Elemental";
             }
+            // Match the stock format before Physics expands the owner into a localized possessive.
+            string causeScope = SourceScope;
             if (key == null)
-                return null;
+            {
+                causeScope += ".Raw";
+                if (string.IsNullOrEmpty(raw) || !ScopedStringLoadPatch.TryGet(causeScope, raw, out _))
+                    return null;
+                key = raw;
+            }
 
             string shape = fragment ? "Fragment" : damage.Amount > 0 ? "Positive" : "Zero";
             string actor = fragment ? "" : CombatNoticeText.Actor(target);
@@ -33651,7 +33658,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return CharacterSheetText.Frame(RunOverScope, shape + (source == null ? ".Unknown" : ".Named"),
                     ("target", actor), ("source", origin), ("amount", number), ("damageType", damageType ?? "damage"));
 
-            string cause = CharacterSheetText.Frame(SourceScope, key,
+            string cause = CharacterSheetText.Frame(causeScope, key,
                 ("owner", origin.Length == 0 ? "" : origin + "的"),
                 ("item", objectSource == null ? null : CombatNoticeText.Name(objectSource)));
             return cause == null ? null : CharacterSheetText.Frame(SourceScope, shape,
@@ -37519,9 +37526,23 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch]
     internal static class ConversationUnresponsiveMessagePatch
     {
-        private const string Unresponsive = " utterly unresponsive.";
-        private const string MentalPrefix = "You can dimly sense ";
-        private const string MentalSuffix = ", but it is unresponsive.";
+        private const string Scope = "QudL10n.DialogueFaction.Response";
+        private const string Subject = "=subject=";
+
+        // The game inserts a conjugated name or possessive here. Match only the surrounding text.
+        private static string FindResponse(string scope, string message)
+        {
+            foreach (var entry in ScopedStringLoadPatch.Entries(scope))
+            {
+                int slot = entry.Key.IndexOf(Subject, StringComparison.Ordinal);
+                if (slot < 0 || message.Length <= entry.Key.Length - Subject.Length)
+                    continue;
+                if (message.StartsWith(entry.Key[..slot], StringComparison.Ordinal)
+                    && message.EndsWith(entry.Key[(slot + Subject.Length)..], StringComparison.Ordinal))
+                    return entry.Value;
+            }
+            return null;
+        }
 
         private static MethodBase TargetMethod()
             => AccessTools.DeclaredMethod(typeof(IsConversationallyResponsiveEvent),
@@ -37533,22 +37554,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (__result || !QuestText.IsChinese || Speaker == null || string.IsNullOrEmpty(Message))
                 return;
 
-            string template = null;
-            if (Mental && !Physical && Message.EndsWith(" mind is in disarray.", StringComparison.Ordinal))
-                template = ClassicInterfaceText.Find("Confused Effect Conversation Telepathy",
-                    "=subject.The.name's:withTitles= mind is in disarray.");
-            else if (Message.EndsWith(" doesn't seem to understand you.", StringComparison.Ordinal)
-                || Message.EndsWith(" don't seem to understand you.", StringComparison.Ordinal))
-                template = ClassicInterfaceText.Find("Confused Effect Conversation",
-                    "=subject.Does:don't= seem to understand you.");
-            else if (Message.EndsWith(Unresponsive, StringComparison.Ordinal))
-                template = ClassicInterfaceText.Find("ConversationScript Fail Unresponsive",
-                    "=subject.the.name= =subject.is= utterly unresponsive.");
-            else if (Mental && !Physical && Message.StartsWith(MentalPrefix, StringComparison.Ordinal)
-                && Message.EndsWith(MentalSuffix, StringComparison.Ordinal))
-                template = ClassicInterfaceText.Find("QudL10n.DialogueFaction.ConversationFailure",
-                    "You can dimly sense =subject.poss:mind=, but it is unresponsive.");
-
+            string template = Mental && !Physical ? FindResponse(Scope + ".Mental", Message) : null;
+            template ??= FindResponse(Scope, Message);
             if (template != null)
                 Message = template.StartReplace().SetArgument("subject", Speaker, Silent: true).ToString();
         }
@@ -37928,7 +37935,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (QuestText.IsChinese && sample != null)
             {
                 string name = sample.GetDisplayName(Visible: true, IncludeImplantPrefix: true);
-                name = QuestText.BlueprintName(sample.Blueprint, name);
+                name = QuestText.ItemName(sample, name);
                 string localized = SpeakerNotice(Narration + ".Craft", "Item", ("item", name));
                 if (localized != null)
                     return localized;
@@ -37944,7 +37951,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             bool plural = sample.IsPluralIfKnown;
             string original = sample.DisplayNameOnlyDirect;
-            string display = QuestText.BlueprintName(sample.Blueprint, original);
+            string display = QuestText.ItemName(sample, original);
             return plural || display != original ? display : PluralItem(original);
         }
 
@@ -38073,33 +38080,21 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class LibraryDonationDisplayPatch
     {
         private const string Scope = "QudL10n.DialogueFaction.LibraryDonation";
-        private const string Sheba = "Sheba Hagadias";
-        private const string LibrarianTitle = "librarian of the Stilt";
         private static IEnumerable<MethodBase> TargetMethods()
         {
             yield return AccessTools.DeclaredMethod(typeof(LibrarianGiveBook), nameof(LibrarianGiveBook.HandleEvent), new[] { typeof(EnterElementEvent) });
             yield return AccessTools.DeclaredMethod(typeof(MechanimistLibrarian), nameof(MechanimistLibrarian.Initialize));
         }
 
-        private static string FixedText(string source) => ClassicInterfaceText.Find(Scope, source) ?? source;
+        private static string Description(string source)
+            => source == "Sheba Hagadias" ? LibrarianName(source) : ClassicInterfaceText.Find(Scope + ".Description", source) ?? source;
 
         private static string Experience(string prefix, string xp, string suffix)
-            => CharacterSheetText.Frame(Scope, "DonationXP", ("xp", xp)) ?? string.Concat(prefix, xp, suffix);
+            => CharacterSheetText.Frame(Scope, prefix + "=xp=" + suffix, ("xp", xp))
+                ?? string.Concat(prefix, xp, suffix);
 
-        internal static bool IsShebaDonation(string text)
-        {
-            if (text != null && text.StartsWith(FixedText(Sheba) + "为你精辟地讲解了《", StringComparison.Ordinal))
-                return true;
-            string frame = ClassicInterfaceText.Find(Scope, "Journal");
-            if (text == null || frame == null)
-                return false;
-            int title = frame.IndexOf("=bookName|reviewZhBookTitle=", StringComparison.Ordinal);
-            if (title < 0)
-                return false;
-            string prefix = frame[..title].Replace("=librarianName=", FixedText(Sheba));
-            string suffix = frame[(title + "=bookName|reviewZhBookTitle=".Length)..];
-            return text.StartsWith(prefix, StringComparison.Ordinal) && text.EndsWith(suffix, StringComparison.Ordinal);
-        }
+        internal static string LibrarianName(string name)
+            => ClassicInterfaceText.Find(Scope + ".LibrarianName", name) ?? name;
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
@@ -38107,11 +38102,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (original.DeclaringType == typeof(MechanimistLibrarian))
             {
                 int[] texts = Enumerable.Range(0, code.Count - 1).Where(i => code[i].opcode == OpCodes.Ldstr
-                    && code[i].operand is string source && (source is Sheba or LibrarianTitle || source.StartsWith("In the narthex of the Stilt,", StringComparison.Ordinal)))
+                    && code[i].operand is string source && (source == "Sheba Hagadias" || source == "librarian of the Stilt" || source.StartsWith("In the narthex of the Stilt,", StringComparison.Ordinal)))
                     .ToArray();
                 if (texts.Length == 3 && texts.All(i => PlaceNameGenerationPatch.Unlabelled(code[i + 1])))
                     foreach (int index in texts.Reverse())
-                        code.Insert(index + 1, CodeInstruction.Call(typeof(LibraryDonationDisplayPatch), nameof(FixedText)));
+                        code.Insert(index + 1, CodeInstruction.Call(typeof(LibraryDonationDisplayPatch), nameof(Description)));
                 return code;
             }
             // .33 localizes the choice, journal and commentary. Only the XP popup is still concatenated.
@@ -38128,10 +38123,27 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch(typeof(PetEitherOr), nameof(PetEitherOr.ContainsAccomplishmentExclusion))]
     internal static class LibraryAccomplishmentExclusionPatch
     {
-        private static void Postfix(string accomplishment, ref bool __result)
+        // Use the game's own exclusion prefixes, including those in older, untranslated saves.
+        private static bool StartsWith(string text, string prefix)
         {
-            if (!__result && LibraryDonationDisplayPatch.IsShebaDonation(accomplishment))
-                __result = true;
+            if (text.StartsWith(prefix))
+                return true;
+            string localized = LibraryDonationDisplayPatch.LibrarianName(prefix);
+            return localized != prefix && text.StartsWith(localized, StringComparison.Ordinal);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var startsWith = AccessTools.Method(typeof(string), nameof(string.StartsWith), new[] { typeof(string) });
+            foreach (var op in instructions)
+            {
+                if (op.Calls(startsWith))
+                {
+                    op.opcode = OpCodes.Call;
+                    op.operand = AccessTools.Method(typeof(LibraryAccomplishmentExclusionPatch), nameof(StartsWith));
+                }
+                yield return op;
+            }
         }
     }
 
@@ -43397,6 +43409,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             internal string TypedFrame;
             internal GameObject Origin;
             internal GameObject Responsible;
+            internal GameObject Attacker;
+            internal GameObject Weapon;
+            internal int TotalWalls;
             internal bool Illusion;
             internal bool Accidental;
             internal bool Reflected;
@@ -43562,6 +43577,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
             original.TryGetArgument("origin", out object origin);
             original.TryGetArgument("responsible", out object responsible);
+            // Snapshot the exported event parameters before ToString returns the builder to its pool.
+            original.TryGetArgument("attacker", out object attacker);
+            original.TryGetArgument("weapon", out object weapon);
+            original.TryGetArgument("totalWalls", out object totalWalls);
             original.TryGetArgument("accidental", out object accidental);
             original.TryGetArgument("reflected", out object reflected);
             string raw = builder.ToString();
@@ -43569,6 +43588,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             Causes.Add(physics, new Cause {
                 Raw = raw, TypedFrame = frame,
                 Origin = origin as GameObject, Responsible = (responsible ?? origin) as GameObject,
+                Attacker = (attacker ?? responsible ?? origin) as GameObject, Weapon = weapon as GameObject,
+                TotalWalls = totalWalls is int count ? count : 0,
                 Accidental = accidental is true, Reflected = reflected is true,
             });
             return raw;
@@ -43599,6 +43620,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return cause.Display = cause.TypedFrame.StartReplace().SetSubject("target", victim)
                     .SetObject("origin", cause.Origin, Silent: true)
                     .SetArgument("responsible", cause.Responsible, Silent: true)
+                    .SetArgument("attacker", cause.Attacker, Silent: true)
+                    .SetArgument("weapon", cause.Weapon, Silent: true)
+                    .SetArgument("totalWalls", cause.TotalWalls, Silent: true)
                     .SetArgument("accidental", cause.Accidental).SetArgument("reflected", cause.Reflected).ToString();
             }
             string key = cause.Attached ? cause.DisplayKey + ".Origin" : cause.DisplayKey;
