@@ -19033,7 +19033,6 @@
   <string Context="QudL10n.WorldExploration.CryptWall" ID="四周边缘的窗格纹饰中，王室成员在放风筝的节庆上受颂扬。" Value="=wall=边沿的透雕纹饰里，风筝高飞，王室成员在庆典中受到颂扬。" QudL10nScoped="true" />
   <string Context="QudL10n.WorldExploration.CryptWall" ID="四周边缘的窗格纹饰中，祭司们在香炉内焚香。" Value="=wall=边沿的透雕纹饰里，祭司们在香炉中焚香。" QudL10nScoped="true" />
   <string Context="QudL10n.WorldExploration.Desecration" ID="Liquid" Value="=name=" QudL10nScoped="true" />
-  <string Context="QudL10n.WorldExploration.Feedback" ID="RefreshedAbilities" Value="创造之力唤醒了你的思绪！=cooldowns.join:、=的冷却已重置。" QudL10nScoped="true" />
   <string Context="QudL10n.WorldExploration.Obstructions" ID="This zone didn't build properly, do you wish to rebuild it?" Value="这个区域未能正确生成。要重新生成吗？" QudL10nScoped="true" />
   <string Context="QudL10n.WorldExploration.RegionalCreature.Adjective" ID="brine" Value="卤水" QudL10nScoped="true" />
   <string Context="QudL10n.WorldExploration.RegionalCreature.Adjective" ID="canyon" Value="峡谷" QudL10nScoped="true" />
