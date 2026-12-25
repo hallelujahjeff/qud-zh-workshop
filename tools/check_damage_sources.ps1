@@ -7,7 +7,7 @@ $code = (Get-ChildItem $mod -Filter '*.cs' | Get-Content -Raw -Encoding UTF8) -j
 $keys = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
 foreach ($file in Get-ChildItem $mod -Filter '*.xml') {
     $xml = [xml](Get-Content $file.FullName -Raw -Encoding UTF8)
-    foreach ($entry in $xml.SelectNodes("//string[starts-with(@ID,'from %t ')]")) {
+    foreach ($entry in $xml.SelectNodes("//string[starts-with(@ID,'from ')]")) {
         if ($entry.Value -or $entry.InnerText.Trim()) { [void]$keys.Add($entry.GetAttribute('ID')) }
     }
 }
@@ -19,7 +19,7 @@ try {
         foreach ($method in $type.Methods) {
             if (!$method.HasBody) { continue }
             foreach ($op in $method.Body.Instructions) {
-                if ($op.OpCode.Name -ne 'ldstr' -or $op.Operand -cnotmatch '^from %t .+[.!]$') { continue }
+                if ($op.OpCode.Name -ne 'ldstr' -or $op.Operand -cnotmatch '^from .+[.!]$') { continue }
                 $count++
                 if (!$keys.Contains($op.Operand) -and !$code.Contains('"' + $op.Operand + '"')) {
                     "$($type.FullName).$($method.Name)  $($op.Operand)"

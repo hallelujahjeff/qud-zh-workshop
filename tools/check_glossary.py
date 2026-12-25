@@ -52,6 +52,27 @@ def check_item_names(objects, rows):
     print(f"Checked {len(reviewed)} reviewed blueprints across object and generated names")
 
 
+def check_damage_messages(stock, strings):
+    translated = ET.parse(MOD / "DamageTypes.zh.xml")
+    count = 0
+    for node in ET.parse(stock).getroot():
+        if node.tag not in {"damage", "deathCategory"}:
+            continue
+        # The game assigns a single field per tag. The last assignment wins for repeated Slam tags.
+        fields = {child.tag: child.text for child in node if "message" in child.tag.lower() and child.text}
+        for field, source in fields.items():
+            name = node.get("Name")
+            value = translated.findtext(f"./{node.tag}[@Name='{name}']/{field}")
+            if not value and node.tag == "deathCategory":
+                value = strings.get(("QudNativeReview Death Message", source))
+            assert value and re.search(r"[一-龥]", value), (name, field, source)
+            for token in ("=attacker.", "=weapon.", "#totalWalls", "=amount"):
+                assert token not in source or token in value, (name, field, token)
+            count += 1
+    assert count, stock
+    print(f"Checked {count} effective damage and death message fields")
+
+
 def check(stock):
     terms = {}
     ids = set()
@@ -120,6 +141,12 @@ def check(stock):
     assert strings["Confused Effect Conversation", "=subject.Does:don't= seem to understand you."]
     assert strings["Confused Effect Conversation Telepathy", "=subject.The.name's:withTitles= mind is in disarray."]
     objects = ET.parse(MOD / "QudZhBase.Objects.xml")
+    type_scope = "QudL10n.RightPanelLog.DamageType"
+    suffix = strings[type_scope, "damage"]
+    assert strings[type_scope, "crushing damage"] == terms["crushing damage"]
+    for (context, key), value in strings.items():
+        if context == "QudL10n Elemental Damage Type":
+            assert strings[type_scope, key + " damage"] == value + suffix, key
     damage_scope = "QudL10n.RightPanelLog.DamageSources"
     for cause in ("tiny spines", "digestive enzymes"):
         assert strings[damage_scope + ".Raw", f"from %t {cause}!"] == "=owner=" + terms[cause]
@@ -137,6 +164,9 @@ def check(stock):
     zones = zone_names(MOD / "QudZhBase.Worlds.xml")
     assert fallback["waterlogged tunnel"] == "积水隧道"
     if stock:
+        damage = stock.with_name("DamageTypes.xml")
+        if damage.is_file():
+            check_damage_messages(damage, strings)
         original = zone_names(stock)
         missing = original.keys() - zones.keys()
         assert not missing, sorted(missing)
