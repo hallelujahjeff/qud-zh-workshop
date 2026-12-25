@@ -12076,76 +12076,51 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
 
         internal static string Present(string raw, ITeleporter teleporter)
+            => DestinationName(raw, teleporter?.DestinationZone);
+
+        internal static string DestinationName(string raw, string destination)
         {
-            if (teleporter == null || string.IsNullOrEmpty(teleporter.DestinationZone)
-                || The.ZoneManager == null || The.ZoneManager.GetZoneNamedByPlayer(teleporter.DestinationZone))
-                return raw;
-            string display = PlaceText.PresentDecorated(raw);
-            if (display == raw)
-            {
-                string bare = NarrativeDisplayPatch.Reference(raw);
-                string localized = PlaceText.PresentDecorated(bare);
-                if (localized != bare)
-                    display = localized;
-            }
-            return NativeParameterReplacers.TextOrEmpty(display);
-        }
-    }
-
-    [HarmonyPatch]
-    internal static class RecoilerItemNameDisplayPatch
-    {
-        private const string Scope = "QudL10n.ItemEquipment.RecoilerLocation";
-        private const string Key = "=locationNameCache= recoiler";
-
-        private static IEnumerable<MethodBase> TargetMethods() => new[] {
-            AccessTools.DeclaredMethod(typeof(ProgrammableRecoiler), nameof(ProgrammableRecoiler.HandleEvent), new[] { typeof(GetDisplayNameEvent) }),
-            AccessTools.DeclaredMethod(typeof(RandomRuinRecoiler), nameof(RandomRuinRecoiler.HandleEvent), new[] { typeof(GetDisplayNameEvent) }),
-        };
-
-        private static string Location(string cached, ITeleporter teleporter)
-        {
-            string name = AbilityRecoilerNames.Present(cached, teleporter);
             var zones = The.ZoneManager;
-            string destination = teleporter?.DestinationZone;
-            if (name != cached || zones == null || string.IsNullOrEmpty(destination)
-                || zones.GetZoneNamedByPlayer(destination) || zones.GetZoneHasProperName(destination))
+            if (!QuestText.IsChinese || string.IsNullOrEmpty(raw) || string.IsNullOrEmpty(destination)
+                || zones == null || zones.GetZoneNamedByPlayer(destination))
+                return raw;
+
+            // ZoneReplacers.RecoilerName removes the article before caching the destination.
+            // Use the same site record as the map, including note-specific names from old saves.
+            string stored = The.Game?.StringGameState?.GetValueOrDefault("ZoneName_" + destination);
+            if (!string.IsNullOrEmpty(stored) && stored != raw)
+            {
+                string bare = stored;
+                Translator.ExtractArticle(ref bare, out _);
+                if (raw == bare)
+                {
+                    string site = PlaceText.NamedSite(stored, destination);
+                    if (!string.IsNullOrEmpty(site) && site != stored)
+                        return site;
+                }
+            }
+
+            string name = PlaceText.NamedSite(raw, destination);
+            if (name != raw)
                 return name;
+            string plain = NarrativeDisplayPatch.Reference(raw);
+            if (plain != raw)
+            {
+                string localized = PlaceText.NamedSite(plain, destination);
+                if (localized != plain)
+                    return localized;
+            }
+            if (zones.GetZoneHasProperName(destination))
+                return raw;
+
             string root = zones.GetZoneNameContext(destination);
             if (string.IsNullOrEmpty(root))
-                return name;
+                return raw;
             Translator.ExtractArticle(ref root, out _);
-            if (string.IsNullOrEmpty(root) || !cached.StartsWith(root, StringComparison.Ordinal)
-                || (cached.Length > root.Length && char.IsLetterOrDigit(cached[root.Length])))
-                return name;
-            return PlaceText.PresentDecorated(root) + cached[root.Length..];
-        }
-
-        private static string Present(string original, IPart part, GetDisplayNameEvent display, string cached)
-        {
-            if (!QuestText.IsChinese || display.ForSort || string.IsNullOrEmpty(cached))
-                return original;
-            string name = Location(NativeParameterReplacers.TextOrEmpty(cached), part.ParentObject.GetPart<Teleporter>());
-            return CharacterSheetText.Frame(Scope, Key, ("locationNameCache", name))
-                ?? original;
-        }
-
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase __originalMethod)
-        {
-            var code = instructions.ToList();
-            var cache = AccessTools.Field(__originalMethod.DeclaringType, "NameCache");
-            var addBase = AccessTools.Method(typeof(GetDisplayNameEvent), nameof(GetDisplayNameEvent.AddBase),
-                new[] { typeof(string), typeof(int), typeof(bool) });
-            var toString = AccessTools.Method(typeof(object), nameof(ToString), Type.EmptyTypes);
-            int anchor = code.FindIndex(op => op.LoadsConstant(Key));
-            int join = anchor < 0 ? -1 : code.FindIndex(anchor + 1, op => op.Calls(toString));
-            if (join > anchor && code.Skip(anchor).Take(join - anchor).Any(op => op.LoadsField(cache))
-                && code.Skip(join + 1).Take(7).Any(op => op.Calls(addBase)))
-                code.InsertRange(join + 1, new[] {
-                    CodeInstruction.LoadArgument(0), CodeInstruction.LoadArgument(1), CodeInstruction.LoadArgument(0),
-                    new CodeInstruction(OpCodes.Ldfld, cache), CodeInstruction.Call(typeof(RecoilerItemNameDisplayPatch), nameof(Present)),
-                });
-            return code;
+            if (string.IsNullOrEmpty(root) || !raw.StartsWith(root, StringComparison.Ordinal)
+                || (raw.Length > root.Length && char.IsLetterOrDigit(raw[root.Length])))
+                return raw;
+            return PlaceText.NamedSite(root, destination) + raw[root.Length..];
         }
     }
 
@@ -14276,6 +14251,17 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         [VariableReplacer(new[] { "reviewZhEquipmentStat" })]
         public static string EquipmentStat(VariableContext context, StatisticBlueprint stat)
             => CharacterSheetText.StatName(stat.Name) ?? stat.DisplayName;
+
+        // Translate the location fragment while its zone ID is available, before NameCache is set.
+        [VariablePostProcessor(new[] { "reviewZhRecoilerDestination" })]
+        public static string RecoilerDestination(VariableContext context)
+        {
+            string raw = context.Value.ToString();
+            var invocation = context.Invocation;
+            return invocation.Aliases != null && invocation.Aliases.TryGetValue("zoneID", out int index)
+                && invocation.Arguments[index] is string zone
+                ? AbilityRecoilerNames.DestinationName(raw, zone) : raw;
+        }
 
         [VariablePostProcessor(new[] { "reviewZhLookup" })]
         public static string Lookup(VariableContext context)

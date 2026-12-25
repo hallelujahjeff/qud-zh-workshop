@@ -161,6 +161,10 @@ def check(stock):
                     "=subject.verb:provide= some insightful commentary on =listed.makeAndList=."]
     assert "|strip|reviewZhLookup:QudL10n.DialogueFaction.LibraryDonation.LibrarianName=" in popup
     assert "=listed.reviewZhList=" in popup
+    for part in ("ProgrammableRecoiler", "RandomRuinRecoiler"):
+        fragment = strings[part + " Location-Based Name Fragment", "=zoneID.recoiler.name="]
+        assert fragment == "=zoneID.recoiler.name|reviewZhRecoilerDestination=", part
+        assert strings[part + " GetDisplayName", "=locationNameCache= recoiler"] == "=locationNameCache=" + terms["recoiler"]
     zones = zone_names(MOD / "QudZhBase.Worlds.xml")
     assert fallback["waterlogged tunnel"] == "积水隧道"
     if stock:
