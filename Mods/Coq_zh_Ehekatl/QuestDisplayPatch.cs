@@ -2263,6 +2263,31 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 AccessTools.DeclaredMethod(typeof(BiomeZoneNamePatch), nameof(Mutate)));
     }
 
+    [HarmonyPatch(typeof(TranslatorBase), nameof(TranslatorBase.MutateZoneName))]
+    internal static class BiomeAdjectiveSpacingPatch
+    {
+        private static string Gap(string space, string adjective)
+            => QuestText.IsChinese && !string.IsNullOrEmpty(adjective) && adjective[^1] > '\u007f' ? "" : space;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var insert = AccessTools.Method(typeof(TextBuilder), nameof(TextBuilder.Insert), new[] { typeof(int), typeof(string) });
+            int[] spaces = Enumerable.Range(0, code.Count - 1)
+                .Where(i => code[i].LoadsConstant(" ") && code[i + 1].Calls(insert)).ToArray();
+            if (spaces.Length != 2)
+                return code;
+            foreach (int index in spaces.Reverse())
+                code.InsertRange(index + 1, new[]
+                {
+                    CodeInstruction.LoadArgument(1),
+                    CodeInstruction.LoadField(typeof(Translator.Provider.MutateZoneNameParams), nameof(Translator.Provider.MutateZoneNameParams.Adjective)),
+                    CodeInstruction.Call(typeof(BiomeAdjectiveSpacingPatch), nameof(Gap)),
+                });
+            return code;
+        }
+    }
+
     [HarmonyPatch(typeof(Zone), nameof(Zone.GetDisplayName))]
     internal static class NamedZoneDisplayPatch
     {
@@ -11451,35 +11476,6 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
     }
 
-    [HarmonyPatch(typeof(QuickenMind), nameof(QuickenMind.Activate))]
-    internal static class QuickenMindRefreshDisplayPatch
-    {
-        private const string Scope = "QudL10n.WorldExploration.Feedback";
-        private const string Key = "RefreshedAbilities";
-
-        private static string Name(ActivatedAbilityEntry ability) => ClassicInterfaceText.Find(Scope, Key) == null
-            ? ability.DisplayName : NativeParameterReplacers.TextOrEmpty(AbilityStatusText.AbilityName(ability));
-
-        private static ReplaceBuilder Frame(string context, string source) => ClassicInterfaceText.Find(Scope, Key) is string text
-            ? text.StartReplace() : IComponent<GameObject>._T(context, source);
-
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
-        {
-            var code = instructions.ToList();
-            var field = AccessTools.DeclaredField(typeof(ActivatedAbilityEntry), nameof(ActivatedAbilityEntry.DisplayName));
-            var replace = AccessTools.Method(typeof(IComponent<GameObject>), "_T", new[] { typeof(string), typeof(string) });
-            int name = code.FindIndex(op => op.LoadsField(field));
-            int frame = code.FindIndex(op => op.LoadsConstant("QuickenMind SomeCooldowns Success"));
-            if (name < 1 || frame <= name || !code[name - 1].IsLdloc() || !code[frame + 2].Calls(replace))
-                return code;
-            var host = typeof(QuickenMindRefreshDisplayPatch);
-            code[name].opcode = OpCodes.Call;
-            code[name].operand = AccessTools.DeclaredMethod(host, nameof(Name));
-            code[frame + 2].operand = AccessTools.DeclaredMethod(host, nameof(Frame));
-            return code;
-        }
-    }
-
     internal static partial class AbilityStatusText
     {
         private const string StuckStateScope = "QudL10n.LOC-007688";
@@ -14278,6 +14274,19 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return title.Length > 1 && title[0] == '《' && title[title.Length - 1] == '》'
                 ? title.Substring(1, title.Length - 2) : title;
         }
+
+        // Cookbooks, village histories and numbered volumes already carry title marks, sometimes inside color markup.
+        private static string QuoteTitle(string title)
+            => ConsoleLib.Console.ColorUtility.StripFormatting(title).StartsWith("《", StringComparison.Ordinal) ? title : "《" + title + "》";
+
+        [VariablePostProcessor(new[] { "reviewZhQuoteTitle" })]
+        public static string QuoteTitle(VariableContext context) => QuoteTitle(context.Value.ToString());
+
+        // The game wraps each title in ASCII quotes before listing it.
+        [VariableReplacer(new[] { "reviewZhBooks" })]
+        public static string Books(VariableContext context, IReadOnlyList<string> titles)
+            => List(context, titles.Select(title => QuoteTitle(title.Length > 1 && title[0] == '\'' && title[title.Length - 1] == '\''
+                ? title.Substring(1, title.Length - 2) : title)).ToArray());
 
         [VariablePostProcessor(new[] { "reviewZhFallPath" })]
         public static string FallPath(VariableContext context) => context.Value.ToString() switch
@@ -22213,6 +22222,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (!VillageNameGeneration.Active || parts.Length < 3 || parts[0] != "spice" || parts[^1] != "!random")
                 return;
+            int region = Array.IndexOf(parts, "entity$region");
+            if (region > 0 && entity?.GetProperty("region", null) is string name && name.Contains('@'))
+            {
+                parts = (string[])parts.Clone();
+                parts[region] = VillageRegionPatch.Surface(name);
+            }
             string group = Resolve(parts[1], entity, vars, nodeVars);
             bool terrain = parts.Length >= 6 && parts[1] == "history" && parts[2] == "regions" && parts[3] == "terrain";
             if (!terrain && (group == null || !DisplayGroups.Contains(group)))
@@ -22232,6 +22247,25 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             routed[1] = "nativeTemplateReview";
             Array.Copy(parts, 1, routed, 2, parts.Length - 1);
             parts = routed;
+        }
+    }
+
+    [HarmonyPatch(typeof(ImportedFoodorDrink), nameof(ImportedFoodorDrink.Generate))]
+    internal static class VillageRegionPatch
+    {
+        // Underground villages store "Underground-<depth>@<region>", which names no terrain blueprint or spice node.
+        internal static string Surface(string region)
+            => QuestText.IsChinese && region != null ? region[(region.IndexOf('@') + 1)..] : region;
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var property = AccessTools.Method(typeof(HistoricEntitySnapshot), nameof(HistoricEntitySnapshot.GetProperty));
+            int[] keys = Enumerable.Range(0, code.Count).Where(i => code[i].LoadsConstant("region")).ToArray();
+            int getter = keys.Length == 1 ? code.FindIndex(keys[0], op => op.Calls(property)) : -1;
+            if (getter > 0)
+                code.Insert(getter + 1, CodeInstruction.Call(typeof(VillageRegionPatch), nameof(Surface)));
+            return code;
         }
     }
 
@@ -38458,7 +38492,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         }
 
         private static string Description(string source)
-            => ClassicInterfaceText.Find(Scope + ".Description", source) ?? source;
+            => source == "Sheba Hagadias" ? LibrarianName(source) : ClassicInterfaceText.Find(Scope + ".Description", source) ?? source;
 
         private static string Experience(string prefix, string xp, string suffix)
             => CharacterSheetText.Frame(Scope, prefix + "=xp=" + suffix, ("xp", xp))
@@ -38469,17 +38503,25 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
-            bool initialize = original.DeclaringType == typeof(MechanimistLibrarian);
+            var code = instructions.ToList();
+            if (original.DeclaringType == typeof(MechanimistLibrarian))
+            {
+                int[] texts = Enumerable.Range(0, code.Count - 1).Where(i => code[i].opcode == OpCodes.Ldstr
+                    && code[i].operand is string source && (source == "Sheba Hagadias" || source == "librarian of the Stilt" || source.StartsWith("In the narthex of the Stilt,", StringComparison.Ordinal)))
+                    .ToArray();
+                if (texts.Length == 3 && texts.All(i => PlaceNameGenerationPatch.Unlabelled(code[i + 1])))
+                    foreach (int index in texts.Reverse())
+                        code.Insert(index + 1, CodeInstruction.Call(typeof(LibraryDonationDisplayPatch), nameof(Description)));
+                return code;
+            }
+            // 2.0.213.26 localizes the choice, journal and commentary. Only the XP popup is still concatenated.
             var concat = AccessTools.Method(typeof(string), nameof(string.Concat),
                 new[] { typeof(string), typeof(string), typeof(string) });
-            foreach (var op in instructions)
-            {
-                if (!initialize && op.Calls(concat))
-                    op.operand = AccessTools.Method(typeof(LibraryDonationDisplayPatch), nameof(Experience));
-                yield return op;
-                if (initialize && op.opcode == OpCodes.Ldstr)
-                    yield return CodeInstruction.Call(typeof(LibraryDonationDisplayPatch), nameof(Description));
-            }
+            int start = code.FindIndex(op => op.LoadsConstant("You gain {{C|"));
+            int end = code.FindIndex(op => op.LoadsConstant("}} XP."));
+            if (start >= 0 && end > start && end + 1 < code.Count && code[end + 1].Calls(concat))
+                code[end + 1].operand = AccessTools.Method(typeof(LibraryDonationDisplayPatch), nameof(Experience));
+            return code;
         }
     }
 

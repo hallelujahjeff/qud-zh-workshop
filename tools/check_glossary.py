@@ -160,7 +160,10 @@ def check(stock):
     popup = strings["LibrarianGiveBook Popup", "=subject.The.name:noConfusion:baseOnly|strip= "
                     "=subject.verb:provide= some insightful commentary on =listed.makeAndList=."]
     assert "|strip|reviewZhLookup:QudL10n.DialogueFaction.LibraryDonation.LibrarianName=" in popup
-    assert "=listed.reviewZhList=" in popup
+    assert "=listed.reviewZhBooks=" in popup
+    for kind in ("Text", "Mural", "Gospel"):
+        assert any(context == "LibrarianGiveBook " + kind and "|reviewZhQuoteTitle=" in value
+                   for (context, _), value in strings.items()), kind
     for part in ("ProgrammableRecoiler", "RandomRuinRecoiler"):
         fragment = strings[part + " Location-Based Name Fragment", "=zoneID.recoiler.name="]
         assert fragment == "=zoneID.recoiler.name|reviewZhRecoilerDestination=", part
