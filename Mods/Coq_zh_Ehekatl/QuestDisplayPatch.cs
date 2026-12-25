@@ -151,10 +151,30 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             return template.StartReplace().SetArgument("target", BlueprintName(step.Value, name), Silent: true).ToString();
         }
 
+        internal static string ItemName(GameObject item, string original)
+        {
+            if (!IsChinese || string.IsNullOrEmpty(original) || item.GetIntProperty("Renamed") != 0)
+                return original;
+            string primary = item.Render?.DisplayName ?? original;
+            string title = MarkovTitleText.BookName(item, primary);
+            if (title != primary)
+            {
+                int index = original.IndexOf(primary, StringComparison.Ordinal);
+                if (index >= 0)
+                    return original.Remove(index, primary.Length).Insert(index, title);
+            }
+            return BlueprintName(item.Blueprint, original);
+        }
+
         internal static string BlueprintName(string blueprint, string source)
-            => IsChinese && blueprint != null && source != null
-                && ScopedStringLoadPatch.TryGet("QudL10n.ItemEquipment.GeneratedName.Blueprint." + blueprint, source, out string translated)
+        {
+            if (!IsChinese || blueprint == null || string.IsNullOrEmpty(source))
+                return source;
+            if (ScopedStringLoadPatch.TryGet("QudNativeReview Item Name " + blueprint, source, out string reviewed))
+                return reviewed;
+            return ScopedStringLoadPatch.TryGet("QudL10n.ItemEquipment.GeneratedName.Blueprint." + blueprint, source, out string translated)
                 ? NativeParameterReplacers.TextOrEmpty(translated) : source;
+        }
 
         internal static string Notice(string original, Quest quest, QuestStep step, string key)
         {
@@ -833,7 +853,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             var item = render.ParentObject;
             if (!QuestText.IsChinese || item == null || string.IsNullOrEmpty(raw))
                 return raw;
-            return QuestText.BlueprintName(item.Blueprint, GeneratedObjectText.Name(item, raw) ?? raw);
+            return QuestText.ItemName(item, GeneratedObjectText.Name(item, raw) ?? raw);
         }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
@@ -854,19 +874,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch(typeof(DynamicQuestRewardElement_ChoiceFromPopulation), nameof(DynamicQuestRewardElement_ChoiceFromPopulation.award))]
     internal static class QuestRewardDisplayPatch
     {
-        internal static string ItemName(GameObject item)
-        {
-            string original = item.DisplayNameOnlyDirect;
-            string primary = item.Render?.DisplayName ?? original;
-            string title = MarkovTitleText.BookName(item, primary);
-            if (title != primary && original != null)
-            {
-                int index = original.IndexOf(primary, StringComparison.Ordinal);
-                if (index >= 0)
-                    return original.Remove(index, primary.Length).Insert(index, title);
-            }
-            return QuestText.BlueprintName(item.Blueprint, original);
-        }
+        internal static string ItemName(GameObject item) => QuestText.ItemName(item, item.DisplayNameOnlyDirect);
 
         internal static ReplaceBuilder Group(string context, string source)
             => QuestText.IsChinese && ScopedStringLoadPatch.TryGet("QudL10n.QuestJournal.RewardChoice", "Group", out string template)
@@ -13758,6 +13766,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
         internal static bool TryGet(string context, string id, out string text)
             => ContextStrings(context).TryGetValue(id, out text);
+
+        internal static IEnumerable<KeyValuePair<string, string>> Entries(string context)
+            => ContextStrings(context);
 
         private static void Store(string context, string id, string text, int? order)
         {
@@ -37489,9 +37500,23 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     [HarmonyPatch]
     internal static class ConversationUnresponsiveMessagePatch
     {
-        private const string Unresponsive = " utterly unresponsive.";
-        private const string MentalPrefix = "You can dimly sense ";
-        private const string MentalSuffix = ", but it is unresponsive.";
+        private const string Scope = "QudL10n.DialogueFaction.Response";
+        private const string Subject = "=subject=";
+
+        // The game inserts a conjugated name or possessive here. Match only the surrounding text.
+        private static string FindResponse(string scope, string message)
+        {
+            foreach (var entry in ScopedStringLoadPatch.Entries(scope))
+            {
+                int slot = entry.Key.IndexOf(Subject, StringComparison.Ordinal);
+                if (slot < 0 || message.Length <= entry.Key.Length - Subject.Length)
+                    continue;
+                if (message.StartsWith(entry.Key[..slot], StringComparison.Ordinal)
+                    && message.EndsWith(entry.Key[(slot + Subject.Length)..], StringComparison.Ordinal))
+                    return entry.Value;
+            }
+            return null;
+        }
 
         private static MethodBase TargetMethod()
             => AccessTools.DeclaredMethod(typeof(IsConversationallyResponsiveEvent),
@@ -37503,22 +37528,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (__result || !QuestText.IsChinese || Speaker == null || string.IsNullOrEmpty(Message))
                 return;
 
-            string template = null;
-            if (Mental && !Physical && Message.EndsWith(" mind is in disarray.", StringComparison.Ordinal))
-                template = ClassicInterfaceText.Find("Confused Effect Conversation Telepathy",
-                    "=subject.The.name's:withTitles= mind is in disarray.");
-            else if (Message.EndsWith(" doesn't seem to understand you.", StringComparison.Ordinal)
-                || Message.EndsWith(" don't seem to understand you.", StringComparison.Ordinal))
-                template = ClassicInterfaceText.Find("Confused Effect Conversation",
-                    "=subject.Does:don't= seem to understand you.");
-            else if (Message.EndsWith(Unresponsive, StringComparison.Ordinal))
-                template = ClassicInterfaceText.Find("ConversationScript Fail Unresponsive",
-                    "=subject.the.name= =subject.is= utterly unresponsive.");
-            else if (Mental && !Physical && Message.StartsWith(MentalPrefix, StringComparison.Ordinal)
-                && Message.EndsWith(MentalSuffix, StringComparison.Ordinal))
-                template = ClassicInterfaceText.Find("QudL10n.DialogueFaction.ConversationFailure",
-                    "You can dimly sense =subject.poss:mind=, but it is unresponsive.");
-
+            string template = Mental && !Physical ? FindResponse(Scope + ".Mental", Message) : null;
+            template ??= FindResponse(Scope, Message);
             if (template != null)
                 Message = template.StartReplace().SetArgument("subject", Speaker, Silent: true).ToString();
         }
@@ -37898,7 +37909,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (QuestText.IsChinese && sample != null)
             {
                 string name = sample.GetDisplayName(Visible: true, IncludeImplantPrefix: true);
-                name = QuestText.BlueprintName(sample.Blueprint, name);
+                name = QuestText.ItemName(sample, name);
                 string localized = SpeakerNotice(Narration + ".Craft", "Item", ("item", name));
                 if (localized != null)
                     return localized;
@@ -37914,7 +37925,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             bool plural = sample.IsPluralIfKnown;
             string original = sample.DisplayNameOnlyDirect;
-            string display = QuestText.BlueprintName(sample.Blueprint, original);
+            string display = QuestText.ItemName(sample, original);
             return plural || display != original ? display : PluralItem(original);
         }
 

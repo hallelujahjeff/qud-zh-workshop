@@ -1,5 +1,6 @@
 """Stage the reviewed reward lines and the zealot's two display paths."""
 
+from pathlib import Path
 from xml.etree import ElementTree as ET
 
 from .native_template_catalog import source_index, value
@@ -46,13 +47,6 @@ QUEST_TAGS = (
     "{{W|[Complete Quest]}}",
 )
 HANDOFF_KEYS = (TAKEN_ITEM, MISSING_ITEM, CANNOT_GIVE_ITEM, *((LIBRARY_ACTIONS, key) for key in QUEST_TAGS))
-LIBRARY_FIXED = (
-    "Choose books to give.",
-    "You have no books to give.",
-    "You only have books you've marked important. Unmark any you wish to donate.",
-    "{{g|[Give Books]}}",
-)
-LIBRARY_CHRONICLE = "QudL10n.LOC-001665"
 COUNCIL_LINES = {
     "DelegateAddress": (COUNCIL + ".DelegateAddress", "Statement"),
     "Heirloom": (COUNCIL + ".Heirloom", "Statement"),
@@ -235,26 +229,11 @@ def add(catalog, merged):
     for context, key in HANDOFF_KEYS:
         text = CLEAN.sub("", value(inputs[context, key]))
         ET.SubElement(root, "string", Context=context, ID=key, Value=text + MARK, QudL10nScoped="true")
-    for key in (*LIBRARY_FIXED, "BookChoice", "DonationXP"):
-        text = CLEAN.sub("", value(inputs[LIBRARY_ACTIONS, key]))
-        ET.SubElement(root, "string", Context=LIBRARY, ID=key, Value=text + MARK, QudL10nScoped="true")
-    for key in ("Commentary", "CommentaryNoBooks"):
-        text = CLEAN.sub("", value(inputs["QudL10n.RightPanelLog.LOC-001670", key])).replace("=books.andList=", "=books=")
-        ET.SubElement(root, "string", Context=LIBRARY, ID=key, Value=text + MARK, QudL10nScoped="true")
-    for target, prefix in (("Journal", "=librarianName="), ("Mural", "Remember the kindness"), ("Gospel", "At a remote library")):
-        resource = next(node for (context, key), node in inputs.items() if context == LIBRARY_CHRONICLE and key.startswith(prefix))
-        text = CLEAN.sub("", value(resource)).replace("示巴·哈加迪亚斯", "=librarianName=")
-        text = text.replace("=creatureType|reviewZhReference=图书管理员", "图书管理员")
-        if target == "Gospel":
-            text = text.replace("=librarianName=。", "=librarianName==species=。")
-        ET.SubElement(root, "string", Context=LIBRARY, ID=target, Value=text + MARK, QudL10nScoped="true")
-    ET.SubElement(root, "string", Context=LIBRARY, ID="Sheba Hagadias", Value="希巴·哈加迪亚斯", QudL10nScoped="true")
-    raw_title = "librarian of the Stilt"
-    title = CLEAN.sub("", value(inputs["QudL10n.DialogueFaction.Titles", raw_title]))
-    ET.SubElement(root, "string", Context=LIBRARY, ID=raw_title, Value=title, QudL10nScoped="true")
-    (biography,) = [(key, node) for (context, key), node in inputs.items()
-                    if context == "QudL10n.DialogueFaction.Librarian" and key.startswith("In the narthex of the Stilt,")]
-    raw, node = biography
-    text = CLEAN.sub("", value(node)).replace("示巴·哈加迪亚斯", "希巴·哈加迪亚斯")
-    ET.SubElement(root, "string", Context=LIBRARY, ID=raw, Value=text + MARK, QudL10nScoped="true")
+    # Replaying archived text must not resurrect obsolete name mappings or response templates.
+    current = Path(__file__).resolve().parents[2] / "Mods/Coq_zh_Ehekatl/Strings.Quests.zh.xml"
+    for node in ET.parse(current).iter("string"):
+        context = node.get("Context", "")
+        if context == LIBRARY or context.startswith((LIBRARY + ".", "QudL10n.DialogueFaction.Response")):
+            if (context, node.get("ID")) not in existing:
+                root.append(node)
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
