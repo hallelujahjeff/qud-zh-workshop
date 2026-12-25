@@ -33619,8 +33619,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 else if (objectSource?.GetPart<ElementalDamage>() != null && source != null)
                     key = "Elemental";
             }
+            // Match the stock format before Physics expands the owner into a localized possessive.
+            string causeScope = SourceScope;
             if (key == null)
-                return null;
+            {
+                causeScope += ".Raw";
+                if (string.IsNullOrEmpty(raw) || !ScopedStringLoadPatch.TryGet(causeScope, raw, out _))
+                    return null;
+                key = raw;
+            }
 
             string shape = fragment ? "Fragment" : damage.Amount > 0 ? "Positive" : "Zero";
             string actor = fragment ? "" : CombatNoticeText.Actor(target);
@@ -33632,7 +33639,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return CharacterSheetText.Frame(RunOverScope, shape + (source == null ? ".Unknown" : ".Named"),
                     ("target", actor), ("source", origin), ("amount", number), ("damageType", damageType ?? "damage"));
 
-            string cause = CharacterSheetText.Frame(SourceScope, key,
+            string cause = CharacterSheetText.Frame(causeScope, key,
                 ("owner", origin.Length == 0 ? "" : origin + "的"),
                 ("item", objectSource == null ? null : CombatNoticeText.Name(objectSource)));
             return cause == null ? null : CharacterSheetText.Frame(SourceScope, shape,
