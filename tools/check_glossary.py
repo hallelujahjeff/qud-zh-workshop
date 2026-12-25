@@ -120,6 +120,11 @@ def check(stock):
     assert strings["Confused Effect Conversation", "=subject.Does:don't= seem to understand you."]
     assert strings["Confused Effect Conversation Telepathy", "=subject.The.name's:withTitles= mind is in disarray."]
     objects = ET.parse(MOD / "QudZhBase.Objects.xml")
+    damage_scope = "QudL10n.RightPanelLog.DamageSources"
+    for cause in ("tiny spines", "digestive enzymes"):
+        assert strings[damage_scope + ".Raw", f"from %t {cause}!"] == "=owner=" + terms[cause]
+    for shape in ("Positive", "Zero", "Fragment"):
+        assert strings[damage_scope, shape].count("=cause=") == 1
     check_item_names(objects, rows)
     rail = objects.find(".//object[@Name='Hand Rail']/part[@Name='Render']")
     assert rail.get("DisplayName") == "{{W|手持}}光轨枪"

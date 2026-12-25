@@ -3374,7 +3374,7 @@
   <string Context="CookingDomainReflect_QuillBurst_ProceduralCookingTriggeredAction Description" ID="=subject.it.does:expel= quills per the Quills mutation at rank =tier=." Value="=subject.name=会喷出羽刺，效果相当于 =tier= 级羽刺变异。" QudL10nScoped="true" />
   <string Context="CookingDomainReflect_QuillBurst_ProceduralCookingTriggeredAction Notification" ID="=subject.does:expel= a blast of quills." Value="=subject.name=猛地喷出一阵羽刺。" QudL10nScoped="true" />
   <string Context="CookingDomainReflect_Reflect100_ProceduralCookingTriggeredAction Description" ID="=subject.it.does:reflect= 100% damage the next time =subject.it.does:take= damage within 50 turns." Value="接下来 50 回合内，=subject.name=会反弹下一次所受伤害的 100%。" QudL10nScoped="true" />
-  <string Context="CookingDomainReflect_Reflect100_ProceduralCookingTriggeredAction Notification" ID="=subject.does:grow= tiny spines all over =subject.their= body." Value="=subject.name=全身长出了细小的尖刺。" QudL10nScoped="true" />
+  <string Context="CookingDomainReflect_Reflect100_ProceduralCookingTriggeredAction Notification" ID="=subject.does:grow= tiny spines all over =subject.their= body." Value="=subject.name=全身长出了细小的棘刺。" QudL10nScoped="true" />
   <string Context="CookingDomainReflect_Reflect100HighTier_ProceduralCookingTriggeredAction Description" ID="=subject.it.does:reflect= 100% damage the next 3 times =subject.it.does:take= damage within 50 turns." Value="接下来 50 回合内，=subject.name=会反弹前三次所受伤害的 100%。" QudL10nScoped="true" />
   <string Context="CookingDomainReflect_Reflect100HighTier_ProceduralCookingTriggeredAction Notification" ID="=subject.does:grow= spines all over =subject.their= body." Value="=subject.name=全身长出了尖刺。" QudL10nScoped="true" />
   <string Context="CookingDomainReflect_OnReflectedDamage Description" ID="whenever =subject.thisCreature= =subject.verb:reflect= damage, there's a 50% chance" Value="每当=subject.name=反弹伤害时（触发概率 50%）" QudL10nScoped="true" />
@@ -22027,6 +22027,8 @@
   <string Context="QudL10n.ItemEquipment.PreparedMovement" ID="NearPath" Value="你位于=source=的行进路线附近" QudL10nScoped="true" />
   <string Context="QudL10n.LOC-014496" ID="You are fleeing from =target.exactIndefiniteName:reflexive=!" Value="你正在逃离=targetName|reviewZhReference|reviewZhWithoutMark=！" QudL10nScoped="true" />
   <string Context="QudL10n.LOC-014498" ID="=actor.Does:drop= =item.exactIndefiniteName= down =destination.exactDefiniteName=." Value="=actor=扔下=item|reviewZhReference=，让它落进=destination|reviewZhReference=。" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.DamageSources.Raw" ID="from %t tiny spines!" Value="=owner=细小棘刺" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.DamageSources.Raw" ID="from %t digestive enzymes!" Value="=owner=消化酶" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.DamageSources" ID="Spores" Value="=owner=孢子" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.DamageSources" ID="Adrenal" Value="肾上腺压力" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.DamageSources" ID="Projectile" Value="=owner=投射物" QudL10nScoped="true" />
