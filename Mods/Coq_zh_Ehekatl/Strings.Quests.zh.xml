@@ -11744,6 +11744,7 @@
   <string Context="MainMenu Language Select Popup" ID="Select Language" Value="选择语言" QudL10nScoped="true" />
   <string Context="MainMenu Language Select Popup Intro" ID="Note: Playing a saved game in a language other than that game's original language will result in partial and incomplete translations.&#10;&#10;Changing language requires restart." Value="注意：以非原版语言游玩存档游戏会导致翻译不完整。&#10;&#10;更改语言需要重启。" QudL10nScoped="true" />
   <string Context="MainMenu Version Label" ID="=marketing==postfix=&#10;{{K|build =core=}}" Value="=marketing==postfix|reviewZhVersionPostfix=&#10;{{K|构建号 =core=}}" QudL10nScoped="true" />
+  <string Context="MainMenu Version Label" ID="PatchVersion" Value="{{y|汉化补丁 v=version=}}" QudL10nScoped="true" />
   <string Context="Mine State Adjective" ID="Timer" Value="{{y|[{{R|=seconds= 秒}}]}}" QudL10nScoped="true" />
   <string Context="Mine State Adjective" ID="disarmed" Value="已解除" QudL10nScoped="true" />
   <string Context="Mine State Adjective" ID="empty" Value="空" QudL10nScoped="true" />

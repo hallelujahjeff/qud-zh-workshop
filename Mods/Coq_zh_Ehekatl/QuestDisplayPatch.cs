@@ -36118,9 +36118,16 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (build < marketing.Length || !original.StartsWith(marketing, StringComparison.Ordinal)
                 || !original.EndsWith("}}", StringComparison.Ordinal))
                 return original;
-            return template.StartReplace().SetArgument("marketing", marketing, Silent: true)
+            string label = template.StartReplace().SetArgument("marketing", marketing, Silent: true)
                 .SetArgument("postfix", original[marketing.Length..build], Silent: true)
                 .SetArgument("core", original[(build + BuildPrefix.Length)..^2], Silent: true).ToString();
+            // Read the installed package version each time the menu opens.
+            var manifest = ModManager.GetMod(ScopedStringLoadPatch.ModId)?.Manifest;
+            if (manifest == null || manifest.Version.Equals(XRL.Version.Zero)
+                || !Strings.TryGetString(VersionScope, "PatchVersion", out string patch))
+                return label;
+            return label + "\n" + patch.StartReplace()
+                .SetArgument("version", manifest.Version.ToString(), Silent: true).ToString();
         }
 
         [HarmonyPriority(Priority.Last)]
