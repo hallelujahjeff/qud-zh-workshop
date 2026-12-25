@@ -14266,6 +14266,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         public static string EquipmentStat(VariableContext context, StatisticBlueprint stat)
             => CharacterSheetText.StatName(stat.Name) ?? stat.DisplayName;
 
+        [VariablePostProcessor(new[] { "reviewZhLookup" })]
+        public static string Lookup(VariableContext context)
+        {
+            string key = context.Value.ToString();
+            string scope = context.GetParameter(0);
+            return string.IsNullOrEmpty(scope) ? key : ClassicInterfaceText.Find(scope, key) ?? key;
+        }
+
         [VariablePostProcessor(new[] { "reviewZhBookTitle" })]
         public static string BookTitle(VariableContext context)
         {
@@ -38444,65 +38452,62 @@ namespace HallelujahJeff.QudZhWorkshopProbe
     internal static class LibraryDonationDisplayPatch
     {
         private const string Scope = "QudL10n.DialogueFaction.LibraryDonation";
-        private const string Sheba = "Sheba Hagadias";
-        private const string LibrarianTitle = "librarian of the Stilt";
         private static IEnumerable<MethodBase> TargetMethods()
         {
             yield return AccessTools.DeclaredMethod(typeof(LibrarianGiveBook), nameof(LibrarianGiveBook.HandleEvent), new[] { typeof(EnterElementEvent) });
             yield return AccessTools.DeclaredMethod(typeof(MechanimistLibrarian), nameof(MechanimistLibrarian.Initialize));
         }
 
-        private static string FixedText(string source) => ClassicInterfaceText.Find(Scope, source) ?? source;
+        private static string Description(string source)
+            => ClassicInterfaceText.Find(Scope + ".Description", source) ?? source;
 
         private static string Experience(string prefix, string xp, string suffix)
-            => CharacterSheetText.Frame(Scope, "DonationXP", ("xp", xp)) ?? string.Concat(prefix, xp, suffix);
+            => CharacterSheetText.Frame(Scope, prefix + "=xp=" + suffix, ("xp", xp))
+                ?? string.Concat(prefix, xp, suffix);
 
-        internal static bool IsShebaDonation(string text)
-        {
-            if (text != null && text.StartsWith(FixedText(Sheba) + "为你精辟地讲解了《", StringComparison.Ordinal))
-                return true;
-            string frame = ClassicInterfaceText.Find(Scope, "Journal");
-            if (text == null || frame == null)
-                return false;
-            int title = frame.IndexOf("=bookName|reviewZhBookTitle=", StringComparison.Ordinal);
-            if (title < 0)
-                return false;
-            string prefix = frame[..title].Replace("=librarianName=", FixedText(Sheba));
-            string suffix = frame[(title + "=bookName|reviewZhBookTitle=".Length)..];
-            return text.StartsWith(prefix, StringComparison.Ordinal) && text.EndsWith(suffix, StringComparison.Ordinal);
-        }
+        internal static string LibrarianName(string name)
+            => ClassicInterfaceText.Find(Scope + ".LibrarianName", name) ?? name;
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
-            var code = instructions.ToList();
-            if (original.DeclaringType == typeof(MechanimistLibrarian))
-            {
-                int[] description = Enumerable.Range(0, code.Count - 1).Where(i => code[i].opcode == OpCodes.Ldstr
-                    && code[i].operand is string source && (source == LibrarianTitle || source.StartsWith("In the narthex of the Stilt,", StringComparison.Ordinal)))
-                    .ToArray();
-                if (description.Length == 2 && description.All(i => PlaceNameGenerationPatch.Unlabelled(code[i + 1])))
-                    foreach (int index in description.Reverse())
-                        code.Insert(index + 1, CodeInstruction.Call(typeof(LibraryDonationDisplayPatch), nameof(FixedText)));
-                return code;
-            }
-            // 2.0.213.26 localizes the choice, journal and commentary. Only the XP popup is still concatenated.
+            bool initialize = original.DeclaringType == typeof(MechanimistLibrarian);
             var concat = AccessTools.Method(typeof(string), nameof(string.Concat),
                 new[] { typeof(string), typeof(string), typeof(string) });
-            int start = code.FindIndex(op => op.LoadsConstant("You gain {{C|"));
-            int end = code.FindIndex(op => op.LoadsConstant("}} XP."));
-            if (start >= 0 && end > start && end + 1 < code.Count && code[end + 1].Calls(concat))
-                code[end + 1].operand = AccessTools.Method(typeof(LibraryDonationDisplayPatch), nameof(Experience));
-            return code;
+            foreach (var op in instructions)
+            {
+                if (!initialize && op.Calls(concat))
+                    op.operand = AccessTools.Method(typeof(LibraryDonationDisplayPatch), nameof(Experience));
+                yield return op;
+                if (initialize && op.opcode == OpCodes.Ldstr)
+                    yield return CodeInstruction.Call(typeof(LibraryDonationDisplayPatch), nameof(Description));
+            }
         }
     }
 
     [HarmonyPatch(typeof(PetEitherOr), nameof(PetEitherOr.ContainsAccomplishmentExclusion))]
     internal static class LibraryAccomplishmentExclusionPatch
     {
-        private static void Postfix(string accomplishment, ref bool __result)
+        // Use the game's own exclusion prefixes, including those in older, untranslated saves.
+        private static bool StartsWith(string text, string prefix)
         {
-            if (!__result && LibraryDonationDisplayPatch.IsShebaDonation(accomplishment))
-                __result = true;
+            if (text.StartsWith(prefix))
+                return true;
+            string localized = LibraryDonationDisplayPatch.LibrarianName(prefix);
+            return localized != prefix && text.StartsWith(localized, StringComparison.Ordinal);
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var startsWith = AccessTools.Method(typeof(string), nameof(string.StartsWith), new[] { typeof(string) });
+            foreach (var op in instructions)
+            {
+                if (op.Calls(startsWith))
+                {
+                    op.opcode = OpCodes.Call;
+                    op.operand = AccessTools.Method(typeof(LibraryAccomplishmentExclusionPatch), nameof(StartsWith));
+                }
+                yield return op;
+            }
         }
     }
 
