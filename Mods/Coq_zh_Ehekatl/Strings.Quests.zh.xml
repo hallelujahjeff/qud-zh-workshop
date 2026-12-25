@@ -22139,6 +22139,15 @@
   <string Context="QudL10n.ItemEquipment.PreparedMovement" ID="NearPath" Value="你位于=source=的行进路线附近" QudL10nScoped="true" />
   <string Context="QudL10n.LOC-014496" ID="You are fleeing from =target.exactIndefiniteName:reflexive=!" Value="你正在逃离=targetName|reviewZhReference|reviewZhWithoutMark=！" QudL10nScoped="true" />
   <string Context="QudL10n.LOC-014498" ID="=actor.Does:drop= =item.exactIndefiniteName= down =destination.exactDefiniteName=." Value="=actor=扔下=item|reviewZhReference=，让它落进=destination|reviewZhReference=。" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.DamageType" ID="damage" Value="伤害" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.DamageType" ID="crushing damage" Value="碾压伤害" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.DamageType" ID="acid damage" Value="酸蚀伤害" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.DamageType" ID="cold damage" Value="寒冷伤害" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.DamageType" ID="cosmic damage" Value="宇宙伤害" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.DamageType" ID="electric damage" Value="电击伤害" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.DamageType" ID="heat damage" Value="高温伤害" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.DamageType" ID="umbral damage" Value="幽影伤害" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.DamageType" ID="umbral dream vorpal laser damage" Value="幽影梦化断首激光伤害" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.DamageSources.Raw" ID="from %t tiny spines!" Value="=owner=细小棘刺" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.DamageSources.Raw" ID="from %t digestive enzymes!" Value="=owner=消化酶" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.DamageSources" ID="Spores" Value="=owner=孢子" QudL10nScoped="true" />

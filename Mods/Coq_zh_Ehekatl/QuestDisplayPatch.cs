@@ -33198,14 +33198,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             string raw = context.Value.ToString();
             string plain = ColorUtility.StripFormatting(raw);
-            string localized = plain.ToLowerInvariant() switch
-            {
-                "damage" => "伤害",
-                "heat damage" => "高温伤害",
-                "cold damage" => "寒冷伤害",
-                "crushing damage" => "碾压伤害",
-                _ => null,
-            };
+            if (string.IsNullOrEmpty(plain))
+                return raw;
+            string localized = ClassicInterfaceText.Find("QudL10n.RightPanelLog.DamageType", plain.ToLowerInvariant());
             return localized == null ? raw : raw.Replace(plain, localized);
         }
     }
@@ -43382,6 +43377,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             internal string TypedFrame;
             internal GameObject Origin;
             internal GameObject Responsible;
+            internal GameObject Attacker;
+            internal GameObject Weapon;
+            internal int TotalWalls;
             internal bool Illusion;
             internal bool Accidental;
             internal bool Reflected;
@@ -43547,6 +43545,10 @@ namespace HallelujahJeff.QudZhWorkshopProbe
 
             original.TryGetArgument("origin", out object origin);
             original.TryGetArgument("responsible", out object responsible);
+            // Snapshot the exported event parameters before ToString returns the builder to its pool.
+            original.TryGetArgument("attacker", out object attacker);
+            original.TryGetArgument("weapon", out object weapon);
+            original.TryGetArgument("totalWalls", out object totalWalls);
             original.TryGetArgument("accidental", out object accidental);
             original.TryGetArgument("reflected", out object reflected);
             string raw = builder.ToString();
@@ -43554,6 +43556,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             Causes.Add(physics, new Cause {
                 Raw = raw, TypedFrame = frame,
                 Origin = origin as GameObject, Responsible = (responsible ?? origin) as GameObject,
+                Attacker = (attacker ?? responsible ?? origin) as GameObject, Weapon = weapon as GameObject,
+                TotalWalls = totalWalls is int count ? count : 0,
                 Accidental = accidental is true, Reflected = reflected is true,
             });
             return raw;
@@ -43584,6 +43588,9 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 return cause.Display = cause.TypedFrame.StartReplace().SetSubject("target", victim)
                     .SetObject("origin", cause.Origin, Silent: true)
                     .SetArgument("responsible", cause.Responsible, Silent: true)
+                    .SetArgument("attacker", cause.Attacker, Silent: true)
+                    .SetArgument("weapon", cause.Weapon, Silent: true)
+                    .SetArgument("totalWalls", cause.TotalWalls, Silent: true)
                     .SetArgument("accidental", cause.Accidental).SetArgument("reflected", cause.Reflected).ToString();
             }
             string key = cause.Attached ? cause.DisplayKey + ".Origin" : cause.DisplayKey;
