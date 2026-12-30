@@ -332,6 +332,7 @@ scan_artificial_intelligence,扫描状态标签,ArtificialIntelligence,人工智
 scan_automated_external_defibrillator,扫描状态标签,AutomatedExternalDefibrillator,自动体外除颤器,观察面板扫描,
 scan_auxiliary_power_regulator,扫描状态标签,AuxiliaryPowerRegulator,辅助功率调节器,观察面板扫描,
 scan_bio_ammo_loader,扫描状态标签,BioAmmoLoader,生物弹药装填器,观察面板扫描,
+polyhedral_rings,物品,Polyhedral Rings,多面体环饰,面部饰品及配装和历史记录,旧译「多面指环」「多面体指环」保留为查表键
 scan_biocapacitor,扫描状态标签,Biocapacitor,生物电容器,观察面板扫描,
 scan_biomechanical_power_transmission,扫描状态标签,BiomechanicalPowerTransmission,生物机械传动系统,观察面板扫描,
 scan_boot_sequence,扫描状态标签,BootSequence,启动程序,观察面板扫描,
