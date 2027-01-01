@@ -304,6 +304,8 @@ nerve_poppy,植物,Nerve Poppy,神经罂粟,原有物品,
 girsh,生物,Girsh,吉尔什,原有生物；Factions.xml · Girsh,旧译「吉什兽」
 diaspora_dlc,DLC,Diaspora,Diaspora,DLC 名称,用户 2026-12-09 定：保留英文不译
 bethsaida,人物,Bethsaida,贝赛达,吉尔什神裔、神龛、旋尸、光圈和树脂墙,旧译「贝塞斯达」「拜塞斯达」「贝塞达」；与地点贝塞斯达苏萨区分
+qas,人物,Qas,卡斯,吉尔什神裔、神龛、旋尸、光圈和树脂墙,
+qon,人物,Qon,卡恩,吉尔什神裔、神龛、旋尸、光圈和树脂墙,与成对的 Qas（卡斯）同用「卡」字；旧译「孔」
 arconaut,职业,arconaut,探索者,天职、角色创建、人物称号和物品描述,旧译方舟手、方舟客、方舟员（2026-12-10 用户改用「探索者」；拾荒者已是修补技能 Scavenger 的译名）
 fellowship_of_wardens,派系,Fellowship of Wardens,守望者同盟,派系名、声望、天职说明、书籍和对话；Factions.xml · Wardens,旧译「守护者兄弟会」「守护者同盟」「守望者联谊会」「典狱长会」（2026-12-10 用户定：与天职「守望者」一致）
 kesehind,角色,Kesehind,凯塞欣德,角色名牌、贝拉村对话和血亲任务；Objects.xml · Kesehind,旧译「何塞辛德」「凯瑟欣德」

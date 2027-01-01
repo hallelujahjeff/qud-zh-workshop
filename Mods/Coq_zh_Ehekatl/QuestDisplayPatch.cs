@@ -30102,7 +30102,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             ["rermadon"] = "雷尔玛顿",
             ["shugruith"] = "舒格鲁伊斯",
             ["qas"] = "卡斯",
-            ["qon"] = "孔",
+            ["qon"] = "卡恩",
         };
     }
 }
@@ -46912,7 +46912,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             }, new (string, string, string, int)[] {
             }),
             ["Qon Gyre Wight Title"] = new(new (string, string, int)[] {
-                ("Bridesmaid of Qon", "孔的伴娘", 1),
+                ("Bridesmaid of Qon", "卡恩的伴娘", 1),
             }, new (string, string, string, int)[] {
             }),
             ["Chiliad Qudish"] = new(new (string, string, int)[] {
