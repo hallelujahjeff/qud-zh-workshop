@@ -7518,8 +7518,12 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Polished Topaz" ID="smooth {{W|topaz}} gemstone" Value="光滑 {{W|黄玉}} 宝石" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Polluxus" ID="Polluxus" Value="{{w-W-Y-W-w-b-B-B sequence|波吕克斯}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Polluxus" ID="{{w-W-Y-W-w-b-B-B sequence|Polluxus}}" Value="{{w-W-Y-W-w-b-B-B sequence|波吕克斯}}" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Polyhedral Rings" ID="polyhedral rings" Value="{{Y-y-m-M-m-y-Y-M-m-y sequence|多面}}指环" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Polyhedral Rings" ID="{{Y-y-m-M-m-y-Y-M-m-y sequence|polyhedral}} rings" Value="{{Y-y-m-M-m-y-Y-M-m-y sequence|多面}}指环" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Polyhedral Rings" ID="polyhedral rings" Value="{{Y-y-m-M-m-y-Y-M-m-y sequence|多面体}}环饰" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Polyhedral Rings" ID="多面指环" Value="{{Y-y-m-M-m-y-Y-M-m-y sequence|多面体}}环饰" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Polyhedral Rings" ID="{{Y-y-m-M-m-y-Y-M-m-y sequence|多面}}指环" Value="{{Y-y-m-M-m-y-Y-M-m-y sequence|多面体}}环饰" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Polyhedral Rings" ID="多面体指环" Value="{{Y-y-m-M-m-y-Y-M-m-y sequence|多面体}}环饰" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Polyhedral Rings" ID="{{Y-y-m-M-m-y-Y-M-m-y sequence|多面体}}指环" Value="{{Y-y-m-M-m-y-Y-M-m-y sequence|多面体}}环饰" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Polyhedral Rings" ID="{{Y-y-m-M-m-y-Y-M-m-y sequence|polyhedral}} rings" Value="{{Y-y-m-M-m-y-Y-M-m-y sequence|多面体}}环饰" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Portable Beehive" ID="portable beehive" Value="便携{{bee|蜂巢}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Portable Beehive" ID="portable {{bee|beehive}}" Value="便携{{bee|蜂巢}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Portable Wall" ID="portable wall" Value="便携墙" QudL10nScoped="true" />
@@ -9397,10 +9401,10 @@
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.terse.positive.normal" Value="{{g|你命中，造成=damage=点伤害！}}" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.terse.zero.critical" Value="{{g|你暴击命中，未造成伤害！}}" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.terse.zero.normal" Value="{{g|你命中，未造成伤害！}}" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.armed.positive.critical" Value="{{g|你用=weapon=暴击命中=penetrationDisplay=，造成=damage=点伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.armed.positive.normal" Value="{{g|你用=weapon=命中=penetrationDisplay=，造成=damage=点伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.armed.zero.critical" Value="{{g|你用=weapon=暴击命中=penetrationDisplay=，未造成伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.armed.zero.normal" Value="{{g|你用=weapon=命中=penetrationDisplay=，未造成伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.armed.positive.critical" Value="{{g|你用=weapon= 暴击命中=penetrationDisplay=，造成=damage=点伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.armed.positive.normal" Value="{{g|你用=weapon= 命中=penetrationDisplay=，造成=damage=点伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.armed.zero.critical" Value="{{g|你用=weapon= 暴击命中=penetrationDisplay=，未造成伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.armed.zero.normal" Value="{{g|你用=weapon= 命中=penetrationDisplay=，未造成伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.unarmed.positive.critical" Value="{{g|你徒手暴击命中=penetrationDisplay=，造成=damage=点伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.unarmed.positive.normal" Value="{{g|你徒手命中=penetrationDisplay=，造成=damage=点伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="attack.verbose.unarmed.zero.critical" Value="{{g|你徒手暴击命中=penetrationDisplay=，未造成伤害！［命中检定 =roll=］}}" QudL10nScoped="true" />
@@ -9409,10 +9413,10 @@
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.terse.positive.normal" Value="=attacker=命中你，造成=damage=点伤害。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.terse.zero.critical" Value="=attacker=暴击命中你，未造成伤害。" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.terse.zero.normal" Value="=attacker=命中你，未造成伤害。" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.armed.positive.critical" Value="=attacker=用=weapon=暴击命中你=penetrationDisplay=，造成=damage=点伤害。［命中检定 =roll=］" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.armed.positive.normal" Value="=attacker=用=weapon=命中你=penetrationDisplay=，造成=damage=点伤害。［命中检定 =roll=］" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.armed.zero.critical" Value="=attacker=用=weapon=暴击命中你=penetrationDisplay=，未造成伤害。［命中检定 =roll=］" QudL10nScoped="true" />
-  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.armed.zero.normal" Value="=attacker=用=weapon=命中你=penetrationDisplay=，未造成伤害。［命中检定 =roll=］" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.armed.positive.critical" Value="=attacker=用=weapon= 暴击命中你=penetrationDisplay=，造成=damage=点伤害。［命中检定 =roll=］" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.armed.positive.normal" Value="=attacker=用=weapon= 命中你=penetrationDisplay=，造成=damage=点伤害。［命中检定 =roll=］" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.armed.zero.critical" Value="=attacker=用=weapon= 暴击命中你=penetrationDisplay=，未造成伤害。［命中检定 =roll=］" QudL10nScoped="true" />
+  <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.armed.zero.normal" Value="=attacker=用=weapon= 命中你=penetrationDisplay=，未造成伤害。［命中检定 =roll=］" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.unarmed.positive.critical" Value="=attacker=徒手暴击命中你=penetrationDisplay=，造成=damage=点伤害。［命中检定 =roll=］" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.unarmed.positive.normal" Value="=attacker=徒手命中你=penetrationDisplay=，造成=damage=点伤害。［命中检定 =roll=］" QudL10nScoped="true" />
   <string Context="QudL10n.RightPanelLog.MeleeHit" ID="defend.verbose.unarmed.zero.critical" Value="=attacker=徒手暴击命中你=penetrationDisplay=，未造成伤害。［命中检定 =roll=］" QudL10nScoped="true" />
@@ -16304,8 +16308,8 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Polished Topaz" ID="smooth {{W|topaz}} gemstone" Value="打磨光滑的{{W|黄玉}}宝石" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Polluxus" ID="Polluxus" Value="{{w-W-Y-W-w-b-B-B sequence|波吕克斯}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Polluxus" ID="{{w-W-Y-W-w-b-B-B sequence|Polluxus}}" Value="{{w-W-Y-W-w-b-B-B sequence|波吕克斯}}" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Polyhedral Rings" ID="polyhedral rings" Value="{{Y-y-m-M-m-y-Y-M-m-y sequence|多面体}}指环" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Polyhedral Rings" ID="{{Y-y-m-M-m-y-Y-M-m-y sequence|polyhedral}} rings" Value="{{Y-y-m-M-m-y-Y-M-m-y sequence|多面体}}指环" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Polyhedral Rings" ID="polyhedral rings" Value="{{Y-y-m-M-m-y-Y-M-m-y sequence|多面体}}环饰" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Polyhedral Rings" ID="{{Y-y-m-M-m-y-Y-M-m-y sequence|polyhedral}} rings" Value="{{Y-y-m-M-m-y-Y-M-m-y sequence|多面体}}环饰" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Portable Beehive" ID="portable beehive" Value="便携{{bee|蜂巢}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Portable Beehive" ID="portable {{bee|beehive}}" Value="便携{{bee|蜂巢}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Portable Wall" ID="portable wall" Value="便携墙" QudL10nScoped="true" />
@@ -22503,6 +22507,7 @@
   <string Context="QudNativeReview Description Short" ID="在一头粗硬鬃发之下，守卫因德里克斯的双唇翕动着，却不发一声，或许是在默诵一篇奉 =pronouns.subjective= =verb:效力:afterpronoun= 那复仇之神之名的祷文。粗硬的毛发不间断地一路长下 =pronouns.possessive= 躯干，介乎人身，却比任何男人都更宽阔、更绷满肌肉，只在 =pronouns.possessive= 短裙的腰带后隐没。除了南图镇长和守卫 =pronouns.reflexive=，无人知道因德里克斯与 =pronouns.possessive= 亲族疏离的缘由，因为无人敢提起，唯恐招来守卫的怒火。然而 =pronouns.possessive= 一只巨大卷曲的角，已被干净利落地从 =pronouns.possessive= 头上切下。那只角连同另外几只角，挂在低垂于因德里克斯胯间的腰带上，使 =pronouns.objective= 成为唯一以 =pronouns.possessive= 自己身上的肢节为战利品的战士。" Value="粗硬的鬃毛下，守卫因德里克斯的双唇无声翕动，也许正向=pronouns.subjective:reviewZhDescription=所侍奉的复仇之神祈祷。粗毛一路覆满上身，轮廓像人，却比常人更宽阔，肌肉更紧实，直到短裙束带后面才隐没。除了南图镇长和守卫本人，谁都不知道因德里克斯为何与同族反目。大家惧怕守卫发怒，从不敢提。=pronouns.Possessive:reviewZhDescription=一只大卷角被齐齐削断，如今连同别的角挂在胯间低垂的腰带上。把自己身上的角当战利品佩戴的战士，只有因德里克斯这一位。" QudL10nScoped="true" />
   <string Context="QudNativeReview Description Short" ID="在足够明亮的光线下， =pronouns.subjective= 几乎会 =verb:发光:afterpronoun= 。 =pronouns.possessive= 条纹躯干的皮囊闪烁如悬在晶壳中的彩绘玻璃缎带——可 =pronouns.subjective= 依旧 =verb:移动:afterpronoun= 。 =pronouns.Possessive= 分形鳃叶在无形的水流中轻摆，不时地， =pronouns.subjective= =verb:低唱:afterpronoun= 一串轻柔而凄厉的旋律。" Value="光线足够亮时，=pronouns.subjective:reviewZhDescription=几乎像在发光。身上的条纹闪耀，像悬在水晶壳里的彩绘玻璃带。这样的身躯，=pronouns.subjective:reviewZhDescription=竟还能移动。分形状的鳃在看不见的水流中轻摇，不时低吟一段柔和而呜咽的曲调。" QudL10nScoped="true" />
   <string Context="QudNativeReview Description Short" ID="多年与拜提尔为邻，使这位逆祭司的虹膜褪成了铬色。一幅电路图以长袍绣纹与皮肤霜花混合的媒介，蜿蜒过 =pronouns.possessive= 全身。与第二部《彩虹经》中那些抒情的电路序列不同，这一幅是自我分形的繁复展开，因岩之隔绝而受异端分化效应之滋长，层层绽放。" Value="长年守在拜提尔近旁，逆祭司的虹膜已褪成铬色。一幅电路图沿着身躯蜿蜒过去，一半绣在长袍上，一半由皮肤上的霜纹接续。《彩虹经圣歌》第二部里的电路像抒情曲。这幅却以自身为原型，层层展开成分形，仿佛一种隔绝在岩间的异端在独自演化、枝繁叶茂。" QudL10nScoped="true" />
+  <string Context="QudNativeReview Description Short" ID="多年与拜提尔为邻，使这位逆祭司的虹膜褪成了铬色。一幅电路图以长袍绣纹与皮肤霜花混合的媒介，蜿蜒过 =pronouns.possessive= 全身。与第二部《彩虹经圣歌》中那些抒情的电路序列不同，这一幅是自我分形的繁复展开，因岩之隔绝而受异端分化效应之滋长，层层绽放。" Value="长年守在拜提尔近旁，逆祭司的虹膜已褪成铬色。一幅电路图沿着身躯蜿蜒过去，一半绣在长袍上，一半由皮肤上的霜纹接续。《彩虹经圣歌》第二部里的电路像抒情曲。这幅却以自身为原型，层层展开成分形，仿佛一种隔绝在岩间的异端在独自演化、枝繁叶茂。" QudL10nScoped="true" />
   <string Context="QudNativeReview Description Short" ID="大伊拉梅在后腿与前腿之间挪动着 =pronouns.possessive= 重心。=pronouns.Subjective= =verb:摇晃:afterpronoun= 一阵铁锈皮屑的风暴，从 =pronouns.possessive= 巨角的尖叉上抖落，而 =pronouns.subjective= =verb:吹:afterpronoun= 从 =pronouns.possessive= 布满霜纹的双手间吹出一圈冻气的光晕。" Value="大伊拉梅把重心在前后腿间来回挪动。=pronouns.Subjective:reviewZhDescription=从巨角尖叉上抖下一阵铁锈般的屑，又对着霜纹密布的双手吹出一圈冷雾。" QudL10nScoped="true" />
   <string Context="QudNativeReview Description Short" ID="宽大的花瓣展开，高达咬颚兽之身，宽度更及其三倍。=pronouns.Possessive= 雄蕊看去像一捆盐背兽的舌头，=pronouns.possessive= 气味则可谓「汗淋淋的牲口」。几个带刺的根茎荚果在 =pronouns.possessive= 茎旁跃跃扭动，像一窝急不可耐的幼崽。" Value="阔大的花瓣撑开来，高及一头咬颚兽，宽足足有三倍。雄蕊像一捆盐背兽的舌头，闻起来像是「出了一身汗的牲口」。几枚带刺的根茎荚果在茎旁躁动，活像一窝等不及的幼崽。" QudL10nScoped="true" />
   <string Context="QudNativeReview Description Short" ID="尤尔是一株有知觉的黄瓜藤，把 =pronouns.possessive= 根扎在 =pronouns.possessive= 棚屋地上一只矮陶盆里。屋里满架的橡木搁板上摆着五花八门的货品，尤尔以 =pronouns.possessive= 卷须沿着铁花架爬过去，把这些货品 =verb:展示= 给感兴趣的顾客看。你注意到，几乎在你想到某件货之前，尤尔就 =verb:潜行= 向它了；心灵感应的天赋给了这株活泼的藤蔓作为杂货商一项明显的优势。" Value="尤尔是一株有知觉的黄瓜藤，根扎在棚屋地板上的一只矮陶盆里。屋里的橡木货架上摆满各式货品，尤尔用卷须攀着铁架四处移动，给感兴趣的客人展示货物。你几乎刚想到一件东西，尤尔就已经朝它爬过去了。有了读心的本领，这株活泼的藤蔓做起杂货生意可占尽先机。" QudL10nScoped="true" />
@@ -25492,7 +25497,11 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="poison-tipped spear" Value="淬毒长矛" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="polarized girshling" Value="偏振吉尔什幼体" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="polished black marble" Value="抛光的黑色大理石" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="polyhedral rings" Value="多面指环" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="polyhedral rings" Value="多面体环饰" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="多面指环" Value="多面体环饰" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="{{Y-y-m-M-m-y-Y-M-m-y sequence|多面}}指环" Value="多面体环饰" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="多面体指环" Value="多面体环饰" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="{{Y-y-m-M-m-y-Y-M-m-y sequence|多面体}}指环" Value="多面体环饰" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="pool" Value="液池" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="portable beehive" Value="便携蜂巢" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="portable wall" Value="便携墙" QudL10nScoped="true" />
@@ -26691,7 +26700,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{W|witchwood bark}}" Value="{{W|巫木树皮}}" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{W|witchwood}} wreath" Value="{{W|巫木}}花环" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{W|yondercane}}" Value="{{W|彼方杖}}" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="{{Y-y-m-M-m-y-Y-M-m-y sequence|polyhedral}} rings" Value="{{Y-y-m-M-m-y-Y-M-m-y sequence|多面}}指环" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="{{Y-y-m-M-m-y-Y-M-m-y sequence|polyhedral}} rings" Value="{{Y-y-m-M-m-y-Y-M-m-y sequence|多面体}}环饰" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{Y|Barathrumite token}}" Value="{{Y|巴拉瑟姆人代币}}" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{Y|Eaters' crest}}" Value="{{Y|食者冠饰}}" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{Y|Schemasoft}}" Value="{{Y|图纸软体}}" QudL10nScoped="true" />
@@ -27247,4 +27256,31 @@
   <string Context="QudL10n.Zone.BaseName" ID="subterranean salt desert" Value="地下盐漠" QudL10nScoped="true" />
   <string Context="QudL10n.Zone.BaseName" ID="Ascension Chamber" Value="飞升室" QudL10nScoped="true" />
   <string Context="QudL10n.Zone.BaseName" ID="high orbit" Value="高空轨道" QudL10nScoped="true" />
+  <string Context="QudL10n.WorldExploration.Navigation" ID="Move in what direction?" Value="向哪个方向移动？" QudL10nScoped="true" />
+  <string Context="QudL10n.WorldExploration.Navigation" ID="Attack in what direction?" Value="向哪个方向攻击？" QudL10nScoped="true" />
+  <string Context="QudL10n.WorldExploration.Navigation" ID="Walk" Value="行走" QudL10nScoped="true" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:18:CommandTelekinesisTelekinesis" Value="念力" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:32:CommandToggleTelekineticThrowingTelekinetic Throwing" Value="念力投掷" />
+  <!-- 旧缺口：心脏骤停、义体排异综合征、两种迷彩的效果名和详情（LegacyEffectDetailsPatch） -->
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:EffectName:31:XRL.World.Effects.CardiacArrest{{W|cardiac arrest}}" Value="{{W|心脏骤停}}" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:EffectName:31:XRL.World.Effects.CardiacArrest{{W|in cardiac arrest}}" Value="{{W|心脏骤停}}" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:EffectName:45:XRL.World.Effects.CyberneticRejectionSyndrome{{c|cybernetic rejection syndrome}}" Value="{{c|义体排异综合征}}" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:EffectName:45:XRL.World.Effects.CyberneticRejectionSyndrome{{c|subject to cybernetic rejection syndrome}}" Value="{{c|义体排异综合征}}" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:EffectName:36:XRL.World.Effects.FoliageCamouflaged{{camouflage|camouflaged}}" Value="{{camouflage|迷彩隐蔽}}" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:EffectName:34:XRL.World.Effects.UrbanCamouflaged{{urban camouflage|urban camouflage}}" Value="{{urban camouflage|城市迷彩}}" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:EffectName:34:XRL.World.Effects.UrbanCamouflaged{{urban camouflage|camouflage for an urban environment}}" Value="{{urban camouflage|城市环境迷彩}}" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.Progress" Value="每回合所有属性 -1（当前：=n=）。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.Hearts" Value="所有心脏都停跳后才会继续恶化（已停跳：=n=）。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.Dies" Value="任一属性降到零时死亡。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.NoRegen" Value="生命值无法自然恢复。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.HalfHealing" Value="治疗效果减半。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.Save" Value="每回合进行一次难度 =n= 的=stats=豁免检定，成功即可恢复。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.Electric" Value="受到电击伤害时，有与伤害值相同的百分比几率恢复。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CardiacArrest.Ill" Value="恢复后会生病，每点属性惩罚持续 5 回合。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CyberneticRejection.MoveSpeed" Value="移动速度 =n=。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CyberneticRejection.Regen" Value="自然恢复降低 =n=%。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:CyberneticRejection.Healing" Value="外部治疗效果降低 =n=%。" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:LegacyEffectDetails:Camouflage.DV" Value="闪避值 =n=。" />
+  <string Context="QudL10n.Journal.WaterRitual" ID="learned from" Value="从=faction=处得知" QudL10nScoped="true" />
+  <string Context="QudL10n.Journal.WaterRitual" ID="shared with" Value="已分享给=faction=" QudL10nScoped="true" />
 </strings>

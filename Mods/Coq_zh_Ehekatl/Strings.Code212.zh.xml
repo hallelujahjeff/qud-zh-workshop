@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<strings Lang="zh" Encoding="utf-8">
+  <string Context="HallelujahJeff.QudZh.Code212" ID="HallelujahJeff.QudZh.Code212:DeathFromAbove.Overburdened" Value="负重过多时无法施展从天而降。" />
+  <string Context="HallelujahJeff.QudZh.Code212" ID="HallelujahJeff.QudZh.Code212:DeathFromAbove.Nobody" Value="那里没有可以施展从天而降的对象。" />
+  <string Context="HallelujahJeff.QudZh.Code212" ID="HallelujahJeff.QudZh.Code212:DeathFromAbove.FlyingNearby" Value="飞行时只能对相邻的目标施展从天而降。" />
+  <string Context="HallelujahJeff.QudZh.Code212" ID="HallelujahJeff.QudZh.Code212:DeathFromAbove.TooClose" Value="从地面施展从天而降时，目标至少要在=count=格开外。" />
+  <string Context="HallelujahJeff.QudZh.Code212" ID="HallelujahJeff.QudZh.Code212:DeathFromAbove.TooFar" Value="从地面施展从天而降时，目标不能超过=count=格远。" />
+  <string Context="HallelujahJeff.QudZh.Code212" ID="HallelujahJeff.QudZh.Code212:DeathFromAbove.Self" Value="无法对自己施展从天而降。" />
+  <string Context="HallelujahJeff.QudZh.Code212" ID="HallelujahJeff.QudZh.Code212:DeathFromAbove.Wall" Value="无法对墙壁施展从天而降。" />
+  <string Context="HallelujahJeff.QudZh.Code212" ID="HallelujahJeff.QudZh.Code212:DeathFromAbove.Door" Value="无法对门施展从天而降。" />
+  <string Context="HallelujahJeff.QudZh.Code212" ID="HallelujahJeff.QudZh.Code212:Defibrillator.Unskilled" Value="你不知道如何使用=device.name|reviewZhWithoutMark=。" />
+  <string Context="HallelujahJeff.QudZh.Code212" ID="HallelujahJeff.QudZh.Code212:Defibrillator.NoOne" Value="那里没有可以使用=device.name|reviewZhWithoutMark=的对象。" />
+  <string Context="HallelujahJeff.QudZh.Code212" ID="HallelujahJeff.QudZh.Code212:Defibrillator.NoTarget" Value="那里没有你能对其使用=device.name|reviewZhWithoutMark=的对象。" />
+  <string Context="HallelujahJeff.QudZh.Code212" ID="HallelujahJeff.QudZh.Code212:Defibrillator.ConfirmOther" Value="=patient=并没有心脏骤停。仍要对其使用=device.name|reviewZhWithoutMark=吗？" />
+  <string Context="HallelujahJeff.QudZh.Code212" ID="HallelujahJeff.QudZh.Code212:Defibrillator.ConfirmSelf" Value="你并没有心脏骤停。仍要对自己使用=device.name|reviewZhWithoutMark=吗？" />
+  <string Context="HallelujahJeff.QudZh.Code212" ID="HallelujahJeff.QudZh.Code212:Journal.NoVillages" Value="{{K|你对任何村庄都一无所知。}}" />
+  <string Context="HallelujahJeff.QudZh.Code212" ID="HallelujahJeff.QudZh.Code212:Journal.NoSultans" Value="{{K|你对苏丹们一无所知。}}" />
+  <string Context="HallelujahJeff.QudZh.Code212" ID="HallelujahJeff.QudZh.Code212:Journal.NoMapCategories" Value="{{K|你没有任何地点笔记。}}" />
+  <string Context="HallelujahJeff.QudZh.Code212" ID="HallelujahJeff.QudZh.Code212:Journal.NoHistory" Value="{{K|你还没有任何经历。说实话，这挺奇怪的。}}" />
+  <string Context="HallelujahJeff.QudZh.Code212" ID="HallelujahJeff.QudZh.Code212:Journal.NoObservations" Value="{{K|你还没有记下任何传闻与见闻。}}" />
+  <string Context="HallelujahJeff.QudZh.Code212" ID="HallelujahJeff.QudZh.Code212:Journal.NoMapNotes" Value="{{K|你还没有写过地点笔记。按 =key= 添加一条。}}" />
+  <string Context="HallelujahJeff.QudZh.Code212" ID="HallelujahJeff.QudZh.Code212:Journal.NoGeneralNotes" Value="{{K|你还没有写过一般笔记。按 =key= 添加一条。}}" />
+  <string Context="HallelujahJeff.QudZh.Code212" ID="HallelujahJeff.QudZh.Code212:Journal.NoRecipes" Value="{{K|你还没有学会任何食谱。}}" />
+  <string Context="HallelujahJeff.QudZh.Code212" ID="HallelujahJeff.QudZh.Code212:Journal.TombEngraving" Value="{{w|[陵墓铭文] " />
+  <string Context="HallelujahJeff.QudZh.Code212" ID="HallelujahJeff.QudZh.Code212:Coda.Despises" Value="=villageName|reviewZhWithoutMark=的居民透过=profaneThing|reviewZhReference|reviewZhWithoutMark=，见识到了=sultanName|reviewZhWithoutMark=的=feeling|reviewZhCodaWord:profaneFeeling|reviewZhWithoutMark=。" />
+  <string Context="QudL10n.CombatDamage.Targeting.PickerLabel" ID="Spit Acid" Value="喷吐酸液" QudL10nScoped="true" />
+  <string Context="QudL10n.CombatDamage.Targeting.PickerLabel" ID="Death From Above" Value="从天而降" QudL10nScoped="true" />
+  <string Context="HallelujahJeff.QudZh.CodaWord.profaneFeeling" ID="profanity" Value="不敬" QudL10nScoped="true" />
+  <string Context="HallelujahJeff.QudZh.CodaWord.profaneFeeling" ID="cruelty" Value="残酷" QudL10nScoped="true" />
+  <string Context="HallelujahJeff.QudZh.CodaWord.profaneFeeling" ID="blasphemy" Value="亵渎" QudL10nScoped="true" />
+  <string Context="HallelujahJeff.QudZh.CodaWord.profaneFeeling" ID="filth" Value="污秽" QudL10nScoped="true" />
+  <string Context="HallelujahJeff.QudZh.CodaWord.profaneFeeling" ID="foulness" Value="肮脏" QudL10nScoped="true" />
+  <string Context="HallelujahJeff.QudZh.CodaWord.profaneFeeling" ID="vulgarity" Value="粗鄙" QudL10nScoped="true" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:EffectName:24:XRL.World.Effects.Rooted{{w|rooted}}" Value="{{w|扎根}}" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:EffectName:38:XRL.World.Effects.ChameleonCamouflaged{{g|camouflaged}}" Value="{{g|伪装色}}" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:EffectName:38:XRL.World.Effects.StickyTongueCharging{{M|coiling}}" Value="{{M|卷舌蓄力}}" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:11:CommandBaskBask" Value="汲取阳光" />
+  <string Context="HallelujahJeff.QudZh.AbilityStatus" ID="HallelujahJeff.QudZh.AbilityStatus:AbilityName:23:CommandSurvivalScroungeScrounge" Value="觅食" />
+</strings>
