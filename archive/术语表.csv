@@ -41,8 +41,8 @@ argyve_knickknack,任务,knickknack,古物,阿尔盖夫两项委托的标题、�
 watervine,植物,watervine,水藤,植物、农田、乔帕任务和主线对话,
 gnawed_watervine,植物,gnawed watervine,被啃过的水藤,地形检视和红岩调查线索,
 qudzu,植物,qudzu,卡德藤,生物名、藤茎、锈蚀生态和锈井描述,Qud 与 kudzu（葛藤）的双关；旧译「曲豆」「卡德祖」「库祖藤」
-yonderbrush,植物,yonderbrush,彼方灌木,植物名和彼方藤描述,彼方藤的来源植物
-yondercane,植物,yondercane,彼方藤,物品名、发酵食材和随机菜名,旧译「彼方杖」
+yonderbrush,植物,yonderbrush,彼方灌木,植物名和彼方茎描述,彼方茎的来源植物
+yondercane,植物,yondercane,彼方茎,物品名、发酵食材和随机菜名,旧译「彼方杖」
 recoiler,物品,recoiler,回溯器,物品名、激活、绑定目的地和任务对话,
 data_disk,物品,data disk,数据盘,物品名、记录信号和砂砾门交盘,旧译「磁盘」
 droid_scrambler,物品,droid scrambler,机器人干扰器,阿尔盖夫任务奖励和对话,

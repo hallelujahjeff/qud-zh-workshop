@@ -24596,7 +24596,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="feral dog" Value="野狗" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="feral lah" Value="野化拉赫" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="fermented tongue" Value="发酵舌头" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="fermented yondercane" Value="发酵彼方藤" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="fermented yondercane" Value="发酵彼方茎" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="fermented yuckwheat stem" Value="发酵恶麦茎" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="fickle gill" Value="无常菌褶" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="fidget cell" Value="躁动 电池" QudL10nScoped="true" />
@@ -26364,7 +26364,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="yempuris phi" Value="耶姆普里斯·菲" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="yeshyrskin slippers" Value="耶希尔皮软鞋" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="yonderbrush" Value="彼方灌木" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="yondercane" Value="彼方藤" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="yondercane" Value="彼方茎" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="young crystalline root" Value="幼晶体根" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="young ivory" Value="幼象牙" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="yuckwheat" Value="恶麦" QudL10nScoped="true" />
@@ -26401,7 +26401,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{B|elder mazebeard gland}}" Value="{{B|长者迷须腺}}" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{B|enigma}} cap" Value="{{B|谜团}}便帽" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{B|enigma}} cone" Value="{{B|谜团}}锥" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="{{B|fermented yondercane}}" Value="{{B|发酵彼方藤}}" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="{{B|fermented yondercane}}" Value="{{B|发酵彼方茎}}" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{B|folded carbide}} arrow" Value="{{B|折叠碳化物}}箭" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{B|folded carbide}} battle axe" Value="{{B|折叠碳化物}} 战斧" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{B|folded carbide}} dagger" Value="{{B|折叠碳化物}} 匕首" QudL10nScoped="true" />
@@ -26734,7 +26734,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{W|torn sheet of graph paper}}" Value="{{W|一张撕破的坐标纸}}" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{W|witchwood bark}}" Value="{{W|巫木树皮}}" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{W|witchwood}} wreath" Value="{{W|巫木}}花环" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="{{W|yondercane}}" Value="{{W|彼方藤}}" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="{{W|yondercane}}" Value="{{W|彼方茎}}" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{Y-y-m-M-m-y-Y-M-m-y sequence|polyhedral}} rings" Value="{{Y-y-m-M-m-y-Y-M-m-y sequence|多面体}}环饰" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{Y|Barathrumite token}}" Value="{{Y|巴拉瑟姆人代币}}" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{Y|Eaters' crest}}" Value="{{Y|食者冠饰}}" QudL10nScoped="true" />
