@@ -16725,7 +16725,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static void Postfix(DescriptionBuilder __instance, string Desc) => ArchiveNameProjection.RemoveGroup(__instance, Desc);
     }
 
-    // The game skips the space only before ASCII ',', ':' and '-'; a Chinese clause such as "，卓玛德商人" needs the same.
+    // The game skips the space only before ASCII ',', ':' and '-'; a Chinese clause such as "，游牧驼人商人" needs the same.
     [HarmonyPatch(typeof(DescriptionBuilder), "ShouldAddSpaceBetween")]
     internal static class FullWidthClauseSpacingPatch
     {
@@ -30102,7 +30102,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             ["rermadon"] = "雷尔玛顿",
             ["shugruith"] = "舒格鲁伊斯",
             ["qas"] = "卡斯",
-            ["qon"] = "孔",
+            ["qon"] = "卡恩",
         };
     }
 }
@@ -46839,7 +46839,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             }, new (string, string, string, int)[] {
             }),
             ["Dromad Merchant Title"] = new(new (string, string, int)[] {
-                ("dromad merchant", "卓玛德商人", 1),
+                ("dromad merchant", "游牧驼人商人", 1),
             }, new (string, string, string, int)[] {
             }),
             ["Tinker Title"] = new(new (string, string, int)[] {
@@ -46912,7 +46912,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             }, new (string, string, string, int)[] {
             }),
             ["Qon Gyre Wight Title"] = new(new (string, string, int)[] {
-                ("Bridesmaid of Qon", "孔的伴娘", 1),
+                ("Bridesmaid of Qon", "卡恩的伴娘", 1),
             }, new (string, string, string, int)[] {
             }),
             ["Chiliad Qudish"] = new(new (string, string, int)[] {
@@ -47398,8 +47398,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             [("BaseFungus", "wisedescriptor", "Sensible")] = "明智",
             [("BaseFungus", "wisedescriptor", "Sophic")] = "哲思",
             [("BaseFungus", "wisedescriptor", "Wise")] = "睿智",
-            [("BaseHindren", "mayorsyn", "elder")] = "长者",
-            [("BaseHindren", "mayorsyncap", "Elder")] = "长者",
+            [("BaseHindren", "mayorsyn", "elder")] = "长老",
+            [("BaseHindren", "mayorsyncap", "Elder")] = "长老",
             [("BaseHindren", "wisedescriptor", "Judicious")] = "明智",
             [("BaseInsect", "mayorsyn", "elder")] = "长老",
             [("BaseInsect", "mayorsyncap", "Elder")] = "长老",
