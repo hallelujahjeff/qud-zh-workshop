@@ -19302,7 +19302,7 @@ rrk 就是 rrk。
   <string Context="QudL10n.LOC-000261" ID="Triple Horn" Value="三角" QudL10nScoped="true" />
   <string Context="QudL10n.LOC-000261" ID="Horns" Value="犄角" QudL10nScoped="true" />
   <string Context="QudL10n.LOC-000261" ID="Antlers" Value="鹿角" QudL10nScoped="true" />
-  <string Context="QudL10n.LOC-000261" ID="Horn" Value="独角" QudL10nScoped="true" />
+  <string Context="QudL10n.LOC-000261" ID="Horn" Value="角" QudL10nScoped="true" />
   <string Context="QudL10n.LOC-000261 equipment" ID="horn" Value="角" QudL10nScoped="true" />
   <string Context="QudL10n.LOC-000261 equipment" ID="little horn" Value="小角" QudL10nScoped="true" />
   <string Context="QudL10n.LOC-000261 equipment" ID="horns" Value="犄角" QudL10nScoped="true" />
