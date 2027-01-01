@@ -3321,7 +3321,7 @@
   </string><string Context="Conversation Argyve.Signal2.Text" ID="{{emote|*Argyve mumbles to himself for several minutes.*}}">
 {{emote|*阿尔盖夫自言自语了好几分钟。*}}
   </string><string Context="Conversation Argyve.Signal3.Text" ID="Apprentice! Come, here! Something strange is occurring. The Conduit is picking up a signal, some sort of repeating transmission. I cannot decipher it, however. I lack cryptogull eggs and, well, never you mind! I have a great task for you, my apprentice. Do you accept it?">
-学徒！来，过来！出了怪事。导管收到了一段信号，某种重复的传输。可我解不出来。我缺加密鸥蛋，还有，算了，你别管！我有一桩大任务交给你，我的学徒。你接不接？
+学徒！来，过来！出了怪事。导管收到了一段信号，某种重复的传输。可我破译不了。我手头缺几枚加密海鸥的蛋，还缺……算了，你就别管了！我有一桩大任务交给你，我的学徒。你接不接？
   </string><string Context="Conversation Argyve.Signal3.Canticle1Choice.Text" ID="Can I know what it is?">
 我能知道是什么事吗？
   </string><string Context="Conversation Argyve.Canticle1.Text" ID="-yes. You must seek out Barathrum the Old, the eldest and wisest tinker alive. He lives with his followers the Barathrumites under the arch of Grit Gate to the northeast, in the jungle-strangled ruins of Qud. He will know what to make of the signal.">
