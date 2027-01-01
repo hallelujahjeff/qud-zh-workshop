@@ -3972,7 +3972,7 @@
   <string Context="" ID="the lair of {{M|Oboroqoru, Ape God}}" Value="{{M|猿神奥博罗阔鲁}}的巢穴" QudL10nScoped="true" QudNativeContextless="true" />
   <string Context="" ID="the mouth of {{M|Shug'ruith the Burrower}}" Value="{{M|掘地者舒格鲁斯}}之口" QudL10nScoped="true" QudNativeContextless="true" />
   <string Context="" ID="the cradle of {{M|Shug'ruith the Burrower}}" Value="{{M|掘地者舒格鲁斯}}的摇篮" QudL10nScoped="true" QudNativeContextless="true" />
-  <string Context="" ID="the chuppah of {{M|Girsh Qas and Girsh Qon}}" Value="{{M|吉尔什·卡斯与吉尔什·孔}}的婚篷" QudL10nScoped="true" QudNativeContextless="true" />
+  <string Context="" ID="the chuppah of {{M|Girsh Qas and Girsh Qon}}" Value="{{M|吉尔什·卡斯与吉尔什·卡恩}}的婚篷" QudL10nScoped="true" QudNativeContextless="true" />
   <string Context="" ID="the cradle of {{M|Girsh Rermadon}}" Value="{{M|吉尔什·雷尔玛顿}}的摇篮" QudL10nScoped="true" QudNativeContextless="true" />
   <string Context="" ID="the cradle of {{M|Girsh Agolgot}}" Value="{{M|吉尔什·阿戈尔戈特}}的摇篮" QudL10nScoped="true" QudNativeContextless="true" />
   <string Context="" ID="the cradle of {{M|Girsh Bethsaida}}" Value="{{M|吉尔什·贝赛达}}的摇篮" QudL10nScoped="true" QudNativeContextless="true" />
@@ -5475,7 +5475,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.BaseStarshipPlatform N" ID="starship platform" Value="星舰平台" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.BaseStarshipPlatform S" ID="starship platform" Value="星舰平台" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.BaseStatSap" ID="stat sap" Value="属性吸蝠" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.BaseStone" ID="stone" Value="石" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.BaseStone" ID="stone" Value="石头" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.BaseSwine" ID="pig" Value="猪" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.BaseTierShield1" ID="iron buckler" Value="铁小圆盾" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.BaseTriumHologram" ID="hologram" Value="全息影像" QudL10nScoped="true" />
@@ -5725,7 +5725,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Chaingun Turret Tinker" ID="chaingun turret tinker" Value="链炮炮塔匠" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.ChaingunTurret" ID="chaingun turret" Value="{{c|链式机炮炮塔}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.ChaingunTurret" ID="{{c|chaingun turret}}" Value="{{c|链式机炮炮塔}}" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Chair" ID="chair" Value="椅" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Chair" ID="chair" Value="椅子" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Chair Golem" ID="chair golem" Value="椅形魔像" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Chairbear" ID="chairbear" Value="载椅兽" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Chalkboard" ID="chalkboard" Value="黑板" QudL10nScoped="true" />
@@ -5765,7 +5765,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Chiliad Creature Horns" ID="horns" Value="犄角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Chiliad Creature Muscular Foot" ID="muscular foot" Value="足肌" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Chiliad Creature Nodule" ID="nodule" Value="结节" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Chiliad Creature Peck" ID="peck" Value="啄" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Chiliad Creature Peck" ID="peck" Value="啄击" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Chiliad Creature Pincer" ID="claw" Value="爪" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Chiliad Creature Pistil" ID="pistil" Value="雌蕊" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Chiliad Creature Prism Point" ID="prism point" Value="{{Y|棱镜尖刺}}" QudL10nScoped="true" />
@@ -6049,7 +6049,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Dream Rondure" ID="dream rondure" Value="{{dreamy|梦萦圆环}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Dream Rondure" ID="{{dreamy|dream rondure}}" Value="{{dreamy|梦萦圆环}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Dream Wren" ID="dream wren" Value="梦鹪鹩" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.DreamWren_Peck" ID="peck" Value="啄" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.DreamWren_Peck" ID="peck" Value="啄击" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Dreamcrungle" ID="dreamcrungle" Value="梦蠕兽" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Dresser" ID="dresser" Value="梳妆柜" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Drillbot" ID="drillbot" Value="{{c|钻头机}}" QudL10nScoped="true" />
@@ -6424,7 +6424,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.GloveSign3" ID="sign" Value="标牌" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Glover" ID="glover" Value="手套匠" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Glowcrow" ID="glowcrow" Value="光鸦" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Glowcrow_Peck" ID="peck" Value="啄" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Glowcrow_Peck" ID="peck" Value="啄击" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Glowfish" ID="glowfish" Value="光鱼" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Glowfish Corpse" ID="glowfish corpse" Value="光鱼的尸体" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Glowmoth" ID="glowmoth" Value="辉蛾" QudL10nScoped="true" />
@@ -6536,7 +6536,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Gyre Wight of Agolgot" ID="gyre wight of Agolgot" Value="阿戈尔戈特的旋尸" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Gyre Wight of Bethsaida" ID="gyre wight of Bethsaida" Value="贝赛达的旋尸" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Gyre Wight of Qas" ID="gyre wight of Qas" Value="卡斯的回旋尸鬼" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Gyre Wight of Qon" ID="gyre wight of Qon" Value="孔的回旋尸鬼" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Gyre Wight of Qon" ID="gyre wight of Qon" Value="卡恩的回旋尸鬼" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Gyre Wight of Rermadon" ID="gyre wight of Rermadon" Value="雷尔玛顿的回旋尸鬼" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Gyre Wight of Shug'ruith" ID="gyre wight of Shug'ruith" Value="舒格鲁伊斯的旋尸" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Gyrocopter Backpack" ID="gyrocopter backpack" Value="{{b-B-Y-Y-Y-Y-Y-Y-B-b alternation|旋翼机}}背包" QudL10nScoped="true" />
@@ -6636,7 +6636,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Horns" ID="horns" Value="犄角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Horns Antlers" ID="antlers" Value="鹿角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Horns Casque" ID="casque" Value="头胄" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Horns Single" ID="horn" Value="角" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Horns Single" ID="horn" Value="独角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Horns Spiral" ID="spiral horn" Value="螺旋角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Hortensa" ID="Hortensa" Value="霍尔滕莎" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Hover Golem" ID="hover golem" Value="悬浮魔像" QudL10nScoped="true" />
@@ -6766,7 +6766,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Keh" ID="Hindriarch Keh" Value="鹿人女主凯赫" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Keresh Statue" ID="statue of a deer" Value="鹿像" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Kesehind" ID="Kesehind" Value="凯塞欣德" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Kiln" ID="kiln" Value="窑" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Kiln" ID="kiln" Value="窑炉" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Kindrish" ID="Kindrish" Value="{{g-G-y-Y-Y-y-G-g alternation|金德里什}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Kindrish" ID="{{g-G-y-Y-Y-y-G-g alternation|Kindrish}}" Value="{{g-G-y-Y-Y-y-G-g alternation|金德里什}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Kipper" ID="kipper" Value="腌鱼匠" QudL10nScoped="true" />
@@ -6788,7 +6788,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Lagroot" ID="lagroot" Value="迟根" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Lamprey Bite" ID="psychic bite" Value="{{B|灵能撕咬}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Lamprey Bite" ID="{{B|psychic bite}}" Value="{{B|灵能撕咬}}" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Large Stone" ID="stone" Value="石" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Large Stone" ID="stone" Value="石头" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.LargeBoulder" ID="boulder" Value="巨石" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Laser Pistol" ID="laser pistol" Value="{{C|激光}} 手枪" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Laser Pistol" ID="{{C|laser}} pistol" Value="{{C|激光}} 手枪" QudL10nScoped="true" />
@@ -6844,8 +6844,8 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.LightCircleEhalcodon" ID="circle of light in the chord of {{ehalcodon|Ehalcodon}}" Value="随{{ehalcodon|埃哈尔科顿}}的弦音浮现的光环" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.LightCircleQas" ID="circle of light in the chord of Qas" Value="{{qas|卡斯}}之弦上的光圈" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.LightCircleQas" ID="circle of light in the chord of {{qas|Qas}}" Value="{{qas|卡斯}}之弦上的光圈" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.LightCircleQon" ID="circle of light in the chord of Qon" Value="{{qon|孔}}之弦上的光圈" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.LightCircleQon" ID="circle of light in the chord of {{qon|Qon}}" Value="{{qon|孔}}之弦上的光圈" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.LightCircleQon" ID="circle of light in the chord of Qon" Value="{{qon|卡恩}}之弦上的光圈" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.LightCircleQon" ID="circle of light in the chord of {{qon|Qon}}" Value="{{qon|卡恩}}之弦上的光圈" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.LightCircleRermadon" ID="circle of light in the chord of Rermadon" Value="{{rermadon|雷尔玛顿}}之弦上的光圈" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.LightCircleRermadon" ID="circle of light in the chord of {{rermadon|Rermadon}}" Value="{{rermadon|雷尔玛顿}}之弦上的光圈" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.LightCircleShugruith" ID="circle of light in the chord of Shugruith" Value="{{shugruith|舒格鲁斯}}之弦上的光圈" QudL10nScoped="true" />
@@ -7357,7 +7357,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Period4SultanShrine" ID="shrine" Value="神龛" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Period5SultanShrine" ID="shrine" Value="神龛" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Period6SultanShrine" ID="shrine" Value="神龛" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Pestle" ID="pestle" Value="杵" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Pestle" ID="pestle" Value="研磨杵" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Phase Cannon" ID="phase cannon" Value="相位炮" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Phase Cannon Tinker" ID="phase cannon tinker" Value="相位炮工匠" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Phase Spider" ID="phase spider" Value="相位蜘蛛" QudL10nScoped="true" />
@@ -7371,8 +7371,8 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Phial" ID="phial" Value="小瓶" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Phinae Hoshaiah" ID="Phinae Hoshaiah" Value="菲娜·霍沙雅" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Phylactery Squire" ID="phylactery squire" Value="经匣侍从" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Pickaxe" ID="pickaxe" Value="{{c|镐}}" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Pickaxe" ID="{{c|pickaxe}}" Value="{{c|镐}}" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Pickaxe" ID="pickaxe" Value="{{c|鹤嘴镐}}" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Pickaxe" ID="{{c|pickaxe}}" Value="{{c|鹤嘴镐}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Pig" ID="pig" Value="猪" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Pig Corpse" ID="pig corpse" Value="猪的尸体" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.PigFarmer" ID="pig farmer" Value="猪农" QudL10nScoped="true" />
@@ -7614,8 +7614,8 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Q Girl" ID="Q Girl" Value="Q 女孩" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Qas" ID="Qas" Value="卡斯" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.QasShrine" ID="shrine to Girsh Qas" Value="吉尔什·卡斯神龛" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Qon" ID="Qon" Value="孔" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.QonShrine" ID="shrine to Girsh Qon" Value="吉尔什·孔神龛" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Qon" ID="Qon" Value="卡恩" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.QonShrine" ID="shrine to Girsh Qon" Value="吉尔什·卡恩神龛" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Qorish Gown" ID="Qorish sorceress gown" Value="科尔王国女巫长袍" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Qorish Veil" ID="Qorish sorceress veil" Value="科尔王国女巫面纱" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Quadrupedal Robot Golem" ID="quadrupedal robot golem" Value="四足机器魔像" QudL10nScoped="true" />
@@ -7937,7 +7937,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Slumberling Claw" ID="claw" Value="爪" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Slynth Golem" ID="slynth golem" Value="斯林斯魔像" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Small Sphere of Negative Weight" ID="small sphere of negative weight" Value="失重小球" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Small Stone" ID="stone" Value="石" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Small Stone" ID="stone" Value="石头" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.SmallBoulder" ID="boulder" Value="巨石" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Smiling Sun Mask" ID="smiling sun mask" Value="微笑的{{sun|日}}面具" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Smiling Sun Mask" ID="smiling {{sun|sun}} mask" Value="微笑的{{sun|日}}面具" QudL10nScoped="true" />
@@ -8135,7 +8135,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.StiltOven" ID="stone oven" Value="石炉" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.StiltWell" ID="sacred well" Value="圣井" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Stinger" ID="stinger" Value="尾刺" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Stool" ID="stool" Value="凳" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Stool" ID="stool" Value="凳子" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Stopsvaalinn" ID="Stopsvalinn" Value="{{R-r-K-y-Y sequence|止煞之盾}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Stopsvaalinn" ID="{{R-r-K-y-Y sequence|Stopsvalinn}}" Value="{{R-r-K-y-Y sequence|止煞之盾}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.StorageTank" ID="storage tank" Value="储罐" QudL10nScoped="true" />
@@ -11220,7 +11220,7 @@
   <string Context="QudNativeReview Apparent Species" ID="living flesh" Value="活体血肉" QudL10nScoped="true" />
   <string Context="QudNativeReview Apparent Species" ID="mecha" Value="机甲" QudL10nScoped="true" />
   <string Context="QudNativeReview Apparent Species" ID="mopango" Value="莫潘戈" QudL10nScoped="true" />
-  <string Context="QudNativeReview Apparent Species" ID="moth" Value="蛾" QudL10nScoped="true" />
+  <string Context="QudNativeReview Apparent Species" ID="moth" Value="飞蛾" QudL10nScoped="true" />
   <string Context="QudNativeReview Apparent Species" ID="oddity" Value="异类" QudL10nScoped="true" />
   <string Context="QudNativeReview Apparent Species" ID="ooze" Value="软泥怪" QudL10nScoped="true" />
   <string Context="QudNativeReview Apparent Species" ID="perch" Value="鲈鱼" QudL10nScoped="true" />
@@ -12813,7 +12813,7 @@
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.BaseRecoiler" ID="recoiler" Value="回溯器" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.BaseRecoiler" ID="{{Y|recoiler}}" Value="{{Y|回溯器}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.BaseShotgunProjectile" ID="blast of shot" Value="弹丸射击" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.BaseStone" ID="stone" Value="石" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.BaseStone" ID="stone" Value="石头" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.BaseTierShield1" ID="iron buckler" Value="铁小圆盾" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.BaseWedgeChest" ID="credit lockbox" Value="信用点锁箱" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Basic Toolkit" ID="basic toolkit" Value="基础工具包" QudL10nScoped="true" />
@@ -12921,7 +12921,7 @@
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Chain Mail" ID="chain mail" Value="链甲" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Chain Pistol" ID="chain pistol" Value="链式手枪" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Chaingun" ID="chaingun" Value="链枪" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Chair" ID="chair" Value="椅" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Chair" ID="chair" Value="椅子" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Chairbear" ID="chairbear" Value="载椅兽" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Chalkboard" ID="chalkboard" Value="黑板" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Charred Corpse" ID="charred corpse" Value="焦尸" QudL10nScoped="true" />
@@ -13208,7 +13208,7 @@
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Horns" ID="horns" Value="犄角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Horns Antlers" ID="antlers" Value="鹿角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Horns Casque" ID="casque" Value="头胄" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Horns Single" ID="horn" Value="角" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Horns Single" ID="horn" Value="独角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Horns Spiral" ID="spiral horn" Value="螺旋角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Hoversled" ID="hoversled" Value="悬浮橇" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Human Corpse" ID="human corpse" Value="人类尸体" QudL10nScoped="true" />
@@ -13260,14 +13260,14 @@
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Jug Eastern Style" ID="clay jug" Value="陶壶" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Jug Wide Eastern Style" ID="clay jug" Value="陶壶" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Keresh Statue" ID="statue of a deer" Value="鹿像" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Kiln" ID="kiln" Value="窑" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Kiln" ID="kiln" Value="窑炉" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Kindrish" ID="Kindrish" Value="金德里什" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Kindrish" ID="{{g-G-y-Y-Y-y-G-g alternation|Kindrish}}" Value="{{g-G-y-Y-Y-y-G-g alternation|金德里什}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Klanq Table" ID="workbench" Value="工作台" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Kline" ID="kline" Value="卧榻" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Knollworm Skull" ID="knollworm skull" Value="丘虫头骨" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.KyakukyaOven" ID="mud oven" Value="泥炉" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Large Stone" ID="stone" Value="石" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Large Stone" ID="stone" Value="石头" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.LargeBoulder" ID="boulder" Value="巨石" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Lathe" ID="lathe" Value="车床" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Lead Slug" ID="lead slug" Value="铅弹" QudL10nScoped="true" />
@@ -13443,15 +13443,15 @@
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Period4SultanShrine" ID="shrine" Value="神龛" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Period5SultanShrine" ID="shrine" Value="神龛" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Period6SultanShrine" ID="shrine" Value="神龛" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Pestle" ID="pestle" Value="杵" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Pestle" ID="pestle" Value="研磨杵" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Phase Cannon" ID="phase cannon" Value="相位炮" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Phase-Adaptive Scope" ID="phase-adaptive scope" Value="相位自适应瞄镜" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Phase-Adaptive Scope" ID="{{Y|phase-adaptive scope}}" Value="{{Y|相位自适应瞄镜}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.PhaseHarmonicModulator" ID="phase harmonic modulator" Value="相位谐波调制器" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.PhaseHarmonicModulator" ID="{{Y|phase harmonic modulator}}" Value="{{Y|相位谐波调制器}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Phial" ID="phial" Value="小瓶" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Pickaxe" ID="pickaxe" Value="镐" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Pickaxe" ID="{{c|pickaxe}}" Value="{{c|镐}}" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Pickaxe" ID="pickaxe" Value="鹤嘴镐" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Pickaxe" ID="{{c|pickaxe}}" Value="{{c|鹤嘴镐}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.PigSign" ID="sign" Value="标牌" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Pitcher" ID="clay pitcher" Value="陶罐" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.PlasticTree" ID="plastic tree" Value="塑料树" QudL10nScoped="true" />
@@ -13552,7 +13552,7 @@
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Purple Security Card" ID="military security card" Value="军事安全卡" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Purple Security Card" ID="{{M|military security card}}" Value="{{M|军事安全卡}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.QasShrine" ID="shrine to Girsh Qas" Value="吉尔什·卡斯神龛" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.QonShrine" ID="shrine to Girsh Qon" Value="吉尔什·孔神龛" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.QonShrine" ID="shrine to Girsh Qon" Value="吉尔什·卡恩神龛" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Quantum Mote" ID="quantum mote" Value="量子微尘" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Quantum Mote" ID="{{quantum|quantum mote}}" Value="{{quantum|量子微尘}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Quantum Rippler" ID="quantum rippler" Value="量子涟漪器" QudL10nScoped="true" />
@@ -13667,7 +13667,7 @@
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.SlogTrophy" ID="Slog's annunclus" Value="斯洛格的安努克鲁斯" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.SlogTrophy" ID="{{g-w-w-g-g sequence|Slog's annunclus}}" Value="{{g-w-w-g-g sequence|斯洛格的安努克鲁斯}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Small Sphere of Negative Weight" ID="small sphere of negative weight" Value="失重小球" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Small Stone" ID="stone" Value="石" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Small Stone" ID="stone" Value="石头" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.SmallBoulder" ID="boulder" Value="巨石" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Sniper Rifle" ID="sniper rifle" Value="狙击步枪" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.SocialCoprocessor" ID="social coprocessor" Value="社交协处理器" QudL10nScoped="true" />
@@ -13704,7 +13704,7 @@
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.StiltOven" ID="stone oven" Value="石炉" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.StiltWell" ID="sacred well" Value="圣井" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Stinger" ID="stinger" Value="尾刺" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Stool" ID="stool" Value="凳" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Stool" ID="stool" Value="凳子" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Stopsvaalinn" ID="Stopsvalinn" Value="止煞之盾" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Stopsvaalinn" ID="{{R-r-K-y-Y sequence|Stopsvalinn}}" Value="{{R-r-K-y-Y sequence|止煞之盾}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.StorageTank" ID="storage tank" Value="储罐" QudL10nScoped="true" />
@@ -14234,7 +14234,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseStarshipPlatform N" ID="starship platform" Value="星舰平台" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseStarshipPlatform S" ID="starship platform" Value="星舰平台" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseStatSap" ID="stat sap" Value="属性吸蝠" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseStone" ID="stone" Value="石" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseStone" ID="stone" Value="石头" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseSwine" ID="pig" Value="猪" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseTierShield1" ID="iron buckler" Value="铁小圆盾" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.BaseTriumHologram" ID="hologram" Value="全息影像" QudL10nScoped="true" />
@@ -14484,7 +14484,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Chaingun Turret Tinker" ID="chaingun turret tinker" Value="链炮炮塔匠" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.ChaingunTurret" ID="chaingun turret" Value="{{c|链式机炮炮塔}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.ChaingunTurret" ID="{{c|chaingun turret}}" Value="{{c|链式机炮炮塔}}" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Chair" ID="chair" Value="椅" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Chair" ID="chair" Value="椅子" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Chair Golem" ID="chair golem" Value="椅形魔像" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Chairbear" ID="chairbear" Value="载椅兽" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Chalkboard" ID="chalkboard" Value="黑板" QudL10nScoped="true" />
@@ -14524,7 +14524,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Chiliad Creature Horns" ID="horns" Value="犄角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Chiliad Creature Muscular Foot" ID="muscular foot" Value="足肌" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Chiliad Creature Nodule" ID="nodule" Value="结节" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Chiliad Creature Peck" ID="peck" Value="啄" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Chiliad Creature Peck" ID="peck" Value="啄击" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Chiliad Creature Pincer" ID="claw" Value="爪" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Chiliad Creature Pistil" ID="pistil" Value="雌蕊" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Chiliad Creature Prism Point" ID="prism point" Value="{{Y|棱镜尖刺}}" QudL10nScoped="true" />
@@ -14808,7 +14808,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Dream Rondure" ID="dream rondure" Value="{{dreamy|梦萦圆环}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Dream Rondure" ID="{{dreamy|dream rondure}}" Value="{{dreamy|梦萦圆环}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Dream Wren" ID="dream wren" Value="梦鹪鹩" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.DreamWren_Peck" ID="peck" Value="啄" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.DreamWren_Peck" ID="peck" Value="啄击" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Dreamcrungle" ID="dreamcrungle" Value="梦蠕兽" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Dresser" ID="dresser" Value="梳妆柜" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Drillbot" ID="drillbot" Value="{{c|钻掘机器人}}" QudL10nScoped="true" />
@@ -15184,7 +15184,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.GloveSign3" ID="sign" Value="标牌" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Glover" ID="glover" Value="手套匠" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Glowcrow" ID="glowcrow" Value="光鸦" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Glowcrow_Peck" ID="peck" Value="啄" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Glowcrow_Peck" ID="peck" Value="啄击" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Glowfish" ID="glowfish" Value="光鱼" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Glowfish Corpse" ID="glowfish corpse" Value="光鱼的尸体" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Glowmoth" ID="glowmoth" Value="辉蛾" QudL10nScoped="true" />
@@ -15296,7 +15296,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Gyre Wight of Agolgot" ID="gyre wight of Agolgot" Value="阿戈尔戈特的旋尸" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Gyre Wight of Bethsaida" ID="gyre wight of Bethsaida" Value="贝赛达的旋尸" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Gyre Wight of Qas" ID="gyre wight of Qas" Value="卡斯的回旋尸鬼" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Gyre Wight of Qon" ID="gyre wight of Qon" Value="孔的回旋尸鬼" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Gyre Wight of Qon" ID="gyre wight of Qon" Value="卡恩的回旋尸鬼" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Gyre Wight of Rermadon" ID="gyre wight of Rermadon" Value="雷尔玛顿的回旋尸鬼" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Gyre Wight of Shug'ruith" ID="gyre wight of Shug'ruith" Value="舒格鲁伊斯的旋尸" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Gyrocopter Backpack" ID="gyrocopter backpack" Value="{{b-B-Y-Y-Y-Y-Y-Y-B-b alternation|旋翼机}}背包" QudL10nScoped="true" />
@@ -15396,7 +15396,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Horns" ID="horns" Value="犄角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Horns Antlers" ID="antlers" Value="鹿角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Horns Casque" ID="casque" Value="头胄" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Horns Single" ID="horn" Value="角" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Horns Single" ID="horn" Value="独角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Horns Spiral" ID="spiral horn" Value="螺旋角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Hortensa" ID="Hortensa" Value="霍尔滕莎" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Hover Golem" ID="hover golem" Value="悬浮魔像" QudL10nScoped="true" />
@@ -15526,7 +15526,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Keh" ID="Hindriarch Keh" Value="鹿人女主凯赫" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Keresh Statue" ID="statue of a deer" Value="鹿像" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Kesehind" ID="Kesehind" Value="凯塞欣德" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Kiln" ID="kiln" Value="窑" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Kiln" ID="kiln" Value="窑炉" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Kindrish" ID="Kindrish" Value="{{g-G-y-Y-Y-y-G-g alternation|金德里什}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Kindrish" ID="{{g-G-y-Y-Y-y-G-g alternation|Kindrish}}" Value="{{g-G-y-Y-Y-y-G-g alternation|金德里什}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Kipper" ID="kipper" Value="腌鱼匠" QudL10nScoped="true" />
@@ -15548,7 +15548,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Lagroot" ID="lagroot" Value="迟根" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Lamprey Bite" ID="psychic bite" Value="{{B|灵能撕咬}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Lamprey Bite" ID="{{B|psychic bite}}" Value="{{B|灵能撕咬}}" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Large Stone" ID="stone" Value="石" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Large Stone" ID="stone" Value="石头" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.LargeBoulder" ID="boulder" Value="巨石" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Laser Pistol" ID="laser pistol" Value="{{C|激光}}手枪" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Laser Pistol" ID="{{C|laser}} pistol" Value="{{C|激光}}手枪" QudL10nScoped="true" />
@@ -15604,8 +15604,8 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.LightCircleEhalcodon" ID="circle of light in the chord of {{ehalcodon|Ehalcodon}}" Value="随{{ehalcodon|埃哈尔科顿}}的弦音浮现的光环" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.LightCircleQas" ID="circle of light in the chord of Qas" Value="随{{qas|卡斯}}的弦音浮现的光环" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.LightCircleQas" ID="circle of light in the chord of {{qas|Qas}}" Value="随{{qas|卡斯}}的弦音浮现的光环" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.LightCircleQon" ID="circle of light in the chord of Qon" Value="随{{qon|孔}}的弦音浮现的光环" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.LightCircleQon" ID="circle of light in the chord of {{qon|Qon}}" Value="随{{qon|孔}}的弦音浮现的光环" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.LightCircleQon" ID="circle of light in the chord of Qon" Value="随{{qon|卡恩}}的弦音浮现的光环" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.LightCircleQon" ID="circle of light in the chord of {{qon|Qon}}" Value="随{{qon|卡恩}}的弦音浮现的光环" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.LightCircleRermadon" ID="circle of light in the chord of Rermadon" Value="随{{rermadon|雷尔玛顿}}的弦音浮现的光环" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.LightCircleRermadon" ID="circle of light in the chord of {{rermadon|Rermadon}}" Value="随{{rermadon|雷尔玛顿}}的弦音浮现的光环" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.LightCircleShugruith" ID="circle of light in the chord of Shugruith" Value="随{{shugruith|舒格鲁斯}}的弦音浮现的光环" QudL10nScoped="true" />
@@ -16117,7 +16117,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Period4SultanShrine" ID="shrine" Value="神龛" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Period5SultanShrine" ID="shrine" Value="神龛" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Period6SultanShrine" ID="shrine" Value="神龛" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Pestle" ID="pestle" Value="杵" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Pestle" ID="pestle" Value="研磨杵" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Phase Cannon" ID="phase cannon" Value="相位炮" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Phase Cannon Tinker" ID="phase cannon tinker" Value="相位炮工匠" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Phase Spider" ID="phase spider" Value="相位蜘蛛" QudL10nScoped="true" />
@@ -16131,8 +16131,8 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Phial" ID="phial" Value="小瓶" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Phinae Hoshaiah" ID="Phinae Hoshaiah" Value="菲娜·霍沙雅" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Phylactery Squire" ID="phylactery squire" Value="经匣侍从" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Pickaxe" ID="pickaxe" Value="{{c|镐}}" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Pickaxe" ID="{{c|pickaxe}}" Value="{{c|镐}}" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Pickaxe" ID="pickaxe" Value="{{c|鹤嘴镐}}" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Pickaxe" ID="{{c|pickaxe}}" Value="{{c|鹤嘴镐}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Pig" ID="pig" Value="猪" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Pig Corpse" ID="pig corpse" Value="猪的尸体" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.PigFarmer" ID="pig farmer" Value="猪农" QudL10nScoped="true" />
@@ -16370,8 +16370,8 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Q Girl" ID="Q Girl" Value="Q 女孩" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Qas" ID="Qas" Value="卡斯" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.QasShrine" ID="shrine to Girsh Qas" Value="吉尔什·卡斯神龛" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Qon" ID="Qon" Value="孔" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.QonShrine" ID="shrine to Girsh Qon" Value="吉尔什·孔神龛" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Qon" ID="Qon" Value="卡恩" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.QonShrine" ID="shrine to Girsh Qon" Value="吉尔什·卡恩神龛" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Qorish Gown" ID="Qorish sorceress gown" Value="科尔王国女巫长袍" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Qorish Veil" ID="Qorish sorceress veil" Value="科尔王国女巫面纱" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Quadrupedal Robot Golem" ID="quadrupedal robot golem" Value="四足机器魔像" QudL10nScoped="true" />
@@ -16693,7 +16693,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Slumberling Claw" ID="claw" Value="爪" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Slynth Golem" ID="slynth golem" Value="斯林斯魔像" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Small Sphere of Negative Weight" ID="small sphere of negative weight" Value="失重小球" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Small Stone" ID="stone" Value="石" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Small Stone" ID="stone" Value="石头" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.SmallBoulder" ID="boulder" Value="巨石" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Smiling Sun Mask" ID="smiling sun mask" Value="微笑的{{sun|日}}面具" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Smiling Sun Mask" ID="smiling {{sun|sun}} mask" Value="微笑的{{sun|日}}面具" QudL10nScoped="true" />
@@ -16891,7 +16891,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.StiltOven" ID="stone oven" Value="石炉" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.StiltWell" ID="sacred well" Value="圣井" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Stinger" ID="stinger" Value="尾刺" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Stool" ID="stool" Value="凳" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Stool" ID="stool" Value="凳子" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Stopsvaalinn" ID="Stopsvalinn" Value="{{R-r-K-y-Y sequence|止煞之盾}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Stopsvaalinn" ID="{{R-r-K-y-Y sequence|Stopsvalinn}}" Value="{{R-r-K-y-Y sequence|止煞之盾}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.StorageTank" ID="storage tank" Value="储罐" QudL10nScoped="true" />
@@ -17909,14 +17909,14 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.BaseNephilimWall" ID="nephilim wall" Value="奈菲林之墙" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.NephilimWall_Agolgot" ID="layer of resin extruded by Agolgot" Value="阿戈尔戈特挤出的树脂层" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.NephilimWall_Bethsaida" ID="layer of resin extruded by Bethsaida" Value="贝赛达挤出的树脂层" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.NephilimWall_QasQon" ID="layer of resin extruded by Qas and Qon" Value="卡斯与孔挤出的树脂层" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.NephilimWall_QasQonHolo" ID="layer of resin extruded by Qas and Qon" Value="卡斯与孔挤出的树脂层" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.NephilimWall_QasQon" ID="layer of resin extruded by Qas and Qon" Value="卡斯与卡恩挤出的树脂层" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.NephilimWall_QasQonHolo" ID="layer of resin extruded by Qas and Qon" Value="卡斯与卡恩挤出的树脂层" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.NephilimWall_Rermadon" ID="layer of resin extruded by Rermadon" Value="雷尔玛顿挤出的树脂层" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.NephilimWall_Shug'rith" ID="layer of resin extruded by Shug'ruith" Value="舒格鲁斯挤出的树脂层" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.NephilimWall_Shug'rithSpawn" ID="layer of resin extruded by Shug'ruith spawn" Value="舒格鲁斯之裔挤出的树脂层" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.Black Marble" ID="black marble" Value="黑色大理石" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.Black Shale" ID="black shale" Value="黑色页岩" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.BrickWall" ID="brick" Value="砖" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.BrickWall" ID="brick" Value="砖墙" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.BrinestalkArrowslit" ID="arrowslit" Value="箭孔" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.BrinestalkFence" ID="brinestalk fence" Value="卤茎栅栏" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.WallSnapshot.Name.BrinestalkStakes" ID="brinestalk stakes" Value="卤茎桩" QudL10nScoped="true" />
@@ -23738,7 +23738,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="Praetorian's cloak" Value="禁卫军斗篷" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="Q Girl" Value="Q 女孩" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="Qas" Value="卡斯" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="Qon" Value="孔" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="Qon" Value="卡恩" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="Qorish sorceress gown" Value="科尔王国女巫长袍" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="Qorish sorceress veil" Value="科尔王国女巫面纱" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="Rainbow Wood" Value="彩虹林" QudL10nScoped="true" />
@@ -23890,7 +23890,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="asphodelyte" Value="阿福花石" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="astral tabby" Value="星界虎斑猫" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="atmospheric halo" Value="大气光晕" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="axe" Value="斧" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="axe" Value="斧头" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="baboon" Value="狒狒" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="baboon cherub" Value="狒狒智天使" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="baboon corpse" Value="狒狒的尸体" QudL10nScoped="true" />
@@ -24016,7 +24016,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="brass foaminator" Value="黄铜起沫器" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="brazier in suspense" Value="悬置火盆" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="breathbeard" Value="息须兽" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="brick" Value="砖" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="brick" Value="砖墙" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="brick walkway" Value="砖石步道" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="bridge" Value="桥" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="brightshroom" Value="亮菇" QudL10nScoped="true" />
@@ -24112,7 +24112,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="chaingun" Value="链枪" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="chaingun turret" Value="链式机炮炮塔" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="chaingun turret tinker" Value="链炮炮塔匠" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="chair" Value="椅" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="chair" Value="椅子" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="chair golem" Value="椅形魔像" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="chairbear" Value="载椅兽" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="chalkboard" Value="黑板" QudL10nScoped="true" />
@@ -24164,14 +24164,14 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="circle of light in the chord of Bethsaida" Value="贝赛达之弦上的光圈" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="circle of light in the chord of Ehalcodon" Value="随埃哈尔科顿的弦音浮现的光环" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="circle of light in the chord of Qas" Value="卡斯之弦上的光圈" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="circle of light in the chord of Qon" Value="孔之弦上的光圈" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="circle of light in the chord of Qon" Value="卡恩之弦上的光圈" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="circle of light in the chord of Rermadon" Value="雷尔玛顿之弦上的光圈" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="circle of light in the chord of Shugruith" Value="舒格鲁斯之弦上的光圈" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="circle of light in the chord of {{agolgot|Agolgot}}" Value="{{agolgot|阿戈尔戈特}}之弦上的光圈" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="circle of light in the chord of {{bethsaida|Bethsaida}}" Value="{{bethsaida|贝赛达}}之弦上的光圈" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="circle of light in the chord of {{ehalcodon|Ehalcodon}}" Value="随{{ehalcodon|埃哈尔科顿}}的弦音浮现的光环" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="circle of light in the chord of {{qas|Qas}}" Value="{{qas|卡斯}}之弦上的光圈" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="circle of light in the chord of {{qon|Qon}}" Value="{{qon|孔}}之弦上的光圈" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="circle of light in the chord of {{qon|Qon}}" Value="{{qon|卡恩}}之弦上的光圈" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="circle of light in the chord of {{rermadon|Rermadon}}" Value="{{rermadon|雷尔玛顿}}之弦上的光圈" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="circle of light in the chord of {{shugruith|Shugruith}}" Value="{{shugruith|舒格鲁斯}}之弦上的光圈" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="circumcestral monument" Value="环祖碑" QudL10nScoped="true" />
@@ -24792,7 +24792,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="gyre wight of Agolgot" Value="阿戈尔戈特的旋尸" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="gyre wight of Bethsaida" Value="贝赛达的旋尸" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="gyre wight of Qas" Value="卡斯的回旋尸鬼" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="gyre wight of Qon" Value="孔的回旋尸鬼" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="gyre wight of Qon" Value="卡恩的回旋尸鬼" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="gyre wight of Rermadon" Value="雷尔玛顿的回旋尸鬼" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="gyre wight of Shug'ruith" Value="舒格鲁伊斯的旋尸" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="gyrocopter backpack" Value="旋翼机背包" QudL10nScoped="true" />
@@ -24863,7 +24863,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="hookah in suspense" Value="悬置水烟壶" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="hooked beak" Value="钩喙" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="hooks" Value="铁钩" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="horn" Value="角" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="horn" Value="独角" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="horned chameleon" Value="角蜥" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="horned chameleon corpse" Value="角蜥的尸体" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="horns" Value="犄角" QudL10nScoped="true" />
@@ -24954,7 +24954,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="kaleidoslug" Value="万花蛞蝓" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="kaleidoslug corpse" Value="万花蛞蝓尸体" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="kick" Value="踢击" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="kiln" Value="窑" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="kiln" Value="窑炉" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="kindled flame" Value="引燃之焰" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="kingdom of Qor" Value="科尔王国" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="kipper" Value="腌鱼匠" QudL10nScoped="true" />
@@ -24983,7 +24983,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="law-enforcement security card" Value="执法安全卡" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="layer of resin extruded by Agolgot" Value="阿戈尔戈特挤出的树脂层" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="layer of resin extruded by Bethsaida" Value="贝赛达挤出的树脂层" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="layer of resin extruded by Qas and Qon" Value="卡斯与孔挤出的树脂层" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="layer of resin extruded by Qas and Qon" Value="卡斯与卡恩挤出的树脂层" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="layer of resin extruded by Rermadon" Value="雷尔玛顿挤出的树脂层" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="layer of resin extruded by Shug'ruith" Value="舒格鲁斯挤出的树脂层" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="layer of resin extruded by Shug'ruith spawn" Value="舒格鲁斯之裔挤出的树脂层" QudL10nScoped="true" />
@@ -25343,13 +25343,13 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="patch of fur" Value="一块毛皮" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="patch of watervine" Value="一片水藤" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="patchwork coat" Value="拼布外套" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="peck" Value="啄" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="peck" Value="啄击" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="penetrating radar" Value="穿透雷达" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="pentaceps" Value="五头肌" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="peptic bed" Value="健胃床" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="peptic chair" Value="健胃椅" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="perplexcis" Value="迷乱酊" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="pestle" Value="杵" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="pestle" Value="研磨杵" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="petal-strewn brinestalk wall" Value="撒满花瓣的卤茎墙" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="phase cannon" Value="相位炮" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="phase cannon tinker" Value="相位炮工匠" QudL10nScoped="true" />
@@ -25363,7 +25363,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="phial" Value="小瓶" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="photon drive" Value="光子驱动" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="phylactery squire" Value="经匣侍从" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="pickaxe" Value="镐" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="pickaxe" Value="鹤嘴镐" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="pickled mushrooms" Value="腌蘑菇" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="pickles" Value="腌菜" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="pig" Value="猪" QudL10nScoped="true" />
@@ -25703,7 +25703,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="shrine to Girsh Agolgot" Value="吉尔什·阿戈尔戈特神龛" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="shrine to Girsh Bethsaida" Value="吉尔什·贝赛达神龛" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="shrine to Girsh Qas" Value="吉尔什·卡斯神龛" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="shrine to Girsh Qon" Value="吉尔什·孔神龛" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="shrine to Girsh Qon" Value="吉尔什·卡恩神龛" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="shrine to Girsh Rermadon" Value="吉尔什·雷尔玛顿神龛" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="shrine to Resheph" Value="雷谢夫神龛" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="shrine to Shug'ruith the Burrower" Value="潜穴者舒格鲁伊丝神龛" QudL10nScoped="true" />
@@ -25925,7 +25925,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="stillbeard gland paste" Value="静须腺糊" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="stillvine" Value="静藤" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="stinger" Value="尾刺" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="stone" Value="石" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="stone" Value="石头" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="stone ankh" Value="石制安卡" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="stone anvil" Value="石砧" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="stone columbary" Value="石制鸽房" QudL10nScoped="true" />
@@ -25935,7 +25935,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="stone statue" Value="石像" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="stone stele" Value="石制石碑" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="stony bite" Value="石咬" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="stool" Value="凳" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="stool" Value="凳子" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="storage tank" Value="储罐" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="strange floor" Value="诡异地面" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="strange furniture" Value="奇异的家具" QudL10nScoped="true" />
@@ -26069,7 +26069,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="troll golem" Value="巨魔魔像" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="troll king" Value="巨魔王" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="true random sampler" Value="真随机采样器" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="tube" Value="管" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="tube" Value="玻璃管" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="tumbling pod" Value="滚荚" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="tungsten carbide axe-fist" Value="碳化钨斧拳" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="tungsten carbide hammer-fist" Value="碳化钨锤拳" QudL10nScoped="true" />
@@ -26854,7 +26854,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{c|mine}}" Value="{{c|地雷}}" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{c|mortar tube}}" Value="{{c|迫击炮管}}" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{c|musket turret}}" Value="{{c|火枪炮塔}}" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="{{c|pickaxe}}" Value="{{c|镐}}" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="{{c|pickaxe}}" Value="{{c|鹤嘴镐}}" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{c|prayer}} rod" Value="{{c|祷诵}} 电棒" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{c|projectile}}" Value="{{c|投射物}}" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{c|rifle turret}}" Value="{{c|步枪炮塔}}" QudL10nScoped="true" />
