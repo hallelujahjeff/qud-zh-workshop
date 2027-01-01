@@ -15,4 +15,7 @@
 {{C|这是一项实验性功能。}}</helptext>
 </option>
 <option ID="OptionAutoexploreMode" DisplayText="自动探索模式" Category="自动化" Values="Standard|标准,Performance|性能优先" />
+<option ID="OptionQudZhCookingPreview" Category="UI" Type="Checkbox" Default="No" DisplayText="悬停食材时显示烹饪效果" SearchKeywords="烹饪 食材 营火 悬浮 提示">
+  <helptext>在营火选择食材时，将鼠标停在食材上即可查看可能的效果、触发条件和触发效果。实际结果取决于食材搭配和随机选择。</helptext>
+</option>
 </options>
