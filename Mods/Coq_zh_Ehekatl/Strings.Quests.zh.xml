@@ -6711,7 +6711,7 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Horns" ID="horns" Value="犄角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Horns Antlers" ID="antlers" Value="鹿角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Horns Casque" ID="casque" Value="头胄" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Horns Single" ID="horn" Value="独角" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Horns Single" ID="horn" Value="角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Horns Spiral" ID="spiral horn" Value="螺旋角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Hortensa" ID="Hortensa" Value="霍尔滕莎" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Hover Golem" ID="hover golem" Value="悬浮魔像" QudL10nScoped="true" />
@@ -13313,7 +13313,7 @@
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Horns" ID="horns" Value="犄角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Horns Antlers" ID="antlers" Value="鹿角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Horns Casque" ID="casque" Value="头胄" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Horns Single" ID="horn" Value="独角" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Horns Single" ID="horn" Value="角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Horns Spiral" ID="spiral horn" Value="螺旋角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Hoversled" ID="hoversled" Value="悬浮橇" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Human Corpse" ID="human corpse" Value="人类尸体" QudL10nScoped="true" />
@@ -15501,7 +15501,7 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Horns" ID="horns" Value="犄角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Horns Antlers" ID="antlers" Value="鹿角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Horns Casque" ID="casque" Value="头胄" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Horns Single" ID="horn" Value="独角" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Horns Single" ID="horn" Value="角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Horns Spiral" ID="spiral horn" Value="螺旋角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Hortensa" ID="Hortensa" Value="霍尔滕莎" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Hover Golem" ID="hover golem" Value="悬浮魔像" QudL10nScoped="true" />
@@ -24980,7 +24980,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="hookah in suspense" Value="悬置水烟壶" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="hooked beak" Value="钩喙" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="hooks" Value="铁钩" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="horn" Value="独角" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="horn" Value="角" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="horned chameleon" Value="角蜥" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="horned chameleon corpse" Value="角蜥的尸体" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="horns" Value="犄角" QudL10nScoped="true" />

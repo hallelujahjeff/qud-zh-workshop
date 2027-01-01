@@ -15343,8 +15343,6 @@ rrk 就是 rrk。
   <string Context="QudNativeReview Item Name Small Stone" ID="石" Value="石头" QudL10nScoped="true" />
   <string Context="QudNativeReview Item Name Large Stone" ID="stone" Value="石头" QudL10nScoped="true" />
   <string Context="QudNativeReview Item Name Large Stone" ID="石" Value="石头" QudL10nScoped="true" />
-  <string Context="QudNativeReview Item Name Horns Single" ID="horn" Value="独角" QudL10nScoped="true" />
-  <string Context="QudNativeReview Item Name Horns Single" ID="角" Value="独角" QudL10nScoped="true" />
   <string Context="QudNativeReview Item Name LightCircleQon" ID="随{{qon|孔}}的弦音浮现的光环" Value="随{{qon|卡恩}}的弦音浮现的光环" QudL10nScoped="true" />
   <string Context="QudNativeReview Item Name Pickaxe" ID="{{c|pickaxe}}" Value="{{c|鹤嘴镐}}" QudL10nScoped="true" />
   <string Context="QudNativeReview Item Name Pickaxe" ID="{{c|镐}}" Value="{{c|鹤嘴镐}}" QudL10nScoped="true" />
@@ -19318,7 +19316,7 @@ rrk 就是 rrk。
   <string Context="QudL10n.LOC-000261" ID="Horns" Value="犄角" QudL10nScoped="true" />
   <string Context="QudL10n.LOC-000261" ID="Antlers" Value="鹿角" QudL10nScoped="true" />
   <string Context="QudL10n.LOC-000261" ID="Horn" Value="独角" QudL10nScoped="true" />
-  <string Context="QudL10n.LOC-000261 equipment" ID="horn" Value="独角" QudL10nScoped="true" />
+  <string Context="QudL10n.LOC-000261 equipment" ID="horn" Value="角" QudL10nScoped="true" />
   <string Context="QudL10n.LOC-000261 equipment" ID="little horn" Value="小角" QudL10nScoped="true" />
   <string Context="QudL10n.LOC-000261 equipment" ID="horns" Value="犄角" QudL10nScoped="true" />
   <string Context="QudL10n.LOC-000261 equipment" ID="antlers" Value="鹿角" QudL10nScoped="true" />
@@ -24317,7 +24315,7 @@ rrk 就是 rrk。
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Horns" ID="horns" Value="犄角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Horns Antlers" ID="antlers" Value="鹿角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Horns Casque" ID="casque" Value="头胄" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Horns Single" ID="horn" Value="独角" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Horns Single" ID="horn" Value="角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Horns Spiral" ID="spiral horn" Value="螺旋角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Hoversled" ID="hoversled" Value="悬浮橇" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.Crafting.Schematic.Build.Human Corpse" ID="human corpse" Value="人类尸体" QudL10nScoped="true" />
@@ -26832,7 +26830,7 @@ rrk 就是 rrk。
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Horns" ID="horns" Value="犄角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Horns Antlers" ID="antlers" Value="鹿角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Horns Casque" ID="casque" Value="头胄" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Horns Single" ID="horn" Value="独角" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Horns Single" ID="horn" Value="角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Horns Spiral" ID="spiral horn" Value="螺旋角" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Hortensa" ID="Hortensa" Value="霍尔滕莎" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Hover Golem" ID="hover golem" Value="悬浮魔像" QudL10nScoped="true" />
