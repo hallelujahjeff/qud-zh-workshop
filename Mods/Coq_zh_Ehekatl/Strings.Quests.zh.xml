@@ -5960,9 +5960,9 @@
   <string Context="QudL10n.ItemEquipment.LoadoutName.Crime and Punishment" ID="{{W|Crime and Punishment}}" Value="{{W|罪与罚}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Crimson Hood" ID="crimson hood" Value="{{r|绯红}}兜帽" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Crimson Hood" ID="{{r|crimson}} hood" Value="{{r|绯红}}兜帽" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Croc" ID="croc" Value="鳄" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Croc Corpse" ID="croc corpse" Value="{{g|鳄}}的尸体" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.LoadoutName.Croc Corpse" ID="{{g|croc}} corpse" Value="{{g|鳄}}的尸体" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Croc" ID="croc" Value="鳄鱼" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Croc Corpse" ID="croc corpse" Value="{{g|鳄鱼}}的尸体" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.LoadoutName.Croc Corpse" ID="{{g|croc}} corpse" Value="{{g|鳄鱼}}的尸体" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Croccasins" ID="croccasins" Value="{{crochide|鳄皮软鞋}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Croccasins" ID="{{crochide|croccasins}}" Value="{{crochide|鳄皮软鞋}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.LoadoutName.Crowsong" ID="Crowsong" Value="鸦歌" QudL10nScoped="true" />
@@ -14749,9 +14749,9 @@
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Crime and Punishment" ID="{{W|Crime and Punishment}}" Value="{{W|罪与罚}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Crimson Hood" ID="crimson hood" Value="{{r|绯红}}兜帽" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Crimson Hood" ID="{{r|crimson}} hood" Value="{{r|绯红}}兜帽" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Croc" ID="croc" Value="鳄" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Croc Corpse" ID="croc corpse" Value="{{g|鳄}}的尸体" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Croc Corpse" ID="{{g|croc}} corpse" Value="{{g|鳄}}的尸体" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Croc" ID="croc" Value="鳄鱼" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Croc Corpse" ID="croc corpse" Value="{{g|鳄鱼}}的尸体" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Croc Corpse" ID="{{g|croc}} corpse" Value="{{g|鳄鱼}}的尸体" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Croccasins" ID="croccasins" Value="{{crochide|鳄皮软鞋}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Croccasins" ID="{{crochide|croccasins}}" Value="{{crochide|鳄皮软鞋}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Crowsong" ID="Crowsong" Value="鸦歌" QudL10nScoped="true" />
@@ -24381,7 +24381,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="credit lockbox" Value="信用点锁箱" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="crib" Value="婴儿床" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="crimson hood" Value="绯红兜帽" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="croc" Value="鳄" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="croc" Value="鳄鱼" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="croc corpse" Value="鳄的尸体" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="croc jerky" Value="鳄肉干" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="croccasins" Value="鳄皮软鞋" QudL10nScoped="true" />
@@ -27023,7 +27023,7 @@
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{g|algal}} pseudopod" Value="{{g|藻类}}伪足" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{g|brooding jadepuff}}" Value="{{g|孵育璧浮泡}}" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{g|croc jerky}}" Value="{{g|鳄肉干}}" QudL10nScoped="true" />
-  <string Context="QudL10n.Results.SavedRun.Name" ID="{{g|croc}} corpse" Value="{{g|鳄}}的尸体" QudL10nScoped="true" />
+  <string Context="QudL10n.Results.SavedRun.Name" ID="{{g|croc}} corpse" Value="{{g|鳄鱼}}的尸体" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{g|gallbeard gland paste}}" Value="{{g|胆汁须腺糊}}" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{g|gallbeard gland}}" Value="{{g|胆汁须腺}}" QudL10nScoped="true" />
   <string Context="QudL10n.Results.SavedRun.Name" ID="{{g|jilted lover}}" Value="{{g|被弃的爱人}}" QudL10nScoped="true" />

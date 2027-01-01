@@ -15289,6 +15289,10 @@ rrk 就是 rrk。
   <string Context="QudNativeReview Item Name Dormant Waydroid" ID="{{c|休眠的寻路机器人}}" Value="{{c|休眠的寻路机器人}}" QudL10nScoped="true" QudL10nBindIdentity="true" />
   <string Context="QudNativeReview Item Name Drillbot" ID="{{c|drillbot}}" Value="{{c|钻掘机器人}}" QudL10nScoped="true" />
   <string Context="QudNativeReview Item Name Drillbot" ID="{{c|钻头机}}" Value="{{c|钻掘机器人}}" QudL10nScoped="true" />
+  <string Context="QudNativeReview Item Name Croc" ID="croc" Value="鳄鱼" QudL10nScoped="true" />
+  <string Context="QudNativeReview Item Name Croc" ID="鳄" Value="鳄鱼" QudL10nScoped="true" />
+  <string Context="QudNativeReview Item Name Croc Corpse" ID="{{g|croc}} corpse" Value="{{g|鳄鱼}}的尸体" QudL10nScoped="true" />
+  <string Context="QudNativeReview Item Name Croc Corpse" ID="{{g|鳄}}的尸体" Value="{{g|鳄鱼}}的尸体" QudL10nScoped="true" />
   <string Context="QudNativeReview Item Name Dromad" ID="dromad" Value="游牧驼人" QudL10nScoped="true" />
   <string Context="QudNativeReview Item Name Dromad" ID="卓玛德" Value="游牧驼人" QudL10nScoped="true" />
   <string Context="QudNativeReview Item Name Dromad Corpse" ID="dromad corpse" Value="游牧驼人尸体" QudL10nScoped="true" />
@@ -20652,8 +20656,8 @@ rrk 就是 rrk。
   <string Context="QudL10n.Character.Disguise.Cragmensch Golem" ID="cragmensch golem" Value="峭壁人魔像" QudL10nScoped="true" />
   <string Context="QudL10n.Character.Disguise.Cragmensch Luminary" ID="cragmensch luminary" Value="峭壁人耀光者" QudL10nScoped="true" />
   <string Context="QudL10n.Character.Disguise.Creeper_Thorns" ID="thorns" Value="荆棘" QudL10nScoped="true" />
-  <string Context="QudL10n.Character.Disguise.Croc" ID="croc" Value="鳄" QudL10nScoped="true" />
-  <string Context="QudL10n.Character.Disguise.Croc Corpse" ID="{{g|croc}} corpse" Value="{{g|鳄}}的尸体" QudL10nScoped="true" />
+  <string Context="QudL10n.Character.Disguise.Croc" ID="croc" Value="鳄鱼" QudL10nScoped="true" />
+  <string Context="QudL10n.Character.Disguise.Croc Corpse" ID="{{g|croc}} corpse" Value="{{g|鳄鱼}}的尸体" QudL10nScoped="true" />
   <string Context="QudL10n.Character.Disguise.Crowsong" ID="Crowsong" Value="鸦歌" QudL10nScoped="true" />
   <string Context="QudL10n.Character.Disguise.Crypt Ferret" ID="crypt ferret" Value="墓穴鼬" QudL10nScoped="true" />
   <string Context="QudL10n.Character.Disguise.Crypt Sitter" ID="crypt sitter" Value="墓穴坐者" QudL10nScoped="true" />
@@ -26010,9 +26014,9 @@ rrk 就是 rrk。
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Crime and Punishment" ID="{{W|Crime and Punishment}}" Value="{{W|罪与罚}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Crimson Hood" ID="crimson hood" Value="{{r|绯红}}兜帽" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Crimson Hood" ID="{{r|crimson}} hood" Value="{{r|绯红}}兜帽" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Croc" ID="croc" Value="鳄" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Croc Corpse" ID="croc corpse" Value="{{g|鳄}}的尸体" QudL10nScoped="true" />
-  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Croc Corpse" ID="{{g|croc}} corpse" Value="{{g|鳄}}的尸体" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Croc" ID="croc" Value="鳄鱼" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Croc Corpse" ID="croc corpse" Value="{{g|鳄鱼}}的尸体" QudL10nScoped="true" />
+  <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Croc Corpse" ID="{{g|croc}} corpse" Value="{{g|鳄鱼}}的尸体" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Croccasins" ID="croccasins" Value="{{crochide|鳄皮软鞋}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Croccasins" ID="{{crochide|croccasins}}" Value="{{crochide|鳄皮软鞋}}" QudL10nScoped="true" />
   <string Context="QudL10n.ItemEquipment.GeneratedName.Blueprint.Crowsong" ID="Crowsong" Value="鸦歌" QudL10nScoped="true" />
