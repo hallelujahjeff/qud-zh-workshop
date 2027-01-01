@@ -15329,8 +15329,8 @@ rrk 就是 rrk。
   <string Context="QudNativeReview Item Name FactionDeed" ID="出自 {{K|卡德年鉴}} 的薛定谔页" Value="{{K|卡德年鉴}}里的薛定谔书页" QudL10nScoped="true" />
   <string Context="QudNativeReview Item Name FaunsoftheMeadow" ID="{{W|Fauns of the Meadow}}" Value="{{W|草甸上的牧神}}" QudL10nScoped="true" />
   <string Context="QudNativeReview Item Name FaunsoftheMeadow" ID="{{W|草甸上的法翁}}" Value="{{W|草甸上的牧神}}" QudL10nScoped="true" />
-  <string Context="QudNativeReview Item Name Fermented Yondercane" ID="{{B|fermented yondercane}}" Value="{{B|发酵彼方藤}}" QudL10nScoped="true" />
-  <string Context="QudNativeReview Item Name Fermented Yondercane" ID="{{B|发酵彼方杖}}" Value="{{B|发酵彼方藤}}" QudL10nScoped="true" />
+  <string Context="QudNativeReview Item Name Fermented Yondercane" ID="{{B|fermented yondercane}}" Value="{{B|发酵彼方茎}}" QudL10nScoped="true" />
+  <string Context="QudNativeReview Item Name Fermented Yondercane" ID="{{B|发酵彼方杖}}" Value="{{B|发酵彼方茎}}" QudL10nScoped="true" />
   <string Context="QudNativeReview Item Name Fidget Cell" ID="{{w|fidget}} {{c|cell}}" Value="{{w|动能}}{{c|电池}}" QudL10nScoped="true" />
   <string Context="QudNativeReview Item Name Fidget Cell" ID="{{w|躁动}} {{c|电池}}" Value="{{w|动能}}{{c|电池}}" QudL10nScoped="true" />
   <string Context="QudNativeReview Item Name Fire ant corpse" ID="{{r|fire ant}} corpse" Value="{{r|火蚁}}尸体" QudL10nScoped="true" />
@@ -15878,8 +15878,8 @@ rrk 就是 rrk。
   <string Context="QudNativeReview Item Name Yellow Security Card" ID="{{W|维护安全卡}}" Value="{{W|维护门禁卡}}" QudL10nScoped="true" />
   <string Context="QudNativeReview Item Name YithMaggotBite" ID="{{G|acidic mandibles}}" Value="{{G|带酸的颚}}" QudL10nScoped="true" />
   <string Context="QudNativeReview Item Name YithMaggotBite" ID="{{G|酸性螯牙}}" Value="{{G|带酸的颚}}" QudL10nScoped="true" />
-  <string Context="QudNativeReview Item Name Yondercane" ID="{{W|yondercane}}" Value="{{W|彼方藤}}" QudL10nScoped="true" />
-  <string Context="QudNativeReview Item Name Yondercane" ID="{{W|彼方杖}}" Value="{{W|彼方藤}}" QudL10nScoped="true" />
+  <string Context="QudNativeReview Item Name Yondercane" ID="{{W|yondercane}}" Value="{{W|彼方茎}}" QudL10nScoped="true" />
+  <string Context="QudNativeReview Item Name Yondercane" ID="{{W|彼方杖}}" Value="{{W|彼方茎}}" QudL10nScoped="true" />
   <string Context="QudNativeReview Item Name Young Ivory" ID="{{Y|young ivory}}" Value="{{Y|幼生象牙株}}" QudL10nScoped="true" />
   <string Context="QudNativeReview Item Name Young Ivory" ID="{{Y|幼象牙}}" Value="{{Y|幼生象牙株}}" QudL10nScoped="true" />
   <string Context="QudNativeReview Item Name Zero Jell" ID="{{y|zero jell}}" Value="{{y|零胶冻}}" QudL10nScoped="true" />
