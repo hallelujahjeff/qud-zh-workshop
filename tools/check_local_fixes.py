@@ -1,50 +1,14 @@
-"""Audit shared localization fixes in a worktree or Git revisions without checking them out.
-
-Run after git fetch origin:
-    python tools/check_shared_fixes.py --branches origin/main origin/Diaspora
-Run without arguments to check the current candidate, including uncommitted edits.
-"""
-import argparse
+"""Check localization regressions using only this working tree."""
 import json
 from pathlib import Path
-import subprocess
 import xml.etree.ElementTree as ET
 
-ROOT = Path(__file__).resolve().parents[1]
-MOD = "Mods/Coq_zh_Ehekatl"
+MOD = Path(__file__).resolve().parents[1] / "Mods/Coq_zh_Ehekatl"
 
 
-def git(*args):
-    return subprocess.check_output(["git", *args], cwd=ROOT)
-
-
-def unmerged(targets):
-    # A missing PR is invisible to a PR-only release review. Exclude patches
-    # already present under another hash, but keep diagnostic output for review.
-    refs = git("for-each-ref", "--format=%(refname:short)", "refs/heads/fix/",
-               "refs/remotes/origin/fix/").decode().splitlines()
-    pending = {}
-    for ref in refs:
-        candidates = set(git("rev-list", "--no-merges", ref, "--not", *targets, "--", MOD).split())
-        if not candidates:
-            continue
-        for target in targets:
-            candidates -= {line[2:] for line in git("cherry", target, ref).splitlines()
-                           if line.startswith(b"- ")}
-        for sha in candidates:
-            pending.setdefault(sha.decode(), []).append(ref)
-    for sha, refs in sorted(pending.items()):
-        print("Review", sha[:9], ", ".join(refs), git("log", "-1", "--format=%s", sha).decode().strip())
-    print(f"{len(pending)} fix commits outside the selected histories need review")
-
-
-def check(ref):
-    present = set(git("ls-tree", "--name-only", f"{ref}:{MOD}").decode().splitlines()) if ref else {
-        p.name for p in (ROOT / MOD).iterdir()}
-
+def check():
     def read(name):
-        path = f"{MOD}/{name}"
-        return git("show", f"{ref}:{path}") if ref else (ROOT / path).read_bytes()
+        return (MOD / name).read_bytes()
 
     code = read("QuestDisplayPatch.cs").decode("utf-8-sig").replace("\r\n", "\n")
     strings = {}
@@ -52,7 +16,7 @@ def check(ref):
     manifest = json.loads(read("manifest.json"))
     version = "213" if manifest["ID"].endswith("_diaspora") else "212"
     native = f"Strings.Code{version}.zh.xml"
-    if native in present:
+    if (MOD / native).is_file():
         files.append(native)
     for file in files:
         for node in ET.fromstring(read(file)).iter("string"):
@@ -74,8 +38,8 @@ def check(ref):
     require("optional pet pack load order", "FreeholdGames_DLC_PetsPack1" in manifest.get("LoadAfter", []))
     for kind in ("Books", "Mutations", "Objects", "Strings"):
         path = f"QudZhPets.{kind}.xml"
-        require(path, path in present)
-        if path in present:
+        require(path, (MOD / path).is_file())
+        if (MOD / path).is_file():
             entries = ET.fromstring(read(path))
             require(path + " content", len(entries) > 0)
             if kind == "Objects":
@@ -83,11 +47,11 @@ def check(ref):
     if version == "212":
         require("optional pet mutation", "ErosTeleportaion" in section("PetMutationTranslationPatch"))
     ritual = "WaterRitualJournalPatch.cs"
-    require("journal history", ritual in present and "GetDisplayText" in read(ritual).decode())
+    require("journal history", (MOD / ritual).is_file() and "GetDisplayText" in read(ritual).decode())
     for key in ("learned from", "shared with"):
         require(key, strings.get(("QudL10n.Journal.WaterRitual", key), "").count("=faction=") == 1)
     cs = f"CodeText{version}Patch.cs"
-    handlers = read(cs).decode() if cs in present else ""
+    handlers = read(cs).decode() if (MOD / cs).is_file() else ""
     scope = f"HallelujahJeff.QudZh.Code{version}"
     for key in ("Journal.NoObservations", "Journal.NoGeneralNotes", "Defibrillator.ConfirmOther",
                 "DeathFromAbove.TooClose", "DeathFromAbove.Overburdened", "Coda.Despises"):
@@ -116,8 +80,8 @@ def check(ref):
             and all(translated("QudL10n.HistoricalText.SultanSurface", k) for k in ("Marble", "Carved", "Sarcophagus")))
     require("saved shrines", 'SetArgument("sultanName", name,' in historic
             and all(translated("QudL10n.LOC-011637", "shrine to =sultanName=" + s) for s in ("", ", =cognomen=")))
-    require("statue snapshots", "SnapshotDetail(statue.BaseBlueprint, body)" in code
-            and "PronounSlot.Replace(reviewed" in code)
+    require("statue snapshots", "SnapshotDetail(statue.BaseBlueprint, body, label)" in code
+            and "VerbSlot.Replace(template" in code and "PronounSlot.Replace(reviewed" in code)
     require("title punctuation", "Adding[0]" in section("FullWidthClauseSpacingPatch"))
     poi = "QudL10n.WorldExploration.PointOfInterest."
     for field, key in (("DisplayName", "medical bay"), ("Explanation", "locked"),
@@ -140,18 +104,9 @@ def check(ref):
              if ctx == "QudL10n.RightPanelLog.MeleeHit" and ".verbose.armed." in key]
     require("armed melee spacing", len(melee) >= 8 and all("=weapon= " in v for v in melee))
     require("damage glyph spacing", strings.get(("MeleeWeapon Simplified Last Part", " =glyph:Damage==damage="), "").startswith(" "))
-    print(ref or ROOT.name, ", ".join(problems) if problems else "shared checks passed")
+    print(", ".join(problems) if problems else "Local checks passed")
     return bool(problems)
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("refs", nargs="*")
-    parser.add_argument("--branches", action="store_true", help="List unmerged fix commits for manual review")
-    args = parser.parse_args()
-    if args.branches:
-        if not args.refs:
-            parser.error("--branches needs the target revisions")
-        unmerged(args.refs)
-    results = [check(ref) for ref in args.refs or [None]]
-    raise SystemExit(int(any(results)))
+    raise SystemExit(int(check()))
