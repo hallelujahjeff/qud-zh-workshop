@@ -92,10 +92,9 @@ def add(catalog, merged):
     def reviewed(scope, key):
         return CLEAN.sub("", value(source[scope, key]))
 
-    reviewed_species = reviewed("", "a {{w|dromad}} caravan").split("{{w|", 1)[1].split("}}", 1)[0]
-    write(CARAVAN, CARAVAN_TEXT, reviewed(CARAVAN, CARAVAN_TEXT).replace("单峰商旅", reviewed_species))
+    write(CARAVAN, CARAVAN_TEXT, reviewed(CARAVAN, CARAVAN_TEXT))
     spotted = "You spot a {{w|dromad}} caravan."
-    write(SPOTTED, spotted, reviewed(SPOTTED, spotted).replace("单峰商旅", reviewed_species) + MARK)
+    write(SPOTTED, spotted, reviewed(SPOTTED, spotted) + MARK)
     write(OBSERVATION, MAQQOM_TEXT, reviewed(OBSERVATION, MAQQOM_TEXT))
     write("Journal - Observations", BRIGHTSHEOL_DREAM, reviewed("QudL10n.QuestJournal.SavedObservation", BRIGHTSHEOL_DREAM) + MARK)
     write(FINALIZE_ENTRY, "=text|capitalize=", reviewed(FINALIZE_ENTRY, "=text|capitalize="))
