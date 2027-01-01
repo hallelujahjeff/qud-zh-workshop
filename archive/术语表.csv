@@ -14,7 +14,7 @@ bey_lah,地点,Bey Lah,贝拉,地图、鹿人村、任务和对话,旧译「贝�
 six_day_stilt,地点,Six Day Stilt,六日高跷,地点名，查具体通行显示,
 mehmet,角色,Mehmet,梅赫梅特,乔帕 NPC、兴趣点和任务委托人,
 argyve,角色,Argyve,阿尔盖夫,乔帕工匠、委托人和对话,旧译「阿盖夫」
-elder_irudad,角色,Elder Irudad,长老伊鲁达德,乔帕长者的全称、交付和砂砾门通行,旧译「伊鲁达德长者」「长者伊鲁达德」（2026-12-10 用户改回「长老伊鲁达德」）
+elder_irudad,角色,Elder Irudad,长老伊鲁达德,乔帕长老的全称、别人对他的称呼、交付和砂砾门通行,旧译「伊鲁达德长者」「长者伊鲁达德」（2026-12-10 用户改回「长老伊鲁达德」）；有职位的 Elder 译「长老」，泛指年长者和年老生物的 elder 译「长者」
 otho,角色,Otho,奥索,砂砾门管事、检视和任务对话,
 barathrum,角色,Barathrum,巴拉瑟姆,角色人名和任务,旧译「巴拉特鲁姆」「巴拉瑟鲁姆」
 pax_klanq,角色,Pax Klanq,帕克斯·克兰克,珊瑚之径和魔像任务的正式人名,对话可简称克兰克
@@ -818,3 +818,5 @@ harm_artisan,称谓与用语,harm-artisan,杀伐之匠,斯帕拉福西莱告别�
 sheba_hagadias,角色,Sheba Hagadias,希巴·哈加迪亚斯,六日高跷图书管理员、书籍、对话与捐书记录,旧译「示巴·哈加迪亚斯」「谢巴·哈加迪亚斯」
 tiny_spines,战斗与伤害,tiny spines,细小棘刺,烹饪反伤及触发通知,与羽刺变异区分
 digestive_enzymes,战斗与伤害,digestive enzymes,消化酶,吞噬伤害来源,
+eselhind,人物,Elder Eselhind,长老埃塞尔欣德,贝拉村对话,旧译「长者埃塞欣德」「埃塞尔欣德长老」
+trash_divining,技能,Trash Divining,垃圾占卜,技能名和效果说明,旧译「翻拣占卜」「翻垃圾占卜」；主动能力 Rifle through Trash 译「翻找垃圾」
