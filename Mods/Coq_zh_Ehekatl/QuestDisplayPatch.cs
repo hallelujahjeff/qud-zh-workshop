@@ -35114,13 +35114,14 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             int end = raw.IndexOf(separator, prefix.Length, StringComparison.Ordinal);
             if (end <= prefix.Length)
                 return null;
-            string subject = Subject(statue.BaseBlueprint, raw[prefix.Length..end]);
+            string label = raw[prefix.Length..end];
+            string subject = Subject(statue.BaseBlueprint, label);
             string body = raw[(end + separator.Length)..].Trim();
             if (body.Length == 0)
                 return CharacterSheetText.Frame(StatueScope, "DetailWithoutText", ("shape", shape), ("creature", subject));
             string detail = ClassicInterfaceText.Find(StatueScope + ".SubjectDetail." + statue.BaseBlueprint, body)
                 ?? ClassicInterfaceText.Find(DescriptionDisplayPatch.Scope, body)
-                ?? SnapshotDetail(statue.BaseBlueprint, body) ?? body;
+                ?? SnapshotDetail(statue.BaseBlueprint, body, label) ?? body;
             return CharacterSheetText.Frame(StatueScope, "Detail", ("shape", shape), ("creature", subject), ("detail", detail));
         }
 
@@ -35130,7 +35131,20 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             @"=pronouns\.(subjective|objective|possessive|reflexive|personTerm|this)(?::reviewZhDescription)?=",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-        private static string SnapshotDetail(string blueprint, string body)
+        private static readonly Regex VerbSlot = new Regex(
+            @"=(?:subject\.)?verb:([^:=]+)(:afterpronoun)?=",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        // SetCreature expands verbs too. Match the saved spelling (including the
+        // English inflection on Chinese verbs) without inflecting the reviewed text.
+        private static string SnapshotVerb(Match match, BasePronounProvider provider)
+        {
+            string verb = match.Groups[1].Value;
+            return provider.Plural || (match.Groups[2].Success && provider.PseudoPlural)
+                ? verb : Grammar.ThirdPerson(verb, false);
+        }
+
+        private static string SnapshotDetail(string blueprint, string body, string label)
         {
             if (string.IsNullOrEmpty(blueprint))
                 return null;
@@ -35138,9 +35152,15 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             if (string.IsNullOrEmpty(template) || !PronounSlot.IsMatch(template)
                 || ClassicInterfaceText.Find(DescriptionDisplayPatch.Scope, template) is not string reviewed)
                 return null;
-            foreach (var provider in Gender.GetAll().Cast<BasePronounProvider>().Concat(PronounSet.GetAll()))
+            // Singular and plural "they" can expand to exactly the same text.
+            // Prefer a plural match when the saved article distinguishes them.
+            var providers = Gender.GetAll().Cast<BasePronounProvider>().Concat(PronounSet.GetAll());
+            if (label.StartsWith("一些", StringComparison.Ordinal) || label.StartsWith("some ", StringComparison.OrdinalIgnoreCase))
+                providers = providers.OrderByDescending(provider => provider.Plural);
+            foreach (var provider in providers)
             {
-                string original = PronounSlot.Replace(template, match => match.Groups[1].Value.ToLowerInvariant() switch {
+                string expanded = VerbSlot.Replace(template, match => SnapshotVerb(match, provider));
+                string original = PronounSlot.Replace(expanded, match => match.Groups[1].Value.ToLowerInvariant() switch {
                     "subjective" => provider.Subjective, "objective" => provider.Objective,
                     "possessive" => provider.PossessiveAdjective, "reflexive" => provider.Reflexive,
                     "personterm" => provider.PersonTerm, "this" => provider.IndicativeProximal,
@@ -35148,14 +35168,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 });
                 if (!string.Equals(original.Trim(), body, StringComparison.OrdinalIgnoreCase))
                     continue;
-                string subject = NativeChineseReplacers.DescriptionPronoun(provider);
-                if (subject == null && PronounSlot.IsMatch(reviewed))
-                    continue;
+                string subject = NativeChineseReplacers.DescriptionPronoun(provider) ?? (provider.Plural ? "他们" : "其人");
                 return PronounSlot.Replace(reviewed, match => match.Groups[1].Value.ToLowerInvariant() switch {
                     "subjective" or "objective" => subject,
                     "possessive" => subject == "其人" ? "其" : subject + "的",
                     "reflexive" => "自己",
-                    "personterm" => NativeChineseReplacers.DescriptionPersonTerm(provider.PersonTerm),
+                    "personterm" => provider.PersonTerm == "hartind" ? "哈廷德" : NativeChineseReplacers.DescriptionPersonTerm(provider.PersonTerm),
                     "this" => provider.Plural ? "这些" : "这位",
                     _ => match.Value,
                 });

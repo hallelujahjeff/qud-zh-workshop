@@ -190,6 +190,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--worlds", type=Path, help="Original game's StreamingAssets/Base/Worlds.xml")
     check(parser.parse_args().worlds)
-    from check_shared_fixes import check as check_shared_fixes
-    if check_shared_fixes(None):
+    if __package__:
+        from .check_local_fixes import check as check_local_fixes
+    else:
+        from check_local_fixes import check as check_local_fixes
+    if check_local_fixes():
         raise SystemExit(1)
