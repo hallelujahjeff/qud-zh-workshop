@@ -40,6 +40,9 @@ artifact,物品,artifact,古物,鉴定、拾取、工匠和交易的古物类对
 argyve_knickknack,任务,knickknack,古物,阿尔盖夫两项委托的标题、步骤和交付选择器,阿尔盖夫口语可称「小玩意儿」
 watervine,植物,watervine,水藤,植物、农田、乔帕任务和主线对话,
 gnawed_watervine,植物,gnawed watervine,被啃过的水藤,地形检视和红岩调查线索,
+qudzu,植物,qudzu,卡德藤,生物名、藤茎、锈蚀生态和锈井描述,Qud 与 kudzu（葛藤）的双关；旧译「曲豆」「卡德祖」「库祖藤」
+yonderbrush,植物,yonderbrush,彼方灌木,植物名和彼方藤描述,彼方藤的来源植物
+yondercane,植物,yondercane,彼方藤,物品名、发酵食材和随机菜名,旧译「彼方杖」
 recoiler,物品,recoiler,回溯器,物品名、激活、绑定目的地和任务对话,
 data_disk,物品,data disk,数据盘,物品名、记录信号和砂砾门交盘,旧译「磁盘」
 droid_scrambler,物品,droid scrambler,机器人干扰器,阿尔盖夫任务奖励和对话,
@@ -163,7 +166,7 @@ greybark,角色创建,Greybark,灰皮,犬、树版天职（对应 Greybeard=灰�
 wallflower,角色创建,Wallflower,壁花,花版天职（对应 Warden）,
 dew_merchant,角色创建,Dew Merchant,露商,花版天职（对应 Water Merchant=水商）,
 traitor,角色创建,Traitor,叛徒,藤版天职（对应 Watervine Farmer）,
-calling_warden,角色创建,Warden,守望者,天职、人物称号和守望者们的对话；正文与名称对照,人物称号旧译「守护者」（2026-12-10 用户定：与天职统一为“守望者”）
+calling_warden,角色创建,Warden,守望者,天职、人物称号和守望者们的对话；正文与名称对照,人物称号和对话旧译「守护者」「守卫」（2026-12-10 用户定：与天职统一为“守望者”）
 the_great_rondures_on_the_ocean_of_iber,角色创建,The Great Rondures on the Ocean of Iber,伊伯洋上的巨型浮环,种姓分组,仿“伊布尔的冰封城垒”
 rondure,设定,rondure,浮环,浮在海上的圆形城舟,rondure garboard=浮环龙骨板
 propeller,角色创建,Propeller,推进手,浮环种姓,
@@ -660,8 +663,8 @@ cragmensch,族群与组织,cragmensch,峭壁人,Factions.xml · Cragmensch,
 cult_of_the_coiled_lamb,族群与组织,Cult of the Coiled Lamb,盘羊教团,Factions.xml · Resheph,
 daughters_of_exile,族群与组织,Daughters of Exile,流亡者之女,Factions.xml · Daughters,
 denizens_of_the_yd_freehold,族群与组织,denizens of the Yd Freehold,伊德自由市居民,Factions.xml · YdFreehold,
-dromad,族群与组织,Dromad,卓玛德,正文与名称对照,旧译「德拉玛德」「德罗马德」
-dromad_merchants,族群与组织,dromad merchants,卓玛德商人,Factions.xml · Dromad,
+dromad,族群与组织,Dromad,游牧驼人,正文与名称对照,Dromedary 与 Nomad 的合成词；旧译「卓玛德」「德拉玛德」「德罗马德」；camelfolk 仍译骆驼族或骆驼人
+dromad_merchants,族群与组织,dromad merchants,游牧驼人商人,Factions.xml · Dromad,旧译「卓玛德商人」
 highly_entropic_beings,族群与组织,highly entropic beings,高熵生命体,Factions.xml · Entropic,
 hindren,族群与组织,hindren,鹿人,正文与名称对照,旧译「欣德伦」
 hindren_of_bey_lah,族群与组织,hindren of Bey Lah,贝拉的鹿人,Factions.xml · Hindren,
