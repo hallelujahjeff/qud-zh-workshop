@@ -13950,7 +13950,11 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         {
             if (!context.HasParameter("reviewZhDescription") || item == null)
                 return null;
-            var pronouns = item.GetPronounProvider();
+            return DescriptionPronoun(item.GetPronounProvider());
+        }
+
+        internal static string DescriptionPronoun(IPronounProvider pronouns)
+        {
             return pronouns?.Subjective?.ToLowerInvariant() switch
             {
                 "he" => "他", "she" => "她", "it" => "它", "you" => pronouns.Plural ? "你们" : "你",
@@ -13983,7 +13987,12 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         public static string PersonTerm(VariableContext context, GameObject item)
         {
             string term = GameObjectReplacers.PersonTerm(context, item);
-            return !context.HasParameter("reviewZhDescription") ? term : term?.ToLowerInvariant() switch {
+            return context.HasParameter("reviewZhDescription") ? DescriptionPersonTerm(term) : term;
+        }
+
+        internal static string DescriptionPersonTerm(string term)
+        {
+            return term?.ToLowerInvariant() switch {
                 "man" or "men" => "男子", "woman" or "women" => "女子",
                 "person" or "people" => "人", "human" or "humans" => "人类",
                 _ => term,
@@ -21380,7 +21389,7 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private static readonly Regex Period = new Regex(@"Period([1-6])(?:$| )", RegexOptions.CultureInvariant);
 
         private static string Sultan(string name, HistoricEntitySnapshot snapshot)
-            => ClassicInterfaceText.Compact("QudL10n Markov fixed world name", HistoricJournalText.SnapshotName(name, snapshot));
+            => SultanHistoryText.SultanName(name, snapshot);
 
         private static string Surface(string blueprint, string source)
         {
@@ -21392,43 +21401,45 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                     || id.StartsWith("HighCapacityWiredSultanWall_", StringComparison.Ordinal) => ("Carved", "carved stone from the sultanate of "),
                 _ => (null, null),
             };
-            if (key == null || !source.StartsWith(prefix, StringComparison.Ordinal))
+            if (key == null)
                 return null;
             var match = Period.Match(blueprint);
             if (!match.Success)
                 return null;
             var snapshot = HistoryAPI.GetSultanForPeriod(match.Groups[1].Value[0] - '0');
             string name = snapshot?.GetProperty("name");
-            if (string.IsNullOrEmpty(name) || source != prefix + name
+            if (string.IsNullOrEmpty(name)
                 || !ScopedStringLoadPatch.TryGet("QudL10n.HistoricalText.SultanSurface", key, out string frame))
+                return null;
+            if (source != prefix + name
+                && source != frame.StartReplace().SetArgument("sultan", name, Silent: true).ToString())
                 return null;
             return frame.StartReplace().SetArgument("sultan", Sultan(name, snapshot), Silent: true).ToString();
         }
 
         private static string Shrine(GameObject item, string source)
         {
-            if (!source.StartsWith(ShrinePrefix, StringComparison.Ordinal) || item.GetPart<SultanShrine>() is not { RevealedEventID: >= 0 } shrine)
+            if (item.GetPart<SultanShrine>() is not { RevealedEventID: >= 0 } shrine)
                 return null;
             var snapshot = HistoryAPI.GetEvent(shrine.RevealedEventID)?.entity?.GetCurrentSnapshot();
             string name = snapshot?.GetProperty("name");
             if (string.IsNullOrEmpty(name))
                 return null;
-            string prefix = ShrinePrefix + name;
-            string cognomen = "";
-            if (source != prefix)
+            foreach (string cognomen in new[] { "" }.Concat(snapshot.GetList("cognomen")))
             {
-                prefix += ", ";
-                if (!source.StartsWith(prefix, StringComparison.Ordinal))
-                    return null;
-                cognomen = source[prefix.Length..];
-                if (cognomen.Length == 0 || !snapshot.GetList("cognomen").Contains(cognomen))
-                    return null;
+                string key = cognomen.Length == 0 ? "shrine to =sultanName=" : "shrine to =sultanName=, =cognomen=";
+                if (!ScopedStringLoadPatch.TryGet("QudL10n.LOC-011637", key, out string frame))
+                    continue;
+                string shownCognomen = ClassicInterfaceText.Compact("Resheph Cognomen", PlaceText.Present(cognomen));
+                string original = ShrinePrefix + name + (cognomen.Length == 0 ? "" : ", " + cognomen);
+                string saved = frame.StartReplace().SetArgument("sultanName", name, Silent: true)
+                    .SetArgument("cognomen", shownCognomen, Silent: true).ToString();
+                if (source != original && source != saved)
+                    continue;
+                return frame.StartReplace().SetArgument("sultanName", Sultan(name, snapshot), Silent: true)
+                    .SetArgument("cognomen", shownCognomen, Silent: true).ToString();
             }
-            string key = cognomen.Length == 0 ? "shrine to =sultanName=" : "shrine to =sultanName=, =cognomen=";
-            if (!ScopedStringLoadPatch.TryGet("QudL10n.LOC-011637", key, out string frame))
-                return null;
-            return frame.StartReplace().SetArgument("sultanName", Sultan(name, snapshot), Silent: true)
-                .SetArgument("cognomen", ClassicInterfaceText.Compact("Resheph Cognomen", PlaceText.Present(cognomen)), Silent: true).ToString();
+            return null;
         }
 
         private static void Prefix(GameObject Object, ref string Base, bool ForSort)
@@ -24492,6 +24503,53 @@ namespace HallelujahJeff.QudZhWorkshopProbe
                 if (op.opcode == OpCodes.Ldstr && op.operand is string raw &&
                     (raw == "Open" ? openLabels.Contains(i) : PlayerTurnLabels.Scopes.ContainsKey(raw)))
                     yield return new CodeInstruction(OpCodes.Call, label);
+            }
+        }
+    }
+
+    // Localize only explicit POI labels while building the entry. The medical bay
+    // becomes a location without an Object, and the name is also used on arrival.
+    [HarmonyPatch(typeof(Interesting), nameof(Interesting.HandleEvent), new[] { typeof(GetPointsOfInterestEvent) })]
+    internal static class InterestingLabelPatch
+    {
+        private const string Scope = "QudL10n.WorldExploration.PointOfInterest.";
+
+        private static string Name(string value) => ClassicInterfaceText.Find(Scope + "DisplayName", value) ?? value;
+        private static string Explanation(string value) => ClassicInterfaceText.Find(Scope + "Explanation", value) ?? value;
+
+        // Only handle unresolved placeholders from these blueprints. A generated
+        // villager name or a specific mainframe panel must keep its own label.
+        private static string Reference(string value, Interesting part)
+        {
+            if (!QuestText.IsChinese)
+                return value;
+            return (part.ParentObject.Blueprint, value) switch
+            {
+                ("DromadTrader_Village0", "[dromad merchant]") or
+                ("GritGateMainframeWall" or "CrematoryMainframeWall", "[Wall]") or
+                ("Chiliad Creature Merchants", "=creatureRegionAdjective=商人")
+                    => ClassicInterfaceText.Find(Scope + "Reference", value) ?? value,
+                _ => value,
+            };
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var name = AccessTools.Field(typeof(Interesting), nameof(Interesting.DisplayName));
+            var explanation = AccessTools.Field(typeof(Interesting), nameof(Interesting.Explanation));
+            var reference = AccessTools.DeclaredMethod(typeof(GameObject), nameof(GameObject.GetReferenceDisplayName));
+            foreach (var op in instructions)
+            {
+                yield return op;
+                if (op.LoadsField(name))
+                    yield return CodeInstruction.Call(typeof(InterestingLabelPatch), nameof(Name));
+                else if (op.LoadsField(explanation))
+                    yield return CodeInstruction.Call(typeof(InterestingLabelPatch), nameof(Explanation));
+                else if (op.Calls(reference))
+                {
+                    yield return CodeInstruction.LoadArgument(0);
+                    yield return CodeInstruction.Call(typeof(InterestingLabelPatch), nameof(Reference));
+                }
             }
         }
     }
@@ -35056,13 +35114,71 @@ namespace HallelujahJeff.QudZhWorkshopProbe
             int end = raw.IndexOf(separator, prefix.Length, StringComparison.Ordinal);
             if (end <= prefix.Length)
                 return null;
-            string subject = Subject(statue.BaseBlueprint, raw[prefix.Length..end]);
+            string label = raw[prefix.Length..end];
+            string subject = Subject(statue.BaseBlueprint, label);
             string body = raw[(end + separator.Length)..].Trim();
             if (body.Length == 0)
                 return CharacterSheetText.Frame(StatueScope, "DetailWithoutText", ("shape", shape), ("creature", subject));
             string detail = ClassicInterfaceText.Find(StatueScope + ".SubjectDetail." + statue.BaseBlueprint, body)
-                ?? ClassicInterfaceText.Find(DescriptionDisplayPatch.Scope, body) ?? body;
+                ?? ClassicInterfaceText.Find(DescriptionDisplayPatch.Scope, body)
+                ?? SnapshotDetail(statue.BaseBlueprint, body, label) ?? body;
             return CharacterSheetText.Frame(StatueScope, "Detail", ("shape", shape), ("creature", subject), ("detail", detail));
+        }
+
+        // RandomStatue stores the expanded text and discards the creature. Reconstruct
+        // only exact snapshots, without spawning a new creature or changing save data.
+        private static readonly Regex PronounSlot = new Regex(
+            @"=pronouns\.(subjective|objective|possessive|reflexive|personTerm|this)(?::reviewZhDescription)?=",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        private static readonly Regex VerbSlot = new Regex(
+            @"=(?:subject\.)?verb:([^:=]+)(:afterpronoun)?=",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        // SetCreature expands verbs too. Match the saved spelling (including the
+        // English inflection on Chinese verbs) without inflecting the reviewed text.
+        private static string SnapshotVerb(Match match, BasePronounProvider provider)
+        {
+            string verb = match.Groups[1].Value;
+            return provider.Plural || (match.Groups[2].Success && provider.PseudoPlural)
+                ? verb : Grammar.ThirdPerson(verb, false);
+        }
+
+        private static string SnapshotDetail(string blueprint, string body, string label)
+        {
+            if (string.IsNullOrEmpty(blueprint))
+                return null;
+            string template = GameObjectFactory.Factory.GetBlueprintIfExists(blueprint)?.GetPartParameter<string>("Description", "Short", null);
+            if (string.IsNullOrEmpty(template) || !PronounSlot.IsMatch(template)
+                || ClassicInterfaceText.Find(DescriptionDisplayPatch.Scope, template) is not string reviewed)
+                return null;
+            // Singular and plural "they" can expand to exactly the same text.
+            // Prefer a plural match when the saved article distinguishes them.
+            var providers = Gender.GetAll().Cast<BasePronounProvider>().Concat(PronounSet.GetAll());
+            if (label.StartsWith("一些", StringComparison.Ordinal) || label.StartsWith("some ", StringComparison.OrdinalIgnoreCase))
+                providers = providers.OrderByDescending(provider => provider.Plural);
+            foreach (var provider in providers)
+            {
+                string expanded = VerbSlot.Replace(template, match => SnapshotVerb(match, provider));
+                string original = PronounSlot.Replace(expanded, match => match.Groups[1].Value.ToLowerInvariant() switch {
+                    "subjective" => provider.Subjective, "objective" => provider.Objective,
+                    "possessive" => provider.PossessiveAdjective, "reflexive" => provider.Reflexive,
+                    "personterm" => provider.PersonTerm, "this" => provider.IndicativeProximal,
+                    _ => match.Value,
+                });
+                if (!string.Equals(original.Trim(), body, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                string subject = NativeChineseReplacers.DescriptionPronoun(provider) ?? (provider.Plural ? "他们" : "其人");
+                return PronounSlot.Replace(reviewed, match => match.Groups[1].Value.ToLowerInvariant() switch {
+                    "subjective" or "objective" => subject,
+                    "possessive" => subject == "其人" ? "其" : subject + "的",
+                    "reflexive" => "自己",
+                    "personterm" => provider.PersonTerm == "hartind" ? "哈廷德" : NativeChineseReplacers.DescriptionPersonTerm(provider.PersonTerm),
+                    "this" => provider.Plural ? "这些" : "这位",
+                    _ => match.Value,
+                });
+            }
+            return null;
         }
 
         private static string StatueType(RandomStatue statue) => string.IsNullOrEmpty(statue.StatueType) ? "statue" : statue.StatueType;
@@ -37047,7 +37163,8 @@ namespace HallelujahJeff.QudZhWorkshopProbe
         private const string LeaderPrefix = "{{W|leader of the ";
 
         internal static string Title(string raw)
-            => ClassicInterfaceText.Find(TitleScope, raw)
+            => ClassicInterfaceText.Find("QudL10n Social Role Display", raw)
+                ?? ClassicInterfaceText.Find(TitleScope, raw)
                 ?? ClassicInterfaceText.Find("QudL10n.Character.NamedTitle", raw)
                 ?? HeroTitleText.Find(raw) ?? raw;
 
