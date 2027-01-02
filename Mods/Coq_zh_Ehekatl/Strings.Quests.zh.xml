@@ -2714,10 +2714,10 @@
   <string Context="MarkovBook Popup Legible Excerpt" ID="You read one of the few legible excerpts from =title|color:Y=:&#10;&#10;&quot;=sentence=&quot;" Value="《=title|reviewZhBookTitle|color:Y=》里有一段勉强能辨认的文字：&#10;&#10;「=sentence=」" QudL10nScoped="true" />
   <string Context="BlinkOnDamage Message Log" ID="=subject.Does:blink= away from the danger." Value="=subject.name=瞬移避开了危险。" QudL10nScoped="true" />
   <string Context="BurnOffGas Message Log" ID="=subject.Does:burn= off =object.a.name=." Value="=subject.name=烧掉了=object.name=。" QudL10nScoped="true" />
-  <string Context="Combat Player Miss Message (with weapon)" ID="{{r|=subject.Does:miss= with =subject.its.item#weapon=!}} [=hitResult= vs. =dv=]" Value="{{r|你用=weapon.name:single:withTitles=攻击，打空了！}}［命中检定 =hitResult=，闪避值 =dv=］" QudL10nScoped="true" />
+  <string Context="Combat Player Miss Message (with weapon)" ID="{{r|=subject.Does:miss= with =subject.its.item#weapon=!}} [=hitResult= vs. =dv=]" Value="{{r|你的=weapon.name:single:withTitles=没打中！}}［命中检定 =hitResult=，闪避值 =dv=］" QudL10nScoped="true" />
   <string Context="Combat Player Miss Message (no weapon)" ID="{{r|You miss!}} [=hitResult= vs. =dv=]" Value="{{r|你没打中！}}［命中检定 =hitResult=，闪避值 =dv=］" QudL10nScoped="true" />
   <string Context="Combat Attacker Miss Message (terse)" ID="=subject.Does:miss= you!" Value="=subject.name=没击中你！" QudL10nScoped="true" />
-  <string Context="Combat Attacker Miss Message (with weapon)" ID="=subject.Does:miss= you with =subject.its.item#weapon=! [=hitResult= vs. =dv=]" Value="=subject.name=用=weapon.name:single:withTitles=攻击你，打空了！［命中检定 =hitResult=，闪避值 =dv=］" QudL10nScoped="true" />
+  <string Context="Combat Attacker Miss Message (with weapon)" ID="=subject.Does:miss= you with =subject.its.item#weapon=! [=hitResult= vs. =dv=]" Value="=subject.name=的=weapon.name:single:withTitles=没打中你！［命中检定 =hitResult=，闪避值 =dv=］" QudL10nScoped="true" />
   <string Context="Combat Attacker Miss Message (no weapon)" ID="=subject.Does:miss= you! [=hitResult= vs. =dv=]" Value="=subject.name=没击中你！［命中检定 =hitResult=，闪避值 =dv=］" QudL10nScoped="true" />
   <string Context="Joppa Zealot Yell" ID="=subject.Does:yell=, {{W|'=message='}}" Value="=subject.name|reviewZhWithoutMark=喊道：{{W|「=message|reviewZhWithoutMark=」}}" QudL10nScoped="true" />
   <string Context="Slumberling sleepy" ID="=subject.Does:lapse= back into hibernation." Value="=subject.name=重新进入蛰伏状态。" QudL10nScoped="true" />
